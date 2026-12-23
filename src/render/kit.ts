@@ -1,0 +1,93 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+export type Finish = 'paint' | 'matte' | 'glow';
+
+export const FINISH: Record<Finish, THREE.Material> = {
+  paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.08 }),
+  matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.05 }),
+  glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+};
+
+type XYZ = [number, number, number];
+
+/** Collects simple shapes and merges them into one mesh per finish, so that a whole vehicle costs a few draw calls. */
+export class Kit {
+  private readonly geos: Record<Finish, THREE.BufferGeometry[]> = { paint: [], matte: [], glow: [] };
+
+  add(geo: THREE.BufferGeometry, colour: THREE.ColorRepresentation, finish: Finish = 'matte', m?: THREE.Matrix4): this {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (m) g.applyMatrix4(m);
+    const c = new THREE.Color(colour);
+    const n = g.attributes.position.count;
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) c.toArray(arr, i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    this.geos[finish].push(g);
+    return this;
+  }
+
+  box(size: XYZ, at: XYZ, colour: THREE.ColorRepresentation, finish: Finish = 'matte', rot: XYZ = [0, 0, 0], round = 0.05): this {
+    const r = Math.min(round, Math.min(...size) * 0.45);
+    return this.add(new RoundedBoxGeometry(...size, 2, r), colour, finish, mat(at, rot));
+  }
+
+  cyl(r: number, l: number, at: XYZ, colour: THREE.ColorRepresentation, finish: Finish = 'matte', rot: XYZ = [0, 0, 0], seg = 14, r2 = r): this {
+    return this.add(new THREE.CylinderGeometry(r2, r, l, seg), colour, finish, mat(at, rot));
+  }
+
+  ball(r: number, at: XYZ, colour: THREE.ColorRepresentation, finish: Finish = 'matte', scale: XYZ = [1, 1, 1]): this {
+    return this.add(new THREE.SphereGeometry(r, 12, 8).scale(...scale), colour, finish, mat(at));
+  }
+
+  /** A bent pipe through some points. */
+  tube(pts: XYZ[], r: number, colour: THREE.ColorRepresentation, finish: Finish = 'matte', bend = 0.12): this {
+    const path = new THREE.CurvePath<THREE.Vector3>();
+    const v = pts.map((p) => new THREE.Vector3(...p));
+    let from = v[0];
+    for (let i = 1; i < v.length; i++) {
+      if (i === v.length - 1) {
+        path.add(new THREE.LineCurve3(from, v[i]));
+        break;
+      }
+      const inn = v[i].clone().add(v[i - 1].clone().sub(v[i]).setLength(bend));
+      const out = v[i].clone().add(v[i + 1].clone().sub(v[i]).setLength(bend));
+      path.add(new THREE.LineCurve3(from, inn));
+      path.add(new THREE.QuadraticBezierCurve3(inn, v[i], out));
+      from = out;
+    }
+    return this.add(new THREE.TubeGeometry(path as unknown as THREE.Curve<THREE.Vector3>, (pts.length - 1) * 7, r, 7), colour, finish);
+  }
+
+  /** A side view (z forward, y up) pulled out sideways to the given width, with soft edges. */
+  profile(pts: [number, number][], width: number, colour: THREE.ColorRepresentation, finish: Finish = 'paint', x = 0, bevel = 0.05): this {
+    const shape = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
+    const g = new THREE.ExtrudeGeometry(shape, {
+      depth: Math.max(0.01, width - bevel * 2), bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, bevelOffset: -bevel,
+    });
+    g.translate(0, 0, -(width - bevel * 2) / 2);
+    g.rotateY(-Math.PI / 2);
+    return this.add(g, colour, finish, mat([x, 0, 0]));
+  }
+
+  build(shadow = true): THREE.Group {
+    const group = new THREE.Group();
+    for (const f of Object.keys(this.geos) as Finish[]) {
+      if (!this.geos[f].length) continue;
+      const mesh = new THREE.Mesh(mergeGeometries(this.geos[f]), FINISH[f]);
+      mesh.castShadow = shadow && f !== 'glow';
+      mesh.receiveShadow = f !== 'glow';
+      group.add(mesh);
+    }
+    return group;
+  }
+}
+
+export function mat(at: XYZ, rot: XYZ = [0, 0, 0]): THREE.Matrix4 {
+  return new THREE.Matrix4().compose(
+    new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(1, 1, 1),
+  );
+}

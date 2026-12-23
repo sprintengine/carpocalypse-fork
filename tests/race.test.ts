@@ -1,0 +1,189 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { landmarks, type PropKind } from '../src/sim/props';
+import { DT, initPhysics, Race } from '../src/sim/race';
+import { GRID, Track, WORLD } from '../src/sim/track';
+import { v3, yawQ } from '../src/sim/vec';
+import { G_WORLD, KINDS, Vehicle, type VehicleKind } from '../src/sim/vehicle';
+
+let track: Track;
+beforeAll(async () => {
+  await initPhysics();
+  track = new Track();
+});
+
+const GO = { throttle: 1, brake: 0, steer: 0, handbrake: false };
+
+/** Fires a vehicle flat out at a point and reports how far past it the middle of the vehicle got. */
+function ram(race: Race, kind: VehicleKind, x: number, z: number, yaw: number, top = Infinity, speed = 34): number {
+  const dir = v3(Math.sin(yaw), 0, Math.cos(yaw));
+  const sx = x - dir.x * 7;
+  const sz = z - dir.z * 7;
+  const v = new Vehicle(RAPIER, race.world, track, kind, v3(sx, Math.max(track.heightAt(sx, sz), track.heightAt(x, z)) + 0.9, sz), yaw);
+  v.place(v.pos, yaw, speed);
+  let past = -Infinity;
+  for (let i = 0; i < 45; i++) {
+    v.step(DT, GO);
+    race.world.step();
+    v.after(DT);
+    const dx = v.pos.x - x;
+    const dz = v.pos.z - z;
+    // Going round the side is fair, and so is climbing over the top of a low rock.
+    const along = dx * dir.x + dz * dir.z;
+    const low = v.pos.y + v.spec.wheelY - v.spec.wheelR < top;
+    if (low && along < 2.5 && Math.abs(dx * dir.z - dz * dir.x) < 0.3) past = Math.max(past, along);
+  }
+  race.world.removeRigidBody(v.body);
+  return past;
+}
+
+describe('if you can see it, you can hit it', () => {
+  test.each(KINDS)('a %s cannot drive through trees, rocks or cactuses', (kind) => {
+    const race = new Race(track, [], 1, 1, 0);
+    for (const what of ['tree', 'pine', 'rock', 'cactus'] as PropKind[]) {
+      // Things on flat ground, so that the hills do not get in the way of the test.
+      const flat = race.props.filter((p) => p.kind === what && p.scale > (what === 'rock' ? 1.9 : 1) && [0, 2, 4, 6, 8].every((d) => Math.abs(track.heightAt(p.x, p.z - d) - p.y - (what === 'rock' ? 0.25 : 0)) < 0.7)
+        && race.props.every((o) => o === p || o.kind === 'bush' || Math.hypot(o.x - p.x, o.z - p.z) > 9));
+      expect(flat.length, what).toBeGreaterThan(0);
+      for (const p of flat.slice(0, 6)) expect(ram(race, kind, p.x, p.z, 0, what === 'rock' ? p.y + p.scale * 0.3 : Infinity), `${what} at ${p.x.toFixed()}, ${p.z.toFixed()}`).toBeLessThan(0.4);
+    }
+    race.dispose();
+  });
+
+  test.each(KINDS)('a %s cannot drive through the arch or the signs', (kind) => {
+    const race = new Race(track, [], 1, 1, 0);
+    const { arch, signs } = landmarks(track);
+    for (const side of [-1, 1]) {
+      expect(ram(race, kind, arch.x + Math.cos(arch.yaw) * arch.half * side, arch.z - Math.sin(arch.yaw) * arch.half * side, arch.yaw)).toBeLessThan(0.4);
+    }
+    for (const s of signs) expect(ram(race, kind, s.x, s.z, s.yaw)).toBeLessThan(0.4);
+    race.dispose();
+  });
+
+  test.each(KINDS)('a %s cannot drive through another vehicle', (kind) => {
+    for (const other of KINDS) {
+      const world = new RAPIER.World(v3(0, -12, 0));
+      world.timestep = DT;
+      world.createCollider(RAPIER.ColliderDesc.cuboid(300, 1, 300).setTranslation(0, 19, 0).setCollisionGroups(G_WORLD));
+      const a = new Vehicle(RAPIER, world, track, kind, v3(0, 21, -12), 0);
+      const b = new Vehicle(RAPIER, world, track, other, v3(0, 21.2, 0), Math.PI / 2);
+      a.place(a.pos, 0, 34);
+      let through = false;
+      let hit = 0;
+      for (let i = 0; i < 60; i++) {
+        a.step(DT, GO);
+        b.step(DT, { ...GO, throttle: 0 });
+        world.step();
+        a.after(DT);
+        b.after(DT);
+        hit = Math.max(hit, b.impact);
+        const over = a.pos.y - b.pos.y > 0.5 || Math.abs(a.pos.x - b.pos.x) > 0.5 || a.up.y < 0.6 || b.up.y < 0.6;
+        if (!over && a.pos.z > b.pos.z) through = true;
+      }
+      world.free();
+      expect(hit, `${kind} into ${other}`).toBeGreaterThan(1);
+      expect(through, `${kind} into ${other}`).toBe(false);
+    }
+  });
+});
+
+test('the ground that is drawn is the ground that is driven on', () => {
+  const race = new Race(track, [], 1, 1, 0);
+  race.step();
+  const at = (ix: number, iz: number): number => track.heights[ix * (GRID.nz + 1) + iz];
+  let worst = 0;
+  for (let n = 0; n < 4000; n++) {
+    const ix = (n * 37) % GRID.nx;
+    const iz = (n * 91) % GRID.nz;
+    const [u, w] = [0.3, 0.4];
+    // This is the first triangle of the drawn square: the corners a, a + 1 and b.
+    const drawn = at(ix, iz) * (1 - u - w) + at(ix + 1, iz) * u + at(ix, iz + 1) * w;
+    const x = (ix + u) * WORLD.cell - WORLD.halfX;
+    const z = (iz + w) * WORLD.cell - WORLD.halfZ;
+    if (Math.abs(x) > 395 || Math.abs(z) > 285) continue;
+    if (race.props.some((p) => Math.hypot(p.x - x, p.z - z) < 7)) continue;
+    const hit = race.world.castRay(new RAPIER.Ray(v3(x, 150, z), v3(0, -1, 0)), 400, true);
+    worst = Math.max(worst, Math.abs(150 - hit!.timeOfImpact - drawn));
+  }
+  race.dispose();
+  expect(worst).toBeLessThan(0.05);
+});
+
+test('twenty bots can finish a race', () => {
+  const race = new Race(track, [], 3);
+  let worstJoint = 0;
+  let thrown = 0;
+  let resets = 0;
+  expect(race.racers).toHaveLength(20);
+  while (race.time < 300 && race.racers.some((r) => r.finishedAt === null)) {
+    race.step();
+    for (const r of race.racers) if (r.ragdoll) worstJoint = Math.max(worstJoint, r.ragdoll.stretch());
+    for (const e of race.events) {
+      if (e.type === 'thrown') thrown++;
+      if (e.type === 'reset') resets++;
+    }
+    race.events = [];
+  }
+  expect(race.racers.filter((r) => r.finishedAt === null)).toHaveLength(0);
+  expect(new Set(race.racers.map((r) => r.place)).size).toBe(20);
+  expect(thrown).toBeGreaterThan(3);
+  expect(resets).toBeLessThan(110);
+  expect(worstJoint).toBeLessThan(0.6);
+}, 60000);
+
+test.each(KINDS)('a %s steers the right way and stays upright flat out', (kind) => {
+  const world = new RAPIER.World(v3(0, -12, 0));
+  world.timestep = DT;
+  world.createCollider(RAPIER.ColliderDesc.cuboid(900, 1, 900).setTranslation(0, 59, 0).setCollisionGroups(G_WORLD));
+  const v = new Vehicle(RAPIER, world, track, kind, v3(0, 61.2, 0), 0);
+  const run = (seconds: number, steer: number): void => {
+    for (let i = 0; i < seconds * 60; i++) {
+      v.step(DT, { ...GO, steer });
+      world.step();
+      v.after(DT);
+      expect(v.up.y).toBeGreaterThan(0.75);
+    }
+  };
+  run(5, 0);
+  expect(v.speed).toBeGreaterThan(24);
+  run(1, 1);
+  // Facing +Z, the right-hand side is -X.
+  const turned = Math.atan2(-v.fwd.x, v.fwd.z);
+  expect(turned).toBeGreaterThan(0.5);
+  expect(turned).toBeLessThan(1.6);
+  run(3, 1);
+  expect(v.speed).toBeGreaterThan(10);
+  world.free();
+});
+
+test('a parked vehicle sits still on its wheels', () => {
+  const race = new Race(track, ['jeep', 'bike', 'buggy', 'truck'], 1, 1, 4);
+  for (let i = 0; i < 180; i++) race.step();
+  for (const r of race.racers) {
+    expect(r.vehicle.grounded, r.vehicle.kind).toBeGreaterThanOrEqual(3);
+    expect(Math.abs(r.vehicle.speed)).toBeLessThan(0.6);
+    expect(r.vehicle.up.y).toBeGreaterThan(0.95);
+  }
+  race.dispose();
+});
+
+test('a rider who hits a wall at speed is thrown off and then put back on', () => {
+  const race = new Race(track, ['bike'], 1, 1, 1);
+  while (race.time < 1.2) race.step();
+  const r = race.racers[0];
+  const { signs } = landmarks(track);
+  const s = signs[0];
+  const back = v3(s.x - Math.sin(s.yaw) * 6, 0, s.z - Math.cos(s.yaw) * 6);
+  r.vehicle.body.setTranslation(v3(back.x, track.heightAt(back.x, back.z) + 0.8, back.z), true);
+  r.vehicle.body.setRotation(yawQ(s.yaw), true);
+  r.vehicle.body.setLinvel(v3(Math.sin(s.yaw) * 28, 0, Math.cos(s.yaw) * 28), true);
+  let flew = 0;
+  for (let i = 0; i < 60 * 5; i++) {
+    race.step();
+    if (r.ragdoll) flew = Math.max(flew, r.ragdoll.pos.y - track.heightAt(r.ragdoll.pos.x, r.ragdoll.pos.z));
+  }
+  expect(flew).toBeGreaterThan(1.5);
+  expect(r.ragdoll).toBeNull();
+  expect(r.vehicle.crewed).toBe(true);
+  race.dispose();
+});
