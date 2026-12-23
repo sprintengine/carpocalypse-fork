@@ -5,11 +5,19 @@ import { clamp, lerp, noise, smoothstep } from './noise';
  * A circuit, built from the data of its map. This is all maths with no browser code, so a server can run it too.
  * X runs from left to right, Z runs towards the viewer, and Y is up. Units are metres.
  */
-export const WORLD = { halfX: 400, halfZ: 290, cell: 2 };
 export const WATER_Y = 2;
-const NX = (WORLD.halfX * 2) / WORLD.cell;
-const NZ = (WORLD.halfZ * 2) / WORLD.cell;
-export const GRID = { nx: NX, nz: NZ };
+/** The distance between two corners of the ground. */
+const CELL = 2;
+
+/** The size of the land, which lies around the middle of the world. */
+export interface World {
+  halfX: number;
+  halfZ: number;
+  cell: number;
+  /** How many squares of ground there are each way. */
+  nx: number;
+  nz: number;
+}
 
 export interface Sample {
   x: number;
@@ -159,16 +167,23 @@ export class Track {
   /** The middle of the river, from its source to the far edge. It is empty on a map without one. */
   readonly river: { x: number; y: number; z: number }[];
   /** Heights at the grid corners, indexed by ix * (nz + 1) + iz, which is the order that Rapier wants. */
-  readonly heights = new Float32Array((NX + 1) * (NZ + 1));
+  readonly heights: Float32Array;
   /** For each grid corner: how much road, mud, grass and wet bank there is, from 0 to 1. */
-  readonly masks = new Float32Array((NX + 1) * (NZ + 1) * 4);
+  readonly masks: Float32Array;
   /** How far each grid corner is to the side of the nearest road, for drawing the worn wheel tracks. */
-  readonly across = new Float32Array((NX + 1) * (NZ + 1)).fill(30);
+  readonly across: Float32Array;
   /** Where the start line is along the lap. */
   readonly startS: number;
+  readonly world: World;
 
   constructor(readonly map: MapData) {
     this.startS = map.startS;
+    const [halfX, halfZ] = map.half;
+    this.world = { halfX, halfZ, cell: CELL, nx: (halfX * 2) / CELL, nz: (halfZ * 2) / CELL };
+    const corners = (this.world.nx + 1) * (this.world.nz + 1);
+    this.heights = new Float32Array(corners);
+    this.masks = new Float32Array(corners * 4);
+    this.across = new Float32Array(corners).fill(30);
     this.river = map.river.length ? sampleCurve(map.river.map(([x, z]) => [x, z, 0] as P), false, 3) : [];
     this.main = buildRoute('main', map.main.points, true, map.main.half);
     this.length = this.main.samples.length * this.main.step;
@@ -185,6 +200,7 @@ export class Track {
   }
 
   private buildTerrain(): void {
+    const { halfX, halfZ, nx: NX, nz: NZ } = this.world;
     const routes = [this.main, ...this.branches];
     // Buckets of road samples, so that each grid corner looks only at the road near it.
     const B = 32;
@@ -199,8 +215,8 @@ export class Track {
     });
     for (let ix = 0; ix <= NX; ix++) {
       for (let iz = 0; iz <= NZ; iz++) {
-        const x = ix * WORLD.cell - WORLD.halfX;
-        const z = iz * WORLD.cell - WORLD.halfZ;
+        const x = ix * CELL - halfX;
+        const z = iz * CELL - halfZ;
         const k = ix * (NZ + 1) + iz;
         let river = Infinity;
         for (const p of this.river) river = Math.min(river, (p.x - x) ** 2 + (p.z - z) ** 2);
@@ -267,8 +283,9 @@ export class Track {
   }
 
   private bilinear(x: number, z: number, get: (k: number) => number): number {
-    const fx = clamp((x + WORLD.halfX) / WORLD.cell, 0, NX - 1e-4);
-    const fz = clamp((z + WORLD.halfZ) / WORLD.cell, 0, NZ - 1e-4);
+    const { halfX, halfZ, nx: NX, nz: NZ } = this.world;
+    const fx = clamp((x + halfX) / CELL, 0, NX - 1e-4);
+    const fz = clamp((z + halfZ) / CELL, 0, NZ - 1e-4);
     const ix = Math.floor(fx);
     const iz = Math.floor(fz);
     const k = ix * (NZ + 1) + iz;

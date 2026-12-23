@@ -4,7 +4,7 @@ import { rng } from '../sim/noise';
 import { BOOST, buildBoosts } from '../sim/boosts';
 import type { Cliff } from '../sim/cliffs';
 import { landmarks, type Prop, type PropKind } from '../sim/props';
-import { GRID, WATER_Y, WORLD, type Track } from '../sim/track';
+import { WATER_Y, type Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { Kit } from './kit';
 import { blades, plantGeometry, plantMaterial } from './plants';
@@ -72,11 +72,11 @@ export function buildGround(track: Track, shade: Shade): THREE.Group {
   };
   const group = new THREE.Group();
   const C = 58;
-  const at = (ix: number, iz: number): number => track.heights[ix * (GRID.nz + 1) + iz];
-  for (let cx = 0; cx < GRID.nx; cx += C) {
-    for (let cz = 0; cz < GRID.nz; cz += C) {
-      const w = Math.min(C, GRID.nx - cx);
-      const h = Math.min(C, GRID.nz - cz);
+  const at = (ix: number, iz: number): number => track.heights[ix * (track.world.nz + 1) + iz];
+  for (let cx = 0; cx < track.world.nx; cx += C) {
+    for (let cz = 0; cz < track.world.nz; cz += C) {
+      const w = Math.min(C, track.world.nx - cx);
+      const h = Math.min(C, track.world.nz - cz);
       const pos: number[] = [];
       const nor: number[] = [];
       const mask: number[] = [];
@@ -87,12 +87,12 @@ export function buildGround(track: Track, shade: Shade): THREE.Group {
         for (let j = 0; j <= h; j++) {
           const ix = cx + i;
           const iz = cz + j;
-          pos.push(ix * WORLD.cell - WORLD.halfX, at(ix, iz), iz * WORLD.cell - WORLD.halfZ);
-          const hx = at(Math.min(GRID.nx, ix + 1), iz) - at(Math.max(0, ix - 1), iz);
-          const hz = at(ix, Math.min(GRID.nz, iz + 1)) - at(ix, Math.max(0, iz - 1));
+          pos.push(ix * track.world.cell - track.world.halfX, at(ix, iz), iz * track.world.cell - track.world.halfZ);
+          const hx = at(Math.min(track.world.nx, ix + 1), iz) - at(Math.max(0, ix - 1), iz);
+          const hz = at(ix, Math.min(track.world.nz, iz + 1)) - at(ix, Math.max(0, iz - 1));
           const l = Math.hypot(hx, 4, hz);
           nor.push(-hx / l, 4 / l, -hz / l);
-          const k = (ix * (GRID.nz + 1) + iz) * 4;
+          const k = (ix * (track.world.nz + 1) + iz) * 4;
           mask.push(track.masks[k], track.masks[k + 1], track.masks[k + 2], track.masks[k + 3]);
           across.push(track.across[k / 4]);
           const [x, y, z] = pos.slice(-3);
@@ -317,7 +317,7 @@ export function buildClutter(track: Track, amount: number, reach: number): { gro
   for (let i = 0; i < amount * 0.6; i++) {
     const p = track.river[Math.floor(r() * track.river.length)];
     const [x, z] = [p.x + (r() - 0.5) * 60, p.z + (r() - 0.5) * 60];
-    if (Math.abs(x) > WORLD.halfX - 4 || Math.abs(z) > WORLD.halfZ - 4) continue;
+    if (Math.abs(x) > track.world.halfX - 4 || Math.abs(z) > track.world.halfZ - 4) continue;
     const over = track.heightAt(x, z) - WATER_Y;
     if (over < -0.25 || over > 1.3 || track.maskAt(x, z, 0) > 0.3) continue;
     if (over > 0.05 && r() < 0.14) put('spikes', x, z, 0.8 + r() * 0.8);
@@ -330,7 +330,7 @@ export function buildClutter(track: Track, amount: number, reach: number): { gro
     const side = (r() < 0.5 ? -1 : 1) * (q.half - 1.5 + r() * r() * 34);
     const x = q.x - q.tz * side + (r() - 0.5) * 3;
     const z = q.z + q.tx * side + (r() - 0.5) * 3;
-    if (Math.abs(x) > WORLD.halfX - 4 || Math.abs(z) > WORLD.halfZ - 4) continue;
+    if (Math.abs(x) > track.world.halfX - 4 || Math.abs(z) > track.world.halfZ - 4) continue;
     const y = track.heightAt(x, z);
     if (y < WATER_Y + 0.2 || Math.abs(track.heightAt(x + 1.5, z) - y) > 1.4 || Math.abs(track.heightAt(x, z + 1.5) - y) > 1.4) continue;
     const green = track.maskAt(x, z, 2) > 0.5;

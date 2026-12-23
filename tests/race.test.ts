@@ -4,7 +4,7 @@ import { BOOST, buildBoosts } from '../src/sim/boosts';
 import { buildCliffs, underCliff } from '../src/sim/cliffs';
 import { landmarks, rockPoints, type Prop, type PropKind } from '../src/sim/props';
 import { DT, initPhysics, Race } from '../src/sim/race';
-import { GRID, WATER_Y, WORLD, type Track } from '../src/sim/track';
+import { WATER_Y, type Track } from '../src/sim/track';
 import { trackOf } from '../src/sim/maps';
 import { v3, yawQ } from '../src/sim/vec';
 import { G_WORLD, KINDS, Vehicle, type VehicleKind } from '../src/sim/vehicle';
@@ -121,16 +121,16 @@ test('no stone stands on the road', () => {
 test('the ground that is drawn is the ground that is driven on', () => {
   const race = new Race(track, [], 1, 1, 0);
   race.step();
-  const at = (ix: number, iz: number): number => track.heights[ix * (GRID.nz + 1) + iz];
+  const at = (ix: number, iz: number): number => track.heights[ix * (track.world.nz + 1) + iz];
   let worst = 0;
   for (let n = 0; n < 4000; n++) {
-    const ix = (n * 37) % GRID.nx;
-    const iz = (n * 91) % GRID.nz;
+    const ix = (n * 37) % track.world.nx;
+    const iz = (n * 91) % track.world.nz;
     const [u, w] = [0.3, 0.4];
     // This is the first triangle of the drawn square: the corners a, a + 1 and b.
     const drawn = at(ix, iz) * (1 - u - w) + at(ix + 1, iz) * u + at(ix, iz + 1) * w;
-    const x = (ix + u) * WORLD.cell - WORLD.halfX;
-    const z = (iz + w) * WORLD.cell - WORLD.halfZ;
+    const x = (ix + u) * track.world.cell - track.world.halfX;
+    const z = (iz + w) * track.world.cell - track.world.halfZ;
     if (Math.abs(x) > 395 || Math.abs(z) > 285) continue;
     if (race.props.some((p) => Math.hypot(p.x - x, p.z - z) < 7) || buildCliffs(track).some((c) => underCliff(c, x, z, 3))) continue;
     const hit = race.world.castRay(new RAPIER.Ray(v3(x, 150, z), v3(0, -1, 0)), 400, true);

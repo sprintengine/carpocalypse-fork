@@ -98,7 +98,7 @@ const scenery = buildScenery(props, shade, phone);
 const dressing = buildDressing(track);
 const strips = buildStrips(track);
 const clutter = buildClutter(track, phone ? 5000 : 14000, phone ? 60 : 170);
-const fx = new Particles(phone ? 600 : 1600, bed);
+const fx = new Particles(phone ? 600 : 1600, bed, track.world);
 const ground = buildGround(track, shade);
 if (phone) for (const m of ground.children) m.castShadow = false;
 scene.add(sky, ground, buildCliffScenery(cliffs, shade, phone), water.mesh, scenery.group, dressing.group, strips.group, clutter.group, fx.mesh);

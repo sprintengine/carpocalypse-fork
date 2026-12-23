@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CLIFF_SIDES, cliffLayers, layerPoint, underCliff, type Cliff } from '../sim/cliffs';
 import { noise, rng } from '../sim/noise';
 import { rockPoints } from '../sim/props';
-import { GRID, WORLD, type Track } from '../sim/track';
+import type { Track, World } from '../sim/track';
 
 export const SUN_DIR = new THREE.Vector3(-0.62, 0.52, 0.46).normalize();
 export const HAZE = new THREE.Color('#b4d6ea');
@@ -222,17 +222,19 @@ export function boulderGeometry(variant: number, light: boolean): THREE.BufferGe
 /** Works out once, while loading, where the walls block the sun and the sky. The live shadows cover only the nearby ground. */
 export class Shade {
   private readonly top: Float32Array;
+  private readonly world: World;
 
   constructor(track: Track, cliffs: Cliff[]) {
+    this.world = track.world;
     this.top = track.heights.slice();
     for (const c of cliffs) {
-      const R = Math.ceil((Math.max(c.sx, c.sz) * 1.5) / WORLD.cell);
-      const ci = Math.round((c.x + WORLD.halfX) / WORLD.cell);
-      const cj = Math.round((c.z + WORLD.halfZ) / WORLD.cell);
-      for (let i = Math.max(0, ci - R); i <= Math.min(GRID.nx, ci + R); i++) {
-        for (let j = Math.max(0, cj - R); j <= Math.min(GRID.nz, cj + R); j++) {
-          if (!underCliff(c, i * WORLD.cell - WORLD.halfX, j * WORLD.cell - WORLD.halfZ, -0.5)) continue;
-          const k = i * (GRID.nz + 1) + j;
+      const R = Math.ceil((Math.max(c.sx, c.sz) * 1.5) / this.world.cell);
+      const ci = Math.round((c.x + this.world.halfX) / this.world.cell);
+      const cj = Math.round((c.z + this.world.halfZ) / this.world.cell);
+      for (let i = Math.max(0, ci - R); i <= Math.min(this.world.nx, ci + R); i++) {
+        for (let j = Math.max(0, cj - R); j <= Math.min(this.world.nz, cj + R); j++) {
+          if (!underCliff(c, i * this.world.cell - this.world.halfX, j * this.world.cell - this.world.halfZ, -0.5)) continue;
+          const k = i * (this.world.nz + 1) + j;
           this.top[k] = Math.max(this.top[k], c.y + c.sy * 0.95);
         }
       }
@@ -240,9 +242,9 @@ export class Shade {
   }
 
   private at(x: number, z: number): number {
-    const i = Math.round((x + WORLD.halfX) / WORLD.cell);
-    const j = Math.round((z + WORLD.halfZ) / WORLD.cell);
-    return i < 0 || j < 0 || i > GRID.nx || j > GRID.nz ? -99 : this.top[i * (GRID.nz + 1) + j];
+    const i = Math.round((x + this.world.halfX) / this.world.cell);
+    const j = Math.round((z + this.world.halfZ) / this.world.cell);
+    return i < 0 || j < 0 || i > this.world.nx || j > this.world.nz ? -99 : this.top[i * (this.world.nz + 1) + j];
   }
 
   /** How much sun reaches a point, from 0 to 1. `skip` is how far to go before looking for walls. */

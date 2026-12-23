@@ -1,5 +1,5 @@
 import { fbm, lerp, noise, smoothstep, terrace } from '../noise';
-import { WATER_Y, WORLD } from '../track';
+import { WATER_Y } from '../track';
 import type { MapData, P, Scatter } from './map';
 
 const MAIN: P[] = [
@@ -57,8 +57,8 @@ const forestAt = (x: number, z: number, from: number): number => smoothstep(from
 
 function scatter({ track, r, roadDist, slope, covered, add, put }: Scatter): void {
   for (let i = 0; i < 9000; i++) {
-    const x = (r() * 2 - 1) * (WORLD.halfX - 12);
-    const z = (r() * 2 - 1) * (WORLD.halfZ - 12);
+    const x = (r() * 2 - 1) * (track.world.halfX - 12);
+    const z = (r() * 2 - 1) * (track.world.halfZ - 12);
     const y = track.heightAt(x, z);
     const edge = roadDist(x, z);
     const pick = r();
@@ -94,7 +94,7 @@ function scatter({ track, r, roadDist, slope, covered, add, put }: Scatter): voi
     for (let j = 0; j < 4; j++) {
       const [bx, bz] = [x + (r() - 0.5) * 6 * j, z + (r() - 0.5) * 6 * j];
       const size = j ? 0.5 + r() * 0.7 : 1.1 + r() * 1.1;
-      if (Math.abs(bx) > WORLD.halfX - 12 || Math.abs(bz) > WORLD.halfZ - 12 || Math.abs(track.heightAt(bx, bz) - WATER_Y) > 1.4) continue;
+      if (Math.abs(bx) > track.world.halfX - 12 || Math.abs(bz) > track.world.halfZ - 12 || Math.abs(track.heightAt(bx, bz) - WATER_Y) > 1.4) continue;
       if (roadDist(bx, bz) < 4 + size || covered(bx, bz)) continue;
       add('rock', bx, bz, size, size * 0.25);
     }
@@ -121,6 +121,7 @@ const wave = (s: number, a: number, b: number, amp: number, len: number): number
 export const canyon: MapData = {
   name: 'Red Canyon',
   line: 'Leap the river, or take the long way round.',
+  half: [400, 290],
   main: { points: MAIN, half: 10 },
   // Rolling bumps on the low road, and three jumps along the plateau and the forest.
   bumps: (s) => wave(s, 230, 326, 1.15, 24) + wave(s, 884, 920, 2.6, 36) + wave(s, 1120, 1156, 2.3, 36) + wave(s, 1236, 1290, 0.9, 18),

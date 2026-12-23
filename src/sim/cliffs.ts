@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { noise, rng } from './noise';
-import { WORLD, type Track } from './track';
+import type { Track } from './track';
 
 /** A stack of rounded sandstone layers that stands against a canyon wall. */
 export interface Cliff {
@@ -69,14 +69,14 @@ function work(track: Track): Cliff[] {
   const roads = [track.main, ...track.branches].flatMap((b) => b.samples);
   const h = (x: number, z: number): number => track.heightAt(x, z);
   const fits = (c: Cliff): boolean => {
-    if (Math.abs(c.x) > WORLD.halfX - 3 || Math.abs(c.z) > WORLD.halfZ - 3) return false;
+    if (Math.abs(c.x) > track.world.halfX - 3 || Math.abs(c.z) > track.world.halfZ - 3) return false;
     if (!stacks(c)) return false;
     if (out.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < (o.sx + c.sx) * 0.72)) return false;
     return !roads.some((p) => underCliff(c, p.x, p.z, p.half + c.sx * 0.12 + (p.solid ? 3 : 12)));
   };
   for (let i = 0; i < 16000; i++) {
-    let x = (r() * 2 - 1) * (WORLD.halfX - 6);
-    let z = (r() * 2 - 1) * (WORLD.halfZ - 6);
+    let x = (r() * 2 - 1) * (track.world.halfX - 6);
+    let z = (r() * 2 - 1) * (track.world.halfZ - 6);
     const [r1, r2, r3, r4] = [r(), r(), r(), r()];
     const gx = (h(x + 3, z) - h(x - 3, z)) / 6;
     const gz = (h(x, z + 3) - h(x, z - 3)) / 6;

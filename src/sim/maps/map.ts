@@ -69,6 +69,8 @@ export interface MapData {
   name: string;
   /** One line about it, for the map screen. */
   line: string;
+  /** Half of the size of the land, along X and Z, in whole metres. */
+  half: [x: number, z: number];
   /** The lap. It is a closed loop, and its first point is where lap position 0 is. */
   main: Road;
   /** Extra height along the lap, for waves and small jumps. */
