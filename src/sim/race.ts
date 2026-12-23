@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { clamp, lerp, rng } from './noise';
+import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
 import { addLandmarkColliders, addPropColliders, buildProps, type Prop } from './props';
 import { Ragdoll } from './ragdoll';
@@ -17,6 +18,7 @@ export type RaceEvent =
   | { type: 'splash'; id: number; at: V3; force: number }
   | { type: 'thrown'; id: number }
   | { type: 'reset'; id: number }
+  | { type: 'boost'; id: number }
   | { type: 'fence'; prop: number; vel: V3 };
 
 export interface Racer {
@@ -44,6 +46,9 @@ export interface Racer {
   branchPick: number[];
   /** The recent top speed, which fades. It is the speed that a rider flies off at. */
   best: number;
+  /** The furthest distance raced since the last reset, and when that was. */
+  far: number;
+  farAt: number;
 }
 
 let ready: Promise<void> | null = null;
@@ -54,6 +59,7 @@ export class Race {
   readonly world: RAPIER.World;
   readonly racers: Racer[] = [];
   readonly props: Prop[];
+  readonly boosts: Boost[];
   readonly broken = new Set<number>();
   time = -COUNTDOWN;
   events: RaceEvent[] = [];
@@ -81,6 +87,7 @@ export class Race {
       this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, 200, hz).setTranslation(x, 0, z).setCollisionGroups(G_WORLD));
     }
     this.props = buildProps(track);
+    this.boosts = buildBoosts(track);
     addPropColliders(RAPIER, this.world, this.props, G_WORLD);
     addLandmarkColliders(RAPIER, this.world, track, G_WORLD);
     addCliffColliders(RAPIER, this.world, buildCliffs(track), G_WORLD);
@@ -102,7 +109,7 @@ export class Race {
       this.racers.push({
         id, bot: !person, colour: person ? id : people.length + ((id - people.length) % (10 - people.length)), vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
-        wet: false, trouble: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0,
+        wet: false, trouble: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0,
       });
     }
     for (const r of this.racers) this.pickBranches(r);
@@ -151,7 +158,14 @@ export class Race {
       const side = dx * -v.fwd.z + dz * v.fwd.x;
       if (Math.abs(side) < 3 && o.vehicle.speed < speed + 1) push += (side > 0 ? -1 : 1) * (3 - Math.abs(side)) * 1.3;
     }
-    const lane = clamp(r.lane + push, -target.half + 2.2, target.half - 2.2);
+    // Bots go for about a third of the strips, and for different ones on each lap. They land in the middle of the road.
+    let line = v.nitro > 0 ? 0 : r.lane;
+    const lap = Math.floor(r.progress / this.track.length);
+    this.boosts.forEach((b, i) => {
+      const gap = b.s - r.s;
+      if (gap > -4 && gap < 60 && this.aim(r, b.s) === this.track.sampleAt(b.route, b.s) && (r.id * 7 + i * 3 + lap * 5) % 11 < 4) line = b.lane;
+    });
+    const lane = clamp(line + push, -target.half + 2.2, target.half - 2.2);
     const tx = target.x - target.tz * lane - pos.x;
     const tz = target.z + target.tx * lane - pos.z;
     const ahead = tx * v.fwd.x + tz * v.fwd.z;
@@ -210,6 +224,7 @@ export class Race {
     r.vehicle.place(at, Math.atan2(p.tx, p.tz), 9);
     r.trouble = 0;
     r.offTrack = 0;
+    r.far = -Infinity;
     this.events.push({ type: 'reset', id: r.id });
   }
 
@@ -240,10 +255,17 @@ export class Race {
       v.after(DT);
       const pos = v.pos;
       if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact });
-      if (v.crewed && v.kind === 'bike' && this.time > 1 && (v.impact > 8 || v.up.y < 0.25)) this.throwRider(r);
+      if (v.crewed && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 16 : 8) || v.up.y < 0.25)) this.throwRider(r);
       r.best = Math.max(r.best * 0.96, len(v.body.linvel()));
       if (v.inWater && !r.wet) this.events.push({ type: 'splash', id: r.id, at: v3(pos.x, WATER_Y, pos.z), force: r.best });
       r.wet = v.inWater;
+      const strip = v.crewed && v.grounded ? this.boosts.find((b) => onBoost(b, pos.x, pos.z, v.fwd.x, v.fwd.z)) : undefined;
+      if (strip) {
+        if (v.nitro < BOOST.seconds / 2) this.events.push({ type: 'boost', id: r.id });
+        v.nitro = BOOST.seconds;
+        // A bike is light and fast already, so it gets less. Otherwise it flies past the landings.
+        v.nitroTop = 1 + (strip.top - 1) * (v.kind === 'bike' ? BOOST.bike : 1);
+      }
 
       const near = track.locate(pos.x, pos.y, pos.z, r.s);
       if (!r.ragdoll) {
@@ -259,13 +281,20 @@ export class Race {
       }
       r.offTrack = near.dist - near.p.half;
 
+      if (r.progress > r.far + 1) {
+        r.far = r.progress;
+        r.farAt = this.time;
+      }
+
       if (go) {
+        // A bot can also be stuck while it moves, by driving forwards and backwards in the same place.
+        if (r.bot && !r.ragdoll && this.time - Math.max(0, r.farAt) > 9) r.trouble = 99;
         const upsideDown = v.up.y < 0.3 && len(v.body.linvel()) < 4;
         const lost = r.offTrack > 26 || pos.y < near.p.y - 14;
         // A person counts as stuck only beside the road, with a pedal down and nothing happening.
         const trying = r.controls.throttle > 0.3 || r.controls.brake > 0.3;
         const stuck = this.time > 2 && (r.bot ? Math.abs(v.speed) < 1.5 : r.offTrack > 1 && trying && len(v.body.linvel()) < 1);
-        r.trouble = upsideDown || lost || stuck ? r.trouble + DT : r.bot && r.trouble > 1.1 && r.trouble < 2.3 ? r.trouble + DT : 0;
+        r.trouble = upsideDown || lost || stuck || r.trouble > 9 ? r.trouble + DT : r.bot && r.trouble > 1.1 && r.trouble < 2.3 ? r.trouble + DT : 0;
         if (r.ragdoll ? r.ragdoll.age > (r.bot ? 3.5 : 3) : r.trouble > (r.bot ? 3.2 : 2.4)) this.reset(r);
       }
       for (const i of this.fences) {

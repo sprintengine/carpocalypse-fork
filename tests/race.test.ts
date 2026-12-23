@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, test } from 'vitest';
+import { BOOST, buildBoosts } from '../src/sim/boosts';
 import { buildCliffs, underCliff } from '../src/sim/cliffs';
 import { landmarks, rockPoints, type Prop, type PropKind } from '../src/sim/props';
 import { DT, initPhysics, Race } from '../src/sim/race';
@@ -199,6 +200,61 @@ test('a parked vehicle sits still on its wheels', () => {
     expect(r.vehicle.up.y).toBeGreaterThan(0.95);
   }
   race.dispose();
+});
+
+test.each(KINDS)('a boost strip makes a %s faster, and it wears off', (kind) => {
+  const race = new Race(track, [kind], 1, 1, 1);
+  while (race.time < 1) race.step();
+  const r = race.racers[0];
+  const b = race.boosts.find((q) => q.top > 1.3)!;
+  const p = track.sampleAt(b.route, b.s - 20);
+  const [x, z] = [p.x - p.tz * b.lane, p.z + p.tx * b.lane];
+  r.s = p.s;
+  r.vehicle.place(v3(x, track.heightAt(x, z) + 1, z), Math.atan2(p.tx, p.tz), r.vehicle.spec.vmax);
+  let top = 0;
+  let boosts = 0;
+  for (let i = 0; i < 60 * 4; i++) {
+    r.controls.throttle = 1;
+    race.step();
+    top = Math.max(top, r.vehicle.speed);
+    boosts += race.events.filter((e) => e.type === 'boost').length;
+    race.events = [];
+  }
+  expect(boosts).toBe(1);
+  expect(top).toBeGreaterThan(r.vehicle.spec.vmax * (kind === 'bike' ? 1.05 : 1.12));
+  expect(r.vehicle.nitro).toBe(0);
+  race.dispose();
+});
+
+test.each(KINDS)('a %s lands the boosted cliff jump and carries on', (kind) => {
+  const race = new Race(track, [kind], 1, 3, 1);
+  while (race.time < 1) race.step();
+  const r = race.racers[0];
+  const b = race.boosts.find((q) => q.route === track.branches[1])!;
+  const p = track.sampleAt(b.route, b.s - 32);
+  const [x, z] = [p.x - p.tz * b.lane, p.z + p.tx * b.lane];
+  Object.assign(r, { s: p.s, route: b.route, lane: b.lane, bot: true, branchPick: [0, 1] });
+  r.vehicle.place(v3(x, track.heightAt(x, z) + 1, z), Math.atan2(p.tx, p.tz), r.vehicle.spec.vmax * 0.95);
+  race.events = [];
+  let air = 0;
+  for (let i = 0; i < 60 * 5; i++) {
+    race.step();
+    air = Math.max(air, r.vehicle.airTime);
+    expect(r.offTrack).toBeLessThan(2);
+  }
+  expect(air).toBeGreaterThan(1);
+  expect(race.events.some((e) => e.type === 'boost')).toBe(true);
+  expect(race.events.some((e) => e.type === 'thrown' || e.type === 'reset')).toBe(false);
+  race.dispose();
+});
+
+test('every boost strip lies on the road and leaves room to go round it', () => {
+  for (const b of buildBoosts(track)) {
+    const p = track.sampleAt(b.route, b.s);
+    expect(p.solid).toBe(true);
+    expect(Math.abs(b.lane) + BOOST.half).toBeLessThan(p.half);
+    expect(p.half * 2 - BOOST.half * 2).toBeGreaterThan(10);
+  }
 });
 
 test('a person who is wedged beside the road is put back on it', () => {

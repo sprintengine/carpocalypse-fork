@@ -7,7 +7,7 @@ import { Sound } from './audio';
 import { Input } from './input';
 import { Actors } from './render/actors';
 import { Particles } from './render/fx';
-import { buildClutter, buildDressing, buildGround, buildScenery, buildCliffScenery, buildSky, buildWater } from './render/land';
+import { buildClutter, buildDressing, buildGround, buildScenery, buildCliffScenery, buildSky, buildStrips, buildWater } from './render/land';
 import { buildSeatedRider, buildVehicle, livery } from './render/models';
 import { HAZE, Shade, SUN_DIR } from './render/rock';
 import { buildCliffs } from './sim/cliffs';
@@ -83,11 +83,12 @@ const cliffs = buildCliffs(track);
 const shade = new Shade(track, cliffs);
 const scenery = buildScenery(props, shade, phone);
 const dressing = buildDressing(track);
+const strips = buildStrips(track);
 const clutter = buildClutter(track, phone ? 5000 : 14000, phone ? 60 : 170);
 const fx = new Particles(phone ? 500 : 1400);
 const ground = buildGround(track, shade);
 if (phone) for (const m of ground.children) m.castShadow = false;
-scene.add(sky, ground, buildCliffScenery(cliffs, shade, phone), water.mesh, scenery.group, dressing.group, clutter.group, fx.mesh);
+scene.add(sky, ground, buildCliffScenery(cliffs, shade, phone), water.mesh, scenery.group, dressing.group, strips.group, clutter.group, fx.mesh);
 const pmrem = new THREE.PMREMGenerator(renderer);
 {
   const env = new THREE.Scene();
@@ -202,6 +203,9 @@ function handle(e: RaceEvent): void {
     fx.burst(e.at, n, 2 + e.force * 0.28, 2.5 + e.force * 0.3, { colour: '#dff8ff', size: 0.55, life: 0.9, alpha: 0.85, gravity: 12, grow: 1.2 });
     fx.burst(e.at, n * 0.6, 1 + e.force * 0.2, 4 + e.force * 0.32, { colour: '#6fd6ee', size: 0.3, life: 1, alpha: 0.9, gravity: 13, grow: 0.5 });
     if (heard(e) > 0.1) sound.splash(heard(e) * 0.55);
+  } else if (e.type === 'boost') {
+    if (heard(e) > 0.1) sound.whoosh(heard(e) * (me ? 0.4 : 0.15));
+    if (me) shake = Math.max(shake, 0.22);
   } else if (e.type === 'thrown') {
     if (heard(e) > 0.1) sound.wheee(heard(e) * 0.22);
   } else if (e.type === 'fence') {
@@ -219,6 +223,18 @@ function trail(dt: number): void {
     const v = r.vehicle;
     const pos = v.pos;
     const speed = Math.abs(v.speed);
+    if (v.nitro > 0 && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
+      // Blue flames from the back.
+      const lv = v.body.linvel();
+      const out = v3(lv.x - v.fwd.x * 9, lv.y, lv.z - v.fwd.z * 9);
+      const n = Math.ceil(dt * 150);
+      for (let i = 0; i < n; i++) {
+        const side = v.kind === 'bike' ? 0 : (i % 2 ? 0.5 : -0.5) * v.spec.half.x;
+        const tail = add(pos, rotate(v.rot, v3(side, v.spec.boxY - 0.15, -v.spec.half.z - 0.2 - Math.random() * 0.9)));
+        fx.emit(tail, out, { colour: i % 2 ? '#2a7dff' : '#59d4ff', size: 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
+        fx.emit(tail, out, { colour: '#f2fdff', size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
+      }
+    }
     if (speed < 5 || !v.grounded || camera.position.distanceToSquared(pos as THREE.Vector3) > (phone ? 60 : 130) ** 2) continue;
     const wheel = v.wheels[2 + Math.floor(Math.random() * 2)];
     if (!wheel.ground) continue;
@@ -354,7 +370,7 @@ function moveCamera(dt: number): void {
   camera.position.x += (Math.random() - 0.5) * shake;
   camera.position.y += (Math.random() - 0.5) * shake;
   camera.lookAt(look);
-  const fov = (portrait ? 74 : 60) + Math.min(16, fast * 0.42);
+  const fov = (portrait ? 74 : 60) + Math.min(16, fast * 0.42) + (v.nitro > 0 ? 13 : 0);
   camera.fov += (fov - camera.fov) * Math.min(1, dt * 4);
   camera.updateProjectionMatrix();
 }
@@ -407,6 +423,7 @@ function frame(now: number): void {
   }
   water.tick(clockT);
   dressing.tick(clockT);
+  strips.tick(clockT);
   clutter.tick(camera.position);
   fx.tick(dt, camera);
   sky.position.set(camera.position.x * 0.8, 0, camera.position.z * 0.8);
