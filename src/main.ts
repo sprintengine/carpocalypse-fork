@@ -63,6 +63,9 @@ if (!phone) {
 }
 const maxRatio = Math.min(devicePixelRatio, phone ? 1.6 : 2);
 let ratio = maxRatio;
+/** The sharpest picture that this machine has not failed to keep up with. */
+let best = maxRatio;
+let raised = false;
 let drawn = false;
 function resize(): void {
   drawn = false;
@@ -139,7 +142,7 @@ menu.onKind = (kind) => {
   link?.pick(kind);
 };
 menu.onTick = (left) => {
-  if (left > 0 && left <= 3 && current === 'menu') sound.tone(440, 0.12, 0.12);
+  if (left > 0 && left <= 3 && current === 'menu') sound.beep(0.35);
 };
 
 const say = (text: string): void => document.querySelectorAll('.note').forEach((n) => (n.textContent = text));
@@ -170,7 +173,8 @@ function home(): void {
 }
 /** Takes the race off the track. */
 function clear(): void {
-  if (race) sound.drive('jeep', 0, 0, false, false, false);
+  sound.drive(null);
+  fallen.clear();
   if (actors) scene.remove(actors.group);
   race?.dispose();
   scenery.restore();
@@ -257,6 +261,9 @@ let lastCount = 9;
 let camYaw = 0;
 let finishAt = 0;
 const camPos = new THREE.Vector3();
+/** Where the camera wanted to be, and to look, in the last frame. */
+const camWas = new THREE.Vector3();
+const lookWas = new THREE.Vector3();
 const look = new THREE.Vector3();
 const focus = new THREE.Vector3();
 
@@ -310,14 +317,28 @@ input.onReset = () => {
 function heard(e: RaceEvent): number {
   if (director || e.type === 'reset' || e.type === 'fence') return 0;
   const d = actors!.list[e.id].model.root.position.distanceTo(camera.position);
-  return Math.max(0, 1 - d / 70);
+  // Things sound much quieter further away.
+  return Math.max(0, 1 - d / 70) ** 2;
+}
+
+/** Riders who are still in the air. */
+const fallen = new Set<number>();
+/** Plays the thump when a flying rider comes down. */
+function landings(): void {
+  for (const id of fallen) {
+    const doll = race!.racers[id].ragdoll;
+    const at = doll?.pos;
+    if (at && (doll.age < 0.3 || at.y > track.heightAt(at.x, at.z) + 0.75)) continue;
+    fallen.delete(id);
+    if (at) sound.thump(Math.max(0, 1 - camera.position.distanceTo(at as THREE.Vector3) / 70));
+  }
 }
 
 function handle(e: RaceEvent): void {
   const me = !director && e.type !== 'fence' && e.id === mine;
   if (e.type === 'impact') {
-    const vol = heard(e) * Math.min(1, e.force / 14);
-    if (vol > 0.05) sound.crash(vol * 0.6);
+    if (e.landing) sound.land(e.force, heard(e));
+    else sound.crash(e.force, heard(e));
     if (e.force > 5) fx.burst(e.at, 6, 4, 3, { kind: 'glow', colour: '#ffcf5a', size: 0.14, life: 0.5, alpha: 1, gravity: 12, grow: 0 });
     if (e.force > 4) fx.burst(e.at, 8, 3, 2, { colour: '#dc9a62', size: 1.1, life: 0.9, alpha: 0.5 });
     if (me) shake = Math.max(shake, Math.min(0.7, e.force * 0.045));
@@ -328,17 +349,18 @@ function handle(e: RaceEvent): void {
     fx.burst(e.at, n * 0.6, 1 + e.force * 0.2, 4 + e.force * 0.32, { kind: 'drop', colour: '#8fdcf0', size: 0.11, life: 1.1, alpha: 0.9, gravity: 13, grow: 0, sun });
     fx.burst(e.at, n * 0.5, 1 + e.force * 0.22, 2 + e.force * 0.2, { colour: '#f0fbff', size: 1.3, life: 0.9, alpha: 0.8, gravity: 5, grow: 1.4, sun });
     fx.burst(e.at, 7, 1.5 + e.force * 0.12, 0, { kind: 'foam', colour: '#f2fcff', size: 2.2, life: 2.6, alpha: 0.9, grow: 1.3, sun });
-    if (heard(e) > 0.1) sound.splash(heard(e) * 0.55);
+    sound.splash(heard(e));
   } else if (e.type === 'boost') {
-    if (heard(e) > 0.1) sound.whoosh(heard(e) * (me ? 0.4 : 0.15));
+    if (me || heard(e) > 0.5) sound.boost(heard(e) * (me ? 1 : 0.4));
     if (me) shake = Math.max(shake, 0.22);
   } else if (e.type === 'thrown') {
-    if (heard(e) > 0.1) sound.wheee(heard(e) * 0.22);
+    sound.yell(heard(e));
+    fallen.add(e.id);
   } else if (e.type === 'fence') {
     scenery.hide(e.prop);
     const p = props[e.prop];
     fx.burst(v3(p.x, p.y + 0.8, p.z), 16, 3, 4, { kind: 'drop', colour: '#a0683d', size: 0.24, life: 1.4, alpha: 1, gravity: 12, grow: 0 });
-    if (!director && camera.position.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) < 50) sound.crash(0.3);
+    if (!director && camera.position.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) < 50) sound.fence(0.8);
   }
 }
 
@@ -438,7 +460,8 @@ function hud(): void {
   set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6)}<small> km/h</small>`);
   const count = Math.ceil(-r.time);
   if (count !== lastCount && count <= 3 && count >= 0) {
-    sound.tone(count ? 440 : 880, count ? 0.18 : 0.6, 0.2);
+    if (count) sound.beep();
+    else sound.go();
     lastCount = count;
   }
   set('#big', r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
@@ -461,6 +484,16 @@ function results(): void {
     li.append(cells[0], dot, cells[1], cells[2]);
     list.append(li);
   }
+}
+
+/**
+ * Moves `at` towards something that went from `was` to `now` during this frame. The distance it stays behind is the same
+ * for short and long frames. Otherwise everything on the screen would jump whenever the frames are uneven.
+ */
+function chase(at: number, was: number, now: number, rate: number, dt: number): number {
+  if (dt <= 0) return at;
+  const lag = (now - was) / dt / rate;
+  return now - lag - (was - at - lag) * Math.exp(-rate * dt);
 }
 
 function moveCamera(dt: number): void {
@@ -494,19 +527,27 @@ function moveCamera(dt: number): void {
       const go = Math.atan2(lv.x, lv.z);
       want = nose + Math.atan2(Math.sin(go - nose), Math.cos(go - nose)) * 0.45;
     }
-    camYaw += Math.atan2(Math.sin(want - camYaw), Math.cos(want - camYaw)) * Math.min(1, dt * 5.5);
+    camYaw += Math.atan2(Math.sin(want - camYaw), Math.cos(want - camYaw)) * (1 - Math.exp(-5.5 * dt));
   }
   if (me.finishedAt !== null) camYaw += dt * 0.7;
   const size = { jeep: 6.9, buggy: 6.7, truck: 9, bike: 5.4 }[v.kind] + (portrait ? 3 : 0);
   const back = size + fast * 0.05;
   const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3, focus.z - Math.cos(camYaw) * back);
   // Stick to the vehicle along the ground, and follow it up and down more slowly, so that jumps feel high.
-  const k = Math.min(1, dt * (flying ? 3.5 : 16));
-  camPos.x += (target.x - camPos.x) * k;
-  camPos.z += (target.z - camPos.z) * k;
-  camPos.y += (target.y - camPos.y) * Math.min(1, dt * 6.5);
+  const k = flying ? 3.5 : 16;
+  const ahead = new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17, focus.z + Math.cos(camYaw) * 4);
+  // After a respawn there is no path to follow.
+  if (camWas.distanceToSquared(target) > 100) {
+    camWas.copy(target);
+    lookWas.copy(ahead);
+  }
+  camPos.x = chase(camPos.x, camWas.x, target.x, k, dt);
+  camPos.z = chase(camPos.z, camWas.z, target.z, k, dt);
+  camPos.y = chase(camPos.y, camWas.y, target.y, 6.5, dt);
+  camWas.copy(target);
   camPos.y = Math.max(camPos.y, track.heightAt(camPos.x, camPos.z) + 1.1, WATER_Y + 0.8);
-  look.lerp(new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17, focus.z + Math.cos(camYaw) * 4), Math.min(1, dt * 18));
+  look.set(chase(look.x, lookWas.x, ahead.x, 18, dt), chase(look.y, lookWas.y, ahead.y, 18, dt), chase(look.z, lookWas.z, ahead.z, 18, dt));
+  lookWas.copy(ahead);
   camera.position.copy(camPos);
   shake *= Math.max(0, 1 - dt * 6);
   camera.position.x += (Math.random() - 0.5) * shake;
@@ -577,7 +618,12 @@ function frame(now: number): void {
     race.events = [];
     trail(dt);
     hud();
-    sound.drive(me.vehicle.kind, me.vehicle.speed, race.time < 0 ? input.throttle : me.controls.throttle, me.vehicle.grounded > 0, me.vehicle.inWater, current === 'race' && !me.ragdoll && !upright);
+    landings();
+    const v = me.vehicle;
+    sound.drive(current !== 'race' || me.ragdoll || upright ? null : {
+      kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : me.controls.throttle, brake: me.controls.brake,
+      sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : v.mud > 0.4 ? 'mud' : 'dirt',
+    }, dt);
     if (me.finishedAt !== null) {
       finishAt ||= race.time;
       if (race.time - finishAt > 4) {
@@ -605,15 +651,19 @@ function frame(now: number): void {
 
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
   if (real < 0.25) {
-    slow = real > 1 / 45 ? slow + 1 : Math.max(0, slow - 1);
+    // One slow frame in four is enough to look jerky.
+    slow = real > 1 / 45 ? slow + 3 : Math.max(0, slow - 1);
     quick = real < 1 / 55 ? quick + 1 : 0;
-    if (slow > 40 && landing && ratio <= 0.75) still = true;
-    if (slow > 40 && ratio > 0.75) {
+    if (slow > 80 && landing && ratio <= 0.75) still = true;
+    if (slow > 80 && ratio > 0.75) {
       ratio = Math.max(0.75, ratio * 0.85);
+      if (raised) best = ratio;
+      raised = false;
       slow = quick = 0;
       resize();
-    } else if (quick > 900 && ratio < maxRatio) {
-      ratio = Math.min(maxRatio, ratio * 1.1);
+    } else if (quick > 900 && ratio < best) {
+      ratio = Math.min(best, ratio * 1.1);
+      raised = true;
       quick = 0;
       resize();
     }
@@ -647,3 +697,4 @@ const invited = new URLSearchParams(location.search).get('game');
 home();
 requestAnimationFrame(frame);
 if (invited) meet(invited);
+sound.preload();

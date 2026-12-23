@@ -37,7 +37,7 @@ function meet(kinds: ('jeep' | 'bike' | 'truck')[]) {
     p.token = room.join(p.send, kind, undefined, () => `t${i}`)!;
     return p;
   });
-  return { room, people, run: (seconds: number, each: () => void = () => {}) => {
+  return { room, people, clock: () => now, run: (seconds: number, each: () => void = () => {}) => {
     for (let t = 0; t < seconds; t += 0.05) {
       now += 50;
       each();
@@ -62,7 +62,7 @@ test('a position survives the trip', () => {
 });
 
 test('the server follows a person, drives for them when they go quiet, and gives the wheel back', () => {
-  const { room, people: [a], run } = meet(['jeep']);
+  const { room, people: [a], run, clock } = meet(['jeep']);
   begin(room, [a]);
   const start = a.told.find((m) => m.t === 'start')!;
   const own = new Race(track, start.kinds, start.seed);
@@ -74,7 +74,7 @@ test('the server follows a person, drives for them when they go quiet, and gives
   const play = (): void => {
     a.news?.racers.forEach((n, i) => i && own.follow(own.racers[i], n.moving, 0));
     for (acc += 0.05; acc >= DT; acc -= DT) own.step();
-    room.hear(a.token, writeMine(me, spell, 1, 0));
+    room.hear(a.token, writeMine(me, spell, clock(), 0));
   };
   // An own idea of how to drive: the bot's.
   me.bot = true;
@@ -99,6 +99,34 @@ test('the server follows a person, drives for them when they go quiet, and gives
   run(3, play);
   expect(a.news!.spell).toBe(1);
   expect(a.news!.racers[0].progress).toBeGreaterThan(back);
+  own.dispose();
+  room.close();
+});
+
+test('a vehicle moves evenly when its messages arrive unevenly', () => {
+  const { room, people: [a], run, clock } = meet(['jeep']);
+  begin(room, [a]);
+  const start = a.told.find((m) => m.t === 'start')!;
+  const own = new Race(track, start.kinds, start.seed);
+  const me = own.racers[start.you];
+  me.bot = true;
+  const post: { at: number; data: Uint8Array }[] = [];
+  const paces: number[] = [];
+  let acc = 0;
+  let n = 0;
+  let old = a.news?.racers[0].moving.pos;
+  run(10, () => {
+    for (acc += 0.05; acc >= DT; acc -= DT) own.step();
+    // They send ten messages a second, and every other one is held up on the way.
+    if (n++ % 2 === 0) post.push({ at: clock() + (n % 4 === 1 ? 50 : 0), data: writeMine(me, 0, clock(), 25) });
+    while (post.length && post[0].at <= clock()) room.hear(a.token, post.shift()!.data);
+    const pos = a.news?.racers[0].moving.pos;
+    if (pos && old && n > 140) paces.push(Math.hypot(pos.x - old.x, pos.z - old.z) / 0.05);
+    old = pos;
+  });
+  const uneven = paces.slice(1).map((p, i) => Math.abs(p - paces[i]) / Math.max(5, paces[i])).sort((x, y) => x - y);
+  expect(Math.max(...paces)).toBeGreaterThan(8);
+  expect(uneven[Math.floor(uneven.length * 0.8)]).toBeLessThan(0.15);
   own.dispose();
   room.close();
 });

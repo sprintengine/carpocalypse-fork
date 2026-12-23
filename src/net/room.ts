@@ -20,6 +20,8 @@ interface Player {
   heardAt: number;
   stamp: number;
   stampAt: number;
+  /** How far this clock is ahead of theirs, counting the usual delay, in milliseconds. */
+  ahead: number | null;
 }
 
 /** How long the server waits before it drives for somebody who has gone quiet. */
@@ -71,7 +73,7 @@ export class Room {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), kind, ready: false, send, lostAt: 0, id: -1, spell: 0, heardAt: 0, stamp: 0, stampAt: 0 };
+      p = { token: fresh(), kind, ready: false, send, lostAt: 0, id: -1, spell: 0, heardAt: 0, stamp: 0, stampAt: 0, ahead: null };
       this.players.push(p);
     }
     // They may have picked another vehicle while the connection was down.
@@ -173,9 +175,14 @@ export class Room {
     p.stampAt = this.now();
     if (m.spell !== p.spell) return;
     p.heardAt = p.stampAt;
+    // A message that took longer than usual is older by that much.
+    const ahead = p.stampAt - m.stamp;
+    if (p.ahead === null || Math.abs(ahead - p.ahead) > 1000) p.ahead = ahead;
+    const late = ahead - p.ahead;
+    p.ahead += late * 0.05;
     r.remote = true;
     r.bot = false;
-    this.race!.follow(r, m.me, Math.min(0.25, m.delay / 1000));
+    this.race!.follow(r, m.me, Math.min(0.25, Math.max(0, m.delay + late) / 1000));
   }
 
   /** Call this often. It runs as many steps of the race as the clock asks for. */

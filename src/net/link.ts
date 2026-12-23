@@ -158,7 +158,10 @@ export class Link {
       if (trip >= 0 && trip < 3000) this.delay += (trip / 2 - this.delay) * 0.1;
     }
     const off = n.time + this.delay / 1000 - race.time;
-    race.time += Math.abs(off) > 0.3 ? off : off * 0.1;
+    race.time += Math.abs(off) > 0.3 ? off : off * 0.05;
+    // Messages do not arrive evenly, so the age comes from the time that the server wrote on this one. Guessing it from
+    // the usual delay makes everybody speed up and slow down with each message.
+    const age = Math.min(0.25, Math.max(0, race.time - n.time));
     n.racers.forEach((s, i) => {
       const r = race.racers[i];
       r.place = s.place;
@@ -166,7 +169,7 @@ export class Link {
       if (i !== this.you) {
         r.remote = true;
         r.progress = s.progress;
-        race.follow(r, s.moving, Math.min(0.25, this.delay / 1000));
+        race.follow(r, s.moving, age);
       } else if (n.spell !== this.spell && now - this.tickedAt < 500) {
         // The server drove for a while, so carry on from where it got to. A hidden page waits until it is seen
         // again, because the server keeps driving until then.
