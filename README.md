@@ -3,7 +3,8 @@
 A bright, chaotic off-road race that runs in the browser. Twenty racers in jeeps, dirt bikes, buggies and trucks fight it
 out over a canyon circuit with big jumps, a river, mud, a forest and a cliff road. The road splits in two places.
 
-You race against bots for now. Racing with friends comes next, followed by damage and bombs.
+Race alone against bots, or press Race friends and share the code. Up to twenty people can race together, and bots fill
+the rest of the grid. Damage and bombs come next.
 
 Blue strips on the road give a short burst of speed. Two of them lead to a jump.
 
@@ -11,8 +12,20 @@ Blue strips on the road give a short burst of speed. Two of them lead to a jump.
 
 ```bash
 npm install
-npm run dev      # then open the address that it prints
+npm run build
+npm start        # then open http://127.0.0.1:8792
 ```
+
+That runs the game and its server in one small Node program. To put it on another machine, use the `Dockerfile`:
+
+```bash
+docker build -t carpocalypse .
+docker run -p 8080:8080 carpocalypse
+```
+
+`PORT` and `HOST` choose where it listens, and `ROOMS` is how many games may run at once, which is 20 unless you say
+otherwise. A race uses about 3 percent of a fast laptop core and 50 MB of memory. While working on the game, run `npm run dev`
+beside `npm start`.
 
 | | Keyboard | Gamepad | Phone |
 | --- | --- | --- | --- |
@@ -25,7 +38,10 @@ npm run dev      # then open the address that it prints
 
 - `src/sim/` holds the track, the physics, the bots and the race rules. It has no browser code, so a server can run it too.
 - `src/render/` draws all of that with Three.js. Every model, texture and sound is made in code, so there are no asset files.
+- `src/net/` connects friends. The server runs the whole race with the bots and decides the places. Each person's device
+  drives their own vehicle, so steering has no delay, and every screen simulates the others between messages.
+- `server/` is the Node program that serves the page and holds the rooms.
 - The ground is drawn from the same heights that the physics uses, and rocks collide with the same shape that you see.
 
 `npm test` checks that no vehicle can drive through a tree, a boulder, a sign or another vehicle, and that twenty bots can
-finish a race. `npm run build` makes the version to publish, in `dist/`.
+finish a race. It also checks that people in a room can lose their connection, come back and race again.

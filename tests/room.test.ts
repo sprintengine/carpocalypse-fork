@@ -1,0 +1,152 @@
+import { beforeAll, expect, test, vi } from 'vitest';
+import { Room } from '../src/net/room';
+import { address, readMine, readNews, writeMine, writeNews, type News, type Tell } from '../src/net/wire';
+import { DT, initPhysics, Race } from '../src/sim/race';
+import { Track } from '../src/sim/track';
+
+let track: Track;
+// Two of these run a lot of physics, which takes a while on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
+beforeAll(async () => {
+  // Every room picks the same race.
+  vi.spyOn(Math, 'random').mockReturnValue(0.42);
+  await initPhysics();
+  track = new Track();
+});
+
+/** A room with a clock that the test moves, and people who write down what they are told. */
+function meet(kinds: ('jeep' | 'bike' | 'truck')[]) {
+  let now = 1000;
+  const room = new Room('TEST', track, () => now);
+  const people = kinds.map((kind, i) => {
+    const p = {
+      token: '', told: [] as Tell[], news: null as News | null,
+      send: (d: string | Uint8Array): void => {
+        if (typeof d === 'string') p.told.push(JSON.parse(d) as Tell);
+        else p.news = readNews(d.slice().buffer as ArrayBuffer);
+      },
+    };
+    p.token = room.join(p.send, kind, undefined, () => `t${i}`)!;
+    return p;
+  });
+  return { room, people, run: (seconds: number, each: () => void = () => {}) => {
+    for (let t = 0; t < seconds; t += 0.05) {
+      now += 50;
+      each();
+      room.tick();
+    }
+  } };
+}
+
+test('a position survives the trip', () => {
+  const race = new Race(track, ['jeep'], 4);
+  for (let i = 0; i < 500; i++) race.step();
+  const r = race.racers[7];
+  const got = readNews(address(writeNews(race), 3, 77, 12).buffer as ArrayBuffer);
+  expect([got.spell, got.stamp, got.held, got.racers.length]).toEqual([3, 77, 12, 20]);
+  const p = r.vehicle.pos;
+  const q = got.racers[7].moving.pos;
+  expect(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)).toBeLessThan(0.03);
+  expect(got.racers[7].progress).toBeCloseTo(r.progress, 2);
+  expect(readMine(writeMine(r, 9, 5, 40))).toMatchObject({ spell: 9, stamp: 5, delay: 40, me: { thrown: !!r.ragdoll } });
+  expect(readMine(new Uint8Array(5))).toBeNull();
+  race.dispose();
+});
+
+test('the server follows a person, drives for them when they go quiet, and gives the wheel back', () => {
+  const { room, people: [a], run } = meet(['jeep']);
+  room.hear(a.token, { t: 'go' });
+  const start = a.told.find((m) => m.t === 'start')!;
+  const own = new Race(track, start.kinds, start.seed);
+  const me = own.racers[start.you];
+  own.judge = false;
+  for (const r of own.racers) r.remote = r !== me;
+  let spell = 0;
+  let acc = 0;
+  const play = (): void => {
+    a.news?.racers.forEach((n, i) => i && own.follow(own.racers[i], n.moving, 0));
+    for (acc += 0.05; acc >= DT; acc -= DT) own.step();
+    room.hear(a.token, writeMine(me, spell, 1, 0));
+  };
+  // An own idea of how to drive: the bot's.
+  me.bot = true;
+  run(9, play);
+  const there = a.news!.racers[0].moving.pos;
+  const here = me.vehicle.pos;
+  expect(me.progress).toBeGreaterThan(40);
+  expect(Math.hypot(there.x - here.x, there.z - here.z)).toBeLessThan(2.5);
+  expect(a.news!.spell).toBe(0);
+
+  const left = a.news!.racers[0].progress;
+  run(6);
+  expect(a.news!.spell).toBe(1);
+  expect(a.news!.racers[0].progress).toBeGreaterThan(left + 30);
+
+  // What they send from the old place no longer counts, until they have caught up.
+  run(0.5, play);
+  expect(a.news!.racers[0].progress).toBeGreaterThan(left + 30);
+  own.follow(me, a.news!.racers[0].moving, 0, true);
+  spell = a.news!.spell;
+  const back = a.news!.racers[0].progress;
+  run(3, play);
+  expect(a.news!.spell).toBe(1);
+  expect(a.news!.racers[0].progress).toBeGreaterThan(back);
+  own.dispose();
+  room.close();
+});
+
+test('people can leave, come back, and race again', () => {
+  const { room, people: [a, b], run } = meet(['jeep', 'truck']);
+  room.hear(a.token, { t: 'go' });
+  run(1);
+  room.lost(b.token, b.send);
+  b.told.length = 0;
+  expect(room.join(b.send, 'truck', b.token, () => 'new')).toBe(b.token);
+  expect(b.told.map((m) => m.t)).toEqual(['room', 'start']);
+  // When everybody has gone back to the room, the next race can start.
+  for (const p of [a, b]) room.hear(p.token, { t: 'back' });
+  run(0.2);
+  expect(a.told.at(-1)).toMatchObject({ t: 'room', racing: false, kinds: ['jeep', 'truck'] });
+  room.hear(b.token, { t: 'leave' });
+  expect(a.told.at(-1)).toMatchObject({ kinds: ['jeep'], you: 0 });
+  room.hear(a.token, { t: 'go' });
+  expect(a.told.filter((m) => m.t === 'start')).toHaveLength(2);
+  expect(b.told.at(-1)).not.toMatchObject({ t: 'start' });
+  room.lost(a.token, a.send);
+  expect(room.stale).toBe(false);
+  run(61);
+  expect(room.stale).toBe(true);
+  room.close();
+});
+
+test('a race waits for somebody whose connection was lost', () => {
+  const { room, people: [a, b], run } = meet(['jeep', 'truck']);
+  room.hear(a.token, { t: 'go' });
+  run(1);
+  room.hear(b.token, { t: 'back' });
+  room.lost(a.token, a.send);
+  run(5);
+  a.told.length = 0;
+  expect(room.join(a.send, 'jeep', a.token, () => 'new')).toBe(a.token);
+  expect(a.told.map((m) => m.t)).toEqual(['room', 'start']);
+  // If they stay away for longer, the others can race again, and they hear that theirs is over.
+  room.lost(a.token, a.send);
+  run(21);
+  expect(b.told.at(-1)).toMatchObject({ t: 'room', racing: false });
+  a.told.length = 0;
+  room.join(a.send, 'jeep', a.token, () => 'new');
+  expect(a.told.map((m) => m.t)).toEqual(['room', 'end']);
+  room.close();
+});
+
+test('twenty people can race with no bots, and nobody else fits', () => {
+  const { room, people, run } = meet(Array(20).fill('jeep') as 'jeep'[]);
+  expect(room.join(() => {}, 'jeep', undefined, () => 'x')).toBeNull();
+  room.hear(people[19].token, { t: 'go' });
+  run(0.5);
+  expect(people[19].told.find((m) => m.t === 'start')).toMatchObject({ you: 19 });
+  const at = people[0].news!.racers.map((r) => r.moving.pos);
+  // Everybody starts in a place of their own.
+  for (const [i, p] of at.entries()) for (const q of at.slice(i + 1)) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(3);
+  room.close();
+});

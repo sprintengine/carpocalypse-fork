@@ -5,6 +5,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { Sound } from './audio';
 import { Input } from './input';
+import { Link } from './net/link';
+import { isKind } from './net/wire';
 import { Actors } from './render/actors';
 import { Particles } from './render/fx';
 import { buildClutter, buildDressing, buildGround, buildScenery, buildCliffScenery, buildSky, buildStrips } from './render/land';
@@ -22,6 +24,8 @@ const NAMES = [
   'You', 'Dusty', 'Marge', 'Skids', 'Big Al', 'Pickles', 'Roxy', 'Wobble', 'Tank', 'Biscuit', 'Turbo Tina', 'Mudge', 'Clutch', 'Nacho', 'Sprocket',
   'Granny', 'Bonk', 'Rusty', 'Pepper', 'Spud',
 ];
+/** People and bots share these names. Only you are called You. */
+const nameOf = (id: number): string => (id === mine ? 'You' : id === 0 ? 'Ziggy' : NAMES[id]);
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const input = new Input($('#pad'));
 const phone = input.touch;
@@ -100,6 +104,9 @@ const pmrem = new THREE.PMREMGenerator(renderer);
   scene.add(sky);
 }
 
+/** Which racer this player drives. */
+let mine = 0;
+let link: Link | null = null;
 let resultsAt = 0;
 let current: 'menu' | 'race' | 'results' = 'menu';
 let autopilot = false;
@@ -127,7 +134,7 @@ const parked = KINDS.map((kind, i) => {
   stage.add(g.root);
   const b = document.createElement('button');
   b.textContent = kind === 'bike' ? 'Dirt bike' : kind;
-  b.addEventListener('click', () => startRace(kind));
+  b.addEventListener('click', () => choose(kind));
   $('#picks').append(b);
   return { kind, root: g.root, dirt: g.dirt, button: b };
 });
@@ -137,10 +144,93 @@ renderer.domElement.addEventListener('click', (e) => {
   const ray = new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
   const hit = parked.find((p) => ray.intersectObject(p.root, true).length);
-  if (hit) startRace(hit.kind);
+  if (hit) choose(hit.kind);
+});
+
+/** Alone, this starts a race at once. With friends, it only changes your vehicle. */
+function choose(kind: VehicleKind): void {
+  localStorage.setItem('kind', kind);
+  if (link) link.pick(kind);
+  else startRace(kind);
+}
+
+const room = $('#room');
+const say = (text: string): void => {
+  $('#note').textContent = text;
+};
+function showRoom(): void {
+  const l = link?.lobby;
+  document.body.classList.toggle('friends', !!l);
+  for (const p of parked) p.button.classList.toggle('mine', !!l && l.kinds[l.you] === p.kind);
+  if (!l) return;
+  $('#code').textContent = l.code;
+  $<HTMLButtonElement>('#go').disabled = l.racing;
+  $('#go').textContent = l.racing ? 'Racing' : 'Go';
+  // A big group gets two columns of names, without the vehicles.
+  const crowd = l.kinds.length > 8;
+  room.classList.toggle('crowd', crowd);
+  room.replaceChildren(...l.kinds.map((kind, i) => {
+    const li = document.createElement('li');
+    const dot = document.createElement('i');
+    dot.style.background = livery(i).paint;
+    li.classList.toggle('me', i === l.you);
+    li.append(dot, `${i === l.you ? 'You' : i === 0 ? 'Ziggy' : NAMES[i]}${crowd ? '' : `, ${kind}`}`);
+    return li;
+  }));
+}
+function meet(code?: string): void {
+  const kept = localStorage.getItem('kind');
+  say('');
+  link?.leave();
+  link = new Link(isKind(kept) ? kept : 'jeep');
+  link.onRoom = (l) => {
+    history.replaceState(null, '', `?game=${l.code}`);
+    showRoom();
+  };
+  link.onStart = (seed, kinds, you) => {
+    // After a lost connection the same race is still on the screen.
+    if (!race || raceSeed !== seed) startRace(kinds[you], { seed, kinds, you });
+    link!.follow(race!, you);
+  };
+  link.onNo = (why) => {
+    link = null;
+    history.replaceState(null, '', location.pathname);
+    say(why === 'gone' ? 'That game has ended' : why === 'full' ? 'That game is full' : 'The game server is not answering');
+    showRoom();
+  };
+  link.open(code);
+}
+$('#meet').addEventListener('click', () => {
+  sound.start();
+  meet();
+});
+$<HTMLInputElement>('#join').addEventListener('input', (e) => {
+  const box = e.target as HTMLInputElement;
+  const code = box.value.toUpperCase().replace(/[^A-Z]/g, '');
+  box.value = code;
+  if (code.length < 6) return;
+  box.value = '';
+  box.blur();
+  meet(code);
+});
+$('#go').addEventListener('click', () => {
+  sound.start();
+  link?.go();
+});
+$('#leave').addEventListener('click', () => {
+  link?.leave();
+  link = null;
+  history.replaceState(null, '', location.pathname);
+  showRoom();
+});
+$('#code').addEventListener('click', () => {
+  // Browsers offer these only on secure pages. The address bar has the same link.
+  if (phone && navigator.share) void navigator.share({ url: location.href }).catch(() => {});
+  else void navigator.clipboard?.writeText(location.href).then(() => say('Link copied'));
 });
 
 let race: Race | null = null;
+let raceSeed = 0;
 let actors: Actors | null = null;
 let acc = 0;
 let shake = 0;
@@ -159,22 +249,25 @@ function sideways(): void {
 // Tapping the message turns the page on a phone that has its rotation locked.
 $('#turn').addEventListener('click', sideways);
 
-function startRace(kind: VehicleKind): void {
+function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number }): void {
   sound.start();
-  if (phone) sideways();
+  // Only a tap may ask for the full screen.
+  if (phone && navigator.userActivation?.isActive !== false) sideways();
   if (actors) scene.remove(actors.group);
   race?.dispose();
   scenery.restore();
-  race = new Race(track, [kind], (Math.random() * 1e9) | 0);
+  raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
+  mine = friends?.you ?? 0;
+  race = new Race(track, friends?.kinds ?? [kind], raceSeed);
   actors = new Actors(race);
   scene.add(actors.group);
   stage.visible = false;
   lastCount = 9;
   acc = 0;
   finishAt = 0;
-  camYaw = Math.atan2(race.racers[0].vehicle.fwd.x, race.racers[0].vehicle.fwd.z) + 1.4;
+  camYaw = Math.atan2(race.racers[mine].vehicle.fwd.x, race.racers[mine].vehicle.fwd.z) + 1.4;
   actors.draw(1, 0);
-  actors.focus(0, focus);
+  actors.focus(mine, focus);
   camPos.copy(focus).add(new THREE.Vector3(0, 9, 0));
   look.copy(focus);
   mode('race');
@@ -191,10 +284,13 @@ $('#again').addEventListener('click', (e) => {
   race = null;
   scenery.restore();
   stage.visible = true;
+  mine = 0;
+  link?.back();
   mode('menu');
+  showRoom();
 });
 input.onReset = () => {
-  if (race && current === 'race' && race.time > 0) race.reset(race.racers[0]);
+  if (race && current === 'race' && race.time > 0) race.reset(race.racers[mine]);
 };
 
 function heard(e: RaceEvent): number {
@@ -204,7 +300,7 @@ function heard(e: RaceEvent): number {
 }
 
 function handle(e: RaceEvent): void {
-  const me = e.type !== 'fence' && e.id === 0;
+  const me = e.type !== 'fence' && e.id === mine;
   if (e.type === 'impact') {
     const vol = heard(e) * Math.min(1, e.force / 14);
     if (vol > 0.05) sound.crash(vol * 0.6);
@@ -256,7 +352,7 @@ function trail(dt: number): void {
     if (!wheel.ground) continue;
     const p = add(pos, rotate(v.rot, v3(wheel.local.x, wheel.local.y - v.spec.wheelR * 0.8, wheel.local.z - 0.2)));
     const back = v3(-v.fwd.x * speed * 0.16, 0.9 + speed * 0.03, -v.fwd.z * speed * 0.16);
-    const rate = (r.id === 0 ? 60 : 34) * (0.35 + speed / 32 + v.sliding);
+    const rate = (r.id === mine ? 60 : 34) * (0.35 + speed / 32 + v.sliding);
     if (Math.random() > rate * dt) continue;
     const sun = shade.sun(p.x, p.y + 0.8, p.z);
     if (v.inWater) {
@@ -304,11 +400,11 @@ function drawMap(): void {
   for (const r of [...race!.racers].reverse()) {
     const p = r.vehicle.pos;
     pen.beginPath();
-    pen.arc(mapX(p.x), mapY(p.z), r.id === 0 ? 8.5 : 5, 0, 7);
+    pen.arc(mapX(p.x), mapY(p.z), r.id === mine ? 8.5 : 5, 0, 7);
     pen.fillStyle = livery(r.colour).paint;
     pen.fill();
-    pen.lineWidth = r.id === 0 ? 3.5 : 1.5;
-    pen.strokeStyle = r.id === 0 ? '#1c1c20' : 'rgba(60,20,5,.7)';
+    pen.lineWidth = r.id === mine ? 3.5 : 1.5;
+    pen.strokeStyle = r.id === mine ? '#1c1c20' : 'rgba(60,20,5,.7)';
     pen.stroke();
   }
 }
@@ -322,7 +418,7 @@ const set = (q: string, html: string): void => {
 
 function hud(): void {
   const r = race!;
-  const me = r.racers[0];
+  const me = r.racers[mine];
   set('#place', `${me.place}<small>${nth(me.place)}</small>`);
   set('#lap', `${Math.min(r.laps, Math.max(1, Math.floor(me.progress / track.length) + 1))}/${r.laps}`);
   set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6)}<small> km/h</small>`);
@@ -340,10 +436,10 @@ function results(): void {
   list.innerHTML = '';
   for (const r of race!.standings) {
     const li = document.createElement('li');
-    li.className = r.id === 0 ? 'me' : '';
+    li.className = r.id === mine ? 'me' : '';
     const dot = document.createElement('i');
     dot.style.background = livery(r.colour).paint;
-    const cells = [String(r.place), NAMES[r.id], r.finishedAt === null ? '' : clock(r.finishedAt)].map((t) => {
+    const cells = [String(r.place), nameOf(r.id), r.finishedAt === null ? '' : clock(r.finishedAt)].map((t) => {
       const s = document.createElement('span');
       s.textContent = t;
       return s;
@@ -366,9 +462,9 @@ function moveCamera(dt: number): void {
     focus.set(spot.x, spot.y, spot.z);
     return;
   }
-  const me = race.racers[0];
+  const me = race.racers[mine];
   const v = me.vehicle;
-  actors.focus(0, focus);
+  actors.focus(mine, focus);
   const flying = !!me.ragdoll;
   const lv = v.body.linvel();
   const fast = Math.hypot(lv.x, lv.z);
@@ -417,10 +513,10 @@ function frame(now: number): void {
   clockT += dt;
 
   if (race && actors) {
-    // The race waits while a phone is upright.
+    // The race waits while a phone is upright, unless there are friends in it.
     const upright = phone && innerWidth < innerHeight;
-    if (!upright) acc += dt;
-    const me = race.racers[0];
+    if (!upright || link) acc += dt;
+    const me = race.racers[mine];
     input.read(dt, me.controls);
     if (autopilot) me.bot = true;
     while (acc >= DT) {
@@ -428,6 +524,7 @@ function frame(now: number): void {
       actors.capture();
       acc -= DT;
     }
+    link?.tick();
     actors.draw(acc / DT, dt);
     for (const e of race.events) handle(e);
     race.events = [];
@@ -498,3 +595,6 @@ if (import.meta.env.DEV) {
 }
 mode('menu');
 requestAnimationFrame(frame);
+// A link from a friend goes straight to their game.
+const invited = new URLSearchParams(location.search).get('game');
+if (invited) meet(invited);

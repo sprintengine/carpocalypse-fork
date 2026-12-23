@@ -5,7 +5,7 @@ import { addCliffColliders, buildCliffs } from './cliffs';
 import { addLandmarkColliders, addPropColliders, buildProps, type Prop } from './props';
 import { Ragdoll } from './ragdoll';
 import { GRID, Track, WATER_Y, WORLD, type Route, type Sample } from './track';
-import { add, len, mul, v3, type V3 } from './vec';
+import { add, len, mul, qmul, sub, v3, type Q4, type V3 } from './vec';
 import { G_WORLD, GRAVITY, KINDS, Vehicle, type Controls, type VehicleKind } from './vehicle';
 
 export const DT = 1 / 60;
@@ -21,10 +21,25 @@ export type RaceEvent =
   | { type: 'boost'; id: number }
   | { type: 'fence'; prop: number; vel: V3 };
 
+/** Where a vehicle is and what its driver is doing. This is what travels between computers. */
+export interface Moving {
+  pos: V3;
+  rot: Q4;
+  vel: V3;
+  ang: V3;
+  controls: Controls;
+  /** The rider is off the bike. */
+  thrown: boolean;
+}
+
 export interface Racer {
   id: number;
   /** A person's controls are set from outside. A bot drives itself. */
   bot: boolean;
+  /** Another computer drives this one. It is simulated here too, and `follow` keeps it in the right place. */
+  remote: boolean;
+  /** The distance and the turn that are still left to make up. */
+  behind: { pos: V3; turn: V3 } | null;
   colour: number;
   vehicle: Vehicle;
   controls: Controls;
@@ -63,6 +78,8 @@ export class Race {
   readonly broken = new Set<number>();
   time = -COUNTDOWN;
   events: RaceEvent[] = [];
+  /** False when a server decides the places and the finish. */
+  judge = true;
   private readonly rand: () => number;
   private readonly fences: number[];
   private order: Racer[] = [];
@@ -107,7 +124,7 @@ export class Race {
       const at = this.roadPoint(p, lane, 1.1);
       const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, Math.atan2(p.tx, p.tz));
       this.racers.push({
-        id, bot: !person, colour: person ? id : people.length + ((id - people.length) % (10 - people.length)), vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
+        id, bot: !person, remote: false, behind: null, colour: person || people.length > 9 ? id : people.length + ((id - people.length) % (10 - people.length)), vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
         wet: false, trouble: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0,
       });
@@ -228,6 +245,51 @@ export class Race {
     this.events.push({ type: 'reset', id: r.id });
   }
 
+  /** Brings a remote vehicle to where its own computer says it is. `age` is how old that news is, in seconds. */
+  follow(r: Racer, m: Moving, age: number, jump = false): void {
+    const { body } = r.vehicle;
+    if (m.thrown && !r.ragdoll) this.throwRider(r);
+    if (!m.thrown && r.ragdoll) {
+      r.ragdoll.remove();
+      r.ragdoll = null;
+      r.vehicle.crewed = true;
+    }
+    Object.assign(r.controls, m.controls);
+    // It has moved on since the message was sent.
+    const pos = sub(add(m.pos, mul(m.vel, age)), body.translation());
+    const q = body.rotation();
+    let d = qmul(m.rot, { x: -q.x, y: -q.y, z: -q.z, w: q.w });
+    if (d.w < 0) d = { x: -d.x, y: -d.y, z: -d.z, w: -d.w };
+    const turn = add(mul(v3(d.x, d.y, d.z), 2), mul(m.ang, age));
+    if (jump || len(pos) > 5 || d.w < 0.8) {
+      body.setTranslation(m.pos, true);
+      body.setRotation(m.rot, true);
+      body.setLinvel(m.vel, true);
+      body.setAngvel(m.ang, true);
+      r.behind = null;
+      return;
+    }
+    // The speed changes at once, and the distance is made up over the next few steps, so that nothing jumps.
+    const mix = (a: V3, b: V3): V3 => add(mul(a, 0.5), mul(b, 0.5));
+    body.setLinvel(mix(body.linvel(), m.vel), true);
+    body.setAngvel(mix(body.angvel(), m.ang), true);
+    r.behind = { pos, turn };
+  }
+
+  private catchUp(r: Racer): void {
+    const { behind } = r;
+    if (!behind) return;
+    const { body } = r.vehicle;
+    const part = 0.14;
+    body.setTranslation(add(body.translation(), mul(behind.pos, part)), true);
+    const t = mul(behind.turn, part / 2);
+    const q = qmul({ x: t.x, y: t.y, z: t.z, w: 1 }, body.rotation());
+    const l = Math.hypot(q.x, q.y, q.z, q.w);
+    body.setRotation({ x: q.x / l, y: q.y / l, z: q.z / l, w: q.w / l }, true);
+    behind.pos = mul(behind.pos, 1 - part);
+    behind.turn = mul(behind.turn, 1 - part);
+  }
+
   step(): void {
     const { track } = this;
     this.time += DT;
@@ -235,7 +297,8 @@ export class Race {
     const lead = this.racers.reduce((m, r) => (r.bot ? m : Math.max(m, r.progress)), -Infinity);
     for (const r of this.racers) {
       const v = r.vehicle;
-      if (r.bot || r.finishedAt !== null) this.drive(r);
+      if (r.remote) this.catchUp(r);
+      else if (r.bot || r.finishedAt !== null) this.drive(r);
       if (r.bot && lead > -Infinity) {
         // Bots ease off when they are far ahead of the people and push when they are far behind.
         v.boost = 1 - clamp((r.progress - lead) / 260, -0.07, 0.1);
@@ -245,7 +308,7 @@ export class Race {
         r.controls.brake = 0;
         r.controls.steer = 0;
       }
-      if (r.finishedAt !== null) r.controls.throttle *= 0.55;
+      if (r.finishedAt !== null && !r.remote) r.controls.throttle *= 0.55;
       v.step(DT, go ? r.controls : { ...r.controls, handbrake: false });
       r.ragdoll?.step(DT);
     }
@@ -255,7 +318,7 @@ export class Race {
       v.after(DT);
       const pos = v.pos;
       if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact });
-      if (v.crewed && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 16 : 8) || v.up.y < 0.25)) this.throwRider(r);
+      if (!r.remote && v.crewed && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 16 : 8) || v.up.y < 0.25)) this.throwRider(r);
       r.best = Math.max(r.best * 0.96, len(v.body.linvel()));
       if (v.inWater && !r.wet) this.events.push({ type: 'splash', id: r.id, at: v3(pos.x, WATER_Y, pos.z), force: r.best });
       r.wet = v.inWater;
@@ -277,7 +340,7 @@ export class Race {
         r.s = near.p.s;
         r.route = near.route;
         if (Math.floor(r.progress / track.length) > lap) this.pickBranches(r);
-        if (r.finishedAt === null && r.progress >= this.laps * track.length) r.finishedAt = this.time;
+        if (this.judge && r.finishedAt === null && r.progress >= this.laps * track.length) r.finishedAt = this.time;
       }
       r.offTrack = near.dist - near.p.half;
 
@@ -286,7 +349,7 @@ export class Race {
         r.farAt = this.time;
       }
 
-      if (go) {
+      if (go && !r.remote) {
         // A bot can also be stuck while it moves, by driving forwards and backwards in the same place.
         if (r.bot && !r.ragdoll && this.time - Math.max(0, r.farAt) > 9) r.trouble = 99;
         const upsideDown = v.up.y < 0.3 && len(v.body.linvel()) < 4;
@@ -313,6 +376,10 @@ export class Race {
           v.body.setLinvel(v3(lv.x * keep, lv.y, lv.z * keep), true);
         }
       }
+    }
+    if (!this.judge) {
+      this.order.sort((a, b) => a.place - b.place);
+      return;
     }
     this.order.sort((a, b) =>
       a.finishedAt !== null || b.finishedAt !== null
