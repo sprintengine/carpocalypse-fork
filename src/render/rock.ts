@@ -22,7 +22,7 @@ THREE.ShaderChunk.fog_fragment = /* glsl */ `#ifdef USE_FOG
 let tile: THREE.DataTexture | null = null;
 
 /** One small repeating picture that holds soft noise, stone cracks, fine noise and a random value for each stone. */
-function noiseTile(): THREE.DataTexture {
+export function noiseTile(): THREE.DataTexture {
   if (tile) return tile;
   const N = 256;
   const r = rng(11);

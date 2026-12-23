@@ -32,6 +32,8 @@ export class Kit {
 
   box(size: XYZ, at: XYZ, colour: THREE.ColorRepresentation, finish: Finish = 'matte', rot: XYZ = [0, 0, 0], round = 0.05): this {
     const r = Math.min(round, Math.min(...size) * 0.45);
+    // Nobody can see the round edges of a thin strip, and they cost a lot of triangles.
+    if (r < 0.022) return this.add(new THREE.BoxGeometry(...size), colour, finish, mat(at, rot));
     return this.add(new RoundedBoxGeometry(...size, 2, r), colour, finish, mat(at, rot));
   }
 

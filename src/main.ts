@@ -101,6 +101,8 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 let resultsAt = 0;
 let current: 'menu' | 'race' | 'results' = 'menu';
 let autopilot = false;
+/** A test can take over the camera with this. */
+let view: (() => void) | null = null;
 function mode(m: 'menu' | 'race' | 'results'): void {
   document.body.classList.remove('loading', 'menu', 'race', 'results');
   document.body.classList.add(m);
@@ -125,7 +127,7 @@ const parked = KINDS.map((kind, i) => {
   b.textContent = kind === 'bike' ? 'Dirt bike' : kind;
   b.addEventListener('click', () => startRace(kind));
   $('#picks').append(b);
-  return { kind, root: g.root, button: b };
+  return { kind, root: g.root, dirt: g.dirt, button: b };
 });
 scene.add(stage);
 renderer.domElement.addEventListener('click', (e) => {
@@ -424,6 +426,7 @@ function frame(now: number): void {
     }
   }
   moveCamera(dt);
+  view?.();
   if (current === 'menu') {
     for (const p of parked) {
       tmp.copy(p.root.position).y -= 0.95;
@@ -465,7 +468,7 @@ if (import.meta.env.DEV) {
   // Lets a test drive the game from outside.
   Object.assign(window, {
     game: {
-      startRace, cliffs, get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene,
+      startRace, cliffs, parked, look: (f: typeof view) => (view = f), get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene,
       auto: (on: boolean) => (autopilot = on),
     },
   });
