@@ -163,7 +163,7 @@ export class Race {
     const lap = Math.floor(r.progress / this.track.length);
     this.boosts.forEach((b, i) => {
       const gap = b.s - r.s;
-      if (!b.risky && gap > -4 && gap < 60 && this.aim(r, b.s) === this.track.sampleAt(b.route, b.s) && (r.id * 7 + i * 3 + lap * 5) % 11 < 4) line = b.lane;
+      if (gap > -4 && gap < 60 && this.aim(r, b.s) === this.track.sampleAt(b.route, b.s) && (r.id * 7 + i * 3 + lap * 5) % 11 < 4) line = b.lane;
     });
     const lane = clamp(line + push, -target.half + 2.2, target.half - 2.2);
     const tx = target.x - target.tz * lane - pos.x;
@@ -255,7 +255,7 @@ export class Race {
       v.after(DT);
       const pos = v.pos;
       if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact });
-      if (v.crewed && v.kind === 'bike' && this.time > 1 && (v.impact > 8 || v.up.y < 0.25)) this.throwRider(r);
+      if (v.crewed && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 16 : 8) || v.up.y < 0.25)) this.throwRider(r);
       r.best = Math.max(r.best * 0.96, len(v.body.linvel()));
       if (v.inWater && !r.wet) this.events.push({ type: 'splash', id: r.id, at: v3(pos.x, WATER_Y, pos.z), force: r.best });
       r.wet = v.inWater;
@@ -263,7 +263,8 @@ export class Race {
       if (strip) {
         if (v.nitro < BOOST.seconds / 2) this.events.push({ type: 'boost', id: r.id });
         v.nitro = BOOST.seconds;
-        v.nitroTop = strip.top;
+        // A bike is light and fast already, so it gets less. Otherwise it flies past the landings.
+        v.nitroTop = 1 + (strip.top - 1) * (v.kind === 'bike' ? BOOST.bike : 1);
       }
 
       const near = track.locate(pos.x, pos.y, pos.z, r.s);

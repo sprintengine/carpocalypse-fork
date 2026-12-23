@@ -5,7 +5,7 @@ out over a canyon circuit with big jumps, a river, mud, a forest and a cliff roa
 
 You race against bots for now. Racing with friends comes next, followed by damage and bombs.
 
-Blue strips on the road give a short burst of speed. Most of them lead to a jump.
+Blue strips on the road give a short burst of speed. Two of them lead to a jump.
 
 ## Play
 

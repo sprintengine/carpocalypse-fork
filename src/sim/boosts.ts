@@ -13,11 +13,9 @@ export interface Boost {
   tz: number;
   /** The top speed on it, compared with normal. It is lower where a jump lands just before a bend. */
   top: number;
-  /** The bots leave this one to people, because it needs a careful landing. */
-  risky?: boolean;
 }
 
-export const BOOST = { half: 1.9, length: 13, seconds: 1, push: 13 };
+export const BOOST = { half: 1.9, length: 13, seconds: 1, push: 13, bike: 0.35 };
 
 const cache = new WeakMap<Track, Boost[]>();
 
@@ -25,7 +23,8 @@ const cache = new WeakMap<Track, Boost[]>();
 export function buildBoosts(track: Track): Boost[] {
   const known = cache.get(track);
   if (known) return known;
-  const [river, cliff] = track.branches;
+  // The river jump has no strip, because it lands just before a bend and extra speed always overshoots it.
+  const cliff = track.branches[1];
   const lip = (r: Route): number => r.samples.findIndex((p) => !p.solid) - 1;
   const before = (r: Route, metres: number, lane: number, top: number): Boost => at(r, lip(r) - Math.round(metres / r.step), lane, top);
   const at = (route: Route, i: number, lane: number, top: number): Boost => {
@@ -34,7 +33,7 @@ export function buildBoosts(track: Track): Boost[] {
   };
   const main = (s: number, lane: number, top: number): Boost => at(track.main, Math.round(s / track.main.step), lane, top);
   const out = [
-    { ...before(river, 44, 3.5, 1.12), risky: true }, before(cliff, 34, -2.5, 1.18), main(1082, -3, 1.22), main(150, 4, 1.35), main(1560, 4.5, 1.35),
+    before(cliff, 34, -2.5, 1.18), main(1082, -3, 1.22), main(150, 4, 1.35), main(1560, 4.5, 1.35),
   ];
   cache.set(track, out);
   return out;

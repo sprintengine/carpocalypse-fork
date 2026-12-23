@@ -70,6 +70,8 @@ export class Vehicle {
   airTime = 0;
   /** How hard the last step's collision was, as a change of speed in m/s. */
   impact = 0;
+  /** True when that collision came straight from below, with the vehicle the right way up. */
+  cleanLanding = false;
   inWater = false;
   mud = 0;
   sliding = 0;
@@ -296,6 +298,8 @@ export class Vehicle {
   /** Runs after the physics step. Whatever speed changed beyond our own forces came from hitting something. */
   after(dt: number): void {
     const v = this.body.linvel();
-    this.impact = len(sub(v, v3(this.expected.x, this.expected.y - GRAVITY * dt, this.expected.z)));
+    const hit = sub(v, v3(this.expected.x, this.expected.y - GRAVITY * dt, this.expected.z));
+    this.impact = len(hit);
+    this.cleanLanding = this.up.y > 0.75 && hit.y > this.impact * 0.75;
   }
 }

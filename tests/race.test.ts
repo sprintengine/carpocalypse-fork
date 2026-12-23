@@ -221,8 +221,30 @@ test.each(KINDS)('a boost strip makes a %s faster, and it wears off', (kind) => 
     race.events = [];
   }
   expect(boosts).toBe(1);
-  expect(top).toBeGreaterThan(r.vehicle.spec.vmax * 1.12);
+  expect(top).toBeGreaterThan(r.vehicle.spec.vmax * (kind === 'bike' ? 1.05 : 1.12));
   expect(r.vehicle.nitro).toBe(0);
+  race.dispose();
+});
+
+test.each(KINDS)('a %s lands the boosted cliff jump and carries on', (kind) => {
+  const race = new Race(track, [kind], 1, 3, 1);
+  while (race.time < 1) race.step();
+  const r = race.racers[0];
+  const b = race.boosts.find((q) => q.route === track.branches[1])!;
+  const p = track.sampleAt(b.route, b.s - 32);
+  const [x, z] = [p.x - p.tz * b.lane, p.z + p.tx * b.lane];
+  Object.assign(r, { s: p.s, route: b.route, lane: b.lane, bot: true, branchPick: [0, 1] });
+  r.vehicle.place(v3(x, track.heightAt(x, z) + 1, z), Math.atan2(p.tx, p.tz), r.vehicle.spec.vmax * 0.95);
+  race.events = [];
+  let air = 0;
+  for (let i = 0; i < 60 * 5; i++) {
+    race.step();
+    air = Math.max(air, r.vehicle.airTime);
+    expect(r.offTrack).toBeLessThan(2);
+  }
+  expect(air).toBeGreaterThan(1);
+  expect(race.events.some((e) => e.type === 'boost')).toBe(true);
+  expect(race.events.some((e) => e.type === 'thrown' || e.type === 'reset')).toBe(false);
   race.dispose();
 });
 
