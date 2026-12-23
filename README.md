@@ -1,4 +1,4 @@
-# tears-of-beer
+# Carpocalypse
 
 A bright, chaotic off-road race that runs in the browser. Twenty racers in jeeps, dirt bikes, buggies and trucks fight it
 out over a canyon circuit with big jumps, a river, mud, a forest and a cliff road. The road splits in two places.
