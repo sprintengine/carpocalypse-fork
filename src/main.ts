@@ -68,6 +68,8 @@ const sound = new Sound();
 $('#mute').addEventListener('click', () => {
   sound.mute(!sound.muted);
   $('#mute').classList.toggle('off', sound.muted);
+  // Otherwise the handbrake key would press it again.
+  $('#mute').blur();
 });
 
 await initPhysics();
@@ -91,12 +93,14 @@ const pmrem = new THREE.PMREMGenerator(renderer);
   scene.add(sky);
 }
 
+let resultsAt = 0;
 let current: 'menu' | 'race' | 'results' = 'menu';
 let autopilot = false;
 function mode(m: 'menu' | 'race' | 'results'): void {
   document.body.classList.remove('loading', 'menu', 'race', 'results');
   document.body.classList.add(m);
   current = m;
+  if (m === 'results') resultsAt = performance.now();
 }
 
 // The menu is four vehicles parked on the start line. Tapping one starts a race in it.
@@ -151,12 +155,18 @@ function startRace(kind: VehicleKind): void {
   acc = 0;
   finishAt = 0;
   camYaw = Math.atan2(race.racers[0].vehicle.fwd.x, race.racers[0].vehicle.fwd.z) + 1.4;
+  actors.draw(1, 0);
   actors.focus(0, focus);
   camPos.copy(focus).add(new THREE.Vector3(0, 9, 0));
   look.copy(focus);
   mode('race');
 }
-$('#again').addEventListener('click', () => {
+// The button appears under the thumb that was holding the pedal, so only a fresh press counts.
+let pressed = false;
+$('#again').addEventListener('pointerdown', () => (pressed = performance.now() - resultsAt > 700));
+$('#again').addEventListener('click', (e) => {
+  if (e.detail && !pressed) return;
+  pressed = false;
   if (actors) scene.remove(actors.group);
   actors = null;
   race?.dispose();
@@ -299,7 +309,8 @@ function moveCamera(dt: number): void {
   const portrait = innerWidth < innerHeight;
   if (!race || !actors) {
     const yaw = Math.atan2(spot.tx, spot.tz);
-    const dist = portrait ? 21 : 13;
+    // Far enough back that a tall, narrow screen still fits all four vehicles.
+    const dist = portrait ? Math.max(21, 13.3 / camera.aspect) : 13;
     camera.position.set(spot.x + Math.sin(yaw) * dist, spot.y + (portrait ? 5 : 3.1), spot.z + Math.cos(yaw) * dist);
     camera.lookAt(spot.x, spot.y + (portrait ? 3.4 : 2.7), spot.z);
     camera.fov = portrait ? 66 : 52;

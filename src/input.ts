@@ -6,6 +6,7 @@ export class Input {
   private readonly held = new Set<string>();
   private steerTouch = 0;
   private steer = 0;
+  private padReset = false;
   throttle = 0;
   onReset: () => void = () => {};
   readonly touch = matchMedia('(pointer: coarse)').matches;
@@ -76,7 +77,9 @@ export class Input {
       throttle = Math.max(throttle, g.buttons[7].value);
       brake = Math.max(brake, g.buttons[6].value);
       hand ||= g.buttons[0].pressed;
-      if (g.buttons[3].pressed) this.onReset();
+      // One press counts once, however long it is held.
+      if (g.buttons[3].pressed && !this.padReset) this.onReset();
+      this.padReset = g.buttons[3].pressed;
     }
     this.steer += (target - this.steer) * Math.min(1, dt * 11);
     out.steer = Math.abs(this.steer) < 0.01 ? 0 : this.steer;

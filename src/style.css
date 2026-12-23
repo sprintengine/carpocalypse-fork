@@ -34,6 +34,7 @@ h1 { position: absolute; top: max(4vh, env(safe-area-inset-top)); left: 0; right
 #pad .reset { right: max(18px, env(safe-area-inset-right)); bottom: calc(max(28px, env(safe-area-inset-bottom)) + 126px); width: 48px; height: 48px; font-size: 22px; }
 #results { background: linear-gradient(90deg, rgb(70 24 6 / .72), rgb(70 24 6 / 0) 75%); pointer-events: auto; }
 #results ol { position: absolute; top: 5vh; bottom: 5vh; left: max(5vw, env(safe-area-inset-left)); width: min(420px, 60vw); padding: 0; list-style: none; display: grid; grid-template-rows: repeat(20, 1fr); font-size: clamp(12px, 2.9vh, 24px); }
+@media (orientation: portrait) { #results ol { bottom: calc(8vh + 92px); } }
 #results li { display: grid; grid-template-columns: 2em 1em 1fr auto; gap: .6em; align-items: center; font-variant-numeric: tabular-nums; }
 #results li i { width: 1em; height: 1em; border-radius: 50%; }
 #results li.me { color: #ffd21f; font-size: 1.15em; }

@@ -9,6 +9,11 @@ export class Sound {
   private noise!: AudioBuffer;
   muted = false;
 
+  constructor() {
+    // A hidden tab draws no frames, so the engine note would hang on for ever.
+    document.addEventListener('visibilitychange', () => void (document.hidden ? this.ctx?.suspend() : this.ctx?.resume()));
+  }
+
   /** Browsers only allow sound after a tap or a key press. */
   start(): void {
     if (this.ctx) {
