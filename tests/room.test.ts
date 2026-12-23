@@ -164,8 +164,9 @@ test('everybody has a while to pick a vehicle, and the race starts early once al
   expect(b.told.filter((m) => m.t === 'start').at(-1)).toMatchObject({ kinds: ['jeep', 'bike'], you: 1 });
   for (const p of [a, b]) room.hear(p.token, { t: 'back' });
   run(0.2);
-  room.join(a.send, 'jeep', a.token, () => 'new');
-  expect(b.told.at(-1)).toMatchObject({ racing: false, left: null, ready: [false, false] });
+  // They picked something else while they were away.
+  room.join(a.send, 'truck', a.token, () => 'new');
+  expect(b.told.at(-1)).toMatchObject({ racing: false, left: null, ready: [false, false], kinds: ['truck', 'bike'] });
   begin(room, [a, b]);
   expect(started()).toBe(2);
   room.close();

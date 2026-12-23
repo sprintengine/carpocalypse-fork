@@ -149,6 +149,7 @@ function home(): void {
   link?.leave();
   link = null;
   mine = 0;
+  say('');
   menu.setLobby(null);
   history.replaceState(null, '', location.pathname);
   if (!director) {
@@ -181,16 +182,18 @@ function meet(code?: string): void {
   link = new Link(menu.kind);
   link.onRoom = (l) => {
     history.replaceState(null, '', `?game=${l.code}`);
+    const picking = l.left !== null && menu.lobby?.left == null;
+    if (picking && current === 'results') {
+      clear();
+      mode('menu');
+    }
     // In a race this number belongs to the grid, which does not change when somebody leaves.
     if (current === 'menu') mine = l.you;
     const fresh = !menu.lobby;
-    const picking = l.left !== null && menu.lobby?.left == null;
     menu.setLobby(l);
     if (fresh) menu.show('room');
     if (!picking || current === 'race') return;
     // Somebody has pressed Start, so everybody picks a vehicle now.
-    if (current === 'results') clear();
-    if (current === 'results') mode('menu');
     menu.show('garage');
   };
   link.onStart = (seed, kinds, you) => {
@@ -212,7 +215,9 @@ $('#play').addEventListener('click', () => {
   say('');
   menu.show('garage');
 });
-$('#race').addEventListener('click', () => {
+$('#race').addEventListener('click', (e) => {
+  // It opens under the finger that pressed Start, so the second half of a double click does not count.
+  if (link && e.detail && performance.now() - menu.since < 700) return;
   sound.start();
   if (!link) return startRace(menu.kind);
   if (menu.lobby?.left != null) link.ready();

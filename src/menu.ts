@@ -59,6 +59,8 @@ export class Menu {
   readonly group = new THREE.Group();
   readonly focus = new THREE.Vector3();
   screen: Screen = 'home';
+  /** When this screen opened. */
+  since = 0;
   kind: VehicleKind;
   lobby: Lobby | null = null;
   onKind: (kind: VehicleKind) => void = () => {};
@@ -83,13 +85,15 @@ export class Menu {
     }
     let down = 0;
     view.addEventListener('pointerdown', (e) => (down = e.clientX));
+    const open = (): boolean => document.body.classList.contains('menu');
     view.addEventListener('pointerup', (e) => {
+      if (!open()) return;
       const far = e.clientX - down;
       if (this.screen === 'garage' && Math.abs(far) > 40) this.next(far < 0 ? 1 : -1);
       else if (this.screen === 'room' && Math.abs(far) < 10 && this.hits(e)) this.show('garage');
     });
     addEventListener('keydown', (e) => {
-      if (this.screen !== 'garage' || !document.body.classList.contains('menu')) return;
+      if (this.screen !== 'garage' || !open()) return;
       if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') this.next(e.code === 'ArrowRight' ? 1 : -1);
     });
     this.write();
@@ -110,6 +114,7 @@ export class Menu {
 
   show(screen: Screen): void {
     this.screen = screen;
+    this.since = performance.now();
     document.body.dataset.screen = screen;
     if (screen === 'garage') this.park(0);
     // The picture dips for a moment, which hides the jump to another place.
@@ -186,7 +191,10 @@ export class Menu {
       this.lineUp(l);
       if (repaint) this.park(0);
     } else {
-      for (const p of this.grid) p.name.remove();
+      for (const p of this.grid) {
+        this.group.remove(p.model.root);
+        p.name.remove();
+      }
       this.grid = [];
     }
     this.write();

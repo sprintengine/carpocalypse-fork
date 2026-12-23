@@ -74,6 +74,8 @@ export class Room {
       p = { token: fresh(), kind, ready: false, send, lostAt: 0, id: -1, spell: 0, heardAt: 0, stamp: 0, stampAt: 0 };
       this.players.push(p);
     }
+    // They may have picked another vehicle while the connection was down.
+    if (p.id < 0) p.kind = kind;
     p.send = send;
     this.emptyAt = Infinity;
     this.tellRoom();
