@@ -26,8 +26,10 @@ export class Input {
       this.keys.clear();
     });
     const pedals = [...pad.querySelectorAll<HTMLElement>('[data-pedal]')];
-    const press = (name: string | null): void => {
-      this.pedal = name;
+    // Which pedal each finger is on. The newest one counts, and lifting it goes back to the one before.
+    const feet = new Map<number, string>();
+    const press = (): void => {
+      const name = (this.pedal = [...feet.values()].pop() ?? null);
       for (const p of pedals) p.classList.toggle('on', p.dataset.pedal === name);
     };
     /** The pedal under a thumb. The area around the pedals counts too, because nobody looks down while racing. */
@@ -41,13 +43,13 @@ export class Input {
       }
       return best;
     };
-    let foot = -1;
     let hand = -1;
     let x0 = 0;
     const lift = (): void => {
-      foot = hand = -1;
+      hand = -1;
       this.steerTouch = 0;
-      press(null);
+      feet.clear();
+      press();
       pad.classList.remove('steering');
     };
     addEventListener('blur', lift);
@@ -60,10 +62,10 @@ export class Input {
         return;
       }
       pad.setPointerCapture(e.pointerId);
-      const pedal = foot < 0 ? under(e.clientX, e.clientY, 34) : null;
+      const pedal = under(e.clientX, e.clientY, 34);
       if (pedal) {
-        foot = e.pointerId;
-        press(pedal);
+        feet.set(e.pointerId, pedal);
+        press();
       } else if (hand < 0) {
         // Any other place on the screen steers, starting from wherever the thumb lands.
         hand = e.pointerId;
@@ -72,10 +74,13 @@ export class Input {
       }
     });
     pad.addEventListener('pointermove', (e) => {
-      if (e.pointerId === foot) {
+      if (feet.has(e.pointerId)) {
         // A thumb can roll from one pedal to the other, and it keeps the last one if it slips off.
         const next = under(e.clientX, e.clientY, 60);
-        if (next && next !== this.pedal) press(next);
+        if (next && next !== feet.get(e.pointerId)) {
+          feet.set(e.pointerId, next);
+          press();
+        }
       } else if (e.pointerId === hand) {
         const full = 85;
         // The middle follows a long swipe, so that turning back works at once.
@@ -85,9 +90,8 @@ export class Input {
       }
     });
     const end = (e: PointerEvent): void => {
-      if (e.pointerId === foot) {
-        foot = -1;
-        press(null);
+      if (feet.delete(e.pointerId)) {
+        press();
       } else if (e.pointerId === hand) {
         hand = -1;
         this.steerTouch = 0;

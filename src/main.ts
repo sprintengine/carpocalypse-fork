@@ -147,13 +147,17 @@ const camPos = new THREE.Vector3();
 const look = new THREE.Vector3();
 const focus = new THREE.Vector3();
 
+/** Phones that allow it are held sideways. The others show a message until they are turned. */
+function sideways(): void {
+  const turn = screen.orientation as ScreenOrientation & { lock?: (way: string) => Promise<void> };
+  void document.documentElement.requestFullscreen?.().then(() => turn.lock?.('landscape')).catch(() => {});
+}
+// Tapping the message turns the page on a phone that has its rotation locked.
+$('#turn').addEventListener('click', sideways);
+
 function startRace(kind: VehicleKind): void {
   sound.start();
-  if (phone) {
-    // Phones that allow it are held sideways. The others show a message until they are turned.
-    const turn = screen.orientation as ScreenOrientation & { lock?: (way: string) => Promise<void> };
-    void document.documentElement.requestFullscreen?.().then(() => turn.lock?.('landscape')).catch(() => {});
-  }
+  if (phone) sideways();
   if (actors) scene.remove(actors.group);
   race?.dispose();
   scenery.restore();
