@@ -70,3 +70,11 @@ h1 { position: absolute; top: max(4vh, env(safe-area-inset-top)); left: 0; right
 .friends #go:disabled { opacity: .55; }
 .friends #leave { display: block; position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); width: 44px; height: 44px; font-size: 24px; font-style: normal; pointer-events: auto; text-shadow: 0 2px 0 rgb(60 20 5 / .5); }
 #note { position: absolute; left: 0; right: 0; bottom: calc(max(2.5vh, env(safe-area-inset-bottom)) + 62px); text-align: center; text-shadow: 0 2px 0 rgb(60 20 5 / .6); }
+/* A phone held sideways has little height, more so with an address bar, so everything keeps clear of the vehicles' names. */
+@media (max-height: 480px) and (orientation: landscape) {
+  #friends { left: auto; right: max(16px, env(safe-area-inset-right)); width: 118px; flex-direction: column; align-items: stretch; gap: 8px; }
+  #friends > * { width: 100%; min-height: 44px; padding: 0 6px; font-size: 17px; }
+  .friends #room { gap: 3px; font-size: 15px; left: max(18px, env(safe-area-inset-left)); }
+  .friends #go { right: max(16px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); min-width: 118px; min-height: 52px; }
+  #note { left: auto; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(2.5vh, env(safe-area-inset-bottom)) + 104px); max-width: 160px; text-align: right; }
+}
