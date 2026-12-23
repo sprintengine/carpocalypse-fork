@@ -9,13 +9,15 @@ export const isKind = (k: unknown): k is VehicleKind => KINDS.includes(k as Vehi
 export type Ask =
   | { t: 'join'; code?: string; token?: string; kind: VehicleKind }
   | { t: 'kind'; kind: VehicleKind }
+  /** Starts the countdown, in which everybody picks a vehicle. */
   | { t: 'go' }
+  | { t: 'ready' }
   | { t: 'back' }
   | { t: 'leave' };
 
-/** What the server says. Positions travel separately, as bytes. */
+/** What the server says. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
 export type Tell =
-  | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[] }
+  | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[]; ready: boolean[]; left: number | null }
   | { t: 'start'; seed: number; kinds: VehicleKind[]; you: number }
   | { t: 'end' }
   | { t: 'no'; why: 'gone' | 'full' };

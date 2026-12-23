@@ -16,6 +16,7 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "@types/ws": "^8.18.2",

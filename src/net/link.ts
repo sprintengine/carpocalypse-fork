@@ -102,6 +102,10 @@ export class Link {
     this.ask({ t: 'go' });
   }
 
+  ready(): void {
+    this.ask({ t: 'ready' });
+  }
+
   /** Back from the race to the room. */
   back(): void {
     this.race = null;
