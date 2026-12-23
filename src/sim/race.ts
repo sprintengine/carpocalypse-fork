@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { clamp, lerp, rng } from './noise';
+import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
 import { addLandmarkColliders, addPropColliders, buildProps, type Prop } from './props';
 import { Ragdoll } from './ragdoll';
@@ -17,6 +18,7 @@ export type RaceEvent =
   | { type: 'splash'; id: number; at: V3; force: number }
   | { type: 'thrown'; id: number }
   | { type: 'reset'; id: number }
+  | { type: 'boost'; id: number }
   | { type: 'fence'; prop: number; vel: V3 };
 
 export interface Racer {
@@ -54,6 +56,7 @@ export class Race {
   readonly world: RAPIER.World;
   readonly racers: Racer[] = [];
   readonly props: Prop[];
+  readonly boosts: Boost[];
   readonly broken = new Set<number>();
   time = -COUNTDOWN;
   events: RaceEvent[] = [];
@@ -81,6 +84,7 @@ export class Race {
       this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, 200, hz).setTranslation(x, 0, z).setCollisionGroups(G_WORLD));
     }
     this.props = buildProps(track);
+    this.boosts = buildBoosts(track);
     addPropColliders(RAPIER, this.world, this.props, G_WORLD);
     addLandmarkColliders(RAPIER, this.world, track, G_WORLD);
     addCliffColliders(RAPIER, this.world, buildCliffs(track), G_WORLD);
@@ -151,7 +155,14 @@ export class Race {
       const side = dx * -v.fwd.z + dz * v.fwd.x;
       if (Math.abs(side) < 3 && o.vehicle.speed < speed + 1) push += (side > 0 ? -1 : 1) * (3 - Math.abs(side)) * 1.3;
     }
-    const lane = clamp(r.lane + push, -target.half + 2.2, target.half - 2.2);
+    // Bots go for about a third of the strips, and for different ones on each lap. They land in the middle of the road.
+    let line = v.nitro > 0 ? 0 : r.lane;
+    const lap = Math.floor(r.progress / this.track.length);
+    this.boosts.forEach((b, i) => {
+      const gap = b.s - r.s;
+      if (!b.risky && gap > -4 && gap < 60 && this.aim(r, b.s) === this.track.sampleAt(b.route, b.s) && (r.id * 7 + i * 3 + lap * 5) % 11 < 4) line = b.lane;
+    });
+    const lane = clamp(line + push, -target.half + 2.2, target.half - 2.2);
     const tx = target.x - target.tz * lane - pos.x;
     const tz = target.z + target.tx * lane - pos.z;
     const ahead = tx * v.fwd.x + tz * v.fwd.z;
@@ -244,6 +255,12 @@ export class Race {
       r.best = Math.max(r.best * 0.96, len(v.body.linvel()));
       if (v.inWater && !r.wet) this.events.push({ type: 'splash', id: r.id, at: v3(pos.x, WATER_Y, pos.z), force: r.best });
       r.wet = v.inWater;
+      const strip = v.crewed && v.grounded ? this.boosts.find((b) => onBoost(b, pos.x, pos.z, v.fwd.x, v.fwd.z)) : undefined;
+      if (strip) {
+        if (v.nitro < BOOST.seconds / 2) this.events.push({ type: 'boost', id: r.id });
+        v.nitro = BOOST.seconds;
+        v.nitroTop = strip.top;
+      }
 
       const near = track.locate(pos.x, pos.y, pos.z, r.s);
       if (!r.ragdoll) {

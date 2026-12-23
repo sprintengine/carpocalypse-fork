@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, test } from 'vitest';
+import { BOOST, buildBoosts } from '../src/sim/boosts';
 import { buildCliffs, underCliff } from '../src/sim/cliffs';
 import { landmarks, rockPoints, type Prop, type PropKind } from '../src/sim/props';
 import { DT, initPhysics, Race } from '../src/sim/race';
@@ -199,6 +200,39 @@ test('a parked vehicle sits still on its wheels', () => {
     expect(r.vehicle.up.y).toBeGreaterThan(0.95);
   }
   race.dispose();
+});
+
+test.each(KINDS)('a boost strip makes a %s faster, and it wears off', (kind) => {
+  const race = new Race(track, [kind], 1, 1, 1);
+  while (race.time < 1) race.step();
+  const r = race.racers[0];
+  const b = race.boosts.find((q) => q.top > 1.3)!;
+  const p = track.sampleAt(b.route, b.s - 20);
+  const [x, z] = [p.x - p.tz * b.lane, p.z + p.tx * b.lane];
+  r.s = p.s;
+  r.vehicle.place(v3(x, track.heightAt(x, z) + 1, z), Math.atan2(p.tx, p.tz), r.vehicle.spec.vmax);
+  let top = 0;
+  let boosts = 0;
+  for (let i = 0; i < 60 * 4; i++) {
+    r.controls.throttle = 1;
+    race.step();
+    top = Math.max(top, r.vehicle.speed);
+    boosts += race.events.filter((e) => e.type === 'boost').length;
+    race.events = [];
+  }
+  expect(boosts).toBe(1);
+  expect(top).toBeGreaterThan(r.vehicle.spec.vmax * 1.12);
+  expect(r.vehicle.nitro).toBe(0);
+  race.dispose();
+});
+
+test('every boost strip lies on the road and leaves room to go round it', () => {
+  for (const b of buildBoosts(track)) {
+    const p = track.sampleAt(b.route, b.s);
+    expect(p.solid).toBe(true);
+    expect(Math.abs(b.lane) + BOOST.half).toBeLessThan(p.half);
+    expect(p.half * 2 - BOOST.half * 2).toBeGreaterThan(10);
+  }
 });
 
 test('a person who is wedged beside the road is put back on it', () => {

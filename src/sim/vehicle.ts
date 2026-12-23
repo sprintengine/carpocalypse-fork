@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { BOOST } from './boosts';
 import { clamp } from './noise';
 import { WATER_Y, type Track } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, yawQ, type Q4, type V3 } from './vec';
@@ -76,6 +77,10 @@ export class Vehicle {
   crewed = true;
   /** A bot that is catching up gets a little more than 1, and one that is far ahead gets a little less. */
   boost = 1;
+  /** Seconds of speed left from a boost strip. */
+  nitro = 0;
+  /** The top speed that the last strip allows, compared with normal. */
+  nitroTop = 1;
   up = v3(0, 1, 0);
   fwd = v3(0, 0, 1);
   private expected = v3();
@@ -150,6 +155,7 @@ export class Vehicle {
     this.expected = this.body.linvel();
     this.steerAngle = 0;
     this.airTime = 0;
+    this.nitro = 0;
     this.impact = 0;
     this.crewed = true;
   }
@@ -185,6 +191,7 @@ export class Vehicle {
     const damp = perWheel * 2 * 0.5 * Math.sqrt(105);
     const full = s.travel + s.wheelR;
     const sag = GRAVITY / 105;
+    this.nitro = Math.max(0, this.nitro - dt);
     this.grounded = 0;
     this.sliding = 0;
     let normal = v3();
@@ -228,6 +235,7 @@ export class Vehicle {
       if (ctl.throttle > 0) {
         drive = ctl.throttle * s.accel * this.boost * Math.max(0, 1 - Math.max(0, vf / top) ** 3);
       }
+      if (this.nitro > 0 && vf > 0) drive += BOOST.push * clamp((s.vmax * this.nitroTop - vf) / 4, 0, 1);
       if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 : ctl.brake * 7 * Math.max(0, 1 + vf / 9);
       if (ctl.throttle === 0 && ctl.brake === 0) drive -= clamp(vf * 0.5, -1.6, 1.6);
       drive -= clamp(vf, -1, 1) * (0.25 + (1 - road) * 2.2 + this.mud * 0.7);

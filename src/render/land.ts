@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { noise, rng } from '../sim/noise';
+import { BOOST, buildBoosts } from '../sim/boosts';
 import type { Cliff } from '../sim/cliffs';
 import { landmarks, type Prop, type PropKind } from '../sim/props';
 import { GRID, WATER_Y, WORLD, type Track } from '../sim/track';
@@ -508,6 +509,68 @@ export function buildClutter(track: Track, amount: number, reach: number): { gro
       for (const c of group.children as THREE.InstancedMesh[]) c.visible = c.boundingSphere!.distanceToPoint(eye) < reach;
     },
   };
+}
+
+/** The boost strips: bright blue arrows that run along the road. They follow the ground, so that they never float. */
+export function buildStrips(track: Track): { group: THREE.Group; tick: (t: number) => void } {
+  const parts = buildBoosts(track).map((b) => {
+    const g = new THREE.PlaneGeometry(BOOST.half * 2, BOOST.length, 8, 26);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const [side, along] = [p.getX(i), p.getY(i)];
+      const x = b.x + b.tx * along - b.tz * side;
+      const z = b.z + b.tz * along + b.tx * side;
+      p.setXYZ(i, x, track.heightAt(x, z) + 0.09, z);
+    }
+    g.deleteAttribute('normal');
+    return g;
+  });
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: { value: 0 } },
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `varying vec2 vU; uniform float uT;
+      void main(){
+        float x = abs(vU.x - 0.5) * 2.0;
+        float a = fract(vU.y * 4.0 + x * 0.5 - uT * 2.2);
+        float arrow = smoothstep(0.42, 0.5, a) * (1.0 - smoothstep(0.88, 0.96, a)) * (1.0 - smoothstep(0.74, 0.8, x));
+        float rim = smoothstep(0.86, 0.92, x);
+        vec3 c = mix(vec3(0.0,0.16,0.55), vec3(0.1,1.0,1.9), arrow);
+        c = mix(c, vec3(1.0,1.9,2.2), max(rim, arrow * smoothstep(0.7, 0.9, a)));
+        gl_FragColor = vec4(c, 0.72 + 0.28 * max(arrow, rim));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(mergeGeometries(parts), mat);
+  mesh.renderOrder = 1;
+  // A curtain of light along both edges, because a flat strip is hard to see from behind a vehicle.
+  const curtains = buildBoosts(track).flatMap((b) => [-1, 1].map((edge) => {
+    const g = new THREE.PlaneGeometry(BOOST.length, 1, 13, 1);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const [along, up] = [p.getX(i), p.getY(i) + 0.5];
+      const x = b.x + b.tx * along - b.tz * edge * BOOST.half;
+      const z = b.z + b.tz * along + b.tx * edge * BOOST.half;
+      p.setXYZ(i, x, track.heightAt(x, z) + 0.05 + up * 2.1, z);
+    }
+    g.deleteAttribute('normal');
+    return g;
+  }));
+  const glow = new THREE.Mesh(mergeGeometries(curtains), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: mat.uniforms,
+    vertexShader: mat.vertexShader,
+    fragmentShader: /* glsl */ `varying vec2 vU; uniform float uT;
+      void main(){
+        float ends = smoothstep(0.0, 0.08, vU.x) * smoothstep(1.0, 0.92, vU.x);
+        float pulse = 0.75 + 0.25 * sin(vU.x * 16.0 - uT * 13.0);
+        gl_FragColor = vec4(mix(vec3(0.7,1.2,1.4), vec3(0.05,0.65,1.3), smoothstep(0.0, 0.35, vU.y)), pow(1.0 - vU.y, 1.7) * 0.85 * ends * pulse);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  glow.renderOrder = 2;
+  const group = new THREE.Group();
+  group.add(mesh, glow);
+  return { group, tick: (t) => (mat.uniforms.uT.value = t) };
 }
 
 /** The start arch, the flags on the big jumps, the stone arch and the waterfall. */

@@ -117,6 +117,12 @@ export class Sound {
     this.hiss(1300, 0.6, vol, 0.9, 'bandpass');
   }
 
+  /** A rising rush for a boost strip. */
+  whoosh(vol: number): void {
+    this.hiss(900, 0.7, vol, 1.1, 'bandpass');
+    this.tone(150, 0.7, vol * 0.45, 620, 'sawtooth');
+  }
+
   /** A falling whistle for a rider who has left the bike. */
   wheee(vol: number): void {
     this.tone(980, 1.1, vol, 260, 'sine');
