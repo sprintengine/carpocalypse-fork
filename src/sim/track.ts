@@ -194,6 +194,8 @@ export class Track {
   readonly branches: Route[];
   readonly length: number;
   /** Heights at the grid corners, indexed by ix * (nz + 1) + iz, which is the order that Rapier wants. */
+  /** The middle of the river, from the waterfall to the far edge. */
+  readonly river = sampleCurve(RIVER.map(([x, z]) => [x, z, 0] as P), false, 3);
   readonly heights = new Float32Array((NX + 1) * (NZ + 1));
   /** For each grid corner: how much road, mud, grass and wet bank there is, from 0 to 1. */
   readonly masks = new Float32Array((NX + 1) * (NZ + 1) * 4);
@@ -234,7 +236,6 @@ export class Track {
   }
 
   private buildTerrain(): void {
-    const riverPts: { x: number; z: number }[] = sampleCurve(RIVER.map(([x, z]) => [x, z, 0] as P), false, 3);
     const routes = [this.main, ...this.branches];
     // Buckets of road samples, so that each grid corner looks only at the road near it.
     const B = 32;
@@ -253,7 +254,7 @@ export class Track {
         const z = iz * WORLD.cell - WORLD.halfZ;
         const k = ix * (NZ + 1) + iz;
         let river = Infinity;
-        for (const p of riverPts) river = Math.min(river, (p.x - x) ** 2 + (p.z - z) ** 2);
+        for (const p of this.river) river = Math.min(river, (p.x - x) ** 2 + (p.z - z) ** 2);
         river = Math.sqrt(river) + noise(x * 0.07, z * 0.07) * 2.5;
         let y = naturalHeight(x, z, river);
         const riverT = smoothstep(9, 23, river);

@@ -5,15 +5,9 @@ import { BOOST, buildBoosts } from '../sim/boosts';
 import type { Cliff } from '../sim/cliffs';
 import { landmarks, type Prop, type PropKind } from '../sim/props';
 import { GRID, WATER_Y, WORLD, type Track } from '../sim/track';
+import type { V3 } from '../sim/vec';
 import { Kit } from './kit';
-import { boulderGeometry, cliffGeometry, ROCK_GLSL, rockMaterial, Shade, shadeWith, SUN_DIR, withLight } from './rock';
-
-const GLSL_NOISE = /* glsl */ `
-float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-  return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
-float fb(vec2 p){ return vn(p)*0.55 + vn(p*2.17+7.3)*0.3 + vn(p*4.6+2.1)*0.15; }
-`;
+import { boulderGeometry, cliffGeometry, noiseTile, ROCK_GLSL, rockMaterial, Shade, shadeWith, SUN_DIR, withLight } from './rock';
 
 /** The ground. It is drawn from the same heights that the physics uses, so wheels touch what you see. */
 export function buildGround(track: Track, shade: Shade): THREE.Group {
@@ -124,63 +118,6 @@ export function buildGround(track: Track, shade: Shade): THREE.Group {
     }
   }
   return group;
-}
-
-/** Bright blue water. It knows how deep the river is, so it is pale and foamy at the edges. */
-export function buildWater(track: Track): { mesh: THREE.Mesh; tick: (t: number) => void } {
-  const tex = new Float32Array((GRID.nx + 1) * (GRID.nz + 1));
-  for (let ix = 0; ix <= GRID.nx; ix++) for (let iz = 0; iz <= GRID.nz; iz++) tex[iz * (GRID.nx + 1) + ix] = track.heights[ix * (GRID.nz + 1) + iz];
-  const half = new Uint16Array(tex.length);
-  for (let i = 0; i < tex.length; i++) half[i] = THREE.DataUtils.toHalfFloat(tex[i]);
-  const heights = new THREE.DataTexture(half, GRID.nx + 1, GRID.nz + 1, THREE.RedFormat, THREE.HalfFloatType);
-  heights.minFilter = heights.magFilter = THREE.LinearFilter;
-  heights.needsUpdate = true;
-  const uniforms = {
-    ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
-    uT: { value: 0 }, uH: { value: heights }, uSun: { value: SUN_DIR },
-    uSize: { value: new THREE.Vector2(WORLD.halfX, WORLD.halfZ) },
-  };
-  const mat = new THREE.ShaderMaterial({
-    uniforms, transparent: true, fog: true, depthWrite: false,
-    vertexShader: /* glsl */ `
-      varying vec3 vW;
-      #include <fog_pars_vertex>
-      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
-        vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
-        #include <fog_vertex>
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform float uT; uniform sampler2D uH; uniform vec3 uSun; uniform vec2 uSize; varying vec3 vW;
-      #include <common>
-      #include <fog_pars_fragment>
-      ${GLSL_NOISE}
-      float wave(vec2 p){ return fb(p * 0.5 + vec2(uT * 0.5, -uT * 0.12)) + 0.5 * fb(p * 1.3 + vec2(uT * 0.9, uT * 0.3)); }
-      void main(){
-        float ground = texture2D(uH, (vW.xz + uSize) / (uSize * 2.0)).r;
-        float depth = ${WATER_Y.toFixed(1)} - ground;
-        if (depth < -0.25) discard;
-        float e = 0.25; vec2 p = vW.xz;
-        float a = wave(p);
-        vec3 n = normalize(vec3((a - wave(p + vec2(e, 0.0))) * 1.5, 1.0, (a - wave(p + vec2(0.0, e))) * 1.5));
-        vec3 v = normalize(cameraPosition - vW);
-        float fres = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-        vec3 col = mix(vec3(0.07,0.66,0.72), vec3(0.01,0.33,0.62), smoothstep(0.1, 1.5, depth));
-        col = mix(col, vec3(0.50,0.80,0.97), fres * 0.65);
-        col += vec3(1.0,0.96,0.85) * pow(max(dot(reflect(-uSun, n), v), 0.0), 140.0) * 1.6;
-        float line = fb(p * 1.5 + vec2(uT * 0.7, 0.0));
-        float foam = smoothstep(0.42, 0.0, depth + (line - 0.5) * 0.7);
-        foam = max(foam, smoothstep(0.74, 0.8, fb(p * vec2(0.35, 1.1) + vec2(uT * 0.55, 0.0))) * 0.75);
-        col = mix(col, vec3(0.95,1.0,1.0), foam);
-        gl_FragColor = vec4(col, mix(0.72, 0.93, smoothstep(0.0, 1.2, depth)) * smoothstep(-0.25, 0.0, depth + foam * 0.1));
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-        #include <fog_fragment>
-      }`,
-  });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(WORLD.halfX * 2, WORLD.halfZ * 2).rotateX(-Math.PI / 2), mat);
-  mesh.position.y = WATER_Y;
-  mesh.renderOrder = 1;
-  return { mesh, tick: (t) => (uniforms.uT.value = t) };
 }
 
 /** Blue sky, puffy clouds and far-off mesas, so that the canyon does not end at its walls. */
@@ -574,7 +511,7 @@ export function buildStrips(track: Track): { group: THREE.Group; tick: (t: numbe
 }
 
 /** The start arch, the flags on the big jumps, the stone arch and the waterfall. */
-export function buildDressing(track: Track): { group: THREE.Group; tick: (t: number) => void } {
+export function buildDressing(track: Track): { group: THREE.Group; foot: V3; tick: (t: number) => void } {
   const group = new THREE.Group();
   const marks = landmarks(track);
   const k = new Kit();
@@ -633,12 +570,18 @@ export function buildDressing(track: Track): { group: THREE.Group; tick: (t: num
   // The river pours off the plateau.
   const top = 44;
   const fall = new THREE.ShaderMaterial({
-    transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { uT: { value: 0 } },
+    transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { uT: { value: 0 }, uTile: { value: noiseTile() } },
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec2 vU; uniform float uT; ${GLSL_NOISE}
-      void main(){ float s = fb(vec2(vU.x * 14.0, vU.y * 5.0 + uT * 1.5)); float e = smoothstep(0.0, 0.12, vU.x) * smoothstep(1.0, 0.88, vU.x);
-        vec3 c = mix(vec3(0.16,0.66,0.86), vec3(1.0), smoothstep(0.35, 0.65, s + (1.0 - vU.y) * 0.15));
-        gl_FragColor = vec4(c, e * 0.93);
+    fragmentShader: /* glsl */ `varying vec2 vU; uniform float uT; uniform sampler2D uTile;
+      void main(){
+        // Two sheets of water fall at different speeds, and break up into white as they drop.
+        float y = pow(1.0 - vU.y, 0.7);
+        float a = texture2D(uTile, vec2(vU.x * 0.42, -y * 0.20 + uT * 0.16)).r, b = texture2D(uTile, vec2(vU.x * 0.95 + 0.3, -y * 0.16 + uT * 0.25)).b;
+        float s = a * 0.55 + b * 0.45;
+        float side = min(vU.x, 1.0 - vU.x) * 2.0;
+        vec3 c = mix(vec3(0.05, 0.42, 0.66), vec3(0.28, 0.74, 0.88), smoothstep(0.25, 0.55, s));
+        c = mix(c, vec3(0.96, 1.0, 1.0), smoothstep(0.50, 0.68, s + y * 0.16));
+        gl_FragColor = vec4(c, smoothstep(0.0, 0.10, side - (s - 0.35) * 0.35) * smoothstep(0.0, 0.03, vU.y + s * 0.02));
         #include <colorspace_fragment>
       }`,
   });
@@ -659,6 +602,7 @@ export function buildDressing(track: Track): { group: THREE.Group; tick: (t: num
 
   return {
     group,
+    foot: { x: 195, y: WATER_Y, z: edgeZ + 16 },
     tick: (t) => {
       fall.uniforms.uT.value = t;
       flags.forEach((f, i) => {

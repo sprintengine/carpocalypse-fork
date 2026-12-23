@@ -7,9 +7,10 @@ import { Sound } from './audio';
 import { Input } from './input';
 import { Actors } from './render/actors';
 import { Particles } from './render/fx';
-import { buildClutter, buildDressing, buildGround, buildScenery, buildCliffScenery, buildSky, buildStrips, buildWater } from './render/land';
+import { buildClutter, buildDressing, buildGround, buildScenery, buildCliffScenery, buildSky, buildStrips } from './render/land';
 import { buildSeatedRider, buildVehicle, livery } from './render/models';
 import { HAZE, Shade, SUN_DIR } from './render/rock';
+import { buildWater, groundPicture } from './render/water';
 import { buildCliffs } from './sim/cliffs';
 import { buildProps } from './sim/props';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
@@ -77,15 +78,16 @@ $('#mute').addEventListener('click', () => {
 await initPhysics();
 const track = new Track();
 const sky = buildSky();
-const water = buildWater(track);
 const props = buildProps(track);
 const cliffs = buildCliffs(track);
 const shade = new Shade(track, cliffs);
+const bed = groundPicture(track);
+const water = buildWater(track, cliffs, props, shade, bed);
 const scenery = buildScenery(props, shade, phone);
 const dressing = buildDressing(track);
 const strips = buildStrips(track);
 const clutter = buildClutter(track, phone ? 5000 : 14000, phone ? 60 : 170);
-const fx = new Particles(phone ? 500 : 1400);
+const fx = new Particles(phone ? 600 : 1600, bed);
 const ground = buildGround(track, shade);
 if (phone) for (const m of ground.children) m.castShadow = false;
 scene.add(sky, ground, buildCliffScenery(cliffs, shade, phone), water.mesh, scenery.group, dressing.group, strips.group, clutter.group, fx.mesh);
@@ -206,13 +208,16 @@ function handle(e: RaceEvent): void {
   if (e.type === 'impact') {
     const vol = heard(e) * Math.min(1, e.force / 14);
     if (vol > 0.05) sound.crash(vol * 0.6);
-    if (e.force > 5) fx.burst(e.at, 6, 4, 3, { colour: '#ffcf5a', size: 0.14, life: 0.5, alpha: 1, gravity: 12, grow: 0 });
+    if (e.force > 5) fx.burst(e.at, 6, 4, 3, { kind: 'glow', colour: '#ffcf5a', size: 0.14, life: 0.5, alpha: 1, gravity: 12, grow: 0 });
     if (e.force > 4) fx.burst(e.at, 8, 3, 2, { colour: '#dc9a62', size: 1.1, life: 0.9, alpha: 0.5 });
     if (me) shake = Math.max(shake, Math.min(0.7, e.force * 0.045));
   } else if (e.type === 'splash') {
     const n = Math.min(60, 14 + e.force * 2.2);
-    fx.burst(e.at, n, 2 + e.force * 0.28, 2.5 + e.force * 0.3, { colour: '#dff8ff', size: 0.55, life: 0.9, alpha: 0.85, gravity: 12, grow: 1.2 });
-    fx.burst(e.at, n * 0.6, 1 + e.force * 0.2, 4 + e.force * 0.32, { colour: '#6fd6ee', size: 0.3, life: 1, alpha: 0.9, gravity: 13, grow: 0.5 });
+    const sun = shade.sun(e.at.x, e.at.y + 1, e.at.z);
+    fx.burst(e.at, n, 2 + e.force * 0.28, 2.5 + e.force * 0.3, { kind: 'drop', colour: '#eefbff', size: 0.17, life: 1, alpha: 0.95, gravity: 12, grow: 0, sun });
+    fx.burst(e.at, n * 0.6, 1 + e.force * 0.2, 4 + e.force * 0.32, { kind: 'drop', colour: '#8fdcf0', size: 0.11, life: 1.1, alpha: 0.9, gravity: 13, grow: 0, sun });
+    fx.burst(e.at, n * 0.5, 1 + e.force * 0.22, 2 + e.force * 0.2, { colour: '#f0fbff', size: 1.3, life: 0.9, alpha: 0.8, gravity: 5, grow: 1.4, sun });
+    fx.burst(e.at, 7, 1.5 + e.force * 0.12, 0, { kind: 'foam', colour: '#f2fcff', size: 2.2, life: 2.6, alpha: 0.9, grow: 1.3, sun });
     if (heard(e) > 0.1) sound.splash(heard(e) * 0.55);
   } else if (e.type === 'boost') {
     if (heard(e) > 0.1) sound.whoosh(heard(e) * (me ? 0.4 : 0.15));
@@ -222,7 +227,7 @@ function handle(e: RaceEvent): void {
   } else if (e.type === 'fence') {
     scenery.hide(e.prop);
     const p = props[e.prop];
-    fx.burst(v3(p.x, p.y + 0.8, p.z), 16, 3, 4, { colour: '#a0683d', size: 0.24, life: 1.4, alpha: 1, gravity: 12, grow: 0 });
+    fx.burst(v3(p.x, p.y + 0.8, p.z), 16, 3, 4, { kind: 'drop', colour: '#a0683d', size: 0.24, life: 1.4, alpha: 1, gravity: 12, grow: 0 });
     if (camera.position.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) < 50) sound.crash(0.3);
   }
 }
@@ -242,8 +247,8 @@ function trail(dt: number): void {
       for (let i = 0; i < n; i++) {
         const side = v.kind === 'bike' ? 0 : (i % 2 ? 0.5 : -0.5) * v.spec.half.x;
         const tail = add(pos, rotate(v.rot, v3(side, v.spec.boxY - 0.15, -v.spec.half.z - 0.2 - Math.random() * 0.9)));
-        fx.emit(tail, out, { colour: i % 2 ? '#2a7dff' : '#59d4ff', size: 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
-        fx.emit(tail, out, { colour: '#f2fdff', size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
+        fx.emit(tail, out, { kind: 'glow', colour: i % 2 ? '#2a7dff' : '#59d4ff', size: 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
+        fx.emit(tail, out, { kind: 'glow', colour: '#f2fdff', size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
       }
     }
     if (speed < 5 || !v.grounded || camera.position.distanceToSquared(pos as THREE.Vector3) > (phone ? 60 : 130) ** 2) continue;
@@ -253,16 +258,28 @@ function trail(dt: number): void {
     const back = v3(-v.fwd.x * speed * 0.16, 0.9 + speed * 0.03, -v.fwd.z * speed * 0.16);
     const rate = (r.id === 0 ? 60 : 34) * (0.35 + speed / 32 + v.sliding);
     if (Math.random() > rate * dt) continue;
+    const sun = shade.sun(p.x, p.y + 0.8, p.z);
     if (v.inWater) {
       p.y = WATER_Y + 0.1;
-      const side = v3(back.x - v.fwd.z * (Math.random() - 0.5) * speed * 0.7, 2.4 + speed * 0.17, back.z + v.fwd.x * (Math.random() - 0.5) * speed * 0.7);
-      for (let i = 0; i < 3; i++) fx.emit(p, side, { colour: i ? '#e8fbff' : '#74d8ee', size: 0.5, life: 0.75, alpha: 0.85, gravity: 12, spread: 1.6 });
+      // Water is thrown out to both sides, with mist behind and a trail of foam left on the surface.
+      for (const s of [-1, 1]) {
+        const wide = speed * (0.12 + Math.random() * 0.22) * s;
+        const from = add(p, v3(v.fwd.z * s * 0.4, 0, -v.fwd.x * s * 0.4));
+        const out = v3(v.fwd.x * speed * 0.25 + v.fwd.z * wide, 1.8 + speed * 0.16 * Math.random(), v.fwd.z * speed * 0.25 - v.fwd.x * wide);
+        fx.emit(from, out, { kind: 'drop', colour: '#eefbff', size: 0.13, life: 0.8, alpha: 0.95, gravity: 12, grow: 0, sun });
+        fx.emit(from, out, { kind: 'drop', colour: '#8fdcf0', size: 0.09, life: 0.8, alpha: 0.9, gravity: 12, spread: 1.6, grow: 0, sun });
+        fx.emit(from, out, { colour: '#f0fbff', size: 0.8, life: 0.7, alpha: 0.75, gravity: 7, grow: 1.6, sun });
+      }
+      if (Math.random() < 0.4) fx.emit(v3(p.x, WATER_Y + 0.03, p.z), v3(0, 0, 0), { kind: 'foam', colour: '#f2fcff', size: 1.5, life: 2.4, alpha: 0.85, grow: 1.2, sun });
     } else if (v.mud > 0.4) {
-      fx.emit(p, v3(back.x, 3.4 + speed * 0.08, back.z), { colour: '#5d3419', size: 0.26, life: 0.8, alpha: 1, gravity: 13, spread: 1.4, grow: 0.2 });
-      fx.emit(p, back, { colour: '#8a5a36', size: 0.8, life: 0.7, alpha: 0.4 });
+      const up = v3(back.x, 3.4 + speed * 0.08, back.z);
+      for (let i = 0; i < 2; i++) fx.emit(p, up, { kind: 'drop', colour: i ? '#5d3419' : '#7a4825', size: 0.15, life: 0.8, alpha: 1, gravity: 13, spread: 1.5, grow: 0, sun });
+      fx.emit(p, back, { colour: '#8a5a36', size: 0.8, life: 0.7, alpha: 0.4, sun });
     } else {
       const green = track.maskAt(pos.x, pos.z, 0) < 0.3 && track.maskAt(pos.x, pos.z, 2) > 0.5;
-      fx.emit(p, back, { colour: green ? '#c2b26c' : '#eab07a', size: 1.0 + v.sliding * 0.5, life: 1.3, alpha: 0.6, grow: 3 });
+      fx.emit(p, back, { colour: green ? '#c9bd84' : '#efb986', size: 1.1 + v.sliding * 0.6, life: 1.7, alpha: 0.42, grow: 3.2, sun });
+      // Loose dirt that the tyres kick up.
+      if (Math.random() < 0.35) fx.emit(p, v3(back.x, 2.2 + speed * 0.07, back.z), { kind: 'drop', colour: green ? '#6d5a2c' : '#a85f33', size: 0.1, life: 0.8, alpha: 1, gravity: 12, spread: 1.3, grow: 0, sun });
     }
   }
 }
@@ -434,6 +451,11 @@ function frame(now: number): void {
       p.button.style.left = `${(tmp.x * 0.5 + 0.5) * 100}%`;
       p.button.style.top = `${(-tmp.y * 0.5 + 0.5) * 100 + 1}%`;
     }
+  }
+  // Mist hangs where the waterfall lands.
+  const foot = dressing.foot;
+  if (camera.position.distanceToSquared(foot as THREE.Vector3) < 170 ** 2 && Math.random() < dt * 14) {
+    fx.emit(add(foot, v3((Math.random() - 0.5) * 13, 0.4, Math.random() * 3)), v3(0, 1.6, 1.4), { colour: '#f4fcff', size: 4, life: 3, alpha: 0.42, grow: 1.4 });
   }
   water.tick(clockT);
   dressing.tick(clockT);
