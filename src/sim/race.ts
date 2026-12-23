@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { clamp, lerp, rng } from './noise';
 import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
-import { addLandmarkColliders, addPropColliders, buildProps, type Prop } from './props';
+import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
 import { Ragdoll } from './ragdoll';
 import { GRID, Track, WATER_Y, WORLD, type Route, type Sample } from './track';
 import { add, len, mul, qmul, sub, v3, type Q4, type V3 } from './vec';
@@ -105,10 +105,10 @@ export class Race {
     }
     this.props = buildProps(track);
     this.boosts = buildBoosts(track);
-    addPropColliders(RAPIER, this.world, this.props, G_WORLD);
+    addPropColliders(RAPIER, this.world, track, this.props, G_WORLD);
     addLandmarkColliders(RAPIER, this.world, track, G_WORLD);
     addCliffColliders(RAPIER, this.world, buildCliffs(track), G_WORLD);
-    this.fences = this.props.flatMap((p, i) => (p.kind === 'fence' ? [i] : []));
+    this.fences = this.props.flatMap((p, i) => (shapeOf(track, p.kind).solid === 'breaks' ? [i] : []));
 
     // People start in the middle of the grid, so there is somebody to chase and somebody behind.
     const slots = Array.from({ length: count }, (_, i) => i);

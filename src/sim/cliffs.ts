@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { noise, rng } from './noise';
-import { RIVER, WORLD, type Track } from './track';
+import { WORLD, type Track } from './track';
 
 /** A stack of rounded sandstone layers that stands against a canyon wall. */
 export interface Cliff {
@@ -51,8 +51,6 @@ export function layerPoint(l: Layer, a: number, t: number): [number, number, num
   return [Math.cos(a + l.twist) * q + l.ox, l.y0 + (l.y1 - l.y0) * t, Math.sin(a + l.twist) * q + l.oz];
 }
 
-const cache = new WeakMap<Track, Cliff[]>();
-
 const made = new WeakMap<Track, Cliff[]>();
 
 /** Puts the stacks against every steep wall, well clear of the road. */
@@ -64,16 +62,15 @@ export function buildCliffs(track: Track): Cliff[] {
 }
 
 function work(track: Track): Cliff[] {
-  const known = cache.get(track);
-  if (known) return known;
+  const { stacks } = track.map;
+  if (!stacks) return [];
   const r = rng(2024);
   const out: Cliff[] = [];
   const roads = [track.main, ...track.branches].flatMap((b) => b.samples);
   const h = (x: number, z: number): number => track.heightAt(x, z);
   const fits = (c: Cliff): boolean => {
     if (Math.abs(c.x) > WORLD.halfX - 3 || Math.abs(c.z) > WORLD.halfZ - 3) return false;
-    // The river pours over the edge here.
-    if (Math.hypot(c.x - RIVER[0][0], c.z - RIVER[0][1] + 8) < 20 + c.sx) return false;
+    if (!stacks(c)) return false;
     if (out.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < (o.sx + c.sx) * 0.72)) return false;
     return !roads.some((p) => underCliff(c, p.x, p.z, p.half + c.sx * 0.12 + (p.solid ? 3 : 12)));
   };
@@ -117,7 +114,6 @@ function work(track: Track): Cliff[] {
       break;
     }
   }
-  cache.set(track, out);
   return out;
 }
 

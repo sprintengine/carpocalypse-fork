@@ -4,14 +4,15 @@ import { BOOST, buildBoosts } from '../src/sim/boosts';
 import { buildCliffs, underCliff } from '../src/sim/cliffs';
 import { landmarks, rockPoints, type Prop, type PropKind } from '../src/sim/props';
 import { DT, initPhysics, Race } from '../src/sim/race';
-import { GRID, Track, WATER_Y, WORLD } from '../src/sim/track';
+import { GRID, WATER_Y, WORLD, type Track } from '../src/sim/track';
+import { trackOf } from '../src/sim/maps';
 import { v3, yawQ } from '../src/sim/vec';
 import { G_WORLD, KINDS, Vehicle, type VehicleKind } from '../src/sim/vehicle';
 
 let track: Track;
 beforeAll(async () => {
   await initPhysics();
-  track = new Track();
+  track = trackOf('canyon');
 });
 
 const GO = { throttle: 1, brake: 0, steer: 0, handbrake: false };

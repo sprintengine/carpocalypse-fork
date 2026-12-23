@@ -1,7 +1,8 @@
-import { clamp, fbm, lerp, noise, smoothstep } from './noise';
+import type { Jump, MapData, P, Surface } from './maps/map';
+import { clamp, lerp, noise, smoothstep } from './noise';
 
 /**
- * The canyon circuit. Everything here is plain data and maths with no browser code, so a server can run it too.
+ * A circuit, built from the data of its map. This is all maths with no browser code, so a server can run it too.
  * X runs from left to right, Z runs towards the viewer, and Y is up. Units are metres.
  */
 export const WORLD = { halfX: 400, halfZ: 290, cell: 2 };
@@ -9,8 +10,6 @@ export const WATER_Y = 2;
 const NX = (WORLD.halfX * 2) / WORLD.cell;
 const NZ = (WORLD.halfZ * 2) / WORLD.cell;
 export const GRID = { nx: NX, nz: NZ };
-
-type P = [x: number, z: number, y: number];
 
 export interface Sample {
   x: number;
@@ -38,34 +37,6 @@ export interface Route {
   s0: number;
   s1: number;
 }
-
-interface Jump {
-  at: P;
-  gap: number;
-  ramp: number;
-  rise: number;
-  landRise: number;
-  land: number;
-}
-
-const MAIN: P[] = [
-  [-156, 195, 8], [0, 214, 8], [143, 208, 9], [260, 169, 13], [318, 91, 21], [325, 0, 32], [305, -91, 41],
-  [247, -169, 47], [143, -201, 47], [40, -195, 43], [-65, -195, 35], [-169, -182, 28], [-260, -130, 22],
-  [-305, -40, 15], [-299, 50, 8], [-284, 128, 1.3], [-234, 182, 6],
-];
-const RIVER_JUMP: P[] = [
-  [-100, 203, 8], [-40, 186, 9], [2, 140, 10], [34, 90, 9], [84, 66, 7], [130, 54, 4], [172, 52, 1.3], [226, 78, 8],
-  [292, 128, 17],
-];
-const CLIFF_DROP: P[] = [
-  [115, -200, 46], [45, -174, 45], [-12, -156, 44], [-70, -144, 32], [-140, -132, 27], [-200, -138, 25],
-  [-250, -137, 22.6],
-];
-
-export const RIVER: [number, number][] = [
-  [195, -123], [213, -52], [197, 26], [143, 84], [65, 113], [-26, 110], [-117, 91], [-208, 110], [-284, 130],
-  [-430, 137],
-];
 
 function catmull(a: number, b: number, c: number, d: number, t: number): number {
   return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
@@ -181,50 +152,28 @@ function nearestIndex(samples: Sample[], x: number, z: number): number {
   return best;
 }
 
-/** Rises from 0 to 1 in three rocky steps, which gives the canyon walls their layers. */
-function terrace(t: number): number {
-  const steps = 3;
-  const v = clamp(t, 0, 1) * steps;
-  const i = Math.min(steps - 1, Math.floor(v));
-  return (i + smoothstep(0.45, 1, v - i)) / steps;
-}
-
 export class Track {
   readonly main: Route;
   readonly branches: Route[];
   readonly length: number;
+  /** The middle of the river, from its source to the far edge. It is empty on a map without one. */
+  readonly river: { x: number; y: number; z: number }[];
   /** Heights at the grid corners, indexed by ix * (nz + 1) + iz, which is the order that Rapier wants. */
-  /** The middle of the river, from the waterfall to the far edge. */
-  readonly river = sampleCurve(RIVER.map(([x, z]) => [x, z, 0] as P), false, 3);
   readonly heights = new Float32Array((NX + 1) * (NZ + 1));
   /** For each grid corner: how much road, mud, grass and wet bank there is, from 0 to 1. */
   readonly masks = new Float32Array((NX + 1) * (NZ + 1) * 4);
   /** How far each grid corner is to the side of the nearest road, for drawing the worn wheel tracks. */
   readonly across = new Float32Array((NX + 1) * (NZ + 1)).fill(30);
   /** Where the start line is along the lap. */
-  readonly startS = 34;
+  readonly startS: number;
 
-  constructor() {
-    this.main = buildRoute('main', MAIN, true, 10);
+  constructor(readonly map: MapData) {
+    this.startS = map.startS;
+    this.river = map.river.length ? sampleCurve(map.river.map(([x, z]) => [x, z, 0] as P), false, 3) : [];
+    this.main = buildRoute('main', map.main.points, true, map.main.half);
     this.length = this.main.samples.length * this.main.step;
-    for (const p of this.main.samples) {
-      // Rolling bumps on the low road, and three jumps along the plateau and the forest.
-      const wave = (a: number, b: number, amp: number, len: number): void => {
-        if (p.s > a && p.s < b) p.y += amp * (0.5 - 0.5 * Math.cos(((p.s - a) / len) * Math.PI * 2));
-      };
-      wave(230, 326, 1.15, 24);
-      wave(884, 920, 2.6, 36);
-      wave(1120, 1156, 2.3, 36);
-      wave(1236, 1290, 0.9, 18);
-    }
-    this.branches = [
-      buildRoute('river-jump', RIVER_JUMP, false, 8, {
-        at: [4, 136, 0], gap: 36, ramp: 26, rise: 5.2, landRise: 3, land: 34,
-      }),
-      buildRoute('cliff-drop', CLIFF_DROP, false, 10, {
-        at: [-16, -155, 0], gap: 26, ramp: 14, rise: 1.2, landRise: 4, land: 36,
-      }),
-    ];
+    if (map.bumps) for (const p of this.main.samples) p.y += map.bumps(p.s);
+    this.branches = map.branches.map((b) => buildRoute(b.name, b.points, false, b.half, b.jump));
     for (const b of this.branches) {
       const first = b.samples[0];
       const last = b.samples[b.samples.length - 1];
@@ -256,7 +205,7 @@ export class Track {
         let river = Infinity;
         for (const p of this.river) river = Math.min(river, (p.x - x) ** 2 + (p.z - z) ** 2);
         river = Math.sqrt(river) + noise(x * 0.07, z * 0.07) * 2.5;
-        let y = naturalHeight(x, z, river);
+        let y = this.map.land(x, z, river);
         const riverT = smoothstep(9, 23, river);
         y = lerp(0.5 + noise(x * 0.15, z * 0.15) * 0.3, y, riverT);
 
@@ -299,14 +248,11 @@ export class Track {
         }
         this.heights[k] = y;
         const s = near[0]?.p.s ?? -1;
-        const mud = road * smoothstep(1185, 1215, s) * (1 - smoothstep(1420, 1450, s)) * (near[1] ? 0 : 1);
-        const forest = smoothstep(-120, -215, x) * smoothstep(-235, -190, z);
-        const bank = (1 - smoothstep(14, 44, river)) * 0.85;
-        const patches = smoothstep(0.12, 0.4, fbm(x * 0.018 + 40, z * 0.018, 3));
+        const [mud, green, wet] = this.map.ground({ x, z, y, road, river, s, branch: near.slice(1).map((e) => !!e) });
         this.masks[k * 4] = road;
         this.masks[k * 4 + 1] = mud;
-        this.masks[k * 4 + 2] = clamp(Math.max(forest, bank, patches * 0.7), 0, 1);
-        this.masks[k * 4 + 3] = 1 - smoothstep(2.2, 4.2, y);
+        this.masks[k * 4 + 2] = clamp(green, 0, 1);
+        this.masks[k * 4 + 3] = wet;
       }
     }
   }
@@ -338,6 +284,11 @@ export class Track {
   /** channel: 0 road, 1 mud, 2 grass, 3 wet. */
   maskAt(x: number, z: number, channel: 0 | 1 | 2 | 3): number {
     return this.bilinear(x, z, (k) => this.masks[k * 4 + channel]);
+  }
+
+  /** What the tyres roll on here. */
+  surfaceAt(x: number, z: number): Surface {
+    return this.map.surface(this, x, z);
   }
 
   /** The sample at lap position s, on the main road or on a branch. */
@@ -372,35 +323,4 @@ export class Track {
     }
     return { route, p: best, dist: Math.sqrt(bd) };
   }
-}
-
-/** The land before the road is cut through it: canyon floor, plateau, cliff walls and mesas. */
-function naturalHeight(x: number, z: number, river: number): number {
-  const w = fbm(x * 0.012, z * 0.012, 3) * 34;
-  let y = 8 + fbm(x * 0.02, z * 0.02, 3) * 7 + noise(x * 0.09, z * 0.09) * 0.7;
-
-  // The northern plateau. It is high in the east, and it steps down towards the forest in the west.
-  const top = lerp(21, lerp(29, 47, smoothstep(-52, -22, x + w * 0.15)), smoothstep(-240, -90, x));
-  const plateau = terrace((-128 - z + w * 0.35) / 22);
-  y = lerp(y, top + fbm(x * 0.03, z * 0.03) * 3, plateau);
-
-  // The wall above the cliff road.
-  const east = terrace((x + w * 0.2 - 317 + smoothstep(50, 125, z) * 26) / 26);
-  y = lerp(y, Math.max(y, lerp(64, 34, smoothstep(0, 220, z))), east);
-
-  // The big mesa in the middle, with a tower on top.
-  const mesa = Math.hypot(x + 20, (z + 38) * 1.25) + w * 0.7;
-  y = Math.max(y, lerp(y, 34, terrace((92 - mesa) / 34)));
-  y = Math.max(y, lerp(y, 58, terrace((30 - mesa) / 14)));
-
-  // Smaller buttes.
-  for (const [bx, bz, r, h] of [[-190, 20, 34, 27], [120, -70, 26, 30], [-60, 150, 13, 17], [120, 150, 28, 22], [215, 100, 20, 24]]) {
-    const d = Math.hypot(x - bx, z - bz) + w * 0.35;
-    y = Math.max(y, lerp(y, h, terrace((r - d) / (r * 0.5))));
-  }
-
-  // Walls around the edge of the world.
-  const rim = Math.min(x + 400, 290 - z, z + 290, 400 - x) + w * 0.4;
-  y = lerp(y, Math.max(y, 42 + fbm(x * 0.02, z * 0.02) * 30), terrace((44 - rim) / 32) * smoothstep(8, 26, river));
-  return y;
 }

@@ -20,7 +20,8 @@ import { buildWater, groundPicture } from './render/water';
 import { buildCliffs } from './sim/cliffs';
 import { buildProps } from './sim/props';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
-import { Track, WATER_Y } from './sim/track';
+import { trackOf } from './sim/maps';
+import { WATER_Y } from './sim/track';
 import { add, rotate, v3 } from './sim/vec';
 import type { VehicleKind } from './sim/vehicle';
 
@@ -86,7 +87,7 @@ $('#mute').addEventListener('click', () => {
 });
 
 await initPhysics();
-const track = new Track();
+const track = trackOf('canyon');
 const sky = buildSky();
 const props = buildProps(track);
 const cliffs = buildCliffs(track);
