@@ -8,7 +8,7 @@ import { WebSocketServer } from 'ws';
 import { Room, type Send } from '../src/net/room';
 import { isKind, type Ask, type Tell } from '../src/net/wire';
 import { initPhysics } from '../src/sim/race';
-import { Track } from '../src/sim/track';
+import { trackOf } from '../src/sim/maps';
 
 const PORT = Number(process.env.PORT ?? 8792);
 const HOST = process.env.HOST ?? '127.0.0.1';
@@ -16,7 +16,7 @@ const FILES = join(process.cwd(), 'dist');
 const ROOMS = Number(process.env.ROOMS ?? 20);
 
 await initPhysics();
-const track = new Track();
+const track = trackOf('canyon');
 const rooms = new Map<string, Room>();
 
 // The game itself is a few plain files.

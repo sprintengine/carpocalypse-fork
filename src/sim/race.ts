@@ -2,9 +2,9 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { clamp, lerp, rng } from './noise';
 import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
-import { addLandmarkColliders, addPropColliders, buildProps, type Prop } from './props';
+import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
 import { Ragdoll } from './ragdoll';
-import { GRID, Track, WATER_Y, WORLD, type Route, type Sample } from './track';
+import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, qmul, sub, v3, type Q4, type V3 } from './vec';
 import { G_WORLD, GRAVITY, KINDS, Vehicle, type Controls, type VehicleKind } from './vehicle';
 
@@ -95,20 +95,21 @@ export class Race {
     this.rand = rng(seed);
     this.world = new RAPIER.World(v3(0, -GRAVITY, 0));
     this.world.timestep = DT;
+    const { halfX, halfZ, nx, nz } = track.world;
     this.world.createCollider(
-      RAPIER.ColliderDesc.heightfield(GRID.nz, GRID.nx, track.heights, v3(WORLD.halfX * 2, 1, WORLD.halfZ * 2))
+      RAPIER.ColliderDesc.heightfield(nz, nx, track.heights, v3(halfX * 2, 1, halfZ * 2))
         .setFriction(0.5)
         .setCollisionGroups(G_WORLD),
     );
-    for (const [x, z, hx, hz] of [[-398, 0, 1, 290], [398, 0, 1, 290], [0, -288, 400, 1], [0, 288, 400, 1]]) {
+    for (const [x, z, hx, hz] of [[2 - halfX, 0, 1, halfZ], [halfX - 2, 0, 1, halfZ], [0, 2 - halfZ, halfX, 1], [0, halfZ - 2, halfX, 1]]) {
       this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, 200, hz).setTranslation(x, 0, z).setCollisionGroups(G_WORLD));
     }
     this.props = buildProps(track);
     this.boosts = buildBoosts(track);
-    addPropColliders(RAPIER, this.world, this.props, G_WORLD);
+    addPropColliders(RAPIER, this.world, track, this.props, G_WORLD);
     addLandmarkColliders(RAPIER, this.world, track, G_WORLD);
     addCliffColliders(RAPIER, this.world, buildCliffs(track), G_WORLD);
-    this.fences = this.props.flatMap((p, i) => (p.kind === 'fence' ? [i] : []));
+    this.fences = this.props.flatMap((p, i) => (shapeOf(track, p.kind).solid === 'breaks' ? [i] : []));
 
     // People start in the middle of the grid, so there is somebody to chase and somebody behind.
     const slots = Array.from({ length: count }, (_, i) => i);

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { WATER_Y } from '../sim/track';
+import { WATER_Y, type World } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { noiseTile, SUN_DIR } from './rock';
-import { GROUND_GLSL } from './water';
+import { groundGlsl } from './water';
 
 const MAX = 1600;
 
@@ -40,7 +40,7 @@ export class Particles {
   private readonly geo = new THREE.InstancedBufferGeometry();
   private readonly colours = new Map<string, THREE.Color>();
 
-  constructor(private readonly limit: number, ground: THREE.Texture) {
+  constructor(private readonly limit: number, ground: THREE.Texture, world: World) {
     const quad = new THREE.PlaneGeometry(1, 1);
     this.geo.index = quad.index;
     this.geo.setAttribute('position', quad.attributes.position);
@@ -81,7 +81,7 @@ export class Particles {
         }`,
       fragmentShader: /* glsl */ `
         varying vec2 vU; varying vec4 vC, vM; varying vec3 vP; varying vec2 vS; varying float vSize; uniform sampler2D uTile;
-        ${GROUND_GLSL}
+        ${groundGlsl(world)}
         void main(){
           float d = length(vU), a; vec3 c = vC.rgb;
           if (vM.x < 0.5) {
