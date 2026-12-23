@@ -1,8 +1,8 @@
-import type { Moving, Race, Racer } from '../sim/race';
+import { RACERS, type Moving, type Race, type Racer } from '../sim/race';
 import { KINDS, type VehicleKind } from '../sim/vehicle';
 
-/** How many people can share a race. Each has a colour of their own, and bots use the colours that are left. */
-export const PEOPLE = 8;
+/** How many people can share a race, which is everybody on the grid. Each has a colour of their own. */
+export const PEOPLE = RACERS;
 export const isKind = (k: unknown): k is VehicleKind => KINDS.includes(k as VehicleKind);
 
 /** What a browser asks for. */

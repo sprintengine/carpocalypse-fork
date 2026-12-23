@@ -166,12 +166,15 @@ function showRoom(): void {
   $('#code').textContent = l.code;
   $<HTMLButtonElement>('#go').disabled = l.racing;
   $('#go').textContent = l.racing ? 'Racing' : 'Go';
+  // A big group gets two columns of names, without the vehicles.
+  const crowd = l.kinds.length > 8;
+  room.classList.toggle('crowd', crowd);
   room.replaceChildren(...l.kinds.map((kind, i) => {
     const li = document.createElement('li');
     const dot = document.createElement('i');
     dot.style.background = livery(i).paint;
     li.classList.toggle('me', i === l.you);
-    li.append(dot, `${i === l.you ? 'You' : i === 0 ? 'Ziggy' : NAMES[i]}, ${kind}`);
+    li.append(dot, `${i === l.you ? 'You' : i === 0 ? 'Ziggy' : NAMES[i]}${crowd ? '' : `, ${kind}`}`);
     return li;
   }));
 }

@@ -124,7 +124,7 @@ export class Race {
       const at = this.roadPoint(p, lane, 1.1);
       const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, Math.atan2(p.tx, p.tz));
       this.racers.push({
-        id, bot: !person, remote: false, behind: null, colour: person ? id : people.length + ((id - people.length) % (10 - people.length)), vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
+        id, bot: !person, remote: false, behind: null, colour: person || people.length > 9 ? id : people.length + ((id - people.length) % (10 - people.length)), vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
         wet: false, trouble: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0,
       });

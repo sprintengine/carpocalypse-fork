@@ -119,7 +119,14 @@ test('people can leave, come back, and race again', () => {
   room.close();
 });
 
-test('a room holds eight people', () => {
-  const { room } = meet(Array(8).fill('jeep') as 'jeep'[]);
+test('twenty people can race with no bots, and nobody else fits', () => {
+  const { room, people, run } = meet(Array(20).fill('jeep') as 'jeep'[]);
   expect(room.join(() => {}, 'jeep', undefined, () => 'x')).toBeNull();
+  room.hear(people[19].token, { t: 'go' });
+  run(0.5);
+  expect(people[19].told.find((m) => m.t === 'start')).toMatchObject({ you: 19 });
+  const at = people[0].news!.racers.map((r) => r.moving.pos);
+  // Everybody starts in a place of their own.
+  for (const [i, p] of at.entries()) for (const q of at.slice(i + 1)) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(3);
+  room.close();
 });
