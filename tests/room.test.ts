@@ -14,6 +14,13 @@ beforeAll(async () => {
   track = new Track();
 });
 
+/** Somebody presses Start, and everybody is ready at once. */
+function begin(room: Room, people: { token: string }[]): void {
+  room.hear(people[0].token, { t: 'go' });
+  for (const p of people) room.hear(p.token, { t: 'ready' });
+  room.tick();
+}
+
 /** A room with a clock that the test moves, and people who write down what they are told. */
 function meet(kinds: ('jeep' | 'bike' | 'truck')[]) {
   let now = 1000;
@@ -55,7 +62,7 @@ test('a position survives the trip', () => {
 
 test('the server follows a person, drives for them when they go quiet, and gives the wheel back', () => {
   const { room, people: [a], run } = meet(['jeep']);
-  room.hear(a.token, { t: 'go' });
+  begin(room, [a]);
   const start = a.told.find((m) => m.t === 'start')!;
   const own = new Race(track, start.kinds, start.seed);
   const me = own.racers[start.you];
@@ -97,7 +104,7 @@ test('the server follows a person, drives for them when they go quiet, and gives
 
 test('people can leave, come back, and race again', () => {
   const { room, people: [a, b], run } = meet(['jeep', 'truck']);
-  room.hear(a.token, { t: 'go' });
+  begin(room, [a, b]);
   run(1);
   room.lost(b.token, b.send);
   b.told.length = 0;
@@ -109,7 +116,7 @@ test('people can leave, come back, and race again', () => {
   expect(a.told.at(-1)).toMatchObject({ t: 'room', racing: false, kinds: ['jeep', 'truck'] });
   room.hear(b.token, { t: 'leave' });
   expect(a.told.at(-1)).toMatchObject({ kinds: ['jeep'], you: 0 });
-  room.hear(a.token, { t: 'go' });
+  begin(room, [a]);
   expect(a.told.filter((m) => m.t === 'start')).toHaveLength(2);
   expect(b.told.at(-1)).not.toMatchObject({ t: 'start' });
   room.lost(a.token, a.send);
@@ -121,7 +128,7 @@ test('people can leave, come back, and race again', () => {
 
 test('a race waits for somebody whose connection was lost', () => {
   const { room, people: [a, b], run } = meet(['jeep', 'truck']);
-  room.hear(a.token, { t: 'go' });
+  begin(room, [a, b]);
   run(1);
   room.hear(b.token, { t: 'back' });
   room.lost(a.token, a.send);
@@ -139,10 +146,36 @@ test('a race waits for somebody whose connection was lost', () => {
   room.close();
 });
 
+test('everybody has a while to pick a vehicle, and the race starts early once all are ready', () => {
+  const { room, people: [a, b], run } = meet(['jeep', 'truck']);
+  const started = (): number => b.told.filter((m) => m.t === 'start').length;
+  room.hear(a.token, { t: 'go' });
+  expect(b.told.at(-1)).toMatchObject({ t: 'room', left: 20_000, ready: [false, false] });
+  room.hear(a.token, { t: 'ready' });
+  run(5);
+  expect(started()).toBe(0);
+  room.hear(b.token, { t: 'kind', kind: 'bike' });
+  expect(b.told.at(-1)).toMatchObject({ ready: [true, false], kinds: ['jeep', 'bike'] });
+  run(14);
+  expect(started()).toBe(0);
+  // Somebody whose connection was lost just now is in the race all the same.
+  room.lost(a.token, a.send);
+  run(1.5);
+  expect(b.told.filter((m) => m.t === 'start').at(-1)).toMatchObject({ kinds: ['jeep', 'bike'], you: 1 });
+  for (const p of [a, b]) room.hear(p.token, { t: 'back' });
+  run(0.2);
+  // They picked something else while they were away.
+  room.join(a.send, 'truck', a.token, () => 'new');
+  expect(b.told.at(-1)).toMatchObject({ racing: false, left: null, ready: [false, false], kinds: ['truck', 'bike'] });
+  begin(room, [a, b]);
+  expect(started()).toBe(2);
+  room.close();
+});
+
 test('twenty people can race with no bots, and nobody else fits', () => {
   const { room, people, run } = meet(Array(20).fill('jeep') as 'jeep'[]);
   expect(room.join(() => {}, 'jeep', undefined, () => 'x')).toBeNull();
-  room.hear(people[19].token, { t: 'go' });
+  begin(room, people);
   run(0.5);
   expect(people[19].told.find((m) => m.t === 'start')).toMatchObject({ you: 19 });
   const at = people[0].news!.racers.map((r) => r.moving.pos);

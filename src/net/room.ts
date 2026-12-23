@@ -9,6 +9,8 @@ export type Send = (data: string | Uint8Array) => void;
 interface Player {
   token: string;
   kind: VehicleKind;
+  /** They have picked their vehicle for the next race. */
+  ready: boolean;
   send: Send | null;
   /** When the connection was lost. */
   lostAt: number;
@@ -24,6 +26,8 @@ interface Player {
 const QUIET = 1000;
 /** How long the race waits for somebody whose connection was lost. */
 const GRACE = 20_000;
+/** How long everybody has to pick a vehicle. */
+const PICK = 20_000;
 const NEWS_EVERY = 3;
 
 /**
@@ -38,6 +42,8 @@ export class Room {
   private last = 0;
   private steps = 0;
   private overAt = Infinity;
+  /** When the next race starts, once somebody has pressed Start. */
+  private goAt: number | null = null;
   private emptyAt: number;
 
   constructor(readonly code: string, private readonly track: Track, private readonly now: () => number) {
@@ -55,7 +61,9 @@ export class Room {
 
   private tellRoom(): void {
     const kinds = this.players.map((p) => p.kind);
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: this.code, token: p.token, you, racing: !!this.race, kinds }));
+    const ready = this.players.map((p) => p.ready);
+    const left = this.goAt === null ? null : Math.max(0, this.goAt - this.now());
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: this.code, token: p.token, you, racing: !!this.race, kinds, ready, left }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
@@ -63,9 +71,11 @@ export class Room {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), kind, send, lostAt: 0, id: -1, spell: 0, heardAt: 0, stamp: 0, stampAt: 0 };
+      p = { token: fresh(), kind, ready: false, send, lostAt: 0, id: -1, spell: 0, heardAt: 0, stamp: 0, stampAt: 0 };
       this.players.push(p);
     }
+    // They may have picked another vehicle while the connection was down.
+    if (p.id < 0) p.kind = kind;
     p.send = send;
     this.emptyAt = Infinity;
     this.tellRoom();
@@ -100,7 +110,13 @@ export class Room {
       p.kind = data.kind;
       this.tellRoom();
     } else if (data.t === 'go') {
-      if (!this.race) this.start();
+      if (this.race || this.goAt !== null) return;
+      this.goAt = this.now() + PICK;
+      this.tellRoom();
+    } else if (data.t === 'ready') {
+      if (this.goAt === null) return;
+      p.ready = true;
+      this.tellRoom();
     } else if (data.t === 'back' || data.t === 'leave') {
       if (p.id >= 0) {
         this.takeWheel(p);
@@ -115,7 +131,8 @@ export class Room {
   }
 
   private start(): void {
-    this.drop((p) => !p.send);
+    this.goAt = null;
+    for (const p of this.players) p.ready = false;
     this.seed = (Math.random() * 1e9) | 0;
     this.kinds = this.players.map((p) => p.kind);
     this.race = new Race(this.track, this.kinds, this.seed);
@@ -166,6 +183,10 @@ export class Room {
     const now = this.now();
     if (!this.race) {
       if (this.drop((p) => !p.send && now - p.lostAt > 10_000)) this.tellRoom();
+      if (this.goAt === null) return;
+      const here = this.players.filter((p) => p.send);
+      if (!here.length) this.goAt = null;
+      else if (now >= this.goAt || here.every((p) => p.ready)) this.start();
       return;
     }
     // After a long pause the race carries on from where it was.
