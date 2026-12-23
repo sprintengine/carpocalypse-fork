@@ -113,7 +113,13 @@ export class Particles {
   }
 
   emit(p: V3, v: V3, o: PuffLook): void {
-    if (this.list.length >= this.limit) this.list.shift();
+    if (this.list.length >= this.limit) {
+      // Make room by dropping the one that has faded the most.
+      let old = 0;
+      for (let i = 1; i < this.list.length; i++) if (this.list[i].age / this.list[i].life > this.list[old].age / this.list[old].life) old = i;
+      this.list[old] = this.list[this.list.length - 1];
+      this.list.pop();
+    }
     const j = (): number => (Math.random() - 0.5) * 2 * (o.spread ?? 1);
     let colour = this.colours.get(o.colour);
     if (!colour) this.colours.set(o.colour, (colour = new THREE.Color(o.colour)));
