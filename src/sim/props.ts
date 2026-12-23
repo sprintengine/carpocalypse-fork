@@ -39,8 +39,17 @@ export function rockPoints(variant: number): Float32Array {
   return out;
 }
 
+const made = new WeakMap<Track, Prop[]>();
+
 /** Places the scenery. It is seeded, so every machine gets the same trees in the same places. */
 export function buildProps(track: Track): Prop[] {
+  let list = made.get(track);
+  // It takes a while, and a server runs many races on one track, so it is done once.
+  if (!list) made.set(track, (list = work(track)));
+  return list;
+}
+
+function work(track: Track): Prop[] {
   const r = rng(77);
   const out: Prop[] = [];
   const cliffs = buildCliffs(track);

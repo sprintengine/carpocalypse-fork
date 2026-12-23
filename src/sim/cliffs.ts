@@ -53,8 +53,17 @@ export function layerPoint(l: Layer, a: number, t: number): [number, number, num
 
 const cache = new WeakMap<Track, Cliff[]>();
 
+const made = new WeakMap<Track, Cliff[]>();
+
 /** Puts the stacks against every steep wall, well clear of the road. */
 export function buildCliffs(track: Track): Cliff[] {
+  let list = made.get(track);
+  // It takes a while, and a server runs many races on one track, so it is done once.
+  if (!list) made.set(track, (list = work(track)));
+  return list;
+}
+
+function work(track: Track): Cliff[] {
   const known = cache.get(track);
   if (known) return known;
   const r = rng(2024);
