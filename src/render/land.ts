@@ -314,7 +314,7 @@ export function buildClutter(track: Track, amount: number, reach: number): { gro
     ));
   };
   // Pebbles and spiky plants along the water's edge.
-  for (let i = 0; i < amount * 0.6; i++) {
+  for (let i = 0; i < (track.river.length ? amount * 0.6 : 0); i++) {
     const p = track.river[Math.floor(r() * track.river.length)];
     const [x, z] = [p.x + (r() - 0.5) * 60, p.z + (r() - 0.5) * 60];
     if (Math.abs(x) > track.world.halfX - 4 || Math.abs(z) > track.world.halfZ - 4) continue;
@@ -325,7 +325,7 @@ export function buildClutter(track: Track, amount: number, reach: number): { gro
   }
   for (let i = 0; i < amount * 6 && spots.grass.length + spots.stone.length < amount * 1.2; i++) {
     const p = track.main.samples[Math.floor(r() * track.main.samples.length)];
-    const from = r() < 0.35 ? track.branches[Math.floor(r() * 2)] : null;
+    const from = r() < 0.35 ? track.branches[Math.floor(r() * track.branches.length)] : null;
     const q = from ? from.samples[Math.floor(r() * from.samples.length)] : p;
     const side = (r() < 0.5 ? -1 : 1) * (q.half - 1.5 + r() * r() * 34);
     const x = q.x - q.tz * side + (r() - 0.5) * 3;

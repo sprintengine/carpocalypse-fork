@@ -32,7 +32,8 @@ function riverPicture(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade
   };
   const stacks = cliffs.filter((c) => c.y < WATER_Y + 1 && wet(c, Math.max(c.sx, c.sz)));
   const rocks = props.filter((p) => p.kind === 'rock' && p.y < WATER_Y + 1 && p.y + p.scale * 0.6 > WATER_Y && wet(p, p.scale));
-  const pts = track.river;
+  // Water stands still on a map that has no river.
+  const pts = track.river.length ? track.river : [{ x: 1e6, y: 0, z: 0 }];
   for (let i = 0; i < w; i++) {
     for (let j = 0; j < h; j++) {
       const [x, z] = [i + 0.5 - track.world.halfX, j + 0.5 - track.world.halfZ];
