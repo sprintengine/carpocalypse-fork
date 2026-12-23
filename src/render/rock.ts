@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { cliffLayers, layerPoint, underCliff, type Cliff } from '../sim/cliffs';
+import { CLIFF_SIDES, cliffLayers, layerPoint, underCliff, type Cliff } from '../sim/cliffs';
 import { noise, rng } from '../sim/noise';
 import { rockPoints } from '../sim/props';
 import { GRID, WORLD, type Track } from '../sim/track';
@@ -148,7 +148,7 @@ export function rockMaterial(size = 1, local = false): THREE.MeshStandardMateria
 
 /** The drawn shape of a stack. It uses the same layers as the colliders, with more points. */
 export function cliffGeometry(variant: number, light: boolean): THREE.BufferGeometry {
-  const cols = light ? 14 : 20;
+  const cols = light ? 14 : CLIFF_SIDES;
   // Each row is a place up the side of the layer, how far out it is, and how dark the crevice is there.
   const rows: [t: number, out: number, shade: number][] = light
     ? [[0, 0.5, 0.35], [0, 1, 0.5], [0.2, 1, 0.95], [0.8, 1, 1], [1, 1, 1], [1, 0.5, 0.8]]

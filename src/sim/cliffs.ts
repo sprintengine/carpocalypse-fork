@@ -16,6 +16,8 @@ export interface Cliff {
 }
 
 export const CLIFF_VARIANTS = 6;
+/** How many points go around a layer, both in the picture and in the collider, so that their corners agree. */
+export const CLIFF_SIDES = 20;
 
 export interface Layer { y0: number; y1: number; r: number; ox: number; oz: number; twist: number; seed: number }
 
@@ -123,7 +125,7 @@ export function underCliff(c: Cliff, x: number, z: number, margin = 0): boolean 
 export function addCliffColliders(R: typeof RAPIER, world: RAPIER.World, cliffs: Cliff[], groups: number): void {
   const shapes = Array.from({ length: CLIFF_VARIANTS }, (_, v) => cliffLayers(v).map((l) => {
     const pts: number[] = [];
-    for (const t of [0, 0.2, 0.8, 1]) for (let i = 0; i < 12; i++) pts.push(...layerPoint(l, (i / 12) * Math.PI * 2, t));
+    for (const t of [0, 0.2, 0.8, 1]) for (let i = 0; i < CLIFF_SIDES; i++) pts.push(...layerPoint(l, (i / CLIFF_SIDES) * Math.PI * 2, t));
     return pts;
   }));
   for (const c of cliffs) {

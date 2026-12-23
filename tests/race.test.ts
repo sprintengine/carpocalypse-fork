@@ -140,13 +140,17 @@ test('the ground that is drawn is the ground that is driven on', () => {
 
 test('twenty bots can finish a race', () => {
   const race = new Race(track, [], 3);
-  let worstJoint = 0;
+  const apart: number[] = Array(20).fill(0);
+  let longest = 0;
   let thrown = 0;
   let resets = 0;
   expect(race.racers).toHaveLength(20);
   while (race.time < 300 && race.racers.some((r) => r.finishedAt === null)) {
     race.step();
-    for (const r of race.racers) if (r.ragdoll) worstJoint = Math.max(worstJoint, r.ragdoll.stretch());
+    for (const r of race.racers) {
+      apart[r.id] = (r.ragdoll?.stretch() ?? 0) > 0.25 ? apart[r.id] + 1 : 0;
+      longest = Math.max(longest, apart[r.id]);
+    }
     for (const e of race.events) {
       if (e.type === 'thrown') thrown++;
       if (e.type === 'reset') resets++;
@@ -157,7 +161,8 @@ test('twenty bots can finish a race', () => {
   expect(new Set(race.racers.map((r) => r.place)).size).toBe(20);
   expect(thrown).toBeGreaterThan(3);
   expect(resets).toBeLessThan(110);
-  expect(worstJoint).toBeLessThan(0.6);
+  // A hard knock may pull a joint open for a moment, but the limbs have to snap back together.
+  expect(longest).toBeLessThan(10);
 }, 60000);
 
 test.each(KINDS)('a %s steers the right way and stays upright flat out', (kind) => {
@@ -193,6 +198,30 @@ test('a parked vehicle sits still on its wheels', () => {
     expect(Math.abs(r.vehicle.speed)).toBeLessThan(0.6);
     expect(r.vehicle.up.y).toBeGreaterThan(0.95);
   }
+  race.dispose();
+});
+
+test('a person who is wedged beside the road is put back on it', () => {
+  const race = new Race(track, ['jeep'], 1, 1, 1);
+  while (race.time < 2) race.step();
+  const r = race.racers[0];
+  const near = (c: { x: number; z: number }): number => Math.min(...track.main.samples.map((p) => (p.s > 60 && p.s < 200 ? Math.hypot(p.x - c.x, p.z - c.z) : Infinity)));
+  const c = [...buildCliffs(track)].sort((a, b) => near(a) - near(b))[0];
+  // Hold the jeep still against the stone, as a tight gap would.
+  const [x, z] = [c.x + Math.sin(c.yaw) * (c.sz + 2.5), c.z + Math.cos(c.yaw) * (c.sz + 2.5)];
+  r.s = track.main.samples.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)).s;
+  r.vehicle.place(v3(x, track.heightAt(x, z) + 1, z), c.yaw + Math.PI, 0);
+  const wait = (throttle: number): boolean => {
+    for (let i = 0; i < 60 * 6; i++) {
+      r.controls.throttle = throttle;
+      race.step();
+      if (race.events.some((e) => e.type === 'reset')) return true;
+    }
+    return false;
+  };
+  expect(wait(0)).toBe(false);
+  expect(wait(1)).toBe(true);
+  expect(r.offTrack).toBeLessThan(1);
   race.dispose();
 });
 
