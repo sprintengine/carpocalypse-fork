@@ -88,6 +88,21 @@ export function buildProps(track: Track): Prop[] {
       else if (pick < 0.18 && fbm(x * 0.03, z * 0.03) > 0) add('bush', x, z, 0.5 + size * 0.6);
     }
   }
+  // Groups of boulders along the river, in the shallows and on the banks.
+  for (let i = 0; i < 1100; i++) {
+    const p = track.river[Math.floor(r() * track.river.length)];
+    const x = p.x + (r() - 0.5) * 56;
+    const z = p.z + (r() - 0.5) * 56;
+    const over = track.heightAt(x, z) - WATER_Y;
+    if (over < -0.9 || over > 0.9) continue;
+    for (let j = 0; j < 4; j++) {
+      const [bx, bz] = [x + (r() - 0.5) * 6 * j, z + (r() - 0.5) * 6 * j];
+      const size = j ? 0.5 + r() * 0.7 : 1.1 + r() * 1.1;
+      if (Math.abs(bx) > WORLD.halfX - 12 || Math.abs(bz) > WORLD.halfZ - 12 || Math.abs(track.heightAt(bx, bz) - WATER_Y) > 1.4) continue;
+      if (roadDist(bx, bz) < 4 + size || cliffs.some((c) => underCliff(c, bx, bz, 1))) continue;
+      add('rock', bx, bz, size, size * 0.25);
+    }
+  }
   // Fence posts along the drop beside the cliff road. They break when something hits them.
   const m = track.main;
   for (const p of m.samples) {

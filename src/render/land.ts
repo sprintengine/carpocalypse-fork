@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { noise, rng } from '../sim/noise';
+import { rng } from '../sim/noise';
 import { BOOST, buildBoosts } from '../sim/boosts';
 import type { Cliff } from '../sim/cliffs';
 import { landmarks, type Prop, type PropKind } from '../sim/props';
 import { GRID, WATER_Y, WORLD, type Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { Kit } from './kit';
+import { blades, plantGeometry, plantMaterial } from './plants';
 import { boulderGeometry, cliffGeometry, noiseTile, ROCK_GLSL, rockMaterial, Shade, shadeWith, SUN_DIR, withLight } from './rock';
 
 /** The ground. It is drawn from the same heights that the physics uses, so wheels touch what you see. */
@@ -199,102 +200,18 @@ export function buildSky(): THREE.Group {
   return g;
 }
 
-let leafDetail = 2;
-
-/** A leafy ball with a lumpy outline. It is lighter on top, which reads as sunlight through leaves. */
-function leaves(k: THREE.BufferGeometry[], x: number, y: number, z: number, s: number, dark: string, light: string, seed: number, flat = 0.85): void {
-  const g = new THREE.IcosahedronGeometry(1, leafDetail);
-  const p = g.attributes.position;
-  const col = new Float32Array(p.count * 3);
-  const a = new THREE.Color(dark);
-  const b = new THREE.Color(light);
-  const c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const [px, py, pz] = [p.getX(i), p.getY(i), p.getZ(i)];
-    const f = 1 + noise(px * 3.1 + seed, pz * 3.1 + py * 2.3) * 0.24;
-    p.setXYZ(i, px * f * s + x, py * f * s * flat + y, pz * f * s + z);
-    const tri = Math.floor(i / 3);
-    c.copy(a).lerp(b, Math.min(1, Math.max(0, py * 0.45 + 0.5 + noise(tri * 7.7, seed) * 0.28)));
-    c.toArray(col, i * 3);
-  }
-  g.computeVertexNormals();
-  // Blend the facets towards a round ball, so that the tree looks soft with a little texture.
-  const n = g.attributes.normal;
-  const v = new THREE.Vector3();
-  const w = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    w.set(p.getX(i) - x, p.getY(i) - y, p.getZ(i) - z).normalize();
-    v.fromBufferAttribute(n, i).lerp(w, 0.55).normalize();
-    n.setXYZ(i, v.x, v.y, v.z);
-  }
-  g.deleteAttribute('uv');
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  k.push(g);
-}
-
-function fromKit(k: Kit): THREE.BufferGeometry[] {
-  return k.build().children.map((m) => (m as THREE.Mesh).geometry);
-}
-
-function propGeometry(kind: PropKind, variant: number): THREE.BufferGeometry {
-  const out: THREE.BufferGeometry[] = [];
-  const k = new Kit();
-  const r = rng(variant * 31 + kind.length);
-  if (kind === 'tree') {
-    k.cyl(0.36, 3.2, [0, 1.3, 0], '#7a4a28', 'matte', [0, 0, 0], 8, 0.22);
-    k.cyl(0.15, 1.7, [0.5, 3, 0], '#7a4a28', 'matte', [0, 0, -0.7], 6, 0.09);
-    k.cyl(0.15, 1.7, [-0.45, 3, 0.2], '#7a4a28', 'matte', [0.3, 0, 0.65], 6, 0.09);
-    out.push(...fromKit(k));
-    const [d, l] = [['#2f7d12', '#a4dc2c'], ['#3c8c14', '#c2e636'], ['#1f7426', '#7fd03a']][variant % 3];
-    leaves(out, 0, 5.1, 0, 1.75, d, l, variant);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + r();
-      leaves(out, Math.cos(a) * 1.45, 4.0 + r() * 1.0, Math.sin(a) * 1.45, 1.05 + r() * 0.4, d, l, variant * 9 + i);
-    }
-  } else if (kind === 'pine') {
-    k.cyl(0.32, 3, [0, 1.3, 0], '#6f4326', 'matte', [0, 0, 0], 8, 0.2);
-    out.push(...fromKit(k));
-    for (let i = 0; i < 4; i++) leaves(out, 0, 2.5 + i * 1.45, 0, 1.75 - i * 0.4, '#17682f', '#5cc040', variant * 5 + i, 0.95);
-  } else if (kind === 'bush') {
-    const [d, l] = [['#5a9a12', '#d6ec3a'], ['#3f8f1c', '#a8e03a']][variant % 2];
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + r();
-      leaves(out, Math.cos(a) * 0.5, 0.4 + r() * 0.25, Math.sin(a) * 0.5, 0.5 + r() * 0.25, d, l, variant * 3 + i);
-    }
-    if (variant >= 4) for (let i = 0; i < 9; i++) k.add(new THREE.IcosahedronGeometry(0.12, 0).translate(r() * 1.6 - 0.8, 0.85 + r() * 0.3, r() * 1.6 - 0.8), variant === 4 ? '#ffd21f' : '#d35ce8');
-    if (variant >= 4) out.push(...fromKit(k));
-  } else if (kind === 'cactus') {
-    const c = '#4f9d3a';
-    const limb = (pts: [number, number, number][], rad: number): void => {
-      k.tube(pts, rad, c, 'matte', 0.25);
-      k.ball(rad, pts[pts.length - 1], '#7cc24a');
-    };
-    limb([[0, 0, 0], [0, 2.5, 0]], 0.33);
-    limb([[0, 1.0, 0], [0.78, 1.05, 0], [0.78, 1.9, 0]], 0.2);
-    if (variant % 2) limb([[0, 1.35, 0], [-0.7, 1.4, 0], [-0.7, 2.2, 0]], 0.19);
-    if (variant % 3 === 0) k.ball(0.14, [0, 2.86, 0], '#ff5fa0');
-    out.push(...fromKit(k));
-  } else if (kind === 'fence') {
-    k.box([0.2, 1.35, 0.2], [0, 0.55, 0], '#7d4d2a');
-    for (const y of [0.55, 1.0]) k.box([0.09, 0.16, 4.1], [0, y, 0], '#96603a');
-    out.push(...fromKit(k));
-  }
-  return mergeGeometries(out.map((g) => (g.index ? g.toNonIndexed() : g)));
-}
-
 /** All the scenery, drawn in batches. Each batch covers one patch of land, so anything out of view is skipped. */
-export function buildScenery(props: Prop[], shade: Shade, light: boolean): { group: THREE.Group; hide: (index: number) => void; restore: () => void } {
+export function buildScenery(props: Prop[], shade: Shade, light: boolean): { group: THREE.Group; hide: (index: number) => void; restore: () => void; tick: (t: number) => void } {
   const group = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  const wind = { value: 0 };
+  const mat = plantMaterial(wind);
   const stone = rockMaterial();
-  shaded(mat);
-  leafDetail = light ? 1 : 2;
   const patch = light ? 200 : 160;
   const where = new Map<number, { mesh: THREE.InstancedMesh; slot: number }>();
   const batches = new Map<string, number[]>();
   props.forEach((p, i) => {
     // Phones draw fewer kinds of tree and bush, in bigger batches.
-    const v = p.kind === 'fence' ? 0 : light && p.kind !== 'rock' ? 2 + (p.variant % 3) : p.variant;
+    const v = p.kind === 'fence' ? 0 : light && p.kind !== 'rock' ? (p.variant === 4 ? 4 : 2 + (p.variant % 2)) : p.variant;
     const key = `${p.kind}|${v}|${Math.floor(p.x / patch)}|${Math.floor(p.z / patch)}`;
     batches.get(key)?.push(i) ?? batches.set(key, [i]);
   });
@@ -305,7 +222,7 @@ export function buildScenery(props: Prop[], shade: Shade, light: boolean): { gro
   for (const [key, list] of batches) {
     const [kind, v] = key.split('|');
     const gk = `${kind}|${v}`;
-    if (!geos.has(gk)) geos.set(gk, kind === 'rock' ? boulderGeometry(Number(v), light) : propGeometry(kind as PropKind, Number(v)));
+    if (!geos.has(gk)) geos.set(gk, kind === 'rock' ? boulderGeometry(Number(v), light) : plantGeometry(kind as PropKind, Number(v), light));
     const lit = list.flatMap((i) => [shade.sun(props[i].x, props[i].y + 1.5, props[i].z), shade.sky(props[i].x, props[i].y + 1, props[i].z)]);
     const mesh = new THREE.InstancedMesh(withLight(geos.get(gk)!, lit), kind === 'rock' ? stone : mat, list.length);
     list.forEach((i, slot) => {
@@ -322,6 +239,7 @@ export function buildScenery(props: Prop[], shade: Shade, light: boolean): { gro
   const hidden = new Map<number, THREE.Matrix4>();
   return {
     group,
+    tick: (t) => (wind.value = t),
     restore: () => {
       for (const [i, old] of hidden) {
         const w = where.get(i)!;
@@ -343,16 +261,6 @@ export function buildScenery(props: Prop[], shade: Shade, light: boolean): { gro
 }
 
 /** Lets a batch of plants stand in the baked shade of a wall. */
-function shaded(m: THREE.MeshStandardMaterial): void {
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 aLight; varying vec2 vL;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = aLight;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vL;');
-    shadeWith(s);
-  };
-}
-
 /** The stone stacks along the canyon walls. */
 export function buildCliffScenery(cliffs: Cliff[], shade: Shade, light: boolean): THREE.Group {
   const group = new THREE.Group();
@@ -396,18 +304,26 @@ export function buildClutter(track: Track, amount: number, reach: number): { gro
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return g;
   };
-  const blades: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 9; i++) {
-    const h = 0.4 + r() * 0.45;
-    blades.push(paint(new THREE.ConeGeometry(0.05, h, 3).translate(0, h / 2, 0).rotateX((r() - 0.5) * 0.9).rotateZ((r() - 0.5) * 0.9).translate((r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5), '#4c8a14', '#d2ea48', 0.7));
-  }
-  const tuft = mergeGeometries(blades);
-  // Every normal points up, so the grass is lit like the ground that it stands on.
-  const n = tuft.attributes.normal;
-  for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+  const tuft = blades(13, 0.75, 0.035, 0.75, '#4f8a16', '#cfe650', 4);
+  const spikes = blades(26, 0.95, 0.04, 0.85, '#4c9420', '#c4ee58', 9);
   const pebble = paint(new THREE.IcosahedronGeometry(0.17, 0).scale(1.2, 0.7, 1), '#a4492a', '#f0a874', 0.12);
-  const spots: Record<'grass' | 'stone', THREE.Matrix4[]> = { grass: [], stone: [] };
-  for (let i = 0; i < amount * 6 && spots.grass.length + spots.stone.length < amount; i++) {
+  const spots: Record<'grass' | 'stone' | 'spikes', THREE.Matrix4[]> = { grass: [], stone: [], spikes: [] };
+  const put = (kind: keyof typeof spots, x: number, z: number, s: number): void => {
+    spots[kind].push(new THREE.Matrix4().compose(
+      new THREE.Vector3(x, track.heightAt(x, z), z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.3), new THREE.Vector3(s, s, s),
+    ));
+  };
+  // Pebbles and spiky plants along the water's edge.
+  for (let i = 0; i < amount * 0.6; i++) {
+    const p = track.river[Math.floor(r() * track.river.length)];
+    const [x, z] = [p.x + (r() - 0.5) * 60, p.z + (r() - 0.5) * 60];
+    if (Math.abs(x) > WORLD.halfX - 4 || Math.abs(z) > WORLD.halfZ - 4) continue;
+    const over = track.heightAt(x, z) - WATER_Y;
+    if (over < -0.25 || over > 1.3 || track.maskAt(x, z, 0) > 0.3) continue;
+    if (over > 0.05 && r() < 0.14) put('spikes', x, z, 0.8 + r() * 0.8);
+    else if (r() < 0.75) put('stone', x, z, 0.6 + r() * r() * 2.4);
+  }
+  for (let i = 0; i < amount * 6 && spots.grass.length + spots.stone.length < amount * 1.2; i++) {
     const p = track.main.samples[Math.floor(r() * track.main.samples.length)];
     const from = r() < 0.35 ? track.branches[Math.floor(r() * 2)] : null;
     const q = from ? from.samples[Math.floor(r() * from.samples.length)] : p;
@@ -421,11 +337,9 @@ export function buildClutter(track: Track, amount: number, reach: number): { gro
     const road = track.maskAt(x, z, 0);
     if (green && road > 0.4) continue;
     const s = green ? 0.8 + r() * 0.9 : 0.5 + r() * 1.3;
-    spots[green ? 'grass' : 'stone'].push(new THREE.Matrix4().compose(
-      new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.3), new THREE.Vector3(s, s, s),
-    ));
+    put(green ? 'grass' : 'stone', x, z, s);
   }
-  for (const [geo, list] of [[tuft, spots.grass], [pebble, spots.stone]] as const) {
+  for (const [geo, list] of [[tuft, spots.grass], [spikes, spots.spikes], [pebble, spots.stone]] as const) {
     // Split into patches, so that the ones behind the camera cost nothing.
     const patches = new Map<string, THREE.Matrix4[]>();
     for (const m of list) {
