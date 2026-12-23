@@ -14,7 +14,7 @@ export const LAPS = 3;
 const COUNTDOWN = 3.5;
 
 export type RaceEvent =
-  | { type: 'impact'; id: number; at: V3; force: number }
+  | { type: 'impact'; id: number; at: V3; force: number; landing: boolean }
   | { type: 'splash'; id: number; at: V3; force: number }
   | { type: 'thrown'; id: number }
   | { type: 'reset'; id: number }
@@ -317,7 +317,7 @@ export class Race {
       const v = r.vehicle;
       v.after(DT);
       const pos = v.pos;
-      if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact });
+      if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact, landing: v.cleanLanding });
       if (!r.remote && v.crewed && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 16 : 8) || v.up.y < 0.25)) this.throwRider(r);
       r.best = Math.max(r.best * 0.96, len(v.body.linvel()));
       if (v.inWater && !r.wet) this.events.push({ type: 'splash', id: r.id, at: v3(pos.x, WATER_Y, pos.z), force: r.best });
