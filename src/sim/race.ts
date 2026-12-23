@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { clamp, lerp, rng } from './noise';
+import { addCliffColliders, buildCliffs } from './cliffs';
 import { addLandmarkColliders, addPropColliders, buildProps, type Prop } from './props';
 import { Ragdoll } from './ragdoll';
 import { GRID, Track, WATER_Y, WORLD, type Route, type Sample } from './track';
@@ -82,6 +83,7 @@ export class Race {
     this.props = buildProps(track);
     addPropColliders(RAPIER, this.world, this.props, G_WORLD);
     addLandmarkColliders(RAPIER, this.world, track, G_WORLD);
+    addCliffColliders(RAPIER, this.world, buildCliffs(track), G_WORLD);
     this.fences = this.props.flatMap((p, i) => (p.kind === 'fence' ? [i] : []));
 
     // People start in the middle of the grid, so there is somebody to chase and somebody behind.
@@ -260,7 +262,9 @@ export class Race {
       if (go) {
         const upsideDown = v.up.y < 0.3 && len(v.body.linvel()) < 4;
         const lost = r.offTrack > 26 || pos.y < near.p.y - 14;
-        const stuck = r.bot && Math.abs(v.speed) < 1.5 && this.time > 2;
+        // A person counts as stuck only beside the road, with a pedal down and nothing happening.
+        const trying = r.controls.throttle > 0.3 || r.controls.brake > 0.3;
+        const stuck = this.time > 2 && (r.bot ? Math.abs(v.speed) < 1.5 : r.offTrack > 1 && trying && len(v.body.linvel()) < 1);
         r.trouble = upsideDown || lost || stuck ? r.trouble + DT : r.bot && r.trouble > 1.1 && r.trouble < 2.3 ? r.trouble + DT : 0;
         if (r.ragdoll ? r.ragdoll.age > (r.bot ? 3.5 : 3) : r.trouble > (r.bot ? 3.2 : 2.4)) this.reset(r);
       }

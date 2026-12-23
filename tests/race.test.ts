@@ -1,8 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { landmarks, type PropKind } from '../src/sim/props';
+import { buildCliffs, underCliff } from '../src/sim/cliffs';
+import { landmarks, rockPoints, type Prop, type PropKind } from '../src/sim/props';
 import { DT, initPhysics, Race } from '../src/sim/race';
-import { GRID, Track, WORLD } from '../src/sim/track';
+import { GRID, Track, WATER_Y, WORLD } from '../src/sim/track';
 import { v3, yawQ } from '../src/sim/vec';
 import { G_WORLD, KINDS, Vehicle, type VehicleKind } from '../src/sim/vehicle';
 
@@ -37,16 +38,38 @@ function ram(race: Race, kind: VehicleKind, x: number, z: number, yaw: number, t
   return past;
 }
 
+/** Big wheels can roll over a low boulder, so only the tall ones have to stop everybody. */
+const tall = (p: Prop): boolean => Math.max(...rockPoints(p.variant).filter((_, i) => i % 3 === 1)) * p.scale > 1.9;
+
 describe('if you can see it, you can hit it', () => {
   test.each(KINDS)('a %s cannot drive through trees, rocks or cactuses', (kind) => {
     const race = new Race(track, [], 1, 1, 0);
     for (const what of ['tree', 'pine', 'rock', 'cactus'] as PropKind[]) {
       // Things on flat ground, so that the hills do not get in the way of the test.
-      const flat = race.props.filter((p) => p.kind === what && p.scale > (what === 'rock' ? 1.9 : 1) && [0, 2, 4, 6, 8].every((d) => Math.abs(track.heightAt(p.x, p.z - d) - p.y - (what === 'rock' ? 0.25 : 0)) < 0.7)
+      const flat = race.props.filter((p) => p.kind === what && (what === 'rock' ? tall(p) : p.scale > 1) && [0, 2, 4, 6, 8].every((d) => Math.abs(track.heightAt(p.x, p.z - d) - p.y - (what === 'rock' ? 0.25 : 0)) < 0.7)
         && race.props.every((o) => o === p || o.kind === 'bush' || Math.hypot(o.x - p.x, o.z - p.z) > 9));
       expect(flat.length, what).toBeGreaterThan(0);
       for (const p of flat.slice(0, 6)) expect(ram(race, kind, p.x, p.z, 0, what === 'rock' ? p.y + p.scale * 0.3 : Infinity), `${what} at ${p.x.toFixed()}, ${p.z.toFixed()}`).toBeLessThan(0.4);
     }
+    race.dispose();
+  });
+
+  test.each(KINDS)('a %s cannot drive into the stone stacks along the walls', (kind) => {
+    const race = new Race(track, [], 1, 1, 0);
+    const cliffs = buildCliffs(track);
+    let tried = 0;
+    for (const c of cliffs) {
+      const [dx, dz] = [Math.sin(c.yaw), Math.cos(c.yaw)];
+      const [x, z] = [c.x + dx * c.sz * 0.75, c.z + dz * c.sz * 0.75];
+      const run = [1, 3, 5, 7, 9].map((d) => track.heightAt(x + dx * d, z + dz * d));
+      // Only stacks with fairly level ground in front, so that the vehicle really reaches them.
+      if (run.some((y) => Math.abs(y - run[3]) > 1.2 || y < WATER_Y) || c.y + c.sy < run[0] + 4) continue;
+      if (race.props.some((p) => p.kind !== 'bush' && Math.hypot(p.x - x - dx * 5, p.z - z - dz * 5) < 8)) continue;
+      if (cliffs.some((o) => o !== c && underCliff(o, x + dx * 6, z + dz * 6, 4))) continue;
+      expect(ram(race, kind, x, z, c.yaw + Math.PI), `stack at ${c.x.toFixed()}, ${c.z.toFixed()}`).toBeLessThan(0.4);
+      if (++tried >= 12) break;
+    }
+    expect(tried).toBeGreaterThan(5);
     race.dispose();
   });
 
@@ -87,6 +110,12 @@ describe('if you can see it, you can hit it', () => {
   });
 });
 
+test('no stone stands on the road', () => {
+  for (const r of [track.main, ...track.branches]) {
+    for (const p of r.samples) expect(buildCliffs(track).some((c) => underCliff(c, p.x, p.z, p.half + 1))).toBe(false);
+  }
+});
+
 test('the ground that is drawn is the ground that is driven on', () => {
   const race = new Race(track, [], 1, 1, 0);
   race.step();
@@ -101,7 +130,7 @@ test('the ground that is drawn is the ground that is driven on', () => {
     const x = (ix + u) * WORLD.cell - WORLD.halfX;
     const z = (iz + w) * WORLD.cell - WORLD.halfZ;
     if (Math.abs(x) > 395 || Math.abs(z) > 285) continue;
-    if (race.props.some((p) => Math.hypot(p.x - x, p.z - z) < 7)) continue;
+    if (race.props.some((p) => Math.hypot(p.x - x, p.z - z) < 7) || buildCliffs(track).some((c) => underCliff(c, x, z, 3))) continue;
     const hit = race.world.castRay(new RAPIER.Ray(v3(x, 150, z), v3(0, -1, 0)), 400, true);
     worst = Math.max(worst, Math.abs(150 - hit!.timeOfImpact - drawn));
   }
@@ -111,13 +140,17 @@ test('the ground that is drawn is the ground that is driven on', () => {
 
 test('twenty bots can finish a race', () => {
   const race = new Race(track, [], 3);
-  let worstJoint = 0;
+  const apart: number[] = Array(20).fill(0);
+  let longest = 0;
   let thrown = 0;
   let resets = 0;
   expect(race.racers).toHaveLength(20);
   while (race.time < 300 && race.racers.some((r) => r.finishedAt === null)) {
     race.step();
-    for (const r of race.racers) if (r.ragdoll) worstJoint = Math.max(worstJoint, r.ragdoll.stretch());
+    for (const r of race.racers) {
+      apart[r.id] = (r.ragdoll?.stretch() ?? 0) > 0.25 ? apart[r.id] + 1 : 0;
+      longest = Math.max(longest, apart[r.id]);
+    }
     for (const e of race.events) {
       if (e.type === 'thrown') thrown++;
       if (e.type === 'reset') resets++;
@@ -128,7 +161,8 @@ test('twenty bots can finish a race', () => {
   expect(new Set(race.racers.map((r) => r.place)).size).toBe(20);
   expect(thrown).toBeGreaterThan(3);
   expect(resets).toBeLessThan(110);
-  expect(worstJoint).toBeLessThan(0.6);
+  // A hard knock may pull a joint open for a moment, but the limbs have to snap back together.
+  expect(longest).toBeLessThan(10);
 }, 60000);
 
 test.each(KINDS)('a %s steers the right way and stays upright flat out', (kind) => {
@@ -164,6 +198,30 @@ test('a parked vehicle sits still on its wheels', () => {
     expect(Math.abs(r.vehicle.speed)).toBeLessThan(0.6);
     expect(r.vehicle.up.y).toBeGreaterThan(0.95);
   }
+  race.dispose();
+});
+
+test('a person who is wedged beside the road is put back on it', () => {
+  const race = new Race(track, ['jeep'], 1, 1, 1);
+  while (race.time < 2) race.step();
+  const r = race.racers[0];
+  const near = (c: { x: number; z: number }): number => Math.min(...track.main.samples.map((p) => (p.s > 60 && p.s < 200 ? Math.hypot(p.x - c.x, p.z - c.z) : Infinity)));
+  const c = [...buildCliffs(track)].sort((a, b) => near(a) - near(b))[0];
+  // Hold the jeep still against the stone, as a tight gap would.
+  const [x, z] = [c.x + Math.sin(c.yaw) * (c.sz + 2.5), c.z + Math.cos(c.yaw) * (c.sz + 2.5)];
+  r.s = track.main.samples.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)).s;
+  r.vehicle.place(v3(x, track.heightAt(x, z) + 1, z), c.yaw + Math.PI, 0);
+  const wait = (throttle: number): boolean => {
+    for (let i = 0; i < 60 * 6; i++) {
+      r.controls.throttle = throttle;
+      race.step();
+      if (race.events.some((e) => e.type === 'reset')) return true;
+    }
+    return false;
+  };
+  expect(wait(0)).toBe(false);
+  expect(wait(1)).toBe(true);
+  expect(r.offTrack).toBeLessThan(1);
   race.dispose();
 });
 

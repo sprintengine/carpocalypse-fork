@@ -1,13 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { noise, rng } from '../sim/noise';
-import { landmarks, rockPoints, type Prop, type PropKind } from '../sim/props';
+import type { Cliff } from '../sim/cliffs';
+import { landmarks, type Prop, type PropKind } from '../sim/props';
 import { GRID, WATER_Y, WORLD, type Track } from '../sim/track';
 import { Kit } from './kit';
-
-export const SUN_DIR = new THREE.Vector3(-0.55, 0.72, 0.42).normalize();
-export const HAZE = new THREE.Color('#bfe0f2');
+import { boulderGeometry, cliffGeometry, ROCK_GLSL, rockMaterial, Shade, shadeWith, SUN_DIR, withLight } from './rock';
 
 const GLSL_NOISE = /* glsl */ `
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -17,14 +15,14 @@ float fb(vec2 p){ return vn(p)*0.55 + vn(p*2.17+7.3)*0.3 + vn(p*4.6+2.1)*0.15; }
 `;
 
 /** The ground. It is drawn from the same heights that the physics uses, so wheels touch what you see. */
-export function buildGround(track: Track): THREE.Group {
+export function buildGround(track: Track, shade: Shade): THREE.Group {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aMask; attribute float aAcross; varying float vA; varying vec4 vMask; varying vec3 vW; varying vec3 vN;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vA = aAcross; vW = position; vN = normal;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 aMask; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vMask; varying vec3 vW; varying vec3 vN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vL = aLight; vA = aAcross; vW = position; vN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec4 vMask; varying vec3 vW; varying vec3 vN;\n${GLSL_NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask; varying vec3 vW; varying vec3 vN;\nfloat h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n${ROCK_GLSL}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz;
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045);
@@ -33,14 +31,10 @@ export function buildGround(track: Track): THREE.Group {
         float g = smoothstep(0.42, 0.62, vMask.z + (n1 - 0.5) * 0.55 + (n2 - 0.5) * 0.25);
         vec3 col = mix(sand, grass, g * 0.93);
 
-        // Bare rock on anything steep, in warm layers that follow the height.
+        // Bare rock on anything steep.
         float steep = 1.0 - normalize(vN).y;
-        float layer = vW.y * 0.42 + fb(p * 0.06) * 2.4;
-        float band = vn(vec2(layer * 1.3, 3.7)) * 0.6 + vn(vec2(layer * 4.1, 9.1)) * 0.4;
-        vec3 rock = mix(vec3(0.60,0.17,0.07), vec3(0.95,0.43,0.19), band);
-        float cx = vn(vec2(p.x * 0.55 + p.y * 0.4, vW.y * 0.3)) * 0.5 + vn(vec2(p.y * 0.8 - p.x * 0.3, vW.y * 0.5)) * 0.5;
-        rock *= 0.72 + 0.45 * cx;
-        rock *= 1.0 - 0.38 * smoothstep(0.42, 0.5, abs(fract(layer * 0.62) - 0.5));
+        float hgt;
+        vec3 rock = rockColour(vW, normalize(vN), hgt);
         float r = smoothstep(0.2, 0.34, steep + (n2 - 0.5) * 0.12);
         col = mix(col, rock, r);
 
@@ -72,13 +66,13 @@ export function buildGround(track: Track): THREE.Group {
       `)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.12, puddle); roughnessFactor = mix(roughnessFactor, 0.5, mud * (1.0 - puddle));')
       .replace('#include <normal_fragment_maps>', /* glsl */ `
-        float bump = mix(0.5, 1.6, r) * (1.0 - puddle);
-        float e = 0.12;
-        vec2 q = p * 1.1 + vW.y * 0.7;
-        float b0 = fb(q), bx = fb(q + vec2(e, 0.0)), bz = fb(q + vec2(0.0, e));
-        vec3 wn = vec3(b0 - bx, 0.0, b0 - bz) * bump * 1.6;
+        float e = 0.22;
+        float b0 = fb(p * 1.3), bx = fb((p + vec2(e, 0.0)) * 1.3), bz = fb((p + vec2(0.0, e)) * 1.3);
+        vec3 wn = vec3(b0 - bx, 0.0, b0 - bz) * 0.9 * (1.0 - puddle) * (1.0 - r);
         normal = normalize(normal + (viewMatrix * vec4(wn, 0.0)).xyz);
+        normal = dent(-vViewPosition, normal, hgt, r * 0.4);
       `);
+    shadeWith(s);
   };
   const group = new THREE.Group();
   const C = 58;
@@ -91,6 +85,7 @@ export function buildGround(track: Track): THREE.Group {
       const nor: number[] = [];
       const mask: number[] = [];
       const across: number[] = [];
+      const light: number[] = [];
       const idx: number[] = [];
       for (let i = 0; i <= w; i++) {
         for (let j = 0; j <= h; j++) {
@@ -104,6 +99,8 @@ export function buildGround(track: Track): THREE.Group {
           const k = (ix * (GRID.nz + 1) + iz) * 4;
           mask.push(track.masks[k], track.masks[k + 1], track.masks[k + 2], track.masks[k + 3]);
           across.push(track.across[k / 4]);
+          const [x, y, z] = pos.slice(-3);
+          light.push(shade.sun(x, y + 0.5, z), shade.sky(x, y, z));
           if (i < w && j < h) {
             const a = i * (h + 1) + j;
             const b = a + h + 1;
@@ -116,6 +113,7 @@ export function buildGround(track: Track): THREE.Group {
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
       geo.setAttribute('aMask', new THREE.Float32BufferAttribute(mask, 4));
+      geo.setAttribute('aLight', new THREE.Float32BufferAttribute(light, 2));
       geo.setAttribute('aAcross', new THREE.Float32BufferAttribute(across, 1));
       geo.setIndex(idx);
       const mesh = new THREE.Mesh(geo, mat);
@@ -195,7 +193,9 @@ export function buildSky(): THREE.Group {
       fragmentShader: /* glsl */ `
         varying vec3 vD; uniform vec3 uSun;
         void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.0);
-          vec3 c = mix(vec3(0.60,0.85,0.97), vec3(0.05,0.36,0.88), pow(smoothstep(0.0, 0.62, h), 0.72));
+          vec3 c = mix(vec3(0.62,0.83,0.95), vec3(0.04,0.33,0.86), pow(smoothstep(0.0, 0.62, h), 0.72));
+          float low = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uSun.x, 0.0, uSun.z))), 0.0), 2.0) * (1.0 - smoothstep(0.0, 0.5, h));
+          c = mix(c, vec3(1.0,0.86,0.62), low * 0.75);
           float s = max(dot(d, uSun), 0.0);
           c += vec3(1.0,0.82,0.5) * (pow(s, 7.0) * 0.16 + pow(s, 90.0) * 0.5) + vec3(1.0,0.95,0.8) * smoothstep(0.9988, 0.9994, s) * 2.0;
           gl_FragColor = vec4(c, 1.0);
@@ -231,27 +231,29 @@ export function buildSky(): THREE.Group {
     }),
   );
   g.add(clouds);
+  // Each far-off mesa is a few of the same stone stacks, at a huge size.
   const mesas: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 30; i++) {
-    const a = (i / 30) * Math.PI * 2 + r() * 0.15;
-    const d = 620 + r() * 420;
-    let y = -10;
-    let rad = 60 + r() * 90;
-    const tiers = 2 + Math.floor(r() * 3);
-    for (let k = 0; k < tiers; k++) {
-      const h = 28 + r() * 40;
-      const c = new THREE.CylinderGeometry(rad * 0.86, rad, h, 13, 3);
-      const p = c.attributes.position;
-      for (let v = 0; v < p.count; v++) {
-        const f = 1 + noise(p.getX(v) * 0.06 + i * 9, p.getZ(v) * 0.06) * 0.22;
-        p.setXYZ(v, p.getX(v) * f, p.getY(v), p.getZ(v) * f);
-      }
-      mesas.push(c.translate(Math.cos(a) * d, y + h / 2, Math.sin(a) * d));
-      y += h;
-      rad *= 0.62 + r() * 0.2;
+  const stacks = Array.from({ length: 6 }, (_, i) => cliffGeometry(i, true));
+  const put = (x: number, y: number, z: number, w: number, h: number, yaw: number, v: number, depth = w): void => {
+    mesas.push(stacks[v % 6].clone().scale(w, h / 2, depth).rotateY(yaw).translate(x, y + h / 2, z));
+  };
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2 + r() * 0.15;
+    const d = 640 + r() * 420;
+    const [x, z] = [Math.cos(a) * d, Math.sin(a) * d];
+    const w = 45 + r() * 75;
+    const h = 60 + r() * 110;
+    // A skirt of fallen stone, the mesa itself, and smaller towers beside it.
+    mesas.push(new THREE.CylinderGeometry(w * 1.02, w * 1.9, h * 0.34, 20, 1).deleteAttribute('uv').translate(x, h * 0.17 - 12, z));
+    put(x, h * 0.1, z, w, h, r() * 6, i);
+    for (let k = 0; k < 3; k++) {
+      const b = r() * 6.3;
+      const f = 0.22 + r() * 0.35;
+      put(x + Math.cos(b) * w * 1.25, -12, z + Math.sin(b) * w * 1.25, w * f, h * (0.55 + r() * 0.8), r() * 6, i + k + 1);
     }
   }
-  const far = new THREE.Mesh(mergeGeometries(mesas), new THREE.MeshStandardMaterial({ color: '#e04a16', roughness: 1, flatShading: true }));
+  for (const m of mesas) if (!m.attributes.color) m.setAttribute('color', new THREE.BufferAttribute(new Float32Array(m.attributes.position.count * 3).fill(0.92), 3));
+  const far = new THREE.Mesh(mergeGeometries(mesas), rockMaterial(0.16, true));
   g.add(far);
   const plain = new THREE.Mesh(new THREE.RingGeometry(300, 1500, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#cf6a35', roughness: 1 }));
   plain.position.y = -12;
@@ -338,30 +340,16 @@ function propGeometry(kind: PropKind, variant: number): THREE.BufferGeometry {
     k.box([0.2, 1.35, 0.2], [0, 0.55, 0], '#7d4d2a');
     for (const y of [0.55, 1.0]) k.box([0.09, 0.16, 4.1], [0, y, 0], '#96603a');
     out.push(...fromKit(k));
-  } else {
-    const pts = rockPoints(variant);
-    const v: THREE.Vector3[] = [];
-    for (let i = 0; i < pts.length; i += 3) v.push(new THREE.Vector3(pts[i], pts[i + 1], pts[i + 2]));
-    const g = new ConvexGeometry(v);
-    const col = new Float32Array(g.attributes.position.count * 3);
-    const a = new THREE.Color('#a8411f');
-    const b = new THREE.Color('#f39a5c');
-    const c = new THREE.Color();
-    for (let i = 0; i < g.attributes.position.count; i++) {
-      c.copy(a).lerp(b, Math.min(1, Math.max(0, g.attributes.normal.getY(i) * 0.5 + 0.42 + (variant % 3) * 0.06)));
-      c.toArray(col, i * 3);
-    }
-    g.deleteAttribute('uv');
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    out.push(g);
   }
   return mergeGeometries(out.map((g) => (g.index ? g.toNonIndexed() : g)));
 }
 
 /** All the scenery, drawn in batches. Each batch covers one patch of land, so anything out of view is skipped. */
-export function buildScenery(props: Prop[], light: boolean): { group: THREE.Group; hide: (index: number) => void; restore: () => void } {
+export function buildScenery(props: Prop[], shade: Shade, light: boolean): { group: THREE.Group; hide: (index: number) => void; restore: () => void } {
   const group = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  const stone = rockMaterial();
+  shaded(mat);
   leafDetail = light ? 1 : 2;
   const patch = light ? 200 : 160;
   const where = new Map<number, { mesh: THREE.InstancedMesh; slot: number }>();
@@ -379,8 +367,9 @@ export function buildScenery(props: Prop[], light: boolean): { group: THREE.Grou
   for (const [key, list] of batches) {
     const [kind, v] = key.split('|');
     const gk = `${kind}|${v}`;
-    if (!geos.has(gk)) geos.set(gk, propGeometry(kind as PropKind, Number(v)));
-    const mesh = new THREE.InstancedMesh(geos.get(gk)!, mat, list.length);
+    if (!geos.has(gk)) geos.set(gk, kind === 'rock' ? boulderGeometry(Number(v), light) : propGeometry(kind as PropKind, Number(v)));
+    const lit = list.flatMap((i) => [shade.sun(props[i].x, props[i].y + 1.5, props[i].z), shade.sky(props[i].x, props[i].y + 1, props[i].z)]);
+    const mesh = new THREE.InstancedMesh(withLight(geos.get(gk)!, lit), kind === 'rock' ? stone : mat, list.length);
     list.forEach((i, slot) => {
       const p = props[i];
       m.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), new THREE.Vector3(p.scale, p.scale, p.scale));
@@ -413,6 +402,46 @@ export function buildScenery(props: Prop[], light: boolean): { group: THREE.Grou
       w.mesh.instanceMatrix.needsUpdate = true;
     },
   };
+}
+
+/** Lets a batch of plants stand in the baked shade of a wall. */
+function shaded(m: THREE.MeshStandardMaterial): void {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 aLight; varying vec2 vL;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = aLight;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vL;');
+    shadeWith(s);
+  };
+}
+
+/** The stone stacks along the canyon walls. */
+export function buildCliffScenery(cliffs: Cliff[], shade: Shade, light: boolean): THREE.Group {
+  const group = new THREE.Group();
+  const mat = rockMaterial();
+  const batches = new Map<string, Cliff[]>();
+  for (const c of cliffs) {
+    const key = `${c.variant}|${Math.floor(c.x / 200)}|${Math.floor(c.z / 200)}`;
+    batches.get(key)?.push(c) ?? batches.set(key, [c]);
+  }
+  const geos = Array.from({ length: 6 }, (_, v) => cliffGeometry(v, light));
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  for (const list of batches.values()) {
+    const lit = list.flatMap((c) => {
+      // Look from the front face, which is the side that people see.
+      const [x, z] = [c.x + Math.sin(c.yaw) * c.sz, c.z + Math.cos(c.yaw) * c.sz];
+      const sun = [-0.4, 0.2, 0.8].reduce((n, t) => n + shade.sun(x, c.y + c.sy * t, z, 3) / 3, 0);
+      return [sun, 0.35 + 0.65 * shade.sky(x, c.y + c.sy * 0.2, z)];
+    });
+    const mesh = new THREE.InstancedMesh(withLight(geos[list[0].variant], lit), mat, list.length);
+    list.forEach((c, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(c.x, c.y, c.z), q.setFromAxisAngle(up, c.yaw), new THREE.Vector3(c.sx, c.sy, c.sz))));
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    group.add(mesh);
+  }
+  return group;
 }
 
 /** Grass tufts, flowers and pebbles. They are too small to matter to a wheel, so they are only for show. */
