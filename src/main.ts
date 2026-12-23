@@ -460,6 +460,7 @@ function frame(now: number): void {
   water.tick(clockT);
   dressing.tick(clockT);
   strips.tick(clockT);
+  scenery.tick(clockT);
   clutter.tick(camera.position);
   fx.tick(dt, camera);
   sky.position.set(camera.position.x * 0.8, 0, camera.position.z * 0.8);
