@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#2f8fe8" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Tears of Beer</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏁</text></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body class="loading">
+    <canvas id="view"></canvas>
+    <section id="menu">
+      <h1>Tears<br />of Beer</h1>
+      <div id="picks"></div>
+    </section>
+    <section id="hud" aria-live="off">
+      <div id="place"></div>
+      <div id="lap"></div>
+      <canvas id="map" width="300" height="220"></canvas>
+      <div id="speed"></div>
+      <div id="big"></div>
+    </section>
+    <section id="pad">
+      <div class="stick"><div class="ring"><div class="knob"></div></div></div>
+      <button class="drift" data-hold="drift" aria-label="Handbrake">⤳</button>
+      <button class="stop" data-hold="stop" aria-label="Brake">▼</button>
+      <button class="go" data-hold="go" aria-label="Go">▲</button>
+      <button class="reset" data-reset aria-label="Back to the road">↺</button>
+    </section>
+    <section id="results">
+      <ol></ol>
+      <button id="again">Race again</button>
+    </section>
+    <button id="mute" aria-label="Sound">♪</button>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,299 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { clamp, lerp, rng } from './noise';
+import { addLandmarkColliders, addPropColliders, buildProps, type Prop } from './props';
+import { Ragdoll } from './ragdoll';
+import { GRID, Track, WATER_Y, WORLD, type Route, type Sample } from './track';
+import { add, len, mul, v3, type V3 } from './vec';
+import { G_WORLD, GRAVITY, KINDS, Vehicle, type Controls, type VehicleKind } from './vehicle';
+
+export const DT = 1 / 60;
+export const RACERS = 20;
+export const LAPS = 3;
+const COUNTDOWN = 3.5;
+
+export type RaceEvent =
+  | { type: 'impact'; id: number; at: V3; force: number }
+  | { type: 'splash'; id: number; at: V3; force: number }
+  | { type: 'thrown'; id: number }
+  | { type: 'reset'; id: number }
+  | { type: 'fence'; prop: number; vel: V3 };
+
+export interface Racer {
+  id: number;
+  /** A person's controls are set from outside. A bot drives itself. */
+  bot: boolean;
+  colour: number;
+  vehicle: Vehicle;
+  controls: Controls;
+  /** Position on the lap, 0 to track length. */
+  s: number;
+  /** Total distance raced from the start line. It is negative on the grid. */
+  progress: number;
+  route: Route;
+  offTrack: number;
+  ragdoll: Ragdoll | null;
+  finishedAt: number | null;
+  place: number;
+  wet: boolean;
+  /** Time spent stuck, upside down or far from the road. */
+  trouble: number;
+  /** How close to the limit a bot drives. */
+  skill: number;
+  lane: number;
+  branchPick: number[];
+  /** The recent top speed, which fades. It is the speed that a rider flies off at. */
+  best: number;
+}
+
+let ready: Promise<void> | null = null;
+export const initPhysics = (): Promise<void> => (ready ??= RAPIER.init());
+
+/** One whole race. It has no browser code, so the same class can run on a server. */
+export class Race {
+  readonly world: RAPIER.World;
+  readonly racers: Racer[] = [];
+  readonly props: Prop[];
+  readonly broken = new Set<number>();
+  time = -COUNTDOWN;
+  events: RaceEvent[] = [];
+  private readonly rand: () => number;
+  private readonly fences: number[];
+  private order: Racer[] = [];
+
+  constructor(
+    readonly track: Track,
+    /** The vehicle that each person picked. Bots fill the rest of the grid. */
+    people: VehicleKind[],
+    seed = 1,
+    readonly laps = LAPS,
+    count = RACERS,
+  ) {
+    this.rand = rng(seed);
+    this.world = new RAPIER.World(v3(0, -GRAVITY, 0));
+    this.world.timestep = DT;
+    this.world.createCollider(
+      RAPIER.ColliderDesc.heightfield(GRID.nz, GRID.nx, track.heights, v3(WORLD.halfX * 2, 1, WORLD.halfZ * 2))
+        .setFriction(0.5)
+        .setCollisionGroups(G_WORLD),
+    );
+    for (const [x, z, hx, hz] of [[-398, 0, 1, 290], [398, 0, 1, 290], [0, -288, 400, 1], [0, 288, 400, 1]]) {
+      this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, 200, hz).setTranslation(x, 0, z).setCollisionGroups(G_WORLD));
+    }
+    this.props = buildProps(track);
+    addPropColliders(RAPIER, this.world, this.props, G_WORLD);
+    addLandmarkColliders(RAPIER, this.world, track, G_WORLD);
+    this.fences = this.props.flatMap((p, i) => (p.kind === 'fence' ? [i] : []));
+
+    // People start in the middle of the grid, so there is somebody to chase and somebody behind.
+    const slots = Array.from({ length: count }, (_, i) => i);
+    const mid = Math.floor(count * 0.6);
+    for (let id = 0; id < count; id++) {
+      const person = id < people.length;
+      const slot = person ? slots.splice(Math.min(mid - id, slots.length - 1), 1)[0] : slots.shift()!;
+      const kind = person ? people[id] : KINDS[Math.floor(this.rand() * 4)];
+      const row = Math.floor(slot / 4);
+      const lane = ((slot % 4) - 1.5) * 4;
+      const s = (track.startS - 5 - row * 7.5 + track.length) % track.length;
+      const p = track.sampleAt(track.main, s);
+      const at = this.roadPoint(p, lane, 1.1);
+      const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, Math.atan2(p.tx, p.tz));
+      this.racers.push({
+        id, bot: !person, colour: person ? id : people.length + ((id - people.length) % (10 - people.length)), vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
+        s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
+        wet: false, trouble: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0,
+      });
+    }
+    for (const r of this.racers) this.pickBranches(r);
+    this.order = [...this.racers].sort((a, b) => a.place - b.place);
+  }
+
+  private roadPoint(p: Sample, lane: number, lift: number): V3 {
+    const x = p.x - p.tz * lane;
+    const z = p.z + p.tx * lane;
+    return v3(x, this.track.heightAt(x, z) + lift, z);
+  }
+
+  private pickBranches(r: Racer): void {
+    const heavy = r.vehicle.kind === 'truck' ? 0.3 : 0.55;
+    r.branchPick = this.track.branches.map(() => (this.rand() < heavy ? 1 : 0));
+  }
+
+  /** The point on the road that a bot aims for. */
+  private aim(r: Racer, s: number): Sample {
+    const { track } = this;
+    const w = ((s % track.length) + track.length) % track.length;
+    for (let i = 0; i < track.branches.length; i++) {
+      const b = track.branches[i];
+      const on = r.route === b || (r.branchPick[i] && r.route === track.main);
+      if (on && w >= b.s0 && w <= b.s1) return track.sampleAt(b, w);
+    }
+    return track.sampleAt(track.main, w);
+  }
+
+  private drive(r: Racer): void {
+    const v = r.vehicle;
+    const pos = v.pos;
+    const speed = Math.max(0, v.speed);
+    const look = 7 + speed * 0.55;
+    const target = this.aim(r, r.s + look);
+
+    // Move over for anybody slower who is just ahead.
+    let push = 0;
+    for (const o of this.racers) {
+      if (o === r) continue;
+      const q = o.vehicle.pos;
+      const dx = q.x - pos.x;
+      const dz = q.z - pos.z;
+      const ahead = dx * v.fwd.x + dz * v.fwd.z;
+      if (ahead < 0 || ahead > 6 + speed * 0.7 || Math.abs(q.y - pos.y) > 4) continue;
+      const side = dx * -v.fwd.z + dz * v.fwd.x;
+      if (Math.abs(side) < 3 && o.vehicle.speed < speed + 1) push += (side > 0 ? -1 : 1) * (3 - Math.abs(side)) * 1.3;
+    }
+    const lane = clamp(r.lane + push, -target.half + 2.2, target.half - 2.2);
+    const tx = target.x - target.tz * lane - pos.x;
+    const tz = target.z + target.tx * lane - pos.z;
+    const ahead = tx * v.fwd.x + tz * v.fwd.z;
+    const side = tx * -v.fwd.z + tz * v.fwd.x;
+    const angle = Math.atan2(side, ahead);
+    const c = r.controls;
+    c.steer = clamp(angle * 2.6, -1, 1);
+    const limit = this.aim(r, r.s + speed * 0.35).vmax * r.skill;
+    c.throttle = speed < limit ? 1 : 0;
+    c.brake = speed > limit + 2.5 ? clamp((speed - limit) / 7, 0.2, 1) : 0;
+    if (Math.abs(angle) > 1.3 && speed > 8) c.brake = 0.6;
+    c.handbrake = false;
+    if (!v.grounded) {
+      c.throttle = 0.5;
+      c.brake = 0;
+      c.steer = 0;
+    }
+    if (r.trouble > 1.1 && r.trouble < 2.3 && v.grounded) {
+      // Back away from whatever we are stuck on.
+      c.throttle = 0;
+      c.brake = 1;
+      c.steer = -Math.sign(angle || 1);
+    }
+  }
+
+  private throwRider(r: Racer): void {
+    if (r.ragdoll || r.vehicle.kind !== 'bike') return;
+    const v = r.vehicle;
+    // The rider keeps going at the speed the bike had, and pops up a bit, because that is funnier.
+    const vel = add(mul(v.fwd, Math.min(30, Math.max(6, r.best))), v3(0, 5.5, 0));
+    r.ragdoll = new Ragdoll(RAPIER, this.world, add(v.pos, v3(0, 0.15, 0)), v.rot, vel, this.time * 60 + r.id);
+    v.crewed = false;
+    this.events.push({ type: 'thrown', id: r.id });
+  }
+
+  /** Puts a racer back on the road just behind where they left it. */
+  reset(r: Racer): void {
+    r.ragdoll?.remove();
+    r.ragdoll = null;
+    const { track } = this;
+    let route = r.route;
+    let s = r.s - 6;
+    if (route !== track.main && s <= route.s0) route = track.main;
+    let p = track.sampleAt(route, s);
+    if (!p.solid) {
+      // They fell into a jump, so put them down safely on the far side of it.
+      while (!p.solid) p = track.sampleAt(route, (s += 2));
+      p = track.sampleAt(route, s + 14);
+    }
+    // Look for a lane with nobody in it.
+    let at = this.roadPoint(p, 0, 1.2);
+    for (const lane of [0, 4, -4, 6.5, -6.5, 2, -2]) {
+      at = this.roadPoint(p, lane, 1.2);
+      if (this.racers.every((o) => o === r || len(add(o.vehicle.pos, mul(at, -1))) > 4.2)) break;
+    }
+    r.vehicle.place(at, Math.atan2(p.tx, p.tz), 9);
+    r.trouble = 0;
+    r.offTrack = 0;
+    this.events.push({ type: 'reset', id: r.id });
+  }
+
+  step(): void {
+    const { track } = this;
+    this.time += DT;
+    const go = this.time >= 0;
+    const lead = this.racers.reduce((m, r) => (r.bot ? m : Math.max(m, r.progress)), -Infinity);
+    for (const r of this.racers) {
+      const v = r.vehicle;
+      if (r.bot || r.finishedAt !== null) this.drive(r);
+      if (r.bot && lead > -Infinity) {
+        // Bots ease off when they are far ahead of the people and push when they are far behind.
+        v.boost = 1 - clamp((r.progress - lead) / 260, -0.07, 0.1);
+      }
+      if (!go) {
+        r.controls.throttle = 0;
+        r.controls.brake = 0;
+        r.controls.steer = 0;
+      }
+      if (r.finishedAt !== null) r.controls.throttle *= 0.55;
+      v.step(DT, go ? r.controls : { ...r.controls, handbrake: false });
+      r.ragdoll?.step(DT);
+    }
+    this.world.step();
+    for (const r of this.racers) {
+      const v = r.vehicle;
+      v.after(DT);
+      const pos = v.pos;
+      if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact });
+      if (v.crewed && v.kind === 'bike' && this.time > 1 && (v.impact > 8 || v.up.y < 0.25)) this.throwRider(r);
+      r.best = Math.max(r.best * 0.96, len(v.body.linvel()));
+      if (v.inWater && !r.wet) this.events.push({ type: 'splash', id: r.id, at: v3(pos.x, WATER_Y, pos.z), force: r.best });
+      r.wet = v.inWater;
+
+      const near = track.locate(pos.x, pos.y, pos.z, r.s);
+      if (!r.ragdoll) {
+        let ds = near.p.s - r.s;
+        if (ds > track.length / 2) ds -= track.length;
+        if (ds < -track.length / 2) ds += track.length;
+        const lap = Math.floor(r.progress / track.length);
+        r.progress += ds;
+        r.s = near.p.s;
+        r.route = near.route;
+        if (Math.floor(r.progress / track.length) > lap) this.pickBranches(r);
+        if (r.finishedAt === null && r.progress >= this.laps * track.length) r.finishedAt = this.time;
+      }
+      r.offTrack = near.dist - near.p.half;
+
+      if (go) {
+        const upsideDown = v.up.y < 0.3 && len(v.body.linvel()) < 4;
+        const lost = r.offTrack > 26 || pos.y < near.p.y - 14;
+        const stuck = r.bot && Math.abs(v.speed) < 1.5 && this.time > 2;
+        r.trouble = upsideDown || lost || stuck ? r.trouble + DT : r.bot && r.trouble > 1.1 && r.trouble < 2.3 ? r.trouble + DT : 0;
+        if (r.ragdoll ? r.ragdoll.age > (r.bot ? 3.5 : 3) : r.trouble > (r.bot ? 3.2 : 2.4)) this.reset(r);
+      }
+      for (const i of this.fences) {
+        const f = this.props[i];
+        if (Math.abs(f.x - pos.x) > 3 || Math.abs(f.z - pos.z) > 3 || this.broken.has(i)) continue;
+        const reach = v.spec.half.x + 0.5;
+        const dx = f.x - pos.x;
+        const dz = f.z - pos.z;
+        const along = dx * v.fwd.x + dz * v.fwd.z;
+        const side = dx * -v.fwd.z + dz * v.fwd.x;
+        if (Math.abs(along) < v.spec.half.z + 0.6 && Math.abs(side) < reach) {
+          this.broken.add(i);
+          this.events.push({ type: 'fence', prop: i, vel: v.body.linvel() });
+          const lv = v.body.linvel();
+          const keep = lerp(0.97, 0.992, Math.min(1, v.spec.mass / 2500));
+          v.body.setLinvel(v3(lv.x * keep, lv.y, lv.z * keep), true);
+        }
+      }
+    }
+    this.order.sort((a, b) =>
+      a.finishedAt !== null || b.finishedAt !== null
+        ? (a.finishedAt ?? Infinity) - (b.finishedAt ?? Infinity)
+        : b.progress - a.progress,
+    );
+    this.order.forEach((r, i) => (r.place = i + 1));
+  }
+
+  get standings(): readonly Racer[] {
+    return this.order;
+  }
+
+  dispose(): void {
+    this.world.free();
+  }
+}

@@ -1,0 +1,431 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { Sound } from './audio';
+import { Input } from './input';
+import { Actors } from './render/actors';
+import { Particles } from './render/fx';
+import { buildClutter, buildDressing, buildGround, buildScenery, buildSky, buildWater, HAZE, SUN_DIR } from './render/land';
+import { buildSeatedRider, buildVehicle, livery } from './render/models';
+import { buildProps } from './sim/props';
+import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
+import { Track, WATER_Y } from './sim/track';
+import { add, rotate, v3 } from './sim/vec';
+import { KINDS, SPECS, type VehicleKind } from './sim/vehicle';
+
+const NAMES = [
+  'You', 'Dusty', 'Marge', 'Skids', 'Big Al', 'Pickles', 'Roxy', 'Wobble', 'Tank', 'Biscuit', 'Turbo Tina', 'Mudge', 'Clutch', 'Nacho', 'Sprocket',
+  'Granny', 'Bonk', 'Rusty', 'Pepper', 'Spud',
+];
+const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
+const input = new Input($('#pad'));
+const phone = input.touch;
+if (phone) document.body.classList.add('touch');
+
+const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#view'), antialias: phone, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(HAZE, 160, 1250);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 2600);
+const sun = new THREE.DirectionalLight('#ffe9c4', 3.5);
+sun.castShadow = true;
+sun.shadow.mapSize.setScalar(phone ? 1024 : 2048);
+const span = phone ? 42 : 62;
+Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 10, far: 330 });
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.06;
+scene.add(sun, sun.target, new THREE.HemisphereLight('#a9d8ff', '#d8804a', 1.25));
+
+// Glow is left out on phones, because it costs too much there.
+let composer: EffectComposer | null = null;
+if (!phone) {
+  composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.22, 0.5, 0.92));
+  composer.addPass(new OutputPass());
+}
+const maxRatio = Math.min(devicePixelRatio, phone ? 1.6 : 2);
+let ratio = maxRatio;
+function resize(): void {
+  const w = innerWidth;
+  const h = innerHeight;
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(w, h, false);
+  composer?.setPixelRatio(ratio);
+  composer?.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+const sound = new Sound();
+$('#mute').addEventListener('click', () => {
+  sound.mute(!sound.muted);
+  $('#mute').classList.toggle('off', sound.muted);
+});
+
+await initPhysics();
+const track = new Track();
+const sky = buildSky();
+const water = buildWater(track);
+const props = buildProps(track);
+const scenery = buildScenery(props, phone);
+const dressing = buildDressing(track);
+const clutter = buildClutter(track, phone ? 5000 : 14000, phone ? 60 : 170);
+const fx = new Particles(phone ? 500 : 1400);
+const ground = buildGround(track);
+if (phone) for (const m of ground.children) m.castShadow = false;
+scene.add(sky, ground, water.mesh, scenery.group, dressing.group, clutter.group, fx.mesh);
+const pmrem = new THREE.PMREMGenerator(renderer);
+{
+  const env = new THREE.Scene();
+  env.add(sky);
+  scene.environment = pmrem.fromScene(env, 0.02, 1, 3000).texture;
+  scene.environmentIntensity = 0.42;
+  scene.add(sky);
+}
+
+let current: 'menu' | 'race' | 'results' = 'menu';
+let autopilot = false;
+function mode(m: 'menu' | 'race' | 'results'): void {
+  document.body.classList.remove('loading', 'menu', 'race', 'results');
+  document.body.classList.add(m);
+  current = m;
+}
+
+// The menu is four vehicles parked on the start line. Tapping one starts a race in it.
+const stage = new THREE.Group();
+const spot = track.sampleAt(track.main, track.startS + 14);
+const parked = KINDS.map((kind, i) => {
+  const g = buildVehicle(kind, i === 1 ? 2 : i === 2 ? 1 : i === 3 ? 4 : 0);
+  if (kind === 'bike') g.tilt.add(buildSeatedRider(2));
+  const lane = (i - 1.5) * 4.1;
+  const x = spot.x - spot.tz * lane;
+  const z = spot.z + spot.tx * lane;
+  g.root.position.set(x, track.heightAt(x, z) + SPECS[kind].wheelR - SPECS[kind].wheelY, z);
+  g.root.rotation.y = Math.atan2(spot.tx, spot.tz) - 0.5;
+  stage.add(g.root);
+  const b = document.createElement('button');
+  b.textContent = kind === 'bike' ? 'Dirt bike' : kind;
+  b.addEventListener('click', () => startRace(kind));
+  $('#picks').append(b);
+  return { kind, root: g.root, button: b };
+});
+scene.add(stage);
+renderer.domElement.addEventListener('click', (e) => {
+  if (current !== 'menu') return;
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
+  const hit = parked.find((p) => ray.intersectObject(p.root, true).length);
+  if (hit) startRace(hit.kind);
+});
+
+let race: Race | null = null;
+let actors: Actors | null = null;
+let acc = 0;
+let shake = 0;
+let lastCount = 9;
+let camYaw = 0;
+let finishAt = 0;
+const camPos = new THREE.Vector3();
+const look = new THREE.Vector3();
+const focus = new THREE.Vector3();
+
+function startRace(kind: VehicleKind): void {
+  sound.start();
+  if (phone) void document.documentElement.requestFullscreen?.().catch(() => {});
+  if (actors) scene.remove(actors.group);
+  race?.dispose();
+  scenery.restore();
+  race = new Race(track, [kind], (Math.random() * 1e9) | 0);
+  actors = new Actors(race);
+  scene.add(actors.group);
+  stage.visible = false;
+  lastCount = 9;
+  acc = 0;
+  finishAt = 0;
+  camYaw = Math.atan2(race.racers[0].vehicle.fwd.x, race.racers[0].vehicle.fwd.z) + 1.4;
+  actors.focus(0, focus);
+  camPos.copy(focus).add(new THREE.Vector3(0, 9, 0));
+  look.copy(focus);
+  mode('race');
+}
+$('#again').addEventListener('click', () => {
+  if (actors) scene.remove(actors.group);
+  actors = null;
+  race?.dispose();
+  race = null;
+  scenery.restore();
+  stage.visible = true;
+  mode('menu');
+});
+input.onReset = () => {
+  if (race && current === 'race' && race.time > 0) race.reset(race.racers[0]);
+};
+
+function heard(e: RaceEvent): number {
+  if (e.type === 'reset' || e.type === 'fence') return 0;
+  const d = actors!.list[e.id].model.root.position.distanceTo(camera.position);
+  return Math.max(0, 1 - d / 70);
+}
+
+function handle(e: RaceEvent): void {
+  const me = e.type !== 'fence' && e.id === 0;
+  if (e.type === 'impact') {
+    const vol = heard(e) * Math.min(1, e.force / 14);
+    if (vol > 0.05) sound.crash(vol * 0.6);
+    if (e.force > 5) fx.burst(e.at, 6, 4, 3, { colour: '#ffcf5a', size: 0.14, life: 0.5, alpha: 1, gravity: 12, grow: 0 });
+    if (e.force > 4) fx.burst(e.at, 8, 3, 2, { colour: '#dc9a62', size: 1.1, life: 0.9, alpha: 0.5 });
+    if (me) shake = Math.max(shake, Math.min(0.7, e.force * 0.045));
+  } else if (e.type === 'splash') {
+    const n = Math.min(60, 14 + e.force * 2.2);
+    fx.burst(e.at, n, 2 + e.force * 0.28, 2.5 + e.force * 0.3, { colour: '#dff8ff', size: 0.55, life: 0.9, alpha: 0.85, gravity: 12, grow: 1.2 });
+    fx.burst(e.at, n * 0.6, 1 + e.force * 0.2, 4 + e.force * 0.32, { colour: '#6fd6ee', size: 0.3, life: 1, alpha: 0.9, gravity: 13, grow: 0.5 });
+    if (heard(e) > 0.1) sound.splash(heard(e) * 0.55);
+  } else if (e.type === 'thrown') {
+    if (heard(e) > 0.1) sound.wheee(heard(e) * 0.22);
+  } else if (e.type === 'fence') {
+    scenery.hide(e.prop);
+    const p = props[e.prop];
+    fx.burst(v3(p.x, p.y + 0.8, p.z), 16, 3, 4, { colour: '#a0683d', size: 0.24, life: 1.4, alpha: 1, gravity: 12, grow: 0 });
+    if (camera.position.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) < 50) sound.crash(0.3);
+  }
+}
+
+/** Dust, mud and spray from the back wheels of anybody near the camera. */
+function trail(dt: number): void {
+  if (!race) return;
+  for (const r of race.racers) {
+    const v = r.vehicle;
+    const pos = v.pos;
+    const speed = Math.abs(v.speed);
+    if (speed < 5 || !v.grounded || camera.position.distanceToSquared(pos as THREE.Vector3) > (phone ? 60 : 130) ** 2) continue;
+    const wheel = v.wheels[2 + Math.floor(Math.random() * 2)];
+    if (!wheel.ground) continue;
+    const p = add(pos, rotate(v.rot, v3(wheel.local.x, wheel.local.y - v.spec.wheelR * 0.8, wheel.local.z - 0.2)));
+    const back = v3(-v.fwd.x * speed * 0.16, 0.9 + speed * 0.03, -v.fwd.z * speed * 0.16);
+    const rate = (r.id === 0 ? 60 : 34) * (0.35 + speed / 32 + v.sliding);
+    if (Math.random() > rate * dt) continue;
+    if (v.inWater) {
+      p.y = WATER_Y + 0.1;
+      const side = v3(back.x - v.fwd.z * (Math.random() - 0.5) * speed * 0.7, 2.4 + speed * 0.17, back.z + v.fwd.x * (Math.random() - 0.5) * speed * 0.7);
+      for (let i = 0; i < 3; i++) fx.emit(p, side, { colour: i ? '#e8fbff' : '#74d8ee', size: 0.5, life: 0.75, alpha: 0.85, gravity: 12, spread: 1.6 });
+    } else if (v.mud > 0.4) {
+      fx.emit(p, v3(back.x, 3.4 + speed * 0.08, back.z), { colour: '#5d3419', size: 0.26, life: 0.8, alpha: 1, gravity: 13, spread: 1.4, grow: 0.2 });
+      fx.emit(p, back, { colour: '#8a5a36', size: 0.8, life: 0.7, alpha: 0.4 });
+    } else {
+      const green = track.maskAt(pos.x, pos.z, 0) < 0.3 && track.maskAt(pos.x, pos.z, 2) > 0.5;
+      fx.emit(p, back, { colour: green ? '#c2b26c' : '#eab07a', size: 1.0 + v.sliding * 0.5, life: 1.3, alpha: 0.6, grow: 3 });
+    }
+  }
+}
+
+const map = $<HTMLCanvasElement>('#map');
+const pen = map.getContext('2d')!;
+const mapX = (x: number): number => ((x + 345) / 690) * 284 + 8;
+const mapY = (z: number): number => ((z + 225) / 460) * 200 + 8;
+function drawMap(): void {
+  pen.clearRect(0, 0, 300, 220);
+  pen.lineJoin = pen.lineCap = 'round';
+  for (const [w, c] of [[12, 'rgba(60,20,5,.55)'], [7, '#fff']] as const) {
+    for (const r of [track.main, ...track.branches]) {
+      pen.beginPath();
+      r.samples.forEach((p, i) => (i ? pen.lineTo(mapX(p.x), mapY(p.z)) : pen.moveTo(mapX(p.x), mapY(p.z))));
+      if (r.closed) pen.closePath();
+      pen.lineWidth = r.closed ? w : w - 3;
+      pen.strokeStyle = c;
+      pen.stroke();
+    }
+  }
+  for (const r of [...race!.racers].reverse()) {
+    const p = r.vehicle.pos;
+    pen.beginPath();
+    pen.arc(mapX(p.x), mapY(p.z), r.id === 0 ? 8.5 : 5, 0, 7);
+    pen.fillStyle = livery(r.colour).paint;
+    pen.fill();
+    pen.lineWidth = r.id === 0 ? 3.5 : 1.5;
+    pen.strokeStyle = r.id === 0 ? '#1c1c20' : 'rgba(60,20,5,.7)';
+    pen.stroke();
+  }
+}
+
+const nth = (n: number): string => (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+const clock = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+const set = (q: string, html: string): void => {
+  const e = $(q);
+  if (e.innerHTML !== html) e.innerHTML = html;
+};
+
+function hud(): void {
+  const r = race!;
+  const me = r.racers[0];
+  set('#place', `${me.place}<small>${nth(me.place)}</small>`);
+  set('#lap', `${Math.min(r.laps, Math.max(1, Math.floor(me.progress / track.length) + 1))}/${r.laps}`);
+  set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6)}<small> km/h</small>`);
+  const count = Math.ceil(-r.time);
+  if (count !== lastCount && count <= 3 && count >= 0) {
+    sound.tone(count ? 440 : 880, count ? 0.18 : 0.6, 0.2);
+    lastCount = count;
+  }
+  set('#big', r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
+  drawMap();
+}
+
+function results(): void {
+  const list = $('#results ol');
+  list.innerHTML = '';
+  for (const r of race!.standings) {
+    const li = document.createElement('li');
+    li.className = r.id === 0 ? 'me' : '';
+    const dot = document.createElement('i');
+    dot.style.background = livery(r.colour).paint;
+    const cells = [String(r.place), NAMES[r.id], r.finishedAt === null ? '' : clock(r.finishedAt)].map((t) => {
+      const s = document.createElement('span');
+      s.textContent = t;
+      return s;
+    });
+    li.append(cells[0], dot, cells[1], cells[2]);
+    list.append(li);
+  }
+}
+
+function moveCamera(dt: number): void {
+  const portrait = innerWidth < innerHeight;
+  if (!race || !actors) {
+    const yaw = Math.atan2(spot.tx, spot.tz);
+    const dist = portrait ? 21 : 13;
+    camera.position.set(spot.x + Math.sin(yaw) * dist, spot.y + (portrait ? 5 : 3.1), spot.z + Math.cos(yaw) * dist);
+    camera.lookAt(spot.x, spot.y + (portrait ? 3.4 : 2.7), spot.z);
+    camera.fov = portrait ? 66 : 52;
+    camera.updateProjectionMatrix();
+    focus.set(spot.x, spot.y, spot.z);
+    return;
+  }
+  const me = race.racers[0];
+  const v = me.vehicle;
+  actors.focus(0, focus);
+  const flying = !!me.ragdoll;
+  const lv = v.body.linvel();
+  const fast = Math.hypot(lv.x, lv.z);
+  if (!flying) {
+    // Follow where the vehicle is going, mixed with where it points, so that slides look good.
+    const nose = Math.atan2(v.fwd.x, v.fwd.z);
+    let want = nose;
+    if (fast > 6 && v.speed > 0) {
+      const go = Math.atan2(lv.x, lv.z);
+      want = nose + Math.atan2(Math.sin(go - nose), Math.cos(go - nose)) * 0.45;
+    }
+    camYaw += Math.atan2(Math.sin(want - camYaw), Math.cos(want - camYaw)) * Math.min(1, dt * 5.5);
+  }
+  if (me.finishedAt !== null) camYaw += dt * 0.7;
+  const size = { jeep: 6.9, buggy: 6.7, truck: 9, bike: 5.4 }[v.kind] + (portrait ? 3 : 0);
+  const back = size + fast * 0.05;
+  const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3, focus.z - Math.cos(camYaw) * back);
+  // Stick to the vehicle along the ground, and follow it up and down more slowly, so that jumps feel high.
+  const k = Math.min(1, dt * (flying ? 3.5 : 16));
+  camPos.x += (target.x - camPos.x) * k;
+  camPos.z += (target.z - camPos.z) * k;
+  camPos.y += (target.y - camPos.y) * Math.min(1, dt * 6.5);
+  camPos.y = Math.max(camPos.y, track.heightAt(camPos.x, camPos.z) + 1.1, WATER_Y + 0.8);
+  look.lerp(new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17, focus.z + Math.cos(camYaw) * 4), Math.min(1, dt * 18));
+  camera.position.copy(camPos);
+  shake *= Math.max(0, 1 - dt * 6);
+  camera.position.x += (Math.random() - 0.5) * shake;
+  camera.position.y += (Math.random() - 0.5) * shake;
+  camera.lookAt(look);
+  const fov = (portrait ? 74 : 60) + Math.min(16, fast * 0.42);
+  camera.fov += (fov - camera.fov) * Math.min(1, dt * 4);
+  camera.updateProjectionMatrix();
+}
+
+let last = performance.now();
+let slow = 0;
+let quick = 0;
+let clockT = 0;
+const tmp = new THREE.Vector3();
+
+function frame(now: number): void {
+  requestAnimationFrame(frame);
+  const real = (now - last) / 1000;
+  const dt = Math.min(0.1, real);
+  last = now;
+  clockT += dt;
+
+  if (race && actors) {
+    acc += dt;
+    const me = race.racers[0];
+    input.read(dt, me.controls);
+    if (autopilot) me.bot = true;
+    while (acc >= DT) {
+      race.step();
+      actors.capture();
+      acc -= DT;
+    }
+    actors.draw(acc / DT, dt);
+    for (const e of race.events) handle(e);
+    race.events = [];
+    trail(dt);
+    hud();
+    sound.drive(me.vehicle.kind, me.vehicle.speed, race.time < 0 ? input.throttle : me.controls.throttle, me.vehicle.grounded > 0, me.vehicle.inWater, current === 'race' && !me.ragdoll);
+    if (me.finishedAt !== null) {
+      finishAt ||= race.time;
+      if (race.time - finishAt > 4) {
+        if (current === 'race') mode('results');
+        results();
+      }
+    }
+  }
+  moveCamera(dt);
+  if (current === 'menu') {
+    for (const p of parked) {
+      tmp.copy(p.root.position).y -= 0.95;
+      tmp.project(camera);
+      p.button.style.left = `${(tmp.x * 0.5 + 0.5) * 100}%`;
+      p.button.style.top = `${(-tmp.y * 0.5 + 0.5) * 100 + 1}%`;
+    }
+  }
+  water.tick(clockT);
+  dressing.tick(clockT);
+  clutter.tick(camera.position);
+  fx.tick(dt, camera);
+  sky.position.set(camera.position.x * 0.8, 0, camera.position.z * 0.8);
+  // The shadow box follows the action in whole steps, which stops the shadow edges from shimmering.
+  const step = (span * 2) / sun.shadow.mapSize.x * 8;
+  tmp.set(Math.round(focus.x / step) * step, Math.round(focus.y / step) * step, Math.round(focus.z / step) * step);
+  sun.target.position.copy(tmp);
+  sun.position.copy(tmp).addScaledVector(SUN_DIR, 170);
+  if (composer) composer.render();
+  else renderer.render(scene, camera);
+
+  // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
+  if (real < 0.25) {
+    slow = real > 1 / 45 ? slow + 1 : Math.max(0, slow - 1);
+    quick = real < 1 / 55 ? quick + 1 : 0;
+    if (slow > 40 && ratio > 0.75) {
+      ratio = Math.max(0.75, ratio * 0.85);
+      slow = quick = 0;
+      resize();
+    } else if (quick > 900 && ratio < maxRatio) {
+      ratio = Math.min(maxRatio, ratio * 1.1);
+      quick = 0;
+      resize();
+    }
+  }
+}
+if (import.meta.env.DEV) {
+  // Lets a test drive the game from outside.
+  Object.assign(window, {
+    game: {
+      startRace, get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene,
+      auto: (on: boolean) => (autopilot = on),
+    },
+  });
+}
+mode('menu');
+requestAnimationFrame(frame);
