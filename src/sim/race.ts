@@ -46,6 +46,9 @@ export interface Racer {
   branchPick: number[];
   /** The recent top speed, which fades. It is the speed that a rider flies off at. */
   best: number;
+  /** The furthest distance raced since the last reset, and when that was. */
+  far: number;
+  farAt: number;
 }
 
 let ready: Promise<void> | null = null;
@@ -106,7 +109,7 @@ export class Race {
       this.racers.push({
         id, bot: !person, colour: person ? id : people.length + ((id - people.length) % (10 - people.length)), vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
-        wet: false, trouble: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0,
+        wet: false, trouble: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0,
       });
     }
     for (const r of this.racers) this.pickBranches(r);
@@ -221,6 +224,7 @@ export class Race {
     r.vehicle.place(at, Math.atan2(p.tx, p.tz), 9);
     r.trouble = 0;
     r.offTrack = 0;
+    r.far = -Infinity;
     this.events.push({ type: 'reset', id: r.id });
   }
 
@@ -276,13 +280,20 @@ export class Race {
       }
       r.offTrack = near.dist - near.p.half;
 
+      if (r.progress > r.far + 1) {
+        r.far = r.progress;
+        r.farAt = this.time;
+      }
+
       if (go) {
+        // A bot can also be stuck while it moves, by driving forwards and backwards in the same place.
+        if (r.bot && !r.ragdoll && this.time - Math.max(0, r.farAt) > 9) r.trouble = 99;
         const upsideDown = v.up.y < 0.3 && len(v.body.linvel()) < 4;
         const lost = r.offTrack > 26 || pos.y < near.p.y - 14;
         // A person counts as stuck only beside the road, with a pedal down and nothing happening.
         const trying = r.controls.throttle > 0.3 || r.controls.brake > 0.3;
         const stuck = this.time > 2 && (r.bot ? Math.abs(v.speed) < 1.5 : r.offTrack > 1 && trying && len(v.body.linvel()) < 1);
-        r.trouble = upsideDown || lost || stuck ? r.trouble + DT : r.bot && r.trouble > 1.1 && r.trouble < 2.3 ? r.trouble + DT : 0;
+        r.trouble = upsideDown || lost || stuck || r.trouble > 9 ? r.trouble + DT : r.bot && r.trouble > 1.1 && r.trouble < 2.3 ? r.trouble + DT : 0;
         if (r.ragdoll ? r.ragdoll.age > (r.bot ? 3.5 : 3) : r.trouble > (r.bot ? 3.2 : 2.4)) this.reset(r);
       }
       for (const i of this.fences) {
