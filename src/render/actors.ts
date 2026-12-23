@@ -86,6 +86,10 @@ export class Actors {
       a.model.root.position.lerpVectors(a.p0, a.p1, t);
       a.model.root.quaternion.slerpQuaternions(a.q0, a.q1, t);
       const bike = v.kind === 'bike';
+      // Mud sticks quickly and dust slowly, and the river washes it all off.
+      const dirt = a.model.dirt;
+      const pace = v.grounded ? Math.min(1, Math.abs(v.speed) / 20) : 0;
+      dirt.value = THREE.MathUtils.clamp(dirt.value + dt * (v.inWater ? -0.55 : pace * (0.008 + v.mud * 0.2)), 0.04, 1);
       if (bike) {
         const want = v.crewed ? THREE.MathUtils.clamp(-v.steerAngle * v.speed * 0.16, -0.72, 0.72) : 0;
         a.lean += (want - a.lean) * Math.min(1, dt * 7);
