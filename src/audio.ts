@@ -1,17 +1,82 @@
 import type { VehicleKind } from './sim/vehicle';
 
-/** All the sounds are made in the browser, so there is nothing to download. */
+const files = import.meta.glob<string>('./sounds/*.mp3', { eager: true, query: '?url', import: 'default' });
+const url = (name: string): string => files[`./sounds/${name}.mp3`];
+
+export type Surface = 'dirt' | 'mud' | 'snow' | 'ice' | 'water';
+
+/** What the player's vehicle is doing in this frame. */
+export interface Driving {
+  kind: VehicleKind;
+  speed: number;
+  throttle: number;
+  brake: number;
+  /** How much the wheels slide sideways, from 0 to 1. */
+  sliding: number;
+  grounded: boolean;
+  surface: Surface;
+}
+
+/** Each of these has a few versions, so that nothing sounds the same twice in a row. */
+const SHOTS = { crash: 4, knock: 5, fence: 3, yell: 4, thump: 1, splash: 1, boost: 1, beep: 1, go: 1 };
+type Shot = keyof typeof SHOTS;
+const versions = (s: Shot): string[] => (SHOTS[s] === 1 ? [s] : Array.from({ length: SHOTS[s] }, (_, i) => `${s}-${i + 1}`));
+
+/** How fast each engine recording plays when it idles and at full revs, and how loud it is. */
+const ENGINES: Record<VehicleKind, { idle: number; full: number; vol: number }> = {
+  jeep: { idle: 0.85, full: 2.1, vol: 0.5 },
+  bike: { idle: 0.95, full: 2.3, vol: 0.34 },
+  buggy: { idle: 0.8, full: 2, vol: 0.5 },
+  truck: { idle: 0.75, full: 1.7, vol: 0.45 },
+};
+
+interface Loop { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode }
+
+/** Plays the recordings. They are fetched after the first picture, so they do not hold up the game. */
 export class Sound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
-  private engine!: { a: OscillatorNode; b: OscillatorNode; gain: GainNode; filter: BiquadFilterNode };
-  private ground!: { gain: GainNode; filter: BiquadFilterNode };
-  private noise!: AudioBuffer;
+  private readonly raw = new Map<string, Promise<ArrayBuffer | null>>();
+  private readonly ready = new Map<string, AudioBuffer>();
+  private readonly asked = new Set<string>();
+  private readonly loops = new Map<string, Loop>();
+  private readonly lastOf = new Map<Shot, string>();
+  private rev = 0;
+  private playing = 0;
   muted = false;
 
   constructor() {
     // A hidden tab draws no frames, so the engine note would hang on for ever.
     document.addEventListener('visibilitychange', () => void (document.hidden ? this.ctx?.suspend() : this.ctx?.resume()));
+  }
+
+  /** Fetches what every race needs. Browsers allow this before the first tap. */
+  preload(): void {
+    for (const s of Object.keys(SHOTS) as Shot[]) for (const v of versions(s)) void this.fetch(v);
+    for (const n of ['ground-dirt', 'ground-mud', 'skid', 'wind']) void this.fetch(n);
+    for (const k of Object.keys(ENGINES)) void this.fetch(`engine-${k}`);
+  }
+
+  private fetch(name: string): Promise<ArrayBuffer | null> {
+    let p = this.raw.get(name);
+    if (!p) {
+      p = fetch(url(name)).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+      this.raw.set(name, p);
+    }
+    return p;
+  }
+
+  /** The recording, or nothing while it is still on its way. */
+  private buffer(name: string): AudioBuffer | null {
+    const b = this.ready.get(name);
+    if (b || !this.ctx || this.asked.has(name)) return b ?? null;
+    this.asked.add(name);
+    const { ctx } = this;
+    void this.fetch(name).then(async (data) => {
+      if (data) this.ready.set(name, await ctx.decodeAudioData(data));
+      this.raw.delete(name);
+    }).catch(() => {});
+    return null;
   }
 
   /** Browsers only allow sound after a tap or a key press. */
@@ -21,110 +86,167 @@ export class Sound {
       return;
     }
     const ctx = (this.ctx = new AudioContext());
+    // Many things can crash at once, and this keeps them from distorting.
+    const limit = ctx.createDynamicsCompressor();
+    limit.threshold.value = -14;
+    limit.ratio.value = 6;
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.5;
-    this.master.connect(ctx.destination);
-    this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const d = this.noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    const gain = ctx.createGain();
-    gain.gain.value = 0;
-    const a = ctx.createOscillator();
-    const b = ctx.createOscillator();
-    a.type = 'sawtooth';
-    b.type = 'square';
-    a.connect(filter);
-    b.connect(filter);
-    filter.connect(gain).connect(this.master);
-    a.start();
-    b.start();
-    this.engine = { a, b, gain, filter };
-    const src = ctx.createBufferSource();
-    src.buffer = this.noise;
-    src.loop = true;
-    const f = ctx.createBiquadFilter();
-    f.type = 'bandpass';
-    f.frequency.value = 500;
-    const g = ctx.createGain();
-    g.gain.value = 0;
-    src.connect(f).connect(g).connect(this.master);
-    src.start();
-    this.ground = { gain: g, filter: f };
+    this.master.gain.value = this.muted ? 0 : 0.62;
+    this.master.connect(limit).connect(ctx.destination);
+    for (const s of Object.keys(SHOTS) as Shot[]) for (const v of versions(s)) this.buffer(v);
   }
 
   mute(on: boolean): void {
     this.muted = on;
-    if (this.ctx) this.master.gain.value = on ? 0 : 0.5;
+    if (this.ctx) this.master.gain.value = on ? 0 : 0.62;
   }
 
-  drive(kind: VehicleKind, speed: number, throttle: number, grounded: boolean, wet: boolean, on: boolean): void {
+  /** Blends the end of a recording into its start, so that it can go round without a click. */
+  private seamless(b: AudioBuffer): AudioBuffer {
+    const all = b.getChannelData(0);
+    // The file format leaves a little silence at both ends.
+    const edge = Math.floor(b.sampleRate * 0.06);
+    const cut = all.subarray(edge, all.length - edge);
+    const n = Math.min(cut.length >> 2, Math.floor(b.sampleRate * 0.4));
+    const out = this.ctx!.createBuffer(1, cut.length - n, b.sampleRate);
+    const d = out.getChannelData(0);
+    d.set(cut.subarray(0, d.length));
+    for (let i = 0; i < n; i++) d[i] = cut[i] * Math.sqrt(i / n) + cut[d.length + i] * Math.sqrt(1 - i / n);
+    return out;
+  }
+
+  /** Sets how loud, how fast and how bright a recording that goes round is. It starts by itself when it is first heard. */
+  private loop(name: string, vol: number, rate: number, bright = 20000, quick = 0.08): void {
+    const { ctx } = this;
+    if (!ctx) return;
+    let l = this.loops.get(name);
+    if (!l) {
+      if (vol < 0.001) return;
+      const b = this.buffer(name);
+      if (!b) return;
+      const src = ctx.createBufferSource();
+      src.buffer = this.seamless(b);
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(filter).connect(gain).connect(this.master);
+      src.start();
+      this.loops.set(name, (l = { src, gain, filter }));
+    }
+    const t = ctx.currentTime;
+    l.gain.gain.setTargetAtTime(vol, t, quick);
+    l.src.playbackRate.setTargetAtTime(rate, t, 0.05);
+    l.filter.frequency.setTargetAtTime(Math.min(bright, ctx.sampleRate / 2), t, 0.06);
+  }
+
+  /** The engine, the tyres, the brakes and the wind. Without `d`, all of them fade out. */
+  drive(d: Driving | null, dt = 0): void {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    const base = { jeep: 46, buggy: 58, truck: 33, bike: 78 }[kind];
-    // Five gears, so that the note climbs and drops.
-    const v = Math.abs(speed) / 7.5;
-    const gear = Math.min(4, Math.floor(v));
-    const rev = 0.75 + (v - gear) * 0.75 + gear * 0.1 + (grounded ? 0 : 0.35 * throttle);
-    this.engine.a.frequency.setTargetAtTime(base * rev, t, 0.05);
-    this.engine.b.frequency.setTargetAtTime(base * rev * 0.502, t, 0.05);
-    this.engine.filter.frequency.setTargetAtTime(260 + rev * 420 + throttle * 700, t, 0.06);
-    this.engine.gain.gain.setTargetAtTime(on ? 0.09 + throttle * 0.09 : 0, t, 0.08);
-    this.ground.filter.frequency.setTargetAtTime(wet ? 1500 : 420, t, 0.1);
-    this.ground.gain.gain.setTargetAtTime(on && grounded ? Math.min(0.25, Math.abs(speed) * (wet ? 0.018 : 0.006)) : 0, t, 0.08);
+    for (const k of Object.keys(ENGINES) as VehicleKind[]) if (k !== d?.kind) this.loop(`engine-${k}`, 0, 1);
+    const speed = Math.abs(d?.speed ?? 0);
+    const fast = Math.min(1, speed / 34);
+    if (d) {
+      const e = ENGINES[d.kind];
+      // Five gears, so that the note climbs and drops. The wheels spin freely in the air.
+      const v = speed / 7.5;
+      const gear = Math.min(4, Math.floor(v));
+      const pull = d.grounded ? 0.12 + (v - gear) * 0.55 + gear * 0.075 : 0.55 + d.throttle * 0.45;
+      const want = Math.min(1, speed < 1 ? d.throttle * 0.7 : pull * (0.65 + d.throttle * 0.35));
+      this.rev += (want - this.rev) * Math.min(1, dt * (want > this.rev ? 9 : 6));
+      this.loop(`engine-${d.kind}`, e.vol * (0.55 + d.throttle * 0.45), e.idle + (e.full - e.idle) * this.rev, 900 + this.rev * 3000 + d.throttle * 5000);
+    }
+    const on = d?.grounded ? d.surface : null;
+    // Water has no recording of its own while driving. Mud that is played faster is close to it.
+    const wet = on === 'mud' || on === 'water';
+    this.loop('ground-dirt', on === 'dirt' ? fast * 0.55 : 0, 0.75 + fast * 0.6);
+    this.loop('ground-mud', wet ? Math.min(1, speed / 9) * 0.7 : 0, on === 'water' ? 1.7 : 1 + fast * 0.5);
+    this.loop('ground-snow', on === 'snow' ? Math.min(1, speed / 14) * 0.6 : 0, 0.85 + fast * 0.6);
+    this.loop('ground-ice', on === 'ice' ? Math.min(1, speed / 14) * 0.45 : 0, 0.8 + fast * 0.5);
+    const skid = d?.grounded && !wet && on !== 'ice' ? Math.min(1, Math.max(d.sliding, d.speed > 4 ? d.brake : 0) * (speed / 12)) : 0;
+    this.loop('skid', skid > 0.15 ? skid * 0.4 : 0, 0.85 + fast * 0.3, 20000, 0.05);
+    this.loop('wind', d ? (d.grounded ? fast ** 3 * 0.12 : 0.1 + fast * 0.4) : 0, 0.9 + fast * 0.5, 20000, 0.18);
   }
 
-  private hiss(freq: number, q: number, vol: number, len: number, type: BiquadFilterType): void {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    const s = this.ctx.createBufferSource();
-    s.buffer = this.noise;
-    const f = this.ctx.createBiquadFilter();
-    f.type = type;
-    f.frequency.value = freq;
-    f.Q.value = q;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + len);
-    s.connect(f).connect(g).connect(this.master);
-    s.start(t, Math.random());
-    s.stop(t + len);
+  /** Plays a sound once, and never the same version twice in a row. */
+  private shot(s: Shot, vol: number, rate = 0.93 + Math.random() * 0.14): void {
+    const { ctx } = this;
+    if (!ctx || vol < 0.02 || this.playing > 18) return;
+    const known = versions(s).filter((v) => this.ready.has(v));
+    const fresh = known.filter((v) => v !== this.lastOf.get(s));
+    const list = fresh.length ? fresh : known;
+    const name = list[Math.floor(Math.random() * list.length)];
+    if (!name) return;
+    this.lastOf.set(s, name);
+    const src = ctx.createBufferSource();
+    src.buffer = this.ready.get(name)!;
+    src.playbackRate.value = rate;
+    const g = ctx.createGain();
+    g.gain.value = Math.min(1, vol);
+    src.connect(g).connect(this.master);
+    this.playing++;
+    src.onended = () => this.playing--;
+    src.start();
   }
 
-  tone(freq: number, len: number, vol = 0.25, to = freq, type: OscillatorType = 'square'): void {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    const o = this.ctx.createOscillator();
-    o.type = type;
-    o.frequency.setValueAtTime(freq, t);
-    o.frequency.exponentialRampToValueAtTime(to, t + len);
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + len);
-    o.connect(g).connect(this.master);
-    o.start(t);
-    o.stop(t + len);
+  private lastCrash = 0;
+  private lastKnock = 0;
+  /** `force` is the sudden change of speed in metres per second, and `near` runs from 0 far away to 1 here. */
+  crash(force: number, near: number): void {
+    const now = performance.now();
+    if (force < 6.5) {
+      // Vehicles rub against each other all the time, so only the clear knocks count, and not too many of them.
+      const vol = near * (force / 6.5) * 0.5;
+      if (vol < 0.12 || now - this.lastKnock < 450) return;
+      this.lastKnock = now;
+      return this.shot('knock', vol);
+    }
+    // A pile-up is a string of hits. A few big crashes say enough, and the rest are knocks.
+    if (now - this.lastCrash < 600) return;
+    this.lastCrash = now;
+    this.shot('crash', near * Math.min(1, 0.35 + force / 22) * 0.85);
   }
 
-  crash(vol: number): void {
-    this.hiss(320, 0.8, vol, 0.4, 'lowpass');
-    this.hiss(2400, 4, vol * 0.3, 0.16, 'bandpass');
-    this.tone(95, 0.22, vol * 0.5, 38, 'sine');
+  /** The wheels meet the ground again after a jump. */
+  land(force: number, near: number): void {
+    if (near * force < 2) return;
+    this.shot('thump', near * Math.min(1, force / 11), 0.62 + Math.random() * 0.1);
+    if (force > 7) this.shot('knock', near * 0.3, 0.7);
   }
 
-  splash(vol: number): void {
-    this.hiss(1300, 0.6, vol, 0.9, 'bandpass');
+  fence(near: number): void {
+    this.shot('fence', near * 0.7);
   }
 
-  /** A rising rush for a boost strip. */
-  whoosh(vol: number): void {
-    this.hiss(900, 0.7, vol, 1.1, 'bandpass');
-    this.tone(150, 0.7, vol * 0.45, 620, 'sawtooth');
+  private lastSplash = 0;
+  splash(near: number): void {
+    // A whole pack goes through the river together.
+    const now = performance.now();
+    if (near < 0.15 || now - this.lastSplash < 350) return;
+    this.lastSplash = now;
+    this.shot('splash', near * 0.7);
   }
 
-  /** A falling whistle for a rider who has left the bike. */
-  wheee(vol: number): void {
-    this.tone(980, 1.1, vol, 260, 'sine');
+  boost(near: number): void {
+    this.shot('boost', near * 0.6);
+  }
+
+  /** A rider has left the bike. */
+  yell(near: number): void {
+    this.shot('yell', near * 0.9, 0.95 + Math.random() * 0.16);
+  }
+
+  /** The rider has met the ground. */
+  thump(near: number): void {
+    this.shot('thump', near * 0.9, 1);
+  }
+
+  beep(vol = 0.5): void {
+    this.shot('beep', vol, 1);
+  }
+
+  go(): void {
+    this.shot('go', 0.6, 1);
   }
 }

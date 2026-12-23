@@ -20,7 +20,7 @@ const track = new Track();
 const rooms = new Map<string, Room>();
 
 // The game itself is a few plain files.
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
 const packed = new Map<string, Buffer>();
 const web = createServer(async (req, res) => {
   try {
