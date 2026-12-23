@@ -23,15 +23,26 @@
       <div id="big"></div>
     </section>
     <section id="pad">
-      <div class="stick"><div class="ring"><div class="knob"></div></div></div>
-      <button class="drift" data-hold="drift" aria-label="Handbrake">⤳</button>
-      <button class="stop" data-hold="stop" aria-label="Brake">▼</button>
-      <button class="go" data-hold="go" aria-label="Go">▲</button>
       <button class="reset" data-reset aria-label="Back to the road">↺</button>
+      <div class="pedal brake" data-pedal="stop"></div>
+      <div class="pedal gas" data-pedal="go"></div>
+      <svg class="wheel" viewBox="-100 -100 200 200" aria-hidden="true">
+        <g>
+          <path class="spoke" d="M-84-10C-50-16-34-22-24-22H24C34-22 50-16 84-10L82 16C54 10 38 14 27 27L15 84H-15L-27 27C-38 14-54 10-82 16Z" />
+          <circle class="rim" r="84" />
+          <path class="grip" d="M-79-29A84 84 0 0 0-73 42M79-29A84 84 0 0 1 73 42" />
+          <path class="mark" d="M-9-83A84 84 0 0 1 9-83" />
+          <circle class="hub" r="19" />
+        </g>
+      </svg>
     </section>
     <section id="results">
       <ol></ol>
       <button id="again">Race again</button>
+    </section>
+    <section id="turn">
+      <svg viewBox="-60 -60 120 120" aria-hidden="true"><rect x="-26" y="-48" width="52" height="96" rx="9" /><path d="M-7 39H7" /></svg>
+      <p>Turn your phone sideways</p>
     </section>
     <button id="mute" aria-label="Sound">♪</button>
     <script type="module" src="/src/main.ts"></script>

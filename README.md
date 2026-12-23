@@ -16,9 +16,9 @@ npm run dev      # then open the address that it prints
 
 | | Keyboard | Gamepad | Phone |
 | --- | --- | --- | --- |
-| Go and brake | Up and Down, or W and S | Triggers | Buttons on the right |
-| Steer | Left and Right, or A and D | Left stick | Slide your left thumb |
-| Handbrake | Space | A | ⤳ |
+| Go and brake | Up and Down, or W and S | Triggers | Pedals on the left |
+| Steer | Left and Right, or A and D | Left stick | Press anywhere else and swipe left or right |
+| Handbrake | Space | A | |
 | Back to the road | R | Y | ↺ |
 
 ## How it is built

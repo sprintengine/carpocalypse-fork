@@ -106,6 +106,7 @@ function mode(m: 'menu' | 'race' | 'results'): void {
   document.body.classList.add(m);
   current = m;
   if (m === 'results') resultsAt = performance.now();
+  input.release();
 }
 
 // The menu is four vehicles parked on the start line. Tapping one starts a race in it.
@@ -146,9 +147,17 @@ const camPos = new THREE.Vector3();
 const look = new THREE.Vector3();
 const focus = new THREE.Vector3();
 
+/** Phones that allow it are held sideways. The others show a message until they are turned. */
+function sideways(): void {
+  const turn = screen.orientation as ScreenOrientation & { lock?: (way: string) => Promise<void> };
+  void document.documentElement.requestFullscreen?.().then(() => turn.lock?.('landscape')).catch(() => {});
+}
+// Tapping the message turns the page on a phone that has its rotation locked.
+$('#turn').addEventListener('click', sideways);
+
 function startRace(kind: VehicleKind): void {
   sound.start();
-  if (phone) void document.documentElement.requestFullscreen?.().catch(() => {});
+  if (phone) sideways();
   if (actors) scene.remove(actors.group);
   race?.dispose();
   scenery.restore();
@@ -389,7 +398,9 @@ function frame(now: number): void {
   clockT += dt;
 
   if (race && actors) {
-    acc += dt;
+    // The race waits while a phone is upright.
+    const upright = phone && innerWidth < innerHeight;
+    if (!upright) acc += dt;
     const me = race.racers[0];
     input.read(dt, me.controls);
     if (autopilot) me.bot = true;
@@ -403,7 +414,7 @@ function frame(now: number): void {
     race.events = [];
     trail(dt);
     hud();
-    sound.drive(me.vehicle.kind, me.vehicle.speed, race.time < 0 ? input.throttle : me.controls.throttle, me.vehicle.grounded > 0, me.vehicle.inWater, current === 'race' && !me.ragdoll);
+    sound.drive(me.vehicle.kind, me.vehicle.speed, race.time < 0 ? input.throttle : me.controls.throttle, me.vehicle.grounded > 0, me.vehicle.inWater, current === 'race' && !me.ragdoll && !upright);
     if (me.finishedAt !== null) {
       finishAt ||= race.time;
       if (race.time - finishAt > 4) {

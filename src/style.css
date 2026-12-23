@@ -23,15 +23,28 @@ h1 { position: absolute; top: max(4vh, env(safe-area-inset-top)); left: 0; right
 #mute { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 44px; height: 44px; font-size: 26px; text-shadow: 0 2px 0 rgb(60 20 5 / .5); }
 #mute.off { opacity: .4; text-decoration: line-through; }
 .loading #mute { display: none; }
-#pad .stick { position: absolute; left: 0; top: 34%; bottom: 0; width: 46%; pointer-events: auto; touch-action: none; }
-#pad .ring { position: absolute; left: max(30px, env(safe-area-inset-left)); bottom: max(34px, env(safe-area-inset-bottom)); width: 156px; height: 72px; border-radius: 40px; background: rgb(255 255 255 / .22); }
-#pad .knob { position: absolute; left: 46px; top: 4px; width: 64px; height: 64px; border-radius: 50%; background: rgb(255 255 255 / .75); }
-#pad button { position: absolute; border-radius: 50%; background: rgb(255 255 255 / .28); pointer-events: auto; font-style: normal; font-size: 26px; touch-action: none; }
-#pad button.on { background: rgb(255 210 31 / .85); }
-#pad .go { right: max(24px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); width: 100px; height: 100px; font-size: 36px; }
-#pad .stop { right: calc(max(24px, env(safe-area-inset-right)) + 114px); bottom: max(24px, env(safe-area-inset-bottom)); width: 74px; height: 74px; }
-#pad .drift { right: calc(max(24px, env(safe-area-inset-right)) + 66px); bottom: calc(max(28px, env(safe-area-inset-bottom)) + 108px); width: 66px; height: 66px; }
-#pad .reset { right: max(18px, env(safe-area-inset-right)); bottom: calc(max(28px, env(safe-area-inset-bottom)) + 126px); width: 48px; height: 48px; font-size: 22px; }
+#pad { pointer-events: auto; touch-action: none; }
+#pad .pedal { position: absolute; border-radius: 16px; pointer-events: none; transform-origin: 50% 100%; transition: opacity .15s, transform .08s;
+  background: repeating-linear-gradient(0deg, rgb(20 16 14 / .62) 0 9px, transparent 9px 21px) 50% 50% / 62% 74% no-repeat, linear-gradient(170deg, #f5f1ea, #a9a39b);
+  border: 3px solid rgb(40 26 18 / .75); box-shadow: 0 5px 0 rgb(40 20 8 / .5), 0 8px 20px rgb(40 20 8 / .3); opacity: .82; }
+#pad .gas { left: calc(max(20px, env(safe-area-inset-left)) + 84px); bottom: max(20px, env(safe-area-inset-bottom)); width: 88px; height: min(40vh, 158px); }
+#pad .brake { left: max(20px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); width: 70px; height: min(23vh, 90px); }
+#pad .pedal.on { opacity: .34; transform: perspective(300px) rotateX(24deg) scaleY(.94); }
+#pad .gas.on { border-color: #ffd21f; }
+#pad .brake.on { border-color: #ff4a26; }
+#pad .wheel { position: absolute; right: max(26px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: min(46vh, 190px); height: min(46vh, 190px); overflow: visible; pointer-events: none; opacity: .85; transition: opacity .25s; filter: drop-shadow(0 5px 8px rgb(40 20 8 / .45)); }
+#pad.steering .wheel { opacity: .2; }
+.wheel .rim { fill: none; stroke: #2a2629; stroke-width: 21; }
+.wheel .grip { fill: none; stroke: #ff7a12; stroke-width: 21; }
+.wheel .mark { fill: none; stroke: #ffd21f; stroke-width: 21; }
+.wheel .spoke { fill: #c9c4bc; stroke: #2a2629; stroke-width: 3; }
+.wheel .hub { fill: #ff7a12; stroke: #2a2629; stroke-width: 6; }
+#pad .reset { position: absolute; top: max(12px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 0px); margin-top: 46px; width: 44px; height: 44px; font-size: 26px; font-style: normal; text-shadow: 0 2px 0 rgb(60 20 5 / .5); pointer-events: auto; }
+#turn { z-index: 5; background: #e2622a; text-align: center; text-transform: uppercase; font-size: 28px; }
+#turn svg { position: absolute; left: 50%; top: 42%; width: 190px; margin: -95px; fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; animation: turn 2.4s ease-in-out infinite; }
+#turn p { position: absolute; top: calc(42% + 110px); left: 0; right: 0; }
+@keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) { .touch #turn { display: block; pointer-events: auto; } }
 #results { background: linear-gradient(90deg, rgb(70 24 6 / .72), rgb(70 24 6 / 0) 75%); pointer-events: auto; }
 #results ol { position: absolute; top: 5vh; bottom: 5vh; left: max(5vw, env(safe-area-inset-left)); width: min(420px, 60vw); padding: 0; list-style: none; display: grid; grid-template-rows: repeat(20, 1fr); font-size: clamp(12px, 2.9vh, 24px); }
 @media (orientation: portrait) { #results ol { bottom: calc(8vh + 92px); } }
