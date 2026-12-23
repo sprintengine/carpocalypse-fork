@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { buildCliffs, underCliff } from './cliffs';
 import { fbm, rng, smoothstep } from './noise';
 import { Track, WATER_Y, WORLD } from './track';
 
@@ -42,6 +43,7 @@ export function rockPoints(variant: number): Float32Array {
 export function buildProps(track: Track): Prop[] {
   const r = rng(77);
   const out: Prop[] = [];
+  const cliffs = buildCliffs(track);
   const roads = [track.main, ...track.branches].flatMap((b) => b.samples.map((p) => ({ p, gap: !p.solid })));
   const roadDist = (x: number, z: number): number => {
     let d = Infinity;
@@ -65,7 +67,7 @@ export function buildProps(track: Track): Prop[] {
     const edge = roadDist(x, z);
     const pick = r();
     const size = r();
-    if (edge < 3.5 || slope(x, z) > 0.62) continue;
+    if (edge < 3.5 || slope(x, z) > 0.62 || cliffs.some((c) => underCliff(c, x, z, 1))) continue;
     if (y < WATER_Y + 0.4) {
       if (pick < 0.12 && edge > 6) add('rock', x, z, 0.8 + size * 1.3, 0.3);
       continue;

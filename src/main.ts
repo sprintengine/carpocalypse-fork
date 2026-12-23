@@ -7,8 +7,10 @@ import { Sound } from './audio';
 import { Input } from './input';
 import { Actors } from './render/actors';
 import { Particles } from './render/fx';
-import { buildClutter, buildDressing, buildGround, buildScenery, buildSky, buildWater, HAZE, SUN_DIR } from './render/land';
+import { buildClutter, buildDressing, buildGround, buildScenery, buildCliffScenery, buildSky, buildWater } from './render/land';
 import { buildSeatedRider, buildVehicle, livery } from './render/models';
+import { HAZE, Shade, SUN_DIR } from './render/rock';
+import { buildCliffs } from './sim/cliffs';
 import { buildProps } from './sim/props';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { Track, WATER_Y } from './sim/track';
@@ -32,14 +34,14 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(HAZE, 160, 1250);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 2600);
-const sun = new THREE.DirectionalLight('#ffe9c4', 3.5);
+const sun = new THREE.DirectionalLight('#ffd9a0', 4.3);
 sun.castShadow = true;
 sun.shadow.mapSize.setScalar(phone ? 1024 : 2048);
 const span = phone ? 42 : 62;
 Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 10, far: 330 });
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.06;
-scene.add(sun, sun.target, new THREE.HemisphereLight('#a9d8ff', '#d8804a', 1.25));
+scene.add(sun, sun.target, new THREE.HemisphereLight('#a4cdff', '#d9793f', 1.15));
 
 // Glow is left out on phones, because it costs too much there.
 let composer: EffectComposer | null = null;
@@ -77,13 +79,15 @@ const track = new Track();
 const sky = buildSky();
 const water = buildWater(track);
 const props = buildProps(track);
-const scenery = buildScenery(props, phone);
+const cliffs = buildCliffs(track);
+const shade = new Shade(track, cliffs);
+const scenery = buildScenery(props, shade, phone);
 const dressing = buildDressing(track);
 const clutter = buildClutter(track, phone ? 5000 : 14000, phone ? 60 : 170);
 const fx = new Particles(phone ? 500 : 1400);
-const ground = buildGround(track);
+const ground = buildGround(track, shade);
 if (phone) for (const m of ground.children) m.castShadow = false;
-scene.add(sky, ground, water.mesh, scenery.group, dressing.group, clutter.group, fx.mesh);
+scene.add(sky, ground, buildCliffScenery(cliffs, shade, phone), water.mesh, scenery.group, dressing.group, clutter.group, fx.mesh);
 const pmrem = new THREE.PMREMGenerator(renderer);
 {
   const env = new THREE.Scene();
@@ -433,7 +437,7 @@ if (import.meta.env.DEV) {
   // Lets a test drive the game from outside.
   Object.assign(window, {
     game: {
-      startRace, get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene,
+      startRace, cliffs, get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene,
       auto: (on: boolean) => (autopilot = on),
     },
   });

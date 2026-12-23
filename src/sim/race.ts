@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { clamp, lerp, rng } from './noise';
+import { addCliffColliders, buildCliffs } from './cliffs';
 import { addLandmarkColliders, addPropColliders, buildProps, type Prop } from './props';
 import { Ragdoll } from './ragdoll';
 import { GRID, Track, WATER_Y, WORLD, type Route, type Sample } from './track';
@@ -82,6 +83,7 @@ export class Race {
     this.props = buildProps(track);
     addPropColliders(RAPIER, this.world, this.props, G_WORLD);
     addLandmarkColliders(RAPIER, this.world, track, G_WORLD);
+    addCliffColliders(RAPIER, this.world, buildCliffs(track), G_WORLD);
     this.fences = this.props.flatMap((p, i) => (p.kind === 'fence' ? [i] : []));
 
     // People start in the middle of the grid, so there is somebody to chase and somebody behind.
