@@ -26,6 +26,7 @@ export class Link {
   private delay = 60;
   private sentAt = 0;
   private newsAt = 0;
+  private tickedAt = 0;
 
   constructor(private kind: VehicleKind) {}
 
@@ -162,8 +163,9 @@ export class Link {
         r.remote = true;
         r.progress = s.progress;
         race.follow(r, s.moving, Math.min(0.25, this.delay / 1000));
-      } else if (n.spell !== this.spell) {
-        // The server drove for a while, so carry on from where it got to.
+      } else if (n.spell !== this.spell && now - this.tickedAt < 500) {
+        // The server drove for a while, so carry on from where it got to. A hidden page waits until it is seen
+        // again, because the server keeps driving until then.
         this.spell = n.spell;
         r.progress = s.progress;
         // The place on the lap has to match, or the way there would be counted as well.
@@ -179,6 +181,7 @@ export class Link {
     const { race } = this;
     if (!race) return;
     const now = performance.now();
+    this.tickedAt = now;
     if (now - this.newsAt > SILENCE) this.bots(race);
     if (now - this.sentAt < SEND_EVERY || this.ws?.readyState !== WebSocket.OPEN) return;
     this.sentAt = now;

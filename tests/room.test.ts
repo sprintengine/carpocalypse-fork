@@ -119,6 +119,26 @@ test('people can leave, come back, and race again', () => {
   room.close();
 });
 
+test('a race waits for somebody whose connection was lost', () => {
+  const { room, people: [a, b], run } = meet(['jeep', 'truck']);
+  room.hear(a.token, { t: 'go' });
+  run(1);
+  room.hear(b.token, { t: 'back' });
+  room.lost(a.token, a.send);
+  run(5);
+  a.told.length = 0;
+  expect(room.join(a.send, 'jeep', a.token, () => 'new')).toBe(a.token);
+  expect(a.told.map((m) => m.t)).toEqual(['room', 'start']);
+  // If they stay away for longer, the others can race again, and they hear that theirs is over.
+  room.lost(a.token, a.send);
+  run(21);
+  expect(b.told.at(-1)).toMatchObject({ t: 'room', racing: false });
+  a.told.length = 0;
+  room.join(a.send, 'jeep', a.token, () => 'new');
+  expect(a.told.map((m) => m.t)).toEqual(['room', 'end']);
+  room.close();
+});
+
 test('twenty people can race with no bots, and nobody else fits', () => {
   const { room, people, run } = meet(Array(20).fill('jeep') as 'jeep'[]);
   expect(room.join(() => {}, 'jeep', undefined, () => 'x')).toBeNull();

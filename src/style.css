@@ -80,3 +80,7 @@ h1 { position: absolute; top: max(4vh, env(safe-area-inset-top)); left: 0; right
   .friends #go { right: max(16px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); min-width: 118px; min-height: 52px; }
   #note { left: auto; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(2.5vh, env(safe-area-inset-bottom)) + 104px); max-width: 160px; text-align: right; }
 }
+@media (orientation: portrait) {
+  .friends #code { font-size: 17vw; }
+  .friends #room { top: calc(max(4vh, env(safe-area-inset-top)) + 21vw); }
+}

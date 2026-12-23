@@ -208,7 +208,7 @@ $<HTMLInputElement>('#join').addEventListener('input', (e) => {
   const box = e.target as HTMLInputElement;
   const code = box.value.toUpperCase().replace(/[^A-Z]/g, '');
   box.value = code;
-  if (code.length < 4) return;
+  if (code.length < 6) return;
   box.value = '';
   box.blur();
   meet(code);

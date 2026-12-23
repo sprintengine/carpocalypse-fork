@@ -53,7 +53,7 @@ const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 function newRoom(): Room | null {
   if (rooms.size >= ROOMS) return null;
   let code: string;
-  do code = Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
+  do code = Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
   while (rooms.has(code));
   const room = new Room(code, track, () => performance.now());
   rooms.set(code, room);
@@ -70,7 +70,11 @@ sockets.on('connection', (ws) => {
     if (ws.readyState !== ws.OPEN || (typeof data !== 'string' && ws.bufferedAmount > 8000)) return;
     ws.send(data);
   };
-  const no = (why: 'gone' | 'full'): void => send(JSON.stringify({ t: 'no', why } satisfies Tell));
+  // Each try at a code needs a connection of its own, which makes guessing slow.
+  const no = (why: 'gone' | 'full'): void => {
+    send(JSON.stringify({ t: 'no', why } satisfies Tell));
+    ws.close();
+  };
   ws.on('pong', () => (alive = true));
   const beat = setInterval(() => {
     if (!alive) return ws.terminate();
@@ -95,8 +99,8 @@ sockets.on('connection', (ws) => {
     }
     if (!ask || typeof ask !== 'object') return;
     if (ask.t === 'join') {
-      if (room || !isKind(ask.kind)) return;
-      const to = ask.code ? rooms.get(String(ask.code).toUpperCase()) : newRoom();
+      if (room || ws.readyState !== ws.OPEN || !isKind(ask.kind) || (ask.code && typeof ask.code !== 'string')) return;
+      const to = ask.code ? rooms.get(ask.code.toUpperCase()) : newRoom();
       if (!to) return no(ask.code ? 'gone' : 'full');
       const mine = to.join(send, ask.kind, ask.token, () => randomBytes(12).toString('hex'));
       if (!mine) return no('full');

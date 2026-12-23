@@ -22,6 +22,8 @@ interface Player {
 
 /** How long the server waits before it drives for somebody who has gone quiet. */
 const QUIET = 1000;
+/** How long the race waits for somebody whose connection was lost. */
+const GRACE = 20_000;
 const NEWS_EVERY = 3;
 
 /**
@@ -70,6 +72,9 @@ export class Room {
     if (this.race && p.id >= 0) {
       this.takeWheel(p);
       this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, you: p.id });
+    } else {
+      // A race that they still have on their screen may have ended while they were away.
+      this.tell(p, { t: 'end' });
     }
     return p.token;
   }
@@ -176,7 +181,7 @@ export class Room {
     for (const p of this.players) if (p.id >= 0 && race.racers[p.id].remote && now - p.heardAt > QUIET) this.takeWheel(p);
 
     // The room is free for the next race soon after the last person finishes, or a while after the first one does.
-    const here = this.players.filter((p) => p.send && p.id >= 0);
+    const here = this.players.filter((p) => p.id >= 0 && (p.send || now - p.lostAt < GRACE));
     const done = here.filter((p) => race.racers[p.id].finishedAt !== null);
     if (!here.length && this.players.some((p) => p.send)) this.overAt = now;
     else if (done.length) this.overAt = Math.min(this.overAt, now + (done.length === here.length ? 15_000 : 120_000));
@@ -195,7 +200,6 @@ export class Room {
       p.id = -1;
     }
     this.close();
-    this.drop((p) => !p.send);
     this.tellRoom();
   }
 
