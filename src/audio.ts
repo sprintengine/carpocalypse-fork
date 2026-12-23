@@ -203,9 +203,11 @@ export class Sound {
       return this.shot('knock', vol);
     }
     // A pile-up is a string of hits. A few big crashes say enough, and the rest are knocks.
-    if (now - this.lastCrash < 600) return;
+    // One that is too far away to hear does not count.
+    const vol = near * Math.min(1, 0.35 + force / 22) * 0.85;
+    if (vol < 0.02 || now - this.lastCrash < 600) return;
     this.lastCrash = now;
-    this.shot('crash', near * Math.min(1, 0.35 + force / 22) * 0.85);
+    this.shot('crash', vol);
   }
 
   /** The wheels meet the ground again after a jump. */
