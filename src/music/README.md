@@ -13,6 +13,7 @@ Made with Suno by the owner of the game.
 | glitch-avalanche-2 | | 135 BPM | The snow park map |
 | frantic-descent | | Speeds up from about 98 to 105 BPM, or twice that | The snow park map |
 | frantic-descent-two | | Speeds up from about 140 to 154 BPM | The snow park map |
+| digital-necrosis | Death metal | Speeds up from about 144 to 155 BPM | Races on the hell maps, which are still being planned |
 
 ## Adding a track
 

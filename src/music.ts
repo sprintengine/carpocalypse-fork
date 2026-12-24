@@ -14,6 +14,7 @@ const TRACKS = {
   // These two speed up all the way, so they go round only from the end to the start.
   'frantic-descent': { from: 0.3, to: 145.26 },
   'frantic-descent-two': { from: 0.3, to: 143.7 },
+  'digital-necrosis': { from: 0.3, to: 183.26 },
 } satisfies Record<string, { from: number; to: number }>;
 export type Track = keyof typeof TRACKS;
 
@@ -25,6 +26,8 @@ export const RACES = {
   canyon: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs'],
   /** For the snow park, which is still being built. */
   snow: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2', 'frantic-descent-two'],
+  /** For the hell maps, which are still being planned. */
+  hell: ['digital-necrosis'],
 } satisfies Record<string, Track[]>;
 
 export type Scene = Screen | 'race' | 'results';
