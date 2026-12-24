@@ -38,7 +38,7 @@ export class PadMenu {
     const yes = hit(BUTTON.A, BUTTON.MENU);
     const no = hit(BUTTON.B);
     const open = pad.on && document.body.classList.contains('settings');
-    if (!open || !this.panel) this.mark(open ? $('#settings [aria-pressed="true"]') ?? $('#settings button') : null);
+    if (!open || !this.panel?.getClientRects().length) this.mark(open ? $('#settings input') : null);
     if (!pad.on) {
       // Somebody has gone over to the keyboard.
       this.plate.box.readOnly = false;
@@ -49,11 +49,16 @@ export class PadMenu {
     if (hit(BUTTON.VIEW)) $('#mute').click();
     if (this.plate.open) this.sign(yes, pad.step.x > 0, no || pad.step.x < 0);
     else if (open) {
-      if (no) $('#close').click();
-      else if (hit(BUTTON.A)) this.panel?.click();
+      const slider = this.panel instanceof HTMLInputElement ? this.panel : null;
+      if (no || hit(BUTTON.MENU)) $('#close').click();
+      else if (hit(BUTTON.A)) this.panel?.id === 'who' ? this.plate.show(true) : this.panel?.click();
+      else if (slider && pad.step.x) {
+        slider.valueAsNumber += pad.step.x * 5;
+        slider.dispatchEvent(new Event('input'));
+      }
       else if (pad.step.x || pad.step.y) this.mark(this.beside(pad.step.x, pad.step.y));
     } else if (hit(BUTTON.Y) && where === 'room') this.plate.show(true);
-    else if (hit(BUTTON.Y) && where === 'home') document.querySelector<HTMLElement>('#gear')?.click();
+    else if (where === 'race' ? hit(BUTTON.MENU) : hit(BUTTON.Y) && (where === 'home' || where === 'results')) $('#gear').click();
     else if (where === 'home') {
       if (this.code.length) this.spell(hit(BUTTON.A) || pad.step.x > 0, no || pad.step.x < 0);
       else if (yes) this.open();
@@ -80,9 +85,10 @@ export class PadMenu {
     this.panel?.classList.remove('at');
     this.panel = b;
     b?.classList.add('at');
+    b?.scrollIntoView({ block: 'nearest' });
   }
 
-  /** The nearest button of the settings in a direction, or the same one again at the edge. */
+  /** The nearest button or slider of the settings in a direction, or the same one again at the edge. */
   private beside(x: number, y: number): HTMLElement | null {
     const middle = (b: HTMLElement): [number, number] => {
       const r = b.getBoundingClientRect();
@@ -92,13 +98,14 @@ export class PadMenu {
     const [x0, y0] = middle(this.panel);
     let best = this.panel;
     let near = Infinity;
-    for (const b of document.querySelectorAll<HTMLElement>('#settings button')) {
+    for (const b of document.querySelectorAll<HTMLElement>('#settings button, #settings input')) {
       const [dx, dy] = middle(b).map((v, i) => v - [x0, y0][i]);
       const on = dx * x + dy * y;
       const off = Math.abs(dx * y) + Math.abs(dy * x);
-      // Going sideways stays in the row.
-      if (!b.offsetParent || on < 4 || (x && off > 12) || on * 3 + off >= near) continue;
-      [best, near] = [b, on * 3 + off];
+      // Going sideways stays in the row, and at the end of it goes over to the other column.
+      const far = x ? on + off * 3 : on * 3 + off;
+      if (!b.offsetParent || on < 4 || far >= near) continue;
+      [best, near] = [b, far];
     }
     return best;
   }

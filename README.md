@@ -7,7 +7,8 @@ Race alone against bots, or press Race friends and share the code. Up to twenty 
 the rest of the grid. Everybody can give themselves a name, which only their own device remembers. Damage and bombs come next.
 
 Blue strips on the road give a short burst of speed. Two of them lead to a jump. You also earn a boost of your own by
-driving boldly: with long jumps, long slides, close passes and by ramming people. You choose when to use it. The first
+driving boldly: with long jumps, long slides, close passes and by ramming people. You choose when to use it, and a
+ram with the boost on hits twice as hard. Bots do that too, and they go for people first. The first
 three end up on a podium, beside awards for things like the longest jump.
 
 ## Play
@@ -39,6 +40,10 @@ beside `npm start`.
 | Your own boost, while held | Shift | RB | The blue pedal above the gas |
 | Look behind, while held | C | B | The round button above the wheel |
 | Back to the road | R | Y | ↺ |
+| Settings | Escape | Menu, or Y outside a race | The button beside ♪ |
+
+The settings hold your name, the volume of the music and of everything else, the graphics, and the keys and buttons for
+everything in this table except the settings themselves. A race alone waits while they are open. A race with friends goes on.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
 D-pad moves around, A says yes and B goes back. LB and RB change the map, X changes your vehicle in a room, and View turns
@@ -57,6 +62,8 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   that paint, metal and puddles mirror, and `mirror.ts` draws the mirror image in a river. Phones get smaller textures and
   no mirror image, and a computer that cannot keep up drops the mirror image first.
 - `src/music/` holds the music, and `src/music.ts` says which track plays on which screen and map.
+- `src/settings.ts` is the settings page. `src/bindings.ts` says which key and button does what, and `src/volume.ts` how loud
+  things are. Only the player's own device keeps all of this.
 - `src/net/` connects friends. The server runs the whole race with the bots and decides the places. Each person's device
   drives their own vehicle, so steering has no delay, and every screen simulates the others between messages.
 - `server/` is the Node program that serves the page and holds the rooms. `door.ts` is what the internet can reach, with its limits.

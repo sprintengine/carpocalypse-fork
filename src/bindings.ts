@@ -1,0 +1,72 @@
+import { BUTTON, type Make } from './pad';
+
+/** Everything that somebody can do in a race, in the order of the settings. */
+export const ACTIONS = ['go', 'brake', 'left', 'right', 'handbrake', 'boost', 'behind', 'reset'] as const;
+export type Action = (typeof ACTIONS)[number];
+type Of<T> = Record<Action, T>;
+/** Every action has one key and one button of its own. */
+export interface Bindings { keys: Of<string>; pad: Of<number> }
+
+export const USUAL: Bindings = {
+  keys: { go: 'KeyW', brake: 'KeyS', left: 'KeyA', right: 'KeyD', handbrake: 'Space', boost: 'Shift', behind: 'KeyC', reset: 'KeyR' },
+  pad: { go: BUTTON.RT, brake: BUTTON.LT, left: BUTTON.LEFT, right: BUTTON.RIGHT, handbrake: BUTTON.A, boost: BUTTON.RB, behind: BUTTON.B, reset: BUTTON.Y },
+};
+/** The arrows drive as well, unless somebody has given one of them to an action. */
+const ARROWS: Partial<Record<string, Action>> = { ArrowUp: 'go', ArrowDown: 'brake', ArrowLeft: 'left', ArrowRight: 'right' };
+
+/** Both Shift keys count as the same one. */
+export const keyOf = (code: string): string => code.replace(/^Shift(Left|Right)$/, 'Shift');
+/** What a key does. */
+export const actionOf = (keys: Of<string>, code: string): Action | undefined =>
+  ACTIONS.find((a) => keys[a] === keyOf(code)) ?? ARROWS[code];
+
+/** Ctrl, Alt and the like are not here, because the browser would take the key that is pressed together with them. */
+const KEYS = /^(Key[A-Z]|Digit\d|Numpad\w+|Arrow(Up|Down|Left|Right)|Shift|Space|Enter|Tab|Backspace|Insert|Delete|Home|End|Page(Up|Down)|Minus|Equal|Bracket(Left|Right)|Backslash|IntlBackslash|Semicolon|Quote|Backquote|Comma|Period|Slash)$/;
+export const isKey = (key: unknown): boolean => typeof key === 'string' && KEYS.test(key);
+/** View turns the sound off and Menu opens the settings, so they are not free. */
+export const isButton = (b: unknown): boolean => Number.isInteger(b) && (b as number) >= 0 && (b as number) <= BUTTON.RIGHT && b !== BUTTON.VIEW && b !== BUTTON.MENU;
+
+/** Gives a key or a button to an action. Whatever had it before gets the old one, so nothing is ever left without. */
+export function bind<T>(all: Of<T>, action: Action, to: T): Of<T> {
+  const other = ACTIONS.find((a) => all[a] === to);
+  return { ...all, ...(other && { [other]: all[action] }), [action]: to };
+}
+
+/** What the browser has kept. A set in which something is broken, or is there twice, counts as if nobody had changed it. */
+export function bindingsFrom(kept: string | null): Bindings {
+  let all: Partial<Record<keyof Bindings, unknown>> | null = null;
+  try {
+    all = JSON.parse(kept ?? 'null');
+  } catch {
+    // Somebody or something has damaged it.
+  }
+  const mend = <T>(set: unknown, usual: Of<T>, good: (v: unknown) => boolean): Of<T> => {
+    const from = (set ?? {}) as Partial<Of<T>>;
+    // An older version of the game may not have known every action.
+    const full = Object.fromEntries(ACTIONS.map((a) => [a, from[a] ?? usual[a]])) as Of<T>;
+    const values = Object.values(full);
+    return values.every(good) && new Set(values).size === values.length ? full : { ...usual };
+  };
+  return { keys: mend(all?.keys, USUAL.keys, isKey), pad: mend(all?.pad, USUAL.pad, isButton) };
+}
+
+const SIGNS: Record<string, string> = {
+  ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', PageUp: 'Page up', PageDown: 'Page down', Minus: '-', Equal: '=', BracketLeft: '[',
+  BracketRight: ']', Backslash: '\\', IntlBackslash: '<', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/',
+};
+/** What is printed on a key. `layout` knows the letters of a keyboard that is not an English one, in browsers that tell. */
+export const keyName = (key: string, layout?: ReadonlyMap<string, string>): string =>
+  layout?.get(key)?.toUpperCase() ?? SIGNS[key] ?? key.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
+/** Every key that does something: its own one, and the arrow that does the same. */
+export function keyNames(keys: Of<string>, action: Action, layout?: ReadonlyMap<string, string>): string[] {
+  const arrow = Object.keys(ARROWS).find((k) => k !== keys[action] && actionOf(keys, k) === action);
+  return [keys[action], ...(arrow ? [arrow] : [])].map((k) => keyName(k, layout));
+}
+
+const CROSS = ['↑', '↓', '←', '→'];
+const PRINT: Record<Make, string[]> = {
+  xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', ...CROSS],
+  sony: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', ...CROSS],
+  nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '-', '+', 'LS', 'RS', ...CROSS],
+};
+export const buttonName = (button: number, make: Make): string => PRINT[make][button];

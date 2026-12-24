@@ -11,9 +11,15 @@ export const BURST = {
   least: 0.08,
 };
 /** How much of a full boost each thing earns: per second in the air, per metre of a slide, and at once for the others. */
-const PAY = { air: 0.24, airMost: 0.5, slide: 0.008, pass: 0.15, ram: 0.25 };
+const PAY = { air: 0.12, airMost: 0.3, slide: 0.006, slideMost: 0.25, pass: 0.1, ram: 0.2 };
 /** Shorter ones happen all the time, and they earn nothing. Seconds in the air, and metres of a slide. */
-const LEAST = { air: 0.65, slide: 12 };
+const LEAST = { air: 0.9, slide: 15 };
+/** The wheels slip a little in every bend. It is a slide once the nose points this far away from the way they go, as a sine. */
+const ANGLE = 0.3;
+/** Bots do no tricks, so they get their boost over time: a full one takes this many seconds. */
+const TRICKLE = 45;
+/** Whoever rams somebody with the boost on hits this many times as hard, up to so many metres a second on top. */
+const BLAST = { times: 2, most: 10, lift: 0.25 };
 
 /** What somebody did in the race, for the awards at the end: metres of the longest jump and slide, and how often the rest. */
 export interface Feats {
@@ -68,6 +74,33 @@ export class Style {
     this.race.events.push({ type: 'style', id: r.id, way });
   }
 
+  /**
+   * Runs right after the physics, while everybody still knows how fast they were before a collision. Whoever is rammed by
+   * somebody with the boost on is thrown away twice as hard, and the one who did it hardly slows down.
+   */
+  blast(): void {
+    const { racers } = this.race;
+    for (const r of racers) {
+      const v = r.vehicle;
+      if (!v.lit || v.impact < 1.5) continue;
+      for (const o of racers) {
+        const w = o.vehicle;
+        if (o === r || w.impact < 1.5) continue;
+        const way = sub(w.pos, v.pos);
+        const far = len(way);
+        if (far > v.spec.half.z + w.spec.half.z + 0.8) continue;
+        const dir = mul(way, 1 / far);
+        if (dot(sub(v.expected, w.expected), dir) < 3 || dot(v.expected, dir) < -dot(w.expected, dir)) continue;
+        const now = w.body.linvel();
+        const more = Math.min(BLAST.most, Math.max(0, dot(sub(now, w.expected), dir)) * (BLAST.times - 1));
+        w.body.setLinvel(add(now, add(mul(dir, more), { x: 0, y: more * BLAST.lift, z: 0 })), true);
+        w.impact += more;
+        const mine = v.body.linvel();
+        v.body.setLinvel(add(mine, mul(sub(v.expected, mine), 0.6)), true);
+      }
+    }
+  }
+
   /** Runs after every physics step. */
   step(dt: number): void {
     const { racers, time } = this.race;
@@ -76,6 +109,7 @@ export class Style {
       if (time <= 0 || r.finishedAt !== null) continue;
       const v = r.vehicle;
       const d = this.doing[r.id];
+      if (r.bot && !r.remote) r.fuel = Math.min(1, r.fuel + dt / TRICKLE);
       const well = v.crewed && !r.burn && v.up.y > 0.6;
       if (v.impact > 2.2) d.hitAt = time;
       this.fly(r, d, at[r.id], well);
@@ -101,16 +135,16 @@ export class Style {
   private slide(r: Racer, d: Doing, well: boolean, dt: number): void {
     const v = r.vehicle;
     const pace = len(v.expected);
-    if (well && v.sliding > 0.4 && v.grounded >= 2 && pace > 11) {
+    const askew = pace > 11 ? len(sub(v.expected, mul(v.fwd, dot(v.expected, v.fwd)))) / pace : 0;
+    if (well && v.sliding > 0.4 && v.grounded >= 2 && askew > ANGLE) {
       d.slide += pace * dt;
       d.still = 0;
-      if (!r.remote && d.slide > LEAST.slide) r.fuel = Math.min(1, r.fuel + pace * dt * PAY.slide);
       return;
     }
     if (!d.slide || (well && (d.still += dt) < 0.3)) return;
     const f = this.feats[r.id];
     if (well) f.slide = Math.max(f.slide, d.slide);
-    if (well && d.slide > LEAST.slide) this.pay(r, 'slide', LEAST.slide * PAY.slide);
+    if (well && d.slide > LEAST.slide) this.pay(r, 'slide', Math.min(PAY.slideMost, d.slide * PAY.slide));
     d.slide = 0;
   }
 

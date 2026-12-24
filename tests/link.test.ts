@@ -60,10 +60,14 @@ test('a short break leaves everybody where their own screen shows them', () => {
   net.run(8);
   let old = place(b, 1);
   let most = 0;
+  let off = false;
   b.cut();
   net.run(4, () => {
     const p = place(b, 1);
-    most = Math.max(most, gap(p, old));
+    // Somebody may ram the bike. Its rider then goes back to where they came off, which is a jump, but a fair one.
+    const thrown = !!b.race!.racers[1].ragdoll;
+    if (!off || thrown) most = Math.max(most, gap(p, old));
+    off = thrown;
     old = p;
   });
   expect(b.sockets).toHaveLength(2);

@@ -23,6 +23,10 @@ export class Pad {
   readonly step = { x: 0, y: 0 };
   private readonly was = new Map<number, boolean[]>();
   private raw: Raw | null = null;
+  /** Buttons that were pressed for something else, and that count as up until somebody lets go of them. */
+  private readonly spent = new Set<number>();
+  /** The buttons that steer beside the stick. */
+  cross: { left: number; right: number } = { left: BUTTON.LEFT, right: BUTTON.RIGHT };
   private held = '';
   private next = 0;
 
@@ -34,6 +38,7 @@ export class Pad {
     // Browsers hand out a new object in every frame.
     this.raw = pads.find((p) => p.index === this.raw?.index) ?? null;
     if (!this.raw) this.on = false;
+    for (const b of this.spent) if (!this.raw?.buttons[b]?.pressed) this.spent.delete(b);
     for (const p of pads) {
       const down = p.buttons.map((b) => b.pressed || b.value > 0.5);
       // The stick counts as one more button. It has to move, so a worn one that hangs to a side takes over nothing.
@@ -67,15 +72,27 @@ export class Pad {
     this.held = way;
   }
 
+  /** Whether a gamepad is there, even while the player is on something else. */
+  get here(): boolean {
+    return !!this.raw;
+  }
+
+  /** Uses up what was pressed in this frame, so that it does nothing else, however long it is held. */
+  spend(): void {
+    for (const b of this.hits) this.spent.add(b);
+    this.hits.clear();
+    this.step.x = this.step.y = 0;
+  }
+
   /** How far a button is pressed, from 0 to 1. */
   value(button: number): number {
     const b = this.raw?.buttons[button];
-    return b ? Math.max(b.value, b.pressed ? 1 : 0) : 0;
+    return b && !this.spent.has(button) ? Math.max(b.value, b.pressed ? 1 : 0) : 0;
   }
 
-  /** Where the stick or the cross steers, from -1 on the left to 1 on the right. */
+  /** Where the stick or the buttons steer, from -1 on the left to 1 on the right. */
   get steer(): number {
-    const cross = this.value(BUTTON.RIGHT) - this.value(BUTTON.LEFT);
+    const cross = this.value(this.cross.right) - this.value(this.cross.left);
     if (cross) return cross;
     const x = this.raw?.axes[0] ?? 0;
     return Math.sign(x) * Math.min(1, Math.max(0, Math.abs(x) - REST) / (1 - REST));

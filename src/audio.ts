@@ -1,5 +1,6 @@
 import { Music } from './music';
 import type { VehicleKind } from './sim/vehicle';
+import { gainOf, keptVolume, type Part } from './volume';
 
 const files = import.meta.glob<string>('./sounds/*.mp3', { eager: true, query: '?url', import: 'default' });
 const url = (name: string): string => files[`./sounds/${name}.mp3`];
@@ -40,6 +41,9 @@ export class Sound {
   /** Everything goes through this, and it is closed while the sound is off. */
   private out!: GainNode;
   readonly music = new Music();
+  /** Where the two sliders in the settings stand. */
+  readonly volume: Record<Part, number> = { music: keptVolume('music'), sounds: keptVolume('sounds') };
+  private faders: Record<Part, GainNode> | null = null;
   private readonly raw = new Map<string, Promise<ArrayBuffer | null>>();
   private readonly ready = new Map<string, AudioBuffer>();
   private readonly asked = new Set<string>();
@@ -98,10 +102,25 @@ export class Sound {
     this.master.gain.value = 0.62;
     this.out = ctx.createGain();
     this.out.gain.value = this.muted ? 0 : 1;
-    this.master.connect(limit).connect(this.out).connect(ctx.destination);
+    const fader = (part: Part): GainNode => {
+      const g = ctx.createGain();
+      g.gain.value = gainOf(this.volume[part]);
+      g.connect(this.out);
+      return g;
+    };
+    this.faders = { music: fader('music'), sounds: fader('sounds') };
+    // The limiter also makes everything that goes through it about 5 dB louder, so it comes before the slider.
+    this.master.connect(limit).connect(this.faders.sounds);
+    this.out.connect(ctx.destination);
     // The music goes around the limiter, or every crash would make it dip.
-    this.music.start(this.out);
+    this.music.start(this.faders.music);
     for (const s of Object.keys(SHOTS) as Shot[]) for (const v of versions(s)) this.buffer(v);
+  }
+
+  /** Moves a slider. It is heard at once. */
+  setVolume(part: Part, to: number): void {
+    this.volume[part] = to;
+    if (this.ctx) this.faders![part].gain.setTargetAtTime(gainOf(to), this.ctx.currentTime, 0.02);
   }
 
   mute(on: boolean): void {

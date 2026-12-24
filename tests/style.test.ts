@@ -156,3 +156,55 @@ test('a room gives its awards to people, and only to those who have finished', (
   for (const a of got) expect(a.id).toBeLessThan(2);
   room.close();
 });
+
+test('a ram with the boost on throws the other away about twice as hard', () => {
+  const thrown = (lit: boolean): { other: number; own: number } => {
+    const race = alone(['jeep', 'jeep']);
+    const [a, b] = race.racers;
+    put(a, flat(), 5, 27);
+    put(b, flat() + 6, 5, 12);
+    a.fuel = 1;
+    let [other, own] = [0, Infinity];
+    run(race, 0.05);
+    run(race, 0.6, () => {
+      // Both arrive at the same speed, so that only the hit differs.
+      Object.assign(a.controls, { throttle: 1, boost: lit });
+      other = Math.max(other, b.vehicle.speed - 12);
+      own = Math.min(own, a.vehicle.speed);
+    });
+    race.dispose();
+    return { other, own };
+  };
+  const [soft, hard] = [thrown(false), thrown(true)];
+  expect(hard.other).toBeGreaterThan(soft.other * 1.6);
+  expect(hard.own).toBeGreaterThan(soft.own);
+});
+
+test('the small slips of an ordinary bend earn nothing', () => {
+  const race = alone(['bike']);
+  const [r] = race.racers;
+  put(r, flat(), 0, 28);
+  // Quick taps to both sides, as on a keyboard.
+  let n = 0;
+  const all = run(race, 2, () => Object.assign(r.controls, { throttle: 1, steer: Math.floor(n++ / 12) % 2 ? 1 : -1 }));
+  expect(ways(all, 0)).not.toContain('slide');
+  race.dispose();
+});
+
+test('a bot goes for a person who is just ahead, and uses its boost to get there', () => {
+  const race = new Race(track, ['jeep'], 1, 3, 2);
+  while (race.time < 0.5) race.step();
+  race.events = [];
+  const [me, bot] = race.racers;
+  put(me, flat() + 13, 4, 18);
+  put(bot, flat(), 0, 24);
+  bot.fuel = 1;
+  let lit = false;
+  const all = run(race, 4, () => {
+    me.controls.throttle = 0.5;
+    lit ||= bot.vehicle.lit;
+  });
+  expect(lit).toBe(true);
+  expect(ways(all, 1)).toContain('ram');
+  race.dispose();
+});

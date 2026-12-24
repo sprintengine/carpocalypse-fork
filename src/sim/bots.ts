@@ -1,6 +1,5 @@
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
-import { BURST } from './style';
 import type { Sample } from './track';
 
 /** Drives everybody who has no person at the wheel. */
@@ -36,6 +35,31 @@ export class Bots {
     return track.sampleAt(track.main, w);
   }
 
+  /** Whoever this bot wants to ram: somebody just ahead or beside it, and people before other bots. `lane` is where they are on the road. */
+  private prey(r: Racer): { id: number; lane: number } | null {
+    const v = r.vehicle;
+    // A bike would only throw its own rider, and in a tight bend everybody has enough to do.
+    if (v.kind === 'bike' || !v.grounded || v.speed < 12 || r.finishedAt !== null || this.aim(r, r.s + v.speed).vmax * r.skill < v.speed) return null;
+    const pos = v.pos;
+    let best: Racer | null = null;
+    let near = Infinity;
+    for (const o of this.race.racers) {
+      // Some leave the other bots alone, so that the whole field does not end up in one heap.
+      if (o === r || o.ragdoll || o.burn || o.finishedAt !== null || (o.bot && (r.id + o.id) % 3)) continue;
+      const q = o.vehicle.pos;
+      const [dx, dz] = [q.x - pos.x, q.z - pos.z];
+      const ahead = dx * v.fwd.x + dz * v.fwd.z;
+      const side = Math.abs(dx * -v.fwd.z + dz * v.fwd.x);
+      if (ahead < -2 || ahead > 38 || side > 3.5 + ahead * 0.35 || Math.abs(q.y - pos.y) > 3) continue;
+      const far = ahead + side + (o.bot ? 25 : 0);
+      if (far < near) [best, near] = [o, far];
+    }
+    if (!best) return null;
+    const p = this.aim(r, best.s);
+    const q = best.vehicle.pos;
+    return { id: best.id, lane: (q.z - p.z) * p.tx - (q.x - p.x) * p.tz };
+  }
+
   drive(r: Racer): void {
     const v = r.vehicle;
     const pos = v.pos;
@@ -43,6 +67,7 @@ export class Bots {
     const look = 7 + speed * 0.55;
     const target = this.aim(r, r.s + look);
 
+    const prey = this.prey(r);
     // Move over for anybody slower who is just ahead.
     let push = 0;
     for (const o of this.race.racers) {
@@ -53,7 +78,7 @@ export class Bots {
       const ahead = dx * v.fwd.x + dz * v.fwd.z;
       if (ahead < 0 || ahead > 6 + speed * 0.7 || Math.abs(q.y - pos.y) > 4) continue;
       const side = dx * -v.fwd.z + dz * v.fwd.x;
-      if (Math.abs(side) < 3 && o.vehicle.speed < speed + 1) push += (side > 0 ? -1 : 1) * (3 - Math.abs(side)) * 1.3;
+      if (o.id !== prey?.id && Math.abs(side) < 3 && o.vehicle.speed < speed + 1) push += (side > 0 ? -1 : 1) * (3 - Math.abs(side)) * 1.3;
     }
     // Bots go for about a third of the strips, and for different ones on each lap. They land in the middle of the road.
     let line = v.nitro > 0 ? 0 : r.lane;
@@ -63,6 +88,8 @@ export class Bots {
       const mine = this.race.track.net ? b.route === r.route : gap > -4 && gap < 60 && this.aim(r, b.s) === this.race.track.sampleAt(b.route, b.s);
       if (gap > -4 && gap < 60 && mine && (r.id * 7 + i * 3 + lap * 5) % 11 < 4) line = b.lane;
     });
+    // Go for whoever they are after, instead of the empty road.
+    if (prey) line = prey.lane;
     const lane = clamp(line + push, Math.min(0, 2.2 - target.half), Math.max(0, target.half - 2.2));
     const tx = target.x - target.tz * lane - pos.x;
     const tz = target.z + target.tx * lane - pos.z;
@@ -76,8 +103,11 @@ export class Bots {
     c.brake = speed > limit + 2.5 ? clamp((speed - limit) / 7, 0.2, 1) : 0;
     if (Math.abs(angle) > 1.3 && speed > 8) c.brake = 0.6;
     c.handbrake = false;
-    // They save up, and use it where the road stays fast for a while.
-    c.boost = r.fuel > (v.lit ? 0 : 0.6) && Math.abs(angle) < 0.2 && [0.8, 1.6].every((t) => this.aim(r, r.s + speed * t).vmax * r.skill > v.spec.vmax * BURST.top);
+    // They blast into somebody, and otherwise use it wherever the road stays fast for a moment.
+    // A bike with too much speed flies past the landing of a jump.
+    const jump = v.kind === 'bike' && [1, 1.5, 2, 2.5].some((t) => !this.aim(r, r.s + speed * t).solid);
+    const clear = !jump && this.aim(r, r.s + speed * 0.8).vmax * r.skill > v.spec.vmax;
+    c.boost = r.fuel > (v.lit ? 0 : prey ? 0.15 : 0.35) && Math.abs(angle) < (prey ? 0.3 : 0.2) && clear;
     if (!v.grounded) {
       c.throttle = 0.5;
       c.brake = 0;
@@ -91,11 +121,11 @@ export class Bots {
     }
   }
 
-  /** Bots ease off when they are far ahead of the people and push when they are far behind. */
+  /** Bots push when they are behind the people, and ease off only a little when they are far ahead. */
   help(): void {
     const { racers } = this.race;
     const lead = racers.reduce((m, r) => (r.bot ? m : Math.max(m, r.progress)), -Infinity);
     if (lead === -Infinity) return;
-    for (const r of racers) if (r.bot) r.vehicle.boost = 1 - clamp((r.progress - lead) / 260, -0.07, 0.1);
+    for (const r of racers) if (r.bot) r.vehicle.boost = 1 - clamp((r.progress - lead) / 260, -0.1, 0.08);
   }
 }

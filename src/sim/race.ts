@@ -307,9 +307,10 @@ export class Race {
       r.ragdoll?.step(DT);
     }
     this.world.step();
+    for (const r of this.racers) r.vehicle.after(DT);
+    this.style.blast();
     for (const r of this.racers) {
       const v = r.vehicle;
-      v.after(DT);
       const pos = v.pos;
       if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact, landing: v.cleanLanding });
       if (!r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 16 : 8) || v.up.y < 0.25)) this.throwRider(r);
