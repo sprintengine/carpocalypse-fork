@@ -1,4 +1,6 @@
 import { RACERS, type Moving, type Race, type Racer } from '../sim/race';
+import { TOLD } from '../sim/bombs';
+import type { Gear } from '../sim/gear';
 import type { MapId } from '../sim/maps';
 import type { Award } from '../sim/style';
 import { KINDS, type VehicleKind } from '../sim/vehicle';
@@ -20,9 +22,10 @@ export function clean(name: unknown): string {
 
 /** What a browser asks for. */
 export type Ask =
-  | { t: 'join'; code?: string; token?: string; kind: VehicleKind; map?: MapId; name?: string }
+  | { t: 'join'; code?: string; token?: string; kind: VehicleKind; map?: MapId; name?: string; gear?: Gear }
   | { t: 'kind'; kind: VehicleKind }
   | { t: 'name'; name: string }
+  | { t: 'gear'; gear: Gear }
   | { t: 'map'; map: MapId }
   /** Starts the countdown, in which everybody picks a vehicle. */
   | { t: 'go' }
@@ -32,8 +35,8 @@ export type Ask =
 
 /** What the server says. A name is empty for people who have not given one. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
 export type Tell =
-  | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; ready: boolean[]; left: number | null; map: MapId }
-  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; you: number; map: MapId }
+  | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId }
+  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; gears: Gear[]; you: number; map: MapId }
   /** Who did what best so far, for everybody who has finished. */
   | { t: 'awards'; awards: Award[] }
   | { t: 'end' }
@@ -64,7 +67,7 @@ function putMoving(v: DataView, o: number, r: Racer): void {
   v.setInt8(o + 26, clip(c.steer, 127, 127));
   v.setUint8(o + 27, clip(c.throttle, 255, 255));
   v.setUint8(o + 28, clip(c.brake, 255, 255));
-  v.setUint8(o + 29, (c.handbrake ? 1 : 0) | (r.ragdoll ? 2 : 0) | (r.vehicle.lit ? 4 : 0) | (r.vehicle.lost << 3));
+  v.setUint8(o + 29, (c.handbrake ? 1 : 0) | (r.ragdoll ? 2 : 0) | (r.vehicle.lit ? 4 : 0) | (r.vehicle.lost << 3) | (r.dropped < TOLD ? 128 : 0));
 }
 
 function getMoving(v: DataView, o: number): Moving {
@@ -81,6 +84,7 @@ function getMoving(v: DataView, o: number): Moving {
     controls: { steer: v.getInt8(o + 26) / 127, throttle: v.getUint8(o + 27) / 255, brake: v.getUint8(o + 28) / 255, handbrake: !!(f & 1), boost: !!(f & 4) },
     thrown: !!(f & 2),
     lost: (f >> 3) & 15,
+    bomb: !!(f & 128),
   };
 }
 

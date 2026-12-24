@@ -15,6 +15,8 @@ export class Input {
   /** Whether the player is looking behind, which lasts for as long as the button is held. */
   behind = false;
   throttle = 0;
+  /** Somebody has pressed the button for a bomb since the last frame. */
+  private lob = false;
   onReset: () => void = () => {};
   /** Lets go of everything, for when the controls go away under a thumb. */
   release: () => void = () => {};
@@ -64,6 +66,7 @@ export class Input {
       if (e.repeat) return;
       this.keys.add(e.code);
       if (action === 'reset') this.onReset();
+      if (action === 'bomb') this.lob = true;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => {
@@ -109,6 +112,10 @@ export class Input {
     pad.addEventListener('pointerdown', (e) => {
       if ((e.target as Element).closest('[data-reset]')) {
         this.onReset();
+        return;
+      }
+      if ((e.target as Element).closest('[data-bomb]')) {
+        this.lob = true;
         return;
       }
       pad.setPointerCapture(e.pointerId);
@@ -196,6 +203,7 @@ export class Input {
   rest(on: boolean): void {
     this.idle = on;
     this.keys.clear();
+    this.lob = false;
     this.release();
     this.pad.spend();
   }
@@ -225,6 +233,9 @@ export class Input {
     hand ||= pad.value(button.handbrake) > 0.5;
     this.behind ||= pad.value(button.behind) > 0.5;
     if (pad.hits.has(button.reset)) this.onReset();
+    // The race takes it back once it has seen it, because some frames have no step of the race in them.
+    if (this.lob || pad.hits.has(button.bomb)) out.bomb = true;
+    this.lob = false;
     this.steer += (target - this.steer) * Math.min(1, dt * 11);
     if (this.touch) this.wheel.style.transform = `rotate(${(this.steer * 115).toFixed(1)}deg)`;
     out.steer = Math.abs(this.steer) < 0.01 ? 0 : this.steer;

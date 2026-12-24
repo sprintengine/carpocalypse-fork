@@ -6,7 +6,8 @@ import { emptied, Kit } from './kit';
 import { bike, bikeFront } from './vehicles/bike';
 import { car } from './vehicles/car';
 import { jeep } from './vehicles/jeep';
-import { dress, dressFork, saw, type Gear } from './vehicles/gear';
+import { PARTS_OF, PLACES, type Gear, type PartName } from '../sim/gear';
+import { dress, dressFork, saw } from './vehicles/gear';
 import { LIVERIES, livery } from './vehicles/livery';
 import { addWheel, drawPart, partMatrix, TRUCK_WHEEL } from './vehicles/parts';
 import { TANDEM, truck } from './vehicles/truck';
@@ -108,6 +109,12 @@ export function buildVehicle(kind: VehicleKind, colour: number, gear: Gear = {})
     if (o instanceof THREE.Mesh && o.userData.empty !== undefined) crew.push({ mesh: o, whole: o.geometry, empty: emptied(o.geometry, o.userData.empty as number) });
   });
   return { root, tilt, wheels, fork, dirt, crew };
+}
+
+/** One part without a vehicle, for its picture. */
+export function buildPart(part: PartName): THREE.Group {
+  const place = PLACES.find((p) => (PARTS_OF[p] as readonly string[]).includes(part))!;
+  return (part === 'saws' ? saw(new Kit(), 'jeep', 1) : dress(new Kit(), 'jeep', { [place]: part }, livery(0))).build();
 }
 
 /** Riders wear out like their vehicles do, but the mud does not stick to them. */

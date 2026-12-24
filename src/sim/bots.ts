@@ -74,6 +74,19 @@ export class Bots {
     return most;
   }
 
+  /** Whether somebody is close behind a bot that has boost to spare for a bomb. They do it to people more often than to each other. */
+  private chased(r: Racer): boolean {
+    if (r.fuel < 0.4 || r.dropped < 20 || !r.bot || r.vehicle.speed < 12) return false;
+    const { pos, fwd } = r.vehicle;
+    return this.race.racers.some((o) => {
+      if (o === r || (o.bot && (o.id + r.id) % 4) || !o.vehicle.crewed) return false;
+      const way = o.vehicle.pos;
+      const [dx, dy, dz] = [way.x - pos.x, way.y - pos.y, way.z - pos.z];
+      const back = -(dx * fwd.x + dz * fwd.z);
+      return back > 9 && back < 24 && Math.abs(dx * -fwd.z + dz * fwd.x) < 2.5 && Math.abs(dy) < 4;
+    });
+  }
+
   drive(r: Racer): void {
     const v = r.vehicle;
     const pos = v.pos;
@@ -93,6 +106,13 @@ export class Bots {
       if (ahead < 0 || ahead > 6 + speed * 0.7 || Math.abs(q.y - pos.y) > 4) continue;
       const side = dx * -v.fwd.z + dz * v.fwd.x;
       if (o.id !== prey?.id && Math.abs(side) < 3 && o.vehicle.speed < speed + 1) push += (side > 0 ? -1 : 1) * (3 - Math.abs(side)) * 1.3;
+    }
+    // Most of them see a bomb on the road in time.
+    for (const b of this.race.bombs.list) {
+      const [dx, dz] = [b.pos.x - pos.x, b.pos.z - pos.z];
+      const ahead = dx * v.fwd.x + dz * v.fwd.z;
+      const side = dx * -v.fwd.z + dz * v.fwd.x;
+      if ((r.id + b.id) % 3 && ahead > 0 && ahead < 8 + speed && Math.abs(side) < 2.8 && Math.abs(b.pos.y - pos.y) < 4) push += (side > 0 ? -1 : 1) * (2.8 - Math.abs(side)) * 1.4;
     }
     // Bots go for about two thirds of the strips, and for different ones on each lap. They land in the middle of the road.
     let line = v.nitro > 0 ? 0 : r.lane;
@@ -129,6 +149,7 @@ export class Bots {
     const jump = v.kind === 'bike' && [1, 1.5, 2, 2.5].some((t) => !this.aim(r, r.s + speed * t).solid);
     const clear = !jump && join > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9);
     c.boost = r.fuel > (v.lit ? 0 : prey ? 0.1 : 0.25) && Math.abs(angle) < (prey ? 0.3 : 0.2) && clear;
+    c.bomb = this.chased(r);
     // They slide through wide bends on purpose, because that earns boost. A bike would fall over, and beside lava it ends badly.
     if (!hot && v.kind !== 'bike' && !v.lit && r.fuel < 0.4 && speed > 17 && bend.vmax < 45 && bend.half > 5 && Math.abs(angle) > 0.07 && Math.abs(angle) < 0.6 && r.offTrack < -2 && !prey) {
       c.handbrake = true;

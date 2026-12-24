@@ -1,6 +1,6 @@
 import type { Race, Racer } from './race';
 import { PACE, type VehicleKind } from './vehicle';
-import { add, mul, v3, type V3 } from './vec';
+import { add, mul, rotate, sub, v3, type V3 } from './vec';
 
 /** How long a wreck lies on the road before it is whole again, in seconds of the race. Bikes throw their riders more often, so it takes them less. */
 export const wrecked = (kind: VehicleKind): number => (kind === 'bike' ? 1.7 : 2.7) * PACE;
@@ -76,13 +76,31 @@ export class Damage {
     if (v.impact < hard.wheel || (v.lost && s.since < AGAIN)) return;
     if (v.cleanLanding && v.impact < hard.landing) return;
     const at = this.hitAt(r);
-    const [near] = v.wheels.map((w, i) => ({ w, i, far: Math.hypot(w.local.x - at.x, w.local.z - at.z) })).sort((a, b) => a.far - b.far);
+    const near = this.nearest(r, at);
     const { local } = near.w;
     const on = Math.abs(at.x) > v.spec.wheelX - ZONE.inwards && Math.abs(at.z - local.z) < v.spec.wheelR + ZONE.beyond;
     if (!on && v.impact < hard.body) return;
-    // The second wheel is one too many. A hit on the corner that has none left does no more harm there.
-    if (v.lost && !(v.lost & (1 << near.i))) this.race.throwRider(r);
-    else v.lost |= 1 << near.i;
+    this.tear(r, near.i);
+  }
+
+  private nearest(r: Racer, at: V3) {
+    return r.vehicle.wheels.map((w, i) => ({ w, i, far: Math.hypot(w.local.x - at.x, w.local.z - at.z) })).sort((a, b) => a.far - b.far)[0];
+  }
+
+  /** The second wheel is one too many. A hit on the corner that has none left does no more harm there. */
+  private tear(r: Racer, i: number): void {
+    const v = r.vehicle;
+    if (v.lost && !(v.lost & (1 << i))) this.race.throwRider(r);
+    else v.lost |= 1 << i;
+  }
+
+  /** A bomb went off below them. It takes the nearest wheel, or throws the rider off a bike. */
+  bombed(r: Racer, at: V3): void {
+    const v = r.vehicle;
+    if (!v.crewed || r.finishedAt !== null || this.states[r.id]?.safe) return;
+    if (v.kind === 'bike') return this.race.throwRider(r);
+    const { x, y, z, w } = v.rot;
+    this.tear(r, this.nearest(r, rotate({ x: -x, y: -y, z: -z, w }, sub(at, v.pos))).i);
   }
 
   /** The middle of the last collision, as the vehicle sees it. A flat wall across the nose has its middle between the wheels. */

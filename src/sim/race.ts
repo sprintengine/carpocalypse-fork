@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { lerp, rng } from './noise';
+import { Bombs, TOLD } from './bombs';
 import { Bots } from './bots';
 import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
@@ -33,6 +34,8 @@ export type RaceEvent =
   | { type: 'wheel'; id: number; wheel: number }
   | { type: 'reset'; id: number }
   | { type: 'boost'; id: number }
+  /** Somebody has dropped a bomb, and one has gone off. */
+  | { type: 'drop' | 'blast'; id: number; at: V3 }
   /** Somebody drove boldly, and got some boost for it. */
   | { type: 'style'; id: number; way: Way }
   | { type: 'fence'; prop: number; vel: V3 };
@@ -48,6 +51,8 @@ export interface Moving {
   thrown: boolean;
   /** The wheels that are off, with one bit for each. */
   lost: number;
+  /** They have only just dropped a bomb. */
+  bomb: boolean;
 }
 
 export interface Racer {
@@ -90,6 +95,8 @@ export interface Racer {
   fuel: number;
   /** When their own boost was last on. */
   litAt: number;
+  /** How long ago they dropped their last bomb. */
+  dropped: number;
 }
 
 let ready: Promise<void> | null = null;
@@ -112,6 +119,7 @@ export class Race {
   private order: Racer[] = [];
   private readonly style: Style;
   private readonly damage = new Damage(this);
+  readonly bombs: Bombs;
   /** How many of the racers are people. They come first, and bots fill the rest. */
   readonly people: number;
 
@@ -161,12 +169,13 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, colour: person || people.length > 9 ? id : people.length + ((id - people.length) % (10 - people.length)), vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9,
+        wet: false, burn: 0, trouble: 0, wait: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
     this.style = new Style(this);
+    this.bombs = new Bombs(this, this.damage, this.style);
   }
 
   /** Who did what best in this race, so far. */
@@ -258,6 +267,7 @@ export class Race {
       r.vehicle.crewed = true;
     }
     r.vehicle.lost = m.lost;
+    if (m.bomb && r.dropped > TOLD * 2) this.bombs.drop(r);
     Object.assign(r.controls, m.controls);
     // It has moved on since the message was sent.
     const pos = sub(add(m.pos, mul(m.vel, age)), body.translation());
@@ -417,6 +427,7 @@ export class Race {
       }
     }
     this.style.step(DT);
+    this.bombs.step(DT);
     if (!this.judge) {
       this.order.sort((a, b) => a.place - b.place);
       return;

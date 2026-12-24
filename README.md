@@ -19,7 +19,13 @@ bike's is short but much faster. You choose when to use it, and a
 ram with the boost on hits twice as hard. Bots do that too, and they go for people first. The first
 three end up on a podium, beside awards for things like the longest jump.
 
+A bomb costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
+it, which costs them a wheel or throws them off their bike. Bots drop them too, mostly in front of people.
+
 Every bot has its own look, with rams, chains, blades, horns and flags bolted on. They change nothing about how it drives.
+You buy the same parts for yourself with the points that every finished race earns: more for a better place, and a little for
+each stunt. Parts in the garage fit all four vehicles, and friends see them in a race. Points and parts stay in the browser
+that earned them.
 
 ## Play
 
@@ -48,6 +54,7 @@ beside `npm start`.
 | Steer | Left and Right, or A and D | Left stick or D-pad | Press anywhere else and swipe left or right |
 | Handbrake | Space | A | |
 | Your own boost, while held | Shift | RB | The blue pedal above the gas |
+| Drop a bomb | E | LB | The bomb above the wheel |
 | Look behind, while held | C | B | The round button above the wheel |
 | Back to the road | R | Y | ↺ |
 | Settings | Escape | Menu, or Y outside a race | The button beside ♪ |
@@ -56,7 +63,7 @@ The settings hold your name, the volume of the music and of everything else, the
 everything in this table except the settings themselves. A race alone waits while they are open. A race with friends goes on.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
-D-pad moves around, A says yes and B goes back. LB and RB change the map, X changes your vehicle in a room, and View turns
+D-pad moves around, A says yes and B goes back. LB and RB change the map, X changes your vehicle in a room and opens the parts in the garage, and View turns
 the sound off. To type a friend's code, go up and down for each letter and press A for the next one. On a PlayStation pad
 these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
 

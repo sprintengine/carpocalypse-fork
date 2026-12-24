@@ -52,6 +52,8 @@ export interface Controls {
   handbrake: boolean;
   /** They want to use the boost that they have earned. */
   boost?: boolean;
+  /** They want to drop a bomb. The race takes this back as soon as it has seen it. */
+  bomb?: boolean;
 }
 
 export const GRAVITY = 12;

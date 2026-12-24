@@ -1,6 +1,6 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { Room } from '../src/net/room';
-import { address, clean, readMine, readNews, writeMine, writeNews, type News, type Tell } from '../src/net/wire';
+import { address, clean, readMine, readNews, writeMine, writeNews, type Ask, type News, type Tell } from '../src/net/wire';
 import { DT, initPhysics, Race } from '../src/sim/race';
 import { trackOf } from '../src/sim/maps';
 import type { Track } from '../src/sim/track';
@@ -244,5 +244,15 @@ test('friends see the names of a room, and the race keeps the ones that it began
   room.join(b.send, 'truck', b.token, () => 'new', 'Granny');
   expect(b.told).toMatchObject([{ t: 'room', names: ['Granny'] }, { t: 'start', names: ['', 'Gran'], you: 1 }]);
   run(0.1);
+  room.close();
+});
+
+test('friends see what the others wear, and only parts that exist', () => {
+  const { room, people: [a, b] } = meet(['jeep', 'truck']);
+  room.hear(b.token, { t: 'gear', gear: { front: 'bar', top: 'rocket' } } as unknown as Ask);
+  expect(a.told.at(-1)).toMatchObject({ t: 'room', gears: [{}, { front: 'bar' }] });
+  begin(room, [a, b]);
+  expect(a.told.find((m) => m.t === 'start')).toMatchObject({ gears: [{}, { front: 'bar' }] });
+  expect(JSON.stringify(a.told)).not.toContain('rocket');
   room.close();
 });

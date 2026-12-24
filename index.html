@@ -27,7 +27,12 @@
           <p></p>
           <div class="bars">Speed<u></u>Grip<u></u>Weight<u></u></div>
         </div>
-        <div id="picks"></div>
+        <div id="picks"><button id="shop">Parts</button></div>
+        <div id="fit">
+          <p id="points"></p>
+          <div id="parts"></div>
+          <button id="buy" class="go"></button>
+        </div>
         <button id="race" class="go">Race</button>
       </div>
       <div id="room">
@@ -47,6 +52,7 @@
       <canvas id="map" width="300" height="220"></canvas>
       <div id="speed"></div>
       <div id="fuel"><b></b><i></i></div>
+      <div id="bomb"><b></b><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="21" cy="29" r="14" /><path d="M30 18l5-5c3-3 6-1 8 2" /></svg></div>
       <div id="wow"></div>
       <div id="big"></div>
       <p class="note" role="status"></p>
@@ -56,6 +62,7 @@
       <button class="behind" data-behind aria-label="Look behind">
         <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 40V20a10 10 0 0 1 20 0v14M26 27l8 8 8-8" /></svg>
       </button>
+      <button class="lob" data-bomb aria-label="Drop a bomb"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="21" cy="29" r="14" /><path d="M30 18l5-5c3-3 6-1 8 2" /></svg></button>
       <div class="pedal brake" data-pedal="stop"></div>
       <div class="pedal boost" data-pedal="boost"><i></i></div>
       <div class="pedal gas" data-pedal="go"></div>

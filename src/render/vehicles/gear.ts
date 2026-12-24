@@ -1,30 +1,10 @@
 import * as THREE from 'three';
 import type { VehicleKind } from '../../sim/vehicle';
 import { SPECS } from '../../sim/vehicle';
+import type { Gear } from '../../sim/gear';
 import { Kit, mat, sides, type XYZ } from '../kit';
 import { markOf, type Livery } from './livery';
 import { BODY, chain, hazard, IRON, onSide, PIPE, skull, spike, TRUCK_WHEEL } from './parts';
-
-/** What is bolted to a vehicle, one thing for each place. It only changes the looks. */
-export const PARTS_OF = {
-  front: ['bar', 'wedge', 'plough'],
-  sides: ['plates', 'chains', 'saws'],
-  top: ['spikes', 'claws', 'flag'],
-  trophy: ['skull', 'horns'],
-} as const;
-export type Place = keyof typeof PARTS_OF;
-export type Gear = { [P in Place]?: (typeof PARTS_OF)[P][number] };
-
-/** The gear of a bot. The same number always wears the same, and no two of the twenty on a grid look alike. */
-export function gearOf(id: number): Gear {
-  const pick = <T>(of: readonly T[], n: number): T | undefined => of[n % (of.length + 1)];
-  return {
-    front: PARTS_OF.front[id % 3],
-    sides: PARTS_OF.sides[Math.floor(id / 3) % 3],
-    top: pick(PARTS_OF.top, id + Math.floor(id / 9)),
-    trophy: pick(PARTS_OF.trophy, id + Math.floor(id / 4)),
-  };
-}
 
 const BONE = '#d8c7a0';
 const CHAIN = '#b3aaa0';

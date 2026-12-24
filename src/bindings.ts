@@ -1,15 +1,15 @@
 import { BUTTON, type Make } from './pad';
 
 /** Everything that somebody can do in a race, in the order of the settings. */
-export const ACTIONS = ['go', 'brake', 'left', 'right', 'handbrake', 'boost', 'behind', 'reset'] as const;
+export const ACTIONS = ['go', 'brake', 'left', 'right', 'handbrake', 'boost', 'bomb', 'behind', 'reset'] as const;
 export type Action = (typeof ACTIONS)[number];
 type Of<T> = Record<Action, T>;
 /** Every action has one key and one button of its own. */
 export interface Bindings { keys: Of<string>; pad: Of<number> }
 
 export const USUAL: Bindings = {
-  keys: { go: 'KeyW', brake: 'KeyS', left: 'KeyA', right: 'KeyD', handbrake: 'Space', boost: 'Shift', behind: 'KeyC', reset: 'KeyR' },
-  pad: { go: BUTTON.RT, brake: BUTTON.LT, left: BUTTON.LEFT, right: BUTTON.RIGHT, handbrake: BUTTON.A, boost: BUTTON.RB, behind: BUTTON.B, reset: BUTTON.Y },
+  keys: { go: 'KeyW', brake: 'KeyS', left: 'KeyA', right: 'KeyD', handbrake: 'Space', boost: 'Shift', bomb: 'KeyE', behind: 'KeyC', reset: 'KeyR' },
+  pad: { go: BUTTON.RT, brake: BUTTON.LT, left: BUTTON.LEFT, right: BUTTON.RIGHT, handbrake: BUTTON.A, boost: BUTTON.RB, bomb: BUTTON.LB, behind: BUTTON.B, reset: BUTTON.Y },
 };
 /** The arrows drive as well, unless somebody has given one of them to an action. */
 const ARROWS: Partial<Record<string, Action>> = { ArrowUp: 'go', ArrowDown: 'brake', ArrowLeft: 'left', ArrowRight: 'right' };
@@ -40,14 +40,14 @@ export function bindingsFrom(kept: string | null): Bindings {
   } catch {
     // Somebody or something has damaged it.
   }
-  const mend = <T>(set: unknown, usual: Of<T>, good: (v: unknown) => boolean): Of<T> => {
+  const mend = <T>(set: unknown, usual: Of<T>, spare: T[], good: (v: unknown) => boolean): Of<T> => {
     const from = (set ?? {}) as Partial<Of<T>>;
-    // An older version of the game may not have known every action.
-    const full = Object.fromEntries(ACTIONS.map((a) => [a, from[a] ?? usual[a]])) as Of<T>;
+    // An older version of the game may not have known every action. The usual key for a bomb may have another job by now.
+    const full = Object.fromEntries(ACTIONS.map((a) => [a, from[a] ?? (a === 'bomb' ? spare.find((k) => !Object.values(from).includes(k)) : undefined) ?? usual[a]])) as Of<T>;
     const values = Object.values(full);
     return values.every(good) && new Set(values).size === values.length ? full : { ...usual };
   };
-  return { keys: mend(all?.keys, USUAL.keys, isKey), pad: mend(all?.pad, USUAL.pad, isButton) };
+  return { keys: mend(all?.keys, USUAL.keys, ['KeyE', 'KeyQ', 'KeyF', 'KeyX'], isKey), pad: mend(all?.pad, USUAL.pad, [BUTTON.LB, ...Object.values(BUTTON).filter(isButton)], isButton) };
 }
 
 const SIGNS: Record<string, string> = {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Menu } from './menu';
 import type { Particles } from './render/fx';
 import type { VehicleModel } from './render/models';
-import { gearOf } from './render/vehicles/gear';
+import type { Gear } from './sim/gear';
 import type { Race } from './sim/race';
 import { SPECS } from './sim/vehicle';
 
@@ -30,7 +30,7 @@ export class Podium {
   private readonly ground: number;
   private time = 0;
 
-  constructor(private readonly race: Race, private readonly menu: Menu, private readonly camera: THREE.PerspectiveCamera, private readonly fx: Particles) {
+  constructor(private readonly race: Race, private readonly menu: Menu, private readonly camera: THREE.PerspectiveCamera, private readonly fx: Particles, private readonly wears: (id: number) => Gear) {
     const { spot } = menu;
     this.focus.set(spot.x, spot.y, spot.z);
     this.ground = spot.y;
@@ -91,7 +91,7 @@ export class Podium {
         const name = document.createElement('span');
         name.textContent = menu.nameOf(r.id);
         this.names.append(name);
-        const model = menu.build(r.vehicle.kind, r.colour, r.id < this.race.people ? {} : gearOf(r.id));
+        const model = menu.build(r.vehicle.kind, r.colour, this.wears(r.id));
         this.group.add(model.root);
         // The winner comes last, unless somebody is still on the way.
         w = this.winners[i] = { id: r.id, model, name, at: Math.max(this.time, 0.5 + (2 - i) * 0.8) + FALL, down: false };

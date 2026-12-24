@@ -1,4 +1,5 @@
 import { DT, Race, type Racer } from '../sim/race';
+import { gearFrom, type Gear } from '../sim/gear';
 import { isMap, trackOf, type MapId } from '../sim/maps';
 import { PACE, type VehicleKind } from '../sim/vehicle';
 import { address, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Tell } from './wire';
@@ -10,6 +11,7 @@ interface Player {
   token: string;
   kind: VehicleKind;
   name: string;
+  gear: Gear;
   /** They have picked their vehicle for the next race. */
   ready: boolean;
   send: Send | null;
@@ -81,22 +83,24 @@ export class Room {
   private tellRoom(): void {
     const kinds = this.players.map((p) => p.kind);
     const names = this.players.map((p) => p.name);
+    const gears = this.players.map((p) => p.gear);
     const ready = this.players.map((p) => p.ready);
     const left = this.goAt === null ? null : Math.max(0, this.goAt - this.now());
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: this.code, token: p.token, you, racing: !!this.race, kinds, names, ready, left, map: this.map }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: this.code, token: p.token, you, racing: !!this.race, kinds, names, gears, ready, left, map: this.map }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
-  join(send: Send, kind: VehicleKind, token: string | undefined, fresh: () => string, name = ''): string | null {
+  join(send: Send, kind: VehicleKind, token: string | undefined, fresh: () => string, name = '', gear?: Gear): string | null {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), kind, name: '', ready: false, send, lostAt: 0, id: -1, spell: 0, heardAt: 0, stamp: 0, stampAt: 0, mine: null, ahead: null };
+      p = { token: fresh(), kind, name: '', gear: {}, ready: false, send, lostAt: 0, id: -1, spell: 0, heardAt: 0, stamp: 0, stampAt: 0, mine: null, ahead: null };
       this.players.push(p);
     }
     // They may have picked another vehicle while the connection was down.
     if (p.id < 0) p.kind = kind;
     p.name = clean(name);
+    p.gear = gearFrom(gear);
     // The same page may be open twice. The older one has to let go, or the two would fight over the vehicle.
     if (p.send && p.send !== send) this.tell(p, { t: 'no', why: 'moved' });
     p.send = send;
@@ -104,7 +108,7 @@ export class Room {
     this.emptyAt = Infinity;
     this.tellRoom();
     if (this.race && p.id >= 0) {
-      this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, you: p.id, map: this.map });
+      this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, gears: this.gears, you: p.id, map: this.map });
     } else {
       // A race that they still have on their screen may have ended while they were away.
       this.tell(p, { t: 'end' });
@@ -115,6 +119,7 @@ export class Room {
   /** Who is on the grid of this race. */
   private kinds: VehicleKind[] = [];
   private names: string[] = [];
+  private gears: Gear[] = [];
 
   /** The connection has gone. They keep their place for a while, in case it comes back. */
   lost(token: string, send: Send): void {
@@ -137,6 +142,9 @@ export class Room {
       this.tellRoom();
     } else if (data.t === 'name') {
       p.name = clean(data.name);
+      this.tellRoom();
+    } else if (data.t === 'gear') {
+      p.gear = gearFrom(data.gear);
       this.tellRoom();
     } else if (data.t === 'map' && isMap(data.map)) {
       // The map of a race that is on cannot change.
@@ -169,6 +177,7 @@ export class Room {
     this.seed = (Math.random() * 1e9) | 0;
     this.kinds = this.players.map((p) => p.kind);
     this.names = this.players.map((p) => p.name);
+    this.gears = this.players.map((p) => p.gear);
     this.race = new Race(trackOf(this.map), this.kinds, this.seed);
     this.last = this.now();
     this.acc = this.steps = 0;
@@ -177,7 +186,7 @@ export class Room {
     this.players.forEach((p, id) => {
       Object.assign(p, { id, spell: 0, heardAt: this.last, stamp: 0, stampAt: this.last, mine: null });
       this.race!.racers[id].remote = true;
-      this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, you: id, map: this.map });
+      this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, gears: this.gears, you: id, map: this.map });
     });
   }
 
