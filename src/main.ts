@@ -8,7 +8,7 @@ import { Input } from './input';
 import { Menu } from './menu';
 import { RACES } from './music';
 import { Link } from './net/link';
-import { isKind } from './net/wire';
+import { BUILD, CODE, isKind } from './net/wire';
 import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
 import { Director } from './render/director';
@@ -353,6 +353,18 @@ function clear(): void {
   race = actors = director = null;
 }
 
+/**
+ * A page that was open while the game got a new version may not know the map that the others play on. It loads itself
+ * again and goes back to the same room. It does that only once for each version, so that it can never go round in circles.
+ */
+function outdated(code: string, build: string): boolean {
+  if (!build || build === BUILD || current !== 'menu' || sessionStorage.getItem('build') === build) return false;
+  sessionStorage.setItem('build', build);
+  say('Getting the new version…');
+  history.replaceState(null, '', `?game=${code}`);
+  location.reload();
+  return true;
+}
 const MISSED = 'They are racing. You are in the next one';
 function meet(code?: string): void {
   // The server may have to wake up first.
@@ -365,6 +377,7 @@ function meet(code?: string): void {
     say('Reconnecting…');
   };
   link.onRoom = (l) => {
+    if (outdated(l.code, l.build)) return;
     lost = false;
     say(l.racing && current === 'menu' ? MISSED : '');
     history.replaceState(null, '', `?game=${l.code}`);
@@ -428,18 +441,25 @@ $('#back').addEventListener('click', () => {
   else if (current === 'menu' && menu.screen === 'garage' && link) menu.show('room');
   else home();
 });
+/** With a code this goes to the game that has it, or opens one with it. Without a code the server makes one up. */
 $('#meet').addEventListener('click', () => {
+  const box = $<HTMLInputElement>('#join');
+  const code = box.value;
+  if (code && !CODE.test(code)) {
+    say('A code has 3 to 12 letters or numbers');
+    return box.focus();
+  }
+  box.value = '';
+  box.blur();
   sound.start();
-  meet();
+  meet(code || undefined);
 });
 $<HTMLInputElement>('#join').addEventListener('input', (e) => {
   const box = e.target as HTMLInputElement;
-  const code = box.value.toUpperCase().replace(/[^A-Z]/g, '');
-  box.value = code;
-  if (code.length < 6) return;
-  box.value = '';
-  box.blur();
-  meet(code);
+  box.value = box.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+});
+$('#join').addEventListener('keydown', (e) => {
+  if (e.code === 'Enter' || e.key === 'Enter') $('#meet').click();
 });
 $('#start').addEventListener('click', () => {
   sound.start();

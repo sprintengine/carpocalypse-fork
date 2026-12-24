@@ -88,15 +88,15 @@ test('nobody can take all the rooms, and an empty room makes way for a new one',
   expect(door.rooms.size).toBe(8);
 });
 
-test('a room opens again for whoever was in it, and for nobody else', async () => {
+test('the first one who brings a code opens the game, and the others find it there', async () => {
   await openDoor(4);
   const stranger = await caller('1.1.1.1');
-  stranger.ws.send(join({ code: 'BCDFGH' }));
+  stranger.ws.send(join({ code: 'NO WAY!' }));
   expect(await stranger.next('no')).toMatchObject({ why: 'gone' });
   const back = await caller('1.1.1.1');
-  back.ws.send(join({ code: 'BCDFGH', token: 'old' }));
-  expect(await back.next('room')).toMatchObject({ code: 'BCDFGH' });
+  back.ws.send(join({ code: 'smith1' }));
+  expect(await back.next('room')).toMatchObject({ code: 'SMITH1' });
   const friend = await caller('2.2.2.2');
-  friend.ws.send(join({ code: 'bcdfgh' }));
-  expect(await friend.next('room')).toMatchObject({ code: 'BCDFGH', kinds: ['jeep', 'jeep'] });
+  friend.ws.send(join({ code: 'Smith1' }));
+  expect(await friend.next('room')).toMatchObject({ code: 'SMITH1', kinds: ['jeep', 'jeep'] });
 });

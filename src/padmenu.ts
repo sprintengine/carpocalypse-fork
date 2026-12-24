@@ -1,12 +1,13 @@
 import type { Menu } from './menu';
 import type { Nameplate } from './nameplate';
-import { LETTERS, LONGEST } from './net/wire';
+import { CODE, LONGEST } from './net/wire';
 import { BUTTON, type Pad } from './pad';
 
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const HOME = ['#play', '#meet', '#join', '#call'];
 /** What a name can be made of with a gamepad. */
 const SIGNS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ';
+const CODES = SIGNS.trim();
 
 /** Works the screens around a race with a gamepad. It presses the same buttons that a finger or a mouse would. */
 export class PadMenu {
@@ -61,7 +62,8 @@ export class PadMenu {
     } else if (hit(BUTTON.Y) && where === 'room') this.plate.show(true);
     else if (where === 'race' ? hit(BUTTON.MENU) : hit(BUTTON.Y) && (where === 'home' || where === 'results')) $('#gear').click();
     else if (where === 'home') {
-      if (this.code.length) this.spell(hit(BUTTON.A) || pad.step.x > 0, no || pad.step.x < 0);
+      if (this.code.length && hit(BUTTON.MENU)) this.finish();
+      else if (this.code.length) this.spell(hit(BUTTON.A) || pad.step.x > 0, no || pad.step.x < 0);
       else if (yes) this.open();
       else this.at = Math.min(HOME.length - 1, Math.max(0, this.at + (pad.step.x || pad.step.y)));
     } else if (where === 'garage' && menu.fitting) {
@@ -128,21 +130,25 @@ export class PadMenu {
   private open(): void {
     if (HOME[this.at] === '#call') return this.plate.show(true);
     if (HOME[this.at] !== '#join') return $(HOME[this.at]).click();
-    this.code = [LETTERS[0]];
-    this.say('Up and down change the letter');
+    this.code = [CODES[0]];
+    this.say('Up and down change the letter. Start joins');
     this.write();
+  }
+
+  private finish(): void {
+    const code = this.code.join('');
+    if (!CODE.test(code)) return this.say('A code has 3 to 12 letters or numbers');
+    this.stop();
+    this.join(code);
   }
 
   private spell(next: boolean, back: boolean): void {
     const { code } = this;
     const { y } = this.pad.step;
-    if (next && code.length === 6) {
-      this.stop();
-      return this.join(code.join(''));
-    }
-    if (next) code.push(LETTERS[0]);
+    if (next && code.length === 12) return this.finish();
+    if (next) code.push(CODES[0]);
     else if (back) code.pop();
-    else if (y) code.push(LETTERS[(LETTERS.indexOf(code.pop()!) - y + LETTERS.length) % LETTERS.length]);
+    else if (y) code.push(CODES[(CODES.indexOf(code.pop()!) - y + CODES.length) % CODES.length]);
     else return;
     if (code.length) this.write();
     else this.stop();

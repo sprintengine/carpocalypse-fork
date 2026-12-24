@@ -2,7 +2,7 @@ import { DT, Race, type Racer } from '../sim/race';
 import { gearFrom, type Gear } from '../sim/gear';
 import { isMap, mapAfter, trackOf, type MapId } from '../sim/maps';
 import { PACE, type VehicleKind } from '../sim/vehicle';
-import { address, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Tell } from './wire';
+import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Tell } from './wire';
 
 /** The way back to one browser. The room does not know what kind of connection it is. */
 export type Send = (data: string | Uint8Array) => void;
@@ -93,7 +93,7 @@ export class Room {
     const gears = this.players.map((p) => p.gear);
     const ready = this.players.map((p) => p.ready);
     const left = this.goAt === null ? null : Math.max(0, this.goAt - this.now());
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: this.code, token: p.token, you, racing: !!this.race, kinds, names, gears, ready, left, map: this.map }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: this.code, token: p.token, you, racing: !!this.race, kinds, names, gears, ready, left, map: this.map, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
