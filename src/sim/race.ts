@@ -112,7 +112,8 @@ export class Race {
   private order: Racer[] = [];
   private readonly style: Style;
   private readonly damage = new Damage(this);
-  private readonly people: number;
+  /** How many of the racers are people. They come first, and bots fill the rest. */
+  readonly people: number;
 
   constructor(
     readonly track: Track,

@@ -263,7 +263,7 @@ export function hazard(k: Kit, m: THREE.Matrix4, w: number, h: number, colour: s
 export const onSide = (x: number, at: XYZ, lean = 0): THREE.Matrix4 => mat([x * at[0], at[1], at[2]], [0, 0, x * lean]).multiply(mat([0, 0, 0], [0, (x * Math.PI) / 2, 0]));
 
 /** A chain that hangs between two points. */
-export function chain(k: Kit, a: XYZ, b: XYZ, sag: number, size = 0.032): void {
+export function chain(k: Kit, a: XYZ, b: XYZ, sag: number, size = 0.032, colour = '#6d655e'): void {
   const [from, to] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
   const at = (t: number): THREE.Vector3 => from.clone().lerp(to, t).add(new THREE.Vector3(0, -sag * 4 * t * (1 - t), 0));
   const n = Math.max(4, Math.round((from.distanceTo(to) + sag) / (size * 2.3)));
@@ -271,7 +271,7 @@ export function chain(k: Kit, a: XYZ, b: XYZ, sag: number, size = 0.032): void {
     const [p, q] = [at(i / n), at((i + 1) / n)];
     const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize());
     const m = new THREE.Matrix4().compose(p.lerp(q, 0.5), turn, new THREE.Vector3(1, 1, 1));
-    k.add(new THREE.TorusGeometry(size, size * 0.32, 4, 7).scale(0.75, 1.45, 1), '#6d655e', 'metal', m.multiply(mat([0, 0, 0], [0, (i % 2) * (Math.PI / 2), 0])));
+    k.add(new THREE.TorusGeometry(size, size * 0.32, 4, 7).scale(0.75, 1.45, 1), colour, 'metal', m.multiply(mat([0, 0, 0], [0, (i % 2) * (Math.PI / 2), 0])));
   }
 }
 

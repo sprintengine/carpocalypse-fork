@@ -14,11 +14,21 @@ import { TANDEM, truck } from './vehicles/truck';
 export { LIVERIES, livery };
 
 const cache = new Map<string, THREE.Group>();
-/** Twenty racers share a few designs, so each one is built once and then cloned. */
+/** Each design is built once and then cloned. */
 function cached(key: string, build: () => THREE.Group): THREE.Group {
   let g = cache.get(key);
   if (!g) cache.set(key, (g = build()));
   return g.clone();
+}
+
+/** Bots come in many designs of a few megabytes each, so only the ones that were used last are kept: enough for one race. */
+const KEEP = 20;
+const dressed: string[] = [];
+function remember(key: string): void {
+  const i = dressed.indexOf(key);
+  if (i >= 0) dressed.splice(i, 1);
+  dressed.push(key);
+  if (dressed.length > KEEP) cache.delete(dressed.shift()!);
 }
 
 const wheelModel = (kind: VehicleKind): THREE.Group => cached(`wheel-${kind}`, () => addWheel(new Kit(true), kind).build());
@@ -43,7 +53,8 @@ export function buildVehicle(kind: VehicleKind, colour: number, gear: Gear = {})
   const tilt = new THREE.Group();
   root.add(tilt);
   const make = { jeep, buggy: car, truck, bike }[kind];
-  tilt.add(cached(`${kind}-${worn}`, () => make(look, dress(new Kit(true), kind, gear, look)).build()));
+  tilt.add(cached(`${kind}-${worn}`, () => make(look, dress(new Kit(true), kind, gear, look), !!gear.front).build()));
+  if (Object.keys(gear).length) remember(`${kind}-${worn}`);
   const wheels: VehicleModel['wheels'] = [];
   const s = SPECS[kind];
   const spots: [number, number][] = kind === 'bike'

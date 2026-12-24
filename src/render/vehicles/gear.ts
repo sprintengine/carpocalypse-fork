@@ -27,6 +27,7 @@ export function gearOf(id: number): Gear {
 }
 
 const BONE = '#d8c7a0';
+const CHAIN = '#b3aaa0';
 
 /** Where things go on each vehicle, in metres. All of it is the same on both sides. */
 interface Fit {
@@ -156,9 +157,9 @@ function flanks(k: Kit, what: NonNullable<Gear['sides']>, { side: s, hooks }: Fi
         bolt(k, [x * (hx + 0.05), y, z], 0.05, [0, 0, Math.PI / 2]);
         const out = 0.06;
         const next = hooks[i + 1];
-        if (next) chain(k, [x * (hx + out), y - 0.04, z], [x * (next[0] + out), next[1] - 0.04, next[2]], 0.34, 0.062);
+        if (next) chain(k, [x * (hx + out), y - 0.04, z], [x * (next[0] + out), next[1] - 0.04, next[2]], 0.3, 0.08, CHAIN);
         // The loose end.
-        chain(k, [x * (hx + out), y - 0.06, z], [x * (hx + out), y - 0.5, z], 0, 0.062);
+        chain(k, [x * (hx + out), y - 0.06, z], [x * (hx + out), y - 0.5, z], 0, 0.08, CHAIN);
       });
     }
   }
@@ -180,12 +181,12 @@ function roof(k: Kit, what: NonNullable<Gear['top']>, { edge: [a, b], tall, flag
   }
 }
 
-/** A torn flag on a pole, which streams backwards. */
+/** A torn flag on a pole, which streams backwards and inwards, so that people behind can see it too. */
 function flag(k: Kit, [x, y, z]: XYZ, tall: number, mark: string): void {
   k.cyl(0.028, tall, [x, y + tall / 2, z], PIPE, 'iron', [0, 0, 0], 7);
   k.ball(0.055, [x, y + tall, z], '#a39c94', 'metal');
   // It waves a little, and it is cut in five strips.
-  const at = (t: number, up: boolean): XYZ => [x + Math.sin(t * 5) * 0.07, y + tall - 0.08 - (up ? 0 : 0.5) + (up ? -0.05 : 0.07) * t, z - 0.03 - t * 0.95];
+  const at = (t: number, up: boolean): XYZ => [x - t * 0.7 + Math.sin(t * 5) * 0.07, y + tall - 0.08 - (up ? 0 : 0.5) + (up ? -0.05 : 0.07) * t, z - 0.03 - t * 0.7];
   for (let i = 0; i < 5; i++) {
     const [p, q] = [i / 5, (i + 1) / 5];
     const colour = i % 2 ? '#1c1a1a' : mark;
@@ -239,9 +240,9 @@ function dressBike(k: Kit, gear: Gear, mark: string): Kit {
     }
   } else if (gear.sides === 'chains') {
     for (const x of [-1, 1]) {
-      chain(k, [x * 0.16, 0.6, 0.4], [x * 0.24, 0.0, 0.1], 0.1, 0.045);
-      chain(k, [x * 0.2, 0.52, 0.3], [x * 0.22, 0.42, -0.5], 0.28, 0.045);
-      chain(k, [x * 0.16, 0.58, -0.66], [x * 0.18, 0.2, -0.7], 0, 0.045);
+      chain(k, [x * 0.16, 0.6, 0.4], [x * 0.24, 0.0, 0.1], 0.1, 0.055, CHAIN);
+      chain(k, [x * 0.2, 0.52, 0.3], [x * 0.22, 0.42, -0.5], 0.28, 0.055, CHAIN);
+      chain(k, [x * 0.16, 0.58, -0.66], [x * 0.18, 0.2, -0.7], 0, 0.055, CHAIN);
     }
   }
   if (gear.top === 'flag') flag(k, [0, 0.68, -1.0], 1.35, mark);
