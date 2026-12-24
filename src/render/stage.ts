@@ -5,6 +5,7 @@ import { buildProps, type Prop } from '../sim/props';
 import type { Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { Particles } from './fx';
+import { free } from './kit';
 import { buildClutter, buildCliffScenery, buildDressing, buildGround, buildScenery, buildSky, buildStrips } from './land';
 import { columns, HELL, hazards, hellAir, hellGround, hellLava, hellPiste, hellSky, hellTick } from './hell';
 import { buildLava, buildPlainSky, PLAIN_HAZE, plainGround, plainPiste } from './plain';
@@ -116,7 +117,7 @@ export function buildStage(id: MapId, phone: boolean): Stage {
       fx.tick(dt, camera);
     },
     dispose: () => {
-      group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+      free(group);
       bed.dispose();
     },
   };

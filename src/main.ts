@@ -230,7 +230,10 @@ function clear(): void {
   sound.drive(null);
   sound.lava(0);
   fallen.clear();
-  if (actors) scene.remove(actors.group);
+  if (actors) {
+    scene.remove(actors.group);
+    actors.dispose();
+  }
   race?.dispose();
   stage.scenery.restore();
   race = actors = director = null;
