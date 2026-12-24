@@ -6,7 +6,7 @@ import type { Actors } from './actors';
 export interface Marked { id: number; colour: string; name: string | null; foe: boolean }
 
 /** How big things are: in metres when they are near, but at least and at most this many pixels from the middle to the edge. */
-const SIZE = { person: [0.62, 8, 17], bot: [0.3, 3.5, 8], name: [0.62, 8, 15] } as const;
+const SIZE = { person: [0.62, 8, 17], bot: [0.3, 3.5, 8], name: [0.62, 10, 16] } as const;
 /** A name is drawn this big, in pixels of the picture that holds all the names. */
 const ROW = { wide: 512, high: 64 };
 /** Over the roof, in metres. */
