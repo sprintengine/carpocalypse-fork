@@ -3,9 +3,9 @@ import { curve } from '../track';
 import type { MapData, P, Scatter, Way } from './map';
 
 /**
- * A lap around the top of a volcano, with the lava always on the left. The road splits five times. Then the rim road runs
- * along the top, and the ledge road hangs just below it on the inside, with nothing between it and the lava. Three
- * shortcuts go out over the lava itself. `s` is the distance along the middle line, and `off` is how far to the right of
+ * A lap around the top of a volcano, with the lava always on the left and the crater wall on the right. The road splits five
+ * times. Then the rim road runs along the top, and the ledge road hangs just below it on the inside, with nothing between it
+ * and the lava. Three shortcuts go out over the lava itself. Once a lap the road is broken, and everybody has to jump. `s` is the distance along the middle line, and `off` is how far to the right of
  * it a place is, so a negative `off` lies on the lava side.
  */
 const LAVA = 8;
@@ -21,7 +21,22 @@ const CORNERS: [number, number][] = [
   [-390, -112], [-412, 50], [-335, 202],
 ];
 
-/** The middle line, with a point on every metre. It is a closed loop. */
+/** Where the road is broken for everybody, as metres along the lap, and the straight that they jump on. */
+const CHASM = { at: 965, length: 42 };
+
+/** Makes points straight from `a` to `b`, which count along them, and bends them back over `ease` on both sides. */
+function straighten<T extends number[]>(points: T[], a: number, b: number, ease: number): T[] {
+  const [p, q] = [points[a], points[b]];
+  return points.map((o, i) => {
+    const w = smoothstep(a - ease, a, i) * (1 - smoothstep(b, b + ease, i));
+    const t = (i - a) / (b - a);
+    const out = [...o] as T;
+    for (const k of [0, 1]) out[k] = lerp(o[k], lerp(p[k], q[k], t), w);
+    return out;
+  });
+}
+
+/** The middle line, with a point on about every metre. It is a closed loop. */
 const LINE = ((): [x: number, z: number][] => {
   const n = CORNERS.length;
   const round = Array.from({ length: n + 5 }, (_, i): P => [...CORNERS[(i + n - 2) % n], 0]);
@@ -37,12 +52,13 @@ const LINE = ((): [x: number, z: number][] => {
   for (let i = 1; i < loop.length; i++) far.push(far[i - 1] + Math.hypot(loop[i][0] - loop[i - 1][0], loop[i][1] - loop[i - 1][1]));
   const count = Math.round(far[far.length - 1]);
   let j = 0;
-  return Array.from({ length: count }, (_, i) => {
+  const even = Array.from({ length: count }, (_, i): [number, number] => {
     const d = (i / count) * far[far.length - 1];
     while (far[j + 1] < d) j++;
     const t = (d - far[j]) / (far[j + 1] - far[j]);
     return [lerp(loop[j][0], loop[j + 1][0], t), lerp(loop[j][1], loop[j + 1][1], t)];
   });
+  return straighten(even, CHASM.at - 40, CHASM.at + 90, 45);
 })();
 const L = LINE.length;
 const wrap = (s: number): number => ((s % L) + L) % L;
@@ -74,16 +90,16 @@ interface Split {
 }
 const SPLITS: Split[] = [
   {
-    name: 'hangman fork', from: 0.055, to: 0.205, kind: 'apart', ground: 'ash',
+    name: 'hangman fork', from: 0.055, to: 0.198, kind: 'apart', ground: 'ash',
     rim: { patches: [['humps', 0.32, 0.66]], strips: [0.2, 0.76] }, ledge: { hops: [0.5] },
     cut: { name: 'the rib', reach: 28, half: 4.5, pull: 0.6 },
   },
   {
-    name: 'the gallows', from: 0.255, to: 0.405, kind: 'touch', ground: 'ash',
+    name: 'the gallows', from: 0.242, to: 0.385, kind: 'touch', ground: 'ash',
     rim: { hops: [0.27], strips: [0.7] }, ledge: { patches: [['glass', 0.42, 0.56]] },
   },
   {
-    name: 'the breach', from: 0.455, to: 0.625, kind: 'apart', ground: 'rock',
+    name: 'the breach', from: 0.478, to: 0.632, kind: 'apart', ground: 'rock',
     rim: { patches: [['glass', 0.42, 0.55]], strips: [0.2, 0.7] }, ledge: { patches: [['humps', 0.34, 0.6]] },
     cut: { name: 'the big jump', reach: 42, half: 8, pull: 0.7, gap: { u: 0.4, length: 38 }, top: 1.35 },
   },
@@ -141,6 +157,10 @@ SPLITS.forEach((split, i) => {
   ways.push({
     name: i ? `before ${split.name}` : 'start', mark: 'none', from: `meet ${i}`, to: open, half: SHARED, bank: 3, ground: split.ground,
     points: many(before, from, (s) => place(s, 0, 0)),
+    ...(split.name === 'the breach' && {
+      gap: { d: CHASM.at - before, length: CHASM.length, ramp: 24, rise: 4.6, deep: 30 },
+      strips: [-6.5, 0, 6.5].map((lane) => ({ d: CHASM.at - before - 44, lane, top: 1.3 })),
+    }),
   });
   const line = (road: 'rim' | 'ledge' | 'cut'): P[] => many(from, to, (s) => place(s, ...lane(split, road, (s - from) / (to - from))));
   const lower = line('ledge');
@@ -170,18 +190,10 @@ SPLITS.forEach((split, i) => {
   }
   const { cut } = split;
   if (!cut) return;
-  const points = line('cut');
-  if (cut.gap) {
-    // A jump has to be straight, from before the ramp until everybody has landed.
-    const last = points.length - 1;
-    const [a, b] = [Math.round(last * 0.35), Math.round(last * 0.64)];
-    const [p, q] = [points[a], points[b]];
-    points.forEach((o, i) => {
-      const w = smoothstep(0.24, 0.35, i / last) * (1 - smoothstep(0.64, 0.75, i / last));
-      const t = (i - a) / (b - a);
-      points[i] = [lerp(o[0], lerp(p[0], q[0], t), w), lerp(o[1], lerp(p[1], q[1], t), w), o[2]];
-    });
-  }
+  const round = line('cut');
+  // A jump has to be straight, from before the ramp until everybody has landed.
+  const part = (u: number): number => Math.round((round.length - 1) * u);
+  const points = cut.gap ? straighten(round, part(0.35), part(0.64), part(0.11)) : round;
   const total = long(points);
   ways.push({
     name: cut.name, mark: 'cut', colour: '#ff6a1a', from: open, to: close, half: cut.half, bank: 3, ground: split.ground, points, pull: cut.pull,
@@ -222,17 +234,21 @@ function land(x: number, z: number): number {
   const { s, off } = nearest(x, z);
   const [outer, inner] = EDGES[Math.floor(s) % L];
   const rough = noise(x * 0.09, z * 0.09);
-  // Outside, the volcano falls away steeply, and then less so.
-  const past = Math.max(0, off - outer - 5);
+  // Outside, the wall of the crater rises above the road, and behind it the volcano falls away.
+  const past = Math.max(0, off - outer - 4);
   const wide = clamp((off - inner) / (outer - inner), 0, 1);
   const spread = smoothstep(2 * SHARED, 2 * (APART + ROAD), outer - inner);
-  const y = top(s) + spread * lerp(DOWN, UP, wide) - past * 0.42 + (fbm(x * 0.03, z * 0.03) * 5 + rough) * smoothstep(0, 25, past);
+  const wall = smoothstep(2, 13, past) * (11 + fbm(x * 0.035, z * 0.035) * 9 + rough * 1.5) - Math.max(0, past - 17) * 0.8;
+  let y = top(s) + spread * lerp(DOWN, UP, wide) + wall;
+  // The lava comes through the gap, up to the wall.
+  const broken = smoothstep(-2, 2, s - CHASM.at + rough) * (1 - smoothstep(-2, 2, s - CHASM.at - CHASM.length + rough));
+  y = lerp(y, FLOOR, broken * (1 - smoothstep(2, 9, past)));
   // Inside, it drops straight into the lava.
   return lerp(FLOOR + rough, Math.max(y, LAVA - 4), smoothstep(-9, -4, off - inner + rough));
 }
 
 function scatter({ r, slope, roadDist, add }: Scatter): void {
-  // Boulders lie on the outside only, so that everybody can see the lava.
+  // Boulders lie behind the wall and on it, so that everybody can see the lava.
   for (let i = 0; i < 2600; i++) {
     const [x, z] = [(r() * 2 - 1) * (HALF[0] - 10), (r() * 2 - 1) * (HALF[1] - 10)];
     const size = r();
@@ -254,7 +270,10 @@ export const cauldron: MapData = {
     glass: { grip: 0.45, colour: '#17121f', sound: 'ice' },
     humps: { grip: 1, colour: '#8a6a58', bumps: { rise: 0.45, every: 10 } },
   },
-  lava: (x, z) => (nearest(x, z).off < 0 ? LAVA : -Infinity),
+  lava: (x, z) => {
+    const { s, off } = nearest(x, z);
+    return off < 0 || (off < 22 && s > CHASM.at - 6 && s < CHASM.at + CHASM.length + 6) ? LAVA : -Infinity;
+  },
   main: { points: [], half: ROAD },
   branches: [],
   river: [],
