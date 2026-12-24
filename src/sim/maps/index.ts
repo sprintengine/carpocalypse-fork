@@ -1,5 +1,6 @@
 import { Track } from '../track';
 import { canyon } from './canyon';
+import { cauldron } from './cauldron';
 import { snowpark } from './snowpark';
 import type { MapData } from './map';
 
@@ -7,6 +8,7 @@ import type { MapData } from './map';
 export const MAPS = {
   canyon,
   snowpark,
+  cauldron,
 } satisfies Record<string, MapData>;
 
 export type MapId = keyof typeof MAPS;
