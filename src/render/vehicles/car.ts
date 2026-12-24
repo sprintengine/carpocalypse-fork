@@ -69,8 +69,8 @@ export function car(look: Livery): Kit {
 
   // The tail: a dark panel with four round lights, below the edge of the deck.
   const tail: XYZ[] = [[-0.86, 0.76, -1.86], [0.86, 0.76, -1.86], [0.98, 0.48, -1.96], [-0.98, 0.48, -1.96], [-0.84, 0.24, -1.92], [0.84, 0.24, -1.92]];
-  k.sheet(tail[1], tail[0], tail[3], tail[2], paint);
-  k.sheet(tail[2], tail[3], tail[4], tail[5], IRON, 'iron');
+  k.sheet(tail[0], tail[1], tail[2], tail[3], paint);
+  k.sheet(tail[3], tail[2], tail[5], tail[4], IRON, 'iron');
   k.plate([0.42, 0.26, 0.03], [0, 0.62, -1.925], trim, 'paint', [0.34, 0, 0]);
   for (const x of [-1, 1]) {
     k.plate([0.52, 0.25, 0.07], [x * 0.58, 0.61, -1.93], '#131212', 'iron', [0.3, 0, 0]);
@@ -82,8 +82,8 @@ export function car(look: Livery): Kit {
   k.tube([[-0.98, 0.42, -1.86], [-0.9, 0.34, -2.06], [-0.36, 0.34, -2.08], [-0.3, 0.41, -2.08], [0.3, 0.41, -2.08], [0.36, 0.34, -2.08], [0.9, 0.34, -2.06], [0.98, 0.42, -1.86]], 0.042, '#6d625a', 'iron', 0.05);
 
   // The nose: a slotted grille, lamps behind bars, and a ram.
-  k.sheet([-0.7, 0.38, 2.16], [0.7, 0.38, 2.16], [0.8, 0.24, 2.22], [-0.8, 0.24, 2.22], '#131212', 'iron');
-  k.sheet([-0.8, 0.24, 2.22], [0.8, 0.24, 2.22], [0.74, 0.06, 2.12], [-0.74, 0.06, 2.12], IRON, 'iron');
+  k.sheet([0.7, 0.38, 2.16], [-0.7, 0.38, 2.16], [-0.8, 0.24, 2.22], [0.8, 0.24, 2.22], '#131212', 'iron');
+  k.sheet([0.8, 0.24, 2.22], [-0.8, 0.24, 2.22], [-0.74, 0.06, 2.12], [0.74, 0.06, 2.12], IRON, 'iron');
   for (const x of [-1, 1]) {
     for (const dx of [0.44, 0.64]) {
       k.cyl(0.075, 0.05, [x * dx, 0.31, 2.2], '#fff0c0', 'glow', [Math.PI / 2, 0, 0], 14);
