@@ -90,14 +90,14 @@ test('nobody drives out of the crater', () => {
 
 test('lava and vents warn before they burn, in the same round every time', () => {
   const free = TIDE.every - TIDE.lasts - TIDE.warn;
-  expect([1, free - 0.1, free + 0.1, TIDE.every - TIDE.lasts + 0.1, TIDE.every + 1].map(tideAt)).toEqual([0, 0, 1, 2, 0]);
+  expect([1, free - 0.1, free + 0.1, TIDE.every - TIDE.lasts + 0.1, TIDE.every + 1].map((t) => tideAt(t))).toEqual([0, 0, 1, 2, 0]);
   const v = arena.vents[0];
   expect([v.at + 0.1, v.at + 3, v.at - 0.5, v.at + VENT.every + 0.1].map((t) => ventAt(v, t))).toEqual([2, 0, 1, 2]);
 });
 
 test('each mode goes round its own maps', () => {
   expect(mapsFor('race')).not.toContain('ember');
-  expect(mapAfter('ember')).toBe('ember');
+  expect(mapsFor('flags').map(mapAfter)).toEqual(['frost', 'ember']);
   const [first, ...rest] = mapsFor('race');
   expect([...rest, first].map((_, i) => mapAfter(mapsFor('race')[i]))).toEqual([...rest, first]);
 });

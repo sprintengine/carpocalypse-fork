@@ -4,25 +4,29 @@ import { TEAMS, TIDE, tideAt, VENT, ventAt, type Arena, type Block } from '../si
 import { rng } from '../sim/noise';
 import type { Track } from '../sim/track';
 import { clock, GLOWING, HEAT_GLSL, upright, UPRIGHT } from './hell';
+import { thinIce } from './frost';
 import { BASALT_GLSL, noiseTile, rockGlsl } from './rock';
 import { surfaces } from './surface';
 
 /** The iron of the forts and of the ramps: dark sheets with rust that runs down them. `aPaint` is a glowing colour, or stripes when it is below zero. */
-function iron(flat: boolean): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.55, polygonOffset: flat, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
-  m.customProgramCacheKey = () => `iron${flat}`;
+function iron(flat: boolean, cold: boolean): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: cold ? 0.1 : 0.55, polygonOffset: flat, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+  m.customProgramCacheKey = () => `iron${flat}${cold}`;
   m.onBeforeCompile = (s) => {
     s.uniforms.uTile = { value: noiseTile() };
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aPaint; attribute vec2 aSheet; varying vec3 vW, vPaint; varying vec2 vSheet;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vPaint = aPaint; vSheet = aSheet;');
+      .replace('#include <common>', '#include <common>\nattribute vec3 aPaint; attribute vec2 aSheet; varying vec3 vW, vPaint; varying vec2 vSheet; varying float vUp;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vPaint = aPaint; vSheet = aSheet; vUp = normal.y;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vW, vPaint; varying vec2 vSheet; uniform sampler2D uTile;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vW, vPaint; varying vec2 vSheet; varying float vUp; uniform sampler2D uTile;')
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         vec2 wall = vec2(vW.x + vW.z, vW.y);
         float n1 = texture2D(uTile, ${flat ? 'vW.xz * 0.045' : 'wall * vec2(0.09, 0.022)'}).r, n2 = texture2D(uTile, ${flat ? 'vW.xz * 0.19' : 'wall * 0.17'}).r;
         float rust = smoothstep(0.44, 0.60, n1 * 0.65 + n2 * 0.35);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.085, 0.028) * (0.6 + n2 * 0.9), rust * 0.8) * (0.72 + 0.56 * n2);
+        ${cold ? /* glsl */ `
+        // In the cold it is wood, with snow that has blown against it.
+        diffuseColor.rgb = mix(vec3(0.20, 0.095, 0.042), vec3(0.34, 0.175, 0.080), n2) * (0.35 + diffuseColor.r * 9.0) * (0.75 + 0.5 * n1);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.86, 0.95), ${flat ? 'smoothstep(0.42, 0.56, n1 * 0.65 + n2 * 0.35) * 0.85' : 'max(smoothstep(0.45, 0.9, vUp), rust * 0.35)'});` : 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.085, 0.028) * (0.6 + n2 * 0.9), rust * 0.8) * (0.72 + 0.56 * n2);'}
         ${flat ? /* glsl */ `
         // Seams and bolts between the sheets.
         vec2 sheet = abs(fract(vSheet / 3.0) - 0.5) * 3.0;
@@ -31,11 +35,11 @@ function iron(flat: boolean): THREE.MeshStandardMaterial {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012), seam) + bolt * 0.10;
         if (vPaint.x < -0.5) {
           float bar = smoothstep(0.47, 0.50, abs(fract((vSheet.x + vSheet.y) / 3.0) - 0.5) * 2.0);
-          diffuseColor.rgb = mix(mix(vec3(0.022, 0.020, 0.020), vec3(0.95, 0.47, 0.012), bar), diffuseColor.rgb, smoothstep(0.52, 0.62, n2) * 0.7);
+          diffuseColor.rgb = mix(mix(${cold ? 'vec3(0.86, 0.90, 0.95), vec3(0.80, 0.035, 0.022)' : 'vec3(0.022, 0.020, 0.020), vec3(0.95, 0.47, 0.012)'}, bar), diffuseColor.rgb, smoothstep(0.52, 0.62, n2) * 0.7);
         }` : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.42, 0.92, rust);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - rust * 0.9;')
-      .replace('#include <emissivemap_fragment>', '// Lava lights the iron from below.\ntotalEmissiveRadiance += max(vPaint, 0.0) * 1.7 + diffuseColor.rgb * vec3(1.0, 0.36, 0.09) * 0.55;');
+      .replace('#include <emissivemap_fragment>', '// Lava lights the iron from below.\ntotalEmissiveRadiance += max(vPaint, 0.0) * 1.7' + (cold ? ';' : ' + diffuseColor.rgb * vec3(1.0, 0.36, 0.09) * 0.55;'));
   };
   return m;
 }
@@ -74,7 +78,7 @@ function walls(arena: Arena): THREE.Mesh {
     for (let i = 0; i <= posts; i++) add([0.7, h * 2 + 0.5, d * 2 + 0.3], [(i / posts) * (w * 2 - 0.7) - w + 0.35, 0.1, 0], '#7a5238');
     add([w * 2, 0.24, d * 1.7], [0, h + 0.1, 0], '#2a2422', team < 0 ? [0.5, 0.17, 0.02] : rgb(TEAMS[team].colour));
   }
-  const mesh = new THREE.Mesh(mergeGeometries(parts), iron(false));
+  const mesh = new THREE.Mesh(mergeGeometries(parts), iron(false, !!arena.look));
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
@@ -94,7 +98,7 @@ function leaps(arena: Arena): THREE.Mesh {
     const under = (d < 2 ? [] : [-0.8, 0, 0.8]).map((x) => painted(new THREE.BoxGeometry(0.5, 1.4, d * 1.1).translate(x * w, -0.9, d * 0.42), '#6b4a34'));
     return [top, ...under].map((g) => g.applyMatrix4(placed(b)));
   });
-  const mesh = new THREE.Mesh(mergeGeometries(parts), iron(true));
+  const mesh = new THREE.Mesh(mergeGeometries(parts), iron(true, !!arena.look));
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
@@ -133,7 +137,7 @@ function sheets(track: Track, arena: Arena): THREE.Mesh {
   const geo = new THREE.BufferGeometry();
   for (const [name, list, size] of [['position', pos, 3], ['color', col, 3], ['aPaint', paint, 3], ['aSheet', sheet, 2]] as const) geo.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
   geo.computeVertexNormals();
-  const mat = iron(true);
+  const mat = iron(true, !!arena.look);
   mat.side = THREE.DoubleSide;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
@@ -248,6 +252,7 @@ function tide(track: Track, arena: Arena): { add: THREE.Object3D[]; tick: (time:
 
 /** Holes that hiss, glow, and then blow a column of fire into the air. */
 function vents(track: Track, arena: Arena): { add: THREE.Object3D[]; tick: (time: number) => void } {
+  const cold = !!arena.look;
   const add: THREE.Object3D[] = [];
   const ticks = arena.vents.map((v, i) => {
     const y = track.heightAt(v.x, v.z);
@@ -265,20 +270,20 @@ function vents(track: Track, arena: Arena): { add: THREE.Object3D[]; tick: (time
           // Cracks run from the hot middle to a burnt edge.
           float crack = 1.0 - smoothstep(0.0, 0.10, texture2D(uTile, vW.xz / 34.0).g + d * 0.03);
           float h = smoothstep(0.75, 0.0, d) * (0.45 + 0.55 * uPower) + crack * smoothstep(1.1, 0.4, d) * (0.5 + 0.4 * uPower) + (m - 0.5) * 0.2;
-          vec3 c = heat(clamp(h, 0.0, 1.0));
+          vec3 c = ${cold ? 'mix(vec3(0.75, 0.88, 0.96), vec3(0.01, 0.16, 0.24), smoothstep(0.2, 0.6, h))' : 'heat(clamp(h, 0.0, 1.0))'};
           gl_FragColor = vec4(c, smoothstep(1.12, 0.85, d));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     })));
     const jet = new THREE.Mesh(upright([{ x: v.x, y: y - 0.3, z: v.z, size: 17 }], rng(i + 3)), new THREE.ShaderMaterial({
-      uniforms: own, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...GLOWING, vertexShader: UPRIGHT(0.7),
+      uniforms: own, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...(cold ? {} : GLOWING), vertexShader: UPRIGHT(0.7),
       fragmentShader: /* glsl */ `varying vec2 vU; varying float vS, vFar; uniform float uT, uPower; uniform sampler2D uTile;
         void main(){
           float y = vU.y / max(uPower, 0.02), x = (vU.x - 0.5) * 2.0;
           float a = texture2D(uTile, vec2(x * 0.09 + vS, vU.y * 0.10 - uT * 0.35)).r, b = texture2D(uTile, vec2(x * 0.25 - vS, vU.y * 0.22 - uT * 0.6)).r;
           float f = smoothstep(0.0, 0.7, 1.0 - abs(x) / (0.34 + y * 0.35) + (a - 0.5) * 1.8 + (b - 0.5) * 1.2 - y * 0.5) * smoothstep(1.0, 0.7, y) * smoothstep(1.0, 0.8, abs(x));
-          gl_FragColor = vec4(mix(vec3(1.0, 0.15, 0.01), vec3(1.6, 0.8, 0.1), f) * f, 1.0);
+          gl_FragColor = ${cold ? 'vec4(mix(vec3(0.45, 0.68, 0.85), vec3(0.95), f), f * 0.85)' : 'vec4(mix(vec3(1.0, 0.15, 0.01), vec3(1.6, 0.8, 0.1), f) * f, 1.0)'};
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -300,7 +305,7 @@ function vents(track: Track, arena: Arena): { add: THREE.Object3D[]; tick: (time
 /** Everything that stands in an arena. `tick` takes the time of the race, because the lava and the vents follow that clock. */
 export function buildArena(track: Track, arena: Arena): { group: THREE.Group; tick: (time: number) => void } {
   const group = new THREE.Group();
-  const [flood, holes, roof] = [tide(track, arena), vents(track, arena), roofs(arena)];
+  const [flood, holes, roof] = [arena.look ? thinIce(arena) : tide(track, arena), vents(track, arena), roofs(arena)];
   group.add(walls(arena), leaps(arena), sheets(track, arena), ...flood.add, ...holes.add);
   if (roof) group.add(roof);
   return { group, tick: (time) => (flood.tick(time), holes.tick(time)) };

@@ -4,7 +4,7 @@ import type { Track } from './track';
 
 /** The size of one square, in metres. A bridge is three or four of them wide. */
 const CELL = 2.5;
-const KINDS: Kind[] = ['open', 'lava', 'wall', 'bridge', 'cave', 'flood', 'gap', 'ramp'];
+const KINDS: Kind[] = ['open', 'lava', 'wall', 'bridge', 'cave', 'flood', 'gap', 'ramp', 'ice'];
 /** Places that lead from one shore to the other. */
 const ACROSS: Kind[] = ['bridge', 'cave', 'flood', 'gap'];
 /** How wide a shore can be, in metres. */
@@ -57,10 +57,14 @@ export class Nav {
       let kind = there === 'open' && arena.blocks.some((b) => b.look === 'ramp' && inside(b, x, z)) ? 'wall' : there;
       // A pool that lies beside a jump is not a part of it.
       if (kind === 'gap' && !arena.crossings.some((q) => q.jump && Math.hypot(q.x - x, q.z - z) < 24)) kind = 'lava';
+      // There is room enough to go round thin ice, so bots never drive on it.
+      if (kind === 'flood' && arena.holes) kind = 'lava';
       this.kinds[c] = KINDS.indexOf(kind);
       this.room[c] = kind === 'lava' || kind === 'wall' ? 0 : 99;
+      if (kind === 'ice') this.gate[c] = arena.crossings.findIndex((q) => !q.jump && !q.downhill);
       if (!ACROSS.includes(kind)) continue;
-      const far = arena.crossings.map((q) => Math.hypot(q.x - x, q.z - z));
+      // The end of a long way across can be closer to a jump than to its own middle.
+      const far = arena.crossings.map((q) => (!!q.jump === (kind === 'gap') ? Math.hypot(q.x - x, q.z - z) : Infinity));
       this.gate[c] = far.indexOf(Math.min(...far));
     }
     const steepAt = (x: number, z: number): number => Math.hypot(track.heightAt(x + 2, z) - track.heightAt(x - 2, z), track.heightAt(x, z + 2) - track.heightAt(x, z - 2)) / 4;

@@ -52,7 +52,9 @@ export class FlagHud {
     const e = document.createElement('canvas');
     [e.width, e.height] = [284, Math.round((284 * halfZ) / halfX)];
     const pen = e.getContext('2d')!;
-    const colours = { open: '#7d655b', ramp: '#e8d8b0', lava: '#ff6a1c', gap: '#ff6a1c', flood: '#c78a5a', bridge: '#e8d8b0', cave: '#4d3d38', wall: '' };
+    const hot = { open: '#7d655b', ramp: '#e8d8b0', lava: '#ff6a1c', gap: '#ff6a1c', flood: '#c78a5a', bridge: '#e8d8b0', cave: '#4d3d38', ice: '', wall: '' };
+    const cold = { ...hot, open: '#a9bccf', ramp: '#c9804e', lava: '#12395a', gap: '#12395a', cave: '#3f9fc4', ice: '#6cc3dc' };
+    const colours = flags.arena.look ? cold : hot;
     for (let i = 0; i < e.width; i += 2) {
       for (let j = 0; j < e.height; j += 2) {
         const colour = colours[flags.nav.kindAt((i / e.width - 0.5) * 2 * halfX, (j / e.height - 0.5) * 2 * halfZ)];

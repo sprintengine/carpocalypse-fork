@@ -661,6 +661,7 @@ let lavaIn = 0;
 /** How near the camera is to lava, from 0 far away to 1 right above it. It looks around itself a few times a second. */
 function lavaNear(dt: number): number {
   const { track } = stage;
+  if (track.map.arena?.look === 'ice') return 0;
   if (!track.map.lava || (lavaIn -= dt) > 0) return track.map.lava ? lavaHeard : 0;
   lavaIn = 0.15;
   let least = Infinity;
@@ -697,6 +698,8 @@ function flagged(e: Extract<RaceEvent, { type: 'flag' }>): void {
 }
 
 function handle(e: RaceEvent): void {
+  // What lies in the crevasses of an arena in the snow is water.
+  if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return handle({ ...e, type: 'splash' });
   if (e.type === 'flag') return flagged(e);
   const { fx, shade, scenery, props } = stage;
   const me = !director && e.type !== 'fence' && e.id === mine;
@@ -1005,7 +1008,7 @@ function results(): void {
 const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 const DID: Record<Feat, (n: number) => string> = {
   air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`, bomb: (n) => `bombed people ${times(n)}`,
-  lava: (n) => `fell into the lava ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
+  lava: (n) => `fell into the ${stage.track.map.arena?.look === 'ice' ? 'water' : 'lava'} ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
 };
 function praise(): void {
   const pay = document.createElement('p');

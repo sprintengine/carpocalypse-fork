@@ -35,6 +35,8 @@ const NEAR = { guard: 66, foe: 30 };
 const THINK = 4;
 /** How hard they brake and turn, in m/s². */
 const HARD = { brake: 9, turn: 9.5 };
+/** How much of that is left on ice. */
+const SLICK = 0.45;
 
 /** Drives the bots in capture the flag. */
 export class Raiders {
@@ -56,7 +58,7 @@ export class Raiders {
     const { x, z } = r.vehicle.pos;
     const team = teamOf(r.id);
     const to = this.flags.carried(r) ? team : 1 - team;
-    const costs = arena.crossings.map((_, i) => nav.costAt(nav.home(to, i, false), x, z) * (0.7 + this.rand() * 0.6));
+    const costs = arena.crossings.map((q, i) => nav.costAt(nav.home(to, i, false), x, z) * (0.7 + this.rand() * 0.6) * (q.seems ?? 1) * (q.downhill && q.downhill > 0 !== (to === 1) ? 1.3 : 1));
     this.minds[r.id].pick = costs.indexOf(Math.min(...costs));
   }
 
@@ -134,6 +136,7 @@ export class Raiders {
     const v = r.vehicle;
     const { pos, fwd } = v;
     const speed = Math.max(0, v.speed);
+    const hold = this.holds(pos.x + fwd.x * speed * 0.4, pos.z + fwd.z * speed * 0.4);
     const goal = this.goal(r);
     mind.most = 60;
     mind.jump = false;
@@ -178,10 +181,10 @@ export class Raiders {
     const [a, b] = [Math.hypot(ax, az), Math.hypot(bx, bz)];
     if (b > 4 && a > 1) {
       const turn = Math.acos(clamp((ax * bx + az * bz) / (a * b), -1, 1));
-      mind.most = Math.sqrt((HARD.turn * 11) / (turn + 0.02) + 2 * HARD.brake * Math.max(0, a - 4));
+      mind.most = Math.sqrt(hold * ((HARD.turn * 11) / (turn + 0.02) + 2 * HARD.brake * Math.max(0, a - 4)));
     }
     const off = Math.abs(Math.atan2(ax * -fwd.z + az * fwd.x, ax * fwd.x + az * fwd.z));
-    if (off > 0.15) mind.most = Math.min(mind.most, Math.max(7, Math.sqrt((HARD.turn * a) / (2 * Math.sin(Math.min(off, 1.57))))));
+    if (off > 0.15) mind.most = Math.min(mind.most, Math.max(7, Math.sqrt((hold * HARD.turn * a) / (2 * Math.sin(Math.min(off, 1.57))))));
     // A narrow place needs a steady hand, and the paths over the lake start with a drop.
     const soon = path.slice(0, Math.max(3, Math.ceil(speed / 2.5)));
     const tight = Math.min(...soon.map(([x, z]) => nav.roomAt(x, z)));
@@ -225,6 +228,11 @@ export class Raiders {
     return 'goes';
   }
 
+  /** How well the ground holds a vehicle, from 0 to 1. */
+  private holds(x: number, z: number): number {
+    return this.flags.nav.kindAt(x, z) === 'ice' ? SLICK : 1;
+  }
+
   /** Lava that they would slide into if nothing changed. */
   private danger(r: Racer): boolean {
     const { nav } = this.flags;
@@ -233,7 +241,7 @@ export class Raiders {
     const pace = Math.hypot(v.x, v.z);
     if (pace < 2) return false;
     const tide = tideAt(this.race.time + 0.8) === 2 && nav.kindAt(pos.x, pos.z) !== 'flood';
-    const stop = (pace * pace) / (2 * 8.5) + 2;
+    const stop = (pace * pace) / (2 * 8.5 * this.holds(pos.x, pos.z)) + 2;
     for (let d = 3; d < stop; d += 2.5) {
       const kind = nav.kindAt(pos.x + (v.x / pace) * d, pos.z + (v.z / pace) * d);
       if (kind === 'wall') return false;

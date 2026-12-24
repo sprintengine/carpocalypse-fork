@@ -1,6 +1,7 @@
-import type { Arena, Block, Kind, Vent } from '../arena';
+import type { Arena, Kind, Vent } from '../arena';
 import { fbm, lerp, noise, smoothstep } from '../noise';
 import { curve } from '../track';
+import { away, both, hillsAt, kicksAt, twice, Yard } from './field';
 import type { MapData, P, Scatter, Way } from './map';
 
 /**
@@ -24,12 +25,6 @@ const PATH: [number, number, number, number] = [-26, -16, -70, -38];
 
 const { hypot, sin, abs, sign, min, max, atan2, cos, PI } = Math;
 const river = (z: number): number => 48 * sin((z / 190) * PI);
-const away = (x: number, z: number, [a, b, c, d]: readonly number[]): number => {
-  const t = max(0, min(1, ((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2)));
-  return hypot(x - a - t * (c - a), z - b - t * (d - b));
-};
-/** The nearer one of two things that lie opposite each other. */
-const both = (f: (x: number, z: number) => number, x: number, z: number): number => min(f(x, z), f(-x, -z));
 /** The ground is rough in the same way on both sides. */
 const rough = (x: number, z: number): number => (noise(x, z) + noise(-x, -z)) / 2;
 
@@ -67,17 +62,9 @@ const mountain = (x: number, z: number): number => min(abs(z) - 122, 46 + 4 * si
 const tunnel = (x: number, side: number): number => side * (CAVE + 9 * sin((x - river(side * CAVE)) * 0.055) * side);
 
 function hills(x: number, z: number): number {
-  let y = 0;
-  for (const [a, b, r, h] of HILLS) y += h * (1 - smoothstep(0, 1, hypot(x - a, z - b) / r)) ;
+  let y = hillsAt(HILLS, x, z);
   for (const [a, b, r, h, every, way] of WAVES) y += h * (1 - smoothstep(0.6, 1, hypot(x - a, z - b) / r)) * (0.5 - 0.5 * cos((((x - a) * sin(way) + (z - b) * cos(way)) / every) * PI * 2));
-  for (const [a, b, way, long, half, h] of RAMPS) {
-    const [along, side] = [(x - a) * cos(way) - (z - b) * sin(way), abs((x - a) * sin(way) + (z - b) * cos(way))];
-    if (along < 0 || along > long + 7) continue;
-    // Behind the lip it slopes down, so that nobody gets stuck against it.
-    const up = along < long ? (along / long) ** 1.6 : 1 - smoothstep(0, 7, along - long);
-    y = max(y, h * up * (1 - smoothstep(half, half + 3, side)));
-  }
-  return y;
+  return max(y, kicksAt(RAMPS, x, z));
 }
 
 function land(x: number, z: number): number {
@@ -111,50 +98,22 @@ function kind(x: number, z: number): Kind {
   return abs(az - JUMP) < 8 && abs(x - river(z)) < 32 ? 'ramp' : 'open';
 }
 
-const BLOCKS: Block[] = [];
-const turned = (b: Block): Block => ({ ...b, x: -b.x, z: -b.z, yaw: b.yaw + PI });
-const put = (b: Block): void => void BLOCKS.push(b, turned(b));
-// The fort is a ring of iron plates that lean outwards, with a wide entrance towards the middle and two small doors.
+const yard = new Yard(GROUND);
+const BLOCKS = yard.blocks;
 const FRONT = atan2(-BZ, -BX);
-const off = (a: number, b: number): number => abs(atan2(sin(a - b), cos(a - b)));
-for (let i = 0; i < 28; i++) {
-  const a = (i / 28) * PI * 2;
-  if (off(a, FRONT) < 0.5 || off(a, FRONT + 1.75) < 0.27 || off(a, FRONT - 1.75) < 0.27) continue;
-  // Behind the base it is lower, where a ramp leads over it.
-  const h = off(a, FRONT + PI) < 0.4 ? 1.1 : 2.8;
-  put({ x: BX + 28 * cos(a), z: BZ + 28 * sin(a), y: GROUND + h - 0.4, yaw: PI / 2 - a, size: [3.4, h, 0.5], look: 'metal', tilt: 0.14 });
-}
-for (const [a, b, c, d] of WALLS) put({ x: (a + c) / 2, z: (b + d) / 2, y: GROUND + 1.2, yaw: atan2(-(d - b), c - a), size: [hypot(c - a, d - b) / 2, 2, 0.8], look: 'metal' });
-for (const [x, z, way, long, half, h] of LEAPS) {
-  const slope = atan2(h, long);
-  put({ x: x - (long / 2) * cos(way), z: z + (long / 2) * sin(way), y: GROUND + h / 2 - 0.35, yaw: way + PI / 2, size: [half, 0.3, hypot(long, h) / 2], look: 'ramp', tilt: -slope });
-  // The edge bends down, so that somebody who comes from the other side and falls short slides up over it.
-  put({ x: x + 0.75 * cos(way), z: z - 0.75 * sin(way), y: GROUND + h - 0.95, yaw: way + PI / 2, size: [half, 0.3, 1.1], look: 'ramp', tilt: 0.8 });
-}
+yard.fort(BX, BZ, FRONT);
+for (const w of WALLS) yard.wall(w);
+for (const l of LEAPS) yard.leap(l);
 // The roof of a cave is a row of slabs that lie on the walls beside the road.
 for (let i = -5; i <= 5; i++) {
   const x = river(CAVE) + i * 7.6;
   const [z, next] = [tunnel(x, 1), tunnel(x + 1, 1)];
-  put({ x, z, y: GROUND + 11.5 + (i % 2 ? 0.7 : 0), yaw: atan2(-(next - z), 1), size: [4.4, 2.6, abs(i) === 5 ? 13 : 17], look: 'roof' });
+  yard.put({ x, z, y: GROUND + 11.5 + (i % 2 ? 0.7 : 0), yaw: atan2(-(next - z), 1), size: [4.4, 2.6, abs(i) === 5 ? 13 : 17], look: 'roof' });
 }
 
-// The bank along the rim is there to ride on, and a cliff behind it keeps everybody in the crater.
-const EDGE = 96;
-const rimAt = (a: number): [number, number] => {
-  let [near, far] = [100, 300];
-  while (far - near > 0.05) {
-    const r = (near + far) / 2;
-    if (rim(r * cos(a), r * sin(a)) < 3) near = r;
-    else far = r;
-  }
-  return [near * cos(a), near * sin(a)];
-};
-for (let i = 0; i < EDGE / 2; i++) {
-  const [[a, b], [c, d]] = [rimAt((i / EDGE) * PI * 2), rimAt(((i + 1) / EDGE) * PI * 2)];
-  put({ x: (a + c) / 2, z: (b + d) / 2, y: GROUND + 30, yaw: atan2(-(d - b), c - a), size: [hypot(c - a, d - b) / 2 + 0.6, 34, 0.6], look: 'cliff' });
-}
+yard.close(rim);
 
-const VENTS: Vent[] = ([[-176, 32, 0], [-108, -98, 3], [-66, 92, 6]] as const).flatMap(([x, z, at]) => [{ x, z, radius: 4.2, up: 13, at }, { x: -x, z: -z, radius: 4.2, up: 13, at }]);
+const VENTS: Vent[] = twice([[-176, 32, 0], [-108, -98, 3], [-66, 92, 6]].map(([x, z, at]) => ({ x, z, radius: 4.2, up: 13, at })));
 
 const arena: Arena = {
   bases: [{ x: BX, z: BZ, yaw: atan2(-BX, -BZ), radius: 28 }, { x: -BX, z: -BZ, yaw: atan2(BX, BZ), radius: 28 }],
@@ -168,7 +127,7 @@ const arena: Arena = {
   ],
   blocks: BLOCKS,
   vents: VENTS,
-  ramps: RAMPS.flatMap(([x, z, yaw, long, half]) => [{ x, z, yaw, long, half }, { x: -x, z: -z, yaw: yaw + PI, long, half }]),
+  ramps: twice(RAMPS.map(([x, z, yaw, long, half]) => ({ x, z, yaw, long, half }))),
   floods: [[...PATH, 9.5], [-PATH[0], -PATH[1], -PATH[2], -PATH[3], 9.5]],
   flood: LAVA + 1.9,
 };
