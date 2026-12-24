@@ -34,8 +34,8 @@ function race(n: number, map: MapId = 'canyon') {
   return { room, people, enter, run, on, finish, clock: () => now };
 }
 
-test('the maps for racing go round, and the arena is never among them', () => {
-  expect([mapAfter('canyon'), mapAfter('snowpark'), mapAfter('cauldron'), mapAfter('ember')]).toEqual(['snowpark', 'cauldron', 'canyon', 'ember']);
+test('the maps for racing go round, and the arenas are never among them', () => {
+  expect([mapAfter('canyon'), mapAfter('snowpark'), mapAfter('cauldron'), mapAfter('ember'), mapAfter('frost')]).toEqual(['snowpark', 'cauldron', 'canyon', 'frost', 'ember']);
 });
 
 test('the next race starts by itself after 30 seconds, on the next map', () => {
