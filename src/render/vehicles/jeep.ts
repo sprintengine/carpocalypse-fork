@@ -116,6 +116,9 @@ export function jeep(look: Livery): Kit {
   k.cyl(0.27, 0.06, [0, 0.76, -2.03], '#3a3431', 'iron', [Math.PI / 2, 0, 0], 16);
   skull(k, [0, 0.79, -2.05], 0.42, -1);
   k.plate([1.6, 0.24, 0.14], [0, 0.06, -1.78], IRON, 'iron');
+  // The racer's colour, where the others can see it from behind.
+  for (const x of [-1, 1]) hazard(k, mat([x * 0.63, 0.34, -1.71], [0, Math.PI, 0]), 0.4, 0.26, mark, 2, x);
+  k.plate([1.56, 0.06, 0.05], [0, 0.89, -1.68], mark, 'paint');
   k.plate([0.6, 0.22, 0.03], [0, 0.0, -1.87], '#5f5852', 'iron');
   for (let i = -3; i <= 3; i++) for (const y of [-0.045, 0.045]) k.cyl(0.02, 0.01, [i * 0.075, y, -1.888], '#050505', 'matte', [Math.PI / 2, 0, 0], 6);
   for (const x of [-0.5, 0.5]) k.add(new THREE.TorusGeometry(0.075, 0.024, 5, 12), '#8b8580', 'metal', mat([x, 0.0, -1.88]));

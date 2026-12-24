@@ -5,9 +5,9 @@ import { Kit, mat, sides, type Finish, type XYZ } from '../kit';
 import { markOf, type Livery } from './livery';
 
 /** Bodywork of dark, scorched steel. */
-export const BODY = '#4b4c4f';
+export const BODY = '#6c6d70';
 /** Armour, and the pipes of cages and bumpers. */
-export const IRON = '#4d4844';
+export const IRON = '#6f6963';
 export const PIPE = '#3a3634';
 export const DARK = '#25262a';
 export const RUBBER = '#1c1b1c';
@@ -237,7 +237,7 @@ export function skull(k: Kit, at: XYZ, size: number, way = 1): void {
 
 /** Diagonal warning stripes on a dark sheet. The sheet looks along the z axis of `m` and has its middle there. */
 export function hazard(k: Kit, m: THREE.Matrix4, w: number, h: number, colour: string, stripes = 3, slant = 1): void {
-  k.plate([w, h, 0.03], [0, 0, 0], '#39393b', 'iron', [0, 0, 0], m);
+  k.plate([w, h, 0.03], [0, 0, 0], '#3f3f41', 'iron', [0, 0, 0], m);
   const step = (w + h) / (stripes * 2);
   for (let i = 0; i < stripes; i++) {
     // Cut the band between two diagonals out of the sheet, a little inside its edges.

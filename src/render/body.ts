@@ -64,7 +64,7 @@ vO = position; vOn = normal; vShine = aShine; vEdge = aEdge * ${FAR.toFixed(2)};
           roughnessFactor = mix(mix(roughnessFactor, mix(0.52, 0.26, step(0.85, vShine)), metal), 0.05, glass);
           roughnessFactor = mix(max(roughnessFactor, 0.5 * (1.0 - glass) * (1.0 - metal)), 0.4, bare);
           roughnessFactor = mix(roughnessFactor, 0.9, max(rust, dull * 0.7));`)
-        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.9, max(metal, bare) * (1.0 - grit) * (1.0 - rust));')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n// Scorched armour is duller than clean metal, so that it does not turn black where there is little to mirror.\nmetalnessFactor = mix(metalnessFactor, mix(0.45, 0.9, step(0.85, vShine)), max(metal, bare) * (1.0 - grit) * (1.0 - rust));')
         // Dirt hides the lacquer, and bare metal never had any.
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
           #ifdef USE_CLEARCOAT
