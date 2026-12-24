@@ -26,7 +26,7 @@ export const RACES = {
   canyon: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs'],
   /** For the snow park, which is still being built. */
   snow: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2', 'frantic-descent-two'],
-  /** For the hell maps, which are still being planned. */
+  /** For the maps with lava. */
   hell: ['digital-necrosis'],
 } satisfies Record<string, Track[]>;
 
