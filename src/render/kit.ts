@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export type Finish = 'paint' | 'metal' | 'glass' | 'matte' | 'glow';
+/** `iron` is rough, rusty armour. `metal` is clean and bright. */
+export type Finish = 'paint' | 'metal' | 'iron' | 'glass' | 'matte' | 'glow';
 type Batch = 'paint' | 'matte' | 'glow';
 /** Metal and glass are drawn together with the paint, and a number on every corner says which is which. */
-const SHINE: Partial<Record<Finish, number>> = { metal: 1, glass: 2 };
+const SHINE: Partial<Record<Finish, number>> = { iron: 0.7, metal: 1, glass: 2 };
 
 export const FINISH: Record<Batch, THREE.Material> = {
   paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.08 }),
@@ -18,13 +19,22 @@ export function lacquer(): void {
   FINISH.paint = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08, clearcoat: 1, clearcoatRoughness: 0.06 });
 }
 
-type XYZ = [number, number, number];
+export type XYZ = [number, number, number];
+/** Anything with a smaller radius than this, in metres, is left out of the picture when it is far away. */
+const SMALL = 0.11;
+/** Distances in metres are kept in bytes, and this is the longest one that fits. */
+export const FAR = 2.55;
 
 /** Collects simple shapes and merges them into one mesh per finish, so that a whole vehicle costs a few draw calls. */
 export class Kit {
   private readonly geos: Record<Batch, THREE.BufferGeometry[]> = { paint: [], matte: [], glow: [] };
+  /** With `splits`, small parts go into a separate piece that hides when it is far away. */
+  constructor(private readonly splits = false) {}
 
-  add(geo: THREE.BufferGeometry, colour: THREE.ColorRepresentation, finish: Finish = 'matte', m?: THREE.Matrix4): this {
+  /** Bolts, springs and other small things. They throw no shadow, and nobody sees them from far away. */
+  private readonly small: Record<Batch, THREE.BufferGeometry[]> = { paint: [], matte: [], glow: [] };
+
+  add(geo: THREE.BufferGeometry, colour: THREE.ColorRepresentation, finish: Finish = 'matte', m?: THREE.Matrix4, edges?: Uint8Array): this {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
     if (!g.attributes.normal) g.computeVertexNormals();
@@ -34,17 +44,70 @@ export class Kit {
     const arr = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) c.toArray(arr, i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    const batch: Batch = finish === 'metal' || finish === 'glass' ? 'paint' : finish;
-    if (batch === 'paint') g.setAttribute('aShine', new THREE.BufferAttribute(new Float32Array(n).fill(SHINE[finish] ?? 0), 1));
-    this.geos[batch].push(g);
+    const batch: Batch = finish === 'metal' || finish === 'iron' || finish === 'glass' ? 'paint' : finish;
+    if (batch === 'paint') {
+      g.setAttribute('aShine', new THREE.BufferAttribute(new Float32Array(n).fill(SHINE[finish] ?? 0), 1));
+      g.setAttribute('aEdge', new THREE.BufferAttribute(edges ?? new Uint8Array(n * 4).fill(255), 4, true));
+    }
+    if (this.splits) g.computeBoundingSphere();
+    (this.splits && batch !== 'glow' && g.boundingSphere!.radius < SMALL ? this.small : this.geos)[batch].push(g);
     return this;
   }
 
   box(size: XYZ, at: XYZ, colour: THREE.ColorRepresentation, finish: Finish = 'matte', rot: XYZ = [0, 0, 0], round = 0.05): this {
     const r = Math.min(round, Math.min(...size) * 0.45);
     // Nobody can see the round edges of a thin strip, and they cost a lot of triangles.
-    if (r < 0.022) return this.add(new THREE.BoxGeometry(...size), colour, finish, mat(at, rot));
+    if (r < 0.022) return this.plate(size, at, colour, finish, rot);
     return this.add(new RoundedBoxGeometry(...size, 2, r), colour, finish, mat(at, rot));
+  }
+
+  /** A box with sharp edges, where the paint has worn off and rivets show. */
+  plate(size: XYZ, at: XYZ, colour: THREE.ColorRepresentation, finish: Finish = 'paint', rot: XYZ = [0, 0, 0]): this {
+    const g = new THREE.BoxGeometry(...size).toNonIndexed();
+    const { uv } = g.attributes;
+    const [w, h, d] = size;
+    const sides = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+    const edges = new Uint8Array(uv.count * 4);
+    for (let i = 0; i < uv.count; i++) {
+      const [a, b] = sides[Math.floor(i / 6)];
+      edges.set(bytes(uv.getX(i) * a, (1 - uv.getX(i)) * a, uv.getY(i) * b, (1 - uv.getY(i)) * b), i * 4);
+    }
+    return this.add(g, colour, finish, mat(at, rot), edges);
+  }
+
+  /** A flat sheet between four corners. They go anticlockwise when you look at its front. `joined` is for the sides d-a and b-c. */
+  sheet(a: XYZ, b: XYZ, c: XYZ, d: XYZ, colour: THREE.ColorRepresentation, finish: Finish = 'paint', lined = false, joined = [false, false]): this {
+    const v = [a, b, c, d].map((p) => new THREE.Vector3(...p));
+    const wide = (v[0].distanceTo(v[1]) + v[2].distanceTo(v[3])) / 2;
+    const tall = (v[1].distanceTo(v[2]) + v[3].distanceTo(v[0])) / 2;
+    // Where a sheet carries on into the next one there is no edge to wear off.
+    const [l, r] = joined.map((j) => (j ? FAR : 0));
+    const at = [bytes(l, wide + r, 0, tall), bytes(wide + l, r, 0, tall), bytes(wide + l, r, tall, 0), bytes(l, wide + r, tall, 0)];
+    const order = [0, 1, 2, 0, 2, 3];
+    const g = new THREE.BufferGeometry().setFromPoints(order.map((i) => v[i]));
+    this.add(g, colour, finish, undefined, Uint8Array.from(order.flatMap((i) => at[i])));
+    if (lined) this.add(new THREE.BufferGeometry().setFromPoints([0, 2, 1, 0, 3, 2].map((i) => v[i])), '#1b1a1a');
+    return this;
+  }
+
+  /**
+   * Bodywork of flat sheets, the same on both sides. Every row goes round the left side from the bottom edge up to the
+   * middle, and the rows follow each other from the tail to the nose. `colours` has one entry for each strip along the
+   * body, and null leaves a strip open. `seams` are the rows where one sheet ends and another begins.
+   */
+  hull(rows: XYZ[][], colours: (string | null)[], seams: number[] = [], finish: Finish = 'paint'): this {
+    const whole = (i: number): boolean => i > 0 && i < rows.length - 1 && !seams.includes(i);
+    for (let i = 0; i + 1 < rows.length; i++) {
+      colours.forEach((c, j) => {
+        if (c === null) return;
+        const q = [rows[i + 1][j], rows[i][j], rows[i][j + 1], rows[i + 1][j + 1]];
+        const [a, b, d, e] = q;
+        this.sheet(a, b, d, e, c, finish, true, [whole(i + 1), whole(i)]);
+        const [ma, mb, md, me] = q.map(([x, y, z]): XYZ => [-x, y, z]);
+        this.sheet(mb, ma, me, md, c, finish, true, [whole(i), whole(i + 1)]);
+      });
+    }
+    return this;
   }
 
   cyl(r: number, l: number, at: XYZ, colour: THREE.ColorRepresentation, finish: Finish = 'matte', rot: XYZ = [0, 0, 0], seg = 14, r2 = r): this {
@@ -87,13 +150,19 @@ export class Kit {
 
   build(shadow = true): THREE.Group {
     const group = new THREE.Group();
-    for (const f of Object.keys(this.geos) as Batch[]) {
-      if (!this.geos[f].length) continue;
-      const mesh = new THREE.Mesh(mergeGeometries(this.geos[f]), FINISH[f]);
-      mesh.castShadow = shadow && f !== 'glow';
-      mesh.receiveShadow = f !== 'glow';
-      group.add(mesh);
-    }
+    const put = (to: THREE.Object3D, all: Kit['geos'], shade: boolean): void => {
+      for (const f of Object.keys(all) as Batch[]) {
+        if (!all[f].length) continue;
+        const mesh = new THREE.Mesh(mergeGeometries(all[f]), FINISH[f]);
+        mesh.castShadow = shade && f !== 'glow';
+        mesh.receiveShadow = f !== 'glow';
+        to.add(mesh);
+      }
+    };
+    put(group, this.geos, shadow);
+    const near = new THREE.Group();
+    put(near, this.small, false);
+    if (near.children.length) group.add(new THREE.LOD().addLevel(near, 0).addLevel(new THREE.Object3D(), 28, 0.08));
     return group;
   }
 }
@@ -103,3 +172,5 @@ export function mat(at: XYZ, rot: XYZ = [0, 0, 0]): THREE.Matrix4 {
     new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(1, 1, 1),
   );
 }
+
+const bytes = (...metres: number[]): number[] => metres.map((d) => Math.round((Math.min(d, FAR) / FAR) * 255));
