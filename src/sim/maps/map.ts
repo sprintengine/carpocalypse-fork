@@ -1,3 +1,4 @@
+import type { Arena } from '../arena';
 import type { Cliff } from '../cliffs';
 import type { PropKind, PropShape } from '../props';
 import type { Track } from '../track';
@@ -145,6 +146,8 @@ export interface MapData {
   half: [x: number, z: number];
   /** The roads of a one-way map. The lap, its bumps, its branches and `strips` are not used then. */
   net?: Net;
+  /** Two teams play capture the flag here, and nobody races. The roads of `net` then only shape the land. */
+  arena?: Arena;
   /** The kinds of ground that the ways are made of. Only a map with a `net` uses them. */
   grounds?: Record<string, Ground>;
   /**

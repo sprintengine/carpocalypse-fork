@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { lerp, rng } from './noise';
+import { addBlockColliders } from './arena';
 import { Bombs, TOLD } from './bombs';
 import { Bots } from './bots';
 import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
@@ -150,6 +151,7 @@ export class Race {
     addPropColliders(RAPIER, this.world, track, this.props, G_WORLD);
     addLandmarkColliders(RAPIER, this.world, track, G_WORLD);
     addDeckColliders(RAPIER, this.world, track.decks, G_WORLD);
+    addBlockColliders(RAPIER, this.world, track.map.arena?.blocks ?? [], G_WORLD);
     addCliffColliders(RAPIER, this.world, buildCliffs(track), G_WORLD);
     this.fences = this.props.flatMap((p, i) => (shapeOf(track, p.kind).solid === 'breaks' ? [i] : []));
 

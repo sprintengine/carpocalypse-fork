@@ -1,6 +1,7 @@
 import { Track } from '../track';
 import { canyon } from './canyon';
 import { cauldron } from './cauldron';
+import { ember } from './ember';
 import { snowpark } from './snowpark';
 import type { MapData } from './map';
 
@@ -9,10 +10,20 @@ export const MAPS = {
   canyon,
   snowpark,
   cauldron,
+  ember,
 } satisfies Record<string, MapData>;
 
 export type MapId = keyof typeof MAPS;
 export const MAP_IDS = Object.keys(MAPS) as MapId[];
+/** What people play on a map: they race on it, or two teams capture the flag. */
+export type Mode = 'race' | 'flags';
+export const modeOf = (id: MapId): Mode => ((MAPS[id] as MapData).arena ? 'flags' : 'race');
+export const mapsFor = (mode: Mode): MapId[] => MAP_IDS.filter((id) => modeOf(id) === mode);
+/** The map that follows on this one. Each mode goes round its own maps, so the only map of a mode follows on itself. */
+export function mapAfter(id: MapId): MapId {
+  const ids = mapsFor(modeOf(id));
+  return ids[(ids.indexOf(id) + 1) % ids.length];
+}
 export const isMap = (m: unknown): m is MapId => typeof m === 'string' && Object.hasOwn(MAPS, m);
 
 const built = new Map<MapId, Track>();

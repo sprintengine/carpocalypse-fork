@@ -27,6 +27,7 @@ export const RACES = {
   canyon: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs'],
   snowpark: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2', 'frantic-descent-two'],
   cauldron: ['digital-necrosis', 'chugging-syncopated-riffs'],
+  ember: ['digital-necrosis', 'pressurized-frame'],
 } satisfies Record<MapId, Track[]>;
 
 export type Scene = Screen | 'race' | 'results';
