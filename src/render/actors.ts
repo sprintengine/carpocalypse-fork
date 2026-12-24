@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { PARTS, type Part } from '../sim/ragdoll';
 import type { Race, Racer } from '../sim/race';
-import { SPECS } from '../sim/vehicle';
+import { PACE, SPECS } from '../sim/vehicle';
 import { free } from './kit';
 import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
+import { TRUCK_WHEEL } from './vehicles/parts';
 import { flat, underneath } from './under';
+import { LooseWheels } from './wheels';
 
 interface Actor {
   model: VehicleModel;
@@ -22,16 +24,36 @@ interface Actor {
   /** What casts a shadow: the body first, then the wheels. */
   casters: { body: THREE.Object3D[]; wheels: THREE.Object3D[] };
   thrown: boolean;
+  /** The wheels that were off in the last picture, with one bit for each. */
+  lost: number;
 }
 
 /** On phones only what is near casts a real shadow, in metres from the camera. The shade on the ground below is always there. */
 const NEAR = { body: 30, wheels: 14 };
 
+/**
+ * How a bike leans: at most `most` radians in a bend, and half of what it can at a sideways pull of about half of `force`.
+ * `level` is how much of a side slope it evens out, `quick` how fast it gets there, and `rider` how much of the lean the
+ * rider takes back.
+ */
+const LEAN = { most: 0.42, force: 26, level: 0.7, quick: 8, rider: 0.35 };
+/** How high the seat of the bike is, in metres above its middle. */
+const HIPS = 0.72;
+const side = new THREE.Vector3();
+/** Leans something to the side around a point that is `y` metres above its middle. */
+const pivot = (o: THREE.Object3D, lean: number, y: number): void => {
+  o.rotation.z = lean;
+  o.position.set(y * Math.sin(lean), y * (1 - Math.cos(lean)), 0);
+};
+
 export class Actors {
   readonly group = new THREE.Group();
   readonly list: Actor[];
+  private readonly loose: LooseWheels;
 
   constructor(private readonly race: Race, private readonly few = false) {
+    this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
+    this.group.add(this.loose.group);
     this.list = race.racers.map((r) => {
       const model = buildVehicle(r.vehicle.kind, r.colour);
       const under = new THREE.Mesh(flat, underneath.clone());
@@ -47,7 +69,7 @@ export class Actors {
       };
       if (few) find(model.root, false);
       const a: Actor = {
-        casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false,
+        casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false, lost: 0,
         p0: new THREE.Vector3(), p1: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(),
       };
       this.read(r, a);
@@ -58,6 +80,9 @@ export class Actors {
   }
 
   dispose(): void {
+    // Everybody gets back in, so that the whole shapes leave the memory.
+    for (const a of this.list) for (const c of a.model.crew) c.mesh.geometry = c.whole;
+    this.loose.clear();
     free(this.group);
     for (const a of this.list) a.under.material.dispose();
   }
@@ -91,6 +116,7 @@ export class Actors {
         }
       }
     }
+    if (a.thrown !== !!r.ragdoll) for (const c of a.model.crew) c.mesh.geometry = r.ragdoll ? c.empty : c.whole;
     a.thrown = !!r.ragdoll;
   }
 
@@ -118,10 +144,7 @@ export class Actors {
       const pace = v.grounded ? Math.min(1, Math.abs(v.speed) / 20) : 0;
       dirt.value = THREE.MathUtils.clamp(dirt.value + dt * (v.inWater ? -0.55 : pace * (0.008 + v.mud * 0.2)), 0.04, 1);
       if (bike) {
-        const want = v.crewed ? THREE.MathUtils.clamp(-v.steerAngle * v.speed * 0.16, -0.72, 0.72) : 0;
-        a.lean += (want - a.lean) * Math.min(1, dt * 7);
-        a.model.tilt.rotation.z = a.lean;
-        a.model.tilt.position.y = -Math.abs(a.lean) * 0.1;
+        this.tip(a, r, dt);
       }
       a.model.wheels.forEach((w, k) => {
         const sim = bike ? [v.wheels[k * 2], v.wheels[k * 2 + 1]] : [v.wheels[k]];
@@ -131,6 +154,7 @@ export class Actors {
         w.spin.rotation.x = sim[0].spin;
         if (sim[0].front) w.mount.rotation.y = v.steerAngle * (bike ? 0.8 : 1);
       });
+      if (a.lost !== v.lost) this.unscrew(a, v);
       if (a.seated) a.seated.visible = !r.ragdoll;
       if (a.parts) {
         for (const part of PARTS) {
@@ -140,6 +164,42 @@ export class Actors {
           a.parts[part].position.lerpVectors(l.p0, l.p1, t);
           a.parts[part].quaternion.slerpQuaternions(l.q0, l.q1, t);
         }
+      }
+    });
+    this.loose.tick(dt * PACE);
+  }
+
+  /** Leans a bike into its bend. The physics keeps it square to the ground, so this is only for the eye. */
+  private tip(a: Actor, r: Racer, dt: number): void {
+    const v = r.vehicle;
+    let want = 0;
+    if (v.crewed) {
+      // The lean comes from how hard it really turns, and not from the key that is down.
+      const bend = v.grounded ? LEAN.most * Math.tanh((v.body.angvel().y * v.speed) / LEAN.force) : 0;
+      // On a slope that falls away to the side, the rider stays nearly upright.
+      side.set(1, 0, 0).applyQuaternion(a.q1);
+      want = -bend - THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(side.y, -1, 1)), -0.5, 0.5) * LEAN.level;
+    }
+    a.lean += (want - a.lean) * (1 - Math.exp(-LEAN.quick * dt));
+    // It turns where the tyres touch the ground, so that the wheels do not swing out to the side.
+    const { tilt, wheels } = a.model;
+    pivot(tilt, a.lean, (wheels[0].mount.position.y + wheels[1].mount.position.y) / 2 - v.spec.wheelR);
+    // The rider leans less than the bike does.
+    if (a.seated) pivot(a.seated, -a.lean * LEAN.rider, HIPS);
+  }
+
+  /** Lets the wheels go that have just come off, and hides them on the vehicle. */
+  private unscrew(a: Actor, v: Racer['vehicle']): void {
+    const fresh = v.lost & ~a.lost;
+    a.lost = v.lost;
+    a.model.root.updateMatrixWorld(true);
+    a.model.wheels.forEach((w, k) => {
+      // The physics gives a bike two wheels side by side, where the picture has one.
+      const bit = 1 << (v.kind === 'bike' ? k * 2 : k);
+      const away = new THREE.Vector3(v.kind === 'bike' ? 0 : Math.sign(w.mount.position.x), 0, 0).applyQuaternion(a.model.root.quaternion).setY(0);
+      for (const wheel of w.twin ? [w.spin, w.twin] : [w.spin]) {
+        if (fresh & bit) this.loose.add(wheel, v.kind === 'truck' ? TRUCK_WHEEL : v.spec.wheelR, v.expected, away);
+        wheel.visible = !(v.lost & bit);
       }
     });
   }

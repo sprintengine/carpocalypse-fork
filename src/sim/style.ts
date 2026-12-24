@@ -4,9 +4,9 @@ import { add, dot, len, mul, sub, type V3 } from './vec';
 /** What fills the boost: a long jump, a slide, passing somebody very closely, and ramming somebody. */
 export type Way = 'air' | 'slide' | 'pass' | 'ram';
 
-/** The boost that people earn. A full one lasts `seconds`, and everybody starts with a bit of it, so that they find the button. */
+/** The boost that people earn. What it does is part of each vehicle. Everybody starts with a bit of it, so that they find the button. */
 export const BURST = {
-  seconds: 3, top: 1.22, start: 0.35,
+  start: 0.35,
   /** This much has to be there to begin, so that an empty one does not stutter. */
   least: 0.08,
 };
@@ -17,7 +17,7 @@ const LEAST = { air: 0.9, slide: 15 };
 /** The wheels slip a little in every bend. It is a slide once the nose points this far away from the way they go, as a sine. */
 const ANGLE = 0.3;
 /** Bots do no tricks, so they get their boost over time: a full one takes this many seconds. */
-const TRICKLE = 45;
+const TRICKLE = 28;
 /** Whoever rams somebody with the boost on hits this many times as hard, up to so many metres a second on top. */
 const BLAST = { times: 2, most: 10, lift: 0.25 };
 
@@ -36,7 +36,7 @@ export interface Award {
   n: number;
 }
 /** Fewer than this is nothing to talk about. */
-const WORTH: Feats = { air: 25, slide: 20, ram: 2, lava: 1, thrown: 2 };
+const WORTH: Feats = { air: 25, slide: 20, ram: 2, lava: 1, thrown: 5 };
 
 interface Doing {
   flight: { at: V3; since: number } | null;

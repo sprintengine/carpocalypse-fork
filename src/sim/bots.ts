@@ -60,6 +60,20 @@ export class Bots {
     return { id: best.id, lane: (q.z - p.z) * p.tx - (q.x - p.x) * p.tz };
   }
 
+  /** The speed at which a bot can still make the turn where its branch meets the main road. The road itself knows only its own bends. */
+  private join(r: Racer): number {
+    const { track } = this.race;
+    if (track.net || r.route === track.main) return Infinity;
+    let most = Infinity;
+    for (let d = 0; d <= 60; d += 10) {
+      const [p, q] = [this.aim(r, r.s + d), this.aim(r, r.s + d + 20)];
+      const turn = Math.acos(clamp(p.tx * q.tx + p.tz * q.tz, -1, 1));
+      const slow = clamp(Math.sqrt(9.5 / (turn / 20 + 1e-4)), 11, 60);
+      most = Math.min(most, Math.sqrt(slow * slow + 2 * 7 * d));
+    }
+    return most;
+  }
+
   drive(r: Racer): void {
     const v = r.vehicle;
     const pos = v.pos;
@@ -80,13 +94,13 @@ export class Bots {
       const side = dx * -v.fwd.z + dz * v.fwd.x;
       if (o.id !== prey?.id && Math.abs(side) < 3 && o.vehicle.speed < speed + 1) push += (side > 0 ? -1 : 1) * (3 - Math.abs(side)) * 1.3;
     }
-    // Bots go for about a third of the strips, and for different ones on each lap. They land in the middle of the road.
+    // Bots go for about two thirds of the strips, and for different ones on each lap. They land in the middle of the road.
     let line = v.nitro > 0 ? 0 : r.lane;
     const lap = Math.floor(r.progress / this.race.track.length);
     this.race.boosts.forEach((b, i) => {
       const gap = b.s - r.s;
       const mine = this.race.track.net ? b.route === r.route : gap > -4 && gap < 60 && this.aim(r, b.s) === this.race.track.sampleAt(b.route, b.s);
-      if (gap > -4 && gap < 60 && mine && (r.id * 7 + i * 3 + lap * 5) % 11 < 4) line = b.lane;
+      if (gap > -4 && gap < 60 && mine && (r.id * 7 + i * 3 + lap * 5) % 11 < 7) line = b.lane;
     });
     // Go for whoever they are after, instead of the empty road.
     if (prey) line = prey.lane;
@@ -98,7 +112,10 @@ export class Bots {
     const angle = Math.atan2(side, ahead);
     const c = r.controls;
     c.steer = clamp(angle * 2.6, -1, 1);
-    const limit = this.aim(r, r.s + speed * 0.35).vmax * r.skill;
+    const bend = this.aim(r, r.s + speed * 0.35);
+    const hot = !!this.race.track.map.lava;
+    const join = this.join(r);
+    const limit = Math.min(bend.vmax, join) * r.skill;
     c.throttle = speed < limit ? 1 : 0;
     c.brake = speed > limit + 2.5 ? clamp((speed - limit) / 7, 0.2, 1) : 0;
     if (Math.abs(angle) > 1.3 && speed > 8) c.brake = 0.6;
@@ -106,8 +123,13 @@ export class Bots {
     // They blast into somebody, and otherwise use it wherever the road stays fast for a moment.
     // A bike with too much speed flies past the landing of a jump.
     const jump = v.kind === 'bike' && [1, 1.5, 2, 2.5].some((t) => !this.aim(r, r.s + speed * t).solid);
-    const clear = !jump && this.aim(r, r.s + speed * 0.8).vmax * r.skill > v.spec.vmax;
-    c.boost = r.fuel > (v.lit ? 0 : prey ? 0.15 : 0.35) && Math.abs(angle) < (prey ? 0.3 : 0.2) && clear;
+    const clear = !jump && join > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9);
+    c.boost = r.fuel > (v.lit ? 0 : prey ? 0.1 : 0.25) && Math.abs(angle) < (prey ? 0.3 : 0.2) && clear;
+    // They slide through wide bends on purpose, because that earns boost. A bike would fall over, and beside lava it ends badly.
+    if (!hot && v.kind !== 'bike' && !v.lit && r.fuel < 0.4 && speed > 17 && bend.vmax < 45 && bend.half > 5 && Math.abs(angle) > 0.07 && Math.abs(angle) < 0.6 && r.offTrack < -2 && !prey) {
+      c.handbrake = true;
+      c.steer = Math.sign(angle);
+    }
     if (!v.grounded) {
       c.throttle = 0.5;
       c.brake = 0;

@@ -4,10 +4,18 @@ A bright, chaotic off-road race that runs in the browser. Twenty racers in armou
 out over a canyon circuit with big jumps, a river, mud, a forest and a cliff road. The road splits in two places.
 
 Race alone against bots, or press Race friends and share the code. Up to twenty people can race together, and bots fill
-the rest of the grid. Everybody can give themselves a name, which only their own device remembers. Damage and bombs come next.
+the rest of the grid. Everybody can give themselves a name, which only their own device remembers. Bombs come next.
+
+A hit on a wheel knocks that wheel off. You can drive on with three, slower and with a pull to that side, and the wheel is back
+after ten seconds. Losing a second wheel, a very big crash or lying on the roof makes a wreck: the driver flies out, all the wheels
+come off, and the vehicle is back on the road after a few seconds.
+
+Whoever leaves the road is put back on it, but has to stand there for two seconds. The key that puts you back costs the same.
+Bikes wait only one second, because they come off more often.
 
 Blue strips on the road give a short burst of speed. Two of them lead to a jump. You also earn a boost of your own by
-driving boldly: with long jumps, long slides, close passes and by ramming people. You choose when to use it, and a
+driving boldly: with long jumps, long slides, close passes and by ramming people. A truck's boost lasts twice as long, and a
+bike's is short but much faster. You choose when to use it, and a
 ram with the boost on hits twice as hard. Bots do that too, and they go for people first. The first
 three end up on a podium, beside awards for things like the longest jump.
 
@@ -29,7 +37,7 @@ docker run -p 8080:8080 carpocalypse
 To let friends in from anywhere, `cloudflare/README.md` puts it on Cloudflare in a few steps.
 
 `PORT` and `HOST` choose where it listens, and `ROOMS` is how many games may run at once, which is 20 unless you say
-otherwise. Behind a proxy, `PROXY_HEADER` names the header that holds the address of the caller. A race uses about 3 percent of a fast laptop core and 50 MB of memory. While working on the game, run `npm run dev`
+otherwise. Behind a proxy, `PROXY_HEADER` names the header that holds the address of the caller. A race uses about 5 percent of a fast laptop core and 50 MB of memory. While working on the game, run `npm run dev`
 beside `npm start`.
 
 | | Keyboard | Gamepad | Phone |
@@ -56,6 +64,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 
 - `src/sim/` holds the track, the physics, the bots and the race rules. It has no browser code, so a server can run it too.
 - `src/sim/style.ts` decides what earns boost and how much, and keeps count for the awards. With friends the server hands out the awards.
+- `src/sim/damage.ts` decides what a crash breaks. The wheels that roll away are only for show, and `src/render/wheels.ts` draws them.
 - `src/sim/maps/` holds the maps. Its `README.md` says how to make one: roads that split, bridges, jumps, lava and slippery ground.
 - `src/render/` draws all of that with Three.js. Every model and texture is made in code. The sounds are recordings, and `src/sounds/README.md` says where they come from.
 - `src/render/surface.ts` makes the close-up textures for the ground and the rock. `probes.ts` takes the pictures of the land

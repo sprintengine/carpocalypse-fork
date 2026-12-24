@@ -122,3 +122,63 @@ test('a second tab with the same place takes over, and the first one lets go', (
   expect(b.no).toBe('');
   expect(a.sockets).toHaveLength(1);
 });
+
+test('everybody sees the same missing wheel, also after a reload, and when the server has to take over', () => {
+  const { net, friends: [a, b] } = racing([HOME, WIFI]);
+  net.run(5);
+  const server = [...net.rooms.values()][0]['race']!;
+  const off = (f: Friend): number => f.race!.racers[0].vehicle.lost;
+  a.race!.racers[0].vehicle.lost = 0b0010;
+  net.run(0.6);
+  expect([off(a), off(b), server.racers[0].vehicle.lost]).toEqual([2, 2, 2]);
+
+  // A fresh page knows nothing, and hears it from the server.
+  a.race = null;
+  a.cut();
+  net.run(1.2);
+  expect(a.starts).toBe(2);
+  expect(off(a)).toBe(2);
+  expect(off(b)).toBe(2);
+
+  // The owner is gone, so the server drives on with three wheels, and puts the fourth back in time.
+  a.dead = true;
+  net.run(1.5);
+  expect(server.racers[0].remote).toBe(false);
+  expect(server.racers[0].vehicle.lost).toBe(2);
+  expect(off(b)).toBe(2);
+  net.run(8);
+  expect(server.racers[0].vehicle.lost).toBe(0);
+  expect(off(b)).toBe(0);
+});
+
+test('a wreck looks the same to everybody, and the server finishes it when its driver is gone', () => {
+  const { net, friends: [a, b] } = racing([HOME, WIFI]);
+  net.run(8);
+  const server = [...net.rooms.values()][0]['race']!;
+  a.race!.throwRider(a.race!.racers[0]);
+  net.run(0.5);
+  for (const race of [a.race!, b.race!, server]) {
+    expect(race.racers[0].ragdoll).not.toBeNull();
+    expect(race.racers[0].vehicle.lost).toBe(0b1111);
+  }
+  a.dead = true;
+  net.run(4);
+  for (const race of [b.race!, server]) {
+    expect(race.racers[0].ragdoll).toBeNull();
+    expect(race.racers[0].vehicle.lost).not.toBe(0b1111);
+  }
+});
+
+test('somebody who leaves the page while they wait drives on when they come back', () => {
+  const { net, friends: [a] } = racing([HOME, WIFI]);
+  net.run(8);
+  const me = a.race!.racers[0];
+  a.race!.reset(me);
+  net.run(0.3);
+  expect(me.wait).toBeGreaterThan(0);
+  a.hidden = true;
+  net.run(8);
+  a.hidden = false;
+  net.run(0.2);
+  expect(me.wait).toBe(0);
+});

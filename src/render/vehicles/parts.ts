@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BIKE_POSE, PARTS, PART_SIZE, SEAT_POSE, type Part } from '../../sim/ragdoll';
+import { BIKE_POSE, PARTS, PART_SIZE, SEAT_POSE, SEATS, type Part } from '../../sim/ragdoll';
 import { SPECS, type VehicleKind } from '../../sim/vehicle';
 import { Kit, mat, sides, type Finish, type XYZ } from '../kit';
 import { markOf, type Livery } from './livery';
@@ -134,8 +134,11 @@ export function partMatrix(pose: typeof BIKE_POSE, part: Part): THREE.Matrix4 {
   return new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion(q.x, q.y, q.z, q.w), new THREE.Vector3(1, 1, 1));
 }
 
-export function seatedDriver(k: Kit, at: [number, number, number], look: Livery, scale = 1.12): void {
-  const base = mat(at).scale(new THREE.Vector3(scale, scale, scale));
+/** Puts the driver in. This comes last, because whatever is added after it leaves with the driver. */
+export function seatedDriver(k: Kit, kind: keyof typeof SEATS, look: Livery, scale: number): void {
+  k.crew();
+  const { x, y, z } = SEATS[kind];
+  const base = mat([x, y, z]).scale(new THREE.Vector3(scale, scale, scale));
   // Nobody can see the lower legs, and they would stick out below.
   for (const part of PARTS) if (!part.startsWith('shin')) drawPart(k, part, base.clone().multiply(partMatrix(SEAT_POSE, part)), look);
 }

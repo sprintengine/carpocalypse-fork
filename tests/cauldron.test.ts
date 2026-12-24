@@ -5,7 +5,7 @@ import { trackOf } from '../src/sim/maps';
 import { BURN, DT, initPhysics, Race, type Racer } from '../src/sim/race';
 import type { Route, Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
-import { KINDS, type VehicleKind } from '../src/sim/vehicle';
+import { KINDS, PACE, type VehicleKind } from '../src/sim/vehicle';
 
 // Physics takes a while on a busy machine.
 vi.setConfig({ testTimeout: 60_000 });
@@ -134,7 +134,7 @@ test('friends can race here together, and a fall looks the same to everybody', (
     for (let t = 0; t < seconds; t += 0.05) {
       now += 50;
       a.news?.racers.forEach((n, i) => i !== start.you && own.follow(own.racers[i], n.moving, 0));
-      for (acc += 0.05; acc >= DT; acc -= DT) {
+      for (acc += 0.05 * PACE; acc >= DT; acc -= DT) {
         own.step();
         for (const e of own.events) {
           if (e.type === 'lava' && e.id === start.you) fell++;

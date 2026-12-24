@@ -25,9 +25,10 @@ import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, type MapId } from './sim/maps';
 import type { Award, Feat, Way } from './sim/style';
 import { WATER_Y, type Route } from './sim/track';
+import { ALL } from './sim/damage';
 import { clamp } from './sim/noise';
 import { add, rotate, v3 } from './sim/vec';
-import type { VehicleKind } from './sim/vehicle';
+import { PACE, type VehicleKind } from './sim/vehicle';
 
 const NAMES = [
   'You', 'Dusty', 'Marge', 'Skids', 'Big Al', 'Pickles', 'Roxy', 'Wobble', 'Tank', 'Biscuit', 'Turbo Tina', 'Mudge', 'Clutch', 'Nacho', 'Sprocket',
@@ -535,6 +536,11 @@ function handle(e: RaceEvent): void {
   } else if (e.type === 'thrown') {
     sound.yell(heard(e));
     fallen.add(e.id);
+  } else if (e.type === 'wheel') {
+    const v = race!.racers[e.id].vehicle;
+    const at = add(v.pos, rotate(v.rot, v.wheels[e.wheel].local));
+    fx.burst(at, 10, 5, 4, { kind: 'glow', colour: '#ffcf5a', size: 0.16, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
+    fx.burst(at, 5, 2, 2, { colour: '#6b625c', size: 0.9, life: 0.9, alpha: 0.5 });
   } else if (e.type === 'fence') {
     scenery.hide(e.prop);
     const p = props[e.prop];
@@ -563,7 +569,7 @@ function trail(dt: number): void {
     if (v.boosting && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
       // Blue flames from the back.
       const lv = v.body.linvel();
-      const out = v3(lv.x - v.fwd.x * 9, lv.y, lv.z - v.fwd.z * 9);
+      const out = v3(lv.x * PACE - v.fwd.x * 9, lv.y * PACE, lv.z * PACE - v.fwd.z * 9);
       const n = Math.ceil(dt * 150);
       for (let i = 0; i < n; i++) {
         const side = v.kind === 'bike' ? 0 : (i % 2 ? 0.5 : -0.5) * v.spec.half.x;
@@ -572,9 +578,24 @@ function trail(dt: number): void {
         fx.emit(tail, out, { kind: 'glow', colour: '#f2fdff', size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
       }
     }
+    if (v.lost === ALL && r.ragdoll && Math.random() < dt * (phone ? 14 : 26) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
+      // A wreck smokes, and a flame licks out of it now and then.
+      const from = add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.3, v.spec.half.z * 0.6)));
+      fx.emit(from, v3(0, 2.6, 0), { colour: Math.random() < 0.6 ? '#2b2726' : '#57504c', size: 1.1, life: 1.8, alpha: 0.6, grow: 2.4 });
+      if (Math.random() < 0.4) fx.emit(from, v3(0, 2, 0), { kind: 'glow', colour: '#ff8a1c', size: 0.4, life: 0.35, alpha: 1, grow: -0.6 });
+    }
+    if (v.crewed && v.lost && speed > 3 && Math.random() < dt * 110 && camera.position.distanceToSquared(pos as THREE.Vector3) < (phone ? 45 : 80) ** 2) {
+      // The bare axle strikes sparks from the road.
+      const stump = v.wheels.find((w, i) => w.ground && v.lost & (1 << i));
+      if (stump) {
+        const at = add(pos, rotate(v.rot, v3(stump.local.x, stump.local.y - 0.25, stump.local.z)));
+        fx.emit(at, v3(-v.fwd.x * speed * 0.2, 2 + speed * 0.06, -v.fwd.z * speed * 0.2), { kind: 'glow', colour: Math.random() < 0.5 ? '#ffcf5a' : '#ff9a2e', size: 0.2, life: 0.5, alpha: 1, gravity: 12, spread: 2, grow: 0 });
+      }
+    }
     if (speed < 5 || !v.grounded || camera.position.distanceToSquared(pos as THREE.Vector3) > (phone ? 60 : 130) ** 2) continue;
-    const wheel = v.wheels[2 + Math.floor(Math.random() * 2)];
-    if (!wheel.ground) continue;
+    const which = 2 + Math.floor(Math.random() * 2);
+    const wheel = v.wheels[which];
+    if (!wheel.ground || v.lost & (1 << which)) continue;
     const p = add(pos, rotate(v.rot, v3(wheel.local.x, wheel.local.y - v.spec.wheelR * 0.8, wheel.local.z - 0.2)));
     const back = v3(-v.fwd.x * speed * 0.16, 0.9 + speed * 0.03, -v.fwd.z * speed * 0.16);
     const rate = (r.id === mine ? 60 : 34) * (0.35 + speed / 32 + v.sliding);
@@ -728,19 +749,19 @@ function hud(): void {
   const { track } = stage;
   const left = Math.max(0, track.distance(r.laps) - me.progress);
   set('#lap', !track.round ? `${(left / 1000).toFixed(1)} km` : `${Math.min(r.laps, Math.max(1, Math.floor(me.progress / track.length) + 1))}/${r.laps}`);
-  set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6)}<small> km/h</small>`);
+  set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6 * PACE)}<small> km/h</small>`);
   document.body.style.setProperty('--fuel', me.fuel.toFixed(3));
   const { lit } = me.vehicle;
   $('#fuel').classList.toggle('lit', lit);
   // Once they have used it, they know the button.
   if (lit) $('#fuel').classList.add('known');
-  const count = Math.ceil(-r.time);
+  const count = Math.ceil(-r.time / PACE);
   if (count !== lastCount && count <= 3 && count >= 0) {
     if (count) sound.beep();
     else sound.go();
     lastCount = count;
   }
-  set('#big', r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
+  set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
   drawMap();
 }
 
@@ -752,7 +773,7 @@ function results(): void {
     li.className = r.id === mine ? 'me' : '';
     const dot = document.createElement('i');
     dot.style.background = livery(r.colour).paint;
-    const cells = [String(r.place), nameOf(r.id), r.finishedAt === null ? '' : clock(r.finishedAt)].map((t) => {
+    const cells = [String(r.place), nameOf(r.id), r.finishedAt === null ? '' : clock(r.finishedAt / PACE)].map((t) => {
       const s = document.createElement('span');
       s.textContent = t;
       return s;
@@ -765,7 +786,7 @@ function results(): void {
 const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 const DID: Record<Feat, (n: number) => string> = {
   air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`,
-  lava: (n) => `fell into the lava ${times(n)}`, thrown: (n) => `came off the bike ${times(n)}`,
+  lava: (n) => `fell into the lava ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
 };
 function praise(): void {
   $('#awards').replaceChildren(...(given ?? (race!.judge ? race!.awards : [])).map((a) => {
@@ -802,7 +823,7 @@ function moveCamera(dt: number): void {
       menu.frame(dt);
       focus.copy(menu.focus);
     } else if (director) {
-      director.frame(camera, dt);
+      director.frame(camera, dt * PACE);
       focus.copy(director.focus);
       // The title is on the left, so the vehicles are a little to the right.
       if (portrait) camera.setViewOffset(innerWidth, innerHeight, 0, -innerHeight * 0.1, innerWidth, innerHeight);
@@ -817,6 +838,8 @@ function moveCamera(dt: number): void {
     return;
   }
   if (!race || !actors) return;
+  // It has to keep up with the race.
+  dt *= PACE;
   const me = race.racers[mine];
   const v = me.vehicle;
   actors.focus(mine, focus);
@@ -835,12 +858,13 @@ function moveCamera(dt: number): void {
   }
   if (me.finishedAt !== null) camYaw += dt * 0.7;
   const size = { jeep: 6.9, buggy: 6.7, truck: 9, bike: 5.4 }[v.kind] + (portrait ? 3 : 0);
-  const back = size + fast * 0.05;
+  // A driver in the air is small, so the camera goes nearer.
+  const back = flying ? 5 : size + fast * 0.05;
   if (stage.track.net && !flying && v.grounded) lean += (clamp(-v.fwd.y, 0, 0.5) - lean) * (1 - Math.exp(-3 * dt));
   if (!stage.track.net) lean = 0;
   const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3 + back * lean * 2.3, focus.z - Math.cos(camYaw) * back);
   // Stick to the vehicle along the ground, and follow it up and down more slowly, so that jumps feel high.
-  const k = flying ? 3.5 : 16;
+  const k = flying ? 7 : 16;
   const ahead = new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17 - 7 * lean, focus.z + Math.cos(camYaw) * 4);
   // After a respawn there is no path to follow.
   if (camWas.distanceToSquared(target) > 100) {
@@ -973,7 +997,7 @@ function frame(now: number): void {
   if (actors) actors.group.visible = !menu.group.visible && !podium;
   if (current === 'menu' && race && actors) {
     if (menu.screen === 'home' && !(phone && innerWidth < innerHeight)) {
-      acc += dt;
+      acc += dt * PACE;
       while (acc >= DT) {
         race.step();
         actors.capture();
@@ -992,9 +1016,9 @@ function frame(now: number): void {
   } else if (race && actors) {
     // The race waits while a phone is upright, unless there are friends in it.
     const upright = phone && innerWidth < innerHeight;
-    if (!(upright || waits) || link) acc += dt;
+    if (!(upright || waits) || link) acc += dt * PACE;
     const me = race.racers[mine];
-    input.read(dt, me.controls);
+    input.read(dt * PACE, me.controls);
     if (autopilot) me.bot = true;
     while (acc >= DT) {
       race.step();
@@ -1019,7 +1043,7 @@ function frame(now: number): void {
     sound.lava(current === 'race' && !upright && !waits ? lavaNear(dt) : 0);
     if (me.finishedAt !== null) {
       finishAt ||= race.time;
-      if (race.time - finishAt > 4) {
+      if (race.time - finishAt > 4 * PACE) {
         if (current === 'race') mode('results');
         results();
         praise();

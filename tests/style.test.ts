@@ -55,7 +55,7 @@ test.each(KINDS)('a %s goes faster on its own boost, until that runs out', (kind
       Object.assign(r.controls, { throttle: 1, boost });
       best = Math.max(best, r.vehicle.speed);
     });
-    expect(r.fuel < 0.7).toBe(boost);
+    expect(r.fuel < 0.8).toBe(boost);
     race.dispose();
     return best;
   };
@@ -207,4 +207,31 @@ test('a bot goes for a person who is just ahead, and uses its boost to get there
   expect(lit).toBe(true);
   expect(ways(all, 1)).toContain('ram');
   race.dispose();
+});
+
+test.each(KINDS)('a bot on a %s brakes where the river jump meets the main road, instead of hitting the wall', (kind) => {
+  const race = alone([kind]);
+  const [r] = race.racers;
+  const jump = track.branches[0];
+  const p = track.sampleAt(jump, jump.s1 - 130);
+  Object.assign(r, { bot: true, s: p.s, route: jump, branchPick: [1, 0], far: -Infinity });
+  r.vehicle.place(v3(p.x, track.heightAt(p.x, p.z) + 1, p.z), Math.atan2(p.tx, p.tz), r.vehicle.spec.vmax);
+  const all = run(race, 9);
+  expect(r.route).toBe(track.main);
+  expect(r.s).toBeGreaterThan(jump.s1 + 40);
+  expect(all.some((e) => e.type === 'impact' && !e.landing && e.force > 8)).toBe(false);
+  race.dispose();
+});
+
+test('a full boost lasts longest on a truck and is fastest on a bike', () => {
+  const of = (kind: VehicleKind): { seconds: number; top: number } => {
+    const race = alone([kind]);
+    const { seconds, top } = race.racers[0].vehicle.spec.boost;
+    race.dispose();
+    return { seconds, top };
+  };
+  const [jeep, bike, truck] = [of('jeep'), of('bike'), of('truck')];
+  expect(truck.seconds).toBe(jeep.seconds * 2);
+  expect(bike.seconds).toBeLessThan(jeep.seconds);
+  expect(bike.top).toBeGreaterThan(jeep.top);
 });

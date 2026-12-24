@@ -1,9 +1,15 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { BOOST } from './boosts';
 import { clamp } from './noise';
-import { BURST } from './style';
 import { WATER_Y, type Track } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, yawQ, type Q4, type V3 } from './vec';
+
+/**
+ * How many seconds of the race go by in one second on the clock. Every jump and bend is tuned to the physics, so the
+ * whole race runs faster instead of the vehicles getting higher top speeds, which would fly past every landing.
+ * Everything inside the race counts in its own time, and whatever a person sees or waits for is divided by this.
+ */
+export const PACE = 1.5;
 
 export type VehicleKind = 'jeep' | 'bike' | 'buggy' | 'truck';
 export const KINDS: VehicleKind[] = ['jeep', 'bike', 'buggy', 'truck'];
@@ -25,13 +31,15 @@ export interface Spec {
   vmax: number;
   grip: number;
   steer: number;
+  /** The boost that the driver earns: how many seconds a full one lasts, and the top speed with it, compared with normal. */
+  boost: { seconds: number; top: number };
 }
 
 export const SPECS: Record<VehicleKind, Spec> = {
-  jeep: { mass: 1400, half: v3(0.92, 0.5, 1.85), boxY: 0.32, wheelR: 0.55, wheelX: 0.98, front: 1.3, rear: -1.3, wheelY: -0.42, travel: 0.45, accel: 11.5, vmax: 33, grip: 1.5, steer: 0.55 },
-  bike: { mass: 260, half: v3(0.24, 0.42, 0.8), boxY: 0.28, wheelR: 0.42, wheelX: 0.26, front: 0.8, rear: -0.74, wheelY: -0.3, travel: 0.42, accel: 13.5, vmax: 35.5, grip: 1.55, steer: 0.5 },
-  buggy: { mass: 950, half: v3(0.85, 0.42, 1.8), boxY: 0.25, wheelR: 0.54, wheelX: 1.08, front: 1.55, rear: -1.35, wheelY: -0.34, travel: 0.55, accel: 12.6, vmax: 34, grip: 1.55, steer: 0.55 },
-  truck: { mass: 2700, half: v3(1.1, 0.68, 2.45), boxY: 0.62, wheelR: 0.78, wheelX: 1.25, front: 1.62, rear: -1.62, wheelY: -0.42, travel: 0.55, accel: 10.4, vmax: 31.5, grip: 1.45, steer: 0.5 },
+  jeep: { mass: 1400, half: v3(0.92, 0.5, 1.85), boxY: 0.32, wheelR: 0.55, wheelX: 0.98, front: 1.3, rear: -1.3, wheelY: -0.42, travel: 0.45, accel: 11.5, vmax: 33, grip: 1.5, steer: 0.55, boost: { seconds: 3, top: 1.22 } },
+  bike: { mass: 260, half: v3(0.24, 0.42, 0.8), boxY: 0.28, wheelR: 0.42, wheelX: 0.26, front: 0.8, rear: -0.74, wheelY: -0.3, travel: 0.42, accel: 14.5, vmax: 37, grip: 1.55, steer: 0.5, boost: { seconds: 1.8, top: 1.45 } },
+  buggy: { mass: 950, half: v3(0.85, 0.42, 1.8), boxY: 0.25, wheelR: 0.54, wheelX: 1.08, front: 1.55, rear: -1.35, wheelY: -0.34, travel: 0.55, accel: 12.6, vmax: 34, grip: 1.55, steer: 0.55, boost: { seconds: 3, top: 1.22 } },
+  truck: { mass: 2700, half: v3(1.1, 0.68, 2.45), boxY: 0.62, wheelR: 0.78, wheelX: 1.25, front: 1.62, rear: -1.62, wheelY: -0.42, travel: 0.55, accel: 10.8, vmax: 31.5, grip: 1.45, steer: 0.5, boost: { seconds: 6, top: 1.14 } },
 };
 
 export interface Controls {
@@ -52,6 +60,12 @@ export const G_VEHICLE = (0x0002 << 16) | 0x0013;
 const G_WHEELS = (0x0010 << 16) | 0x0012;
 export const G_RAGDOLL = (0x0004 << 16) | 0x0001;
 const G_WHEEL_RAY = (0x0008 << 16) | 0x0003;
+
+/**
+ * What driving on three wheels is like. The axle drags on a stump that is `stump` times as high as the wheel, and holds the
+ * road badly. The top speed is lower, the steering is weaker, and the vehicle pulls towards the missing wheel, in radians a second.
+ */
+const LAME = { stump: 0.6, grip: 0.35, top: 0.84, steer: 0.7, pull: 0.32 };
 
 export interface Wheel {
   local: V3;
@@ -79,8 +93,10 @@ export class Vehicle {
   inLava = false;
   mud = 0;
   sliding = 0;
-  /** False once a bike has thrown its rider. */
+  /** False once the driver has been thrown out. */
   crewed = true;
+  /** The wheels that have come off, with one bit for each. */
+  lost = 0;
   /** A bot that is catching up gets a little more than 1, and one that is far ahead gets a little less. */
   boost = 1;
   /** Seconds of speed left from a boost strip. */
@@ -124,7 +140,8 @@ export class Vehicle {
         .setCollisionGroups(G_VEHICLE)
         .setMassProperties(
           s.mass,
-          v3(0, kind === 'bike' ? 0 : -0.12, 0),
+          // A truck is tall, so its weight sits lower. Otherwise it rolls over in every fast bend.
+          v3(0, { bike: 0, jeep: -0.12, buggy: -0.12, truck: -0.4 }[kind], 0),
           v3(m * (h * h + l * l) * 1.3, m * (w * w + l * l) * 1.15, m * (w * w + h * h) * 1.9),
           { x: 0, y: 0, z: 0, w: 1 },
         ),
@@ -173,6 +190,7 @@ export class Vehicle {
     this.lit = false;
     this.impact = 0;
     this.crewed = true;
+    this.lost = 0;
   }
 
   /** Runs before the physics step and turns the controls into forces. */
@@ -194,7 +212,7 @@ export class Vehicle {
     const ctl: Controls = this.crewed && !this.inLava ? c : { throttle: 0, brake: 0, steer: 0, handbrake: false };
 
     // Less steering at speed, so that a tap on a keyboard does not spin the vehicle round.
-    const maxSteer = s.steer / (1 + (Math.abs(this.speed) / 17) ** 1.6);
+    const maxSteer = (s.steer * (this.crewed && this.lost ? LAME.steer : 1)) / (1 + (Math.abs(this.speed) / 17) ** 1.6);
     const target = -ctl.steer * maxSteer;
     this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
@@ -210,17 +228,24 @@ export class Vehicle {
     const perWheel = s.mass / 4;
     const k = perWheel * 105;
     const damp = perWheel * 2 * 0.5 * Math.sqrt(105);
-    const full = s.travel + s.wheelR;
+    const lame = this.crewed && !!this.lost;
     const sag = GRAVITY / 105;
     this.nitro = Math.max(0, this.nitro - dt);
     // The two kinds do not add up, so nobody flies further than the strips allow.
-    const own = this.lit ? 1 + (BURST.top - 1) * (bike ? 0.5 : 1) : 0;
+    const own = this.lit ? s.boost.top : 0;
     const fast = Math.max(own, this.nitro > 0 ? this.nitroTop : 0);
     this.grounded = 0;
     this.sliding = 0;
     let normal = v3();
 
-    for (const w of this.wheels) {
+    for (const [i, w] of this.wheels.entries()) {
+      const gone = !!(this.lost & (1 << i));
+      if (gone && !this.crewed) {
+        // A wreck lies on its belly.
+        w.ground = false;
+        continue;
+      }
+      const full = s.travel + s.wheelR * (gone ? LAME.stump : 1);
       const mount = add(pos, rotate(q, v3(w.local.x, w.local.y + s.travel - sag, w.local.z)));
       const hit = this.world.castRayAndGetNormal(
         new R.Ray(mount, mul(up, -1)), full, true, undefined, G_WHEEL_RAY, undefined, body,
@@ -251,15 +276,15 @@ export class Vehicle {
       const vs = dot(pv, side);
       w.spin += (vf / s.wheelR) * dt;
 
-      let mu = s.grip * gripMul;
+      let mu = s.grip * gripMul * (gone ? LAME.grip : 1);
       if (ctl.handbrake && !w.front) mu *= 0.45;
       const limit = mu * Math.max(load, perWheel * 4) * dt;
-      const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top;
+      const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1);
       let drive = 0;
-      if (ctl.throttle > 0) {
+      if (ctl.throttle > 0 && !gone) {
         drive = ctl.throttle * s.accel * this.boost * Math.max(0, 1 - Math.max(0, vf / top) ** 3);
       }
-      if (fast && vf > 0) drive += BOOST.push * clamp((s.vmax * fast - vf) / 4, 0, 1);
+      if (fast && vf > 0 && !gone) drive += BOOST.push * clamp((s.vmax * fast * (lame ? LAME.top : 1) - vf) / 4, 0, 1);
       if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 : ctl.brake * 7 * Math.max(0, 1 + vf / 9);
       if (ctl.throttle === 0 && ctl.brake === 0) drive -= clamp(vf * 0.5, -1.6, 1.6);
       drive -= clamp(vf, -1, 1) * (0.25 + (1 - road) * 2.2 + this.mud * 0.7);
@@ -290,8 +315,8 @@ export class Vehicle {
         const pitchRate = dot(av, left);
         let dw = mul(fwd, clamp(roll * 90 - rollRate * 14, -60, 60) * dt);
         if (!this.grounded) {
-          const lean = (ctl.brake - ctl.throttle * 0.15) * 2.4;
-          dw = add(dw, mul(left, (pitch * 7 - pitchRate * 3 - lean) * dt));
+          const lean = (ctl.brake - ctl.throttle * 0.15) * 9;
+          dw = add(dw, mul(left, (pitch * 40 - pitchRate * 11 - lean) * dt));
         } else {
           dw = add(dw, mul(left, clamp(pitch * 14 - pitchRate * 3, -20, 20) * dt));
         }
@@ -304,7 +329,7 @@ export class Vehicle {
       }
       if (this.grounded >= 2) {
         // A gentle push towards the turn that the driver asked for.
-        const wanted = clamp((this.speed * Math.tan(this.steerAngle)) / (s.front - s.rear), -2.2, 2.2);
+        const wanted = clamp((this.speed * Math.tan(this.steerAngle)) / (s.front - s.rear), -2.2, 2.2) + this.pull();
         const yawRate = dot(body.angvel(), up);
         body.setAngvel(add(body.angvel(), mul(up, (wanted - yawRate) * Math.min(1, dt * (ctl.handbrake ? 1.5 : 5) * hold))), true);
       }
@@ -321,6 +346,12 @@ export class Vehicle {
       body.setLinvel(v3(v.x * keep, Math.max(v.y * keep, -1.3), v.z * keep), true);
     }
     this.expected = body.linvel();
+  }
+
+  /** How much a missing wheel turns the vehicle, in radians a second. */
+  private pull(): number {
+    const side = this.wheels.reduce((n, w, i) => n + (this.lost & (1 << i) ? Math.sign(w.local.x) : 0), 0);
+    return side * LAME.pull * clamp(this.speed / 15, -1, 1);
   }
 
   /** Runs after the physics step. Whatever speed changed beyond our own forces came from hitting something. */

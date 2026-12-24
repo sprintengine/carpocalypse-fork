@@ -4,6 +4,7 @@ import { address, clean, readMine, readNews, writeMine, writeNews, type News, ty
 import { DT, initPhysics, Race } from '../src/sim/race';
 import { trackOf } from '../src/sim/maps';
 import type { Track } from '../src/sim/track';
+import { PACE } from '../src/sim/vehicle';
 
 let track: Track;
 // Two of these run a lot of physics, which takes a while on a busy machine.
@@ -50,13 +51,15 @@ test('a position survives the trip', () => {
   const race = new Race(track, ['jeep'], 4);
   for (let i = 0; i < 500; i++) race.step();
   const r = race.racers[7];
+  r.vehicle.lost = 0b0100;
   const got = readNews(address(writeNews(race), 3, 77, 12).buffer as ArrayBuffer);
   expect([got.spell, got.stamp, got.held, got.racers.length]).toEqual([3, 77, 12, 20]);
   const p = r.vehicle.pos;
   const q = got.racers[7].moving.pos;
   expect(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)).toBeLessThan(0.03);
   expect(got.racers[7].progress).toBeCloseTo(r.progress, 2);
-  expect(readMine(writeMine(r, 9, 5, 40))).toMatchObject({ spell: 9, stamp: 5, delay: 40, me: { thrown: !!r.ragdoll } });
+  expect(readMine(writeMine(r, 9, 5, 40))).toMatchObject({ spell: 9, stamp: 5, delay: 40, me: { thrown: !!r.ragdoll, lost: 0b0100, controls: { boost: r.vehicle.lit, handbrake: r.controls.handbrake } } });
+  expect(got.racers[7].moving.lost).toBe(0b0100);
   expect(readMine(new Uint8Array(5))).toBeNull();
   race.dispose();
 });
@@ -73,7 +76,7 @@ test('the server follows a person, drives for them when they go quiet, and gives
   let acc = 0;
   const play = (): void => {
     a.news?.racers.forEach((n, i) => i && own.follow(own.racers[i], n.moving, 0));
-    for (acc += 0.05; acc >= DT; acc -= DT) own.step();
+    for (acc += 0.05 * PACE; acc >= DT; acc -= DT) own.step();
     room.hear(a.token, writeMine(me, spell, clock(), 0));
   };
   // An own idea of how to drive: the bot's.
@@ -114,15 +117,19 @@ test('a vehicle moves evenly when its messages arrive unevenly', () => {
   const paces: number[] = [];
   let acc = 0;
   let n = 0;
-  let old = a.news?.racers[0].moving.pos;
+  let old = a.news;
   run(10, () => {
-    for (acc += 0.05; acc >= DT; acc -= DT) own.step();
+    for (acc += 0.05 * PACE; acc >= DT; acc -= DT) own.step();
     // They send ten messages a second, and every other one is held up on the way.
     if (n++ % 2 === 0) post.push({ at: clock() + (n % 4 === 1 ? 50 : 0), data: writeMine(me, 0, clock(), 25) });
     while (post.length && post[0].at <= clock()) room.hear(a.token, post.shift()!.data);
-    const pos = a.news?.racers[0].moving.pos;
-    if (pos && old && n > 140) paces.push(Math.hypot(pos.x - old.x, pos.z - old.z) / 0.05);
-    old = pos;
+    const { news } = a;
+    if (news && old && n > 140) {
+      // The news does not come at the same moments as these frames, so its own clock counts.
+      const [p, q] = [news.racers[0].moving.pos, old.racers[0].moving.pos];
+      if (news.time > old.time) paces.push(Math.hypot(p.x - q.x, p.z - q.z) / (news.time - old.time));
+    }
+    old = news;
   });
   const uneven = paces.slice(1).map((p, i) => Math.abs(p - paces[i]) / Math.max(5, paces[i])).sort((x, y) => x - y);
   expect(Math.max(...paces)).toBeGreaterThan(8);

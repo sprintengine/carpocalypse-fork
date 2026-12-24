@@ -4,25 +4,33 @@ import { Bots } from './bots';
 import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
 import { addDeckColliders } from './course';
+import { ALL, Damage, wrecked } from './damage';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
 import { Ragdoll } from './ragdoll';
 import { BURST, Style, type Award, type Way } from './style';
 import { Track, WATER_Y, type Route, type Sample } from './track';
-import { add, len, mul, qmul, sub, v3, type Q4, type V3 } from './vec';
-import { G_WORLD, GRAVITY, KINDS, Vehicle, type Controls, type VehicleKind } from './vehicle';
+import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
+import { G_WORLD, GRAVITY, KINDS, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
 
 export const DT = 1 / 60;
 export const RACERS = 20;
 export const LAPS = 3;
 /** How long somebody sits in the lava before they are back on the road. */
 export const BURN = 2.4;
-const COUNTDOWN = 3.5;
+const COUNTDOWN = 3.5 * PACE;
+/**
+ * How long somebody who left the road stands still once they are back on it, in seconds of the race. Without this, flying
+ * off a bend at full speed costs less than slowing down for it. Bikes come off more often, so they wait half as long.
+ */
+export const waitOf = (kind: VehicleKind): number => (kind === 'bike' ? 1 : 2) * PACE;
 
 export type RaceEvent =
   | { type: 'impact'; id: number; at: V3; force: number; landing: boolean }
   | { type: 'splash'; id: number; at: V3; force: number }
   | { type: 'lava'; id: number; at: V3; force: number }
   | { type: 'thrown'; id: number }
+  /** A wheel has come off. */
+  | { type: 'wheel'; id: number; wheel: number }
   | { type: 'reset'; id: number }
   | { type: 'boost'; id: number }
   /** Somebody drove boldly, and got some boost for it. */
@@ -36,8 +44,10 @@ export interface Moving {
   vel: V3;
   ang: V3;
   controls: Controls;
-  /** The rider is off the bike. */
+  /** The driver is out of the vehicle, or off the bike. */
   thrown: boolean;
+  /** The wheels that are off, with one bit for each. */
+  lost: number;
 }
 
 export interface Racer {
@@ -65,6 +75,8 @@ export interface Racer {
   burn: number;
   /** Time spent stuck, upside down or far from the road. */
   trouble: number;
+  /** How long they still have to stand on the road after a reset. */
+  wait: number;
   /** How close to the limit a bot drives. */
   skill: number;
   lane: number;
@@ -99,6 +111,7 @@ export class Race {
   private readonly bots: Bots;
   private order: Racer[] = [];
   private readonly style: Style;
+  private readonly damage = new Damage(this);
   private readonly people: number;
 
   constructor(
@@ -147,7 +160,7 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, colour: person || people.length > 9 ? id : people.length + ((id - people.length) % (10 - people.length)), vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9,
+        wet: false, burn: 0, trouble: 0, wait: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
@@ -176,18 +189,30 @@ export class Race {
     this.events.push(e);
   }
 
-  private throwRider(r: Racer): void {
-    if (r.ragdoll || r.vehicle.kind !== 'bike') return;
+  /** The driver flies out, and the vehicle is a wreck until it is put back on the road. */
+  throwRider(r: Racer): void {
+    if (r.ragdoll) return;
     const v = r.vehicle;
-    // The rider keeps going at the speed the bike had, and pops up a bit, because that is funnier.
-    const vel = add(mul(v.fwd, Math.min(30, Math.max(6, r.best))), v3(0, 5.5, 0));
-    r.ragdoll = new Ragdoll(RAPIER, this.world, add(v.pos, v3(0, 0.15, 0)), v.rot, vel, this.time * 60 + r.id);
+    const bike = v.kind === 'bike';
+    // Whoever is on their roof is thrown out above the vehicle, because the seat may be below the ground.
+    const over = !bike && v.up.y < 0.6;
+    const rot = over ? yawQ(Math.atan2(v.fwd.x, v.fwd.z)) : v.rot;
+    // They keep going at the speed the vehicle had, and pop up a bit, because that is funnier.
+    const way = bike ? v.fwd : norm(v3(v.fwd.x, 0, v.fwd.z));
+    const vel = add(mul(way, Math.min(30, Math.max(6, r.best))), v3(0, bike ? 5.5 : 7.5, 0));
+    r.ragdoll = new Ragdoll(RAPIER, this.world, add(v.pos, v3(0, over ? 0.9 : 0.15, 0)), rot, vel, this.time * 60 + r.id, v.kind);
     v.crewed = false;
+    v.lost = ALL;
     this.fell(r, 'thrown', { type: 'thrown', id: r.id });
   }
 
-  /** Puts a racer back on the road just behind where they left it. */
+  /** Puts a racer back on the road just behind where they left it, where they have to wait. */
   reset(r: Racer): void {
+    if (r.wait) return;
+    // Whoever has lain in a wreck until the end has waited already. Pressing the button early does not get round it.
+    const { kind } = r.vehicle;
+    const left = r.ragdoll ? wrecked(kind) - r.ragdoll.age : 0;
+    r.wait = left < 0 ? 0 : Math.max(waitOf(kind), left);
     r.ragdoll?.remove();
     r.ragdoll = null;
     const { track } = this;
@@ -214,7 +239,7 @@ export class Race {
       if (this.racers.every((o) => o === r || len(add(o.vehicle.pos, mul(at, -1))) > 4.2)) break;
     }
     this.style.moved(r);
-    r.vehicle.place(at, Math.atan2(p.tx, p.tz), 9);
+    r.vehicle.place(at, Math.atan2(p.tx, p.tz), 0);
     r.trouble = 0;
     r.burn = 0;
     r.offTrack = 0;
@@ -231,6 +256,7 @@ export class Race {
       r.ragdoll = null;
       r.vehicle.crewed = true;
     }
+    r.vehicle.lost = m.lost;
     Object.assign(r.controls, m.controls);
     // It has moved on since the message was sent.
     const pos = sub(add(m.pos, mul(m.vel, age)), body.translation());
@@ -276,7 +302,7 @@ export class Race {
     else {
       v.lit = !!r.controls.boost && r.fuel > (was ? 0 : BURST.least) && v.crewed && !r.burn && r.finishedAt === null && this.time >= 0
         && v.airTime < 0.2 && v.speed > 0;
-      if (v.lit) r.fuel = Math.max(0, r.fuel - DT / BURST.seconds);
+      if (v.lit) r.fuel = Math.max(0, r.fuel - DT / v.spec.boost.seconds);
     }
     if (!v.lit) return;
     if (this.time - r.litAt > 0.5) this.events.push({ type: 'boost', id: r.id });
@@ -297,6 +323,14 @@ export class Race {
         r.controls.brake = 0;
         r.controls.steer = 0;
       }
+      if (r.remote) r.wait = 0;
+      if (r.wait) {
+        r.wait = Math.max(0, r.wait - DT);
+        Object.assign(r.controls, { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false });
+        // Ice and steep roads would carry them off again, so only the springs may move.
+        v.body.setLinvel(v3(0, Math.min(0, v.body.linvel().y), 0), true);
+        r.farAt = this.time;
+      }
       if (r.finishedAt !== null && !r.remote) r.controls.throttle *= 0.55;
       if (!track.round && r.finishedAt !== null && !r.remote && r.s > track.length - 14 - r.place * 7) {
         // The road ends behind the finish, so they stop there, one behind the other.
@@ -313,7 +347,8 @@ export class Race {
       const v = r.vehicle;
       const pos = v.pos;
       if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact, landing: v.cleanLanding });
-      if (!r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 16 : 8) || v.up.y < 0.25)) this.throwRider(r);
+      if (!r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 22 : 15) || (v.up.y < 0 && (v.grounded || v.impact > 1)))) this.throwRider(r);
+      this.damage.step(r);
       r.best = Math.max(r.best * 0.96, len(v.body.linvel()));
       // Whoever has touched lava stays in it until they are put back, also when they slide out on the other side.
       if (v.inLava && !r.burn) this.fell(r, 'lava', { type: 'lava', id: r.id, at: v3(pos.x, track.lavaAt(pos.x, pos.z), pos.z), force: r.best });
@@ -357,9 +392,9 @@ export class Race {
         const stuck = this.time > 2 && (r.bot ? Math.abs(v.speed) < 1.5 : r.offTrack > 1 && trying && len(v.body.linvel()) < 1);
         r.trouble = upsideDown || lost || stuck || r.trouble > 9 ? r.trouble + DT : r.bot && r.trouble > 1.1 && r.trouble < 2.3 ? r.trouble + DT : 0;
         // Whoever has stopped behind the finish may stay there, and the lava has a time of its own.
-        if ((!track.round && r.finishedAt !== null) || r.burn) r.trouble = 0;
+        if ((!track.round && r.finishedAt !== null) || r.burn || r.wait) r.trouble = 0;
         if (r.burn > BURN) this.reset(r);
-        else if (r.ragdoll ? r.ragdoll.age > (r.bot ? 3.5 : 3) : r.trouble > (fallen ? 1.3 : r.bot ? 3.2 : 2.4)) this.reset(r);
+        else if (r.ragdoll ? r.ragdoll.age > wrecked(v.kind) : r.trouble > (fallen ? 1.3 : r.bot ? 3.2 : 2.4)) this.reset(r);
       }
       for (const i of this.fences) {
         const f = this.props[i];

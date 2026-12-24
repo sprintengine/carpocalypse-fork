@@ -5,7 +5,7 @@ import type { MapId } from '../src/sim/maps';
 import { trackOf } from '../src/sim/maps';
 import { rng } from '../src/sim/noise';
 import { DT, Race } from '../src/sim/race';
-import type { VehicleKind } from '../src/sim/vehicle';
+import { PACE, type VehicleKind } from '../src/sim/vehicle';
 
 /** How bad a connection is, in milliseconds. A lost packet holds up everything behind it, because WebSockets keep the order. */
 export interface Quality { delay: number; jitter: number; loss: number }
@@ -121,7 +121,7 @@ export class Friend {
   frame(): void {
     if (!this.race || this.hidden) return;
     this.race.racers[this.you].bot = true;
-    for (this.acc += 0.016; this.acc >= DT; this.acc -= DT) this.race.step();
+    for (this.acc += 0.016 * PACE; this.acc >= DT; this.acc -= DT) this.race.step();
     this.race.events = [];
     this.link.tick();
   }
