@@ -569,7 +569,7 @@ function trail(dt: number): void {
     if (v.boosting && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
       // Blue flames from the back.
       const lv = v.body.linvel();
-      const out = v3(lv.x - v.fwd.x * 9, lv.y, lv.z - v.fwd.z * 9);
+      const out = v3(lv.x * PACE - v.fwd.x * 9, lv.y * PACE, lv.z * PACE - v.fwd.z * 9);
       const n = Math.ceil(dt * 150);
       for (let i = 0; i < n; i++) {
         const side = v.kind === 'bike' ? 0 : (i % 2 ? 0.5 : -0.5) * v.spec.half.x;

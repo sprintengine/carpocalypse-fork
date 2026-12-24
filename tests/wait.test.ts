@@ -76,6 +76,6 @@ test('a wreck is the wait, and the button does not get anybody out of it', () =>
   race.throwRider(r);
   step();
   race.reset(r);
-  expect(r.wait).toBeGreaterThan(waitOf('jeep') - 2 * DT);
+  expect(r.wait).toBeGreaterThan(wrecked('jeep') - 3 * DT);
   race.dispose();
 });

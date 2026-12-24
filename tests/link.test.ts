@@ -168,3 +168,17 @@ test('a wreck looks the same to everybody, and the server finishes it when its d
     expect(race.racers[0].vehicle.lost).not.toBe(0b1111);
   }
 });
+
+test('somebody who leaves the page while they wait drives on when they come back', () => {
+  const { net, friends: [a] } = racing([HOME, WIFI]);
+  net.run(8);
+  const me = a.race!.racers[0];
+  a.race!.reset(me);
+  net.run(0.3);
+  expect(me.wait).toBeGreaterThan(0);
+  a.hidden = true;
+  net.run(8);
+  a.hidden = false;
+  net.run(0.2);
+  expect(me.wait).toBe(0);
+});

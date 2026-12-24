@@ -210,7 +210,9 @@ export class Race {
   reset(r: Racer): void {
     if (r.wait) return;
     // Whoever has lain in a wreck until the end has waited already. Pressing the button early does not get round it.
-    r.wait = r.ragdoll && r.ragdoll.age > wrecked(r.vehicle.kind) ? 0 : waitOf(r.vehicle.kind);
+    const { kind } = r.vehicle;
+    const left = r.ragdoll ? wrecked(kind) - r.ragdoll.age : 0;
+    r.wait = left < 0 ? 0 : Math.max(waitOf(kind), left);
     r.ragdoll?.remove();
     r.ragdoll = null;
     const { track } = this;
