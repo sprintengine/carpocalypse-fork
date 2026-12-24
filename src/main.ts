@@ -761,7 +761,7 @@ function hud(): void {
     else sound.go();
     lastCount = count;
   }
-  set('#big', r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
+  set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
   drawMap();
 }
 
@@ -823,7 +823,7 @@ function moveCamera(dt: number): void {
       menu.frame(dt);
       focus.copy(menu.focus);
     } else if (director) {
-      director.frame(camera, dt);
+      director.frame(camera, dt * PACE);
       focus.copy(director.focus);
       // The title is on the left, so the vehicles are a little to the right.
       if (portrait) camera.setViewOffset(innerWidth, innerHeight, 0, -innerHeight * 0.1, innerWidth, innerHeight);
@@ -838,6 +838,8 @@ function moveCamera(dt: number): void {
     return;
   }
   if (!race || !actors) return;
+  // It has to keep up with the race.
+  dt *= PACE;
   const me = race.racers[mine];
   const v = me.vehicle;
   actors.focus(mine, focus);
@@ -1048,7 +1050,7 @@ function frame(now: number): void {
       }
     }
   }
-  moveCamera(dt * PACE);
+  moveCamera(dt);
   view?.();
   // Mist hangs where the waterfall lands.
   const { foot, fx } = stage;

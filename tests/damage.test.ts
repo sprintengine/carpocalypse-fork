@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, expect, test, vi } from 'vitest';
-import { ALL, HARD, TRUCK, WHEEL_BACK } from '../src/sim/damage';
+import { ALL, HARD, TRUCK, WHEEL_BACK, wrecked } from '../src/sim/damage';
 import { trackOf } from '../src/sim/maps';
 import { initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import type { Track } from '../src/sim/track';
@@ -53,7 +53,7 @@ test.each(CARS)('a %s that lies on its roof throws its driver out, and is soon b
   flip(r, yaw);
   let lowest = Infinity;
   let out = 0;
-  const all = run(race, 4.5, () => {
+  const all = run(race, 6, () => {
     if (!r.ragdoll) return;
     out += 1 / 60;
     expect(r.vehicle.lost).toBe(ALL);
@@ -62,8 +62,8 @@ test.each(CARS)('a %s that lies on its roof throws its driver out, and is soon b
     lowest = Math.min(lowest, pos.y - track.heightAt(pos.x, pos.z));
   });
   expect(all.filter((e) => e.type === 'thrown')).toHaveLength(1);
-  expect(out).toBeGreaterThan(2.3);
-  expect(out).toBeLessThan(2.7);
+  expect(out).toBeGreaterThan(wrecked(kind) - 0.2);
+  expect(out).toBeLessThan(wrecked(kind) + 0.2);
   // They land on the ground, and not under it.
   expect(lowest).toBeGreaterThan(-0.2);
   expect(r.ragdoll).toBeNull();
@@ -160,7 +160,7 @@ test.each(CARS)('a %s can finish a lap on three wheels, whichever one is gone', 
 test('nothing breaks for a while after a wreck', () => {
   const { race, r } = alone('jeep');
   race.throwRider(r);
-  run(race, 2.7);
+  run(race, wrecked('jeep') + 0.2);
   expect(r.ragdoll).toBeNull();
   const v = r.vehicle;
   const smash = (): void => {

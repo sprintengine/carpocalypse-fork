@@ -1,16 +1,17 @@
 import type { Race, Racer } from './race';
+import { PACE, type VehicleKind } from './vehicle';
 import { add, mul, v3, type V3 } from './vec';
 
-/** How long a wreck lies on the road before it is whole again, in seconds. */
-export const WRECKED = 2.5;
+/** How long a wreck lies on the road before it is whole again, in seconds of the race. Bikes throw their riders more often, so it takes them less. */
+export const wrecked = (kind: VehicleKind): number => (kind === 'bike' ? 1.7 : 2.7) * PACE;
 /** All four wheels are off. */
 export const ALL = 0b1111;
-/** For so many seconds after a wreck, nothing breaks. */
+/** For so many seconds after a wreck or a wait, nothing breaks. */
 const SAFE = 3;
 /** One crash is often several hits in a row, and they take only one wheel. */
 const AGAIN = 1;
-/** How long somebody drives on three wheels before the fourth is back, in seconds. */
-export const WHEEL_BACK = 10;
+/** How long somebody drives on three wheels before the fourth is back, in seconds of the race. */
+export const WHEEL_BACK = 10 * PACE;
 /** How long somebody has to be on their roof, in seconds. */
 const ROOF = 0.8;
 /**
@@ -49,7 +50,7 @@ export class Damage {
     const { time, world } = this.race;
     const s = (this.states[r.id] ??= { safe: 1, roof: 0, lost: 0, since: 0 });
     // Every computer keeps these times, because any of them may have to drive this vehicle next.
-    s.safe = r.ragdoll ? SAFE : time > 0 ? Math.max(0, s.safe - world.timestep) : s.safe;
+    s.safe = r.ragdoll || r.wait ? SAFE : time > 0 ? Math.max(0, s.safe - world.timestep) : s.safe;
     s.roof = v.crewed && v.up.y < 0.25 ? s.roof + world.timestep : 0;
     s.since += world.timestep;
     if (r.remote || v.kind === 'bike' || !v.crewed) return this.note(r, s);
