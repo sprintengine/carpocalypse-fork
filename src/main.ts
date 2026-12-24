@@ -1131,8 +1131,15 @@ let clockT = 0;
 /** Small jobs that can wait until the game is on the screen: one of them every few frames. */
 let chores = true;
 let count = 0;
+/** Until when the landing page may stay behind the loading screen, so that these jobs do not make its first seconds jerky. */
+let covered = 0;
 function chore(): void {
-  if (!chores || ++count % 5) return;
+  if (covered && (!chores || performance.now() > covered)) {
+    covered = 0;
+    document.body.classList.remove('loading');
+  }
+  // The race behind the landing page has to run smoothly. What is left then waits for another screen.
+  if (!chores || (!covered && ((current === 'menu' && menu.screen === 'home') || ++count % 5))) return;
   // The time that this takes says nothing about how fast the machine is.
   busy = 2;
   drawn = false;
@@ -1325,6 +1332,10 @@ if (import.meta.env.DEV) {
 // A link from a friend goes straight to their game.
 const invited = new URLSearchParams(location.search).get('game');
 home();
+if (!invited) {
+  covered = performance.now() + 4000;
+  document.body.classList.add('loading');
+}
 requestAnimationFrame(frame);
 if (invited) meet(invited);
 sound.preload();
