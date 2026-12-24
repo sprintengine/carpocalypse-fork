@@ -10,10 +10,10 @@ type Lobby = Extract<Tell, { t: 'room' }>;
 export type Screen = 'home' | 'garage' | 'room';
 
 const ABOUT: Record<VehicleKind, { name: string; line: string; far: number; top: number }> = {
-  jeep: { name: 'Jeep', line: 'Does everything well, and shrugs off a bump.', far: 7.4, top: 1.9 },
-  bike: { name: 'Dirt bike', line: 'The fastest of all, until something hits you.', far: 5.2, top: 1.7 },
+  jeep: { name: 'Warhound', line: 'An armoured jeep. Does everything well, and shrugs off a bump.', far: 7.4, top: 1.9 },
+  bike: { name: 'Banshee', line: 'A motorbike with teeth. The fastest of all, until something hits you.', far: 5.2, top: 1.7 },
   buggy: { name: 'Reaper', line: 'A stripped muscle car. Quick, light and happy in the air.', far: 7.2, top: 1.6 },
-  truck: { name: 'Truck', line: 'Slow to start. Everybody else moves over.', far: 9.6, top: 2.5 },
+  truck: { name: 'Juggernaut', line: 'A truck behind a plough. Slow to start. Everybody else moves over.', far: 9.6, top: 2.5 },
 };
 /** How each vehicle compares with the others, from a quarter to a full bar. */
 function bars(kind: VehicleKind): number[] {
