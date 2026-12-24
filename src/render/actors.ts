@@ -58,6 +58,8 @@ export class Actors {
   }
 
   dispose(): void {
+    // Everybody gets back in, so that the whole shapes leave the memory.
+    for (const a of this.list) for (const c of a.model.crew) c.mesh.geometry = c.whole;
     free(this.group);
     for (const a of this.list) a.under.material.dispose();
   }
@@ -91,6 +93,7 @@ export class Actors {
         }
       }
     }
+    if (a.thrown !== !!r.ragdoll) for (const c of a.model.crew) c.mesh.geometry = r.ragdoll ? c.empty : c.whole;
     a.thrown = !!r.ragdoll;
   }
 

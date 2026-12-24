@@ -44,6 +44,14 @@ export class Kit {
   /** Bolts, springs and other small things. They throw no shadow, and nobody sees them from far away. */
   private readonly small: Record<Batch, THREE.BufferGeometry[]> = { paint: [], matte: [], glow: [] };
 
+  /** How many shapes there were when the driver came in. */
+  private rest: Record<'geos' | 'small', Record<Batch, number>> | null = null;
+  /** Whatever is added from now on belongs to the driver, who can leave. */
+  crew(): void {
+    const count = (all: Kit['geos']): Record<Batch, number> => ({ paint: all.paint.length, matte: all.matte.length, glow: all.glow.length });
+    this.rest = { geos: count(this.geos), small: count(this.small) };
+  }
+
   add(geo: THREE.BufferGeometry, colour: THREE.ColorRepresentation, finish: Finish = 'matte', m?: THREE.Matrix4, edges?: Uint8Array): this {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
@@ -160,18 +168,21 @@ export class Kit {
 
   build(shadow = true): THREE.Group {
     const group = new THREE.Group();
-    const put = (to: THREE.Object3D, all: Kit['geos'], shade: boolean): void => {
+    const put = (to: THREE.Object3D, name: 'geos' | 'small', shade: boolean): void => {
+      const all = this[name];
       for (const f of Object.keys(all) as Batch[]) {
         if (!all[f].length) continue;
         const mesh = new THREE.Mesh(mergeGeometries(all[f]), FINISH[f]);
+        const { rest } = this;
+        if (rest && rest[name][f] < all[f].length) mesh.userData.empty = all[f].slice(0, rest[name][f]).reduce((n, g) => n + g.attributes.position.count, 0);
         mesh.castShadow = shade && f !== 'glow';
         mesh.receiveShadow = f !== 'glow';
         to.add(mesh);
       }
     };
-    put(group, this.geos, shadow);
+    put(group, 'geos', shadow);
     const near = new THREE.Group();
-    put(near, this.small, false);
+    put(near, 'small', false);
     if (near.children.length) group.add(new THREE.LOD().addLevel(near, 0).addLevel(new THREE.Object3D(), level.near, 0.08));
     return group;
   }
@@ -181,6 +192,22 @@ export function mat(at: XYZ, rot: XYZ = [0, 0, 0]): THREE.Matrix4 {
   return new THREE.Matrix4().compose(
     new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(1, 1, 1),
   );
+}
+
+const without = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+/** The same shape without the driver, who is at the end of it. The two share their memory, also on the graphics card. */
+export function emptied(whole: THREE.BufferGeometry, count: number): THREE.BufferGeometry {
+  let g = without.get(whole);
+  if (!g) {
+    without.set(whole, (g = new THREE.BufferGeometry()));
+    for (const [name, a] of Object.entries(whole.attributes)) g.setAttribute(name, a);
+    whole.computeBoundingSphere();
+    g.boundingSphere = whole.boundingSphere;
+    g.setDrawRange(0, count);
+    const same = g;
+    whole.addEventListener('dispose', () => same.dispose());
+  }
+  return g;
 }
 
 const bytes = (...metres: number[]): number[] => metres.map((d) => Math.round((Math.min(d, FAR) / FAR) * 255));

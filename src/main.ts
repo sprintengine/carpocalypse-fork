@@ -765,7 +765,7 @@ function results(): void {
 const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 const DID: Record<Feat, (n: number) => string> = {
   air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`,
-  lava: (n) => `fell into the lava ${times(n)}`, thrown: (n) => `came off the bike ${times(n)}`,
+  lava: (n) => `fell into the lava ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
 };
 function praise(): void {
   $('#awards').replaceChildren(...(given ?? (race!.judge ? race!.awards : [])).map((a) => {
