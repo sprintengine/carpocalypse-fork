@@ -212,7 +212,8 @@ h1 { position: absolute; left: var(--edge); top: 8vh; font-size: min(27vh, 12vw)
 #home nav { position: absolute; left: var(--edge); bottom: var(--low); display: flex; align-items: center; gap: clamp(18px, 3vw, 44px); }
 #meet, #join { padding: .3em 0; border: 0; border-bottom: 3px solid transparent; font: inherit; font-size: clamp(20px, 4.6vh, 40px); text-transform: uppercase; }
 #meet:hover { color: #ffd21f; }
-#join { width: 5.2em; border-radius: 0; border-bottom-color: rgb(255 255 255 / .45); color: #fff; background: none; user-select: text; -webkit-user-select: text; touch-action: auto; }
+#meet:has(+ #join:valid) { color: #ffd21f; }
+#join { width: 6em; border-radius: 0; border-bottom-color: rgb(255 255 255 / .45); color: #fff; background: none; user-select: text; -webkit-user-select: text; touch-action: auto; }
 #join:focus { border-bottom-color: #ffd21f; }
 #join::placeholder { color: rgb(255 255 255 / .7); }
 .note { position: absolute; font-weight: 600; font-size: clamp(16px, 3.4vh, 26px); text-shadow: 0 1px 4px rgb(38 12 4 / .8); }

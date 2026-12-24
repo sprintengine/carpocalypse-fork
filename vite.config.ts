@@ -1,6 +1,13 @@
+import { createHash } from 'node:crypto';
+import { globSync, readFileSync, statSync } from 'node:fs';
 import { defineConfig } from 'vite';
 
+/** Names this version of the game. The page and the server may be built on different computers, so it comes from the code alone. */
+const sum = createHash('sha256');
+for (const file of globSync('{src,server}/**/*.{ts,css}').sort()) if (statSync(file).isFile()) sum.update(file).update(readFileSync(file));
+
 export default defineConfig({
+  define: { __BUILD__: JSON.stringify(sum.digest('hex').slice(0, 12)) },
   // The game server is one file that needs nothing else beside it.
   ssr: { noExternal: true },
   // In development the game server runs beside this one, with `npm start`.

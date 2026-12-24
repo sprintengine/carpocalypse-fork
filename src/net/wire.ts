@@ -8,6 +8,8 @@ import { KINDS, type VehicleKind } from '../sim/vehicle';
 
 /** The letters of a game code. No vowels, so that a code never spells anything, and no letters that look alike. */
 export const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
+/** What the code of a game can look like. People can make up their own, such as SMITH1. */
+export const CODE = /^[A-Z0-9]{3,12}$/;
 /** How many people can share a race, which is everybody on the grid. Each has a colour of their own. */
 export const PEOPLE = RACERS;
 export const isKind = (k: unknown): k is VehicleKind => KINDS.includes(k as VehicleKind);
@@ -34,9 +36,13 @@ export type Ask =
   | { t: 'back' }
   | { t: 'leave' };
 
+declare const __BUILD__: string;
+/** Names this version of the game. The build fills it in. */
+export const BUILD = __BUILD__;
+
 /** What the server says. A name is empty for people who have not given one. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
 export type Tell =
-  | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId }
+  | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; /** The version of the game that the server runs. */ build: string }
   | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; gears: Gear[]; you: number; map: MapId }
   /** Who did what best so far, for everybody who has finished. */
   | { t: 'awards'; awards: Award[] }
