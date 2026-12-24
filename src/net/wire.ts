@@ -8,10 +8,20 @@ export const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 export const PEOPLE = RACERS;
 export const isKind = (k: unknown): k is VehicleKind => KINDS.includes(k as VehicleKind);
 
+/** How many letters a name can have. */
+export const LONGEST = 14;
+/** Makes a name fit to show to others, whatever somebody sent. It is empty for people who do not want one. */
+export function clean(name: unknown): string {
+  if (typeof name !== 'string') return '';
+  const kept = name.slice(0, 200).normalize('NFC').replace(/[^\p{L}\p{M}\p{N} .'’_-]/gu, '').replace(/ +/g, ' ').trim();
+  return [...kept].slice(0, LONGEST).join('').trim();
+}
+
 /** What a browser asks for. */
 export type Ask =
-  | { t: 'join'; code?: string; token?: string; kind: VehicleKind; map?: MapId }
+  | { t: 'join'; code?: string; token?: string; kind: VehicleKind; map?: MapId; name?: string }
   | { t: 'kind'; kind: VehicleKind }
+  | { t: 'name'; name: string }
   | { t: 'map'; map: MapId }
   /** Starts the countdown, in which everybody picks a vehicle. */
   | { t: 'go' }
@@ -19,10 +29,10 @@ export type Ask =
   | { t: 'back' }
   | { t: 'leave' };
 
-/** What the server says. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
+/** What the server says. A name is empty for people who have not given one. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
 export type Tell =
-  | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[]; ready: boolean[]; left: number | null; map: MapId }
-  | { t: 'start'; seed: number; kinds: VehicleKind[]; you: number; map: MapId }
+  | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; ready: boolean[]; left: number | null; map: MapId }
+  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; you: number; map: MapId }
   | { t: 'end' }
   /** Nothing has happened, but the server is still there. */
   | { t: 'beat' }

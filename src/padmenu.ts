@@ -1,9 +1,12 @@
 import type { Menu } from './menu';
-import { LETTERS } from './net/wire';
+import type { Nameplate } from './nameplate';
+import { LETTERS, LONGEST } from './net/wire';
 import { BUTTON, type Pad } from './pad';
 
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
-const HOME = ['#play', '#meet', '#join'];
+const HOME = ['#play', '#meet', '#join', '#call'];
+/** What a name can be made of with a gamepad. */
+const SIGNS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ';
 
 /** Works the screens around a race with a gamepad. It presses the same buttons that a finger or a mouse would. */
 export class PadMenu {
@@ -15,7 +18,7 @@ export class PadMenu {
   /** The button of the settings that the next press is for. */
   private panel: HTMLElement | null = null;
 
-  constructor(private readonly pad: Pad, private readonly menu: Menu, private readonly say: (text: string) => void, private readonly join: (code: string) => void) {}
+  constructor(private readonly pad: Pad, private readonly menu: Menu, private readonly plate: Nameplate, private readonly say: (text: string) => void, private readonly join: (code: string) => void) {}
 
   /** Call this once per frame, after the gamepad has been read. */
   tick(mode: 'menu' | 'race' | 'results', now: number): void {
@@ -36,15 +39,21 @@ export class PadMenu {
     const no = hit(BUTTON.B);
     const open = pad.on && document.body.classList.contains('settings');
     if (!open || !this.panel) this.mark(open ? $('#settings [aria-pressed="true"]') ?? $('#settings button') : null);
-    if (!pad.on) return;
+    if (!pad.on) {
+      // Somebody has gone over to the keyboard.
+      this.plate.box.readOnly = false;
+      return;
+    }
     // Some screens open by themselves while a button is still being pressed for something else.
     const settled = now - this.since > 700;
     if (hit(BUTTON.VIEW)) $('#mute').click();
-    if (open) {
+    if (this.plate.open) this.sign(yes, pad.step.x > 0, no || pad.step.x < 0);
+    else if (open) {
       if (no) $('#close').click();
       else if (hit(BUTTON.A)) this.panel?.click();
       else if (pad.step.x || pad.step.y) this.mark(this.beside(pad.step.x, pad.step.y));
-    } else if (hit(BUTTON.Y) && where !== 'race') document.querySelector<HTMLElement>('#gear')?.click();
+    } else if (hit(BUTTON.Y) && where === 'room') this.plate.show(true);
+    else if (hit(BUTTON.Y) && where !== 'race') document.querySelector<HTMLElement>('#gear')?.click();
     else if (where === 'home') {
       if (this.code.length) this.spell(hit(BUTTON.A) || pad.step.x > 0, no || pad.step.x < 0);
       else if (yes) this.open();
@@ -102,6 +111,7 @@ export class PadMenu {
   }
 
   private open(): void {
+    if (HOME[this.at] === '#call') return this.plate.show(true);
     if (HOME[this.at] !== '#join') return $(HOME[this.at]).click();
     this.code = [LETTERS[0]];
     this.say('Up and down change the letter');
@@ -121,6 +131,20 @@ export class PadMenu {
     else return;
     if (code.length) this.write();
     else this.stop();
+  }
+
+  /** The name, letter by letter. */
+  private sign(done: boolean, next: boolean, back: boolean): void {
+    const { plate, pad } = this;
+    const { box } = plate;
+    const { y } = pad.step;
+    if (done || (back && !box.value)) return plate.close();
+    const old = box.value.toUpperCase();
+    if (next && old.length < LONGEST) box.value = `${old}A`;
+    else if (back) box.value = old.slice(0, -1);
+    else if (y) box.value = old ? old.slice(0, -1) + SIGNS[(SIGNS.indexOf(old.at(-1)!) - y + SIGNS.length) % SIGNS.length] : 'A';
+    else return;
+    box.setSelectionRange(Math.max(0, box.value.length - 1), box.value.length);
   }
 
   private write(): void {

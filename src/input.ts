@@ -21,7 +21,8 @@ export class Input {
 
   constructor(pad: HTMLElement) {
     addEventListener('keydown', (e) => {
-      if (e.repeat) return;
+      // Somebody who types a name or a code is not driving.
+      if (e.repeat || e.target instanceof HTMLInputElement) return;
       this.keys.add(e.code);
       if (e.code === 'KeyR') this.onReset();
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && !(e.target instanceof HTMLButtonElement)) e.preventDefault();

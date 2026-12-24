@@ -176,7 +176,7 @@ class FakeSocket {
       if (ask.t !== 'join') return this.room?.hear(this.token, ask, this.answer);
       const { net } = this.friend;
       const room = net.room(ask.code, ask.token, ask.map ?? 'canyon');
-      const token = room?.join(this.answer, ask.kind, ask.token, () => `token${net.rand()}`);
+      const token = room?.join(this.answer, ask.kind, ask.token, () => `token${net.rand()}`, ask.name);
       if (!room || !token) return this.answer(JSON.stringify({ t: 'no', why: room ? 'full' : 'gone' }));
       [this.room, this.token] = [room, token];
     });
