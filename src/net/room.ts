@@ -41,6 +41,7 @@ const GRACE = 20_000;
 /** How long everybody has to pick a vehicle. */
 const PICK = 20_000;
 const NEWS_EVERY = 3;
+const AWARDS_EVERY = 60;
 
 /**
  * One group of friends with a game code. The room runs the whole race, with the bots, and decides the places.
@@ -256,6 +257,7 @@ export class Room {
       race.step();
       race.events = [];
       if (++this.steps % NEWS_EVERY === 0) this.news();
+      if (this.steps % AWARDS_EVERY === 0) this.praise();
     }
     for (const p of this.players) {
       if (p.id < 0) continue;
@@ -277,6 +279,14 @@ export class Room {
     const all = writeNews(this.race!);
     const now = this.now();
     for (const p of this.players) if (p.send && p.id >= 0) p.send(address(all, p.spell, p.stamp, now - p.stampAt));
+  }
+
+  /** Every screen shows the same awards, so they come from here. */
+  private praise(): void {
+    const done = this.players.filter((p) => p.id >= 0 && this.race!.racers[p.id].finishedAt !== null);
+    if (!done.length) return;
+    const { awards } = this.race!;
+    for (const p of done) this.tell(p, { t: 'awards', awards });
   }
 
   /** Ends the race, and everybody goes back to the room. */

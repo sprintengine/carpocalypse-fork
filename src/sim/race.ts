@@ -6,7 +6,7 @@ import { addCliffColliders, buildCliffs } from './cliffs';
 import { addDeckColliders } from './course';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
 import { Ragdoll } from './ragdoll';
-import { BURST, Style, type Way } from './style';
+import { BURST, Style, type Award, type Way } from './style';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, qmul, sub, v3, type Q4, type V3 } from './vec';
 import { G_WORLD, GRAVITY, KINDS, Vehicle, type Controls, type VehicleKind } from './vehicle';
@@ -99,6 +99,7 @@ export class Race {
   private readonly bots: Bots;
   private order: Racer[] = [];
   private readonly style: Style;
+  private readonly people: number;
 
   constructor(
     readonly track: Track,
@@ -108,6 +109,7 @@ export class Race {
     readonly laps = LAPS,
     count = RACERS,
   ) {
+    this.people = people.length;
     this.rand = rng(seed);
     this.bots = new Bots(this, this.rand);
     this.world = new RAPIER.World(v3(0, -GRAVITY, 0));
@@ -153,6 +155,11 @@ export class Race {
     this.style = new Style(this);
   }
 
+  /** Who did what best in this race, so far. */
+  get awards(): Award[] {
+    return this.style.awards(this.people);
+  }
+
   /** The road that a bot takes next. */
   private wants(r: Racer): Route | undefined {
     return r.bot ? r.route.next?.[r.branchPick[r.route.end!]] : undefined;
@@ -164,6 +171,11 @@ export class Race {
     return v3(x, this.track.roadY(p, x, z) + lift, z);
   }
 
+  private fell(r: Racer, how: 'lava' | 'thrown', e: RaceEvent): void {
+    if (r.finishedAt === null) this.style.feats[r.id][how]++;
+    this.events.push(e);
+  }
+
   private throwRider(r: Racer): void {
     if (r.ragdoll || r.vehicle.kind !== 'bike') return;
     const v = r.vehicle;
@@ -171,7 +183,7 @@ export class Race {
     const vel = add(mul(v.fwd, Math.min(30, Math.max(6, r.best))), v3(0, 5.5, 0));
     r.ragdoll = new Ragdoll(RAPIER, this.world, add(v.pos, v3(0, 0.15, 0)), v.rot, vel, this.time * 60 + r.id);
     v.crewed = false;
-    this.events.push({ type: 'thrown', id: r.id });
+    this.fell(r, 'thrown', { type: 'thrown', id: r.id });
   }
 
   /** Puts a racer back on the road just behind where they left it. */
@@ -303,7 +315,7 @@ export class Race {
       if (!r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 16 : 8) || v.up.y < 0.25)) this.throwRider(r);
       r.best = Math.max(r.best * 0.96, len(v.body.linvel()));
       // Whoever has touched lava stays in it until they are put back, also when they slide out on the other side.
-      if (v.inLava && !r.burn) this.events.push({ type: 'lava', id: r.id, at: v3(pos.x, track.lavaAt(pos.x, pos.z), pos.z), force: r.best });
+      if (v.inLava && !r.burn) this.fell(r, 'lava', { type: 'lava', id: r.id, at: v3(pos.x, track.lavaAt(pos.x, pos.z), pos.z), force: r.best });
       r.burn = v.inLava || (r.burn && !r.remote) ? r.burn + DT : 0;
       if (v.inWater && !r.wet) this.events.push({ type: 'splash', id: r.id, at: v3(pos.x, WATER_Y, pos.z), force: r.best });
       r.wet = v.inWater;

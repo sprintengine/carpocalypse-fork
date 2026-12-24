@@ -1,5 +1,6 @@
 import { beforeAll, expect, test, vi } from 'vitest';
-import { address, readMine, readNews, writeMine, writeNews } from '../src/net/wire';
+import { Room } from '../src/net/room';
+import { address, readMine, readNews, writeMine, writeNews, type Tell } from '../src/net/wire';
 import { trackOf } from '../src/sim/maps';
 import { initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import { BURST, type Way } from '../src/sim/style';
@@ -132,4 +133,26 @@ test('others see the flames of a boost, but keep no count of it', () => {
   expect(run(race, 0.2).some((e) => e.type === 'boost' && e.id === 1)).toBe(true);
   expect(b.fuel).toBe(fuel);
   race.dispose();
+});
+
+test('a room gives its awards to people, and only to those who have finished', () => {
+  let now = 1000;
+  const room = new Room('TEST', 'canyon', () => now);
+  const people = [0, 1].map((i) => {
+    const told: Tell[] = [];
+    return { told, token: room.join((d) => typeof d === 'string' && told.push(JSON.parse(d) as Tell), 'jeep', undefined, () => `t${i}`)! };
+  });
+  room.hear(people[0].token, { t: 'go' });
+  for (const p of people) room.hear(p.token, { t: 'ready' });
+  // Nobody sends anything, so the server drives for both.
+  const awards = (i: number): Extract<Tell, { t: 'awards' }>[] => people[i].told.flatMap((m) => (m.t === 'awards' ? [m] : []));
+  while (now < 400_000 && !awards(0).length && !awards(1).length) {
+    now += 50;
+    room.tick();
+  }
+  expect(Math.min(awards(0).length, awards(1).length)).toBe(0);
+  const [{ awards: got }] = [...awards(0), ...awards(1)];
+  expect(got.length).toBeGreaterThan(0);
+  for (const a of got) expect(a.id).toBeLessThan(2);
+  room.close();
 });

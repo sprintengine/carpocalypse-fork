@@ -1,5 +1,6 @@
 import { RACERS, type Moving, type Race, type Racer } from '../sim/race';
 import type { MapId } from '../sim/maps';
+import type { Award } from '../sim/style';
 import { KINDS, type VehicleKind } from '../sim/vehicle';
 
 /** The letters of a game code. No vowels, so that a code never spells anything, and no letters that look alike. */
@@ -33,6 +34,8 @@ export type Ask =
 export type Tell =
   | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; ready: boolean[]; left: number | null; map: MapId }
   | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; you: number; map: MapId }
+  /** Who did what best so far, for everybody who has finished. */
+  | { t: 'awards'; awards: Award[] }
   | { t: 'end' }
   /** Nothing has happened, but the server is still there. */
   | { t: 'beat' }

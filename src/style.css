@@ -101,6 +101,10 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #results li { display: grid; grid-template-columns: 2em 1em 1fr auto; gap: .6em; align-items: center; font-variant-numeric: tabular-nums; }
 #results li i { width: 1em; height: 1em; border-radius: 50%; }
 #results li.me { color: #ffd21f; font-size: 1.15em; }
+#winners span { position: absolute; left: 0; top: 0; font-size: clamp(16px, 3.6vh, 32px); white-space: nowrap; text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
+#awards { position: absolute; top: max(4vh, 16px); right: max(72px, calc(env(safe-area-inset-right) + 64px)); display: grid; gap: .25em; text-align: right; font-size: clamp(14px, 3.5vh, 30px); text-shadow: 0 1px 6px rgb(0 0 0 / .8); }
+#awards .me { color: #ffd21f; }
+@media (orientation: portrait) { #winners, #awards { display: none; } }
 /* Everything around a race. */
 #menu { --edge: max(5vw, 28px, env(safe-area-inset-left)); --edge-right: max(3vw, 22px, env(safe-area-inset-right)); --low: max(8vh, env(safe-area-inset-bottom)); }
 #home, #garage, #room { position: absolute; inset: 0; display: none; }

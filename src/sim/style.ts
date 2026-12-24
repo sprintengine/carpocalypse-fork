@@ -15,16 +15,34 @@ const PAY = { air: 0.24, airMost: 0.5, slide: 0.008, pass: 0.15, ram: 0.25 };
 /** Shorter ones happen all the time, and they earn nothing. Seconds in the air, and metres of a slide. */
 const LEAST = { air: 0.65, slide: 12 };
 
+/** What somebody did in the race, for the awards at the end: metres of the longest jump and slide, and how often the rest. */
+export interface Feats {
+  air: number;
+  slide: number;
+  ram: number;
+  lava: number;
+  thrown: number;
+}
+export type Feat = keyof Feats;
+export interface Award {
+  id: number;
+  feat: Feat;
+  n: number;
+}
+/** Fewer than this is nothing to talk about. */
+const WORTH: Feats = { air: 25, slide: 20, ram: 2, lava: 1, thrown: 2 };
+
 interface Doing {
-  flight: { since: number } | null;
+  flight: { at: V3; since: number } | null;
   slide: number;
   /** For how long they have not been sliding. */
   still: number;
   hitAt: number;
 }
 
-/** Watches how everybody drives, pays them for driving boldly. */
+/** Watches how everybody drives, pays them for driving boldly, and remembers the best of it. */
 export class Style {
+  readonly feats: Feats[];
   private readonly doing: Doing[];
   /** For every pair: how far the second one was ahead of the first, and when the first last passed or rammed them. */
   private readonly ahead: Float32Array;
@@ -32,6 +50,7 @@ export class Style {
 
   constructor(private readonly race: Race) {
     const n = race.racers.length;
+    this.feats = race.racers.map(() => ({ air: 0, slide: 0, ram: 0, lava: 0, thrown: 0 }));
     this.doing = race.racers.map(() => ({ flight: null, slide: 0, still: 0, hitAt: -9 }));
     this.ahead = new Float32Array(n * n);
     this.paidAt = new Float32Array(n * n).fill(-9);
@@ -59,21 +78,23 @@ export class Style {
       const d = this.doing[r.id];
       const well = v.crewed && !r.burn && v.up.y > 0.6;
       if (v.impact > 2.2) d.hitAt = time;
-      this.fly(r, d, well);
+      this.fly(r, d, at[r.id], well);
       this.slide(r, d, well, dt);
       for (const o of racers) if (o !== r) this.meet(r, o, at[r.id], at[o.id], well);
     }
   }
 
-  private fly(r: Racer, d: Doing, well: boolean): void {
+  private fly(r: Racer, d: Doing, at: V3, well: boolean): void {
     const { time } = this.race;
     if (!r.vehicle.grounded) {
-      d.flight ??= { since: time };
+      d.flight ??= { at, since: time };
       return;
     }
     const { flight } = d;
     d.flight = null;
     if (!flight || !well || time - flight.since < LEAST.air) return;
+    const f = this.feats[r.id];
+    f.air = Math.max(f.air, Math.hypot(at.x - flight.at.x, at.z - flight.at.z));
     this.pay(r, 'air', Math.min(PAY.airMost, (time - flight.since) * PAY.air));
   }
 
@@ -87,6 +108,8 @@ export class Style {
       return;
     }
     if (!d.slide || (well && (d.still += dt) < 0.3)) return;
+    const f = this.feats[r.id];
+    if (well) f.slide = Math.max(f.slide, d.slide);
     if (well && d.slide > LEAST.slide) this.pay(r, 'slide', LEAST.slide * PAY.slide);
     d.slide = 0;
   }
@@ -107,6 +130,7 @@ export class Style {
       const dir = mul(way, 1 / far);
       if (dot(closing, dir) < 4 || dot(v.expected, dir) < -dot(w.expected, dir)) return;
       this.paidAt[pair] = time;
+      this.feats[r.id].ram++;
       this.pay(r, 'ram', PAY.ram);
       return;
     }
@@ -115,5 +139,15 @@ export class Style {
     if (side - v.spec.wheelX - w.spec.wheelX > 1.8 || time - Math.max(this.doing[r.id].hitAt, this.doing[o.id].hitAt) < 0.5) return;
     this.paidAt[pair] = time;
     this.pay(r, 'pass', PAY.pass);
+  }
+
+  /** Who did what best. With friends only the people count, because nobody cheers for a bot then. */
+  awards(people: number): Award[] {
+    const all = this.race.racers.filter((r) => people < 2 || r.id < people);
+    return (Object.keys(WORTH) as Feat[]).flatMap((feat) => {
+      const best = all.reduce((a, b) => (this.feats[b.id][feat] > this.feats[a.id][feat] ? b : a), all[0]);
+      const n = best ? Math.round(this.feats[best.id][feat]) : 0;
+      return n >= WORTH[feat] ? [{ id: best.id, feat, n }] : [];
+    });
   }
 }

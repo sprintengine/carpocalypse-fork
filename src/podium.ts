@@ -1,0 +1,115 @@
+import * as THREE from 'three';
+import type { Menu } from './menu';
+import type { Particles } from './render/fx';
+import type { VehicleModel } from './render/models';
+import type { Race } from './sim/race';
+import { SPECS } from './sim/vehicle';
+
+/** The first, the second and the third: how high they stand, how far to the side, and what colour the step has. */
+const STEPS = [{ high: 1.7, lane: 0, colour: '#ffc81f' }, { high: 1.05, lane: 5.4, colour: '#cfd6dc' }, { high: 0.55, lane: -5.4, colour: '#c47a3c' }];
+const PAPER = ['#ffd21f', '#ff4a6a', '#3fc8ff', '#7be04a', '#ffffff'];
+const FALL = 0.55;
+
+interface Winner {
+  id: number;
+  model: VehicleModel;
+  name: HTMLElement;
+  /** When they come down onto their step, in seconds since the podium opened. */
+  at: number;
+  down: boolean;
+}
+
+/** The end of a race: the first three drop onto a podium at the start line, each as soon as they have finished. */
+export class Podium {
+  readonly group = new THREE.Group();
+  readonly focus = new THREE.Vector3();
+  onLand: (place: number) => void = () => {};
+  private readonly winners: (Winner | null)[] = [null, null, null];
+  private readonly names = document.querySelector<HTMLElement>('#winners')!;
+  private readonly ground: number;
+  private time = 0;
+
+  constructor(private readonly race: Race, private readonly menu: Menu, private readonly camera: THREE.PerspectiveCamera, private readonly fx: Particles) {
+    const { spot } = menu;
+    this.focus.set(spot.x, spot.y, spot.z);
+    this.ground = spot.y;
+    for (const s of STEPS) {
+      // It goes down into the ground a little, because the road is not quite level.
+      const box = new THREE.Mesh(new THREE.BoxGeometry(5, s.high + 1, 6), new THREE.MeshStandardMaterial({ color: s.colour, roughness: 0.55 }));
+      box.position.copy(this.place(s.lane)).setY(this.ground + (s.high - 1) / 2);
+      box.rotation.y = Math.atan2(spot.tx, spot.tz);
+      box.castShadow = box.receiveShadow = true;
+      this.group.add(box);
+    }
+  }
+
+  private place(lane: number): THREE.Vector3 {
+    const { spot } = this.menu;
+    return new THREE.Vector3(spot.x - spot.tz * lane, 0, spot.z + spot.tx * lane);
+  }
+
+  private remove(w: Winner): void {
+    this.menu.drop(w.model, this.group);
+    w.name.remove();
+  }
+
+  dispose(): void {
+    for (const w of this.winners) if (w) this.remove(w);
+    for (const o of this.group.children) {
+      const { geometry, material } = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+      geometry.dispose();
+      material.dispose();
+    }
+  }
+
+  /** Call this once per frame. */
+  frame(dt: number): void {
+    this.time += dt;
+    const { camera, menu } = this;
+    const { spot } = menu;
+    const yaw = Math.atan2(spot.tx, spot.tz);
+    const portrait = innerWidth < innerHeight;
+    const far = Math.max(21, 27 / camera.aspect);
+    camera.position.set(spot.x + Math.sin(yaw + 0.1) * far, this.ground + 3.6, spot.z + Math.cos(yaw + 0.1) * far);
+    camera.lookAt(spot.x, this.ground + 2, spot.z);
+    camera.fov = 40;
+    // The list is on the left, and the awards are above.
+    camera.setViewOffset(innerWidth, innerHeight, portrait ? 0 : -innerWidth * 0.155, -innerHeight * 0.1, innerWidth, innerHeight);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+
+    STEPS.forEach((step, i) => {
+      const r = this.race.standings[i];
+      let w = this.winners[i];
+      if (w && w.id !== r?.id) {
+        this.remove(w);
+        w = this.winners[i] = null;
+      }
+      if (!w) {
+        if (!r || r.finishedAt === null) return;
+        const name = document.createElement('span');
+        name.textContent = menu.nameOf(r.id);
+        this.names.append(name);
+        const model = menu.build(r.vehicle.kind, r.colour);
+        this.group.add(model.root);
+        // The winner comes last, unless somebody is still on the way.
+        w = this.winners[i] = { id: r.id, model, name, at: Math.max(this.time, 0.5 + (2 - i) * 0.8) + FALL, down: false };
+      }
+      const s = SPECS[r.vehicle.kind];
+      const t = this.time - w.at;
+      const hop = t < 0 ? 11 * (1 - (1 + t / FALL) ** 2) : 0.45 * Math.abs(Math.sin(t * 9)) * Math.exp(-t * 5);
+      const { root } = w.model;
+      root.visible = t > -FALL;
+      root.position.copy(this.place(step.lane)).setY(this.ground + step.high + s.wheelR - s.wheelY + hop);
+      root.rotation.y = yaw + 0.3;
+      if (t >= 0 && !w.down) {
+        w.down = true;
+        for (const colour of PAPER) this.fx.burst(root.position, 9, 4.5, 7, { kind: 'drop', colour, size: 0.24, life: 2.6, alpha: 1, gravity: 7, grow: 0, spread: 2 });
+        this.onLand(i + 1);
+      }
+      w.name.hidden = !w.down;
+      const at = root.position.clone().setY(root.position.y + s.half.y + s.boxY + 0.9).project(camera);
+      w.name.style.translate = `calc(${((at.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px - 50%) calc(${((0.5 - at.y * 0.5) * innerHeight).toFixed(1)}px - 100%)`;
+    });
+  }
+}

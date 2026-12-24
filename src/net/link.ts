@@ -1,5 +1,6 @@
 import type { MapId } from '../sim/maps';
 import type { Race, Racer } from '../sim/race';
+import type { Award } from '../sim/style';
 import type { VehicleKind } from '../sim/vehicle';
 import { MAX_AGE, readNews, writeMine, type Ask, type News, type Tell } from './wire';
 
@@ -39,6 +40,7 @@ export class Link {
   lobby: Lobby | null = null;
   onRoom: (l: Lobby) => void = () => {};
   onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[]) => void = () => {};
+  onAwards: (awards: Award[]) => void = () => {};
   /** The server has stopped running this race. */
   onEnd: () => void = () => {};
   onNo: (why: No) => void = () => {};
@@ -155,6 +157,8 @@ export class Link {
       this.onRoom(m);
     } else if (m.t === 'start') {
       this.onStart(m.seed, m.kinds, m.you, m.map, m.names);
+    } else if (m.t === 'awards') {
+      this.onAwards(m.awards);
     } else if (m.t === 'end') {
       this.free();
       this.onEnd();

@@ -7,7 +7,8 @@ Race alone against bots, or press Race friends and share the code. Up to twenty 
 the rest of the grid. Everybody can give themselves a name, which only their own device remembers. Damage and bombs come next.
 
 Blue strips on the road give a short burst of speed. Two of them lead to a jump. You also earn a boost of your own by
-driving boldly: with long jumps, long slides, close passes and by ramming people. You choose when to use it.
+driving boldly: with long jumps, long slides, close passes and by ramming people. You choose when to use it. The first
+three end up on a podium, beside awards for things like the longest jump.
 
 ## Play
 
@@ -49,7 +50,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 ## How it is built
 
 - `src/sim/` holds the track, the physics, the bots and the race rules. It has no browser code, so a server can run it too.
-- `src/sim/style.ts` decides what earns boost and how much.
+- `src/sim/style.ts` decides what earns boost and how much, and keeps count for the awards. With friends the server hands out the awards.
 - `src/sim/maps/` holds the maps. Its `README.md` says how to make one: roads that split, bridges, jumps, lava and slippery ground.
 - `src/render/` draws all of that with Three.js. Every model and texture is made in code. The sounds are recordings, and `src/sounds/README.md` says where they come from.
 - `src/render/surface.ts` makes the close-up textures for the ground and the rock. `probes.ts` takes the pictures of the land
