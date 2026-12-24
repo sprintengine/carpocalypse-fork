@@ -1,3 +1,4 @@
+import type { MapId } from '../sim/maps';
 import type { Race, Racer } from '../sim/race';
 import type { VehicleKind } from '../sim/vehicle';
 import { readNews, writeMine, type Ask, type News, type Tell } from './wire';
@@ -12,7 +13,7 @@ const SILENCE = 1200;
 export class Link {
   lobby: Lobby | null = null;
   onRoom: (l: Lobby) => void = () => {};
-  onStart: (seed: number, kinds: VehicleKind[], you: number) => void = () => {};
+  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId) => void = () => {};
   /** The server has stopped running this race. */
   onEnd: () => void = () => {};
   onNo: (why: 'gone' | 'full' | 'offline') => void = () => {};
@@ -28,7 +29,8 @@ export class Link {
   private newsAt = 0;
   private tickedAt = 0;
 
-  constructor(private kind: VehicleKind) {}
+  /** `map` is the one that a new room starts with. */
+  constructor(private kind: VehicleKind, private readonly map: MapId) {}
 
   /** Opens a new room, or joins the one with this code. */
   open(code?: string): void {
@@ -43,7 +45,7 @@ export class Link {
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => {
       const token = (this.code && sessionStorage.getItem(`room-${this.code}`)) || undefined;
-      this.ask({ t: 'join', code: this.code, token, kind: this.kind });
+      this.ask({ t: 'join', code: this.code, token, kind: this.kind, map: this.map });
     };
     ws.onmessage = (e) => {
       if (ws !== this.ws) return;
@@ -80,7 +82,7 @@ export class Link {
       sessionStorage.setItem(`room-${m.code}`, m.token);
       this.onRoom(m);
     } else if (m.t === 'start') {
-      this.onStart(m.seed, m.kinds, m.you);
+      this.onStart(m.seed, m.kinds, m.you, m.map);
     } else if (m.t === 'end') {
       this.free();
       this.onEnd();
@@ -96,6 +98,10 @@ export class Link {
   pick(kind: VehicleKind): void {
     this.kind = kind;
     this.ask({ t: 'kind', kind });
+  }
+
+  pickMap(map: MapId): void {
+    this.ask({ t: 'map', map });
   }
 
   go(): void {

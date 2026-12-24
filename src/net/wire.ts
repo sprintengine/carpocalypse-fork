@@ -1,4 +1,5 @@
 import { RACERS, type Moving, type Race, type Racer } from '../sim/race';
+import type { MapId } from '../sim/maps';
 import { KINDS, type VehicleKind } from '../sim/vehicle';
 
 /** How many people can share a race, which is everybody on the grid. Each has a colour of their own. */
@@ -7,8 +8,9 @@ export const isKind = (k: unknown): k is VehicleKind => KINDS.includes(k as Vehi
 
 /** What a browser asks for. */
 export type Ask =
-  | { t: 'join'; code?: string; token?: string; kind: VehicleKind }
+  | { t: 'join'; code?: string; token?: string; kind: VehicleKind; map?: MapId }
   | { t: 'kind'; kind: VehicleKind }
+  | { t: 'map'; map: MapId }
   /** Starts the countdown, in which everybody picks a vehicle. */
   | { t: 'go' }
   | { t: 'ready' }
@@ -17,8 +19,8 @@ export type Ask =
 
 /** What the server says. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
 export type Tell =
-  | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[]; ready: boolean[]; left: number | null }
-  | { t: 'start'; seed: number; kinds: VehicleKind[]; you: number }
+  | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[]; ready: boolean[]; left: number | null; map: MapId }
+  | { t: 'start'; seed: number; kinds: VehicleKind[]; you: number; map: MapId }
   | { t: 'end' }
   | { t: 'no'; why: 'gone' | 'full' };
 
