@@ -192,7 +192,8 @@ export class Vehicle {
     const road = deck ? 1 : this.track.maskAt(pos.x, pos.z, 0);
     this.mud = deck ? 0 : this.track.maskAt(pos.x, pos.z, 1);
     const tyres = this.track.tyresAt(pos.x, pos.y, pos.z);
-    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
+    const hold = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
+    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold;
 
     const perWheel = s.mass / 4;
     const k = perWheel * 105;
@@ -290,7 +291,7 @@ export class Vehicle {
         // A gentle push towards the turn that the driver asked for.
         const wanted = clamp((this.speed * Math.tan(this.steerAngle)) / (s.front - s.rear), -2.2, 2.2);
         const yawRate = dot(body.angvel(), up);
-        body.setAngvel(add(body.angvel(), mul(up, (wanted - yawRate) * Math.min(1, dt * (ctl.handbrake ? 1.5 : 5)))), true);
+        body.setAngvel(add(body.angvel(), mul(up, (wanted - yawRate) * Math.min(1, dt * (ctl.handbrake ? 1.5 : 5) * hold))), true);
       }
     }
     if (this.inWater) {

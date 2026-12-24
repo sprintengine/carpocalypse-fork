@@ -24,6 +24,7 @@ import { quality } from './render/surface';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, type MapId } from './sim/maps';
 import { WATER_Y, type Route } from './sim/track';
+import { clamp } from './sim/noise';
 import { add, rotate, v3 } from './sim/vec';
 import type { VehicleKind } from './sim/vehicle';
 
@@ -357,6 +358,8 @@ const lookWas = new THREE.Vector3();
 const look = new THREE.Vector3();
 /** Where it looks in this frame, which is the other way while the player looks behind. */
 const gaze = new THREE.Vector3();
+/** How steeply the road goes down, on a map that goes down a mountain. The camera leans over with it. */
+let lean = 0;
 
 /** Phones that allow it are held sideways. The others show a message until they are turned. */
 function sideways(): void {
@@ -730,10 +733,12 @@ function moveCamera(dt: number): void {
   if (me.finishedAt !== null) camYaw += dt * 0.7;
   const size = { jeep: 6.9, buggy: 6.7, truck: 9, bike: 5.4 }[v.kind] + (portrait ? 3 : 0);
   const back = size + fast * 0.05;
-  const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3, focus.z - Math.cos(camYaw) * back);
+  if (stage.track.net && !flying && v.grounded) lean += (clamp(-v.fwd.y, 0, 0.5) - lean) * (1 - Math.exp(-3 * dt));
+  if (!stage.track.net) lean = 0;
+  const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3 + back * lean * 2.3, focus.z - Math.cos(camYaw) * back);
   // Stick to the vehicle along the ground, and follow it up and down more slowly, so that jumps feel high.
   const k = flying ? 3.5 : 16;
-  const ahead = new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17, focus.z + Math.cos(camYaw) * 4);
+  const ahead = new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17 - 7 * lean, focus.z + Math.cos(camYaw) * 4);
   // After a respawn there is no path to follow.
   if (camWas.distanceToSquared(target) > 100) {
     camWas.copy(target);
@@ -751,9 +756,10 @@ function moveCamera(dt: number): void {
   if (input.behind && current === 'race' && me.finishedAt === null) {
     // The same view from the front of the vehicle. The usual one goes on underneath, so letting go is instant.
     // It is closer, because the vehicle ahead would often be in the way.
-    camera.position.set(focus.x + (focus.x - camPos.x) * 0.6, camPos.y, focus.z + (focus.z - camPos.z) * 0.6);
+    // Downhill the road falls away under it, and the slope behind rises.
+    camera.position.set(focus.x + (focus.x - camPos.x) * 0.6, camPos.y - back * lean * 2.9, focus.z + (focus.z - camPos.z) * 0.6);
     camera.position.y = Math.max(camera.position.y, stage.track.heightAt(camera.position.x, camera.position.z) + 1.1);
-    gaze.set(focus.x * 2 - look.x, look.y, focus.z * 2 - look.z);
+    gaze.set(focus.x * 2 - look.x, look.y + 11 * lean, focus.z * 2 - look.z);
   }
   shake *= Math.max(0, 1 - dt * 6);
   camera.position.x += (Math.random() - 0.5) * shake;

@@ -144,9 +144,9 @@ export class Race {
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
   }
 
-  /** The road that a bot takes next. Only over lava, because Snow Park was balanced with bots that let the nearest road decide. */
+  /** The road that a bot takes next. */
   private wants(r: Racer): Route | undefined {
-    return r.bot && this.track.map.lava ? r.route.next?.[r.branchPick[r.route.end!]] : undefined;
+    return r.bot ? r.route.next?.[r.branchPick[r.route.end!]] : undefined;
   }
 
   private roadPoint(p: Sample, lane: number, lift: number): V3 {

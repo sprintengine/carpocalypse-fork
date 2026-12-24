@@ -94,9 +94,14 @@ export function buildStage(id: MapId, phone: boolean): Stage {
     const air = hell ? hellAir(track, phone) : null;
     const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), hazards(track), columns(track, shade, phone), air] : [lava?.mesh];
     const reach = phone ? 330 : 620;
+    const summit = track.main.samples[0].y;
     return {
       add: [sky, tiles.group, hell ? hellPiste(track) : plain ? plainPiste(track) : buildPiste(track), ...more.filter((o) => !!o)], small: air ? [air] : [], water: null, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
-      around: (eye) => void sky.position.copy(eye),
+      around: (eye) => {
+        sky.position.copy(eye);
+        // From the top of the ski mountain people look down on the other mountains. From the bottom they look up at them.
+        if (!plain) sky.position.y -= 190 * Math.min(1, eye.y / summit);
+      },
       tick: (t, camera) => {
         lava?.tick(t);
         hellTick(t);
