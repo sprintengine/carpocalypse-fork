@@ -27,8 +27,11 @@ export interface Air {
   bloom: number;
   /** How many times brighter the light around a vehicle is in the garage. */
   garage: number;
+  /** On the ultra setting: how strong the shafts of sunlight are, and how much hot air bends the view. */
+  shafts: number;
+  heat: number;
 }
-const DAY: Air = { haze: HAZE, fog: [160, 1250], sun: ['#ffd9a0', 4.3], above: '#a9c8f5', below: '#d98a5c', ambient: 1.35, shine: 0.75, bloom: 0.22, garage: 1 };
+const DAY: Air = { haze: HAZE, fog: [160, 1250], sun: ['#ffd9a0', 4.3], above: '#a9c8f5', below: '#d98a5c', ambient: 1.35, shine: 0.75, bloom: 0.22, garage: 1, shafts: 0.5, heat: 0.15 };
 
 /** Everything that is drawn for one map, apart from the vehicles. */
 export interface Stage {
@@ -54,7 +57,8 @@ export interface Stage {
   dispose: () => void;
 }
 
-export function buildStage(id: MapId, phone: boolean): Stage {
+/** `phone` leaves things out, and `grand` shows more of them and further away. */
+export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   const track = trackOf(id);
   const props = buildProps(track);
   const cliffs = buildCliffs(track);
@@ -76,7 +80,7 @@ export function buildStage(id: MapId, phone: boolean): Stage {
     const sky = buildSky();
     const water = buildWater(track, cliffs, props, shade, bed);
     const dressing = buildDressing(track);
-    const clutter = buildClutter(track, phone ? 5000 : 14000, phone ? 60 : 170);
+    const clutter = buildClutter(track, phone ? 5000 : grand ? 26000 : 14000, phone ? 60 : grand ? 240 : 170);
     const ground = buildGround(track, shade);
     if (phone) for (const m of ground.children) m.castShadow = false;
     return {
@@ -91,11 +95,11 @@ export function buildStage(id: MapId, phone: boolean): Stage {
   }
   function wide(): ReturnType<typeof canyon> {
     const sky = hell ? hellSky() : plain ? buildPlainSky() : buildAlps();
-    const tiles = buildTiles(track, shade, phone ? 150 : 260, hell ? hellGround(track) : plain ? plainGround(track) : undefined);
+    const tiles = buildTiles(track, shade, phone ? 150 : grand ? 420 : 260, hell ? hellGround(track) : plain ? plainGround(track) : undefined);
     const lava = plain && !hell ? buildLava(track) : null;
     const air = hell ? hellAir(track, phone) : null;
     const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), hazards(track), columns(track, shade, phone), air] : [lava?.mesh];
-    const reach = phone ? 330 : 620;
+    const reach = phone ? 330 : grand ? 1100 : 620;
     return {
       add: [sky, tiles.group, hell ? hellPiste(track) : plain ? plainPiste(track) : buildPiste(track), ...more.filter((o) => !!o)], small: air ? [air] : [], water: null, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
       around: (eye) => {
@@ -111,7 +115,7 @@ export function buildStage(id: MapId, phone: boolean): Stage {
     };
   }
   return {
-    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(hell ? HELL : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
+    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(hell ? HELL : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
     small: [...parts.small, strips.group, fx.mesh], water: parts.water,
     tick: (t, dt, camera) => {
       parts.around(camera.position);

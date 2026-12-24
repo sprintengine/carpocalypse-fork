@@ -1,10 +1,6 @@
 import '@fontsource/barlow-condensed/latin-600-italic.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { Sound } from './audio';
 import { Input } from './input';
 import { Menu } from './menu';
@@ -14,7 +10,7 @@ import { isKind } from './net/wire';
 import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
 import { Director } from './render/director';
-import { detail, lacquer } from './render/kit';
+import { detail, FINISH, lacquer } from './render/kit';
 import { chosen, Judge, LEVELS, levelFor, LOOKS, suggest } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
@@ -61,15 +57,12 @@ sun.shadow.normalBias = 0.06;
 const ambient = new THREE.HemisphereLight();
 scene.add(sun, sun.target, ambient);
 
-// Glow costs too much for a phone.
-const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.22, 0.5, 0.92);
-let composer: EffectComposer | null = null;
-if (gfx.rich) {
-  composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
-  composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
-}
+if (gfx.rich) lacquer();
+/** What a camera adds to the picture, such as glow. It costs too much for a phone, so phones do not even load it. */
+const film = gfx.rich ? await import('./render/film').then(({ Film, moving }) => {
+  if (gfx.grand) moving(Object.values(FINISH));
+  return new Film(renderer, gfx.grand);
+}) : null;
 const maxRatio = Math.min(devicePixelRatio, gfx.ratio);
 let ratio = maxRatio;
 /** The sharpest picture that this machine has not failed to keep up with. */
@@ -85,8 +78,7 @@ function resize(): void {
   const h = innerHeight;
   renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
-  composer?.setPixelRatio(ratio);
-  composer?.setSize(w, h);
+  film?.setSize(renderer.domElement.width, renderer.domElement.height);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
@@ -105,8 +97,7 @@ $('#mute').addEventListener('click', () => {
 // Phones stop the sound during a call, so later ones bring it back.
 for (const type of ['click', 'keydown', 'pointerup']) addEventListener(type, () => sound.start());
 
-Object.assign(quality, { size: gfx.size, sharp: gfx.sharp, fine: gfx.fine });
-if (gfx.rich) lacquer();
+Object.assign(quality, { size: gfx.size, sharp: gfx.sharp, fine: gfx.fine, film: gfx.grand });
 detail(LEVELS.indexOf(level) as 0 | 1 | 2 | 3);
 
 await initPhysics();
@@ -126,7 +117,7 @@ let stage = setStage(isMap(keptMap) ? keptMap : 'canyon');
 const blank = new THREE.WebGLCubeRenderTarget(1, { type: THREE.HalfFloatType });
 // Most graphics cards can get many shaders ready at once, but only when they are all asked for in advance.
 if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([null, blank].map((target) => {
-  if (!target && composer) return;
+  if (!target && film) return;
   renderer.setRenderTarget(target);
   const ready = renderer.compileAsync(scene, camera);
   renderer.setRenderTarget(null);
@@ -135,7 +126,7 @@ if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([n
 blank.dispose();
 reflect(stage);
 function setStage(id: MapId): Stage {
-  const s = buildStage(id, gfx.lean);
+  const s = buildStage(id, gfx.lean, gfx.grand);
   // While the pictures for the mirror images are taken, the land itself is lit by the sky alone.
   const env = new THREE.Scene();
   env.add(s.sky);
@@ -150,7 +141,6 @@ function setStage(id: MapId): Stage {
   ambient.color.set(air.above);
   ambient.groundColor.set(air.below);
   ambient.intensity = air.ambient;
-  bloom.strength = air.bloom;
   s.group.add(s.sky);
   scene.add(s.group);
   return s;
@@ -810,9 +800,10 @@ function soften(garage: boolean): void {
   ambient.intensity = air.ambient * (garage ? air.garage : 1);
   scene.environmentIntensity = air.shine * (garage ? air.garage : 1);
 }
-const paint = (): void => {
+const paint = (dt = 0): void => {
+  const near = menu.group.visible ? camera.position.distanceTo(menu.focus) : 0;
   mirror?.draw(renderer, scene, camera);
-  if (composer) composer.render();
+  if (film) film.render(scene, camera, stage.air, dt, near);
   else renderer.render(scene, camera);
 };
 
@@ -845,15 +836,17 @@ function chore(): void {
 }
 let busy = 0;
 const judge = new Judge(renderer.getContext() as WebGL2RenderingContext, level);
-/** Draws a vehicle in the corner of the screen, just before the real picture goes over it. */
+/** Draws a vehicle on the whole screen, just before the real picture goes over it, and keeps the middle. */
 function portrait(): string {
   const { domElement } = renderer;
-  const wide = Math.min(720, domElement.width, Math.floor(domElement.height * 1.6));
+  const wide = Math.min(domElement.width, Math.floor(domElement.height * 1.6));
   const high = Math.floor(wide / 1.6);
   const eye = focus.clone();
   const others = actors?.group.visible;
   if (actors) actors.group.visible = false;
-  camera.aspect = 1.6;
+  camera.aspect = innerWidth / innerHeight;
+  // On an upright phone the width decides how much of the vehicle fits.
+  if (camera.aspect < 1.6) camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan((Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.6) / camera.aspect));
   camera.clearViewOffset();
   camera.updateProjectionMatrix();
   focus.copy(menu.focus);
@@ -861,14 +854,13 @@ function portrait(): string {
   soften(true);
   light();
   probes.look(focus);
-  renderer.setViewport(0, 0, wide / ratio, high / ratio);
-  renderer.render(scene, camera);
-  renderer.setViewport(0, 0, innerWidth, innerHeight);
+  paint();
   const small = document.createElement('canvas');
   [small.width, small.height] = [240, 150];
-  small.getContext('2d')!.drawImage(domElement, 0, domElement.height - high, wide, high, 0, 0, 240, 150);
+  small.getContext('2d')!.drawImage(domElement, (domElement.width - wide) / 2, (domElement.height - high) / 2, wide, high, 0, 0, 240, 150);
   if (actors) actors.group.visible = others!;
   focus.copy(eye);
+  film?.cut();
   return small.toDataURL('image/jpeg', 0.85);
 }
 
@@ -954,7 +946,7 @@ function frame(now: number): void {
   light();
   probes.look(focus);
   if (current === 'race' && !busy && ratio === maxRatio) judge.start();
-  paint();
+  paint(dt);
   judge.stop();
 
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
@@ -995,7 +987,7 @@ if (import.meta.env.DEV) {
   // Lets a test drive the game from outside.
   Object.assign(window, {
     game: {
-      startRace, useMap, get stage() { return stage; }, menu, get director() { return director; }, look: (f: typeof view) => (view = f), get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene,
+      startRace, useMap, get stage() { return stage; }, menu, get director() { return director; }, look: (f: typeof view) => (view = f), get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene, film,
       auto: (on: boolean) => (autopilot = on),
     },
   });

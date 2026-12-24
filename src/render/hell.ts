@@ -4,13 +4,13 @@ import type { Sample, Track } from '../sim/track';
 import { lavaShape } from './plain';
 import { BASALT_GLSL, noiseTile, rockGlsl, rockMaterial, type Shade, shadeWith, withLight } from './rock';
 import { buildPiste, type TileLook } from './snow';
-import { LAYER } from './surface';
+import { LAYER, wetness } from './surface';
 
 /** The look of a volcano: crusted lava, black basalt, a wet dark road and a sky full of amber smoke. */
 export const HELL = {
   haze: '#6b3110', fog: [60, 1100] as [number, number], sun: ['#ffcf9c', 2.7] as [string, number],
   /** The light from above is dim smoke, and the light from below is lava. */
-  above: '#a87c56', below: '#ff6a24', ambient: 0.75, shine: 0.42, bloom: 0.42, garage: 2.4,
+  above: '#a87c56', below: '#ff6a24', ambient: 0.75, shine: 0.42, bloom: 0.42, garage: 2.4, shafts: 0, heat: 1,
 };
 
 /** All moving parts of the look share one clock. */
@@ -154,7 +154,7 @@ export function hellGround(track: Track): TileLook {
         float wob = (fb(p * 0.05) - 0.5) * 3.0, lines = 0.0;
         for (int i = 0; i < 3; i++) { float c = 1.2 + float(i) * 2.7; lines = max(lines, 1.0 - smoothstep(0.12, 0.34, abs(abs(vA + wob) - c))); }
         lines *= smoothstep(0.35, 0.6, fb(p * 0.09 + 9.0));
-        float wet = smoothstep(0.40, 0.62, fb(p * 0.10 + 3.0) + (n2 - 0.5) * 0.12 - (dGrit.x - 0.4) * 0.16);
+        float wet = smoothstep(0.34, 0.58, fb(p * 0.10 + 3.0) + (n2 - 0.5) * 0.12 - (dGrit.x - 0.4) * 0.16);
         vec3 slab = mix(vec3(0.105,0.100,0.104), vec3(0.185,0.174,0.176), big * 0.6 + n1 * 0.4) * (1.0 + dGrit.w * 0.45);
         slab *= 1.0 - lines * 0.55;
         slab *= 1.0 - wet * 0.42;
@@ -162,6 +162,8 @@ export function hellGround(track: Track): TileLook {
         vec3 dusty = mix(vec3(0.36,0.33,0.31), vec3(0.54,0.49,0.45), n1 * 0.5 + big * 0.5) * (1.0 + dAsh.w * 0.75) * (1.0 - lines * 0.18);
         vec3 plate = vec3(0.17,0.12,0.105) * (1.0 + dGrit.w * 0.9);
         vec3 black = mix(vec3(0.10,0.075,0.13), vec3(0.17,0.12,0.22), n1);
+        // Tyres and wind have cleared some of the ash, down to the dark stone.
+        ash *= (0.30 + 0.70 * smoothstep(0.36, 0.54, fb(p * 0.085 + 5.0) + (n2 - 0.5) * 0.14)) * (1.0 - lines * 0.55);
         vec3 way = mix(slab, dusty, ash);
         // Rolling ground is banded, so that people see the humps before they feel them.
         way = mix(way, slab * vec3(1.9, 1.35, 1.0), smoothstep(0.3, 0.7, vMask.x + (n1 - 0.5) * 0.6) * 0.8);
@@ -206,6 +208,7 @@ export function hellGround(track: Track): TileLook {
       `)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += fire;')
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= 1.0 + slick * (0.4 + wet * 2.4 + glass * 2.0);');
+    wetness(s, 'slick * max(0.32 + wet * 0.6, glass)');
     // The sun is a soft glow behind the smoke, so wet rock mirrors the sky and never the sun itself.
     s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.04;');
     shadeWith(s);
