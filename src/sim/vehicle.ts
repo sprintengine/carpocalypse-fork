@@ -69,7 +69,7 @@ const G_WHEEL_RAY = (0x0008 << 16) | 0x0003;
  * How the back slides out in a bend. The nose turns up to `quick` times as fast as the tyres can turn the way that the
  * vehicle goes, until it points `most` radians into the bend. There the slide holds, and `back` is how fast the nose comes
  * round again once the wheel is straight. The second numbers are with the handbrake. With a foot on the gas, `carry` makes up
- * for most of the speed that sliding sideways costs, in m/s², because a slide should be fun and not a brake.
+ * for most of the speed that sliding sideways costs, in m/s² on dry ground, because a slide should be fun and not a brake.
  */
 const DRIFT = { carry: 8, quick: [2.2, 3], most: [0.42, 0.85], back: 2.4 };
 
@@ -347,7 +347,7 @@ export class Vehicle {
         const pace = Math.hypot(now.x, now.z);
         if (this.speed > 3 && ctl.throttle && pace < s.vmax) {
           const askew = Math.min(0.7, Math.sqrt(Math.max(0, 1 - (this.speed / Math.max(pace, this.speed)) ** 2)));
-          body.setLinvel(add(now, mul(v3(now.x, 0, now.z), (DRIFT.carry * askew * ctl.throttle * dt) / pace)), true);
+          body.setLinvel(add(now, mul(v3(now.x, 0, now.z), (DRIFT.carry * Math.min(1, gripMul) * askew * ctl.throttle * dt) / pace)), true);
         }
         body.setAngvel(add(body.angvel(), mul(up, (wanted - yawRate) * Math.min(1, dt * (ctl.handbrake ? 3.5 : 5) * Math.max(0.6, hold)))), true);
       }
