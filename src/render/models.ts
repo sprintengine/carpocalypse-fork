@@ -7,8 +7,8 @@ import { bike, bikeFront } from './vehicles/bike';
 import { car } from './vehicles/car';
 import { jeep } from './vehicles/jeep';
 import { LIVERIES, livery } from './vehicles/livery';
-import { addWheel, drawPart, partMatrix } from './vehicles/parts';
-import { truck } from './vehicles/truck';
+import { addWheel, drawPart, partMatrix, TRUCK_WHEEL } from './vehicles/parts';
+import { TANDEM, truck } from './vehicles/truck';
 
 export { LIVERIES, livery };
 
@@ -62,9 +62,32 @@ export function buildVehicle(kind: VehicleKind, colour: number): VehicleModel {
     tilt.add(mount);
     wheels.push({ mount, spin });
   }
+  if (kind === 'truck') {
+    // Its wheels are smaller than those of the physics, so they sit lower. The two at the back are one wheel there.
+    wheels.forEach((w, i) => {
+      w.spin.position.y = TRUCK_WHEEL - s.wheelR;
+      if (i < 2) return;
+      w.spin.position.z = TANDEM[0] - s.rear;
+      const hub = new THREE.Group();
+      hub.position.z = TANDEM[1] - TANDEM[0];
+      const twin = wheelModel(kind);
+      // It turns with the other one, because the two share one matrix.
+      twin.matrixAutoUpdate = false;
+      twin.matrix = w.spin.matrix;
+      hub.add(twin);
+      rolling.add(hub);
+    });
+  }
   soil(rolling, dirt, true);
   for (const w of wheels) w.mount.add(w.spin);
+  if (kind === 'truck') rolling.children.slice().forEach((hub, i) => wheels[i + 2].mount.add(hub));
   return { root, tilt, wheels, fork, dirt };
+}
+
+/** Riders wear out like their vehicles do, but the mud does not stick to them. */
+function dusty(rider: THREE.Group): THREE.Group {
+  soil(rider, { value: 0.1 }, false);
+  return rider;
 }
 
 /** Ten separate body parts, which either sit on the bike or follow the ragdoll. */
@@ -74,7 +97,7 @@ export function buildRider(colour: number): Record<Part, THREE.Group> {
     out[part] = cached(`rider-${part}-${colour % LIVERIES.length}`, () => {
       const k = new Kit(true);
       drawPart(k, part, new THREE.Matrix4(), livery(colour));
-      return k.build();
+      return dusty(k.build());
     });
   }
   return out;
@@ -85,7 +108,7 @@ export function buildSeatedRider(colour: number): THREE.Group {
   return cached(`seated-${colour % LIVERIES.length}`, () => {
     const k = new Kit(true);
     for (const part of PARTS) drawPart(k, part, partMatrix(BIKE_POSE, part), livery(colour));
-    return k.build();
+    return dusty(k.build());
   });
 }
 
