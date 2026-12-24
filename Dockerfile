@@ -1,4 +1,5 @@
-FROM node:26-alpine AS build
+# The build makes plain JavaScript, so it can run on whatever computer this is, without pretending to be the one it is for.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS build
 WORKDIR /game
 COPY package*.json ./
 RUN npm ci
