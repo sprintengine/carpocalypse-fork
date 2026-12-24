@@ -19,7 +19,7 @@ export interface Driving {
 }
 
 /** Each of these has a few versions, so that nothing sounds the same twice in a row. */
-const SHOTS = { crash: 4, knock: 5, fence: 3, yell: 4, thump: 1, splash: 1, boost: 1, beep: 1, go: 1 };
+const SHOTS = { crash: 4, knock: 5, fence: 3, yell: 4, thump: 1, splash: 1, burn: 1, boost: 1, beep: 1, go: 1 };
 type Shot = keyof typeof SHOTS;
 const versions = (s: Shot): string[] => (SHOTS[s] === 1 ? [s] : Array.from({ length: SHOTS[s] }, (_, i) => `${s}-${i + 1}`));
 
@@ -236,6 +236,20 @@ export class Sound {
     if (near < 0.15 || now - this.lastSplash < 350) return;
     this.lastSplash = now;
     this.shot('splash', near * 0.7);
+  }
+
+  private lastBurn = 0;
+  /** Somebody has fallen into the lava. */
+  burn(near: number): void {
+    const now = performance.now();
+    if (near < 0.1 || now - this.lastBurn < 350) return;
+    this.lastBurn = now;
+    this.shot('burn', near);
+  }
+
+  /** The rumble and the crackle of lava. `near` runs from 0 far away to 1 right above it. */
+  lava(near: number): void {
+    this.loop('lava', near * 0.42, 1, 600 + near * near * 9000, 0.3);
   }
 
   boost(near: number): void {

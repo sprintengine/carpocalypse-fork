@@ -1,4 +1,5 @@
 import type { Screen } from './menu';
+import type { MapId } from './sim/maps';
 
 const files = import.meta.glob<string>('./music/*.mp3', { eager: true, query: '?url', import: 'default' });
 
@@ -20,15 +21,13 @@ export type Track = keyof typeof TRACKS;
 
 /**
  * What to race to on each map. The first race starts anywhere in the list. After that every race plays the next track, and
- * so does a race that outlasts one. `main.ts` passes the line of its map to `play`.
+ * so does a race that outlasts one. Races with friends pick theirs by chance. Every map has to have a line here.
  */
 export const RACES = {
   canyon: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs'],
-  /** For the snow park, which is still being built. */
-  snow: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2', 'frantic-descent-two'],
-  /** For the hell maps, which are still being planned. */
-  hell: ['digital-necrosis'],
-} satisfies Record<string, Track[]>;
+  snowpark: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2', 'frantic-descent-two'],
+  cauldron: ['digital-necrosis', 'chugging-syncopated-riffs'],
+} satisfies Record<MapId, Track[]>;
 
 export type Scene = Screen | 'race' | 'results';
 /** A track that also belongs to the next screen plays on without a break. */
@@ -71,15 +70,18 @@ export class Music {
     void this.load();
   }
 
-  /** Says where the player is, and what this map has to race to. Call it in every frame. */
-  play(scene: Scene, map: Track[]): void {
+  /**
+   * Says where the player is, and what this map has to race to. Call it in every frame. Friends have the same `seed` in a
+   * race, so they all hear the same song, which matters when they sit in one room.
+   */
+  play(scene: Scene, map: Track[], seed: number | null = null): void {
     if (scene === this.scene) {
       if (scene === 'race' && map.length > 1) this.follow(map);
       return;
     }
     this.scene = scene;
     this.next = null;
-    if (scene === 'race') this.wanted = this.raced = this.after(map);
+    if (scene === 'race') this.wanted = this.raced = seed === null ? this.after(map) : (map[seed % map.length] ?? null);
     else if (!this.wanted || !SCREENS[scene].includes(this.wanted)) this.wanted = SCREENS[scene][0] ?? null;
     void this.load();
   }
