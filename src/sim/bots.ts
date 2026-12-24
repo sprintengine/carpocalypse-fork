@@ -111,13 +111,15 @@ export class Bots {
     const side = tx * -v.fwd.z + tz * v.fwd.x;
     const angle = Math.atan2(side, ahead);
     const c = r.controls;
-    c.steer = clamp(angle * 2.6, -1, 1);
-    // Whoever jerks the wheel just before a gap flies off beside the landing.
-    if ([0.3, 0.6, 0.9].some((t) => !this.aim(r, r.s + speed * t).solid)) c.steer = clamp(c.steer, -0.15, 0.15);
+    // They countersteer a little when the back slides out.
+    const vel = v.body.linvel();
+    const slip = speed > 6 ? Math.atan2(vel.x * -v.fwd.z + vel.z * v.fwd.x, speed) : 0;
+    c.steer = clamp((angle + slip * 0.4) * 2.6, -1, 1);
     const bend = this.aim(r, r.s + speed * 0.35);
     const hot = !!this.race.track.map.lava;
     const join = this.join(r);
-    const limit = Math.min(bend.vmax, join) * r.skill;
+    // The road knows how fast its bends are with tyres that all hold equally well, and the back ones hold less.
+    const limit = Math.min(bend.vmax, join) * r.skill * 0.93;
     c.throttle = speed < limit ? 1 : 0;
     c.brake = speed > limit + 2.5 ? clamp((speed - limit) / 7, 0.2, 1) : 0;
     if (Math.abs(angle) > 1.3 && speed > 8) c.brake = 0.6;
