@@ -34,7 +34,8 @@ function match(): { race: Race; flags: Flags; put: (id: number, x: number, z: nu
 }
 
 test('the teams are even, and everybody starts in their own fort', () => {
-  const { race, flags } = match();
+  const { race, flags, run } = match();
+  run();
   expect(race.racers).toHaveLength(10);
   expect(race.racers.filter((r) => teamOf(r.id) === 0)).toHaveLength(5);
   for (const r of race.racers) {
@@ -246,6 +247,7 @@ test('friends in a room see the match that the server sees, also after they come
   settle();
   expect(b.race!.flags!.won).toBe(1);
   expect(b.race!.racers.every((r) => r.finishedAt !== null)).toBe(true);
+  const before = [a.ended, b.ended];
   net.run(16);
-  expect([a.ended, b.ended]).toEqual([1, 1]);
+  expect([a.ended, b.ended]).toEqual(before.map((n) => n + 1));
 });

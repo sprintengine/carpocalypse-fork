@@ -167,15 +167,18 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #tags > div svg { width: clamp(26px, 5vh, 42px); filter: drop-shadow(0 1px 3px rgb(0 0 0 / .8)); }
 #tags > div i { display: none; position: absolute; left: 50%; top: 40%; width: 0; height: 0; }
 #tags > .off i { display: block; }
+/* The way home stays clear of the way to the flag. */
+#tags > .off:last-child { margin-top: -9vh; }
 #tags > div i::before { content: ""; position: absolute; left: clamp(20px, 4.2vh, 36px); top: -10px; border: 10px solid transparent; border-left: 14px solid #fff; border-right: 0; }
 .teams #told { display: block; position: absolute; left: 0; right: 0; top: calc(max(10px, env(safe-area-inset-top)) + clamp(76px, 15vh, 120px)); text-align: center; font-size: clamp(20px, 4.6vh, 40px); text-shadow: 0 2px 0 rgb(30 10 5 / .7), 0 0 14px rgb(30 10 5 / .8); opacity: 0; }
 #told.good { color: #9df28c; }
 #told.bad { color: #ffb0a0; }
 #big.words { font-size: min(24vh, 15vw); }
 .teams.touch #speed { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
-#results ol.teams { grid-template-rows: auto; align-content: start; grid-auto-rows: auto; gap: .32em 0; font-size: clamp(13px, 3.4vh, 28px); }
+#results ol.teams { width: 15.5em; grid-template-rows: auto; align-content: start; grid-auto-rows: auto; gap: .32em 0; font-size: clamp(13px, 3.4vh, 28px); }
 #results .teams li { grid-template-columns: 1em 1fr repeat(3, 2.2em); text-align: right; }
-#results .teams li > span:nth-child(2) { text-align: left; }
+#results .teams li:not(.what) > span:nth-child(2) { text-align: left; }
+#results .teams .me { font-size: 1em; }
 #results .teams .won { display: block; text-align: left; font-size: 2.6em; line-height: 1; color: #ffd21f; }
 #results .teams .what { grid-template-columns: 1fr repeat(3, 2.2em); }
 #results .what::before { content: ""; }

@@ -148,7 +148,7 @@ export class Raiders {
       if (nav.clear(pos.x, pos.z, pos.x + fx, pos.z + fz, 4)) return void Object.assign(mind, { x, z });
     }
     if (!goal.way || (this.far(r, goal) < 22 && nav.clear(pos.x, pos.z, goal.x, goal.z, 3))) {
-      mind.most = goal.way ? 12 + this.far(r, goal) * 0.9 : 12;
+      mind.most = goal.way ? 10 + this.far(r, goal) * 0.7 : 12;
       return void Object.assign(mind, { x: goal.x, z: goal.z });
     }
     let path = nav.path(goal.way, pos.x, pos.z, 50 + speed * 2);

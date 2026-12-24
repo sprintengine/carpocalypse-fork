@@ -254,7 +254,7 @@ export class Flags {
   }
 
   private drop(f: Flag, at: V3): void {
-    const [x, z] = this.nav.nearest(at.x, at.z);
+    const [x, z] = this.nav.nearest(at.x, at.z, true);
     Object.assign(f, { by: null, loose: RULES.back, pos: v3(x, this.race.track.floorAt(x, at.y + 3, z), z) });
   }
 

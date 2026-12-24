@@ -22,7 +22,7 @@ function light(colour: string): THREE.ShaderMaterial {
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     uniforms: { uColour: { value: new THREE.Color(colour) } },
     vertexShader: 'varying float vUp; void main() { vUp = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 uColour; varying float vUp; void main() { gl_FragColor = vec4(mix(uColour, vec3(1.0), 0.25), 0.55 * pow(1.0 - vUp, 1.6)); }',
+    fragmentShader: 'uniform vec3 uColour; varying float vUp; void main() { gl_FragColor = vec4(mix(uColour, vec3(1.0), 0.1), 0.42 * pow(1.0 - vUp, 1.6)); }',
   });
 }
 
@@ -47,7 +47,7 @@ export class FlagModels {
   private readonly gone: { dispose: () => void }[] = [];
   private time = 0;
 
-  constructor(private readonly race: Race, private readonly actors: Actors, mine: number) {
+  constructor(private readonly race: Race, private readonly actors: Actors, private readonly mine: number) {
     const { flags } = race;
     const iron = this.keep(new THREE.MeshStandardMaterial({ color: '#d8d2c8', roughness: 0.4, metalness: 0.7 }));
     const pole = this.keep(new THREE.CylinderGeometry(0.07, 0.09, TALL, 8).translate(0, TALL / 2, 0));
@@ -60,7 +60,7 @@ export class FlagModels {
         this.keep(new THREE.MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: 0.55, side: THREE.DoubleSide, roughness: 0.8 })),
       );
       cloth.castShadow = true;
-      const beam = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.35, 0.35, BEAM, 10, 1, true).translate(0, BEAM / 2, 0)), this.keep(light(colour)));
+      const beam = new THREE.Mesh(this.keep(new THREE.CylinderGeometry(0.2, 0.2, BEAM, 10, 1, true).translate(0, BEAM / 2, 0)), this.keep(light(colour)));
       beam.renderOrder = 5;
       root.add(new THREE.Mesh(pole, iron), cloth);
       const b = flags!.arena.bases[f.team];
@@ -106,6 +106,9 @@ export class FlagModels {
         // The cloth streams backwards.
         root.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2));
       }
+      // On your own vehicle it is small and has no light, or you would not see where you are going.
+      root.scale.setScalar(f.by === this.mine ? 0.55 : 1);
+      beam.visible = f.by !== this.mine;
       beam.position.copy(root.position);
       const p = cloth.geometry.attributes.position;
       for (let k = 0; k < p.count; k++) {

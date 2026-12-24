@@ -35,7 +35,7 @@ export class Nav {
   private readonly kept = new Map<string, Field>();
   /** Ramps, vents and steep slopes, which bots leave to people. */
   private readonly rough: Uint8Array;
-  /** Squares that can be reached from a base, and where something can lie. */
+  /** Squares that can be reached from a base: 1 where somebody can stand, and 2 where a flag can lie as well, clear of a shore that slopes into the lava. */
   private readonly good: Uint8Array;
 
   constructor(track: Track, private readonly arena: Arena) {
@@ -82,7 +82,8 @@ export class Nav {
     const from = this.field(arena.bases[0].x, arena.bases[0].z);
     for (let c = 0; c < n; c++) {
       const kind = KINDS[this.kinds[c]];
-      this.good[c] = from[c] < Infinity && this.room[c] > 3 && !['gap', 'ramp', 'flood'].includes(kind) ? 1 : 0;
+      if (from[c] === Infinity || this.room[c] <= 3 || ['gap', 'ramp', 'flood'].includes(kind)) continue;
+      this.good[c] = kind === 'open' && (this.room[c] < 7 || this.rough[c]) ? 1 : 2;
     }
   }
 
@@ -123,17 +124,18 @@ export class Nav {
     return way[this.cell(x, z)];
   }
 
-  /** The nearest place that can be reached and where something can lie or stand. */
-  nearest(x: number, z: number): [number, number] {
+  /** The nearest place that can be reached and where somebody can stand, or where a flag can lie. */
+  nearest(x: number, z: number, flag = false): [number, number] {
     const at = this.cell(x, z);
-    if (this.good[at]) return [x, z];
+    const want = flag ? 2 : 1;
+    if (this.good[at] >= want) return [x, z];
     let [best, least] = [at, Infinity];
     const [i, j] = [at % this.w, Math.floor(at / this.w)];
     for (let r = 1; r < Math.max(this.w, this.h) && r * CELL < least + CELL; r++) {
       for (let b = -r; b <= r; b++) {
         for (let a = -r; a <= r; a += Math.abs(b) === r ? 1 : 2 * r) {
           const [u, v] = [i + a, j + b];
-          if (u < 0 || v < 0 || u >= this.w || v >= this.h || !this.good[v * this.w + u]) continue;
+          if (u < 0 || v < 0 || u >= this.w || v >= this.h || this.good[v * this.w + u] < want) continue;
           const [p, q] = this.middle(v * this.w + u);
           const far = Math.hypot(p - x, q - z);
           if (far < least) [best, least] = [v * this.w + u, far];

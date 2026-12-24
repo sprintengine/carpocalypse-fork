@@ -56,6 +56,7 @@ export class FlagHud {
     document.body.classList.remove('teams');
     $('#tags').replaceChildren();
     $('#told').textContent = '';
+    set($('#again'), 'Race again');
   }
 
   /** The land as it looks on the small map. It never changes, so it is drawn only once. */
@@ -181,10 +182,11 @@ export class FlagHud {
     if (behind) this.at.z = -1;
     this.at.applyMatrix4(camera.projectionMatrix);
     if (behind) this.at.y = Math.min(this.at.y, -1);
-    const [wide, high] = [0.92, 0.66];
-    const over = Math.max(Math.abs(this.at.x) / wide, Math.abs(this.at.y) / high);
-    e.classList.toggle('off', over > 1);
-    if (over > 1) {
+    const off = behind || Math.abs(this.at.x) > 0.96 || this.at.y > 0.8 || this.at.y < -0.8;
+    e.classList.toggle('off', off);
+    if (off) {
+      // The score and the map are at the top.
+      const over = Math.max(Math.abs(this.at.x) / 0.92, this.at.y / 0.15, -this.at.y / 0.5);
       arrow.style.rotate = `${Math.atan2(-this.at.y * innerHeight, this.at.x * innerWidth)}rad`;
       this.at.multiplyScalar(1 / over);
     }
@@ -221,6 +223,7 @@ export class FlagHud {
 
   /** Fills the list on the screen after a match: the winners, the score, and what everybody did. */
   results(list: HTMLElement): void {
+    set($('#again'), 'Play again');
     const { won, score, lives } = this.race.flags!;
     const rows: HTMLElement[] = [];
     const row = (kind: string, ...cells: (string | HTMLElement)[]): void => {
