@@ -233,12 +233,12 @@ function meet(code?: string): void {
   link = new Link(menu.kind, stage.id);
   link.onRoom = (l) => {
     history.replaceState(null, '', `?game=${l.code}`);
-    if (current === 'menu') useMap(l.map);
     const picking = l.left !== null && menu.lobby?.left == null;
     if (picking && current === 'results') {
       clear();
       mode('menu');
     }
+    if (current === 'menu') useMap(l.map);
     // In a race this number belongs to the grid, which does not change when somebody leaves.
     if (current === 'menu') mine = l.you;
     const fresh = !menu.lobby;
