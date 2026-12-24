@@ -1,6 +1,6 @@
 # Carpocalypse
 
-A bright, chaotic off-road race that runs in the browser. Twenty racers in jeeps, dirt bikes, buggies and trucks fight it
+A bright, chaotic off-road race that runs in the browser. Twenty racers in armoured jeeps, motorbikes, muscle cars and trucks fight it
 out over a canyon circuit with big jumps, a river, mud, a forest and a cliff road. The road splits in two places.
 
 Race alone against bots, or press Race friends and share the code. Up to twenty people can race together, and bots fill
@@ -32,6 +32,7 @@ beside `npm start`.
 | Go and brake | Up and Down, or W and S | Triggers | Pedals on the left |
 | Steer | Left and Right, or A and D | Left stick | Press anywhere else and swipe left or right |
 | Handbrake | Space | A | |
+| Look behind, while held | C | B | The round button above the wheel |
 | Back to the road | R | Y | ↺ |
 
 ## How it is built

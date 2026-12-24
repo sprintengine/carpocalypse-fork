@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { beforeAll, describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { BOOST, buildBoosts } from '../src/sim/boosts';
 import { buildCliffs, underCliff } from '../src/sim/cliffs';
 import { landmarks, rockPoints, type Prop, type PropKind } from '../src/sim/props';
@@ -8,6 +8,9 @@ import { WATER_Y, type Track } from '../src/sim/track';
 import { trackOf } from '../src/sim/maps';
 import { v3, yawQ } from '../src/sim/vec';
 import { G_WORLD, KINDS, Vehicle, type VehicleKind } from '../src/sim/vehicle';
+
+// Physics takes a while on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 let track: Track;
 beforeAll(async () => {

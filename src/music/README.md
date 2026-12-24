@@ -6,14 +6,14 @@ Made with Suno by the owner of the game.
 | --- | --- | --- | --- |
 | dune-drifter | Slow desert rock, twangy baritone guitar, deep drums | 94 BPM | Garage and room |
 | sinister-slide | Death metal | About 160 BPM | Landing page and results |
-| dusty-recklessness | | 150 BPM | Races on the canyon map |
-| pressurized-frame | | 132 BPM | The same map |
-| chugging-syncopated-riffs | Heavy metal | 120 BPM | The same map |
-| glitch-avalanche | | 135 BPM | Races on the snow park map, which is still being built |
-| glitch-avalanche-2 | | 135 BPM | The snow park map |
-| frantic-descent | | Speeds up from about 98 to 105 BPM, or twice that | The snow park map |
-| frantic-descent-two | | Speeds up from about 140 to 154 BPM | The snow park map |
-| digital-necrosis | Death metal | Speeds up from about 144 to 155 BPM | Races on the hell maps, which are still being planned |
+| dusty-recklessness | | 150 BPM | Races on Red Canyon |
+| pressurized-frame | | 132 BPM | Races on Red Canyon |
+| chugging-syncopated-riffs | Heavy metal | 120 BPM | Races on Red Canyon and The Cauldron |
+| glitch-avalanche | | 135 BPM | Races on Snow Park |
+| glitch-avalanche-2 | | 135 BPM | Races on Snow Park |
+| frantic-descent | | Speeds up from about 98 to 105 BPM, or twice that | Races on Snow Park |
+| frantic-descent-two | | Speeds up from about 140 to 154 BPM | Races on Snow Park |
+| digital-necrosis | Death metal | Speeds up from about 144 to 155 BPM | Races on The Cauldron |
 
 ## Adding a track
 
