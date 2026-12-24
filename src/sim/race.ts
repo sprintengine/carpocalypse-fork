@@ -185,9 +185,10 @@ export class Race {
       while (!p.solid) p = track.sampleAt(route, (s += 2));
       p = track.sampleAt(route, s + 14);
     }
-    // Look for a lane with nobody in it.
+    // Look for a lane with nobody in it. A narrow road has fewer of them.
     let at = this.roadPoint(p, 0, 1.2);
     for (const lane of [0, 4, -4, 6.5, -6.5, 2, -2]) {
+      if (Math.abs(lane) > p.half - 1.4) continue;
       at = this.roadPoint(p, lane, 1.2);
       if (this.racers.every((o) => o === r || len(add(o.vehicle.pos, mul(at, -1))) > 4.2)) break;
     }
@@ -279,7 +280,7 @@ export class Race {
       r.burn = v.inLava || (r.burn && !r.remote) ? r.burn + DT : 0;
       if (v.inWater && !r.wet) this.events.push({ type: 'splash', id: r.id, at: v3(pos.x, WATER_Y, pos.z), force: r.best });
       r.wet = v.inWater;
-      const strip = v.crewed && v.grounded ? this.boosts.find((b) => onBoost(b, pos.x, pos.z, v.fwd.x, v.fwd.z)) : undefined;
+      const strip = v.crewed && v.grounded ? this.boosts.find((b) => onBoost(b, pos.x, pos.y, pos.z, v.fwd.x, v.fwd.z)) : undefined;
       if (strip) {
         if (v.nitro < BOOST.seconds / 2) this.events.push({ type: 'boost', id: r.id });
         v.nitro = BOOST.seconds;

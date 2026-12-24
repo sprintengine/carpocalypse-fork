@@ -7,6 +7,8 @@ export interface Boost {
   /** How far to the right of the middle of the road it lies. */
   lane: number;
   x: number;
+  /** The height of the road there. Another road may pass above or below it. */
+  y: number;
   z: number;
   /** The direction to drive over it. */
   tx: number;
@@ -24,7 +26,7 @@ export function buildBoosts(track: Track): Boost[] {
   const known = cache.get(track);
   if (known) return known;
   const place = (route: Route, p: Sample, lane: number, top: number): Boost =>
-    ({ route, s: p.s, lane, x: p.x - p.tz * lane, z: p.z + p.tx * lane, tx: p.tx, tz: p.tz, top });
+    ({ route, s: p.s, lane, x: p.x - p.tz * lane, y: p.y, z: p.z + p.tx * lane, tx: p.tx, tz: p.tz, top });
   const out = track.net ? track.net.ways.flatMap((w, i) => (w.strips ?? []).map((q) => {
     const route = track.routes[i];
     return place(route, route.samples[Math.min(route.samples.length - 1, Math.round(q.d / route.step))], q.lane, q.top);
@@ -42,8 +44,9 @@ export function buildBoosts(track: Track): Boost[] {
 }
 
 /** True when a vehicle at this place, facing this way, is on the strip. */
-export function onBoost(b: Boost, x: number, z: number, fx: number, fz: number): boolean {
+export function onBoost(b: Boost, x: number, y: number, z: number, fx: number, fz: number): boolean {
   const dx = x - b.x;
   const dz = z - b.z;
+  if (Math.abs(y - b.y) > 4) return false;
   return Math.abs(dx * b.tx + dz * b.tz) < BOOST.length / 2 && Math.abs(dz * b.tx - dx * b.tz) < BOOST.half + 0.5 && fx * b.tx + fz * b.tz > 0.4;
 }

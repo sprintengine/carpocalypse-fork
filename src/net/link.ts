@@ -191,6 +191,7 @@ export class Link {
         r.progress = s.progress;
         // The place on the lap has to match, or the way there would be counted as well.
         jump(r, s);
+        r.burn = 0;
         race.follow(r, s.moving, 0, true);
       }
     });

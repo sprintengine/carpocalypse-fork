@@ -13,6 +13,9 @@ A map is one file here, and one line in `index.ts`. `tests/maps/forge.ts` is the
   and a lap needs at least two ways after each other.
 - The start line needs 42 metres of road behind it, on the first way.
 - `curve` makes a smooth road out of a few points, and `stretch` cuts a part out of one. Both are in `../track`.
+- Two ways may also touch, side by side on the same level, so that people can bump each other and swap. Their middles then lie
+  as far apart as their half widths together. Let them touch about as far along the one as along the other, so that nobody
+  gains a place by swapping. Between them the lava needs about 10 metres more than both `bank`s to be seen.
 - Ways that meet have to have the same height and direction there.
 
 ## What a way can have

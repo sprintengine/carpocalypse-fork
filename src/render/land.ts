@@ -365,6 +365,8 @@ export function buildClutter(track: Track, amount: number, reach: number): { gro
 
 /** The boost strips: bright blue arrows that run along the road. They follow the ground, so that they never float. */
 export function buildStrips(track: Track): { group: THREE.Group; tick: (t: number) => void } {
+  // A map may have none.
+  if (!buildBoosts(track).length) return { group: new THREE.Group(), tick: () => {} };
   const parts = buildBoosts(track).map((b) => {
     const g = new THREE.PlaneGeometry(BOOST.half * 2, BOOST.length, 8, 26);
     const p = g.attributes.position;
@@ -372,7 +374,7 @@ export function buildStrips(track: Track): { group: THREE.Group; tick: (t: numbe
       const [side, along] = [p.getX(i), p.getY(i)];
       const x = b.x + b.tx * along - b.tz * side;
       const z = b.z + b.tz * along + b.tx * side;
-      p.setXYZ(i, x, track.heightAt(x, z) + 0.09, z);
+      p.setXYZ(i, x, track.floorAt(x, b.y + 1, z) + 0.09, z);
     }
     g.deleteAttribute('normal');
     return g;
@@ -403,7 +405,7 @@ export function buildStrips(track: Track): { group: THREE.Group; tick: (t: numbe
       const [along, up] = [p.getX(i), p.getY(i) + 0.5];
       const x = b.x + b.tx * along - b.tz * edge * BOOST.half;
       const z = b.z + b.tz * along + b.tx * edge * BOOST.half;
-      p.setXYZ(i, x, track.heightAt(x, z) + 0.05 + up * 2.1, z);
+      p.setXYZ(i, x, track.floorAt(x, b.y + 1, z) + 0.05 + up * 2.1, z);
     }
     g.deleteAttribute('normal');
     return g;

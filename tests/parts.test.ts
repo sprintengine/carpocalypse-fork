@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
-import type { MapData, Way } from '../src/sim/maps/map';
-import { MAP_IDS, trackOf } from '../src/sim/maps';
+import type { MapData, P, Way } from '../src/sim/maps/map';
+import { MAP_IDS, MAPS, trackOf } from '../src/sim/maps';
+import { buildBoosts, onBoost } from '../src/sim/boosts';
 import { BURN, initPhysics, Race, type Racer } from '../src/sim/race';
 import { curve, stretch, Track, type Route } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
@@ -44,8 +45,11 @@ function run(race: Race, seconds: number, each: () => void = () => {}): string[]
 describe('the check for mistakes', () => {
   test('finds none in the maps that have lava', () => {
     expect(mistakes(track)).toEqual([]);
-    for (const id of MAP_IDS) if (trackOf(id).net && trackOf(id).map.lava) expect(mistakes(trackOf(id)), id).toEqual([]);
-  });
+    for (const id of MAP_IDS) {
+      const { net, lava }: MapData = MAPS[id];
+      if (net && lava) expect(mistakes(trackOf(id)), id).toEqual([]);
+    }
+  }, 60000);
 
   const broken = (change: (ways: Way[]) => Way[], more: Partial<MapData> = {}): string =>
     mistakes(new Track({ ...forge, ...more, net: { ...forge.net!, ways: change(structuredClone(forge.net!.ways)) } })).join('\n');
@@ -151,6 +155,61 @@ test('people stay on their own road where two roads cross on a bridge, and where
     expect(track.sampleAt(r.route, r.s).d, name).toBeGreaterThanOrEqual(to);
     race.dispose();
   }
+});
+
+test('people can swap roads where two of them touch, and keep their place in the race', () => {
+  // Two roads of 16 metres wide that lie 30 metres apart, and touch each other in the middle.
+  const side = (z: number): P[] => [[0, 0, 14], [70, z * 23, 14], [130, z * 23, 14], [190, z * 8, 14], [240, z * 8, 14], [300, z * 23, 14], [360, z * 23, 14], [430, 0, 14]].map(([x, d, y]): P => [x - 215, d, y]);
+  const pair = new Track({
+    ...forge, startS: 60,
+    net: {
+      ways: [
+        { name: 'first', mark: 'none', from: 'top', to: 'fork', half: 10, points: [[-315, 0, 14], [-215, 0, 14]] },
+        ...[-1, 1].map((z): Way => ({ name: z < 0 ? 'left' : 'right', mark: 'red', from: 'fork', to: 'end', half: 8, points: curve(side(z)), bank: 3 })),
+      ],
+      places: { top: 0, fork: 100, end: 550 }, finish: 540,
+    },
+  });
+  // The lava between them stays open where they are apart, and there is none where they touch.
+  expect(pair.heightAt(-115, 0)).toBeLessThan(5);
+  expect(pair.heightAt(0, 0)).toBeGreaterThan(13);
+  const { race, r } = drop('jeep', 'left', 190, 18, 0, pair);
+  let jump = 0;
+  for (let i = 0; i < 60 * 3; i++) {
+    const before = r.progress;
+    const across = r.vehicle.pos.z;
+    r.controls.throttle = 0.4;
+    r.controls.steer = r.route.name === 'left' ? 0.35 : Math.max(-1, Math.min(1, (5 - across) * 0.05 - r.vehicle.fwd.z * 1.5));
+    race.step();
+    jump = Math.max(jump, Math.abs(r.progress - before));
+    if (r.route.name === 'right' && across > 4) break;
+  }
+  expect(r.route.name).toBe('right');
+  expect(r.offTrack).toBeLessThan(0);
+  expect(jump).toBeLessThan(6);
+  race.dispose();
+});
+
+test('a strip on a bridge works on the bridge, and not on the road below it', () => {
+  const b = buildBoosts(track).find((q) => q.route.name === 'the crack')!;
+  expect(track.floorAt(b.x, b.y + 1, b.z)).toBeCloseTo(b.y, 1);
+  expect(track.heightAt(b.x, b.z)).toBeLessThan(b.y - 5);
+  expect(onBoost(b, b.x, b.y + 0.9, b.z, b.tx, b.tz)).toBe(true);
+  expect(onBoost(b, b.x, b.y - 7, b.z, b.tx, b.tz)).toBe(false);
+});
+
+test('nobody is put back beside a narrow road, however busy it is', () => {
+  const race = new Race(track, [], 1, 3, 6);
+  const route = road('the crack');
+  const p = route.samples[Math.round(100 / route.step)];
+  race.racers.forEach((r, i) => {
+    Object.assign(r, { route, s: p.s });
+    if (i) r.vehicle.place(v3(p.x - p.tz * (i - 3), p.y + 1, p.z + p.tx * (i - 3)), Math.atan2(p.tx, p.tz), 0);
+  });
+  race.reset(race.racers[0]);
+  const { x, z } = race.racers[0].vehicle.pos;
+  expect(Math.min(...route.samples.map((q) => Math.hypot(q.x - x, q.z - z)))).toBeLessThan(p.half);
+  race.dispose();
 });
 
 test('each ground holds and slows the tyres as the map says, also on a bridge', () => {

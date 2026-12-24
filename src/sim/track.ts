@@ -465,6 +465,16 @@ export class Track {
     return top;
   }
 
+  /** The height of whatever a vehicle at this height drives on: the bridge that it is on, or the ground. */
+  floorAt(x: number, y: number, z: number): number {
+    const p = this.deckOn(x, y, z);
+    if (!p) return this.heightAt(x, z);
+    const { samples } = this.decks.find((d) => d.samples.includes(p))!;
+    const along = (x - p.x) * p.tx + (z - p.z) * p.tz;
+    const q = samples[samples.indexOf(p) + (along < 0 ? -1 : 1)];
+    return q ? lerp(p.y, q.y, clamp(Math.abs(along) / Math.hypot(q.x - p.x, q.z - p.z), 0, 1)) : p.y;
+  }
+
   /** The height of the road at a point near one of its samples. */
   roadY(p: Sample, x: number, z: number): number {
     return p.deck ? p.y : this.heightAt(x, z);
