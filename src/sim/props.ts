@@ -154,7 +154,8 @@ function gates(track: Track): Gate[] {
 export function addLandmarkColliders(R: typeof RAPIER, world: RAPIER.World, track: Track, groups: number): void {
   const { arch: first, signs, poles, gates: over } = landmarks(track);
   const turn = (a: number): { x: number; y: number; z: number; w: number } => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
-  for (const arch of [first, ...over]) for (const side of [-1, 1]) {
+  // Nothing starts or ends on the roads of an arena.
+  for (const arch of track.map.arena ? [] : [first, ...over]) for (const side of [-1, 1]) {
     world.createCollider(R.ColliderDesc.cuboid(0.45, 3.6, 0.45)
       .setTranslation(arch.x + Math.cos(arch.yaw) * arch.half * side, arch.y + 3.2, arch.z - Math.sin(arch.yaw) * arch.half * side)
       .setRotation(turn(arch.yaw)).setCollisionGroups(groups));
