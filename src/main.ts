@@ -275,7 +275,7 @@ function home(): void {
     race.time = -0.1;
     while (race.time < 4) race.step();
     race.events = [];
-    actors = new Actors(race);
+    actors = new Actors(race, gfx.lean);
     scene.add(actors.group);
     director = new Director(race, actors);
   }
@@ -420,14 +420,14 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
   mine = friends?.you ?? 0;
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed);
-  actors = new Actors(race);
+  actors = new Actors(race, gfx.lean);
   scene.add(actors.group);
   menu.group.visible = false;
   lastCount = 9;
   acc = 0;
   finishAt = 0;
   camYaw = Math.atan2(race.racers[mine].vehicle.fwd.x, race.racers[mine].vehicle.fwd.z) + 1.4;
-  actors.draw(1, 0);
+  actors.draw(1, 0, camera.position);
   actors.focus(mine, focus);
   camPos.copy(focus).add(new THREE.Vector3(0, 9, 0));
   stage.arrive(focus);
@@ -917,7 +917,7 @@ function frame(now: number): void {
         actors.capture();
         acc -= DT;
       }
-      actors.draw(acc / DT, dt);
+      actors.draw(acc / DT, dt, camera.position);
       for (const e of race.events) handle(e);
       race.events = [];
       trail(dt);
@@ -940,7 +940,7 @@ function frame(now: number): void {
       acc -= DT;
     }
     link?.tick();
-    actors.draw(acc / DT, dt);
+    actors.draw(acc / DT, dt, camera.position);
     for (const e of race.events) handle(e);
     race.events = [];
     trail(dt);

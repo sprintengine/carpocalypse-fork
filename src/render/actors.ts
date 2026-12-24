@@ -19,14 +19,19 @@ interface Actor {
   q1: THREE.Quaternion;
   limbs: Record<Part, { p0: THREE.Vector3; p1: THREE.Vector3; q0: THREE.Quaternion; q1: THREE.Quaternion }> | null;
   lean: number;
+  /** What casts a shadow: the body first, then the wheels. */
+  casters: { body: THREE.Object3D[]; wheels: THREE.Object3D[] };
   thrown: boolean;
 }
+
+/** On phones only what is near casts a real shadow, in metres from the camera. The shade on the ground below is always there. */
+const NEAR = { body: 30, wheels: 14 };
 
 export class Actors {
   readonly group = new THREE.Group();
   readonly list: Actor[];
 
-  constructor(private readonly race: Race) {
+  constructor(private readonly race: Race, private readonly few = false) {
     this.list = race.racers.map((r) => {
       const model = buildVehicle(r.vehicle.kind, r.colour);
       const under = new THREE.Mesh(flat, underneath.clone());
@@ -34,8 +39,15 @@ export class Actors {
       const bike = r.vehicle.kind === 'bike';
       const seated = bike ? buildSeatedRider(r.colour) : null;
       if (seated) model.tilt.add(seated);
+      const casters: Actor['casters'] = { body: [], wheels: [] };
+      const find = (o: THREE.Object3D, wheel: boolean): void => {
+        const part = wheel || model.wheels.some((w) => w.mount === o);
+        if (o.castShadow) casters[part ? 'wheels' : 'body'].push(o);
+        for (const c of o.children) find(c, part);
+      };
+      if (few) find(model.root, false);
       const a: Actor = {
-        model, under, seated, parts: null, limbs: null, lean: 0, thrown: false,
+        casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false,
         p0: new THREE.Vector3(), p1: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(),
       };
       this.read(r, a);
@@ -88,7 +100,7 @@ export class Actors {
   }
 
   /** Call this once per frame. `t` says how far the frame is between the last two steps. */
-  draw(t: number, dt: number): void {
+  draw(t: number, dt: number, eye: THREE.Vector3): void {
     this.race.racers.forEach((r, i) => {
       const a = this.list[i];
       const v = r.vehicle;
@@ -97,6 +109,10 @@ export class Actors {
       a.model.root.quaternion.slerpQuaternions(a.q0, a.q1, t);
       const bike = v.kind === 'bike';
       this.shade(a, s);
+      if (this.few) {
+        const far = a.model.root.position.distanceTo(eye);
+        for (const k of ['body', 'wheels'] as const) for (const o of a.casters[k]) o.castShadow = far < NEAR[k];
+      }
       // Mud sticks quickly and dust slowly, and the river washes it all off.
       const dirt = a.model.dirt;
       const pace = v.grounded ? Math.min(1, Math.abs(v.speed) / 20) : 0;

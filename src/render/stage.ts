@@ -57,6 +57,9 @@ export interface Stage {
   dispose: () => void;
 }
 
+/** What cannot be seen from far away. */
+const SMALL = ['bush', 'cactus', 'fence'];
+
 /** `phone` leaves things out, and `grand` shows more of them and further away. */
 export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   const track = trackOf(id);
@@ -85,7 +88,11 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
     if (phone) for (const m of ground.children) m.castShadow = false;
     return {
       add: [sky, ground, buildCliffScenery(cliffs, shade, phone), water.mesh, dressing.group, clutter.group], small: [clutter.group], water, sky, foot: dressing.foot, arrive: () => {},
-      around: (eye) => void sky.position.set(eye.x * 0.8, 0, eye.z * 0.8),
+      around: (eye) => {
+        sky.position.set(eye.x * 0.8, 0, eye.z * 0.8);
+        // Far away, the plants are only a few pixels high, and a phone has better things to draw.
+        if (phone) for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(eye) < (SMALL.includes(m.name) ? 70 : 230);
+      },
       tick: (t, camera) => {
         water.tick(t);
         dressing.tick(t);
