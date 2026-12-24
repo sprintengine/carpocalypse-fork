@@ -4,7 +4,8 @@ Made with Suno by the owner of the game.
 
 | Track | Style | Speed | Plays |
 | --- | --- | --- | --- |
-| dune-drifter | Slow desert rock, twangy baritone guitar, deep drums | 94 BPM | Landing page, garage, room, results |
+| dune-drifter | Slow desert rock, twangy baritone guitar, deep drums | 94 BPM | Garage and room |
+| sinister-slide | Death metal | About 160 BPM | Landing page and results |
 | dusty-recklessness | | 150 BPM | Races on the canyon map |
 | pressurized-frame | | 132 BPM | The same map |
 | glitch-avalanche | | 135 BPM | Races on the snow park map, which is still being built |

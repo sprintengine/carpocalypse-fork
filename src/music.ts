@@ -4,6 +4,7 @@ const files = import.meta.glob<string>('./music/*.mp3', { eager: true, query: '?
 
 /** Every track, and the seconds between which it goes round. Anything before `from` is heard only once. */
 const TRACKS = {
+  'sinister-slide': { from: 0.3, to: 257.26 },
   'dune-drifter': { from: 5.165, to: 117.8069 },
   'dusty-recklessness': { from: 13.425, to: 90.226 },
   'pressurized-frame': { from: 0.3, to: 142.38 },
@@ -27,7 +28,7 @@ export const RACES = {
 
 export type Scene = Screen | 'race' | 'results';
 /** A track that also belongs to the next screen plays on without a break. */
-const SCREENS: Record<Exclude<Scene, 'race'>, Track[]> = { home: ['dune-drifter'], garage: ['dune-drifter'], room: ['dune-drifter'], results: ['dune-drifter'] };
+const SCREENS: Record<Exclude<Scene, 'race'>, Track[]> = { home: ['sinister-slide'], garage: ['dune-drifter'], room: ['dune-drifter'], results: ['sinister-slide'] };
 
 /** Quiet enough for the engine and the crashes to be heard over it. */
 const VOLUME: Record<Scene, number> = { home: 0.5, garage: 0.5, room: 0.5, race: 0.32, results: 0.5 };
@@ -112,7 +113,8 @@ export class Music {
     try {
       const r = await fetch(files[`./music/${name}.mp3`]);
       if (!r.ok) return null;
-      const buffer = await this.out!.context.decodeAudioData(await r.arrayBuffer());
+      // The files have nothing above 16 kHz worth hearing, so this rate keeps the sound and saves a third of the memory.
+      const buffer = await new OfflineAudioContext(2, 1, 32000).decodeAudioData(await r.arrayBuffer());
       join(buffer, TRACKS[name]);
       return buffer;
     } catch {
