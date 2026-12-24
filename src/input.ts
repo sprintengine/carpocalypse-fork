@@ -238,7 +238,7 @@ export class Input {
     if (this.lob || pad.hits.has(button.bomb)) out.bomb = true;
     this.lob = false;
     // At high speed it takes longer to turn the wheel, so that a tap on a key is a small correction. Letting go works at once.
-    const more = target * this.steer >= 0 && Math.abs(target) > Math.abs(this.steer);
+    const more = !hand && target * this.steer >= 0 && Math.abs(target) > Math.abs(this.steer);
     this.steer += (target - this.steer) * Math.min(1, dt * 11 * (more ? 1 - 0.55 * rush(pace) : 1));
     if (this.touch) this.wheel.style.transform = `rotate(${(this.steer * 115).toFixed(1)}deg)`;
     out.steer = Math.abs(this.steer) < 0.01 ? 0 : this.steer;
