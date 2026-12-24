@@ -11,6 +11,7 @@ import { Menu } from './menu';
 import { RACES } from './music';
 import { Link } from './net/link';
 import { isKind } from './net/wire';
+import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
 import { Director } from './render/director';
 import { lacquer } from './render/kit';
@@ -213,6 +214,18 @@ menu.onTick = (left) => {
 };
 
 const say = (text: string): void => document.querySelectorAll('.note').forEach((n) => (n.textContent = text));
+
+const padMenu = new PadMenu(input.pad, menu, say, (code) => meet(code));
+/** A phone turns its screen off when nobody touches it, so this keeps it on while a gamepad is in use. */
+let awake: Promise<WakeLockSentinel | null> | null = null;
+function keepAwake(on: boolean): void {
+  if (on === !!awake || !navigator.wakeLock) return;
+  const old = awake;
+  awake = on ? navigator.wakeLock.request('screen').catch(() => null) : null;
+  void old?.then((lock) => lock?.release());
+}
+// The browser lets go of it whenever the page is hidden.
+document.addEventListener('visibilitychange', () => keepAwake(false));
 
 /** Behind the landing page, a race between bots goes on and on. */
 let director: Director | null = null;
@@ -776,6 +789,11 @@ function frame(now: number): void {
   const real = (now - last) / 1000;
   const dt = Math.min(0.1, real);
   last = now;
+  input.poll(now);
+  // Chrome lets a gamepad start the sound. Other browsers wait for a tap or a key.
+  if (input.pad.hits.size) sound.start();
+  padMenu.tick(current, now);
+  keepAwake(input.pad.on && !document.hidden);
   sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id], link && raceSeed);
   const landing = current === 'menu' && menu.screen === 'home';
   if (landing && still && drawn) return;

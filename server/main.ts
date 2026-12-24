@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import { Room, type Send } from '../src/net/room';
-import { isKind, type Ask, type Tell } from '../src/net/wire';
+import { isKind, LETTERS, type Ask, type Tell } from '../src/net/wire';
 import { initPhysics, Race } from '../src/sim/race';
 import { isMap, MAP_IDS, trackOf, type MapId } from '../src/sim/maps';
 
@@ -49,8 +49,6 @@ const web = createServer(async (req, res) => {
   }
 });
 
-// No vowels, so that a code never spells anything, and no letters that look alike.
-const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 function newRoom(map: MapId): Room | null {
   if (rooms.size >= ROOMS) return null;
   let code: string;

@@ -30,10 +30,17 @@ beside `npm start`.
 | | Keyboard | Gamepad | Phone |
 | --- | --- | --- | --- |
 | Go and brake | Up and Down, or W and S | Triggers | Pedals on the left |
-| Steer | Left and Right, or A and D | Left stick | Press anywhere else and swipe left or right |
+| Steer | Left and Right, or A and D | Left stick or D-pad | Press anywhere else and swipe left or right |
 | Handbrake | Space | A | |
 | Look behind, while held | C | B | The round button above the wheel |
 | Back to the road | R | Y | ↺ |
+
+A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
+D-pad moves around, A says yes and B goes back. LB and RB change the map, X changes your vehicle in a room, and View turns
+the sound off. To type a friend's code, go up and down for each letter and press A for the next one. On a PlayStation pad
+these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
+
+Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.
 
 ## How it is built
 
