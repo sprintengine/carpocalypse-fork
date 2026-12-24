@@ -1,7 +1,7 @@
-import { DT, Race } from '../sim/race';
+import { DT, Race, type Racer } from '../sim/race';
 import { isMap, trackOf, type MapId } from '../sim/maps';
 import type { VehicleKind } from '../sim/vehicle';
-import { address, isKind, PEOPLE, readMine, writeNews, type Ask, type Tell } from './wire';
+import { address, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Tell } from './wire';
 
 /** The way back to one browser. The room does not know what kind of connection it is. */
 export type Send = (data: string | Uint8Array) => void;
@@ -20,12 +20,21 @@ interface Player {
   heardAt: number;
   stamp: number;
   stampAt: number;
+  /** The newest message about where they are, until the next step. */
+  mine: Mine | null;
   /** How far this clock is ahead of theirs, counting the usual delay, in milliseconds. */
   ahead: number | null;
 }
 
-/** How long the server waits before it drives for somebody who has gone quiet. */
+/** How long the server waits before it steers for somebody who has gone quiet. */
 const QUIET = 1000;
+/** Until this long, they carry on from where their own screen shows them. After it, they carry on from where the server got to. */
+const GONE = 3000;
+/** How long somebody whose connection was lost keeps their place on the start line. */
+const PLACE = 20_000;
+/** How long a room waits for people to come back. Whoever sends the code around from a phone leaves the game to do it. */
+const EMPTY = 15 * 60_000;
+const BEAT = 2000;
 /** How long the race waits for somebody whose connection was lost. */
 const GRACE = 20_000;
 /** How long everybody has to pick a vehicle. */
@@ -47,14 +56,19 @@ export class Room {
   /** When the next race starts, once somebody has pressed Start. */
   private goAt: number | null = null;
   private emptyAt: number;
+  private beatAt = 0;
 
   constructor(readonly code: string, private map: MapId, private readonly now: () => number) {
     this.emptyAt = now();
   }
 
-  /** True when nobody has been here for a minute. */
+  /** How long nobody has been here, in milliseconds. */
+  get empty(): number {
+    return Math.max(0, this.now() - this.emptyAt);
+  }
+
   get stale(): boolean {
-    return this.now() - this.emptyAt > 60_000;
+    return this.empty > EMPTY;
   }
 
   private tell(p: Player, m: Tell): void {
@@ -73,16 +87,18 @@ export class Room {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), kind, ready: false, send, lostAt: 0, id: -1, spell: 0, heardAt: 0, stamp: 0, stampAt: 0, ahead: null };
+      p = { token: fresh(), kind, ready: false, send, lostAt: 0, id: -1, spell: 0, heardAt: 0, stamp: 0, stampAt: 0, mine: null, ahead: null };
       this.players.push(p);
     }
     // They may have picked another vehicle while the connection was down.
     if (p.id < 0) p.kind = kind;
+    // The same page may be open twice. The older one has to let go, or the two would fight over the vehicle.
+    if (p.send && p.send !== send) this.tell(p, { t: 'no', why: 'moved' });
     p.send = send;
+    p.ahead = null;
     this.emptyAt = Infinity;
     this.tellRoom();
     if (this.race && p.id >= 0) {
-      this.takeWheel(p);
       this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, you: p.id, map: this.map });
     } else {
       // A race that they still have on their screen may have ended while they were away.
@@ -103,11 +119,12 @@ export class Room {
     if (this.players.every((q) => !q.send)) this.emptyAt = this.now();
   }
 
-  hear(token: string, data: Ask | Uint8Array): void {
+  hear(token: string, data: Ask | Uint8Array, from?: Send): void {
     const p = this.players.find((q) => q.token === token);
-    if (!p) return;
+    // Something may still arrive from a connection that has been replaced.
+    if (!p || (from && p.send !== from)) return;
     if (data instanceof Uint8Array) {
-      this.move(p, data);
+      this.note(p, data);
     } else if (data.t === 'kind' && isKind(data.kind)) {
       p.kind = data.kind;
       this.tellRoom();
@@ -147,7 +164,7 @@ export class Room {
     this.overAt = this.last + 12 * 60_000;
     this.tellRoom();
     this.players.forEach((p, id) => {
-      Object.assign(p, { id, spell: 0, heardAt: this.last, stamp: 0, stampAt: this.last });
+      Object.assign(p, { id, spell: 0, heardAt: this.last, stamp: 0, stampAt: this.last, mine: null });
       this.race!.racers[id].remote = true;
       this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, you: id, map: this.map });
     });
@@ -164,6 +181,11 @@ export class Room {
     const r = this.race?.racers[p.id];
     if (!r) return;
     p.spell = (p.spell + 1) % 256;
+    p.mine = null;
+    this.steer(r);
+  }
+
+  private steer(r: Racer): void {
     r.remote = false;
     r.bot = true;
     r.behind = null;
@@ -171,14 +193,24 @@ export class Room {
     r.far = -Infinity;
   }
 
-  private move(p: Player, data: Uint8Array): void {
-    const r = this.race?.racers[p.id];
+  private note(p: Player, data: Uint8Array): void {
     const m = readMine(data);
-    if (!r || !m) return;
+    if (!m || !this.race || p.id < 0) return;
     p.stamp = m.stamp;
     p.stampAt = this.now();
     if (m.spell !== p.spell) return;
     p.heardAt = p.stampAt;
+    // After a hold-up many of these arrive at once. Only the last one counts, or the vehicle would jump back first.
+    p.mine = m;
+  }
+
+  private move(p: Player, m: Mine): void {
+    const { race } = this;
+    const { halfX, halfZ } = race!.track.world;
+    p.mine = null;
+    // Nobody can be outside the map, whatever their browser says.
+    if (Math.abs(m.me.pos.x) > halfX || Math.abs(m.me.pos.z) > halfZ || Math.abs(m.me.pos.y) > 2000) return;
+    const r = race!.racers[p.id];
     // A message that took longer than usual is older by that much.
     const ahead = p.stampAt - m.stamp;
     if (p.ahead === null || Math.abs(ahead - p.ahead) > 1000) p.ahead = ahead;
@@ -186,14 +218,18 @@ export class Room {
     p.ahead += late * 0.05;
     r.remote = true;
     r.bot = false;
-    this.race!.follow(r, m.me, Math.min(0.25, Math.max(0, m.delay + late) / 1000));
+    race!.follow(r, m.me, Math.min(MAX_AGE, Math.max(0, m.delay + late) / 1000));
   }
 
   /** Call this often. It runs as many steps of the race as the clock asks for. */
   tick(): void {
     const now = this.now();
+    if (now - this.beatAt > BEAT) {
+      this.beatAt = now;
+      for (const p of this.players) if (!this.race || p.id < 0) this.tell(p, { t: 'beat' });
+    }
     if (!this.race) {
-      if (this.drop((p) => !p.send && now - p.lostAt > 10_000)) this.tellRoom();
+      if (this.drop((p) => !p.send && now - p.lostAt > PLACE)) this.tellRoom();
       if (this.goAt === null) return;
       const here = this.players.filter((p) => p.send);
       if (!here.length) this.goAt = null;
@@ -202,20 +238,28 @@ export class Room {
     }
     // After a long pause the race carries on from where it was.
     this.acc = Math.min(0.25, this.acc + (now - this.last) / 1000);
+    const was = this.last;
     this.last = now;
     const { race } = this;
+    for (const p of this.players) if (p.mine && p.id >= 0) this.move(p, p.mine);
     while (this.acc >= DT) {
       this.acc -= DT;
       race.step();
       race.events = [];
       if (++this.steps % NEWS_EVERY === 0) this.news();
     }
-    for (const p of this.players) if (p.id >= 0 && race.racers[p.id].remote && now - p.heardAt > QUIET) this.takeWheel(p);
+    for (const p of this.players) {
+      if (p.id < 0) continue;
+      const r = race.racers[p.id];
+      const quiet = now - p.heardAt;
+      if (r.remote && quiet > QUIET) this.steer(r);
+      if (quiet > GONE && quiet - (now - was) <= GONE) this.takeWheel(p);
+    }
 
     // The room is free for the next race soon after the last person finishes, or a while after the first one does.
     const here = this.players.filter((p) => p.id >= 0 && (p.send || now - p.lostAt < GRACE));
     const done = here.filter((p) => race.racers[p.id].finishedAt !== null);
-    if (!here.length && this.players.some((p) => p.send)) this.overAt = now;
+    if (!here.length) this.overAt = now;
     else if (done.length) this.overAt = Math.min(this.overAt, now + (done.length === here.length ? 15_000 : 120_000));
     if (now >= this.overAt) this.end();
   }
@@ -226,7 +270,8 @@ export class Room {
     for (const p of this.players) if (p.send && p.id >= 0) p.send(address(all, p.spell, p.stamp, now - p.stampAt));
   }
 
-  private end(): void {
+  /** Ends the race, and everybody goes back to the room. */
+  end(): void {
     for (const p of this.players) {
       if (p.id >= 0) this.tell(p, { t: 'end' });
       p.id = -1;

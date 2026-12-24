@@ -150,15 +150,21 @@ export function buildNet(map: MapData, net: Net, land: Land): { routes: Route[];
   for (const r of net.loop ? [...back, ...back] : back) {
     const n = r.samples.length - 1;
     for (const o of r.next!) r.samples[n].vmax = Math.min(r.samples[n].vmax, o.samples[0].vmax);
-    for (let i = n - 1; i >= 0; i--) r.samples[i].vmax = Math.min(r.samples[i].vmax, Math.sqrt(r.samples[i + 1].vmax ** 2 + 2 * 7 * grip(r.samples[i].x, r.samples[i].z) * (r.samples[i].grip ?? 1) * r.step));
+    for (let i = n - 1; i >= 0; i--) {
+      const [p, q] = [r.samples[i], r.samples[i + 1]];
+      // Braking takes longer on ice, and longer still downhill.
+      const hold = Math.max(1.5, 8 * grip(p.x, p.z) * (p.grip ?? 1) + 12 * clamp((q.y - p.y) / r.step, -0.35, 0));
+      p.vmax = Math.min(p.vmax, Math.sqrt(q.vmax ** 2 + 2 * hold * r.step));
+    }
   }
   const decks = routes.flatMap((r, i): Deck[] => {
+    // The bridge rests on the ground for four metres at each end. Otherwise there is a slot that wheels fall into.
+    const onto = (k: number): boolean => !!r.samples[k]?.solid && [-2, 0, 2].some((j) => r.samples[k + j]?.deck);
     // A gap cuts a bridge in two.
     const parts: Sample[][] = [];
     r.samples.forEach((p, k) => {
-      if (!p.deck || !p.solid) return;
-      const before = r.samples[k - 1];
-      if (before?.deck && before.solid) parts[parts.length - 1].push(p);
+      if (!onto(k)) return;
+      if (onto(k - 1)) parts[parts.length - 1].push(p);
       else parts.push([p]);
     });
     return parts.filter((samples) => samples.length > 1).map((samples) => {

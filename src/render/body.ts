@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FAR, FINISH } from './kit';
 import { noiseTile } from './rock';
+import { quality } from './surface';
 
 /** How dirty something is, from 0 for clean to 1 for caked in mud. */
 export type Dirt = { value: number };
@@ -28,6 +29,8 @@ const SCARS = /* glsl */ `
 /** Paint, rubber and metal that pick up dust and mud, with a few chips and some shade underneath. */
 function worn(base: THREE.MeshStandardMaterial, paint: boolean, dirt: Dirt, wheel: boolean): THREE.MeshStandardMaterial {
   const m = base.clone();
+  // On ultra the land streaks past, and this keeps vehicles sharp.
+  if (quality.film) m.defines = { ...m.defines, MOVING: 1 };
   m.customProgramCacheKey = () => `worn${paint}${wheel}`;
   m.onBeforeCompile = (s) => {
     s.uniforms.uTile = { value: noiseTile() };

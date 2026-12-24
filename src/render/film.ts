@@ -306,8 +306,5 @@ export class Film {
   }
 }
 
-/** Marks a material of a vehicle, so that vehicles stay sharp while the land streaks past. */
-export function moving(mats: THREE.Material[]): void {
-  for (const m of mats) (m.defines ??= {}).MOVING = 1;
-  THREE.ShaderChunk.dithering_fragment += `\n#ifdef MOVING\ngl_FragColor.a = ${MOVING.toFixed(1)};\n#endif`;
-}
+// Materials of vehicles have the word MOVING in their defines, so that they stay sharp while the land streaks past.
+THREE.ShaderChunk.dithering_fragment += `\n#ifdef MOVING\ngl_FragColor.a = ${MOVING.toFixed(1)};\n#endif`;

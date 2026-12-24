@@ -10,7 +10,7 @@ import { isKind } from './net/wire';
 import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
 import { Director } from './render/director';
-import { detail, FINISH, lacquer } from './render/kit';
+import { detail, lacquer } from './render/kit';
 import { chosen, Judge, LEVELS, levelFor, LOOKS, suggest } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
@@ -22,6 +22,7 @@ import { Settings } from './settings';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, type MapId } from './sim/maps';
 import { WATER_Y, type Route } from './sim/track';
+import { clamp } from './sim/noise';
 import { add, rotate, v3 } from './sim/vec';
 import type { VehicleKind } from './sim/vehicle';
 
@@ -59,10 +60,7 @@ scene.add(sun, sun.target, ambient);
 
 if (gfx.rich) lacquer();
 /** What a camera adds to the picture, such as glow. It costs too much for a phone, so phones do not even load it. */
-const film = gfx.rich ? await import('./render/film').then(({ Film, moving }) => {
-  if (gfx.grand) moving(Object.values(FINISH));
-  return new Film(renderer, gfx.grand);
-}) : null;
+const film = gfx.rich ? await import('./render/film').then(({ Film }) => new Film(renderer, gfx.grand)) : null;
 const maxRatio = Math.min(devicePixelRatio, gfx.ratio);
 let ratio = maxRatio;
 /** The sharpest picture that this machine has not failed to keep up with. */
@@ -239,7 +237,7 @@ menu.onTick = (left) => {
 const say = (text: string): void => document.querySelectorAll('.note').forEach((n) => (n.textContent = text));
 
 const padMenu = new PadMenu(input.pad, menu, say, (code) => meet(code));
-/** A phone turns its screen off when nobody touches it, so this keeps it on while a gamepad is in use. */
+/** A phone turns its screen off when nobody touches it, so this keeps it on with a gamepad or with friends. */
 let awake: Promise<WakeLockSentinel | null> | null = null;
 function keepAwake(on: boolean): void {
   if (on === !!awake || !navigator.wakeLock) return;
@@ -290,10 +288,13 @@ function clear(): void {
 }
 
 function meet(code?: string): void {
-  say('');
+  // The server may have to wake up first.
+  say('Getting your game…');
   link?.leave();
   link = new Link(menu.kind, stage.id);
+  link.onLost = () => say('Reconnecting…');
   link.onRoom = (l) => {
+    say(l.racing && current === 'menu' ? 'They are racing. You are in the next one' : '');
     history.replaceState(null, '', `?game=${l.code}`);
     const picking = l.left !== null && menu.lobby?.left == null;
     if (picking && current === 'results') {
@@ -324,10 +325,17 @@ function meet(code?: string): void {
     menu.setLobby(null);
     history.replaceState(null, '', location.pathname);
     if (current === 'menu') home();
-    say(why === 'gone' ? 'That game has ended' : why === 'full' ? 'That game is full' : 'The game server is not answering');
+    say(why === 'gone' ? 'That game has ended' : why === 'full' ? 'That game is full' : why === 'moved' ? 'The game is open in another tab' : 'The game server is not answering');
   };
   link.open(code);
 }
+
+// Phones cut the connection of a page that nobody sees, so it is checked as soon as somebody looks again.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  link?.wake();
+});
+addEventListener('online', () => link?.wake());
 $('#play').addEventListener('click', () => {
   sound.start();
   say('');
@@ -380,6 +388,8 @@ const lookWas = new THREE.Vector3();
 const look = new THREE.Vector3();
 /** Where it looks in this frame, which is the other way while the player looks behind. */
 const gaze = new THREE.Vector3();
+/** How steeply the road goes down, on a map that goes down a mountain. The camera leans over with it. */
+let lean = 0;
 
 /** Phones that allow it are held sideways. The others show a message until they are turned. */
 function sideways(): void {
@@ -410,6 +420,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   camPos.copy(focus).add(new THREE.Vector3(0, 9, 0));
   stage.arrive(focus);
   look.copy(focus);
+  say('');
   mode('race');
 }
 // The button appears under the thumb that was holding the pedal, so only a fresh press counts.
@@ -753,10 +764,12 @@ function moveCamera(dt: number): void {
   if (me.finishedAt !== null) camYaw += dt * 0.7;
   const size = { jeep: 6.9, buggy: 6.7, truck: 9, bike: 5.4 }[v.kind] + (portrait ? 3 : 0);
   const back = size + fast * 0.05;
-  const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3, focus.z - Math.cos(camYaw) * back);
+  if (stage.track.net && !flying && v.grounded) lean += (clamp(-v.fwd.y, 0, 0.5) - lean) * (1 - Math.exp(-3 * dt));
+  if (!stage.track.net) lean = 0;
+  const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3 + back * lean * 2.3, focus.z - Math.cos(camYaw) * back);
   // Stick to the vehicle along the ground, and follow it up and down more slowly, so that jumps feel high.
   const k = flying ? 3.5 : 16;
-  const ahead = new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17, focus.z + Math.cos(camYaw) * 4);
+  const ahead = new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17 - 7 * lean, focus.z + Math.cos(camYaw) * 4);
   // After a respawn there is no path to follow.
   if (camWas.distanceToSquared(target) > 100) {
     camWas.copy(target);
@@ -774,9 +787,10 @@ function moveCamera(dt: number): void {
   if (input.behind && current === 'race' && me.finishedAt === null) {
     // The same view from the front of the vehicle. The usual one goes on underneath, so letting go is instant.
     // It is closer, because the vehicle ahead would often be in the way.
-    camera.position.set(focus.x + (focus.x - camPos.x) * 0.6, camPos.y, focus.z + (focus.z - camPos.z) * 0.6);
+    // Downhill the road falls away under it, and the slope behind rises.
+    camera.position.set(focus.x + (focus.x - camPos.x) * 0.6, camPos.y - back * lean * 2.9, focus.z + (focus.z - camPos.z) * 0.6);
     camera.position.y = Math.max(camera.position.y, stage.track.heightAt(camera.position.x, camera.position.z) + 1.1);
-    gaze.set(focus.x * 2 - look.x, look.y, focus.z * 2 - look.z);
+    gaze.set(focus.x * 2 - look.x, look.y + 11 * lean, focus.z * 2 - look.z);
   }
   shake *= Math.max(0, 1 - dt * 6);
   camera.position.x += (Math.random() - 0.5) * shake;
@@ -874,7 +888,7 @@ function frame(now: number): void {
   // Chrome lets a gamepad start the sound. Other browsers wait for a tap or a key.
   if (input.pad.hits.size) sound.start();
   padMenu.tick(current, now);
-  keepAwake(input.pad.on && !document.hidden);
+  keepAwake((input.pad.on || (phone && !!link)) && !document.hidden);
   sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id], link && raceSeed);
   const landing = current === 'menu' && menu.screen === 'home';
   if (landing && still && drawn) return;

@@ -13,6 +13,8 @@ export const HELL = {
   above: '#a87c56', below: '#ff6a24', ambient: 0.75, shine: 0.42, bloom: 0.42, garage: 2.4, shafts: 0, heat: 1,
 };
 
+/** Adds light to the picture, and leaves alone what the ground wrote in the alpha for film.ts. */
+const GLOWING = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
 /** All moving parts of the look share one clock. */
 const clock = { value: 0 };
 
@@ -361,7 +363,7 @@ export function hellAir(track: Track, phone: boolean): THREE.Group {
   const uniforms = { uT: clock, uTile: { value: noiseTile() } };
   const spouts = onLava(track, phone ? 12 : 22, 16, 5).map((p) => ({ ...p, y: p.y - 0.4, size: 15 + r() * 20 }));
   const fire = new THREE.Mesh(upright(spouts, r), new THREE.ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: UPRIGHT(0.85),
+    uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...GLOWING, vertexShader: UPRIGHT(0.85),
     fragmentShader: /* glsl */ `varying vec2 vU; varying float vS, vFar; uniform float uT; uniform sampler2D uTile;
       void main(){
         float t = uT * (0.8 + vS * 0.4) + vS * 50.0;
@@ -409,7 +411,7 @@ export function hellAir(track: Track, phone: boolean): THREE.Group {
   sparks.setAttribute('position', new THREE.Float32BufferAttribute(Float32Array.from({ length: count * 3 }, () => r()), 3));
   sparks.setAttribute('aSeed', new THREE.Float32BufferAttribute(Float32Array.from({ length: count }, () => r()), 1));
   const ember = new THREE.Points(sparks, new THREE.ShaderMaterial({
-    uniforms: { ...uniforms, uTall: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { ...uniforms, uTall: { value: 1 } }, transparent: true, depthWrite: false, ...GLOWING,
     vertexShader: /* glsl */ `attribute float aSeed; uniform float uT, uTall; varying float vB;
       void main(){
         vec3 box = vec3(90.0, 44.0, 90.0);
