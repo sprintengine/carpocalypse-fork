@@ -36,6 +36,14 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 .levels [aria-pressed="true"] { color: #ffd21f; border-color: #ffd21f; background: rgb(255 210 31 / .1); }
 .levels button:focus-visible { outline: 3px solid #ffd21f; }
 #close { float: right; }
+/* Something to look at while the game or another map loads. The bar moves by itself, because loading keeps the page busy. */
+.loading { background: #2a1007; }
+.loading #menu, .loading #home { display: block; }
+.loading #home > :not(h1) { display: none; }
+#wait { position: fixed; left: 0; right: 0; bottom: 0; height: 6px; overflow: hidden; display: none; pointer-events: none; }
+.loading #wait, .busy #wait { display: block; }
+#wait i { display: block; width: 30%; height: 100%; background: #ffd21f; animation: wait 1.3s ease-in-out infinite; }
+@keyframes wait { from { transform: translateX(-100%); } to { transform: translateX(434%); } }
 #pad { pointer-events: auto; touch-action: none; }
 #pad .pedal { position: absolute; border-radius: 16px; pointer-events: none; transform-origin: 50% 100%; transition: opacity .15s, transform .08s;
   background: repeating-linear-gradient(0deg, rgb(20 16 14 / .62) 0 9px, transparent 9px 21px) 50% 50% / 62% 74% no-repeat, linear-gradient(170deg, #f5f1ea, #a9a39b);

@@ -94,11 +94,18 @@ export class Menu {
   }
 
   onMap: (id: MapId) => void = () => {};
+  /** The map whose name is lit up. It is the one on the screen, unless that is still being built. */
+  marked: MapId | null = null;
+  mark(id: MapId): void {
+    this.marked = id;
+    for (const b of document.querySelectorAll<HTMLElement>('#maps button')) b.ariaPressed = String(b.dataset.map === id);
+  }
+
   /** Moves everything to the start line of another map. */
   setMap(id: MapId, track: Track): void {
     this.track = track;
     this.spot = track.sampleAt(track.main, track.startS + 14);
-    for (const b of document.querySelectorAll<HTMLElement>('#maps button')) b.ariaPressed = String(b.dataset.map === id);
+    this.mark(id);
     document.body.dataset.map = id;
   }
 
