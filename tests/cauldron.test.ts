@@ -159,6 +159,8 @@ test('friends can race here together, and a fall looks the same to everybody', (
     me.bot = true;
     // From the rim road they would land on the ledge road first, so they wait for a road beside the lava.
     for (let i = 0; i < 40 && !(/^(start|before )/.test(me.route.name) && !me.vehicle.airTime && !me.ragdoll && !me.burn); i++) play(0.5);
+    // Somebody may have rammed them into the lava already, which does not count.
+    [fell, back] = [0, 0];
     me.bot = false;
     Object.assign(me.controls, { throttle: 1, steer: 0, brake: 0, handbrake: false });
     const p = me.vehicle.pos;

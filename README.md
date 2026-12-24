@@ -7,7 +7,8 @@ Race alone against bots, or press Race friends and share the code. Up to twenty 
 the rest of the grid. Everybody can give themselves a name, which only their own device remembers. Damage and bombs come next.
 
 Blue strips on the road give a short burst of speed. Two of them lead to a jump. You also earn a boost of your own by
-driving boldly: with long jumps, long slides, close passes and by ramming people. You choose when to use it. The first
+driving boldly: with long jumps, long slides, close passes and by ramming people. You choose when to use it, and a
+ram with the boost on hits twice as hard. Bots do that too, and they go for people first. The first
 three end up on a podium, beside awards for things like the longest jump.
 
 ## Play
