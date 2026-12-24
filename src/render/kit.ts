@@ -184,3 +184,11 @@ export function mat(at: XYZ, rot: XYZ = [0, 0, 0]): THREE.Matrix4 {
 }
 
 const bytes = (...metres: number[]): number[] => metres.map((d) => Math.round((Math.min(d, FAR) / FAR) * 255));
+
+/** Takes the shapes of something that is no longer shown out of the memory of the graphics card. */
+export function free(gone: THREE.Object3D): void {
+  gone.traverse((o) => {
+    (o as THREE.Mesh).geometry?.dispose();
+    if (o instanceof THREE.InstancedMesh) o.dispose();
+  });
+}

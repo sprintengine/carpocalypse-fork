@@ -53,14 +53,16 @@ const span = phone ? 42 : 62;
 Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 10, far: 330 });
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.06;
-scene.add(sun, sun.target, new THREE.HemisphereLight('#a9c8f5', '#d98a5c', 1.35));
+const ambient = new THREE.HemisphereLight();
+scene.add(sun, sun.target, ambient);
 
 // Glow is left out on phones, because it costs too much there.
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.22, 0.5, 0.92);
 let composer: EffectComposer | null = null;
 if (!phone) {
   composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.22, 0.5, 0.92));
+  composer.addPass(bloom);
   composer.addPass(new OutputPass());
 }
 const maxRatio = Math.min(devicePixelRatio, phone ? 1.6 : 2);
@@ -120,8 +122,15 @@ function setStage(id: MapId): Stage {
   env.add(s.sky);
   const skylight = pmrem.fromScene(env, 0.02, 1, 3000);
   scene.environment = skylight.texture;
-  scene.environmentIntensity = s.shine;
-  (scene.fog as THREE.Fog).color.set(s.haze ?? HAZE);
+  const { air } = s;
+  scene.environmentIntensity = air.shine;
+  Object.assign(scene.fog as THREE.Fog, { color: new THREE.Color(air.haze), near: air.fog[0], far: air.fog[1] });
+  sun.color.set(air.sun[0]);
+  sun.intensity = air.sun[1];
+  ambient.color.set(air.above);
+  ambient.groundColor.set(air.below);
+  ambient.intensity = air.ambient;
+  bloom.strength = air.bloom;
   s.group.add(s.sky);
   scene.add(s.group);
   for (const o of s.small) o.visible = false;
@@ -234,7 +243,10 @@ function clear(): void {
   sound.drive(null);
   sound.lava(0);
   fallen.clear();
-  if (actors) scene.remove(actors.group);
+  if (actors) {
+    scene.remove(actors.group);
+    actors.dispose();
+  }
   race?.dispose();
   stage.scenery.restore();
   race = actors = director = null;

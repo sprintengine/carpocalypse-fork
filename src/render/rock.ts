@@ -21,7 +21,7 @@ THREE.ShaderChunk.fog_fragment = /* glsl */ `#ifdef USE_FOG
   gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0.0, 60.0);
   float fogFactor = smoothstep(fogNear, fogFar, vFogDepth) * 0.92;
   float fogSun = pow(max(dot(normalize(vFogDir), ${glsl(SUN_DIR)}), 0.0), 3.0);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, vec3(1.0, 0.84, 0.58), fogSun * 0.85), min(1.0, fogFactor * (1.0 + fogSun * 0.7)));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, fogColor.r > fogColor.b * 2.0 ? fogColor * 1.8 : vec3(1.0, 0.84, 0.58), fogSun * 0.85), min(1.0, fogFactor * (1.0 + fogSun * 0.7)));
 #endif`;
 
 let tile: THREE.DataTexture | null = null;
@@ -131,6 +131,24 @@ vec3 dent(vec3 pos, vec3 n, float hgt, float amount){
 }
 `;
 
+/** Black volcanic rock in tall, broken columns. It needs the code for sandstone as well. */
+export const BASALT_GLSL = /* glsl */ `
+vec3 basalt(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
+  float side = step(0.5 + (texture2D(uTile, w.xz * 0.02).b - 0.5) * 0.16, abs(n.x) / (abs(n.x) + abs(n.z) + 0.001));
+  vec2 wall = mix(w.xy, w.zy, side);
+  float top = smoothstep(0.6, 0.85, n.y);
+  float wave = fb(wall * vec2(0.2, 0.06)) * 2.2;
+  vec2 tall = stones(vec2(wall.x * 0.34 + wave, wall.y * 0.085 + wave * 0.2)), flat1 = stones(w.xz * 0.30 + wave * 0.3);
+  vec2 c = mix(tall, flat1, step(0.5, top));
+  float joint = 1.0 - smoothstep(0.01, 0.13, c.x);
+  float grain = fb(wall * 0.9);
+  vec3 col = mix(vec3(0.075,0.066,0.068), vec3(0.21,0.18,0.172), c.y * 0.55 + grain * 0.45);
+  col *= 1.0 - joint * 0.62;
+  hgt = -joint * 0.35 + c.y * 0.5 + smoothstep(0.0, 0.4, c.x) * 0.22 + grain * 0.3;
+  return rockFace(col, w, n, far, bend);
+}
+`;
+
 /** Adds the baked shade: `vL.x` is how much sun arrives, and `vL.y` is how open the sky is. */
 export function shadeWith(s: { fragmentShader: string; uniforms: Record<string, THREE.IUniform> }): void {
   s.uniforms.uTile = { value: noiseTile() };
@@ -139,9 +157,10 @@ export function shadeWith(s: { fragmentShader: string; uniforms: Record<string, 
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vL.x; reflectedLight.directSpecular *= vL.x; reflectedLight.indirectDiffuse *= vL.y; reflectedLight.indirectSpecular *= vL.y;');
 }
 
-export function rockMaterial(size = 1, local = false, snowy = false): THREE.MeshStandardMaterial {
+export type Stone = 'sand' | 'snow' | 'basalt';
+export function rockMaterial(size = 1, local = false, kind: Stone = 'sand'): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
-  m.customProgramCacheKey = () => `rock${size}${local}${snowy}`;
+  m.customProgramCacheKey = () => `rock${size}${local}${kind}`;
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n#ifdef USE_INSTANCING\nattribute vec2 aLight;\n#endif')
@@ -155,13 +174,15 @@ export function rockMaterial(size = 1, local = false, snowy = false): THREE.Mesh
         ${local ? '' : 'wp = modelMatrix * wp;'}
         vW = wp.xyz * ${size.toFixed(3)}; vN = wn;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n${rockGlsl()}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat hgt; vec3 bend; vec3 wn = normalize(vN); vec3 stone = rockFace(rockColour(vW, wn, hgt), vW, wn, length(vViewPosition), bend);${snowy ? /* glsl */ `
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n${rockGlsl()}${kind === 'basalt' ? BASALT_GLSL : ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat hgt; vec3 bend; vec3 wn = normalize(vN); vec3 stone = ${kind === 'basalt' ? 'basalt(vW, wn, length(vViewPosition), hgt, bend)' : 'rockFace(rockColour(vW, wn, hgt), vW, wn, length(vViewPosition), bend)'};${kind === 'snow' ? /* glsl */ `
         // Grey stone, with snow on top for as long as the ground is white.
         stone = mix(vec3(0.26,0.24,0.25), vec3(0.70,0.64,0.60), smoothstep(0.2, 0.7, dot(stone, vec3(0.4, 0.4, 0.2))));
         stone = mix(stone, vec3(0.80,0.86,0.94), smoothstep(0.45, 0.7, wn.y + (fb(vW.xz * 1.3) - 0.5) * 0.4) * (1.0 - smoothstep(900.0, 1700.0, vW.z)));` : ''}
         diffuseColor.rgb *= pow(max(stone, 0.0), vec3(1.45));`)
       .replace('#include <normal_fragment_maps>', 'normal = dent(-vViewPosition, normal, hgt, 0.9);\nnormal = normalize(normal + (viewMatrix * vec4(bend, 0.0)).xyz * 0.9);');
+    // Black rock only stands around lava, which lights its sides.
+    if (kind === 'basalt') s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.30, 0.06) * (1.3 - 1.1 * wn.y);');
     shadeWith(s);
   };
   return m;
