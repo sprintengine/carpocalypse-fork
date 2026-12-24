@@ -184,7 +184,7 @@ let raceSeed = 0;
 let actors: Actors | null = null;
 let resultsAt = 0;
 let podium: Podium | null = null;
-/** The awards that the server gave out. Without friends this page works them out. */
+/** The awards that the server gave out. This page works them out when no server runs the race. */
 let given: Award[] | null = null;
 let current: 'menu' | 'race' | 'results' = 'menu';
 let autopilot = false;
@@ -766,7 +766,7 @@ const DID: Record<Feat, (n: number) => string> = {
   lava: (n) => `fell into the lava ${times(n)}`, thrown: (n) => `came off the bike ${times(n)}`,
 };
 function praise(): void {
-  $('#awards').replaceChildren(...(given ?? (link ? [] : race!.awards)).map((a) => {
+  $('#awards').replaceChildren(...(given ?? (race!.judge ? race!.awards : [])).map((a) => {
     const p = document.createElement('p');
     p.className = a.id === mine ? 'me' : '';
     p.textContent = `${nameOf(a.id)} ${DID[a.feat](a.n)}`;
