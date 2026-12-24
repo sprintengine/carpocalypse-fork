@@ -91,21 +91,21 @@ interface Split {
 const SPLITS: Split[] = [
   {
     name: 'hangman fork', from: 0.055, to: 0.198, kind: 'apart', ground: 'ash',
-    rim: { patches: [['humps', 0.32, 0.66]], strips: [0.2, 0.76] }, ledge: { hops: [0.5] },
+    rim: { patches: [['humps', 0.32, 0.62]], hops: [0.82], strips: [0.2, 0.7] }, ledge: { hops: [0.5], strips: [0.7] },
     cut: { name: 'the rib', reach: 28, half: 4.5, pull: 0.6 },
   },
   {
     name: 'the gallows', from: 0.242, to: 0.385, kind: 'touch', ground: 'ash',
-    rim: { hops: [0.27], strips: [0.7] }, ledge: { patches: [['glass', 0.42, 0.56]] },
+    rim: { hops: [0.27], strips: [0.7] }, ledge: { patches: [['glass', 0.42, 0.56]], strips: [0.24] },
   },
   {
     name: 'the breach', from: 0.478, to: 0.632, kind: 'apart', ground: 'rock',
-    rim: { patches: [['glass', 0.42, 0.55]], strips: [0.2, 0.7] }, ledge: { patches: [['humps', 0.34, 0.6]] },
+    rim: { patches: [['glass', 0.42, 0.55]], hops: [0.8], strips: [0.2, 0.66] }, ledge: { patches: [['humps', 0.34, 0.6]], strips: [0.72] },
     cut: { name: 'the big jump', reach: 42, half: 8, pull: 0.7, gap: { u: 0.4, length: 38 }, top: 1.35 },
   },
   {
     name: 'widowmaker', from: 0.675, to: 0.82, kind: 'cross', ground: 'rock',
-    rim: { hops: [0.24], strips: [0.78] }, ledge: { patches: [['glass', 0.2, 0.32]] },
+    rim: { hops: [0.24], strips: [0.78] }, ledge: { patches: [['glass', 0.2, 0.32]], strips: [0.74] },
   },
   {
     name: 'hot crust', from: 0.865, to: 0.997, kind: 'apart', ground: 'crust',
@@ -157,6 +157,7 @@ SPLITS.forEach((split, i) => {
   ways.push({
     name: i ? `before ${split.name}` : 'start', mark: 'none', from: `meet ${i}`, to: open, half: SHARED, bank: 3, ground: split.ground,
     points: many(before, from, (s) => place(s, 0, 0)),
+    kickers: split.kind === 'cross' ? [{ d: 40, rise: 1.6, ramp: 14, land: 22 }] : [],
     ...(split.name === 'the breach' && {
       gap: { d: CHASM.at - before, length: CHASM.length, ramp: 24, rise: 4.6, deep: 30 },
       strips: [-6.5, 0, 6.5].map((lane) => ({ d: CHASM.at - before - 44, lane, top: 1.3 })),
@@ -175,7 +176,8 @@ SPLITS.forEach((split, i) => {
       widths: road === 'ledge' && split.kind === 'apart' ? [[0, ROAD], [0.25 * total, ROAD], [0.4 * total, 6.5], [0.62 * total, 6.5], [0.76 * total, ROAD], [total, ROAD]] : undefined,
       patches: patches.map(([ground, a, b]) => ({ ground, from: a * total, to: b * total, fade: 24 })),
       kickers: hops.map((u) => ({ d: u * total, rise: 1.5, ramp: 14, land: 20 })),
-      strips: strips.map((u, k) => ({ d: u * total, lane: k % 2 ? 3.5 : -3.5, top: 1.25 })),
+      // The boosts of the ledge road lie at the very edge, so whoever wants one risks a fall.
+      strips: strips.map((u, k) => ({ d: u * total, lane: road === 'ledge' ? -4.6 : k % 2 ? 3.5 : -3.5, top: 1.25 })),
     };
     if (split.kind === 'cross' && road === 'rim') {
       // The bridge goes on until the other road and its banks are clear of it.

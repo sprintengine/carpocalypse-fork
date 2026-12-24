@@ -27,3 +27,9 @@ Every recording here was released under CC0, so anybody may use it without credi
 - boost: https://freesound.org/people/qubodup/sounds/840511/
 - beep, go: https://freesound.org/people/ElevatorFan2020/sounds/881249/
 - knock-2 to knock-5, fence-2, fence-3: https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+
+The engines were made heavier by adding the same recording an octave lower and a little distortion. Two sounds are mixed from
+the recordings above:
+
+- lava: ground-mud and wind played slowly, ground-snow for the hiss, and crackling made in code
+- burn: splash, thump and boost played slowly, and ground-snow for the hiss

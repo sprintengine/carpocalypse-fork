@@ -51,15 +51,15 @@ function warmth(track: Track, reach: number): Float32Array {
   return far.map((d) => Math.max(0, 1 - d / reach));
 }
 
-/** How many metres it is to the edge of the nearest road, in a picture with a dot for every metre. It is below zero on the road. */
+/** How many metres it is to the edge of the nearest road, in a picture with a dot for every metre. It is below zero on the road. The land under a bridge has no road on it. */
 const NEAR = 4;
-function roadEdge(track: Track): { map: THREE.DataTexture; at: (x: number, z: number) => number } {
+function roadEdge(track: Track, decks: boolean): { map: THREE.DataTexture; at: (x: number, z: number) => number } {
   const { halfX, halfZ } = track.world;
   const [w, h] = [Math.round(halfX * 2), Math.round(halfZ * 2)];
   const out = new Uint8Array(w * h).fill(255);
   for (const { samples } of track.routes) {
     for (const p of samples) {
-      if (!p.solid) continue;
+      if (!p.solid || (p.deck && !decks)) continue;
       const wide = p.half + NEAR;
       for (let iz = Math.max(0, Math.ceil(p.z - wide + halfZ)); iz <= Math.min(h - 1, p.z + wide + halfZ); iz++) {
         for (let ix = Math.max(0, Math.ceil(p.x - wide + halfX)); ix <= Math.min(w - 1, p.x + wide + halfX); ix++) {
@@ -97,7 +97,7 @@ export function hellGround(track: Track): TileLook {
   const warm = warmth(track, 34);
   const data = new Float32Array(track.heights.length * 4);
   for (let k = 0; k < track.heights.length; k++) {
-    const part = (i: number): number => (i < 0 ? 0 : track.mix[k * n + i]);
+    const part = (i: number): number => (i < 0 ? 0 : track.mix[k * n + i] / 255);
     data.set([part(ash), part(crust), part(glass), warm[k]], k * 4);
   }
   // One ground takes over from another within one step of the grid. Spreading that out hides the grid.
@@ -114,9 +114,9 @@ export function hellGround(track: Track): TileLook {
   }
   const masks = new Float32Array(data.length);
   const humps = at('humps');
-  for (let k = 0; humps >= 0 && k < track.heights.length; k++) masks[k * 4] = track.mix[k * n + humps];
+  for (let k = 0; humps >= 0 && k < track.heights.length; k++) masks[k * 4] = track.mix[k * n + humps] / 255;
   // The masks of the track change from road to land within one step of the grid, which makes a zigzag. This picture is finer.
-  const edges = roadEdge(track).map;
+  const edges = roadEdge(track, false).map;
   const { halfX, halfZ } = track.world;
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
   mat.onBeforeCompile = (s) => {
@@ -499,7 +499,7 @@ export function hazards(track: Track): THREE.Mesh | null {
 export function columns(track: Track, shade: Shade, phone: boolean): THREE.InstancedMesh {
   const r = rng(41);
   const { halfX, halfZ } = track.world;
-  const edge = roadEdge(track);
+  const edge = roadEdge(track, true);
   edge.map.dispose();
   const max = phone ? 1100 : 3600;
   const found: THREE.Matrix4[] = [];
