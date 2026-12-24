@@ -52,7 +52,7 @@ export const suggest = (level: Level): void => localStorage.setItem('graphics-au
 
 /** Measures how long the graphics card works on a picture, and moves this machine up to ultra when that is hardly anything. */
 export class Judge {
-  private readonly timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+  private timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
   private query: WebGLQuery | null = null;
   private running = false;
   private readonly times: number[] = [];
@@ -61,6 +61,11 @@ export class Judge {
   constructor(private readonly gl: WebGL2RenderingContext, level: Level) {
     // It only judges once, and never against the choice of the player.
     this.timer = level === 'high' && !chosen() && !found() ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
+  }
+
+  /** Stops for good, because this machine has trouble already. */
+  end(): void {
+    this.timer = this.running ? this.timer : null;
   }
 
   /** Call these two around the drawing of a picture. */
@@ -86,7 +91,7 @@ export class Judge {
     this.query = null;
     if (this.times.length < 40) return;
     const typical = this.times.sort((a, b) => a - b)[30];
-    this.times.length = 0;
+    this.timer = null;
     // Ultra takes about three times as long, and a picture may take 16 milliseconds.
     if (typical > 0 && typical < 4) suggest('ultra');
   }

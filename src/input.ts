@@ -1,3 +1,4 @@
+import { BUTTON, Pad } from './pad';
 import type { Controls } from './sim/vehicle';
 
 /** Keyboard, gamepad and touch, all turned into the same set of controls. */
@@ -7,7 +8,7 @@ export class Input {
   private pedal: string | null = null;
   private steerTouch = 0;
   private steer = 0;
-  private padReset = false;
+  readonly pad = new Pad();
   /** The finger that is on the look-behind button. */
   private glance = -1;
   /** Whether the player is looking behind, which lasts for as long as the button is held. */
@@ -113,7 +114,20 @@ export class Input {
     };
     pad.addEventListener('pointerup', end);
     pad.addEventListener('pointercancel', end);
+    // Whoever touches the screen or a key is not on the gamepad any more, until they press something on it again.
+    addEventListener('pointerdown', () => (this.pad.on = false), true);
+    // Some phones send a nameless key for a gamepad button.
+    addEventListener('keydown', (e) => (this.pad.on &&= !e.code), true);
     this.wheel = pad.querySelector<SVGElement>('.wheel g')!;
+  }
+
+  /** Reads the gamepads. Call this once per frame, before `read`. */
+  poll(now: number): void {
+    const { pad } = this;
+    const before = pad.on;
+    pad.poll(navigator.getGamepads?.() ?? [], now);
+    // The pedals go away on a phone, and a thumb may still be on one.
+    if (pad.on && !before) this.release();
   }
 
   read(dt: number, out: Controls): void {
@@ -123,17 +137,13 @@ export class Input {
     let brake = k('ArrowDown', 'KeyS') || this.pedal === 'stop' ? 1 : 0;
     let hand = k('Space');
     this.behind = k('KeyC') || this.glance >= 0;
-    const g = navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard');
-    if (g) {
-      if (Math.abs(g.axes[0]) > 0.12) target = g.axes[0];
-      throttle = Math.max(throttle, g.buttons[7].value);
-      brake = Math.max(brake, g.buttons[6].value);
-      hand ||= g.buttons[0].pressed;
-      this.behind ||= g.buttons[1].pressed;
-      // One press counts once, however long it is held.
-      if (g.buttons[3].pressed && !this.padReset) this.onReset();
-      this.padReset = g.buttons[3].pressed;
-    }
+    const { pad } = this;
+    target = pad.steer || target;
+    throttle = Math.max(throttle, pad.value(BUTTON.RT));
+    brake = Math.max(brake, pad.value(BUTTON.LT));
+    hand ||= pad.value(BUTTON.A) > 0.5;
+    this.behind ||= pad.value(BUTTON.B) > 0.5;
+    if (pad.hits.has(BUTTON.Y)) this.onReset();
     this.steer += (target - this.steer) * Math.min(1, dt * 11);
     if (this.touch) this.wheel.style.transform = `rotate(${(this.steer * 115).toFixed(1)}deg)`;
     out.steer = Math.abs(this.steer) < 0.01 ? 0 : this.steer;

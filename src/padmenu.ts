@@ -1,0 +1,144 @@
+import type { Menu } from './menu';
+import { LETTERS } from './net/wire';
+import { BUTTON, type Pad } from './pad';
+
+const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
+const HOME = ['#play', '#meet', '#join'];
+
+/** Works the screens around a race with a gamepad. It presses the same buttons that a finger or a mouse would. */
+export class PadMenu {
+  private where = '';
+  private since = 0;
+  private at = 0;
+  /** The code of a friend's game, letter by letter. The last letter is the one that changes. */
+  private code: string[] = [];
+  /** The button of the settings that the next press is for. */
+  private panel: HTMLElement | null = null;
+
+  constructor(private readonly pad: Pad, private readonly menu: Menu, private readonly say: (text: string) => void, private readonly join: (code: string) => void) {}
+
+  /** Call this once per frame, after the gamepad has been read. */
+  tick(mode: 'menu' | 'race' | 'results', now: number): void {
+    const { pad, menu } = this;
+    const where = mode === 'menu' ? menu.screen : mode;
+    if (where !== this.where) {
+      this.stop();
+      Object.assign(this, { where, since: now, at: 0 });
+    }
+    if (pad.on) document.body.dataset.pad = pad.make;
+    else {
+      delete document.body.dataset.pad;
+      this.stop();
+    }
+    HOME.forEach((q, i) => $(q).classList.toggle('at', pad.on && where === 'home' && i === this.at));
+    const hit = (...b: number[]): boolean => b.some((i) => pad.hits.has(i));
+    const yes = hit(BUTTON.A, BUTTON.MENU);
+    const no = hit(BUTTON.B);
+    const open = pad.on && document.body.classList.contains('settings');
+    if (!open || !this.panel) this.mark(open ? $('#settings [aria-pressed="true"]') ?? $('#settings button') : null);
+    if (!pad.on) return;
+    // Some screens open by themselves while a button is still being pressed for something else.
+    const settled = now - this.since > 700;
+    if (hit(BUTTON.VIEW)) $('#mute').click();
+    if (open) {
+      if (no) $('#close').click();
+      else if (hit(BUTTON.A)) this.panel?.click();
+      else if (pad.step.x || pad.step.y) this.mark(this.beside(pad.step.x, pad.step.y));
+    } else if (hit(BUTTON.Y) && where !== 'race') document.querySelector<HTMLElement>('#gear')?.click();
+    else if (where === 'home') {
+      if (this.code.length) this.spell(hit(BUTTON.A) || pad.step.x > 0, no || pad.step.x < 0);
+      else if (yes) this.open();
+      else this.at = Math.min(HOME.length - 1, Math.max(0, this.at + (pad.step.x || pad.step.y)));
+    } else if (where === 'garage') {
+      if (pad.step.x) menu.next(pad.step.x);
+      this.map();
+      if (yes && (settled || !menu.lobby)) $('#race').click();
+      else if (no) $('#back').click();
+    } else if (where === 'room') {
+      this.map();
+      const start = $<HTMLButtonElement>('#start');
+      if (yes && !start.hidden) start.click();
+      else if (hit(BUTTON.X)) menu.show('garage');
+      else if (no) $('#back').click();
+    } else if (where === 'results' && settled) {
+      if (yes) $('#again').click();
+      else if (no) $('#back').click();
+    }
+  }
+
+  /** Shows which button of the settings the next press is for. */
+  private mark(b: HTMLElement | null): void {
+    this.panel?.classList.remove('at');
+    this.panel = b;
+    b?.classList.add('at');
+  }
+
+  /** The nearest button of the settings in a direction, or the same one again at the edge. */
+  private beside(x: number, y: number): HTMLElement | null {
+    const middle = (b: HTMLElement): [number, number] => {
+      const r = b.getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    };
+    if (!this.panel) return null;
+    const [x0, y0] = middle(this.panel);
+    let best = this.panel;
+    let near = Infinity;
+    for (const b of document.querySelectorAll<HTMLElement>('#settings button')) {
+      const [dx, dy] = middle(b).map((v, i) => v - [x0, y0][i]);
+      const on = dx * x + dy * y;
+      const off = Math.abs(dx * y) + Math.abs(dy * x);
+      // Going sideways stays in the row.
+      if (!b.offsetParent || on < 4 || (x && off > 12) || on * 3 + off >= near) continue;
+      [best, near] = [b, on * 3 + off];
+    }
+    return best;
+  }
+
+  private map(): void {
+    const way = Number(this.pad.hits.has(BUTTON.RB)) - Number(this.pad.hits.has(BUTTON.LB));
+    if (!way) return;
+    const all = [...document.querySelectorAll<HTMLElement>('#maps button')];
+    all[(all.findIndex((b) => b.ariaPressed === 'true') + way + all.length) % all.length].click();
+  }
+
+  private open(): void {
+    if (HOME[this.at] !== '#join') return $(HOME[this.at]).click();
+    this.code = [LETTERS[0]];
+    this.say('Up and down change the letter');
+    this.write();
+  }
+
+  private spell(next: boolean, back: boolean): void {
+    const { code } = this;
+    const { y } = this.pad.step;
+    if (next && code.length === 6) {
+      this.stop();
+      return this.join(code.join(''));
+    }
+    if (next) code.push(LETTERS[0]);
+    else if (back) code.pop();
+    else if (y) code.push(LETTERS[(LETTERS.indexOf(code.pop()!) - y + LETTERS.length) % LETTERS.length]);
+    else return;
+    if (code.length) this.write();
+    else this.stop();
+  }
+
+  private write(): void {
+    const box = $<HTMLInputElement>('#join');
+    // This keeps the keyboard of a phone away.
+    box.readOnly = true;
+    box.value = this.code.join('');
+    box.focus({ preventScroll: true });
+    box.setSelectionRange(this.code.length - 1, this.code.length);
+  }
+
+  private stop(): void {
+    const box = $<HTMLInputElement>('#join');
+    if (!box.readOnly) return;
+    this.code = [];
+    box.readOnly = false;
+    box.value = '';
+    box.blur();
+    this.say('');
+  }
+}

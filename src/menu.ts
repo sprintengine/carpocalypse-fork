@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Tell } from './net/wire';
+import { free } from './render/kit';
 import { flat, underneath } from './render/under';
 import { livery, buildSeatedRider, buildVehicle, type VehicleModel } from './render/models';
 import { MAP_IDS, MAPS, type MapId } from './sim/maps';
@@ -120,7 +121,7 @@ export class Menu {
     this.group.add(model.root);
     this.aim(ABOUT[kind].far * 0.92, 0);
     b.style.backgroundImage = `url(${take()})`;
-    this.group.remove(model.root);
+    this.drop(model);
     for (const o of others) o.visible = true;
     this.group.visible = !hidden;
     this.focus.copy(focus);
@@ -147,7 +148,7 @@ export class Menu {
     this.onKind(kind);
   }
 
-  private next(way: number): void {
+  next(way: number): void {
     this.pick(KINDS[(KINDS.indexOf(this.kind) + way + KINDS.length) % KINDS.length], way);
   }
 
@@ -179,7 +180,7 @@ export class Menu {
   /** Brings the picked vehicle into the garage, and sends the one before it out on the other side. */
   private park(way: number): void {
     for (const s of this.shown) if (way && !s.leaving) Object.assign(s, { leaving: true, from: -way, at: performance.now() });
-    if (!way) for (const s of this.shown.splice(0)) this.group.remove(s.model.root);
+    if (!way) for (const s of this.shown.splice(0)) this.drop(s.model);
     const model = this.build(this.kind, this.colour);
     this.group.add(model.root);
     this.shown.push({ kind: this.kind, model, from: way, at: performance.now(), leaving: false });
@@ -207,7 +208,7 @@ export class Menu {
       if (repaint) this.park(0);
     } else {
       for (const p of this.grid) {
-        this.group.remove(p.model.root);
+        this.drop(p.model);
         p.name.remove();
       }
       this.grid = [];
@@ -231,15 +232,20 @@ export class Menu {
       const name = was?.name ?? document.createElement('span');
       if (was && was.kind === kind) return Object.assign(was, { lane, along });
       const model = this.build(kind, id);
-      if (was) this.group.remove(was.model.root);
+      if (was) this.drop(was.model);
       this.group.add(model.root);
       return { kind, colour: id, model, lane, along, atLane: was?.atLane ?? lane, atAlong: was?.atAlong ?? along - 14, name };
     });
     for (const p of old) {
       if (this.grid.some((q) => q.colour === p.colour)) continue;
-      this.group.remove(p.model.root);
+      this.drop(p.model);
       p.name.remove();
     }
+  }
+
+  private drop(model: VehicleModel): void {
+    this.group.remove(model.root);
+    free(model.root);
   }
 
   nameOf: (id: number) => string = String;
@@ -302,7 +308,7 @@ export class Menu {
         const away = s.from * (s.leaving ? t : 1 - t) * 11;
         this.stand(s.model, away, 0, 0.75 + this.spin, s.kind);
         if (s.leaving && t >= 1) {
-          this.group.remove(s.model.root);
+          this.drop(s.model);
           this.shown.splice(this.shown.indexOf(s), 1);
         }
       }

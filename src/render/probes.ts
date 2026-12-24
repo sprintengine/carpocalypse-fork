@@ -75,8 +75,9 @@ export class Probes {
     this.spots.forEach((s, i) => {
       if (s.shot && i !== a && i !== b) dc = Math.min(dc, s.at.distanceTo(at));
     });
-    const [wa, wb] = dc === Infinity && db === Infinity ? [1, 0] : [Math.max(0, Math.min(dc, 1e6) - da), Math.max(0, Math.min(dc, 1e6) - db)];
-    const t = wa + wb > 0.01 ? wb / (wa + wb) : 0;
+    const [wa, wb] = [Math.max(0, dc - da), Math.max(0, dc - db)];
+    // With only two of them, the distances alone decide.
+    const t = dc === Infinity ? (db === Infinity ? 0 : da / (da + db + 0.01)) : wa + wb > 0.01 ? wb / (wa + wb) : 0;
     const step = Math.round(t * this.steps);
     // The order of the two does not matter for the result, so put them in a fixed one.
     const want = a < b ? [a, b, step] : [b, a, this.steps - step];

@@ -2,6 +2,8 @@ import { RACERS, type Moving, type Race, type Racer } from '../sim/race';
 import type { MapId } from '../sim/maps';
 import { KINDS, type VehicleKind } from '../sim/vehicle';
 
+/** The letters of a game code. No vowels, so that a code never spells anything, and no letters that look alike. */
+export const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 /** How many people can share a race, which is everybody on the grid. Each has a colour of their own. */
 export const PEOPLE = RACERS;
 export const isKind = (k: unknown): k is VehicleKind => KINDS.includes(k as VehicleKind);

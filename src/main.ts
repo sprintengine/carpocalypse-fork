@@ -11,10 +11,11 @@ import { Menu } from './menu';
 import { RACES } from './music';
 import { Link } from './net/link';
 import { isKind } from './net/wire';
+import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
 import { Director } from './render/director';
 import { detail, lacquer } from './render/kit';
-import { Judge, LEVELS, levelFor, LOOKS, suggest } from './render/level';
+import { chosen, Judge, LEVELS, levelFor, LOOKS, suggest } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
 import { Probes } from './render/probes';
@@ -232,6 +233,18 @@ menu.onTick = (left) => {
 
 const say = (text: string): void => document.querySelectorAll('.note').forEach((n) => (n.textContent = text));
 
+const padMenu = new PadMenu(input.pad, menu, say, (code) => meet(code));
+/** A phone turns its screen off when nobody touches it, so this keeps it on while a gamepad is in use. */
+let awake: Promise<WakeLockSentinel | null> | null = null;
+function keepAwake(on: boolean): void {
+  if (on === !!awake || !navigator.wakeLock) return;
+  const old = awake;
+  awake = on ? navigator.wakeLock.request('screen').catch(() => null) : null;
+  void old?.then((lock) => lock?.release());
+}
+// The browser lets go of it whenever the page is hidden.
+document.addEventListener('visibilitychange', () => keepAwake(false));
+
 /** Behind the landing page, a race between bots goes on and on. */
 let director: Director | null = null;
 function home(): void {
@@ -261,7 +274,10 @@ function clear(): void {
   sound.drive(null);
   sound.lava(0);
   fallen.clear();
-  if (actors) scene.remove(actors.group);
+  if (actors) {
+    scene.remove(actors.group);
+    actors.dispose();
+  }
   race?.dispose();
   stage.scenery.restore();
   race = actors = director = null;
@@ -838,6 +854,11 @@ function frame(now: number): void {
   const real = (now - last) / 1000;
   const dt = Math.min(0.1, real);
   last = now;
+  input.poll(now);
+  // Chrome lets a gamepad start the sound. Other browsers wait for a tap or a key.
+  if (input.pad.hits.size) sound.start();
+  padMenu.tick(current, now);
+  keepAwake(input.pad.on && !document.hidden);
   sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id], link && raceSeed);
   const landing = current === 'menu' && menu.screen === 'home';
   if (landing && still && drawn) return;
@@ -905,9 +926,13 @@ function frame(now: number): void {
     fx.emit(add(foot, v3((Math.random() - 0.5) * 13, 0.4, Math.random() * 3)), v3(0, 1.6, 1.4), { colour: '#f4fcff', size: 4, life: 3, alpha: 0.42, grow: 1.4 });
   }
   stage.tick(clockT, dt, camera);
+  const { air } = stage;
+  const lift = menu.group.visible ? air.garage : 1;
+  ambient.intensity = air.ambient * lift;
+  scene.environmentIntensity = air.shine * lift;
   light();
   probes.look(focus);
-  if (current === 'race' && !busy) judge.start();
+  if (current === 'race' && !busy && ratio === maxRatio) judge.start();
   paint();
   judge.stop();
 
@@ -928,8 +953,9 @@ function frame(now: number): void {
       raised = false;
       slow = quick = 0;
       resize();
-    } else if (slow > 400 && current === 'race' && level !== 'low') {
+    } else if (slow > 400 && current === 'race' && level !== 'low' && !chosen()) {
       // Even a soft picture is too much for this machine, so the next visit starts one setting lower.
+      judge.end();
       suggest(LEVELS[LEVELS.indexOf(level) - 1]);
       slow = 0;
     } else if (quick > 900 && ratio < best) {
