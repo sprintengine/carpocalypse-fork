@@ -26,7 +26,7 @@ export interface Arena {
   bases: [Base, Base];
   kind: (x: number, z: number) => Kind;
   /** The ways across, for bots that pick one, each as the place in its middle. A jump has the place in front of its ramp on the side of the first team. */
-  crossings: { name: string; x: number; z: number; jump?: { x: number; z: number }; /** 1 when it runs downhill towards +X, and -1 the other way. */ downhill?: 1 | -1 }[];
+  crossings: { name: string; x: number; z: number; jump?: { x: number; z: number }; /** 1 when it runs downhill towards +X, and -1 the other way. */ downhill?: 1 | -1; /** How long this way seems to bots, against how long it is. Without it they would all take the shortest one. */ seems?: number }[];
   blocks: Block[];
   vents: Vent[];
   ramps: Ramp[];
@@ -66,3 +66,8 @@ export function addBlockColliders(R: typeof RAPIER, world: RAPIER.World, blocks:
     world.createCollider(R.ColliderDesc.cuboid(...b.size).setTranslation(b.x, b.y, b.z).setRotation(rot).setFriction(0.4).setCollisionGroups(groups));
   }
 }
+
+/** How much later than the others a place has its turn. */
+const lateAt = (a: Arena, x: number, z: number): number => a.holes?.find((h) => Math.hypot(h.x - x, h.z - z) < h.radius + 2)?.late ?? 0;
+/** How high the lava stands on a path that floods, or the water where the ice has broken. It is -Infinity where and when there is none. */
+export const floodAt = (a: Arena, x: number, z: number, time: number): number => (a.kind(x, z) === 'flood' && tideAt(time, lateAt(a, x, z)) === 2 ? a.flood : -Infinity);

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import type { MapData, P, Way } from '../src/sim/maps/map';
-import { MAP_IDS, MAPS, trackOf } from '../src/sim/maps';
+import { MAPS, mapsFor, trackOf } from '../src/sim/maps';
 import { buildBoosts, onBoost } from '../src/sim/boosts';
 import { BURN, initPhysics, Race, type Racer } from '../src/sim/race';
 import { curve, stretch, Track, type Route } from '../src/sim/track';
@@ -48,7 +48,7 @@ function run(race: Race, seconds: number, each: () => void = () => {}): string[]
 describe('the check for mistakes', () => {
   test('finds none in the maps that have lava', () => {
     expect(mistakes(track)).toEqual([]);
-    for (const id of MAP_IDS) {
+    for (const id of mapsFor('race')) {
       const { net, lava }: MapData = MAPS[id];
       if (net && lava) expect(mistakes(trackOf(id)), id).toEqual([]);
     }
