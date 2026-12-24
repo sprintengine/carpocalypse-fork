@@ -5,7 +5,7 @@ import { flat, underneath } from './render/under';
 import { livery, buildSeatedRider, buildPart, buildVehicle, type VehicleModel } from './render/models';
 import { PRICE, type Garage } from './garage';
 import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
-import { MAP_IDS, MAPS, type MapId } from './sim/maps';
+import { MAP_IDS, MAPS, mapsFor, modeOf, type MapId, type Mode } from './sim/maps';
 import type { Track } from './sim/track';
 import { KINDS, SPECS, type VehicleKind } from './sim/vehicle';
 
@@ -22,6 +22,8 @@ const CALLED: Record<PartName, string> = {
   bar: 'Ram bar', wedge: 'Wedge', plough: 'Plough', plates: 'Scrap plates', chains: 'Chains', saws: 'Saw blades',
   flag: 'Torn flag', spikes: 'Spikes', claws: 'Claws', horns: 'Horns', skull: 'Skull',
 };
+/** What people can play. The words are for the buttons. */
+const MODES: Record<Mode, string> = { race: 'Race', flags: 'Capture the flag' };
 /** How each vehicle compares with the others, from a quarter to a full bar. */
 function bars(kind: VehicleKind): number[] {
   return ([(k) => SPECS[k].vmax, (k) => SPECS[k].grip, (k) => Math.log(SPECS[k].mass)] as ((k: VehicleKind) => number)[]).map((of) => {
@@ -90,6 +92,15 @@ export class Menu {
     $('#buy').addEventListener('click', () => {
       if (garage.buy()) this.dressed();
     });
+    for (const mode of Object.keys(MODES) as Mode[]) {
+      const b = document.createElement('button');
+      b.dataset.mode = mode;
+      b.textContent = MODES[mode];
+      b.addEventListener('click', () => {
+        if (!this.marked || modeOf(this.marked) !== mode) this.onMap(this.last[mode] ?? mapsFor(mode)[0]);
+      });
+      $('#modes').append(b);
+    }
     for (const id of MAP_IDS) {
       const b = document.createElement('button');
       b.dataset.map = id;
@@ -135,9 +146,17 @@ export class Menu {
   onMap: (id: MapId) => void = () => {};
   /** The map whose name is lit up. It is the one on the screen, unless that is still being built. */
   marked: MapId | null = null;
+  /** The map that they had last for each thing to play. */
+  private readonly last: Partial<Record<Mode, MapId>> = {};
   mark(id: MapId): void {
     this.marked = id;
-    for (const b of document.querySelectorAll<HTMLElement>('#maps button')) b.ariaPressed = String(b.dataset.map === id);
+    for (const b of document.querySelectorAll<HTMLElement>('#maps button')) {
+      b.ariaPressed = String(b.dataset.map === id);
+      b.hidden = modeOf(b.dataset.map as MapId) !== modeOf(id);
+    }
+    this.last[modeOf(id)] = id;
+    for (const b of document.querySelectorAll<HTMLElement>('#modes button')) b.ariaPressed = String(b.dataset.mode === modeOf(id));
+    this.write();
   }
 
   /** Moves everything to the start line of another map. */
@@ -352,14 +371,14 @@ export class Menu {
     buy.disabled = short > 0;
     buy.textContent = short > 0 ? `${short} more points` : 'Buy';
     const l = this.lobby;
-    $('#race').textContent = l ? 'Ready' : 'Race';
+    $('#race').textContent = l ? 'Ready' : this.marked && modeOf(this.marked) === 'flags' ? 'Play' : 'Race';
     if (!l) return;
     const picking = l.left !== null;
     $('#code').textContent = l.code;
     const start = $<HTMLButtonElement>('#start');
     start.disabled = l.racing;
-    start.textContent = l.racing ? 'Racing' : 'Start';
-    start.hidden = picking;
+    start.textContent = l.racing ? 'Racing' : picking ? 'Ready' : 'Start';
+    start.hidden = picking && l.ready[l.you];
     const rest = this.grid.slice(ROW).map((p) => {
       const li = document.createElement('li');
       const dot = document.createElement('i');
@@ -377,6 +396,11 @@ export class Menu {
       p.name.className = me ? 'me' : waits ? 'wait' : '';
       return p.name;
     }));
+  }
+
+  /** How many seconds are left until the race of a room starts, or null while nothing is counting down. */
+  get left(): number | null {
+    return this.endsAt === null ? null : Math.max(0, (this.endsAt - performance.now()) / 1000);
   }
 
   private hits(e: PointerEvent): boolean {

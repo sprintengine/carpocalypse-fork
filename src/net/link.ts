@@ -212,6 +212,11 @@ export class Link {
     this.shut();
   }
 
+  /** Whether this page is in the race that the room is running. */
+  get following(): boolean {
+    return !!this.race;
+  }
+
   /** Follows the server in this race from now on. */
   follow(race: Race, you: number): void {
     // After a short break this page still has the wheel.
@@ -256,9 +261,12 @@ export class Link {
     // Messages do not arrive evenly, so the age comes from the time that the server wrote on this one. Guessing it from
     // the usual delay makes everybody speed up and slow down with each message.
     const age = Math.min(MAX_AGE * PACE, Math.max(0, race.time - n.time));
-    const { net } = race.track;
+    if (n.match) race.flags?.hear(n.match);
+    // Nobody is on a road in capture the flag.
+    const net = race.flags ? undefined : race.track.net;
     // On a map with ways the road has to be found again as well.
     const jump = (r: Racer, s: News['racers'][number]): void => {
+      if (race.flags) return;
       const { x, y, z } = s.moving.pos;
       r.s = race.track.placeOf(s.progress);
       if (net) r.route = race.track.locateOn(x, y, z, r.s, race.track.routes.find((q) => r.s >= q.s0 && r.s <= q.s1) ?? r.route).route;

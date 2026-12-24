@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { Room, type Send } from '../src/net/room';
-import { isKind, LETTERS, type Ask, type Tell } from '../src/net/wire';
+import { CODE, isKind, LETTERS, type Ask, type Tell } from '../src/net/wire';
 import { isMap, type MapId } from '../src/sim/maps';
 
 export interface Limits {
@@ -22,8 +22,6 @@ const IDLE = 30 * 60_000;
 /** Messages per second. A browser sends 22 while it races. The bucket holds a few seconds of that, for after a hold-up. */
 const RATE = 40;
 const BUCKET = 300;
-
-const CODE = new RegExp(`^[${LETTERS}]{6}$`);
 
 /** Lets people in from the internet, and keeps the rooms. */
 export class Door {
@@ -95,11 +93,10 @@ export class Door {
         if (ask.t === 'join') {
           if (room || ws.readyState !== ws.OPEN || !isKind(ask.kind) || (ask.code && typeof ask.code !== 'string')) return;
           const code = ask.code?.toUpperCase();
-          let found = code ? this.rooms.get(code) : undefined;
-          // Whoever brings a token was in that room before, so the server has restarted since. The room opens again, and
-          // the others find it there.
-          if (code && !found && !(typeof ask.token === 'string' && CODE.test(code))) return no('gone');
-          found ??= this.open(isMap(ask.map) ? ask.map : 'canyon', from, code) ?? undefined;
+          if (code && !CODE.test(code)) return no('gone');
+          // The first one who comes with a code opens the game, and the others find it there. So people can agree on a
+          // code of their own, and a game comes back after the server has restarted.
+          const found = (code && this.rooms.get(code)) || this.open(isMap(ask.map) ? ask.map : 'canyon', from, code);
           if (!found) return no('full');
           const mine = found.join(send, ask.kind, ask.token, () => randomBytes(12).toString('hex'), ask.name, ask.gear);
           if (!mine) return no('full');

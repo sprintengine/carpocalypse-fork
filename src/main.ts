@@ -3,14 +3,17 @@ import '@fontsource/barlow-condensed/latin-800-italic.css';
 import * as THREE from 'three';
 import { Sound } from './audio';
 import { earned, Garage } from './garage';
+import { FlagHud } from './flaghud';
 import { Input } from './input';
 import { Menu } from './menu';
 import { RACES } from './music';
 import { Link } from './net/link';
-import { isKind } from './net/wire';
+import { BUILD, isKind, LOBBY } from './net/wire';
 import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
 import { Director } from './render/director';
+import { Discs } from './render/discs';
+import { FlagModels } from './render/flags';
 import { detail, lacquer } from './render/kit';
 import { autoFor, chosen, Judge, LEVELS, levelFor, LOOKS, suggest } from './render/level';
 import { Mirror } from './render/mirror';
@@ -24,12 +27,14 @@ import { Nameplate } from './nameplate';
 import { Settings } from './settings';
 import { gearOf, type Gear } from './sim/gear';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
-import { isMap, type MapId } from './sim/maps';
+import { isMap, mapAfter, MAPS, type MapId } from './sim/maps';
 import type { Award, Feat, Way } from './sim/style';
 import { WATER_Y, type Route } from './sim/track';
+import { TEAMS } from './sim/arena';
 import { ALL } from './sim/damage';
+import { RULES, teamOf } from './sim/flags';
 import { clamp } from './sim/noise';
-import { add, rotate, v3 } from './sim/vec';
+import { add, rotate, v3, type V3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
 
 const NAMES = [
@@ -42,9 +47,10 @@ let called: string[] = [];
 /** What the people on this grid wear. The bots have their own. */
 let worn: Gear[] = [];
 const wears = (id: number): Gear => worn[id] ?? gearOf(id);
+const spare = (id: number): string => (id === 0 ? 'Ziggy' : NAMES[id]);
 /** Bots share the other names with people who have not given one. Only you are called You then. */
 const nameOf = (id: number): string =>
-  (id === mine ? plate.name || 'You' : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || (id === 0 ? 'Ziggy' : NAMES[id]);
+  (id === mine ? plate.name || 'You' : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || spare(id);
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const input = new Input($('#pad'));
 const phone = input.touch;
@@ -189,7 +195,19 @@ let link: Link | null = null;
 let race: Race | null = null;
 let raceSeed = 0;
 let actors: Actors | null = null;
+/** What hangs over the other vehicles. */
+let discs: Discs | null = null;
+/** Only in capture the flag. */
+let banners: FlagModels | null = null;
+let teams: FlagHud | null = null;
 let resultsAt = 0;
+/** The map of the latest race. */
+let raced: MapId = stage.id;
+/** How many seconds are left until the next race alone starts by itself. With friends the server counts. */
+let rest = 0;
+const REST = 30;
+/** Whether the link to the room is broken at the moment. */
+let lost = false;
 let podium: Podium | null = null;
 /** The awards that the server gave out. This page works them out when no server runs the race. */
 let given: Award[] | null = null;
@@ -203,6 +221,9 @@ function mode(m: 'menu' | 'race' | 'results'): void {
   current = m;
   if (m === 'results') {
     resultsAt = performance.now();
+    rest = REST;
+    // During the race it had to wait. The points have been paid by now.
+    if (link && menu.lobby) outdated(menu.lobby.code, menu.lobby.build);
     celebrate();
   }
   input.release();
@@ -246,6 +267,10 @@ menu.settle((at) => stage.arrive(at));
 function useMap(id: MapId): void {
   if (stage.id === id) return;
   clear();
+  rebuild(id);
+}
+/** Puts another map in the place of the one on the screen. The old one goes first, because two are a lot for a phone. */
+function rebuild(id: MapId): void {
   scene.remove(stage.group);
   stage.dispose();
   probes.dispose();
@@ -262,7 +287,7 @@ menu.onTick = (left) => {
 
 const say = (text: string): void => document.querySelectorAll('.note').forEach((n) => (n.textContent = text));
 
-const padMenu = new PadMenu(input.pad, menu, plate, say, (code) => meet(code));
+const padMenu = new PadMenu(input.pad, menu, plate);
 /** A phone turns its screen off when nobody touches it, so this keeps it on with a gamepad or with friends. */
 let awake: Promise<WakeLockSentinel | null> | null = null;
 function keepAwake(on: boolean): void {
@@ -288,7 +313,7 @@ function home(): void {
   if (!director) {
     clear();
     // A phone gets fewer vehicles, which saves its battery.
-    race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : 20);
+    race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20);
     // It has been going for a while already.
     race.time = -0.1;
     while (race.time < 4) race.step();
@@ -309,6 +334,17 @@ function clear(): void {
     scene.remove(actors.group);
     actors.dispose();
   }
+  if (discs) {
+    scene.remove(discs.group);
+    discs.dispose();
+  }
+  discs = null;
+  if (banners) {
+    scene.remove(banners.group);
+    banners.dispose();
+  }
+  teams?.dispose();
+  banners = teams = null;
   if (podium) {
     scene.remove(podium.group);
     podium.dispose();
@@ -319,36 +355,56 @@ function clear(): void {
   race = actors = director = null;
 }
 
-function meet(code?: string): void {
+/**
+ * A page that was open while the game got a new version may not know the map that the others play on. It loads itself
+ * again and goes back to the same room. It does that only once for each version, so that it can never go round in circles.
+ */
+function outdated(code: string, build: string): boolean {
+  if (!build || build === BUILD || current === 'race' || sessionStorage.getItem('build') === build) return false;
+  sessionStorage.setItem('build', build);
+  say('Getting the new version…');
+  history.replaceState(null, '', `?game=${code}`);
+  location.reload();
+  return true;
+}
+const MISSED = 'They are racing. You are in the next one';
+/** Everybody who plays together meets in the same lobby. */
+function meet(): void {
   // The server may have to wake up first.
   say('Getting your game…');
   link?.leave();
   link = new Link(menu.kind, stage.id, undefined, plate.name, garage.kept.worn);
-  link.onLost = () => say('Reconnecting…');
+  lost = false;
+  link.onLost = () => {
+    lost = true;
+    say('Reconnecting…');
+  };
   link.onRoom = (l) => {
-    say(l.racing && current === 'menu' ? 'They are racing. You are in the next one' : '');
+    if (outdated(l.code, l.build)) return;
+    lost = false;
+    say(l.racing && current === 'menu' ? MISSED : '');
     history.replaceState(null, '', `?game=${l.code}`);
-    const picking = l.left !== null && menu.lobby?.left == null;
-    if (picking && current === 'results') {
-      clear();
-      mode('menu');
-    }
-    if (current === 'menu') useMap(l.map);
+    // After a race the time runs by itself, and people stay where they are.
+    const picking = l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
+    // The next race may be on another map than the one that is on.
+    if (current === 'menu' && !l.racing) useMap(l.map);
     settled();
     // In a race this number belongs to the grid, which does not change when somebody leaves.
     if (current === 'menu') mine = l.you;
     const fresh = !menu.lobby;
     menu.setLobby(l);
     if (fresh) menu.show('room');
-    if (!picking || current === 'race') return;
+    if (!picking || current !== 'menu') return;
     // Somebody has pressed Start, so everybody picks a vehicle now.
     menu.show('garage');
   };
   link.onStart = (seed, kinds, you, map, names, gears) => {
     // After a lost connection the same race is still on the screen.
     if (!race || director || raceSeed !== seed) {
+      // Somebody may have got to the finish so late that they have not seen the results yet.
+      if (race && current === 'race' && race.racers[mine].finishedAt !== null) pay();
       useMap(map);
-      startRace(kinds[you], { seed, kinds, you, gears });
+      startRace(kinds[you], { seed, kinds, you, gears, names });
       called = names;
     }
     link!.follow(race!, you);
@@ -358,10 +414,10 @@ function meet(code?: string): void {
     link = null;
     menu.setLobby(null);
     history.replaceState(null, '', location.pathname);
-    if (current === 'menu') home();
+    if (current !== 'race') home();
     say(why === 'gone' ? 'That game has ended' : why === 'full' ? 'That game is full' : why === 'moved' ? 'The game is open in another tab' : 'The game server is not answering');
   };
-  link.open(code);
+  link.open(LOBBY);
 }
 
 // Phones cut the connection of a page that nobody sees, so it is checked as soon as somebody looks again.
@@ -380,7 +436,7 @@ $('#race').addEventListener('click', (e) => {
   if (link && e.detail && performance.now() - menu.since < 700) return;
   sound.start();
   if (!link) return startRace(menu.kind);
-  if (menu.lobby?.left != null) link.ready();
+  if (menu.lobby?.left != null || menu.lobby?.racing) link.ready();
   menu.show('room');
 });
 $('#back').addEventListener('click', () => {
@@ -392,18 +448,10 @@ $('#meet').addEventListener('click', () => {
   sound.start();
   meet();
 });
-$<HTMLInputElement>('#join').addEventListener('input', (e) => {
-  const box = e.target as HTMLInputElement;
-  const code = box.value.toUpperCase().replace(/[^A-Z]/g, '');
-  box.value = code;
-  if (code.length < 6) return;
-  box.value = '';
-  box.blur();
-  meet(code);
-});
 $('#start').addEventListener('click', () => {
   sound.start();
-  link?.go();
+  if (menu.lobby?.left != null) link?.ready();
+  else link?.go();
 });
 $('#code').addEventListener('click', () => {
   // Browsers offer these only on secure pages. The address bar has the same link.
@@ -437,11 +485,12 @@ function sideways(): void {
 // Tapping the message turns the page on a phone that has its rotation locked.
 $('#turn').addEventListener('click', sideways);
 
-function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[] }): void {
+function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[] }): void {
   sound.start();
-  called = [];
+  called = friends?.names ?? [];
   worn = friends?.gears ?? [garage.kept.worn];
   stunts = won = 0;
+  raced = stage.id;
   plate.close();
   // Only a tap may ask for the full screen.
   if (phone && navigator.userActivation?.isActive !== false) sideways();
@@ -452,6 +501,17 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed);
   actors = new Actors(race, gfx.lean, wears);
   scene.add(actors.group);
+  if (race.flags) {
+    banners = new FlagModels(race, actors, mine);
+    scene.add(banners.group);
+    teams = new FlagHud(race, mine, nameOf);
+  }
+  discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
+    // The room may have other people in it by now than the grid.
+    id: r.id, name: r.id < (friends?.kinds.length ?? 0) ? friends!.names[r.id] || spare(r.id) : null,
+    colour: race!.flags ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: !!race!.flags && teamOf(r.id) !== teamOf(mine),
+  })));
+  scene.add(discs.group);
   menu.group.visible = false;
   lastCount = 9;
   acc = 0;
@@ -467,23 +527,102 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
 }
 // The button appears under the thumb that was holding the pedal, so only a fresh press counts.
 let pressed = false;
-$('#again').addEventListener('pointerdown', () => (pressed = performance.now() - resultsAt > 700));
-$('#again').addEventListener('click', (e) => {
-  if (e.detail && !pressed) return;
-  pressed = false;
-  if (!link) return startRace(menu.kind);
-  clear();
-  link.back();
-  mine = menu.lobby?.you ?? 0;
-  mode('menu');
-  menu.show(menu.lobby?.left != null ? 'garage' : 'room');
+function onPress(q: string, run: () => void): void {
+  $(q).addEventListener('pointerdown', () => (pressed = performance.now() - resultsAt > 700));
+  $(q).addEventListener('click', (e) => {
+    if (e.detail && !pressed) return;
+    pressed = false;
+    run();
+  });
+}
+onPress('#again', () => {
+  sound.start();
+  moveOn(() => {
+    if (!link) return startRace(menu.kind);
+    // The room counts down already, unless nobody has touched anything for a long time.
+    if (!menu.lobby?.racing && menu.lobby?.left == null) link.go();
+    link.ready();
+  });
 });
+onPress('#other', () => {
+  if (!link) {
+    return busily(raced, () => {
+      useMap(raced);
+      startRace(menu.kind);
+    });
+  }
+  moveOn(() => {
+    clear();
+    link?.back();
+    mine = menu.lobby?.you ?? 0;
+    mode('menu');
+    menu.show('garage');
+  });
+});
+
+/** The map of the next race. Friends can pick another one while they wait. */
+function nextMap(): MapId {
+  const l = link && menu.lobby;
+  return !l ? mapAfter(raced) : l.racing ? mapAfter(l.map) : l.map;
+}
+/** Does something on the results screen that needs a map. If that has to be built, the screen first shows that it is busy. */
+function busily(id: MapId, run: () => void): void {
+  if (stage.id === id) return run();
+  document.body.classList.add('busy');
+  requestAnimationFrame(() => setTimeout(() => {
+    // The race may have started already.
+    if (current === 'results') run();
+    settled();
+  }));
+}
+/** Takes the podium to the next map, so that the race there can start at once. */
+function moveOn(then: () => void = () => {}): void {
+  const id = nextMap();
+  busily(id, () => {
+    if (stage.id !== id && podium) {
+      scene.remove(podium.group);
+      podium.dispose();
+      rebuild(id);
+      celebrate(true);
+    }
+    then();
+  });
+}
+
+/** How long the first three have the screen to themselves before the land behind them changes, in milliseconds. */
+const CHEERS = 7000;
+let coming: MapId | null = null;
+let comingAt = 0;
+let lastLeft = 0;
+/** Says what comes after this race and when, and gets it ready. Call it once per frame. */
+function upcoming(now: number, dt: number): void {
+  const done = current === 'results';
+  if (done && !link && !settings?.open && !document.body.classList.contains('busy')) rest -= dt;
+  const left = link ? menu.left : done ? Math.max(0, rest) : null;
+  const id = nextMap();
+  const text = left !== null ? `${MAPS[id].name} in ${Math.ceil(left)}` : !done ? '' : link && menu.lobby?.racing && !link.following ? MISSED : `${MAPS[id].name} is next`;
+  set('#next', !(link && lost) ? text : done ? 'Reconnecting…' : '');
+  if (left !== null && Math.ceil(left) !== lastLeft) {
+    lastLeft = Math.ceil(left);
+    if (lastLeft > 0 && lastLeft <= 3) sound.beep(0.35);
+  }
+  if (!done) return;
+  const again = $<HTMLButtonElement>('#again');
+  again.disabled = !!link && !!menu.lobby?.ready[menu.lobby.you];
+  set('#again', again.disabled ? 'Ready' : 'Start now');
+  set('#other', link ? 'Change vehicle' : 'Race again');
+  $('#other').hidden = !link && id === raced;
+  if (id !== coming) [coming, comingAt] = [id, now];
+  const soon = left !== null && left < 10;
+  if (!document.body.classList.contains('busy') && id !== stage.id && now - comingAt > 1000 && (soon || now - resultsAt > CHEERS)) moveOn();
+  else if (!link && rest <= 0) moveOn(() => startRace(menu.kind));
+}
 input.onReset = () => {
   if (race && current === 'race' && race.time > 0) race.reset(race.racers[mine]);
 };
 
 function heard(e: RaceEvent): number {
-  if (director || e.type === 'reset' || e.type === 'fence') return 0;
+  if (director || e.type === 'reset' || e.type === 'fence' || e.type === 'flag') return 0;
   const d = actors!.list[e.id].model.root.position.distanceTo(camera.position);
   // Things sound much quieter further away.
   return Math.max(0, 1 - d / 70) ** 2;
@@ -507,6 +646,7 @@ let lavaIn = 0;
 /** How near the camera is to lava, from 0 far away to 1 right above it. It looks around itself a few times a second. */
 function lavaNear(dt: number): number {
   const { track } = stage;
+  if (track.map.arena?.look === 'ice') return 0;
   if (!track.map.lava || (lavaIn -= dt) > 0) return track.map.lava ? lavaHeard : 0;
   lavaIn = 0.15;
   let least = Infinity;
@@ -520,7 +660,32 @@ function lavaNear(dt: number): number {
   return (lavaHeard = Math.max(0, 1 - least / 70));
 }
 
+/** Something blows up. */
+function bang(at: V3, near: number): void {
+  const { fx } = stage;
+  fx.burst(at, phone ? 18 : 40, 11, 9, { kind: 'glow', colour: '#ff9a2e', size: 1.3, life: 0.5, alpha: 1, gravity: 4, grow: 1 });
+  fx.burst(at, 14, 5, 6, { kind: 'glow', colour: '#fff3c4', size: 1.8, life: 0.25, alpha: 1, grow: 1.5 });
+  fx.burst(at, 16, 5, 5, { colour: '#3a3230', size: 2.4, life: 1.8, alpha: 0.65, grow: 2.2 });
+  sound.blast(near);
+  if (!director) shake = Math.max(shake, 0.8 * Math.max(0, 1 - camera.position.distanceTo(at as THREE.Vector3) / 40));
+}
+
+/** A flag was taken, dropped, sent home or brought to the other base. */
+function flagged(e: Extract<RaceEvent, { type: 'flag' }>): void {
+  if (!teams) return;
+  const { text, good } = teams.news(e);
+  teams.tell(text, good);
+  if (e.what === 'scored') {
+    sound.go();
+    for (const colour of ['#ffd21f', '#ffffff', good ? '#7be04a' : '#ff4a6a']) stage.fx.burst(e.at, 16, 6, 11, { kind: 'drop', colour, size: 0.3, life: 2.4, alpha: 1, gravity: 7, grow: 0, spread: 2 });
+  } else if (e.what === 'taken') good ? sound.boost(1) : sound.beep(0.6);
+  else sound.beep(0.3);
+}
+
 function handle(e: RaceEvent): void {
+  // What lies in the crevasses of an arena in the snow is water.
+  if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return handle({ ...e, type: 'splash' });
+  if (e.type === 'flag') return flagged(e);
   const { fx, shade, scenery, props } = stage;
   const me = !director && e.type !== 'fence' && e.id === mine;
   if (e.type === 'impact') {
@@ -553,11 +718,16 @@ function handle(e: RaceEvent): void {
     sound.land(7, heard(e) * 0.5);
     if (me) $('#bomb').classList.add('known');
   } else if (e.type === 'blast') {
-    fx.burst(e.at, phone ? 18 : 40, 11, 9, { kind: 'glow', colour: '#ff9a2e', size: 1.3, life: 0.5, alpha: 1, gravity: 4, grow: 1 });
-    fx.burst(e.at, 14, 5, 6, { kind: 'glow', colour: '#fff3c4', size: 1.8, life: 0.25, alpha: 1, grow: 1.5 });
-    fx.burst(e.at, 16, 5, 5, { colour: '#3a3230', size: 2.4, life: 1.8, alpha: 0.65, grow: 2.2 });
-    sound.blast(heard(e));
-    if (!director) shake = Math.max(shake, 0.8 * Math.max(0, 1 - camera.position.distanceTo(e.at as THREE.Vector3) / 40));
+    bang(e.at, heard(e));
+  } else if (e.type === 'broke') {
+    // The lava makes a noise of its own.
+    if (!race!.racers[e.id].burn) bang(e.at, heard(e));
+  } else if (e.type === 'back') {
+    const { fwd } = race!.racers[e.id].vehicle;
+    if (me) camYaw = Math.atan2(fwd.x, fwd.z);
+  } else if (e.type === 'vent') {
+    sound.boost(heard(e) * 0.6);
+    if (me) shake = Math.max(shake, 0.4);
   } else if (e.type === 'thrown') {
     sound.yell(heard(e));
     fallen.add(e.id);
@@ -602,6 +772,11 @@ function trail(dt: number): void {
         fx.emit(tail, out, { kind: 'glow', colour: i % 2 ? '#2a7dff' : '#59d4ff', size: 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
         fx.emit(tail, out, { kind: 'glow', colour: '#f2fdff', size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
       }
+    }
+    const life = race.flags?.lives[r.id];
+    if (life && !life.out && life.health <= RULES.smoke && Math.random() < dt * (phone ? 8 : 16) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
+      // It will not take much more.
+      fx.emit(add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.4, v.spec.half.z * 0.5))), v3(0, 2.2, 0), { colour: '#2b2726', size: 0.8, life: 1.3, alpha: 0.5, grow: 2 });
     }
     if (v.lost === ALL && r.ragdoll && Math.random() < dt * (phone ? 14 : 26) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
       // A wreck smokes, and a flame licks out of it now and then.
@@ -665,6 +840,7 @@ const pen = map.getContext('2d')!;
 const mapX = (x: number): number => ((x + 345) / 690) * 284 + 8;
 const mapY = (z: number): number => ((z + 225) / 460) * 200 + 8;
 function drawMap(): void {
+  if (teams) return teams.map(pen);
   const { track } = stage;
   pen.clearRect(0, 0, 300, 220);
   if (track.net) return track.world.halfZ > track.world.halfX * 2.5 ? drawWay() : drawWhole();
@@ -787,12 +963,17 @@ function hud(): void {
     else sound.go();
     lastCount = count;
   }
-  set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
+  $('#big').classList.toggle('words', !!teams && me.finishedAt !== null);
+  const out = r.flags?.lives[mine].out ?? 0;
+  if (teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? teams.result : String(Math.ceil(out / PACE)));
+  else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
   drawMap();
 }
 
 function results(): void {
   const list = $('#results ol');
+  list.classList.toggle('teams', !!teams);
+  if (teams) return teams.results(list);
   list.innerHTML = '';
   for (const r of race!.standings) {
     const li = document.createElement('li');
@@ -812,7 +993,7 @@ function results(): void {
 const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 const DID: Record<Feat, (n: number) => string> = {
   air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`, bomb: (n) => `bombed people ${times(n)}`,
-  lava: (n) => `fell into the lava ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
+  lava: (n) => `fell into the ${race!.track.map.arena?.look === 'ice' ? 'water' : 'lava'} ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
 };
 function praise(): void {
   const pay = document.createElement('p');
@@ -826,10 +1007,16 @@ function praise(): void {
   }));
 }
 
+/** Gives out the points for the race on the screen. */
+function pay(): void {
+  won = earned(race!.racers[mine].place, stunts);
+  garage.earn(won, raceSeed);
+}
+
 /** Leaves the road for the podium. The race goes on out of sight, until everybody is there. */
-function celebrate(): void {
+function celebrate(standing = false): void {
   menu.settle((at) => stage.arrive(at));
-  podium = new Podium(race!, menu, camera, stage.fx, wears);
+  podium = new Podium(race!, menu, camera, stage.fx, wears, standing);
   podium.onLand = (place) => sound.land(place === 1 ? 14 : 9, 1);
   scene.add(podium.group);
   $('#dip').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
@@ -956,8 +1143,15 @@ let clockT = 0;
 /** Small jobs that can wait until the game is on the screen: one of them every few frames. */
 let chores = true;
 let count = 0;
+/** Until when the landing page may stay behind the loading screen, so that these jobs do not make its first seconds jerky. */
+let covered = 0;
 function chore(): void {
-  if (!chores || ++count % 5) return;
+  if (covered && (!chores || performance.now() > covered)) {
+    covered = 0;
+    document.body.classList.remove('loading');
+  }
+  // The race behind the landing page has to run smoothly. What is left then waits for another screen.
+  if (!chores || (!covered && ((current === 'menu' && menu.screen === 'home') || ++count % 5))) return;
   // The time that this takes says nothing about how fast the machine is.
   busy = 2;
   drawn = false;
@@ -1056,6 +1250,10 @@ function frame(now: number): void {
     }
     link?.tick();
     actors.draw(acc / DT, dt, camera.position);
+    discs?.draw();
+    if (discs) discs.group.visible = !podium;
+    banners?.draw(dt);
+    if (banners) banners.group.visible = !podium;
     // Behind the podium nobody sees or hears the rest of the race.
     if (!podium) {
       for (const e of race.events) handle(e);
@@ -1063,7 +1261,7 @@ function frame(now: number): void {
       landings();
     }
     race.events = [];
-    hud();
+    if (!podium) hud();
     const v = me.vehicle;
     sound.drive(current !== 'race' || me.ragdoll || upright || waits ? null : {
       kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : me.controls.throttle, brake: me.controls.brake,
@@ -1074,8 +1272,7 @@ function frame(now: number): void {
       finishAt ||= race.time;
       if (race.time - finishAt > 4 * PACE) {
         if (current === 'race') {
-          won = earned(me.place, stunts);
-          garage.earn(won, raceSeed);
+          pay();
           mode('results');
         }
         results();
@@ -1083,13 +1280,16 @@ function frame(now: number): void {
       }
     }
   }
+  if (current !== 'menu') upcoming(now, dt);
   moveCamera(dt);
+  if (current === 'race' && actors) teams?.draw(camera);
   view?.();
   // Mist hangs where the waterfall lands.
   const { foot, fx } = stage;
   if (foot && camera.position.distanceToSquared(foot as THREE.Vector3) < 170 ** 2 && Math.random() < dt * 14) {
     fx.emit(add(foot, v3((Math.random() - 0.5) * 13, 0.4, Math.random() * 3)), v3(0, 1.6, 1.4), { colour: '#f4fcff', size: 4, life: 3, alpha: 0.42, grow: 1.4 });
   }
+  stage.timed(race?.time ?? 0);
   stage.tick(clockT, dt, camera);
   soften(menu.group.visible || !!podium);
   light();
@@ -1141,10 +1341,14 @@ if (import.meta.env.DEV) {
     },
   });
 }
-// A link from a friend goes straight to their game.
-const invited = new URLSearchParams(location.search).get('game');
+// A link from a friend goes straight to the lobby.
+const invited = new URLSearchParams(location.search).has('game');
 home();
+if (!invited) {
+  covered = performance.now() + 4000;
+  document.body.classList.add('loading');
+}
 requestAnimationFrame(frame);
-if (invited) meet(invited);
+if (invited) meet();
 sound.preload();
 settings = new Settings(autoFor(phone), input, sound);

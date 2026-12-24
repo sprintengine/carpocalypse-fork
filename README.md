@@ -3,7 +3,8 @@
 A bright, chaotic off-road race that runs in the browser. Twenty racers in armoured jeeps, motorbikes, muscle cars and trucks fight it
 out over a canyon circuit with big jumps, a river, mud, a forest and a cliff road. The road splits in two places.
 
-Race alone against bots, or press Race friends and share the code. Up to twenty people can race together, and bots fill
+Play solo against bots, or join the lobby, where everybody who plays online meets. When somebody presses Start, the game begins.
+Up to twenty people can race together, and bots fill
 the rest of the grid. Everybody can give themselves a name, which only their own device remembers. Bombs come next.
 
 A hit on a wheel knocks that wheel off. You can drive on with three, slower and with a pull to that side, and the wheel is back
@@ -22,10 +23,30 @@ three end up on a podium, beside awards for things like the longest jump.
 A bomb costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
 it, which costs them a wheel or throws them off their bike. Bots drop them too, mostly in front of people.
 
+A small disc hangs over every other vehicle, in the colour that it has in the list. The people from your room have a larger one
+with a bright ring and their name, which you can also see through hills.
+
 Every bot has its own look, with rams, chains, blades, horns and flags bolted on. They change nothing about how it drives.
 You buy the same parts for yourself with the points that every finished race earns: more for a better place, and a little for
 each stunt. Parts in the garage fit all four vehicles, and friends see them in a race. Points and parts stay in the browser
 that earned them.
+
+After a race the results stay up for 30 seconds. Then the next race starts by itself, on the next map, for everybody who is
+in the room. It starts sooner when everybody presses Start now. A room where nobody touches anything for two whole races
+waits for somebody to press the button.
+
+### Capture the flag
+
+In Ember Pit two teams of five fight over two flags, between lakes of lava. People are spread over both teams, and bots fill the rest.
+Drive to the flag in the other fort to take it, and bring it to your own base while your own flag stands there. The first team with
+three flags wins. After eight minutes the team that leads wins, and when nobody leads the next flag decides, for two more minutes.
+
+Everybody has health. A ram costs it, and costs less for whoever hits with the nose. A bomb takes about half. Below half a wheel comes
+off, and a vehicle that is nearly done for smokes. At zero, or in the lava, the vehicle breaks. It drops the flag and starts again at
+its own base after four seconds. A flag on the ground goes home when its own team touches it, or by itself after 20 seconds.
+Whoever carries a flag can drop bombs but cannot boost. Lava covers some of the paths now and then, and vents throw people up.
+
+Friends have a ring under them and a round disc over them. Foes have arrows and a triangle.
 
 ## Play
 
@@ -64,8 +85,7 @@ everything in this table except the settings themselves. A race alone waits whil
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
 D-pad moves around, A says yes and B goes back. LB and RB change the map, X changes your vehicle in a room and opens the parts in the garage, and View turns
-the sound off. To type a friend's code, go up and down for each letter and press A for the next one. On a PlayStation pad
-these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
+the sound off. On a PlayStation pad these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.
 
@@ -74,6 +94,10 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/` holds the track, the physics, the bots and the race rules. It has no browser code, so a server can run it too.
 - `src/sim/style.ts` decides what earns boost and how much, and keeps count for the awards. With friends the server hands out the awards.
 - `src/sim/damage.ts` decides what a crash breaks. The wheels that roll away are only for show, and `src/render/wheels.ts` draws them.
+- `src/sim/flags.ts` holds the rules of capture the flag: flags, health, scores and the end of a match. A map that has an `arena`
+  is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
+- `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
+- `src/render/discs.ts` draws the discs and the names over the vehicles.
 - `src/sim/maps/` holds the maps. Its `README.md` says how to make one: roads that split, bridges, jumps, lava and slippery ground.
 - `src/render/` draws all of that with Three.js. Every model and texture is made in code. The sounds are recordings, and `src/sounds/README.md` says where they come from.
 - `src/render/surface.ts` makes the close-up textures for the ground and the rock. `probes.ts` takes the pictures of the land

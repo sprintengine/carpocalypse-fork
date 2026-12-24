@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, beforeAll, expect, test } from 'vitest';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { Door } from '../server/door';
 import type { Tell } from '../src/net/wire';
@@ -59,11 +59,15 @@ test('nonsense from the internet does no harm', async () => {
 
 test('a flood of messages closes the connection', async () => {
   await openDoor(4);
-  const { ws, next, closed } = await caller('1.1.1.1');
+  const { ws, next } = await caller('1.1.1.1');
   ws.send(join());
   await next('room');
+  const { clients } = door['sockets'];
+  expect(clients.size).toBe(1);
   for (let i = 0; i < 2000; i++) ws.send('{"t":"kind","kind":"bike"}');
-  await closed;
+  // The server is the one to ask, because the caller does not always notice at once.
+  await vi.waitFor(() => expect(clients.size).toBe(0), 4000);
+  ws.terminate();
 });
 
 test('nobody can take all the rooms, and an empty room makes way for a new one', async () => {
@@ -88,15 +92,15 @@ test('nobody can take all the rooms, and an empty room makes way for a new one',
   expect(door.rooms.size).toBe(8);
 });
 
-test('a room opens again for whoever was in it, and for nobody else', async () => {
+test('the first one who brings a code opens the game, and the others find it there', async () => {
   await openDoor(4);
   const stranger = await caller('1.1.1.1');
-  stranger.ws.send(join({ code: 'BCDFGH' }));
+  stranger.ws.send(join({ code: 'NO WAY!' }));
   expect(await stranger.next('no')).toMatchObject({ why: 'gone' });
   const back = await caller('1.1.1.1');
-  back.ws.send(join({ code: 'BCDFGH', token: 'old' }));
-  expect(await back.next('room')).toMatchObject({ code: 'BCDFGH' });
+  back.ws.send(join({ code: 'smith1' }));
+  expect(await back.next('room')).toMatchObject({ code: 'SMITH1' });
   const friend = await caller('2.2.2.2');
-  friend.ws.send(join({ code: 'bcdfgh' }));
-  expect(await friend.next('room')).toMatchObject({ code: 'BCDFGH', kinds: ['jeep', 'jeep'] });
+  friend.ws.send(join({ code: 'Smith1' }));
+  expect(await friend.next('room')).toMatchObject({ code: 'SMITH1', kinds: ['jeep', 'jeep'] });
 });

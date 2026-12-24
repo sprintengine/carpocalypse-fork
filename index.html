@@ -13,12 +13,11 @@
     <canvas id="view"></canvas>
     <section id="menu">
       <div id="home">
-        <h1><b>Carpo</b><span>calypse</span></h1>
+        <h1>Carpocalypse</h1>
         <p class="note" role="status"></p>
         <nav>
-          <button id="play" class="go">Play</button>
-          <button id="meet">Race friends</button>
-          <input id="join" maxlength="6" placeholder="Code" aria-label="Game code" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          <button id="play" class="go">Play solo</button>
+          <button id="meet">Join lobby</button>
         </nav>
       </div>
       <div id="garage">
@@ -43,7 +42,10 @@
         <p id="swap">Change vehicle</p>
         <button id="start" class="go">Start</button>
       </div>
-      <div id="maps"></div>
+      <div id="where">
+        <div id="modes"></div>
+        <div id="maps"></div>
+      </div>
       <div id="time" role="timer"></div>
     </section>
     <section id="hud" aria-live="off">
@@ -53,6 +55,14 @@
       <div id="speed"></div>
       <div id="fuel"><b></b><i></i></div>
       <div id="bomb"><b></b><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="21" cy="29" r="14" /><path d="M30 18l5-5c3-3 6-1 8 2" /></svg></div>
+      <div id="tags"></div>
+      <div id="sides">
+        <div><b></b><span></span><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 44V5h25l-7 9 7 9H16" /></svg></div>
+        <time id="clock"></time>
+        <div><b></b><span></span><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 44V5h25l-7 9 7 9H16" /></svg></div>
+      </div>
+      <div id="health"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 42C8 30 4 23 4 16 4 6 18 3 24 13 30 3 44 6 44 16c0 7-4 14-20 26z" /></svg><i></i></div>
+      <p id="told" role="status"></p>
       <div id="wow"></div>
       <div id="big"></div>
       <p class="note" role="status"></p>
@@ -80,8 +90,12 @@
       <ol></ol>
       <div id="winners"></div>
       <div id="awards"></div>
-      <button id="again" class="go">Race again</button>
+      <nav>
+        <button id="other"></button>
+        <button id="again" class="go"></button>
+      </nav>
     </section>
+    <p id="next" role="timer"></p>
     <section id="turn">
       <svg viewBox="-60 -60 120 120" aria-hidden="true"><rect x="-26" y="-48" width="52" height="96" rx="9" /><path d="M-7 39H7" /></svg>
       <p>Turn your phone sideways</p>

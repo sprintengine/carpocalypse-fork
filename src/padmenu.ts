@@ -1,10 +1,10 @@
 import type { Menu } from './menu';
 import type { Nameplate } from './nameplate';
-import { LETTERS, LONGEST } from './net/wire';
+import { LONGEST } from './net/wire';
 import { BUTTON, type Pad } from './pad';
 
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
-const HOME = ['#play', '#meet', '#join', '#call'];
+const HOME = ['#play', '#meet', '#call'];
 /** What a name can be made of with a gamepad. */
 const SIGNS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ';
 
@@ -13,26 +13,20 @@ export class PadMenu {
   private where = '';
   private since = 0;
   private at = 0;
-  /** The code of a friend's game, letter by letter. The last letter is the one that changes. */
-  private code: string[] = [];
   /** The button of the settings or of the garage that the next press is for. */
   private panel: HTMLElement | null = null;
 
-  constructor(private readonly pad: Pad, private readonly menu: Menu, private readonly plate: Nameplate, private readonly say: (text: string) => void, private readonly join: (code: string) => void) {}
+  constructor(private readonly pad: Pad, private readonly menu: Menu, private readonly plate: Nameplate) {}
 
   /** Call this once per frame, after the gamepad has been read. */
   tick(mode: 'menu' | 'race' | 'results', now: number): void {
     const { pad, menu } = this;
     const where = mode === 'menu' ? menu.screen : mode;
     if (where !== this.where) {
-      this.stop();
       Object.assign(this, { where, since: now, at: 0 });
     }
     if (pad.on) document.body.dataset.pad = pad.make;
-    else {
-      delete document.body.dataset.pad;
-      this.stop();
-    }
+    else delete document.body.dataset.pad;
     HOME.forEach((q, i) => $(q).classList.toggle('at', pad.on && where === 'home' && i === this.at));
     const hit = (...b: number[]): boolean => b.some((i) => pad.hits.has(i));
     const yes = hit(BUTTON.A, BUTTON.MENU);
@@ -61,8 +55,7 @@ export class PadMenu {
     } else if (hit(BUTTON.Y) && where === 'room') this.plate.show(true);
     else if (where === 'race' ? hit(BUTTON.MENU) : hit(BUTTON.Y) && (where === 'home' || where === 'results')) $('#gear').click();
     else if (where === 'home') {
-      if (this.code.length) this.spell(hit(BUTTON.A) || pad.step.x > 0, no || pad.step.x < 0);
-      else if (yes) this.open();
+      if (yes) this.open();
       else this.at = Math.min(HOME.length - 1, Math.max(0, this.at + (pad.step.x || pad.step.y)));
     } else if (where === 'garage' && menu.fitting) {
       if (hit(BUTTON.MENU)) $('#race').click();
@@ -83,6 +76,7 @@ export class PadMenu {
       else if (no) $('#back').click();
     } else if (where === 'results' && settled) {
       if (yes) $('#again').click();
+      else if (hit(BUTTON.X)) $('#other').click();
       else if (no) $('#back').click();
     }
   }
@@ -126,25 +120,7 @@ export class PadMenu {
 
   private open(): void {
     if (HOME[this.at] === '#call') return this.plate.show(true);
-    if (HOME[this.at] !== '#join') return $(HOME[this.at]).click();
-    this.code = [LETTERS[0]];
-    this.say('Up and down change the letter');
-    this.write();
-  }
-
-  private spell(next: boolean, back: boolean): void {
-    const { code } = this;
-    const { y } = this.pad.step;
-    if (next && code.length === 6) {
-      this.stop();
-      return this.join(code.join(''));
-    }
-    if (next) code.push(LETTERS[0]);
-    else if (back) code.pop();
-    else if (y) code.push(LETTERS[(LETTERS.indexOf(code.pop()!) - y + LETTERS.length) % LETTERS.length]);
-    else return;
-    if (code.length) this.write();
-    else this.stop();
+    $(HOME[this.at]).click();
   }
 
   /** The name, letter by letter. */
@@ -159,24 +135,5 @@ export class PadMenu {
     else if (y) box.value = old ? old.slice(0, -1) + SIGNS[(SIGNS.indexOf(old.at(-1)!) - y + SIGNS.length) % SIGNS.length] : 'A';
     else return;
     box.setSelectionRange(Math.max(0, box.value.length - 1), box.value.length);
-  }
-
-  private write(): void {
-    const box = $<HTMLInputElement>('#join');
-    // This keeps the keyboard of a phone away.
-    box.readOnly = true;
-    box.value = this.code.join('');
-    box.focus({ preventScroll: true });
-    box.setSelectionRange(this.code.length - 1, this.code.length);
-  }
-
-  private stop(): void {
-    const box = $<HTMLInputElement>('#join');
-    if (!box.readOnly) return;
-    this.code = [];
-    box.readOnly = false;
-    box.value = '';
-    box.blur();
-    this.say('');
   }
 }

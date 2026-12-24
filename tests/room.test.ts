@@ -81,7 +81,8 @@ test('the server follows a person, drives for them when they go quiet, and gives
   };
   // An own idea of how to drive: the bot's.
   me.bot = true;
-  run(9, play);
+  // In seconds of the race, so that they always go quiet at the same place on the road.
+  run(12.6 / PACE, play);
   const there = a.news!.racers[0].moving.pos;
   const here = me.vehicle.pos;
   expect(me.progress).toBeGreaterThan(40);
@@ -89,7 +90,7 @@ test('the server follows a person, drives for them when they go quiet, and gives
   expect(a.news!.spell).toBe(0);
 
   const left = a.news!.racers[0].progress;
-  run(6);
+  run(8.4 / PACE);
   expect(a.news!.spell).toBe(1);
   expect(a.news!.racers[0].progress).toBeGreaterThan(left + 30);
 
@@ -205,7 +206,7 @@ test('everybody has a while to pick a vehicle, and the race starts early once al
   run(0.2);
   // They picked something else while they were away.
   room.join(a.send, 'truck', a.token, () => 'new');
-  expect(b.told.at(-1)).toMatchObject({ racing: false, left: null, ready: [false, false], kinds: ['truck', 'bike'] });
+  expect(b.told.at(-1)).toMatchObject({ racing: false, left: expect.any(Number) as number, ready: [false, false], kinds: ['truck', 'bike'] });
   begin(room, [a, b]);
   expect(started()).toBe(2);
   room.close();

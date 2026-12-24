@@ -14,9 +14,9 @@ export const HELL = {
 };
 
 /** Adds light to the picture, and leaves alone what the ground wrote in the alpha for film.ts. */
-const GLOWING = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
+export const GLOWING = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
 /** All moving parts of the look share one clock. */
-const clock = { value: 0 };
+export const clock = { value: 0 };
 
 /** How close every corner of the land is to the lava: 1 at its shore, and 0 from `reach` metres away. */
 function warmth(track: Track, reach: number): Float32Array {
@@ -120,7 +120,11 @@ export function hellGround(track: Track): TileLook {
   // The masks of the track change from road to land within one step of the grid, which makes a zigzag. This picture is finer.
   const edges = roadEdge(track, false).map;
   const { halfX, halfZ } = track.world;
+  // An arena is open ground, where a road is only a worn track without edges.
+  const open = !!track.map.arena;
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+  // The size of the map is written into the code, so two maps cannot share it.
+  mat.customProgramCacheKey = () => `hell${halfX}x${halfZ}${open}`;
   mat.onBeforeCompile = (s) => {
     s.uniforms.uT = clock;
     s.uniforms.uEdge = { value: edges };
@@ -141,11 +145,14 @@ export function hellGround(track: Track): TileLook {
         // Loose cinders lie on the flat parts of the land, with a little ash blown over them.
         vec4 dGrit = surface(${LAYER.gravel}.0, p * 0.26), dAsh = surface(${LAYER.sand}.0, p * 0.17);
         vec3 cinder = mix(vec3(0.085,0.072,0.072), vec3(0.18,0.15,0.14), n1 * 0.6 + big * 0.5) * (1.0 + dGrit.w * 1.1);
-        col = mix(col, cinder, (1.0 - steep) * smoothstep(0.42, 0.6, n1 * 0.5 + big * 0.6));
+        ${open ? /* glsl */ `
+        // Dust has blown over open ground, so that hills, waves and hollows can be read from far away.
+        cinder = mix(vec3(0.27,0.205,0.165), vec3(0.45,0.355,0.285), clamp(n1 * 0.45 + big * 0.35 + (vW.y - 13.0) * 0.07, 0.0, 1.0)) * (1.0 + dAsh.w * 0.6 + dGrit.w * 0.4);
+        col = mix(col * 1.5, cinder, (1.0 - steep) * smoothstep(0.30, 0.46, n1 * 0.5 + big * 0.6));` : 'col = mix(col, cinder, (1.0 - steep) * smoothstep(0.42, 0.6, n1 * 0.5 + big * 0.6));'}
 
         float off = (texture2D(uEdge, p / vec2(${(halfX * 2).toFixed(1)}, ${(halfZ * 2).toFixed(1)}) + 0.5).r * 2.0 - 1.0) * ${NEAR.toFixed(1)};
         float rim = off + (n1 - 0.5) * 1.3 + (n2 - 0.5) * 0.5;
-        float road = 1.0 - smoothstep(0.0, 0.35, rim);
+        float road = ${open ? '(1.0 - smoothstep(-3.5, 2.5, rim + (big - 0.5) * 6.0)) * 0.85' : '1.0 - smoothstep(0.0, 0.35, rim)'};
         float ash = vKind.x, crust = vKind.y, glass = vKind.z;
         // The edges of one ground reach into the next in tongues, so that a change can be seen coming.
         ash = smoothstep(0.38, 0.62, ash + (n1 - 0.5) * 0.7 + (n2 - 0.5) * 0.2);
@@ -173,7 +180,7 @@ export function hellGround(track: Track): TileLook {
         way = mix(way, black, glass);
         col = mix(col, way, road);
         // A pale worn line along both edges. People steer by it, also on a small screen.
-        float edge = smoothstep(-1.15, -1.0, off + (n2 - 0.5) * 0.2) * (1.0 - smoothstep(-0.55, -0.4, off + (n2 - 0.5) * 0.2));
+        float edge = ${open ? '0.0' : '1.0'} * smoothstep(-1.15, -1.0, off + (n2 - 0.5) * 0.2) * (1.0 - smoothstep(-0.55, -0.4, off + (n2 - 0.5) * 0.2));
         col = mix(col, vec3(0.86,0.72,0.52), edge * (0.45 + 0.5 * smoothstep(0.3, 0.5, n2)));
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
 
@@ -223,6 +230,7 @@ export function hellLava(track: Track, ground: THREE.Texture, groundGlsl: string
   const geo = lavaShape(track);
   if (!geo) return null;
   const mat = new THREE.MeshBasicMaterial();
+  mat.customProgramCacheKey = () => groundGlsl;
   mat.onBeforeCompile = (s) => {
     s.uniforms.uT = clock;
     s.uniforms.uGround = { value: ground };
@@ -319,7 +327,7 @@ export function hellSky(): THREE.Group {
 }
 
 /** Quads that turn to the camera but stay upright. `aAt` is where the foot is and how big it is, and `aSeed` makes each one different. */
-function upright(list: { x: number; y: number; z: number; size: number }[], r: () => number): THREE.InstancedBufferGeometry {
+export function upright(list: { x: number; y: number; z: number; size: number }[], r: () => number): THREE.InstancedBufferGeometry {
   const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   const geo = new THREE.InstancedBufferGeometry();
   geo.index = quad.index;
@@ -330,7 +338,7 @@ function upright(list: { x: number; y: number; z: number; size: number }[], r: (
   geo.instanceCount = list.length;
   return geo;
 }
-const UPRIGHT = (wide: number): string => /* glsl */ `
+export const UPRIGHT = (wide: number): string => /* glsl */ `
   attribute vec4 aAt; attribute float aSeed; varying vec2 vU; varying float vS, vFar;
   void main(){
     vec2 away = normalize(cameraPosition.xz - aAt.xz + 1e-3);
@@ -361,7 +369,9 @@ export function hellAir(track: Track, phone: boolean): THREE.Group {
   const group = new THREE.Group();
   const r = rng(77);
   const uniforms = { uT: clock, uTile: { value: noiseTile() } };
-  const spouts = onLava(track, phone ? 12 : 22, 16, 5).map((p) => ({ ...p, y: p.y - 0.4, size: 15 + r() * 20 }));
+  // An arena has less lava than a long road through it, and too much smoke would hide the other side.
+  const open = !!track.map.arena;
+  const spouts = onLava(track, open ? 9 : phone ? 12 : 22, 16, 5).map((p) => ({ ...p, y: p.y - 0.4, size: 15 + r() * 20 }));
   const fire = new THREE.Mesh(upright(spouts, r), new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...GLOWING, vertexShader: UPRIGHT(0.85),
     fragmentShader: /* glsl */ `varying vec2 vU; varying float vS, vFar; uniform float uT; uniform sampler2D uTile;
@@ -386,7 +396,7 @@ export function hellAir(track: Track, phone: boolean): THREE.Group {
   }));
   fire.renderOrder = 2;
 
-  const smokes = onLava(track, phone ? 9 : 26, 8, 6).map((p) => ({ ...p, y: p.y - 6, size: 48 + r() * 46 }));
+  const smokes = onLava(track, open ? 6 : phone ? 9 : 26, 8, 6).map((p) => ({ ...p, y: p.y - 6, size: 48 + r() * 46 }));
   const smoke = new THREE.Mesh(upright(smokes, r), new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: UPRIGHT(1.5),
     fragmentShader: /* glsl */ `varying vec2 vU; varying float vS, vFar; uniform float uT; uniform sampler2D uTile;

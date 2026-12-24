@@ -11,6 +11,8 @@ export const LIVERIES: { paint: string; trim: string; shirt: string }[] = [
   { paint: '#8b5a2b', trim: '#f4f1e8', shirt: '#7ac22a' }, { paint: '#c9b6f2', trim: '#8445d8', shirt: '#2f74ea' },
   { paint: '#ffb08a', trim: '#8a1538', shirt: '#12a5a8' }, { paint: '#8f98a3', trim: '#e0262b', shirt: '#e0262b' },
   { paint: '#a8f0c8', trim: '#0f6b3a', shirt: '#8445d8' }, { paint: '#6b7a1e', trim: '#ffc414', shirt: '#ff7a12' },
+  // The two teams of capture the flag. The one is light and the other dark, for people who see no colours.
+  { paint: '#2478ff', trim: '#ffffff', shirt: '#2478ff' }, { paint: '#b13cff', trim: '#17131c', shirt: '#b13cff' },
 ];
 export const livery = (i: number): (typeof LIVERIES)[number] => LIVERIES[i % LIVERIES.length];
 export type Livery = (typeof LIVERIES)[number];

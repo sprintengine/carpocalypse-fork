@@ -39,6 +39,8 @@ export function buildBoosts(track: Track): Boost[] {
     const p = route.samples[i];
     return place(route, p, lane, top);
   });
+  // The roads of an arena all start at one team, so the other team gets the same strips after half a turn.
+  if (track.map.arena) out.push(...out.map((b) => ({ ...b, x: -b.x, z: -b.z, tx: -b.tx, tz: -b.tz })));
   cache.set(track, out);
   return out;
 }
