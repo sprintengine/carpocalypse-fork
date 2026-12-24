@@ -12,6 +12,7 @@ import { isKind } from './net/wire';
 import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
 import { Director } from './render/director';
+import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
 import { detail, lacquer } from './render/kit';
 import { autoFor, chosen, Judge, LEVELS, levelFor, LOOKS, suggest } from './render/level';
@@ -29,8 +30,9 @@ import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, type MapId } from './sim/maps';
 import type { Award, Feat, Way } from './sim/style';
 import { WATER_Y, type Route } from './sim/track';
+import { TEAMS } from './sim/arena';
 import { ALL } from './sim/damage';
-import { RULES } from './sim/flags';
+import { RULES, teamOf } from './sim/flags';
 import { clamp } from './sim/noise';
 import { add, rotate, v3, type V3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
@@ -192,6 +194,8 @@ let link: Link | null = null;
 let race: Race | null = null;
 let raceSeed = 0;
 let actors: Actors | null = null;
+/** What hangs over the other vehicles. */
+let discs: Discs | null = null;
 /** Only in capture the flag. */
 let banners: FlagModels | null = null;
 let teams: FlagHud | null = null;
@@ -315,6 +319,11 @@ function clear(): void {
     scene.remove(actors.group);
     actors.dispose();
   }
+  if (discs) {
+    scene.remove(discs.group);
+    discs.dispose();
+  }
+  discs = null;
   if (banners) {
     scene.remove(banners.group);
     banners.dispose();
@@ -451,7 +460,7 @@ $('#turn').addEventListener('click', sideways);
 
 function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[] }): void {
   sound.start();
-  called = [];
+  called = friends?.names ?? [];
   worn = friends?.gears ?? [garage.kept.worn];
   stunts = won = 0;
   plate.close();
@@ -467,9 +476,13 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   if (race.flags) {
     banners = new FlagModels(race, actors, mine);
     scene.add(banners.group);
-    called = friends?.names ?? [];
     teams = new FlagHud(race, mine, nameOf);
   }
+  discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
+    id: r.id, name: r.id < (friends?.kinds.length ?? 0) ? nameOf(r.id) : null,
+    colour: race!.flags ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: !!race!.flags && teamOf(r.id) !== teamOf(mine),
+  })));
+  scene.add(discs.group);
   menu.group.visible = false;
   lastCount = 9;
   acc = 0;
@@ -1113,6 +1126,8 @@ function frame(now: number): void {
     }
     link?.tick();
     actors.draw(acc / DT, dt, camera.position);
+    discs?.draw();
+    if (discs) discs.group.visible = !podium;
     banners?.draw(dt);
     if (banners) banners.group.visible = !podium;
     // Behind the podium nobody sees or hears the rest of the race.
@@ -1143,7 +1158,7 @@ function frame(now: number): void {
     }
   }
   moveCamera(dt);
-  if (current === 'race' && actors) teams?.draw(actors, camera);
+  if (current === 'race' && actors) teams?.draw(camera);
   view?.();
   // Mist hangs where the waterfall lands.
   const { foot, fx } = stage;

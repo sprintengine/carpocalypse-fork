@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import type { Actors } from './render/actors';
 import { livery } from './render/models';
 import { TEAMS } from './sim/arena';
 import { RULES, teamOf, type Flags, type Life, type Team } from './sim/flags';
@@ -16,12 +15,9 @@ const ICON = {
   sent: svg('<path d="M18 8L6 20l12 12v-8h12c6 0 8 4 8 14 6-10 4-22-8-22H18z" />'),
   broke: svg('<path d="M24 3l5 12 12-6-6 12 11 5-12 4 4 12-11-7-7 10-2-13-14 2 10-9L4 15l13 1z" />'),
 };
-/** How far away the names of friends and foes can be read, in metres. */
-const SEEN = { friend: 170, foe: 90 };
 
-/** What people see during a match, on top of the picture: the score, the flags, their own health, and names over the vehicles. */
+/** What people see during a match, on top of the picture: the score, the flags and their own health. */
 export class FlagHud {
-  private readonly tags: HTMLElement[];
   private readonly points: { e: HTMLElement; arrow: HTMLElement; far: HTMLElement }[];
   private readonly field: HTMLCanvasElement;
   private readonly at = new THREE.Vector3();
@@ -34,21 +30,13 @@ export class FlagHud {
       e.style.setProperty('--team', TEAMS[i].colour);
       e.classList.toggle('mine', i === this.team);
     });
-    this.tags = race.racers.map((r) => {
-      const e = document.createElement('span');
-      const friend = teamOf(r.id) === this.team;
-      e.className = friend ? 'friend' : 'foe';
-      e.style.setProperty('--team', TEAMS[teamOf(r.id)].colour);
-      e.textContent = nameOf(r.id);
-      return e;
-    });
     this.points = [0, 1, 2].map((i) => {
       const e = document.createElement('div');
       e.style.setProperty('--team', TEAMS[i < 2 ? i : this.team].colour);
       e.innerHTML = `<i></i>${i < 2 ? ICON.flag : ICON.home}<span></span>`;
       return { e, arrow: e.children[0] as HTMLElement, far: e.children[2] as HTMLElement };
     });
-    $('#tags').replaceChildren(...this.tags, ...this.points.map((p) => p.e));
+    $('#tags').replaceChildren(...this.points.map((p) => p.e));
     this.field = this.paint(race.flags!);
   }
 
@@ -138,7 +126,7 @@ export class FlagHud {
   }
 
   /** Call this once per frame, after the camera has moved. */
-  draw(actors: Actors, camera: THREE.PerspectiveCamera): void {
+  draw(camera: THREE.PerspectiveCamera): void {
     const { race, mine } = this;
     const flags = race.flags!;
     const me = race.racers[mine];
@@ -155,15 +143,6 @@ export class FlagHud {
     document.body.style.setProperty('--health', String(Math.max(0, health) / RULES.health));
     $('#health').classList.toggle('weak', health <= RULES.weak);
     camera.updateMatrixWorld();
-    for (const r of race.racers) {
-      const e = this.tags[r.id];
-      const at = actors.list[r.id].model.root.position;
-      const far = at.distanceTo(camera.position);
-      const seen = teamOf(r.id) === this.team ? SEEN.friend : SEEN.foe;
-      this.at.copy(at).setY(at.y + r.vehicle.spec.half.y + r.vehicle.spec.boxY + 1.1).project(camera);
-      e.hidden = r.id === mine || flags.out(r) || far > seen || this.at.z > 1 || Math.abs(this.at.x) > 1.05 || Math.abs(this.at.y) > 1;
-      if (!e.hidden) place(e, this.at, '-100%');
-    }
     flags.flags.forEach((f, i) => this.point(i, f.pos, f.by === mine ? Infinity : 5.6, camera));
     // Whoever has the flag of the others wants to know the way home, also when their own flag is somewhere else.
     this.point(2, flags.arena.bases[this.team], flags.carried(me) && !flags.flags[this.team].home ? 8 : Infinity, camera, me.vehicle.pos.y);
@@ -190,7 +169,7 @@ export class FlagHud {
       arrow.style.rotate = `${Math.atan2(-this.at.y * innerHeight, this.at.x * innerWidth)}rad`;
       this.at.multiplyScalar(1 / over);
     }
-    place(e, this.at, '-50%');
+    e.style.translate = `calc(${((this.at.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px - 50%) calc(${((0.5 - this.at.y * 0.5) * innerHeight).toFixed(1)}px - 50%)`;
   }
 
   /** What to say about something that happened, and whether it is good for this player's team. */
@@ -265,6 +244,3 @@ function set(e: Element, text: string): void {
   if (e.textContent !== text) e.textContent = text;
 }
 const write = (q: string, text: string): void => set($(q), text);
-function place(e: HTMLElement, at: THREE.Vector3, up: string): void {
-  e.style.translate = `calc(${((at.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px - 50%) calc(${((0.5 - at.y * 0.5) * innerHeight).toFixed(1)}px + ${up})`;
-}

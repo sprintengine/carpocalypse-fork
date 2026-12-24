@@ -159,10 +159,6 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #health.weak i { background-image: linear-gradient(#ff5a3c, #ff5a3c); }
 #tags > * { position: absolute; left: 0; top: 0; white-space: nowrap; }
 #tags [hidden] { display: none; }
-/* Friends have a round mark, and foes a sharp one. */
-#tags > span { display: grid; justify-items: center; font-size: clamp(13px, 2.3vh, 19px); text-shadow: 0 1px 3px #000, 0 0 6px #000; }
-#tags > span::after { content: ""; width: .75em; height: .75em; border: 2px solid #fff; border-radius: 50%; background: var(--team); }
-#tags > .foe::after { width: 1.15em; height: .9em; border: 0; border-radius: 0; background: linear-gradient(var(--team), var(--team)) center 25% / 55% 45% no-repeat, #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 #tags > div { display: grid; justify-items: center; font-size: clamp(13px, 2.2vh, 18px); text-shadow: 0 1px 3px #000; }
 #tags > div svg { width: clamp(26px, 5vh, 42px); filter: drop-shadow(0 1px 3px rgb(0 0 0 / .8)); }
 #tags > div i { display: none; position: absolute; left: 50%; top: 40%; width: 0; height: 0; }
