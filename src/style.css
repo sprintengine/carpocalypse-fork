@@ -134,6 +134,15 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #awards { position: absolute; top: max(4vh, 16px); right: max(120px, calc(env(safe-area-inset-right) + 112px)); display: grid; gap: .25em; text-align: right; font-size: clamp(14px, 3.5vh, 30px); text-shadow: 0 1px 6px rgb(0 0 0 / .8); }
 #awards .me { color: #ffd21f; }
 @media (orientation: portrait) { #winners, #awards { display: none; } }
+#results nav { display: flex; align-items: center; gap: clamp(18px, 3vw, 44px); }
+#other { min-height: 44px; font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
+#other:hover { color: #ffd21f; }
+#other[hidden] { display: none; }
+/* What comes after this race stays in sight on the results, over the settings, and for whoever is still driving. */
+#next { display: none; position: fixed; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); font-size: clamp(24px, 6vh, 52px); font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px rgb(0 0 0 / .9); pointer-events: none; }
+:is(.results, .race) #next { display: block; }
+.race #next { right: 0; left: 0; bottom: max(10vh, env(safe-area-inset-bottom)); text-align: center; font-size: clamp(16px, 3.4vh, 26px); }
+.settings:is(.results, .race) #next { z-index: 6; inset: max(6px, env(safe-area-inset-top)) 0 auto; text-align: center; font-size: clamp(16px, 3.4vh, 26px); }
 /* Everything around a race. */
 #menu { --edge: max(5vw, 28px, env(safe-area-inset-left)); --edge-right: max(3vw, 22px, env(safe-area-inset-right)); --low: max(8vh, env(safe-area-inset-bottom)); }
 #home, #garage, #room { position: absolute; inset: 0; display: none; }
@@ -147,7 +156,7 @@ h1, h2, #code { font-weight: 800; text-transform: uppercase; letter-spacing: -.0
 .go:disabled { background: rgb(255 210 31 / .5); cursor: default; }
 .go:focus-visible { background: #fff; }
 .go[hidden] { display: none; }
-#race, #start, #again { position: absolute; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: max(8vh, env(safe-area-inset-bottom)); }
+#race, #start, #results nav { position: absolute; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: max(8vh, env(safe-area-inset-bottom)); }
 #dip { position: fixed; inset: 0; background: #2a1007; opacity: 0; pointer-events: none; }
 #back { display: none; position: fixed; top: max(3.5vh, 14px); left: max(3vw, 18px, env(safe-area-inset-left)); width: 48px; height: 48px; font-size: clamp(30px, 6vh, 46px); line-height: 1; filter: drop-shadow(0 1px 4px rgb(0 0 0 / .6)); }
 .menu:not([data-screen="home"]) #back, .results #back { display: block; }
@@ -214,15 +223,15 @@ h1 span { display: block; margin-left: .3em; }
 [data-pad="sony"] { --yes: "✕"; --swap: "□"; --name: "△"; --left: "L1"; --right: "R1"; }
 [data-pad="nintendo"] { --yes: "B"; --swap: "Y"; --name: "X"; --left: "L"; --right: "R"; }
 .race.touch[data-pad] #pad { display: none; }
-[data-pad] :is(#race, #start, #again)::after, [data-pad] #swap::before, [data-pad] #shop::before, [data-pad] #maps::before, [data-pad] #maps::after { display: inline-block; min-width: 1.5em; padding: 0 .35em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; }
+[data-pad] :is(#race, #start, #again)::after, [data-pad] #swap::before, [data-pad] #shop::before, [data-pad] #other::before, [data-pad] #maps::before, [data-pad] #maps::after { display: inline-block; min-width: 1.5em; padding: 0 .35em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; }
 [data-pad] :is(#race, #start, #again)::after { content: var(--yes); margin-left: .5em; vertical-align: .12em; background: #2a1206; color: #ffd21f; }
 [data-pad] #maps { align-items: center; font-size: clamp(18px, 3.8vh, 32px); }
-[data-pad] #maps::before, [data-pad] #maps::after, [data-pad] #swap::before, [data-pad] #shop::before { background: rgb(34 12 5 / .75); color: #fff; }
+[data-pad] #maps::before, [data-pad] #maps::after, [data-pad] #swap::before, [data-pad] #shop::before, [data-pad] #other::before { background: rgb(34 12 5 / .75); color: #fff; }
 [data-pad] #maps::before { content: var(--left); }
 [data-pad] #maps::after { content: var(--right); }
 #swap { display: none; position: absolute; right: var(--edge-right); bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
 [data-pad] #swap { display: block; }
-#swap::before, [data-pad] #shop::before { content: var(--swap); margin-right: .5em; }
+#swap::before, [data-pad] :is(#shop, #other)::before { content: var(--swap); margin-right: .5em; }
 [data-pad][data-screen="room"] #call::before { content: var(--name); display: inline-block; min-width: 1.5em; margin-right: .5em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; background: rgb(34 12 5 / .75); }
 #join::selection, #name::selection { background: #ffd21f; color: #2a1206; }
 [data-pad].race { --name: "☰"; }

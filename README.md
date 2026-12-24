@@ -27,6 +27,10 @@ You buy the same parts for yourself with the points that every finished race ear
 each stunt. Parts in the garage fit all four vehicles, and friends see them in a race. Points and parts stay in the browser
 that earned them.
 
+After a race the results stay up for 30 seconds. Then the next race starts by itself, on the next map, for everybody who is
+in the room. It starts sooner when everybody presses Start now. A room where nobody touches anything for two whole races
+waits for somebody to press the button.
+
 ## Play
 
 ```bash

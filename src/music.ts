@@ -61,6 +61,8 @@ export class Music {
   /** The track that follows in a long race, once it is ready. */
   private next: { name: Track; buffer: AudioBuffer | null } | null = null;
   private out: GainNode | null = null;
+  /** The race with friends that is on, because the next one can follow on it without a screen in between. */
+  private seed: number | null = null;
   /** What the latest race played last. */
   private raced: Track | null = null;
 
@@ -75,11 +77,13 @@ export class Music {
    * race, so they all hear the same song, which matters when they sit in one room.
    */
   play(scene: Scene, map: Track[], seed: number | null = null): void {
-    if (scene === this.scene) {
+    const another = scene === 'race' && seed !== null && seed !== this.seed;
+    if (scene === this.scene && !another) {
       if (scene === 'race' && map.length > 1) this.follow(map);
       return;
     }
     this.scene = scene;
+    if (scene === 'race') this.seed = seed;
     this.next = null;
     if (scene === 'race') this.wanted = this.raced = seed === null ? this.after(map) : (map[seed % map.length] ?? null);
     else if (!this.wanted || !SCREENS[scene].includes(this.wanted)) this.wanted = SCREENS[scene][0] ?? null;
