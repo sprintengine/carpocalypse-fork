@@ -62,7 +62,7 @@ export class Bots {
       const mine = this.race.track.net ? b.route === r.route : gap > -4 && gap < 60 && this.aim(r, b.s) === this.race.track.sampleAt(b.route, b.s);
       if (gap > -4 && gap < 60 && mine && (r.id * 7 + i * 3 + lap * 5) % 11 < 4) line = b.lane;
     });
-    const lane = clamp(line + push, -target.half + 2.2, target.half - 2.2);
+    const lane = clamp(line + push, Math.min(0, 2.2 - target.half), Math.max(0, target.half - 2.2));
     const tx = target.x - target.tz * lane - pos.x;
     const tz = target.z + target.tx * lane - pos.z;
     const ahead = tx * v.fwd.x + tz * v.fwd.z;

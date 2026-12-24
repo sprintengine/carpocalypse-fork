@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import type { MapData, Net, Way } from './maps/map';
+import type { Gap, Ground, Ledge, MapData, Net, Way } from './maps/map';
 import { clamp, lerp, noise, smoothstep } from './noise';
 import type { Route, Sample, World } from './track';
 
@@ -10,7 +10,8 @@ export interface Deck {
   z: number;
   /** No part of it is further than this from its middle. */
   reach: number;
-  /** The wooden legs that it stands on. */
+  rails: boolean;
+  /** The legs that it stands on. */
   piers: { x: number; z: number; low: number; high: number }[];
 }
 
@@ -18,8 +19,40 @@ const STEP = 2;
 /** How far from the middle of a road the ground is shaped. */
 const REACH = 26;
 
+const gapsOf = (w: Way): Gap[] => [...(w.gap ? [w.gap] : []), ...(w.gaps ?? [])];
+const decksOf = (w: Way): [number, number][] => [...(w.deck ? [w.deck] : []), ...(w.decks ?? [])];
+const ledgesOf = (w: Way): Ledge[] => [...(w.ledge ? [{ from: w.ledge[0], to: w.ledge[1] }] : []), ...(w.ledges ?? [])];
+
+function widthAt(way: Way, d: number): number {
+  const list = way.widths;
+  if (!list?.length) return way.half;
+  const i = list.findIndex((q) => q[0] > d);
+  if (i === 0) return list[0][1];
+  if (i < 0) return list[list.length - 1][1];
+  const [a, b] = [list[i - 1], list[i]];
+  return lerp(a[1], b[1], (d - a[0]) / (b[0] - a[0]));
+}
+
+/** How much of each kind of ground there is at a distance along a way. The parts add up to 1. */
+function mixAt(way: Way, names: string[], d: number, total: number): number[] {
+  const index = (name: string): number => {
+    const i = names.indexOf(name);
+    if (i < 0) throw new Error(`${way.name} is made of ${name}, which the map does not have`);
+    return i;
+  };
+  const base = way.ground === undefined ? 0 : index(way.ground);
+  let mix = names.map((_, i): number => (i === base ? 1 : 0));
+  for (const { ground, from, to, fade = 20 } of way.patches ?? []) {
+    const k = index(ground);
+    // A patch that reaches the end of the way does not fade there, so that it can go on in the next one.
+    const w = (from <= 0 ? 1 : smoothstep(from - fade / 2, from + fade / 2, d)) * (to >= total ? 1 : 1 - smoothstep(to - fade / 2, to + fade / 2, d));
+    mix = mix.map((m, i) => lerp(m, i === k ? 1 : 0, w));
+  }
+  return mix;
+}
+
 /** Turns the points of a way into samples that are about two metres apart. */
-function sample(way: Way, s0: number, s1: number, grip: (x: number, z: number) => number): Route {
+function sample(way: Way, s0: number, s1: number, grip: (x: number, z: number) => number, grounds: Record<string, Ground> | undefined): Route {
   const pts = way.points;
   const acc = [0];
   for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
@@ -35,8 +68,21 @@ function sample(way: Way, s0: number, s1: number, grip: (x: number, z: number) =
     const [a, b] = [pts[j], pts[j + 1]];
     samples.push({
       x: lerp(a[0], b[0], t), z: lerp(a[1], b[1], t), y: lerp(a[2], b[2], t), tx: 0, tz: 0,
-      d, s: lerp(s0, s1, i / count), half: way.half, solid: true, vmax: 60,
+      d, s: lerp(s0, s1, i / count), half: widthAt(way, d), solid: true, vmax: 60,
     });
+  }
+  if (grounds) {
+    const [names, kinds] = [Object.keys(grounds), Object.values(grounds)];
+    for (const p of samples) {
+      const mix = (p.mix = mixAt(way, names, p.d, total));
+      p.grip = kinds.reduce((n, g, i) => n + mix[i] * g.grip, 0);
+      p.top = kinds.reduce((n, g, i) => n + mix[i] * (g.top ?? 1), 0);
+      // The ends stay level, so that the road goes on smoothly in the next way.
+      const level = smoothstep(0, 10, Math.min(p.d, total - p.d));
+      kinds.forEach(({ bumps }, i) => {
+        if (bumps) p.y += mix[i] * level * bumps.rise * (0.5 - 0.5 * Math.cos((p.d / bumps.every) * Math.PI * 2));
+      });
+    }
   }
   samples.forEach((p, i) => {
     const [a, b] = [samples[Math.max(0, i - 1)], samples[Math.min(count, i + 1)]];
@@ -52,19 +98,18 @@ function sample(way: Way, s0: number, s1: number, grip: (x: number, z: number) =
       else if (before < 0 && -before < k.land) p.y += k.rise * 0.8 * (1 + before / k.land) ** 2;
     }
   }
-  if (way.gap) {
-    const { d, length, ramp, rise } = way.gap;
+  for (const { d, length, ramp, rise } of gapsOf(way)) {
     for (const p of samples) {
       const before = d - p.d;
       if (before >= 0 && before < ramp) p.y += rise * (1 - before / ramp) ** 1.6;
       else if (before < 0 && -before < length) p.solid = false;
     }
   }
-  if (way.deck) for (const p of samples) if (p.d >= way.deck[0] && p.d <= way.deck[1]) p.deck = true;
+  for (const [from, to] of decksOf(way)) for (const p of samples) if (p.d >= from && p.d <= to) p.deck = true;
   samples.forEach((p, i) => {
     const [a, b] = [samples[Math.max(0, i - 5)], samples[Math.min(count, i + 5)]];
     const turn = Math.abs(Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz));
-    p.vmax = clamp(Math.sqrt((9.5 * grip(p.x, p.z)) / (turn / (b.d - a.d) + 1e-4)), 11, 60);
+    p.vmax = clamp(Math.sqrt((9.5 * grip(p.x, p.z) * (p.grip ?? 1)) / (turn / (b.d - a.d) + 1e-4)), 11, 60);
   });
   return { name: way.name, closed: false, samples, step, s0, s1, next: [], prev: [] };
 }
@@ -75,13 +120,22 @@ interface Land {
   heights: Float32Array;
   masks: Float32Array;
   across: Float32Array;
+  /** For each grid corner: how much of each kind of ground there is, from 0 to 255. It is empty on a map without `grounds`. */
+  mix: Uint8Array;
 }
 
 /** Builds the roads of a one-way map, and the ground around them. */
 export function buildNet(map: MapData, net: Net, land: Land): { routes: Route[]; decks: Deck[]; edges: Float32Array } {
   const grip = map.grip ?? ((): number => 1);
   const { ways, places } = net;
-  const routes = ways.map((w) => sample(w, places[w.from], places[w.to], grip));
+  const routes = ways.map((w) => {
+    const s0 = places[w.from];
+    // The way that closes the lap leads back to the place at 0.
+    const s1 = places[w.to] + (net.loop && places[w.to] <= s0 ? net.finish : 0);
+    if (!(s1 > s0)) throw new Error(`${w.name} does not lead forwards from a known place to another one`);
+    if (net.loop && s1 - s0 > net.finish * 0.9) throw new Error(`${w.name} is a whole lap, so cut it into two ways`);
+    return sample(w, s0, s1, grip, map.grounds);
+  });
   const names = Object.keys(places);
   ways.forEach((w, i) => {
     routes[i].end = names.indexOf(w.to);
@@ -91,16 +145,27 @@ export function buildNet(map: MapData, net: Net, land: Land): { routes: Route[];
     });
   });
   // Bots brake in time for a bend, also when it is on the next road.
-  for (const r of [...routes].sort((a, b) => b.s1 - a.s1)) {
+  const back = [...routes].sort((a, b) => b.s1 - a.s1);
+  // On a lap the last road leads to the first one, so that takes a second pass.
+  for (const r of net.loop ? [...back, ...back] : back) {
     const n = r.samples.length - 1;
     for (const o of r.next!) r.samples[n].vmax = Math.min(r.samples[n].vmax, o.samples[0].vmax);
-    for (let i = n - 1; i >= 0; i--) r.samples[i].vmax = Math.min(r.samples[i].vmax, Math.sqrt(r.samples[i + 1].vmax ** 2 + 2 * 7 * grip(r.samples[i].x, r.samples[i].z) * r.step));
+    for (let i = n - 1; i >= 0; i--) r.samples[i].vmax = Math.min(r.samples[i].vmax, Math.sqrt(r.samples[i + 1].vmax ** 2 + 2 * 7 * grip(r.samples[i].x, r.samples[i].z) * (r.samples[i].grip ?? 1) * r.step));
   }
-  const decks = routes.flatMap((r): Deck[] => {
-    const samples = r.samples.filter((p) => p.deck);
-    if (!samples.length) return [];
-    const mid = samples[samples.length >> 1];
-    return [{ samples, x: mid.x, z: mid.z, reach: Math.max(...samples.map((p) => Math.hypot(p.x - mid.x, p.z - mid.z))) + 14, piers: [] }];
+  const decks = routes.flatMap((r, i): Deck[] => {
+    // A gap cuts a bridge in two.
+    const parts: Sample[][] = [];
+    r.samples.forEach((p, k) => {
+      if (!p.deck || !p.solid) return;
+      const before = r.samples[k - 1];
+      if (before?.deck && before.solid) parts[parts.length - 1].push(p);
+      else parts.push([p]);
+    });
+    return parts.filter((samples) => samples.length > 1).map((samples) => {
+      const mid = samples[samples.length >> 1];
+      const reach = Math.max(...samples.map((p) => Math.hypot(p.x - mid.x, p.z - mid.z) + p.half)) + 5;
+      return { samples, x: mid.x, z: mid.z, reach, rails: ways[i].rails !== false, piers: [] };
+    });
   });
   const edges = shape(map, ways, routes, land);
   const { halfX, halfZ, nz, cell } = land.world;
@@ -110,8 +175,9 @@ export function buildNet(map: MapData, net: Net, land: Land): { routes: Route[];
         const p = d.samples[i];
         const [x, z] = [p.x - p.tz * side * (p.half - 0.4), p.z + p.tx * side * (p.half - 0.4)];
         const k = Math.round((x + halfX) / cell) * (nz + 1) + Math.round((z + halfZ) / cell);
-        // No leg stands on the road below.
-        if (edges[k] > 2.2) d.piers.push({ x, z, low: land.heights[k] - 1.5, high: p.y - 0.8 });
+        // No leg stands on the road below, or goes through another bridge.
+        const blocked = decks.some((o) => o !== d && Math.hypot(o.x - x, o.z - z) < o.reach && o.samples.some((q) => q.y < p.y && Math.hypot(q.x - x, q.z - z) < q.half + 1.5));
+        if (edges[k] > 2.2 && !blocked) d.piers.push({ x, z, low: land.heights[k] - 1.5, high: p.y - 0.8 });
       }
     }
   }
@@ -119,12 +185,15 @@ export function buildNet(map: MapData, net: Net, land: Land): { routes: Route[];
 }
 
 /** Lays the roads into the land. */
-function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, masks, across }: Land): Float32Array {
+function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, masks, across, mix }: Land): Float32Array {
   const { halfX, halfZ, nx, nz, cell } = world;
   const n = heights.length;
   // For every grid corner, the two nearest roads: how far from their edge it is, and how high they are there.
   const [e1, y1, bank1, e2, y2] = Array.from({ length: 5 }, () => new Float32Array(n));
   const [r1, r2] = [new Int16Array(n).fill(-1), new Int16Array(n).fill(-1)];
+  /** Which sample of each of those roads is the nearest one. */
+  const [i1, i2] = [new Int32Array(n), new Int32Array(n)];
+  const kinds = mix.length / n;
   e1.fill(24);
   e2.fill(24);
   /** The ground may not be higher than this, before the roads are laid. */
@@ -140,7 +209,7 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
   };
   routes.forEach((route, r) => {
     const { samples } = route;
-    const { ledge } = ways[r];
+    const [ledges, gaps] = [ledgesOf(ways[r]), gapsOf(ways[r])];
     samples.forEach((p, i) => {
       const [before, after] = [samples[i - 1], samples[i + 1]];
       const free = (q: Sample | undefined): boolean => !!q && (!q.solid || !!q.deck);
@@ -150,11 +219,14 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
         });
         return;
       }
-      const thin = ledge && p.d >= ledge[0] && p.d <= ledge[1];
+      const thin = ledges.find((l) => p.d >= l.from && p.d <= l.to);
       if (!p.solid || thin) {
+        const deep = p.solid ? thin!.deep ?? 13 : gaps.find((g) => p.d > g.d && p.d < g.d + g.length)?.deep ?? 12;
+        const only = p.solid ? { left: -1, right: 1, both: 0 }[thin!.side ?? 'both'] : 0;
         each(p, REACH, (k, dx, dz) => {
+          if (only && (dx * -p.tz + dz * p.tx) * only < 0) return;
           const e = Math.hypot(dx, dz) - p.half;
-          const drop = p.solid ? smoothstep(0.5, 5, e) * (1 - smoothstep(13, 20, e)) * 13 : (1 - smoothstep(3, 15, e)) * 12;
+          const drop = p.solid ? smoothstep(0.5, 5, e) * (1 - smoothstep(13, 20, e)) * deep : (1 - smoothstep(3, 15, e)) * deep;
           if (drop > 0) cap[k] = Math.min(cap[k], p.y - drop);
         });
       }
@@ -168,15 +240,15 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
         if ((!after && along > 1.5) || (!before && along < -1.5)) return;
         const e = Math.hypot(dx, dz) - p.half;
         const y = p.y + clamp(along, -1.5, 1.5) * rise;
-        const wide = thin ? 1.6 : 5.5;
+        const wide = thin ? 1.6 : ways[r].bank ?? 5.5;
         const side = dx * -p.tz + dz * p.tx;
         if (r1[k] === r) {
-          if (e < e1[k]) [e1[k], y1[k], bank1[k], across[k]] = [e, y, wide, Math.min(30, Math.abs(side))];
+          if (e < e1[k]) [e1[k], y1[k], bank1[k], across[k], i1[k]] = [e, y, wide, Math.min(30, Math.abs(side)), i];
         } else if (e < e1[k]) {
-          [e2[k], y2[k], r2[k]] = [e1[k], y1[k], r1[k]];
-          [e1[k], y1[k], bank1[k], r1[k], across[k]] = [e, y, wide, r, Math.min(30, Math.abs(side))];
+          [e2[k], y2[k], r2[k], i2[k]] = [e1[k], y1[k], r1[k], i1[k]];
+          [e1[k], y1[k], bank1[k], r1[k], across[k], i1[k]] = [e, y, wide, r, Math.min(30, Math.abs(side)), i];
         } else if (e < e2[k]) {
-          [e2[k], y2[k], r2[k]] = [e, y, r];
+          [e2[k], y2[k], r2[k], i2[k]] = [e, y, r, i];
         }
       });
     });
@@ -193,6 +265,10 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
         const roadY = (y1[k] * w1 + y2[k] * w2) / (w1 + w2) + noise(x * 0.22, z * 0.22) * 0.05;
         y = lerp(y, roadY, 1 - smoothstep(0.5, bank1[k], e1[k]));
         road = 1 - smoothstep(-1, 1.4, e1[k]);
+        for (let g = 0; g < kinds; g++) {
+          const [a, b] = [routes[r1[k]].samples[i1[k]].mix![g], w2 ? routes[r2[k]].samples[i2[k]].mix![g] : 0];
+          mix[k * kinds + g] = Math.round((255 * (a * w1 + b * w2)) / (w1 + w2));
+        }
       }
       y = Math.min(y, under[k]);
       heights[k] = y;
@@ -206,21 +282,24 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
   return e1;
 }
 
-/** A bridge is a row of solid planks that share their ends, with a low rail on both sides. */
+/** A bridge is a row of solid planks that share their ends, with a low rail on both sides unless the map wants none. */
 export function addDeckColliders(R: typeof RAPIER, world: RAPIER.World, decks: Deck[], groups: number): void {
-  for (const { samples, piers } of decks) {
+  for (const { samples, piers, rails } of decks) {
     for (const p of piers) world.createCollider(R.ColliderDesc.cylinder((p.high - p.low) / 2, 0.55).setTranslation(p.x, (p.low + p.high) / 2, p.z).setCollisionGroups(groups));
     for (let i = 1; i < samples.length; i++) {
-      // From `a` to `b` across the road, and from `low` to `high` above it.
-      const slab = (a: number, b: number, low: number, high: number): void => {
-        const pts = [samples[i - 1], samples[i]].flatMap((p) => [a, b].flatMap((side) => [low, high].flatMap((up) => [p.x - p.tz * side, p.y + up, p.z + p.tx * side])));
+      // Across the road between two distances from its middle, given half of its width, and from `low` to `high` above it.
+      const slab = (from: (w: number) => number, to: (w: number) => number, low: number, high: number): void => {
+        const pts = [samples[i - 1], samples[i]].flatMap((p) => [from, to].flatMap((f) => [low, high].flatMap((up) => {
+          const side = f(p.half + 0.6);
+          return [p.x - p.tz * side, p.y + up, p.z + p.tx * side];
+        })));
         const hull = R.ColliderDesc.convexHull(new Float32Array(pts));
         if (hull) world.createCollider(hull.setFriction(0.5).setCollisionGroups(groups));
       };
-      const w = samples[i].half + 0.6;
-      slab(-w, w, -0.9, 0);
-      slab(-w, -w + 0.4, 0, 0.9);
-      slab(w - 0.4, w, 0, 0.9);
+      slab((w) => -w, (w) => w, -0.9, 0);
+      if (!rails) continue;
+      slab((w) => -w, (w) => -w + 0.4, 0, 0.9);
+      slab((w) => w - 0.4, (w) => w, 0, 0.9);
     }
   }
 }

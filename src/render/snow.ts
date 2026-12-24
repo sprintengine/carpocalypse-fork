@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fbm, noise, rng } from '../sim/noise';
 import { landmarks } from '../sim/props';
-import type { Track } from '../sim/track';
+import type { Sample, Track } from '../sim/track';
 import { Kit } from './kit';
 import { buildSky } from './land';
 import { ROCK_GLSL, shadeWith, type Shade } from './rock';
@@ -86,9 +86,9 @@ const COARSE = 5;
  * The ground of a big map, in tiles. Every tile has a coarse version, and the tiles near the camera get a fine one while
  * the camera moves along. So a long map costs no more to draw than a small one.
  */
-export function buildTiles(track: Track, shade: Shade, reach: number): { group: THREE.Group; tick: (eye: THREE.Vector3, all?: boolean) => void } {
+export function buildTiles(track: Track, shade: Shade, reach: number, look?: { mat: THREE.Material; colours: Float32Array }): { group: THREE.Group; tick: (eye: THREE.Vector3, all?: boolean) => void } {
   const { nx, nz, cell, halfX, halfZ } = track.world;
-  const mat = groundMaterial();
+  const mat = look?.mat ?? groundMaterial();
   const group = new THREE.Group();
   const at = (ix: number, iz: number): number => track.heights[Math.min(nx, Math.max(0, ix)) * (nz + 1) + Math.min(nz, Math.max(0, iz))];
   const make = (cx: number, cz: number, step: number): THREE.Mesh => {
@@ -97,6 +97,7 @@ export function buildTiles(track: Track, shade: Shade, reach: number): { group: 
     const [cols, rows] = [w + 1 + skirt * 2, h + 1 + skirt * 2];
     const n = cols * rows;
     const [pos, nor, mask, light, across] = [3, 3, 4, 2, 1].map((k) => new Float32Array(n * k));
+    const tint = look && new Float32Array(n * 3);
     const idx = new Uint16Array((cols - 1) * (rows - 1) * 6);
     let q = 0;
     for (let a = 0; a < cols; a++) {
@@ -114,6 +115,7 @@ export function buildTiles(track: Track, shade: Shade, reach: number): { group: 
         const k = ix * (nz + 1) + iz;
         mask.set(track.masks.subarray(k * 4, k * 4 + 4), i * 4);
         across[i] = track.across[k];
+        tint?.set(look!.colours.subarray(k * 3, k * 3 + 3), i * 3);
         light[i * 2] = shade.sun(x, y + 0.5, z);
         light[i * 2 + 1] = shade.sky(x, y, z);
         if (a < cols - 1 && b < rows - 1) {
@@ -127,6 +129,7 @@ export function buildTiles(track: Track, shade: Shade, reach: number): { group: 
     for (const [name, list, size] of [['position', pos, 3], ['normal', nor, 3], ['aMask', mask, 4], ['aLight', light, 2], ['aAcross', across, 1]] as const) {
       geo.setAttribute(name, new THREE.BufferAttribute(list, size));
     }
+    if (tint) geo.setAttribute('color', new THREE.BufferAttribute(tint, 3));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
@@ -203,14 +206,21 @@ export function buildAlps(): THREE.Group {
 
 const MARK = { none: '#ff7a12', red: '#ee2a22', black: '#1d1e24', park: '#ff7a12', cut: '#ffd21f' };
 
-/** The start and the finish, a coloured arch over every road that people can choose, and the wooden bridges. */
-export function buildPiste(track: Track): THREE.Group {
+/** The colours of the bridges: the outside, the top of the rail, its inside, the road and the bottom. */
+export interface Planks { side: string; cap: string; rail: string; road: string; under: string; leg: string }
+const WOOD: Planks = { side: '#8a5630', cap: '#f1f6fc', rail: '#a5693c', road: '#d9e6f4', under: '#6d4124', leg: '#7d4d2a' };
+
+/**
+ * The start and the finish, a coloured arch over every road that people can choose, and the bridges. The road on a bridge
+ * can have a colour of its own at every sample.
+ */
+export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => THREE.Color): THREE.Group {
   const group = new THREE.Group();
   const { arch, gates } = landmarks(track);
   for (const g of [{ ...arch, mark: 'none' as const }, ...gates]) {
     const k = new Kit();
     const W = g.half;
-    const colour = MARK[g.mark];
+    const colour = ('colour' in g && g.colour) || MARK[g.mark];
     const line = g.mark === 'none';
     for (const x of [-W, W]) {
       k.box([0.9, 7.2, 0.9], [x, 3.2, 0], '#8a5630', 'matte', [0, 0, 0], 0.1);
@@ -227,17 +237,23 @@ export function buildPiste(track: Track): THREE.Group {
     group.add(mesh);
   }
   for (const d of track.decks) {
-    const w = d.samples[0].half + 0.6;
+    const { side: outside, cap, rail, road, under } = planks;
     // The outline of the bridge, seen along the road, and the colour of each side of it.
-    const line: [number, number, string][] = [[-w, -0.9, '#8a5630'], [-w, 0.9, '#f1f6fc'], [-w + 0.4, 0.9, '#a5693c'], [-w + 0.4, 0, '#d9e6f4'], [w - 0.4, 0, '#a5693c'], [w - 0.4, 0.9, '#f1f6fc'], [w, 0.9, '#8a5630'], [w, -0.9, '#6d4124']];
+    // Each corner is on the left or on the right, a little way in from the edge.
+    const line: [number, number, number, string][] = d.rails
+      ? [[-1, 0, -0.9, outside], [-1, 0, 0.9, cap], [-1, 0.4, 0.9, rail], [-1, 0.4, 0, road], [1, 0.4, 0, rail], [1, 0.4, 0.9, cap], [1, 0, 0.9, outside], [1, 0, -0.9, under]]
+      : [[-1, 0, -0.9, outside], [-1, 0, 0, road], [1, 0, 0, outside], [1, 0, -0.9, under]];
     const [pos, col]: [number[], number[]] = [[], []];
     for (let i = 1; i < d.samples.length; i++) {
-      line.forEach(([side, up, colour], j) => {
-        const [side2, up2] = line[(j + 1) % line.length];
-        const point = (p: (typeof d.samples)[number], s: number, u: number): number[] => [p.x - p.tz * s, p.y + u + (u === 0 ? 0.02 : 0), p.z + p.tx * s];
-        const [a, b, c, e] = [point(d.samples[i - 1], side, up), point(d.samples[i], side, up), point(d.samples[i - 1], side2, up2), point(d.samples[i], side2, up2)];
+      line.forEach(([side, inset, up, colour], j) => {
+        const [side2, inset2, up2] = line[(j + 1) % line.length];
+        const point = (p: Sample, to: number, less: number, u: number): number[] => {
+          const s = to * (p.half + 0.6 - less);
+          return [p.x - p.tz * s, p.y + u + (u === 0 ? 0.02 : 0), p.z + p.tx * s];
+        };
+        const [a, b, c, e] = [point(d.samples[i - 1], side, inset, up), point(d.samples[i], side, inset, up), point(d.samples[i - 1], side2, inset2, up2), point(d.samples[i], side2, inset2, up2)];
         pos.push(...a, ...b, ...c, ...c, ...b, ...e);
-        const tint = new THREE.Color(colour).multiplyScalar(i % 2 ? 1 : 0.94);
+        const tint = (colour === road && paint ? paint(d.samples[i]).clone() : new THREE.Color(colour)).multiplyScalar(i % 2 ? 1 : 0.94);
         for (let q = 0; q < 6; q++) col.push(tint.r, tint.g, tint.b);
       });
     }
@@ -249,7 +265,7 @@ export function buildPiste(track: Track): THREE.Group {
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
     const legs = new Kit();
-    for (const p of d.piers) legs.cyl(0.55, p.high - p.low, [p.x, (p.low + p.high) / 2, p.z], '#7d4d2a');
+    for (const p of d.piers) legs.cyl(0.55, p.high - p.low, [p.x, (p.low + p.high) / 2, p.z], planks.leg);
     if (d.piers.length) group.add(legs.build());
   }
   return group;

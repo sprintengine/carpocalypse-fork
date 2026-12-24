@@ -103,7 +103,7 @@ function work(track: Track): Prop[] {
 
 export interface Landmark { x: number; y: number; z: number; yaw: number }
 /** An arch over a road, in the colour of its posts. It shows where the road goes from a split. */
-export interface Gate extends Landmark { half: number; mark: Way['mark'] }
+export interface Gate extends Landmark { half: number; mark: Way['mark']; colour?: string }
 
 /** The built things beside the track. The picture and the colliders both read their places from here. */
 export function landmarks(track: Track): { arch: Landmark & { half: number }; signs: Landmark[]; poles: Landmark[]; gates: Gate[] } {
@@ -139,14 +139,14 @@ export function landmarks(track: Track): { arch: Landmark & { half: number }; si
 function gates(track: Track): Gate[] {
   const out: Gate[] = [];
   track.routes.forEach((r, i) => {
-    const { mark, from } = track.net!.ways[i];
-    const last = r.name === 'finish';
+    const { mark, from, colour } = track.net!.ways[i];
+    const last = r.name === 'finish' && !track.round;
     // Only a road that somebody can choose needs one, and the finish.
     if (!last && (mark === 'none' || track.net!.ways.filter((w) => w.from === from).length < 2)) return;
     // It stands at the first place where neither of its feet is on another road.
     const p = last ? r.samples[0] : r.samples.find((q) => q.d > 14 && q.d < 130 && q.solid && !q.deck
       && [-1, 1].every((side) => track.edgeAt(q.x - q.tz * side * (q.half + 1.6), q.z + q.tx * side * (q.half + 1.6)) > 1.1));
-    if (p) out.push({ x: p.x, y: p.y, z: p.z, yaw: Math.atan2(p.tx, p.tz), half: p.half + 1.6, mark });
+    if (p) out.push({ x: p.x, y: p.y, z: p.z, yaw: Math.atan2(p.tx, p.tz), half: p.half + 1.6, mark, colour });
   });
   return out;
 }

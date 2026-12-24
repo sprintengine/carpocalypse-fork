@@ -64,11 +64,35 @@ export interface Scatter {
 /** What the tyres roll on, for their sound. */
 export type Surface = 'dirt' | 'mud' | 'snow' | 'ice';
 
+/** One kind of ground, such as ash or black rock. Plain dirt has a grip of 1 and a top speed of 1. */
+export interface Ground {
+  grip: number;
+  /** The top speed on it, compared with plain dirt. It is 1 when it is left out. */
+  top?: number;
+  /** Waves across the whole road: how high they are, and how many metres lie between two of them. Use at least 8. */
+  bumps?: { rise: number; every: number };
+  sound?: Surface;
+  /** Its plain colour, and the colour of the dust that the tyres kick up. */
+  colour: string;
+  dust?: string;
+}
+
+/** A stretch of a way with another ground, in metres along the way. It fades in and out over `fade` metres, 20 when left out. */
+export interface Patch { ground: string; from: number; to: number; fade?: number }
+
+/** A hole in the road that has to be jumped. `d` is where the lip is. The land is at least `deep` metres down, 12 when left out. */
+export interface Gap { d: number; length: number; ramp: number; rise: number; deep?: number }
+
+/** A stretch where the ground falls away, `deep` metres down, on both sides or on one of them. */
+export interface Ledge { from: number; to: number; side?: 'left' | 'right'; deep?: number }
+
 /** One stretch of road between two places where roads split or join. */
 export interface Way {
   name: string;
-  /** The colour of the posts beside it. */
+  /** The colour of the posts beside it. Trucks like a `cut` less than others do, and `none` gets no arch. */
   mark: 'none' | 'red' | 'black' | 'park' | 'cut';
+  /** Another colour for its arch and its line on the small map. Blue belongs to the boost strips. */
+  colour?: string;
   from: string;
   to: string;
   /** Points that lie close together, with the height of the road at each of them. */
@@ -76,23 +100,39 @@ export interface Way {
   half: number;
   /** Ramps that throw everybody into the air. `d` is how many metres along the way the lip is. */
   kickers?: { d: number; rise: number; ramp: number; land: number }[];
-  /** A hole in the road that has to be jumped. */
-  gap?: { d: number; length: number; ramp: number; rise: number };
+  /** A hole in the road that has to be jumped. A way with more than one has them in `gaps`. */
+  gap?: Gap;
+  gaps?: Gap[];
   /** The stretch where the ground falls away on both sides. */
   ledge?: [from: number, to: number];
-  /** The stretch that is a bridge. */
+  ledges?: Ledge[];
+  /** The stretch that is a bridge. A way with more than one has them in `decks`. A gap may lie on a bridge. */
   deck?: [from: number, to: number];
+  decks?: [from: number, to: number][];
+  /** False for bridges without a rail. */
+  rails?: boolean;
+  /** Its half width at some distances along it, for a road that gets narrower. In between it changes evenly. */
+  widths?: [d: number, half: number][];
+  /** How many metres the ground needs to go from the road to the land beside it. It is 5.5 when it is left out. */
+  bank?: number;
+  /** What it is made of, from the `grounds` of the map. It is the first of them when it is left out. */
+  ground?: string;
+  patches?: Patch[];
   strips?: { d: number; lane: number; top: number }[];
   /** How much bots like this way, compared with the others that leave from the same place. It is 1 when it is left out. */
   pull?: number;
 }
 
-/** Roads that lead one way, from a start to a finish, and split and join on the way. */
+/**
+ * Roads that lead one way, from a start to a finish, and split and join on the way. With `loop` they go round instead, and
+ * people race laps. Then every way round goes through the place at 0, and the first way starts there.
+ */
 export interface Net {
+  loop?: boolean;
   ways: Way[];
   /** How far along the race each place is, in metres. The first way starts at 0. */
   places: Record<string, number>;
-  /** Where the finish line is, in the same metres. */
+  /** Where the finish line is, in the same metres. With `loop` it is the length of a lap. */
   finish: number;
 }
 
@@ -105,6 +145,13 @@ export interface MapData {
   half: [x: number, z: number];
   /** The roads of a one-way map. The lap, its bumps, its branches and `strips` are not used then. */
   net?: Net;
+  /** The kinds of ground that the ways are made of. Only a map with a `net` uses them. */
+  grounds?: Record<string, Ground>;
+  /**
+   * How high the lava is at a place, or -Infinity where there is none. It is seen wherever it is higher than the ground, so
+   * the land has to be lower there. Whoever touches it is put back on the road. A map with lava has no water.
+   */
+  lava?: (x: number, z: number) => number;
   /** How well tyres hold, from 0 to 1. It is 1 everywhere when it is left out. */
   grip?: (x: number, z: number) => number;
   /** The lap. It is a closed loop, and its first point is where lap position 0 is. */

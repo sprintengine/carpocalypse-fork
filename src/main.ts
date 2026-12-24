@@ -18,7 +18,7 @@ import { HAZE, SUN_DIR } from './render/rock';
 import { buildStage, type Stage } from './render/stage';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, type MapId } from './sim/maps';
-import { WATER_Y } from './sim/track';
+import { WATER_Y, type Route } from './sim/track';
 import { add, rotate, v3 } from './sim/vec';
 import type { VehicleKind } from './sim/vehicle';
 
@@ -100,6 +100,7 @@ function setStage(id: MapId): Stage {
   env.add(s.sky);
   scene.environment = pmrem.fromScene(env, 0.02, 1, 3000).texture;
   scene.environmentIntensity = 0.42;
+  (scene.fog as THREE.Fog).color.set(s.haze ?? HAZE);
   s.group.add(s.sky);
   scene.add(s.group);
   return s;
@@ -364,6 +365,10 @@ function handle(e: RaceEvent): void {
     fx.burst(e.at, n * 0.5, 1 + e.force * 0.22, 2 + e.force * 0.2, { colour: '#f0fbff', size: 1.3, life: 0.9, alpha: 0.8, gravity: 5, grow: 1.4, sun });
     fx.burst(e.at, 7, 1.5 + e.force * 0.12, 0, { kind: 'foam', colour: '#f2fcff', size: 2.2, life: 2.6, alpha: 0.9, grow: 1.3, sun });
     sound.splash(heard(e));
+  } else if (e.type === 'lava') {
+    fx.burst(e.at, Math.min(50, 16 + e.force * 1.5), 2 + e.force * 0.2, 4 + e.force * 0.22, { kind: 'glow', colour: '#ff8a1c', size: 0.35, life: 1.1, alpha: 1, gravity: 12, grow: 0 });
+    fx.burst(e.at, 14, 2, 3, { colour: '#4a3a36', size: 1.6, life: 1.8, alpha: 0.6, grow: 2 });
+    sound.splash(heard(e));
   } else if (e.type === 'boost') {
     if (me || heard(e) > 0.5) sound.boost(heard(e) * (me ? 1 : 0.4));
     if (me) shake = Math.max(shake, 0.22);
@@ -422,10 +427,13 @@ function trail(dt: number): void {
       const up = v3(back.x, 3.4 + speed * 0.08, back.z);
       for (let i = 0; i < 2; i++) fx.emit(p, up, { kind: 'drop', colour: i ? '#5d3419' : '#7a4825', size: 0.15, life: 0.8, alpha: 1, gravity: 13, spread: 1.5, grow: 0, sun });
       fx.emit(p, back, { colour: '#8a5a36', size: 0.8, life: 0.7, alpha: 0.4, sun });
+    } else if (track.grounds.length) {
+      const { dust, colour } = track.groundOn(pos.x, pos.y, pos.z) ?? { colour: '#8a7a70' };
+      fx.emit(p, back, { colour: dust ?? colour, size: 0.9 + v.sliding * 0.6, life: 1.2, alpha: 0.36, grow: 2.6, sun });
     } else if (track.map.net) {
       // Snow flies up in a white cloud with lumps in it, and slush in brown drops.
       const soft = 1 - Math.min(1, v.mud * 2.4);
-      const icy = track.surfaceAt(pos.x, pos.z) === 'ice';
+      const icy = track.surfaceAt(pos.x, pos.y, pos.z) === 'ice';
       fx.emit(p, back, { colour: soft > 0.5 ? '#dfe9f6' : '#b9a898', size: icy ? 0.6 : 0.8 + v.sliding * 0.5, life: icy ? 0.6 : 0.9, alpha: icy ? 0.2 : 0.32, grow: 2.2, sun });
       if (Math.random() < 0.6) fx.emit(p, v3(back.x, 2.4 + speed * 0.08, back.z), { kind: 'drop', colour: soft > 0.5 ? '#ffffff' : '#8d7763', size: 0.13, life: 0.8, alpha: 1, gravity: 12, spread: 1.5, grow: 0, sun });
     } else {
@@ -444,7 +452,7 @@ const mapY = (z: number): number => ((z + 225) / 460) * 200 + 8;
 function drawMap(): void {
   const { track } = stage;
   pen.clearRect(0, 0, 300, 220);
-  if (track.net) return drawWay();
+  if (track.net) return track.world.halfZ > track.world.halfX * 2.5 ? drawWay() : drawWhole();
   pen.lineJoin = pen.lineCap = 'round';
   for (const [w, c] of [[12, 'rgba(60,20,5,.55)'], [7, '#fff']] as const) {
     for (const r of [track.main, ...track.branches]) {
@@ -469,7 +477,38 @@ function drawMap(): void {
 }
 
 const POSTS = { none: '#fff', red: '#ff3b30', black: '#23242a', park: '#ff8a1f', cut: '#ffd21f' };
-/** A one-way map is too long to show whole, so this shows the roads ahead, with the finish at the top. */
+/** All the roads of a map that is made of ways, with the lower ones first, so that a bridge covers the road below it. */
+function drawWhole(): void {
+  const { track } = stage;
+  const { halfX, halfZ } = track.world;
+  const k = Math.min(142 / halfX, 102 / halfZ);
+  const x = (p: { x: number }): number => 150 + p.x * k;
+  const y = (p: { z: number }): number => 110 + p.z * k;
+  const high = (r: Route): number => (r.samples.some((p) => p.deck) ? 1 : 0);
+  const order = track.routes.map((r, i) => ({ r, way: track.net!.ways[i] })).sort((a, b) => high(a.r) - high(b.r));
+  pen.lineJoin = pen.lineCap = 'round';
+  for (const { r, way } of order) {
+    for (const [w, own] of [[7, false], [4, true]] as const) {
+      pen.beginPath();
+      r.samples.forEach((p, i) => (i ? pen.lineTo(x(p), y(p)) : pen.moveTo(x(p), y(p))));
+      pen.lineWidth = way.mark === 'cut' ? w - 1.5 : w;
+      pen.strokeStyle = own ? way.colour ?? POSTS[way.mark] : 'rgba(25,8,6,.7)';
+      pen.stroke();
+    }
+  }
+  for (const r of [...race!.racers].reverse()) {
+    const own = r.id === mine;
+    pen.beginPath();
+    pen.arc(x(r.vehicle.pos), y(r.vehicle.pos), own ? 8.5 : 5, 0, 7);
+    pen.fillStyle = livery(r.colour).paint;
+    pen.fill();
+    pen.lineWidth = own ? 3.5 : 1.5;
+    pen.strokeStyle = own ? '#1c1c20' : 'rgba(25,8,6,.8)';
+    pen.stroke();
+  }
+}
+
+/** A long one-way map does not fit on the picture, so this shows the roads ahead, with the finish at the top. */
 function drawWay(): void {
   const { track } = stage;
   const me = race!.racers[mine].vehicle.pos;
@@ -487,9 +526,9 @@ function drawWay(): void {
         if (near) on ? pen.lineTo(x(p), y(p)) : pen.moveTo(x(p), y(p));
         on = near;
       }
-      const { mark } = track.net!.ways[i];
+      const { mark, colour } = track.net!.ways[i];
       pen.lineWidth = mark === 'cut' ? w - 3 : w;
-      pen.strokeStyle = own ? POSTS[mark] : mark === 'black' ? '#fff' : 'rgba(20,40,70,.6)';
+      pen.strokeStyle = own ? colour ?? POSTS[mark] : mark === 'black' ? '#fff' : 'rgba(20,40,70,.6)';
       pen.stroke();
     });
   }
@@ -519,7 +558,7 @@ function hud(): void {
   set('#place', `${me.place}<small>${nth(me.place)}</small>`);
   const { track } = stage;
   const left = Math.max(0, track.distance(r.laps) - me.progress);
-  set('#lap', track.net ? `${(left / 1000).toFixed(1)} km` : `${Math.min(r.laps, Math.max(1, Math.floor(me.progress / track.length) + 1))}/${r.laps}`);
+  set('#lap', !track.round ? `${(left / 1000).toFixed(1)} km` : `${Math.min(r.laps, Math.max(1, Math.floor(me.progress / track.length) + 1))}/${r.laps}`);
   set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6)}<small> km/h</small>`);
   const count = Math.ceil(-r.time);
   if (count !== lastCount && count <= 3 && count >= 0) {
@@ -664,7 +703,7 @@ function frame(now: number): void {
       race.events = [];
       trail(dt);
       // A one-way map comes to an end, so the race behind the landing page starts again.
-      if (director && stage.track.net && race.racers.some((r) => r.finishedAt !== null)) {
+      if (director && !stage.track.round && race.racers.some((r) => r.finishedAt !== null)) {
         clear();
         home();
       }
@@ -691,7 +730,7 @@ function frame(now: number): void {
     const v = me.vehicle;
     sound.drive(current !== 'race' || me.ragdoll || upright ? null : {
       kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : me.controls.throttle, brake: me.controls.brake,
-      sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
+      sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);
     if (me.finishedAt !== null) {
       finishAt ||= race.time;

@@ -6,6 +6,7 @@ import type { Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { Particles } from './fx';
 import { buildClutter, buildCliffScenery, buildDressing, buildGround, buildScenery, buildSky, buildStrips } from './land';
+import { buildLava, buildPlainSky, PLAIN_HAZE, plainGround, plainPiste } from './plain';
 import { Shade } from './rock';
 import { buildAlps, buildPiste, buildTiles } from './snow';
 import { buildWater, groundPicture } from './water';
@@ -19,6 +20,8 @@ export interface Stage {
   fx: Particles;
   group: THREE.Group;
   sky: THREE.Group;
+  /** The colour of things that are far away, when it is not that of the canyon. */
+  haze?: string;
   scenery: ReturnType<typeof buildScenery>;
   /** Where a waterfall lands, if there is one. */
   foot: V3 | null;
@@ -40,6 +43,7 @@ export function buildStage(id: MapId, phone: boolean): Stage {
   const fx = new Particles(phone ? 600 : 1600, bed, track.world);
   const group = new THREE.Group();
   group.add(scenery.group, strips.group, fx.mesh);
+  const plain = !!track.grounds.length;
   const parts = long ? wide() : canyon();
   group.add(...parts.add);
 
@@ -61,21 +65,23 @@ export function buildStage(id: MapId, phone: boolean): Stage {
     };
   }
   function wide(): ReturnType<typeof canyon> {
-    const sky = buildAlps();
-    const tiles = buildTiles(track, shade, phone ? 150 : 260);
+    const sky = plain ? buildPlainSky() : buildAlps();
+    const tiles = buildTiles(track, shade, phone ? 150 : 260, plain ? plainGround(track) : undefined);
+    const lava = plain ? buildLava(track) : null;
     const reach = phone ? 330 : 620;
     return {
-      add: [sky, tiles.group, buildPiste(track)], sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
-      tick: (_, camera) => {
+      add: [sky, tiles.group, plain ? plainPiste(track) : buildPiste(track), ...(lava ? [lava.mesh] : [])], sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
+      tick: (t, camera) => {
+        lava?.tick(t);
         tiles.tick(camera.position);
         sky.position.copy(camera.position);
-        // Only what is near is drawn, because the map is five kilometres long.
+        // Only what is near is drawn, because these maps are long.
         for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(camera.position) < reach;
       },
     };
   }
   return {
-    id, track, props, shade, fx, group, scenery, sky: parts.sky, foot: parts.foot, arrive: parts.arrive,
+    id, track, props, shade, fx, group, scenery, sky: parts.sky, haze: plain ? PLAIN_HAZE : undefined, foot: parts.foot, arrive: parts.arrive,
     tick: (t, dt, camera) => {
       parts.tick(t, camera);
       strips.tick(t);
