@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { noise, rng } from '../sim/noise';
+import { rng } from '../sim/noise';
 import type { Sample, Track } from '../sim/track';
 import { lavaShape } from './plain';
 import { BASALT_GLSL, noiseTile, rockGlsl, shadeWith } from './rock';
@@ -8,9 +8,9 @@ import { LAYER } from './surface';
 
 /** The look of a volcano: crusted lava, black basalt, a wet dark road and a sky full of amber smoke. */
 export const HELL = {
-  haze: '#8a4218', fog: [40, 900] as [number, number], sun: ['#ffb468', 2.3] as [string, number],
+  haze: '#6b3110', fog: [60, 1100] as [number, number], sun: ['#ffd0a0', 2.1] as [string, number],
   /** The light from above is dim smoke, and the light from below is lava. */
-  above: '#c98a58', below: '#ff5a14', ambient: 1.5, shine: 0.7, bloom: 0.42,
+  above: '#a08d84', below: '#ff6a24', ambient: 0.8, shine: 0.3, bloom: 0.42,
 };
 
 /** All moving parts of the look share one clock. */
@@ -106,7 +106,7 @@ export function hellGround(track: Track): TileLook {
         for (int i = 0; i < 3; i++) { float c = 1.2 + float(i) * 2.7; lines = max(lines, 1.0 - smoothstep(0.12, 0.34, abs(abs(vA + wob) - c))); }
         lines *= smoothstep(0.35, 0.6, fb(p * 0.09 + 9.0));
         float wet = smoothstep(0.40, 0.62, fb(p * 0.10 + 3.0) + (n2 - 0.5) * 0.12 - (dGrit.x - 0.4) * 0.16);
-        vec3 slab = mix(vec3(0.25,0.225,0.215), vec3(0.37,0.335,0.315), n1 * 0.6 + n2 * 0.4) * (1.0 + dGrit.w * 0.7);
+        vec3 slab = mix(vec3(0.25,0.235,0.235), vec3(0.37,0.35,0.345), n1 * 0.6 + n2 * 0.4) * (1.0 + dGrit.w * 0.7);
         slab *= 1.0 - lines * 0.55;
         slab *= 1.0 - wet * 0.42;
 
@@ -118,7 +118,7 @@ export function hellGround(track: Track): TileLook {
         way = mix(way, black, glass);
         col = mix(col, way, road);
         // A pale worn line along both edges. People steer by it, also on a small screen.
-        float edge = smoothstep(0.44, 0.54, vMask.x) * (1.0 - smoothstep(0.66, 0.76, vMask.x));
+        float edge = smoothstep(0.52, 0.58, vMask.x) * (1.0 - smoothstep(0.64, 0.70, vMask.x));
         col = mix(col, vec3(0.80,0.66,0.50), edge * (1.0 - steep) * (0.35 + 0.5 * smoothstep(0.3, 0.6, n2)));
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
 
@@ -137,7 +137,7 @@ export function hellGround(track: Track): TileLook {
         // Everything close to the lava catches its light from below.
         float low = vKind.w * vKind.w;
         vec3 under = vec3(1.0, 0.27, 0.045) * low * (0.35 + 0.65 * (1.0 - max(up.y, 0.0))) * (0.75 + 0.35 * fb(p * 0.02 + uT * 0.06));
-        fire += diffuseColor.rgb * under * 9.0 * (1.0 - road * 0.75);
+        fire += diffuseColor.rgb * under * 5.0 * (1.0 - road * 0.8);
       `)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `#include <roughnessmap_fragment>
         float slick = road * (1.0 - ash) * (1.0 - crust);
@@ -152,7 +152,7 @@ export function hellGround(track: Track): TileLook {
         normal = dent(-vViewPosition, normal, hgt, steep * (1.0 - road) * 0.8);
       `)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += fire;')
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= 1.0 + slick * (1.0 + wet * 2.5 + glass * 2.0);');
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= 1.0 + slick * (0.6 + wet * 5.0 + glass * 4.0);');
     shadeWith(s);
   };
   return { mat, name: 'aKind', size: 4, data };
@@ -185,11 +185,11 @@ export function hellLava(track: Track, ground: THREE.Texture, groundGlsl: string
         float pulse = 0.5 + 0.5 * sin(uT * 0.7 + zone * 40.0);
 
         // The skin glows a dull red, and is darker and lighter in patches.
-        float h = 0.34 + (zone - 0.5) * 0.55 + (grain - 0.5) * 0.42;
+        float h = 0.36 + (zone - 0.5) * 0.6 + (grain - 0.5) * 0.36;
         // Bright rivers run between the big cells, and thin veins between the small ones.
         float river = 1.0 - smoothstep(0.0, 0.10 + 0.10 * zone, wide + (grain - 0.5) * 0.10);
         float vein = (1.0 - smoothstep(0.0, 0.09, fine + (grain - 0.5) * 0.07)) * smoothstep(0.34, 0.6, zone + 0.08 * pulse);
-        h = max(h, river * (0.80 + 0.25 * grain));
+        h = max(h, river * (0.86 + 0.25 * grain));
         h = max(h, vein * 0.82);
         // Plates of cold crust, cracked across, with a hot rim.
         float raft = smoothstep(0.545, 0.575, soft(p / 330.0 + 0.55) + (fine - 0.3) * 0.10) * smoothstep(0.05, 0.10, fine);
@@ -216,39 +216,44 @@ export function hellSky(): THREE.Group {
         // The smoke lies on a flat ceiling, so it gets smaller towards the horizon.
         vec2 p = d.xz / (up + 0.16) * 0.055 + uT * vec2(0.0007, 0.0004);
         vec2 bend = vec2(puff(p * 0.7 + 0.2), puff(p * 0.7 + 0.6)) - 0.5;
-        float a = puff(p + bend * 0.12), b = puff(p * 1.9 + bend * 0.2 + 0.4 - uT * 0.0008);
-        float thick = smoothstep(0.36, 0.60, a * 0.65 + b * 0.35);
+        float a = puff(p + bend * 0.05), b = puff(p * 1.9 + bend * 0.08 + 0.4 - uT * 0.0008);
+        float thick = smoothstep(0.30, 0.56, a * 0.6 + b * 0.4);
         float rim = smoothstep(0.30, 0.46, a) * (1.0 - smoothstep(0.46, 0.60, a));
-        vec3 glow = mix(vec3(1.10, 0.50, 0.05), vec3(0.85, 0.30, 0.025), smoothstep(0.0, 0.5, up));
-        vec3 smoke = mix(vec3(0.30, 0.125, 0.035), vec3(0.055, 0.028, 0.018), smoothstep(0.05, 0.65, up));
-        vec3 c = mix(glow, smoke, thick) + vec3(0.55, 0.20, 0.02) * rim * b;
-        c = mix(vec3(0.62, 0.24, 0.045), c, smoothstep(0.0, 0.16, up));
+        vec3 glow = mix(vec3(0.95, 0.42, 0.035), vec3(0.50, 0.17, 0.015), smoothstep(0.05, 0.5, up));
+        vec3 smoke = mix(vec3(0.17, 0.072, 0.022), vec3(0.030, 0.017, 0.012), smoothstep(0.05, 0.5, up));
+        vec3 c = mix(glow, smoke, thick) + vec3(0.40, 0.14, 0.012) * rim * b;
+        c = mix(vec3(0.50, 0.19, 0.030), c, smoothstep(0.02, 0.2, up));
+        c = mix(vec3(0.145, 0.031, 0.005), c, smoothstep(-0.05, 0.03, d.y));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   })));
-  // The mountains: a closed wall with a rough top, in two rows.
-  for (const [R, high, tone, seed] of [[1250, 210, '#5a2c14', 3], [900, 120, '#2e1810', 9]] as const) {
-    const n = 220;
-    const pos: number[] = [];
-    const col: number[] = [];
-    const [low, top] = [new THREE.Color('#8a4218'), new THREE.Color(tone)];
-    const at = (i: number): [number, number, number] => {
-      const a = ((i % n) / n) * Math.PI * 2;
-      const [x, z] = [Math.cos(a), Math.sin(a)];
-      const peak = Math.abs(noise(x * 9 + seed, z * 9)) * 0.55 + Math.abs(noise(x * 26, z * 26 + seed)) * 0.28 + Math.abs(noise(x * 70, z * 70)) * 0.17;
-      return [x * R, high * (0.35 + peak * 1.35), z * R];
-    };
-    for (let i = 0; i < n; i++) {
-      const [a, b] = [at(i), at(i + 1)];
-      pos.push(a[0], -60, a[2], ...a, b[0], -60, b[2], b[0], -60, b[2], ...a, ...b);
-      for (const c of [low, top, low, low, top, top]) col.push(c.r, c.g, c.b);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false })));
+  // The mountains: a wall all around, which the shader cuts off along a jagged line and paints as columns of rock.
+  for (const [R, high, dark, seed] of [[1300, 330, 0.35, 0.13], [980, 210, 1, 0.57]] as const) {
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, high + 260, 48, 1, true).translate(0, (high - 260) / 2, 0), new THREE.ShaderMaterial({
+      side: THREE.BackSide, uniforms: { uTile: { value: noiseTile() } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */ `varying vec3 vP; uniform sampler2D uTile;
+        void main(){
+          // The noise repeats a whole number of times around, so there is no seam.
+          float a = atan(vP.z, vP.x) / 6.2831853;
+          vec2 q = vec2(a, ${seed.toFixed(2)});
+          float peak = textureLod(uTile, q * vec2(2.0, 1.0), 0.0).r * 0.62 + textureLod(uTile, q * vec2(7.0, 1.0) + 0.2, 0.0).r * 0.25 + textureLod(uTile, q * vec2(29.0, 1.0) + 0.4, 0.0).r * 0.13;
+          float step1 = floor(a * 420.0 + textureLod(uTile, vec2(a * 9.0, 0.3), 0.0).r * 6.0);
+          peak += (fract(sin(mod(step1, 420.0) * 12.99) * 437.5) - 0.5) * 0.045;
+          float top = ${high.toFixed(1)} * clamp((peak - 0.22) * 1.7, 0.12, 1.0);
+          if (vP.y > top) discard;
+          vec2 w = vec2(a * 30.0, vP.y * 0.0022);
+          float n = textureLod(uTile, w + textureLod(uTile, w * 0.6, 0.0).r * 0.1, 1.0).r * 0.6 + textureLod(uTile, w * vec2(3.0, 2.0), 1.0).r * 0.4;
+          vec3 rock = mix(vec3(0.006, 0.004, 0.003), vec3(0.060, 0.026, 0.013), smoothstep(0.32, 0.68, n));
+          float mist = mix(0.62, 0.10, ${dark.toFixed(2)}) + 0.75 * smoothstep(${(high * 0.42).toFixed(1)}, -30.0, vP.y + (n - 0.5) * 60.0);
+          gl_FragColor = vec4(mix(rock, vec3(0.145, 0.031, 0.005) * 1.15, clamp(mist, 0.0, 1.0)), 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }));
+    g.add(wall);
   }
   return g;
 }
@@ -296,7 +301,7 @@ export function hellAir(track: Track, phone: boolean): THREE.Group {
   const group = new THREE.Group();
   const r = rng(77);
   const uniforms = { uT: clock, uTile: { value: noiseTile() } };
-  const spouts = onLava(track, phone ? 12 : 22, 16, 5).map((p) => ({ ...p, y: p.y - 0.4, size: 11 + r() * 15 }));
+  const spouts = onLava(track, phone ? 12 : 22, 16, 5).map((p) => ({ ...p, y: p.y - 0.4, size: 15 + r() * 20 }));
   const fire = new THREE.Mesh(upright(spouts, r), new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: UPRIGHT(0.85),
     fragmentShader: /* glsl */ `varying vec2 vU; varying float vS, vFar; uniform float uT; uniform sampler2D uTile;

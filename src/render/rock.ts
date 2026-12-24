@@ -142,7 +142,7 @@ vec3 basalt(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   vec2 c = mix(tall, flat1, step(0.5, top));
   float joint = 1.0 - smoothstep(0.01, 0.13, c.x);
   float grain = fb(wall * 0.9);
-  vec3 col = mix(vec3(0.13,0.105,0.10), vec3(0.31,0.255,0.23), c.y * 0.55 + grain * 0.45);
+  vec3 col = mix(vec3(0.10,0.085,0.085), vec3(0.27,0.225,0.21), c.y * 0.55 + grain * 0.45);
   col *= 1.0 - joint * 0.62;
   hgt = -joint * 0.35 + c.y * 0.5 + smoothstep(0.0, 0.4, c.x) * 0.22 + grain * 0.3;
   return rockFace(col, w, n, far, bend);
