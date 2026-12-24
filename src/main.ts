@@ -22,6 +22,7 @@ import { Probes } from './render/probes';
 import { HAZE, SUN_DIR } from './render/rock';
 import { buildStage, type Stage } from './render/stage';
 import { quality } from './render/surface';
+import { Nameplate } from './nameplate';
 import { Settings } from './settings';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, type MapId } from './sim/maps';
@@ -34,8 +35,12 @@ const NAMES = [
   'You', 'Dusty', 'Marge', 'Skids', 'Big Al', 'Pickles', 'Roxy', 'Wobble', 'Tank', 'Biscuit', 'Turbo Tina', 'Mudge', 'Clutch', 'Nacho', 'Sprocket',
   'Granny', 'Bonk', 'Rusty', 'Pepper', 'Spud',
 ];
-/** People and bots share these names. Only you are called You. */
-const nameOf = (id: number): string => (id === mine ? 'You' : id === 0 ? 'Ziggy' : NAMES[id]);
+const plate = new Nameplate();
+/** The names that the people on this grid gave themselves. */
+let called: string[] = [];
+/** Bots share the other names with people who have not given one. Only you are called You then. */
+const nameOf = (id: number): string =>
+  (id === mine ? plate.name || 'You' : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || (id === 0 ? 'Ziggy' : NAMES[id]);
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const input = new Input($('#pad'));
 const phone = input.touch;
@@ -209,6 +214,10 @@ menu.onKind = (kind) => {
   localStorage.setItem('kind', kind);
   link?.pick(kind);
 };
+plate.onName = (name) => {
+  link?.call(name);
+  menu.rename();
+};
 menu.onMap = (id) => {
   localStorage.setItem('map', id);
   // Building a map keeps the page busy for a while, so first show that something is happening.
@@ -249,7 +258,7 @@ menu.onTick = (left) => {
 
 const say = (text: string): void => document.querySelectorAll('.note').forEach((n) => (n.textContent = text));
 
-const padMenu = new PadMenu(input.pad, menu, say, (code) => meet(code));
+const padMenu = new PadMenu(input.pad, menu, plate, say, (code) => meet(code));
 /** A phone turns its screen off when nobody touches it, so this keeps it on with a gamepad or with friends. */
 let awake: Promise<WakeLockSentinel | null> | null = null;
 function keepAwake(on: boolean): void {
@@ -304,7 +313,7 @@ function meet(code?: string): void {
   // The server may have to wake up first.
   say('Getting your game…');
   link?.leave();
-  link = new Link(menu.kind, stage.id);
+  link = new Link(menu.kind, stage.id, undefined, plate.name);
   link.onLost = () => say('Reconnecting…');
   link.onRoom = (l) => {
     say(l.racing && current === 'menu' ? 'They are racing. You are in the next one' : '');
@@ -325,11 +334,12 @@ function meet(code?: string): void {
     // Somebody has pressed Start, so everybody picks a vehicle now.
     menu.show('garage');
   };
-  link.onStart = (seed, kinds, you, map) => {
+  link.onStart = (seed, kinds, you, map, names) => {
     // After a lost connection the same race is still on the screen.
     if (!race || director || raceSeed !== seed) {
       useMap(map);
       startRace(kinds[you], { seed, kinds, you });
+      called = names;
     }
     link!.follow(race!, you);
   };
@@ -414,6 +424,8 @@ $('#turn').addEventListener('click', sideways);
 
 function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number }): void {
   sound.start();
+  called = [];
+  plate.close();
   // Only a tap may ask for the full screen.
   if (phone && navigator.userActivation?.isActive !== false) sideways();
   clear();

@@ -101,7 +101,7 @@ export class Door {
           if (code && !found && !(typeof ask.token === 'string' && CODE.test(code))) return no('gone');
           found ??= this.open(isMap(ask.map) ? ask.map : 'canyon', from, code) ?? undefined;
           if (!found) return no('full');
-          const mine = found.join(send, ask.kind, ask.token, () => randomBytes(12).toString('hex'));
+          const mine = found.join(send, ask.kind, ask.token, () => randomBytes(12).toString('hex'), ask.name);
           if (!mine) return no('full');
           [room, token] = [found, mine];
         } else if (room) {

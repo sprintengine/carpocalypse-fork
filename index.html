@@ -85,6 +85,15 @@
         <button id="close" class="go">Done</button>
       </div>
     </section>
+    <button id="call" aria-haspopup="dialog"></button>
+    <section id="badge" role="dialog" aria-label="Your name">
+      <form>
+        <label for="name">Your name</label>
+        <input id="name" placeholder="Optional" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" spellcheck="false" />
+        <p>Up and down change the letter. Right adds one.</p>
+        <button class="go">Done</button>
+      </form>
+    </section>
     <button id="mute" aria-label="Sound">♪</button>
     <script type="module" src="/src/main.ts"></script>
   </body>
