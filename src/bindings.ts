@@ -42,12 +42,12 @@ export function bindingsFrom(kept: string | null): Bindings {
   }
   const mend = <T>(set: unknown, usual: Of<T>, spare: T[], good: (v: unknown) => boolean): Of<T> => {
     const from = (set ?? {}) as Partial<Of<T>>;
-    // An older version of the game may not have known every action. The usual key of a new one may have another job by now.
-    const full = Object.fromEntries(ACTIONS.map((a) => [a, from[a] ?? [usual[a], ...spare].find((k) => !Object.values(from).includes(k)) ?? usual[a]])) as Of<T>;
+    // An older version of the game may not have known every action. The usual key for a bomb may have another job by now.
+    const full = Object.fromEntries(ACTIONS.map((a) => [a, from[a] ?? (a === 'bomb' ? spare.find((k) => !Object.values(from).includes(k)) : undefined) ?? usual[a]])) as Of<T>;
     const values = Object.values(full);
     return values.every(good) && new Set(values).size === values.length ? full : { ...usual };
   };
-  return { keys: mend(all?.keys, USUAL.keys, ['KeyQ', 'KeyF', 'KeyX', 'KeyE'], isKey), pad: mend(all?.pad, USUAL.pad, [BUTTON.X, BUTTON.LB], isButton) };
+  return { keys: mend(all?.keys, USUAL.keys, ['KeyE', 'KeyQ', 'KeyF', 'KeyX'], isKey), pad: mend(all?.pad, USUAL.pad, [BUTTON.LB, BUTTON.X], isButton) };
 }
 
 const SIGNS: Record<string, string> = {

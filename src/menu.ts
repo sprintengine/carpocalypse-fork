@@ -185,11 +185,12 @@ export class Menu {
     this.group.visible = true;
     const { spot } = this;
     model.rotation.y = Math.atan2(spot.tx, spot.tz) + 0.8;
-    const ball = new THREE.Box3().setFromObject(model).getBoundingSphere(new THREE.Sphere());
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
     // The middle of the part goes where the camera looks.
-    model.position.set(spot.x, spot.y + 1, spot.z).sub(ball.center);
+    model.position.set(spot.x, spot.y + 1, spot.z).sub(box.getCenter(new THREE.Vector3()));
     this.group.add(model);
-    this.aim(ball.radius * 3.4, 0);
+    this.aim(Math.max(size.y * 1.9, Math.hypot(size.x, size.z) * 1.35), 0);
     b.style.backgroundImage = `url(${take()})`;
     this.group.remove(model);
     free(model);
