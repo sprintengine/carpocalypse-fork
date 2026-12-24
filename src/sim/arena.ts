@@ -43,9 +43,12 @@ export const TIDE = { every: 26, warn: 3.5, lasts: 7 };
 /** The round of the vents: they hiss for `warn` before they blow for `lasts`. */
 export const VENT = { every: 9, warn: 1.4, lasts: 0.5 };
 
-/** Where the lava of the `flood` paths is in its round: 0 while the path is free, 1 while it glows, and 2 while it is covered. */
-export function tideAt(time: number): 0 | 1 | 2 {
-  const t = ((time % TIDE.every) + TIDE.every) % TIDE.every;
+/**
+ * Where the lava of the `flood` paths is in its round: 0 while the path is free, 1 while it glows, and 2 while it is covered.
+ * `late` is how many seconds after the others a place has its turn.
+ */
+export function tideAt(time: number, late = 0): 0 | 1 | 2 {
+  const t = (((time - late) % TIDE.every) + TIDE.every) % TIDE.every;
   return t > TIDE.every - TIDE.lasts ? 2 : t > TIDE.every - TIDE.lasts - TIDE.warn ? 1 : 0;
 }
 

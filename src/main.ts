@@ -606,6 +606,7 @@ let lavaIn = 0;
 /** How near the camera is to lava, from 0 far away to 1 right above it. It looks around itself a few times a second. */
 function lavaNear(dt: number): number {
   const { track } = stage;
+  if (track.map.arena?.look === 'ice') return 0;
   if (!track.map.lava || (lavaIn -= dt) > 0) return track.map.lava ? lavaHeard : 0;
   lavaIn = 0.15;
   let least = Infinity;
@@ -620,6 +621,8 @@ function lavaNear(dt: number): number {
 }
 
 function handle(e: RaceEvent): void {
+  // What lies in the crevasses of an arena in the snow is water.
+  if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return handle({ ...e, type: 'splash' });
   const { fx, shade, scenery, props } = stage;
   const me = !director && e.type !== 'fence' && e.id === mine;
   if (e.type === 'impact') {

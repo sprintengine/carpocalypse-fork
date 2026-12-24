@@ -62,6 +62,10 @@ const glacier = (x: number, z: number): number => min(abs(z) - 121, LONG + 4 * s
 /** How high the bottom of a chute is. The upper end of the north one is in the west. */
 const slide = (x: number, side: number): number => GROUND + DROP * max(0, min(1, (side * x + LONG) / (LONG * 2)));
 
+/** For the look of a place: whether it is on the lake, inside a glacier, and how far it is from the middle of a chute. */
+export const frostAt = (x: number, z: number): [lake: number, glacier: number, off: number, none: number] =>
+  [smoothstep(-1.5, 1.5, lake(x, z)), smoothstep(-3, 3, glacier(x, z)), max(-20, min(20, z - bend(x, sign(z)))), 0];
+
 function land(x: number, z: number): number {
   const side = sign(z) || 1;
   const base = both((p, q) => hypot(p + BASE, q), x, z);
