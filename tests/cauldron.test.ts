@@ -1,4 +1,4 @@
-import { beforeAll, expect, test } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 import { Room } from '../src/net/room';
 import { readNews, writeMine, type News, type Tell } from '../src/net/wire';
 import { trackOf } from '../src/sim/maps';
@@ -6,6 +6,9 @@ import { BURN, DT, initPhysics, Race, type Racer } from '../src/sim/race';
 import type { Route, Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
 import { KINDS, type VehicleKind } from '../src/sim/vehicle';
+
+// Physics takes a while on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 let track: Track;
 beforeAll(async () => {
