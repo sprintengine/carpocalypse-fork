@@ -8,12 +8,24 @@ export class Bots {
 
   pickBranches(r: Racer): void {
     const heavy = r.vehicle.kind === 'truck' ? 0.3 : 0.55;
+    const { net } = this.race.track;
+    if (net) {
+      // For every place, the number of the road to take from there.
+      r.branchPick = Object.keys(net.places).map((name) => {
+        const out = net.ways.filter((w) => w.from === name);
+        const like = out.map((w) => (w.pull ?? 1) * (w.mark === 'cut' && r.vehicle.kind === 'truck' ? 0.6 : 1));
+        let pick = this.rand() * like.reduce((a, b) => a + b, 0);
+        return Math.max(0, like.findIndex((l) => (pick -= l) < 0));
+      });
+      return;
+    }
     r.branchPick = this.race.track.branches.map(() => (this.rand() < heavy ? 1 : 0));
   }
 
   /** The point on the road that a bot aims for. */
   private aim(r: Racer, s: number): Sample {
     const { track } = this.race;
+    if (track.net) return track.ahead(r.route, r.s, s - r.s, r.branchPick);
     const w = ((s % track.length) + track.length) % track.length;
     for (let i = 0; i < track.branches.length; i++) {
       const b = track.branches[i];
@@ -47,7 +59,8 @@ export class Bots {
     const lap = Math.floor(r.progress / this.race.track.length);
     this.race.boosts.forEach((b, i) => {
       const gap = b.s - r.s;
-      if (gap > -4 && gap < 60 && this.aim(r, b.s) === this.race.track.sampleAt(b.route, b.s) && (r.id * 7 + i * 3 + lap * 5) % 11 < 4) line = b.lane;
+      const mine = this.race.track.net ? b.route === r.route : gap > -4 && gap < 60 && this.aim(r, b.s) === this.race.track.sampleAt(b.route, b.s);
+      if (gap > -4 && gap < 60 && mine && (r.id * 7 + i * 3 + lap * 5) % 11 < 4) line = b.lane;
     });
     const lane = clamp(line + push, -target.half + 2.2, target.half - 2.2);
     const tx = target.x - target.tz * lane - pos.x;

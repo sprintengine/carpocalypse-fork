@@ -1,3 +1,4 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
 import type { MapData, Net, Way } from './maps/map';
 import { clamp, lerp, noise, smoothstep } from './noise';
 import type { Route, Sample, World } from './track';
@@ -188,4 +189,22 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
     }
   }
   return e1;
+}
+
+/** A bridge is a row of solid planks that share their ends, with a low rail on both sides. */
+export function addDeckColliders(R: typeof RAPIER, world: RAPIER.World, decks: Deck[], groups: number): void {
+  for (const { samples } of decks) {
+    for (let i = 1; i < samples.length; i++) {
+      // From `a` to `b` across the road, and from `low` to `high` above it.
+      const slab = (a: number, b: number, low: number, high: number): void => {
+        const pts = [samples[i - 1], samples[i]].flatMap((p) => [a, b].flatMap((side) => [low, high].flatMap((up) => [p.x - p.tz * side, p.y + up, p.z + p.tx * side])));
+        const hull = R.ColliderDesc.convexHull(new Float32Array(pts));
+        if (hull) world.createCollider(hull.setFriction(0.5).setCollisionGroups(groups));
+      };
+      const w = samples[i].half + 0.6;
+      slab(-w, w, -0.9, 0);
+      slab(-w, -w + 0.4, 0, 0.9);
+      slab(w - 0.4, w, 0, 0.9);
+    }
+  }
 }

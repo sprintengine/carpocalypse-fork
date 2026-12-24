@@ -3,6 +3,7 @@ import { lerp, rng } from './noise';
 import { Bots } from './bots';
 import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
+import { addDeckColliders } from './course';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
 import { Ragdoll } from './ragdoll';
 import { Track, WATER_Y, type Route, type Sample } from './track';
@@ -105,12 +106,13 @@ export class Race {
         .setCollisionGroups(G_WORLD),
     );
     for (const [x, z, hx, hz] of [[2 - halfX, 0, 1, halfZ], [halfX - 2, 0, 1, halfZ], [0, 2 - halfZ, halfX, 1], [0, halfZ - 2, halfX, 1]]) {
-      this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, 200, hz).setTranslation(x, 0, z).setCollisionGroups(G_WORLD));
+      this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, track.net ? 900 : 200, hz).setTranslation(x, 0, z).setCollisionGroups(G_WORLD));
     }
     this.props = buildProps(track);
     this.boosts = buildBoosts(track);
     addPropColliders(RAPIER, this.world, track, this.props, G_WORLD);
     addLandmarkColliders(RAPIER, this.world, track, G_WORLD);
+    addDeckColliders(RAPIER, this.world, track.decks, G_WORLD);
     addCliffColliders(RAPIER, this.world, buildCliffs(track), G_WORLD);
     this.fences = this.props.flatMap((p, i) => (shapeOf(track, p.kind).solid === 'breaks' ? [i] : []));
 
@@ -140,7 +142,7 @@ export class Race {
   private roadPoint(p: Sample, lane: number, lift: number): V3 {
     const x = p.x - p.tz * lane;
     const z = p.z + p.tx * lane;
-    return v3(x, this.track.heightAt(x, z) + lift, z);
+    return v3(x, this.track.roadY(p, x, z) + lift, z);
   }
 
   private throwRider(r: Racer): void {
@@ -160,9 +162,13 @@ export class Race {
     const { track } = this;
     let route = r.route;
     let s = r.s - 6;
-    if (route !== track.main && s <= route.s0) route = track.main;
-    let p = track.sampleAt(route, s);
-    if (!p.solid) {
+    if (!track.net && route !== track.main && s <= route.s0) route = track.main;
+    let p = track.net ? track.ahead(route, r.s, -6, r.branchPick) : track.sampleAt(route, s);
+    if (!p.solid && track.net) {
+      let d = 0;
+      while (!p.solid) p = track.ahead(route, r.s, (d += 2), r.branchPick);
+      p = track.ahead(route, r.s, d + 14, r.branchPick);
+    } else if (!p.solid) {
       // They fell into a jump, so put them down safely on the far side of it.
       while (!p.solid) p = track.sampleAt(route, (s += 2));
       p = track.sampleAt(route, s + 14);
@@ -240,6 +246,10 @@ export class Race {
         r.controls.steer = 0;
       }
       if (r.finishedAt !== null && !r.remote) r.controls.throttle *= 0.55;
+      if (track.net && r.finishedAt !== null && !r.remote && r.s > track.length - 14 - r.place * 7) {
+        // The road ends behind the finish, so they stop there, one behind the other.
+        Object.assign(r.controls, { throttle: 0, brake: v.speed > 1.5 ? 1 : 0, handbrake: true });
+      }
       v.step(DT, go ? r.controls : { ...r.controls, handbrake: false });
       r.ragdoll?.step(DT);
     }
@@ -261,17 +271,17 @@ export class Race {
         v.nitroTop = 1 + (strip.top - 1) * (v.kind === 'bike' ? BOOST.bike : 1);
       }
 
-      const near = track.locate(pos.x, pos.y, pos.z, r.s);
+      const near = track.net ? track.locateOn(pos.x, pos.y, pos.z, r.s, r.route) : track.locate(pos.x, pos.y, pos.z, r.s);
       if (!r.ragdoll) {
         let ds = near.p.s - r.s;
-        if (ds > track.length / 2) ds -= track.length;
-        if (ds < -track.length / 2) ds += track.length;
+        if (!track.net && ds > track.length / 2) ds -= track.length;
+        if (!track.net && ds < -track.length / 2) ds += track.length;
         const lap = Math.floor(r.progress / track.length);
         r.progress += ds;
         r.s = near.p.s;
         r.route = near.route;
         if (Math.floor(r.progress / track.length) > lap) this.bots.pickBranches(r);
-        if (this.judge && r.finishedAt === null && r.progress >= this.laps * track.length) r.finishedAt = this.time;
+        if (this.judge && r.finishedAt === null && r.progress >= track.distance(this.laps)) r.finishedAt = this.time;
       }
       r.offTrack = near.dist - near.p.half;
 
@@ -284,12 +294,16 @@ export class Race {
         // A bot can also be stuck while it moves, by driving forwards and backwards in the same place.
         if (r.bot && !r.ragdoll && this.time - Math.max(0, r.farAt) > 9) r.trouble = 99;
         const upsideDown = v.up.y < 0.3 && len(v.body.linvel()) < 4;
-        const lost = r.offTrack > 26 || pos.y < near.p.y - 14;
+        // A one-way map has a drop beside most splits. Nobody drives out of it, so they are put back sooner.
+        const fallen = !!track.net && r.offTrack > -1 && pos.y < near.p.y - 5.5;
+        const lost = r.offTrack > 26 || fallen || pos.y < near.p.y - 14;
         // A person counts as stuck only beside the road, with a pedal down and nothing happening.
         const trying = r.controls.throttle > 0.3 || r.controls.brake > 0.3;
         const stuck = this.time > 2 && (r.bot ? Math.abs(v.speed) < 1.5 : r.offTrack > 1 && trying && len(v.body.linvel()) < 1);
         r.trouble = upsideDown || lost || stuck || r.trouble > 9 ? r.trouble + DT : r.bot && r.trouble > 1.1 && r.trouble < 2.3 ? r.trouble + DT : 0;
-        if (r.ragdoll ? r.ragdoll.age > (r.bot ? 3.5 : 3) : r.trouble > (r.bot ? 3.2 : 2.4)) this.reset(r);
+        // Whoever has stopped behind the finish may stay there.
+        if (track.net && r.finishedAt !== null) r.trouble = 0;
+        if (r.ragdoll ? r.ragdoll.age > (r.bot ? 3.5 : 3) : r.trouble > (fallen ? 1.3 : r.bot ? 3.2 : 2.4)) this.reset(r);
       }
       for (const i of this.fences) {
         const f = this.props[i];
