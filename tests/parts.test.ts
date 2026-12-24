@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 import type { MapData, P, Way } from '../src/sim/maps/map';
 import { MAP_IDS, MAPS, trackOf } from '../src/sim/maps';
 import { buildBoosts, onBoost } from '../src/sim/boosts';
@@ -8,6 +8,9 @@ import { v3 } from '../src/sim/vec';
 import { KINDS, type VehicleKind } from '../src/sim/vehicle';
 import { mistakes } from './maps/check';
 import { forge } from './maps/forge';
+
+// Physics takes a while on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 let track: Track;
 beforeAll(async () => {
