@@ -22,7 +22,7 @@ function light(colour: string): THREE.ShaderMaterial {
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     uniforms: { uColour: { value: new THREE.Color(colour) } },
     vertexShader: 'varying float vUp; void main() { vUp = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 uColour; varying float vUp; void main() { gl_FragColor = vec4(mix(uColour, vec3(1.0), 0.1), 0.42 * pow(1.0 - vUp, 1.6)); }',
+    fragmentShader: 'uniform vec3 uColour; varying float vUp; void main() { gl_FragColor = vec4(mix(uColour, vec3(1.0), 0.1), 0.42 * pow(max(1.0 - vUp, 0.0), 1.6)); }',
   });
 }
 
