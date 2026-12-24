@@ -13,14 +13,15 @@ export class Settings {
   private readonly panel = document.querySelector<HTMLElement>('#settings')!;
   private readonly gear = document.querySelector<HTMLElement>('#gear')!;
 
-  constructor(now: Level) {
+  /** `auto` is what the game picks by itself. */
+  constructor(auto: Level) {
     const list = this.panel.querySelector('.levels')!;
     const kept = chosen() ?? 'auto';
     for (const level of ['auto', ...LEVELS] as const) {
       const b = document.createElement('button');
       const [name, about] = TEXT[level];
       const small = document.createElement('small');
-      small.textContent = level === 'auto' ? `${about}: ${TEXT[now][0].toLowerCase()}` : about;
+      small.textContent = level === 'auto' ? `${about}: ${TEXT[auto][0].toLowerCase()}` : about;
       b.append(name, small);
       b.ariaPressed = String(level === kept);
       b.addEventListener('click', () => {
