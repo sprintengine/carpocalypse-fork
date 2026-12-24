@@ -739,7 +739,7 @@ function frame(now: number): void {
   const real = (now - last) / 1000;
   const dt = Math.min(0.1, real);
   last = now;
-  sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id]);
+  sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id], link && raceSeed);
   const landing = current === 'menu' && menu.screen === 'home';
   if (landing && still && drawn) return;
   drawn = landing;

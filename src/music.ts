@@ -21,7 +21,7 @@ export type Track = keyof typeof TRACKS;
 
 /**
  * What to race to on each map. The first race starts anywhere in the list. After that every race plays the next track, and
- * so does a race that outlasts one. Every map has to have a line here.
+ * so does a race that outlasts one. Races with friends pick theirs by chance. Every map has to have a line here.
  */
 export const RACES = {
   canyon: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs'],
@@ -70,15 +70,18 @@ export class Music {
     void this.load();
   }
 
-  /** Says where the player is, and what this map has to race to. Call it in every frame. */
-  play(scene: Scene, map: Track[]): void {
+  /**
+   * Says where the player is, and what this map has to race to. Call it in every frame. Friends have the same `seed` in a
+   * race, so they all hear the same song, which matters when they sit in one room.
+   */
+  play(scene: Scene, map: Track[], seed: number | null = null): void {
     if (scene === this.scene) {
       if (scene === 'race' && map.length > 1) this.follow(map);
       return;
     }
     this.scene = scene;
     this.next = null;
-    if (scene === 'race') this.wanted = this.raced = this.after(map);
+    if (scene === 'race') this.wanted = this.raced = seed === null ? this.after(map) : (map[seed % map.length] ?? null);
     else if (!this.wanted || !SCREENS[scene].includes(this.wanted)) this.wanted = SCREENS[scene][0] ?? null;
     void this.load();
   }
