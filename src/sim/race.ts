@@ -1,13 +1,15 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { lerp, rng } from './noise';
-import { addBlockColliders } from './arena';
+import { addBlockColliders, floodAt } from './arena';
 import { Bombs, TOLD } from './bombs';
 import { Bots } from './bots';
 import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
 import { addDeckColliders } from './course';
 import { ALL, Damage, wrecked } from './damage';
+import { Flags, PAINT, RULES, startOf, teamOf } from './flags';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
+import { Raiders } from './raiders';
 import { Ragdoll } from './ragdoll';
 import { BURST, Style, type Award, type Way } from './style';
 import { Track, WATER_Y, type Route, type Sample } from './track';
@@ -39,6 +41,12 @@ export type RaceEvent =
   | { type: 'drop' | 'blast'; id: number; at: V3 }
   /** Somebody drove boldly, and got some boost for it. */
   | { type: 'style'; id: number; way: Way }
+  /** A vent has thrown somebody into the air. */
+  | { type: 'vent'; id: number; at: V3 }
+  /** In capture the flag: a vehicle broke, and is back at its base. */
+  | { type: 'broke' | 'back'; id: number; at: V3 }
+  /** Something happened to the flag of `team`. `id` is who did it, or -1 when the flag went home by itself. */
+  | { type: 'flag'; what: 'taken' | 'dropped' | 'home' | 'scored'; team: 0 | 1; id: number; at: V3 }
   | { type: 'fence'; prop: number; vel: V3 };
 
 /** Where a vehicle is and what its driver is doing. This is what travels between computers. */
@@ -123,6 +131,9 @@ export class Race {
   readonly bombs: Bombs;
   /** How many of the racers are people. They come first, and bots fill the rest. */
   readonly people: number;
+  /** The rules of capture the flag, on a map for that. Nobody races there. */
+  readonly flags: Flags | null;
+  private readonly raiders: Raiders | null;
 
   constructor(
     readonly track: Track,
@@ -130,7 +141,8 @@ export class Race {
     people: VehicleKind[],
     seed = 1,
     readonly laps = LAPS,
-    count = RACERS,
+    /** On an arena there are as many people as fit into two teams of the same size. */
+    count = track.map.arena ? Math.max(RULES.size * 2, people.length + (people.length % 2)) : RACERS,
   ) {
     this.people = people.length;
     this.rand = rng(seed);
@@ -161,20 +173,27 @@ export class Race {
     for (let id = 0; id < count; id++) {
       const person = id < people.length;
       const slot = person ? slots.splice(Math.min(mid - id, slots.length - 1), 1)[0] : slots.shift()!;
-      const kind = person ? people[id] : KINDS[Math.floor(this.rand() * 4)];
+      const { arena } = track.map;
+      const any = KINDS[Math.floor(this.rand() * 4)];
+      // Two bots in the same place of the two teams have the same vehicle, so that neither team is heavier.
+      const kind = person ? people[id] : arena && id % 2 && id > people.length ? this.racers[id - 1].vehicle.kind : any;
       const row = Math.floor(slot / 4);
       const lane = ((slot % 4) - 1.5) * 4;
       const s = (track.startS - 5 - row * 7.5 + track.length) % track.length;
       const p = track.sampleAt(track.main, s);
-      const at = this.roadPoint(p, lane, 1.1);
-      const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, Math.atan2(p.tx, p.tz));
+      const spot = arena && startOf(arena, teamOf(id), id >> 1);
+      const at = spot ? v3(spot.x, track.heightAt(spot.x, spot.z) + 1.1, spot.z) : this.roadPoint(p, lane, 1.1);
+      const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, spot ? spot.yaw : Math.atan2(p.tx, p.tz));
+      if (arena) vehicle.lavaAt = (x, z) => this.lavaAt(x, z);
       this.racers.push({
-        id, bot: !person, remote: false, behind: null, colour: person || people.length > 9 ? id : people.length + ((id - people.length) % (10 - people.length)), vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
+        id, bot: !person, remote: false, behind: null, colour: arena ? PAINT[teamOf(id)] : person || people.length > 9 ? id : people.length + ((id - people.length) % (10 - people.length)), vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
         wet: false, burn: 0, trouble: 0, wait: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
+    this.flags = track.map.arena ? new Flags(this) : null;
+    this.raiders = this.flags && new Raiders(this, this.flags, this.rand);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
     this.style = new Style(this);
     this.bombs = new Bombs(this, this.damage, this.style);
@@ -183,6 +202,12 @@ export class Race {
   /** Who did what best in this race, so far. */
   get awards(): Award[] {
     return this.style.awards(this.people);
+  }
+
+  /** How high the lava is here at this moment. Some paths are covered by it now and then. */
+  lavaAt(x: number, z: number): number {
+    const { arena } = this.track.map;
+    return Math.max(this.track.lavaAt(x, z), arena ? floodAt(arena, x, z, this.time) : -Infinity);
   }
 
   /** The road that a bot takes next. */
@@ -218,8 +243,21 @@ export class Race {
     this.fell(r, 'thrown', { type: 'thrown', id: r.id });
   }
 
+  /** Puts somebody down in one piece, somewhere on an arena. */
+  put(r: Racer, at: V3, yaw: number): void {
+    r.ragdoll?.remove();
+    r.ragdoll = null;
+    r.behind = null;
+    r.burn = 0;
+    this.style.moved(r);
+    r.vehicle.place(at, yaw, 0);
+    this.raiders?.moved(r);
+    this.events.push({ type: 'reset', id: r.id });
+  }
+
   /** Puts a racer back on the road just behind where they left it, where they have to wait. */
   reset(r: Racer): void {
+    if (this.flags) return this.flags.upright(r);
     if (r.wait) return;
     // Whoever has lain in a wreck until the end has waited already. Pressing the button early does not get round it.
     const { kind } = r.vehicle;
@@ -313,7 +351,7 @@ export class Race {
     const was = v.lit;
     if (r.remote) v.lit = !!r.controls.boost;
     else {
-      v.lit = !!r.controls.boost && r.fuel > (was ? 0 : BURST.least) && v.crewed && !r.burn && r.finishedAt === null && this.time >= 0
+      v.lit = !!r.controls.boost && r.fuel > (was ? 0 : BURST.least) && v.crewed && !r.burn && r.finishedAt === null && this.time >= 0 && !this.flags?.carried(r)
         && v.airTime < 0.2 && v.speed > 0;
       if (v.lit) r.fuel = Math.max(0, r.fuel - DT / v.spec.boost.seconds);
     }
@@ -322,16 +360,56 @@ export class Race {
     r.litAt = this.time;
   }
 
+  /** Finds out how far somebody has come along the road, and puts them back on it when they are lost or stuck. */
+  private follows(r: Racer, go: boolean): void {
+    const { track } = this;
+    const v = r.vehicle;
+    const { pos } = v;
+    const near = track.net ? track.locateOn(pos.x, pos.y, pos.z, r.s, r.route, this.wants(r)) : track.locate(pos.x, pos.y, pos.z, r.s);
+    if (!r.ragdoll && !r.burn) {
+      const ds = track.apart(r.s, near.p.s);
+      const lap = Math.floor(r.progress / track.length);
+      r.progress += ds;
+      r.s = near.p.s;
+      r.route = near.route;
+      if (Math.floor(r.progress / track.length) > lap) this.bots.pickBranches(r);
+      if (this.judge && r.finishedAt === null && r.progress >= track.distance(this.laps)) r.finishedAt = this.time;
+    }
+    r.offTrack = near.dist - near.p.half;
+
+    if (r.progress > r.far + 1) {
+      r.far = r.progress;
+      r.farAt = this.time;
+    }
+
+    if (go && !r.remote) {
+      // A bot can also be stuck while it moves, by driving forwards and backwards in the same place.
+      if (r.bot && !r.ragdoll && this.time - Math.max(0, r.farAt) > 9) r.trouble = 99;
+      const upsideDown = v.up.y < 0.3 && len(v.body.linvel()) < 4;
+      // A map with ways has a drop beside most splits. Nobody drives out of it, so they are put back sooner.
+      const fallen = !!track.net && r.offTrack > -1 && pos.y < near.p.y - 5.5;
+      const lost = r.offTrack > 26 || fallen || pos.y < near.p.y - 14;
+      // A person counts as stuck only beside the road, with a pedal down and nothing happening.
+      const trying = r.controls.throttle > 0.3 || r.controls.brake > 0.3;
+      const stuck = this.time > 2 && (r.bot ? Math.abs(v.speed) < 1.5 : r.offTrack > 1 && trying && len(v.body.linvel()) < 1);
+      r.trouble = upsideDown || lost || stuck || r.trouble > 9 ? r.trouble + DT : r.bot && r.trouble > 1.1 && r.trouble < 2.3 ? r.trouble + DT : 0;
+      // Whoever has stopped behind the finish may stay there, and the lava has a time of its own.
+      if ((!track.round && r.finishedAt !== null) || r.burn || r.wait) r.trouble = 0;
+      if (r.burn > BURN) this.reset(r);
+      else if (r.ragdoll ? r.ragdoll.age > wrecked(v.kind) : r.trouble > (fallen ? 1.3 : r.bot ? 3.2 : 2.4)) this.reset(r);
+    }
+  }
+
   step(): void {
     const { track } = this;
     this.time += DT;
     const go = this.time >= 0;
-    this.bots.help();
+    if (!this.flags) this.bots.help();
     for (const r of this.racers) {
       const v = r.vehicle;
       if (r.remote) this.catchUp(r);
-      else if (r.bot || r.finishedAt !== null) this.bots.drive(r);
-      if (!go) {
+      else if (r.bot || r.finishedAt !== null) (this.raiders ?? this.bots).drive(r);
+      if (!go || this.flags?.out(r)) {
         r.controls.throttle = 0;
         r.controls.brake = 0;
         r.controls.steer = 0;
@@ -345,7 +423,7 @@ export class Race {
         r.farAt = this.time;
       }
       if (r.finishedAt !== null && !r.remote) r.controls.throttle *= 0.55;
-      if (!track.round && r.finishedAt !== null && !r.remote && r.s > track.length - 14 - r.place * 7) {
+      if (!this.flags && !track.round && r.finishedAt !== null && !r.remote && r.s > track.length - 14 - r.place * 7) {
         // The road ends behind the finish, so they stop there, one behind the other.
         Object.assign(r.controls, { throttle: 0, brake: v.speed > 1.5 ? 1 : 0, handbrake: true });
       }
@@ -360,12 +438,13 @@ export class Race {
       const v = r.vehicle;
       const pos = v.pos;
       if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact, landing: v.cleanLanding });
-      if (!r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 22 : 15) || (v.up.y < 0 && (v.grounded || v.impact > 1)))) this.throwRider(r);
+      if (!this.flags && !r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 22 : 15) || (v.up.y < 0 && (v.grounded || v.impact > 1)))) this.throwRider(r);
       this.damage.step(r);
       r.best = Math.max(r.best * 0.96, len(v.body.linvel()));
       // Whoever has touched lava stays in it until they are put back, also when they slide out on the other side.
-      if (v.inLava && !r.burn) this.fell(r, 'lava', { type: 'lava', id: r.id, at: v3(pos.x, track.lavaAt(pos.x, pos.z), pos.z), force: r.best });
-      r.burn = v.inLava || (r.burn && !r.remote) ? r.burn + DT : 0;
+      if (v.inLava && !r.burn) this.fell(r, 'lava', { type: 'lava', id: r.id, at: v3(pos.x, this.lavaAt(pos.x, pos.z), pos.z), force: r.best });
+      // In capture the flag, whoever has the last word on that says when it is over.
+      r.burn = v.inLava || (r.burn && !r.remote && (!this.flags || this.flags.out(r))) ? r.burn + DT : 0;
       if (v.inWater && !r.wet) this.events.push({ type: 'splash', id: r.id, at: v3(pos.x, WATER_Y, pos.z), force: r.best });
       r.wet = v.inWater;
       const strip = v.crewed && v.grounded ? this.boosts.find((b) => onBoost(b, pos.x, pos.y, pos.z, v.fwd.x, v.fwd.z)) : undefined;
@@ -376,39 +455,7 @@ export class Race {
         v.nitroTop = 1 + (strip.top - 1) * (v.kind === 'bike' ? BOOST.bike : 1);
       }
 
-      const near = track.net ? track.locateOn(pos.x, pos.y, pos.z, r.s, r.route, this.wants(r)) : track.locate(pos.x, pos.y, pos.z, r.s);
-      if (!r.ragdoll && !r.burn) {
-        const ds = track.apart(r.s, near.p.s);
-        const lap = Math.floor(r.progress / track.length);
-        r.progress += ds;
-        r.s = near.p.s;
-        r.route = near.route;
-        if (Math.floor(r.progress / track.length) > lap) this.bots.pickBranches(r);
-        if (this.judge && r.finishedAt === null && r.progress >= track.distance(this.laps)) r.finishedAt = this.time;
-      }
-      r.offTrack = near.dist - near.p.half;
-
-      if (r.progress > r.far + 1) {
-        r.far = r.progress;
-        r.farAt = this.time;
-      }
-
-      if (go && !r.remote) {
-        // A bot can also be stuck while it moves, by driving forwards and backwards in the same place.
-        if (r.bot && !r.ragdoll && this.time - Math.max(0, r.farAt) > 9) r.trouble = 99;
-        const upsideDown = v.up.y < 0.3 && len(v.body.linvel()) < 4;
-        // A map with ways has a drop beside most splits. Nobody drives out of it, so they are put back sooner.
-        const fallen = !!track.net && r.offTrack > -1 && pos.y < near.p.y - 5.5;
-        const lost = r.offTrack > 26 || fallen || pos.y < near.p.y - 14;
-        // A person counts as stuck only beside the road, with a pedal down and nothing happening.
-        const trying = r.controls.throttle > 0.3 || r.controls.brake > 0.3;
-        const stuck = this.time > 2 && (r.bot ? Math.abs(v.speed) < 1.5 : r.offTrack > 1 && trying && len(v.body.linvel()) < 1);
-        r.trouble = upsideDown || lost || stuck || r.trouble > 9 ? r.trouble + DT : r.bot && r.trouble > 1.1 && r.trouble < 2.3 ? r.trouble + DT : 0;
-        // Whoever has stopped behind the finish may stay there, and the lava has a time of its own.
-        if ((!track.round && r.finishedAt !== null) || r.burn || r.wait) r.trouble = 0;
-        if (r.burn > BURN) this.reset(r);
-        else if (r.ragdoll ? r.ragdoll.age > wrecked(v.kind) : r.trouble > (fallen ? 1.3 : r.bot ? 3.2 : 2.4)) this.reset(r);
-      }
+      if (!this.flags) this.follows(r, go);
       for (const i of this.fences) {
         const f = this.props[i];
         if (Math.abs(f.x - pos.x) > 3 || Math.abs(f.z - pos.z) > 3 || this.broken.has(i)) continue;
@@ -430,7 +477,8 @@ export class Race {
     }
     this.style.step(DT);
     this.bombs.step(DT);
-    if (!this.judge) {
+    this.flags?.step(DT);
+    if (!this.judge || this.flags) {
       this.order.sort((a, b) => a.place - b.place);
       return;
     }
@@ -440,6 +488,11 @@ export class Race {
         : b.progress - a.progress,
     );
     this.order.forEach((r, i) => (r.place = i + 1));
+  }
+
+  /** How often the bots have used each crossing of an arena. */
+  get crossed(): readonly number[] {
+    return this.raiders?.used ?? [];
   }
 
   get standings(): readonly Racer[] {

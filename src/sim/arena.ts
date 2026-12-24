@@ -49,3 +49,6 @@ export function addBlockColliders(R: typeof RAPIER, world: RAPIER.World, blocks:
     world.createCollider(R.ColliderDesc.cuboid(...b.size).setTranslation(b.x, b.y, b.z).setRotation(rot).setFriction(0.4).setCollisionGroups(groups));
   }
 }
+
+/** How high the lava stands on a path that floods, or -Infinity where and when there is none. */
+export const floodAt = (a: Arena, x: number, z: number, time: number): number => (tideAt(time) === 2 && a.kind(x, z) === 'flood' ? a.flood : -Infinity);

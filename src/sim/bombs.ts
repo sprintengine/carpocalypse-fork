@@ -70,7 +70,7 @@ export class Bombs {
       if (!b.lies) this.fall(b, dt);
       const by = b.age > BOMB.safe ? racers.find((r) => this.touches(r, b)) : undefined;
       if (by || b.age > BOMB.fuse) this.blow(b, by);
-      else if (b.pos.y < this.race.track.lavaAt(b.pos.x, b.pos.z)) this.list.splice(this.list.indexOf(b), 1);
+      else if (b.pos.y < this.race.lavaAt(b.pos.x, b.pos.z)) this.list.splice(this.list.indexOf(b), 1);
     }
   }
 
@@ -97,11 +97,12 @@ export class Bombs {
     this.race.events.push({ type: 'blast', id: b.owner, at: b.pos });
     if (by && by.id !== b.owner) this.style.bombed(this.race.racers[b.owner]);
     for (const r of this.race.racers) {
-      if (r.remote || r.burn || r.wait) continue;
       const v = r.vehicle;
       const way = sub(v.pos, b.pos);
       const near = 1 - len(way) / BOMB.reach;
       if (near <= 0) continue;
+      this.race.flags?.bombed(r, r === by ? 1 : near, this.race.racers[b.owner]);
+      if (r.remote || r.burn || r.wait) continue;
       const flat = Math.hypot(way.x, way.z) || 1;
       // A bike flies further than a truck.
       const k = Math.min(1, near * 1.5) * clamp((1400 / v.spec.mass) ** 0.4, 0.75, 1.4);

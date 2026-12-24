@@ -115,6 +115,8 @@ export class Vehicle {
   inLava = false;
   mud = 0;
   sliding = 0;
+  /** How high the lava is at a place. The race changes it where the lava rises and falls. */
+  lavaAt: (x: number, z: number) => number = (x, z) => this.track.lavaAt(x, z);
   /** False once the driver has been thrown out. */
   crewed = true;
   /** The wheels that have come off, with one bit for each. */
@@ -229,7 +231,7 @@ export class Vehicle {
     this.speed = dot(vel, fwd);
     const bike = this.kind === 'bike';
     const floor = pos.y + s.wheelY - s.wheelR;
-    const lava = this.track.lavaAt(pos.x, pos.z);
+    const lava = this.lavaAt(pos.x, pos.z);
     this.inLava = floor < lava - 0.1 && this.track.heightAt(pos.x, pos.z) < lava;
     const ctl: Controls = this.crewed && !this.inLava ? c : { throttle: 0, brake: 0, steer: 0, handbrake: false };
 
