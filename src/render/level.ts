@@ -18,15 +18,17 @@ export interface Look {
   /** How many pictures of the land shiny things can mirror, and in how many steps they change into each other. */
   probes: number;
   steps: number;
-  /** Lacquer on the paint, a river that mirrors, and glow. */
+  /** Lacquer on the paint, a river that mirrors, glow, and shadows in corners. */
   rich: boolean;
+  /** Everything in film.ts, and more things on the land. */
+  grand: boolean;
 }
 
 export const LOOKS: Record<Level, Look> = {
-  low: { lean: true, ratio: 1, size: 128, sharp: 2, fine: false, shadow: 512, span: 30, probes: 2, steps: 6, rich: false },
-  medium: { lean: true, ratio: 1.6, size: 256, sharp: 4, fine: false, shadow: 1024, span: 42, probes: 6, steps: 12, rich: false },
-  high: { lean: false, ratio: 2, size: 512, sharp: 8, fine: true, shadow: 2048, span: 62, probes: 12, steps: 60, rich: true },
-  ultra: { lean: false, ratio: 2, size: 1024, sharp: 16, fine: true, shadow: 4096, span: 80, probes: 20, steps: 90, rich: true },
+  low: { lean: true, ratio: 1, size: 128, sharp: 2, fine: false, shadow: 512, span: 30, probes: 2, steps: 6, rich: false, grand: false },
+  medium: { lean: true, ratio: 1.6, size: 256, sharp: 4, fine: false, shadow: 1024, span: 42, probes: 6, steps: 12, rich: false, grand: false },
+  high: { lean: false, ratio: 2, size: 512, sharp: 8, fine: true, shadow: 2048, span: 62, probes: 12, steps: 60, rich: true, grand: false },
+  ultra: { lean: false, ratio: 2, size: 1024, sharp: 16, fine: true, shadow: 4096, span: 80, probes: 20, steps: 90, rich: true, grand: true },
 };
 
 const isLevel = (s: string | null): s is Level => LEVELS.includes(s as Level);

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { fbm, noise, rng } from '../sim/noise';
+import { noise, rng } from '../sim/noise';
 import { DOWN, TOP_Z } from '../sim/maps/snowpark';
 import { landmarks } from '../sim/props';
 import type { Sample, Track } from '../sim/track';
 import { Kit } from './kit';
 import { buildSky } from './land';
 import { rockGlsl, shadeWith, type Shade } from './rock';
-import { LAYER } from './surface';
+import { LAYER, wetness } from './surface';
 
 /** Snow, ice, slush, mud and grass. What lies where depends on how far down the mountain it is. */
 function groundMaterial(): THREE.MeshStandardMaterial {
@@ -78,6 +78,7 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         normal = normalize(normal + (viewMatrix * vec4(wn, 0.0)).xyz);
         normal = dent(-vViewPosition, normal, hgt, r * 0.4);
       `);
+    wetness(s, 'max(puddle, max(lake * 0.7, sheet * road * (1.0 - melt) * 0.5))');
     shadeWith(s);
   };
   return mat;
@@ -180,6 +181,7 @@ export function buildTiles(track: Track, shade: Shade, reach: number, look?: Til
   };
 }
 
+const WHITE = new THREE.Color('#dfeaf7');
 /** Blue sky with a ring of white mountains a long way off. It stays around the camera. */
 export function buildAlps(): THREE.Group {
   const g = buildSky(false);
@@ -189,23 +191,33 @@ export function buildAlps(): THREE.Group {
   for (let i = 0; i < 34; i++) {
     const a = (i / 34) * Math.PI * 2 + r() * 0.12;
     const d = 1080 + r() * 260;
-    const [w, h] = [150 + r() * 130, 170 + r() * 210];
-    const cone = new THREE.ConeGeometry(w, h, 22, 10, true).toNonIndexed();
+    const [w, h] = [230 + r() * 190, 170 + r() * 210];
+    const cone = new THREE.ConeGeometry(w, h, 56, 22, true);
     const p = cone.attributes.position;
-    const col = new Float32Array(p.count * 3);
     for (let k = 0; k < p.count; k++) {
       const [x, y, z] = [p.getX(k), p.getY(k), p.getZ(k)];
       const t = y / h + 0.5;
-      const rough = 1 + noise(x * 0.03 + i * 9, z * 0.03 + y * 0.02) * 0.34;
-      p.setXYZ(k, x * rough, y + fbm(x * 0.03 + i, z * 0.03) * 34 * (1 - t), z * rough);
-      c.set('#6d8fbd').lerp(new THREE.Color('#dbe8f6'), THREE.MathUtils.smoothstep(t + noise(x * 0.05, y * 0.05) * 0.2, 0.22, 0.42)).toArray(col, k * 3);
+      // Sharp ridges run down from the top, and get broken up by smaller ones.
+      const [ux, uz] = [x + i * 137, z - i * 71];
+      const ridge = 1 - Math.abs(noise(ux * 0.013, uz * 0.013)) * 1.5;
+      const small = 1 - Math.abs(noise(ux * 0.036 + y * 0.01, uz * 0.036)) * 1.6;
+      const rough = 0.72 + ridge * 0.42 + small * 0.13 + noise(ux * 0.1, uz * 0.1 + y * 0.05) * 0.06;
+      p.setXYZ(k, x * rough, y + (ridge * 26 + small * 14 - 20) * (1 - t) + Math.min(0, noise(ux * 0.05, uz * 0.05)) * 20 * t, z * rough);
     }
     cone.deleteAttribute('uv');
-    cone.setAttribute('color', new THREE.BufferAttribute(col, 3));
     cone.computeVertexNormals();
+    // Snow stays where it is not too steep, and bare rock shows on the rest.
+    const col = new Float32Array(p.count * 3);
+    const up = cone.attributes.normal;
+    for (let k = 0; k < p.count; k++) {
+      const [x, y, z] = [p.getX(k), p.getY(k), p.getZ(k)];
+      const snow = THREE.MathUtils.smoothstep(up.getY(k) + noise(x * 0.06 + i, z * 0.06 + y * 0.04) * 0.16, 0.36, 0.52);
+      c.set('#8ba0be').lerp(WHITE, snow).toArray(col, k * 3);
+    }
+    cone.setAttribute('color', new THREE.BufferAttribute(col, 3));
     parts.push(cone.translate(Math.cos(a) * d, h / 2 - 190, Math.sin(a) * d));
   }
-  g.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, fog: false })));
+  g.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false })));
   const valley = new THREE.Mesh(new THREE.CircleGeometry(1480, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#bcd2e4' }));
   valley.position.y = -420;
   g.add(valley);
@@ -216,13 +228,15 @@ const MARK = { none: '#ff7a12', red: '#ee2a22', black: '#1d1e24', park: '#ff7a12
 
 /** The colours of the bridges: the outside, the top of the rail, its inside, the road and the bottom. */
 export interface Planks { side: string; cap: string; rail: string; road: string; under: string; leg: string; post?: string }
+/** Another look for the bridges. The shader reads `aDeck`: how far right of the middle, the edge of the road, and two numbers from `kinds`. The edge is 0 off the road. */
+export interface DeckLook { mat: THREE.Material; kinds: (p: Sample) => [number, number] }
 const WOOD: Planks = { side: '#8a5630', cap: '#f1f6fc', rail: '#a5693c', road: '#d9e6f4', under: '#6d4124', leg: '#7d4d2a' };
 
 /**
  * The start and the finish, a coloured arch over every road that people can choose, and the bridges. The road on a bridge
  * can have a colour of its own at every sample.
  */
-export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => THREE.Color): THREE.Group {
+export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => THREE.Color, deck?: DeckLook): THREE.Group {
   const group = new THREE.Group();
   const { arch, gates } = landmarks(track);
   for (const g of [{ ...arch, mark: 'none' as const }, ...gates]) {
@@ -251,7 +265,7 @@ export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => T
     const line: [number, number, number, string][] = d.rails
       ? [[-1, 0, -0.9, outside], [-1, 0, 0.9, cap], [-1, 0.4, 0.9, rail], [-1, 0.4, 0, road], [1, 0.4, 0, rail], [1, 0.4, 0.9, cap], [1, 0, 0.9, outside], [1, 0, -0.9, under]]
       : [[-1, 0, -0.9, outside], [-1, 0, 0, road], [1, 0, 0, outside], [1, 0, -0.9, under]];
-    const [pos, col]: [number[], number[]] = [[], []];
+    const [pos, col, way]: number[][] = [[], [], []];
     for (let i = 1; i < d.samples.length; i++) {
       line.forEach(([side, inset, up, colour], j) => {
         const [side2, inset2, up2] = line[(j + 1) % line.length];
@@ -263,13 +277,19 @@ export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => T
         pos.push(...a, ...b, ...c, ...c, ...b, ...e);
         const tint = (colour === road && paint ? paint(d.samples[i]).clone() : new THREE.Color(colour)).multiplyScalar(i % 2 ? 1 : 0.94);
         for (let q = 0; q < 6; q++) col.push(tint.r, tint.g, tint.b);
+        if (!deck) return;
+        for (const [p, to, less] of [[d.samples[i - 1], side, inset], [d.samples[i], side, inset], [d.samples[i - 1], side2, inset2], [d.samples[i - 1], side2, inset2], [d.samples[i], side, inset], [d.samples[i], side2, inset2]] as const) {
+          const edge = p.half + 0.6 - less;
+          way.push(to * edge, colour === road ? edge : 0, ...deck.kinds(p));
+        }
       });
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
+    if (deck) geo.setAttribute('aDeck', new THREE.Float32BufferAttribute(way, 4));
+    const mesh = new THREE.Mesh(geo, deck?.mat ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
     const legs = new Kit();

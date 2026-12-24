@@ -4,15 +4,17 @@ import type { Sample, Track } from '../sim/track';
 import { lavaShape } from './plain';
 import { BASALT_GLSL, noiseTile, rockGlsl, rockMaterial, type Shade, shadeWith, withLight } from './rock';
 import { buildPiste, type TileLook } from './snow';
-import { LAYER } from './surface';
+import { LAYER, surfaces, wetness } from './surface';
 
 /** The look of a volcano: crusted lava, black basalt, a wet dark road and a sky full of amber smoke. */
 export const HELL = {
   haze: '#6b3110', fog: [60, 1100] as [number, number], sun: ['#ffcf9c', 2.7] as [string, number],
   /** The light from above is dim smoke, and the light from below is lava. */
-  above: '#a87c56', below: '#ff6a24', ambient: 0.75, shine: 0.42, bloom: 0.42, garage: 2.4,
+  above: '#a87c56', below: '#ff6a24', ambient: 0.75, shine: 0.42, bloom: 0.42, garage: 2.4, shafts: 0, heat: 1,
 };
 
+/** Adds light to the picture, and leaves alone what the ground wrote in the alpha for film.ts. */
+const GLOWING = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
 /** All moving parts of the look share one clock. */
 const clock = { value: 0 };
 
@@ -154,7 +156,7 @@ export function hellGround(track: Track): TileLook {
         float wob = (fb(p * 0.05) - 0.5) * 3.0, lines = 0.0;
         for (int i = 0; i < 3; i++) { float c = 1.2 + float(i) * 2.7; lines = max(lines, 1.0 - smoothstep(0.12, 0.34, abs(abs(vA + wob) - c))); }
         lines *= smoothstep(0.35, 0.6, fb(p * 0.09 + 9.0));
-        float wet = smoothstep(0.40, 0.62, fb(p * 0.10 + 3.0) + (n2 - 0.5) * 0.12 - (dGrit.x - 0.4) * 0.16);
+        float wet = smoothstep(0.34, 0.58, fb(p * 0.10 + 3.0) + (n2 - 0.5) * 0.12 - (dGrit.x - 0.4) * 0.16);
         vec3 slab = mix(vec3(0.105,0.100,0.104), vec3(0.185,0.174,0.176), big * 0.6 + n1 * 0.4) * (1.0 + dGrit.w * 0.45);
         slab *= 1.0 - lines * 0.55;
         slab *= 1.0 - wet * 0.42;
@@ -162,6 +164,8 @@ export function hellGround(track: Track): TileLook {
         vec3 dusty = mix(vec3(0.36,0.33,0.31), vec3(0.54,0.49,0.45), n1 * 0.5 + big * 0.5) * (1.0 + dAsh.w * 0.75) * (1.0 - lines * 0.18);
         vec3 plate = vec3(0.17,0.12,0.105) * (1.0 + dGrit.w * 0.9);
         vec3 black = mix(vec3(0.10,0.075,0.13), vec3(0.17,0.12,0.22), n1);
+        // Tyres and wind have cleared some of the ash, down to the dark stone.
+        ash *= (0.30 + 0.70 * smoothstep(0.36, 0.54, fb(p * 0.085 + 5.0) + (n2 - 0.5) * 0.14)) * (1.0 - lines * 0.55);
         vec3 way = mix(slab, dusty, ash);
         // Rolling ground is banded, so that people see the humps before they feel them.
         way = mix(way, slab * vec3(1.9, 1.35, 1.0), smoothstep(0.3, 0.7, vMask.x + (n1 - 0.5) * 0.6) * 0.8);
@@ -206,6 +210,7 @@ export function hellGround(track: Track): TileLook {
       `)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += fire;')
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= 1.0 + slick * (0.4 + wet * 2.4 + glass * 2.0);');
+    wetness(s, 'slick * max(0.32 + wet * 0.6, glass)');
     // The sun is a soft glow behind the smoke, so wet rock mirrors the sky and never the sun itself.
     s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.04;');
     shadeWith(s);
@@ -358,7 +363,7 @@ export function hellAir(track: Track, phone: boolean): THREE.Group {
   const uniforms = { uT: clock, uTile: { value: noiseTile() } };
   const spouts = onLava(track, phone ? 12 : 22, 16, 5).map((p) => ({ ...p, y: p.y - 0.4, size: 15 + r() * 20 }));
   const fire = new THREE.Mesh(upright(spouts, r), new THREE.ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: UPRIGHT(0.85),
+    uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...GLOWING, vertexShader: UPRIGHT(0.85),
     fragmentShader: /* glsl */ `varying vec2 vU; varying float vS, vFar; uniform float uT; uniform sampler2D uTile;
       void main(){
         float t = uT * (0.8 + vS * 0.4) + vS * 50.0;
@@ -406,7 +411,7 @@ export function hellAir(track: Track, phone: boolean): THREE.Group {
   sparks.setAttribute('position', new THREE.Float32BufferAttribute(Float32Array.from({ length: count * 3 }, () => r()), 3));
   sparks.setAttribute('aSeed', new THREE.Float32BufferAttribute(Float32Array.from({ length: count }, () => r()), 1));
   const ember = new THREE.Points(sparks, new THREE.ShaderMaterial({
-    uniforms: { ...uniforms, uTall: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { ...uniforms, uTall: { value: 1 } }, transparent: true, depthWrite: false, ...GLOWING,
     vertexShader: /* glsl */ `attribute float aSeed; uniform float uT, uTall; varying float vB;
       void main(){
         vec3 box = vec3(90.0, 44.0, 90.0);
@@ -537,9 +542,45 @@ export function columns(track: Track, shade: Shade, phone: boolean): THREE.Insta
   return mesh;
 }
 
-/** The arches and the bridges in scorched iron. */
+/** The arches and the bridges in scorched iron. The road goes on over a bridge, with the same edge lines and glowing cracks. */
 export function hellPiste(track: Track): THREE.Group {
-  return buildPiste(track, { side: '#3b2a24', cap: '#e0a030', rail: '#4a3630', road: '#5a504b', under: '#241a18', leg: '#2e2320', post: '#2c2220' });
+  const [crust, glass] = ['crust', 'glass'].map((name) => track.grounds.indexOf(name));
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uT = clock;
+    s.uniforms.uTile = { value: noiseTile() };
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 aDeck; varying vec4 vDeck; varying vec3 vW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDeck = aDeck; vW = position;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec4 vDeck; varying vec3 vW; uniform float uT;\n${rockGlsl()}${HEAT_GLSL}`)
+      .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        vec3 fire = vec3(0.0);
+        float slick = 0.0;
+        if (vDeck.y > 0.5) {
+          vec2 p = vW.xz;
+          float n1 = fb(p * 0.35), n2 = fb(p * 1.7);
+          float crust = smoothstep(0.38, 0.62, vDeck.z + (n1 - 0.5) * 0.7);
+          vec3 slab = mix(vec3(0.14, 0.13, 0.13), vec3(0.24, 0.22, 0.215), n1 * 0.6 + n2 * 0.4);
+          slab = mix(slab, vec3(0.17, 0.12, 0.105), crust);
+          slab = mix(slab, vec3(0.13, 0.09, 0.16), vDeck.w);
+          float inside = vDeck.y - abs(vDeck.x);
+          // People steer by this line, and nothing else stands between them and the lava.
+          float line = smoothstep(0.35, 0.5, inside) * (1.0 - smoothstep(1.05, 1.2, inside));
+          slab = mix(slab, vec3(0.86, 0.72, 0.52), line * (0.55 + 0.45 * smoothstep(0.3, 0.5, n2)));
+          diffuseColor.rgb = pow(slab, vec3(1.45));
+          vec2 q = p * 0.42 + (vec2(fb(p * 0.5), fb(p * 0.5 + 11.0)) - 0.5) * 1.6;
+          float split = (1.0 - smoothstep(0.015, 0.13, stones(q).x)) * (0.45 + 0.55 * smoothstep(0.35, 0.65, fb(p * 0.25 + uT * 0.05)));
+          fire = heat(split * 0.86) * step(0.02, split) * crust * (1.0 - line);
+          slick = vDeck.w;
+        }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.07, slick);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += fire;');
+    s.uniforms.uSurface = { value: surfaces() };
+    wetness(s, 'slick');
+  };
+  const planks = { side: '#3b2a24', cap: '#e0a030', rail: '#4a3630', road: '#5a504b', under: '#241a18', leg: '#2e2320', post: '#2c2220' };
+  return buildPiste(track, planks, undefined, { mat, kinds: (p) => [crust < 0 ? 0 : p.mix![crust], glass < 0 ? 0 : p.mix![glass]] });
 }
 
 export const hellTick = (t: number): void => void (clock.value = t);

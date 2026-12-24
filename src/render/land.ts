@@ -8,7 +8,7 @@ import { WATER_Y, type Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { Kit } from './kit';
 import { blades, plantGeometry, plantMaterial } from './plants';
-import { LAYER } from './surface';
+import { LAYER, quality, wetness } from './surface';
 import { boulderGeometry, cliffGeometry, noiseTile, rockGlsl, rockMaterial, Shade, shadeWith, type Stone, SUN_DIR, withLight } from './rock';
 
 /** The ground. It is drawn from the same heights that the physics uses, so wheels touch what you see. */
@@ -84,6 +84,7 @@ export function buildGround(track: Track, shade: Shade): THREE.Group {
       `)
       // Still water mirrors far more than dirt does. Seen from low down it already mirrors nearly everything.
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= 1.0 + puddle * 6.0 * saturate(dot(geometryNormal, geometryViewDir));');
+    wetness(s, 'puddle');
     shadeWith(s);
   };
   const group = new THREE.Group();
@@ -137,29 +138,8 @@ export function buildGround(track: Track, shade: Shade): THREE.Group {
   return group;
 }
 
-/** Blue sky, puffy clouds and far-off mesas, so that the canyon does not end at its walls. */
-export function buildSky(mesa = true): THREE.Group {
-  const g = new THREE.Group();
-  const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(1500, 32, 16),
-    new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, uniforms: { uSun: { value: SUN_DIR } },
-      vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: /* glsl */ `
-        varying vec3 vD; uniform vec3 uSun;
-        void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.0);
-          vec3 c = mix(vec3(0.62,0.83,0.95), vec3(0.04,0.33,0.86), pow(smoothstep(0.0, 0.62, h), 0.72));
-          float low = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uSun.x, 0.0, uSun.z))), 0.0), 2.0) * (1.0 - smoothstep(0.0, 0.5, h));
-          c = mix(c, vec3(1.0,0.86,0.62), low * 0.75);
-          float s = max(dot(d, uSun), 0.0);
-          c += vec3(1.0,0.82,0.5) * (pow(s, 7.0) * 0.16 + pow(s, 90.0) * 0.5) + vec3(1.0,0.95,0.8) * smoothstep(0.9988, 0.9994, s) * 2.0;
-          gl_FragColor = vec4(c, 1.0);
-          #include <colorspace_fragment>
-        }`,
-    }),
-  );
-  g.add(sky);
-  const r = rng(5);
+/** Clouds made of white lumps. */
+function buildClouds(r: () => number): THREE.Mesh {
   const puffs: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2 + r() * 0.2;
@@ -188,7 +168,7 @@ export function buildSky(mesa = true): THREE.Group {
       puffs.push(g.translate(Math.cos(a) * d - Math.sin(a) * t * size * 2.1, base, Math.sin(a) * d + Math.cos(a) * t * size * 2.1));
     }
   }
-  const clouds = new THREE.Mesh(
+  return new THREE.Mesh(
     mergeGeometries(puffs),
     new THREE.ShaderMaterial({
       uniforms: { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } },
@@ -211,7 +191,46 @@ export function buildSky(mesa = true): THREE.Group {
         }`,
     }),
   );
-  g.add(clouds);
+}
+
+/** Blue sky, puffy clouds and far-off mesas, so that the canyon does not end at its walls. */
+export function buildSky(mesa = true): THREE.Group {
+  const g = new THREE.Group();
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(1500, 32, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, uniforms: { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } },
+      vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */ `
+        varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile;
+        // How thick the clouds are at a place on a flat ceiling far above.
+        float cloud(vec2 p){
+          vec2 q = p + (vec2(texture2D(uTile, p * 1.7).r, texture2D(uTile, p * 1.7 + 0.4).r) - 0.5) * 0.05;
+          float big = texture2D(uTile, q * 0.45).r, n = big * 0.5 + texture2D(uTile, q * 1.3 + 0.2).r * 0.27 + texture2D(uTile, q * 3.1 + 0.6).r * 0.14 + texture2D(uTile, q * 7.3).r * 0.09;
+          return smoothstep(0.52, 0.80, n + (big - 0.5) * 0.35);
+        }
+        void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.0);
+          vec3 c = mix(vec3(0.62,0.83,0.95), vec3(0.04,0.33,0.86), pow(smoothstep(0.0, 0.62, h), 0.72));
+          float low = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uSun.x, 0.0, uSun.z))), 0.0), 2.0) * (1.0 - smoothstep(0.0, 0.5, h));
+          c = mix(c, vec3(1.0,0.86,0.62), low * 0.75);
+          float s = max(dot(d, uSun), 0.0);
+          c += vec3(1.0,0.82,0.5) * (pow(s, 7.0) * 0.16 + pow(s, 90.0) * 0.5) + vec3(1.0,0.95,0.8) * smoothstep(0.9988, 0.9994, s) * 2.0;
+          ${quality.fine ? /* glsl */ `
+          vec2 p = d.xz / (h + 0.14) * 0.16;
+          float thick = cloud(p);
+          // The side towards the sun is bright, and the middle of a thick cloud is grey.
+          float shade = clamp(thick - cloud(p + normalize(uSun.xz) * 0.022), -0.5, 0.5);
+          vec3 puff = mix(vec3(0.60,0.68,0.80), vec3(1.0,0.985,0.95), clamp(0.72 + shade * 1.1 - thick * 0.42, 0.0, 1.0)) + vec3(1.0,0.75,0.45) * pow(s, 5.0) * 0.35 * (1.0 - thick * 0.6);
+          c = mix(c, puff, thick * 0.94 * smoothstep(0.03, 0.20, h));` : ''}
+          gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }),
+  );
+  g.add(sky);
+  const r = rng(5);
+  // Better pictures have soft clouds in the sky itself.
+  if (!quality.fine) g.add(buildClouds(r));
   if (!mesa) return g;
   // Each far-off mesa is a few of the same stone stacks, at a huge size.
   const mesas: THREE.BufferGeometry[] = [];

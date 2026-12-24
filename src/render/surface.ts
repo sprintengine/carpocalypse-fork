@@ -142,7 +142,11 @@ function sand(N: number): Layer {
 let made: THREE.DataArrayTexture | null = null;
 
 /** Phones get smaller pictures. Set this before the first material is drawn. */
-export const quality = { size: 512, sharp: 8, fine: true };
+export const quality = { size: 512, sharp: 8, fine: true, film: false };
+/** Leaves a hint in the alpha of the ground about how wet it is, which the passes in film.ts read. */
+export const wetness = (s: { fragmentShader: string }, wet: string): void => {
+  if (quality.film) s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.a = 1.0 - clamp(${wet}, 0.0, 1.0);`);
+};
 
 /** Every layer holds its height, which way it slopes, and how light or dark it is. */
 export function surfaces(): THREE.DataArrayTexture {
