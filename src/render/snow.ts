@@ -228,13 +228,15 @@ const MARK = { none: '#ff7a12', red: '#ee2a22', black: '#1d1e24', park: '#ff7a12
 
 /** The colours of the bridges: the outside, the top of the rail, its inside, the road and the bottom. */
 export interface Planks { side: string; cap: string; rail: string; road: string; under: string; leg: string; post?: string }
+/** Another look for the bridges. The shader reads `aDeck`: how far right of the middle, the edge of the road, and two numbers from `kinds`. The edge is 0 off the road. */
+export interface DeckLook { mat: THREE.Material; kinds: (p: Sample) => [number, number] }
 const WOOD: Planks = { side: '#8a5630', cap: '#f1f6fc', rail: '#a5693c', road: '#d9e6f4', under: '#6d4124', leg: '#7d4d2a' };
 
 /**
  * The start and the finish, a coloured arch over every road that people can choose, and the bridges. The road on a bridge
  * can have a colour of its own at every sample.
  */
-export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => THREE.Color): THREE.Group {
+export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => THREE.Color, deck?: DeckLook): THREE.Group {
   const group = new THREE.Group();
   const { arch, gates } = landmarks(track);
   for (const g of [{ ...arch, mark: 'none' as const }, ...gates]) {
@@ -263,7 +265,7 @@ export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => T
     const line: [number, number, number, string][] = d.rails
       ? [[-1, 0, -0.9, outside], [-1, 0, 0.9, cap], [-1, 0.4, 0.9, rail], [-1, 0.4, 0, road], [1, 0.4, 0, rail], [1, 0.4, 0.9, cap], [1, 0, 0.9, outside], [1, 0, -0.9, under]]
       : [[-1, 0, -0.9, outside], [-1, 0, 0, road], [1, 0, 0, outside], [1, 0, -0.9, under]];
-    const [pos, col]: [number[], number[]] = [[], []];
+    const [pos, col, way]: number[][] = [[], [], []];
     for (let i = 1; i < d.samples.length; i++) {
       line.forEach(([side, inset, up, colour], j) => {
         const [side2, inset2, up2] = line[(j + 1) % line.length];
@@ -275,13 +277,19 @@ export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => T
         pos.push(...a, ...b, ...c, ...c, ...b, ...e);
         const tint = (colour === road && paint ? paint(d.samples[i]).clone() : new THREE.Color(colour)).multiplyScalar(i % 2 ? 1 : 0.94);
         for (let q = 0; q < 6; q++) col.push(tint.r, tint.g, tint.b);
+        if (!deck) return;
+        for (const [p, to, less] of [[d.samples[i - 1], side, inset], [d.samples[i], side, inset], [d.samples[i - 1], side2, inset2], [d.samples[i - 1], side2, inset2], [d.samples[i], side, inset], [d.samples[i], side2, inset2]] as const) {
+          const edge = p.half + 0.6 - less;
+          way.push(to * edge, colour === road ? edge : 0, ...deck.kinds(p));
+        }
       });
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
+    if (deck) geo.setAttribute('aDeck', new THREE.Float32BufferAttribute(way, 4));
+    const mesh = new THREE.Mesh(geo, deck?.mat ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
     const legs = new Kit();

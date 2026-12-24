@@ -4,7 +4,7 @@ import type { Sample, Track } from '../sim/track';
 import { lavaShape } from './plain';
 import { BASALT_GLSL, noiseTile, rockGlsl, rockMaterial, type Shade, shadeWith, withLight } from './rock';
 import { buildPiste, type TileLook } from './snow';
-import { LAYER, wetness } from './surface';
+import { LAYER, surfaces, wetness } from './surface';
 
 /** The look of a volcano: crusted lava, black basalt, a wet dark road and a sky full of amber smoke. */
 export const HELL = {
@@ -542,9 +542,45 @@ export function columns(track: Track, shade: Shade, phone: boolean): THREE.Insta
   return mesh;
 }
 
-/** The arches and the bridges in scorched iron. */
+/** The arches and the bridges in scorched iron. The road goes on over a bridge, with the same edge lines and glowing cracks. */
 export function hellPiste(track: Track): THREE.Group {
-  return buildPiste(track, { side: '#3b2a24', cap: '#e0a030', rail: '#4a3630', road: '#5a504b', under: '#241a18', leg: '#2e2320', post: '#2c2220' });
+  const [crust, glass] = ['crust', 'glass'].map((name) => track.grounds.indexOf(name));
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uT = clock;
+    s.uniforms.uTile = { value: noiseTile() };
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 aDeck; varying vec4 vDeck; varying vec3 vW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDeck = aDeck; vW = position;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec4 vDeck; varying vec3 vW; uniform float uT;\n${rockGlsl()}${HEAT_GLSL}`)
+      .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        vec3 fire = vec3(0.0);
+        float slick = 0.0;
+        if (vDeck.y > 0.5) {
+          vec2 p = vW.xz;
+          float n1 = fb(p * 0.35), n2 = fb(p * 1.7);
+          float crust = smoothstep(0.38, 0.62, vDeck.z + (n1 - 0.5) * 0.7);
+          vec3 slab = mix(vec3(0.14, 0.13, 0.13), vec3(0.24, 0.22, 0.215), n1 * 0.6 + n2 * 0.4);
+          slab = mix(slab, vec3(0.17, 0.12, 0.105), crust);
+          slab = mix(slab, vec3(0.13, 0.09, 0.16), vDeck.w);
+          float inside = vDeck.y - abs(vDeck.x);
+          // People steer by this line, and nothing else stands between them and the lava.
+          float line = smoothstep(0.35, 0.5, inside) * (1.0 - smoothstep(1.05, 1.2, inside));
+          slab = mix(slab, vec3(0.86, 0.72, 0.52), line * (0.55 + 0.45 * smoothstep(0.3, 0.5, n2)));
+          diffuseColor.rgb = pow(slab, vec3(1.45));
+          vec2 q = p * 0.42 + (vec2(fb(p * 0.5), fb(p * 0.5 + 11.0)) - 0.5) * 1.6;
+          float split = (1.0 - smoothstep(0.015, 0.13, stones(q).x)) * (0.45 + 0.55 * smoothstep(0.35, 0.65, fb(p * 0.25 + uT * 0.05)));
+          fire = heat(split * 0.86) * step(0.02, split) * crust * (1.0 - line);
+          slick = vDeck.w;
+        }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.07, slick);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += fire;');
+    s.uniforms.uSurface = { value: surfaces() };
+    wetness(s, 'slick');
+  };
+  const planks = { side: '#3b2a24', cap: '#e0a030', rail: '#4a3630', road: '#5a504b', under: '#241a18', leg: '#2e2320', post: '#2c2220' };
+  return buildPiste(track, planks, undefined, { mat, kinds: (p) => [crust < 0 ? 0 : p.mix![crust], glass < 0 ? 0 : p.mix![glass]] });
 }
 
 export const hellTick = (t: number): void => void (clock.value = t);
