@@ -201,13 +201,6 @@ export function spike(k: Kit, at: XYZ, long: number, rot: XYZ, r = long * 0.17):
   k.add(new THREE.ConeGeometry(r, long, 6), '#8b837b', 'metal', mat(at, rot).multiply(mat([0, long / 2, 0])));
 }
 
-/** A row of lamps on a bar, which shine forwards. */
-export function lightBar(k: Kit, y: number, z: number, xs: number[], r: number): void {
-  const end = Math.max(...xs) + r * 1.3;
-  k.tube([[-end, y - r * 1.25, z - 0.03], [end, y - r * 1.25, z - 0.03]], 0.022, PIPE, 'iron');
-  for (const x of xs) lamp(k, r, [x, y, z]);
-}
-
 /** A square red light behind bars. */
 export function barredTail(k: Kit, x: number, y: number, z: number, w: number, h: number): void {
   k.plate([w + 0.08, h + 0.08, 0.08], [x, y, z], '#171616', 'iron');

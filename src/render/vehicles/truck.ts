@@ -95,7 +95,7 @@ export function truck(look: Livery): Kit {
     barredTail(k, x * 0.88, 0.6, -2.76, 0.34, 0.22);
     k.plate([0.16, 0.3, 0.06], [x * 0.42, 0.4, -2.76], '#5f5852', 'iron');
     // The plough: two hollow blades that meet in a point.
-    const blade = (t: number, up: number): XYZ => [x * 1.28 * t, up > 0 ? 0.26 + t * 0.3 : -0.62, (up > 0 ? 2.86 : 3.08) - t * 0.46];
+    const blade = (t: number, up: number): XYZ => [x * 1.28 * t, up > 0 ? 0.26 + t * 0.3 : -0.62, (up > 0 ? 2.64 : 2.86) - t * 0.46];
     const c: [XYZ, XYZ, XYZ, XYZ] = [blade(0, 1), blade(0, -1), blade(1, -1), blade(1, 1)];
     if (x > 0) k.sheet(...c, IRON, 'iron', true);
     else k.sheet(c[1], c[0], c[3], c[2], IRON, 'iron', true);
@@ -113,8 +113,8 @@ export function truck(look: Livery): Kit {
     k.tube([blade(0, 1), blade(1, 1)], 0.045, '#5f5852', 'iron');
     k.tube([blade(0, -1), blade(1, -1)], 0.05, '#6d655e', 'iron');
     k.tube([blade(1, 1), blade(1, -1)], 0.04, '#5f5852', 'iron');
-    k.box([0.1, 0.14, 0.9], [x * 0.46, -0.08, 2.4], '#3a3431', 'iron', [0, 0, 0], 0);
-    spike(k, [x * 0.34, 0.12, 2.82], 0.36, [Math.PI / 2, 0, x * -0.25], 0.085);
+    k.box([0.1, 0.14, 0.9], [x * 0.46, -0.08, 2.2], '#3a3431', 'iron', [0, 0, 0], 0);
+    spike(k, [x * 0.34, 0.12, 2.6], 0.36, [Math.PI / 2, 0, x * -0.25], 0.085);
     // Lamps on the roof.
     lamp(k, 0.09, [x * 0.5, 1.92, 0.1], '#ffe2a0');
     k.tube([[x * 0.72, 1.86, 0.1], [x * 0.72, 1.9, -0.44], [x * 0.2, 1.92, -0.46]], 0.024, PIPE, 'iron', 0.08);
@@ -124,7 +124,7 @@ export function truck(look: Livery): Kit {
   }
   for (const [y, z] of [[1.66, -1.0], [1.06, -1.44]]) k.tube([[-0.74, y, z], [0.74, y, z]], 0.045, PIPE, 'iron');
   for (const x of [-0.24, 0, 0.24]) k.ball(0.035, [x, 1.85, 0.12], '#ff8a1c', 'glow');
-  skull(k, [0, 0.02, 2.98], 0.46);
+  skull(k, [0, 0.02, 2.76], 0.46);
 
   // The grille.
   k.plate([1.12, 0.94, 0.12], [0, 0.72, 2.36], '#0c0c0c', 'matte');
