@@ -33,8 +33,6 @@ export type Scene = Screen | 'race' | 'results';
 /** A track that also belongs to the next screen plays on without a break. */
 const SCREENS: Record<Exclude<Scene, 'race'>, Track[]> = { home: ['sinister-slide'], garage: ['dune-drifter'], room: ['dune-drifter'], results: ['sinister-slide'] };
 
-/** Quiet enough for the engine and the crashes to be heard over it. */
-const VOLUME: Record<Scene, number> = { home: 0.5, garage: 0.5, room: 0.5, race: 0.32, results: 0.5 };
 /** How long before a track runs out the next one is fetched, in seconds. */
 const EARLY = 12;
 /** Seconds for one track to give way to another. */
@@ -111,10 +109,6 @@ export class Music {
     }
   }
 
-  private level(): void {
-    if (this.now && this.scene) this.now.gain.gain.setTargetAtTime(VOLUME[this.scene], this.now.gain.context.currentTime, FADE / 3);
-  }
-
   private async fetch(name: Track): Promise<AudioBuffer | null> {
     try {
       const r = await fetch(files[`./music/${name}.mp3`]);
@@ -132,7 +126,7 @@ export class Music {
   private async load(): Promise<void> {
     const { out, wanted: name } = this;
     if (!out) return;
-    if (this.now?.name === name) return this.level();
+    if (this.now?.name === name) return;
     if (!name) return this.stop(out.context.currentTime);
     const buffer = await this.fetch(name);
     // The player may have moved on while it was loading.
@@ -149,10 +143,10 @@ export class Music {
     src.loopEnd = TRACKS[name].to;
     const gain = out.context.createGain();
     gain.gain.value = 0;
+    gain.gain.setTargetAtTime(1, at, FADE / 3);
     src.connect(gain).connect(out);
     src.start(at);
     this.now = { name, src, gain, ends: at + TRACKS[name].to };
-    this.level();
   }
 
   private stop(at: number): void {
