@@ -94,7 +94,8 @@ $('#mute').addEventListener('click', () => {
 });
 
 // The first tap or key press anywhere starts the music on the landing page.
-for (const type of ['click', 'keydown']) addEventListener(type, () => sound.start());
+// Phones stop the sound during a call, so later ones bring it back.
+for (const type of ['click', 'keydown', 'pointerup']) addEventListener(type, () => sound.start());
 
 if (phone) Object.assign(quality, { size: 256, sharp: 4, fine: false });
 else lacquer();
@@ -218,6 +219,7 @@ function home(): void {
 /** Takes the race off the track. */
 function clear(): void {
   sound.drive(null);
+  sound.lava(0);
   fallen.clear();
   if (actors) scene.remove(actors.group);
   race?.dispose();
@@ -382,6 +384,24 @@ function landings(): void {
   }
 }
 
+let lavaHeard = 0;
+let lavaIn = 0;
+/** How near the camera is to lava, from 0 far away to 1 right above it. It looks around itself a few times a second. */
+function lavaNear(dt: number): number {
+  const { track } = stage;
+  if (!track.map.lava || (lavaIn -= dt) > 0) return track.map.lava ? lavaHeard : 0;
+  lavaIn = 0.15;
+  let least = Infinity;
+  for (let i = 0; i < 24; i++) {
+    const far = [5, 18, 40][i % 3];
+    const x = camera.position.x + Math.cos(i * 0.8) * far;
+    const z = camera.position.z + Math.sin(i * 0.8) * far;
+    const y = track.lavaAt(x, z);
+    if (y > track.heightAt(x, z)) least = Math.min(least, Math.hypot(far, camera.position.y - y));
+  }
+  return (lavaHeard = Math.max(0, 1 - least / 70));
+}
+
 function handle(e: RaceEvent): void {
   const { fx, shade, scenery, props } = stage;
   const me = !director && e.type !== 'fence' && e.id === mine;
@@ -402,7 +422,7 @@ function handle(e: RaceEvent): void {
   } else if (e.type === 'lava') {
     fx.burst(e.at, Math.min(50, 16 + e.force * 1.5), 2 + e.force * 0.2, 4 + e.force * 0.22, { kind: 'glow', colour: '#ff8a1c', size: 0.35, life: 1.1, alpha: 1, gravity: 12, grow: 0 });
     fx.burst(e.at, 14, 2, 3, { colour: '#4a3a36', size: 1.6, life: 1.8, alpha: 0.6, grow: 2 });
-    sound.splash(heard(e));
+    sound.burn(heard(e));
   } else if (e.type === 'boost') {
     if (me || heard(e) > 0.5) sound.boost(heard(e) * (me ? 1 : 0.4));
     if (me) shake = Math.max(shake, 0.22);
@@ -719,7 +739,7 @@ function frame(now: number): void {
   const real = (now - last) / 1000;
   const dt = Math.min(0.1, real);
   last = now;
-  sound.music.play(current === 'menu' ? menu.screen : current, RACES.canyon);
+  sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id]);
   const landing = current === 'menu' && menu.screen === 'home';
   if (landing && still && drawn) return;
   drawn = landing;
@@ -769,6 +789,7 @@ function frame(now: number): void {
       kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : me.controls.throttle, brake: me.controls.brake,
       sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);
+    sound.lava(current === 'race' && !upright ? lavaNear(dt) : 0);
     if (me.finishedAt !== null) {
       finishAt ||= race.time;
       if (race.time - finishAt > 4) {
