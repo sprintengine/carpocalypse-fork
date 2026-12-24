@@ -142,11 +142,11 @@ test('everybody sees the same missing wheel, also after a reload, and when the s
 
   // The owner is gone, so the server drives on with three wheels, and puts the fourth back in time.
   a.dead = true;
-  net.run(2.5);
+  net.run(1.5);
   expect(server.racers[0].remote).toBe(false);
   expect(server.racers[0].vehicle.lost).toBe(2);
   expect(off(b)).toBe(2);
-  net.run(7);
+  net.run(8);
   expect(server.racers[0].vehicle.lost).toBe(0);
   expect(off(b)).toBe(0);
 });

@@ -10,6 +10,9 @@ A hit on a wheel knocks that wheel off. You can drive on with three, slower and 
 after ten seconds. Losing a second wheel, a very big crash or lying on the roof makes a wreck: the driver flies out, all the wheels
 come off, and the vehicle is back on the road after a few seconds.
 
+Whoever leaves the road is put back on it, but has to stand there for two seconds. The key that puts you back costs the same.
+Bikes wait only one second, because they come off more often.
+
 Blue strips on the road give a short burst of speed. Two of them lead to a jump. You also earn a boost of your own by
 driving boldly: with long jumps, long slides, close passes and by ramming people. A truck's boost lasts twice as long, and a
 bike's is short but much faster. You choose when to use it, and a
@@ -34,7 +37,7 @@ docker run -p 8080:8080 carpocalypse
 To let friends in from anywhere, `cloudflare/README.md` puts it on Cloudflare in a few steps.
 
 `PORT` and `HOST` choose where it listens, and `ROOMS` is how many games may run at once, which is 20 unless you say
-otherwise. Behind a proxy, `PROXY_HEADER` names the header that holds the address of the caller. A race uses about 3 percent of a fast laptop core and 50 MB of memory. While working on the game, run `npm run dev`
+otherwise. Behind a proxy, `PROXY_HEADER` names the header that holds the address of the caller. A race uses about 5 percent of a fast laptop core and 50 MB of memory. While working on the game, run `npm run dev`
 beside `npm start`.
 
 | | Keyboard | Gamepad | Phone |
