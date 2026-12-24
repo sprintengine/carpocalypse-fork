@@ -87,7 +87,7 @@ export class Menu {
       else if (this.screen === 'room' && Math.abs(far) < 10 && this.hits(e)) this.show('garage');
     });
     addEventListener('keydown', (e) => {
-      if (this.screen !== 'garage' || !open()) return;
+      if (this.screen !== 'garage' || !open() || e.target instanceof HTMLInputElement) return;
       if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') this.next(e.code === 'ArrowRight' ? 1 : -1);
     });
     this.write();
@@ -256,6 +256,11 @@ export class Menu {
   }
 
   nameOf: (id: number) => string = String;
+
+  /** Your own name has changed. */
+  rename(): void {
+    this.write();
+  }
 
   /** Writes everything that does not change from frame to frame. */
   private write(): void {

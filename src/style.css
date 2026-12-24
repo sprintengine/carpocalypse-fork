@@ -25,6 +25,19 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 .menu[data-screen="home"] #gear { display: block; }
 #gear svg { width: 100%; fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 2px 0 rgb(60 20 5 / .5)); }
 #gear:hover svg { stroke: #ffd21f; }
+#call { display: none; position: fixed; top: max(12px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 52px); max-width: 30vw; height: 44px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
+#call:hover { color: #ffd21f; }
+.menu[data-screen="room"] #call { display: block; }
+.menu[data-screen="home"] #call { display: block; right: calc(max(12px, env(safe-area-inset-right)) + 104px); }
+#badge { z-index: 5; background: rgb(24 9 4 / .55); }
+/* It is at the top, because the keyboard of a phone covers the rest. */
+.naming #badge { display: grid; place-items: start center; padding-top: 5vh; pointer-events: auto; }
+#badge form { display: grid; gap: .3em; padding: clamp(12px, 3vh, 32px) clamp(28px, 5vw, 56px); font-size: clamp(20px, 4.6vh, 34px); background: rgb(34 12 5 / .94); clip-path: polygon(28px 0, 100% 0, calc(100% - 28px) 100%, 0 100%); }
+#badge input { width: 9em; padding: .1em 0; border: 0; border-bottom: 3px solid #ffd21f; border-radius: 0; font: inherit; font-size: 1.3em; color: #fff; background: none; outline: none; user-select: text; -webkit-user-select: text; touch-action: auto; }
+#badge input::placeholder { color: rgb(255 255 255 / .5); }
+#badge p { display: none; font-size: .7em; font-weight: 600; }
+[data-pad] #badge p { display: block; }
+#badge .go { justify-self: end; font-size: 1em; }
 #settings { z-index: 5; background: rgb(24 9 4 / .55); }
 .settings #settings { display: grid; place-items: center; pointer-events: auto; }
 #settings > div { padding: clamp(16px, 4.5vh, 40px) clamp(20px, 5vw, 56px); background: rgb(34 12 5 / .94); clip-path: polygon(28px 0, 100% 0, calc(100% - 28px) 100%, 0 100%); }
@@ -138,9 +151,9 @@ h1 span { display: block; margin-left: .3em; }
 [data-screen="home"] #time { display: none; }
 #time.hot { color: #ff5a26; }
 /* While a gamepad is in use, the screens show its buttons, and a phone hides the ones on the glass. */
-[data-pad] { --yes: "A"; --swap: "X"; --left: "LB"; --right: "RB"; }
-[data-pad="sony"] { --yes: "✕"; --swap: "□"; --left: "L1"; --right: "R1"; }
-[data-pad="nintendo"] { --yes: "B"; --swap: "Y"; --left: "L"; --right: "R"; }
+[data-pad] { --yes: "A"; --swap: "X"; --name: "Y"; --left: "LB"; --right: "RB"; }
+[data-pad="sony"] { --yes: "✕"; --swap: "□"; --name: "△"; --left: "L1"; --right: "R1"; }
+[data-pad="nintendo"] { --yes: "B"; --swap: "Y"; --name: "X"; --left: "L"; --right: "R"; }
 .race.touch[data-pad] #pad { display: none; }
 [data-pad] :is(#race, #start, #again)::after, [data-pad] #swap::before, [data-pad] #maps::before, [data-pad] #maps::after { display: inline-block; min-width: 1.5em; padding: 0 .35em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; }
 [data-pad] :is(#race, #start, #again)::after { content: var(--yes); margin-left: .5em; vertical-align: .12em; background: #2a1206; color: #ffd21f; }
@@ -151,8 +164,9 @@ h1 span { display: block; margin-left: .3em; }
 #swap { display: none; position: absolute; right: var(--edge-right); bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
 [data-pad] #swap { display: block; }
 #swap::before { content: var(--swap); margin-right: .5em; }
-#join::selection { background: #ffd21f; color: #2a1206; }
-#home .at, #settings .at { outline: 3px solid #ffd21f; outline-offset: 6px; }
+[data-pad][data-screen="room"] #call::before { content: var(--name); display: inline-block; min-width: 1.5em; margin-right: .5em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; background: rgb(34 12 5 / .75); }
+#join::selection, #name::selection { background: #ffd21f; color: #2a1206; }
+#home .at, #settings .at, #call.at { outline: 3px solid #ffd21f; outline-offset: 6px; }
 #home .go.at { background: #fff; }
 /* A phone held sideways has little height, more so with an address bar. */
 @media (max-height: 360px) {

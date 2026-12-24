@@ -38,7 +38,7 @@ const browser = (): Surroundings => ({
 export class Link {
   lobby: Lobby | null = null;
   onRoom: (l: Lobby) => void = () => {};
-  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId) => void = () => {};
+  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[]) => void = () => {};
   /** The server has stopped running this race. */
   onEnd: () => void = () => {};
   onNo: (why: No) => void = () => {};
@@ -62,7 +62,7 @@ export class Link {
   private counting = false;
 
   /** `map` is the one that a new room starts with. */
-  constructor(private kind: VehicleKind, private readonly map: MapId, private readonly at: Surroundings = browser()) {}
+  constructor(private kind: VehicleKind, private readonly map: MapId, private readonly at: Surroundings = browser(), private name = '') {}
 
   /** Opens a new room, or joins the one with this code. */
   open(code?: string): void {
@@ -115,7 +115,7 @@ export class Link {
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => {
       const token = (this.code && this.at.kept.getItem(`room-${this.code}`)) || undefined;
-      this.ask({ t: 'join', code: this.code, token, kind: this.kind, map: this.lobby?.map ?? this.map });
+      this.ask({ t: 'join', code: this.code, token, kind: this.kind, map: this.lobby?.map ?? this.map, name: this.name });
     };
     ws.onmessage = (e) => {
       if (ws !== this.ws) return;
@@ -154,7 +154,7 @@ export class Link {
       this.at.kept.setItem(`room-${m.code}`, m.token);
       this.onRoom(m);
     } else if (m.t === 'start') {
-      this.onStart(m.seed, m.kinds, m.you, m.map);
+      this.onStart(m.seed, m.kinds, m.you, m.map, m.names);
     } else if (m.t === 'end') {
       this.free();
       this.onEnd();
@@ -170,6 +170,11 @@ export class Link {
   pick(kind: VehicleKind): void {
     this.kind = kind;
     this.ask({ t: 'kind', kind });
+  }
+
+  call(name: string): void {
+    this.name = name;
+    this.ask({ t: 'name', name });
   }
 
   pickMap(map: MapId): void {

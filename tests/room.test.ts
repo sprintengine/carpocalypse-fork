@@ -1,6 +1,6 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { Room } from '../src/net/room';
-import { address, readMine, readNews, writeMine, writeNews, type News, type Tell } from '../src/net/wire';
+import { address, clean, readMine, readNews, writeMine, writeNews, type News, type Tell } from '../src/net/wire';
 import { DT, initPhysics, Race } from '../src/sim/race';
 import { trackOf } from '../src/sim/maps';
 import type { Track } from '../src/sim/track';
@@ -213,5 +213,29 @@ test('twenty people can race with no bots, and nobody else fits', () => {
   const at = people[0].news!.racers.map((r) => r.moving.pos);
   // Everybody starts in a place of their own.
   for (const [i, p] of at.entries()) for (const q of at.slice(i + 1)) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(3);
+  room.close();
+});
+
+test('names are short and plain, whatever somebody sends', () => {
+  expect(clean('  Uncle   Bob ')).toBe('Uncle Bob');
+  expect(clean('Zoë O’Neil-Smith the Third')).toBe('Zoë O’Neil-Smi');
+  expect(clean('<b>\u202Eevil\n\u0000')).toBe('bevil');
+  expect(clean('李雷 😀')).toBe('李雷');
+  for (const bad of [undefined, null, 7, {}, [], '\u200b', '   ']) expect(clean(bad)).toBe('');
+  expect([...clean('😀𠮷'.repeat(5000))].length).toBeLessThanOrEqual(14);
+});
+
+test('friends see the names of a room, and the race keeps the ones that it began with', () => {
+  const { room, people: [a, b], run } = meet(['jeep', 'truck']);
+  room.hear(b.token, { t: 'name', name: ' Gran<> ' });
+  expect(a.told.at(-1)).toMatchObject({ t: 'room', names: ['', 'Gran'] });
+  begin(room, [a, b]);
+  expect(a.told.find((m) => m.t === 'start')).toMatchObject({ names: ['', 'Gran'] });
+  room.hear(a.token, { t: 'leave' });
+  expect(b.told.at(-1)).toMatchObject({ t: 'room', names: ['Gran'], you: 0 });
+  b.told.length = 0;
+  room.join(b.send, 'truck', b.token, () => 'new', 'Granny');
+  expect(b.told).toMatchObject([{ t: 'room', names: ['Granny'] }, { t: 'start', names: ['', 'Gran'], you: 1 }]);
+  run(0.1);
   room.close();
 });
