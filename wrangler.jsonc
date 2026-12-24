@@ -1,0 +1,23 @@
+// Puts the game on Cloudflare. `cloudflare/README.md` has the steps.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "carpocalypse",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "build": { "command": "npm run build" },
+  "assets": { "directory": "./dist" },
+  "containers": [
+    {
+      "class_name": "Game",
+      "image": "./Dockerfile",
+      // One processor core. A race needs about a tenth of one.
+      "instance_type": "standard-2",
+      // There can only be one, because the rooms are in its memory.
+      "max_instances": 1
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "GAME", "class_name": "Game" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Game"] }],
+  "observability": { "enabled": true }
+}

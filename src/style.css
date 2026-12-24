@@ -104,6 +104,7 @@ h1 span { display: block; margin-left: .3em; }
 #join::placeholder { color: rgb(255 255 255 / .7); }
 .note { position: absolute; font-weight: 600; font-size: clamp(16px, 3.4vh, 26px); text-shadow: 0 1px 4px rgb(38 12 4 / .8); }
 #home .note { left: var(--edge); bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
+#hud .note { left: 0; right: 0; bottom: max(10vh, env(safe-area-inset-bottom)); text-align: center; }
 #garage { background: linear-gradient(90deg, rgb(34 12 5 / .88), rgb(34 12 5 / .55) 27%, transparent 50%), linear-gradient(transparent 62%, rgb(34 12 5 / .75)); }
 #about { position: absolute; left: var(--edge); top: 17vh; width: min(30vw, 400px); font-weight: 600; font-size: clamp(16px, 3.4vh, 26px); }
 #about h2 { font-size: min(23vh, 9vw); white-space: nowrap; color: #ffd21f; }

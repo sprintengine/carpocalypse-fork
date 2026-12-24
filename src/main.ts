@@ -249,7 +249,7 @@ menu.onTick = (left) => {
 const say = (text: string): void => document.querySelectorAll('.note').forEach((n) => (n.textContent = text));
 
 const padMenu = new PadMenu(input.pad, menu, say, (code) => meet(code));
-/** A phone turns its screen off when nobody touches it, so this keeps it on while a gamepad is in use. */
+/** A phone turns its screen off when nobody touches it, so this keeps it on with a gamepad or with friends. */
 let awake: Promise<WakeLockSentinel | null> | null = null;
 function keepAwake(on: boolean): void {
   if (on === !!awake || !navigator.wakeLock) return;
@@ -300,10 +300,13 @@ function clear(): void {
 }
 
 function meet(code?: string): void {
-  say('');
+  // The server may have to wake up first.
+  say('Getting your game…');
   link?.leave();
   link = new Link(menu.kind, stage.id);
+  link.onLost = () => say('Reconnecting…');
   link.onRoom = (l) => {
+    say(l.racing && current === 'menu' ? 'They are racing. You are in the next one' : '');
     history.replaceState(null, '', `?game=${l.code}`);
     const picking = l.left !== null && menu.lobby?.left == null;
     if (picking && current === 'results') {
@@ -334,10 +337,17 @@ function meet(code?: string): void {
     menu.setLobby(null);
     history.replaceState(null, '', location.pathname);
     if (current === 'menu') home();
-    say(why === 'gone' ? 'That game has ended' : why === 'full' ? 'That game is full' : 'The game server is not answering');
+    say(why === 'gone' ? 'That game has ended' : why === 'full' ? 'That game is full' : why === 'moved' ? 'The game is open in another tab' : 'The game server is not answering');
   };
   link.open(code);
 }
+
+// Phones cut the connection of a page that nobody sees, so it is checked as soon as somebody looks again.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  link?.wake();
+});
+addEventListener('online', () => link?.wake());
 $('#play').addEventListener('click', () => {
   sound.start();
   say('');
@@ -420,6 +430,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   camPos.copy(focus).add(new THREE.Vector3(0, 9, 0));
   stage.arrive(focus);
   look.copy(focus);
+  say('');
   mode('race');
 }
 // The button appears under the thumb that was holding the pedal, so only a fresh press counts.
@@ -882,7 +893,7 @@ function frame(now: number): void {
   // Chrome lets a gamepad start the sound. Other browsers wait for a tap or a key.
   if (input.pad.hits.size) sound.start();
   padMenu.tick(current, now);
-  keepAwake(input.pad.on && !document.hidden);
+  keepAwake((input.pad.on || (phone && !!link)) && !document.hidden);
   sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id], link && raceSeed);
   const landing = current === 'menu' && menu.screen === 'home';
   if (landing && still && drawn) return;

@@ -23,8 +23,10 @@ docker build -t carpocalypse .
 docker run -p 8080:8080 carpocalypse
 ```
 
+To let friends in from anywhere, `cloudflare/README.md` puts it on Cloudflare in a few steps.
+
 `PORT` and `HOST` choose where it listens, and `ROOMS` is how many games may run at once, which is 20 unless you say
-otherwise. A race uses about 3 percent of a fast laptop core and 50 MB of memory. While working on the game, run `npm run dev`
+otherwise. Behind a proxy, `PROXY_HEADER` names the header that holds the address of the caller. A race uses about 3 percent of a fast laptop core and 50 MB of memory. While working on the game, run `npm run dev`
 beside `npm start`.
 
 | | Keyboard | Gamepad | Phone |
@@ -53,8 +55,10 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/music/` holds the music, and `src/music.ts` says which track plays on which screen and map.
 - `src/net/` connects friends. The server runs the whole race with the bots and decides the places. Each person's device
   drives their own vehicle, so steering has no delay, and every screen simulates the others between messages.
-- `server/` is the Node program that serves the page and holds the rooms.
+- `server/` is the Node program that serves the page and holds the rooms. `door.ts` is what the internet can reach, with its limits.
+- `cloudflare/` and `wrangler.jsonc` put the game on Cloudflare.
 - The ground is drawn from the same heights that the physics uses, and rocks collide with the same shape that you see.
 
 `npm test` checks that no vehicle can drive through a tree, a boulder, a sign or another vehicle, and that twenty bots can
 finish a race. It also checks that people in a room can lose their connection, come back and race again.
+`tests/network.ts` is a pretend network with delays and lost packets, for the tests of races between friends.

@@ -235,7 +235,7 @@ export class Race {
     const { behind } = r;
     if (!behind) return;
     const { body } = r.vehicle;
-    const part = 0.14;
+    const part = 0.1;
     body.setTranslation(add(body.translation(), mul(behind.pos, part)), true);
     const t = mul(behind.turn, part / 2);
     const q = qmul({ x: t.x, y: t.y, z: t.z, w: 1 }, body.rotation());

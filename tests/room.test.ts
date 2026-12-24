@@ -150,7 +150,10 @@ test('people can leave, come back, and race again', () => {
   expect(b.told.at(-1)).not.toMatchObject({ t: 'start' });
   room.lost(a.token, a.send);
   expect(room.stale).toBe(false);
-  run(61);
+  // Whoever sends the code around from a phone is away for a while.
+  run(10 * 60);
+  expect(room.stale).toBe(false);
+  run(6 * 60);
   expect(room.stale).toBe(true);
   room.close();
 });

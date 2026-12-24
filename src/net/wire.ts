@@ -24,7 +24,13 @@ export type Tell =
   | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[]; ready: boolean[]; left: number | null; map: MapId }
   | { t: 'start'; seed: number; kinds: VehicleKind[]; you: number; map: MapId }
   | { t: 'end' }
-  | { t: 'no'; why: 'gone' | 'full' };
+  /** Nothing has happened, but the server is still there. */
+  | { t: 'beat' }
+  /** `moved` is for a page whose place has been taken by another tab with the same token. */
+  | { t: 'no'; why: 'gone' | 'full' | 'moved' };
+
+/** The most, in seconds, that somebody is moved ahead to make up for the age of their message. */
+export const MAX_AGE = 0.5;
 
 const STATE = 33;
 const EACH = STATE + 9;
