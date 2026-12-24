@@ -58,7 +58,7 @@ test('somebody who drives off the edge has to wait', () => {
   const { race, r, step } = flatOut('jeep');
   const from = race.time;
   while (!r.wait && race.time < from + 30) {
-    r.controls.steer = 0.4;
+    r.controls.steer = -0.2;
     step();
   }
   expect(r.wait).toBeCloseTo(waitOf('jeep'), 1);
