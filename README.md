@@ -38,6 +38,7 @@ beside `npm start`.
 
 - `src/sim/` holds the track, the physics, the bots and the race rules. It has no browser code, so a server can run it too.
 - `src/render/` draws all of that with Three.js. Every model and texture is made in code. The sounds are recordings, and `src/sounds/README.md` says where they come from.
+- `src/music/` holds the music, and `src/music.ts` says which track plays on which screen and map.
 - `src/net/` connects friends. The server runs the whole race with the bots and decides the places. Each person's device
   drives their own vehicle, so steering has no delay, and every screen simulates the others between messages.
 - `server/` is the Node program that serves the page and holds the rooms.

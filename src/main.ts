@@ -8,6 +8,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { Sound } from './audio';
 import { Input } from './input';
 import { Menu } from './menu';
+import { RACES } from './music';
 import { Link } from './net/link';
 import { isKind } from './net/wire';
 import { Actors } from './render/actors';
@@ -87,6 +88,9 @@ $('#mute').addEventListener('click', () => {
   // Otherwise the handbrake key would press it again.
   $('#mute').blur();
 });
+
+// The first tap or key press anywhere starts the music on the landing page.
+for (const type of ['click', 'keydown']) addEventListener(type, () => sound.start());
 
 await initPhysics();
 const track = new Track();
@@ -579,6 +583,7 @@ function frame(now: number): void {
   const real = (now - last) / 1000;
   const dt = Math.min(0.1, real);
   last = now;
+  sound.music.play(current === 'menu' ? menu.screen : current, RACES.canyon);
   const landing = current === 'menu' && menu.screen === 'home';
   if (landing && still && drawn) return;
   drawn = landing;

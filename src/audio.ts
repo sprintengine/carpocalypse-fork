@@ -1,3 +1,4 @@
+import { Music } from './music';
 import type { VehicleKind } from './sim/vehicle';
 
 const files = import.meta.glob<string>('./sounds/*.mp3', { eager: true, query: '?url', import: 'default' });
@@ -36,6 +37,9 @@ interface Loop { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilte
 export class Sound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
+  /** Everything goes through this, and it is closed while the sound is off. */
+  private out!: GainNode;
+  readonly music = new Music();
   private readonly raw = new Map<string, Promise<ArrayBuffer | null>>();
   private readonly ready = new Map<string, AudioBuffer>();
   private readonly asked = new Set<string>();
@@ -91,14 +95,18 @@ export class Sound {
     limit.threshold.value = -14;
     limit.ratio.value = 6;
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.62;
-    this.master.connect(limit).connect(ctx.destination);
+    this.master.gain.value = 0.62;
+    this.out = ctx.createGain();
+    this.out.gain.value = this.muted ? 0 : 1;
+    this.master.connect(limit).connect(this.out).connect(ctx.destination);
+    // The music goes around the limiter, or every crash would make it dip.
+    this.music.start(this.out);
     for (const s of Object.keys(SHOTS) as Shot[]) for (const v of versions(s)) this.buffer(v);
   }
 
   mute(on: boolean): void {
     this.muted = on;
-    if (this.ctx) this.master.gain.value = on ? 0 : 0.62;
+    if (this.ctx) this.out.gain.value = on ? 0 : 1;
   }
 
   /** Blends the end of a recording into its start, so that it can go round without a click. */
