@@ -19,6 +19,16 @@ export function lacquer(): void {
   FINISH.paint = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08, clearcoat: 1, clearcoatRoughness: 0.06 });
 }
 
+/** How far away small parts stay in the picture, in metres, and how round the round parts are: low, medium, high and ultra. */
+const LEVELS = [{ near: 12, round: 0.6 }, { near: 20, round: 0.75 }, { near: 40, round: 1 }, { near: 90, round: 1.6 }];
+let level = LEVELS[2];
+/** Sets how detailed all vehicles are. Call it before the first one is built. */
+export function detail(to: 0 | 1 | 2 | 3): void {
+  level = LEVELS[to];
+}
+/** How many sides a round part of a vehicle gets, when `n` is right for the high setting. */
+export const sides = (n: number): number => Math.max(5, Math.round(n * level.round));
+
 export type XYZ = [number, number, number];
 /** Anything with a smaller radius than this, in metres, is left out of the picture when it is far away. */
 const SMALL = 0.11;
@@ -66,10 +76,10 @@ export class Kit {
     const g = new THREE.BoxGeometry(...size).toNonIndexed();
     const { uv } = g.attributes;
     const [w, h, d] = size;
-    const sides = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+    const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
     const edges = new Uint8Array(uv.count * 4);
     for (let i = 0; i < uv.count; i++) {
-      const [a, b] = sides[Math.floor(i / 6)];
+      const [a, b] = faces[Math.floor(i / 6)];
       edges.set(bytes(uv.getX(i) * a, (1 - uv.getX(i)) * a, uv.getY(i) * b, (1 - uv.getY(i)) * b), i * 4);
     }
     return this.add(g, colour, finish, mat(at, rot), edges);
@@ -111,7 +121,7 @@ export class Kit {
   }
 
   cyl(r: number, l: number, at: XYZ, colour: THREE.ColorRepresentation, finish: Finish = 'matte', rot: XYZ = [0, 0, 0], seg = 14, r2 = r): this {
-    return this.add(new THREE.CylinderGeometry(r2, r, l, seg), colour, finish, mat(at, rot));
+    return this.add(new THREE.CylinderGeometry(r2, r, l, this.splits ? sides(seg) : seg), colour, finish, mat(at, rot));
   }
 
   ball(r: number, at: XYZ, colour: THREE.ColorRepresentation, finish: Finish = 'matte', scale: XYZ = [1, 1, 1]): this {
@@ -134,7 +144,7 @@ export class Kit {
       path.add(new THREE.QuadraticBezierCurve3(inn, v[i], out));
       from = out;
     }
-    return this.add(new THREE.TubeGeometry(path as unknown as THREE.Curve<THREE.Vector3>, (pts.length - 1) * 7, r, 7), colour, finish);
+    return this.add(new THREE.TubeGeometry(path as unknown as THREE.Curve<THREE.Vector3>, (pts.length - 1) * 7, r, this.splits ? sides(7) : 7), colour, finish);
   }
 
   /** A side view (z forward, y up) pulled out sideways to the given width, with soft edges. */
@@ -162,7 +172,7 @@ export class Kit {
     put(group, this.geos, shadow);
     const near = new THREE.Group();
     put(near, this.small, false);
-    if (near.children.length) group.add(new THREE.LOD().addLevel(near, 0).addLevel(new THREE.Object3D(), 28, 0.08));
+    if (near.children.length) group.add(new THREE.LOD().addLevel(near, 0).addLevel(new THREE.Object3D(), level.near, 0.08));
     return group;
   }
 }

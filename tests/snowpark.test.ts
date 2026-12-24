@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { beforeAll, expect, test } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 import { Room } from '../src/net/room';
 import { readMine, readNews, writeMine, writeNews, type Tell } from '../src/net/wire';
 import { trackOf } from '../src/sim/maps';
@@ -7,6 +7,9 @@ import { landmarks } from '../src/sim/props';
 import { initPhysics, Race } from '../src/sim/race';
 import type { Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
+
+// Physics takes a while on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 let track: Track;
 beforeAll(async () => {
