@@ -95,7 +95,8 @@ export class Director {
     camera.position.x = this.from.x;
     camera.position.z = this.from.z;
     camera.position.y += (this.from.y - camera.position.y) * Math.min(1, dt * 5);
-    this.focus.lerp(this.at, Math.min(1, dt * 14));
+    // It looks straight at the vehicle. If it lagged behind, every frame that takes longer would jerk the vehicle across the picture.
+    this.focus.set(this.at.x, this.focus.y + (this.at.y - this.focus.y) * Math.min(1, dt * 14), this.at.z);
     camera.lookAt(this.focus.x, this.focus.y + 0.5, this.focus.z);
     camera.fov = this.shot === 'bank' ? THREE.MathUtils.clamp(900 / this.at.distanceTo(this.from), 24, 58) : 46;
   }
