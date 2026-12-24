@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PARTS, type Part } from '../sim/ragdoll';
 import type { Race, Racer } from '../sim/race';
 import { SPECS } from '../sim/vehicle';
+import { free } from './kit';
 import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
 import { flat, underneath } from './under';
 
@@ -42,6 +43,11 @@ export class Actors {
       a.q0.copy(a.q1);
       return a;
     });
+  }
+
+  dispose(): void {
+    free(this.group);
+    for (const a of this.list) a.under.material.dispose();
   }
 
   private read(r: Racer, a: Actor): void {
