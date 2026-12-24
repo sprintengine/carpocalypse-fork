@@ -2,7 +2,8 @@ import { beforeAll, expect, test, vi } from 'vitest';
 import { Room } from '../src/net/room';
 import { address, readMine, readNews, writeMine, writeNews, type News, type Tell } from '../src/net/wire';
 import { DT, initPhysics, Race } from '../src/sim/race';
-import { Track } from '../src/sim/track';
+import { trackOf } from '../src/sim/maps';
+import type { Track } from '../src/sim/track';
 
 let track: Track;
 // Two of these run a lot of physics, which takes a while on a busy machine.
@@ -11,7 +12,7 @@ beforeAll(async () => {
   // Every room picks the same race.
   vi.spyOn(Math, 'random').mockReturnValue(0.42);
   await initPhysics();
-  track = new Track();
+  track = trackOf('canyon');
 });
 
 /** Somebody presses Start, and everybody is ready at once. */
@@ -24,7 +25,7 @@ function begin(room: Room, people: { token: string }[]): void {
 /** A room with a clock that the test moves, and people who write down what they are told. */
 function meet(kinds: ('jeep' | 'bike' | 'truck')[]) {
   let now = 1000;
-  const room = new Room('TEST', track, () => now);
+  const room = new Room('TEST', 'canyon', () => now);
   const people = kinds.map((kind, i) => {
     const p = {
       token: '', told: [] as Tell[], news: null as News | null,

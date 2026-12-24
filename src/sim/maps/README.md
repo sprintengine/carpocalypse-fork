@@ -1,0 +1,58 @@
+# How to make a map
+
+A map is one file here, and one line in `index.ts`. `tests/maps/forge.ts` is the shortest example that uses every part, and
+`map.ts` explains every field. Lengths are in metres, and `d` is always a distance along a way.
+
+## Roads
+
+- `net.ways` are one-way stretches of road between named places. Several ways may leave from one place and go to different
+  ones, so a shortcut can skip as many places as it likes. Two ways may also share both of their ends.
+- `net.places` says how far along the race each place is. Where the ways between two places differ in length, use something in
+  the middle. The first way starts at 0.
+- `loop: true` makes it a lap, and `finish` is then the length of the lap. Every way round has to go through the place at 0,
+  and a lap needs at least two ways after each other.
+- The start line needs 42 metres of road behind it, on the first way.
+- `curve` makes a smooth road out of a few points, and `stretch` cuts a part out of one. Both are in `../track`.
+- Two ways may also touch, side by side on the same level, so that people can bump each other and swap. Their middles then lie
+  as far apart as their half widths together. Let them touch about as far along the one as along the other, so that nobody
+  gains a place by swapping. Between them the lava needs about 10 metres more than both `bank`s to be seen.
+- Ways that meet have to have the same height and direction there.
+
+## What a way can have
+
+| | Field | Notes |
+| --- | --- | --- |
+| Bridge | `deck`, `decks`, `rails` | Needed wherever a road crosses 5 metres or more above another one. End it only where the two roads and their banks are clear of each other. |
+| Crossing on the level | nothing | Give both roads the same height there. |
+| Jump over a gap | `gap`, `gaps` | It may lie on a bridge. The landing may be lower than the lip. |
+| Small jump | `kickers` | |
+| Ledge | `ledge`, `ledges` | On one side or on both. |
+| Narrow road | `widths` | |
+| Ground | `ground`, `patches` | The kinds are in `grounds` of the map: grip, top speed, bumps, colour. They fade into each other. |
+| Boost strip | `strips` | |
+| Lava right beside the road | `bank` | A small number gives a steep edge. |
+
+## Lava
+
+`lava(x, z)` says how high the lava is, so it can have any shape and can also run downhill. It is seen wherever `land` is lower.
+Whoever touches it is back on their own road 2.4 seconds later, and behind the gap if they were close to one.
+
+## How far vehicles jump
+
+The distance from the lip in metres, flat out, measured in the game. The three numbers are for a landing that is level, 10
+metres lower and 20 metres lower. The strip lies 16 metres before the ramp.
+
+| Ramp and rise | Strip | Truck | Buggy |
+| --- | --- | --- | --- |
+| 18 and 2.6 | none | 44, 63, 76 | 49, 70, 84 |
+| 18 and 2.6 | `top: 1.35` | 76, 98, 115 | 85, 109, 126 |
+| 24 and 4 | none | 48, 65, 77 | 54, 72, 85 |
+| 24 and 4 | `top: 1.35` | 82, 104, 119 | 92, 114, 131 |
+
+Without a strip a bike flies about 10 metres further than a truck. With one it flies 8 metres less, because a strip gives it
+less speed. Leave a quarter of the distance spare, because few people arrive flat out.
+
+## Before it is done
+
+`mistakes` in `tests/maps/check.ts` finds roads that do not meet, bridges that are missing or too low, and lava on the road.
+The tests run it on every map that has both ways and lava. A map with `grounds` is drawn in a plain look until it gets its own.

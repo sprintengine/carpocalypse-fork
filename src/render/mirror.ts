@@ -78,4 +78,8 @@ export class Mirror {
     renderer.shadowMap.autoUpdate = autoUpdate;
     this.hidden.forEach((o, i) => (o.visible = was[i]));
   }
+
+  dispose(): void {
+    this.target.dispose();
+  }
 }

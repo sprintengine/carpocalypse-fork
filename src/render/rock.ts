@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CLIFF_SIDES, cliffLayers, layerPoint, underCliff, type Cliff } from '../sim/cliffs';
 import { noise, rng } from '../sim/noise';
 import { rockPoints } from '../sim/props';
-import { GRID, WORLD, type Track } from '../sim/track';
+import type { Track, World } from '../sim/track';
 import { LAYER, surfaceGlsl, surfaces } from './surface';
 
 export const SUN_DIR = new THREE.Vector3(-0.62, 0.52, 0.46).normalize();
@@ -139,9 +139,9 @@ export function shadeWith(s: { fragmentShader: string; uniforms: Record<string, 
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vL.x; reflectedLight.directSpecular *= vL.x; reflectedLight.indirectDiffuse *= vL.y; reflectedLight.indirectSpecular *= vL.y;');
 }
 
-export function rockMaterial(size = 1, local = false): THREE.MeshStandardMaterial {
+export function rockMaterial(size = 1, local = false, snowy = false): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
-  m.customProgramCacheKey = () => `rock${size}${local}`;
+  m.customProgramCacheKey = () => `rock${size}${local}${snowy}`;
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n#ifdef USE_INSTANCING\nattribute vec2 aLight;\n#endif')
@@ -156,7 +156,11 @@ export function rockMaterial(size = 1, local = false): THREE.MeshStandardMateria
         vW = wp.xyz * ${size.toFixed(3)}; vN = wn;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n${rockGlsl()}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat hgt; vec3 bend; vec3 wn = normalize(vN); diffuseColor.rgb *= pow(max(rockFace(rockColour(vW, wn, hgt), vW, wn, length(vViewPosition), bend), 0.0), vec3(1.45));')
+      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat hgt; vec3 bend; vec3 wn = normalize(vN); vec3 stone = rockFace(rockColour(vW, wn, hgt), vW, wn, length(vViewPosition), bend);${snowy ? /* glsl */ `
+        // Grey stone, with snow on top for as long as the ground is white.
+        stone = mix(vec3(0.26,0.24,0.25), vec3(0.70,0.64,0.60), smoothstep(0.2, 0.7, dot(stone, vec3(0.4, 0.4, 0.2))));
+        stone = mix(stone, vec3(0.80,0.86,0.94), smoothstep(0.45, 0.7, wn.y + (fb(vW.xz * 1.3) - 0.5) * 0.4) * (1.0 - smoothstep(900.0, 1700.0, vW.z)));` : ''}
+        diffuseColor.rgb *= pow(max(stone, 0.0), vec3(1.45));`)
       .replace('#include <normal_fragment_maps>', 'normal = dent(-vViewPosition, normal, hgt, 0.9);\nnormal = normalize(normal + (viewMatrix * vec4(bend, 0.0)).xyz * 0.9);');
     shadeWith(s);
   };
@@ -239,17 +243,19 @@ export function boulderGeometry(variant: number, light: boolean): THREE.BufferGe
 /** Works out once, while loading, where the walls block the sun and the sky. The live shadows cover only the nearby ground. */
 export class Shade {
   private readonly top: Float32Array;
+  private readonly world: World;
 
   constructor(track: Track, cliffs: Cliff[]) {
+    this.world = track.world;
     this.top = track.heights.slice();
     for (const c of cliffs) {
-      const R = Math.ceil((Math.max(c.sx, c.sz) * 1.5) / WORLD.cell);
-      const ci = Math.round((c.x + WORLD.halfX) / WORLD.cell);
-      const cj = Math.round((c.z + WORLD.halfZ) / WORLD.cell);
-      for (let i = Math.max(0, ci - R); i <= Math.min(GRID.nx, ci + R); i++) {
-        for (let j = Math.max(0, cj - R); j <= Math.min(GRID.nz, cj + R); j++) {
-          if (!underCliff(c, i * WORLD.cell - WORLD.halfX, j * WORLD.cell - WORLD.halfZ, -0.5)) continue;
-          const k = i * (GRID.nz + 1) + j;
+      const R = Math.ceil((Math.max(c.sx, c.sz) * 1.5) / this.world.cell);
+      const ci = Math.round((c.x + this.world.halfX) / this.world.cell);
+      const cj = Math.round((c.z + this.world.halfZ) / this.world.cell);
+      for (let i = Math.max(0, ci - R); i <= Math.min(this.world.nx, ci + R); i++) {
+        for (let j = Math.max(0, cj - R); j <= Math.min(this.world.nz, cj + R); j++) {
+          if (!underCliff(c, i * this.world.cell - this.world.halfX, j * this.world.cell - this.world.halfZ, -0.5)) continue;
+          const k = i * (this.world.nz + 1) + j;
           this.top[k] = Math.max(this.top[k], c.y + c.sy * 0.95);
         }
       }
@@ -257,9 +263,9 @@ export class Shade {
   }
 
   private at(x: number, z: number): number {
-    const i = Math.round((x + WORLD.halfX) / WORLD.cell);
-    const j = Math.round((z + WORLD.halfZ) / WORLD.cell);
-    return i < 0 || j < 0 || i > GRID.nx || j > GRID.nz ? -99 : this.top[i * (GRID.nz + 1) + j];
+    const i = Math.round((x + this.world.halfX) / this.world.cell);
+    const j = Math.round((z + this.world.halfZ) / this.world.cell);
+    return i < 0 || j < 0 || i > this.world.nx || j > this.world.nz ? -99 : this.top[i * (this.world.nz + 1) + j];
   }
 
   /** How much sun reaches a point, from 0 to 1. `skip` is how far to go before looking for walls. */

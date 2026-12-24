@@ -16,12 +16,13 @@ export class Probes {
   /** `ready` moves the sun's shadows to the place that is about to be photographed. */
   constructor(private readonly renderer: THREE.WebGLRenderer, scene: THREE.Scene, track: Track, count: number, private readonly steps: number, ready: (at: THREE.Vector3) => void) {
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const road = track.main.samples;
+    // The places are spread over all the roads of the map, in the order of the race.
+    const road = track.routes.flatMap((r) => r.samples).sort((a, b) => a.s - b.s);
     const { autoUpdate } = renderer.shadowMap;
     renderer.shadowMap.autoUpdate = false;
     for (let i = 0; i < count; i++) {
       const p = road[Math.floor((i / count) * road.length)];
-      const at = new THREE.Vector3(p.x, track.heightAt(p.x, p.z) + 2.6, p.z);
+      const at = new THREE.Vector3(p.x, Math.max(p.solid ? p.y : -Infinity, track.heightAt(p.x, p.z)) + 2.6, p.z);
       ready(at);
       renderer.shadowMap.needsUpdate = true;
       this.spots.push({ at, shot: pmrem.fromScene(scene, 0, 0.5, 2600, { position: at }) });
@@ -83,5 +84,11 @@ export class Probes {
       this.pen.update(this.renderer, this.box);
     }
     this.renderer.shadowMap.autoUpdate = autoUpdate;
+  }
+
+  dispose(): void {
+    for (const s of this.spots) s.shot.dispose();
+    this.out.dispose();
+    this.mix.dispose();
   }
 }

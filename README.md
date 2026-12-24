@@ -37,9 +37,10 @@ beside `npm start`.
 ## How it is built
 
 - `src/sim/` holds the track, the physics, the bots and the race rules. It has no browser code, so a server can run it too.
+- `src/sim/maps/` holds the maps. Its `README.md` says how to make one: roads that split, bridges, jumps, lava and slippery ground.
 - `src/render/` draws all of that with Three.js. Every model and texture is made in code. The sounds are recordings, and `src/sounds/README.md` says where they come from.
 - `src/render/surface.ts` makes the close-up textures for the ground and the rock. `probes.ts` takes the pictures of the land
-  that paint, metal and puddles mirror, and `mirror.ts` draws the mirror image in the river. Phones get smaller textures and
+  that paint, metal and puddles mirror, and `mirror.ts` draws the mirror image in a river. Phones get smaller textures and
   no mirror image, and a computer that cannot keep up drops the mirror image first.
 - `src/music/` holds the music, and `src/music.ts` says which track plays on which screen and map.
 - `src/net/` connects friends. The server runs the whole race with the bots and decides the places. Each person's device

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { underCliff, type Cliff } from '../sim/cliffs';
 import type { Prop } from '../sim/props';
-import { GRID, WATER_Y, WORLD, type Track } from '../sim/track';
+import { WATER_Y, type Track, type World } from '../sim/track';
 import type { Mirror } from './mirror';
 import { noiseTile, type Shade, SUN_DIR } from './rock';
 
 /** The height of the ground as a picture, so that shaders can tell how deep the water is and where the ground starts. */
 export function groundPicture(track: Track): THREE.DataTexture {
-  const [w, h] = [GRID.nx + 1, GRID.nz + 1];
+  const [w, h] = [track.world.nx + 1, track.world.nz + 1];
   const half = new Uint16Array(w * h);
   for (let ix = 0; ix < w; ix++) for (let iz = 0; iz < h; iz++) half[iz * w + ix] = THREE.DataUtils.toHalfFloat(track.heights[ix * h + iz]);
   const t = new THREE.DataTexture(half, w, h, THREE.RedFormat, THREE.HalfFloatType);
@@ -17,14 +17,14 @@ export function groundPicture(track: Track): THREE.DataTexture {
 }
 
 /** Reads the ground height. The picture has one more point than it has squares, so its edges are half a point in. */
-export const GROUND_GLSL = /* glsl */ `
+export const groundGlsl = (world: World): string => /* glsl */ `
 uniform sampler2D uGround;
-float groundAt(vec2 p){ return texture2D(uGround, ((p + vec2(${WORLD.halfX.toFixed(1)}, ${WORLD.halfZ.toFixed(1)})) / ${WORLD.cell.toFixed(1)} + 0.5) / vec2(${(GRID.nx + 1).toFixed(1)}, ${(GRID.nz + 1).toFixed(1)})).r; }
+float groundAt(vec2 p){ return texture2D(uGround, ((p + vec2(${world.halfX.toFixed(1)}, ${world.halfZ.toFixed(1)})) / ${world.cell.toFixed(1)} + 0.5) / vec2(${(world.nx + 1).toFixed(1)}, ${(world.nz + 1).toFixed(1)})).r; }
 `;
 
 /** For every metre of river: which way it flows, how much it foams against rocks, and how much sun it gets. */
 function riverPicture(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade): THREE.DataTexture {
-  const [w, h] = [WORLD.halfX * 2, WORLD.halfZ * 2];
+  const [w, h] = [track.world.halfX * 2, track.world.halfZ * 2];
   const out = new Uint16Array(w * h * 4);
   const put = THREE.DataUtils.toHalfFloat;
   const wet = (c: { x: number; z: number }, r: number): boolean => {
@@ -33,10 +33,11 @@ function riverPicture(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade
   };
   const stacks = cliffs.filter((c) => c.y < WATER_Y + 1 && wet(c, Math.max(c.sx, c.sz)));
   const rocks = props.filter((p) => p.kind === 'rock' && p.y < WATER_Y + 1 && p.y + p.scale * 0.6 > WATER_Y && wet(p, p.scale));
-  const pts = track.river;
+  // Water stands still on a map that has no river.
+  const pts = track.river.length ? track.river : [{ x: 1e6, y: 0, z: 0 }];
   for (let i = 0; i < w; i++) {
     for (let j = 0; j < h; j++) {
-      const [x, z] = [i + 0.5 - WORLD.halfX, j + 0.5 - WORLD.halfZ];
+      const [x, z] = [i + 0.5 - track.world.halfX, j + 0.5 - track.world.halfZ];
       if (track.heightAt(x, z) > WATER_Y + 1.5) continue;
       let [best, at] = [Infinity, 0];
       for (let k = 0; k < pts.length; k++) {
@@ -86,7 +87,7 @@ export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: 
       uniform float uT; uniform sampler2D uTile, uRiver, uMirror; uniform mat4 uMirrorAt; uniform float uMirrorOn; uniform vec3 uSun; varying vec3 vW;
       #include <common>
       #include <fog_pars_fragment>
-      ${GROUND_GLSL}
+      ${groundGlsl(track.world)}
       float wave(vec2 p){ return texture2D(uTile, p * 0.024).r + 0.32 * texture2D(uTile, p * 0.083 + 0.4).r; }
       vec3 swell(vec2 p){ const float e = 0.22; float a = wave(p); return vec3(a - wave(p + vec2(e, 0.0)), a - wave(p + vec2(0.0, e)), a); }
       float lace(vec2 p){ return texture2D(uTile, p * 0.045).g * 0.6 + texture2D(uTile, p * 0.11 + 0.3).g * 0.4; }
@@ -95,7 +96,7 @@ export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: 
         float ground = groundAt(p);
         float depth = ${WATER_Y.toFixed(1)} - ground;
         if (depth < -0.12) discard;
-        vec4 river = texture2D(uRiver, (p + vec2(${WORLD.halfX.toFixed(1)}, ${WORLD.halfZ.toFixed(1)})) / vec2(${(WORLD.halfX * 2).toFixed(1)}, ${(WORLD.halfZ * 2).toFixed(1)}));
+        vec4 river = texture2D(uRiver, (p + vec2(${track.world.halfX.toFixed(1)}, ${track.world.halfZ.toFixed(1)})) / vec2(${(track.world.halfX * 2).toFixed(1)}, ${(track.world.halfZ * 2).toFixed(1)}));
         // The pattern is carried along by the river. Two copies take turns, so that neither gets stretched for long.
         float turn = uT * 0.32 + texture2D(uTile, p * 0.006).r;
         float t1 = fract(turn), t2 = fract(turn + 0.5), k = abs(t1 * 2.0 - 1.0);
@@ -149,7 +150,7 @@ export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: 
         #include <fog_fragment>
       }`,
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(WORLD.halfX * 2, WORLD.halfZ * 2).rotateX(-Math.PI / 2), mat);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(track.world.halfX * 2, track.world.halfZ * 2).rotateX(-Math.PI / 2), mat);
   mesh.position.y = WATER_Y;
   mesh.renderOrder = 1;
   return { mesh, reflect: (m) => void Object.assign(uniforms, m.uniforms), tick: (t) => (uniforms.uT.value = t) };

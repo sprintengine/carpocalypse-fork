@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { PARTS, type Part } from '../sim/ragdoll';
 import type { Race, Racer } from '../sim/race';
-import type { Track } from '../sim/track';
 import { SPECS } from '../sim/vehicle';
 import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
 import { flat, underneath } from './under';
@@ -26,7 +25,7 @@ export class Actors {
   readonly group = new THREE.Group();
   readonly list: Actor[];
 
-  constructor(private readonly race: Race, private readonly track: Track) {
+  constructor(private readonly race: Race) {
     this.list = race.racers.map((r) => {
       const model = buildVehicle(r.vehicle.kind, r.colour);
       const under = new THREE.Mesh(flat, underneath.clone());
@@ -126,7 +125,8 @@ export class Actors {
   /** Lays the shade on the ground. It fades as the vehicle leaves the ground or rolls over. */
   private shade(a: Actor, s: (typeof SPECS)[keyof typeof SPECS]): void {
     const { position: p, quaternion: q } = a.model.root;
-    const heightAt = (x: number, z: number): number => this.track.heightAt(x, z);
+    // It may be on a bridge.
+    const heightAt = (x: number, z: number): number => this.race.track.floorAt(x, p.y, z);
     const y = heightAt(p.x, p.z);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
     const high = p.y + s.wheelY - s.wheelR - y;
