@@ -77,6 +77,7 @@ function work(track: Track): Prop[] {
   const cliffs = buildCliffs(track);
   const roads = [track.main, ...track.branches].flatMap((b) => b.samples.map((p) => ({ p, gap: !p.solid })));
   const roadDist = (x: number, z: number): number => {
+    if (track.net) return track.edgeAt(x, z);
     let d = Infinity;
     for (const { p, gap } of roads) d = Math.min(d, Math.hypot(p.x - x, p.z - z) - p.half - (gap ? 6 : 0));
     return d;
@@ -94,7 +95,7 @@ function work(track: Track): Prop[] {
   track.map.scatter({
     track, r, roadDist, slope, add,
     covered: (x, z) => cliffs.some((c) => underCliff(c, x, z, 1)),
-    put: (kind, x, z, yaw) => out.push({ kind, x, z, y: track.heightAt(x, z), yaw, scale: 1, variant: 0 }),
+    put: (kind, x, z, yaw, scale = 1) => out.push({ kind, x, z, y: track.heightAt(x, z), yaw, scale, variant: 0 }),
   });
   return out;
 }
@@ -107,6 +108,7 @@ export function landmarks(track: Track): { arch: Landmark & { half: number }; si
   const arch = { x: p.x, y: track.heightAt(p.x, p.z), z: p.z, yaw: Math.atan2(p.tx, p.tz), half: p.half + 1.6 };
   const signs: Landmark[] = [];
   const poles: Landmark[] = [];
+  if (track.net) return { arch, signs, poles };
   for (const b of track.branches) {
     const lip = b.samples.findIndex((q) => !q.solid) - 1;
     // A branch without a jump needs no flags.
