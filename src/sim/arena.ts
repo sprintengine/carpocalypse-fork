@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 
 /** What stands or lies at a place of an arena, for bots that look for a way. `flood` is a path that lava covers now and then. */
-export type Kind = 'open' | 'lava' | 'wall' | 'bridge' | 'cave' | 'flood' | 'gap' | 'ramp';
+export type Kind = 'open' | 'lava' | 'wall' | 'bridge' | 'cave' | 'flood' | 'gap' | 'ramp' | 'ice';
 
 /** Where a team lives. `yaw` is the way that its entrance looks, as the heading of a vehicle that drives out. */
 export interface Base { x: number; z: number; yaw: number; radius: number }
@@ -21,15 +21,19 @@ export const TEAMS = [{ name: 'Blue', colour: '#2478ff' }, { name: 'Purple', col
 
 /** An open field on which two teams play. Everything on it is the same after half a turn around the middle, so neither side is better. */
 export interface Arena {
+  /** A volcano when it is left out. */
+  look?: 'ice';
   bases: [Base, Base];
   kind: (x: number, z: number) => Kind;
   /** The ways across, for bots that pick one, each as the place in its middle. A jump has the place in front of its ramp on the side of the first team. */
-  crossings: { name: string; x: number; z: number; jump?: { x: number; z: number } }[];
+  crossings: { name: string; x: number; z: number; jump?: { x: number; z: number }; /** 1 when it runs downhill towards +X, and -1 the other way. */ downhill?: 1 | -1 }[];
   blocks: Block[];
   vents: Vent[];
   ramps: Ramp[];
   /** The paths that lava covers now and then, from one end to the other, with half their width. */
   floods: [ax: number, az: number, bx: number, bz: number, half: number][];
+  /** Places where the ice breaks. `late` is how many seconds after the round of `TIDE` they open. */
+  holes?: { x: number; z: number; radius: number; late: number }[];
   /** How high the lava stands on a `flood` path while it is covered. */
   flood: number;
 }

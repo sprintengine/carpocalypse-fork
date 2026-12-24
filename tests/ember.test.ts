@@ -97,7 +97,7 @@ test('lava and vents warn before they burn, in the same round every time', () =>
 
 test('each mode goes round its own maps', () => {
   expect(mapsFor('race')).not.toContain('ember');
-  expect(mapAfter('ember')).toBe('ember');
+  expect(mapsFor('flags').map(mapAfter)).toEqual(['frost', 'ember']);
   const [first, ...rest] = mapsFor('race');
   expect([...rest, first].map((_, i) => mapAfter(mapsFor('race')[i]))).toEqual([...rest, first]);
 });
