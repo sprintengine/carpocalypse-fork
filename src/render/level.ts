@@ -42,7 +42,9 @@ const found = (): Level | null => {
   const s = localStorage.getItem('graphics-auto');
   return isLevel(s) ? s : null;
 };
-export const levelFor = (phone: boolean): Level => chosen() ?? found() ?? (phone ? 'medium' : 'high');
+/** What the game picks for this device by itself. */
+export const autoFor = (phone: boolean): Level => found() ?? (phone ? 'medium' : 'high');
+export const levelFor = (phone: boolean): Level => chosen() ?? autoFor(phone);
 
 /** Remembers the choice. It counts from the next time that the game loads. */
 export function choose(level: Level | null): void {
