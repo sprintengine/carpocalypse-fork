@@ -184,9 +184,10 @@ export class Vehicle {
 
     const depth = WATER_Y - (pos.y + s.wheelY - s.wheelR);
     this.inWater = depth > 0.15 && this.track.heightAt(pos.x, pos.z) < WATER_Y;
-    const road = this.track.maskAt(pos.x, pos.z, 0);
-    this.mud = this.track.maskAt(pos.x, pos.z, 1);
-    const gripMul = 1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0);
+    const deck = this.track.deckAt(pos.x, pos.y, pos.z) !== null;
+    const road = deck ? 1 : this.track.maskAt(pos.x, pos.z, 0);
+    this.mud = deck ? 0 : this.track.maskAt(pos.x, pos.z, 1);
+    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * (this.track.map.grip?.(pos.x, pos.z) ?? 1);
 
     const perWheel = s.mass / 4;
     const k = perWheel * 105;

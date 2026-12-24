@@ -1,16 +1,24 @@
-import { clamp, fbm, lerp, noise, smoothstep } from './noise';
+import { buildNet, type Deck } from './course';
+import type { Jump, MapData, Net, P, Surface } from './maps/map';
+import { clamp, lerp, noise, smoothstep } from './noise';
 
 /**
- * The canyon circuit. Everything here is plain data and maths with no browser code, so a server can run it too.
+ * A circuit, built from the data of its map. This is all maths with no browser code, so a server can run it too.
  * X runs from left to right, Z runs towards the viewer, and Y is up. Units are metres.
  */
-export const WORLD = { halfX: 400, halfZ: 290, cell: 2 };
 export const WATER_Y = 2;
-const NX = (WORLD.halfX * 2) / WORLD.cell;
-const NZ = (WORLD.halfZ * 2) / WORLD.cell;
-export const GRID = { nx: NX, nz: NZ };
+/** The distance between two corners of the ground. */
+const CELL = 2;
 
-type P = [x: number, z: number, y: number];
+/** The size of the land, which lies around the middle of the world. */
+export interface World {
+  halfX: number;
+  halfZ: number;
+  cell: number;
+  /** How many squares of ground there are each way. */
+  nx: number;
+  nz: number;
+}
 
 export interface Sample {
   x: number;
@@ -28,6 +36,8 @@ export interface Sample {
   solid: boolean;
   /** The fastest speed that a bot should carry here. */
   vmax: number;
+  /** The road is a bridge here, so the ground is somewhere below it. */
+  deck?: boolean;
 }
 
 export interface Route {
@@ -37,35 +47,11 @@ export interface Route {
   step: number;
   s0: number;
   s1: number;
+  /** On a one-way map: the roads that leave from its end, the roads that lead to its start, and the number of the place at its end. */
+  next?: Route[];
+  prev?: Route[];
+  end?: number;
 }
-
-interface Jump {
-  at: P;
-  gap: number;
-  ramp: number;
-  rise: number;
-  landRise: number;
-  land: number;
-}
-
-const MAIN: P[] = [
-  [-156, 195, 8], [0, 214, 8], [143, 208, 9], [260, 169, 13], [318, 91, 21], [325, 0, 32], [305, -91, 41],
-  [247, -169, 47], [143, -201, 47], [40, -195, 43], [-65, -195, 35], [-169, -182, 28], [-260, -130, 22],
-  [-305, -40, 15], [-299, 50, 8], [-284, 128, 1.3], [-234, 182, 6],
-];
-const RIVER_JUMP: P[] = [
-  [-100, 203, 8], [-40, 186, 9], [2, 140, 10], [34, 90, 9], [84, 66, 7], [130, 54, 4], [172, 52, 1.3], [226, 78, 8],
-  [292, 128, 17],
-];
-const CLIFF_DROP: P[] = [
-  [115, -200, 46], [45, -174, 45], [-12, -156, 44], [-70, -144, 32], [-140, -132, 27], [-200, -138, 25],
-  [-250, -137, 22.6],
-];
-
-export const RIVER: [number, number][] = [
-  [195, -123], [213, -52], [197, 26], [143, 84], [65, 113], [-26, 110], [-117, 91], [-208, 110], [-284, 130],
-  [-430, 137],
-];
 
 function catmull(a: number, b: number, c: number, d: number, t: number): number {
   return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
@@ -181,50 +167,52 @@ function nearestIndex(samples: Sample[], x: number, z: number): number {
   return best;
 }
 
-/** Rises from 0 to 1 in three rocky steps, which gives the canyon walls their layers. */
-function terrace(t: number): number {
-  const steps = 3;
-  const v = clamp(t, 0, 1) * steps;
-  const i = Math.min(steps - 1, Math.floor(v));
-  return (i + smoothstep(0.45, 1, v - i)) / steps;
-}
-
 export class Track {
   readonly main: Route;
   readonly branches: Route[];
   readonly length: number;
+  /** The middle of the river, from its source to the far edge. It is empty on a map without one. */
+  readonly river: { x: number; y: number; z: number }[];
   /** Heights at the grid corners, indexed by ix * (nz + 1) + iz, which is the order that Rapier wants. */
-  /** The middle of the river, from the waterfall to the far edge. */
-  readonly river = sampleCurve(RIVER.map(([x, z]) => [x, z, 0] as P), false, 3);
-  readonly heights = new Float32Array((NX + 1) * (NZ + 1));
+  readonly heights: Float32Array;
   /** For each grid corner: how much road, mud, grass and wet bank there is, from 0 to 1. */
-  readonly masks = new Float32Array((NX + 1) * (NZ + 1) * 4);
+  readonly masks: Float32Array;
   /** How far each grid corner is to the side of the nearest road, for drawing the worn wheel tracks. */
-  readonly across = new Float32Array((NX + 1) * (NZ + 1)).fill(30);
+  readonly across: Float32Array;
   /** Where the start line is along the lap. */
-  readonly startS = 34;
+  readonly startS: number;
+  readonly world: World;
+  /** The roads of a one-way map, or undefined for a lap. */
+  readonly net: Net | undefined;
+  /** The main road and all the others. */
+  readonly routes: Route[];
+  readonly decks: Deck[] = [];
+  /** On a one-way map: how far each grid corner is from the edge of the nearest road, up to 24 metres. */
+  private readonly edges: Float32Array | null = null;
 
-  constructor() {
-    this.main = buildRoute('main', MAIN, true, 10);
-    this.length = this.main.samples.length * this.main.step;
-    for (const p of this.main.samples) {
-      // Rolling bumps on the low road, and three jumps along the plateau and the forest.
-      const wave = (a: number, b: number, amp: number, len: number): void => {
-        if (p.s > a && p.s < b) p.y += amp * (0.5 - 0.5 * Math.cos(((p.s - a) / len) * Math.PI * 2));
-      };
-      wave(230, 326, 1.15, 24);
-      wave(884, 920, 2.6, 36);
-      wave(1120, 1156, 2.3, 36);
-      wave(1236, 1290, 0.9, 18);
+  constructor(readonly map: MapData) {
+    this.startS = map.startS;
+    this.net = map.net;
+    const [halfX, halfZ] = map.half;
+    this.world = { halfX, halfZ, cell: CELL, nx: (halfX * 2) / CELL, nz: (halfZ * 2) / CELL };
+    const corners = (this.world.nx + 1) * (this.world.nz + 1);
+    this.heights = new Float32Array(corners);
+    this.masks = new Float32Array(corners * 4);
+    this.across = new Float32Array(corners).fill(30);
+    this.river = map.river.length ? sampleCurve(map.river.map(([x, z]) => [x, z, 0] as P), false, 3) : [];
+    if (map.net) {
+      const { routes, decks, edges } = buildNet(map, map.net, this);
+      this.routes = routes;
+      [this.main, ...this.branches] = routes;
+      this.decks = decks;
+      this.edges = edges;
+      this.length = Math.max(...routes.map((r) => r.s1));
+      return;
     }
-    this.branches = [
-      buildRoute('river-jump', RIVER_JUMP, false, 8, {
-        at: [4, 136, 0], gap: 36, ramp: 26, rise: 5.2, landRise: 3, land: 34,
-      }),
-      buildRoute('cliff-drop', CLIFF_DROP, false, 10, {
-        at: [-16, -155, 0], gap: 26, ramp: 14, rise: 1.2, landRise: 4, land: 36,
-      }),
-    ];
+    this.main = buildRoute('main', map.main.points, true, map.main.half);
+    this.length = this.main.samples.length * this.main.step;
+    if (map.bumps) for (const p of this.main.samples) p.y += map.bumps(p.s);
+    this.branches = map.branches.map((b) => buildRoute(b.name, b.points, false, b.half, b.jump));
     for (const b of this.branches) {
       const first = b.samples[0];
       const last = b.samples[b.samples.length - 1];
@@ -232,10 +220,17 @@ export class Track {
       b.s1 = this.main.samples[nearestIndex(this.main.samples, last.x, last.z)].s;
       for (const p of b.samples) p.s = lerp(b.s0, b.s1, p.d / last.d);
     }
+    this.routes = [this.main, ...this.branches];
     this.buildTerrain();
   }
 
+  /** How far people race, from the start line to the finish. */
+  distance(laps: number): number {
+    return this.net ? this.net.finish - this.startS : laps * this.length;
+  }
+
   private buildTerrain(): void {
+    const { halfX, halfZ, nx: NX, nz: NZ } = this.world;
     const routes = [this.main, ...this.branches];
     // Buckets of road samples, so that each grid corner looks only at the road near it.
     const B = 32;
@@ -250,13 +245,13 @@ export class Track {
     });
     for (let ix = 0; ix <= NX; ix++) {
       for (let iz = 0; iz <= NZ; iz++) {
-        const x = ix * WORLD.cell - WORLD.halfX;
-        const z = iz * WORLD.cell - WORLD.halfZ;
+        const x = ix * CELL - halfX;
+        const z = iz * CELL - halfZ;
         const k = ix * (NZ + 1) + iz;
         let river = Infinity;
         for (const p of this.river) river = Math.min(river, (p.x - x) ** 2 + (p.z - z) ** 2);
         river = Math.sqrt(river) + noise(x * 0.07, z * 0.07) * 2.5;
-        let y = naturalHeight(x, z, river);
+        let y = this.map.land(x, z, river);
         const riverT = smoothstep(9, 23, river);
         y = lerp(0.5 + noise(x * 0.15, z * 0.15) * 0.3, y, riverT);
 
@@ -299,14 +294,11 @@ export class Track {
         }
         this.heights[k] = y;
         const s = near[0]?.p.s ?? -1;
-        const mud = road * smoothstep(1185, 1215, s) * (1 - smoothstep(1420, 1450, s)) * (near[1] ? 0 : 1);
-        const forest = smoothstep(-120, -215, x) * smoothstep(-235, -190, z);
-        const bank = (1 - smoothstep(14, 44, river)) * 0.85;
-        const patches = smoothstep(0.12, 0.4, fbm(x * 0.018 + 40, z * 0.018, 3));
+        const [mud, green, wet] = this.map.ground({ x, z, y, road, river, s, branch: near.slice(1).map((e) => !!e) });
         this.masks[k * 4] = road;
         this.masks[k * 4 + 1] = mud;
-        this.masks[k * 4 + 2] = clamp(Math.max(forest, bank, patches * 0.7), 0, 1);
-        this.masks[k * 4 + 3] = 1 - smoothstep(2.2, 4.2, y);
+        this.masks[k * 4 + 2] = clamp(green, 0, 1);
+        this.masks[k * 4 + 3] = wet;
       }
     }
   }
@@ -321,8 +313,9 @@ export class Track {
   }
 
   private bilinear(x: number, z: number, get: (k: number) => number): number {
-    const fx = clamp((x + WORLD.halfX) / WORLD.cell, 0, NX - 1e-4);
-    const fz = clamp((z + WORLD.halfZ) / WORLD.cell, 0, NZ - 1e-4);
+    const { halfX, halfZ, nx: NX, nz: NZ } = this.world;
+    const fx = clamp((x + halfX) / CELL, 0, NX - 1e-4);
+    const fz = clamp((z + halfZ) / CELL, 0, NZ - 1e-4);
     const ix = Math.floor(fx);
     const iz = Math.floor(fz);
     const k = ix * (NZ + 1) + iz;
@@ -340,6 +333,11 @@ export class Track {
     return this.bilinear(x, z, (k) => this.masks[k * 4 + channel]);
   }
 
+  /** What the tyres roll on here. */
+  surfaceAt(x: number, z: number): Surface {
+    return this.map.surface(this, x, z);
+  }
+
   /** The sample at lap position s, on the main road or on a branch. */
   sampleAt(route: Route, s: number): Sample {
     if (route.closed) {
@@ -348,6 +346,80 @@ export class Track {
     }
     const t = clamp((s - route.s0) / (route.s1 - route.s0), 0, 1);
     return route.samples[Math.round(t * (route.samples.length - 1))];
+  }
+
+  edgeAt(x: number, z: number): number {
+    return this.edges ? this.bilinear(x, z, (k) => this.edges![k]) : 0;
+  }
+
+  /** The height of the bridge that something at this height is on, or null when it is not on one. */
+  deckAt(x: number, y: number, z: number): number | null {
+    for (const d of this.decks) {
+      if (Math.hypot(d.x - x, d.z - z) > d.reach) continue;
+      let [best, bd] = [d.samples[0], Infinity];
+      for (const p of d.samples) {
+        const q = (p.x - x) ** 2 + (p.z - z) ** 2;
+        if (q < bd) [best, bd] = [p, q];
+      }
+      if (bd < (best.half + 1.5) ** 2 && y > best.y - 2.5) return best.y;
+    }
+    return null;
+  }
+
+  /** The height of the road at a point near one of its samples. */
+  roadY(p: Sample, x: number, z: number): number {
+    return p.deck ? p.y : this.heightAt(x, z);
+  }
+
+  /** On a one-way map: the sample this many metres further on. `picks` says which road to take at the end of each one. */
+  ahead(route: Route, s: number, metres: number, picks: number[]): Sample {
+    let d = ((s - route.s0) / (route.s1 - route.s0)) * this.lengthOf(route) + metres;
+    while (d < 0 && route.prev?.length) d += this.lengthOf((route = route.prev[0]));
+    while (d > this.lengthOf(route) && route.next?.length) {
+      d -= this.lengthOf(route);
+      route = route.next[picks[route.end!]] ?? route.next[0];
+    }
+    return route.samples[clamp(Math.round(d / route.step), 0, route.samples.length - 1)];
+  }
+
+  lengthOf(route: Route): number {
+    return (route.samples.length - 1) * route.step;
+  }
+
+  /** The nearest sample of one road, looking only near position s. */
+  private nearOn(r: Route, x: number, y: number, z: number, s: number, window: number): { p: Sample; dist: number } | null {
+    if (s < r.s0 - window || s > r.s1 + window) return null;
+    const n = r.samples.length - 1;
+    const scale = n / (r.s1 - r.s0);
+    let best: Sample | null = null;
+    let bd = Infinity;
+    for (let i = Math.max(0, Math.floor((s - window - r.s0) * scale)); i <= Math.min(n, Math.ceil((s + window - r.s0) * scale)); i++) {
+      const p = r.samples[i];
+      // Height counts for a lot, because roads cross above each other.
+      const d = (p.x - x) ** 2 + (p.z - z) ** 2 + ((p.y - y) * 1.6) ** 2;
+      if (d < bd) [best, bd] = [p, d];
+    }
+    return best && { p: best, dist: Math.hypot(best.x - x, best.z - z) };
+  }
+
+  /**
+   * On a one-way map: the road that somebody is on. They stay on their own road, or go on to the one after it, until they
+   * have clearly left it and are on another one.
+   */
+  locateOn(x: number, y: number, z: number, s: number, route: Route, window = 60): { route: Route; p: Sample; dist: number } {
+    const pick = (list: Route[]): { route: Route; p: Sample; dist: number } | null => {
+      let best: { route: Route; p: Sample; dist: number } | null = null;
+      for (const r of list) {
+        const near = this.nearOn(r, x, y, z, s, window);
+        if (near && (!best || near.dist < best.dist - 0.01)) best = { route: r, ...near };
+      }
+      return best;
+    };
+    const own = pick([route, ...(route.next ?? []), ...(route.prev ?? [])]);
+    if (own && own.dist < own.p.half + 1) return own;
+    const other = pick(this.routes.filter((r) => r !== route && s > r.s0 - window && s < r.s1 + window));
+    if (!own) return other ?? { route, p: route.samples[0], dist: Infinity };
+    return other && other.dist < other.p.half + 1 && Math.abs(other.p.y - y) < 5 ? other : own;
   }
 
   /** The nearest road sample within `window` metres of lap position s. */
@@ -372,35 +444,4 @@ export class Track {
     }
     return { route, p: best, dist: Math.sqrt(bd) };
   }
-}
-
-/** The land before the road is cut through it: canyon floor, plateau, cliff walls and mesas. */
-function naturalHeight(x: number, z: number, river: number): number {
-  const w = fbm(x * 0.012, z * 0.012, 3) * 34;
-  let y = 8 + fbm(x * 0.02, z * 0.02, 3) * 7 + noise(x * 0.09, z * 0.09) * 0.7;
-
-  // The northern plateau. It is high in the east, and it steps down towards the forest in the west.
-  const top = lerp(21, lerp(29, 47, smoothstep(-52, -22, x + w * 0.15)), smoothstep(-240, -90, x));
-  const plateau = terrace((-128 - z + w * 0.35) / 22);
-  y = lerp(y, top + fbm(x * 0.03, z * 0.03) * 3, plateau);
-
-  // The wall above the cliff road.
-  const east = terrace((x + w * 0.2 - 317 + smoothstep(50, 125, z) * 26) / 26);
-  y = lerp(y, Math.max(y, lerp(64, 34, smoothstep(0, 220, z))), east);
-
-  // The big mesa in the middle, with a tower on top.
-  const mesa = Math.hypot(x + 20, (z + 38) * 1.25) + w * 0.7;
-  y = Math.max(y, lerp(y, 34, terrace((92 - mesa) / 34)));
-  y = Math.max(y, lerp(y, 58, terrace((30 - mesa) / 14)));
-
-  // Smaller buttes.
-  for (const [bx, bz, r, h] of [[-190, 20, 34, 27], [120, -70, 26, 30], [-60, 150, 13, 17], [120, 150, 28, 22], [215, 100, 20, 24]]) {
-    const d = Math.hypot(x - bx, z - bz) + w * 0.35;
-    y = Math.max(y, lerp(y, h, terrace((r - d) / (r * 0.5))));
-  }
-
-  // Walls around the edge of the world.
-  const rim = Math.min(x + 400, 290 - z, z + 290, 400 - x) + w * 0.4;
-  y = lerp(y, Math.max(y, 42 + fbm(x * 0.02, z * 0.02) * 30), terrace((44 - rim) / 32) * smoothstep(8, 26, river));
-  return y;
 }
