@@ -1,6 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { BOOST } from './boosts';
 import { clamp } from './noise';
+import { BURST } from './style';
 import { WATER_Y, type Track } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, yawQ, type Q4, type V3 } from './vec';
 
@@ -39,6 +40,8 @@ export interface Controls {
   /** -1 is left and 1 is right. */
   steer: number;
   handbrake: boolean;
+  /** They want to use the boost that they have earned. */
+  boost?: boolean;
 }
 
 export const GRAVITY = 12;
@@ -84,9 +87,12 @@ export class Vehicle {
   nitro = 0;
   /** The top speed that the last strip allows, compared with normal. */
   nitroTop = 1;
+  /** The boost that the driver earned is on. */
+  lit = false;
   up = v3(0, 1, 0);
   fwd = v3(0, 0, 1);
-  private expected = v3();
+  /** The speed that the last step should end with, which is the speed just before a collision. */
+  expected = v3();
 
   constructor(
     private readonly R: typeof RAPIER,
@@ -142,6 +148,11 @@ export class Vehicle {
     }
   }
 
+  /** Any boost is on, from a strip or from the driver. */
+  get boosting(): boolean {
+    return this.lit || this.nitro > 0;
+  }
+
   get pos(): V3 {
     return this.body.translation();
   }
@@ -159,6 +170,7 @@ export class Vehicle {
     this.steerAngle = 0;
     this.airTime = 0;
     this.nitro = 0;
+    this.lit = false;
     this.impact = 0;
     this.crewed = true;
   }
@@ -201,6 +213,9 @@ export class Vehicle {
     const full = s.travel + s.wheelR;
     const sag = GRAVITY / 105;
     this.nitro = Math.max(0, this.nitro - dt);
+    // The two kinds do not add up, so nobody flies further than the strips allow.
+    const own = this.lit ? 1 + (BURST.top - 1) * (bike ? 0.5 : 1) : 0;
+    const fast = Math.max(own, this.nitro > 0 ? this.nitroTop : 0);
     this.grounded = 0;
     this.sliding = 0;
     let normal = v3();
@@ -244,7 +259,7 @@ export class Vehicle {
       if (ctl.throttle > 0) {
         drive = ctl.throttle * s.accel * this.boost * Math.max(0, 1 - Math.max(0, vf / top) ** 3);
       }
-      if (this.nitro > 0 && vf > 0) drive += BOOST.push * clamp((s.vmax * this.nitroTop - vf) / 4, 0, 1);
+      if (fast && vf > 0) drive += BOOST.push * clamp((s.vmax * fast - vf) / 4, 0, 1);
       if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 : ctl.brake * 7 * Math.max(0, 1 + vf / 9);
       if (ctl.throttle === 0 && ctl.brake === 0) drive -= clamp(vf * 0.5, -1.6, 1.6);
       drive -= clamp(vf, -1, 1) * (0.25 + (1 - road) * 2.2 + this.mud * 0.7);

@@ -14,6 +14,16 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #speed { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); font-size: clamp(44px, 10vh, 88px); line-height: .9; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 #speed small { font-size: .3em; letter-spacing: 0; opacity: .85; }
 .touch #speed { top: max(14px, env(safe-area-inset-top)); bottom: auto; right: auto; left: 50%; transform: translateX(-50%); font-size: clamp(30px, 8vh, 56px); }
+/* The boost that somebody has earned. On a phone the pedal shows it. */
+#fuel { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(44px, 10vh, 88px) + 6px); width: clamp(130px, 17vw, 230px); height: clamp(12px, 2vh, 18px); border-radius: 9px; background: rgb(42 20 8 / .75); }
+#fuel i { display: block; width: calc(var(--fuel, 0) * 100%); min-width: 0; height: 100%; border-radius: inherit; background: #38b6ff; }
+#fuel.lit i { background: #e8fbff; box-shadow: 0 0 16px #38b6ff; }
+#fuel b { position: absolute; right: calc(100% + 10px); top: 50%; translate: 0 -50%; padding: 0 .5em; border-radius: 1em; font-size: 16px; font-style: normal; line-height: 1.5; background: rgb(34 12 5 / .75); }
+#fuel b::before { content: "Shift"; }
+[data-pad] #fuel b::before { content: var(--right); }
+#fuel.known b { display: none; }
+.touch:not([data-pad]) #fuel { display: none; }
+#wow { position: absolute; top: 20%; left: 0; right: 0; text-align: center; font-size: clamp(26px, 6.5vh, 58px); color: #7fd4ff; text-shadow: 0 3px 0 rgb(20 30 60 / .6), 0 0 22px rgb(20 30 60 / .4); opacity: 0; }
 #map { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(64px, calc(env(safe-area-inset-right) + 56px)); width: min(24vw, 230px); }
 .touch #map { width: min(20vw, 150px); }
 #big { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-size: min(34vh, 30vw); line-height: 1; color: #ffd21f; }
@@ -62,8 +72,11 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
   background: repeating-linear-gradient(0deg, rgb(20 16 14 / .62) 0 9px, transparent 9px 21px) 50% 50% / 62% 74% no-repeat, linear-gradient(170deg, #f5f1ea, #a9a39b);
   border: 3px solid rgb(40 26 18 / .75); box-shadow: 0 5px 0 rgb(40 20 8 / .5), 0 8px 20px rgb(40 20 8 / .3); opacity: .82; }
 #pad .gas { left: calc(max(20px, env(safe-area-inset-left)) + 84px); bottom: max(20px, env(safe-area-inset-bottom)); width: 88px; height: min(40vh, 158px); }
+#pad .boost { left: calc(max(20px, env(safe-area-inset-left)) + 84px); bottom: calc(max(20px, env(safe-area-inset-bottom)) + min(40vh, 158px) + 12px); width: 88px; height: min(17vh, 66px); overflow: hidden; background: rgb(42 20 8 / .6); }
+#pad .boost i { position: absolute; inset: 0; background: #38b6ff; transform: scaleY(var(--fuel, 0)); transform-origin: 50% 100%; }
 #pad .brake { left: max(20px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); width: 70px; height: min(23vh, 90px); }
 #pad .pedal.on { opacity: .34; transform: perspective(300px) rotateX(24deg) scaleY(.94); }
+#pad .boost.on { opacity: 1; border-color: #e8fbff; }
 #pad .gas.on { border-color: #ffd21f; }
 #pad .brake.on { border-color: #ff4a26; }
 #pad .wheel { position: absolute; right: max(26px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: min(46vh, 190px); height: min(46vh, 190px); overflow: visible; pointer-events: none; opacity: .85; transition: opacity .25s; filter: drop-shadow(0 5px 8px rgb(40 20 8 / .45)); }

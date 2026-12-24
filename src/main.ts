@@ -22,6 +22,7 @@ import { Nameplate } from './nameplate';
 import { Settings } from './settings';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, type MapId } from './sim/maps';
+import type { Way } from './sim/style';
 import { WATER_Y, type Route } from './sim/track';
 import { clamp } from './sim/noise';
 import { add, rotate, v3 } from './sim/vec';
@@ -514,6 +515,8 @@ function handle(e: RaceEvent): void {
   } else if (e.type === 'boost') {
     if (me || heard(e) > 0.5) sound.boost(heard(e) * (me ? 1 : 0.4));
     if (me) shake = Math.max(shake, 0.22);
+  } else if (e.type === 'style') {
+    if (me) wow(e.way);
   } else if (e.type === 'thrown') {
     sound.yell(heard(e));
     fallen.add(e.id);
@@ -525,6 +528,15 @@ function handle(e: RaceEvent): void {
   }
 }
 
+const PRAISE: Record<Way, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash' };
+/** Says what the boost was for. */
+function wow(way: Way): void {
+  const e = $('#wow');
+  e.textContent = PRAISE[way];
+  e.getAnimations().forEach((a) => a.cancel());
+  e.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.12, offset: 0.12 }, { opacity: 1, scale: 1, offset: 0.7 }, { opacity: 0, scale: 1 }], { duration: 1000, easing: 'ease-out' });
+}
+
 /** Dust, mud and spray from the back wheels of anybody near the camera. */
 function trail(dt: number): void {
   if (!race) return;
@@ -533,7 +545,7 @@ function trail(dt: number): void {
     const v = r.vehicle;
     const pos = v.pos;
     const speed = Math.abs(v.speed);
-    if (v.nitro > 0 && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
+    if (v.boosting && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
       // Blue flames from the back.
       const lv = v.body.linvel();
       const out = v3(lv.x - v.fwd.x * 9, lv.y, lv.z - v.fwd.z * 9);
@@ -702,6 +714,11 @@ function hud(): void {
   const left = Math.max(0, track.distance(r.laps) - me.progress);
   set('#lap', !track.round ? `${(left / 1000).toFixed(1)} km` : `${Math.min(r.laps, Math.max(1, Math.floor(me.progress / track.length) + 1))}/${r.laps}`);
   set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6)}<small> km/h</small>`);
+  document.body.style.setProperty('--fuel', me.fuel.toFixed(3));
+  const { lit } = me.vehicle;
+  $('#fuel').classList.toggle('lit', lit);
+  // Once they have used it, they know the button.
+  if (lit) $('#fuel').classList.add('known');
   const count = Math.ceil(-r.time);
   if (count !== lastCount && count <= 3 && count >= 0) {
     if (count) sound.beep();
@@ -808,7 +825,7 @@ function moveCamera(dt: number): void {
   camera.position.x += (Math.random() - 0.5) * shake;
   camera.position.y += (Math.random() - 0.5) * shake;
   camera.lookAt(gaze);
-  const fov = (portrait ? 74 : 60) + Math.min(16, fast * 0.42) + (v.nitro > 0 ? 13 : 0);
+  const fov = (portrait ? 74 : 60) + Math.min(16, fast * 0.42) + (v.boosting ? 13 : 0);
   camera.fov += (fov - camera.fov) * Math.min(1, dt * 4);
   camera.updateProjectionMatrix();
 }

@@ -6,6 +6,7 @@ import { addCliffColliders, buildCliffs } from './cliffs';
 import { addDeckColliders } from './course';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
 import { Ragdoll } from './ragdoll';
+import { BURST, Style, type Way } from './style';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, qmul, sub, v3, type Q4, type V3 } from './vec';
 import { G_WORLD, GRAVITY, KINDS, Vehicle, type Controls, type VehicleKind } from './vehicle';
@@ -24,6 +25,8 @@ export type RaceEvent =
   | { type: 'thrown'; id: number }
   | { type: 'reset'; id: number }
   | { type: 'boost'; id: number }
+  /** Somebody drove boldly, and got some boost for it. */
+  | { type: 'style'; id: number; way: Way }
   | { type: 'fence'; prop: number; vel: V3 };
 
 /** Where a vehicle is and what its driver is doing. This is what travels between computers. */
@@ -71,6 +74,10 @@ export interface Racer {
   /** The furthest distance raced since the last reset, and when that was. */
   far: number;
   farAt: number;
+  /** How much boost they have earned, from 0 to 1. */
+  fuel: number;
+  /** When their own boost was last on. */
+  litAt: number;
 }
 
 let ready: Promise<void> | null = null;
@@ -91,6 +98,7 @@ export class Race {
   private readonly fences: number[];
   private readonly bots: Bots;
   private order: Racer[] = [];
+  private readonly style: Style;
 
   constructor(
     readonly track: Track,
@@ -137,11 +145,12 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, colour: person || people.length > 9 ? id : people.length + ((id - people.length) % (10 - people.length)), vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0,
+        wet: false, burn: 0, trouble: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
+    this.style = new Style(this);
   }
 
   /** The road that a bot takes next. */
@@ -192,6 +201,7 @@ export class Race {
       at = this.roadPoint(p, lane, 1.2);
       if (this.racers.every((o) => o === r || len(add(o.vehicle.pos, mul(at, -1))) > 4.2)) break;
     }
+    this.style.moved(r);
     r.vehicle.place(at, Math.atan2(p.tx, p.tz), 9);
     r.trouble = 0;
     r.burn = 0;
@@ -222,6 +232,7 @@ export class Race {
       body.setLinvel(m.vel, true);
       body.setAngvel(m.ang, true);
       r.behind = null;
+      this.style.moved(r);
       return;
     }
     // The speed changes at once, and the distance is made up over the next few steps, so that nothing jumps.
@@ -245,6 +256,21 @@ export class Race {
     behind.turn = mul(behind.turn, 1 - part);
   }
 
+  /** Turns the boost that somebody earned on or off. */
+  private light(r: Racer): void {
+    const v = r.vehicle;
+    const was = v.lit;
+    if (r.remote) v.lit = !!r.controls.boost;
+    else {
+      v.lit = !!r.controls.boost && r.fuel > (was ? 0 : BURST.least) && v.crewed && !r.burn && r.finishedAt === null && this.time >= 0
+        && v.airTime < 0.2 && v.speed > 0;
+      if (v.lit) r.fuel = Math.max(0, r.fuel - DT / BURST.seconds);
+    }
+    if (!v.lit) return;
+    if (this.time - r.litAt > 0.5) this.events.push({ type: 'boost', id: r.id });
+    r.litAt = this.time;
+  }
+
   step(): void {
     const { track } = this;
     this.time += DT;
@@ -264,6 +290,7 @@ export class Race {
         // The road ends behind the finish, so they stop there, one behind the other.
         Object.assign(r.controls, { throttle: 0, brake: v.speed > 1.5 ? 1 : 0, handbrake: true });
       }
+      this.light(r);
       v.step(DT, go ? r.controls : { ...r.controls, handbrake: false });
       r.ragdoll?.step(DT);
     }
@@ -340,6 +367,7 @@ export class Race {
         }
       }
     }
+    this.style.step(DT);
     if (!this.judge) {
       this.order.sort((a, b) => a.place - b.place);
       return;
