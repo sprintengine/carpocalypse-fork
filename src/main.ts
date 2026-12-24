@@ -226,10 +226,14 @@ function clear(): void {
 }
 
 function meet(code?: string): void {
-  say('');
+  // The server may have to wake up first.
+  say('Getting your game…');
   link?.leave();
   link = new Link(menu.kind, stage.id);
+  awake();
+  link.onLost = () => say('Reconnecting…');
   link.onRoom = (l) => {
+    say(l.racing && current === 'menu' ? 'They are racing. You are in the next one' : '');
     history.replaceState(null, '', `?game=${l.code}`);
     if (current === 'menu') useMap(l.map);
     const picking = l.left !== null && menu.lobby?.left == null;
@@ -259,9 +263,21 @@ function meet(code?: string): void {
     menu.setLobby(null);
     history.replaceState(null, '', location.pathname);
     if (current === 'menu') home();
-    say(why === 'gone' ? 'That game has ended' : why === 'full' ? 'That game is full' : 'The game server is not answering');
+    say(why === 'gone' ? 'That game has ended' : why === 'full' ? 'That game is full' : why === 'moved' ? 'The game is open in another tab' : 'The game server is not answering');
   };
   link.open(code);
+}
+
+// Phones cut the connection of a page that nobody sees, so it is checked as soon as somebody looks again.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  link?.wake();
+  awake();
+});
+addEventListener('online', () => link?.wake());
+/** Keeps the screen of a phone on while its owner waits for the others. */
+function awake(): void {
+  if (phone && link) void navigator.wakeLock?.request('screen').catch(() => {});
 }
 $('#play').addEventListener('click', () => {
   sound.start();
@@ -343,6 +359,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   camPos.copy(focus).add(new THREE.Vector3(0, 9, 0));
   stage.arrive(focus);
   look.copy(focus);
+  say('');
   mode('race');
 }
 // The button appears under the thumb that was holding the pedal, so only a fresh press counts.

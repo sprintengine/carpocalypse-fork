@@ -1,13 +1,38 @@
 import type { MapId } from '../sim/maps';
 import type { Race, Racer } from '../sim/race';
 import type { VehicleKind } from '../sim/vehicle';
-import { readNews, writeMine, type Ask, type News, type Tell } from './wire';
+import { MAX_AGE, readNews, writeMine, type Ask, type News, type Tell } from './wire';
 
 type Lobby = Extract<Tell, { t: 'room' }>;
+export type No = Extract<Tell, { t: 'no' }>['why'] | 'offline';
 
+const OPEN = 1;
 const SEND_EVERY = 45;
 /** After this long without news, the bots drive themselves here until the server is back. */
 const SILENCE = 1200;
+/** News that is older than this when a frame gets to it was left over from before the page slept. */
+const OLD = 500;
+/** How many seconds without a word from the server mean that the connection is dead, even if the browser has not noticed. */
+const DEAD = 4;
+/** The same while a connection is being made. The first one may have to wait for the server to start. */
+const DIALLING = 5;
+const FIRST = 40;
+/** How often to try again before giving up: a few times to get in, and for about two minutes to get back. */
+const TRIES = { first: 4, back: 40 };
+
+/** What a link needs from the browser. A test brings its own. */
+export interface Surroundings {
+  now: () => number;
+  after: (ms: number, run: () => void) => void;
+  dial: () => WebSocket;
+  kept: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+}
+const browser = (): Surroundings => ({
+  now: () => performance.now(),
+  after: (ms, run) => void setTimeout(run, ms),
+  dial: () => new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`),
+  kept: sessionStorage,
+});
 
 /** This browser's connection to a room of friends. */
 export class Link {
@@ -16,21 +41,28 @@ export class Link {
   onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId) => void = () => {};
   /** The server has stopped running this race. */
   onEnd: () => void = () => {};
-  onNo: (why: 'gone' | 'full' | 'offline') => void = () => {};
+  onNo: (why: No) => void = () => {};
+  /** The connection is gone, and this keeps trying to get it back. `onRoom` says that it is back. */
+  onLost: () => void = () => {};
   private ws: WebSocket | null = null;
   private wanted = false;
   private code: string | undefined;
   private tries = 0;
   private race: Race | null = null;
   private you = 0;
-  private spell = 0;
+  /** The spell of driving that this page has caught up with. A fresh page has to hear from the server first. */
+  private spell: number | null = null;
   private delay = 60;
   private sentAt = 0;
   private newsAt = 0;
-  private tickedAt = 0;
+  /** The newest message about the race, until the next frame. */
+  private latest: News | null = null;
+  /** Seconds since the server last said anything. A page that sleeps does not count them. */
+  private quiet = 0;
+  private counting = false;
 
   /** `map` is the one that a new room starts with. */
-  constructor(private kind: VehicleKind, private readonly map: MapId) {}
+  constructor(private kind: VehicleKind, private readonly map: MapId, private readonly at: Surroundings = browser()) {}
 
   /** Opens a new room, or joins the one with this code. */
   open(code?: string): void {
@@ -38,29 +70,67 @@ export class Link {
     this.wanted = true;
     this.tries = 0;
     this.dial();
+    if (!this.counting) this.count();
   }
 
+  /** Looks once a second whether the server is still there. Phones often lose it without a word. */
+  private count(): void {
+    this.counting = this.wanted;
+    if (!this.wanted) return;
+    this.at.after(1000, () => this.count());
+    this.quiet++;
+    const open = this.ws?.readyState === OPEN;
+    if (this.waiting || this.quiet <= (!this.lobby ? FIRST : open ? DEAD : DIALLING)) return;
+    this.again();
+  }
+
+  /** The page is on the screen again, or the phone has found a network, so this is the moment to look. */
+  wake(): void {
+    if (!this.wanted || !this.lobby) return;
+    this.tries = 0;
+    if (this.ws?.readyState !== OPEN) this.dial();
+    else this.quiet = Math.max(this.quiet, DEAD - 1);
+  }
+
+  /** The connection is of no use any more, so this makes another. */
+  private again(): void {
+    const old = this.ws;
+    this.ws = null;
+    old?.close();
+    if (this.lobby) this.onLost();
+    if (this.tries++ >= (this.lobby ? TRIES.back : TRIES.first)) return this.stop('offline');
+    this.waiting = true;
+    const n = ++this.wait;
+    this.at.after(Math.min(3000, 300 * this.tries), () => this.wanted && this.waiting && n === this.wait && this.dial());
+  }
+  private waiting = false;
+  private wait = 0;
+
   private dial(): void {
-    const ws = (this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`));
+    this.waiting = false;
+    this.quiet = 0;
+    const old = this.ws;
+    const ws = (this.ws = this.at.dial());
+    old?.close();
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => {
-      const token = (this.code && sessionStorage.getItem(`room-${this.code}`)) || undefined;
-      this.ask({ t: 'join', code: this.code, token, kind: this.kind, map: this.map });
+      const token = (this.code && this.at.kept.getItem(`room-${this.code}`)) || undefined;
+      this.ask({ t: 'join', code: this.code, token, kind: this.kind, map: this.lobby?.map ?? this.map });
     };
     ws.onmessage = (e) => {
       if (ws !== this.ws) return;
-      if (typeof e.data === 'string') this.told(JSON.parse(e.data) as Tell);
-      else this.news(readNews(e.data as ArrayBuffer));
+      this.quiet = 0;
+      if (typeof e.data === 'string') return this.told(JSON.parse(e.data) as Tell);
+      // After a hold-up many of these arrive at once. Only the last one counts, or everybody would jump back first.
+      this.latest = readNews(e.data as ArrayBuffer);
+      this.newsAt = this.at.now();
     };
     ws.onclose = () => {
-      if (ws !== this.ws || !this.wanted) return;
-      // Phones drop their connection whenever they change network, so keep trying for a while.
-      if (this.tries++ < (this.lobby ? 20 : 1)) setTimeout(() => this.wanted && ws === this.ws && this.dial(), Math.min(3000, 300 * this.tries));
-      else this.stop('offline');
+      if (ws === this.ws && this.wanted) this.again();
     };
   }
 
-  private stop(why: 'gone' | 'full' | 'offline'): void {
+  private stop(why: No): void {
     this.shut();
     this.onNo(why);
   }
@@ -68,8 +138,10 @@ export class Link {
   private shut(): void {
     this.wanted = false;
     this.lobby = null;
-    this.ws?.close();
+    this.waiting = false;
+    const { ws } = this;
     this.ws = null;
+    ws?.close();
     this.free();
   }
 
@@ -79,20 +151,20 @@ export class Link {
       this.lobby = m;
       this.code = m.code;
       this.kind = m.kinds[m.you];
-      sessionStorage.setItem(`room-${m.code}`, m.token);
+      this.at.kept.setItem(`room-${m.code}`, m.token);
       this.onRoom(m);
     } else if (m.t === 'start') {
       this.onStart(m.seed, m.kinds, m.you, m.map);
     } else if (m.t === 'end') {
       this.free();
       this.onEnd();
-    } else {
+    } else if (m.t === 'no') {
       this.stop(m.why);
     }
   }
 
   private ask(m: Ask): void {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m));
+    if (this.ws?.readyState === OPEN) this.ws.send(JSON.stringify(m));
   }
 
   pick(kind: VehicleKind): void {
@@ -120,17 +192,19 @@ export class Link {
 
   leave(): void {
     this.ask({ t: 'leave' });
-    if (this.code) sessionStorage.removeItem(`room-${this.code}`);
+    if (this.code) this.at.kept.removeItem(`room-${this.code}`);
     this.race = null;
     this.shut();
   }
 
   /** Follows the server in this race from now on. */
   follow(race: Race, you: number): void {
+    // After a short break this page still has the wheel.
+    if (race !== this.race) this.spell = null;
     this.race = race;
     this.you = you;
-    this.spell = 0;
-    this.newsAt = performance.now();
+    this.latest = null;
+    this.newsAt = this.at.now();
     race.judge = false;
     for (const r of race.racers) r.remote = r.id !== you;
     race.racers[you].bot = false;
@@ -157,8 +231,7 @@ export class Link {
   private news(n: News): void {
     const { race } = this;
     if (!race || n.racers.length !== race.racers.length) return;
-    const now = performance.now();
-    this.newsAt = now;
+    const now = this.newsAt;
     if (n.stamp) {
       const trip = (now >>> 0) - n.stamp - n.held;
       if (trip >= 0 && trip < 3000) this.delay += (trip / 2 - this.delay) * 0.1;
@@ -167,7 +240,7 @@ export class Link {
     race.time += Math.abs(off) > 0.3 ? off : off * 0.05;
     // Messages do not arrive evenly, so the age comes from the time that the server wrote on this one. Guessing it from
     // the usual delay makes everybody speed up and slow down with each message.
-    const age = Math.min(0.25, Math.max(0, race.time - n.time));
+    const age = Math.min(MAX_AGE, Math.max(0, race.time - n.time));
     const { net } = race.track;
     // On a map with ways the road has to be found again as well.
     const jump = (r: Racer, s: News['racers'][number]): void => {
@@ -184,9 +257,8 @@ export class Link {
         if (net && Math.abs(race.track.apart(r.s, race.track.placeOf(s.progress))) > 40) jump(r, s);
         r.progress = s.progress;
         race.follow(r, s.moving, age);
-      } else if (n.spell !== this.spell && now - this.tickedAt < 500) {
-        // The server drove for a while, so carry on from where it got to. A hidden page waits until it is seen
-        // again, because the server keeps driving until then.
+      } else if (n.spell !== this.spell) {
+        // The server drove for a while, so carry on from where it got to.
         this.spell = n.spell;
         r.progress = s.progress;
         // The place on the lap has to match, or the way there would be counted as well.
@@ -201,10 +273,12 @@ export class Link {
   tick(): void {
     const { race } = this;
     if (!race) return;
-    const now = performance.now();
-    this.tickedAt = now;
+    const now = this.at.now();
+    const { latest } = this;
+    this.latest = null;
+    if (latest && now - this.newsAt < OLD) this.news(latest);
     if (now - this.newsAt > SILENCE) this.bots(race);
-    if (now - this.sentAt < SEND_EVERY || this.ws?.readyState !== WebSocket.OPEN) return;
+    if (this.spell === null || now - this.sentAt < SEND_EVERY || this.ws?.readyState !== OPEN) return;
     this.sentAt = now;
     this.ws.send(writeMine(race.racers[this.you], this.spell, now, this.delay) as Uint8Array<ArrayBuffer>);
   }
