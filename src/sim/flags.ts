@@ -214,7 +214,9 @@ export class Flags {
           this.hurt(a, RAM.press * dt, b);
           this.hurt(b, RAM.press * dt, a);
         }
-        if (v.impact < 1.5 || w.impact < 1.5 || time - this.hitAt[pair] < RAM.again) continue;
+        // A truck hardly feels a bike, so one of them is enough. Whoever comes down from a jump has not hit anybody.
+        const felt = [v, w].some((q) => q.impact >= 1.5 && !q.cleanLanding);
+        if (!felt || time - this.hitAt[pair] < RAM.again) continue;
         const way = sub(w.pos, v.pos);
         const far = len(way);
         if (far > v.spec.half.z + w.spec.half.z + 0.8) continue;

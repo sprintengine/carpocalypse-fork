@@ -3,6 +3,7 @@ import { TIDE, VENT } from '../src/sim/arena';
 import { RULES, teamOf, type Flags } from '../src/sim/flags';
 import { mapAfter, MAPS, trackOf } from '../src/sim/maps';
 import { DT, initPhysics, Race, type RaceEvent } from '../src/sim/race';
+import type { VehicleKind } from '../src/sim/vehicle';
 import { HOME, racing, WIFI } from './network';
 
 const arena = MAPS.ember.arena!;
@@ -14,8 +15,8 @@ beforeAll(async () => {
 });
 
 /** A match in which nobody drives, and the test puts everybody where it wants them. Odd ids are purple. */
-function match(): { race: Race; flags: Flags; put: (id: number, x: number, z: number, yaw?: number, speed?: number) => void; run: (seconds?: number) => RaceEvent[]; said: () => string[] } {
-  const race = new Race(trackOf('ember'), ['jeep', 'jeep', 'jeep', 'jeep'], 3);
+function match(kinds: VehicleKind[] = ['jeep', 'jeep', 'jeep', 'jeep']): { race: Race; flags: Flags; put: (id: number, x: number, z: number, yaw?: number, speed?: number) => void; run: (seconds?: number) => RaceEvent[]; said: () => string[] } {
+  const race = new Race(trackOf('ember'), kinds, 3);
   race.racers.forEach((r) => (r.bot = false));
   const heard: string[] = [];
   const run = (seconds = DT * 2): RaceEvent[] => {
@@ -120,14 +121,14 @@ test('lava breaks a vehicle, and the flag ends up where people can get it', () =
 });
 
 test('a ram costs the one who is hit more than the one who hits, and friends cost nothing', () => {
-  const crash = (a: number, b: number): [number, number] => {
-    const { race, flags, put, run } = match();
+  const crash = (a: number, b: number, speed = 22, kinds?: VehicleKind[]): [number, number] => {
+    const { race, flags, put, run } = match(kinds);
     flags.lives.forEach((l) => (l.safe = 0));
     // In front of the blue fort there is room.
     const s = [...Array(400)].map((_, i) => ({ x: -200 + (i % 20) * 10, z: -150 + Math.floor(i / 20) * 10 })).find((p) => Array.from({ length: 11 }, (_, k) => flags.nav.roomAt(p.x + k * 3, p.z)).every((n) => n > 8) && flags.nav.clear(p.x, p.z, p.x + 30, p.z, 6, true))!;
     put(b, s.x + 16, s.z, 0);
-    put(a, s.x, s.z, Math.PI / 2, 22);
-    run(1.2);
+    put(a, s.x, s.z, Math.PI / 2, speed);
+    run(24 / speed);
     const left: [number, number] = [flags.lives[a].health, flags.lives[b].health];
     race.dispose();
     return left;
@@ -137,6 +138,32 @@ test('a ram costs the one who is hit more than the one who hits, and friends cos
   expect(hits).toBeLessThan(100);
   expect(hits).toBeGreaterThan(hit);
   expect(crash(0, 2)).toEqual([100, 100]);
+  // The truck hardly feels the bike.
+  const [truck, bike] = crash(0, 1, 11, ['truck', 'bike', 'jeep', 'jeep']);
+  expect(bike).toBeLessThan(95);
+  expect(truck).toBeGreaterThan(bike);
+});
+
+test('foes who drive side by side lose nothing when one of them lands a jump', () => {
+  const { race, flags, put } = match();
+  flags.lives.forEach((l) => (l.safe = 0));
+  const s = [...Array(400)].map((_, i) => ({ x: -200 + (i % 20) * 10, z: -150 + Math.floor(i / 20) * 10 })).find((p) => Array.from({ length: 15 }, (_, k) => flags.nav.roomAt(p.x + k * 3, p.z)).every((n) => n > 8) && flags.nav.clear(p.x, p.z, p.x + 42, p.z, 6, true))!;
+  put(0, s.x, s.z, Math.PI / 2, 20);
+  put(1, s.x, s.z + 3.2, Math.PI / 2, 20);
+  const { body, pos } = race.racers[1].vehicle;
+  body.setTranslation({ x: pos.x, y: pos.y + 6, z: pos.z }, true);
+  const [a, b] = race.racers.map((r) => r.vehicle);
+  let [landed, near] = [false, Infinity];
+  for (let t = 0; t < 1.6; t += DT) {
+    race.step();
+    if (b.impact < 1.5 || landed) continue;
+    landed = true;
+    near = Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z);
+  }
+  expect(landed).toBe(true);
+  expect(near).toBeLessThan(4.5);
+  expect([flags.lives[0].health, flags.lives[1].health]).toEqual([100, 100]);
+  race.dispose();
 });
 
 test('the lava comes over the paths and goes again, and the vents throw people up', () => {
