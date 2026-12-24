@@ -7,6 +7,8 @@ const CELL = 2.5;
 const KINDS: Kind[] = ['open', 'lava', 'wall', 'bridge', 'cave', 'flood', 'gap', 'ramp'];
 /** Places that lead from one shore to the other. */
 const ACROSS: Kind[] = ['bridge', 'cave', 'flood', 'gap'];
+/** How wide a shore can be, in metres. */
+const SHORE = 12.5;
 /** How many fields for places other than the bases are kept. Each takes about 130 kB. */
 const KEPT = 80;
 /** The places that fields lead to are this far apart. */
@@ -61,11 +63,28 @@ export class Nav {
       const far = arena.crossings.map((q) => Math.hypot(q.x - x, q.z - z));
       this.gate[c] = far.indexOf(Math.min(...far));
     }
+    const steepAt = (x: number, z: number): number => Math.hypot(track.heightAt(x + 2, z) - track.heightAt(x - 2, z), track.heightAt(x, z + 2) - track.heightAt(x, z - 2)) / 4;
+    // A shore that falls away towards the lava is as good as lava, but not where a way across begins.
+    const nearest = (c: number, is: (k: Kind) => boolean): number => {
+      const [x, z] = this.middle(c);
+      let least = Infinity;
+      for (let u = -SHORE; u <= SHORE; u += CELL) for (let v = -SHORE; v <= SHORE; v += CELL) if (Math.hypot(u, v) < Math.min(least, SHORE) && is(this.kindAt(x + u, z + v))) least = Math.hypot(u, v);
+      return least;
+    };
+    const shore: number[] = [];
+    for (let c = 0; c < n; c++) {
+      if (KINDS[this.kinds[c]] !== 'open' || steepAt(...this.middle(c)) < 0.3) continue;
+      if (nearest(c, (k) => k === 'lava' || k === 'gap') < nearest(c, (k) => k === 'ramp' || (k !== 'gap' && ACROSS.includes(k)))) shore.push(c);
+    }
+    for (const c of shore) {
+      this.kinds[c] = KINDS.indexOf('lava');
+      this.room[c] = 0;
+    }
     this.spread();
     for (let c = 0; c < n; c++) {
       if (!this.room[c]) continue;
       const [x, z] = this.middle(c);
-      const steep = Math.hypot(track.heightAt(x + 2, z) - track.heightAt(x - 2, z), track.heightAt(x, z + 2) - track.heightAt(x, z - 2)) / 4;
+      const steep = steepAt(x, z);
       const room = this.room[c];
       const kind = KINDS[this.kinds[c]];
       const bumpy = (kind === 'ramp' || kind === 'gap' ? 0 : clamp((steep - 0.25) * 10, 0, 4))

@@ -211,7 +211,7 @@ export class Raiders {
     const askew = Math.abs(Math.atan2(fwd.x * -dz + fwd.z * dx, fwd.x * dx + fwd.z * dz));
     const pace = Math.sqrt(Math.max(0, speed) ** 2 + 2 * 8 * Math.max(0, left));
     // Close to the lip there is no way back.
-    const lined = left < 6 || (left < LEAP.from && Math.abs(side) < 3 + left * 0.1 && askew < 0.12 + left * 0.012 && pace > LEAP.pace);
+    const lined = (left < 6 && Math.abs(side) < 10 && speed > LEAP.pace - 4) || (left < LEAP.from && Math.abs(side) < 3 + left * 0.1 && askew < 0.12 + left * 0.012 && pace > LEAP.pace);
     if (!lined) {
       const [x, z] = [q.x - dx * (long + 6), q.z - dz * (long + 6)];
       const [ax, az] = [x - pos.x, z - pos.z];
@@ -327,6 +327,9 @@ export class Raiders {
     // In a narrow place they turn round in several goes.
     if (Math.abs(angle) > 1.7 && Math.abs(speed) < 8 && this.flags.nav.roomAt(pos.x, pos.z) < 9 && !mind.prey) Object.assign(mind, { back: 0.9, still: 0 });
     if (mind.still > 0.6) Object.assign(mind, { back: 1.1, still: 0 });
+    // Not when there is lava behind them.
+    const { fwd } = r.vehicle;
+    if (mind.back > 0 && [4, 7, 10].some((d) => ['lava', 'gap'].includes(this.flags.nav.kindAt(pos.x - fwd.x * d, pos.z - fwd.z * d)))) mind.back = 0;
     if (Math.hypot(pos.x - mind.was.x, pos.z - mind.was.z) > 5) mind.was = { x: pos.x, z: pos.z, at: time };
     else if (time - mind.was.at > 6) {
       this.flags.upright(r);
