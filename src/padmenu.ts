@@ -53,7 +53,7 @@ export class PadMenu {
       else if (hit(BUTTON.A)) this.panel?.click();
       else if (pad.step.x || pad.step.y) this.mark(this.beside(pad.step.x, pad.step.y));
     } else if (hit(BUTTON.Y) && where === 'room') this.plate.show(true);
-    else if (hit(BUTTON.Y) && where !== 'race') document.querySelector<HTMLElement>('#gear')?.click();
+    else if (hit(BUTTON.Y) && where === 'home') document.querySelector<HTMLElement>('#gear')?.click();
     else if (where === 'home') {
       if (this.code.length) this.spell(hit(BUTTON.A) || pad.step.x > 0, no || pad.step.x < 0);
       else if (yes) this.open();
