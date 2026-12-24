@@ -9,7 +9,7 @@ import { add, cross, dot, len, mul, norm, rotate, sub, v3, yawQ, type Q4, type V
  * whole race runs faster instead of the vehicles getting higher top speeds, which would fly past every landing.
  * Everything inside the race counts in its own time, and whatever a person sees or waits for is divided by this.
  */
-export const PACE = 1.4;
+export const PACE = 1;
 
 export type VehicleKind = 'jeep' | 'bike' | 'buggy' | 'truck';
 export const KINDS: VehicleKind[] = ['jeep', 'bike', 'buggy', 'truck'];
