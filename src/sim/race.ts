@@ -308,6 +308,8 @@ export class Race {
       for (const i of this.fences) {
         const f = this.props[i];
         if (Math.abs(f.x - pos.x) > 3 || Math.abs(f.z - pos.z) > 3 || this.broken.has(i)) continue;
+        // On a bridge, the posts of the road below are out of reach.
+        if (track.decks.length && Math.abs(f.y - pos.y) > 3) continue;
         const reach = v.spec.half.x + 0.5;
         const dx = f.x - pos.x;
         const dz = f.z - pos.z;
