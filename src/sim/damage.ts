@@ -2,6 +2,8 @@ import type { Race, Racer } from './race';
 
 /** How long a wreck lies on the road before it is whole again, in seconds. */
 export const WRECKED = 2.5;
+/** All four wheels are off. */
+export const ALL = 0b1111;
 /** For so many seconds after a wreck, nothing breaks. */
 const SAFE = 3;
 /** How long somebody has to be on their roof, in seconds. */

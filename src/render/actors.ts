@@ -4,7 +4,9 @@ import type { Race, Racer } from '../sim/race';
 import { SPECS } from '../sim/vehicle';
 import { free } from './kit';
 import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
+import { TRUCK_WHEEL } from './vehicles/parts';
 import { flat, underneath } from './under';
+import { LooseWheels } from './wheels';
 
 interface Actor {
   model: VehicleModel;
@@ -22,6 +24,8 @@ interface Actor {
   /** What casts a shadow: the body first, then the wheels. */
   casters: { body: THREE.Object3D[]; wheels: THREE.Object3D[] };
   thrown: boolean;
+  /** The wheels that were off in the last picture, with one bit for each. */
+  lost: number;
 }
 
 /** On phones only what is near casts a real shadow, in metres from the camera. The shade on the ground below is always there. */
@@ -30,8 +34,11 @@ const NEAR = { body: 30, wheels: 14 };
 export class Actors {
   readonly group = new THREE.Group();
   readonly list: Actor[];
+  private readonly loose: LooseWheels;
 
   constructor(private readonly race: Race, private readonly few = false) {
+    this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
+    this.group.add(this.loose.group);
     this.list = race.racers.map((r) => {
       const model = buildVehicle(r.vehicle.kind, r.colour);
       const under = new THREE.Mesh(flat, underneath.clone());
@@ -47,7 +54,7 @@ export class Actors {
       };
       if (few) find(model.root, false);
       const a: Actor = {
-        casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false,
+        casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false, lost: 0,
         p0: new THREE.Vector3(), p1: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(),
       };
       this.read(r, a);
@@ -60,6 +67,7 @@ export class Actors {
   dispose(): void {
     // Everybody gets back in, so that the whole shapes leave the memory.
     for (const a of this.list) for (const c of a.model.crew) c.mesh.geometry = c.whole;
+    this.loose.clear();
     free(this.group);
     for (const a of this.list) a.under.material.dispose();
   }
@@ -134,6 +142,7 @@ export class Actors {
         w.spin.rotation.x = sim[0].spin;
         if (sim[0].front) w.mount.rotation.y = v.steerAngle * (bike ? 0.8 : 1);
       });
+      if (a.lost !== v.lost) this.unscrew(a, v);
       if (a.seated) a.seated.visible = !r.ragdoll;
       if (a.parts) {
         for (const part of PARTS) {
@@ -143,6 +152,23 @@ export class Actors {
           a.parts[part].position.lerpVectors(l.p0, l.p1, t);
           a.parts[part].quaternion.slerpQuaternions(l.q0, l.q1, t);
         }
+      }
+    });
+    this.loose.tick(dt);
+  }
+
+  /** Lets the wheels go that have just come off, and hides them on the vehicle. */
+  private unscrew(a: Actor, v: Racer['vehicle']): void {
+    const fresh = v.lost & ~a.lost;
+    a.lost = v.lost;
+    a.model.root.updateMatrixWorld(true);
+    a.model.wheels.forEach((w, k) => {
+      // The physics gives a bike two wheels side by side, where the picture has one.
+      const bit = 1 << (v.kind === 'bike' ? k * 2 : k);
+      const away = new THREE.Vector3(v.kind === 'bike' ? 0 : Math.sign(w.mount.position.x), 0, 0).applyQuaternion(a.model.root.quaternion).setY(0);
+      for (const wheel of w.twin ? [w.spin, w.twin] : [w.spin]) {
+        if (fresh & bit) this.loose.add(wheel, v.kind === 'truck' ? TRUCK_WHEEL : v.spec.wheelR, v.expected, away);
+        wheel.visible = !(v.lost & bit);
       }
     });
   }

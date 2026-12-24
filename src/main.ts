@@ -25,6 +25,7 @@ import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, type MapId } from './sim/maps';
 import type { Award, Feat, Way } from './sim/style';
 import { WATER_Y, type Route } from './sim/track';
+import { ALL } from './sim/damage';
 import { clamp } from './sim/noise';
 import { add, rotate, v3 } from './sim/vec';
 import type { VehicleKind } from './sim/vehicle';
@@ -571,6 +572,12 @@ function trail(dt: number): void {
         fx.emit(tail, out, { kind: 'glow', colour: i % 2 ? '#2a7dff' : '#59d4ff', size: 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
         fx.emit(tail, out, { kind: 'glow', colour: '#f2fdff', size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
       }
+    }
+    if (v.lost === ALL && r.ragdoll && Math.random() < dt * (phone ? 14 : 26) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
+      // A wreck smokes, and a flame licks out of it now and then.
+      const from = add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.3, v.spec.half.z * 0.6)));
+      fx.emit(from, v3(0, 2.6, 0), { colour: Math.random() < 0.6 ? '#2b2726' : '#57504c', size: 1.1, life: 1.8, alpha: 0.6, grow: 2.4 });
+      if (Math.random() < 0.4) fx.emit(from, v3(0, 2, 0), { kind: 'glow', colour: '#ff8a1c', size: 0.4, life: 0.35, alpha: 1, grow: -0.6 });
     }
     if (speed < 5 || !v.grounded || camera.position.distanceToSquared(pos as THREE.Vector3) > (phone ? 60 : 130) ** 2) continue;
     const wheel = v.wheels[2 + Math.floor(Math.random() * 2)];

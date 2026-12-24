@@ -4,7 +4,7 @@ import { Bots } from './bots';
 import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
 import { addDeckColliders } from './course';
-import { Damage, WRECKED } from './damage';
+import { ALL, Damage, WRECKED } from './damage';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
 import { Ragdoll } from './ragdoll';
 import { BURST, Style, type Award, type Way } from './style';
@@ -191,6 +191,7 @@ export class Race {
     const vel = add(mul(way, Math.min(30, Math.max(6, r.best))), v3(0, bike ? 5.5 : 7.5, 0));
     r.ragdoll = new Ragdoll(RAPIER, this.world, add(v.pos, v3(0, over ? 0.9 : 0.15, 0)), rot, vel, this.time * 60 + r.id, v.kind);
     v.crewed = false;
+    v.lost = ALL;
     this.fell(r, 'thrown', { type: 'thrown', id: r.id });
   }
 
@@ -238,6 +239,7 @@ export class Race {
       r.ragdoll.remove();
       r.ragdoll = null;
       r.vehicle.crewed = true;
+      r.vehicle.lost = 0;
     }
     Object.assign(r.controls, m.controls);
     // It has moved on since the message was sent.

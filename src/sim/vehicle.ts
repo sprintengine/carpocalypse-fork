@@ -79,8 +79,10 @@ export class Vehicle {
   inLava = false;
   mud = 0;
   sliding = 0;
-  /** False once a bike has thrown its rider. */
+  /** False once the driver has been thrown out. */
   crewed = true;
+  /** The wheels that have come off, with one bit for each. */
+  lost = 0;
   /** A bot that is catching up gets a little more than 1, and one that is far ahead gets a little less. */
   boost = 1;
   /** Seconds of speed left from a boost strip. */
@@ -173,6 +175,7 @@ export class Vehicle {
     this.lit = false;
     this.impact = 0;
     this.crewed = true;
+    this.lost = 0;
   }
 
   /** Runs before the physics step and turns the controls into forces. */
@@ -220,7 +223,13 @@ export class Vehicle {
     this.sliding = 0;
     let normal = v3();
 
-    for (const w of this.wheels) {
+    for (const [i, w] of this.wheels.entries()) {
+      const gone = !!(this.lost & (1 << i));
+      if (gone && !this.crewed) {
+        // A wreck lies on its belly.
+        w.ground = false;
+        continue;
+      }
       const mount = add(pos, rotate(q, v3(w.local.x, w.local.y + s.travel - sag, w.local.z)));
       const hit = this.world.castRayAndGetNormal(
         new R.Ray(mount, mul(up, -1)), full, true, undefined, G_WHEEL_RAY, undefined, body,

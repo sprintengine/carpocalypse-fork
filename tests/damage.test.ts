@@ -1,4 +1,5 @@
 import { beforeAll, expect, test, vi } from 'vitest';
+import { ALL } from '../src/sim/damage';
 import { trackOf } from '../src/sim/maps';
 import { initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import type { Track } from '../src/sim/track';
@@ -54,6 +55,8 @@ test.each(CARS)('a %s that lies on its roof throws its driver out, and is soon b
   const all = run(race, 4.5, () => {
     if (!r.ragdoll) return;
     out += 1 / 60;
+    expect(r.vehicle.lost).toBe(ALL);
+    expect(r.vehicle.grounded).toBe(0);
     const { pos } = r.ragdoll;
     lowest = Math.min(lowest, pos.y - track.heightAt(pos.x, pos.z));
   });
@@ -64,6 +67,7 @@ test.each(CARS)('a %s that lies on its roof throws its driver out, and is soon b
   expect(lowest).toBeGreaterThan(-0.2);
   expect(r.ragdoll).toBeNull();
   expect(r.vehicle.crewed).toBe(true);
+  expect(r.vehicle.lost).toBe(0);
   expect(r.vehicle.up.y).toBeGreaterThan(0.9);
   race.dispose();
 });

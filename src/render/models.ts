@@ -26,7 +26,7 @@ export interface VehicleModel {
   root: THREE.Group;
   /** The bike body leans inside the root. Everything else stays level with it. */
   tilt: THREE.Group;
-  wheels: { mount: THREE.Group; spin: THREE.Group }[];
+  wheels: { mount: THREE.Group; spin: THREE.Group; twin?: THREE.Group }[];
   /** 0 is clean and 1 is caked in mud. */
   dirt: Dirt;
   fork: THREE.Group | null;
@@ -77,6 +77,7 @@ export function buildVehicle(kind: VehicleKind, colour: number): VehicleModel {
       twin.matrixAutoUpdate = false;
       twin.matrix = w.spin.matrix;
       hub.add(twin);
+      w.twin = twin;
       rolling.add(hub);
     });
   }
