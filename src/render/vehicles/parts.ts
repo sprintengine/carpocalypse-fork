@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BIKE_POSE, PARTS, PART_SIZE, SEAT_POSE, type Part } from '../../sim/ragdoll';
 import { SPECS, type VehicleKind } from '../../sim/vehicle';
-import { Kit, mat, type Finish, type XYZ } from '../kit';
+import { Kit, mat, sides, type Finish, type XYZ } from '../kit';
 import type { Livery } from './livery';
 
 /** Armour, and the pipes of cages and bumpers. */
@@ -24,7 +24,7 @@ export function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4()): K
   const prof = [
     [rim, -0.62], [rim + 0.06, -0.86], [0.76, -1.0], [0.86, -0.97], [0.915, -0.74], [0.935, -0.35], [0.94, 0], [0.935, 0.35], [0.915, 0.74], [0.86, 0.97], [0.76, 1.0], [rim + 0.06, 0.86], [rim, 0.62],
   ].map(([r, x]) => new THREE.Vector2(r * R, x * h));
-  put(new THREE.LatheGeometry(prof, 28), RUBBER, 'matte', mat([0, 0, 0], across));
+  put(new THREE.LatheGeometry(prof, sides(28)), RUBBER, 'matte', mat([0, 0, 0], across));
   const n = moto ? 18 : 15;
   for (let i = 0; i < n; i++) {
     for (const side of [-1, 1]) {
@@ -39,7 +39,7 @@ export function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4()): K
   if (moto) {
     // Solid steel discs with holes, like the wheels of an old army bike.
     for (const side of [-1, 1]) {
-      put(new THREE.TorusGeometry(R * 0.73, 0.03, 6, 22), RIM, 'iron', mat([side * h * 0.55, 0, 0], [0, Math.PI / 2, 0]));
+      put(new THREE.TorusGeometry(R * 0.73, 0.03, sides(6), sides(22)), RIM, 'iron', mat([side * h * 0.55, 0, 0], [0, Math.PI / 2, 0]));
       put(new THREE.CylinderGeometry(R * 0.72, R * 0.72, 0.02, 20), '#3d3834', 'iron', mat([side * h * 0.4, 0, 0], across));
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
@@ -50,10 +50,10 @@ export function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4()): K
     put(new THREE.CylinderGeometry(0.06, 0.06, 0.24, 8), RIM, 'iron', mat([0, 0, 0], across));
     return k;
   }
-  put(new THREE.CylinderGeometry(R * 0.56, R * 0.56, W * 0.5, 18), '#1d1c1c', 'matte', mat([0, 0, 0], across));
+  put(new THREE.CylinderGeometry(R * 0.56, R * 0.56, W * 0.5, sides(18)), '#1d1c1c', 'matte', mat([0, 0, 0], across));
   for (const side of [-1, 1]) {
     // A steel ring clamps the tyre to the rim, with bolts all round.
-    put(new THREE.TorusGeometry(R * 0.55, R * 0.07, 6, 20), RIM, 'iron', mat([side * h * 0.8, 0, 0], [0, Math.PI / 2, 0]));
+    put(new THREE.TorusGeometry(R * 0.55, R * 0.07, sides(6), sides(20)), RIM, 'iron', mat([side * h * 0.8, 0, 0], [0, Math.PI / 2, 0]));
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       put(new THREE.CylinderGeometry(R * 0.028, R * 0.028, 0.05, 5), '#a39c94', 'metal', mat([side * (h * 0.8 + R * 0.06), Math.cos(a) * R * 0.56, Math.sin(a) * R * 0.56], across));
@@ -85,7 +85,7 @@ export function drawPart(k: Kit, part: Part, m: THREE.Matrix4, look: Livery): vo
     put(new THREE.BoxGeometry(0.09, 0.35, 0.034), look.trim, [0, 0.08, -0.167], 'paint');
     put(new THREE.BoxGeometry(0.28, 0.24, 0.05), '#4d4844', [0, 0.12, 0.15], 'metal');
   } else if (part === 'head') {
-    put(new THREE.SphereGeometry(0.215, 18, 12).scale(0.95, 1.02, 1.1), '#3a3634', [0, 0.04, 0], 'metal');
+    put(new THREE.SphereGeometry(0.215, sides(18), sides(12)).scale(0.95, 1.02, 1.1), '#3a3634', [0, 0.04, 0], 'metal');
     put(new THREE.TorusGeometry(0.215, 0.04, 4, 14, Math.PI * 1.1).scale(1, 1, 1.3), look.paint, [0, 0.04, -0.015], 'paint', [0, -Math.PI / 2, 0]);
     put(new THREE.SphereGeometry(0.16, 14, 8).scale(1.08, 0.5, 0.7), '#2a0d08', [0, 0.05, 0.145], 'glass');
     // A steel jaw with slits, and a crest of spikes.
@@ -156,7 +156,7 @@ export function coilover(k: Kit, low: XYZ, high: XYZ): void {
   put(new THREE.CylinderGeometry(0.032, 0.032, long, 8), '#a5a19c', 'metal', [0, long / 2, 0]);
   put(new THREE.CylinderGeometry(0.055, 0.055, long * 0.3, 8), IRON, 'iron', [0, long * 0.16, 0]);
   const turns = 7;
-  for (let i = 0; i < turns; i++) put(new THREE.TorusGeometry(0.078, 0.021, 5, 11), '#c4201a', 'matte', [0, long * (0.25 + (i / turns) * 0.7), 0], [Math.PI / 2 + 0.16, 0, 0]);
+  for (let i = 0; i < turns; i++) put(new THREE.TorusGeometry(0.078, 0.021, sides(5), sides(11)), '#c4201a', 'matte', [0, long * (0.25 + (i / turns) * 0.7), 0], [Math.PI / 2 + 0.16, 0, 0]);
 }
 
 /** A round red light with a steel ring. */

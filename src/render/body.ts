@@ -11,10 +11,10 @@ const SCARS = /* glsl */ `
   vec2 ea = min(vEdge.xz, vEdge.yw);
   float edge = min(ea.x, ea.y);
   float rust = (1.0 - smoothstep(0.0, 0.07, edge - (g2 - 0.5) * 0.2)) * 0.8;
-  rust = max(rust, smoothstep(0.57, 0.68, g1 * 0.62 + g2 * 0.42)) * solid * (1.0 - clean);
+  rust = max(rust, smoothstep(0.59, 0.70, g1 * 0.62 + g2 * 0.42)) * solid * (1.0 - clean);
   bare = (1.0 - smoothstep(0.002, 0.012, edge - max(0.0, g3 - 0.5) * 0.09)) * solid * (1.0 - clean);
   // Soot and old dust take the shine off the colours.
-  diffuseColor.rgb *= mix(1.0, 0.3 + g2 * 0.42, solid * (1.0 - clean) * step(vShine, 0.1));
+  diffuseColor.rgb *= mix(1.0, 0.45 + g2 * 0.5, solid * (1.0 - clean) * step(vShine, 0.1));
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.075, 0.026, 0.012), vec3(0.26, 0.085, 0.025), g3), rust * 0.85);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.25, 0.235), bare);
   // Rivets sit in a row just inside the edges. Far away they are too small to draw.
