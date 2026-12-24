@@ -139,7 +139,7 @@ export class Menu {
     this.onKind(kind);
   }
 
-  private next(way: number): void {
+  next(way: number): void {
     this.pick(KINDS[(KINDS.indexOf(this.kind) + way + KINDS.length) % KINDS.length], way);
   }
 
