@@ -222,6 +222,8 @@ function mode(m: 'menu' | 'race' | 'results'): void {
   if (m === 'results') {
     resultsAt = performance.now();
     rest = REST;
+    // During the race it had to wait. The points have been paid by now.
+    if (link && menu.lobby) outdated(menu.lobby.code, menu.lobby.build);
     celebrate();
   }
   input.release();
@@ -358,7 +360,7 @@ function clear(): void {
  * again and goes back to the same room. It does that only once for each version, so that it can never go round in circles.
  */
 function outdated(code: string, build: string): boolean {
-  if (!build || build === BUILD || current !== 'menu' || sessionStorage.getItem('build') === build) return false;
+  if (!build || build === BUILD || current === 'race' || sessionStorage.getItem('build') === build) return false;
   sessionStorage.setItem('build', build);
   say('Getting the new version…');
   history.replaceState(null, '', `?game=${code}`);
