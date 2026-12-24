@@ -114,17 +114,25 @@ export class Menu {
     f(this.focus.set(this.spot.x, this.spot.y, this.spot.z));
   }
 
-  /** Takes a small picture of each vehicle for the buttons. */
-  pictures(take: () => string): void {
-    for (const b of document.querySelectorAll<HTMLElement>('#picks button')) {
-      const kind = b.dataset.kind as VehicleKind;
-      const model = this.build(kind, 0);
-      this.stand(model, 0, 0, 0.65, kind);
-      this.group.add(model.root);
-      this.aim(ABOUT[kind].far * 0.92, 0);
-      b.style.backgroundImage = `url(${take()})`;
-      this.drop(model);
-    }
+  /** Takes a small picture of one vehicle for its button. It is false when all buttons have one. */
+  picture(take: () => string): boolean {
+    const b = document.querySelector<HTMLElement>('#picks button:not([style])');
+    if (!b) return false;
+    const kind = b.dataset.kind as VehicleKind;
+    const model = this.build(kind, 0);
+    const others = this.group.children.filter((o) => o.visible);
+    for (const o of others) o.visible = false;
+    const [hidden, focus] = [!this.group.visible, this.focus.clone()];
+    this.group.visible = true;
+    this.stand(model, 0, 0, 0.65, kind);
+    this.group.add(model.root);
+    this.aim(ABOUT[kind].far * 0.92, 0);
+    b.style.backgroundImage = `url(${take()})`;
+    this.drop(model);
+    for (const o of others) o.visible = true;
+    this.group.visible = !hidden;
+    this.focus.copy(focus);
+    return true;
   }
 
   show(screen: Screen): void {
