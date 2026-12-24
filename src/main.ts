@@ -203,7 +203,7 @@ menu.onTick = (left) => {
 const say = (text: string): void => document.querySelectorAll('.note').forEach((n) => (n.textContent = text));
 
 const padMenu = new PadMenu(input.pad, menu, say, (code) => meet(code));
-/** A phone turns its screen off when nobody touches it, so this keeps it on while a gamepad is in use. */
+/** A phone turns its screen off when nobody touches it, so this keeps it on with a gamepad or with friends. */
 let awake: Promise<WakeLockSentinel | null> | null = null;
 function keepAwake(on: boolean): void {
   if (on === !!awake || !navigator.wakeLock) return;
@@ -257,7 +257,6 @@ function meet(code?: string): void {
   say('Getting your game…');
   link?.leave();
   link = new Link(menu.kind, stage.id);
-  awake();
   link.onLost = () => say('Reconnecting…');
   link.onRoom = (l) => {
     say(l.racing && current === 'menu' ? 'They are racing. You are in the next one' : '');
@@ -299,13 +298,8 @@ function meet(code?: string): void {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   link?.wake();
-  awake();
 });
 addEventListener('online', () => link?.wake());
-/** Keeps the screen of a phone on while its owner waits for the others. */
-function awake(): void {
-  if (phone && link) void navigator.wakeLock?.request('screen').catch(() => {});
-}
 $('#play').addEventListener('click', () => {
   sound.start();
   say('');
@@ -795,7 +789,7 @@ function frame(now: number): void {
   // Chrome lets a gamepad start the sound. Other browsers wait for a tap or a key.
   if (input.pad.hits.size) sound.start();
   padMenu.tick(current, now);
-  keepAwake(input.pad.on && !document.hidden);
+  keepAwake((input.pad.on || (phone && !!link)) && !document.hidden);
   sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id], link && raceSeed);
   const landing = current === 'menu' && menu.screen === 'home';
   if (landing && still && drawn) return;
