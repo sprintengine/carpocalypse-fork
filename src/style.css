@@ -20,6 +20,22 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #mute { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 44px; height: 44px; font-size: 26px; text-shadow: 0 2px 0 rgb(60 20 5 / .5); }
 #mute.off { opacity: .4; text-decoration: line-through; }
 .loading #mute { display: none; }
+/* Changing a setting starts the game again, so only the start screens without friends have the button. */
+#gear { display: none; position: fixed; top: max(12px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 48px); width: 44px; height: 44px; padding: 8px; }
+.menu[data-screen="home"] #gear { display: block; }
+#gear svg { width: 100%; fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 2px 0 rgb(60 20 5 / .5)); }
+#gear:hover svg { stroke: #ffd21f; }
+#settings { z-index: 5; background: rgb(24 9 4 / .55); }
+.settings #settings { display: grid; place-items: center; pointer-events: auto; }
+#settings > div { padding: clamp(16px, 4.5vh, 40px) clamp(20px, 5vw, 56px); background: rgb(34 12 5 / .94); clip-path: polygon(28px 0, 100% 0, calc(100% - 28px) 100%, 0 100%); }
+#settings h2 { font-size: clamp(28px, 8vh, 60px); color: #ffd21f; }
+.levels { display: grid; margin: clamp(8px, 2.4vh, 22px) 0; }
+.levels button { display: flex; align-items: baseline; justify-content: space-between; gap: 2em; min-height: 40px; padding: .1em .5em; font-size: clamp(20px, 4.6vh, 34px); text-align: left; border-left: 4px solid transparent; }
+.levels small { font-size: .62em; font-weight: 600; opacity: .8; }
+.levels button:hover { color: #ffd21f; }
+.levels [aria-pressed="true"] { color: #ffd21f; border-color: #ffd21f; background: rgb(255 210 31 / .1); }
+.levels button:focus-visible { outline: 3px solid #ffd21f; }
+#close { float: right; }
 #pad { pointer-events: auto; touch-action: none; }
 #pad .pedal { position: absolute; border-radius: 16px; pointer-events: none; transform-origin: 50% 100%; transition: opacity .15s, transform .08s;
   background: repeating-linear-gradient(0deg, rgb(20 16 14 / .62) 0 9px, transparent 9px 21px) 50% 50% / 62% 74% no-repeat, linear-gradient(170deg, #f5f1ea, #a9a39b);
