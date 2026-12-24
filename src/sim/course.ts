@@ -10,6 +10,8 @@ export interface Deck {
   z: number;
   /** No part of it is further than this from its middle. */
   reach: number;
+  /** The wooden legs that it stands on. */
+  piers: { x: number; z: number; low: number; high: number }[];
 }
 
 const STEP = 2;
@@ -98,9 +100,22 @@ export function buildNet(map: MapData, net: Net, land: Land): { routes: Route[];
     const samples = r.samples.filter((p) => p.deck);
     if (!samples.length) return [];
     const mid = samples[samples.length >> 1];
-    return [{ samples, x: mid.x, z: mid.z, reach: Math.max(...samples.map((p) => Math.hypot(p.x - mid.x, p.z - mid.z))) + 14 }];
+    return [{ samples, x: mid.x, z: mid.z, reach: Math.max(...samples.map((p) => Math.hypot(p.x - mid.x, p.z - mid.z))) + 14, piers: [] }];
   });
-  return { routes, decks, edges: shape(map, ways, routes, land) };
+  const edges = shape(map, ways, routes, land);
+  const { halfX, halfZ, nz, cell } = land.world;
+  for (const d of decks) {
+    for (let i = 3; i < d.samples.length - 3; i += 6) {
+      for (const side of [-1, 1]) {
+        const p = d.samples[i];
+        const [x, z] = [p.x - p.tz * side * (p.half - 0.4), p.z + p.tx * side * (p.half - 0.4)];
+        const k = Math.round((x + halfX) / cell) * (nz + 1) + Math.round((z + halfZ) / cell);
+        // No leg stands on the road below.
+        if (edges[k] > 2.2) d.piers.push({ x, z, low: land.heights[k] - 1.5, high: p.y - 0.8 });
+      }
+    }
+  }
+  return { routes, decks, edges };
 }
 
 /** Lays the roads into the land. */
@@ -193,7 +208,8 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
 
 /** A bridge is a row of solid planks that share their ends, with a low rail on both sides. */
 export function addDeckColliders(R: typeof RAPIER, world: RAPIER.World, decks: Deck[], groups: number): void {
-  for (const { samples } of decks) {
+  for (const { samples, piers } of decks) {
+    for (const p of piers) world.createCollider(R.ColliderDesc.cylinder((p.high - p.low) / 2, 0.55).setTranslation(p.x, (p.low + p.high) / 2, p.z).setCollisionGroups(groups));
     for (let i = 1; i < samples.length; i++) {
       // From `a` to `b` across the road, and from `low` to `high` above it.
       const slab = (a: number, b: number, low: number, high: number): void => {

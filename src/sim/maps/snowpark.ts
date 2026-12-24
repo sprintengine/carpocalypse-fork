@@ -318,7 +318,7 @@ function scatter({ track, r, roadDist, slope: steep, add, put }: Scatter): void 
     if (roadDist(x, z) < 6 || steep(x, z) > 0.7 || drop(x, v).deep > 0.5) continue;
     // Trees grow in groups, and there are more of them further down.
     const wood = smoothstep(-0.25, 0.25, fbm(x * 0.011 + 90, z * 0.011)) * lerp(0.35, 0.8, smoothstep(200, 2400, v));
-    if (pick < wood * 0.55) add(v > 4250 && size > 0.6 ? 'tree' : 'pine', x, z, 0.9 + size * 0.8);
+    if (pick < wood * 0.55) add(v > 4250 && size > 0.6 ? 'tree' : v + (r() - 0.5) * 900 < 3700 ? 'snowpine' : 'pine', x, z, 0.9 + size * 0.8);
     else if (pick > 0.95) add('rock', x, z, 0.8 + size * size * 2.6, 0.3);
     else if (v > 4100 && pick > 0.82) add('bush', x, z, 0.6 + size * 0.7);
   }
@@ -370,5 +370,8 @@ export const snowpark: MapData = {
   surface: (_, x, z) => (mudAt(z) > 0.45 ? 'mud' : iceAt(z) > 0.5 && noise(x * 0.05, z * 0.05) > -0.4 ? 'ice' : 'snow'),
   strips: [],
   scatter,
-  shapes: Object.fromEntries(['post-red', 'post-black', 'post-park', 'post-cut', 'post-orange', 'snowman'].map((k) => [k, { solid: 'breaks' }])),
+  shapes: {
+    ...Object.fromEntries(['post-red', 'post-black', 'post-park', 'post-cut', 'post-orange', 'snowman'].map((k) => [k, { solid: 'breaks' as const }])),
+    snowpine: { solid: 'trunk', radius: 0.36, half: 2.6, lift: 2.4 },
+  },
 };
