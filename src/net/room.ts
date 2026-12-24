@@ -1,6 +1,6 @@
 import { DT, Race, type Racer } from '../sim/race';
 import { gearFrom, type Gear } from '../sim/gear';
-import { isMap, trackOf, type MapId } from '../sim/maps';
+import { isMap, mapAfter, trackOf, type MapId } from '../sim/maps';
 import { PACE, type VehicleKind } from '../sim/vehicle';
 import { address, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Tell } from './wire';
 
@@ -42,6 +42,10 @@ const BEAT = 2000;
 const GRACE = 20_000;
 /** How long everybody has to pick a vehicle. */
 const PICK = 20_000;
+/** How long the results stay up before the next race starts by itself. */
+const REST = 30_000;
+/** After this many races in which nobody touched anything, the room waits for a press, because each race costs the server work. */
+const ASLEEP = 2;
 /** In steps of the race, of which there are 84 in a second. */
 const NEWS_EVERY = 4;
 const AWARDS_EVERY = 84;
@@ -58,8 +62,11 @@ export class Room {
   private last = 0;
   private steps = 0;
   private overAt = Infinity;
-  /** When the next race starts, once somebody has pressed Start. */
+  /** When the next race starts: a while after somebody has pressed Start, or after the end of the last race. */
   private goAt: number | null = null;
+  /** Whether anybody has done anything since the last race ended, and how many races in a row went by without that. */
+  private stirred = false;
+  private idle = 0;
   private emptyAt: number;
   private beatAt = 0;
 
@@ -94,8 +101,9 @@ export class Room {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), kind, name: '', gear: {}, ready: false, send, lostAt: 0, id: -1, spell: 0, heardAt: 0, stamp: 0, stampAt: 0, mine: null, ahead: null };
+      p = { token: fresh(), kind, name: '', gear: {}, ready: false, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, ahead: null };
       this.players.push(p);
+      this.stirred = true;
     }
     // They may have picked another vehicle while the connection was down.
     if (p.id < 0) p.kind = kind;
@@ -135,9 +143,9 @@ export class Room {
     const p = this.players.find((q) => q.token === token);
     // Something may still arrive from a connection that has been replaced.
     if (!p || (from && p.send !== from)) return;
-    if (data instanceof Uint8Array) {
-      this.note(p, data);
-    } else if (data.t === 'kind' && isKind(data.kind)) {
+    if (data instanceof Uint8Array) return this.note(p, data);
+    this.stirred = true;
+    if (data.t === 'kind' && isKind(data.kind)) {
       p.kind = data.kind;
       this.tellRoom();
     } else if (data.t === 'name') {
@@ -155,10 +163,14 @@ export class Room {
       this.goAt = this.now() + PICK;
       this.tellRoom();
     } else if (data.t === 'ready') {
-      if (this.goAt === null) return;
+      // Whoever has finished can be ready before the others are there.
+      const { race } = this;
+      if (race ? race.racers[p.id]?.finishedAt === null : this.goAt === null) return;
       p.ready = true;
       this.tellRoom();
     } else if (data.t === 'back' || data.t === 'leave') {
+      // They want to change something first.
+      p.ready = false;
       if (p.id >= 0) {
         this.takeWheel(p);
         p.id = -1;
@@ -184,7 +196,8 @@ export class Room {
     this.overAt = this.last + 12 * 60_000;
     this.tellRoom();
     this.players.forEach((p, id) => {
-      Object.assign(p, { id, spell: 0, heardAt: this.last, stamp: 0, stampAt: this.last, mine: null });
+      // Something from the race before may still be on its way, and a new spell keeps it from counting in this one.
+      Object.assign(p, { id, spell: (p.spell + 1) % 256, heardAt: this.last, stamp: 0, stampAt: this.last, mine: null });
       this.race!.racers[id].remote = true;
       this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, gears: this.gears, you: id, map: this.map });
     });
@@ -219,6 +232,9 @@ export class Room {
     p.stamp = m.stamp;
     p.stampAt = this.now();
     if (m.spell !== p.spell) return;
+    const { steer, throttle, brake, boost } = m.me.controls;
+    // Behind the finish the vehicle drives itself.
+    if ((steer || throttle || brake || boost) && this.race.racers[p.id].finishedAt === null) this.stirred = true;
     p.heardAt = p.stampAt;
     // After a hold-up many of these arrive at once. Only the last one counts, or the vehicle would jump back first.
     p.mine = m;
@@ -252,8 +268,8 @@ export class Room {
       if (this.drop((p) => !p.send && now - p.lostAt > PLACE)) this.tellRoom();
       if (this.goAt === null) return;
       const here = this.players.filter((p) => p.send);
-      if (!here.length) this.goAt = null;
-      else if (now >= this.goAt || here.every((p) => p.ready)) this.start();
+      if (here.length && (now >= this.goAt || here.every((p) => p.ready))) this.start();
+      else if (now >= this.goAt) this.goAt = null;
       return;
     }
     // After a long pause the race carries on from where it was.
@@ -281,7 +297,7 @@ export class Room {
     const here = this.players.filter((p) => p.id >= 0 && (p.send || now - p.lostAt < GRACE));
     const done = here.filter((p) => race.racers[p.id].finishedAt !== null);
     if (!here.length) this.overAt = now;
-    else if (done.length) this.overAt = Math.min(this.overAt, now + (done.length === here.length ? 15_000 : 120_000));
+    else if (done.length) this.overAt = Math.min(this.overAt, now + (done.length < here.length ? 120_000 : done.every((p) => p.ready) ? 0 : 5000));
     if (now >= this.overAt) this.end();
   }
 
@@ -299,13 +315,17 @@ export class Room {
     for (const p of done) this.tell(p, { t: 'awards', awards });
   }
 
-  /** Ends the race, and everybody goes back to the room. */
+  /** Ends the race. The next one, on the next map, starts by itself a while later. */
   end(): void {
     for (const p of this.players) {
       if (p.id >= 0) this.tell(p, { t: 'end' });
       p.id = -1;
     }
     this.close();
+    this.map = mapAfter(this.map);
+    this.idle = this.stirred ? 0 : this.idle + 1;
+    this.stirred = false;
+    this.goAt = this.idle < ASLEEP ? this.now() + REST : null;
     this.tellRoom();
   }
 

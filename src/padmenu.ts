@@ -83,6 +83,7 @@ export class PadMenu {
       else if (no) $('#back').click();
     } else if (where === 'results' && settled) {
       if (yes) $('#again').click();
+      else if (hit(BUTTON.X)) $('#other').click();
       else if (no) $('#back').click();
     }
   }
