@@ -313,6 +313,8 @@ const camPos = new THREE.Vector3();
 const camWas = new THREE.Vector3();
 const lookWas = new THREE.Vector3();
 const look = new THREE.Vector3();
+/** Where it looks in this frame, which is the other way while the player looks behind. */
+const gaze = new THREE.Vector3();
 
 /** Phones that allow it are held sideways. The others show a message until they are turned. */
 function sideways(): void {
@@ -685,10 +687,18 @@ function moveCamera(dt: number): void {
   look.set(chase(look.x, lookWas.x, ahead.x, 18, dt), chase(look.y, lookWas.y, ahead.y, 18, dt), chase(look.z, lookWas.z, ahead.z, 18, dt));
   lookWas.copy(ahead);
   camera.position.copy(camPos);
+  gaze.copy(look);
+  if (input.behind && current === 'race' && me.finishedAt === null) {
+    // The same view from the front of the vehicle. The usual one goes on underneath, so letting go is instant.
+    // It is closer, because the vehicle ahead would often be in the way.
+    camera.position.set(focus.x + (focus.x - camPos.x) * 0.6, camPos.y, focus.z + (focus.z - camPos.z) * 0.6);
+    camera.position.y = Math.max(camera.position.y, stage.track.heightAt(camera.position.x, camera.position.z) + 1.1);
+    gaze.set(focus.x * 2 - look.x, look.y, focus.z * 2 - look.z);
+  }
   shake *= Math.max(0, 1 - dt * 6);
   camera.position.x += (Math.random() - 0.5) * shake;
   camera.position.y += (Math.random() - 0.5) * shake;
-  camera.lookAt(look);
+  camera.lookAt(gaze);
   const fov = (portrait ? 74 : 60) + Math.min(16, fast * 0.42) + (v.nitro > 0 ? 13 : 0);
   camera.fov += (fov - camera.fov) * Math.min(1, dt * 4);
   camera.updateProjectionMatrix();

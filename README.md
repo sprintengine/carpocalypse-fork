@@ -32,6 +32,7 @@ beside `npm start`.
 | Go and brake | Up and Down, or W and S | Triggers | Pedals on the left |
 | Steer | Left and Right, or A and D | Left stick | Press anywhere else and swipe left or right |
 | Handbrake | Space | A | |
+| Look behind, while held | C | B | The round button above the wheel |
 | Back to the road | R | Y | ↺ |
 
 ## How it is built
