@@ -19,6 +19,8 @@ const CROSS: Cross[] = [
   [520, 'meet'], [960, 'bridge'], [1330, 'meet'], [1750, 'bridge'], [2130, 'meet'], [2620, 'meet'], [3020, 'bridge'], [3400, 'meet'],
   [3860, 'bridge'], [4180, 'meet'], [4680, 'meet'],
 ];
+/** The places where people have to choose. A drop lies between the roads just after each of them. Every second one is a lake. */
+const SPLITS = [0, ...CROSS.filter((c) => c[1] === 'meet').map((c) => c[0])];
 type Side = 'red' | 'black';
 /** A shortcut leaves one road and joins one further down. Each has a risk of its own. */
 interface Cut { from: Side; v0: number; to: Side; v1: number; bow: number; half: number; gap?: number; ledge?: [number, number]; rough?: boolean; pull: number }
@@ -26,14 +28,22 @@ const CUTS: Cut[] = [
   { from: 'black', v0: 160, to: 'black', v1: 480, bow: 0, half: 5, gap: 0.5, pull: 0.45 },
   { from: 'red', v0: 640, to: 'black', v1: 900, bow: 0, half: 4.2, ledge: [0.25, 0.5], pull: 0.45 },
   { from: 'black', v0: 1050, to: 'red', v1: 1290, bow: 0, half: 5, gap: 0.5, pull: 0.45 },
-  { from: 'red', v0: 1540, to: 'black', v1: 1930, bow: 0, half: 5, rough: true, pull: 0.45 },
+  { from: 'red', v0: 1540, to: 'black', v1: 1930, bow: -65, half: 5, rough: true, pull: 0.45 },
   { from: 'red', v0: 2200, to: 'red', v1: 2560, bow: 0, half: 4.2, ledge: [0.3, 0.7], pull: 0.45 },
-  { from: 'black', v0: 2760, to: 'red', v1: 3150, bow: 0, half: 5, rough: true, pull: 0.45 },
+  { from: 'black', v0: 2760, to: 'red', v1: 3150, bow: -80, half: 5, rough: true, pull: 0.45 },
   { from: 'red', v0: 3240, to: 'black', v1: 3560, bow: 0, half: 5, gap: 0.5, pull: 0.45 },
   { from: 'black', v0: 3700, to: 'red', v1: 4080, bow: 0, half: 4.2, ledge: [0.35, 0.62], pull: 0.45 },
   { from: 'black', v0: 4290, to: 'red', v1: 4600, bow: 0, half: 5, gap: 0.45, pull: 0.45 },
   { from: 'red', v0: 4760, to: 'black', v1: 5060, bow: 0, half: 4.2, ledge: [0.35, 0.7], pull: 0.45 },
 ];
+/**
+ * How many metres lie between two boost strips, from each place where the roads meet. A road that is slower there gets
+ * more of them, so that neither is always the best choice. This was measured with races of bots.
+ */
+const STRIPS: Record<number, Partial<Record<Side, number>>> = {
+  0: { red: 130 }, 520: { red: 125 }, 1330: { black: 190 }, 2130: { black: 140 }, 2620: { black: 130 }, 3400: { red: 280 }, 4180: { red: 150 },
+  4680: { red: 200 },
+};
 /** The snow park is a third way round. */
 const PARK = { v0: 1330, v1: 2130, bow: 330 };
 
@@ -205,11 +215,15 @@ function build(): { net: Net; rows: Rows } {
         });
       }
       const crossed = (p: P): boolean => blocked(p) || cuts.some((c) => c.some((q) => flat(q, p) < 34));
+      const part = SPLITS.reduce((n, v) => (v <= v0 ? v : n), 0);
+      // Black has the ramps.
       if (side === 'black') way.kickers = kickers(points, 230, 110, 2, 75, crossed);
-      else {
-        // Red has the boost strips, first on one side of the road and then on the other.
-        way.strips = [];
-        for (let d = 85; d < total - 50; d += 300) way.strips.push({ d, lane: way.strips.length % 2 ? 4 : -4, top: 1.3 });
+      const every = STRIPS[part][side];
+      way.strips = [];
+      for (let d = 70; every && d < total - 45; d += every) {
+        // Nobody should be flung off a ramp by a boost.
+        const near = way.kickers?.some((q) => d > q.d - 55 && d < q.d + 45) || (way.deck && d > way.deck[0] - 10 && d < way.deck[1] + 10);
+        if (!near) way.strips.push({ d, lane: way.strips.length % 2 ? 4 : -4, top: 1.3 });
       }
       ways.push(way);
     }
@@ -261,9 +275,7 @@ function build(): { net: Net; rows: Rows } {
 
 const { net, rows } = build();
 
-/** The places where people have to choose. A drop lies between the roads just after each of them. Every second one is a lake. */
-const SPLITS = [0, ...CROSS.filter((c) => c[1] === 'meet').map((c) => c[0])];
-/** How deep the drop is here, in metres, and whether it is a lake. */
+/** How deep the drop between the roads is here, in metres, and whether it is a lake. */
 function drop(x: number, v: number): { deep: number; lake: boolean } {
   for (let i = 0; i < SPLITS.length; i++) {
     const far = v - SPLITS[i];
