@@ -138,8 +138,23 @@ export function buildGround(track: Track, shade: Shade): THREE.Group {
   return group;
 }
 
+/** A ring of far-off things in six slices, so that the slices behind the camera cost nothing. */
+function ring(parts: THREE.BufferGeometry[], mat: THREE.Material): THREE.Group {
+  const slices = new Map<number, THREE.BufferGeometry[]>();
+  const c = new THREE.Vector3();
+  for (const g of parts) {
+    g.computeBoundingBox();
+    g.boundingBox!.getCenter(c);
+    const k = Math.floor((Math.atan2(c.z, c.x) / (Math.PI * 2) + 0.5) * 5.999);
+    slices.get(k)?.push(g) ?? slices.set(k, [g]);
+  }
+  const all = new THREE.Group();
+  for (const some of slices.values()) all.add(new THREE.Mesh(mergeGeometries(some), mat));
+  return all;
+}
+
 /** Clouds made of white lumps. */
-function buildClouds(r: () => number): THREE.Mesh {
+function buildClouds(r: () => number): THREE.Group {
   const puffs: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2 + r() * 0.2;
@@ -168,8 +183,8 @@ function buildClouds(r: () => number): THREE.Mesh {
       puffs.push(g.translate(Math.cos(a) * d - Math.sin(a) * t * size * 2.1, base, Math.sin(a) * d + Math.cos(a) * t * size * 2.1));
     }
   }
-  return new THREE.Mesh(
-    mergeGeometries(puffs),
+  return ring(
+    puffs,
     new THREE.ShaderMaterial({
       uniforms: { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } },
       vertexShader: 'varying vec3 vN, vP; void main(){ vN = normal; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -254,8 +269,7 @@ export function buildSky(mesa = true): THREE.Group {
     }
   }
   for (const m of mesas) if (!m.attributes.color) m.setAttribute('color', new THREE.BufferAttribute(new Float32Array(m.attributes.position.count * 3).fill(0.92), 3));
-  const far = new THREE.Mesh(mergeGeometries(mesas), rockMaterial(0.16, true));
-  g.add(far);
+  g.add(ring(mesas, rockMaterial(0.16, true)));
   const plain = new THREE.Mesh(new THREE.RingGeometry(300, 1500, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#cf6a35', roughness: 1 }));
   plain.position.y = -12;
   g.add(plain);
@@ -287,6 +301,7 @@ export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = 
     if (!geos.has(gk)) geos.set(gk, kind === 'rock' ? boulderGeometry(Number(v), light) : plantGeometry(kind as PropKind, Number(v), light));
     const lit = list.flatMap((i) => [shade.sun(props[i].x, props[i].y + 1.5, props[i].z), shade.sky(props[i].x, props[i].y + 1, props[i].z)]);
     const mesh = new THREE.InstancedMesh(withLight(geos.get(gk)!, lit), kind === 'rock' ? stone : mat, list.length);
+    mesh.name = kind;
     list.forEach((i, slot) => {
       const p = props[i];
       m.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), new THREE.Vector3(p.scale, p.scale, p.scale));
