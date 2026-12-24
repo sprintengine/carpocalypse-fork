@@ -7,6 +7,7 @@ import type { V3 } from '../sim/vec';
 import { Particles } from './fx';
 import { free } from './kit';
 import { buildClutter, buildCliffScenery, buildDressing, buildGround, buildScenery, buildSky, buildStrips } from './land';
+import { buildArena } from './arena';
 import { columns, HELL, hazards, hellAir, hellGround, hellLava, hellPiste, hellSky, hellTick } from './hell';
 import { buildLava, buildPlainSky, PLAIN_HAZE, plainGround, plainPiste } from './plain';
 import { HAZE, Shade } from './rock';
@@ -54,6 +55,8 @@ export interface Stage {
   /** Puts the sky around a place. */
   around: (eye: THREE.Vector3) => void;
   tick: (t: number, dt: number, camera: THREE.Camera) => void;
+  /** Moves what follows the clock of the race, such as lava that comes and goes. */
+  timed: (time: number) => void;
   dispose: () => void;
 }
 
@@ -76,6 +79,8 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   const fx = new Particles(phone ? 600 : 1600, bed, track.world);
   const group = new THREE.Group();
   group.add(scenery.group, strips.group, fx.mesh);
+  const arena = track.map.arena && buildArena(track, track.map.arena);
+  if (arena) group.add(arena.group);
   const parts = long ? wide() : canyon();
   group.add(...parts.add);
 
@@ -105,7 +110,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
     const tiles = buildTiles(track, shade, phone ? 150 : grand ? 420 : 260, hell ? hellGround(track) : plain ? plainGround(track) : undefined);
     const lava = plain && !hell ? buildLava(track) : null;
     const air = hell ? hellAir(track, phone) : null;
-    const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), hazards(track), columns(track, shade, phone), air] : [lava?.mesh];
+    const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : [lava?.mesh];
     const reach = phone ? 330 : grand ? 1100 : 620;
     const summit = track.main.samples[0].y;
     return {
@@ -134,6 +139,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
       scenery.tick(t);
       fx.tick(dt, camera);
     },
+    timed: (time) => arena?.tick(time),
     dispose: () => {
       free(group);
       bed.dispose();

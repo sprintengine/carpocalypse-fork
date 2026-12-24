@@ -1090,6 +1090,7 @@ function frame(now: number): void {
   if (foot && camera.position.distanceToSquared(foot as THREE.Vector3) < 170 ** 2 && Math.random() < dt * 14) {
     fx.emit(add(foot, v3((Math.random() - 0.5) * 13, 0.4, Math.random() * 3)), v3(0, 1.6, 1.4), { colour: '#f4fcff', size: 4, life: 3, alpha: 0.42, grow: 1.4 });
   }
+  stage.timed(race?.time ?? 0);
   stage.tick(clockT, dt, camera);
   soften(menu.group.visible || !!podium);
   light();

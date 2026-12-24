@@ -33,15 +33,17 @@ const both = (f: (x: number, z: number) => number, x: number, z: number): number
 /** The ground is rough in the same way on both sides. */
 const rough = (x: number, z: number): number => (noise(x, z) + noise(-x, -z)) / 2;
 
-const ROCKS = [[-120, 20, 8], [-128, 118, 9], [-70, 112, 5.5], [-150, -30, 7], [-102, -46, 9], [-150, -92, 8], [-92, -102, 6], [-64, 40, 5], [-207, 2, 6]] as const;
-const POOLS = [[-128, -8, 9, 15], [-104, 90, 13, 8], [-128, -124, 13, 9]] as const;
+const ROCKS = [[-120, 20, 8], [-128, 118, 9], [-70, 112, 5.5], [-150, -30, 7], [-102, -46, 9], [-170, -100, 7], [-64, 40, 5], [-207, 2, 6]] as const;
+const POOLS = [[-98, 98, 11, 7.5], [-140, -128, 13, 9]] as const;
 const WALLS = [[-136, 30, -122, 33], [-90, -12, -86, -34], [-178, -52, -198, -66]] as const;
+/** Iron ramps with a sharp lip, as the place of the lip, the way they throw people, length, half width and height: over the river, and one from the shore of the lake to the island. */
+const LEAPS = [[river(-JUMP) - 7, -JUMP, 0, 19, 8, 5.2], [river(-JUMP) + 7, -JUMP, Math.PI, 19, 8, 5.2], [-66, -2, 0.16, 20, 5, 6.2]] as const;
 /** Round hills, as x, z, radius and height. A fast vehicle flies off the top of them. */
-const HILLS = [[-96, 58, 17, 4.2], [-162, 6, 19, 4.6], [-120, -72, 20, 5], [-186, -112, 18, 4.2], [-92, 140, 15, 3.6], [-196, 128, 17, 4]] as const;
+const HILLS = [[-96, 58, 17, 4.2], [-186, 8, 13, 3.2], [-146, -58, 14, 3.6], [-116, 44, 9, 2], [-104, 116, 13, 3.2], [-162, 6, 19, 4.6], [-120, -72, 20, 5], [-186, -112, 18, 4.2], [-92, 140, 15, 3.6], [-196, 128, 17, 4]] as const;
 /** Ramps that stand on their own, as x, z, the way they throw people, length, half width and height. The one behind the base leads over its wall. */
-const RAMPS = [[-150, 100, 0.55, 17, 6, 3.6], [-108, -20, -0.9, 16, 5.5, 3.4], [-172, -78, 1.35, 17, 6, 3.6], [-70, 72, 2.5, 15, 5.5, 3.2], [-228, 58, 0.34, 20, 6.5, 5.6], [-140, 142, 0.05, 16, 6, 3.4]] as const;
+const RAMPS = [[-206, -14, 1.2, 15, 5.5, 3.4], [-80, 16, -2.2, 14, 5.5, 3], [-122, -108, 0.75, 15, 5.5, 3.4], [-150, 100, 0.55, 17, 6, 3.6], [-108, -20, -0.9, 16, 5.5, 3.4], [-172, -78, 1.35, 17, 6, 3.6], [-70, 72, 2.5, 15, 5.5, 3.2], [-232, 88.5, 0.366, 16, 6.5, 4.6], [-140, 142, 0.05, 16, 6, 3.4]] as const;
 /** Fields of waves, as x, z, radius, height, distance between two of them, and their direction. */
-const WAVES = [[-80, -72, 26, 0.75, 10.5, 0.4], [-158, 126, 24, 0.7, 10, 1.2], [-208, -36, 22, 0.8, 11, 1.5]] as const;
+const WAVES = [[-134, 76, 17, 0.6, 9, 0.9], [-128, -46, 16, 0.65, 9.5, 2.3], [-80, -72, 26, 0.75, 10.5, 0.4], [-158, 126, 24, 0.7, 10, 1.2], [-208, -36, 22, 0.8, 11, 1.5]] as const;
 
 /** How far inside lava a place is, in metres. It is negative on land. */
 function depth(x: number, z: number): number {
@@ -83,7 +85,7 @@ function land(x: number, z: number): number {
   const wild = smoothstep(26, 44, base);
   // Long, low swells everywhere, and hills, waves and ramps on top of them.
   let y = GROUND + wild * (1.5 * rough(x * 0.028, z * 0.028) + 0.55 * sin(x * 0.16) * sin(z * 0.16) + max(hills(x, z), hills(-x, -z)));
-  y += smoothstep(-20, 0, rim(x, z)) ** 2 * 7 + smoothstep(0, 9, rim(x, z)) * (15 + 9 * (fbm(x * 0.035, z * 0.035) + fbm(-x * 0.035, -z * 0.035)));
+  y += smoothstep(-20, 0, rim(x, z)) ** 2 * 7 + smoothstep(0, 9, rim(x, z)) * (24 + 9 * (fbm(x * 0.035, z * 0.035) + fbm(-x * 0.035, -z * 0.035)));
   y = lerp(y, 29 + 3 * rough(x * 0.09, z * 0.09), smoothstep(0, 5, mountain(x, z)));
   if (hypot(x, z) < LAKE) y = GROUND + 2.2 * (1 - smoothstep(9, 27, hypot(x, z)));
   // The path that floods lies just above the lava.
@@ -104,7 +106,7 @@ function kind(x: number, z: number): Kind {
   if (depth(x, z) > -0.5) {
     if (r < LAKE + 6 && both((p, q) => away(p, q, BRIDGE), x, z) < 4.6) return 'bridge';
     if (r < LAKE + 6 && both((p, q) => away(p, q, PATH), x, z) < 6.5) return 'flood';
-    return abs(az - JUMP) < 8 && r > LAKE ? 'gap' : 'lava';
+    return abs(az - JUMP) < 8 && r > LAKE && abs(x - river(z)) < 20 ? 'gap' : 'lava';
   }
   return abs(az - JUMP) < 8 && abs(x - river(z)) < 32 ? 'ramp' : 'open';
 }
@@ -119,15 +121,37 @@ for (let i = 0; i < 28; i++) {
   const a = (i / 28) * PI * 2;
   if (off(a, FRONT) < 0.5 || off(a, FRONT + 1.75) < 0.27 || off(a, FRONT - 1.75) < 0.27) continue;
   // Behind the base it is lower, where a ramp leads over it.
-  const h = off(a, FRONT + PI) < 0.4 ? 1.1 : 2.2;
+  const h = off(a, FRONT + PI) < 0.4 ? 1.1 : 2.8;
   put({ x: BX + 28 * cos(a), z: BZ + 28 * sin(a), y: GROUND + h - 0.4, yaw: PI / 2 - a, size: [3.4, h, 0.5], look: 'metal', tilt: 0.14 });
 }
 for (const [a, b, c, d] of WALLS) put({ x: (a + c) / 2, z: (b + d) / 2, y: GROUND + 1.2, yaw: atan2(-(d - b), c - a), size: [hypot(c - a, d - b) / 2, 2, 0.8], look: 'metal' });
+for (const [x, z, way, long, half, h] of LEAPS) {
+  const slope = atan2(h, long);
+  put({ x: x - (long / 2) * cos(way), z: z + (long / 2) * sin(way), y: GROUND + h / 2 - 0.35, yaw: way + PI / 2, size: [half, 0.3, hypot(long, h) / 2], look: 'ramp', tilt: -slope });
+  // The edge bends down, so that somebody who comes from the other side and falls short slides up over it.
+  put({ x: x + 0.75 * cos(way), z: z - 0.75 * sin(way), y: GROUND + h - 0.95, yaw: way + PI / 2, size: [half, 0.3, 1.1], look: 'ramp', tilt: 0.8 });
+}
 // The roof of a cave is a row of slabs that lie on the walls beside the road.
 for (let i = -5; i <= 5; i++) {
   const x = river(CAVE) + i * 7.6;
   const [z, next] = [tunnel(x, 1), tunnel(x + 1, 1)];
-  put({ x, z, y: GROUND + 11.5 + (i % 2 ? 0.7 : 0), yaw: atan2(-(next - z), 1), size: [4.4, 2.6, 17], look: 'roof' });
+  put({ x, z, y: GROUND + 11.5 + (i % 2 ? 0.7 : 0), yaw: atan2(-(next - z), 1), size: [4.4, 2.6, abs(i) === 5 ? 13 : 17], look: 'roof' });
+}
+
+// The bank along the rim is there to ride on, and a cliff behind it keeps everybody in the crater.
+const EDGE = 96;
+const rimAt = (a: number): [number, number] => {
+  let [near, far] = [100, 300];
+  while (far - near > 0.05) {
+    const r = (near + far) / 2;
+    if (rim(r * cos(a), r * sin(a)) < 3) near = r;
+    else far = r;
+  }
+  return [near * cos(a), near * sin(a)];
+};
+for (let i = 0; i < EDGE / 2; i++) {
+  const [[a, b], [c, d]] = [rimAt((i / EDGE) * PI * 2), rimAt(((i + 1) / EDGE) * PI * 2)];
+  put({ x: (a + c) / 2, z: (b + d) / 2, y: GROUND + 30, yaw: atan2(-(d - b), c - a), size: [hypot(c - a, d - b) / 2 + 0.6, 34, 0.6], look: 'cliff' });
 }
 
 const VENTS: Vent[] = ([[-176, 32, 0], [-108, -98, 3], [-66, 92, 6]] as const).flatMap(([x, z, at]) => [{ x, z, radius: 4.2, up: 13, at }, { x: -x, z: -z, radius: 4.2, up: 13, at }]);
@@ -144,6 +168,8 @@ const arena: Arena = {
   ],
   blocks: BLOCKS,
   vents: VENTS,
+  ramps: RAMPS.flatMap(([x, z, yaw, long, half]) => [{ x, z, yaw, long, half }, { x: -x, z: -z, yaw: yaw + PI, long, half }]),
+  floods: [[...PATH, 9.5], [-PATH[0], -PATH[1], -PATH[2], -PATH[3], 9.5]],
   flood: LAVA + 1.9,
 };
 
@@ -169,8 +195,8 @@ const jump = (side: number): Way => {
   const [x, z] = [river(side * JUMP), side * JUMP];
   return road(side < 0 ? 'the north jump' : 'the south jump', 8, 'red', [...(side < 0 ? [[-104, -88], [x - 44, z]] : [[-60, 86], [x - 44, z]]) as [number, number][], [x - 30, z], [x, z], [x + 30, z], ...(side < 0 ? [[x + 44, z], [60, -86]] : [[x + 44, z], [104, 88]]) as [number, number][], ...FAR], (p) => {
     const d = along(p, x, z);
-    // It has the same ramp on both sides, because people come from both.
-    return { gap: { d: d - 13, length: 26, ramp: 20, rise: 3.6, deep: 10 }, kickers: [{ d: d + 13, rise: 4.5, ramp: 0.5, land: 20 }], strips: [{ d: d - 48, lane: 0, top: 1.25 }] };
+    // Earth fills the space under the iron ramps on both sides.
+    return { gap: { d: d - 9, length: 18, ramp: 15, rise: 3, deep: 10 }, kickers: [{ d: d + 9, rise: 3.75, ramp: 0.5, land: 15 }], strips: [{ d: d - 48, lane: 0, top: 1.25 }] };
   });
 };
 const cave = (side: number): Way => {
