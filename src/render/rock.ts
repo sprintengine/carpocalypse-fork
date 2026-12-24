@@ -4,6 +4,7 @@ import { CLIFF_SIDES, cliffLayers, layerPoint, underCliff, type Cliff } from '..
 import { noise, rng } from '../sim/noise';
 import { rockPoints } from '../sim/props';
 import { GRID, WORLD, type Track } from '../sim/track';
+import { LAYER, surfaceGlsl, surfaces } from './surface';
 
 export const SUN_DIR = new THREE.Vector3(-0.62, 0.52, 0.46).normalize();
 export const HAZE = new THREE.Color('#b4d6ea');
@@ -14,6 +15,9 @@ THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\nvarying float vFogDepth; va
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\nvFogDepth = length(mvPosition.xyz); vFogDir = mvPosition.xyz * mat3(viewMatrix);\n#endif';
 THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\nuniform vec3 fogColor; varying float vFogDepth; varying vec3 vFogDir; uniform float fogNear; uniform float fogFar;\n#endif';
 THREE.ShaderChunk.fog_fragment = /* glsl */ `#ifdef USE_FOG
+  // One broken pixel in a picture that shiny things mirror would spread over the whole picture.
+  if (!(dot(gl_FragColor.rgb, vec3(1.0)) < 1e4)) gl_FragColor.rgb = vec3(0.0);
+  gl_FragColor.rgb = max(gl_FragColor.rgb, 0.0);
   float fogFactor = smoothstep(fogNear, fogFar, vFogDepth) * 0.92;
   float fogSun = pow(max(dot(normalize(vFogDir), ${glsl(SUN_DIR)}), 0.0), 3.0);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, vec3(1.0, 0.84, 0.58), fogSun * 0.85), min(1.0, fogFactor * (1.0 + fogSun * 0.7)));
@@ -74,7 +78,8 @@ export function noiseTile(): THREE.DataTexture {
 }
 
 /** Sandstone: rounded blocks in warm layers, with deep joints between them and pale, sunny tops. */
-export const ROCK_GLSL = /* glsl */ `
+export const rockGlsl = (): string => /* glsl */ `
+${surfaceGlsl()}
 uniform sampler2D uTile;
 float fb(vec2 p){ return texture2D(uTile, p / 32.0).r; }
 float vn(vec2 p){ return texture2D(uTile, p / 64.0).b; }
@@ -104,6 +109,15 @@ vec3 rockColour(vec3 w, vec3 n, out float hgt){
   hgt = -joint * 0.2 + smoothstep(0.0, 0.4, c.x) * 0.15 - seam * 0.04 + bands * 0.3 + grain * 0.35;
   return col;
 }
+// The rough face of the stone, up close. It darkens and lightens the colour, and bend tilts the light in the world.
+vec3 rockFace(vec3 col, vec3 w, vec3 n, float far, out vec3 bend){
+  float side = step(0.5 + (texture2D(uTile, w.xz * 0.02).b - 0.5) * 0.16, abs(n.x) / (abs(n.x) + abs(n.z) + 0.001));
+  float flat1 = step(0.72, n.y);
+  vec4 d = surface(${LAYER.rock}.0, mix(mix(w.xy, w.zy, side), w.xz, flat1) * 0.21);
+  float near = 1.0 - smoothstep(90.0, 260.0, far);
+  bend = mix(mix(vec3(d.y, d.z, 0.0), vec3(0.0, d.z, d.y), side), vec3(d.y, 0.0, d.z), flat1) * near;
+  return col * (1.0 + d.w * mix(0.35, 0.85, near));
+}
 // Tilts the light from a height in metres, measured between neighbouring pixels. It fades out far away.
 vec3 dent(vec3 pos, vec3 n, float hgt, float amount){
   vec3 sx = dFdx(pos), sy = dFdy(pos);
@@ -111,13 +125,15 @@ vec3 dent(vec3 pos, vec3 n, float hgt, float amount){
   float det = dot(sx, r1);
   amount *= 1.0 - smoothstep(60.0, 190.0, length(pos));
   vec3 g = sign(det) * (dFdx(hgt) * r1 + dFdy(hgt) * r2) * amount;
-  return normalize(abs(det) * n - g);
+  // A surface seen exactly from its edge has no slope to measure.
+  return abs(det) > 1e-12 ? normalize(abs(det) * n - g) : n;
 }
 `;
 
 /** Adds the baked shade: `vL.x` is how much sun arrives, and `vL.y` is how open the sky is. */
 export function shadeWith(s: { fragmentShader: string; uniforms: Record<string, THREE.IUniform> }): void {
   s.uniforms.uTile = { value: noiseTile() };
+  s.uniforms.uSurface = { value: surfaces() };
   s.fragmentShader = s.fragmentShader
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vL.x; reflectedLight.directSpecular *= vL.x; reflectedLight.indirectDiffuse *= vL.y; reflectedLight.indirectSpecular *= vL.y;');
 }
@@ -138,9 +154,9 @@ export function rockMaterial(size = 1, local = false): THREE.MeshStandardMateria
         ${local ? '' : 'wp = modelMatrix * wp;'}
         vW = wp.xyz * ${size.toFixed(3)}; vN = wn;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n${ROCK_GLSL}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat hgt; diffuseColor.rgb *= pow(rockColour(vW, normalize(vN), hgt), vec3(1.45));')
-      .replace('#include <normal_fragment_maps>', 'normal = dent(-vViewPosition, normal, hgt, 0.9);');
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n${rockGlsl()}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat hgt; vec3 bend; vec3 wn = normalize(vN); diffuseColor.rgb *= pow(max(rockFace(rockColour(vW, wn, hgt), vW, wn, length(vViewPosition), bend), 0.0), vec3(1.45));')
+      .replace('#include <normal_fragment_maps>', 'normal = dent(-vViewPosition, normal, hgt, 0.9);\nnormal = normalize(normal + (viewMatrix * vec4(bend, 0.0)).xyz * 0.9);');
     shadeWith(s);
   };
   return m;

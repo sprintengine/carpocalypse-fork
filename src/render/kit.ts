@@ -2,19 +2,27 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export type Finish = 'paint' | 'matte' | 'glow';
+export type Finish = 'paint' | 'metal' | 'glass' | 'matte' | 'glow';
+type Batch = 'paint' | 'matte' | 'glow';
+/** Metal and glass are drawn together with the paint, and a number on every corner says which is which. */
+const SHINE: Partial<Record<Finish, number>> = { metal: 1, glass: 2 };
 
-export const FINISH: Record<Finish, THREE.Material> = {
+export const FINISH: Record<Batch, THREE.Material> = {
   paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.08 }),
   matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.05 }),
   glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
 };
 
+/** Puts a coat of clear lacquer on all paint. It costs a second reflection, so phones do without it. */
+export function lacquer(): void {
+  FINISH.paint = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08, clearcoat: 1, clearcoatRoughness: 0.06 });
+}
+
 type XYZ = [number, number, number];
 
 /** Collects simple shapes and merges them into one mesh per finish, so that a whole vehicle costs a few draw calls. */
 export class Kit {
-  private readonly geos: Record<Finish, THREE.BufferGeometry[]> = { paint: [], matte: [], glow: [] };
+  private readonly geos: Record<Batch, THREE.BufferGeometry[]> = { paint: [], matte: [], glow: [] };
 
   add(geo: THREE.BufferGeometry, colour: THREE.ColorRepresentation, finish: Finish = 'matte', m?: THREE.Matrix4): this {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -26,7 +34,9 @@ export class Kit {
     const arr = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) c.toArray(arr, i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    this.geos[finish].push(g);
+    const batch: Batch = finish === 'metal' || finish === 'glass' ? 'paint' : finish;
+    if (batch === 'paint') g.setAttribute('aShine', new THREE.BufferAttribute(new Float32Array(n).fill(SHINE[finish] ?? 0), 1));
+    this.geos[batch].push(g);
     return this;
   }
 
@@ -77,7 +87,7 @@ export class Kit {
 
   build(shadow = true): THREE.Group {
     const group = new THREE.Group();
-    for (const f of Object.keys(this.geos) as Finish[]) {
+    for (const f of Object.keys(this.geos) as Batch[]) {
       if (!this.geos[f].length) continue;
       const mesh = new THREE.Mesh(mergeGeometries(this.geos[f]), FINISH[f]);
       mesh.castShadow = shadow && f !== 'glow';

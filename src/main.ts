@@ -15,8 +15,12 @@ import { Actors } from './render/actors';
 import { Director } from './render/director';
 import { Particles } from './render/fx';
 import { buildClutter, buildDressing, buildGround, buildScenery, buildCliffScenery, buildSky, buildStrips } from './render/land';
+import { lacquer } from './render/kit';
 import { livery } from './render/models';
+import { Mirror } from './render/mirror';
+import { Probes } from './render/probes';
 import { HAZE, Shade, SUN_DIR } from './render/rock';
+import { quality } from './render/surface';
 import { buildWater, groundPicture } from './render/water';
 import { buildCliffs } from './sim/cliffs';
 import { buildProps } from './sim/props';
@@ -51,7 +55,7 @@ const span = phone ? 42 : 62;
 Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 10, far: 330 });
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.06;
-scene.add(sun, sun.target, new THREE.HemisphereLight('#a4cdff', '#d9793f', 1.15));
+scene.add(sun, sun.target, new THREE.HemisphereLight('#a9c8f5', '#d98a5c', 1.35));
 
 // Glow is left out on phones, because it costs too much there.
 let composer: EffectComposer | null = null;
@@ -66,6 +70,8 @@ let ratio = maxRatio;
 /** The sharpest picture that this machine has not failed to keep up with. */
 let best = maxRatio;
 let raised = false;
+/** The mirror image in the river gets a second chance, and no more. */
+let tried = false;
 let drawn = false;
 function resize(): void {
   drawn = false;
@@ -92,6 +98,9 @@ $('#mute').addEventListener('click', () => {
 // The first tap or key press anywhere starts the music on the landing page.
 for (const type of ['click', 'keydown']) addEventListener(type, () => sound.start());
 
+if (phone) Object.assign(quality, { size: 256, sharp: 4, fine: false });
+else lacquer();
+
 await initPhysics();
 const track = new Track();
 const sky = buildSky();
@@ -108,14 +117,32 @@ const fx = new Particles(phone ? 600 : 1600, bed);
 const ground = buildGround(track, shade);
 if (phone) for (const m of ground.children) m.castShadow = false;
 scene.add(sky, ground, buildCliffScenery(cliffs, shade, phone), water.mesh, scenery.group, dressing.group, strips.group, clutter.group, fx.mesh);
+/** What the camera looks at, which is also where the light and the shadows are at their best. */
+const focus = new THREE.Vector3();
+const tmp = new THREE.Vector3();
+// While the pictures are taken, the land itself is lit by the sky alone.
 const pmrem = new THREE.PMREMGenerator(renderer);
-{
-  const env = new THREE.Scene();
-  env.add(sky);
-  scene.environment = pmrem.fromScene(env, 0.02, 1, 3000).texture;
-  scene.environmentIntensity = 0.42;
-  scene.add(sky);
-}
+const env = new THREE.Scene();
+env.add(sky);
+const skylight = pmrem.fromScene(env, 0.02, 1, 3000);
+scene.environment = skylight.texture;
+scene.environmentIntensity = 0.75;
+scene.add(sky);
+// The small things and the glowing ones are left out of the pictures that shiny things mirror.
+const small = [clutter.group, strips.group, fx.mesh];
+for (const o of small) o.visible = false;
+const probes = new Probes(renderer, scene, track, phone ? 6 : 12, phone ? 12 : 60, (at) => {
+  sky.position.set(at.x * 0.8, 0, at.z * 0.8);
+  focus.copy(at);
+  light();
+});
+for (const o of small) o.visible = true;
+scene.environment = probes.texture;
+skylight.dispose();
+pmrem.dispose();
+/** Phones make up what the river mirrors from the shape of the land. */
+const mirror = phone ? null : new Mirror(track, [...small, water.mesh]);
+if (mirror) water.reflect(mirror);
 
 /** Which racer this player drives. */
 let mine = 0;
@@ -167,7 +194,7 @@ function home(): void {
     race.time = -0.1;
     while (race.time < 4) race.step();
     race.events = [];
-    actors = new Actors(race);
+    actors = new Actors(race, track);
     scene.add(actors.group);
     director = new Director(race, actors);
   }
@@ -268,7 +295,6 @@ const camPos = new THREE.Vector3();
 const camWas = new THREE.Vector3();
 const lookWas = new THREE.Vector3();
 const look = new THREE.Vector3();
-const focus = new THREE.Vector3();
 
 /** Phones that allow it are held sideways. The others show a message until they are turned. */
 function sideways(): void {
@@ -287,7 +313,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
   mine = friends?.you ?? 0;
   race = new Race(track, friends?.kinds ?? [kind], raceSeed);
-  actors = new Actors(race);
+  actors = new Actors(race, track);
   scene.add(actors.group);
   menu.group.visible = false;
   lastCount = 9;
@@ -568,7 +594,11 @@ function light(): void {
   sun.target.position.copy(tmp);
   sun.position.copy(tmp).addScaledVector(SUN_DIR, 170);
 }
-const paint = (): void => (composer ? composer.render() : renderer.render(scene, camera));
+const paint = (): void => {
+  mirror?.draw(renderer, scene, camera);
+  if (composer) composer.render();
+  else renderer.render(scene, camera);
+};
 
 let last = performance.now();
 /** The landing page is one still picture on a slow machine, and for people who ask for less movement. */
@@ -576,7 +606,6 @@ let still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let slow = 0;
 let quick = 0;
 let clockT = 0;
-const tmp = new THREE.Vector3();
 
 function frame(now: number): void {
   requestAnimationFrame(frame);
@@ -651,6 +680,7 @@ function frame(now: number): void {
   fx.tick(dt, camera);
   sky.position.set(camera.position.x * 0.8, 0, camera.position.z * 0.8);
   light();
+  probes.look(focus);
   paint();
 
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
@@ -659,7 +689,11 @@ function frame(now: number): void {
     slow = real > 1 / 45 ? slow + 3 : Math.max(0, slow - 1);
     quick = real < 1 / 55 ? quick + 1 : 0;
     if (slow > 80 && landing && ratio <= 0.75) still = true;
-    if (slow > 80 && ratio > 0.75) {
+    if (slow > 80 && mirror?.on) {
+      // The mirror image in the river goes first, because a sharp picture matters more.
+      mirror.on = false;
+      slow = quick = 0;
+    } else if (slow > 80 && ratio > 0.75) {
       ratio = Math.max(0.75, ratio * 0.85);
       if (raised) best = ratio;
       raised = false;
@@ -670,6 +704,10 @@ function frame(now: number): void {
       raised = true;
       quick = 0;
       resize();
+    } else if (quick > 900 && mirror && !mirror.on && !tried) {
+      // One bad moment does not count, but two do.
+      mirror.on = tried = true;
+      quick = 0;
     }
   }
 }
@@ -677,7 +715,7 @@ if (import.meta.env.DEV) {
   // Lets a test drive the game from outside.
   Object.assign(window, {
     game: {
-      startRace, cliffs, menu, get director() { return director; }, look: (f: typeof view) => (view = f), get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene,
+      startRace, cliffs, menu, get director() { return director; }, look: (f: typeof view) => (view = f), get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, mirror, camera, scene,
       auto: (on: boolean) => (autopilot = on),
     },
   });
@@ -688,6 +726,7 @@ menu.pictures(() => {
   camera.updateProjectionMatrix();
   focus.copy(menu.focus);
   light();
+  probes.look(focus);
   renderer.setPixelRatio(1);
   renderer.setSize(240, 150, false);
   composer?.setPixelRatio(1);

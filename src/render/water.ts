@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { underCliff, type Cliff } from '../sim/cliffs';
 import type { Prop } from '../sim/props';
 import { GRID, WATER_Y, WORLD, type Track } from '../sim/track';
+import type { Mirror } from './mirror';
 import { noiseTile, type Shade, SUN_DIR } from './rock';
 
 /** The height of the ground as a picture, so that shaders can tell how deep the water is and where the ground starts. */
@@ -65,11 +66,12 @@ function riverPicture(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade
 }
 
 /** Bright blue water that runs down the river, foams at its banks and around rocks, and mirrors the canyon. */
-export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade, ground: THREE.Texture): { mesh: THREE.Mesh; tick: (t: number) => void } {
+export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade, ground: THREE.Texture): { mesh: THREE.Mesh; reflect: (m: Mirror) => void; tick: (t: number) => void } {
   const uniforms = {
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     uT: { value: 0 }, uGround: { value: ground }, uRiver: { value: riverPicture(track, cliffs, props, shade) },
     uTile: { value: noiseTile() }, uSun: { value: SUN_DIR },
+    uMirror: { value: null } as THREE.IUniform, uMirrorAt: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 },
   };
   const mat = new THREE.ShaderMaterial({
     uniforms, transparent: true, fog: true, depthWrite: false,
@@ -81,7 +83,7 @@ export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: 
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uT; uniform sampler2D uTile, uRiver; uniform vec3 uSun; varying vec3 vW;
+      uniform float uT; uniform sampler2D uTile, uRiver, uMirror; uniform mat4 uMirrorAt; uniform float uMirrorOn; uniform vec3 uSun; varying vec3 vW;
       #include <common>
       #include <fog_pars_fragment>
       ${GROUND_GLSL}
@@ -123,7 +125,12 @@ export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: 
           float c = smoothstep(-0.10, 0.10, h / d - up); hit = max(hit, c); top = max(top, h * c); }
         vec3 land = mix(vec3(0.16, 0.40, 0.20), vec3(0.55, 0.30, 0.18), smoothstep(4.0, 12.0, top)) * (0.8 + 0.5 * s.z);
         float fres = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 4.0);
-        col = mix(col, mix(sky, land, hit), fres * 0.7);
+        vec3 seen = mix(sky, land, hit);
+        // On a fast machine there is a true picture of the land upside down, and the waves push it about.
+        vec4 m = uMirrorAt * vec4(vW, 1.0);
+        vec2 at = m.xy / m.w + n.xz * vec2(0.022, 0.05) * smoothstep(0.0, 12.0, far) / (1.0 + far * 0.012);
+        seen = mix(seen, min(texture2D(uMirror, clamp(at, 0.002, 0.998)).rgb, vec3(1.6)), uMirrorOn);
+        col = mix(col, seen, mix(fres * 0.7, min(0.7, 0.06 + fres * 0.9), uMirrorOn));
         col += vec3(1.0, 0.95, 0.82) * pow(max(dot(r, uSun), 0.0), 220.0) * 2.2 * river.a;
 
         // Foam laps at the banks, gathers around rocks and runs in streaks down the middle.
@@ -145,5 +152,5 @@ export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: 
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(WORLD.halfX * 2, WORLD.halfZ * 2).rotateX(-Math.PI / 2), mat);
   mesh.position.y = WATER_Y;
   mesh.renderOrder = 1;
-  return { mesh, tick: (t) => (uniforms.uT.value = t) };
+  return { mesh, reflect: (m) => void Object.assign(uniforms, m.uniforms), tick: (t) => (uniforms.uT.value = t) };
 }

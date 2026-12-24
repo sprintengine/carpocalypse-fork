@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { rng } from '../sim/noise';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { noise, rng } from '../sim/noise';
 import { BOOST, buildBoosts } from '../sim/boosts';
 import type { Cliff } from '../sim/cliffs';
 import { landmarks, type Prop, type PropKind } from '../sim/props';
@@ -8,7 +8,8 @@ import { GRID, WATER_Y, WORLD, type Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { Kit } from './kit';
 import { blades, plantGeometry, plantMaterial } from './plants';
-import { boulderGeometry, cliffGeometry, noiseTile, ROCK_GLSL, rockMaterial, Shade, shadeWith, SUN_DIR, withLight } from './rock';
+import { LAYER } from './surface';
+import { boulderGeometry, cliffGeometry, noiseTile, rockGlsl, rockMaterial, Shade, shadeWith, SUN_DIR, withLight } from './rock';
 
 /** The ground. It is drawn from the same heights that the physics uses, so wheels touch what you see. */
 export function buildGround(track: Track, shade: Shade): THREE.Group {
@@ -18,26 +19,31 @@ export function buildGround(track: Track, shade: Shade): THREE.Group {
       .replace('#include <common>', '#include <common>\nattribute vec4 aMask; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vMask; varying vec3 vW; varying vec3 vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vL = aLight; vA = aAcross; vW = position; vN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask; varying vec3 vW; varying vec3 vN;\nfloat h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n${ROCK_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask; varying vec3 vW; varying vec3 vN;\nfloat h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n${rockGlsl()}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz;
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045);
         vec3 sand = mix(vec3(0.80,0.31,0.11), vec3(0.96,0.52,0.22), n1*0.6 + big*0.5);
         vec3 grass = mix(vec3(0.25,0.47,0.07), vec3(0.55,0.70,0.13), n2*0.55 + big*0.5);
-        float g = smoothstep(0.42, 0.62, vMask.z + (n1 - 0.5) * 0.55 + (n2 - 0.5) * 0.25);
+        // The close-up textures. Where two kinds of ground meet, the higher parts of one stick out through the other.
+        vec4 dGrass = surface(${LAYER.grass}.0, p * 0.42), dSand = surface(${LAYER.sand}.0, p * 0.17), dRoad = surface(${LAYER.gravel}.0, p * 0.3);
+        float g = smoothstep(0.46, 0.58, vMask.z + (n1 - 0.5) * 0.55 + (n2 - 0.5) * 0.25 + (dGrass.x - 0.5) * 0.22);
+        sand *= 1.0 + dSand.w * 0.85;
+        grass *= 1.0 + dGrass.w * 1.1;
         vec3 col = mix(sand, grass, g * 0.93);
 
         // Bare rock on anything steep.
         float steep = 1.0 - normalize(vN).y;
         float hgt;
-        vec3 rock = rockColour(vW, normalize(vN), hgt);
+        vec3 bend;
+        vec3 rock = rockFace(rockColour(vW, normalize(vN), hgt), vW, normalize(vN), length(vViewPosition), bend);
         float r = smoothstep(0.2, 0.34, steep + (n2 - 0.5) * 0.12);
         col = mix(col, rock, r);
 
         // Packed dirt road, with two darker worn lines and loose edges.
-        float road = smoothstep(0.35, 0.6, vMask.x + (n1 - 0.5) * 0.4);
+        float road = smoothstep(0.4, 0.56, vMask.x + (n1 - 0.5) * 0.4 + (dRoad.x - 0.5) * 0.25);
         vec3 dirt = mix(vec3(0.80,0.44,0.21), vec3(0.97,0.65,0.37), n1 * 0.7 + n2 * 0.3);
-        dirt *= 0.86 + 0.24 * vn(p * 5.0);
+        dirt *= 1.0 + dRoad.w * 0.95;
         // Worn wheel lines, which wander a little, and a ridge of loose dirt between them.
         float wob = (fb(p * 0.07) - 0.5) * 2.6;
         float ruts = 0.0;
@@ -51,23 +57,33 @@ export function buildGround(track: Track, shade: Shade): THREE.Group {
         col = mix(col, dirt, road * (1.0 - r * 0.6));
         col = mix(col, mix(vec3(0.62,0.30,0.16), vec3(0.98,0.70,0.46), h21(cell)), st * (1.0 - r) * (1.0 - g) * 0.85);
         float mud = smoothstep(0.35, 0.65, vMask.y + (n1 - 0.5) * 0.35);
-        vec3 mudc = mix(vec3(0.27,0.13,0.06), vec3(0.50,0.27,0.13), n2) * (1.0 - ruts * 0.35);
-        float puddle = mud * smoothstep(0.6, 0.68, fb(p * 0.16 + 4.0));
+        vec3 mudc = mix(vec3(0.27,0.13,0.06), vec3(0.50,0.27,0.13), n2) * (1.0 - ruts * 0.35) * (1.0 + dRoad.w * 0.9);
+        // Water fills the low parts of the mud, and stones stick out at its edge. The mud around it is dark and wet.
+        float pool = fb(p * 0.16 + 4.0) - (dRoad.x - 0.4) * 0.05;
+        float puddle = mud * smoothstep(0.605, 0.625, pool);
+        mudc *= 1.0 - 0.4 * smoothstep(0.53, 0.6, pool);
         col = mix(col, mudc, mud);
-        col = mix(col, vec3(0.30,0.55,0.74), puddle * 0.8);
+        col = mix(col, vec3(0.17,0.13,0.10), puddle);
 
         // Wet sand beside the river, and a pale river bed below it.
-        col = mix(col, vec3(0.80,0.60,0.36), vMask.w * (1.0 - r) * 0.85);
-        diffuseColor.rgb = pow(col, vec3(1.45));
+        float shore = vMask.w * (1.0 - r);
+        col = mix(col, vec3(0.80,0.60,0.36) * (1.0 + dSand.w * 0.8), shore * 0.85);
+        float damp = shore * (1.0 - smoothstep(0.1, 0.65, vW.y - ${WATER_Y.toFixed(2)} + (n1 - 0.5) * 0.5));
+        col *= 1.0 - damp * 0.32;
+        diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
       `)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.12, puddle); roughnessFactor = mix(roughnessFactor, 0.5, mud * (1.0 - puddle));')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.55, max(mud, damp * 0.8)); roughnessFactor = mix(roughnessFactor, 0.04, puddle);')
       .replace('#include <normal_fragment_maps>', /* glsl */ `
-        float e = 0.22;
-        float b0 = fb(p * 1.3), bx = fb((p + vec2(e, 0.0)) * 1.3), bz = fb((p + vec2(0.0, e)) * 1.3);
-        vec3 wn = vec3(b0 - bx, 0.0, b0 - bz) * 0.9 * (1.0 - puddle) * (1.0 - r);
+        // Slopes in the world. They fade out far away, where they would only flicker.
+        float close = 1.0 - smoothstep(70.0, 220.0, length(vViewPosition));
+        vec2 tilt = mix(mix(dSand.yz * 0.8, dGrass.yz * 1.0, g), dRoad.yz * 0.95, max(road, mud));
+        vec3 wn = mix(vec3(tilt.x, 0.0, tilt.y), bend * 0.9, r) * close * (1.0 - puddle);
         normal = normalize(normal + (viewMatrix * vec4(wn, 0.0)).xyz);
+        normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, puddle * 0.9));
         normal = dent(-vViewPosition, normal, hgt, r * 0.4);
-      `);
+      `)
+      // Still water mirrors far more than dirt does. Seen from low down it already mirrors nearly everything.
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= 1.0 + puddle * 6.0 * saturate(dot(geometryNormal, geometryViewDir));');
     shadeWith(s);
   };
   const group = new THREE.Group();
@@ -145,28 +161,54 @@ export function buildSky(): THREE.Group {
   g.add(sky);
   const r = rng(5);
   const puffs: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2 + r() * 0.2;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2 + r() * 0.2;
     const d = 850 + r() * 350;
-    const base = 190 + r() * 210;
-    const size = 26 + r() * 34;
-    for (let k = 0; k < 9; k++) {
-      const t = (k / 8) * 2 - 1;
-      const s = size * (1 - Math.abs(t) * 0.55) * (0.7 + r() * 0.5);
-      puffs.push(new THREE.IcosahedronGeometry(1, 3).scale(s * 1.25, s * 0.62, s).translate(
-        Math.cos(a) * d - Math.sin(a) * t * size * 3, base + s * 0.35 + r() * 8, Math.sin(a) * d + Math.cos(a) * t * size * 3,
-      ));
+    const base = 170 + r() * 230;
+    const size = 24 + r() * 34;
+    // A row of lumps makes one flat base, and two towers rise from it.
+    const towers = [-0.42 + r() * 0.2, 0.2 + r() * 0.25].map((t) => ({ t, high: 0.45 + r() * 0.55 }));
+    for (let k = 0; k < 13; k++) {
+      const row = k < 5;
+      const w = towers[k % 2];
+      const up = row ? 0 : (1 + Math.floor((k - 5) / 2)) / 4;
+      const t = row ? (k / 4) * 1.7 - 0.85 + (r() - 0.5) * 0.2 : w.t + (r() - 0.5) * 0.5 * (1.2 - up);
+      const s = size * (row ? 0.95 - Math.abs(t) * 0.5 : (1 - up * 0.42) * (0.72 + r() * 0.3));
+      const g = new THREE.IcosahedronGeometry(1, 3).scale(s * 1.15, s * 0.85, s);
+      const p = g.attributes.position;
+      const lift = up * size * 1.45 * w.high;
+      for (let v = 0; v < p.count; v++) {
+        const [x, y, z] = [p.getX(v), p.getY(v), p.getZ(v)];
+        const lump = 1 + noise(x / 9 + k * 7 + i, y / 9 + z / 11) * 0.16;
+        // Everything below the base is pressed flat.
+        const h = y * lump + lift;
+        p.setXYZ(v, x * lump, h < 0 ? h * 0.22 : h, z * lump);
+      }
+      g.computeVertexNormals();
+      puffs.push(g.translate(Math.cos(a) * d - Math.sin(a) * t * size * 2.1, base, Math.sin(a) * d + Math.cos(a) * t * size * 2.1));
     }
   }
   const clouds = new THREE.Mesh(
     mergeGeometries(puffs),
     new THREE.ShaderMaterial({
-      uniforms: { uSun: { value: SUN_DIR } },
-      vertexShader: 'varying vec3 vN; void main(){ vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec3 vN; uniform vec3 uSun; void main(){ vec3 n = normalize(vN); float l = smoothstep(-0.7, 0.8, dot(n, uSun) * 0.6 + n.y * 0.5);
-        gl_FragColor = vec4(mix(vec3(0.66,0.80,0.93), vec3(1.0), l), 1.0);
-        #include <colorspace_fragment>
-      }`,
+      uniforms: { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } },
+      vertexShader: 'varying vec3 vN, vP; void main(){ vN = normal; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */ `varying vec3 vN, vP; uniform vec3 uSun; uniform sampler2D uTile;
+        void main(){
+          // Noise breaks up the round lumps, and the sun comes through where they are thin.
+          vec2 p = vec2(atan(vP.z, vP.x) * 900.0, vP.y);
+          float a = texture2D(uTile, p * 0.0022).r, b = texture2D(uTile, p * 0.0075 + 0.3).r;
+          vec3 n = normalize(normalize(vN) + vec3(a - 0.5, (b - 0.5) * 1.4, a - b) * 0.9);
+          float l = smoothstep(-0.75, 0.85, dot(n, uSun) * 0.75 + n.y * 0.45);
+          vec3 d = normalize(vP);
+          float glow = pow(max(dot(d, uSun), 0.0), 6.0);
+          vec3 c = mix(vec3(0.42,0.56,0.76), vec3(0.86,0.91,0.98), smoothstep(0.0, 0.55, l));
+          c = mix(c, vec3(1.0,0.985,0.95), smoothstep(0.45, 1.0, l)) + vec3(1.0,0.75,0.4) * glow * 0.25;
+          // Low clouds are far away, so the haze takes them.
+          c = mix(vec3(0.66,0.84,0.95), c, smoothstep(0.08, 0.30, d.y) * 0.45 + 0.55);
+          gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }`,
     }),
   );
   g.add(clouds);
@@ -260,7 +302,6 @@ export function buildScenery(props: Prop[], shade: Shade, light: boolean): { gro
   };
 }
 
-/** Lets a batch of plants stand in the baked shade of a wall. */
 /** The stone stacks along the canyon walls. */
 export function buildCliffScenery(cliffs: Cliff[], shade: Shade, light: boolean): THREE.Group {
   const group = new THREE.Group();
@@ -290,6 +331,19 @@ export function buildCliffScenery(cliffs: Cliff[], shade: Shade, light: boolean)
   return group;
 }
 
+/** A worn stone with a few chipped corners. */
+function pebbleShape(): THREE.BufferGeometry {
+  const g = mergeVertices(new THREE.IcosahedronGeometry(0.17, 1).deleteAttribute('uv').deleteAttribute('normal'));
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    const f = 1 + noise(x * 13 + 3, z * 13 + y * 9) * 0.24;
+    p.setXYZ(i, x * f * 1.2, y * f * 0.7, z * f);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 /** Grass tufts, flowers and pebbles. They are too small to matter to a wheel, so they are only for show. */
 export function buildClutter(track: Track, amount: number, reach: number): { group: THREE.Group; tick: (eye: THREE.Vector3) => void } {
   const r = rng(321);
@@ -306,7 +360,7 @@ export function buildClutter(track: Track, amount: number, reach: number): { gro
   };
   const tuft = blades(13, 0.75, 0.035, 0.75, '#4f8a16', '#cfe650', 4);
   const spikes = blades(26, 0.95, 0.04, 0.85, '#4c9420', '#c4ee58', 9);
-  const pebble = paint(new THREE.IcosahedronGeometry(0.17, 0).scale(1.2, 0.7, 1), '#a4492a', '#f0a874', 0.12);
+  const pebble = paint(pebbleShape(), '#8d4128', '#dc9a6c', 0.12);
   const spots: Record<'grass' | 'stone' | 'spikes', THREE.Matrix4[]> = { grass: [], stone: [], spikes: [] };
   const put = (kind: keyof typeof spots, x: number, z: number, s: number): void => {
     spots[kind].push(new THREE.Matrix4().compose(
