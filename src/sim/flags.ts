@@ -91,6 +91,8 @@ export class Flags {
   won: Result | null = null;
   readonly nav: Nav;
   readonly arena: Arena;
+  /** The server has said something before. */
+  private heard = false;
   /** What everybody has been told, to find out what is new. */
   private told: { flags: { by: number | null; home: boolean }[]; score: number[]; lives: { out: boolean; scored: number; sent: number }[] };
   private readonly hitAt: Float32Array;
@@ -323,6 +325,9 @@ export class Flags {
     this.won = m.won;
     m.flags.forEach((f, i) => Object.assign(this.flags[i], f));
     m.lives.forEach((l, i) => Object.assign(this.lives[i], l));
+    // What happened before this page was there is not news.
+    if (!this.heard) this.told = this.now();
+    this.heard = true;
   }
 
   /** Tells this computer what has happened since the last step, whoever decided it. */

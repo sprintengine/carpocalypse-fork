@@ -223,6 +223,24 @@ test('the match ends after three flags, or when the time is up', () => {
   expect(end([1, 1], RULES.limit + RULES.extra + 0.1)).toBe('draw');
 });
 
+test('a fresh page does not tell old news, but it does tell what comes after', () => {
+  const [server, page] = [match(), match()];
+  Object.assign(server.flags.lives[0], { scored: 1 });
+  server.flags.score[0] = 1;
+  Object.assign(server.flags.flags[0], { by: 1, home: false });
+  page.race.judge = false;
+  page.flags.hear(server.flags.state);
+  page.run();
+  expect([page.said(), page.flags.score]).toEqual([[], [1, 0]]);
+  Object.assign(server.flags.lives[2], { scored: 1 });
+  server.flags.score[0] = 2;
+  page.flags.hear(server.flags.state);
+  page.run();
+  expect(page.said()).toEqual(['scored 1 by 2']);
+  server.race.dispose();
+  page.race.dispose();
+});
+
 test('friends in a room see the match that the server sees, also after they come back', () => {
   const { net, friends: [a, b] } = racing([HOME, WIFI], 'ember');
   const server = (): Flags => [...net.rooms.values()][0]['race']!.flags!;
