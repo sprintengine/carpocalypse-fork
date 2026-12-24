@@ -8,8 +8,10 @@ import { KINDS, type VehicleKind } from '../sim/vehicle';
 
 /** The letters of a game code. No vowels, so that a code never spells anything, and no letters that look alike. */
 export const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
-/** What the code of a game can look like. People can make up their own, such as SMITH1. */
+/** What the code of a game can look like. */
 export const CODE = /^[A-Z0-9]{3,12}$/;
+/** The code of the game that everybody goes to. */
+export const LOBBY = 'LOBBY';
 /** How many people can share a race, which is everybody on the grid. Each has a colour of their own. */
 export const PEOPLE = RACERS;
 export const isKind = (k: unknown): k is VehicleKind => KINDS.includes(k as VehicleKind);

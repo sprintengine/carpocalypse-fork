@@ -3,8 +3,8 @@
 A bright, chaotic off-road race that runs in the browser. Twenty racers in armoured jeeps, motorbikes, muscle cars and trucks fight it
 out over a canyon circuit with big jumps, a river, mud, a forest and a cliff road. The road splits in two places.
 
-Race alone against bots, or race friends. Make up a code such as SMITH1, type it in and press Race friends, and everybody who types
-the same code is in your game. Without a code you get one to share. Up to twenty people can race together, and bots fill
+Play solo against bots, or join the lobby, where everybody who plays online meets. When somebody presses Start, the game begins.
+Up to twenty people can race together, and bots fill
 the rest of the grid. Everybody can give themselves a name, which only their own device remembers. Bombs come next.
 
 A hit on a wheel knocks that wheel off. You can drive on with three, slower and with a pull to that side, and the wheel is back
@@ -85,9 +85,7 @@ everything in this table except the settings themselves. A race alone waits whil
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
 D-pad moves around, A says yes and B goes back. LB and RB change the map, X changes your vehicle in a room and opens the parts in the garage, and View turns
-the sound off. To type a friend's code, go up and down for each letter and press A for the next one. Start
-joins. On a PlayStation pad
-these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
+the sound off. On a PlayStation pad these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.
 

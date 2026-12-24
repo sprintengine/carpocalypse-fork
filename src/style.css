@@ -210,12 +210,8 @@ h1, h2, #code { font-weight: 800; text-transform: uppercase; letter-spacing: -.0
 #home { background: linear-gradient(80deg, rgb(38 12 4 / .86), rgb(38 12 4 / .5) 32%, transparent 58%); }
 h1 { position: absolute; left: var(--edge); top: 8vh; font-size: min(27vh, 12vw); color: #ffd21f; transform: rotate(-3deg); transform-origin: 0 50%; text-shadow: 0 .03em 0 rgb(38 12 4 / .6); }
 #home nav { position: absolute; left: var(--edge); bottom: var(--low); display: flex; align-items: center; gap: clamp(18px, 3vw, 44px); }
-#meet, #join { padding: .3em 0; border: 0; border-bottom: 3px solid transparent; font: inherit; font-size: clamp(20px, 4.6vh, 40px); text-transform: uppercase; }
+#meet { padding: .3em 0; border: 0; border-bottom: 3px solid transparent; font: inherit; font-size: clamp(20px, 4.6vh, 40px); text-transform: uppercase; }
 #meet:hover { color: #ffd21f; }
-#meet:has(+ #join:valid) { color: #ffd21f; }
-#join { width: 6em; border-radius: 0; border-bottom-color: rgb(255 255 255 / .45); color: #fff; background: none; user-select: text; -webkit-user-select: text; touch-action: auto; }
-#join:focus { border-bottom-color: #ffd21f; }
-#join::placeholder { color: rgb(255 255 255 / .7); }
 .note { position: absolute; font-weight: 600; font-size: clamp(16px, 3.4vh, 26px); text-shadow: 0 1px 4px rgb(38 12 4 / .8); }
 #home .note { left: var(--edge); bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
 #hud .note { left: 0; right: 0; bottom: max(10vh, env(safe-area-inset-bottom)); text-align: center; }
@@ -284,7 +280,6 @@ h1 { position: absolute; left: var(--edge); top: 8vh; font-size: min(27vh, 12vw)
 [data-pad] #swap { display: block; }
 #swap::before, [data-pad] :is(#shop, #other)::before { content: var(--swap); margin-right: .5em; }
 [data-pad][data-screen="room"] #call::before { content: var(--name); display: inline-block; min-width: 1.5em; margin-right: .5em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; background: rgb(34 12 5 / .75); }
-#join::selection, #name::selection { background: #ffd21f; color: #2a1206; }
 [data-pad].race { --name: "☰"; }
 [data-pad] #gear::before { content: var(--name); position: absolute; top: 100%; left: 10px; width: 24px; border-radius: 1em; font-size: 14px; line-height: 24px; text-align: center; background: rgb(34 12 5 / .75); color: #fff; }
 #home .at, #settings .at, #fit .at, #call.at { outline: 3px solid #ffd21f; outline-offset: 6px; }
