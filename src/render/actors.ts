@@ -31,6 +31,21 @@ interface Actor {
 /** On phones only what is near casts a real shadow, in metres from the camera. The shade on the ground below is always there. */
 const NEAR = { body: 30, wheels: 14 };
 
+/**
+ * How a bike leans: at most `most` radians in a bend, and half of what it can at a sideways pull of about half of `force`.
+ * `level` is how much of a side slope it evens out, `quick` how fast it gets there, and `rider` how much of the lean the
+ * rider takes back.
+ */
+const LEAN = { most: 0.42, force: 26, level: 0.7, quick: 8, rider: 0.35 };
+/** How high the seat of the bike is, in metres above its middle. */
+const HIPS = 0.72;
+const side = new THREE.Vector3();
+/** Leans something to the side around a point that is `y` metres above its middle. */
+const pivot = (o: THREE.Object3D, lean: number, y: number): void => {
+  o.rotation.z = lean;
+  o.position.set(y * Math.sin(lean), y * (1 - Math.cos(lean)), 0);
+};
+
 export class Actors {
   readonly group = new THREE.Group();
   readonly list: Actor[];
@@ -129,10 +144,7 @@ export class Actors {
       const pace = v.grounded ? Math.min(1, Math.abs(v.speed) / 20) : 0;
       dirt.value = THREE.MathUtils.clamp(dirt.value + dt * (v.inWater ? -0.55 : pace * (0.008 + v.mud * 0.2)), 0.04, 1);
       if (bike) {
-        const want = v.crewed ? THREE.MathUtils.clamp(-v.steerAngle * v.speed * 0.16, -0.72, 0.72) : 0;
-        a.lean += (want - a.lean) * Math.min(1, dt * 7);
-        a.model.tilt.rotation.z = a.lean;
-        a.model.tilt.position.y = -Math.abs(a.lean) * 0.1;
+        this.tip(a, r, dt);
       }
       a.model.wheels.forEach((w, k) => {
         const sim = bike ? [v.wheels[k * 2], v.wheels[k * 2 + 1]] : [v.wheels[k]];
@@ -155,6 +167,25 @@ export class Actors {
       }
     });
     this.loose.tick(dt);
+  }
+
+  /** Leans a bike into its bend. The physics keeps it square to the ground, so this is only for the eye. */
+  private tip(a: Actor, r: Racer, dt: number): void {
+    const v = r.vehicle;
+    let want = 0;
+    if (v.crewed) {
+      // The lean comes from how hard it really turns, and not from the key that is down.
+      const bend = v.grounded ? LEAN.most * Math.tanh((v.body.angvel().y * v.speed) / LEAN.force) : 0;
+      // On a slope that falls away to the side, the rider stays nearly upright.
+      side.set(1, 0, 0).applyQuaternion(a.q1);
+      want = -bend - THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(side.y, -1, 1)), -0.5, 0.5) * LEAN.level;
+    }
+    a.lean += (want - a.lean) * (1 - Math.exp(-LEAN.quick * dt));
+    // It turns where the tyres touch the ground, so that the wheels do not swing out to the side.
+    const { tilt, wheels } = a.model;
+    pivot(tilt, a.lean, (wheels[0].mount.position.y + wheels[1].mount.position.y) / 2 - v.spec.wheelR);
+    // The rider leans less than the bike does.
+    if (a.seated) pivot(a.seated, -a.lean * LEAN.rider, HIPS);
   }
 
   /** Lets the wheels go that have just come off, and hides them on the vehicle. */
