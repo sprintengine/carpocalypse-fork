@@ -40,9 +40,9 @@ const BEAT = 2000;
 const GRACE = 20_000;
 /** How long everybody has to pick a vehicle. */
 const PICK = 20_000;
-/** In steps of the race, of which there are 90 in a second. */
+/** In steps of the race, of which there are 84 in a second. */
 const NEWS_EVERY = 4;
-const AWARDS_EVERY = 90;
+const AWARDS_EVERY = 84;
 
 /**
  * One group of friends with a game code. The room runs the whole race, with the bots, and decides the places.
