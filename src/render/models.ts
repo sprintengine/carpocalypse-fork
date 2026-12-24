@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BIKE_POSE, PARTS, PART_SIZE, SEAT_POSE, type Part } from '../sim/ragdoll';
 import { SPECS, type VehicleKind } from '../sim/vehicle';
 import { soil, type Dirt } from './body';
-import { Kit, mat } from './kit';
+import { Kit, mat, type Finish } from './kit';
 
 const DARK = '#25262a';
 const RUBBER = '#2b2a2b';
@@ -41,7 +41,7 @@ function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4()): Kit {
   const moto = kind === 'bike';
   const W = { jeep: 0.44, bike: 0.17, buggy: 0.48, truck: 0.66 }[kind];
   const h = W / 2;
-  const put = (g: THREE.BufferGeometry, c: string, f: 'paint' | 'matte', m: THREE.Matrix4): void => void k.add(g, c, f, at.clone().multiply(m));
+  const put = (g: THREE.BufferGeometry, c: string, f: Finish, m: THREE.Matrix4): void => void k.add(g, c, f, at.clone().multiply(m));
   const across: [number, number, number] = [0, 0, Math.PI / 2];
   const rim = moto ? 0.74 : 0.55;
   const prof = [
@@ -60,20 +60,20 @@ function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4()): Kit {
     }
   }
   if (moto) {
-    put(new THREE.TorusGeometry(R * 0.73, 0.03, 6, 26), GOLD, 'paint', mat([0, 0, 0], [0, Math.PI / 2, 0]));
-    for (let i = 0; i < 8; i++) for (const x of [-0.03, 0.03]) put(new THREE.BoxGeometry(0.014, R * 1.42, 0.014), '#d5d8dc', 'paint', mat([x, 0, 0], [((i + (x > 0 ? 0.5 : 0)) / 8) * Math.PI, 0, 0]));
-    put(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 10), STEEL, 'paint', mat([0, 0, 0], across));
-    put(new THREE.CylinderGeometry(0.15, 0.15, 0.015, 20), '#b9bdc2', 'paint', mat([0.075, 0, 0], across));
+    put(new THREE.TorusGeometry(R * 0.73, 0.03, 6, 26), GOLD, 'metal', mat([0, 0, 0], [0, Math.PI / 2, 0]));
+    for (let i = 0; i < 8; i++) for (const x of [-0.03, 0.03]) put(new THREE.BoxGeometry(0.014, R * 1.42, 0.014), '#d5d8dc', 'metal', mat([x, 0, 0], [((i + (x > 0 ? 0.5 : 0)) / 8) * Math.PI, 0, 0]));
+    put(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 10), STEEL, 'metal', mat([0, 0, 0], across));
+    put(new THREE.CylinderGeometry(0.15, 0.15, 0.015, 20), '#b9bdc2', 'metal', mat([0.075, 0, 0], across));
     return k;
   }
   put(new THREE.CylinderGeometry(R * 0.56, R * 0.56, W * 0.5, 22), '#37373a', 'matte', mat([0, 0, 0], across));
   for (const side of [-1, 1]) {
-    put(new THREE.TorusGeometry(R * 0.55, R * 0.055, 7, 24), RIM, 'paint', mat([side * h * 0.8, 0, 0], [0, Math.PI / 2, 0]));
+    put(new THREE.TorusGeometry(R * 0.55, R * 0.055, 7, 24), RIM, 'metal', mat([side * h * 0.8, 0, 0], [0, Math.PI / 2, 0]));
     // A dished face with holes between the spokes.
-    put(new THREE.CylinderGeometry(R * 0.27, R * 0.36, 0.05, 16), RIM, 'paint', mat([side * h * 0.62, 0, 0], [0, 0, -side * Math.PI / 2]));
+    put(new THREE.CylinderGeometry(R * 0.27, R * 0.36, 0.05, 16), RIM, 'metal', mat([side * h * 0.62, 0, 0], [0, 0, -side * Math.PI / 2]));
     for (let i = 0; i < 8; i++) {
       const turn = mat([side * h * 0.66, 0, 0], [(i / 8) * Math.PI * 2, 0, 0]);
-      put(new THREE.BoxGeometry(0.06, R * 0.3, R * 0.15), RIM, 'paint', turn.clone().multiply(mat([0, R * 0.42, 0], [0, 0, side * -0.18])));
+      put(new THREE.BoxGeometry(0.06, R * 0.3, R * 0.15), RIM, 'metal', turn.clone().multiply(mat([0, R * 0.42, 0], [0, 0, side * -0.18])));
       if (i % 2) put(new THREE.CylinderGeometry(R * 0.035, R * 0.035, 0.05, 6), '#4a4a4e', 'paint', turn.clone().multiply(mat([side * 0.02, R * 0.23, 0], across)));
     }
     put(new THREE.CylinderGeometry(R * 0.12, R * 0.15, 0.1, 12), DARK, 'paint', mat([side * h * 0.72, 0, 0], [0, 0, -side * Math.PI / 2]));
@@ -95,7 +95,7 @@ function arch(k: Kit, x: number, z: number, y: number, r: number, wide: number, 
   k.profile([...outer, ...inner], wide, '#36363a', 'matte', x, 0.03);
   for (let i = 1; i < 6; i++) {
     const a = (i / 6) * Math.PI;
-    k.add(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 6), '#7b7d82', 'paint', mat([x + Math.sign(x) * (wide / 2 + 0.005), y + Math.sin(a) * (r - 0.045) * squash, z + Math.cos(a) * (r - 0.045)], [0, 0, Math.PI / 2]));
+    k.add(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 6), '#7b7d82', 'metal', mat([x + Math.sign(x) * (wide / 2 + 0.005), y + Math.sin(a) * (r - 0.045) * squash, z + Math.cos(a) * (r - 0.045)], [0, 0, Math.PI / 2]));
   }
 }
 
@@ -110,7 +110,7 @@ function tail(k: Kit, x: number, y: number, z: number, w: number, h: number): vo
 
 function drawPart(k: Kit, part: Part, m: THREE.Matrix4, look: (typeof LIVERIES)[number]): void {
   const s = PART_SIZE[part];
-  const put = (g: THREE.BufferGeometry, c: string, at: [number, number, number], f: 'paint' | 'matte' = 'matte', rot: [number, number, number] = [0, 0, 0]): void => {
+  const put = (g: THREE.BufferGeometry, c: string, at: [number, number, number], f: Finish = 'matte', rot: [number, number, number] = [0, 0, 0]): void => {
     k.add(g, c, f, m.clone().multiply(mat(at, rot)));
   };
   const pants = '#46474f';
@@ -122,7 +122,7 @@ function drawPart(k: Kit, part: Part, m: THREE.Matrix4, look: (typeof LIVERIES)[
     put(new THREE.SphereGeometry(0.215, 20, 16).scale(0.95, 1.02, 1.1), '#f7f5ef', [0, 0.04, 0], 'paint');
     put(new THREE.SphereGeometry(0.218, 20, 8, 0, Math.PI * 2, 0, 0.5).scale(0.95, 1.02, 1.1), look.paint, [0, 0.045, 0], 'paint');
     put(new THREE.BoxGeometry(0.075, 0.34, 0.4), look.paint, [0, 0.1, -0.055], 'paint');
-    put(new THREE.SphereGeometry(0.16, 16, 10).scale(1.08, 0.62, 0.7), '#1c2b3c', [0, 0.05, 0.14], 'paint');
+    put(new THREE.SphereGeometry(0.16, 16, 10).scale(1.08, 0.62, 0.7), '#1c2b3c', [0, 0.05, 0.14], 'glass');
     put(new THREE.BoxGeometry(0.24, 0.1, 0.16), '#f7f5ef', [0, -0.09, 0.17], 'paint', [0.2, 0, 0]);
     put(new THREE.BoxGeometry(0.27, 0.025, 0.2), look.trim, [0, 0.19, 0.22], 'paint', [-0.18, 0, 0]);
   } else if (part.startsWith('hand')) {
@@ -160,7 +160,7 @@ function seats(k: Kit, y: number, z: number, dx: number): void {
 function lamp(k: Kit, r: number, at: [number, number, number], colour = '#fff3c4'): void {
   k.cyl(r * 1.22, 0.1, [at[0], at[1], at[2] - 0.03], DARK, 'matte', [Math.PI / 2, 0, 0], 16);
   k.cyl(r, 0.04, [at[0], at[1], at[2] + 0.03], colour, 'glow', [Math.PI / 2, 0, 0], 16);
-  k.add(new THREE.TorusGeometry(r * 1.12, r * 0.14, 6, 18), '#5d5f65', 'paint', mat([at[0], at[1], at[2] + 0.04]));
+  k.add(new THREE.TorusGeometry(r * 1.12, r * 0.14, 6, 18), '#5d5f65', 'metal', mat([at[0], at[1], at[2] + 0.04]));
   k.box([0.014, r * 2.1, 0.014], [at[0], at[1], at[2] + 0.075], DARK);
   k.box([r * 2.1, 0.014, 0.014], [at[0], at[1], at[2] + 0.075], DARK);
 }
@@ -172,7 +172,7 @@ function underside(k: Kit, kind: VehicleKind): void {
     k.ball(0.18, [0, s.wheelY + 0.05, z], '#55504c');
     for (const x of [-1, 1]) {
       const px = x * (s.wheelX - 0.36);
-      k.cyl(0.035, 0.6, [px, s.wheelY + 0.34, z], '#d8dadd', 'paint', [0, 0, x * 0.18], 8);
+      k.cyl(0.035, 0.6, [px, s.wheelY + 0.34, z], '#d8dadd', 'metal', [0, 0, x * 0.18], 8);
       for (let i = 0; i < 5; i++) {
         k.add(new THREE.TorusGeometry(0.085, 0.024, 6, 12), '#e02c26', 'paint', mat([px - x * 0.018 * i, s.wheelY + 0.18 + i * 0.085, z], [Math.PI / 2, 0, 0]));
       }
@@ -193,10 +193,10 @@ function jeep(look: (typeof LIVERIES)[number]): Kit {
     k.box([0.02, 0.09, 0.5], [x * 0.84, 0.2, 0.34], look.trim, 'paint', [0.5, 0, 0], 0.01);
     for (const z of [1.3, -1.3]) arch(k, x * 1.0, z, -0.16, 0.76, 0.42);
     // Door hinges, a bonnet catch, corner plates and a step.
-    for (const y of [0.18, 0.4]) k.box([0.03, 0.05, 0.13], [x * 0.85, y, 0.56], '#6c6e73', 'paint');
+    for (const y of [0.18, 0.4]) k.box([0.03, 0.05, 0.13], [x * 0.85, y, 0.56], '#6c6e73', 'metal');
     k.box([0.05, 0.12, 0.05], [x * 0.68, 0.6, 1.42], DARK);
-    k.box([0.03, 0.22, 0.3], [x * 0.85, 0.2, -1.56], '#6c6e73', 'paint', [0, 0, 0], 0.01);
-    for (const y of [0.13, 0.27]) k.ball(0.018, [x * 0.87, y, -1.48], '#b6b9be', 'paint');
+    k.box([0.03, 0.22, 0.3], [x * 0.85, 0.2, -1.56], '#6c6e73', 'metal', [0, 0, 0], 0.01);
+    for (const y of [0.13, 0.27]) k.ball(0.018, [x * 0.87, y, -1.48], '#b6b9be', 'metal');
     k.tube([[x * 0.9, -0.12, 0.62], [x * 1.04, -0.2, 0.5], [x * 1.04, -0.2, -0.5], [x * 0.9, -0.12, -0.62]], 0.045, DARK, 'paint', 0.08);
     k.box([0.1, 0.09, 1.3], [x * 0.95, -0.02, 0], DARK);
   }
@@ -225,7 +225,7 @@ function jeep(look: (typeof LIVERIES)[number]): Kit {
   // Bumpers, tail lights and tow loops.
   for (const [z, d] of [[1.98, 1], [-1.88, -1]]) {
     k.box([1.72, 0.22, 0.24], [0, 0.02, z], '#3a3836', 'matte', [0, 0, 0], 0.07);
-    for (const x of [-0.5, 0.5]) k.add(new THREE.TorusGeometry(0.08, 0.025, 6, 12), '#c8ccd0', 'paint', mat([x, -0.04, z + d * 0.14], [0, Math.PI / 2, 0]));
+    for (const x of [-0.5, 0.5]) k.add(new THREE.TorusGeometry(0.08, 0.025, 6, 12), '#c8ccd0', 'metal', mat([x, -0.04, z + d * 0.14], [0, Math.PI / 2, 0]));
   }
   // Spare wheel on the tailgate, with the bracket that holds it.
   k.box([0.5, 0.12, 0.16], [-0.1, 0.62, -1.84], '#4c4d52');
@@ -235,7 +235,7 @@ function jeep(look: (typeof LIVERIES)[number]): Kit {
   // Snorkel beside the windscreen, and a winch in the front bumper.
   k.tube([[-0.74, 0.55, 1.0], [-0.86, 0.66, 0.86], [-0.8, 1.3, 0.46]], 0.045, DARK, 'matte', 0.1);
   k.box([0.14, 0.13, 0.12], [-0.8, 1.36, 0.48], DARK);
-  k.cyl(0.07, 0.42, [0, 0.03, 2.1], '#8d8f94', 'paint', [0, 0, Math.PI / 2], 10);
+  k.cyl(0.07, 0.42, [0, 0.03, 2.1], '#8d8f94', 'metal', [0, 0, Math.PI / 2], 10);
   return k;
 }
 
@@ -246,7 +246,7 @@ function buggy(look: (typeof LIVERIES)[number]): Kit {
   k.profile([[1.95, 0.02], [2.0, 0.14], [1.0, 0.5], [0.62, 0.54], [0.62, 0.02]], 0.92, look.paint, 'paint', 0, 0.06);
   k.box([0.34, 0.03, 0.95], [0, 0.42, 1.25], look.trim, 'paint', [0.35, 0, 0], 0.01);
   k.box([0.66, 0.17, 0.06], [0, 0.09, 1.99], DARK);
-  for (let i = -3; i <= 3; i++) k.box([0.014, 0.15, 0.02], [i * 0.085, 0.09, 2.03], '#77797e', 'paint');
+  for (let i = -3; i <= 3; i++) k.box([0.014, 0.15, 0.02], [i * 0.085, 0.09, 2.03], '#77797e', 'metal');
   k.tube([[-0.42, -0.02, 1.95], [-0.36, -0.06, 2.16], [0.36, -0.06, 2.16], [0.42, -0.02, 1.95]], 0.04, pipe, 'paint');
   // Tail wing on two posts.
   k.profile([[-1.98, 1.02], [-1.42, 0.9], [-1.42, 0.93], [-1.96, 1.08]], 1.3, look.paint, 'paint', 0, 0.012);
@@ -270,7 +270,7 @@ function buggy(look: (typeof LIVERIES)[number]): Kit {
       k.tube([[x * 0.4, 0.04, z - 0.28], [x * 0.98, -0.28, z]], 0.035, '#6a625c');
       k.tube([[x * 0.4, 0.04, z + 0.28], [x * 0.98, -0.28, z]], 0.035, '#6a625c');
       const m = mat([x * 0.72, 0.14, z], [0, 0, x * 0.55]);
-      k.add(new THREE.CylinderGeometry(0.04, 0.04, 0.75, 8), '#d8dadd', 'paint', m);
+      k.add(new THREE.CylinderGeometry(0.04, 0.04, 0.75, 8), '#d8dadd', 'metal', m);
       for (let i = 0; i < 6; i++) k.add(new THREE.TorusGeometry(0.088, 0.025, 6, 12), '#e02c26', 'paint', m.clone().multiply(mat([0, -0.2 + i * 0.085, 0], [Math.PI / 2, 0, 0])));
     }
   }
@@ -278,13 +278,13 @@ function buggy(look: (typeof LIVERIES)[number]): Kit {
   k.tube([[-0.6, 1.24, 0.06], [0.6, 1.24, 0.06]], 0.045, pipe, 'paint');
   k.box([1.16, 0.04, 0.68], [0, 1.31, -0.28], look.paint, 'paint');
   // Engine on show at the back.
-  for (let i = 0; i < 5; i++) k.box([0.68, 0.025, 0.6], [0, 0.12 + i * 0.075, -1.28], '#7b7e84', 'paint', [0, 0, 0], 0.008);
-  k.cyl(0.17, 0.08, [0, 0.24, -1.68], '#8d8f94', 'paint', [Math.PI / 2, 0, 0], 16);
-  k.cyl(0.08, 0.1, [0.24, 0.12, -1.68], '#8d8f94', 'paint', [Math.PI / 2, 0, 0], 12);
+  for (let i = 0; i < 5; i++) k.box([0.68, 0.025, 0.6], [0, 0.12 + i * 0.075, -1.28], '#7b7e84', 'metal', [0, 0, 0], 0.008);
+  k.cyl(0.17, 0.08, [0, 0.24, -1.68], '#8d8f94', 'metal', [Math.PI / 2, 0, 0], 16);
+  k.cyl(0.08, 0.1, [0.24, 0.12, -1.68], '#8d8f94', 'metal', [Math.PI / 2, 0, 0], 12);
   k.box([0.6, 0.44, 0.7], [0, 0.26, -1.28], '#4a4b50');
   for (const x of [-0.2, 0.2]) {
     k.cyl(0.1, 0.24, [x, 0.6, -1.25], '#c9302c', 'paint');
-    k.cyl(0.06, 0.7, [x, 0.42, -1.75], '#c4c8cd', 'paint', [Math.PI / 2 + 0.35, 0, 0], 12, 0.09);
+    k.cyl(0.06, 0.7, [x, 0.42, -1.75], '#c4c8cd', 'metal', [Math.PI / 2 + 0.35, 0, 0], 12, 0.09);
   }
   seats(k, 0.08, -0.2, 0.32);
   seatedDriver(k, [0.32, 0.22, -0.24], look);
@@ -300,7 +300,7 @@ function truck(look: (typeof LIVERIES)[number]): Kit {
   k.profile([[0.62, 0.12], [2.38, 0.12], [2.42, 0.82], [2.2, 0.96], [0.62, 1.08]], 1.86, look.paint, 'paint', 0, 0.09);
   k.box([0.8, 0.12, 0.85], [0, 1.06, 1.45], '#33343a', 'matte', [0.08, 0, 0]);
   k.profile([[-0.72, 0.12], [0.72, 0.12], [0.72, 1.06], [-0.72, 1.06]], 1.92, look.paint, 'paint', 0, 0.07);
-  k.profile([[-0.66, 1.02], [0.72, 1.02], [0.24, 1.74], [-0.56, 1.74]], 1.62, '#1d2d3d', 'paint', 0, 0.06);
+  k.profile([[-0.66, 1.02], [0.72, 1.02], [0.24, 1.74], [-0.56, 1.74]], 1.62, '#1d2d3d', 'glass', 0, 0.06);
   k.box([1.6, 0.1, 0.92], [0, 1.77, -0.16], look.paint, 'paint', [0, 0, 0], 0.05);
   for (const x of [-1, 1]) {
     k.tube([[x * 0.8, 1.04, 0.76], [x * 0.77, 1.76, 0.27]], 0.055, look.paint, 'paint');
@@ -315,9 +315,9 @@ function truck(look: (typeof LIVERIES)[number]): Kit {
     // Step bars, bed rails, exhaust stacks, door handles and rivets.
     k.tube([[x * 0.92, 0.0, 0.56], [x * 1.14, -0.1, 0.44], [x * 1.14, -0.1, -0.44], [x * 0.92, 0.0, -0.56]], 0.055, DARK, 'paint', 0.1);
     k.tube([[x * 0.9, 1.1, -0.95], [x * 0.9, 1.2, -1.02], [x * 0.9, 1.2, -2.24], [x * 0.9, 1.1, -2.32]], 0.04, DARK, 'paint', 0.05);
-    k.cyl(0.075, 1.3, [x * 0.92, 1.3, -0.78], '#c4c8cd', 'paint', [0, 0, 0], 12);
+    k.cyl(0.075, 1.3, [x * 0.92, 1.3, -0.78], '#c4c8cd', 'metal', [0, 0, 0], 12);
     k.cyl(0.095, 0.5, [x * 0.92, 1.2, -0.78], '#54555b', 'paint', [0, 0, 0], 12);
-    for (const z of [-0.85, -1.35, -1.85, -2.3]) k.ball(0.022, [x * 0.97, 1.02, z], '#b6b9be', 'paint');
+    for (const z of [-0.85, -1.35, -1.85, -2.3]) k.ball(0.022, [x * 0.97, 1.02, z], '#b6b9be', 'metal');
     k.box([0.4, 0.2, 0.06], [x * 0.68, 0.68, 2.42], DARK);
     k.box([0.32, 0.13, 0.05], [x * 0.68, 0.68, 2.46], '#fff0b8', 'glow');
     tail(k, x * 0.84, 0.72, -2.45, 0.15, 0.3);
@@ -325,7 +325,7 @@ function truck(look: (typeof LIVERIES)[number]): Kit {
   k.box([1.86, 0.62, 0.1], [0, 0.72, -2.4], look.paint, 'paint');
   k.box([1.7, 0.08, 1.6], [0, 0.42, -1.56], '#3f3b38');
   k.box([0.92, 0.34, 0.06], [0, 0.66, 2.42], DARK);
-  for (let i = 0; i < 4; i++) k.box([0.88, 0.035, 0.05], [0, 0.54 + i * 0.08, 2.46], '#a9acb1', 'paint', [0, 0, 0], 0.012);
+  for (let i = 0; i < 4; i++) k.box([0.88, 0.035, 0.05], [0, 0.54 + i * 0.08, 2.46], '#a9acb1', 'metal', [0, 0, 0], 0.012);
   k.box([1.5, 0.05, 0.03], [0, 0.46, -2.46], look.trim, 'paint', [0, 0, 0], 0.01);
   // Load in the bed.
   k.box([0.62, 0.5, 0.75], [-0.42, 0.7, -1.3], '#e2312b', 'matte', [0, 0.1, 0]);
@@ -345,20 +345,20 @@ function bike(look: (typeof LIVERIES)[number]): Kit {
   const k = new Kit();
   // Frame and engine.
   k.tube([[0, 0.62, 0.52], [0, 0.42, 0.2], [0, -0.12, 0.22], [0, -0.14, -0.24], [0, 0.44, -0.4]], 0.04, '#3b3c42', 'paint', 0.08);
-  k.box([0.24, 0.3, 0.34], [0, 0.04, 0.0], '#6e7278', 'paint');
-  k.cyl(0.1, 0.28, [0, 0.0, -0.06], '#a2a7ad', 'paint', [0, 0, Math.PI / 2]);
-  k.box([0.17, 0.22, 0.22], [0, 0.24, 0.08], '#8b9096', 'paint', [0.25, 0, 0]);
-  k.tube([[-0.1, 0.22, 0.2], [-0.16, -0.08, 0.26], [-0.16, 0.0, -0.2], [-0.16, 0.3, -0.42]], 0.032, '#b9bec4', 'paint', 0.07);
-  k.cyl(0.075, 0.5, [-0.17, 0.42, -0.62], '#c4c8cd', 'paint', [-1.2, 0, 0], 12, 0.085);
+  k.box([0.24, 0.3, 0.34], [0, 0.04, 0.0], '#6e7278', 'metal');
+  k.cyl(0.1, 0.28, [0, 0.0, -0.06], '#a2a7ad', 'metal', [0, 0, Math.PI / 2]);
+  k.box([0.17, 0.22, 0.22], [0, 0.24, 0.08], '#8b9096', 'metal', [0.25, 0, 0]);
+  k.tube([[-0.1, 0.22, 0.2], [-0.16, -0.08, 0.26], [-0.16, 0.0, -0.2], [-0.16, 0.3, -0.42]], 0.032, '#b9bec4', 'metal', 0.07);
+  k.cyl(0.075, 0.5, [-0.17, 0.42, -0.62], '#c4c8cd', 'metal', [-1.2, 0, 0], 12, 0.085);
   // Swing arm.
-  for (const x of [-0.12, 0.12]) k.box([0.045, 0.08, 0.66], [x, -0.18, -0.46], '#c4c8cd', 'paint', [-0.28, 0, 0], 0.02);
+  for (const x of [-0.12, 0.12]) k.box([0.045, 0.08, 0.66], [x, -0.18, -0.46], '#c4c8cd', 'metal', [-0.28, 0, 0], 0.02);
   k.cyl(0.03, 0.4, [0, 0.16, -0.32], '#e02c26', 'paint', [0.5, 0, 0], 8);
   // Cooling fins, footrests, a chain and the rear mudguard's number plate.
-  for (let i = 0; i < 4; i++) k.box([0.22, 0.016, 0.26], [0, 0.17 + i * 0.045, 0.09], '#c4c8cd', 'paint', [0.25, 0, 0], 0.005);
+  for (let i = 0; i < 4; i++) k.box([0.22, 0.016, 0.26], [0, 0.17 + i * 0.045, 0.09], '#c4c8cd', 'metal', [0.25, 0, 0], 0.005);
   k.box([0.02, 0.035, 0.7], [0.12, -0.1, -0.4], '#55565b', 'paint', [-0.28, 0, 0], 0.006);
   k.box([0.16, 0.15, 0.02], [0, 0.66, -1.1], look.trim, 'paint', [0.5, 0, 0], 0.01);
   k.box([0.09, 0.05, 0.03], [0, 0.72, -1.13], '#ff3a1c', 'glow', [0.3, 0, 0], 0.01);
-  k.cyl(0.04, 0.05, [0, 0.72, 0.28], '#c4c8cd', 'paint', [0, 0, 0], 10);
+  k.cyl(0.04, 0.05, [0, 0.72, 0.28], '#c4c8cd', 'metal', [0, 0, 0], 10);
   // Seat, tank and side panels.
   k.box([0.2, 0.1, 0.86], [0, 0.6, -0.3], DARK, 'matte', [0.07, 0, 0], 0.045);
   k.profile([[0.08, 0.44], [0.46, 0.42], [0.44, 0.68], [0.12, 0.64]], 0.26, look.paint, 'paint', 0, 0.05);
@@ -377,8 +377,8 @@ function bikeFront(look: (typeof LIVERIES)[number]): Kit {
   const k = new Kit();
   // The origin is the middle of the front wheel, and the forks lean back from it.
   for (const x of [-0.13, 0.13]) {
-    k.cyl(0.032, 0.62, [x, 0.3, -0.09], '#c4c8cd', 'paint', [-0.32, 0, 0], 10);
-    k.cyl(0.043, 0.5, [x, 0.76, -0.24], GOLD, 'paint', [-0.32, 0, 0], 10);
+    k.cyl(0.032, 0.62, [x, 0.3, -0.09], '#c4c8cd', 'metal', [-0.32, 0, 0], 10);
+    k.cyl(0.043, 0.5, [x, 0.76, -0.24], GOLD, 'metal', [-0.32, 0, 0], 10);
   }
   k.box([0.34, 0.06, 0.12], [0, 0.94, -0.3], DARK);
   k.tube([[-0.42, 1.1, -0.42], [-0.16, 1.06, -0.34], [0.16, 1.06, -0.34], [0.42, 1.1, -0.42]], 0.022, DARK, 'paint');

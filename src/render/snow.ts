@@ -5,7 +5,8 @@ import { landmarks } from '../sim/props';
 import type { Sample, Track } from '../sim/track';
 import { Kit } from './kit';
 import { buildSky } from './land';
-import { ROCK_GLSL, shadeWith, type Shade } from './rock';
+import { rockGlsl, shadeWith, type Shade } from './rock';
+import { LAYER } from './surface';
 
 /** Snow, ice, slush, mud and grass. What lies where depends on how far down the mountain it is. */
 function groundMaterial(): THREE.MeshStandardMaterial {
@@ -15,7 +16,7 @@ function groundMaterial(): THREE.MeshStandardMaterial {
       .replace('#include <common>', '#include <common>\nattribute vec4 aMask; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vMask; varying vec3 vW; varying vec3 vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vL = aLight; vA = aAcross; vW = position; vN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask; varying vec3 vW; varying vec3 vN;\n${ROCK_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask; varying vec3 vW; varying vec3 vN;\n${rockGlsl()}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz;
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045);
@@ -26,7 +27,9 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         float snow = 1.0 - smoothstep(-0.12, 0.12, thaw * 1.3 - 0.15 - (big * 0.6 + n1 * 0.4) - 0.02);
         snow = mix(snow, 1.0, 1.0 - smoothstep(3200.0, 3500.0, v));
         float ice = smoothstep(1650.0, 2150.0, v) * (1.0 - smoothstep(3050.0, 3500.0, v));
-        vec3 white = mix(vec3(0.66,0.76,0.88), vec3(0.84,0.88,0.93), n1 * 0.6 + big * 0.5);
+        // Wind leaves ripples in the snow, and the slush is full of grit.
+        vec4 dSnow = surface(${LAYER.sand}.0, p * 0.13), dRoad = surface(${LAYER.gravel}.0, p * 0.3);
+        vec3 white = (1.0 + dSnow.w * 0.3) * mix(vec3(0.66,0.76,0.88), vec3(0.84,0.88,0.93), n1 * 0.6 + big * 0.5);
         vec3 grass = mix(vec3(0.24,0.44,0.09), vec3(0.52,0.67,0.16), n2 * 0.5 + big * 0.5);
         vec3 earth = mix(vec3(0.40,0.27,0.17), vec3(0.55,0.40,0.26), n1);
         vec3 bare = mix(earth, grass, smoothstep(0.3, 0.6, vMask.z + (n1 - 0.5) * 0.5));
@@ -34,7 +37,8 @@ function groundMaterial(): THREE.MeshStandardMaterial {
 
         // Grey rock on anything steep, with snow on its ledges.
         float hgt;
-        vec3 red = rockColour(vW, normalize(vN), hgt);
+        vec3 bend;
+        vec3 red = rockFace(rockColour(vW, normalize(vN), hgt), vW, normalize(vN), length(vViewPosition), bend);
         float tone = dot(red, vec3(0.4, 0.4, 0.2));
         vec3 rock = mix(vec3(0.24,0.22,0.23), vec3(0.68,0.62,0.58), smoothstep(0.2, 0.7, tone));
         float r = smoothstep(0.24, 0.36, steep + (n2 - 0.5) * 0.14);
@@ -52,7 +56,7 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         rolled = mix(rolled, mix(vec3(0.20,0.56,0.78), vec3(0.45,0.78,0.90), n2), sheet * 0.85);
         vec3 slush = mix(vec3(0.44,0.35,0.28), vec3(0.72,0.68,0.66), smoothstep(0.35, 0.7, n1 * 0.6 + n2 * 0.4));
         vec3 mud = mix(vec3(0.27,0.16,0.09), vec3(0.50,0.33,0.20), n2);
-        vec3 wetRoad = mix(slush, mud, smoothstep(3900.0, 4500.0, v)) * (1.0 - ruts * 0.3);
+        vec3 wetRoad = mix(slush, mud, smoothstep(3900.0, 4500.0, v)) * (1.0 - ruts * 0.3) * (1.0 + dRoad.w * 0.8);
         float melt = smoothstep(3250.0, 3850.0, v + (n1 - 0.5) * 500.0);
         vec3 way = mix(rolled, wetRoad, melt);
         col = mix(col, way, road * (1.0 - r * 0.5));
@@ -63,13 +67,13 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         float lake = smoothstep(0.4, 0.8, vMask.w) * (1.0 - r);
         vec2 crack = stones(p * 0.35);
         col = mix(col, mix(vec3(0.85,0.97,1.0), mix(vec3(0.03,0.42,0.58), vec3(0.16,0.68,0.78), n1), smoothstep(0.02, 0.10, crack.x)), lake);
-        diffuseColor.rgb = pow(col, vec3(1.45));
+        diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
       `)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.16, max(puddle, max(lake, sheet * road * (1.0 - melt))));')
       .replace('#include <normal_fragment_maps>', /* glsl */ `
-        float e = 0.22;
-        float b0 = fb(p * 1.3), bx = fb((p + vec2(e, 0.0)) * 1.3), bz = fb((p + vec2(0.0, e)) * 1.3);
-        vec3 wn = vec3(b0 - bx, 0.0, b0 - bz) * 0.7 * (1.0 - max(puddle, lake)) * (1.0 - r);
+        float close = 1.0 - smoothstep(70.0, 220.0, length(vViewPosition));
+        vec2 tilt = mix(dSnow.yz * 0.95, dRoad.yz * 0.9, road * melt);
+        vec3 wn = mix(vec3(tilt.x, 0.0, tilt.y), bend * 0.9, r) * close * (1.0 - max(puddle, lake)) * (1.0 - sheet * road * 0.7);
         normal = normalize(normal + (viewMatrix * vec4(wn, 0.0)).xyz);
         normal = dent(-vViewPosition, normal, hgt, r * 0.4);
       `);

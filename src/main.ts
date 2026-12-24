@@ -13,9 +13,13 @@ import { Link } from './net/link';
 import { isKind } from './net/wire';
 import { Actors } from './render/actors';
 import { Director } from './render/director';
+import { lacquer } from './render/kit';
+import { Mirror } from './render/mirror';
 import { livery } from './render/models';
+import { Probes } from './render/probes';
 import { HAZE, SUN_DIR } from './render/rock';
 import { buildStage, type Stage } from './render/stage';
+import { quality } from './render/surface';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, type MapId } from './sim/maps';
 import { WATER_Y, type Route } from './sim/track';
@@ -48,7 +52,7 @@ const span = phone ? 42 : 62;
 Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 10, far: 330 });
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.06;
-scene.add(sun, sun.target, new THREE.HemisphereLight('#a4cdff', '#d9793f', 1.15));
+scene.add(sun, sun.target, new THREE.HemisphereLight('#a9c8f5', '#d98a5c', 1.35));
 
 // Glow is left out on phones, because it costs too much there.
 let composer: EffectComposer | null = null;
@@ -63,6 +67,9 @@ let ratio = maxRatio;
 /** The sharpest picture that this machine has not failed to keep up with. */
 let best = maxRatio;
 let raised = false;
+/** Whether this machine is fast enough for the mirror image in a river. It gets a second chance, and no more. */
+let mirrors = true;
+let tried = false;
 let drawn = false;
 function resize(): void {
   drawn = false;
@@ -89,20 +96,46 @@ $('#mute').addEventListener('click', () => {
 // The first tap or key press anywhere starts the music on the landing page.
 for (const type of ['click', 'keydown']) addEventListener(type, () => sound.start());
 
+if (phone) Object.assign(quality, { size: 256, sharp: 4, fine: false });
+else lacquer();
+
 await initPhysics();
+/** What the camera looks at, which is also where the light and the shadows are at their best. */
+const focus = new THREE.Vector3();
+const tmp = new THREE.Vector3();
 const pmrem = new THREE.PMREMGenerator(renderer);
 const keptMap = localStorage.getItem('map');
+/** What shiny things on this map mirror. */
+let probes: Probes;
+/** Phones make up what the river mirrors from the shape of the land, and most maps have no river. */
+let mirror: Mirror | null = null;
 /** The map that is on the screen. */
 let stage = setStage(isMap(keptMap) ? keptMap : 'canyon');
 function setStage(id: MapId): Stage {
   const s = buildStage(id, phone);
+  // While the pictures for the mirror images are taken, the land itself is lit by the sky alone.
   const env = new THREE.Scene();
   env.add(s.sky);
-  scene.environment = pmrem.fromScene(env, 0.02, 1, 3000).texture;
-  scene.environmentIntensity = 0.42;
+  const skylight = pmrem.fromScene(env, 0.02, 1, 3000);
+  scene.environment = skylight.texture;
+  scene.environmentIntensity = s.shine;
   (scene.fog as THREE.Fog).color.set(s.haze ?? HAZE);
   s.group.add(s.sky);
   scene.add(s.group);
+  for (const o of s.small) o.visible = false;
+  probes = new Probes(renderer, scene, s.track, phone ? 6 : 12, phone ? 12 : 60, (at) => {
+    s.around(at);
+    focus.copy(at);
+    light();
+  });
+  for (const o of s.small) o.visible = true;
+  scene.environment = probes.texture;
+  skylight.dispose();
+  mirror = !phone && s.water ? new Mirror(s.track, [...s.small, s.water.mesh]) : null;
+  if (mirror) {
+    mirror.on = mirrors;
+    s.water!.reflect(mirror);
+  }
   return s;
 }
 
@@ -146,6 +179,8 @@ function useMap(id: MapId): void {
   clear();
   scene.remove(stage.group);
   stage.dispose();
+  probes.dispose();
+  mirror?.dispose();
   stage = setStage(id);
   menu.setMap(id, stage.track);
   menu.settle((at) => stage.arrive(at));
@@ -278,7 +313,6 @@ const camPos = new THREE.Vector3();
 const camWas = new THREE.Vector3();
 const lookWas = new THREE.Vector3();
 const look = new THREE.Vector3();
-const focus = new THREE.Vector3();
 
 /** Phones that allow it are held sideways. The others show a message until they are turned. */
 function sideways(): void {
@@ -667,7 +701,11 @@ function light(): void {
   sun.target.position.copy(tmp);
   sun.position.copy(tmp).addScaledVector(SUN_DIR, 170);
 }
-const paint = (): void => (composer ? composer.render() : renderer.render(scene, camera));
+const paint = (): void => {
+  mirror?.draw(renderer, scene, camera);
+  if (composer) composer.render();
+  else renderer.render(scene, camera);
+};
 
 let last = performance.now();
 /** The landing page is one still picture on a slow machine, and for people who ask for less movement. */
@@ -675,7 +713,6 @@ let still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let slow = 0;
 let quick = 0;
 let clockT = 0;
-const tmp = new THREE.Vector3();
 
 function frame(now: number): void {
   requestAnimationFrame(frame);
@@ -749,6 +786,7 @@ function frame(now: number): void {
   }
   stage.tick(clockT, dt, camera);
   light();
+  probes.look(focus);
   paint();
 
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
@@ -757,7 +795,11 @@ function frame(now: number): void {
     slow = real > 1 / 45 ? slow + 3 : Math.max(0, slow - 1);
     quick = real < 1 / 55 ? quick + 1 : 0;
     if (slow > 80 && landing && ratio <= 0.75) still = true;
-    if (slow > 80 && ratio > 0.75) {
+    if (slow > 80 && mirror?.on) {
+      // The mirror image in the river goes first, because a sharp picture matters more.
+      mirror.on = mirrors = false;
+      slow = quick = 0;
+    } else if (slow > 80 && ratio > 0.75) {
       ratio = Math.max(0.75, ratio * 0.85);
       if (raised) best = ratio;
       raised = false;
@@ -768,6 +810,10 @@ function frame(now: number): void {
       raised = true;
       quick = 0;
       resize();
+    } else if (quick > 900 && mirror && !mirrors && !tried) {
+      // One bad moment does not count, but two do.
+      mirror.on = mirrors = tried = true;
+      quick = 0;
     }
   }
 }
@@ -786,6 +832,7 @@ menu.pictures(() => {
   camera.updateProjectionMatrix();
   focus.copy(menu.focus);
   light();
+  probes.look(focus);
   renderer.setPixelRatio(1);
   renderer.setSize(240, 150, false);
   composer?.setPixelRatio(1);

@@ -3,9 +3,12 @@ import { PARTS, type Part } from '../sim/ragdoll';
 import type { Race, Racer } from '../sim/race';
 import { SPECS } from '../sim/vehicle';
 import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
+import { flat, underneath } from './under';
 
 interface Actor {
   model: VehicleModel;
+  /** The shade on the ground below. */
+  under: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   seated: THREE.Group | null;
   parts: Record<Part, THREE.Group> | null;
   /** The last two poses from the physics. Drawing between them keeps things smooth on any screen. */
@@ -25,12 +28,13 @@ export class Actors {
   constructor(private readonly race: Race) {
     this.list = race.racers.map((r) => {
       const model = buildVehicle(r.vehicle.kind, r.colour);
-      this.group.add(model.root);
+      const under = new THREE.Mesh(flat, underneath.clone());
+      this.group.add(model.root, under);
       const bike = r.vehicle.kind === 'bike';
       const seated = bike ? buildSeatedRider(r.colour) : null;
       if (seated) model.tilt.add(seated);
       const a: Actor = {
-        model, seated, parts: null, limbs: null, lean: 0, thrown: false,
+        model, under, seated, parts: null, limbs: null, lean: 0, thrown: false,
         p0: new THREE.Vector3(), p1: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(),
       };
       this.read(r, a);
@@ -86,6 +90,7 @@ export class Actors {
       a.model.root.position.lerpVectors(a.p0, a.p1, t);
       a.model.root.quaternion.slerpQuaternions(a.q0, a.q1, t);
       const bike = v.kind === 'bike';
+      this.shade(a, s);
       // Mud sticks quickly and dust slowly, and the river washes it all off.
       const dirt = a.model.dirt;
       const pace = v.grounded ? Math.min(1, Math.abs(v.speed) / 20) : 0;
@@ -115,6 +120,26 @@ export class Actors {
         }
       }
     });
+  }
+
+  /** Lays the shade on the ground. It fades as the vehicle leaves the ground or rolls over. */
+  private shade(a: Actor, s: (typeof SPECS)[keyof typeof SPECS]): void {
+    const { position: p, quaternion: q } = a.model.root;
+    // It may be on a bridge.
+    const heightAt = (x: number, z: number): number => this.race.track.floorAt(x, p.y, z);
+    const y = heightAt(p.x, p.z);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+    const high = p.y + s.wheelY - s.wheelR - y;
+    const dark = Math.max(0, 1 - Math.max(0, high) / 1.6) * Math.max(0, up.y);
+    a.under.visible = dark > 0.02;
+    if (!a.under.visible) return;
+    a.under.material.opacity = dark * 0.85;
+    const slope = new THREE.Vector3(heightAt(p.x - 1, p.z) - heightAt(p.x + 1, p.z), 2, heightAt(p.x, p.z - 1) - heightAt(p.x, p.z + 1)).normalize();
+    const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+    const side = new THREE.Vector3().crossVectors(slope, nose).normalize();
+    a.under.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, slope, nose.crossVectors(side, slope)));
+    a.under.position.set(p.x, y, p.z).addScaledVector(slope, 0.05);
+    a.under.scale.set((s.wheelX + s.wheelR) * 2.5, 1, (s.front + s.wheelR) * 2.6);
   }
 
   /** Where the camera should look: the vehicle, or the rider who is flying through the air. */
