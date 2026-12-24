@@ -7,10 +7,16 @@ export type Kind = 'open' | 'lava' | 'wall' | 'bridge' | 'cave' | 'flood' | 'gap
 export interface Base { x: number; z: number; yaw: number; radius: number }
 
 /** A solid block with flat sides, such as a wall of a fort or the roof of a cave. Sizes are half sizes, in metres. */
-export interface Block { x: number; y: number; z: number; yaw: number; size: [x: number, y: number, z: number]; look: 'metal' | 'rock' | 'roof'; tilt?: number }
+export interface Block { x: number; y: number; z: number; yaw: number; size: [x: number, y: number, z: number]; look: 'metal' | 'ramp' | 'roof'; tilt?: number }
 
 /** A hole in the ground that throws whoever is on it into the air whenever it blows. */
 export interface Vent { x: number; z: number; radius: number; /** How fast it throws a vehicle up, in m/s. */ up: number; /** When in its round it blows, in seconds. */ at: number }
+
+/** A ramp on open ground, from its foot. `yaw` turns from +X towards -Z, as the roads of a map do. */
+export interface Ramp { x: number; z: number; yaw: number; long: number; half: number }
+
+/** The colours of the two teams. */
+export const TEAMS = [{ name: 'Blue', colour: '#2478ff' }, { name: 'Purple', colour: '#b13cff' }] as const;
 
 /** An open field on which two teams play. Everything on it is the same after half a turn around the middle, so neither side is better. */
 export interface Arena {
@@ -20,6 +26,9 @@ export interface Arena {
   crossings: { name: string; x: number; z: number; jump?: { x: number; z: number } }[];
   blocks: Block[];
   vents: Vent[];
+  ramps: Ramp[];
+  /** The paths that lava covers now and then, from one end to the other, with half their width. */
+  floods: [ax: number, az: number, bx: number, bz: number, half: number][];
   /** How high the lava stands on a `flood` path while it is covered. */
   flood: number;
 }

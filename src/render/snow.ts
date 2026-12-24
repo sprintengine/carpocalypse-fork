@@ -239,7 +239,7 @@ const WOOD: Planks = { side: '#8a5630', cap: '#f1f6fc', rail: '#a5693c', road: '
 export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => THREE.Color, deck?: DeckLook): THREE.Group {
   const group = new THREE.Group();
   const { arch, gates } = landmarks(track);
-  for (const g of [{ ...arch, mark: 'none' as const }, ...gates]) {
+  for (const g of track.map.arena ? [] : [{ ...arch, mark: 'none' as const }, ...gates]) {
     const k = new Kit();
     const W = g.half;
     const colour = ('colour' in g && g.colour) || MARK[g.mark];
