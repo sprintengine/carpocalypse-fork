@@ -129,7 +129,7 @@ export function jeep(look: Livery): Kit {
   k.box([1.1, 0.4, 0.8], [0, 0.4, 1.2], '#1d1c1c', 'matte', [0, 0, 0], 0);
   k.box([1.5, 0.14, 0.24], [0, 0.76, 0.5], '#1a1919', 'matte', [0, 0, 0], 0.05);
   seats(k, 0.2, -0.2, 0.36);
-  seatedDriver(k, [0.36, 0.32, -0.24], look, 1.0);
   k.add(new THREE.TorusGeometry(0.16, 0.024, 6, 18), DARK, 'matte', mat([0.36, 0.72, 0.28], [-0.5, 0, 0]));
+  seatedDriver(k, 'jeep', look, 1.0);
   return k;
 }

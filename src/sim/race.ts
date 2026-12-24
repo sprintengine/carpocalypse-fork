@@ -4,11 +4,12 @@ import { Bots } from './bots';
 import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
 import { addDeckColliders } from './course';
+import { ALL, Damage, WRECKED } from './damage';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
 import { Ragdoll } from './ragdoll';
 import { BURST, Style, type Award, type Way } from './style';
 import { Track, WATER_Y, type Route, type Sample } from './track';
-import { add, len, mul, qmul, sub, v3, type Q4, type V3 } from './vec';
+import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
 import { G_WORLD, GRAVITY, KINDS, Vehicle, type Controls, type VehicleKind } from './vehicle';
 
 export const DT = 1 / 60;
@@ -23,6 +24,8 @@ export type RaceEvent =
   | { type: 'splash'; id: number; at: V3; force: number }
   | { type: 'lava'; id: number; at: V3; force: number }
   | { type: 'thrown'; id: number }
+  /** A wheel has come off. */
+  | { type: 'wheel'; id: number; wheel: number }
   | { type: 'reset'; id: number }
   | { type: 'boost'; id: number }
   /** Somebody drove boldly, and got some boost for it. */
@@ -36,8 +39,10 @@ export interface Moving {
   vel: V3;
   ang: V3;
   controls: Controls;
-  /** The rider is off the bike. */
+  /** The driver is out of the vehicle, or off the bike. */
   thrown: boolean;
+  /** The wheels that are off, with one bit for each. */
+  lost: number;
 }
 
 export interface Racer {
@@ -99,6 +104,7 @@ export class Race {
   private readonly bots: Bots;
   private order: Racer[] = [];
   private readonly style: Style;
+  private readonly damage = new Damage(this);
   private readonly people: number;
 
   constructor(
@@ -176,13 +182,20 @@ export class Race {
     this.events.push(e);
   }
 
-  private throwRider(r: Racer): void {
-    if (r.ragdoll || r.vehicle.kind !== 'bike') return;
+  /** The driver flies out, and the vehicle is a wreck until it is put back on the road. */
+  throwRider(r: Racer): void {
+    if (r.ragdoll) return;
     const v = r.vehicle;
-    // The rider keeps going at the speed the bike had, and pops up a bit, because that is funnier.
-    const vel = add(mul(v.fwd, Math.min(30, Math.max(6, r.best))), v3(0, 5.5, 0));
-    r.ragdoll = new Ragdoll(RAPIER, this.world, add(v.pos, v3(0, 0.15, 0)), v.rot, vel, this.time * 60 + r.id);
+    const bike = v.kind === 'bike';
+    // Whoever is on their roof is thrown out above the vehicle, because the seat may be below the ground.
+    const over = !bike && v.up.y < 0.6;
+    const rot = over ? yawQ(Math.atan2(v.fwd.x, v.fwd.z)) : v.rot;
+    // They keep going at the speed the vehicle had, and pop up a bit, because that is funnier.
+    const way = bike ? v.fwd : norm(v3(v.fwd.x, 0, v.fwd.z));
+    const vel = add(mul(way, Math.min(30, Math.max(6, r.best))), v3(0, bike ? 5.5 : 7.5, 0));
+    r.ragdoll = new Ragdoll(RAPIER, this.world, add(v.pos, v3(0, over ? 0.9 : 0.15, 0)), rot, vel, this.time * 60 + r.id, v.kind);
     v.crewed = false;
+    v.lost = ALL;
     this.fell(r, 'thrown', { type: 'thrown', id: r.id });
   }
 
@@ -231,6 +244,7 @@ export class Race {
       r.ragdoll = null;
       r.vehicle.crewed = true;
     }
+    r.vehicle.lost = m.lost;
     Object.assign(r.controls, m.controls);
     // It has moved on since the message was sent.
     const pos = sub(add(m.pos, mul(m.vel, age)), body.translation());
@@ -314,6 +328,7 @@ export class Race {
       const pos = v.pos;
       if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact, landing: v.cleanLanding });
       if (!r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 22 : 15) || (v.up.y < 0 && (v.grounded || v.impact > 1)))) this.throwRider(r);
+      this.damage.step(r);
       r.best = Math.max(r.best * 0.96, len(v.body.linvel()));
       // Whoever has touched lava stays in it until they are put back, also when they slide out on the other side.
       if (v.inLava && !r.burn) this.fell(r, 'lava', { type: 'lava', id: r.id, at: v3(pos.x, track.lavaAt(pos.x, pos.z), pos.z), force: r.best });
@@ -359,7 +374,7 @@ export class Race {
         // Whoever has stopped behind the finish may stay there, and the lava has a time of its own.
         if ((!track.round && r.finishedAt !== null) || r.burn) r.trouble = 0;
         if (r.burn > BURN) this.reset(r);
-        else if (r.ragdoll ? r.ragdoll.age > 2.4 : r.trouble > (fallen ? 1.3 : r.bot ? 3.2 : 2.4)) this.reset(r);
+        else if (r.ragdoll ? r.ragdoll.age > WRECKED : r.trouble > (fallen ? 1.3 : r.bot ? 3.2 : 2.4)) this.reset(r);
       }
       for (const i of this.fences) {
         const f = this.props[i];

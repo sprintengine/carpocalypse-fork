@@ -134,7 +134,6 @@ export function car(look: Livery): Kit {
   k.box([1.56, 0.16, 0.26], [0, 0.64, 0.7], '#1a1919', 'matte', [0, 0, 0], 0.05);
   k.box([1.5, 0.66, 0.05], [0, 0.42, -0.86], '#1a1919', 'matte', [0, 0, 0], 0);
   seats(k, 0.06, -0.22, 0.34);
-  seatedDriver(k, [0.34, 0.16, -0.26], look, 1.02);
   k.add(new THREE.TorusGeometry(0.16, 0.024, 6, 18), DARK, 'matte', mat([0.34, 0.56, 0.3], [-0.5, 0, 0]));
 
   // Axles, arms and springs.
@@ -153,5 +152,6 @@ export function car(look: Livery): Kit {
       coilover(k, [x * 0.76, -0.36, z + back * 0.16], [x * 0.54, 0.34, z + back * 0.2]);
     }
   }
+  seatedDriver(k, 'buggy', look, 1.02);
   return k;
 }

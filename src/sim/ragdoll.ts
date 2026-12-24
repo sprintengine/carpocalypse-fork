@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { add, fromUp, len, mul, norm, qmul, rotate, sub, v3, type Q4, type V3 } from './vec';
-import { G_RAGDOLL } from './vehicle';
+import { G_RAGDOLL, type VehicleKind } from './vehicle';
 
 /** Ten body parts. Each one is a capsule that runs between two joints. */
 export const PARTS = ['torso', 'head', 'armL', 'armR', 'handL', 'handR', 'thighL', 'thighR', 'shinL', 'shinR'] as const;
@@ -51,16 +51,21 @@ export const SEAT_POSE = pose(v3(0, 0, 0), {
   thighL: v3(0.12, 0.12, 1), thighR: v3(-0.12, 0.12, 1), shinL: v3(0, -0.8, 0.7), shinR: v3(0, -0.8, 0.7),
 });
 
+/** Where the driver sits. Nobody can see the one in the truck until they fly out. */
+export const SEATS: Record<Exclude<VehicleKind, 'bike'>, V3> = { jeep: v3(0.36, 0.32, -0.24), buggy: v3(0.34, 0.16, -0.26), truck: v3(0.4, 0.95, 0.1) };
+
 export class Ragdoll {
   readonly bodies = {} as Record<Part, RAPIER.RigidBody>;
   age = 0;
 
-  constructor(R: typeof RAPIER, private readonly world: RAPIER.World, pos: V3, rot: Q4, vel: V3, seed: number) {
+  constructor(R: typeof RAPIER, private readonly world: RAPIER.World, pos: V3, rot: Q4, vel: V3, seed: number, kind: VehicleKind = 'bike') {
+    const seat = kind === 'bike' ? v3() : SEATS[kind];
+    const sitting = kind === 'bike' ? BIKE_POSE : SEAT_POSE;
     const wob = (n: number): number => Math.sin(seed * 12.9898 + n * 78.233) * 3.5;
     PARTS.forEach((part, i) => {
       const s = PART_SIZE[part];
-      const local = BIKE_POSE[part];
-      const p = add(pos, rotate(rot, local.p));
+      const local = sitting[part];
+      const p = add(pos, rotate(rot, add(seat, local.p)));
       const body = world.createRigidBody(
         R.RigidBodyDesc.dynamic()
           .setTranslation(p.x, p.y, p.z)

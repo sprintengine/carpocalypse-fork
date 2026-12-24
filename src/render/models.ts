@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BIKE_POSE, PARTS, type Part } from '../sim/ragdoll';
 import { SPECS, type VehicleKind } from '../sim/vehicle';
 import { soil, type Dirt } from './body';
-import { Kit } from './kit';
+import { emptied, Kit } from './kit';
 import { bike, bikeFront } from './vehicles/bike';
 import { car } from './vehicles/car';
 import { jeep } from './vehicles/jeep';
@@ -26,10 +26,12 @@ export interface VehicleModel {
   root: THREE.Group;
   /** The bike body leans inside the root. Everything else stays level with it. */
   tilt: THREE.Group;
-  wheels: { mount: THREE.Group; spin: THREE.Group }[];
+  wheels: { mount: THREE.Group; spin: THREE.Group; twin?: THREE.Group }[];
   /** 0 is clean and 1 is caked in mud. */
   dirt: Dirt;
   fork: THREE.Group | null;
+  /** The meshes that the driver is a part of, with the whole shape and the one without them. */
+  crew: { mesh: THREE.Mesh; whole: THREE.BufferGeometry; empty: THREE.BufferGeometry }[];
 }
 
 export function buildVehicle(kind: VehicleKind, colour: number): VehicleModel {
@@ -75,13 +77,18 @@ export function buildVehicle(kind: VehicleKind, colour: number): VehicleModel {
       twin.matrixAutoUpdate = false;
       twin.matrix = w.spin.matrix;
       hub.add(twin);
+      w.twin = twin;
       rolling.add(hub);
     });
   }
   soil(rolling, dirt, true);
   for (const w of wheels) w.mount.add(w.spin);
   if (kind === 'truck') rolling.children.slice().forEach((hub, i) => wheels[i + 2].mount.add(hub));
-  return { root, tilt, wheels, fork, dirt };
+  const crew: VehicleModel['crew'] = [];
+  tilt.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.userData.empty !== undefined) crew.push({ mesh: o, whole: o.geometry, empty: emptied(o.geometry, o.userData.empty as number) });
+  });
+  return { root, tilt, wheels, fork, dirt, crew };
 }
 
 /** Riders wear out like their vehicles do, but the mud does not stick to them. */

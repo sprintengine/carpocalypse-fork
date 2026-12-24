@@ -4,7 +4,11 @@ A bright, chaotic off-road race that runs in the browser. Twenty racers in armou
 out over a canyon circuit with big jumps, a river, mud, a forest and a cliff road. The road splits in two places.
 
 Race alone against bots, or press Race friends and share the code. Up to twenty people can race together, and bots fill
-the rest of the grid. Everybody can give themselves a name, which only their own device remembers. Damage and bombs come next.
+the rest of the grid. Everybody can give themselves a name, which only their own device remembers. Bombs come next.
+
+A hit on a wheel knocks that wheel off. You can drive on with three, slower and with a pull to that side, and the wheel is back
+after ten seconds. Losing a second wheel, a very big crash or lying on the roof makes a wreck: the driver flies out, all the wheels
+come off, and the vehicle is back on the road after a few seconds.
 
 Blue strips on the road give a short burst of speed. Two of them lead to a jump. You also earn a boost of your own by
 driving boldly: with long jumps, long slides, close passes and by ramming people. A truck's boost lasts twice as long, and a
@@ -57,6 +61,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 
 - `src/sim/` holds the track, the physics, the bots and the race rules. It has no browser code, so a server can run it too.
 - `src/sim/style.ts` decides what earns boost and how much, and keeps count for the awards. With friends the server hands out the awards.
+- `src/sim/damage.ts` decides what a crash breaks. The wheels that roll away are only for show, and `src/render/wheels.ts` draws them.
 - `src/sim/maps/` holds the maps. Its `README.md` says how to make one: roads that split, bridges, jumps, lava and slippery ground.
 - `src/render/` draws all of that with Three.js. Every model and texture is made in code. The sounds are recordings, and `src/sounds/README.md` says where they come from.
 - `src/render/surface.ts` makes the close-up textures for the ground and the rock. `probes.ts` takes the pictures of the land

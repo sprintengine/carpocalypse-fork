@@ -54,6 +54,12 @@ const G_WHEELS = (0x0010 << 16) | 0x0012;
 export const G_RAGDOLL = (0x0004 << 16) | 0x0001;
 const G_WHEEL_RAY = (0x0008 << 16) | 0x0003;
 
+/**
+ * What driving on three wheels is like. The axle drags on a stump that is `stump` times as high as the wheel, and holds the
+ * road badly. The top speed is lower, the steering is weaker, and the vehicle pulls towards the missing wheel, in radians a second.
+ */
+const LAME = { stump: 0.6, grip: 0.35, top: 0.84, steer: 0.7, pull: 0.32 };
+
 export interface Wheel {
   local: V3;
   front: boolean;
@@ -80,8 +86,10 @@ export class Vehicle {
   inLava = false;
   mud = 0;
   sliding = 0;
-  /** False once a bike has thrown its rider. */
+  /** False once the driver has been thrown out. */
   crewed = true;
+  /** The wheels that have come off, with one bit for each. */
+  lost = 0;
   /** A bot that is catching up gets a little more than 1, and one that is far ahead gets a little less. */
   boost = 1;
   /** Seconds of speed left from a boost strip. */
@@ -175,6 +183,7 @@ export class Vehicle {
     this.lit = false;
     this.impact = 0;
     this.crewed = true;
+    this.lost = 0;
   }
 
   /** Runs before the physics step and turns the controls into forces. */
@@ -196,7 +205,7 @@ export class Vehicle {
     const ctl: Controls = this.crewed && !this.inLava ? c : { throttle: 0, brake: 0, steer: 0, handbrake: false };
 
     // Less steering at speed, so that a tap on a keyboard does not spin the vehicle round.
-    const maxSteer = s.steer / (1 + (Math.abs(this.speed) / 17) ** 1.6);
+    const maxSteer = (s.steer * (this.crewed && this.lost ? LAME.steer : 1)) / (1 + (Math.abs(this.speed) / 17) ** 1.6);
     const target = -ctl.steer * maxSteer;
     this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
@@ -212,7 +221,7 @@ export class Vehicle {
     const perWheel = s.mass / 4;
     const k = perWheel * 105;
     const damp = perWheel * 2 * 0.5 * Math.sqrt(105);
-    const full = s.travel + s.wheelR;
+    const lame = this.crewed && !!this.lost;
     const sag = GRAVITY / 105;
     this.nitro = Math.max(0, this.nitro - dt);
     // The two kinds do not add up, so nobody flies further than the strips allow.
@@ -222,7 +231,14 @@ export class Vehicle {
     this.sliding = 0;
     let normal = v3();
 
-    for (const w of this.wheels) {
+    for (const [i, w] of this.wheels.entries()) {
+      const gone = !!(this.lost & (1 << i));
+      if (gone && !this.crewed) {
+        // A wreck lies on its belly.
+        w.ground = false;
+        continue;
+      }
+      const full = s.travel + s.wheelR * (gone ? LAME.stump : 1);
       const mount = add(pos, rotate(q, v3(w.local.x, w.local.y + s.travel - sag, w.local.z)));
       const hit = this.world.castRayAndGetNormal(
         new R.Ray(mount, mul(up, -1)), full, true, undefined, G_WHEEL_RAY, undefined, body,
@@ -253,15 +269,15 @@ export class Vehicle {
       const vs = dot(pv, side);
       w.spin += (vf / s.wheelR) * dt;
 
-      let mu = s.grip * gripMul;
+      let mu = s.grip * gripMul * (gone ? LAME.grip : 1);
       if (ctl.handbrake && !w.front) mu *= 0.45;
       const limit = mu * Math.max(load, perWheel * 4) * dt;
-      const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top;
+      const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1);
       let drive = 0;
-      if (ctl.throttle > 0) {
+      if (ctl.throttle > 0 && !gone) {
         drive = ctl.throttle * s.accel * this.boost * Math.max(0, 1 - Math.max(0, vf / top) ** 3);
       }
-      if (fast && vf > 0) drive += BOOST.push * clamp((s.vmax * fast - vf) / 4, 0, 1);
+      if (fast && vf > 0 && !gone) drive += BOOST.push * clamp((s.vmax * fast * (lame ? LAME.top : 1) - vf) / 4, 0, 1);
       if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 : ctl.brake * 7 * Math.max(0, 1 + vf / 9);
       if (ctl.throttle === 0 && ctl.brake === 0) drive -= clamp(vf * 0.5, -1.6, 1.6);
       drive -= clamp(vf, -1, 1) * (0.25 + (1 - road) * 2.2 + this.mud * 0.7);
@@ -306,7 +322,7 @@ export class Vehicle {
       }
       if (this.grounded >= 2) {
         // A gentle push towards the turn that the driver asked for.
-        const wanted = clamp((this.speed * Math.tan(this.steerAngle)) / (s.front - s.rear), -2.2, 2.2);
+        const wanted = clamp((this.speed * Math.tan(this.steerAngle)) / (s.front - s.rear), -2.2, 2.2) + this.pull();
         const yawRate = dot(body.angvel(), up);
         body.setAngvel(add(body.angvel(), mul(up, (wanted - yawRate) * Math.min(1, dt * (ctl.handbrake ? 1.5 : 5) * hold))), true);
       }
@@ -323,6 +339,12 @@ export class Vehicle {
       body.setLinvel(v3(v.x * keep, Math.max(v.y * keep, -1.3), v.z * keep), true);
     }
     this.expected = body.linvel();
+  }
+
+  /** How much a missing wheel turns the vehicle, in radians a second. */
+  private pull(): number {
+    const side = this.wheels.reduce((n, w, i) => n + (this.lost & (1 << i) ? Math.sign(w.local.x) : 0), 0);
+    return side * LAME.pull * clamp(this.speed / 15, -1, 1);
   }
 
   /** Runs after the physics step. Whatever speed changed beyond our own forces came from hitting something. */
