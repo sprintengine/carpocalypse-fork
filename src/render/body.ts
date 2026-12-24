@@ -7,14 +7,14 @@ export type Dirt = { value: number };
 
 /** What a hard life does to armour: bare steel and rust along the edges of every sheet, rusty patches, and rivets. */
 const SCARS = /* glsl */ `
-  float solid = 1.0 - step(1.5, vShine), clean = step(0.85, vShine);
+  float solid = step(-0.5, vShine) * (1.0 - step(1.5, vShine)), clean = step(0.85, vShine);
   vec2 ea = min(vEdge.xz, vEdge.yw);
   float edge = min(ea.x, ea.y);
   float rust = (1.0 - smoothstep(0.0, 0.07, edge - (g2 - 0.5) * 0.2)) * 0.8;
-  rust = max(rust, smoothstep(0.59, 0.70, g1 * 0.62 + g2 * 0.42)) * solid * (1.0 - clean);
+  rust = max(rust, smoothstep(0.64, 0.74, g1 * 0.62 + g2 * 0.42)) * solid * (1.0 - clean);
   bare = (1.0 - smoothstep(0.002, 0.012, edge - max(0.0, g3 - 0.5) * 0.09)) * solid * (1.0 - clean);
   // Soot and old dust take the shine off the colours.
-  diffuseColor.rgb *= mix(1.0, 0.45 + g2 * 0.5, solid * (1.0 - clean) * step(vShine, 0.1));
+  diffuseColor.rgb *= mix(1.0, 0.55 + g2 * 0.5, solid * (1.0 - clean));
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.075, 0.026, 0.012), vec3(0.26, 0.085, 0.025), g3), rust * 0.85);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.25, 0.235), bare);
   // Rivets sit in a row just inside the edges. Far away they are too small to draw.
@@ -44,7 +44,7 @@ vO = position; vOn = normal; vShine = aShine; vEdge = aEdge * ${FAR.toFixed(2)};
         // Only bright paint chips. Glass, rubber and bare metal are dark, so they are left alone.
         float bright = smoothstep(0.12, 0.3, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
         float g3 = texture2D(uTile, gp * 0.85 + 0.11).r;
-        float chip = smoothstep(0.80, 0.83, g3 + (g1 - 0.5) * 0.35) * bright * (${paint ? '1.0 - step(0.5, vShine)' : '0.0'});
+        float chip = smoothstep(0.80, 0.83, g3 + (g1 - 0.5) * 0.35) * bright * (${paint ? 'step(-0.5, vShine) * (1.0 - step(0.5, vShine))' : '0.0'});
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.35 + 0.05, chip);
         float bare = 0.0;
         ${paint ? SCARS : ''}
@@ -59,15 +59,16 @@ vO = position; vOn = normal; vShine = aShine; vEdge = aEdge * ${FAR.toFixed(2)};
     if (paint) {
       s.fragmentShader = s.fragmentShader
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          float dull = 1.0 - step(-0.5, vShine);
           float metal = step(0.5, vShine) * (1.0 - step(1.5, vShine)), glass = step(1.5, vShine);
           roughnessFactor = mix(mix(roughnessFactor, mix(0.52, 0.26, step(0.85, vShine)), metal), 0.05, glass);
           roughnessFactor = mix(max(roughnessFactor, 0.5 * (1.0 - glass) * (1.0 - metal)), 0.4, bare);
-          roughnessFactor = mix(roughnessFactor, 0.9, rust);`)
-        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.9, max(metal, bare) * (1.0 - grit) * (1.0 - rust));')
+          roughnessFactor = mix(roughnessFactor, 0.9, max(rust, dull * 0.7));`)
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n// Scorched armour is duller than clean metal, so that it does not turn black where there is little to mirror.\nmetalnessFactor = mix(metalnessFactor, mix(0.45, 0.9, step(0.85, vShine)), max(metal, bare) * (1.0 - grit) * (1.0 - rust));')
         // Dirt hides the lacquer, and bare metal never had any.
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
           #ifdef USE_CLEARCOAT
-            material.clearcoat *= (1.0 - metal) * (1.0 - grit) * (1.0 - chip) * (1.0 - max(bare, rust)) * 0.3;
+            material.clearcoat *= (1.0 - metal) * (1.0 - dull) * (1.0 - grit) * (1.0 - chip) * (1.0 - max(bare, rust)) * 0.3;
           #endif`)
         // Metal and glass show little but their mirror image, so theirs is brighter. Paint must keep its own colour.
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
