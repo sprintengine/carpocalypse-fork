@@ -505,7 +505,7 @@ export function buildStrips(track: Track): { group: THREE.Group; tick: (t: numbe
       void main(){
         float ends = smoothstep(0.0, 0.08, vU.x) * smoothstep(1.0, 0.92, vU.x);
         float pulse = 0.75 + 0.25 * sin(vU.x * 16.0 - uT * 13.0);
-        gl_FragColor = vec4(mix(vec3(0.7,1.2,1.4), vec3(0.05,0.65,1.3), smoothstep(0.0, 0.35, vU.y)), pow(1.0 - vU.y, 1.7) * 0.85 * ends * pulse);
+        gl_FragColor = vec4(mix(vec3(0.7,1.2,1.4), vec3(0.05,0.65,1.3), smoothstep(0.0, 0.35, vU.y)), pow(max(1.0 - vU.y, 0.0), 1.7) * 0.85 * ends * pulse);
         #include <colorspace_fragment>
       }`,
   }));
