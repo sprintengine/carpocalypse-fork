@@ -422,7 +422,7 @@ function trail(dt: number): void {
       // Snow flies up in a white cloud with lumps in it, and slush in brown drops.
       const soft = 1 - Math.min(1, v.mud * 2.4);
       const icy = track.surfaceAt(pos.x, pos.z) === 'ice';
-      fx.emit(p, back, { colour: soft > 0.5 ? '#f3f8ff' : '#b9a898', size: icy ? 0.8 : 1.3 + v.sliding * 0.7, life: icy ? 0.9 : 1.6, alpha: icy ? 0.3 : 0.55, grow: 2.8, sun });
+      fx.emit(p, back, { colour: soft > 0.5 ? '#dfe9f6' : '#b9a898', size: icy ? 0.6 : 0.8 + v.sliding * 0.5, life: icy ? 0.6 : 0.9, alpha: icy ? 0.2 : 0.32, grow: 2.2, sun });
       if (Math.random() < 0.6) fx.emit(p, v3(back.x, 2.4 + speed * 0.08, back.z), { kind: 'drop', colour: soft > 0.5 ? '#ffffff' : '#8d7763', size: 0.13, life: 0.8, alpha: 1, gravity: 12, spread: 1.5, grow: 0, sun });
     } else {
       const green = track.maskAt(pos.x, pos.z, 0) < 0.3 && track.maskAt(pos.x, pos.z, 2) > 0.5;

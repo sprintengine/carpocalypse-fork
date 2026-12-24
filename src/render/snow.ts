@@ -26,7 +26,7 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         float snow = 1.0 - smoothstep(-0.12, 0.12, thaw * 1.3 - 0.15 - (big * 0.6 + n1 * 0.4) - 0.02);
         snow = mix(snow, 1.0, 1.0 - smoothstep(3200.0, 3500.0, v));
         float ice = smoothstep(1650.0, 2150.0, v) * (1.0 - smoothstep(3050.0, 3500.0, v));
-        vec3 white = mix(vec3(0.80,0.88,0.97), vec3(0.97,0.985,1.0), n1 * 0.6 + big * 0.5);
+        vec3 white = mix(vec3(0.66,0.76,0.88), vec3(0.84,0.88,0.93), n1 * 0.6 + big * 0.5);
         vec3 grass = mix(vec3(0.24,0.44,0.09), vec3(0.52,0.67,0.16), n2 * 0.5 + big * 0.5);
         vec3 earth = mix(vec3(0.40,0.27,0.17), vec3(0.55,0.40,0.26), n1);
         vec3 bare = mix(earth, grass, smoothstep(0.3, 0.6, vMask.z + (n1 - 0.5) * 0.5));
@@ -46,10 +46,10 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         float wob = (fb(p * 0.07) - 0.5) * 2.6;
         float ruts = 0.0;
         for (int i = 0; i < 4; i++) { float c = 0.9 + float(i) * 2.15; ruts = max(ruts, 1.0 - smoothstep(0.25, 0.8, abs(abs(vA + wob * 0.5) - c))); }
-        vec3 rolled = mix(vec3(0.70,0.80,0.93), vec3(0.88,0.93,0.99), n1 * 0.6 + lines * 0.18);
-        rolled = mix(rolled, vec3(0.56,0.69,0.86), ruts * 0.55);
+        vec3 rolled = mix(vec3(0.47,0.60,0.78), vec3(0.62,0.72,0.86), n1 * 0.6 + lines * 0.3);
+        rolled = mix(rolled, vec3(0.36,0.48,0.67), ruts * 0.6);
         float sheet = ice * smoothstep(0.36, 0.56, fb(p * 0.11 + 7.0));
-        rolled = mix(rolled, mix(vec3(0.36,0.66,0.86), vec3(0.62,0.86,0.96), n2), sheet * 0.85);
+        rolled = mix(rolled, mix(vec3(0.20,0.56,0.78), vec3(0.45,0.78,0.90), n2), sheet * 0.85);
         vec3 slush = mix(vec3(0.44,0.35,0.28), vec3(0.72,0.68,0.66), smoothstep(0.35, 0.7, n1 * 0.6 + n2 * 0.4));
         vec3 mud = mix(vec3(0.27,0.16,0.09), vec3(0.50,0.33,0.20), n2);
         vec3 wetRoad = mix(slush, mud, smoothstep(3900.0, 4500.0, v)) * (1.0 - ruts * 0.3);
@@ -187,14 +187,14 @@ export function buildAlps(): THREE.Group {
       const t = y / h + 0.5;
       const rough = 1 + noise(x * 0.03 + i * 9, z * 0.03 + y * 0.02) * 0.34;
       p.setXYZ(k, x * rough, y + fbm(x * 0.03 + i, z * 0.03) * 34 * (1 - t), z * rough);
-      c.set('#6f86a8').lerp(new THREE.Color('#f4f9ff'), THREE.MathUtils.smoothstep(t + noise(x * 0.05, y * 0.05) * 0.2, 0.22, 0.42)).toArray(col, k * 3);
+      c.set('#6d8fbd').lerp(new THREE.Color('#dbe8f6'), THREE.MathUtils.smoothstep(t + noise(x * 0.05, y * 0.05) * 0.2, 0.22, 0.42)).toArray(col, k * 3);
     }
     cone.deleteAttribute('uv');
     cone.setAttribute('color', new THREE.BufferAttribute(col, 3));
     cone.computeVertexNormals();
     parts.push(cone.translate(Math.cos(a) * d, h / 2 - 190, Math.sin(a) * d));
   }
-  g.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true })));
+  g.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, fog: false })));
   const valley = new THREE.Mesh(new THREE.CircleGeometry(1480, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#bcd2e4' }));
   valley.position.y = -420;
   g.add(valley);
