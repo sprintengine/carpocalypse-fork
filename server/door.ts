@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { Room, type Send } from '../src/net/room';
-import { isKind, type Ask, type Tell } from '../src/net/wire';
+import { isKind, LETTERS, type Ask, type Tell } from '../src/net/wire';
 import { isMap, type MapId } from '../src/sim/maps';
 
 export interface Limits {
@@ -23,8 +23,6 @@ const IDLE = 30 * 60_000;
 const RATE = 40;
 const BUCKET = 300;
 
-// No vowels, so that a code never spells anything, and no letters that look alike.
-const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 const CODE = new RegExp(`^[${LETTERS}]{6}$`);
 
 /** Lets people in from the internet, and keeps the rooms. */
