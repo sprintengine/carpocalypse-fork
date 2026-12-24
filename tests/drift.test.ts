@@ -11,7 +11,7 @@ beforeAll(initPhysics);
  * Turns on a wide flat field for a while. Says how far the nose came round at most from the way that the vehicle goes, in degrees,
  * and how far it still was out a second and a half after the wheel went straight. `round` is how far the whole vehicle has turned.
  */
-function turn(kind: VehicleKind, handbrake: boolean, grip = 1, seconds = 1.5, feet = { throttle: 1, brake: 0 }): { most: number; after: number; speed: number; round: number } {
+function turn(kind: VehicleKind, handbrake: boolean, grip = 1, seconds = 1.5, feet = { throttle: 1, brake: 0 }, fast = 20): { most: number; after: number; speed: number; round: number } {
   const world = new RAPIER.World(v3(0, -GRAVITY, 0));
   world.timestep = DT;
   world.createCollider(RAPIER.ColliderDesc.cuboid(3000, 1, 3000).setTranslation(0, 9, 0).setCollisionGroups(G_WORLD));
@@ -32,7 +32,7 @@ function turn(kind: VehicleKind, handbrake: boolean, grip = 1, seconds = 1.5, fe
     }
   };
   go(1);
-  v.place(v.pos, 0, 27);
+  v.place(v.pos, 0, fast);
   go(0.3);
   most = 0;
   Object.assign(c, { steer: -1, handbrake, ...feet });
@@ -48,10 +48,11 @@ function turn(kind: VehicleKind, handbrake: boolean, grip = 1, seconds = 1.5, fe
 test.each(KINDS)('the back of a %s slips out in a hard bend, holds there, and comes back', (kind) => {
   for (const grip of [1, 0.6]) {
     const { most, after, speed } = turn(kind, false, grip);
-    expect(most).toBeGreaterThan(kind === 'bike' ? 8 : 15);
+    // A bike only slides with the handbrake.
+    expect(most).toBeGreaterThan(kind === 'bike' ? 2 : 13);
     expect(most).toBeLessThan(40);
     expect(after).toBeLessThan(8);
-    expect(speed).toBeGreaterThan(20);
+    expect(speed).toBeGreaterThan(17);
   }
 });
 
@@ -72,5 +73,13 @@ test.each(KINDS)('braking in a bend does not spin a %s round', (kind) => {
     const { most, after } = turn(kind, false, grip, 1, { throttle: 0, brake: 1 });
     expect(most).toBeLessThan(60);
     expect(after).toBeLessThan(8);
+  }
+});
+
+test.each(KINDS)('a %s hardly slides at high speed, and still turns', (kind) => {
+  for (const fast of [34, 45]) {
+    const { most, round } = turn(kind, false, 1, 1, undefined, fast);
+    expect(most).toBeLessThan(kind === 'bike' ? 21 : 13);
+    expect(round).toBeGreaterThan(18);
   }
 });

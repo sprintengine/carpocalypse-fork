@@ -75,6 +75,15 @@ const G_WHEEL_RAY = (0x0008 << 16) | 0x0003;
 const DRIFT = { carry: 8, quick: [2.2, 3], most: [0.42, 0.85], back: 2.4, answer: 0.85 };
 
 /**
+ * Going fast. The steering asks for no more than `over` times the turn that the tyres can follow at that speed on dry ground,
+ * so the faster somebody goes, the less it does. The second number is with the handbrake. Between the speeds `from` and `to`,
+ * in m/s, the back tyres get back up to `hold` of what they lack, so that slides belong to slower bends and to the handbrake.
+ */
+const CALM = { over: [2, 3.5], from: 14, to: 34, hold: 0.8 };
+/** How fast somebody goes, from 0 for slowly to 1 for flat out. */
+export const rush = (pace: number): number => clamp((pace - CALM.from) / (CALM.to - CALM.from), 0, 1);
+
+/**
  * What driving on three wheels is like. The axle drags on a stump that is `stump` times as high as the wheel, and holds the
  * road badly. The top speed is lower, the steering is weaker, and the vehicle pulls towards the missing wheel, in radians a second.
  */
@@ -227,7 +236,10 @@ export class Vehicle {
     // Less steering at speed, so that a tap on a keyboard does not spin the vehicle round. Going sideways counts as speed too.
     // Otherwise the steering would get sharper the further a slide goes, and whoever brakes in a bend would end up backwards.
     const pace = Math.hypot(vel.x, vel.z);
-    const maxSteer = (s.steer * (this.crewed && this.lost ? LAME.steer : 1)) / (1 + (pace / 17) ** 1.6);
+    // A bike is so short that the same angle turns it more, but it hardly slides.
+    const long = bike ? 3.4 : s.front - s.rear;
+    const most = Math.atan((CALM.over[ctl.handbrake ? 1 : 0] * s.grip * GRAVITY * long) / Math.max(pace, 1) ** 2);
+    const maxSteer = Math.min(most, s.steer / (1 + (pace / 17) ** 1.6)) * (this.crewed && this.lost ? LAME.steer : 1);
     const target = -ctl.steer * maxSteer;
     this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
@@ -250,7 +262,7 @@ export class Vehicle {
     const own = this.lit ? s.boost.top : 0;
     const fast = Math.max(own, this.nitro > 0 ? this.nitroTop : 0);
     // The back only lets go while the driver turns hard. Otherwise the vehicle would go on turning after a tap.
-    const loose = 1 - (1 - s.tail) * clamp((Math.abs(this.steerAngle) / maxSteer - 0.35) / 0.5, 0, 1);
+    const loose = 1 - (1 - s.tail) * (1 - CALM.hold * rush(pace)) * clamp((Math.abs(this.steerAngle) / maxSteer - 0.35) / 0.5, 0, 1);
     this.grounded = 0;
     this.sliding = 0;
     let normal = v3();

@@ -1047,7 +1047,7 @@ function frame(now: number): void {
     const upright = phone && innerWidth < innerHeight;
     if (!(upright || waits) || link) acc += dt * PACE;
     const me = race.racers[mine];
-    input.read(dt * PACE, me.controls);
+    input.read(dt * PACE, me.controls, Math.abs(me.vehicle.speed));
     if (autopilot) me.bot = true;
     while (acc >= DT) {
       race.step();
