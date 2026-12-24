@@ -21,7 +21,7 @@ THREE.ShaderChunk.fog_fragment = /* glsl */ `#ifdef USE_FOG
   gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0.0, 60.0);
   float fogFactor = smoothstep(fogNear, fogFar, vFogDepth) * 0.92;
   float fogSun = pow(max(dot(normalize(vFogDir), ${glsl(SUN_DIR)}), 0.0), 3.0);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, vec3(1.0, 0.84, 0.58), fogSun * 0.85), min(1.0, fogFactor * (1.0 + fogSun * 0.7)));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, fogColor.r > fogColor.b * 2.0 ? fogColor * 1.8 : vec3(1.0, 0.84, 0.58), fogSun * 0.85), min(1.0, fogFactor * (1.0 + fogSun * 0.7)));
 #endif`;
 
 let tile: THREE.DataTexture | null = null;
@@ -142,7 +142,7 @@ vec3 basalt(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   vec2 c = mix(tall, flat1, step(0.5, top));
   float joint = 1.0 - smoothstep(0.01, 0.13, c.x);
   float grain = fb(wall * 0.9);
-  vec3 col = mix(vec3(0.10,0.085,0.085), vec3(0.27,0.225,0.21), c.y * 0.55 + grain * 0.45);
+  vec3 col = mix(vec3(0.075,0.066,0.068), vec3(0.21,0.18,0.172), c.y * 0.55 + grain * 0.45);
   col *= 1.0 - joint * 0.62;
   hgt = -joint * 0.35 + c.y * 0.5 + smoothstep(0.0, 0.4, c.x) * 0.22 + grain * 0.3;
   return rockFace(col, w, n, far, bend);
@@ -181,6 +181,8 @@ export function rockMaterial(size = 1, local = false, kind: Stone = 'sand'): THR
         stone = mix(stone, vec3(0.80,0.86,0.94), smoothstep(0.45, 0.7, wn.y + (fb(vW.xz * 1.3) - 0.5) * 0.4) * (1.0 - smoothstep(900.0, 1700.0, vW.z)));` : ''}
         diffuseColor.rgb *= pow(max(stone, 0.0), vec3(1.45));`)
       .replace('#include <normal_fragment_maps>', 'normal = dent(-vViewPosition, normal, hgt, 0.9);\nnormal = normalize(normal + (viewMatrix * vec4(bend, 0.0)).xyz * 0.9);');
+    // Black rock only stands around lava, which lights its sides.
+    if (kind === 'basalt') s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.30, 0.06) * (1.3 - 1.1 * wn.y);');
     shadeWith(s);
   };
   return m;

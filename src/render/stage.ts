@@ -6,7 +6,7 @@ import type { Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { Particles } from './fx';
 import { buildClutter, buildCliffScenery, buildDressing, buildGround, buildScenery, buildSky, buildStrips } from './land';
-import { HELL, hazards, hellAir, hellGround, hellLava, hellPiste, hellSky, hellTick } from './hell';
+import { columns, HELL, hazards, hellAir, hellGround, hellLava, hellPiste, hellSky, hellTick } from './hell';
 import { buildLava, buildPlainSky, PLAIN_HAZE, plainGround, plainPiste } from './plain';
 import { HAZE, Shade } from './rock';
 import { buildAlps, buildPiste, buildTiles } from './snow';
@@ -91,7 +91,7 @@ export function buildStage(id: MapId, phone: boolean): Stage {
     const tiles = buildTiles(track, shade, phone ? 150 : 260, hell ? hellGround(track) : plain ? plainGround(track) : undefined);
     const lava = plain && !hell ? buildLava(track) : null;
     const air = hell ? hellAir(track, phone) : null;
-    const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), hazards(track), air] : [lava?.mesh];
+    const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), hazards(track), columns(track, shade, phone), air] : [lava?.mesh];
     const reach = phone ? 330 : 620;
     return {
       add: [sky, tiles.group, hell ? hellPiste(track) : plain ? plainPiste(track) : buildPiste(track), ...more.filter((o) => !!o)], small: air ? [air] : [], water: null, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),

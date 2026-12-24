@@ -86,8 +86,8 @@ function groundMaterial(): THREE.MeshStandardMaterial {
 const TILE = 50;
 const COARSE = 5;
 
-/** Another look for the ground. `data` has `size` numbers for every corner of the land, and the shader reads them as `name`. */
-export interface TileLook { mat: THREE.Material; name: string; size: number; data: Float32Array }
+/** Another look for the ground. `masks` can stand in for those of the track. `data` has `size` numbers for every corner of the land, and the shader reads them as `name`. */
+export interface TileLook { mat: THREE.Material; name: string; size: number; data: Float32Array; masks?: Float32Array }
 
 /**
  * The ground of a big map, in tiles. Every tile has a coarse version, and the tiles near the camera get a fine one while
@@ -120,7 +120,7 @@ export function buildTiles(track: Track, shade: Shade, reach: number, look?: Til
         const l = Math.hypot(gx, cell * 2, gz);
         nor.set([-gx / l, (cell * 2) / l, -gz / l], i * 3);
         const k = ix * (nz + 1) + iz;
-        mask.set(track.masks.subarray(k * 4, k * 4 + 4), i * 4);
+        mask.set((look?.masks ?? track.masks).subarray(k * 4, k * 4 + 4), i * 4);
         across[i] = track.across[k];
         if (look) extra!.set(look.data.subarray(k * look.size, (k + 1) * look.size), i * look.size);
         light[i * 2] = shade.sun(x, y + 0.5, z);

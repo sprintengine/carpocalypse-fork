@@ -2,15 +2,15 @@ import * as THREE from 'three';
 import { rng } from '../sim/noise';
 import type { Sample, Track } from '../sim/track';
 import { lavaShape } from './plain';
-import { BASALT_GLSL, noiseTile, rockGlsl, shadeWith } from './rock';
+import { BASALT_GLSL, noiseTile, rockGlsl, rockMaterial, type Shade, shadeWith, withLight } from './rock';
 import { buildPiste, type TileLook } from './snow';
 import { LAYER } from './surface';
 
 /** The look of a volcano: crusted lava, black basalt, a wet dark road and a sky full of amber smoke. */
 export const HELL = {
-  haze: '#6b3110', fog: [60, 1100] as [number, number], sun: ['#ffd0a0', 2.1] as [string, number],
+  haze: '#6b3110', fog: [60, 1100] as [number, number], sun: ['#ffcf9c', 2.7] as [string, number],
   /** The light from above is dim smoke, and the light from below is lava. */
-  above: '#a08d84', below: '#ff6a24', ambient: 0.8, shine: 0.3, bloom: 0.42,
+  above: '#a87c56', below: '#ff6a24', ambient: 0.55, shine: 0.3, bloom: 0.42,
 };
 
 /** All moving parts of the look share one clock. */
@@ -51,12 +51,40 @@ function warmth(track: Track, reach: number): Float32Array {
   return far.map((d) => Math.max(0, 1 - d / reach));
 }
 
+/** How many metres it is to the edge of the nearest road, in a picture with a dot for every metre. It is below zero on the road. */
+const NEAR = 4;
+function roadEdge(track: Track): { map: THREE.DataTexture; at: (x: number, z: number) => number } {
+  const { halfX, halfZ } = track.world;
+  const [w, h] = [Math.round(halfX * 2), Math.round(halfZ * 2)];
+  const out = new Uint8Array(w * h).fill(255);
+  for (const { samples } of track.routes) {
+    for (const p of samples) {
+      if (!p.solid) continue;
+      const wide = p.half + NEAR;
+      for (let iz = Math.max(0, Math.ceil(p.z - wide + halfZ)); iz <= Math.min(h - 1, p.z + wide + halfZ); iz++) {
+        for (let ix = Math.max(0, Math.ceil(p.x - wide + halfX)); ix <= Math.min(w - 1, p.x + wide + halfX); ix++) {
+          const [x, z] = [ix + 0.5 - halfX - p.x, iz + 0.5 - halfZ - p.z];
+          const d = (Math.sqrt(x * x + z * z) - p.half) / NEAR;
+          const k = iz * w + ix;
+          const v = d < -1 ? 0 : (d + 1) * 127.5;
+          if (v < out[k]) out[k] = v;
+        }
+      }
+    }
+  }
+  const map = new THREE.DataTexture(out, w, h, THREE.RedFormat);
+  map.minFilter = map.magFilter = THREE.LinearFilter;
+  map.unpackAlignment = 1;
+  map.needsUpdate = true;
+  return { map, at: (x, z) => (out[Math.floor(z + halfZ) * w + Math.floor(x + halfX)] / 127.5 - 1) * NEAR };
+}
+
 /** Molten rock, from nearly black through red and orange to a yellow that is brighter than white. */
 export const HEAT_GLSL = /* glsl */ `
 vec3 heat(float h){
   vec3 c = mix(vec3(0.030, 0.008, 0.005), vec3(0.42, 0.030, 0.004), smoothstep(0.0, 0.35, h));
-  c = mix(c, vec3(1.25, 0.20, 0.010), smoothstep(0.3, 0.62, h));
-  return mix(c, vec3(2.9, 1.25, 0.16), smoothstep(0.6, 1.0, h));
+  c = mix(c, vec3(0.92, 0.17, 0.006), smoothstep(0.3, 0.62, h));
+  return mix(c, vec3(1.55, 0.74, 0.045), smoothstep(0.6, 1.0, h));
 }
 `;
 
@@ -72,14 +100,33 @@ export function hellGround(track: Track): TileLook {
     const part = (i: number): number => (i < 0 ? 0 : track.mix[k * n + i]);
     data.set([part(ash), part(crust), part(glass), warm[k]], k * 4);
   }
+  // One ground takes over from another within one step of the grid. Spreading that out hides the grid.
+  const row = track.world.nz + 1;
+  for (let c = 0; c < 3; c++) {
+    for (const step of [1, row, 1, row]) {
+      let last = data[c];
+      for (let k = step; k < track.heights.length - step; k++) {
+        const was = data[k * 4 + c];
+        data[k * 4 + c] = (step === 1 ? last : data[(k - step) * 4 + c]) * 0.25 + was * 0.5 + data[(k + step) * 4 + c] * 0.25;
+        last = was;
+      }
+    }
+  }
+  const masks = new Float32Array(data.length);
+  const humps = at('humps');
+  for (let k = 0; humps >= 0 && k < track.heights.length; k++) masks[k * 4] = track.mix[k * n + humps];
+  // The masks of the track change from road to land within one step of the grid, which makes a zigzag. This picture is finer.
+  const edges = roadEdge(track).map;
+  const { halfX, halfZ } = track.world;
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
   mat.onBeforeCompile = (s) => {
     s.uniforms.uT = clock;
+    s.uniforms.uEdge = { value: edges };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aMask, aKind; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vMask, vKind; varying vec3 vW, vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vKind = aKind; vL = aLight; vA = aAcross; vW = position; vN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask, vKind; varying vec3 vW, vN; uniform float uT;\n${rockGlsl()}${BASALT_GLSL}${HEAT_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask, vKind; varying vec3 vW, vN; uniform float uT; uniform sampler2D uEdge;\n${rockGlsl()}${BASALT_GLSL}${HEAT_GLSL}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz;
         vec3 up = normalize(vN);
@@ -91,10 +138,12 @@ export function hellGround(track: Track): TileLook {
 
         // Loose cinders lie on the flat parts of the land, with a little ash blown over them.
         vec4 dGrit = surface(${LAYER.gravel}.0, p * 0.26), dAsh = surface(${LAYER.sand}.0, p * 0.17);
-        vec3 cinder = mix(vec3(0.13,0.105,0.10), vec3(0.27,0.215,0.19), n1 * 0.6 + big * 0.5) * (1.0 + dGrit.w * 1.1);
+        vec3 cinder = mix(vec3(0.085,0.072,0.072), vec3(0.18,0.15,0.14), n1 * 0.6 + big * 0.5) * (1.0 + dGrit.w * 1.1);
         col = mix(col, cinder, (1.0 - steep) * smoothstep(0.42, 0.6, n1 * 0.5 + big * 0.6));
 
-        float road = smoothstep(0.42, 0.54, vMask.x + (n1 - 0.5) * 0.14 + (dGrit.x - 0.5) * 0.08);
+        float off = (texture2D(uEdge, p / vec2(${(halfX * 2).toFixed(1)}, ${(halfZ * 2).toFixed(1)}) + 0.5).r * 2.0 - 1.0) * ${NEAR.toFixed(1)};
+        float rim = off + (n1 - 0.5) * 1.3 + (n2 - 0.5) * 0.5;
+        float road = 1.0 - smoothstep(0.0, 0.35, rim);
         float ash = vKind.x, crust = vKind.y, glass = vKind.z;
         // The edges of one ground reach into the next in tongues, so that a change can be seen coming.
         ash = smoothstep(0.38, 0.62, ash + (n1 - 0.5) * 0.7 + (n2 - 0.5) * 0.2);
@@ -106,20 +155,22 @@ export function hellGround(track: Track): TileLook {
         for (int i = 0; i < 3; i++) { float c = 1.2 + float(i) * 2.7; lines = max(lines, 1.0 - smoothstep(0.12, 0.34, abs(abs(vA + wob) - c))); }
         lines *= smoothstep(0.35, 0.6, fb(p * 0.09 + 9.0));
         float wet = smoothstep(0.40, 0.62, fb(p * 0.10 + 3.0) + (n2 - 0.5) * 0.12 - (dGrit.x - 0.4) * 0.16);
-        vec3 slab = mix(vec3(0.25,0.235,0.235), vec3(0.37,0.35,0.345), n1 * 0.6 + n2 * 0.4) * (1.0 + dGrit.w * 0.7);
+        vec3 slab = mix(vec3(0.105,0.100,0.104), vec3(0.185,0.174,0.176), big * 0.6 + n1 * 0.4) * (1.0 + dGrit.w * 0.45);
         slab *= 1.0 - lines * 0.55;
         slab *= 1.0 - wet * 0.42;
 
-        vec3 dusty = mix(vec3(0.50,0.43,0.38), vec3(0.72,0.63,0.55), n1 * 0.5 + big * 0.5) * (1.0 + dAsh.w * 0.75) * (1.0 - lines * 0.18);
+        vec3 dusty = mix(vec3(0.36,0.33,0.31), vec3(0.54,0.49,0.45), n1 * 0.5 + big * 0.5) * (1.0 + dAsh.w * 0.75) * (1.0 - lines * 0.18);
         vec3 plate = vec3(0.17,0.12,0.105) * (1.0 + dGrit.w * 0.9);
         vec3 black = mix(vec3(0.10,0.075,0.13), vec3(0.17,0.12,0.22), n1);
         vec3 way = mix(slab, dusty, ash);
+        // Rolling ground is banded, so that people see the humps before they feel them.
+        way = mix(way, slab * vec3(1.9, 1.35, 1.0), smoothstep(0.3, 0.7, vMask.x + (n1 - 0.5) * 0.6) * 0.8);
         way = mix(way, plate, crust);
         way = mix(way, black, glass);
         col = mix(col, way, road);
         // A pale worn line along both edges. People steer by it, also on a small screen.
-        float edge = smoothstep(0.52, 0.58, vMask.x) * (1.0 - smoothstep(0.64, 0.70, vMask.x));
-        col = mix(col, vec3(0.80,0.66,0.50), edge * (1.0 - steep) * (0.35 + 0.5 * smoothstep(0.3, 0.6, n2)));
+        float edge = smoothstep(-1.15, -1.0, off + (n2 - 0.5) * 0.2) * (1.0 - smoothstep(-0.55, -0.4, off + (n2 - 0.5) * 0.2));
+        col = mix(col, vec3(0.86,0.72,0.52), edge * (0.45 + 0.5 * smoothstep(0.3, 0.5, n2)));
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
 
         // Thin cracks glow through the crust. The lava itself has far more light than this.
@@ -128,34 +179,38 @@ export function hellGround(track: Track): TileLook {
         vec3 fire = heat(split * 0.86) * step(0.02, split) * crust * road;
 
         // Lava runs down the cliffs in a few places.
-        float along = abs(up.x) > abs(up.z) ? vW.z : vW.x;
-        float bendy = along + (fb(vec2(along * 0.4, vW.y * 0.55)) - 0.5) * 3.4;
-        float some = smoothstep(0.60, 0.68, vn(vec2(along * 0.16, 7.0))) * vKind.w;
-        float run = (1.0 - smoothstep(0.0, 0.055 + 0.05 * vKind.w, abs(vn(vec2(bendy * 0.62, 31.0)) - 0.5))) * some * steep * (1.0 - road);
-        fire += heat(run * (0.72 + 0.4 * (fb(vec2(bendy * 1.5, vW.y * 0.7 + uT * 0.8)) - 0.3))) * step(0.02, run);
+        // The noise is read from above, so on a wall it makes streaks that go straight down.
+        vec2 q2 = p + (vec2(fb(vec2(vW.y * 0.35, p.x * 0.1)), fb(vec2(vW.y * 0.35 + 5.0, p.y * 0.1))) - 0.5) * 2.4;
+        float some = smoothstep(0.56, 0.68, vn(p * 0.045 + 7.0)) * smoothstep(0.02, 0.3, vKind.w);
+        float spread = 0.07 + 0.12 * vKind.w * vKind.w;
+        float run = (1.0 - smoothstep(spread * 0.3, spread, abs(vn(q2 * 0.21) - 0.5))) * some * smoothstep(0.12, 0.5, 1.0 - up.y) * (1.0 - road);
+        float flow = fb(vec2((q2.x + q2.y) * 0.8, vW.y * 0.45 + uT * 0.7));
+        fire += heat(run * clamp(0.20 + 1.0 * (flow - 0.10), 0.0, 0.78)) * smoothstep(0.02, 0.25, run);
 
         // Everything close to the lava catches its light from below.
         float low = vKind.w * vKind.w;
         vec3 under = vec3(1.0, 0.27, 0.045) * low * (0.35 + 0.65 * (1.0 - max(up.y, 0.0))) * (0.75 + 0.35 * fb(p * 0.02 + uT * 0.06));
-        fire += diffuseColor.rgb * under * 5.0 * (1.0 - road * 0.8);
+        fire += diffuseColor.rgb * under * 2.6 * (1.0 - road * 0.8);
       `)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `#include <roughnessmap_fragment>
         float slick = road * (1.0 - ash) * (1.0 - crust);
-        roughnessFactor = mix(0.86, mix(0.50, 0.10, wet), slick);
+        roughnessFactor = mix(0.86, mix(0.52, 0.13, wet), slick);
         roughnessFactor = mix(roughnessFactor, 0.07, glass * road);`)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
         float close = 1.0 - smoothstep(60.0, 200.0, far);
-        vec2 tilt = mix(dGrit.yz * 0.9, mix(dGrit.yz * (0.55 - 0.5 * wet), dAsh.yz * 0.9, ash), road);
+        vec2 tilt = mix(dGrit.yz * 0.9, mix(dGrit.yz * (0.30 - 0.28 * wet), dAsh.yz * 0.9, ash), road);
         tilt *= 1.0 - glass * road * 0.92;
         vec3 wn = mix(vec3(tilt.x, 0.0, tilt.y), bend, steep * (1.0 - road)) * close;
         normal = normalize(normal + (viewMatrix * vec4(wn, 0.0)).xyz);
         normal = dent(-vViewPosition, normal, hgt, steep * (1.0 - road) * 0.8);
       `)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += fire;')
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= 1.0 + slick * (0.6 + wet * 5.0 + glass * 4.0);');
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance *= 1.0 + slick * (0.4 + wet * 2.4 + glass * 2.0);');
+    // The sun is a soft glow behind the smoke, so wet rock mirrors the sky and never the sun itself.
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.04;');
     shadeWith(s);
   };
-  return { mat, name: 'aKind', size: 4, data };
+  return { mat, name: 'aKind', size: 4, data, masks };
 }
 
 /** Lava with dark plates that drift on it, bright cracks between them, and more heat along the shore. */
@@ -185,14 +240,14 @@ export function hellLava(track: Track, ground: THREE.Texture, groundGlsl: string
         float pulse = 0.5 + 0.5 * sin(uT * 0.7 + zone * 40.0);
 
         // The skin glows a dull red, and is darker and lighter in patches.
-        float h = 0.36 + (zone - 0.5) * 0.6 + (grain - 0.5) * 0.36;
+        float h = 0.27 + (zone - 0.5) * 0.7 + (grain - 0.5) * 0.30;
         // Bright rivers run between the big cells, and thin veins between the small ones.
         float river = 1.0 - smoothstep(0.0, 0.10 + 0.10 * zone, wide + (grain - 0.5) * 0.10);
         float vein = (1.0 - smoothstep(0.0, 0.09, fine + (grain - 0.5) * 0.07)) * smoothstep(0.34, 0.6, zone + 0.08 * pulse);
         h = max(h, river * (0.86 + 0.25 * grain));
         h = max(h, vein * 0.82);
         // Plates of cold crust, cracked across, with a hot rim.
-        float raft = smoothstep(0.545, 0.575, soft(p / 330.0 + 0.55) + (fine - 0.3) * 0.10) * smoothstep(0.05, 0.10, fine);
+        float raft = smoothstep(0.500, 0.525, soft(p / 330.0 + 0.55) + (fine - 0.3) * 0.10) * smoothstep(0.05, 0.10, fine);
         h = mix(h, 0.05 + grain * 0.13, raft);
         // Where it touches the rock it is stirred up.
         float shore = 1.0 - smoothstep(0.0, 5.0, vW.y - groundAt(vW.xz));
@@ -214,7 +269,7 @@ export function hellSky(): THREE.Group {
       void main(){
         vec3 d = normalize(vD); float up = max(d.y, 0.0);
         // The smoke lies on a flat ceiling, so it gets smaller towards the horizon.
-        vec2 p = d.xz / (up + 0.16) * 0.055 + uT * vec2(0.0007, 0.0004);
+        vec2 p = d.xz / (up + 0.30) * 0.085 + uT * vec2(0.0007, 0.0004);
         vec2 bend = vec2(puff(p * 0.7 + 0.2), puff(p * 0.7 + 0.6)) - 0.5;
         float a = puff(p + bend * 0.05), b = puff(p * 1.9 + bend * 0.08 + 0.4 - uT * 0.0008);
         float thick = smoothstep(0.30, 0.56, a * 0.6 + b * 0.4);
@@ -239,10 +294,10 @@ export function hellSky(): THREE.Group {
           // The noise repeats a whole number of times around, so there is no seam.
           float a = atan(vP.z, vP.x) / 6.2831853;
           vec2 q = vec2(a, ${seed.toFixed(2)});
-          float peak = textureLod(uTile, q * vec2(2.0, 1.0), 0.0).r * 0.62 + textureLod(uTile, q * vec2(7.0, 1.0) + 0.2, 0.0).r * 0.25 + textureLod(uTile, q * vec2(29.0, 1.0) + 0.4, 0.0).r * 0.13;
+          float peak = textureLod(uTile, q * vec2(2.0, 1.0), 0.0).r * 0.62 + textureLod(uTile, q * vec2(6.0, 1.0) + 0.2, 1.0).r * 0.22 + textureLod(uTile, q * vec2(29.0, 1.0) + 0.4, 0.0).r * 0.05;
           float step1 = floor(a * 420.0 + textureLod(uTile, vec2(a * 9.0, 0.3), 0.0).r * 6.0);
-          peak += (fract(sin(mod(step1, 420.0) * 12.99) * 437.5) - 0.5) * 0.045;
-          float top = ${high.toFixed(1)} * clamp((peak - 0.22) * 1.7, 0.12, 1.0);
+          peak += (fract(sin(mod(step1, 420.0) * 12.99) * 437.5) - 0.5) * 0.03;
+          float top = ${high.toFixed(1)} * clamp((peak - 0.16) * 1.6, 0.2, 1.0);
           if (vP.y > top) discard;
           vec2 w = vec2(a * 30.0, vP.y * 0.0022);
           float n = textureLod(uTile, w + textureLod(uTile, w * 0.6, 0.0).r * 0.1, 1.0).r * 0.6 + textureLod(uTile, w * vec2(3.0, 2.0), 1.0).r * 0.4;
@@ -318,7 +373,7 @@ export function hellAir(track: Track, phone: boolean): THREE.Group {
         float body = 1.0 - abs(x) / max(jet, 0.02) + (a - 0.5) * 2.2 + (b - 0.5) * 1.5 - y * 0.55;
         float drops = smoothstep(0.80, 0.90, texture2D(uTile, vec2(x * 0.16 + vS, y * 0.16 - t * 0.09)).b) * smoothstep(1.0, 0.3, abs(x) + y * 0.45);
         float f = max(smoothstep(0.0, 0.9, body), drops * 0.7) * smoothstep(1.0, 0.8, y) * smoothstep(1.0, 0.85, abs(vU.x - 0.5) * 2.0);
-        vec3 c = mix(vec3(1.0, 0.13, 0.01), vec3(2.6, 1.15, 0.18), smoothstep(0.25, 1.0, f));
+        vec3 c = mix(vec3(1.0, 0.13, 0.01), vec3(1.5, 0.66, 0.05), smoothstep(0.25, 1.0, f));
         gl_FragColor = vec4(c * f * exp(-vFar * 0.0011), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -406,8 +461,16 @@ export function hazards(track: Track): THREE.Mesh | null {
     const { samples, step } = route;
     const n = Math.max(2, Math.round(DEEP / step));
     for (let i = 1; i < samples.length; i++) {
-      if (samples[i - 1].solid && !samples[i].solid) band(samples.slice(Math.max(0, i - 1 - n), i));
-      if (!samples[i - 1].solid && samples[i].solid) band(samples.slice(i, i + 1 + n));
+      // The ground reaches a little further than the last piece of road.
+      const holds = (p?: Sample): boolean => !!p && !p.solid && track.floorAt(p.x, p.y + 0.5, p.z) > p.y - 0.25;
+      let [a, b] = [i - 1, i];
+      if (samples[a].solid && !samples[b].solid) {
+        while (holds(samples[a + 1])) a++;
+        band(samples.slice(Math.max(0, a - n), a + 1));
+      } else if (!samples[a].solid && samples[b].solid) {
+        while (holds(samples[b - 1])) b--;
+        band(samples.slice(b, b + n + 1));
+      }
     }
   }
   if (!pos.length) return null;
@@ -428,6 +491,48 @@ export function hazards(track: Track): THREE.Mesh | null {
         diffuseColor.rgb = mix(mix(vec3(0.022, 0.020, 0.020), vec3(0.95, 0.47, 0.012), bar), vec3(0.07, 0.055, 0.05), worn * 0.8);`);
   };
   const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Broken columns of basalt on the steep land, so that the cliffs have a rough outline. Nobody can drive where they stand. */
+export function columns(track: Track, shade: Shade, phone: boolean): THREE.InstancedMesh {
+  const r = rng(41);
+  const { halfX, halfZ } = track.world;
+  const edge = roadEdge(track);
+  edge.map.dispose();
+  const max = phone ? 1100 : 3600;
+  const found: THREE.Matrix4[] = [];
+  const lit: number[] = [];
+  const o = new THREE.Object3D();
+  const road = track.routes.flatMap((q) => q.samples.filter((_, i) => i % 12 === 0));
+  const steep = (x: number, z: number): number => Math.hypot(track.heightAt(x + 3, z) - track.heightAt(x - 3, z), track.heightAt(x, z + 3) - track.heightAt(x, z - 3)) / 6;
+  for (let i = 0; i < 40000 && found.length < max; i++) {
+    const [cx, cz] = [(r() * 2 - 1) * (halfX - 16), (r() * 2 - 1) * (halfZ - 16)];
+    if (edge.at(cx, cz) < NEAR - 0.05 || steep(cx, cz) < 0.7 || !road.some((p) => Math.abs(p.x - cx) + Math.abs(p.z - cz) < 48)) continue;
+    // Columns stand in groups that lean the same way.
+    const [leanX, leanZ, turn, group] = [(r() - 0.5) * 0.3, (r() - 0.5) * 0.3, r() * 7, 7 + Math.floor(r() * 9)];
+    for (let j = 0; j < group; j++) {
+      const [x, z] = [cx + (r() - 0.5) * 7, cz + (r() - 0.5) * 7];
+      const y = track.heightAt(x, z);
+      if (edge.at(x, z) < NEAR - 0.05 || y < track.lavaAt(x, z) - 3) continue;
+      const wide = 0.8 + r() * 1.5;
+      // A road above must stay in sight, so a column is hardly higher than the slope that it stands on.
+      const tall = 0.3 + r() * r() * 3.2;
+      o.position.set(x, y + tall * 0.5 - 3, z);
+      o.rotation.set(leanX, turn + r() * 0.4, leanZ);
+      o.scale.set(wide, tall + 6, wide * (0.8 + r() * 0.4));
+      o.updateMatrix();
+      found.push(o.matrix.clone());
+      lit.push(shade.sun(x, y + 3, z), Math.max(0.6, shade.sky(x, y + 2, z)));
+    }
+  }
+  const geo = new THREE.CylinderGeometry(0.86, 1, 1, 6, 1).toNonIndexed();
+  geo.computeVertexNormals();
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(0.62), 3));
+  const mesh = new THREE.InstancedMesh(withLight(geo, lit), rockMaterial(1, false, 'basalt'), found.length);
+  found.forEach((m, i) => mesh.setMatrixAt(i, m));
+  mesh.computeBoundingSphere();
   mesh.receiveShadow = true;
   return mesh;
 }
