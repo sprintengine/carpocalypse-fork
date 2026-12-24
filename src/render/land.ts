@@ -9,7 +9,7 @@ import type { V3 } from '../sim/vec';
 import { Kit } from './kit';
 import { blades, plantGeometry, plantMaterial } from './plants';
 import { LAYER } from './surface';
-import { boulderGeometry, cliffGeometry, noiseTile, rockGlsl, rockMaterial, Shade, shadeWith, SUN_DIR, withLight } from './rock';
+import { boulderGeometry, cliffGeometry, noiseTile, rockGlsl, rockMaterial, Shade, shadeWith, type Stone, SUN_DIR, withLight } from './rock';
 
 /** The ground. It is drawn from the same heights that the physics uses, so wheels touch what you see. */
 export function buildGround(track: Track, shade: Shade): THREE.Group {
@@ -244,11 +244,11 @@ export function buildSky(mesa = true): THREE.Group {
 }
 
 /** All the scenery, drawn in batches. Each batch covers one patch of land, so anything out of view is skipped. */
-export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = false): { group: THREE.Group; hide: (index: number) => void; restore: () => void; tick: (t: number) => void } {
+export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = false, rock: Stone = few ? 'snow' : 'sand'): { group: THREE.Group; hide: (index: number) => void; restore: () => void; tick: (t: number) => void } {
   const group = new THREE.Group();
   const wind = { value: 0 };
   const mat = plantMaterial(wind);
-  const stone = rockMaterial(1, false, few);
+  const stone = rockMaterial(1, false, rock);
   const patch = light ? 200 : 160;
   const where = new Map<number, { mesh: THREE.InstancedMesh; slot: number }>();
   const batches = new Map<string, number[]>();
