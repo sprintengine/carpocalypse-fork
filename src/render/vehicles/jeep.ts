@@ -4,8 +4,7 @@ import { markOf, type Livery } from './livery';
 import { addWheel, axles, BODY, chain, DARK, hazard, holed, IRON, lamp, mesh, onSide, PIPE, seatedDriver, seats, skull, spike } from './parts';
 
 /** A short, upright jeep in a cage, with mesh for windows, tusks, and a skull on its spare wheel. */
-export function jeep(look: Livery): Kit {
-  const k = new Kit(true);
+export function jeep(look: Livery, k = new Kit(true)): Kit {
   const mark = markOf(look);
   axles(k, 'jeep', 0.36);
 

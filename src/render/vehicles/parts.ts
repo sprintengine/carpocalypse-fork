@@ -217,11 +217,11 @@ function faceted(g: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /** A steel skull, about one metre wide when `size` is 1. It faces forwards, or backwards when `way` is -1. */
-export function skull(k: Kit, at: XYZ, size: number, way = 1): void {
+export function skull(k: Kit, at: XYZ, size: number, way = 1, colour = '#7d7265'): void {
   const m = mat(at, [0, way > 0 ? 0 : Math.PI, 0]).scale(new THREE.Vector3(size, size, size));
   const put = (g: THREE.BufferGeometry, c: string, f: Finish, p: XYZ, rot?: XYZ): void => void k.add(g, c, f, m.clone().multiply(mat(p, rot)));
-  put(faceted(new THREE.IcosahedronGeometry(0.42, 1).scale(1.05, 0.92, 0.55)), '#7d7265', 'iron', [0, 0.16, 0]);
-  put(new THREE.BoxGeometry(0.5, 0.3, 0.3), '#7d7265', 'iron', [0, -0.2, 0.04]);
+  put(faceted(new THREE.IcosahedronGeometry(0.42, 1).scale(1.05, 0.92, 0.55)), colour, 'iron', [0, 0.16, 0]);
+  put(new THREE.BoxGeometry(0.5, 0.3, 0.3), colour, 'iron', [0, -0.2, 0.04]);
   put(new THREE.BoxGeometry(0.4, 0.14, 0.26), '#665c51', 'iron', [0, -0.42, 0.03]);
   for (const x of [-1, 1]) {
     put(new THREE.CylinderGeometry(0.13, 0.11, 0.12, 7), '#080606', 'matte', [x * 0.19, 0.08, 0.2], [Math.PI / 2, 0, x * 0.3]);

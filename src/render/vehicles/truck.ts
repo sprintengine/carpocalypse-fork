@@ -8,8 +8,7 @@ import { axles, barredTail, BODY, chain, DARK, hazard, holed, IRON, lamp, onSide
 export const TANDEM: [number, number] = [-0.86, -2.22];
 
 /** A long-nosed hauler on six wheels, with a plough in front and an open bed behind. */
-export function truck(look: Livery): Kit {
-  const k = new Kit(true);
+export function truck(look: Livery, k = new Kit(true)): Kit {
   const mark = markOf(look);
   const spec = SPECS.truck;
   axles(k, 'truck', 0.5, [spec.front, ...TANDEM], spec.wheelR - TRUCK_WHEEL);
