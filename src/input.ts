@@ -8,6 +8,10 @@ export class Input {
   private steerTouch = 0;
   private steer = 0;
   private padReset = false;
+  /** The finger that is on the look-behind button. */
+  private glance = -1;
+  /** Whether the player is looking behind, which lasts for as long as the button is held. */
+  behind = false;
   throttle = 0;
   onReset: () => void = () => {};
   /** Lets go of everything, for when the controls go away under a thumb. */
@@ -45,8 +49,14 @@ export class Input {
     };
     let hand = -1;
     let x0 = 0;
+    const eye = pad.querySelector<HTMLElement>('[data-behind]')!;
+    const peek = (id: number): void => {
+      this.glance = id;
+      eye.classList.toggle('on', id >= 0);
+    };
     const lift = (): void => {
       hand = -1;
+      peek(-1);
       this.steerTouch = 0;
       feet.clear();
       press();
@@ -62,6 +72,8 @@ export class Input {
         return;
       }
       pad.setPointerCapture(e.pointerId);
+      // The same thumb can go on steering from here.
+      if ((e.target as Element).closest('[data-behind]')) peek(e.pointerId);
       const pedal = under(e.clientX, e.clientY, 34);
       if (pedal) {
         feet.set(e.pointerId, pedal);
@@ -90,6 +102,7 @@ export class Input {
       }
     });
     const end = (e: PointerEvent): void => {
+      if (e.pointerId === this.glance) peek(-1);
       if (feet.delete(e.pointerId)) {
         press();
       } else if (e.pointerId === hand) {
@@ -109,12 +122,14 @@ export class Input {
     let throttle = k('ArrowUp', 'KeyW') || this.pedal === 'go' ? 1 : 0;
     let brake = k('ArrowDown', 'KeyS') || this.pedal === 'stop' ? 1 : 0;
     let hand = k('Space');
+    this.behind = k('KeyC') || this.glance >= 0;
     const g = navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard');
     if (g) {
       if (Math.abs(g.axes[0]) > 0.12) target = g.axes[0];
       throttle = Math.max(throttle, g.buttons[7].value);
       brake = Math.max(brake, g.buttons[6].value);
       hand ||= g.buttons[0].pressed;
+      this.behind ||= g.buttons[1].pressed;
       // One press counts once, however long it is held.
       if (g.buttons[3].pressed && !this.padReset) this.onReset();
       this.padReset = g.buttons[3].pressed;
