@@ -16,8 +16,9 @@ THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\nvFogDepth = length(mvPosition.xy
 THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\nuniform vec3 fogColor; varying float vFogDepth; varying vec3 vFogDir; uniform float fogNear; uniform float fogFar;\n#endif';
 THREE.ShaderChunk.fog_fragment = /* glsl */ `#ifdef USE_FOG
   // One broken pixel in a picture that shiny things mirror would spread over the whole picture.
-  if (!(dot(gl_FragColor.rgb, vec3(1.0)) < 1e4)) gl_FragColor.rgb = vec3(0.0);
-  gl_FragColor.rgb = max(gl_FragColor.rgb, 0.0);
+  if (any(isnan(gl_FragColor.rgb))) gl_FragColor.rgb = vec3(0.0);
+  // The glint of the sun on water is thousands of times as bright as white, which nobody can see.
+  gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0.0, 60.0);
   float fogFactor = smoothstep(fogNear, fogFar, vFogDepth) * 0.92;
   float fogSun = pow(max(dot(normalize(vFogDir), ${glsl(SUN_DIR)}), 0.0), 3.0);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, vec3(1.0, 0.84, 0.58), fogSun * 0.85), min(1.0, fogFactor * (1.0 + fogSun * 0.7)));
