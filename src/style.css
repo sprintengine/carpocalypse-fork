@@ -19,20 +19,20 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #fuel i { display: block; width: calc(var(--fuel, 0) * 100%); min-width: 0; height: 100%; border-radius: inherit; background: #38b6ff; }
 #fuel.lit i { background: #e8fbff; box-shadow: 0 0 16px #38b6ff; }
 #fuel b { position: absolute; right: calc(100% + 10px); top: 50%; translate: 0 -50%; padding: 0 .5em; border-radius: 1em; font-size: 16px; font-style: normal; line-height: 1.5; background: rgb(34 12 5 / .75); }
-#fuel b::before { content: "Shift"; }
-[data-pad] #fuel b::before { content: var(--right); }
+#fuel b { white-space: nowrap; }
+#fuel b::before { content: attr(data-key); }
+[data-pad] #fuel b::before { content: attr(data-button); }
 #fuel.known b { display: none; }
 .touch:not([data-pad]) #fuel { display: none; }
 #wow { position: absolute; top: 20%; left: 0; right: 0; text-align: center; font-size: clamp(26px, 6.5vh, 58px); color: #7fd4ff; text-shadow: 0 3px 0 rgb(20 30 60 / .6), 0 0 22px rgb(20 30 60 / .4); opacity: 0; }
-#map { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(64px, calc(env(safe-area-inset-right) + 56px)); width: min(24vw, 230px); }
+#map { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(112px, calc(env(safe-area-inset-right) + 104px)); width: min(24vw, 230px); }
 .touch #map { width: min(20vw, 150px); }
 #big { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-size: min(34vh, 30vw); line-height: 1; color: #ffd21f; }
 #mute { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 44px; height: 44px; font-size: 26px; text-shadow: 0 2px 0 rgb(60 20 5 / .5); }
 #mute.off { opacity: .4; text-decoration: line-through; }
 .loading #mute { display: none; }
-/* Changing a setting starts the game again, so only the start screens without friends have the button. */
 #gear { display: none; position: fixed; top: max(12px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 48px); width: 44px; height: 44px; padding: 8px; }
-.menu[data-screen="home"] #gear { display: block; }
+.menu[data-screen="home"] #gear, .race #gear, .results #gear { display: block; }
 #gear svg { width: 100%; fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 2px 0 rgb(60 20 5 / .5)); }
 #gear:hover svg { stroke: #ffd21f; }
 #call { display: none; position: fixed; top: max(12px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 52px); max-width: 30vw; height: 44px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
@@ -48,17 +48,32 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #badge p { display: none; font-size: .7em; font-weight: 600; }
 [data-pad] #badge p { display: block; }
 #badge .go { justify-self: end; font-size: 1em; }
-#settings { z-index: 5; background: rgb(24 9 4 / .55); }
-.settings #settings { display: grid; place-items: center; pointer-events: auto; }
-#settings > div { padding: clamp(16px, 4.5vh, 40px) clamp(20px, 5vw, 56px); background: rgb(34 12 5 / .94); clip-path: polygon(28px 0, 100% 0, calc(100% - 28px) 100%, 0 100%); }
-#settings h2 { font-size: clamp(28px, 8vh, 60px); color: #ffd21f; }
-.levels { display: grid; margin: clamp(8px, 2.4vh, 22px) 0; }
-.levels button { display: flex; align-items: baseline; justify-content: space-between; gap: 2em; min-height: 40px; padding: .1em .5em; font-size: clamp(20px, 4.6vh, 34px); text-align: left; border-left: 4px solid transparent; }
-.levels small { font-size: .62em; font-weight: 600; opacity: .8; }
-.levels button:hover { color: #ffd21f; }
-.levels [aria-pressed="true"] { color: #ffd21f; border-color: #ffd21f; background: rgb(255 210 31 / .1); }
-.levels button:focus-visible { outline: 3px solid #ffd21f; }
-#close { float: right; }
+#settings { z-index: 5; overflow-y: auto; touch-action: pan-y; background: rgb(24 9 4 / .55); outline: none; font-size: clamp(18px, 3.4vh, 28px); }
+.settings #settings { display: grid; pointer-events: auto; }
+#settings > div { margin: auto; display: grid; grid-template-rows: repeat(4, auto) 1fr auto; align-items: start; gap: 0 clamp(28px, 5vw, 80px); padding: clamp(10px, 4vh, 40px) clamp(28px, 5vw, 64px); background: rgb(34 12 5 / .94); clip-path: polygon(28px 0, 100% 0, calc(100% - 28px) 100%, 0 100%); }
+#settings button:not(.go) { min-height: clamp(35px, 6.4vh, 52px); text-align: left; }
+#settings button:not(.go):hover, #settings [aria-pressed="true"] { color: #ffd21f; }
+#settings :focus-visible { outline: 3px solid #ffd21f; }
+#who { justify-self: start; max-width: 11em; padding: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.5em; line-height: 1.2; border-bottom: 3px solid rgb(255 255 255 / .45); }
+#settings label { display: grid; grid-template-columns: 4em 1fr; align-items: center; min-height: clamp(38px, 7vh, 58px); }
+#settings input { width: 100%; height: 32px; margin: 0; accent-color: #ffd21f; cursor: pointer; }
+.levels { display: flex; flex-wrap: wrap; align-items: center; }
+.levels span { width: 4em; }
+.levels button { padding: 0 .4em; border-bottom: 3px solid transparent; opacity: .75; }
+.levels [aria-pressed="true"] { opacity: 1; border-color: #ffd21f; }
+#settings p { padding-left: 5.5em; font-weight: 600; font-size: .8em; opacity: .85; }
+/* A phone has nothing to change here, unless it has a keyboard or a gamepad. */
+#controls, #usual { display: none; }
+.driven #controls { display: grid; grid-column: 2; grid-row: 1 / span 5; }
+.driven #usual:not([hidden]) { display: block; grid-column: 2; grid-row: 6; justify-self: start; align-self: end; padding: 0 .3em; opacity: .8; }
+#controls button { display: flex; align-items: center; gap: .4em; min-width: 12.5em; padding: 0 .3em; }
+#controls kbd { min-width: 1.7em; padding: 0 .45em; border-radius: .25em; font: inherit; font-size: .85em; font-style: normal; line-height: 1.5; text-align: center; background: rgb(255 255 255 / .16); }
+#controls kbd:first-of-type { margin-left: auto; }
+#controls kbd.round { border-radius: 1em; }
+#controls .asks { color: #ffd21f; }
+#controls .asks kbd { background: #ffd21f; color: #2a1206; }
+#close { grid-row: 6; grid-column: 1; justify-self: start; margin-top: clamp(6px, 2.4vh, 24px); }
+@media (orientation: portrait) { .driven #controls, .driven #usual:not([hidden]) { grid-column: 1; grid-row: auto; } #close { grid-row: auto; } }
 /* Something to look at while the game or another map loads. The bar moves by itself, because loading keeps the page busy. */
 .loading { background: #2a1007; }
 .loading #menu, .loading #home { display: block; }
@@ -102,7 +117,7 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #results li i { width: 1em; height: 1em; border-radius: 50%; }
 #results li.me { color: #ffd21f; font-size: 1.15em; }
 #winners span { position: absolute; left: 0; top: 0; font-size: clamp(16px, 3.6vh, 32px); white-space: nowrap; text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
-#awards { position: absolute; top: max(4vh, 16px); right: max(72px, calc(env(safe-area-inset-right) + 64px)); display: grid; gap: .25em; text-align: right; font-size: clamp(14px, 3.5vh, 30px); text-shadow: 0 1px 6px rgb(0 0 0 / .8); }
+#awards { position: absolute; top: max(4vh, 16px); right: max(120px, calc(env(safe-area-inset-right) + 112px)); display: grid; gap: .25em; text-align: right; font-size: clamp(14px, 3.5vh, 30px); text-shadow: 0 1px 6px rgb(0 0 0 / .8); }
 #awards .me { color: #ffd21f; }
 @media (orientation: portrait) { #winners, #awards { display: none; } }
 /* Everything around a race. */
@@ -183,6 +198,7 @@ h1 span { display: block; margin-left: .3em; }
 #swap::before { content: var(--swap); margin-right: .5em; }
 [data-pad][data-screen="room"] #call::before { content: var(--name); display: inline-block; min-width: 1.5em; margin-right: .5em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; background: rgb(34 12 5 / .75); }
 #join::selection, #name::selection { background: #ffd21f; color: #2a1206; }
+[data-pad].race { --name: "☰"; }
 [data-pad] #gear::before { content: var(--name); position: absolute; top: 100%; left: 10px; width: 24px; border-radius: 1em; font-size: 14px; line-height: 24px; text-align: center; background: rgb(34 12 5 / .75); color: #fff; }
 #home .at, #settings .at, #call.at { outline: 3px solid #ffd21f; outline-offset: 6px; }
 #settings .at { outline-offset: 0; }
