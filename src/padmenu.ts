@@ -12,6 +12,8 @@ export class PadMenu {
   private at = 0;
   /** The code of a friend's game, letter by letter. The last letter is the one that changes. */
   private code: string[] = [];
+  /** The button of the settings that the next press is for. */
+  private panel: HTMLElement | null = null;
 
   constructor(private readonly pad: Pad, private readonly menu: Menu, private readonly say: (text: string) => void, private readonly join: (code: string) => void) {}
 
@@ -29,14 +31,21 @@ export class PadMenu {
       this.stop();
     }
     HOME.forEach((q, i) => $(q).classList.toggle('at', pad.on && where === 'home' && i === this.at));
-    if (!pad.on) return;
     const hit = (...b: number[]): boolean => b.some((i) => pad.hits.has(i));
     const yes = hit(BUTTON.A, BUTTON.MENU);
     const no = hit(BUTTON.B);
+    const open = pad.on && document.body.classList.contains('settings');
+    if (!open || !this.panel) this.mark(open ? $('#settings [aria-pressed="true"]') ?? $('#settings button') : null);
+    if (!pad.on) return;
     // Some screens open by themselves while a button is still being pressed for something else.
     const settled = now - this.since > 700;
     if (hit(BUTTON.VIEW)) $('#mute').click();
-    if (where === 'home') {
+    if (open) {
+      if (no) $('#close').click();
+      else if (hit(BUTTON.A)) this.panel?.click();
+      else if (pad.step.x || pad.step.y) this.mark(this.beside(pad.step.x, pad.step.y));
+    } else if (hit(BUTTON.Y) && where !== 'race') document.querySelector<HTMLElement>('#gear')?.click();
+    else if (where === 'home') {
       if (this.code.length) this.spell(hit(BUTTON.A) || pad.step.x > 0, no || pad.step.x < 0);
       else if (yes) this.open();
       else this.at = Math.min(HOME.length - 1, Math.max(0, this.at + (pad.step.x || pad.step.y)));
@@ -55,6 +64,34 @@ export class PadMenu {
       if (yes) $('#again').click();
       else if (no) $('#back').click();
     }
+  }
+
+  /** Shows which button of the settings the next press is for. */
+  private mark(b: HTMLElement | null): void {
+    this.panel?.classList.remove('at');
+    this.panel = b;
+    b?.classList.add('at');
+  }
+
+  /** The nearest button of the settings in a direction, or the same one again at the edge. */
+  private beside(x: number, y: number): HTMLElement | null {
+    const middle = (b: HTMLElement): [number, number] => {
+      const r = b.getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    };
+    if (!this.panel) return null;
+    const [x0, y0] = middle(this.panel);
+    let best = this.panel;
+    let near = Infinity;
+    for (const b of document.querySelectorAll<HTMLElement>('#settings button')) {
+      const [dx, dy] = middle(b).map((v, i) => v - [x0, y0][i]);
+      const on = dx * x + dy * y;
+      const off = Math.abs(dx * y) + Math.abs(dy * x);
+      // Going sideways stays in the row.
+      if (!b.offsetParent || on < 4 || (x && off > 12) || on * 3 + off >= near) continue;
+      [best, near] = [b, on * 3 + off];
+    }
+    return best;
   }
 
   private map(): void {

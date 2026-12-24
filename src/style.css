@@ -123,15 +123,15 @@ h1 span { display: block; margin-left: .3em; }
 [data-pad] #maps::before, [data-pad] #maps::after, [data-pad] #swap::before { background: rgb(34 12 5 / .75); color: #fff; }
 [data-pad] #maps::before { content: var(--left); }
 [data-pad] #maps::after { content: var(--right); }
-#swap { display: none; position: absolute; left: var(--edge); bottom: var(--low); font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
+#swap { display: none; position: absolute; right: var(--edge-right); bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
 [data-pad] #swap { display: block; }
 #swap::before { content: var(--swap); margin-right: .5em; }
 #join::selection { background: #ffd21f; color: #2a1206; }
-#home .at { outline: 3px solid #ffd21f; outline-offset: 6px; }
+#home .at, #settings .at { outline: 3px solid #ffd21f; outline-offset: 6px; }
 #home .go.at { background: #fff; }
 /* A phone held sideways has little height, more so with an address bar. */
 @media (max-height: 360px) {
-  #about { left: max(11vw, 80px); top: 9vh; width: 34vw; font-size: 15px; }
+  #about { left: max(11vw, 80px); top: 17vh; width: 34vw; font-size: 15px; }
   #about h2 { font-size: 20vh; }
   #about p { margin: .4em 0 .5em; white-space: nowrap; }
   .bars { gap: .3em .8em; }
