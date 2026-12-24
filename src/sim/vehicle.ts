@@ -73,6 +73,7 @@ export class Vehicle {
   /** True when that collision came straight from below, with the vehicle the right way up. */
   cleanLanding = false;
   inWater = false;
+  inLava = false;
   mud = 0;
   sliding = 0;
   /** False once a bike has thrown its rider. */
@@ -175,18 +176,23 @@ export class Vehicle {
     const left = rotate(q, v3(1, 0, 0));
     this.speed = dot(vel, fwd);
     const bike = this.kind === 'bike';
-    const ctl: Controls = this.crewed ? c : { throttle: 0, brake: 0, steer: 0, handbrake: false };
+    const floor = pos.y + s.wheelY - s.wheelR;
+    const lava = this.track.lavaAt(pos.x, pos.z);
+    this.inLava = floor < lava - 0.1 && this.track.heightAt(pos.x, pos.z) < lava;
+    const ctl: Controls = this.crewed && !this.inLava ? c : { throttle: 0, brake: 0, steer: 0, handbrake: false };
 
     // Less steering at speed, so that a tap on a keyboard does not spin the vehicle round.
     const maxSteer = s.steer / (1 + (Math.abs(this.speed) / 17) ** 1.6);
     const target = -ctl.steer * maxSteer;
     this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
-    const depth = WATER_Y - (pos.y + s.wheelY - s.wheelR);
-    this.inWater = depth > 0.15 && this.track.heightAt(pos.x, pos.z) < WATER_Y;
-    const road = this.track.maskAt(pos.x, pos.z, 0);
-    this.mud = this.track.maskAt(pos.x, pos.z, 1);
-    const gripMul = 1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0);
+    const depth = WATER_Y - floor;
+    this.inWater = !this.track.map.lava && depth > 0.15 && this.track.heightAt(pos.x, pos.z) < WATER_Y;
+    const deck = this.track.deckAt(pos.x, pos.y, pos.z) !== null;
+    const road = deck ? 1 : this.track.maskAt(pos.x, pos.z, 0);
+    this.mud = deck ? 0 : this.track.maskAt(pos.x, pos.z, 1);
+    const tyres = this.track.tyresAt(pos.x, pos.y, pos.z);
+    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
 
     const perWheel = s.mass / 4;
     const k = perWheel * 105;
@@ -232,7 +238,7 @@ export class Vehicle {
       let mu = s.grip * gripMul;
       if (ctl.handbrake && !w.front) mu *= 0.45;
       const limit = mu * Math.max(load, perWheel * 4) * dt;
-      const top = s.vmax * this.boost * (1 - this.mud * 0.12);
+      const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top;
       let drive = 0;
       if (ctl.throttle > 0) {
         drive = ctl.throttle * s.accel * this.boost * Math.max(0, 1 - Math.max(0, vf / top) ** 3);
@@ -291,6 +297,12 @@ export class Vehicle {
       const drag = clamp(depth, 0, 1.6) * 0.42 * dt;
       const v = body.linvel();
       body.setLinvel(v3(v.x * (1 - drag), v.y * (1 - drag * 0.6), v.z * (1 - drag)), true);
+    }
+    if (this.inLava) {
+      // Lava is thick. It stops everybody within a few metres, and they sink slowly.
+      const v = body.linvel();
+      const keep = 1 - 2.6 * dt;
+      body.setLinvel(v3(v.x * keep, Math.max(v.y * keep, -1.3), v.z * keep), true);
     }
     this.expected = body.linvel();
   }

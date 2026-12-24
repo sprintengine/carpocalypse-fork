@@ -1,21 +1,26 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { clamp, lerp, rng } from './noise';
+import { lerp, rng } from './noise';
+import { Bots } from './bots';
 import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
-import { addLandmarkColliders, addPropColliders, buildProps, type Prop } from './props';
+import { addDeckColliders } from './course';
+import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
 import { Ragdoll } from './ragdoll';
-import { GRID, Track, WATER_Y, WORLD, type Route, type Sample } from './track';
+import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, qmul, sub, v3, type Q4, type V3 } from './vec';
 import { G_WORLD, GRAVITY, KINDS, Vehicle, type Controls, type VehicleKind } from './vehicle';
 
 export const DT = 1 / 60;
 export const RACERS = 20;
 export const LAPS = 3;
+/** How long somebody sits in the lava before they are back on the road. */
+export const BURN = 2.4;
 const COUNTDOWN = 3.5;
 
 export type RaceEvent =
   | { type: 'impact'; id: number; at: V3; force: number; landing: boolean }
   | { type: 'splash'; id: number; at: V3; force: number }
+  | { type: 'lava'; id: number; at: V3; force: number }
   | { type: 'thrown'; id: number }
   | { type: 'reset'; id: number }
   | { type: 'boost'; id: number }
@@ -53,6 +58,8 @@ export interface Racer {
   finishedAt: number | null;
   place: number;
   wet: boolean;
+  /** How long ago they touched lava, in seconds. It is 0 for everybody else. */
+  burn: number;
   /** Time spent stuck, upside down or far from the road. */
   trouble: number;
   /** How close to the limit a bot drives. */
@@ -82,6 +89,7 @@ export class Race {
   judge = true;
   private readonly rand: () => number;
   private readonly fences: number[];
+  private readonly bots: Bots;
   private order: Racer[] = [];
 
   constructor(
@@ -93,22 +101,25 @@ export class Race {
     count = RACERS,
   ) {
     this.rand = rng(seed);
+    this.bots = new Bots(this, this.rand);
     this.world = new RAPIER.World(v3(0, -GRAVITY, 0));
     this.world.timestep = DT;
+    const { halfX, halfZ, nx, nz } = track.world;
     this.world.createCollider(
-      RAPIER.ColliderDesc.heightfield(GRID.nz, GRID.nx, track.heights, v3(WORLD.halfX * 2, 1, WORLD.halfZ * 2))
+      RAPIER.ColliderDesc.heightfield(nz, nx, track.heights, v3(halfX * 2, 1, halfZ * 2))
         .setFriction(0.5)
         .setCollisionGroups(G_WORLD),
     );
-    for (const [x, z, hx, hz] of [[-398, 0, 1, 290], [398, 0, 1, 290], [0, -288, 400, 1], [0, 288, 400, 1]]) {
-      this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, 200, hz).setTranslation(x, 0, z).setCollisionGroups(G_WORLD));
+    for (const [x, z, hx, hz] of [[2 - halfX, 0, 1, halfZ], [halfX - 2, 0, 1, halfZ], [0, 2 - halfZ, halfX, 1], [0, halfZ - 2, halfX, 1]]) {
+      this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, track.net ? 900 : 200, hz).setTranslation(x, 0, z).setCollisionGroups(G_WORLD));
     }
     this.props = buildProps(track);
     this.boosts = buildBoosts(track);
-    addPropColliders(RAPIER, this.world, this.props, G_WORLD);
+    addPropColliders(RAPIER, this.world, track, this.props, G_WORLD);
     addLandmarkColliders(RAPIER, this.world, track, G_WORLD);
+    addDeckColliders(RAPIER, this.world, track.decks, G_WORLD);
     addCliffColliders(RAPIER, this.world, buildCliffs(track), G_WORLD);
-    this.fences = this.props.flatMap((p, i) => (p.kind === 'fence' ? [i] : []));
+    this.fences = this.props.flatMap((p, i) => (shapeOf(track, p.kind).solid === 'breaks' ? [i] : []));
 
     // People start in the middle of the grid, so there is somebody to chase and somebody behind.
     const slots = Array.from({ length: count }, (_, i) => i);
@@ -126,86 +137,22 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, colour: person || people.length > 9 ? id : people.length + ((id - people.length) % (10 - people.length)), vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
-        wet: false, trouble: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0,
+        wet: false, burn: 0, trouble: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0,
       });
     }
-    for (const r of this.racers) this.pickBranches(r);
+    for (const r of this.racers) this.bots.pickBranches(r);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
+  }
+
+  /** The road that a bot takes next. Only over lava, because Snow Park was balanced with bots that let the nearest road decide. */
+  private wants(r: Racer): Route | undefined {
+    return r.bot && this.track.map.lava ? r.route.next?.[r.branchPick[r.route.end!]] : undefined;
   }
 
   private roadPoint(p: Sample, lane: number, lift: number): V3 {
     const x = p.x - p.tz * lane;
     const z = p.z + p.tx * lane;
-    return v3(x, this.track.heightAt(x, z) + lift, z);
-  }
-
-  private pickBranches(r: Racer): void {
-    const heavy = r.vehicle.kind === 'truck' ? 0.3 : 0.55;
-    r.branchPick = this.track.branches.map(() => (this.rand() < heavy ? 1 : 0));
-  }
-
-  /** The point on the road that a bot aims for. */
-  private aim(r: Racer, s: number): Sample {
-    const { track } = this;
-    const w = ((s % track.length) + track.length) % track.length;
-    for (let i = 0; i < track.branches.length; i++) {
-      const b = track.branches[i];
-      const on = r.route === b || (r.branchPick[i] && r.route === track.main);
-      if (on && w >= b.s0 && w <= b.s1) return track.sampleAt(b, w);
-    }
-    return track.sampleAt(track.main, w);
-  }
-
-  private drive(r: Racer): void {
-    const v = r.vehicle;
-    const pos = v.pos;
-    const speed = Math.max(0, v.speed);
-    const look = 7 + speed * 0.55;
-    const target = this.aim(r, r.s + look);
-
-    // Move over for anybody slower who is just ahead.
-    let push = 0;
-    for (const o of this.racers) {
-      if (o === r) continue;
-      const q = o.vehicle.pos;
-      const dx = q.x - pos.x;
-      const dz = q.z - pos.z;
-      const ahead = dx * v.fwd.x + dz * v.fwd.z;
-      if (ahead < 0 || ahead > 6 + speed * 0.7 || Math.abs(q.y - pos.y) > 4) continue;
-      const side = dx * -v.fwd.z + dz * v.fwd.x;
-      if (Math.abs(side) < 3 && o.vehicle.speed < speed + 1) push += (side > 0 ? -1 : 1) * (3 - Math.abs(side)) * 1.3;
-    }
-    // Bots go for about a third of the strips, and for different ones on each lap. They land in the middle of the road.
-    let line = v.nitro > 0 ? 0 : r.lane;
-    const lap = Math.floor(r.progress / this.track.length);
-    this.boosts.forEach((b, i) => {
-      const gap = b.s - r.s;
-      if (gap > -4 && gap < 60 && this.aim(r, b.s) === this.track.sampleAt(b.route, b.s) && (r.id * 7 + i * 3 + lap * 5) % 11 < 4) line = b.lane;
-    });
-    const lane = clamp(line + push, -target.half + 2.2, target.half - 2.2);
-    const tx = target.x - target.tz * lane - pos.x;
-    const tz = target.z + target.tx * lane - pos.z;
-    const ahead = tx * v.fwd.x + tz * v.fwd.z;
-    const side = tx * -v.fwd.z + tz * v.fwd.x;
-    const angle = Math.atan2(side, ahead);
-    const c = r.controls;
-    c.steer = clamp(angle * 2.6, -1, 1);
-    const limit = this.aim(r, r.s + speed * 0.35).vmax * r.skill;
-    c.throttle = speed < limit ? 1 : 0;
-    c.brake = speed > limit + 2.5 ? clamp((speed - limit) / 7, 0.2, 1) : 0;
-    if (Math.abs(angle) > 1.3 && speed > 8) c.brake = 0.6;
-    c.handbrake = false;
-    if (!v.grounded) {
-      c.throttle = 0.5;
-      c.brake = 0;
-      c.steer = 0;
-    }
-    if (r.trouble > 1.1 && r.trouble < 2.3 && v.grounded) {
-      // Back away from whatever we are stuck on.
-      c.throttle = 0;
-      c.brake = 1;
-      c.steer = -Math.sign(angle || 1);
-    }
+    return v3(x, this.track.roadY(p, x, z) + lift, z);
   }
 
   private throwRider(r: Racer): void {
@@ -225,21 +172,29 @@ export class Race {
     const { track } = this;
     let route = r.route;
     let s = r.s - 6;
-    if (route !== track.main && s <= route.s0) route = track.main;
-    let p = track.sampleAt(route, s);
-    if (!p.solid) {
+    if (!track.net && route !== track.main && s <= route.s0) route = track.main;
+    // Nobody can take a run-up from just before a gap, so whoever burns there goes on behind it.
+    const run = r.burn ? route.samples.find((q) => !q.solid && q.s > r.s && q.d < track.sampleAt(route, r.s).d + 45) : undefined;
+    let p = run ?? (track.net ? track.ahead(route, r.s, -6, r.branchPick) : track.sampleAt(route, s));
+    if (!p.solid && track.net) {
+      let d = run ? run.d - track.sampleAt(route, r.s).d : 0;
+      while (!p.solid) p = track.ahead(route, r.s, (d += 2), r.branchPick);
+      p = track.ahead(route, r.s, d + 14, r.branchPick);
+    } else if (!p.solid) {
       // They fell into a jump, so put them down safely on the far side of it.
       while (!p.solid) p = track.sampleAt(route, (s += 2));
       p = track.sampleAt(route, s + 14);
     }
-    // Look for a lane with nobody in it.
+    // Look for a lane with nobody in it. A narrow road has fewer of them.
     let at = this.roadPoint(p, 0, 1.2);
     for (const lane of [0, 4, -4, 6.5, -6.5, 2, -2]) {
+      if (Math.abs(lane) > p.half - 1.4) continue;
       at = this.roadPoint(p, lane, 1.2);
       if (this.racers.every((o) => o === r || len(add(o.vehicle.pos, mul(at, -1))) > 4.2)) break;
     }
     r.vehicle.place(at, Math.atan2(p.tx, p.tz), 9);
     r.trouble = 0;
+    r.burn = 0;
     r.offTrack = 0;
     r.far = -Infinity;
     this.events.push({ type: 'reset', id: r.id });
@@ -294,21 +249,21 @@ export class Race {
     const { track } = this;
     this.time += DT;
     const go = this.time >= 0;
-    const lead = this.racers.reduce((m, r) => (r.bot ? m : Math.max(m, r.progress)), -Infinity);
+    this.bots.help();
     for (const r of this.racers) {
       const v = r.vehicle;
       if (r.remote) this.catchUp(r);
-      else if (r.bot || r.finishedAt !== null) this.drive(r);
-      if (r.bot && lead > -Infinity) {
-        // Bots ease off when they are far ahead of the people and push when they are far behind.
-        v.boost = 1 - clamp((r.progress - lead) / 260, -0.07, 0.1);
-      }
+      else if (r.bot || r.finishedAt !== null) this.bots.drive(r);
       if (!go) {
         r.controls.throttle = 0;
         r.controls.brake = 0;
         r.controls.steer = 0;
       }
       if (r.finishedAt !== null && !r.remote) r.controls.throttle *= 0.55;
+      if (!track.round && r.finishedAt !== null && !r.remote && r.s > track.length - 14 - r.place * 7) {
+        // The road ends behind the finish, so they stop there, one behind the other.
+        Object.assign(r.controls, { throttle: 0, brake: v.speed > 1.5 ? 1 : 0, handbrake: true });
+      }
       v.step(DT, go ? r.controls : { ...r.controls, handbrake: false });
       r.ragdoll?.step(DT);
     }
@@ -318,11 +273,14 @@ export class Race {
       v.after(DT);
       const pos = v.pos;
       if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact, landing: v.cleanLanding });
-      if (!r.remote && v.crewed && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 16 : 8) || v.up.y < 0.25)) this.throwRider(r);
+      if (!r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 16 : 8) || v.up.y < 0.25)) this.throwRider(r);
       r.best = Math.max(r.best * 0.96, len(v.body.linvel()));
+      // Whoever has touched lava stays in it until they are put back, also when they slide out on the other side.
+      if (v.inLava && !r.burn) this.events.push({ type: 'lava', id: r.id, at: v3(pos.x, track.lavaAt(pos.x, pos.z), pos.z), force: r.best });
+      r.burn = v.inLava || (r.burn && !r.remote) ? r.burn + DT : 0;
       if (v.inWater && !r.wet) this.events.push({ type: 'splash', id: r.id, at: v3(pos.x, WATER_Y, pos.z), force: r.best });
       r.wet = v.inWater;
-      const strip = v.crewed && v.grounded ? this.boosts.find((b) => onBoost(b, pos.x, pos.z, v.fwd.x, v.fwd.z)) : undefined;
+      const strip = v.crewed && v.grounded ? this.boosts.find((b) => onBoost(b, pos.x, pos.y, pos.z, v.fwd.x, v.fwd.z)) : undefined;
       if (strip) {
         if (v.nitro < BOOST.seconds / 2) this.events.push({ type: 'boost', id: r.id });
         v.nitro = BOOST.seconds;
@@ -330,17 +288,15 @@ export class Race {
         v.nitroTop = 1 + (strip.top - 1) * (v.kind === 'bike' ? BOOST.bike : 1);
       }
 
-      const near = track.locate(pos.x, pos.y, pos.z, r.s);
-      if (!r.ragdoll) {
-        let ds = near.p.s - r.s;
-        if (ds > track.length / 2) ds -= track.length;
-        if (ds < -track.length / 2) ds += track.length;
+      const near = track.net ? track.locateOn(pos.x, pos.y, pos.z, r.s, r.route, this.wants(r)) : track.locate(pos.x, pos.y, pos.z, r.s);
+      if (!r.ragdoll && !r.burn) {
+        const ds = track.apart(r.s, near.p.s);
         const lap = Math.floor(r.progress / track.length);
         r.progress += ds;
         r.s = near.p.s;
         r.route = near.route;
-        if (Math.floor(r.progress / track.length) > lap) this.pickBranches(r);
-        if (this.judge && r.finishedAt === null && r.progress >= this.laps * track.length) r.finishedAt = this.time;
+        if (Math.floor(r.progress / track.length) > lap) this.bots.pickBranches(r);
+        if (this.judge && r.finishedAt === null && r.progress >= track.distance(this.laps)) r.finishedAt = this.time;
       }
       r.offTrack = near.dist - near.p.half;
 
@@ -353,12 +309,17 @@ export class Race {
         // A bot can also be stuck while it moves, by driving forwards and backwards in the same place.
         if (r.bot && !r.ragdoll && this.time - Math.max(0, r.farAt) > 9) r.trouble = 99;
         const upsideDown = v.up.y < 0.3 && len(v.body.linvel()) < 4;
-        const lost = r.offTrack > 26 || pos.y < near.p.y - 14;
+        // A map with ways has a drop beside most splits. Nobody drives out of it, so they are put back sooner.
+        const fallen = !!track.net && r.offTrack > -1 && pos.y < near.p.y - 5.5;
+        const lost = r.offTrack > 26 || fallen || pos.y < near.p.y - 14;
         // A person counts as stuck only beside the road, with a pedal down and nothing happening.
         const trying = r.controls.throttle > 0.3 || r.controls.brake > 0.3;
         const stuck = this.time > 2 && (r.bot ? Math.abs(v.speed) < 1.5 : r.offTrack > 1 && trying && len(v.body.linvel()) < 1);
         r.trouble = upsideDown || lost || stuck || r.trouble > 9 ? r.trouble + DT : r.bot && r.trouble > 1.1 && r.trouble < 2.3 ? r.trouble + DT : 0;
-        if (r.ragdoll ? r.ragdoll.age > (r.bot ? 3.5 : 3) : r.trouble > (r.bot ? 3.2 : 2.4)) this.reset(r);
+        // Whoever has stopped behind the finish may stay there, and the lava has a time of its own.
+        if ((!track.round && r.finishedAt !== null) || r.burn) r.trouble = 0;
+        if (r.burn > BURN) this.reset(r);
+        else if (r.ragdoll ? r.ragdoll.age > (r.bot ? 3.5 : 3) : r.trouble > (fallen ? 1.3 : r.bot ? 3.2 : 2.4)) this.reset(r);
       }
       for (const i of this.fences) {
         const f = this.props[i];

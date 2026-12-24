@@ -46,3 +46,11 @@ export const smoothstep = (a: number, b: number, v: number): number => {
   const t = clamp((v - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 };
+
+/** Rises from 0 to 1 in three rocky steps, which gives a wall its layers. */
+export function terrace(t: number): number {
+  const steps = 3;
+  const v = clamp(t, 0, 1) * steps;
+  const i = Math.min(steps - 1, Math.floor(v));
+  return (i + smoothstep(0.45, 1, v - i)) / steps;
+}

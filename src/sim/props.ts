@@ -1,9 +1,32 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { buildCliffs, underCliff } from './cliffs';
-import { fbm, rng, smoothstep } from './noise';
-import { Track, WATER_Y, WORLD } from './track';
+import type { Way } from './maps/map';
+import { rng } from './noise';
+import type { Track } from './track';
 
-export type PropKind = 'tree' | 'pine' | 'rock' | 'cactus' | 'bush' | 'fence';
+/** The kinds that every map can use. A map can add its own in `shapes`. */
+export type PropKind = 'tree' | 'pine' | 'rock' | 'cactus' | 'bush' | 'fence' | (string & {});
+
+/** How a kind of scenery behaves when something hits it. Sizes are in metres, for a scale of 1. */
+export type PropShape =
+  /** The boulder that `rockPoints` makes. */
+  | { solid: 'boulder' }
+  /** An upright cylinder that stands on the ground, such as a trunk. */
+  | { solid: 'trunk'; radius: number; half: number; lift: number }
+  /** It flies to pieces. */
+  | { solid: 'breaks' }
+  /** Vehicles drive through it. */
+  | { solid: 'no' };
+
+const SHAPES: Record<string, PropShape> = {
+  rock: { solid: 'boulder' },
+  tree: { solid: 'trunk', radius: 0.36, half: 2.6, lift: 2.4 },
+  pine: { solid: 'trunk', radius: 0.36, half: 2.6, lift: 2.4 },
+  cactus: { solid: 'trunk', radius: 0.34, half: 1.3, lift: 1.3 },
+  bush: { solid: 'no' },
+  fence: { solid: 'breaks' },
+};
+export const shapeOf = (track: Track, kind: PropKind): PropShape => track.map.shapes?.[kind] ?? SHAPES[kind] ?? { solid: 'no' };
 
 export interface Prop {
   kind: PropKind;
@@ -55,6 +78,7 @@ function work(track: Track): Prop[] {
   const cliffs = buildCliffs(track);
   const roads = [track.main, ...track.branches].flatMap((b) => b.samples.map((p) => ({ p, gap: !p.solid })));
   const roadDist = (x: number, z: number): number => {
+    if (track.net) return track.edgeAt(x, z);
     let d = Infinity;
     for (const { p, gap } of roads) d = Math.min(d, Math.hypot(p.x - x, p.z - z) - p.half - (gap ? 6 : 0));
     return d;
@@ -69,75 +93,29 @@ function work(track: Track): Prop[] {
       kind, x, z, y: track.heightAt(x, z) - sink, yaw: r() * Math.PI * 2, scale, variant: Math.floor(r() * ROCK_VARIANTS),
     });
   };
-  for (let i = 0; i < 9000; i++) {
-    const x = (r() * 2 - 1) * (WORLD.halfX - 12);
-    const z = (r() * 2 - 1) * (WORLD.halfZ - 12);
-    const y = track.heightAt(x, z);
-    const edge = roadDist(x, z);
-    const pick = r();
-    const size = r();
-    if (edge < 3.5 || slope(x, z) > 0.62 || cliffs.some((c) => underCliff(c, x, z, 1))) continue;
-    if (y < WATER_Y + 0.4) {
-      if (pick < 0.12 && edge > 6) add('rock', x, z, 0.8 + size * 1.3, 0.3);
-      continue;
-    }
-    const green = track.maskAt(x, z, 2);
-    const forest = smoothstep(-130, -215, x) * smoothstep(-235, -190, z);
-    if (forest > 0.35 && edge > 3.5) {
-      if (pick < 0.34) add(size > 0.42 ? 'tree' : 'pine', x, z, 0.85 + r() * 0.6);
-      else if (pick < 0.55) add('bush', x, z, 0.7 + size * 0.8);
-      else if (pick < 0.58) add('rock', x, z, 0.7 + size * 1.2, 0.2);
-    } else if (green > 0.45) {
-      if (pick < 0.09 && edge > 4) add('tree', x, z, 0.65 + r() * 0.45);
-      else if (pick < 0.36) add('bush', x, z, 0.6 + size * 0.9);
-      else if (pick < 0.45) add('rock', x, z, 0.7 + size * 1.8, 0.3);
-    } else {
-      if (pick < 0.045 && edge > 3) add('cactus', x, z, 0.8 + size * 0.7);
-      else if (pick < 0.12) add('rock', x, z, 0.6 + size * size * 3.2, 0.3);
-      else if (pick < 0.18 && fbm(x * 0.03, z * 0.03) > 0) add('bush', x, z, 0.5 + size * 0.6);
-    }
-  }
-  // Groups of boulders along the river, in the shallows and on the banks.
-  for (let i = 0; i < 1100; i++) {
-    const p = track.river[Math.floor(r() * track.river.length)];
-    const x = p.x + (r() - 0.5) * 56;
-    const z = p.z + (r() - 0.5) * 56;
-    const over = track.heightAt(x, z) - WATER_Y;
-    if (over < -0.9 || over > 0.9) continue;
-    for (let j = 0; j < 4; j++) {
-      const [bx, bz] = [x + (r() - 0.5) * 6 * j, z + (r() - 0.5) * 6 * j];
-      const size = j ? 0.5 + r() * 0.7 : 1.1 + r() * 1.1;
-      if (Math.abs(bx) > WORLD.halfX - 12 || Math.abs(bz) > WORLD.halfZ - 12 || Math.abs(track.heightAt(bx, bz) - WATER_Y) > 1.4) continue;
-      if (roadDist(bx, bz) < 4 + size || cliffs.some((c) => underCliff(c, bx, bz, 1))) continue;
-      add('rock', bx, bz, size, size * 0.25);
-    }
-  }
-  // Fence posts along the drop beside the cliff road. They break when something hits them.
-  const m = track.main;
-  for (const p of m.samples) {
-    if (p.s < 470 || p.s > 735 || p.s % 4 !== 0) continue;
-    for (const side of [-1, 1]) {
-      const px = p.x - p.tz * side * (p.half + 0.4);
-      const pz = p.z + p.tx * side * (p.half + 0.4);
-      const beyond = track.heightAt(p.x - p.tz * side * (p.half + 9), p.z + p.tx * side * (p.half + 9));
-      if (beyond > p.y - 4 || track.branches.some((b) => b.samples.some((q) => Math.hypot(q.x - px, q.z - pz) < q.half + 1))) continue;
-      out.push({ kind: 'fence', x: px, z: pz, y: track.heightAt(px, pz), yaw: Math.atan2(p.tx, p.tz), scale: 1, variant: 0 });
-    }
-  }
+  track.map.scatter({
+    track, r, roadDist, slope, add,
+    covered: (x, z) => cliffs.some((c) => underCliff(c, x, z, 1)),
+    put: (kind, x, z, yaw, scale = 1) => out.push({ kind, x, z, y: track.heightAt(x, z), yaw, scale, variant: 0 }),
+  });
   return out;
 }
 
 export interface Landmark { x: number; y: number; z: number; yaw: number }
+/** An arch over a road, in the colour of its posts. It shows where the road goes from a split. */
+export interface Gate extends Landmark { half: number; mark: Way['mark']; colour?: string }
 
 /** The built things beside the track. The picture and the colliders both read their places from here. */
-export function landmarks(track: Track): { arch: Landmark & { half: number }; signs: Landmark[]; poles: Landmark[] } {
+export function landmarks(track: Track): { arch: Landmark & { half: number }; signs: Landmark[]; poles: Landmark[]; gates: Gate[] } {
   const p = track.sampleAt(track.main, track.startS);
   const arch = { x: p.x, y: track.heightAt(p.x, p.z), z: p.z, yaw: Math.atan2(p.tx, p.tz), half: p.half + 1.6 };
   const signs: Landmark[] = [];
   const poles: Landmark[] = [];
+  if (track.net) return { arch, signs, poles, gates: gates(track) };
   for (const b of track.branches) {
     const lip = b.samples.findIndex((q) => !q.solid) - 1;
-    for (const i of [lip, lip - 6]) {
+    // A branch without a jump needs no flags.
+    for (const i of lip < 0 ? [] : [lip, lip - 6]) {
       for (const side of [-1, 1]) {
         const q = b.samples[i];
         const x = q.x - q.tz * side * (q.half + 1.2);
@@ -155,13 +133,28 @@ export function landmarks(track: Track): { arch: Landmark & { half: number }; si
       break;
     }
   }
-  return { arch, signs, poles };
+  return { arch, signs, poles, gates: [] };
+}
+
+function gates(track: Track): Gate[] {
+  const out: Gate[] = [];
+  track.routes.forEach((r, i) => {
+    const { mark, from, colour } = track.net!.ways[i];
+    const last = r.name === 'finish' && !track.round;
+    // Only a road that somebody can choose needs one, and the finish.
+    if (!last && (mark === 'none' || track.net!.ways.filter((w) => w.from === from).length < 2)) return;
+    // It stands at the first place where neither of its feet is on another road.
+    const p = last ? r.samples[0] : r.samples.find((q) => q.d > 14 && q.d < 130 && q.solid && !q.deck
+      && [-1, 1].every((side) => track.edgeAt(q.x - q.tz * side * (q.half + 1.6), q.z + q.tx * side * (q.half + 1.6)) > 1.1));
+    if (p) out.push({ x: p.x, y: p.y, z: p.z, yaw: Math.atan2(p.tx, p.tz), half: p.half + 1.6, mark, colour });
+  });
+  return out;
 }
 
 export function addLandmarkColliders(R: typeof RAPIER, world: RAPIER.World, track: Track, groups: number): void {
-  const { arch, signs, poles } = landmarks(track);
+  const { arch: first, signs, poles, gates: over } = landmarks(track);
   const turn = (a: number): { x: number; y: number; z: number; w: number } => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
-  for (const side of [-1, 1]) {
+  for (const arch of [first, ...over]) for (const side of [-1, 1]) {
     world.createCollider(R.ColliderDesc.cuboid(0.45, 3.6, 0.45)
       .setTranslation(arch.x + Math.cos(arch.yaw) * arch.half * side, arch.y + 3.2, arch.z - Math.sin(arch.yaw) * arch.half * side)
       .setRotation(turn(arch.yaw)).setCollisionGroups(groups));
@@ -175,19 +168,17 @@ export function addLandmarkColliders(R: typeof RAPIER, world: RAPIER.World, trac
 }
 
 /** Everything that looks solid is solid. Bushes can be driven through, and fences break. */
-export function addPropColliders(R: typeof RAPIER, world: RAPIER.World, props: Prop[], groups: number): void {
+export function addPropColliders(R: typeof RAPIER, world: RAPIER.World, track: Track, props: Prop[], groups: number): void {
   const hulls = Array.from({ length: ROCK_VARIANTS }, (_, i) => rockPoints(i));
   for (const p of props) {
     let desc: RAPIER.ColliderDesc | null = null;
     let lift = 0;
-    if (p.kind === 'rock') {
+    const shape = shapeOf(track, p.kind);
+    if (shape.solid === 'boulder') {
       desc = R.ColliderDesc.convexHull(hulls[p.variant].map((v) => v * p.scale));
-    } else if (p.kind === 'tree' || p.kind === 'pine') {
-      lift = 2.4 * p.scale;
-      desc = R.ColliderDesc.cylinder(2.6 * p.scale, 0.36 * p.scale);
-    } else if (p.kind === 'cactus') {
-      lift = 1.3 * p.scale;
-      desc = R.ColliderDesc.cylinder(1.3 * p.scale, 0.34 * p.scale);
+    } else if (shape.solid === 'trunk') {
+      lift = shape.lift * p.scale;
+      desc = R.ColliderDesc.cylinder(shape.half * p.scale, shape.radius * p.scale);
     }
     if (!desc) continue;
     desc
