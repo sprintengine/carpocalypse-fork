@@ -246,6 +246,8 @@ export class Vehicle {
     // The two kinds do not add up, so nobody flies further than the strips allow.
     const own = this.lit ? s.boost.top : 0;
     const fast = Math.max(own, this.nitro > 0 ? this.nitroTop : 0);
+    // The back only lets go while the driver turns hard. Otherwise the vehicle would go on turning after a tap.
+    const loose = 1 - (1 - s.tail) * clamp((Math.abs(this.steerAngle) / maxSteer - 0.35) / 0.5, 0, 1);
     this.grounded = 0;
     this.sliding = 0;
     let normal = v3();
@@ -289,7 +291,7 @@ export class Vehicle {
       w.spin += (vf / s.wheelR) * dt;
 
       let mu = s.grip * gripMul * (gone ? LAME.grip : 1);
-      if (!w.front) mu *= s.tail * (ctl.handbrake ? 0.65 : 1);
+      if (!w.front) mu *= ctl.handbrake ? s.tail * 0.65 : loose;
       const limit = mu * Math.max(load, perWheel * 4) * dt;
       const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1);
       let drive = 0;

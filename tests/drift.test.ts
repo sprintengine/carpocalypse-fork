@@ -7,8 +7,11 @@ import { G_WORLD, GRAVITY, KINDS, Vehicle, type VehicleKind } from '../src/sim/v
 
 beforeAll(initPhysics);
 
-/** Turns on a wide flat field, and says how far the nose came round at most, in degrees, and how far it still was out a second and a half after the wheel went straight. */
-function turn(kind: VehicleKind, handbrake: boolean, grip = 1): { most: number; after: number; speed: number } {
+/**
+ * Turns on a wide flat field for a while. Says how far the nose came round at most from the way that the vehicle goes, in degrees,
+ * and how far it still was out a second and a half after the wheel went straight. `round` is how far the whole vehicle has turned.
+ */
+function turn(kind: VehicleKind, handbrake: boolean, grip = 1, seconds = 1.5): { most: number; after: number; speed: number; round: number } {
   const world = new RAPIER.World(v3(0, -GRAVITY, 0));
   world.timestep = DT;
   world.createCollider(RAPIER.ColliderDesc.cuboid(3000, 1, 3000).setTranslation(0, 9, 0).setCollisionGroups(G_WORLD));
@@ -33,12 +36,13 @@ function turn(kind: VehicleKind, handbrake: boolean, grip = 1): { most: number; 
   go(0.3);
   most = 0;
   Object.assign(c, { steer: -1, handbrake });
-  go(1.5);
+  go(seconds);
   const speed = Math.hypot(v.body.linvel().x, v.body.linvel().z);
   Object.assign(c, { steer: 0, handbrake: false });
   go(1.5);
+  const round = Math.abs(Math.atan2(v.fwd.x, v.fwd.z)) * 57.3;
   world.free();
-  return { most, after: out, speed };
+  return { most, after: out, speed, round };
 }
 
 test.each(KINDS)('the back of a %s slips out in a hard bend, holds there, and comes back', (kind) => {
@@ -53,4 +57,12 @@ test.each(KINDS)('the back of a %s slips out in a hard bend, holds there, and co
 
 test.each(KINDS)('the handbrake throws a %s further round', (kind) => {
   expect(turn(kind, true).most).toBeGreaterThan(turn(kind, false).most + 8);
+});
+
+test.each(KINDS)('a tap turns a %s a little, and it does not go on turning after that', (kind) => {
+  for (const grip of [1, 0.6]) {
+    const { round } = turn(kind, false, grip, 0.25);
+    expect(round).toBeGreaterThan(8);
+    expect(round).toBeLessThan(28);
+  }
 });

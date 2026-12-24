@@ -56,9 +56,9 @@ export class Film {
 
     this.trace = make({ uShot: { value: this.shot.texture }, uSun: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uShaft: { value: new THREE.Color() } }, /* glsl */ `
       varying vec2 vUv; uniform sampler2D uShot; uniform vec3 uSun, uUp, uShaft; ${PLACE}
-      vec3 facing(vec3 p, vec2 d){
+      vec3 facing(vec2 uv, vec3 p, vec2 d){
         // On each side, the neighbour that lies closest in depth belongs to the same surface.
-        vec3 l = p - place(vUv - vec2(d.x, 0.0)), r = place(vUv + vec2(d.x, 0.0)) - p, b = p - place(vUv - vec2(0.0, d.y)), t = place(vUv + vec2(0.0, d.y)) - p;
+        vec3 l = p - place(uv - vec2(d.x, 0.0)), r = place(uv + vec2(d.x, 0.0)) - p, b = p - place(uv - vec2(0.0, d.y)), t = place(uv + vec2(0.0, d.y)) - p;
         return normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(b.z) < abs(t.z) ? b : t));
       }
       void main(){
@@ -68,16 +68,19 @@ export class Film {
         vec3 light = vec3(0.0);
         float open = 1.0;
         if (raw < 0.99999) {
-          vec3 p = place(vUv);
+          // This picture is half as big, so the middle of its pixels lies on the line between two pixels of the depth. A rounding
+          // error would then take a pixel for its own neighbour in some columns, and those would show as stripes.
+          vec2 mid = (floor(vUv / uPx - 0.25) + 0.5) * uPx;
+          vec3 p = place(mid);
           float away = -p.z;
-          vec3 n = facing(p, uPx);
+          vec3 n = facing(mid, p, uPx);
           const float R = 1.3;
           float reach = min(R * uProj[1][1] * 0.5 / away, 0.22);
           if (away < 160.0 && reach > uPx.y * 2.0) {
             float sum = 0.0;
             for (int i = 0; i < TAPS; i++) {
               float a = (float(i) + 0.5) / float(TAPS), turn = (a * 7.0 + dice) * 6.2831853;
-              vec3 v = place(vUv + vec2(cos(turn) * uProj[0][0] / uProj[1][1], sin(turn)) * a * reach) - p;
+              vec3 v = place(mid + vec2(cos(turn) * uProj[0][0] / uProj[1][1], sin(turn)) * a * reach) - p;
               float d = length(v);
               sum += max(dot(v, n) / (d + 0.02) - 0.10 - 0.02 * away / (1.0 + d * 20.0), 0.0) * smoothstep(R, R * 0.25, d);
             }
@@ -89,7 +92,7 @@ export class Film {
           if (wet > 0.03) {
             // The ground is made of flat pieces, so look further around for its slope, and trust the vertical more.
             vec2 wide = max(uPx, vec2(uProj[0][0], uProj[1][1]) * 0.35 / away);
-            vec3 m = normalize(facing(p, wide) + uUp * 1.5);
+            vec3 m = normalize(facing(mid, p, wide) + uUp * 1.5);
             vec3 look = normalize(p);
             vec3 rough = vec3(grain(gl_FragCoord.xy + 7.0), grain(gl_FragCoord.yx + 31.0), grain(gl_FragCoord.xy + 59.0)) - 0.5;
             vec3 ray = reflect(look, normalize(m + rough * (0.05 + 0.13 * (1.0 - wet))));
