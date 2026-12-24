@@ -28,7 +28,7 @@ import { WATER_Y, type Route } from './sim/track';
 import { ALL } from './sim/damage';
 import { clamp } from './sim/noise';
 import { add, rotate, v3 } from './sim/vec';
-import type { VehicleKind } from './sim/vehicle';
+import { PACE, type VehicleKind } from './sim/vehicle';
 
 const NAMES = [
   'You', 'Dusty', 'Marge', 'Skids', 'Big Al', 'Pickles', 'Roxy', 'Wobble', 'Tank', 'Biscuit', 'Turbo Tina', 'Mudge', 'Clutch', 'Nacho', 'Sprocket',
@@ -749,19 +749,19 @@ function hud(): void {
   const { track } = stage;
   const left = Math.max(0, track.distance(r.laps) - me.progress);
   set('#lap', !track.round ? `${(left / 1000).toFixed(1)} km` : `${Math.min(r.laps, Math.max(1, Math.floor(me.progress / track.length) + 1))}/${r.laps}`);
-  set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6)}<small> km/h</small>`);
+  set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6 * PACE)}<small> km/h</small>`);
   document.body.style.setProperty('--fuel', me.fuel.toFixed(3));
   const { lit } = me.vehicle;
   $('#fuel').classList.toggle('lit', lit);
   // Once they have used it, they know the button.
   if (lit) $('#fuel').classList.add('known');
-  const count = Math.ceil(-r.time);
+  const count = Math.ceil(-r.time / PACE);
   if (count !== lastCount && count <= 3 && count >= 0) {
     if (count) sound.beep();
     else sound.go();
     lastCount = count;
   }
-  set('#big', r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
+  set('#big', r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
   drawMap();
 }
 
@@ -773,7 +773,7 @@ function results(): void {
     li.className = r.id === mine ? 'me' : '';
     const dot = document.createElement('i');
     dot.style.background = livery(r.colour).paint;
-    const cells = [String(r.place), nameOf(r.id), r.finishedAt === null ? '' : clock(r.finishedAt)].map((t) => {
+    const cells = [String(r.place), nameOf(r.id), r.finishedAt === null ? '' : clock(r.finishedAt / PACE)].map((t) => {
       const s = document.createElement('span');
       s.textContent = t;
       return s;
@@ -995,7 +995,7 @@ function frame(now: number): void {
   if (actors) actors.group.visible = !menu.group.visible && !podium;
   if (current === 'menu' && race && actors) {
     if (menu.screen === 'home' && !(phone && innerWidth < innerHeight)) {
-      acc += dt;
+      acc += dt * PACE;
       while (acc >= DT) {
         race.step();
         actors.capture();
@@ -1014,9 +1014,9 @@ function frame(now: number): void {
   } else if (race && actors) {
     // The race waits while a phone is upright, unless there are friends in it.
     const upright = phone && innerWidth < innerHeight;
-    if (!(upright || waits) || link) acc += dt;
+    if (!(upright || waits) || link) acc += dt * PACE;
     const me = race.racers[mine];
-    input.read(dt, me.controls);
+    input.read(dt * PACE, me.controls);
     if (autopilot) me.bot = true;
     while (acc >= DT) {
       race.step();
@@ -1041,14 +1041,14 @@ function frame(now: number): void {
     sound.lava(current === 'race' && !upright && !waits ? lavaNear(dt) : 0);
     if (me.finishedAt !== null) {
       finishAt ||= race.time;
-      if (race.time - finishAt > 4) {
+      if (race.time - finishAt > 4 * PACE) {
         if (current === 'race') mode('results');
         results();
         praise();
       }
     }
   }
-  moveCamera(dt);
+  moveCamera(dt * PACE);
   view?.();
   // Mist hangs where the waterfall lands.
   const { foot, fx } = stage;

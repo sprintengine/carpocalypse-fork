@@ -1,6 +1,6 @@
 import { DT, Race, type Racer } from '../sim/race';
 import { isMap, trackOf, type MapId } from '../sim/maps';
-import type { VehicleKind } from '../sim/vehicle';
+import { PACE, type VehicleKind } from '../sim/vehicle';
 import { address, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Tell } from './wire';
 
 /** The way back to one browser. The room does not know what kind of connection it is. */
@@ -40,8 +40,9 @@ const BEAT = 2000;
 const GRACE = 20_000;
 /** How long everybody has to pick a vehicle. */
 const PICK = 20_000;
-const NEWS_EVERY = 3;
-const AWARDS_EVERY = 60;
+/** In steps of the race, of which there are 90 in a second. */
+const NEWS_EVERY = 4;
+const AWARDS_EVERY = 90;
 
 /**
  * One group of friends with a game code. The room runs the whole race, with the bots, and decides the places.
@@ -228,7 +229,7 @@ export class Room {
     p.ahead += late * 0.05;
     r.remote = true;
     r.bot = false;
-    race!.follow(r, m.me, Math.min(MAX_AGE, Math.max(0, m.delay + late) / 1000));
+    race!.follow(r, m.me, Math.min(MAX_AGE, Math.max(0, m.delay + late) / 1000) * PACE);
   }
 
   /** Call this often. It runs as many steps of the race as the clock asks for. */
@@ -247,7 +248,7 @@ export class Room {
       return;
     }
     // After a long pause the race carries on from where it was.
-    this.acc = Math.min(0.25, this.acc + (now - this.last) / 1000);
+    this.acc = Math.min(0.25 * PACE, this.acc + ((now - this.last) / 1000) * PACE);
     const was = this.last;
     this.last = now;
     const { race } = this;

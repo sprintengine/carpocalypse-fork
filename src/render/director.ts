@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { Race, Racer } from '../sim/race';
+import { PACE } from '../sim/vehicle';
 import type { Actors } from './actors';
 
 type Shot = 'beside' | 'bank' | 'above';
@@ -56,7 +57,7 @@ export class Director {
   private cut(): void {
     const { racers } = this.race;
     this.hidden = 0;
-    this.until = this.race.time + 7;
+    this.until = this.race.time + 7 * PACE;
     this.turn++;
     // Try a few vehicles from both sides, and take the first one that can be seen.
     const all = racers.filter((r) => !r.ragdoll && (this.race.time < 1 || r.vehicle.speed > 9));

@@ -10,14 +10,14 @@ import { Ragdoll } from './ragdoll';
 import { BURST, Style, type Award, type Way } from './style';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
-import { G_WORLD, GRAVITY, KINDS, Vehicle, type Controls, type VehicleKind } from './vehicle';
+import { G_WORLD, GRAVITY, KINDS, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
 
 export const DT = 1 / 60;
 export const RACERS = 20;
 export const LAPS = 3;
 /** How long somebody sits in the lava before they are back on the road. */
 export const BURN = 2.4;
-const COUNTDOWN = 3.5;
+const COUNTDOWN = 3.5 * PACE;
 
 export type RaceEvent =
   | { type: 'impact'; id: number; at: V3; force: number; landing: boolean }

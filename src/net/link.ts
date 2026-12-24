@@ -1,7 +1,7 @@
 import type { MapId } from '../sim/maps';
 import type { Race, Racer } from '../sim/race';
 import type { Award } from '../sim/style';
-import type { VehicleKind } from '../sim/vehicle';
+import { PACE, type VehicleKind } from '../sim/vehicle';
 import { MAX_AGE, readNews, writeMine, type Ask, type News, type Tell } from './wire';
 
 type Lobby = Extract<Tell, { t: 'room' }>;
@@ -245,11 +245,11 @@ export class Link {
       const trip = (now >>> 0) - n.stamp - n.held;
       if (trip >= 0 && trip < 3000) this.delay += (trip / 2 - this.delay) * 0.1;
     }
-    const off = n.time + this.delay / 1000 - race.time;
-    race.time += Math.abs(off) > 0.3 ? off : off * 0.05;
+    const off = n.time + (this.delay / 1000) * PACE - race.time;
+    race.time += Math.abs(off) > 0.3 * PACE ? off : off * 0.05;
     // Messages do not arrive evenly, so the age comes from the time that the server wrote on this one. Guessing it from
     // the usual delay makes everybody speed up and slow down with each message.
-    const age = Math.min(MAX_AGE, Math.max(0, race.time - n.time));
+    const age = Math.min(MAX_AGE * PACE, Math.max(0, race.time - n.time));
     const { net } = race.track;
     // On a map with ways the road has to be found again as well.
     const jump = (r: Racer, s: News['racers'][number]): void => {

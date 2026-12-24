@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PARTS, type Part } from '../sim/ragdoll';
 import type { Race, Racer } from '../sim/race';
-import { SPECS } from '../sim/vehicle';
+import { PACE, SPECS } from '../sim/vehicle';
 import { free } from './kit';
 import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
 import { TRUCK_WHEEL } from './vehicles/parts';
@@ -166,7 +166,7 @@ export class Actors {
         }
       }
     });
-    this.loose.tick(dt);
+    this.loose.tick(dt * PACE);
   }
 
   /** Leans a bike into its bend. The physics keeps it square to the ground, so this is only for the eye. */
