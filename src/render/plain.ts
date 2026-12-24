@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { smoothstep } from '../sim/noise';
 import type { Track } from '../sim/track';
 import { noiseTile, shadeWith } from './rock';
-import { buildPiste } from './snow';
+import { buildPiste, type TileLook } from './snow';
 
 /**
  * The plain look of a map that has its own kinds of `grounds`: each kind in its colour, simple lava and a dark red sky. It
@@ -28,7 +28,7 @@ function mixer(track: Track): (mix: ArrayLike<number>, at: number, out: THREE.Co
 }
 
 /** Dark land, with every road in the colours of what it is made of. */
-export function plainGround(track: Track): { mat: THREE.Material; colours: Float32Array } {
+export function plainGround(track: Track): TileLook {
   const colours = new Float32Array(track.heights.length * 3);
   const blend = mixer(track);
   const [land, road] = [new THREE.Color('#33282a'), new THREE.Color()];
@@ -48,7 +48,7 @@ export function plainGround(track: Track): { mat: THREE.Material; colours: Float
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.72 + 0.56 * (texture2D(uTile, vW.xz / 40.0).r * 0.6 + texture2D(uTile, vW.xz / 9.0).b * 0.4);');
     shadeWith(s);
   };
-  return { mat, colours };
+  return { mat, name: 'color', size: 3, data: colours };
 }
 
 /** The arches and the bridges, in stone. The road on a bridge has the colours of its ground. */
@@ -58,8 +58,8 @@ export function plainPiste(track: Track): THREE.Group {
   return buildPiste(track, { side: '#3a2d2c', cap: '#c9b8a4', rail: '#55433f', road: '#6b5a54', under: '#2a2020', leg: '#3a2d2c' }, (p) => blend(p.mix!, 0, out));
 }
 
-/** The lava lies as high as the map says, and moves slowly. It gives its own light. */
-export function buildLava(track: Track): { mesh: THREE.Mesh; tick: (t: number) => void } | null {
+/** The surface of the lava, which lies as high as the map says. */
+export function lavaShape(track: Track): THREE.BufferGeometry | null {
   if (!track.map.lava) return null;
   const { halfX, halfZ } = track.world;
   const cell = halfX * halfZ > 300_000 ? 8 : 4;
@@ -92,6 +92,13 @@ export function buildLava(track: Track): { mesh: THREE.Mesh; tick: (t: number) =
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return geo;
+}
+
+/** Simple lava that moves slowly. It gives its own light. */
+export function buildLava(track: Track): { mesh: THREE.Mesh; tick: (t: number) => void } | null {
+  const geo = lavaShape(track);
+  if (!geo) return null;
   const time = { value: 0 };
   const mat = new THREE.MeshBasicMaterial();
   mat.onBeforeCompile = (s) => {

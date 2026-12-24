@@ -6,10 +6,26 @@ import type { Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { Particles } from './fx';
 import { buildClutter, buildCliffScenery, buildDressing, buildGround, buildScenery, buildSky, buildStrips } from './land';
+import { columns, HELL, hazards, hellAir, hellGround, hellLava, hellPiste, hellSky, hellTick } from './hell';
 import { buildLava, buildPlainSky, PLAIN_HAZE, plainGround, plainPiste } from './plain';
-import { Shade } from './rock';
+import { HAZE, Shade } from './rock';
 import { buildAlps, buildPiste, buildTiles } from './snow';
-import { buildWater, groundPicture } from './water';
+import { buildWater, groundGlsl, groundPicture } from './water';
+
+/** The light and the haze of a map. */
+export interface Air {
+  /** The colour of things that are far away, and where it starts and ends. */
+  haze: THREE.ColorRepresentation;
+  fog: [near: number, far: number];
+  sun: [colour: string, strength: number];
+  above: string;
+  below: string;
+  ambient: number;
+  /** How much light the land and the sky throw back. Snow is so bright that it needs less of it. */
+  shine: number;
+  bloom: number;
+}
+const DAY: Air = { haze: HAZE, fog: [160, 1250], sun: ['#ffd9a0', 4.3], above: '#a9c8f5', below: '#d98a5c', ambient: 1.35, shine: 0.75, bloom: 0.22 };
 
 /** Everything that is drawn for one map, apart from the vehicles. */
 export interface Stage {
@@ -20,11 +36,8 @@ export interface Stage {
   fx: Particles;
   group: THREE.Group;
   sky: THREE.Group;
-  /** The colour of things that are far away, when it is not that of the canyon. */
-  haze?: string;
+  air: Air;
   scenery: ReturnType<typeof buildScenery>;
-  /** How much light the land and the sky throw back. Snow is so bright that it needs less of it. */
-  shine: number;
   /** Small and glowing things, which are left out of every mirror image. */
   small: THREE.Object3D[];
   water: ReturnType<typeof buildWater> | null;
@@ -45,12 +58,14 @@ export function buildStage(id: MapId, phone: boolean): Stage {
   const shade = new Shade(track, cliffs);
   const bed = groundPicture(track);
   const long = !!MAPS[id].net;
-  const scenery = buildScenery(props, shade, phone, long);
+  const plain = !!track.grounds.length;
+  /** The volcano. */
+  const hell = plain && !!track.map.lava;
+  const scenery = buildScenery(props, shade, phone, long, hell ? 'basalt' : undefined);
   const strips = buildStrips(track);
   const fx = new Particles(phone ? 600 : 1600, bed, track.world);
   const group = new THREE.Group();
   group.add(scenery.group, strips.group, fx.mesh);
-  const plain = !!track.grounds.length;
   const parts = long ? wide() : canyon();
   group.add(...parts.add);
 
@@ -72,15 +87,18 @@ export function buildStage(id: MapId, phone: boolean): Stage {
     };
   }
   function wide(): ReturnType<typeof canyon> {
-    const sky = plain ? buildPlainSky() : buildAlps();
-    const tiles = buildTiles(track, shade, phone ? 150 : 260, plain ? plainGround(track) : undefined);
-    const lava = plain ? buildLava(track) : null;
+    const sky = hell ? hellSky() : plain ? buildPlainSky() : buildAlps();
+    const tiles = buildTiles(track, shade, phone ? 150 : 260, hell ? hellGround(track) : plain ? plainGround(track) : undefined);
+    const lava = plain && !hell ? buildLava(track) : null;
+    const air = hell ? hellAir(track, phone) : null;
+    const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), hazards(track), columns(track, shade, phone), air] : [lava?.mesh];
     const reach = phone ? 330 : 620;
     return {
-      add: [sky, tiles.group, plain ? plainPiste(track) : buildPiste(track), ...(lava ? [lava.mesh] : [])], small: [], water: null, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
+      add: [sky, tiles.group, hell ? hellPiste(track) : plain ? plainPiste(track) : buildPiste(track), ...more.filter((o) => !!o)], small: air ? [air] : [], water: null, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
       around: (eye) => void sky.position.copy(eye),
       tick: (t, camera) => {
         lava?.tick(t);
+        hellTick(t);
         tiles.tick(camera.position);
         // Only what is near is drawn, because these maps are long.
         for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(camera.position) < reach;
@@ -88,7 +106,7 @@ export function buildStage(id: MapId, phone: boolean): Stage {
     };
   }
   return {
-    id, track, props, shade, fx, group, scenery, sky: parts.sky, haze: plain ? PLAIN_HAZE : undefined, shine: long && !plain ? 0.45 : 0.75, foot: parts.foot, arrive: parts.arrive, around: parts.around,
+    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(hell ? HELL : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
     small: [...parts.small, strips.group, fx.mesh], water: parts.water,
     tick: (t, dt, camera) => {
       parts.around(camera.position);
