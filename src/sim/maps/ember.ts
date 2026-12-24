@@ -34,7 +34,7 @@ const both = (f: (x: number, z: number) => number, x: number, z: number): number
 const rough = (x: number, z: number): number => (noise(x, z) + noise(-x, -z)) / 2;
 
 const ROCKS = [[-120, 20, 8], [-128, 118, 9], [-70, 112, 5.5], [-150, -30, 7], [-102, -46, 9], [-170, -100, 7], [-64, 40, 5], [-207, 2, 6]] as const;
-const POOLS = [[-128, -8, 9, 15], [-104, 90, 13, 8], [-128, -124, 13, 9]] as const;
+const POOLS = [[-104, 98, 13, 8], [-140, -128, 13, 9]] as const;
 const WALLS = [[-136, 30, -122, 33], [-90, -12, -86, -34], [-178, -52, -198, -66]] as const;
 /** Iron ramps with a sharp lip, as the place of the lip, the way they throw people, length, half width and height: over the river, and one from the shore of the lake to the island. */
 const LEAPS = [[river(-JUMP) - 7, -JUMP, 0, 19, 8, 5.2], [river(-JUMP) + 7, -JUMP, Math.PI, 19, 8, 5.2], [-66, -2, 0.16, 20, 5, 6.2]] as const;
