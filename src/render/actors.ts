@@ -7,6 +7,7 @@ import { free } from './kit';
 import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
 import { TRUCK_WHEEL } from './vehicles/parts';
 import { flat, underneath } from './under';
+import { BombModels } from './bombs';
 import { LooseWheels } from './wheels';
 
 interface Actor {
@@ -51,10 +52,12 @@ export class Actors {
   readonly group = new THREE.Group();
   readonly list: Actor[];
   private readonly loose: LooseWheels;
+  private readonly bombs: BombModels;
 
   constructor(private readonly race: Race, private readonly few = false, wears: (id: number) => Gear = gearOf) {
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
-    this.group.add(this.loose.group);
+    this.bombs = new BombModels(race.bombs.list, !few);
+    this.group.add(this.loose.group, this.bombs.group);
     this.list = race.racers.map((r) => {
       const model = buildVehicle(r.vehicle.kind, r.colour, wears(r.id));
       const under = new THREE.Mesh(flat, underneath.clone());
@@ -84,6 +87,7 @@ export class Actors {
     // Everybody gets back in, so that the whole shapes leave the memory.
     for (const a of this.list) for (const c of a.model.crew) c.mesh.geometry = c.whole;
     this.loose.clear();
+    this.bombs.dispose();
     free(this.group);
     for (const a of this.list) a.under.material.dispose();
   }
@@ -168,6 +172,7 @@ export class Actors {
       }
     });
     this.loose.tick(dt * PACE);
+    this.bombs.draw();
   }
 
   /** Leans a bike into its bend. The physics keeps it square to the ground, so this is only for the eye. */

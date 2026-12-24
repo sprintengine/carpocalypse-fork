@@ -1,8 +1,8 @@
 import type { Race, Racer } from './race';
 import { add, dot, len, mul, sub, type V3 } from './vec';
 
-/** What fills the boost: a long jump, a slide, passing somebody very closely, and ramming somebody. */
-export type Way = 'air' | 'slide' | 'pass' | 'ram';
+/** What fills the boost: a long jump, a slide, passing somebody very closely, ramming somebody, and a bomb that hits. */
+export type Way = 'air' | 'slide' | 'pass' | 'ram' | 'bomb';
 
 /** The boost that people earn. What it does is part of each vehicle. Everybody starts with a bit of it, so that they find the button. */
 export const BURST = {
@@ -11,7 +11,7 @@ export const BURST = {
   least: 0.08,
 };
 /** How much of a full boost each thing earns: per second in the air, per metre of a slide, and at once for the others. */
-const PAY = { air: 0.12, airMost: 0.3, slide: 0.006, slideMost: 0.25, pass: 0.1, ram: 0.2 };
+const PAY = { air: 0.12, airMost: 0.3, slide: 0.006, slideMost: 0.25, pass: 0.1, ram: 0.2, bomb: 0.1 };
 /** Shorter ones happen all the time, and they earn nothing. Seconds in the air, and metres of a slide. */
 const LEAST = { air: 0.9, slide: 15 };
 /** The back slips out in every hard bend. That earns nothing until the nose points further away from the way they go than the steering alone can turn it, as a sine. */
@@ -26,6 +26,7 @@ export interface Feats {
   air: number;
   slide: number;
   ram: number;
+  bomb: number;
   lava: number;
   thrown: number;
 }
@@ -36,7 +37,7 @@ export interface Award {
   n: number;
 }
 /** Fewer than this is nothing to talk about. */
-const WORTH: Feats = { air: 25, slide: 20, ram: 2, lava: 1, thrown: 5 };
+const WORTH: Feats = { air: 25, slide: 20, ram: 2, bomb: 2, lava: 1, thrown: 5 };
 
 interface Doing {
   flight: { at: V3; since: number } | null;
@@ -56,7 +57,7 @@ export class Style {
 
   constructor(private readonly race: Race) {
     const n = race.racers.length;
-    this.feats = race.racers.map(() => ({ air: 0, slide: 0, ram: 0, lava: 0, thrown: 0 }));
+    this.feats = race.racers.map(() => ({ air: 0, slide: 0, ram: 0, bomb: 0, lava: 0, thrown: 0 }));
     this.doing = race.racers.map(() => ({ flight: null, slide: 0, still: 0, hitAt: -9 }));
     this.ahead = new Float32Array(n * n);
     this.paidAt = new Float32Array(n * n).fill(-9);
@@ -72,6 +73,13 @@ export class Style {
     if (r.remote) return;
     r.fuel = Math.min(1, r.fuel + much);
     this.race.events.push({ type: 'style', id: r.id, way });
+  }
+
+  /** Somebody drove over the bomb of this racer. */
+  bombed(r: Racer): void {
+    if (r.finishedAt !== null) return;
+    this.feats[r.id].bomb++;
+    this.pay(r, 'bomb', PAY.bomb);
   }
 
   /**

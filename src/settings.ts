@@ -12,7 +12,7 @@ const TEXT: Record<Level | 'auto', [name: string, about: string]> = {
   ultra: ['Ultra', 'For fast graphics cards'],
 };
 const DOES: Record<Action, string> = {
-  go: 'Go', brake: 'Brake', left: 'Left', right: 'Right', handbrake: 'Handbrake', boost: 'Boost', behind: 'Look behind', reset: 'Back to the road',
+  go: 'Go', brake: 'Brake', left: 'Left', right: 'Right', handbrake: 'Handbrake', boost: 'Boost', bomb: 'Drop a bomb', behind: 'Look behind', reset: 'Back to the road',
 };
 type Layout = ReadonlyMap<string, string>;
 
@@ -142,8 +142,8 @@ export class Settings {
   private change(to: Bindings): void {
     this.input.bindings = to;
     localStorage.setItem('controls', JSON.stringify(to));
-    // The boost may have moved, so the race says again which key it is.
-    document.querySelector('#fuel')!.classList.remove('known');
+    // The boost or the bomb may have moved, so the race says again which key it is.
+    for (const q of ['#fuel', '#bomb']) document.querySelector(q)!.classList.remove('known');
     this.write();
   }
 
@@ -169,5 +169,8 @@ export class Settings {
     const hint = document.querySelector<HTMLElement>('#fuel b')!;
     hint.dataset.key = keyNames(keys, 'boost', this.layout)[0];
     hint.dataset.button = buttonName(pad.boost, make ?? 'xbox');
+    const bomb = document.querySelector<HTMLElement>('#bomb b')!;
+    bomb.dataset.key = keyNames(keys, 'bomb', this.layout)[0];
+    bomb.dataset.button = buttonName(pad.bomb, make ?? 'xbox');
   }
 }

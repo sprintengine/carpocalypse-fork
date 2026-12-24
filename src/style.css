@@ -24,6 +24,20 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 [data-pad] #fuel b::before { content: attr(data-button); }
 #fuel.known b { display: none; }
 .touch:not([data-pad]) #fuel { display: none; }
+/* It is dark until there is enough boost for a bomb. */
+#bomb { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(44px, 10vh, 88px) + clamp(12px, 2vh, 18px) + 12px); display: flex; align-items: center; gap: 10px; }
+#bomb b { padding: 0 .5em; border-radius: 1em; font-size: 16px; font-style: normal; line-height: 1.5; background: rgb(34 12 5 / .75); }
+#bomb b::before { content: attr(data-key); }
+[data-pad] #bomb b::before { content: attr(data-button); }
+#bomb.known b { display: none; }
+#bomb svg { width: clamp(30px, 5.5vh, 48px); }
+:is(#bomb, .lob) circle { fill: #1f1b1d; stroke: #fff; stroke-width: 3; }
+:is(#bomb, .lob) path { fill: none; stroke: #ffb21f; stroke-width: 4; stroke-linecap: round; }
+:is(#bomb, .lob) { opacity: .35; transition: opacity .15s; }
+.armed :is(#bomb, .lob) { opacity: 1; }
+.touch:not([data-pad]) #bomb { display: none; }
+#pad .lob { position: absolute; right: calc(max(14px, env(safe-area-inset-right)) + clamp(40px, 15vh, 60px) + 14px); bottom: calc(max(18px, env(safe-area-inset-bottom)) + min(46vh, 190px) + 5px); width: clamp(40px, 15vh, 60px); height: clamp(40px, 15vh, 60px); padding: 0; }
+#pad .lob svg { display: block; width: 100%; }
 #wow { position: absolute; top: 20%; left: 0; right: 0; text-align: center; font-size: clamp(26px, 6.5vh, 58px); color: #7fd4ff; text-shadow: 0 3px 0 rgb(20 30 60 / .6), 0 0 22px rgb(20 30 60 / .4); opacity: 0; }
 #map { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(112px, calc(env(safe-area-inset-right) + 104px)); width: min(24vw, 230px); }
 .touch #map { width: min(20vw, 150px); }

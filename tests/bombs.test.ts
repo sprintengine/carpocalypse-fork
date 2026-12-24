@@ -1,0 +1,87 @@
+import { beforeAll, expect, test, vi } from 'vitest';
+import { bindingsFrom, USUAL } from '../src/bindings';
+import { readMine, writeMine } from '../src/net/wire';
+import { BOMB } from '../src/sim/bombs';
+import { trackOf } from '../src/sim/maps';
+import { DT, initPhysics, Race, type RaceEvent } from '../src/sim/race';
+import { add, v3 } from '../src/sim/vec';
+import type { VehicleKind } from '../src/sim/vehicle';
+
+vi.setConfig({ testTimeout: 60_000 });
+beforeAll(initPhysics);
+
+/** Two people alone on the canyon road, the second one right behind the first. */
+function pair(kind: VehicleKind) {
+  const race = new Race(trackOf('canyon'), ['jeep', kind], 5, 3, 2);
+  while (race.time < 4) race.step();
+  const [a, b] = race.racers;
+  const p = race.track.sampleAt(race.track.main, 60);
+  const at = (d: number) => add(v3(p.x + p.tx * d, 0, p.z + p.tz * d), v3(0, race.track.heightAt(p.x + p.tx * d, p.z + p.tz * d) + 1, 0));
+  const yaw = Math.atan2(p.tx, p.tz);
+  a.vehicle.place(at(14), yaw, 18);
+  b.vehicle.place(at(-6), yaw, 18);
+  a.controls.throttle = b.controls.throttle = 1;
+  race.events = [];
+  const seen: RaceEvent[] = [];
+  return { race, a, b, seen, run: (seconds: number) => {
+    for (let t = 0; t < seconds; t += DT) {
+      race.step();
+      seen.push(...race.events);
+      race.events = [];
+    }
+  } };
+}
+
+test.each(['jeep', 'bike', 'truck'] as const)('a %s that drives over a bomb is thrown up and loses something', (kind) => {
+  const { race, a, b, seen, run } = pair(kind);
+  a.fuel = 0.5;
+  a.controls.bomb = true;
+  run(3);
+  expect(seen.filter((e) => e.type === 'drop')).toHaveLength(1);
+  expect(seen.filter((e) => e.type === 'blast')).toMatchObject([{ id: 0 }]);
+  expect(seen).toContainEqual({ type: 'style', id: 0, way: 'bomb' });
+  expect(seen.some((e) => (e.type === 'wheel' || e.type === 'thrown') && e.id === b.id)).toBe(true);
+  expect(seen.some((e) => (e.type === 'wheel' || e.type === 'thrown') && e.id === a.id)).toBe(false);
+  expect(race.bombs.list).toHaveLength(0);
+  race.dispose();
+});
+
+test('a bomb needs a third of the boost, and goes off by itself in the end', () => {
+  const { race, a, b, seen, run } = pair('jeep');
+  b.vehicle.place(v3(b.vehicle.pos.x, b.vehicle.pos.y, b.vehicle.pos.z), 0, 0);
+  b.controls.throttle = 0;
+  a.fuel = BOMB.cost - 0.05;
+  a.controls.bomb = true;
+  run(0.2);
+  expect(race.bombs.list).toHaveLength(0);
+  a.fuel = BOMB.cost + 0.01;
+  a.controls.bomb = true;
+  run(1);
+  expect(race.bombs.list).toMatchObject([{ owner: 0, lies: true }]);
+  expect(a.fuel).toBeLessThan(0.05);
+  run(BOMB.fuse);
+  expect(race.bombs.list).toHaveLength(0);
+  expect(seen.filter((e) => e.type === 'blast')).toHaveLength(1);
+  race.dispose();
+});
+
+test('everybody hears about a bomb once, however many messages say it', () => {
+  const [here, there] = [pair('jeep'), pair('jeep')];
+  there.a.remote = true;
+  here.a.fuel = 1;
+  here.a.controls.bomb = true;
+  for (let i = 0; i < 40; i++) {
+    here.run(DT);
+    if (i % 4 === 0) there.race.follow(there.a, readMine(writeMine(here.a, 1, 1, 0))!.me, 0);
+    there.run(DT);
+  }
+  expect(there.seen.filter((e) => e.type === 'drop')).toHaveLength(1);
+  here.race.dispose();
+  there.race.dispose();
+});
+
+test('whoever uses the key of the bomb for something else keeps their controls', () => {
+  const { bomb: _, ...old } = { ...USUAL.keys, go: 'KeyE' };
+  const { keys } = bindingsFrom(JSON.stringify({ keys: old }));
+  expect(keys).toEqual({ ...old, bomb: 'KeyQ' });
+});

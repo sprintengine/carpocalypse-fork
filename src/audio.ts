@@ -244,6 +244,16 @@ export class Sound {
     if (force > 7) this.shot('knock', near * 0.3, 0.7);
   }
 
+  private lastBlast = 0;
+  /** A bomb goes off: a crash and a thump that both play slowly, so that they are deep. */
+  blast(near: number): void {
+    const now = performance.now();
+    if (near < 0.03 || now - this.lastBlast < 150) return;
+    this.lastBlast = now;
+    this.shot('crash', near, 0.55);
+    this.shot('thump', near, 0.4);
+  }
+
   fence(near: number): void {
     this.shot('fence', near * 0.7);
   }

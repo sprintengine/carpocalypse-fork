@@ -1,4 +1,5 @@
 import { RACERS, type Moving, type Race, type Racer } from '../sim/race';
+import { TOLD } from '../sim/bombs';
 import type { Gear } from '../sim/gear';
 import type { MapId } from '../sim/maps';
 import type { Award } from '../sim/style';
@@ -66,7 +67,7 @@ function putMoving(v: DataView, o: number, r: Racer): void {
   v.setInt8(o + 26, clip(c.steer, 127, 127));
   v.setUint8(o + 27, clip(c.throttle, 255, 255));
   v.setUint8(o + 28, clip(c.brake, 255, 255));
-  v.setUint8(o + 29, (c.handbrake ? 1 : 0) | (r.ragdoll ? 2 : 0) | (r.vehicle.lit ? 4 : 0) | (r.vehicle.lost << 3));
+  v.setUint8(o + 29, (c.handbrake ? 1 : 0) | (r.ragdoll ? 2 : 0) | (r.vehicle.lit ? 4 : 0) | (r.vehicle.lost << 3) | (r.dropped < TOLD ? 128 : 0));
 }
 
 function getMoving(v: DataView, o: number): Moving {
@@ -83,6 +84,7 @@ function getMoving(v: DataView, o: number): Moving {
     controls: { steer: v.getInt8(o + 26) / 127, throttle: v.getUint8(o + 27) / 255, brake: v.getUint8(o + 28) / 255, handbrake: !!(f & 1), boost: !!(f & 4) },
     thrown: !!(f & 2),
     lost: (f >> 3) & 15,
+    bomb: !!(f & 128),
   };
 }
 

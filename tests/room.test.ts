@@ -1,6 +1,6 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { Room } from '../src/net/room';
-import { address, clean, readMine, readNews, writeMine, writeNews, type News, type Tell } from '../src/net/wire';
+import { address, clean, readMine, readNews, writeMine, writeNews, type Ask, type News, type Tell } from '../src/net/wire';
 import { DT, initPhysics, Race } from '../src/sim/race';
 import { trackOf } from '../src/sim/maps';
 import type { Track } from '../src/sim/track';

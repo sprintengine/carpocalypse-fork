@@ -549,6 +549,15 @@ function handle(e: RaceEvent): void {
       wow(e.way);
       stunts++;
     }
+  } else if (e.type === 'drop') {
+    sound.land(7, heard(e) * 0.5);
+    if (me) $('#bomb').classList.add('known');
+  } else if (e.type === 'blast') {
+    fx.burst(e.at, phone ? 18 : 40, 11, 9, { kind: 'glow', colour: '#ff9a2e', size: 1.3, life: 0.5, alpha: 1, gravity: 4, grow: 1 });
+    fx.burst(e.at, 14, 5, 6, { kind: 'glow', colour: '#fff3c4', size: 1.8, life: 0.25, alpha: 1, grow: 1.5 });
+    fx.burst(e.at, 16, 5, 5, { colour: '#3a3230', size: 2.4, life: 1.8, alpha: 0.65, grow: 2.2 });
+    sound.blast(heard(e));
+    if (!director) shake = Math.max(shake, 0.8 * Math.max(0, 1 - camera.position.distanceTo(e.at as THREE.Vector3) / 40));
   } else if (e.type === 'thrown') {
     sound.yell(heard(e));
     fallen.add(e.id);
@@ -565,7 +574,7 @@ function handle(e: RaceEvent): void {
   }
 }
 
-const PRAISE: Record<Way, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash' };
+const PRAISE: Record<Way, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom' };
 /** Says what the boost was for. */
 function wow(way: Way): void {
   const e = $('#wow');
@@ -767,6 +776,7 @@ function hud(): void {
   set('#lap', !track.round ? `${(left / 1000).toFixed(1)} km` : `${Math.min(r.laps, Math.max(1, Math.floor(me.progress / track.length) + 1))}/${r.laps}`);
   set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6 * PACE)}<small> km/h</small>`);
   document.body.style.setProperty('--fuel', me.fuel.toFixed(3));
+  document.body.classList.toggle('armed', r.bombs.ready(me));
   const { lit } = me.vehicle;
   $('#fuel').classList.toggle('lit', lit);
   // Once they have used it, they know the button.
@@ -801,7 +811,7 @@ function results(): void {
 
 const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 const DID: Record<Feat, (n: number) => string> = {
-  air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`,
+  air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`, bomb: (n) => `bombed people ${times(n)}`,
   lava: (n) => `fell into the lava ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
 };
 function praise(): void {
