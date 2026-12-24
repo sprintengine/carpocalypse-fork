@@ -1,3 +1,4 @@
+import { DOWN, TOP_Z } from '../sim/maps/snowpark';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CLIFF_SIDES, cliffLayers, layerPoint, underCliff, type Cliff } from '../sim/cliffs';
@@ -178,7 +179,7 @@ export function rockMaterial(size = 1, local = false, kind: Stone = 'sand'): THR
       .replace('#include <color_fragment>', `#include <color_fragment>\nfloat hgt; vec3 bend; vec3 wn = normalize(vN); vec3 stone = ${kind === 'basalt' ? 'basalt(vW, wn, length(vViewPosition), hgt, bend)' : 'rockFace(rockColour(vW, wn, hgt), vW, wn, length(vViewPosition), bend)'};${kind === 'snow' ? /* glsl */ `
         // Grey stone, with snow on top for as long as the ground is white.
         stone = mix(vec3(0.26,0.24,0.25), vec3(0.70,0.64,0.60), smoothstep(0.2, 0.7, dot(stone, vec3(0.4, 0.4, 0.2))));
-        stone = mix(stone, vec3(0.80,0.86,0.94), smoothstep(0.45, 0.7, wn.y + (fb(vW.xz * 1.3) - 0.5) * 0.4) * (1.0 - smoothstep(900.0, 1700.0, vW.z)));` : ''}
+        stone = mix(stone, vec3(0.80,0.86,0.94), smoothstep(0.45, 0.7, wn.y + (fb(vW.xz * 1.3) - 0.5) * 0.4) * (1.0 - smoothstep(${(TOP_Z + 0.67 / DOWN).toFixed(1)}, ${(TOP_Z + 0.83 / DOWN).toFixed(1)}, vW.z)));` : ''}
         diffuseColor.rgb *= pow(max(stone, 0.0), vec3(1.45));`)
       .replace('#include <normal_fragment_maps>', 'normal = dent(-vViewPosition, normal, hgt, 0.9);\nnormal = normalize(normal + (viewMatrix * vec4(bend, 0.0)).xyz * 0.9);');
     // Black rock only stands around lava, which lights its sides.
