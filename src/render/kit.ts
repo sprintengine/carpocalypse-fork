@@ -5,8 +5,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 /** `iron` is rough, rusty armour. `metal` is clean and bright. */
 export type Finish = 'paint' | 'metal' | 'iron' | 'glass' | 'matte' | 'glow';
 type Batch = 'paint' | 'matte' | 'glow';
-/** Metal and glass are drawn together with the paint, and a number on every corner says which is which. */
-const SHINE: Partial<Record<Finish, number>> = { iron: 0.7, metal: 1, glass: 2 };
+/** Metal and glass are drawn together with the paint, and so is everything matte on a vehicle. That saves draw calls, and a number on every corner says which is which. */
+const SHINE: Partial<Record<Finish, number>> = { matte: -1, iron: 0.7, metal: 1, glass: 2 };
 
 export const FINISH: Record<Batch, THREE.Material> = {
   paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.08 }),
@@ -54,7 +54,7 @@ export class Kit {
     const arr = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) c.toArray(arr, i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    const batch: Batch = finish === 'metal' || finish === 'iron' || finish === 'glass' ? 'paint' : finish;
+    const batch: Batch = finish === 'glow' || (finish === 'matte' && !this.splits) ? finish : 'paint';
     if (batch === 'paint') {
       g.setAttribute('aShine', new THREE.BufferAttribute(new Float32Array(n).fill(SHINE[finish] ?? 0), 1));
       g.setAttribute('aEdge', new THREE.BufferAttribute(edges ?? new Uint8Array(n * 4).fill(255), 4, true));
@@ -72,7 +72,7 @@ export class Kit {
   }
 
   /** A box with sharp edges, where the paint has worn off and rivets show. */
-  plate(size: XYZ, at: XYZ, colour: THREE.ColorRepresentation, finish: Finish = 'paint', rot: XYZ = [0, 0, 0]): this {
+  plate(size: XYZ, at: XYZ, colour: THREE.ColorRepresentation, finish: Finish = 'paint', rot: XYZ = [0, 0, 0], on?: THREE.Matrix4): this {
     const g = new THREE.BoxGeometry(...size).toNonIndexed();
     const { uv } = g.attributes;
     const [w, h, d] = size;
@@ -82,7 +82,7 @@ export class Kit {
       const [a, b] = faces[Math.floor(i / 6)];
       edges.set(bytes(uv.getX(i) * a, (1 - uv.getX(i)) * a, uv.getY(i) * b, (1 - uv.getY(i)) * b), i * 4);
     }
-    return this.add(g, colour, finish, mat(at, rot), edges);
+    return this.add(g, colour, finish, on ? on.clone().multiply(mat(at, rot)) : mat(at, rot), edges);
   }
 
   /** A flat sheet between four corners. They go anticlockwise when you look at its front. `joined` is for the sides d-a and b-c. */

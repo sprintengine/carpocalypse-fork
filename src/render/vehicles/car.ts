@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { Kit, mat, type XYZ } from '../kit';
-import type { Livery } from './livery';
-import { coilover, DARK, IRON, PIPE, roundTail, seatedDriver, seats } from './parts';
+import { markOf, type Livery } from './livery';
+import { BODY, chain, coilover, DARK, hazard, holed, IRON, onSide, PIPE, roundTail, seatedDriver, seats, skull, spike } from './parts';
 
 /** A wedge-shaped muscle car that sits high above four fat tyres, with its axles on show. */
 export function car(look: Livery): Kit {
   const k = new Kit(true);
-  const { paint, trim } = look;
+  const mark = markOf(look);
 
   // The sides and the flat tops, from the tail to the nose. The bottom edge jumps up over each wheel.
   const sides: XYZ[][] = [
@@ -17,90 +17,115 @@ export function car(look: Livery): Kit {
     [[0.93, -0.06, -0.72], [0.97, 0.42, -0.66], [0.84, 0.8, -0.6]],
     [[0.9, -0.08, 0.1], [0.93, 0.36, 0.1], [0.82, 0.74, 0.1]],
     [[0.9, -0.06, 0.88], [0.94, 0.34, 0.84], [0.82, 0.7, 0.8]],
-    [[1.02, 0.36, 1.2], [1.08, 0.47, 1.18], [0.82, 0.68, 1.15]],
-    [[1.06, 0.4, 1.55], [1.1, 0.48, 1.55], [0.8, 0.62, 1.55]],
-    [[0.98, 0.28, 1.92], [1.02, 0.38, 1.95], [0.78, 0.52, 1.92]],
-    [[0.74, 0.06, 2.12], [0.8, 0.24, 2.22], [0.7, 0.38, 2.16]],
+    [[1.06, 0.38, 1.2], [1.12, 0.52, 1.18], [0.84, 0.7, 1.15]],
+    [[1.08, 0.42, 1.55], [1.13, 0.54, 1.55], [0.84, 0.69, 1.55]],
+    [[1.0, 0.26, 1.96], [1.05, 0.46, 1.96], [0.82, 0.65, 1.94]],
+    [[0.88, 0.16, 2.08], [0.94, 0.38, 2.12], [0.8, 0.58, 2.1]],
   ];
-  // Bare armour below, and paint only above the crease.
-  k.hull(sides, [IRON, null], [2, 4, 6, 8], 'iron');
-  k.hull(sides, [null, paint], [4, 6]);
+  k.hull(sides, [IRON, BODY], [2, 4, 6, 8], 'iron');
   const top = (r: XYZ[], bulge: number): XYZ[] => {
     const [x, y, z] = r[2];
-    return [[x, y, z], [0.27, y + bulge, z], [0.21, y + bulge, z], [0, y + bulge, z]];
+    return [[x, y, z], [0.36, y + bulge, z], [0.32, y + bulge, z], [0.27, y + bulge, z], [0, y + bulge, z]];
   };
-  k.hull([0, 1, 2, 3].map((i) => top(sides[i], 0.02)), [paint, DARK, trim]);
-  k.hull([6, 7, 8, 9, 10].map((i) => top(sides[i], 0.04)), [paint, DARK, trim]);
+  // One broad stripe from nose to tail, with a thin one on each side.
+  const deck = (rows: XYZ[][], first: string[]): void => {
+    k.hull(rows, [...first, null, DARK, null], [], 'iron');
+    k.hull(rows, [...first.map(() => null), mark, null, mark]);
+  };
+  deck([0, 1, 2, 3].map((i) => top(sides[i], 0.02)), [BODY]);
+  deck([6, 7, 8, 9, 10].map((i) => top(sides[i], 0.05)), [BODY]);
 
   // The cabin: a riveted roof on slim posts, open at the sides.
   const roof: XYZ[][] = [
-    [[0.6, 1.24, -0.62], [0.52, 1.3, -0.6], [0.27, 1.32, -0.6], [0.21, 1.32, -0.6], [0, 1.32, -0.6]],
-    [[0.62, 1.26, -0.1], [0.54, 1.33, -0.1], [0.27, 1.35, -0.1], [0.21, 1.35, -0.1], [0, 1.35, -0.1]],
-    [[0.58, 1.2, 0.22], [0.5, 1.26, 0.24], [0.27, 1.28, 0.25], [0.21, 1.28, 0.25], [0, 1.28, 0.25]],
+    [[0.6, 1.24, -0.62], [0.52, 1.3, -0.6], [0.36, 1.32, -0.6], [0.32, 1.32, -0.6], [0.27, 1.32, -0.6], [0, 1.32, -0.6]],
+    [[0.62, 1.26, -0.1], [0.54, 1.33, -0.1], [0.36, 1.35, -0.1], [0.32, 1.35, -0.1], [0.27, 1.35, -0.1], [0, 1.35, -0.1]],
+    [[0.58, 1.2, 0.22], [0.5, 1.26, 0.24], [0.36, 1.28, 0.25], [0.32, 1.28, 0.25], [0.27, 1.28, 0.25], [0, 1.28, 0.25]],
   ];
-  k.hull(roof, [paint, paint, DARK, trim]);
+  deck(roof, [BODY, BODY]);
   // Broad posts at the back, which run down into the tail like the fins of an old coupe.
-  k.hull([[[0.84, 0.83, -1.3], [0.72, 0.85, -1.32]], [[0.62, 1.24, -0.62], [0.5, 1.3, -0.62]]], [paint]);
-  k.hull([[[0.85, 0.83, -1.3], [0.62, 1.24, -0.62]], [[0.84, 0.8, -0.6], [0.63, 1.25, -0.46]]], [paint]);
+  k.hull([[[0.86, 0.84, -1.66], [0.72, 0.86, -1.66]], [[0.62, 1.24, -0.62], [0.5, 1.31, -0.62]]], [BODY], [], 'iron');
+  k.hull([[[0.87, 0.84, -1.66], [0.63, 1.24, -0.64]], [[0.85, 0.8, -0.72], [0.635, 1.25, -0.52]]], [BODY], [], 'iron');
   for (const x of [-1, 1]) {
     k.tube([[x * 0.8, 0.69, 0.82], [x * 0.57, 1.23, 0.23]], 0.045, IRON, 'iron');
     k.tube([[x * 0.84, 0.76, -0.4], [x * 0.61, 1.26, -0.34]], 0.035, IRON, 'iron');
-    k.tube([[x * 0.5, 1.24, 0.2], [x * 0.5, 1.4, 0.1], [x * 0.5, 1.4, -0.5], [x * 0.5, 1.28, -0.6]], 0.025, DARK, 'iron', 0.05);
+    // Lifting eyes on the roof.
+    for (const z of [0.1, -0.52]) {
+      k.box([0.1, 0.05, 0.14], [x * 0.46, 1.33, z], '#5f5852', 'iron', [0, 0, 0], 0);
+      k.add(new THREE.TorusGeometry(0.045, 0.014, 5, 8), '#8b8580', 'metal', mat([x * 0.46, 1.38, z], [0, Math.PI / 2, 0]));
+    }
     // The cross in the back window.
     k.tube([[x * 0.6, 0.86, -1.18], [x * -0.48, 1.24, -0.68]], 0.03, PIPE, 'iron');
     k.tube([[x * 0.64, 0.86, -1.2], [x * 0.52, 1.26, -0.66]], 0.035, PIPE, 'iron');
     // Mirrors.
     k.tube([[x * 0.82, 0.74, 0.56], [x * 0.98, 0.84, 0.56]], 0.018, DARK);
     k.plate([0.17, 0.12, 0.1], [x * 1.02, 0.88, 0.55], DARK, 'iron', [0, x * 0.2, 0]);
-    // Slats over the engine, and a dark scoop behind each door.
-    for (let i = 0; i < 5; i++) k.box([0.34, 0.02, 0.05], [x * 0.52, 0.87 - i * 0.008, -1.34 - i * 0.075], '#0d0d0e', 'matte', [0.5, 0, 0], 0);
-    k.plate([0.03, 0.16, 0.34], [x * 0.965, 0.6, -0.62], '#0d0d0e', 'iron', [0, 0, x * 0.35]);
-    // An extra sheet of armour, bolted over the door.
-    k.plate([0.04, 0.3, 0.8], [x * 0.945, 0.15, 0.1], '#6b625b', 'iron', [0, x * -0.02, x * -0.06]);
-    k.plate([0.045, 0.12, 0.9], [x * 0.915, 0.55, 0.1], trim, 'paint', [0, x * -0.02, x * 0.28]);
-    // Side pipes that end in front of the back wheels.
-    k.tube([[x * 0.82, -0.02, 0.86], [x * 1.0, -0.1, 0.7], [x * 1.02, -0.1, -0.4], [x * 1.1, -0.04, -0.62]], 0.055, '#6b5f55', 'iron', 0.1);
-    k.cyl(0.035, 0.02, [x * 1.1, -0.036, -0.63], '#050505', 'matte', [Math.PI / 2, 0, 0], 10);
+    // Slats over the engine, and in the front wings.
+    for (let i = 0; i < 5; i++) k.box([0.28, 0.02, 0.05], [x * 0.55, 0.885 - i * 0.012, -1.42 - i * 0.075], '#0d0d0e', 'matte', [0.5, 0, 0], 0);
+    k.plate([0.03, 0.2, 0.34], [x * 0.945, 0.54, 0.76], '#5f5852', 'iron', [0, 0, x * 0.3]);
+    for (let i = 0; i < 4; i++) k.box([0.03, 0.15, 0.04], [x * 0.962, 0.54, 0.65 + i * 0.075], '#080808', 'matte', [0.35, 0, x * 0.3], 0);
+    hazard(k, onSide(x, [0.94, 0.17, 0.06], -0.06), 0.98, 0.44, mark, 4, -x);
+    k.box([0.03, 0.035, 0.15], [x * 0.925, 0.56, -0.32], '#8b8580', 'metal', [0, 0, x * 0.28], 0);
+    // Fat side pipes with holes in their shields, and two square ends each.
+    k.tube([[x * 0.8, 0.0, 0.98], [x * 0.98, -0.12, 0.82], [x * 1.0, -0.13, 0.5]], 0.065, '#7a6f66', 'iron', 0.08);
+    holed(k, [x * 1.0, -0.13, 0.16], 0.085, 0.72, [Math.PI / 2, 0, 0], 3);
+    for (const dy of [-0.045, 0.055]) {
+      k.box([0.13, 0.085, 0.42], [x * 1.0, -0.13 + dy, -0.36], '#7a6f66', 'iron', [0, 0, 0], 0);
+      k.box([0.1, 0.06, 0.01], [x * 1.0, -0.13 + dy, -0.573], '#050505', 'matte', [0, 0, 0], 0);
+    }
+    chain(k, [x * 0.66, 1.22, -0.64], [x * 1.0, 0.76, -1.24], 0.1);
+    chain(k, [x * 1.0, 0.76, -1.24], [x * 0.98, 0.72, -1.72], 0.12);
   }
-  k.tube([[-0.66, 0.87, -1.24], [0.66, 0.87, -1.24]], 0.035, PIPE, 'iron');
+  k.tube([[-0.68, 0.88, -1.3], [0.68, 0.88, -1.3]], 0.035, PIPE, 'iron');
   // Wire mesh behind the cross.
   for (let i = -5; i <= 5; i++) k.box([0.008, 0.46, 0.008], [i * 0.095, 1.03, -0.88], '#141414', 'matte', [0.95, 0, 0], 0);
   for (let i = 0; i < 4; i++) k.box([1.08 - i * 0.05, 0.008, 0.008], [0, 0.92 + i * 0.09, -1.03 + i * 0.12], '#141414', 'matte', [0, 0, 0], 0);
 
   // The tail: a dark panel with four round lights, below the edge of the deck.
   const tail: XYZ[] = [[-0.86, 0.76, -1.86], [0.86, 0.76, -1.86], [0.98, 0.48, -1.96], [-0.98, 0.48, -1.96], [-0.84, 0.24, -1.92], [0.84, 0.24, -1.92]];
-  k.sheet(tail[0], tail[1], tail[2], tail[3], paint);
+  k.sheet(tail[0], tail[1], tail[2], tail[3], BODY, 'iron');
   k.sheet(tail[3], tail[2], tail[5], tail[4], IRON, 'iron');
-  k.plate([0.42, 0.26, 0.03], [0, 0.62, -1.925], trim, 'paint', [0.34, 0, 0]);
+  k.plate([0.54, 0.28, 0.03], [0, 0.62, -1.925], mark, 'paint', [0.34, 0, 0]);
+  for (const x of [-0.34, 0.34]) k.plate([0.04, 0.28, 0.03], [x, 0.62, -1.925], mark, 'paint', [0.34, 0, 0]);
   for (const x of [-1, 1]) {
-    k.plate([0.52, 0.25, 0.07], [x * 0.58, 0.61, -1.93], '#131212', 'iron', [0.3, 0, 0]);
-    for (const dx of [0.45, 0.7]) roundTail(k, x * dx, 0.6, -1.985, 0.085);
+    k.plate([0.48, 0.25, 0.07], [x * 0.62, 0.61, -1.93], '#131212', 'iron', [0.3, 0, 0]);
+    for (const dx of [0.5, 0.74]) roundTail(k, x * dx, 0.6, -1.985, 0.085);
     // Drilled brackets that hold the bumper.
     k.plate([0.2, 0.26, 0.05], [x * 0.3, 0.24, -2.02], IRON, 'iron');
     for (const dx of [-0.05, 0.05]) for (const dy of [-0.07, 0, 0.07]) k.cyl(0.018, 0.01, [x * 0.3 + dx, 0.24 + dy, -2.048], '#050505', 'matte', [Math.PI / 2, 0, 0], 8);
   }
   k.tube([[-0.98, 0.42, -1.86], [-0.9, 0.34, -2.06], [-0.36, 0.34, -2.08], [-0.3, 0.41, -2.08], [0.3, 0.41, -2.08], [0.36, 0.34, -2.08], [0.9, 0.34, -2.06], [0.98, 0.42, -1.86]], 0.042, '#6d625a', 'iron', 0.05);
 
-  // The nose: a slotted grille, lamps behind bars, and a ram.
-  k.sheet([0.7, 0.38, 2.16], [-0.7, 0.38, 2.16], [-0.8, 0.24, 2.22], [0.8, 0.24, 2.22], '#131212', 'iron');
-  k.sheet([0.8, 0.24, 2.22], [-0.8, 0.24, 2.22], [-0.74, 0.06, 2.12], [0.74, 0.06, 2.12], IRON, 'iron');
+  // The nose: a wide grille between four round lamps, with a guard round each pair.
+  k.sheet([0.8, 0.58, 2.1], [-0.8, 0.58, 2.1], [-0.94, 0.38, 2.12], [0.94, 0.38, 2.12], '#1a1919', 'iron');
+  k.sheet([0.94, 0.38, 2.12], [-0.94, 0.38, 2.12], [-0.88, 0.16, 2.08], [0.88, 0.16, 2.08], '#1a1919', 'iron');
+  k.plate([1.66, 0.07, 0.12], [0, 0.6, 2.1], BODY, 'iron');
+  k.plate([0.54, 0.072, 0.122], [0, 0.6, 2.1], mark, 'paint');
+  k.plate([1.74, 0.09, 0.12], [0, 0.2, 2.1], BODY, 'iron');
+  for (let i = 0; i < 6; i++) k.box([0.74, 0.02, 0.05], [0, 0.28 + i * 0.055, 2.13], '#6d655e', 'metal', [0, 0, 0], 0);
   for (const x of [-1, 1]) {
-    for (const dx of [0.44, 0.64]) {
-      k.cyl(0.075, 0.05, [x * dx, 0.31, 2.2], '#fff0c0', 'glow', [Math.PI / 2, 0, 0], 14);
-      k.add(new THREE.TorusGeometry(0.082, 0.014, 5, 16), IRON, 'iron', mat([x * dx, 0.31, 2.225]));
+    for (const dx of [0.5, 0.72]) {
+      k.cyl(0.09, 0.05, [x * dx, 0.4, 2.13], '#ffe2a0', 'glow', [Math.PI / 2, 0, 0], 16);
+      k.add(new THREE.TorusGeometry(0.1, 0.018, 5, 16), '#5f5852', 'iron', mat([x * dx, 0.4, 2.15]));
     }
-    k.tube([[x * 0.5, 0.02, 1.95], [x * 0.52, 0.06, 2.34], [x * 0.5, 0.4, 2.3], [x * 0.4, 0.5, 2.08]], 0.035, PIPE, 'iron', 0.07);
-    k.sheet(...(x > 0 ? [[0, 0.2, 2.5], [0, -0.12, 2.42], [0.92, -0.06, 2.18], [0.92, 0.12, 2.24]] : [[0, -0.12, 2.42], [0, 0.2, 2.5], [-0.92, 0.12, 2.24], [-0.92, -0.06, 2.18]]) as [XYZ, XYZ, XYZ, XYZ], IRON, 'iron', true);
+    k.tube([[x * 0.39, 0.56, 2.14], [x * 0.39, 0.42, 2.22], [x * 0.39, 0.22, 2.14]], 0.022, PIPE, 'iron', 0.05);
+    for (const y of [0.35, 0.45]) k.tube([[x * 0.39, y, 2.2], [x * 0.84, y, 2.2], [x * 0.92, y, 2.08]], 0.014, PIPE, 'iron', 0.04);
+    // The ram, with a skull in the middle and two long spikes on each side.
+    const ram: [XYZ, XYZ, XYZ, XYZ] = [[0, 0.14, 2.4], [0, -0.3, 2.46], [x * 0.86, -0.22, 2.12], [x * 0.96, 0.08, 2.12]];
+    if (x > 0) k.sheet(...ram, IRON, 'iron', true);
+    else k.sheet(ram[1], ram[0], ram[3], ram[2], IRON, 'iron', true);
+    k.sheet(...(x > 0 ? [[0, 0.14, 2.4], [0.96, 0.08, 2.12], [0.9, 0.14, 1.96], [0, 0.2, 2.1]] : [[-0.96, 0.08, 2.12], [0, 0.14, 2.4], [0, 0.2, 2.1], [-0.9, 0.14, 1.96]]) as [XYZ, XYZ, XYZ, XYZ], '#5f5852', 'iron', true);
+    for (const [dx, y, z] of [[0.36, -0.1, 2.31], [0.6, -0.06, 2.22]]) spike(k, [x * dx, y, z], 0.3, [Math.PI / 2 - 0.1, 0, x * -0.2]);
   }
-  for (let i = -3; i <= 3; i++) k.box([0.03, 0.12, 0.03], [i * 0.085, 0.31, 2.21], '#6d625a', 'metal', [-0.4, 0, 0], 0);
+  skull(k, [0, -0.04, 2.42], 0.4);
 
-  // The blower that sticks out of the bonnet.
-  k.plate([0.5, 0.16, 0.56], [0, 0.76, 1.24], IRON, 'iron', [0.08, 0, 0]);
-  k.box([0.34, 0.2, 0.44], [0, 0.92, 1.22], '#8d8a86', 'metal', [0.08, 0, 0], 0.04);
-  for (let i = 0; i < 5; i++) k.box([0.38, 0.018, 0.4], [0, 0.86 + i * 0.035, 1.22], '#6f6c69', 'metal', [0.08, 0, 0], 0);
-  k.plate([0.4, 0.13, 0.3], [0, 1.07, 1.2], paint, 'paint', [0.08, 0, 0]);
-  k.plate([0.34, 0.085, 0.02], [0, 1.06, 1.355], '#0a0a0a', 'iron', [0.08, 0, 0]);
-  k.cyl(0.075, 0.05, [0, 0.8, 1.55], '#9a9692', 'metal', [Math.PI / 2, 0, 0], 14);
+  // Three trumpets under a scoop on the bonnet.
+  k.plate([0.5, 0.06, 0.5], [0, 0.78, 1.2], '#2a2827', 'iron', [0.03, 0, 0]);
+  k.box([0.46, 0.12, 0.4], [0, 0.86, 1.18], '#6d655e', 'iron', [0.03, 0, 0], 0.03);
+  k.plate([0.6, 0.05, 0.52], [0, 0.945, 1.2], BODY, 'iron', [0.03, 0, 0]);
+  for (const x of [-0.15, 0, 0.15]) {
+    k.add(new THREE.TorusGeometry(0.056, 0.016, 5, 12), '#8b8580', 'metal', mat([x, 0.865, 1.41]));
+    k.cyl(0.05, 0.03, [x, 0.865, 1.395], '#050505', 'matte', [Math.PI / 2, 0, 0], 10);
+  }
 
   // Floor, inner walls and dashboard.
   k.box([1.5, 0.08, 1.7], [0, -0.06, 0.05], '#252322', 'matte', [0, 0, 0], 0);
