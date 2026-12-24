@@ -178,9 +178,22 @@ menu.onKind = (kind) => {
 };
 menu.onMap = (id) => {
   localStorage.setItem('map', id);
-  if (link) link.pickMap(id);
-  else useMap(id);
+  // Building a map keeps the page busy for a while, so first show that something is happening.
+  menu.mark(id);
+  document.body.classList.toggle('busy', id !== stage.id);
+  if (link) return link.pickMap(id);
+  requestAnimationFrame(() => setTimeout(() => {
+    // They may have picked another one already.
+    if (link || menu.marked !== id) return;
+    if (current === 'menu') useMap(id);
+    settled();
+  }));
 };
+/** The map that people see is the one that is lit up again. */
+function settled(): void {
+  menu.mark(stage.id);
+  document.body.classList.remove('busy');
+}
 menu.setMap(stage.id, stage.track);
 menu.settle((at) => stage.arrive(at));
 /** Changes the map. Whatever race is on the old one ends. */
@@ -206,6 +219,7 @@ let director: Director | null = null;
 function home(): void {
   link?.leave();
   link = null;
+  settled();
   mine = 0;
   say('');
   menu.setLobby(null);
@@ -251,6 +265,7 @@ function meet(code?: string): void {
       mode('menu');
     }
     if (current === 'menu') useMap(l.map);
+    settled();
     // In a race this number belongs to the grid, which does not change when somebody leaves.
     if (current === 'menu') mine = l.you;
     const fresh = !menu.lobby;
