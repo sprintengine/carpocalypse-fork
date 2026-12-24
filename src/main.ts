@@ -91,6 +91,7 @@ addEventListener('resize', resize);
 resize();
 
 const sound = new Sound();
+let settings: Settings | null = null;
 $('#mute').addEventListener('click', () => {
   sound.mute(!sound.muted);
   $('#mute').classList.toggle('off', sound.muted);
@@ -275,6 +276,7 @@ function home(): void {
   say('');
   menu.setLobby(null);
   history.replaceState(null, '', location.pathname);
+  if (settings?.late) location.reload();
   if (!director) {
     clear();
     // A phone gets fewer vehicles, which saves its battery.
@@ -961,8 +963,10 @@ function frame(now: number): void {
   keepAwake((input.pad.on || (phone && !!link)) && !document.hidden);
   sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id], link && raceSeed);
   const landing = current === 'menu' && menu.screen === 'home';
-  if (landing && still && drawn) return;
-  drawn = landing;
+  // A race alone waits while the settings are open, and its picture stands still behind them.
+  const waits = current === 'race' && !link && !!settings?.open;
+  if (((landing && still) || waits) && drawn) return;
+  drawn = landing || waits;
   clockT += dt;
 
   menu.group.visible = current === 'menu' && menu.screen !== 'home';
@@ -988,7 +992,7 @@ function frame(now: number): void {
   } else if (race && actors) {
     // The race waits while a phone is upright, unless there are friends in it.
     const upright = phone && innerWidth < innerHeight;
-    if (!upright || link) acc += dt;
+    if (!(upright || waits) || link) acc += dt;
     const me = race.racers[mine];
     input.read(dt, me.controls);
     if (autopilot) me.bot = true;
@@ -1008,11 +1012,11 @@ function frame(now: number): void {
     race.events = [];
     hud();
     const v = me.vehicle;
-    sound.drive(current !== 'race' || me.ragdoll || upright ? null : {
+    sound.drive(current !== 'race' || me.ragdoll || upright || waits ? null : {
       kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : me.controls.throttle, brake: me.controls.brake,
       sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);
-    sound.lava(current === 'race' && !upright ? lavaNear(dt) : 0);
+    sound.lava(current === 'race' && !upright && !waits ? lavaNear(dt) : 0);
     if (me.finishedAt !== null) {
       finishAt ||= race.time;
       if (race.time - finishAt > 4) {
@@ -1086,4 +1090,4 @@ home();
 requestAnimationFrame(frame);
 if (invited) meet(invited);
 sound.preload();
-new Settings(autoFor(phone));
+settings = new Settings(autoFor(phone), input, sound);

@@ -85,8 +85,13 @@
     <button id="gear" aria-label="Settings"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14h20M38 14h4M6 34h4M22 34h20" /><circle cx="32" cy="14" r="5.5" /><circle cx="16" cy="34" r="5.5" /></svg></button>
     <section id="settings" role="dialog" aria-label="Settings">
       <div>
-        <h2>Graphics</h2>
-        <div class="levels"></div>
+        <button id="who" aria-haspopup="dialog"></button>
+        <label>Music <input data-part="music" type="range" /></label>
+        <label>Sounds <input data-part="sounds" type="range" /></label>
+        <div class="levels" role="group" aria-label="Graphics"><span>Graphics</span></div>
+        <p role="status"></p>
+        <div id="controls"></div>
+        <button id="usual">Default controls</button>
         <button id="close" class="go">Done</button>
       </div>
     </section>
