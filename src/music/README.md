@@ -6,10 +6,11 @@ Made with Suno by the owner of the game.
 | --- | --- | --- | --- |
 | dune-drifter | Slow desert rock, twangy baritone guitar, deep drums | 94 BPM | Landing page, garage, room, results |
 | dusty-recklessness | | 150 BPM | Races on the canyon map |
+| pressurized-frame | | 132 BPM | The same map |
 | glitch-avalanche | | 135 BPM | Races on the snow park map, which is still being built |
-| glitch-avalanche-2 | | 135 BPM | The same map |
-| frantic-descent | | Speeds up from about 100 to 105 BPM, or twice that | The same map |
-| frantic-descent-two | | Speeds up from about 140 to 154 BPM | The same map |
+| glitch-avalanche-2 | | 135 BPM | The snow park map |
+| frantic-descent | | Speeds up from about 98 to 105 BPM, or twice that | The snow park map |
+| frantic-descent-two | | Speeds up from about 140 to 154 BPM | The snow park map |
 
 ## Adding a track
 

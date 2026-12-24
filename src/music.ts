@@ -6,6 +6,7 @@ const files = import.meta.glob<string>('./music/*.mp3', { eager: true, query: '?
 const TRACKS = {
   'dune-drifter': { from: 5.165, to: 117.8069 },
   'dusty-recklessness': { from: 13.425, to: 90.226 },
+  'pressurized-frame': { from: 0.3, to: 142.38 },
   'glitch-avalanche': { from: 14.437, to: 127.892 },
   'glitch-avalanche-2': { from: 14.441, to: 170.442 },
   // These two speed up all the way, so they go round only from the end to the start.
@@ -19,7 +20,7 @@ export type Track = keyof typeof TRACKS;
  * so does a race that outlasts one. `main.ts` passes the line of its map to `play`.
  */
 export const RACES = {
-  canyon: ['dusty-recklessness'],
+  canyon: ['dusty-recklessness', 'pressurized-frame'],
   /** For the snow park, which is still being built. */
   snow: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2', 'frantic-descent-two'],
 } satisfies Record<string, Track[]>;
