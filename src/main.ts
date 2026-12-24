@@ -536,6 +536,11 @@ function handle(e: RaceEvent): void {
   } else if (e.type === 'thrown') {
     sound.yell(heard(e));
     fallen.add(e.id);
+  } else if (e.type === 'wheel') {
+    const v = race!.racers[e.id].vehicle;
+    const at = add(v.pos, rotate(v.rot, v.wheels[e.wheel].local));
+    fx.burst(at, 10, 5, 4, { kind: 'glow', colour: '#ffcf5a', size: 0.16, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
+    fx.burst(at, 5, 2, 2, { colour: '#6b625c', size: 0.9, life: 0.9, alpha: 0.5 });
   } else if (e.type === 'fence') {
     scenery.hide(e.prop);
     const p = props[e.prop];
@@ -579,9 +584,18 @@ function trail(dt: number): void {
       fx.emit(from, v3(0, 2.6, 0), { colour: Math.random() < 0.6 ? '#2b2726' : '#57504c', size: 1.1, life: 1.8, alpha: 0.6, grow: 2.4 });
       if (Math.random() < 0.4) fx.emit(from, v3(0, 2, 0), { kind: 'glow', colour: '#ff8a1c', size: 0.4, life: 0.35, alpha: 1, grow: -0.6 });
     }
+    if (v.crewed && v.lost && speed > 3 && Math.random() < dt * 110 && camera.position.distanceToSquared(pos as THREE.Vector3) < (phone ? 45 : 80) ** 2) {
+      // The bare axle strikes sparks from the road.
+      const stump = v.wheels.find((w, i) => w.ground && v.lost & (1 << i));
+      if (stump) {
+        const at = add(pos, rotate(v.rot, v3(stump.local.x, stump.local.y - 0.25, stump.local.z)));
+        fx.emit(at, v3(-v.fwd.x * speed * 0.2, 2 + speed * 0.06, -v.fwd.z * speed * 0.2), { kind: 'glow', colour: Math.random() < 0.5 ? '#ffcf5a' : '#ff9a2e', size: 0.2, life: 0.5, alpha: 1, gravity: 12, spread: 2, grow: 0 });
+      }
+    }
     if (speed < 5 || !v.grounded || camera.position.distanceToSquared(pos as THREE.Vector3) > (phone ? 60 : 130) ** 2) continue;
-    const wheel = v.wheels[2 + Math.floor(Math.random() * 2)];
-    if (!wheel.ground) continue;
+    const which = 2 + Math.floor(Math.random() * 2);
+    const wheel = v.wheels[which];
+    if (!wheel.ground || v.lost & (1 << which)) continue;
     const p = add(pos, rotate(v.rot, v3(wheel.local.x, wheel.local.y - v.spec.wheelR * 0.8, wheel.local.z - 0.2)));
     const back = v3(-v.fwd.x * speed * 0.16, 0.9 + speed * 0.03, -v.fwd.z * speed * 0.16);
     const rate = (r.id === mine ? 60 : 34) * (0.35 + speed / 32 + v.sliding);
@@ -842,12 +856,13 @@ function moveCamera(dt: number): void {
   }
   if (me.finishedAt !== null) camYaw += dt * 0.7;
   const size = { jeep: 6.9, buggy: 6.7, truck: 9, bike: 5.4 }[v.kind] + (portrait ? 3 : 0);
-  const back = size + fast * 0.05;
+  // A driver in the air is small, so the camera goes nearer.
+  const back = flying ? 5 : size + fast * 0.05;
   if (stage.track.net && !flying && v.grounded) lean += (clamp(-v.fwd.y, 0, 0.5) - lean) * (1 - Math.exp(-3 * dt));
   if (!stage.track.net) lean = 0;
   const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3 + back * lean * 2.3, focus.z - Math.cos(camYaw) * back);
   // Stick to the vehicle along the ground, and follow it up and down more slowly, so that jumps feel high.
-  const k = flying ? 3.5 : 16;
+  const k = flying ? 7 : 16;
   const ahead = new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17 - 7 * lean, focus.z + Math.cos(camYaw) * 4);
   // After a respawn there is no path to follow.
   if (camWas.distanceToSquared(target) > 100) {

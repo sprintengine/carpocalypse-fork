@@ -36,7 +36,7 @@ export interface Award {
   n: number;
 }
 /** Fewer than this is nothing to talk about. */
-const WORTH: Feats = { air: 25, slide: 20, ram: 2, lava: 1, thrown: 2 };
+const WORTH: Feats = { air: 25, slide: 20, ram: 2, lava: 1, thrown: 5 };
 
 interface Doing {
   flight: { at: V3; since: number } | null;

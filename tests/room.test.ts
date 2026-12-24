@@ -50,13 +50,15 @@ test('a position survives the trip', () => {
   const race = new Race(track, ['jeep'], 4);
   for (let i = 0; i < 500; i++) race.step();
   const r = race.racers[7];
+  r.vehicle.lost = 0b0100;
   const got = readNews(address(writeNews(race), 3, 77, 12).buffer as ArrayBuffer);
   expect([got.spell, got.stamp, got.held, got.racers.length]).toEqual([3, 77, 12, 20]);
   const p = r.vehicle.pos;
   const q = got.racers[7].moving.pos;
   expect(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)).toBeLessThan(0.03);
   expect(got.racers[7].progress).toBeCloseTo(r.progress, 2);
-  expect(readMine(writeMine(r, 9, 5, 40))).toMatchObject({ spell: 9, stamp: 5, delay: 40, me: { thrown: !!r.ragdoll } });
+  expect(readMine(writeMine(r, 9, 5, 40))).toMatchObject({ spell: 9, stamp: 5, delay: 40, me: { thrown: !!r.ragdoll, lost: 0b0100, controls: { boost: r.vehicle.lit, handbrake: r.controls.handbrake } } });
+  expect(got.racers[7].moving.lost).toBe(0b0100);
   expect(readMine(new Uint8Array(5))).toBeNull();
   race.dispose();
 });

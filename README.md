@@ -6,7 +6,9 @@ out over a canyon circuit with big jumps, a river, mud, a forest and a cliff roa
 Race alone against bots, or press Race friends and share the code. Up to twenty people can race together, and bots fill
 the rest of the grid. Everybody can give themselves a name, which only their own device remembers. Bombs come next.
 
-A big crash throws the driver out of any vehicle and tears its wheels off, and so does lying on the roof. A wreck is back on the road after a few seconds.
+A hit on a wheel knocks that wheel off. You can drive on with three, slower and with a pull to that side, and the wheel is back
+after ten seconds. Losing a second wheel, a very big crash or lying on the roof makes a wreck: the driver flies out, all the wheels
+come off, and the vehicle is back on the road after a few seconds.
 
 Blue strips on the road give a short burst of speed. Two of them lead to a jump. You also earn a boost of your own by
 driving boldly: with long jumps, long slides, close passes and by ramming people. You choose when to use it, and a

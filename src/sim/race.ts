@@ -24,6 +24,8 @@ export type RaceEvent =
   | { type: 'splash'; id: number; at: V3; force: number }
   | { type: 'lava'; id: number; at: V3; force: number }
   | { type: 'thrown'; id: number }
+  /** A wheel has come off. */
+  | { type: 'wheel'; id: number; wheel: number }
   | { type: 'reset'; id: number }
   | { type: 'boost'; id: number }
   /** Somebody drove boldly, and got some boost for it. */
@@ -39,6 +41,8 @@ export interface Moving {
   controls: Controls;
   /** The driver is out of the vehicle, or off the bike. */
   thrown: boolean;
+  /** The wheels that are off, with one bit for each. */
+  lost: number;
 }
 
 export interface Racer {
@@ -239,8 +243,8 @@ export class Race {
       r.ragdoll.remove();
       r.ragdoll = null;
       r.vehicle.crewed = true;
-      r.vehicle.lost = 0;
     }
+    r.vehicle.lost = m.lost;
     Object.assign(r.controls, m.controls);
     // It has moved on since the message was sent.
     const pos = sub(add(m.pos, mul(m.vel, age)), body.translation());
