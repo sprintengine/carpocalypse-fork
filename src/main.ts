@@ -18,6 +18,7 @@ import { buildStage, type Stage } from './render/stage';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, type MapId } from './sim/maps';
 import { WATER_Y } from './sim/track';
+import { clamp } from './sim/noise';
 import { add, rotate, v3 } from './sim/vec';
 import type { VehicleKind } from './sim/vehicle';
 
@@ -274,6 +275,8 @@ const camWas = new THREE.Vector3();
 const lookWas = new THREE.Vector3();
 const look = new THREE.Vector3();
 const focus = new THREE.Vector3();
+/** How steeply the road goes down, on a map that goes down a mountain. The camera leans over with it. */
+let lean = 0;
 
 /** Phones that allow it are held sideways. The others show a message until they are turned. */
 function sideways(): void {
@@ -591,10 +594,12 @@ function moveCamera(dt: number): void {
   if (me.finishedAt !== null) camYaw += dt * 0.7;
   const size = { jeep: 6.9, buggy: 6.7, truck: 9, bike: 5.4 }[v.kind] + (portrait ? 3 : 0);
   const back = size + fast * 0.05;
-  const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3, focus.z - Math.cos(camYaw) * back);
+  if (stage.track.net && !flying && v.grounded) lean += (clamp(-v.fwd.y, 0, 0.5) - lean) * (1 - Math.exp(-3 * dt));
+  if (!stage.track.net) lean = 0;
+  const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3 + back * lean * 2.3, focus.z - Math.cos(camYaw) * back);
   // Stick to the vehicle along the ground, and follow it up and down more slowly, so that jumps feel high.
   const k = flying ? 3.5 : 16;
-  const ahead = new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17, focus.z + Math.cos(camYaw) * 4);
+  const ahead = new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17 - 7 * lean, focus.z + Math.cos(camYaw) * 4);
   // After a respawn there is no path to follow.
   if (camWas.distanceToSquared(target) > 100) {
     camWas.copy(target);

@@ -64,12 +64,15 @@ export function buildStage(id: MapId, phone: boolean): Stage {
     const sky = buildAlps();
     const tiles = buildTiles(track, shade, phone ? 150 : 260);
     const reach = phone ? 330 : 620;
+    const summit = track.main.samples[0].y;
     return {
       add: [sky, tiles.group, buildPiste(track)], sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
       tick: (_, camera) => {
         tiles.tick(camera.position);
         sky.position.copy(camera.position);
-        // Only what is near is drawn, because the map is five kilometres long.
+        // From the top people look down on the other mountains. From the bottom they look up at them.
+        sky.position.y -= 190 * Math.min(1, camera.position.y / summit);
+        // Only what is near is drawn, because the map is several kilometres long.
         for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(camera.position) < reach;
       },
     };

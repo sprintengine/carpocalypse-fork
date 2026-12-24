@@ -406,7 +406,7 @@ export class Track {
    * On a one-way map: the road that somebody is on. They stay on their own road, or go on to the one after it, until they
    * have clearly left it and are on another one.
    */
-  locateOn(x: number, y: number, z: number, s: number, route: Route, window = 60): { route: Route; p: Sample; dist: number } {
+  locateOn(x: number, y: number, z: number, s: number, route: Route, window = 60, picks?: number[]): { route: Route; p: Sample; dist: number } {
     const pick = (list: Route[]): { route: Route; p: Sample; dist: number } | null => {
       let best: { route: Route; p: Sample; dist: number } | null = null;
       for (const r of list) {
@@ -415,7 +415,9 @@ export class Track {
       }
       return best;
     };
-    const own = pick([route, ...(route.next ?? []), ...(route.prev ?? [])]);
+    // Roads lie on top of each other where they split. A bot goes on to the one that it picked, not to the first one in the list.
+    const chosen = picks && route.next?.[picks[route.end!]];
+    const own = pick([route, ...(chosen ? [chosen] : (route.next ?? [])), ...(route.prev ?? [])]);
     if (own && own.dist < own.p.half + 1) return own;
     const other = pick(this.routes.filter((r) => r !== route && s > r.s0 - window && s < r.s1 + window));
     if (!own) return other ?? { route, p: route.samples[0], dist: Infinity };

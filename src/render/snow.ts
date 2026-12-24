@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fbm, noise, rng } from '../sim/noise';
+import { DOWN, TOP_Z } from '../sim/maps/snowpark';
 import { landmarks } from '../sim/props';
 import type { Track } from '../sim/track';
 import { Kit } from './kit';
@@ -19,13 +20,13 @@ function groundMaterial(): THREE.MeshStandardMaterial {
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz;
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045);
-        float v = p.y + 2600.0;
+        float v = (p.y - ${TOP_Z.toFixed(2)}) * ${(DOWN * 5200).toFixed(5)};
         float steep = 1.0 - normalize(vN).y;
         // The snow breaks up into patches before it is gone.
-        float thaw = smoothstep(3300.0, 4500.0, v);
+        float thaw = smoothstep(3650.0, 4650.0, v);
         float snow = 1.0 - smoothstep(-0.12, 0.12, thaw * 1.3 - 0.15 - (big * 0.6 + n1 * 0.4) - 0.02);
-        snow = mix(snow, 1.0, 1.0 - smoothstep(3200.0, 3500.0, v));
-        float ice = smoothstep(1650.0, 2150.0, v) * (1.0 - smoothstep(3050.0, 3500.0, v));
+        snow = mix(snow, 1.0, 1.0 - smoothstep(3500.0, 3850.0, v));
+        float ice = smoothstep(2150.0, 2500.0, v) * (1.0 - smoothstep(3500.0, 3800.0, v));
         vec3 white = mix(vec3(0.66,0.76,0.88), vec3(0.84,0.88,0.93), n1 * 0.6 + big * 0.5);
         vec3 grass = mix(vec3(0.24,0.44,0.09), vec3(0.52,0.67,0.16), n2 * 0.5 + big * 0.5);
         vec3 earth = mix(vec3(0.40,0.27,0.17), vec3(0.55,0.40,0.26), n1);
@@ -53,7 +54,7 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         vec3 slush = mix(vec3(0.44,0.35,0.28), vec3(0.72,0.68,0.66), smoothstep(0.35, 0.7, n1 * 0.6 + n2 * 0.4));
         vec3 mud = mix(vec3(0.27,0.16,0.09), vec3(0.50,0.33,0.20), n2);
         vec3 wetRoad = mix(slush, mud, smoothstep(3900.0, 4500.0, v)) * (1.0 - ruts * 0.3);
-        float melt = smoothstep(3250.0, 3850.0, v + (n1 - 0.5) * 500.0);
+        float melt = smoothstep(3500.0, 3950.0, v + (n1 - 0.5) * 500.0);
         vec3 way = mix(rolled, wetRoad, melt);
         col = mix(col, way, road * (1.0 - r * 0.5));
         float puddle = road * melt * smoothstep(0.58, 0.66, fb(p * 0.16 + 4.0));

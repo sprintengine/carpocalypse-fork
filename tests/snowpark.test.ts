@@ -23,8 +23,8 @@ test('twenty bots reach the lodge, and they do not all go the same way', () => {
     for (const r of race.racers) if (!ways[r.id].endsWith(`${r.route.name},`)) ways[r.id] += `${r.route.name},`;
   }
   const times = race.racers.map((r) => r.finishedAt ?? Infinity);
-  expect(Math.max(...times)).toBeLessThan(330);
-  expect(Math.min(...times)).toBeGreaterThan(200);
+  expect(Math.max(...times)).toBeLessThan(300);
+  expect(Math.min(...times)).toBeGreaterThan(195);
   expect(new Set(ways).size).toBeGreaterThan(10);
   // Behind the finish everybody stops on the road and stays there.
   for (let i = 0; i < 60 * 12; i++) race.step();
@@ -39,7 +39,7 @@ test('the ground under every road is as high as the road', () => {
 });
 
 test('a bridge carries vehicles, and leaves room for the road below it', () => {
-  expect(track.decks).toHaveLength(4);
+  expect(track.decks).toHaveLength(1);
   const race = new Race(track, [], 1, 1, 0);
   race.step();
   for (const d of track.decks) {
@@ -63,7 +63,7 @@ test('every road that people can choose has an arch', () => {
 
 test('places far from the middle of the map survive the trip between computers', () => {
   const race = new Race(track, ['jeep'], 1, 1, 2);
-  for (const [x, y, z] of [[-432.25, 498.5, -2712.75], [401.5, 31.25, 2741.5], [0, 0, 0]]) {
+  for (const [x, y, z] of [[-432.25, 898.5, -2712.75], [401.5, 31.25, 2741.5], [0, 0, 0]]) {
     race.racers[0].vehicle.body.setTranslation(v3(x, y, z), true);
     const mine = readMine(writeMine(race.racers[0], 0, 1, 1))!.me.pos;
     const news = readNews(writeNews(race).buffer as ArrayBuffer).racers[0].moving.pos;

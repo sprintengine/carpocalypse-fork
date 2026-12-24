@@ -27,7 +27,7 @@ const ROUTE: Part[] = [
   ['meet', 22], ['run', 125], ['turn', 62, BACK], ['run', 230], ['turn', 52, -BACK], ['run', 190],
 ];
 /** How steep the road is on the straights and in the hairpins. */
-const [STEEP, EASY] = [0.142, 0.085];
+const [STEEP, EASY] = [0.19, 0.105];
 /** The road goes on this far before the first split and behind the finish. */
 const [BEFORE, BEHIND] = [120, 170];
 const GAP = 2;
@@ -70,7 +70,9 @@ function draw(): { mids: Mid[]; stops: Stop[]; hairpins: Hairpin[]; length: numb
     z += Math.sin(a) * GAP;
     const sharp = smoothstep(0.004, 0.015, Math.abs(b) / GAP);
     // The start is nearly level, and so is the ground behind the finish.
-    y -= GAP * lerp(STEEP, EASY, sharp) * smoothstep(-40, 90, d) * (1 - smoothstep(length - 60, length + 30, d));
+    // The ice is less steep, because nobody could stop on it.
+    const calm = 1 - 0.25 * smoothstep(0.38, 0.45, d / length) * (1 - smoothstep(0.7, 0.77, d / length));
+    y -= GAP * calm * lerp(STEEP, EASY, sharp) * smoothstep(-40, 90, d) * (1 - smoothstep(length - 60, length + 30, d));
     return m;
   });
   const span = (f: (m: Mid) => number): [number, number] => [Math.min(...mids.map(f)), Math.max(...mids.map(f))];
@@ -83,7 +85,8 @@ function draw(): { mids: Mid[]; stops: Stop[]; hairpins: Hairpin[]; length: numb
   return { mids, stops: [...stops, { d: length, kind: 'meet', apart: 22, park: false }], hairpins, length };
 }
 const { mids, stops: STOPS, hairpins: HAIRPINS, length: L } = draw();
-const even = (n: number): number => Math.ceil(n / 4) * 4;
+/** The ground is drawn in tiles that need a whole number of coarse squares, which are ten metres wide. */
+const even = (n: number): number => Math.ceil(n / 20) * 20;
 const [HALF_X, HALF_Z] = [even(Math.max(...mids.map((m) => m.x)) + 150), even(Math.max(...mids.map((m) => m.z)) + 150)];
 /** How far down the mountain a place is, from 0 at the top to 1 at the bottom. */
 export const [TOP_Z, DOWN] = [mids[0].z, 1 / (mids[mids.length - 1].z - mids[0].z)];
@@ -311,8 +314,8 @@ function drop(x: number, z: number): { deep: number; lake: boolean } {
 const ROUGH = 8;
 const COLS = Math.ceil((HALF_X * 2) / ROUGH) + 2;
 const ROWS = Math.ceil((HALF_Z * 2) / ROUGH) + 2;
-const face = ((): Float32Array => {
-  const out = new Float32Array(COLS * ROWS);
+const { face, wild } = ((): { face: Float32Array; wild: Float32Array } => {
+  const [out, wild] = [new Float32Array(COLS * ROWS), new Float32Array(COLS * ROWS)];
   const few = mids.filter((_, i) => i % 3 === 0).map((m) => ({ ...m, wide: Math.abs(OFFSET(m.d)) + 9 }));
   const legs = HAIRPINS.length + 1;
   for (let i = 0; i < COLS; i++) {
@@ -340,20 +343,24 @@ const face = ((): Float32Array => {
       const [up, low] = other < at ? [two, one] : [one, two];
       const t = up.d / (up.d + low.d + 1e-3);
       // Most of the height is lost close to the upper road, which makes a cliff there.
-      const between = lerp(up.m.y, low.m.y, smoothstep(0, 0.62, t) * 0.86 + t * 0.14);
-      const outside = one.m.y - 46 * smoothstep(1, 46, one.d);
-      out[i * ROWS + j] = lerp(between, outside, smoothstep(-0.35, 0.35, side(other)));
+      const between = lerp(up.m.y, low.m.y, smoothstep(-0.08, 0.42, t) * 0.88 + t * 0.12);
+      const outside = one.m.y - 64 * smoothstep(-5, 34, one.d);
+      const open = smoothstep(-0.35, 0.35, side(other));
+      out[i * ROWS + j] = lerp(between, outside, open);
+      // On the side of the valley no snow bank may hide the drop from the road.
+      wild[i * ROWS + j] = Math.max(0.1, up === one || open > 0.5 ? smoothstep(6, 34, one.d) : 1);
     }
   }
-  return out;
+  return { face: out, wild };
 })();
 
 function land(x: number, z: number): number {
   const [u, v] = [(x + HALF_X) / ROUGH, (z + HALF_Z) / ROUGH];
   const [i, j] = [Math.min(COLS - 2, Math.floor(u)), Math.min(ROWS - 2, Math.floor(v))];
   const k = i * ROWS + j;
-  const rough = lerp(lerp(face[k], face[k + 1], v - j), lerp(face[k + ROWS], face[k + ROWS + 1], v - j), u - i);
-  let y = rough + fbm(x * 0.03 + 7, z * 0.03, 3) * 5 + noise(x * 0.09, z * 0.09) * 0.5;
+  const read = (a: Float32Array): number => lerp(lerp(a[k], a[k + 1], v - j), lerp(a[k + ROWS], a[k + ROWS + 1], v - j), u - i);
+  const rough = read(face);
+  let y = rough + fbm(x * 0.03 + 7, z * 0.03, 3) * 5 * read(wild) + noise(x * 0.09, z * 0.09) * 0.5;
   const { deep, lake } = drop(x, z);
   if (deep > 0) y = lerp(y, rough - deep + (lake ? 0 : fbm(x * 0.06, z * 0.06) * 3), smoothstep(0, 2, deep));
   return Math.max(6, y);

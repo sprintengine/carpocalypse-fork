@@ -102,7 +102,8 @@ export function buildNet(map: MapData, net: Net, land: Land): { routes: Route[];
     }
   }
   const decks = routes.flatMap((r): Deck[] => {
-    const samples = r.samples.filter((p) => p.deck);
+    // The bridge rests on the ground for four metres at each end. Otherwise there is a slot that wheels fall into.
+    const samples = r.samples.filter((_, i) => [-2, 0, 2].some((k) => r.samples[i + k]?.deck));
     if (!samples.length) return [];
     const mid = samples[samples.length >> 1];
     return [{ samples, x: mid.x, z: mid.z, reach: Math.max(...samples.map((p) => Math.hypot(p.x - mid.x, p.z - mid.z))) + 14, piers: [] }];

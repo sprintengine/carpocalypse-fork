@@ -271,7 +271,7 @@ export class Race {
         v.nitroTop = 1 + (strip.top - 1) * (v.kind === 'bike' ? BOOST.bike : 1);
       }
 
-      const near = track.net ? track.locateOn(pos.x, pos.y, pos.z, r.s, r.route) : track.locate(pos.x, pos.y, pos.z, r.s);
+      const near = track.net ? track.locateOn(pos.x, pos.y, pos.z, r.s, r.route, 60, r.bot ? r.branchPick : undefined) : track.locate(pos.x, pos.y, pos.z, r.s);
       if (!r.ragdoll) {
         let ds = near.p.s - r.s;
         if (!track.net && ds > track.length / 2) ds -= track.length;
