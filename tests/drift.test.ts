@@ -11,7 +11,7 @@ beforeAll(initPhysics);
  * Turns on a wide flat field for a while. Says how far the nose came round at most from the way that the vehicle goes, in degrees,
  * and how far it still was out a second and a half after the wheel went straight. `round` is how far the whole vehicle has turned.
  */
-function turn(kind: VehicleKind, handbrake: boolean, grip = 1, seconds = 1.5): { most: number; after: number; speed: number; round: number } {
+function turn(kind: VehicleKind, handbrake: boolean, grip = 1, seconds = 1.5, feet = { throttle: 1, brake: 0 }): { most: number; after: number; speed: number; round: number } {
   const world = new RAPIER.World(v3(0, -GRAVITY, 0));
   world.timestep = DT;
   world.createCollider(RAPIER.ColliderDesc.cuboid(3000, 1, 3000).setTranslation(0, 9, 0).setCollisionGroups(G_WORLD));
@@ -35,10 +35,10 @@ function turn(kind: VehicleKind, handbrake: boolean, grip = 1, seconds = 1.5): {
   v.place(v.pos, 0, 27);
   go(0.3);
   most = 0;
-  Object.assign(c, { steer: -1, handbrake });
+  Object.assign(c, { steer: -1, handbrake, ...feet });
   go(seconds);
   const speed = Math.hypot(v.body.linvel().x, v.body.linvel().z);
-  Object.assign(c, { steer: 0, handbrake: false });
+  Object.assign(c, { steer: 0, handbrake: false, throttle: 1, brake: 0 });
   go(1.5);
   const round = Math.abs(Math.atan2(v.fwd.x, v.fwd.z)) * 57.3;
   world.free();
@@ -64,5 +64,13 @@ test.each(KINDS)('a tap turns a %s a little, and it does not go on turning after
     const { round } = turn(kind, false, grip, 0.25);
     expect(round).toBeGreaterThan(8);
     expect(round).toBeLessThan(28);
+  }
+});
+
+test.each(KINDS)('braking in a bend does not spin a %s round', (kind) => {
+  for (const grip of [1, 0.6]) {
+    const { most, after } = turn(kind, false, grip, 1, { throttle: 0, brake: 1 });
+    expect(most).toBeLessThan(60);
+    expect(after).toBeLessThan(8);
   }
 });

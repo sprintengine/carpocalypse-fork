@@ -70,8 +70,9 @@ const G_WHEEL_RAY = (0x0008 << 16) | 0x0003;
  * vehicle goes, until it points `most` radians into the bend. There the slide holds, and `back` is how fast the nose comes
  * round again once the wheel is straight. The second numbers are with the handbrake. With a foot on the gas, `carry` makes up
  * for most of the speed that sliding sideways costs, in m/s² on dry ground, because a slide should be fun and not a brake.
+ * `answer` is the least grip that the nose turns with, compared with dry ground.
  */
-const DRIFT = { carry: 8, quick: [2.2, 3], most: [0.42, 0.85], back: 2.4 };
+const DRIFT = { carry: 8, quick: [2.2, 3], most: [0.42, 0.85], back: 2.4, answer: 0.85 };
 
 /**
  * What driving on three wheels is like. The axle drags on a stump that is `stump` times as high as the wheel, and holds the
@@ -223,8 +224,10 @@ export class Vehicle {
     this.inLava = floor < lava - 0.1 && this.track.heightAt(pos.x, pos.z) < lava;
     const ctl: Controls = this.crewed && !this.inLava ? c : { throttle: 0, brake: 0, steer: 0, handbrake: false };
 
-    // Less steering at speed, so that a tap on a keyboard does not spin the vehicle round.
-    const maxSteer = (s.steer * (this.crewed && this.lost ? LAME.steer : 1)) / (1 + (Math.abs(this.speed) / 17) ** 1.6);
+    // Less steering at speed, so that a tap on a keyboard does not spin the vehicle round. Going sideways counts as speed too.
+    // Otherwise the steering would get sharper the further a slide goes, and whoever brakes in a bend would end up backwards.
+    const pace = Math.hypot(vel.x, vel.z);
+    const maxSteer = (s.steer * (this.crewed && this.lost ? LAME.steer : 1)) / (1 + (pace / 17) ** 1.6);
     const target = -ctl.steer * maxSteer;
     this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
@@ -343,15 +346,19 @@ export class Vehicle {
       }
       if (this.grounded >= 2) {
         // A gentle push towards the turn that the driver asked for.
-        const wanted = this.turn(ctl.handbrake, s.grip * gripMul * GRAVITY) + this.pull();
+        const wanted = this.turn(ctl.handbrake, s.grip * gripMul * GRAVITY, pace) + this.pull();
         const yawRate = dot(body.angvel(), up);
         const now = body.linvel();
-        const pace = Math.hypot(now.x, now.z);
-        if (this.speed > 3 && ctl.throttle && pace < s.vmax) {
-          const askew = Math.min(0.7, Math.sqrt(Math.max(0, 1 - (this.speed / Math.max(pace, this.speed)) ** 2)));
-          body.setLinvel(add(now, mul(v3(now.x, 0, now.z), (DRIFT.carry * Math.min(1, gripMul) * askew * ctl.throttle * dt) / pace)), true);
+        const fast = Math.hypot(now.x, now.z);
+        if (this.speed > 3 && ctl.throttle && fast < s.vmax) {
+          const lost = Math.min(0.7, Math.sqrt(Math.max(0, 1 - (this.speed / Math.max(fast, this.speed)) ** 2)));
+          body.setLinvel(add(now, mul(v3(now.x, 0, now.z), (DRIFT.carry * Math.min(1, gripMul) * lost * ctl.throttle * dt) / fast)), true);
         }
-        body.setAngvel(add(body.angvel(), mul(up, (wanted - yawRate) * Math.min(1, dt * (ctl.handbrake ? 3.5 : 5) * Math.max(0.6, hold)))), true);
+        let yaw = yawRate + (wanted - yawRate) * Math.min(1, dt * (ctl.handbrake ? 3.5 : 5) * Math.max(0.6, hold));
+        // Braking takes the hold from the back tyres, and that alone may not spin anybody round. The handbrake may.
+        const askew = -Math.atan2(dot(now, left), this.speed);
+        if (!ctl.handbrake && this.speed > 0 && fast > 6 && yaw * askew > 0) yaw *= 1 - clamp((Math.abs(askew) - DRIFT.most[0]) / 0.4, 0, 1);
+        body.setAngvel(add(body.angvel(), mul(up, yaw - yawRate)), true);
       }
     }
     if (this.inWater) {
@@ -369,17 +376,19 @@ export class Vehicle {
   }
 
   /** How fast the nose should turn, in radians a second. `hold` is the hardest that the tyres can push sideways, in m/s². */
-  private turn(handbrake: boolean, hold: number): number {
+  private turn(handbrake: boolean, hold: number, pace: number): number {
     const { front, rear, tail } = this.spec;
     const asked = clamp((this.speed * Math.tan(this.steerAngle)) / (front - rear), -2.2, 2.2);
-    if (this.speed < 6) return asked;
+    if (pace < 6 || this.speed < 0) return asked;
     const i = handbrake ? 1 : 0;
     const vel = this.body.linvel();
     const left = rotate(this.body.rotation(), v3(1, 0, 0));
     // How far the nose points to the left of the way that it goes.
     const askew = -Math.atan2(dot(vel, left), this.speed);
-    const way = (hold * (1 + tail)) / 2 / this.speed;
-    const most = Math.min(Math.abs(asked), way * DRIFT.quick[i]);
+    const way = (hold * (1 + tail)) / 2 / pace;
+    // The nose answers the wheel on slippery ground as well, and the slide is what differs there.
+    const least = (DRIFT.answer * this.spec.grip * GRAVITY * (1 + tail)) / 2 / pace;
+    const most = Math.min(Math.abs(asked), Math.max(way, least) * DRIFT.quick[i]);
     // The nearer it is to a full slide, the more it only follows the bend.
     const full = clamp((askew * Math.sign(asked)) / DRIFT.most[i], 0, 2.5);
     const steady = Math.min(most, way);
