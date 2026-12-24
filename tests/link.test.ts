@@ -1,6 +1,6 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { initPhysics } from '../src/sim/race';
-import { MAP_IDS } from '../src/sim/maps';
+import { mapsFor } from '../src/sim/maps';
 import { HOME, MOBILE, racing, WIFI, type Friend } from './network';
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -13,7 +13,7 @@ const place = (f: Friend, id: number): { x: number; y: number; z: number } => ({
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
 const share = (all: number[], part: number): number => all.sort((a, b) => a - b)[Math.floor(all.length * part)];
 
-test.each(MAP_IDS)('friends on bad connections see each other in the right place on %s', (map) => {
+test.each(mapsFor('race'))('friends on bad connections see each other in the right place on %s', (map) => {
   const { net, friends } = racing([HOME, WIFI, MOBILE], map);
   net.run(3);
   const off: number[] = [];

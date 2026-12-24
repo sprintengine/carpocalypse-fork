@@ -27,6 +27,19 @@ You buy the same parts for yourself with the points that every finished race ear
 each stunt. Parts in the garage fit all four vehicles, and friends see them in a race. Points and parts stay in the browser
 that earned them.
 
+### Capture the flag
+
+In Ember Pit two teams of five fight over two flags, between lakes of lava. People are spread over both teams, and bots fill the rest.
+Drive to the flag in the other fort to take it, and bring it to your own base while your own flag stands there. The first team with
+three flags wins. After eight minutes the team that leads wins, and when nobody leads the next flag decides, for two more minutes.
+
+Everybody has health. A ram costs it, and costs less for whoever hits with the nose. A bomb takes about half. Below half a wheel comes
+off, and a vehicle that is nearly done for smokes. At zero, or in the lava, the vehicle breaks. It drops the flag and starts again at
+its own base after four seconds. A flag on the ground goes home when its own team touches it, or by itself after 20 seconds.
+Whoever carries a flag can drop bombs but cannot boost. Lava covers some of the paths now and then, and vents throw people up.
+
+Friends have a ring under them and a round mark over them. Foes have arrows and a triangle.
+
 ## Play
 
 ```bash
@@ -74,6 +87,9 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/` holds the track, the physics, the bots and the race rules. It has no browser code, so a server can run it too.
 - `src/sim/style.ts` decides what earns boost and how much, and keeps count for the awards. With friends the server hands out the awards.
 - `src/sim/damage.ts` decides what a crash breaks. The wheels that roll away are only for show, and `src/render/wheels.ts` draws them.
+- `src/sim/flags.ts` holds the rules of capture the flag: flags, health, scores and the end of a match. A map that has an `arena`
+  is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
+- `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
 - `src/sim/maps/` holds the maps. Its `README.md` says how to make one: roads that split, bridges, jumps, lava and slippery ground.
 - `src/render/` draws all of that with Three.js. Every model and texture is made in code. The sounds are recordings, and `src/sounds/README.md` says where they come from.
 - `src/render/surface.ts` makes the close-up textures for the ground and the rock. `probes.ts` takes the pictures of the land
