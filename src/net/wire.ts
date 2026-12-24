@@ -1,5 +1,6 @@
 import { RACERS, type Moving, type Race, type Racer } from '../sim/race';
 import { TOLD } from '../sim/bombs';
+import type { Life, Match, Result } from '../sim/flags';
 import type { Gear } from '../sim/gear';
 import type { MapId } from '../sim/maps';
 import type { Award } from '../sim/style';
@@ -51,6 +52,12 @@ export const MAX_AGE = 0.5;
 const STATE = 33;
 const EACH = STATE + 9;
 const HEAD = 12;
+/** In capture the flag, this comes after the vehicles: how the match stands, and where the two flags are. */
+const LYING = 8;
+const TAIL = 7 + 2 * LYING;
+/** Who has a flag, when nobody carries it. */
+const NOBODY = { home: 255, ground: 254 };
+const WON: (Result | null)[] = [null, 0, 1, 'draw'];
 const clip = (v: number, k: number, max: number): number => Math.max(-max, Math.min(max, Math.round(v * k)));
 
 function putMoving(v: DataView, o: number, r: Racer): void {
@@ -121,20 +128,58 @@ export interface News {
   /** How long the server held on to that stamp, in milliseconds. */
   held: number;
   racers: { moving: Moving; progress: number; finishedAt: number | null; place: number }[];
+  /** How a match of capture the flag stands. */
+  match?: Match;
+}
+
+/** Nobody has a progress in capture the flag, so these take its bytes. The times are in quarters of a second. */
+function putLife(v: DataView, o: number, l: Life): void {
+  [Math.ceil(l.health), Math.ceil(l.out * 4), Math.ceil(l.safe * 4), l.scored, l.sent, l.broke].forEach((n, i) => v.setUint8(o + i, Math.max(0, Math.min(255, n))));
+}
+function getLife(v: DataView, o: number): Life {
+  const [health, out, safe, scored, sent, broke] = [0, 1, 2, 3, 4, 5].map((i) => v.getUint8(o + i));
+  return { health, out: out / 4, safe: safe / 4, scored, sent, broke };
+}
+
+function putMatch(v: DataView, o: number, m: Match): void {
+  v.setUint8(o, WON.indexOf(m.won));
+  m.score.forEach((n, i) => v.setUint8(o + 1 + i, n));
+  v.setFloat32(o + 3, m.overAt);
+  m.flags.forEach((f, i) => {
+    const q = o + 7 + i * LYING;
+    v.setUint8(q, f.home ? NOBODY.home : f.by ?? NOBODY.ground);
+    v.setUint8(q + 1, Math.ceil(f.loose * 4));
+    [f.pos.x, f.pos.y, f.pos.z].forEach((n, k) => v.setInt16(q + 2 + k * 2, clip(n, 32, 32767)));
+  });
+}
+function getMatch(v: DataView, o: number, lives: Life[]): Match {
+  const flags = [0, 1].map((i) => {
+    const q = o + 7 + i * LYING;
+    const who = v.getUint8(q);
+    const [x, y, z] = [2, 4, 6].map((k) => v.getInt16(q + k) / 32);
+    return { home: who === NOBODY.home, by: who < lives.length ? who : null, loose: v.getUint8(q + 1) / 4, pos: { x, y, z } };
+  });
+  return { won: WON[v.getUint8(o)] ?? null, score: [v.getUint8(o + 1), v.getUint8(o + 2)], overAt: v.getFloat32(o + 3), flags, lives };
 }
 
 /** Everybody's position. Only the first few bytes differ between the people in a room, and `address` fills those in. */
 export function writeNews(race: Race): Uint8Array {
-  const v = new DataView(new ArrayBuffer(HEAD + race.racers.length * EACH));
-  v.setUint8(0, 1);
+  const { flags } = race;
+  const end = HEAD + race.racers.length * EACH;
+  const v = new DataView(new ArrayBuffer(end + (flags ? TAIL : 0)));
+  v.setUint8(0, flags ? 3 : 1);
   v.setFloat32(2, race.time);
   race.racers.forEach((r, i) => {
     const o = HEAD + i * EACH;
     putMoving(v, o, r);
-    v.setFloat32(o + STATE, r.progress);
-    v.setFloat32(o + STATE + 4, r.finishedAt ?? -1);
+    if (flags) putLife(v, o + STATE, flags.lives[i]);
+    else {
+      v.setFloat32(o + STATE, r.progress);
+      v.setFloat32(o + STATE + 4, r.finishedAt ?? -1);
+    }
     v.setUint8(o + STATE + 8, r.place);
   });
+  if (flags) putMatch(v, end, flags.state);
   return new Uint8Array(v.buffer);
 }
 
@@ -150,9 +195,16 @@ export function address(news: Uint8Array, spell: number, stamp: number, held: nu
 export function readNews(b: ArrayBuffer): News {
   const v = new DataView(b);
   const racers: News['racers'] = [];
-  for (let o = HEAD; o + EACH <= b.byteLength; o += EACH) {
+  const teams = v.getUint8(0) === 3;
+  const all = b.byteLength - (teams ? TAIL : 0);
+  const lives: Life[] = [];
+  for (let o = HEAD; o + EACH <= all; o += EACH) {
+    if (teams) lives.push(getLife(v, o + STATE));
     const end = v.getFloat32(o + STATE + 4);
-    racers.push({ moving: getMoving(v, o), progress: v.getFloat32(o + STATE), finishedAt: end < 0 ? null : end, place: v.getUint8(o + STATE + 8) });
+    racers.push({ moving: getMoving(v, o), progress: teams ? 0 : v.getFloat32(o + STATE), finishedAt: teams || end < 0 ? null : end, place: v.getUint8(o + STATE + 8) });
   }
-  return { spell: v.getUint8(1), time: v.getFloat32(2), stamp: v.getUint32(6), held: v.getUint16(10), racers };
+  const match = teams ? getMatch(v, all, lives) : undefined;
+  // A match is over for everybody at once.
+  if (match && match.won !== null) for (const r of racers) r.finishedAt = match.overAt;
+  return { spell: v.getUint8(1), time: v.getFloat32(2), stamp: v.getUint32(6), held: v.getUint16(10), racers, match };
 }

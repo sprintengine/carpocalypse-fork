@@ -281,6 +281,8 @@ export class Room {
     while (this.acc >= DT) {
       this.acc -= DT;
       race.step();
+      // In capture the flag the server decides when somebody breaks and where they start again, so it takes the wheel for that moment.
+      for (const e of race.events) if (e.type === 'broke' || e.type === 'back') for (const p of this.players) if (p.id === e.id) this.takeWheel(p);
       race.events = [];
       if (++this.steps % NEWS_EVERY === 0) this.news();
       if (this.steps % AWARDS_EVERY === 0) this.praise();

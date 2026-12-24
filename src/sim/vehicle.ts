@@ -9,7 +9,7 @@ import { add, cross, dot, len, mul, norm, rotate, sub, v3, yawQ, type Q4, type V
  * whole race runs faster instead of the vehicles getting higher top speeds, which would fly past every landing.
  * Everything inside the race counts in its own time, and whatever a person sees or waits for is divided by this.
  */
-export const PACE = 1.4;
+export const PACE = 1;
 
 export type VehicleKind = 'jeep' | 'bike' | 'buggy' | 'truck';
 export const KINDS: VehicleKind[] = ['jeep', 'bike', 'buggy', 'truck'];
@@ -115,6 +115,8 @@ export class Vehicle {
   inLava = false;
   mud = 0;
   sliding = 0;
+  /** How high the lava is at a place. The race changes it where the lava rises and falls. */
+  lavaAt: (x: number, z: number) => number = (x, z) => this.track.lavaAt(x, z);
   /** False once the driver has been thrown out. */
   crewed = true;
   /** The wheels that have come off, with one bit for each. */
@@ -229,7 +231,7 @@ export class Vehicle {
     this.speed = dot(vel, fwd);
     const bike = this.kind === 'bike';
     const floor = pos.y + s.wheelY - s.wheelR;
-    const lava = this.track.lavaAt(pos.x, pos.z);
+    const lava = this.lavaAt(pos.x, pos.z);
     this.inLava = floor < lava - 0.1 && this.track.heightAt(pos.x, pos.z) < lava;
     const ctl: Controls = this.crewed && !this.inLava ? c : { throttle: 0, brake: 0, steer: 0, handbrake: false };
 
