@@ -1,0 +1,56 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { beforeAll, expect, test } from 'vitest';
+import { DT, initPhysics } from '../src/sim/race';
+import type { Track } from '../src/sim/track';
+import { v3 } from '../src/sim/vec';
+import { G_WORLD, GRAVITY, KINDS, Vehicle, type VehicleKind } from '../src/sim/vehicle';
+
+beforeAll(initPhysics);
+
+/** Turns on a wide flat field, and says how far the nose came round at most, in degrees, and how far it still was out a second and a half after the wheel went straight. */
+function turn(kind: VehicleKind, handbrake: boolean, grip = 1): { most: number; after: number; speed: number } {
+  const world = new RAPIER.World(v3(0, -GRAVITY, 0));
+  world.timestep = DT;
+  world.createCollider(RAPIER.ColliderDesc.cuboid(3000, 1, 3000).setTranslation(0, 9, 0).setCollisionGroups(G_WORLD));
+  const field = { map: {}, lavaAt: () => -99, heightAt: () => 10, deckAt: () => null, maskAt: (_x: number, _z: number, i: number) => (i ? 0 : 1), tyresAt: () => ({ grip, top: 1 }) };
+  const v = new Vehicle(RAPIER, world, field as unknown as Track, kind, v3(0, 11, 0), 0);
+  const c = { throttle: 1, brake: 0, steer: 0, handbrake: false };
+  let most = 0;
+  let out = 0;
+  const go = (seconds: number): void => {
+    for (let i = 0; i < seconds * 60; i++) {
+      v.step(DT, c);
+      world.step();
+      v.after(DT);
+      const { x, z } = v.body.linvel();
+      const a = Math.atan2(x, z) - Math.atan2(v.fwd.x, v.fwd.z);
+      out = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 57.3;
+      most = Math.max(most, out);
+    }
+  };
+  go(1);
+  v.place(v.pos, 0, 27);
+  go(0.3);
+  most = 0;
+  Object.assign(c, { steer: -1, handbrake });
+  go(1.5);
+  const speed = Math.hypot(v.body.linvel().x, v.body.linvel().z);
+  Object.assign(c, { steer: 0, handbrake: false });
+  go(1.5);
+  world.free();
+  return { most, after: out, speed };
+}
+
+test.each(KINDS)('the back of a %s slips out in a hard bend, holds there, and comes back', (kind) => {
+  for (const grip of [1, 0.6]) {
+    const { most, after, speed } = turn(kind, false, grip);
+    expect(most).toBeGreaterThan(kind === 'bike' ? 8 : 15);
+    expect(most).toBeLessThan(40);
+    expect(after).toBeLessThan(8);
+    expect(speed).toBeGreaterThan(20);
+  }
+});
+
+test.each(KINDS)('the handbrake throws a %s further round', (kind) => {
+  expect(turn(kind, true).most).toBeGreaterThan(turn(kind, false).most + 8);
+});

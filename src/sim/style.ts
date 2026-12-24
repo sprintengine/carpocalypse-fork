@@ -14,8 +14,8 @@ export const BURST = {
 const PAY = { air: 0.12, airMost: 0.3, slide: 0.006, slideMost: 0.25, pass: 0.1, ram: 0.2 };
 /** Shorter ones happen all the time, and they earn nothing. Seconds in the air, and metres of a slide. */
 const LEAST = { air: 0.9, slide: 15 };
-/** The wheels slip a little in every bend. It is a slide once the nose points this far away from the way they go, as a sine. */
-const ANGLE = 0.3;
+/** The back slips out in every hard bend. That earns nothing until the nose points further away from the way they go than the steering alone can turn it, as a sine. */
+const ANGLE = 0.62;
 /** Bots do no tricks, so they get their boost over time: a full one takes this many seconds. */
 const TRICKLE = 28;
 /** Whoever rams somebody with the boost on hits this many times as hard, up to so many metres a second on top. */

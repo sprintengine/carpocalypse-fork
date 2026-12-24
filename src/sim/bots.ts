@@ -112,6 +112,8 @@ export class Bots {
     const angle = Math.atan2(side, ahead);
     const c = r.controls;
     c.steer = clamp(angle * 2.6, -1, 1);
+    // Whoever jerks the wheel just before a gap flies off beside the landing.
+    if ([0.3, 0.6, 0.9].some((t) => !this.aim(r, r.s + speed * t).solid)) c.steer = clamp(c.steer, -0.15, 0.15);
     const bend = this.aim(r, r.s + speed * 0.35);
     const hot = !!this.race.track.map.lava;
     const join = this.join(r);

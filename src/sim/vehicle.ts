@@ -30,16 +30,18 @@ export interface Spec {
   accel: number;
   vmax: number;
   grip: number;
+  /** How well the back tyres hold, compared with the front ones. */
+  tail: number;
   steer: number;
   /** The boost that the driver earns: how many seconds a full one lasts, and the top speed with it, compared with normal. */
   boost: { seconds: number; top: number };
 }
 
 export const SPECS: Record<VehicleKind, Spec> = {
-  jeep: { mass: 1400, half: v3(0.92, 0.5, 1.85), boxY: 0.32, wheelR: 0.55, wheelX: 0.98, front: 1.3, rear: -1.3, wheelY: -0.42, travel: 0.45, accel: 11.5, vmax: 33, grip: 1.5, steer: 0.55, boost: { seconds: 3, top: 1.22 } },
-  bike: { mass: 260, half: v3(0.24, 0.42, 0.8), boxY: 0.28, wheelR: 0.42, wheelX: 0.26, front: 0.8, rear: -0.74, wheelY: -0.3, travel: 0.42, accel: 14.5, vmax: 37, grip: 1.55, steer: 0.5, boost: { seconds: 1.8, top: 1.45 } },
-  buggy: { mass: 950, half: v3(0.85, 0.42, 1.8), boxY: 0.25, wheelR: 0.54, wheelX: 1.08, front: 1.55, rear: -1.35, wheelY: -0.34, travel: 0.55, accel: 12.6, vmax: 34, grip: 1.55, steer: 0.55, boost: { seconds: 3, top: 1.22 } },
-  truck: { mass: 2700, half: v3(1.1, 0.68, 2.45), boxY: 0.62, wheelR: 0.78, wheelX: 1.25, front: 1.62, rear: -1.62, wheelY: -0.42, travel: 0.55, accel: 10.8, vmax: 31.5, grip: 1.45, steer: 0.5, boost: { seconds: 6, top: 1.14 } },
+  jeep: { mass: 1400, half: v3(0.92, 0.5, 1.85), boxY: 0.32, wheelR: 0.55, wheelX: 0.98, front: 1.3, rear: -1.3, wheelY: -0.42, travel: 0.45, accel: 11.5, vmax: 33, grip: 1.5, tail: 0.68, steer: 0.55, boost: { seconds: 3, top: 1.22 } },
+  bike: { mass: 260, half: v3(0.24, 0.42, 0.8), boxY: 0.28, wheelR: 0.42, wheelX: 0.26, front: 0.8, rear: -0.74, wheelY: -0.3, travel: 0.42, accel: 14.5, vmax: 37, grip: 1.55, tail: 0.82, steer: 0.5, boost: { seconds: 1.8, top: 1.45 } },
+  buggy: { mass: 950, half: v3(0.85, 0.42, 1.8), boxY: 0.25, wheelR: 0.54, wheelX: 1.08, front: 1.55, rear: -1.35, wheelY: -0.34, travel: 0.55, accel: 12.6, vmax: 34, grip: 1.55, tail: 0.68, steer: 0.55, boost: { seconds: 3, top: 1.22 } },
+  truck: { mass: 2700, half: v3(1.1, 0.68, 2.45), boxY: 0.62, wheelR: 0.78, wheelX: 1.25, front: 1.62, rear: -1.62, wheelY: -0.42, travel: 0.55, accel: 10.6, vmax: 31, grip: 1.42, tail: 0.6, steer: 0.5, boost: { seconds: 6, top: 1.14 } },
 };
 
 export interface Controls {
@@ -60,6 +62,14 @@ export const G_VEHICLE = (0x0002 << 16) | 0x0013;
 const G_WHEELS = (0x0010 << 16) | 0x0012;
 export const G_RAGDOLL = (0x0004 << 16) | 0x0001;
 const G_WHEEL_RAY = (0x0008 << 16) | 0x0003;
+
+/**
+ * How the back slides out in a bend. The nose turns up to `quick` times as fast as the tyres can turn the way that the
+ * vehicle goes, until it points `most` radians into the bend. There the slide holds, and `back` is how fast the nose comes
+ * round again once the wheel is straight. The second numbers are with the handbrake. With a foot on the gas, `carry` makes up
+ * for most of the speed that sliding sideways costs, in m/s², because a slide should be fun and not a brake.
+ */
+const DRIFT = { carry: 8, quick: [2.2, 3], most: [0.42, 0.85], back: 2.4 };
 
 /**
  * What driving on three wheels is like. The axle drags on a stump that is `stump` times as high as the wheel, and holds the
@@ -277,7 +287,7 @@ export class Vehicle {
       w.spin += (vf / s.wheelR) * dt;
 
       let mu = s.grip * gripMul * (gone ? LAME.grip : 1);
-      if (ctl.handbrake && !w.front) mu *= 0.45;
+      if (!w.front) mu *= s.tail * (ctl.handbrake ? 0.65 : 1);
       const limit = mu * Math.max(load, perWheel * 4) * dt;
       const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1);
       let drive = 0;
@@ -329,9 +339,15 @@ export class Vehicle {
       }
       if (this.grounded >= 2) {
         // A gentle push towards the turn that the driver asked for.
-        const wanted = clamp((this.speed * Math.tan(this.steerAngle)) / (s.front - s.rear), -2.2, 2.2) + this.pull();
+        const wanted = this.turn(ctl.handbrake, s.grip * gripMul * GRAVITY) + this.pull();
         const yawRate = dot(body.angvel(), up);
-        body.setAngvel(add(body.angvel(), mul(up, (wanted - yawRate) * Math.min(1, dt * (ctl.handbrake ? 1.5 : 5) * hold))), true);
+        const now = body.linvel();
+        const pace = Math.hypot(now.x, now.z);
+        if (this.speed > 3 && ctl.throttle && pace < s.vmax) {
+          const askew = Math.min(0.7, Math.sqrt(Math.max(0, 1 - (this.speed / Math.max(pace, this.speed)) ** 2)));
+          body.setLinvel(add(now, mul(v3(now.x, 0, now.z), (DRIFT.carry * askew * ctl.throttle * dt) / pace)), true);
+        }
+        body.setAngvel(add(body.angvel(), mul(up, (wanted - yawRate) * Math.min(1, dt * (ctl.handbrake ? 3.5 : 5) * Math.max(0.6, hold)))), true);
       }
     }
     if (this.inWater) {
@@ -346,6 +362,26 @@ export class Vehicle {
       body.setLinvel(v3(v.x * keep, Math.max(v.y * keep, -1.3), v.z * keep), true);
     }
     this.expected = body.linvel();
+  }
+
+  /** How fast the nose should turn, in radians a second. `hold` is the hardest that the tyres can push sideways, in m/s². */
+  private turn(handbrake: boolean, hold: number): number {
+    const { front, rear, tail } = this.spec;
+    const asked = clamp((this.speed * Math.tan(this.steerAngle)) / (front - rear), -2.2, 2.2);
+    if (this.speed < 6) return asked;
+    const i = handbrake ? 1 : 0;
+    const vel = this.body.linvel();
+    const left = rotate(this.body.rotation(), v3(1, 0, 0));
+    // How far the nose points to the left of the way that it goes.
+    const askew = -Math.atan2(dot(vel, left), this.speed);
+    const way = (hold * (1 + tail)) / 2 / this.speed;
+    const most = Math.min(Math.abs(asked), way * DRIFT.quick[i]);
+    // The nearer it is to a full slide, the more it only follows the bend.
+    const full = clamp((askew * Math.sign(asked)) / DRIFT.most[i], 0, 2.5);
+    const steady = Math.min(most, way);
+    const nose = Math.sign(asked) * (most + (steady - most) * full);
+    const straight = 1 - clamp(Math.abs(this.steerAngle) / 0.06, 0, 1);
+    return nose - askew * DRIFT.back * straight;
   }
 
   /** How much a missing wheel turns the vehicle, in radians a second. */
