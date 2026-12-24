@@ -3,6 +3,7 @@ import '@fontsource/barlow-condensed/latin-800-italic.css';
 import * as THREE from 'three';
 import { Sound } from './audio';
 import { earned, Garage } from './garage';
+import { FlagHud } from './flaghud';
 import { Input } from './input';
 import { Menu } from './menu';
 import { RACES } from './music';
@@ -11,6 +12,7 @@ import { isKind } from './net/wire';
 import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
 import { Director } from './render/director';
+import { FlagModels } from './render/flags';
 import { detail, lacquer } from './render/kit';
 import { autoFor, chosen, Judge, LEVELS, levelFor, LOOKS, suggest } from './render/level';
 import { Mirror } from './render/mirror';
@@ -28,8 +30,9 @@ import { isMap, type MapId } from './sim/maps';
 import type { Award, Feat, Way } from './sim/style';
 import { WATER_Y, type Route } from './sim/track';
 import { ALL } from './sim/damage';
+import { RULES } from './sim/flags';
 import { clamp } from './sim/noise';
-import { add, rotate, v3 } from './sim/vec';
+import { add, rotate, v3, type V3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
 
 const NAMES = [
@@ -189,6 +192,9 @@ let link: Link | null = null;
 let race: Race | null = null;
 let raceSeed = 0;
 let actors: Actors | null = null;
+/** Only in capture the flag. */
+let banners: FlagModels | null = null;
+let teams: FlagHud | null = null;
 let resultsAt = 0;
 let podium: Podium | null = null;
 /** The awards that the server gave out. This page works them out when no server runs the race. */
@@ -288,7 +294,7 @@ function home(): void {
   if (!director) {
     clear();
     // A phone gets fewer vehicles, which saves its battery.
-    race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : 20);
+    race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20);
     // It has been going for a while already.
     race.time = -0.1;
     while (race.time < 4) race.step();
@@ -309,6 +315,12 @@ function clear(): void {
     scene.remove(actors.group);
     actors.dispose();
   }
+  if (banners) {
+    scene.remove(banners.group);
+    banners.dispose();
+  }
+  teams?.dispose();
+  banners = teams = null;
   if (podium) {
     scene.remove(podium.group);
     podium.dispose();
@@ -348,7 +360,7 @@ function meet(code?: string): void {
     // After a lost connection the same race is still on the screen.
     if (!race || director || raceSeed !== seed) {
       useMap(map);
-      startRace(kinds[you], { seed, kinds, you, gears });
+      startRace(kinds[you], { seed, kinds, you, gears, names });
       called = names;
     }
     link!.follow(race!, you);
@@ -437,7 +449,7 @@ function sideways(): void {
 // Tapping the message turns the page on a phone that has its rotation locked.
 $('#turn').addEventListener('click', sideways);
 
-function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[] }): void {
+function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[] }): void {
   sound.start();
   called = [];
   worn = friends?.gears ?? [garage.kept.worn];
@@ -452,6 +464,12 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed);
   actors = new Actors(race, gfx.lean, wears);
   scene.add(actors.group);
+  if (race.flags) {
+    banners = new FlagModels(race, actors, mine);
+    scene.add(banners.group);
+    called = friends?.names ?? [];
+    teams = new FlagHud(race, mine, nameOf);
+  }
   menu.group.visible = false;
   lastCount = 9;
   acc = 0;
@@ -483,7 +501,7 @@ input.onReset = () => {
 };
 
 function heard(e: RaceEvent): number {
-  if (director || e.type === 'reset' || e.type === 'fence') return 0;
+  if (director || e.type === 'reset' || e.type === 'fence' || e.type === 'flag') return 0;
   const d = actors!.list[e.id].model.root.position.distanceTo(camera.position);
   // Things sound much quieter further away.
   return Math.max(0, 1 - d / 70) ** 2;
@@ -520,7 +538,30 @@ function lavaNear(dt: number): number {
   return (lavaHeard = Math.max(0, 1 - least / 70));
 }
 
+/** Something blows up. */
+function bang(at: V3, near: number): void {
+  const { fx } = stage;
+  fx.burst(at, phone ? 18 : 40, 11, 9, { kind: 'glow', colour: '#ff9a2e', size: 1.3, life: 0.5, alpha: 1, gravity: 4, grow: 1 });
+  fx.burst(at, 14, 5, 6, { kind: 'glow', colour: '#fff3c4', size: 1.8, life: 0.25, alpha: 1, grow: 1.5 });
+  fx.burst(at, 16, 5, 5, { colour: '#3a3230', size: 2.4, life: 1.8, alpha: 0.65, grow: 2.2 });
+  sound.blast(near);
+  if (!director) shake = Math.max(shake, 0.8 * Math.max(0, 1 - camera.position.distanceTo(at as THREE.Vector3) / 40));
+}
+
+/** A flag was taken, dropped, sent home or brought to the other base. */
+function flagged(e: Extract<RaceEvent, { type: 'flag' }>): void {
+  if (!teams) return;
+  const { text, good } = teams.news(e);
+  teams.tell(text, good);
+  if (e.what === 'scored') {
+    sound.go();
+    for (const colour of ['#ffd21f', '#ffffff', good ? '#7be04a' : '#ff4a6a']) stage.fx.burst(e.at, 16, 6, 11, { kind: 'drop', colour, size: 0.3, life: 2.4, alpha: 1, gravity: 7, grow: 0, spread: 2 });
+  } else if (e.what === 'taken') good ? sound.boost(1) : sound.beep(0.6);
+  else sound.beep(0.3);
+}
+
 function handle(e: RaceEvent): void {
+  if (e.type === 'flag') return flagged(e);
   const { fx, shade, scenery, props } = stage;
   const me = !director && e.type !== 'fence' && e.id === mine;
   if (e.type === 'impact') {
@@ -553,11 +594,16 @@ function handle(e: RaceEvent): void {
     sound.land(7, heard(e) * 0.5);
     if (me) $('#bomb').classList.add('known');
   } else if (e.type === 'blast') {
-    fx.burst(e.at, phone ? 18 : 40, 11, 9, { kind: 'glow', colour: '#ff9a2e', size: 1.3, life: 0.5, alpha: 1, gravity: 4, grow: 1 });
-    fx.burst(e.at, 14, 5, 6, { kind: 'glow', colour: '#fff3c4', size: 1.8, life: 0.25, alpha: 1, grow: 1.5 });
-    fx.burst(e.at, 16, 5, 5, { colour: '#3a3230', size: 2.4, life: 1.8, alpha: 0.65, grow: 2.2 });
-    sound.blast(heard(e));
-    if (!director) shake = Math.max(shake, 0.8 * Math.max(0, 1 - camera.position.distanceTo(e.at as THREE.Vector3) / 40));
+    bang(e.at, heard(e));
+  } else if (e.type === 'broke') {
+    // The lava makes a noise of its own.
+    if (!race!.racers[e.id].burn) bang(e.at, heard(e));
+  } else if (e.type === 'back') {
+    const { fwd } = race!.racers[e.id].vehicle;
+    if (me) camYaw = Math.atan2(fwd.x, fwd.z);
+  } else if (e.type === 'vent') {
+    sound.boost(heard(e) * 0.6);
+    if (me) shake = Math.max(shake, 0.4);
   } else if (e.type === 'thrown') {
     sound.yell(heard(e));
     fallen.add(e.id);
@@ -602,6 +648,11 @@ function trail(dt: number): void {
         fx.emit(tail, out, { kind: 'glow', colour: i % 2 ? '#2a7dff' : '#59d4ff', size: 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
         fx.emit(tail, out, { kind: 'glow', colour: '#f2fdff', size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
       }
+    }
+    const life = race.flags?.lives[r.id];
+    if (life && !life.out && life.health <= RULES.smoke && Math.random() < dt * (phone ? 8 : 16) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
+      // It will not take much more.
+      fx.emit(add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.4, v.spec.half.z * 0.5))), v3(0, 2.2, 0), { colour: '#2b2726', size: 0.8, life: 1.3, alpha: 0.5, grow: 2 });
     }
     if (v.lost === ALL && r.ragdoll && Math.random() < dt * (phone ? 14 : 26) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
       // A wreck smokes, and a flame licks out of it now and then.
@@ -665,6 +716,7 @@ const pen = map.getContext('2d')!;
 const mapX = (x: number): number => ((x + 345) / 690) * 284 + 8;
 const mapY = (z: number): number => ((z + 225) / 460) * 200 + 8;
 function drawMap(): void {
+  if (teams) return teams.map(pen);
   const { track } = stage;
   pen.clearRect(0, 0, 300, 220);
   if (track.net) return track.world.halfZ > track.world.halfX * 2.5 ? drawWay() : drawWhole();
@@ -787,12 +839,17 @@ function hud(): void {
     else sound.go();
     lastCount = count;
   }
-  set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
+  $('#big').classList.toggle('words', !!teams && me.finishedAt !== null);
+  const out = r.flags?.lives[mine].out ?? 0;
+  if (teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? teams.result : String(Math.ceil(out / PACE)));
+  else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
   drawMap();
 }
 
 function results(): void {
   const list = $('#results ol');
+  list.classList.toggle('teams', !!teams);
+  if (teams) return teams.results(list);
   list.innerHTML = '';
   for (const r of race!.standings) {
     const li = document.createElement('li');
@@ -1056,6 +1113,8 @@ function frame(now: number): void {
     }
     link?.tick();
     actors.draw(acc / DT, dt, camera.position);
+    banners?.draw(dt);
+    if (banners) banners.group.visible = !podium;
     // Behind the podium nobody sees or hears the rest of the race.
     if (!podium) {
       for (const e of race.events) handle(e);
@@ -1084,6 +1143,7 @@ function frame(now: number): void {
     }
   }
   moveCamera(dt);
+  if (current === 'race' && actors) teams?.draw(actors, camera);
   view?.();
   // Mist hangs where the waterfall lands.
   const { foot, fx } = stage;

@@ -24,7 +24,9 @@ export class Director {
   constructor(private readonly race: Race, private readonly actors: Actors) {}
 
   private get shot(): Shot {
-    return SHOTS[this.turn % SHOTS.length];
+    // An arena has no road to stand beside.
+    const shot = SHOTS[this.turn % SHOTS.length];
+    return this.race.flags && shot === 'bank' ? 'beside' : shot;
   }
 
   /** Something solid stands between the camera and the vehicle. */

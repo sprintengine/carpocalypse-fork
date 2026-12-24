@@ -7,11 +7,10 @@ import { PACE } from './vehicle';
 
 export type Team = 0 | 1;
 export type Result = Team | 'draw';
-export const TEAMS = ['Blue', 'Purple'] as const;
 /** People and bots take turns, so that the people are spread evenly over the teams. */
 export const teamOf = (id: number): Team => (id % 2) as Team;
 /** The paint of each team, as a number in the list of liveries. */
-export const PAINT = [4, 7] as const;
+export const PAINT = [20, 21] as const;
 
 /** The rules. Times are in seconds of the race, so a second on the clock counts for more than one. */
 export const RULES = {
@@ -35,8 +34,8 @@ export const RULES = {
   score: 6,
   bomb: 50,
 };
-/** What a ram costs: this much for every metre a second above `least`, and something at once. `nose` is the part that whoever hits with the nose takes. */
-const RAM = { least: 5, each: 2.4, once: 4, nose: 0.42, again: 0.7 };
+/** What a ram costs: this much for every metre a second above `least`, and something at once. `nose` is the part that whoever hits with the nose takes. `press` is what it costs in a second when two foes stand and push, so that no heap lasts. */
+const RAM = { least: 4, each: 2.4, once: 4, nose: 0.42, again: 0.7, press: 9 };
 /** Seconds that somebody has to lie on the roof, or to be stuck, before they are put upright. */
 const LIES = 1.5 * PACE;
 const STUCK = 3 * PACE;
@@ -172,7 +171,7 @@ export class Flags {
       if (Math.hypot(x - b.x, z - b.z) > b.radius + 3) l.safe = 0;
       if (r.vehicle.inLava) this.break(r);
     }
-    this.rams();
+    this.rams(dt);
     for (const r of racers) if (!lives[r.id].out && r.vehicle.crewed) this.touch(r);
     for (const f of flags) if (!f.home && f.by === null && (f.loose -= dt) <= 0) this.send(f);
     const [a, b] = this.score;
@@ -204,13 +203,17 @@ export class Flags {
     Object.assign(f, this.fresh(f.team));
   }
 
-  private rams(): void {
+  private rams(dt: number): void {
     const { racers, time } = this.race;
     for (const a of racers) {
       for (const b of racers) {
         if (b.id <= a.id || teamOf(a.id) === teamOf(b.id) || this.out(a) || this.out(b)) continue;
         const [v, w] = [a.vehicle, b.vehicle];
         const pair = a.id * racers.length + b.id;
+        if (Math.abs(v.speed) < 3 && Math.abs(w.speed) < 3 && len(sub(w.pos, v.pos)) < v.spec.half.z + w.spec.half.z + 0.4) {
+          this.hurt(a, RAM.press * dt, b);
+          this.hurt(b, RAM.press * dt, a);
+        }
         if (v.impact < 1.5 || w.impact < 1.5 || time - this.hitAt[pair] < RAM.again) continue;
         const way = sub(w.pos, v.pos);
         const far = len(way);

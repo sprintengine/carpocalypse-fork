@@ -1,4 +1,4 @@
-import type { Arena, Kind } from './arena';
+import type { Arena, Block, Kind } from './arena';
 import { clamp } from './noise';
 import type { Track } from './track';
 
@@ -11,6 +11,13 @@ const ACROSS: Kind[] = ['bridge', 'cave', 'flood', 'gap'];
 const KEPT = 80;
 /** The places that fields lead to are this far apart. */
 const NEAR = 10;
+
+/** Whether a place is under or on a block, or less than a metre beside it. */
+function inside(b: Block, x: number, z: number): boolean {
+  const [s, c] = [Math.sin(b.yaw), Math.cos(b.yaw)];
+  const [dx, dz] = [x - b.x, z - b.z];
+  return Math.abs(dx * c - dz * s) < b.size[0] + 1 && Math.abs(dx * s + dz * c) < b.size[2] + 1;
+}
 
 export type Field = Float32Array;
 
@@ -26,6 +33,8 @@ export class Nav {
   private readonly gate: Int8Array;
   private readonly fixed = new Map<string, Field>();
   private readonly kept = new Map<string, Field>();
+  /** Ramps, vents and steep slopes, which bots leave to people. */
+  private readonly rough: Uint8Array;
   /** Squares that can be reached from a base, and where something can lie. */
   private readonly good: Uint8Array;
 
@@ -37,10 +46,15 @@ export class Nav {
     this.kinds = new Uint8Array(n);
     this.room = new Float32Array(n);
     this.cost = new Float32Array(n);
+    this.rough = new Uint8Array(n);
     this.gate = new Int8Array(n).fill(-1);
     for (let c = 0; c < n; c++) {
       const [x, z] = this.middle(c);
-      const kind = arena.kind(x, z);
+      const there = arena.kind(x, z);
+      // An iron ramp on open ground is not on anybody's way, and hard to get out of from the side.
+      let kind = there === 'open' && arena.blocks.some((b) => b.look === 'ramp' && inside(b, x, z)) ? 'wall' : there;
+      // A pool that lies beside a jump is not a part of it.
+      if (kind === 'gap' && !arena.crossings.some((q) => q.jump && Math.hypot(q.x - x, q.z - z) < 24)) kind = 'lava';
       this.kinds[c] = KINDS.indexOf(kind);
       this.room[c] = kind === 'lava' || kind === 'wall' ? 0 : 99;
       if (!ACROSS.includes(kind)) continue;
@@ -54,15 +68,21 @@ export class Nav {
       const steep = Math.hypot(track.heightAt(x + 2, z) - track.heightAt(x - 2, z), track.heightAt(x, z + 2) - track.heightAt(x, z - 2)) / 4;
       const room = this.room[c];
       const kind = KINDS[this.kinds[c]];
-      this.cost[c] = 1 + (room < 2.6 ? 9 : room < 4 ? 3 : room < 6 ? 1.2 : 0) + (kind === 'gap' ? 3 : 0)
-        + (kind === 'ramp' || kind === 'gap' ? 0 : clamp((steep - 0.3) * 8, 0, 4))
-        + (arena.vents.some((v) => Math.hypot(v.x - x, v.z - z) < v.radius + 2) ? 6 : 0);
+      const bumpy = (kind === 'ramp' || kind === 'gap' ? 0 : clamp((steep - 0.25) * 10, 0, 4))
+        + (arena.vents.some((v) => Math.hypot(v.x - x, v.z - z) < v.radius + 2) ? 6 : 0)
+        + (arena.ramps.some((q) => {
+          const [dx, dz] = [x - q.x, z - q.z];
+          const along = dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw);
+          return along > -1 && along < q.long + 8 && Math.abs(dx * Math.sin(q.yaw) + dz * Math.cos(q.yaw)) < q.half + 3;
+        }) ? 4 : 0);
+      this.rough[c] = bumpy > 2 ? 1 : 0;
+      this.cost[c] = 1 + bumpy + (room < 2.6 ? 9 : room < 4 ? 3 : room < 6 ? 1.2 : room < 10 ? 0.4 : 0) + (kind === 'gap' ? 3 : 0);
     }
     this.good = new Uint8Array(n);
     const from = this.field(arena.bases[0].x, arena.bases[0].z);
     for (let c = 0; c < n; c++) {
       const kind = KINDS[this.kinds[c]];
-      this.good[c] = from[c] < Infinity && this.room[c] > 3 && kind !== 'gap' && kind !== 'flood' ? 1 : 0;
+      this.good[c] = from[c] < Infinity && this.room[c] > 3 && !['gap', 'ramp', 'flood'].includes(kind) ? 1 : 0;
     }
   }
 
@@ -217,12 +237,16 @@ export class Nav {
     return out;
   }
 
-  /** Whether the straight line between two places keeps at least `room` metres away from lava and walls. */
-  clear(x: number, z: number, u: number, v: number, room: number): boolean {
+  roughAt(x: number, z: number): boolean {
+    return !!this.rough[this.cell(x, z)];
+  }
+
+  /** Whether the straight line between two places keeps at least `room` metres away from lava and walls, and off rough ground if they want that. */
+  clear(x: number, z: number, u: number, v: number, room: number, smooth = false): boolean {
     const n = Math.ceil(Math.hypot(u - x, v - z) / 2);
     for (let i = 1; i <= n; i++) {
       const c = this.cell(x + ((u - x) * i) / n, z + ((v - z) * i) / n);
-      if (this.room[c] < room || KINDS[this.kinds[c]] === 'gap') return false;
+      if (this.room[c] < room || KINDS[this.kinds[c]] === 'gap' || (smooth && this.rough[c])) return false;
     }
     return true;
   }
