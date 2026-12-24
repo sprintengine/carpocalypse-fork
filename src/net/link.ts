@@ -212,6 +212,11 @@ export class Link {
     this.shut();
   }
 
+  /** Whether this page is in the race that the room is running. */
+  get following(): boolean {
+    return !!this.race;
+  }
+
   /** Follows the server in this race from now on. */
   follow(race: Race, you: number): void {
     // After a short break this page still has the wheel.

@@ -331,6 +331,7 @@ function clear(): void {
   race = actors = director = null;
 }
 
+const MISSED = 'They are racing. You are in the next one';
 function meet(code?: string): void {
   // The server may have to wake up first.
   say('Getting your game…');
@@ -343,7 +344,7 @@ function meet(code?: string): void {
   };
   link.onRoom = (l) => {
     lost = false;
-    say(l.racing && current === 'menu' ? 'They are racing. You are in the next one' : '');
+    say(l.racing && current === 'menu' ? MISSED : '');
     history.replaceState(null, '', `?game=${l.code}`);
     // After a race the time runs by itself, and people stay where they are.
     const picking = l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
@@ -362,6 +363,8 @@ function meet(code?: string): void {
   link.onStart = (seed, kinds, you, map, names, gears) => {
     // After a lost connection the same race is still on the screen.
     if (!race || director || raceSeed !== seed) {
+      // Somebody may have got to the finish so late that they have not seen the results yet.
+      if (race && current === 'race' && race.racers[mine].finishedAt !== null) pay();
       useMap(map);
       startRace(kinds[you], { seed, kinds, you, gears });
       called = names;
@@ -518,7 +521,10 @@ onPress('#other', () => {
 });
 
 /** The map of the next race. Friends can pick another one while they wait. */
-const nextMap = (): MapId => (link && menu.lobby && !menu.lobby.racing ? menu.lobby.map : mapAfter(raced));
+function nextMap(): MapId {
+  const l = link && menu.lobby;
+  return !l ? mapAfter(raced) : l.racing ? mapAfter(l.map) : l.map;
+}
 /** Does something on the results screen that needs a map. If that has to be built, the screen first shows that it is busy. */
 function busily(id: MapId, run: () => void): void {
   if (stage.id === id) return run();
@@ -554,7 +560,7 @@ function upcoming(now: number, dt: number): void {
   if (done && !link && !settings?.open && !document.body.classList.contains('busy')) rest -= dt;
   const left = link ? menu.left : done ? Math.max(0, rest) : null;
   const id = nextMap();
-  const text = left !== null ? `${MAPS[id].name} in ${Math.ceil(left)}` : done ? `${MAPS[id].name} is next` : '';
+  const text = left !== null ? `${MAPS[id].name} in ${Math.ceil(left)}` : !done ? '' : link && menu.lobby?.racing && !link.following ? MISSED : `${MAPS[id].name} is next`;
   set('#next', !(link && lost) ? text : done ? 'Reconnecting…' : '');
   if (left !== null && Math.ceil(left) !== lastLeft) {
     lastLeft = Math.ceil(left);
@@ -919,6 +925,12 @@ function praise(): void {
   }));
 }
 
+/** Gives out the points for the race on the screen. */
+function pay(): void {
+  won = earned(race!.racers[mine].place, stunts);
+  garage.earn(won, raceSeed);
+}
+
 /** Leaves the road for the podium. The race goes on out of sight, until everybody is there. */
 function celebrate(standing = false): void {
   menu.settle((at) => stage.arrive(at));
@@ -1167,8 +1179,7 @@ function frame(now: number): void {
       finishAt ||= race.time;
       if (race.time - finishAt > 4 * PACE) {
         if (current === 'race') {
-          won = earned(me.place, stunts);
-          garage.earn(won, raceSeed);
+          pay();
           mode('results');
         }
         results();
