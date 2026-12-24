@@ -1,6 +1,6 @@
 import { actionOf, bindingsFrom, isButton, isKey, keyOf, type Action, type Bindings } from './bindings';
 import { Pad, type Make } from './pad';
-import type { Controls } from './sim/vehicle';
+import { rush, type Controls } from './sim/vehicle';
 
 /** Keyboard, gamepad and touch, all turned into the same set of controls. */
 export class Input {
@@ -208,7 +208,8 @@ export class Input {
     this.pad.spend();
   }
 
-  read(dt: number, out: Controls): void {
+  /** `pace` is how fast they are going, in m/s. */
+  read(dt: number, out: Controls, pace: number): void {
     if (this.idle) {
       this.steer = this.throttle = 0;
       this.behind = false;
@@ -236,7 +237,9 @@ export class Input {
     // The race takes it back once it has seen it, because some frames have no step of the race in them.
     if (this.lob || pad.hits.has(button.bomb)) out.bomb = true;
     this.lob = false;
-    this.steer += (target - this.steer) * Math.min(1, dt * 11);
+    // At high speed it takes longer to turn the wheel, so that a tap on a key is a small correction. Letting go works at once.
+    const more = target * this.steer >= 0 && Math.abs(target) > Math.abs(this.steer);
+    this.steer += (target - this.steer) * Math.min(1, dt * 11 * (more ? 1 - 0.55 * rush(pace) : 1));
     if (this.touch) this.wheel.style.transform = `rotate(${(this.steer * 115).toFixed(1)}deg)`;
     out.steer = Math.abs(this.steer) < 0.01 ? 0 : this.steer;
     this.throttle = throttle;
