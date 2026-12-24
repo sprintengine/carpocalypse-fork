@@ -8,7 +8,7 @@ import { Input } from './input';
 import { Menu } from './menu';
 import { RACES } from './music';
 import { Link } from './net/link';
-import { BUILD, CODE, isKind } from './net/wire';
+import { BUILD, isKind, LOBBY } from './net/wire';
 import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
 import { Director } from './render/director';
@@ -287,7 +287,7 @@ menu.onTick = (left) => {
 
 const say = (text: string): void => document.querySelectorAll('.note').forEach((n) => (n.textContent = text));
 
-const padMenu = new PadMenu(input.pad, menu, plate, say, (code) => meet(code));
+const padMenu = new PadMenu(input.pad, menu, plate);
 /** A phone turns its screen off when nobody touches it, so this keeps it on with a gamepad or with friends. */
 let awake: Promise<WakeLockSentinel | null> | null = null;
 function keepAwake(on: boolean): void {
@@ -368,7 +368,8 @@ function outdated(code: string, build: string): boolean {
   return true;
 }
 const MISSED = 'They are racing. You are in the next one';
-function meet(code?: string): void {
+/** Everybody who plays together meets in the same lobby. */
+function meet(): void {
   // The server may have to wake up first.
   say('Getting your game…');
   link?.leave();
@@ -416,7 +417,7 @@ function meet(code?: string): void {
     if (current !== 'race') home();
     say(why === 'gone' ? 'That game has ended' : why === 'full' ? 'That game is full' : why === 'moved' ? 'The game is open in another tab' : 'The game server is not answering');
   };
-  link.open(code);
+  link.open(LOBBY);
 }
 
 // Phones cut the connection of a page that nobody sees, so it is checked as soon as somebody looks again.
@@ -443,25 +444,9 @@ $('#back').addEventListener('click', () => {
   else if (current === 'menu' && menu.screen === 'garage' && link) menu.show('room');
   else home();
 });
-/** With a code this goes to the game that has it, or opens one with it. Without a code the server makes one up. */
 $('#meet').addEventListener('click', () => {
-  const box = $<HTMLInputElement>('#join');
-  const code = box.value;
-  if (code && !CODE.test(code)) {
-    say('A code has 3 to 12 letters or numbers');
-    return box.focus();
-  }
-  box.value = '';
-  box.blur();
   sound.start();
-  meet(code || undefined);
-});
-$<HTMLInputElement>('#join').addEventListener('input', (e) => {
-  const box = e.target as HTMLInputElement;
-  box.value = box.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-});
-$('#join').addEventListener('keydown', (e) => {
-  if (e.code === 'Enter' || e.key === 'Enter') $('#meet').click();
+  meet();
 });
 $('#start').addEventListener('click', () => {
   sound.start();
@@ -1008,7 +993,7 @@ function results(): void {
 const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 const DID: Record<Feat, (n: number) => string> = {
   air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`, bomb: (n) => `bombed people ${times(n)}`,
-  lava: (n) => `fell into the ${stage.track.map.arena?.look === 'ice' ? 'water' : 'lava'} ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
+  lava: (n) => `fell into the ${race!.track.map.arena?.look === 'ice' ? 'water' : 'lava'} ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
 };
 function praise(): void {
   const pay = document.createElement('p');
@@ -1356,14 +1341,14 @@ if (import.meta.env.DEV) {
     },
   });
 }
-// A link from a friend goes straight to their game.
-const invited = new URLSearchParams(location.search).get('game');
+// A link from a friend goes straight to the lobby.
+const invited = new URLSearchParams(location.search).has('game');
 home();
 if (!invited) {
   covered = performance.now() + 4000;
   document.body.classList.add('loading');
 }
 requestAnimationFrame(frame);
-if (invited) meet(invited);
+if (invited) meet();
 sound.preload();
 settings = new Settings(autoFor(phone), input, sound);

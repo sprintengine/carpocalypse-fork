@@ -33,15 +33,17 @@ export interface Spec {
   /** How well the back tyres hold, compared with the front ones. */
   tail: number;
   steer: number;
+  /** How much of the power goes to the front wheels. Without any, the back kicks out more, and with some the vehicle pulls better on ice. */
+  pull: number;
   /** The boost that the driver earns: how many seconds a full one lasts, and the top speed with it, compared with normal. */
   boost: { seconds: number; top: number };
 }
 
 export const SPECS: Record<VehicleKind, Spec> = {
-  jeep: { mass: 1400, half: v3(0.92, 0.5, 1.85), boxY: 0.32, wheelR: 0.55, wheelX: 0.98, front: 1.3, rear: -1.3, wheelY: -0.42, travel: 0.45, accel: 11.5, vmax: 33, grip: 1.5, tail: 0.68, steer: 0.55, boost: { seconds: 3, top: 1.22 } },
-  bike: { mass: 260, half: v3(0.24, 0.42, 0.8), boxY: 0.28, wheelR: 0.42, wheelX: 0.26, front: 0.8, rear: -0.74, wheelY: -0.3, travel: 0.42, accel: 14.5, vmax: 37, grip: 1.55, tail: 0.82, steer: 0.5, boost: { seconds: 1.8, top: 1.45 } },
-  buggy: { mass: 950, half: v3(0.85, 0.42, 1.8), boxY: 0.25, wheelR: 0.54, wheelX: 1.08, front: 1.55, rear: -1.35, wheelY: -0.34, travel: 0.55, accel: 12.6, vmax: 34, grip: 1.55, tail: 0.68, steer: 0.55, boost: { seconds: 3, top: 1.22 } },
-  truck: { mass: 2700, half: v3(1.1, 0.68, 2.45), boxY: 0.62, wheelR: 0.78, wheelX: 1.25, front: 1.62, rear: -1.62, wheelY: -0.42, travel: 0.55, accel: 10.6, vmax: 31, grip: 1.42, tail: 0.6, steer: 0.5, boost: { seconds: 6, top: 1.14 } },
+  jeep: { mass: 1400, half: v3(0.92, 0.5, 1.85), boxY: 0.32, wheelR: 0.55, wheelX: 0.98, front: 1.3, rear: -1.3, wheelY: -0.42, travel: 0.45, accel: 11.5, vmax: 33, grip: 1.5, tail: 0.68, steer: 0.55, pull: 0.3, boost: { seconds: 3, top: 1.22 } },
+  bike: { mass: 260, half: v3(0.24, 0.42, 0.8), boxY: 0.28, wheelR: 0.42, wheelX: 0.26, front: 0.8, rear: -0.74, wheelY: -0.3, travel: 0.42, accel: 14.5, vmax: 37, grip: 1.55, tail: 0.82, steer: 0.5, pull: 0, boost: { seconds: 1.8, top: 1.45 } },
+  buggy: { mass: 950, half: v3(0.85, 0.42, 1.8), boxY: 0.25, wheelR: 0.54, wheelX: 1.08, front: 1.55, rear: -1.35, wheelY: -0.34, travel: 0.55, accel: 12.6, vmax: 34, grip: 1.55, tail: 0.68, steer: 0.55, pull: 0, boost: { seconds: 3, top: 1.22 } },
+  truck: { mass: 2700, half: v3(1.1, 0.68, 2.45), boxY: 0.62, wheelR: 0.78, wheelX: 1.25, front: 1.62, rear: -1.62, wheelY: -0.42, travel: 0.55, accel: 10.6, vmax: 31, grip: 1.42, tail: 0.6, steer: 0.5, pull: 0.3, boost: { seconds: 6, top: 1.14 } },
 };
 
 export interface Controls {
@@ -80,6 +82,16 @@ const DRIFT = { carry: 8, quick: [2.2, 3], most: [0.42, 0.85], back: 2.4, answer
  * in m/s, the back tyres get back up to `hold` of what they lack, so that slides belong to slower bends and to the handbrake.
  */
 const CALM = { over: [2, 3.5], from: 14, to: 34, hold: 0.8 };
+/**
+ * Going slowly, for the tight corners of an arena. The wheels turn `lock` times as far, and with a foot on the gas the back
+ * kicks out: the nose turns `kick` times as fast, until it points `most` radians into the bend. The first number is for a
+ * vehicle that also pulls with its front wheels and for a bike, and the second for a car that only pulls with its back wheels. The tyres spin meanwhile, which costs
+ * up to `spin` of the power, or everybody would be too fast for the corner before they are round it. It leaves the back
+ * tyres `tail` of their hold. All of it fades between the speeds `from` and `to`, in m/s, so that nothing changes for
+ * somebody who goes fast.
+ */
+const TIGHT = { lock: 1.4, kick: [1.6, 1.9], most: [0.62, 0.82], spin: 0.3, tail: [0.5, 0.38], from: 13, to: 24 };
+export const slowly = (pace: number): number => 1 - clamp((pace - TIGHT.from) / (TIGHT.to - TIGHT.from), 0, 1);
 /** How fast somebody goes, from 0 for slowly to 1 for flat out. */
 export const rush = (pace: number): number => clamp((pace - CALM.from) / (CALM.to - CALM.from), 0, 1);
 
@@ -241,7 +253,7 @@ export class Vehicle {
     // A bike is so short that the same angle turns it more, but it hardly slides.
     const long = bike ? 3.4 : s.front - s.rear;
     const most = Math.atan((CALM.over[ctl.handbrake ? 1 : 0] * s.grip * GRAVITY * long) / Math.max(pace, 1) ** 2);
-    const maxSteer = Math.min(most, s.steer / (1 + (pace / 17) ** 1.6)) * (this.crewed && this.lost ? LAME.steer : 1);
+    const maxSteer = Math.min(most, (s.steer * (1 + (TIGHT.lock - 1) * slowly(pace) * (1 - ctl.brake))) / (1 + (pace / 17) ** 1.6)) * (this.crewed && this.lost ? LAME.steer : 1);
     const target = -ctl.steer * maxSteer;
     this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
@@ -265,6 +277,11 @@ export class Vehicle {
     const fast = Math.max(own, this.nitro > 0 ? this.nitroTop : 0);
     // The back only lets go while the driver turns hard. Otherwise the vehicle would go on turning after a tap.
     const loose = 1 - (1 - s.tail) * (1 - CALM.hold * rush(pace)) * clamp((Math.abs(this.steerAngle) / maxSteer - 0.35) / 0.5, 0, 1);
+    const spin = 1 - TIGHT.spin * slowly(pace) * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
+    // Going fast, the power is spread evenly, or whoever keeps a foot on the gas would run wide in every bend.
+    const slow = lame ? 0 : slowly(pace);
+    const front = 0.5 + (s.pull - 0.5) * slow;
+    const kicked = 1 - (1 - TIGHT.tail[this.wild]) * slow * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
     this.grounded = 0;
     this.sliding = 0;
     let normal = v3();
@@ -308,14 +325,15 @@ export class Vehicle {
       w.spin += (vf / s.wheelR) * dt;
 
       let mu = s.grip * gripMul * (gone ? LAME.grip : 1);
-      if (!w.front) mu *= ctl.handbrake ? s.tail * 0.65 : loose;
+      if (!w.front) mu *= ctl.handbrake ? s.tail * 0.65 : loose * kicked;
       const limit = mu * Math.max(load, perWheel * 4) * dt;
       const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1);
       let drive = 0;
+      const share = 2 * (w.front ? front : 1 - front);
       if (ctl.throttle > 0 && !gone) {
-        drive = ctl.throttle * s.accel * this.boost * Math.max(0, 1 - Math.max(0, vf / top) ** 3);
+        drive = share * spin * ctl.throttle * s.accel * this.boost * Math.max(0, 1 - Math.max(0, vf / top) ** 3);
       }
-      if (fast && vf > 0 && !gone) drive += BOOST.push * clamp((s.vmax * fast * (lame ? LAME.top : 1) - vf) / 4, 0, 1);
+      if (fast && vf > 0 && !gone) drive += share * BOOST.push * clamp((s.vmax * fast * (lame ? LAME.top : 1) - vf) / 4, 0, 1);
       if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 : ctl.brake * 7 * Math.max(0, 1 + vf / 9);
       if (ctl.throttle === 0 && ctl.brake === 0) drive -= clamp(vf * 0.5, -1.6, 1.6);
       drive -= clamp(vf, -1, 1) * (0.25 + (1 - road) * 2.2 + this.mud * 0.7);
@@ -360,7 +378,7 @@ export class Vehicle {
       }
       if (this.grounded >= 2) {
         // A gentle push towards the turn that the driver asked for.
-        const wanted = this.turn(ctl.handbrake, s.grip * gripMul * GRAVITY, pace) + this.pull();
+        const wanted = this.turn(ctl.handbrake, ctl.throttle, s.grip * gripMul * GRAVITY, pace) + this.pull();
         const yawRate = dot(body.angvel(), up);
         const now = body.linvel();
         const fast = Math.hypot(now.x, now.z);
@@ -371,7 +389,7 @@ export class Vehicle {
         let yaw = yawRate + (wanted - yawRate) * Math.min(1, dt * (ctl.handbrake ? 3.5 : 5) * Math.max(0.6, hold));
         // Braking takes the hold from the back tyres, and that alone may not spin anybody round. The handbrake may.
         const askew = -Math.atan2(dot(now, left), this.speed);
-        if (!ctl.handbrake && this.speed > 0 && fast > 6 && yaw * askew > 0) yaw *= 1 - clamp((Math.abs(askew) - DRIFT.most[0]) / 0.4, 0, 1);
+        if (!ctl.handbrake && this.speed > 0 && fast > 6 && yaw * askew > 0) yaw *= 1 - clamp((Math.abs(askew) - this.out(ctl.throttle, pace)) / 0.4, 0, 1);
         body.setAngvel(add(body.angvel(), mul(up, yaw - yawRate)), true);
       }
     }
@@ -389,10 +407,22 @@ export class Vehicle {
     this.expected = body.linvel();
   }
 
+  /** Which numbers of TIGHT count. A bike would spin right round with the second ones. */
+  private get wild(): 0 | 1 {
+    return this.spec.pull || this.kind === 'bike' ? 0 : 1;
+  }
+
+  /** How far the back may come out without the handbrake, in radians. */
+  private out(gas: number, pace: number): number {
+    return DRIFT.most[0] + (TIGHT.most[this.wild] - DRIFT.most[0]) * slowly(pace) * gas;
+  }
+
   /** How fast the nose should turn, in radians a second. `hold` is the hardest that the tyres can push sideways, in m/s². */
-  private turn(handbrake: boolean, hold: number, pace: number): number {
+  private turn(handbrake: boolean, gas: number, hold: number, pace: number): number {
     const { front, rear, tail } = this.spec;
-    const asked = clamp((this.speed * Math.tan(this.steerAngle)) / (front - rear), -2.2, 2.2);
+    const push = slowly(pace) * gas;
+    const kick = 1 + (TIGHT.kick[this.wild] - 1) * push;
+    const asked = clamp((this.speed * Math.tan(this.steerAngle) * kick) / (front - rear), -2.2 * kick, 2.2 * kick);
     if (pace < 6 || this.speed < 0) return asked;
     const i = handbrake ? 1 : 0;
     const vel = this.body.linvel();
@@ -402,9 +432,10 @@ export class Vehicle {
     const way = (hold * (1 + tail)) / 2 / pace;
     // The nose answers the wheel on slippery ground as well, and the slide is what differs there.
     const least = (DRIFT.answer * this.spec.grip * GRAVITY * (1 + tail)) / 2 / pace;
-    const most = Math.min(Math.abs(asked), Math.max(way, least) * DRIFT.quick[i]);
+    const most = Math.min(Math.abs(asked), Math.max(way, least) * DRIFT.quick[i] * kick);
+    const furthest = handbrake ? DRIFT.most[1] : this.out(gas, pace);
     // The nearer it is to a full slide, the more it only follows the bend.
-    const full = clamp((askew * Math.sign(asked)) / DRIFT.most[i], 0, 2.5);
+    const full = clamp((askew * Math.sign(asked)) / furthest, 0, 2.5);
     const steady = Math.min(most, way);
     const nose = Math.sign(asked) * (most + (steady - most) * full);
     const straight = 1 - clamp(Math.abs(this.steerAngle) / 0.06, 0, 1);

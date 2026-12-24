@@ -3,6 +3,7 @@ import { teamOf, type Flags } from './flags';
 import type { Field } from './nav';
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
+import { slowly } from './vehicle';
 
 /** What a bot does as long as nothing else comes up. The third one follows their own carrier. */
 type Role = 'attack' | 'escort' | 'chase' | 'guard';
@@ -305,7 +306,9 @@ export class Raiders {
     const angle = Math.atan2(tx * -v.fwd.z + tz * v.fwd.x, tx * v.fwd.x + tz * v.fwd.z);
     const vel = v.body.linvel();
     const slip = speed > 6 ? Math.atan2(vel.x * -v.fwd.z + vel.z * v.fwd.x, speed) : 0;
-    c.steer = clamp((angle + clamp(push, -0.5, 0.5) + slip * 0.4) * 2.6, -1, 1);
+    // With the wheel all the way round, a slow vehicle spins on the spot.
+    const wheel = 1 - 0.3 * slowly(speed);
+    c.steer = clamp((angle + clamp(push, -0.5, 0.5) + slip * 0.4) * 2.6, -wheel, wheel);
     let most = mind.most;
     if (!mind.jump && v.grounded && this.danger(r)) most = 0;
     c.throttle = speed < most ? 1 : 0;

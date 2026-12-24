@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, beforeAll, expect, test } from 'vitest';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { Door } from '../server/door';
 import type { Tell } from '../src/net/wire';
@@ -59,11 +59,15 @@ test('nonsense from the internet does no harm', async () => {
 
 test('a flood of messages closes the connection', async () => {
   await openDoor(4);
-  const { ws, next, closed } = await caller('1.1.1.1');
+  const { ws, next } = await caller('1.1.1.1');
   ws.send(join());
   await next('room');
+  const { clients } = door['sockets'];
+  expect(clients.size).toBe(1);
   for (let i = 0; i < 2000; i++) ws.send('{"t":"kind","kind":"bike"}');
-  await closed;
+  // The server is the one to ask, because the caller does not always notice at once.
+  await vi.waitFor(() => expect(clients.size).toBe(0), 4000);
+  ws.terminate();
 });
 
 test('nobody can take all the rooms, and an empty room makes way for a new one', async () => {

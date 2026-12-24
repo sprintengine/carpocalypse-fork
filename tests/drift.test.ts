@@ -83,3 +83,10 @@ test.each(KINDS)('a %s hardly slides at high speed, and still turns', (kind) => 
     expect(round).toBeGreaterThan(18);
   }
 });
+
+test('going slowly, the back kicks out, and most of all when only the rear wheels drive', () => {
+  const at = (kind: VehicleKind, fast: number): ReturnType<typeof turn> => turn(kind, false, 1, 1.2, undefined, fast);
+  expect(at('buggy', 6).most).toBeGreaterThan(at('jeep', 6).most + 8);
+  expect(at('buggy', 6).most).toBeGreaterThan(at('buggy', 30).most + 15);
+  for (const kind of KINDS) expect(at(kind, 6).after).toBeLessThan(8);
+});
