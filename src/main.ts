@@ -913,6 +913,7 @@ menu.pictures(() => {
   camera.clearViewOffset();
   camera.updateProjectionMatrix();
   focus.copy(menu.focus);
+  stage.around(camera.position);
   light();
   probes.look(focus);
   renderer.setPixelRatio(1);
