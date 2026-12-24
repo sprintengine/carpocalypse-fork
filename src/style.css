@@ -161,6 +161,19 @@ h1 span { display: block; margin-left: .3em; }
 #picks button { width: min(9.5vw, 120px); height: min(16vh, 80px); min-width: 64px; min-height: 44px; background: center / cover; transform: skewX(-8deg); filter: brightness(.6); transition: filter .2s; }
 #picks button:hover, #picks [aria-pressed="true"] { filter: none; }
 #picks [aria-pressed="true"] { box-shadow: 0 0 0 3px #ffd21f; }
+#picks { align-items: center; }
+#shop { padding: 0 .5em; min-height: 44px; font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
+#shop:hover { color: #ffd21f; }
+#picks #shop { width: auto; height: auto; transform: none; filter: none; }
+/* Each column holds the parts for one place on the vehicle, and only one of them fits. */
+#fit { display: none; position: absolute; left: var(--edge); top: 17vh; }
+.fitting #fit { display: block; }
+.fitting :is(#about, #picks) { display: none; }
+#points { margin-bottom: .5em; font-size: clamp(20px, 5vh, 40px); color: #ffd21f; }
+#parts { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); gap: clamp(6px, 1.6vh, 14px); justify-content: start; }
+#parts button { display: flex; align-items: end; justify-content: end; width: min(10vw, 120px); height: min(15vh, 80px); min-width: 64px; min-height: 44px; padding: 2px 8px; background: center / cover; transform: skewX(-8deg); font-size: clamp(15px, 2.8vh, 22px); text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+#parts [aria-pressed="true"] { box-shadow: 0 0 0 3px #ffd21f; }
+#buy { margin-top: clamp(8px, 2.4vh, 22px); font-size: clamp(20px, 4.8vh, 42px); }
 #maps { position: absolute; right: max(64px, calc(var(--edge-right) + 52px)); top: max(3.5vh, 14px); display: none; gap: clamp(14px, 2.4vw, 34px); }
 [data-screen="garage"] #maps, [data-screen="room"] #maps { display: flex; }
 /* The code of the game fills the top of the room, so the maps go to the bottom there. */
@@ -187,20 +200,20 @@ h1 span { display: block; margin-left: .3em; }
 [data-pad="sony"] { --yes: "✕"; --swap: "□"; --name: "△"; --left: "L1"; --right: "R1"; }
 [data-pad="nintendo"] { --yes: "B"; --swap: "Y"; --name: "X"; --left: "L"; --right: "R"; }
 .race.touch[data-pad] #pad { display: none; }
-[data-pad] :is(#race, #start, #again)::after, [data-pad] #swap::before, [data-pad] #maps::before, [data-pad] #maps::after { display: inline-block; min-width: 1.5em; padding: 0 .35em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; }
+[data-pad] :is(#race, #start, #again)::after, [data-pad] #swap::before, [data-pad] #shop::before, [data-pad] #maps::before, [data-pad] #maps::after { display: inline-block; min-width: 1.5em; padding: 0 .35em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; }
 [data-pad] :is(#race, #start, #again)::after { content: var(--yes); margin-left: .5em; vertical-align: .12em; background: #2a1206; color: #ffd21f; }
 [data-pad] #maps { align-items: center; font-size: clamp(18px, 3.8vh, 32px); }
-[data-pad] #maps::before, [data-pad] #maps::after, [data-pad] #swap::before { background: rgb(34 12 5 / .75); color: #fff; }
+[data-pad] #maps::before, [data-pad] #maps::after, [data-pad] #swap::before, [data-pad] #shop::before { background: rgb(34 12 5 / .75); color: #fff; }
 [data-pad] #maps::before { content: var(--left); }
 [data-pad] #maps::after { content: var(--right); }
 #swap { display: none; position: absolute; right: var(--edge-right); bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
 [data-pad] #swap { display: block; }
-#swap::before { content: var(--swap); margin-right: .5em; }
+#swap::before, [data-pad] #shop::before { content: var(--swap); margin-right: .5em; }
 [data-pad][data-screen="room"] #call::before { content: var(--name); display: inline-block; min-width: 1.5em; margin-right: .5em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; background: rgb(34 12 5 / .75); }
 #join::selection, #name::selection { background: #ffd21f; color: #2a1206; }
 [data-pad].race { --name: "☰"; }
 [data-pad] #gear::before { content: var(--name); position: absolute; top: 100%; left: 10px; width: 24px; border-radius: 1em; font-size: 14px; line-height: 24px; text-align: center; background: rgb(34 12 5 / .75); color: #fff; }
-#home .at, #settings .at, #call.at { outline: 3px solid #ffd21f; outline-offset: 6px; }
+#home .at, #settings .at, #fit .at, #call.at { outline: 3px solid #ffd21f; outline-offset: 6px; }
 #settings .at { outline-offset: 0; }
 [data-pad] #settings :focus-visible:not(.at) { outline: none; }
 #home .go.at { background: #fff; }
@@ -219,7 +232,8 @@ h1 span { display: block; margin-left: .3em; }
   #garage { background: linear-gradient(rgb(34 12 5 / .8), transparent 50%, transparent 62%, rgb(34 12 5 / .75)); }
   #about { top: 11vh; width: auto; right: var(--edge); }
   #about h2 { font-size: 18vw; }
-  #picks { bottom: calc(var(--low) + 90px); }
+  #picks { bottom: calc(var(--low) + 90px); flex-wrap: wrap; }
+  #fit { top: 11vh; }
   #code { top: 9vh; }
   #room .note { top: calc(9vh + 14vw); }
   #others { top: calc(9vh + 20vw); }

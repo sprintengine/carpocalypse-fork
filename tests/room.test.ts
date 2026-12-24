@@ -246,3 +246,13 @@ test('friends see the names of a room, and the race keeps the ones that it began
   run(0.1);
   room.close();
 });
+
+test('friends see what the others wear, and only parts that exist', () => {
+  const { room, people: [a, b] } = meet(['jeep', 'truck']);
+  room.hear(b.token, { t: 'gear', gear: { front: 'bar', top: 'rocket' } } as unknown as Ask);
+  expect(a.told.at(-1)).toMatchObject({ t: 'room', gears: [{}, { front: 'bar' }] });
+  begin(room, [a, b]);
+  expect(a.told.find((m) => m.t === 'start')).toMatchObject({ gears: [{}, { front: 'bar' }] });
+  expect(JSON.stringify(a.told)).not.toContain('rocket');
+  room.close();
+});

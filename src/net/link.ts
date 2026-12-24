@@ -1,3 +1,4 @@
+import type { Gear } from '../sim/gear';
 import type { MapId } from '../sim/maps';
 import type { Race, Racer } from '../sim/race';
 import type { Award } from '../sim/style';
@@ -39,7 +40,7 @@ const browser = (): Surroundings => ({
 export class Link {
   lobby: Lobby | null = null;
   onRoom: (l: Lobby) => void = () => {};
-  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[]) => void = () => {};
+  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[]) => void = () => {};
   onAwards: (awards: Award[]) => void = () => {};
   /** The server has stopped running this race. */
   onEnd: () => void = () => {};
@@ -64,7 +65,7 @@ export class Link {
   private counting = false;
 
   /** `map` is the one that a new room starts with. */
-  constructor(private kind: VehicleKind, private readonly map: MapId, private readonly at: Surroundings = browser(), private name = '') {}
+  constructor(private kind: VehicleKind, private readonly map: MapId, private readonly at: Surroundings = browser(), private name = '', private gear: Gear = {}) {}
 
   /** Opens a new room, or joins the one with this code. */
   open(code?: string): void {
@@ -117,7 +118,7 @@ export class Link {
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => {
       const token = (this.code && this.at.kept.getItem(`room-${this.code}`)) || undefined;
-      this.ask({ t: 'join', code: this.code, token, kind: this.kind, map: this.lobby?.map ?? this.map, name: this.name });
+      this.ask({ t: 'join', code: this.code, token, kind: this.kind, map: this.lobby?.map ?? this.map, name: this.name, gear: this.gear });
     };
     ws.onmessage = (e) => {
       if (ws !== this.ws) return;
@@ -156,7 +157,7 @@ export class Link {
       this.at.kept.setItem(`room-${m.code}`, m.token);
       this.onRoom(m);
     } else if (m.t === 'start') {
-      this.onStart(m.seed, m.kinds, m.you, m.map, m.names);
+      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears);
     } else if (m.t === 'awards') {
       this.onAwards(m.awards);
     } else if (m.t === 'end') {
@@ -179,6 +180,11 @@ export class Link {
   call(name: string): void {
     this.name = name;
     this.ask({ t: 'name', name });
+  }
+
+  wear(gear: Gear): void {
+    this.gear = gear;
+    this.ask({ t: 'gear', gear });
   }
 
   pickMap(map: MapId): void {

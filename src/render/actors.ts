@@ -1,11 +1,11 @@
 import * as THREE from 'three';
+import { gearOf, type Gear } from '../sim/gear';
 import { PARTS, type Part } from '../sim/ragdoll';
 import type { Race, Racer } from '../sim/race';
 import { PACE, SPECS } from '../sim/vehicle';
 import { free } from './kit';
 import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
 import { TRUCK_WHEEL } from './vehicles/parts';
-import { gearOf } from './vehicles/gear';
 import { flat, underneath } from './under';
 import { LooseWheels } from './wheels';
 
@@ -52,11 +52,11 @@ export class Actors {
   readonly list: Actor[];
   private readonly loose: LooseWheels;
 
-  constructor(private readonly race: Race, private readonly few = false) {
+  constructor(private readonly race: Race, private readonly few = false, wears: (id: number) => Gear = gearOf) {
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
     this.group.add(this.loose.group);
     this.list = race.racers.map((r) => {
-      const model = buildVehicle(r.vehicle.kind, r.colour, r.id < race.people ? {} : gearOf(r.id));
+      const model = buildVehicle(r.vehicle.kind, r.colour, wears(r.id));
       const under = new THREE.Mesh(flat, underneath.clone());
       this.group.add(model.root, under);
       const bike = r.vehicle.kind === 'bike';

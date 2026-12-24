@@ -15,7 +15,7 @@ export class PadMenu {
   private at = 0;
   /** The code of a friend's game, letter by letter. The last letter is the one that changes. */
   private code: string[] = [];
-  /** The button of the settings that the next press is for. */
+  /** The button of the settings or of the garage that the next press is for. */
   private panel: HTMLElement | null = null;
 
   constructor(private readonly pad: Pad, private readonly menu: Menu, private readonly plate: Nameplate, private readonly say: (text: string) => void, private readonly join: (code: string) => void) {}
@@ -38,7 +38,8 @@ export class PadMenu {
     const yes = hit(BUTTON.A, BUTTON.MENU);
     const no = hit(BUTTON.B);
     const open = pad.on && document.body.classList.contains('settings');
-    if (!open || !this.panel?.getClientRects().length) this.mark(open ? $('#settings input') : null);
+    const area = open ? '#settings' : pad.on && where === 'garage' && menu.fitting ? '#fit' : '';
+    if (!area || !this.panel?.getClientRects().length || !this.panel.closest(area)) this.mark(area ? $(open ? '#settings input' : '#parts button') : null);
     if (!pad.on) {
       // Somebody has gone over to the keyboard.
       this.plate.box.readOnly = false;
@@ -63,7 +64,13 @@ export class PadMenu {
       if (this.code.length) this.spell(hit(BUTTON.A) || pad.step.x > 0, no || pad.step.x < 0);
       else if (yes) this.open();
       else this.at = Math.min(HOME.length - 1, Math.max(0, this.at + (pad.step.x || pad.step.y)));
+    } else if (where === 'garage' && menu.fitting) {
+      if (hit(BUTTON.MENU)) $('#race').click();
+      else if (hit(BUTTON.A)) this.panel?.click();
+      else if (no) $('#back').click();
+      else if (pad.step.x || pad.step.y) this.mark(this.beside(pad.step.x, pad.step.y, '#fit'));
     } else if (where === 'garage') {
+      if (hit(BUTTON.X)) $('#shop').click();
       if (pad.step.x) menu.next(pad.step.x);
       this.map();
       if (yes && (settled || !menu.lobby)) $('#race').click();
@@ -80,7 +87,7 @@ export class PadMenu {
     }
   }
 
-  /** Shows which button of the settings the next press is for. */
+  /** Shows which button the next press is for. */
   private mark(b: HTMLElement | null): void {
     this.panel?.classList.remove('at');
     this.panel = b;
@@ -88,8 +95,8 @@ export class PadMenu {
     b?.scrollIntoView({ block: 'nearest' });
   }
 
-  /** The nearest button or slider of the settings in a direction, or the same one again at the edge. */
-  private beside(x: number, y: number): HTMLElement | null {
+  /** The nearest button or slider in a direction, or the same one again at the edge. */
+  private beside(x: number, y: number, area = '#settings'): HTMLElement | null {
     const middle = (b: HTMLElement): [number, number] => {
       const r = b.getBoundingClientRect();
       return [r.x + r.width / 2, r.y + r.height / 2];
@@ -98,7 +105,7 @@ export class PadMenu {
     const [x0, y0] = middle(this.panel);
     let best = this.panel;
     let near = Infinity;
-    for (const b of document.querySelectorAll<HTMLElement>('#settings button, #settings input')) {
+    for (const b of document.querySelectorAll<HTMLElement>(`${area} button, ${area} input`)) {
       const [dx, dy] = middle(b).map((v, i) => v - [x0, y0][i]);
       const on = dx * x + dy * y;
       const off = Math.abs(dx * y) + Math.abs(dy * x);

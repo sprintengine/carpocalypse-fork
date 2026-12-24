@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import type { Tell } from './net/wire';
 import { free } from './render/kit';
 import { flat, underneath } from './render/under';
-import { livery, buildSeatedRider, buildVehicle, type VehicleModel } from './render/models';
-import type { Gear } from './render/vehicles/gear';
+import { livery, buildSeatedRider, buildPart, buildVehicle, type VehicleModel } from './render/models';
+import { PRICE, type Garage } from './garage';
+import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
 import { MAP_IDS, MAPS, type MapId } from './sim/maps';
 import type { Track } from './sim/track';
 import { KINDS, SPECS, type VehicleKind } from './sim/vehicle';
@@ -16,6 +17,10 @@ const ABOUT: Record<VehicleKind, { name: string; line: string; far: number; top:
   bike: { name: 'Banshee', line: 'A motorbike with teeth. The fastest of all, until something hits you.', far: 5.2, top: 1.7 },
   buggy: { name: 'Reaper', line: 'A stripped muscle car. Quick, light and happy in the air.', far: 7.2, top: 1.6 },
   truck: { name: 'Goliath', line: 'A truck behind a plough. Slow to start. Everybody else moves over.', far: 9.6, top: 2.5 },
+};
+const CALLED: Record<PartName, string> = {
+  bar: 'Ram bar', wedge: 'Wedge', plough: 'Plough', plates: 'Scrap plates', chains: 'Chains', saws: 'Saw blades',
+  flag: 'Torn flag', spikes: 'Spikes', claws: 'Claws', horns: 'Horns', skull: 'Skull',
 };
 /** How each vehicle compares with the others, from a quarter to a full bar. */
 function bars(kind: VehicleKind): number[] {
@@ -33,6 +38,7 @@ const ROW = 4;
 interface Parked {
   kind: VehicleKind;
   colour: number;
+  gear: string;
   model: VehicleModel;
   /** Where it rolls to, across the road and along it. */
   lane: number;
@@ -60,7 +66,7 @@ export class Menu {
   private endsAt: number | null = null;
   private readonly at = new THREE.Vector3();
 
-  constructor(private track: Track, private readonly camera: THREE.PerspectiveCamera, view: HTMLElement, kind: VehicleKind) {
+  constructor(private track: Track, private readonly camera: THREE.PerspectiveCamera, view: HTMLElement, kind: VehicleKind, private readonly garage: Garage) {
     this.kind = kind;
     this.spot = track.sampleAt(track.main, track.startS + 14);
     this.far = ABOUT[kind].far;
@@ -69,8 +75,21 @@ export class Menu {
       b.dataset.kind = k;
       b.ariaLabel = ABOUT[k].name;
       b.addEventListener('click', () => this.pick(k));
-      $('#picks').append(b);
+      $('#picks').insertBefore(b, $('#shop'));
     }
+    for (const part of PLACES.flatMap((p) => PARTS_OF[p] as readonly PartName[])) {
+      const b = document.createElement('button');
+      b.dataset.part = part;
+      b.addEventListener('click', () => {
+        garage.tap(part);
+        this.dressed();
+      });
+      $('#parts').append(b);
+    }
+    $('#shop').addEventListener('click', () => this.fit(true));
+    $('#buy').addEventListener('click', () => {
+      if (garage.buy()) this.dressed();
+    });
     for (const id of MAP_IDS) {
       const b = document.createElement('button');
       b.dataset.map = id;
@@ -91,6 +110,25 @@ export class Menu {
       if (this.screen !== 'garage' || !open() || e.target instanceof HTMLInputElement) return;
       if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') this.next(e.code === 'ArrowRight' ? 1 : -1);
     });
+    this.write();
+  }
+
+  /** Whether the parts are open, which cover the left side of the garage. */
+  get fitting(): boolean {
+    return document.body.classList.contains('fitting');
+  }
+
+  fit(on: boolean): void {
+    document.body.classList.toggle('fitting', on);
+    const tried = this.garage.trying;
+    this.garage.trying = null;
+    if (tried) this.dressed();
+    else this.write();
+  }
+
+  /** The vehicle in the garage wears something else now. */
+  private dressed(): void {
+    this.park(0);
     this.write();
   }
 
@@ -117,8 +155,8 @@ export class Menu {
 
   /** Takes a small picture of one vehicle for its button. It is false when all buttons have one. */
   picture(take: () => string): boolean {
-    const b = document.querySelector<HTMLElement>('#picks button:not([style])');
-    if (!b) return false;
+    const b = document.querySelector<HTMLElement>('#picks [data-kind]:not([style])');
+    if (!b) return this.sketch(take);
     const kind = b.dataset.kind as VehicleKind;
     const model = this.build(kind, 0);
     const others = this.group.children.filter((o) => o.visible);
@@ -136,7 +174,34 @@ export class Menu {
     return true;
   }
 
+  /** Takes a small picture of one part, once all the vehicles have theirs. */
+  private sketch(take: () => string): boolean {
+    const b = document.querySelector<HTMLElement>('#parts button:not([style])');
+    if (!b) return false;
+    const model = buildPart(b.dataset.part as PartName);
+    const others = this.group.children.filter((o) => o.visible);
+    for (const o of others) o.visible = false;
+    const [hidden, focus] = [!this.group.visible, this.focus.clone()];
+    this.group.visible = true;
+    const { spot } = this;
+    model.rotation.y = Math.atan2(spot.tx, spot.tz) + 0.8;
+    const ball = new THREE.Box3().setFromObject(model).getBoundingSphere(new THREE.Sphere());
+    // The middle of the part goes where the camera looks.
+    model.position.set(spot.x, spot.y + 1, spot.z).sub(ball.center);
+    this.group.add(model);
+    this.aim(ball.radius * 3.4, 0);
+    b.style.backgroundImage = `url(${take()})`;
+    this.group.remove(model);
+    free(model);
+    for (const o of others) o.visible = true;
+    this.group.visible = !hidden;
+    this.focus.copy(focus);
+    return true;
+  }
+
   show(screen: Screen): void {
+    document.body.classList.remove('fitting');
+    this.garage.trying = null;
     this.screen = screen;
     this.since = performance.now();
     document.body.dataset.screen = screen;
@@ -189,7 +254,7 @@ export class Menu {
   private park(way: number): void {
     for (const s of this.shown) if (way && !s.leaving) Object.assign(s, { leaving: true, from: -way, at: performance.now() });
     if (!way) for (const s of this.shown.splice(0)) this.drop(s.model);
-    const model = this.build(this.kind, this.colour);
+    const model = this.build(this.kind, this.colour, this.garage.shown);
     this.group.add(model.root);
     this.shown.push({ kind: this.kind, model, from: way, at: performance.now(), leaving: false });
   }
@@ -236,13 +301,14 @@ export class Menu {
       const kind = l.kinds[id];
       const lane = (n / 2 - 0.5 - (i % ROW)) * (row ? 4.3 : 3.9) + (row % 2 ? 1.6 : 0);
       const along = -row * 6;
+      const gear = JSON.stringify(l.gears[id]);
       const was = old.find((p) => p.colour === id);
       const name = was?.name ?? document.createElement('span');
-      if (was && was.kind === kind) return Object.assign(was, { lane, along });
-      const model = this.build(kind, id);
+      if (was && was.kind === kind && was.gear === gear) return Object.assign(was, { lane, along });
+      const model = this.build(kind, id, l.gears[id]);
       if (was) this.drop(was.model);
       this.group.add(model.root);
-      return { kind, colour: id, model, lane, along, atLane: was?.atLane ?? lane, atAlong: was?.atAlong ?? along - 14, name };
+      return { kind, colour: id, gear, model, lane, along, atLane: was?.atLane ?? lane, atAlong: was?.atAlong ?? along - 14, name };
     });
     for (const p of old) {
       if (this.grid.some((q) => q.colour === p.colour)) continue;
@@ -269,7 +335,21 @@ export class Menu {
     $('#about h2').textContent = about.name;
     $('#about p').textContent = about.line;
     document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${bars(this.kind)[i]}%`));
-    for (const b of document.querySelectorAll<HTMLElement>('#picks button')) b.ariaPressed = String(b.dataset.kind === this.kind);
+    for (const b of document.querySelectorAll<HTMLElement>('#picks [data-kind]')) b.ariaPressed = String(b.dataset.kind === this.kind);
+    const { trying, kept } = this.garage;
+    $('#points').textContent = `${kept.points} points`;
+    const worn = Object.values(this.garage.shown) as PartName[];
+    for (const b of document.querySelectorAll<HTMLElement>('#parts button')) {
+      const part = b.dataset.part as PartName;
+      b.textContent = kept.owned.includes(part) ? '' : String(PRICE[part]);
+      b.ariaLabel = [CALLED[part], b.textContent].filter(Boolean).join(', ');
+      b.ariaPressed = String(worn.includes(part));
+    }
+    const buy = $<HTMLButtonElement>('#buy');
+    buy.hidden = !trying;
+    const short = trying ? PRICE[trying] - kept.points : 0;
+    buy.disabled = short > 0;
+    buy.textContent = short > 0 ? `${short} more points` : 'Buy';
     const l = this.lobby;
     $('#race').textContent = l ? 'Ready' : 'Race';
     if (!l) return;

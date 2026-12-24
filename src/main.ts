@@ -2,6 +2,7 @@ import '@fontsource/barlow-condensed/latin-600-italic.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import * as THREE from 'three';
 import { Sound } from './audio';
+import { earned, Garage } from './garage';
 import { Input } from './input';
 import { Menu } from './menu';
 import { RACES } from './music';
@@ -21,6 +22,7 @@ import { quality } from './render/surface';
 import { Podium } from './podium';
 import { Nameplate } from './nameplate';
 import { Settings } from './settings';
+import { gearOf, type Gear } from './sim/gear';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, type MapId } from './sim/maps';
 import type { Award, Feat, Way } from './sim/style';
@@ -37,6 +39,9 @@ const NAMES = [
 const plate = new Nameplate();
 /** The names that the people on this grid gave themselves. */
 let called: string[] = [];
+/** What the people on this grid wear. The bots have their own. */
+let worn: Gear[] = [];
+const wears = (id: number): Gear => worn[id] ?? gearOf(id);
 /** Bots share the other names with people who have not given one. Only you are called You then. */
 const nameOf = (id: number): string =>
   (id === mine ? plate.name || 'You' : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || (id === 0 ? 'Ziggy' : NAMES[id]);
@@ -204,7 +209,9 @@ function mode(m: 'menu' | 'race' | 'results'): void {
 }
 
 const kept = localStorage.getItem('kind');
-const menu = new Menu(stage.track, camera, renderer.domElement, isKind(kept) ? kept : 'jeep');
+const garage = new Garage();
+const menu = new Menu(stage.track, camera, renderer.domElement, isKind(kept) ? kept : 'jeep', garage);
+garage.onWear = (gear) => link?.wear(gear);
 menu.nameOf = nameOf;
 scene.add(menu.group);
 menu.onKind = (kind) => {
@@ -316,7 +323,7 @@ function meet(code?: string): void {
   // The server may have to wake up first.
   say('Getting your game…');
   link?.leave();
-  link = new Link(menu.kind, stage.id, undefined, plate.name);
+  link = new Link(menu.kind, stage.id, undefined, plate.name, garage.kept.worn);
   link.onLost = () => say('Reconnecting…');
   link.onRoom = (l) => {
     say(l.racing && current === 'menu' ? 'They are racing. You are in the next one' : '');
@@ -337,11 +344,11 @@ function meet(code?: string): void {
     // Somebody has pressed Start, so everybody picks a vehicle now.
     menu.show('garage');
   };
-  link.onStart = (seed, kinds, you, map, names) => {
+  link.onStart = (seed, kinds, you, map, names, gears) => {
     // After a lost connection the same race is still on the screen.
     if (!race || director || raceSeed !== seed) {
       useMap(map);
-      startRace(kinds[you], { seed, kinds, you });
+      startRace(kinds[you], { seed, kinds, you, gears });
       called = names;
     }
     link!.follow(race!, you);
@@ -377,7 +384,8 @@ $('#race').addEventListener('click', (e) => {
   menu.show('room');
 });
 $('#back').addEventListener('click', () => {
-  if (current === 'menu' && menu.screen === 'garage' && link) menu.show('room');
+  if (current === 'menu' && menu.fitting) menu.fit(false);
+  else if (current === 'menu' && menu.screen === 'garage' && link) menu.show('room');
   else home();
 });
 $('#meet').addEventListener('click', () => {
@@ -408,6 +416,9 @@ let shake = 0;
 let lastCount = 9;
 let camYaw = 0;
 let finishAt = 0;
+/** The stunts of this race, and the points that it brought. */
+let stunts = 0;
+let won = 0;
 const camPos = new THREE.Vector3();
 /** Where the camera wanted to be, and to look, in the last frame. */
 const camWas = new THREE.Vector3();
@@ -426,9 +437,11 @@ function sideways(): void {
 // Tapping the message turns the page on a phone that has its rotation locked.
 $('#turn').addEventListener('click', sideways);
 
-function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number }): void {
+function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[] }): void {
   sound.start();
   called = [];
+  worn = friends?.gears ?? [garage.kept.worn];
+  stunts = won = 0;
   plate.close();
   // Only a tap may ask for the full screen.
   if (phone && navigator.userActivation?.isActive !== false) sideways();
@@ -437,7 +450,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
   mine = friends?.you ?? 0;
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed);
-  actors = new Actors(race, gfx.lean);
+  actors = new Actors(race, gfx.lean, wears);
   scene.add(actors.group);
   menu.group.visible = false;
   lastCount = 9;
@@ -532,7 +545,10 @@ function handle(e: RaceEvent): void {
     if (me || heard(e) > 0.5) sound.boost(heard(e) * (me ? 1 : 0.4));
     if (me) shake = Math.max(shake, 0.22);
   } else if (e.type === 'style') {
-    if (me) wow(e.way);
+    if (me) {
+      wow(e.way);
+      stunts++;
+    }
   } else if (e.type === 'thrown') {
     sound.yell(heard(e));
     fallen.add(e.id);
@@ -789,7 +805,10 @@ const DID: Record<Feat, (n: number) => string> = {
   lava: (n) => `fell into the lava ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
 };
 function praise(): void {
-  $('#awards').replaceChildren(...(given ?? (race!.judge ? race!.awards : [])).map((a) => {
+  const pay = document.createElement('p');
+  pay.className = 'me';
+  pay.textContent = `You earned ${won} points`;
+  $('#awards').replaceChildren(pay, ...(given ?? (race!.judge ? race!.awards : [])).map((a) => {
     const p = document.createElement('p');
     p.className = a.id === mine ? 'me' : '';
     p.textContent = `${nameOf(a.id)} ${DID[a.feat](a.n)}`;
@@ -800,7 +819,7 @@ function praise(): void {
 /** Leaves the road for the podium. The race goes on out of sight, until everybody is there. */
 function celebrate(): void {
   menu.settle((at) => stage.arrive(at));
-  podium = new Podium(race!, menu, camera, stage.fx);
+  podium = new Podium(race!, menu, camera, stage.fx, wears);
   podium.onLand = (place) => sound.land(place === 1 ? 14 : 9, 1);
   scene.add(podium.group);
   $('#dip').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
@@ -1044,7 +1063,11 @@ function frame(now: number): void {
     if (me.finishedAt !== null) {
       finishAt ||= race.time;
       if (race.time - finishAt > 4 * PACE) {
-        if (current === 'race') mode('results');
+        if (current === 'race') {
+          won = earned(me.place, stunts);
+          garage.earn(won, raceSeed);
+          mode('results');
+        }
         results();
         praise();
       }
