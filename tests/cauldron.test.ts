@@ -1,4 +1,6 @@
 import { beforeAll, expect, test } from 'vitest';
+import { Room } from '../src/net/room';
+import type { Tell } from '../src/net/wire';
 import { trackOf } from '../src/sim/maps';
 import { BURN, initPhysics, Race, type Racer } from '../src/sim/race';
 import type { Route, Track } from '../src/sim/track';
@@ -79,10 +81,9 @@ test('whoever turns left goes into the volcano, wherever they are on the lower r
   }
 });
 
-test.each(KINDS)('a %s clears the big jump with the boost', (kind) => {
-  const name = 'the big jump';
-  const gap = road(name).samples.find((p) => !p.solid)!.d;
-  const { race, r } = drop(kind, name, gap - 62, 26);
+test.each(KINDS.flatMap((kind) => [['the big jump', kind], ['before the breach', kind]] as const))('%s: a %s gets across with the boost', (name, kind) => {
+  const broken = road(name).samples.filter((p) => !p.solid);
+  const { race, r } = drop(kind, name, broken[0].d - 62, 24);
   r.bot = true;
   const seen: string[] = [];
   let air = 0;
@@ -94,6 +95,24 @@ test.each(KINDS)('a %s clears the big jump with the boost', (kind) => {
   }
   expect(air).toBeGreaterThan(1);
   expect(seen).not.toContain('lava');
-  expect(track.sampleAt(r.route, r.s).d).toBeGreaterThan(gap + 40);
+  expect(r.s).toBeGreaterThan(broken.at(-1)!.s);
   race.dispose();
+});
+
+test('friends can race here together', () => {
+  let now = 0;
+  const told: Tell[] = [];
+  const room = new Room('TEST', 'canyon', () => now);
+  const hear = (m: unknown): unknown => typeof m === 'string' && told.push(JSON.parse(m) as Tell);
+  const one = room.join(hear, 'jeep', undefined, () => 'a')!;
+  const two = room.join(hear, 'truck', undefined, () => 'b')!;
+  room.hear(one, { t: 'map', map: 'cauldron' });
+  room.hear(one, { t: 'go' });
+  room.hear(one, { t: 'ready' });
+  room.hear(two, { t: 'ready' });
+  now += 10;
+  room.tick();
+  expect(told.filter((m) => m.t === 'start')).toHaveLength(2);
+  expect(told.at(-1)).toMatchObject({ t: 'start', map: 'cauldron' });
+  room.close();
 });
