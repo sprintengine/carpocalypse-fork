@@ -290,13 +290,13 @@ export class Flags {
     if (t.lies > LIES || t.stuck > STUCK) this.upright(r);
   }
 
-  /** Puts somebody on their wheels where they are, or on the nearest free ground. */
-  upright(r: Racer): void {
+  /** Puts somebody on their wheels where they are, or on the nearest free ground. A bot that got stuck goes further from the lava and the walls, and looks at where it wants to go. */
+  upright(r: Racer, to?: { x: number; z: number }): void {
     if (this.out(r) || this.won !== null || r.vehicle.inLava || len(r.vehicle.body.linvel()) > 6) return;
     const { pos, fwd } = r.vehicle;
-    const [x, z] = this.nav.nearest(pos.x, pos.z);
+    const [x, z] = this.nav.nearest(pos.x, pos.z, !!to);
     Object.assign(this.trouble[r.id], { lies: 0, stuck: 0 });
-    this.race.put(r, v3(x, this.race.track.floorAt(x, pos.y + 1, z) + 1.1, z), Math.atan2(fwd.x, fwd.z));
+    this.race.put(r, v3(x, this.race.track.floorAt(x, pos.y + 1, z) + 1.1, z), to ? Math.atan2(to.x - x, to.z - z) : Math.atan2(fwd.x, fwd.z));
   }
 
   /** The match is over. The winners come first, and in each team whoever did the most. */

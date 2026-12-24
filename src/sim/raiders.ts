@@ -332,7 +332,7 @@ export class Raiders {
     if (mind.back > 0 && [4, 7, 10].some((d) => ['lava', 'gap'].includes(this.flags.nav.kindAt(pos.x - fwd.x * d, pos.z - fwd.z * d)))) mind.back = 0;
     if (Math.hypot(pos.x - mind.was.x, pos.z - mind.was.z) > 5) mind.was = { x: pos.x, z: pos.z, at: time };
     else if (time - mind.was.at > 6) {
-      this.flags.upright(r);
+      this.flags.upright(r, mind);
       this.moved(r);
     }
   }
