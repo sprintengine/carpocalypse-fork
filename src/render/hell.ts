@@ -10,7 +10,7 @@ import { LAYER } from './surface';
 export const HELL = {
   haze: '#6b3110', fog: [60, 1100] as [number, number], sun: ['#ffcf9c', 2.7] as [string, number],
   /** The light from above is dim smoke, and the light from below is lava. */
-  above: '#a87c56', below: '#ff6a24', ambient: 0.75, shine: 0.42, bloom: 0.42,
+  above: '#a87c56', below: '#ff6a24', ambient: 0.75, shine: 0.42, bloom: 0.42, garage: 2.4,
 };
 
 /** All moving parts of the look share one clock. */
