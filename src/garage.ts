@@ -80,10 +80,12 @@ export class Garage {
       this.trying = this.trying === part ? null : part;
       return;
     }
-    this.trying = null;
     const place = placeOf(part);
+    // Whoever goes back to their own part from one that they only tried on keeps it on.
+    const off = this.shown[place] === part;
+    this.trying = null;
     const worn = { ...k.worn, [place]: part } as Gear;
-    if (k.worn[place] === part) delete worn[place];
+    if (off) delete worn[place];
     this.keep({ ...k, worn });
     this.onWear(worn);
   }

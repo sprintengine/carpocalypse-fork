@@ -47,7 +47,7 @@ export function bindingsFrom(kept: string | null): Bindings {
     const values = Object.values(full);
     return values.every(good) && new Set(values).size === values.length ? full : { ...usual };
   };
-  return { keys: mend(all?.keys, USUAL.keys, ['KeyE', 'KeyQ', 'KeyF', 'KeyX'], isKey), pad: mend(all?.pad, USUAL.pad, [BUTTON.LB, BUTTON.X], isButton) };
+  return { keys: mend(all?.keys, USUAL.keys, ['KeyE', 'KeyQ', 'KeyF', 'KeyX'], isKey), pad: mend(all?.pad, USUAL.pad, [BUTTON.LB, ...Object.values(BUTTON).filter(isButton)], isButton) };
 }
 
 const SIGNS: Record<string, string> = {

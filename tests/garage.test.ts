@@ -35,8 +35,10 @@ test('people try a part on, buy it once they can, and take it off again', () => 
   g.tap('plough');
   expect([g.shown, g.kept.worn, told.length]).toEqual([{ front: 'plough' }, { front: 'wedge' }, 1]);
   g.tap('wedge');
+  expect([g.shown, g.kept.worn]).toEqual([{ front: 'wedge' }, { front: 'wedge' }]);
+  g.tap('wedge');
   expect(new Garage(store).kept.worn).toEqual({});
-  expect(told).toEqual([{ front: 'wedge' }, {}]);
+  expect(told.at(-1)).toEqual({});
 });
 
 test('broken garages fall back, and nobody wears what they do not own', () => {

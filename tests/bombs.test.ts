@@ -1,5 +1,6 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { bindingsFrom, USUAL } from '../src/bindings';
+import { BUTTON } from '../src/pad';
 import { readMine, writeMine } from '../src/net/wire';
 import { BOMB } from '../src/sim/bombs';
 import { trackOf } from '../src/sim/maps';
@@ -84,4 +85,7 @@ test('whoever uses the key of the bomb for something else keeps their controls',
   const { bomb: _, ...old } = { ...USUAL.keys, go: 'KeyE' };
   const { keys } = bindingsFrom(JSON.stringify({ keys: old }));
   expect(keys).toEqual({ ...old, bomb: 'KeyQ' });
+  const { bomb: __, ...buttons } = { ...USUAL.pad, handbrake: BUTTON.X, boost: BUTTON.LB };
+  const { pad } = bindingsFrom(JSON.stringify({ pad: buttons }));
+  expect(pad).toEqual({ ...buttons, bomb: BUTTON.A });
 });
