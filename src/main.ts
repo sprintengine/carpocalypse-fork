@@ -993,7 +993,7 @@ function results(): void {
 const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 const DID: Record<Feat, (n: number) => string> = {
   air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`, bomb: (n) => `bombed people ${times(n)}`,
-  lava: (n) => `fell into the ${stage.track.map.arena?.look === 'ice' ? 'water' : 'lava'} ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
+  lava: (n) => `fell into the ${race!.track.map.arena?.look === 'ice' ? 'water' : 'lava'} ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
 };
 function praise(): void {
   const pay = document.createElement('p');
