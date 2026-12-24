@@ -47,9 +47,10 @@ let called: string[] = [];
 /** What the people on this grid wear. The bots have their own. */
 let worn: Gear[] = [];
 const wears = (id: number): Gear => worn[id] ?? gearOf(id);
+const spare = (id: number): string => (id === 0 ? 'Ziggy' : NAMES[id]);
 /** Bots share the other names with people who have not given one. Only you are called You then. */
 const nameOf = (id: number): string =>
-  (id === mine ? plate.name || 'You' : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || (id === 0 ? 'Ziggy' : NAMES[id]);
+  (id === mine ? plate.name || 'You' : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || spare(id);
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const input = new Input($('#pad'));
 const phone = input.touch;
@@ -499,7 +500,8 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     teams = new FlagHud(race, mine, nameOf);
   }
   discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
-    id: r.id, name: r.id < (friends?.kinds.length ?? 0) ? nameOf(r.id) : null,
+    // The room may have other people in it by now than the grid.
+    id: r.id, name: r.id < (friends?.kinds.length ?? 0) ? friends!.names[r.id] || spare(r.id) : null,
     colour: race!.flags ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: !!race!.flags && teamOf(r.id) !== teamOf(mine),
   })));
   scene.add(discs.group);
