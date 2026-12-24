@@ -19,6 +19,8 @@ bike's is short but much faster. You choose when to use it, and a
 ram with the boost on hits twice as hard. Bots do that too, and they go for people first. The first
 three end up on a podium, beside awards for things like the longest jump.
 
+Every bot has its own look, with rams, chains, blades, horns and flags bolted on. They change nothing about how it drives.
+
 ## Play
 
 ```bash

@@ -3,6 +3,7 @@ import type { Tell } from './net/wire';
 import { free } from './render/kit';
 import { flat, underneath } from './render/under';
 import { livery, buildSeatedRider, buildVehicle, type VehicleModel } from './render/models';
+import type { Gear } from './render/vehicles/gear';
 import { MAP_IDS, MAPS, type MapId } from './sim/maps';
 import type { Track } from './sim/track';
 import { KINDS, SPECS, type VehicleKind } from './sim/vehicle';
@@ -163,8 +164,8 @@ export class Menu {
     return this.lobby?.you ?? 0;
   }
 
-  build(kind: VehicleKind, colour: number): VehicleModel {
-    const model = buildVehicle(kind, colour);
+  build(kind: VehicleKind, colour: number, gear?: Gear): VehicleModel {
+    const model = buildVehicle(kind, colour, gear);
     if (kind === 'bike') model.tilt.add(buildSeatedRider(colour));
     const s = SPECS[kind];
     const dark = new THREE.Mesh(flat, underneath);

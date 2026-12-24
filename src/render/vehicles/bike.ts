@@ -3,8 +3,7 @@ import { markOf, type Livery } from './livery';
 import { BODY, chain, coilover, DARK, hazard, holed, IRON, lamp, onSide, PIPE, spike } from './parts';
 
 /** A tall scrambler with its engine and chain on show, and a warning on its tank. */
-export function bike(look: Livery): Kit {
-  const k = new Kit(true);
+export function bike(look: Livery, k = new Kit(true)): Kit {
   const mark = markOf(look);
   // Frame.
   k.tube([[0, 0.72, 0.42], [0, 0.6, 0.2], [0, 0.52, -0.36], [0, 0.62, -0.7]], 0.04, PIPE, 'iron', 0.08);
@@ -64,8 +63,7 @@ export function bike(look: Livery): Kit {
 }
 
 /** The forks, bars, lamp and mudguard, which turn with the steering. */
-export function bikeFront(look: Livery): Kit {
-  const k = new Kit(true);
+export function bikeFront(look: Livery, k = new Kit(true)): Kit {
   // The origin is the middle of the front wheel, and the forks lean back from it.
   for (const x of [-0.17, 0.17]) {
     k.cyl(0.04, 0.4, [x, 0.92, -0.3], '#b07a2a', 'metal', [-0.32, 0, 0], 10);

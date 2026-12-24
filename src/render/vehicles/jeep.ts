@@ -4,8 +4,7 @@ import { markOf, type Livery } from './livery';
 import { addWheel, axles, BODY, chain, DARK, hazard, holed, IRON, lamp, mesh, onSide, PIPE, seatedDriver, seats, skull, spike } from './parts';
 
 /** A short, upright jeep in a cage, with mesh for windows, tusks, and a skull on its spare wheel. */
-export function jeep(look: Livery): Kit {
-  const k = new Kit(true);
+export function jeep(look: Livery, k = new Kit(true), bare = false): Kit {
   const mark = markOf(look);
   axles(k, 'jeep', 0.36);
 
@@ -72,7 +71,8 @@ export function jeep(look: Livery): Kit {
       k.box([0.2, 0.012, 0.014], [x * 0.7, 0.62 + t, -1.76], '#4a433e', 'metal', [0, 0, 0], 0);
       k.box([0.012, 0.2, 0.014], [x * 0.7 + t, 0.62, -1.76], '#4a433e', 'metal', [0, 0, 0], 0);
     }
-    // Tusks.
+    // Tusks, unless something else is bolted on there.
+    if (bare) continue;
     k.cyl(0.1, 0.1, [x * 0.52, 0.12, 2.0], '#3a3431', 'iron', [Math.PI / 2, 0, 0], 10);
     const tusk: XYZ[] = [[0.52, 0.12, 2.03], [0.54, 0.04, 2.22], [0.52, 0.04, 2.38], [0.47, 0.12, 2.5]];
     const size = [0.075, 0.06, 0.04, 0.006];

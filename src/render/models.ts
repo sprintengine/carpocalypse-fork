@@ -6,6 +6,7 @@ import { emptied, Kit } from './kit';
 import { bike, bikeFront } from './vehicles/bike';
 import { car } from './vehicles/car';
 import { jeep } from './vehicles/jeep';
+import { dress, dressFork, saw, type Gear } from './vehicles/gear';
 import { LIVERIES, livery } from './vehicles/livery';
 import { addWheel, drawPart, partMatrix, TRUCK_WHEEL } from './vehicles/parts';
 import { TANDEM, truck } from './vehicles/truck';
@@ -13,11 +14,21 @@ import { TANDEM, truck } from './vehicles/truck';
 export { LIVERIES, livery };
 
 const cache = new Map<string, THREE.Group>();
-/** Twenty racers share a few designs, so each one is built once and then cloned. */
+/** Each design is built once and then cloned. */
 function cached(key: string, build: () => THREE.Group): THREE.Group {
   let g = cache.get(key);
   if (!g) cache.set(key, (g = build()));
   return g.clone();
+}
+
+/** Bots come in many designs of a few megabytes each, so only the ones that were used last are kept: enough for one race. */
+const KEEP = 20;
+const dressed: string[] = [];
+function remember(key: string): void {
+  const i = dressed.indexOf(key);
+  if (i >= 0) dressed.splice(i, 1);
+  dressed.push(key);
+  if (dressed.length > KEEP) cache.delete(dressed.shift()!);
 }
 
 const wheelModel = (kind: VehicleKind): THREE.Group => cached(`wheel-${kind}`, () => addWheel(new Kit(true), kind).build());
@@ -34,14 +45,16 @@ export interface VehicleModel {
   crew: { mesh: THREE.Mesh; whole: THREE.BufferGeometry; empty: THREE.BufferGeometry }[];
 }
 
-export function buildVehicle(kind: VehicleKind, colour: number): VehicleModel {
+export function buildVehicle(kind: VehicleKind, colour: number, gear: Gear = {}): VehicleModel {
   const look = livery(colour);
+  const worn = `${colour % LIVERIES.length}-${Object.values(gear).join('-')}`;
   const root = new THREE.Group();
   const dirt = { value: 0.15 };
   const tilt = new THREE.Group();
   root.add(tilt);
   const make = { jeep, buggy: car, truck, bike }[kind];
-  tilt.add(cached(`${kind}-${colour % LIVERIES.length}`, () => make(look).build()));
+  tilt.add(cached(`${kind}-${worn}`, () => make(look, dress(new Kit(true), kind, gear, look), !!gear.front).build()));
+  if (Object.keys(gear).length) remember(`${kind}-${worn}`);
   const wheels: VehicleModel['wheels'] = [];
   const s = SPECS[kind];
   const spots: [number, number][] = kind === 'bike'
@@ -50,14 +63,19 @@ export function buildVehicle(kind: VehicleKind, colour: number): VehicleModel {
   let fork: THREE.Group | null = null;
   soil(tilt, dirt, false);
   const rolling = new THREE.Group();
+  const blades = (spin: THREE.Group, side: number): void => {
+    if (gear.sides === 'saws') spin.add(cached(`saw-${kind}-${side}`, () => saw(new Kit(true), kind, side).build()));
+  };
   for (const [x, z] of spots) {
     const mount = new THREE.Group();
     mount.position.set(x, s.wheelY, z);
     const spin = wheelModel(kind);
+    // A bike has room for a blade on both sides of its wheels.
+    for (const side of x ? [Math.sign(x)] : [1, -1]) blades(spin, side);
     rolling.add(spin);
     if (kind === 'bike' && z > 0) {
       fork = mount;
-      const bars = cached(`fork-${colour % LIVERIES.length}`, () => bikeFront(look).build());
+      const bars = cached(`fork-${worn}`, () => bikeFront(look, dressFork(new Kit(true), gear, look)).build());
       soil(bars, dirt, false);
       mount.add(bars);
     }
@@ -73,6 +91,7 @@ export function buildVehicle(kind: VehicleKind, colour: number): VehicleModel {
       const hub = new THREE.Group();
       hub.position.z = TANDEM[1] - TANDEM[0];
       const twin = wheelModel(kind);
+      blades(twin, Math.sign(w.mount.position.x));
       // It turns with the other one, because the two share one matrix.
       twin.matrixAutoUpdate = false;
       twin.matrix = w.spin.matrix;

@@ -4,8 +4,7 @@ import { markOf, type Livery } from './livery';
 import { BODY, chain, coilover, DARK, hazard, holed, IRON, onSide, PIPE, roundTail, seatedDriver, seats, skull, spike } from './parts';
 
 /** A wedge-shaped muscle car that sits high above four fat tyres, with its axles on show. */
-export function car(look: Livery): Kit {
-  const k = new Kit(true);
+export function car(look: Livery, k = new Kit(true), bare = false): Kit {
   const mark = markOf(look);
 
   // The sides and the flat tops, from the tail to the nose. The bottom edge jumps up over each wheel.
@@ -109,14 +108,15 @@ export function car(look: Livery): Kit {
     }
     k.tube([[x * 0.39, 0.56, 2.14], [x * 0.39, 0.42, 2.22], [x * 0.39, 0.22, 2.14]], 0.022, PIPE, 'iron', 0.05);
     for (const y of [0.35, 0.45]) k.tube([[x * 0.39, y, 2.2], [x * 0.84, y, 2.2], [x * 0.92, y, 2.08]], 0.014, PIPE, 'iron', 0.04);
-    // The ram, with a skull in the middle and two long spikes on each side.
+    // The ram, with a skull in the middle and two long spikes on each side, unless there is a bigger one.
+    if (bare) continue;
     const ram: [XYZ, XYZ, XYZ, XYZ] = [[0, 0.14, 2.4], [0, -0.3, 2.46], [x * 0.86, -0.22, 2.12], [x * 0.96, 0.08, 2.12]];
     if (x > 0) k.sheet(...ram, IRON, 'iron', true);
     else k.sheet(ram[1], ram[0], ram[3], ram[2], IRON, 'iron', true);
     k.sheet(...(x > 0 ? [[0, 0.14, 2.4], [0.96, 0.08, 2.12], [0.9, 0.14, 1.96], [0, 0.2, 2.1]] : [[-0.96, 0.08, 2.12], [0, 0.14, 2.4], [0, 0.2, 2.1], [-0.9, 0.14, 1.96]]) as [XYZ, XYZ, XYZ, XYZ], '#5f5852', 'iron', true);
     for (const [dx, y, z] of [[0.36, -0.1, 2.31], [0.6, -0.06, 2.22]]) spike(k, [x * dx, y, z], 0.3, [Math.PI / 2 - 0.1, 0, x * -0.2]);
   }
-  skull(k, [0, -0.04, 2.42], 0.4);
+  if (!bare) skull(k, [0, -0.04, 2.42], 0.4);
 
   // Three trumpets under a scoop on the bonnet.
   k.plate([0.5, 0.06, 0.5], [0, 0.78, 1.2], '#2a2827', 'iron', [0.03, 0, 0]);

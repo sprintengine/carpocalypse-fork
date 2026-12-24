@@ -217,11 +217,11 @@ function faceted(g: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /** A steel skull, about one metre wide when `size` is 1. It faces forwards, or backwards when `way` is -1. */
-export function skull(k: Kit, at: XYZ, size: number, way = 1): void {
+export function skull(k: Kit, at: XYZ, size: number, way = 1, colour = '#7d7265'): void {
   const m = mat(at, [0, way > 0 ? 0 : Math.PI, 0]).scale(new THREE.Vector3(size, size, size));
   const put = (g: THREE.BufferGeometry, c: string, f: Finish, p: XYZ, rot?: XYZ): void => void k.add(g, c, f, m.clone().multiply(mat(p, rot)));
-  put(faceted(new THREE.IcosahedronGeometry(0.42, 1).scale(1.05, 0.92, 0.55)), '#7d7265', 'iron', [0, 0.16, 0]);
-  put(new THREE.BoxGeometry(0.5, 0.3, 0.3), '#7d7265', 'iron', [0, -0.2, 0.04]);
+  put(faceted(new THREE.IcosahedronGeometry(0.42, 1).scale(1.05, 0.92, 0.55)), colour, 'iron', [0, 0.16, 0]);
+  put(new THREE.BoxGeometry(0.5, 0.3, 0.3), colour, 'iron', [0, -0.2, 0.04]);
   put(new THREE.BoxGeometry(0.4, 0.14, 0.26), '#665c51', 'iron', [0, -0.42, 0.03]);
   for (const x of [-1, 1]) {
     put(new THREE.CylinderGeometry(0.13, 0.11, 0.12, 7), '#080606', 'matte', [x * 0.19, 0.08, 0.2], [Math.PI / 2, 0, x * 0.3]);
@@ -263,7 +263,7 @@ export function hazard(k: Kit, m: THREE.Matrix4, w: number, h: number, colour: s
 export const onSide = (x: number, at: XYZ, lean = 0): THREE.Matrix4 => mat([x * at[0], at[1], at[2]], [0, 0, x * lean]).multiply(mat([0, 0, 0], [0, (x * Math.PI) / 2, 0]));
 
 /** A chain that hangs between two points. */
-export function chain(k: Kit, a: XYZ, b: XYZ, sag: number, size = 0.032): void {
+export function chain(k: Kit, a: XYZ, b: XYZ, sag: number, size = 0.032, colour = '#6d655e'): void {
   const [from, to] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
   const at = (t: number): THREE.Vector3 => from.clone().lerp(to, t).add(new THREE.Vector3(0, -sag * 4 * t * (1 - t), 0));
   const n = Math.max(4, Math.round((from.distanceTo(to) + sag) / (size * 2.3)));
@@ -271,7 +271,7 @@ export function chain(k: Kit, a: XYZ, b: XYZ, sag: number, size = 0.032): void {
     const [p, q] = [at(i / n), at((i + 1) / n)];
     const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize());
     const m = new THREE.Matrix4().compose(p.lerp(q, 0.5), turn, new THREE.Vector3(1, 1, 1));
-    k.add(new THREE.TorusGeometry(size, size * 0.32, 4, 7).scale(0.75, 1.45, 1), '#6d655e', 'metal', m.multiply(mat([0, 0, 0], [0, (i % 2) * (Math.PI / 2), 0])));
+    k.add(new THREE.TorusGeometry(size, size * 0.32, 4, 7).scale(0.75, 1.45, 1), colour, 'metal', m.multiply(mat([0, 0, 0], [0, (i % 2) * (Math.PI / 2), 0])));
   }
 }
 

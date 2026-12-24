@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Menu } from './menu';
 import type { Particles } from './render/fx';
 import type { VehicleModel } from './render/models';
+import { gearOf } from './render/vehicles/gear';
 import type { Race } from './sim/race';
 import { SPECS } from './sim/vehicle';
 
@@ -90,7 +91,7 @@ export class Podium {
         const name = document.createElement('span');
         name.textContent = menu.nameOf(r.id);
         this.names.append(name);
-        const model = menu.build(r.vehicle.kind, r.colour);
+        const model = menu.build(r.vehicle.kind, r.colour, r.id < this.race.people ? {} : gearOf(r.id));
         this.group.add(model.root);
         // The winner comes last, unless somebody is still on the way.
         w = this.winners[i] = { id: r.id, model, name, at: Math.max(this.time, 0.5 + (2 - i) * 0.8) + FALL, down: false };

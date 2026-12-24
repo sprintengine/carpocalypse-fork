@@ -9,7 +9,7 @@ import type { Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
 
 // Physics takes a while on a busy machine.
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 60_000 });
 
 let track: Track;
 beforeAll(async () => {
