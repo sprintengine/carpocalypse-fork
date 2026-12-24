@@ -94,7 +94,12 @@ export function buildNet(map: MapData, net: Net, land: Land): { routes: Route[];
   for (const r of [...routes].sort((a, b) => b.s1 - a.s1)) {
     const n = r.samples.length - 1;
     for (const o of r.next!) r.samples[n].vmax = Math.min(r.samples[n].vmax, o.samples[0].vmax);
-    for (let i = n - 1; i >= 0; i--) r.samples[i].vmax = Math.min(r.samples[i].vmax, Math.sqrt(r.samples[i + 1].vmax ** 2 + 2 * 7 * grip(r.samples[i].x, r.samples[i].z) * r.step));
+    for (let i = n - 1; i >= 0; i--) {
+      const [p, q] = [r.samples[i], r.samples[i + 1]];
+      // Braking takes longer on ice, and longer still downhill.
+      const hold = Math.max(1.5, 8 * grip(p.x, p.z) + 12 * clamp((q.y - p.y) / r.step, -0.35, 0));
+      p.vmax = Math.min(p.vmax, Math.sqrt(q.vmax ** 2 + 2 * hold * r.step));
+    }
   }
   const decks = routes.flatMap((r): Deck[] => {
     const samples = r.samples.filter((p) => p.deck);

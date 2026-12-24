@@ -2,112 +2,162 @@ import { clamp, fbm, lerp, noise, smoothstep } from '../noise';
 import type { MapData, Net, P, Scatter, Way } from './map';
 
 /**
- * A ski mountain, raced from the top to the lodge. Two roads, red and black, wind down it close together. They cross on
- * bridges at some places and meet at others. `v` is the distance down the mountain, from 0 at the first split to `L`.
+ * A ski mountain, raced from the top to the lodge. Two roads, red and black, zigzag down a steep face, side by side. `d` is
+ * the distance along the line between them, from 0 at the first split.
  */
-const L = 5200;
-const [HALF_X, HALF_Z] = [500, 2860];
-/** Where the start and the end of the road are, above and below the mountain. */
-const [TOP, END] = [-120, L + 170];
-/** How far each road is from the line between them, at most. */
-const APART = 68;
-const toZ = (v: number): number => v - 2600;
-const toV = (z: number): number => z + 2600;
-
-type Cross = [v: number, kind: 'meet' | 'bridge'];
-const CROSS: Cross[] = [
-  [520, 'meet'], [960, 'bridge'], [1330, 'meet'], [1750, 'bridge'], [2130, 'meet'], [2620, 'meet'], [3020, 'bridge'], [3400, 'meet'],
-  [3860, 'bridge'], [4180, 'meet'], [4680, 'meet'],
+type Part =
+  /** A straight. */
+  | ['run', metres: number]
+  /** A bend. Right is positive. A hairpin turns through `BACK` degrees. */
+  | ['turn', radius: number, degrees: number]
+  /** The two roads join here and split again. `apart` is how far each is from the middle after it. `park` puts a third road between them. */
+  | ['meet', apart: number, park?: 'park']
+  /** One road goes over the other here. */
+  | ['bridge'];
+const BACK = 164;
+/** The whole route. Tight hairpins are on snow, and wide, fast ones are on ice. */
+const ROUTE: Part[] = [
+  ['meet', 22], ['run', 215], ['turn', 50, BACK], ['run', 235], ['turn', 55, -BACK], ['run', 95],
+  ['meet', 33, 'park'], ['run', 370],
+  ['meet', 22], ['run', 130], ['turn', 78, BACK], ['run', 235], ['turn', 50, -BACK], ['run', 115], ['bridge'], ['run', 115], ['turn', 52, BACK],
+  ['run', 225], ['turn', 80, -BACK], ['run', 105],
+  ['meet', 23], ['run', 85], ['turn', 120, 32], ['turn', 120, -64], ['turn', 120, 32], ['turn', 88, BACK], ['run', 60], ['turn', 110, -34],
+  ['turn', 110, 68], ['turn', 110, -34], ['turn', 90, -BACK], ['run', 105],
+  ['meet', 33, 'park'], ['run', 350],
+  ['meet', 22], ['run', 125], ['turn', 62, BACK], ['run', 230], ['turn', 52, -BACK], ['run', 190],
 ];
-/** The places where people have to choose. A drop lies between the roads just after each of them. Every second one is a lake. */
-const SPLITS = [0, ...CROSS.filter((c) => c[1] === 'meet').map((c) => c[0])];
-type Side = 'red' | 'black';
-/** A shortcut leaves one road and joins one further down. Each has a risk of its own. */
-interface Cut { from: Side; v0: number; to: Side; v1: number; bow: number; half: number; gap?: number; ledge?: [number, number]; rough?: boolean; pull: number }
-const CUTS: Cut[] = [
-  { from: 'black', v0: 160, to: 'black', v1: 480, bow: 0, half: 5, gap: 0.5, pull: 0.45 },
-  { from: 'red', v0: 640, to: 'black', v1: 900, bow: 0, half: 4.2, ledge: [0.25, 0.5], pull: 0.45 },
-  { from: 'black', v0: 1050, to: 'red', v1: 1290, bow: 0, half: 5, gap: 0.5, pull: 0.45 },
-  { from: 'red', v0: 1540, to: 'black', v1: 1930, bow: -65, half: 5, rough: true, pull: 0.45 },
-  { from: 'red', v0: 2200, to: 'red', v1: 2560, bow: 0, half: 4.2, ledge: [0.3, 0.7], pull: 0.45 },
-  { from: 'black', v0: 2760, to: 'red', v1: 3150, bow: -80, half: 5, rough: true, pull: 0.45 },
-  { from: 'red', v0: 3240, to: 'black', v1: 3560, bow: 0, half: 5, gap: 0.5, pull: 0.45 },
-  { from: 'black', v0: 3700, to: 'red', v1: 4080, bow: 0, half: 4.2, ledge: [0.35, 0.62], pull: 0.45 },
-  { from: 'black', v0: 4290, to: 'red', v1: 4600, bow: 0, half: 5, gap: 0.45, pull: 0.45 },
-  { from: 'red', v0: 4760, to: 'black', v1: 5060, bow: 0, half: 4.2, ledge: [0.35, 0.7], pull: 0.45 },
-];
-/**
- * How many metres lie between two boost strips, from each place where the roads meet. A road that is slower there gets
- * more of them, so that neither is always the best choice. This was measured with races of bots.
- */
-const STRIPS: Record<number, Partial<Record<Side, number>>> = {
-  0: { red: 130 }, 520: { red: 125 }, 1330: { black: 190 }, 2130: { black: 140 }, 2620: { black: 130 }, 3400: { red: 280 }, 4180: { red: 150 },
-  4680: { red: 200 },
-};
-/** The snow park is a third way round. */
-const PARK = { v0: 1330, v1: 2130, bow: 330 };
+/** How steep the road is on the straights and in the hairpins. */
+const [STEEP, EASY] = [0.142, 0.085];
+/** The road goes on this far before the first split and behind the finish. */
+const [BEFORE, BEHIND] = [120, 170];
+const GAP = 2;
 
-/** The height of the mountain, which depends only on how far down it is. So roads that meet are always level. */
-function slope(v: number): number {
-  const t = clamp(v / L, 0, 1);
-  return 28 + 470 * (1 - t * (1 - 0.16 * (1 - t)) ) + Math.sin(t * Math.PI) * Math.sin(v / 68) * 2.6 - clamp(v - L, 0, 60) * 0.03;
-}
+interface Mid { x: number; z: number; y: number; tx: number; tz: number; d: number; leg: number }
+interface Stop { d: number; kind: 'meet' | 'bridge'; apart: number; park: boolean }
+interface Hairpin { from: number; to: number; way: 1 | -1; radius: number }
 
-/** The line that both roads follow. */
-function centre(v: number): number {
-  const e = Math.min(1, Math.max(0, v) / 500, Math.max(0, L - v) / 400);
-  return -70 + e * (250 * Math.sin((v / L) * 10 * Math.PI) + 70 * Math.sin((v / L) * 4.6 * Math.PI + 1));
-}
-
-const STOPS: number[] = [0, ...CROSS.map((c) => c[0]), L];
-/** How far red is to the right of that line. Black is just as far to the left. */
-const OFFSET = ((): ((v: number) => number) => {
-  const raw = (v: number): number => {
-    for (let i = 0; i < STOPS.length - 1; i++) {
-      const t = (v - STOPS[i]) / (STOPS[i + 1] - STOPS[i]);
-      if (t > 0 && t < 1) return (i % 2 ? -1 : 1) * APART * Math.sin(Math.PI * t) ** 0.7;
-    }
-    return 0;
-  };
-  const from = TOP - 100;
-  const soft = Array.from({ length: END + 200 - from }, (_, i) => {
+/** Follows the route like a pen, and gives a point for every two metres of it. */
+function draw(): { mids: Mid[]; stops: Stop[]; hairpins: Hairpin[]; length: number } {
+  const [stops, hairpins]: [Stop[], Hairpin[]] = [[], []];
+  // First the bend at each point, which is then smoothed, so that no bend begins all at once.
+  const bends: number[] = Array(BEFORE / GAP).fill(0);
+  const here = (): number => (bends.length - BEFORE / GAP) * GAP;
+  for (const part of ROUTE) {
+    if (part[0] === 'run') for (let i = 0; i < part[1] / GAP; i++) bends.push(0);
+    else if (part[0] === 'turn') {
+      const n = Math.round((part[1] * Math.abs(part[2]) * Math.PI) / 180 / GAP);
+      if (Math.abs(part[2]) === BACK) hairpins.push({ from: here(), to: here() + n * GAP, way: part[2] > 0 ? 1 : -1, radius: part[1] });
+      for (let i = 0; i < n; i++) bends.push((part[2] * Math.PI) / 180 / n);
+    } else stops.push(part[0] === 'meet' ? { d: here(), kind: 'meet', apart: part[1], park: !!part[2] } : { d: here(), kind: 'bridge', apart: stops[stops.length - 1].apart, park: false });
+  }
+  const length = here();
+  for (let i = 0; i <= BEHIND / GAP; i++) bends.push(0);
+  const soft = bends.map((_, i) => {
     let [sum, w] = [0, 0];
-    for (let k = -50; k <= 50; k += 5) {
-      const f = Math.exp(-((k / 24) ** 2));
-      sum += raw(i + from + k) * f;
+    for (let k = -9; k <= 9; k++) {
+      const f = 10 - Math.abs(k);
+      sum += (bends[i + k] ?? 0) * f;
       w += f;
     }
     return sum / w;
   });
-  // Smoothing moves the places where the roads meet a little, and this moves them back.
-  const miss = STOPS.map((v) => soft[v - from]);
-  const fixed = soft.map((o, i) => o - STOPS.reduce((n, v, j) => n + miss[j] * Math.exp(-(((i + from - v) / 45) ** 2)), 0));
-  return (v) => {
-    const i = clamp(v - from, 0, fixed.length - 2);
-    return lerp(fixed[Math.floor(i)], fixed[Math.floor(i) + 1], i - Math.floor(i));
+  let [x, z, y, a] = [0, 0, 0, (8 * Math.PI) / 180];
+  const mids = soft.map((b, i): Mid => {
+    const d = (i - BEFORE / GAP) * GAP;
+    const m = { x, z, y, tx: Math.cos(a), tz: Math.sin(a), d, leg: hairpins.filter((h) => d > (h.from + h.to) / 2).length };
+    a += b;
+    x += Math.cos(a) * GAP;
+    z += Math.sin(a) * GAP;
+    const sharp = smoothstep(0.004, 0.015, Math.abs(b) / GAP);
+    // The start is nearly level, and so is the ground behind the finish.
+    y -= GAP * lerp(STEEP, EASY, sharp) * smoothstep(-40, 90, d) * (1 - smoothstep(length - 60, length + 30, d));
+    return m;
+  });
+  const span = (f: (m: Mid) => number): [number, number] => [Math.min(...mids.map(f)), Math.max(...mids.map(f))];
+  const [[x0, x1], [z0, z1], [y0]] = [span((m) => m.x), span((m) => m.z), span((m) => m.y)];
+  for (const m of mids) {
+    m.x -= (x0 + x1) / 2;
+    m.z -= (z0 + z1) / 2;
+    m.y += 30 - y0;
+  }
+  return { mids, stops: [...stops, { d: length, kind: 'meet', apart: 22, park: false }], hairpins, length };
+}
+const { mids, stops: STOPS, hairpins: HAIRPINS, length: L } = draw();
+const even = (n: number): number => Math.ceil(n / 4) * 4;
+const [HALF_X, HALF_Z] = [even(Math.max(...mids.map((m) => m.x)) + 150), even(Math.max(...mids.map((m) => m.z)) + 150)];
+/** How far down the mountain a place is, from 0 at the top to 1 at the bottom. */
+export const [TOP_Z, DOWN] = [mids[0].z, 1 / (mids[mids.length - 1].z - mids[0].z)];
+const down = (z: number): number => clamp((z - TOP_Z) * DOWN, 0, 1);
+
+function mid(d: number): Mid {
+  const i = clamp(d / GAP + BEFORE / GAP, 0, mids.length - 1.001);
+  const [a, b, t] = [mids[Math.floor(i)], mids[Math.floor(i) + 1], i - Math.floor(i)];
+  const mix = (f: (m: Mid) => number): number => lerp(f(a), f(b), t);
+  return { x: mix((m) => m.x), z: mix((m) => m.z), y: mix((m) => m.y), tx: mix((m) => m.tx), tz: mix((m) => m.tz), d, leg: a.leg };
+}
+
+/** How far black is to the right of the middle. Red is just as far to the left. They change sides at every stop. */
+const OFFSET = ((): ((d: number) => number) => {
+  const raw = (d: number): number => {
+    for (let i = 0; i < STOPS.length - 1; i++) {
+      const far = STOPS[i + 1].d - STOPS[i].d;
+      const t = d - STOPS[i].d;
+      if (t <= 0 || t >= far) continue;
+      return (i % 2 ? -1 : 1) * STOPS[i].apart * smoothstep(0, 95, t) * smoothstep(0, 95, far - t);
+    }
+    return 0;
   };
+  return raw;
 })();
 
-/** At a bridge one road goes up and the other goes down. They take turns. */
-function lift(side: Side, v: number): number {
+type Side = 'red' | 'black';
+/** At a bridge one road goes up and the other goes down. */
+function lift(side: Side, d: number): number {
   let y = 0;
-  CROSS.filter((c) => c[1] === 'bridge').forEach(([at], i) => {
-    const far = Math.abs(v - at) / 105;
-    if (far < 1) y += ((side === 'red') === (i % 2 === 0) ? 4.6 : -4.4) * (0.5 + 0.5 * Math.cos(far * Math.PI));
-  });
+  for (const s of STOPS) {
+    const far = Math.abs(d - s.d) / 100;
+    if (s.kind === 'bridge' && far < 1) y += (side === 'red' ? 4.8 : -4.4) * (0.5 + 0.5 * Math.cos(far * Math.PI));
+  }
   return y;
 }
 
-function at(side: Side, v: number): P {
-  const a = (centre(v + 5) - centre(v - 5)) / 10;
-  const n = Math.hypot(1, a);
-  const o = (side === 'red' ? 1 : -1) * OFFSET(v);
-  const w = v - (o * a) / n;
-  return [centre(v) + o / n, toZ(w), slope(w) + lift(side, v)];
+function at(side: Side, d: number): P {
+  const m = mid(d);
+  const o = (side === 'black' ? 1 : -1) * OFFSET(d);
+  return [m.x - m.tz * o, m.z + m.tx * o, m.y + lift(side, d)];
 }
+
+/** A shortcut plunges down the inside of a hairpin. `early` and `late` say how far from the bend it leaves and joins. */
+interface Cut { hairpin: number; early: number; late: number; kind: 'leap' | 'chute' | 'bumps' }
+const CUTS: Cut[] = [
+  { hairpin: 0, early: 62, late: 55, kind: 'chute' }, { hairpin: 2, early: 60, late: 70, kind: 'leap' }, { hairpin: 3, early: 60, late: 45, kind: 'chute' },
+  { hairpin: 4, early: 45, late: 60, kind: 'bumps' }, { hairpin: 5, early: 80, late: 10, kind: 'leap' }, { hairpin: 6, early: 10, late: 40, kind: 'leap' },
+  { hairpin: 8, early: 45, late: 70, kind: 'bumps' }, { hairpin: 9, early: 70, late: 60, kind: 'chute' },
+];
 
 const flat = (a: P, b: P): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const long = (p: P[]): number => p.reduce((n, q, i) => (i ? n + flat(p[i - 1], q) : 0), 0);
+
+/** A bend, a straight and a bend, all to the same side: from one road onto the next one below it. */
+function plunge(from: P, h0: number, to: P, h1: number, way: 1 | -1, r: number): P[] {
+  const middle = (p: P, h: number): [number, number] => [p[0] - Math.sin(h) * r * way, p[1] + Math.cos(h) * r * way];
+  const [a, b] = [middle(from, h0), middle(to, h1)];
+  const line = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const wrap = (v: number): number => ((v % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  const [t0, t1] = [wrap((line - h0) * way), wrap((h1 - line) * way)];
+  const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const total = r * (t0 + t1) + run;
+  const n = Math.round(total / 3);
+  return Array.from({ length: n + 1 }, (_, i): P => {
+    const d = (i / n) * total;
+    const onArc = (c: [number, number], h: number): [number, number] => [c[0] + Math.sin(h) * r * way, c[1] - Math.cos(h) * r * way];
+    const [x, z] = d < r * t0 ? onArc(a, h0 + (d / r) * way)
+      : d < r * t0 + run ? ((q) => [q[0] + Math.cos(line) * (d - r * t0), q[1] + Math.sin(line) * (d - r * t0)])(onArc(a, line))
+      : onArc(b, line + ((d - r * t0 - run) / r) * way);
+    // It leaves its road level, and it gets less steep again before it joins the other one.
+    return [x, z, lerp(from[2], to[2], lerp(d / total, smoothstep(0, 1, d / total), 0.55))];
+  });
+}
 
 /** How much a way bends between two distances along it. */
 function bend(pts: P[], d0: number, d1: number): number {
@@ -121,201 +171,205 @@ function bend(pts: P[], d0: number, d1: number): number {
   }
   return sum;
 }
+const pointAt = (pts: P[], d: number): P => {
+  let [k, run] = [1, 0];
+  while (k < pts.length - 1 && run < d) run += flat(pts[k - 1], pts[k++]);
+  return pts[k];
+};
 
 /** Ramps along a way, each moved a little to where the road behind it is straightest. */
-function kickers(pts: P[], every: number, first: number, rise: number, clear: number, blocked: (p: P) => boolean): Way['kickers'] {
+function kickers(pts: P[], every: number, first: number, rise: number, clear: number, land: number, blocked: (p: P) => boolean): NonNullable<Way['kickers']> {
   const total = long(pts);
   const out: NonNullable<Way['kickers']> = [];
   for (let want = first; want < total - clear; want += every) {
-    let [best, least] = [-1, 0.75];
-    for (let d = Math.max(45, want - every * 0.3); d <= Math.min(total - clear, want + every * 0.3); d += 6) {
-      let [k, run] = [1, 0];
-      while (k < pts.length - 1 && run < d) run += flat(pts[k - 1], pts[k++]);
-      const b = bend(pts, d - 25, d + 65);
-      if (b < least && !blocked(pts[k])) [best, least] = [d, b];
+    let [best, least] = [-1, 0.42];
+    for (let d = Math.max(40, want - every * 0.35); d <= Math.min(total - clear, want + every * 0.35); d += 5) {
+      const b = bend(pts, d - 25, d + land);
+      if (b < least && !blocked(pointAt(pts, d))) [best, least] = [d, b];
     }
-    if (best > 0 && (!out.length || best - out[out.length - 1].d > 70)) out.push({ d: best, rise, ramp: 17, land: 24 });
+    if (best > 0 && (!out.length || best - out[out.length - 1].d > every * 0.6)) out.push({ d: best, rise, ramp: 15, land: 22 });
   }
   return out;
 }
 
-/** The rows of the mountain, one for each metre of `v`: where each road is there. */
-interface Rows { red: Float32Array; black: Float32Array; park: Float32Array }
+/** Raises rolling bumps out of a stretch of a way. */
+function roll(pts: P[], from: number, to: number, high: number, each: number): P[] {
+  let d = 0;
+  return pts.map((p, k) => {
+    if (k) d += flat(pts[k - 1], p);
+    const on = d > from && d < from + Math.floor((to - from) / each) * each;
+    return on ? [p[0], p[1], p[2] + (high / 2) * (1 - Math.cos(((d - from) / each) * Math.PI * 2))] : p;
+  });
+}
 
-function build(): { net: Net; rows: Rows } {
-  const places: Record<string, number> = { top: 0, m0: -TOP };
+function build(): Net {
+  const places: Record<string, number> = { top: 0 };
   const ways: Way[] = [];
-  const road: Record<Side, P[]> = { red: [], black: [] };
-  for (const side of ['red', 'black'] as const) for (let v = 0; v <= L; v += 4) road[side].push(at(side, v));
-  const pace = (long(road.red) + long(road.black)) / 2 / L;
-  const place = (v: number): number => -TOP + v * pace;
-  const meet = (v: number): string => `m${STOPS.indexOf(v)}`;
-  STOPS.forEach((v) => (places[meet(v)] = place(v)));
-  CUTS.forEach((c, i) => {
-    places[`a${i}`] = place(c.v0);
-    places[`b${i}`] = place(c.v1);
-  });
-  const finish = places[meet(L)];
-  places.end = finish + END - L;
-  const straight = (a: number, b: number): P[] => Array.from({ length: Math.round((b - a) / 5) + 1 }, (_, i) => a + i * 5).map((v) => [centre(v), toZ(v), slope(v)]);
-  ways.push({ name: 'start', mark: 'none', from: 'top', to: 'm0', half: 11, points: straight(TOP, 0) });
+  STOPS.forEach((s, i) => (places[`m${i}`] = BEFORE + s.d));
+  const finish = BEFORE + L;
+  places.end = finish + BEHIND;
+  const straight = (a: number, b: number): P[] => Array.from({ length: Math.round((b - a) / 5) + 1 }, (_, i) => mid(a + i * 5)).map((m) => [m.x, m.z, m.y]);
+  ways.push({ name: 'start', mark: 'none', from: 'top', to: 'm0', half: 11, points: straight(-BEFORE, 0) });
 
-  const bridges = CROSS.filter((c) => c[1] === 'bridge').map((c) => at('red', c[0]));
-  const nodes: P[] = [...STOPS.map((v) => at('red', v)), ...CUTS.flatMap((c) => [at(c.from, c.v0), at(c.to, c.v1)])];
-  // A ramp needs room before the next split, bridge or crossing.
-  const blocked = (p: P): boolean => bridges.some((b) => flat(b, p) < 120) || nodes.some((n) => flat(n, p) < 45);
-
-  // The shortcuts leave their road gently, and join the other one in the same way.
-  const cuts = CUTS.map((c): P[] => {
-    const [p, q] = [at(c.from, c.v0), at(c.to, c.v1)];
-    const [p2, q2] = [at(c.from, c.v0 + 4), at(c.to, c.v1 - 4)];
-    const far = flat(p, q);
-    const out = (a: P, b: P): [number, number] => [(b[0] - a[0]) / flat(a, b), (b[1] - a[1]) / flat(a, b)];
-    const [u, w] = [out(p, p2), out(q2, q)];
-    const n = Math.round(far / 4);
-    return Array.from({ length: n + 1 }, (_, i) => {
-      const t = i / n;
-      const [h0, h1, h2, h3] = [2 * t ** 3 - 3 * t * t + 1, t ** 3 - 2 * t * t + t, 3 * t * t - 2 * t ** 3, t ** 3 - t * t];
-      const side = Math.sin(Math.PI * t) ** 2 * c.bow;
-      const x = h0 * p[0] + h1 * u[0] * far * 0.8 + h2 * q[0] + h3 * w[0] * far * 0.8 - ((q[1] - p[1]) / far) * side;
-      const z = h0 * p[1] + h1 * u[1] * far * 0.8 + h2 * q[1] + h3 * w[1] * far * 0.8 + ((q[0] - p[0]) / far) * side;
-      // Where it crosses a road, it is as high as that road.
-      let y = slope(toV(z));
-      for (const s of ['red', 'black'] as const) {
-        const near = road[s].reduce((a, b) => (Math.hypot(b[0] - x, b[1] - z) < Math.hypot(a[0] - x, a[1] - z) ? b : a));
-        y = lerp(near[2], y, smoothstep(9, 42, Math.hypot(near[0] - x, near[1] - z)));
-      }
-      return [x, z, y];
-    });
+  const cuts = CUTS.map((c, i) => {
+    const h = HAIRPINS[c.hairpin];
+    const [d0, d1] = [h.from - c.early, h.to + c.late];
+    // The road on the inside of the bend is the one that it leaves and joins.
+    const side: Side = OFFSET((h.from + h.to) / 2) * h.way > 0 ? 'black' : 'red';
+    const heading = (d: number): number => {
+      const [a, b] = [at(side, d - 1.5), at(side, d + 1.5)];
+      return Math.atan2(b[1] - a[1], b[0] - a[0]);
+    };
+    places[`a${i}`] = BEFORE + d0;
+    places[`b${i}`] = BEFORE + d1;
+    return { ...c, side, d0, d1, points: plunge(at(side, d0), heading(d0), at(side, d1), heading(d1), h.way, 25) };
   });
+  const nodes: P[] = [...STOPS.map((s) => at('red', s.d)), ...cuts.flatMap((c) => [c.points[0], c.points[c.points.length - 1]])];
+  const crossed = (p: P): boolean => nodes.some((n) => flat(n, p) < 38) || STOPS.some((s) => s.kind === 'bridge' && flat(at('red', s.d), p) < 105);
 
   for (const side of ['red', 'black'] as const) {
-    const stops: [number, string][] = CROSS.filter((c) => c[1] === 'meet').map(([v]) => [v, meet(v)]);
-    CUTS.forEach((c, i) => {
-      if (c.from === side) stops.push([c.v0, `a${i}`]);
-      if (c.to === side) stops.push([c.v1, `b${i}`]);
-    });
-    stops.push([0, 'm0'], [L, meet(L)]);
-    stops.sort((a, b) => a[0] - b[0]);
-    for (let i = 0; i < stops.length - 1; i++) {
-      const [[v0, from], [v1, to]] = [stops[i], stops[i + 1]];
-      const n = Math.max(4, Math.round((v1 - v0) / 3));
-      const points = Array.from({ length: n + 1 }, (_, k) => at(side, v0 + ((v1 - v0) * k) / n));
-      const way: Way = { name: `${side} ${from}`, mark: side, from, to, half: 9, points };
+    const list: [number, string][] = STOPS.flatMap((s, i): [number, string][] => (s.kind === 'meet' ? [[s.d, `m${i}`]] : []));
+    cuts.forEach((c, i) => c.side === side && list.push([c.d0, `a${i}`], [c.d1, `b${i}`]));
+    list.sort((a, b) => a[0] - b[0]);
+    for (let i = 0; i < list.length - 1; i++) {
+      const [[d0, from], [d1, to]] = [list[i], list[i + 1]];
+      const n = Math.max(4, Math.round((d1 - d0) / 3));
+      let points = Array.from({ length: n + 1 }, (_, k) => at(side, d0 + ((d1 - d0) * k) / n));
       const total = long(points);
-      // The bridge goes on until the lower road and its banks are clear of it.
-      const over = CROSS.find(([v, kind]) => kind === 'bridge' && v > v0 && v < v1 && lift(side, v) > 0);
+      const way: Way = { name: `${side} ${from}`, mark: side, from, to, half: 9, points };
+      const over = STOPS.find((s) => s.kind === 'bridge' && s.d > d0 && s.d < d1 && lift(side, s.d) > 0);
       if (over) {
-        const other = road[side === 'red' ? 'black' : 'red'];
+        const other = Array.from({ length: 80 }, (_, k) => at(side === 'red' ? 'black' : 'red', over.d - 120 + k * 3));
         let d = 0;
         points.forEach((p, k) => {
           if (k) d += flat(points[k - 1], p);
-          if (flat(p, at(side, over[0])) > 80 || !other.some((q) => flat(p, q) < 23)) return;
-          way.deck = [way.deck?.[0] ?? d, d];
+          if (flat(p, at(side, over.d)) < 80 && other.some((q) => flat(p, q) < 23)) way.deck = [way.deck?.[0] ?? d, d];
         });
       }
-      const crossed = (p: P): boolean => blocked(p) || cuts.some((c) => c.some((q) => flat(q, p) < 34));
-      const part = SPLITS.reduce((n, v) => (v <= v0 ? v : n), 0);
-      // Black has the ramps.
-      if (side === 'black') way.kickers = kickers(points, 230, 110, 2, 75, crossed);
-      const every = STRIPS[part][side];
+      // Black has the big ramps. Red has smaller ones, rolling bumps and more boost strips.
+      way.kickers = kickers(points, side === 'black' ? 105 : 150, 62, side === 'black' ? 2.3 : 1.5, 55, 72, crossed);
       way.strips = [];
-      for (let d = 70; every && d < total - 45; d += every) {
-        // Nobody should be flung off a ramp by a boost.
-        const near = way.kickers?.some((q) => d > q.d - 55 && d < q.d + 45) || (way.deck && d > way.deck[0] - 10 && d < way.deck[1] + 10);
-        if (!near) way.strips.push({ d, lane: way.strips.length % 2 ? 4 : -4, top: 1.3 });
+      const busy = (d: number, before: number, after: number): boolean => !!way.kickers?.some((q) => d > q.d - before && d < q.d + after) || (!!way.deck && d > way.deck[0] - 12 && d < way.deck[1] + 12);
+      for (let d = 30; d < total - 60; d += 10) {
+        const last = way.strips[way.strips.length - 1]?.d ?? -999;
+        if (d - last < (side === 'red' ? 170 : 300) || busy(d, 45, 40) || bend(points, d, d + 75) > 0.35) continue;
+        way.strips.push({ d, lane: way.strips.length % 2 ? 4 : -4, top: 1.22 });
+      }
+      if (side === 'red') {
+        for (let d = 45, last = -999; d < total - 110; d += 10) {
+          if (d - last < 260 || [0, 22, 44, 66].some((q) => busy(d + q, 34, 40) || crossed(pointAt(points, d + q))) || bend(points, d, d + 80) > 0.3) continue;
+          points = roll(points, d, d + 60, 0.85, 15);
+          last = d;
+        }
+        way.points = points;
       }
       ways.push(way);
     }
   }
-  CUTS.forEach((c, i) => {
-    const total = long(cuts[i]);
-    const way: Way = { name: `cut ${i}`, mark: 'cut', from: `a${i}`, to: `b${i}`, half: c.half, points: cuts[i], pull: c.pull };
-    if (c.gap) {
-      way.gap = { d: total * c.gap, length: 20, ramp: 18, rise: 2.6 };
-      way.strips = [{ d: total * c.gap - 46, lane: 0, top: 1.12 }];
-    }
-    if (c.ledge) way.ledge = [total * c.ledge[0], total * c.ledge[1]];
-    if (c.rough) {
-      // Waves of packed snow, one after the other.
-      let d = 0;
-      way.points = cuts[i].map((p, k) => {
-        if (k) d += flat(cuts[i][k - 1], p);
-        const on = smoothstep(0.42, 0.46, d / total) * (1 - smoothstep(0.62, 0.66, d / total));
-        return [p[0], p[1], p[2] + on * 0.55 * (1 - Math.cos((d / 13) * Math.PI * 2))];
-      });
-    }
+  cuts.forEach((c, i) => {
+    const total = long(c.points);
+    const way: Way = { name: `cut ${i}`, mark: 'cut', from: `a${i}`, to: `b${i}`, half: 5.5, points: c.points, pull: 0.55 };
+    if (c.kind === 'leap') way.gap = { d: total * 0.5 - 8, length: 15, ramp: 10, rise: 1 };
+    if (c.kind === 'chute') way.ledge = [total * 0.3, total * 0.7];
+    if (c.kind === 'bumps') way.points = roll(c.points, total * 0.3, total * 0.7, 0.9, 13);
     ways.push(way);
   });
-  {
-    const { v0, v1, bow } = PARK;
-    const points = Array.from({ length: 271 }, (_, i): P => {
-      const t = i / 270;
-      const v = lerp(v0, v1, t);
-      return [lerp(centre(v0), centre(v1), t) + bow * Math.sin(Math.PI * t) ** 0.85, toZ(v), slope(v)];
-    });
-    const total = long(points);
-    const way: Way = { name: 'park', mark: 'park', from: meet(v0), to: meet(v1), half: 11, points };
-    way.kickers = kickers(points, 108, 95, 2.9, 70, blocked);
-    way.strips = way.kickers!.filter((_, i) => i % 3 === 0).map((k, i) => ({ d: k.d - 34, lane: i % 2 ? 3.5 : -3.5, top: 1.2 }));
-    if (total > 0) ways.push(way);
-  }
-  ways.push({ name: 'finish', mark: 'none', from: meet(L), to: 'end', half: 14, points: straight(L, END) });
-
-  const rows: Rows = { red: new Float32Array(L + 1).fill(NaN), black: new Float32Array(L + 1).fill(NaN), park: new Float32Array(L + 1).fill(NaN) };
-  for (const w of ways) {
-    if (w.mark !== 'red' && w.mark !== 'black' && w.mark !== 'park') continue;
-    for (let i = 1; i < w.points.length; i++) {
-      const [a, b] = [w.points[i - 1], w.points[i]];
-      for (let v = Math.ceil(toV(a[1])); v <= toV(b[1]); v++) if (v >= 0 && v <= L) rows[w.mark][v] = lerp(a[0], b[0], (v - toV(a[1])) / (toV(b[1]) - toV(a[1]) || 1));
-    }
-  }
-  return { net: { ways, places, finish }, rows };
+  STOPS.forEach((s, i) => {
+    if (!s.park) return;
+    const points = straight(s.d, STOPS[i + 1].d);
+    const way: Way = { name: `park ${i}`, mark: 'park', from: `m${i}`, to: `m${i + 1}`, half: 9, points };
+    way.kickers = kickers(points, 62, 70, 3, 60, 50, () => false);
+    way.strips = way.kickers.length ? [{ d: 38, lane: 0, top: 1.12 }] : [];
+    ways.push(way);
+  });
+  ways.push({ name: 'finish', mark: 'none', from: `m${STOPS.length - 1}`, to: 'end', half: 14, points: straight(L, L + BEHIND) });
+  return { ways, places, finish };
 }
 
-const { net, rows } = build();
+const net = build();
 
-/** How deep the drop between the roads is here, in metres, and whether it is a lake. */
-function drop(x: number, v: number): { deep: number; lake: boolean } {
+/** How deep the drop between the roads is here, just after a split, and whether it is a lake. */
+const SPLITS = STOPS.filter((s, i) => s.kind === 'meet' && i < STOPS.length - 1);
+function drop(x: number, z: number): { deep: number; lake: boolean } {
   for (let i = 0; i < SPLITS.length; i++) {
-    const far = v - SPLITS[i];
-    if (far < 0 || far > 150) continue;
-    const row = Math.floor(v);
-    const all = [rows.red[row], rows.black[row], rows.park[row]].filter((q) => !Number.isNaN(q)).sort((a, b) => a - b);
-    for (let k = 1; k < all.length; k++) {
-      if (x <= all[k - 1] || x >= all[k]) continue;
-      const edge = Math.min(x - all[k - 1], all[k] - x) - 12 + noise(x * 0.11, v * 0.11) * 1.5;
-      return { deep: 13 * smoothstep(0, 5, edge) * (1 - smoothstep(118, 146, far)), lake: i % 2 === 1 };
+    const c = mid(SPLITS[i].d + 80);
+    if (Math.hypot(c.x - x, c.z - z) > 110) continue;
+    let [best, bd] = [mid(SPLITS[i].d), Infinity];
+    for (let d = 0; d <= 150; d += 3) {
+      const m = mid(SPLITS[i].d + d);
+      const q = Math.hypot(m.x - x, m.z - z);
+      if (q < bd) [best, bd] = [m, q];
     }
+    const far = best.d - SPLITS[i].d;
+    const edge = Math.min(Math.abs(OFFSET(best.d)) - 9 - bd, SPLITS[i].park ? bd - 9 : Infinity) - 2 + noise(x * 0.11, z * 0.11);
+    return { deep: 12 * smoothstep(0, 4.5, edge) * (1 - smoothstep(118, 146, far)) * smoothstep(0, 20, far), lake: i % 2 === 1 };
   }
   return { deep: 0, lake: false };
 }
 
+/** The mountain between the roads, worked out for every eight metres. It falls away steeply from each stretch of road to the next one below. */
+const ROUGH = 8;
+const COLS = Math.ceil((HALF_X * 2) / ROUGH) + 2;
+const ROWS = Math.ceil((HALF_Z * 2) / ROUGH) + 2;
+const face = ((): Float32Array => {
+  const out = new Float32Array(COLS * ROWS);
+  const few = mids.filter((_, i) => i % 3 === 0).map((m) => ({ ...m, wide: Math.abs(OFFSET(m.d)) + 9 }));
+  const legs = HAIRPINS.length + 1;
+  for (let i = 0; i < COLS; i++) {
+    for (let j = 0; j < ROWS; j++) {
+      const [x, z] = [i * ROUGH - HALF_X, j * ROUGH - HALF_Z];
+      const near: ({ d: number; m: Mid } | null)[] = Array(legs).fill(null);
+      for (const m of few) {
+        const d = Math.max(0, Math.hypot(m.x - x, m.z - z) - m.wide);
+        const old = near[m.leg];
+        if (!old || d < old.d) near[m.leg] = { d, m };
+      }
+      let at = 0;
+      for (let k = 1; k < legs; k++) if (near[k]!.d < near[at]!.d) at = k;
+      const one = near[at]!;
+      // The other stretch is the one on the far side of this place.
+      const side = (k: number): number => {
+        const o = near[k]?.m;
+        if (!o) return 1;
+        const [ax, az, bx, bz] = [one.m.x - x, one.m.z - z, o.x - x, o.z - z];
+        return (ax * bx + az * bz) / (Math.hypot(ax, az) * Math.hypot(bx, bz) + 1e-6);
+      };
+      const options = [at - 1, at + 1].filter((k) => k >= 0 && k < legs);
+      const other = options.reduce((a, b) => (side(b) < side(a) ? b : a));
+      const two = near[other]!;
+      const [up, low] = other < at ? [two, one] : [one, two];
+      const t = up.d / (up.d + low.d + 1e-3);
+      // Most of the height is lost close to the upper road, which makes a cliff there.
+      const between = lerp(up.m.y, low.m.y, smoothstep(0, 0.62, t) * 0.86 + t * 0.14);
+      const outside = one.m.y - 46 * smoothstep(1, 46, one.d);
+      out[i * ROWS + j] = lerp(between, outside, smoothstep(-0.35, 0.35, side(other)));
+    }
+  }
+  return out;
+})();
+
 function land(x: number, z: number): number {
-  const v = toV(z);
-  let y = slope(v);
-  const off = Math.abs(x - centre(v));
-  // Small hills everywhere, and higher ground at both sides of the mountain.
-  y += fbm(x * 0.013 + 7, z * 0.013, 3) * lerp(7, 22, smoothstep(90, 330, off)) + noise(x * 0.08, z * 0.08) * 0.5;
-  const rim = Math.min(HALF_X - Math.abs(x), z + HALF_Z, HALF_Z - z) + fbm(x * 0.02, z * 0.02) * 26;
-  y += (1 - smoothstep(6, 74, rim)) * 46;
-  const { deep, lake } = drop(x, v);
-  if (deep > 0) y = lerp(y, slope(v) - deep + (lake ? 0 : fbm(x * 0.06, z * 0.06) * 3), smoothstep(0, 2, deep));
-  return y;
+  const [u, v] = [(x + HALF_X) / ROUGH, (z + HALF_Z) / ROUGH];
+  const [i, j] = [Math.min(COLS - 2, Math.floor(u)), Math.min(ROWS - 2, Math.floor(v))];
+  const k = i * ROWS + j;
+  const rough = lerp(lerp(face[k], face[k + 1], v - j), lerp(face[k + ROWS], face[k + ROWS + 1], v - j), u - i);
+  let y = rough + fbm(x * 0.03 + 7, z * 0.03, 3) * 5 + noise(x * 0.09, z * 0.09) * 0.5;
+  const { deep, lake } = drop(x, z);
+  if (deep > 0) y = lerp(y, rough - deep + (lake ? 0 : fbm(x * 0.06, z * 0.06) * 3), smoothstep(0, 2, deep));
+  return Math.max(6, y);
 }
 
-/** The snow gets thinner on the way down, then turns to slush, and is gone at the bottom. Everything changes gradually. */
-export const snowAt = (z: number): number => 1 - smoothstep(3350, 4350, toV(z));
-export const iceAt = (z: number): number => smoothstep(1650, 2150, toV(z)) * (1 - smoothstep(3050, 3500, toV(z)));
-const mudAt = (z: number): number => smoothstep(3500, 4350, toV(z));
+/** Everything changes gradually on the way down: snow, then ice, then slush, then mud and grass. */
+const iceAt = (z: number): number => smoothstep(0.42, 0.48, down(z)) * (1 - smoothstep(0.68, 0.73, down(z)));
+const mudAt = (z: number): number => smoothstep(0.7, 0.86, down(z));
 
 function scatter({ track, r, roadDist, slope: steep, add, put }: Scatter): void {
-  for (let i = 0; i < 15000; i++) {
+  for (let i = 0; i < 9000; i++) {
     const x = (r() * 2 - 1) * (HALF_X - 10);
     const z = (r() * 2 - 1) * (HALF_Z - 10);
     const [pick, size] = [r(), r()];
-    const v = toV(z);
-    if (roadDist(x, z) < 6 || steep(x, z) > 0.7 || drop(x, v).deep > 0.5) continue;
+    const v = down(z) * 5200;
+    if (roadDist(x, z) < 5 || steep(x, z) > 0.85 || drop(x, z).deep > 0.5) continue;
     // Trees grow in groups, and there are more of them further down.
     const wood = smoothstep(-0.25, 0.25, fbm(x * 0.011 + 90, z * 0.011)) * lerp(0.35, 0.8, smoothstep(200, 2400, v));
     if (pick < wood * 0.55) add(v > 4250 && size > 0.6 ? 'tree' : v + (r() - 0.5) * 900 < 3700 ? 'snowpine' : 'pine', x, z, 0.9 + size * 0.8);
@@ -341,14 +395,14 @@ function scatter({ track, r, roadDist, slope: steep, add, put }: Scatter): void 
       const p = w.samples[i];
       const out = (p.half - 1.2) * (r() < 0.5 ? -1 : 1);
       const [x, z] = [p.x - p.tz * out, p.z + p.tx * out];
-      if (r() < 0.55 && !p.deck && snowAt(z) > 0.5) put('snowman', x, z, Math.atan2(-p.tx, -p.tz), 0.9 + r() * 0.3);
+      if (r() < 0.55 && !p.deck && down(z) < 0.72) put('snowman', x, z, Math.atan2(-p.tx, -p.tz), 0.9 + r() * 0.3);
     }
   }
 }
 
 export const snowpark: MapData = {
   name: 'Snow Park',
-  line: 'One way down. Pick a side before the mountain does.',
+  line: 'Straight down. Mind the edge.',
   half: [HALF_X, HALF_Z],
   net,
   main: { points: [], half: 9 },
@@ -357,15 +411,14 @@ export const snowpark: MapData = {
   startS: 62,
   land,
   grip: (_, z) => {
-    const v = toV(z);
-    const snow = lerp(0.8, 0.58, smoothstep(1650, 2150, v));
-    return lerp(lerp(snow, 0.72, smoothstep(3050, 3500, v)), 0.98, smoothstep(3700, 4400, v));
+    const v = down(z);
+    // Ice hardly holds at all. Mud is slippery too, but less so.
+    return lerp(lerp(lerp(0.86, 0.36, smoothstep(0.42, 0.48, v)), 0.68, smoothstep(0.67, 0.73, v)), 0.62, smoothstep(0.78, 0.86, v));
   },
   ground: ({ x, z, road }) => {
-    const v = toV(z);
-    const { deep, lake } = drop(x, v);
-    const green = smoothstep(3900, 4500, v + fbm(x * 0.02, z * 0.02) * 500);
-    return [road * mudAt(z) * 0.75, green, lake && deep > 11 ? 1 : 0];
+    const { deep, lake } = drop(x, z);
+    const green = smoothstep(0.76, 0.88, down(z) + fbm(x * 0.02, z * 0.02) * 0.1);
+    return [road * mudAt(z) * 0.6, green, lake && deep > 9.5 ? 1 : 0];
   },
   surface: (_, x, z) => (mudAt(z) > 0.45 ? 'mud' : iceAt(z) > 0.5 && noise(x * 0.05, z * 0.05) > -0.4 ? 'ice' : 'snow'),
   strips: [],
