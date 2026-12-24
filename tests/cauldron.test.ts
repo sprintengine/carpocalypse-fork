@@ -104,6 +104,8 @@ test.each(KINDS.flatMap((kind) => [['the big jump', kind], ['before the breach',
 
 test('friends can race here together, and a fall looks the same to everybody', () => {
   let now = 1000;
+  // The room picks the same race every time.
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.42);
   const room = new Room('TEST', 'canyon', () => now);
   const [a, b] = ['a', 'b'].map((name) => {
     const p = { token: '', told: [] as Tell[], news: null as News | null };
@@ -118,6 +120,7 @@ test('friends can race here together, and a fall looks the same to everybody', (
   for (const p of [a, b]) room.hear(p.token, { t: 'ready' });
   room.tick();
   const start = a.told.find((m) => m.t === 'start')!;
+  random.mockRestore();
   expect(b.told.find((m) => m.t === 'start')).toMatchObject({ map: 'cauldron', seed: start.seed });
 
   const own = new Race(track, start.kinds, start.seed);
@@ -150,13 +153,20 @@ test('friends can race here together, and a fall looks the same to everybody', (
   play(60);
   expect(me.progress).toBeGreaterThan(1100);
   expect(apart()).toBeLessThan(3);
-  me.bot = false;
   [fell, back] = [0, 0];
-  Object.assign(me.controls, { throttle: 1, steer: 0, brake: 0, handbrake: false });
-  const p = me.vehicle.pos;
-  const heading = track.sampleAt(me.route, me.s);
-  me.vehicle.place(v3(p.x, p.y + 0.5, p.z), Math.atan2(heading.tx, heading.tz) + 0.9, 16);
-  for (let i = 0; i < 20 && !back; i++) play(0.5);
+  // Another vehicle can knock them straight again, so they may need more than one try.
+  for (let tries = 0; tries < 4 && !fell; tries++) {
+    me.bot = true;
+    // From the rim road they would land on the ledge road first, so they wait for a road beside the lava.
+    for (let i = 0; i < 40 && !(/^(start|before )/.test(me.route.name) && !me.vehicle.airTime && !me.ragdoll && !me.burn); i++) play(0.5);
+    me.bot = false;
+    Object.assign(me.controls, { throttle: 1, steer: 0, brake: 0, handbrake: false });
+    const p = me.vehicle.pos;
+    const heading = track.sampleAt(me.route, me.s);
+    me.vehicle.place(v3(p.x, p.y + 0.5, p.z), Math.atan2(heading.tx, heading.tz) + 0.9, 16);
+    play(4);
+  }
+  for (let i = 0; i < 8 && !back; i++) play(0.5);
   expect([fell, back]).toEqual([1, 1]);
   me.controls.throttle = 0;
   me.bot = true;

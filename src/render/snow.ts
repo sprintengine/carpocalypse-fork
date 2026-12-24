@@ -86,11 +86,14 @@ function groundMaterial(): THREE.MeshStandardMaterial {
 const TILE = 50;
 const COARSE = 5;
 
+/** Another look for the ground. `masks` can stand in for those of the track. `data` has `size` numbers for every corner of the land, and the shader reads them as `name`. */
+export interface TileLook { mat: THREE.Material; name: string; size: number; data: Float32Array; masks?: Float32Array }
+
 /**
  * The ground of a big map, in tiles. Every tile has a coarse version, and the tiles near the camera get a fine one while
  * the camera moves along. So a long map costs no more to draw than a small one.
  */
-export function buildTiles(track: Track, shade: Shade, reach: number, look?: { mat: THREE.Material; colours: Float32Array }): { group: THREE.Group; tick: (eye: THREE.Vector3, all?: boolean) => void } {
+export function buildTiles(track: Track, shade: Shade, reach: number, look?: TileLook): { group: THREE.Group; tick: (eye: THREE.Vector3, all?: boolean) => void } {
   const { nx, nz, cell, halfX, halfZ } = track.world;
   const mat = look?.mat ?? groundMaterial();
   const group = new THREE.Group();
@@ -101,7 +104,7 @@ export function buildTiles(track: Track, shade: Shade, reach: number, look?: { m
     const [cols, rows] = [w + 1 + skirt * 2, h + 1 + skirt * 2];
     const n = cols * rows;
     const [pos, nor, mask, light, across] = [3, 3, 4, 2, 1].map((k) => new Float32Array(n * k));
-    const tint = look && new Float32Array(n * 3);
+    const extra = look && new Float32Array(n * look.size);
     const idx = new Uint16Array((cols - 1) * (rows - 1) * 6);
     let q = 0;
     for (let a = 0; a < cols; a++) {
@@ -117,9 +120,9 @@ export function buildTiles(track: Track, shade: Shade, reach: number, look?: { m
         const l = Math.hypot(gx, cell * 2, gz);
         nor.set([-gx / l, (cell * 2) / l, -gz / l], i * 3);
         const k = ix * (nz + 1) + iz;
-        mask.set(track.masks.subarray(k * 4, k * 4 + 4), i * 4);
+        mask.set((look?.masks ?? track.masks).subarray(k * 4, k * 4 + 4), i * 4);
         across[i] = track.across[k];
-        tint?.set(look!.colours.subarray(k * 3, k * 3 + 3), i * 3);
+        if (look) extra!.set(look.data.subarray(k * look.size, (k + 1) * look.size), i * look.size);
         light[i * 2] = shade.sun(x, y + 0.5, z);
         light[i * 2 + 1] = shade.sky(x, y, z);
         if (a < cols - 1 && b < rows - 1) {
@@ -133,7 +136,7 @@ export function buildTiles(track: Track, shade: Shade, reach: number, look?: { m
     for (const [name, list, size] of [['position', pos, 3], ['normal', nor, 3], ['aMask', mask, 4], ['aLight', light, 2], ['aAcross', across, 1]] as const) {
       geo.setAttribute(name, new THREE.BufferAttribute(list, size));
     }
-    if (tint) geo.setAttribute('color', new THREE.BufferAttribute(tint, 3));
+    if (look) geo.setAttribute(look.name, new THREE.BufferAttribute(extra!, look.size));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
@@ -211,7 +214,7 @@ export function buildAlps(): THREE.Group {
 const MARK = { none: '#ff7a12', red: '#ee2a22', black: '#1d1e24', park: '#ff7a12', cut: '#ffd21f' };
 
 /** The colours of the bridges: the outside, the top of the rail, its inside, the road and the bottom. */
-export interface Planks { side: string; cap: string; rail: string; road: string; under: string; leg: string }
+export interface Planks { side: string; cap: string; rail: string; road: string; under: string; leg: string; post?: string }
 const WOOD: Planks = { side: '#8a5630', cap: '#f1f6fc', rail: '#a5693c', road: '#d9e6f4', under: '#6d4124', leg: '#7d4d2a' };
 
 /**
@@ -227,7 +230,7 @@ export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => T
     const colour = ('colour' in g && g.colour) || MARK[g.mark];
     const line = g.mark === 'none';
     for (const x of [-W, W]) {
-      k.box([0.9, 7.2, 0.9], [x, 3.2, 0], '#8a5630', 'matte', [0, 0, 0], 0.1);
+      k.box([0.9, 7.2, 0.9], [x, 3.2, 0], planks.post ?? '#8a5630', 'matte', [0, 0, 0], 0.1);
       k.box([1.5, 2, 1.5], [x, 0.7, 0], colour, 'paint', [0, 0, 0], 0.3);
     }
     if (line) {
