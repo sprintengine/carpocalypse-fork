@@ -20,7 +20,10 @@ interface Winner {
   down: boolean;
 }
 
-/** The end of a race: the first three drop onto a podium at the start line, each as soon as they have finished. */
+/**
+ * The end of a race: the first three drop onto a podium at the start line, each as soon as they have finished. With
+ * `standing`, whoever has finished by now stands there already.
+ */
 export class Podium {
   readonly group = new THREE.Group();
   readonly focus = new THREE.Vector3();
@@ -30,7 +33,7 @@ export class Podium {
   private readonly ground: number;
   private time = 0;
 
-  constructor(private readonly race: Race, private readonly menu: Menu, private readonly camera: THREE.PerspectiveCamera, private readonly fx: Particles, private readonly wears: (id: number) => Gear) {
+  constructor(private readonly race: Race, private readonly menu: Menu, private readonly camera: THREE.PerspectiveCamera, private readonly fx: Particles, private readonly wears: (id: number) => Gear, private standing = false) {
     const { spot } = menu;
     this.focus.set(spot.x, spot.y, spot.z);
     this.ground = spot.y;
@@ -94,7 +97,7 @@ export class Podium {
         const model = menu.build(r.vehicle.kind, r.colour, this.wears(r.id));
         this.group.add(model.root);
         // The winner comes last, unless somebody is still on the way.
-        w = this.winners[i] = { id: r.id, model, name, at: Math.max(this.time, 0.5 + (2 - i) * 0.8) + FALL, down: false };
+        w = this.winners[i] = { id: r.id, model, name, at: this.standing ? -9 : Math.max(this.time, 0.5 + (2 - i) * 0.8) + FALL, down: this.standing };
       }
       const s = SPECS[r.vehicle.kind];
       const t = this.time - w.at;
@@ -112,5 +115,6 @@ export class Podium {
       const at = root.position.clone().setY(root.position.y + s.half.y + s.boxY + 0.9).project(camera);
       w.name.style.translate = `calc(${((at.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px - 50%) calc(${((0.5 - at.y * 0.5) * innerHeight).toFixed(1)}px - 100%)`;
     });
+    this.standing = false;
   }
 }
