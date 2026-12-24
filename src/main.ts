@@ -165,6 +165,7 @@ function reflect(s: Stage): void {
     scene.environment = skylight!.texture;
     s.around(at);
     ambient.intensity = s.air.ambient;
+    scene.environmentIntensity = s.air.shine;
     focus.copy(at);
     light();
     take();
