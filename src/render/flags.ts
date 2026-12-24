@@ -102,12 +102,13 @@ export class FlagModels {
         const { position, quaternion } = this.actors.list[f.by].model.root;
         const s = racers[f.by].vehicle.spec;
         root.quaternion.copy(quaternion);
-        root.position.set(0, s.boxY, -s.half.z * 0.85).applyQuaternion(quaternion).add(position);
+        // It stands on the back corner, out of the way of the road ahead.
+        root.position.set(s.half.x * 0.85, s.boxY, -s.half.z * 0.9).applyQuaternion(quaternion).add(position);
         // The cloth streams backwards.
         root.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2));
       }
       // On your own vehicle it is small and has no light, or you would not see where you are going.
-      root.scale.setScalar(f.by === this.mine ? 0.55 : 1);
+      root.scale.setScalar(f.by === this.mine ? 0.5 : 1);
       beam.visible = f.by !== this.mine;
       beam.position.copy(root.position);
       const p = cloth.geometry.attributes.position;

@@ -7,7 +7,8 @@ export type Kind = 'open' | 'lava' | 'wall' | 'bridge' | 'cave' | 'flood' | 'gap
 export interface Base { x: number; z: number; yaw: number; radius: number }
 
 /** A solid block with flat sides, such as a wall of a fort or the roof of a cave. Sizes are half sizes, in metres. */
-export interface Block { x: number; y: number; z: number; yaw: number; size: [x: number, y: number, z: number]; look: 'metal' | 'ramp' | 'roof'; tilt?: number }
+export interface Block { x: number; y: number; z: number; yaw: number; size: [x: number, y: number, z: number]; /** `cliff` is not drawn, because the land already looks too steep there. */
+  look: 'metal' | 'ramp' | 'roof' | 'cliff'; tilt?: number }
 
 /** A hole in the ground that throws whoever is on it into the air whenever it blows. */
 export interface Vent { x: number; z: number; radius: number; /** How fast it throws a vehicle up, in m/s. */ up: number; /** When in its round it blows, in seconds. */ at: number }

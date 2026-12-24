@@ -377,8 +377,8 @@ export class Menu {
     $('#code').textContent = l.code;
     const start = $<HTMLButtonElement>('#start');
     start.disabled = l.racing;
-    start.textContent = l.racing ? 'Racing' : 'Start';
-    start.hidden = picking;
+    start.textContent = l.racing ? 'Racing' : picking ? 'Ready' : 'Start';
+    start.hidden = picking && l.ready[l.you];
     const rest = this.grid.slice(ROW).map((p) => {
       const li = document.createElement('li');
       const dot = document.createElement('i');
@@ -396,6 +396,11 @@ export class Menu {
       p.name.className = me ? 'me' : waits ? 'wait' : '';
       return p.name;
     }));
+  }
+
+  /** How many seconds are left until the race of a room starts, or null while nothing is counting down. */
+  get left(): number | null {
+    return this.endsAt === null ? null : Math.max(0, (this.endsAt - performance.now()) / 1000);
   }
 
   private hits(e: PointerEvent): boolean {

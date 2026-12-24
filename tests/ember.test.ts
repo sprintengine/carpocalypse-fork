@@ -1,5 +1,6 @@
 import { beforeAll, expect, test } from 'vitest';
 import { TIDE, tideAt, VENT, ventAt } from '../src/sim/arena';
+import { buildBoosts } from '../src/sim/boosts';
 import { MAPS, mapAfter, mapsFor, trackOf } from '../src/sim/maps';
 import { DT, initPhysics, Race } from '../src/sim/race';
 import { mistakes } from './maps/check';
@@ -55,6 +56,36 @@ test('every vehicle gets over the river jumps, in both directions', () => {
     }
     race.dispose();
   }
+});
+
+test('both teams get the same boost strips', () => {
+  const strips = buildBoosts(trackOf('ember'));
+  expect(strips.length).toBeGreaterThan(0);
+  for (const b of strips) expect(strips.some((o) => Math.hypot(o.x + b.x, o.z + b.z) < 0.1 && o.tx * b.tx + o.tz * b.tz < -0.99)).toBe(true);
+});
+
+test('nobody drives out of the crater', () => {
+  const track = trackOf('ember');
+  const race = new Race(track, [], 1);
+  race.time = 0.01;
+  // Each one starts in front of the rim, at full speed towards it. The mountains at both ends of the river are left out.
+  const from = race.racers.map((r, i) => {
+    const a = ((i % 10) / 9 - 0.5) * 1.7 + (i < 10 ? 0 : Math.PI);
+    let far = 320;
+    while (arena.kind(far * Math.cos(a), far * Math.sin(a)) === 'wall') far--;
+    const [x, z] = [(far - 26) * Math.cos(a), (far - 26) * Math.sin(a)];
+    r.vehicle.place({ x, y: track.floorAt(x, 60, z) + 1, z }, Math.atan2(Math.cos(a), Math.sin(a)), 34);
+    r.bot = false;
+    return far;
+  });
+  const most = from.map(() => 0);
+  for (let t = 0; t < 2.2; t += DT) {
+    for (const r of race.racers) Object.assign(r.controls, { throttle: 1, steer: 0, brake: 0 });
+    race.step();
+    race.racers.forEach((r, i) => (most[i] = Math.max(most[i], Math.hypot(r.vehicle.pos.x, r.vehicle.pos.z) - from[i])));
+  }
+  race.dispose();
+  expect(Math.max(...most)).toBeLessThan(8);
 });
 
 test('lava and vents warn before they burn, in the same round every time', () => {

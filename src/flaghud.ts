@@ -44,7 +44,6 @@ export class FlagHud {
     document.body.classList.remove('teams');
     $('#tags').replaceChildren();
     $('#told').textContent = '';
-    set($('#again'), 'Race again');
   }
 
   /** The land as it looks on the small map. It never changes, so it is drawn only once. */
@@ -202,7 +201,6 @@ export class FlagHud {
 
   /** Fills the list on the screen after a match: the winners, the score, and what everybody did. */
   results(list: HTMLElement): void {
-    set($('#again'), 'Play again');
     const { won, score, lives } = this.race.flags!;
     const rows: HTMLElement[] = [];
     const row = (kind: string, ...cells: (string | HTMLElement)[]): void => {
