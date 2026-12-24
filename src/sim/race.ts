@@ -174,9 +174,10 @@ export class Race {
       const person = id < people.length;
       const slot = person ? slots.splice(Math.min(mid - id, slots.length - 1), 1)[0] : slots.shift()!;
       const { arena } = track.map;
-      const any = KINDS[Math.floor(this.rand() * 4)];
+      // People take no number from the row, so that the bots of a race stay as they are.
+      const any = person ? people[id] : KINDS[Math.floor(this.rand() * 4)];
       // Two bots in the same place of the two teams have the same vehicle, so that neither team is heavier.
-      const kind = person ? people[id] : arena && id % 2 && id > people.length ? this.racers[id - 1].vehicle.kind : any;
+      const kind = !person && arena && id % 2 && id > people.length ? this.racers[id - 1].vehicle.kind : any;
       const row = Math.floor(slot / 4);
       const lane = ((slot % 4) - 1.5) * 4;
       const s = (track.startS - 5 - row * 7.5 + track.length) % track.length;
