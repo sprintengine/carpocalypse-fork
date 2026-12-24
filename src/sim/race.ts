@@ -276,7 +276,7 @@ export class Race {
     else {
       v.lit = !!r.controls.boost && r.fuel > (was ? 0 : BURST.least) && v.crewed && !r.burn && r.finishedAt === null && this.time >= 0
         && v.airTime < 0.2 && v.speed > 0;
-      if (v.lit) r.fuel = Math.max(0, r.fuel - DT / BURST.seconds);
+      if (v.lit) r.fuel = Math.max(0, r.fuel - DT / v.spec.boost.seconds);
     }
     if (!v.lit) return;
     if (this.time - r.litAt > 0.5) this.events.push({ type: 'boost', id: r.id });
@@ -313,7 +313,7 @@ export class Race {
       const v = r.vehicle;
       const pos = v.pos;
       if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact, landing: v.cleanLanding });
-      if (!r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 16 : 8) || v.up.y < 0.25)) this.throwRider(r);
+      if (!r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 22 : 15) || (v.up.y < 0 && (v.grounded || v.impact > 1)))) this.throwRider(r);
       r.best = Math.max(r.best * 0.96, len(v.body.linvel()));
       // Whoever has touched lava stays in it until they are put back, also when they slide out on the other side.
       if (v.inLava && !r.burn) this.fell(r, 'lava', { type: 'lava', id: r.id, at: v3(pos.x, track.lavaAt(pos.x, pos.z), pos.z), force: r.best });
@@ -359,7 +359,7 @@ export class Race {
         // Whoever has stopped behind the finish may stay there, and the lava has a time of its own.
         if ((!track.round && r.finishedAt !== null) || r.burn) r.trouble = 0;
         if (r.burn > BURN) this.reset(r);
-        else if (r.ragdoll ? r.ragdoll.age > (r.bot ? 3.5 : 3) : r.trouble > (fallen ? 1.3 : r.bot ? 3.2 : 2.4)) this.reset(r);
+        else if (r.ragdoll ? r.ragdoll.age > 2.4 : r.trouble > (fallen ? 1.3 : r.bot ? 3.2 : 2.4)) this.reset(r);
       }
       for (const i of this.fences) {
         const f = this.props[i];
