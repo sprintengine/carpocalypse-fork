@@ -1,8 +1,8 @@
 import { beforeAll, expect, test } from 'vitest';
 import { Room } from '../src/net/room';
-import type { Tell } from '../src/net/wire';
+import { readNews, writeMine, type News, type Tell } from '../src/net/wire';
 import { trackOf } from '../src/sim/maps';
-import { BURN, initPhysics, Race, type Racer } from '../src/sim/race';
+import { BURN, DT, initPhysics, Race, type Racer } from '../src/sim/race';
 import type { Route, Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
 import { KINDS, type VehicleKind } from '../src/sim/vehicle';
@@ -99,20 +99,68 @@ test.each(KINDS.flatMap((kind) => [['the big jump', kind], ['before the breach',
   race.dispose();
 });
 
-test('friends can race here together', () => {
-  let now = 0;
-  const told: Tell[] = [];
+test('friends can race here together, and a fall looks the same to everybody', () => {
+  let now = 1000;
   const room = new Room('TEST', 'canyon', () => now);
-  const hear = (m: unknown): unknown => typeof m === 'string' && told.push(JSON.parse(m) as Tell);
-  const one = room.join(hear, 'jeep', undefined, () => 'a')!;
-  const two = room.join(hear, 'truck', undefined, () => 'b')!;
-  room.hear(one, { t: 'map', map: 'cauldron' });
-  room.hear(one, { t: 'go' });
-  room.hear(one, { t: 'ready' });
-  room.hear(two, { t: 'ready' });
-  now += 10;
+  const [a, b] = ['a', 'b'].map((name) => {
+    const p = { token: '', told: [] as Tell[], news: null as News | null };
+    p.token = room.join((d) => {
+      if (typeof d === 'string') p.told.push(JSON.parse(d) as Tell);
+      else p.news = readNews(d.slice().buffer as ArrayBuffer);
+    }, 'jeep', undefined, () => name)!;
+    return p;
+  });
+  room.hear(a.token, { t: 'map', map: 'cauldron' });
+  room.hear(a.token, { t: 'go' });
+  for (const p of [a, b]) room.hear(p.token, { t: 'ready' });
   room.tick();
-  expect(told.filter((m) => m.t === 'start')).toHaveLength(2);
-  expect(told.at(-1)).toMatchObject({ t: 'start', map: 'cauldron' });
+  const start = a.told.find((m) => m.t === 'start')!;
+  expect(b.told.find((m) => m.t === 'start')).toMatchObject({ map: 'cauldron', seed: start.seed });
+
+  const own = new Race(track, start.kinds, start.seed);
+  const me = own.racers[start.you];
+  own.judge = false;
+  for (const r of own.racers) r.remote = r !== me;
+  // They drive like a bot, over the gap too, until they turn left into the lava.
+  me.bot = true;
+  let [acc, fell, back] = [0, 0, 0];
+  const play = (seconds: number): void => {
+    for (let t = 0; t < seconds; t += 0.05) {
+      now += 50;
+      a.news?.racers.forEach((n, i) => i !== start.you && own.follow(own.racers[i], n.moving, 0));
+      for (acc += 0.05; acc >= DT; acc -= DT) {
+        own.step();
+        for (const e of own.events) {
+          if (e.type === 'lava' && e.id === start.you) fell++;
+          if (e.type === 'reset' && e.id === start.you && fell) back++;
+        }
+        own.events = [];
+      }
+      room.hear(a.token, writeMine(me, 0, now, 0));
+      room.tick();
+    }
+  };
+  const apart = (): number => {
+    const [p, q] = [me.vehicle.pos, b.news!.racers[start.you].moving.pos];
+    return Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+  };
+  play(60);
+  expect(me.progress).toBeGreaterThan(1100);
+  expect(apart()).toBeLessThan(3);
+  me.bot = false;
+  [fell, back] = [0, 0];
+  Object.assign(me.controls, { throttle: 1, steer: 0, brake: 0, handbrake: false });
+  const p = me.vehicle.pos;
+  const heading = track.sampleAt(me.route, me.s);
+  me.vehicle.place(v3(p.x, p.y + 0.5, p.z), Math.atan2(heading.tx, heading.tz) + 0.9, 16);
+  for (let i = 0; i < 20 && !back; i++) play(0.5);
+  expect([fell, back]).toEqual([1, 1]);
+  me.controls.throttle = 0;
+  me.bot = true;
+  play(3);
+  expect(me.offTrack).toBeLessThan(0);
+  expect(apart()).toBeLessThan(3);
+  expect(b.news!.racers[start.you].progress).toBeCloseTo(me.progress, -1);
+  own.dispose();
   room.close();
-});
+}, 60000);
