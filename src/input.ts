@@ -1,4 +1,5 @@
-import { BUTTON, Pad } from './pad';
+import { actionOf, bindingsFrom, isButton, isKey, keyOf, type Action, type Bindings } from './bindings';
+import { Pad, type Make } from './pad';
 import type { Controls } from './sim/vehicle';
 
 /** Keyboard, gamepad and touch, all turned into the same set of controls. */
@@ -18,14 +19,51 @@ export class Input {
   /** Lets go of everything, for when the controls go away under a thumb. */
   release: () => void = () => {};
   readonly touch = matchMedia('(pointer: coarse)').matches;
+  bindings: Bindings = bindingsFrom(localStorage.getItem('controls'));
+  /** Whether there is a keyboard. A phone has one only when somebody presses a key on it. */
+  typed = !this.touch;
+  /** The make of the gamepad, if there is one. */
+  make: Make | null = null;
+  /** A keyboard or a gamepad has turned up or gone away. */
+  onDevice: () => void = () => {};
+  /** Whoever waits for the next key or button. */
+  private asker: ((to: string | number | null) => void) | null = null;
+  /** The key that answered, until somebody lets go of it. */
+  private answer = '';
+  private idle = false;
 
   constructor(pad: HTMLElement) {
+    // This one comes first, because a key that somebody picks for the controls must not do anything else.
+    addEventListener('keydown', (e) => {
+      if (!this.asker) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      const key = keyOf(e.code);
+      if (key !== 'Escape' && !isKey(key)) return;
+      this.answer = e.code;
+      this.tell(key === 'Escape' ? null : key);
+    }, true);
+    addEventListener('keyup', (e) => {
+      // Otherwise the space bar would press the button that has the focus.
+      if (e.code === this.answer) e.preventDefault();
+      this.answer = '';
+    }, true);
     addEventListener('keydown', (e) => {
       // Somebody who types a name or a code is not driving.
-      if (e.repeat || e.target instanceof HTMLInputElement) return;
+      if (e.target instanceof HTMLInputElement) return;
+      if (e.code && !this.typed) {
+        this.typed = true;
+        this.onDevice();
+      }
+      if (this.idle) return;
+      const action = actionOf(this.bindings.keys, e.code);
+      // Keys such as Tab and / do something in the browser as well. Reloading the page still has to work.
+      const ours = action && document.body.classList.contains('race') && !(e.ctrlKey || e.metaKey || e.altKey);
+      if ((ours || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) && !(e.target instanceof HTMLButtonElement)) e.preventDefault();
+      if (e.repeat) return;
       this.keys.add(e.code);
-      if (e.code === 'KeyR') this.onReset();
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && !(e.target instanceof HTMLButtonElement)) e.preventDefault();
+      if (action === 'reset') this.onReset();
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => {
@@ -129,24 +167,64 @@ export class Input {
     pad.poll(navigator.getGamepads?.() ?? [], now);
     // The pedals go away on a phone, and a thumb may still be on one.
     if (pad.on && !before) this.release();
+    const make = pad.here ? pad.make : null;
+    if (make !== this.make) {
+      this.make = make;
+      this.onDevice();
+    }
+    if (!this.asker) return;
+    const [button] = pad.hits;
+    pad.spend();
+    // The two buttons that nobody can pick say no.
+    if (button !== undefined) this.tell(isButton(button) ? button : null);
+  }
+
+  /** Hands the next key or button to `asker`, and to nobody else. It gets null when the player thinks better of it. */
+  ask(asker: (to: string | number | null) => void): void {
+    this.asker?.(null);
+    this.asker = asker;
+  }
+
+  /** Answers whoever is waiting, if anybody is. */
+  tell(to: string | number | null): void {
+    const { asker } = this;
+    this.asker = null;
+    asker?.(to);
+  }
+
+  /** While the player is busy with something else, nothing drives. A key that is still held has to be pressed again after that. */
+  rest(on: boolean): void {
+    this.idle = on;
+    this.keys.clear();
+    this.release();
+    this.pad.spend();
   }
 
   read(dt: number, out: Controls): void {
-    const k = (...c: string[]): boolean => c.some((x) => this.keys.has(x));
-    let target = (k('ArrowRight', 'KeyD') ? 1 : 0) - (k('ArrowLeft', 'KeyA') ? 1 : 0) || this.steerTouch;
-    let throttle = k('ArrowUp', 'KeyW') || this.pedal === 'go' || this.pedal === 'boost' ? 1 : 0;
-    let brake = k('ArrowDown', 'KeyS') || this.pedal === 'stop' ? 1 : 0;
-    let hand = k('Space');
+    if (this.idle) {
+      this.steer = this.throttle = 0;
+      this.behind = false;
+      Object.assign(out, { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false });
+      return;
+    }
+    const held = new Set([...this.keys].map((c) => actionOf(this.bindings.keys, c)));
+    const k = (action: Action): boolean => held.has(action);
+    const { pad: button } = this.bindings;
+    let target = (k('right') ? 1 : 0) - (k('left') ? 1 : 0) || this.steerTouch;
+    let throttle = k('go') || this.pedal === 'go' || this.pedal === 'boost' ? 1 : 0;
+    let brake = k('brake') || this.pedal === 'stop' ? 1 : 0;
+    let hand = k('handbrake');
     // The boost of a phone is a pedal above the other one, so the thumb rolls up to it and stays on the gas.
-    out.boost = k('ShiftLeft', 'ShiftRight') || this.pedal === 'boost' || this.pad.value(BUTTON.RB) > 0.5;
-    this.behind = k('KeyC') || this.glance >= 0;
+    out.boost = k('boost') || this.pedal === 'boost' || this.pad.value(button.boost) > 0.5;
+    this.behind = k('behind') || this.glance >= 0;
     const { pad } = this;
+    pad.cross = button;
     target = pad.steer || target;
-    throttle = Math.max(throttle, pad.value(BUTTON.RT));
-    brake = Math.max(brake, pad.value(BUTTON.LT));
-    hand ||= pad.value(BUTTON.A) > 0.5;
-    this.behind ||= pad.value(BUTTON.B) > 0.5;
-    if (pad.hits.has(BUTTON.Y)) this.onReset();
+    throttle = Math.max(throttle, pad.value(button.go));
+    brake = Math.max(brake, pad.value(button.brake));
+    hand ||= pad.value(button.handbrake) > 0.5;
+    this.behind ||= pad.value(button.behind) > 0.5;
+    if (pad.hits.has(button.reset)) this.onReset();
     this.steer += (target - this.steer) * Math.min(1, dt * 11);
     if (this.touch) this.wheel.style.transform = `rotate(${(this.steer * 115).toFixed(1)}deg)`;
     out.steer = Math.abs(this.steer) < 0.01 ? 0 : this.steer;
