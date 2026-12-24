@@ -14,13 +14,15 @@ import { isKind } from './net/wire';
 import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
 import { Director } from './render/director';
-import { lacquer } from './render/kit';
+import { detail, lacquer } from './render/kit';
+import { chosen, Judge, LEVELS, levelFor, LOOKS, suggest } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
 import { Probes } from './render/probes';
 import { HAZE, SUN_DIR } from './render/rock';
 import { buildStage, type Stage } from './render/stage';
 import { quality } from './render/surface';
+import { Settings } from './settings';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, type MapId } from './sim/maps';
 import { WATER_Y, type Route } from './sim/track';
@@ -37,8 +39,11 @@ const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!
 const input = new Input($('#pad'));
 const phone = input.touch;
 if (phone) document.body.classList.add('touch');
+/** How good the picture is on this device. */
+const level = levelFor(phone);
+const gfx = LOOKS[level];
 
-const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#view'), antialias: phone, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#view'), antialias: !gfx.rich && level !== 'low', powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = true;
@@ -48,24 +53,24 @@ scene.fog = new THREE.Fog(HAZE, 160, 1250);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 2600);
 const sun = new THREE.DirectionalLight('#ffd9a0', 4.3);
 sun.castShadow = true;
-sun.shadow.mapSize.setScalar(phone ? 1024 : 2048);
-const span = phone ? 42 : 62;
+sun.shadow.mapSize.setScalar(gfx.shadow);
+const { span } = gfx;
 Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 10, far: 330 });
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.06;
 const ambient = new THREE.HemisphereLight();
 scene.add(sun, sun.target, ambient);
 
-// Glow is left out on phones, because it costs too much there.
+// Glow costs too much for a phone.
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.22, 0.5, 0.92);
 let composer: EffectComposer | null = null;
-if (!phone) {
+if (gfx.rich) {
   composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 }
-const maxRatio = Math.min(devicePixelRatio, phone ? 1.6 : 2);
+const maxRatio = Math.min(devicePixelRatio, gfx.ratio);
 let ratio = maxRatio;
 /** The sharpest picture that this machine has not failed to keep up with. */
 let best = maxRatio;
@@ -100,8 +105,9 @@ $('#mute').addEventListener('click', () => {
 // Phones stop the sound during a call, so later ones bring it back.
 for (const type of ['click', 'keydown', 'pointerup']) addEventListener(type, () => sound.start());
 
-if (phone) Object.assign(quality, { size: 256, sharp: 4, fine: false });
-else lacquer();
+Object.assign(quality, { size: gfx.size, sharp: gfx.sharp, fine: gfx.fine });
+if (gfx.rich) lacquer();
+detail(LEVELS.indexOf(level) as 0 | 1 | 2 | 3);
 
 await initPhysics();
 /** What the camera looks at, which is also where the light and the shadows are at their best. */
@@ -111,16 +117,30 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 const keptMap = localStorage.getItem('map');
 /** What shiny things on this map mirror. */
 let probes: Probes;
+/** What the land mirrors in those pictures. */
+let skylight: THREE.WebGLRenderTarget | THREE.WebGLCubeRenderTarget | null = null;
 /** Phones make up what the river mirrors from the shape of the land, and most maps have no river. */
 let mirror: Mirror | null = null;
 /** The map that is on the screen. */
 let stage = setStage(isMap(keptMap) ? keptMap : 'canyon');
+const blank = new THREE.WebGLCubeRenderTarget(1, { type: THREE.HalfFloatType });
+// Most graphics cards can get many shaders ready at once, but only when they are all asked for in advance.
+if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([null, blank].map((target) => {
+  if (!target && composer) return;
+  renderer.setRenderTarget(target);
+  const ready = renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(null);
+  return ready;
+}));
+blank.dispose();
+reflect(stage);
 function setStage(id: MapId): Stage {
-  const s = buildStage(id, phone);
+  const s = buildStage(id, gfx.lean);
   // While the pictures for the mirror images are taken, the land itself is lit by the sky alone.
   const env = new THREE.Scene();
   env.add(s.sky);
-  const skylight = pmrem.fromScene(env, 0.02, 1, 3000);
+  skylight?.dispose();
+  skylight = pmrem.fromScene(env, 0.02, 1, 3000);
   scene.environment = skylight.texture;
   const { air } = s;
   scene.environmentIntensity = air.shine;
@@ -133,21 +153,32 @@ function setStage(id: MapId): Stage {
   bloom.strength = air.bloom;
   s.group.add(s.sky);
   scene.add(s.group);
-  for (const o of s.small) o.visible = false;
-  probes = new Probes(renderer, scene, s.track, phone ? 6 : 12, phone ? 12 : 60, (at) => {
+  return s;
+}
+/** Gets ready what shiny things on a new map mirror. */
+function reflect(s: Stage): void {
+  probes = new Probes(renderer, scene, s.track, gfx.probes, gfx.steps, (at, take) => {
+    // Only the land and the light belong in the picture.
+    const away = [...s.small, ...scene.children.filter((o) => o !== s.group && !(o as THREE.Light).isLight)].filter((o) => o.visible);
+    const [eye, env] = [focus.clone(), scene.environment];
+    for (const o of away) o.visible = false;
+    scene.environment = skylight!.texture;
     s.around(at);
+    ambient.intensity = s.air.ambient;
+    scene.environmentIntensity = s.air.shine;
     focus.copy(at);
     light();
+    take();
+    focus.copy(eye);
+    scene.environment = env;
+    for (const o of away) o.visible = true;
   });
-  for (const o of s.small) o.visible = true;
   scene.environment = probes.texture;
-  skylight.dispose();
-  mirror = !phone && s.water ? new Mirror(s.track, [...s.small, s.water.mesh]) : null;
+  mirror = gfx.rich && s.water ? new Mirror(s.track, [...s.small, s.water.mesh]) : null;
   if (mirror) {
     mirror.on = mirrors;
     s.water!.reflect(mirror);
   }
-  return s;
 }
 
 /** Which racer this player drives. */
@@ -206,6 +237,8 @@ function useMap(id: MapId): void {
   probes.dispose();
   mirror?.dispose();
   stage = setStage(id);
+  reflect(stage);
+  chores = true;
   menu.setMap(id, stage.track);
   menu.settle((at) => stage.arrive(at));
 }
@@ -782,6 +815,12 @@ function light(): void {
   sun.target.position.copy(tmp);
   sun.position.copy(tmp).addScaledVector(SUN_DIR, 170);
 }
+/** Dark maps get more light in the garage, so that people see what they pick. */
+function soften(garage: boolean): void {
+  const { air } = stage;
+  ambient.intensity = air.ambient * (garage ? air.garage : 1);
+  scene.environmentIntensity = air.shine * (garage ? air.garage : 1);
+}
 const paint = (): void => {
   mirror?.draw(renderer, scene, camera);
   if (composer) composer.render();
@@ -795,8 +834,58 @@ let slow = 0;
 let quick = 0;
 let clockT = 0;
 
+/** Small jobs that can wait until the game is on the screen: one of them every few frames. */
+let chores = true;
+let count = 0;
+function chore(): void {
+  if (!chores || ++count % 5) return;
+  // The time that this takes says nothing about how fast the machine is.
+  busy = 2;
+  drawn = false;
+  if (current === 'menu') {
+    const { position, quaternion, aspect, fov } = camera;
+    const [at, turn] = [position.clone(), quaternion.clone()];
+    const more = menu.picture(portrait);
+    position.copy(at);
+    quaternion.copy(turn);
+    Object.assign(camera, { aspect, fov });
+    camera.updateProjectionMatrix();
+    if (more) return;
+  }
+  chores = probes.next();
+}
+let busy = 0;
+const judge = new Judge(renderer.getContext() as WebGL2RenderingContext, level);
+/** Draws a vehicle in the corner of the screen, just before the real picture goes over it. */
+function portrait(): string {
+  const { domElement } = renderer;
+  const wide = Math.min(720, domElement.width, Math.floor(domElement.height * 1.6));
+  const high = Math.floor(wide / 1.6);
+  const eye = focus.clone();
+  const others = actors?.group.visible;
+  if (actors) actors.group.visible = false;
+  camera.aspect = 1.6;
+  camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+  focus.copy(menu.focus);
+  stage.around(camera.position);
+  soften(true);
+  light();
+  probes.look(focus);
+  renderer.setViewport(0, 0, wide / ratio, high / ratio);
+  renderer.render(scene, camera);
+  renderer.setViewport(0, 0, innerWidth, innerHeight);
+  const small = document.createElement('canvas');
+  [small.width, small.height] = [240, 150];
+  small.getContext('2d')!.drawImage(domElement, 0, domElement.height - high, wide, high, 0, 0, 240, 150);
+  if (actors) actors.group.visible = others!;
+  focus.copy(eye);
+  return small.toDataURL('image/jpeg', 0.85);
+}
+
 function frame(now: number): void {
   requestAnimationFrame(frame);
+  chore();
   const real = (now - last) / 1000;
   const dt = Math.min(0.1, real);
   last = now;
@@ -872,12 +961,16 @@ function frame(now: number): void {
     fx.emit(add(foot, v3((Math.random() - 0.5) * 13, 0.4, Math.random() * 3)), v3(0, 1.6, 1.4), { colour: '#f4fcff', size: 4, life: 3, alpha: 0.42, grow: 1.4 });
   }
   stage.tick(clockT, dt, camera);
+  soften(menu.group.visible);
   light();
   probes.look(focus);
+  if (current === 'race' && !busy && ratio === maxRatio) judge.start();
   paint();
+  judge.stop();
 
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
-  if (real < 0.25) {
+  if (busy) busy--;
+  else if (real < 0.25) {
     // One slow frame in four is enough to look jerky.
     slow = real > 1 / 45 ? slow + 3 : Math.max(0, slow - 1);
     quick = real < 1 / 55 ? quick + 1 : 0;
@@ -892,6 +985,11 @@ function frame(now: number): void {
       raised = false;
       slow = quick = 0;
       resize();
+    } else if (slow > 400 && current === 'race' && level !== 'low' && !chosen()) {
+      // Even a soft picture is too much for this machine, so the next visit starts one setting lower.
+      judge.end();
+      suggest(LEVELS[LEVELS.indexOf(level) - 1]);
+      slow = 0;
     } else if (quick > 900 && ratio < best) {
       ratio = Math.min(best, ratio * 1.1);
       raised = true;
@@ -913,24 +1011,10 @@ if (import.meta.env.DEV) {
     },
   });
 }
-menu.pictures(() => {
-  camera.aspect = 1.6;
-  camera.clearViewOffset();
-  camera.updateProjectionMatrix();
-  focus.copy(menu.focus);
-  light();
-  probes.look(focus);
-  renderer.setPixelRatio(1);
-  renderer.setSize(240, 150, false);
-  composer?.setPixelRatio(1);
-  composer?.setSize(240, 150);
-  paint();
-  return renderer.domElement.toDataURL('image/jpeg', 0.85);
-});
-resize();
 // A link from a friend goes straight to their game.
 const invited = new URLSearchParams(location.search).get('game');
 home();
 requestAnimationFrame(frame);
 if (invited) meet(invited);
 sound.preload();
+new Settings(level);

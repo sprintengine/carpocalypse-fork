@@ -25,8 +25,10 @@ export interface Air {
   /** How much light the land and the sky throw back. Snow is so bright that it needs less of it. */
   shine: number;
   bloom: number;
+  /** How many times brighter the light around a vehicle is in the garage. */
+  garage: number;
 }
-const DAY: Air = { haze: HAZE, fog: [160, 1250], sun: ['#ffd9a0', 4.3], above: '#a9c8f5', below: '#d98a5c', ambient: 1.35, shine: 0.75, bloom: 0.22 };
+const DAY: Air = { haze: HAZE, fog: [160, 1250], sun: ['#ffd9a0', 4.3], above: '#a9c8f5', below: '#d98a5c', ambient: 1.35, shine: 0.75, bloom: 0.22, garage: 1 };
 
 /** Everything that is drawn for one map, apart from the vehicles. */
 export interface Stage {
@@ -96,13 +98,15 @@ export function buildStage(id: MapId, phone: boolean): Stage {
     const reach = phone ? 330 : 620;
     return {
       add: [sky, tiles.group, hell ? hellPiste(track) : plain ? plainPiste(track) : buildPiste(track), ...more.filter((o) => !!o)], small: air ? [air] : [], water: null, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
-      around: (eye) => void sky.position.copy(eye),
+      around: (eye) => {
+        sky.position.copy(eye);
+        // Only what is near is drawn, because these maps are long.
+        for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(eye) < reach;
+      },
       tick: (t, camera) => {
         lava?.tick(t);
         hellTick(t);
         tiles.tick(camera.position);
-        // Only what is near is drawn, because these maps are long.
-        for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(camera.position) < reach;
       },
     };
   }
