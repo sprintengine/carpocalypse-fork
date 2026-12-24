@@ -27,7 +27,7 @@ export const RACES = {
   canyon: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs'],
   snowpark: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2', 'frantic-descent-two'],
   cauldron: ['digital-necrosis', 'chugging-syncopated-riffs'],
-} satisfies Record<MapId | 'cauldron', Track[]>;
+} satisfies Record<MapId, Track[]>;
 
 export type Scene = Screen | 'race' | 'results';
 /** A track that also belongs to the next screen plays on without a break. */
