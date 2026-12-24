@@ -8,6 +8,7 @@ Made with Suno by the owner of the game.
 | sinister-slide | Death metal | About 160 BPM | Landing page and results |
 | dusty-recklessness | | 150 BPM | Races on the canyon map |
 | pressurized-frame | | 132 BPM | The same map |
+| chugging-syncopated-riffs | Heavy metal | 120 BPM | The same map |
 | glitch-avalanche | | 135 BPM | Races on the snow park map, which is still being built |
 | glitch-avalanche-2 | | 135 BPM | The snow park map |
 | frantic-descent | | Speeds up from about 98 to 105 BPM, or twice that | The snow park map |
