@@ -91,6 +91,8 @@ export class Flags {
   won: Result | null = null;
   readonly nav: Nav;
   readonly arena: Arena;
+  /** The server has said something before. */
+  private heard = false;
   /** What everybody has been told, to find out what is new. */
   private told: { flags: { by: number | null; home: boolean }[]; score: number[]; lives: { out: boolean; scored: number; sent: number }[] };
   private readonly hitAt: Float32Array;
@@ -214,7 +216,9 @@ export class Flags {
           this.hurt(a, RAM.press * dt, b);
           this.hurt(b, RAM.press * dt, a);
         }
-        if (v.impact < 1.5 || w.impact < 1.5 || time - this.hitAt[pair] < RAM.again) continue;
+        // A truck hardly feels a bike, so one of them is enough. Whoever comes down from a jump has not hit anybody.
+        const felt = [v, w].some((q) => q.impact >= 1.5 && !q.cleanLanding);
+        if (!felt || time - this.hitAt[pair] < RAM.again) continue;
         const way = sub(w.pos, v.pos);
         const far = len(way);
         if (far > v.spec.half.z + w.spec.half.z + 0.8) continue;
@@ -321,6 +325,9 @@ export class Flags {
     this.won = m.won;
     m.flags.forEach((f, i) => Object.assign(this.flags[i], f));
     m.lives.forEach((l, i) => Object.assign(this.lives[i], l));
+    // What happened before this page was there is not news.
+    if (!this.heard) this.told = this.now();
+    this.heard = true;
   }
 
   /** Tells this computer what has happened since the last step, whoever decided it. */
