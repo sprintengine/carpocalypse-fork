@@ -1,5 +1,6 @@
 import { RACERS, type Moving, type Race, type Racer } from '../sim/race';
 import type { MapId } from '../sim/maps';
+import type { Award } from '../sim/style';
 import { KINDS, type VehicleKind } from '../sim/vehicle';
 
 /** The letters of a game code. No vowels, so that a code never spells anything, and no letters that look alike. */
@@ -33,6 +34,8 @@ export type Ask =
 export type Tell =
   | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; ready: boolean[]; left: number | null; map: MapId }
   | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; you: number; map: MapId }
+  /** Who did what best so far, for everybody who has finished. */
+  | { t: 'awards'; awards: Award[] }
   | { t: 'end' }
   /** Nothing has happened, but the server is still there. */
   | { t: 'beat' }
@@ -61,7 +64,7 @@ function putMoving(v: DataView, o: number, r: Racer): void {
   v.setInt8(o + 26, clip(c.steer, 127, 127));
   v.setUint8(o + 27, clip(c.throttle, 255, 255));
   v.setUint8(o + 28, clip(c.brake, 255, 255));
-  v.setUint8(o + 29, (c.handbrake ? 1 : 0) | (r.ragdoll ? 2 : 0));
+  v.setUint8(o + 29, (c.handbrake ? 1 : 0) | (r.ragdoll ? 2 : 0) | (r.vehicle.lit ? 4 : 0));
 }
 
 function getMoving(v: DataView, o: number): Moving {
@@ -75,7 +78,7 @@ function getMoving(v: DataView, o: number): Moving {
     rot: l ? { x: q[0] / l, y: q[1] / l, z: q[2] / l, w: q[3] / l } : { x: 0, y: 0, z: 0, w: 1 },
     vel: { x: n(7, 200), y: n(8, 200), z: n(9, 200) },
     ang: { x: n(10, 1000), y: n(11, 1000), z: n(12, 1000) },
-    controls: { steer: v.getInt8(o + 26) / 127, throttle: v.getUint8(o + 27) / 255, brake: v.getUint8(o + 28) / 255, handbrake: !!(f & 1) },
+    controls: { steer: v.getInt8(o + 26) / 127, throttle: v.getUint8(o + 27) / 255, brake: v.getUint8(o + 28) / 255, handbrake: !!(f & 1), boost: !!(f & 4) },
     thrown: !!(f & 2),
   };
 }

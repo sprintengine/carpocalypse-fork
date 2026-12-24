@@ -134,9 +134,11 @@ export class Input {
   read(dt: number, out: Controls): void {
     const k = (...c: string[]): boolean => c.some((x) => this.keys.has(x));
     let target = (k('ArrowRight', 'KeyD') ? 1 : 0) - (k('ArrowLeft', 'KeyA') ? 1 : 0) || this.steerTouch;
-    let throttle = k('ArrowUp', 'KeyW') || this.pedal === 'go' ? 1 : 0;
+    let throttle = k('ArrowUp', 'KeyW') || this.pedal === 'go' || this.pedal === 'boost' ? 1 : 0;
     let brake = k('ArrowDown', 'KeyS') || this.pedal === 'stop' ? 1 : 0;
     let hand = k('Space');
+    // The boost of a phone is a pedal above the other one, so the thumb rolls up to it and stays on the gas.
+    out.boost = k('ShiftLeft', 'ShiftRight') || this.pedal === 'boost' || this.pad.value(BUTTON.RB) > 0.5;
     this.behind = k('KeyC') || this.glance >= 0;
     const { pad } = this;
     target = pad.steer || target;

@@ -51,7 +51,7 @@ export class Menu {
   kind: VehicleKind;
   lobby: Lobby | null = null;
   onKind: (kind: VehicleKind) => void = () => {};
-  private spot: { x: number; y: number; z: number; tx: number; tz: number };
+  spot: { x: number; y: number; z: number; tx: number; tz: number };
   private readonly shown: { kind: VehicleKind; model: VehicleModel; from: number; at: number; leaving: boolean }[] = [];
   private spin = 0;
   private far = 7;
@@ -163,7 +163,7 @@ export class Menu {
     return this.lobby?.you ?? 0;
   }
 
-  private build(kind: VehicleKind, colour: number): VehicleModel {
+  build(kind: VehicleKind, colour: number): VehicleModel {
     const model = buildVehicle(kind, colour);
     if (kind === 'bike') model.tilt.add(buildSeatedRider(colour));
     const s = SPECS[kind];
@@ -250,8 +250,8 @@ export class Menu {
     }
   }
 
-  private drop(model: VehicleModel): void {
-    this.group.remove(model.root);
+  drop(model: VehicleModel, from = this.group): void {
+    from.remove(model.root);
     free(model.root);
   }
 

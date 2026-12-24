@@ -18,10 +18,12 @@ import { Probes } from './render/probes';
 import { HAZE, SUN_DIR } from './render/rock';
 import { buildStage, type Stage } from './render/stage';
 import { quality } from './render/surface';
+import { Podium } from './podium';
 import { Nameplate } from './nameplate';
 import { Settings } from './settings';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, type MapId } from './sim/maps';
+import type { Award, Feat, Way } from './sim/style';
 import { WATER_Y, type Route } from './sim/track';
 import { clamp } from './sim/noise';
 import { add, rotate, v3 } from './sim/vec';
@@ -181,6 +183,9 @@ let race: Race | null = null;
 let raceSeed = 0;
 let actors: Actors | null = null;
 let resultsAt = 0;
+let podium: Podium | null = null;
+/** The awards that the server gave out. This page works them out when no server runs the race. */
+let given: Award[] | null = null;
 let current: 'menu' | 'race' | 'results' = 'menu';
 let autopilot = false;
 /** A test can take over the camera with this. */
@@ -189,7 +194,10 @@ function mode(m: 'menu' | 'race' | 'results'): void {
   document.body.classList.remove('loading', 'menu', 'race', 'results');
   document.body.classList.add(m);
   current = m;
-  if (m === 'results') resultsAt = performance.now();
+  if (m === 'results') {
+    resultsAt = performance.now();
+    celebrate();
+  }
   input.release();
 }
 
@@ -291,6 +299,11 @@ function clear(): void {
     scene.remove(actors.group);
     actors.dispose();
   }
+  if (podium) {
+    scene.remove(podium.group);
+    podium.dispose();
+  }
+  podium = given = null;
   race?.dispose();
   stage.scenery.restore();
   race = actors = director = null;
@@ -330,6 +343,7 @@ function meet(code?: string): void {
     }
     link!.follow(race!, you);
   };
+  link.onAwards = (awards) => (given = awards);
   link.onNo = (why) => {
     link = null;
     menu.setLobby(null);
@@ -514,6 +528,8 @@ function handle(e: RaceEvent): void {
   } else if (e.type === 'boost') {
     if (me || heard(e) > 0.5) sound.boost(heard(e) * (me ? 1 : 0.4));
     if (me) shake = Math.max(shake, 0.22);
+  } else if (e.type === 'style') {
+    if (me) wow(e.way);
   } else if (e.type === 'thrown') {
     sound.yell(heard(e));
     fallen.add(e.id);
@@ -525,6 +541,15 @@ function handle(e: RaceEvent): void {
   }
 }
 
+const PRAISE: Record<Way, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash' };
+/** Says what the boost was for. */
+function wow(way: Way): void {
+  const e = $('#wow');
+  e.textContent = PRAISE[way];
+  e.getAnimations().forEach((a) => a.cancel());
+  e.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.12, offset: 0.12 }, { opacity: 1, scale: 1, offset: 0.7 }, { opacity: 0, scale: 1 }], { duration: 1000, easing: 'ease-out' });
+}
+
 /** Dust, mud and spray from the back wheels of anybody near the camera. */
 function trail(dt: number): void {
   if (!race) return;
@@ -533,7 +558,7 @@ function trail(dt: number): void {
     const v = r.vehicle;
     const pos = v.pos;
     const speed = Math.abs(v.speed);
-    if (v.nitro > 0 && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
+    if (v.boosting && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
       // Blue flames from the back.
       const lv = v.body.linvel();
       const out = v3(lv.x - v.fwd.x * 9, lv.y, lv.z - v.fwd.z * 9);
@@ -702,6 +727,11 @@ function hud(): void {
   const left = Math.max(0, track.distance(r.laps) - me.progress);
   set('#lap', !track.round ? `${(left / 1000).toFixed(1)} km` : `${Math.min(r.laps, Math.max(1, Math.floor(me.progress / track.length) + 1))}/${r.laps}`);
   set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6)}<small> km/h</small>`);
+  document.body.style.setProperty('--fuel', me.fuel.toFixed(3));
+  const { lit } = me.vehicle;
+  $('#fuel').classList.toggle('lit', lit);
+  // Once they have used it, they know the button.
+  if (lit) $('#fuel').classList.add('known');
   const count = Math.ceil(-r.time);
   if (count !== lastCount && count <= 3 && count >= 0) {
     if (count) sound.beep();
@@ -730,6 +760,29 @@ function results(): void {
   }
 }
 
+const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+const DID: Record<Feat, (n: number) => string> = {
+  air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`,
+  lava: (n) => `fell into the lava ${times(n)}`, thrown: (n) => `came off the bike ${times(n)}`,
+};
+function praise(): void {
+  $('#awards').replaceChildren(...(given ?? (race!.judge ? race!.awards : [])).map((a) => {
+    const p = document.createElement('p');
+    p.className = a.id === mine ? 'me' : '';
+    p.textContent = `${nameOf(a.id)} ${DID[a.feat](a.n)}`;
+    return p;
+  }));
+}
+
+/** Leaves the road for the podium. The race goes on out of sight, until everybody is there. */
+function celebrate(): void {
+  menu.settle((at) => stage.arrive(at));
+  podium = new Podium(race!, menu, camera, stage.fx);
+  podium.onLand = (place) => sound.land(place === 1 ? 14 : 9, 1);
+  scene.add(podium.group);
+  $('#dip').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
+}
+
 /**
  * Moves `at` towards something that went from `was` to `now` during this frame. The distance it stays behind is the same
  * for short and long frames. Otherwise everything on the screen would jump whenever the frames are uneven.
@@ -754,6 +807,11 @@ function moveCamera(dt: number): void {
       else camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.17, 0, innerWidth, innerHeight);
     }
     camera.updateProjectionMatrix();
+    return;
+  }
+  if (podium) {
+    podium.frame(dt);
+    focus.copy(podium.focus);
     return;
   }
   if (!race || !actors) return;
@@ -808,7 +866,7 @@ function moveCamera(dt: number): void {
   camera.position.x += (Math.random() - 0.5) * shake;
   camera.position.y += (Math.random() - 0.5) * shake;
   camera.lookAt(gaze);
-  const fov = (portrait ? 74 : 60) + Math.min(16, fast * 0.42) + (v.nitro > 0 ? 13 : 0);
+  const fov = (portrait ? 74 : 60) + Math.min(16, fast * 0.42) + (v.boosting ? 13 : 0);
   camera.fov += (fov - camera.fov) * Math.min(1, dt * 4);
   camera.updateProjectionMatrix();
 }
@@ -827,7 +885,7 @@ function soften(garage: boolean): void {
   scene.environmentIntensity = air.shine * (garage ? air.garage : 1);
 }
 const paint = (dt = 0): void => {
-  const near = menu.group.visible ? camera.position.distanceTo(menu.focus) : 0;
+  const near = menu.group.visible || podium ? camera.position.distanceTo(focus) : 0;
   mirror?.draw(renderer, scene, camera);
   if (film) film.render(scene, camera, stage.air, dt, near);
   else renderer.render(scene, camera);
@@ -908,7 +966,7 @@ function frame(now: number): void {
   clockT += dt;
 
   menu.group.visible = current === 'menu' && menu.screen !== 'home';
-  if (actors) actors.group.visible = !menu.group.visible;
+  if (actors) actors.group.visible = !menu.group.visible && !podium;
   if (current === 'menu' && race && actors) {
     if (menu.screen === 'home' && !(phone && innerWidth < innerHeight)) {
       acc += dt;
@@ -941,11 +999,14 @@ function frame(now: number): void {
     }
     link?.tick();
     actors.draw(acc / DT, dt, camera.position);
-    for (const e of race.events) handle(e);
+    // Behind the podium nobody sees or hears the rest of the race.
+    if (!podium) {
+      for (const e of race.events) handle(e);
+      trail(dt);
+      landings();
+    }
     race.events = [];
-    trail(dt);
     hud();
-    landings();
     const v = me.vehicle;
     sound.drive(current !== 'race' || me.ragdoll || upright ? null : {
       kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : me.controls.throttle, brake: me.controls.brake,
@@ -957,6 +1018,7 @@ function frame(now: number): void {
       if (race.time - finishAt > 4) {
         if (current === 'race') mode('results');
         results();
+        praise();
       }
     }
   }
@@ -968,7 +1030,7 @@ function frame(now: number): void {
     fx.emit(add(foot, v3((Math.random() - 0.5) * 13, 0.4, Math.random() * 3)), v3(0, 1.6, 1.4), { colour: '#f4fcff', size: 4, life: 3, alpha: 0.42, grow: 1.4 });
   }
   stage.tick(clockT, dt, camera);
-  soften(menu.group.visible);
+  soften(menu.group.visible || !!podium);
   light();
   probes.look(focus);
   if (current === 'race' && !busy && ratio === maxRatio) judge.start();

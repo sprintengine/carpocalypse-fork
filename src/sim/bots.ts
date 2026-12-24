@@ -1,5 +1,6 @@
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
+import { BURST } from './style';
 import type { Sample } from './track';
 
 /** Drives everybody who has no person at the wheel. */
@@ -75,6 +76,8 @@ export class Bots {
     c.brake = speed > limit + 2.5 ? clamp((speed - limit) / 7, 0.2, 1) : 0;
     if (Math.abs(angle) > 1.3 && speed > 8) c.brake = 0.6;
     c.handbrake = false;
+    // They save up, and use it where the road stays fast for a while.
+    c.boost = r.fuel > (v.lit ? 0 : 0.6) && Math.abs(angle) < 0.2 && [0.8, 1.6].every((t) => this.aim(r, r.s + speed * t).vmax * r.skill > v.spec.vmax * BURST.top);
     if (!v.grounded) {
       c.throttle = 0.5;
       c.brake = 0;

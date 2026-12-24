@@ -6,6 +6,7 @@ import { addCliffColliders, buildCliffs } from './cliffs';
 import { addDeckColliders } from './course';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
 import { Ragdoll } from './ragdoll';
+import { BURST, Style, type Award, type Way } from './style';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, qmul, sub, v3, type Q4, type V3 } from './vec';
 import { G_WORLD, GRAVITY, KINDS, Vehicle, type Controls, type VehicleKind } from './vehicle';
@@ -24,6 +25,8 @@ export type RaceEvent =
   | { type: 'thrown'; id: number }
   | { type: 'reset'; id: number }
   | { type: 'boost'; id: number }
+  /** Somebody drove boldly, and got some boost for it. */
+  | { type: 'style'; id: number; way: Way }
   | { type: 'fence'; prop: number; vel: V3 };
 
 /** Where a vehicle is and what its driver is doing. This is what travels between computers. */
@@ -71,6 +74,10 @@ export interface Racer {
   /** The furthest distance raced since the last reset, and when that was. */
   far: number;
   farAt: number;
+  /** How much boost they have earned, from 0 to 1. */
+  fuel: number;
+  /** When their own boost was last on. */
+  litAt: number;
 }
 
 let ready: Promise<void> | null = null;
@@ -91,6 +98,8 @@ export class Race {
   private readonly fences: number[];
   private readonly bots: Bots;
   private order: Racer[] = [];
+  private readonly style: Style;
+  private readonly people: number;
 
   constructor(
     readonly track: Track,
@@ -100,6 +109,7 @@ export class Race {
     readonly laps = LAPS,
     count = RACERS,
   ) {
+    this.people = people.length;
     this.rand = rng(seed);
     this.bots = new Bots(this, this.rand);
     this.world = new RAPIER.World(v3(0, -GRAVITY, 0));
@@ -137,11 +147,17 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, colour: person || people.length > 9 ? id : people.length + ((id - people.length) % (10 - people.length)), vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0,
+        wet: false, burn: 0, trouble: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
+    this.style = new Style(this);
+  }
+
+  /** Who did what best in this race, so far. */
+  get awards(): Award[] {
+    return this.style.awards(this.people);
   }
 
   /** The road that a bot takes next. */
@@ -155,6 +171,11 @@ export class Race {
     return v3(x, this.track.roadY(p, x, z) + lift, z);
   }
 
+  private fell(r: Racer, how: 'lava' | 'thrown', e: RaceEvent): void {
+    if (r.finishedAt === null) this.style.feats[r.id][how]++;
+    this.events.push(e);
+  }
+
   private throwRider(r: Racer): void {
     if (r.ragdoll || r.vehicle.kind !== 'bike') return;
     const v = r.vehicle;
@@ -162,7 +183,7 @@ export class Race {
     const vel = add(mul(v.fwd, Math.min(30, Math.max(6, r.best))), v3(0, 5.5, 0));
     r.ragdoll = new Ragdoll(RAPIER, this.world, add(v.pos, v3(0, 0.15, 0)), v.rot, vel, this.time * 60 + r.id);
     v.crewed = false;
-    this.events.push({ type: 'thrown', id: r.id });
+    this.fell(r, 'thrown', { type: 'thrown', id: r.id });
   }
 
   /** Puts a racer back on the road just behind where they left it. */
@@ -192,6 +213,7 @@ export class Race {
       at = this.roadPoint(p, lane, 1.2);
       if (this.racers.every((o) => o === r || len(add(o.vehicle.pos, mul(at, -1))) > 4.2)) break;
     }
+    this.style.moved(r);
     r.vehicle.place(at, Math.atan2(p.tx, p.tz), 9);
     r.trouble = 0;
     r.burn = 0;
@@ -222,6 +244,7 @@ export class Race {
       body.setLinvel(m.vel, true);
       body.setAngvel(m.ang, true);
       r.behind = null;
+      this.style.moved(r);
       return;
     }
     // The speed changes at once, and the distance is made up over the next few steps, so that nothing jumps.
@@ -245,6 +268,21 @@ export class Race {
     behind.turn = mul(behind.turn, 1 - part);
   }
 
+  /** Turns the boost that somebody earned on or off. */
+  private light(r: Racer): void {
+    const v = r.vehicle;
+    const was = v.lit;
+    if (r.remote) v.lit = !!r.controls.boost;
+    else {
+      v.lit = !!r.controls.boost && r.fuel > (was ? 0 : BURST.least) && v.crewed && !r.burn && r.finishedAt === null && this.time >= 0
+        && v.airTime < 0.2 && v.speed > 0;
+      if (v.lit) r.fuel = Math.max(0, r.fuel - DT / BURST.seconds);
+    }
+    if (!v.lit) return;
+    if (this.time - r.litAt > 0.5) this.events.push({ type: 'boost', id: r.id });
+    r.litAt = this.time;
+  }
+
   step(): void {
     const { track } = this;
     this.time += DT;
@@ -264,6 +302,7 @@ export class Race {
         // The road ends behind the finish, so they stop there, one behind the other.
         Object.assign(r.controls, { throttle: 0, brake: v.speed > 1.5 ? 1 : 0, handbrake: true });
       }
+      this.light(r);
       v.step(DT, go ? r.controls : { ...r.controls, handbrake: false });
       r.ragdoll?.step(DT);
     }
@@ -276,7 +315,7 @@ export class Race {
       if (!r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 16 : 8) || v.up.y < 0.25)) this.throwRider(r);
       r.best = Math.max(r.best * 0.96, len(v.body.linvel()));
       // Whoever has touched lava stays in it until they are put back, also when they slide out on the other side.
-      if (v.inLava && !r.burn) this.events.push({ type: 'lava', id: r.id, at: v3(pos.x, track.lavaAt(pos.x, pos.z), pos.z), force: r.best });
+      if (v.inLava && !r.burn) this.fell(r, 'lava', { type: 'lava', id: r.id, at: v3(pos.x, track.lavaAt(pos.x, pos.z), pos.z), force: r.best });
       r.burn = v.inLava || (r.burn && !r.remote) ? r.burn + DT : 0;
       if (v.inWater && !r.wet) this.events.push({ type: 'splash', id: r.id, at: v3(pos.x, WATER_Y, pos.z), force: r.best });
       r.wet = v.inWater;
@@ -340,6 +379,7 @@ export class Race {
         }
       }
     }
+    this.style.step(DT);
     if (!this.judge) {
       this.order.sort((a, b) => a.place - b.place);
       return;

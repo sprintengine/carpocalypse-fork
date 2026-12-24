@@ -1,0 +1,158 @@
+import { beforeAll, expect, test, vi } from 'vitest';
+import { Room } from '../src/net/room';
+import { address, readMine, readNews, writeMine, writeNews, type Tell } from '../src/net/wire';
+import { trackOf } from '../src/sim/maps';
+import { initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
+import { BURST, type Way } from '../src/sim/style';
+import type { Track } from '../src/sim/track';
+import { v3 } from '../src/sim/vec';
+import { KINDS, type VehicleKind } from '../src/sim/vehicle';
+
+// Physics takes a while on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
+
+let track: Track;
+beforeAll(async () => {
+  await initPhysics();
+  track = trackOf('canyon');
+});
+
+/** Puts somebody on the main road at `s`, `lane` metres to the right of the middle. */
+function put(r: Racer, s: number, lane: number, speed: number, up = 1): void {
+  const p = track.sampleAt(track.main, s);
+  const [x, z] = [p.x - p.tz * lane, p.z + p.tx * lane];
+  Object.assign(r, { s: p.s, route: track.main, far: -Infinity });
+  r.vehicle.place(v3(x, track.heightAt(x, z) + up, z), Math.atan2(p.tx, p.tz), speed);
+}
+/** The start line is on a long straight. */
+const flat = (): number => track.startS + 5;
+function alone(kinds: VehicleKind[]): Race {
+  const race = new Race(track, kinds, 1, 3, kinds.length);
+  while (race.time < 0.5) race.step();
+  race.events = [];
+  return race;
+}
+function run(race: Race, seconds: number, each: () => void = () => {}): RaceEvent[] {
+  const all: RaceEvent[] = [];
+  for (let i = 0; i < seconds * 60; i++) {
+    each();
+    race.step();
+    all.push(...race.events);
+    race.events = [];
+  }
+  return all;
+}
+const ways = (all: RaceEvent[], id: number): Way[] => all.flatMap((e) => (e.type === 'style' && e.id === id ? [e.way] : []));
+
+test.each(KINDS)('a %s goes faster on its own boost, until that runs out', (kind) => {
+  const top = (boost: boolean): number => {
+    const race = alone([kind]);
+    const [r] = race.racers;
+    put(r, flat(), 5, r.vehicle.spec.vmax * 0.9);
+    r.fuel = 1;
+    let best = 0;
+    run(race, 1.5, () => {
+      Object.assign(r.controls, { throttle: 1, boost });
+      best = Math.max(best, r.vehicle.speed);
+    });
+    expect(r.fuel < 0.7).toBe(boost);
+    race.dispose();
+    return best;
+  };
+  expect(top(true)).toBeGreaterThan(top(false) * 1.04);
+
+  const race = alone([kind]);
+  const [r] = race.racers;
+  r.fuel = BURST.least / 2;
+  put(r, flat(), 5, 20);
+  run(race, 0.2, () => Object.assign(r.controls, { throttle: 1, boost: true }));
+  expect(r.vehicle.lit).toBe(false);
+  race.dispose();
+});
+
+test('a long jump pays when it lands on its wheels, and not otherwise', () => {
+  const jump = (upright: boolean): { fuel: number; all: Way[] } => {
+    const race = alone(['jeep']);
+    const [r] = race.racers;
+    put(r, flat(), 5, 15, 6);
+    if (!upright) r.vehicle.body.setRotation({ x: 0, y: 0, z: 1, w: 0 }, true);
+    const before = r.fuel;
+    const all = ways(run(race, 1.4), 0);
+    race.dispose();
+    return { fuel: r.fuel - before, all };
+  };
+  expect(jump(true)).toMatchObject({ all: ['air'] });
+  expect(jump(true).fuel).toBeGreaterThan(0.1);
+  expect(jump(false)).toEqual({ fuel: 0, all: [] });
+});
+
+test('passing somebody closely pays, and passing with room to spare does not', () => {
+  for (const [gap, want] of [[3.2, ['pass']], [7, []]] as const) {
+    const race = alone(['jeep', 'jeep']);
+    const [a, b] = race.racers;
+    put(a, flat(), 5 - gap, 26);
+    put(b, flat() + 10, 5, 14);
+    expect(ways(run(race, 1.5), 0), `${gap} m`).toEqual(want);
+    race.dispose();
+  }
+});
+
+test('whoever does the ramming gets paid, and the other does not', () => {
+  const race = alone(['truck', 'jeep']);
+  const [a, b] = race.racers;
+  put(a, flat(), 5, 28);
+  put(b, flat() + 12, 5, 12);
+  const all = run(race, 1.5);
+  expect(ways(all, 0)).toContain('ram');
+  expect(ways(all, 1)).not.toContain('ram');
+  expect(a.fuel).toBeGreaterThan(b.fuel);
+  race.dispose();
+});
+
+test('being put back on the road is not a jump', () => {
+  const race = alone(['jeep']);
+  const [r] = race.racers;
+  put(r, flat(), 5, 15, 30);
+  run(race, 0.8);
+  race.reset(r);
+  expect(ways(run(race, 1), 0)).toEqual([]);
+  race.dispose();
+});
+
+test('others see the flames of a boost, but keep no count of it', () => {
+  const race = alone(['jeep', 'jeep']);
+  const [a, b] = race.racers;
+  put(a, flat(), 5, 25);
+  run(race, 0.1, () => (a.controls.boost = true));
+  expect(a.vehicle.lit).toBe(true);
+  expect(readMine(writeMine(a, 0, 1, 0))!.me.controls.boost).toBe(true);
+  expect(readNews(address(writeNews(race), 0, 0, 0).buffer as ArrayBuffer).racers.map((r) => r.moving.controls.boost)).toEqual([true, false]);
+  b.remote = true;
+  const { fuel } = b;
+  b.controls.boost = true;
+  expect(run(race, 0.2).some((e) => e.type === 'boost' && e.id === 1)).toBe(true);
+  expect(b.fuel).toBe(fuel);
+  race.dispose();
+});
+
+test('a room gives its awards to people, and only to those who have finished', () => {
+  let now = 1000;
+  const room = new Room('TEST', 'canyon', () => now);
+  const people = [0, 1].map((i) => {
+    const told: Tell[] = [];
+    return { told, token: room.join((d) => typeof d === 'string' && told.push(JSON.parse(d) as Tell), 'jeep', undefined, () => `t${i}`)! };
+  });
+  room.hear(people[0].token, { t: 'go' });
+  for (const p of people) room.hear(p.token, { t: 'ready' });
+  // Nobody sends anything, so the server drives for both.
+  const awards = (i: number): Extract<Tell, { t: 'awards' }>[] => people[i].told.flatMap((m) => (m.t === 'awards' ? [m] : []));
+  while (now < 400_000 && !awards(0).length && !awards(1).length) {
+    now += 50;
+    room.tick();
+  }
+  expect(Math.min(awards(0).length, awards(1).length)).toBe(0);
+  const [{ awards: got }] = [...awards(0), ...awards(1)];
+  expect(got.length).toBeGreaterThan(0);
+  for (const a of got) expect(a.id).toBeLessThan(2);
+  room.close();
+});
