@@ -14,3 +14,5 @@ export const LIVERIES: { paint: string; trim: string; shirt: string }[] = [
 ];
 export const livery = (i: number): (typeof LIVERIES)[number] => LIVERIES[i % LIVERIES.length];
 export type Livery = (typeof LIVERIES)[number];
+/** The colour of the stripes on a vehicle. They must stand out from dark armour, so black paint gives way to its trim. */
+export const markOf = (look: Livery): string => (look.paint === '#2b2d33' ? look.trim : look.paint);

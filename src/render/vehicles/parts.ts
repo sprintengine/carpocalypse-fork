@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { BIKE_POSE, PARTS, PART_SIZE, SEAT_POSE, type Part } from '../../sim/ragdoll';
 import { SPECS, type VehicleKind } from '../../sim/vehicle';
 import { Kit, mat, sides, type Finish, type XYZ } from '../kit';
-import type { Livery } from './livery';
+import { markOf, type Livery } from './livery';
 
+/** Bodywork of dark, scorched steel. */
+export const BODY = '#4b4c4f';
 /** Armour, and the pipes of cages and bumpers. */
 export const IRON = '#4d4844';
 export const PIPE = '#3a3634';
@@ -12,9 +14,12 @@ export const RUBBER = '#1c1b1c';
 
 export const RIM = '#6e6660';
 
+/** The truck has six smaller wheels where the physics has four. */
+export const TRUCK_WHEEL = 0.68;
+
 /** A fat tyre with deep, chunky tread that wraps over its shoulders, on a rim with bolts. */
 export function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4()): Kit {
-  const R = SPECS[kind].wheelR;
+  const R = kind === 'truck' ? TRUCK_WHEEL : SPECS[kind].wheelR;
   const moto = kind === 'bike';
   const W = { jeep: 0.44, bike: 0.24, buggy: 0.48, truck: 0.66 }[kind];
   const h = W / 2;
@@ -37,17 +42,15 @@ export function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4()): K
     }
   }
   if (moto) {
-    // Solid steel discs with holes, like the wheels of an old army bike.
-    for (const side of [-1, 1]) {
-      put(new THREE.TorusGeometry(R * 0.73, 0.03, sides(6), sides(22)), RIM, 'iron', mat([side * h * 0.55, 0, 0], [0, Math.PI / 2, 0]));
-      put(new THREE.CylinderGeometry(R * 0.72, R * 0.72, 0.02, 20), '#3d3834', 'iron', mat([side * h * 0.4, 0, 0], across));
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        put(new THREE.CylinderGeometry(R * 0.13, R * 0.13, 0.012, 10), '#0b0b0b', 'matte', mat([side * (h * 0.4 + 0.008), Math.cos(a) * R * 0.46, Math.sin(a) * R * 0.46], across));
-      }
-      put(new THREE.CylinderGeometry(R * 0.4, R * 0.4, 0.012, 18), '#8b8580', 'metal', mat([side * (h * 0.4 + 0.03), 0, 0], across));
+    put(new THREE.TorusGeometry(R * 0.73, 0.028, sides(6), sides(24)), RIM, 'iron', mat([0, 0, 0], [0, Math.PI / 2, 0]));
+    for (let i = 0; i < 12; i++) for (const x of [-0.035, 0.035]) put(new THREE.BoxGeometry(0.009, R * 1.44, 0.009), '#8b8580', 'metal', mat([x, 0, 0], [((i + (x > 0 ? 0.5 : 0)) / 12) * Math.PI, 0, 0]));
+    // A brake disc with holes.
+    put(new THREE.CylinderGeometry(R * 0.36, R * 0.36, 0.012, sides(18)), '#8b8580', 'metal', mat([0.085, 0, 0], across));
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      put(new THREE.CylinderGeometry(R * 0.035, R * 0.035, 0.014, 5), '#0b0b0b', 'matte', mat([0.086, Math.cos(a) * R * 0.29, Math.sin(a) * R * 0.29], across));
     }
-    put(new THREE.CylinderGeometry(0.06, 0.06, 0.24, 8), RIM, 'iron', mat([0, 0, 0], across));
+    put(new THREE.CylinderGeometry(0.055, 0.055, 0.24, 8), RIM, 'iron', mat([0, 0, 0], across));
     return k;
   }
   put(new THREE.CylinderGeometry(R * 0.56, R * 0.56, W * 0.5, sides(18)), '#1d1c1c', 'matte', mat([0, 0, 0], across));
@@ -60,9 +63,9 @@ export function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4()): K
     }
     // A dished face with holes between the spokes.
     put(new THREE.CylinderGeometry(R * 0.25, R * 0.36, 0.05, 14), '#4a433e', 'iron', mat([side * h * 0.6, 0, 0], [0, 0, -side * Math.PI / 2]));
-    for (let i = 0; i < 6; i++) {
-      const turn = mat([side * h * 0.62, 0, 0], [(i / 6) * Math.PI * 2, 0, 0]);
-      put(new THREE.BoxGeometry(0.06, R * 0.32, R * 0.2), '#4a433e', 'iron', turn.clone().multiply(mat([0, R * 0.4, 0], [0, 0, side * -0.18])));
+    for (let i = 0; i < 5; i++) {
+      const turn = mat([side * h * 0.62, 0, 0], [(i / 5) * Math.PI * 2, 0, 0]);
+      put(new THREE.BoxGeometry(0.07, R * 0.34, R * 0.2), '#4a433e', 'iron', turn.clone().multiply(mat([0, R * 0.4, 0], [0, 0, side * -0.18])));
       put(new THREE.CylinderGeometry(R * 0.035, R * 0.035, 0.05, 6), '#a39c94', 'metal', turn.clone().multiply(mat([side * 0.02, R * 0.2, 0], across)));
     }
     put(new THREE.CylinderGeometry(R * 0.1, R * 0.15, 0.12, 8), RIM, 'iron', mat([side * h * 0.74, 0, 0], [0, 0, -side * Math.PI / 2]));
@@ -75,44 +78,53 @@ export function drawPart(k: Kit, part: Part, m: THREE.Matrix4, look: Livery): vo
   const put = (g: THREE.BufferGeometry, c: string, at: [number, number, number], f: Finish = 'matte', rot: [number, number, number] = [0, 0, 0]): void => {
     k.add(g, c, f, m.clone().multiply(mat(at, rot)));
   };
-  const leather = '#1f1d1d';
-  const pants = '#2c2a2a';
+  const leather = '#1c1a1a';
+  const pants = '#242222';
+  const steel = '#57534f';
+  const mark = markOf(look);
   if (part === 'torso') {
     put(new THREE.CapsuleGeometry(0.2, 0.28, 4, 12).scale(1.12, 1, 0.82), leather, [0, 0.04, 0]);
     put(new THREE.SphereGeometry(0.19, 12, 8).scale(1.05, 0.7, 0.9), pants, [0, -0.24, 0]);
-    // The colours are on the back, where the others can see them.
-    put(new THREE.BoxGeometry(0.3, 0.34, 0.03), look.paint, [0, 0.08, -0.165], 'paint');
-    put(new THREE.BoxGeometry(0.09, 0.35, 0.034), look.trim, [0, 0.08, -0.167], 'paint');
-    put(new THREE.BoxGeometry(0.28, 0.24, 0.05), '#4d4844', [0, 0.12, 0.15], 'metal');
-  } else if (part === 'head') {
-    put(new THREE.SphereGeometry(0.215, sides(18), sides(12)).scale(0.95, 1.02, 1.1), '#3a3634', [0, 0.04, 0], 'metal');
-    put(new THREE.TorusGeometry(0.215, 0.04, 4, 14, Math.PI * 1.1).scale(1, 1, 1.3), look.paint, [0, 0.04, -0.015], 'paint', [0, -Math.PI / 2, 0]);
-    put(new THREE.SphereGeometry(0.16, 14, 8).scale(1.08, 0.5, 0.7), '#2a0d08', [0, 0.05, 0.145], 'glass');
-    // A steel jaw with slits, and a crest of spikes.
-    put(new THREE.BoxGeometry(0.23, 0.13, 0.16), '#6a635d', [0, -0.09, 0.17], 'metal', [0.2, 0, 0]);
-    for (const x of [-0.07, -0.025, 0.025, 0.07]) put(new THREE.BoxGeometry(0.014, 0.09, 0.02), '#0b0b0b', [x, -0.08, 0.25], 'matte', [0.2, 0, 0]);
-    for (let i = 0; i < 5; i++) {
-      const a = 0.75 - i * 0.42;
-      put(new THREE.ConeGeometry(0.03, 0.15, 5), '#a39c94', [0, 0.05 + Math.cos(a) * 0.29, Math.sin(a) * 0.29 - 0.02], 'metal', [a, 0, 0]);
+    put(new THREE.CylinderGeometry(0.2, 0.2, 0.07, 10).scale(1.08, 1, 0.86), '#3a2a1e', [0, -0.16, 0]);
+    // Plates on the back and chest, chains across the back, and pouches on the belt.
+    put(new THREE.BoxGeometry(0.32, 0.16, 0.05), steel, [0, 0.2, -0.15], 'iron', [-0.12, 0, 0]);
+    put(new THREE.BoxGeometry(0.27, 0.13, 0.05), steel, [0, 0.04, -0.165], 'iron');
+    put(new THREE.BoxGeometry(0.28, 0.22, 0.05), steel, [0, 0.12, 0.15], 'iron');
+    for (const x of [-1, 1]) {
+      put(new THREE.BoxGeometry(0.03, 0.46, 0.02), '#8b8580', [0, 0.1, -0.2], 'metal', [0, 0, x * 0.72]);
+      put(new THREE.BoxGeometry(0.11, 0.12, 0.08), '#3a2a1e', [x * 0.12, -0.17, -0.18]);
     }
+  } else if (part === 'head') {
+    put(new THREE.SphereGeometry(0.2, sides(18), sides(12)).scale(0.95, 1.04, 1.12), '#6a6560', [0, 0.05, -0.01], 'iron');
+    put(new THREE.TorusGeometry(0.2, 0.05, 4, 14, Math.PI * 0.95).scale(1, 1.02, 0.95), mark, [0, 0.05, -0.02], 'paint', [0, -Math.PI / 2, 0]);
+    put(new THREE.BoxGeometry(0.27, 0.05, 0.14), '#050505', [0, 0.05, 0.16], 'matte');
+    put(new THREE.BoxGeometry(0.29, 0.04, 0.16), steel, [0, 0.1, 0.155], 'iron', [0.25, 0, 0]);
+    // The mask is the lower half of a skull.
+    put(new THREE.BoxGeometry(0.25, 0.1, 0.14), '#8a7f72', [0, -0.02, 0.165], 'iron', [0.1, 0, 0]);
+    put(new THREE.BoxGeometry(0.19, 0.12, 0.14), '#8a7f72', [0, -0.11, 0.155], 'iron', [0.2, 0, 0]);
+    put(new THREE.ConeGeometry(0.025, 0.05, 3), '#070606', [0, -0.01, 0.24], 'matte');
+    for (const x of [-0.06, -0.03, 0, 0.03, 0.06]) put(new THREE.BoxGeometry(0.008, 0.09, 0.02), '#0b0b0b', [x, -0.095, 0.222], 'matte', [0.2, 0, 0]);
   } else if (part.startsWith('hand')) {
     put(new THREE.CapsuleGeometry(s.r, s.l * 0.6, 3, 8), leather, [0, -0.03, 0]);
-    put(new THREE.CylinderGeometry(0.088, 0.078, 0.13, 8), '#5f5852', [0, 0.02, 0], 'metal');
-    put(new THREE.SphereGeometry(0.085, 8, 6), DARK, [0, s.l / 2, 0]);
+    put(new THREE.CylinderGeometry(0.09, 0.075, 0.19, 7), steel, [0, 0, 0], 'iron');
+    put(new THREE.SphereGeometry(0.085, 8, 6), leather, [0, s.l / 2, 0]);
   } else if (part.startsWith('shin')) {
     put(new THREE.CapsuleGeometry(0.095, s.l * 0.6, 3, 8), leather, [0, 0.02, 0]);
-    put(new THREE.BoxGeometry(0.13, 0.26, 0.05), '#5f5852', [0, 0, 0.085], 'metal');
-    put(new THREE.BoxGeometry(0.13, 0.11, 0.31), '#171616', [0, s.l / 2, 0.07]);
-    put(new THREE.BoxGeometry(0.14, 0.04, 0.33), '#0c0c0c', [0, s.l / 2 + 0.06, 0.07]);
+    put(new THREE.BoxGeometry(0.14, 0.24, 0.05), steel, [0, 0.03, 0.085], 'iron');
+    put(new THREE.SphereGeometry(0.105, 8, 6), steel, [0, -0.17, 0.03], 'iron');
+    put(new THREE.BoxGeometry(0.13, 0.12, 0.31), '#1d1917', [0, s.l / 2, 0.07]);
+    put(new THREE.BoxGeometry(0.14, 0.04, 0.33), '#0c0c0c', [0, s.l / 2 + 0.07, 0.07]);
   } else {
     const arm = part.startsWith('arm');
     put(new THREE.CapsuleGeometry(s.r, s.l * 0.72, 3, 8), arm ? leather : pants, [0, 0, 0]);
-    if (arm) {
-      // Shoulder armour, cut from an old tyre and studded.
-      put(new THREE.SphereGeometry(0.13, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), look.paint, [0, -0.1, 0], 'paint', [Math.PI, 0, 0]);
-      const out = part.endsWith('L') ? 1 : -1;
-      for (const z of [-0.07, 0.07]) put(new THREE.ConeGeometry(0.025, 0.13, 5), '#a39c94', [out * 0.1, -0.2, z], 'metal', [0, 0, Math.PI - out * 0.6]);
-    }
+    if (!arm) return;
+    // Broad shoulder plates with stripes and spikes.
+    const out = part.endsWith('L') ? 1 : -1;
+    [0.165, 0.158, 0.15].forEach((r, i) => {
+      put(new THREE.CylinderGeometry(r - 0.02, r, 0.075, 10, 1).scale(1, 1, 0.95), i === 1 ? '#1d1c1c' : mark, [0, -0.02 - (2 - i) * 0.072 + 0.0, 0], 'paint', [Math.PI, 0, 0]);
+    });
+    put(new THREE.SphereGeometry(0.128, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.5, 0.95), steel, [0, -0.2, 0], 'iron', [Math.PI, 0, 0]);
+    for (const [y, z] of [[-0.19, -0.07], [-0.19, 0.07], [-0.08, 0], [-0.21, 0]]) put(new THREE.ConeGeometry(0.022, 0.14, 5), '#a39c94', [out * 0.13, y, z], 'metal', [0, 0, Math.PI + out * 1.1]);
   }
 }
 
@@ -167,12 +179,12 @@ export function roundTail(k: Kit, x: number, y: number, z: number, r: number): v
 }
 
 /** Solid axles with a gear housing, links and springs. `up` is how high the springs reach. */
-export function axles(k: Kit, kind: VehicleKind, up: number): void {
+export function axles(k: Kit, kind: VehicleKind, up: number, places = [SPECS[kind].front, SPECS[kind].rear], low = 0): void {
   const s = SPECS[kind];
   const big = s.wheelR / 0.55;
-  const y = s.wheelY + 0.02;
+  const y = s.wheelY + 0.02 - low;
   const inner = s.wheelX - 0.3 * big;
-  for (const z of [s.front, s.rear]) {
+  for (const z of places) {
     const back = z < 0 ? -1 : 1;
     k.cyl(0.06 * big, s.wheelX * 2 - 0.3, [0, y, z], '#4a433e', 'iron', [0, 0, Math.PI / 2], 10);
     k.cyl(0.2 * big, 0.3 * big, [0, y, z], IRON, 'iron', [0, 0, Math.PI / 2], 10);
@@ -223,8 +235,70 @@ export function skull(k: Kit, at: XYZ, size: number, way = 1): void {
   for (let i = -3; i <= 3; i++) put(new THREE.BoxGeometry(0.012, 0.18, 0.02), '#0b0908', 'matte', [i * 0.06, -0.32, 0.19]);
 }
 
-/** A steel can for fuel, lying on its side. */
-export function can(k: Kit, at: XYZ, colour: string, yaw = 0): void {
-  k.plate([0.42, 0.17, 0.3], at, colour, 'paint', [0, yaw, 0]);
-  k.box([0.05, 0.05, 0.14], [at[0] + 0.23, at[1], at[2]], DARK, 'iron', [0, yaw, 0], 0);
+/** Diagonal warning stripes on a dark sheet. The sheet looks along the z axis of `m` and has its middle there. */
+export function hazard(k: Kit, m: THREE.Matrix4, w: number, h: number, colour: string, stripes = 3, slant = 1): void {
+  k.plate([w, h, 0.03], [0, 0, 0], '#39393b', 'iron', [0, 0, 0], m);
+  const step = (w + h) / (stripes * 2);
+  for (let i = 0; i < stripes; i++) {
+    // Cut the band between two diagonals out of the sheet, a little inside its edges.
+    const [a, b] = [(2 * i + 0.5) * step, (2 * i + 1.5) * step];
+    const [W, H] = [w * 0.94, h * 0.92];
+    let shape: [number, number][] = [[0, 0], [W, 0], [W, H], [0, H]];
+    for (const [side, at] of [[1, a], [-1, b]]) {
+      const cut: [number, number][] = [];
+      const off = (p: [number, number]): number => side * (p[0] + p[1] - at);
+      shape.forEach((p, j) => {
+        const q = shape[(j + 1) % shape.length];
+        const [dp, dq] = [off(p), off(q)];
+        if (dp >= 0) cut.push(p);
+        if (dp * dq < 0) cut.push([p[0] + ((q[0] - p[0]) * dp) / (dp - dq), p[1] + ((q[1] - p[1]) * dp) / (dp - dq)]);
+      });
+      shape = cut;
+    }
+    if (shape.length < 3) continue;
+    const g = new THREE.ShapeGeometry(new THREE.Shape(shape.map(([x, y]) => new THREE.Vector2(x - W / 2, y - H / 2))));
+    // A mirrored copy would face the wrong way, so its corners are put in the other order.
+    if (slant < 0) g.scale(-1, 1, 1).setIndex([...g.index!.array].reverse());
+    k.add(g, colour, 'paint', m.clone().multiply(mat([0, 0, 0.0175])));
+  }
+}
+
+/** Puts a sheet on the side of a vehicle: `x` is 1 for left and -1 for right, and `lean` tips its top inwards. */
+export const onSide = (x: number, at: XYZ, lean = 0): THREE.Matrix4 => mat([x * at[0], at[1], at[2]], [0, 0, x * lean]).multiply(mat([0, 0, 0], [0, (x * Math.PI) / 2, 0]));
+
+/** A chain that hangs between two points. */
+export function chain(k: Kit, a: XYZ, b: XYZ, sag: number, size = 0.032): void {
+  const [from, to] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
+  const at = (t: number): THREE.Vector3 => from.clone().lerp(to, t).add(new THREE.Vector3(0, -sag * 4 * t * (1 - t), 0));
+  const n = Math.max(4, Math.round((from.distanceTo(to) + sag) / (size * 2.3)));
+  for (let i = 0; i < n; i++) {
+    const [p, q] = [at(i / n), at((i + 1) / n)];
+    const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize());
+    const m = new THREE.Matrix4().compose(p.lerp(q, 0.5), turn, new THREE.Vector3(1, 1, 1));
+    k.add(new THREE.TorusGeometry(size, size * 0.32, 4, 7).scale(0.75, 1.45, 1), '#6d655e', 'metal', m.multiply(mat([0, 0, 0], [0, (i % 2) * (Math.PI / 2), 0])));
+  }
+}
+
+/** A silencer or heat shield with rows of holes. */
+export function holed(k: Kit, at: XYZ, r: number, long: number, rot: XYZ, rows = 3): void {
+  const m = mat(at, rot);
+  k.add(new THREE.CylinderGeometry(r, r, long, sides(12)), '#7a6f66', 'iron', m);
+  const n = Math.max(3, Math.round(long / (r * 0.75)));
+  const round = rows * 3;
+  for (let i = 0; i < n; i++) for (let j = 0; j < round; j++) {
+    const a = ((j + (i % 2) / 2) / round) * Math.PI * 2;
+    k.add(new THREE.CircleGeometry(r * 0.17, 6), '#070606', 'matte', m.clone().multiply(mat([Math.sin(a) * (r + 0.003), ((i + 0.5) / n - 0.5) * long * 0.9, Math.cos(a) * (r + 0.003)], [0, a, 0])));
+  }
+}
+
+/** Wire mesh in a frame between four corners, anticlockwise from the lower left. */
+export function mesh(k: Kit, c: [XYZ, XYZ, XYZ, XYZ], nx: number, ny: number): void {
+  const [a, b, d, e] = c.map((p) => new THREE.Vector3(...p));
+  const wire = (p: THREE.Vector3, q: THREE.Vector3): void => {
+    const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize());
+    k.add(new THREE.BoxGeometry(0.01, p.distanceTo(q), 0.01), '#1a1919', 'metal', new THREE.Matrix4().compose(p.clone().lerp(q, 0.5), turn, new THREE.Vector3(1, 1, 1)));
+  };
+  for (let i = 1; i < nx; i++) wire(a.clone().lerp(b, i / nx), e.clone().lerp(d, i / nx));
+  for (let i = 1; i < ny; i++) wire(a.clone().lerp(e, i / ny), b.clone().lerp(d, i / ny));
+  k.tube([c[0], c[1], c[2], c[3], c[0]], 0.026, PIPE, 'iron', 0.03);
 }
