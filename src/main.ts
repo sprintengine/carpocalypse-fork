@@ -125,7 +125,7 @@ let mirror: Mirror | null = null;
 let stage = setStage(isMap(keptMap) ? keptMap : 'canyon');
 const blank = new THREE.WebGLCubeRenderTarget(1, { type: THREE.HalfFloatType });
 // Most graphics cards can get many shaders ready at once, but only when they are all asked for in advance.
-await Promise.all([null, blank].map((target) => {
+if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([null, blank].map((target) => {
   if (!target && composer) return;
   renderer.setRenderTarget(target);
   const ready = renderer.compileAsync(scene, camera);
@@ -164,6 +164,7 @@ function reflect(s: Stage): void {
     for (const o of away) o.visible = false;
     scene.environment = skylight!.texture;
     s.around(at);
+    ambient.intensity = s.air.ambient;
     focus.copy(at);
     light();
     take();
@@ -787,6 +788,12 @@ function light(): void {
   sun.target.position.copy(tmp);
   sun.position.copy(tmp).addScaledVector(SUN_DIR, 170);
 }
+/** Dark maps get more light in the garage, so that people see what they pick. */
+function soften(garage: boolean): void {
+  const { air } = stage;
+  ambient.intensity = air.ambient * (garage ? air.garage : 1);
+  scene.environmentIntensity = air.shine * (garage ? air.garage : 1);
+}
 const paint = (): void => {
   mirror?.draw(renderer, scene, camera);
   if (composer) composer.render();
@@ -835,6 +842,7 @@ function portrait(): string {
   camera.updateProjectionMatrix();
   focus.copy(menu.focus);
   stage.around(camera.position);
+  soften(true);
   light();
   probes.look(focus);
   renderer.setViewport(0, 0, wide / ratio, high / ratio);
@@ -926,10 +934,7 @@ function frame(now: number): void {
     fx.emit(add(foot, v3((Math.random() - 0.5) * 13, 0.4, Math.random() * 3)), v3(0, 1.6, 1.4), { colour: '#f4fcff', size: 4, life: 3, alpha: 0.42, grow: 1.4 });
   }
   stage.tick(clockT, dt, camera);
-  const { air } = stage;
-  const lift = menu.group.visible ? air.garage : 1;
-  ambient.intensity = air.ambient * lift;
-  scene.environmentIntensity = air.shine * lift;
+  soften(menu.group.visible);
   light();
   probes.look(focus);
   if (current === 'race' && !busy && ratio === maxRatio) judge.start();
