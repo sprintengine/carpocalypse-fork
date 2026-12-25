@@ -144,6 +144,9 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 /* The score of a match is in its usual place, and what happens is told below this. */
 .arena:not(.settings) #rate { top: calc(max(10px, env(safe-area-inset-top)) + clamp(76px, 15vh, 120px) - 24px); }
 #rate[hidden] { display: none; }
+/* On a phone it has to fit beside the map, and the speed of a race is up there too. */
+.touch #rate { font-size: 11px; }
+.race.touch:not(.arena, .settings) #rate { top: calc(max(14px, env(safe-area-inset-top)) + clamp(30px, 8vh, 56px)); }
 /* Something to look at while the game or another map loads. The bar moves by itself, because loading keeps the page busy. */
 .loading { background: #2a1007; }
 .loading #menu, .loading #home { display: block; }

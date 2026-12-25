@@ -18,6 +18,8 @@ const SILENCE = 1200;
 const OLD = 500;
 /** After this long without news, the special moves that others have used meanwhile are over, so they are not shown any more. */
 const PAST = 1000;
+/** The display of the connection looks back this far. */
+const RECENT = 10_000;
 /** How many seconds without a word from the server mean that the connection is dead, even if the browser has not noticed. */
 const DEAD = 4;
 /** The same while a connection is being made. The first one may have to wait for the server to start. */
@@ -76,6 +78,9 @@ export class Link {
   private delay = 60;
   private sentAt = 0;
   private newsAt = 0;
+  /** How long a message takes to the server and back, in milliseconds, and the longest waits for news of the last seconds. */
+  private trip: number | null = null;
+  private gaps: { at: number; ms: number }[] = [];
   /** The newest message about the race, until the next frame. */
   private latest: News | null = null;
   /** Who had just dropped a bomb in the last message, and when a frame last looked at the news. */
@@ -149,7 +154,9 @@ export class Link {
       if (typeof e.data === 'string') return this.told(JSON.parse(e.data) as Tell);
       // After a hold-up many of these arrive at once. Only the last one counts, or everybody would jump back first.
       const news = readNews(e.data as ArrayBuffer);
-      this.newsAt = this.at.now();
+      const now = this.at.now();
+      if (this.race) this.gaps.push({ at: now, ms: now - this.newsAt });
+      this.newsAt = now;
       // But a bomb that one of the others told of must not get lost with it, unless the page sleeps and it is long gone.
       const old = this.newsAt - this.lookedAt < OLD ? this.latest : null;
       news.racers.forEach(({ moving }, i) => {
@@ -301,6 +308,14 @@ export class Link {
     return !!this.race;
   }
 
+  /** How good the connection is during a race, in milliseconds: there and back, and the longest wait for news in the last ten seconds. */
+  get quality(): { ping: number; gap: number } | null {
+    if (!this.race || this.trip === null) return null;
+    const now = this.at.now();
+    this.gaps = this.gaps.filter((g) => now - g.at < RECENT);
+    return { ping: Math.round(this.trip), gap: Math.round(Math.max(now - this.newsAt, ...this.gaps.map((g) => g.ms))) };
+  }
+
   /** Follows the server in this race from now on. */
   follow(race: Race, you: number): void {
     // After a short break this page still has the wheel.
@@ -311,6 +326,7 @@ export class Link {
     this.race = race;
     this.you = you;
     this.latest = null;
+    this.gaps = [];
     this.bombed = [];
     this.newsAt = this.at.now();
     race.judge = false;
@@ -342,7 +358,10 @@ export class Link {
     const now = this.newsAt;
     if (n.stamp) {
       const trip = (now >>> 0) - n.stamp - n.held;
-      if (trip >= 0 && trip < 3000) this.delay += (trip / 2 - this.delay) * 0.1;
+      if (trip >= 0 && trip < 3000) {
+        this.delay += (trip / 2 - this.delay) * 0.1;
+        this.trip = this.trip === null ? trip : this.trip + (trip - this.trip) * 0.1;
+      }
     }
     const off = n.time + (this.delay / 1000) * PACE - race.time;
     race.time += Math.abs(off) > 0.3 * PACE ? off : off * 0.05;
