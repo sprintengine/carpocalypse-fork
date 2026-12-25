@@ -82,7 +82,7 @@ test('the server follows a person, drives for them when they go quiet, and gives
   // An own idea of how to drive: the bot's.
   me.bot = true;
   // In seconds of the race, so that they always go quiet at the same place on the road.
-  run(12.6 / PACE, play);
+  run(10.8 / PACE, play);
   const there = a.news!.racers[0].moving.pos;
   const here = me.vehicle.pos;
   expect(me.progress).toBeGreaterThan(40);

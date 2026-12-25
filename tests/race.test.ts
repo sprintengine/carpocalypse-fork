@@ -253,6 +253,43 @@ test.each(KINDS)('a %s lands the boosted cliff jump and carries on', (kind) => {
   race.dispose();
 });
 
+test.each(KINDS)('a %s climbs the tall stone, leaps off its far edge and drives on', (kind) => {
+  const race = new Race(track, [kind], 1, 3, 1);
+  while (race.time < 1) race.step();
+  const r = race.racers[0];
+  const road = track.branches[2];
+  const p = road.samples.find((q) => q.d >= 40)!;
+  Object.assign(r, { s: p.s, route: road, lane: 0, bot: true, branchPick: [0, 0, 1] });
+  r.vehicle.place(v3(p.x, track.heightAt(p.x, p.z) + 1, p.z), Math.atan2(p.tx, p.tz), 20);
+  race.events = [];
+  let [air, high] = [0, 0];
+  for (let i = 0; i < 60 * 45 && r.route === road; i++) {
+    race.step();
+    air = Math.max(air, r.vehicle.airTime);
+    high = Math.max(high, r.vehicle.pos.y);
+  }
+  expect(r.route).toBe(track.main);
+  expect(high).toBeGreaterThan(58);
+  expect(air).toBeGreaterThan(1);
+  expect(race.events.some((e) => e.type === 'thrown' || e.type === 'reset')).toBe(false);
+  race.dispose();
+});
+
+test('bots take the road that they have picked, also where two of them begin side by side', () => {
+  for (const [pick, name] of [[[0, 0, 0], 'main'], [[0, 1, 0], 'cliff-drop'], [[0, 0, 1], 'pillar']] as const) {
+    const race = new Race(track, ['jeep'], 1, 3, 1);
+    while (race.time < 1) race.step();
+    const r = race.racers[0];
+    const p = track.sampleAt(track.main, track.branches[2].s0 - 60);
+    Object.assign(r, { s: p.s, progress: p.s - track.startS, route: track.main, lane: 0, bot: true, branchPick: [...pick] });
+    r.vehicle.place(v3(p.x, track.heightAt(p.x, p.z) + 1, p.z), Math.atan2(p.tx, p.tz), 20);
+    const far = track.branches[1].s0 + 125;
+    for (let i = 0; i < 60 * 25 && r.s < far; i++) race.step();
+    expect(r.route.name).toBe(name);
+    race.dispose();
+  }
+});
+
 test('every boost strip lies on the road and leaves room to go round it', () => {
   for (const b of buildBoosts(track)) {
     const p = track.sampleAt(b.route, b.s);

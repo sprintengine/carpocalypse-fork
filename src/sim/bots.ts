@@ -23,7 +23,12 @@ export class Bots {
       });
       return;
     }
-    r.branchPick = this.race.track.branches.map(() => (this.rand() < heavy ? 1 : 0));
+    const { branches } = this.race.track;
+    r.branchPick = branches.map(() => (this.rand() < heavy ? 1 : 0));
+    // Nobody can take two branches that lie beside each other.
+    branches.forEach((b, i) => branches.slice(0, i).forEach((o, k) => {
+      if (r.branchPick[i] && r.branchPick[k] && b.s0 < o.s1 && o.s0 < b.s1) r.branchPick[this.rand() < 0.5 ? i : k] = 0;
+    }));
   }
 
   /** The point on the road that a bot aims for. */
@@ -33,7 +38,8 @@ export class Bots {
     const w = ((s % track.length) + track.length) % track.length;
     for (let i = 0; i < track.branches.length; i++) {
       const b = track.branches[i];
-      const on = r.route === b || (r.branchPick[i] && r.route === track.main);
+      // At the start of a branch both roads lie on top of each other, so a bot that does not want this one keeps to the other.
+      const on = r.branchPick[i] ? r.route === b || r.route === track.main : r.route === b && r.s > b.s0 + 50;
       if (on && w >= b.s0 && w <= b.s1) return track.sampleAt(b, w);
     }
     return track.sampleAt(track.main, w);
@@ -183,12 +189,14 @@ export class Bots {
     const tz = target.z + target.tx * lane - pos.z;
     const ahead = tx * v.fwd.x + tz * v.fwd.z;
     const side = tx * -v.fwd.z + tz * v.fwd.x;
-    const angle = Math.atan2(side, ahead);
     const c = r.controls;
-    // They countersteer a little when the back slides out.
     const vel = v.body.linvel();
     const slip = speed > 6 ? Math.atan2(vel.x * -v.fwd.z + vel.z * v.fwd.x, speed) : 0;
-    c.steer = clamp((angle + slip * 0.4) * 2.6, -1, 1);
+    // A bike always slides round a bend, so what counts is where it goes and not where its nose points.
+    const bike = v.kind === 'bike';
+    const angle = Math.atan2(side, ahead) - (bike ? slip : 0);
+    // The others countersteer a little when the back slides out.
+    c.steer = clamp((angle + (bike ? 0 : slip * 0.4)) * 2.6, -1, 1);
     const bend = this.aim(r, r.s + speed * 0.35);
     const hot = !!this.race.track.map.lava;
     const join = this.join(r);
@@ -199,8 +207,8 @@ export class Bots {
     if (Math.abs(angle) > 1.3 && speed > 8) c.brake = 0.6;
     c.handbrake = false;
     // They blast into somebody, and otherwise use it wherever the road stays fast for a moment.
-    // A bike with too much speed flies past the landing of a jump.
-    const jump = v.kind === 'bike' && [1, 1.5, 2, 2.5].some((t) => !this.aim(r, r.s + speed * t).solid);
+    // Whoever has too much speed flies past the landing of a jump.
+    const jump = [1, 1.5, 2, 2.5].some((t) => !this.aim(r, r.s + speed * t).solid);
     const clear = !jump && join > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9);
     c.boost = r.fuel > (v.lit ? 0 : prey ? 0.1 : 0.25) && Math.abs(angle) < (prey ? 0.3 : 0.2) && clear;
     c.bomb = this.chased(r);
