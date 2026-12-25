@@ -8,9 +8,19 @@ In Drowned Jungle the lap splashes through a river and weaves between trunks tha
 road, goes through a temple and over a rope bridge, and leaps off the cliff into a lake. A hollow log and a fallen trunk cut
 corners, for whoever dares.
 
-Play solo against bots, or join the lobby, where everybody who plays online meets. When somebody presses Start, the game begins.
-Up to twenty people can race together, and bots fill
-the rest of the grid. Everybody can give themselves a name, which only their own device remembers. Bombs come next.
+Play local, alone against bots, or play online. Up to twenty people can race together, and bots fill
+the rest of the grid. Everybody can give themselves a name, which only their own device remembers.
+
+### Parties and matches
+
+Everybody who goes online starts in a party of their own, which has a code. Friends come into it with that code or with a link,
+and people can make up a code, such as SMITH1. Find match takes the whole party to an open match. When there is none, it
+opens one and starts in 20 seconds, so nobody waits for a full grid. An open match that plays the same thing goes first, but
+any match is better than playing alone. The open matches are also in a list, to pick one by hand.
+
+When a race is on already, Jump in takes over the vehicle of a bot near the other people. That works until the leader has
+done 70 percent of the way. Leave match brings the party back to a room of its own, where Private game starts a race without
+anybody else. In capture the flag the people of a party play on the same team, as far as the teams stay equally big.
 
 A hit on a wheel knocks that wheel off. You can drive on with three, slower and with a pull to that side, and the wheel is back
 after ten seconds. Losing a second wheel, a very big crash or lying on the roof makes a wreck: the driver flies out, all the wheels
@@ -43,11 +53,17 @@ towards you, in Drowned Jungle a giant tree that falls across the road, in Snow 
 lava. The ground shakes about four seconds before it gets there. Whoever is hit is wrecked, and whoever sees it can brake or steer
 round it. Each map has three places for it, and every race picks one of them.
 
-Every bot has its own look, with rams, chains, blades, horns and flags bolted on. They change nothing about how it drives.
-You buy the same parts for yourself with the points that every finished race earns: more for a better place, and a little for
+The same cast of bots comes to every race, each with a name, a vehicle, a look and a temper of its own. The angrier one is, the
+more rams, chains, blades and horns are bolted on. The furious ones drive in red and black with burning eyes, the calm ones in
+blue and green, and the rest in yellow, gold and grey. The parts themselves change nothing about how a vehicle drives. You buy the same parts for yourself with the points that every finished race earns: more for a better place, and a little for
 each stunt. The skulls beside the name of a race map say how hard it is. Two skulls pay 1.5 times the points, and three pay
 twice as much. Parts in the garage fit all four vehicles, and friends see them in a race. Points and parts stay in the browser
 that earned them.
+
+The front of every vehicle is armoured. Whoever rams with the nose feels less than half of the crash, and whoever is hit on the
+side or from behind feels a third more.
+
+Under the maps you pick how hard the bots play: Easy or Carnage. In a room anybody can change it between two races.
 
 After a race the results stay up for 30 seconds. Then the next race starts by itself, on the next map, for everybody who is
 in the room. It starts sooner when everybody presses Start now. A room where nobody touches anything for two whole races
@@ -59,7 +75,7 @@ In Ember Pit two teams of five fight over two flags, between lakes of lava. Peop
 Drive to the flag in the other fort to take it, and bring it to your own base while your own flag stands there. The first team with
 three flags wins. After eight minutes the team that leads wins, and when nobody leads the next flag decides, for two more minutes.
 
-Everybody has health. A ram costs it, and costs less for whoever hits with the nose. A bomb takes about half. Below half a wheel comes
+Everybody has health. A ram costs it, and costs far less for whoever hits with the nose. A bomb takes about half. Below half a wheel comes
 off, and a vehicle that is nearly done for smokes. At zero, or in the lava, the vehicle breaks. It drops the flag and starts again at
 its own base after four seconds. A flag on the ground goes home when its own team touches it, or by itself after 20 seconds.
 Whoever carries a flag can drop bombs but cannot boost. Lava covers some of the paths now and then, and vents throw people up.
@@ -83,7 +99,7 @@ docker run -p 8080:8080 carpocalypse
 
 To let friends in from anywhere, `cloudflare/README.md` puts it on Cloudflare in a few steps.
 
-`PORT` and `HOST` choose where it listens, and `ROOMS` is how many games may run at once, which is 20 unless you say
+`PORT` and `HOST` choose where it listens, and `ROOMS` is how many races may run at once, which is 20 unless you say
 otherwise. Behind a proxy, `PROXY_HEADER` names the header that holds the address of the caller. A race uses about 5 percent of a fast laptop core and 50 MB of memory. While working on the game, run `npm run dev`
 beside `npm start`.
 
@@ -106,7 +122,7 @@ options every part of the picture can be changed by itself, on top of the preset
 the shadows and some reflections make the game load again when you are done. Show speed puts the pictures per second on the screen.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
-D-pad moves around, A says yes and B goes back. LB and RB change the map, X changes your vehicle in a room and opens the parts in the garage, and View turns
+D-pad moves around, A says yes and B goes back. LB and RB change the map, and up and down in the garage change how hard the bots play. In a room the stick picks the button that A presses, and Menu always means the yellow one. X changes your vehicle there and opens the parts in the garage, and View turns
 the sound off. On a PlayStation pad these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.
@@ -115,7 +131,8 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 
 - `src/sim/` holds the track, the physics, the bots and the race rules. It has no browser code, so a server can run it too.
 - `src/sim/style.ts` decides what earns boost and how much, and keeps count for the awards. With friends the server hands out the awards.
-- `src/sim/damage.ts` decides what a crash breaks. The wheels that roll away are only for show, and `src/render/wheels.ts` draws them.
+- `src/sim/cast.ts` lists the bots: name, vehicle, temper and paint. `src/sim/gear.ts` says what each of them wears.
+- `src/sim/damage.ts` decides what a crash breaks, and how much the armour takes. The wheels that roll away are only for show, and `src/render/wheels.ts` draws them.
 - `src/sim/calamity.ts` holds the one big thing that happens in each race: where it can come down, when it begins and whom it hits.
   Its movement depends only on the time since it began. So with friends the server sends that one time, and everybody sees the same.
   `src/render/calamity.ts` draws it.
@@ -136,7 +153,9 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   things are. Only the player's own device keeps all of this.
 - `src/net/` connects friends. The server runs the whole race with the bots and decides the places. Each person's device
   drives their own vehicle, so steering has no delay, and every screen simulates the others between messages.
-- `server/` is the Node program that serves the page and holds the rooms. `door.ts` is what the internet can reach, with its limits.
+- `src/net/hall.ts` holds everybody who is online: the parties, the open matches, and the way from one to the other.
+  `src/net/room.ts` is one room or one match. A party always moves as a whole.
+- `server/` is the Node program that serves the page and runs the hall. `door.ts` is what the internet can reach, with its limits.
 - `cloudflare/` and `wrangler.jsonc` put the game on Cloudflare.
 - The ground is drawn from the same heights that the physics uses, and rocks collide with the same shape that you see.
 

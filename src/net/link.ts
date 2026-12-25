@@ -1,9 +1,10 @@
+import type { Bite } from '../sim/cast';
 import type { Gear } from '../sim/gear';
 import type { MapId } from '../sim/maps';
 import type { Race, Racer } from '../sim/race';
 import type { Award } from '../sim/style';
 import { PACE, type VehicleKind } from '../sim/vehicle';
-import { MAX_AGE, readNews, writeMine, type Ask, type News, type Tell } from './wire';
+import { MAX_AGE, readNews, writeMine, type Ask, type News, type Open, type Tell } from './wire';
 
 type Lobby = Extract<Tell, { t: 'room' }>;
 export type No = Extract<Tell, { t: 'no' }>['why'] | 'offline';
@@ -36,12 +37,19 @@ const browser = (): Surroundings => ({
   kept: sessionStorage,
 });
 
-/** This browser's connection to a room of friends. */
+/** This browser's connection to its party, and to the match that the party is in. */
 export class Link {
   lobby: Lobby | null = null;
   onRoom: (l: Lobby) => void = () => {};
-  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[]) => void = () => {};
+  /** `late` are the people who have taken over a bot since the start. */
+  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[]) => void = () => {};
   onAwards: (awards: Award[]) => void = () => {};
+  /** Somebody has taken over a bot. */
+  onLate: (id: number, name: string) => void = () => {};
+  /** The open matches that the party could go to, and how many people are online. */
+  onOpen: (list: Open[], online: number) => void = () => {};
+  /** The party could not go to the match that it wanted. */
+  onSorry: (why: 'gone' | 'full' | 'racing') => void = () => {};
   /** The server has stopped running this race. */
   onEnd: () => void = () => {};
   onNo: (why: No) => void = () => {};
@@ -64,10 +72,10 @@ export class Link {
   private quiet = 0;
   private counting = false;
 
-  /** `map` is the one that a new room starts with. */
-  constructor(private kind: VehicleKind, private readonly map: MapId, private readonly at: Surroundings = browser(), private name = '', private gear: Gear = {}) {}
+  /** `map` and `bots` are what a new room starts with. */
+  constructor(private kind: VehicleKind, private readonly map: MapId, private readonly at: Surroundings = browser(), private name = '', private gear: Gear = {}, private readonly bots: Bite = 'carnage') {}
 
-  /** Opens a new room, or joins the one with this code. */
+  /** Makes a new party, or joins the one with this code. */
   open(code?: string): void {
     this.code = code;
     this.wanted = true;
@@ -118,7 +126,7 @@ export class Link {
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => {
       const token = (this.code && this.at.kept.getItem(`room-${this.code}`)) || undefined;
-      this.ask({ t: 'join', code: this.code, token, kind: this.kind, map: this.lobby?.map ?? this.map, name: this.name, gear: this.gear });
+      this.ask({ t: 'join', code: this.code, match: this.lobby?.match ?? undefined, token, kind: this.kind, map: this.lobby?.map ?? this.map, bots: this.lobby?.bots ?? this.bots, name: this.name, gear: this.gear });
     };
     ws.onmessage = (e) => {
       if (ws !== this.ws) return;
@@ -157,7 +165,13 @@ export class Link {
       this.at.kept.setItem(`room-${m.code}`, m.token);
       this.onRoom(m);
     } else if (m.t === 'start') {
-      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears);
+      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late);
+    } else if (m.t === 'late') {
+      this.onLate(m.id, m.name);
+    } else if (m.t === 'open') {
+      this.onOpen(m.list, m.online);
+    } else if (m.t === 'sorry') {
+      this.onSorry(m.why);
     } else if (m.t === 'awards') {
       this.onAwards(m.awards);
     } else if (m.t === 'end') {
@@ -187,6 +201,10 @@ export class Link {
     this.ask({ t: 'gear', gear });
   }
 
+  pickBots(bots: Bite): void {
+    this.ask({ t: 'bots', bots });
+  }
+
   pickMap(map: MapId): void {
     this.ask({ t: 'map', map });
   }
@@ -197,6 +215,25 @@ export class Link {
 
   ready(): void {
     this.ask({ t: 'ready' });
+  }
+
+  /** Takes the party to an open match, or opens one. */
+  find(): void {
+    this.ask({ t: 'find' });
+  }
+
+  enter(match: string): void {
+    this.ask({ t: 'enter', match });
+  }
+
+  /** Takes the party out of the match, back to a room of its own. */
+  apart(): void {
+    this.ask({ t: 'apart' });
+  }
+
+  /** Takes over a bot in the race that is on. */
+  jump(): void {
+    this.ask({ t: 'jump' });
   }
 
   /** Back from the race to the room. */
@@ -234,11 +271,11 @@ export class Link {
   private free(): void {
     if (!this.race) return;
     this.race.judge = true;
-    this.bots(this.race);
+    this.release(this.race);
     this.race = null;
   }
 
-  private bots(race: Race): void {
+  private release(race: Race): void {
     for (const r of race.racers) {
       if (!r.remote) continue;
       r.remote = false;
@@ -302,7 +339,7 @@ export class Link {
     const { latest } = this;
     this.latest = null;
     if (latest && now - this.newsAt < OLD) this.news(latest);
-    if (now - this.newsAt > SILENCE) this.bots(race);
+    if (now - this.newsAt > SILENCE) this.release(race);
     if (this.spell === null || now - this.sentAt < SEND_EVERY || this.ws?.readyState !== OPEN) return;
     this.sentAt = now;
     this.ws.send(writeMine(race.racers[this.you], this.spell, now, this.delay) as Uint8Array<ArrayBuffer>);

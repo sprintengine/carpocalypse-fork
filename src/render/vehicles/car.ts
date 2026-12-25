@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { Kit, mat, type XYZ } from '../kit';
-import { markOf, type Livery } from './livery';
-import { BODY, chain, coilover, DARK, hazard, holed, IRON, onSide, PIPE, roundTail, seatedDriver, seats, skull, spike } from './parts';
+import { bodyOf, markOf, type Livery } from './livery';
+import { chain, coilover, DARK, hazard, holed, IRON, onSide, PIPE, roundTail, seatedDriver, seats, skull, spike } from './parts';
 
 /** A wedge-shaped muscle car that sits high above four fat tyres, with its axles on show. */
 export function car(look: Livery, k = new Kit(true), bare = false): Kit {
   const mark = markOf(look);
+  const BODY = bodyOf(look);
 
   // The sides and the flat tops, from the tail to the nose. The bottom edge jumps up over each wheel.
   const sides: XYZ[][] = [
