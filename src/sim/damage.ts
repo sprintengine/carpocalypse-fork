@@ -59,7 +59,8 @@ export class Damage {
     // In capture the flag, the health of a vehicle says when a wheel comes off.
     if (r.remote || v.kind === 'bike' || !v.crewed || this.race.flags) return this.note(r, s);
     if (v.lost && s.since > WHEEL_BACK) v.lost = 0;
-    if (!r.burn && r.finishedAt === null && !s.safe) this.crash(r, s);
+    // Nobody would dare to touch anybody in infected if that broke their own vehicle. Only a bomb does.
+    if (!r.burn && r.finishedAt === null && !s.safe && !this.race.infected) this.crash(r, s);
     this.note(r, s);
   }
 
