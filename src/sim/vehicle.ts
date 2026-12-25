@@ -227,11 +227,21 @@ export class Vehicle {
   /** Another way to steer. Only the test yard sets it. */
   feel: Feel | null = null;
   /** Rally Pro: the tyres alone decide. It is only for cars, and only the test yard sets it. */
-  pro = false;
+  get pro(): boolean {
+    return this.tyred;
+  }
+  set pro(on: boolean) {
+    // The wheels turn as fast as it goes now, and not as they did when somebody last drove this way.
+    if (on && !this.tyred) this.wind(this.speed);
+    this.tyred = on;
+  }
+  private tyred = false;
   /** For `pro`: how fast the rim of each wheel goes, in m/s, and how far the feet are on the pedals. */
   private readonly rims = [0, 0, 0, 0];
   private gas = 0;
   private stop = 0;
+  /** The brake becomes the gas of the reverse gear once the car has stood still, until there is gas again. */
+  private reverse = false;
   /** For `feel`: how fast the way that it goes turns, in radians a second, where it went a step ago, and where the wheel was lately. */
   private bending = 0;
   private went: number | null = null;
@@ -316,12 +326,18 @@ export class Vehicle {
     this.nitro = this.jet = this.scorched = 0;
     [this.slid, this.headed] = [0, null];
     [this.bending, this.went, this.lately] = [0, null, 0];
-    this.rims.fill(speed);
-    this.gas = this.stop = 0;
+    this.wind(speed);
     this.lit = false;
     this.impact = 0;
     this.crewed = true;
     this.lost = 0;
+  }
+
+  /** For `pro`: sets all wheels turning at this speed, with no foot on a pedal. */
+  private wind(speed: number): void {
+    this.rims.fill(speed);
+    this.gas = this.stop = 0;
+    this.reverse = false;
   }
 
   /** Runs before the physics step and turns the controls into forces. */
@@ -481,8 +497,10 @@ export class Vehicle {
     if (pro) {
       const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1) * (this.scorched ? SCORCHED.top : 1);
       // The brake is the reverse gear, too, once the car stands.
-      const back = ctl.brake > 0 && this.speed < 0.8;
-      const drive = (rim: number): number => s.mass * ((back ? -this.stop * 7 * Math.max(0, 1 + rim / 9) : this.gas * s.accel * Math.max(0, 1 - Math.max(0, rim / top) ** 3) - (1 - this.gas) * PRO.engine * clamp(rim / 3, -1, 1))
+      if (ctl.throttle > 0 || this.speed > 1) this.reverse = false;
+      else if (ctl.brake > 0 && pace < 1) this.reverse = true;
+      const back = this.reverse && ctl.brake > 0;
+      const drive = (rim: number): number => s.mass * ((back ? -this.stop * 7 * Math.max(0, 1 + rim / 9) : this.gas * (1 - PRO.both * this.stop) * s.accel * Math.max(0, 1 - Math.max(0, rim / top) ** 3) - (1 - this.gas) * PRO.engine * clamp(rim / 3, -1, 1))
         + (fast && !back ? BOOST.push * clamp((s.vmax * fast * (lame ? LAME.top : 1) - rim) / 4, 0, 1) : 0));
       const pushes = roll(dt, turning, { mass: perWheel, drive, brake: back ? 0 : this.stop * PRO.brake * s.mass, handbrake: ctl.handbrake, front: DRIVEN[this.kind as 'jeep'].front }, slipOn(hold, this.mud, this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip));
       turning.forEach((w, i) => (this.rims[i] = w.rim));

@@ -82,6 +82,30 @@ describe('the tyres of Rally Pro', () => {
     expect(field(kind, 26).go(2.5, { steer: -1, handbrake: true }).most).toBeGreaterThan(75);
   });
 
+  it.each(CARS)('a %s brakes with both pedals down, and also when it rolls backwards, and then reverses', (kind) => {
+    const { v, go } = field(kind, 20);
+    expect(go(1, { throttle: 1, brake: 1 }).speed).toBeLessThan(18);
+    v.place(v.pos, 0, 0);
+    go(2, { throttle: 1, brake: 1 });
+    expect(v.speed).toBeGreaterThan(-0.5);
+    v.place(v.pos, 0, -15);
+    expect(go(1, { brake: 1 }).speed).toBeLessThan(9);
+    go(3, { brake: 1 });
+    expect(v.speed).toBeLessThan(-3);
+    expect(v.speed).toBeGreaterThan(-10);
+  });
+
+  it.each(CARS)('a parked %s stays where it is when somebody picks Rally Pro again', (kind) => {
+    const { v, go } = field(kind, 26);
+    v.pro = false;
+    for (let i = 0; i < 60 && v.speed > 0.3; i++) go(0.1, { brake: 1 });
+    go(1, {});
+    v.pro = true;
+    const { z } = v.pos;
+    go(1, {});
+    expect(Math.abs(v.pos.z - z)).toBeLessThan(0.3);
+  });
+
   it('gas alone throws out the back of a car that only pulls with its back wheels, and hardly that of the others', () => {
     const out = (kind: VehicleKind): number => field(kind, 14, 0.6).go(1.4, { ...GAS, steer: -1 }).most;
     expect(out('buggy')).toBeGreaterThan(out('jeep') + 10);

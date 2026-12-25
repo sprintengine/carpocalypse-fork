@@ -27,6 +27,8 @@ export const PRO = {
   /** What the brakes and the engine without gas can do, in m/s², and how much of the braking the front does. */
   brake: 10.5,
   engine: 3.5,
+  /** How much of the gas is lost with a foot on the brake as well, so that the brakes always win. */
+  both: 0.65,
   front: 0.56,
   /** How heavy a wheel and what turns with it is, compared with the weight that it carries. */
   wheel: 0.14,
