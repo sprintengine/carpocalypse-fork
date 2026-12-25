@@ -2,8 +2,8 @@ import { DT, Race, type Racer } from '../sim/race';
 import { isBite, type Bite } from '../sim/cast';
 import { gearFrom, type Gear } from '../sim/gear';
 import { teamOf } from '../sim/flags';
-import { isMap, mapAfter, MAPS, modesOf, trackOf, type MapId, type Mode } from '../sim/maps';
-import type { MapData } from '../sim/maps/map';
+import { OUTBREAK } from '../sim/infected';
+import { isMap, mapAfter, modeOn, trackOf, type MapId, type Mode } from '../sim/maps';
 import { PACE, type VehicleKind } from '../sim/vehicle';
 import { isFace, type Face } from './faces';
 import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Open, type Tell } from './wire';
@@ -101,20 +101,20 @@ export class Room {
   /** Whether people have been told that they can still jump in. */
   private toldLate = false;
 
+  /** What people play on the map. */
+  mode: Mode;
+
   /** `open` is for a match that any party can join. `may` says whether the server can take one more race. */
-  constructor(readonly code: string, private map: MapId, private readonly now: () => number, private bots: Bite = 'carnage', readonly open = false, private readonly may: () => boolean = () => true) {
+  constructor(readonly code: string, private map: MapId, private readonly now: () => number, private bots: Bite = 'carnage', readonly open = false, private readonly may: () => boolean = () => true, mode?: Mode) {
+    this.mode = modeOn(map, mode);
     this.emptyAt = now();
   }
 
   /** Takes over what the people in another room have chosen to play. */
   like(other: Room): void {
     this.map = other.map;
+    this.mode = other.mode;
     this.bots = other.bots;
-  }
-
-  /** What people play here. */
-  get mode(): Mode {
-    return modesOf(this.map)[0];
   }
 
   get racing(): boolean {
@@ -172,7 +172,7 @@ export class Room {
     const { left, racing } = this;
     const match = this.open ? this.code : null;
     const late = (this.toldLate = this.joinable);
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late, busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, left, map: this.map, bots: this.bots, build: BUILD }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late, busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, left, map: this.map, mode: this.mode, bots: this.bots, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
@@ -234,7 +234,7 @@ export class Room {
   }
 
   private begin(p: Player): void {
-    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, bots: this.bots, late: this.late, fuel: this.race!.racers[p.id].fuel });
+    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, mode: this.mode, bots: this.bots, late: this.late, fuel: this.race!.racers[p.id].fuel });
     p.behind = true;
   }
 
@@ -250,7 +250,9 @@ export class Room {
     if (!race || !this.spare.length || this.overAt !== this.latest) return false;
     const { track } = race;
     if (race.flags) return race.flags.left > LAST;
-    return !!track.map.arena || Math.max(...race.racers.map((r) => r.progress)) < LATE * track.distance(race.laps);
+    // There is always one more round of infected to come, except in the last one.
+    if (race.infected) return race.infected.round < OUTBREAK.rounds || (race.infected.ended === null && race.infected.left > LAST);
+    return Math.max(...race.racers.map((r) => r.progress)) < LATE * track.distance(race.laps);
   }
 
   /** Puts somebody into the race that is on, in the vehicle of a bot near the other people. */
@@ -261,8 +263,8 @@ export class Room {
     const on = (r: Racer): number => people.filter((q) => teamOf(q.id) === teamOf(r.id)).length;
     const bots = this.spare;
     const at = people.length ? people.reduce((n, r) => n + r.progress, 0) / people.length : bots.map((r) => r.progress).sort((a, b) => a - b)[bots.length >> 1];
-    // On an arena the team with fewer people gets them.
-    const far = race.track.map.arena ? on : (r: Racer): number => Math.abs(r.progress - at);
+    // The team with fewer people gets them. In infected they start out healthy if they can.
+    const far = race.flags ? on : race.infected ? (r: Racer): number => Number(race.infected!.sick(r)) : (r: Racer): number => Math.abs(r.progress - at);
     const { id } = bots.reduce((a, b) => (far(b) < far(a) ? b : a));
     Object.assign(p, { id, ready: false, spell: (p.spell + 1) % 256, heardAt: this.now(), stamp: 0, stampAt: this.now(), mine: null });
     while (this.names.length <= id) this.names.push('');
@@ -283,7 +285,7 @@ export class Room {
   private grid(): Player[] {
     const parties = new Map<string, Player[]>();
     for (const p of this.players) parties.set(p.party, [...(parties.get(p.party) ?? []), p]);
-    if (parties.size < 2 || !(MAPS[this.map] as MapData).arena) return [...this.players];
+    if (parties.size < 2 || this.mode !== 'flags') return [...this.players];
     let [a, b]: Player[][] = [[], []];
     for (const all of [...parties.values()].sort((p, q) => q.length - p.length)) (a.length <= b.length ? a : b).push(...all);
     if (a.length < b.length) [a, b] = [b, a];
@@ -327,8 +329,8 @@ export class Room {
       p.face = data.face;
       this.tellRoom();
     } else if (data.t === 'map' && isMap(data.map)) {
-      // The map of a race that is on cannot change.
-      if (!this.race) this.map = data.map;
+      // The map of a race that is on cannot change, and neither can what people play there.
+      if (!this.race) [this.map, this.mode] = [data.map, modeOn(data.map, data.mode ?? this.mode)];
       this.tellRoom();
     } else if (data.t === 'bots' && isBite(data.bots)) {
       if (!this.race) this.bots = data.bots;
@@ -370,7 +372,7 @@ export class Room {
     this.faces = grid.map((p) => p.face);
     this.gears = grid.map((p) => p.gear);
     this.late = [];
-    this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots);
+    this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode);
     this.last = this.now();
     this.acc = this.steps = 0;
     this.overAt = this.latest = this.last + 12 * 60_000;
@@ -484,7 +486,7 @@ export class Room {
     while (this.acc >= DT) {
       this.acc -= DT;
       race.step();
-      // In capture the flag the server decides when somebody breaks and where they start again, so it takes the wheel for that moment.
+      // On an arena the server decides when somebody is out and where they start again, and it puts everybody somewhere else for each round of infected, so it takes the wheel for that moment.
       for (const e of race.events) if (e.type === 'broke' || e.type === 'back') for (const p of this.players) if (p.id === e.id) this.takeWheel(p);
       for (const e of race.events) if (e.type === 'rage') for (const p of this.players) if (p.id >= 0) this.tell(p, { t: 'rage', id: e.id, at: e.at });
       race.events = [];
@@ -529,7 +531,7 @@ export class Room {
       p.id = -1;
     }
     this.close();
-    this.map = mapAfter(this.map);
+    this.map = mapAfter(this.map, this.mode);
     this.idle = this.stirred ? 0 : this.idle + 1;
     this.stirred = false;
     this.goAt = null;

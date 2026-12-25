@@ -3,6 +3,7 @@ import { TOLD } from '../sim/bombs';
 import type { Life, Match, Result } from '../sim/flags';
 import type { Bite } from '../sim/cast';
 import type { Gear } from '../sim/gear';
+import type { Outbreak, Patient } from '../sim/infected';
 import type { MapId, Mode } from '../sim/maps';
 import type { Award } from '../sim/style';
 import type { Face } from './faces';
@@ -30,12 +31,13 @@ export function clean(name: unknown): string {
 /** What a browser asks for. */
 export type Ask =
   /** `code` names a party. `match` is the open match that the party was in, for when the server has forgotten it. */
-  | { t: 'join'; code?: string; match?: string; token?: string; kind: VehicleKind; map?: MapId; bots?: Bite; name?: string; gear?: Gear; face?: Face }
+  | { t: 'join'; code?: string; match?: string; token?: string; kind: VehicleKind; map?: MapId; mode?: Mode; bots?: Bite; name?: string; gear?: Gear; face?: Face }
   | { t: 'kind'; kind: VehicleKind }
   | { t: 'name'; name: string }
   | { t: 'gear'; gear: Gear }
   | { t: 'face'; face: Face }
-  | { t: 'map'; map: MapId }
+  /** Without a mode, the room keeps the one that it has if people can play it on this map. */
+  | { t: 'map'; map: MapId; mode?: Mode }
   /** How hard the bots play. */
   | { t: 'bots'; bots: Bite }
   /** Starts the countdown, in which everybody picks a vehicle. */
@@ -63,9 +65,9 @@ export const BUILD = __BUILD__;
 /** What the server says. A name is empty for people who have not given one. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
 export type Tell =
   /** `code` is the one of your own party. `match` is set in an open match, where `mates` says who belongs to your party. `late` says whether you can still jump into the race, and `busy` that the server has too many races on to start this one. */
-  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; bots: Bite; /** The version of the game that the server runs. */ build: string }
+  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; mode: Mode; bots: Bite; /** The version of the game that the server runs. */ build: string }
   /** The people are the first on the grid. `late` are the others who have taken over a bot since then. */
-  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; you: number; map: MapId; bots: Bite; late: number[]; /** How much boost there is in the vehicle that they get. */ fuel: number }
+  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; you: number; map: MapId; mode: Mode; bots: Bite; late: number[]; /** How much boost there is in the vehicle that they get. */ fuel: number }
   /** How things stand, for whoever has just come into the race or has not listened for a while. */
   | ({ t: 'now'; /** The newest message of theirs that this counts. */ stamp: number } & Underway)
   /** Somebody has taken over this bot. */
@@ -95,6 +97,10 @@ const HEAD = 16;
 /** In capture the flag, this comes after the vehicles: how the match stands, and where the two flags are. */
 const LYING = 8;
 const TAIL = 7 + 2 * LYING;
+/** In infected, this comes there instead: the round, and when it began and ended. */
+const ROUND = 13;
+/** The first byte of the news says what people play. A page's own message starts with 2. */
+const PLAY = { race: 1, flags: 3, infected: 4 };
 /** Who has a flag, when nobody carries it. */
 const NOBODY = { home: 255, ground: 254 };
 const WON: (Result | null)[] = [null, 0, 1, 'draw'];
@@ -178,9 +184,11 @@ export interface News {
   racers: { moving: Moving; progress: number; finishedAt: number | null; place: number }[];
   /** How a match of capture the flag stands. */
   match?: Match;
+  /** How a match of infected stands. */
+  outbreak?: Outbreak;
 }
 
-/** Nobody has a progress in capture the flag, so these take its bytes. The times are in quarters of a second. */
+/** Nobody has a progress on an arena, so in capture the flag these take its bytes. The times are in quarters of a second. */
 function putLife(v: DataView, o: number, l: Life): void {
   [Math.ceil(l.health), Math.ceil(l.out * 4), Math.ceil(l.safe * 4), l.scored, l.sent, l.broke].forEach((n, i) => v.setUint8(o + i, Math.max(0, Math.min(255, n))));
 }
@@ -210,18 +218,40 @@ function getMatch(v: DataView, o: number, lives: Life[]): Match {
   return { won: WON[v.getUint8(o)] ?? null, score: [v.getUint8(o + 1), v.getUint8(o + 2)], overAt: v.getFloat32(o + 3), flags, lives };
 }
 
+/** These take the same bytes. Two bits are enough for the rounds that somebody stood, and the times are in fiftieths of a second. */
+function putPatient(v: DataView, o: number, p: Patient): void {
+  [(p.sick ? 1 : 0) | (p.stood << 1), Math.ceil(p.ripe * 50), Math.ceil(p.out * 50), p.caught].forEach((n, i) => v.setUint8(o + i, Math.min(255, n)));
+  v.setFloat32(o + 4, p.lasted);
+}
+function getPatient(v: DataView, o: number): Patient {
+  const [who, ripe, out, caught] = [0, 1, 2, 3].map((i) => v.getUint8(o + i));
+  return { sick: !!(who & 1), stood: who >> 1, ripe: ripe / 50, out: out / 50, caught, lasted: v.getFloat32(o + 4) };
+}
+
+/** A time that may still be to come. */
+const maybe = (t: number): number | null => (t < 0 ? null : t);
+
+function putOutbreak(v: DataView, o: number, b: Outbreak): void {
+  v.setUint8(o, b.round);
+  [b.from, b.ended ?? -1, b.overAt ?? -1].forEach((t, i) => v.setFloat32(o + 1 + i * 4, t));
+}
+function getOutbreak(v: DataView, o: number, patients: Patient[]): Outbreak {
+  return { round: v.getUint8(o), from: v.getFloat32(o + 1), ended: maybe(v.getFloat32(o + 5)), overAt: maybe(v.getFloat32(o + 9)), patients };
+}
+
 /** Everybody's position. Only the first few bytes differ between the people in a room, and `address` fills those in. */
 export function writeNews(race: Race): Uint8Array {
-  const { flags } = race;
+  const { flags, infected } = race;
   const end = HEAD + race.racers.length * EACH;
-  const v = new DataView(new ArrayBuffer(end + (flags ? TAIL : 0)));
-  v.setUint8(0, flags ? 3 : 1);
+  const v = new DataView(new ArrayBuffer(end + (flags ? TAIL : infected ? ROUND : 0)));
+  v.setUint8(0, PLAY[race.mode]);
   v.setFloat32(2, race.time);
   v.setFloat32(12, race.calamity?.since ?? -1);
   race.racers.forEach((r, i) => {
     const o = HEAD + i * EACH;
     putMoving(v, o, r);
     if (flags) putLife(v, o + STATE, flags.lives[i]);
+    else if (infected) putPatient(v, o + STATE, infected.patients[i]);
     else {
       v.setFloat32(o + STATE, r.progress);
       v.setFloat32(o + STATE + 4, r.finishedAt ?? -1);
@@ -229,6 +259,7 @@ export function writeNews(race: Race): Uint8Array {
     v.setUint8(o + STATE + 8, r.place);
   });
   if (flags) putMatch(v, end, flags.state);
+  if (infected) putOutbreak(v, end, infected.state);
   return new Uint8Array(v.buffer);
 }
 
@@ -243,18 +274,25 @@ export function address(news: Uint8Array, spell: number, stamp: number, held: nu
 
 export function readNews(b: ArrayBuffer): News {
   const v = new DataView(b);
+  const play = b.byteLength && v.getUint8(0);
+  const teams = play === PLAY.flags;
+  const ill = play === PLAY.infected;
+  const all = b.byteLength - (teams ? TAIL : ill ? ROUND : 0);
+  // Nobody is in a message that was cut off, so it fits no race.
+  if (all < HEAD) return { spell: 0, time: 0, stamp: 0, held: 0, calamity: null, racers: [] };
   const racers: News['racers'] = [];
-  const teams = v.getUint8(0) === 3;
-  const all = b.byteLength - (teams ? TAIL : 0);
   const lives: Life[] = [];
+  const patients: Patient[] = [];
   for (let o = HEAD; o + EACH <= all; o += EACH) {
     if (teams) lives.push(getLife(v, o + STATE));
-    const end = v.getFloat32(o + STATE + 4);
-    racers.push({ moving: getMoving(v, o), progress: teams ? 0 : v.getFloat32(o + STATE), finishedAt: teams || end < 0 ? null : end, place: v.getUint8(o + STATE + 8) });
+    if (ill) patients.push(getPatient(v, o + STATE));
+    const arena = teams || ill;
+    racers.push({ moving: getMoving(v, o), progress: arena ? 0 : v.getFloat32(o + STATE), finishedAt: arena ? null : maybe(v.getFloat32(o + STATE + 4)), place: v.getUint8(o + STATE + 8) });
   }
   const match = teams ? getMatch(v, all, lives) : undefined;
+  const outbreak = ill ? getOutbreak(v, all, patients) : undefined;
   // A match is over for everybody at once.
-  if (match && match.won !== null) for (const r of racers) r.finishedAt = match.overAt;
-  const since = v.getFloat32(12);
-  return { spell: v.getUint8(1), time: v.getFloat32(2), calamity: since < 0 ? null : since, stamp: v.getUint32(6), held: v.getUint16(10), racers, match };
+  const over = match && match.won !== null ? match.overAt : outbreak?.overAt ?? null;
+  if (over !== null) for (const r of racers) r.finishedAt = over;
+  return { spell: v.getUint8(1), time: v.getFloat32(2), calamity: maybe(v.getFloat32(12)), stamp: v.getUint32(6), held: v.getUint16(10), racers, match, outbreak };
 }

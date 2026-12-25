@@ -183,6 +183,8 @@ export class Nav {
   /** The way to about this place. */
   to(x: number, z: number, dry: boolean): Field {
     const [p, q] = this.nearest(Math.round(x / NEAR) * NEAR, Math.round(z / NEAR) * NEAR);
+    // Where nothing floods, there is only one way.
+    dry &&= this.arena.floods.length > 0;
     const key = `${this.cell(p, q)},${dry}`;
     const way = this.kept.get(key) ?? this.field(p, q, -1, dry);
     // The ones that nobody has asked for in a long time go first.

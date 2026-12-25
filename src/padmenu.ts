@@ -121,7 +121,7 @@ export class PadMenu {
   private map(): void {
     const way = Number(this.pad.hits.has(BUTTON.RB)) - Number(this.pad.hits.has(BUTTON.LB));
     if (!way) return;
-    const all = [...document.querySelectorAll<HTMLElement>('#maps button')];
+    const all = [...document.querySelectorAll<HTMLElement>('#maps button:not([hidden])')];
     all[(all.findIndex((b) => b.ariaPressed === 'true') + way + all.length) % all.length].click();
   }
 

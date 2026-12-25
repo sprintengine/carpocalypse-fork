@@ -7,7 +7,7 @@ import { livery, buildSeatedRider, buildPart, buildVehicle, type VehicleModel } 
 import { PRICE, type Garage } from './garage';
 import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
 import { BITES, type Bite } from './sim/cast';
-import { MAP_IDS, MAPS, mapsFor, modesOf, type MapId, type Mode } from './sim/maps';
+import { MAP_IDS, MAPS, mapsFor, modeOn, modesOf, type MapId, type Mode } from './sim/maps';
 import type { MapData, Skulls } from './sim/maps/map';
 import type { Track } from './sim/track';
 import { KINDS, SPECS, type VehicleKind } from './sim/vehicle';
@@ -33,8 +33,11 @@ const CALLED: Record<PartName, string> = {
   flag: 'Torn flag', spikes: 'Spikes', claws: 'Claws', horns: 'Horns', skull: 'Skull',
 };
 /** What people can play. The words are for the buttons. */
-const MODES: Partial<Record<Mode, string>> = { race: 'Race', flags: 'Capture the flag' };
-const modeOf = (id: MapId): Mode => modesOf(id)[0];
+const MODES: Record<Mode, { name: string; line?: string }> = {
+  race: { name: 'Race' },
+  flags: { name: 'Capture the flag' },
+  infected: { name: 'Infected', line: 'One of you has it. Do not get touched.' },
+};
 const BOTS: Record<Bite, string> = { easy: 'Easy', carnage: 'Carnage' };
 /** How hard a map is, for people who cannot see its skulls. */
 const HARD: Record<Skulls, string> = { 1: 'easy', 2: 'medium', 3: 'hard' };
@@ -51,6 +54,14 @@ function bars(kind: VehicleKind): number[] {
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const ease = (t: number): number => 1 - (1 - Math.min(1, t)) ** 3;
 const ROW = 4;
+/** Where the vehicles stand on a map. The camera looks back along the road, but where nobody lives it looks at what lies ahead. */
+function spotOn(track: Track): { x: number; y: number; z: number; tx: number; tz: number } {
+  const { x, y, z, tx, tz } = track.sampleAt(track.main, track.startS + 14);
+  if (!track.map.arena?.lone) return { x, y, z, tx, tz };
+  // A little to the side, so that the menu does not cover it.
+  const [c, s] = [Math.cos(0.32), Math.sin(0.32)];
+  return { x, y, z, tx: tz * s - tx * c, tz: -tx * s - tz * c };
+}
 
 interface Parked {
   kind: VehicleKind;
@@ -85,7 +96,7 @@ export class Menu {
 
   constructor(private track: Track, private readonly camera: THREE.PerspectiveCamera, view: HTMLElement, kind: VehicleKind, private readonly garage: Garage) {
     this.kind = kind;
-    this.spot = track.sampleAt(track.main, track.startS + 14);
+    this.spot = spotOn(track);
     this.far = ABOUT[kind].far;
     for (const k of KINDS) {
       const b = document.createElement('button');
@@ -110,9 +121,9 @@ export class Menu {
     for (const mode of Object.keys(MODES) as Mode[]) {
       const b = document.createElement('button');
       b.dataset.mode = mode;
-      b.textContent = MODES[mode]!;
+      b.textContent = MODES[mode].name;
       b.addEventListener('click', () => {
-        if (!this.marked || modeOf(this.marked) !== mode) this.onMap(this.last[mode] ?? mapsFor(mode)[0]);
+        if (this.mode !== mode) this.onMap(this.last[mode] ?? mapsFor(mode)[0], mode);
       });
       $('#modes').append(b);
     }
@@ -127,7 +138,7 @@ export class Menu {
         row.innerHTML = SKULL.repeat(skulls);
         b.append(row);
       }
-      b.addEventListener('click', () => this.onMap(id));
+      b.addEventListener('click', () => this.onMap(id, this.mode));
       $('#maps').append(b);
     }
     for (const bite of BITES) {
@@ -179,27 +190,31 @@ export class Menu {
     for (const b of document.querySelectorAll<HTMLElement>('#bots button')) b.ariaPressed = String(b.dataset.bots === bite);
   }
 
-  onMap: (id: MapId) => void = () => {};
+  onMap: (id: MapId, mode: Mode) => void = () => {};
   /** The map whose name is lit up. It is the one on the screen, unless that is still being built. */
   marked: MapId | null = null;
+  /** What people play on it. */
+  mode: Mode = 'race';
   /** The map that they had last for each thing to play. */
   private readonly last: Partial<Record<Mode, MapId>> = {};
-  mark(id: MapId): void {
+  mark(id: MapId, mode: Mode): void {
     this.marked = id;
+    this.mode = modeOn(id, mode);
     for (const b of document.querySelectorAll<HTMLElement>('#maps button')) {
       b.ariaPressed = String(b.dataset.map === id);
-      b.hidden = modeOf(b.dataset.map as MapId) !== modeOf(id);
+      b.hidden = !modesOf(b.dataset.map as MapId).includes(this.mode);
     }
-    this.last[modeOf(id)] = id;
-    for (const b of document.querySelectorAll<HTMLElement>('#modes button')) b.ariaPressed = String(b.dataset.mode === modeOf(id));
+    this.last[this.mode] = id;
+    for (const b of document.querySelectorAll<HTMLElement>('#modes button')) b.ariaPressed = String(b.dataset.mode === this.mode);
+    $('#goal').textContent = MODES[this.mode].line ?? '';
     this.write();
   }
 
   /** Moves everything to the start line of another map. */
-  setMap(id: MapId, track: Track): void {
+  setMap(id: MapId, mode: Mode, track: Track): void {
     this.track = track;
-    this.spot = track.sampleAt(track.main, track.startS + 14);
-    this.mark(id);
+    this.spot = spotOn(track);
+    this.mark(id, mode);
     document.body.dataset.map = id;
   }
 
@@ -403,7 +418,7 @@ export class Menu {
       const more = o.people - o.names.length;
       const who = !o.names.length ? (o.people === 1 ? 'One player' : `${o.people} players`) : [...o.names, ...(more ? [`${more} more`] : [])].join(', ');
       b.children[0].textContent = who;
-      b.children[1].textContent = `${o.mode === 'race' ? '' : `${MODES[o.mode]}, `}${MAPS[o.map].name}${o.racing ? (o.late ? ', racing now' : ', nearly over') : ''}`;
+      b.children[1].textContent = `${o.mode === 'race' ? '' : `${MODES[o.mode].name}, `}${MAPS[o.map].name}${o.racing ? (o.late ? ', racing now' : ', nearly over') : ''}`;
       return b;
     });
     for (const b of old.values()) b.remove();
@@ -445,7 +460,7 @@ export class Menu {
     buy.disabled = short > 0;
     buy.textContent = short > 0 ? `${short} more points` : 'Buy';
     const l = this.lobby;
-    $('#race').textContent = l ? 'Ready' : this.marked && modeOf(this.marked) === 'flags' ? 'Play' : 'Race';
+    $('#race').textContent = l ? 'Ready' : this.mode === 'race' ? 'Race' : 'Play';
     if (!l) return;
     const picking = l.left !== null;
     $('#code').textContent = l.code;

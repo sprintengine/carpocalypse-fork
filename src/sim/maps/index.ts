@@ -2,6 +2,7 @@ import type { Mode } from '../arena';
 import { Track } from '../track';
 import { canyon } from './canyon';
 import { cauldron } from './cauldron';
+import { dunes } from './dunes';
 import { ember } from './ember';
 import { frost } from './frost';
 import { jungle } from './jungle';
@@ -16,6 +17,7 @@ export const MAPS = {
   jungle,
   ember,
   frost,
+  dunes,
 } satisfies Record<string, MapData>;
 
 export type MapId = keyof typeof MAPS;

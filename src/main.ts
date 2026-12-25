@@ -4,8 +4,10 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { Sound } from './audio';
 import { earned, Garage } from './garage';
+import type { ArenaHud } from './arenahud';
 import { FlagHud } from './flaghud';
 import { portraitOf } from './faces';
+import { InfectedHud } from './infectedhud';
 import { Input } from './input';
 import { Menu, type Lobby } from './menu';
 import { RACES } from './music';
@@ -17,6 +19,7 @@ import { CalamityModel } from './render/calamity';
 import { Director, SOLID } from './render/director';
 import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
+import type { PuffLook } from './render/fx';
 import { detail, lacquer } from './render/kit';
 import { autoFor, Budget, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
 import { Mirror } from './render/mirror';
@@ -36,12 +39,13 @@ import { FLIP, moveOf, type Move } from './sim/moves';
 import { gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
-import { isMap, mapAfter, MAPS, type MapId } from './sim/maps';
+import { isMap, mapAfter, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
 import type { Award, Feat, Way } from './sim/style';
 import { WATER_Y, type Route, type Track } from './sim/track';
 import { TEAMS } from './sim/arena';
 import { ALL } from './sim/damage';
 import { RULES, teamOf } from './sim/flags';
+import { SICK } from './sim/infected';
 import { clamp } from './sim/noise';
 import { add, rotate, v3, type V3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
@@ -156,6 +160,8 @@ let skylight: THREE.WebGLRenderTarget | THREE.WebGLCubeRenderTarget | null = nul
 let mirror: Mirror | null = null;
 /** The map that is on the screen. */
 let stage = setStage(isMap(keptMap) ? keptMap : 'canyon');
+/** What people play on it. Some maps are for more than one thing. */
+let playing: Mode = modeOn(stage.id, localStorage.getItem('mode'));
 const blank = new THREE.WebGLCubeRenderTarget(1, { type: THREE.HalfFloatType });
 // Most graphics cards can get many shaders ready at once, but only when they are all asked for in advance.
 if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([null, blank].map((target) => {
@@ -246,9 +252,13 @@ let discs: Discs | null = null;
 /** Only in capture the flag. */
 let banners: FlagModels | null = null;
 let teams: FlagHud | null = null;
+/** Only in infected. */
+let plague: InfectedHud | null = null;
+/** Whichever of the two is on. */
+let board: ArenaHud | null = null;
 let resultsAt = 0;
-/** The map of the latest race. */
-let raced: MapId = stage.id;
+/** The map of the latest race, and what people played there. */
+let raced = { map: stage.id, mode: playing };
 /** How many seconds are left until the next race alone starts by itself. With friends the server counts. */
 let rest = 0;
 const REST = 30;
@@ -294,22 +304,24 @@ plate.onFace = (face) => {
   link?.show(face);
   menu.rename();
 };
-menu.onMap = (id) => {
+menu.onMap = (id, wish) => {
+  const what = modeOn(id, wish);
   localStorage.setItem('map', id);
+  localStorage.setItem('mode', what);
   // Building a map keeps the page busy for a while, so first show that something is happening.
-  menu.mark(id);
+  menu.mark(id, what);
   document.body.classList.toggle('busy', id !== stage.id);
-  if (link) return link.pickMap(id);
+  if (link) return link.pickMap(id, what);
   requestAnimationFrame(() => setTimeout(() => {
     // They may have picked another one already.
-    if (link || menu.marked !== id) return;
-    if (current === 'menu') useMap(id);
+    if (link || menu.marked !== id || menu.mode !== what) return;
+    if (current === 'menu') useMap(id, what);
     settled();
   }));
 };
 /** The map that people see is the one that is lit up again. */
 function settled(): void {
-  menu.mark(stage.id);
+  menu.mark(stage.id, playing);
   document.body.classList.remove('busy');
 }
 /** How hard the bots play in a race alone, and in a room that this page opens. */
@@ -320,13 +332,15 @@ menu.onBots = (to) => {
   if (link) link.pickBots(to);
   else menu.tame(to);
 };
-menu.setMap(stage.id, stage.track);
+menu.setMap(stage.id, playing, stage.track);
 menu.settle((at) => stage.arrive(at));
-/** Changes the map. Whatever race is on the old one ends. */
-function useMap(id: MapId): void {
-  if (stage.id === id) return;
+/** Changes the map, and what people play there. Whatever race is on ends. */
+function useMap(id: MapId, what: Mode): void {
+  what = modeOn(id, what);
+  if (stage.id === id && playing === what) return;
   clear();
-  rebuild(id);
+  playing = what;
+  if (stage.id !== id) rebuild(id);
 }
 /** Puts another map in the place of the one on the screen. The old one goes first, because two are a lot for a phone. */
 function rebuild(id: MapId): void {
@@ -337,7 +351,7 @@ function rebuild(id: MapId): void {
   stage = setStage(id);
   reflect(stage);
   chores = true;
-  menu.setMap(id, stage.track);
+  menu.setMap(id, playing, stage.track);
   menu.settle((at) => stage.arrive(at));
 }
 menu.onTick = (left) => {
@@ -378,7 +392,7 @@ function home(): void {
 function extras(): void {
   clear();
   // A phone gets fewer vehicles, which saves its battery.
-  race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20);
+  race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20, undefined, playing);
   // It has been going for a while already.
   race.time = -0.1;
   while (race.time < 4) race.step();
@@ -417,8 +431,8 @@ function clear(): void {
     scene.remove(banners.group);
     banners.dispose();
   }
-  teams?.dispose();
-  banners = teams = null;
+  board?.dispose();
+  banners = teams = plague = board = null;
   if (podium) {
     scene.remove(podium.group);
     podium.dispose();
@@ -465,7 +479,7 @@ function meet(code?: string): void {
   // The server may have to wake up first.
   say('Getting your game…');
   link?.leave();
-  link = new Link(menu.kind, stage.id, undefined, plate.name, garage.kept.worn, bite, plate.face);
+  link = new Link(menu.kind, stage.id, undefined, plate.name, garage.kept.worn, bite, plate.face, playing);
   lost = false;
   link.onLost = () => {
     lost = true;
@@ -479,7 +493,7 @@ function meet(code?: string): void {
     // After a race the time runs by itself, and people stay where they are.
     const picking = l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
     // The next race may be on another map than the one that is on.
-    if (current === 'menu' && !l.racing) useMap(l.map);
+    if (current === 'menu' && !l.racing) useMap(l.map, l.mode);
     settled();
     menu.tame(l.bots);
     // In a race this number belongs to the grid, which does not change when somebody leaves.
@@ -492,7 +506,7 @@ function meet(code?: string): void {
     // Somebody has pressed Start, so everybody picks a vehicle now.
     menu.show('garage');
   };
-  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel) => {
+  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what) => {
     const other = !race || director || raceSeed !== seed;
     // Somebody may have got to the finish so late that they have not seen the results yet.
     if (other && race && current === 'race' && race.racers[mine].finishedAt !== null) pay();
@@ -500,7 +514,7 @@ function meet(code?: string): void {
     if (menu.lobby && outdated(menu.lobby.code, menu.lobby.build, true)) return;
     // After a lost connection the same race is still on the screen.
     if (other) {
-      useMap(map);
+      useMap(map, what);
       late = others;
       startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures });
       race!.racers[you].fuel = keptFuel(seed) ?? fuel;
@@ -644,7 +658,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   faces = friends?.faces ?? [];
   worn = friends?.gears ?? [garage.kept.worn];
   stunts = won = 0;
-  raced = stage.id;
+  raced = { map: stage.id, mode: playing };
   plate.close();
   // Only a tap may ask for the full screen.
   if (phone && navigator.userActivation?.isActive !== false) sideways();
@@ -652,15 +666,15 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   camera.clearViewOffset();
   raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
   mine = friends?.you ?? 0;
-  race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite);
+  race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing);
   actors = new Actors(race, lean, wears);
   scene.add(actors.group);
   beware(true);
   if (race.flags) {
     banners = new FlagModels(race, actors, mine);
     scene.add(banners.group);
-    teams = new FlagHud(race, mine, nameOf, faceOf);
-  }
+    board = teams = new FlagHud(race, mine, nameOf, faceOf);
+  } else if (race.infected) board = plague = new InfectedHud(race, mine, nameOf, faceOf);
   if (!friends) late = [];
   mark();
   menu.group.visible = false;
@@ -713,8 +727,8 @@ onPress('#again', () => {
 });
 onPress('#other', () => {
   if (!link) {
-    return busily(raced, () => {
-      useMap(raced);
+    return busily(raced.map, () => {
+      useMap(raced.map, raced.mode);
       startRace(menu.kind);
     });
   }
@@ -730,7 +744,7 @@ onPress('#other', () => {
 /** The map of the next race. Friends can pick another one while they wait. */
 function nextMap(): MapId {
   const l = link && menu.lobby;
-  return !l ? mapAfter(raced) : l.racing ? mapAfter(l.map) : l.map;
+  return !l ? mapAfter(raced.map, raced.mode) : l.racing ? mapAfter(l.map, l.mode) : l.map;
 }
 /** Does something on the results screen that needs a map. If that has to be built, the screen first shows that it is busy. */
 function busily(id: MapId, run: () => void): void {
@@ -749,6 +763,7 @@ function moveOn(then: () => void = () => {}): void {
     if (stage.id !== id && podium) {
       scene.remove(podium.group);
       podium.dispose();
+      playing = modeOn(id, link && menu.lobby ? menu.lobby.mode : raced.mode);
       rebuild(id);
       celebrate(true);
     }
@@ -778,7 +793,7 @@ function upcoming(now: number, dt: number): void {
   again.disabled = !!link && !!menu.lobby?.ready[menu.lobby.you];
   set('#again', again.disabled ? 'Ready' : 'Start now');
   set('#other', link ? 'Change vehicle' : 'Race again');
-  $('#other').hidden = !link && id === raced;
+  $('#other').hidden = !link && id === raced.map;
   if (id !== coming) [coming, comingAt] = [id, now];
   const soon = left !== null && left < 10;
   if (!document.body.classList.contains('busy') && id !== stage.id && now - comingAt > 1000 && (soon || now - resultsAt > CHEERS)) moveOn();
@@ -789,7 +804,7 @@ input.onReset = () => {
 };
 
 function heard(e: RaceEvent): number {
-  if (director || e.type === 'reset' || e.type === 'fence' || e.type === 'flag') return 0;
+  if (director || e.type === 'reset' || e.type === 'fence' || e.type === 'flag' || e.type === 'round') return 0;
   const d = actors!.list[e.id].model.root.position.distanceTo(camera.position);
   // Things sound much quieter further away.
   return Math.max(0, 1 - d / 70) ** 2;
@@ -849,10 +864,34 @@ function flagged(e: Extract<RaceEvent, { type: 'flag' }>): void {
   else sound.beep(0.3);
 }
 
+/** Somebody has caught it, or a round begins or ends. */
+function spread(e: Extract<RaceEvent, { type: 'caught' | 'round' }>): void {
+  const { fx } = stage;
+  plague?.happened(e);
+  if (e.type === 'caught') {
+    if (camera.position.distanceToSquared(e.at as THREE.Vector3) < 130 ** 2) {
+      fx.burst(e.at, phone ? 10 : 22, 6, 6, { kind: 'glow', colour: SICK, size: 0.5, life: 0.7, alpha: 1, gravity: 9, grow: 0 });
+      fx.burst(e.at, 8, 3, 3, TOXIC);
+    }
+    sound.sick(e.id === mine && plague ? 1 : heard(e));
+    if (!plague) return;
+    if (e.by === mine) sound.go();
+    if (e.id === mine) shake = Math.max(shake, 0.6);
+  } else if (plague && e.what === 'begins') {
+    // Everybody stands somewhere else now, and the camera looks the way that they do.
+    const { fwd } = race!.racers[mine].vehicle;
+    camYaw = Math.atan2(fwd.x, fwd.z);
+  } else if (plague) {
+    if (race!.infected!.healthy) sound.go();
+    else sound.blast(0.5);
+  }
+}
+
 function handle(e: RaceEvent): void {
   // What lies in the crevasses of an arena in the snow is water.
   if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return handle({ ...e, type: 'splash' });
   if (e.type === 'flag') return flagged(e);
+  if (e.type === 'caught' || e.type === 'round') return spread(e);
   const { fx, shade, scenery, props } = stage;
   const me = !director && e.type !== 'fence' && e.id === mine;
   if (e.type === 'impact') {
@@ -1027,6 +1066,8 @@ function shout(words: string, warning = false): void {
   e.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.12, offset: 0.12 }, { opacity: 1, scale: 1, offset: 0.7 }, { opacity: 0, scale: 1 }], { duration: warning ? 2200 : 1000, easing: 'ease-out' });
 }
 
+/** What trails behind whoever is infected. */
+const TOXIC: PuffLook = { colour: '#5cff3a', size: 0.7, life: 1.1, alpha: 0.3, grow: 2.2 };
 /** Dust, mud and spray from the back wheels of anybody near the camera. */
 function trail(dt: number): void {
   if (!race) return;
@@ -1071,6 +1112,9 @@ function trail(dt: number): void {
       // It will not take much more.
       fx.emit(add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.4, v.spec.half.z * 0.5))), v3(0, 2.2, 0), { colour: '#2b2726', size: 0.8, life: 1.3, alpha: 0.5, grow: 2 });
     }
+    if (race.infected?.sick(r) && !race.infected.out(r) && Math.random() < dt * (phone ? 5 : 12) && camera.position.distanceToSquared(pos as THREE.Vector3) < 110 ** 2) {
+      fx.emit(add(pos, rotate(v.rot, v3(0, v.spec.boxY, -v.spec.half.z))), v3(-v.fwd.x * 2, 1.6, -v.fwd.z * 2), TOXIC);
+    }
     if (v.lost === ALL && r.ragdoll && Math.random() < dt * (phone ? 14 : 26) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
       // A wreck smokes, and a flame licks out of it now and then.
       const from = add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.3, v.spec.half.z * 0.6)));
@@ -1113,7 +1157,7 @@ function trail(dt: number): void {
     } else if (track.grounds.length) {
       const { dust, colour } = track.groundOn(pos.x, pos.y, pos.z) ?? { colour: '#8a7a70' };
       fx.emit(p, back, { colour: dust ?? colour, size: 0.9 + v.sliding * 0.6, life: 1.2, alpha: 0.36, grow: 2.6, sun });
-    } else if (track.map.net) {
+    } else if (track.map.net && track.map.arena?.look !== 'sand') {
       // Snow flies up in a white cloud with lumps in it, and slush in brown drops.
       const soft = 1 - Math.min(1, v.mud * 2.4);
       const icy = track.surfaceAt(pos.x, pos.y, pos.z) === 'ice';
@@ -1133,7 +1177,7 @@ const pen = map.getContext('2d')!;
 const mapX = (x: number): number => ((x + 345) / 690) * 284 + 8;
 const mapY = (z: number): number => ((z + 225) / 460) * 200 + 8;
 function drawMap(): void {
-  if (teams) return teams.map(pen);
+  if (board) return board.map(pen);
   const { track } = stage;
   pen.clearRect(0, 0, 300, 220);
   if (track.net) return track.world.halfZ > track.world.halfX * 2.5 ? drawWay() : drawWhole();
@@ -1270,15 +1314,17 @@ function hud(): void {
   $('#fuel').classList.toggle('lit', lit);
   // Once they have used it, they know the button.
   if (lit) $('#fuel').classList.add('known');
-  const count = Math.ceil(-r.time / PACE);
+  const count = plague ? plague.count : Math.ceil(-r.time / PACE);
   if (count !== lastCount && count <= 3 && count >= 0) {
     if (count) sound.beep();
-    else sound.go();
+    // Whoever comes later has missed the start.
+    else if (lastCount < 9) sound.go();
     lastCount = count;
   }
-  $('#big').classList.toggle('words', !!teams && me.finishedAt !== null);
+  $('#big').classList.toggle('words', !!board?.result);
   const out = r.flags?.lives[mine].out ?? 0;
-  if (teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? teams.result : String(Math.ceil(out / PACE)));
+  if (plague) set('#big', me.finishedAt === null ? plague.big : plague.result || `${me.place}${nth(me.place)}`);
+  else if (teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? teams.result : String(Math.ceil(out / PACE)));
   else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
   drawMap();
 }
@@ -1288,12 +1334,13 @@ let listed = '';
 function results(): void {
   const list = $('#results ol');
   // This runs in every frame, and new pictures would flicker, so the list stays until something in it changes.
-  const { flags } = race!;
-  const says = JSON.stringify([raceSeed, mine, race!.standings.map((r) => [r.id, r.finishedAt, nameOf(r.id), faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])]]);
+  const { flags, infected } = race!;
+  const says = JSON.stringify([raceSeed, mine, race!.standings.map((r) => [r.id, r.finishedAt, nameOf(r.id), faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])], infected?.over, infected?.patients.map((q) => [q.caught, q.stood, Math.floor(q.lasted)])]);
   if (says === listed) return;
   listed = says;
-  list.classList.toggle('teams', !!teams);
-  if (teams) return teams.results(list);
+  list.classList.toggle('arena', !!board);
+  list.classList.toggle('plague', !!plague);
+  if (board) return board.results(list);
   list.innerHTML = '';
   for (const r of race!.standings) {
     const li = document.createElement('li');
@@ -1620,7 +1667,7 @@ function frame(now: number): void {
   if (current !== 'menu') upcoming(now, dt);
   moveCamera(dt);
   if (current === 'race' && actors) {
-    teams?.draw(camera);
+    board?.draw(camera);
     trick(dt);
   }
   view?.();
@@ -1689,7 +1736,7 @@ if (import.meta.env.DEV) {
   // Lets a test drive the game from outside.
   Object.assign(window, {
     game: {
-      startRace, useMap, get stage() { return stage; }, menu, get director() { return director; }, look: (f: typeof view) => (view = f), get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene, film,
+      startRace, useMap, get mode() { return playing; }, get stage() { return stage; }, menu, get director() { return director; }, look: (f: typeof view) => (view = f), get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene, film,
       auto: (on: boolean) => (autopilot = on),
     },
   });
