@@ -96,7 +96,7 @@ export class Settings {
       const own = Object.keys(changes()).length;
       for (const [level, b] of buttons) b.ariaPressed = String(level === now);
       const landing = document.body.matches('.menu[data-screen="home"]');
-      again.textContent = this.late ? (landing ? 'Loads again when you are done' : 'Some of it changes when you leave the race') : '';
+      again.textContent = this.late ? (landing ? 'Loads again when you are done' : 'Some of it changes when you are back at the start screen') : '';
       about.textContent = [again.textContent || (now === 'auto' ? `${TEXT.auto[1]}: ${TEXT[auto][0].toLowerCase()}` : TEXT[now][1]), ...(own ? [`${own} ${own === 1 ? 'change' : 'changes'} of your own`] : [])].join(', ');
       all.write();
     };

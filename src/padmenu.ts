@@ -92,6 +92,7 @@ export class PadMenu {
     this.panel?.classList.remove('at');
     this.panel = b;
     b?.classList.add('at');
+    b?.dispatchEvent(new Event('mark'));
     b?.scrollIntoView({ block: 'nearest' });
   }
 

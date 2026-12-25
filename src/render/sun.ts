@@ -124,5 +124,7 @@ export class Sun {
       light.position.copy(spot).addScaledVector(SUN_DIR, up);
       if (light === this.far) light.shadow.needsUpdate = true;
     }
+    // The far ones have to come back from there before the next picture.
+    if (all) this.odd = false;
   }
 }

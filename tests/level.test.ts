@@ -76,6 +76,8 @@ test('only what the land is built from makes the game load again', () => {
   // Medium has nothing loaded that could draw a glow.
   expect(reloads(medium, { ...medium, glow: 1 }, false)).toBe(true);
   expect(reloads(medium, { ...medium, scale: 75, adapt: 0 }, false)).toBe(false);
+  // The browser smooths edges there, and it only knows on and off.
+  expect([8, 0].map((smooth) => reloads(medium, { ...medium, smooth }, false))).toEqual([false, true]);
   expect([isLive('smooth', true), isLive('smooth', false)]).toEqual([true, false]);
 });
 

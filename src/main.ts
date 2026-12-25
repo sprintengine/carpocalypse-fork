@@ -17,7 +17,7 @@ import { Director, SOLID } from './render/director';
 import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
 import { detail, lacquer } from './render/kit';
-import { autoFor, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
+import { autoFor, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
 import { Probes } from './render/probes';
@@ -83,6 +83,8 @@ const firstRatio = (): number => {
   return gfx.scale ? most : ratioFor(keptPixels(level) ?? SHARP[level].pixels, innerWidth, innerHeight, most);
 };
 let ratio = firstRatio();
+/** How soft it may get. Somebody who asked for few pixels gets even fewer when the machine is slow. */
+const softest = (): number => (gfx.scale ? Math.min(SOFTEST, firstRatio() * 0.6) : SOFTEST);
 /** The sharpest picture that this machine has not failed to keep up with. */
 let best = mostFor(level, gfx, devicePixelRatio);
 let raised = false;
@@ -1296,7 +1298,8 @@ function frame(now: number): void {
   const landing = current === 'menu' && menu.screen === 'home';
   // A race alone waits while the settings are open, and its picture stands still behind them.
   const waits = current === 'race' && !link && !!settings?.open;
-  if (((landing && still) || waits) && drawn) return;
+  // It goes on while somebody weighs the graphics options by their speed.
+  if (((landing && still) || waits) && drawn && !(rate.on && settings?.open)) return;
   drawn = landing || waits;
   clockT += dt;
 
@@ -1397,19 +1400,19 @@ function frame(now: number): void {
     // This adds up when more than one frame in 4 is slow, or one in 17 on the settings that have to run smoothly.
     slow = real > 1 / 45 ? slow + WEIGHT : Math.max(0, slow - 1);
     quick = real < 1 / 55 ? quick + 1 : 0;
-    if (slow > LIMIT && landing && ratio <= SOFTEST) still = true;
+    if (slow > LIMIT && landing && ratio <= softest()) still = true;
     if (slow > LIMIT && mirror?.on) {
       // The mirror image in the river goes first, because a sharp picture matters more.
       mirror.on = mirrors = false;
       slow = quick = 0;
-    } else if (slow > LIMIT && ratio > SOFTEST) {
-      ratio = Math.max(SOFTEST, ratio * 0.85);
+    } else if (slow > LIMIT && ratio > softest()) {
+      ratio = Math.max(softest(), ratio * 0.85);
       if (raised) best = ratio;
       raised = false;
       slow = quick = 0;
       sharpen = true;
       if (strict && !gfx.scale) keepPixels(level, innerWidth * innerHeight * ratio ** 2);
-    } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen()) {
+    } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen() && !Object.keys(changes()).length) {
       // Even a soft picture is too much for this machine, so the next visit starts one setting lower.
       judge.end();
       suggest(LEVELS[LEVELS.indexOf(level) - 1]);

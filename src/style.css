@@ -93,9 +93,9 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 @media (orientation: portrait) { .driven #controls, .driven #usual:not([hidden]) { grid-column: 1; grid-row: auto; } #close { grid-row: auto; } }
 #finer { justify-self: start; margin-left: 4em; padding: 0 .4em; border-bottom: 3px solid rgb(255 255 255 / .45); }
 /* All the graphics options are on one side, so that people see what they change. */
-#settings.finer { background: none; }
+#settings.finer { background: none; scroll-padding-top: 11em; }
 #settings.finer > div:not(#graphics) { display: none; }
-#graphics { display: none; width: min(21em, 100vw); min-height: 100%; margin-left: auto; padding: 0 max(18px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) 28px; font-size: clamp(17px, 2.7vh, 23px); background: rgb(34 12 5 / .9); }
+#graphics { display: none; width: min(21em, 100vw); min-height: 100%; align-self: start; margin-left: auto; padding: 0 max(18px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) 28px; font-size: clamp(17px, 2.7vh, 23px); background: rgb(34 12 5 / .9); }
 .finer #graphics { display: block; }
 #graphics header { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 .6em; margin: 0 -10px; padding: max(6px, env(safe-area-inset-top)) 10px 6px; background: rgb(34 12 5); }
 #graphics h2 { font-size: 1.4em; }

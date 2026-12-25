@@ -83,7 +83,7 @@ export const needsFilm = (look: Look): boolean => FILM.some((k) => look[k] > 0);
 export const isLive = (k: Knob, film: boolean): boolean => k === 'scale' || k === 'adapt' || (film && (k === 'smooth' || FILM.includes(k)));
 /** Whether the game has to load again to get from one look to another. */
 export const reloads = (from: Look, to: Look, film: boolean): boolean =>
-  (!film && needsFilm(to)) || KNOBS.some((k) => from[k] !== to[k] && !isLive(k, film));
+  (!film && needsFilm(to)) || KNOBS.some((k) => (!film && k === 'smooth' ? !from[k] !== !to[k] : from[k] !== to[k] && !isLive(k, film)));
 
 /** What the player changed about the chosen setting. Anything that is broken or unknown is left out. */
 export function changesFrom(kept: string | null): Partial<Look> {
@@ -174,7 +174,8 @@ export class Judge {
 
   constructor(private readonly gl: WebGL2RenderingContext, level: Level, phone: boolean) {
     // It only judges once, and never against the choice of the player. Phones and tablets would get hot.
-    this.timer = level === 'medium' && !phone && !chosen() && !found() ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
+    // Nor does it judge a picture that the player has made harder or easier to draw.
+    this.timer = level === 'medium' && !phone && !chosen() && !found() && !Object.keys(changes()).length ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
   }
 
   /** Stops for good, because this machine has trouble already. */

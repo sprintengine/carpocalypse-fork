@@ -1,4 +1,4 @@
-import { change, CHOICES, chosen, changes, lookFor, unchange, type Knob, type Level, type Look } from './render/level';
+import { change, CHOICES, chosen, changes, lookFor, needsFilm, unchange, type Knob, type Level, type Look } from './render/level';
 import type { Rate } from './rate';
 
 const SWITCH = ['Off', 'On'];
@@ -49,7 +49,7 @@ export class Graphics {
     const row = (name: string, about: string, press: () => void): HTMLElement => {
       const b = document.createElement('button');
       b.append(name, document.createElement('kbd'));
-      for (const type of ['focus', 'pointerenter', 'click']) b.addEventListener(type, () => (this.about.textContent = about));
+      for (const type of ['focus', 'mark', 'pointerenter', 'click']) b.addEventListener(type, () => (this.about.textContent = about));
       b.addEventListener('click', press);
       list.append(b);
       return b;
@@ -86,15 +86,17 @@ export class Graphics {
   }
 
   private next(knob: Knob): void {
-    const all: readonly number[] = CHOICES[knob];
-    change(this.level, knob, all[(all.indexOf(this.look[knob]) + 1) % all.length]);
+    const { look } = this;
+    // Without the camera effects the browser smooths the edges, and it only knows on and off.
+    const all: readonly number[] = knob === 'smooth' && !needsFilm(look) ? [0, 4] : CHOICES[knob];
+    change(this.level, knob, all[(all.indexOf(look[knob]) + 1) % all.length]);
     this.onChange();
   }
 
   write(): void {
     const [look, own] = [this.look, changes()];
     for (const [knob, b] of this.rows) {
-      put(b, WORDS[knob][1][(CHOICES[knob] as readonly number[]).indexOf(look[knob])]);
+      put(b, knob === 'smooth' && !needsFilm(look) ? SWITCH[Number(look.smooth > 0)] : WORDS[knob][1][(CHOICES[knob] as readonly number[]).indexOf(look[knob])]);
       b.classList.toggle('own', knob in own);
     }
     this.plain.hidden = !Object.keys(own).length;
