@@ -20,7 +20,8 @@ const WIND = 0.6;
 /**
  * Keeps the feuds. A bot that is rammed or bombed may see red, and the hotter its temper is, the more often it does. Then it
  * is after whoever did that, even if both go over the edge. Only the computer that drives the bots decides it, and the
- * others are told. In an easy race nobody holds a grudge.
+ * others are told. In an easy game nobody holds a grudge, and neither does
+ * anybody in infected, where there are other things to worry about.
  */
 export class Feuds {
   /** When each bot may be angry again. */
@@ -35,7 +36,7 @@ export class Feuds {
   /** `by` did something to `r`, which was this bad, from 0 to 1. */
   wrong(r: Racer, by: Racer, bad: number): void {
     const { race } = this;
-    if (!r.bot || r.remote || !r.mind || by === r || r.fury || race.bite === 'easy' || !race.judge || race.time < 3 || race.time < (this.calm[r.id] ?? 0) || r.finishedAt !== null || by.finishedAt !== null) return;
+    if (!r.bot || r.remote || !r.mind || by === r || r.fury || race.infected || race.contest?.friends(r, by) || race.bite === 'easy' || !race.judge || race.time < 3 || race.time < (this.calm[r.id] ?? 0) || r.finishedAt !== null || by.finishedAt !== null) return;
     if (race.racers.filter((o) => o.fury?.at === by.id).length >= MOST) return;
     if (this.rand() > (0.15 + 0.85 * r.mind.temper) * bad * (by.bot ? KIN : 1)) return;
     this.start(r, by.id);

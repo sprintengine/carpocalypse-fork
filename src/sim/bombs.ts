@@ -101,7 +101,7 @@ export class Bombs {
       const way = sub(v.pos, b.pos);
       const near = 1 - len(way) / BOMB.reach;
       if (near <= 0) continue;
-      this.race.flags?.bombed(r, r === by ? 1 : near, this.race.racers[b.owner]);
+      this.race.contest?.bombed(r, r === by ? 1 : near, this.race.racers[b.owner]);
       if (r.remote || r.burn || r.wait) continue;
       this.race.feuds.wrong(r, this.race.racers[b.owner], r === by ? 1 : near * 0.6);
       const flat = Math.hypot(way.x, way.z) || 1;

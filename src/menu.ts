@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import type { Tell } from './net/wire';
+import type { Open, Tell } from './net/wire';
 import { free } from './render/kit';
 import { flat, underneath } from './render/under';
 import { livery, buildSeatedRider, buildPart, buildVehicle, type VehicleModel } from './render/models';
 import { PRICE, type Garage } from './garage';
 import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
 import { BITES, type Bite } from './sim/cast';
-import { MAP_IDS, MAPS, mapsFor, modeOf, type MapId, type Mode } from './sim/maps';
+import { MAP_IDS, MAPS, mapsFor, modesOf, type MapId, type Mode } from './sim/maps';
 import type { MapData, Skulls } from './sim/maps/map';
 import type { Track } from './sim/track';
 import { KINDS, SPECS, type VehicleKind } from './sim/vehicle';
 
-type Lobby = Extract<Tell, { t: 'room' }>;
+export type Lobby = Extract<Tell, { t: 'room' }>;
 export type Screen = 'home' | 'garage' | 'room';
 
 const ABOUT: Record<VehicleKind, { name: string; line: string; far: number; top: number }> = {
@@ -25,7 +25,8 @@ const CALLED: Record<PartName, string> = {
   flag: 'Torn flag', spikes: 'Spikes', claws: 'Claws', horns: 'Horns', skull: 'Skull',
 };
 /** What people can play. The words are for the buttons. */
-const MODES: Record<Mode, string> = { race: 'Race', flags: 'Capture the flag' };
+const MODES: Partial<Record<Mode, string>> = { race: 'Race', flags: 'Capture the flag' };
+const modeOf = (id: MapId): Mode => modesOf(id)[0];
 const BOTS: Record<Bite, string> = { easy: 'Easy', carnage: 'Carnage' };
 /** How hard a map is, for people who cannot see its skulls. */
 const HARD: Record<Skulls, string> = { 1: 'easy', 2: 'medium', 3: 'hard' };
@@ -101,7 +102,7 @@ export class Menu {
     for (const mode of Object.keys(MODES) as Mode[]) {
       const b = document.createElement('button');
       b.dataset.mode = mode;
-      b.textContent = MODES[mode];
+      b.textContent = MODES[mode]!;
       b.addEventListener('click', () => {
         if (!this.marked || modeOf(this.marked) !== mode) this.onMap(this.last[mode] ?? mapsFor(mode)[0]);
       });
@@ -252,6 +253,8 @@ export class Menu {
     this.since = performance.now();
     document.body.dataset.screen = screen;
     if (screen === 'garage') this.park(0);
+    // The yellow buttons of the garage and the room are in the same place.
+    if (screen === 'room') this.turnedAt = this.since;
     // The picture dips for a moment, which hides the jump to another place.
     const dip = $('#dip');
     dip.getAnimations().forEach((a) => a.cancel());
@@ -368,6 +371,37 @@ export class Menu {
     free(model.root);
   }
 
+  private turnedAt = 0;
+  /** Whether a button of the room has only just got another meaning. The second half of a double click does not count then. */
+  get turned(): boolean {
+    return performance.now() - this.turnedAt < 600;
+  }
+
+  onEnter: (match: string) => void = () => {};
+  /** Shows the matches that the party could go to. A button stays the same one, so that it keeps the focus. */
+  setOpen(list: Open[], online: number): void {
+    const old = new Map([...document.querySelectorAll<HTMLElement>('#open button')].map((b) => [b.dataset.match, b]));
+    const all = list.map((o) => {
+      let b = old.get(o.match);
+      old.delete(o.match);
+      if (!b) {
+        b = document.createElement('button');
+        b.dataset.match = o.match;
+        b.append(...['b', 'span'].map((t) => document.createElement(t)));
+        b.addEventListener('click', () => this.onEnter(o.match));
+        $('#open').append(b);
+      }
+      const more = o.people - o.names.length;
+      const who = !o.names.length ? (o.people === 1 ? 'One player' : `${o.people} players`) : [...o.names, ...(more ? [`${more} more`] : [])].join(', ');
+      b.children[0].textContent = who;
+      b.children[1].textContent = `${o.mode === 'race' ? '' : `${MODES[o.mode]}, `}${MAPS[o.map].name}${o.racing ? (o.late ? ', racing now' : ', nearly over') : ''}`;
+      return b;
+    });
+    for (const b of old.values()) b.remove();
+    all.forEach((b, i) => $('#open').children[i] !== b && $('#open').insertBefore(b, $('#open').children[i]));
+    $('#online').textContent = `${list.length ? '' : 'None yet. '}${online > 1 ? `${online} people online` : 'Nobody else is online'}`;
+  }
+
   nameOf: (id: number) => string = String;
 
   /** Your own name has changed. */
@@ -402,14 +436,22 @@ export class Menu {
     const picking = l.left !== null;
     $('#code').textContent = l.code;
     const start = $<HTMLButtonElement>('#start');
-    start.disabled = l.racing;
-    start.textContent = l.racing ? 'Racing' : picking ? 'Ready' : 'Start';
+    const meant = start.textContent;
+    start.disabled = l.racing && !l.late;
+    start.textContent = l.racing ? (l.late ? 'Jump in' : 'Racing') : picking ? 'Ready' : l.match === null ? 'Find match' : 'Start';
     start.hidden = picking && l.ready[l.you];
+    const aside = $('#aside');
+    const other = l.match !== null ? 'Leave match' : picking ? 'Find match' : 'Private game';
+    if (aside.textContent !== other || start.textContent !== meant) this.turnedAt = performance.now();
+    aside.textContent = other;
+    aside.hidden = l.match === null && l.racing;
+    $('#side').hidden = l.match !== null || l.racing;
     const rest = this.grid.slice(ROW).map((p) => {
       const li = document.createElement('li');
       const dot = document.createElement('i');
       dot.style.background = livery(p.colour).paint;
       li.classList.toggle('wait', picking && !l.ready[p.colour]);
+      li.classList.toggle('mate', l.match !== null && l.mates[p.colour]);
       li.append(dot, this.nameOf(p.colour));
       return li;
     });
@@ -419,7 +461,7 @@ export class Menu {
       const waits = picking && !l.ready[p.colour];
       const me = p.colour === l.you;
       p.name.textContent = `${this.nameOf(p.colour)}${waits && !me ? '…' : ''}`;
-      p.name.className = me ? 'me' : waits ? 'wait' : '';
+      p.name.className = [me ? 'me' : l.match !== null && l.mates[p.colour] ? 'mate' : '', waits && !me ? 'wait' : ''].join(' ');
       return p.name;
     }));
   }

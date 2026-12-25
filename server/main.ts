@@ -10,6 +10,7 @@ import { Door } from './door';
 const PORT = Number(process.env.PORT ?? 8792);
 const HOST = process.env.HOST ?? '127.0.0.1';
 const FILES = join(process.cwd(), 'dist');
+/** How many races may run at once. */
 const ROOMS = Number(process.env.ROOMS ?? 20);
 
 await initPhysics();
@@ -44,7 +45,7 @@ const web = createServer(async (req, res) => {
   }
 });
 
-const door = new Door(web, { rooms: ROOMS, proxy: process.env.PROXY_HEADER?.toLowerCase() });
+const door = new Door(web, { races: ROOMS, proxy: process.env.PROXY_HEADER?.toLowerCase() });
 setInterval(() => door.tick(), 8);
 
 web.listen(PORT, HOST, () => {

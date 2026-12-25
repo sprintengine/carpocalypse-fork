@@ -8,9 +8,19 @@ In Drowned Jungle the lap splashes through a river and weaves between trunks tha
 road, goes through a temple and over a rope bridge, and leaps off the cliff into a lake. A hollow log and a fallen trunk cut
 corners, for whoever dares.
 
-Play solo against bots, or join the lobby, where everybody who plays online meets. When somebody presses Start, the game begins.
-Up to twenty people can race together, and bots fill
-the rest of the grid. Everybody can give themselves a name, which only their own device remembers. Bombs come next.
+Play local, alone against bots, or play online. Up to twenty people can race together, and bots fill
+the rest of the grid. Everybody can give themselves a name, which only their own device remembers.
+
+### Parties and matches
+
+Everybody who goes online starts in a party of their own, which has a code. Friends come into it with that code or with a link,
+and people can make up a code, such as SMITH1. Find match takes the whole party to an open match. When there is none, it
+opens one and starts in 20 seconds, so nobody waits for a full grid. An open match that plays the same thing goes first, but
+any match is better than playing alone. The open matches are also in a list, to pick one by hand.
+
+When a race is on already, Jump in takes over the vehicle of a bot near the other people. That works until the leader has
+done 70 percent of the way. Leave match brings the party back to a room of its own, where Private game starts a race without
+anybody else. In capture the flag the people of a party play on the same team, as far as the teams stay equally big.
 
 A hit on a wheel knocks that wheel off. You can drive on with three, slower and with a pull to that side, and the wheel is back
 after ten seconds. Losing a second wheel, a very big crash or lying on the roof makes a wreck: the driver flies out, all the wheels
@@ -89,7 +99,7 @@ docker run -p 8080:8080 carpocalypse
 
 To let friends in from anywhere, `cloudflare/README.md` puts it on Cloudflare in a few steps.
 
-`PORT` and `HOST` choose where it listens, and `ROOMS` is how many games may run at once, which is 20 unless you say
+`PORT` and `HOST` choose where it listens, and `ROOMS` is how many races may run at once, which is 20 unless you say
 otherwise. Behind a proxy, `PROXY_HEADER` names the header that holds the address of the caller. A race uses about 5 percent of a fast laptop core and 50 MB of memory. While working on the game, run `npm run dev`
 beside `npm start`.
 
@@ -108,7 +118,7 @@ The settings hold your name, the volume of the music and of everything else, the
 everything in this table except the settings themselves. A race alone waits while they are open. A race with friends goes on.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
-D-pad moves around, A says yes and B goes back. LB and RB change the map, up and down in the garage change how hard the bots play, X changes your vehicle in a room and opens the parts in the garage, and View turns
+D-pad moves around, A says yes and B goes back. LB and RB change the map, and up and down in the garage change how hard the bots play. In a room the stick picks the button that A presses, and Menu always means the yellow one. X changes your vehicle there and opens the parts in the garage, and View turns
 the sound off. On a PlayStation pad these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.
@@ -136,7 +146,9 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   things are. Only the player's own device keeps all of this.
 - `src/net/` connects friends. The server runs the whole race with the bots and decides the places. Each person's device
   drives their own vehicle, so steering has no delay, and every screen simulates the others between messages.
-- `server/` is the Node program that serves the page and holds the rooms. `door.ts` is what the internet can reach, with its limits.
+- `src/net/hall.ts` holds everybody who is online: the parties, the open matches, and the way from one to the other.
+  `src/net/room.ts` is one room or one match. A party always moves as a whole.
+- `server/` is the Node program that serves the page and runs the hall. `door.ts` is what the internet can reach, with its limits.
 - `cloudflare/` and `wrangler.jsonc` put the game on Cloudflare.
 - The ground is drawn from the same heights that the physics uses, and rocks collide with the same shape that you see.
 

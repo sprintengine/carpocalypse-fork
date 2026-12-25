@@ -59,9 +59,12 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 .naming #badge { display: grid; place-items: start center; padding-top: 5vh; pointer-events: auto; }
 #badge form { display: grid; gap: .3em; padding: clamp(12px, 3vh, 32px) clamp(28px, 5vw, 56px); font-size: clamp(20px, 4.6vh, 34px); background: rgb(34 12 5 / .94); clip-path: polygon(28px 0, 100% 0, calc(100% - 28px) 100%, 0 100%); }
 #badge input { width: 9em; padding: .1em 0; border: 0; border-bottom: 3px solid #ffd21f; border-radius: 0; font: inherit; font-size: 1.3em; color: #fff; background: none; outline: none; user-select: text; -webkit-user-select: text; touch-action: auto; }
+#badge.code input:not(:placeholder-shown) { text-transform: uppercase; }
 #badge input::placeholder { color: rgb(255 255 255 / .5); }
 #badge p { display: none; font-size: .7em; font-weight: 600; }
-[data-pad] #badge p { display: block; }
+[data-pad] #badge p, #badge #wrong { display: block; }
+#badge #wrong { color: #ffb0a0; }
+#wrong:empty { display: none !important; }
 #badge .go { justify-self: end; font-size: 1em; }
 #settings { z-index: 5; overflow-y: auto; touch-action: pan-y; background: rgb(24 9 4 / .55); outline: none; font-size: clamp(18px, 3.4vh, 28px); }
 .settings #settings { display: grid; pointer-events: auto; }
@@ -182,10 +185,10 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #results .what svg { width: 1.3em; }
 #results .teams .team { grid-template-columns: auto 1fr; justify-content: start; margin-top: .35em; padding-left: .4em; border-left: .4em solid var(--team); font-size: 1.35em; }
 #results .teams .team span { text-align: left; }
-#results nav { display: flex; align-items: center; gap: clamp(18px, 3vw, 44px); }
-#other { min-height: 44px; font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
-#other:hover { color: #ffd21f; }
-#other[hidden] { display: none; }
+#results nav, #room nav { display: flex; align-items: center; gap: clamp(18px, 3vw, 44px); }
+#other, #aside { min-height: 44px; font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
+#other:hover, #aside:hover { color: #ffd21f; }
+#other[hidden], #aside[hidden], #side[hidden] { display: none; }
 /* What comes after this race stays in sight on the results, over the settings, and for whoever is still driving. */
 #next { display: none; position: fixed; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); font-size: clamp(24px, 6vh, 52px); font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px rgb(0 0 0 / .9); pointer-events: none; }
 :is(.results, .race) #next { display: block; }
@@ -204,7 +207,7 @@ h1, h2, #code { font-weight: 800; text-transform: uppercase; letter-spacing: -.0
 .go:disabled { background: rgb(255 210 31 / .5); cursor: default; }
 .go:focus-visible { background: #fff; }
 .go[hidden] { display: none; }
-#race, #start, #results nav { position: absolute; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: max(8vh, env(safe-area-inset-bottom)); }
+#race, #room nav, #results nav { position: absolute; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: max(8vh, env(safe-area-inset-bottom)); }
 #dip { position: fixed; inset: 0; background: #2a1007; opacity: 0; pointer-events: none; }
 #back { display: none; position: fixed; top: max(3.5vh, 14px); left: max(3vw, 18px, env(safe-area-inset-left)); width: 48px; height: 48px; font-size: clamp(30px, 6vh, 46px); line-height: 1; filter: drop-shadow(0 1px 4px rgb(0 0 0 / .6)); }
 .menu:not([data-screen="home"]) #back, .results #back { display: block; }
@@ -269,6 +272,20 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #names span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: clamp(17px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
 #names .wait, #others .wait { opacity: .65; }
 #names .me { color: #ffd21f; }
+/* The people of your own party in a match with others. */
+:is(#names, #others) .mate { color: #7fd4ff; }
+/* The matches that a party could go to. */
+#side { position: absolute; right: var(--edge-right); top: 25vh; width: min(27vw, 340px); display: grid; justify-items: end; gap: .25em; text-align: right; font-size: clamp(15px, 3.1vh, 25px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
+#side h2 { font-size: 1.25em; line-height: 1; }
+#with { min-height: 44px; padding: 0; font-size: 1.15em; text-shadow: inherit; border-bottom: 3px solid rgb(255 255 255 / .45); margin-bottom: .5em; }
+#open { display: grid; gap: .3em; width: 100%; max-height: 32vh; overflow: hidden auto; touch-action: pan-y; }
+#open button { display: grid; min-height: 44px; padding: .2em .8em .25em; text-align: right; text-shadow: none; background: rgb(34 12 5 / .8); }
+#open button > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#open b { color: #ffd21f; }
+#open span, #online { font-weight: 600; font-size: .85em; }
+:is(#with, #open button):hover { color: #ffd21f; }
+[data-pad] :is(#room, #where) .at { outline: 3px solid #fff; outline-offset: 4px; }
+[data-pad] #start:not(.at)::after { display: none; }
 #others { position: absolute; left: var(--edge); top: calc(max(3.5vh, 14px) + 62px); display: grid; gap: .3em; padding: 0; list-style: none; font-size: clamp(14px, 2.9vh, 24px); text-shadow: 0 1px 4px rgb(0 0 0 / .9); }
 #others.crowd { grid-template-rows: repeat(8, auto); grid-auto-flow: column; column-gap: 1em; }
 #others li { display: flex; gap: .5em; align-items: center; }
