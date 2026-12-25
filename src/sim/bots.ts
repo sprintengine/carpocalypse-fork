@@ -31,6 +31,15 @@ export class Bots {
     }));
   }
 
+  /** Whoever was knocked off the branch that they wanted takes the road that they are on now, or they would drive into the wall between the two. */
+  private forget(r: Racer): void {
+    const { track } = this.race;
+    if (track.net) return;
+    track.branches.forEach((b, i) => {
+      if (r.branchPick[i] && r.route !== b && r.s > b.s0 + 100 && r.s < b.s1) r.branchPick[i] = 0;
+    });
+  }
+
   /** The point on the road that a bot aims for. */
   private aim(r: Racer, s: number): Sample {
     const { track } = this.race;
@@ -141,6 +150,7 @@ export class Bots {
   }
 
   drive(r: Racer): void {
+    this.forget(r);
     const v = r.vehicle;
     const pos = v.pos;
     const speed = Math.max(0, v.speed);
