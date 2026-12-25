@@ -474,7 +474,10 @@ export class Room {
         this.busy = true;
         this.count(RETRY);
         this.tellRoom();
-      } else if (now >= this.goAt) this.goAt = null;
+      } else if (now >= this.goAt) {
+        this.goAt = null;
+        this.busy = false;
+      }
       return;
     }
     // After a long pause the race carries on from where it was.

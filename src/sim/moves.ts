@@ -172,8 +172,8 @@ export class Moves {
     const more = (uses - r.uses + 16) % 16;
     if (!old && (!more || r.used < SOON)) {
       r.uses = uses;
-      // The bumper may have caught one more since the last message.
-      if (moveOf(r) === 'flip' && r.used < SOON) for (const id of known) if (!r.whom.includes(id)) {
+      // The bumper may have caught one more since the last message. After a hold-up the message can be about an older use, and its victims have flown already.
+      if (moveOf(r) === 'flip' && !more && r.used < SOON) for (const id of known) if (!r.whom.includes(id)) {
         r.whom.push(id);
         this.flip(r, this.race.racers[id]);
       }

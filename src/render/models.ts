@@ -92,7 +92,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, gear: Outfit = {
   if (kind === 'truck') {
     bar = cached(`bumper-${colour % LIVERIES.length}`, () => bumper(look).build());
     bar.position.set(0, HINGE.y, HINGE.z);
-    soil(bar, dirt, false);
+    soil(bar, dirt, false, ill);
     tilt.add(bar);
     // Its wheels are smaller than those of the physics, so they sit lower. The two at the back are one wheel there.
     wheels.forEach((w, i) => {

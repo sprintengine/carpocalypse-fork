@@ -31,6 +31,7 @@ import { HAZE } from './render/rock';
 import { buildStage, type Stage } from './render/stage';
 import { Sun } from './render/sun';
 import { quality } from './render/surface';
+import { warm } from './render/warm';
 import type { Playing } from './playing';
 import { Podium } from './podium';
 import { Rate } from './rate';
@@ -160,6 +161,7 @@ let stage = setStage(isMap(keptMap) ? keptMap : 'canyon');
 /** What people play on it. Some maps are for more than one thing. */
 let playing: Mode = modeOn(stage.id, localStorage.getItem('mode'));
 const blank = new THREE.WebGLCubeRenderTarget(1, { type: THREE.HalfFloatType });
+scene.add(warm);
 // Most graphics cards can get many shaders ready at once, but only when they are all asked for in advance.
 if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([null, blank].map((target) => {
   if (!target && film) return;
@@ -168,8 +170,17 @@ if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([n
   renderer.setRenderTarget(null);
   return ready;
 }));
+// The others make theirs when something is first drawn, which would hold up a race.
+else prepare(warm);
 blank.dispose();
 reflect(stage);
+/** Asks for the shaders of something that is not on the screen yet. */
+function prepare(what: THREE.Object3D): void {
+  if (film) renderer.setRenderTarget(blank);
+  renderer.compile(what, camera, scene);
+  renderer.setRenderTarget(null);
+  blank.dispose();
+}
 function setStage(id: MapId): Stage {
   const s = buildStage(id, lean, gfx.land === 2);
   // While the pictures for the mirror images are taken, the land itself is lit by the sky alone.
@@ -347,6 +358,8 @@ function rebuild(id: MapId): void {
   mirror?.dispose();
   stage = setStage(id);
   reflect(stage);
+  // Without this, what stands behind the next bend holds up the first race there.
+  if (renderer.extensions.has('KHR_parallel_shader_compile')) prepare(stage.group);
   chores = true;
   menu.setMap(id, playing, stage.track);
   menu.settle((at) => stage.arrive(at));
@@ -681,9 +694,11 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
 /** Hangs the discs over the other vehicles, once at the start and again when somebody takes over a bot. */
 function mark(): void {
   if (!race || !actors) return;
-  if (discs) {
-    scene.remove(discs.group);
-    discs.dispose();
+  const old = discs;
+  if (old) {
+    scene.remove(old.group);
+    // It goes once the new ones have been drawn. Otherwise their shader would have to be made again.
+    setTimeout(() => old.dispose(), 1000);
   }
   discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
     // The room may have other people in it by now than the grid.

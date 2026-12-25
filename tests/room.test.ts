@@ -257,3 +257,25 @@ test('friends see what the others wear, and only parts that exist', () => {
   expect(JSON.stringify(a.told)).not.toContain('rocket');
   room.close();
 });
+
+test('a room that nobody was in when its race could not start says nothing about that later', () => {
+  let now = 1000;
+  let free = false;
+  const room = new Room('TEST', 'canyon', () => now, 'carnage', false, () => free);
+  const told: Tell[] = [];
+  const send = (d: string | Uint8Array): void => void (typeof d === 'string' && told.push(JSON.parse(d) as Tell));
+  const token = room.join(send, 'jeep', undefined, () => 'a')!;
+  const last = (): Extract<Tell, { t: 'room' }> => told.filter((m) => m.t === 'room').at(-1)!;
+  room.hear(token, { t: 'go' });
+  room.hear(token, { t: 'ready' });
+  room.tick();
+  expect(last().busy).toBe(true);
+  room.lost(token, send);
+  now += 5000;
+  room.tick();
+  free = true;
+  room.join(send, 'jeep', token, () => 'b');
+  room.hear(token, { t: 'go' });
+  expect(last()).toMatchObject({ busy: false, left: 20_000 });
+  room.close();
+});

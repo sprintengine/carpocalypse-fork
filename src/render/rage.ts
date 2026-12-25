@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { keepWarm } from './warm';
 
 /** For how long the bubble is there, in seconds, and how quickly it pops up and goes away. */
 const TIME = { seconds: 3.4, pop: 0.22, fade: 0.35 };
@@ -73,15 +74,17 @@ function picture(): THREE.CanvasTexture {
   return t;
 }
 
+/** Every bubble has its own copy, because each of them trembles and fades by itself. */
+const bubble = new THREE.SpriteMaterial({ map: picture(), transparent: true, depthWrite: false, fog: false, toneMapped: false });
+keepWarm([bubble]);
+
 /** Shows above a bot that it has just lost its temper. */
 export class RageBubbles {
   readonly group = new THREE.Group();
   private readonly list: { id: number; age: number; sprite: THREE.Sprite }[] = [];
-  private map: THREE.CanvasTexture | null = null;
 
   show(id: number): void {
-    this.map ??= picture();
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.map, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+    const sprite = new THREE.Sprite(bubble.clone());
     // The tip of the bubble is what stays above the vehicle.
     sprite.center.set(0.5, 0.02);
     sprite.renderOrder = 5;
@@ -119,6 +122,5 @@ export class RageBubbles {
 
   dispose(): void {
     for (const b of [...this.list]) this.remove(b);
-    this.map?.dispose();
   }
 }

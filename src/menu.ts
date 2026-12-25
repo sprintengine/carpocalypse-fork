@@ -118,7 +118,7 @@ export class Menu {
     $('#buy').addEventListener('click', () => {
       if (garage.buy()) this.dressed();
     });
-    for (const mode of Object.keys(MODES) as Mode[]) {
+    for (const mode of this.modes) {
       const b = document.createElement('button');
       b.dataset.mode = mode;
       b.textContent = MODES[mode].name;
@@ -193,6 +193,8 @@ export class Menu {
   onMap: (id: MapId, mode: Mode) => void = () => {};
   /** The map whose name is lit up. It is the one on the screen, unless that is still being built. */
   marked: MapId | null = null;
+  /** Everything that people can play. */
+  readonly modes = Object.keys(MODES) as Mode[];
   /** What people play on it. */
   mode: Mode = 'race';
   /** The map that they had last for each thing to play. */

@@ -136,7 +136,7 @@ options every part of the picture can be changed by itself, on top of the preset
 the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. Show speed puts the pictures per second on the screen.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
-D-pad moves around, A says yes and B goes back. LB and RB change the map, and up and down in the garage change how hard the bots play. In a room the stick picks the button that A presses, and Menu always means the yellow one. X changes your vehicle there and opens the parts in the garage, and View turns
+D-pad moves around, A says yes and B goes back. LB and RB change the map, and in the garage they go on to the maps of the next game mode after the last one. Up and down there change how hard the bots play. In a room the stick picks the button that A presses, and Menu always means the yellow one. X changes your vehicle there and opens the parts in the garage, and View turns
 the sound off. On a PlayStation pad these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.

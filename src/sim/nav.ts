@@ -35,6 +35,8 @@ export class Nav {
   private readonly gate: Int8Array;
   private readonly fixed = new Map<string, Field>();
   private readonly kept = new Map<string, Field>();
+  /** The ways to places that somebody has asked to keep for good. */
+  private readonly learnt = new Map<string, Field>();
   /** Ramps, vents and steep slopes, which bots leave to people. */
   private readonly rough: Uint8Array;
   /** Squares that can be reached from a base: 1 where somebody can stand, and 2 where a flag can lie as well, clear of a shore that slopes into the lava. */
@@ -180,13 +182,27 @@ export class Nav {
     return way;
   }
 
-  /** The way to about this place. */
-  to(x: number, z: number, dry: boolean): Field {
+  private about(x: number, z: number, dry: boolean): { key: string; make: () => Field } {
     const [p, q] = this.nearest(Math.round(x / NEAR) * NEAR, Math.round(z / NEAR) * NEAR);
     // Where nothing floods, there is only one way.
     dry &&= this.arena.floods.length > 0;
-    const key = `${this.cell(p, q)},${dry}`;
-    const way = this.kept.get(key) ?? this.field(p, q, -1, dry);
+    return { key: `${this.cell(p, q)},${dry}`, make: () => this.field(p, q, -1, dry) };
+  }
+
+  /** Keeps the way to a place for good. Only a few places are worth that, because it takes memory. It is false when the way was known already. */
+  learn(x: number, z: number, dry: boolean): boolean {
+    const { key, make } = this.about(x, z, dry);
+    if (this.learnt.has(key)) return false;
+    this.learnt.set(key, this.kept.get(key) ?? make());
+    return true;
+  }
+
+  /** The way to about this place. */
+  to(x: number, z: number, dry: boolean): Field {
+    const { key, make } = this.about(x, z, dry);
+    const known = this.learnt.get(key);
+    if (known) return known;
+    const way = this.kept.get(key) ?? make();
     // The ones that nobody has asked for in a long time go first.
     this.kept.delete(key);
     this.kept.set(key, way);

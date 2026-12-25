@@ -32,14 +32,15 @@ const BOMB = 6;
 /** Drives the bots in infected. The healthy ones keep away from the others, and the infected ones hunt. */
 export class Herd extends Pilot<Mind> {
   private readonly havens: [number, number][];
-  /** To how many of them they know the way. */
-  private known = 0;
+  /** The ways to them that they still have to learn, dry ones and others. */
+  private readonly unknown: [x: number, z: number, dry: boolean][];
   /** When they learnt the last one. */
   private learnt = -Infinity;
 
   constructor(race: Race, private readonly plague: Infected, rand: () => number) {
     super(race, plague, rand, (r, mind) => ({ ...mind, to: null, after: null, until: -9, pace: 60, wits: race.bite === 'easy' ? 0.35 * (r.mind?.sly ?? 0.5) : 0.25 + 0.65 * (r.mind?.sly ?? 0.5) }));
     this.havens = plague.spots;
+    this.unknown = [false, true].flatMap((dry) => this.havens.map(([x, z]): [number, number, boolean] => [x, z, dry]));
   }
 
   moved(r: Racer): void {
@@ -50,9 +51,9 @@ export class Herd extends Pilot<Mind> {
   /** While they wait for the start, they learn the ways to their havens one by one. All of them at once would make the game stutter. */
   drive(r: Racer): void {
     const { time } = this.race;
-    if (this.known < this.havens.length && time > this.learnt && this.plague.held(r)) {
+    if (this.unknown.length && time > this.learnt && this.plague.held(r)) {
       this.learnt = time;
-      this.plague.nav.to(...this.havens[this.known++], false);
+      while (this.unknown.length && !this.plague.nav.learn(...this.unknown.shift()!));
     }
     super.drive(r);
   }

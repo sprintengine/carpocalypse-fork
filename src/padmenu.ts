@@ -1,4 +1,5 @@
 import type { Menu } from './menu';
+import { mapsFor } from './sim/maps';
 import type { Nameplate } from './nameplate';
 import { BUTTON, type Pad } from './pad';
 
@@ -68,7 +69,7 @@ export class PadMenu {
       if (pad.step.x) menu.next(pad.step.x);
       // It repeats while they hold it, so each way has one answer.
       if (pad.step.y) $(`#bots [data-bots="${pad.step.y < 0 ? 'easy' : 'carnage'}"]`).click();
-      this.map();
+      this.map(true);
       if (yes && (settled || !menu.lobby)) $('#race').click();
       else if (no) $('#back').click();
     } else if (where === 'room') {
@@ -118,11 +119,14 @@ export class PadMenu {
     return best;
   }
 
-  private map(): void {
+  /** Goes to the next map. With `all`, the maps of the next thing to play follow after the last one, because no other button in the garage leads there. */
+  private map(all = false): void {
     const way = Number(this.pad.hits.has(BUTTON.RB)) - Number(this.pad.hits.has(BUTTON.LB));
     if (!way) return;
-    const all = [...document.querySelectorAll<HTMLElement>('#maps button:not([hidden])')];
-    all[(all.findIndex((b) => b.ariaPressed === 'true') + way + all.length) % all.length].click();
+    const { menu } = this;
+    const list = (all ? menu.modes : [menu.mode]).flatMap((mode) => mapsFor(mode).map((id) => ({ id, mode })));
+    const { id, mode } = list[(list.findIndex((q) => q.id === menu.marked && q.mode === menu.mode) + way + list.length) % list.length];
+    menu.onMap(id, mode);
   }
 
   private open(): void {

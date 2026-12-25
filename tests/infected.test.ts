@@ -3,6 +3,7 @@ import { CAST } from '../src/sim/cast';
 import { gapOf, HEALTHY, Infected, OUTBREAK, pointsOf, WORTH } from '../src/sim/infected';
 import { wrecked } from '../src/sim/damage';
 import { mapAfter, mapsFor, modeOn, modesOf, trackOf } from '../src/sim/maps';
+import { navOf } from '../src/sim/nav';
 import { DT, initPhysics, Race, type RaceEvent } from '../src/sim/race';
 import type { VehicleKind } from '../src/sim/vehicle';
 
@@ -223,4 +224,14 @@ test('two who catch it at the same moment know who they have it from', () => {
   put(2, x + 2.4, z + 12);
   expect(run(DT).filter((e) => e.type === 'caught')).toMatchObject([{ id: 2, by: 1 }, { id: 3, by: 0 }]);
   race.dispose();
+});
+
+test('the ways that somebody has learnt stay, however many others are asked for', () => {
+  const nav = navOf(trackOf('ember'));
+  const [[x, z], ...others] = match().game.spots;
+  nav.learn(x, z, true);
+  expect(nav.learn(x, z, true)).toBe(false);
+  const way = nav.to(x, z, true);
+  for (const [a, b] of others) for (const dx of [-15, 0, 15]) for (const dz of [-15, 0, 15]) nav.to(a + dx, b + dz, false);
+  expect(nav.to(x, z, true)).toBe(way);
 });
