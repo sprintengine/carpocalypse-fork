@@ -3,6 +3,7 @@ import { lerp, rng } from './noise';
 import { addBlockColliders, floodAt } from './arena';
 import { Bombs, TOLD } from './bombs';
 import { Bots } from './bots';
+import { Calamity } from './calamity';
 import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
 import { addDeckColliders } from './course';
@@ -132,6 +133,8 @@ export class Race {
   private readonly style: Style;
   private readonly damage = new Damage(this);
   readonly bombs: Bombs;
+  /** The one big thing that happens near the end, on a map that has one. */
+  readonly calamity: Calamity | null;
   /** How many of the racers are people. They come first, and bots fill the rest. */
   readonly people: number;
   /** The rules of capture the flag, on a map for that. Nobody races there. */
@@ -201,6 +204,7 @@ export class Race {
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
     this.style = new Style(this);
     this.bombs = new Bombs(this, this.damage, this.style);
+    this.calamity = Calamity.of(RAPIER, this, seed);
   }
 
   /** Who did what best in this race, so far. */
@@ -287,6 +291,13 @@ export class Race {
       // They fell into a jump, so put them down safely on the far side of it.
       while (!p.solid) p = track.sampleAt(route, (s += 2));
       p = track.sampleAt(route, s + 14);
+    }
+    // Nobody comes back where something is about to come down on them.
+    const from = track.net ? r.s - 6 : p.s;
+    for (let back = 4; back < 170 && this.calamity?.safe(this.roadPoint(p, 0, 1.2), r.wait) === false; back += 4) {
+      const q = track.net ? track.ahead(route, from, -back, r.branchPick) : track.sampleAt(route, from - back);
+      // The run-up to a leap has to stay long enough.
+      if (q.solid && (track.net || track.sampleAt(route, q.s + RUN_UP).solid)) p = q;
     }
     // Look for a lane with nobody in it. A narrow road has fewer of them.
     let at = this.roadPoint(p, 0, 1.2);
@@ -486,6 +497,7 @@ export class Race {
     }
     this.style.step(DT);
     this.bombs.step(DT);
+    this.calamity?.step(DT);
     this.flags?.step(DT);
     if (!this.judge || this.flags) {
       this.order.sort((a, b) => a.place - b.place);

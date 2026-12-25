@@ -59,7 +59,7 @@ export const MAX_AGE = 0.5;
 
 const STATE = 33;
 const EACH = STATE + 9;
-const HEAD = 12;
+const HEAD = 16;
 /** In capture the flag, this comes after the vehicles: how the match stands, and where the two flags are. */
 const LYING = 8;
 const TAIL = 7 + 2 * LYING;
@@ -135,6 +135,8 @@ export interface News {
   stamp: number;
   /** How long the server held on to that stamp, in milliseconds. */
   held: number;
+  /** When the calamity of this race began, or null while it is still to come. */
+  calamity: number | null;
   racers: { moving: Moving; progress: number; finishedAt: number | null; place: number }[];
   /** How a match of capture the flag stands. */
   match?: Match;
@@ -177,6 +179,7 @@ export function writeNews(race: Race): Uint8Array {
   const v = new DataView(new ArrayBuffer(end + (flags ? TAIL : 0)));
   v.setUint8(0, flags ? 3 : 1);
   v.setFloat32(2, race.time);
+  v.setFloat32(12, race.calamity?.since ?? -1);
   race.racers.forEach((r, i) => {
     const o = HEAD + i * EACH;
     putMoving(v, o, r);
@@ -214,5 +217,6 @@ export function readNews(b: ArrayBuffer): News {
   const match = teams ? getMatch(v, all, lives) : undefined;
   // A match is over for everybody at once.
   if (match && match.won !== null) for (const r of racers) r.finishedAt = match.overAt;
-  return { spell: v.getUint8(1), time: v.getFloat32(2), stamp: v.getUint32(6), held: v.getUint16(10), racers, match };
+  const since = v.getFloat32(12);
+  return { spell: v.getUint8(1), time: v.getFloat32(2), calamity: since < 0 ? null : since, stamp: v.getUint32(6), held: v.getUint16(10), racers, match };
 }
