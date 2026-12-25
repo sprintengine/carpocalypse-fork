@@ -121,7 +121,8 @@ export class Bombs {
       const { body } = v;
       body.setLinvel(add(body.linvel(), v3((way.x / flat) * PUSH.away * k, PUSH.up * k, (way.z / flat) * PUSH.away * k)), true);
       body.setAngvel(add(body.angvel(), mul(v.fwd, (r.id % 2 ? 1 : -1) * 1.6 * k)), true);
-      if (r === by) this.damage.bombed(r, at);
+      // Only a bomb right below throws a rider off. Anything weaker leaves them a chance to stay on.
+      if (r === by && (power === 1 || v.kind !== 'bike')) this.damage.bombed(r, at);
     }
   }
 }

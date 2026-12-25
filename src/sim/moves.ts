@@ -10,7 +10,7 @@ export const MOVES: Record<VehicleKind, { move: Move; again: number }> = {
   jeep: { move: 'missile', again: 14 },
   bike: { move: 'hop', again: 8 },
   buggy: { move: 'fire', again: 12 },
-  truck: { move: 'flip', again: 8 },
+  truck: { move: 'flip', again: 10 },
 };
 export const moveOf = (r: Racer): Move => MOVES[r.vehicle.kind].move;
 /** How ready everybody is at the start, so that the first bend is not all fireworks. */
@@ -23,7 +23,7 @@ export const SAID = 0.25;
  * turns after them by at most `turn` radians a second. It stays `high` above the ground and falls at most `fall` m/s, so a
  * jump gets out of its way, and so does a sharp bend. Its blast is `power` times as strong as a bomb.
  */
-export const MISSILE = { near: 7, far: 80, cone: 0.3, wide: 2, tall: 16, pace: 48, faster: 20, turn: 1.7, high: 1.2, rise: 26, fall: 13, life: 2.4, power: 0.75, reach: 6 };
+export const MISSILE = { near: 7, far: 80, cone: 0.3, wide: 2, tall: 16, pace: 48, faster: 20, turn: 1.7, high: 1.2, rise: 26, fall: 13, life: 2.4, power: 0.65, reach: 6 };
 /** The jump of the bike: how fast it goes up and forward at once, and for how many seconds the jets hold it up after that. */
 export const HOP = { up: 6.4, forward: 2, seconds: 0.55 };
 /**
@@ -35,7 +35,7 @@ export const FIRE = { seconds: 1.3, top: 1.2, gap: 2.4, burns: 5, wide: 1.5, sco
  * The bumper of the truck swings up for `seconds`, and throws whoever is up to `far` metres in front of it: `up` and `on` are
  * how fast, in m/s, and `roll` how fast they turn over, in radians a second.
  */
-export const FLIP = { seconds: 0.15, far: 5, wide: 0.9, tall: 2.4, up: 10.5, on: 4, roll: 2.6, power: 0.5 };
+export const FLIP = { seconds: 0.15, far: 5, wide: 0.9, tall: 2.4, up: 10.5, on: 3, roll: 2.4, power: 0.3 };
 /** A bot leaves people alone who were hit less than so many seconds ago, so that nobody is hit by one after the other. */
 const MERCY = 9;
 
@@ -210,12 +210,16 @@ export class Moves {
     const { pos } = v;
     const f = this.flames.find((q) => Math.hypot(q.pos.x - pos.x, q.pos.z - pos.z) < FIRE.wide + v.spec.half.x && Math.abs(q.pos.y - pos.y) < 2.5 && this.open(racers[q.owner], o));
     if (!f) return;
-    // Driving along the trail is one hit after the other, but only the first one counts as one.
-    if (!v.scorched) this.strike(racers[f.owner], o, 0);
+    // Driving along the trail is one hit after the other, but it counts once for each of them, and pays once for all.
+    const owner = racers[f.owner];
+    if (!v.scorched && !owner.whom.includes(o.id)) {
+      this.strike(owner, o, 0, !owner.whom.length);
+      owner.whom.push(o.id);
+    }
     v.scorched = FIRE.scorch;
     if (time - (this.burntAt[o.id] ?? -9) < FIRE.again) return;
     this.burntAt[o.id] = time;
-    this.race.flags?.bombed(o, FIRE.hurts, racers[f.owner]);
+    this.race.flags?.bombed(o, FIRE.hurts, owner);
   }
 
   private fly(m: Missile, dt: number): void {
@@ -252,10 +256,10 @@ export class Moves {
   }
 
   /** The move of `r` has got `o`. `power` is what it costs their health, compared with a bomb. */
-  private strike(r: Racer, o: Racer, power: number): void {
+  private strike(r: Racer, o: Racer, power: number, pays = true): void {
     this.struckAt[o.id] = this.race.time;
     this.race.events.push({ type: 'struck', id: o.id, by: r.id, move: moveOf(r), at: o.vehicle.pos });
-    this.race.praise(r);
+    if (pays) this.race.praise(r);
     if (power) this.race.flags?.bombed(o, power, r);
   }
 

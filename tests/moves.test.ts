@@ -61,13 +61,15 @@ test.each(KINDS)('a %s uses its move once, and has to wait for the next one', (k
   race.dispose();
 });
 
-test.each(KINDS)('a missile from the jeep hits a %s ahead and breaks something', (kind) => {
+test.each(KINDS)('a missile from the jeep hits a %s ahead, and breaks something or shakes a rider', (kind) => {
   const { race, a, b, seen, run, press, struck } = pair('jeep', kind, 35, 18, 3);
   expect(race.moves.target(a)?.id).toBe(1);
   press();
   run(2.5);
   expect(struck()).toMatchObject([{ id: 1, by: 0, move: 'missile' }]);
-  expect(harmed(seen, b.id)).toBe(true);
+  // A rider may stay on, but not without a jolt.
+  if (kind !== 'bike') expect(harmed(seen, b.id)).toBe(true);
+  expect(seen).toContainEqual(expect.objectContaining({ type: 'blast', id: a.id }));
   expect(harmed(seen, a.id)).toBe(false);
   expect(race.moves.missiles).toHaveLength(0);
   expect(seen).toContainEqual({ type: 'style', id: 0, way: 'move' });
