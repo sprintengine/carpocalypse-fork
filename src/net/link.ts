@@ -60,6 +60,9 @@ export class Link {
   private newsAt = 0;
   /** The newest message about the race, until the next frame. */
   private latest: News | null = null;
+  /** Who had just dropped a bomb in the last message, and when a frame last looked at the news. */
+  private bombed: boolean[] = [];
+  private lookedAt = 0;
   /** Seconds since the server last said anything. A page that sleeps does not count them. */
   private quiet = 0;
   private counting = false;
@@ -125,8 +128,16 @@ export class Link {
       this.quiet = 0;
       if (typeof e.data === 'string') return this.told(JSON.parse(e.data) as Tell);
       // After a hold-up many of these arrive at once. Only the last one counts, or everybody would jump back first.
-      this.latest = readNews(e.data as ArrayBuffer);
+      const news = readNews(e.data as ArrayBuffer);
       this.newsAt = this.at.now();
+      // But a bomb that one of the others told of must not get lost with it, unless the page sleeps and it is long gone.
+      const old = this.newsAt - this.lookedAt < OLD ? this.latest : null;
+      news.racers.forEach(({ moving }, i) => {
+        const fresh = moving.bomb && !this.bombed[i];
+        this.bombed[i] = moving.bomb;
+        moving.bomb = fresh || !!old?.racers[i]?.moving.bomb;
+      });
+      this.latest = news;
     };
     ws.onclose = () => {
       if (ws === this.ws && this.wanted) this.again();
@@ -224,6 +235,7 @@ export class Link {
     this.race = race;
     this.you = you;
     this.latest = null;
+    this.bombed = [];
     this.newsAt = this.at.now();
     race.judge = false;
     for (const r of race.racers) r.remote = r.id !== you;
@@ -301,6 +313,7 @@ export class Link {
     const now = this.at.now();
     const { latest } = this;
     this.latest = null;
+    this.lookedAt = now;
     if (latest && now - this.newsAt < OLD) this.news(latest);
     if (now - this.newsAt > SILENCE) this.bots(race);
     if (this.spell === null || now - this.sentAt < SEND_EVERY || this.ws?.readyState !== OPEN) return;
