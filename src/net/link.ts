@@ -319,15 +319,18 @@ export class Link {
       r.s = race.track.placeOf(s.progress);
       if (net) r.route = race.track.locateOn(x, y, z, r.s, race.track.routes.find((q) => r.s >= q.s0 && r.s <= q.s1) ?? r.route).route;
     };
+    const fresh = this.spell === null;
     n.racers.forEach((s, i) => {
       const r = race.racers[i];
       r.place = s.place;
       r.finishedAt = s.finishedAt;
       if (i !== this.you) {
-        r.remote = true;
+        // A page that has just come knows nothing of what they did before.
+        if (fresh) r.remote = false;
         if (net && Math.abs(race.track.apart(r.s, race.track.placeOf(s.progress))) > 40) jump(r, s);
         r.progress = s.progress;
         race.follow(r, s.moving, age);
+        r.remote = true;
       } else if (n.spell !== this.spell) {
         // The server drove for a while, so carry on from where it got to.
         this.spell = n.spell;

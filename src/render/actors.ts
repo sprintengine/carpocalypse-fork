@@ -9,6 +9,7 @@ import { TRUCK_WHEEL } from './vehicles/parts';
 import { flat, underneath } from './under';
 import { BombModels } from './bombs';
 import { RageBubbles } from './rage';
+import { MoveModels, swing } from './moves';
 import { LooseWheels } from './wheels';
 
 interface Actor {
@@ -55,11 +56,13 @@ export class Actors {
   private readonly loose: LooseWheels;
   private readonly bombs: BombModels;
   readonly rage = new RageBubbles();
+  private readonly moves: MoveModels;
 
   constructor(private readonly race: Race, private readonly few = false, wears: (id: number) => Outfit = gearOf) {
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
     this.bombs = new BombModels(race.bombs.list, !few);
-    this.group.add(this.loose.group, this.bombs.group, this.rage.group);
+    this.moves = new MoveModels(race.moves, few);
+    this.group.add(this.loose.group, this.bombs.group, this.moves.group, this.rage.group);
     this.list = race.racers.map((r) => {
       const model = buildVehicle(r.vehicle.kind, r.colour, wears(r.id));
       const under = new THREE.Mesh(flat, underneath.clone());
@@ -91,6 +94,7 @@ export class Actors {
     this.loose.clear();
     this.bombs.dispose();
     this.rage.dispose();
+    this.moves.dispose();
     free(this.group);
     for (const a of this.list) a.under.material.dispose();
   }
@@ -154,6 +158,7 @@ export class Actors {
       if (bike) {
         this.tip(a, r, dt);
       }
+      if (a.model.bumper) swing(a.model, r.used);
       a.model.wheels.forEach((w, k) => {
         const sim = bike ? [v.wheels[k * 2], v.wheels[k * 2 + 1]] : [v.wheels[k]];
         const drop = sim.reduce((n, x) => n + x.drop, 0) / sim.length;
@@ -179,6 +184,7 @@ export class Actors {
     this.loose.tick(dt * PACE);
     this.bombs.draw();
     this.rage.draw(dt, eye, (id) => this.list[id].model.root.position);
+    this.moves.draw(t);
   }
 
   /** Leans a bike into its bend. The physics keeps it square to the ground, so this is only for the eye. */

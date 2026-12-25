@@ -17,6 +17,8 @@ export class Input {
   throttle = 0;
   /** Somebody has pressed the button for a bomb since the last frame. */
   private lob = false;
+  /** And the one for the special move. */
+  private trick = false;
   onReset: () => void = () => {};
   /** Lets go of everything, for when the controls go away under a thumb. */
   release: () => void = () => {};
@@ -67,6 +69,7 @@ export class Input {
       this.keys.add(e.code);
       if (action === 'reset') this.onReset();
       if (action === 'bomb') this.lob = true;
+      if (action === 'move') this.trick = true;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => {
@@ -116,6 +119,10 @@ export class Input {
       }
       if ((e.target as Element).closest('[data-bomb]')) {
         this.lob = true;
+        return;
+      }
+      if ((e.target as Element).closest('[data-move]')) {
+        this.trick = true;
         return;
       }
       pad.setPointerCapture(e.pointerId);
@@ -203,7 +210,7 @@ export class Input {
   rest(on: boolean): void {
     this.idle = on;
     this.keys.clear();
-    this.lob = false;
+    this.lob = this.trick = false;
     this.release();
     this.pad.spend();
   }
@@ -236,7 +243,8 @@ export class Input {
     if (pad.hits.has(button.reset)) this.onReset();
     // The race takes it back once it has seen it, because some frames have no step of the race in them.
     if (this.lob || pad.hits.has(button.bomb)) out.bomb = true;
-    this.lob = false;
+    if (this.trick || pad.hits.has(button.move)) out.move = true;
+    this.lob = this.trick = false;
     // At high speed it takes longer to turn the wheel, so that a tap on a key is a small correction. Letting go works at once.
     const more = !hand && target * this.steer >= 0 && Math.abs(target) > Math.abs(this.steer);
     this.steer += (target - this.steer) * Math.min(1, dt * 11 * (more ? 1 - 0.55 * rush(pace) : 1));

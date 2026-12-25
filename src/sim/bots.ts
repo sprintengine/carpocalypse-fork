@@ -167,9 +167,10 @@ export class Bots {
     return Math.sign((q.z - p.z) * p.tx - (q.x - p.x) * p.tz) * (p.half - 3.5);
   }
 
-  /** Whether somebody is close behind a bot that has boost to spare for a bomb. They do it to people more often than to each other. */
+  /** Whether somebody is close behind a bot that has boost to spare for a bomb. They do it to people more often than to each other, and the cunning ones do it most. */
   private chased(r: Racer): boolean {
-    if (r.fuel < 0.4 || r.dropped < 20 || !r.bot || r.vehicle.speed < 12) return false;
+    const rest = (28 - 16 * (r.mind?.sly ?? 0.4)) * (this.race.bite === 'easy' ? 2 : 1);
+    if (r.fuel < 0.4 || r.dropped < rest || !r.bot || r.vehicle.speed < 12) return false;
     const { pos, fwd } = r.vehicle;
     return this.race.racers.some((o) => {
       if (o === r || (o.bot && (o.id + r.id) % 4) || !o.vehicle.crewed) return false;
@@ -296,6 +297,10 @@ export class Bots {
     const charge = !!ram?.near && !jump && bend.vmax > speed;
     c.boost = r.fuel > (v.lit ? 0 : prey ? 0.1 : 0.25) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge) && !waits;
     c.bomb = this.chased(r);
+    c.move = this.race.moves.wise(r, (metres) => Math.abs(angle) < 0.2 && join > speed && [0.2, 0.4, 0.6, 0.8, 1].every((t) => {
+      const p = this.aim(r, r.s + metres * t);
+      return p.solid && p.vmax * r.skill > speed;
+    }), prey);
     // They slide through wide bends on purpose, because that earns boost. A bike would fall over, and beside lava it ends badly.
     if (!hot && v.kind !== 'bike' && !v.lit && r.fuel < 0.4 && speed > 17 && bend.vmax < 45 && bend.half > 5 && Math.abs(angle) > 0.07 && Math.abs(angle) < 0.6 && r.offTrack < -2 && !prey) {
       c.handbrake = true;

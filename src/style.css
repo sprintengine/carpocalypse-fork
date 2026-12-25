@@ -36,6 +36,26 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 :is(#bomb, .lob) { opacity: .35; transition: opacity .15s; }
 .armed :is(#bomb, .lob) { opacity: 1; }
 .touch:not([data-pad]) #bomb { display: none; }
+/* The special move. The ring fills until it is ready again. */
+#move { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(44px, 10vh, 88px) + clamp(12px, 2vh, 18px) + clamp(30px, 5.5vh, 48px) + 22px); display: flex; align-items: center; gap: 10px; }
+#move b { padding: 0 .5em; border-radius: 1em; font-size: 16px; font-style: normal; line-height: 1.5; background: rgb(34 12 5 / .75); }
+#move b::before { content: attr(data-key); }
+[data-pad] #move b::before { content: attr(data-button); }
+#move.known b { display: none; }
+#move svg { width: clamp(38px, 7vh, 60px); margin-right: calc(clamp(38px, 7vh, 60px) / -10); }
+.touch:not([data-pad]) #move { display: none; }
+:is(#move, .trick) .wait { fill: rgb(34 12 5 / .6); stroke: #ff9a2e; stroke-width: 4; stroke-dasharray: calc(var(--charge, 0) * 100) 100; transform: rotate(-90deg); transform-origin: 50% 50%; }
+:is(#move, .trick) path { fill: #ff9a2e; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: .4; }
+.primed :is(#move, .trick) .wait { stroke: #ffd21f; fill: rgb(150 50 5 / .8); }
+.primed :is(#move, .trick) path { opacity: 1; }
+#pad .trick { position: absolute; right: calc(max(14px, env(safe-area-inset-right)) + 2 * (clamp(40px, 15vh, 60px) + 14px)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + min(46vh, 190px) + 5px); width: clamp(40px, 15vh, 60px); height: clamp(40px, 15vh, 60px); padding: 0; pointer-events: auto; }
+#pad .trick svg { display: block; width: 100%; overflow: visible; }
+/* Whom a missile would go after, and a warning for whoever has one behind them. */
+#aim { position: absolute; left: 0; top: 0; width: 60px; height: 60px; margin: -30px; opacity: 0; will-change: transform; background: linear-gradient(#ffe23a, #ffe23a) 0 0, linear-gradient(#ffe23a, #ffe23a) 0 0, linear-gradient(#ffe23a, #ffe23a) 100% 0, linear-gradient(#ffe23a, #ffe23a) 100% 0, linear-gradient(#ffe23a, #ffe23a) 0 100%, linear-gradient(#ffe23a, #ffe23a) 0 100%, linear-gradient(#ffe23a, #ffe23a) 100% 100%, linear-gradient(#ffe23a, #ffe23a) 100% 100%; background-size: 18px 5px, 5px 18px; background-repeat: no-repeat; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); }
+#aim.on { opacity: 1; }
+#hunted { display: none; position: absolute; left: 50%; bottom: 19vh; translate: -50%; padding: .08em .6em .12em; font-size: clamp(22px, 5.4vh, 46px); text-transform: uppercase; background: #d81e0a; clip-path: polygon(.36em 0, 100% 0, calc(100% - .36em) 100%, 0 100%); animation: hunted .32s steps(2, jump-none) infinite; }
+.hunted #hunted { display: block; }
+@keyframes hunted { from { background: #d81e0a; } to { background: #5c0d04; } }
 #pad .lob { position: absolute; right: calc(max(14px, env(safe-area-inset-right)) + clamp(40px, 15vh, 60px) + 14px); bottom: calc(max(18px, env(safe-area-inset-bottom)) + min(46vh, 190px) + 5px); width: clamp(40px, 15vh, 60px); height: clamp(40px, 15vh, 60px); padding: 0; }
 #pad .lob svg { display: block; width: 100%; }
 #wow { position: absolute; top: 20%; left: 0; right: 0; text-align: center; font-size: clamp(26px, 6.5vh, 58px); color: #7fd4ff; text-shadow: 0 3px 0 rgb(20 30 60 / .6), 0 0 22px rgb(20 30 60 / .4); opacity: 0; }
@@ -254,6 +274,8 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #about { position: absolute; left: var(--edge); top: 17vh; width: min(30vw, 400px); font-weight: 600; font-size: clamp(16px, 3.4vh, 26px); }
 #about h2 { font-size: min(23vh, 9vw); white-space: nowrap; color: #ffd21f; }
 #about p { margin: .9em 0 1.2em; }
+#about #does { margin-top: -.7em; }
+#does b { font-weight: 800; color: #ff9a2e; }
 .bars { display: grid; grid-template-columns: auto 1fr; gap: .55em .9em; align-items: center; }
 .bars u { height: 7px; background: rgb(255 255 255 / .2); transform: skewX(-20deg); }
 .bars u::before { content: ""; display: block; height: 100%; width: var(--w); background: #ffd21f; transition: width .45s cubic-bezier(.2, .8, .2, 1); }

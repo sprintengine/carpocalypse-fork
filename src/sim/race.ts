@@ -11,6 +11,7 @@ import { addDeckColliders } from './course';
 import { ALL, Damage, wrecked } from './damage';
 import { Feuds, type Fury } from './feuds';
 import type { Contest } from './contest';
+import { CHARGED, Moves, type Move } from './moves';
 import { Flags, PAINT, RULES, startOf, teamOf } from './flags';
 import { Herd } from './herd';
 import { HEALTHY, Infected, OUTBREAK } from './infected';
@@ -45,6 +46,10 @@ export type RaceEvent =
   | { type: 'boost'; id: number }
   /** Somebody has dropped a bomb, and one has gone off. */
   | { type: 'drop' | 'blast'; id: number; at: V3 }
+  /** Somebody used the special move of their vehicle. */
+  | { type: 'move'; id: number; move: Move; at: V3 }
+  /** The move of `by` got somebody. */
+  | { type: 'struck'; id: number; by: number; move: Move; at: V3 }
   /** Somebody drove boldly, and got some boost for it. */
   | { type: 'style'; id: number; way: Way }
   /** A bot has lost its temper, and is after somebody. */
@@ -74,6 +79,8 @@ export interface Moving {
   lost: number;
   /** They have only just dropped a bomb. */
   bomb: boolean;
+  /** How often they have used their special move, from 0 to 15 and round again, and on whom the last time. */
+  move: { uses: number; whom: number[] };
 }
 
 export interface Racer {
@@ -122,6 +129,12 @@ export interface Racer {
   litAt: number;
   /** How long ago they dropped their last bomb. */
   dropped: number;
+  /** How ready their special move is, from 0 to 1, how long ago they last used it, and on whom. */
+  charge: number;
+  used: number;
+  whom: number[];
+  /** How often they have used it, from 0 to 15 and round again. */
+  uses: number;
 }
 
 let ready: Promise<void> | null = null;
@@ -149,6 +162,7 @@ export class Race {
   readonly damage = new Damage(this);
   readonly bombs: Bombs;
   readonly feuds: Feuds;
+  readonly moves: Moves;
   /** The one big thing that happens near the end, on a map that has one. */
   readonly calamity: Calamity | null;
   /** How many of the racers are people. They come first, and bots fill the rest. */
@@ -221,7 +235,7 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, colour: mode === 'flags' ? PAINT[teamOf(id)] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99,
+        wet: false, burn: 0, trouble: 0, wait: 0, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
@@ -233,12 +247,23 @@ export class Race {
     this.pilot = this.flags ? new Raiders(this, this.flags, this.rand) : this.infected && new Herd(this, this.infected, this.rand);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
     this.bombs = new Bombs(this, this.damage, this.style);
+    this.moves = new Moves(RAPIER, this);
     this.calamity = Calamity.of(RAPIER, this, seed);
   }
 
   /** Who did what best in this race, so far. */
   get awards(): Award[] {
     return this.style.awards(this.people, this.late);
+  }
+
+  /** Whether `r` may do harm to `o`. Every game mode answers this in its own way. */
+  foes(r: Racer, o: Racer): boolean {
+    return r !== o && !this.contest?.friends(r, o);
+  }
+
+  /** The special move of somebody got somebody else. */
+  praise(r: Racer): void {
+    this.style.struck(r);
   }
 
   /** How high the lava is here at this moment. Some paths are covered by it now and then. */
@@ -357,6 +382,8 @@ export class Race {
     }
     r.vehicle.lost = m.lost;
     if (m.bomb && r.dropped > TOLD * 2) this.bombs.drop(r);
+    // What happened while somebody else was driving is no news.
+    this.moves.hear(r, m.move, jump || !r.remote);
     Object.assign(r.controls, m.controls);
     // It has moved on since the message was sent.
     const pos = sub(add(m.pos, mul(m.vel, age)), body.translation());
@@ -400,7 +427,7 @@ export class Race {
     const was = v.lit;
     if (r.remote) v.lit = !!r.controls.boost;
     else {
-      v.lit = !!r.controls.boost && r.fuel > (was ? 0 : BURST.least) && v.crewed && !r.burn && r.finishedAt === null && this.time >= 0 && !this.contest?.laden(r)
+      v.lit = !!r.controls.boost && r.fuel > (was ? 0 : BURST.least) && v.crewed && !v.scorched && !r.burn && r.finishedAt === null && this.time >= 0 && !this.contest?.laden(r)
         && v.airTime < 0.2 && v.speed > 0;
       if (v.lit) r.fuel = Math.max(0, r.fuel - DT / v.spec.boost.seconds);
     }
@@ -527,6 +554,7 @@ export class Race {
     this.feuds.step(DT);
     this.style.step(DT);
     this.bombs.step(DT);
+    this.moves.step(DT);
     this.calamity?.step(DT);
     this.contest?.step(DT);
     if (!this.judge || this.contest) {

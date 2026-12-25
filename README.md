@@ -45,6 +45,11 @@ three end up on a podium, beside awards for things like the longest jump.
 A bomb costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
 it, which costs them a wheel or throws them off their bike. Bots drop them too, mostly in front of people.
 
+Every vehicle has a special move of its own, in every game. A ring on the screen fills until it is ready again. The Warhound fires a
+missile that turns after whoever is ahead, and a bracket shows who that is. The Goliath swings up its bumper and throws whoever is right
+in front of it into the air. The jets of the Banshee lift it over other vehicles. The Reaper dashes off and leaves a trail of fire, and
+burning tyres are slow. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
+
 A small disc hangs over every other vehicle, in the colour that it has in the list. The people from your room have a larger one
 with their picture and their name, which you can also see through hills.
 
@@ -110,6 +115,7 @@ beside `npm start`.
 | Handbrake | Space | A | |
 | Your own boost, while held | Shift | RB | The blue pedal above the gas |
 | Drop a bomb | E | LB | The bomb above the wheel |
+| Special move | Q | X | The ring with a picture, beside the bomb |
 | Look behind, while held | C | B | The round button above the wheel |
 | Back to the road | R | Y | ↺ |
 | Settings | Escape | Menu, or Y outside a race | The button beside ♪ |
@@ -138,6 +144,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   `src/render/calamity.ts` draws it.
 - `src/sim/flags.ts` holds the rules of capture the flag: flags, health, scores and the end of a match. A map that has an `arena`
   is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
+- `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper.
 - `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
 - `src/net/faces.ts` names the pictures that people can pick, and `src/faces.ts` draws them.
 - `src/render/discs.ts` draws the discs and the names over the vehicles.

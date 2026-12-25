@@ -54,11 +54,16 @@ export interface Controls {
   handbrake: boolean;
   /** They want to use the boost that they have earned. */
   boost?: boolean;
+  /** They want to use the special move of their vehicle. The race takes this back, too. */
+  move?: boolean;
   /** They want to drop a bomb. The race takes this back as soon as it has seen it. */
   bomb?: boolean;
 }
 
 export const GRAVITY = 12;
+/** How hard the jets of a bike push it up, in m/s², and what scorched tyres are left with: the top speed and the grip, compared with normal. */
+const JET = 8;
+const SCORCHED = { top: 0.74, grip: 0.8 };
 /** Collision groups: the world, the vehicles, and the thrown riders. Riders pass through vehicles. */
 export const G_WORLD = (0x0001 << 16) | 0xffff;
 export const G_VEHICLE = (0x0002 << 16) | 0x0013;
@@ -194,6 +199,10 @@ export class Vehicle {
   nitro = 0;
   /** The top speed that the last strip allows, compared with normal. */
   nitroTop = 1;
+  /** Seconds that the jets of a bike still push. */
+  jet = 0;
+  /** Seconds that the tyres are still scorched from driving through fire. */
+  scorched = 0;
   /** The boost that the driver earned is on. */
   lit = false;
   up = v3(0, 1, 0);
@@ -290,7 +299,7 @@ export class Vehicle {
     this.expected = this.body.linvel();
     this.steerAngle = 0;
     this.airTime = 0;
-    this.nitro = 0;
+    this.nitro = this.jet = this.scorched = 0;
     [this.slid, this.headed] = [0, null];
     this.lit = false;
     this.impact = 0;
@@ -337,7 +346,7 @@ export class Vehicle {
     const hold = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
     const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);
     const wide = 1 - WIDE.gas * (bike ? BIKE.wide : 1) * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
-    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold * (ctl.handbrake ? 1 : wide);
+    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold * (this.scorched ? SCORCHED.grip : 1) * (ctl.handbrake ? 1 : wide);
 
     const perWheel = s.mass / 4;
     const k = perWheel * 105;
@@ -345,6 +354,12 @@ export class Vehicle {
     const lame = this.crewed && !!this.lost;
     const sag = GRAVITY / 105;
     this.nitro = Math.max(0, this.nitro - dt);
+    // The river puts out any fire.
+    this.scorched = this.inWater ? 0 : Math.max(0, this.scorched - dt);
+    if (this.jet) {
+      this.jet = Math.max(0, this.jet - dt);
+      body.applyImpulse(v3(0, s.mass * JET * dt, 0), true);
+    }
     // The two kinds do not add up, so nobody flies further than the strips allow.
     const own = this.lit ? s.boost.top : 0;
     const fast = Math.max(own, this.nitro > 0 ? this.nitroTop : 0);
@@ -400,7 +415,7 @@ export class Vehicle {
       let mu = s.grip * gripMul * (gone ? LAME.grip : 1);
       if (!w.front) mu *= ctl.handbrake ? s.tail * 0.65 : bike ? 1 - (1 - BIKE.tail) * Math.abs(ctl.steer) : loose * kicked;
       const limit = mu * Math.max(load, perWheel * 4) * dt;
-      const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1);
+      const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1) * (this.scorched ? SCORCHED.top : 1);
       let drive = 0;
       const share = 2 * (w.front ? front : 1 - front);
       if (ctl.throttle > 0 && !gone) {

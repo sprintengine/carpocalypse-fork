@@ -42,6 +42,11 @@ export abstract class Contest {
     return this.out(r);
   }
 
+  /** Nothing can harm them at the moment. */
+  safe(_: Racer): boolean {
+    return false;
+  }
+
   /** They carry something that is too heavy for a boost. */
   laden(_: Racer): boolean {
     return false;
