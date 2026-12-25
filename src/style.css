@@ -301,12 +301,19 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
   h1 { top: 12vh; width: calc(100vw - var(--edge) * 2 + 2vw); }
   #home nav { flex-wrap: wrap; right: var(--edge); }
   #garage { background: linear-gradient(rgb(34 12 5 / .8), transparent 50%, transparent 62%, rgb(34 12 5 / .75)); }
-  #about { top: 11vh; width: auto; right: var(--edge); }
+  #about { top: calc(max(3.5vh, 14px) + 134px); width: auto; right: var(--edge); }
   #about h2 { font-size: 18vw; }
   #picks { bottom: calc(var(--low) + 90px); flex-wrap: wrap; }
-  #fit { top: 11vh; }
+  #fit { top: calc(max(3.5vh, 14px) + 134px); }
+  #modes button { font-size: min(6.4vw, 30px); }
+  [data-screen="garage"] #maps button { width: min-content; font-size: min(4.7vw, 22px); }
   #code { top: 9vh; }
   #room .note { top: calc(9vh + 14vw); }
   #others { top: calc(9vh + 20vw); }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  #about { font-size: 18px; }
+  #about p { margin: .6em 0; }
+  .bars { gap: .3em .9em; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
