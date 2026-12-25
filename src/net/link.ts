@@ -47,6 +47,8 @@ export class Link {
   /** `late` are the people who have taken over a bot since the start. */
   onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], faces: string[]) => void = () => {};
   onAwards: (awards: Award[]) => void = () => {};
+  /** A bot has lost its temper with somebody. */
+  onRage: (id: number, at: number) => void = () => {};
   /** Somebody has taken over a bot. */
   onLate: (id: number, name: string, face: string) => void = () => {};
   /** The open matches that the party could go to, and how many people are online. */
@@ -197,6 +199,8 @@ export class Link {
       this.onSorry(m.why);
     } else if (m.t === 'awards') {
       this.onAwards(m.awards);
+    } else if (m.t === 'rage') {
+      this.onRage(m.id, m.at);
     } else if (m.t === 'end') {
       this.free();
       this.onEnd();

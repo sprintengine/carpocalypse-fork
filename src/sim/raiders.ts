@@ -12,8 +12,10 @@ interface Mind extends Base {
   role: Role;
 }
 
-/** A guard goes for whoever comes this close to the flag. Everybody goes for a foe who is this close in front of them. */
-const NEAR = { guard: 66, foe: 30 };
+/** A guard goes for whoever comes this close to the flag. Everybody goes for a foe who is this close in front of them, and a hot temper for one who is up to `hot` metres further away. Somebody they are furious with counts from further still. */
+const NEAR = { guard: 66, foe: 20, hot: 22, fury: 90 };
+/** Whoever attacks and is hotter than this rams everybody on the way. The others leave most of them alone. */
+const HOT = 0.7;
 /**
  * Where the others drive while one of their team has the flag, by role: metres ahead of the carrier and to the side. Nobody
  * is right in front of them or right behind them.
@@ -131,6 +133,9 @@ export class Raiders extends Pilot<Mind> {
   protected hunt(r: Racer): Racer | null {
     const { race, flags } = this;
     const v = r.vehicle;
+    const easy = race.bite === 'easy';
+    const temper = r.mind?.temper ?? 0.4;
+    const reach = NEAR.foe + (easy ? 0 : NEAR.hot * temper);
     const own = flags.flags[teamOf(r.id)];
     const friend = this.carrier(r)?.vehicle.pos;
     if (flags.carried(r) || v.speed < 6) return null;
@@ -143,10 +148,11 @@ export class Raiders extends Pilot<Mind> {
       const side = Math.abs(dx * -v.fwd.z + dz * v.fwd.x);
       // Whoever has their flag, or gets close to their carrier.
       const thief = own.by === o.id || (!!friend && Math.hypot(q.x - friend.x, q.z - friend.z) < THREAT);
-      if (ahead < 0 || Math.hypot(ahead, side) > NEAR.foe * (thief ? 1.7 : 1) || side > (thief ? 4 + ahead : 2 + ahead * 0.4) || Math.abs(q.y - v.pos.y) > 4) continue;
+      const foul = r.fury?.at === o.id;
+      if (ahead < 0 || Math.hypot(ahead, side) > (foul ? NEAR.fury : reach * (thief ? 1.7 : 1)) || side > (foul || thief ? 4 + ahead : 2 + ahead * 0.4) || Math.abs(q.y - v.pos.y) > 4) continue;
       // Whoever is on the way to a flag does not turn round for everybody.
-      if (!thief && this.minds[r.id].role === 'attack' && (r.id + o.id) % 3) continue;
-      const far = ahead + side - (own.by === o.id ? 100 : thief ? 50 : 0);
+      if (!thief && !foul && (easy || temper < HOT) && this.minds[r.id].role === 'attack' && (r.id + o.id) % 3) continue;
+      const far = ahead + side - (own.by === o.id ? 100 : foul ? 80 : thief ? 50 : 0);
       if (far < least && flags.nav.clear(v.pos.x, v.pos.z, q.x, q.z, 3)) [best, least] = [o, far];
     }
     return best;

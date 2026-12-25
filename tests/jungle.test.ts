@@ -107,7 +107,8 @@ test.each(BACK.map((root, i) => [i, root] as const))('root %i behind the great t
 });
 
 test('twenty bots finish three laps, and each shortcut is worth one or two seconds', () => {
-  const race = new Race(track, [], 1);
+  // In carnage they push each other off all the time, which says nothing about the roads.
+  const race = new Race(track, [], 1, undefined, undefined, 'easy');
   const at = race.racers.map(() => ({ name: '', since: 0 }));
   const times: Record<string, number[]> = {};
   let resets = 0;

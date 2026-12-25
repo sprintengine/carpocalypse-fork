@@ -37,6 +37,8 @@ const LINES = { near: 6, lost: 18, last: 22, round: 16 };
 const THINK = 4;
 /** How hard they brake and turn, in m/s². */
 const HARD = { brake: 9, turn: 9.5 };
+/** Whoever is this cunning pushes people into the lava on purpose. */
+const SLY = 0.35;
 /** How much of that is left on ice. */
 const SLICK = 0.45;
 
@@ -93,7 +95,8 @@ export abstract class Pilot<M extends Mind = Mind> {
       const w = mind.prey.vehicle;
       const lead = Math.min(0.8, this.far(r, w.pos) / Math.max(12, speed));
       const vel = w.body.linvel();
-      const [x, z] = [w.pos.x + vel.x * lead, w.pos.z + vel.z * lead];
+      const [sx, sz] = this.push(r, mind.prey);
+      const [x, z] = [w.pos.x + vel.x * lead + sx, w.pos.z + vel.z * lead + sz];
       // They must be able to stop behind them, too.
       const [fx, fz] = [(x - pos.x) * 1.2, (z - pos.z) * 1.2];
       if (nav.clear(pos.x, pos.z, pos.x + fx, pos.z + fz, 4)) return void Object.assign(mind, { x, z });
@@ -183,6 +186,25 @@ export abstract class Pilot<M extends Mind = Mind> {
     const look = along + 9 + Math.max(0, speed) * 0.5;
     Object.assign(mind, { x: q.x + dx * look, z: q.z + dz * look, most: 60, jump: left < 28 });
     return 'goes';
+  }
+
+  /**
+   * Where to hit somebody, as a step to the side of their middle. When there is lava beside them, that is the side away from
+   * it, so that they are pushed in. Only a cunning bot thinks of that.
+   */
+  protected push(r: Racer, prey: Racer): [x: number, z: number] {
+    if (this.race.bite === 'easy' || (r.mind?.sly ?? 0) < SLY) return [0, 0];
+    const { nav } = this.contest;
+    const [{ pos }, w] = [r.vehicle, prey.vehicle];
+    const [dx, dz] = [w.pos.x - pos.x, w.pos.z - pos.z];
+    const far = Math.hypot(dx, dz) || 1;
+    // To the right of the line between the two.
+    const [ox, oz] = [-dz / far, dx / far];
+    const hot = (k: number): boolean => [5, 9, 13].some((d) => ['lava', 'gap'].includes(nav.kindAt(w.pos.x + ox * d * k, w.pos.z + oz * d * k)));
+    const [left, right] = [hot(-1), hot(1)];
+    if (left === right) return [0, 0];
+    const step = (right ? -1 : 1) * w.spec.half.x;
+    return [ox * step, oz * step];
   }
 
   /** How well the ground holds a vehicle, from 0 to 1. */
@@ -282,7 +304,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     const far = Math.hypot(tx, tz);
     c.boost = v.grounded > 1 && r.fuel > (v.lit ? 0 : 0.25) && straight && (mind.jump || (mind.prey ? far > 6 : far > 24 && nav.roomAt(pos.x, pos.z) > 6));
     c.bomb = this.bombs(r);
-    c.move = race.moves.wise(r, (metres) => Math.abs(angle) < 0.2 && nav.clear(pos.x, pos.z, pos.x + v.fwd.x * metres, pos.z + v.fwd.z * metres, 4));
+    c.move = race.moves.wise(r, (metres) => Math.abs(angle) < 0.2 && nav.clear(pos.x, pos.z, pos.x + v.fwd.x * metres, pos.z + v.fwd.z * metres, 4), mind.prey);
     if (!v.grounded) Object.assign(c, { throttle: 0.5, brake: 0, steer: 0, boost: false });
     this.free(r, mind, angle);
   }

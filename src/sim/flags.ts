@@ -1,4 +1,5 @@
 import type { Arena } from './arena';
+import { TOP } from './cast';
 import { Contest } from './contest';
 import { ARMOUR } from './damage';
 import { clamp } from './noise';
@@ -165,6 +166,7 @@ export class Flags extends Contest {
     for (const f of this.flags) if (f.by !== null) f.pos = race.racers[f.by].vehicle.pos;
     for (const r of race.racers) {
       const v = r.vehicle;
+      v.boost = r.bot ? TOP[race.bite] : 1;
       // Everybody sees who is weak. A bike cannot drive without a wheel, so it only smokes. It is always a front wheel, because
       // the back ones have most of the power, and a truck without one of them cannot get up the hill to its own fort.
       if (!r.remote && v.crewed && v.kind !== 'bike') v.lost = this.lives[r.id].health <= RULES.weak ? 1 << (Math.floor(r.id / 2) % 2) : 0;

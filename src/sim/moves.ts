@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { clamp } from './noise';
+import { clamp, lerp } from './noise';
 import type { Race, Racer } from './race';
 import { WATER_Y } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, type V3 } from './vec';
@@ -38,8 +38,10 @@ export const FIRE = { seconds: 1.3, top: 1.2, gap: 2.4, burns: 5, wide: 1.5, sco
  * how fast, in m/s, and `roll` how fast they turn over, in radians a second.
  */
 export const FLIP = { seconds: 0.15, far: 5, wide: 0.9, tall: 2.4, up: 10.5, on: 3, roll: 2.4, power: 0.3 };
-/** A bot leaves people alone who were hit less than so many seconds ago, so that nobody is hit by one after the other. */
-const MERCY = 14;
+/** A bot leaves people alone who were hit less than so many seconds ago, so that nobody is hit by one after the other. A cunning one waits for less time, and a furious one for hardly any. */
+const MERCY = { plain: 22, sly: 13, fury: 4 };
+/** Bikes that are this cunning jump over bombs and fire. */
+const CUNNING = 0.4;
 
 export interface Missile { id: number; owner: number; pos: V3; vel: V3; age: number; /** Whom it is after, or null when it only flies ahead. */ at: number | null }
 export interface Flame { id: number; owner: number; pos: V3; age: number }
@@ -288,6 +290,8 @@ export class Moves {
     this.race.events.push({ type: 'struck', id: o.id, by: r.id, move: moveOf(r), at: o.vehicle.pos });
     if (pays) this.race.praise(r);
     if (power) this.race.contest?.bombed(o, power, r);
+    // A missile makes them angry with its blast.
+    if (moveOf(r) !== 'missile') this.race.feuds.wrong(o, r, moveOf(r) === 'flip' ? 0.8 : 0.4);
   }
 
   /** Whether a missile is after somebody. */
@@ -297,29 +301,43 @@ export class Moves {
 
   /**
    * Whether this is a good moment for a bot to use its move. `clear` says whether the way ahead is straight and free for so
-   * many metres. The bot then only has to set `controls.move`.
+   * many metres, and `prey` is whoever the bot is after. The bot then only has to set `controls.move`.
    */
-  wise(r: Racer, clear: (metres: number) => boolean): boolean {
+  wise(r: Racer, clear: (metres: number, landing?: boolean) => boolean, prey?: Racer | null): boolean {
     if (!this.ready(r)) return false;
     // They look a few times a second, and not all in the same step.
-    const { time, racers, world } = this.race;
+    const { time, racers, world, bite } = this.race;
     if ((Math.round(time / world.timestep) + r.id) % 10) return false;
+    // In an easy game they forget about it most of the time.
+    if (bite === 'easy' && (Math.floor(time / 5) + r.id) % 3) return false;
     const { pos, fwd, speed, kind, grounded } = r.vehicle;
-    const fair = (o: Racer): boolean => time - (this.struckAt[o.id] ?? -99) > MERCY && !this.chased(o);
+    const mercy = r.fury ? MERCY.fury : lerp(MERCY.plain, MERCY.sly, r.mind?.sly ?? 0.4) * (bite === 'easy' ? 1.5 : 1);
+    const fair = (o: Racer): boolean => time - (this.struckAt[o.id] ?? -99) > mercy && !this.chased(o);
     if (kind === 'jeep') {
       const o = this.target(r);
-      return !!o && fair(o) && len(sub(o.vehicle.pos, pos)) > 12;
+      // Whoever is furious keeps it for the one who made them so.
+      return !!o && fair(o) && (!r.fury || o === prey) && len(sub(o.vehicle.pos, pos)) > 12;
     }
-    if (kind === 'truck') return this.prey(r).some(fair);
+    if (kind === 'truck') return this.prey(r).some((o) => fair(o) && (!r.fury || o === prey));
     if (!grounded || speed < 14) return false;
-    const near = (from: number, to: number, side: number): boolean => racers.some((o) => {
-      if (!this.open(r, o)) return false;
+    const near = (from: number, to: number, side: number, whom: (o: Racer) => boolean = () => true): boolean => racers.some((o) => {
+      if (!whom(o) || !this.open(r, o)) return false;
       const way = sub(o.vehicle.pos, pos);
       const ahead = way.x * fwd.x + way.z * fwd.z;
       return ahead > from && ahead < to && Math.abs(way.x * -fwd.z + way.z * fwd.x) < side && Math.abs(way.y) < 4;
     });
-    // A hop is worth more than a missile in the back, even just before a bend.
-    if (kind === 'bike') return this.missiles.some((m) => m.at === r.id && len(sub(m.pos, pos)) < 30) ? clear(speed) : near(4, 16, 3) && clear(speed * 2.4);
-    return near(-28, -5, 4) && clear(speed * 2.8);
+    if (kind === 'bike') {
+      // A cunning one also jumps over what others have left on the road.
+      const trap = (r.mind?.sly ?? 0) > CUNNING && [...this.race.bombs.list, ...this.flames.filter((f) => f.owner !== r.id)].some((b) => {
+        const way = sub(b.pos, pos);
+        const ahead = way.x * fwd.x + way.z * fwd.z;
+        return ahead > speed * 0.2 && ahead < speed * 0.6 && Math.abs(way.x * -fwd.z + way.z * fwd.x) < 1.6 && Math.abs(way.y) < 3;
+      });
+      // A hop is worth more than a missile in the back, even just before a bend.
+      if (this.missiles.some((m) => m.at === r.id && len(sub(m.pos, pos)) < 30)) return clear((speed + HOP.forward) * 1.7, true);
+      return (trap || near(4, 16, 3)) && clear(speed * 2.4, true);
+    }
+    // The dash is also a way to hit somebody harder.
+    return (near(-28, -5, 4) || near(5, 22, 2, (o) => o === prey)) && clear(speed * 2.8);
   }
 }

@@ -211,7 +211,8 @@ test('the small slips of an ordinary bend earn nothing', () => {
 
 test('a bot goes for a person who is just ahead, and uses its boost to get there', () => {
   const race = new Race(track, ['jeep'], 1, 3, 2);
-  while (race.time < 0.5) race.step();
+  // Nobody rams in the first seconds.
+  while (race.time < 4.5) race.step();
   race.events = [];
   const [me, bot] = race.racers;
   put(me, flat() + 13, 4, 18);

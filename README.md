@@ -68,6 +68,13 @@ that earned them.
 The front of every vehicle is armoured. Whoever rams with the nose feels less than half of the crash, and whoever is hit on the
 side or from behind feels a third more.
 
+The bots read the road: they cut bends, slow down for a crest that would throw them off (the bikes take it flying), and go easy on ice. The hot ones look for
+somebody to ram, people and other bots alike, and best of all beside a drop, a rock or lava, or on ice. They hit the corner of the tail
+from the other side, so that whoever they hit goes over the edge. In a race bikes only pick on bikes, unless they are angry. The cunning ones use more bombs and special moves.
+Ram a bot or blow it up, and it may want revenge. An angry face pops up above it, and for a while it is faster and only after you,
+even if both of you go over the edge. It waits for you when you are behind, and it is content once you are a wreck. In an easy game bots
+are slower, ram only when it is too good a chance to miss, and never want revenge.
+
 Under the maps you pick how hard the bots play: Easy or Carnage. In a room anybody can change it between two races.
 
 After a race the results stay up for 30 seconds. Then the next race starts by itself, on the next map, for everybody who is
@@ -139,6 +146,8 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/` holds the track, the physics, the bots and the race rules. It has no browser code, so a server can run it too.
 - `src/sim/style.ts` decides what earns boost and how much, and keeps count for the awards. With friends the server hands out the awards.
 - `src/sim/cast.ts` lists the bots: name, vehicle, temper and paint. `src/sim/gear.ts` says what each of them wears.
+- `src/sim/bots.ts` drives the bots in a race. `edges.ts` knows what lies beside each road, `hunt.ts` picks whom they ram and from which side,
+  and `feuds.ts` keeps their grudges.
 - `src/sim/damage.ts` decides what a crash breaks, and how much the armour takes. The wheels that roll away are only for show, and `src/render/wheels.ts` draws them.
 - `src/sim/calamity.ts` holds the one big thing that happens in each race: where it can come down, when it begins and whom it hits.
   Its movement depends only on the time since it began. So with friends the server sends that one time, and everybody sees the same.
