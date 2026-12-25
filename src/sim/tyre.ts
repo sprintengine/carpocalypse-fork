@@ -1,0 +1,97 @@
+import { clamp, lerp } from './noise';
+import type { VehicleKind } from './vehicle';
+
+/**
+ * Rally Pro, for trying out in the test yard. Nothing here decides how far a car slides. Each wheel turns at a speed of its own,
+ * which the engine, the brakes and the ground change, and it pushes against the ground the way that it slips. The weight
+ * moves through the springs. What the car does follows from that, so it can also spin round.
+ */
+export const PRO = {
+  /** How well tyres hold on loose ground, compared with those of the game. */
+  grip: 0.66,
+  /** How far below the middle of the car the ground pushes, from 1 for not at all to 0 for all the way down. The lower, the more it leans and dives. */
+  raise: 0.2,
+  /** How much less a tyre holds for its load when it carries twice its share. */
+  heavy: 0.12,
+  /** How far the front wheels turn when it stands and when it goes `fast`, in radians, and how quickly. */
+  lock: [0.62, 0.36],
+  fast: 28,
+  hand: 4.5,
+  /** How quickly a key becomes a foot on the gas and on the brake, in shares a second. */
+  foot: [7, 7],
+  /** The help for keys and thumbs: how much of a slide the front wheels follow by themselves, and how much a spin is held back, in shares a second. */
+  help: 0.4,
+  calm: 0.3,
+  /** The physics engine slows all turning a little. This gives it back, in shares a second. */
+  free: 1,
+  /** What the brakes and the engine without gas can do, in m/s², and how much of the braking the front does. */
+  brake: 10.5,
+  engine: 3.5,
+  /** How much of the gas is lost with a foot on the brake as well, so that the brakes always win. */
+  both: 0.65,
+  front: 0.56,
+  /** How heavy a wheel and what turns with it is, compared with the weight that it carries. */
+  wheel: 0.14,
+  /** How firmly the two wheels of an axle, and the two axles, are held to the same speed, in shares a second. */
+  axle: 7,
+  middle: 5,
+};
+
+/** For each car: how much of the power goes to the front, and how well the back holds compared with the front. */
+export const DRIVEN: Record<Exclude<VehicleKind, 'bike'>, { front: number; rear: number }> = {
+  jeep: { front: 0.36, rear: 0.92 },
+  buggy: { front: 0, rear: 1.05 },
+  truck: { front: 0.42, rear: 0.93 },
+};
+
+/** A tyre holds best when it slips by `peak`, compared with how fast it goes. Far beyond that it keeps `keep` of its hold. */
+export interface Slip { peak: number; keep: number }
+/** The more slippery the ground, the sooner and the more suddenly a tyre lets go. Mud piles up against it. */
+export function slipOn(grip: number, mud: number, given?: Slip): Slip {
+  if (given) return given;
+  const slick = clamp((1 - grip) / 0.6, 0, 1);
+  return { peak: lerp(lerp(0.25, 0.13, slick), 0.34, mud), keep: lerp(lerp(0.88, 0.74, slick), 0.95, mud) };
+}
+
+/** How much of its hold a tyre gives when it slips by this much. */
+export function held(slip: number, { peak, keep }: Slip): number {
+  const a = slip / peak;
+  return a < 1 ? Math.sin((a * Math.PI) / 2) : keep + (1 - keep) * Math.exp((1 - a) / 1.5);
+}
+
+/** A wheel in one step. `along` and `across` are how fast it moves over the ground, and `most` is the hardest that it can push. It is 0 in the air. */
+export interface Turning { front: boolean; along: number; across: number; most: number; /** How fast its rim goes, in m/s. */ rim: number }
+/** What acts on the wheels, in newtons for all of them together. `mass` is what one wheel carries. */
+export interface Acting { mass: number; drive: (rim: number) => number; brake: number; handbrake: boolean; front: number }
+
+const PARTS = 8;
+/** Turns the wheels for a step, and says how hard each of them pushes the car along and across itself. */
+export function roll(dt: number, wheels: Turning[], on: Acting, slip: Slip): [along: number, across: number][] {
+  const out = wheels.map((): [number, number] => [0, 0]);
+  const h = dt / PARTS;
+  const heavy = on.mass * PRO.wheel;
+  const mean = (front: boolean): number => wheels.reduce((n, w) => n + (w.front === front ? w.rim / 2 : 0), 0);
+  for (let part = 0; part < PARTS; part++) {
+    const [fore, aft] = [mean(true), mean(false)];
+    const drive = on.drive(fore * on.front + aft * (1 - on.front));
+    // The handbrake takes the back off the engine, as in a rally car.
+    const tie = on.front && !on.handbrake ? ((fore - aft) / 2) * PRO.middle * on.mass : 0;
+    wheels.forEach((w, i) => {
+      const own = w.front ? fore : aft;
+      let turn = (own - w.rim) * PRO.axle * on.mass + (w.front ? -tie : tie);
+      if (w.front || !on.handbrake) turn += (drive * (w.front ? on.front : 1 - on.front)) / 2;
+      if (w.most) {
+        const [x, y] = [w.rim - w.along, -w.across];
+        const s = Math.hypot(x, y);
+        const f = s > 1e-6 ? (w.most * held(s / Math.max(4, Math.abs(w.along), Math.abs(w.rim)), slip)) / s : 0;
+        out[i][0] += (f * x) / PARTS;
+        out[i][1] += (f * y) / PARTS;
+        turn -= f * x;
+      }
+      const rim = w.rim + (turn / heavy) * h;
+      const stop = (((on.brake * (w.front ? PRO.front : 1 - PRO.front)) / 2 + (on.handbrake && !w.front ? on.mass * 40 : 0)) / heavy) * h;
+      w.rim = Math.sign(rim) * Math.max(0, Math.abs(rim) - stop);
+    });
+  }
+  return out;
+}

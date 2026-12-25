@@ -73,6 +73,8 @@ export interface Ground {
   /** Waves across the whole road: how high they are, and how many metres lie between two of them. Use at least 8. */
   bumps?: { rise: number; every: number };
   sound?: Surface;
+  /** How a tyre lets go on it, for Rally Pro in the test yard. See `Slip` in `tyre.ts`. It follows from the grip when it is left out. */
+  slip?: { peak: number; keep: number };
   /** Its plain colour, and the colour of the dust that the tyres kick up. */
   colour: string;
   dust?: string;

@@ -16,8 +16,8 @@ import { KINDS, PACE, type VehicleKind } from './sim/vehicle';
 
 const VEHICLES: Record<VehicleKind, string> = { jeep: 'Jeep', bike: 'Bike', buggy: 'Buggy', truck: 'Truck' };
 const FOES: Record<Mood, string> = { attacks: 'Attacker', chases: 'Chaser', flees: 'Runner', parked: 'Parked car' };
-const STEERING: Record<'now' | FeelName, string> = { now: 'Now', drift: 'Drift', rally: 'Rally', look: 'Look' };
-const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB'];
+const STEERING: Record<'now' | 'pro' | FeelName, string> = { now: 'Now', drift: 'Drift', rally: 'Rally', look: 'Look', pro: 'Rally Pro' };
+const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN'];
 /** How it steers. Like the lines, it outlasts a change of vehicle. */
 let steering: keyof typeof STEERING = 'now';
 /** It is there while looking steers. It stays for the next vehicle, so that the mouse does too. */
@@ -35,6 +35,8 @@ export class YardHud extends ArenaHud {
   private readonly says = document.createElement('p');
   /** The last jump. It stays until the next one. */
   private readonly flew = document.createElement('p');
+  /** The handbrake of a phone, which only the yard has. */
+  private readonly hand = document.createElement('div');
   private readonly keys = new Map<string, HTMLButtonElement>();
 
   constructor(race: Race, private readonly actors: Actors, private readonly scene: THREE.Scene, swap: (kind: VehicleKind) => void, private readonly chase: Chase) {
@@ -51,6 +53,10 @@ export class YardHud extends ArenaHud {
       ['Lines', (b) => b.setAttribute('aria-pressed', String((lines = !lines))), lines],
     ]);
     this.bar.append(this.says, this.flew);
+    this.hand.className = 'pedal hand';
+    this.hand.dataset.pedal = 'hand';
+    this.hand.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 38h28M16 38 34 12" /><circle cx="34" cy="12" r="4" /></svg>';
+    document.querySelector('#pad .gas')!.after(this.hand);
     document.body.append(this.bar);
     addEventListener('keydown', this.press);
   }
@@ -93,7 +99,10 @@ export class YardHud extends ArenaHud {
     buttons[0].classList.add('apart');
     const choose = (): void => {
       buttons.forEach((b, i) => (b.ariaPressed = String(names[i] === steering)));
-      this.game.me.vehicle.feel = steering === 'now' ? null : FEELS[steering];
+      const { vehicle } = this.game.me;
+      // A bike stays up because its rider leans, which these tyres know nothing about, so it gets the other rally steering.
+      vehicle.pro = steering === 'pro' && vehicle.kind !== 'bike';
+      vehicle.feel = steering === 'now' || vehicle.pro ? null : FEELS[steering === 'pro' ? 'rally' : steering];
       if (steering === 'look') aim ??= new Aim(this.chase);
       else {
         aim?.dispose();
@@ -126,6 +135,7 @@ export class YardHud extends ArenaHud {
     this.scene.remove(this.guides.group);
     this.guides.dispose();
     this.bar.remove();
+    this.hand.remove();
   }
 
   get result(): string {

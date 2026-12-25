@@ -2,6 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { BOOST } from './boosts';
 import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
+import { DRIVEN, PRO, roll, slipOn, type Turning } from './tyre';
 import { WATER_Y, type Track } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, yawQ, type Q4, type V3 } from './vec';
 
@@ -225,6 +226,22 @@ export class Vehicle {
   askew = 0;
   /** Another way to steer. Only the test yard sets it. */
   feel: Feel | null = null;
+  /** Rally Pro: the tyres alone decide. It is only for cars, and only the test yard sets it. */
+  get pro(): boolean {
+    return this.tyred;
+  }
+  set pro(on: boolean) {
+    // The wheels turn as fast as it goes now, and not as they did when somebody last drove this way.
+    if (on && !this.tyred) this.wind(this.speed);
+    this.tyred = on;
+  }
+  private tyred = false;
+  /** For `pro`: how fast the rim of each wheel goes, in m/s, and how far the feet are on the pedals. */
+  private readonly rims = [0, 0, 0, 0];
+  private gas = 0;
+  private stop = 0;
+  /** The brake becomes the gas of the reverse gear once the car has stood still, until there is gas again. */
+  private reverse = false;
   /** For `feel`: how fast the way that it goes turns, in radians a second, where it went a step ago, and where the wheel was lately. */
   private bending = 0;
   private went: number | null = null;
@@ -309,10 +326,18 @@ export class Vehicle {
     this.nitro = this.jet = this.scorched = 0;
     [this.slid, this.headed] = [0, null];
     [this.bending, this.went, this.lately] = [0, null, 0];
+    this.wind(speed);
     this.lit = false;
     this.impact = 0;
     this.crewed = true;
     this.lost = 0;
+  }
+
+  /** For `pro`: sets all wheels turning at this speed, with no foot on a pedal. */
+  private wind(speed: number): void {
+    this.rims.fill(speed);
+    this.gas = this.stop = 0;
+    this.reverse = false;
   }
 
   /** Runs before the physics step and turns the controls into forces. */
@@ -345,7 +370,14 @@ export class Vehicle {
     const maxSteer = Math.min(most, (s.steer * (1 + (TIGHT.lock - 1) * slowly(pace) * (1 - ctl.brake))) / (1 + (pace / 17) ** 1.6)) * (this.crewed && this.lost ? LAME.steer : 1);
     this.asked = ctl.steer;
     const target = -ctl.steer * maxSteer;
-    this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
+    const { pro } = this;
+    if (pro) {
+      const slide = this.speed > 3 ? -Math.atan2(dot(vel, left), this.speed) * clamp((pace - 4) / 4, 0, 1) : 0;
+      const lock = lerp(PRO.lock[0], PRO.lock[1], clamp(pace / PRO.fast, 0, 1)) * (this.lost ? LAME.steer : 1);
+      this.steerAngle += clamp(clamp(-ctl.steer * lock - slide * PRO.help, -0.7, 0.7) - this.steerAngle, -PRO.hand * dt, PRO.hand * dt);
+      this.gas += clamp(ctl.throttle - this.gas, -PRO.foot[0] * dt, PRO.foot[0] * dt);
+      this.stop += clamp(ctl.brake - this.stop, -PRO.foot[1] * dt, PRO.foot[1] * dt);
+    } else this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
     const depth = WATER_Y - floor;
     this.inWater = !this.track.map.lava && depth > 0.15 && this.track.heightAt(pos.x, pos.z) < WATER_Y;
@@ -357,7 +389,7 @@ export class Vehicle {
     const hold = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
     const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);
     const wide = 1 - WIDE.gas * (feel ? feel.wide : bike ? BIKE.wide : 1) * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
-    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (ctl.handbrake ? 1 : wide);
+    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
 
     const perWheel = s.mass / 4;
     const k = perWheel * 105;
@@ -384,6 +416,9 @@ export class Vehicle {
     this.grounded = 0;
     this.sliding = 0;
     let normal = v3();
+    /** The wheels of Rally Pro, and what is needed to push where they touch the ground. */
+    const turning: Turning[] = this.wheels.map((w, i) => ({ front: w.front, along: 0, across: 0, most: 0, rim: this.rims[i] }));
+    const touching: { i: number; f: V3; side: V3; at: V3; drag: number }[] = [];
 
     for (const [i, w] of this.wheels.entries()) {
       const gone = !!(this.lost & (1 << i));
@@ -400,7 +435,7 @@ export class Vehicle {
       w.ground = false;
       if (!hit || dot(hit.normal, up) < 0.2) {
         w.drop += (s.travel - w.drop) * Math.min(1, dt * 10);
-        w.spin += (this.speed / s.wheelR) * dt;
+        w.spin += ((pro ? this.rims[i] : this.speed) / s.wheelR) * dt;
         continue;
       }
       const dist = hit.timeOfImpact;
@@ -421,7 +456,15 @@ export class Vehicle {
       const side = cross(n, f);
       const vf = dot(pv, f);
       const vs = dot(pv, side);
-      w.spin += (vf / s.wheelR) * dt;
+      w.spin += ((pro ? this.rims[i] : vf) / s.wheelR) * dt;
+      if (pro) {
+        const share = load / (perWheel * GRAVITY);
+        const most = s.grip * PRO.grip * gripMul * (gone ? LAME.grip : 1) * (w.front ? 1 : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
+        Object.assign(turning[i], { along: vf, across: vs, most });
+        touching.push({ i, f, side, at: add(contact, mul(up, -dot(arm, up) * PRO.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7) * perWheel });
+        this.sliding = Math.max(this.sliding, clamp((Math.hypot(vs, this.rims[i] - vf) - 2) / 7, 0, 1));
+        continue;
+      }
 
       let mu = s.grip * gripMul * (gone ? LAME.grip : 1);
       if (!w.front) mu *= ctl.handbrake ? s.tail * 0.65 : feel ? feel.tail : bike ? 1 - (1 - BIKE.tail) * Math.abs(ctl.steer) : loose * kicked;
@@ -449,6 +492,19 @@ export class Vehicle {
       // or a bike that lands in a bend would be flat on its side at once.
       const at = add(contact, mul(up, -dot(arm, up) * (bike ? 1 : 0.9)));
       body.applyImpulseAtPoint(add(mul(f, jf), mul(side, js)), at, true);
+    }
+
+    if (pro) {
+      const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1) * (this.scorched ? SCORCHED.top : 1);
+      // The brake is the reverse gear, too, once the car stands.
+      if (ctl.throttle > 0 || this.speed > 1) this.reverse = false;
+      else if (ctl.brake > 0 && pace < 1) this.reverse = true;
+      const back = this.reverse && ctl.brake > 0;
+      const drive = (rim: number): number => s.mass * ((back ? -this.stop * 7 * Math.max(0, 1 + rim / 9) : this.gas * (1 - PRO.both * this.stop) * s.accel * Math.max(0, 1 - Math.max(0, rim / top) ** 3) - (1 - this.gas) * PRO.engine * clamp(rim / 3, -1, 1))
+        + (fast && !back ? BOOST.push * clamp((s.vmax * fast * (lame ? LAME.top : 1) - rim) / 4, 0, 1) : 0));
+      const pushes = roll(dt, turning, { mass: perWheel, drive, brake: back ? 0 : this.stop * PRO.brake * s.mass, handbrake: ctl.handbrake, front: DRIVEN[this.kind as 'jeep'].front }, slipOn(hold, this.mud, this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip));
+      turning.forEach((w, i) => (this.rims[i] = w.rim));
+      for (const { i, f, side, at, drag } of touching) body.applyImpulseAtPoint(add(mul(f, (pushes[i][0] - drag) * dt), mul(side, pushes[i][1] * dt)), at, true);
     }
 
     this.thump = 0;
@@ -491,7 +547,14 @@ export class Vehicle {
         const err = add(mul(fwd, dot(cross(up, v3(0, 1, 0)), fwd)), mul(v3(fwd.z / flat, 0, -fwd.x / flat), (nose - tilt) * TILT.hold / 3.2));
         body.setAngvel(add(av, mul(sub(mul(err, 3.2), mul(av, 0.9)), dt)), true);
       }
-      if (this.grounded >= 2) {
+      if (pro && this.grounded >= 2) {
+        const now = body.linvel();
+        this.askew = -Math.atan2(dot(now, left), this.speed);
+        // A little help against spinning round, which a big slide overcomes.
+        const turning = dot(body.angvel(), up);
+        const ease = ((this.follow(now, pace, dt) - turning) * PRO.calm + turning * PRO.free) * clamp((pace - 5) / 5, 0, 1);
+        body.setAngvel(add(body.angvel(), mul(up, (ease + this.pull()) * dt)), true);
+      } else if (this.grounded >= 2) {
         // A gentle push towards the turn that the driver asked for.
         const wanted = (feel ? this.felt(feel, ctl, pace, hold, long, dt) : this.turn(ctl.handbrake, ctl.throttle, s.grip * gripMul * GRAVITY, pace)) + this.pull();
         const yawRate = dot(body.angvel(), up);
@@ -600,13 +663,19 @@ export class Vehicle {
     return nose - askew * DRIFT.back * straight;
   }
 
-  /** The same for another way to steer. */
-  private felt(feel: Feel, c: Controls, pace: number, hold: number, long: number, dt: number): number {
-    const { x, z } = this.body.linvel();
+  /** How fast the way that it goes turns, in radians a second, without the jitter. */
+  private follow({ x, z }: V3, pace: number, dt: number): number {
     const way = Math.atan2(x, z);
     const turned = this.went === null || pace < 3 ? 0 : Math.atan2(Math.sin(way - this.went), Math.cos(way - this.went)) / dt;
     this.went = way;
-    this.bending += (clamp(turned, -3, 3) - this.bending) * Math.min(1, dt * 10);
+    return (this.bending += (clamp(turned, -3, 3) - this.bending) * Math.min(1, dt * 10));
+  }
+
+  /** The same for another way to steer. */
+  private felt(feel: Feel, c: Controls, pace: number, hold: number, long: number, dt: number): number {
+    const vel = this.body.linvel();
+    const { x, z } = vel;
+    this.follow(vel, pace, dt);
     const flick = clamp(-c.steer * Math.sign(this.lately) * Math.abs(this.lately) * 2, 0, 1);
     this.lately += (c.steer - this.lately) * Math.min(1, dt * 2.5);
     const left = rotate(this.body.rotation(), v3(1, 0, 0));
