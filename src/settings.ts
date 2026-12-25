@@ -1,7 +1,9 @@
 import type { Sound } from './audio';
 import { ACTIONS, bind, buttonName, isKey, keyNames, USUAL, type Action, type Bindings } from './bindings';
 import type { Input } from './input';
-import { choose, chosen, LEVELS, type Level } from './render/level';
+import { Graphics } from './graphics';
+import type { Rate } from './rate';
+import { changes, choose, chosen, LEVELS, reloads, unchange, type Level, type Look } from './render/level';
 import { keepVolume, type Part } from './volume';
 
 const TEXT: Record<Level | 'auto', [name: string, about: string]> = {
@@ -10,6 +12,7 @@ const TEXT: Record<Level | 'auto', [name: string, about: string]> = {
   medium: ['Medium', 'For laptops, tablets and phones'],
   high: ['High', 'For desktop computers'],
   ultra: ['Ultra', 'For fast graphics cards'],
+  extreme: ['Extreme', 'For the fastest graphics cards'],
 };
 const DOES: Record<Action, string> = {
   go: 'Go', brake: 'Brake', left: 'Left', right: 'Right', handbrake: 'Handbrake', boost: 'Boost', bomb: 'Drop a bomb', move: 'Special move', behind: 'Look behind', reset: 'Back to the road',
@@ -27,9 +30,12 @@ export class Settings {
   /** Whether the graphics that somebody picked during a race still have to come. */
   late = false;
 
-  /** `auto` is what the game picks by itself. */
-  constructor(auto: Level, private readonly input: Input, private readonly sound: Sound) {
-    this.graphics(auto);
+  /** Runs when the player has changed how the picture looks. */
+  onLook: (look: Look) => void = () => {};
+
+  /** `auto` is what the game picks by itself, and `film` is whether film.ts is loaded. */
+  constructor(auto: Level, private readonly input: Input, private readonly sound: Sound, rate: Rate, film: boolean) {
+    this.graphics(auto, rate, film);
     for (const slider of this.panel.querySelectorAll<HTMLInputElement>('[data-part]')) this.fader(slider, slider.dataset.part as Part);
     this.controls();
     this.gear.addEventListener('click', () => this.show(true));
@@ -46,8 +52,6 @@ export class Settings {
       if (this.open) this.show(false);
       else if (this.gear.getClientRects().length && !document.body.classList.contains('naming')) this.show(true);
     });
-    if (sessionStorage.getItem('settings')) this.show(true);
-    sessionStorage.removeItem('settings');
   }
 
   get open(): boolean {
@@ -58,6 +62,10 @@ export class Settings {
     this.input.tell(null);
     this.input.rest(on);
     document.body.classList.toggle('settings', on);
+    this.panel.classList.remove('finer');
+    // Much of the land is built for one look, so the game loads again. That would end a race, so there it waits until the
+    // player is back on the landing page.
+    if (!on && this.late && document.body.matches('.menu[data-screen="home"]')) return location.reload();
     // A key that is still held from the race must not press or move anything, so nothing in the panel has the focus yet.
     if (on) this.panel.focus();
     // In a race the handbrake key would press the button again.
@@ -65,33 +73,45 @@ export class Settings {
     else this.gear.focus();
   }
 
-  private graphics(auto: Level): void {
+  private graphics(auto: Level, rate: Rate, film: boolean): void {
     const list = this.panel.querySelector('.levels')!;
-    const about = this.panel.querySelector('p')!;
-    const began = chosen() ?? 'auto';
+    const [about, again] = this.panel.querySelectorAll<HTMLElement>('[role="status"]');
     const buttons = (['auto', ...LEVELS] as const).map((level) => {
       const b = document.createElement('button');
       b.textContent = TEXT[level][0];
       b.addEventListener('click', () => {
-        if (b.ariaPressed === 'true') return;
+        if (b.ariaPressed === 'true' && !Object.keys(changes()).length) return;
         choose(level === 'auto' ? null : level);
-        // Nearly everything is built for one setting, so the game starts again, with this panel open.
-        // That would end a race, so there it waits until the player is back on the landing page.
-        if (document.body.matches('.menu[data-screen="home"]')) {
-          sessionStorage.setItem('settings', 'open');
-          location.reload();
-        }
-        write(level);
+        unchange();
+        changed();
       });
       list.append(b);
       return [level, b] as const;
     });
-    const write = (now: Level | 'auto'): void => {
-      this.late = now !== began;
+    const all = new Graphics(auto, rate, () => changed());
+    const began = all.look;
+    const write = (): void => {
+      this.late = reloads(began, all.look, film);
+      const now = chosen() ?? 'auto';
+      const own = Object.keys(changes()).length;
       for (const [level, b] of buttons) b.ariaPressed = String(level === now);
-      about.textContent = this.late ? 'Changes when you leave the race' : now === 'auto' ? `${TEXT.auto[1]}: ${TEXT[auto][0].toLowerCase()}` : TEXT[now][1];
+      const landing = document.body.matches('.menu[data-screen="home"]');
+      again.textContent = this.late ? (landing ? 'Loads again when you are done' : 'Some of it changes when you are back at the start screen') : '';
+      about.textContent = [again.textContent || (now === 'auto' ? `${TEXT.auto[1]}: ${TEXT[auto][0].toLowerCase()}` : TEXT[now][1]), ...(own ? [`${own} ${own === 1 ? 'change' : 'changes'} of your own`] : [])].join(', ');
+      all.write();
     };
-    write(began);
+    const changed = (): void => {
+      write();
+      this.onLook(all.look);
+    };
+    const finer = (on: boolean): void => {
+      this.input.tell(null);
+      this.panel.classList.toggle('finer', on);
+      this.panel.scrollTop = 0;
+    };
+    this.panel.querySelector('#finer')!.addEventListener('click', () => finer(true));
+    this.panel.querySelector('#coarser')!.addEventListener('click', () => finer(false));
+    write();
   }
 
   private fader(slider: HTMLInputElement, part: Part): void {

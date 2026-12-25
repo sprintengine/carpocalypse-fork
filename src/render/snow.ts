@@ -250,7 +250,7 @@ export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => T
     }
     if (line) {
       const n = Math.round(W * 2);
-      for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) k.box([(W * 2) / n, 0.8, 0.5], [((i + 0.5) / n) * W * 2 - W, 6.3 + j * 0.8, 0], (i + j) % 2 ? '#23242a' : '#ffffff', 'paint', [0, 0, 0], 0.02);
+      for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) k.box([(W * 2) / n, 0.8, 0.5], [((i + 0.5) / n) * W * 2 - W, 6.3 + j * 0.8, 0], (i + j) % 2 ? '#23242a' : '#c9c5bb', 'paint', [0, 0, 0], 0.02);
     } else k.box([W * 2 + 1.4, 1.7, 0.6], [0, 6.7, 0], colour, 'paint', [0, 0, 0], 0.12);
     k.box([W * 2 + 1.8, 0.3, 1], [0, line ? 7.75 : 7.7, 0], '#f6faff', 'matte', [0, 0, 0], 0.12);
     const mesh = k.build();
