@@ -4,6 +4,7 @@ import type { Chase } from './chase';
 import type { Playing } from './playing';
 import type { PuffLook } from './render/fx';
 import { JETS } from './render/vehicles/bike';
+import { seen } from './sim/glide';
 import { ALL } from './sim/damage';
 import { RULES } from './sim/flags';
 import { SICK } from './sim/infected';
@@ -205,8 +206,9 @@ export class Effects {
       this.sound.yell(this.heard(e, on));
       this.fallen.add(e.id);
     } else if (e.type === 'wheel') {
-      const v = race.racers[e.id].vehicle;
-      const at = add(v.pos, rotate(v.rot, v.wheels[e.wheel].local));
+      const r = race.racers[e.id];
+      const { pos, rot } = seen(r);
+      const at = add(pos, rotate(rot, r.vehicle.wheels[e.wheel].local));
       fx.burst(at, 10, 5, 4, { kind: 'glow', colour: '#ffcf5a', size: 0.16, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
       fx.burst(at, 5, 2, 2, { colour: '#6b625c', size: 0.9, life: 0.9, alpha: 0.5 });
     } else if (e.type === 'fence') {
@@ -317,7 +319,7 @@ export class Effects {
     this.smoke(dt, on);
     for (const r of race.racers) {
       const v = r.vehicle;
-      const pos = v.pos;
+      const { pos, rot } = seen(r);
       const speed = Math.abs(v.speed);
       if (v.boosting && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
         // Blue flames from the back.
@@ -326,7 +328,7 @@ export class Effects {
         const n = Math.ceil(dt * 150);
         for (let i = 0; i < n; i++) {
           const side = v.kind === 'bike' ? 0 : (i % 2 ? 0.5 : -0.5) * v.spec.half.x;
-          const tail = add(pos, rotate(v.rot, v3(side, v.spec.boxY - 0.15, -v.spec.half.z - 0.2 - Math.random() * 0.9)));
+          const tail = add(pos, rotate(rot, v3(side, v.spec.boxY - 0.15, -v.spec.half.z - 0.2 - Math.random() * 0.9)));
           fx.emit(tail, out, { kind: 'glow', colour: i % 2 ? '#2a7dff' : '#59d4ff', size: 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
           fx.emit(tail, out, { kind: 'glow', colour: '#f2fdff', size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
         }
@@ -336,7 +338,7 @@ export class Effects {
         const lv = v.body.linvel();
         const down = v3(lv.x * PACE, lv.y * PACE - 9, lv.z * PACE);
         for (let i = Math.ceil(dt * (lean ? 110 : 220)); i > 0; i--) {
-          const from = add(pos, rotate(v.rot, v3(i % 2 ? JETS.x : -JETS.x, JETS.y - Math.random() * 0.3, JETS.z)));
+          const from = add(pos, rotate(rot, v3(i % 2 ? JETS.x : -JETS.x, JETS.y - Math.random() * 0.3, JETS.z)));
           fx.emit(from, down, { kind: 'glow', colour: i % 4 < 2 ? '#ff7a1c' : '#ffc04a', size: 0.5, life: 0.2, alpha: 1, spread: 0.5, grow: -0.6 });
           fx.emit(from, down, { kind: 'glow', colour: '#fff6d8', size: 0.26, life: 0.12, alpha: 1, spread: 0.2, grow: -0.5 });
         }
@@ -344,7 +346,7 @@ export class Effects {
       if (v.scorched && Math.random() < dt * (lean ? 30 : 70) && camera.position.distanceToSquared(pos as THREE.Vector3) < 80 ** 2) {
         // The tyres burn.
         const { local } = v.wheels[Math.floor(Math.random() * 4)];
-        const at = add(pos, rotate(v.rot, v3(local.x, local.y, local.z)));
+        const at = add(pos, rotate(rot, v3(local.x, local.y, local.z)));
         const lv = v.body.linvel();
         fx.emit(at, v3(lv.x * 0.7, 1.8, lv.z * 0.7), { kind: 'glow', colour: Math.random() < 0.6 ? '#ff7a1c' : '#ffc04a', size: 0.6, life: 0.3, alpha: 1, spread: 0.6, grow: -0.6 });
         if (Math.random() < 0.3) fx.emit(at, v3(lv.x * 0.3, 1.6, lv.z * 0.3), { colour: '#2b2726', size: 0.7, life: 0.9, alpha: 0.4, grow: 2 });
@@ -352,14 +354,14 @@ export class Effects {
       const life = race.flags?.lives[r.id];
       if (life && !life.out && life.health <= RULES.smoke && Math.random() < dt * (phone ? 8 : 16) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
         // It will not take much more.
-        fx.emit(add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.4, v.spec.half.z * 0.5))), v3(0, 2.2, 0), { colour: '#2b2726', size: 0.8, life: 1.3, alpha: 0.5, grow: 2 });
+        fx.emit(add(pos, rotate(rot, v3(0, v.spec.boxY + 0.4, v.spec.half.z * 0.5))), v3(0, 2.2, 0), { colour: '#2b2726', size: 0.8, life: 1.3, alpha: 0.5, grow: 2 });
       }
       if (race.infected?.sick(r) && !race.infected.out(r) && Math.random() < dt * (phone ? 5 : 12) && camera.position.distanceToSquared(pos as THREE.Vector3) < 110 ** 2) {
-        fx.emit(add(pos, rotate(v.rot, v3(0, v.spec.boxY, -v.spec.half.z))), v3(-v.fwd.x * 2, 1.6, -v.fwd.z * 2), TOXIC);
+        fx.emit(add(pos, rotate(rot, v3(0, v.spec.boxY, -v.spec.half.z))), v3(-v.fwd.x * 2, 1.6, -v.fwd.z * 2), TOXIC);
       }
       if (v.lost === ALL && r.ragdoll && Math.random() < dt * (phone ? 14 : 26) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
         // A wreck smokes, and a flame licks out of it now and then.
-        const from = add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.3, v.spec.half.z * 0.6)));
+        const from = add(pos, rotate(rot, v3(0, v.spec.boxY + 0.3, v.spec.half.z * 0.6)));
         fx.emit(from, v3(0, 2.6, 0), { colour: Math.random() < 0.6 ? '#2b2726' : '#57504c', size: 1.1, life: 1.8, alpha: 0.6, grow: 2.4 });
         if (Math.random() < 0.4) fx.emit(from, v3(0, 2, 0), { kind: 'glow', colour: '#ff8a1c', size: 0.4, life: 0.35, alpha: 1, grow: -0.6 });
       }
@@ -367,7 +369,7 @@ export class Effects {
         // The bare axle strikes sparks from the road.
         const stump = v.wheels.find((w, i) => w.ground && v.lost & (1 << i));
         if (stump) {
-          const at = add(pos, rotate(v.rot, v3(stump.local.x, stump.local.y - 0.25, stump.local.z)));
+          const at = add(pos, rotate(rot, v3(stump.local.x, stump.local.y - 0.25, stump.local.z)));
           fx.emit(at, v3(-v.fwd.x * speed * 0.2, 2 + speed * 0.06, -v.fwd.z * speed * 0.2), { kind: 'glow', colour: Math.random() < 0.5 ? '#ffcf5a' : '#ff9a2e', size: 0.2, life: 0.5, alpha: 1, gravity: 12, spread: 2, grow: 0 });
         }
       }
@@ -375,7 +377,7 @@ export class Effects {
       const which = 2 + Math.floor(Math.random() * 2);
       const wheel = v.wheels[which];
       if (!wheel.ground || v.lost & (1 << which)) continue;
-      const p = add(pos, rotate(v.rot, v3(wheel.local.x, wheel.local.y - v.spec.wheelR * 0.8, wheel.local.z - 0.2)));
+      const p = add(pos, rotate(rot, v3(wheel.local.x, wheel.local.y - v.spec.wheelR * 0.8, wheel.local.z - 0.2)));
       const back = v3(-v.fwd.x * speed * 0.16, 0.9 + speed * 0.03, -v.fwd.z * speed * 0.16);
       const rate = (r.id === mine ? 60 : 34) * (0.35 + speed / 32 + v.sliding);
       if (Math.random() > rate * dt) continue;

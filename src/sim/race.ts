@@ -12,7 +12,7 @@ import { ALL, Damage, wrecked } from './damage';
 import { Feuds, type Fury } from './feuds';
 import type { Contest } from './contest';
 import { CHARGED, Moves, type Move } from './moves';
-import { Ease, GLIDE } from './glide';
+import { Ease, GLIDE, seen } from './glide';
 import { Flags, PAINT, RULES, startOf, teamOf } from './flags';
 import { Herd } from './herd';
 import { HEALTHY, Infected, OUTBREAK } from './infected';
@@ -334,7 +334,7 @@ export class Race {
     // They keep going at the speed the vehicle had, and pop up a bit, because that is funnier.
     const way = bike ? v.fwd : norm(v3(v.fwd.x, 0, v.fwd.z));
     const vel = add(mul(way, Math.min(30, Math.max(6, r.best))), v3(0, bike ? 5.5 : 7.5, 0));
-    r.ragdoll = new Ragdoll(RAPIER, this.world, add(v.pos, v3(0, over ? 0.9 : 0.15, 0)), rot, vel, this.time * 60 + r.id, v.kind);
+    r.ragdoll = new Ragdoll(RAPIER, this.world, add(seen(r).pos, v3(0, over ? 0.9 : 0.15, 0)), rot, vel, this.time * 60 + r.id, v.kind);
     v.crewed = false;
     v.lost = ALL;
     this.fell(r, 'thrown', { type: 'thrown', id: r.id });
@@ -440,19 +440,17 @@ export class Race {
     this.moves.hear(r, m.move, jump);
     Object.assign(r.controls, m.controls);
     // It has moved on since the message was sent.
-    const at = add(m.pos, mul(m.vel, age));
-    const pos = sub(at, body.translation());
+    const pos = sub(add(m.pos, mul(m.vel, age)), body.translation());
     const q = body.rotation();
     let d = qmul(m.rot, { x: -q.x, y: -q.y, z: -q.z, w: q.w });
     if (d.w < 0) d = { x: -d.x, y: -d.y, z: -d.z, w: -d.w };
     const turn = add(mul(v3(d.x, d.y, d.z), 2), mul(m.ang, age));
     if (jump || len(pos) > 5 || d.w < 0.8) {
       // The vehicle jumps, but its picture glides there. Whoever is put back on the road stands still, and that may be a cut.
-      const { ease } = r;
-      const from = ease ? ease.pose(body.translation(), q) : { pos: { ...body.translation() }, rot: { ...q } };
-      const far = len(sub(from.pos, at));
-      r.ease = !jump && far < GLIDE.most && len(m.vel) > GLIDE.least ? new Ease(from, at, m.rot) : null;
-      body.setTranslation(at, true);
+      const from = seen(r);
+      const glides = !jump && len(sub(from.pos, m.pos)) < GLIDE.most && len(m.vel) > GLIDE.least;
+      r.ease = glides ? new Ease(from, m.pos, m.rot, (x, y, z) => this.track.floorAt(x, y, z)) : null;
+      body.setTranslation(m.pos, true);
       body.setRotation(m.rot, true);
       body.setLinvel(m.vel, true);
       body.setAngvel(m.ang, true);

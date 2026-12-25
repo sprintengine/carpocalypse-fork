@@ -1,5 +1,6 @@
 import { beforeAll, expect, test, vi } from 'vitest';
-import { initPhysics, type Race } from '../src/sim/race';
+import { Ease, seen } from '../src/sim/glide';
+import { DT, initPhysics, type Race } from '../src/sim/race';
 import { gap, HOME, MOBILE, place, racing, WIFI, type Friend } from './network';
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -286,7 +287,7 @@ test('after a hold-up the picture of a vehicle glides to its new place, and does
   const race = b.race!;
   const r = race.racers[0];
   const { body } = r.vehicle;
-  const shown = (): { x: number; y: number; z: number } => (r.ease?.pose(r.vehicle.pos, r.vehicle.rot) ?? r.vehicle).pos;
+  const shown = (): { x: number; y: number; z: number } => seen(r).pos;
   const still = { controls: { ...r.controls }, thrown: false, lost: r.vehicle.lost, bomb: false, move: { uses: r.uses, whom: [] } };
   const { x, y, z } = body.translation();
   const news = (far: number, vel = { x: 12, y: 0, z: 0 }) => ({ ...still, pos: { x: x + far, y, z }, rot: { ...body.rotation() }, vel, ang: { x: 0, y: 0, z: 0 } });
@@ -320,4 +321,15 @@ test('the display of the connection shows the ping and a hold-up', () => {
   expect(b.link.quality!.gap).toBeGreaterThan(300);
   net.run(12);
   expect(b.link.quality!.gap).toBeLessThan(120);
+});
+
+test('the picture of a vehicle glides over a hill, and not through it', () => {
+  const hill = (x: number): number => 4 * Math.exp(-((x - 5) ** 2) / 8);
+  const flat = { x: 0, y: 0, z: 0, w: 1 };
+  const to = { x: 10, y: hill(10) + 0.8, z: 0 };
+  const ease = new Ease({ pos: { x: 0, y: hill(0) + 0.8, z: 0 }, rot: flat }, to, flat, hill);
+  do {
+    const { pos } = ease.pose(to, flat);
+    expect(pos.y - hill(pos.x)).toBeGreaterThan(0.7);
+  } while (ease.step(DT));
 });

@@ -4,6 +4,7 @@ import { add, len, mul, qmul, sub, type Q4, type V3 } from './vec';
 export const GLIDE = { most: 22, least: 4 };
 
 interface Pose { pos: V3; rot: Q4 }
+type Floor = (x: number, y: number, z: number) => number;
 
 /**
  * Hides a big correction. The physics puts the vehicle where it belongs at once, and only its picture takes a moment to get
@@ -13,12 +14,15 @@ export class Ease {
   private readonly off: V3;
   private readonly turn: Q4;
   private readonly time: number;
+  /** The picture stays at least this high above the ground, because the straight way may lead through a hill. */
+  private readonly clear: number;
   private t = 0;
 
-  constructor(from: Pose, pos: V3, rot: Q4) {
+  constructor(from: Pose, pos: V3, rot: Q4, private readonly floor: Floor) {
     this.off = sub(from.pos, pos);
     const d = qmul(from.rot, { x: -rot.x, y: -rot.y, z: -rot.z, w: rot.w });
     this.turn = d.w < 0 ? { x: -d.x, y: -d.y, z: -d.z, w: -d.w } : d;
+    this.clear = Math.min(1.1, ...[from.pos, pos].map((p) => p.y - floor(p.x, p.y + 1, p.z)));
     this.time = 0.3 + len(this.off) * 0.035;
   }
 
@@ -34,6 +38,11 @@ export class Ease {
     const { x, y, z, w } = this.turn;
     const part = { x: x * k, y: y * k, z: z * k, w: 1 - k + w * k };
     const l = Math.hypot(part.x, part.y, part.z, part.w) || 1;
-    return { pos: add(pos, mul(this.off, k)), rot: qmul({ x: part.x / l, y: part.y / l, z: part.z / l, w: part.w / l }, rot) };
+    const at = add(pos, mul(this.off, k));
+    at.y = Math.max(at.y, this.floor(at.x, at.y + 1, at.z) + this.clear);
+    return { pos: at, rot: qmul({ x: part.x / l, y: part.y / l, z: part.z / l, w: part.w / l }, rot) };
   }
 }
+
+/** Where a vehicle is on the screen. Whatever is drawn at a vehicle belongs here, and not where the physics has it. */
+export const seen = (r: { ease: Ease | null; vehicle: Pose }): Pose => r.ease?.pose(r.vehicle.pos, r.vehicle.rot) ?? r.vehicle;
