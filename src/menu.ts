@@ -46,6 +46,14 @@ function bars(kind: VehicleKind): number[] {
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const ease = (t: number): number => 1 - (1 - Math.min(1, t)) ** 3;
 const ROW = 4;
+/** Where the vehicles stand on a map. The camera looks back along the road, but where nobody lives it looks at what lies ahead. */
+function spotOn(track: Track): { x: number; y: number; z: number; tx: number; tz: number } {
+  const { x, y, z, tx, tz } = track.sampleAt(track.main, track.startS + 14);
+  if (!track.map.arena?.lone) return { x, y, z, tx, tz };
+  // A little to the side, so that the menu does not cover it.
+  const [c, s] = [Math.cos(0.32), Math.sin(0.32)];
+  return { x, y, z, tx: tz * s - tx * c, tz: -tx * s - tz * c };
+}
 
 interface Parked {
   kind: VehicleKind;
@@ -80,7 +88,7 @@ export class Menu {
 
   constructor(private track: Track, private readonly camera: THREE.PerspectiveCamera, view: HTMLElement, kind: VehicleKind, private readonly garage: Garage) {
     this.kind = kind;
-    this.spot = track.sampleAt(track.main, track.startS + 14);
+    this.spot = spotOn(track);
     this.far = ABOUT[kind].far;
     for (const k of KINDS) {
       const b = document.createElement('button');
@@ -196,7 +204,7 @@ export class Menu {
   /** Moves everything to the start line of another map. */
   setMap(id: MapId, mode: Mode, track: Track): void {
     this.track = track;
-    this.spot = track.sampleAt(track.main, track.startS + 14);
+    this.spot = spotOn(track);
     this.mark(id, mode);
     document.body.dataset.map = id;
   }

@@ -223,7 +223,7 @@ function track(name: string, half: number, mark: Way['mark'], points: [number, n
 function scatter({ r, slope, add, put }: Scatter): void {
   for (const [x, z, size] of ROCKS) put('rock', x, z, x * 0.7, size);
   // Small stones lie on the rim, where nobody drives.
-  for (let i = 0; i < 1100; i++) {
+  for (let i = 0; i < 400; i++) {
     const [x, z] = [(r() * 2 - 1) * (HALF[0] - 8), (r() * 2 - 1) * (HALF[1] - 8)];
     const size = r();
     if (rim(x, z) < 7 || slope(x, z) > 0.9) continue;
