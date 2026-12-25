@@ -13,15 +13,16 @@ export interface Ram { x: number; z: number; at: Sample; lane: number; near: boo
 const LOOK = 10;
 /** How far ahead they see somebody to ram: everybody, how much more a hot temper sees, and how much more anybody does when the other one is on ice. */
 const REACH = { all: 12, temper: 34, ice: 25, fury: 260 };
+/** Somebody who wants revenge waits for whoever is no more than this many metres behind. */
+const WAIT = 90;
 /** After so many seconds a bot gives up, and leaves everybody alone for a while. */
 const TRY = { seconds: 7, rest: 9 };
-/** How much each thing counts when they choose. A hot temper goes for anything that adds up to a little. */
-const WORTH = { near: 0.6, peril: 0.75, ice: 0.4, bend: 0.2, person: 0.15 };
-const NEEDS = { calm: 1.1, furious: 0.25 };
+/** How much each thing counts when they choose. */
+const WORTH = { near: 0.6, peril: 0.75, ice: 0.4, bend: 0.2, person: 0.3 };
+/** All of it has to add up to this much for a calm bot and for a furious one. In an easy race only a good chance is good enough. */
+const NEEDS = { easy: { calm: 2, furious: 1.35 }, carnage: { calm: 1.3, furious: 0.6 } };
 /** How many bots may be after the same one at a time. */
 const CROWD = { easy: 1, carnage: 3 };
-/** In an easy race nobody is as hot as they look. */
-const TAMED = 0.35;
 /** With less grip than this, somebody slides wherever they are pushed. */
 export const ICE = 0.7;
 
@@ -35,9 +36,9 @@ export class Hunts {
     this.edges = Edges.of(race.track);
   }
 
-  /** How much a bot likes to ram, from 0 to 1. */
+  /** How much a bot likes to ram, from 0 to 1. Whoever stands in for a person is not out for trouble. */
   temper(r: Racer): number {
-    return (r.mind?.temper ?? 0.3) * (this.race.bite === 'easy' ? TAMED : 1);
+    return r.mind?.temper ?? 0.3;
   }
 
   /** How well the ground holds somebody. */
@@ -75,7 +76,8 @@ export class Hunts {
     // At the start everybody has enough to do.
     if (race.time < 4 || v.speed < 12 || !v.grounded || r.finishedAt !== null || race.time < (this.rests[r.id] ?? 0)) return null;
     const temper = this.temper(r);
-    let [best, most]: [Racer | null, number] = [null, NEEDS.calm + (NEEDS.furious - NEEDS.calm) * temper];
+    const { calm, furious } = NEEDS[race.bite];
+    let [best, most]: [Racer | null, number] = [null, calm + (furious - calm) * temper];
     for (const o of race.racers) {
       if (!this.sees(r, o, REACH.all + REACH.temper * temper + REACH.ice)) continue;
       // A bike comes off worse against anything with four wheels.
@@ -96,6 +98,16 @@ export class Hunts {
   /** How many metres of road somebody is ahead. */
   gap(r: Racer, o: Racer): number {
     return this.race.track.apart(r.s, o.s);
+  }
+
+  /** How somebody who wants revenge waits for whoever is behind them: how far to the right to go, and how fast at most. */
+  waits(r: Racer): { lane: number; most: number } | null {
+    const prey = this.race.racers[r.fury!.at];
+    const gap = this.gap(r, prey);
+    if (gap > -6 || gap < -WAIT) return null;
+    const p = this.race.track.sampleAt(prey.route, prey.s);
+    const { pos, speed } = prey.vehicle;
+    return { lane: (pos.z - p.z) * p.tx - (pos.x - p.x) * p.tz, most: Math.max(6, speed * 0.6) };
   }
 
   private sees(r: Racer, o: Racer, reach: number): boolean {

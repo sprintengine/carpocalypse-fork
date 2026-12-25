@@ -6,16 +6,19 @@ import { rng } from './noise';
 export interface Fury { at: number; /** For how many more seconds. */ left: number }
 
 /** How long it lasts, and how long a bot is content after that. */
-const LASTS = 16;
+const LASTS = 20;
 const CONTENT = 25;
+/** Whoever is further away than this, in metres, is forgotten. */
+const FORGET = 220;
 /** No more than this many are after the same one, so that nobody is hunted by the whole field. */
 const MOST = 2;
 /** A crash has to be this hard, as a change of speed in m/s. At `full` the bot is as angry as it gets. */
 const HARD = { least: 2.5, full: 9 };
 /** Bots shrug off most of what other bots do to them. */
 const KIN = 0.4;
-/** They come out of it with this much boost, or more. */
+/** Anger gives them this much boost at once, and fills it all up again in so many seconds. */
 const WIND = 0.6;
+const REFILL = 8;
 
 /**
  * Keeps the feuds. A bot that is rammed or bombed may see red, and the hotter its temper is, the more often it does. Then it
@@ -55,15 +58,27 @@ export class Feuds {
     for (const r of race.racers) {
       if (r.fury) {
         const prey = race.racers[r.fury.at];
-        r.fury.left -= dt;
-        // A wreck is revenge enough. If they are a wreck themselves, they start again without it.
-        const over = r.fury.left <= 0 || !r.vehicle.crewed || !!r.burn || !!r.wait || r.finishedAt !== null || !prey.vehicle.crewed || !!prey.burn || !!prey.wait || prey.finishedAt !== null;
-        if (over) {
+        // Being a wreck does not calm anybody down, and it takes nothing off the time that they have.
+        if (this.fit(r)) {
+          r.fury.left -= dt;
+          r.fuel = Math.min(1, r.fuel + dt / REFILL);
+        }
+        // A wreck of the other one is revenge enough.
+        if (r.fury.left <= 0 || r.finishedAt !== null || !this.fit(prey) || prey.finishedAt !== null || !this.near(r, prey)) {
           r.fury = null;
           this.calm[r.id] = race.time + CONTENT;
         }
       } else if (r.bot && !r.remote && r.vehicle.impact > HARD.least && !r.vehicle.cleanLanding) this.rammed(r);
     }
+  }
+
+  private fit(r: Racer): boolean {
+    return r.vehicle.crewed && !r.burn && !r.wait;
+  }
+
+  private near(r: Racer, o: Racer): boolean {
+    const [a, b] = [r.vehicle.pos, o.vehicle.pos];
+    return Math.hypot(a.x - b.x, a.z - b.z) < FORGET;
   }
 
   private rammed(r: Racer): void {
