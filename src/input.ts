@@ -75,7 +75,8 @@ export class Input {
     addEventListener('blur', () => {
       this.keys.clear();
     });
-    const pedals = [...pad.querySelectorAll<HTMLElement>('[data-pedal]')];
+    // The test yard adds one of its own.
+    const pedals = pad.getElementsByClassName('pedal') as HTMLCollectionOf<HTMLElement>;
     // Which pedal each finger is on. The newest one counts, and lifting it goes back to the one before.
     const feet = new Map<number, string>();
     const press = (): void => {
@@ -234,7 +235,7 @@ export class Input {
     let target = (k('right') ? 1 : 0) - (k('left') ? 1 : 0) || this.steerTouch;
     let throttle = k('go') || this.pedal === 'go' || this.pedal === 'boost' ? 1 : 0;
     let brake = k('brake') || this.pedal === 'stop' ? 1 : 0;
-    let hand = k('handbrake');
+    let hand = k('handbrake') || this.pedal === 'hand';
     // The boost of a phone is a pedal above the other one, so the thumb rolls up to it and stays on the gas.
     out.boost = k('boost') || this.pedal === 'boost' || this.pad.value(button.boost) > 0.5;
     this.behind = k('behind') || this.glance >= 0;

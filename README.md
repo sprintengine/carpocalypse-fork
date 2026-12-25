@@ -116,7 +116,7 @@ otherwise. Behind a proxy, `PROXY_HEADER` names the header that holds the addres
 beside `npm start`.
 
 There is a test yard for trying out how things drive. It has every kind of ground, three jumps, foes that come when you
-call them, and lines that show where the front wheels point and where the vehicle really goes. It also has other ways to steer, from `src/sim/feel.ts`, which
+call them, and lines that show where the front wheels point and where the vehicle really goes. It also has other ways to steer, from `src/sim/feel.ts` and `src/sim/tyre.ts`, which
 the game itself does not use. Run `npm run dev` and open
 the game with `/?yard` at the end of the address. `npm run yard` builds a copy that has it into `dist-yard`. The normal
 build never opens it.

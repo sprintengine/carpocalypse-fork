@@ -163,10 +163,12 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #pad .boost { left: calc(max(20px, env(safe-area-inset-left)) + 84px); bottom: calc(max(20px, env(safe-area-inset-bottom)) + min(40vh, 158px) + 12px); width: 88px; height: min(17vh, 66px); overflow: hidden; background: rgb(42 20 8 / .6); }
 #pad .boost i { position: absolute; inset: 0; background: #38b6ff; transform: scaleY(var(--fuel, 0)); transform-origin: 50% 100%; }
 #pad .brake { left: max(20px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); width: 70px; height: min(23vh, 90px); }
+#pad .hand { left: max(20px, env(safe-area-inset-left)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + min(23vh, 90px) + 12px); width: 70px; height: min(17vh, 66px); display: grid; place-items: center; background: rgb(150 30 14 / .85); }
+#pad .hand svg { height: 74%; fill: #fff; stroke: #fff; stroke-width: 6; stroke-linecap: round; }
 #pad .pedal.on { opacity: .34; transform: perspective(300px) rotateX(24deg) scaleY(.94); }
 #pad .boost.on { opacity: 1; border-color: #e8fbff; }
 #pad .gas.on { border-color: #ffd21f; }
-#pad .brake.on { border-color: #ff4a26; }
+#pad :is(.brake, .hand).on { border-color: #ff4a26; }
 #pad .wheel { position: absolute; right: max(26px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: min(46vh, 190px); height: min(46vh, 190px); overflow: visible; pointer-events: none; opacity: .85; transition: opacity .25s; filter: drop-shadow(0 5px 8px rgb(40 20 8 / .45)); }
 #pad.steering .wheel { opacity: .2; }
 .wheel .rim { fill: none; stroke: #2a2629; stroke-width: 21; }
