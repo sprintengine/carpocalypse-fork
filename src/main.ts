@@ -1168,6 +1168,8 @@ function chore(): void {
   chores = probes.next();
 }
 let busy = 0;
+/** Whether the next picture gets another sharpness. */
+let sharpen = false;
 const judge = new Judge(renderer.getContext() as WebGL2RenderingContext, level, phone);
 /** On high and ultra a sharp picture matters more than a slow frame now and then. The other settings have to run smoothly. */
 const strict = !gfx.rich;
@@ -1298,6 +1300,9 @@ function frame(now: number): void {
   light();
   probes.look(focus);
   if (current === 'race' && !busy) judge.start();
+  // A new size wipes the screen, so it has to come just before the picture is drawn, and not after.
+  if (sharpen) resize();
+  sharpen = false;
   paint(dt);
   judge.stop(ratio, Math.min(devicePixelRatio, LOOKS.high.ratio));
 
@@ -1317,7 +1322,7 @@ function frame(now: number): void {
       if (raised) best = ratio;
       raised = false;
       slow = quick = 0;
-      resize();
+      sharpen = true;
       if (strict) keepPixels(level, innerWidth * innerHeight * ratio ** 2);
     } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen()) {
       // Even a soft picture is too much for this machine, so the next visit starts one setting lower.
@@ -1328,7 +1333,7 @@ function frame(now: number): void {
       ratio = Math.min(best, ratio * 1.1);
       raised = true;
       quick = 0;
-      resize();
+      sharpen = true;
       if (strict) keepPixels(level, innerWidth * innerHeight * ratio ** 2);
     } else if (quick > 900 && mirror && !mirrors && !tried) {
       // One bad moment does not count, but two do.

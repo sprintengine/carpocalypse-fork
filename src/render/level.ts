@@ -128,7 +128,8 @@ export class Judge {
     if (this.times.length < 40) return;
     const typical = this.times.sort((a, b) => a - b)[30];
     this.timer = null;
-    const level = suits(typical, (innerWidth * innerHeight * best ** 2) / 1e6);
+    // The window may be small now and fill the screen on the next visit.
+    const level = suits(typical, (screen.width * screen.height * best ** 2) / 1e6);
     if (level !== 'medium') suggest(level);
   }
 }
