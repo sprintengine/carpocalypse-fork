@@ -478,3 +478,14 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
   .bars { gap: .3em .9em; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } #near::after { animation: none !important; } }
+
+/* The test yard. */
+#yard { position: fixed; z-index: 4; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); display: grid; gap: 6px; font-size: clamp(13px, 2.4vh, 19px); pointer-events: none; }
+#yard div { display: flex; flex-wrap: wrap; gap: 6px; }
+#yard button { min-height: 32px; padding: 0 .7em; border-radius: .3em; background: rgb(0 0 0 / .5); font: inherit; pointer-events: auto; }
+#yard button[aria-pressed="true"] { background: #ffd21f; color: #2a1206; }
+#yard kbd { margin-right: .45em; font: inherit; opacity: .55; }
+.touch #yard kbd { display: none; }
+#yard p { justify-self: start; padding: .15em .5em; border-radius: .3em; background: rgb(0 0 0 / .5); font-variant-numeric: tabular-nums; }
+#yard p:empty { display: none; }
+body:not(.race) #yard, .settings #yard { display: none; }

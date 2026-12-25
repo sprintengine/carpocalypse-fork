@@ -47,6 +47,11 @@ export abstract class Contest {
     return false;
   }
 
+  /** A hard knock throws a rider off their bike, as in a race. */
+  get rough(): boolean {
+    return false;
+  }
+
   /** They carry something that is too heavy for a boost. */
   laden(_: Racer): boolean {
     return false;

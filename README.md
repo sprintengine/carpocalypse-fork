@@ -115,6 +115,11 @@ To let friends in from anywhere, `cloudflare/README.md` puts it on Cloudflare in
 otherwise. Behind a proxy, `PROXY_HEADER` names the header that holds the address of the caller. A race uses about 5 percent of a fast laptop core and 50 MB of memory. While working on the game, run `npm run dev`
 beside `npm start`.
 
+There is a test yard for trying out how things drive. It has every kind of ground, three jumps, foes that come when you
+call them, and lines that show where the front wheels point and where the vehicle really goes. Run `npm run dev` and open
+the game with `/?yard` at the end of the address. `npm run yard` builds a copy that has it into `dist-yard`. The normal
+build never opens it.
+
 | | Keyboard | Gamepad | Phone |
 | --- | --- | --- | --- |
 | Go and brake | Up and Down, or W and S | Triggers | Pedals on the left |

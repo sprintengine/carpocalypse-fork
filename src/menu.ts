@@ -37,6 +37,7 @@ const MODES: Record<Mode, { name: string; line?: string }> = {
   race: { name: 'Race' },
   flags: { name: 'Capture the flag' },
   infected: { name: 'Infected', line: 'One of you has it. Do not get touched.' },
+  test: { name: 'Test yard' },
 };
 const BOTS: Record<Bite, string> = { easy: 'Easy', carnage: 'Carnage' };
 /** How hard a map is, for people who cannot see its skulls. */
@@ -194,7 +195,7 @@ export class Menu {
   /** The map whose name is lit up. It is the one on the screen, unless that is still being built. */
   marked: MapId | null = null;
   /** Everything that people can play. */
-  readonly modes = Object.keys(MODES) as Mode[];
+  readonly modes = (Object.keys(MODES) as Mode[]).filter((m) => m !== 'test');
   /** What people play on it. */
   mode: Mode = 'race';
   /** The map that they had last for each thing to play. */

@@ -156,8 +156,10 @@ let probes: Probes;
 let skylight: THREE.WebGLRenderTarget | THREE.WebGLCubeRenderTarget | null = null;
 /** Phones make up what the river mirrors from the shape of the land, and most maps have no river. */
 let mirror: Mirror | null = null;
+/** The test yard opens with `?yard`, but never in the build that goes live. */
+const yard = import.meta.env.MODE !== 'production' && new URLSearchParams(location.search).has('yard') ? await import('./yardhud') : null;
 /** The map that is on the screen. */
-let stage = setStage(isMap(keptMap) ? keptMap : 'canyon');
+let stage = setStage(yard ? 'yard' : isMap(keptMap) ? keptMap : 'canyon');
 /** What people play on it. Some maps are for more than one thing. */
 let playing: Mode = modeOn(stage.id, localStorage.getItem('mode'));
 const blank = new THREE.WebGLCubeRenderTarget(1, { type: THREE.HalfFloatType });
@@ -386,6 +388,8 @@ document.addEventListener('visibilitychange', () => keepAwake(false));
 /** Behind the landing page, a race between bots goes on and on. */
 let director: Director | null = null;
 function home(): void {
+  // The yard has no menu, so whoever leaves it loads the game.
+  if (yard) return location.assign(location.pathname);
   link?.leave();
   link = null;
   settled();
@@ -591,6 +595,7 @@ $('#back').addEventListener('click', () => {
 });
 $('#quit').addEventListener('click', () => {
   if (current !== 'race') return;
+  if (yard) return home();
   $('#close').click();
   // Whoever has finished already gets the points, as if the results had come up.
   if (race && race.racers[mine].finishedAt !== null) pay();
@@ -678,6 +683,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     scene.add(banners.group);
     board = teams = new FlagHud(race, mine, nameOf, faceOf);
   } else if (race.infected) board = plague = new InfectedHud(race, mine, nameOf, faceOf);
+  else if (race.practice) board = new yard!.YardHud(race, actors, scene, swap);
   if (!friends) late = [];
   mark();
   menu.group.visible = false;
@@ -691,6 +697,17 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   effects.begin(moveOf(race.racers[mine]));
   say('');
   mode('race');
+}
+/** Another vehicle takes the place of this one in the test yard. The foes stay. */
+function swap(kind: VehicleKind): void {
+  const kept = race!.practice!.keep();
+  startRace(kind);
+  race!.practice!.restore(kept);
+  actors!.capture();
+  actors!.draw(1, 0, camera.position);
+  actors!.focus(mine, focus);
+  chase.begin(race!.racers[mine].vehicle.fwd);
+  chase.turn(race!.racers[mine].vehicle.fwd);
 }
 /** Hangs the discs over the other vehicles, once at the start and again when somebody takes over a bot. */
 function mark(): void {
@@ -803,6 +820,9 @@ function upcoming(now: number, dt: number): void {
 }
 input.onReset = () => {
   if (race && current === 'race' && race.time > 0) race.reset(race.racers[mine]);
+  if (!race?.practice) return;
+  race.mend();
+  stage.scenery.restore();
 };
 
 /** Gives out the points for the race on the screen. */
@@ -1098,8 +1118,9 @@ if (import.meta.env.DEV) {
 }
 // A link from a friend goes straight to their party.
 const invited = new URLSearchParams(location.search).get('game');
-home();
-if (invited === null) {
+if (yard) startRace(menu.kind);
+else home();
+if (invited === null && !yard) {
   covered = performance.now() + 4000;
   document.body.classList.add('loading');
 }

@@ -19,8 +19,8 @@ export interface Ramp { x: number; z: number; yaw: number; long: number; half: n
 /** The colours of the two teams. */
 export const TEAMS = [{ name: 'Blue', colour: '#2478ff' }, { name: 'Purple', colour: '#b13cff' }] as const;
 
-/** What people can play. A map with an arena is for one or more of the last two, and every other map is for racing. */
-export type Mode = 'race' | 'flags' | 'infected';
+/** What people can play. A map with an arena is for one or more of the others, and every other map is for racing. `test` is only for the test yard. */
+export type Mode = 'race' | 'flags' | 'infected' | 'test';
 
 /** An open field on which people play against each other. Where two teams do, everything is the same after half a turn around the middle, so neither side is better. */
 export interface Arena {
@@ -29,7 +29,7 @@ export interface Arena {
   /** The two sides differ, so nothing is copied to the other side. No teams can play here. */
   lone?: true;
   /** A volcano when it is left out. */
-  look?: 'ice' | 'sand';
+  look?: 'ice' | 'sand' | 'yard';
   bases: [Base, Base];
   kind: (x: number, z: number) => Kind;
   /** The ways across, for bots that pick one, each as the place in its middle. A jump has the place in front of its ramp on the side of the first team. */

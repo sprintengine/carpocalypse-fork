@@ -12,6 +12,8 @@ import { ALL, Damage, wrecked } from './damage';
 import { Feuds, type Fury } from './feuds';
 import type { Contest } from './contest';
 import { CHARGED, Moves, type Move } from './moves';
+import { Drill } from './drill';
+import { POOL, Practice } from './practice';
 import { Ease, GLIDE, seen } from './glide';
 import { Flags, PAINT, RULES, startOf, teamOf } from './flags';
 import { Herd } from './herd';
@@ -187,9 +189,11 @@ export class Race {
   readonly flags: Flags | null;
   readonly infected: Infected | null;
   /** Whichever of the two it is. */
+  /** Only in the test yard. */
+  readonly practice: Practice | null;
   readonly contest: Contest | null;
   /** Drives the bots on an arena. */
-  private readonly pilot: Raiders | Herd | null;
+  private readonly pilot: Raiders | Herd | Drill | null;
 
   constructor(
     readonly track: Track,
@@ -203,7 +207,7 @@ export class Race {
     readonly bite: Bite = 'carnage',
     readonly mode: Mode = track.map.arena?.plays[0] ?? 'race',
   ) {
-    count ??= mode === 'flags' ? Math.max(RULES.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : RACERS;
+    count ??= mode === 'flags' ? Math.max(RULES.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : mode === 'test' ? 1 + POOL : RACERS;
     this.people = people.length;
     this.rand = rng(seed);
     this.bots = new Bots(this, this.rand);
@@ -263,12 +267,18 @@ export class Race {
     this.feuds = new Feuds(this, seed);
     this.flags = mode === 'flags' ? new Flags(this) : null;
     this.infected = mode === 'infected' ? new Infected(this, this.rand) : null;
-    this.contest = this.flags ?? this.infected;
-    this.pilot = this.flags ? new Raiders(this, this.flags, this.rand) : this.infected && new Herd(this, this.infected, this.rand);
+    this.practice = mode === 'test' ? new Practice(this) : null;
+    this.contest = this.flags ?? this.infected ?? this.practice;
+    this.pilot = this.flags ? new Raiders(this, this.flags, this.rand) : this.infected ? new Herd(this, this.infected, this.rand) : this.practice && new Drill(this, this.practice, this.rand);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
     this.bombs = new Bombs(this, this.damage, this.style);
     this.moves = new Moves(RAPIER, this);
     this.calamity = Calamity.of(RAPIER, this, seed);
+  }
+
+  /** Every fence stands again. */
+  mend(): void {
+    this.broken.clear();
   }
 
   /** What somebody has to know who comes into the race now. */
@@ -567,7 +577,7 @@ export class Race {
   private knock(r: Racer, pos: V3): void {
     const v = r.vehicle;
     if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact, landing: v.cleanLanding });
-    if (!this.contest && !r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (this.damage.felt(r) > (v.cleanLanding ? 22 : 15) || (v.up.y < 0 && (v.grounded || v.impact > 1)))) this.throwRider(r);
+    if ((!this.contest || this.contest.rough) && !r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (this.damage.felt(r) > (v.cleanLanding ? 22 : 15) || (v.up.y < 0 && (v.grounded || v.impact > 1)))) this.throwRider(r);
   }
 
   /** Finds out who is in lava or in water. */
