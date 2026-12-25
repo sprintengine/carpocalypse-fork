@@ -23,6 +23,8 @@ export class YardHud extends ArenaHud {
   private readonly guides = new Guides();
   private readonly bar = document.createElement('div');
   private readonly says = document.createElement('p');
+  /** The last jump. It stays until the next one. */
+  private readonly flew = document.createElement('p');
   private readonly keys = new Map<string, HTMLButtonElement>();
 
   constructor(race: Race, private readonly actors: Actors, private readonly scene: THREE.Scene, swap: (kind: VehicleKind) => void) {
@@ -37,7 +39,7 @@ export class YardHud extends ArenaHud {
       ['Clear', () => this.game.clear()],
       ['Lines', (b) => b.setAttribute('aria-pressed', String((lines = !lines))), lines],
     ]);
-    this.bar.append(this.says);
+    this.bar.append(this.says, this.flew);
     document.body.append(this.bar);
     addEventListener('keydown', this.press);
   }
@@ -115,7 +117,7 @@ export class YardHud extends ArenaHud {
     const { leap } = game;
     if (leap) {
       game.leap = null;
-      this.tell(`${Math.round(leap.metres)} m far · ${leap.high.toFixed(1)} m high · ${(leap.seconds / PACE).toFixed(1)} s · ${Math.round(leap.speed * 3.6 * PACE)} km/h`, true, false, 5000);
+      this.flew.textContent = `${Math.round(leap.metres)} m far · ${leap.high.toFixed(1)} m high · ${(leap.seconds / PACE).toFixed(1)} s · ${Math.round(leap.speed * 3.6 * PACE)} km/h`;
     }
   }
 }
