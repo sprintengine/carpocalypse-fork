@@ -69,7 +69,8 @@ describe('the check for mistakes', () => {
 });
 
 test('twenty bots finish three laps, and use every road', () => {
-  const race = new Race(track, [], 4);
+  // In carnage they push each other off all the time, which says nothing about the roads.
+  const race = new Race(track, [], 4, undefined, undefined, 'easy');
   const used = new Set<string>();
   let resets = 0;
   while (race.time < 260 && race.racers.some((r) => r.finishedAt === null)) {

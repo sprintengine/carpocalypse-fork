@@ -49,6 +49,8 @@ export class Link {
   /** These fences are down. */
   onFences: (broken: number[]) => void = () => {};
   onAwards: (awards: Award[]) => void = () => {};
+  /** A bot has lost its temper with somebody. */
+  onRage: (id: number, at: number) => void = () => {};
   /** Somebody has taken over a bot. */
   onLate: (id: number, name: string, face: string) => void = () => {};
   /** The open matches that the party could go to, and how many people are online. */
@@ -207,6 +209,8 @@ export class Link {
       this.onSorry(m.why);
     } else if (m.t === 'awards') {
       this.onAwards(m.awards);
+    } else if (m.t === 'rage') {
+      this.onRage(m.id, m.at);
     } else if (m.t === 'end') {
       this.free();
       this.onEnd();

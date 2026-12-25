@@ -9,6 +9,7 @@ import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
 import { addDeckColliders } from './course';
 import { ALL, Damage, wrecked } from './damage';
+import { Feuds, type Fury } from './feuds';
 import type { Contest } from './contest';
 import { CHARGED, Moves, type Move } from './moves';
 import { Flags, PAINT, RULES, startOf, teamOf } from './flags';
@@ -51,6 +52,8 @@ export type RaceEvent =
   | { type: 'struck'; id: number; by: number; move: Move; at: V3 }
   /** Somebody drove boldly, and got some boost for it. */
   | { type: 'style'; id: number; way: Way }
+  /** A bot has lost its temper, and is after somebody. */
+  | { type: 'rage'; id: number; at: number }
   /** A vent has thrown somebody into the air. */
   | { type: 'vent'; id: number; at: V3 }
   /** On an arena: a vehicle broke or fell into the lava, and somebody has been put somewhere to start again. */
@@ -116,6 +119,8 @@ export interface Racer {
   wait: number;
   /** Who drives while no person does. Whoever stands in for a person is nobody in particular. */
   mind: Character | null;
+  /** Whom a bot is after, whatever it costs. */
+  fury: Fury | null;
   /** How close to the limit a bot drives. */
   skill: number;
   lane: number;
@@ -167,6 +172,7 @@ export class Race {
   private readonly style: Style;
   readonly damage = new Damage(this);
   readonly bombs: Bombs;
+  readonly feuds: Feuds;
   readonly moves: Moves;
   /** The one big thing that happens near the end, on a map that has one. */
   readonly calamity: Calamity | null;
@@ -246,11 +252,12 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, colour: mode === 'flags' ? PAINT[teamOf(id)] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, mind, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0,
+        wet: false, burn: 0, trouble: 0, wait: 0, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
     this.style = new Style(this);
+    this.feuds = new Feuds(this, seed);
     this.flags = mode === 'flags' ? new Flags(this) : null;
     this.infected = mode === 'infected' ? new Infected(this, this.rand) : null;
     this.contest = this.flags ?? this.infected;
@@ -582,6 +589,7 @@ export class Race {
         }
       }
     }
+    this.feuds.step(DT);
     this.style.step(DT);
     this.bombs.step(DT);
     this.moves.step(DT);

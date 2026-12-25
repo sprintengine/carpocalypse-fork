@@ -76,6 +76,8 @@ export type Tell =
   | { t: 'sorry'; why: 'gone' | 'full' | 'racing' }
   /** Who did what best so far, for everybody who has finished. */
   | { t: 'awards'; awards: Award[] }
+  /** The bot `id` has lost its temper, and is after `at`. */
+  | { t: 'rage'; id: number; at: number }
   | { t: 'end' }
   /** Nothing has happened, but the server is still there. */
   | { t: 'beat' }

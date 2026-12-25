@@ -59,6 +59,7 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #pad .lob { position: absolute; right: calc(max(14px, env(safe-area-inset-right)) + clamp(40px, 15vh, 60px) + 14px); bottom: calc(max(18px, env(safe-area-inset-bottom)) + min(46vh, 190px) + 5px); width: clamp(40px, 15vh, 60px); height: clamp(40px, 15vh, 60px); padding: 0; }
 #pad .lob svg { display: block; width: 100%; }
 #wow { position: absolute; top: 20%; left: 0; right: 0; text-align: center; font-size: clamp(26px, 6.5vh, 58px); color: #7fd4ff; text-shadow: 0 3px 0 rgb(20 30 60 / .6), 0 0 22px rgb(20 30 60 / .4); opacity: 0; }
+#wow.warning { color: #ff5a3c; text-shadow: 0 3px 0 rgb(50 8 8 / .7), 0 0 22px rgb(50 8 8 / .5); }
 #map { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(112px, calc(env(safe-area-inset-right) + 104px)); width: min(24vw, 230px); }
 .touch #map { width: min(20vw, 150px); }
 #big { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-size: min(34vh, 30vw); line-height: 1; color: #ffd21f; }

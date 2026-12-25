@@ -1,3 +1,4 @@
+import { TOP } from './cast';
 import { Contest } from './contest';
 import { wrecked } from './damage';
 import { clamp } from './noise';
@@ -170,7 +171,7 @@ export class Infected extends Contest {
     for (const r of race.racers) if (!r.remote) r.wait = this.over || this.out(r) ? 0 : Math.max(0, this.leaves(r) - race.time);
     const n = this.patients.length;
     const more = OUTBREAK.swift * clamp((n / 2 - (n - this.healthy)) / Math.max(1, n / 2 - 1), 0, 1);
-    for (const r of race.racers) r.vehicle.boost = this.sick(r) ? 1 + more : 1;
+    for (const r of race.racers) r.vehicle.boost = (this.sick(r) ? 1 + more : 1) * (r.bot ? TOP[race.bite] : 1);
     this.tell();
   }
 
