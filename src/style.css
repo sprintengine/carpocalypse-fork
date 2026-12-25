@@ -141,8 +141,8 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #options .own kbd { background: #ffd21f; color: #2a1206; }
 #rate { position: fixed; z-index: 7; top: max(4px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 0 .6em; border-radius: .3em; font: 600 14px/1.6 ui-monospace, monospace; white-space: nowrap; background: rgb(0 0 0 / .6); pointer-events: none; }
 #settings.finer ~ #rate { left: 8px; transform: none; }
-/* The score of a match is in its usual place. */
-.arena:not(.settings) #rate { top: 104px; }
+/* The score of a match is in its usual place, and what happens is told below this. */
+.arena:not(.settings) #rate { top: calc(max(10px, env(safe-area-inset-top)) + clamp(76px, 15vh, 120px) - 24px); }
 #rate[hidden] { display: none; }
 /* Something to look at while the game or another map loads. The bar moves by itself, because loading keeps the page busy. */
 .loading { background: #2a1007; }

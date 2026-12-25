@@ -216,6 +216,7 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
   probes.dispose();
   mirror?.dispose();
   reflect(stage);
+  prepare(warm);
   chores = true;
   // A picture that stands still has to be drawn again, and so do the roads on the small map.
   drawn = false;

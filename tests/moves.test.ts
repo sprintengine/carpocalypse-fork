@@ -223,6 +223,24 @@ test('nobody can throw friends, or everybody on the map, or again and again, wha
   race.dispose();
 });
 
+test('nobody is thrown again by messages from before a bot used the bumper for somebody', () => {
+  const race = new Race(trackOf('ember'), ['truck', 'jeep'], 3);
+  race.time = 5;
+  for (const l of race.flags!.lives) l.safe = 0;
+  const [a, old] = race.racers;
+  a.remote = true;
+  const { pos, fwd } = a.vehicle;
+  old.vehicle.place(add(pos, v3(fwd.x * 6, 0, fwd.z * 6)), 0, 0);
+  Object.assign(a, { uses: 5, used: 0, whom: [] });
+  // The first one must not make the next ones look new.
+  for (let i = 0; i < 3; i++) race.moves.hear(a, { uses: 4, whom: [old.id] }, false);
+  expect(race.events.filter((e) => e.type === 'struck')).toEqual([]);
+  // Somebody else that the last use has caught as well still flies.
+  race.moves.hear(a, { uses: 5, whom: [old.id] }, false);
+  expect(race.events.filter((e) => e.type === 'struck')).toHaveLength(1);
+  race.dispose();
+});
+
 test('a move spares friends in capture the flag, and costs foes health', () => {
   const race = new Race(trackOf('ember'), ['truck', 'jeep', 'jeep', 'jeep'], 3);
   race.racers.forEach((r) => (r.bot = false));

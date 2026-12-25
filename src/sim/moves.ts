@@ -170,16 +170,18 @@ export class Moves {
     // Every computer finds out for itself who drives through a fire. Whoever is named here already would not count any more.
     const known = moveOf(r) === 'fire' ? [] : whom.filter((id) => id < this.race.racers.length && this.may(r, this.race.racers[id]));
     const more = (uses - r.uses + 16) % 16;
+    // Whoever has counted fewer was away while a bot used the move for them. Its victims of before have flown already.
+    if (!old && more >= 8 && r.used < SOON) return;
     if (!old && (!more || r.used < SOON)) {
       r.uses = uses;
-      // The bumper may have caught one more since the last message. After a hold-up the message can be about an older use, and its victims have flown already.
+      // The bumper may have caught one more since the last message.
       if (moveOf(r) === 'flip' && !more && r.used < SOON) for (const id of known) if (!r.whom.includes(id)) {
         r.whom.push(id);
         this.flip(r, this.race.racers[id]);
       }
       return;
     }
-    // Whoever has counted fewer was away while a bot used the move for them, so that is no news either.
+    // Fewer is no news either.
     const news = more > 0 && more < 8;
     if (news && !old) this.use(r, known);
     if (news) r.charge = 0;
