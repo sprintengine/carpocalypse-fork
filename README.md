@@ -38,6 +38,11 @@ it, which costs them a wheel or throws them off their bike. Bots drop them too, 
 A small disc hangs over every other vehicle, in the colour that it has in the list. The people from your room have a larger one
 with a bright ring and their name, which you can also see through hills.
 
+Near the end of every race something big comes down on the road just ahead of the leader. In Red Canyon it is a boulder that rolls
+towards you, in Drowned Jungle a giant tree that falls across the road, in Snow Park an avalanche, and in The Cauldron a lump of
+lava. The ground shakes about four seconds before it gets there. Whoever is hit is wrecked, and whoever sees it can brake or steer
+round it. Each map has three places for it, and every race picks one of them.
+
 Every bot has its own look, with rams, chains, blades, horns and flags bolted on. They change nothing about how it drives.
 You buy the same parts for yourself with the points that every finished race earns: more for a better place, and a little for
 each stunt. Parts in the garage fit all four vehicles, and friends see them in a race. Points and parts stay in the browser
@@ -106,6 +111,9 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/` holds the track, the physics, the bots and the race rules. It has no browser code, so a server can run it too.
 - `src/sim/style.ts` decides what earns boost and how much, and keeps count for the awards. With friends the server hands out the awards.
 - `src/sim/damage.ts` decides what a crash breaks. The wheels that roll away are only for show, and `src/render/wheels.ts` draws them.
+- `src/sim/calamity.ts` holds the one big thing that happens in each race: where it can come down, when it begins and whom it hits.
+  Its movement depends only on the time since it began. So with friends the server sends that one time, and everybody sees the same.
+  `src/render/calamity.ts` draws it.
 - `src/sim/flags.ts` holds the rules of capture the flag: flags, health, scores and the end of a match. A map that has an `arena`
   is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
 - `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
