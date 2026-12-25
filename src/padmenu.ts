@@ -135,6 +135,8 @@ export class PadMenu {
     const { plate, pad } = this;
     const { box } = plate;
     const { y } = pad.step;
+    const way = Number(pad.hits.has(BUTTON.RB)) - Number(pad.hits.has(BUTTON.LB));
+    if (way) return plate.turn(way);
     if (done) return plate.done();
     if (back && !box.value) return plate.close();
     const signs = plate.code ? CODES : SIGNS;

@@ -1,3 +1,4 @@
+import { portraitOf } from './faces';
 import * as THREE from 'three';
 import { livery } from './render/models';
 import { TEAMS } from './sim/arena';
@@ -23,7 +24,7 @@ export class FlagHud {
   private readonly at = new THREE.Vector3();
   private readonly team: Team;
 
-  constructor(private readonly race: Race, private readonly mine: number, private readonly nameOf: (id: number) => string) {
+  constructor(private readonly race: Race, private readonly mine: number, private readonly nameOf: (id: number) => string, private readonly faceOf: (id: number) => string) {
     this.team = teamOf(mine);
     document.body.classList.add('teams');
     $('#sides').querySelectorAll<HTMLElement>('div').forEach((e, i) => {
@@ -230,8 +231,9 @@ export class FlagHud {
       rows.at(-1)!.style.setProperty('--team', TEAMS[team].colour);
       for (const r of this.race.standings) {
         if (teamOf(r.id) !== team) continue;
-        const dot = document.createElement('i');
-        dot.style.background = livery(r.colour).paint;
+        const dot = portraitOf(this.faceOf(r.id)) ?? document.createElement('i');
+        if (dot instanceof HTMLImageElement) dot.style.setProperty('--paint', TEAMS[team].colour);
+        else dot.style.background = livery(r.colour).paint;
         const l: Life = lives[r.id];
         row(r.id === this.mine ? 'me' : '', dot, this.nameOf(r.id), String(l.scored), String(l.sent), String(l.broke));
       }
