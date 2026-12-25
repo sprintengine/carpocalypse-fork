@@ -34,10 +34,10 @@ const ENGINES: Record<VehicleKind, { idle: number; full: number; vol: number }> 
 
 interface Loop { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode }
 
-/** Plays the recordings. They are fetched after the first picture, so they do not hold up the game. */
-/** How long a recording that did not arrive is left alone, in milliseconds. */
+/** How long a recording that did not arrive is left alone, in milliseconds. It gets longer every time. */
 const AGAIN = 10_000;
 
+/** Plays the recordings. They are fetched after the first picture, so they do not hold up the game. */
 export class Sound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -78,7 +78,7 @@ export class Sound {
   }
 
   /** The recording, or nothing while it is still on its way. */
-  private buffer(name: string): AudioBuffer | null {
+  private buffer(name: string, again = AGAIN): AudioBuffer | null {
     const b = this.ready.get(name);
     if (b || !this.ctx || this.asked.has(name)) return b ?? null;
     this.asked.add(name);
@@ -89,8 +89,8 @@ export class Sound {
       else {
         setTimeout(() => {
           this.asked.delete(name);
-          this.buffer(name);
-        }, AGAIN);
+          this.buffer(name, again * 2);
+        }, again);
       }
       this.raw.delete(name);
     }).catch(() => {});

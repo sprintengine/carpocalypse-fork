@@ -514,7 +514,12 @@ $('#back').addEventListener('click', () => {
 $('#quit').addEventListener('click', () => {
   if (current !== 'race') return;
   $('#close').click();
+  // Whoever has finished already gets the points, as if the results had come up.
+  if (race && race.racers[mine].finishedAt !== null) pay();
   clear();
+  menu.settle((at) => stage.arrive(at));
+  // The server may have gone in the meantime.
+  if (!link) menu.tame(bite);
   // A bot drives on for them, and the others go on racing.
   link?.back();
   mine = menu.lobby?.you ?? 0;
