@@ -174,7 +174,7 @@ export class Link {
     } else if (m.t === 'start') {
       this.seed = m.seed;
       // They went back while the connection was down, so the server has not heard of it.
-      if (m.seed === this.left) return this.ask({ t: 'back' });
+      if (m.seed === this.left) return this.ask({ t: 'back', seed: m.seed });
       this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears);
     } else if (m.t === 'awards') {
       this.onAwards(m.awards);
@@ -221,7 +221,7 @@ export class Link {
   back(): void {
     this.race = null;
     this.left = this.seed;
-    this.ask({ t: 'back' });
+    this.ask({ t: 'back', seed: this.seed ?? undefined });
   }
 
   leave(): void {

@@ -171,6 +171,8 @@ export class Room {
       p.ready = true;
       this.tellRoom();
     } else if (data.t === 'back' || data.t === 'leave') {
+      // The next race may have begun while this was on its way, and their page is in that one by now.
+      if (data.t === 'back' && data.seed !== undefined && this.race && p.id >= 0 && data.seed !== this.seed) return;
       // They want to change something first.
       p.ready = false;
       if (p.id >= 0) {

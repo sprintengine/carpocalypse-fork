@@ -35,7 +35,8 @@ export type Ask =
   /** Starts the countdown, in which everybody picks a vehicle. */
   | { t: 'go' }
   | { t: 'ready' }
-  | { t: 'back' }
+  /** Back from the race with this seed to the room. */
+  | { t: 'back'; seed?: number }
   | { t: 'leave' };
 
 declare const __BUILD__: string;
