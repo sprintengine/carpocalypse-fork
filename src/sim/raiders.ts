@@ -32,6 +32,13 @@ interface Mind {
 const LEAP = { pace: 22.5, from: 62, lip: 7 };
 /** A guard goes for whoever comes this close to the flag. Everybody goes for a foe who is this close in front of them. */
 const NEAR = { guard: 66, foe: 30 };
+/**
+ * Where the others drive while one of their team has the flag, by role: metres ahead of the carrier and to the side. Nobody
+ * is right in front of them or right behind them.
+ */
+const COVER: Record<Role, [ahead: number, side: number]> = { attack: [15, 10], chase: [11, -11], escort: [-10, 8], guard: [-13, -8] };
+/** Foes who are this close to their carrier come first. */
+const THREAT = 32;
 /** They think again after this many steps. */
 const THINK = 4;
 /** How hard they brake and turn, in m/s². */
@@ -79,8 +86,43 @@ export class Raiders {
     return !this.flags.out(r) && r.vehicle.crewed;
   }
 
+  /** The one of their own team who has the flag, unless it is themselves. */
+  private carrier(r: Racer): Racer | null {
+    const { by } = this.flags.flags[1 - teamOf(r.id)];
+    return by === null || by === r.id ? null : this.race.racers[by];
+  }
+
+  /** A place beside their carrier that moves along with them, and how fast to go there. */
+  private cover(r: Racer, friend: Racer, dry: boolean): { x: number; z: number; way: Field; most: number } {
+    const { nav } = this.flags;
+    const [ahead, side] = COVER[this.minds[r.id].role];
+    const { pos, fwd, body } = friend.vehicle;
+    const vel = body.linvel();
+    const pace = Math.hypot(vel.x, vel.z);
+    const [dx, dz] = pace > 3 ? [vel.x / pace, vel.z / pace] : [fwd.x, fwd.z];
+    // Two of them attack, and they take one side each.
+    const s = Math.floor(r.id / 2) === 2 ? -side * 1.7 : side;
+    const [x, z] = nav.nearest(pos.x + dx * ahead - dz * s, pos.z + dz * ahead + dx * s);
+    const left = (x - r.vehicle.pos.x) * dx + (z - r.vehicle.pos.z) * dz;
+    // They look a little further, so that nobody turns round for a place that they have just passed.
+    const [u, v] = nav.nearest(x + dx * 12, z + dz * 12);
+    return { x: u, z: v, way: nav.to(u, v, dry), most: Math.max(5, pace + left * 0.6) };
+  }
+
+  /** A place on the way home of somebody who has their flag, where they can be first. */
+  private ambush(r: Racer, thief: Racer, dry: boolean): { x: number; z: number; way: Field } {
+    const { nav } = this.flags;
+    const { pos } = thief.vehicle;
+    const way = nav.path(nav.home(teamOf(thief.id), -1, dry), pos.x, pos.z, 140);
+    let at = way.findIndex(([x, z], i) => this.far(r, { x, z }) < i * 2.5 * 0.9);
+    if (at < 0) at = 0;
+    // Close to them, they go for the vehicle itself.
+    const [x, z] = this.far(r, pos) < 28 || !way.length ? [pos.x, pos.z] : way[at];
+    return { x, z, way: nav.to(x, z, dry) };
+  }
+
   /** Where they want to go: a place, and the way there when it is not right in front of them. */
-  private goal(r: Racer): { x: number; z: number; way: Field | null } {
+  private goal(r: Racer): { x: number; z: number; way: Field | null; most?: number } {
     const { race, flags } = this;
     const { nav, arena } = flags;
     const mind = this.minds[r.id];
@@ -96,8 +138,14 @@ export class Raiders {
       return { x: base.x + wide * Math.cos(a), z: base.z + wide * Math.sin(a), way: null };
     };
     if (prize.by === r.id) return own.home || this.far(r, base) > 24 ? { x: base.x, z: base.z, way: nav.home(team, mind.pick, dry) } : round(15);
+    const friend = this.carrier(r);
+    if (own.by !== null) {
+      // Everybody goes after the thief, apart from one who stays with their own carrier, or goes for the other flag.
+      const stays = friend ? mind.role === 'escort' : Math.floor(r.id / 2) === 0;
+      if (!stays) return this.ambush(r, race.racers[own.by], dry);
+    }
     // When both flags are gone, nobody can score before their own is back.
-    const chases = mind.role === 'chase' || mind.role === 'guard' || (prize.by !== null && mind.role !== 'escort');
+    const chases = mind.role === 'chase' || mind.role === 'guard' || (friend && mind.role !== 'escort');
     if (!own.home && (chases || this.far(r, own.pos) < 70)) return to(own);
     if (mind.role === 'guard') {
       const foe = race.racers.filter((o) => teamOf(o.id) !== team && this.there(o) && !flags.lives[o.id].safe && Math.hypot(o.vehicle.pos.x - base.x, o.vehicle.pos.z - base.z) < NEAR.guard)
@@ -105,7 +153,7 @@ export class Raiders {
       if (foe) return { x: foe.vehicle.pos.x, z: foe.vehicle.pos.z, way: nav.to(foe.vehicle.pos.x, foe.vehicle.pos.z, dry) };
       return this.far(r, base) > 24 ? { x: base.x, z: base.z, way: nav.home(team, mind.pick, dry) } : round(15);
     }
-    return to(prize);
+    return friend ? this.cover(r, friend, dry) : to(prize);
   }
 
   /** Somebody of the other team whom they can hit from here. */
@@ -113,6 +161,7 @@ export class Raiders {
     const { race, flags } = this;
     const v = r.vehicle;
     const own = flags.flags[teamOf(r.id)];
+    const friend = this.carrier(r)?.vehicle.pos;
     if (flags.carried(r) || v.speed < 6) return null;
     let [best, least]: [Racer | null, number] = [null, Infinity];
     for (const o of race.racers) {
@@ -121,11 +170,12 @@ export class Raiders {
       const [dx, dz] = [q.x - v.pos.x, q.z - v.pos.z];
       const ahead = dx * v.fwd.x + dz * v.fwd.z;
       const side = Math.abs(dx * -v.fwd.z + dz * v.fwd.x);
-      const thief = own.by === o.id;
+      // Whoever has their flag, or gets close to their carrier.
+      const thief = own.by === o.id || (!!friend && Math.hypot(q.x - friend.x, q.z - friend.z) < THREAT);
       if (ahead < 0 || Math.hypot(ahead, side) > NEAR.foe * (thief ? 1.7 : 1) || side > (thief ? 4 + ahead : 2 + ahead * 0.4) || Math.abs(q.y - v.pos.y) > 4) continue;
       // Whoever is on the way to a flag does not turn round for everybody.
       if (!thief && this.minds[r.id].role === 'attack' && (r.id + o.id) % 3) continue;
-      const far = ahead + side - (thief ? 50 : 0);
+      const far = ahead + side - (own.by === o.id ? 100 : thief ? 50 : 0);
       if (far < least && flags.nav.clear(v.pos.x, v.pos.z, q.x, q.z, 3)) [best, least] = [o, far];
     }
     return best;
@@ -152,7 +202,7 @@ export class Raiders {
       if (nav.clear(pos.x, pos.z, pos.x + fx, pos.z + fz, 4)) return void Object.assign(mind, { x, z });
     }
     if (!goal.way || (this.far(r, goal) < 22 && nav.clear(pos.x, pos.z, goal.x, goal.z, 3))) {
-      mind.most = goal.way ? 10 + this.far(r, goal) * 0.7 : 12;
+      mind.most = goal.most ?? (goal.way ? 10 + this.far(r, goal) * 0.7 : 12);
       return void Object.assign(mind, { x: goal.x, z: goal.z });
     }
     let path = nav.path(goal.way, pos.x, pos.z, 50 + speed * 2);
@@ -192,6 +242,7 @@ export class Raiders {
     if (soon.some(([x, z]) => nav.kindAt(x, z) === 'flood')) mind.most = Math.min(mind.most, 13);
     if (leap) mind.most = Math.min(mind.most, leap.most);
     if (tight < 13) mind.most = Math.min(mind.most, 8 + tight * 1.5);
+    if (goal.most && this.far(r, goal) < 40) mind.most = Math.min(mind.most, goal.most);
   }
 
   /**
@@ -288,6 +339,7 @@ export class Raiders {
     const [tx, tz] = [mind.x - pos.x, mind.z - pos.z];
     const speed = Math.max(0, v.speed);
     let push = 0;
+    let behind = Infinity;
     for (const b of race.bombs.list) {
       const [dx, dz] = [b.pos.x - pos.x, b.pos.z - pos.z];
       const ahead = dx * v.fwd.x + dz * v.fwd.z;
@@ -301,6 +353,18 @@ export class Raiders {
       const [dx, dz] = [o.vehicle.pos.x - pos.x, o.vehicle.pos.z - pos.z];
       const ahead = dx * v.fwd.x + dz * v.fwd.z;
       const off = dx * -v.fwd.z + dz * v.fwd.x;
+      if (teamOf(o.id) === teamOf(r.id)) {
+        // They make room for a friend in good time, and they brake when there is no room.
+        const theirs = o.vehicle.body.linvel();
+        const closing = speed - (theirs.x * v.fwd.x + theirs.z * v.fwd.z);
+        const long = v.spec.half.z + o.vehicle.spec.half.z;
+        // Their carrier comes up from behind, so they clear the way.
+        if (flags.carried(o) && ahead < 0 && closing < -0.5 && Math.abs(off) < 4 && -ahead < long + 4 - closing * 1.5 && nav.roomAt(pos.x, pos.z) > 5) push += off > 0 ? -0.4 : 0.4;
+        if (ahead <= 0 || closing < 0.5 || Math.abs(off) > 3.4 || ahead > long + 3 + closing * 1.2) continue;
+        if (nav.roomAt(pos.x, pos.z) > 5) push += off > 0 ? -0.4 : 0.4;
+        if (Math.abs(off) < 2.6) behind = Math.min(behind, Math.max(4, speed - closing + (ahead - long - 1.5) * 1.2));
+        continue;
+      }
       if (ahead > 0 && ahead < 5 + speed * 0.6 && Math.abs(off) < 2.6 && o.vehicle.speed < speed + 1 && nav.roomAt(pos.x, pos.z) > 5) push += off > 0 ? -0.2 : 0.2;
     }
     const angle = Math.atan2(tx * -v.fwd.z + tz * v.fwd.x, tx * v.fwd.x + tz * v.fwd.z);
@@ -309,7 +373,7 @@ export class Raiders {
     // With the wheel all the way round, a slow vehicle spins on the spot.
     const wheel = 1 - 0.3 * slowly(speed);
     c.steer = clamp((angle + clamp(push, -0.5, 0.5) + slip * 0.4) * 2.6, -wheel, wheel);
-    let most = mind.most;
+    let most = Math.min(mind.most, behind);
     if (!mind.jump && v.grounded && this.danger(r)) most = 0;
     c.throttle = speed < most ? 1 : 0;
     c.brake = speed > most + 2 ? clamp((speed - most) / 6, 0.25, 1) : 0;
