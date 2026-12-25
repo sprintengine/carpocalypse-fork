@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Open, Tell } from './net/wire';
+import { portraitOf } from './faces';
 import { free } from './render/kit';
 import { flat, underneath } from './render/under';
 import { livery, buildSeatedRider, buildPart, buildVehicle, type VehicleModel } from './render/models';
@@ -403,6 +404,8 @@ export class Menu {
   }
 
   nameOf: (id: number) => string = String;
+  /** The picture of a person, or nothing for a bot. */
+  faceOf: (id: number) => string = () => '';
 
   /** Your own name has changed. */
   rename(): void {
@@ -452,7 +455,7 @@ export class Menu {
       dot.style.background = livery(p.colour).paint;
       li.classList.toggle('wait', picking && !l.ready[p.colour]);
       li.classList.toggle('mate', l.match !== null && l.mates[p.colour]);
-      li.append(dot, this.nameOf(p.colour));
+      li.append(dot, ...[portraitOf(this.faceOf(p.colour))].filter((f) => f !== null), this.nameOf(p.colour));
       return li;
     });
     $('#others').replaceChildren(...rest);
@@ -460,7 +463,7 @@ export class Menu {
     $('#names').replaceChildren(...this.grid.slice(0, ROW).map((p) => {
       const waits = picking && !l.ready[p.colour];
       const me = p.colour === l.you;
-      p.name.textContent = `${this.nameOf(p.colour)}${waits && !me ? '…' : ''}`;
+      p.name.replaceChildren(...[portraitOf(this.faceOf(p.colour))].filter((f) => f !== null), `${this.nameOf(p.colour)}${waits && !me ? '…' : ''}`);
       p.name.className = [me ? 'me' : l.match !== null && l.mates[p.colour] ? 'mate' : '', waits && !me ? 'wait' : ''].join(' ');
       return p.name;
     }));

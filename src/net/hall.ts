@@ -52,7 +52,7 @@ export class Hall {
     // The first one who comes with a code opens the party, and the others find it there. So people can agree on a code
     // of their own, and both the parties and their matches come back after the server has restarted.
     const room = this.where(party) ?? this.back(ask.match, what, from) ?? this.open(party, what, from);
-    const token = room?.join(send, ask.kind, ask.token, secret, ask.name, ask.gear, party);
+    const token = room?.join(send, ask.kind, ask.token, secret, ask.name, ask.gear, party, ask.face);
     if (!room || !token) return 'full';
     this.seats.set(send, { room, token, from, board: '' });
     return null;

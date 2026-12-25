@@ -127,10 +127,11 @@
       </div>
     </section>
     <button id="call" aria-haspopup="dialog"></button>
-    <section id="badge" role="dialog" aria-label="Your name">
+    <section id="badge" role="dialog" aria-label="Your name and picture">
       <form>
         <label for="name">Your name</label>
         <input id="name" placeholder="Optional" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" spellcheck="false" />
+        <div id="faces" role="group" aria-label="Your picture"></div>
         <p>Up and down change the letter. Right adds one.</p>
         <p id="wrong" role="alert"></p>
         <button class="go">Done</button>
