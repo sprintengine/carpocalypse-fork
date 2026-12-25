@@ -5,6 +5,8 @@
   "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  // The old address on workers.dev keeps working, because points and parts stay in the browser under the address that earned them.
+  "routes": [{ "pattern": "carpocalypse.gamedog.dev", "custom_domain": true }],
   "build": { "command": "npm run build" },
   "assets": { "directory": "./dist" },
   "containers": [

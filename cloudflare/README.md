@@ -4,6 +4,9 @@ Cloudflare serves the page and the sounds. The game server from the `Dockerfile`
 [Container](https://developers.cloudflare.com/containers/), which stops 15 minutes after the last person has left and
 starts again when somebody presses Play online.
 
+The game is on <https://carpocalypse.gamedog.dev>. To put a copy on your own account, change `routes` in `wrangler.jsonc` to your own domain,
+or take it out.
+
 ## In the browser
 
 1. Containers need the **Workers Paid** plan, which is $5 a month. Turn it on in the
