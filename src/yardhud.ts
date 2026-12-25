@@ -3,6 +3,10 @@ import { ArenaHud, arrow } from './arenahud';
 import type { Actors } from './render/actors';
 import { livery } from './render/models';
 import { Guides } from './render/yard';
+import { Aim } from './aim';
+import type { Chase } from './chase';
+import type { Input } from './input';
+import { FEELS, type FeelName } from './sim/feel';
 import { headed, pointed, slide } from './sim/foresee';
 import { FIELDS, REACH, SURFACES, WIDE } from './sim/maps/yard';
 import type { Mood, Practice } from './sim/practice';
@@ -12,6 +16,10 @@ import { KINDS, PACE, type VehicleKind } from './sim/vehicle';
 
 const VEHICLES: Record<VehicleKind, string> = { jeep: 'Jeep', bike: 'Bike', buggy: 'Buggy', truck: 'Truck' };
 const FOES: Record<Mood, string> = { attacks: 'Attacker', chases: 'Chaser', flees: 'Runner', parked: 'Parked car' };
+const STEERING: Record<'now' | FeelName, string> = { now: 'Now', drift: 'Drift', rally: 'Rally', look: 'Look' };
+const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB'];
+/** How it steers. Like the lines, it outlasts a change of vehicle. */
+let steering: keyof typeof STEERING = 'now';
 /** How far ahead the lines reach, in seconds. */
 const AHEAD = 1.4;
 /** Whether the lines are on. It outlasts a change of vehicle. */
@@ -25,15 +33,17 @@ export class YardHud extends ArenaHud {
   private readonly says = document.createElement('p');
   /** The last jump. It stays until the next one. */
   private readonly flew = document.createElement('p');
+  private aim: Aim | null = null;
   private readonly keys = new Map<string, HTMLButtonElement>();
 
-  constructor(race: Race, private readonly actors: Actors, private readonly scene: THREE.Scene, swap: (kind: VehicleKind) => void) {
+  constructor(race: Race, private readonly actors: Actors, private readonly scene: THREE.Scene, swap: (kind: VehicleKind) => void, private readonly chase: Chase) {
     super(race, 0, () => '', 'yard', []);
     this.game = race.practice!;
     scene.add(this.guides.group);
     this.bar.id = 'yard';
     const mine = this.game.me.vehicle.kind;
     this.row(KINDS.map((k) => [VEHICLES[k], () => k !== mine && swap(k), k === mine]));
+    this.wheels();
     this.row([
       ...(Object.keys(FOES) as Mood[]).map((m): [string, () => void] => [FOES[m], () => void this.game.bring(m)]),
       ['Clear', () => this.game.clear()],
@@ -44,22 +54,60 @@ export class YardHud extends ArenaHud {
     addEventListener('keydown', this.press);
   }
 
+  private count = 0;
   /** The buttons have the number keys, in the order in which they stand there. */
   private row(buttons: [name: string, run: (b: HTMLButtonElement) => void, on?: boolean][]): void {
     const div = document.createElement('div');
     for (const [name, run, on] of buttons) {
-      const b = document.createElement('button');
-      const key = String((this.keys.size + 1) % 10);
-      const small = document.createElement('kbd');
-      small.textContent = key;
-      b.append(small, name);
+      const key = String((this.count = (this.count + 1) % 10));
+      const b = this.button(key, `Digit${key}`, name, run);
       if (on !== undefined) b.ariaPressed = String(on);
-      // Otherwise the handbrake key would press it again.
-      b.addEventListener('click', () => (b.blur(), run(b)));
-      this.keys.set(`Digit${key}`, b);
       div.append(b);
     }
     this.bar.append(div);
+  }
+
+  private button(key: string, code: string, name: string, run: (b: HTMLButtonElement) => void): HTMLButtonElement {
+    const b = document.createElement('button');
+    const small = document.createElement('kbd');
+    small.textContent = key;
+    b.append(small, name);
+    // Otherwise the handbrake key would press it again.
+    b.addEventListener('click', () => (b.blur(), run(b)));
+    this.keys.set(code, b);
+    return b;
+  }
+
+  /** The ways to steer stand beside the vehicles, because both change how it drives. */
+  private wheels(): void {
+    const names = Object.keys(STEERING) as (keyof typeof STEERING)[];
+    const buttons = names.map((name, i) => {
+      const b = this.button(LETTERS[i].slice(3), LETTERS[i], STEERING[name], () => {
+        steering = name;
+        choose();
+      });
+      this.bar.lastElementChild!.append(b);
+      return b;
+    });
+    buttons[0].classList.add('apart');
+    const choose = (): void => {
+      buttons.forEach((b, i) => (b.ariaPressed = String(names[i] === steering)));
+      this.game.me.vehicle.feel = steering === 'now' ? null : FEELS[steering];
+      this.aim?.dispose();
+      this.aim = steering === 'look' ? new Aim(this.chase) : null;
+    };
+    choose();
+  }
+
+  /** Lets looking around steer, if the player has picked that. Call this after the controls have been read. */
+  steer(dt: number, input: Input): void {
+    const { vehicle, controls, ragdoll } = this.game.me;
+    if (!ragdoll) this.aim?.steer(dt, vehicle, controls, input);
+  }
+
+  /** The vehicle is back at a start. */
+  reset(): void {
+    this.aim?.reset();
   }
 
   private readonly press = (e: KeyboardEvent): void => {
@@ -68,6 +116,7 @@ export class YardHud extends ArenaHud {
 
   override dispose(): void {
     super.dispose();
+    this.aim?.dispose();
     removeEventListener('keydown', this.press);
     this.scene.remove(this.guides.group);
     this.guides.dispose();

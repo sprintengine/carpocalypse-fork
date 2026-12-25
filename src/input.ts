@@ -215,6 +215,11 @@ export class Input {
     this.pad.spend();
   }
 
+  /** How far the wheel is turned now, from -1 for left to 1 for right. */
+  get wheelAt(): number {
+    return Math.abs(this.steer) < 0.01 ? 0 : this.steer;
+  }
+
   /** `pace` is how fast they are going, in m/s. */
   read(dt: number, out: Controls, pace: number): void {
     if (this.idle) {
@@ -249,7 +254,7 @@ export class Input {
     const more = !hand && target * this.steer >= 0 && Math.abs(target) > Math.abs(this.steer);
     this.steer += (target - this.steer) * Math.min(1, dt * 11 * (more ? 1 - 0.55 * rush(pace) : 1));
     if (this.touch) this.wheel.style.transform = `rotate(${(this.steer * 115).toFixed(1)}deg)`;
-    out.steer = Math.abs(this.steer) < 0.01 ? 0 : this.steer;
+    out.steer = this.wheelAt;
     this.throttle = throttle;
     out.throttle = throttle;
     out.brake = brake;

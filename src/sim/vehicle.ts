@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { BOOST } from './boosts';
+import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
 import { WATER_Y, type Track } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, yawQ, type Q4, type V3 } from './vec';
@@ -222,6 +223,12 @@ export class Vehicle {
   private asked = 0;
   /** How far the nose points to the left of the way that the vehicle goes, in radians. */
   askew = 0;
+  /** Another way to steer. Only the test yard sets it. */
+  feel: Feel | null = null;
+  /** For `feel`: how fast the way that it goes turns, in radians a second, where it went a step ago, and where the wheel was lately. */
+  private bending = 0;
+  private went: number | null = null;
+  private lately = 0;
 
   constructor(
     private readonly R: typeof RAPIER,
@@ -301,6 +308,7 @@ export class Vehicle {
     this.airTime = 0;
     this.nitro = this.jet = this.scorched = 0;
     [this.slid, this.headed] = [0, null];
+    [this.bending, this.went, this.lately] = [0, null, 0];
     this.lit = false;
     this.impact = 0;
     this.crewed = true;
@@ -323,7 +331,10 @@ export class Vehicle {
     const floor = pos.y + s.wheelY - s.wheelR;
     const lava = this.lavaAt(pos.x, pos.z);
     this.inLava = floor < lava - 0.1 && this.track.heightAt(pos.x, pos.z) < lava;
-    const ctl: Controls = this.crewed && !this.inLava ? c : { throttle: 0, brake: 0, steer: 0, handbrake: false };
+    let ctl: Controls = this.crewed && !this.inLava ? c : { throttle: 0, brake: 0, steer: 0, handbrake: false };
+    const { feel } = this;
+    // Whoever looks far to the side brakes a little without noticing, so that the vehicle comes round.
+    if (feel?.name === 'look' && this.speed > 12) ctl = { ...ctl, throttle: ctl.throttle * (1 - 0.35 * Math.abs(ctl.steer)), brake: Math.max(ctl.brake, 0.12 * Math.abs(ctl.steer)) };
 
     // Less steering at speed, so that a tap on a keyboard does not spin the vehicle round. Going sideways counts as speed too.
     // Otherwise the steering would get sharper the further a slide goes, and whoever brakes in a bend would end up backwards.
@@ -345,8 +356,8 @@ export class Vehicle {
     const tyres = this.track.tyresAt(pos.x, pos.y, pos.z);
     const hold = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
     const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);
-    const wide = 1 - WIDE.gas * (bike ? BIKE.wide : 1) * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
-    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold * (this.scorched ? SCORCHED.grip : 1) * (ctl.handbrake ? 1 : wide);
+    const wide = 1 - WIDE.gas * (feel ? feel.wide : bike ? BIKE.wide : 1) * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
+    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (ctl.handbrake ? 1 : wide);
 
     const perWheel = s.mass / 4;
     const k = perWheel * 105;
@@ -413,7 +424,7 @@ export class Vehicle {
       w.spin += (vf / s.wheelR) * dt;
 
       let mu = s.grip * gripMul * (gone ? LAME.grip : 1);
-      if (!w.front) mu *= ctl.handbrake ? s.tail * 0.65 : bike ? 1 - (1 - BIKE.tail) * Math.abs(ctl.steer) : loose * kicked;
+      if (!w.front) mu *= ctl.handbrake ? s.tail * 0.65 : feel ? feel.tail : bike ? 1 - (1 - BIKE.tail) * Math.abs(ctl.steer) : loose * kicked;
       const limit = mu * Math.max(load, perWheel * 4) * dt;
       const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1) * (this.scorched ? SCORCHED.top : 1);
       let drive = 0;
@@ -482,22 +493,22 @@ export class Vehicle {
       }
       if (this.grounded >= 2) {
         // A gentle push towards the turn that the driver asked for.
-        const wanted = this.turn(ctl.handbrake, ctl.throttle, s.grip * gripMul * GRAVITY, pace) + this.pull();
+        const wanted = (feel ? this.felt(feel, ctl, pace, hold, long, dt) : this.turn(ctl.handbrake, ctl.throttle, s.grip * gripMul * GRAVITY, pace)) + this.pull();
         const yawRate = dot(body.angvel(), up);
         const now = body.linvel();
         const fast = Math.hypot(now.x, now.z);
         if (this.speed > 3 && ctl.throttle && fast < s.vmax) {
           const lost = Math.min(0.7, Math.sqrt(Math.max(0, 1 - (this.speed / Math.max(fast, this.speed)) ** 2)));
-          body.setLinvel(add(now, mul(v3(now.x, 0, now.z), (DRIFT.carry * (ctl.handbrake || bike ? 1 : 1 - (1 - WIDE.carry) * swift) * Math.min(1, gripMul) * lost * ctl.throttle * dt) / fast)), true);
+          body.setLinvel(add(now, mul(v3(now.x, 0, now.z), (DRIFT.carry * (feel ? feel.carry : ctl.handbrake || bike ? 1 : 1 - (1 - WIDE.carry) * swift) * Math.min(1, gripMul) * lost * ctl.throttle * dt) / fast)), true);
         }
-        let yaw = yawRate + (wanted - yawRate) * Math.min(1, dt * (ctl.handbrake ? 3.5 : bike ? BIKE.hold : 5) * Math.max(0.6, hold));
+        let yaw = yawRate + (wanted - yawRate) * Math.min(1, dt * (feel ? feel.firm : ctl.handbrake ? 3.5 : bike ? BIKE.hold : 5) * Math.max(0.6, hold));
         // Braking takes the hold from the back tyres, and that alone may not spin anybody round. The handbrake may.
         const askew = (this.askew = -Math.atan2(dot(now, left), this.speed));
-        if (!ctl.handbrake && this.speed > 0 && fast > 6 && yaw * askew > 0) yaw *= 1 - clamp((Math.abs(askew) - this.out(ctl.throttle, pace)) / 0.4, 0, 1);
+        if (!feel && !ctl.handbrake && this.speed > 0 && fast > 6 && yaw * askew > 0) yaw *= 1 - clamp((Math.abs(askew) - this.out(ctl.throttle, pace)) / 0.4, 0, 1);
         body.setAngvel(add(body.angvel(), mul(up, yaw - yawRate)), true);
         this.slideOut(Math.abs(askew), pace, dt);
       }
-    } else [this.slid, this.headed] = [0, null];
+    } else [this.slid, this.headed, this.went] = [0, null, null];
     if (this.inWater) {
       const drag = clamp(depth, 0, 1.6) * 0.42 * dt;
       const v = body.linvel();
@@ -587,6 +598,29 @@ export class Vehicle {
     const nose = Math.sign(asked) * (most + (steady - most) * full);
     const straight = 1 - clamp(Math.abs(this.steerAngle) / 0.06, 0, 1);
     return nose - askew * DRIFT.back * straight;
+  }
+
+  /** The same for another way to steer. */
+  private felt(feel: Feel, c: Controls, pace: number, hold: number, long: number, dt: number): number {
+    const { x, z } = this.body.linvel();
+    const way = Math.atan2(x, z);
+    const turned = this.went === null || pace < 3 ? 0 : Math.atan2(Math.sin(way - this.went), Math.cos(way - this.went)) / dt;
+    this.went = way;
+    this.bending += (clamp(turned, -3, 3) - this.bending) * Math.min(1, dt * 10);
+    const flick = clamp(-c.steer * Math.sign(this.lately) * Math.abs(this.lately) * 2, 0, 1);
+    this.lately += (c.steer - this.lately) * Math.min(1, dt * 2.5);
+    const left = rotate(this.body.rotation(), v3(1, 0, 0));
+    return nose(feel, {
+      asked: c.steer, askew: this.speed > 0 ? -Math.atan2(dot(v3(x, 0, z), left), this.speed) : 0, way: this.bending,
+      rolling: clamp((this.speed * Math.tan(this.steerAngle)) / long, -2.2, 2.2), gas: c.throttle, brake: this.speed > 0 ? c.brake : 0, handbrake: c.handbrake,
+      pace: this.speed > 0 || feel.name === 'look' ? pace : 0, slick: clamp(1 - hold, 0, 1), flick,
+    });
+  }
+
+  /** Where the front wheels point on the screen. In a slide they point down the road, as those of a rally driver do. */
+  get shown(): number {
+    if (!this.feel || this.feel.name === 'look' || this.speed < 3) return this.steerAngle;
+    return clamp(this.steerAngle * 0.4 - this.askew * clamp(Math.abs(this.askew) / 0.2, 0, 1), -0.65, 0.65);
   }
 
   /** How much a missing wheel turns the vehicle, in radians a second. */
