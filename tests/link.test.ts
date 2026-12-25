@@ -99,6 +99,22 @@ test('a phone that was asleep comes back to the race and to the room', () => {
   expect(b.link.lobby!.code).toBe(a.link.lobby!.code);
 });
 
+test('a phone that was asleep knows again where on the lap everybody is, so the bots drive on when the server stops', () => {
+  const { net, friends: [a, b] } = racing([HOME, MOBILE]);
+  net.run(3);
+  b.hidden = b.dead = true;
+  net.run(38);
+  b.hidden = b.dead = false;
+  b.link.wake();
+  net.run(3);
+  const { track, racers } = b.race!;
+  for (const r of racers) expect(Math.abs(track.apart(r.s, track.placeOf(r.progress))), `racer ${r.id}`).toBeLessThan(60);
+  // From here on this page is alone with the bots. Nearly all of them were put back on the wrong piece of road before.
+  a.dead = b.dead = true;
+  net.run(6);
+  expect(racers.filter((r) => r.vehicle.speed > 5).length).toBeGreaterThan(7);
+});
+
 test('everybody meets in the same room again after the server has restarted', () => {
   const { net, friends } = racing([HOME, WIFI, MOBILE]);
   net.run(4);
@@ -181,4 +197,76 @@ test('somebody who leaves the page while they wait drives on when they come back
   a.hidden = false;
   net.run(0.2);
   expect(me.wait).toBe(0);
+});
+
+test('a bomb is not lost when the connection holds up the messages about it, and nobody sees it twice', () => {
+  const { net, friends: [a, b] } = racing([HOME, HOME]);
+  net.run(5);
+  const races = [b.race!, [...net.rooms.values()][0]['race']!, a.race!];
+  const seen = [0, 0, 0];
+  races.forEach((race, i) => {
+    const drop = race.bombs.drop.bind(race.bombs);
+    race.bombs.drop = (r) => {
+      if (r.id === 1) seen[i]++;
+      drop(r);
+    };
+  });
+  // First what the driver sends arrives late and all at once, then what the friend hears, and then nothing does.
+  for (const [n, slow] of [b, a, null].entries()) {
+    if (slow) slow.quality = { ...HOME, delay: 400 };
+    net.run(0.05);
+    b.race!.bombs.drop(b.race!.racers[1]);
+    net.run(0.05);
+    if (slow) slow.quality = HOME;
+    net.run(2);
+    expect(seen).toEqual([n + 1, n + 1, n + 1]);
+  }
+});
+
+test('whoever comes back to a hidden page does not find the bombs from meanwhile', () => {
+  const { net, friends: [a, b] } = racing([HOME, HOME]);
+  net.run(5);
+  a.hidden = true;
+  net.run(2);
+  b.race!.bombs.drop(b.race!.racers[1]);
+  net.run(5);
+  let seen = 0;
+  const drop = a.race!.bombs.drop.bind(a.race!.bombs);
+  a.race!.bombs.drop = (r) => {
+    if (r.id === 1) seen++;
+    drop(r);
+  };
+  a.hidden = false;
+  net.run(1);
+  expect(seen).toBe(0);
+});
+
+test('whoever goes back to the room while the connection is down is not pulled into the race again', () => {
+  const { net, friends: [a, b] } = racing([HOME, WIFI]);
+  net.run(4);
+  b.cut();
+  b.link.back();
+  net.run(4);
+  expect(b.link.lobby).toMatchObject({ racing: true });
+  expect(b.starts).toBe(1);
+  expect(b.link.following).toBe(false);
+  // The server knows it too, so the race is over as soon as the other one has gone back.
+  a.link.back();
+  net.run(1);
+  expect(a.link.lobby).toMatchObject({ racing: false });
+  for (const f of [a, b]) f.link.ready();
+  net.run(1);
+  expect(b.starts).toBe(2);
+});
+
+test('whoever has gone back to the room can jump into the same race again', () => {
+  const { net, friends: [, b] } = racing([HOME, WIFI]);
+  net.run(4);
+  b.link.back();
+  net.run(1);
+  expect(b.starts).toBe(1);
+  b.link.jump();
+  net.run(2);
+  expect(b.starts).toBe(2);
+  expect(b.link.following).toBe(true);
 });

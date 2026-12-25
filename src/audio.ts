@@ -201,7 +201,8 @@ export class Sound {
   /** Plays a sound once, and never the same version twice in a row. */
   private shot(s: Shot, vol: number, rate = 0.93 + Math.random() * 0.14): void {
     const { ctx } = this;
-    if (!ctx || vol < 0.02 || this.playing > 18) return;
+    // Until the browser lets the sound start, everything would wait and then go off at the same moment.
+    if (ctx?.state !== 'running' || vol < 0.02 || this.playing > 18) return;
     const known = versions(s).filter((v) => this.ready.has(v));
     const fresh = known.filter((v) => v !== this.lastOf.get(s));
     const list = fresh.length ? fresh : known;

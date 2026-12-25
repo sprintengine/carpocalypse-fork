@@ -68,6 +68,9 @@ export class Style {
   /** They have been put somewhere else, so whatever they were doing does not count. */
   moved(r: Racer): void {
     Object.assign(this.doing[r.id], { flight: null, slide: 0 });
+    // Nobody has passed them, and they have passed nobody.
+    const n = this.race.racers.length;
+    for (let o = 0; o < n; o++) this.ahead[r.id * n + o] = this.ahead[o * n + r.id] = 0;
   }
 
   private pay(r: Racer, way: Way, much: number): void {
