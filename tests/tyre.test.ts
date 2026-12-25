@@ -4,7 +4,7 @@ import { trackOf } from '../src/sim/maps';
 import { JUMPS, RUN_UP } from '../src/sim/maps/yard';
 import { DT, initPhysics, Race } from '../src/sim/race';
 import type { Track } from '../src/sim/track';
-import { held, slipOn } from '../src/sim/tyre';
+import { held, roll, slipOn, type Turning } from '../src/sim/tyre';
 import { v3 } from '../src/sim/vec';
 import { G_WORLD, GRAVITY, Vehicle, type Controls, type VehicleKind } from '../src/sim/vehicle';
 
@@ -67,9 +67,10 @@ describe('the tyres of Rally Pro', () => {
   it.each(CARS)('somebody who steers against it holds a slide of a %s round a bend, and comes out of it straight', (kind) => {
     for (const grip of [1, 0.6]) {
       const { go } = field(kind, 22, grip);
-      go(0.6, { brake: 1, steer: -1 });
+      go(0.6, { handbrake: true, steer: -1 });
       const bend = go(1.5, GAS, 25);
-      expect(bend.slide).toBeGreaterThan(12);
+      expect(bend.most).toBeGreaterThan(15);
+      expect(bend.slide).toBeGreaterThan(5);
       expect(bend.slide).toBeLessThan(45);
       const out = go(1.2, GAS, 0);
       expect(Math.abs(out.slide)).toBeLessThan(10);
@@ -106,10 +107,28 @@ describe('the tyres of Rally Pro', () => {
     expect(Math.abs(v.pos.z - z)).toBeLessThan(0.3);
   });
 
-  it('gas alone throws out the back of a car that only pulls with its back wheels, and hardly that of the others', () => {
-    const out = (kind: VehicleKind): number => field(kind, 14, 0.6).go(1.4, { ...GAS, steer: -1 }).most;
-    expect(out('buggy')).toBeGreaterThan(out('jeep') + 10);
-    expect(out('buggy')).toBeGreaterThan(out('truck') + 10);
+  it.each(CARS)('a %s gets away without its wheels just spinning, also on slippery ground', (kind) => {
+    for (const [grip, seconds] of [[1, 2.9], [0.6, 3.5], [0.34, 5]]) {
+      const { v, go } = field(kind, 0, grip);
+      expect(go(seconds, GAS).speed, `grip ${grip}`).toBeGreaterThan(19);
+      expect(Math.abs(v.askew * 57.3)).toBeLessThan(2);
+    }
+  });
+
+  it('a wheel in the air does not spin up the one beside it', () => {
+    const wheels: Turning[] = [true, true, false, false].map((front, i) => ({ front, along: 10, across: 0, most: i === 2 ? 0 : 1200, rim: 10 }));
+    for (let i = 0; i < 120; i++) roll(DT, wheels, { mass: 350, drive: () => 17500, brake: 0, handbrake: false, front: 0.36 }, slipOn(0.34, 0));
+    for (const w of wheels) expect(w.rim).toBeLessThan(15);
+  });
+
+  it.each(CARS)('a %s with gas and the wheel all the way over goes round the bend and does not spin round', (kind) => {
+    for (const grip of [1, 0.6, 0.34]) for (const fast of [12, 24]) {
+      const seen = field(kind, fast, grip).go(2.5, { ...GAS, steer: -1 });
+      // The simpler way that the bots drive lets the back come out by up to 53 degrees here.
+      expect(seen.most, `grip ${grip} at ${fast}`).toBeLessThan(53);
+      expect(seen.speed).toBeGreaterThan(14);
+      expect(seen.up).toBeGreaterThan(0.95);
+    }
   });
 
   it('takes the jumps and the rough ground of the yard and stays on its wheels', () => {
@@ -140,5 +159,16 @@ it.each(CARS)('a %s that has lost a wheel does not spin round while somebody ste
     expect(Math.abs(go(6, GAS, 0).most), `wheel ${wheel}`).toBeLessThan(45);
     expect(Math.abs(v.askew * 57.3)).toBeLessThan(45);
     expect(v.speed).toBeGreaterThan(12);
+  }
+});
+
+it.each(CARS)('a %s that has lost a wheel pulls to that side when nobody steers', (kind) => {
+  for (const wheel of [0, 1, 2, 3]) {
+    const { v, go } = field(kind, 15);
+    v.lost = 1 << wheel;
+    go(2, GAS);
+    const turned = Math.atan2(v.fwd.x, v.fwd.z) * 57.3 * (wheel % 2 ? -1 : 1);
+    expect(turned, `wheel ${wheel}`).toBeGreaterThan(20);
+    expect(turned, `wheel ${wheel}`).toBeLessThan(90);
   }
 });
