@@ -32,6 +32,8 @@ export interface Player {
   stampAt: number;
   /** The newest message about where they are, until the next step. */
   mine: Mine | null;
+  /** They may have missed something, such as a bomb or a broken fence, and have to be told how things stand. */
+  behind: boolean;
   /** Whether their last message said that they had just dropped a bomb. */
   bombed: boolean;
   /** How far this clock is ahead of theirs, counting the usual delay, in milliseconds. */
@@ -40,6 +42,8 @@ export interface Player {
 
 /** How long the server waits before it steers for somebody who has gone quiet. */
 const QUIET = 1000;
+/** After this long without a word, their page may not have looked at the messages in between. */
+const GAP = 400;
 /** Until this long, they carry on from where their own screen shows them. After it, they carry on from where the server got to. */
 const GONE = 3000;
 /** How long somebody whose connection was lost keeps their place on the start line. */
@@ -176,7 +180,7 @@ export class Room {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), party, kind, name: '', gear: {}, face: '', ready: false, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, bombed: false, ahead: null };
+      p = { token: fresh(), party, kind, name: '', gear: {}, face: '', ready: false, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null };
       this.players.push(p);
       this.stirred = true;
       this.hold();
@@ -230,7 +234,8 @@ export class Room {
   }
 
   private begin(p: Player): void {
-    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, bots: this.bots, late: this.late });
+    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, bots: this.bots, late: this.late, fuel: this.race!.racers[p.id].fuel });
+    p.behind = true;
   }
 
   /** The bots that somebody can still take over. */
@@ -390,6 +395,7 @@ export class Room {
     if (!r) return;
     p.spell = (p.spell + 1) % 256;
     p.mine = null;
+    p.behind = true;
     this.steer(r);
   }
 
@@ -414,6 +420,8 @@ export class Room {
     p.stamp = m.stamp;
     p.stampAt = this.now();
     if (m.spell !== p.spell) return;
+    // A page can stop for a moment, or the connection.
+    if (p.stampAt - p.heardAt > GAP) p.behind = true;
     const { steer, throttle, brake, boost } = m.me.controls;
     // Behind the finish the vehicle drives itself.
     if ((steer || throttle || brake || boost) && this.race.racers[p.id].finishedAt === null) this.stirred = true;
@@ -441,6 +449,9 @@ export class Room {
     r.bot = false;
     race!.follow(r, m.me, Math.min(MAX_AGE, Math.max(0, m.delay + late) / 1000) * PACE);
     r.remote = true;
+    // Their page is up and running now, which can take a while after the start of a spell.
+    if (p.behind) this.tell(p, { t: 'now', stamp: m.stamp, ...race!.underway });
+    p.behind = false;
   }
 
   /** Call this often. It runs as many steps of the race as the clock asks for. */

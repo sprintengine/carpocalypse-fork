@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { lerp, rng } from './noise';
 import { addBlockColliders, floodAt, type Mode } from './arena';
-import { Bombs, TOLD } from './bombs';
+import { Bombs, TOLD, type Bomb } from './bombs';
 import { Bots } from './bots';
 import { Calamity } from './calamity';
 import { characterOf, type Bite, type Character } from './cast';
@@ -81,6 +81,13 @@ export interface Moving {
   bomb: boolean;
   /** How often they have used their special move, from 0 to 15 and round again, and on whom the last time. */
   move: { uses: number; whom: number[] };
+}
+
+/** What has happened in a race so far that the regular messages do not tell. Whoever comes into it later needs this. */
+export interface Underway {
+  /** The fences that lie on the ground. */
+  broken: number[];
+  bombs: Omit<Bomb, 'id'>[];
 }
 
 export interface Racer {
@@ -259,6 +266,17 @@ export class Race {
     this.bombs = new Bombs(this, this.damage, this.style);
     this.moves = new Moves(RAPIER, this);
     this.calamity = Calamity.of(RAPIER, this, seed);
+  }
+
+  /** What somebody has to know who comes into the race now. */
+  get underway(): Underway {
+    return { broken: [...this.broken], bombs: this.bombs.list.map(({ id: _, ...b }) => b) };
+  }
+
+  /** Brings the race of whoever drives this racer to where the server already is. `keep` picks the bombs here that the server has not heard of. */
+  resume(id: number, { broken, bombs }: Underway, keep: (b: Bomb) => boolean): void {
+    for (const i of broken) this.broken.add(i);
+    this.bombs.take(bombs, id, keep);
   }
 
   /** Who did what best in this race, so far. */

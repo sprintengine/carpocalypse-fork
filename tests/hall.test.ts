@@ -4,7 +4,7 @@ import type { Send } from '../src/net/room';
 import type { Ask, Tell } from '../src/net/wire';
 import { teamOf } from '../src/sim/flags';
 import type { MapId } from '../src/sim/maps';
-import { initPhysics } from '../src/sim/race';
+import { initPhysics, type Race } from '../src/sim/race';
 import { HOME, Friend, Network, WIFI } from './network';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -290,4 +290,54 @@ test('everybody sees the pictures of the others, also of somebody who jumps in, 
   expect(b.last('late')).toMatchObject({ id: you, face: 'frog' });
   expect(faces[you]).toBe('frog');
   expect(faces.filter(Boolean)).toHaveLength(3);
+});
+
+test.each([
+  ['at once', 0, 0],
+  ['after a slow start', 0, 2],
+  ['after a stop on the way', 0.5, 2],
+])('whoever jumps in knows the fences that are down and the bombs on the road, %s', (_, run, slow) => {
+  const net = new Network();
+  const a = new Friend(net, HOME);
+  a.link.open();
+  net.run(1);
+  a.link.find();
+  net.run(1);
+  a.link.ready();
+  net.run(8);
+  const server = [...net.rooms.values()].find((r) => r.racing)!['race']!;
+  const b = new Friend(net, HOME, 'bike');
+  b.link.open();
+  net.run(1);
+  b.link.find();
+  net.run(1);
+  const fences = server.props.flatMap((p, i) => (p.kind === 'fence' ? [i] : []));
+  const told: number[] = [];
+  b.link.onFences = (broken) => void told.push(...broken);
+  const drop = (id: number): void => {
+    server.bombs.drop(server.racers[id]);
+    // High up nobody drives into it.
+    Object.assign(server.bombs.list.at(-1)!, { lies: true, pos: { x: 0, y: 500 + id, z: 0 } });
+  };
+  drop(4);
+  server.broken.add(fences[0]);
+  b.hidden = !run;
+  b.link.jump();
+  net.run(run || 0.2);
+  expect(b.race).not.toBeNull();
+  b.hidden = true;
+  net.run(slow / 2);
+  drop(5);
+  // The one in the vehicle that they get has just dropped one too.
+  drop(b.you);
+  server.broken.add(fences[1]);
+  net.run(slow / 2);
+  b.hidden = false;
+  net.run(1.5);
+  const high = (r: Race): number[][] => r.bombs.list.filter((x) => x.pos.y > 400).map((x) => [x.owner, x.pos.y]).sort((x, y) => x[0] - y[0]);
+  expect(high(server)).toHaveLength(3);
+  expect(high(b.race!)).toEqual(high(server));
+  for (const x of b.race!.bombs.list) if (x.pos.y > 400) expect(Math.abs(x.age - server.bombs.list.find((y) => y.owner === x.owner && y.pos.y > 400)!.age)).toBeLessThan(0.3);
+  expect([...b.race!.broken]).toEqual(expect.arrayContaining(fences.slice(0, 2)));
+  expect(told).toEqual(expect.arrayContaining(fences.slice(0, 2)));
 });

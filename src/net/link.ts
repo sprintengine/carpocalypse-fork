@@ -45,7 +45,9 @@ export class Link {
   lobby: Lobby | null = null;
   onRoom: (l: Lobby) => void = () => {};
   /** `late` are the people who have taken over a bot since the start. */
-  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], faces: string[]) => void = () => {};
+  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], faces: string[], fuel: number) => void = () => {};
+  /** These fences are down. */
+  onFences: (broken: number[]) => void = () => {};
   onAwards: (awards: Award[]) => void = () => {};
   /** A bot has lost its temper with somebody. */
   onRage: (id: number, at: number) => void = () => {};
@@ -190,7 +192,15 @@ export class Link {
       this.seed = m.seed;
       // They went back while the connection was down, so the server has not heard of it.
       if (m.seed === this.left) return this.ask({ t: 'back', seed: m.seed });
-      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late, m.faces);
+      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late, m.faces, m.fuel);
+    } else if (m.t === 'now') {
+      if (!this.race) return;
+      // This already counts the bombs of all the messages before it.
+      for (const r of this.latest?.racers ?? []) r.moving.bomb = false;
+      const here = this.race.bombs.list.map((b) => b.id);
+      this.race.resume(this.you, m, (b) => b.owner === this.you && (this.bombs.get(b.id) ?? Infinity) > m.stamp);
+      for (const b of this.race.bombs.list) if (!here.includes(b.id)) this.bombs.set(b.id, 0);
+      this.onFences(m.broken);
     } else if (m.t === 'late') {
       this.onLate(m.id, m.name, m.face);
     } else if (m.t === 'open') {
@@ -283,6 +293,9 @@ export class Link {
     this.shut();
   }
 
+  /** The stamp of the first message after each bomb was dropped. */
+  private readonly bombs = new Map<number, number>();
+
   /** Whether this page is in the race that the room is running. */
   get following(): boolean {
     return !!this.race;
@@ -291,7 +304,10 @@ export class Link {
   /** Follows the server in this race from now on. */
   follow(race: Race, you: number): void {
     // After a short break this page still has the wheel.
-    if (race !== this.race) this.spell = null;
+    if (race !== this.race) {
+      this.spell = null;
+      this.bombs.clear();
+    }
     this.race = race;
     this.you = you;
     this.latest = null;
@@ -382,6 +398,7 @@ export class Link {
     if (now - this.newsAt > SILENCE) this.release(race);
     if (this.spell === null || now - this.sentAt < SEND_EVERY || this.ws?.readyState !== OPEN) return;
     this.sentAt = now;
+    for (const b of race.bombs.list) if (!this.bombs.has(b.id)) this.bombs.set(b.id, now >>> 0);
     this.ws.send(writeMine(race.racers[this.you], this.spell, now, this.delay) as Uint8Array<ArrayBuffer>);
   }
 }

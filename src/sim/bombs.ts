@@ -53,6 +53,16 @@ export class Bombs {
     this.race.events.push({ type: 'drop', id: r.id, at: pos });
   }
 
+  /** Takes over the bombs that the server has, in place of the ones here. `you` is the racer that this computer drives. */
+  take(bombs: Omit<Bomb, 'id'>[], you: number, keep: (b: Bomb) => boolean): void {
+    this.list.splice(0, Infinity, ...this.list.filter(keep), ...bombs.map((b) => ({ ...b, id: this.count++ })));
+    for (const b of bombs) {
+      // The next message may still tell of the same bomb. But the server must not hear of its own one from here.
+      const owner = this.race.racers[b.owner];
+      if (b.owner !== you) owner.dropped = Math.min(owner.dropped, b.age);
+    }
+  }
+
   /** Runs after every physics step. */
   step(dt: number): void {
     const { racers } = this.race;

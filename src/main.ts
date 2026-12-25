@@ -433,8 +433,8 @@ function clear(): void {
  * A page that was open while the game got a new version may not know the map that the others play on. It loads itself
  * again and goes back to the same room. It does that only once for each version, so that it can never go round in circles.
  */
-function outdated(code: string, build: string): boolean {
-  if (!build || build === BUILD || current === 'race' || history.state === build || sessionStorage.getItem('build') === build) return false;
+function outdated(code: string, build: string, anyway = false): boolean {
+  if (!build || build === BUILD || (current === 'race' && !anyway) || history.state === build || sessionStorage.getItem('build') === build) return false;
   // A browser that keeps nothing still knows this one after it has loaded the page again.
   sessionStorage.setItem('build', build);
   say('Getting the new version…');
@@ -442,6 +442,15 @@ function outdated(code: string, build: string): boolean {
   location.reload();
   return true;
 }
+/** How much boost was left in this race before the page loaded itself again. The server does not know. */
+function keptFuel(seed: number): number | undefined {
+  const [of, left] = JSON.parse(sessionStorage.getItem('fuel') ?? '[]') as number[];
+  sessionStorage.removeItem('fuel');
+  return of === seed ? left : undefined;
+}
+addEventListener('pagehide', () => {
+  if (link?.following && race) sessionStorage.setItem('fuel', JSON.stringify([raceSeed, race.racers[mine].fuel]));
+});
 const MISSED = 'They are racing. You are in the next one';
 /** What there is to say about the room that somebody is in, when nothing else has happened. */
 function about(l: Lobby): string {
@@ -483,20 +492,29 @@ function meet(code?: string): void {
     // Somebody has pressed Start, so everybody picks a vehicle now.
     menu.show('garage');
   };
-  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures) => {
+  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel) => {
+    const other = !race || director || raceSeed !== seed;
+    // Somebody may have got to the finish so late that they have not seen the results yet.
+    if (other && race && current === 'race' && race.racers[mine].finishedAt !== null) pay();
+    // While they drove on alone the server may have got a new version, and this page could not follow its races.
+    if (menu.lobby && outdated(menu.lobby.code, menu.lobby.build, true)) return;
     // After a lost connection the same race is still on the screen.
-    if (!race || director || raceSeed !== seed) {
-      // Somebody may have got to the finish so late that they have not seen the results yet.
-      if (race && current === 'race' && race.racers[mine].finishedAt !== null) pay();
+    if (other) {
       useMap(map);
       late = others;
       startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures });
+      race!.racers[you].fuel = keptFuel(seed) ?? fuel;
     } else {
       // Somebody may have jumped in meanwhile.
       [called, late, faces] = [names, others, pictures];
       mark();
     }
     link!.follow(race!, you);
+  };
+  link.onFences = (broken) => {
+    // Behind the podium the next map may be up already.
+    if (race?.track !== stage.track) return;
+    for (const i of broken) stage.scenery.hide(i);
   };
   link.onLate = (id, name, face) => {
     if (!race || director) return;
