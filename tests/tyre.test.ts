@@ -4,7 +4,7 @@ import { trackOf } from '../src/sim/maps';
 import { JUMPS, RUN_UP } from '../src/sim/maps/yard';
 import { DT, initPhysics, Race } from '../src/sim/race';
 import type { Track } from '../src/sim/track';
-import { held, slipOn } from '../src/sim/tyre';
+import { held, roll, slipOn, type Turning } from '../src/sim/tyre';
 import { v3 } from '../src/sim/vec';
 import { G_WORLD, GRAVITY, Vehicle, type Controls, type VehicleKind } from '../src/sim/vehicle';
 
@@ -115,6 +115,12 @@ describe('the tyres of Rally Pro', () => {
     }
   });
 
+  it('a wheel in the air does not spin up the one beside it', () => {
+    const wheels: Turning[] = [true, true, false, false].map((front, i) => ({ front, along: 10, across: 0, most: i === 2 ? 0 : 1200, rim: 10 }));
+    for (let i = 0; i < 120; i++) roll(DT, wheels, { mass: 350, drive: () => 17500, brake: 0, handbrake: false, front: 0.36 }, slipOn(0.34, 0));
+    for (const w of wheels) expect(w.rim).toBeLessThan(15);
+  });
+
   it.each(CARS)('a %s with gas and the wheel all the way over goes round the bend and does not spin round', (kind) => {
     for (const grip of [1, 0.6, 0.34]) for (const fast of [12, 24]) {
       const seen = field(kind, fast, grip).go(2.5, { ...GAS, steer: -1 });
@@ -153,5 +159,16 @@ it.each(CARS)('a %s that has lost a wheel does not spin round while somebody ste
     expect(Math.abs(go(6, GAS, 0).most), `wheel ${wheel}`).toBeLessThan(45);
     expect(Math.abs(v.askew * 57.3)).toBeLessThan(45);
     expect(v.speed).toBeGreaterThan(12);
+  }
+});
+
+it.each(CARS)('a %s that has lost a wheel pulls to that side when nobody steers', (kind) => {
+  for (const wheel of [0, 1, 2, 3]) {
+    const { v, go } = field(kind, 15);
+    v.lost = 1 << wheel;
+    go(2, GAS);
+    const turned = Math.atan2(v.fwd.x, v.fwd.z) * 57.3 * (wheel % 2 ? -1 : 1);
+    expect(turned, `wheel ${wheel}`).toBeGreaterThan(20);
+    expect(turned, `wheel ${wheel}`).toBeLessThan(90);
   }
 });

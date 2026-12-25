@@ -36,13 +36,13 @@ export const PRO = {
   front: 0.56,
   /** On three wheels: how much of the power is left, how hard the car pulls to that side, and how well the stump grips. */
   lame: 0.72,
-  pull: 8,
+  pull: 12,
   limp: 0.7,
   /** How heavy a wheel and what turns with it is, compared with the weight that it carries. */
   wheel: 0.14,
   /** The gas goes away as a wheel spins, from the first to the second of these, compared with the slip at which the tyre holds best. */
   ease: [1, 3],
-  /** That help ends while the wheel slides sideways, from the first to the second of these, compared with how fast it goes. So gas still holds a slide. */
+  /** That help ends while the back slides out, from the first to the second of these, compared with how fast it goes. So gas still holds a slide. */
   loose: [0.15, 0.35],
   /** How firmly the two wheels of an axle, and the two axles, are held to the same speed, in shares a second. */
   axle: 7,
@@ -76,11 +76,16 @@ export interface Turning { front: boolean; along: number; across: number; most: 
 /** What acts on the wheels, in newtons for all of them together. `mass` is what one wheel carries. */
 export interface Acting { mass: number; drive: (rim: number) => number; brake: number; handbrake: boolean; front: number }
 
-/** How much of the gas a wheel still gets, so that it does not just spin. A driver with a key cannot give half of it. */
-function eased(w: Turning, { peak }: Slip): number {
-  const over = (w.rim - w.along) / Math.max(4, Math.abs(w.along));
-  const slide = clamp((Math.abs(w.across) / Math.max(4, Math.abs(w.along)) - PRO.loose[0]) / (PRO.loose[1] - PRO.loose[0]), 0, 1);
-  return 1 - (1 - slide) * clamp((over / peak - PRO.ease[0]) / (PRO.ease[1] - PRO.ease[0]), 0, 1);
+/** How far the car slides, from 0 to 1. Only the back wheels tell, because the front ones also point elsewhere when somebody steers. */
+function skid(wheels: Turning[]): number {
+  const sides = wheels.filter((w) => !w.front && w.most).map((w) => Math.abs(w.across) / Math.max(4, Math.abs(w.along)));
+  return clamp((Math.max(0, ...sides) - PRO.loose[0]) / (PRO.loose[1] - PRO.loose[0]), 0, 1);
+}
+
+/** How much of the gas an axle still gets, so that its wheels do not just spin. A driver with a key cannot give half of it. A wheel in the air has no say. */
+function eased(wheels: Turning[], front: boolean, { peak }: Slip): number {
+  const over = wheels.filter((w) => w.front === front && w.most).map((w) => (w.rim - w.along) / Math.max(4, Math.abs(w.along)));
+  return 1 - clamp((Math.max(0, ...over) / peak - PRO.ease[0]) / (PRO.ease[1] - PRO.ease[0]), 0, 1);
 }
 
 const PARTS = 8;
@@ -89,16 +94,19 @@ export function roll(dt: number, wheels: Turning[], on: Acting, slip: Slip): [al
   const out = wheels.map((): [number, number] => [0, 0]);
   const h = dt / PARTS;
   const heavy = on.mass * PRO.wheel;
+  const slide = skid(wheels);
   const mean = (front: boolean): number => wheels.reduce((n, w) => n + (w.front === front ? w.rim / 2 : 0), 0);
   for (let part = 0; part < PARTS; part++) {
     const [fore, aft] = [mean(true), mean(false)];
     const drive = on.drive(fore * on.front + aft * (1 - on.front));
+    const gas = (front: boolean): number => drive * (front ? on.front : 1 - on.front) * (drive > 0 ? lerp(eased(wheels, front, slip), 1, slide) : 1);
+    const [pull, push] = [gas(true), gas(false)];
     // The handbrake takes the back off the engine, as in a rally car.
     const tie = on.front && !on.handbrake ? ((fore - aft) / 2) * PRO.middle * on.mass : 0;
     wheels.forEach((w, i) => {
       const own = w.front ? fore : aft;
       let turn = (own - w.rim) * PRO.axle * on.mass + (w.front ? -tie : tie);
-      if (w.front || !on.handbrake) turn += (drive * (w.front ? on.front : 1 - on.front) * (drive > 0 && w.most ? eased(w, slip) : 1)) / 2;
+      if (w.front || !on.handbrake) turn += (w.front ? pull : push) / 2;
       if (w.most) {
         const [x, y] = [w.rim - w.along, -w.across];
         const s = Math.hypot(x, y);
