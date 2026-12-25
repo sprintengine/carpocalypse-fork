@@ -208,7 +208,8 @@ h1, h2, #code { font-weight: 800; text-transform: uppercase; letter-spacing: -.0
 #back { display: none; position: fixed; top: max(3.5vh, 14px); left: max(3vw, 18px, env(safe-area-inset-left)); width: 48px; height: 48px; font-size: clamp(30px, 6vh, 46px); line-height: 1; filter: drop-shadow(0 1px 4px rgb(0 0 0 / .6)); }
 .menu:not([data-screen="home"]) #back, .results #back { display: block; }
 #home { background: linear-gradient(80deg, rgb(38 12 4 / .86), rgb(38 12 4 / .5) 32%, transparent 58%); }
-h1 { position: absolute; left: var(--edge); top: 8vh; font-size: min(27vh, 12vw); color: #ffd21f; transform: rotate(-3deg); transform-origin: 0 50%; text-shadow: 0 .03em 0 rgb(38 12 4 / .6); }
+h1 { position: absolute; left: calc(var(--edge) - 1vw); top: 9vh; width: min(150vh, 62vw); font-size: 6vw; transform: rotate(-3deg); transform-origin: 0 50%; }
+h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1.6vh rgb(38 12 4 / .55)); }
 #home nav { position: absolute; left: var(--edge); bottom: var(--low); display: flex; align-items: center; gap: clamp(18px, 3vw, 44px); }
 #meet { padding: .3em 0; border: 0; border-bottom: 3px solid transparent; font: inherit; font-size: clamp(20px, 4.6vh, 40px); text-transform: uppercase; }
 #meet:hover { color: #ffd21f; }
@@ -296,7 +297,7 @@ h1 { position: absolute; left: var(--edge); top: 8vh; font-size: min(27vh, 12vw)
   #others { gap: 0; font-size: 12px; }
 }
 @media (orientation: portrait) {
-  h1 { top: 12vh; font-size: 15vw; }
+  h1 { top: 12vh; width: calc(100vw - var(--edge) * 2 + 2vw); }
   #home nav { flex-wrap: wrap; right: var(--edge); }
   #garage { background: linear-gradient(rgb(34 12 5 / .8), transparent 50%, transparent 62%, rgb(34 12 5 / .75)); }
   #about { top: 11vh; width: auto; right: var(--edge); }

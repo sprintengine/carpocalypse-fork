@@ -15,7 +15,7 @@ const ROOMS = Number(process.env.ROOMS ?? 20);
 await initPhysics();
 
 // The game itself is a few plain files.
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.webp': 'image/webp' };
 const packed = new Map<string, Buffer>();
 const web = createServer(async (req, res) => {
   try {
