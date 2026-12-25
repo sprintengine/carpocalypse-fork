@@ -1,6 +1,6 @@
 const KEY = 'graphics-rate';
 
-/** Shows how many pictures the game draws each second, and how large they are. Players need it to weigh the graphics options. In a race with friends it also shows how good the connection is. */
+/** Shows how many pictures the game draws each second, and how large they are. Players need it to weigh the graphics options. In a race with friends it shows how good the connection is, in place of the size. */
 export class Rate {
   private readonly box = document.querySelector<HTMLElement>('#rate')!;
   private count = 0;
@@ -29,7 +29,7 @@ export class Rate {
     this.worst = Math.max(this.worst, dt);
     if (this.time < 0.5) return;
     // The slowest picture says more about how smooth it feels than the average does.
-    this.box.textContent = `${Math.round(this.count / this.time)} fps · slowest ${Math.round(this.worst * 1000)} ms · ${width} × ${height}${net ? `\nping ${net.ping} ms · longest gap ${net.gap} ms` : ''}`;
+    this.box.textContent = `${Math.round(this.count / this.time)} fps · slowest ${Math.round(this.worst * 1000)} ms · ${net ? `ping ${net.ping} · gap ${net.gap} ms` : `${width} × ${height}`}`;
     this.count = this.time = this.worst = 0;
   }
 }

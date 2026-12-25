@@ -333,3 +333,12 @@ test('the picture of a vehicle glides over a hill, and not through it', () => {
     expect(pos.y - hill(pos.x)).toBeGreaterThan(0.7);
   } while (ease.step(DT));
 });
+
+test('a vehicle that lands while its picture glides does not drop at the end', () => {
+  const flat = { x: 0, y: 0, z: 0, w: 1 };
+  const ease = new Ease({ pos: { x: 0, y: 3, z: 0 }, rot: flat }, { x: 8, y: 2, z: 0 }, flat, () => 0);
+  const landed = { x: 8, y: 0.6, z: 0 };
+  let last = 9;
+  do last = ease.pose(landed, flat).pos.y; while (ease.step(DT));
+  expect(last).toBeLessThan(0.7);
+});

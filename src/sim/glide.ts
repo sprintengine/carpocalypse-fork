@@ -39,7 +39,9 @@ export class Ease {
     const part = { x: x * k, y: y * k, z: z * k, w: 1 - k + w * k };
     const l = Math.hypot(part.x, part.y, part.z, part.w) || 1;
     const at = add(pos, mul(this.off, k));
-    at.y = Math.max(at.y, this.floor(at.x, at.y + 1, at.z) + this.clear);
+    // At the end it is as high as the vehicle itself, which may have landed meanwhile, or it would drop there.
+    const own = Math.min(this.clear, pos.y - this.floor(pos.x, pos.y + 1, pos.z));
+    at.y = Math.max(at.y, this.floor(at.x, at.y + 1, at.z) + own + (this.clear - own) * k);
     return { pos: at, rot: qmul({ x: part.x / l, y: part.y / l, z: part.z / l, w: part.w / l }, rot) };
   }
 }

@@ -139,15 +139,14 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #options button { display: flex; align-items: center; gap: .6em; width: 100%; padding: 0 .3em; }
 #options kbd { min-width: 3.4em; margin-left: auto; padding: 0 .5em; border-radius: .25em; font: inherit; font-size: .9em; line-height: 1.5; text-align: center; background: rgb(255 255 255 / .16); }
 #options .own kbd { background: #ffd21f; color: #2a1206; }
-#rate { position: fixed; z-index: 7; top: max(4px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 0 .6em; border-radius: .3em; font: 600 14px/1.6 ui-monospace, monospace; text-align: center; white-space: pre; background: rgb(0 0 0 / .6); pointer-events: none; }
+#rate { position: fixed; z-index: 7; top: max(4px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 0 .6em; border-radius: .3em; font: 600 14px/1.6 ui-monospace, monospace; white-space: nowrap; background: rgb(0 0 0 / .6); pointer-events: none; }
 #settings.finer ~ #rate { left: 8px; transform: none; }
 /* The score of a match is in its usual place, and what happens is told below this. */
 .arena:not(.settings) #rate { top: calc(max(10px, env(safe-area-inset-top)) + clamp(76px, 15vh, 120px) - 24px); }
 #rate[hidden] { display: none; }
-/* On a phone the speed of a race is up there too. */
+/* On a phone it has to fit beside the map, and the speed of a race is up there too. */
+.touch #rate { font-size: 11px; }
 .race.touch:not(.arena, .settings) #rate { top: calc(max(14px, env(safe-area-inset-top)) + clamp(30px, 8vh, 56px)); }
-/* The connection takes a second line, so what happens is told one line lower. */
-.arena:has(#rate:not([hidden])) #told { margin-top: 24px; }
 /* Something to look at while the game or another map loads. The bar moves by itself, because loading keeps the page busy. */
 .loading { background: #2a1007; }
 .loading #menu, .loading #home { display: block; }
