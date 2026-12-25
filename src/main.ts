@@ -1,8 +1,8 @@
 import '@fontsource/barlow-condensed/latin-600-italic.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
-import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { Sound } from './audio';
+import { Chase } from './chase';
 import { earned, Garage } from './garage';
 import { FlagHud } from './flaghud';
 import { portraitOf } from './faces';
@@ -15,7 +15,7 @@ import { BUILD, isKind } from './net/wire';
 import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
 import { CalamityModel } from './render/calamity';
-import { Director, SOLID } from './render/director';
+import { Director } from './render/director';
 import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
 import { detail, lacquer } from './render/kit';
@@ -594,29 +594,17 @@ $('#code').addEventListener('click', () => {
   else void navigator.clipboard?.writeText(location.href).then(() => say('Link copied'));
 });
 
+const chase = new Chase(camera, focus);
 const minimap = new Minimap($('#map'));
 /** What the screen shows of a race. Call it only while there is one. */
-const playing = (): Playing => ({ stage, race: race!, mine, teams });
+const playing = (): Playing => ({ stage, race: race!, actors: actors!, mine, teams });
 
 let acc = 0;
-let shake = 0;
 let lastCount = 9;
-let camYaw = 0;
 let finishAt = 0;
 /** The stunts of this race, and the points that it brought. */
 let stunts = 0;
 let won = 0;
-const camPos = new THREE.Vector3();
-/** Where the camera wanted to be, and to look, in the last frame. */
-const camWas = new THREE.Vector3();
-const lookWas = new THREE.Vector3();
-const look = new THREE.Vector3();
-/** Where it looks in this frame, which is the other way while the player looks behind. */
-const gaze = new THREE.Vector3();
-/** How steeply the road goes down, on a map that goes down a mountain. The camera leans over with it. */
-let tip = 0;
-/** How much of its usual way back the camera has, when a roof or a root is in the way. */
-let near = 1;
 
 /** Phones that allow it are held sideways. The others show a message until they are turned. */
 function sideways(): void {
@@ -655,12 +643,10 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   lastCount = 9;
   acc = 0;
   finishAt = 0;
-  camYaw = Math.atan2(race.racers[mine].vehicle.fwd.x, race.racers[mine].vehicle.fwd.z) + 1.4;
   actors.draw(1, 0, camera.position);
   actors.focus(mine, focus);
-  camPos.copy(focus).add(new THREE.Vector3(0, 9, 0));
+  chase.begin(race.racers[mine].vehicle.fwd);
   stage.arrive(focus);
-  look.copy(focus);
   for (const e of document.querySelectorAll(':is(#move, .trick) path')) e.setAttribute('d', SIGN[moveOf(race.racers[mine])]);
   prey = null;
   say('');
@@ -822,7 +808,7 @@ function bang(at: V3, near: number): void {
   fx.burst(at, 14, 5, 6, { kind: 'glow', colour: '#fff3c4', size: 1.8, life: 0.25, alpha: 1, grow: 1.5 });
   fx.burst(at, 16, 5, 5, { colour: '#3a3230', size: 2.4, life: 1.8, alpha: 0.65, grow: 2.2 });
   sound.blast(near);
-  if (!director) shake = Math.max(shake, 0.8 * Math.max(0, 1 - camera.position.distanceTo(at as THREE.Vector3) / 40));
+  if (!director) chase.jolt(0.8 * Math.max(0, 1 - camera.position.distanceTo(at as THREE.Vector3) / 40));
 }
 
 /** A flag was taken, dropped, sent home or brought to the other base. */
@@ -848,7 +834,7 @@ function handle(e: RaceEvent): void {
     else sound.crash(e.force, heard(e));
     if (e.force > 5) fx.burst(e.at, 6, 4, 3, { kind: 'glow', colour: '#ffcf5a', size: 0.14, life: 0.5, alpha: 1, gravity: 12, grow: 0 });
     if (e.force > 4) fx.burst(e.at, 8, 3, 2, { colour: '#dc9a62', size: 1.1, life: 0.9, alpha: 0.5 });
-    if (me) shake = Math.max(shake, Math.min(0.7, e.force * 0.045));
+    if (me) chase.jolt(Math.min(0.7, e.force * 0.045));
   } else if (e.type === 'splash') {
     const n = Math.min(60, 14 + e.force * 2.2);
     const sun = shade.sun(e.at.x, e.at.y + 1, e.at.z);
@@ -863,7 +849,7 @@ function handle(e: RaceEvent): void {
     sound.burn(heard(e));
   } else if (e.type === 'boost') {
     if (me || heard(e) > 0.5) sound.boost(heard(e) * (me ? 1 : 0.4));
-    if (me) shake = Math.max(shake, 0.22);
+    if (me) chase.jolt(0.22);
   } else if (e.type === 'style') {
     if (me) {
       wow(e.way);
@@ -883,16 +869,15 @@ function handle(e: RaceEvent): void {
       fx.burst(e.at, 14, 6, 5, { kind: 'glow', colour: '#ffcf5a', size: 0.17, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
       fx.burst(e.at, 12, 5, 3, { colour: '#c9a27c', size: 1.5, life: 1, alpha: 0.55, grow: 2 });
     } else if (e.move === 'fire') fx.burst(e.at, 14, 3, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.6, life: 0.45, alpha: 1, grow: -0.6 });
-    if (me || (!director && e.by === mine)) shake = Math.max(shake, e.move === 'fire' ? 0.25 : me ? 0.7 : 0.4);
+    if (me || (!director && e.by === mine)) chase.jolt(e.move === 'fire' ? 0.25 : me ? 0.7 : 0.4);
   } else if (e.type === 'broke') {
     // The lava makes a noise of its own.
     if (!race!.racers[e.id].burn) bang(e.at, heard(e));
   } else if (e.type === 'back') {
-    const { fwd } = race!.racers[e.id].vehicle;
-    if (me) camYaw = Math.atan2(fwd.x, fwd.z);
+    if (me) chase.turn(race!.racers[e.id].vehicle.fwd);
   } else if (e.type === 'vent') {
     sound.boost(heard(e) * 0.6);
-    if (me) shake = Math.max(shake, 0.4);
+    if (me) chase.jolt(0.4);
   } else if (e.type === 'rage') {
     actors?.rage.show(e.id);
     // Whoever it is about hears of it, because the bot may be behind them.
@@ -931,7 +916,7 @@ function moved(e: Extract<RaceEvent, { type: 'move' }>, me: boolean): void {
     fx.burst(add(e.at, v3(0, -0.6, 0)), lean ? 8 : 16, 6, 1.2, { colour: '#d8cfc6', size: 1, life: 0.8, alpha: 0.5, grow: 2.4 });
   }
   if (!me) return;
-  shake = Math.max(shake, e.move === 'flip' ? 0.35 : 0.22);
+  chase.jolt(e.move === 'flip' ? 0.35 : 0.22);
   // Once they have used it, they know the button.
   $('#move').classList.add('known');
 }
@@ -1211,16 +1196,7 @@ function celebrate(standing = false): void {
   $('#dip').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
 }
 
-/**
- * Moves `at` towards something that went from `was` to `now` during this frame. The distance it stays behind is the same
- * for short and long frames. Otherwise everything on the screen would jump whenever the frames are uneven.
- */
-function chase(at: number, was: number, now: number, rate: number, dt: number): number {
-  if (dt <= 0) return at;
-  const lag = (now - was) / dt / rate;
-  return now - lag - (was - at - lag) * Math.exp(-rate * dt);
-}
-
+/** Lets whoever has the camera move it: the menu, the race behind the landing page, the podium or the race itself. */
 function moveCamera(dt: number): void {
   const portrait = innerWidth < innerHeight;
   if (current === 'menu') {
@@ -1243,72 +1219,7 @@ function moveCamera(dt: number): void {
     return;
   }
   if (!race || !actors) return;
-  // It has to keep up with the race.
-  dt *= PACE;
-  const me = race.racers[mine];
-  const v = me.vehicle;
-  actors.focus(mine, focus);
-  const flying = !!me.ragdoll;
-  const lv = v.body.linvel();
-  const fast = Math.hypot(lv.x, lv.z);
-  if (!flying) {
-    // Follow where the vehicle is going, mixed with where it points, so that slides look good.
-    const nose = Math.atan2(v.fwd.x, v.fwd.z);
-    let want = nose;
-    if (fast > 6 && v.speed > 0) {
-      const go = Math.atan2(lv.x, lv.z);
-      want = nose + Math.atan2(Math.sin(go - nose), Math.cos(go - nose)) * 0.45;
-    }
-    camYaw += Math.atan2(Math.sin(want - camYaw), Math.cos(want - camYaw)) * (1 - Math.exp(-5.5 * dt));
-  }
-  if (me.finishedAt !== null) camYaw += dt * 0.7;
-  const size = { jeep: 6.9, buggy: 6.7, truck: 9, bike: 5.4 }[v.kind] + (portrait ? 3 : 0);
-  // A driver in the air is small, so the camera goes nearer.
-  const back = flying ? 5 : size + fast * 0.05;
-  if (stage.track.net && !flying && v.grounded) tip += (clamp(-v.fwd.y, 0, 0.5) - tip) * (1 - Math.exp(-3 * dt));
-  if (!stage.track.net) tip = 0;
-  const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3 + back * tip * 2.3, focus.z - Math.cos(camYaw) * back);
-  // Stick to the vehicle along the ground, and follow it up and down more slowly, so that jumps feel high.
-  const k = flying ? 7 : 16;
-  const ahead = new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17 - 7 * tip, focus.z + Math.cos(camYaw) * 4);
-  // After a respawn there is no path to follow.
-  if (camWas.distanceToSquared(target) > 100) {
-    camWas.copy(target);
-    lookWas.copy(ahead);
-  }
-  camPos.x = chase(camPos.x, camWas.x, target.x, k, dt);
-  camPos.z = chase(camPos.z, camWas.z, target.z, k, dt);
-  camPos.y = chase(camPos.y, camWas.y, target.y, 6.5, dt);
-  camWas.copy(target);
-  camPos.y = Math.max(camPos.y, stage.track.heightAt(camPos.x, camPos.z) + 1.1, WATER_Y + 0.8);
-  look.set(chase(look.x, lookWas.x, ahead.x, 18, dt), chase(look.y, lookWas.y, ahead.y, 18, dt), chase(look.z, lookWas.z, ahead.z, 18, dt));
-  lookWas.copy(ahead);
-  camera.position.copy(camPos);
-  gaze.copy(look);
-  // Where a map has roofs and roots, the camera comes nearer rather than going into them.
-  if (stage.track.map.solids) {
-    tmp.copy(camPos).sub(focus);
-    const far = tmp.length();
-    const hit = race!.world.castRay(new RAPIER.Ray(focus, tmp.divideScalar(far)), far + 0.7, true, undefined, SOLID);
-    const want = hit ? Math.max(0.25, (hit.timeOfImpact - 0.7) / far) : 1;
-    near += (want - near) * (1 - Math.exp((want < near ? -24 : -4) * dt));
-    camera.position.lerpVectors(focus, camPos, near);
-  }
-  if (input.behind && current === 'race' && me.finishedAt === null) {
-    // The same view from the front of the vehicle. The usual one goes on underneath, so letting go is instant.
-    // It is closer, because the vehicle ahead would often be in the way.
-    // Downhill the road falls away under it, and the slope behind rises.
-    camera.position.set(focus.x + (focus.x - camPos.x) * 0.6, camPos.y - back * tip * 2.9, focus.z + (focus.z - camPos.z) * 0.6);
-    camera.position.y = Math.max(camera.position.y, stage.track.heightAt(camera.position.x, camera.position.z) + 1.1);
-    gaze.set(focus.x * 2 - look.x, look.y + 11 * tip, focus.z * 2 - look.z);
-  }
-  shake *= Math.max(0, 1 - dt * 6);
-  camera.position.x += (Math.random() - 0.5) * shake;
-  camera.position.y += (Math.random() - 0.5) * shake;
-  camera.lookAt(gaze);
-  const fov = (portrait ? 74 : 60) + Math.min(16, fast * 0.42) + (v.boosting ? 13 : 0);
-  camera.fov += (fov - camera.fov) * Math.min(1, dt * 4);
-  camera.updateProjectionMatrix();
+  chase.follow(dt, playing(), input.behind && current === 'race');
 }
 
 /** Dark maps get more light in the garage, so that people see what they pick. */
@@ -1450,7 +1361,7 @@ function frame(now: number): void {
     }
     link?.tick();
     actors.draw(acc / DT, dt, camera.position);
-    if (!podium && calamity) shake = Math.max(shake, calamity.draw(acc / DT, dt, camera.position));
+    if (!podium && calamity) chase.jolt(calamity.draw(acc / DT, dt, camera.position));
     if (calamity) calamity.group.visible &&= !podium;
     // A race that waits is quiet.
     if (waits || podium) sound.quake(0);

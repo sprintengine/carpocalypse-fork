@@ -1,4 +1,5 @@
 import type { FlagHud } from './flaghud';
+import type { Actors } from './render/actors';
 import type { Stage } from './render/stage';
 import type { Race } from './sim/race';
 
@@ -6,6 +7,7 @@ import type { Race } from './sim/race';
 export interface Playing {
   stage: Stage;
   race: Race;
+  actors: Actors;
   /** Which racer this player drives. */
   mine: number;
   /** Only in capture the flag. */
