@@ -17,7 +17,8 @@ Bikes wait only one second, because they come off more often.
 Holding the gas all the way round is slow. With the wheel turned, gas makes you run wide, and the loose ground beside the road
 slows you down. Lift or brake before a bend, and put your foot down again on the way out. The handbrake throws the back out.
 Turn into the bend to slide deeper and against it to slide less. A slide that ends cleanly gives a short burst of speed, and
-one that goes too far spins you round.
+one that goes too far spins you round. In the air, gas lifts the nose and the brake drops it. Land in line with the ground for another burst,
+because a landing at the wrong angle costs speed.
 
 Blue strips on the road give a short burst of speed. Two of them lead to a jump. You also earn a boost of your own by
 driving boldly: with long jumps, long slides, close passes and by ramming people. A truck's boost lasts twice as long, and a

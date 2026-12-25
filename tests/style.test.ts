@@ -81,7 +81,7 @@ test('a long jump pays when it lands on its wheels, and not otherwise', () => {
     race.dispose();
     return { fuel: r.fuel - before, all };
   };
-  expect(jump(true)).toMatchObject({ all: ['air'] });
+  expect(jump(true)).toMatchObject({ all: ['air', 'landing'] });
   expect(jump(true).fuel).toBeGreaterThan(0.1);
   expect(jump(false)).toEqual({ fuel: 0, all: [] });
 });

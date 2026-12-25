@@ -114,11 +114,24 @@ const BALANCE = { rate: 1.7, mid: 0.4, edge: 0.95, over: 4 };
  */
 const EXIT = { least: 0.3, full: 0.65, pace: 10, done: 0.14, worth: 0.45, spun: 1.35, seconds: [0.45, 1.1], top: 1.16 };
 /**
+ * Tilting in the air. Gas lifts the nose and the brake drops it, by so much. After `after` seconds in the air, wheels that
+ * come down within `clean` radians of the slope give a short burst. From `rough` radians on, a landing costs speed, and at `worst`
+ * it costs `cost` of it.
+ */
+const TILT = { gas: 0.24, brake: 0.55, hold: 4.5, after: 0.6, clean: 0.13, rough: 0.24, worst: 0.6, cost: 0.3, seconds: 0.5, top: 1.12 };
+/**
  * Coming down on the wheels after a jump. The springs can take `soft` m/s on their own. What is faster than that ends when the
  * wheels touch, or the body would dig into the ground and lose its speed there. The most that such a landing counts for as
  * a hit is `most`, which is too little to break anything.
  */
 const LANDING = { after: 0.25, soft: 6.5, most: 20 };
+/** The pedals that tilt a vehicle in the air to `pitch`, in radians, while it goes up or down at `rise` m/s. */
+export function pedalsFor(pitch: number, rise: number): { throttle: number; brake: number } {
+  const more = pitch - drop(rise);
+  return { throttle: clamp(more / TILT.gas, 0, 1), brake: clamp(-more / TILT.brake, 0, 1) };
+}
+/** How far the nose follows the way that a vehicle flies, without any pedal. */
+const drop = (rise: number): number => clamp(rise / 60, -0.2, 0.1);
 export const slowly = (pace: number): number => 1 - clamp((pace - TIGHT.from) / (TIGHT.to - TIGHT.from), 0, 1);
 /** How much gas a bot gives while it steers this hard, because full gas would make it run wide. */
 export const easing = (steer: number, pace: number): number => 1 - 0.8 * clamp((Math.abs(steer) - 0.3) / 0.4, 0, 1) * (1 - slowly(pace));
@@ -176,7 +189,7 @@ export class Vehicle {
   /** The speed that the last step should end with, which is the speed just before a collision. */
   expected = v3();
   /** What the driver has just earned a burst for, in this step. */
-  won: 'exit' | null = null;
+  won: 'exit' | 'landing' | null = null;
   /** How hard the wheels came down in this step, in m/s. */
   private thump = 0;
   /** For how many seconds the slide of this moment counts. */
@@ -396,6 +409,7 @@ export class Vehicle {
 
     this.thump = 0;
     this.won = null;
+    if (this.crewed && this.grounded && this.airTime > TILT.after) this.touchDown(norm(normal));
     if (this.crewed && this.grounded && this.airTime > LANDING.after) {
       const n = norm(normal);
       const now = body.linvel();
@@ -418,7 +432,7 @@ export class Vehicle {
         const pitchRate = dot(av, left);
         let dw = mul(fwd, clamp(roll * 90 - rollRate * 14, -60, 60) * dt);
         if (!this.grounded) {
-          const lean = (ctl.brake - ctl.throttle * 0.15) * 9;
+          const lean = (drop(vel.y) + ctl.throttle * TILT.gas - ctl.brake * TILT.brake) * 40;
           dw = add(dw, mul(left, (pitch * 40 - pitchRate * 11 - lean) * dt));
         } else {
           dw = add(dw, mul(left, clamp(pitch * 14 - pitchRate * 3, -20, 20) * dt));
@@ -426,8 +440,10 @@ export class Vehicle {
         body.setAngvel(add(body.angvel(), dw), true);
       } else if (!this.grounded && this.airTime > 0.12) {
         // In the air a car slowly levels itself, and the steering turns it a little.
-        const dir = norm(v3(fwd.x, clamp(vel.y / 60, -0.25, 0.1), fwd.z));
-        const err = add(cross(up, v3(0, 1, 0)), mul(cross(fwd, dir), 0.8));
+        const tilt = drop(vel.y) + ctl.throttle * TILT.gas - ctl.brake * TILT.brake;
+        const flat = Math.hypot(fwd.x, fwd.z) || 1;
+        const nose = Math.asin(clamp(fwd.y, -1, 1));
+        const err = add(mul(fwd, dot(cross(up, v3(0, 1, 0)), fwd)), mul(v3(fwd.z / flat, 0, -fwd.x / flat), (nose - tilt) * TILT.hold / 3.2));
         body.setAngvel(add(av, mul(sub(mul(err, 3.2), mul(av, 0.9)), dt)), true);
       }
       if (this.grounded >= 2) {
@@ -472,8 +488,17 @@ export class Vehicle {
     }
   }
 
+  /** The wheels touch the ground again, which has this normal. How well they match it decides what the landing is worth. */
+  private touchDown(normal: V3): void {
+    const off = Math.abs(Math.asin(clamp(dot(this.fwd, normal), -1, 1)));
+    if (off < TILT.clean) return this.burst('landing', TILT.seconds, TILT.top);
+    const v = this.body.linvel();
+    const keep = 1 - TILT.cost * clamp((off - TILT.rough) / (TILT.worst - TILT.rough), 0, 1);
+    this.body.setLinvel(v3(v.x * keep, v.y, v.z * keep), true);
+  }
+
   /** A short burst of speed. One from a strip that is still on is better, so it stays. */
-  private burst(why: 'exit', seconds: number, top: number): void {
+  private burst(why: 'exit' | 'landing', seconds: number, top: number): void {
     this.won = why;
     if (this.nitro > 0 && this.nitroTop > top) return;
     this.nitro = Math.max(this.nitro, seconds);

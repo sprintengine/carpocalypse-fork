@@ -1,7 +1,7 @@
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
 import type { Sample } from './track';
-import { easing } from './vehicle';
+import { easing, GRAVITY, pedalsFor } from './vehicle';
 
 /** How fast bots take bends, compared with what the road says. */
 const PUSH = 1.05;
@@ -103,6 +103,19 @@ export class Bots {
     });
   }
 
+  /** How steep the ground is where somebody in the air comes down, in radians. It is negative downhill. */
+  private slope(r: Racer): number {
+    const { track } = this.race;
+    const { pos, body } = r.vehicle;
+    const vel = body.linvel();
+    const pace = Math.hypot(vel.x, vel.z);
+    if (pace < 5) return 0;
+    let t = 0.1;
+    const floor = (d: number): number => track.floorAt(pos.x + (vel.x / pace) * d, pos.y, pos.z + (vel.z / pace) * d);
+    while (t < 3 && pos.y - 0.8 + vel.y * t - (GRAVITY * t * t) / 2 > floor(pace * t)) t += 0.1;
+    return Math.atan2(floor(pace * t + 2) - floor(pace * t - 2), 4);
+  }
+
   drive(r: Racer): void {
     const v = r.vehicle;
     const pos = v.pos;
@@ -181,8 +194,8 @@ export class Bots {
       c.steer = Math.sign(angle) * (out < 0.4 ? 1 : clamp(0.4 + (0.65 - out) * 2.5, -1, 1));
     }
     if (!v.grounded) {
-      c.throttle = 0.5;
-      c.brake = 0;
+      // Most of them tilt to match the ground, and some forget it.
+      Object.assign(c, (r.id + Math.floor(r.s / 90)) % 4 ? pedalsFor(this.slope(r), vel.y) : { throttle: 0.5, brake: 0 });
       c.steer = 0;
     }
     if (r.trouble > 1.1 && r.trouble < 2.3 && v.grounded) {

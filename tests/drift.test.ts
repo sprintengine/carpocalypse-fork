@@ -194,6 +194,26 @@ test.each(KINDS)('swinging a %s from side to side on a straight is not faster th
   expect(far(true)).toBeLessThan(far(false));
 });
 
+test.each(KINDS)('a %s that comes down level keeps its speed and gets a burst, and one with its nose up loses speed', (kind) => {
+  const land = (throttle: number, brake: number, pitch: number) => {
+    const { v, go, won, pace } = alone(kind, 28);
+    v.body.setTranslation(v3(0, 18, 0), true);
+    v.body.setRotation({ x: Math.sin(pitch / 2), y: 0, z: 0, w: Math.cos(pitch / 2) }, true);
+    v.body.setLinvel(v3(0, 4, 28), true);
+    go(0.1, () => ({ throttle, brake }));
+    while (!v.grounded) go(DT, () => ({ throttle, brake }));
+    const after = pace();
+    return { after, won };
+  };
+  // Without a pedal the nose follows the flight down a little, and a touch of gas makes that level.
+  const clean = land(0.7, 0, -0.1);
+  expect(clean.won).toEqual(['landing']);
+  expect(clean.after).toBeGreaterThan(26.5);
+  const rough = land(0, 1, 0.5);
+  expect(rough.won).toEqual([]);
+  expect(rough.after).toBeLessThan(clean.after - 3);
+});
+
 test.each(CARS)('a %s earns a clean exit without the handbrake too, because a phone has none', (kind) => {
   const { go, won } = alone(kind, 17);
   go(2.6, () => ({ steer: -1 }));
