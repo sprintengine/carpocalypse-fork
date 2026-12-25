@@ -186,6 +186,19 @@ test('the lava comes over the paths and goes again, and the vents throw people u
   race.dispose();
 });
 
+test('a vent throws somebody up who has come from another one in the same round', () => {
+  const { race, put, run } = match();
+  const [first, , second] = [...arena.vents].sort((a, b) => a.at - b.at);
+  race.time = first.at + VENT.every * 5 - 0.1;
+  put(2, first.x, first.z);
+  expect(run(0.4).filter((e) => e.type === 'vent')).toHaveLength(1);
+  expect(second.at).toBeGreaterThan(first.at);
+  race.time = second.at + VENT.every * 5 - 0.1;
+  put(2, second.x, second.z);
+  expect(run(0.4).filter((e) => e.type === 'vent')).toHaveLength(1);
+  race.dispose();
+});
+
 test('bots stay close to a friend who has the flag, and do not run into them', () => {
   const { race, flags, put, run } = match(['jeep']);
   put(0, purple.x, purple.z);

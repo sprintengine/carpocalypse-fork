@@ -107,7 +107,7 @@ export class Flags {
     this.lives = racers.map(() => ({ health: RULES.health, out: 0, safe: RULES.safe, scored: 0, sent: 0, broke: 0 }));
     this.trouble = racers.map(() => ({ lies: 0, stuck: 0 }));
     this.hitAt = new Float32Array(racers.length ** 2).fill(-9);
-    this.blown = new Float32Array(racers.length).fill(-1);
+    this.blown = new Float32Array(racers.length).fill(-99);
     this.told = this.now();
   }
 
@@ -283,8 +283,9 @@ export class Flags {
     const { race } = this;
     const v = r.vehicle;
     const { x, y, z } = v.pos;
-    for (const q of this.arena.vents) {
-      const blow = Math.floor((race.time - q.at) / VENT.every);
+    for (const [i, q] of this.arena.vents.entries()) {
+      // Every vent has numbers of its own, or somebody who comes from one would drive over the next one and nothing would happen.
+      const blow = Math.floor((race.time - q.at) / VENT.every) * this.arena.vents.length + i;
       if (ventAt(q, race.time) !== 2 || this.blown[r.id] === blow || Math.hypot(q.x - x, q.z - z) > q.radius || y > race.track.heightAt(q.x, q.z) + 3) continue;
       this.blown[r.id] = blow;
       const now = v.body.linvel();
