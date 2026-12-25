@@ -29,11 +29,11 @@ const HILLS: Hill[] = [[-112, 66, 34, 6.4], [-146, -22, 17, 3.4], [66, -106, 19,
 /** Ramps of packed sand and stone: two pairs over the river bed, and others that stand on their own. */
 const KICKS: Kick[] = [
   [-13, 44.5, -PI / 2, 15, 6.5, 3], [-5, 105.5, PI / 2, 15, 6.5, 3], [52, 40, -PI / 2 + 0.1, 14, 6, 2.8], [57, 98, PI / 2 + 0.1, 14, 6, 2.8],
-  [-60, -26, 2.2, 15, 6, 3.4], [112, -26, 1.3, 15, 6, 3.2], [-138, -66, 0.3, 14, 6, 3], [40, -70, -0.5, 14, 6, 3],
+  [-60, -26, 2.2, 15, 6, 3.4], [112, -26, 1.3, 15, 6, 3.2], [-132, -38, 1.85, 14, 6, 3], [40, -70, -0.5, 14, 6, 3],
 ];
 /** The middle of the dry river, and how wide and how deep its bed is. */
 const RIVER = [[-84, 66], [-46, 70], [-10, 75], [30, 71], [62, 67], [92, 52]] as const;
-const BED = { half: 7, bank: 7.5, deep: 4.4, ends: 26 };
+const BED = { half: 5.5, bank: 10, deep: 3.6, ends: 26 };
 
 /** The titan lies along X, with the skull in the west. The numbers are for the picture as well, which draws the bones in the same places. */
 export const TITAN = {
@@ -55,10 +55,10 @@ export const PILLARS = [-19, -6.5, 6.5, 19].flatMap((a) => [-19, -6.5, 6.5, 19].
   // One of them has fallen, and the middle is open.
   .filter((_, i) => ![5, 6, 9, 10].includes(i));
 /** Needles of rock, as x, z and radius, and boulders that stand alone. */
-export const NEEDLES = [[104, 74, 4.2], [121, 66, 3.4], [128, 82, 3.8], [112, 91, 3.2], [92, 88, 3], [136, 66, 2.6], [96, 66, 2.4]] as const;
+export const NEEDLES = [[104, 74, 4.2], [119, 62, 3.4], [127, 83, 3.8], [112, 92, 3.2], [92, 88, 3], [136, 64, 2.6], [89, 70, 2.4]] as const;
 const ROCKS = [[-20, -118, 5], [2, -62, 4.2], [-104, 8, 4.6], [-148, 14, 4.4], [36, 51, 3.6], [76, 106, 5], [-66, 100, 4.6], [134, -28, 4.4], [150, 24, 4], [-34, 57, 3.4]] as const;
 /** The head and the hand of the colossus, which stick out of the sand. */
-export const COLOSSUS = [[-104, 98, 6.5], [-82, 88, 3.4], [-136, 84, 3.6]] as const;
+export const COLOSSUS = [[-104, 109, 6.5], [-82, 88, 3.4], [-135, 93, 3.6]] as const;
 export const GEYSERS: Vent[] = [[-74, 44, 0], [28, 38, 2.2], [66, -30, 4.5], [-22, -72, 6.7], [104, 14, 3.4]].map(([x, z, at]) => ({ x, z, radius: 4.2, up: 13, at }));
 
 function rim(x: number, z: number): number {
@@ -135,8 +135,8 @@ const temple: Block[] = PILLARS.map(([x, z], i): Block => {
   const high = 3 + ((i * 7) % 5) * 0.9;
   return { x, z, y: GROUND + high - 0.6, yaw: TEMPLE.way, size: [TEMPLE.pillar * 0.8, high, TEMPLE.pillar * 0.8], look: 'stone' };
 });
-// Only the corners of the outer wall still stand.
-for (const [p, q] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const turned of [false, true]) {
+// Only corners of the outer wall still stand. The one next to the cliff is gone, or people would get caught behind it.
+for (const [p, q] of [[1, 1], [1, -1], [-1, 1]]) for (const turned of [false, true]) {
   const [side, along] = [26, 21];
   const [x, z] = turned ? inTemple(p * side, q * along) : inTemple(p * along, q * side);
   const high = 1.6 + (p > 0 ? 0.8 : 0) + (q > 0 ? 0.5 : 0);

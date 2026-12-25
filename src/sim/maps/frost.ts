@@ -101,7 +101,7 @@ function kind(x: number, z: number): Kind {
   if (depth(x, z) > -0.5) return abs(az - JUMP) < 8 ? 'gap' : 'lava';
   if (both((p, q) => min(...WALLS.map((w) => away(p, q, w))), x, z) < 2.6) return 'wall';
   if (both((p, q) => min(...ROCKS.map(([a, b, c]) => hypot(p - a, q - b) - c)), x, z) < 0.6) return 'wall';
-  if (both((p, q) => min(...PINES.map(([a, b]) => hypot(p - a, q - b))), x, z) < 1.2) return 'wall';
+  if (both((p, q) => min(...PINES.map(([a, b]) => hypot(p - a, q - b))), x, z) < 1.8) return 'wall';
   if (yard.blocks.some((b) => b.look === 'metal' && hypot(b.x - x, b.z - z) < b.size[0] + 1 && abs((x - b.x) * sin(b.yaw) + (z - b.z) * cos(b.yaw)) < b.size[2] + 1)) return 'wall';
   return abs(az - JUMP) < 8 && abs(x - rift(z)) < 30 ? 'ramp' : 'open';
 }

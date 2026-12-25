@@ -2,7 +2,7 @@ import { beforeAll, expect, test, vi } from 'vitest';
 import { Room } from '../src/net/room';
 import { address, readNews, writeNews, type Ask, type Tell } from '../src/net/wire';
 import { gapOf, Infected, OUTBREAK, pointsOf } from '../src/sim/infected';
-import { trackOf, type MapId, type Mode } from '../src/sim/maps';
+import { mapAfter, trackOf, type MapId, type Mode } from '../src/sim/maps';
 import { DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import { HOME, racing, type Friend, type Network, type Quality } from './network';
 
@@ -190,7 +190,8 @@ test('over a slow connection a ram at speed infects, and a near miss does not', 
   const { net, friends, room, race, game } = match();
   OUTBREAK.size = size;
   net.run(4);
-  const [x, z] = [...game.spots].sort((p, q) => game.nav.roomAt(...q) - game.nav.roomAt(...p))[0];
+  // Level ground for both of them to come from.
+  const [x, z] = game.spots.find(([x, z]) => game.nav.clear(x, z - 50, x, z + 50, 5, true))!;
   const put = (r: Racer, x: number, z: number, yaw: number): void => r.vehicle.place({ x, y: race.track.floorAt(x, 60, z) + 0.9, z }, yaw, 0);
   /** Goes straight ahead at this speed, whatever the bot did before. */
   const go = (r: Racer, speed: number): void => {
@@ -252,9 +253,9 @@ test('a room in which nobody drives gets through a match, and goes on to the nex
   run(() => infected.over, 400);
   expect(infected.round).toBe(OUTBREAK.rounds);
   run(() => !race(), 10);
-  expect(told.filter((m) => m.t === 'room').at(-1)).toMatchObject({ map: 'ember', mode: 'infected', racing: false });
+  expect(told.filter((m) => m.t === 'room').at(-1)).toMatchObject({ map: mapAfter('frost', 'infected'), mode: 'infected', racing: false });
   run(() => !!race(), 40);
-  expect(told.filter((m) => m.t === 'start').map((m) => [m.map, m.mode])).toEqual([['frost', 'infected'], ['ember', 'infected']]);
+  expect(told.filter((m) => m.t === 'start').map((m) => [m.map, m.mode])).toEqual([['frost', 'infected'], [mapAfter('frost', 'infected'), 'infected']]);
   expect(race()!.infected).not.toBeNull();
   room.close();
 });

@@ -18,7 +18,7 @@ const round = (what: 'begins' | 'ends', id: number, ...sick: number[]) => newsOf
 test('people hear in big letters what happens to them, and the rest is only in the list', () => {
   expect(caught(0, 1, 0, 1)).toMatchObject({ text: 'Sam got you! Now hunt the others', good: false, loud: true });
   expect(caught(0, -1, 0, 1)?.text).toBe('The lava got you! Now hunt the others');
-  expect(caught(1, 0, 0, 1)).toMatchObject({ text: 'You infected Sam +15', good: true, loud: true });
+  expect(caught(1, 0, 0, 1)).toMatchObject({ text: 'You infected Sam +25', good: true, loud: true });
   expect(caught(2, 1, 1, 2)).toBeNull();
 });
 
