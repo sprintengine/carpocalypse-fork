@@ -186,3 +186,15 @@ test('the button does not get anybody out of a wreck sooner', () => {
   expect(me.vehicle.crewed).toBe(true);
   race.dispose();
 });
+
+test('two who catch it at the same moment know who they have it from', () => {
+  const { race, game, run, put, at: [x, z] } = match(['jeep', 'jeep', 'jeep', 'jeep']);
+  game.patients[1].sick = true;
+  run();
+  put(0, x, z);
+  put(3, x + 2.4, z);
+  put(1, x, z + 12);
+  put(2, x + 2.4, z + 12);
+  expect(run(DT).filter((e) => e.type === 'caught')).toMatchObject([{ id: 2, by: 1 }, { id: 3, by: 0 }]);
+  race.dispose();
+});
