@@ -104,7 +104,8 @@ export class Herd extends Pilot<Mind> {
         if (this.plague.sick(o) || !this.there(o)) continue;
         // The others who are after the same one count, so that they spread out.
         const others = race.racers.filter((q) => q !== r && this.plague.sick(q) && this.minds[q.id].after === o).length;
-        const far = nav.costAt(way, o.vehicle.pos.x, o.vehicle.pos.z) * (o === old ? 0.8 : 1) + others * 14 + this.rand() * 8;
+        // Somebody may stand where no way leads, such as close to a wall, and is not safe there.
+        const far = nav.costAt(way, ...nav.nearest(o.vehicle.pos.x, o.vehicle.pos.z)) * (o === old ? 0.8 : 1) + others * 14 + this.rand() * 8;
         if (far < least) [least, mind.after] = [far, o];
       }
       mind.until = race.time + 2 + this.rand();
@@ -113,12 +114,25 @@ export class Herd extends Pilot<Mind> {
       const [x, z] = this.havens[(r.id * 5 + Math.floor(race.time / 6)) % this.havens.length];
       return { x, z, way: nav.to(x, z, dry), most: 17 };
     }
+    const near = this.corner(r, mind.after);
+    if (near) return near;
     // They head for where the other one will be.
     const { pos: q, body } = mind.after.vehicle;
     const vel = body.linvel();
     const t = clamp(this.far(r, q) / 45, 0, 1.6) * (0.5 + 0.5 * mind.wits);
     const [x, z] = nav.nearest(q.x + vel.x * t, q.z + vel.z * t);
     return { x, z, way: nav.to(x, z, dry), most: 60 };
+  }
+
+  /** The last metres to somebody who hides where no way leads. Only lava keeps them away. */
+  private corner(r: Racer, o: Racer): Goal | null {
+    const { nav } = this.plague;
+    const { x, z } = r.vehicle.pos;
+    const q = o.vehicle.pos;
+    const far = this.far(r, q);
+    if (nav.good(q.x, q.z) || far > 18) return null;
+    for (let d = 2; d < far; d += 2) if (['lava', 'gap'].includes(this.contest.arena.kind(x + ((q.x - x) * d) / far, z + ((q.z - z) * d) / far))) return null;
+    return { x: q.x, z: q.z, way: null, most: 12 };
   }
 
   protected hunt(r: Racer): Racer | null {

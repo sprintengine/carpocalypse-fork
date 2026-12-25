@@ -213,6 +213,8 @@ export abstract class Pilot<M extends Mind = Mind> {
     const c = r.controls;
     Object.assign(c, { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false, bomb: false });
     if (contest.over) c.brake = v.speed > 1 ? 1 : 0;
+    // Nobody is stuck while they may not drive.
+    if (contest.held(r)) mind.was.at = race.time;
     if (contest.over || contest.held(r) || race.time < 0) return;
 
     this.passes(r, mind);

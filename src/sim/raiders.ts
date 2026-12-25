@@ -23,6 +23,7 @@ const COVER: Record<Role, [ahead: number, side: number]> = { attack: [15, 10], c
 const LEAD = { from: 40, room: 8 };
 /** Foes who are this close to their carrier come first. */
 const THREAT = 32;
+
 /** Drives the bots in capture the flag. */
 export class Raiders extends Pilot<Mind> {
   /** How often each crossing was used, for tests and for tuning. */

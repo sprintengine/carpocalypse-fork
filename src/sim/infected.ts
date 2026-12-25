@@ -102,6 +102,8 @@ export class Infected extends Contest {
   private told: { round: number; ended: boolean; patients: { sick: boolean; out: boolean; caught: number }[] };
   /** Who began a round infected. Nobody has to twice before everybody has. */
   private readonly began = new Set<number>();
+  /** Who began this round infected, or -1 when this page came too late to know. */
+  private first = -1;
   /** The last one who caught it in this round, or -1. */
   private last = -1;
 
@@ -142,12 +144,7 @@ export class Infected extends Contest {
 
   /** When they may leave in this round. */
   private leaves(r: Racer): number {
-    return this.from + (this.sick(r) ? this.wait : 0);
-  }
-
-  /** How long somebody infected still has to stand at the start of the round. Whoever catches it later does not. */
-  private get wait(): number {
-    return this.healthy === this.patients.length - 1 ? OUTBREAK.wait : 0;
+    return this.from + (r.id === this.first ? OUTBREAK.wait : 0);
   }
 
   get healthy(): number {
@@ -172,7 +169,7 @@ export class Infected extends Contest {
     // Whoever may not leave yet stands still, also on a slope or on ice.
     for (const r of race.racers) if (!r.remote) r.wait = this.over || this.out(r) ? 0 : Math.max(0, this.leaves(r) - race.time);
     const n = this.patients.length;
-    const more = OUTBREAK.swift * clamp((n / 2 - (n - this.healthy)) / (n / 2 - 1), 0, 1);
+    const more = OUTBREAK.swift * clamp((n / 2 - (n - this.healthy)) / Math.max(1, n / 2 - 1), 0, 1);
     for (const r of race.racers) r.vehicle.boost = this.sick(r) ? 1 + more : 1;
     this.tell();
   }
@@ -240,9 +237,15 @@ export class Infected extends Contest {
     const fresh = racers.filter((r) => !this.began.has(r.id));
     const first = fresh[Math.floor(this.rand() * fresh.length)];
     this.began.add(first.id);
+    this.first = first.id;
     for (const r of racers) Object.assign(this.patients[r.id], { sick: r === first, ripe: 0, out: 0 });
     // The first one starts anywhere, and the others keep away from there.
-    const spots = [...this.spots].sort(() => this.rand() - 0.5);
+    const spots = [...this.spots];
+    // Browsers sort in different ways, so a sort by chance would not give the same places everywhere.
+    for (let i = spots.length - 1; i > 0; i--) {
+      const k = Math.floor(this.rand() * (i + 1));
+      [spots[i], spots[k]] = [spots[k], spots[i]];
+    }
     const [x, z] = spots[0];
     const near = ([a, b]: [number, number]): number => Math.hypot(a - x, b - z);
     const rest = [...spots.slice(1).filter((s) => near(s) > OUTBREAK.far), ...spots.slice(1).filter((s) => near(s) <= OUTBREAK.far).sort((a, b) => near(b) - near(a))];
@@ -269,7 +272,6 @@ export class Infected extends Contest {
       if (far + away * 25 > most) [yaw, most] = [a, far + away * 25];
     }
     this.race.put(r, v3(x, this.race.track.heightAt(x, z) + 1.1, z), yaw);
-    this.race.events.push({ type: 'back', id: r.id, at: r.vehicle.pos });
   }
 
   /** The match is over, and whoever has the most points comes first. */
@@ -289,6 +291,9 @@ export class Infected extends Contest {
   hear({ patients, ...rest }: Outbreak): void {
     Object.assign(this, rest);
     patients.forEach((p, i) => Object.assign(this.patients[i], p));
+    // While only one of them has it, that is who began.
+    const sick = this.patients.filter((p) => p.sick);
+    if (sick.length === 1) this.first = this.patients.indexOf(sick[0]);
     // What happened before this page was there is not news.
     if (!this.heard) this.told = { ...this.now(), round: this.race.time < this.from + 1 ? 0 : this.round };
     this.heard = true;
@@ -298,6 +303,8 @@ export class Infected extends Contest {
   private tell(): void {
     const was = this.told;
     const { race, patients } = this;
+    // A page that has just come in may be in another round by now, and only the server knows.
+    if (!race.judge && !this.heard) return;
     const fresh = this.round !== was.round;
     if (!fresh && (this.ended !== null) === was.ended && patients.every((p, i) => p.sick === was.patients[i].sick && p.out > 0 === was.patients[i].out)) return;
     this.told = this.now();
@@ -305,13 +312,14 @@ export class Infected extends Contest {
     if (fresh) {
       const id = patients.findIndex((p) => p.sick);
       this.last = -1;
+      for (const r of race.racers) race.events.push({ type: 'back', id: r.id, at: r.vehicle.pos });
       race.events.push({ type: 'round', what: 'begins', id, at: at(id) });
       return;
     }
     const hunters = patients.flatMap((p, id) => Array.from({ length: Math.max(0, p.caught - was.patients[id].caught) }, () => id));
     patients.forEach((p, id) => {
       const old = was.patients[id];
-      if (p.out > 0 && !old.out) race.events.push({ type: 'broke', id, at: at(id) });
+      if (p.out > 0 !== old.out) race.events.push({ type: p.out > 0 ? 'broke' : 'back', id, at: at(id) });
       if (!p.sick || old.sick) return;
       this.last = id;
       // Whoever fell into the lava has nobody to thank for it.

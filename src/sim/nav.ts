@@ -10,7 +10,7 @@ const ACROSS: Kind[] = ['bridge', 'cave', 'flood', 'gap'];
 /** How wide a shore can be, in metres. */
 const SHORE = 12.5;
 /** How many fields for places other than the bases are kept. Each takes about 130 kB. */
-const KEPT = 80;
+const KEPT = 140;
 /** The places that fields lead to are this far apart. */
 const NEAR = 10;
 

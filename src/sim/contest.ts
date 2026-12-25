@@ -75,6 +75,7 @@ export abstract class Contest {
     this.stand(r, to);
   }
 
+  /** The same for whoever has to be put back in any case. */
   protected stand(r: Racer, to?: { x: number; z: number }): void {
     const { pos, fwd } = r.vehicle;
     const [x, z] = this.nav.nearest(pos.x, pos.z, !!to);
