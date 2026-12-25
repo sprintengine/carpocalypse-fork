@@ -224,3 +224,21 @@ test('whoever comes back to a hidden page does not find the bombs from meanwhile
   net.run(1);
   expect(seen).toBe(0);
 });
+
+test('whoever goes back to the room while the connection is down is not pulled into the race again', () => {
+  const { net, friends: [a, b] } = racing([HOME, WIFI]);
+  net.run(4);
+  b.cut();
+  b.link.back();
+  net.run(4);
+  expect(b.link.lobby).toMatchObject({ racing: true });
+  expect(b.starts).toBe(1);
+  expect(b.link.following).toBe(false);
+  // The server knows it too, so the race is over as soon as the other one has gone back.
+  a.link.back();
+  net.run(1);
+  expect(a.link.lobby).toMatchObject({ racing: false });
+  for (const f of [a, b]) f.link.ready();
+  net.run(1);
+  expect(b.starts).toBe(2);
+});

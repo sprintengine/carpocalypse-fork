@@ -53,6 +53,9 @@ export class Link {
   private tries = 0;
   private race: Race | null = null;
   private you = 0;
+  /** The race that the server has started last, and the one that this page has gone back from. */
+  private seed: number | null = null;
+  private left: number | null = null;
   /** The spell of driving that this page has caught up with. A fresh page has to hear from the server first. */
   private spell: number | null = null;
   private delay = 60;
@@ -164,10 +167,14 @@ export class Link {
       this.tries = 0;
       this.lobby = m;
       this.code = m.code;
+      if (!m.racing) this.left = null;
       this.kind = m.kinds[m.you];
       this.at.kept.setItem(`room-${m.code}`, m.token);
       this.onRoom(m);
     } else if (m.t === 'start') {
+      this.seed = m.seed;
+      // They went back while the connection was down, so the server has not heard of it.
+      if (m.seed === this.left) return this.ask({ t: 'back' });
       this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears);
     } else if (m.t === 'awards') {
       this.onAwards(m.awards);
@@ -213,6 +220,7 @@ export class Link {
   /** Back from the race to the room. */
   back(): void {
     this.race = null;
+    this.left = this.seed;
     this.ask({ t: 'back' });
   }
 
