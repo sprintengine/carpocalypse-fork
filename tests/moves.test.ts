@@ -201,6 +201,35 @@ test('no move gets lost on a bad connection, and none happens twice', () => {
   expect(uses.map((n) => n())).toEqual([used(), used()]);
 });
 
+test('a move of a bot that drives for somebody who is away is seen once, and so is one from just before', () => {
+  const { net, friends: [me, friend] } = racing([WIFI, WIFI]);
+  net.run(5);
+  const server = ([...net.rooms.values()][0] as unknown as { race: Race }).race;
+  type Inside = { use: (r: Racer, whom: number[]) => void };
+  const all = [server, me.race!, friend.race!];
+  const spies = all.map((race) => vi.spyOn(race.moves as unknown as Inside, 'use'));
+  const seen = (): number[] => spies.map((s) => s.mock.calls.filter(([r]) => r.id === me.you).length);
+  const hold = (): void => all.forEach((race) => race.racers.forEach((r) => (r.charge = 0)));
+  const use = (race: Race): void => (race.moves as unknown as Inside).use(race.racers[me.you], []);
+  const away = me as unknown as { hidden: boolean };
+  // The server's bot uses it, and they come back before the server has taken over for good.
+  away.hidden = true;
+  net.run(1.3, hold);
+  expect(server.racers[me.you].remote).toBe(false);
+  use(server);
+  net.run(0.5, hold);
+  away.hidden = false;
+  net.run(2, hold);
+  expect(seen()).toEqual([1, 0, 1]);
+  // They use it themselves, and the page stops at that moment.
+  away.hidden = true;
+  use(me.race!);
+  net.run(1.6, hold);
+  away.hidden = false;
+  net.run(2, hold);
+  expect(seen()).toEqual([2, 1, 2]);
+});
+
 test('a missile flies over lava and up the other bank, but a wall stops the bumper', () => {
   const race = new Race(trackOf('ember'), ['jeep', 'jeep'], 3, undefined, 2);
   race.time = 0.01;

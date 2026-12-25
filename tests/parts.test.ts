@@ -72,9 +72,14 @@ test('twenty bots finish three laps, and use every road', () => {
   const race = new Race(track, [], 4);
   const used = new Set<string>();
   let resets = 0;
+  const hitAt: Record<number, number> = {};
   while (race.time < 260 && race.racers.some((r) => r.finishedAt === null)) {
     race.step();
-    resets += race.events.filter((e) => e.type === 'reset').length;
+    for (const e of race.events) {
+      if (e.type === 'struck') hitAt[e.id] = race.time;
+      // Whoever a special move has just thrown off the road has not driven badly.
+      if (e.type === 'reset' && race.time - (hitAt[e.id] ?? -99) > 8) resets++;
+    }
     race.events = [];
     for (const r of race.racers) used.add(r.route.name);
   }

@@ -855,13 +855,13 @@ function moved(e: Extract<RaceEvent, { type: 'move' }>, me: boolean): void {
     // Smoke comes out of the back of the tube.
     const tail = add(e.at, rotate(v.rot, v3(0, 1.7, -1.1)));
     const out = v3(-v.fwd.x * 7, 0.8, -v.fwd.z * 7);
-    for (let i = 0; i < (phone ? 5 : 12); i++) fx.emit(tail, out, { colour: '#cfc8c0', size: 0.9, life: 0.9, alpha: 0.6, grow: 2.4, spread: 1.6 });
+    for (let i = 0; i < (lean ? 5 : 12); i++) fx.emit(tail, out, { colour: '#cfc8c0', size: 0.9, life: 0.9, alpha: 0.6, grow: 2.4, spread: 1.6 });
     fx.burst(add(e.at, rotate(v.rot, v3(0, 1.6, 0.9))), 8, 3, 2, { kind: 'glow', colour: '#ffb23a', size: 0.7, life: 0.22, alpha: 1, grow: -0.5 });
   } else if (e.move === 'flip') {
     const nose = add(e.at, rotate(v.rot, v3(0, -0.7, v.spec.half.z + FLIP.far / 3)));
-    fx.burst(nose, phone ? 8 : 18, 6, 4, { colour: '#c9a27c', size: 1.3, life: 0.8, alpha: 0.5, grow: 2.2 });
+    fx.burst(nose, lean ? 8 : 18, 6, 4, { colour: '#c9a27c', size: 1.3, life: 0.8, alpha: 0.5, grow: 2.2 });
   } else if (e.move === 'hop') {
-    fx.burst(add(e.at, v3(0, -0.6, 0)), phone ? 8 : 16, 6, 1.2, { colour: '#d8cfc6', size: 1, life: 0.8, alpha: 0.5, grow: 2.4 });
+    fx.burst(add(e.at, v3(0, -0.6, 0)), lean ? 8 : 16, 6, 1.2, { colour: '#d8cfc6', size: 1, life: 0.8, alpha: 0.5, grow: 2.4 });
   }
   if (!me) return;
   shake = Math.max(shake, e.move === 'flip' ? 0.35 : 0.22);
@@ -875,7 +875,7 @@ function smoke(dt: number): void {
   for (const m of race!.moves.missiles) {
     if (camera.position.distanceToSquared(m.pos as THREE.Vector3) > 140 ** 2) continue;
     // It flies a metre or more in a frame, so the smoke is spread along the way.
-    const n = Math.ceil(dt * (phone ? 60 : 130));
+    const n = Math.ceil(dt * (lean ? 60 : 130));
     for (let i = 0; i < n; i++) {
       const back = dt * (i / n) + 0.7 / Math.hypot(m.vel.x, m.vel.z);
       const at = v3(m.pos.x - m.vel.x * back, m.pos.y - m.vel.y * back, m.pos.z - m.vel.z * back);
@@ -922,9 +922,10 @@ function trick(dt: number): void {
     if (seen) aim.style.transform = `translate(${((tmp.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((0.5 - tmp.y * 0.5) * innerHeight).toFixed(1)}px) scale(${size.toFixed(2)})`;
   }
   aim.classList.toggle('on', seen);
-  const chaser = moves.missiles.filter((m) => m.at === mine).map((m) => camera.position.distanceTo(m.pos as THREE.Vector3)).sort((a, b) => a - b)[0];
-  document.body.classList.toggle('hunted', chaser !== undefined);
-  if (chaser === undefined) warnIn = 0;
+  let chaser = Infinity;
+  for (const m of moves.missiles) if (m.at === mine) chaser = Math.min(chaser, camera.position.distanceTo(m.pos as THREE.Vector3));
+  document.body.classList.toggle('hunted', chaser < Infinity);
+  if (chaser === Infinity) warnIn = 0;
   else if ((warnIn -= dt) <= 0) {
     // The nearer it is, the faster it beeps.
     warnIn = clamp(chaser / 130, 0.09, 0.4);
@@ -966,13 +967,13 @@ function trail(dt: number): void {
       // Two flames point down from the jets.
       const lv = v.body.linvel();
       const down = v3(lv.x * PACE, lv.y * PACE - 9, lv.z * PACE);
-      for (let i = Math.ceil(dt * 220); i > 0; i--) {
+      for (let i = Math.ceil(dt * (lean ? 110 : 220)); i > 0; i--) {
         const from = add(pos, rotate(v.rot, v3(i % 2 ? JETS.x : -JETS.x, JETS.y - Math.random() * 0.3, JETS.z)));
         fx.emit(from, down, { kind: 'glow', colour: i % 4 < 2 ? '#ff7a1c' : '#ffc04a', size: 0.5, life: 0.2, alpha: 1, spread: 0.5, grow: -0.6 });
         fx.emit(from, down, { kind: 'glow', colour: '#fff6d8', size: 0.26, life: 0.12, alpha: 1, spread: 0.2, grow: -0.5 });
       }
     }
-    if (v.scorched && Math.random() < dt * (phone ? 30 : 70) && camera.position.distanceToSquared(pos as THREE.Vector3) < 80 ** 2) {
+    if (v.scorched && Math.random() < dt * (lean ? 30 : 70) && camera.position.distanceToSquared(pos as THREE.Vector3) < 80 ** 2) {
       // The tyres burn.
       const { local } = v.wheels[Math.floor(Math.random() * 4)];
       const at = add(pos, rotate(v.rot, v3(local.x, local.y, local.z)));

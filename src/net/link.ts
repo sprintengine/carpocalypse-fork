@@ -322,7 +322,7 @@ export class Link {
       r.finishedAt = s.finishedAt;
       if (i !== this.you) {
         // A page that has just come knows nothing of what they did before.
-        if (fresh) r.remote = false;
+        if (fresh) race.moves.hear(r, s.moving.move, true);
         if (net && Math.abs(race.track.apart(r.s, race.track.placeOf(s.progress))) > 40) jump(r, s);
         r.progress = s.progress;
         race.follow(r, s.moving, age);

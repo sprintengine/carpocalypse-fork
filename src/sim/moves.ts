@@ -151,19 +151,20 @@ export class Moves {
   /** Another computer says how often somebody has used their move, and on whom the last time. With `old` that is no news. */
   hear(r: Racer, { uses, whom }: { uses: number; whom: number[] }, old: boolean): void {
     const known = whom.filter((id) => id < this.race.racers.length && id !== r.id);
-    if (old || uses === r.uses) {
-      if (old) Object.assign(r, { uses, whom: known });
-      if (old || moveOf(r) !== 'flip') return;
-    } else {
-      this.use(r, known);
-      r.uses = uses;
+    const more = (uses - r.uses + 16) % 16;
+    if (!old && !more) {
+      // The bumper may have caught one more since the last message.
+      if (moveOf(r) === 'flip') for (const id of known) if (!r.whom.includes(id)) {
+        r.whom.push(id);
+        this.flip(r, this.race.racers[id]);
+      }
       return;
     }
-    // The bumper may have caught one more since the last message.
-    for (const id of known) if (!r.whom.includes(id)) {
-      r.whom.push(id);
-      this.flip(r, this.race.racers[id]);
-    }
+    // Whoever has counted fewer was away while a bot used the move for them, so that is no news either.
+    const news = more > 0 && more < 8;
+    if (news && !old) this.use(r, known);
+    if (news) r.charge = 0;
+    Object.assign(r, { uses, whom: known });
   }
 
   /** Runs after every physics step. */

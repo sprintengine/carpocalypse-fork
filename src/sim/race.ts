@@ -375,8 +375,7 @@ export class Race {
     }
     r.vehicle.lost = m.lost;
     if (m.bomb && r.dropped > TOLD * 2) this.bombs.drop(r);
-    // What happened while somebody else was driving is no news.
-    this.moves.hear(r, m.move, jump || !r.remote);
+    this.moves.hear(r, m.move, jump);
     Object.assign(r.controls, m.controls);
     // It has moved on since the message was sent.
     const pos = sub(add(m.pos, mul(m.vel, age)), body.translation());
