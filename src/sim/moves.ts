@@ -40,6 +40,12 @@ export const FIRE = { seconds: 1.3, top: 1.2, gap: 2.4, burns: 5, wide: 1.5, sco
 export const FLIP = { seconds: 0.15, far: 5, wide: 0.9, tall: 2.4, up: 10.5, on: 3, roll: 2.4, power: 0.3 };
 /** A bot leaves people alone who were hit less than so many seconds ago, so that nobody is hit by one after the other. A cunning one waits for less time, and a furious one for hardly any. */
 const MERCY = { plain: 22, sly: 13, fury: 4 };
+/**
+ * What another computer may say. No vehicle has its move back `SOON` seconds after the last one, however unevenly the messages arrive.
+ * Its driver may have seen somebody in a slightly different place, but nobody is `REACH` metres from the bumper that threw them.
+ */
+const SOON = 1.5;
+const REACH = 40;
 /** Bikes that are this cunning jump over bombs and fire. */
 const CUNNING = 0.4;
 
@@ -129,7 +135,10 @@ export class Moves {
     Object.assign(r, { charge: 0, used: 0, whom, uses: (r.uses + 1) % 16 });
     this.race.events.push({ type: 'move', id: r.id, move, at: v.pos });
     if (move === 'missile') {
-      const pos = add(v.pos, rotate(v.rot, v3(0, 1.1, v.spec.half.z + 0.4)));
+      const from = add(v.pos, rotate(v.rot, v3(0, 1.1, 0)));
+      let pos = add(v.pos, rotate(v.rot, v3(0, 1.1, v.spec.half.z + 0.4)));
+      // With the nose against a thin board it would start behind it.
+      if (this.wall(from, pos)) pos = from;
       const flat = norm(v3(v.fwd.x, 0, v.fwd.z));
       this.missiles.push({ id: this.count++, owner: r.id, pos, vel: mul(flat, Math.max(MISSILE.pace, v.speed + MISSILE.faster)), age: 0, at: whom[0] ?? null });
     } else if (move === 'hop') {
@@ -150,13 +159,21 @@ export class Moves {
     v.nitro = Math.max(v.nitro, seconds);
   }
 
+  /** Whether to believe another computer that the move of `r` was for `o`. */
+  private may(r: Racer, o: Racer): boolean {
+    // Who is a friend changes while people infect each other, and the news of that may come first.
+    return (!!this.race.infected || this.race.foes(r, o)) && (moveOf(r) !== 'flip' || len(sub(o.vehicle.pos, r.vehicle.pos)) < REACH);
+  }
+
   /** Another computer says how often somebody has used their move, and on whom the last time. With `old` that is no news. */
   hear(r: Racer, { uses, whom }: { uses: number; whom: number[] }, old: boolean): void {
-    const known = whom.filter((id) => id < this.race.racers.length && id !== r.id);
+    // Every computer finds out for itself who drives through a fire. Whoever is named here already would not count any more.
+    const known = moveOf(r) === 'fire' ? [] : whom.filter((id) => id < this.race.racers.length && this.may(r, this.race.racers[id]));
     const more = (uses - r.uses + 16) % 16;
-    if (!old && !more) {
+    if (!old && (!more || r.used < SOON)) {
+      r.uses = uses;
       // The bumper may have caught one more since the last message.
-      if (moveOf(r) === 'flip') for (const id of known) if (!r.whom.includes(id)) {
+      if (moveOf(r) === 'flip' && r.used < SOON) for (const id of known) if (!r.whom.includes(id)) {
         r.whom.push(id);
         this.flip(r, this.race.racers[id]);
       }
@@ -166,7 +183,10 @@ export class Moves {
     const news = more > 0 && more < 8;
     if (news && !old) this.use(r, known);
     if (news) r.charge = 0;
-    Object.assign(r, { uses, whom: known });
+    // A page that slept has not counted the seconds, and the next move must not look too early.
+    if (old && r.remote) r.used = Math.max(r.used, SOON);
+    // Whoever has been burnt already does not count again.
+    Object.assign(r, { uses, whom: moveOf(r) === 'fire' && !more ? r.whom : known });
   }
 
   /** Runs after every physics step. */
@@ -215,7 +235,8 @@ export class Moves {
     const v = r.vehicle;
     const back = add(v.pos, rotate(v.rot, v3(0, 0, -v.spec.half.z)));
     const last = this.trail.get(r.id);
-    if (!v.grounded || v.inWater || v.inLava || (last && Math.hypot(last.x - back.x, last.z - back.z) < FIRE.gap)) return;
+    // Whoever is put back on the road in the middle of a dash stands still there, and the dash is over.
+    if (!v.grounded || v.inWater || v.inLava || Math.hypot(v.expected.x, v.expected.z) < 1 || (last && Math.hypot(last.x - back.x, last.z - back.z) < FIRE.gap)) return;
     back.y = track.floorAt(back.x, back.y, back.z);
     this.trail.set(r.id, back);
     this.flames.push({ id: this.count++, owner: r.id, pos: back, age: 0 });

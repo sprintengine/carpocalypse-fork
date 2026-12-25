@@ -89,14 +89,12 @@ export class Feuds {
 
   private rammed(r: Racer): void {
     const v = r.vehicle;
-    for (const by of this.race.racers) {
-      if (by === r || this.race.damage.armour(r, by) === null) continue;
-      const way = sub(v.pos, by.vehicle.pos);
-      const far = len(way) || 1;
-      // It counts only when the other one drove into them, and not the other way round.
-      const [theirs, mine] = [dot(by.vehicle.expected, way) / far, -dot(v.expected, way) / far];
-      if (theirs + mine > 1 && theirs > mine) this.wrong(r, by, Math.min(1, v.impact / HARD.full));
-      return;
-    }
+    const by = this.race.damage.rammer(r)?.by;
+    if (!by) return;
+    const way = sub(v.pos, by.vehicle.pos);
+    const far = len(way) || 1;
+    // It counts only when the other one drove into them, and not the other way round.
+    const [theirs, mine] = [dot(by.vehicle.expected, way) / far, -dot(v.expected, way) / far];
+    if (theirs + mine > 1 && theirs > mine) this.wrong(r, by, Math.min(1, v.impact / HARD.full));
   }
 }
