@@ -137,6 +137,12 @@ export function frameAt(pts: P[], d: number): Frame {
 export const LOG = { way: LOG_WAY, from: 78, to: 136, inside: 4.7, bark: 0.9, up: 2.7 };
 /** The fallen trunk that people drive along, and how thick it is. */
 export const TRUNK = { way: TRUNK_WAY, from: 46, to: 118, radius: 3.7 };
+/** Two pale roots stand like horns on both sides of the way onto the trunk, so that people see it from the road. */
+export const HORNS = [-1, 1].map((side) => {
+  const p = frameAt(TRUNK_WAY, 36);
+  return [[7.4, -3, 0, 2], [7, 2, 0.4, 1.8], [7.8, 7, 1, 1.5], [7.2, 11.5, 2, 1.1], [5, 14.5, 3, 0.65], [2.4, 15.6, 4, 0.15]].map(([o, y, on, r]) => ({ x: p.x - p.tz * o * side + p.tx * on, y: p.y + y, z: p.z + p.tx * o * side + p.tz * on, r }));
+});
+const DOOR = [14, 24, 34, 44].map((d) => frameAt(TRUNK_WAY, d));
 /** The temple stands over a stretch of the lap. `wall` is how far its walls are from the middle, and `roof` how high the ceiling is. */
 export const HALL = { way: along(TEMPLE[0] - 20, TEMPLE[1] + 20), from: 20, to: 20 + TEMPLE[1] - TEMPLE[0], wall: 4.7, roof: 8.6 };
 export const LAKE = { x: -264, z: -106, a: 62, b: 46 };
@@ -205,7 +211,7 @@ function solids(): Float32Array[] {
   }
   // A pillar stands on both sides of each door.
   for (const d of [from - 1.8, to]) for (const x of [-wall - 2.2, wall]) out.push(slab(HALL.way, d, d + 1.8, x, x + 2.2, -3, roof));
-  for (const root of TREE.roots) for (let i = 1; i < root.length; i++) out.push(limb(root[i - 1], root[i]));
+  for (const root of [...TREE.roots, ...BACK, ...HORNS]) for (let i = 1; i < root.length; i++) out.push(limb(root[i - 1], root[i]));
   out.push(limb({ ...HUB, y: 0, r: HUB.radius + 1.5 }, { x: HUB.x + 0.01, z: HUB.z, y: 40, r: HUB.radius - 1.5 }));
   return out;
 }
@@ -216,11 +222,11 @@ export const finsOf = (variant: number): { a: number; reach: number; top: number
   Array.from({ length: GIANT.fins }, (_, i) => ({ a: ((i + 0.35 * sin(i * 5 + variant * 3)) / GIANT.fins) * 2 * PI, reach: GIANT.reach * (0.78 + 0.22 * cos(i * 4 + variant)), top: GIANT.top * (0.8 + 0.3 * sin(i * 7 + variant)) }));
 const ring = (x: number, y: number, z: number, r: number, n = 8): number[] => Array.from({ length: n }, (_, i) => [x + cos((i / n) * 2 * PI) * r, y, z + sin((i / n) * 2 * PI) * r]).flat();
 const giant = (variant: number): Float32Array[] => [
-  hull([...ring(0, -3, 0, GIANT.low), ...ring(0, GIANT.tall, 0, GIANT.high)]),
+  hull([...ring(0, -8, 0, GIANT.low), ...ring(0, GIANT.tall, 0, GIANT.high)]),
   ...finsOf(variant % 2).map(({ a, reach, top }) => {
     const [c, s] = [cos(a), sin(a)];
     const point = (r: number, y: number, w: number): number[] => [c * r - s * w, y, s * r + c * w];
-    return hull([...[-0.75, 0.75].flatMap((w) => [...point(1.2, -3, w), ...point(1.2, top, w)]), ...[-0.3, 0.3].flatMap((w) => [...point(reach, -3, w), ...point(reach, 0.3, w), ...point(reach * 0.5, top * 0.36, w)])]);
+    return hull([...[-0.75, 0.75].flatMap((w) => [...point(1.2, -8, w), ...point(1.2, top, w)]), ...[-0.3, 0.3].flatMap((w) => [...point(reach, -8, w), ...point(reach, 0.3, w), ...point(reach * 0.5, top * 0.36, w)])]);
   }),
 ];
 /** Three trunks that have grown together. They stand in the road, 4 metres wide on each side of their middle. */
@@ -296,6 +302,22 @@ function land(x: number, z: number): number {
   return lerp(BED - 0.1 + rough * 0.15, y, smoothstep(0, 7, lakeAt(x, z) + rough));
 }
 
+/** More roots of the great tree, which hold it up on the sides away from the road. */
+export const BACK = ((): { x: number; y: number; z: number; r: number }[][] => {
+  const [near] = TREE.roots;
+  const facing = Math.atan2(near[11].z - TREE.z, near[11].x - TREE.x);
+  const low = land(TREE.x, TREE.z);
+  return Array.from({ length: 6 }, (_, i) => {
+    const a = facing + 1.5 + (i / 5) * 3.4;
+    const far = 15 + (i % 3) * 3;
+    return Array.from({ length: 8 }, (_, j) => {
+      const t = j / 7;
+      const [x, z] = [TREE.x + cos(a + t * 0.2) * lerp(3, far, t), TREE.z + sin(a + t * 0.2) * lerp(3, far, t)];
+      return { x, z, y: lerp(low + 9, land(x, z) - 0.6, t ** 0.75), r: lerp(1.9, 0.6, t) };
+    });
+  });
+})();
+
 const [CLUMPS_A, CLUMPS_B] = [[{ d: at(136, 159), lane: -1, r: 4 }, { d: at(200, 160), lane: 1, r: 4.5 }], [{ d: GROVE - SPLIT, lane: 0, r: 4 }]];
 /** The width of the road, from one place on the lap to another. */
 const widths = (from: number, to: number): [number, number][] => Array.from({ length: Math.ceil((to - from) / 4) + 1 }, (_, i): [number, number] => [i * 4, wide(min(from + i * 4, L))]);
@@ -329,14 +351,32 @@ function scatter({ track, r, roadDist, slope, add, put }: Scatter): void {
   }
   const mid = frameAt(HALL.way, (HALL.from + HALL.to) / 2);
   const trees: XZ[] = [[HUB.x, HUB.z]];
-  for (let i = 0; i < 9000 && trees.length < 105; i++) {
-    const [x, z, size] = [(r() * 2 - 1) * (HALF[0] - 14), (r() * 2 - 1) * (HALF[1] - 14), r()];
-    const y = track.heightAt(x, z);
-    if (roadDist(x, z) < 8.5 || slope(x, z) > 0.5 || y < 1.4 || off(GORGE2, x, z) < 16 || off(RIVER2, x, z) < 15) continue;
-    if (hypot(x - mid.x, z - mid.z) < 46 || lakeAt(x, z) < 12 || trees.some(([a, b]) => hypot(a - x, b - z) < 29)) continue;
+  /** Whether a giant may stand here, `apart` metres from the next one. */
+  const room = (x: number, z: number, apart: number, steep: number): boolean => {
+    if (abs(x) > HALF[0] - 14 || abs(z) > HALF[1] - 14 || slope(x, z) > steep || track.heightAt(x, z) < 1.4 || off(GORGE2, x, z) < 16 || off(RIVER2, x, z) < 15) return false;
+    if (hypot(x - mid.x, z - mid.z) < 46 || lakeAt(x, z) < 12 || trees.some(([a, b]) => hypot(a - x, b - z) < apart)) return false;
     // Whoever leaps needs a free sky.
     const d = clamp((x - LIP[0]) * FLY[0] + (z - LIP[1]) * FLY[1], -40, 130);
-    if (hypot(x - LIP[0] - FLY[0] * d, z - LIP[1] - FLY[1] * d) < 27) continue;
+    return hypot(x - LIP[0] - FLY[0] * d, z - LIP[1] - FLY[1] * d) >= 27;
+  };
+  // The biggest ones stand right beside the road, with their roots just clear of it.
+  for (let s = 0; s < L; s += 6) {
+    const p = onLine(s);
+    const side = (s / 6) % 2 ? 1 : -1;
+    const size = 1.08 + r() * 0.22;
+    for (const more of [0, 3, 6]) {
+      const o = side * (wide(s) + GIANT.reach * size + 3 + more);
+      const [x, z] = [p.x - p.tz * o, p.z + p.tx * o];
+      // Its vines may not hang into the way of a road that lies higher.
+      if (roadDist(x, z) < GIANT.reach * size + 2.5 || !room(x, z, 21, 0.9) || track.heightAt(x, z) + 28 * size < high(s) + 7) continue;
+      trees.push([x, z]);
+      add('giant', x, z, size, 0.8);
+      break;
+    }
+  }
+  for (let i = 0; i < 9000 && trees.length < 125; i++) {
+    const [x, z, size] = [(r() * 2 - 1) * HALF[0], (r() * 2 - 1) * HALF[1], r()];
+    if (roadDist(x, z) < 8.5 || !room(x, z, 29, 0.5)) continue;
     trees.push([x, z]);
     add('giant', x, z, 0.92 + size * 0.24, 0.4);
   }
@@ -351,6 +391,8 @@ function scatter({ track, r, roadDist, slope, add, put }: Scatter): void {
   for (let i = 0; i < 4600; i++) {
     const { x, z } = beside(34);
     const [pick, size] = [r(), r()];
+    // Nothing hides the way onto the fallen trunk.
+    if (DOOR.some((p) => hypot(p.x - x, p.z - z) < 15)) continue;
     if (!free(x, z, 1.4) || slope(x, z) > 1.1) continue;
     const y = track.heightAt(x, z);
     if (y < 1.7) {
@@ -359,6 +401,12 @@ function scatter({ track, r, roadDist, slope, add, put }: Scatter): void {
     else if (pick < 0.8) add('fern', x, z, 0.8 + size * 0.8);
     else if (pick < 0.86) add('bloom', x, z, 0.8 + size * 0.5);
     else if (pick < 0.94 && roadDist(x, z) > 3) add('rock', x, z, 0.6 + size * size * 2.2, 0.3);
+  }
+  // Red flowers lead onto the fallen trunk.
+  for (let d = 24; d < 40; d += 2.6) for (const side of [-1, 1]) {
+    const p = frameAt(TRUNK_WAY, d);
+    const o = side * (max(5.2, 11 - (d - 14) * 0.35) + r());
+    if (free(p.x - p.tz * o, p.z + p.tx * o, 1)) add('bloom', p.x - p.tz * o, p.z + p.tx * o, 0.9 + r() * 0.4);
   }
   // Boulders lie at both banks of the river and around the lake.
   for (let i = 0; i < 900; i++) {
@@ -372,7 +420,7 @@ function scatter({ track, r, roadDist, slope, add, put }: Scatter): void {
     const p = onLine(s);
     for (let o = wide(s) + 2.6; o < wide(s) + 9; o += 0.8) {
       const [x, z] = [p.x - p.tz * o * side, p.z + p.tx * o * side];
-      if (roadDist(x, z) < 2.4 || slope(x, z) > 0.45 || track.heightAt(x, z) < 1.9) continue;
+      if (roadDist(x, z) < 2.4 || trees.some(([a, b]) => hypot(a - x, b - z) < 9) || slope(x, z) > 0.45 || track.heightAt(x, z) < 1.9) continue;
       put(kind, x, z, Math.atan2(p.tx, p.tz) + side * 0.5 + s, 1);
       break;
     }

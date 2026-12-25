@@ -159,9 +159,9 @@ vec3 bark(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   vec2 g = mix(vec2(w.z * 0.14, w.x * 1.1), vec2(round1 * 1.5 + fb(w.xy * 0.3) * 2.0, w.y * 0.16), step(0.0, 0.7 - abs(n.y)));
   float groove = texture2D(uTile, g * 0.16).r, fine = texture2D(uTile, g * 0.55).b;
   float patchy = fb(vec2(round1 + w.y * 0.3, w.y * 0.5) * 0.7);
-  vec3 col = mix(vec3(0.30,0.20,0.13), vec3(0.72,0.56,0.38), smoothstep(0.3, 0.72, groove * 0.7 + fine * 0.3));
+  vec3 col = mix(vec3(0.28,0.21,0.15), vec3(0.64,0.54,0.42), smoothstep(0.3, 0.72, groove * 0.7 + fine * 0.3));
   float moss = smoothstep(0.48, 0.62, patchy * 0.9 + n.y * 0.1 + 0.08);
-  col = mix(col, mix(vec3(0.20,0.32,0.06), vec3(0.52,0.62,0.14), fine), moss * 0.8);
+  col = mix(col, mix(vec3(0.07,0.24,0.06), vec3(0.24,0.48,0.13), fine), moss * 0.8);
   hgt = groove * 0.55 + fine * 0.2;
   return rockFace(col, w, n, far, bend);
 }
@@ -176,7 +176,7 @@ vec3 ruin(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   float joint = 1.0 - smoothstep(0.02, 0.10, edge + (worn - 0.5) * 0.08);
   vec3 col = mix(vec3(0.44,0.35,0.24), vec3(0.80,0.66,0.46), tone * 0.6 + worn * 0.4);
   float moss = smoothstep(0.52, 0.66, fb(wall * 0.33 + 9.0) * 0.8 + top * step(0.0, n.y) * 0.22 + joint * 0.14 + worn * 0.1);
-  col = mix(col, mix(vec3(0.22,0.31,0.08), vec3(0.50,0.58,0.16), worn), moss * 0.85);
+  col = mix(col, mix(vec3(0.08,0.24,0.08), vec3(0.26,0.46,0.15), worn), moss * 0.85);
   col *= 1.0 - joint * 0.6;
   hgt = smoothstep(0.0, 0.22, edge) * 0.35 + worn * 0.15;
   return rockFace(col, w, n, far, bend);
@@ -219,7 +219,7 @@ export function rockMaterial(size = 1, local = false, kind: Stone = 'sand'): THR
         stone = mix(stone, vec3(0.80,0.86,0.94), smoothstep(0.45, 0.7, wn.y + (fb(vW.xz * 1.3) - 0.5) * 0.4) * (1.0 - smoothstep(${(TOP_Z + 0.67 / DOWN).toFixed(1)}, ${(TOP_Z + 0.83 / DOWN).toFixed(1)}, vW.z)));` : kind === 'damp' ? /* glsl */ `
         // Brown stone that never dries, with moss on top.
         float tone = fb(vW.xz * 1.3 + vW.y);
-        stone = mix(stone * vec3(0.50,0.56,0.62), mix(vec3(0.17,0.24,0.05), vec3(0.42,0.48,0.11), tone), smoothstep(0.55, 0.85, wn.y + (tone - 0.5) * 0.9));` : ''}
+        stone = mix(stone * vec3(0.50,0.56,0.62), mix(vec3(0.06,0.19,0.05), vec3(0.20,0.38,0.11), tone), smoothstep(0.55, 0.85, wn.y + (tone - 0.5) * 0.9));` : ''}
         diffuseColor.rgb *= pow(max(stone, 0.0), vec3(1.45));`)
       .replace('#include <normal_fragment_maps>', 'normal = dent(-vViewPosition, normal, hgt, 0.9);\nnormal = normalize(normal + (viewMatrix * vec4(bend, 0.0)).xyz * 0.9);');
     // Black rock only stands around lava, which lights its sides.

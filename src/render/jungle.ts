@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CLUMP, finsOf, frameAt, GIANT, HALL, LAKE, LOG, slab, TREE } from '../sim/maps/jungle';
+import { BACK, CLUMP, finsOf, frameAt, GIANT, HALL, HORNS, LAKE, LOG, slab, TREE } from '../sim/maps/jungle';
 import { clamp, lerp, noise, rng, smoothstep } from '../sim/noise';
 import type { Prop, PropKind } from '../sim/props';
 import { type Track, WATER_Y } from '../sim/track';
@@ -14,10 +14,10 @@ import type { Tint } from './water';
 
 /** The look of a flooded jungle late in the afternoon: warm light between giant trees, wet red mud and green water. */
 export const JUNGLE = {
-  haze: '#a8955a', fog: [40, 640] as [number, number], sun: ['#ffc676', 5] as [string, number],
-  above: '#dccb9c', below: '#94642e', ambient: 1.05, shine: 0.55, bloom: 0.24, garage: 1.3, shafts: 0.4, heat: 0,
+  haze: '#8f9e8a', fog: [40, 640] as [number, number], sun: ['#ffd092', 5] as [string, number],
+  above: '#b9d2cf', below: '#7a6540', ambient: 1.75, shine: 0.7, bloom: 0.24, garage: 1.3, shafts: 0.4, heat: 0,
 };
-export const MURKY: Tint = { shallow: '0.28, 0.30, 0.10', deep: '0.07, 0.14, 0.05', low: '0.80, 0.70, 0.38', high: '0.30, 0.38, 0.20', land: ['0.11, 0.17, 0.05', '0.20, 0.20, 0.08'] };
+export const MURKY: Tint = { shallow: '0.18, 0.30, 0.14', deep: '0.03, 0.14, 0.08', low: '0.74, 0.70, 0.50', high: '0.26, 0.38, 0.32', land: ['0.04, 0.15, 0.05', '0.12, 0.18, 0.08'] };
 
 /** What people need not see from far away. */
 export const UNDERGROWTH = ['broad', 'fern', 'bloom', 'barrels'];
@@ -30,8 +30,8 @@ export function jungleSoil(track: Track): Soil {
   const masks = track.masks.slice();
   for (let k = 0; k < masks.length; k += 4) masks[k + 1] = Math.max(masks[k + 1], masks[k] * 0.85);
   return {
-    grass: ['0.14,0.15,0.04', '0.32,0.38,0.08'], dirt: ['0.42,0.21,0.10', '0.66,0.38,0.20'], loose: '0.72,0.44,0.24', mud: ['0.24,0.11,0.05', '0.52,0.27,0.14'],
-    pool: '0.13,0.09,0.05', shore: '0.40,0.27,0.13', wet: 0.065, stone: '0.62,0.60,0.58', moss: 0.8, masks,
+    grass: ['0.07,0.17,0.05', '0.20,0.40,0.10'], dirt: ['0.42,0.21,0.10', '0.66,0.38,0.20'], loose: '0.72,0.44,0.24', mud: ['0.24,0.11,0.05', '0.52,0.27,0.14'],
+    pool: '0.13,0.09,0.05', shore: '0.40,0.27,0.13', wet: 0.065, stone: '0.46,0.50,0.56', moss: 0.8, masks,
   };
 }
 
@@ -52,10 +52,10 @@ export function canopy(track: Track, props: Prop[]): { sun: Float32Array; sky: F
       for (const t of trees) {
         const [a, b] = [(t.x - lx) ** 2 + (t.z - lz) ** 2, (t.x - x) ** 2 + (t.z - z) ** 2];
         // Most trees are too far away to matter.
-        if (a < 1600) light *= 1 - 0.86 * (1 - smoothstep(9, 20, Math.sqrt(a) / t.scale + wild));
-        if (b < 1000) open *= 1 - 0.4 * (1 - smoothstep(4, 22, Math.sqrt(b) / t.scale));
+        if (a < 1600) light *= 1 - 0.86 * (1 - smoothstep(11, 23, Math.sqrt(a) / t.scale + wild));
+        if (b < 1000) open *= 1 - 0.22 * (1 - smoothstep(4, 22, Math.sqrt(b) / t.scale));
       }
-      [sun[k], sky[k]] = [Math.max(0.12, light), open];
+      [sun[k], sky[k]] = [Math.max(0.32, light), open];
     }
   }
   const { way, from, to, wall } = HALL;
@@ -89,7 +89,7 @@ function skin(rows: Pt[][], closed: boolean, tone: (p: Pt, row: number, col: num
 }
 
 /** A stem that gets thinner, through points with a thickness. */
-function stem(pts: { x: number; y: number; z: number; r: number }[], sides: number, light?: (p: Pt) => [number, number]): THREE.BufferGeometry {
+function stem(pts: { x: number; y: number; z: number; r: number }[], sides: number, light?: (p: Pt) => [number, number], tone = 1): THREE.BufferGeometry {
   const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p.x, p.y, p.z)));
   const n = pts.length - 1;
   const { normals, binormals } = curve.computeFrenetFrames(n, false);
@@ -99,7 +99,7 @@ function stem(pts: { x: number; y: number; z: number; r: number }[], sides: numb
     const [u, v] = [normals[i], binormals[i]];
     return [p.x + (u.x * cos(a) + v.x * sin(a)) * r, p.y + (u.y * cos(a) + v.y * sin(a)) * r, p.z + (u.z * cos(a) + v.z * sin(a)) * r];
   }));
-  return skin(rows, true, () => 1, light);
+  return skin(rows, true, () => tone, light);
 }
 
 /** The trunk of a giant tree, whose roots stand out like fins where its colliders do. */
@@ -107,7 +107,7 @@ function trunk(variant: number, phone: boolean): THREE.BufferGeometry {
   const fins = finsOf(variant);
   const steps = phone ? [-0.24, -0.04, 0.04, 0.24] : [-0.28, -0.12, -0.04, 0.04, 0.12, 0.28];
   const cols = fins.flatMap((f) => steps.map((o) => ({ ...f, o })));
-  const heights = phone ? [-3, 0, 1.2, 3, 5.4, 9, 24, GIANT.tall + 3] : [-3, 0, 0.6, 1.4, 2.5, 3.9, 5.6, 8, 13, 24, 37, GIANT.tall + 3];
+  const heights = phone ? [-8, 0, 1.2, 3, 5.4, 9, 24, GIANT.tall + 3] : [-8, 0, 0.6, 1.4, 2.5, 3.9, 5.6, 8, 13, 24, 37, GIANT.tall + 3];
   return skin(heights.map((y) => cols.map(({ a, o, reach, top }): Pt => {
     const base = lerp(GIANT.low, GIANT.high, clamp(y / GIANT.tall, 0, 1));
     const out = lerp(base, reach, clamp(1 - y / top, 0, 1) ** 1.9);
@@ -129,7 +129,7 @@ function cluster(phone: boolean): THREE.BufferGeometry {
 
 /** Leaves on a string that hangs down from a place. */
 function vine(leaves: Leaves, r: () => number, at: Pt, long: number, size: number): void {
-  const [dark, light] = [new THREE.Color('#2f5210'), new THREE.Color('#8fae2c')];
+  const [dark, light] = [new THREE.Color('#12441a'), new THREE.Color('#58a034')];
   for (let d = size * 0.4; d < long; d += size * 0.6) {
     const a = r() * 6.3;
     const s = size * (0.7 + r() * 0.5) * (1 - (d / long) * 0.45);
@@ -142,18 +142,18 @@ function canopyGeometry(variant: number, phone: boolean): THREE.BufferGeometry {
   const r = rng(variant * 13 + 3);
   const out: THREE.BufferGeometry[] = [];
   const balls: { at: Pt; r: number }[] = [{ at: [0, 58, 0], r: 11 }];
-  const n = 7;
+  const n = 8;
   for (let i = 0; i < n; i++) {
     const a = ((i + r() * 0.5) / n) * 2 * PI;
-    const far = 11 + r() * 6;
+    const far = 13 + r() * 7;
     balls.push({ at: [cos(a) * far, 48 + r() * 7, sin(a) * far], r: 7.5 + r() * 3 });
   }
-  const [dark, light] = [['#33580e', '#c3cf3c'], ['#2a5214', '#9fbe34']][variant];
+  const [dark, light] = [['#165a1a', '#80d03c'], ['#125022', '#62bc40']][variant];
   crown(out, { balls, mid: [0, 48, 0], tall: 17, dark, light, count: phone ? 20 : 38, size: phone ? 8 : 6.6, flat: 0.55, seed: variant + 70 });
   const leaves = new Leaves();
   for (let i = 0; i < (phone ? 4 : 8); i++) {
     const [a, far] = [r() * 6.3, 3.5 + r() * 12];
-    vine(leaves, r, [cos(a) * far, 48, sin(a) * far], 12 + r() * 20, phone ? 2.6 : 1.9);
+    vine(leaves, r, [cos(a) * far, 48, sin(a) * far], 8 + r() * 12, phone ? 2.6 : 1.9);
   }
   out.push(leaves.build());
   return mergeGeometries(out);
@@ -193,7 +193,7 @@ export function jungleGeometry(kind: PropKind, variant: number, phone: boolean):
   const rust = ['#7a3a1c', '#8e4a22', '#5c2f1a'];
   if (kind === 'broad' || kind === 'bloom') {
     const [pos, col]: number[][] = [[], []];
-    const [low, high] = [['#1f4a0c', '#8db82c'], ['#285a14', '#b4c838']][variant % 2].map((c) => new THREE.Color(c));
+    const [low, high] = [['#0b3f12', '#4fae34'], ['#124c16', '#78c43c']][variant % 2].map((c) => new THREE.Color(c));
     const n = phone ? 6 : kind === 'bloom' ? 7 : 9;
     for (let i = 0; i < n; i++) leaf(pos, col, i * 2.4 + r() * 0.5, 1.7 + r() * 1.1, 0.34 + r() * 0.16, 0.6 + (i / n) * 0.75, low, high);
     out.push(leafy(pos, col));
@@ -205,7 +205,7 @@ export function jungleGeometry(kind: PropKind, variant: number, phone: boolean):
     }
   } else if (kind === 'fern') {
     const leaves = new Leaves();
-    const [dark, light] = [['#2c5a14', '#8fbe38'], ['#3a6410', '#b2c83c']][variant % 2].map((c) => new THREE.Color(c));
+    const [dark, light] = [['#124a18', '#52a83c'], ['#1a5216', '#74b83c']][variant % 2].map((c) => new THREE.Color(c));
     for (let i = 0; i < (phone ? 8 : 13); i++) {
       const a = i * 2.4 + r() * 0.4;
       const up = 0.35 + (i % 3) * 0.3;
@@ -300,12 +300,14 @@ function wood(track: Track, shade: Shade, phone: boolean): THREE.Object3D[] {
     return [p.x - p.tz * o * g + p.tx * on, p.y + (i > 4 ? y * g : y), p.z + p.tx * o * g + p.tz * on];
   });
   const [head, tail] = [cuts[0], cuts[cuts.length - 1]];
-  parts.push(skin([across(head, 0.02, -1), ...cuts.map((p) => across(p)), across(tail, 0.02, 1)], true, (_, __, i) => (i <= 4 ? 1.4 : 1), ([x, y, z], _, i) => (i <= 4 ? day(x, y + 0.5, z) : [0.35, 0.7])));
+  parts.push(skin([across(head, 0.02, -1), ...cuts.map((p) => across(p)), across(tail, 0.02, 1)], true, (_, __, i) => (i <= 4 ? 2 : 1), ([x, y, z], _, i) => (i <= 4 ? day(x, y + 0.5, z) : [0.35, 0.7])));
   for (const [i, side, long] of [[9, 1, 7], [15, -1, 9], [22, 1, 6], [27, -1, 5]]) {
     const p = samples[Math.min(i, samples.length - 3)];
     const go = (o: number, y: number, on: number): Pt => [p.x - p.tz * o * side + p.tx * on, p.y + y, p.z + p.tx * o * side + p.tz * on];
     stub(go(3.2, -1.8, 0), go(3.2 + long, -0.8 + long * 0.35, long * 0.5), 0.8);
   }
+
+  for (const horn of HORNS) parts.push(stem(horn, phone ? 7 : 10, () => [1, 1], 3));
 
   // The great tree. More roots than those over the road hold it up on the other sides.
   const low = track.heightAt(TREE.x, TREE.z);
@@ -316,17 +318,7 @@ function wood(track: Track, shade: Shade, phone: boolean): THREE.Object3D[] {
     return [TREE.x + cos(a) * r, low + y, TREE.z + sin(a) * r];
   })), true, () => 1, ([x, y, z]) => (y > 30 ? [0.9, 0.9] : day(x, y, z))));
   for (const root of TREE.roots) parts.push(stem(root, phone ? 8 : 12, ([x, y, z]) => day(x, y, z)));
-  const [near] = TREE.roots;
-  const facing = Math.atan2(near[11].z - TREE.z, near[11].x - TREE.x);
-  for (let i = 0; i < 6; i++) {
-    const a = facing + 1.5 + (i / 5) * 3.4;
-    const far = 15 + (i % 3) * 3;
-    parts.push(stem(Array.from({ length: 8 }, (_, j) => {
-      const t = j / 7;
-      const [x, z] = [TREE.x + cos(a + t * 0.2) * lerp(3, far, t), TREE.z + sin(a + t * 0.2) * lerp(3, far, t)];
-      return { x, z, y: lerp(low + 9, track.heightAt(x, z) - 0.6, t ** 0.75), r: lerp(1.9, 0.6, t) };
-    }), phone ? 6 : 9, ([x, y, z]) => day(x, y, z)));
-  }
+  for (const root of BACK) parts.push(stem(root, phone ? 6 : 9, ([x, y, z]) => day(x, y, z)));
 
   // Leaves hang from the mouths of the log and from the roots.
   const [leaves, r] = [new Leaves(), rng(77)];
@@ -527,6 +519,9 @@ function beams(track: Track, shade: Shade, foot: V3, phone: boolean): THREE.Obje
     spots.push(x, Math.max(y, WATER_Y) - 1, z, 2.4 + r() * 4.2);
     seeds.push(r());
   }
+  // The widest one falls on the way onto the fallen trunk.
+  spots.push(HORNS[0][0].x / 2 + HORNS[1][0].x / 2, HORNS[0][0].y, HORNS[0][0].z / 2 + HORNS[1][0].z / 2, 7);
+  seeds.push(0.5);
   // A few come through the holes in the roof of the temple.
   for (const [a, b] of HALLS) {
     const p = frameAt(HALL.way, (a + b) / 2);
@@ -557,7 +552,7 @@ function beams(track: Track, shade: Shade, foot: V3, phone: boolean): THREE.Obje
       void main(){
         float side = 1.0 - abs(vU.x);
         float streak = texture2D(uTile, vec2(vU.x * 0.16 + vS * 7.0, vS * 3.0 + uT * 0.004)).r;
-        float a = smoothstep(0.0, 0.7, side) * smoothstep(0.32, 0.62, streak) * smoothstep(0.0, 0.08, vU.y) * (1.0 - smoothstep(0.45, 1.0, vU.y));
+        float a = smoothstep(0.0, 0.7, side) * (vS == 0.5 ? 1.0 : smoothstep(0.32, 0.62, streak)) * smoothstep(0.0, 0.08, vU.y) * (1.0 - smoothstep(0.45, 1.0, vU.y));
         a *= smoothstep(5.0, 26.0, vFar) * (1.0 - smoothstep(150.0, 300.0, vFar));
         gl_FragColor = vec4(vec3(1.0, 0.80, 0.46) * a * ${phone ? '0.075' : '0.20'}, 0.0);
         #include <colorspace_fragment>
@@ -582,7 +577,7 @@ function beams(track: Track, shade: Shade, foot: V3, phone: boolean): THREE.Obje
         float n = texture2D(uTile, vU * vec2(0.24, 0.10) + vec2(vS * 9.0 + uT * 0.004, vS * 5.0)).r;
         float a = smoothstep(1.0, 0.1, length(q)) * smoothstep(0.25, 0.75, n);
         a *= smoothstep(8.0, 34.0, vFar) * (1.0 - smoothstep(260.0, 420.0, vFar));
-        gl_FragColor = vec4(1.0, 0.92, 0.72, a * 0.30);
+        gl_FragColor = vec4(0.80, 0.90, 0.92, a * 0.34);
         #include <colorspace_fragment>
       }`,
   }));
@@ -599,9 +594,9 @@ export function jungleSky(): THREE.Group {
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */ `varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile;
       void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.0);
-        vec3 c = mix(vec3(0.80,0.66,0.36), vec3(0.42,0.56,0.54), smoothstep(0.02, 0.75, h));
+        vec3 c = mix(vec3(0.66,0.66,0.54), vec3(0.36,0.54,0.60), smoothstep(0.02, 0.75, h));
         float cloud = texture2D(uTile, d.xz / (h + 0.2) * 0.09).r * 0.65 + texture2D(uTile, d.xz / (h + 0.2) * 0.31).r * 0.35;
-        c = mix(c, vec3(0.96,0.84,0.60), smoothstep(0.48, 0.72, cloud) * 0.6);
+        c = mix(c, vec3(0.90,0.86,0.76), smoothstep(0.48, 0.72, cloud) * 0.6);
         float s = max(dot(d, uSun), 0.0);
         c += vec3(1.0,0.76,0.36) * (pow(s, 5.0) * 0.30 + pow(s, 60.0) * 0.7);
         gl_FragColor = vec4(c, 1.0);
@@ -609,7 +604,7 @@ export function jungleSky(): THREE.Group {
       }`,
   }));
   g.add(sky);
-  for (const [far, tall, colour, seed] of [[900, 150, '#a8965a', 3], [640, 90, '#938650', 8]] as const) {
+  for (const [far, tall, colour, seed] of [[900, 150, '#94a294', 3], [640, 90, '#6f8670', 8]] as const) {
     const n = 480;
     const rows = [0, 1].map((up) => Array.from({ length: n }, (_, i): Pt => {
       const a = (i / n) * 2 * PI;
