@@ -101,11 +101,11 @@ export class Friend {
       dial: () => new FakeSocket(this) as unknown as WebSocket,
       kept: { getItem: (k) => this.kept.get(k) ?? null, setItem: (k, v) => void this.kept.set(k, v), removeItem: (k) => void this.kept.delete(k) },
     });
-    this.link.onStart = (seed, kinds, you, id) => {
+    this.link.onStart = (seed, kinds, you, id, _names, _gears, bots) => {
       this.starts++;
       if (!this.race || this.seed !== seed) {
         this.race?.dispose();
-        this.race = new Race(trackOf(id), kinds, seed);
+        this.race = new Race(trackOf(id), kinds, seed, undefined, undefined, bots);
       }
       this.seed = seed;
       this.you = you;

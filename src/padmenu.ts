@@ -65,6 +65,7 @@ export class PadMenu {
     } else if (where === 'garage') {
       if (hit(BUTTON.X)) $('#shop').click();
       if (pad.step.x) menu.next(pad.step.x);
+      if (pad.step.y) $('#bots [aria-pressed="false"]').click();
       this.map();
       if (yes && (settled || !menu.lobby)) $('#race').click();
       else if (no) $('#back').click();

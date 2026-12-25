@@ -1,6 +1,6 @@
 import type { Race, Racer } from './race';
-import { PACE, type VehicleKind } from './vehicle';
-import { add, mul, rotate, sub, v3, type V3 } from './vec';
+import { PACE, type Vehicle, type VehicleKind } from './vehicle';
+import { add, dot, len, mul, rotate, sub, v3, type V3 } from './vec';
 
 /** How long a wreck lies on the road before it is whole again, in seconds of the race. Bikes throw their riders more often, so it takes them less. */
 export const wrecked = (kind: VehicleKind): number => (kind === 'bike' ? 1.7 : 2.7) * PACE;
@@ -24,6 +24,11 @@ export const HARD = { wheel: 8, body: 17, wreck: 25, landing: 22 };
 export const TRUCK = { wheel: 14, body: 24, wreck: 31, landing: 28 };
 /** A wheel can be hit this far inwards from its middle, and this far beyond the tyre, in metres. */
 const ZONE = { inwards: 0.5, beyond: 0.25 };
+
+/** How much of a ram each end of a vehicle feels. There is armour on the front, so whoever hits with the nose gets off lightly. `arc` is how wide the front is, as a cosine. */
+const ARMOUR = { nose: 0.4, rest: 1.3, arc: 0.75 };
+/** What a vehicle feels of a ram that comes from `way`, which has a length of 1. */
+export const armour = (v: Vehicle, way: V3): number => (dot(v.fwd, way) > ARMOUR.arc ? ARMOUR.nose : ARMOUR.rest);
 
 interface State {
   /** How long nothing can break yet. */
@@ -70,17 +75,43 @@ export class Damage {
     s.since = 0;
   }
 
+  /** The other vehicle in a collision of this step, or null when they hit something else. */
+  rammed(r: Racer): Racer | null {
+    const v = r.vehicle;
+    if (v.impact < 1.5) return null;
+    let [best, least]: [Racer | null, number] = [null, Infinity];
+    for (const o of this.race.racers) {
+      const w = o.vehicle;
+      if (o === r) continue;
+      const way = sub(w.pos, v.pos);
+      const far = len(way);
+      if (far > v.spec.half.z + w.spec.half.z + 0.8 || far >= least || dot(sub(v.expected, w.expected), way) < far) continue;
+      [best, least] = [o, far];
+    }
+    return best;
+  }
+
+  /** How hard the collision of this step was for them, as a change of speed. A ram counts for less on the nose and for more elsewhere. */
+  felt(r: Racer): number {
+    const v = r.vehicle;
+    const by = v.cleanLanding ? null : this.rammed(r);
+    if (!by) return v.impact;
+    const way = sub(by.vehicle.pos, v.pos);
+    return v.impact * armour(v, mul(way, 1 / (len(way) || 1)));
+  }
+
   private crash(r: Racer, s: State): void {
     const v = r.vehicle;
+    const impact = this.felt(r);
     const hard = v.kind === 'truck' ? TRUCK : HARD;
-    if (s.roof > ROOF || (!v.cleanLanding && v.impact > hard.wreck)) return this.race.throwRider(r);
-    if (v.impact < hard.wheel || (v.lost && s.since < AGAIN)) return;
+    if (s.roof > ROOF || (!v.cleanLanding && impact > hard.wreck)) return this.race.throwRider(r);
+    if (impact < hard.wheel || (v.lost && s.since < AGAIN)) return;
     if (v.cleanLanding && v.impact < hard.landing) return;
     const at = this.hitAt(r);
     const near = this.nearest(r, at);
     const { local } = near.w;
     const on = Math.abs(at.x) > v.spec.wheelX - ZONE.inwards && Math.abs(at.z - local.z) < v.spec.wheelR + ZONE.beyond;
-    if (!on && v.impact < hard.body) return;
+    if (!on && impact < hard.body) return;
     this.tear(r, near.i);
   }
 

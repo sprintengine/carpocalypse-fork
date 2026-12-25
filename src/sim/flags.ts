@@ -1,3 +1,4 @@
+import { armour } from './damage';
 import { ventAt, VENT, type Arena } from './arena';
 import { clamp } from './noise';
 import { navOf, type Nav } from './nav';
@@ -34,8 +35,8 @@ export const RULES = {
   score: 6,
   bomb: 50,
 };
-/** What a ram costs: this much for every metre a second above `least`, and something at once. `nose` is the part that whoever hits with the nose takes. `press` is what it costs in a second when two foes stand and push, so that no heap lasts. */
-const RAM = { least: 4, each: 2.4, once: 4, nose: 0.42, again: 0.7, press: 9 };
+/** What a ram costs: this much for every metre a second above `least`, and something at once. `press` is what it costs in a second when two foes stand and push, so that no heap lasts. */
+const RAM = { least: 4, each: 2.4, once: 4, again: 0.7, press: 9 };
 /** Seconds that somebody has to lie on the roof, or to be stuck, before they are put upright. */
 const LIES = 1.5 * PACE;
 const STUCK = 3 * PACE;
@@ -227,8 +228,8 @@ export class Flags {
         if (hit < RAM.least) continue;
         this.hitAt[pair] = time;
         const n = (hit - RAM.least) * RAM.each + RAM.once;
-        this.hurt(b, n * (dot(w.fwd, dir) < -0.75 ? RAM.nose : 1), a);
-        this.hurt(a, n * (dot(v.fwd, dir) > 0.75 ? RAM.nose : 1), b);
+        this.hurt(b, n * armour(w, mul(dir, -1)), a);
+        this.hurt(a, n * armour(v, dir), b);
       }
     }
   }

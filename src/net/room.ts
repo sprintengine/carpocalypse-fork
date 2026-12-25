@@ -1,4 +1,5 @@
 import { DT, Race, type Racer } from '../sim/race';
+import { isBite, type Bite } from '../sim/cast';
 import { gearFrom, type Gear } from '../sim/gear';
 import { isMap, mapAfter, trackOf, type MapId } from '../sim/maps';
 import { PACE, type VehicleKind } from '../sim/vehicle';
@@ -70,7 +71,7 @@ export class Room {
   private emptyAt: number;
   private beatAt = 0;
 
-  constructor(readonly code: string, private map: MapId, private readonly now: () => number) {
+  constructor(readonly code: string, private map: MapId, private readonly now: () => number, private bots: Bite = 'carnage') {
     this.emptyAt = now();
   }
 
@@ -93,7 +94,7 @@ export class Room {
     const gears = this.players.map((p) => p.gear);
     const ready = this.players.map((p) => p.ready);
     const left = this.goAt === null ? null : Math.max(0, this.goAt - this.now());
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: this.code, token: p.token, you, racing: !!this.race, kinds, names, gears, ready, left, map: this.map, build: BUILD }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: this.code, token: p.token, you, racing: !!this.race, kinds, names, gears, ready, left, map: this.map, bots: this.bots, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
@@ -116,7 +117,7 @@ export class Room {
     this.emptyAt = Infinity;
     this.tellRoom();
     if (this.race && p.id >= 0) {
-      this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, gears: this.gears, you: p.id, map: this.map });
+      this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, gears: this.gears, you: p.id, map: this.map, bots: this.bots });
     } else {
       // A race that they still have on their screen may have ended while they were away.
       this.tell(p, { t: 'end' });
@@ -158,6 +159,9 @@ export class Room {
       // The map of a race that is on cannot change.
       if (!this.race) this.map = data.map;
       this.tellRoom();
+    } else if (data.t === 'bots' && isBite(data.bots)) {
+      if (!this.race) this.bots = data.bots;
+      this.tellRoom();
     } else if (data.t === 'go') {
       if (this.race || this.goAt !== null) return;
       this.goAt = this.now() + PICK;
@@ -190,7 +194,7 @@ export class Room {
     this.kinds = this.players.map((p) => p.kind);
     this.names = this.players.map((p) => p.name);
     this.gears = this.players.map((p) => p.gear);
-    this.race = new Race(trackOf(this.map), this.kinds, this.seed);
+    this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots);
     this.last = this.now();
     this.acc = this.steps = 0;
     this.overAt = this.last + 12 * 60_000;
@@ -199,7 +203,7 @@ export class Room {
       // Something from the race before may still be on its way, and a new spell keeps it from counting in this one.
       Object.assign(p, { id, spell: (p.spell + 1) % 256, heardAt: this.last, stamp: 0, stampAt: this.last, mine: null });
       this.race!.racers[id].remote = true;
-      this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, gears: this.gears, you: id, map: this.map });
+      this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, gears: this.gears, you: id, map: this.map, bots: this.bots });
     });
   }
 
