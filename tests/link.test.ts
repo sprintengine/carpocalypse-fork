@@ -182,3 +182,63 @@ test('somebody who leaves the page while they wait drives on when they come back
   net.run(0.2);
   expect(me.wait).toBe(0);
 });
+
+test('a bomb is not lost when the connection holds up the messages about it, and nobody sees it twice', () => {
+  const { net, friends: [a, b] } = racing([HOME, HOME]);
+  net.run(5);
+  const races = [b.race!, [...net.rooms.values()][0]['race']!, a.race!];
+  const seen = [0, 0, 0];
+  races.forEach((race, i) => {
+    const drop = race.bombs.drop.bind(race.bombs);
+    race.bombs.drop = (r) => {
+      if (r.id === 1) seen[i]++;
+      drop(r);
+    };
+  });
+  // First what the driver sends arrives late and all at once, then what the friend hears, and then nothing does.
+  for (const [n, slow] of [b, a, null].entries()) {
+    if (slow) slow.quality = { ...HOME, delay: 400 };
+    net.run(0.05);
+    b.race!.bombs.drop(b.race!.racers[1]);
+    net.run(0.05);
+    if (slow) slow.quality = HOME;
+    net.run(2);
+    expect(seen).toEqual([n + 1, n + 1, n + 1]);
+  }
+});
+
+test('whoever comes back to a hidden page does not find the bombs from meanwhile', () => {
+  const { net, friends: [a, b] } = racing([HOME, HOME]);
+  net.run(5);
+  a.hidden = true;
+  net.run(2);
+  b.race!.bombs.drop(b.race!.racers[1]);
+  net.run(5);
+  let seen = 0;
+  const drop = a.race!.bombs.drop.bind(a.race!.bombs);
+  a.race!.bombs.drop = (r) => {
+    if (r.id === 1) seen++;
+    drop(r);
+  };
+  a.hidden = false;
+  net.run(1);
+  expect(seen).toBe(0);
+});
+
+test('whoever goes back to the room while the connection is down is not pulled into the race again', () => {
+  const { net, friends: [a, b] } = racing([HOME, WIFI]);
+  net.run(4);
+  b.cut();
+  b.link.back();
+  net.run(4);
+  expect(b.link.lobby).toMatchObject({ racing: true });
+  expect(b.starts).toBe(1);
+  expect(b.link.following).toBe(false);
+  // The server knows it too, so the race is over as soon as the other one has gone back.
+  a.link.back();
+  net.run(1);
+  expect(a.link.lobby).toMatchObject({ racing: false });
+  for (const f of [a, b]) f.link.ready();
+  net.run(1);
+  expect(b.starts).toBe(2);
+});

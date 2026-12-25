@@ -92,7 +92,7 @@ export class Door {
         if (!ask || typeof ask !== 'object') return;
         busyAt = now;
         if (ask.t === 'join') {
-          if (room || ws.readyState !== ws.OPEN || !isKind(ask.kind) || (ask.code && typeof ask.code !== 'string')) return;
+          if (room || ws.readyState !== ws.OPEN || !isKind(ask.kind) || (ask.code != null && typeof ask.code !== 'string')) return;
           const code = ask.code?.toUpperCase();
           if (code && !CODE.test(code)) return no('gone');
           // The first one who comes with a code opens the game, and the others find it there. So people can agree on a

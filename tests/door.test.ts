@@ -46,7 +46,7 @@ test('nonsense from the internet does no harm', async () => {
   good.ws.send(join());
   await good.next('room');
   const bad = await caller('2.2.2.2');
-  for (const m of ['', '{', 'null', '7', '[]', '{"t":"join"}', join({ code: {} }), join({ kind: '__proto__' }), '{"t":"go"}', '{"t":"kind","kind":5}']) bad.ws.send(m);
+  for (const m of ['', '{', 'null', '7', '[]', '{"t":"join"}', join({ code: {} }), join({ code: 0 }), join({ code: false }), join({ kind: '__proto__' }), '{"t":"go"}', '{"t":"kind","kind":5}']) bad.ws.send(m);
   bad.ws.send(new Uint8Array(41).fill(255));
   bad.ws.send(join({ token: { a: 1 }, map: 'constructor' }));
   expect(await bad.next('room')).toMatchObject({ map: 'canyon' });
@@ -103,4 +103,28 @@ test('the first one who brings a code opens the game, and the others find it the
   const friend = await caller('2.2.2.2');
   friend.ws.send(join({ code: 'Smith1' }));
   expect(await friend.next('room')).toMatchObject({ code: 'SMITH1', kinds: ['jeep', 'jeep'] });
+});
+
+test('a race whose physics break takes only its own room down', async () => {
+  await openDoor(4);
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const [a, b] = [await caller('1.1.1.1'), await caller('2.2.2.2')];
+  for (const [c, code] of [[a, 'BROKEN'], [b, 'WHOLE']] as const) {
+    c.ws.send(join({ code }));
+    await c.next('room');
+  }
+  for (const t of ['go', 'ready']) a.ws.send(JSON.stringify({ t }));
+  await a.next('start');
+  const { world, racers } = door.rooms.get('BROKEN')!['race']!;
+  // The engine crashes at the next step, and from then on it does not even let go of the world.
+  world.removeRigidBody(racers[3].vehicle.body);
+  await a.next('end');
+  await vi.waitFor(() => expect([...door.rooms.keys()]).toEqual(['WHOLE']));
+  expect(quiet).toHaveBeenCalled();
+  quiet.mockRestore();
+  expect(b.ws.readyState).toBe(WebSocket.OPEN);
+  // Whoever was in it can meet there again.
+  const again = await caller('1.1.1.1');
+  again.ws.send(join({ code: 'BROKEN' }));
+  expect(await again.next('room')).toMatchObject({ code: 'BROKEN', racing: false });
 });
