@@ -1029,7 +1029,7 @@ function praise(): void {
 
 /** Gives out the points for the race on the screen. */
 function pay(): void {
-  won = earned(race!.racers[mine].place, stunts);
+  won = earned(race!.racers[mine].place, stunts, race!.track.map.skulls);
   garage.earn(won, raceSeed);
 }
 

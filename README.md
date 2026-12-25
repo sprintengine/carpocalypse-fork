@@ -45,7 +45,8 @@ round it. Each map has three places for it, and every race picks one of them.
 
 Every bot has its own look, with rams, chains, blades, horns and flags bolted on. They change nothing about how it drives.
 You buy the same parts for yourself with the points that every finished race earns: more for a better place, and a little for
-each stunt. Parts in the garage fit all four vehicles, and friends see them in a race. Points and parts stay in the browser
+each stunt. The skulls beside the name of a race map say how hard it is. Two skulls pay 1.5 times the points, and three pay
+twice as much. Parts in the garage fit all four vehicles, and friends see them in a race. Points and parts stay in the browser
 that earned them.
 
 After a race the results stay up for 30 seconds. Then the next race starts by itself, on the next map, for everybody who is
