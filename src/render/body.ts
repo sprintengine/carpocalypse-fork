@@ -1,10 +1,15 @@
 import * as THREE from 'three';
+import { SICK } from '../sim/infected';
 import { FAR, FINISH } from './kit';
 import { noiseTile } from './rock';
 import { quality } from './surface';
 
 /** How dirty something is, from 0 for clean to 1 for caked in mud. */
 export type Dirt = { value: number };
+/** Whether somebody is infected: 0 is healthy, 1 is bright green all over, and up to 2 is the flash when they catch it. */
+export type Ill = { value: number };
+/** Nobody ever changes this one. */
+const WELL: Ill = { value: 0 };
 
 /** What a hard life does to armour: bare steel and rust along the edges of every sheet, rusty patches, and rivets. */
 const SCARS = /* glsl */ `
@@ -26,8 +31,24 @@ const SCARS = /* glsl */ `
   diffuseColor.rgb *= 1.0 - 0.45 * seen * (1.0 - smoothstep(0.014, 0.022, rivet));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.185, 0.17), 0.8 * seen * (1.0 - smoothstep(0.009, 0.013, rivet)));`;
 
+/** The colour of the infected, for a shader. */
+const GREEN = `vec3(${new THREE.Color(SICK).toArray().map((c) => c.toFixed(4)).join(', ')})`;
+/**
+ * The green eats its way over the armour in blots. It takes its light and shade from what is below, so every sheet, rivet
+ * and scratch stays, and the stripes turn dark. Tyres, glass and clothes keep their own colour, and mud still sticks.
+ */
+const GREENED = /* glsl */ `
+        float ill = smoothstep(0.0, 0.3, min(uSick, 1.0) * 1.3 - g1 * 0.6 - g2 * 0.4) * step(-0.5, vShine) * (1.0 - step(1.5, vShine));
+        ill *= mix(1.0, 0.45, step(0.85, vShine)) * (1.0 - grit * 0.5);
+        float tone = mix(0.05, clamp(dot(diffuseColor.rgb, vec3(1.5)), 0.08, 0.8), step(0.5, vShine));
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${GREEN} * tone, ill * 0.95);`;
+/** The edges that turn away from the eye glow the most, so the shape is easy to see in the dark and in snow. */
+const GLOW = /* glsl */ `#include <emissivemap_fragment>
+          float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0);
+          totalEmissiveRadiance += ${GREEN} * ill * (tone * 0.35 + rim * 0.4 + max(uSick - 1.0, 0.0) * 1.5);`;
+
 /** Paint, rubber and metal that pick up dust and mud, with a few chips and some shade underneath. */
-function worn(base: THREE.MeshStandardMaterial, paint: boolean, dirt: Dirt, wheel: boolean): THREE.MeshStandardMaterial {
+function worn(base: THREE.MeshStandardMaterial, paint: boolean, dirt: Dirt, wheel: boolean, ill: Ill): THREE.MeshStandardMaterial {
   const m = base.clone();
   // On ultra the land streaks past, and this keeps vehicles sharp.
   if (quality.film) m.defines = { ...m.defines, MOVING: 1 };
@@ -35,12 +56,13 @@ function worn(base: THREE.MeshStandardMaterial, paint: boolean, dirt: Dirt, whee
   m.onBeforeCompile = (s) => {
     s.uniforms.uTile = { value: noiseTile() };
     s.uniforms.uGrime = dirt;
+    s.uniforms.uSick = ill;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vO; varying vec3 vOn;\nattribute float aShine; varying float vShine; attribute vec4 aEdge; varying vec4 vEdge;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vO = position; vOn = normal; vShine = aShine; vEdge = aEdge * ${FAR.toFixed(2)};`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vO; varying vec3 vOn; varying float vShine; varying vec4 vEdge; uniform sampler2D uTile; uniform float uGrime;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vO; varying vec3 vOn; varying float vShine; varying vec4 vEdge; uniform sampler2D uTile; uniform float uGrime, uSick;')
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         vec2 gp = vec2(vO.z + vO.x * 0.83, vO.y - vO.x * 0.41);
         float g1 = texture2D(uTile, gp * 0.075).r, g2 = texture2D(uTile, gp * 0.31 + 0.37).r;
@@ -57,7 +79,8 @@ vO = position; vOn = normal; vShine = aShine; vEdge = aEdge * ${FAR.toFixed(2)};
         grit = max(grit * 0.9, uGrime * low * 0.3);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.26, 0.115, 0.045), vec3(0.47, 0.235, 0.10), g2), grit);
         // Soft shade below the panels and arches.
-        ${wheel ? '' : 'diffuseColor.rgb *= 0.58 + 0.42 * smoothstep(-0.9, 0.35, vOn.y + vO.y * 0.5);'}`)
+        ${wheel ? '' : 'diffuseColor.rgb *= 0.58 + 0.42 * smoothstep(-0.9, 0.35, vOn.y + vO.y * 0.5);'}
+        ${paint ? GREENED : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.95, max(grit, chip * 0.6));');
     if (paint) {
       s.fragmentShader = s.fragmentShader
@@ -66,25 +89,27 @@ vO = position; vOn = normal; vShine = aShine; vEdge = aEdge * ${FAR.toFixed(2)};
           float metal = step(0.5, vShine) * (1.0 - step(1.5, vShine)), glass = step(1.5, vShine);
           roughnessFactor = mix(mix(roughnessFactor, mix(0.52, 0.26, step(0.85, vShine)), metal), 0.05, glass);
           roughnessFactor = mix(max(roughnessFactor, 0.5 * (1.0 - glass) * (1.0 - metal)), 0.4, bare);
-          roughnessFactor = mix(roughnessFactor, 0.9, max(rust, dull * 0.7));`)
-        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n// Scorched armour is duller than clean metal, so that it does not turn black where there is little to mirror.\nmetalnessFactor = mix(metalnessFactor, mix(0.45, 0.9, step(0.85, vShine)), max(metal, bare) * (1.0 - grit) * (1.0 - rust));')
+          roughnessFactor = mix(roughnessFactor, 0.9, max(rust, dull * 0.7));
+          roughnessFactor = mix(roughnessFactor, 0.6, ill);`)
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n// Scorched armour is duller than clean metal, so that it does not turn black where there is little to mirror.\nmetalnessFactor = mix(metalnessFactor, mix(0.45, 0.9, step(0.85, vShine)), max(metal, bare) * (1.0 - grit) * (1.0 - rust) * (1.0 - ill * 0.8));')
+        .replace('#include <emissivemap_fragment>', GLOW)
         // Dirt hides the lacquer, and bare metal never had any.
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
           #ifdef USE_CLEARCOAT
-            material.clearcoat *= (1.0 - metal) * (1.0 - dull) * (1.0 - grit) * (1.0 - chip) * (1.0 - max(bare, rust)) * 0.3;
+            material.clearcoat *= (1.0 - metal) * (1.0 - dull) * (1.0 - grit) * (1.0 - chip) * (1.0 - max(bare, rust)) * (1.0 - ill * 0.7) * 0.3;
           #endif`)
         // Metal and glass show little but their mirror image, so theirs is brighter. Paint must keep its own colour.
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-          radiance *= mix(0.5, 1.5, max(metal, glass));`);
+          radiance *= mix(0.5, 1.5, max(metal, glass)) * (1.0 - ill * 0.7);`);
     }
   };
   return m;
 }
 
-/** Gives one vehicle its own materials, so that it can be cleaner or dirtier than the others. They all share the same shaders. */
-export function soil(root: THREE.Object3D, dirt: Dirt, wheel: boolean): void {
-  const paint = worn(FINISH.paint as THREE.MeshStandardMaterial, true, dirt, wheel);
-  const matte = worn(FINISH.matte as THREE.MeshStandardMaterial, false, dirt, wheel);
+/** Gives one vehicle its own materials, so that it can be cleaner or dirtier than the others, or infected. They all share the same shaders. */
+export function soil(root: THREE.Object3D, dirt: Dirt, wheel: boolean, ill = WELL): void {
+  const paint = worn(FINISH.paint as THREE.MeshStandardMaterial, true, dirt, wheel, ill);
+  const matte = worn(FINISH.matte as THREE.MeshStandardMaterial, false, dirt, wheel, ill);
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     if (o.material === FINISH.paint) o.material = paint;

@@ -135,6 +135,8 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/flags.ts` holds the rules of capture the flag: flags, health, scores and the end of a match. A map that has an `arena`
   is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
 - `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
+- `src/infectedhud.ts` does the same for infected. What the two have in common, such as the small map and the arrows, is in `src/arenahud.ts`.
+  Whoever is infected turns green in the shader of the paint, in `src/render/body.ts`.
 - `src/render/discs.ts` draws the discs and the names over the vehicles.
 - `src/sim/maps/` holds the maps. Its `README.md` says how to make one: roads that split, bridges, jumps, lava and slippery ground.
 - `src/render/` draws all of that with Three.js. Every model and texture is made in code. The sounds are recordings, and `src/sounds/README.md` says where they come from.

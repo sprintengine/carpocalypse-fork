@@ -137,10 +137,10 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #awards { position: absolute; top: max(4vh, 16px); right: max(120px, calc(env(safe-area-inset-right) + 112px)); display: grid; gap: .25em; text-align: right; font-size: clamp(14px, 3.5vh, 30px); text-shadow: 0 1px 6px rgb(0 0 0 / .8); }
 #awards .me { color: #ffd21f; }
 @media (orientation: portrait) { #winners, #awards { display: none; } }
-/* Capture the flag. */
+/* What all games on an arena share, and capture the flag. */
 #sides, #health, #tags, #told { display: none; }
-.teams :is(#place, #lap) { display: none; }
-.teams #tags { display: block; }
+.arena :is(#place, #lap) { display: none; }
+.arena #tags { display: block; }
 .teams #sides { display: flex; position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; translate: -50%; align-items: start; gap: clamp(8px, 1.4vw, 20px); text-shadow: 0 2px 0 rgb(30 10 5 / .6); }
 #sides div { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center; gap: 0 .35em; width: clamp(92px, 12vw, 170px); padding: .15em .5em .2em; background: rgb(24 14 18 / .72); border-bottom: 5px solid var(--team); font-size: clamp(14px, 2.6vh, 21px); }
 #sides div.mine { background: color-mix(in srgb, var(--team) 45%, rgb(24 14 18 / .8)); }
@@ -167,23 +167,66 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #tags > div i { display: none; position: absolute; left: 50%; top: 40%; width: 0; height: 0; }
 #tags > .off i { display: block; }
 /* The way home stays clear of the way to the flag. */
-#tags > .off:last-child { margin-top: -9vh; }
+.teams #tags > .off:last-child { margin-top: -9vh; }
 #tags > div i::before { content: ""; position: absolute; left: clamp(20px, 4.2vh, 36px); top: -10px; border: 10px solid transparent; border-left: 14px solid #fff; border-right: 0; }
-.teams #told { display: block; position: absolute; left: 0; right: 0; top: calc(max(10px, env(safe-area-inset-top)) + clamp(76px, 15vh, 120px)); text-align: center; font-size: clamp(20px, 4.6vh, 40px); text-shadow: 0 2px 0 rgb(30 10 5 / .7), 0 0 14px rgb(30 10 5 / .8); opacity: 0; }
+.arena #told { display: block; position: absolute; left: 0; right: 0; top: calc(max(10px, env(safe-area-inset-top)) + clamp(76px, 15vh, 120px)); text-align: center; font-size: clamp(20px, 4.6vh, 40px); text-shadow: 0 2px 0 rgb(30 10 5 / .7), 0 0 14px rgb(30 10 5 / .8); opacity: 0; }
+#told.loud { font-size: clamp(20px, min(6.8vh, 4.2vw), 66px); }
 #told.good { color: #9df28c; }
 #told.bad { color: #ffb0a0; }
 #big.words { font-size: min(24vh, 15vw); }
-.teams.touch #speed { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
-#results ol.teams { width: 15.5em; grid-template-rows: auto; align-content: start; grid-auto-rows: auto; gap: .32em 0; font-size: clamp(13px, 3.4vh, 28px); }
-#results .teams li { grid-template-columns: 1em 1fr repeat(3, 2.2em); text-align: right; }
-#results .teams li:not(.what) > span:nth-child(2) { text-align: left; }
-#results .teams .me { font-size: 1em; }
-#results .teams .won { display: block; text-align: left; font-size: 2.6em; line-height: 1; color: #ffd21f; }
-#results .teams .what { grid-template-columns: 1fr repeat(3, 2.2em); }
+.arena.touch #speed { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
+#results ol.arena { width: 15.5em; grid-template-rows: auto; align-content: start; grid-auto-rows: auto; gap: .32em 0; font-size: clamp(13px, 3.4vh, 28px); }
+#results .arena li { grid-template-columns: 1em 1fr repeat(3, 2.2em); text-align: right; }
+#results .arena li:not(.what) > span:nth-child(2) { text-align: left; }
+#results .arena .me { font-size: 1em; }
+#results .arena .won { display: block; text-align: left; font-size: 2.6em; line-height: 1; color: #ffd21f; }
+#results .arena .what { grid-template-columns: 1fr repeat(3, 2.2em); }
 #results .what::before { content: ""; }
 #results .what svg { width: 1.3em; }
-#results .teams .team { grid-template-columns: auto 1fr; justify-content: start; margin-top: .35em; padding-left: .4em; border-left: .4em solid var(--team); font-size: 1.35em; }
-#results .teams .team span { text-align: left; }
+#results .arena .team { grid-template-columns: auto 1fr; justify-content: start; margin-top: .35em; padding-left: .4em; border-left: .4em solid var(--team); font-size: 1.35em; }
+#results .arena .team span { text-align: left; }
+/* Infected. */
+#outbreak, #earned, #feed, #near, #flash { display: none; }
+.plague #outbreak { display: flex; position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; translate: -50%; align-items: center; gap: clamp(10px, 1.6vw, 24px); padding: .1em .8em .15em; background: rgb(14 22 14 / .72); border-bottom: 5px solid #39ff14; font-size: clamp(14px, 2.8vh, 23px); white-space: nowrap; text-shadow: 0 2px 0 rgb(10 20 5 / .6); }
+#until { font-size: clamp(28px, 6vh, 52px); line-height: 1.1; min-width: 1.9em; text-align: center; font-variant-numeric: tabular-nums; }
+#until.late { color: #ffd21f; }
+#round, #healthy { width: 6em; }
+#round { text-align: right; }
+#healthy { display: flex; align-items: center; gap: .3em; }
+#healthy svg { width: 1.6em; }
+#healthy b { font-size: 1.6em; line-height: 1; }
+:is(#healthy, #tags) path, #results .plague .what path { stroke-linecap: round; }
+#healthy path { fill: #38b6ff; stroke: #fff; stroke-width: 3.5; stroke-linejoin: round; }
+.plague #earned { display: grid; position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(22px, env(safe-area-inset-left)); justify-items: start; text-shadow: 0 3px 0 rgb(10 20 5 / .55), 0 0 22px rgb(10 20 5 / .4); }
+#earned b { font-size: clamp(44px, 10.5vh, 88px); line-height: .85; letter-spacing: -.03em; transform-origin: 0 50%; }
+#state { margin-top: .3em; padding: .05em .55em .1em; font-size: clamp(14px, 2.8vh, 23px); text-shadow: none; background: #38b6ff; color: #06202e; }
+.sick #state { background: #39ff14; color: #0a2a02; }
+.plague #feed { display: grid; justify-items: end; gap: .15em; position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + min(24vw, 230px) * .74 + 10px); right: max(16px, env(safe-area-inset-right)); padding: 0; list-style: none; font-size: clamp(13px, 2.5vh, 20px); text-shadow: 0 1px 3px #000; }
+/* On a phone the wheel is on the right, so the last two go under the points. */
+.plague.touch #feed { top: calc(max(12px, env(safe-area-inset-top)) + clamp(44px, 10.5vh, 88px) + clamp(14px, 2.8vh, 23px) * 1.2); left: max(22px, env(safe-area-inset-left)); right: auto; justify-items: start; }
+.touch #feed li:nth-last-child(n + 3) { display: none; }
+.touch #outbreak { gap: 8px; padding-inline: .5em; }
+.touch :is(#round, #healthy) { width: 4.8em; }
+#feed li { display: flex; align-items: center; gap: .4em; }
+#feed .me { color: #ffd21f; }
+#feed svg { display: block; width: 1.4em; }
+#feed path { fill: #39ff14; stroke: #39ff14; stroke-width: 2; }
+.plague #tags > :first-child path { stroke: #0b3a04; stroke-width: 2; }
+.plague #tags > :first-child svg { width: clamp(32px, 7vh, 56px); }
+.plague :is(#near, #flash) { display: block; position: absolute; inset: 0; pointer-events: none; }
+.plague #near[hidden] { display: none; }
+#near { background: radial-gradient(ellipse 36% 42% at var(--x, 50%) var(--y, 100%), rgb(57 255 20 / .5), transparent); opacity: var(--strong, 0); }
+#near::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 9vh rgb(57 255 20 / .55); animation: near .8s ease-in-out infinite alternate; }
+@keyframes near { from { opacity: .25; } to { opacity: 1; } }
+#flash { opacity: 0; background: radial-gradient(rgb(57 255 20 / .25), rgb(57 255 20 / .85)); }
+#results ol.plague { width: 19em; font-size: clamp(12px, 3vh, 25px); }
+#results .plague li { grid-template-columns: 1.4em 1em 1fr repeat(4, 2.4em); column-gap: .3em; }
+#results .plague li:not(.what) > span:nth-child(3) { overflow: hidden; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+#results .plague li:not(.won, .what) > span:nth-child(4) { font-size: 1.2em; }
+#results .plague .what { grid-template-columns: 1fr repeat(4, 2.4em); }
+#results .plague .what path { fill: rgb(255 255 255 / .25); }
+#results .plague .what span:nth-child(2) path { fill: #39ff14; stroke: #39ff14; stroke-width: 2; }
+#results .plague .won { font-size: 2.3em; }
 #results nav, #room nav { display: flex; align-items: center; gap: clamp(18px, 3vw, 44px); }
 #other, #aside { min-height: 44px; font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
 #other:hover, #aside:hover { color: #ffd21f; }
@@ -257,13 +300,15 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #bots [data-bots="carnage"][aria-pressed="true"] { color: #ff5a36; border-color: #ff5a36; }
 #maps button, #modes button { min-height: 44px; font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); opacity: .7; border-bottom: 3px solid transparent; }
 #modes [aria-pressed="true"] { opacity: 1; }
-#modes button { font-size: clamp(22px, 5vh, 42px); border: 0; }
+#modes button { font-size: clamp(22px, 5vh, 42px); border: 0; white-space: nowrap; }
 #maps button { display: flex; align-items: center; gap: .3em; }
 #maps i { display: flex; gap: .08em; }
 #maps svg { width: .82em; height: .82em; fill: #ff7a35; fill-rule: evenodd; stroke: #2a1206; stroke-width: 3; paint-order: stroke; overflow: visible; }
 /* Four names fill the top of a phone, so the skulls go under them there. */
 @media (max-width: 1200px) { [data-screen="garage"] #maps button { flex-direction: column; justify-content: center; gap: 0; } }
 #maps [hidden] { display: none; }
+#goal { margin-top: .3em; padding: 0 6px; font-weight: 600; font-size: clamp(15px, 3vh, 24px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
+#goal:empty { display: none; }
 #maps [aria-pressed="true"] { opacity: 1; color: #ffd21f; border-color: #ffd21f; }
 #room { background: linear-gradient(rgb(34 12 5 / .7), transparent 34%, transparent 60%, rgb(34 12 5 / .82)); }
 #code { position: absolute; top: 4vh; left: 50%; translate: -50%; padding: 0 .2em; font-size: min(17vh, 13vw); letter-spacing: .02em; color: #ffd21f; }
@@ -332,7 +377,8 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
   #about h2 { font-size: 18vw; }
   #picks { bottom: calc(var(--low) + 90px); flex-wrap: wrap; }
   #fit { top: calc(max(3.5vh, 14px) + 182px); }
-  #modes button { font-size: min(6.4vw, 30px); }
+  #modes { gap: 2.4vw; }
+  #modes button { padding: 0 .2em; font-size: min(4.9vw, 30px); }
   [data-screen="garage"] #maps button { width: min-content; font-size: min(4.7vw, 22px); }
   #code { top: 9vh; }
   #room .note { top: calc(9vh + 14vw); }

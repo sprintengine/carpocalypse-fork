@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SICK } from '../sim/infected';
 import type { Race } from '../sim/race';
 import type { Actors } from './actors';
 
@@ -9,24 +10,27 @@ export interface Marked { id: number; colour: string; name: string | null; foe: 
 const SIZE = { person: [0.62, 8, 17], bot: [0.3, 3.5, 8], name: [0.62, 10, 16] } as const;
 /** A name is drawn this big, in pixels of the picture that holds all the names. */
 const ROW = { wide: 512, high: 64 };
+const colour = new THREE.Color();
 /** Over the roof, in metres. */
 const OVER = 1.1;
 
 /**
  * A small disc over every other vehicle. People from the room have a larger one with a bright ring and their name, and
- * those also show through hills, only fainter. Everything is drawn in one go: a square for each disc and for each name.
+ * those also show through hills, only fainter. Whoever is infected has a green triangle. Everything is drawn in one go: a square for each disc and for each name.
  */
 export class Discs {
   readonly group = new THREE.Group();
   private readonly at: THREE.InstancedBufferAttribute;
+  private readonly paint: THREE.InstancedBufferAttribute;
+  private readonly kind: THREE.InstancedBufferAttribute;
   private readonly names: THREE.CanvasTexture;
   private readonly shape = new THREE.InstancedBufferGeometry();
   private readonly looks: THREE.ShaderMaterial[];
-  private readonly shown: { of: Marked; label: boolean }[];
+  private readonly shown: { of: Marked; label: boolean; sick: boolean }[];
 
   constructor(private readonly race: Race, private readonly actors: Actors, all: Marked[]) {
     const people = all.filter((m) => m.name !== null);
-    this.shown = [...all.map((of) => ({ of, label: false })), ...people.map((of) => ({ of, label: true }))];
+    this.shown = [...all.map((of) => ({ of, label: false, sick: false })), ...people.map((of) => ({ of, label: true, sick: false }))];
     const n = this.shown.length;
     const canvas = document.createElement('canvas');
     canvas.width = ROW.wide;
@@ -53,13 +57,13 @@ export class Discs {
     // The place, and in the last number whether it is shown.
     this.at = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage);
     shape.setAttribute('aAt', this.at);
-    const paint = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    const paint = (this.paint = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3));
     const size = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     // Whether it is a person, whether it is a foe, and the row of the name or -1.
-    const kind = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-    const colour = new THREE.Color();
+    const kind = (this.kind = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3));
     this.shown.forEach(({ of, label }, i) => {
-      colour.set(of.colour).toArray(paint.array, i * 3);
+      // A name is white.
+      colour.set(label ? '#fff' : of.colour).toArray(paint.array, i * 3);
       size.set(SIZE[label ? 'name' : of.name === null ? 'bot' : 'person'], i * 3);
       kind.setXYZ(i, of.name === null ? 0 : 1, of.foe ? 1 : 0, label ? people.indexOf(of) : -1);
     });
@@ -96,7 +100,7 @@ export class Discs {
         varying vec2 vAt; varying vec3 vPaint, vKind; varying float vFade, vPixel;
         void main() {
           vec4 c;
-          if (vKind.z >= 0.0) c = texture2D(uNames, vec2(vAt.x * 0.5 + 0.5, 1.0 - (vKind.z + 0.5 - vAt.y * 0.5) / uRows));
+          if (vKind.z >= 0.0) c = texture2D(uNames, vec2(vAt.x * 0.5 + 0.5, 1.0 - (vKind.z + 0.5 - vAt.y * 0.5) / uRows)) * vec4(vPaint, 1.0);
           else {
             // Friends are round. Foes are a triangle that points down at them.
             float d = vKind.y > 0.5 ? max(vAt.y - 0.75, dot(vec2(abs(vAt.x), vAt.y), vec2(0.88, -0.475)) - 0.47) + 1.0 : length(vAt);
@@ -121,11 +125,20 @@ export class Discs {
 
   /** Call this once per frame, after the vehicles. Whoever is out of the match for a moment has no disc. */
   draw(): void {
-    this.shown.forEach(({ of }, i) => {
+    const { contest, infected, racers } = this.race;
+    this.shown.forEach((d, i) => {
+      const { of } = d;
+      const sick = !!infected?.sick(racers[of.id]);
+      if (sick !== d.sick) {
+        d.sick = sick;
+        colour.set(sick ? SICK : d.label ? '#fff' : of.colour).toArray(this.paint.array, i * 3);
+        this.kind.setY(i, sick || of.foe ? 1 : 0);
+        this.paint.needsUpdate = this.kind.needsUpdate = true;
+      }
       const { root } = this.actors.list[of.id].model;
       const { x, y, z } = root.position;
-      const { spec } = this.race.racers[of.id].vehicle;
-      this.at.setXYZW(i, x, y + spec.boxY + spec.half.y + OVER, z, this.race.flags?.out(this.race.racers[of.id]) ? 0 : 1);
+      const { spec } = racers[of.id].vehicle;
+      this.at.setXYZW(i, x, y + spec.boxY + spec.half.y + OVER, z, contest?.out(racers[of.id]) ? 0 : 1);
     });
     this.at.needsUpdate = true;
     for (const look of this.looks) look.uniforms.uHigh.value = innerHeight;

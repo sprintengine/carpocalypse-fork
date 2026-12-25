@@ -227,6 +227,8 @@ export class Film {
         c = mix(vec3(l), c, mix(0.86, 1.04, smoothstep(0.0, 0.25, l)));
         // Real leaves are far less green than people paint them.
         float leaf = clamp((c.g - max(c.r, c.b)) / max(c.g, 0.01) * 1.8, 0.0, 1.0);
+        // Whoever is infected glows in a green that no leaf has.
+        leaf *= 1.0 - smoothstep(0.1, 0.3, c.g) * (1.0 - smoothstep(0.12, 0.3, c.r / max(c.g, 0.01)));
         c = mix(c, l * vec3(0.98, 1.06, 0.52), leaf * 0.5);
         c *= pow(max(l, 1e-4) / 0.2, 0.10);
         vec2 q = vUv - 0.5;

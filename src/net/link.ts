@@ -1,6 +1,6 @@
 import type { Bite } from '../sim/cast';
 import type { Gear } from '../sim/gear';
-import type { MapId } from '../sim/maps';
+import type { MapId, Mode } from '../sim/maps';
 import type { Race, Racer } from '../sim/race';
 import type { Award } from '../sim/style';
 import { PACE, type VehicleKind } from '../sim/vehicle';
@@ -42,7 +42,7 @@ export class Link {
   lobby: Lobby | null = null;
   onRoom: (l: Lobby) => void = () => {};
   /** `late` are the people who have taken over a bot since the start. */
-  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[]) => void = () => {};
+  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], mode: Mode) => void = () => {};
   onAwards: (awards: Award[]) => void = () => {};
   /** Somebody has taken over a bot. */
   onLate: (id: number, name: string) => void = () => {};
@@ -72,8 +72,8 @@ export class Link {
   private quiet = 0;
   private counting = false;
 
-  /** `map` and `bots` are what a new room starts with. */
-  constructor(private kind: VehicleKind, private readonly map: MapId, private readonly at: Surroundings = browser(), private name = '', private gear: Gear = {}, private readonly bots: Bite = 'carnage') {}
+  /** `map`, `bots` and `mode` are what a new room starts with. */
+  constructor(private kind: VehicleKind, private readonly map: MapId, private readonly at: Surroundings = browser(), private name = '', private gear: Gear = {}, private readonly bots: Bite = 'carnage', private readonly mode?: Mode) {}
 
   /** Makes a new party, or joins the one with this code. */
   open(code?: string): void {
@@ -126,7 +126,7 @@ export class Link {
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => {
       const token = (this.code && this.at.kept.getItem(`room-${this.code}`)) || undefined;
-      this.ask({ t: 'join', code: this.code, match: this.lobby?.match ?? undefined, token, kind: this.kind, map: this.lobby?.map ?? this.map, bots: this.lobby?.bots ?? this.bots, name: this.name, gear: this.gear });
+      this.ask({ t: 'join', code: this.code, match: this.lobby?.match ?? undefined, token, kind: this.kind, map: this.lobby?.map ?? this.map, mode: this.lobby?.mode ?? this.mode, bots: this.lobby?.bots ?? this.bots, name: this.name, gear: this.gear });
     };
     ws.onmessage = (e) => {
       if (ws !== this.ws) return;
@@ -165,7 +165,7 @@ export class Link {
       this.at.kept.setItem(`room-${m.code}`, m.token);
       this.onRoom(m);
     } else if (m.t === 'start') {
-      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late);
+      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late, m.mode);
     } else if (m.t === 'late') {
       this.onLate(m.id, m.name);
     } else if (m.t === 'open') {
@@ -205,8 +205,8 @@ export class Link {
     this.ask({ t: 'bots', bots });
   }
 
-  pickMap(map: MapId): void {
-    this.ask({ t: 'map', map });
+  pickMap(map: MapId, mode?: Mode): void {
+    this.ask({ t: 'map', map, mode });
   }
 
   go(): void {
@@ -299,12 +299,13 @@ export class Link {
     // the usual delay makes everybody speed up and slow down with each message.
     const age = Math.min(MAX_AGE * PACE, Math.max(0, race.time - n.time));
     if (n.match) race.flags?.hear(n.match);
+    if (n.outbreak) race.infected?.hear(n.outbreak);
     if (race.calamity) race.calamity.since = n.calamity;
-    // Nobody is on a road in capture the flag.
-    const net = race.flags ? undefined : race.track.net;
+    // Nobody is on a road on an arena.
+    const net = race.contest ? undefined : race.track.net;
     // On a map with ways the road has to be found again as well.
     const jump = (r: Racer, s: News['racers'][number]): void => {
-      if (race.flags) return;
+      if (race.contest) return;
       const { x, y, z } = s.moving.pos;
       r.s = race.track.placeOf(s.progress);
       if (net) r.route = race.track.locateOn(x, y, z, r.s, race.track.routes.find((q) => r.s >= q.s0 && r.s <= q.s1) ?? r.route).route;

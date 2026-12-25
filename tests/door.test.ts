@@ -122,3 +122,13 @@ test('parties find each other over real connections, and the server says so', as
   for (const x of [a, b, c]) x.ws.send('{"t":"ready"}');
   await Promise.all([a, b, c].map((x) => x.next('start')));
 });
+
+test('a game opens with the mode that was asked for, or with the usual one', async () => {
+  await openDoor(4);
+  const modes: unknown[] = ['infected', undefined, 'constructor', { a: 1 }];
+  for (const [i, mode] of modes.entries()) {
+    const { ws, next } = await caller(`1.1.1.${i}`);
+    ws.send(join({ map: 'frost', mode }));
+    expect(await next('room')).toMatchObject({ map: 'frost', mode: i ? 'flags' : 'infected' });
+  }
+});
