@@ -29,7 +29,7 @@ export const RACES = {
   cauldron: ['digital-necrosis', 'chugging-syncopated-riffs'],
   jungle: ['chugging-syncopated-riffs', 'dusty-recklessness', 'pressurized-frame'],
   frost: ['glitch-avalanche', 'frantic-descent'],
-  dunes: ['dusty-recklessness', 'dune-drifter'],
+  dunes: ['dusty-recklessness', 'chugging-syncopated-riffs'],
   ember: ['digital-necrosis', 'pressurized-frame'],
 } satisfies Record<MapId, Track[]>;
 

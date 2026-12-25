@@ -34,6 +34,8 @@ export class Herd extends Pilot<Mind> {
   private readonly havens: [number, number][];
   /** To how many of them they know the way. */
   private known = 0;
+  /** When they learnt the last one. */
+  private learnt = -Infinity;
 
   constructor(race: Race, private readonly plague: Infected, rand: () => number) {
     super(race, plague, rand, (r, mind) => ({ ...mind, to: null, after: null, until: -9, pace: 60, wits: race.bite === 'easy' ? 0.35 * (r.mind?.sly ?? 0.5) : 0.25 + 0.65 * (r.mind?.sly ?? 0.5) }));
@@ -47,7 +49,11 @@ export class Herd extends Pilot<Mind> {
 
   /** While they wait for the start, they learn the ways to their havens one by one. All of them at once would make the game stutter. */
   drive(r: Racer): void {
-    if (this.known < this.havens.length && this.plague.held(r)) this.plague.nav.to(...this.havens[this.known++], false);
+    const { time } = this.race;
+    if (this.known < this.havens.length && time > this.learnt && this.plague.held(r)) {
+      this.learnt = time;
+      this.plague.nav.to(...this.havens[this.known++], false);
+    }
     super.drive(r);
   }
 
