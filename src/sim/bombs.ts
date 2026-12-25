@@ -97,7 +97,7 @@ export class Bombs {
     this.race.events.push({ type: 'blast', id: b.owner, at: b.pos });
     const owner = this.race.racers[b.owner];
     // Nobody earns anything with a friend who drives over it.
-    if (by && by.id !== b.owner && !this.race.contest?.friends(by, owner)) this.style.bombed(owner);
+    if (by && this.race.foes(by, owner)) this.style.bombed(owner);
     this.push(b.pos, owner, by, 1, BOMB.reach, 1);
   }
 
@@ -118,8 +118,8 @@ export class Bombs {
       if (r.remote || r.burn || r.wait) continue;
       this.race.feuds.wrong(r, owner, r === by ? 1 : near * 0.6);
       const flat = Math.hypot(way.x, way.z) || 1;
-      // A bike flies further than a truck.
-      const k = Math.min(1, near * 1.5) * clamp((1400 / v.spec.mass) ** 0.4, 0.75, 1.4) * power;
+      // A bike flies further than a truck, but a rider can hold on through a smaller blast.
+      const k = Math.min(1, near * 1.5) * clamp((1400 / v.spec.mass) ** 0.4, 0.75, power < 1 ? 1 : 1.4) * power;
       const { body } = v;
       body.setLinvel(add(body.linvel(), v3((way.x / flat) * PUSH.away * k, PUSH.up * k, (way.z / flat) * PUSH.away * k)), true);
       body.setAngvel(add(body.angvel(), mul(v.fwd, (r.id % 2 ? 1 : -1) * 1.6 * k)), true);

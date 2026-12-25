@@ -17,6 +17,8 @@ const EDGE = 2;
 const LOOK = 5;
 /** They cut a bend from this many radians a metre on, and stay so many metres away from the edge while they do. */
 const CUT = { from: 0.004, full: 0.016, edge: 3.2 };
+/** How far from the edge a bike wants to be when it comes down from a hop. */
+const LANDING = 3;
 
 /** Drives everybody who has no person at the wheel. */
 export class Bots {
@@ -299,9 +301,11 @@ export class Bots {
     const charge = !!ram?.near && !jump && bend.vmax > speed;
     c.boost = r.fuel > (v.lit ? 0 : prey ? 0.1 : 0.25) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge) && !waits;
     c.bomb = this.chased(r);
-    c.move = this.race.moves.wise(r, (metres) => Math.abs(angle) < 0.2 && join > speed && [0.2, 0.4, 0.6, 0.8, 1].every((t) => {
+    c.move = this.race.moves.wise(r, (metres, landing) => Math.abs(angle) < 0.2 && join > speed && [0.2, 0.4, 0.6, 0.8, 1].every((t) => {
       const p = this.aim(r, r.s + metres * t);
-      return p.solid && p.vmax * r.skill > speed;
+      if (!p.solid || p.vmax * r.skill < speed) return false;
+      // Nobody can steer in the air, so a hop has to come down on the road by itself.
+      return !landing || Math.abs((pos.x + v.fwd.x * metres * t - p.x) * -p.tz + (pos.z + v.fwd.z * metres * t - p.z) * p.tx) < p.half - LANDING;
     }), prey);
     // They slide through wide bends on purpose, because that earns boost. A bike would fall over, and beside lava it ends badly.
     if (!hot && v.kind !== 'bike' && !v.lit && r.fuel < 0.4 && speed > 17 && bend.vmax < 45 && bend.half > 5 && Math.abs(angle) > 0.07 && Math.abs(angle) < 0.6 && r.offTrack < -2 && !prey) {

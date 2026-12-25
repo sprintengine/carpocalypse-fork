@@ -222,7 +222,7 @@ export function hellGround(track: Track): TileLook {
     s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.04;');
     shadeWith(s);
   };
-  return { mat, name: 'aKind', size: 4, data, masks };
+  return { mat, name: 'aKind', size: 4, data, masks, own: [edges] };
 }
 
 /** Lava with dark plates that drift on it, bright cracks between them, and more heat along the shore. */
