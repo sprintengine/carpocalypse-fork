@@ -106,8 +106,9 @@ export class Actors {
   private read(r: Racer, a: Actor): void {
     a.p0.copy(a.p1);
     a.q0.copy(a.q1);
-    a.p1.copy(r.vehicle.pos as THREE.Vector3);
-    a.q1.copy(r.vehicle.rot as THREE.Quaternion);
+    const { pos, rot } = r.ease?.pose(r.vehicle.pos, r.vehicle.rot) ?? r.vehicle;
+    a.p1.copy(pos as THREE.Vector3);
+    a.q1.copy(rot as THREE.Quaternion);
     // A respawn is a jump cut, so do not slide across the map.
     if (a.p0.distanceToSquared(a.p1) > 9) {
       a.p0.copy(a.p1);

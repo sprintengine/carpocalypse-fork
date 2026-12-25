@@ -1042,7 +1042,7 @@ function frame(now: number): void {
   sharpen = false;
   paint(dt);
   judge.stop(ratio, Math.min(devicePixelRatio, SHARP.high.ratio));
-  rate.tick(real, renderer.domElement);
+  rate.tick(real, renderer.domElement, link?.quality ?? null);
 
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
   if (busy) busy--;

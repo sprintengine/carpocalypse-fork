@@ -133,7 +133,7 @@ During a race they also have a button to leave it, and a bot then drives on for 
 
 Graphics has five presets and Auto, which never picks Extreme by itself. Extreme is meant for cards like an RTX 3080. Under All graphics
 options every part of the picture can be changed by itself, on top of the preset. Most effects change at once. Textures, plants, vehicles,
-the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. Show speed puts the pictures per second on the screen.
+the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. Show speed puts the pictures per second on the screen. In a race with friends it also shows the ping, and the longest wait for news from the server in the last ten seconds.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
 D-pad moves around, A says yes and B goes back. LB and RB change the map, and in the garage they go on to the maps of the next game mode after the last one. Up and down there change how hard the bots play. In a room the stick picks the button that A presses, and Menu always means the yellow one. X changes your vehicle there and opens the parts in the garage, and View turns
@@ -178,6 +178,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   things are. Only the player's own device keeps all of this.
 - `src/net/` connects friends. The server runs the whole race with the bots and decides the places. Each person's device
   drives their own vehicle, so steering has no delay, and every screen simulates the others between messages.
+- `src/sim/glide.ts` hides big corrections after a hold-up. The vehicle jumps to where it belongs, and its picture glides there.
 - `src/net/hall.ts` holds everybody who is online: the parties, the open matches, and the way from one to the other.
   `src/net/room.ts` is one room or one match. A party always moves as a whole.
 - `server/` is the Node program that serves the page and runs the hall. `door.ts` is what the internet can reach, with its limits.

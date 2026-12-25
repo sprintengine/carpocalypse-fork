@@ -12,6 +12,7 @@ import { ALL, Damage, wrecked } from './damage';
 import { Feuds, type Fury } from './feuds';
 import type { Contest } from './contest';
 import { CHARGED, Moves, type Move } from './moves';
+import { Ease, GLIDE } from './glide';
 import { Flags, PAINT, RULES, startOf, teamOf } from './flags';
 import { Herd } from './herd';
 import { HEALTHY, Infected, OUTBREAK } from './infected';
@@ -98,6 +99,8 @@ export interface Racer {
   remote: boolean;
   /** The distance and the turn that are still left to make up. */
   behind: { pos: V3; turn: V3 } | null;
+  /** How far the picture of this vehicle still is from the vehicle itself, after a correction that was too big to drive. */
+  ease: Ease | null;
   colour: number;
   vehicle: Vehicle;
   controls: Controls;
@@ -250,7 +253,7 @@ export class Race {
       const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, spot ? spot.yaw : Math.atan2(p.tx, p.tz));
       if (arena) vehicle.lavaAt = (x, z) => this.lavaAt(x, z);
       this.racers.push({
-        id, bot: !person, remote: false, behind: null, colour: mode === 'flags' ? PAINT[teamOf(id)] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
+        id, bot: !person, remote: false, behind: null, ease: null, colour: mode === 'flags' ? PAINT[teamOf(id)] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
         wet: false, burn: 0, trouble: 0, wait: 0, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0,
       });
@@ -342,6 +345,7 @@ export class Race {
     r.ragdoll?.remove();
     r.ragdoll = null;
     r.behind = null;
+    r.ease = null;
     r.burn = 0;
     this.style.moved(r);
     r.vehicle.place(at, yaw, 0);
@@ -363,6 +367,7 @@ export class Race {
     const at = this.freeLane(r, route, p);
     this.style.moved(r);
     r.vehicle.place(at, Math.atan2(p.tx, p.tz), 0);
+    r.ease = null;
     r.trouble = 0;
     r.burn = 0;
     r.offTrack = 0;
@@ -435,13 +440,19 @@ export class Race {
     this.moves.hear(r, m.move, jump);
     Object.assign(r.controls, m.controls);
     // It has moved on since the message was sent.
-    const pos = sub(add(m.pos, mul(m.vel, age)), body.translation());
+    const at = add(m.pos, mul(m.vel, age));
+    const pos = sub(at, body.translation());
     const q = body.rotation();
     let d = qmul(m.rot, { x: -q.x, y: -q.y, z: -q.z, w: q.w });
     if (d.w < 0) d = { x: -d.x, y: -d.y, z: -d.z, w: -d.w };
     const turn = add(mul(v3(d.x, d.y, d.z), 2), mul(m.ang, age));
     if (jump || len(pos) > 5 || d.w < 0.8) {
-      body.setTranslation(m.pos, true);
+      // The vehicle jumps, but its picture glides there. Whoever is put back on the road stands still, and that may be a cut.
+      const { ease } = r;
+      const from = ease ? ease.pose(body.translation(), q) : { pos: { ...body.translation() }, rot: { ...q } };
+      const far = len(sub(from.pos, at));
+      r.ease = !jump && far < GLIDE.most && len(m.vel) > GLIDE.least ? new Ease(from, at, m.rot) : null;
+      body.setTranslation(at, true);
       body.setRotation(m.rot, true);
       body.setLinvel(m.vel, true);
       body.setAngvel(m.ang, true);
@@ -627,6 +638,7 @@ export class Race {
     const go = this.time >= 0;
     if (!this.contest) this.bots.help();
     for (const r of this.racers) {
+      if (r.ease && !r.ease.step(DT)) r.ease = null;
       if (r.remote) this.catchUp(r);
       else if (r.bot || r.finishedAt !== null) (this.pilot ?? this.bots).drive(r);
       this.hold(r, go);
