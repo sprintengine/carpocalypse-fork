@@ -3,6 +3,7 @@ import { readMine, writeMine } from '../src/net/wire';
 import { RULES } from '../src/sim/flags';
 import { trackOf } from '../src/sim/maps';
 import { FIRE, MOVES } from '../src/sim/moves';
+import { landmarks } from '../src/sim/props';
 import { DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import { add, v3 } from '../src/sim/vec';
 import { KINDS, type VehicleKind } from '../src/sim/vehicle';
@@ -152,6 +153,74 @@ test('everybody hears about a move once, and it hits the one that the player saw
   expect(there.b.vehicle.grounded).toBe(0);
   here.race.dispose();
   there.race.dispose();
+});
+
+test('a missile does not start behind a board that the jeep stands against', () => {
+  const { race, a, run, press } = pair('jeep', 'bike', 60);
+  const { track } = race;
+  for (const { x, y, z, yaw } of landmarks(track).signs) {
+    // The board is 24 cm thick, and the missile leaves 40 cm in front of the nose.
+    a.vehicle.place(v3(x - Math.sin(yaw) * 2, y + 1, z - Math.cos(yaw) * 2), yaw, 0);
+    a.controls.throttle = 0;
+    race.time = 5;
+    press();
+    let far = 0;
+    run(0.5, () => race.moves.missiles.forEach((m) => (far = Math.max(far, (m.pos.x - x) * Math.sin(yaw) + (m.pos.z - z) * Math.cos(yaw)))));
+    expect(far).toBeLessThanOrEqual(0);
+  }
+  race.dispose();
+});
+
+test('a car that is put back on the road in the middle of its dash leaves no more fire', () => {
+  const { race, a, run, press } = pair('buggy', 'jeep', 60);
+  press();
+  run(0.4);
+  const { length } = race.moves.flames;
+  expect(length).toBeGreaterThan(1);
+  race.reset(a);
+  run(1);
+  expect(race.moves.flames).toHaveLength(length);
+  race.dispose();
+});
+
+test('fire counts on every computer, also when the news of it comes late', () => {
+  const [here, there] = [pair('buggy', 'jeep', -8, 24), pair('buggy', 'jeep', -8, 24)];
+  there.a.remote = here.b.remote = true;
+  here.press();
+  while (!here.struck().length && here.race.time < 8) here.run(DT);
+  expect(here.struck()).toHaveLength(1);
+  there.race.follow(there.a, readMine(writeMine(here.a, 1, 1, 0))!.me, 0);
+  there.b.vehicle.place(add(there.a.vehicle.pos, v3(-there.a.vehicle.fwd.x * 8, 0, -there.a.vehicle.fwd.z * 8)), Math.atan2(there.a.vehicle.fwd.x, there.a.vehicle.fwd.z), 24);
+  there.run(1.5);
+  expect(there.b.vehicle.scorched).toBeGreaterThan(0);
+  expect(there.struck()).toMatchObject([{ id: 1, by: 0, move: 'fire' }]);
+  here.race.dispose();
+  there.race.dispose();
+});
+
+test('nobody can throw friends, or everybody on the map, or again and again, whatever their browser says', () => {
+  const race = new Race(trackOf('ember'), ['truck', 'jeep', 'jeep', 'jeep'], 3);
+  race.time = 5;
+  for (const l of race.flags!.lives) l.safe = 0;
+  const [a, near, friend] = race.racers;
+  a.remote = true;
+  const { pos, fwd } = a.vehicle;
+  const beside = (d: number): void => near.vehicle.place(add(pos, v3(fwd.x * d, 0, fwd.z * d)), 0, 0);
+  beside(6);
+  const says = (uses: number, whom: number[]): number[] => {
+    race.events = [];
+    const m = readMine(writeMine(a, 1, 1, 0))!.me;
+    race.follow(a, { ...m, move: { uses, whom } }, 0);
+    return race.events.flatMap((e) => (e.type === 'struck' ? [e.id] : []));
+  };
+  const all = race.racers.map((r) => r.id);
+  expect(says(1, all)).toEqual([near.id]);
+  expect(friend.vehicle.body.linvel().y).toBeLessThan(1);
+  // Counting up or down makes no new move of it, and neither does naming them later.
+  for (const uses of [2, 3, 2, 1]) for (const whom of [[], all]) expect(says(uses, whom)).toEqual([]);
+  a.used = 5;
+  for (const uses of [0, 15]) for (const whom of [[], all]) expect(says(uses, whom)).toEqual([]);
+  race.dispose();
 });
 
 test('a move spares friends in capture the flag, and costs foes health', () => {
