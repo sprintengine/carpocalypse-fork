@@ -40,6 +40,12 @@ export const FIRE = { seconds: 1.3, top: 1.2, gap: 2.4, burns: 5, wide: 1.5, sco
 export const FLIP = { seconds: 0.15, far: 5, wide: 0.9, tall: 2.4, up: 10.5, on: 3, roll: 2.4, power: 0.3 };
 /** A bot leaves people alone who were hit less than so many seconds ago, so that nobody is hit by one after the other. A cunning one waits for less time, and a furious one for hardly any. */
 const MERCY = { plain: 22, sly: 13, fury: 4 };
+/**
+ * What another computer may say. No vehicle has its move back `SOON` seconds after the last one, however unevenly the messages arrive.
+ * Its driver may have seen somebody in a slightly different place, but nobody is `REACH` metres from the bumper that threw them.
+ */
+const SOON = 1.5;
+const REACH = 40;
 /** Bikes that are this cunning jump over bombs and fire. */
 const CUNNING = 0.4;
 
@@ -153,14 +159,20 @@ export class Moves {
     v.nitro = Math.max(v.nitro, seconds);
   }
 
+  /** Whether to believe another computer that the move of `r` was for `o`. */
+  private may(r: Racer, o: Racer): boolean {
+    return this.race.foes(r, o) && (moveOf(r) !== 'flip' || len(sub(o.vehicle.pos, r.vehicle.pos)) < REACH);
+  }
+
   /** Another computer says how often somebody has used their move, and on whom the last time. With `old` that is no news. */
   hear(r: Racer, { uses, whom }: { uses: number; whom: number[] }, old: boolean): void {
     // Every computer finds out for itself who drives through a fire. Whoever is named here already would not count any more.
-    const known = moveOf(r) === 'fire' ? [] : whom.filter((id) => id < this.race.racers.length && id !== r.id);
+    const known = moveOf(r) === 'fire' ? [] : whom.filter((id) => id < this.race.racers.length && this.may(r, this.race.racers[id]));
     const more = (uses - r.uses + 16) % 16;
-    if (!old && !more) {
+    if (!old && (!more || r.used < SOON)) {
+      r.uses = uses;
       // The bumper may have caught one more since the last message.
-      if (moveOf(r) === 'flip') for (const id of known) if (!r.whom.includes(id)) {
+      if (moveOf(r) === 'flip' && r.used < SOON) for (const id of known) if (!r.whom.includes(id)) {
         r.whom.push(id);
         this.flip(r, this.race.racers[id]);
       }

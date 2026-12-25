@@ -198,6 +198,31 @@ test('fire counts on every computer, also when the news of it comes late', () =>
   there.race.dispose();
 });
 
+test('nobody can throw friends, or everybody on the map, or again and again, whatever their browser says', () => {
+  const race = new Race(trackOf('ember'), ['truck', 'jeep', 'jeep', 'jeep'], 3);
+  race.time = 5;
+  for (const l of race.flags!.lives) l.safe = 0;
+  const [a, near, friend] = race.racers;
+  a.remote = true;
+  const { pos, fwd } = a.vehicle;
+  const beside = (d: number): void => near.vehicle.place(add(pos, v3(fwd.x * d, 0, fwd.z * d)), 0, 0);
+  beside(6);
+  const says = (uses: number, whom: number[]): number[] => {
+    race.events = [];
+    const m = readMine(writeMine(a, 1, 1, 0))!.me;
+    race.follow(a, { ...m, move: { uses, whom } }, 0);
+    return race.events.flatMap((e) => (e.type === 'struck' ? [e.id] : []));
+  };
+  const all = race.racers.map((r) => r.id);
+  expect(says(1, all)).toEqual([near.id]);
+  expect(friend.vehicle.body.linvel().y).toBeLessThan(1);
+  // Counting up or down makes no new move of it, and neither does naming them later.
+  for (const uses of [2, 3, 2, 1]) for (const whom of [[], all]) expect(says(uses, whom)).toEqual([]);
+  a.used = 5;
+  for (const uses of [0, 15]) for (const whom of [[], all]) expect(says(uses, whom)).toEqual([]);
+  race.dispose();
+});
+
 test('a move spares friends in capture the flag, and costs foes health', () => {
   const race = new Race(trackOf('ember'), ['truck', 'jeep', 'jeep', 'jeep'], 3);
   race.racers.forEach((r) => (r.bot = false));
