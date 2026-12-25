@@ -131,6 +131,10 @@ export class Flags extends Contest {
     return teamOf(a.id) === teamOf(b.id);
   }
 
+  safe(r: Racer): boolean {
+    return this.lives[r.id].safe > 0;
+  }
+
   laden(r: Racer): boolean {
     return !!this.carried(r);
   }

@@ -162,7 +162,10 @@ test('everybody sees the same missing wheel, also after a reload, and when the s
   expect(server.racers[0].remote).toBe(false);
   expect(server.racers[0].vehicle.lost).toBe(2);
   expect(off(b)).toBe(2);
-  net.run(8);
+  // Somebody may wreck them on the way, and then it takes a little longer.
+  net.run(5);
+  for (let i = 0; i < 20 && server.racers[0].vehicle.lost; i++) net.run(1);
+  net.run(0.2);
   expect(server.racers[0].vehicle.lost).toBe(0);
   expect(off(b)).toBe(0);
 });

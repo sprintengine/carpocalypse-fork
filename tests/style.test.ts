@@ -149,6 +149,8 @@ test('others see the flames of a boost, but keep no count of it', () => {
 });
 
 test('a room gives its awards to people, and only to those who have finished', () => {
+  // Two bots at the wheel may cross the line together, and in this race they do not.
+  const seed = vi.spyOn(Math, 'random').mockReturnValue(0.42);
   let now = 1000;
   const room = new Room('TEST', 'canyon', () => now);
   const people = [0, 1].map((i) => {
@@ -170,6 +172,7 @@ test('a room gives its awards to people, and only to those who have finished', (
   expect(got.length).toBeGreaterThan(0);
   for (const a of got) expect(a.id).toBeLessThan(2);
   room.close();
+  seed.mockRestore();
 });
 
 test('a ram with the boost on throws the other away about twice as hard', () => {

@@ -16,6 +16,8 @@ const SEND_EVERY = 45;
 const SILENCE = 1200;
 /** News that is older than this when a frame gets to it was left over from before the page slept. */
 const OLD = 500;
+/** After this long without news, the special moves that others have used meanwhile are over, so they are not shown any more. */
+const PAST = 1000;
 /** How many seconds without a word from the server mean that the connection is dead, even if the browser has not noticed. */
 const DEAD = 4;
 /** The same while a connection is being made. The first one may have to wait for the server to start. */
@@ -77,6 +79,8 @@ export class Link {
   /** Who had just dropped a bomb in the last message, and when a frame last looked at the news. */
   private bombed: boolean[] = [];
   private lookedAt = 0;
+  /** When the race here last took in some news. */
+  private toldAt = 0;
   /** Seconds since the server last said anything. A page that sleeps does not count them. */
   private quiet = 0;
   private counting = false;
@@ -352,11 +356,15 @@ export class Link {
       r.s = race.track.placeOf(s.progress);
       if (net) r.route = race.track.locateOn(x, y, z, r.s, race.track.routes.find((q) => r.s >= q.s0 && r.s <= q.s1) ?? r.route).route;
     };
+    // A page that has just come, or was hidden for a while, knows nothing of what they did before.
+    const fresh = this.spell === null || now - this.toldAt > PAST;
+    this.toldAt = now;
     n.racers.forEach((s, i) => {
       const r = race.racers[i];
       r.place = s.place;
       r.finishedAt = s.finishedAt;
       if (i !== this.you) {
+        if (fresh) race.moves.hear(r, s.moving.move, true);
         r.remote = true;
         if (Math.abs(race.track.apart(r.s, race.track.placeOf(s.progress))) > 40) jump(r, s);
         r.progress = s.progress;

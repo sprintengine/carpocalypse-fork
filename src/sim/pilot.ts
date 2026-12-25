@@ -225,7 +225,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     const v = r.vehicle;
     const { pos } = v;
     const c = r.controls;
-    Object.assign(c, { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false, bomb: false });
+    Object.assign(c, { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false, bomb: false, move: false });
     if (contest.over) c.brake = v.speed > 1 ? 1 : 0;
     // Nobody is stuck while they may not drive.
     if (contest.held(r)) mind.was.at = race.time;
@@ -282,6 +282,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     const far = Math.hypot(tx, tz);
     c.boost = v.grounded > 1 && r.fuel > (v.lit ? 0 : 0.25) && straight && (mind.jump || (mind.prey ? far > 6 : far > 24 && nav.roomAt(pos.x, pos.z) > 6));
     c.bomb = this.bombs(r);
+    c.move = race.moves.wise(r, (metres) => Math.abs(angle) < 0.2 && nav.clear(pos.x, pos.z, pos.x + v.fwd.x * metres, pos.z + v.fwd.z * metres, 4));
     if (!v.grounded) Object.assign(c, { throttle: 0.5, brake: 0, steer: 0, boost: false });
     this.free(r, mind, angle);
   }

@@ -92,10 +92,10 @@ test('everybody hears about a bomb once, however many messages say it', () => {
 });
 
 test('whoever uses the key of the bomb for something else keeps their controls', () => {
-  const { bomb: _, ...old } = { ...USUAL.keys, go: 'KeyE' };
+  const { bomb: _, move: _m, ...old } = { ...USUAL.keys, go: 'KeyE' };
   const { keys } = bindingsFrom(JSON.stringify({ keys: old }));
-  expect(keys).toEqual({ ...old, bomb: 'KeyQ' });
-  const { bomb: __, ...buttons } = { ...USUAL.pad, handbrake: BUTTON.X, boost: BUTTON.LB };
+  expect(keys).toEqual({ ...old, bomb: 'KeyQ', move: 'KeyF' });
+  const { bomb: __, move: __m, ...buttons } = { ...USUAL.pad, handbrake: BUTTON.X, boost: BUTTON.LB };
   const { pad } = bindingsFrom(JSON.stringify({ pad: buttons }));
-  expect(pad).toEqual({ ...buttons, bomb: BUTTON.A });
+  expect(pad).toEqual({ ...buttons, bomb: BUTTON.A, move: BUTTON.RB });
 });
