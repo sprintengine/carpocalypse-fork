@@ -45,7 +45,7 @@ export function bindingsFrom(kept: string | null): Bindings {
   const mend = <T>(set: unknown, usual: Of<T>, spare: T[], good: (v: unknown) => boolean): Of<T> => {
     const from = (set ?? {}) as Partial<Of<T>>;
     // An older version of the game may not have known every action. The usual key of a new one may have another job by now.
-    const full = { ...from };
+    const full: Partial<Of<T>> = Object.fromEntries(ACTIONS.filter((a) => from[a] !== undefined).map((a) => [a, from[a]]));
     for (const a of ACTIONS) {
       const free = (k: T): boolean => !Object.values(full).includes(k);
       full[a] ??= NEW.includes(a) ? [usual[a], ...spare].find(free) ?? usual[a] : usual[a];

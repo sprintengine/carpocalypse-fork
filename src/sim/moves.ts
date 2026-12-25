@@ -1,13 +1,14 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
+import { WATER_Y } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, type V3 } from './vec';
 import { G_WORLD, type VehicleKind } from './vehicle';
 
 export type Move = 'missile' | 'hop' | 'fire' | 'flip';
 /** The special move of each vehicle, and how many seconds of the race it takes to be ready again. */
 export const MOVES: Record<VehicleKind, { move: Move; again: number }> = {
-  jeep: { move: 'missile', again: 14 },
+  jeep: { move: 'missile', again: 16 },
   bike: { move: 'hop', again: 8 },
   buggy: { move: 'fire', again: 12 },
   truck: { move: 'flip', again: 10 },
@@ -15,15 +16,13 @@ export const MOVES: Record<VehicleKind, { move: Move; again: number }> = {
 export const moveOf = (r: Racer): Move => MOVES[r.vehicle.kind].move;
 /** How ready everybody is at the start, so that the first bend is not all fireworks. */
 export const CHARGED = 0.4;
-/** For so long a message says that somebody has just used their move. One lost message must not lose it. */
-export const SAID = 0.25;
 
 /**
  * The missile of the jeep. It picks whoever is nearest to the line that the nose points along, up to `far` metres away, and
  * turns after them by at most `turn` radians a second. It stays `high` above the ground and falls at most `fall` m/s, so a
- * jump gets out of its way, and so does a sharp bend. Its blast is `power` times as strong as a bomb.
+ * jump gets out of its way, and so does a sharp bend. Its blast is `power` times as strong as a bomb, and costs `hurts` times as much health.
  */
-export const MISSILE = { near: 7, far: 80, cone: 0.3, wide: 2, tall: 16, pace: 48, faster: 20, turn: 1.7, high: 1.2, rise: 26, fall: 13, life: 2.4, power: 0.65, reach: 6 };
+export const MISSILE = { near: 7, far: 80, cone: 0.3, wide: 2, tall: 16, pace: 48, faster: 20, turn: 1.7, high: 1.2, rise: 26, climb: 7, fall: 13, life: 2.4, power: 0.65, hurts: 0.45, reach: 6 };
 /** The jump of the bike: how fast it goes up and forward at once, and for how many seconds the jets hold it up after that. */
 export const HOP = { up: 6.4, forward: 2, seconds: 0.55 };
 /**
@@ -37,7 +36,7 @@ export const FIRE = { seconds: 1.3, top: 1.2, gap: 2.4, burns: 5, wide: 1.5, sco
  */
 export const FLIP = { seconds: 0.15, far: 5, wide: 0.9, tall: 2.4, up: 10.5, on: 3, roll: 2.4, power: 0.3 };
 /** A bot leaves people alone who were hit less than so many seconds ago, so that nobody is hit by one after the other. */
-const MERCY = 9;
+const MERCY = 14;
 
 export interface Missile { id: number; owner: number; pos: V3; vel: V3; age: number; /** Whom it is after, or null when it only flies ahead. */ at: number | null }
 export interface Flame { id: number; owner: number; pos: V3; age: number }
@@ -65,12 +64,13 @@ export class Moves {
 
   private can(r: Racer): boolean {
     const { race } = this;
-    return r.vehicle.crewed && !r.burn && !r.wait && r.finishedAt === null && race.time > 0 && !race.flags?.out(r);
+    return r.vehicle.crewed && !r.burn && !r.wait && r.finishedAt === null && race.time > 0 && !race.contest?.held(r);
   }
 
   /** Whether a move may do something to `o`. */
   private open(r: Racer, o: Racer): boolean {
-    return this.race.foes(r, o) && o.vehicle.crewed && !o.burn && !o.wait && o.finishedAt === null && !this.race.flags?.lives[o.id].safe;
+    const { contest } = this.race;
+    return this.race.foes(r, o) && o.vehicle.crewed && !o.burn && !o.wait && o.finishedAt === null && !contest?.held(o) && !contest?.safe(o);
   }
 
   /** Whom a missile from here would go after. */
@@ -108,7 +108,7 @@ export class Moves {
     const at = rotate({ x: -rot.x, y: -rot.y, z: -rot.z, w: rot.w }, sub(w.pos, pos));
     // Their nearest side counts, and not their middle.
     const deep = Math.abs(dot(w.fwd, r.vehicle.fwd)) * w.spec.half.z + (1 - Math.abs(dot(w.fwd, r.vehicle.fwd))) * w.spec.half.x;
-    return at.z > spec.half.z * 0.5 && at.z - deep < spec.half.z + FLIP.far - 2 && Math.abs(at.x) < spec.half.x + FLIP.wide + w.spec.half.x && Math.abs(at.y) < FLIP.tall;
+    return at.z > spec.half.z * 0.5 && at.z - deep < spec.half.z + FLIP.far - 2 && Math.abs(at.x) < spec.half.x + FLIP.wide + w.spec.half.x && Math.abs(at.y) < FLIP.tall && this.sees(pos, w.pos);
   }
 
   /** Whom the move would hit or go after if it were used now. */
@@ -121,7 +121,7 @@ export class Moves {
   private use(r: Racer, whom: number[]): void {
     const v = r.vehicle;
     const move = moveOf(r);
-    Object.assign(r, { charge: 0, used: 0, whom });
+    Object.assign(r, { charge: 0, used: 0, whom, uses: (r.uses + 1) % 16 });
     this.race.events.push({ type: 'move', id: r.id, move, at: v.pos });
     if (move === 'missile') {
       const pos = add(v.pos, rotate(v.rot, v3(0, 1.1, v.spec.half.z + 0.4)));
@@ -131,19 +131,25 @@ export class Moves {
       const now = v.body.linvel();
       v.jet = HOP.seconds;
       if (!r.remote) v.body.setLinvel(v3(now.x + v.fwd.x * HOP.forward, Math.max(0, now.y) + HOP.up, now.z + v.fwd.z * HOP.forward), true);
-    } else if (move === 'fire' && !this.race.flags?.carried(r)) {
+    } else if (move === 'fire' && !this.race.contest?.laden(r)) {
       // Whoever carries a flag is not allowed to go faster, but the road burns all the same.
+      v.nitroTop = v.nitro ? Math.max(v.nitroTop, FIRE.top) : FIRE.top;
       v.nitro = Math.max(v.nitro, FIRE.seconds);
-      v.nitroTop = Math.max(v.nitroTop, FIRE.top);
     }
     for (const id of whom) if (move === 'flip') this.flip(r, this.race.racers[id]);
   }
 
-  /** Another computer says that somebody has just used their move, and on whom. */
-  hear(r: Racer, whom: number[]): void {
+  /** Another computer says how often somebody has used their move, and on whom the last time. With `old` that is no news. */
+  hear(r: Racer, { uses, whom }: { uses: number; whom: number[] }, old: boolean): void {
     const known = whom.filter((id) => id < this.race.racers.length && id !== r.id);
-    if (r.used > SAID * 2) return this.use(r, known);
-    if (moveOf(r) !== 'flip') return;
+    if (old || uses === r.uses) {
+      if (old) Object.assign(r, { uses, whom: known });
+      if (old || moveOf(r) !== 'flip') return;
+    } else {
+      this.use(r, known);
+      r.uses = uses;
+      return;
+    }
     // The bumper may have caught one more since the last message.
     for (const id of known) if (!r.whom.includes(id)) {
       r.whom.push(id);
@@ -162,7 +168,7 @@ export class Moves {
       r.controls.move = false;
       const move = moveOf(r);
       if (move === 'flip' && !r.remote && r.used < FLIP.seconds) this.swing(r);
-      if (move === 'fire' && r.used < FIRE.seconds) this.burn(r);
+      if (move === 'fire' && r.used < FIRE.seconds && r.vehicle.crewed) this.burn(r);
     }
     for (const m of [...this.missiles]) this.fly(m, dt);
     for (const f of [...this.flames]) {
@@ -182,7 +188,7 @@ export class Moves {
 
   private flip(r: Racer, o: Racer): void {
     this.strike(r, o, FLIP.power);
-    if (o.remote) return;
+    if (o.remote || o.burn || o.wait) return;
     const v = o.vehicle;
     const k = clamp((1400 / v.spec.mass) ** 0.25, 0.85, 1.15);
     const now = v.body.linvel();
@@ -219,11 +225,11 @@ export class Moves {
     v.scorched = FIRE.scorch;
     if (time - (this.burntAt[o.id] ?? -9) < FIRE.again) return;
     this.burntAt[o.id] = time;
-    this.race.flags?.bombed(o, FIRE.hurts, owner);
+    this.race.contest?.bombed(o, FIRE.hurts, owner);
   }
 
   private fly(m: Missile, dt: number): void {
-    const { track, racers } = this.race;
+    const { racers } = this.race;
     m.age += dt;
     const prey = m.at === null ? null : racers[m.at];
     if (prey?.vehicle.crewed) {
@@ -237,16 +243,27 @@ export class Moves {
       }
     }
     const next = add(m.pos, mul(v3(m.vel.x, 0, m.vel.z), dt));
-    const want = track.floorAt(next.x, next.y, next.z) + MISSILE.high;
+    const pace = Math.hypot(m.vel.x, m.vel.z);
+    const ground = (d: number): number => this.top(next.x + (m.vel.x / pace) * d, next.y, next.z + (m.vel.z / pace) * d);
+    const floor = ground(0);
+    // It begins to climb a little before a slope, but it does not fly over a cliff.
+    const ahead = Math.max(...[4, 8, 12, 16].map((d) => ground(d) - d * 0.35));
+    const want = (ahead - floor < MISSILE.climb ? Math.max(floor, ahead) : floor) + MISSILE.high;
     next.y = clamp(want, m.pos.y - MISSILE.fall * dt, m.pos.y + MISSILE.rise * dt);
     m.vel.y = (next.y - m.pos.y) / dt;
-    const wall = next.y < want - 1.5 || this.wall(m.pos, next);
+    const wall = next.y < floor || this.wall(m.pos, next);
     if (!wall) m.pos = next;
     const hit = racers.find((o) => this.open(racers[m.owner], o) && this.meets(o, m.pos));
     if (!hit && !wall && m.age < MISSILE.life) return;
     this.missiles.splice(this.missiles.indexOf(m), 1);
     if (hit) this.strike(racers[m.owner], hit, 0);
-    this.race.bombs.blast(m.pos, racers[m.owner], hit, MISSILE.power, MISSILE.reach);
+    this.race.bombs.blast(m.pos, racers[m.owner], hit, MISSILE.power, MISSILE.reach, MISSILE.hurts);
+  }
+
+  /** How high the ground is, or whatever lies over it. */
+  private top(x: number, y: number, z: number): number {
+    const { track } = this.race;
+    return Math.max(track.floorAt(x, y, z), this.race.lavaAt(x, z), track.map.lava ? -Infinity : WATER_Y);
   }
 
   private meets(o: Racer, at: V3): boolean {
@@ -260,7 +277,7 @@ export class Moves {
     this.struckAt[o.id] = this.race.time;
     this.race.events.push({ type: 'struck', id: o.id, by: r.id, move: moveOf(r), at: o.vehicle.pos });
     if (pays) this.race.praise(r);
-    if (power) this.race.flags?.bombed(o, power, r);
+    if (power) this.race.contest?.bombed(o, power, r);
   }
 
   /** Whether a missile is after somebody. */
@@ -291,7 +308,7 @@ export class Moves {
       const ahead = way.x * fwd.x + way.z * fwd.z;
       return ahead > from && ahead < to && Math.abs(way.x * -fwd.z + way.z * fwd.x) < side && Math.abs(way.y) < 4;
     });
-    if (kind === 'bike') return (near(4, 14, 2) || this.missiles.some((m) => m.at === r.id && len(sub(m.pos, pos)) < 30)) && clear(speed * 2);
-    return near(-28, -5, 4) && clear(speed * 1.8);
+    if (kind === 'bike') return (near(4, 14, 2) || this.missiles.some((m) => m.at === r.id && len(sub(m.pos, pos)) < 30)) && clear(speed * 2.6);
+    return near(-28, -5, 4) && clear(speed * 2.8);
   }
 }

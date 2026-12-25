@@ -10,9 +10,9 @@ beforeAll(initPhysics);
 let web: Server;
 let door: Door;
 let timer: ReturnType<typeof setInterval>;
-async function openDoor(rooms: number): Promise<void> {
+async function openDoor(races: number): Promise<void> {
   web = createServer();
-  door = new Door(web, { rooms, proxy: 'cf-connecting-ip' });
+  door = new Door(web, { races, proxy: 'cf-connecting-ip' });
   timer = setInterval(() => door.tick(), 8);
   await new Promise<void>((done) => web.listen(0, '127.0.0.1', done));
 }
@@ -46,7 +46,7 @@ test('nonsense from the internet does no harm', async () => {
   good.ws.send(join());
   await good.next('room');
   const bad = await caller('2.2.2.2');
-  for (const m of ['', '{', 'null', '7', '[]', '{"t":"join"}', join({ code: {} }), join({ kind: '__proto__' }), '{"t":"go"}', '{"t":"kind","kind":5}']) bad.ws.send(m);
+  for (const m of ['', '{', 'null', '7', '[]', '{"t":"join"}', join({ code: {} }), join({ code: 0 }), join({ code: false }), '{"t":"find"}', join({ kind: '__proto__' }), '{"t":"go"}', '{"t":"kind","kind":5}']) bad.ws.send(m);
   bad.ws.send(new Uint8Array(41).fill(255));
   bad.ws.send(join({ token: { a: 1 }, map: 'constructor' }));
   expect(await bad.next('room')).toMatchObject({ map: 'canyon' });
@@ -54,7 +54,7 @@ test('nonsense from the internet does no harm', async () => {
   bad.ws.send(new Uint8Array(2000));
   await bad.closed;
   expect(good.ws.readyState).toBe(WebSocket.OPEN);
-  expect(door.rooms.size).toBe(2);
+  expect(door.hall.rooms.size).toBe(2);
 });
 
 test('a flood of messages closes the connection', async () => {
@@ -70,26 +70,25 @@ test('a flood of messages closes the connection', async () => {
   ws.terminate();
 });
 
-test('nobody can take all the rooms, and an empty room makes way for a new one', async () => {
+test('nobody can open rooms without end, and an empty room makes way for a new one', async () => {
   await openDoor(8);
-  const many = await Promise.all(Array.from({ length: 7 }, () => caller('6.6.6.6')));
+  const many = await Promise.all(Array.from({ length: 60 }, () => caller('6.6.6.6')));
   for (const c of many) {
     c.ws.send(join());
     await Promise.race([c.next('room'), c.next('no')]);
   }
-  expect(door.rooms.size).toBe(6);
-  expect(await many[6].next('no')).toMatchObject({ why: 'full' });
-  for (const a of ['3.3.3.3', '4.4.4.4']) {
-    const c = await caller(a);
-    c.ws.send(join());
-    await c.next('room');
-  }
+  expect(door.hall.rooms.size).toBe(60);
+  // Nor can they have more connections than that.
+  await expect(caller('6.6.6.6')).rejects.toThrow('429');
   many[0].ws.close();
   await many[0].closed;
-  const late = await caller('5.5.5.5');
-  late.ws.send(join());
-  await late.next('room');
-  expect(door.rooms.size).toBe(8);
+  // The empty room of the one who has gone is still there, and gives way.
+  await vi.waitFor(async () => {
+    const late = await caller('6.6.6.6');
+    late.ws.send(join());
+    await late.next('room');
+  });
+  expect(door.hall.rooms.size).toBe(60);
 });
 
 test('the first one who brings a code opens the game, and the others find it there', async () => {
@@ -103,4 +102,23 @@ test('the first one who brings a code opens the game, and the others find it the
   const friend = await caller('2.2.2.2');
   friend.ws.send(join({ code: 'Smith1' }));
   expect(await friend.next('room')).toMatchObject({ code: 'SMITH1', kinds: ['jeep', 'jeep'] });
+});
+
+test('parties find each other over real connections, and the server says so', async () => {
+  await openDoor(4);
+  const [a, b, c] = await Promise.all(['1.1.1.1', '2.2.2.2', '3.3.3.3'].map((x) => caller(x)));
+  const last = (x: { told: Tell[] }) => x.told.filter((m) => m.t === 'room').at(-1)!;
+  a.ws.send(join({ code: 'MUM' }));
+  await a.next('room');
+  b.ws.send(join({ code: 'MUM' }));
+  await b.next('room');
+  c.ws.send(join({ name: 'Dad' }));
+  await c.next('room');
+  c.ws.send('{"t":"find"}');
+  await vi.waitFor(() => expect(a.told.filter((m) => m.t === 'open').at(-1)).toMatchObject({ online: 3, list: [{ people: 1, names: ['Dad'], racing: false }] }));
+  b.ws.send('{"t":"find"}');
+  await vi.waitFor(() => expect(last(a)).toMatchObject({ code: 'MUM', kinds: { length: 3 }, mates: [false, true, true] }));
+  expect(last(c)).toMatchObject({ match: last(a).match, mates: [true, false, false] });
+  for (const x of [a, b, c]) x.ws.send('{"t":"ready"}');
+  await Promise.all([a, b, c].map((x) => x.next('start')));
 });

@@ -6,6 +6,7 @@ import { FIRE, MOVES } from '../src/sim/moves';
 import { DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import { add, v3 } from '../src/sim/vec';
 import { KINDS, type VehicleKind } from '../src/sim/vehicle';
+import { MOBILE, racing, WIFI } from './network';
 
 vi.setConfig({ testTimeout: 60_000 });
 beforeAll(initPhysics);
@@ -171,5 +172,64 @@ test('a move spares friends in capture the flag, and costs foes health', () => {
   expect(race.flags!.lives[1].health).toBeLessThan(RULES.health);
   // The two still rub against each other a little.
   expect(race.flags!.lives[2].health).toBeGreaterThan(RULES.health - 1);
+  race.dispose();
+});
+
+test('no move gets lost on a bad connection, and none happens twice', () => {
+  const { net, friends: [me, friend] } = racing([MOBILE, WIFI]);
+  net.run(5);
+  const room = [...net.rooms.values()][0];
+  const server = (room as unknown as { race: Race }).race;
+  const uses = [server, friend.race!].map((race) => {
+    const spy = vi.spyOn(race.moves as unknown as { use: (r: Racer) => void }, 'use');
+    return () => spy.mock.calls.filter(([r]) => r.id === me.you).length;
+  });
+  const own = vi.spyOn(me.race!.moves as unknown as { use: (r: Racer) => void }, 'use');
+  const used = (): number => own.mock.calls.filter(([r]) => r.id === me.you).length;
+  const r = me.race!.racers[me.you];
+  let next = net.now;
+  net.run(40, () => {
+    r.charge = 0;
+    if (net.now < next) return;
+    next = net.now + 2500;
+    // A bot is at the wheel here, so the test presses the button for it.
+    if (r.vehicle.crewed && !r.burn && !r.wait) (me.race!.moves as unknown as { use: (r: Racer, whom: number[]) => void }).use(r, []);
+  });
+  // The last one gets there as well.
+  net.run(2, () => (r.charge = 0));
+  expect(used()).toBeGreaterThan(8);
+  expect(uses.map((n) => n())).toEqual([used(), used()]);
+});
+
+test('a missile flies over lava and up the other bank, but a wall stops the bumper', () => {
+  const race = new Race(trackOf('ember'), ['jeep', 'jeep'], 3, undefined, 2);
+  race.time = 0.01;
+  const { track } = race;
+  const kind = track.map.arena!.kind;
+  const [a, b] = race.racers;
+  const place = (r: Racer, x: number, z: number, yaw: number): void => r.vehicle.place(v3(x, track.heightAt(x, z) + 1, z), yaw, 0);
+  let [shots, hits] = [0, 0];
+  for (let i = 0; i < 4000 && shots < 30; i++) {
+    const [x, z, yaw] = [((i * 37) % 240) - 120, ((i * 91) % 220) - 110, i * 2.4];
+    const at = (d: number): [number, number] => [x + Math.sin(yaw) * d, z + Math.cos(yaw) * d];
+    const wet = Array.from({ length: 45 }, (_, d) => track.lavaAt(...at(d)) > track.heightAt(...at(d))).filter(Boolean).length;
+    if (wet < 8 || kind(x, z) !== 'open' || kind(...at(45)) !== 'open') continue;
+    place(a, x, z, yaw);
+    place(b, ...at(45), yaw);
+    Object.assign(race.flags!.lives[1], { safe: 0, out: 0, health: 100 });
+    b.ragdoll?.remove();
+    b.ragdoll = null;
+    race.world.step();
+    for (const r of [a, b]) r.vehicle.step(0, r.controls);
+    if (race.moves.target(a) !== b) continue;
+    shots++;
+    race.events = [];
+    const moves = race.moves as unknown as { use: (r: Racer, whom: number[]) => void; fly: (m: unknown, dt: number) => void };
+    moves.use(a, [1]);
+    while (race.moves.missiles.length) moves.fly(race.moves.missiles[0], DT);
+    if (race.events.some((e) => e.type === 'struck')) hits++;
+  }
+  expect(shots).toBeGreaterThan(10);
+  expect(hits / shots).toBeGreaterThan(0.75);
   race.dispose();
 });

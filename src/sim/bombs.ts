@@ -97,23 +97,23 @@ export class Bombs {
     this.race.events.push({ type: 'blast', id: b.owner, at: b.pos });
     const owner = this.race.racers[b.owner];
     if (by && by.id !== b.owner) this.style.bombed(owner);
-    this.push(b.pos, owner, by, 1, BOMB.reach);
+    this.push(b.pos, owner, by, 1, BOMB.reach, 1);
   }
 
-  /** Something else blows up that belongs to `owner`, and leaves them alone. `by` is whoever it hit, and `power` how strong it is compared with a bomb. */
-  blast(at: V3, owner: Racer, by: Racer | undefined, power: number, reach: number): void {
+  /** Something else blows up that belongs to `owner`, and leaves them alone. `by` is whoever it hit, and `power` how strong it is compared with a bomb. `hurts` is the same for what it costs their health. */
+  blast(at: V3, owner: Racer, by: Racer | undefined, power: number, reach: number, hurts: number): void {
     this.race.events.push({ type: 'blast', id: owner.id, at });
-    this.push(at, owner, by, power, reach, owner);
+    this.push(at, owner, by, power, reach, hurts, owner);
   }
 
-  private push(at: V3, owner: Racer, by: Racer | undefined, power: number, reach: number, spared?: Racer): void {
+  private push(at: V3, owner: Racer, by: Racer | undefined, power: number, reach: number, hurts: number, spared?: Racer): void {
     for (const r of this.race.racers) {
       if (r === spared) continue;
       const v = r.vehicle;
       const way = sub(v.pos, at);
       const near = 1 - len(way) / reach;
       if (near <= 0) continue;
-      this.race.flags?.bombed(r, (r === by ? 1 : near) * power, owner);
+      this.race.contest?.bombed(r, (r === by ? 1 : near) * hurts, owner);
       if (r.remote || r.burn || r.wait) continue;
       const flat = Math.hypot(way.x, way.z) || 1;
       // A bike flies further than a truck.
