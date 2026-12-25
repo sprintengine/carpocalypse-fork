@@ -387,10 +387,9 @@ function clear(): void {
  * again and goes back to the same room. It does that only once for each version, so that it can never go round in circles.
  */
 function outdated(code: string, build: string): boolean {
-  if (!build || build === BUILD || current === 'race' || sessionStorage.getItem('build') === build) return false;
-  sessionStorage.setItem('build', build);
+  if (!build || build === BUILD || current === 'race' || history.state === build) return false;
   say('Getting the new version…');
-  history.replaceState(null, '', `?game=${code}`);
+  history.replaceState(build, '', `?game=${code}`);
   location.reload();
   return true;
 }

@@ -30,13 +30,14 @@ test('whoever looks for fences finds each one that is in reach, and only a few o
   const race = new Race(trackOf('snowpark'), [], 1, 1, 0);
   const posts = race.props.flatMap((p, i) => (p.kind.startsWith('post') || p.kind === 'snowman' ? [i] : []));
   expect(posts.length).toBeGreaterThan(1000);
+  const wrong: number[] = [];
   for (const i of posts) {
     const { x, z } = race.props[i];
     for (const [dx, dz] of [[0, 0], [2.9, 2.9], [-2.9, 2.9], [2.9, -2.9], [-2.9, -2.9]]) {
       const near = race['fencesAt'](x + dx, z + dz);
-      expect(near).toContain(i);
-      expect(near.length).toBeLessThan(20);
+      if (!near.includes(i) || near.length >= 20) wrong.push(i);
     }
   }
+  expect(wrong).toEqual([]);
   race.dispose();
 });

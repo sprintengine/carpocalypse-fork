@@ -251,7 +251,7 @@ test('a bot that comes to a jump at the wrong angle turns towards it, and does n
     race['raiders']!['minds'][1].pick = 2;
     let t = 0;
     for (; t < 22 && Math.hypot(race.racers[1].vehicle.pos.x - cx, race.racers[1].vehicle.pos.z - cz) < 40; t += DT) run(DT);
-expect(t, `from ${start}`).toBeLessThan(22);
+    expect(t, `from ${start}`).toBeLessThan(22);
     expect(flags.out(race.racers[1])).toBe(false);
     race.dispose();
   }
