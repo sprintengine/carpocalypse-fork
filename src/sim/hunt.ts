@@ -18,9 +18,9 @@ const WAIT = 90;
 /** After so many seconds a bot gives up, and leaves everybody alone for a while. */
 const TRY = { seconds: 7, rest: 9 };
 /** How much each thing counts when they choose. */
-const WORTH = { near: 0.6, peril: 0.75, ice: 0.4, bend: 0.2, person: 0.3 };
+const WORTH = { near: 0.6, peril: 0.75, ice: 0.4, bend: 0.2, person: 0.6 };
 /** All of it has to add up to this much for a calm bot and for a furious one. In an easy race only a good chance is good enough. */
-const NEEDS = { easy: { calm: 2, furious: 1.35 }, carnage: { calm: 1.3, furious: 0.6 } };
+const NEEDS = { easy: { calm: 2.2, furious: 1.55 }, carnage: { calm: 1.3, furious: 0.6 } };
 /** How many bots may be after the same one at a time. */
 const CROWD = { easy: 1, carnage: 3 };
 /** With less grip than this, somebody slides wherever they are pushed. */

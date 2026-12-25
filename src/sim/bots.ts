@@ -84,7 +84,8 @@ export class Bots {
     const speed = Math.max(8, r.vehicle.speed);
     // Where roads part or meet, and beside a post, the inside of the bend is full of things.
     const near = (s: number): boolean => Math.abs(track.apart(r.s, s)) < 70;
-    if (track.branches.some((b) => near(b.s0) || near(b.s1)) || r.route.posts?.some((q) => near(q.s))) return r.lane;
+    // And while something big comes down, everybody watches that.
+    if (typeof this.race.calamity?.since === 'number' || track.branches.some((b) => near(b.s0) || near(b.s1)) || r.route.posts?.some((q) => near(q.s))) return r.lane;
     const amount = (k: number): number => Math.sign(k) * clamp((Math.abs(k) - CUT.from) / (CUT.full - CUT.from), 0, 1);
     const [here, soon] = [amount(this.bends(r, speed * 0.3, speed * 1.1)), amount(this.bends(r, speed * 1.4, speed * 2.4))];
     const room = Math.max(0, target.half - CUT.edge);
@@ -231,10 +232,9 @@ export class Bots {
     const crest = this.crests[r.id] ?? null;
     const hole = [0.4, 0.8, 1.2, 1.6].some((t) => !this.aim(r, r.s + speed * t).solid);
     const gap = hole || crest !== null;
-    if (gap) {
-      const p = this.aim(r, r.s);
-      line = (pos.z - p.z) * p.tx - (pos.x - p.x) * p.tz;
-    }
+    const now = this.aim(r, r.s);
+    const across = (pos.z - now.z) * now.tx - (pos.x - now.x) * now.tz;
+    if (gap) line = across;
     const lap = Math.floor(r.progress / this.race.track.length);
     this.race.boosts.forEach((b, i) => {
       const far = b.s - r.s;
@@ -251,7 +251,11 @@ export class Bots {
     // Whoever they are after may still be behind them, so they get in the way and let them come.
     const waits = r.fury ? this.hunts.waits(r) : null;
     if (waits && !gap) line = waits.lane;
-    const lane = clamp(this.race.calamity?.lane(r, this.past(r, line + push)) ?? this.past(r, line + push), Math.min(0, 2.2 - target.half) - brave, Math.max(0, target.half - 2.2) + brave);
+    const free = this.past(r, line + push);
+    let want = this.race.calamity?.lane(r, free) ?? free;
+    // In a bend they come out a little beside the lane that they want. That is too close to a boulder, so they aim further.
+    if (want !== free) want += (want - across) * 0.5;
+    const lane = clamp(want, Math.min(0, 2.2 - target.half) - brave, Math.max(0, target.half - 2.2) + brave);
     let tx = target.x - target.tz * lane - pos.x;
     let tz = target.z + target.tx * lane - pos.z;
     if (ram?.near) {
@@ -279,8 +283,7 @@ export class Bots {
     if (waits) limit = Math.min(limit, waits.most);
     if (crest !== null) limit = Math.min(limit, crest);
     // Whoever is about to slide off the road lifts off in time.
-    const now = this.aim(r, r.s);
-    const off = (pos.z - now.z) * now.tx - (pos.x - now.x) * now.tz + (vel.z * now.tx - vel.x * now.tz) * 0.6;
+    const off = across + (vel.z * now.tx - vel.x * now.tz) * 0.6;
     if (Math.abs(off) > now.half - 0.5 && hold < SLICK) limit *= 0.85;
     c.throttle = speed < limit ? easing(c.steer, speed) : 0;
     c.brake = speed > limit + 2.5 ? clamp((speed - limit) / 7, 0.2, 1) : 0;
