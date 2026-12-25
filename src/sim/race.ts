@@ -112,6 +112,9 @@ export interface Racer {
 let ready: Promise<void> | null = null;
 export const initPhysics = (): Promise<void> => (ready ??= RAPIER.init());
 
+/** The number of the square of the land that a place is in. A square is 8 metres wide. */
+const squareOf = (x: number, z: number): number => Math.floor(x / 8) * 10_000 + Math.floor(z / 8);
+
 /** How many metres before a leap somebody is put back, so that they are fast enough for it. */
 const RUN_UP = 48;
 
@@ -127,7 +130,8 @@ export class Race {
   /** False when a server decides the places and the finish. */
   judge = true;
   private readonly rand: () => number;
-  private readonly fences: number[];
+  /** The fences that can be hit from each square of the land. Snow Park has 1500 of them, so nobody looks at them all. */
+  private readonly fences = new Map<number, number[]>();
   private readonly bots: Bots;
   private order: Racer[] = [];
   private readonly style: Style;
@@ -173,7 +177,11 @@ export class Race {
     addDeckColliders(RAPIER, this.world, track.decks, G_WORLD);
     addBlockColliders(RAPIER, this.world, track.map.arena?.blocks ?? [], G_WORLD);
     addCliffColliders(RAPIER, this.world, buildCliffs(track), G_WORLD);
-    this.fences = this.props.flatMap((p, i) => (shapeOf(track, p.kind).solid === 'breaks' ? [i] : []));
+    this.props.forEach((p, i) => {
+      if (shapeOf(track, p.kind).solid !== 'breaks') return;
+      const squares = new Set([-3, 3].flatMap((dx) => [-3, 3].map((dz) => squareOf(p.x + dx, p.z + dz))));
+      for (const q of squares) this.fences.set(q, [...(this.fences.get(q) ?? []), i]);
+    });
 
     // People start in the middle of the grid, so there is somebody to chase and somebody behind.
     const slots = Array.from({ length: count }, (_, i) => i);
@@ -223,6 +231,10 @@ export class Race {
   /** The road that a bot takes next. */
   private wants(r: Racer): Route | undefined {
     return r.bot ? r.route.next?.[r.branchPick[r.route.end!]] : undefined;
+  }
+
+  private fencesAt(x: number, z: number): readonly number[] {
+    return this.fences.get(squareOf(x, z)) ?? [];
   }
 
   private roadPoint(p: Sample, lane: number, lift: number): V3 {
@@ -485,7 +497,7 @@ export class Race {
       }
 
       if (!this.flags) this.follows(r, go);
-      for (const i of this.fences) {
+      for (const i of this.fencesAt(pos.x, pos.z)) {
         const f = this.props[i];
         if (Math.abs(f.x - pos.x) > 3 || Math.abs(f.z - pos.z) > 3 || this.broken.has(i)) continue;
         // On a bridge, the posts of the road below are out of reach.
