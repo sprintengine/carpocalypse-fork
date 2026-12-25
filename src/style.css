@@ -348,18 +348,22 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 /* A phone held sideways has little height, more so with an address bar. */
 @media (max-height: 400px) {
   #maps button, #modes button, #bots button { min-height: 34px; }
-  /* The list of people ends above the maps, however many there are. */
+}
+/* The list of people ends above the maps, however many there are. */
+@media (max-height: 420px) and (orientation: landscape) {
   [data-screen="room"] #where { max-width: 46vw; }
   [data-screen="room"] #maps button { font-size: clamp(14px, 2.7vw, 18px); }
-  #others, #others.crowd { grid-template-rows: repeat(5, auto); grid-auto-flow: column; gap: .1em 1em; }
+  [data-screen="room"] :is(#maps, #modes) button { min-height: 34px; }
+  #others { row-gap: .1em; }
 }
+@media (max-height: 380px) { #others { row-gap: 0; font-size: 12px; } }
+@media (max-height: 350px) and (orientation: landscape) { #others, #others.crowd { grid-template-rows: repeat(6, auto); grid-auto-flow: column; column-gap: 1em; } }
 @media (max-height: 360px) {
   #about { left: max(11vw, 80px); top: 17vh; width: 34vw; font-size: 15px; }
   #about h2 { font-size: 20vh; }
   #about p { margin: .4em 0 .5em; white-space: nowrap; }
   .bars { gap: .3em .8em; }
   #picks { bottom: 6vh; }
-  #others, #others.crowd { row-gap: 0; font-size: 12px; }
 }
 /* The names of the maps go over the top of the garage there, so what is below them starts lower, and the parts have the screen to themselves. */
 @media (max-height: 420px) {

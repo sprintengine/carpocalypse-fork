@@ -53,13 +53,15 @@ export class Bombs {
     this.race.events.push({ type: 'drop', id: r.id, at: pos });
   }
 
-  /** Takes over the bombs of a race that has been on for a while. */
-  take(bombs: Omit<Bomb, 'id'>[]): void {
+  /** Takes over the bombs that the server has, in place of the ones here. `you` is the racer that this computer drives. */
+  take(bombs: Omit<Bomb, 'id'>[], you: number): void {
+    // The server may not have heard yet of one that has only just been dropped here.
+    const own = this.list.filter((b) => b.owner === you && b.age < BOMB.again && !bombs.some((s) => s.owner === you && s.age < BOMB.again));
+    this.list.splice(0, Infinity, ...own, ...bombs.map((b) => ({ ...b, id: this.count++ })));
     for (const b of bombs) {
-      this.list.push({ ...b, id: this.count++ });
-      // The next message may still tell of the same bomb.
+      // The next message may still tell of the same bomb. But the server must not hear of its own one from here.
       const owner = this.race.racers[b.owner];
-      owner.dropped = Math.min(owner.dropped, b.age);
+      if (b.owner !== you) owner.dropped = Math.min(owner.dropped, b.age);
     }
   }
 

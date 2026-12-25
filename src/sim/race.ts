@@ -78,8 +78,6 @@ export interface Underway {
   /** The fences that lie on the ground. */
   broken: number[];
   bombs: Omit<Bomb, 'id'>[];
-  /** How much boost the vehicle has that they get. */
-  fuel: number;
 }
 
 export interface Racer {
@@ -248,16 +246,15 @@ export class Race {
     this.calamity = Calamity.of(RAPIER, this, seed);
   }
 
-  /** What somebody has to know who takes over this racer now. */
-  underway(id: number): Underway {
-    return { broken: [...this.broken], bombs: this.bombs.list.map(({ id: _, ...b }) => b), fuel: this.racers[id].fuel };
+  /** What somebody has to know who comes into the race now. */
+  get underway(): Underway {
+    return { broken: [...this.broken], bombs: this.bombs.list.map(({ id: _, ...b }) => b) };
   }
 
-  /** Brings a fresh race to where another computer already is. */
-  resume(id: number, { broken, bombs, fuel }: Underway): void {
+  /** Brings the race of whoever drives this racer to where the server already is. */
+  resume(id: number, { broken, bombs }: Underway): void {
     for (const i of broken) this.broken.add(i);
-    this.bombs.take(bombs);
-    this.racers[id].fuel = fuel;
+    this.bombs.take(bombs, id);
   }
 
   /** Who did what best in this race, so far. */
