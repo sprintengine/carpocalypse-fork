@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { portraitOf } from './faces';
 import type { Menu } from './menu';
 import type { Particles } from './render/fx';
 import type { VehicleModel } from './render/models';
@@ -92,7 +93,7 @@ export class Podium {
       if (!w) {
         if (!r || r.finishedAt === null) return;
         const name = document.createElement('span');
-        name.textContent = menu.nameOf(r.id);
+        name.append(...[portraitOf(menu.faceOf(r.id))].filter((f) => f !== null), menu.nameOf(r.id));
         this.names.append(name);
         const model = menu.build(r.vehicle.kind, r.colour, this.wears(r.id));
         this.group.add(model.root);

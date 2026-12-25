@@ -31,7 +31,7 @@ export interface Air {
   bloom: number;
   /** How many times brighter the light around a vehicle is in the garage. */
   garage: number;
-  /** On the ultra setting: how strong the shafts of sunlight are, and how much hot air bends the view. */
+  /** How strong the shafts of sunlight are, and how much hot air bends the view. */
   shafts: number;
   heat: number;
 }

@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { $, ArenaHud, arrow, icon, minutes, row, svg, write } from './arenahud';
+import { portraitOf } from './faces';
 import { livery } from './render/vehicles/livery';
 import { OUTBREAK, pointsOf, SICK, WORTH, type Infected } from './sim/infected';
 import type { Race, RaceEvent, Racer } from './sim/race';
@@ -68,7 +69,7 @@ export class InfectedHud extends ArenaHud {
   private leftAt = -Infinity;
   private shown = 0;
 
-  constructor(race: Race, mine: number, nameOf: (id: number) => string) {
+  constructor(race: Race, mine: number, nameOf: (id: number) => string, private readonly faceOf: (id: number) => string) {
     super(race, mine, nameOf, 'plague', [ICON.sick, ICON.prey]);
     this.game = race.infected!;
     this.points[0].e.style.setProperty('--team', SICK);
@@ -84,7 +85,7 @@ export class InfectedHud extends ArenaHud {
 
   /** How many seconds this player still has to stand at the start of a round. */
   get count(): number {
-    return Math.ceil(this.race.racers[this.mine].wait / PACE);
+    return Math.ceil(Math.max(0, this.game.leaves(this.race.racers[this.mine]) - this.race.time) / PACE);
   }
 
   /** What stands in the middle of the screen: a count, or nothing. */
@@ -115,7 +116,7 @@ export class InfectedHud extends ArenaHud {
     const me = race.racers[mine];
     const sick = game.sick(me);
     const left = Math.ceil(game.left / PACE);
-    write('#round', `Round ${game.round} of ${OUTBREAK.rounds}`);
+    write('#round', `Round ${game.round}/${OUTBREAK.rounds}`);
     write('#until', minutes(left));
     $('#until').classList.toggle('late', left <= 15 && game.ended === null);
     write('#healthy b', String(game.healthy));
@@ -168,7 +169,7 @@ export class InfectedHud extends ArenaHud {
   }
 
   get result(): string {
-    return this.race.racers[this.mine].place === 1 ? 'You win' : '';
+    return this.game.over && this.race.racers[this.mine].place === 1 ? 'You win' : '';
   }
 
   /** Fills the list on the screen after a match: everybody with their points, and where those come from. */
@@ -181,8 +182,9 @@ export class InfectedHud extends ArenaHud {
     ];
     for (const r of all) {
       const p = game.patients[r.id];
-      const dot = document.createElement('i');
-      dot.style.background = livery(r.colour).paint;
+      const dot = portraitOf(this.faceOf(r.id)) ?? document.createElement('i');
+      if (dot instanceof HTMLImageElement) dot.style.setProperty('--paint', livery(r.colour).paint);
+      else dot.style.background = livery(r.colour).paint;
       rows.push(row(r.id === mine ? 'me' : '', String(r.place), dot, this.nameOf(r.id), String(pointsOf(p)), String(p.caught), String(Math.floor(p.lasted / PACE)), String(p.stood)));
     }
     list.replaceChildren(...rows);

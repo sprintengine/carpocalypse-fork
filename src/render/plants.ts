@@ -7,8 +7,11 @@ import { shadeWith, SUN_DIR } from './rock';
 
 const SIZE = 256;
 
+/** All the plants share one picture. */
+let leaves: THREE.DataTexture | null = null;
 /** A sprig of leaves on the left half and a sprig of needles on the right half. The colour is only light and dark, and the plant adds the rest. */
 function sprigs(): THREE.DataTexture {
+  if (leaves) return leaves;
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [SIZE * 2, SIZE];
   const pen = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -62,7 +65,7 @@ function sprigs(): THREE.DataTexture {
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
   t.needsUpdate = true;
-  return t;
+  return (leaves = t);
 }
 
 /** Leaves, wood and cactus skin. Leaves sway, and glow when the sun is behind them. */

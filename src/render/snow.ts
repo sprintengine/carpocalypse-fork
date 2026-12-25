@@ -88,8 +88,8 @@ function groundMaterial(): THREE.MeshStandardMaterial {
 const TILE = 50;
 const COARSE = 5;
 
-/** Another look for the ground. `masks` can stand in for those of the track. `data` has `size` numbers for every corner of the land, and the shader reads them as `name`. */
-export interface TileLook { mat: THREE.Material; name: string; size: number; data: Float32Array; masks?: Float32Array }
+/** Another look for the ground. `masks` can stand in for those of the track. `data` has `size` numbers for every corner of the land, and the shader reads them as `name`. `own` are the pictures that nothing else uses. */
+export interface TileLook { mat: THREE.Material; name: string; size: number; data: Float32Array; masks?: Float32Array; own?: THREE.Texture[] }
 
 /**
  * The ground of a big map, in tiles. Every tile has a coarse version, and the tiles near the camera get a fine one while
@@ -99,6 +99,7 @@ export function buildTiles(track: Track, shade: Shade, reach: number, look?: Til
   const { nx, nz, cell, halfX, halfZ } = track.world;
   const mat = look?.mat ?? groundMaterial();
   const group = new THREE.Group();
+  group.userData.own = look?.own;
   const at = (ix: number, iz: number): number => track.heights[Math.min(nx, Math.max(0, ix)) * (nz + 1) + Math.min(nz, Math.max(0, iz))];
   const make = (cx: number, cz: number, step: number): THREE.Mesh => {
     const [w, h] = [Math.min(TILE, nx - cx) / step, Math.min(TILE, nz - cz) / step];
@@ -250,7 +251,7 @@ export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => T
     }
     if (line) {
       const n = Math.round(W * 2);
-      for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) k.box([(W * 2) / n, 0.8, 0.5], [((i + 0.5) / n) * W * 2 - W, 6.3 + j * 0.8, 0], (i + j) % 2 ? '#23242a' : '#ffffff', 'paint', [0, 0, 0], 0.02);
+      for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) k.box([(W * 2) / n, 0.8, 0.5], [((i + 0.5) / n) * W * 2 - W, 6.3 + j * 0.8, 0], (i + j) % 2 ? '#23242a' : '#c9c5bb', 'paint', [0, 0, 0], 0.02);
     } else k.box([W * 2 + 1.4, 1.7, 0.6], [0, 6.7, 0], colour, 'paint', [0, 0, 0], 0.12);
     k.box([W * 2 + 1.8, 0.3, 1], [0, line ? 7.75 : 7.7, 0], '#f6faff', 'matte', [0, 0, 0], 0.12);
     const mesh = k.build();

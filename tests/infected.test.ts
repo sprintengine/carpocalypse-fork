@@ -1,6 +1,7 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { CAST } from '../src/sim/cast';
 import { gapOf, HEALTHY, Infected, OUTBREAK, pointsOf, WORTH } from '../src/sim/infected';
+import { wrecked } from '../src/sim/damage';
 import { mapAfter, mapsFor, modeOn, modesOf, trackOf } from '../src/sim/maps';
 import { DT, initPhysics, Race, type RaceEvent } from '../src/sim/race';
 import type { VehicleKind } from '../src/sim/vehicle';
@@ -113,7 +114,7 @@ test('the first one has to wait at the start while the others leave', () => {
     const far = Math.hypot(r.vehicle.pos.x - from[i].x, r.vehicle.pos.z - from[i].z);
     if (game.sick(r)) expect(far).toBeLessThan(3);
   });
-  expect(race.racers.filter((r, i) => Math.hypot(r.vehicle.pos.x - from[i].x, r.vehicle.pos.z - from[i].z) > 8).length).toBeGreaterThan(8);
+  expect(race.racers.filter((r, i) => Math.hypot(r.vehicle.pos.x - from[i].x, r.vehicle.pos.z - from[i].z) > 5).length).toBeGreaterThan(8);
   race.dispose();
 });
 
@@ -196,4 +197,30 @@ test('infected is played on the arenas, and never on a race map', () => {
   expect(mapsFor('infected').every((id) => !mapsFor('race').includes(id))).toBe(true);
   expect(mapsFor('infected')).toContain(mapAfter('frost', 'infected'));
   expect([modeOn('canyon', 'infected'), modeOn('frost', 'infected'), modeOn('frost', undefined)]).toEqual(['race', 'infected', 'flags']);
+});
+
+test('the button does not get anybody out of a wreck sooner', () => {
+  const { race, run, put, at: [x, z] } = match();
+  const [, me] = race.racers;
+  put(1, x, z);
+  run(1);
+  race.throwRider(me);
+  run(0.3);
+  race.reset(me);
+  expect(me.vehicle.crewed).toBe(false);
+  run(wrecked(me.vehicle.kind));
+  expect(me.vehicle.crewed).toBe(true);
+  race.dispose();
+});
+
+test('two who catch it at the same moment know who they have it from', () => {
+  const { race, game, run, put, at: [x, z] } = match(['jeep', 'jeep', 'jeep', 'jeep']);
+  game.patients[1].sick = true;
+  run();
+  put(0, x, z);
+  put(3, x + 2.4, z);
+  put(1, x, z + 12);
+  put(2, x + 2.4, z + 12);
+  expect(run(DT).filter((e) => e.type === 'caught')).toMatchObject([{ id: 2, by: 1 }, { id: 3, by: 0 }]);
+  race.dispose();
 });

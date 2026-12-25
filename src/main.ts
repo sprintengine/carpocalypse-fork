@@ -6,6 +6,7 @@ import { Sound } from './audio';
 import { earned, Garage } from './garage';
 import type { ArenaHud } from './arenahud';
 import { FlagHud } from './flaghud';
+import { portraitOf } from './faces';
 import { InfectedHud } from './infectedhud';
 import { Input } from './input';
 import { Menu, type Lobby } from './menu';
@@ -20,22 +21,27 @@ import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
 import type { PuffLook } from './render/fx';
 import { detail, lacquer } from './render/kit';
-import { autoFor, chosen, Judge, keepPixels, keptPixels, LEVELS, levelFor, LOOKS, ratioFor, SOFTEST, suggest } from './render/level';
+import { autoFor, Budget, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
+import { JETS } from './render/vehicles/bike';
 import { Probes } from './render/probes';
-import { HAZE, SUN_DIR } from './render/rock';
+import { HAZE } from './render/rock';
 import { buildStage, type Stage } from './render/stage';
+import { Sun } from './render/sun';
 import { quality } from './render/surface';
 import { Podium } from './podium';
+import { Rate } from './rate';
 import { Nameplate } from './nameplate';
 import { Settings } from './settings';
 import { characterOf, isBite, type Bite } from './sim/cast';
+import { FLIP, moveOf, type Move } from './sim/moves';
 import { gearOf, type Gear, type Outfit } from './sim/gear';
+import { keepAnyway } from './storage';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, mapAfter, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
 import type { Award, Feat, Way } from './sim/style';
-import { WATER_Y, type Route } from './sim/track';
+import { WATER_Y, type Route, type Track } from './sim/track';
 import { TEAMS } from './sim/arena';
 import { ALL } from './sim/damage';
 import { RULES, teamOf } from './sim/flags';
@@ -44,9 +50,13 @@ import { clamp } from './sim/noise';
 import { add, rotate, v3, type V3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
 
+// Some browsers refuse to keep anything, and the game has to run there as well.
+keepAnyway();
 const plate = new Nameplate();
 /** The names that the people on this grid gave themselves. */
 let called: string[] = [];
+/** The pictures of the people on this grid. */
+let faces: string[] = [];
 /** Who has taken over a bot in this race. */
 let late: number[] = [];
 /** What the people on this grid wear. The bots have their own. */
@@ -56,39 +66,39 @@ const spare = (id: number): string => characterOf(id).name;
 /** Bots share the other names with people who have not given one. Only you are called You then. */
 const nameOf = (id: number): string =>
   (id === mine ? plate.name || 'You' : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || spare(id);
+const faceOf = (id: number): string => (id === mine ? plate.face : (current === 'menu' ? menu.lobby?.faces : faces)?.[id] ?? '');
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const input = new Input($('#pad'));
 const phone = input.touch;
 if (phone) document.body.classList.add('touch');
 /** How good the picture is on this device. */
 const level = levelFor();
-const gfx = LOOKS[level];
+const gfx = lookFor(level);
+const lean = !gfx.land;
+const filmed = needsFilm(gfx);
 
-const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#view'), antialias: !gfx.rich && level !== 'low', powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#view'), antialias: !filmed && gfx.smooth > 0, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.08;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(HAZE, 160, 1250);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 2600);
-const sun = new THREE.DirectionalLight('#ffd9a0', 4.3);
-sun.castShadow = true;
-sun.shadow.mapSize.setScalar(gfx.shadow);
-const { span } = gfx;
-Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 10, far: 330 });
-sun.shadow.bias = -0.0006;
-sun.shadow.normalBias = 0.06;
+const sun = new Sun(renderer, scene, gfx);
 const ambient = new THREE.HemisphereLight();
-scene.add(sun, sun.target, ambient);
+scene.add(ambient);
 
-if (gfx.rich) lacquer();
+if (gfx.paint) lacquer();
 /** What a camera adds to the picture, such as glow. It costs too much for a phone, so phones do not even load it. */
-const film = gfx.rich ? await import('./render/film').then(({ Film }) => new Film(renderer, gfx.grand)) : null;
-const maxRatio = Math.min(devicePixelRatio, gfx.ratio);
-let ratio = ratioFor(keptPixels(level) ?? gfx.pixels, innerWidth, innerHeight, maxRatio);
-/** The sharpest picture that this machine has not failed to keep up with. */
-let best = maxRatio;
+const film = filmed ? await import('./render/film').then(({ Film }) => new Film(renderer, gfx, sun)) : null;
+/** How many pixels this machine can draw in time, as far as anybody knows. Somebody who asked for a number of pixels gets those. */
+const budgetNow = (): Budget => new Budget(gfx.scale ? Infinity : keptPixels(level) ?? SHARP[level].pixels);
+let budget = budgetNow();
+/** How soft it may get. Somebody who asked for few pixels gets even fewer when the machine is slow. */
+const softest = (): number => (gfx.scale ? Math.min(SOFTEST, mostFor(level, gfx, devicePixelRatio) * 0.6) : SOFTEST);
+const fitting = (): number => ratioFor(budget.pixels, innerWidth, innerHeight, mostFor(level, gfx, devicePixelRatio), softest());
+let ratio = fitting();
+/** The sharpest picture that this machine has not failed to keep up with in this window. */
+let best = mostFor(level, gfx, devicePixelRatio);
 let raised = false;
 /** Whether this machine is fast enough for the mirror image in a river. It gets a second chance, and no more. */
 let mirrors = true;
@@ -104,7 +114,20 @@ function resize(): void {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize);
+const pixels = (): number => innerWidth * innerHeight * ratio ** 2;
+/** The size of the window that `best` is about, and how sharp the screen allowed it to be. */
+let area = innerWidth * innerHeight;
+let allowed = best;
+/** Another size of the window needs another sharpness, or a window that grows would draw far more pixels than the machine can. */
+function refit(): void {
+  const most = mostFor(level, gfx, devicePixelRatio);
+  const now = innerWidth * innerHeight;
+  // A phone that is turned round or hides its address bar still has about the same window.
+  if (most !== allowed || Math.abs(now / area - 1) > 0.25) [best, allowed, area, raised] = [most, most, now, false];
+  ratio = Math.min(best, fitting());
+  resize();
+}
+addEventListener('resize', refit);
 resize();
 
 const sound = new Sound();
@@ -120,8 +143,8 @@ $('#mute').addEventListener('click', () => {
 // Phones stop the sound during a call, so later ones bring it back.
 for (const type of ['click', 'keydown', 'pointerup']) addEventListener(type, () => sound.start());
 
-Object.assign(quality, { size: gfx.size, sharp: gfx.sharp, fine: gfx.fine, film: gfx.grand });
-detail(LEVELS.indexOf(level) as 0 | 1 | 2 | 3);
+Object.assign(quality, TEXTURES[gfx.textures], { film: filmed });
+detail(gfx.cars as 0 | 1 | 2 | 3);
 
 await initPhysics();
 /** What the camera looks at, which is also where the light and the shadows are at their best. */
@@ -151,18 +174,16 @@ if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([n
 blank.dispose();
 reflect(stage);
 function setStage(id: MapId): Stage {
-  const s = buildStage(id, gfx.lean, gfx.grand);
+  const s = buildStage(id, lean, gfx.land === 2);
   // While the pictures for the mirror images are taken, the land itself is lit by the sky alone.
   const env = new THREE.Scene();
   env.add(s.sky);
-  skylight?.dispose();
-  skylight = pmrem.fromScene(env, 0.02, 1, 3000);
-  scene.environment = skylight.texture;
+  lightUp(env);
   const { air } = s;
   scene.environmentIntensity = air.shine;
   Object.assign(scene.fog as THREE.Fog, { color: new THREE.Color(air.haze), near: air.fog[0], far: air.fog[1] });
-  sun.color.set(air.sun[0]);
-  sun.intensity = air.sun[1];
+  sun.light.color.set(air.sun[0]);
+  sun.light.intensity = air.sun[1];
   ambient.color.set(air.above);
   ambient.groundColor.set(air.below);
   ambient.intensity = air.ambient;
@@ -170,9 +191,31 @@ function setStage(id: MapId): Stage {
   scene.add(s.group);
   return s;
 }
+/** Takes the picture of the sky that lights the land. */
+function lightUp(sky: THREE.Scene): void {
+  skylight?.dispose();
+  skylight = pmrem.fromScene(sky, 0.02, 1, 3000);
+  scene.environment = skylight.texture;
+}
+// A phone may take the graphics card away from a page in the background. Everything that was drawn only once is gone then.
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  const env = new THREE.Scene();
+  env.add(stage.sky);
+  // The sky follows the camera, but its picture is taken from the middle of the world.
+  stage.sky.position.set(0, 0, 0);
+  lightUp(env);
+  stage.group.add(stage.sky);
+  probes.dispose();
+  mirror?.dispose();
+  reflect(stage);
+  chores = true;
+  // A picture that stands still has to be drawn again, and so do the roads on the small map.
+  drawn = false;
+  roadsOf = null;
+});
 /** Gets ready what shiny things on a new map mirror. */
 function reflect(s: Stage): void {
-  probes = new Probes(renderer, scene, s.track, gfx.probes, gfx.steps, (at, take) => {
+  probes = new Probes(renderer, scene, s.track, PROBES[gfx.shine].count, PROBES[gfx.shine].steps, (at, take) => {
     // Only the land and the light belong in the picture.
     const away = [...s.small, ...scene.children.filter((o) => o !== s.group && !(o as THREE.Light).isLight)].filter((o) => o.visible);
     const [eye, env] = [focus.clone(), scene.environment];
@@ -182,14 +225,14 @@ function reflect(s: Stage): void {
     ambient.intensity = s.air.ambient;
     scene.environmentIntensity = s.air.shine;
     focus.copy(at);
-    light();
+    sun.at(focus, true);
     take();
     focus.copy(eye);
     scene.environment = env;
     for (const o of away) o.visible = true;
   });
   scene.environment = probes.texture;
-  mirror = gfx.rich && s.water ? new Mirror(s.track, [...s.small, s.water.mesh]) : null;
+  mirror = gfx.river && s.water ? new Mirror(s.track, [...s.small, s.water.mesh]) : null;
   if (mirror) {
     mirror.on = mirrors;
     s.water!.reflect(mirror);
@@ -247,6 +290,7 @@ const garage = new Garage();
 const menu = new Menu(stage.track, camera, renderer.domElement, isKind(kept) ? kept : 'jeep', garage);
 garage.onWear = (gear) => link?.wear(gear);
 menu.nameOf = nameOf;
+menu.faceOf = faceOf;
 scene.add(menu.group);
 menu.onKind = (kind) => {
   localStorage.setItem('kind', kind);
@@ -256,7 +300,12 @@ plate.onName = (name) => {
   link?.call(name);
   menu.rename();
 };
-menu.onMap = (id, what) => {
+plate.onFace = (face) => {
+  link?.show(face);
+  menu.rename();
+};
+menu.onMap = (id, wish) => {
+  const what = modeOn(id, wish);
   localStorage.setItem('map', id);
   localStorage.setItem('mode', what);
   // Building a map keeps the page busy for a while, so first show that something is happening.
@@ -333,28 +382,30 @@ function home(): void {
   mine = 0;
   say('');
   menu.setLobby(null);
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(history.state, '', location.pathname);
   if (settings?.late) location.reload();
-  if (!director) {
-    clear();
-    // A phone gets fewer vehicles, which saves its battery.
-    race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20, undefined, playing);
-    // It has been going for a while already.
-    race.time = -0.1;
-    while (race.time < 4) race.step();
-    race.events = [];
-    actors = new Actors(race, gfx.lean);
-    scene.add(actors.group);
-    beware(false);
-    director = new Director(race, actors);
-  }
+  if (!director) extras();
   menu.show('home');
   mode('menu');
+}
+/** Starts a new race between bots behind the landing page. */
+function extras(): void {
+  clear();
+  // A phone gets fewer vehicles, which saves its battery.
+  race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20, undefined, playing);
+  // It has been going for a while already.
+  race.time = -0.1;
+  while (race.time < 4) race.step();
+  race.events = [];
+  actors = new Actors(race, lean);
+  scene.add(actors.group);
+  beware(false);
+  director = new Director(race, actors);
 }
 /** Gets the calamity of this race ready. */
 function beware(heard: boolean): void {
   if (!race!.calamity) return;
-  calamity = new CalamityModel(race!, stage, gfx.lean, heard ? sound : null);
+  calamity = new CalamityModel(race!, stage, lean, heard ? sound : null);
   scene.add(calamity.group);
 }
 /** Takes the race off the track. */
@@ -396,14 +447,24 @@ function clear(): void {
  * A page that was open while the game got a new version may not know the map that the others play on. It loads itself
  * again and goes back to the same room. It does that only once for each version, so that it can never go round in circles.
  */
-function outdated(code: string, build: string): boolean {
-  if (!build || build === BUILD || current === 'race' || sessionStorage.getItem('build') === build) return false;
+function outdated(code: string, build: string, anyway = false): boolean {
+  if (!build || build === BUILD || (current === 'race' && !anyway) || history.state === build || sessionStorage.getItem('build') === build) return false;
+  // A browser that keeps nothing still knows this one after it has loaded the page again.
   sessionStorage.setItem('build', build);
   say('Getting the new version…');
-  history.replaceState(null, '', `?game=${code}`);
+  history.replaceState(build, '', `?game=${code}`);
   location.reload();
   return true;
 }
+/** How much boost was left in this race before the page loaded itself again. The server does not know. */
+function keptFuel(seed: number): number | undefined {
+  const [of, left] = JSON.parse(sessionStorage.getItem('fuel') ?? '[]') as number[];
+  sessionStorage.removeItem('fuel');
+  return of === seed ? left : undefined;
+}
+addEventListener('pagehide', () => {
+  if (link?.following && race) sessionStorage.setItem('fuel', JSON.stringify([raceSeed, race.racers[mine].fuel]));
+});
 const MISSED = 'They are racing. You are in the next one';
 /** What there is to say about the room that somebody is in, when nothing else has happened. */
 function about(l: Lobby): string {
@@ -418,7 +479,7 @@ function meet(code?: string): void {
   // The server may have to wake up first.
   say('Getting your game…');
   link?.leave();
-  link = new Link(menu.kind, stage.id, undefined, plate.name, garage.kept.worn, bite, playing);
+  link = new Link(menu.kind, stage.id, undefined, plate.name, garage.kept.worn, bite, plate.face, playing);
   lost = false;
   link.onLost = () => {
     lost = true;
@@ -428,7 +489,7 @@ function meet(code?: string): void {
     if (outdated(l.code, l.build)) return;
     lost = false;
     say(current === 'menu' ? about(l) : '');
-    history.replaceState(null, '', `?game=${l.code}`);
+    history.replaceState(history.state, '', `?game=${l.code}`);
     // After a race the time runs by itself, and people stay where they are.
     const picking = l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
     // The next race may be on another map than the one that is on.
@@ -445,34 +506,45 @@ function meet(code?: string): void {
     // Somebody has pressed Start, so everybody picks a vehicle now.
     menu.show('garage');
   };
-  link.onStart = (seed, kinds, you, map, names, gears, bots, others, what) => {
+  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what) => {
+    const other = !race || director || raceSeed !== seed;
+    // Somebody may have got to the finish so late that they have not seen the results yet.
+    if (other && race && current === 'race' && race.racers[mine].finishedAt !== null) pay();
+    // While they drove on alone the server may have got a new version, and this page could not follow its races.
+    if (menu.lobby && outdated(menu.lobby.code, menu.lobby.build, true)) return;
     // After a lost connection the same race is still on the screen.
-    if (!race || director || raceSeed !== seed) {
-      // Somebody may have got to the finish so late that they have not seen the results yet.
-      if (race && current === 'race' && race.racers[mine].finishedAt !== null) pay();
+    if (other) {
       useMap(map, what);
       late = others;
-      startRace(menu.kind, { seed, kinds, you, gears, names, bots });
+      startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures });
+      race!.racers[you].fuel = keptFuel(seed) ?? fuel;
     } else {
       // Somebody may have jumped in meanwhile.
-      [called, late] = [names, others];
+      [called, late, faces] = [names, others, pictures];
       mark();
     }
     link!.follow(race!, you);
   };
-  link.onLate = (id, name) => {
+  link.onFences = (broken) => {
+    // Behind the podium the next map may be up already.
+    if (race?.track !== stage.track) return;
+    for (const i of broken) stage.scenery.hide(i);
+  };
+  link.onLate = (id, name, face) => {
     if (!race || director) return;
     called[id] = name;
+    faces[id] = face;
     if (!late.includes(id) && id >= race.people) late.push(id);
     mark();
   };
   link.onOpen = (list, online) => menu.setOpen(list, online);
   link.onSorry = (why) => say(why === 'gone' ? 'That match has ended' : why === 'full' ? 'That match is full' : 'Somebody in your party is still racing');
   link.onAwards = (awards) => (given = awards);
+  link.onRage = (id, at) => race?.racers[id] && handle({ type: 'rage', id, at });
   link.onNo = (why) => {
     link = null;
     menu.setLobby(null);
-    history.replaceState(null, '', location.pathname);
+    history.replaceState(history.state, '', location.pathname);
     if (current !== 'race') home();
     say(why === 'gone' ? 'That party has ended' : why === 'full' ? 'That party is full' : why === 'moved' ? 'The game is open in another tab' : 'The game server is not answering');
   };
@@ -487,6 +559,9 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('online', () => link?.wake());
 $('#play').addEventListener('click', () => {
   sound.start();
+  // They did not want to wait for the lobby any longer.
+  link?.leave();
+  link = null;
   say('');
   menu.show('garage');
 });
@@ -502,6 +577,21 @@ $('#back').addEventListener('click', () => {
   if (current === 'menu' && menu.fitting) menu.fit(false);
   else if (current === 'menu' && menu.screen === 'garage' && link) menu.show('room');
   else home();
+});
+$('#quit').addEventListener('click', () => {
+  if (current !== 'race') return;
+  $('#close').click();
+  // Whoever has finished already gets the points, as if the results had come up.
+  if (race && race.racers[mine].finishedAt !== null) pay();
+  clear();
+  menu.settle((at) => stage.arrive(at));
+  // The server may have gone in the meantime.
+  if (!link) menu.tame(bite);
+  // A bot drives on for them, and the others go on racing.
+  link?.back();
+  mine = menu.lobby?.you ?? 0;
+  mode('menu');
+  menu.show(link ? 'room' : 'garage');
 });
 $('#meet').addEventListener('click', () => {
   sound.start();
@@ -550,7 +640,7 @@ const look = new THREE.Vector3();
 /** Where it looks in this frame, which is the other way while the player looks behind. */
 const gaze = new THREE.Vector3();
 /** How steeply the road goes down, on a map that goes down a mountain. The camera leans over with it. */
-let lean = 0;
+let tip = 0;
 /** How much of its usual way back the camera has, when a roof or a root is in the way. */
 let near = 1;
 
@@ -562,9 +652,10 @@ function sideways(): void {
 // Tapping the message turns the page on a phone that has its rotation locked.
 $('#turn').addEventListener('click', sideways);
 
-function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite }): void {
+function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite; faces: string[] }): void {
   sound.start();
   called = friends?.names ?? [];
+  faces = friends?.faces ?? [];
   worn = friends?.gears ?? [garage.kept.worn];
   stunts = won = 0;
   raced = { map: stage.id, mode: playing };
@@ -576,14 +667,14 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
   mine = friends?.you ?? 0;
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing);
-  actors = new Actors(race, gfx.lean, wears);
+  actors = new Actors(race, lean, wears);
   scene.add(actors.group);
   beware(true);
   if (race.flags) {
     banners = new FlagModels(race, actors, mine);
     scene.add(banners.group);
-    board = teams = new FlagHud(race, mine, nameOf);
-  } else if (race.infected) board = plague = new InfectedHud(race, mine, nameOf);
+    board = teams = new FlagHud(race, mine, nameOf, faceOf);
+  } else if (race.infected) board = plague = new InfectedHud(race, mine, nameOf, faceOf);
   if (!friends) late = [];
   mark();
   menu.group.visible = false;
@@ -596,6 +687,8 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   camPos.copy(focus).add(new THREE.Vector3(0, 9, 0));
   stage.arrive(focus);
   look.copy(focus);
+  for (const e of document.querySelectorAll(':is(#move, .trick) path')) e.setAttribute('d', SIGN[moveOf(race.racers[mine])]);
+  prey = null;
   say('');
   mode('race');
 }
@@ -608,7 +701,7 @@ function mark(): void {
   }
   discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
     // The room may have other people in it by now than the grid.
-    id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || spare(r.id) : null,
+    id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || spare(r.id) : null, face: link && portraitOf(faces[r.id])?.src || null,
     colour: race!.flags ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: !!race!.flags && teamOf(r.id) !== teamOf(mine),
   })));
   scene.add(discs.group);
@@ -833,6 +926,15 @@ function handle(e: RaceEvent): void {
     if (me) $('#bomb').classList.add('known');
   } else if (e.type === 'blast') {
     bang(e.at, heard(e));
+  } else if (e.type === 'move') {
+    moved(e, me);
+  } else if (e.type === 'struck') {
+    sound.struck(e.move, heard(e));
+    if (e.move === 'flip') {
+      fx.burst(e.at, 14, 6, 5, { kind: 'glow', colour: '#ffcf5a', size: 0.17, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
+      fx.burst(e.at, 12, 5, 3, { colour: '#c9a27c', size: 1.5, life: 1, alpha: 0.55, grow: 2 });
+    } else if (e.move === 'fire') fx.burst(e.at, 14, 3, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.6, life: 0.45, alpha: 1, grow: -0.6 });
+    if (me || (!director && e.by === mine)) shake = Math.max(shake, e.move === 'fire' ? 0.25 : me ? 0.7 : 0.4);
   } else if (e.type === 'broke') {
     // The lava makes a noise of its own.
     if (!race!.racers[e.id].burn) bang(e.at, heard(e));
@@ -842,6 +944,10 @@ function handle(e: RaceEvent): void {
   } else if (e.type === 'vent') {
     sound.boost(heard(e) * 0.6);
     if (me) shake = Math.max(shake, 0.4);
+  } else if (e.type === 'rage') {
+    actors?.rage.show(e.id);
+    // Whoever it is about hears of it, because the bot may be behind them.
+    if (!director && e.at === mine) shout(`${race!.racers[e.id].mind?.name ?? 'Somebody'} wants revenge!`, true);
   } else if (e.type === 'thrown') {
     sound.yell(heard(e));
     fallen.add(e.id);
@@ -858,13 +964,106 @@ function handle(e: RaceEvent): void {
   }
 }
 
-const PRAISE: Record<Way, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', exit: 'Clean exit', landing: 'Clean landing' };
+/** Somebody uses their special move. */
+function moved(e: Extract<RaceEvent, { type: 'move' }>, me: boolean): void {
+  const { fx } = stage;
+  const v = race!.racers[e.id].vehicle;
+  sound.move(e.move, heard(e));
+  if (e.move === 'missile') {
+    // Smoke comes out of the back of the tube.
+    const tail = add(e.at, rotate(v.rot, v3(0, 1.7, -1.1)));
+    const out = v3(-v.fwd.x * 7, 0.8, -v.fwd.z * 7);
+    for (let i = 0; i < (lean ? 5 : 12); i++) fx.emit(tail, out, { colour: '#cfc8c0', size: 0.9, life: 0.9, alpha: 0.6, grow: 2.4, spread: 1.6 });
+    fx.burst(add(e.at, rotate(v.rot, v3(0, 1.6, 0.9))), 8, 3, 2, { kind: 'glow', colour: '#ffb23a', size: 0.7, life: 0.22, alpha: 1, grow: -0.5 });
+  } else if (e.move === 'flip') {
+    const nose = add(e.at, rotate(v.rot, v3(0, -0.7, v.spec.half.z + FLIP.far / 3)));
+    fx.burst(nose, lean ? 8 : 18, 6, 4, { colour: '#c9a27c', size: 1.3, life: 0.8, alpha: 0.5, grow: 2.2 });
+  } else if (e.move === 'hop') {
+    fx.burst(add(e.at, v3(0, -0.6, 0)), lean ? 8 : 16, 6, 1.2, { colour: '#d8cfc6', size: 1, life: 0.8, alpha: 0.5, grow: 2.4 });
+  }
+  if (!me) return;
+  shake = Math.max(shake, e.move === 'flip' ? 0.35 : 0.22);
+  // Once they have used it, they know the button.
+  $('#move').classList.add('known');
+}
+
+/** The smoke behind missiles that are near enough to be seen. */
+function smoke(dt: number): void {
+  const { fx } = stage;
+  for (const m of race!.moves.missiles) {
+    if (camera.position.distanceToSquared(m.pos as THREE.Vector3) > 140 ** 2) continue;
+    // It flies a metre or more in a frame, so the smoke is spread along the way.
+    const n = Math.ceil(dt * (lean ? 60 : 130));
+    for (let i = 0; i < n; i++) {
+      const back = dt * (i / n) + 0.7 / Math.hypot(m.vel.x, m.vel.z);
+      const at = v3(m.pos.x - m.vel.x * back, m.pos.y - m.vel.y * back, m.pos.z - m.vel.z * back);
+      fx.emit(at, v3(0, 0.5, 0), { colour: i % 3 ? '#d6cfc8' : '#8d857e', size: 0.55, life: 0.9, alpha: 0.5, grow: 2.2, spread: 0.5 });
+      if (i % 2) fx.emit(at, v3(m.vel.x * 0.5, 0, m.vel.z * 0.5), { kind: 'glow', colour: '#ff9a2e', size: 0.5, life: 0.14, alpha: 1, grow: -0.6, spread: 0.4 });
+    }
+  }
+}
+
+/** What the special move of each vehicle looks like on its button. */
+const SIGN: Record<Move, string> = {
+  missile: 'M36 12c-7 0-12 3-16 9l-6 1-3 4 6 1 4 4 1 6 4-3 1-6c6-4 9-9 9-16zM16 32l-4 4',
+  hop: 'M24 10l10 12h-6v7h-8v-7h-6zM19 33v4M24 33v5M29 33v4',
+  fire: 'M25 9c2 6 9 10 9 18a10 10 0 0 1-20 0c0-4 2-7 4-9 1 3 2 4 4 4 1-4 0-8 3-13z',
+  flip: 'M12 36h24v-4H12zM18 28V19h-6l12-10 12 10h-6v9z',
+};
+const HIT: Record<Move, string> = { missile: 'Direct hit', flip: 'Up you go', fire: 'Hot wheels', hop: '' };
+/** Whom a missile of this player would go after. It looks for them only a few times a second. */
+let prey: number | null = null;
+let preyIn = 0;
+let warnIn = 0;
+/** The button of the special move, the bracket around whoever a missile would hit, and the warning about one. Call it after the camera has moved. */
+function trick(dt: number): void {
+  const { moves, racers } = race!;
+  const me = racers[mine];
+  const ready = moves.ready(me);
+  document.body.style.setProperty('--charge', me.charge.toFixed(2));
+  document.body.classList.toggle('primed', ready);
+  if ((preyIn -= dt) <= 0) {
+    preyIn = 0.1;
+    prey = ready && moveOf(me) === 'missile' && !input.behind ? moves.target(me)?.id ?? null : null;
+  }
+  const aim = $('#aim');
+  let seen = prey !== null && ready;
+  if (seen) {
+    tmp.copy(actors!.list[prey!].model.root.position);
+    const far = tmp.distanceTo(camera.position);
+    camera.updateMatrixWorld();
+    tmp.y += 0.4;
+    tmp.project(camera);
+    seen = tmp.z < 1;
+    // As large as the vehicle looks, within reason.
+    const size = clamp((innerHeight * 2.1) / far, 40, 170) / 60;
+    if (seen) aim.style.transform = `translate(${((tmp.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((0.5 - tmp.y * 0.5) * innerHeight).toFixed(1)}px) scale(${size.toFixed(2)})`;
+  }
+  aim.classList.toggle('on', seen);
+  let chaser = Infinity;
+  for (const m of moves.missiles) if (m.at === mine) chaser = Math.min(chaser, camera.position.distanceTo(m.pos as THREE.Vector3));
+  document.body.classList.toggle('hunted', chaser < Infinity);
+  if (chaser === Infinity) warnIn = 0;
+  else if ((warnIn -= dt) <= 0) {
+    // The nearer it is, the faster it beeps.
+    warnIn = clamp(chaser / 130, 0.09, 0.4);
+    sound.beep(0.4);
+  }
+}
+
+let warnedTill = 0;
+const PRAISE: Record<Exclude<Way, 'move'>, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', exit: 'Clean exit', landing: 'Clean landing' };
 /** Says what the boost was for. */
-function wow(way: Way): void {
+const wow = (way: Way): void => shout(way === 'move' ? HIT[moveOf(race!.racers[mine])] : PRAISE[way]);
+/** Puts a word on the screen for a moment. A warning is red and stays for longer, and no praise takes its place. */
+function shout(words: string, warning = false): void {
   const e = $('#wow');
-  e.textContent = PRAISE[way];
+  if (!warning && performance.now() < warnedTill) return;
+  if (warning) warnedTill = performance.now() + 1800;
+  e.textContent = words;
+  e.classList.toggle('warning', warning);
   e.getAnimations().forEach((a) => a.cancel());
-  e.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.12, offset: 0.12 }, { opacity: 1, scale: 1, offset: 0.7 }, { opacity: 0, scale: 1 }], { duration: 1000, easing: 'ease-out' });
+  e.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.12, offset: 0.12 }, { opacity: 1, scale: 1, offset: 0.7 }, { opacity: 0, scale: 1 }], { duration: warning ? 2200 : 1000, easing: 'ease-out' });
 }
 
 /** What trails behind whoever is infected. */
@@ -873,6 +1072,7 @@ const TOXIC: PuffLook = { colour: '#5cff3a', size: 0.7, life: 1.1, alpha: 0.3, g
 function trail(dt: number): void {
   if (!race) return;
   const { fx, shade, track } = stage;
+  smoke(dt);
   for (const r of race.racers) {
     const v = r.vehicle;
     const pos = v.pos;
@@ -888,6 +1088,24 @@ function trail(dt: number): void {
         fx.emit(tail, out, { kind: 'glow', colour: i % 2 ? '#2a7dff' : '#59d4ff', size: 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
         fx.emit(tail, out, { kind: 'glow', colour: '#f2fdff', size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
       }
+    }
+    if (v.jet && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
+      // Two flames point down from the jets.
+      const lv = v.body.linvel();
+      const down = v3(lv.x * PACE, lv.y * PACE - 9, lv.z * PACE);
+      for (let i = Math.ceil(dt * (lean ? 110 : 220)); i > 0; i--) {
+        const from = add(pos, rotate(v.rot, v3(i % 2 ? JETS.x : -JETS.x, JETS.y - Math.random() * 0.3, JETS.z)));
+        fx.emit(from, down, { kind: 'glow', colour: i % 4 < 2 ? '#ff7a1c' : '#ffc04a', size: 0.5, life: 0.2, alpha: 1, spread: 0.5, grow: -0.6 });
+        fx.emit(from, down, { kind: 'glow', colour: '#fff6d8', size: 0.26, life: 0.12, alpha: 1, spread: 0.2, grow: -0.5 });
+      }
+    }
+    if (v.scorched && Math.random() < dt * (lean ? 30 : 70) && camera.position.distanceToSquared(pos as THREE.Vector3) < 80 ** 2) {
+      // The tyres burn.
+      const { local } = v.wheels[Math.floor(Math.random() * 4)];
+      const at = add(pos, rotate(v.rot, v3(local.x, local.y, local.z)));
+      const lv = v.body.linvel();
+      fx.emit(at, v3(lv.x * 0.7, 1.8, lv.z * 0.7), { kind: 'glow', colour: Math.random() < 0.6 ? '#ff7a1c' : '#ffc04a', size: 0.6, life: 0.3, alpha: 1, spread: 0.6, grow: -0.6 });
+      if (Math.random() < 0.3) fx.emit(at, v3(lv.x * 0.3, 1.6, lv.z * 0.3), { colour: '#2b2726', size: 0.7, life: 0.9, alpha: 0.4, grow: 2 });
     }
     const life = race.flags?.lives[r.id];
     if (life && !life.out && life.health <= RULES.smoke && Math.random() < dt * (phone ? 8 : 16) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
@@ -964,16 +1182,19 @@ function drawMap(): void {
   pen.clearRect(0, 0, 300, 220);
   if (track.net) return track.world.halfZ > track.world.halfX * 2.5 ? drawWay() : drawWhole();
   pen.lineJoin = pen.lineCap = 'round';
-  for (const [w, c] of [[12, 'rgba(60,20,5,.55)'], [7, '#fff']] as const) {
-    for (const r of [track.main, ...track.branches]) {
-      pen.beginPath();
-      r.samples.forEach((p, i) => (i ? pen.lineTo(mapX(p.x), mapY(p.z)) : pen.moveTo(mapX(p.x), mapY(p.z))));
-      if (r.closed) pen.closePath();
-      pen.lineWidth = r.closed ? w : w - 3;
-      pen.strokeStyle = c;
-      pen.stroke();
+  drawRoads(track, (pen) => {
+    pen.lineJoin = pen.lineCap = 'round';
+    for (const [w, c] of [[12, 'rgba(60,20,5,.55)'], [7, '#fff']] as const) {
+      for (const r of [track.main, ...track.branches]) {
+        pen.beginPath();
+        r.samples.forEach((p, i) => (i ? pen.lineTo(mapX(p.x), mapY(p.z)) : pen.moveTo(mapX(p.x), mapY(p.z))));
+        if (r.closed) pen.closePath();
+        pen.lineWidth = r.closed ? w : w - 3;
+        pen.strokeStyle = c;
+        pen.stroke();
+      }
     }
-  }
+  });
   for (const r of [...race!.racers].reverse()) {
     const p = r.vehicle.pos;
     pen.beginPath();
@@ -986,6 +1207,21 @@ function drawMap(): void {
   }
 }
 
+/** The roads never change, so they are drawn once for each map, and the racers go on top. */
+const roads = document.createElement('canvas');
+[roads.width, roads.height] = [map.width, map.height];
+let roadsOf: Track | null = null;
+roads.addEventListener('contextrestored', () => (roadsOf = null));
+function drawRoads(track: Track, draw: (pen: CanvasRenderingContext2D) => void): void {
+  if (roadsOf !== track) {
+    roadsOf = track;
+    const p = roads.getContext('2d')!;
+    p.clearRect(0, 0, roads.width, roads.height);
+    draw(p);
+  }
+  pen.drawImage(roads, 0, 0);
+}
+
 const POSTS = { none: '#fff', red: '#ff3b30', black: '#23242a', park: '#ff8a1f', cut: '#ffd21f' };
 /** All the roads of a map that is made of ways, with the lower ones first, so that a bridge covers the road below it. */
 function drawWhole(): void {
@@ -994,18 +1230,20 @@ function drawWhole(): void {
   const k = Math.min(142 / halfX, 102 / halfZ);
   const x = (p: { x: number }): number => 150 + p.x * k;
   const y = (p: { z: number }): number => 110 + p.z * k;
-  const high = (r: Route): number => (r.samples.some((p) => p.deck) ? 1 : 0);
-  const order = track.routes.map((r, i) => ({ r, way: track.net!.ways[i] })).sort((a, b) => high(a.r) - high(b.r));
-  pen.lineJoin = pen.lineCap = 'round';
-  for (const { r, way } of order) {
-    for (const [w, own] of [[7, false], [4, true]] as const) {
-      pen.beginPath();
-      r.samples.forEach((p, i) => (i ? pen.lineTo(x(p), y(p)) : pen.moveTo(x(p), y(p))));
-      pen.lineWidth = way.mark === 'cut' ? w - 1.5 : w;
-      pen.strokeStyle = own ? way.colour ?? POSTS[way.mark] : 'rgba(25,8,6,.7)';
-      pen.stroke();
+  drawRoads(track, (pen) => {
+    const high = (r: Route): number => (r.samples.some((p) => p.deck) ? 1 : 0);
+    const order = track.routes.map((r, i) => ({ r, way: track.net!.ways[i] })).sort((a, b) => high(a.r) - high(b.r));
+    pen.lineJoin = pen.lineCap = 'round';
+    for (const { r, way } of order) {
+      for (const [w, own] of [[7, false], [4, true]] as const) {
+        pen.beginPath();
+        r.samples.forEach((p, i) => (i ? pen.lineTo(x(p), y(p)) : pen.moveTo(x(p), y(p))));
+        pen.lineWidth = way.mark === 'cut' ? w - 1.5 : w;
+        pen.strokeStyle = own ? way.colour ?? POSTS[way.mark] : 'rgba(25,8,6,.7)';
+        pen.stroke();
+      }
     }
-  }
+  });
   for (const r of [...race!.racers].reverse()) {
     const own = r.id === mine;
     pen.beginPath();
@@ -1079,7 +1317,8 @@ function hud(): void {
   const count = plague ? plague.count : Math.ceil(-r.time / PACE);
   if (count !== lastCount && count <= 3 && count >= 0) {
     if (count) sound.beep();
-    else sound.go();
+    // Whoever comes later has missed the start.
+    else if (lastCount < 9) sound.go();
     lastCount = count;
   }
   $('#big').classList.toggle('words', !!board?.result);
@@ -1090,8 +1329,15 @@ function hud(): void {
   drawMap();
 }
 
+/** What the list on the results says. */
+let listed = '';
 function results(): void {
   const list = $('#results ol');
+  // This runs in every frame, and new pictures would flicker, so the list stays until something in it changes.
+  const { flags, infected } = race!;
+  const says = JSON.stringify([raceSeed, mine, race!.standings.map((r) => [r.id, r.finishedAt, nameOf(r.id), faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])], infected?.over, infected?.patients.map((q) => [q.caught, q.stood, Math.floor(q.lasted)])]);
+  if (says === listed) return;
+  listed = says;
   list.classList.toggle('arena', !!board);
   list.classList.toggle('plague', !!plague);
   if (board) return board.results(list);
@@ -1099,8 +1345,10 @@ function results(): void {
   for (const r of race!.standings) {
     const li = document.createElement('li');
     li.className = r.id === mine ? 'me' : '';
-    const dot = document.createElement('i');
-    dot.style.background = livery(r.colour).paint;
+    const { paint } = livery(r.colour);
+    const dot = portraitOf(faceOf(r.id)) ?? document.createElement('i');
+    if (dot instanceof HTMLImageElement) dot.style.setProperty('--paint', paint);
+    else dot.style.background = paint;
     const cells = [String(r.place), nameOf(r.id), r.finishedAt === null ? '' : clock(r.finishedAt / PACE)].map((t) => {
       const s = document.createElement('span');
       s.textContent = t;
@@ -1113,7 +1361,7 @@ function results(): void {
 
 const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 const DID: Record<Feat, (n: number) => string> = {
-  air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`, bomb: (n) => `bombed people ${times(n)}`,
+  air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`, bomb: (n) => `bombed people ${times(n)}`, move: (n) => `got people with a special move ${times(n)}`,
   lava: (n) => `fell into the ${race!.track.map.arena?.look === 'ice' ? 'water' : 'lava'} ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
 };
 function praise(): void {
@@ -1197,12 +1445,12 @@ function moveCamera(dt: number): void {
   const size = { jeep: 6.9, buggy: 6.7, truck: 9, bike: 5.4 }[v.kind] + (portrait ? 3 : 0);
   // A driver in the air is small, so the camera goes nearer.
   const back = flying ? 5 : size + fast * 0.05;
-  if (stage.track.net && !flying && v.grounded) lean += (clamp(-v.fwd.y, 0, 0.5) - lean) * (1 - Math.exp(-3 * dt));
-  if (!stage.track.net) lean = 0;
-  const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3 + back * lean * 2.3, focus.z - Math.cos(camYaw) * back);
+  if (stage.track.net && !flying && v.grounded) tip += (clamp(-v.fwd.y, 0, 0.5) - tip) * (1 - Math.exp(-3 * dt));
+  if (!stage.track.net) tip = 0;
+  const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3 + back * tip * 2.3, focus.z - Math.cos(camYaw) * back);
   // Stick to the vehicle along the ground, and follow it up and down more slowly, so that jumps feel high.
   const k = flying ? 7 : 16;
-  const ahead = new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17 - 7 * lean, focus.z + Math.cos(camYaw) * 4);
+  const ahead = new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17 - 7 * tip, focus.z + Math.cos(camYaw) * 4);
   // After a respawn there is no path to follow.
   if (camWas.distanceToSquared(target) > 100) {
     camWas.copy(target);
@@ -1230,9 +1478,9 @@ function moveCamera(dt: number): void {
     // The same view from the front of the vehicle. The usual one goes on underneath, so letting go is instant.
     // It is closer, because the vehicle ahead would often be in the way.
     // Downhill the road falls away under it, and the slope behind rises.
-    camera.position.set(focus.x + (focus.x - camPos.x) * 0.6, camPos.y - back * lean * 2.9, focus.z + (focus.z - camPos.z) * 0.6);
+    camera.position.set(focus.x + (focus.x - camPos.x) * 0.6, camPos.y - back * tip * 2.9, focus.z + (focus.z - camPos.z) * 0.6);
     camera.position.y = Math.max(camera.position.y, stage.track.heightAt(camera.position.x, camera.position.z) + 1.1);
-    gaze.set(focus.x * 2 - look.x, look.y + 11 * lean, focus.z * 2 - look.z);
+    gaze.set(focus.x * 2 - look.x, look.y + 11 * tip, focus.z * 2 - look.z);
   }
   shake *= Math.max(0, 1 - dt * 6);
   camera.position.x += (Math.random() - 0.5) * shake;
@@ -1243,13 +1491,6 @@ function moveCamera(dt: number): void {
   camera.updateProjectionMatrix();
 }
 
-/** The shadow box follows the action in whole steps, which stops the shadow edges from shimmering. */
-function light(): void {
-  const step = (span * 2) / sun.shadow.mapSize.x * 8;
-  tmp.set(Math.round(focus.x / step) * step, Math.round(focus.y / step) * step, Math.round(focus.z / step) * step);
-  sun.target.position.copy(tmp);
-  sun.position.copy(tmp).addScaledVector(SUN_DIR, 170);
-}
 /** Dark maps get more light in the garage, so that people see what they pick. */
 function soften(garage: boolean): void {
   const { air } = stage;
@@ -1298,11 +1539,12 @@ function chore(): void {
   chores = probes.next();
 }
 let busy = 0;
+const rate = new Rate();
 /** Whether the next picture gets another sharpness. */
 let sharpen = false;
 const judge = new Judge(renderer.getContext() as WebGL2RenderingContext, level, phone);
 /** On high and ultra a sharp picture matters more than a slow frame now and then. The other settings have to run smoothly. */
-const strict = !gfx.rich;
+const strict = !filmed;
 const [WEIGHT, LIMIT] = strict ? [16, 320] : [3, 80];
 /** Draws a vehicle on the whole screen, just before the real picture goes over it, and keeps the middle. */
 function portrait(): string {
@@ -1320,7 +1562,7 @@ function portrait(): string {
   focus.copy(menu.focus);
   stage.around(camera.position);
   soften(true);
-  light();
+  sun.at(focus, true);
   probes.look(focus);
   paint();
   const small = document.createElement('canvas');
@@ -1347,7 +1589,8 @@ function frame(now: number): void {
   const landing = current === 'menu' && menu.screen === 'home';
   // A race alone waits while the settings are open, and its picture stands still behind them.
   const waits = current === 'race' && !link && !!settings?.open;
-  if (((landing && still) || waits) && drawn) return;
+  // It goes on while somebody weighs the graphics options by their speed.
+  if (((landing && still) || waits) && drawn && !(rate.on && settings?.open)) return;
   drawn = landing || waits;
   clockT += dt;
 
@@ -1368,8 +1611,9 @@ function frame(now: number): void {
       trail(dt);
       // A one-way map comes to an end, so the race behind the landing page starts again.
       if (director && !stage.track.round && race.racers.some((r) => r.finishedAt !== null)) {
-        clear();
-        home();
+        // Somebody may be on the way to the lobby, so only the race changes, and the picture dips.
+        extras();
+        menu.show('home');
       }
     }
   } else if (race && actors) {
@@ -1397,7 +1641,7 @@ function frame(now: number): void {
     // Behind the podium nobody sees or hears the rest of the race.
     if (!podium) {
       for (const e of race.events) handle(e);
-      trail(dt);
+      if (!waits) trail(dt);
       landings();
     }
     race.events = [];
@@ -1422,7 +1666,10 @@ function frame(now: number): void {
   }
   if (current !== 'menu') upcoming(now, dt);
   moveCamera(dt);
-  if (current === 'race' && actors) board?.draw(camera);
+  if (current === 'race' && actors) {
+    board?.draw(camera);
+    trick(dt);
+  }
   view?.();
   // Mist hangs where the waterfall lands.
   const { foot, fx } = stage;
@@ -1432,44 +1679,52 @@ function frame(now: number): void {
   stage.timed(race?.time ?? 0);
   stage.tick(clockT, dt, camera);
   soften(menu.group.visible || !!podium);
-  light();
+  sun.at(focus);
   probes.look(focus);
   if (current === 'race' && !busy) judge.start();
   // A new size wipes the screen, so it has to come just before the picture is drawn, and not after.
   if (sharpen) resize();
   sharpen = false;
   paint(dt);
-  judge.stop(ratio, Math.min(devicePixelRatio, LOOKS.high.ratio));
+  judge.stop(ratio, Math.min(devicePixelRatio, SHARP.high.ratio));
+  rate.tick(real, renderer.domElement);
 
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
   if (busy) busy--;
-  else if (real < 0.25) {
+  else if (gfx.adapt && real < 0.25) {
     // This adds up when more than one frame in 4 is slow, or one in 17 on the settings that have to run smoothly.
     slow = real > 1 / 45 ? slow + WEIGHT : Math.max(0, slow - 1);
     quick = real < 1 / 55 ? quick + 1 : 0;
-    if (slow > LIMIT && landing && ratio <= SOFTEST) still = true;
+    if (slow > LIMIT && landing && ratio <= softest()) still = true;
     if (slow > LIMIT && mirror?.on) {
       // The mirror image in the river goes first, because a sharp picture matters more.
       mirror.on = mirrors = false;
       slow = quick = 0;
-    } else if (slow > LIMIT && ratio > SOFTEST) {
-      ratio = Math.max(SOFTEST, ratio * 0.85);
+    } else if (slow > LIMIT && ratio > softest()) {
+      const from = pixels();
+      ratio = Math.max(softest(), ratio * 0.85);
+      budget.drop(from, pixels());
       if (raised) best = ratio;
       raised = false;
       slow = quick = 0;
       sharpen = true;
-      if (strict) keepPixels(level, innerWidth * innerHeight * ratio ** 2);
-    } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen()) {
+      if (strict && !gfx.scale) keepPixels(level, budget.pixels);
+    } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen() && !Object.keys(changes()).length) {
       // Even a soft picture is too much for this machine, so the next visit starts one setting lower.
       judge.end();
       suggest(LEVELS[LEVELS.indexOf(level) - 1]);
       slow = 0;
     } else if (quick > 900 && ratio < best) {
       ratio = Math.min(best, ratio * 1.1);
+      budget.climb(pixels());
       raised = true;
       quick = 0;
       sharpen = true;
-      if (strict) keepPixels(level, innerWidth * innerHeight * ratio ** 2);
+      if (strict && !gfx.scale) keepPixels(level, budget.pixels);
+    } else if (quick > 900 && raised) {
+      // The step up has held, so a slow moment long after it has another reason.
+      raised = false;
+      quick = 0;
     } else if (quick > 900 && mirror && !mirrors && !tried) {
       // One bad moment does not count, but two do.
       mirror.on = mirrors = tried = true;
@@ -1496,4 +1751,15 @@ if (invited === null) {
 requestAnimationFrame(frame);
 if (invited !== null) meet(invited || undefined);
 sound.preload();
-settings = new Settings(autoFor(), input, sound);
+settings = new Settings(autoFor(), input, sound, rate, !!film);
+/** Shows at once what can be changed without loading the game again. */
+settings.onLook = (now: Look) => {
+  for (const k of KNOBS) if (isLive(k, !!film)) gfx[k] = now[k];
+  film?.set(gfx);
+  // From now on the picture says nothing about how fast this machine is on medium.
+  if (Object.keys(changes()).length) judge.end();
+  budget = budgetNow();
+  allowed = 0;
+  slow = quick = 0;
+  refit();
+};

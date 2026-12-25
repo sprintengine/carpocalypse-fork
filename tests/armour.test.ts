@@ -87,3 +87,25 @@ test('whoever hits a post feels all of it, also with somebody close behind', () 
   expect(felt).toBe(hit);
   race.dispose();
 });
+
+test('whoever is rammed from behind feels it, also while their nose leans on somebody', () => {
+  const track = trackOf('canyon');
+  const felt = [[0, 1, 2], [1, 0, 2]].map(([front, back, me]) => {
+    const race = new Race(track, ['jeep', 'jeep', 'jeep'], 1, 3, 3);
+    while (race.time < 1.5) race.step();
+    const p = track.sampleAt(track.main, track.startS + 20);
+    const put = (id: number, d: number, speed: number): void => race.racers[id].vehicle.place(v3(p.x + p.tx * d, track.heightAt(p.x + p.tx * d, p.z + p.tz * d) + 1, p.z + p.tz * d), Math.atan2(p.tx, p.tz), speed);
+    const { vehicle } = race.racers[me];
+    put(front, vehicle.spec.half.z * 2 + 0.02, 0);
+    put(me, 0, 0);
+    put(back, -9, 20);
+    let part = 0;
+    for (let i = 0; i < 40 && !part; i++) {
+      race.step();
+      if (vehicle.impact > 3) part = race.damage.felt(race.racers[me]) / vehicle.impact;
+    }
+    race.dispose();
+    return part;
+  });
+  expect(felt).toEqual([expect.closeTo(1.3), expect.closeTo(1.3)]);
+});

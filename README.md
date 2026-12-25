@@ -9,7 +9,7 @@ road, goes through a temple and over a rope bridge, and leaps off the cliff into
 corners, for whoever dares.
 
 Play local, alone against bots, or play online. Up to twenty people can race together, and bots fill
-the rest of the grid. Everybody can give themselves a name, which only their own device remembers.
+the rest of the grid. Everybody can give themselves a name and pick one of twelve pictures, which only their own device remembers.
 
 ### Parties and matches
 
@@ -45,8 +45,13 @@ three end up on a podium, beside awards for things like the longest jump.
 A bomb costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
 it, which costs them a wheel or throws them off their bike. Bots drop them too, mostly in front of people.
 
+Every vehicle has a special move of its own, in every game. A ring on the screen fills until it is ready again. The Warhound fires a
+missile that turns after whoever is ahead, and a bracket shows who that is. The Goliath swings up its bumper and throws whoever is right
+in front of it into the air. The jets of the Banshee lift it over other vehicles. The Reaper dashes off and leaves a trail of fire, and
+burning tyres are slow. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
+
 A small disc hangs over every other vehicle, in the colour that it has in the list. The people from your room have a larger one
-with a bright ring and their name, which you can also see through hills.
+with their picture and their name, which you can also see through hills.
 
 Near the end of every race something big comes down on the road just ahead of the leader. In Red Canyon it is a boulder that rolls
 towards you, in Drowned Jungle a giant tree that falls across the road, in Snow Park an avalanche, and in The Cauldron a lump of
@@ -62,6 +67,13 @@ that earned them.
 
 The front of every vehicle is armoured. Whoever rams with the nose feels less than half of the crash, and whoever is hit on the
 side or from behind feels a third more.
+
+The bots read the road: they cut bends, slow down for a crest that would throw them off (the bikes take it flying), and go easy on ice. The hot ones look for
+somebody to ram, people and other bots alike, and best of all beside a drop, a rock or lava, or on ice. They hit the corner of the tail
+from the other side, so that whoever they hit goes over the edge. In a race bikes only pick on bikes, unless they are angry. The cunning ones use more bombs and special moves.
+Ram a bot or blow it up, and it may want revenge. An angry face pops up above it, and for a while it is faster and only after you,
+even if both of you go over the edge. It waits for you when you are behind, and it is content once you are a wreck. In an easy game bots
+are slower, ram only when it is too good a chance to miss, and never want revenge.
 
 Under the maps you pick how hard the bots play: Easy or Carnage. In a room anybody can change it between two races.
 
@@ -110,12 +122,18 @@ beside `npm start`.
 | Handbrake | Space | A | |
 | Your own boost, while held | Shift | RB | The blue pedal above the gas |
 | Drop a bomb | E | LB | The bomb above the wheel |
+| Special move | Q | X | The ring with a picture, beside the bomb |
 | Look behind, while held | C | B | The round button above the wheel |
 | Back to the road | R | Y | ↺ |
 | Settings | Escape | Menu, or Y outside a race | The button beside ♪ |
 
 The settings hold your name, the volume of the music and of everything else, the graphics, and the keys and buttons for
 everything in this table except the settings themselves. A race alone waits while they are open. A race with friends goes on.
+During a race they also have a button to leave it, and a bot then drives on for you.
+
+Graphics has five presets and Auto, which never picks Extreme by itself. Extreme is meant for cards like an RTX 3080. Under All graphics
+options every part of the picture can be changed by itself, on top of the preset. Most effects change at once. Textures, plants, vehicles,
+the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. Show speed puts the pictures per second on the screen.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
 D-pad moves around, A says yes and B goes back. LB and RB change the map, and up and down in the garage change how hard the bots play. In a room the stick picks the button that A presses, and Menu always means the yellow one. X changes your vehicle there and opens the parts in the garage, and View turns
@@ -128,15 +146,19 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/` holds the track, the physics, the bots and the race rules. It has no browser code, so a server can run it too.
 - `src/sim/style.ts` decides what earns boost and how much, and keeps count for the awards. With friends the server hands out the awards.
 - `src/sim/cast.ts` lists the bots: name, vehicle, temper and paint. `src/sim/gear.ts` says what each of them wears.
+- `src/sim/bots.ts` drives the bots in a race. `edges.ts` knows what lies beside each road, `hunt.ts` picks whom they ram and from which side,
+  and `feuds.ts` keeps their grudges.
 - `src/sim/damage.ts` decides what a crash breaks, and how much the armour takes. The wheels that roll away are only for show, and `src/render/wheels.ts` draws them.
 - `src/sim/calamity.ts` holds the one big thing that happens in each race: where it can come down, when it begins and whom it hits.
   Its movement depends only on the time since it began. So with friends the server sends that one time, and everybody sees the same.
   `src/render/calamity.ts` draws it.
 - `src/sim/flags.ts` holds the rules of capture the flag: flags, health, scores and the end of a match. A map that has an `arena`
   is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
+- `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper.
 - `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
 - `src/infectedhud.ts` does the same for infected. What the two have in common, such as the small map and the arrows, is in `src/arenahud.ts`.
   Whoever is infected turns green in the shader of the paint, in `src/render/body.ts`.
+- `src/net/faces.ts` names the pictures that people can pick, and `src/faces.ts` draws them.
 - `src/render/discs.ts` draws the discs and the names over the vehicles.
 - `src/sim/maps/` holds the maps. Its `README.md` says how to make one: roads that split, bridges, jumps, lava and slippery ground.
 - `src/render/` draws all of that with Three.js. Every model and texture is made in code. The sounds are recordings, and `src/sounds/README.md` says where they come from.
@@ -144,6 +166,9 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   that paint, metal and puddles mirror, and `mirror.ts` draws the mirror image in a river. Phones get smaller textures and
   no mirror image, and a computer that cannot keep up drops the mirror image first.
 - `src/music/` holds the music, and `src/music.ts` says which track plays on which screen and map.
+- `src/render/level.ts` holds the graphics presets and every option with its choices, and `src/graphics.ts` the page that changes them.
+  `src/render/sun.ts` draws the shadows, in one picture or in a near and a far one. `film.ts` adds what a camera does, such as glow,
+  light beams, bounced light and motion blur. Phones do not load `film.ts` unless somebody turns one of those on.
 - `src/settings.ts` is the settings page. `src/bindings.ts` says which key and button does what, and `src/volume.ts` how loud
   things are. Only the player's own device keeps all of this.
 - `src/net/` connects friends. The server runs the whole race with the bots and decides the places. Each person's device

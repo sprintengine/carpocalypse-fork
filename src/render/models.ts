@@ -10,7 +10,7 @@ import { PARTS_OF, PLACES, type Outfit, type PartName } from '../sim/gear';
 import { dress, dressFork, saw } from './vehicles/gear';
 import { LIVERIES, livery } from './vehicles/livery';
 import { addWheel, drawPart, partMatrix, TRUCK_WHEEL } from './vehicles/parts';
-import { TANDEM, truck } from './vehicles/truck';
+import { bumper, HINGE, TANDEM, truck } from './vehicles/truck';
 
 export { LIVERIES, livery };
 
@@ -44,6 +44,8 @@ export interface VehicleModel {
   /** How green it is. */
   ill: Ill;
   fork: THREE.Group | null;
+  /** The bar in front of a truck that swings up around its hinge. */
+  bumper: THREE.Group | null;
   /** The meshes that the driver is a part of, with the whole shape and the one without them. */
   crew: { mesh: THREE.Mesh; whole: THREE.BufferGeometry; empty: THREE.BufferGeometry }[];
 }
@@ -86,7 +88,12 @@ export function buildVehicle(kind: VehicleKind, colour: number, gear: Outfit = {
     tilt.add(mount);
     wheels.push({ mount, spin });
   }
+  let bar: THREE.Group | null = null;
   if (kind === 'truck') {
+    bar = cached(`bumper-${colour % LIVERIES.length}`, () => bumper(look).build());
+    bar.position.set(0, HINGE.y, HINGE.z);
+    soil(bar, dirt, false);
+    tilt.add(bar);
     // Its wheels are smaller than those of the physics, so they sit lower. The two at the back are one wheel there.
     wheels.forEach((w, i) => {
       w.spin.position.y = TRUCK_WHEEL - s.wheelR;
@@ -111,7 +118,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, gear: Outfit = {
   tilt.traverse((o) => {
     if (o instanceof THREE.Mesh && o.userData.empty !== undefined) crew.push({ mesh: o, whole: o.geometry, empty: emptied(o.geometry, o.userData.empty as number) });
   });
-  return { root, tilt, wheels, fork, dirt, ill, crew };
+  return { root, tilt, wheels, fork, bumper: bar, dirt, ill, crew };
 }
 
 /** One part without a vehicle, for its picture. */

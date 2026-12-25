@@ -72,6 +72,10 @@ export function racing(qualities: Quality[], map: MapId = 'canyon', bots?: Bite,
   return { net, friends };
 }
 
+/** Where somebody's screen shows a racer, and how far apart two places are on the ground. */
+export const place = (f: Friend, id: number): { x: number; y: number; z: number } => ({ ...f.race!.racers[id].vehicle.pos });
+export const gap = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
+
 /** One browser in that network. */
 export class Friend {
   race: Race | null = null;
@@ -97,8 +101,8 @@ export class Friend {
       after: (ms, run) => net.later(ms, run),
       dial: () => new FakeSocket(this) as unknown as WebSocket,
       kept: { getItem: (k) => this.kept.get(k) ?? null, setItem: (k, v) => void this.kept.set(k, v), removeItem: (k) => void this.kept.delete(k) },
-    }, '', {}, bots, mode);
-    this.link.onStart = (seed, kinds, you, id, _names, _gears, bots, _late, plays) => {
+    }, '', {}, bots, undefined, mode);
+    this.link.onStart = (seed, kinds, you, id, _names, _gears, bots, _late, _faces, _fuel, plays) => {
       this.starts++;
       if (!this.race || this.seed !== seed) {
         this.race?.dispose();

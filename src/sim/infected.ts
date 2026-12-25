@@ -1,3 +1,4 @@
+import { TOP } from './cast';
 import { Contest } from './contest';
 import { wrecked } from './damage';
 import { clamp } from './noise';
@@ -110,6 +111,8 @@ export class Infected extends Contest {
   private last = -1;
   /** When somebody was last caught. */
   private fed = -Infinity;
+  /** Who has caught it in this step, and from whom. Only whoever decides that knows it. */
+  private readonly givers = new Map<number, number>();
 
   constructor(race: Race, private readonly rand: () => number) {
     super(race);
@@ -147,7 +150,7 @@ export class Infected extends Contest {
   }
 
   /** When they may leave in this round. */
-  private leaves(r: Racer): number {
+  leaves(r: Racer): number {
     return this.from + (r.id === this.first ? OUTBREAK.wait : 0);
   }
 
@@ -171,6 +174,7 @@ export class Infected extends Contest {
 
   step(dt: number): void {
     const { race } = this;
+    this.givers.clear();
     if (race.time > 0 && !this.over) {
       if (race.judge) this.decide(dt);
       for (const r of race.racers) if (!r.remote && !this.out(r)) this.drive(r, dt);
@@ -179,7 +183,7 @@ export class Infected extends Contest {
     for (const r of race.racers) if (!r.remote) r.wait = this.over || this.out(r) ? 0 : Math.max(0, this.leaves(r) - race.time);
     const n = this.patients.length;
     const more = OUTBREAK.swift * clamp((n / 2 - (n - this.healthy)) / Math.max(1, n / 2 - 1), 0, 1) + OUTBREAK.hunger.most * this.hunger;
-    for (const r of race.racers) r.vehicle.boost = this.sick(r) ? 1 + more : 1;
+    for (const r of race.racers) r.vehicle.boost = (this.sick(r) ? 1 + more : 1) * (r.bot ? TOP[race.bite] : 1);
     this.tell();
   }
 
@@ -188,9 +192,6 @@ export class Infected extends Contest {
       if (r.ragdoll.age > wrecked(r.vehicle.kind)) this.stand(r);
       return;
     }
-    // A crash against a cliff can press somebody through the ground, where nobody would ever catch them.
-    const { x, y, z } = r.vehicle.pos;
-    if (y < this.race.track.heightAt(x, z) - 4) return this.stand(r);
     if (this.sick(r) && !this.held(r)) r.fuel = Math.min(1, r.fuel + dt / OUTBREAK.fuel);
     this.move(r, dt);
   }
@@ -236,7 +237,9 @@ export class Infected extends Contest {
     const p = this.patients[r.id];
     if (p.sick) return;
     Object.assign(p, { sick: true, ripe: OUTBREAK.ripe });
-    if (by) this.patients[by.id].caught++;
+    if (!by) return;
+    this.patients[by.id].caught++;
+    this.givers.set(r.id, by.id);
   }
 
   /** Puts everybody in a new place, and infects one of them. */
@@ -306,7 +309,7 @@ export class Infected extends Contest {
     patients.forEach((p, i) => Object.assign(this.patients[i], p));
     // While only one of them has it, that is who began.
     const sick = this.patients.filter((p) => p.sick);
-    if (sick.length === 1) this.first = this.patients.indexOf(sick[0]);
+    if (sick.length === 1) this.began.add((this.first = this.patients.indexOf(sick[0])));
     // What happened before this page was there is not news.
     if (!this.heard) Object.assign(this, { fed: this.race.time, told: { ...this.now(), round: this.race.time < this.from + 1 ? 0 : this.round } });
     this.heard = true;
@@ -337,7 +340,7 @@ export class Infected extends Contest {
       this.last = id;
       this.fed = race.time;
       // Whoever fell into the lava has nobody to thank for it.
-      race.events.push({ type: 'caught', id, by: p.out > 0 ? -1 : hunters.shift() ?? -1, at: at(id) });
+      race.events.push({ type: 'caught', id, by: p.out > 0 ? -1 : this.givers.get(id) ?? hunters.shift() ?? -1, at: at(id) });
     });
     if (this.ended !== null && !was.ended) race.events.push({ type: 'round', what: 'ends', id: this.healthy ? -1 : this.last, at: at(this.last) });
   }

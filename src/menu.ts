@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Open, Tell } from './net/wire';
+import { portraitOf } from './faces';
 import { free } from './render/kit';
 import { flat, underneath } from './render/under';
 import { livery, buildSeatedRider, buildPart, buildVehicle, type VehicleModel } from './render/models';
@@ -19,6 +20,13 @@ const ABOUT: Record<VehicleKind, { name: string; line: string; far: number; top:
   bike: { name: 'Banshee', line: 'A motorbike with teeth. The fastest of all, until something hits you.', far: 5.2, top: 1.7 },
   buggy: { name: 'Reaper', line: 'A stripped muscle car. Quick, light and happy in the air.', far: 7.2, top: 1.6 },
   truck: { name: 'Goliath', line: 'A truck behind a plough. Slow to start. Everybody else moves over.', far: 9.6, top: 2.5 },
+};
+/** The special move of each vehicle, in a few words. */
+const DOES: Record<VehicleKind, [name: string, what: string]> = {
+  jeep: ['Missile', 'chases whoever is ahead'],
+  bike: ['Jets', 'hop over whatever is in the way'],
+  buggy: ['Fire trail', 'dash off and burn whoever follows'],
+  truck: ['Bumper', 'throws cars into the air'],
 };
 const CALLED: Record<PartName, string> = {
   bar: 'Ram bar', wedge: 'Wedge', plough: 'Plough', plates: 'Scrap plates', chains: 'Chains', saws: 'Saw blades',
@@ -140,8 +148,9 @@ export class Menu {
       b.addEventListener('click', () => this.onBots(bite));
       $('#bots').append(b);
     }
-    let down = 0;
-    view.addEventListener('pointerdown', (e) => (down = e.clientX));
+    // A press that began on a button is not a swipe, wherever it is let go.
+    let down = NaN;
+    addEventListener('pointerdown', (e) => (down = e.target === view ? e.clientX : NaN), true);
     const open = (): boolean => document.body.classList.contains('menu');
     view.addEventListener('pointerup', (e) => {
       if (!open()) return;
@@ -418,6 +427,8 @@ export class Menu {
   }
 
   nameOf: (id: number) => string = String;
+  /** The picture of a person, or nothing for a bot. */
+  faceOf: (id: number) => string = () => '';
 
   /** Your own name has changed. */
   rename(): void {
@@ -429,6 +440,9 @@ export class Menu {
     const about = ABOUT[this.kind];
     $('#about h2').textContent = about.name;
     $('#about p').textContent = about.line;
+    const name = document.createElement('b');
+    [name.textContent] = DOES[this.kind];
+    $('#does').replaceChildren(name, ` ${DOES[this.kind][1]}`);
     document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${bars(this.kind)[i]}%`));
     for (const b of document.querySelectorAll<HTMLElement>('#picks [data-kind]')) b.ariaPressed = String(b.dataset.kind === this.kind);
     const { trying, kept } = this.garage;
@@ -467,7 +481,7 @@ export class Menu {
       dot.style.background = livery(p.colour).paint;
       li.classList.toggle('wait', picking && !l.ready[p.colour]);
       li.classList.toggle('mate', l.match !== null && l.mates[p.colour]);
-      li.append(dot, this.nameOf(p.colour));
+      li.append(dot, ...[portraitOf(this.faceOf(p.colour))].filter((f) => f !== null), this.nameOf(p.colour));
       return li;
     });
     $('#others').replaceChildren(...rest);
@@ -475,7 +489,7 @@ export class Menu {
     $('#names').replaceChildren(...this.grid.slice(0, ROW).map((p) => {
       const waits = picking && !l.ready[p.colour];
       const me = p.colour === l.you;
-      p.name.textContent = `${this.nameOf(p.colour)}${waits && !me ? '…' : ''}`;
+      p.name.replaceChildren(...[portraitOf(this.faceOf(p.colour))].filter((f) => f !== null), `${this.nameOf(p.colour)}${waits && !me ? '…' : ''}`);
       p.name.className = [me ? 'me' : l.match !== null && l.mates[p.colour] ? 'mate' : '', waits && !me ? 'wait' : ''].join(' ');
       return p.name;
     }));

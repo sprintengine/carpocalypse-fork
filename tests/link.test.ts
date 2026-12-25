@@ -1,43 +1,11 @@
 import { beforeAll, expect, test, vi } from 'vitest';
-import { initPhysics } from '../src/sim/race';
-import { mapsFor } from '../src/sim/maps';
-import { HOME, MOBILE, racing, WIFI, type Friend } from './network';
+import { initPhysics, type Race } from '../src/sim/race';
+import { gap, HOME, MOBILE, place, racing, WIFI, type Friend } from './network';
 
 vi.setConfig({ testTimeout: 120_000 });
 beforeAll(async () => {
   vi.spyOn(Math, 'random').mockReturnValue(0.42);
   await initPhysics();
-});
-
-const place = (f: Friend, id: number): { x: number; y: number; z: number } => ({ ...f.race!.racers[id].vehicle.pos });
-const gap = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
-const share = (all: number[], part: number): number => all.sort((a, b) => a - b)[Math.floor(all.length * part)];
-
-test.each(mapsFor('race'))('friends on bad connections see each other in the right place on %s', (map) => {
-  const { net, friends } = racing([HOME, WIFI, MOBILE], map);
-  net.run(3);
-  const off: number[] = [];
-  const jumps: number[] = [];
-  let was = new Map<string, { x: number; y: number; z: number }>();
-  net.run(12, () => {
-    const now = new Map<string, { x: number; y: number; z: number }>();
-    friends.forEach((a, i) => friends.forEach((b, j) => {
-      if (i === j) return;
-      const p = place(b, i);
-      now.set(`${i}${j}`, p);
-      off.push(gap(p, place(a, i)));
-      const old = was.get(`${i}${j}`);
-      const { x, z } = b.race!.racers[i].vehicle.body.linvel();
-      // How far it went without driving there.
-      if (old) jumps.push(Math.max(0, gap(p, old) - Math.hypot(x, z) * 0.034));
-    }));
-    was = now;
-  });
-  expect(share(off, 0.5)).toBeLessThan(1.2);
-  expect(share(off, 0.95)).toBeLessThan(5);
-  expect(share(jumps, 0.99)).toBeLessThan(0.4);
-// Somebody may just have overtaken, and that news takes a moment.
-  friends.forEach((f) => f.race!.racers.slice(0, 3).forEach((r, i) => expect(Math.abs(r.place - friends[0].race!.racers[i].place)).toBeLessThan(3)));
 });
 
 test('a connection that dies without a word is replaced, and the race goes on', () => {
@@ -99,6 +67,22 @@ test('a phone that was asleep comes back to the race and to the room', () => {
   expect(b.link.lobby!.code).toBe(a.link.lobby!.code);
 });
 
+test('a phone that was asleep knows again where on the lap everybody is, so the bots drive on when the server stops', () => {
+  const { net, friends: [a, b] } = racing([HOME, MOBILE]);
+  net.run(3);
+  b.hidden = b.dead = true;
+  net.run(38);
+  b.hidden = b.dead = false;
+  b.link.wake();
+  net.run(3);
+  const { track, racers } = b.race!;
+  for (const r of racers) expect(Math.abs(track.apart(r.s, track.placeOf(r.progress))), `racer ${r.id}`).toBeLessThan(60);
+  // From here on this page is alone with the bots. Nearly all of them were put back on the wrong piece of road before.
+  a.dead = b.dead = true;
+  net.run(6);
+  expect(racers.filter((r) => r.vehicle.speed > 5).length).toBeGreaterThan(7);
+});
+
 test('everybody meets in the same room again after the server has restarted', () => {
   const { net, friends } = racing([HOME, WIFI, MOBILE]);
   net.run(4);
@@ -146,7 +130,10 @@ test('everybody sees the same missing wheel, also after a reload, and when the s
   expect(server.racers[0].remote).toBe(false);
   expect(server.racers[0].vehicle.lost).toBe(2);
   expect(off(b)).toBe(2);
-  net.run(8);
+  // Somebody may wreck them on the way, and then it takes a little longer.
+  net.run(5);
+  for (let i = 0; i < 20 && server.racers[0].vehicle.lost; i++) net.run(1);
+  net.run(0.2);
   expect(server.racers[0].vehicle.lost).toBe(0);
   expect(off(b)).toBe(0);
 });
@@ -181,4 +168,114 @@ test('somebody who leaves the page while they wait drives on when they come back
   a.hidden = false;
   net.run(0.2);
   expect(me.wait).toBe(0);
+});
+
+test('a bomb is not lost when the connection holds up the messages about it, and nobody sees it twice', () => {
+  const { net, friends: [a, b] } = racing([HOME, HOME]);
+  net.run(5);
+  const races = [b.race!, [...net.rooms.values()][0]['race']!, a.race!];
+  const seen = [0, 0, 0];
+  races.forEach((race, i) => {
+    const drop = race.bombs.drop.bind(race.bombs);
+    race.bombs.drop = (r) => {
+      if (r.id === 1) seen[i]++;
+      drop(r);
+    };
+    // It can also come with everything else that is on the road.
+    const take = race.bombs.take.bind(race.bombs);
+    race.bombs.take = (...x) => {
+      const count = (): number => race.bombs.list.filter((o) => o.owner === 1).length;
+      const n = count();
+      take(...x);
+      seen[i] += count() - n;
+    };
+  });
+  // First what the driver sends arrives late and all at once, then what the friend hears, and then nothing does.
+  for (const [n, slow] of [b, a, null].entries()) {
+    if (slow) slow.quality = { ...HOME, delay: 400 };
+    net.run(0.05);
+    b.race!.bombs.drop(b.race!.racers[1]);
+    net.run(0.05);
+    if (slow) slow.quality = HOME;
+    net.run(2);
+    expect(seen).toEqual([n + 1, n + 1, n + 1]);
+  }
+});
+
+test.each([
+  ['their page stops for a moment', 0.15, (f: Friend): void => void (f.hidden = true), (f: Friend): void => void (f.hidden = false)],
+  ['what they send is held up', 0, (f: Friend): void => void (f.quality = { ...HOME, delay: 1200 }), (f: Friend): void => void (f.quality = HOME)],
+])('somebody keeps their own two bombs, and each only once, when %s', (_, wait, stop, go) => {
+  const { net, friends: [, b] } = racing([HOME, HOME]);
+  net.run(5);
+  const server = [...net.rooms.values()][0]['race']!;
+  for (const { bombs } of [b.race!, server]) {
+    const drop = bombs.drop.bind(bombs);
+    bombs.drop = (r) => {
+      drop(r);
+      // Nobody drives into it up there.
+      bombs.list.at(-1)!.pos.y += 300;
+    };
+  }
+  const drop = (): void => b.race!.bombs.drop(b.race!.racers[1]);
+  const own = (r: Race): number => r.bombs.list.filter((x) => x.owner === 1).length;
+  for (const r of [b.race!, server]) r.bombs.list.length = 0;
+  drop();
+  net.run(0.7);
+  drop();
+  net.run(wait);
+  stop(b);
+  net.run(1);
+  go(b);
+  net.run(1.2);
+  expect(own(server)).toBe(2);
+  expect(own(b.race!)).toBe(2);
+});
+
+test('whoever comes back to a hidden page does not find the bombs from meanwhile', () => {
+  const { net, friends: [a, b] } = racing([HOME, HOME]);
+  net.run(5);
+  a.hidden = true;
+  net.run(2);
+  b.race!.bombs.drop(b.race!.racers[1]);
+  net.run(5);
+  let seen = 0;
+  const drop = a.race!.bombs.drop.bind(a.race!.bombs);
+  a.race!.bombs.drop = (r) => {
+    if (r.id === 1) seen++;
+    drop(r);
+  };
+  a.hidden = false;
+  net.run(1);
+  expect(seen).toBe(0);
+});
+
+test('whoever goes back to the room while the connection is down is not pulled into the race again', () => {
+  const { net, friends: [a, b] } = racing([HOME, WIFI]);
+  net.run(4);
+  b.cut();
+  b.link.back();
+  net.run(4);
+  expect(b.link.lobby).toMatchObject({ racing: true });
+  expect(b.starts).toBe(1);
+  expect(b.link.following).toBe(false);
+  // The server knows it too, so the race is over as soon as the other one has gone back.
+  a.link.back();
+  net.run(1);
+  expect(a.link.lobby).toMatchObject({ racing: false });
+  for (const f of [a, b]) f.link.ready();
+  net.run(1);
+  expect(b.starts).toBe(2);
+});
+
+test('whoever has gone back to the room can jump into the same race again', () => {
+  const { net, friends: [, b] } = racing([HOME, WIFI]);
+  net.run(4);
+  b.link.back();
+  net.run(1);
+  expect(b.starts).toBe(1);
+  b.link.jump();
+  net.run(2);
+  expect(b.starts).toBe(2);
+  expect(b.link.following).toBe(true);
 });

@@ -33,7 +33,7 @@ export class PadMenu {
     const no = hit(BUTTON.B);
     const open = pad.on && document.body.classList.contains('settings');
     const area = open ? '#settings' : pad.on && where === 'garage' && menu.fitting ? '#fit' : pad.on && where === 'room' ? '#room' : '';
-    if (!area || !this.panel?.getClientRects().length || !this.panel.closest(area === '#room' ? '#room, #where' : area)) this.mark(area ? $(open ? '#settings input' : area === '#fit' ? '#parts button' : $('#start').hidden ? '#code' : '#start') : null);
+    if (!area || !this.panel?.getClientRects().length || !this.panel.closest(area === '#room' ? '#room, #where' : area)) this.mark(area ? open ? [...document.querySelectorAll<HTMLElement>('#settings input, #options button')].find((b) => b.offsetParent) ?? null : $(area === '#fit' ? '#parts button' : $('#start').hidden ? '#code' : '#start') : null);
     if (!pad.on) {
       // Somebody has gone over to the keyboard.
       this.plate.box.readOnly = false;
@@ -45,7 +45,8 @@ export class PadMenu {
     if (this.plate.open) this.sign(yes, pad.step.x > 0, no || pad.step.x < 0);
     else if (open) {
       const slider = this.panel instanceof HTMLInputElement ? this.panel : null;
-      if (no || hit(BUTTON.MENU)) $('#close').click();
+      if (no && $('#settings').classList.contains('finer')) $('#coarser').click();
+      else if (no || hit(BUTTON.MENU)) $('#close').click();
       else if (hit(BUTTON.A)) this.panel?.id === 'who' ? this.plate.show(true) : this.panel?.click();
       else if (slider && pad.step.x) {
         slider.valueAsNumber += pad.step.x * 5;
@@ -91,6 +92,7 @@ export class PadMenu {
     this.panel?.classList.remove('at');
     this.panel = b;
     b?.classList.add('at');
+    b?.dispatchEvent(new Event('mark'));
     b?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -119,7 +121,7 @@ export class PadMenu {
   private map(): void {
     const way = Number(this.pad.hits.has(BUTTON.RB)) - Number(this.pad.hits.has(BUTTON.LB));
     if (!way) return;
-    const all = [...document.querySelectorAll<HTMLElement>('#maps button')];
+    const all = [...document.querySelectorAll<HTMLElement>('#maps button:not([hidden])')];
     all[(all.findIndex((b) => b.ariaPressed === 'true') + way + all.length) % all.length].click();
   }
 
@@ -133,6 +135,8 @@ export class PadMenu {
     const { plate, pad } = this;
     const { box } = plate;
     const { y } = pad.step;
+    const way = Number(pad.hits.has(BUTTON.RB)) - Number(pad.hits.has(BUTTON.LB));
+    if (way) return plate.turn(way);
     if (done) return plate.done();
     if (back && !box.value) return plate.close();
     const signs = plate.code ? CODES : SIGNS;

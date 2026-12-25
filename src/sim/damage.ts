@@ -90,15 +90,25 @@ export class Damage {
     return nose ? ARMOUR.nose : ARMOUR.rest;
   }
 
+  /** Who has just hit them, and how much of it they feel. When several touch them, it is the one who came at them the fastest. */
+  rammer(r: Racer): { by: Racer; part: number } | null {
+    let [best, most]: [{ by: Racer; part: number } | null, number] = [null, -Infinity];
+    for (const by of this.race.racers) {
+      const part = by === r ? null : this.armour(r, by);
+      if (part === null) continue;
+      const [v, w] = [r.vehicle, by.vehicle];
+      const way = sub(v.pos, w.pos);
+      const pace = dot(sub(w.expected, v.expected), way) / (len(way) || 1);
+      if (pace > most) [best, most] = [{ by, part }, pace];
+    }
+    return best;
+  }
+
   /** How hard the collision of this step was for them, as a change of speed. A ram counts for less on the nose and for more elsewhere. */
   felt(r: Racer): number {
     const v = r.vehicle;
     if (v.impact < 1.5 || v.cleanLanding) return v.impact;
-    for (const o of this.race.racers) {
-      const part = o === r ? null : this.armour(r, o);
-      if (part !== null) return v.impact * part;
-    }
-    return v.impact;
+    return v.impact * (this.rammer(r)?.part ?? 1);
   }
 
   private crash(r: Racer, s: State): void {
@@ -134,6 +144,8 @@ export class Damage {
     if (v.kind === 'bike') return this.race.throwRider(r);
     const { x, y, z, w } = v.rot;
     this.tear(r, this.nearest(r, rotate({ x: -x, y: -y, z: -z, w }, sub(at, v.pos))).i);
+    // Bombs go off after the crashes of this step. Without this, the next step would take the wheel for one that has been off for long.
+    this.note(r, this.states[r.id]);
   }
 
   /** The middle of the last collision, as the vehicle sees it, or of the one with another vehicle. It is null when they touch nothing. A flat wall across the nose has its middle between the wheels. */

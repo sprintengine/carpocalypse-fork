@@ -32,7 +32,8 @@ function drop(kind: VehicleKind, name: string, d: number, speed: number, turn = 
 }
 
 test('twenty bots finish three laps in about four minutes, and no road is always the best', () => {
-  const race = new Race(track, [], 1);
+  // In carnage they push each other off all the time, which says nothing about the roads.
+  const race = new Race(track, [], 1, undefined, undefined, 'easy');
   const at = race.racers.map(() => ({ name: '', since: 0 }));
   const times: Record<string, number[]> = {};
   while (race.time < 330 && race.racers.some((r) => r.finishedAt === null)) {
@@ -99,6 +100,19 @@ test.each(KINDS.flatMap((kind) => [['the big jump', kind], ['before the breach',
   }
   expect(air).toBeGreaterThan(1);
   expect(seen).not.toContain('lava');
+  expect(r.s).toBeGreaterThan(broken.at(-1)!.s);
+  race.dispose();
+});
+
+test.each(KINDS.flatMap((kind) => [['the big jump', kind], ['before the breach', kind]] as const))('%s: a %s that is put back just before the gap can still get across', (name, kind) => {
+  const broken = road(name).samples.filter((p) => !p.solid);
+  const { race, r } = drop(kind, name, broken[0].d - 4, 0);
+  race.reset(r);
+  Object.assign(r, { bot: true, fuel: 0 });
+  race.events = [];
+  for (let i = 0; i < 60 * 12; i++) race.step();
+  expect(race.events.map((e) => e.type)).not.toContain('lava');
+  expect(race.events.map((e) => e.type)).not.toContain('reset');
   expect(r.s).toBeGreaterThan(broken.at(-1)!.s);
   race.dispose();
 });

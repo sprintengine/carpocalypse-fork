@@ -1,4 +1,4 @@
-import { RACERS, type Moving, type Race, type Racer } from '../sim/race';
+import { RACERS, type Moving, type Race, type Racer, type Underway } from '../sim/race';
 import { TOLD } from '../sim/bombs';
 import type { Life, Match, Result } from '../sim/flags';
 import type { Bite } from '../sim/cast';
@@ -6,6 +6,7 @@ import type { Gear } from '../sim/gear';
 import type { Outbreak, Patient } from '../sim/infected';
 import type { MapId, Mode } from '../sim/maps';
 import type { Award } from '../sim/style';
+import type { Face } from './faces';
 import { KINDS, type VehicleKind } from '../sim/vehicle';
 
 /** The letters of a game code. No vowels, so that a code never spells anything, and no letters that look alike. */
@@ -30,10 +31,11 @@ export function clean(name: unknown): string {
 /** What a browser asks for. */
 export type Ask =
   /** `code` names a party. `match` is the open match that the party was in, for when the server has forgotten it. */
-  | { t: 'join'; code?: string; match?: string; token?: string; kind: VehicleKind; map?: MapId; mode?: Mode; bots?: Bite; name?: string; gear?: Gear }
+  | { t: 'join'; code?: string; match?: string; token?: string; kind: VehicleKind; map?: MapId; mode?: Mode; bots?: Bite; name?: string; gear?: Gear; face?: Face }
   | { t: 'kind'; kind: VehicleKind }
   | { t: 'name'; name: string }
   | { t: 'gear'; gear: Gear }
+  | { t: 'face'; face: Face }
   /** Without a mode, the room keeps the one that it has if people can play it on this map. */
   | { t: 'map'; map: MapId; mode?: Mode }
   /** How hard the bots play. */
@@ -41,7 +43,8 @@ export type Ask =
   /** Starts the countdown, in which everybody picks a vehicle. */
   | { t: 'go' }
   | { t: 'ready' }
-  | { t: 'back' }
+  /** Back from the race with this seed to the room. */
+  | { t: 'back'; seed?: number }
   /** Takes the whole party to an open match, or opens one for others to find. */
   | { t: 'find' }
   /** Takes the whole party to this open match. */
@@ -62,17 +65,21 @@ export const BUILD = __BUILD__;
 /** What the server says. A name is empty for people who have not given one. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
 export type Tell =
   /** `code` is the one of your own party. `match` is set in an open match, where `mates` says who belongs to your party. `late` says whether you can still jump into the race, and `busy` that the server has too many races on to start this one. */
-  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; mode: Mode; bots: Bite; /** The version of the game that the server runs. */ build: string }
+  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; mode: Mode; bots: Bite; /** The version of the game that the server runs. */ build: string }
   /** The people are the first on the grid. `late` are the others who have taken over a bot since then. */
-  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; gears: Gear[]; you: number; map: MapId; mode: Mode; bots: Bite; late: number[] }
+  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; you: number; map: MapId; mode: Mode; bots: Bite; late: number[]; /** How much boost there is in the vehicle that they get. */ fuel: number }
+  /** How things stand, for whoever has just come into the race or has not listened for a while. */
+  | ({ t: 'now'; /** The newest message of theirs that this counts. */ stamp: number } & Underway)
   /** Somebody has taken over this bot. */
-  | { t: 'late'; id: number; name: string }
+  | { t: 'late'; id: number; name: string; face: Face | '' }
   /** The open matches, and how many people are online. */
   | { t: 'open'; list: Open[]; online: number }
   /** The party could not go to that match, and stays where it is. */
   | { t: 'sorry'; why: 'gone' | 'full' | 'racing' }
   /** Who did what best so far, for everybody who has finished. */
   | { t: 'awards'; awards: Award[] }
+  /** The bot `id` has lost its temper, and is after `at`. */
+  | { t: 'rage'; id: number; at: number }
   | { t: 'end' }
   /** Nothing has happened, but the server is still there. */
   | { t: 'beat' }
@@ -82,7 +89,9 @@ export type Tell =
 /** The most, in seconds, that somebody is moved ahead to make up for the age of their message. */
 export const MAX_AGE = 0.5;
 
-const STATE = 33;
+const STATE = 36;
+/** The last three bytes are about the special move: one bit for everybody whom it was used on, and from this bit on how often it was used. */
+const USES = 20;
 const EACH = STATE + 9;
 const HEAD = 16;
 /** In capture the flag, this comes after the vehicles: how the match stands, and where the two flags are. */
@@ -112,6 +121,10 @@ function putMoving(v: DataView, o: number, r: Racer): void {
   v.setUint8(o + 27, clip(c.throttle, 255, 255));
   v.setUint8(o + 28, clip(c.brake, 255, 255));
   v.setUint8(o + 29, (c.handbrake ? 1 : 0) | (r.ragdoll ? 2 : 0) | (r.vehicle.lit ? 4 : 0) | (r.vehicle.lost << 3) | (r.dropped < TOLD ? 128 : 0));
+  // This is in every message, so a move is never lost with one of them.
+  const move = r.whom.reduce((n, id) => n | (1 << id), r.uses << USES);
+  v.setUint16(o + 33, move & 0xffff);
+  v.setUint8(o + 35, move >> 16);
 }
 
 function getMoving(v: DataView, o: number): Moving {
@@ -120,6 +133,7 @@ function getMoving(v: DataView, o: number): Moving {
   const q = [n(3, 1), n(4, 1), n(5, 1), n(6, 1)];
   const l = Math.hypot(...q);
   const f = v.getUint8(o + 29);
+  const move = v.getUint16(o + 33) | (v.getUint8(o + 35) << 16);
   return {
     pos: { x: far(0), y: far(1), z: far(2) },
     rot: l ? { x: q[0] / l, y: q[1] / l, z: q[2] / l, w: q[3] / l } : { x: 0, y: 0, z: 0, w: 1 },
@@ -129,6 +143,7 @@ function getMoving(v: DataView, o: number): Moving {
     thrown: !!(f & 2),
     lost: (f >> 3) & 15,
     bomb: !!(f & 128),
+    move: { uses: move >> USES, whom: Array.from({ length: USES }, (_, i) => i).filter((i) => move & (1 << i)) },
   };
 }
 

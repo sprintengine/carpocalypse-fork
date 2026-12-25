@@ -50,7 +50,7 @@ const GLOW = /* glsl */ `#include <emissivemap_fragment>
 /** Paint, rubber and metal that pick up dust and mud, with a few chips and some shade underneath. */
 function worn(base: THREE.MeshStandardMaterial, paint: boolean, dirt: Dirt, wheel: boolean, ill: Ill): THREE.MeshStandardMaterial {
   const m = base.clone();
-  // On ultra the land streaks past, and this keeps vehicles sharp.
+  // With motion blur the land streaks past, and this keeps vehicles sharp.
   if (quality.film) m.defines = { ...m.defines, MOVING: 1 };
   m.customProgramCacheKey = () => `worn${paint}${wheel}`;
   m.onBeforeCompile = (s) => {

@@ -93,6 +93,12 @@ export function jeep(look: Livery, k = new Kit(true), bare = false): Kit {
     lamp(k, 0.125, [x, 1.69, 0.42], '#ffe2a0');
     k.ball(0.13, [x, 1.69, 0.38], '#4a433e', 'iron', [1, 1, 0.7]);
   }
+  // The tube that its missiles come out of, on two feet.
+  k.cyl(0.15, 1.3, [0, 1.7, -0.36], IRON, 'iron', [Math.PI / 2, 0, 0], 14);
+  for (const z of [-0.98, -0.36, 0.26]) k.cyl(0.175, 0.09, [0, 1.7, z], z > 0 ? mark : '#5f5852', z > 0 ? 'paint' : 'iron', [Math.PI / 2, 0, 0], 14);
+  k.cyl(0.12, 0.02, [0, 1.7, 0.3], '#070606', 'matte', [Math.PI / 2, 0, 0], 14);
+  k.cyl(0.07, 0.16, [0, 1.7, 0.32], '#ff7a12', 'paint', [Math.PI / 2, 0, 0], 12, 0.01);
+  for (const z of [-0.76, 0.06]) k.plate([0.3, 0.14, 0.08], [0, 1.52, z], PIPE, 'iron');
   // A tall pipe up one of the back posts.
   k.tube([[-0.84, 0.5, -1.2], [-0.92, 0.62, -1.3], [-0.92, 1.66, -1.34], [-0.94, 1.78, -1.52]], 0.062, '#7a6f66', 'iron', 0.1);
   holed(k, [-0.92, 1.18, -1.32], 0.09, 0.5, [0.03, 0, 0], 3);

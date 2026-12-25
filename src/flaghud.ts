@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { portraitOf } from './faces';
 import { $, ArenaHud, arrow, icon, minutes, row, set, svg, write } from './arenahud';
 import { livery } from './render/models';
 import { TEAMS } from './sim/arena';
@@ -19,7 +20,7 @@ const ICON = {
 export class FlagHud extends ArenaHud {
   private readonly team: Team;
 
-  constructor(race: Race, mine: number, nameOf: (id: number) => string) {
+  constructor(race: Race, mine: number, nameOf: (id: number) => string, private readonly faceOf: (id: number) => string) {
     super(race, mine, nameOf, 'teams', [ICON.flag, ICON.flag, ICON.home]);
     this.team = teamOf(mine);
     $('#sides').querySelectorAll<HTMLElement>('div').forEach((e, i) => {
@@ -118,8 +119,9 @@ export class FlagHud extends ArenaHud {
       rows.at(-1)!.style.setProperty('--team', TEAMS[team].colour);
       for (const r of this.race.standings) {
         if (teamOf(r.id) !== team) continue;
-        const dot = document.createElement('i');
-        dot.style.background = livery(r.colour).paint;
+        const dot = portraitOf(this.faceOf(r.id)) ?? document.createElement('i');
+        if (dot instanceof HTMLImageElement) dot.style.setProperty('--paint', TEAMS[team].colour);
+        else dot.style.background = livery(r.colour).paint;
         const l: Life = lives[r.id];
         add(r.id === this.mine ? 'me' : '', dot, this.nameOf(r.id), String(l.scored), String(l.sent), String(l.broke));
       }

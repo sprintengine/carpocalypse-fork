@@ -12,7 +12,7 @@ interface Mind extends Base {
   until: number;
   /** How fast they want to drive at most, in m/s. */
   pace: number;
-  /** How well they do this, from 0 to 1. Nobody would have fun with twelve perfect drivers. */
+  /** How well they do this, from 0 to 1. It is their cunning, and in an easy game they have little of it. Nobody would have fun with twelve perfect drivers. */
   wits: number;
 }
 
@@ -32,15 +32,23 @@ const BOMB = 6;
 /** Drives the bots in infected. The healthy ones keep away from the others, and the infected ones hunt. */
 export class Herd extends Pilot<Mind> {
   private readonly havens: [number, number][];
+  /** To how many of them they know the way. */
+  private known = 0;
 
   constructor(race: Race, private readonly plague: Infected, rand: () => number) {
-    super(race, plague, rand, (_, mind) => ({ ...mind, to: null, after: null, until: -9, pace: 60, wits: rand() }));
+    super(race, plague, rand, (r, mind) => ({ ...mind, to: null, after: null, until: -9, pace: 60, wits: race.bite === 'easy' ? 0.35 * (r.mind?.sly ?? 0.5) : 0.25 + 0.65 * (r.mind?.sly ?? 0.5) }));
     this.havens = plague.spots;
   }
 
   moved(r: Racer): void {
     super.moved(r);
     Object.assign(this.minds[r.id], { to: null, after: null, until: -9 });
+  }
+
+  /** While they wait for the start, they learn the ways to their havens one by one. All of them at once would make the game stutter. */
+  drive(r: Racer): void {
+    if (this.known < this.havens.length && this.plague.held(r)) this.plague.nav.to(...this.havens[this.known++], false);
+    super.drive(r);
   }
 
   /** Healthy bots get careless when somebody who hunts alone catches nobody for long, from 0 to 1. Otherwise a round could go by without anything happening. */
@@ -124,7 +132,7 @@ export class Herd extends Pilot<Mind> {
       for (const o of race.racers) {
         if (this.plague.sick(o) || !this.there(o)) continue;
         // The others who are after the same one count, so that they spread out.
-        const others = race.racers.filter((q) => q !== r && this.plague.sick(q) && this.minds[q.id].after === o).length;
+        const others = race.racers.filter((q) => q !== r && q.bot && this.plague.sick(q) && this.minds[q.id].after === o).length;
         // Somebody may stand where no way leads, such as close to a wall, and is not safe there.
         const far = nav.costAt(way, ...nav.nearest(o.vehicle.pos.x, o.vehicle.pos.z)) * (o === old ? 0.8 : 1) + others * 14 + this.rand() * 8;
         if (far < least) [least, mind.after] = [far, o];

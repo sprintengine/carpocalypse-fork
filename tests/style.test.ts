@@ -119,6 +119,19 @@ test('being put back on the road is not a jump', () => {
   race.dispose();
 });
 
+test('nobody passes somebody who is put back on the road behind them', () => {
+  const race = alone(['jeep', 'jeep']);
+  const [a, b] = race.racers;
+  put(a, flat() + 20, 1.6, 15);
+  put(b, flat() + 22, 4.8, 15);
+  run(race, 0.1);
+  const { pos } = b.vehicle;
+  race.reset(b);
+  expect(Math.hypot(b.vehicle.pos.x - pos.x, b.vehicle.pos.z - pos.z)).toBeGreaterThan(3);
+  expect(ways(run(race, 0.5), a.id)).toEqual([]);
+  race.dispose();
+});
+
 test('others see the flames of a boost, but keep no count of it', () => {
   const race = alone(['jeep', 'jeep']);
   const [a, b] = race.racers;
@@ -136,6 +149,8 @@ test('others see the flames of a boost, but keep no count of it', () => {
 });
 
 test('a room gives its awards to people, and only to those who have finished', () => {
+  // Two bots at the wheel may cross the line together, and in this race they do not.
+  const seed = vi.spyOn(Math, 'random').mockReturnValue(0.42);
   let now = 1000;
   const room = new Room('TEST', 'canyon', () => now);
   const people = [0, 1].map((i) => {
@@ -150,11 +165,14 @@ test('a room gives its awards to people, and only to those who have finished', (
     now += 50;
     room.tick();
   }
-  expect(Math.min(awards(0).length, awards(1).length)).toBe(0);
+  // Both may cross the line within the same second, so what counts is that nobody hears of it before they are there.
+  const { racers } = (room as unknown as { race: Race }).race;
+  for (const i of [0, 1]) if (awards(i).length) expect(racers[i].finishedAt).not.toBeNull();
   const [{ awards: got }] = [...awards(0), ...awards(1)];
   expect(got.length).toBeGreaterThan(0);
   for (const a of got) expect(a.id).toBeLessThan(2);
   room.close();
+  seed.mockRestore();
 });
 
 test('a ram with the boost on throws the other away about twice as hard', () => {
@@ -193,7 +211,8 @@ test('the small slips of an ordinary bend earn nothing', () => {
 
 test('a bot goes for a person who is just ahead, and uses its boost to get there', () => {
   const race = new Race(track, ['jeep'], 1, 3, 2);
-  while (race.time < 0.5) race.step();
+  // Nobody rams in the first seconds.
+  while (race.time < 4.5) race.step();
   race.events = [];
   const [me, bot] = race.racers;
   put(me, flat() + 13, 4, 18);

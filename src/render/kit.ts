@@ -217,5 +217,7 @@ export function free(gone: THREE.Object3D): void {
   gone.traverse((o) => {
     (o as THREE.Mesh).geometry?.dispose();
     if (o instanceof THREE.InstancedMesh) o.dispose();
+    // The pictures that were painted for this thing alone. Most others are shared by all the maps.
+    for (const t of (o.userData.own ?? []) as THREE.Texture[]) t.dispose();
   });
 }

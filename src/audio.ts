@@ -1,4 +1,5 @@
 import { Music } from './music';
+import type { Move } from './sim/moves';
 import type { VehicleKind } from './sim/vehicle';
 import { gainOf, keptVolume, type Part } from './volume';
 
@@ -33,6 +34,9 @@ const ENGINES: Record<VehicleKind, { idle: number; full: number; vol: number }> 
 };
 
 interface Loop { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode }
+
+/** How long a recording that did not arrive is left alone, in milliseconds. It gets longer every time. */
+const AGAIN = 10_000;
 
 /** Plays the recordings. They are fetched after the first picture, so they do not hold up the game. */
 export class Sound {
@@ -75,13 +79,20 @@ export class Sound {
   }
 
   /** The recording, or nothing while it is still on its way. */
-  private buffer(name: string): AudioBuffer | null {
+  private buffer(name: string, again = AGAIN): AudioBuffer | null {
     const b = this.ready.get(name);
     if (b || !this.ctx || this.asked.has(name)) return b ?? null;
     this.asked.add(name);
     const { ctx } = this;
     void this.fetch(name).then(async (data) => {
       if (data) this.ready.set(name, await ctx.decodeAudioData(data));
+      // The connection was gone for a moment, so it tries again a while later.
+      else {
+        setTimeout(() => {
+          this.asked.delete(name);
+          this.buffer(name, again * 2);
+        }, again);
+      }
       this.raw.delete(name);
     }).catch(() => {});
     return null;
@@ -200,7 +211,8 @@ export class Sound {
   /** Plays a sound once, and never the same version twice in a row. */
   private shot(s: Shot, vol: number, rate = 0.93 + Math.random() * 0.14): void {
     const { ctx } = this;
-    if (!ctx || vol < 0.02 || this.playing > 18) return;
+    // Until the browser lets the sound start, everything would wait and then go off at the same moment.
+    if (ctx?.state !== 'running' || vol < 0.02 || this.playing > 18) return;
     const known = versions(s).filter((v) => this.ready.has(v));
     const fresh = known.filter((v) => v !== this.lastOf.get(s));
     const list = fresh.length ? fresh : known;
@@ -253,6 +265,29 @@ export class Sound {
     this.lastBlast = now;
     this.shot('crash', near, 0.55);
     this.shot('thump', near, 0.4);
+  }
+
+  /** Somebody uses the special move of their vehicle. All of it is made of the other recordings, played faster or slower. */
+  move(what: Move, near: number): void {
+    if (what === 'missile') {
+      this.shot('boost', near * 0.8, 0.62);
+      this.shot('thump', near * 0.7, 0.8);
+    } else if (what === 'hop') this.shot('boost', near * 0.7, 1.5);
+    else if (what === 'fire') {
+      this.shot('burn', near * 0.6, 1.25);
+      this.shot('boost', near * 0.6, 0.85);
+    } else {
+      this.shot('knock', near * 0.8, 0.55);
+      this.shot('thump', near * 0.6, 0.6);
+    }
+  }
+
+  /** A move has got somebody. The missile makes the noise of its blast. */
+  struck(what: Move, near: number): void {
+    if (what === 'flip') {
+      this.shot('crash', near * 0.9, 0.8);
+      this.shot('thump', near, 0.55);
+    } else if (what === 'fire') this.shot('burn', near * 0.6, 1.5);
   }
 
   fence(near: number): void {

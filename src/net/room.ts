@@ -5,6 +5,7 @@ import { teamOf } from '../sim/flags';
 import { OUTBREAK } from '../sim/infected';
 import { isMap, mapAfter, modeOn, trackOf, type MapId, type Mode } from '../sim/maps';
 import { PACE, type VehicleKind } from '../sim/vehicle';
+import { isFace, type Face } from './faces';
 import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Open, type Tell } from './wire';
 
 /** The way back to one browser. The room does not know what kind of connection it is. */
@@ -17,6 +18,7 @@ export interface Player {
   kind: VehicleKind;
   name: string;
   gear: Gear;
+  face: Face | '';
   /** They have picked their vehicle for the next race. */
   ready: boolean;
   send: Send | null;
@@ -30,12 +32,18 @@ export interface Player {
   stampAt: number;
   /** The newest message about where they are, until the next step. */
   mine: Mine | null;
+  /** They may have missed something, such as a bomb or a broken fence, and have to be told how things stand. */
+  behind: boolean;
+  /** Whether their last message said that they had just dropped a bomb. */
+  bombed: boolean;
   /** How far this clock is ahead of theirs, counting the usual delay, in milliseconds. */
   ahead: number | null;
 }
 
 /** How long the server waits before it steers for somebody who has gone quiet. */
 const QUIET = 1000;
+/** After this long without a word, their page may not have looked at the messages in between. */
+const GAP = 400;
 /** Until this long, they carry on from where their own screen shows them. After it, they carry on from where the server got to. */
 const GONE = 3000;
 /** How long somebody whose connection was lost keeps their place on the start line. */
@@ -159,19 +167,20 @@ export class Room {
     const kinds = this.players.map((p) => p.kind);
     const names = this.players.map((p) => p.name);
     const gears = this.players.map((p) => p.gear);
+    const faces = this.players.map((p) => p.face);
     const ready = this.players.map((p) => p.ready);
     const { left, racing } = this;
     const match = this.open ? this.code : null;
     const late = (this.toldLate = this.joinable);
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late, busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, gears, ready, left, map: this.map, mode: this.mode, bots: this.bots, build: BUILD }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late, busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, left, map: this.map, mode: this.mode, bots: this.bots, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
-  join(send: Send, kind: VehicleKind, token: string | undefined, fresh: () => string, name = '', gear?: Gear, party = this.code): string | null {
+  join(send: Send, kind: VehicleKind, token: string | undefined, fresh: () => string, name = '', gear?: Gear, party = this.code, face?: Face): string | null {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), party, kind, name: '', gear: {}, ready: false, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, ahead: null };
+      p = { token: fresh(), party, kind, name: '', gear: {}, face: '', ready: false, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null };
       this.players.push(p);
       this.stirred = true;
       this.hold();
@@ -180,6 +189,7 @@ export class Room {
     if (p.id < 0) p.kind = kind;
     p.name = clean(name);
     p.gear = gearFrom(gear);
+    p.face = isFace(face) ? face : '';
     // The same page may be open twice. The older one has to let go, or the two would fight over the vehicle.
     if (p.send && p.send !== send) this.tell(p, { t: 'no', why: 'moved' });
     p.send = send;
@@ -224,7 +234,8 @@ export class Room {
   }
 
   private begin(p: Player): void {
-    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, gears: this.gears, you: p.id, map: this.map, mode: this.mode, bots: this.bots, late: this.late });
+    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, mode: this.mode, bots: this.bots, late: this.late, fuel: this.race!.racers[p.id].fuel });
+    p.behind = true;
   }
 
   /** The bots that somebody can still take over. */
@@ -240,7 +251,7 @@ export class Room {
     const { track } = race;
     if (race.flags) return race.flags.left > LAST;
     // There is always one more round of infected to come, except in the last one.
-    if (race.infected) return race.infected.round < OUTBREAK.rounds || race.infected.left > LAST;
+    if (race.infected) return race.infected.round < OUTBREAK.rounds || (race.infected.ended === null && race.infected.left > LAST);
     return Math.max(...race.racers.map((r) => r.progress)) < LATE * track.distance(race.laps);
   }
 
@@ -257,11 +268,13 @@ export class Room {
     const { id } = bots.reduce((a, b) => (far(b) < far(a) ? b : a));
     Object.assign(p, { id, ready: false, spell: (p.spell + 1) % 256, heardAt: this.now(), stamp: 0, stampAt: this.now(), mine: null });
     while (this.names.length <= id) this.names.push('');
+    while (this.faces.length <= id) this.faces.push('');
     this.names[id] = p.name;
+    this.faces[id] = p.face;
     if (id >= this.kinds.length && !this.late.includes(id)) this.late.push(id);
     race.late.add(id);
     this.begin(p);
-    for (const q of this.players) if (q !== p && q.id >= 0) this.tell(q, { t: 'late', id, name: p.name });
+    for (const q of this.players) if (q !== p && q.id >= 0) this.tell(q, { t: 'late', id, name: p.name, face: p.face });
     this.tellRoom();
   }
 
@@ -283,6 +296,7 @@ export class Room {
   /** Who is on the grid of this race. */
   private kinds: VehicleKind[] = [];
   private names: string[] = [];
+  private faces: (Face | '')[] = [];
   private gears: Gear[] = [];
   private late: number[] = [];
 
@@ -311,6 +325,9 @@ export class Room {
     } else if (data.t === 'gear') {
       p.gear = gearFrom(data.gear);
       this.tellRoom();
+    } else if (data.t === 'face' && isFace(data.face)) {
+      p.face = data.face;
+      this.tellRoom();
     } else if (data.t === 'map' && isMap(data.map)) {
       // The map of a race that is on cannot change, and neither can what people play there.
       if (!this.race) [this.map, this.mode] = [data.map, modeOn(data.map, data.mode ?? this.mode)];
@@ -331,6 +348,8 @@ export class Room {
     } else if (data.t === 'jump') {
       this.jump(p);
     } else if (data.t === 'back' || data.t === 'leave') {
+      // The next race may have begun while this was on its way, and their page is in that one by now.
+      if (data.t === 'back' && data.seed !== undefined && this.race && p.id >= 0 && data.seed !== this.seed) return;
       // They want to change something first.
       p.ready = false;
       this.quit(p);
@@ -350,6 +369,7 @@ export class Room {
     const grid = this.grid();
     this.kinds = grid.map((p) => p.kind);
     this.names = grid.map((p) => p.name);
+    this.faces = grid.map((p) => p.face);
     this.gears = grid.map((p) => p.gear);
     this.late = [];
     this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode);
@@ -377,6 +397,7 @@ export class Room {
     if (!r) return;
     p.spell = (p.spell + 1) % 256;
     p.mine = null;
+    p.behind = true;
     this.steer(r);
   }
 
@@ -401,11 +422,17 @@ export class Room {
     p.stamp = m.stamp;
     p.stampAt = this.now();
     if (m.spell !== p.spell) return;
+    // A page can stop for a moment, or the connection.
+    if (p.stampAt - p.heardAt > GAP) p.behind = true;
     const { steer, throttle, brake, boost } = m.me.controls;
     // Behind the finish the vehicle drives itself.
     if ((steer || throttle || brake || boost) && this.race.racers[p.id].finishedAt === null) this.stirred = true;
     p.heardAt = p.stampAt;
     // After a hold-up many of these arrive at once. Only the last one counts, or the vehicle would jump back first.
+    // But a bomb that one of the others told of must not get lost with it.
+    const fresh = m.me.bomb && !p.bombed;
+    p.bombed = m.me.bomb;
+    m.me.bomb = fresh || !!p.mine?.me.bomb;
     p.mine = m;
   }
 
@@ -421,9 +448,12 @@ export class Room {
     if (p.ahead === null || Math.abs(ahead - p.ahead) > 1000) p.ahead = ahead;
     const late = ahead - p.ahead;
     p.ahead += late * 0.05;
-    r.remote = true;
     r.bot = false;
     race!.follow(r, m.me, Math.min(MAX_AGE, Math.max(0, m.delay + late) / 1000) * PACE);
+    r.remote = true;
+    // Their page is up and running now, which can take a while after the start of a spell.
+    if (p.behind) this.tell(p, { t: 'now', stamp: m.stamp, ...race!.underway });
+    p.behind = false;
   }
 
   /** Call this often. It runs as many steps of the race as the clock asks for. */
@@ -458,6 +488,7 @@ export class Room {
       race.step();
       // On an arena the server decides when somebody is out and where they start again, and it puts everybody somewhere else for each round of infected, so it takes the wheel for that moment.
       for (const e of race.events) if (e.type === 'broke' || e.type === 'back') for (const p of this.players) if (p.id === e.id) this.takeWheel(p);
+      for (const e of race.events) if (e.type === 'rage') for (const p of this.players) if (p.id >= 0) this.tell(p, { t: 'rage', id: e.id, at: e.at });
       race.events = [];
       if (++this.steps % NEWS_EVERY === 0) this.news();
       if (this.steps % AWARDS_EVERY === 0) this.praise();
@@ -509,7 +540,9 @@ export class Room {
   }
 
   close(): void {
-    this.race?.dispose();
+    const { race } = this;
+    // After a crash inside the physics engine this can fail as well, and the room must not try it again.
     this.race = null;
+    race?.dispose();
   }
 }

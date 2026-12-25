@@ -22,7 +22,7 @@ export abstract class Contest {
   constructor(protected readonly race: Race) {
     this.arena = race.track.map.arena!;
     this.nav = navOf(race.track);
-    this.blown = new Float32Array(race.racers.length).fill(-1);
+    this.blown = new Float32Array(race.racers.length).fill(-99);
     this.trouble = race.racers.map(() => ({ lies: 0, stuck: 0 }));
   }
 
@@ -42,6 +42,11 @@ export abstract class Contest {
     return this.out(r);
   }
 
+  /** Nothing can harm them at the moment. */
+  safe(_: Racer): boolean {
+    return false;
+  }
+
   /** They carry something that is too heavy for a boost. */
   laden(_: Racer): boolean {
     return false;
@@ -52,8 +57,11 @@ export abstract class Contest {
     const { race } = this;
     const v = r.vehicle;
     const { x, y, z } = v.pos;
-    for (const q of this.arena.vents) {
-      const blow = Math.floor((race.time - q.at) / VENT.every);
+    // A crash against a cliff can press somebody through the ground, and they would fall for ever.
+    if (y < race.track.heightAt(x, z) - 4) return this.stand(r);
+    for (const [i, q] of this.arena.vents.entries()) {
+      // Every vent has numbers of its own, or somebody who comes from one would drive over the next one and nothing would happen.
+      const blow = Math.floor((race.time - q.at) / VENT.every) * this.arena.vents.length + i;
       if (ventAt(q, race.time) !== 2 || this.blown[r.id] === blow || Math.hypot(q.x - x, q.z - z) > q.radius || y > race.track.heightAt(q.x, q.z) + 3) continue;
       this.blown[r.id] = blow;
       const now = v.body.linvel();
@@ -69,9 +77,9 @@ export abstract class Contest {
     if (t.lies > LIES || t.stuck > STUCK) this.upright(r);
   }
 
-  /** Puts somebody on their wheels where they are, or on the nearest free ground. A bot that got stuck goes further from the lava and the walls, and looks at where it wants to go. */
+  /** Puts somebody on their wheels where they are, or on the nearest free ground. A bot that got stuck goes further from the lava and the walls, and looks at where it wants to go. Whoever lies in a wreck has to wait until it is over. */
   upright(r: Racer, to?: { x: number; z: number }): void {
-    if (this.out(r) || this.over || r.vehicle.inLava || len(r.vehicle.body.linvel()) > 6) return;
+    if (this.out(r) || this.over || r.ragdoll || r.vehicle.inLava || len(r.vehicle.body.linvel()) > 6) return;
     this.stand(r, to);
   }
 

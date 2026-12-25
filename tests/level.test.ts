@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { autoFor, choose, keepPixels, keptPixels, levelFor, LOOKS, ratioFor, suggest, suits } from '../src/render/level';
+import { autoFor, Budget, change, changes, changesFrom, CHOICES, choose, isLive, keepPixels, keptPixels, KNOBS, levelFor, LEVELS, lookFor, LOOKS, mostFor, needsFilm, ratioFor, reloads, SHARP, suggest, suits, unchange } from '../src/render/level';
 
 beforeEach(() => {
   const kept = new Map<string, string>();
@@ -17,13 +17,13 @@ test('a device starts on medium, and the choice of the player comes first', () =
 });
 
 test('a laptop starts softer than a phone, and high and ultra stay as sharp as they can be', () => {
-  const { pixels, ratio } = LOOKS.medium;
+  const { pixels, ratio } = SHARP.medium;
   expect(ratioFor(pixels, 390, 844, ratio)).toBe(1.6);
   const laptop = ratioFor(pixels, 1710, 896, ratio);
   expect(laptop).toBeGreaterThan(1.1);
   expect(laptop).toBeLessThan(1.3);
   expect(ratioFor(pixels, 5120, 2880, ratio)).toBe(0.75);
-  for (const level of ['high', 'ultra'] as const) expect(ratioFor(LOOKS[level].pixels, 1710, 896, 2)).toBe(2);
+  for (const level of ['high', 'ultra'] as const) expect(ratioFor(SHARP[level].pixels, 1710, 896, 2)).toBe(2);
 });
 
 test('only a fast graphics card moves up from medium', () => {
@@ -41,4 +41,71 @@ test('the sharpness that worked is kept for each setting', () => {
   expect([keptPixels('medium'), keptPixels('low')]).toEqual([1234568, null]);
   localStorage.setItem('graphics-pixels-medium', 'oops');
   expect(keptPixels('medium')).toBeNull();
+});
+
+test('every setting has a choice that exists for every option', () => {
+  for (const level of LEVELS) for (const k of KNOBS) expect(CHOICES[k] as readonly number[], `${level} ${k}`).toContain(LOOKS[level][k]);
+});
+
+test('phones do not load what only computers can draw', () => {
+  expect(LEVELS.map((l) => needsFilm(LOOKS[l]))).toEqual([false, false, true, true, true]);
+  for (const level of ['low', 'medium'] as const) expect(LOOKS[level]).toMatchObject({ distant: 0, soft: 0, river: 0, paint: 0, land: 0 });
+});
+
+test('a change stays on top of the setting, until it is changed back', () => {
+  choose('ultra');
+  change('ultra', 'streaks', 0);
+  change('ultra', 'smooth', 8);
+  expect(lookFor('ultra')).toEqual({ ...LOOKS.ultra, streaks: 0, smooth: 8 });
+  change('ultra', 'streaks', 1);
+  expect(changes()).toEqual({ smooth: 8 });
+  unchange();
+  expect(lookFor('ultra')).toEqual(LOOKS.ultra);
+});
+
+test('broken changes are left out', () => {
+  for (const kept of [null, '', '{oops', 'null', '7', '[]', '{"smooth":3}', '{"smooth":"4"}', '{"other":1}']) expect(changesFrom(kept)).toEqual({});
+  expect(changesFrom('{"smooth":2,"glow":9}')).toEqual({ smooth: 2 });
+});
+
+test('only what the land is built from makes the game load again', () => {
+  const { high, medium } = LOOKS;
+  expect(reloads(high, high, true)).toBe(false);
+  expect(reloads(high, { ...high, streaks: 1, smooth: 8, scale: 150 }, true)).toBe(false);
+  expect(reloads(high, { ...high, textures: 4 }, true)).toBe(true);
+  // Medium has nothing loaded that could draw a glow.
+  expect(reloads(medium, { ...medium, glow: 1 }, false)).toBe(true);
+  expect(reloads(medium, { ...medium, scale: 75, adapt: 0 }, false)).toBe(false);
+  // The browser smooths edges there, and it only knows on and off.
+  expect([8, 0].map((smooth) => reloads(medium, { ...medium, smooth }, false))).toEqual([false, true]);
+  expect([isLive('smooth', true), isLive('smooth', false)]).toEqual([true, false]);
+});
+
+test('a chosen resolution counts in pixels of the screen', () => {
+  expect(mostFor('high', LOOKS.high, 3)).toBe(2);
+  expect(mostFor('high', { ...LOOKS.high, scale: 150 }, 1)).toBe(1.5);
+  expect(mostFor('medium', { ...LOOKS.medium, scale: 50 }, 3)).toBe(1.5);
+});
+
+test('a slow moment in a small window does not make a big one soft for good', () => {
+  const b = new Budget(2.2e6);
+  b.drop(1.2e6, 0.9e6);
+  b.drop(0.9e6, 0.6e6);
+  expect(b.pixels).toBe(0.6e6);
+  b.climb(0.9e6);
+  expect(b.pixels).toBe(0.9e6);
+  b.climb(1.2e6);
+  expect(b.pixels).toBe(2.2e6);
+});
+
+test('what was too much in a big window is not forgotten in a small one', () => {
+  const b = new Budget(Infinity);
+  b.drop(5.2e6, 3.7e6);
+  b.climb(2e6);
+  expect(b.pixels).toBe(3.7e6);
+  b.drop(1.2e6, 0.9e6);
+  b.climb(1.2e6);
+  expect(b.pixels).toBe(3.7e6);
+  b.climb(5.2e6);
+  expect(b.pixels).toBe(Infinity);
 });

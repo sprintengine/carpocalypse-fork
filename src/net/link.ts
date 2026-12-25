@@ -4,6 +4,7 @@ import type { MapId, Mode } from '../sim/maps';
 import type { Race, Racer } from '../sim/race';
 import type { Award } from '../sim/style';
 import { PACE, type VehicleKind } from '../sim/vehicle';
+import type { Face } from './faces';
 import { MAX_AGE, readNews, writeMine, type Ask, type News, type Open, type Tell } from './wire';
 
 type Lobby = Extract<Tell, { t: 'room' }>;
@@ -15,6 +16,8 @@ const SEND_EVERY = 45;
 const SILENCE = 1200;
 /** News that is older than this when a frame gets to it was left over from before the page slept. */
 const OLD = 500;
+/** After this long without news, the special moves that others have used meanwhile are over, so they are not shown any more. */
+const PAST = 1000;
 /** How many seconds without a word from the server mean that the connection is dead, even if the browser has not noticed. */
 const DEAD = 4;
 /** The same while a connection is being made. The first one may have to wait for the server to start. */
@@ -42,10 +45,14 @@ export class Link {
   lobby: Lobby | null = null;
   onRoom: (l: Lobby) => void = () => {};
   /** `late` are the people who have taken over a bot since the start. */
-  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], mode: Mode) => void = () => {};
+  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], faces: string[], fuel: number, mode: Mode) => void = () => {};
+  /** These fences are down. */
+  onFences: (broken: number[]) => void = () => {};
   onAwards: (awards: Award[]) => void = () => {};
+  /** A bot has lost its temper with somebody. */
+  onRage: (id: number, at: number) => void = () => {};
   /** Somebody has taken over a bot. */
-  onLate: (id: number, name: string) => void = () => {};
+  onLate: (id: number, name: string, face: string) => void = () => {};
   /** The open matches that the party could go to, and how many people are online. */
   onOpen: (list: Open[], online: number) => void = () => {};
   /** The party could not go to the match that it wanted. */
@@ -61,6 +68,9 @@ export class Link {
   private tries = 0;
   private race: Race | null = null;
   private you = 0;
+  /** The race that the server has started last, and the one that this page has gone back from. */
+  private seed: number | null = null;
+  private left: number | null = null;
   /** The spell of driving that this page has caught up with. A fresh page has to hear from the server first. */
   private spell: number | null = null;
   private delay = 60;
@@ -68,12 +78,17 @@ export class Link {
   private newsAt = 0;
   /** The newest message about the race, until the next frame. */
   private latest: News | null = null;
+  /** Who had just dropped a bomb in the last message, and when a frame last looked at the news. */
+  private bombed: boolean[] = [];
+  private lookedAt = 0;
+  /** When the race here last took in some news. */
+  private toldAt = 0;
   /** Seconds since the server last said anything. A page that sleeps does not count them. */
   private quiet = 0;
   private counting = false;
 
   /** `map`, `bots` and `mode` are what a new room starts with. */
-  constructor(private kind: VehicleKind, private readonly map: MapId, private readonly at: Surroundings = browser(), private name = '', private gear: Gear = {}, private readonly bots: Bite = 'carnage', private readonly mode?: Mode) {}
+  constructor(private kind: VehicleKind, private readonly map: MapId, private readonly at: Surroundings = browser(), private name = '', private gear: Gear = {}, private readonly bots: Bite = 'carnage', private face?: Face, private readonly mode?: Mode) {}
 
   /** Makes a new party, or joins the one with this code. */
   open(code?: string): void {
@@ -126,15 +141,23 @@ export class Link {
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => {
       const token = (this.code && this.at.kept.getItem(`room-${this.code}`)) || undefined;
-      this.ask({ t: 'join', code: this.code, match: this.lobby?.match ?? undefined, token, kind: this.kind, map: this.lobby?.map ?? this.map, mode: this.lobby?.mode ?? this.mode, bots: this.lobby?.bots ?? this.bots, name: this.name, gear: this.gear });
+      this.ask({ t: 'join', code: this.code, match: this.lobby?.match ?? undefined, token, kind: this.kind, map: this.lobby?.map ?? this.map, mode: this.lobby?.mode ?? this.mode, bots: this.lobby?.bots ?? this.bots, name: this.name, gear: this.gear, face: this.face });
     };
     ws.onmessage = (e) => {
       if (ws !== this.ws) return;
       this.quiet = 0;
       if (typeof e.data === 'string') return this.told(JSON.parse(e.data) as Tell);
       // After a hold-up many of these arrive at once. Only the last one counts, or everybody would jump back first.
-      this.latest = readNews(e.data as ArrayBuffer);
+      const news = readNews(e.data as ArrayBuffer);
       this.newsAt = this.at.now();
+      // But a bomb that one of the others told of must not get lost with it, unless the page sleeps and it is long gone.
+      const old = this.newsAt - this.lookedAt < OLD ? this.latest : null;
+      news.racers.forEach(({ moving }, i) => {
+        const fresh = moving.bomb && !this.bombed[i];
+        this.bombed[i] = moving.bomb;
+        moving.bomb = fresh || !!old?.racers[i]?.moving.bomb;
+      });
+      this.latest = news;
     };
     ws.onclose = () => {
       if (ws === this.ws && this.wanted) this.again();
@@ -161,19 +184,33 @@ export class Link {
       this.tries = 0;
       this.lobby = m;
       this.code = m.code;
+      if (!m.racing) this.left = null;
       this.kind = m.kinds[m.you];
       this.at.kept.setItem(`room-${m.code}`, m.token);
       this.onRoom(m);
     } else if (m.t === 'start') {
-      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late, m.mode);
+      this.seed = m.seed;
+      // They went back while the connection was down, so the server has not heard of it.
+      if (m.seed === this.left) return this.ask({ t: 'back', seed: m.seed });
+      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late, m.faces, m.fuel, m.mode);
+    } else if (m.t === 'now') {
+      if (!this.race) return;
+      // This already counts the bombs of all the messages before it.
+      for (const r of this.latest?.racers ?? []) r.moving.bomb = false;
+      const here = this.race.bombs.list.map((b) => b.id);
+      this.race.resume(this.you, m, (b) => b.owner === this.you && (this.bombs.get(b.id) ?? Infinity) > m.stamp);
+      for (const b of this.race.bombs.list) if (!here.includes(b.id)) this.bombs.set(b.id, 0);
+      this.onFences(m.broken);
     } else if (m.t === 'late') {
-      this.onLate(m.id, m.name);
+      this.onLate(m.id, m.name, m.face);
     } else if (m.t === 'open') {
       this.onOpen(m.list, m.online);
     } else if (m.t === 'sorry') {
       this.onSorry(m.why);
     } else if (m.t === 'awards') {
       this.onAwards(m.awards);
+    } else if (m.t === 'rage') {
+      this.onRage(m.id, m.at);
     } else if (m.t === 'end') {
       this.free();
       this.onEnd();
@@ -194,6 +231,11 @@ export class Link {
   call(name: string): void {
     this.name = name;
     this.ask({ t: 'name', name });
+  }
+
+  show(face: Face): void {
+    this.face = face;
+    this.ask({ t: 'face', face });
   }
 
   wear(gear: Gear): void {
@@ -233,13 +275,15 @@ export class Link {
 
   /** Takes over a bot in the race that is on. */
   jump(): void {
+    this.left = null;
     this.ask({ t: 'jump' });
   }
 
   /** Back from the race to the room. */
   back(): void {
     this.race = null;
-    this.ask({ t: 'back' });
+    this.left = this.seed;
+    this.ask({ t: 'back', seed: this.seed ?? undefined });
   }
 
   leave(): void {
@@ -249,6 +293,9 @@ export class Link {
     this.shut();
   }
 
+  /** The stamp of the first message after each bomb was dropped. */
+  private readonly bombs = new Map<number, number>();
+
   /** Whether this page is in the race that the room is running. */
   get following(): boolean {
     return !!this.race;
@@ -257,10 +304,14 @@ export class Link {
   /** Follows the server in this race from now on. */
   follow(race: Race, you: number): void {
     // After a short break this page still has the wheel.
-    if (race !== this.race) this.spell = null;
+    if (race !== this.race) {
+      this.spell = null;
+      this.bombs.clear();
+    }
     this.race = race;
     this.you = you;
     this.latest = null;
+    this.bombed = [];
     this.newsAt = this.at.now();
     race.judge = false;
     for (const r of race.racers) r.remote = r.id !== you;
@@ -310,13 +361,17 @@ export class Link {
       r.s = race.track.placeOf(s.progress);
       if (net) r.route = race.track.locateOn(x, y, z, r.s, race.track.routes.find((q) => r.s >= q.s0 && r.s <= q.s1) ?? r.route).route;
     };
+    // A page that has just come, or was hidden for a while, knows nothing of what they did before.
+    const fresh = this.spell === null || now - this.toldAt > PAST;
+    this.toldAt = now;
     n.racers.forEach((s, i) => {
       const r = race.racers[i];
       r.place = s.place;
       r.finishedAt = s.finishedAt;
       if (i !== this.you) {
+        if (fresh) race.moves.hear(r, s.moving.move, true);
         r.remote = true;
-        if (net && Math.abs(race.track.apart(r.s, race.track.placeOf(s.progress))) > 40) jump(r, s);
+        if (Math.abs(race.track.apart(r.s, race.track.placeOf(s.progress))) > 40) jump(r, s);
         r.progress = s.progress;
         race.follow(r, s.moving, age);
       } else if (n.spell !== this.spell) {
@@ -339,10 +394,12 @@ export class Link {
     const now = this.at.now();
     const { latest } = this;
     this.latest = null;
+    this.lookedAt = now;
     if (latest && now - this.newsAt < OLD) this.news(latest);
     if (now - this.newsAt > SILENCE) this.release(race);
     if (this.spell === null || now - this.sentAt < SEND_EVERY || this.ws?.readyState !== OPEN) return;
     this.sentAt = now;
+    for (const b of race.bombs.list) if (!this.bombs.has(b.id)) this.bombs.set(b.id, now >>> 0);
     this.ws.send(writeMine(race.racers[this.you], this.spell, now, this.delay) as Uint8Array<ArrayBuffer>);
   }
 }

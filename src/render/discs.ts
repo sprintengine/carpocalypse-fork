@@ -4,18 +4,20 @@ import type { Race } from '../sim/race';
 import type { Actors } from './actors';
 
 /** Somebody who gets a disc over their vehicle. Only real people have a name, and a ring around the disc. */
-export interface Marked { id: number; colour: string; name: string | null; foe: boolean }
+export interface Marked { id: number; colour: string; name: string | null; /** The address of their picture. */ face: string | null; foe: boolean }
 
 /** How big things are: in metres when they are near, but at least and at most this many pixels from the middle to the edge. */
-const SIZE = { person: [0.62, 8, 17], bot: [0.3, 3.5, 8], name: [0.62, 10, 16] } as const;
+const SIZE = { person: [0.95, 12, 21], bot: [0.3, 3.5, 8], name: [0.62, 10, 16] } as const;
 /** A name is drawn this big, in pixels of the picture that holds all the names. */
 const ROW = { wide: 512, high: 64 };
 const colour = new THREE.Color();
+/** The pixels of one picture. */
+const FACE = 128;
 /** Over the roof, in metres. */
 const OVER = 1.1;
 
 /**
- * A small disc over every other vehicle. People from the room have a larger one with a bright ring and their name, and
+ * A small disc over every other vehicle. People from the room have a larger one with their picture and their name, and
  * those also show through hills, only fainter. Whoever is infected has a green triangle. Everything is drawn in one go: a square for each disc and for each name.
  */
 export class Discs {
@@ -24,6 +26,7 @@ export class Discs {
   private readonly paint: THREE.InstancedBufferAttribute;
   private readonly kind: THREE.InstancedBufferAttribute;
   private readonly names: THREE.CanvasTexture;
+  private readonly faces: THREE.CanvasTexture;
   private readonly shape = new THREE.InstancedBufferGeometry();
   private readonly looks: THREE.ShaderMaterial[];
   private readonly shown: { of: Marked; label: boolean; sick: boolean }[];
@@ -49,6 +52,21 @@ export class Discs {
     });
     this.names = new THREE.CanvasTexture(canvas);
     this.names.colorSpace = THREE.SRGBColorSpace;
+    const album = document.createElement('canvas');
+    album.width = FACE;
+    album.height = FACE * Math.max(1, people.length);
+    this.faces = new THREE.CanvasTexture(album);
+    this.faces.colorSpace = THREE.SRGBColorSpace;
+    people.forEach((m, i) => {
+      if (!m.face) return;
+      const img = new Image();
+      // Until it is there, the disc has the colour of the vehicle.
+      img.onload = () => {
+        album.getContext('2d')!.drawImage(img, 0, FACE * i, FACE, FACE);
+        this.faces.needsUpdate = true;
+      };
+      img.src = m.face;
+    });
 
     const { shape } = this;
     shape.instanceCount = n;
@@ -59,13 +77,13 @@ export class Discs {
     shape.setAttribute('aAt', this.at);
     const paint = (this.paint = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3));
     const size = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-    // Whether it is a person, whether it is a foe, and the row of the name or -1.
+    // For a person the row of the picture plus 1, or 0 for a bot. Then whether it is a foe, and the row of the name or -1.
     const kind = (this.kind = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3));
     this.shown.forEach(({ of, label }, i) => {
       // A name is white.
       colour.set(label ? '#fff' : of.colour).toArray(paint.array, i * 3);
       size.set(SIZE[label ? 'name' : of.name === null ? 'bot' : 'person'], i * 3);
-      kind.setXYZ(i, of.name === null ? 0 : 1, of.foe ? 1 : 0, label ? people.indexOf(of) : -1);
+      kind.setXYZ(i, people.indexOf(of) + 1, of.foe ? 1 : 0, label ? people.indexOf(of) : -1);
     });
     shape.setAttribute('aPaint', paint);
     shape.setAttribute('aSize', size);
@@ -73,7 +91,7 @@ export class Discs {
     // First what is behind a hill, and then the rest over it.
     this.looks = [true, false].map((hidden) => new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: !hidden,
-      uniforms: { uNames: { value: this.names }, uRows: { value: Math.max(1, people.length) }, uHigh: { value: innerHeight }, uFade: { value: hidden ? 0.4 : 1 } },
+      uniforms: { uNames: { value: this.names }, uFaces: { value: this.faces }, uRows: { value: Math.max(1, people.length) }, uHigh: { value: innerHeight }, uFade: { value: hidden ? 0.4 : 1 } },
       vertexShader: `
         attribute vec4 aAt; attribute vec3 aPaint, aSize, aKind;
         uniform float uHigh, uFade;
@@ -96,19 +114,27 @@ export class Discs {
           if (!drawn) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         }`,
       fragmentShader: `
-        uniform sampler2D uNames; uniform float uRows;
+        uniform sampler2D uNames, uFaces; uniform float uRows;
         varying vec2 vAt; varying vec3 vPaint, vKind; varying float vFade, vPixel;
         void main() {
           vec4 c;
           if (vKind.z >= 0.0) c = texture2D(uNames, vec2(vAt.x * 0.5 + 0.5, 1.0 - (vKind.z + 0.5 - vAt.y * 0.5) / uRows)) * vec4(vPaint, 1.0);
-          else {
+          else if (vKind.x > 0.5) {
+            // The picture has a ring in the colour of the vehicle. Under a foe the ring has a point.
+            bool foe = vKind.y > 0.5;
+            float size = foe ? 0.84 : 1.0;
+            vec2 p = (vAt - vec2(0.0, 1.0 - size)) / size;
+            float soft = vPixel * 1.2 / size;
+            float d = length(p);
+            vec4 face = texture2D(uFaces, vec2(p.x * 0.6 + 0.5, 1.0 - (vKind.x - 0.5 - p.y * 0.6) / uRows));
+            c = vec4(mix(mix(vPaint, face.rgb, face.a), vPaint, smoothstep(0.8 - soft, 0.8, d)), 1.0 - smoothstep(1.0 - soft, 1.0, d));
+            if (foe) c.a = max(c.a, 1.0 - smoothstep(-soft, 0.0, max(abs(vAt.x) - (vAt.y + 1.0) * 0.8, vAt.y + 0.3)));
+          } else {
             // Friends are round. Foes are a triangle that points down at them.
             float d = vKind.y > 0.5 ? max(vAt.y - 0.75, dot(vec2(abs(vAt.x), vAt.y), vec2(0.88, -0.475)) - 0.47) + 1.0 : length(vAt);
             float soft = vPixel * 1.2;
-            float edge = vKind.x > 0.5 ? 0.62 : 0.72;
-            // Around the paint is a bright ring for a person, and a thin dark line for a bot.
-            vec3 ring = vKind.x > 0.5 ? vec3(1.0) : vec3(0.01);
-            c = vec4(mix(vPaint, ring, smoothstep(edge - soft, edge, d)), 1.0 - smoothstep(1.0 - soft, 1.0, d));
+            // Around the paint is a thin dark line.
+            c = vec4(mix(vPaint, vec3(0.01), smoothstep(0.72 - soft, 0.72, d)), 1.0 - smoothstep(1.0 - soft, 1.0, d));
           }
           if (c.a < 0.02) discard;
           gl_FragColor = vec4(c.rgb, c.a * vFade);
@@ -147,6 +173,7 @@ export class Discs {
   dispose(): void {
     this.shape.dispose();
     this.names.dispose();
+    this.faces.dispose();
     for (const look of this.looks) look.dispose();
   }
 }
