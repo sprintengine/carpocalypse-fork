@@ -174,7 +174,9 @@ export class Actors {
         w.spin.rotation.x = sim[0].spin;
         // The front wheel of a sliding bike points down the road, whichever way the rest of it points.
         const slide = v.speed > 3 ? v.askew : 0;
-        if (sim[0].front) w.mount.rotation.y = bike ? THREE.MathUtils.clamp(v.steerAngle * (slide ? 0.3 : 0.8) - slide, -0.8, 0.8) : v.steerAngle;
+        if (sim[0].front) w.mount.rotation.y = bike ? THREE.MathUtils.clamp(v.steerAngle * (slide ? 0.3 : 0.8) - slide, -0.8, 0.8) : v.shown;
+        // Here all four wheels seem to steer.
+        else if (!bike) w.mount.rotation.y = v.feel?.name === 'look' ? -v.steerAngle * 0.7 : 0;
       });
       if (a.lost !== v.lost) this.unscrew(a, v);
       if (a.seated) a.seated.visible = !r.ragdoll;

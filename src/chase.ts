@@ -20,6 +20,8 @@ function chase(at: number, was: number, now: number, rate: number, dt: number): 
 /** The camera behind the vehicle of this player. */
 export class Chase {
   private yaw = 0;
+  /** Where the player looks, for as long as looking steers. */
+  aim: number | null = null;
   private shake = 0;
   private readonly pos = new THREE.Vector3();
   /** Where the camera wanted to be, and to look, in the last frame. */
@@ -69,7 +71,8 @@ export class Chase {
     const flying = !!me.ragdoll;
     const lv = v.body.linvel();
     const fast = Math.hypot(lv.x, lv.z);
-    if (!flying) {
+    if (this.aim !== null) this.yaw = this.aim;
+    else if (!flying) {
       // Follow where the vehicle is going, mixed with where it points, so that slides look good.
       const nose = Math.atan2(v.fwd.x, v.fwd.z);
       let want = nose;

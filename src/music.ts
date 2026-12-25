@@ -31,7 +31,8 @@ export const RACES = {
   frost: ['glitch-avalanche', 'frantic-descent'],
   dunes: ['dusty-recklessness', 'chugging-syncopated-riffs'],
   ember: ['digital-necrosis', 'pressurized-frame'],
-  yard: ['dune-drifter'],
+  // The test yard is quiet, so that people hear the tyres and the engine.
+  yard: [],
 } satisfies Record<MapId, Track[]>;
 
 export type Scene = Screen | 'race' | 'results';

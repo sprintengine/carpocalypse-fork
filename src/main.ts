@@ -265,6 +265,8 @@ let banners: FlagModels | null = null;
 let teams: FlagHud | null = null;
 /** Only in infected. */
 let plague: InfectedHud | null = null;
+/** The controls of the test yard. */
+let tester: import('./yardhud').YardHud | null = null;
 /** Whichever of the two is on. */
 let board: ArenaHud | null = null;
 let resultsAt = 0;
@@ -447,7 +449,7 @@ function clear(): void {
     banners.dispose();
   }
   board?.dispose();
-  banners = teams = plague = board = null;
+  banners = teams = plague = tester = board = null;
   if (podium) {
     scene.remove(podium.group);
     podium.dispose();
@@ -683,7 +685,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     scene.add(banners.group);
     board = teams = new FlagHud(race, mine, nameOf, faceOf);
   } else if (race.infected) board = plague = new InfectedHud(race, mine, nameOf, faceOf);
-  else if (race.practice) board = new yard!.YardHud(race, actors, scene, swap);
+  else if (race.practice) board = tester = new yard!.YardHud(race, actors, scene, swap, chase);
   if (!friends) late = [];
   mark();
   menu.group.visible = false;
@@ -706,8 +708,9 @@ function swap(kind: VehicleKind): void {
   actors!.capture();
   actors!.draw(1, 0, camera.position);
   actors!.focus(mine, focus);
-  chase.begin(race!.racers[mine].vehicle.fwd);
-  chase.turn(race!.racers[mine].vehicle.fwd);
+  const fwd = v3(Math.sin(kept.me.yaw), 0, Math.cos(kept.me.yaw));
+  chase.begin(fwd);
+  chase.turn(fwd);
 }
 /** Hangs the discs over the other vehicles, once at the start and again when somebody takes over a bot. */
 function mark(): void {
@@ -821,6 +824,7 @@ function upcoming(now: number, dt: number): void {
 input.onReset = () => {
   if (race && current === 'race' && race.time > 0) race.reset(race.racers[mine]);
   if (!race?.practice) return;
+  tester?.reset();
   race.mend();
   stage.scenery.restore();
 };
@@ -997,6 +1001,7 @@ function frame(now: number): void {
     if (!(upright || waits) || link) acc += dt * PACE;
     const me = race.racers[mine];
     input.read(dt * PACE, me.controls, Math.abs(me.vehicle.speed));
+    tester?.steer(dt * PACE, input);
     if (autopilot) me.bot = true;
     while (acc >= DT) {
       race.step();
