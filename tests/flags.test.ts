@@ -186,6 +186,49 @@ test('the lava comes over the paths and goes again, and the vents throw people u
   race.dispose();
 });
 
+test('bots stay close to a friend who has the flag, and do not run into them', () => {
+  const { race, flags, put, run } = match(['jeep']);
+  put(0, purple.x, purple.z);
+  run();
+  expect(flags.flags[1].by).toBe(0);
+  const [me, ...friends] = race.racers.filter((r) => teamOf(r.id) === 0);
+  race.racers.forEach((r) => (r.bot = friends.includes(r)));
+  // The carrier has stopped on open ground, and everybody else of the team starts around them.
+  const [x, z] = flags.nav.nearest(-120, 40);
+  put(0, x, z, 1.5);
+  friends.forEach((r, i) => {
+    const [a, b] = flags.nav.nearest(x + [45, -45, 30, -30][i], z + [20, -20, -45, 45][i]);
+    put(r.id, a, b, Math.atan2(x - a, z - b), 12);
+  });
+  let near = 0;
+  for (let i = 0; i < 12 * 60; i++) {
+    run(DT);
+    expect(me.vehicle.impact).toBeLessThan(3);
+    if (i > 5 * 60) near += friends.filter((r) => Math.hypot(r.vehicle.pos.x - me.vehicle.pos.x, r.vehicle.pos.z - me.vehicle.pos.z) < 45).length / (7 * 60);
+  }
+  // The guard stays at the flag.
+  expect(near).toBeGreaterThan(2);
+  race.dispose();
+});
+
+test('nearly the whole team goes after somebody who has their flag', () => {
+  const { race, flags, put, run } = match(['jeep']);
+  put(1, blue.x, blue.z);
+  run();
+  expect(flags.flags[0].by).toBe(1);
+  const [x, z] = flags.nav.nearest(-60, 60);
+  put(1, x, z);
+  const hunters = race.racers.filter((r) => teamOf(r.id) === 0 && r.id);
+  hunters.forEach((r, i) => {
+    const [a, b] = flags.nav.nearest(-150, -40 + i * 25);
+    put(r.id, a, b, Math.PI / 2, 5);
+  });
+  race.racers.forEach((r) => (r.bot = hunters.includes(r)));
+  for (let i = 0; i < 40 * 60 && flags.flags[0].by === 1; i++) run(DT);
+  expect(flags.out(race.racers[1])).toBe(true);
+  race.dispose();
+});
+
 test('whoever has a flag cannot boost', () => {
   const { race, flags, put, run } = match();
   const r = race.racers[0];
