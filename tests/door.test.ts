@@ -104,6 +104,30 @@ test('the first one who brings a code opens the game, and the others find it the
   expect(await friend.next('room')).toMatchObject({ code: 'SMITH1', kinds: ['jeep', 'jeep'] });
 });
 
+test('a race whose physics break takes only its own room down', async () => {
+  await openDoor(4);
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const [a, b] = [await caller('1.1.1.1'), await caller('2.2.2.2')];
+  for (const [c, code] of [[a, 'BROKEN'], [b, 'WHOLE']] as const) {
+    c.ws.send(join({ code }));
+    await c.next('room');
+  }
+  for (const t of ['go', 'ready']) a.ws.send(JSON.stringify({ t }));
+  await a.next('start');
+  const { world, racers } = door.hall.rooms.get('BROKEN')!['race']!;
+  // The engine crashes at the next step, and from then on it does not even let go of the world.
+  world.removeRigidBody(racers[3].vehicle.body);
+  await a.next('end');
+  await vi.waitFor(() => expect([...door.hall.rooms.keys()]).toEqual(['WHOLE']));
+  expect(quiet).toHaveBeenCalled();
+  quiet.mockRestore();
+  expect(b.ws.readyState).toBe(WebSocket.OPEN);
+  // Whoever was in it can meet there again.
+  const again = await caller('1.1.1.1');
+  again.ws.send(join({ code: 'BROKEN' }));
+  expect(await again.next('room')).toMatchObject({ code: 'BROKEN', racing: false });
+});
+
 test('parties find each other over real connections, and the server says so', async () => {
   await openDoor(4);
   const [a, b, c] = await Promise.all(['1.1.1.1', '2.2.2.2', '3.3.3.3'].map((x) => caller(x)));

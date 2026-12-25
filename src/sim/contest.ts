@@ -22,7 +22,7 @@ export abstract class Contest {
   constructor(protected readonly race: Race) {
     this.arena = race.track.map.arena!;
     this.nav = navOf(race.track);
-    this.blown = new Float32Array(race.racers.length).fill(-1);
+    this.blown = new Float32Array(race.racers.length).fill(-99);
     this.trouble = race.racers.map(() => ({ lies: 0, stuck: 0 }));
   }
 
@@ -57,8 +57,9 @@ export abstract class Contest {
     const { race } = this;
     const v = r.vehicle;
     const { x, y, z } = v.pos;
-    for (const q of this.arena.vents) {
-      const blow = Math.floor((race.time - q.at) / VENT.every);
+    for (const [i, q] of this.arena.vents.entries()) {
+      // Every vent has numbers of its own, or somebody who comes from one would drive over the next one and nothing would happen.
+      const blow = Math.floor((race.time - q.at) / VENT.every) * this.arena.vents.length + i;
       if (ventAt(q, race.time) !== 2 || this.blown[r.id] === blow || Math.hypot(q.x - x, q.z - z) > q.radius || y > race.track.heightAt(q.x, q.z) + 3) continue;
       this.blown[r.id] = blow;
       const now = v.body.linvel();

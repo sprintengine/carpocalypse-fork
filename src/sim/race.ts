@@ -135,6 +135,9 @@ export interface Racer {
 let ready: Promise<void> | null = null;
 export const initPhysics = (): Promise<void> => (ready ??= RAPIER.init());
 
+/** The number of the square of the land that a place is in. A square is 8 metres wide. */
+const squareOf = (x: number, z: number): number => Math.floor(x / 8) * 10_000 + Math.floor(z / 8);
+
 /** How many metres before a leap somebody is put back, so that they are fast enough for it. */
 const RUN_UP = 48;
 
@@ -150,7 +153,8 @@ export class Race {
   /** False when a server decides the places and the finish. */
   judge = true;
   private readonly rand: () => number;
-  private readonly fences: number[];
+  /** The fences that can be hit from each square of the land. Snow Park has 1500 of them, so nobody looks at them all. */
+  private readonly fences = new Map<number, number[]>();
   private readonly bots: Bots;
   private order: Racer[] = [];
   private readonly style: Style;
@@ -189,6 +193,8 @@ export class Race {
     this.bots = new Bots(this, this.rand);
     this.world = new RAPIER.World(v3(0, -GRAVITY, 0));
     this.world.timestep = DT;
+    // After every step the engine looks through all solid things for pieces of torn soft bodies. There are none here.
+    this.world.mapNewSoftBodies = () => {};
     const { halfX, halfZ, nx, nz } = track.world;
     this.world.createCollider(
       RAPIER.ColliderDesc.heightfield(nz, nx, track.heights, v3(halfX * 2, 1, halfZ * 2))
@@ -205,7 +211,11 @@ export class Race {
     addDeckColliders(RAPIER, this.world, track.decks, G_WORLD);
     addBlockColliders(RAPIER, this.world, track.map.arena?.blocks ?? [], G_WORLD);
     addCliffColliders(RAPIER, this.world, buildCliffs(track), G_WORLD);
-    this.fences = this.props.flatMap((p, i) => (shapeOf(track, p.kind).solid === 'breaks' ? [i] : []));
+    this.props.forEach((p, i) => {
+      if (shapeOf(track, p.kind).solid !== 'breaks') return;
+      const squares = new Set([-3, 3].flatMap((dx) => [-3, 3].map((dz) => squareOf(p.x + dx, p.z + dz))));
+      for (const q of squares) this.fences.set(q, [...(this.fences.get(q) ?? []), i]);
+    });
 
     // People start in the middle of the grid, so there is somebody to chase and somebody behind.
     const slots = Array.from({ length: count }, (_, i) => i);
@@ -270,6 +280,10 @@ export class Race {
     return r.bot ? r.route.next?.[r.branchPick[r.route.end!]] : undefined;
   }
 
+  private fencesAt(x: number, z: number): readonly number[] {
+    return this.fences.get(squareOf(x, z)) ?? [];
+  }
+
   private roadPoint(p: Sample, lane: number, lift: number): V3 {
     const x = p.x - p.tz * lane;
     const z = p.z + p.tx * lane;
@@ -327,9 +341,16 @@ export class Race {
     // Whoever comes to rest just before a leap goes back far enough for a run-up, or they would only drop into the gap.
     const lip = track.net ? undefined : route.samples.find((q) => !q.solid && q.s > s && q.s < s + RUN_UP);
     if (lip && track.sampleAt(route, s).solid) s = lip.s - RUN_UP;
+    let behind = 6;
+    if (track.net) {
+      // The same in metres along the way. A gap without lava in it is short, or has a lake below it, and people just drive on there.
+      const d = track.sampleAt(route, r.s).d - behind;
+      const hole = route.samples.find((q) => !q.solid && q.d > d && q.d < d + RUN_UP && track.lavaAt(q.x, q.z) > -Infinity);
+      if (hole && track.ahead(route, r.s, -behind, r.branchPick).solid) behind += d + RUN_UP - hole.d;
+    }
     // Nobody can take a run-up from just before a gap, so whoever burns there goes on behind it.
     const run = r.burn ? route.samples.find((q) => !q.solid && q.s > r.s && q.d < track.sampleAt(route, r.s).d + 45) : undefined;
-    let p = run ?? (track.net ? track.ahead(route, r.s, -6, r.branchPick) : track.sampleAt(route, s));
+    let p = run ?? (track.net ? track.ahead(route, r.s, -behind, r.branchPick) : track.sampleAt(route, s));
     if (!p.solid && track.net) {
       let d = run ? run.d - track.sampleAt(route, r.s).d : 0;
       while (!p.solid) p = track.ahead(route, r.s, (d += 2), r.branchPick);
@@ -342,7 +363,7 @@ export class Race {
     // Nobody comes back where something is about to come down on them.
     const from = track.net ? r.s - 6 : p.s;
     for (let back = 4; back < 170 && this.calamity?.safe(this.roadPoint(p, 0, 1.2), r.wait) === false; back += 4) {
-      const q = track.net ? track.ahead(route, from, -back, r.branchPick) : track.sampleAt(route, from - back);
+      const q = track.net ? track.ahead(route, from, 6 - behind - back, r.branchPick) : track.sampleAt(route, from - back);
       // The run-up to a leap has to stay long enough.
       if (q.solid && (track.net || track.sampleAt(route, q.s + RUN_UP).solid)) p = q;
     }
@@ -524,7 +545,7 @@ export class Race {
       }
 
       if (!this.contest) this.follows(r, go);
-      for (const i of this.fences) {
+      for (const i of this.fencesAt(pos.x, pos.z)) {
         const f = this.props[i];
         if (Math.abs(f.x - pos.x) > 3 || Math.abs(f.z - pos.z) > 3 || this.broken.has(i)) continue;
         // On a bridge, the posts of the road below are out of reach.

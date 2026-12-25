@@ -96,7 +96,8 @@ export class Bombs {
     this.list.splice(this.list.indexOf(b), 1);
     this.race.events.push({ type: 'blast', id: b.owner, at: b.pos });
     const owner = this.race.racers[b.owner];
-    if (by && by.id !== b.owner) this.style.bombed(owner);
+    // Nobody earns anything with a friend who drives over it.
+    if (by && this.race.foes(by, owner)) this.style.bombed(owner);
     this.push(b.pos, owner, by, 1, BOMB.reach, 1);
   }
 
