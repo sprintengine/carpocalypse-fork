@@ -447,6 +447,9 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('online', () => link?.wake());
 $('#play').addEventListener('click', () => {
   sound.start();
+  // They did not want to wait for the lobby any longer.
+  link?.leave();
+  link = null;
   say('');
   menu.show('garage');
 });
