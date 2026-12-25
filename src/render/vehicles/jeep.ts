@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { Kit, mat, type XYZ } from '../kit';
-import { markOf, type Livery } from './livery';
-import { addWheel, axles, BODY, chain, DARK, hazard, holed, IRON, lamp, mesh, onSide, PIPE, seatedDriver, seats, skull, spike } from './parts';
+import { bodyOf, markOf, type Livery } from './livery';
+import { addWheel, axles, chain, DARK, hazard, holed, IRON, lamp, mesh, onSide, PIPE, seatedDriver, seats, skull, spike } from './parts';
 
 /** A short, upright jeep in a cage, with mesh for windows, tusks, and a skull on its spare wheel. */
 export function jeep(look: Livery, k = new Kit(true), bare = false): Kit {
   const mark = markOf(look);
+  const BODY = bodyOf(look);
   axles(k, 'jeep', 0.36);
 
   // The tub. Its bottom edge steps up over the wheels.

@@ -48,11 +48,17 @@ towards you, in Drowned Jungle a giant tree that falls across the road, in Snow 
 lava. The ground shakes about four seconds before it gets there. Whoever is hit is wrecked, and whoever sees it can brake or steer
 round it. Each map has three places for it, and every race picks one of them.
 
-Every bot has its own look, with rams, chains, blades, horns and flags bolted on. They change nothing about how it drives.
-You buy the same parts for yourself with the points that every finished race earns: more for a better place, and a little for
+The same cast of bots comes to every race, each with a name, a vehicle, a look and a temper of its own. The angrier one is, the
+more rams, chains, blades and horns are bolted on. The furious ones drive in red and black with burning eyes, the calm ones in
+blue and green, and the rest in yellow, gold and grey. The parts themselves change nothing about how a vehicle drives. You buy the same parts for yourself with the points that every finished race earns: more for a better place, and a little for
 each stunt. The skulls beside the name of a race map say how hard it is. Two skulls pay 1.5 times the points, and three pay
 twice as much. Parts in the garage fit all four vehicles, and friends see them in a race. Points and parts stay in the browser
 that earned them.
+
+The front of every vehicle is armoured. Whoever rams with the nose feels less than half of the crash, and whoever is hit on the
+side or from behind feels a third more.
+
+Under the maps you pick how hard the bots play: Easy or Carnage. In a room anybody can change it between two races.
 
 After a race the results stay up for 30 seconds. Then the next race starts by itself, on the next map, for everybody who is
 in the room. It starts sooner when everybody presses Start now. A room where nobody touches anything for two whole races
@@ -64,7 +70,7 @@ In Ember Pit two teams of five fight over two flags, between lakes of lava. Peop
 Drive to the flag in the other fort to take it, and bring it to your own base while your own flag stands there. The first team with
 three flags wins. After eight minutes the team that leads wins, and when nobody leads the next flag decides, for two more minutes.
 
-Everybody has health. A ram costs it, and costs less for whoever hits with the nose. A bomb takes about half. Below half a wheel comes
+Everybody has health. A ram costs it, and costs far less for whoever hits with the nose. A bomb takes about half. Below half a wheel comes
 off, and a vehicle that is nearly done for smokes. At zero, or in the lava, the vehicle breaks. It drops the flag and starts again at
 its own base after four seconds. A flag on the ground goes home when its own team touches it, or by itself after 20 seconds.
 Whoever carries a flag can drop bombs but cannot boost. Lava covers some of the paths now and then, and vents throw people up.
@@ -108,7 +114,7 @@ The settings hold your name, the volume of the music and of everything else, the
 everything in this table except the settings themselves. A race alone waits while they are open. A race with friends goes on.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
-D-pad moves around, A says yes and B goes back. LB and RB change the map, X changes your vehicle in a room and opens the parts in the garage, and View turns
+D-pad moves around, A says yes and B goes back. LB and RB change the map, up and down in the garage change how hard the bots play, X changes your vehicle in a room and opens the parts in the garage, and View turns
 the sound off. On a PlayStation pad these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.
@@ -117,7 +123,8 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 
 - `src/sim/` holds the track, the physics, the bots and the race rules. It has no browser code, so a server can run it too.
 - `src/sim/style.ts` decides what earns boost and how much, and keeps count for the awards. With friends the server hands out the awards.
-- `src/sim/damage.ts` decides what a crash breaks. The wheels that roll away are only for show, and `src/render/wheels.ts` draws them.
+- `src/sim/cast.ts` lists the bots: name, vehicle, temper and paint. `src/sim/gear.ts` says what each of them wears.
+- `src/sim/damage.ts` decides what a crash breaks, and how much the armour takes. The wheels that roll away are only for show, and `src/render/wheels.ts` draws them.
 - `src/sim/calamity.ts` holds the one big thing that happens in each race: where it can come down, when it begins and whom it hits.
   Its movement depends only on the time since it began. So with friends the server sends that one time, and everybody sees the same.
   `src/render/calamity.ts` draws it.

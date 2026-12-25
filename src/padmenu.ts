@@ -65,6 +65,8 @@ export class PadMenu {
     } else if (where === 'garage') {
       if (hit(BUTTON.X)) $('#shop').click();
       if (pad.step.x) menu.next(pad.step.x);
+      // It repeats while they hold it, so each way has one answer.
+      if (pad.step.y) $(`#bots [data-bots="${pad.step.y < 0 ? 'easy' : 'carnage'}"]`).click();
       this.map();
       if (yes && (settled || !menu.lobby)) $('#race').click();
       else if (no) $('#back').click();

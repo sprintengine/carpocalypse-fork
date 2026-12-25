@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { gearOf, type Gear } from '../sim/gear';
+import { gearOf, type Outfit } from '../sim/gear';
 import { PARTS, type Part } from '../sim/ragdoll';
 import type { Race, Racer } from '../sim/race';
 import { PACE, SPECS } from '../sim/vehicle';
@@ -56,7 +56,7 @@ export class Actors {
   private readonly bombs: BombModels;
   private readonly moves: MoveModels;
 
-  constructor(private readonly race: Race, private readonly few = false, wears: (id: number) => Gear = gearOf) {
+  constructor(private readonly race: Race, private readonly few = false, wears: (id: number) => Outfit = gearOf) {
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
     this.bombs = new BombModels(race.bombs.list, !few);
     this.moves = new MoveModels(race.moves, few);

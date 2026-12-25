@@ -6,7 +6,7 @@ import { emptied, Kit } from './kit';
 import { bike, bikeFront } from './vehicles/bike';
 import { car } from './vehicles/car';
 import { jeep } from './vehicles/jeep';
-import { PARTS_OF, PLACES, type Gear, type PartName } from '../sim/gear';
+import { PARTS_OF, PLACES, type Outfit, type PartName } from '../sim/gear';
 import { dress, dressFork, saw } from './vehicles/gear';
 import { LIVERIES, livery } from './vehicles/livery';
 import { addWheel, drawPart, partMatrix, TRUCK_WHEEL } from './vehicles/parts';
@@ -48,7 +48,7 @@ export interface VehicleModel {
   crew: { mesh: THREE.Mesh; whole: THREE.BufferGeometry; empty: THREE.BufferGeometry }[];
 }
 
-export function buildVehicle(kind: VehicleKind, colour: number, gear: Gear = {}): VehicleModel {
+export function buildVehicle(kind: VehicleKind, colour: number, gear: Outfit = {}): VehicleModel {
   const look = livery(colour);
   const worn = `${colour % LIVERIES.length}-${Object.values(gear).join('-')}`;
   const root = new THREE.Group();

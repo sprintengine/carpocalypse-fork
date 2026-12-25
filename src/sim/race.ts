@@ -4,6 +4,7 @@ import { addBlockColliders, floodAt } from './arena';
 import { Bombs, TOLD } from './bombs';
 import { Bots } from './bots';
 import { Calamity } from './calamity';
+import { characterOf, type Bite, type Character } from './cast';
 import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
 import { addDeckColliders } from './course';
@@ -16,7 +17,7 @@ import { Ragdoll } from './ragdoll';
 import { BURST, Style, type Award, type Way } from './style';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
-import { G_WORLD, GRAVITY, KINDS, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
+import { G_WORLD, GRAVITY, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
 
 export const DT = 1 / 60;
 export const RACERS = 20;
@@ -99,6 +100,8 @@ export interface Racer {
   trouble: number;
   /** How long they still have to stand on the road after a reset. */
   wait: number;
+  /** Who drives while no person does. Whoever stands in for a person is nobody in particular. */
+  mind: Character | null;
   /** How close to the limit a bot drives. */
   skill: number;
   lane: number;
@@ -142,7 +145,7 @@ export class Race {
   private readonly bots: Bots;
   private order: Racer[] = [];
   private readonly style: Style;
-  private readonly damage = new Damage(this);
+  readonly damage = new Damage(this);
   readonly bombs: Bombs;
   readonly moves: Moves;
   /** The one big thing that happens near the end, on a map that has one. */
@@ -161,6 +164,8 @@ export class Race {
     readonly laps = LAPS,
     /** On an arena there are as many people as fit into two teams of the same size. */
     count = track.map.arena ? Math.max(RULES.size * 2, people.length + (people.length % 2)) : RACERS,
+    /** How hard the bots play. */
+    readonly bite: Bite = 'carnage',
   ) {
     this.people = people.length;
     this.rand = rng(seed);
@@ -188,14 +193,13 @@ export class Race {
     // People start in the middle of the grid, so there is somebody to chase and somebody behind.
     const slots = Array.from({ length: count }, (_, i) => i);
     const mid = Math.floor(count * 0.6);
+    // The same bots come to every race, so they draw lots for their places.
     for (let id = 0; id < count; id++) {
       const person = id < people.length;
-      const slot = person ? slots.splice(Math.min(mid - id, slots.length - 1), 1)[0] : slots.shift()!;
+      const slot = person ? slots.splice(Math.min(mid - id, slots.length - 1), 1)[0] : slots.splice(Math.floor(this.rand() * slots.length), 1)[0];
       const { arena } = track.map;
-      // People take no number from the row, so that the bots of a race stay as they are.
-      const any = person ? people[id] : KINDS[Math.floor(this.rand() * 4)];
-      // Two bots in the same place of the two teams have the same vehicle, so that neither team is heavier.
-      const kind = !person && arena && id % 2 && id > people.length ? this.racers[id - 1].vehicle.kind : any;
+      const mind = person ? null : characterOf(id);
+      const kind = mind ? mind.kind : people[id];
       const row = Math.floor(slot / 4);
       const lane = ((slot % 4) - 1.5) * 4;
       const s = (track.startS - 5 - row * 7.5 + track.length) % track.length;
@@ -205,9 +209,9 @@ export class Race {
       const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, spot ? spot.yaw : Math.atan2(p.tx, p.tz));
       if (arena) vehicle.lavaAt = (x, z) => this.lavaAt(x, z);
       this.racers.push({
-        id, bot: !person, remote: false, behind: null, colour: arena ? PAINT[teamOf(id)] : person || people.length > 9 ? id : people.length + ((id - people.length) % (10 - people.length)), vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
+        id, bot: !person, remote: false, behind: null, colour: arena ? PAINT[teamOf(id)] : mind ? mind.colour : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [],
+        wet: false, burn: 0, trouble: 0, wait: 0, mind, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [],
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
@@ -482,7 +486,7 @@ export class Race {
       const v = r.vehicle;
       const pos = v.pos;
       if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact, landing: v.cleanLanding });
-      if (!this.flags && !r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (v.impact > (v.cleanLanding ? 22 : 15) || (v.up.y < 0 && (v.grounded || v.impact > 1)))) this.throwRider(r);
+      if (!this.flags && !r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (this.damage.felt(r) > (v.cleanLanding ? 22 : 15) || (v.up.y < 0 && (v.grounded || v.impact > 1)))) this.throwRider(r);
       this.damage.step(r);
       r.best = Math.max(r.best * 0.96, len(v.body.linvel()));
       // Whoever has touched lava stays in it until they are put back, also when they slide out on the other side.

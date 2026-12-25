@@ -1,6 +1,6 @@
 import { Kit, type XYZ } from '../kit';
-import { markOf, type Livery } from './livery';
-import { BODY, chain, coilover, DARK, hazard, holed, IRON, lamp, onSide, PIPE, spike } from './parts';
+import { bodyOf, markOf, type Livery } from './livery';
+import { chain, coilover, DARK, hazard, holed, IRON, lamp, onSide, PIPE, spike } from './parts';
 
 /** Where the nozzles of its jets are. */
 export const JETS = { x: 0.33, y: 0.08, z: -0.62 };
@@ -8,6 +8,7 @@ export const JETS = { x: 0.33, y: 0.08, z: -0.62 };
 /** A tall scrambler with its engine and chain on show, and a warning on its tank. */
 export function bike(look: Livery, k = new Kit(true)): Kit {
   const mark = markOf(look);
+  const BODY = bodyOf(look);
   // Frame.
   k.tube([[0, 0.72, 0.42], [0, 0.6, 0.2], [0, 0.52, -0.36], [0, 0.62, -0.7]], 0.04, PIPE, 'iron', 0.08);
   for (const x of [-0.1, 0.1]) k.tube([[x * 0.4, 0.62, 0.44], [x, 0.3, 0.38], [x, -0.18, 0.26], [x, -0.2, -0.28], [x, 0.46, -0.36]], 0.026, PIPE, 'iron', 0.08);
@@ -75,6 +76,7 @@ export function bike(look: Livery, k = new Kit(true)): Kit {
 
 /** The forks, bars, lamp and mudguard, which turn with the steering. */
 export function bikeFront(look: Livery, k = new Kit(true)): Kit {
+  const BODY = bodyOf(look);
   // The origin is the middle of the front wheel, and the forks lean back from it.
   for (const x of [-0.17, 0.17]) {
     k.cyl(0.04, 0.4, [x, 0.92, -0.3], '#b07a2a', 'metal', [-0.32, 0, 0], 10);
