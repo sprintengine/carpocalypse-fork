@@ -302,6 +302,16 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
   #picks { bottom: 6vh; }
   #others { gap: 0; font-size: 12px; }
 }
+/* The names of the maps go over the top of the garage there, so what is below them starts lower, and the parts have the screen to themselves. */
+@media (max-height: 420px) {
+  .fitting #where { display: none; }
+}
+@media (max-height: 420px) and (max-width: 800px) {
+  #about { left: max(11vw, 80px); top: 104px; width: 34vw; font-size: 15px; }
+  #about h2 { font-size: min(18vh, 9vw); }
+  #about p { margin: .4em 0 .5em; white-space: nowrap; }
+  .bars { gap: .3em .8em; }
+}
 @media (orientation: portrait) {
   h1 { top: 12vh; width: calc(100vw - var(--edge) * 2 + 2vw); }
   #home nav { flex-wrap: wrap; right: var(--edge); }
