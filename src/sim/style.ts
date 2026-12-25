@@ -125,8 +125,8 @@ export class Style {
       this.slide(r, d, well, dt);
       if (well && v.won) this.pay(r, v.won, PAY[v.won]);
       // Nobody earns anything by bumping into their own team.
-      const own = !!this.race.flags;
-      for (const o of racers) if (o !== r && !(own && (o.id + r.id) % 2 === 0)) this.meet(r, o, at[r.id], at[o.id], well);
+      const { contest } = this.race;
+      for (const o of racers) if (o !== r && !contest?.friends(r, o)) this.meet(r, o, at[r.id], at[o.id], well);
     }
   }
 
