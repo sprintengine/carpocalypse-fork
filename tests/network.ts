@@ -1,10 +1,10 @@
 import { Link } from '../src/net/link';
 import { Room, type Send } from '../src/net/room';
 import type { Ask } from '../src/net/wire';
-import type { MapId } from '../src/sim/maps';
+import type { MapId, Mode } from '../src/sim/maps';
 import { trackOf } from '../src/sim/maps';
 import { rng } from '../src/sim/noise';
-import { DT, Race } from '../src/sim/race';
+import { DT, Race, type Racer } from '../src/sim/race';
 import { PACE, type VehicleKind } from '../src/sim/vehicle';
 
 /** How bad a connection is, in milliseconds. A lost packet holds up everything behind it, because WebSockets keep the order. */
@@ -52,20 +52,20 @@ export class Network {
     }
   }
 
-  room(code: string | undefined, token: string | undefined, map: MapId): Room | null {
+  room(code: string | undefined, token: string | undefined, map: MapId, mode?: Mode): Room | null {
     const old = code && this.rooms.get(code);
     if (old || (code && !token)) return old || null;
-    const room = new Room(code ?? `ROOM${this.rooms.size}`, map, () => this.now);
+    const room = new Room(code ?? `ROOM${this.rooms.size}`, map, () => this.now, mode);
     this.rooms.set(room.code, room);
     return room;
   }
 }
 
 /** Friends who have met in one room and are racing. The first one opened it. */
-export function racing(qualities: Quality[], map: MapId = 'canyon'): { net: Network; friends: Friend[] } {
+export function racing(qualities: Quality[], map: MapId = 'canyon', mode?: Mode): { net: Network; friends: Friend[] } {
   const net = new Network();
   const kinds: VehicleKind[] = ['jeep', 'bike', 'truck', 'buggy'];
-  const friends = qualities.map((q, i) => new Friend(net, q, kinds[i % 4], map));
+  const friends = qualities.map((q, i) => new Friend(net, q, kinds[i % 4], map, mode));
   friends[0].link.open();
   net.run(1);
   for (const f of friends.slice(1)) f.link.open(friends[0].link.lobby!.code);
@@ -91,21 +91,23 @@ export class Friend {
   hidden = false;
   readonly kept = new Map<string, string>();
   readonly sockets: FakeSocket[] = [];
+  /** Drives for them before every step, where a test does not want the bot to do it. */
+  thumbs: ((r: Racer) => void) | null = null;
   private acc = 0;
 
-  constructor(readonly net: Network, public quality: Quality, kind: VehicleKind = 'jeep', map: MapId = 'canyon') {
+  constructor(readonly net: Network, public quality: Quality, kind: VehicleKind = 'jeep', map: MapId = 'canyon', mode?: Mode) {
     net.friends.push(this);
     this.link = new Link(kind, map, {
       now: () => net.now,
       after: (ms, run) => net.later(ms, run),
       dial: () => new FakeSocket(this) as unknown as WebSocket,
       kept: { getItem: (k) => this.kept.get(k) ?? null, setItem: (k, v) => void this.kept.set(k, v), removeItem: (k) => void this.kept.delete(k) },
-    });
-    this.link.onStart = (seed, kinds, you, id) => {
+    }, undefined, undefined, mode);
+    this.link.onStart = (seed, kinds, you, id, _names, _gears, plays) => {
       this.starts++;
       if (!this.race || this.seed !== seed) {
         this.race?.dispose();
-        this.race = new Race(trackOf(id), kinds, seed);
+        this.race = new Race(trackOf(id), kinds, seed, undefined, undefined, plays);
       }
       this.seed = seed;
       this.you = you;
@@ -120,8 +122,12 @@ export class Friend {
 
   frame(): void {
     if (!this.race || this.hidden) return;
-    this.race.racers[this.you].bot = true;
-    for (this.acc += 0.016 * PACE; this.acc >= DT; this.acc -= DT) this.race.step();
+    const me = this.race.racers[this.you];
+    me.bot = !this.thumbs;
+    for (this.acc += 0.016 * PACE; this.acc >= DT; this.acc -= DT) {
+      this.thumbs?.(me);
+      this.race.step();
+    }
     this.race.events = [];
     this.link.tick();
   }
@@ -175,7 +181,7 @@ class FakeSocket {
       const ask = JSON.parse(copy) as Ask;
       if (ask.t !== 'join') return this.room?.hear(this.token, ask, this.answer);
       const { net } = this.friend;
-      const room = net.room(ask.code, ask.token, ask.map ?? 'canyon');
+      const room = net.room(ask.code, ask.token, ask.map ?? 'canyon', ask.mode);
       const token = room?.join(this.answer, ask.kind, ask.token, () => `token${net.rand()}`, ask.name, ask.gear);
       if (!room || !token) return this.answer(JSON.stringify({ t: 'no', why: room ? 'full' : 'gone' }));
       [this.room, this.token] = [room, token];

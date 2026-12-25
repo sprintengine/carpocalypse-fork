@@ -1,6 +1,6 @@
 import { DT, Race, type Racer } from '../sim/race';
 import { gearFrom, type Gear } from '../sim/gear';
-import { isMap, mapAfter, trackOf, type MapId } from '../sim/maps';
+import { isMap, mapAfter, modeOn, trackOf, type MapId, type Mode } from '../sim/maps';
 import { PACE, type VehicleKind } from '../sim/vehicle';
 import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Tell } from './wire';
 
@@ -70,7 +70,11 @@ export class Room {
   private emptyAt: number;
   private beatAt = 0;
 
-  constructor(readonly code: string, private map: MapId, private readonly now: () => number) {
+  /** What people play on that map. */
+  private mode: Mode;
+
+  constructor(readonly code: string, private map: MapId, private readonly now: () => number, mode?: Mode) {
+    this.mode = modeOn(map, mode);
     this.emptyAt = now();
   }
 
@@ -93,7 +97,7 @@ export class Room {
     const gears = this.players.map((p) => p.gear);
     const ready = this.players.map((p) => p.ready);
     const left = this.goAt === null ? null : Math.max(0, this.goAt - this.now());
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: this.code, token: p.token, you, racing: !!this.race, kinds, names, gears, ready, left, map: this.map, build: BUILD }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: this.code, token: p.token, you, racing: !!this.race, kinds, names, gears, ready, left, map: this.map, mode: this.mode, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
@@ -116,7 +120,7 @@ export class Room {
     this.emptyAt = Infinity;
     this.tellRoom();
     if (this.race && p.id >= 0) {
-      this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, gears: this.gears, you: p.id, map: this.map });
+      this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, gears: this.gears, you: p.id, map: this.map, mode: this.mode });
     } else {
       // A race that they still have on their screen may have ended while they were away.
       this.tell(p, { t: 'end' });
@@ -155,8 +159,8 @@ export class Room {
       p.gear = gearFrom(data.gear);
       this.tellRoom();
     } else if (data.t === 'map' && isMap(data.map)) {
-      // The map of a race that is on cannot change.
-      if (!this.race) this.map = data.map;
+      // The map of a race that is on cannot change, and neither can what people play there.
+      if (!this.race) [this.map, this.mode] = [data.map, modeOn(data.map, data.mode ?? this.mode)];
       this.tellRoom();
     } else if (data.t === 'go') {
       if (this.race || this.goAt !== null) return;
@@ -190,7 +194,7 @@ export class Room {
     this.kinds = this.players.map((p) => p.kind);
     this.names = this.players.map((p) => p.name);
     this.gears = this.players.map((p) => p.gear);
-    this.race = new Race(trackOf(this.map), this.kinds, this.seed);
+    this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.mode);
     this.last = this.now();
     this.acc = this.steps = 0;
     this.overAt = this.last + 12 * 60_000;
@@ -199,7 +203,7 @@ export class Room {
       // Something from the race before may still be on its way, and a new spell keeps it from counting in this one.
       Object.assign(p, { id, spell: (p.spell + 1) % 256, heardAt: this.last, stamp: 0, stampAt: this.last, mine: null });
       this.race!.racers[id].remote = true;
-      this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, gears: this.gears, you: id, map: this.map });
+      this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, gears: this.gears, you: id, map: this.map, mode: this.mode });
     });
   }
 
@@ -281,7 +285,7 @@ export class Room {
     while (this.acc >= DT) {
       this.acc -= DT;
       race.step();
-      // In capture the flag the server decides when somebody breaks and where they start again, so it takes the wheel for that moment.
+      // On an arena the server decides when somebody is out and where they start again, and it puts everybody somewhere else for each round of infected, so it takes the wheel for that moment.
       for (const e of race.events) if (e.type === 'broke' || e.type === 'back') for (const p of this.players) if (p.id === e.id) this.takeWheel(p);
       race.events = [];
       if (++this.steps % NEWS_EVERY === 0) this.news();
@@ -324,7 +328,7 @@ export class Room {
       p.id = -1;
     }
     this.close();
-    this.map = mapAfter(this.map);
+    this.map = mapAfter(this.map, this.mode);
     this.idle = this.stirred ? 0 : this.idle + 1;
     this.stirred = false;
     this.goAt = this.idle < ASLEEP ? this.now() + REST : null;

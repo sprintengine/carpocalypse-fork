@@ -298,6 +298,8 @@ export class Infected extends Contest {
   private tell(): void {
     const was = this.told;
     const { race, patients } = this;
+    // A page that has just come in may be in another round by now, and only the server knows.
+    if (!race.judge && !this.heard) return;
     const fresh = this.round !== was.round;
     if (!fresh && (this.ended !== null) === was.ended && patients.every((p, i) => p.sick === was.patients[i].sick && p.out > 0 === was.patients[i].out)) return;
     this.told = this.now();
