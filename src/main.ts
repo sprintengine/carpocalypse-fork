@@ -106,8 +106,12 @@ function resize(): void {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
-/** With how many pixels in all this machine kept up after the picture had to change, or null while it never had to. */
+/** With how many pixels in all this machine kept up after the picture had to change, or null while there is no reason to doubt the usual number. */
 let coped: number | null = null;
+/** The most pixels that were too many, until the machine keeps up with as many after all. */
+let failed = 0;
+/** What an earlier visit found out about this machine. */
+const known = keptPixels(level) ?? SHARP[level].pixels;
 /** The same for the sharpest picture that was not too much. */
 let limit: number | null = null;
 const pixels = (r: number): number => innerWidth * innerHeight * r ** 2;
@@ -1481,6 +1485,7 @@ function frame(now: number): void {
       mirror.on = mirrors = false;
       slow = quick = 0;
     } else if (slow > LIMIT && ratio > softest()) {
+      failed = Math.max(failed, pixels(ratio));
       ratio = Math.max(softest(), ratio * 0.85);
       coped = pixels(ratio);
       if (raised) [best, limit] = [ratio, coped];
@@ -1496,12 +1501,13 @@ function frame(now: number): void {
     } else if (quick > 900 && ratio < best) {
       ratio = Math.min(best, ratio * 1.1);
       // As sharp as this window can get says nothing about how many pixels would be too many in a bigger one.
-      const free = ratio === best && limit === null;
+      const free = ratio === best && limit === null && pixels(ratio) >= failed;
+      if (free) failed = 0;
       coped = free ? null : pixels(ratio);
       raised = true;
       quick = 0;
       sharpen = true;
-      if (strict && !gfx.scale) keepPixels(level, free ? Math.max(pixels(ratio), SHARP[level].pixels) : pixels(ratio));
+      if (strict && !gfx.scale) keepPixels(level, free ? Math.max(pixels(ratio), known) : pixels(ratio));
     } else if (quick > 900 && mirror && !mirrors && !tried) {
       // One bad moment does not count, but two do.
       mirror.on = mirrors = tried = true;
@@ -1536,6 +1542,7 @@ settings.onLook = (now: Look) => {
   // From now on the picture says nothing about how fast this machine is on medium.
   if (Object.keys(changes()).length) judge.end();
   coped = limit = null;
+  failed = 0;
   slow = quick = 0;
   refit();
 };
