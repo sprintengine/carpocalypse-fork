@@ -1,0 +1,111 @@
+import { beforeAll, expect, test, vi } from 'vitest';
+import { initPhysics, Race, type Racer } from '../src/sim/race';
+import { trackOf } from '../src/sim/maps';
+import { buildProps } from '../src/sim/props';
+import { type Route, type Track, WATER_Y } from '../src/sim/track';
+import { v3 } from '../src/sim/vec';
+import { KINDS, type VehicleKind } from '../src/sim/vehicle';
+import { mistakes } from './maps/check';
+
+// Physics takes a while on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
+
+let track: Track;
+beforeAll(async () => {
+  await initPhysics();
+  track = trackOf('jungle');
+});
+
+const road = (name: string): Route => track.routes.find((r) => r.name === name)!;
+
+/** A race with one vehicle in it, which drives like a bot from `d` metres along a road, `lane` metres to the right of its middle. */
+function drop(kind: VehicleKind, name: string, d: number, speed: number, lane = 0): { race: Race; r: Racer } {
+  const race = new Race(track, [kind], 1, 3, 1);
+  while (race.time < 1) race.step();
+  const r = race.racers[0];
+  const route = road(name);
+  const p = route.samples[Math.round(d / route.step)];
+  Object.assign(r, { route, s: p.s, progress: p.s - track.startS, far: -Infinity, bot: true });
+  r.vehicle.place(v3(p.x - p.tz * lane, p.y + 1, p.z + p.tx * lane), Math.atan2(p.tx, p.tz), speed);
+  race.events = [];
+  return { race, r };
+}
+
+test('Drowned Jungle has no mistakes', () => {
+  expect(mistakes(track)).toEqual([]);
+});
+
+test('no tree stands on a road, apart from the clusters that people drive around', () => {
+  const trees = buildProps(track).filter((p) => p.kind === 'giant' || p.kind === 'clump');
+  expect(trees.filter((p) => p.kind === 'clump')).toHaveLength(3);
+  expect(trees.filter((p) => p.kind === 'giant' && track.edgeAt(p.x, p.z) < 6)).toEqual([]);
+});
+
+test.each(KINDS.flatMap((kind) => [[kind, 15], [kind, 26], [kind, 40]] as const))('a %s that leaps at %i lands in the lake and drives on', (kind, speed) => {
+  const { d } = track.net!.ways.find((w) => w.name === 'the leap')!.gap as { d: number };
+  const { race, r } = drop(kind, 'the leap', d - 34, speed);
+  let air = 0;
+  let lake = false;
+  for (let i = 0; i < 60 * 9; i++) {
+    // They keep their speed up to the lip, whatever a bot would do.
+    race.step();
+    air = Math.max(air, r.vehicle.airTime);
+    lake ||= air > 1 && r.vehicle.grounded > 0 && r.vehicle.pos.y < WATER_Y + 1.5 && r.vehicle.inWater;
+    expect(r.ragdoll).toBeNull();
+    expect(race.events.map((e) => e.type)).not.toContain('reset');
+    race.events = [];
+  }
+  expect(air).toBeGreaterThan(1);
+  expect(lake).toBe(true);
+  expect(r.vehicle.lost).toBe(0);
+  expect(r.s).toBeGreaterThan(road('the leap').s0 + d + 80);
+  race.dispose();
+});
+
+test.each([['the giants', 0, 5], ['the giants', 0, -6], ['the giants', 1, 7], ['the giants', 1, -5], ['the leap', 0, 6], ['the leap', 0, -6]] as const)('%s: there is room beside cluster %i at %i metres', (name, i, lane) => {
+  const post = track.net!.ways.find((w) => w.name === name)!.posts![i];
+  const { race, r } = drop('truck', name, post.d - 45, 18, lane);
+  const seen: string[] = [];
+  for (let k = 0; k < 60 * 7 && r.s < road(name).s0 + post.d + 14; k++) {
+    race.step();
+    seen.push(...race.events.map((e) => e.type));
+    race.events = [];
+  }
+  expect(r.s).toBeGreaterThan(road(name).s0 + post.d + 13);
+  expect(r.vehicle.speed).toBeGreaterThan(12);
+  expect(seen).not.toContain('reset');
+  // It passed on the side where it came from.
+  const q = track.sampleAt(r.route, r.s);
+  expect(Math.sign((r.vehicle.pos.z - q.z) * q.tx - (r.vehicle.pos.x - q.x) * q.tz - post.lane)).toBe(Math.sign(lane));
+  race.dispose();
+});
+
+test('twenty bots finish three laps, and each shortcut is worth one or two seconds', () => {
+  const race = new Race(track, [], 1);
+  const at = race.racers.map(() => ({ name: '', since: 0 }));
+  const times: Record<string, number[]> = {};
+  let resets = 0;
+  while (race.time < 330 && race.racers.some((r) => r.finishedAt === null)) {
+    race.step();
+    resets += race.events.filter((e) => e.type === 'reset').length;
+    race.events = [];
+    for (const r of race.racers) {
+      const a = at[r.id];
+      if (a.name === r.route.name) continue;
+      // Whoever swaps roads halfway does not count for either of them.
+      if (a.name && r.route.s0 !== road(a.name).s0 && race.time - a.since > 6) (times[a.name] ??= []).push(race.time - a.since);
+      Object.assign(a, { name: r.route.name, since: race.time });
+    }
+  }
+  const ends = race.racers.map((r) => r.finishedAt ?? Infinity);
+  expect(Math.min(...ends)).toBeGreaterThan(180);
+  expect(Math.max(...ends)).toBeLessThan(280);
+  expect(resets).toBeLessThan(60);
+  for (const [way, cut] of [['cliff road', 'hollow log'], ['the leap', 'fallen trunk']]) {
+    const [slow, fast] = [way, cut].map((name) => times[name].sort((a, b) => a - b)[times[name].length >> 1]);
+    expect(times[cut].length, cut).toBeGreaterThan(10);
+    expect(slow - fast, cut).toBeGreaterThan(0.5);
+    expect(slow - fast, cut).toBeLessThan(2.6);
+  }
+  race.dispose();
+});

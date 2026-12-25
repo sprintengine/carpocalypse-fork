@@ -13,6 +13,8 @@ export type PropShape =
   | { solid: 'boulder' }
   /** An upright cylinder that stands on the ground, such as a trunk. */
   | { solid: 'trunk'; radius: number; half: number; lift: number }
+  /** Some shapes without dents, each given by its corners. */
+  | { solid: 'hulls'; parts: (variant: number) => Float32Array[] }
   /** It flies to pieces. */
   | { solid: 'breaks' }
   /** Vehicles drive through it. */
@@ -171,10 +173,21 @@ export function addLandmarkColliders(R: typeof RAPIER, world: RAPIER.World, trac
 /** Everything that looks solid is solid. Bushes can be driven through, and fences break. */
 export function addPropColliders(R: typeof RAPIER, world: RAPIER.World, track: Track, props: Prop[], groups: number): void {
   const hulls = Array.from({ length: ROCK_VARIANTS }, (_, i) => rockPoints(i));
+  for (const corners of track.map.solids ?? []) {
+    const desc = R.ColliderDesc.convexHull(corners);
+    if (desc) world.createCollider(desc.setFriction(0.3).setCollisionGroups(groups));
+  }
   for (const p of props) {
     let desc: RAPIER.ColliderDesc | null = null;
     let lift = 0;
     const shape = shapeOf(track, p.kind);
+    if (shape.solid === 'hulls') {
+      for (const part of shape.parts(p.variant)) {
+        const one = R.ColliderDesc.convexHull(part.map((v) => v * p.scale));
+        if (one) world.createCollider(one.setTranslation(p.x, p.y, p.z).setRotation({ x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) }).setFriction(0.3).setCollisionGroups(groups));
+      }
+      continue;
+    }
     if (shape.solid === 'boulder') {
       desc = R.ColliderDesc.convexHull(hulls[p.variant].map((v) => v * p.scale));
     } else if (shape.solid === 'trunk') {

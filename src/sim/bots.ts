@@ -60,6 +60,24 @@ export class Bots {
     return { id: best.id, lane: (q.z - p.z) * p.tx - (q.x - p.x) * p.tz };
   }
 
+  /** Keeps a place across the road clear of whatever stands in the way. Bots pass on the side where they already are, and those in the middle spread out. */
+  private past(r: Racer, lane: number): number {
+    const { track } = this.race;
+    const next = track.net && r.route.next?.[r.branchPick[r.route.end!]];
+    for (const route of next ? [r.route, next] : [r.route]) {
+      for (const post of route.posts ?? []) {
+        const gap = track.apart(r.s, post.s);
+        if (gap < -post.r - 4 || gap > 80) continue;
+        const [p, { pos, spec }] = [this.aim(r, r.s), r.vehicle];
+        const own = (pos.z - p.z) * p.tx - (pos.x - p.x) * p.tz - post.lane;
+        const lap = Math.floor(r.progress / track.length);
+        const side = gap < 30 || Math.abs(own) > 2 ? Math.sign(own) || 1 : (r.id + lap + Math.round(post.s)) % 2 ? 1 : -1;
+        return post.lane + side * Math.max((lane - post.lane) * side, post.r + spec.wheelX + 2);
+      }
+    }
+    return lane;
+  }
+
   /** The speed at which a bot can still make the turn where its branch meets the main road. The road itself knows only its own bends. */
   private join(r: Racer): number {
     const { track } = this.race;
@@ -124,7 +142,7 @@ export class Bots {
     });
     // Go for whoever they are after, instead of the empty road.
     if (prey) line = prey.lane;
-    const lane = clamp(line + push, Math.min(0, 2.2 - target.half), Math.max(0, target.half - 2.2));
+    const lane = clamp(this.past(r, line + push), Math.min(0, 2.2 - target.half), Math.max(0, target.half - 2.2));
     const tx = target.x - target.tz * lane - pos.x;
     const tz = target.z + target.tx * lane - pos.z;
     const ahead = tx * v.fwd.x + tz * v.fwd.z;
