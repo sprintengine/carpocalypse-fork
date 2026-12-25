@@ -27,6 +27,7 @@ import { quality } from './render/surface';
 import { Podium } from './podium';
 import { Nameplate } from './nameplate';
 import { Settings } from './settings';
+import { keepAnyway } from './storage';
 import { gearOf, type Gear } from './sim/gear';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, mapAfter, MAPS, type MapId } from './sim/maps';
@@ -39,6 +40,8 @@ import { clamp } from './sim/noise';
 import { add, rotate, v3, type V3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
 
+// Some browsers refuse to keep anything, and the game has to run there as well.
+keepAnyway();
 const NAMES = [
   'You', 'Dusty', 'Marge', 'Skids', 'Big Al', 'Pickles', 'Roxy', 'Wobble', 'Tank', 'Biscuit', 'Turbo Tina', 'Mudge', 'Clutch', 'Nacho', 'Sprocket',
   'Granny', 'Bonk', 'Rusty', 'Pepper', 'Spud',
