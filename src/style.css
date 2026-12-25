@@ -242,6 +242,7 @@ h1 { position: absolute; left: var(--edge); top: 8vh; font-size: min(27vh, 12vw)
 #where { position: absolute; right: max(64px, calc(var(--edge-right) + 52px)); top: max(3.5vh, 14px); display: none; justify-items: end; }
 [data-screen="garage"] #where, [data-screen="room"] #where { display: grid; }
 #maps, #modes { display: flex; gap: clamp(14px, 2.4vw, 34px); }
+#maps { gap: clamp(8px, 4vw - 24px, 34px); }
 /* The code of the game fills the top of the room, so the maps go to the bottom there. */
 [data-screen="room"] #where { inset: auto auto var(--low) var(--edge); justify-items: start; max-width: 38vw; }
 [data-screen="room"] #maps { flex-wrap: wrap; row-gap: 0; }

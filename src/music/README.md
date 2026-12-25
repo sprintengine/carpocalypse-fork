@@ -6,9 +6,9 @@ Made with Suno by the owner of the game.
 | --- | --- | --- | --- |
 | dune-drifter | Slow desert rock, twangy baritone guitar, deep drums | 94 BPM | Garage and room |
 | sinister-slide | Death metal | About 160 BPM | Landing page and results |
-| dusty-recklessness | | 150 BPM | Races on Red Canyon |
-| pressurized-frame | | 132 BPM | Races on Red Canyon |
-| chugging-syncopated-riffs | Heavy metal | 120 BPM | Races on Red Canyon and The Cauldron |
+| dusty-recklessness | | 150 BPM | Races on Red Canyon and Drowned Jungle |
+| pressurized-frame | | 132 BPM | Races on Red Canyon and Drowned Jungle |
+| chugging-syncopated-riffs | Heavy metal | 120 BPM | Races on Red Canyon, The Cauldron and Drowned Jungle |
 | glitch-avalanche | | 135 BPM | Races on Snow Park |
 | glitch-avalanche-2 | | 135 BPM | Races on Snow Park |
 | frantic-descent | | Speeds up from about 98 to 105 BPM, or twice that | Races on Snow Park |

@@ -47,7 +47,6 @@ test.each(KINDS.flatMap((kind) => [[kind, 15], [kind, 26], [kind, 40]] as const)
   let air = 0;
   let lake = false;
   for (let i = 0; i < 60 * 9; i++) {
-    // They keep their speed up to the lip, whatever a bot would do.
     race.step();
     air = Math.max(air, r.vehicle.airTime);
     lake ||= air > 1 && r.vehicle.grounded > 0 && r.vehicle.pos.y < WATER_Y + 1.5 && r.vehicle.inWater;

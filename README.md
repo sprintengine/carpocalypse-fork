@@ -3,6 +3,10 @@
 A bright, chaotic off-road race that runs in the browser. Twenty racers in armoured jeeps, motorbikes, muscle cars and trucks fight it
 out over a canyon circuit with big jumps, a river, mud, a forest and a cliff road. The road splits in two places.
 
+In Drowned Jungle the lap splashes through a river and weaves between trunks that stand in the road. It climbs a narrow cliff
+road, goes through a temple and over a rope bridge, and leaps off the cliff into a lake. A hollow log and a fallen trunk cut
+corners, for whoever dares.
+
 Play solo against bots, or join the lobby, where everybody who plays online meets. When somebody presses Start, the game begins.
 Up to twenty people can race together, and bots fill
 the rest of the grid. Everybody can give themselves a name, which only their own device remembers. Bombs come next.
