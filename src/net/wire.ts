@@ -48,7 +48,7 @@ export type Ask =
   | { t: 'leave' };
 
 /** An open match, as people see it who could join it. */
-export interface Open { match: string; map: MapId; mode: Mode; people: number; /** The names of a few of them. */ names: string[]; racing: boolean; left: number | null }
+export interface Open { match: string; map: MapId; mode: Mode; people: number; /** The names of a few of them. */ names: string[]; racing: boolean; /** People can still jump into the race. */ late: boolean; left: number | null }
 
 declare const __BUILD__: string;
 /** Names this version of the game. The build fills it in. */
@@ -56,8 +56,8 @@ export const BUILD = __BUILD__;
 
 /** What the server says. A name is empty for people who have not given one. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
 export type Tell =
-  /** `code` is the one of your own party. `match` is set in an open match, where `mates` says who belongs to your party. `late` says whether you can still jump into the race. */
-  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; /** The version of the game that the server runs. */ build: string }
+  /** `code` is the one of your own party. `match` is set in an open match, where `mates` says who belongs to your party. `late` says whether you can still jump into the race, and `busy` that the server has too many races on to start this one. */
+  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; /** The version of the game that the server runs. */ build: string }
   /** The people are the first on the grid. `late` are the others who have taken over a bot since then. */
   | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; gears: Gear[]; you: number; map: MapId; late: number[] }
   /** Somebody has taken over this bot. */
@@ -65,7 +65,7 @@ export type Tell =
   /** The open matches, and how many people are online. */
   | { t: 'open'; list: Open[]; online: number }
   /** The party could not go to that match, and stays where it is. */
-  | { t: 'sorry'; why: 'gone' | 'full' }
+  | { t: 'sorry'; why: 'gone' | 'full' | 'racing' }
   /** Who did what best so far, for everybody who has finished. */
   | { t: 'awards'; awards: Award[] }
   | { t: 'end' }

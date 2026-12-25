@@ -46,7 +46,7 @@ test('nonsense from the internet does no harm', async () => {
   good.ws.send(join());
   await good.next('room');
   const bad = await caller('2.2.2.2');
-  for (const m of ['', '{', 'null', '7', '[]', '{"t":"join"}', join({ code: {} }), join({ kind: '__proto__' }), '{"t":"go"}', '{"t":"kind","kind":5}']) bad.ws.send(m);
+  for (const m of ['', '{', 'null', '7', '[]', '{"t":"join"}', join({ code: {} }), join({ code: 0 }), join({ code: false }), '{"t":"find"}', join({ kind: '__proto__' }), '{"t":"go"}', '{"t":"kind","kind":5}']) bad.ws.send(m);
   bad.ws.send(new Uint8Array(41).fill(255));
   bad.ws.send(join({ token: { a: 1 }, map: 'constructor' }));
   expect(await bad.next('room')).toMatchObject({ map: 'canyon' });

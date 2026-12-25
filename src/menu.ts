@@ -353,11 +353,17 @@ export class Menu {
     free(model.root);
   }
 
+  private turnedAt = 0;
+  /** Whether a button of the room has only just got another meaning. The second half of a double click does not count then. */
+  get turned(): boolean {
+    return performance.now() - this.turnedAt < 600;
+  }
+
   onEnter: (match: string) => void = () => {};
   /** Shows the matches that the party could go to. A button stays the same one, so that it keeps the focus. */
   setOpen(list: Open[], online: number): void {
     const old = new Map([...document.querySelectorAll<HTMLElement>('#open button')].map((b) => [b.dataset.match, b]));
-    const all = list.slice(0, 5).map((o) => {
+    const all = list.map((o) => {
       let b = old.get(o.match);
       old.delete(o.match);
       if (!b) {
@@ -370,7 +376,7 @@ export class Menu {
       const more = o.people - o.names.length;
       const who = !o.names.length ? (o.people === 1 ? 'One player' : `${o.people} players`) : [...o.names, ...(more ? [`${more} more`] : [])].join(', ');
       b.children[0].textContent = who;
-      b.children[1].textContent = `${o.mode === 'race' ? '' : `${MODES[o.mode]}, `}${MAPS[o.map].name}${o.racing ? ', racing now' : ''}`;
+      b.children[1].textContent = `${o.mode === 'race' ? '' : `${MODES[o.mode]}, `}${MAPS[o.map].name}${o.racing ? (o.late ? ', racing now' : ', nearly over') : ''}`;
       return b;
     });
     for (const b of old.values()) b.remove();
@@ -412,14 +418,16 @@ export class Menu {
     const picking = l.left !== null;
     $('#code').textContent = l.code;
     const start = $<HTMLButtonElement>('#start');
+    const meant = start.textContent;
     start.disabled = l.racing && !l.late;
     start.textContent = l.racing ? (l.late ? 'Jump in' : 'Racing') : picking ? 'Ready' : l.match === null ? 'Find match' : 'Start';
     start.hidden = picking && l.ready[l.you];
     const aside = $('#aside');
-    aside.textContent = l.match === null ? 'Private game' : 'Leave match';
-    // A party can always leave a match, but its own countdown has only one way to go.
-    aside.hidden = l.match === null && (l.racing || picking);
-    $('#side').hidden = l.match !== null || l.racing || picking;
+    const other = l.match !== null ? 'Leave match' : picking ? 'Find match' : 'Private game';
+    if (aside.textContent !== other || start.textContent !== meant) this.turnedAt = performance.now();
+    aside.textContent = other;
+    aside.hidden = l.match === null && l.racing;
+    $('#side').hidden = l.match !== null || l.racing;
     const rest = this.grid.slice(ROW).map((p) => {
       const li = document.createElement('li');
       const dot = document.createElement('i');

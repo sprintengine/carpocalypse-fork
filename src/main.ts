@@ -388,6 +388,7 @@ function outdated(code: string, build: string): boolean {
 const MISSED = 'They are racing. You are in the next one';
 /** What there is to say about the room that somebody is in, when nothing else has happened. */
 function about(l: Lobby): string {
+  if (l.busy) return 'The server is busy. The race starts as soon as another one ends';
   if (l.racing) return l.late ? 'They are racing. Jump in, or wait for the next one' : MISSED;
   if (l.match === null) return l.kinds.length > 1 ? '' : 'Send friends this code, or find a match';
   const others = l.mates.filter((m) => !m).length;
@@ -440,12 +441,13 @@ function meet(code?: string): void {
     link!.follow(race!, you);
   };
   link.onLate = (id, name) => {
+    if (!race || director) return;
     called[id] = name;
-    if (!late.includes(id) && !(id < race!.people)) late.push(id);
+    if (!late.includes(id) && id >= race.people) late.push(id);
     mark();
   };
   link.onOpen = (list, online) => menu.setOpen(list, online);
-  link.onSorry = (why) => say(why === 'gone' ? 'That match has ended' : 'That match is full');
+  link.onSorry = (why) => say(why === 'gone' ? 'That match has ended' : why === 'full' ? 'That match is full' : 'Somebody in your party is still racing');
   link.onAwards = (awards) => (given = awards);
   link.onNo = (why) => {
     link = null;
@@ -488,6 +490,7 @@ $('#meet').addEventListener('click', () => {
 $('#start').addEventListener('click', () => {
   sound.start();
   const l = menu.lobby;
+  if (menu.turned) return;
   if (l?.racing) link?.jump();
   else if (l?.left != null) link?.ready();
   else if (l?.match === null) link?.find();
@@ -495,8 +498,10 @@ $('#start').addEventListener('click', () => {
 });
 $('#aside').addEventListener('click', () => {
   sound.start();
-  if (menu.lobby?.match === null) link?.go();
-  else link?.apart();
+  if (menu.turned) return;
+  if (menu.lobby?.match !== null) link?.apart();
+  else if (menu.lobby.left !== null) link?.find();
+  else link?.go();
 });
 menu.onEnter = (match) => {
   sound.start();

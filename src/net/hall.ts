@@ -8,15 +8,17 @@ export interface Limits {
   /** How many races may run at once, because each of them costs the server work. */
   races: number;
 }
-/** What one address may have. A whole family can sit behind it, and so can a school. */
-const PER_ADDRESS = { rooms: 60, races: 6 };
+/** What one address may have. A whole family can sit behind it, and so can a school. It never gets more than this part of the races. */
+const PER_ADDRESS = { rooms: 60, races: 6, part: 0.6 };
+/** People hear about this many open matches at most. */
+const SHOWN = 10;
 /** Rooms without a race cost nearly nothing, but somebody could still open them without end. */
 const ROOMS = 500;
 /** How often people hear about the open matches when something has changed, in milliseconds. */
 const BOARD = 500;
 
 /** Where somebody's connection is. */
-interface Seat { room: Room; token: string; /** What they were last told about the open matches. */ board: string }
+interface Seat { room: Room; token: string; /** Their address. */ from: string; /** What they were last told about the open matches. */ board: string }
 
 const letters = (): string => Array.from(crypto.getRandomValues(new Uint32Array(6)), (n) => LETTERS[n % LETTERS.length]).join('');
 const secret = (): string => Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) => n.toString(16).padStart(2, '0')).join('');
@@ -47,7 +49,7 @@ export class Hall {
     const room = this.where(party) ?? this.back(ask.match, map, from) ?? this.open(party, map, from);
     const token = room?.join(send, ask.kind, ask.token, secret, ask.name, ask.gear, party);
     if (!room || !token) return 'full';
-    this.seats.set(send, { room, token, board: '' });
+    this.seats.set(send, { room, token, from, board: '' });
     return null;
   }
 
@@ -76,19 +78,19 @@ export class Hall {
     if (!room.size) this.shut(room);
   }
 
-  private travel(send: Send, { room, token }: Seat, ask: Extract<Ask, { t: 'find' | 'enter' | 'apart' }>): void {
+  private travel(send: Send, { room, token, from }: Seat, ask: Extract<Ask, { t: 'find' | 'enter' | 'apart' }>): void {
     const party = room.partyOf(token);
-    const people = party && room.free(party);
-    if (!party || !people || room.open !== (ask.t === 'apart')) return;
-    const sorry = (why: 'gone' | 'full'): void => send(JSON.stringify({ t: 'sorry', why } satisfies Tell));
-    const owner = this.owners.get(room)!;
+    if (!party || room.open !== (ask.t === 'apart')) return;
+    const sorry = (why: 'gone' | 'full' | 'racing'): void => send(JSON.stringify({ t: 'sorry', why } satisfies Tell));
+    const people = room.free(party);
+    if (!people) return sorry('racing');
     let to: Room | null | undefined;
-    if (ask.t === 'apart') to = this.open(party, 'canyon', owner);
+    if (ask.t === 'apart') to = this.open(party, 'canyon', from);
     else if (ask.t === 'enter') {
       to = this.rooms.get(ask.match);
       if (!to?.open) return sorry('gone');
       if (to.size + people.length > PEOPLE) return sorry('full');
-    } else to = this.best(room, people.length) ?? this.open(`*${letters()}`, 'canyon', owner);
+    } else to = this.best(room, people.length) ?? this.open(`*${letters()}`, 'canyon', from);
     if (!to) return sorry('full');
     if (!to.size) to.like(room);
     room.release(people);
@@ -105,10 +107,11 @@ export class Hall {
   /**
    * The open match that suits a party best. One that plays the same thing goes first, then one that has not started, and
    * then the one with the most people. When there is only another kind of match, it is still better than playing alone.
+   * A race that is nearly over does not count, because a new match starts sooner than the next race there.
    */
   private best(from: Room, people: number): Room | undefined {
     const worth = (o: Open): number => (o.mode === from.mode ? 100 : 0) + (o.racing ? 0 : 50) + o.people;
-    const all = this.matches().filter((o) => o.people + people <= PEOPLE).sort((a, b) => worth(b) - worth(a));
+    const all = this.matches().filter((o) => o.people + people <= PEOPLE && (o.late || !o.racing)).sort((a, b) => worth(b) - worth(a));
     return all[0] && this.rooms.get(all[0].match);
   }
 
@@ -138,7 +141,7 @@ export class Hall {
     if (crowded() || full()) return null;
     const room: Room = new Room(code, map, this.now, code.startsWith('*'), () => {
       const on = [...this.rooms.values()].filter((r) => r.racing);
-      return on.length < this.limits.races && on.filter(own).length < PER_ADDRESS.races;
+      return on.length < this.limits.races && on.filter(own).length < Math.min(PER_ADDRESS.races, Math.ceil(this.limits.races * PER_ADDRESS.part));
     });
     this.rooms.set(code, room);
     this.owners.set(room, owner);
@@ -186,7 +189,9 @@ export class Hall {
 
   /** Tells everybody who is not in a match which ones there are. */
   private post(now: number): void {
-    const list = this.matches();
+    // Those that have not started come first, and then those that people can still jump into.
+    const rank = (o: Open): number => (o.racing ? (o.late ? 1 : 2) : 0);
+    const list = this.matches().filter((o) => o.people < PEOPLE).sort((a, b) => rank(a) - rank(b)).slice(0, SHOWN);
     const online = this.seats.size;
     // The time that is left changes all the time, but the moment at which it runs out does not.
     const board = JSON.stringify([online, list.map((o) => ({ ...o, left: o.left === null ? null : Math.round((now + o.left) / 1000) }))]);
@@ -198,4 +203,4 @@ export class Hall {
     }
   }
 }
-export const isJoin = (ask: Ask): ask is Join => ask.t === 'join' && isKind(ask.kind) && (!ask.code || typeof ask.code === 'string');
+export const isJoin = (ask: Ask): ask is Join => ask.t === 'join' && isKind(ask.kind) && (ask.code == null || typeof ask.code === 'string');

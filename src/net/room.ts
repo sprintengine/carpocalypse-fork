@@ -85,6 +85,8 @@ export class Room {
 
   /** The latest moment to which arriving people can put off the start. */
   private holdTo = 0;
+  /** The server has too many races on to start this one. */
+  private busy = false;
   /** Whether people have been told that they can still jump in. */
   private toldLate = false;
 
@@ -119,17 +121,17 @@ export class Room {
     return this.players.find((p) => p.token === token)?.party;
   }
 
-  /** The people of a party, or null while one of them is in a race. A party only ever moves as a whole. */
+  /** The people of a party, or null while one of them is in a race. A party only ever moves as a whole. Nobody waits for somebody whose connection has been gone for a while. */
   free(party: string): Player[] | null {
     const all = this.players.filter((p) => p.party === party);
-    return all.some((p) => p.id >= 0) ? null : all;
+    return all.some((p) => p.id >= 0 && (p.send || this.now() - p.lostAt < GRACE)) ? null : all;
   }
 
   /** What others see of this match. It is null while nobody is there. */
   about(): Open | null {
     if (!this.open || !this.players.some((p) => p.send)) return null;
     const names = this.players.map((p) => p.name).filter(Boolean).slice(0, 3);
-    return { match: this.code, map: this.map, mode: this.mode, people: this.size, names, racing: this.racing, left: this.left };
+    return { match: this.code, map: this.map, mode: this.mode, people: this.size, names, racing: this.racing, late: this.joinable, left: this.left };
   }
 
   private get left(): number | null {
@@ -157,7 +159,7 @@ export class Room {
     const { left, racing } = this;
     const match = this.open ? this.code : null;
     const late = (this.toldLate = this.joinable);
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late, token: p.token, you, racing, kinds, names, gears, ready, left, map: this.map, build: BUILD }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late, busy: this.busy, token: p.token, you, racing, kinds, names, gears, ready, left, map: this.map, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
@@ -201,6 +203,7 @@ export class Room {
 
   /** Lets a whole party go to another room. */
   release(party: Player[]): void {
+    for (const p of party) this.quit(p);
     this.drop((p) => party.includes(p));
     if (this.players.every((p) => !p.send)) this.emptyAt = this.now();
     this.tellRoom();
@@ -320,10 +323,7 @@ export class Room {
     } else if (data.t === 'back' || data.t === 'leave') {
       // They want to change something first.
       p.ready = false;
-      if (p.id >= 0) {
-        this.takeWheel(p);
-        p.id = -1;
-      }
+      this.quit(p);
       if (data.t === 'leave') {
         this.players.splice(this.players.indexOf(p), 1);
         if (this.players.every((q) => !q.send)) this.emptyAt = this.now();
@@ -333,6 +333,7 @@ export class Room {
   }
 
   private start(): void {
+    this.busy = false;
     this.goAt = null;
     for (const p of this.players) p.ready = false;
     this.seed = (Math.random() * 1e9) | 0;
@@ -367,6 +368,13 @@ export class Room {
     p.spell = (p.spell + 1) % 256;
     p.mine = null;
     this.steer(r);
+  }
+
+  /** They are out of the race, and a bot drives on. */
+  private quit(p: Player): void {
+    if (p.id < 0) return;
+    this.takeWheel(p);
+    p.id = -1;
   }
 
   private steer(r: Racer): void {
@@ -423,6 +431,7 @@ export class Room {
         if (this.may()) return this.start();
         // The server is busy with other races, so this one waits until one of them is over.
         for (const p of this.players) p.ready = false;
+        this.busy = true;
         this.count(RETRY);
         this.tellRoom();
       } else if (now >= this.goAt) this.goAt = null;

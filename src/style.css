@@ -61,7 +61,9 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #badge.code input:not(:placeholder-shown) { text-transform: uppercase; }
 #badge input::placeholder { color: rgb(255 255 255 / .5); }
 #badge p { display: none; font-size: .7em; font-weight: 600; }
-[data-pad] #badge p { display: block; }
+[data-pad] #badge p, #badge #wrong { display: block; }
+#badge #wrong { color: #ffb0a0; }
+#wrong:empty { display: none !important; }
 #badge .go { justify-self: end; font-size: 1em; }
 #settings { z-index: 5; overflow-y: auto; touch-action: pan-y; background: rgb(24 9 4 / .55); outline: none; font-size: clamp(18px, 3.4vh, 28px); }
 .settings #settings { display: grid; pointer-events: auto; }

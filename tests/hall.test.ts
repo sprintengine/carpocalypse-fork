@@ -132,6 +132,7 @@ test('somebody who comes during a race can take over a bot, and everybody hears 
   // They cannot jump twice, and the party cannot walk off with the race.
   b.ask({ t: 'jump' });
   b.ask({ t: 'apart' });
+  expect(b.last('sorry')).toMatchObject({ why: 'racing' });
   expect(b.told.filter((m) => m.t === 'start')).toHaveLength(1);
   expect(b.room().match).toBe(a.room().match);
   // Near the end it is not worth it any more, and they are told so without asking.
@@ -144,6 +145,10 @@ test('somebody who comes during a race can take over a bot, and everybody hears 
   expect(c.room().late).toBe(false);
   c.ask({ t: 'jump' });
   expect(c.last('start')).toBeUndefined();
+  // Whoever looks for a match now gets a new one, which starts sooner than the next race there.
+  const d = come();
+  d.ask({ t: 'find' });
+  expect(d.room()).toMatchObject({ racing: false, kinds: { length: 1 } });
 });
 
 test('in a match between teams a party stays together, and the teams stay equally big', () => {
@@ -180,6 +185,44 @@ test('a match is over when everybody has left, and the server only runs so many 
   h.lost(c.send);
   run(25);
   expect(h.rooms.size).toBe(1);
+});
+
+test('a party can leave when one of them has lost the connection in the race, and look for a match after a private one', () => {
+  const { h, come, run } = hall();
+  const [a, b, c] = [come('MUM'), come('MUM'), come('DAD')];
+  a.ask({ t: 'find' });
+  c.ask({ t: 'find' });
+  for (const p of [a, b, c]) p.ask({ t: 'ready' });
+  run(3);
+  a.ask({ t: 'back' });
+  h.lost(b.send);
+  a.ask({ t: 'apart' });
+  expect(a.last('sorry')).toMatchObject({ why: 'racing' });
+  run(21);
+  a.ask({ t: 'apart' });
+  expect(a.room()).toMatchObject({ match: null, racing: false, kinds: { length: 2 } });
+  a.ask({ t: 'go' });
+  expect(a.room().left).toBe(20_000);
+  a.ask({ t: 'enter', match: c.room().match! });
+  expect(a.room()).toMatchObject({ match: c.room().match, racing: true, late: true });
+});
+
+test('rooms count for the address of whoever opens them, and one address cannot take every race', () => {
+  const { come, run } = hall(5);
+  const host = come(undefined, {}, 'host');
+  host.ask({ t: 'find' });
+  const others = Array.from({ length: 5 }, () => come(undefined, {}, 'far'));
+  for (const p of others) {
+    p.ask({ t: 'enter', match: host.room().match! });
+    p.ask({ t: 'apart' });
+    p.ask({ t: 'go' });
+    p.ask({ t: 'ready' });
+  }
+  host.ask({ t: 'ready' });
+  run(0.2);
+  expect(others.filter((p) => p.last('start'))).toHaveLength(3);
+  expect(others.at(-1)!.room()).toMatchObject({ busy: true });
+  expect(host.last('start')).toBeDefined();
 });
 
 test('a match comes back with its people after the server has restarted', () => {

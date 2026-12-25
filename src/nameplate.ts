@@ -9,6 +9,7 @@ export class Nameplate {
   readonly box = $<HTMLInputElement>('#name');
   /** The name itself is the button that changes it: on the start screens, and in the settings. */
   private readonly buttons = document.querySelectorAll<HTMLElement>('#call, #who');
+  private readonly wrong = $('#wrong');
   private from: Element | null = null;
   onCode: (code: string) => void = () => {};
   /** Whether the box is for a code at the moment. */
@@ -25,7 +26,7 @@ export class Nameplate {
     $('#badge').addEventListener('click', (e) => {
       if (e.target === e.currentTarget) this.close();
     });
-    this.box.addEventListener('input', () => this.box.setCustomValidity(''));
+    this.box.addEventListener('input', () => (this.wrong.textContent = ''));
     this.box.addEventListener('keydown', (e) => {
       if (e.code === 'Escape') this.close();
     });
@@ -49,8 +50,7 @@ export class Nameplate {
   done(): void {
     const { code, typed } = this;
     if (code && typed && !CODE.test(typed)) {
-      this.box.setCustomValidity('A code has 3 to 12 letters or numbers');
-      this.box.reportValidity();
+      this.wrong.textContent = 'A code has 3 to 12 letters or numbers';
       return;
     }
     this.close();
@@ -66,7 +66,7 @@ export class Nameplate {
     this.box.maxLength = code ? 12 : LONGEST;
     this.box.autocapitalize = code ? 'characters' : 'words';
     this.box.setAttribute('autocomplete', code ? 'off' : 'nickname');
-    this.box.setCustomValidity('');
+    this.wrong.textContent = '';
     $('#badge').classList.toggle('code', code);
     document.body.classList.add('naming');
     this.from = document.activeElement;

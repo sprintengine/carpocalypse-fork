@@ -48,7 +48,7 @@ export class Link {
   /** The open matches that the party could go to, and how many people are online. */
   onOpen: (list: Open[], online: number) => void = () => {};
   /** The party could not go to the match that it wanted. */
-  onSorry: (why: 'gone' | 'full') => void = () => {};
+  onSorry: (why: 'gone' | 'full' | 'racing') => void = () => {};
   /** The server has stopped running this race. */
   onEnd: () => void = () => {};
   onNo: (why: No) => void = () => {};

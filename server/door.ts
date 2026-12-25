@@ -87,11 +87,17 @@ export class Door {
         }
         if (!ask || typeof ask !== 'object') return;
         busyAt = now;
-        if (ask.t !== 'join') return this.hall.hear(send, ask);
-        if (inside || ws.readyState !== ws.OPEN || !isJoin(ask)) return;
-        const why = this.hall.join(send, ask, from);
-        if (why) return no(why);
-        inside = true;
+        try {
+          if (ask.t !== 'join') return this.hall.hear(send, ask);
+          if (inside || ws.readyState !== ws.OPEN || !isJoin(ask)) return;
+          const why = this.hall.join(send, ask, from);
+          if (why) return no(why);
+          inside = true;
+        } catch (e) {
+          // Nothing that one caller sends may stop the server for the others.
+          console.error('A message broke something', e);
+          ws.terminate();
+        }
       });
     });
   }
