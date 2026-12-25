@@ -91,6 +91,12 @@ const CALM = { over: [2, 3.5], from: 14, to: 34, hold: 0.8 };
  * somebody who goes fast.
  */
 const TIGHT = { lock: 1.4, kick: [1.6, 1.9], most: [0.62, 0.82], spin: 0.3, tail: [0.5, 0.38], from: 13, to: 24 };
+/**
+ * Coming down on the wheels after a jump. The springs can take `soft` m/s on their own. What is faster than that ends when the
+ * wheels touch, or the body would dig into the ground and lose its speed there. The most that such a landing counts for as
+ * a hit is `most`, which is too little to break anything.
+ */
+const LANDING = { after: 0.25, soft: 6.5, most: 20 };
 export const slowly = (pace: number): number => 1 - clamp((pace - TIGHT.from) / (TIGHT.to - TIGHT.from), 0, 1);
 /** How fast somebody goes, from 0 for slowly to 1 for flat out. */
 export const rush = (pace: number): number => clamp((pace - CALM.from) / (CALM.to - CALM.from), 0, 1);
@@ -145,6 +151,8 @@ export class Vehicle {
   fwd = v3(0, 0, 1);
   /** The speed that the last step should end with, which is the speed just before a collision. */
   expected = v3();
+  /** How hard the wheels came down in this step, in m/s. */
+  private thump = 0;
 
   constructor(
     private readonly R: typeof RAPIER,
@@ -351,6 +359,16 @@ export class Vehicle {
       body.applyImpulseAtPoint(add(mul(f, jf), mul(side, js)), at, true);
     }
 
+    this.thump = 0;
+    if (this.crewed && this.grounded && this.airTime > LANDING.after) {
+      const n = norm(normal);
+      const now = body.linvel();
+      const down = -dot(now, n);
+      if (n.y > 0.6 && down > LANDING.soft) {
+        this.thump = Math.min(LANDING.most, down);
+        body.setLinvel(add(now, mul(n, down - LANDING.soft)), true);
+      }
+    }
     this.airTime = this.grounded ? 0 : this.airTime + dt;
     const av = body.angvel();
     if (this.crewed) {
@@ -454,5 +472,6 @@ export class Vehicle {
     const hit = sub(v, v3(this.expected.x, this.expected.y - GRAVITY * dt, this.expected.z));
     this.impact = len(hit);
     this.cleanLanding = this.up.y > 0.75 && hit.y > this.impact * 0.75;
+    if (this.thump > this.impact) [this.impact, this.cleanLanding] = [this.thump, true];
   }
 }

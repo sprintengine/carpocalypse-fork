@@ -90,3 +90,32 @@ test('going slowly, the back kicks out, and most of all when only the rear wheel
   expect(at('buggy', 6).most).toBeGreaterThan(at('buggy', 30).most + 15);
   for (const kind of KINDS) expect(at(kind, 6).after).toBeLessThan(8);
 });
+
+test.each(KINDS)('a %s comes down from high up on its wheels, keeps its speed and does not dig into the ground', (kind) => {
+  for (const [high, nose] of [[6, 0], [14, 0], [22, 0], [14, 0.3], [14, -0.3]]) {
+    const world = new RAPIER.World(v3(0, -GRAVITY, 0));
+    world.timestep = DT;
+    world.createCollider(RAPIER.ColliderDesc.cuboid(3000, 1, 3000).setTranslation(0, 9, 0).setCollisionGroups(G_WORLD));
+    const field = { map: {}, lavaAt: () => -99, heightAt: () => 10, deckAt: () => null, maskAt: (_x: number, _z: number, i: number) => (i ? 0 : 1), tyresAt: () => ({ grip: 1, top: 1 }) };
+    const v = new Vehicle(RAPIER, world, field as unknown as Track, kind, v3(0, 10 + high, 0), 0);
+    v.body.setRotation({ x: Math.sin(nose / 2), y: 0, z: 0, w: Math.cos(nose / 2) }, true);
+    v.body.setLinvel(v3(0, 0, 24), true);
+    const c = { throttle: 1, brake: 0, steer: 0, handbrake: false };
+    let felt = 0;
+    let lowest = Infinity;
+    for (let i = 0; i < 60 * 4; i++) {
+      v.step(DT, c);
+      world.step();
+      v.after(DT);
+      if (v.impact > felt) felt = v.impact;
+      if (v.impact > 8) expect(v.cleanLanding).toBe(true);
+      lowest = Math.min(lowest, v.pos.y + v.spec.boxY - v.spec.half.y - 10);
+    }
+    // It counts as a landing, but as one that breaks nothing.
+    expect(felt).toBeGreaterThan(6);
+    expect(felt).toBeLessThan(21);
+    expect(lowest).toBeGreaterThan(0);
+    expect(v.speed).toBeGreaterThan(23);
+    world.free();
+  }
+});
