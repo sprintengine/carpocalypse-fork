@@ -118,6 +118,20 @@ test('whoever rams a bot may be hunted for it, but never by more than two and ne
   expect(angry('easy')).toHaveLength(0);
 });
 
+test('a bot knows who rammed it, also while it leans on somebody else', () => {
+  const race = begun('carnage', ['jeep', 'jeep']);
+  const [idle, me, tank] = [race.racers[0], race.racers[1], race.racers[idOf('Tank')]];
+  alone(race, idle, me, tank);
+  const { z } = tank.vehicle.spec.half;
+  put(race, tank, 320, 0, 0);
+  put(race, idle, 320 + z + idle.vehicle.spec.half.z + 0.02, 0, 0);
+  put(race, me, 311, 0, 20);
+  const blamed = vi.spyOn(race.feuds, 'wrong');
+  for (let i = 0; i < 40 && !blamed.mock.calls.length; i++) race.step();
+  expect(blamed.mock.calls[0]?.slice(0, 2).map((r) => (r as Racer).id)).toEqual([tank.id, me.id]);
+  race.dispose();
+});
+
 test('a hot temper sees red sooner than a calm one', () => {
   const times = (name: string): number => {
     let n = 0;

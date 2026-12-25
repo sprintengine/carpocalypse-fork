@@ -75,9 +75,9 @@ export abstract class Contest {
     if (t.lies > LIES || t.stuck > STUCK) this.upright(r);
   }
 
-  /** Puts somebody on their wheels where they are, or on the nearest free ground. A bot that got stuck goes further from the lava and the walls, and looks at where it wants to go. */
+  /** Puts somebody on their wheels where they are, or on the nearest free ground. A bot that got stuck goes further from the lava and the walls, and looks at where it wants to go. Whoever lies in a wreck has to wait until it is over. */
   upright(r: Racer, to?: { x: number; z: number }): void {
-    if (this.out(r) || this.over || r.vehicle.inLava || len(r.vehicle.body.linvel()) > 6) return;
+    if (this.out(r) || this.over || r.ragdoll || r.vehicle.inLava || len(r.vehicle.body.linvel()) > 6) return;
     this.stand(r, to);
   }
 
