@@ -122,6 +122,7 @@ const wave = (s: number, a: number, b: number, amp: number, len: number): number
 /** The red canyon: a river with a waterfall, a cliff road, a forest and mud. */
 export const canyon: MapData = {
   name: 'Red Canyon',
+  skulls: 2,
   line: 'Leap the river, or take the long way round.',
   half: [400, 290],
   main: { points: MAIN, half: 10 },

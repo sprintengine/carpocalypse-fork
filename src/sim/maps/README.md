@@ -3,6 +3,9 @@
 A map is one file here, and one line in `index.ts`. `tests/maps/forge.ts` is the shortest example that uses every part, and
 `map.ts` explains every field. Lengths are in metres, and `d` is always a distance along a way.
 
+Give a race map `skulls`, from 1 to 3, for how hard it is. A race with two skulls pays 1.5 times the points, and one with three
+pays twice as much.
+
 ## Roads
 
 - `net.ways` are one-way stretches of road between named places. Several ways may leave from one place and go to different
