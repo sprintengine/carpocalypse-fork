@@ -334,7 +334,7 @@ export class Moves {
         return ahead > speed * 0.2 && ahead < speed * 0.6 && Math.abs(way.x * -fwd.z + way.z * fwd.x) < 1.6 && Math.abs(way.y) < 3;
       });
       // A hop is worth more than a missile in the back, even just before a bend.
-      if (this.missiles.some((m) => m.at === r.id && len(sub(m.pos, pos)) < 30)) return clear(speed * 1.5, true);
+      if (this.missiles.some((m) => m.at === r.id && len(sub(m.pos, pos)) < 30)) return clear((speed + HOP.forward) * 1.7, true);
       return (trap || near(4, 16, 3)) && clear(speed * 2.4, true);
     }
     // The dash is also a way to hit somebody harder.
