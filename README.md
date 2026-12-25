@@ -116,6 +116,7 @@ beside `npm start`.
 
 The settings hold your name, the volume of the music and of everything else, the graphics, and the keys and buttons for
 everything in this table except the settings themselves. A race alone waits while they are open. A race with friends goes on.
+During a race they also have a button to leave it, and a bot then drives on for you.
 
 Graphics has five presets and Auto, which never picks Extreme by itself. Extreme is meant for cards like an RTX 3080. Under All graphics
 options every part of the picture can be changed by itself, on top of the preset. Most effects change at once. Textures, plants, vehicles,

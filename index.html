@@ -114,7 +114,7 @@
     <div id="wait"><i></i></div>
     <button id="back" aria-label="Back">←</button>
     <button id="gear" aria-label="Settings"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14h20M38 14h4M6 34h4M22 34h20" /><circle cx="32" cy="14" r="5.5" /><circle cx="16" cy="34" r="5.5" /></svg></button>
-    <section id="settings" role="dialog" aria-label="Settings">
+    <section id="settings" tabindex="-1" role="dialog" aria-label="Settings">
       <div>
         <button id="who" aria-haspopup="dialog"></button>
         <label>Music <input data-part="music" type="range" /></label>
@@ -125,6 +125,7 @@
         <div id="controls"></div>
         <button id="usual">Default controls</button>
         <button id="close" class="go">Done</button>
+        <button id="quit">Leave the race</button>
       </div>
       <div id="graphics" role="group" aria-label="Graphics options">
         <header>
