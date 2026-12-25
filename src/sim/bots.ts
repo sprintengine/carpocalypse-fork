@@ -1,6 +1,10 @@
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
 import type { Sample } from './track';
+import { easing, GRAVITY, pedalsFor } from './vehicle';
+
+/** How fast bots take bends, compared with what the road says. */
+const PUSH = 1.05;
 
 /** Drives everybody who has no person at the wheel. */
 export class Bots {
@@ -60,10 +64,12 @@ export class Bots {
     return { id: best.id, lane: (q.z - p.z) * p.tx - (q.x - p.x) * p.tz };
   }
 
-  /** The speed at which a bot can still make the turn where its branch meets the main road. The road itself knows only its own bends. */
+  /** The speed at which a bot can still make the turn where a branch leaves the main road or meets it again. The road itself knows only its own bends. */
   private join(r: Racer): number {
     const { track } = this.race;
-    if (track.net || r.route === track.main) return Infinity;
+    if (track.net) return Infinity;
+    // The turn into a branch counts as well as the turn out of it.
+    if (r.route === track.main && !track.branches.some((b, i) => r.branchPick[i] && Math.abs(b.s0 - r.s) < 60)) return Infinity;
     let most = Infinity;
     for (let d = 0; d <= 60; d += 10) {
       const [p, q] = [this.aim(r, r.s + d), this.aim(r, r.s + d + 20)];
@@ -72,6 +78,16 @@ export class Bots {
       most = Math.min(most, Math.sqrt(slow * slow + 2 * 7 * d));
     }
     return most;
+  }
+
+  /** The side of the main road from which a bot turns into the branch that it wants, once that is near. */
+  private towards(r: Racer): number | undefined {
+    const { track } = this.race;
+    if (track.net || r.route !== track.main) return undefined;
+    const b = track.branches.find((o, i) => r.branchPick[i] && track.apart(r.s, o.s0) > 0 && track.apart(r.s, o.s0) < 130);
+    if (!b) return undefined;
+    const [p, q] = [track.sampleAt(track.main, b.s0 + 50), track.sampleAt(b, b.s0 + 50)];
+    return Math.sign((q.z - p.z) * p.tx - (q.x - p.x) * p.tz) * (p.half - 3.5);
   }
 
   /** Whether somebody is close behind a bot that has boost to spare for a bomb. They do it to people more often than to each other. */
@@ -85,6 +101,19 @@ export class Bots {
       const back = -(dx * fwd.x + dz * fwd.z);
       return back > 9 && back < 24 && Math.abs(dx * -fwd.z + dz * fwd.x) < 2.5 && Math.abs(dy) < 4;
     });
+  }
+
+  /** How steep the ground is where somebody in the air comes down, in radians. It is negative downhill. */
+  private slope(r: Racer): number {
+    const { track } = this.race;
+    const { pos, body } = r.vehicle;
+    const vel = body.linvel();
+    const pace = Math.hypot(vel.x, vel.z);
+    if (pace < 5) return 0;
+    let t = 0.1;
+    const floor = (d: number): number => track.floorAt(pos.x + (vel.x / pace) * d, pos.y, pos.z + (vel.z / pace) * d);
+    while (t < 3 && pos.y - 0.8 + vel.y * t - (GRAVITY * t * t) / 2 > floor(pace * t)) t += 0.1;
+    return Math.atan2(floor(pace * t + 2) - floor(pace * t - 2), 4);
   }
 
   drive(r: Racer): void {
@@ -116,14 +145,21 @@ export class Bots {
     }
     // Bots go for about two thirds of the strips, and for different ones on each lap. They land in the middle of the road.
     let line = v.nitro > 0 ? 0 : r.lane;
+    line = this.towards(r) ?? line;
+    // Before a gap they stay in the lane that they are in, because whoever crosses the road there also crosses it in the air.
+    const gap = [0.4, 0.8, 1.2, 1.6].some((t) => !this.aim(r, r.s + speed * t).solid);
+    if (gap) {
+      const p = this.aim(r, r.s);
+      line = (pos.z - p.z) * p.tx - (pos.x - p.x) * p.tz;
+    }
     const lap = Math.floor(r.progress / this.race.track.length);
     this.race.boosts.forEach((b, i) => {
-      const gap = b.s - r.s;
-      const mine = this.race.track.net ? b.route === r.route : gap > -4 && gap < 60 && this.aim(r, b.s) === this.race.track.sampleAt(b.route, b.s);
-      if (gap > -4 && gap < 60 && mine && (r.id * 7 + i * 3 + lap * 5) % 11 < 7) line = b.lane;
+      const far = b.s - r.s;
+      const mine = this.race.track.net ? b.route === r.route : far > -4 && far < 60 && this.aim(r, b.s) === this.race.track.sampleAt(b.route, b.s);
+      if (far > -4 && far < 60 && mine && (r.id * 7 + i * 3 + lap * 5) % 11 < 7) line = b.lane;
     });
     // Go for whoever they are after, instead of the empty road.
-    if (prey) line = prey.lane;
+    if (prey && !gap) line = prey.lane;
     const lane = clamp(line + push, Math.min(0, 2.2 - target.half), Math.max(0, target.half - 2.2));
     const tx = target.x - target.tz * lane - pos.x;
     const tz = target.z + target.tx * lane - pos.z;
@@ -139,8 +175,8 @@ export class Bots {
     const hot = !!this.race.track.map.lava;
     const join = this.join(r);
     // The road knows how fast its bends are with tyres that all hold equally well, and the back ones hold less.
-    const limit = Math.min(bend.vmax, join) * r.skill * 0.93;
-    c.throttle = speed < limit ? 1 : 0;
+    const limit = Math.min(bend.vmax, join) * r.skill * PUSH;
+    c.throttle = speed < limit ? easing(c.steer, speed) : 0;
     c.brake = speed > limit + 2.5 ? clamp((speed - limit) / 7, 0.2, 1) : 0;
     if (Math.abs(angle) > 1.3 && speed > 8) c.brake = 0.6;
     c.handbrake = false;
@@ -153,11 +189,13 @@ export class Bots {
     // They slide through wide bends on purpose, because that earns boost. A bike would fall over, and beside lava it ends badly.
     if (!hot && v.kind !== 'bike' && !v.lit && r.fuel < 0.4 && speed > 17 && bend.vmax < 45 && bend.half > 5 && Math.abs(angle) > 0.07 && Math.abs(angle) < 0.6 && r.offTrack < -2 && !prey) {
       c.handbrake = true;
-      c.steer = Math.sign(angle);
+      // Halfway round is enough. Whoever keeps turning in comes round too far.
+      const out = -slip * Math.sign(angle);
+      c.steer = Math.sign(angle) * (out < 0.4 ? 1 : clamp(0.4 + (0.65 - out) * 2.5, -1, 1));
     }
     if (!v.grounded) {
-      c.throttle = 0.5;
-      c.brake = 0;
+      // Most of them tilt to match the ground, and some forget it.
+      Object.assign(c, (r.id + Math.floor(r.s / 90)) % 4 ? pedalsFor(this.slope(r), vel.y) : { throttle: 0.5, brake: 0 });
       c.steer = 0;
     }
     if (r.trouble > 1.1 && r.trouble < 2.3 && v.grounded) {
