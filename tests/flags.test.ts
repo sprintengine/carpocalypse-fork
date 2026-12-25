@@ -144,6 +144,20 @@ test('a ram costs the one who is hit more than the one who hits, and friends cos
   expect(truck).toBeGreaterThan(bike);
 });
 
+test('a bomb earns boost when a foe drives over it, and nothing when a friend does', () => {
+  const paid = (id: number): number => {
+    const { race, put, run } = match();
+    const [x, z] = race.flags!.nav.nearest(-120, 40);
+    race.bombs.list.push({ id: 0, owner: 0, pos: { x, y: race.track.floorAt(x, 60, z) + 0.35, z }, vel: { x: 0, y: 0, z: 0 }, age: 1, lies: true });
+    put(id, x, z);
+    const all = run(0.2);
+    race.dispose();
+    expect(all.some((e) => e.type === 'blast')).toBe(true);
+    return all.filter((e) => e.type === 'style' && e.way === 'bomb').length;
+  };
+  expect([paid(1), paid(2)]).toEqual([1, 0]);
+});
+
 test('foes who drive side by side lose nothing when one of them lands a jump', () => {
   const { race, flags, put } = match();
   flags.lives.forEach((l) => (l.safe = 0));
