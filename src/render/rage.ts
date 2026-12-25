@@ -3,7 +3,7 @@ import * as THREE from 'three';
 /** For how long the bubble is there, in seconds, and how quickly it pops up and goes away. */
 const TIME = { seconds: 3.4, pop: 0.22, fade: 0.35 };
 /** How high above the vehicle its tip is, and how wide it is up close, in metres. From far away it grows, so that it can still be seen. */
-const SIZE = { high: 1.9, wide: 2.1, far: 0.05, most: 5 };
+const SIZE = { high: 2.5, wide: 2.1, far: 0.05, most: 5 };
 const PIXELS = 256;
 
 /** A speech bubble with a red face in it that has had enough. */
