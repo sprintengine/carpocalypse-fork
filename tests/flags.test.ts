@@ -144,6 +144,20 @@ test('a ram costs the one who is hit more than the one who hits, and friends cos
   expect(truck).toBeGreaterThan(bike);
 });
 
+test('a bomb earns boost when a foe drives over it, and nothing when a friend does', () => {
+  const paid = (id: number): number => {
+    const { race, put, run } = match();
+    const [x, z] = race.flags!.nav.nearest(-120, 40);
+    race.bombs.list.push({ id: 0, owner: 0, pos: { x, y: race.track.floorAt(x, 60, z) + 0.35, z }, vel: { x: 0, y: 0, z: 0 }, age: 1, lies: true });
+    put(id, x, z);
+    const all = run(0.2);
+    race.dispose();
+    expect(all.some((e) => e.type === 'blast')).toBe(true);
+    return all.filter((e) => e.type === 'style' && e.way === 'bomb').length;
+  };
+  expect([paid(1), paid(2)]).toEqual([1, 0]);
+});
+
 test('foes who drive side by side lose nothing when one of them lands a jump', () => {
   const { race, flags, put } = match();
   flags.lives.forEach((l) => (l.safe = 0));
@@ -186,6 +200,19 @@ test('the lava comes over the paths and goes again, and the vents throw people u
   race.dispose();
 });
 
+test('a vent throws somebody up who has come from another one in the same round', () => {
+  const { race, put, run } = match();
+  const [first, , second] = [...arena.vents].sort((a, b) => a.at - b.at);
+  race.time = first.at + VENT.every * 5 - 0.1;
+  put(2, first.x, first.z);
+  expect(run(0.4).filter((e) => e.type === 'vent')).toHaveLength(1);
+  expect(second.at).toBeGreaterThan(first.at);
+  race.time = second.at + VENT.every * 5 - 0.1;
+  put(2, second.x, second.z);
+  expect(run(0.4).filter((e) => e.type === 'vent')).toHaveLength(1);
+  race.dispose();
+});
+
 test('bots stay close to a friend who has the flag, and do not run into them', () => {
   const { race, flags, put, run } = match(['jeep']);
   put(0, purple.x, purple.z);
@@ -212,6 +239,24 @@ test('bots stay close to a friend who has the flag, and do not run into them', (
   race.dispose();
 });
 
+test('a bot that comes to a jump at the wrong angle turns towards it, and does not drive round in circles', () => {
+  for (const start of [0, 1, 2, 3, 4, 5]) {
+    const { race, flags, put, run } = match();
+    const { x, z } = arena.crossings.find((q) => q.name === 'the south jump')!;
+    // They are on their way to the blue flag, as if they had been turning round the place in front of the jump for a while.
+    const [cx, cz] = [x + 41, z + 1];
+    const a = (start * Math.PI) / 3;
+    race.racers[1].bot = true;
+    put(1, cx + 6.6 * Math.cos(a), cz + 6.6 * Math.sin(a), Math.atan2(Math.sin(a), -Math.cos(a)), 7);
+    race['raiders']!['minds'][1].pick = 2;
+    let t = 0;
+    for (; t < 22 && Math.hypot(race.racers[1].vehicle.pos.x - cx, race.racers[1].vehicle.pos.z - cz) < 40; t += DT) run(DT);
+expect(t, `from ${start}`).toBeLessThan(22);
+    expect(flags.out(race.racers[1])).toBe(false);
+    race.dispose();
+  }
+});
+
 test('nearly the whole team goes after somebody who has their flag', () => {
   const { race, flags, put, run } = match(['jeep']);
   put(1, blue.x, blue.z);
@@ -228,6 +273,25 @@ test('nearly the whole team goes after somebody who has their flag', () => {
   for (let i = 0; i < 40 * 60 && flags.flags[0].by === 1; i++) run(DT);
   expect(flags.out(race.racers[1])).toBe(true);
   race.dispose();
+});
+
+test('whoever is weak can still drive up the hill to their fort, whichever number they have', () => {
+  for (const id of [0, 1, 2, 3]) {
+    const race = new Race(trackOf('frost'), ['truck', 'truck', 'truck', 'truck'], 3);
+    race.racers.forEach((r) => (r.bot = false));
+    race.time = 0.01;
+    const { vehicle, controls } = race.racers[id];
+    const [x, z] = [146, -1];
+    vehicle.place({ x, y: race.track.heightAt(x, z) + 1, z }, Math.PI / 2, 0);
+    race.flags!.lives[id].health = RULES.weak;
+    for (let t = 0; t < 4; t += DT) {
+      controls.throttle = 1;
+      race.step();
+    }
+    expect(vehicle.lost, `number ${id}`).toBeGreaterThan(0);
+    expect(vehicle.pos.x - x, `number ${id}`).toBeGreaterThan(12);
+    race.dispose();
+  }
 });
 
 test('whoever has a flag cannot boost', () => {
@@ -265,6 +329,25 @@ test('the match ends after three flags, or when the time is up', () => {
   expect(end([1, 1], RULES.limit + 0.1)).toBeNull();
   expect(end([1, 2], RULES.limit + 9)).toBe(1);
   expect(end([1, 1], RULES.limit + RULES.extra + 0.1)).toBe('draw');
+});
+
+test('the clock stands still once the match is over', () => {
+  const end = (score: [number, number], time: number): [number, number] => {
+    const { race, flags, run } = match();
+    [flags.score[0], flags.score[1]] = score;
+    race.time = time;
+    run();
+    const at = flags.left;
+    run(1);
+    const later = flags.left;
+    race.dispose();
+    return [at, later];
+  };
+  // Whoever leads when the time is up has won, so there are no two minutes more.
+  expect(end([1, 2], RULES.limit - DT / 2)).toEqual([0, 0].map((n) => expect.closeTo(n, 1)));
+  const [at, later] = end([3, 1], 60);
+  expect(at).toBeCloseTo(RULES.limit - 60, 0);
+  expect(later).toBe(at);
 });
 
 test('a fresh page does not tell old news, but it does tell what comes after', () => {

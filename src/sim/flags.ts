@@ -108,7 +108,7 @@ export class Flags {
     this.lives = racers.map(() => ({ health: RULES.health, out: 0, safe: RULES.safe, scored: 0, sent: 0, broke: 0 }));
     this.trouble = racers.map(() => ({ lies: 0, stuck: 0 }));
     this.hitAt = new Float32Array(racers.length ** 2).fill(-9);
-    this.blown = new Float32Array(racers.length).fill(-1);
+    this.blown = new Float32Array(racers.length).fill(-99);
     this.told = this.now();
   }
 
@@ -135,12 +135,18 @@ export class Flags {
 
   /** How long the match still takes. After the usual time it is what is left of the time in which the next flag wins. */
   get left(): number {
-    const { time } = this.race;
+    const { time } = this;
     return Math.max(0, (time > RULES.limit ? RULES.limit + RULES.extra : RULES.limit) - Math.max(0, time));
   }
 
   get late(): boolean {
-    return this.race.time > RULES.limit;
+    return this.time > RULES.limit;
+  }
+
+  /** The time that the clock shows. It stands still once the match is over, just before the step that ended it, or a match that ends on time would show the two minutes more. */
+  private get time(): number {
+    const { racers, time } = this.race;
+    return this.won === null ? time : (racers[0].finishedAt ?? time) - 1.5 * this.race.world.timestep;
   }
 
   /** Runs after every physics step. */
@@ -153,8 +159,9 @@ export class Flags {
     for (const f of this.flags) if (f.by !== null) f.pos = race.racers[f.by].vehicle.pos;
     for (const r of race.racers) {
       const v = r.vehicle;
-      // Everybody sees who is weak. A bike cannot drive without a wheel, so it only smokes.
-      if (!r.remote && v.crewed && v.kind !== 'bike') v.lost = this.lives[r.id].health <= RULES.weak ? 1 << (r.id % 4) : 0;
+      // Everybody sees who is weak. A bike cannot drive without a wheel, so it only smokes. It is always a front wheel, because
+      // the back ones have most of the power, and a truck without one of them cannot get up the hill to its own fort.
+      if (!r.remote && v.crewed && v.kind !== 'bike') v.lost = this.lives[r.id].health <= RULES.weak ? 1 << (Math.floor(r.id / 2) % 2) : 0;
     }
     this.tell();
   }
@@ -279,8 +286,9 @@ export class Flags {
     const { race } = this;
     const v = r.vehicle;
     const { x, y, z } = v.pos;
-    for (const q of this.arena.vents) {
-      const blow = Math.floor((race.time - q.at) / VENT.every);
+    for (const [i, q] of this.arena.vents.entries()) {
+      // Every vent has numbers of its own, or somebody who comes from one would drive over the next one and nothing would happen.
+      const blow = Math.floor((race.time - q.at) / VENT.every) * this.arena.vents.length + i;
       if (ventAt(q, race.time) !== 2 || this.blown[r.id] === blow || Math.hypot(q.x - x, q.z - z) > q.radius || y > race.track.heightAt(q.x, q.z) + 3) continue;
       this.blown[r.id] = blow;
       const now = v.body.linvel();

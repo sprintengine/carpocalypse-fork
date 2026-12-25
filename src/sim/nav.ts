@@ -188,7 +188,7 @@ export class Nav {
     return way;
   }
 
-  /** What it costs to get to a place from every square, in squares of open ground. */
+  /** What it costs to get to a place from every square, in squares of open ground. It runs a few times a second and looks at every square, so it makes no small lists on the way. */
   private field(x: number, z: number, only = -1, dry = false): Field {
     const { w, h, cost, gate, kinds } = this;
     const flood = KINDS.indexOf('flood');
@@ -198,14 +198,17 @@ export class Nav {
     out[start] = 0;
     lists[0] = [start];
     for (let b = 0; b < lists.length; b++) {
-      const list = lists[b] ?? [];
+      const list = lists[b];
+      if (!list) continue;
       for (const c of list) {
         // It has been reached in a cheaper way since.
         if (Math.floor(out[c] * 2) < b) continue;
-        const [i, j] = [c % w, Math.floor(c / w)];
+        const i = c % w;
+        const j = Math.floor(c / w);
         for (let q = -1; q <= 1; q++) {
           for (let p = -1; p <= 1; p++) {
-            const [u, v] = [i + p, j + q];
+            const u = i + p;
+            const v = j + q;
             if ((!p && !q) || u < 0 || v < 0 || u >= w || v >= h) continue;
             const e = v * w + u;
             if (!cost[e] || (only >= 0 && gate[e] >= 0 && gate[e] !== only) || (dry && kinds[e] === flood)) continue;
@@ -218,7 +221,6 @@ export class Nav {
           }
         }
       }
-      delete lists[b];
     }
     return out;
   }

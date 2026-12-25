@@ -3,6 +3,7 @@ import { floodAt, TIDE } from '../src/sim/arena';
 import { buildBoosts } from '../src/sim/boosts';
 import { MAPS, trackOf } from '../src/sim/maps';
 import { navOf } from '../src/sim/nav';
+import { buildProps } from '../src/sim/props';
 import { DT, initPhysics, Race, type Racer } from '../src/sim/race';
 import { mistakes } from './maps/check';
 
@@ -107,4 +108,11 @@ test('bots find every way across, from both sides', () => {
     const { x, z } = arena.bases[1 - to];
     expect(nav.costAt(nav.home(to, i, false), x, z), `${c.name} to ${to}`).toBeLessThan(400);
   }
+});
+
+test('bots know where every tree and every rock stands', () => {
+  const track = trackOf('frost');
+  const nav = navOf(track);
+  const unseen = buildProps(track).filter((p) => ['rock', 'snowpine'].includes(p.kind) && nav.roomAt(p.x, p.z) > 0);
+  expect(unseen.map((p) => `${p.kind} at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`)).toEqual([]);
 });
