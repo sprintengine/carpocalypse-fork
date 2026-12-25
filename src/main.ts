@@ -193,12 +193,17 @@ function lightUp(sky: THREE.Scene): void {
 renderer.domElement.addEventListener('webglcontextrestored', () => {
   const env = new THREE.Scene();
   env.add(stage.sky);
+  // The sky follows the camera, but its picture is taken from the middle of the world.
+  stage.sky.position.set(0, 0, 0);
   lightUp(env);
   stage.group.add(stage.sky);
   probes.dispose();
   mirror?.dispose();
   reflect(stage);
   chores = true;
+  // A picture that stands still has to be drawn again, and so do the roads on the small map.
+  drawn = false;
+  roadsOf = null;
 });
 /** Gets ready what shiny things on a new map mirror. */
 function reflect(s: Stage): void {
@@ -963,6 +968,7 @@ function drawMap(): void {
   const { track } = stage;
   pen.clearRect(0, 0, 300, 220);
   if (track.net) return track.world.halfZ > track.world.halfX * 2.5 ? drawWay() : drawWhole();
+  pen.lineJoin = pen.lineCap = 'round';
   drawRoads(track, (pen) => {
     pen.lineJoin = pen.lineCap = 'round';
     for (const [w, c] of [[12, 'rgba(60,20,5,.55)'], [7, '#fff']] as const) {
@@ -992,6 +998,7 @@ function drawMap(): void {
 const roads = document.createElement('canvas');
 [roads.width, roads.height] = [map.width, map.height];
 let roadsOf: Track | null = null;
+roads.addEventListener('contextrestored', () => (roadsOf = null));
 function drawRoads(track: Track, draw: (pen: CanvasRenderingContext2D) => void): void {
   if (roadsOf !== track) {
     roadsOf = track;
@@ -1480,7 +1487,7 @@ function frame(now: number): void {
       raised = false;
       slow = quick = 0;
       sharpen = true;
-      if (strict && !gfx.scale) keepPixels(level, innerWidth * innerHeight * ratio ** 2);
+      if (strict && !gfx.scale) keepPixels(level, coped);
     } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen() && !Object.keys(changes()).length) {
       // Even a soft picture is too much for this machine, so the next visit starts one setting lower.
       judge.end();
@@ -1488,11 +1495,13 @@ function frame(now: number): void {
       slow = 0;
     } else if (quick > 900 && ratio < best) {
       ratio = Math.min(best, ratio * 1.1);
-      coped = pixels(ratio);
+      // As sharp as this window can get says nothing about how many pixels would be too many in a bigger one.
+      const free = ratio === best && limit === null;
+      coped = free ? null : pixels(ratio);
       raised = true;
       quick = 0;
       sharpen = true;
-      if (strict && !gfx.scale) keepPixels(level, innerWidth * innerHeight * ratio ** 2);
+      if (strict && !gfx.scale) keepPixels(level, free ? Math.max(pixels(ratio), SHARP[level].pixels) : pixels(ratio));
     } else if (quick > 900 && mirror && !mirrors && !tried) {
       // One bad moment does not count, but two do.
       mirror.on = mirrors = tried = true;
