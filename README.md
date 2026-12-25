@@ -117,6 +117,10 @@ beside `npm start`.
 The settings hold your name, the volume of the music and of everything else, the graphics, and the keys and buttons for
 everything in this table except the settings themselves. A race alone waits while they are open. A race with friends goes on.
 
+Graphics has five presets and Auto, which never picks Extreme by itself. Extreme is meant for cards like an RTX 3080. Under All graphics
+options every part of the picture can be changed by itself, on top of the preset. Most effects change at once. Textures, plants, vehicles,
+the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. Show speed puts the pictures per second on the screen.
+
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
 D-pad moves around, A says yes and B goes back. LB and RB change the map, and up and down in the garage change how hard the bots play. In a room the stick picks the button that A presses, and Menu always means the yellow one. X changes your vehicle there and opens the parts in the garage, and View turns
 the sound off. On a PlayStation pad these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
@@ -143,6 +147,9 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   that paint, metal and puddles mirror, and `mirror.ts` draws the mirror image in a river. Phones get smaller textures and
   no mirror image, and a computer that cannot keep up drops the mirror image first.
 - `src/music/` holds the music, and `src/music.ts` says which track plays on which screen and map.
+- `src/render/level.ts` holds the graphics presets and every option with its choices, and `src/graphics.ts` the page that changes them.
+  `src/render/sun.ts` draws the shadows, in one picture or in a near and a far one. `film.ts` adds what a camera does, such as glow,
+  light beams, bounced light and motion blur. Phones do not load `film.ts` unless somebody turns one of those on.
 - `src/settings.ts` is the settings page. `src/bindings.ts` says which key and button does what, and `src/volume.ts` how loud
   things are. Only the player's own device keeps all of this.
 - `src/net/` connects friends. The server runs the whole race with the bots and decides the places. Each person's device

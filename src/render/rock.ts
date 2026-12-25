@@ -162,8 +162,13 @@ vec3 bark(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   vec3 col = mix(vec3(0.28,0.21,0.15), vec3(0.64,0.54,0.42), smoothstep(0.3, 0.72, groove * 0.7 + fine * 0.3));
   float moss = smoothstep(0.48, 0.62, patchy * 0.9 + n.y * 0.1 + 0.08);
   col = mix(col, mix(vec3(0.07,0.24,0.06), vec3(0.24,0.48,0.13), fine), moss * 0.8);
-  hgt = groove * 0.55 + fine * 0.2;
-  return rockFace(col, w, n, far, bend);
+  hgt = 0.0;
+  col = rockFace(col, w, n, far, bend);
+  // The grooves are too narrow to measure their slope between neighbouring pixels, which would leave little squares. So look a bit further across.
+  float stands = step(0.0, 0.7 - abs(n.y));
+  float dip = groove - texture2D(uTile, g * 0.16 + mix(vec2(0.0, 0.004), vec2(0.004, 0.0), stands)).r;
+  bend += mix(vec3(0.0, 0.0, 1.0), vec3(1.0, 0.0, 0.0), max(side, 1.0 - stands)) * dip * 4.0 * (1.0 - smoothstep(30.0, 90.0, far));
+  return col;
 }
 vec3 ruin(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   float side = step(abs(n.x), abs(n.z)), top = step(0.7, abs(n.y));
