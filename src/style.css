@@ -144,6 +144,8 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 /* The score of a match is in its usual place, and what happens is told below this. */
 .arena:not(.settings) #rate { top: calc(max(10px, env(safe-area-inset-top)) + clamp(76px, 15vh, 120px) - 24px); }
 #rate[hidden] { display: none; }
+/* The connection takes a second line, so what happens is told one line lower. */
+.arena:has(#rate:not([hidden])) #told { margin-top: 24px; }
 /* Something to look at while the game or another map loads. The bar moves by itself, because loading keeps the page busy. */
 .loading { background: #2a1007; }
 .loading #menu, .loading #home { display: block; }
