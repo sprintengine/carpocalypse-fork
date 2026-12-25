@@ -95,21 +95,33 @@ export class Bombs {
   private blow(b: Bomb, by?: Racer): void {
     this.list.splice(this.list.indexOf(b), 1);
     this.race.events.push({ type: 'blast', id: b.owner, at: b.pos });
-    if (by && by.id !== b.owner) this.style.bombed(this.race.racers[b.owner]);
+    const owner = this.race.racers[b.owner];
+    if (by && by.id !== b.owner) this.style.bombed(owner);
+    this.push(b.pos, owner, by, 1, BOMB.reach);
+  }
+
+  /** Something else blows up that belongs to `owner`, and leaves them alone. `by` is whoever it hit, and `power` how strong it is compared with a bomb. */
+  blast(at: V3, owner: Racer, by: Racer | undefined, power: number, reach: number): void {
+    this.race.events.push({ type: 'blast', id: owner.id, at });
+    this.push(at, owner, by, power, reach, owner);
+  }
+
+  private push(at: V3, owner: Racer, by: Racer | undefined, power: number, reach: number, spared?: Racer): void {
     for (const r of this.race.racers) {
+      if (r === spared) continue;
       const v = r.vehicle;
-      const way = sub(v.pos, b.pos);
-      const near = 1 - len(way) / BOMB.reach;
+      const way = sub(v.pos, at);
+      const near = 1 - len(way) / reach;
       if (near <= 0) continue;
-      this.race.flags?.bombed(r, r === by ? 1 : near, this.race.racers[b.owner]);
+      this.race.flags?.bombed(r, (r === by ? 1 : near) * power, owner);
       if (r.remote || r.burn || r.wait) continue;
       const flat = Math.hypot(way.x, way.z) || 1;
       // A bike flies further than a truck.
-      const k = Math.min(1, near * 1.5) * clamp((1400 / v.spec.mass) ** 0.4, 0.75, 1.4);
+      const k = Math.min(1, near * 1.5) * clamp((1400 / v.spec.mass) ** 0.4, 0.75, 1.4) * power;
       const { body } = v;
       body.setLinvel(add(body.linvel(), v3((way.x / flat) * PUSH.away * k, PUSH.up * k, (way.z / flat) * PUSH.away * k)), true);
       body.setAngvel(add(body.angvel(), mul(v.fwd, (r.id % 2 ? 1 : -1) * 1.6 * k)), true);
-      if (r === by) this.damage.bombed(r, b.pos);
+      if (r === by) this.damage.bombed(r, at);
     }
   }
 }

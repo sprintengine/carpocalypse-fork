@@ -1,5 +1,6 @@
 import { RACERS, type Moving, type Race, type Racer } from '../sim/race';
 import { TOLD } from '../sim/bombs';
+import { SAID } from '../sim/moves';
 import type { Life, Match, Result } from '../sim/flags';
 import type { Gear } from '../sim/gear';
 import type { MapId } from '../sim/maps';
@@ -57,7 +58,9 @@ export type Tell =
 /** The most, in seconds, that somebody is moved ahead to make up for the age of their message. */
 export const MAX_AGE = 0.5;
 
-const STATE = 33;
+const STATE = 36;
+/** The last three bytes say on whom a special move was just used, with one bit for each racer, and this bit for the move itself. */
+const USED = 1 << 23;
 const EACH = STATE + 9;
 const HEAD = 16;
 /** In capture the flag, this comes after the vehicles: how the match stands, and where the two flags are. */
@@ -83,6 +86,9 @@ function putMoving(v: DataView, o: number, r: Racer): void {
   v.setUint8(o + 27, clip(c.throttle, 255, 255));
   v.setUint8(o + 28, clip(c.brake, 255, 255));
   v.setUint8(o + 29, (c.handbrake ? 1 : 0) | (r.ragdoll ? 2 : 0) | (r.vehicle.lit ? 4 : 0) | (r.vehicle.lost << 3) | (r.dropped < TOLD ? 128 : 0));
+  const move = r.used < SAID ? r.whom.reduce((n, id) => n | (1 << id), USED) : 0;
+  v.setUint16(o + 33, move & 0xffff);
+  v.setUint8(o + 35, move >> 16);
 }
 
 function getMoving(v: DataView, o: number): Moving {
@@ -91,6 +97,7 @@ function getMoving(v: DataView, o: number): Moving {
   const q = [n(3, 1), n(4, 1), n(5, 1), n(6, 1)];
   const l = Math.hypot(...q);
   const f = v.getUint8(o + 29);
+  const move = v.getUint16(o + 33) | (v.getUint8(o + 35) << 16);
   return {
     pos: { x: far(0), y: far(1), z: far(2) },
     rot: l ? { x: q[0] / l, y: q[1] / l, z: q[2] / l, w: q[3] / l } : { x: 0, y: 0, z: 0, w: 1 },
@@ -100,6 +107,7 @@ function getMoving(v: DataView, o: number): Moving {
     thrown: !!(f & 2),
     lost: (f >> 3) & 15,
     bomb: !!(f & 128),
+    move: move & USED ? Array.from({ length: 23 }, (_, i) => i).filter((i) => move & (1 << i)) : null,
   };
 }
 

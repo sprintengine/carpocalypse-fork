@@ -764,7 +764,7 @@ function handle(e: RaceEvent): void {
   }
 }
 
-const PRAISE: Record<Way, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', exit: 'Clean exit', landing: 'Clean landing' };
+const PRAISE: Record<Way, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', move: 'Got them', exit: 'Clean exit', landing: 'Clean landing' };
 /** Says what the boost was for. */
 function wow(way: Way): void {
   const e = $('#wow');
@@ -1012,7 +1012,7 @@ function results(): void {
 
 const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 const DID: Record<Feat, (n: number) => string> = {
-  air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`, bomb: (n) => `bombed people ${times(n)}`,
+  air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`, bomb: (n) => `bombed people ${times(n)}`, move: (n) => `got people with a special move ${times(n)}`,
   lava: (n) => `fell into the ${race!.track.map.arena?.look === 'ice' ? 'water' : 'lava'} ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
 };
 function praise(): void {
