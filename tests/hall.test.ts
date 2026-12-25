@@ -269,3 +269,25 @@ test('somebody who jumps in drives the vehicle on, and everybody sees it in the 
   expect(b.race!.racers[b.you].progress).toBeGreaterThan(20);
   expect(b.race!.time).toBeCloseTo(server.time, 0);
 });
+
+test('everybody sees the pictures of the others, also of somebody who jumps in, and only pictures that exist', () => {
+  const { h, come, run } = hall();
+  const told: Tell[] = [];
+  const send: Send = (d) => void (typeof d === 'string' && told.push(JSON.parse(d) as Tell));
+  h.join(send, { t: 'join', kind: 'jeep', code: 'MUM', face: 'wolf' }, 'home');
+  const b = come('MUM');
+  b.ask({ t: 'face', face: '<img>' as 'cat' });
+  expect(b.room().faces).toEqual(['wolf', '']);
+  b.ask({ t: 'face', face: 'cat' });
+  expect(b.room().faces).toEqual(['wolf', 'cat']);
+  b.ask({ t: 'go' });
+  run(20.1);
+  expect(b.last('start').faces).toEqual(['wolf', 'cat']);
+  const c = come('MUM');
+  c.ask({ t: 'face', face: 'frog' });
+  c.ask({ t: 'jump' });
+  const { you, faces } = c.last('start');
+  expect(b.last('late')).toMatchObject({ id: you, face: 'frog' });
+  expect(faces[you]).toBe('frog');
+  expect(faces.filter(Boolean)).toHaveLength(3);
+});

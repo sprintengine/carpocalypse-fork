@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Sound } from './audio';
 import { earned, Garage } from './garage';
 import { FlagHud } from './flaghud';
+import { portraitOf } from './faces';
 import { Input } from './input';
 import { Menu, type Lobby } from './menu';
 import { RACES } from './music';
@@ -43,6 +44,8 @@ import { PACE, type VehicleKind } from './sim/vehicle';
 const plate = new Nameplate();
 /** The names that the people on this grid gave themselves. */
 let called: string[] = [];
+/** The pictures of the people on this grid. */
+let faces: string[] = [];
 /** Who has taken over a bot in this race. */
 let late: number[] = [];
 /** What the people on this grid wear. The bots have their own. */
@@ -52,6 +55,7 @@ const spare = (id: number): string => characterOf(id).name;
 /** Bots share the other names with people who have not given one. Only you are called You then. */
 const nameOf = (id: number): string =>
   (id === mine ? plate.name || 'You' : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || spare(id);
+const faceOf = (id: number): string => (id === mine ? plate.face : (current === 'menu' ? menu.lobby?.faces : faces)?.[id] ?? '');
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const input = new Input($('#pad'));
 const phone = input.touch;
@@ -237,6 +241,7 @@ const garage = new Garage();
 const menu = new Menu(stage.track, camera, renderer.domElement, isKind(kept) ? kept : 'jeep', garage);
 garage.onWear = (gear) => link?.wear(gear);
 menu.nameOf = nameOf;
+menu.faceOf = faceOf;
 scene.add(menu.group);
 menu.onKind = (kind) => {
   localStorage.setItem('kind', kind);
@@ -244,6 +249,10 @@ menu.onKind = (kind) => {
 };
 plate.onName = (name) => {
   link?.call(name);
+  menu.rename();
+};
+plate.onFace = (face) => {
+  link?.show(face);
   menu.rename();
 };
 menu.onMap = (id) => {
@@ -405,7 +414,7 @@ function meet(code?: string): void {
   // The server may have to wake up first.
   say('Getting your game…');
   link?.leave();
-  link = new Link(menu.kind, stage.id, undefined, plate.name, garage.kept.worn, bite);
+  link = new Link(menu.kind, stage.id, undefined, plate.name, garage.kept.worn, bite, plate.face);
   lost = false;
   link.onLost = () => {
     lost = true;
@@ -432,24 +441,25 @@ function meet(code?: string): void {
     // Somebody has pressed Start, so everybody picks a vehicle now.
     menu.show('garage');
   };
-  link.onStart = (seed, kinds, you, map, names, gears, bots, others) => {
+  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures) => {
     // After a lost connection the same race is still on the screen.
     if (!race || director || raceSeed !== seed) {
       // Somebody may have got to the finish so late that they have not seen the results yet.
       if (race && current === 'race' && race.racers[mine].finishedAt !== null) pay();
       useMap(map);
       late = others;
-      startRace(menu.kind, { seed, kinds, you, gears, names, bots });
+      startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures });
     } else {
       // Somebody may have jumped in meanwhile.
-      [called, late] = [names, others];
+      [called, late, faces] = [names, others, pictures];
       mark();
     }
     link!.follow(race!, you);
   };
-  link.onLate = (id, name) => {
+  link.onLate = (id, name, face) => {
     if (!race || director) return;
     called[id] = name;
+    faces[id] = face;
     if (!late.includes(id) && id >= race.people) late.push(id);
     mark();
   };
@@ -549,9 +559,10 @@ function sideways(): void {
 // Tapping the message turns the page on a phone that has its rotation locked.
 $('#turn').addEventListener('click', sideways);
 
-function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite }): void {
+function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite; faces: string[] }): void {
   sound.start();
   called = friends?.names ?? [];
+  faces = friends?.faces ?? [];
   worn = friends?.gears ?? [garage.kept.worn];
   stunts = won = 0;
   raced = stage.id;
@@ -569,7 +580,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   if (race.flags) {
     banners = new FlagModels(race, actors, mine);
     scene.add(banners.group);
-    teams = new FlagHud(race, mine, nameOf);
+    teams = new FlagHud(race, mine, nameOf, faceOf);
   }
   if (!friends) late = [];
   mark();
@@ -595,7 +606,7 @@ function mark(): void {
   }
   discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
     // The room may have other people in it by now than the grid.
-    id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || spare(r.id) : null,
+    id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || spare(r.id) : null, face: portraitOf(faceOf(r.id))?.src ?? null,
     colour: race!.flags ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: !!race!.flags && teamOf(r.id) !== teamOf(mine),
   })));
   scene.add(discs.group);
@@ -1046,16 +1057,25 @@ function hud(): void {
   drawMap();
 }
 
+/** What the list on the results says. */
+let listed = '';
 function results(): void {
   const list = $('#results ol');
+  // This runs in every frame, and new pictures would flicker, so the list stays until something in it changes.
+  const { flags } = race!;
+  const says = JSON.stringify([raceSeed, mine, race!.standings.map((r) => [r.id, r.finishedAt, nameOf(r.id), faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])]]);
+  if (says === listed) return;
+  listed = says;
   list.classList.toggle('teams', !!teams);
   if (teams) return teams.results(list);
   list.innerHTML = '';
   for (const r of race!.standings) {
     const li = document.createElement('li');
     li.className = r.id === mine ? 'me' : '';
-    const dot = document.createElement('i');
-    dot.style.background = livery(r.colour).paint;
+    const { paint } = livery(r.colour);
+    const dot = portraitOf(faceOf(r.id)) ?? document.createElement('i');
+    if (dot instanceof HTMLImageElement) dot.style.setProperty('--paint', paint);
+    else dot.style.background = paint;
     const cells = [String(r.place), nameOf(r.id), r.finishedAt === null ? '' : clock(r.finishedAt / PACE)].map((t) => {
       const s = document.createElement('span');
       s.textContent = t;

@@ -9,7 +9,7 @@ road, goes through a temple and over a rope bridge, and leaps off the cliff into
 corners, for whoever dares.
 
 Play local, alone against bots, or play online. Up to twenty people can race together, and bots fill
-the rest of the grid. Everybody can give themselves a name, which only their own device remembers.
+the rest of the grid. Everybody can give themselves a name and pick one of twelve pictures, which only their own device remembers.
 
 ### Parties and matches
 
@@ -46,7 +46,7 @@ A bomb costs a third of a full boost. It lies on the road behind you, blinks, an
 it, which costs them a wheel or throws them off their bike. Bots drop them too, mostly in front of people.
 
 A small disc hangs over every other vehicle, in the colour that it has in the list. The people from your room have a larger one
-with a bright ring and their name, which you can also see through hills.
+with their picture and their name, which you can also see through hills.
 
 Near the end of every race something big comes down on the road just ahead of the leader. In Red Canyon it is a boulder that rolls
 towards you, in Drowned Jungle a giant tree that falls across the road, in Snow Park an avalanche, and in The Cauldron a lump of
@@ -135,6 +135,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/flags.ts` holds the rules of capture the flag: flags, health, scores and the end of a match. A map that has an `arena`
   is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
 - `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
+- `src/net/faces.ts` names the pictures that people can pick, and `src/faces.ts` draws them.
 - `src/render/discs.ts` draws the discs and the names over the vehicles.
 - `src/sim/maps/` holds the maps. Its `README.md` says how to make one: roads that split, bridges, jumps, lava and slippery ground.
 - `src/render/` draws all of that with Three.js. Every model and texture is made in code. The sounds are recordings, and `src/sounds/README.md` says where they come from.

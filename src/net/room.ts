@@ -5,6 +5,7 @@ import { teamOf } from '../sim/flags';
 import { isMap, mapAfter, MAPS, modeOf, trackOf, type MapId, type Mode } from '../sim/maps';
 import type { MapData } from '../sim/maps/map';
 import { PACE, type VehicleKind } from '../sim/vehicle';
+import { isFace, type Face } from './faces';
 import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Open, type Tell } from './wire';
 
 /** The way back to one browser. The room does not know what kind of connection it is. */
@@ -17,6 +18,7 @@ export interface Player {
   kind: VehicleKind;
   name: string;
   gear: Gear;
+  face: Face | '';
   /** They have picked their vehicle for the next race. */
   ready: boolean;
   send: Send | null;
@@ -159,19 +161,20 @@ export class Room {
     const kinds = this.players.map((p) => p.kind);
     const names = this.players.map((p) => p.name);
     const gears = this.players.map((p) => p.gear);
+    const faces = this.players.map((p) => p.face);
     const ready = this.players.map((p) => p.ready);
     const { left, racing } = this;
     const match = this.open ? this.code : null;
     const late = (this.toldLate = this.joinable);
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late, busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, gears, ready, left, map: this.map, bots: this.bots, build: BUILD }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late, busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, left, map: this.map, bots: this.bots, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
-  join(send: Send, kind: VehicleKind, token: string | undefined, fresh: () => string, name = '', gear?: Gear, party = this.code): string | null {
+  join(send: Send, kind: VehicleKind, token: string | undefined, fresh: () => string, name = '', gear?: Gear, party = this.code, face?: Face): string | null {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), party, kind, name: '', gear: {}, ready: false, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, ahead: null };
+      p = { token: fresh(), party, kind, name: '', gear: {}, face: '', ready: false, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, ahead: null };
       this.players.push(p);
       this.stirred = true;
       this.hold();
@@ -180,6 +183,7 @@ export class Room {
     if (p.id < 0) p.kind = kind;
     p.name = clean(name);
     p.gear = gearFrom(gear);
+    p.face = isFace(face) ? face : '';
     // The same page may be open twice. The older one has to let go, or the two would fight over the vehicle.
     if (p.send && p.send !== send) this.tell(p, { t: 'no', why: 'moved' });
     p.send = send;
@@ -224,7 +228,7 @@ export class Room {
   }
 
   private begin(p: Player): void {
-    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, gears: this.gears, you: p.id, map: this.map, bots: this.bots, late: this.late });
+    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, bots: this.bots, late: this.late });
   }
 
   /** The bots that somebody can still take over. */
@@ -255,11 +259,13 @@ export class Room {
     const { id } = bots.reduce((a, b) => (far(b) < far(a) ? b : a));
     Object.assign(p, { id, ready: false, spell: (p.spell + 1) % 256, heardAt: this.now(), stamp: 0, stampAt: this.now(), mine: null });
     while (this.names.length <= id) this.names.push('');
+    while (this.faces.length <= id) this.faces.push('');
     this.names[id] = p.name;
+    this.faces[id] = p.face;
     if (id >= this.kinds.length && !this.late.includes(id)) this.late.push(id);
     race.late.add(id);
     this.begin(p);
-    for (const q of this.players) if (q !== p && q.id >= 0) this.tell(q, { t: 'late', id, name: p.name });
+    for (const q of this.players) if (q !== p && q.id >= 0) this.tell(q, { t: 'late', id, name: p.name, face: p.face });
     this.tellRoom();
   }
 
@@ -281,6 +287,7 @@ export class Room {
   /** Who is on the grid of this race. */
   private kinds: VehicleKind[] = [];
   private names: string[] = [];
+  private faces: (Face | '')[] = [];
   private gears: Gear[] = [];
   private late: number[] = [];
 
@@ -308,6 +315,9 @@ export class Room {
       this.tellRoom();
     } else if (data.t === 'gear') {
       p.gear = gearFrom(data.gear);
+      this.tellRoom();
+    } else if (data.t === 'face' && isFace(data.face)) {
+      p.face = data.face;
       this.tellRoom();
     } else if (data.t === 'map' && isMap(data.map)) {
       // The map of a race that is on cannot change.
@@ -348,6 +358,7 @@ export class Room {
     const grid = this.grid();
     this.kinds = grid.map((p) => p.kind);
     this.names = grid.map((p) => p.name);
+    this.faces = grid.map((p) => p.face);
     this.gears = grid.map((p) => p.gear);
     this.late = [];
     this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots);
