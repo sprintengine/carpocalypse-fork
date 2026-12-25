@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { autoFor, change, changes, changesFrom, CHOICES, choose, isLive, keepPixels, keptPixels, KNOBS, levelFor, LEVELS, lookFor, LOOKS, mostFor, needsFilm, ratioFor, reloads, SHARP, suggest, suits, unchange } from '../src/render/level';
+import { autoFor, Budget, change, changes, changesFrom, CHOICES, choose, isLive, keepPixels, keptPixels, KNOBS, levelFor, LEVELS, lookFor, LOOKS, mostFor, needsFilm, ratioFor, reloads, SHARP, suggest, suits, unchange } from '../src/render/level';
 
 beforeEach(() => {
   const kept = new Map<string, string>();
@@ -85,4 +85,27 @@ test('a chosen resolution counts in pixels of the screen', () => {
   expect(mostFor('high', LOOKS.high, 3)).toBe(2);
   expect(mostFor('high', { ...LOOKS.high, scale: 150 }, 1)).toBe(1.5);
   expect(mostFor('medium', { ...LOOKS.medium, scale: 50 }, 3)).toBe(1.5);
+});
+
+test('a slow moment in a small window does not make a big one soft for good', () => {
+  const b = new Budget(2.2e6);
+  b.drop(1.2e6, 0.9e6);
+  b.drop(0.9e6, 0.6e6);
+  expect(b.pixels).toBe(0.6e6);
+  b.climb(0.9e6);
+  expect(b.pixels).toBe(0.9e6);
+  b.climb(1.2e6);
+  expect(b.pixels).toBe(2.2e6);
+});
+
+test('what was too much in a big window is not forgotten in a small one', () => {
+  const b = new Budget(Infinity);
+  b.drop(5.2e6, 3.7e6);
+  b.climb(2e6);
+  expect(b.pixels).toBe(3.7e6);
+  b.drop(1.2e6, 0.9e6);
+  b.climb(1.2e6);
+  expect(b.pixels).toBe(3.7e6);
+  b.climb(5.2e6);
+  expect(b.pixels).toBe(Infinity);
 });

@@ -18,7 +18,7 @@ import { Director, SOLID } from './render/director';
 import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
 import { detail, lacquer } from './render/kit';
-import { autoFor, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
+import { autoFor, Budget, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
 import { Probes } from './render/probes';
@@ -84,15 +84,14 @@ scene.add(ambient);
 if (gfx.paint) lacquer();
 /** What a camera adds to the picture, such as glow. It costs too much for a phone, so phones do not even load it. */
 const film = filmed ? await import('./render/film').then(({ Film }) => new Film(renderer, gfx, sun)) : null;
-/** How sharp the picture is to begin with. Somebody who asked for a number of pixels gets those. */
-const firstRatio = (): number => {
-  const most = mostFor(level, gfx, devicePixelRatio);
-  return gfx.scale ? most : ratioFor(keptPixels(level) ?? SHARP[level].pixels, innerWidth, innerHeight, most);
-};
-let ratio = firstRatio();
+/** How many pixels this machine can draw in time, as far as anybody knows. Somebody who asked for a number of pixels gets those. */
+const budgetNow = (): Budget => new Budget(gfx.scale ? Infinity : keptPixels(level) ?? SHARP[level].pixels);
+let budget = budgetNow();
 /** How soft it may get. Somebody who asked for few pixels gets even fewer when the machine is slow. */
-const softest = (): number => (gfx.scale ? Math.min(SOFTEST, firstRatio() * 0.6) : SOFTEST);
-/** The sharpest picture that this machine has not failed to keep up with. */
+const softest = (): number => (gfx.scale ? Math.min(SOFTEST, mostFor(level, gfx, devicePixelRatio) * 0.6) : SOFTEST);
+const fitting = (): number => ratioFor(budget.pixels, innerWidth, innerHeight, mostFor(level, gfx, devicePixelRatio), softest());
+let ratio = fitting();
+/** The sharpest picture that this machine has not failed to keep up with in this window. */
 let best = mostFor(level, gfx, devicePixelRatio);
 let raised = false;
 /** Whether this machine is fast enough for the mirror image in a river. It gets a second chance, and no more. */
@@ -109,23 +108,17 @@ function resize(): void {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
-/** With how many pixels in all this machine kept up after the picture had to change, or null while there is no reason to doubt the usual number. */
-let coped: number | null = null;
-/** The most pixels that were too many, until the machine keeps up with as many after all. */
-let failed = 0;
-/** What an earlier visit found out about this machine. */
-const known = keptPixels(level) ?? SHARP[level].pixels;
-/** The same for the sharpest picture that was not too much. */
-let limit: number | null = null;
-const pixels = (r: number): number => innerWidth * innerHeight * r ** 2;
+const pixels = (): number => innerWidth * innerHeight * ratio ** 2;
+/** The size of the window that `best` is about. */
+let area = innerWidth * innerHeight;
 /** Another size of the window needs another sharpness, or a window that grows would draw far more pixels than the machine can. */
 function refit(): void {
   const most = mostFor(level, gfx, devicePixelRatio);
-  const fit = (n: number, to: number): number => Math.min(to, Math.max(softest(), Math.sqrt(n / Math.max(1, pixels(1)))));
-  best = limit === null ? most : fit(limit, most);
-  ratio = Math.min(best, coped === null ? firstRatio() : fit(coped, best));
-  // A slow moment after this says nothing about the step up before it.
-  raised = false;
+  const now = innerWidth * innerHeight;
+  // A phone that is turned round or hides its address bar still has about the same window.
+  if (Math.abs(now / area - 1) > 0.25) [best, area, raised] = [most, now, false];
+  best = Math.min(best, most);
+  ratio = Math.min(best, fitting());
   resize();
 }
 addEventListener('resize', refit);
@@ -1510,14 +1503,14 @@ function frame(now: number): void {
       mirror.on = mirrors = false;
       slow = quick = 0;
     } else if (slow > LIMIT && ratio > softest()) {
-      failed = Math.max(failed, pixels(ratio));
+      const from = pixels();
       ratio = Math.max(softest(), ratio * 0.85);
-      coped = pixels(ratio);
-      if (raised) [best, limit] = [ratio, coped];
+      budget.drop(from, pixels());
+      if (raised) best = ratio;
       raised = false;
       slow = quick = 0;
       sharpen = true;
-      if (strict && !gfx.scale) keepPixels(level, coped);
+      if (strict && !gfx.scale) keepPixels(level, budget.pixels);
     } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen() && !Object.keys(changes()).length) {
       // Even a soft picture is too much for this machine, so the next visit starts one setting lower.
       judge.end();
@@ -1525,14 +1518,15 @@ function frame(now: number): void {
       slow = 0;
     } else if (quick > 900 && ratio < best) {
       ratio = Math.min(best, ratio * 1.1);
-      // As sharp as this window can get says nothing about how many pixels would be too many in a bigger one.
-      const free = ratio === best && limit === null && pixels(ratio) >= failed;
-      if (free) failed = 0;
-      coped = free ? null : pixels(ratio);
+      budget.climb(pixels());
       raised = true;
       quick = 0;
       sharpen = true;
-      if (strict && !gfx.scale) keepPixels(level, free ? Math.max(pixels(ratio), known) : pixels(ratio));
+      if (strict && !gfx.scale) keepPixels(level, budget.pixels);
+    } else if (quick > 900 && raised) {
+      // The step up has held, so a slow moment long after it has another reason.
+      raised = false;
+      quick = 0;
     } else if (quick > 900 && mirror && !mirrors && !tried) {
       // One bad moment does not count, but two do.
       mirror.on = mirrors = tried = true;
@@ -1566,8 +1560,9 @@ settings.onLook = (now: Look) => {
   film?.set(gfx);
   // From now on the picture says nothing about how fast this machine is on medium.
   if (Object.keys(changes()).length) judge.end();
-  coped = limit = null;
-  failed = 0;
+  budget = budgetNow();
+  best = Infinity;
+  raised = false;
   slow = quick = 0;
   refit();
 };

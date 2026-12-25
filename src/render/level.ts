@@ -141,8 +141,8 @@ export const suggest = (level: Level): void => localStorage.setItem('graphics-au
 /** The softest picture that the game goes down to. */
 export const SOFTEST = 0.75;
 /** How many pixels per point of the screen fit in a number of pixels. */
-export const ratioFor = (pixels: number, wide: number, high: number, most: number): number =>
-  Math.min(most, Math.max(SOFTEST, Math.sqrt(pixels / Math.max(1, wide * high))));
+export const ratioFor = (pixels: number, wide: number, high: number, most: number, least = SOFTEST): number =>
+  Math.min(most, Math.max(least, Math.sqrt(pixels / Math.max(1, wide * high))));
 
 /** How many pixels this machine kept up with on its latest visit, or null when it has not shown that yet. */
 export function keptPixels(level: Level): number | null {
@@ -150,6 +150,27 @@ export function keptPixels(level: Level): number | null {
   return n > 0 && Number.isFinite(n) ? n : null;
 }
 export const keepPixels = (level: Level, pixels: number): void => localStorage.setItem(`graphics-pixels-${level}`, String(Math.round(pixels)));
+
+/** Learns how many pixels this machine can draw in time, also when the window changes its size. */
+export class Budget {
+  /** Every number of pixels that was too many, with what this believed before. The machine may still turn out to manage it. */
+  private readonly doubts: { at: number; was: number }[] = [];
+
+  constructor(public pixels: number) {}
+
+  /** The picture had to go from one number of pixels down to another. */
+  drop(from: number, to: number): void {
+    // A small window that is too slow for a moment also says something about all the bigger ones.
+    this.doubts.push({ at: from, was: this.pixels });
+    this.pixels = Math.min(this.pixels, to);
+  }
+
+  /** The machine had time to spare, so the picture went up to this number. What looked like too much before was only a slow moment. */
+  climb(to: number): void {
+    this.pixels = Math.max(this.pixels, to);
+    while (this.doubts.length && this.doubts[this.doubts.length - 1].at <= to * 1.001) this.pixels = Math.max(this.pixels, this.doubts.pop()!.was);
+  }
+}
 
 /** How many times longer a picture takes on these than on medium, with as many pixels. */
 const HARDER = { high: 2.2, ultra: 6.6 };
