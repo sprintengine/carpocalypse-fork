@@ -16,14 +16,15 @@
         <h1><img src="/src/assets/logo.webp" width="1400" height="290" alt="Carpocalypse" fetchpriority="high" /></h1>
         <p class="note" role="status"></p>
         <nav>
-          <button id="play" class="go">Play solo</button>
-          <button id="meet">Join lobby</button>
+          <button id="play" class="go">Play local</button>
+          <button id="meet">Play online</button>
         </nav>
       </div>
       <div id="garage">
         <div id="about">
           <h2></h2>
           <p></p>
+          <p id="does"></p>
           <div class="bars">Speed<u></u>Grip<u></u>Weight<u></u></div>
         </div>
         <div id="picks"><button id="shop">Parts</button></div>
@@ -35,16 +36,27 @@
         <button id="race" class="go">Race</button>
       </div>
       <div id="room">
-        <button id="code" aria-label="Share this game"></button>
+        <button id="code" aria-label="Share the code of your party"></button>
         <p class="note" role="status"></p>
         <ol id="others"></ol>
         <div id="names"></div>
+        <div id="side">
+          <button id="with">Enter a code</button>
+          <h2>Open matches</h2>
+          <div id="open"></div>
+          <p id="online"></p>
+        </div>
         <p id="swap">Change vehicle</p>
-        <button id="start" class="go">Start</button>
+        <nav>
+          <button id="aside"></button>
+          <button id="start" class="go">Start</button>
+        </nav>
       </div>
       <div id="where">
         <div id="modes"></div>
         <div id="maps"></div>
+        <p id="goal"></p>
+        <div id="bots" role="group" aria-label="Bots"><span>Bots</span></div>
       </div>
       <div id="time" role="timer"></div>
     </section>
@@ -55,6 +67,7 @@
       <div id="speed"></div>
       <div id="fuel"><b></b><i></i></div>
       <div id="bomb"><b></b><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="21" cy="29" r="14" /><path d="M30 18l5-5c3-3 6-1 8 2" /></svg></div>
+      <div id="move"><b></b><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="wait" cx="24" cy="24" r="21" pathLength="100" /><path /></svg></div>
       <div id="tags"></div>
       <div id="sides">
         <div><b></b><span></span><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 44V5h25l-7 9 7 9H16" /></svg></div>
@@ -62,7 +75,18 @@
         <div><b></b><span></span><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 44V5h25l-7 9 7 9H16" /></svg></div>
       </div>
       <div id="health"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 42C8 30 4 23 4 16 4 6 18 3 24 13 30 3 44 6 44 16c0 7-4 14-20 26z" /></svg><i></i></div>
+      <div id="outbreak">
+        <span id="round"></span>
+        <time id="until"></time>
+        <span id="healthy" role="group" aria-label="Still healthy"></span>
+      </div>
+      <div id="earned"><b></b><span id="state"></span></div>
+      <ol id="feed"></ol>
+      <div id="near" hidden></div>
+      <div id="flash"></div>
       <p id="told" role="status"></p>
+      <div id="aim"></div>
+      <div id="hunted" role="alert">Missile</div>
       <div id="wow"></div>
       <div id="big"></div>
       <p class="note" role="status"></p>
@@ -73,6 +97,7 @@
         <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 40V20a10 10 0 0 1 20 0v14M26 27l8 8 8-8" /></svg>
       </button>
       <button class="lob" data-bomb aria-label="Drop a bomb"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="21" cy="29" r="14" /><path d="M30 18l5-5c3-3 6-1 8 2" /></svg></button>
+      <button class="trick" data-move aria-label="Special move"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="wait" cx="24" cy="24" r="21" pathLength="100" /><path /></svg></button>
       <div class="pedal brake" data-pedal="stop"></div>
       <div class="pedal boost" data-pedal="boost"><i></i></div>
       <div class="pedal gas" data-pedal="go"></div>
@@ -104,27 +129,42 @@
     <div id="wait"><i></i></div>
     <button id="back" aria-label="Back">←</button>
     <button id="gear" aria-label="Settings"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14h20M38 14h4M6 34h4M22 34h20" /><circle cx="32" cy="14" r="5.5" /><circle cx="16" cy="34" r="5.5" /></svg></button>
-    <section id="settings" role="dialog" aria-label="Settings">
+    <section id="settings" tabindex="-1" role="dialog" aria-label="Settings">
       <div>
         <button id="who" aria-haspopup="dialog"></button>
         <label>Music <input data-part="music" type="range" /></label>
         <label>Sounds <input data-part="sounds" type="range" /></label>
         <div class="levels" role="group" aria-label="Graphics"><span>Graphics</span></div>
         <p role="status"></p>
+        <button id="finer">All graphics options</button>
         <div id="controls"></div>
         <button id="usual">Default controls</button>
         <button id="close" class="go">Done</button>
+        <button id="quit">Leave the race</button>
+      </div>
+      <div id="graphics" role="group" aria-label="Graphics options">
+        <header>
+          <button id="coarser" aria-label="Back">←</button>
+          <h2>Graphics</h2>
+          <button id="plain">Undo all changes</button>
+          <p id="about-option">Every option can be changed by itself. Yellow ones are your own</p>
+          <p role="status"></p>
+        </header>
+        <div id="options"></div>
       </div>
     </section>
     <button id="call" aria-haspopup="dialog"></button>
-    <section id="badge" role="dialog" aria-label="Your name">
+    <section id="badge" role="dialog" aria-label="Your name and picture">
       <form>
         <label for="name">Your name</label>
         <input id="name" placeholder="Optional" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" spellcheck="false" />
+        <div id="faces" role="group" aria-label="Your picture"></div>
         <p>Up and down change the letter. Right adds one.</p>
+        <p id="wrong" role="alert"></p>
         <button class="go">Done</button>
       </form>
     </section>
+    <p id="rate" hidden></p>
     <button id="mute" aria-label="Sound">♪</button>
     <script type="module" src="/src/main.ts"></script>
   </body>

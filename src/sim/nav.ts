@@ -10,7 +10,7 @@ const ACROSS: Kind[] = ['bridge', 'cave', 'flood', 'gap'];
 /** How wide a shore can be, in metres. */
 const SHORE = 12.5;
 /** How many fields for places other than the bases are kept. Each takes about 130 kB. */
-const KEPT = 80;
+const KEPT = 140;
 /** The places that fields lead to are this far apart. */
 const NEAR = 10;
 
@@ -35,13 +35,19 @@ export class Nav {
   private readonly gate: Int8Array;
   private readonly fixed = new Map<string, Field>();
   private readonly kept = new Map<string, Field>();
+  /** The ways to places that somebody has asked to keep for good. */
+  private readonly learnt = new Map<string, Field>();
   /** Ramps, vents and steep slopes, which bots leave to people. */
   private readonly rough: Uint8Array;
   /** Squares that can be reached from a base: 1 where somebody can stand, and 2 where a flag can lie as well, clear of a shore that slopes into the lava. */
-  private readonly good: Uint8Array;
+  private readonly sound: Uint8Array;
+
+  /** Half of the size of the land, along X and Z. */
+  readonly reach: [x: number, z: number];
 
   constructor(track: Track, private readonly arena: Arena) {
     const { halfX, halfZ } = track.world;
+    this.reach = [halfX, halfZ];
     this.w = Math.ceil((halfX * 2) / CELL);
     this.h = Math.ceil((halfZ * 2) / CELL);
     const n = this.w * this.h;
@@ -101,12 +107,12 @@ export class Nav {
       this.rough[c] = bumpy > 2 ? 1 : 0;
       this.cost[c] = 1 + bumpy + (room < 2.6 ? 9 : room < 4 ? 3 : room < 6 ? 1.2 : room < 10 ? 0.4 : 0) + (kind === 'gap' ? 3 : 0);
     }
-    this.good = new Uint8Array(n);
+    this.sound = new Uint8Array(n);
     const from = this.field(arena.bases[0].x, arena.bases[0].z);
     for (let c = 0; c < n; c++) {
       const kind = KINDS[this.kinds[c]];
       if (from[c] === Infinity || this.room[c] <= 3 || ['gap', 'ramp', 'flood'].includes(kind)) continue;
-      this.good[c] = kind === 'open' && (this.room[c] < 7 || this.rough[c]) ? 1 : 2;
+      this.sound[c] = kind === 'open' && (this.room[c] < 7 || this.rough[c]) ? 1 : 2;
     }
   }
 
@@ -151,14 +157,14 @@ export class Nav {
   nearest(x: number, z: number, flag = false): [number, number] {
     const at = this.cell(x, z);
     const want = flag ? 2 : 1;
-    if (this.good[at] >= want) return [x, z];
+    if (this.sound[at] >= want) return [x, z];
     let [best, least] = [at, Infinity];
     const [i, j] = [at % this.w, Math.floor(at / this.w)];
     for (let r = 1; r < Math.max(this.w, this.h) && r * CELL < least + CELL; r++) {
       for (let b = -r; b <= r; b++) {
         for (let a = -r; a <= r; a += Math.abs(b) === r ? 1 : 2 * r) {
           const [u, v] = [i + a, j + b];
-          if (u < 0 || v < 0 || u >= this.w || v >= this.h || this.good[v * this.w + u] < want) continue;
+          if (u < 0 || v < 0 || u >= this.w || v >= this.h || this.sound[v * this.w + u] < want) continue;
           const [p, q] = this.middle(v * this.w + u);
           const far = Math.hypot(p - x, q - z);
           if (far < least) [best, least] = [v * this.w + u, far];
@@ -176,11 +182,27 @@ export class Nav {
     return way;
   }
 
+  private about(x: number, z: number, dry: boolean): { key: string; make: () => Field } {
+    const [p, q] = this.nearest(Math.round(x / NEAR) * NEAR, Math.round(z / NEAR) * NEAR);
+    // Where nothing floods, there is only one way.
+    dry &&= this.arena.floods.length > 0;
+    return { key: `${this.cell(p, q)},${dry}`, make: () => this.field(p, q, -1, dry) };
+  }
+
+  /** Keeps the way to a place for good. Only a few places are worth that, because it takes memory. It is false when the way was known already. */
+  learn(x: number, z: number, dry: boolean): boolean {
+    const { key, make } = this.about(x, z, dry);
+    if (this.learnt.has(key)) return false;
+    this.learnt.set(key, this.kept.get(key) ?? make());
+    return true;
+  }
+
   /** The way to about this place. */
   to(x: number, z: number, dry: boolean): Field {
-    const [p, q] = this.nearest(Math.round(x / NEAR) * NEAR, Math.round(z / NEAR) * NEAR);
-    const key = `${this.cell(p, q)},${dry}`;
-    const way = this.kept.get(key) ?? this.field(p, q, -1, dry);
+    const { key, make } = this.about(x, z, dry);
+    const known = this.learnt.get(key);
+    if (known) return known;
+    const way = this.kept.get(key) ?? make();
     // The ones that nobody has asked for in a long time go first.
     this.kept.delete(key);
     this.kept.set(key, way);
@@ -188,7 +210,7 @@ export class Nav {
     return way;
   }
 
-  /** What it costs to get to a place from every square, in squares of open ground. */
+  /** What it costs to get to a place from every square, in squares of open ground. It runs a few times a second and looks at every square, so it makes no small lists on the way. */
   private field(x: number, z: number, only = -1, dry = false): Field {
     const { w, h, cost, gate, kinds } = this;
     const flood = KINDS.indexOf('flood');
@@ -198,14 +220,17 @@ export class Nav {
     out[start] = 0;
     lists[0] = [start];
     for (let b = 0; b < lists.length; b++) {
-      const list = lists[b] ?? [];
+      const list = lists[b];
+      if (!list) continue;
       for (const c of list) {
         // It has been reached in a cheaper way since.
         if (Math.floor(out[c] * 2) < b) continue;
-        const [i, j] = [c % w, Math.floor(c / w)];
+        const i = c % w;
+        const j = Math.floor(c / w);
         for (let q = -1; q <= 1; q++) {
           for (let p = -1; p <= 1; p++) {
-            const [u, v] = [i + p, j + q];
+            const u = i + p;
+            const v = j + q;
             if ((!p && !q) || u < 0 || v < 0 || u >= w || v >= h) continue;
             const e = v * w + u;
             if (!cost[e] || (only >= 0 && gate[e] >= 0 && gate[e] !== only) || (dry && kinds[e] === flood)) continue;
@@ -218,7 +243,6 @@ export class Nav {
           }
         }
       }
-      delete lists[b];
     }
     return out;
   }
@@ -260,6 +284,11 @@ export class Nav {
       out.push(this.middle(c));
     }
     return out;
+  }
+
+  /** Whether somebody can stand here and drive to the rest of the arena. */
+  good(x: number, z: number): boolean {
+    return this.sound[this.cell(x, z)] > 0;
   }
 
   roughAt(x: number, z: number): boolean {

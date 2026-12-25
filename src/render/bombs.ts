@@ -1,15 +1,19 @@
 import * as THREE from 'three';
 import { BOMB, type Bomb } from '../sim/bombs';
+import { keepWarm } from './warm';
 
 const ball = new THREE.SphereGeometry(0.42, 18, 12);
 const cap = new THREE.CylinderGeometry(0.13, 0.15, 0.16, 10).translate(0, 0.44, 0);
 const lamp = new THREE.SphereGeometry(0.13, 10, 8).translate(0, 0.58, 0);
 
+const shell = new THREE.MeshStandardMaterial({ color: '#1d1a1c', roughness: 0.35, metalness: 0.6 });
+const iron = new THREE.MeshStandardMaterial({ color: '#8b837b', roughness: 0.5, metalness: 0.8 });
+const light = new THREE.MeshBasicMaterial({ toneMapped: false });
+keepWarm([shell, iron, light]);
+
 /** The bombs on the road. Their lamp blinks, and faster towards the end, so that people see them in time. */
 export class BombModels {
   readonly group = new THREE.Group();
-  private readonly shell = new THREE.MeshStandardMaterial({ color: '#1d1a1c', roughness: 0.35, metalness: 0.6 });
-  private readonly iron = new THREE.MeshStandardMaterial({ color: '#8b837b', roughness: 0.5, metalness: 0.8 });
   private readonly spare: THREE.Group[] = [];
   private readonly shown = new Map<number, { model: THREE.Group; glow: THREE.MeshBasicMaterial }>();
 
@@ -17,7 +21,7 @@ export class BombModels {
 
   private build(): THREE.Group {
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(ball, this.shell), new THREE.Mesh(cap, this.iron), new THREE.Mesh(lamp, new THREE.MeshBasicMaterial({ toneMapped: false })));
+    g.add(new THREE.Mesh(ball, shell), new THREE.Mesh(cap, iron), new THREE.Mesh(lamp, light.clone()));
     g.children[0].castShadow = this.shadows;
     this.group.add(g);
     return g;
@@ -48,7 +52,5 @@ export class BombModels {
 
   dispose(): void {
     for (const g of this.group.children) ((g.children[2] as THREE.Mesh).material as THREE.Material).dispose();
-    this.shell.dispose();
-    this.iron.dispose();
   }
 }

@@ -2,7 +2,7 @@
 
 Cloudflare serves the page and the sounds. The game server from the `Dockerfile` runs beside it as a
 [Container](https://developers.cloudflare.com/containers/), which stops 15 minutes after the last person has left and
-starts again when somebody presses Race friends.
+starts again when somebody presses Play online.
 
 ## In the browser
 
@@ -13,10 +13,10 @@ starts again when somebody presses Race friends.
    command empty, and the deploy command at `npx wrangler deploy`.
 4. Press **Save and Deploy**. When it has finished, the game is on `https://carpocalypse.<your name>.workers.dev`.
 
-The page works at once. Race friends can take a few more minutes the first time, while Cloudflare prepares the server.
+The page works at once. Play online can take a few more minutes the first time, while Cloudflare prepares the server.
 
 From then on every change to `main` goes online by itself. That restarts the server. A race that is on goes on for each person
-alone, and everybody meets in the same room again afterwards.
+alone, and everybody meets in the same party and match again afterwards.
 
 ## From a computer
 
@@ -28,7 +28,7 @@ These are the [prices](https://developers.cloudflare.com/containers/pricing/) of
 the running server each month. After that an hour costs about 6 cents, and up to 7 cents more when several races are on. The page itself is free. A room that
 nobody touches for 30 minutes is closed, so that a forgotten tab does not keep the server awake.
 
-`instance_type` in `wrangler.jsonc` is the size of the server, and `ROOMS` in `worker.ts` is how many games may be open at once.
+`instance_type` in `wrangler.jsonc` is the size of the server, and `ROOMS` in `worker.ts` is how many races may run at once. Parties without a race cost nearly nothing and do not count.
 
 ## Without paying
 

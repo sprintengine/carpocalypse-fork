@@ -2,8 +2,8 @@ import type { Race, Racer } from './race';
 import { EXIT } from './vehicle';
 import { add, dot, len, mul, sub, type V3 } from './vec';
 
-/** What fills the boost: a long jump, a slide, passing somebody very closely, ramming somebody, a bomb that hits, a clean end of a slide, and a clean landing. */
-export type Way = 'air' | 'slide' | 'pass' | 'ram' | 'bomb' | 'exit' | 'landing';
+/** What fills the boost: a long jump, a slide, passing somebody very closely, ramming somebody, a bomb that hits, a special move that hits, a clean end of a slide, and a clean landing. */
+export type Way = 'air' | 'slide' | 'pass' | 'ram' | 'bomb' | 'move' | 'exit' | 'landing';
 
 /** The boost that people earn. What it does is part of each vehicle. Everybody starts with a bit of it, so that they find the button. */
 export const BURST = {
@@ -12,7 +12,7 @@ export const BURST = {
   least: 0.08,
 };
 /** How much of a full boost each thing earns: per second in the air, per metre of a slide, and at once for the others. */
-const PAY = { air: 0.12, airMost: 0.3, slide: 0.006, slideMost: 0.25, pass: 0.1, ram: 0.2, bomb: 0.1, exit: 0.03, landing: 0.03 };
+const PAY = { air: 0.12, airMost: 0.3, slide: 0.006, slideMost: 0.25, pass: 0.1, ram: 0.2, bomb: 0.1, move: 0.1, exit: 0.03, landing: 0.03 };
 /** Shorter ones happen all the time, and they earn nothing. Seconds in the air, and metres of a slide. */
 const LEAST = { air: 0.9, slide: 15 };
 /** The back slips out in every hard bend. That earns nothing until the nose points further away from the way they go than the steering alone can turn it, as a sine. */
@@ -28,6 +28,7 @@ export interface Feats {
   slide: number;
   ram: number;
   bomb: number;
+  move: number;
   lava: number;
   thrown: number;
 }
@@ -38,7 +39,7 @@ export interface Award {
   n: number;
 }
 /** Fewer than this is nothing to talk about. */
-const WORTH: Feats = { air: 25, slide: 20, ram: 2, bomb: 2, lava: 1, thrown: 5 };
+const WORTH: Feats = { air: 25, slide: 20, ram: 2, bomb: 2, move: 2, lava: 1, thrown: 5 };
 
 interface Doing {
   flight: { at: V3; since: number } | null;
@@ -58,7 +59,7 @@ export class Style {
 
   constructor(private readonly race: Race) {
     const n = race.racers.length;
-    this.feats = race.racers.map(() => ({ air: 0, slide: 0, ram: 0, bomb: 0, lava: 0, thrown: 0 }));
+    this.feats = race.racers.map(() => ({ air: 0, slide: 0, ram: 0, bomb: 0, move: 0, lava: 0, thrown: 0 }));
     this.doing = race.racers.map(() => ({ flight: null, slide: 0, still: 0, hitAt: -9 }));
     this.ahead = new Float32Array(n * n);
     this.paidAt = new Float32Array(n * n).fill(-9);
@@ -67,6 +68,9 @@ export class Style {
   /** They have been put somewhere else, so whatever they were doing does not count. */
   moved(r: Racer): void {
     Object.assign(this.doing[r.id], { flight: null, slide: 0 });
+    // Nobody has passed them, and they have passed nobody.
+    const n = this.race.racers.length;
+    for (let o = 0; o < n; o++) this.ahead[r.id * n + o] = this.ahead[o * n + r.id] = 0;
   }
 
   private pay(r: Racer, way: Way, much: number): void {
@@ -81,6 +85,13 @@ export class Style {
     if (r.finishedAt !== null) return;
     this.feats[r.id].bomb++;
     this.pay(r, 'bomb', PAY.bomb);
+  }
+
+  /** The special move of this racer hit somebody. */
+  struck(r: Racer): void {
+    if (r.finishedAt !== null) return;
+    this.feats[r.id].move++;
+    this.pay(r, 'move', PAY.move);
   }
 
   /**
@@ -123,16 +134,18 @@ export class Style {
       if (v.impact > 2.2) d.hitAt = time;
       this.fly(r, d, at[r.id], well);
       this.slide(r, d, well, dt);
-      if (well && v.won) this.pay(r, v.won, PAY[v.won]);
+      // The jets of a bike land it cleanly without any skill, so that is not worth anything either.
+      if (well && v.won && !(v.won === 'landing' && v.kind === 'bike' && r.used < 3)) this.pay(r, v.won, PAY[v.won]);
       // Nobody earns anything by bumping into their own team.
-      const own = !!this.race.flags;
-      for (const o of racers) if (o !== r && !(own && (o.id + r.id) % 2 === 0)) this.meet(r, o, at[r.id], at[o.id], well);
+      for (const o of racers) if (this.race.foes(r, o)) this.meet(r, o, at[r.id], at[o.id], well);
     }
   }
 
   private fly(r: Racer, d: Doing, at: V3, well: boolean): void {
     const { time } = this.race;
     if (!r.vehicle.grounded) {
+      // The jets of a bike do the work, so that jump earns nothing.
+      if (r.vehicle.jet) d.flight = { at, since: Infinity };
       d.flight ??= { at, since: time };
       return;
     }
@@ -188,8 +201,8 @@ export class Style {
   }
 
   /** Who did what best. With friends only the people count, because nobody cheers for a bot then. */
-  awards(people: number): Award[] {
-    const all = this.race.racers.filter((r) => people < 2 || r.id < people);
+  awards(people: number, late: ReadonlySet<number> = new Set()): Award[] {
+    const all = this.race.racers.filter((r) => people + late.size < 2 || r.id < people || late.has(r.id));
     return (Object.keys(WORTH) as Feat[]).flatMap((feat) => {
       const best = all.reduce((a, b) => (this.feats[b.id][feat] > this.feats[a.id][feat] ? b : a), all[0]);
       const n = best ? Math.round(this.feats[best.id][feat]) : 0;

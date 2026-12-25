@@ -53,6 +53,16 @@ export class Bombs {
     this.race.events.push({ type: 'drop', id: r.id, at: pos });
   }
 
+  /** Takes over the bombs that the server has, in place of the ones here. `you` is the racer that this computer drives. */
+  take(bombs: Omit<Bomb, 'id'>[], you: number, keep: (b: Bomb) => boolean): void {
+    this.list.splice(0, Infinity, ...this.list.filter(keep), ...bombs.map((b) => ({ ...b, id: this.count++ })));
+    for (const b of bombs) {
+      // The next message may still tell of the same bomb. But the server must not hear of its own one from here.
+      const owner = this.race.racers[b.owner];
+      if (b.owner !== you) owner.dropped = Math.min(owner.dropped, b.age);
+    }
+  }
+
   /** Runs after every physics step. */
   step(dt: number): void {
     const { racers } = this.race;
@@ -95,21 +105,36 @@ export class Bombs {
   private blow(b: Bomb, by?: Racer): void {
     this.list.splice(this.list.indexOf(b), 1);
     this.race.events.push({ type: 'blast', id: b.owner, at: b.pos });
-    if (by && by.id !== b.owner) this.style.bombed(this.race.racers[b.owner]);
+    const owner = this.race.racers[b.owner];
+    // Nobody earns anything with a friend who drives over it.
+    if (by && this.race.foes(by, owner)) this.style.bombed(owner);
+    this.push(b.pos, owner, by, 1, BOMB.reach, 1);
+  }
+
+  /** Something else blows up that belongs to `owner`, and leaves them alone. `by` is whoever it hit, and `power` how strong it is compared with a bomb. `hurts` is the same for what it costs their health. */
+  blast(at: V3, owner: Racer, by: Racer | undefined, power: number, reach: number, hurts: number): void {
+    this.race.events.push({ type: 'blast', id: owner.id, at });
+    this.push(at, owner, by, power, reach, hurts, owner);
+  }
+
+  private push(at: V3, owner: Racer, by: Racer | undefined, power: number, reach: number, hurts: number, spared?: Racer): void {
     for (const r of this.race.racers) {
+      if (r === spared) continue;
       const v = r.vehicle;
-      const way = sub(v.pos, b.pos);
-      const near = 1 - len(way) / BOMB.reach;
+      const way = sub(v.pos, at);
+      const near = 1 - len(way) / reach;
       if (near <= 0) continue;
-      this.race.flags?.bombed(r, r === by ? 1 : near, this.race.racers[b.owner]);
+      this.race.contest?.bombed(r, (r === by ? 1 : near) * hurts, owner);
       if (r.remote || r.burn || r.wait) continue;
+      this.race.feuds.wrong(r, owner, r === by ? 1 : near * 0.6);
       const flat = Math.hypot(way.x, way.z) || 1;
-      // A bike flies further than a truck.
-      const k = Math.min(1, near * 1.5) * clamp((1400 / v.spec.mass) ** 0.4, 0.75, 1.4);
+      // A bike flies further than a truck, but a rider can hold on through a smaller blast.
+      const k = Math.min(1, near * 1.5) * clamp((1400 / v.spec.mass) ** 0.4, 0.75, power < 1 ? 1 : 1.4) * power;
       const { body } = v;
       body.setLinvel(add(body.linvel(), v3((way.x / flat) * PUSH.away * k, PUSH.up * k, (way.z / flat) * PUSH.away * k)), true);
       body.setAngvel(add(body.angvel(), mul(v.fwd, (r.id % 2 ? 1 : -1) * 1.6 * k)), true);
-      if (r === by) this.damage.bombed(r, b.pos);
+      // Only a bomb right below throws a rider off. Anything weaker leaves them a chance to stay on.
+      if (r === by && (power === 1 || v.kind !== 'bike')) this.damage.bombed(r, at);
     }
   }
 }

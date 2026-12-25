@@ -1,0 +1,240 @@
+import { beforeAll, expect, test, vi } from 'vitest';
+import { Edges } from '../src/sim/edges';
+import { Hunts } from '../src/sim/hunt';
+import { CAST, type Bite } from '../src/sim/cast';
+import { trackOf } from '../src/sim/maps';
+import { DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
+import { dot, len, sub } from '../src/sim/vec';
+import type { VehicleKind } from '../src/sim/vehicle';
+import { HOME, racing } from './network';
+
+vi.setConfig({ testTimeout: 60_000 });
+beforeAll(initPhysics);
+
+const idOf = (name: string): number => CAST.findIndex((c) => c.name === name);
+/** A race that is under way, with a person in it who stands still, and all twenty on the grid. */
+function begun(bite: Bite = 'carnage', people: VehicleKind[] = ['jeep']): Race {
+  const race = new Race(trackOf('canyon'), people, 3, 3, undefined, bite);
+  race.time = 5;
+  return race;
+}
+/** Puts somebody on the road, `d` metres behind the start line. */
+function put(race: Race, r: Racer, s: number, lane: number, speed: number): void {
+  const { track } = race;
+  const p = track.sampleAt(track.main, s);
+  const [x, z] = [p.x - p.tz * lane, p.z + p.tx * lane];
+  r.vehicle.place({ x, y: track.heightAt(x, z) + 1, z }, Math.atan2(p.tx, p.tz), speed);
+  Object.assign(r, { s, route: track.main, progress: s - track.startS, wait: 0 });
+}
+/** Everybody else goes to the far side of the lap. */
+const alone = (race: Race, ...keep: Racer[]): void => race.racers.forEach((r) => {
+  if (!keep.includes(r)) put(race, r, 1900 - r.id * 12, 0, 0);
+});
+
+test('the bots know on which side of the road the ground falls away', () => {
+  const track = trackOf('canyon');
+  const edges = Edges.of(track);
+  let deep = 0;
+  for (const route of [track.main, ...track.branches]) for (const p of route.samples) {
+    edges.at(route, p.s).forEach((peril, i) => {
+      expect(peril >= 0 && peril <= 1).toBe(true);
+      if (peril < 1) return;
+      deep++;
+      const fall = (out: number): number => {
+        const lane = (p.half + out) * (i ? 1 : -1);
+        return p.y - track.heightAt(p.x - p.tz * lane, p.z + p.tx * lane);
+      };
+      expect(Math.max(...[2.5, 5, 8].map(fall))).toBeGreaterThan(5.5);
+    });
+  }
+  expect(deep).toBeGreaterThan(20);
+});
+
+test('a hot temper goes after whoever is ahead, and a calm one does not', () => {
+  const race = begun();
+  const me = race.racers[0];
+  const after = (name: string): boolean => {
+    const r = race.racers[idOf(name)];
+    alone(race, me, r);
+    put(race, me, 340, 0, 15);
+    put(race, r, 322, 0, 18);
+    const hunts = new Hunts(race);
+    for (let i = 0; i < 10; i++) {
+      race.step();
+      if (hunts.of(r)?.prey === me) return true;
+    }
+    return false;
+  };
+  expect(after('Big Al')).toBe(true);
+  expect(after('Granny')).toBe(true);
+  expect(after('Spud')).toBe(false);
+  expect(after('Biscuit')).toBe(false);
+  race.dispose();
+});
+
+test('bots ram each other much more in carnage than in an easy race, and get to the finish all the same', () => {
+  const rams = (['easy', 'carnage'] as const).map((bite) => {
+    const race = new Race(trackOf('canyon'), [], 2, 2, undefined, bite);
+    let [n, rages] = [0, 0];
+    const last = new Map<number, number>();
+    while (race.time < 260 && race.racers.some((r) => r.finishedAt === null)) {
+      race.step();
+      for (const r of race.racers) {
+        if (r.vehicle.impact < 2 || r.vehicle.cleanLanding || race.time - (last.get(r.id) ?? -9) < 1) continue;
+        // Somebody drove into them, and not the other way round.
+        const rammed = race.racers.some((o) => {
+          if (o === r || race.damage.armour(r, o) === null) return false;
+          const way = sub(r.vehicle.pos, o.vehicle.pos);
+          const [theirs, mine] = [dot(o.vehicle.expected, way), -dot(r.vehicle.expected, way)];
+          return theirs > mine && theirs + mine > len(way);
+        });
+        if (!rammed) continue;
+        last.set(r.id, race.time);
+        n++;
+      }
+      rages += race.events.filter((e) => e.type === 'rage').length;
+      race.events = [];
+    }
+    expect(race.racers.every((r) => r.finishedAt !== null)).toBe(true);
+    race.dispose();
+    return { n, rages };
+  });
+  expect(rams[1].n).toBeGreaterThan(rams[0].n * 1.4);
+  expect(rams[0].rages).toBe(0);
+  expect(rams[1].rages).toBeGreaterThan(3);
+});
+
+test('whoever rams a bot may be hunted for it, but never by more than two and never in an easy race', () => {
+  const angry = (bite: Bite): RaceEvent[] => {
+    const race = begun(bite);
+    for (let i = 0; i < 30; i++) for (const r of race.racers.slice(1)) race.feuds.wrong(r, race.racers[0], 1);
+    const { events } = race;
+    race.dispose();
+    return events.filter((e) => e.type === 'rage');
+  };
+  const rages = angry('carnage');
+  expect(rages).toHaveLength(2);
+  expect(rages.every((e) => e.type === 'rage' && e.at === 0)).toBe(true);
+  expect(angry('easy')).toHaveLength(0);
+});
+
+test('a bot knows who rammed it, also while it leans on somebody else', () => {
+  const race = begun('carnage', ['jeep', 'jeep']);
+  const [idle, me, tank] = [race.racers[0], race.racers[1], race.racers[idOf('Tank')]];
+  alone(race, idle, me, tank);
+  const { z } = tank.vehicle.spec.half;
+  put(race, tank, 320, 0, 0);
+  put(race, idle, 320 + z + idle.vehicle.spec.half.z + 0.02, 0, 0);
+  put(race, me, 311, 0, 20);
+  const blamed = vi.spyOn(race.feuds, 'wrong');
+  for (let i = 0; i < 40 && !blamed.mock.calls.length; i++) race.step();
+  expect(blamed.mock.calls[0]?.slice(0, 2).map((r) => (r as Racer).id)).toEqual([tank.id, me.id]);
+  race.dispose();
+});
+
+test('a hot temper sees red sooner than a calm one', () => {
+  const times = (name: string): number => {
+    let n = 0;
+    const race = begun();
+    const r = race.racers[idOf(name)];
+    for (let i = 0; i < 200; i++) {
+      race.feuds.wrong(r, race.racers[0], 0.5);
+      if (r.fury) n++;
+      r.fury = null;
+    }
+    race.dispose();
+    return n;
+  };
+  expect(times('Tank')).toBeGreaterThan(times('Biscuit') * 2);
+});
+
+test('a furious bot catches the person who rammed it, and is content once they are a wreck', () => {
+  const race = begun();
+  const [me, tank] = [race.racers[0], race.racers[idOf('Tank')]];
+  alone(race, me, tank);
+  put(race, me, 330, 0, 14);
+  put(race, tank, 290, 3, 14);
+  race.feuds.start(tank, 0);
+  expect(tank.fuel).toBeGreaterThan(0.5);
+  let hit = false;
+  for (let t = 0; t < 12 && !hit; t += DT) {
+    me.controls.throttle = 0.35;
+    race.step();
+    hit = me.vehicle.impact > 2 && race.damage.armour(me, tank) !== null;
+  }
+  expect(hit).toBe(true);
+  tank.fury ??= { at: 0, left: 5 };
+  if (!me.ragdoll) race.throwRider(me);
+  race.step();
+  expect(tank.fury).toBeNull();
+  race.dispose();
+});
+
+test('a furious bot waits for whoever is still behind it', () => {
+  const race = begun();
+  const [me, bonk] = [race.racers[0], race.racers[idOf('Bonk')]];
+  alone(race, me, bonk);
+  put(race, me, 300, 0, 16);
+  put(race, bonk, 350, 0, 25);
+  race.feuds.start(bonk, 0);
+  for (let t = 0; t < 1.5; t += DT) {
+    me.controls.throttle = 0.4;
+    race.step();
+  }
+  expect(bonk.vehicle.speed).toBeLessThan(16);
+  race.dispose();
+});
+
+test('everybody in a room hears that a bot has lost its temper', () => {
+  const { net, friends } = racing([HOME, HOME]);
+  const heard: [number, number, number][] = [];
+  friends.forEach((f, i) => (f.link.onRage = (id, at) => heard.push([i, id, at])));
+  net.run(6);
+  const [race] = [...net.rooms.values()].map((r) => (r as unknown as { race: Race | null }).race).filter((r) => r !== null);
+  race.feuds.start(race.racers[5], 1);
+  net.run(0.5);
+  expect(heard).toEqual(expect.arrayContaining([[0, 5, 1], [1, 5, 1]]));
+});
+
+test('a grudge ends with its time, with a new driver, and never begins with somebody far away', () => {
+  const race = begun();
+  const [me, spud] = [race.racers[0], race.racers[idOf('Spud')]];
+  alone(race, me, spud);
+  put(race, me, 340, 0, 15);
+  put(race, spud, 322, 0, 18);
+  const hunts = new Hunts(race);
+  const after = (): boolean => {
+    for (let i = 0; i < 10; i++) {
+      race.time += DT;
+      if (hunts.of(spud)?.prey === me) return true;
+    }
+    return false;
+  };
+  race.feuds.start(spud, 0);
+  expect(after()).toBe(true);
+  spud.fury = null;
+  for (let i = 0; i < 10; i++) {
+    race.time += DT;
+    hunts.of(spud);
+  }
+  expect(after()).toBe(false);
+  race.feuds.start(spud, 0);
+  Object.assign(spud, { bot: false, remote: true });
+  race.step();
+  expect(spud.fury).toBeNull();
+  const tank = race.racers[idOf('Tank')];
+  put(race, tank, 1500, 0, 0);
+  for (let i = 0; i < 50; i++) race.feuds.wrong(tank, me, 1);
+  expect(tank.fury).toBeNull();
+  race.dispose();
+});
+
+test.each(['cauldron', 'jungle', 'snowpark'] as const)('everybody gets to the finish of %s in carnage', (map) => {
+  const race = new Race(trackOf(map), [], 1, 2);
+  while (race.time < 330 && race.racers.some((r) => r.finishedAt === null)) {
+    race.step();
+    race.events = [];
+  }
+  expect(race.racers.filter((r) => r.finishedAt === null)).toHaveLength(0);
+  race.dispose();
+});

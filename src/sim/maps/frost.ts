@@ -101,7 +101,8 @@ function kind(x: number, z: number): Kind {
   if (depth(x, z) > -0.5) return abs(az - JUMP) < 8 ? 'gap' : 'lava';
   if (both((p, q) => min(...WALLS.map((w) => away(p, q, w))), x, z) < 2.6) return 'wall';
   if (both((p, q) => min(...ROCKS.map(([a, b, c]) => hypot(p - a, q - b) - c)), x, z) < 0.6) return 'wall';
-  if (both((p, q) => min(...PINES.map(([a, b]) => hypot(p - a, q - b))), x, z) < 1.2) return 'wall';
+  // Bots look only at the middle of squares of 2.5 metres, so a smaller tree could stand between them, and nobody would see it.
+  if (both((p, q) => min(...PINES.map(([a, b]) => hypot(p - a, q - b))), x, z) < 1.8) return 'wall';
   if (yard.blocks.some((b) => b.look === 'metal' && hypot(b.x - x, b.z - z) < b.size[0] + 1 && abs((x - b.x) * sin(b.yaw) + (z - b.z) * cos(b.yaw)) < b.size[2] + 1)) return 'wall';
   return abs(az - JUMP) < 8 && abs(x - rift(z)) < 30 ? 'ramp' : 'open';
 }
@@ -115,6 +116,7 @@ yard.close(rim);
 const VENTS: Vent[] = twice([[-98, -52, 0], [-150, 58, 4.5]].map(([x, z, at]) => ({ x, z, radius: 4.2, up: 13, at })));
 
 const arena: Arena = {
+  plays: ['flags', 'infected'],
   look: 'ice',
   bases: [{ x: -BASE, z: 0, yaw: PI / 2, radius: 28 }, { x: BASE, z: 0, yaw: -PI / 2, radius: 28 }],
   kind,

@@ -1,0 +1,416 @@
+import * as THREE from 'three';
+import type { Sound } from './audio';
+import type { Chase } from './chase';
+import type { Playing } from './playing';
+import type { PuffLook } from './render/fx';
+import { JETS } from './render/vehicles/bike';
+import { ALL } from './sim/damage';
+import { RULES } from './sim/flags';
+import { SICK } from './sim/infected';
+import { FLIP, moveOf, type Move } from './sim/moves';
+import { clamp } from './sim/noise';
+import type { RaceEvent } from './sim/race';
+import type { Way } from './sim/style';
+import { WATER_Y, type Track } from './sim/track';
+import { add, rotate, v3, type V3 } from './sim/vec';
+import { PACE } from './sim/vehicle';
+
+const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
+
+/** What the special move of each vehicle looks like on its button. */
+const SIGN: Record<Move, string> = {
+  missile: 'M36 12c-7 0-12 3-16 9l-6 1-3 4 6 1 4 4 1 6 4-3 1-6c6-4 9-9 9-16zM16 32l-4 4',
+  hop: 'M24 10l10 12h-6v7h-8v-7h-6zM19 33v4M24 33v5M29 33v4',
+  fire: 'M25 9c2 6 9 10 9 18a10 10 0 0 1-20 0c0-4 2-7 4-9 1 3 2 4 4 4 1-4 0-8 3-13z',
+  flip: 'M12 36h24v-4H12zM18 28V19h-6l12-10 12 10h-6v9z',
+};
+const HIT: Record<Move, string> = { missile: 'Direct hit', flip: 'Up you go', fire: 'Hot wheels', hop: '' };
+const PRAISE: Record<Exclude<Way, 'move'>, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', exit: 'Clean exit', landing: 'Clean landing' };
+
+/** What trails behind whoever is infected. */
+const TOXIC: PuffLook = { colour: '#5cff3a', size: 0.7, life: 1.1, alpha: 0.3, grow: 2.2 };
+
+/** What a race looks and sounds like beyond the vehicles themselves: dust, sparks, crashes, warnings and praise. */
+export class Effects {
+  /** The stunts of this player in this race. */
+  stunts = 0;
+  /** Riders who are still in the air. */
+  private readonly fallen = new Set<number>();
+  private lavaHeard = 0;
+  private lavaIn = 0;
+  /** Whom a missile of this player would go after. It looks for them only a few times a second. */
+  private prey: number | null = null;
+  private preyIn = 0;
+  private warnIn = 0;
+  private warnedTill = 0;
+  private readonly spot = new THREE.Vector3();
+
+  /** A phone gets fewer puffs, and so does any device on the lowest settings, which are `lean`. */
+  constructor(private readonly camera: THREE.PerspectiveCamera, private readonly sound: Sound, private readonly chase: Chase, private readonly phone: boolean, private readonly lean: boolean) {}
+
+  /** Gets ready for a race in which this player has this special move. */
+  begin(move: Move): void {
+    this.stunts = 0;
+    this.prey = null;
+    for (const e of document.querySelectorAll(':is(#move, .trick) path')) e.setAttribute('d', SIGN[move]);
+  }
+
+  /** The race is gone, and nobody in it comes down any more. */
+  clear(): void {
+    this.fallen.clear();
+  }
+
+  /** How loud something is from here, from 0 to 1. */
+  private heard(e: RaceEvent, { actors, demo }: Playing): number {
+    if (demo || e.type === 'reset' || e.type === 'fence' || e.type === 'flag' || e.type === 'round') return 0;
+    const d = actors.list[e.id].model.root.position.distanceTo(this.camera.position);
+    // Things sound much quieter further away.
+    return Math.max(0, 1 - d / 70) ** 2;
+  }
+
+  /** Plays the thump when a flying rider comes down. */
+  landings({ stage: { track }, race }: Playing): void {
+    for (const id of this.fallen) {
+      const doll = race.racers[id].ragdoll;
+      const at = doll?.pos;
+      if (at && (doll.age < 0.3 || at.y > (track.deckAt(at.x, at.y, at.z) ?? track.heightAt(at.x, at.z)) + 0.75)) continue;
+      this.fallen.delete(id);
+      if (at) this.sound.thump(Math.max(0, 1 - this.camera.position.distanceTo(at as THREE.Vector3) / 70));
+    }
+  }
+
+  /** How near the camera is to lava, from 0 far away to 1 right above it. It looks around itself a few times a second. */
+  lavaNear(dt: number, track: Track): number {
+    const { camera } = this;
+    if (track.map.arena?.look === 'ice') return 0;
+    if (!track.map.lava || (this.lavaIn -= dt) > 0) return track.map.lava ? this.lavaHeard : 0;
+    this.lavaIn = 0.15;
+    let least = Infinity;
+    for (let i = 0; i < 24; i++) {
+      const far = [5, 18, 40][i % 3];
+      const x = camera.position.x + Math.cos(i * 0.8) * far;
+      const z = camera.position.z + Math.sin(i * 0.8) * far;
+      const y = track.lavaAt(x, z);
+      if (y > track.heightAt(x, z)) least = Math.min(least, Math.hypot(far, camera.position.y - y));
+    }
+    return (this.lavaHeard = Math.max(0, 1 - least / 70));
+  }
+
+  /** Something blows up. */
+  private bang(at: V3, near: number, { stage: { fx }, demo }: Playing): void {
+    fx.burst(at, this.phone ? 18 : 40, 11, 9, { kind: 'glow', colour: '#ff9a2e', size: 1.3, life: 0.5, alpha: 1, gravity: 4, grow: 1 });
+    fx.burst(at, 14, 5, 6, { kind: 'glow', colour: '#fff3c4', size: 1.8, life: 0.25, alpha: 1, grow: 1.5 });
+    fx.burst(at, 16, 5, 5, { colour: '#3a3230', size: 2.4, life: 1.8, alpha: 0.65, grow: 2.2 });
+    this.sound.blast(near);
+    if (!demo) this.chase.jolt(0.8 * Math.max(0, 1 - this.camera.position.distanceTo(at as THREE.Vector3) / 40));
+  }
+
+  /** A flag was taken, dropped, sent home or brought to the other base. */
+  private flagged(e: Extract<RaceEvent, { type: 'flag' }>, { stage, teams }: Playing): void {
+    if (!teams) return;
+    const { text, good } = teams.news(e);
+    teams.tell(text, good);
+    if (e.what === 'scored') {
+      this.sound.go();
+      for (const colour of ['#ffd21f', '#ffffff', good ? '#7be04a' : '#ff4a6a']) stage.fx.burst(e.at, 16, 6, 11, { kind: 'drop', colour, size: 0.3, life: 2.4, alpha: 1, gravity: 7, grow: 0, spread: 2 });
+    } else if (e.what === 'taken') good ? this.sound.boost(1) : this.sound.beep(0.6);
+    else this.sound.beep(0.3);
+  }
+
+  /** Somebody has caught it, or a round begins or ends. */
+  private spread(e: Extract<RaceEvent, { type: 'caught' | 'round' }>, on: Playing): void {
+    const { stage: { fx }, race, mine, plague } = on;
+    plague?.happened(e);
+    if (e.type === 'caught') {
+      if (this.camera.position.distanceToSquared(e.at as THREE.Vector3) < 130 ** 2) {
+        fx.burst(e.at, this.phone ? 10 : 22, 6, 6, { kind: 'glow', colour: SICK, size: 0.5, life: 0.7, alpha: 1, gravity: 9, grow: 0 });
+        fx.burst(e.at, 8, 3, 3, TOXIC);
+      }
+      this.sound.sick(e.id === mine && plague ? 1 : this.heard(e, on));
+      if (!plague) return;
+      if (e.by === mine) this.sound.go();
+      if (e.id === mine) this.chase.jolt(0.6);
+    } else if (plague && e.what === 'begins') {
+      // Everybody stands somewhere else now, and the camera looks the way that they do.
+      this.chase.turn(race.racers[mine].vehicle.fwd);
+    } else if (plague) {
+      if (race.infected!.healthy) this.sound.go();
+      else this.sound.blast(0.5);
+    }
+  }
+
+  /** Shows and plays something that happened in the race. */
+  handle(e: RaceEvent, on: Playing): void {
+    const { stage, race, actors, mine, demo } = on;
+    // What lies in the crevasses of an arena in the snow is water.
+    if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return this.handle({ ...e, type: 'splash' }, on);
+    if (e.type === 'flag') return this.flagged(e, on);
+    if (e.type === 'caught' || e.type === 'round') return this.spread(e, on);
+    const { fx, shade, scenery, props } = stage;
+    const me = !demo && e.type !== 'fence' && e.id === mine;
+    if (e.type === 'impact') {
+      if (e.landing) this.sound.land(e.force, this.heard(e, on));
+      else this.sound.crash(e.force, this.heard(e, on));
+      if (e.force > 5) fx.burst(e.at, 6, 4, 3, { kind: 'glow', colour: '#ffcf5a', size: 0.14, life: 0.5, alpha: 1, gravity: 12, grow: 0 });
+      if (e.force > 4) fx.burst(e.at, 8, 3, 2, { colour: '#dc9a62', size: 1.1, life: 0.9, alpha: 0.5 });
+      if (me) this.chase.jolt(Math.min(0.7, e.force * 0.045));
+    } else if (e.type === 'splash') {
+      const n = Math.min(60, 14 + e.force * 2.2);
+      const sun = shade.sun(e.at.x, e.at.y + 1, e.at.z);
+      fx.burst(e.at, n, 2 + e.force * 0.28, 2.5 + e.force * 0.3, { kind: 'drop', colour: '#eefbff', size: 0.17, life: 1, alpha: 0.95, gravity: 12, grow: 0, sun });
+      fx.burst(e.at, n * 0.6, 1 + e.force * 0.2, 4 + e.force * 0.32, { kind: 'drop', colour: '#8fdcf0', size: 0.11, life: 1.1, alpha: 0.9, gravity: 13, grow: 0, sun });
+      fx.burst(e.at, n * 0.5, 1 + e.force * 0.22, 2 + e.force * 0.2, { colour: '#f0fbff', size: 1.3, life: 0.9, alpha: 0.8, gravity: 5, grow: 1.4, sun });
+      fx.burst(e.at, 7, 1.5 + e.force * 0.12, 0, { kind: 'foam', colour: '#f2fcff', size: 2.2, life: 2.6, alpha: 0.9, grow: 1.3, sun });
+      this.sound.splash(this.heard(e, on));
+    } else if (e.type === 'lava') {
+      fx.burst(e.at, Math.min(50, 16 + e.force * 1.5), 2 + e.force * 0.2, 4 + e.force * 0.22, { kind: 'glow', colour: '#ff8a1c', size: 0.35, life: 1.1, alpha: 1, gravity: 12, grow: 0 });
+      fx.burst(e.at, 14, 2, 3, { colour: '#4a3a36', size: 1.6, life: 1.8, alpha: 0.6, grow: 2 });
+      this.sound.burn(this.heard(e, on));
+    } else if (e.type === 'boost') {
+      if (me || this.heard(e, on) > 0.5) this.sound.boost(this.heard(e, on) * (me ? 1 : 0.4));
+      if (me) this.chase.jolt(0.22);
+    } else if (e.type === 'style') {
+      if (me) {
+        this.wow(e.way, on);
+        // Clean landings happen on every lap, so they bring no points.
+        if (e.way !== 'landing') this.stunts++;
+      }
+    } else if (e.type === 'drop') {
+      this.sound.land(7, this.heard(e, on) * 0.5);
+      if (me) $('#bomb').classList.add('known');
+    } else if (e.type === 'blast') {
+      this.bang(e.at, this.heard(e, on), on);
+    } else if (e.type === 'move') {
+      this.moved(e, me, on);
+    } else if (e.type === 'struck') {
+      this.sound.struck(e.move, this.heard(e, on));
+      if (e.move === 'flip') {
+        fx.burst(e.at, 14, 6, 5, { kind: 'glow', colour: '#ffcf5a', size: 0.17, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
+        fx.burst(e.at, 12, 5, 3, { colour: '#c9a27c', size: 1.5, life: 1, alpha: 0.55, grow: 2 });
+      } else if (e.move === 'fire') fx.burst(e.at, 14, 3, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.6, life: 0.45, alpha: 1, grow: -0.6 });
+      if (me || (!demo && e.by === mine)) this.chase.jolt(e.move === 'fire' ? 0.25 : me ? 0.7 : 0.4);
+    } else if (e.type === 'broke') {
+      // The lava makes a noise of its own.
+      if (!race.racers[e.id].burn) this.bang(e.at, this.heard(e, on), on);
+    } else if (e.type === 'back') {
+      if (me) this.chase.turn(race.racers[e.id].vehicle.fwd);
+    } else if (e.type === 'vent') {
+      this.sound.boost(this.heard(e, on) * 0.6);
+      if (me) this.chase.jolt(0.4);
+    } else if (e.type === 'rage') {
+      actors.rage.show(e.id);
+      // Whoever it is about hears of it, because the bot may be behind them.
+      if (!demo && e.at === mine) this.shout(`${race.racers[e.id].mind?.name ?? 'Somebody'} wants revenge!`, true);
+    } else if (e.type === 'thrown') {
+      this.sound.yell(this.heard(e, on));
+      this.fallen.add(e.id);
+    } else if (e.type === 'wheel') {
+      const v = race.racers[e.id].vehicle;
+      const at = add(v.pos, rotate(v.rot, v.wheels[e.wheel].local));
+      fx.burst(at, 10, 5, 4, { kind: 'glow', colour: '#ffcf5a', size: 0.16, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
+      fx.burst(at, 5, 2, 2, { colour: '#6b625c', size: 0.9, life: 0.9, alpha: 0.5 });
+    } else if (e.type === 'fence') {
+      scenery.hide(e.prop);
+      const p = props[e.prop];
+      fx.burst(v3(p.x, p.y + 0.8, p.z), 16, 3, 4, { kind: 'drop', colour: '#a0683d', size: 0.24, life: 1.4, alpha: 1, gravity: 12, grow: 0 });
+      if (!demo && this.camera.position.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) < 50) this.sound.fence(0.8);
+    }
+  }
+
+  /** Somebody uses their special move. */
+  private moved(e: Extract<RaceEvent, { type: 'move' }>, me: boolean, on: Playing): void {
+    const { race } = on;
+    const { fx } = on.stage;
+    const v = race.racers[e.id].vehicle;
+    this.sound.move(e.move, this.heard(e, on));
+    if (e.move === 'missile') {
+      // Smoke comes out of the back of the tube.
+      const tail = add(e.at, rotate(v.rot, v3(0, 1.7, -1.1)));
+      const out = v3(-v.fwd.x * 7, 0.8, -v.fwd.z * 7);
+      for (let i = 0; i < (this.lean ? 5 : 12); i++) fx.emit(tail, out, { colour: '#cfc8c0', size: 0.9, life: 0.9, alpha: 0.6, grow: 2.4, spread: 1.6 });
+      fx.burst(add(e.at, rotate(v.rot, v3(0, 1.6, 0.9))), 8, 3, 2, { kind: 'glow', colour: '#ffb23a', size: 0.7, life: 0.22, alpha: 1, grow: -0.5 });
+    } else if (e.move === 'flip') {
+      const nose = add(e.at, rotate(v.rot, v3(0, -0.7, v.spec.half.z + FLIP.far / 3)));
+      fx.burst(nose, this.lean ? 8 : 18, 6, 4, { colour: '#c9a27c', size: 1.3, life: 0.8, alpha: 0.5, grow: 2.2 });
+    } else if (e.move === 'hop') {
+      fx.burst(add(e.at, v3(0, -0.6, 0)), this.lean ? 8 : 16, 6, 1.2, { colour: '#d8cfc6', size: 1, life: 0.8, alpha: 0.5, grow: 2.4 });
+    }
+    if (!me) return;
+    this.chase.jolt(e.move === 'flip' ? 0.35 : 0.22);
+    // Once they have used it, they know the button.
+    $('#move').classList.add('known');
+  }
+
+  /** The smoke behind missiles that are near enough to be seen. */
+  private smoke(dt: number, { stage: { fx }, race }: Playing): void {
+    for (const m of race.moves.missiles) {
+      if (this.camera.position.distanceToSquared(m.pos as THREE.Vector3) > 140 ** 2) continue;
+      // It flies a metre or more in a frame, so the smoke is spread along the way.
+      const n = Math.ceil(dt * (this.lean ? 60 : 130));
+      for (let i = 0; i < n; i++) {
+        const back = dt * (i / n) + 0.7 / Math.hypot(m.vel.x, m.vel.z);
+        const at = v3(m.pos.x - m.vel.x * back, m.pos.y - m.vel.y * back, m.pos.z - m.vel.z * back);
+        fx.emit(at, v3(0, 0.5, 0), { colour: i % 3 ? '#d6cfc8' : '#8d857e', size: 0.55, life: 0.9, alpha: 0.5, grow: 2.2, spread: 0.5 });
+        if (i % 2) fx.emit(at, v3(m.vel.x * 0.5, 0, m.vel.z * 0.5), { kind: 'glow', colour: '#ff9a2e', size: 0.5, life: 0.14, alpha: 1, grow: -0.6, spread: 0.4 });
+      }
+    }
+  }
+
+  /** The button of the special move, the bracket around whoever a missile would hit, and the warning about one. Call it after the camera has moved. */
+  trick(dt: number, { race, actors, mine }: Playing, behind: boolean): void {
+    const { camera } = this;
+    const { moves, racers } = race;
+    const me = racers[mine];
+    const ready = moves.ready(me);
+    document.body.style.setProperty('--charge', me.charge.toFixed(2));
+    document.body.classList.toggle('primed', ready);
+    if ((this.preyIn -= dt) <= 0) {
+      this.preyIn = 0.1;
+      this.prey = ready && moveOf(me) === 'missile' && !behind ? moves.target(me)?.id ?? null : null;
+    }
+    const aim = $('#aim');
+    let seen = this.prey !== null && ready;
+    if (seen) {
+      this.spot.copy(actors.list[this.prey!].model.root.position);
+      const far = this.spot.distanceTo(camera.position);
+      camera.updateMatrixWorld();
+      this.spot.y += 0.4;
+      this.spot.project(camera);
+      seen = this.spot.z < 1;
+      // As large as the vehicle looks, within reason.
+      const size = clamp((innerHeight * 2.1) / far, 40, 170) / 60;
+      if (seen) aim.style.transform = `translate(${((this.spot.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((0.5 - this.spot.y * 0.5) * innerHeight).toFixed(1)}px) scale(${size.toFixed(2)})`;
+    }
+    aim.classList.toggle('on', seen);
+    let chaser = Infinity;
+    for (const m of moves.missiles) if (m.at === mine) chaser = Math.min(chaser, camera.position.distanceTo(m.pos as THREE.Vector3));
+    document.body.classList.toggle('hunted', chaser < Infinity);
+    if (chaser === Infinity) this.warnIn = 0;
+    else if ((this.warnIn -= dt) <= 0) {
+      // The nearer it is, the faster it beeps.
+      this.warnIn = clamp(chaser / 130, 0.09, 0.4);
+      this.sound.beep(0.4);
+    }
+  }
+
+  /** Says what the boost was for. */
+  private wow(way: Way, { race, mine }: Playing): void {
+    this.shout(way === 'move' ? HIT[moveOf(race.racers[mine])] : PRAISE[way]);
+  }
+
+  /** Puts a word on the screen for a moment. A warning is red and stays for longer, and no praise takes its place. */
+  private shout(words: string, warning = false): void {
+    const e = $('#wow');
+    if (!warning && performance.now() < this.warnedTill) return;
+    if (warning) this.warnedTill = performance.now() + 1800;
+    e.textContent = words;
+    e.classList.toggle('warning', warning);
+    e.getAnimations().forEach((a) => a.cancel());
+    e.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.12, offset: 0.12 }, { opacity: 1, scale: 1, offset: 0.7 }, { opacity: 0, scale: 1 }], { duration: warning ? 2200 : 1000, easing: 'ease-out' });
+  }
+
+  /** Dust, mud and spray from the back wheels of anybody near the camera. */
+  trail(dt: number, on: Playing): void {
+    const { camera, phone, lean } = this;
+    const { race, mine } = on;
+    const { fx, shade, track } = on.stage;
+    this.smoke(dt, on);
+    for (const r of race.racers) {
+      const v = r.vehicle;
+      const pos = v.pos;
+      const speed = Math.abs(v.speed);
+      if (v.boosting && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
+        // Blue flames from the back.
+        const lv = v.body.linvel();
+        const out = v3(lv.x * PACE - v.fwd.x * 9, lv.y * PACE, lv.z * PACE - v.fwd.z * 9);
+        const n = Math.ceil(dt * 150);
+        for (let i = 0; i < n; i++) {
+          const side = v.kind === 'bike' ? 0 : (i % 2 ? 0.5 : -0.5) * v.spec.half.x;
+          const tail = add(pos, rotate(v.rot, v3(side, v.spec.boxY - 0.15, -v.spec.half.z - 0.2 - Math.random() * 0.9)));
+          fx.emit(tail, out, { kind: 'glow', colour: i % 2 ? '#2a7dff' : '#59d4ff', size: 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
+          fx.emit(tail, out, { kind: 'glow', colour: '#f2fdff', size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
+        }
+      }
+      if (v.jet && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
+        // Two flames point down from the jets.
+        const lv = v.body.linvel();
+        const down = v3(lv.x * PACE, lv.y * PACE - 9, lv.z * PACE);
+        for (let i = Math.ceil(dt * (lean ? 110 : 220)); i > 0; i--) {
+          const from = add(pos, rotate(v.rot, v3(i % 2 ? JETS.x : -JETS.x, JETS.y - Math.random() * 0.3, JETS.z)));
+          fx.emit(from, down, { kind: 'glow', colour: i % 4 < 2 ? '#ff7a1c' : '#ffc04a', size: 0.5, life: 0.2, alpha: 1, spread: 0.5, grow: -0.6 });
+          fx.emit(from, down, { kind: 'glow', colour: '#fff6d8', size: 0.26, life: 0.12, alpha: 1, spread: 0.2, grow: -0.5 });
+        }
+      }
+      if (v.scorched && Math.random() < dt * (lean ? 30 : 70) && camera.position.distanceToSquared(pos as THREE.Vector3) < 80 ** 2) {
+        // The tyres burn.
+        const { local } = v.wheels[Math.floor(Math.random() * 4)];
+        const at = add(pos, rotate(v.rot, v3(local.x, local.y, local.z)));
+        const lv = v.body.linvel();
+        fx.emit(at, v3(lv.x * 0.7, 1.8, lv.z * 0.7), { kind: 'glow', colour: Math.random() < 0.6 ? '#ff7a1c' : '#ffc04a', size: 0.6, life: 0.3, alpha: 1, spread: 0.6, grow: -0.6 });
+        if (Math.random() < 0.3) fx.emit(at, v3(lv.x * 0.3, 1.6, lv.z * 0.3), { colour: '#2b2726', size: 0.7, life: 0.9, alpha: 0.4, grow: 2 });
+      }
+      const life = race.flags?.lives[r.id];
+      if (life && !life.out && life.health <= RULES.smoke && Math.random() < dt * (phone ? 8 : 16) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
+        // It will not take much more.
+        fx.emit(add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.4, v.spec.half.z * 0.5))), v3(0, 2.2, 0), { colour: '#2b2726', size: 0.8, life: 1.3, alpha: 0.5, grow: 2 });
+      }
+      if (race.infected?.sick(r) && !race.infected.out(r) && Math.random() < dt * (phone ? 5 : 12) && camera.position.distanceToSquared(pos as THREE.Vector3) < 110 ** 2) {
+        fx.emit(add(pos, rotate(v.rot, v3(0, v.spec.boxY, -v.spec.half.z))), v3(-v.fwd.x * 2, 1.6, -v.fwd.z * 2), TOXIC);
+      }
+      if (v.lost === ALL && r.ragdoll && Math.random() < dt * (phone ? 14 : 26) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
+        // A wreck smokes, and a flame licks out of it now and then.
+        const from = add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.3, v.spec.half.z * 0.6)));
+        fx.emit(from, v3(0, 2.6, 0), { colour: Math.random() < 0.6 ? '#2b2726' : '#57504c', size: 1.1, life: 1.8, alpha: 0.6, grow: 2.4 });
+        if (Math.random() < 0.4) fx.emit(from, v3(0, 2, 0), { kind: 'glow', colour: '#ff8a1c', size: 0.4, life: 0.35, alpha: 1, grow: -0.6 });
+      }
+      if (v.crewed && v.lost && speed > 3 && Math.random() < dt * 110 && camera.position.distanceToSquared(pos as THREE.Vector3) < (phone ? 45 : 80) ** 2) {
+        // The bare axle strikes sparks from the road.
+        const stump = v.wheels.find((w, i) => w.ground && v.lost & (1 << i));
+        if (stump) {
+          const at = add(pos, rotate(v.rot, v3(stump.local.x, stump.local.y - 0.25, stump.local.z)));
+          fx.emit(at, v3(-v.fwd.x * speed * 0.2, 2 + speed * 0.06, -v.fwd.z * speed * 0.2), { kind: 'glow', colour: Math.random() < 0.5 ? '#ffcf5a' : '#ff9a2e', size: 0.2, life: 0.5, alpha: 1, gravity: 12, spread: 2, grow: 0 });
+        }
+      }
+      if (speed < 5 || !v.grounded || camera.position.distanceToSquared(pos as THREE.Vector3) > (phone ? 60 : 130) ** 2) continue;
+      const which = 2 + Math.floor(Math.random() * 2);
+      const wheel = v.wheels[which];
+      if (!wheel.ground || v.lost & (1 << which)) continue;
+      const p = add(pos, rotate(v.rot, v3(wheel.local.x, wheel.local.y - v.spec.wheelR * 0.8, wheel.local.z - 0.2)));
+      const back = v3(-v.fwd.x * speed * 0.16, 0.9 + speed * 0.03, -v.fwd.z * speed * 0.16);
+      const rate = (r.id === mine ? 60 : 34) * (0.35 + speed / 32 + v.sliding);
+      if (Math.random() > rate * dt) continue;
+      const sun = shade.sun(p.x, p.y + 0.8, p.z);
+      if (v.inWater) {
+        p.y = WATER_Y + 0.1;
+        // Water is thrown out to both sides, with mist behind and a trail of foam left on the surface.
+        for (const s of [-1, 1]) {
+          const wide = speed * (0.12 + Math.random() * 0.22) * s;
+          const from = add(p, v3(v.fwd.z * s * 0.4, 0, -v.fwd.x * s * 0.4));
+          const out = v3(v.fwd.x * speed * 0.25 + v.fwd.z * wide, 1.8 + speed * 0.16 * Math.random(), v.fwd.z * speed * 0.25 - v.fwd.x * wide);
+          fx.emit(from, out, { kind: 'drop', colour: '#eefbff', size: 0.13, life: 0.8, alpha: 0.95, gravity: 12, grow: 0, sun });
+          fx.emit(from, out, { kind: 'drop', colour: '#8fdcf0', size: 0.09, life: 0.8, alpha: 0.9, gravity: 12, spread: 1.6, grow: 0, sun });
+          fx.emit(from, out, { colour: '#f0fbff', size: 0.8, life: 0.7, alpha: 0.75, gravity: 7, grow: 1.6, sun });
+        }
+        if (Math.random() < 0.4) fx.emit(v3(p.x, WATER_Y + 0.03, p.z), v3(0, 0, 0), { kind: 'foam', colour: '#f2fcff', size: 1.5, life: 2.4, alpha: 0.85, grow: 1.2, sun });
+      } else if (v.mud > 0.4) {
+        const up = v3(back.x, 3.4 + speed * 0.08, back.z);
+        for (let i = 0; i < 2; i++) fx.emit(p, up, { kind: 'drop', colour: i ? '#5d3419' : '#7a4825', size: 0.15, life: 0.8, alpha: 1, gravity: 13, spread: 1.5, grow: 0, sun });
+        fx.emit(p, back, { colour: '#8a5a36', size: 0.8, life: 0.7, alpha: 0.4, sun });
+      } else if (track.grounds.length) {
+        const { dust, colour } = track.groundOn(pos.x, pos.y, pos.z) ?? { colour: '#8a7a70' };
+        fx.emit(p, back, { colour: dust ?? colour, size: 0.9 + v.sliding * 0.6, life: 1.2, alpha: 0.36, grow: 2.6, sun });
+      } else if (track.map.net && track.map.arena?.look !== 'sand') {
+        // Snow flies up in a white cloud with lumps in it, and slush in brown drops.
+        const soft = 1 - Math.min(1, v.mud * 2.4);
+        const icy = track.surfaceAt(pos.x, pos.y, pos.z) === 'ice';
+        fx.emit(p, back, { colour: soft > 0.5 ? '#dfe9f6' : '#b9a898', size: icy ? 0.6 : 0.8 + v.sliding * 0.5, life: icy ? 0.6 : 0.9, alpha: icy ? 0.2 : 0.32, grow: 2.2, sun });
+        if (Math.random() < 0.6) fx.emit(p, v3(back.x, 2.4 + speed * 0.08, back.z), { kind: 'drop', colour: soft > 0.5 ? '#ffffff' : '#8d7763', size: 0.13, life: 0.8, alpha: 1, gravity: 12, spread: 1.5, grow: 0, sun });
+      } else {
+        const green = track.maskAt(pos.x, pos.z, 0) < 0.3 && track.maskAt(pos.x, pos.z, 2) > 0.5;
+        fx.emit(p, back, { colour: green ? '#c9bd84' : '#efb986', size: 1.1 + v.sliding * 0.6, life: 1.7, alpha: 0.42, grow: 3.2, sun });
+        // Loose dirt that the tyres kick up.
+        if (Math.random() < 0.35) fx.emit(p, v3(back.x, 2.2 + speed * 0.07, back.z), { kind: 'drop', colour: green ? '#6d5a2c' : '#a85f33', size: 0.1, life: 0.8, alpha: 1, gravity: 12, spread: 1.3, grow: 0, sun });
+      }
+    }
+  }
+}

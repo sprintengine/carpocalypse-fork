@@ -1,91 +1,103 @@
 import '@fontsource/barlow-condensed/latin-600-italic.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
-import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { Sound } from './audio';
+import { Chase } from './chase';
 import { earned, Garage } from './garage';
+import type { ArenaHud } from './arenahud';
+import { Effects } from './effects';
 import { FlagHud } from './flaghud';
+import { portraitOf } from './faces';
+import { Hud, set } from './hud';
+import { InfectedHud } from './infectedhud';
 import { Input } from './input';
-import { Menu } from './menu';
+import { Menu, type Lobby } from './menu';
+import { Minimap } from './minimap';
 import { RACES } from './music';
 import { Link } from './net/link';
-import { BUILD, isKind, LOBBY } from './net/wire';
+import { BUILD, isKind } from './net/wire';
 import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
 import { CalamityModel } from './render/calamity';
-import { Director, SOLID } from './render/director';
+import { Director } from './render/director';
 import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
 import { detail, lacquer } from './render/kit';
-import { autoFor, chosen, Judge, keepPixels, keptPixels, LEVELS, levelFor, LOOKS, ratioFor, SOFTEST, suggest } from './render/level';
+import { autoFor, Budget, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
 import { Probes } from './render/probes';
-import { HAZE, SUN_DIR } from './render/rock';
+import { HAZE } from './render/rock';
 import { buildStage, type Stage } from './render/stage';
+import { Sun } from './render/sun';
 import { quality } from './render/surface';
+import { warm } from './render/warm';
+import type { Playing } from './playing';
 import { Podium } from './podium';
+import { Rate } from './rate';
 import { Nameplate } from './nameplate';
 import { Settings } from './settings';
-import { gearOf, type Gear } from './sim/gear';
-import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
-import { isMap, mapAfter, MAPS, type MapId } from './sim/maps';
-import type { Award, Feat, Way } from './sim/style';
-import { WATER_Y, type Route } from './sim/track';
+import { characterOf, isBite, type Bite } from './sim/cast';
+import { moveOf } from './sim/moves';
+import { gearOf, type Gear, type Outfit } from './sim/gear';
+import { keepAnyway } from './storage';
+import { DT, initPhysics, Race } from './sim/race';
+import { isMap, mapAfter, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
+import type { Award } from './sim/style';
 import { TEAMS } from './sim/arena';
-import { ALL } from './sim/damage';
-import { RULES, teamOf } from './sim/flags';
-import { clamp } from './sim/noise';
-import { add, rotate, v3, type V3 } from './sim/vec';
+import { teamOf } from './sim/flags';
+import { add, v3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
 
-const NAMES = [
-  'You', 'Dusty', 'Marge', 'Skids', 'Big Al', 'Pickles', 'Roxy', 'Wobble', 'Tank', 'Biscuit', 'Turbo Tina', 'Mudge', 'Clutch', 'Nacho', 'Sprocket',
-  'Granny', 'Bonk', 'Rusty', 'Pepper', 'Spud',
-];
+// Some browsers refuse to keep anything, and the game has to run there as well.
+keepAnyway();
 const plate = new Nameplate();
 /** The names that the people on this grid gave themselves. */
 let called: string[] = [];
+/** The pictures of the people on this grid. */
+let faces: string[] = [];
+/** Who has taken over a bot in this race. */
+let late: number[] = [];
 /** What the people on this grid wear. The bots have their own. */
 let worn: Gear[] = [];
-const wears = (id: number): Gear => worn[id] ?? gearOf(id);
-const spare = (id: number): string => (id === 0 ? 'Ziggy' : NAMES[id]);
+const wears = (id: number): Outfit => worn[id] ?? gearOf(id);
+const spare = (id: number): string => characterOf(id).name;
 /** Bots share the other names with people who have not given one. Only you are called You then. */
 const nameOf = (id: number): string =>
   (id === mine ? plate.name || 'You' : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || spare(id);
+const faceOf = (id: number): string => (id === mine ? plate.face : (current === 'menu' ? menu.lobby?.faces : faces)?.[id] ?? '');
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const input = new Input($('#pad'));
 const phone = input.touch;
 if (phone) document.body.classList.add('touch');
 /** How good the picture is on this device. */
 const level = levelFor();
-const gfx = LOOKS[level];
+const gfx = lookFor(level);
+const lean = !gfx.land;
+const filmed = needsFilm(gfx);
 
-const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#view'), antialias: !gfx.rich && level !== 'low', powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#view'), antialias: !filmed && gfx.smooth > 0, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.08;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(HAZE, 160, 1250);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 2600);
-const sun = new THREE.DirectionalLight('#ffd9a0', 4.3);
-sun.castShadow = true;
-sun.shadow.mapSize.setScalar(gfx.shadow);
-const { span } = gfx;
-Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 10, far: 330 });
-sun.shadow.bias = -0.0006;
-sun.shadow.normalBias = 0.06;
+const sun = new Sun(renderer, scene, gfx);
 const ambient = new THREE.HemisphereLight();
-scene.add(sun, sun.target, ambient);
+scene.add(ambient);
 
-if (gfx.rich) lacquer();
+if (gfx.paint) lacquer();
 /** What a camera adds to the picture, such as glow. It costs too much for a phone, so phones do not even load it. */
-const film = gfx.rich ? await import('./render/film').then(({ Film }) => new Film(renderer, gfx.grand)) : null;
-const maxRatio = Math.min(devicePixelRatio, gfx.ratio);
-let ratio = ratioFor(keptPixels(level) ?? gfx.pixels, innerWidth, innerHeight, maxRatio);
-/** The sharpest picture that this machine has not failed to keep up with. */
-let best = maxRatio;
+const film = filmed ? await import('./render/film').then(({ Film }) => new Film(renderer, gfx, sun)) : null;
+/** How many pixels this machine can draw in time, as far as anybody knows. Somebody who asked for a number of pixels gets those. */
+const budgetNow = (): Budget => new Budget(gfx.scale ? Infinity : keptPixels(level) ?? SHARP[level].pixels);
+let budget = budgetNow();
+/** How soft it may get. Somebody who asked for few pixels gets even fewer when the machine is slow. */
+const softest = (): number => (gfx.scale ? Math.min(SOFTEST, mostFor(level, gfx, devicePixelRatio) * 0.6) : SOFTEST);
+const fitting = (): number => ratioFor(budget.pixels, innerWidth, innerHeight, mostFor(level, gfx, devicePixelRatio), softest());
+let ratio = fitting();
+/** The sharpest picture that this machine has not failed to keep up with in this window. */
+let best = mostFor(level, gfx, devicePixelRatio);
 let raised = false;
 /** Whether this machine is fast enough for the mirror image in a river. It gets a second chance, and no more. */
 let mirrors = true;
@@ -101,7 +113,20 @@ function resize(): void {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize);
+const pixels = (): number => innerWidth * innerHeight * ratio ** 2;
+/** The size of the window that `best` is about, and how sharp the screen allowed it to be. */
+let area = innerWidth * innerHeight;
+let allowed = best;
+/** Another size of the window needs another sharpness, or a window that grows would draw far more pixels than the machine can. */
+function refit(): void {
+  const most = mostFor(level, gfx, devicePixelRatio);
+  const now = innerWidth * innerHeight;
+  // A phone that is turned round or hides its address bar still has about the same window.
+  if (most !== allowed || Math.abs(now / area - 1) > 0.25) [best, allowed, area, raised] = [most, most, now, false];
+  ratio = Math.min(best, fitting());
+  resize();
+}
+addEventListener('resize', refit);
 resize();
 
 const sound = new Sound();
@@ -117,13 +142,12 @@ $('#mute').addEventListener('click', () => {
 // Phones stop the sound during a call, so later ones bring it back.
 for (const type of ['click', 'keydown', 'pointerup']) addEventListener(type, () => sound.start());
 
-Object.assign(quality, { size: gfx.size, sharp: gfx.sharp, fine: gfx.fine, film: gfx.grand });
-detail(LEVELS.indexOf(level) as 0 | 1 | 2 | 3);
+Object.assign(quality, TEXTURES[gfx.textures], { film: filmed });
+detail(gfx.cars as 0 | 1 | 2 | 3);
 
 await initPhysics();
 /** What the camera looks at, which is also where the light and the shadows are at their best. */
 const focus = new THREE.Vector3();
-const tmp = new THREE.Vector3();
 const pmrem = new THREE.PMREMGenerator(renderer);
 const keptMap = localStorage.getItem('map');
 /** What shiny things on this map mirror. */
@@ -134,7 +158,10 @@ let skylight: THREE.WebGLRenderTarget | THREE.WebGLCubeRenderTarget | null = nul
 let mirror: Mirror | null = null;
 /** The map that is on the screen. */
 let stage = setStage(isMap(keptMap) ? keptMap : 'canyon');
+/** What people play on it. Some maps are for more than one thing. */
+let playing: Mode = modeOn(stage.id, localStorage.getItem('mode'));
 const blank = new THREE.WebGLCubeRenderTarget(1, { type: THREE.HalfFloatType });
+scene.add(warm);
 // Most graphics cards can get many shaders ready at once, but only when they are all asked for in advance.
 if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([null, blank].map((target) => {
   if (!target && film) return;
@@ -143,21 +170,28 @@ if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([n
   renderer.setRenderTarget(null);
   return ready;
 }));
+// The others make theirs when something is first drawn, which would hold up a race.
+else prepare(warm);
 blank.dispose();
 reflect(stage);
+/** Asks for the shaders of something that is not on the screen yet. */
+function prepare(what: THREE.Object3D): void {
+  if (film) renderer.setRenderTarget(blank);
+  renderer.compile(what, camera, scene);
+  renderer.setRenderTarget(null);
+  blank.dispose();
+}
 function setStage(id: MapId): Stage {
-  const s = buildStage(id, gfx.lean, gfx.grand);
+  const s = buildStage(id, lean, gfx.land === 2);
   // While the pictures for the mirror images are taken, the land itself is lit by the sky alone.
   const env = new THREE.Scene();
   env.add(s.sky);
-  skylight?.dispose();
-  skylight = pmrem.fromScene(env, 0.02, 1, 3000);
-  scene.environment = skylight.texture;
+  lightUp(env);
   const { air } = s;
   scene.environmentIntensity = air.shine;
   Object.assign(scene.fog as THREE.Fog, { color: new THREE.Color(air.haze), near: air.fog[0], far: air.fog[1] });
-  sun.color.set(air.sun[0]);
-  sun.intensity = air.sun[1];
+  sun.light.color.set(air.sun[0]);
+  sun.light.intensity = air.sun[1];
   ambient.color.set(air.above);
   ambient.groundColor.set(air.below);
   ambient.intensity = air.ambient;
@@ -165,9 +199,32 @@ function setStage(id: MapId): Stage {
   scene.add(s.group);
   return s;
 }
+/** Takes the picture of the sky that lights the land. */
+function lightUp(sky: THREE.Scene): void {
+  skylight?.dispose();
+  skylight = pmrem.fromScene(sky, 0.02, 1, 3000);
+  scene.environment = skylight.texture;
+}
+// A phone may take the graphics card away from a page in the background. Everything that was drawn only once is gone then.
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  const env = new THREE.Scene();
+  env.add(stage.sky);
+  // The sky follows the camera, but its picture is taken from the middle of the world.
+  stage.sky.position.set(0, 0, 0);
+  lightUp(env);
+  stage.group.add(stage.sky);
+  probes.dispose();
+  mirror?.dispose();
+  reflect(stage);
+  prepare(warm);
+  chores = true;
+  // A picture that stands still has to be drawn again, and so do the roads on the small map.
+  drawn = false;
+  minimap.forget();
+});
 /** Gets ready what shiny things on a new map mirror. */
 function reflect(s: Stage): void {
-  probes = new Probes(renderer, scene, s.track, gfx.probes, gfx.steps, (at, take) => {
+  probes = new Probes(renderer, scene, s.track, PROBES[gfx.shine].count, PROBES[gfx.shine].steps, (at, take) => {
     // Only the land and the light belong in the picture.
     const away = [...s.small, ...scene.children.filter((o) => o !== s.group && !(o as THREE.Light).isLight)].filter((o) => o.visible);
     const [eye, env] = [focus.clone(), scene.environment];
@@ -177,14 +234,14 @@ function reflect(s: Stage): void {
     ambient.intensity = s.air.ambient;
     scene.environmentIntensity = s.air.shine;
     focus.copy(at);
-    light();
+    sun.at(focus, true);
     take();
     focus.copy(eye);
     scene.environment = env;
     for (const o of away) o.visible = true;
   });
   scene.environment = probes.texture;
-  mirror = gfx.rich && s.water ? new Mirror(s.track, [...s.small, s.water.mesh]) : null;
+  mirror = gfx.river && s.water ? new Mirror(s.track, [...s.small, s.water.mesh]) : null;
   if (mirror) {
     mirror.on = mirrors;
     s.water!.reflect(mirror);
@@ -204,9 +261,13 @@ let discs: Discs | null = null;
 /** Only in capture the flag. */
 let banners: FlagModels | null = null;
 let teams: FlagHud | null = null;
+/** Only in infected. */
+let plague: InfectedHud | null = null;
+/** Whichever of the two is on. */
+let board: ArenaHud | null = null;
 let resultsAt = 0;
-/** The map of the latest race. */
-let raced: MapId = stage.id;
+/** The map of the latest race, and what people played there. */
+let raced = { map: stage.id, mode: playing };
 /** How many seconds are left until the next race alone starts by itself. With friends the server counts. */
 let rest = 0;
 const REST = 30;
@@ -238,6 +299,7 @@ const garage = new Garage();
 const menu = new Menu(stage.track, camera, renderer.domElement, isKind(kept) ? kept : 'jeep', garage);
 garage.onWear = (gear) => link?.wear(gear);
 menu.nameOf = nameOf;
+menu.faceOf = faceOf;
 scene.add(menu.group);
 menu.onKind = (kind) => {
   localStorage.setItem('kind', kind);
@@ -247,31 +309,47 @@ plate.onName = (name) => {
   link?.call(name);
   menu.rename();
 };
-menu.onMap = (id) => {
+plate.onFace = (face) => {
+  link?.show(face);
+  menu.rename();
+};
+menu.onMap = (id, wish) => {
+  const what = modeOn(id, wish);
   localStorage.setItem('map', id);
+  localStorage.setItem('mode', what);
   // Building a map keeps the page busy for a while, so first show that something is happening.
-  menu.mark(id);
+  menu.mark(id, what);
   document.body.classList.toggle('busy', id !== stage.id);
-  if (link) return link.pickMap(id);
+  if (link) return link.pickMap(id, what);
   requestAnimationFrame(() => setTimeout(() => {
     // They may have picked another one already.
-    if (link || menu.marked !== id) return;
-    if (current === 'menu') useMap(id);
+    if (link || menu.marked !== id || menu.mode !== what) return;
+    if (current === 'menu') useMap(id, what);
     settled();
   }));
 };
 /** The map that people see is the one that is lit up again. */
 function settled(): void {
-  menu.mark(stage.id);
+  menu.mark(stage.id, playing);
   document.body.classList.remove('busy');
 }
-menu.setMap(stage.id, stage.track);
+/** How hard the bots play in a race alone, and in a room that this page opens. */
+let bite: Bite = isBite(localStorage.getItem('bots')) ? (localStorage.getItem('bots') as Bite) : 'carnage';
+menu.tame(bite);
+menu.onBots = (to) => {
+  localStorage.setItem('bots', (bite = to));
+  if (link) link.pickBots(to);
+  else menu.tame(to);
+};
+menu.setMap(stage.id, playing, stage.track);
 menu.settle((at) => stage.arrive(at));
-/** Changes the map. Whatever race is on the old one ends. */
-function useMap(id: MapId): void {
-  if (stage.id === id) return;
+/** Changes the map, and what people play there. Whatever race is on ends. */
+function useMap(id: MapId, what: Mode): void {
+  what = modeOn(id, what);
+  if (stage.id === id && playing === what) return;
   clear();
-  rebuild(id);
+  playing = what;
+  if (stage.id !== id) rebuild(id);
 }
 /** Puts another map in the place of the one on the screen. The old one goes first, because two are a lot for a phone. */
 function rebuild(id: MapId): void {
@@ -281,8 +359,10 @@ function rebuild(id: MapId): void {
   mirror?.dispose();
   stage = setStage(id);
   reflect(stage);
+  // Without this, what stands behind the next bend holds up the first race there.
+  if (renderer.extensions.has('KHR_parallel_shader_compile')) prepare(stage.group);
   chores = true;
-  menu.setMap(id, stage.track);
+  menu.setMap(id, playing, stage.track);
   menu.settle((at) => stage.arrive(at));
 }
 menu.onTick = (left) => {
@@ -309,38 +389,41 @@ function home(): void {
   link?.leave();
   link = null;
   settled();
+  menu.tame(bite);
   mine = 0;
   say('');
   menu.setLobby(null);
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(history.state, '', location.pathname);
   if (settings?.late) location.reload();
-  if (!director) {
-    clear();
-    // A phone gets fewer vehicles, which saves its battery.
-    race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20);
-    // It has been going for a while already.
-    race.time = -0.1;
-    while (race.time < 4) race.step();
-    race.events = [];
-    actors = new Actors(race, gfx.lean);
-    scene.add(actors.group);
-    beware(false);
-    director = new Director(race, actors);
-  }
+  if (!director) extras();
   menu.show('home');
   mode('menu');
+}
+/** Starts a new race between bots behind the landing page. */
+function extras(): void {
+  clear();
+  // A phone gets fewer vehicles, which saves its battery.
+  race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20, undefined, playing);
+  // It has been going for a while already.
+  race.time = -0.1;
+  while (race.time < 4) race.step();
+  race.events = [];
+  actors = new Actors(race, lean);
+  scene.add(actors.group);
+  beware(false);
+  director = new Director(race, actors);
 }
 /** Gets the calamity of this race ready. */
 function beware(heard: boolean): void {
   if (!race!.calamity) return;
-  calamity = new CalamityModel(race!, stage, gfx.lean, heard ? sound : null);
+  calamity = new CalamityModel(race!, stage, lean, heard ? sound : null);
   scene.add(calamity.group);
 }
 /** Takes the race off the track. */
 function clear(): void {
   sound.drive(null);
   sound.lava(0);
-  fallen.clear();
+  effects.clear();
   if (calamity) {
     scene.remove(calamity.group);
     calamity.dispose();
@@ -359,8 +442,8 @@ function clear(): void {
     scene.remove(banners.group);
     banners.dispose();
   }
-  teams?.dispose();
-  banners = teams = null;
+  board?.dispose();
+  banners = teams = plague = board = null;
   if (podium) {
     scene.remove(podium.group);
     podium.dispose();
@@ -375,21 +458,39 @@ function clear(): void {
  * A page that was open while the game got a new version may not know the map that the others play on. It loads itself
  * again and goes back to the same room. It does that only once for each version, so that it can never go round in circles.
  */
-function outdated(code: string, build: string): boolean {
-  if (!build || build === BUILD || current === 'race' || sessionStorage.getItem('build') === build) return false;
+function outdated(code: string, build: string, anyway = false): boolean {
+  if (!build || build === BUILD || (current === 'race' && !anyway) || history.state === build || sessionStorage.getItem('build') === build) return false;
+  // A browser that keeps nothing still knows this one after it has loaded the page again.
   sessionStorage.setItem('build', build);
   say('Getting the new version…');
-  history.replaceState(null, '', `?game=${code}`);
+  history.replaceState(build, '', `?game=${code}`);
   location.reload();
   return true;
 }
+/** How much boost was left in this race before the page loaded itself again. The server does not know. */
+function keptFuel(seed: number): number | undefined {
+  const [of, left] = JSON.parse(sessionStorage.getItem('fuel') ?? '[]') as number[];
+  sessionStorage.removeItem('fuel');
+  return of === seed ? left : undefined;
+}
+addEventListener('pagehide', () => {
+  if (link?.following && race) sessionStorage.setItem('fuel', JSON.stringify([raceSeed, race.racers[mine].fuel]));
+});
 const MISSED = 'They are racing. You are in the next one';
-/** Everybody who plays together meets in the same lobby. */
-function meet(): void {
+/** What there is to say about the room that somebody is in, when nothing else has happened. */
+function about(l: Lobby): string {
+  if (l.busy) return 'The server is busy. The race starts as soon as another one ends';
+  if (l.racing) return l.late ? 'They are racing. Jump in, or wait for the next one' : MISSED;
+  if (l.match === null) return l.kinds.length > 1 ? '' : 'Send friends this code, or find a match';
+  const others = l.mates.filter((m) => !m).length;
+  return others ? '' : 'Bots fill the empty places';
+}
+/** Goes online: into the party with this code, or into a new one. */
+function meet(code?: string): void {
   // The server may have to wake up first.
   say('Getting your game…');
   link?.leave();
-  link = new Link(menu.kind, stage.id, undefined, plate.name, garage.kept.worn);
+  link = new Link(menu.kind, stage.id, undefined, plate.name, garage.kept.worn, bite, plate.face, playing);
   lost = false;
   link.onLost = () => {
     lost = true;
@@ -398,42 +499,67 @@ function meet(): void {
   link.onRoom = (l) => {
     if (outdated(l.code, l.build)) return;
     lost = false;
-    say(l.racing && current === 'menu' ? MISSED : '');
-    history.replaceState(null, '', `?game=${l.code}`);
+    say(current === 'menu' ? about(l) : '');
+    history.replaceState(history.state, '', `?game=${l.code}`);
     // After a race the time runs by itself, and people stay where they are.
     const picking = l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
     // The next race may be on another map than the one that is on.
-    if (current === 'menu' && !l.racing) useMap(l.map);
+    if (current === 'menu' && !l.racing) useMap(l.map, l.mode);
     settled();
+    menu.tame(l.bots);
     // In a race this number belongs to the grid, which does not change when somebody leaves.
     if (current === 'menu') mine = l.you;
-    const fresh = !menu.lobby;
+    // The party has gone to another room, or the page has only just come.
+    const fresh = !menu.lobby || menu.lobby.match !== l.match;
     menu.setLobby(l);
-    if (fresh) menu.show('room');
+    if (fresh && current === 'menu') menu.show('room');
     if (!picking || current !== 'menu') return;
     // Somebody has pressed Start, so everybody picks a vehicle now.
     menu.show('garage');
   };
-  link.onStart = (seed, kinds, you, map, names, gears) => {
+  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what) => {
+    const other = !race || director || raceSeed !== seed;
+    // Somebody may have got to the finish so late that they have not seen the results yet.
+    if (other && race && current === 'race' && race.racers[mine].finishedAt !== null) pay();
+    // While they drove on alone the server may have got a new version, and this page could not follow its races.
+    if (menu.lobby && outdated(menu.lobby.code, menu.lobby.build, true)) return;
     // After a lost connection the same race is still on the screen.
-    if (!race || director || raceSeed !== seed) {
-      // Somebody may have got to the finish so late that they have not seen the results yet.
-      if (race && current === 'race' && race.racers[mine].finishedAt !== null) pay();
-      useMap(map);
-      startRace(kinds[you], { seed, kinds, you, gears, names });
-      called = names;
+    if (other) {
+      useMap(map, what);
+      late = others;
+      startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures });
+      race!.racers[you].fuel = keptFuel(seed) ?? fuel;
+    } else {
+      // Somebody may have jumped in meanwhile.
+      [called, late, faces] = [names, others, pictures];
+      mark();
     }
     link!.follow(race!, you);
   };
+  link.onFences = (broken) => {
+    // Behind the podium the next map may be up already.
+    if (race?.track !== stage.track) return;
+    for (const i of broken) stage.scenery.hide(i);
+  };
+  link.onLate = (id, name, face) => {
+    if (!race || director) return;
+    called[id] = name;
+    faces[id] = face;
+    if (!late.includes(id) && id >= race.people) late.push(id);
+    mark();
+  };
+  link.onOpen = (list, online) => menu.setOpen(list, online);
+  link.onSorry = (why) => say(why === 'gone' ? 'That match has ended' : why === 'full' ? 'That match is full' : 'Somebody in your party is still racing');
   link.onAwards = (awards) => (given = awards);
+  link.onRage = (id, at) => race?.racers[id] && effects.handle({ type: 'rage', id, at }, showing());
   link.onNo = (why) => {
     link = null;
     menu.setLobby(null);
-    history.replaceState(null, '', location.pathname);
+    history.replaceState(history.state, '', location.pathname);
     if (current !== 'race') home();
-    say(why === 'gone' ? 'That game has ended' : why === 'full' ? 'That game is full' : why === 'moved' ? 'The game is open in another tab' : 'The game server is not answering');
+    say(why === 'gone' ? 'That party has ended' : why === 'full' ? 'That party is full' : why === 'moved' ? 'The game is open in another tab' : 'The game server is not answering');
   };
-  link.open(LOBBY);
+  link.open(code);
 }
 
 // Phones cut the connection of a page that nobody sees, so it is checked as soon as somebody looks again.
@@ -444,6 +570,9 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('online', () => link?.wake());
 $('#play').addEventListener('click', () => {
   sound.start();
+  // They did not want to wait for the lobby any longer.
+  link?.leave();
+  link = null;
   say('');
   menu.show('garage');
 });
@@ -460,40 +589,63 @@ $('#back').addEventListener('click', () => {
   else if (current === 'menu' && menu.screen === 'garage' && link) menu.show('room');
   else home();
 });
+$('#quit').addEventListener('click', () => {
+  if (current !== 'race') return;
+  $('#close').click();
+  // Whoever has finished already gets the points, as if the results had come up.
+  if (race && race.racers[mine].finishedAt !== null) pay();
+  clear();
+  menu.settle((at) => stage.arrive(at));
+  // The server may have gone in the meantime.
+  if (!link) menu.tame(bite);
+  // A bot drives on for them, and the others go on racing.
+  link?.back();
+  mine = menu.lobby?.you ?? 0;
+  mode('menu');
+  menu.show(link ? 'room' : 'garage');
+});
 $('#meet').addEventListener('click', () => {
   sound.start();
   meet();
 });
 $('#start').addEventListener('click', () => {
   sound.start();
-  if (menu.lobby?.left != null) link?.ready();
+  const l = menu.lobby;
+  if (menu.turned) return;
+  if (l?.racing) link?.jump();
+  else if (l?.left != null) link?.ready();
+  else if (l?.match === null) link?.find();
   else link?.go();
 });
+$('#aside').addEventListener('click', () => {
+  sound.start();
+  if (menu.turned) return;
+  if (menu.lobby?.match !== null) link?.apart();
+  else if (menu.lobby.left !== null) link?.find();
+  else link?.go();
+});
+menu.onEnter = (match) => {
+  sound.start();
+  link?.enter(match);
+};
+plate.onCode = (code) => meet(code);
 $('#code').addEventListener('click', () => {
   // Browsers offer these only on secure pages. The address bar has the same link.
   if (phone && navigator.share) void navigator.share({ url: location.href }).catch(() => {});
   else void navigator.clipboard?.writeText(location.href).then(() => say('Link copied'));
 });
 
+const chase = new Chase(camera, focus);
+const effects = new Effects(camera, sound, chase, phone, lean);
+const minimap = new Minimap($('#map'));
+const hud = new Hud(sound, minimap, nameOf, faceOf);
+/** What the screen shows of a race. Call it only while there is one. */
+const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, board, teams, plague, demo: !!director });
+
 let acc = 0;
-let shake = 0;
-let lastCount = 9;
-let camYaw = 0;
 let finishAt = 0;
-/** The stunts of this race, and the points that it brought. */
-let stunts = 0;
+/** The points that this race brought. */
 let won = 0;
-const camPos = new THREE.Vector3();
-/** Where the camera wanted to be, and to look, in the last frame. */
-const camWas = new THREE.Vector3();
-const lookWas = new THREE.Vector3();
-const look = new THREE.Vector3();
-/** Where it looks in this frame, which is the other way while the player looks behind. */
-const gaze = new THREE.Vector3();
-/** How steeply the road goes down, on a map that goes down a mountain. The camera leans over with it. */
-let lean = 0;
-/** How much of its usual way back the camera has, when a roof or a root is in the way. */
-let near = 1;
 
 /** Phones that allow it are held sideways. The others show a message until they are turned. */
 function sideways(): void {
@@ -503,12 +655,13 @@ function sideways(): void {
 // Tapping the message turns the page on a phone that has its rotation locked.
 $('#turn').addEventListener('click', sideways);
 
-function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[] }): void {
+function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite; faces: string[] }): void {
   sound.start();
   called = friends?.names ?? [];
+  faces = friends?.faces ?? [];
   worn = friends?.gears ?? [garage.kept.worn];
-  stunts = won = 0;
-  raced = stage.id;
+  won = 0;
+  raced = { map: stage.id, mode: playing };
   plate.close();
   // Only a tap may ask for the full screen.
   if (phone && navigator.userActivation?.isActive !== false) sideways();
@@ -516,33 +669,44 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   camera.clearViewOffset();
   raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
   mine = friends?.you ?? 0;
-  race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed);
-  actors = new Actors(race, gfx.lean, wears);
+  race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing);
+  actors = new Actors(race, lean, wears);
   scene.add(actors.group);
   beware(true);
   if (race.flags) {
     banners = new FlagModels(race, actors, mine);
     scene.add(banners.group);
-    teams = new FlagHud(race, mine, nameOf);
+    board = teams = new FlagHud(race, mine, nameOf, faceOf);
+  } else if (race.infected) board = plague = new InfectedHud(race, mine, nameOf, faceOf);
+  if (!friends) late = [];
+  mark();
+  menu.group.visible = false;
+  hud.begin();
+  acc = 0;
+  finishAt = 0;
+  actors.draw(1, 0, camera.position);
+  actors.focus(mine, focus);
+  chase.begin(race.racers[mine].vehicle.fwd);
+  stage.arrive(focus);
+  effects.begin(moveOf(race.racers[mine]));
+  say('');
+  mode('race');
+}
+/** Hangs the discs over the other vehicles, once at the start and again when somebody takes over a bot. */
+function mark(): void {
+  if (!race || !actors) return;
+  const old = discs;
+  if (old) {
+    scene.remove(old.group);
+    // It goes once the new ones have been drawn. Otherwise their shader would have to be made again.
+    setTimeout(() => old.dispose(), 1000);
   }
   discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
     // The room may have other people in it by now than the grid.
-    id: r.id, name: r.id < (friends?.kinds.length ?? 0) ? friends!.names[r.id] || spare(r.id) : null,
+    id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || spare(r.id) : null, face: link && portraitOf(faces[r.id])?.src || null,
     colour: race!.flags ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: !!race!.flags && teamOf(r.id) !== teamOf(mine),
   })));
   scene.add(discs.group);
-  menu.group.visible = false;
-  lastCount = 9;
-  acc = 0;
-  finishAt = 0;
-  camYaw = Math.atan2(race.racers[mine].vehicle.fwd.x, race.racers[mine].vehicle.fwd.z) + 1.4;
-  actors.draw(1, 0, camera.position);
-  actors.focus(mine, focus);
-  camPos.copy(focus).add(new THREE.Vector3(0, 9, 0));
-  stage.arrive(focus);
-  look.copy(focus);
-  say('');
-  mode('race');
 }
 // The button appears under the thumb that was holding the pedal, so only a fresh press counts.
 let pressed = false;
@@ -565,8 +729,8 @@ onPress('#again', () => {
 });
 onPress('#other', () => {
   if (!link) {
-    return busily(raced, () => {
-      useMap(raced);
+    return busily(raced.map, () => {
+      useMap(raced.map, raced.mode);
       startRace(menu.kind);
     });
   }
@@ -582,7 +746,7 @@ onPress('#other', () => {
 /** The map of the next race. Friends can pick another one while they wait. */
 function nextMap(): MapId {
   const l = link && menu.lobby;
-  return !l ? mapAfter(raced) : l.racing ? mapAfter(l.map) : l.map;
+  return !l ? mapAfter(raced.map, raced.mode) : l.racing ? mapAfter(l.map, l.mode) : l.map;
 }
 /** Does something on the results screen that needs a map. If that has to be built, the screen first shows that it is busy. */
 function busily(id: MapId, run: () => void): void {
@@ -601,6 +765,7 @@ function moveOn(then: () => void = () => {}): void {
     if (stage.id !== id && podium) {
       scene.remove(podium.group);
       podium.dispose();
+      playing = modeOn(id, link && menu.lobby ? menu.lobby.mode : raced.mode);
       rebuild(id);
       celebrate(true);
     }
@@ -630,7 +795,7 @@ function upcoming(now: number, dt: number): void {
   again.disabled = !!link && !!menu.lobby?.ready[menu.lobby.you];
   set('#again', again.disabled ? 'Ready' : 'Start now');
   set('#other', link ? 'Change vehicle' : 'Race again');
-  $('#other').hidden = !link && id === raced;
+  $('#other').hidden = !link && id === raced.map;
   if (id !== coming) [coming, comingAt] = [id, now];
   const soon = left !== null && left < 10;
   if (!document.body.classList.contains('busy') && id !== stage.id && now - comingAt > 1000 && (soon || now - resultsAt > CHEERS)) moveOn();
@@ -640,396 +805,9 @@ input.onReset = () => {
   if (race && current === 'race' && race.time > 0) race.reset(race.racers[mine]);
 };
 
-function heard(e: RaceEvent): number {
-  if (director || e.type === 'reset' || e.type === 'fence' || e.type === 'flag') return 0;
-  const d = actors!.list[e.id].model.root.position.distanceTo(camera.position);
-  // Things sound much quieter further away.
-  return Math.max(0, 1 - d / 70) ** 2;
-}
-
-/** Riders who are still in the air. */
-const fallen = new Set<number>();
-/** Plays the thump when a flying rider comes down. */
-function landings(): void {
-  for (const id of fallen) {
-    const doll = race!.racers[id].ragdoll;
-    const at = doll?.pos;
-    if (at && (doll.age < 0.3 || at.y > (stage.track.deckAt(at.x, at.y, at.z) ?? stage.track.heightAt(at.x, at.z)) + 0.75)) continue;
-    fallen.delete(id);
-    if (at) sound.thump(Math.max(0, 1 - camera.position.distanceTo(at as THREE.Vector3) / 70));
-  }
-}
-
-let lavaHeard = 0;
-let lavaIn = 0;
-/** How near the camera is to lava, from 0 far away to 1 right above it. It looks around itself a few times a second. */
-function lavaNear(dt: number): number {
-  const { track } = stage;
-  if (track.map.arena?.look === 'ice') return 0;
-  if (!track.map.lava || (lavaIn -= dt) > 0) return track.map.lava ? lavaHeard : 0;
-  lavaIn = 0.15;
-  let least = Infinity;
-  for (let i = 0; i < 24; i++) {
-    const far = [5, 18, 40][i % 3];
-    const x = camera.position.x + Math.cos(i * 0.8) * far;
-    const z = camera.position.z + Math.sin(i * 0.8) * far;
-    const y = track.lavaAt(x, z);
-    if (y > track.heightAt(x, z)) least = Math.min(least, Math.hypot(far, camera.position.y - y));
-  }
-  return (lavaHeard = Math.max(0, 1 - least / 70));
-}
-
-/** Something blows up. */
-function bang(at: V3, near: number): void {
-  const { fx } = stage;
-  fx.burst(at, phone ? 18 : 40, 11, 9, { kind: 'glow', colour: '#ff9a2e', size: 1.3, life: 0.5, alpha: 1, gravity: 4, grow: 1 });
-  fx.burst(at, 14, 5, 6, { kind: 'glow', colour: '#fff3c4', size: 1.8, life: 0.25, alpha: 1, grow: 1.5 });
-  fx.burst(at, 16, 5, 5, { colour: '#3a3230', size: 2.4, life: 1.8, alpha: 0.65, grow: 2.2 });
-  sound.blast(near);
-  if (!director) shake = Math.max(shake, 0.8 * Math.max(0, 1 - camera.position.distanceTo(at as THREE.Vector3) / 40));
-}
-
-/** A flag was taken, dropped, sent home or brought to the other base. */
-function flagged(e: Extract<RaceEvent, { type: 'flag' }>): void {
-  if (!teams) return;
-  const { text, good } = teams.news(e);
-  teams.tell(text, good);
-  if (e.what === 'scored') {
-    sound.go();
-    for (const colour of ['#ffd21f', '#ffffff', good ? '#7be04a' : '#ff4a6a']) stage.fx.burst(e.at, 16, 6, 11, { kind: 'drop', colour, size: 0.3, life: 2.4, alpha: 1, gravity: 7, grow: 0, spread: 2 });
-  } else if (e.what === 'taken') good ? sound.boost(1) : sound.beep(0.6);
-  else sound.beep(0.3);
-}
-
-function handle(e: RaceEvent): void {
-  // What lies in the crevasses of an arena in the snow is water.
-  if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return handle({ ...e, type: 'splash' });
-  if (e.type === 'flag') return flagged(e);
-  const { fx, shade, scenery, props } = stage;
-  const me = !director && e.type !== 'fence' && e.id === mine;
-  if (e.type === 'impact') {
-    if (e.landing) sound.land(e.force, heard(e));
-    else sound.crash(e.force, heard(e));
-    if (e.force > 5) fx.burst(e.at, 6, 4, 3, { kind: 'glow', colour: '#ffcf5a', size: 0.14, life: 0.5, alpha: 1, gravity: 12, grow: 0 });
-    if (e.force > 4) fx.burst(e.at, 8, 3, 2, { colour: '#dc9a62', size: 1.1, life: 0.9, alpha: 0.5 });
-    if (me) shake = Math.max(shake, Math.min(0.7, e.force * 0.045));
-  } else if (e.type === 'splash') {
-    const n = Math.min(60, 14 + e.force * 2.2);
-    const sun = shade.sun(e.at.x, e.at.y + 1, e.at.z);
-    fx.burst(e.at, n, 2 + e.force * 0.28, 2.5 + e.force * 0.3, { kind: 'drop', colour: '#eefbff', size: 0.17, life: 1, alpha: 0.95, gravity: 12, grow: 0, sun });
-    fx.burst(e.at, n * 0.6, 1 + e.force * 0.2, 4 + e.force * 0.32, { kind: 'drop', colour: '#8fdcf0', size: 0.11, life: 1.1, alpha: 0.9, gravity: 13, grow: 0, sun });
-    fx.burst(e.at, n * 0.5, 1 + e.force * 0.22, 2 + e.force * 0.2, { colour: '#f0fbff', size: 1.3, life: 0.9, alpha: 0.8, gravity: 5, grow: 1.4, sun });
-    fx.burst(e.at, 7, 1.5 + e.force * 0.12, 0, { kind: 'foam', colour: '#f2fcff', size: 2.2, life: 2.6, alpha: 0.9, grow: 1.3, sun });
-    sound.splash(heard(e));
-  } else if (e.type === 'lava') {
-    fx.burst(e.at, Math.min(50, 16 + e.force * 1.5), 2 + e.force * 0.2, 4 + e.force * 0.22, { kind: 'glow', colour: '#ff8a1c', size: 0.35, life: 1.1, alpha: 1, gravity: 12, grow: 0 });
-    fx.burst(e.at, 14, 2, 3, { colour: '#4a3a36', size: 1.6, life: 1.8, alpha: 0.6, grow: 2 });
-    sound.burn(heard(e));
-  } else if (e.type === 'boost') {
-    if (me || heard(e) > 0.5) sound.boost(heard(e) * (me ? 1 : 0.4));
-    if (me) shake = Math.max(shake, 0.22);
-  } else if (e.type === 'style') {
-    if (me) {
-      wow(e.way);
-      // Clean landings happen on every lap, so they bring no points.
-      if (e.way !== 'landing') stunts++;
-    }
-  } else if (e.type === 'drop') {
-    sound.land(7, heard(e) * 0.5);
-    if (me) $('#bomb').classList.add('known');
-  } else if (e.type === 'blast') {
-    bang(e.at, heard(e));
-  } else if (e.type === 'broke') {
-    // The lava makes a noise of its own.
-    if (!race!.racers[e.id].burn) bang(e.at, heard(e));
-  } else if (e.type === 'back') {
-    const { fwd } = race!.racers[e.id].vehicle;
-    if (me) camYaw = Math.atan2(fwd.x, fwd.z);
-  } else if (e.type === 'vent') {
-    sound.boost(heard(e) * 0.6);
-    if (me) shake = Math.max(shake, 0.4);
-  } else if (e.type === 'thrown') {
-    sound.yell(heard(e));
-    fallen.add(e.id);
-  } else if (e.type === 'wheel') {
-    const v = race!.racers[e.id].vehicle;
-    const at = add(v.pos, rotate(v.rot, v.wheels[e.wheel].local));
-    fx.burst(at, 10, 5, 4, { kind: 'glow', colour: '#ffcf5a', size: 0.16, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
-    fx.burst(at, 5, 2, 2, { colour: '#6b625c', size: 0.9, life: 0.9, alpha: 0.5 });
-  } else if (e.type === 'fence') {
-    scenery.hide(e.prop);
-    const p = props[e.prop];
-    fx.burst(v3(p.x, p.y + 0.8, p.z), 16, 3, 4, { kind: 'drop', colour: '#a0683d', size: 0.24, life: 1.4, alpha: 1, gravity: 12, grow: 0 });
-    if (!director && camera.position.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) < 50) sound.fence(0.8);
-  }
-}
-
-const PRAISE: Record<Way, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', exit: 'Clean exit', landing: 'Clean landing' };
-/** Says what the boost was for. */
-function wow(way: Way): void {
-  const e = $('#wow');
-  e.textContent = PRAISE[way];
-  e.getAnimations().forEach((a) => a.cancel());
-  e.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.12, offset: 0.12 }, { opacity: 1, scale: 1, offset: 0.7 }, { opacity: 0, scale: 1 }], { duration: 1000, easing: 'ease-out' });
-}
-
-/** Dust, mud and spray from the back wheels of anybody near the camera. */
-function trail(dt: number): void {
-  if (!race) return;
-  const { fx, shade, track } = stage;
-  for (const r of race.racers) {
-    const v = r.vehicle;
-    const pos = v.pos;
-    const speed = Math.abs(v.speed);
-    if (v.boosting && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
-      // Blue flames from the back.
-      const lv = v.body.linvel();
-      const out = v3(lv.x * PACE - v.fwd.x * 9, lv.y * PACE, lv.z * PACE - v.fwd.z * 9);
-      const n = Math.ceil(dt * 150);
-      for (let i = 0; i < n; i++) {
-        const side = v.kind === 'bike' ? 0 : (i % 2 ? 0.5 : -0.5) * v.spec.half.x;
-        const tail = add(pos, rotate(v.rot, v3(side, v.spec.boxY - 0.15, -v.spec.half.z - 0.2 - Math.random() * 0.9)));
-        fx.emit(tail, out, { kind: 'glow', colour: i % 2 ? '#2a7dff' : '#59d4ff', size: 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
-        fx.emit(tail, out, { kind: 'glow', colour: '#f2fdff', size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
-      }
-    }
-    const life = race.flags?.lives[r.id];
-    if (life && !life.out && life.health <= RULES.smoke && Math.random() < dt * (phone ? 8 : 16) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
-      // It will not take much more.
-      fx.emit(add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.4, v.spec.half.z * 0.5))), v3(0, 2.2, 0), { colour: '#2b2726', size: 0.8, life: 1.3, alpha: 0.5, grow: 2 });
-    }
-    if (v.lost === ALL && r.ragdoll && Math.random() < dt * (phone ? 14 : 26) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
-      // A wreck smokes, and a flame licks out of it now and then.
-      const from = add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.3, v.spec.half.z * 0.6)));
-      fx.emit(from, v3(0, 2.6, 0), { colour: Math.random() < 0.6 ? '#2b2726' : '#57504c', size: 1.1, life: 1.8, alpha: 0.6, grow: 2.4 });
-      if (Math.random() < 0.4) fx.emit(from, v3(0, 2, 0), { kind: 'glow', colour: '#ff8a1c', size: 0.4, life: 0.35, alpha: 1, grow: -0.6 });
-    }
-    if (v.crewed && v.lost && speed > 3 && Math.random() < dt * 110 && camera.position.distanceToSquared(pos as THREE.Vector3) < (phone ? 45 : 80) ** 2) {
-      // The bare axle strikes sparks from the road.
-      const stump = v.wheels.find((w, i) => w.ground && v.lost & (1 << i));
-      if (stump) {
-        const at = add(pos, rotate(v.rot, v3(stump.local.x, stump.local.y - 0.25, stump.local.z)));
-        fx.emit(at, v3(-v.fwd.x * speed * 0.2, 2 + speed * 0.06, -v.fwd.z * speed * 0.2), { kind: 'glow', colour: Math.random() < 0.5 ? '#ffcf5a' : '#ff9a2e', size: 0.2, life: 0.5, alpha: 1, gravity: 12, spread: 2, grow: 0 });
-      }
-    }
-    if (speed < 5 || !v.grounded || camera.position.distanceToSquared(pos as THREE.Vector3) > (phone ? 60 : 130) ** 2) continue;
-    const which = 2 + Math.floor(Math.random() * 2);
-    const wheel = v.wheels[which];
-    if (!wheel.ground || v.lost & (1 << which)) continue;
-    const p = add(pos, rotate(v.rot, v3(wheel.local.x, wheel.local.y - v.spec.wheelR * 0.8, wheel.local.z - 0.2)));
-    const back = v3(-v.fwd.x * speed * 0.16, 0.9 + speed * 0.03, -v.fwd.z * speed * 0.16);
-    const rate = (r.id === mine ? 60 : 34) * (0.35 + speed / 32 + v.sliding);
-    if (Math.random() > rate * dt) continue;
-    const sun = shade.sun(p.x, p.y + 0.8, p.z);
-    if (v.inWater) {
-      p.y = WATER_Y + 0.1;
-      // Water is thrown out to both sides, with mist behind and a trail of foam left on the surface.
-      for (const s of [-1, 1]) {
-        const wide = speed * (0.12 + Math.random() * 0.22) * s;
-        const from = add(p, v3(v.fwd.z * s * 0.4, 0, -v.fwd.x * s * 0.4));
-        const out = v3(v.fwd.x * speed * 0.25 + v.fwd.z * wide, 1.8 + speed * 0.16 * Math.random(), v.fwd.z * speed * 0.25 - v.fwd.x * wide);
-        fx.emit(from, out, { kind: 'drop', colour: '#eefbff', size: 0.13, life: 0.8, alpha: 0.95, gravity: 12, grow: 0, sun });
-        fx.emit(from, out, { kind: 'drop', colour: '#8fdcf0', size: 0.09, life: 0.8, alpha: 0.9, gravity: 12, spread: 1.6, grow: 0, sun });
-        fx.emit(from, out, { colour: '#f0fbff', size: 0.8, life: 0.7, alpha: 0.75, gravity: 7, grow: 1.6, sun });
-      }
-      if (Math.random() < 0.4) fx.emit(v3(p.x, WATER_Y + 0.03, p.z), v3(0, 0, 0), { kind: 'foam', colour: '#f2fcff', size: 1.5, life: 2.4, alpha: 0.85, grow: 1.2, sun });
-    } else if (v.mud > 0.4) {
-      const up = v3(back.x, 3.4 + speed * 0.08, back.z);
-      for (let i = 0; i < 2; i++) fx.emit(p, up, { kind: 'drop', colour: i ? '#5d3419' : '#7a4825', size: 0.15, life: 0.8, alpha: 1, gravity: 13, spread: 1.5, grow: 0, sun });
-      fx.emit(p, back, { colour: '#8a5a36', size: 0.8, life: 0.7, alpha: 0.4, sun });
-    } else if (track.grounds.length) {
-      const { dust, colour } = track.groundOn(pos.x, pos.y, pos.z) ?? { colour: '#8a7a70' };
-      fx.emit(p, back, { colour: dust ?? colour, size: 0.9 + v.sliding * 0.6, life: 1.2, alpha: 0.36, grow: 2.6, sun });
-    } else if (track.map.net) {
-      // Snow flies up in a white cloud with lumps in it, and slush in brown drops.
-      const soft = 1 - Math.min(1, v.mud * 2.4);
-      const icy = track.surfaceAt(pos.x, pos.y, pos.z) === 'ice';
-      fx.emit(p, back, { colour: soft > 0.5 ? '#dfe9f6' : '#b9a898', size: icy ? 0.6 : 0.8 + v.sliding * 0.5, life: icy ? 0.6 : 0.9, alpha: icy ? 0.2 : 0.32, grow: 2.2, sun });
-      if (Math.random() < 0.6) fx.emit(p, v3(back.x, 2.4 + speed * 0.08, back.z), { kind: 'drop', colour: soft > 0.5 ? '#ffffff' : '#8d7763', size: 0.13, life: 0.8, alpha: 1, gravity: 12, spread: 1.5, grow: 0, sun });
-    } else {
-      const green = track.maskAt(pos.x, pos.z, 0) < 0.3 && track.maskAt(pos.x, pos.z, 2) > 0.5;
-      fx.emit(p, back, { colour: green ? '#c9bd84' : '#efb986', size: 1.1 + v.sliding * 0.6, life: 1.7, alpha: 0.42, grow: 3.2, sun });
-      // Loose dirt that the tyres kick up.
-      if (Math.random() < 0.35) fx.emit(p, v3(back.x, 2.2 + speed * 0.07, back.z), { kind: 'drop', colour: green ? '#6d5a2c' : '#a85f33', size: 0.1, life: 0.8, alpha: 1, gravity: 12, spread: 1.3, grow: 0, sun });
-    }
-  }
-}
-
-const map = $<HTMLCanvasElement>('#map');
-const pen = map.getContext('2d')!;
-const mapX = (x: number): number => ((x + 345) / 690) * 284 + 8;
-const mapY = (z: number): number => ((z + 225) / 460) * 200 + 8;
-function drawMap(): void {
-  if (teams) return teams.map(pen);
-  const { track } = stage;
-  pen.clearRect(0, 0, 300, 220);
-  if (track.net) return track.world.halfZ > track.world.halfX * 2.5 ? drawWay() : drawWhole();
-  pen.lineJoin = pen.lineCap = 'round';
-  for (const [w, c] of [[12, 'rgba(60,20,5,.55)'], [7, '#fff']] as const) {
-    for (const r of [track.main, ...track.branches]) {
-      pen.beginPath();
-      r.samples.forEach((p, i) => (i ? pen.lineTo(mapX(p.x), mapY(p.z)) : pen.moveTo(mapX(p.x), mapY(p.z))));
-      if (r.closed) pen.closePath();
-      pen.lineWidth = r.closed ? w : w - 3;
-      pen.strokeStyle = c;
-      pen.stroke();
-    }
-  }
-  for (const r of [...race!.racers].reverse()) {
-    const p = r.vehicle.pos;
-    pen.beginPath();
-    pen.arc(mapX(p.x), mapY(p.z), r.id === mine ? 8.5 : 5, 0, 7);
-    pen.fillStyle = livery(r.colour).paint;
-    pen.fill();
-    pen.lineWidth = r.id === mine ? 3.5 : 1.5;
-    pen.strokeStyle = r.id === mine ? '#1c1c20' : 'rgba(60,20,5,.7)';
-    pen.stroke();
-  }
-}
-
-const POSTS = { none: '#fff', red: '#ff3b30', black: '#23242a', park: '#ff8a1f', cut: '#ffd21f' };
-/** All the roads of a map that is made of ways, with the lower ones first, so that a bridge covers the road below it. */
-function drawWhole(): void {
-  const { track } = stage;
-  const { halfX, halfZ } = track.world;
-  const k = Math.min(142 / halfX, 102 / halfZ);
-  const x = (p: { x: number }): number => 150 + p.x * k;
-  const y = (p: { z: number }): number => 110 + p.z * k;
-  const high = (r: Route): number => (r.samples.some((p) => p.deck) ? 1 : 0);
-  const order = track.routes.map((r, i) => ({ r, way: track.net!.ways[i] })).sort((a, b) => high(a.r) - high(b.r));
-  pen.lineJoin = pen.lineCap = 'round';
-  for (const { r, way } of order) {
-    for (const [w, own] of [[7, false], [4, true]] as const) {
-      pen.beginPath();
-      r.samples.forEach((p, i) => (i ? pen.lineTo(x(p), y(p)) : pen.moveTo(x(p), y(p))));
-      pen.lineWidth = way.mark === 'cut' ? w - 1.5 : w;
-      pen.strokeStyle = own ? way.colour ?? POSTS[way.mark] : 'rgba(25,8,6,.7)';
-      pen.stroke();
-    }
-  }
-  for (const r of [...race!.racers].reverse()) {
-    const own = r.id === mine;
-    pen.beginPath();
-    pen.arc(x(r.vehicle.pos), y(r.vehicle.pos), own ? 8.5 : 5, 0, 7);
-    pen.fillStyle = livery(r.colour).paint;
-    pen.fill();
-    pen.lineWidth = own ? 3.5 : 1.5;
-    pen.strokeStyle = own ? '#1c1c20' : 'rgba(25,8,6,.8)';
-    pen.stroke();
-  }
-}
-
-/** A long one-way map does not fit on the picture, so this shows the roads ahead, with the finish at the top. */
-function drawWay(): void {
-  const { track } = stage;
-  const me = race!.racers[mine].vehicle.pos;
-  const [k, midX, low] = [0.3, 150, 182];
-  // Down the mountain is up on this picture, so left and right change places as well.
-  const x = (p: { x: number }): number => midX - (p.x - me.x) * k;
-  const y = (p: { z: number }): number => low - (p.z - me.z) * k;
-  for (const [w, own] of [[11, false], [6, true]] as const) {
-    track.routes.forEach((r, i) => {
-      pen.beginPath();
-      let on = false;
-      for (let j = 0; j < r.samples.length; j += 4) {
-        const p = r.samples[Math.min(r.samples.length - 1, j)];
-        const near = Math.abs(p.z - me.z - 250) < 420;
-        if (near) on ? pen.lineTo(x(p), y(p)) : pen.moveTo(x(p), y(p));
-        on = near;
-      }
-      const { mark, colour } = track.net!.ways[i];
-      pen.lineWidth = mark === 'cut' ? w - 3 : w;
-      pen.strokeStyle = own ? colour ?? POSTS[mark] : mark === 'black' ? '#fff' : 'rgba(20,40,70,.6)';
-      pen.stroke();
-    });
-  }
-  for (const r of [...race!.racers].reverse()) {
-    const p = r.vehicle.pos;
-    if (Math.abs(p.z - me.z - 250) > 430) continue;
-    pen.beginPath();
-    pen.arc(x(p), y(p), r.id === mine ? 8.5 : 5, 0, 7);
-    pen.fillStyle = livery(r.colour).paint;
-    pen.fill();
-    pen.lineWidth = r.id === mine ? 3.5 : 1.5;
-    pen.strokeStyle = r.id === mine ? '#1c1c20' : 'rgba(20,40,70,.8)';
-    pen.stroke();
-  }
-}
-
-const nth = (n: number): string => (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
-const clock = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
-const set = (q: string, html: string): void => {
-  const e = $(q);
-  if (e.innerHTML !== html) e.innerHTML = html;
-};
-
-function hud(): void {
-  const r = race!;
-  const me = r.racers[mine];
-  set('#place', `${me.place}<small>${nth(me.place)}</small>`);
-  const { track } = stage;
-  const left = Math.max(0, track.distance(r.laps) - me.progress);
-  set('#lap', !track.round ? `${(left / 1000).toFixed(1)} km` : `${Math.min(r.laps, Math.max(1, Math.floor(me.progress / track.length) + 1))}/${r.laps}`);
-  set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6 * PACE)}<small> km/h</small>`);
-  document.body.style.setProperty('--fuel', me.fuel.toFixed(3));
-  document.body.classList.toggle('armed', r.bombs.ready(me));
-  const { lit } = me.vehicle;
-  $('#fuel').classList.toggle('lit', lit);
-  // Once they have used it, they know the button.
-  if (lit) $('#fuel').classList.add('known');
-  const count = Math.ceil(-r.time / PACE);
-  if (count !== lastCount && count <= 3 && count >= 0) {
-    if (count) sound.beep();
-    else sound.go();
-    lastCount = count;
-  }
-  $('#big').classList.toggle('words', !!teams && me.finishedAt !== null);
-  const out = r.flags?.lives[mine].out ?? 0;
-  if (teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? teams.result : String(Math.ceil(out / PACE)));
-  else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
-  drawMap();
-}
-
-function results(): void {
-  const list = $('#results ol');
-  list.classList.toggle('teams', !!teams);
-  if (teams) return teams.results(list);
-  list.innerHTML = '';
-  for (const r of race!.standings) {
-    const li = document.createElement('li');
-    li.className = r.id === mine ? 'me' : '';
-    const dot = document.createElement('i');
-    dot.style.background = livery(r.colour).paint;
-    const cells = [String(r.place), nameOf(r.id), r.finishedAt === null ? '' : clock(r.finishedAt / PACE)].map((t) => {
-      const s = document.createElement('span');
-      s.textContent = t;
-      return s;
-    });
-    li.append(cells[0], dot, cells[1], cells[2]);
-    list.append(li);
-  }
-}
-
-const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
-const DID: Record<Feat, (n: number) => string> = {
-  air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`, bomb: (n) => `bombed people ${times(n)}`,
-  lava: (n) => `fell into the ${race!.track.map.arena?.look === 'ice' ? 'water' : 'lava'} ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
-};
-function praise(): void {
-  const pay = document.createElement('p');
-  pay.className = 'me';
-  pay.textContent = `You earned ${won} points`;
-  $('#awards').replaceChildren(pay, ...(given ?? (race!.judge ? race!.awards : [])).map((a) => {
-    const p = document.createElement('p');
-    p.className = a.id === mine ? 'me' : '';
-    p.textContent = `${nameOf(a.id)} ${DID[a.feat](a.n)}`;
-    return p;
-  }));
-}
-
 /** Gives out the points for the race on the screen. */
 function pay(): void {
-  won = earned(race!.racers[mine].place, stunts, race!.track.map.skulls);
+  won = earned(race!.racers[mine].place, effects.stunts, race!.track.map.skulls);
   garage.earn(won, raceSeed);
 }
 
@@ -1042,16 +820,7 @@ function celebrate(standing = false): void {
   $('#dip').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
 }
 
-/**
- * Moves `at` towards something that went from `was` to `now` during this frame. The distance it stays behind is the same
- * for short and long frames. Otherwise everything on the screen would jump whenever the frames are uneven.
- */
-function chase(at: number, was: number, now: number, rate: number, dt: number): number {
-  if (dt <= 0) return at;
-  const lag = (now - was) / dt / rate;
-  return now - lag - (was - at - lag) * Math.exp(-rate * dt);
-}
-
+/** Lets whoever has the camera move it: the menu, the race behind the landing page, the podium or the race itself. */
 function moveCamera(dt: number): void {
   const portrait = innerWidth < innerHeight;
   if (current === 'menu') {
@@ -1074,81 +843,9 @@ function moveCamera(dt: number): void {
     return;
   }
   if (!race || !actors) return;
-  // It has to keep up with the race.
-  dt *= PACE;
-  const me = race.racers[mine];
-  const v = me.vehicle;
-  actors.focus(mine, focus);
-  const flying = !!me.ragdoll;
-  const lv = v.body.linvel();
-  const fast = Math.hypot(lv.x, lv.z);
-  if (!flying) {
-    // Follow where the vehicle is going, mixed with where it points, so that slides look good.
-    const nose = Math.atan2(v.fwd.x, v.fwd.z);
-    let want = nose;
-    if (fast > 6 && v.speed > 0) {
-      const go = Math.atan2(lv.x, lv.z);
-      want = nose + Math.atan2(Math.sin(go - nose), Math.cos(go - nose)) * 0.45;
-    }
-    camYaw += Math.atan2(Math.sin(want - camYaw), Math.cos(want - camYaw)) * (1 - Math.exp(-5.5 * dt));
-  }
-  if (me.finishedAt !== null) camYaw += dt * 0.7;
-  const size = { jeep: 6.9, buggy: 6.7, truck: 9, bike: 5.4 }[v.kind] + (portrait ? 3 : 0);
-  // A driver in the air is small, so the camera goes nearer.
-  const back = flying ? 5 : size + fast * 0.05;
-  if (stage.track.net && !flying && v.grounded) lean += (clamp(-v.fwd.y, 0, 0.5) - lean) * (1 - Math.exp(-3 * dt));
-  if (!stage.track.net) lean = 0;
-  const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3 + back * lean * 2.3, focus.z - Math.cos(camYaw) * back);
-  // Stick to the vehicle along the ground, and follow it up and down more slowly, so that jumps feel high.
-  const k = flying ? 7 : 16;
-  const ahead = new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17 - 7 * lean, focus.z + Math.cos(camYaw) * 4);
-  // After a respawn there is no path to follow.
-  if (camWas.distanceToSquared(target) > 100) {
-    camWas.copy(target);
-    lookWas.copy(ahead);
-  }
-  camPos.x = chase(camPos.x, camWas.x, target.x, k, dt);
-  camPos.z = chase(camPos.z, camWas.z, target.z, k, dt);
-  camPos.y = chase(camPos.y, camWas.y, target.y, 6.5, dt);
-  camWas.copy(target);
-  camPos.y = Math.max(camPos.y, stage.track.heightAt(camPos.x, camPos.z) + 1.1, WATER_Y + 0.8);
-  look.set(chase(look.x, lookWas.x, ahead.x, 18, dt), chase(look.y, lookWas.y, ahead.y, 18, dt), chase(look.z, lookWas.z, ahead.z, 18, dt));
-  lookWas.copy(ahead);
-  camera.position.copy(camPos);
-  gaze.copy(look);
-  // Where a map has roofs and roots, the camera comes nearer rather than going into them.
-  if (stage.track.map.solids) {
-    tmp.copy(camPos).sub(focus);
-    const far = tmp.length();
-    const hit = race!.world.castRay(new RAPIER.Ray(focus, tmp.divideScalar(far)), far + 0.7, true, undefined, SOLID);
-    const want = hit ? Math.max(0.25, (hit.timeOfImpact - 0.7) / far) : 1;
-    near += (want - near) * (1 - Math.exp((want < near ? -24 : -4) * dt));
-    camera.position.lerpVectors(focus, camPos, near);
-  }
-  if (input.behind && current === 'race' && me.finishedAt === null) {
-    // The same view from the front of the vehicle. The usual one goes on underneath, so letting go is instant.
-    // It is closer, because the vehicle ahead would often be in the way.
-    // Downhill the road falls away under it, and the slope behind rises.
-    camera.position.set(focus.x + (focus.x - camPos.x) * 0.6, camPos.y - back * lean * 2.9, focus.z + (focus.z - camPos.z) * 0.6);
-    camera.position.y = Math.max(camera.position.y, stage.track.heightAt(camera.position.x, camera.position.z) + 1.1);
-    gaze.set(focus.x * 2 - look.x, look.y + 11 * lean, focus.z * 2 - look.z);
-  }
-  shake *= Math.max(0, 1 - dt * 6);
-  camera.position.x += (Math.random() - 0.5) * shake;
-  camera.position.y += (Math.random() - 0.5) * shake;
-  camera.lookAt(gaze);
-  const fov = (portrait ? 74 : 60) + Math.min(16, fast * 0.42) + (v.boosting ? 13 : 0);
-  camera.fov += (fov - camera.fov) * Math.min(1, dt * 4);
-  camera.updateProjectionMatrix();
+  chase.follow(dt, showing(), input.behind && current === 'race');
 }
 
-/** The shadow box follows the action in whole steps, which stops the shadow edges from shimmering. */
-function light(): void {
-  const step = (span * 2) / sun.shadow.mapSize.x * 8;
-  tmp.set(Math.round(focus.x / step) * step, Math.round(focus.y / step) * step, Math.round(focus.z / step) * step);
-  sun.target.position.copy(tmp);
-  sun.position.copy(tmp).addScaledVector(SUN_DIR, 170);
-}
 /** Dark maps get more light in the garage, so that people see what they pick. */
 function soften(garage: boolean): void {
   const { air } = stage;
@@ -1197,11 +894,12 @@ function chore(): void {
   chores = probes.next();
 }
 let busy = 0;
+const rate = new Rate();
 /** Whether the next picture gets another sharpness. */
 let sharpen = false;
 const judge = new Judge(renderer.getContext() as WebGL2RenderingContext, level, phone);
 /** On high and ultra a sharp picture matters more than a slow frame now and then. The other settings have to run smoothly. */
-const strict = !gfx.rich;
+const strict = !filmed;
 const [WEIGHT, LIMIT] = strict ? [16, 320] : [3, 80];
 /** Draws a vehicle on the whole screen, just before the real picture goes over it, and keeps the middle. */
 function portrait(): string {
@@ -1219,7 +917,7 @@ function portrait(): string {
   focus.copy(menu.focus);
   stage.around(camera.position);
   soften(true);
-  light();
+  sun.at(focus, true);
   probes.look(focus);
   paint();
   const small = document.createElement('canvas');
@@ -1246,7 +944,8 @@ function frame(now: number): void {
   const landing = current === 'menu' && menu.screen === 'home';
   // A race alone waits while the settings are open, and its picture stands still behind them.
   const waits = current === 'race' && !link && !!settings?.open;
-  if (((landing && still) || waits) && drawn) return;
+  // It goes on while somebody weighs the graphics options by their speed.
+  if (((landing && still) || waits) && drawn && !(rate.on && settings?.open)) return;
   drawn = landing || waits;
   clockT += dt;
 
@@ -1262,13 +961,14 @@ function frame(now: number): void {
       }
       actors.draw(acc / DT, dt, camera.position);
       calamity?.draw(acc / DT, dt, camera.position);
-      for (const e of race.events) handle(e);
+      for (const e of race.events) effects.handle(e, showing());
       race.events = [];
-      trail(dt);
+      effects.trail(dt, showing());
       // A one-way map comes to an end, so the race behind the landing page starts again.
       if (director && !stage.track.round && race.racers.some((r) => r.finishedAt !== null)) {
-        clear();
-        home();
+        // Somebody may be on the way to the lobby, so only the race changes, and the picture dips.
+        extras();
+        menu.show('home');
       }
     }
   } else if (race && actors) {
@@ -1285,7 +985,7 @@ function frame(now: number): void {
     }
     link?.tick();
     actors.draw(acc / DT, dt, camera.position);
-    if (!podium && calamity) shake = Math.max(shake, calamity.draw(acc / DT, dt, camera.position));
+    if (!podium && calamity) chase.jolt(calamity.draw(acc / DT, dt, camera.position));
     if (calamity) calamity.group.visible &&= !podium;
     // A race that waits is quiet.
     if (waits || podium) sound.quake(0);
@@ -1295,18 +995,18 @@ function frame(now: number): void {
     if (banners) banners.group.visible = !podium;
     // Behind the podium nobody sees or hears the rest of the race.
     if (!podium) {
-      for (const e of race.events) handle(e);
-      trail(dt);
-      landings();
+      for (const e of race.events) effects.handle(e, showing());
+      if (!waits) effects.trail(dt, showing());
+      effects.landings(showing());
     }
     race.events = [];
-    if (!podium) hud();
+    if (!podium) hud.tick(showing());
     const v = me.vehicle;
     sound.drive(current !== 'race' || me.ragdoll || upright || waits ? null : {
       kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : me.controls.throttle, brake: me.controls.brake,
       sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);
-    sound.lava(current === 'race' && !upright && !waits ? lavaNear(dt) : 0);
+    sound.lava(current === 'race' && !upright && !waits ? effects.lavaNear(dt, stage.track) : 0);
     if (me.finishedAt !== null) {
       finishAt ||= race.time;
       if (race.time - finishAt > 4 * PACE) {
@@ -1314,14 +1014,17 @@ function frame(now: number): void {
           pay();
           mode('results');
         }
-        results();
-        praise();
+        hud.results(showing(), raceSeed);
+        hud.praise(showing(), won, given);
       }
     }
   }
   if (current !== 'menu') upcoming(now, dt);
   moveCamera(dt);
-  if (current === 'race' && actors) teams?.draw(camera);
+  if (current === 'race' && actors) {
+    board?.draw(camera);
+    effects.trick(dt, showing(), input.behind);
+  }
   view?.();
   // Mist hangs where the waterfall lands.
   const { foot, fx } = stage;
@@ -1331,44 +1034,52 @@ function frame(now: number): void {
   stage.timed(race?.time ?? 0);
   stage.tick(clockT, dt, camera);
   soften(menu.group.visible || !!podium);
-  light();
+  sun.at(focus);
   probes.look(focus);
   if (current === 'race' && !busy) judge.start();
   // A new size wipes the screen, so it has to come just before the picture is drawn, and not after.
   if (sharpen) resize();
   sharpen = false;
   paint(dt);
-  judge.stop(ratio, Math.min(devicePixelRatio, LOOKS.high.ratio));
+  judge.stop(ratio, Math.min(devicePixelRatio, SHARP.high.ratio));
+  rate.tick(real, renderer.domElement);
 
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
   if (busy) busy--;
-  else if (real < 0.25) {
+  else if (gfx.adapt && real < 0.25) {
     // This adds up when more than one frame in 4 is slow, or one in 17 on the settings that have to run smoothly.
     slow = real > 1 / 45 ? slow + WEIGHT : Math.max(0, slow - 1);
     quick = real < 1 / 55 ? quick + 1 : 0;
-    if (slow > LIMIT && landing && ratio <= SOFTEST) still = true;
+    if (slow > LIMIT && landing && ratio <= softest()) still = true;
     if (slow > LIMIT && mirror?.on) {
       // The mirror image in the river goes first, because a sharp picture matters more.
       mirror.on = mirrors = false;
       slow = quick = 0;
-    } else if (slow > LIMIT && ratio > SOFTEST) {
-      ratio = Math.max(SOFTEST, ratio * 0.85);
+    } else if (slow > LIMIT && ratio > softest()) {
+      const from = pixels();
+      ratio = Math.max(softest(), ratio * 0.85);
+      budget.drop(from, pixels());
       if (raised) best = ratio;
       raised = false;
       slow = quick = 0;
       sharpen = true;
-      if (strict) keepPixels(level, innerWidth * innerHeight * ratio ** 2);
-    } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen()) {
+      if (strict && !gfx.scale) keepPixels(level, budget.pixels);
+    } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen() && !Object.keys(changes()).length) {
       // Even a soft picture is too much for this machine, so the next visit starts one setting lower.
       judge.end();
       suggest(LEVELS[LEVELS.indexOf(level) - 1]);
       slow = 0;
     } else if (quick > 900 && ratio < best) {
       ratio = Math.min(best, ratio * 1.1);
+      budget.climb(pixels());
       raised = true;
       quick = 0;
       sharpen = true;
-      if (strict) keepPixels(level, innerWidth * innerHeight * ratio ** 2);
+      if (strict && !gfx.scale) keepPixels(level, budget.pixels);
+    } else if (quick > 900 && raised) {
+      // The step up has held, so a slow moment long after it has another reason.
+      raised = false;
+      quick = 0;
     } else if (quick > 900 && mirror && !mirrors && !tried) {
       // One bad moment does not count, but two do.
       mirror.on = mirrors = tried = true;
@@ -1380,19 +1091,30 @@ if (import.meta.env.DEV) {
   // Lets a test drive the game from outside.
   Object.assign(window, {
     game: {
-      startRace, useMap, get stage() { return stage; }, menu, get director() { return director; }, look: (f: typeof view) => (view = f), get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene, film,
+      startRace, useMap, get mode() { return playing; }, get stage() { return stage; }, menu, get director() { return director; }, look: (f: typeof view) => (view = f), get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene, film,
       auto: (on: boolean) => (autopilot = on),
     },
   });
 }
-// A link from a friend goes straight to the lobby.
-const invited = new URLSearchParams(location.search).has('game');
+// A link from a friend goes straight to their party.
+const invited = new URLSearchParams(location.search).get('game');
 home();
-if (!invited) {
+if (invited === null) {
   covered = performance.now() + 4000;
   document.body.classList.add('loading');
 }
 requestAnimationFrame(frame);
-if (invited) meet();
+if (invited !== null) meet(invited || undefined);
 sound.preload();
-settings = new Settings(autoFor(), input, sound);
+settings = new Settings(autoFor(), input, sound, rate, !!film);
+/** Shows at once what can be changed without loading the game again. */
+settings.onLook = (now: Look) => {
+  for (const k of KNOBS) if (isLive(k, !!film)) gfx[k] = now[k];
+  film?.set(gfx);
+  // From now on the picture says nothing about how fast this machine is on medium.
+  if (Object.keys(changes()).length) judge.end();
+  budget = budgetNow();
+  allowed = 0;
+  slow = quick = 0;
+  refit();
+};

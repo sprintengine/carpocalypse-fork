@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { BIKE_POSE, PARTS, type Part } from '../sim/ragdoll';
 import { SPECS, type VehicleKind } from '../sim/vehicle';
-import { soil, type Dirt } from './body';
+import { soil, type Dirt, type Ill } from './body';
 import { emptied, Kit } from './kit';
 import { bike, bikeFront } from './vehicles/bike';
 import { car } from './vehicles/car';
 import { jeep } from './vehicles/jeep';
-import { PARTS_OF, PLACES, type Gear, type PartName } from '../sim/gear';
+import { PARTS_OF, PLACES, type Outfit, type PartName } from '../sim/gear';
 import { dress, dressFork, saw } from './vehicles/gear';
 import { LIVERIES, livery } from './vehicles/livery';
 import { addWheel, drawPart, partMatrix, TRUCK_WHEEL } from './vehicles/parts';
-import { TANDEM, truck } from './vehicles/truck';
+import { bumper, HINGE, TANDEM, truck } from './vehicles/truck';
 
 export { LIVERIES, livery };
 
@@ -41,16 +41,21 @@ export interface VehicleModel {
   wheels: { mount: THREE.Group; spin: THREE.Group; twin?: THREE.Group }[];
   /** 0 is clean and 1 is caked in mud. */
   dirt: Dirt;
+  /** How green it is. */
+  ill: Ill;
   fork: THREE.Group | null;
+  /** The bar in front of a truck that swings up around its hinge. */
+  bumper: THREE.Group | null;
   /** The meshes that the driver is a part of, with the whole shape and the one without them. */
   crew: { mesh: THREE.Mesh; whole: THREE.BufferGeometry; empty: THREE.BufferGeometry }[];
 }
 
-export function buildVehicle(kind: VehicleKind, colour: number, gear: Gear = {}): VehicleModel {
+export function buildVehicle(kind: VehicleKind, colour: number, gear: Outfit = {}): VehicleModel {
   const look = livery(colour);
   const worn = `${colour % LIVERIES.length}-${Object.values(gear).join('-')}`;
   const root = new THREE.Group();
   const dirt = { value: 0.15 };
+  const ill = { value: 0 };
   const tilt = new THREE.Group();
   root.add(tilt);
   const make = { jeep, buggy: car, truck, bike }[kind];
@@ -62,7 +67,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, gear: Gear = {})
     ? [[0, s.front], [0, s.rear]]
     : [[s.wheelX, s.front], [-s.wheelX, s.front], [s.wheelX, s.rear], [-s.wheelX, s.rear]];
   let fork: THREE.Group | null = null;
-  soil(tilt, dirt, false);
+  soil(tilt, dirt, false, ill);
   const rolling = new THREE.Group();
   const blades = (spin: THREE.Group, side: number): void => {
     if (gear.sides === 'saws') spin.add(cached(`saw-${kind}-${side}`, () => saw(new Kit(true), kind, side).build()));
@@ -77,13 +82,18 @@ export function buildVehicle(kind: VehicleKind, colour: number, gear: Gear = {})
     if (kind === 'bike' && z > 0) {
       fork = mount;
       const bars = cached(`fork-${worn}`, () => bikeFront(look, dressFork(new Kit(true), gear, look)).build());
-      soil(bars, dirt, false);
+      soil(bars, dirt, false, ill);
       mount.add(bars);
     }
     tilt.add(mount);
     wheels.push({ mount, spin });
   }
+  let bar: THREE.Group | null = null;
   if (kind === 'truck') {
+    bar = cached(`bumper-${colour % LIVERIES.length}`, () => bumper(look).build());
+    bar.position.set(0, HINGE.y, HINGE.z);
+    soil(bar, dirt, false, ill);
+    tilt.add(bar);
     // Its wheels are smaller than those of the physics, so they sit lower. The two at the back are one wheel there.
     wheels.forEach((w, i) => {
       w.spin.position.y = TRUCK_WHEEL - s.wheelR;
@@ -101,14 +111,14 @@ export function buildVehicle(kind: VehicleKind, colour: number, gear: Gear = {})
       rolling.add(hub);
     });
   }
-  soil(rolling, dirt, true);
+  soil(rolling, dirt, true, ill);
   for (const w of wheels) w.mount.add(w.spin);
   if (kind === 'truck') rolling.children.slice().forEach((hub, i) => wheels[i + 2].mount.add(hub));
   const crew: VehicleModel['crew'] = [];
   tilt.traverse((o) => {
     if (o instanceof THREE.Mesh && o.userData.empty !== undefined) crew.push({ mesh: o, whole: o.geometry, empty: emptied(o.geometry, o.userData.empty as number) });
   });
-  return { root, tilt, wheels, fork, dirt, crew };
+  return { root, tilt, wheels, fork, bumper: bar, dirt, ill, crew };
 }
 
 /** One part without a vehicle, for its picture. */
@@ -118,30 +128,33 @@ export function buildPart(part: PartName): THREE.Group {
 }
 
 /** Riders wear out like their vehicles do, but the mud does not stick to them. */
-function dusty(rider: THREE.Group): THREE.Group {
-  soil(rider, { value: 0.1 }, false);
+function dusty(rider: THREE.Group, ill?: Ill): THREE.Group {
+  soil(rider, { value: 0.1 }, false, ill);
   return rider;
 }
 
 /** Ten separate body parts, which either sit on the bike or follow the ragdoll. */
-export function buildRider(colour: number): Record<Part, THREE.Group> {
+export function buildRider(colour: number, ill?: Ill): Record<Part, THREE.Group> {
   const out = {} as Record<Part, THREE.Group>;
+  const whole = new THREE.Group();
   for (const part of PARTS) {
     out[part] = cached(`rider-${part}-${colour % LIVERIES.length}`, () => {
       const k = new Kit(true);
       drawPart(k, part, new THREE.Matrix4(), livery(colour));
-      return dusty(k.build());
+      return k.build();
     });
+    whole.add(out[part]);
   }
+  dusty(whole, ill);
   return out;
 }
 
 /** The whole rider in one piece, for when they are on the bike. It costs two draw calls instead of twenty. */
-export function buildSeatedRider(colour: number): THREE.Group {
-  return cached(`seated-${colour % LIVERIES.length}`, () => {
+export function buildSeatedRider(colour: number, ill?: Ill): THREE.Group {
+  return dusty(cached(`seated-${colour % LIVERIES.length}`, () => {
     const k = new Kit(true);
     for (const part of PARTS) drawPart(k, part, partMatrix(BIKE_POSE, part), livery(colour));
-    return dusty(k.build());
-  });
+    return k.build();
+  }), ill);
 }
 

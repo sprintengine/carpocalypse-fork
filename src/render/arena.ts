@@ -252,7 +252,7 @@ function tide(track: Track, arena: Arena): { add: THREE.Object3D[]; tick: (time:
 
 /** Holes that hiss, glow, and then blow a column of fire into the air. */
 function vents(track: Track, arena: Arena): { add: THREE.Object3D[]; tick: (time: number) => void } {
-  const cold = !!arena.look;
+  const { look } = arena;
   const add: THREE.Object3D[] = [];
   const ticks = arena.vents.map((v, i) => {
     const y = track.heightAt(v.x, v.z);
@@ -267,23 +267,23 @@ function vents(track: Track, arena: Arena): { add: THREE.Object3D[]; tick: (time
         void main(){
           vec2 p = vW.xz - uAt.xz; float n = texture2D(uTile, vW.xz / 17.0).r, m = texture2D(uTile, vW.xz / 6.0).r;
           float d = length(p) / uAt.y + (n - 0.5) * 0.22;
-          // Cracks run from the hot middle to a burnt edge.
+          // Cracks run from the hot middle to a burnt edge. In the sand it is a pit, and the sun falls on the far side of it.
           float crack = 1.0 - smoothstep(0.0, 0.10, texture2D(uTile, vW.xz / 34.0).g + d * 0.03);
           float h = smoothstep(0.75, 0.0, d) * (0.45 + 0.55 * uPower) + crack * smoothstep(1.1, 0.4, d) * (0.5 + 0.4 * uPower) + (m - 0.5) * 0.2;
-          vec3 c = ${cold ? 'mix(vec3(0.75, 0.88, 0.96), vec3(0.01, 0.16, 0.24), smoothstep(0.2, 0.6, h))' : 'heat(clamp(h, 0.0, 1.0))'};
+          vec3 c = ${look === 'ice' ? 'mix(vec3(0.75, 0.88, 0.96), vec3(0.01, 0.16, 0.24), smoothstep(0.2, 0.6, h))' : look ? 'mix(vec3(0.42, 0.19, 0.10), vec3(0.035, 0.014, 0.010), smoothstep(0.25, 0.8, h)) * (0.7 + 0.6 * m) * (1.0 + dot(normalize(p + 1e-4), vec2(0.80, -0.60)) * 0.75 * smoothstep(0.35, 0.72, d) * smoothstep(1.05, 0.85, d))' : 'heat(clamp(h, 0.0, 1.0))'};
           gl_FragColor = vec4(c, smoothstep(1.12, 0.85, d));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     })));
     const jet = new THREE.Mesh(upright([{ x: v.x, y: y - 0.3, z: v.z, size: 17 }], rng(i + 3)), new THREE.ShaderMaterial({
-      uniforms: own, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...(cold ? {} : GLOWING), vertexShader: UPRIGHT(0.7),
+      uniforms: own, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...(look ? {} : GLOWING), vertexShader: UPRIGHT(0.7),
       fragmentShader: /* glsl */ `varying vec2 vU; varying float vS, vFar; uniform float uT, uPower; uniform sampler2D uTile;
         void main(){
           float y = vU.y / max(uPower, 0.02), x = (vU.x - 0.5) * 2.0;
           float a = texture2D(uTile, vec2(x * 0.09 + vS, vU.y * 0.10 - uT * 0.35)).r, b = texture2D(uTile, vec2(x * 0.25 - vS, vU.y * 0.22 - uT * 0.6)).r;
-          float f = smoothstep(0.0, 0.7, 1.0 - abs(x) / (0.34 + y * 0.35) + (a - 0.5) * 1.8 + (b - 0.5) * 1.2 - y * 0.5) * smoothstep(1.0, 0.7, y) * smoothstep(1.0, 0.8, abs(x));
-          gl_FragColor = ${cold ? 'vec4(mix(vec3(0.45, 0.68, 0.85), vec3(0.95), f), f * 0.85)' : 'vec4(mix(vec3(1.0, 0.15, 0.01), vec3(1.6, 0.8, 0.1), f) * f, 1.0)'};
+          float f = smoothstep(0.0, 0.7, 1.0 - abs(x) / (0.34 + y * 0.35) + (a - 0.5) * 1.8 + (b - 0.5) * 1.2 - y * 0.5) * smoothstep(1.0, 0.7, y) * smoothstep(1.0, 0.8, abs(x));${look === 'sand' ? '\n          // Sand hangs in the air as a cloud without edges.\n          f *= smoothstep(0.0, 0.05 + 0.3 * (1.0 - uPower), y) * smoothstep(0.75, 0.15, abs(x) + (a - 0.5) * 0.6);' : ''}
+          gl_FragColor = ${look === 'ice' ? 'vec4(mix(vec3(0.45, 0.68, 0.85), vec3(0.95), f), f * 0.85)' : look ? 'vec4(mix(vec3(0.46, 0.20, 0.10), vec3(1.0, 0.68, 0.40), clamp(0.25 + f * 0.5 + (a - 0.5) * 1.6 - x * 0.18, 0.0, 1.0)), f * 0.92)' : 'vec4(mix(vec3(1.0, 0.15, 0.01), vec3(1.6, 0.8, 0.1), f) * f, 1.0)'};
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -305,6 +305,12 @@ function vents(track: Track, arena: Arena): { add: THREE.Object3D[]; tick: (time
 /** Everything that stands in an arena. `tick` takes the time of the race, because the lava and the vents follow that clock. */
 export function buildArena(track: Track, arena: Arena): { group: THREE.Group; tick: (time: number) => void } {
   const group = new THREE.Group();
+  if (arena.look === 'sand') {
+    // Nobody lives there, and dunes.ts draws what stands there.
+    const { add, tick } = vents(track, arena);
+    group.add(...add);
+    return { group, tick };
+  }
   const [flood, holes, roof] = [arena.look ? thinIce(arena) : tide(track, arena), vents(track, arena), roofs(arena)];
   group.add(walls(arena), leaps(arena), sheets(track, arena), ...flood.add, ...holes.add);
   if (roof) group.add(roof);

@@ -1,6 +1,8 @@
+import type { Mode } from '../arena';
 import { Track } from '../track';
 import { canyon } from './canyon';
 import { cauldron } from './cauldron';
+import { dunes } from './dunes';
 import { ember } from './ember';
 import { frost } from './frost';
 import { jungle } from './jungle';
@@ -15,17 +17,20 @@ export const MAPS = {
   jungle,
   ember,
   frost,
+  dunes,
 } satisfies Record<string, MapData>;
 
 export type MapId = keyof typeof MAPS;
 export const MAP_IDS = Object.keys(MAPS) as MapId[];
-/** What people play on a map: they race on it, or two teams capture the flag. */
-export type Mode = 'race' | 'flags';
-export const modeOf = (id: MapId): Mode => ((MAPS[id] as MapData).arena ? 'flags' : 'race');
-export const mapsFor = (mode: Mode): MapId[] => MAP_IDS.filter((id) => modeOf(id) === mode);
+export type { Mode } from '../arena';
+/** What people can play on a map. The first one is what it is usually for. */
+export const modesOf = (id: MapId): Mode[] => (MAPS[id] as MapData).arena?.plays ?? ['race'];
+export const mapsFor = (mode: Mode): MapId[] => MAP_IDS.filter((id) => modesOf(id).includes(mode)).sort((a, b) => modesOf(a).indexOf(mode) - modesOf(b).indexOf(mode));
+/** What people play on this map when they asked for `mode`. */
+export const modeOn = (id: MapId, mode: unknown): Mode => modesOf(id).find((m) => m === mode) ?? modesOf(id)[0];
 /** The map that follows on this one. Each mode goes round its own maps, so the only map of a mode follows on itself. */
-export function mapAfter(id: MapId): MapId {
-  const ids = mapsFor(modeOf(id));
+export function mapAfter(id: MapId, mode: Mode = modesOf(id)[0]): MapId {
+  const ids = mapsFor(mode);
   return ids[(ids.indexOf(id) + 1) % ids.length];
 }
 export const isMap = (m: unknown): m is MapId => typeof m === 'string' && Object.hasOwn(MAPS, m);

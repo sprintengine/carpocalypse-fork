@@ -8,9 +8,19 @@ In Drowned Jungle the lap splashes through a river and weaves between trunks tha
 road, goes through a temple and over a rope bridge, and leaps off the cliff into a lake. A hollow log and a fallen trunk cut
 corners, for whoever dares.
 
-Play solo against bots, or join the lobby, where everybody who plays online meets. When somebody presses Start, the game begins.
-Up to twenty people can race together, and bots fill
-the rest of the grid. Everybody can give themselves a name, which only their own device remembers. Bombs come next.
+Play local, alone against bots, or play online. Up to twenty people can race together, and bots fill
+the rest of the grid. Everybody can give themselves a name and pick one of twelve pictures, which only their own device remembers.
+
+### Parties and matches
+
+Everybody who goes online starts in a party of their own, which has a code. Friends come into it with that code or with a link,
+and people can make up a code, such as SMITH1. Find match takes the whole party to an open match. When there is none, it
+opens one and starts in 20 seconds, so nobody waits for a full grid. An open match that plays the same thing goes first, but
+any match is better than playing alone. The open matches are also in a list, to pick one by hand.
+
+When a race is on already, Jump in takes over the vehicle of a bot near the other people. That works until the leader has
+done 70 percent of the way. Leave match brings the party back to a room of its own, where Private game starts a race without
+anybody else. In capture the flag the people of a party play on the same team, as far as the teams stay equally big.
 
 A hit on a wheel knocks that wheel off. You can drive on with three, slower and with a pull to that side, and the wheel is back
 after ten seconds. Losing a second wheel, a very big crash or lying on the roof makes a wreck: the driver flies out, all the wheels
@@ -35,19 +45,37 @@ three end up on a podium, beside awards for things like the longest jump.
 A bomb costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
 it, which costs them a wheel or throws them off their bike. Bots drop them too, mostly in front of people.
 
+Every vehicle has a special move of its own, in every game. A ring on the screen fills until it is ready again. The Warhound fires a
+missile that turns after whoever is ahead, and a bracket shows who that is. The Goliath swings up its bumper and throws whoever is right
+in front of it into the air. The jets of the Banshee lift it over other vehicles. The Reaper dashes off and leaves a trail of fire, and
+burning tyres are slow. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
+
 A small disc hangs over every other vehicle, in the colour that it has in the list. The people from your room have a larger one
-with a bright ring and their name, which you can also see through hills.
+with their picture and their name, which you can also see through hills.
 
 Near the end of every race something big comes down on the road just ahead of the leader. In Red Canyon it is a boulder that rolls
 towards you, in Drowned Jungle a giant tree that falls across the road, in Snow Park an avalanche, and in The Cauldron a lump of
 lava. The ground shakes about four seconds before it gets there. Whoever is hit is wrecked, and whoever sees it can brake or steer
 round it. Each map has three places for it, and every race picks one of them.
 
-Every bot has its own look, with rams, chains, blades, horns and flags bolted on. They change nothing about how it drives.
-You buy the same parts for yourself with the points that every finished race earns: more for a better place, and a little for
+The same cast of bots comes to every race, each with a name, a vehicle, a look and a temper of its own. The angrier one is, the
+more rams, chains, blades and horns are bolted on. The furious ones drive in red and black with burning eyes, the calm ones in
+blue and green, and the rest in yellow, gold and grey. The parts themselves change nothing about how a vehicle drives. You buy the same parts for yourself with the points that every finished race earns: more for a better place, and a little for
 each stunt. The skulls beside the name of a race map say how hard it is. Two skulls pay 1.5 times the points, and three pay
 twice as much. Parts in the garage fit all four vehicles, and friends see them in a race. Points and parts stay in the browser
 that earned them.
+
+The front of every vehicle is armoured. Whoever rams with the nose feels less than half of the crash, and whoever is hit on the
+side or from behind feels a third more.
+
+The bots read the road: they cut bends, slow down for a crest that would throw them off (the bikes take it flying), and go easy on ice. The hot ones look for
+somebody to ram, people and other bots alike, and best of all beside a drop, a rock or lava, or on ice. They hit the corner of the tail
+from the other side, so that whoever they hit goes over the edge. In a race bikes only pick on bikes, unless they are angry. The cunning ones use more bombs and special moves.
+Ram a bot or blow it up, and it may want revenge. An angry face pops up above it, and for a while it is faster and only after you,
+even if both of you go over the edge. It waits for you when you are behind, and it is content once you are a wreck. In an easy game bots
+are slower, ram only when it is too good a chance to miss, and never want revenge.
+
+Under the maps you pick how hard the bots play: Easy or Carnage. In a room anybody can change it between two races.
 
 After a race the results stay up for 30 seconds. Then the next race starts by itself, on the next map, for everybody who is
 in the room. It starts sooner when everybody presses Start now. A room where nobody touches anything for two whole races
@@ -59,7 +87,7 @@ In Ember Pit two teams of five fight over two flags, between lakes of lava. Peop
 Drive to the flag in the other fort to take it, and bring it to your own base while your own flag stands there. The first team with
 three flags wins. After eight minutes the team that leads wins, and when nobody leads the next flag decides, for two more minutes.
 
-Everybody has health. A ram costs it, and costs less for whoever hits with the nose. A bomb takes about half. Below half a wheel comes
+Everybody has health. A ram costs it, and costs far less for whoever hits with the nose. A bomb takes about half. Below half a wheel comes
 off, and a vehicle that is nearly done for smokes. At zero, or in the lava, the vehicle breaks. It drops the flag and starts again at
 its own base after four seconds. A flag on the ground goes home when its own team touches it, or by itself after 20 seconds.
 Whoever carries a flag can drop bombs but cannot boost. Lava covers some of the paths now and then, and vents throw people up.
@@ -83,7 +111,7 @@ docker run -p 8080:8080 carpocalypse
 
 To let friends in from anywhere, `cloudflare/README.md` puts it on Cloudflare in a few steps.
 
-`PORT` and `HOST` choose where it listens, and `ROOMS` is how many games may run at once, which is 20 unless you say
+`PORT` and `HOST` choose where it listens, and `ROOMS` is how many races may run at once, which is 20 unless you say
 otherwise. Behind a proxy, `PROXY_HEADER` names the header that holds the address of the caller. A race uses about 5 percent of a fast laptop core and 50 MB of memory. While working on the game, run `npm run dev`
 beside `npm start`.
 
@@ -94,15 +122,21 @@ beside `npm start`.
 | Handbrake | Space | A | |
 | Your own boost, while held | Shift | RB | The blue pedal above the gas |
 | Drop a bomb | E | LB | The bomb above the wheel |
+| Special move | Q | X | The ring with a picture, beside the bomb |
 | Look behind, while held | C | B | The round button above the wheel |
 | Back to the road | R | Y | ↺ |
 | Settings | Escape | Menu, or Y outside a race | The button beside ♪ |
 
 The settings hold your name, the volume of the music and of everything else, the graphics, and the keys and buttons for
 everything in this table except the settings themselves. A race alone waits while they are open. A race with friends goes on.
+During a race they also have a button to leave it, and a bot then drives on for you.
+
+Graphics has five presets and Auto, which never picks Extreme by itself. Extreme is meant for cards like an RTX 3080. Under All graphics
+options every part of the picture can be changed by itself, on top of the preset. Most effects change at once. Textures, plants, vehicles,
+the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. Show speed puts the pictures per second on the screen.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
-D-pad moves around, A says yes and B goes back. LB and RB change the map, X changes your vehicle in a room and opens the parts in the garage, and View turns
+D-pad moves around, A says yes and B goes back. LB and RB change the map, and in the garage they go on to the maps of the next game mode after the last one. Up and down there change how hard the bots play. In a room the stick picks the button that A presses, and Menu always means the yellow one. X changes your vehicle there and opens the parts in the garage, and View turns
 the sound off. On a PlayStation pad these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.
@@ -111,13 +145,25 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 
 - `src/sim/` holds the track, the physics, the bots and the race rules. It has no browser code, so a server can run it too.
 - `src/sim/style.ts` decides what earns boost and how much, and keeps count for the awards. With friends the server hands out the awards.
-- `src/sim/damage.ts` decides what a crash breaks. The wheels that roll away are only for show, and `src/render/wheels.ts` draws them.
+- `src/sim/cast.ts` lists the bots: name, vehicle, temper and paint. `src/sim/gear.ts` says what each of them wears.
+- `src/sim/bots.ts` drives the bots in a race. `edges.ts` knows what lies beside each road, `hunt.ts` picks whom they ram and from which side,
+  and `feuds.ts` keeps their grudges.
+- `src/sim/damage.ts` decides what a crash breaks, and how much the armour takes. The wheels that roll away are only for show, and `src/render/wheels.ts` draws them.
 - `src/sim/calamity.ts` holds the one big thing that happens in each race: where it can come down, when it begins and whom it hits.
   Its movement depends only on the time since it began. So with friends the server sends that one time, and everybody sees the same.
   `src/render/calamity.ts` draws it.
 - `src/sim/flags.ts` holds the rules of capture the flag: flags, health, scores and the end of a match. A map that has an `arena`
   is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
+- `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper.
 - `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
+- `src/infectedhud.ts` does the same for infected. What the two have in common, such as the small map and the arrows, is in `src/arenahud.ts`.
+  Whoever is infected turns green in the shader of the paint, in `src/render/body.ts`.
+- `src/net/faces.ts` names the pictures that people can pick, and `src/faces.ts` draws them.
+- `src/hud.ts` shows the place, the lap, the speed and the countdown, and afterwards the results.
+- `src/minimap.ts` draws the small map in the corner.
+- `src/chase.ts` moves the camera behind the vehicle that somebody drives.
+- `src/effects.ts` shows and plays what happens in a race: dust, sparks, crashes, warnings and praise.
+- `src/playing.ts` names what everything that shows a race gets to know about it.
 - `src/render/discs.ts` draws the discs and the names over the vehicles.
 - `src/sim/maps/` holds the maps. Its `README.md` says how to make one: roads that split, bridges, jumps, lava and slippery ground.
 - `src/render/` draws all of that with Three.js. Every model and texture is made in code. The sounds are recordings, and `src/sounds/README.md` says where they come from.
@@ -125,11 +171,16 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   that paint, metal and puddles mirror, and `mirror.ts` draws the mirror image in a river. Phones get smaller textures and
   no mirror image, and a computer that cannot keep up drops the mirror image first.
 - `src/music/` holds the music, and `src/music.ts` says which track plays on which screen and map.
+- `src/render/level.ts` holds the graphics presets and every option with its choices, and `src/graphics.ts` the page that changes them.
+  `src/render/sun.ts` draws the shadows, in one picture or in a near and a far one. `film.ts` adds what a camera does, such as glow,
+  light beams, bounced light and motion blur. Phones do not load `film.ts` unless somebody turns one of those on.
 - `src/settings.ts` is the settings page. `src/bindings.ts` says which key and button does what, and `src/volume.ts` how loud
   things are. Only the player's own device keeps all of this.
 - `src/net/` connects friends. The server runs the whole race with the bots and decides the places. Each person's device
   drives their own vehicle, so steering has no delay, and every screen simulates the others between messages.
-- `server/` is the Node program that serves the page and holds the rooms. `door.ts` is what the internet can reach, with its limits.
+- `src/net/hall.ts` holds everybody who is online: the parties, the open matches, and the way from one to the other.
+  `src/net/room.ts` is one room or one match. A party always moves as a whole.
+- `server/` is the Node program that serves the page and runs the hall. `door.ts` is what the internet can reach, with its limits.
 - `cloudflare/` and `wrangler.jsonc` put the game on Cloudflare.
 - The ground is drawn from the same heights that the physics uses, and rocks collide with the same shape that you see.
 

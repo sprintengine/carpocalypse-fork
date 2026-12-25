@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { gearOf, type Gear } from '../sim/gear';
+import { gearOf, type Outfit } from '../sim/gear';
+import { SICK } from '../sim/infected';
 import { PARTS, type Part } from '../sim/ragdoll';
 import type { Race, Racer } from '../sim/race';
 import { PACE, SPECS } from '../sim/vehicle';
@@ -8,6 +9,8 @@ import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from '.
 import { TRUCK_WHEEL } from './vehicles/parts';
 import { flat, underneath } from './under';
 import { BombModels } from './bombs';
+import { RageBubbles } from './rage';
+import { MoveModels, swing } from './moves';
 import { LooseWheels } from './wheels';
 
 interface Actor {
@@ -26,6 +29,8 @@ interface Actor {
   /** What casts a shadow: the body first, then the wheels. */
   casters: { body: THREE.Object3D[]; wheels: THREE.Object3D[] };
   thrown: boolean;
+  /** They have caught it, and the flash has not been at its brightest yet. */
+  flash: boolean;
   /** The wheels that were off in the last picture, with one bit for each. */
   lost: number;
 }
@@ -41,6 +46,7 @@ const NEAR = { body: 30, wheels: 14 };
 const LEAN = { most: 0.1, force: 26, level: 0.7, quick: 8, rider: 0.35 };
 /** How high the seat of the bike is, in metres above its middle. */
 const HIPS = 0.72;
+const GREEN = new THREE.Color(SICK);
 const side = new THREE.Vector3();
 /** Leans something to the side around a point that is `y` metres above its middle. */
 const pivot = (o: THREE.Object3D, lean: number, y: number): void => {
@@ -53,17 +59,20 @@ export class Actors {
   readonly list: Actor[];
   private readonly loose: LooseWheels;
   private readonly bombs: BombModels;
+  readonly rage = new RageBubbles();
+  private readonly moves: MoveModels;
 
-  constructor(private readonly race: Race, private readonly few = false, wears: (id: number) => Gear = gearOf) {
+  constructor(private readonly race: Race, private readonly few = false, wears: (id: number) => Outfit = gearOf) {
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
     this.bombs = new BombModels(race.bombs.list, !few);
-    this.group.add(this.loose.group, this.bombs.group);
+    this.moves = new MoveModels(race.moves, few);
+    this.group.add(this.loose.group, this.bombs.group, this.moves.group, this.rage.group);
     this.list = race.racers.map((r) => {
       const model = buildVehicle(r.vehicle.kind, r.colour, wears(r.id));
       const under = new THREE.Mesh(flat, underneath.clone());
       this.group.add(model.root, under);
       const bike = r.vehicle.kind === 'bike';
-      const seated = bike ? buildSeatedRider(r.colour) : null;
+      const seated = bike ? buildSeatedRider(r.colour, model.ill) : null;
       if (seated) model.tilt.add(seated);
       const casters: Actor['casters'] = { body: [], wheels: [] };
       const find = (o: THREE.Object3D, wheel: boolean): void => {
@@ -73,7 +82,7 @@ export class Actors {
       };
       if (few) find(model.root, false);
       const a: Actor = {
-        casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false, lost: 0,
+        casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false, flash: true, lost: 0,
         p0: new THREE.Vector3(), p1: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(),
       };
       this.read(r, a);
@@ -88,6 +97,8 @@ export class Actors {
     for (const a of this.list) for (const c of a.model.crew) c.mesh.geometry = c.whole;
     this.loose.clear();
     this.bombs.dispose();
+    this.rage.dispose();
+    this.moves.dispose();
     free(this.group);
     for (const a of this.list) a.under.material.dispose();
   }
@@ -104,7 +115,7 @@ export class Actors {
     }
     if (r.ragdoll) {
       if (!a.parts) {
-        a.parts = buildRider(r.colour);
+        a.parts = buildRider(r.colour, a.model.ill);
         for (const part of PARTS) this.group.add(a.parts[part]);
       }
       const fresh = !a.thrown;
@@ -139,6 +150,7 @@ export class Actors {
       a.model.root.position.lerpVectors(a.p0, a.p1, t);
       a.model.root.quaternion.slerpQuaternions(a.q0, a.q1, t);
       const bike = v.kind === 'bike';
+      this.turn(a, !!this.race.infected?.sick(r), dt);
       this.shade(a, s);
       if (this.few) {
         const far = a.model.root.position.distanceTo(eye);
@@ -151,6 +163,7 @@ export class Actors {
       if (bike) {
         this.tip(a, r, dt);
       }
+      if (a.model.bumper) swing(a.model, r.used);
       a.model.wheels.forEach((w, k) => {
         const sim = bike ? [v.wheels[k * 2], v.wheels[k * 2 + 1]] : [v.wheels[k]];
         const drop = sim.reduce((n, x) => n + x.drop, 0) / sim.length;
@@ -175,6 +188,22 @@ export class Actors {
     });
     this.loose.tick(dt * PACE);
     this.bombs.draw();
+    this.rage.draw(dt, eye, (id) => this.list[id].model.root.position);
+    this.moves.draw(t);
+  }
+
+  /** Turns somebody green in 0.4 seconds, with a flash at the end of it, or makes them healthy again. */
+  private turn(a: Actor, sick: boolean, dt: number): void {
+    const { ill } = a.model;
+    // The first frame of a page can lie a little in the past.
+    dt = Math.max(0, dt);
+    if (!sick) {
+      ill.value = Math.max(0, Math.min(1, ill.value) - dt / 0.4);
+      a.flash = true;
+    } else if (a.flash) {
+      ill.value = Math.min(2, ill.value + dt * 5);
+      a.flash = ill.value < 2;
+    } else ill.value = Math.max(1, ill.value - dt * 1.6);
   }
 
   /** Leans a bike into its bend. The physics keeps it square to the ground, so this is only for the eye. */
@@ -212,7 +241,7 @@ export class Actors {
     });
   }
 
-  /** Lays the shade on the ground. It fades as the vehicle leaves the ground or rolls over. */
+  /** Lays the shade on the ground, or a green light under somebody infected. It fades as the vehicle leaves the ground or rolls over. */
   private shade(a: Actor, s: (typeof SPECS)[keyof typeof SPECS]): void {
     const { position: p, quaternion: q } = a.model.root;
     // It may be on a bridge.
@@ -223,13 +252,15 @@ export class Actors {
     const dark = Math.max(0, 1 - Math.max(0, high) / 1.6) * Math.max(0, up.y);
     a.under.visible = dark > 0.02;
     if (!a.under.visible) return;
+    const ill = Math.min(1, a.model.ill.value);
     a.under.material.opacity = dark * 0.85;
+    a.under.material.color.lerpColors(underneath.color, GREEN, ill * 0.8);
     const slope = new THREE.Vector3(heightAt(p.x - 1, p.z) - heightAt(p.x + 1, p.z), 2, heightAt(p.x, p.z - 1) - heightAt(p.x, p.z + 1)).normalize();
     const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
     const side = new THREE.Vector3().crossVectors(slope, nose).normalize();
     a.under.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, slope, nose.crossVectors(side, slope)));
     a.under.position.set(p.x, y, p.z).addScaledVector(slope, 0.05);
-    a.under.scale.set((s.wheelX + s.wheelR) * 2.5, 1, (s.front + s.wheelR) * 2.6);
+    a.under.scale.set((s.wheelX + s.wheelR) * (2.5 + ill * 1.3), 1, (s.front + s.wheelR) * (2.6 + ill * 0.9));
   }
 
   /** Where the camera should look: the vehicle, or the rider who is flying through the air. */

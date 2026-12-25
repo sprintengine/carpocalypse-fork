@@ -8,7 +8,7 @@ export interface Base { x: number; z: number; yaw: number; radius: number }
 
 /** A solid block with flat sides, such as a wall of a fort or the roof of a cave. Sizes are half sizes, in metres. */
 export interface Block { x: number; y: number; z: number; yaw: number; size: [x: number, y: number, z: number]; /** `cliff` is not drawn, because the land already looks too steep there. */
-  look: 'metal' | 'ramp' | 'roof' | 'cliff'; tilt?: number }
+  look: 'metal' | 'ramp' | 'roof' | 'cliff' | 'stone' | 'wreck'; tilt?: number }
 
 /** A hole in the ground that throws whoever is on it into the air whenever it blows. */
 export interface Vent { x: number; z: number; radius: number; /** How fast it throws a vehicle up, in m/s. */ up: number; /** When in its round it blows, in seconds. */ at: number }
@@ -19,10 +19,17 @@ export interface Ramp { x: number; z: number; yaw: number; long: number; half: n
 /** The colours of the two teams. */
 export const TEAMS = [{ name: 'Blue', colour: '#2478ff' }, { name: 'Purple', colour: '#b13cff' }] as const;
 
-/** An open field on which two teams play. Everything on it is the same after half a turn around the middle, so neither side is better. */
+/** What people can play. A map with an arena is for one or more of the last two, and every other map is for racing. */
+export type Mode = 'race' | 'flags' | 'infected';
+
+/** An open field on which people play against each other. Where two teams do, everything is the same after half a turn around the middle, so neither side is better. */
 export interface Arena {
+  /** What people play here. The first one is the usual one. */
+  plays: Exclude<Mode, 'race'>[];
+  /** The two sides differ, so nothing is copied to the other side. No teams can play here. */
+  lone?: true;
   /** A volcano when it is left out. */
-  look?: 'ice';
+  look?: 'ice' | 'sand';
   bases: [Base, Base];
   kind: (x: number, z: number) => Kind;
   /** The ways across, for bots that pick one, each as the place in its middle. A jump has the place in front of its ramp on the side of the first team. */
@@ -69,5 +76,5 @@ export function addBlockColliders(R: typeof RAPIER, world: RAPIER.World, blocks:
 
 /** How much later than the others a place has its turn. */
 const lateAt = (a: Arena, x: number, z: number): number => a.holes?.find((h) => Math.hypot(h.x - x, h.z - z) < h.radius + 2)?.late ?? 0;
-/** How high the lava stands on a path that floods, or the water where the ice has broken. It is -Infinity where and when there is none. */
-export const floodAt = (a: Arena, x: number, z: number, time: number): number => (a.kind(x, z) === 'flood' && tideAt(time, lateAt(a, x, z)) === 2 ? a.flood : -Infinity);
+/** How high the lava stands on a path that floods, or the water where the ice has broken. It is -Infinity where and when there is none. The time comes first, because `kind` takes far longer to say, and every vehicle asks in every step. */
+export const floodAt = (a: Arena, x: number, z: number, time: number): number => (tideAt(time, lateAt(a, x, z)) === 2 && a.kind(x, z) === 'flood' ? a.flood : -Infinity);

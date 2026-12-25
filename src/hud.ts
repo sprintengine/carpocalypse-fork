@@ -1,0 +1,108 @@
+import type { Sound } from './audio';
+import { portraitOf } from './faces';
+import type { Minimap } from './minimap';
+import type { Playing } from './playing';
+import { livery } from './render/models';
+import type { Award, Feat } from './sim/style';
+import { PACE } from './sim/vehicle';
+
+const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
+const nth = (n: number): string => (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+const clock = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+/** Puts something on the page, but only when it is not there already. */
+export const set = (q: string, html: string): void => {
+  const e = $(q);
+  if (e.innerHTML !== html) e.innerHTML = html;
+};
+const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+const DID: Record<Feat, (n: number, icy: boolean) => string> = {
+  air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`, bomb: (n) => `bombed people ${times(n)}`, move: (n) => `got people with a special move ${times(n)}`,
+  lava: (n, icy) => `fell into the ${icy ? 'water' : 'lava'} ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
+};
+
+/** What lies over the picture in every race: the place, the lap, the speed and the countdown. After it, the results. */
+export class Hud {
+  private lastCount = 9;
+  /** What the list on the results says. */
+  private listed = '';
+
+  constructor(private readonly sound: Sound, private readonly minimap: Minimap, private readonly nameOf: (id: number) => string, private readonly faceOf: (id: number) => string) {}
+
+  /** Gets ready for the countdown of a new race. */
+  begin(): void {
+    this.lastCount = 9;
+  }
+
+  /** Shows how the race goes for this player. Call it once per frame. */
+  tick(on: Playing): void {
+    const { race: r, mine, board, teams, plague } = on;
+    const me = r.racers[mine];
+    set('#place', `${me.place}<small>${nth(me.place)}</small>`);
+    const { track } = on.stage;
+    const left = Math.max(0, track.distance(r.laps) - me.progress);
+    set('#lap', !track.round ? `${(left / 1000).toFixed(1)} km` : `${Math.min(r.laps, Math.max(1, Math.floor(me.progress / track.length) + 1))}/${r.laps}`);
+    set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6 * PACE)}<small> km/h</small>`);
+    document.body.style.setProperty('--fuel', me.fuel.toFixed(3));
+    document.body.classList.toggle('armed', r.bombs.ready(me));
+    const { lit } = me.vehicle;
+    $('#fuel').classList.toggle('lit', lit);
+    // Once they have used it, they know the button.
+    if (lit) $('#fuel').classList.add('known');
+    const count = plague ? plague.count : Math.ceil(-r.time / PACE);
+    if (count !== this.lastCount && count <= 3 && count >= 0) {
+      if (count) this.sound.beep();
+      // Whoever comes later has missed the start.
+      else if (this.lastCount < 9) this.sound.go();
+      this.lastCount = count;
+    }
+    $('#big').classList.toggle('words', !!board?.result);
+    const out = r.flags?.lives[mine].out ?? 0;
+    if (plague) set('#big', me.finishedAt === null ? plague.big : plague.result || `${me.place}${nth(me.place)}`);
+    else if (teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? teams.result : String(Math.ceil(out / PACE)));
+    else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
+    this.minimap.draw(on);
+  }
+
+  /** Lists who came where. */
+  results({ race, mine, board, plague }: Playing, seed: number): void {
+    const list = $('#results ol');
+    // This runs in every frame, and new pictures would flicker, so the list stays until something in it changes.
+    const { flags, infected } = race;
+    const says = JSON.stringify([seed, mine, race.standings.map((r) => [r.id, r.finishedAt, this.nameOf(r.id), this.faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])], infected?.over, infected?.patients.map((q) => [q.caught, q.stood, Math.floor(q.lasted)])]);
+    if (says === this.listed) return;
+    this.listed = says;
+    list.classList.toggle('arena', !!board);
+    list.classList.toggle('plague', !!plague);
+    if (board) return board.results(list);
+    list.innerHTML = '';
+    for (const r of race.standings) {
+      const li = document.createElement('li');
+      li.className = r.id === mine ? 'me' : '';
+      const { paint } = livery(r.colour);
+      const dot = portraitOf(this.faceOf(r.id)) ?? document.createElement('i');
+      if (dot instanceof HTMLImageElement) dot.style.setProperty('--paint', paint);
+      else dot.style.background = paint;
+      const cells = [String(r.place), this.nameOf(r.id), r.finishedAt === null ? '' : clock(r.finishedAt / PACE)].map((t) => {
+        const s = document.createElement('span');
+        s.textContent = t;
+        return s;
+      });
+      li.append(cells[0], dot, cells[1], cells[2]);
+      list.append(li);
+    }
+  }
+
+  /** Says what this player earned, and what people did best. */
+  praise({ race, mine }: Playing, won: number, given: Award[] | null): void {
+    const icy = race.track.map.arena?.look === 'ice';
+    const pay = document.createElement('p');
+    pay.className = 'me';
+    pay.textContent = `You earned ${won} points`;
+    $('#awards').replaceChildren(pay, ...(given ?? (race.judge ? race.awards : [])).map((a) => {
+      const p = document.createElement('p');
+      p.className = a.id === mine ? 'me' : '';
+      p.textContent = `${this.nameOf(a.id)} ${DID[a.feat](a.n, icy)}`;
+      return p;
+    }));
+  }
+}
