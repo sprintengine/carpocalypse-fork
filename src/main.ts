@@ -1349,7 +1349,7 @@ function frame(now: number): void {
     // Behind the podium nobody sees or hears the rest of the race.
     if (!podium) {
       for (const e of race.events) handle(e);
-      trail(dt);
+      if (!waits) trail(dt);
       landings();
     }
     race.events = [];
@@ -1454,6 +1454,8 @@ settings = new Settings(autoFor(), input, sound, rate, !!film);
 settings.onLook = (now: Look) => {
   for (const k of KNOBS) if (isLive(k, !!film)) gfx[k] = now[k];
   film?.set(gfx);
+  // From now on the picture says nothing about how fast this machine is on medium.
+  if (Object.keys(changes()).length) judge.end();
   ratio = firstRatio();
   best = mostFor(level, gfx, devicePixelRatio);
   slow = quick = 0;
