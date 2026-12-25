@@ -317,21 +317,23 @@ function home(): void {
   menu.setLobby(null);
   history.replaceState(null, '', location.pathname);
   if (settings?.late) location.reload();
-  if (!director) {
-    clear();
-    // A phone gets fewer vehicles, which saves its battery.
-    race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20);
-    // It has been going for a while already.
-    race.time = -0.1;
-    while (race.time < 4) race.step();
-    race.events = [];
-    actors = new Actors(race, gfx.lean);
-    scene.add(actors.group);
-    beware(false);
-    director = new Director(race, actors);
-  }
+  if (!director) extras();
   menu.show('home');
   mode('menu');
+}
+/** Starts a new race between bots behind the landing page. */
+function extras(): void {
+  clear();
+  // A phone gets fewer vehicles, which saves its battery.
+  race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20);
+  // It has been going for a while already.
+  race.time = -0.1;
+  while (race.time < 4) race.step();
+  race.events = [];
+  actors = new Actors(race, gfx.lean);
+  scene.add(actors.group);
+  beware(false);
+  director = new Director(race, actors);
 }
 /** Gets the calamity of this race ready. */
 function beware(heard: boolean): void {
@@ -1273,8 +1275,9 @@ function frame(now: number): void {
       trail(dt);
       // A one-way map comes to an end, so the race behind the landing page starts again.
       if (director && !stage.track.round && race.racers.some((r) => r.finishedAt !== null)) {
-        clear();
-        home();
+        // Somebody may be on the way to the lobby, so only the race changes, and the picture dips.
+        extras();
+        menu.show('home');
       }
     }
   } else if (race && actors) {
