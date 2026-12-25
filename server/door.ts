@@ -3,7 +3,7 @@ import type { IncomingMessage, Server } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { Room, type Send } from '../src/net/room';
 import { CODE, isKind, LETTERS, type Ask, type Tell } from '../src/net/wire';
-import { isMap, type MapId } from '../src/sim/maps';
+import { isMap, type MapId, type Mode } from '../src/sim/maps';
 
 export interface Limits {
   /** How many games may run at once. */
@@ -96,7 +96,7 @@ export class Door {
           if (code && !CODE.test(code)) return no('gone');
           // The first one who comes with a code opens the game, and the others find it there. So people can agree on a
           // code of their own, and a game comes back after the server has restarted.
-          const found = (code && this.rooms.get(code)) || this.open(isMap(ask.map) ? ask.map : 'canyon', from, code);
+          const found = (code && this.rooms.get(code)) || this.open(isMap(ask.map) ? ask.map : 'canyon', ask.mode, from, code);
           if (!found) return no('full');
           const mine = found.join(send, ask.kind, ask.token, () => randomBytes(12).toString('hex'), ask.name, ask.gear);
           if (!mine) return no('full');
@@ -115,18 +115,18 @@ export class Door {
   }
 
   /** Opens a room, in the place of an empty one if there are too many. */
-  private open(map: MapId, owner: string, code?: string): Room | null {
+  private open(map: MapId, mode: Mode | undefined, owner: string, code?: string): Room | null {
     const own = (r: Room): boolean => this.owners.get(r) === owner;
     const crowded = (): boolean => [...this.rooms.values()].filter(own).length >= PER_ADDRESS.rooms;
     const full = (): boolean => this.rooms.size >= this.limits.rooms;
     if (crowded()) this.evict(own);
     if (full()) this.evict(() => true);
-    return crowded() || full() ? null : this.make(map, owner, code);
+    return crowded() || full() ? null : this.make(map, mode, owner, code);
   }
 
-  private make(map: MapId, owner: string, code?: string): Room {
+  private make(map: MapId, mode: Mode | undefined, owner: string, code?: string): Room {
     while (!code || this.rooms.has(code)) code = Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
-    const room = new Room(code, map, () => performance.now());
+    const room = new Room(code, map, () => performance.now(), mode);
     this.rooms.set(code, room);
     this.owners.set(room, owner);
     return room;

@@ -104,3 +104,13 @@ test('the first one who brings a code opens the game, and the others find it the
   friend.ws.send(join({ code: 'Smith1' }));
   expect(await friend.next('room')).toMatchObject({ code: 'SMITH1', kinds: ['jeep', 'jeep'] });
 });
+
+test('a game opens with the mode that was asked for, or with the usual one', async () => {
+  await openDoor(4);
+  const modes: unknown[] = ['infected', undefined, 'constructor', { a: 1 }];
+  for (const [i, mode] of modes.entries()) {
+    const { ws, next } = await caller(`1.1.1.${i}`);
+    ws.send(join({ map: 'frost', mode }));
+    expect(await next('room')).toMatchObject({ map: 'frost', mode: i ? 'flags' : 'infected' });
+  }
+});
