@@ -29,3 +29,29 @@ test('sounds from before the browser allows any are left out, and do not all go 
   sound.beep();
   expect(started).toBe(1);
 });
+
+test('a recording that did not arrive is fetched again by itself a while later', async () => {
+  vi.useFakeTimers();
+  let online = false;
+  const fetched = vi.fn(async () => ({ ok: online, arrayBuffer: async () => new ArrayBuffer(0) }));
+  const ctx = { state: 'running', currentTime: 0, sampleRate: 48000, destination: {}, decodeAudioData: async () => ({}), createGain: node, createDynamicsCompressor: node, createBufferSource: node };
+  vi.stubGlobal('document', { addEventListener: () => {} });
+  vi.stubGlobal('localStorage', { getItem: () => null });
+  vi.stubGlobal('fetch', fetched);
+  vi.stubGlobal('AudioContext', function () {
+    return ctx;
+  });
+  const sound = new Sound();
+  vi.spyOn(sound.music, 'start').mockImplementation(() => {});
+  sound.start();
+  await vi.advanceTimersByTimeAsync(1000);
+  const first = fetched.mock.calls.length;
+  expect(first).toBeGreaterThan(10);
+  online = true;
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(fetched).toHaveBeenCalledTimes(first * 2);
+  // Once they are there, nothing asks any more.
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(fetched).toHaveBeenCalledTimes(first * 2);
+  vi.useRealTimers();
+});

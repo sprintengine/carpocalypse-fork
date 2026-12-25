@@ -35,6 +35,9 @@ const ENGINES: Record<VehicleKind, { idle: number; full: number; vol: number }> 
 interface Loop { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode }
 
 /** Plays the recordings. They are fetched after the first picture, so they do not hold up the game. */
+/** How long a recording that did not arrive is left alone, in milliseconds. */
+const AGAIN = 10_000;
+
 export class Sound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -82,6 +85,13 @@ export class Sound {
     const { ctx } = this;
     void this.fetch(name).then(async (data) => {
       if (data) this.ready.set(name, await ctx.decodeAudioData(data));
+      // The connection was gone for a moment, so it tries again a while later.
+      else {
+        setTimeout(() => {
+          this.asked.delete(name);
+          this.buffer(name);
+        }, AGAIN);
+      }
       this.raw.delete(name);
     }).catch(() => {});
     return null;

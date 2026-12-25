@@ -511,6 +511,16 @@ $('#back').addEventListener('click', () => {
   else if (current === 'menu' && menu.screen === 'garage' && link) menu.show('room');
   else home();
 });
+$('#quit').addEventListener('click', () => {
+  if (current !== 'race') return;
+  $('#close').click();
+  clear();
+  // A bot drives on for them, and the others go on racing.
+  link?.back();
+  mine = menu.lobby?.you ?? 0;
+  mode('menu');
+  menu.show(link ? 'room' : 'garage');
+});
 $('#meet').addEventListener('click', () => {
   sound.start();
   meet();
