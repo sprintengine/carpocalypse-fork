@@ -75,8 +75,7 @@ export class Input {
     addEventListener('blur', () => {
       this.keys.clear();
     });
-    // The test yard adds one of its own.
-    const pedals = pad.getElementsByClassName('pedal') as HTMLCollectionOf<HTMLElement>;
+    const pedals = [...pad.querySelectorAll<HTMLElement>('[data-pedal]')];
     // Which pedal each finger is on. The newest one counts, and lifting it goes back to the one before.
     const feet = new Map<number, string>();
     const press = (): void => {

@@ -35,6 +35,6 @@ test.each(mapsFor('race'))('friends on bad connections see each other in the rig
   expect(share(off, 0.5)).toBeLessThan(1.2);
   expect(share(off, 0.95)).toBeLessThan(5);
   expect(share(jumps, 0.99)).toBeLessThan(0.4);
-  // Somebody may just have overtaken, and that news takes a moment.
-  friends.forEach((f) => f.race!.racers.slice(0, 3).forEach((r, i) => expect(Math.abs(r.place - friends[0].race!.racers[i].place)).toBeLessThan(3)));
+  // In a tight pack a few metres are several places, and news of them takes a moment.
+  friends.forEach((f) => f.race!.racers.slice(0, 3).forEach((r, i) => expect(Math.abs(r.progress - friends[0].race!.racers[i].progress)).toBeLessThan(12)));
 });

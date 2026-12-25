@@ -555,7 +555,7 @@ export class Race {
     if (r.remote) r.wait = 0;
     if (r.wait) {
       r.wait = Math.max(0, r.wait - DT);
-      Object.assign(r.controls, { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false });
+      Object.assign(r.controls, { throttle: 0, brake: 0, steer: 0, handbrake: r.wait > 0, boost: false });
       // Ice and steep roads would carry them off again, so only the springs may move.
       v.body.setLinvel(v3(0, Math.min(0, v.body.linvel().y), 0), true);
       r.farAt = this.time;
@@ -649,6 +649,8 @@ export class Race {
       if (r.ease && !r.ease.step(DT)) r.ease = null;
       if (r.remote) this.catchUp(r);
       else if (r.bot || r.finishedAt !== null) (this.pilot ?? this.bots).drive(r);
+      // Bots cannot catch a slide yet. In the test yard the player picks how it drives.
+      if (!this.practice) r.vehicle.pro = !r.bot && r.finishedAt === null && r.vehicle.kind !== 'bike';
       this.hold(r, go);
       this.park(r);
       this.light(r);
