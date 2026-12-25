@@ -37,6 +37,8 @@ const NEAR = { guard: 66, foe: 30 };
  * is right in front of them or right behind them.
  */
 const COVER: Record<Role, [ahead: number, side: number]> = { attack: [15, 10], chase: [11, -11], escort: [-10, 8], guard: [-13, -8] };
+/** Whoever leads their carrier home stays at least this far ahead, in metres, and turns round where there is this much room on both sides. */
+const LEAD = { from: 40, room: 8 };
 /** Foes who are this close to their carrier come first. */
 const THREAT = 32;
 /** They think again after this many steps. */
@@ -99,6 +101,13 @@ export class Raiders {
     const { pos, fwd, body } = friend.vehicle;
     const vel = body.linvel();
     const pace = Math.hypot(vel.x, vel.z);
+    // Whoever is further on the way home leads them there. They turn round early and where there is room, and not in a cave.
+    const home = nav.home(teamOf(r.id), -1, dry);
+    if (nav.costAt(home, r.vehicle.pos.x, r.vehicle.pos.z) < nav.costAt(home, pos.x, pos.z) - 6) {
+      const path = nav.path(home, pos.x, pos.z, 160);
+      const [u, v] = path.find(([x, z], i) => i * 2.5 > LEAD.from + Math.abs(side) && nav.roomAt(x, z) > LEAD.room) ?? path[path.length - 1] ?? [pos.x, pos.z];
+      return { x: u, z: v, way: nav.to(u, v, dry), most: Math.max(10, pace + (this.far(r, { x: u, z: v }) - 10) * 0.6) };
+    }
     const [dx, dz] = pace > 3 ? [vel.x / pace, vel.z / pace] : [fwd.x, fwd.z];
     // Two of them attack, and they take one side each.
     const s = Math.floor(r.id / 2) === 2 ? -side * 1.7 : side;
