@@ -296,6 +296,8 @@ export class Calamity {
   readonly hits = new Set<number>();
   private readonly salt: number;
   private block: RAPIER.Collider | null = null;
+  /** The tree still stands at its old place. */
+  private stands = true;
 
   private constructor(private readonly R: typeof RAPIER, private readonly race: Race, places: Place[], seed: number) {
     // It has random numbers of its own, so that the bots of a race stay as they are.
@@ -399,6 +401,17 @@ export class Calamity {
   private close(now: Body | null, t: number): void {
     const { plan, race } = this;
     if (plan.kind !== 'tree') return;
+    if (this.stands && t >= plan.hit) {
+      // Nothing is left where it stood. Somebody who comes back to the race later gets here with their first step.
+      this.stands = false;
+      const { x, z } = plan.prop;
+      const old: RAPIER.Collider[] = [];
+      race.world.forEachCollider((c) => {
+        const at = c.translation();
+        if (Math.hypot(at.x - x, at.z - z) < 0.01) old.push(c);
+      });
+      for (const c of old) race.world.removeCollider(c, true);
+    }
     const lies = !!now && t > plan.hit + 0.15;
     if (lies && !this.block) {
       const line = sub(now.b, now.a);

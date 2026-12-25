@@ -3,7 +3,7 @@ import { readNews, writeNews } from '../src/net/wire';
 import { mapsFor, trackOf, type MapId } from '../src/sim/maps';
 import { DT, initPhysics, Race, type Racer } from '../src/sim/race';
 import type { Route } from '../src/sim/track';
-import { add, len, mul, sub } from '../src/sim/vec';
+import { add, dot, len, mul, sub, v3 } from '../src/sim/vec';
 import { HOME, MOBILE, racing } from './network';
 
 vi.setConfig({ testTimeout: 180_000 });
@@ -88,6 +88,38 @@ function meets(map: MapId, seed: number, careful: boolean): boolean {
 test.each(maps)('a leader who drives on flat out can be hit on %s, and one who looks up in time is not', (map) => {
   expect(SEEDS.filter((seed) => meets(map, seed, false)).length).toBeGreaterThan(0);
   expect(SEEDS.filter((seed) => meets(map, seed, true))).toEqual([]);
+});
+
+test('the giant tree is solid until it falls, and nothing is left where it stood', () => {
+  const track = trackOf('jungle');
+  for (const seed of SEEDS) {
+    /** A jeep beside the road drives at the tree. Returns how far beyond the tree it gets. */
+    const beyond = (since: number | null): number => {
+      const race = new Race(track, ['jeep'], seed);
+      const [{ vehicle: v }, plan] = [race.racers[0], race.calamity!.plan];
+      if (plan.kind !== 'tree') throw new Error('no tree');
+      race.calamity!.since = since === null ? null : since - plan.end;
+      const { prop, way } = plan;
+      const high = (d: number): number => track.heightAt(prop.x + way.z * d, prop.z - way.x * d);
+      // One of the trees stands under a bank, so the jeep comes from the higher side.
+      const along = mul(v3(way.z, 0, -way.x), high(-6) >= high(6) ? 1 : -1);
+      const from = add(v3(prop.x, 0, prop.z), mul(along, -14));
+      v.place(v3(from.x, Math.max(track.heightAt(from.x, from.z), prop.y) + 1, from.z), Math.atan2(along.x, along.z), 20);
+      let far = -Infinity;
+      for (let i = 0; i < 90; i++) {
+        Object.assign(race.racers[0].controls, { throttle: 1, steer: 0 });
+        race.step();
+        far = Math.max(far, dot(sub(v.pos, v3(prop.x, 0, prop.z)), along));
+      }
+      race.dispose();
+      return far;
+    };
+    expect(beyond(null)).toBeLessThan(0);
+    // This is also what somebody finds who joins the race again afterwards.
+    expect(beyond(-1)).toBeGreaterThan(5);
+    // The next race has the tree again.
+    expect(beyond(null)).toBeLessThan(0);
+  }
 });
 
 test('the news says when it began', () => {
