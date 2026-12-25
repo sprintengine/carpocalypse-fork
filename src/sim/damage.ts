@@ -1,6 +1,6 @@
 import type { Race, Racer } from './race';
 import { PACE, type VehicleKind } from './vehicle';
-import { add, mul, rotate, sub, v3, type V3 } from './vec';
+import { add, dot, len, mul, rotate, sub, v3, type V3 } from './vec';
 
 /** How long a wreck lies on the road before it is whole again, in seconds of the race. Bikes throw their riders more often, so it takes them less. */
 export const wrecked = (kind: VehicleKind): number => (kind === 'bike' ? 1.7 : 2.7) * PACE;
@@ -24,6 +24,9 @@ export const HARD = { wheel: 8, body: 17, wreck: 25, landing: 22 };
 export const TRUCK = { wheel: 14, body: 24, wreck: 31, landing: 28 };
 /** A wheel can be hit this far inwards from its middle, and this far beyond the tyre, in metres. */
 const ZONE = { inwards: 0.5, beyond: 0.25 };
+
+/** How much of a ram each end of a vehicle feels. There is armour on the front, so whoever hits with the nose gets off lightly. */
+export const ARMOUR = { nose: 0.4, rest: 1.3 };
 
 interface State {
   /** How long nothing can break yet. */
@@ -70,17 +73,45 @@ export class Damage {
     s.since = 0;
   }
 
+  /**
+   * What a vehicle feels of a ram by another one, compared with what it would without any armour. It is null while the two do
+   * not touch. What counts is the place of the hit, because a long flank can be hit far from its middle.
+   */
+  armour(r: Racer, by: Racer): number | null {
+    const [v, w] = [r.vehicle, by.vehicle];
+    if (len(sub(w.pos, v.pos)) > len(v.spec.half) + len(w.spec.half) + 2) return null;
+    const at = this.hitAt(r, by);
+    if (!at) return null;
+    // A corner belongs to the front when they were driving that way, and to the side when somebody came from there.
+    const [ahead, aside] = [at.z / v.spec.half.z, Math.abs(at.x) / v.spec.half.x];
+    const closing = sub(v.expected, w.expected);
+    const nose = ahead > 0.8 && (ahead > aside + 0.1 || dot(closing, v.fwd) > 0.6 * len(closing));
+    return nose ? ARMOUR.nose : ARMOUR.rest;
+  }
+
+  /** How hard the collision of this step was for them, as a change of speed. A ram counts for less on the nose and for more elsewhere. */
+  felt(r: Racer): number {
+    const v = r.vehicle;
+    if (v.impact < 1.5 || v.cleanLanding) return v.impact;
+    for (const o of this.race.racers) {
+      const part = o === r ? null : this.armour(r, o);
+      if (part !== null) return v.impact * part;
+    }
+    return v.impact;
+  }
+
   private crash(r: Racer, s: State): void {
     const v = r.vehicle;
+    const impact = this.felt(r);
     const hard = v.kind === 'truck' ? TRUCK : HARD;
-    if (s.roof > ROOF || (!v.cleanLanding && v.impact > hard.wreck)) return this.race.throwRider(r);
-    if (v.impact < hard.wheel || (v.lost && s.since < AGAIN)) return;
+    if (s.roof > ROOF || (!v.cleanLanding && impact > hard.wreck)) return this.race.throwRider(r);
+    if (impact < hard.wheel || (v.lost && s.since < AGAIN)) return;
     if (v.cleanLanding && v.impact < hard.landing) return;
-    const at = this.hitAt(r);
+    const at = this.hitAt(r) ?? v3();
     const near = this.nearest(r, at);
     const { local } = near.w;
     const on = Math.abs(at.x) > v.spec.wheelX - ZONE.inwards && Math.abs(at.z - local.z) < v.spec.wheelR + ZONE.beyond;
-    if (!on && v.impact < hard.body) return;
+    if (!on && impact < hard.body) return;
     this.tear(r, near.i);
   }
 
@@ -104,15 +135,15 @@ export class Damage {
     this.tear(r, this.nearest(r, rotate({ x: -x, y: -y, z: -z, w }, sub(at, v.pos))).i);
   }
 
-  /** The middle of the last collision, as the vehicle sees it. A flat wall across the nose has its middle between the wheels. */
-  private hitAt(r: Racer): V3 {
+  /** The middle of the last collision, as the vehicle sees it, or of the one with another vehicle. It is null when they touch nothing. A flat wall across the nose has its middle between the wheels. */
+  private hitAt(r: Racer, by?: Racer): V3 | null {
     const v = r.vehicle;
     const { world } = this.race;
     let sum = v3();
     let all = 0;
     for (let i = 0; i < v.body.numColliders(); i++) {
       const own = v.body.collider(i);
-      world.contactPairsWith(own, (other) => world.contactPair(own, other, (m, flipped) => {
+      world.contactPairsWith(own, (other) => (!by || other.parent()?.handle === by.vehicle.body.handle) && world.contactPair(own, other, (m, flipped) => {
         for (let k = 0; k < m.numContacts(); k++) {
           const p = flipped ? m.localContactPoint2(k) : m.localContactPoint1(k);
           if (!p || m.contactDist(k) > 0.05) continue;
@@ -123,6 +154,6 @@ export class Damage {
         }
       }));
     }
-    return all ? mul(sum, 1 / all) : sum;
+    return all ? mul(sum, 1 / all) : null;
   }
 }

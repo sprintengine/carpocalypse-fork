@@ -1,6 +1,7 @@
 import { RACERS, type Moving, type Race, type Racer } from '../sim/race';
 import { TOLD } from '../sim/bombs';
 import type { Life, Match, Result } from '../sim/flags';
+import type { Bite } from '../sim/cast';
 import type { Gear } from '../sim/gear';
 import type { MapId } from '../sim/maps';
 import type { Award } from '../sim/style';
@@ -27,11 +28,13 @@ export function clean(name: unknown): string {
 
 /** What a browser asks for. */
 export type Ask =
-  | { t: 'join'; code?: string; token?: string; kind: VehicleKind; map?: MapId; name?: string; gear?: Gear }
+  | { t: 'join'; code?: string; token?: string; kind: VehicleKind; map?: MapId; bots?: Bite; name?: string; gear?: Gear }
   | { t: 'kind'; kind: VehicleKind }
   | { t: 'name'; name: string }
   | { t: 'gear'; gear: Gear }
   | { t: 'map'; map: MapId }
+  /** How hard the bots play. */
+  | { t: 'bots'; bots: Bite }
   /** Starts the countdown, in which everybody picks a vehicle. */
   | { t: 'go' }
   | { t: 'ready' }
@@ -44,8 +47,8 @@ export const BUILD = __BUILD__;
 
 /** What the server says. A name is empty for people who have not given one. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
 export type Tell =
-  | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; /** The version of the game that the server runs. */ build: string }
-  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; gears: Gear[]; you: number; map: MapId }
+  | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; bots: Bite; /** The version of the game that the server runs. */ build: string }
+  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; gears: Gear[]; you: number; map: MapId; bots: Bite }
   /** Who did what best so far, for everybody who has finished. */
   | { t: 'awards'; awards: Award[] }
   | { t: 'end' }
