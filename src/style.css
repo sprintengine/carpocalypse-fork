@@ -324,6 +324,7 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #meet { padding: .3em 0; border: 0; border-bottom: 3px solid transparent; font: inherit; font-size: clamp(20px, 4.6vh, 40px); text-transform: uppercase; }
 #meet:hover { color: #ffd21f; }
 .note { position: absolute; font-weight: 600; font-size: clamp(16px, 3.4vh, 26px); text-shadow: 0 1px 4px rgb(38 12 4 / .8); }
+#whole { position: absolute; right: var(--edge); bottom: max(14px, env(safe-area-inset-bottom)); font-size: 15px; opacity: .85; }
 #home .note { left: var(--edge); bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
 #hud .note { left: 0; right: 0; bottom: max(10vh, env(safe-area-inset-bottom)); text-align: center; }
 #garage { background: linear-gradient(90deg, rgb(34 12 5 / .88), rgb(34 12 5 / .55) 27%, transparent 50%), linear-gradient(transparent 62%, rgb(34 12 5 / .75)); }
