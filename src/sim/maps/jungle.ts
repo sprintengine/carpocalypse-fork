@@ -211,7 +211,7 @@ function solids(): Float32Array[] {
   }
   // A pillar stands on both sides of each door.
   for (const d of [from - 1.8, to]) for (const x of [-wall - 2.2, wall]) out.push(slab(HALL.way, d, d + 1.8, x, x + 2.2, -3, roof));
-  for (const root of [...TREE.roots, ...HORNS]) for (let i = 1; i < root.length; i++) out.push(limb(root[i - 1], root[i]));
+  for (const root of [...TREE.roots, ...BACK, ...HORNS]) for (let i = 1; i < root.length; i++) out.push(limb(root[i - 1], root[i]));
   out.push(limb({ ...HUB, y: 0, r: HUB.radius + 1.5 }, { x: HUB.x + 0.01, z: HUB.z, y: 40, r: HUB.radius - 1.5 }));
   return out;
 }
@@ -301,6 +301,22 @@ function land(x: number, z: number): number {
   y = lerp(0.7 + rough * 0.3, y, smoothstep(0, 12, river));
   return lerp(BED - 0.1 + rough * 0.15, y, smoothstep(0, 7, lakeAt(x, z) + rough));
 }
+
+/** More roots of the great tree, which hold it up on the sides away from the road. */
+export const BACK = ((): { x: number; y: number; z: number; r: number }[][] => {
+  const [near] = TREE.roots;
+  const facing = Math.atan2(near[11].z - TREE.z, near[11].x - TREE.x);
+  const low = land(TREE.x, TREE.z);
+  return Array.from({ length: 6 }, (_, i) => {
+    const a = facing + 1.5 + (i / 5) * 3.4;
+    const far = 15 + (i % 3) * 3;
+    return Array.from({ length: 8 }, (_, j) => {
+      const t = j / 7;
+      const [x, z] = [TREE.x + cos(a + t * 0.2) * lerp(3, far, t), TREE.z + sin(a + t * 0.2) * lerp(3, far, t)];
+      return { x, z, y: lerp(low + 9, land(x, z) - 0.6, t ** 0.75), r: lerp(1.9, 0.6, t) };
+    });
+  });
+})();
 
 const [CLUMPS_A, CLUMPS_B] = [[{ d: at(136, 159), lane: -1, r: 4 }, { d: at(200, 160), lane: 1, r: 4.5 }], [{ d: GROVE - SPLIT, lane: 0, r: 4 }]];
 /** The width of the road, from one place on the lap to another. */

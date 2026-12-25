@@ -6,6 +6,7 @@ import { v3 } from '../src/sim/vec';
 import { G_WORLD, GRAVITY, KINDS, Vehicle, type VehicleKind } from '../src/sim/vehicle';
 
 beforeAll(initPhysics);
+const CARS = KINDS.filter((kind) => kind !== 'bike');
 
 /**
  * Turns on a wide flat field for a while. Says how far the nose came round at most from the way that the vehicle goes, in degrees,
@@ -48,9 +49,9 @@ function turn(kind: VehicleKind, handbrake: boolean, grip = 1, seconds = 1.5, fe
 test.each(KINDS)('the back of a %s slips out in a hard bend, holds there, and comes back', (kind) => {
   for (const grip of [1, 0.6]) {
     const { most, after, speed } = turn(kind, false, grip);
-    // A bike only slides with the handbrake.
-    expect(most).toBeGreaterThan(kind === 'bike' ? 2 : 13);
-    expect(most).toBeLessThan(40);
+    // A bike turns by sliding, so its back comes out much further.
+    expect(most).toBeGreaterThan(kind === 'bike' ? 30 : 13);
+    expect(most).toBeLessThan(kind === 'bike' ? 48 : 40);
     expect(after).toBeLessThan(8);
     expect(speed).toBeGreaterThan(17);
   }
@@ -68,18 +69,19 @@ test.each(KINDS)('a tap turns a %s a little, and it does not go on turning after
   }
 });
 
+// A bike that brakes hard skids round on the spot at the end, so what counts is whether it holds its slide until then.
 test.each(KINDS)('braking in a bend does not spin a %s round', (kind) => {
   for (const grip of [1, 0.6]) {
-    const { most, after } = turn(kind, false, grip, 1, { throttle: 0, brake: 1 });
+    const { most, after } = turn(kind, false, grip, kind === 'bike' ? 0.7 : 1, { throttle: 0, brake: 1 });
     expect(most).toBeLessThan(60);
     expect(after).toBeLessThan(8);
   }
 });
 
-test.each(KINDS)('a %s hardly slides at high speed, and still turns', (kind) => {
+test.each(CARS)('a %s hardly slides at high speed, and still turns', (kind) => {
   for (const fast of [34, 45]) {
     const { most, round } = turn(kind, false, 1, 1, undefined, fast);
-    expect(most).toBeLessThan(kind === 'bike' ? 21 : 15);
+    expect(most).toBeLessThan(15);
     expect(round).toBeGreaterThan(18);
   }
 });
@@ -150,9 +152,7 @@ function alone(kind: VehicleKind, fast: number) {
   won.length = 0;
   return { v, go, out, won, pace: () => Math.hypot(v.body.linvel().x, v.body.linvel().z) };
 }
-const CARS = KINDS.filter((kind) => kind !== 'bike');
-
-test.each(KINDS)('a %s runs wide with a foot on the gas, and turns tighter without', (kind) => {
+test.each(CARS)('a %s runs wide with a foot on the gas, and turns tighter without', (kind) => {
   const round = (throttle: number): number => {
     const { v, go } = alone(kind, 30);
     go(1.2, () => ({ steer: -1, throttle }));
@@ -182,6 +182,41 @@ test.each(CARS)('a slide of a %s has to be balanced: whoever does comes out with
   expect(most).toBeGreaterThan(1.4);
   wild.go(1.5, () => ({ handbrake: false, steer: 0 }));
   expect(wild.won).toEqual([]);
+});
+
+test('a bike throws its back out at any speed, stays upright, and never spins however long the turn is', () => {
+  for (const fast of [12, 20, 28, 36]) {
+    const { v, go, out } = alone('bike', fast);
+    go(0.7, () => ({ steer: -1 }));
+    let [least, most, upright] = [9, 0, 1];
+    go(4, () => {
+      least = Math.min(least, out());
+      most = Math.max(most, out());
+      upright = Math.min(upright, v.up.y);
+      return { steer: -1 };
+    });
+    expect(least).toBeGreaterThan(0.4);
+    expect(most).toBeLessThan(0.9);
+    expect(upright).toBeGreaterThan(0.95);
+    go(0.8, () => ({ steer: 0 }));
+    expect(Math.abs(out())).toBeLessThan(0.14);
+  }
+});
+
+test('a bike gets a burst for sliding round a bend, and nothing for weaving down a straight', () => {
+  const bend = alone('bike', 26);
+  bend.go(2, () => ({ steer: -1 }));
+  bend.go(1, () => ({ steer: 0 }));
+  expect(bend.won).toEqual(['exit']);
+
+  const far = (every: number): number => {
+    const { v, go, won } = alone('bike', 34);
+    let t = every / 2;
+    go(12, () => ((t += DT), { steer: every ? (t % (2 * every) < every ? -1 : 1) : 0 }));
+    expect(won).toEqual([]);
+    return v.pos.z;
+  };
+  for (const every of [0.8, 1]) expect(far(every)).toBeLessThan(far(0));
 });
 
 test.each(KINDS)('swinging a %s from side to side on a straight is not faster than driving straight on', (kind) => {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CLUMP, finsOf, frameAt, GIANT, HALL, HORNS, LAKE, LOG, slab, TREE } from '../sim/maps/jungle';
+import { BACK, CLUMP, finsOf, frameAt, GIANT, HALL, HORNS, LAKE, LOG, slab, TREE } from '../sim/maps/jungle';
 import { clamp, lerp, noise, rng, smoothstep } from '../sim/noise';
 import type { Prop, PropKind } from '../sim/props';
 import { type Track, WATER_Y } from '../sim/track';
@@ -318,17 +318,7 @@ function wood(track: Track, shade: Shade, phone: boolean): THREE.Object3D[] {
     return [TREE.x + cos(a) * r, low + y, TREE.z + sin(a) * r];
   })), true, () => 1, ([x, y, z]) => (y > 30 ? [0.9, 0.9] : day(x, y, z))));
   for (const root of TREE.roots) parts.push(stem(root, phone ? 8 : 12, ([x, y, z]) => day(x, y, z)));
-  const [near] = TREE.roots;
-  const facing = Math.atan2(near[11].z - TREE.z, near[11].x - TREE.x);
-  for (let i = 0; i < 6; i++) {
-    const a = facing + 1.5 + (i / 5) * 3.4;
-    const far = 15 + (i % 3) * 3;
-    parts.push(stem(Array.from({ length: 8 }, (_, j) => {
-      const t = j / 7;
-      const [x, z] = [TREE.x + cos(a + t * 0.2) * lerp(3, far, t), TREE.z + sin(a + t * 0.2) * lerp(3, far, t)];
-      return { x, z, y: lerp(low + 9, track.heightAt(x, z) - 0.6, t ** 0.75), r: lerp(1.9, 0.6, t) };
-    }), phone ? 6 : 9, ([x, y, z]) => day(x, y, z)));
-  }
+  for (const root of BACK) parts.push(stem(root, phone ? 6 : 9, ([x, y, z]) => day(x, y, z)));
 
   // Leaves hang from the mouths of the log and from the roots.
   const [leaves, r] = [new Leaves(), rng(77)];

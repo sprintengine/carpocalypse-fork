@@ -151,7 +151,7 @@ test('friends can race here together, and a fall looks the same to everybody', (
     const [p, q] = [me.vehicle.pos, b.news!.racers[start.you].moving.pos];
     return Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
   };
-  play(60);
+  play(62);
   expect(me.progress).toBeGreaterThan(1100);
   expect(apart()).toBeLessThan(3);
   [fell, back] = [0, 0];

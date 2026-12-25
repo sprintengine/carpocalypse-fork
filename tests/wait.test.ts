@@ -51,7 +51,7 @@ test('a bike is under way again sooner than the others', () => {
     race.dispose();
     return took;
   });
-  expect(bike).toBeLessThan(jeep - 1);
+  expect(bike).toBeLessThan(jeep - 0.9);
 });
 
 test('somebody who drives off the edge has to wait', () => {

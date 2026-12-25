@@ -318,6 +318,8 @@ test('friends in a room see the match that the server sees, also after they come
   settle();
   // The server breaks somebody, and the page follows it to the base.
   const s = server();
+  // The match may have broken them itself, so this waits until they drive again.
+  while (s.lives[0].out) net.run(0.1);
   s.lives[0].safe = 0;
   s.bombed(s['race'].racers[0], 2.5, s['race'].racers[1]);
   net.run(1);

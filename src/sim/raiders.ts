@@ -376,12 +376,14 @@ export class Raiders {
       }
       if (ahead > 0 && ahead < 5 + speed * 0.6 && Math.abs(off) < 2.6 && o.vehicle.speed < speed + 1 && nav.roomAt(pos.x, pos.z) > 5) push += off > 0 ? -0.2 : 0.2;
     }
-    const angle = Math.atan2(tx * -v.fwd.z + tz * v.fwd.x, tx * v.fwd.x + tz * v.fwd.z);
     const vel = v.body.linvel();
     const slip = speed > 6 ? Math.atan2(vel.x * -v.fwd.z + vel.z * v.fwd.x, speed) : 0;
+    // A bike slides round every bend, so what counts is where it goes and not where its nose points.
+    const bike = v.kind === 'bike';
+    const angle = Math.atan2(tx * -v.fwd.z + tz * v.fwd.x, tx * v.fwd.x + tz * v.fwd.z) - (bike ? slip : 0);
     // With the wheel all the way round, a slow vehicle spins on the spot.
     const wheel = 1 - 0.3 * slowly(speed);
-    c.steer = clamp((angle + clamp(push, -0.5, 0.5) + slip * 0.4) * 2.6, -wheel, wheel);
+    c.steer = clamp((angle + clamp(push, -0.5, 0.5) + (bike ? 0 : slip * 0.4)) * 2.6, -wheel, wheel);
     let most = Math.min(mind.most, behind);
     if (!mind.jump && v.grounded && this.danger(r)) most = 0;
     c.throttle = speed < most ? easing(c.steer, speed) : 0;

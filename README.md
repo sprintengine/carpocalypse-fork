@@ -1,7 +1,8 @@
 # Carpocalypse
 
 A bright, chaotic off-road race that runs in the browser. Twenty racers in armoured jeeps, motorbikes, muscle cars and trucks fight it
-out over a canyon circuit with big jumps, a river, mud, a forest and a cliff road. The road splits in two places.
+out over a canyon circuit with big jumps, a river, mud, a forest and a cliff road. The road splits in three places. One of the
+ways leads up onto a tall stone in the middle, and leaps off its far edge.
 
 In Drowned Jungle the lap splashes through a river and weaves between trunks that stand in the road. It climbs a narrow cliff
 road, goes through a temple and over a rope bridge, and leaps off the cliff into a lake. A hollow log and a fallen trunk cut
@@ -20,12 +21,13 @@ Bikes wait only one second, because they come off more often.
 
 Holding the gas all the way round is slow. With the wheel turned, gas makes you run wide, and the loose ground beside the road
 slows you down. Lift or brake before a bend, and put your foot down again on the way out. The handbrake throws the back out.
-Turn into the bend to slide deeper and against it to slide less. A slide that ends cleanly gives a short burst of speed, and
-one that goes too far spins you round. In the air, gas lifts the nose and the brake drops it. Land in line with the ground for another burst,
+Turn into the bend to slide deeper and against it to slide less. A slide round a bend that ends cleanly gives a short
+burst of speed, and one that goes too far spins you round. A bike always slides in a bend, with its front wheel pointing down the
+road and its back wheel out, so it needs no handbrake and earns boost as it goes. In the air, gas lifts the nose and the brake drops it. Land in line with the ground for another burst,
 because a landing at the wrong angle costs speed.
 
 Blue strips on the road give a short burst of speed. Two of them lead to a jump. You also earn a boost of your own by
-driving boldly: with long jumps, long slides, close passes and by ramming people. A truck's boost lasts twice as long, and a
+driving boldly: with long jumps, long slides, close passes and by ramming people. A truck's boost lasts longer, and a
 bike's is short but much faster. You choose when to use it, and a
 ram with the boost on hits twice as hard. Bots do that too, and they go for people first. The first
 three end up on a podium, beside awards for things like the longest jump.

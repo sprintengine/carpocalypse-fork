@@ -1,6 +1,7 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { initPhysics, Race, type Racer } from '../src/sim/race';
 import { trackOf } from '../src/sim/maps';
+import { BACK } from '../src/sim/maps/jungle';
 import { buildProps } from '../src/sim/props';
 import { type Route, type Track, WATER_Y } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
@@ -77,6 +78,32 @@ test.each([['the giants', 0, 5], ['the giants', 0, -6], ['the giants', 1, 7], ['
   const q = track.sampleAt(r.route, r.s);
   expect(Math.sign((r.vehicle.pos.z - q.z) * q.tx - (r.vehicle.pos.x - q.x) * q.tz - post.lane)).toBe(Math.sign(lane));
   race.dispose();
+});
+
+test.each(BACK.map((root, i) => [i, root] as const))('root %i behind the great tree stops whoever drives into it, and they start again clear of it', (_, root) => {
+  const [a, p, b] = [root[4], root[5], root[6]];
+  const l = Math.hypot(b.x - a.x, b.z - a.z);
+  const across = { x: (b.z - a.z) / l, z: (a.x - b.x) / l };
+  for (const kind of ['jeep', 'bike'] as const) for (const side of [-1, 1]) {
+    const { race, r } = drop(kind, 'the leap', 200, 0);
+    const [x, z] = [p.x - across.x * side * 4.5, p.z - across.z * side * 4.5];
+    r.bot = false;
+    r.vehicle.place(v3(x, track.heightAt(x, z) + 0.8, z), Math.atan2(across.x * side, across.z * side), 15);
+    let past = -Infinity;
+    for (let i = 0; i < 45; i++) {
+      race.step();
+      const { pos } = r.vehicle;
+      past = Math.max(past, ((pos.x - p.x) * across.x + (pos.z - p.z) * across.z) * side);
+    }
+    expect(past, `${kind} from side ${side}`).toBeLessThan(0);
+    race.reset(r);
+    race.step();
+    const { pos, fwd } = r.vehicle;
+    for (let d = 0; d <= 14; d++) for (const q of BACK.flat()) {
+      expect(Math.hypot(q.x - pos.x - fwd.x * d, q.z - pos.z - fwd.z * d) - q.r).toBeGreaterThan(2);
+    }
+    race.dispose();
+  }
 });
 
 test('twenty bots finish three laps, and each shortcut is worth one or two seconds', () => {
