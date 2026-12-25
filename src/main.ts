@@ -29,6 +29,7 @@ import { Nameplate } from './nameplate';
 import { Settings } from './settings';
 import { characterOf, isBite, type Bite } from './sim/cast';
 import { gearOf, type Gear, type Outfit } from './sim/gear';
+import { keepAnyway } from './storage';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, mapAfter, MAPS, type MapId } from './sim/maps';
 import type { Award, Feat, Way } from './sim/style';
@@ -40,6 +41,8 @@ import { clamp } from './sim/noise';
 import { add, rotate, v3, type V3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
 
+// Some browsers refuse to keep anything, and the game has to run there as well.
+keepAnyway();
 const plate = new Nameplate();
 /** The names that the people on this grid gave themselves. */
 let called: string[] = [];
@@ -320,21 +323,23 @@ function home(): void {
   menu.setLobby(null);
   history.replaceState(null, '', location.pathname);
   if (settings?.late) location.reload();
-  if (!director) {
-    clear();
-    // A phone gets fewer vehicles, which saves its battery.
-    race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20);
-    // It has been going for a while already.
-    race.time = -0.1;
-    while (race.time < 4) race.step();
-    race.events = [];
-    actors = new Actors(race, gfx.lean);
-    scene.add(actors.group);
-    beware(false);
-    director = new Director(race, actors);
-  }
+  if (!director) extras();
   menu.show('home');
   mode('menu');
+}
+/** Starts a new race between bots behind the landing page. */
+function extras(): void {
+  clear();
+  // A phone gets fewer vehicles, which saves its battery.
+  race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20);
+  // It has been going for a while already.
+  race.time = -0.1;
+  while (race.time < 4) race.step();
+  race.events = [];
+  actors = new Actors(race, gfx.lean);
+  scene.add(actors.group);
+  beware(false);
+  director = new Director(race, actors);
 }
 /** Gets the calamity of this race ready. */
 function beware(heard: boolean): void {
@@ -451,6 +456,9 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('online', () => link?.wake());
 $('#play').addEventListener('click', () => {
   sound.start();
+  // They did not want to wait for the lobby any longer.
+  link?.leave();
+  link = null;
   say('');
   menu.show('garage');
 });
@@ -1274,8 +1282,9 @@ function frame(now: number): void {
       trail(dt);
       // A one-way map comes to an end, so the race behind the landing page starts again.
       if (director && !stage.track.round && race.racers.some((r) => r.finishedAt !== null)) {
-        clear();
-        home();
+        // Somebody may be on the way to the lobby, so only the race changes, and the picture dips.
+        extras();
+        menu.show('home');
       }
     }
   } else if (race && actors) {
