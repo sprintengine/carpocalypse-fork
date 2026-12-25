@@ -218,7 +218,8 @@ export class Moves {
     const v = r.vehicle;
     const back = add(v.pos, rotate(v.rot, v3(0, 0, -v.spec.half.z)));
     const last = this.trail.get(r.id);
-    if (!v.grounded || v.inWater || v.inLava || (last && Math.hypot(last.x - back.x, last.z - back.z) < FIRE.gap)) return;
+    // Whoever is put back on the road in the middle of a dash stands still there, and the dash is over.
+    if (!v.grounded || v.inWater || v.inLava || Math.hypot(v.expected.x, v.expected.z) < 1 || (last && Math.hypot(last.x - back.x, last.z - back.z) < FIRE.gap)) return;
     back.y = track.floorAt(back.x, back.y, back.z);
     this.trail.set(r.id, back);
     this.flames.push({ id: this.count++, owner: r.id, pos: back, age: 0 });

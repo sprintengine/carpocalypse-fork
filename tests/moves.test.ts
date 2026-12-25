@@ -171,6 +171,18 @@ test('a missile does not start behind a board that the jeep stands against', () 
   race.dispose();
 });
 
+test('a car that is put back on the road in the middle of its dash leaves no more fire', () => {
+  const { race, a, run, press } = pair('buggy', 'jeep', 60);
+  press();
+  run(0.4);
+  const { length } = race.moves.flames;
+  expect(length).toBeGreaterThan(1);
+  race.reset(a);
+  run(1);
+  expect(race.moves.flames).toHaveLength(length);
+  race.dispose();
+});
+
 test('a move spares friends in capture the flag, and costs foes health', () => {
   const race = new Race(trackOf('ember'), ['truck', 'jeep', 'jeep', 'jeep'], 3);
   race.racers.forEach((r) => (r.bot = false));
