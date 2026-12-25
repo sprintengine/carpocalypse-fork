@@ -158,5 +158,6 @@ export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: 
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(track.world.halfX * 2, track.world.halfZ * 2).rotateX(-Math.PI / 2), mat);
   mesh.position.y = WATER_Y;
   mesh.renderOrder = 1;
+  mesh.userData.own = [uniforms.uRiver.value];
   return { mesh, reflect: (m) => void Object.assign(uniforms, m.uniforms), tick: (t) => (uniforms.uT.value = t) };
 }
