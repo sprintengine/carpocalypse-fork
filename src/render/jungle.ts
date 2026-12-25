@@ -9,7 +9,7 @@ import { clock, GLOWING, upright, UPRIGHT } from './hell';
 import { Kit } from './kit';
 import { fallMaterial, type Soil } from './land';
 import { crown, Leaves, plain, plantMaterial } from './plants';
-import { noiseTile, rockMaterial, type Shade, SUN_DIR, withLight } from './rock';
+import { noiseTile, rockMaterial, type Shade, type Stone, SUN_DIR, withLight } from './rock';
 import type { Tint } from './water';
 
 /** The look of a flooded jungle late in the afternoon: warm light between giant trees, wet red mud and green water. */
@@ -70,7 +70,7 @@ export function canopy(track: Track, props: Prop[]): { sun: Float32Array; sky: F
 }
 
 /** Rows of points that are joined into a skin. A row that is closed goes round to its first point. */
-function skin(rows: Pt[][], closed: boolean, tone: (p: Pt, row: number, col: number) => number, light?: (p: Pt, row: number, col: number) => [number, number]): THREE.BufferGeometry {
+export function skin(rows: Pt[][], closed: boolean, tone: (p: Pt, row: number, col: number) => number, light?: (p: Pt, row: number, col: number) => [number, number]): THREE.BufferGeometry {
   const n = rows[0].length;
   const idx: number[] = [];
   for (let j = 0; j + 1 < rows.length; j++) {
@@ -89,7 +89,7 @@ function skin(rows: Pt[][], closed: boolean, tone: (p: Pt, row: number, col: num
 }
 
 /** A stem that gets thinner, through points with a thickness. */
-function stem(pts: { x: number; y: number; z: number; r: number }[], sides: number, light?: (p: Pt) => [number, number], tone = 1): THREE.BufferGeometry {
+export function stem(pts: { x: number; y: number; z: number; r: number }[], sides: number, light?: (p: Pt) => [number, number], tone = 1): THREE.BufferGeometry {
   const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p.x, p.y, p.z)));
   const n = pts.length - 1;
   const { normals, binormals } = curve.computeFrenetFrames(n, false);
@@ -252,12 +252,12 @@ export function jungleGeometry(kind: PropKind, variant: number, phone: boolean):
   return mergeGeometries(out);
 }
 
-const lit = (kind: 'bark' | 'ruin'): THREE.MeshStandardMaterial => {
+export const lit = (kind: Stone): THREE.MeshStandardMaterial => {
   const m = rockMaterial(1, true, kind);
   m.defines!.LIT = '';
   return m;
 };
-const solid = (geo: THREE.BufferGeometry, mat: THREE.Material): THREE.Mesh => {
+export const solid = (geo: THREE.BufferGeometry, mat: THREE.Material): THREE.Mesh => {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;

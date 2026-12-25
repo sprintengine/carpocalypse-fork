@@ -9,6 +9,7 @@ import { free } from './kit';
 import { buildClutter, buildCliffScenery, buildDressing, buildGround, buildScenery, buildSky, buildStrips } from './land';
 import { buildArena } from './arena';
 import { columns, HELL, hazards, hellAir, hellGround, hellLava, hellPiste, hellSky, hellTick } from './hell';
+import { dunesAir, dunesGround, dunesSky, dunesStacks, dunesThings, SAND } from './dunes';
 import { FROST, frostGround, frostWater } from './frost';
 import { canopy, type Felled, JUNGLE, jungleGeometry, jungleSky, jungleSoil, jungleThings, MURKY, UNDERGROWTH } from './jungle';
 import { buildLava, buildPlainSky, PLAIN_HAZE, plainGround, plainPiste } from './plain';
@@ -73,7 +74,9 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   const props = buildProps(track);
   const cliffs = buildCliffs(track);
   const jungle = track.map.look === 'jungle';
-  const shade = new Shade(track, cliffs, jungle ? canopy(track, props) : undefined);
+  /** The arena in the desert. */
+  const sand = track.map.arena?.look === 'sand' ? dunesThings(track, phone) : null;
+  const shade = new Shade(track, cliffs, jungle ? canopy(track, props) : sand?.roof);
   const bed = groundPicture(track);
   const long = !!MAPS[id].net;
   const plain = !!track.grounds.length;
@@ -81,7 +84,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   const hell = plain && !!track.map.lava;
   /** The arena in the snow. */
   const frost = track.map.arena?.look === 'ice';
-  const scenery = jungle ? buildScenery(props, shade, phone, true, 'damp', jungleGeometry, ['giant', 'clump']) : buildScenery(props, shade, phone, long, hell ? 'basalt' : undefined);
+  const scenery = jungle ? buildScenery(props, shade, phone, true, 'damp', jungleGeometry, ['giant', 'clump']) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined);
   const strips = buildStrips(track);
   const fx = new Particles(phone ? 600 : 1600, bed, track.world);
   const group = new THREE.Group();
@@ -132,11 +135,11 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
     };
   }
   function wide(): ReturnType<typeof canyon> {
-    const sky = hell ? hellSky() : plain ? buildPlainSky() : buildAlps();
-    const tiles = buildTiles(track, shade, phone ? 150 : grand ? 420 : 260, hell ? hellGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : undefined);
+    const sky = hell ? hellSky() : sand ? dunesSky() : plain ? buildPlainSky() : buildAlps();
+    const tiles = buildTiles(track, shade, phone ? 150 : grand ? 420 : 260, hell ? hellGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : sand ? dunesGround(track) : undefined);
     const lava = plain && !hell ? buildLava(track) : null;
-    const air = hell ? hellAir(track, phone) : null;
-    const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : frost ? [frostWater(track)] : [lava?.mesh];
+    const air = hell ? hellAir(track, phone) : sand ? dunesAir(track, phone) : null;
+    const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : frost ? [frostWater(track)] : sand ? [...sand.add, ...dunesStacks(track, shade, phone), air] : [lava?.mesh];
     const reach = phone ? 330 : grand ? 1100 : 620;
     const summit = track.main.samples[0].y;
     return {
@@ -145,7 +148,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
         sky.position.copy(eye);
         // From the top of the ski mountain people look down on the other mountains. From the bottom they look up at them.
         if (frost) sky.position.y -= 60;
-        else if (!plain) sky.position.y -= 190 * Math.min(1, eye.y / summit);
+        else if (!plain && !sand) sky.position.y -= 190 * Math.min(1, eye.y / summit);
         // Only what is near is drawn, because these maps are long.
         for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(eye) < reach;
       },
@@ -157,7 +160,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
     };
   }
   return {
-    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
+    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : sand ? SAND : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
     small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell,
     tick: (t, dt, camera) => {
       parts.around(camera.position);

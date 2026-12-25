@@ -183,6 +183,69 @@ vec3 ruin(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
 }
 `;
 
+/** What stands in the desert: sandstone in layers, bleached bone, worn blocks with carvings, and grey old wood. The ground is 13 metres high around all of it. It needs the code for sandstone as well. */
+export const DUNES_GLSL = /* glsl */ `
+vec3 strata(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
+  float side = step(abs(n.x), abs(n.z)), top = smoothstep(0.55, 0.85, n.y);
+  vec2 wall = mix(w.zy, w.xy, side);
+  float y = w.y + (fb(w.xz * 0.05) - 0.5) * 6.0, grain = fb(wall * 0.9);
+  float thick = vn(vec2(y * 0.27, 3.7)), thin = vn(vec2(y * 1.15, 19.1)), run = fb(vec2(wall.x * 0.55, wall.y * 0.045 + 7.0));
+  float some = smoothstep(0.44, 0.60, fb(wall * vec2(0.12, 0.05) + 5.0));
+  float joint = (1.0 - smoothstep(0.01, 0.09, stones(vec2(wall.x * 0.13 + fb(wall * 0.2) * 1.4, y * 0.045)).x)) * some * (1.0 - top);
+  vec3 col = mix(vec3(0.70,0.42,0.25), vec3(0.95,0.71,0.45), smoothstep(0.2, 0.8, thick * 0.75 + grain * 0.25));
+  col = mix(col, vec3(1.0,0.87,0.67), smoothstep(0.62, 0.72, thin) * 0.55);
+  col = mix(col, vec3(0.58,0.29,0.19), smoothstep(0.36, 0.26, thin) * 0.6);
+  col *= 0.74 + 0.52 * run;
+  col = mix(col, vec3(0.94,0.72,0.46), top * 0.8);
+  col *= mix(vec3(1.0), vec3(0.46,0.36,0.40), joint * 0.8);
+  hgt = thick * 0.9 + smoothstep(0.3, 0.7, thin) * 0.45 + grain * 0.3 - joint * 0.5;
+  return rockFace(col, w, n, far, bend);
+}
+vec3 bone(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
+  float side = step(abs(n.x), abs(n.z));
+  vec2 wall = mix(mix(w.zy, w.xy, side), w.xz, step(0.75, abs(n.y)));
+  float grain = fb(wall * 0.7), big = fb(w.xz * 0.14 + w.y * 0.09), run = fb(wall * vec2(1.3, 0.22) + 9.0);
+  float crack = (1.0 - smoothstep(0.0, 0.045, stones(wall * 0.30 + grain * 0.9).x)) * smoothstep(0.48, 0.60, fb(wall * 0.22 + 3.0));
+  vec3 col = mix(vec3(0.76,0.66,0.52), vec3(0.94,0.89,0.78), smoothstep(0.32, 0.62, grain * 0.5 + big * 0.5));
+  col = mix(col, vec3(0.60,0.46,0.34), smoothstep(0.52, 0.72, run) * 0.4);
+  col *= 1.0 - crack * 0.6;
+  // Sand sticks to its foot.
+  col = mix(col, vec3(0.88,0.66,0.41), (1.0 - smoothstep(13.1, 14.2 + grain * 2.6, w.y)) * 0.8);
+  hgt = grain * 0.35 + run * 0.2 - crack * 0.07;
+  return mix(col, rockFace(col, w, n, far, bend), 0.55);
+}
+vec3 carved(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
+  // The blocks are laid along each wall, whichever way it stands.
+  float top = step(0.7, abs(n.y));
+  vec2 along = normalize(vec2(n.z, -n.x) + 1e-4), wall = mix(vec2(dot(w.xz, along), w.y - 13.0), w.xz, top);
+  float worn = fb(wall * 0.9), row = floor(wall.y / 1.3);
+  vec2 b = vec2(wall.x / 2.1 + fract(row * 0.37), wall.y / 1.3), id = floor(b), f = fract(b);
+  float edge = min(min(f.x, 1.0 - f.x) * 2.1, min(f.y, 1.0 - f.y) * 1.3), joint = 1.0 - smoothstep(0.02, 0.09, edge + (worn - 0.5) * 0.08);
+  float tone = texture2D(uTile, id * 0.137 + 0.05).b;
+  vec3 col = mix(vec3(0.70,0.54,0.40), vec3(0.95,0.81,0.62), tone * 0.45 + worn * 0.55);
+  // Every third row of blocks has a band of signs, each cut from a few strokes.
+  vec2 c = vec2(wall.x / 0.62, (wall.y - row * 1.3 - 0.2) / 0.9), k = floor(c), q = fract(c) - 0.5;
+  vec3 dice = vec3(texture2D(uTile, vec2(k.x, row) * 0.0731 + 0.021).b, texture2D(uTile, vec2(row, k.x) * 0.0917 + 0.33).b, texture2D(uTile, vec2(k.x + row, k.x) * 0.0531 + 0.71).b);
+  float ring = abs(length(q * vec2(1.0, 1.3) - vec2(0.0, 0.12)) - 0.22), bar = max(abs(q.x + (dice.y - 0.5) * 0.4) - 0.05, abs(q.y) - 0.38), line = max(abs(q.y + 0.2) - 0.05, abs(q.x) - 0.34);
+  float sign1 = min(dice.x > 0.5 ? ring - 0.05 : bar, dice.z > 0.45 ? line : bar);
+  float band = step(0.5, 1.0 - abs(mod(row, 3.0) - 1.0)) * (1.0 - top), cut = (1.0 - smoothstep(0.0, 0.05, sign1)) * band * step(abs(c.y - 0.5), 0.5) * smoothstep(0.30, 0.44, worn);
+  col *= (1.0 - joint * 0.55) * (1.0 - cut * 0.55);
+  col = mix(col, vec3(0.90,0.68,0.42), (1.0 - smoothstep(0.0, 0.5 + worn * 1.6, w.y - 13.0)) * 0.8);
+  hgt = smoothstep(0.0, 0.2, edge) * 0.3 + worn * 0.15 - cut * 0.12;
+  return rockFace(col, w, n, far, bend);
+}
+vec3 plank(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
+  vec2 along = normalize(vec2(n.z, -n.x) + 1e-4), wall = mix(vec2(dot(w.xz, along), w.y), w.xz, step(0.7, abs(n.y)));
+  float grain = fb(wall * vec2(0.45, 3.2)), fine = texture2D(uTile, wall * vec2(0.035, 0.42)).b, big = fb(wall * 0.2);
+  vec3 col = mix(vec3(0.37,0.28,0.23), vec3(0.80,0.70,0.60), smoothstep(0.25, 0.75, grain * 0.5 + fine * 0.25 + big * 0.3));
+  col *= 1.0 - smoothstep(0.62, 0.72, grain) * 0.35;
+  col = mix(col, vec3(0.88,0.66,0.41), (1.0 - smoothstep(13.1, 13.9 + big * 2.4, w.y)) * 0.8);
+  hgt = grain * 0.3 + fine * 0.1;
+  bend = vec3(0.0);
+  return col;
+}
+`;
+
 /** Adds the baked shade: `vL.x` is how much sun arrives, and `vL.y` is how open the sky is. */
 export function shadeWith(s: { fragmentShader: string; uniforms: Record<string, THREE.IUniform> }): void {
   s.uniforms.uTile = { value: noiseTile() };
@@ -191,8 +254,8 @@ export function shadeWith(s: { fragmentShader: string; uniforms: Record<string, 
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vL.x; reflectedLight.directSpecular *= vL.x; reflectedLight.indirectDiffuse *= vL.y; reflectedLight.indirectSpecular *= vL.y;');
 }
 
-export type Stone = 'sand' | 'snow' | 'basalt' | 'bark' | 'ruin' | 'damp';
-const FACE: Partial<Record<Stone, string>> = { basalt: 'basalt', bark: 'bark', ruin: 'ruin' };
+export type Stone = 'sand' | 'snow' | 'basalt' | 'bark' | 'ruin' | 'damp' | 'strata' | 'bone' | 'carved' | 'plank';
+const FACE: Partial<Record<Stone, string>> = { basalt: BASALT_GLSL, bark: JUNGLE_GLSL, ruin: JUNGLE_GLSL, strata: DUNES_GLSL, bone: DUNES_GLSL, carved: DUNES_GLSL, plank: DUNES_GLSL };
 export function rockMaterial(size = 1, local = false, kind: Stone = 'sand'): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
   m.customProgramCacheKey = () => `rock${size}${local}${kind}`;
@@ -212,8 +275,8 @@ export function rockMaterial(size = 1, local = false, kind: Stone = 'sand'): THR
         ${local ? '' : 'wp = modelMatrix * wp;'}
         vW = wp.xyz * ${size.toFixed(3)}; vN = wn;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n${rockGlsl()}${kind === 'basalt' ? BASALT_GLSL : FACE[kind] ? JUNGLE_GLSL : ''}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat hgt; vec3 bend; vec3 wn = normalize(vN); vec3 stone = ${FACE[kind] ? `${FACE[kind]}(vW, wn, length(vViewPosition), hgt, bend)` : 'rockFace(rockColour(vW, wn, hgt), vW, wn, length(vViewPosition), bend)'};${kind === 'snow' ? /* glsl */ `
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n${rockGlsl()}${FACE[kind] ?? ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat hgt; vec3 bend; vec3 wn = normalize(vN); vec3 stone = ${FACE[kind] ? `${kind}(vW, wn, length(vViewPosition), hgt, bend)` : 'rockFace(rockColour(vW, wn, hgt), vW, wn, length(vViewPosition), bend)'};${kind === 'snow' ? /* glsl */ `
         // Grey stone, with snow on top for as long as the ground is white.
         stone = mix(vec3(0.26,0.24,0.25), vec3(0.70,0.64,0.60), smoothstep(0.2, 0.7, dot(stone, vec3(0.4, 0.4, 0.2))));
         stone = mix(stone, vec3(0.80,0.86,0.94), smoothstep(0.45, 0.7, wn.y + (fb(vW.xz * 1.3) - 0.5) * 0.4) * (1.0 - smoothstep(${(TOP_Z + 0.67 / DOWN).toFixed(1)}, ${(TOP_Z + 0.83 / DOWN).toFixed(1)}, vW.z)));` : kind === 'damp' ? /* glsl */ `
