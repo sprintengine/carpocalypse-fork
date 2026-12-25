@@ -341,6 +341,19 @@ export class Race {
     r.wait = left < 0 ? 0 : Math.max(waitOf(kind), left);
     r.ragdoll?.remove();
     r.ragdoll = null;
+    const { route, p } = this.spotFor(r);
+    const at = this.freeLane(r, route, p);
+    this.style.moved(r);
+    r.vehicle.place(at, Math.atan2(p.tx, p.tz), 0);
+    r.trouble = 0;
+    r.burn = 0;
+    r.offTrack = 0;
+    r.far = -Infinity;
+    this.events.push({ type: 'reset', id: r.id });
+  }
+
+  /** The place on the road where somebody goes on after a reset, and the road that it is on. */
+  private spotFor(r: Racer): { route: Route; p: Sample } {
     const { track } = this;
     let route = r.route;
     let s = r.s - 6;
@@ -374,7 +387,11 @@ export class Race {
       // The run-up to a leap has to stay long enough.
       if (q.solid && (track.net || track.sampleAt(route, q.s + RUN_UP).solid)) p = q;
     }
-    // Look for a lane with nobody in it. A narrow road has fewer of them.
+    return { route, p };
+  }
+
+  /** Looks for a lane with nobody in it. A narrow road has fewer of them. */
+  private freeLane(r: Racer, route: Route, p: Sample): V3 {
     let at = this.roadPoint(p, 0, 1.2);
     for (const lane of [0, 4, -4, 6.5, -6.5, 2, -2]) {
       if (Math.abs(lane) > p.half - 1.4) continue;
@@ -383,13 +400,7 @@ export class Race {
       at = this.roadPoint(p, lane, 1.2);
       if (this.racers.every((o) => o === r || len(add(o.vehicle.pos, mul(at, -1))) > 4.2)) break;
     }
-    this.style.moved(r);
-    r.vehicle.place(at, Math.atan2(p.tx, p.tz), 0);
-    r.trouble = 0;
-    r.burn = 0;
-    r.offTrack = 0;
-    r.far = -Infinity;
-    this.events.push({ type: 'reset', id: r.id });
+    return at;
   }
 
   /** Brings a remote vehicle to where its own computer says it is. `age` is how old that news is, in seconds. */
