@@ -102,6 +102,8 @@ export class Damage {
     if (v.kind === 'bike') return this.race.throwRider(r);
     const { x, y, z, w } = v.rot;
     this.tear(r, this.nearest(r, rotate({ x: -x, y: -y, z: -z, w }, sub(at, v.pos))).i);
+    // Bombs go off after the crashes of this step. Without this, the next step would take the wheel for one that has been off for long.
+    this.note(r, this.states[r.id]);
   }
 
   /** The middle of the last collision, as the vehicle sees it. A flat wall across the nose has its middle between the wheels. */

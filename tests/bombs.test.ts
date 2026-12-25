@@ -11,10 +11,10 @@ import type { VehicleKind } from '../src/sim/vehicle';
 vi.setConfig({ testTimeout: 60_000 });
 beforeAll(initPhysics);
 
-/** Two people alone on the canyon road, the second one right behind the first. */
-function pair(kind: VehicleKind) {
+/** Two people alone on the canyon road, the second one right behind the first, `since` seconds after the start. */
+function pair(kind: VehicleKind, since = 4) {
   const race = new Race(trackOf('canyon'), ['jeep', kind], 5, 3, 2);
-  while (race.time < 4) race.step();
+  while (race.time < since) race.step();
   const [a, b] = race.racers;
   const p = race.track.sampleAt(race.track.main, 60);
   const at = (d: number) => add(v3(p.x + p.tx * d, 0, p.z + p.tz * d), v3(0, race.track.heightAt(p.x + p.tx * d, p.z + p.tz * d) + 1, 0));
@@ -44,6 +44,16 @@ test.each(['jeep', 'bike', 'truck'] as const)('a %s that drives over a bomb is t
   expect(seen.some((e) => (e.type === 'wheel' || e.type === 'thrown') && e.id === b.id)).toBe(true);
   expect(seen.some((e) => (e.type === 'wheel' || e.type === 'thrown') && e.id === a.id)).toBe(false);
   expect(race.bombs.list).toHaveLength(0);
+  race.dispose();
+});
+
+test('a wheel that a bomb takes later in the race stays off as well', () => {
+  const { race, a, b, seen, run } = pair('jeep', 15);
+  a.fuel = 0.5;
+  a.controls.bomb = true;
+  run(3);
+  expect(seen.filter((e) => e.type === 'wheel')).toMatchObject([{ id: b.id }]);
+  expect(b.vehicle.lost).not.toBe(0);
   race.dispose();
 });
 
