@@ -1,13 +1,14 @@
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
 import type { Sample } from './track';
+import { TOP } from './cast';
 import { Hunts, ICE } from './hunt';
 import { easing, GRAVITY, pedalsFor } from './vehicle';
 
 /** How fast bots take bends, compared with what the road says. */
 const PUSH = 1.05;
-/** How fast they are at best, compared with a person in the same vehicle. Anger makes them faster, and by up to `chase` more when they are far behind. */
-const PACES = { easy: 0.94, carnage: 1, fury: 1.12, chase: 0.18 };
+/** How much faster anger makes them, and how much more than that when they are far behind. */
+const FURY = { pace: 1.12, chase: 0.18 };
 /** Below this much grip they keep to their lane in bends, and lift off when they slide towards the edge. */
 const SLICK = 0.95;
 /** Whoever rams somebody stays this far from the edge of the road, in metres. */
@@ -317,9 +318,12 @@ export class Bots {
     const { racers, bite } = this.race;
     const lead = racers.reduce((m, r) => (r.bot ? m : Math.max(m, r.progress)), -Infinity);
     for (const r of racers) {
-      if (!r.bot) continue;
+      if (!r.bot) {
+        r.vehicle.boost = 1;
+        continue;
+      }
       const pull = lead === -Infinity ? 0 : clamp((r.progress - lead) / 260, -0.1, 0.08);
-      r.vehicle.boost = (1 - pull) * PACES[bite] * (r.fury ? PACES.fury + clamp(this.race.track.apart(r.s, racers[r.fury.at].s) / 400, 0, PACES.chase) : 1);
+      r.vehicle.boost = (1 - pull) * TOP[bite] * (r.fury ? FURY.pace + clamp(this.race.track.apart(r.s, racers[r.fury.at].s) / 400, 0, FURY.chase) : 1);
     }
   }
 }

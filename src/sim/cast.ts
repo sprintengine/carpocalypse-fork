@@ -3,6 +3,8 @@ import type { VehicleKind } from './vehicle';
 /** How hard the bots play. People pick it, as they pick a map. */
 export type Bite = 'easy' | 'carnage';
 export const BITES: Bite[] = ['easy', 'carnage'];
+/** How fast bots are at best, compared with a person in the same vehicle. */
+export const TOP: Record<Bite, number> = { easy: 0.94, carnage: 1 };
 export const isBite = (b: unknown): b is Bite => BITES.includes(b as Bite);
 
 /** One of the bots, who is the same in every game. */

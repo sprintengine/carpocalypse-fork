@@ -10,7 +10,7 @@ interface Mind extends Base {
   after: Racer | null;
   /** When they think about that again. */
   until: number;
-  /** How well they do this, from 0 to 1. Nobody would have fun with twelve perfect drivers. */
+  /** How well they do this, from 0 to 1. It is their cunning, and in an easy game they have little of it. Nobody would have fun with twelve perfect drivers. */
   wits: number;
 }
 
@@ -28,7 +28,7 @@ export class Herd extends Pilot<Mind> {
   private readonly havens: [number, number][];
 
   constructor(race: Race, private readonly plague: Infected, rand: () => number) {
-    super(race, plague, rand, (_, mind) => ({ ...mind, to: null, after: null, until: -9, wits: rand() }));
+    super(race, plague, rand, (r, mind) => ({ ...mind, to: null, after: null, until: -9, wits: race.bite === 'easy' ? 0.35 * (r.mind?.sly ?? 0.5) : 0.25 + 0.65 * (r.mind?.sly ?? 0.5) }));
     this.havens = plague.spots;
   }
 
