@@ -6,7 +6,7 @@ import type { Actors } from './actors';
 
 type Shot = 'beside' | 'bank' | 'above';
 /** The camera sees past the vehicles, but not through the ground and the rocks. */
-const SOLID = (0x0008 << 16) | 0x0001;
+export const SOLID = (0x0008 << 16) | 0x0001;
 const SHOTS: Shot[] = ['beside', 'bank', 'above', 'bank'];
 
 /** Films a race for the landing page. It follows one vehicle for a few seconds and then cuts to another. */

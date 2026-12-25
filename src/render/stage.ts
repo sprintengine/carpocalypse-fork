@@ -10,6 +10,7 @@ import { buildClutter, buildCliffScenery, buildDressing, buildGround, buildScene
 import { buildArena } from './arena';
 import { columns, HELL, hazards, hellAir, hellGround, hellLava, hellPiste, hellSky, hellTick } from './hell';
 import { FROST, frostGround, frostWater } from './frost';
+import { canopy, JUNGLE, jungleGeometry, jungleSky, jungleSoil, jungleThings, MURKY, UNDERGROWTH } from './jungle';
 import { buildLava, buildPlainSky, PLAIN_HAZE, plainGround, plainPiste } from './plain';
 import { HAZE, Shade } from './rock';
 import { buildAlps, buildPiste, buildTiles } from './snow';
@@ -69,7 +70,8 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   const track = trackOf(id);
   const props = buildProps(track);
   const cliffs = buildCliffs(track);
-  const shade = new Shade(track, cliffs);
+  const jungle = track.map.look === 'jungle';
+  const shade = new Shade(track, cliffs, jungle ? canopy(track, props) : undefined);
   const bed = groundPicture(track);
   const long = !!MAPS[id].net;
   const plain = !!track.grounds.length;
@@ -77,14 +79,14 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   const hell = plain && !!track.map.lava;
   /** The arena in the snow. */
   const frost = track.map.arena?.look === 'ice';
-  const scenery = buildScenery(props, shade, phone, long, hell ? 'basalt' : undefined);
+  const scenery = jungle ? buildScenery(props, shade, phone, true, 'damp', jungleGeometry, ['giant', 'clump']) : buildScenery(props, shade, phone, long, hell ? 'basalt' : undefined);
   const strips = buildStrips(track);
   const fx = new Particles(phone ? 600 : 1600, bed, track.world);
   const group = new THREE.Group();
   group.add(scenery.group, strips.group, fx.mesh);
   const arena = track.map.arena && buildArena(track, track.map.arena);
   if (arena) group.add(arena.group);
-  const parts = long ? wide() : canyon();
+  const parts = jungle ? forest() : long ? wide() : canyon();
   group.add(...parts.add);
 
   function canyon(): { add: THREE.Object3D[]; small: THREE.Object3D[]; water: Stage['water']; around: Stage['around']; sky: THREE.Group; foot: V3 | null; arrive: Stage['arrive']; tick: (t: number, camera: THREE.Camera) => void } {
@@ -105,6 +107,25 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
         water.tick(t);
         dressing.tick(t);
         clutter.tick(camera.position);
+      },
+    };
+  }
+  function forest(): ReturnType<typeof canyon> {
+    const sky = jungleSky();
+    const things = jungleThings(track, props, shade, phone);
+    const water = buildWater(track, cliffs, props, shade, bed, MURKY, things.foot);
+    const ground = buildGround(track, shade, jungleSoil(track));
+    if (phone) for (const m of ground.children) m.castShadow = false;
+    const reach = phone ? 70 : grand ? 260 : 150;
+    return {
+      add: [sky, ground, water.mesh, buildPiste(track, undefined, undefined, undefined, false), ...things.add], small: things.glow, water, sky, foot: things.foot, arrive: () => {},
+      around: (eye) => {
+        sky.position.copy(eye);
+        for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(eye) < (UNDERGROWTH.includes(m.name) ? reach : 330);
+      },
+      tick: (t) => {
+        water.tick(t);
+        things.tick(t);
       },
     };
   }
@@ -134,7 +155,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
     };
   }
   return {
-    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(hell ? HELL : frost ? FROST : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
+    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
     small: [...parts.small, strips.group, fx.mesh], water: parts.water,
     tick: (t, dt, camera) => {
       parts.around(camera.position);

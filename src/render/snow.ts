@@ -236,7 +236,7 @@ const WOOD: Planks = { side: '#8a5630', cap: '#f1f6fc', rail: '#a5693c', road: '
  * The start and the finish, a coloured arch over every road that people can choose, and the bridges. The road on a bridge
  * can have a colour of its own at every sample.
  */
-export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => THREE.Color, deck?: DeckLook): THREE.Group {
+export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => THREE.Color, deck?: DeckLook, bridges = true): THREE.Group {
   const group = new THREE.Group();
   const { arch, gates } = landmarks(track);
   for (const g of track.map.arena ? [] : [{ ...arch, mark: 'none' as const }, ...gates]) {
@@ -258,7 +258,7 @@ export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => T
     mesh.rotation.y = g.yaw;
     group.add(mesh);
   }
-  for (const d of track.decks) {
+  for (const d of bridges ? track.decks : []) {
     const { side: outside, cap, rail, road, under } = planks;
     // The outline of the bridge, seen along the road, and the colour of each side of it.
     // Each corner is on the left or on the right, a little way in from the edge.

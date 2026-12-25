@@ -23,7 +23,7 @@ float groundAt(vec2 p){ return texture2D(uGround, ((p + vec2(${world.halfX.toFix
 `;
 
 /** For every metre of river: which way it flows, how much it foams against rocks, and how much sun it gets. */
-function riverPicture(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade): THREE.DataTexture {
+function riverPicture(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade, foot?: { x: number; z: number }): THREE.DataTexture {
   const [w, h] = [track.world.halfX * 2, track.world.halfZ * 2];
   const out = new Uint16Array(w * h * 4);
   const put = THREE.DataUtils.toHalfFloat;
@@ -35,6 +35,7 @@ function riverPicture(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade
   const rocks = props.filter((p) => p.kind === 'rock' && p.y < WATER_Y + 1 && p.y + p.scale * 0.6 > WATER_Y && wet(p, p.scale));
   // Water stands still on a map that has no river.
   const pts = track.river.length ? track.river : [{ x: 1e6, y: 0, z: 0 }];
+  const pool = foot ?? pts[0];
   for (let i = 0; i < w; i++) {
     for (let j = 0; j < h; j++) {
       const [x, z] = [i + 0.5 - track.world.halfX, j + 0.5 - track.world.halfZ];
@@ -52,7 +53,7 @@ function riverPicture(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade
       for (const c of stacks) for (const [m, f] of [[2.2, 0.3], [1.4, 0.65], [0.6, 1]]) if (f > foam && underCliff(c, x, z, m)) foam = f;
       for (const p of rocks) foam = Math.max(foam, 1 - Math.max(0, Math.hypot(p.x - x, p.z - z) - p.scale * 0.9) / 1.8);
       // The pool below the waterfall is white.
-      foam = Math.max(foam, 1.1 - Math.hypot(x - pts[0].x, z - pts[0].z) / 24);
+      foam = Math.max(foam, 1.1 - Math.hypot(x - pool.x, z - pool.z) / 24);
       const k = (j * w + i) * 4;
       out[k] = put(((b.x - a.x) / l) * speed);
       out[k + 1] = put(((b.z - a.z) / l) * speed);
@@ -66,11 +67,15 @@ function riverPicture(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade
   return t;
 }
 
+/** The colours of the water: where it is shallow and deep, the sky near the horizon and above, and the land that it mirrors. */
+export interface Tint { shallow: string; deep: string; low: string; high: string; land: [string, string] }
+const BLUE: Tint = { shallow: '0.10, 0.68, 0.70', deep: '0.01, 0.30, 0.60', low: '0.60, 0.82, 0.95', high: '0.08, 0.38, 0.86', land: ['0.16, 0.40, 0.20', '0.55, 0.30, 0.18'] };
+
 /** Bright blue water that runs down the river, foams at its banks and around rocks, and mirrors the canyon. */
-export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade, ground: THREE.Texture): { mesh: THREE.Mesh; reflect: (m: Mirror) => void; tick: (t: number) => void } {
+export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade, ground: THREE.Texture, tint = BLUE, foot?: { x: number; z: number }): { mesh: THREE.Mesh; reflect: (m: Mirror) => void; tick: (t: number) => void } {
   const uniforms = {
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
-    uT: { value: 0 }, uGround: { value: ground }, uRiver: { value: riverPicture(track, cliffs, props, shade) },
+    uT: { value: 0 }, uGround: { value: ground }, uRiver: { value: riverPicture(track, cliffs, props, shade, foot) },
     uTile: { value: noiseTile() }, uSun: { value: SUN_DIR },
     uMirror: { value: null } as THREE.IUniform, uMirrorAt: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 },
   };
@@ -108,7 +113,7 @@ export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: 
 
         // The bed shows through where it is shallow, with moving lines of light on it.
         float deep = smoothstep(0.05, 1.45, depth);
-        vec3 col = mix(vec3(0.10, 0.68, 0.70), vec3(0.01, 0.30, 0.60), deep);
+        vec3 col = mix(vec3(${tint.shallow}), vec3(${tint.deep}), deep);
         col *= 0.86 + 0.3 * smoothstep(0.35, 0.95, s.z);
         float net = min(texture2D(uTile, p1 * 0.05 + s.xy).g, texture2D(uTile, p2 * 0.043 - s.xy).g);
         float light = (1.0 - smoothstep(0.02, 0.17, net)) * smoothstep(0.0, 0.25, depth) * (1.0 - smoothstep(0.5, 1.5, depth)) * river.a * (1.0 - smoothstep(25.0, 70.0, far));
@@ -117,14 +122,14 @@ export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: 
 
         // The mirror image: sky, or the land when something tall is in the way.
         vec3 r = reflect(-v, n); r.y = max(r.y, 0.03);
-        vec3 sky = mix(vec3(0.60, 0.82, 0.95), vec3(0.08, 0.38, 0.86), smoothstep(0.0, 0.6, r.y));
+        vec3 sky = mix(vec3(${tint.low}), vec3(${tint.high}), smoothstep(0.0, 0.6, r.y));
         // The land is mirrored more calmly than the sky, or it breaks up into spots.
         vec3 q = reflect(-v, normalize(vec3(n.x * 0.35, n.y, n.z * 0.35))); q.y = max(q.y, 0.02);
         vec2 out2 = normalize(q.xz); float up = q.y / length(q.xz);
         float hit = 0.0, top = 0.0;
         for (int i = 0; i < 4; i++) { float d = 7.0 * pow(2.0, float(i)); float h = groundAt(p + out2 * d) - ${WATER_Y.toFixed(1)};
           float c = smoothstep(-0.10, 0.10, h / d - up); hit = max(hit, c); top = max(top, h * c); }
-        vec3 land = mix(vec3(0.16, 0.40, 0.20), vec3(0.55, 0.30, 0.18), smoothstep(4.0, 12.0, top)) * (0.8 + 0.5 * s.z);
+        vec3 land = mix(vec3(${tint.land[0]}), vec3(${tint.land[1]}), smoothstep(4.0, 12.0, top)) * (0.8 + 0.5 * s.z);
         float fres = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 4.0);
         vec3 seen = mix(sky, land, hit);
         // On a fast machine there is a true picture of the land upside down, and the waves push it about.

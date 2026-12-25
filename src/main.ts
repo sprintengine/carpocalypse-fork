@@ -1,5 +1,6 @@
 import '@fontsource/barlow-condensed/latin-600-italic.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
+import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { Sound } from './audio';
 import { earned, Garage } from './garage';
@@ -11,7 +12,7 @@ import { Link } from './net/link';
 import { BUILD, isKind, LOBBY } from './net/wire';
 import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
-import { Director } from './render/director';
+import { Director, SOLID } from './render/director';
 import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
 import { detail, lacquer } from './render/kit';
@@ -476,6 +477,8 @@ const look = new THREE.Vector3();
 const gaze = new THREE.Vector3();
 /** How steeply the road goes down, on a map that goes down a mountain. The camera leans over with it. */
 let lean = 0;
+/** How much of its usual way back the camera has, when a roof or a root is in the way. */
+let near = 1;
 
 /** Phones that allow it are held sideways. The others show a message until they are turned. */
 function sideways(): void {
@@ -1096,6 +1099,15 @@ function moveCamera(dt: number): void {
   lookWas.copy(ahead);
   camera.position.copy(camPos);
   gaze.copy(look);
+  // Where a map has roofs and roots, the camera comes nearer rather than going into them.
+  if (stage.track.map.solids) {
+    tmp.copy(camPos).sub(focus);
+    const far = tmp.length();
+    const hit = race!.world.castRay(new RAPIER.Ray(focus, tmp.divideScalar(far)), far + 0.7, true, undefined, SOLID);
+    const want = hit ? Math.max(0.25, (hit.timeOfImpact - 0.7) / far) : 1;
+    near += (want - near) * (1 - Math.exp((want < near ? -24 : -4) * dt));
+    camera.position.lerpVectors(focus, camPos, near);
+  }
   if (input.behind && current === 'race' && me.finishedAt === null) {
     // The same view from the front of the vehicle. The usual one goes on underneath, so letting go is instant.
     // It is closer, because the vehicle ahead would often be in the way.

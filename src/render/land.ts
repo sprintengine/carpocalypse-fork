@@ -11,9 +11,33 @@ import { blades, plantGeometry, plantMaterial } from './plants';
 import { LAYER, quality, wetness } from './surface';
 import { boulderGeometry, cliffGeometry, noiseTile, rockGlsl, rockMaterial, Shade, shadeWith, type Stone, SUN_DIR, withLight } from './rock';
 
+/** The colours of the ground. Two of them are the darkest and the lightest that a kind gets, as red, green and blue. */
+export interface Soil {
+  grass: [string, string];
+  dirt: [string, string];
+  /** The loose ridges between the wheel lines. */
+  loose: string;
+  mud: [string, string];
+  pool: string;
+  shore: string;
+  /** How much of the mud is under water. */
+  wet: number;
+  /** How bright the rock is, and how far plants grow over it, from 0 to 1. */
+  stone: string;
+  moss: number;
+  /** Other masks than those of the track. */
+  masks?: Float32Array;
+}
+const SOIL: Soil = {
+  grass: ['0.25,0.47,0.07', '0.55,0.70,0.13'], dirt: ['0.80,0.44,0.21', '0.97,0.65,0.37'], loose: '1.0,0.74,0.46', mud: ['0.27,0.13,0.06', '0.50,0.27,0.13'],
+  pool: '0.17,0.13,0.10', shore: '0.80,0.60,0.36', wet: 0, stone: '1.0', moss: 0,
+};
+
 /** The ground. It is drawn from the same heights that the physics uses, so wheels touch what you see. */
-export function buildGround(track: Track, shade: Shade): THREE.Group {
+export function buildGround(track: Track, shade: Shade, soil = SOIL): THREE.Group {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
+  mat.customProgramCacheKey = () => `ground${soil.grass}${soil.wet}`;
+  const masks = soil.masks ?? track.masks;
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aMask; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vMask; varying vec3 vW; varying vec3 vN;')
@@ -24,7 +48,7 @@ export function buildGround(track: Track, shade: Shade): THREE.Group {
         vec2 p = vW.xz;
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045);
         vec3 sand = mix(vec3(0.80,0.31,0.11), vec3(0.96,0.52,0.22), n1*0.6 + big*0.5);
-        vec3 grass = mix(vec3(0.25,0.47,0.07), vec3(0.55,0.70,0.13), n2*0.55 + big*0.5);
+        vec3 grass = mix(vec3(${soil.grass[0]}), vec3(${soil.grass[1]}), n2*0.55 + big*0.5);
         // The close-up textures. Where two kinds of ground meet, the higher parts of one stick out through the other.
         vec4 dGrass = surface(${LAYER.grass}.0, p * 0.42), dSand = surface(${LAYER.sand}.0, p * 0.17), dRoad = surface(${LAYER.gravel}.0, p * 0.3);
         float g = smoothstep(0.46, 0.58, vMask.z + (n1 - 0.5) * 0.55 + (n2 - 0.5) * 0.25 + (dGrass.x - 0.5) * 0.22);
@@ -38,11 +62,13 @@ export function buildGround(track: Track, shade: Shade): THREE.Group {
         vec3 bend;
         vec3 rock = rockFace(rockColour(vW, normalize(vN), hgt), vW, normalize(vN), length(vViewPosition), bend);
         float r = smoothstep(0.2, 0.34, steep + (n2 - 0.5) * 0.12);
+        rock *= vec3(${soil.stone});
+        ${soil.moss ? `rock = mix(rock, grass * 0.85, ${soil.moss.toFixed(2)} * smoothstep(0.45, 0.62, fb(vec2(p.x + p.y, vW.y * 0.4) * 0.3) * 0.6 + n2 * 0.25 + normalize(vN).y * 0.35));` : ''}
         col = mix(col, rock, r);
 
         // Packed dirt road, with two darker worn lines and loose edges.
         float road = smoothstep(0.4, 0.56, vMask.x + (n1 - 0.5) * 0.4 + (dRoad.x - 0.5) * 0.25);
-        vec3 dirt = mix(vec3(0.80,0.44,0.21), vec3(0.97,0.65,0.37), n1 * 0.7 + n2 * 0.3);
+        vec3 dirt = mix(vec3(${soil.dirt[0]}), vec3(${soil.dirt[1]}), n1 * 0.7 + n2 * 0.3);
         dirt *= 1.0 + dRoad.w * 0.95;
         // Worn wheel lines, which wander a little, and a ridge of loose dirt between them.
         float wob = (fb(p * 0.07) - 0.5) * 2.6;
@@ -50,24 +76,24 @@ export function buildGround(track: Track, shade: Shade): THREE.Group {
         for (int i = 0; i < 4; i++) { float c = 0.9 + float(i) * 2.15; ruts = max(ruts, 1.0 - smoothstep(0.22, 0.72, abs(abs(vA + wob * 0.5) - c))); }
         float tread = 0.72 + 0.28 * step(0.45, vn(p * 6.5));
         dirt = mix(dirt, dirt * vec3(0.70,0.60,0.52), ruts * tread * (0.45 + 0.55 * n1));
-        dirt = mix(dirt, vec3(1.0,0.74,0.46), (1.0 - ruts) * smoothstep(0.62, 0.8, n2) * 0.5);
+        dirt = mix(dirt, vec3(${soil.loose}), (1.0 - ruts) * smoothstep(0.62, 0.8, n2) * 0.5);
         // Scattered stones.
         vec2 sc = p * 1.9; vec2 cell = floor(sc); vec2 o = vec2(h21(cell), h21(cell + 9.7)) * 0.6 + 0.2;
         float st = step(0.86, h21(cell + 3.3)) * (1.0 - smoothstep(0.12, 0.2, length(fract(sc) - o)));
         col = mix(col, dirt, road * (1.0 - r * 0.6));
         col = mix(col, mix(vec3(0.62,0.30,0.16), vec3(0.98,0.70,0.46), h21(cell)), st * (1.0 - r) * (1.0 - g) * 0.85);
         float mud = smoothstep(0.35, 0.65, vMask.y + (n1 - 0.5) * 0.35);
-        vec3 mudc = mix(vec3(0.27,0.13,0.06), vec3(0.50,0.27,0.13), n2) * (1.0 - ruts * 0.35) * (1.0 + dRoad.w * 0.9);
+        vec3 mudc = mix(vec3(${soil.mud[0]}), vec3(${soil.mud[1]}), n2) * (1.0 - ruts * 0.35) * (1.0 + dRoad.w * 0.9);
         // Water fills the low parts of the mud, and stones stick out at its edge. The mud around it is dark and wet.
-        float pool = fb(p * 0.16 + 4.0) - (dRoad.x - 0.4) * 0.05;
+        float pool = fb(p * 0.16 + 4.0) - (dRoad.x - 0.4) * 0.05 + ${soil.wet.toFixed(3)} * (0.35 + ruts);
         float puddle = mud * smoothstep(0.605, 0.625, pool);
         mudc *= 1.0 - 0.4 * smoothstep(0.53, 0.6, pool);
         col = mix(col, mudc, mud);
-        col = mix(col, vec3(0.17,0.13,0.10), puddle);
+        col = mix(col, vec3(${soil.pool}), puddle);
 
         // Wet sand beside the river, and a pale river bed below it.
         float shore = vMask.w * (1.0 - r);
-        col = mix(col, vec3(0.80,0.60,0.36) * (1.0 + dSand.w * 0.8), shore * 0.85);
+        col = mix(col, vec3(${soil.shore}) * (1.0 + dSand.w * 0.8), shore * 0.85);
         float damp = shore * (1.0 - smoothstep(0.1, 0.65, vW.y - ${WATER_Y.toFixed(2)} + (n1 - 0.5) * 0.5));
         col *= 1.0 - damp * 0.32;
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
@@ -110,7 +136,7 @@ export function buildGround(track: Track, shade: Shade): THREE.Group {
           const l = Math.hypot(hx, 4, hz);
           nor.push(-hx / l, 4 / l, -hz / l);
           const k = (ix * (track.world.nz + 1) + iz) * 4;
-          mask.push(track.masks[k], track.masks[k + 1], track.masks[k + 2], track.masks[k + 3]);
+          mask.push(masks[k], masks[k + 1], masks[k + 2], masks[k + 3]);
           across.push(track.across[k / 4]);
           const [x, y, z] = pos.slice(-3);
           light.push(shade.sun(x, y + 0.5, z), shade.sky(x, y, z));
@@ -277,7 +303,7 @@ export function buildSky(mesa = true): THREE.Group {
 }
 
 /** All the scenery, drawn in batches. Each batch covers one patch of land, so anything out of view is skipped. */
-export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = false, rock: Stone = few ? 'snow' : 'sand'): { group: THREE.Group; hide: (index: number) => void; restore: () => void; tick: (t: number) => void } {
+export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = false, rock: Stone = few ? 'snow' : 'sand', make = plantGeometry, skip: string[] = []): { group: THREE.Group; hide: (index: number) => void; restore: () => void; tick: (t: number) => void } {
   const group = new THREE.Group();
   const wind = { value: 0 };
   const mat = plantMaterial(wind);
@@ -286,6 +312,7 @@ export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = 
   const where = new Map<number, { mesh: THREE.InstancedMesh; slot: number }>();
   const batches = new Map<string, number[]>();
   props.forEach((p, i) => {
+    if (skip.includes(p.kind)) return;
     // Phones draw fewer kinds of tree and bush, in bigger batches.
     const v = p.kind === 'fence' ? 0 : light && p.kind !== 'rock' ? (p.variant === 4 ? 4 : 2 + (p.variant % 2)) : p.variant;
     const key = `${p.kind}|${few ? (p.kind.startsWith('post-') ? 0 : v % 2) : v}|${Math.floor(p.x / patch)}|${Math.floor(p.z / patch)}`;
@@ -298,7 +325,7 @@ export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = 
   for (const [key, list] of batches) {
     const [kind, v] = key.split('|');
     const gk = `${kind}|${v}`;
-    if (!geos.has(gk)) geos.set(gk, kind === 'rock' ? boulderGeometry(Number(v), light) : plantGeometry(kind as PropKind, Number(v), light));
+    if (!geos.has(gk)) geos.set(gk, kind === 'rock' ? boulderGeometry(Number(v), light) : make(kind as PropKind, Number(v), light));
     const lit = list.flatMap((i) => [shade.sun(props[i].x, props[i].y + 1.5, props[i].z), shade.sky(props[i].x, props[i].y + 1, props[i].z)]);
     const mesh = new THREE.InstancedMesh(withLight(geos.get(gk)!, lit), kind === 'rock' ? stone : mat, list.length);
     mesh.name = kind;
@@ -515,6 +542,26 @@ export function buildStrips(track: Track): { group: THREE.Group; tick: (t: numbe
   return { group, tick: (t) => (mat.uniforms.uT.value = t) };
 }
 
+/** Water that falls. Its picture is as wide as the fall, and `uT` is the time. */
+export function fallMaterial(dark = '0.05, 0.42, 0.66', light = '0.28, 0.74, 0.88'): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { uT: { value: 0 }, uTile: { value: noiseTile() } },
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `varying vec2 vU; uniform float uT; uniform sampler2D uTile;
+      void main(){
+        // Two sheets of water fall at different speeds, and break up into white as they drop.
+        float y = pow(max(1.0 - vU.y, 0.0), 0.7);
+        float a = texture2D(uTile, vec2(vU.x * 0.42, -y * 0.20 + uT * 0.16)).r, b = texture2D(uTile, vec2(vU.x * 0.95 + 0.3, -y * 0.16 + uT * 0.25)).b;
+        float s = a * 0.55 + b * 0.45;
+        float side = min(vU.x, 1.0 - vU.x) * 2.0;
+        vec3 c = mix(vec3(${dark}), vec3(${light}), smoothstep(0.25, 0.55, s));
+        c = mix(c, vec3(0.96, 1.0, 1.0), smoothstep(0.50, 0.68, s + y * 0.16));
+        gl_FragColor = vec4(c, smoothstep(0.0, 0.10, side - (s - 0.35) * 0.35) * smoothstep(0.0, 0.03, vU.y + s * 0.02));
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 /** The start arch, the flags on the big jumps, the stone arch and the waterfall. */
 export function buildDressing(track: Track): { group: THREE.Group; foot: V3; tick: (t: number) => void } {
   const group = new THREE.Group();
@@ -574,22 +621,7 @@ export function buildDressing(track: Track): { group: THREE.Group; foot: V3; tic
 
   // The river pours off the plateau.
   const top = 44;
-  const fall = new THREE.ShaderMaterial({
-    transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { uT: { value: 0 }, uTile: { value: noiseTile() } },
-    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `varying vec2 vU; uniform float uT; uniform sampler2D uTile;
-      void main(){
-        // Two sheets of water fall at different speeds, and break up into white as they drop.
-        float y = pow(max(1.0 - vU.y, 0.0), 0.7);
-        float a = texture2D(uTile, vec2(vU.x * 0.42, -y * 0.20 + uT * 0.16)).r, b = texture2D(uTile, vec2(vU.x * 0.95 + 0.3, -y * 0.16 + uT * 0.25)).b;
-        float s = a * 0.55 + b * 0.45;
-        float side = min(vU.x, 1.0 - vU.x) * 2.0;
-        vec3 c = mix(vec3(0.05, 0.42, 0.66), vec3(0.28, 0.74, 0.88), smoothstep(0.25, 0.55, s));
-        c = mix(c, vec3(0.96, 1.0, 1.0), smoothstep(0.50, 0.68, s + y * 0.16));
-        gl_FragColor = vec4(c, smoothstep(0.0, 0.10, side - (s - 0.35) * 0.35) * smoothstep(0.0, 0.03, vU.y + s * 0.02));
-        #include <colorspace_fragment>
-      }`,
-  });
+  const fall = fallMaterial();
   const edgeZ = ((): number => {
     for (let z = -100; z > -190; z -= 2) if (track.heightAt(195, z) > 30) return z;
     return -140;

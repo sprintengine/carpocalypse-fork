@@ -139,7 +139,6 @@ export const LOG = { way: LOG_WAY, from: 78, to: 136, inside: 4.7, bark: 0.9, up
 export const TRUNK = { way: TRUNK_WAY, from: 46, to: 118, radius: 3.7 };
 /** The temple stands over a stretch of the lap. `wall` is how far its walls are from the middle, and `roof` how high the ceiling is. */
 export const HALL = { way: along(TEMPLE[0] - 20, TEMPLE[1] + 20), from: 20, to: 20 + TEMPLE[1] - TEMPLE[0], wall: 4.7, roof: 8.6 };
-export const ROPES = { from: BRIDGE[0], to: BRIDGE[1] };
 export const LAKE = { x: -250, z: -107, a: 60, b: 43 };
 
 /** The great tree beside the road, whose roots arch over it. Each root is a line of points with a thickness. */
@@ -177,7 +176,7 @@ function limb(a: { x: number; y: number; z: number; r: number }, b: { x: number;
   }).flat()));
 }
 /** A block beside a road, from one distance along it to another. `x` counts to the right. */
-function slab(way: P[], d0: number, d1: number, x0: number, x1: number, y0: number, y1: number): Float32Array {
+export function slab(way: P[], d0: number, d1: number, x0: number, x1: number, y0: number, y1: number): Float32Array {
   return hull([d0, d1].flatMap((d) => {
     const p = frameAt(way, d);
     return [x0, x1].flatMap((o) => [y0, y1].flatMap((y) => [p.x - p.tz * o, p.y + y, p.z + p.tx * o]));
@@ -204,6 +203,8 @@ function solids(): Float32Array[] {
     const [a, b] = [from + i * step, from + (i + 1) * step];
     out.push(slab(HALL.way, a, b, wall, 26, -3, 9), slab(HALL.way, a, b, -26, -wall, -3, 9), slab(HALL.way, a, b, -wall - 1, wall + 1, roof, roof + 3));
   }
+  // A pillar stands on both sides of each door.
+  for (const d of [from - 1.8, to]) for (const x of [-wall - 2.2, wall]) out.push(slab(HALL.way, d, d + 1.8, x, x + 2.2, -3, roof));
   for (const root of TREE.roots) for (let i = 1; i < root.length; i++) out.push(limb(root[i - 1], root[i]));
   out.push(limb({ ...HUB, y: 0, r: HUB.radius + 1.5 }, { x: HUB.x + 0.01, z: HUB.z, y: 40, r: HUB.radius - 1.5 }));
   return out;
@@ -347,8 +348,8 @@ function scatter({ track, r, roadDist, slope, add, put }: Scatter): void {
     const o = (r() < 0.5 ? -1 : 1) * (p.half + 1 + r() ** 1.6 * far);
     return { ...p, x: p.x - p.tz * o + (r() - 0.5) * 3, z: p.z + p.tx * o + (r() - 0.5) * 3, out: o };
   };
-  for (let i = 0; i < 3400; i++) {
-    const { x, z } = beside(30);
+  for (let i = 0; i < 4600; i++) {
+    const { x, z } = beside(34);
     const [pick, size] = [r(), r()];
     if (!free(x, z, 1.4) || slope(x, z) > 1.1) continue;
     const y = track.heightAt(x, z);
