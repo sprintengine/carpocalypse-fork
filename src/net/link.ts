@@ -278,7 +278,7 @@ export class Link {
       r.finishedAt = s.finishedAt;
       if (i !== this.you) {
         r.remote = true;
-        if (net && Math.abs(race.track.apart(r.s, race.track.placeOf(s.progress))) > 40) jump(r, s);
+        if (Math.abs(race.track.apart(r.s, race.track.placeOf(s.progress))) > 40) jump(r, s);
         r.progress = s.progress;
         race.follow(r, s.moving, age);
       } else if (n.spell !== this.spell) {

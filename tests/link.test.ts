@@ -99,6 +99,22 @@ test('a phone that was asleep comes back to the race and to the room', () => {
   expect(b.link.lobby!.code).toBe(a.link.lobby!.code);
 });
 
+test('a phone that was asleep knows again where on the lap everybody is, so the bots drive on when the server stops', () => {
+  const { net, friends: [a, b] } = racing([HOME, MOBILE]);
+  net.run(3);
+  b.hidden = b.dead = true;
+  net.run(38);
+  b.hidden = b.dead = false;
+  b.link.wake();
+  net.run(3);
+  const { track, racers } = b.race!;
+  for (const r of racers) expect(Math.abs(track.apart(r.s, track.placeOf(r.progress))), `racer ${r.id}`).toBeLessThan(60);
+  // From here on this page is alone with the bots. Nearly all of them were put back on the wrong piece of road before.
+  a.dead = b.dead = true;
+  net.run(6);
+  expect(racers.filter((r) => r.vehicle.speed > 5).length).toBeGreaterThan(7);
+});
+
 test('everybody meets in the same room again after the server has restarted', () => {
   const { net, friends } = racing([HOME, WIFI, MOBILE]);
   net.run(4);
