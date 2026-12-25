@@ -53,6 +53,16 @@ export class Bombs {
     this.race.events.push({ type: 'drop', id: r.id, at: pos });
   }
 
+  /** Takes over the bombs of a race that has been on for a while. */
+  take(bombs: Omit<Bomb, 'id'>[]): void {
+    for (const b of bombs) {
+      this.list.push({ ...b, id: this.count++ });
+      // The next message may still tell of the same bomb.
+      const owner = this.race.racers[b.owner];
+      owner.dropped = Math.min(owner.dropped, b.age);
+    }
+  }
+
   /** Runs after every physics step. */
   step(dt: number): void {
     const { racers } = this.race;

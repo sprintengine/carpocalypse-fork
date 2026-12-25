@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { lerp, rng } from './noise';
 import { addBlockColliders, floodAt, type Mode } from './arena';
-import { Bombs, TOLD } from './bombs';
+import { Bombs, TOLD, type Bomb } from './bombs';
 import { Bots } from './bots';
 import { Calamity } from './calamity';
 import { characterOf, type Bite, type Character } from './cast';
@@ -71,6 +71,15 @@ export interface Moving {
   lost: number;
   /** They have only just dropped a bomb. */
   bomb: boolean;
+}
+
+/** What has happened in a race so far that the regular messages do not tell. Whoever comes into it later needs this. */
+export interface Underway {
+  /** The fences that lie on the ground. */
+  broken: number[];
+  bombs: Omit<Bomb, 'id'>[];
+  /** How much boost the vehicle has that they get. */
+  fuel: number;
 }
 
 export interface Racer {
@@ -227,6 +236,18 @@ export class Race {
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
     this.bombs = new Bombs(this, this.damage, this.style);
     this.calamity = Calamity.of(RAPIER, this, seed);
+  }
+
+  /** What somebody has to know who takes over this racer now. */
+  underway(id: number): Underway {
+    return { broken: [...this.broken], bombs: this.bombs.list.map(({ id: _, ...b }) => b), fuel: this.racers[id].fuel };
+  }
+
+  /** Brings a fresh race to where another computer already is. */
+  resume(id: number, { broken, bombs, fuel }: Underway): void {
+    for (const i of broken) this.broken.add(i);
+    this.bombs.take(bombs);
+    this.racers[id].fuel = fuel;
   }
 
   /** Who did what best in this race, so far. */

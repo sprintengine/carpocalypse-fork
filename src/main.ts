@@ -32,7 +32,7 @@ import { Nameplate } from './nameplate';
 import { Settings } from './settings';
 import { characterOf, isBite, type Bite } from './sim/cast';
 import { gearOf, type Gear, type Outfit } from './sim/gear';
-import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
+import { DT, initPhysics, Race, type RaceEvent, type Underway } from './sim/race';
 import { isMap, mapAfter, MAPS, type MapId } from './sim/maps';
 import type { Award, Feat, Way } from './sim/style';
 import { WATER_Y, type Route } from './sim/track';
@@ -394,14 +394,30 @@ function clear(): void {
  * A page that was open while the game got a new version may not know the map that the others play on. It loads itself
  * again and goes back to the same room. It does that only once for each version, so that it can never go round in circles.
  */
-function outdated(code: string, build: string): boolean {
-  if (!build || build === BUILD || current === 'race' || sessionStorage.getItem('build') === build) return false;
+function outdated(code: string, build: string, anyway = false): boolean {
+  if (!build || build === BUILD || (current === 'race' && !anyway) || sessionStorage.getItem('build') === build) return false;
   sessionStorage.setItem('build', build);
   say('Getting the new version…');
   history.replaceState(null, '', `?game=${code}`);
   location.reload();
   return true;
 }
+/** Catches up with a race that has been on for a while. The server does not know how much boost was left before a reload, but this page has kept it. */
+function resume(you: number, now: Underway): void {
+  let fuel = now.fuel;
+  try {
+    const [seed, left] = JSON.parse(sessionStorage.getItem('fuel') ?? '[]') as number[];
+    if (seed === raceSeed && left >= 0 && left <= 1) fuel = left;
+    sessionStorage.removeItem('fuel');
+  } catch { /* Then they get what the server says. */ }
+  race!.resume(you, { ...now, fuel });
+  for (const i of now.broken) stage.scenery.hide(i);
+}
+addEventListener('pagehide', () => {
+  try {
+    if (link?.following && race) sessionStorage.setItem('fuel', JSON.stringify([raceSeed, race.racers[mine].fuel]));
+  } catch { /* Some browsers keep nothing. */ }
+});
 const MISSED = 'They are racing. You are in the next one';
 /** What there is to say about the room that somebody is in, when nothing else has happened. */
 function about(l: Lobby): string {
@@ -443,7 +459,9 @@ function meet(code?: string): void {
     // Somebody has pressed Start, so everybody picks a vehicle now.
     menu.show('garage');
   };
-  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures) => {
+  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, now) => {
+    // While they drove on alone the server may have got a new version, and this page could not follow its races.
+    if (menu.lobby && outdated(menu.lobby.code, menu.lobby.build, true)) return;
     // After a lost connection the same race is still on the screen.
     if (!race || director || raceSeed !== seed) {
       // Somebody may have got to the finish so late that they have not seen the results yet.
@@ -451,6 +469,7 @@ function meet(code?: string): void {
       useMap(map);
       late = others;
       startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures });
+      if (now) resume(you, now);
     } else {
       // Somebody may have jumped in meanwhile.
       [called, late, faces] = [names, others, pictures];

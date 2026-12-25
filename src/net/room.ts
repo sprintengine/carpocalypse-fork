@@ -228,7 +228,7 @@ export class Room {
   }
 
   private begin(p: Player): void {
-    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, bots: this.bots, late: this.late });
+    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, bots: this.bots, late: this.late, now: this.steps ? this.race!.underway(p.id) : undefined });
   }
 
   /** The bots that somebody can still take over. */

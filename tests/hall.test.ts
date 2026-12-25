@@ -1,10 +1,10 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { Hall } from '../src/net/hall';
 import type { Send } from '../src/net/room';
-import type { Ask, Tell } from '../src/net/wire';
+import { readMine, writeMine, type Ask, type Tell } from '../src/net/wire';
 import { teamOf } from '../src/sim/flags';
 import type { MapId } from '../src/sim/maps';
-import { initPhysics } from '../src/sim/race';
+import { initPhysics, Race } from '../src/sim/race';
 import { HOME, Friend, Network, WIFI } from './network';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -290,4 +290,29 @@ test('everybody sees the pictures of the others, also of somebody who jumps in, 
   expect(b.last('late')).toMatchObject({ id: you, face: 'frog' });
   expect(faces[you]).toBe('frog');
   expect(faces.filter(Boolean)).toHaveLength(3);
+});
+
+test('whoever jumps in hears of the fences that are down and the bombs on the road', () => {
+  const { h, come, run } = hall();
+  const a = come();
+  a.ask({ t: 'find' });
+  a.ask({ t: 'ready' });
+  run(8);
+  expect(a.last('start').now).toBeUndefined();
+  const server = [...h.rooms.values()][0]['race']!;
+  server.broken.add(server.props.findIndex((p) => p.kind === 'fence'));
+  server.bombs.drop(server.racers[4]);
+  const b = come();
+  b.ask({ t: 'find' });
+  b.ask({ t: 'jump' });
+  const { now, kinds, seed, you } = b.last('start');
+  const own = new Race(server.track, kinds, seed);
+  own.resume(you, now!);
+  expect([...own.broken]).toEqual([...server.broken]);
+  expect(own.bombs.list.map((x) => [x.owner, x.pos])).toEqual(server.bombs.list.map((x) => [x.owner, x.pos]));
+  expect(own.racers[you].fuel).toBe(server.racers[you].fuel);
+  // The first message may tell of the same bomb again.
+  own.follow(own.racers[4], { ...readMine(writeMine(server.racers[4], 0, 0, 0))!.me, bomb: true }, 0);
+  expect(own.bombs.list).toHaveLength(server.bombs.list.length);
+  own.dispose();
 });

@@ -1,7 +1,7 @@
 import type { Bite } from '../sim/cast';
 import type { Gear } from '../sim/gear';
 import type { MapId } from '../sim/maps';
-import type { Race, Racer } from '../sim/race';
+import type { Race, Racer, Underway } from '../sim/race';
 import type { Award } from '../sim/style';
 import { PACE, type VehicleKind } from '../sim/vehicle';
 import type { Face } from './faces';
@@ -43,7 +43,7 @@ export class Link {
   lobby: Lobby | null = null;
   onRoom: (l: Lobby) => void = () => {};
   /** `late` are the people who have taken over a bot since the start. */
-  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], faces: string[]) => void = () => {};
+  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], faces: string[], now?: Underway) => void = () => {};
   onAwards: (awards: Award[]) => void = () => {};
   /** Somebody has taken over a bot. */
   onLate: (id: number, name: string, face: string) => void = () => {};
@@ -166,7 +166,7 @@ export class Link {
       this.at.kept.setItem(`room-${m.code}`, m.token);
       this.onRoom(m);
     } else if (m.t === 'start') {
-      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late, m.faces);
+      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late, m.faces, m.now);
     } else if (m.t === 'late') {
       this.onLate(m.id, m.name, m.face);
     } else if (m.t === 'open') {
