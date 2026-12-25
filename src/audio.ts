@@ -342,6 +342,12 @@ export class Sound {
     this.shot('thump', near * 0.9, 1);
   }
 
+  /** Somebody has caught it. */
+  sick(near: number): void {
+    this.shot('splash', near * 0.8, 0.55);
+    this.shot('yell', near * 0.8, 0.72);
+  }
+
   beep(vol = 0.5): void {
     this.shot('beep', vol, 1);
   }

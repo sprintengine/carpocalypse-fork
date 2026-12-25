@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import type { Sound } from './audio';
 import type { Chase } from './chase';
 import type { Playing } from './playing';
+import type { PuffLook } from './render/fx';
 import { JETS } from './render/vehicles/bike';
 import { ALL } from './sim/damage';
 import { RULES } from './sim/flags';
+import { SICK } from './sim/infected';
 import { FLIP, moveOf, type Move } from './sim/moves';
 import { clamp } from './sim/noise';
 import type { RaceEvent } from './sim/race';
@@ -24,6 +26,9 @@ const SIGN: Record<Move, string> = {
 };
 const HIT: Record<Move, string> = { missile: 'Direct hit', flip: 'Up you go', fire: 'Hot wheels', hop: '' };
 const PRAISE: Record<Exclude<Way, 'move'>, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', exit: 'Clean exit', landing: 'Clean landing' };
+
+/** What trails behind whoever is infected. */
+const TOXIC: PuffLook = { colour: '#5cff3a', size: 0.7, life: 1.1, alpha: 0.3, grow: 2.2 };
 
 /** What a race looks and sounds like beyond the vehicles themselves: dust, sparks, crashes, warnings and praise. */
 export class Effects {
@@ -57,7 +62,7 @@ export class Effects {
 
   /** How loud something is from here, from 0 to 1. */
   private heard(e: RaceEvent, { actors, demo }: Playing): number {
-    if (demo || e.type === 'reset' || e.type === 'fence' || e.type === 'flag') return 0;
+    if (demo || e.type === 'reset' || e.type === 'fence' || e.type === 'flag' || e.type === 'round') return 0;
     const d = actors.list[e.id].model.root.position.distanceTo(this.camera.position);
     // Things sound much quieter further away.
     return Math.max(0, 1 - d / 70) ** 2;
@@ -112,12 +117,35 @@ export class Effects {
     else this.sound.beep(0.3);
   }
 
+  /** Somebody has caught it, or a round begins or ends. */
+  private spread(e: Extract<RaceEvent, { type: 'caught' | 'round' }>, on: Playing): void {
+    const { stage: { fx }, race, mine, plague } = on;
+    plague?.happened(e);
+    if (e.type === 'caught') {
+      if (this.camera.position.distanceToSquared(e.at as THREE.Vector3) < 130 ** 2) {
+        fx.burst(e.at, this.phone ? 10 : 22, 6, 6, { kind: 'glow', colour: SICK, size: 0.5, life: 0.7, alpha: 1, gravity: 9, grow: 0 });
+        fx.burst(e.at, 8, 3, 3, TOXIC);
+      }
+      this.sound.sick(e.id === mine && plague ? 1 : this.heard(e, on));
+      if (!plague) return;
+      if (e.by === mine) this.sound.go();
+      if (e.id === mine) this.chase.jolt(0.6);
+    } else if (plague && e.what === 'begins') {
+      // Everybody stands somewhere else now, and the camera looks the way that they do.
+      this.chase.turn(race.racers[mine].vehicle.fwd);
+    } else if (plague) {
+      if (race.infected!.healthy) this.sound.go();
+      else this.sound.blast(0.5);
+    }
+  }
+
   /** Shows and plays something that happened in the race. */
   handle(e: RaceEvent, on: Playing): void {
     const { stage, race, actors, mine, demo } = on;
     // What lies in the crevasses of an arena in the snow is water.
     if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return this.handle({ ...e, type: 'splash' }, on);
     if (e.type === 'flag') return this.flagged(e, on);
+    if (e.type === 'caught' || e.type === 'round') return this.spread(e, on);
     const { fx, shade, scenery, props } = stage;
     const me = !demo && e.type !== 'fence' && e.id === mine;
     if (e.type === 'impact') {
@@ -326,6 +354,9 @@ export class Effects {
         // It will not take much more.
         fx.emit(add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.4, v.spec.half.z * 0.5))), v3(0, 2.2, 0), { colour: '#2b2726', size: 0.8, life: 1.3, alpha: 0.5, grow: 2 });
       }
+      if (race.infected?.sick(r) && !race.infected.out(r) && Math.random() < dt * (phone ? 5 : 12) && camera.position.distanceToSquared(pos as THREE.Vector3) < 110 ** 2) {
+        fx.emit(add(pos, rotate(v.rot, v3(0, v.spec.boxY, -v.spec.half.z))), v3(-v.fwd.x * 2, 1.6, -v.fwd.z * 2), TOXIC);
+      }
       if (v.lost === ALL && r.ragdoll && Math.random() < dt * (phone ? 14 : 26) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
         // A wreck smokes, and a flame licks out of it now and then.
         const from = add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.3, v.spec.half.z * 0.6)));
@@ -368,7 +399,7 @@ export class Effects {
       } else if (track.grounds.length) {
         const { dust, colour } = track.groundOn(pos.x, pos.y, pos.z) ?? { colour: '#8a7a70' };
         fx.emit(p, back, { colour: dust ?? colour, size: 0.9 + v.sliding * 0.6, life: 1.2, alpha: 0.36, grow: 2.6, sun });
-      } else if (track.map.net) {
+      } else if (track.map.net && track.map.arena?.look !== 'sand') {
         // Snow flies up in a white cloud with lumps in it, and slush in brown drops.
         const soft = 1 - Math.min(1, v.mud * 2.4);
         const icy = track.surfaceAt(pos.x, pos.y, pos.z) === 'ice';

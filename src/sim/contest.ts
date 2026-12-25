@@ -57,6 +57,8 @@ export abstract class Contest {
     const { race } = this;
     const v = r.vehicle;
     const { x, y, z } = v.pos;
+    // A crash against a cliff can press somebody through the ground, and they would fall for ever.
+    if (y < race.track.heightAt(x, z) - 4) return this.stand(r);
     for (const [i, q] of this.arena.vents.entries()) {
       // Every vent has numbers of its own, or somebody who comes from one would drive over the next one and nothing would happen.
       const blow = Math.floor((race.time - q.at) / VENT.every) * this.arena.vents.length + i;

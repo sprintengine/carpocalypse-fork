@@ -156,6 +156,8 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper.
 - `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
+- `src/infectedhud.ts` does the same for infected. What the two have in common, such as the small map and the arrows, is in `src/arenahud.ts`.
+  Whoever is infected turns green in the shader of the paint, in `src/render/body.ts`.
 - `src/net/faces.ts` names the pictures that people can pick, and `src/faces.ts` draws them.
 - `src/hud.ts` shows the place, the lap, the speed and the countdown, and afterwards the results.
 - `src/minimap.ts` draws the small map in the corner.

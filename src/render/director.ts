@@ -26,7 +26,7 @@ export class Director {
   private get shot(): Shot {
     // An arena has no road to stand beside.
     const shot = SHOTS[this.turn % SHOTS.length];
-    return this.race.flags && shot === 'bank' ? 'beside' : shot;
+    return this.race.contest && shot === 'bank' ? 'beside' : shot;
   }
 
   /** Something solid stands between the camera and the vehicle. */

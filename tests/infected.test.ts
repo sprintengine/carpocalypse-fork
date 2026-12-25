@@ -90,6 +90,21 @@ test('whoever has just caught it cannot pass it on at once', () => {
   race.dispose();
 });
 
+test('the longer nobody is caught, the faster the infected get, and a catch ends that', () => {
+  const { race, game, run, put, at: [x, z] } = match();
+  const [first] = race.racers;
+  const { boost } = first.vehicle;
+  run(OUTBREAK.hunger.after + 0.1);
+  expect(game.hunger).toBe(1);
+  expect(first.vehicle.boost).toBeGreaterThan(boost + OUTBREAK.hunger.most * 0.9);
+  expect(race.racers[1].vehicle.boost).toBe(1);
+  put(0, x, z);
+  put(1, x + 2.4, z);
+  run(0.2);
+  expect(game.hunger).toBeLessThan(0.05);
+  race.dispose();
+});
+
 test('the first one has to wait at the start while the others leave', () => {
   const race = new Race(trackOf('frost'), [], 5, undefined, undefined, undefined, 'infected');
   const game = race.infected!;
@@ -99,7 +114,7 @@ test('the first one has to wait at the start while the others leave', () => {
     const far = Math.hypot(r.vehicle.pos.x - from[i].x, r.vehicle.pos.z - from[i].z);
     if (game.sick(r)) expect(far).toBeLessThan(3);
   });
-  expect(race.racers.filter((r, i) => Math.hypot(r.vehicle.pos.x - from[i].x, r.vehicle.pos.z - from[i].z) > 8).length).toBeGreaterThan(8);
+  expect(race.racers.filter((r, i) => Math.hypot(r.vehicle.pos.x - from[i].x, r.vehicle.pos.z - from[i].z) > 5).length).toBeGreaterThan(8);
   race.dispose();
 });
 
@@ -123,6 +138,17 @@ test('the lava is no place to hide', () => {
   expect(seen.filter((e) => e.type === 'caught')).toMatchObject([{ id, by: -1 }]);
   expect(game.out(race.racers[id])).toBe(false);
   expect(nav.good(race.racers[id].vehicle.pos.x, race.racers[id].vehicle.pos.z)).toBe(true);
+  race.dispose();
+});
+
+test('nobody can hide below the ground', () => {
+  const { race, game, run, put, at: [x, z] } = match();
+  put(1, x, z);
+  const { vehicle } = race.racers[1];
+  vehicle.place({ x, y: race.track.heightAt(x, z) - 6, z }, 0, 0);
+  run(0.5);
+  expect(vehicle.pos.y).toBeGreaterThan(race.track.heightAt(vehicle.pos.x, vehicle.pos.z));
+  expect(game.nav.good(vehicle.pos.x, vehicle.pos.z)).toBe(true);
   race.dispose();
 });
 

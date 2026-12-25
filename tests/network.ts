@@ -3,10 +3,10 @@ import { Hall, isJoin } from '../src/net/hall';
 import type { Room, Send } from '../src/net/room';
 import type { Ask } from '../src/net/wire';
 import type { Bite } from '../src/sim/cast';
-import type { MapId } from '../src/sim/maps';
+import type { MapId, Mode } from '../src/sim/maps';
 import { trackOf } from '../src/sim/maps';
 import { rng } from '../src/sim/noise';
-import { DT, Race } from '../src/sim/race';
+import { DT, Race, type Racer } from '../src/sim/race';
 import { PACE, type VehicleKind } from '../src/sim/vehicle';
 
 /** How bad a connection is, in milliseconds. A lost packet holds up everything behind it, because WebSockets keep the order. */
@@ -57,10 +57,10 @@ export class Network {
 }
 
 /** Friends who have met in one room and are racing. The first one opened it. */
-export function racing(qualities: Quality[], map: MapId = 'canyon', bots?: Bite): { net: Network; friends: Friend[] } {
+export function racing(qualities: Quality[], map: MapId = 'canyon', bots?: Bite, mode?: Mode): { net: Network; friends: Friend[] } {
   const net = new Network();
   const kinds: VehicleKind[] = ['jeep', 'bike', 'truck', 'buggy'];
-  const friends = qualities.map((q, i) => new Friend(net, q, kinds[i % 4], map, bots));
+  const friends = qualities.map((q, i) => new Friend(net, q, kinds[i % 4], map, bots, mode));
   friends[0].link.open();
   net.run(1);
   for (const f of friends.slice(1)) f.link.open(friends[0].link.lobby!.code);
@@ -90,21 +90,23 @@ export class Friend {
   hidden = false;
   readonly kept = new Map<string, string>();
   readonly sockets: FakeSocket[] = [];
+  /** Drives for them before every step, where a test does not want the bot to do it. */
+  thumbs: ((r: Racer) => void) | null = null;
   private acc = 0;
 
-  constructor(readonly net: Network, public quality: Quality, kind: VehicleKind = 'jeep', map: MapId = 'canyon', bots?: Bite) {
+  constructor(readonly net: Network, public quality: Quality, kind: VehicleKind = 'jeep', map: MapId = 'canyon', bots?: Bite, mode?: Mode) {
     net.friends.push(this);
     this.link = new Link(kind, map, {
       now: () => net.now,
       after: (ms, run) => net.later(ms, run),
       dial: () => new FakeSocket(this) as unknown as WebSocket,
       kept: { getItem: (k) => this.kept.get(k) ?? null, setItem: (k, v) => void this.kept.set(k, v), removeItem: (k) => void this.kept.delete(k) },
-    }, '', {}, bots);
-    this.link.onStart = (seed, kinds, you, id, _names, _gears, bots) => {
+    }, '', {}, bots, undefined, mode);
+    this.link.onStart = (seed, kinds, you, id, _names, _gears, bots, _late, _faces, _fuel, plays) => {
       this.starts++;
       if (!this.race || this.seed !== seed) {
         this.race?.dispose();
-        this.race = new Race(trackOf(id), kinds, seed, undefined, undefined, bots);
+        this.race = new Race(trackOf(id), kinds, seed, undefined, undefined, bots, plays);
       }
       this.seed = seed;
       this.you = you;
@@ -119,8 +121,12 @@ export class Friend {
 
   frame(): void {
     if (!this.race || this.hidden) return;
-    this.race.racers[this.you].bot = true;
-    for (this.acc += 0.016 * PACE; this.acc >= DT; this.acc -= DT) this.race.step();
+    const me = this.race.racers[this.you];
+    me.bot = !this.thumbs;
+    for (this.acc += 0.016 * PACE; this.acc >= DT; this.acc -= DT) {
+      this.thumbs?.(me);
+      this.race.step();
+    }
     this.race.events = [];
     this.link.tick();
   }

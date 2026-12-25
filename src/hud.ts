@@ -35,7 +35,7 @@ export class Hud {
 
   /** Shows how the race goes for this player. Call it once per frame. */
   tick(on: Playing): void {
-    const { race: r, mine, teams } = on;
+    const { race: r, mine, board, teams, plague } = on;
     const me = r.racers[mine];
     set('#place', `${me.place}<small>${nth(me.place)}</small>`);
     const { track } = on.stage;
@@ -48,29 +48,32 @@ export class Hud {
     $('#fuel').classList.toggle('lit', lit);
     // Once they have used it, they know the button.
     if (lit) $('#fuel').classList.add('known');
-    const count = Math.ceil(-r.time / PACE);
+    const count = plague ? plague.count : Math.ceil(-r.time / PACE);
     if (count !== this.lastCount && count <= 3 && count >= 0) {
       if (count) this.sound.beep();
-      else this.sound.go();
+      // Whoever comes later has missed the start.
+      else if (this.lastCount < 9) this.sound.go();
       this.lastCount = count;
     }
-    $('#big').classList.toggle('words', !!teams && me.finishedAt !== null);
+    $('#big').classList.toggle('words', !!board?.result);
     const out = r.flags?.lives[mine].out ?? 0;
-    if (teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? teams.result : String(Math.ceil(out / PACE)));
+    if (plague) set('#big', me.finishedAt === null ? plague.big : plague.result || `${me.place}${nth(me.place)}`);
+    else if (teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? teams.result : String(Math.ceil(out / PACE)));
     else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
     this.minimap.draw(on);
   }
 
   /** Lists who came where. */
-  results({ race, mine, teams }: Playing, seed: number): void {
+  results({ race, mine, board, plague }: Playing, seed: number): void {
     const list = $('#results ol');
     // This runs in every frame, and new pictures would flicker, so the list stays until something in it changes.
-    const { flags } = race;
-    const says = JSON.stringify([seed, mine, race.standings.map((r) => [r.id, r.finishedAt, this.nameOf(r.id), this.faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])]]);
+    const { flags, infected } = race;
+    const says = JSON.stringify([seed, mine, race.standings.map((r) => [r.id, r.finishedAt, this.nameOf(r.id), this.faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])], infected?.over, infected?.patients.map((q) => [q.caught, q.stood, Math.floor(q.lasted)])]);
     if (says === this.listed) return;
     this.listed = says;
-    list.classList.toggle('teams', !!teams);
-    if (teams) return teams.results(list);
+    list.classList.toggle('arena', !!board);
+    list.classList.toggle('plague', !!plague);
+    if (board) return board.results(list);
     list.innerHTML = '';
     for (const r of race.standings) {
       const li = document.createElement('li');

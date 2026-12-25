@@ -26,8 +26,8 @@ export class Minimap {
 
   draw(on: Playing): void {
     const { pen } = this;
-    const { race, mine, teams } = on;
-    if (teams) return teams.map(pen);
+    const { race, mine, board } = on;
+    if (board) return board.map(pen);
     const { track } = on.stage;
     pen.clearRect(0, 0, 300, 220);
     if (track.net) return track.world.halfZ > track.world.halfX * 2.5 ? this.drawWay(on) : this.drawWhole(on);

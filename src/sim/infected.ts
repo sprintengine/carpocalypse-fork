@@ -16,24 +16,26 @@ export const OUTBREAK = {
   /** Before every round but the first one, everybody stands in their new place for so long. */
   ready: 3.5 * PACE,
   /** How long the first one who is infected has to wait after the others have left. */
-  wait: 3 * PACE,
+  wait: 2 * PACE,
   /** How long everybody drives on after a round. */
   rest: 5 * PACE,
   /** Whoever has just caught it cannot pass it on for so long, so that a heap of vehicles does not turn at once. */
-  ripe: 1.2 * PACE,
+  ripe: 3 * PACE,
   /** How long somebody is out who fell into the lava. */
   out: 3 * PACE,
   /** How near two vehicles have to be, in metres. Two screens never agree to the centimetre, so it is a little more than nothing. */
   touch: 0.35,
   /** How much faster the infected are while there is only one of them. It fades until half of all have it. */
   swift: 0.1,
+  /** The longer nobody has been caught, the hungrier the infected get. This is how much faster it makes them in the end, and how many seconds that takes. */
+  hunger: { most: 0.15, after: 25 * PACE },
   /** Seconds in which the boost of somebody infected fills up by itself. */
   fuel: 9,
-  /** How far away from the first one the others start, in metres. */
-  far: 60,
+  /** How far away from the first one the others start at least, in metres. They stand around them, so that there is somebody to chase at once. */
+  far: 40,
 };
 /** What people get: for every second that they stay healthy, for everybody they infect, and for being healthy at the end. */
-export const WORTH = { second: 1, caught: 15, stood: 20 };
+export const WORTH = { second: 1, caught: 25, stood: 20 };
 /** The colour of whoever is infected. */
 export const SICK = '#39ff14';
 /** The liveries that nobody can mistake for it, in the order in which they are given out. */
@@ -107,6 +109,8 @@ export class Infected extends Contest {
   private first = -1;
   /** The last one who caught it in this round, or -1. */
   private last = -1;
+  /** When somebody was last caught. */
+  private fed = -Infinity;
   /** Who has caught it in this step, and from whom. Only whoever decides that knows it. */
   private readonly givers = new Map<number, number>();
 
@@ -146,12 +150,17 @@ export class Infected extends Contest {
   }
 
   /** When they may leave in this round. */
-  private leaves(r: Racer): number {
+  leaves(r: Racer): number {
     return this.from + (r.id === this.first ? OUTBREAK.wait : 0);
   }
 
   get healthy(): number {
     return this.patients.reduce((n, p) => n + (p.sick ? 0 : 1), 0);
+  }
+
+  /** How hungry the infected are, from 0 to 1. It grows until they catch somebody. */
+  get hunger(): number {
+    return this.ended === null ? clamp((this.race.time - Math.max(this.fed, this.from + OUTBREAK.wait)) / OUTBREAK.hunger.after, 0, 1) : 0;
   }
 
   /** How long this round still takes. */
@@ -173,7 +182,7 @@ export class Infected extends Contest {
     // Whoever may not leave yet stands still, also on a slope or on ice.
     for (const r of race.racers) if (!r.remote) r.wait = this.over || this.out(r) ? 0 : Math.max(0, this.leaves(r) - race.time);
     const n = this.patients.length;
-    const more = OUTBREAK.swift * clamp((n / 2 - (n - this.healthy)) / Math.max(1, n / 2 - 1), 0, 1);
+    const more = OUTBREAK.swift * clamp((n / 2 - (n - this.healthy)) / Math.max(1, n / 2 - 1), 0, 1) + OUTBREAK.hunger.most * this.hunger;
     for (const r of race.racers) r.vehicle.boost = (this.sick(r) ? 1 + more : 1) * (r.bot ? TOP[race.bite] : 1);
     this.tell();
   }
@@ -245,17 +254,18 @@ export class Infected extends Contest {
     this.began.add(first.id);
     this.first = first.id;
     for (const r of racers) Object.assign(this.patients[r.id], { sick: r === first, ripe: 0, out: 0 });
-    // The first one starts anywhere, and the others keep away from there.
+    // The first one starts anywhere, and the others in the nearest places that are not too near.
     const spots = [...this.spots];
-    // Browsers sort in different ways, so a sort by chance would not give the same places everywhere.
-    for (let i = spots.length - 1; i > 0; i--) {
-      const k = Math.floor(this.rand() * (i + 1));
-      [spots[i], spots[k]] = [spots[k], spots[i]];
-    }
-    const [x, z] = spots[0];
+    const [[x, z]] = spots.splice(Math.floor(this.rand() * spots.length), 1);
     const near = ([a, b]: [number, number]): number => Math.hypot(a - x, b - z);
-    const rest = [...spots.slice(1).filter((s) => near(s) > OUTBREAK.far), ...spots.slice(1).filter((s) => near(s) <= OUTBREAK.far).sort((a, b) => near(b) - near(a))];
-    this.start(first, spots[0]);
+    spots.sort((a, b) => near(a) - near(b));
+    const rest = [...spots.filter((s) => near(s) > OUTBREAK.far), ...spots.filter((s) => near(s) <= OUTBREAK.far).reverse()].slice(0, racers.length - 1);
+    this.start(first, [x, z], rest[0], -1);
+    // Browsers sort in different ways, so a sort by chance would not give the same places everywhere.
+    for (let i = rest.length - 1; i > 0; i--) {
+      const k = Math.floor(this.rand() * (i + 1));
+      [rest[i], rest[k]] = [rest[k], rest[i]];
+    }
     racers.filter((r) => r !== first).forEach((r, i) => this.start(r, rest[i % rest.length], [x, z]));
   }
 
@@ -266,8 +276,8 @@ export class Infected extends Contest {
     return (free.length ? free : this.spots).reduce((a, b) => (Math.hypot(b[0] - x, b[1] - z) < Math.hypot(a[0] - x, a[1] - z) ? b : a));
   }
 
-  /** Puts somebody down where there is the most room in front of them, and not with their nose towards `from`. */
-  private start(r: Racer, [x, z]: [number, number], from?: [number, number]): void {
+  /** Puts somebody down where there is the most room in front of them, and not with their nose towards `from`, or right at it when `side` is -1. */
+  private start(r: Racer, [x, z]: [number, number], from?: [number, number], side = 1): void {
     let [yaw, most] = [0, -Infinity];
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
@@ -275,7 +285,7 @@ export class Infected extends Contest {
       let far = 0;
       while (far < 60 && this.nav.clear(x + dx * far, z + dz * far, x + dx * (far + 5), z + dz * (far + 5), 4)) far += 5;
       const away = from ? ((x - from[0]) * dx + (z - from[1]) * dz) / (Math.hypot(x - from[0], z - from[1]) || 1) : 0;
-      if (far + away * 25 > most) [yaw, most] = [a, far + away * 25];
+      if (far + away * side * 25 > most) [yaw, most] = [a, far + away * side * 25];
     }
     this.race.put(r, v3(x, this.race.track.heightAt(x, z) + 1.1, z), yaw);
   }
@@ -299,9 +309,9 @@ export class Infected extends Contest {
     patients.forEach((p, i) => Object.assign(this.patients[i], p));
     // While only one of them has it, that is who began.
     const sick = this.patients.filter((p) => p.sick);
-    if (sick.length === 1) this.first = this.patients.indexOf(sick[0]);
+    if (sick.length === 1) this.began.add((this.first = this.patients.indexOf(sick[0])));
     // What happened before this page was there is not news.
-    if (!this.heard) this.told = { ...this.now(), round: this.race.time < this.from + 1 ? 0 : this.round };
+    if (!this.heard) Object.assign(this, { fed: this.race.time, told: { ...this.now(), round: this.race.time < this.from + 1 ? 0 : this.round } });
     this.heard = true;
   }
 
@@ -328,6 +338,7 @@ export class Infected extends Contest {
       if (p.out > 0 !== old.out) race.events.push({ type: p.out > 0 ? 'broke' : 'back', id, at: at(id) });
       if (!p.sick || old.sick) return;
       this.last = id;
+      this.fed = race.time;
       // Whoever fell into the lava has nobody to thank for it.
       race.events.push({ type: 'caught', id, by: p.out > 0 ? -1 : this.givers.get(id) ?? hunters.shift() ?? -1, at: at(id) });
     });
@@ -342,9 +353,11 @@ function spread({ nav, arena }: Contest): [number, number][] {
   if (kept) return kept;
   const all: [number, number][] = [];
   const [w, h] = nav.reach;
+  // Nobody can get away quickly from the foot of a steep bank.
+  const even = (x: number, z: number): boolean => [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]].every(([a, b]) => !nav.roughAt(x + a, z + b));
   for (let x = -w; x <= w; x += 7) for (let z = -h; z <= h; z += 7) {
     const kind = nav.kindAt(x, z);
-    if ((kind === 'open' || kind === 'ice') && nav.good(x, z) && nav.roomAt(x, z) > 9 && !nav.roughAt(x, z)) all.push([x, z]);
+    if ((kind === 'open' || kind === 'ice') && nav.good(x, z) && nav.roomAt(x, z) > 9 && even(x, z)) all.push([x, z]);
   }
   const out: [number, number][] = [all.reduce((a, b) => (Math.hypot(...b) < Math.hypot(...a) ? b : a))];
   const far = all.map(() => Infinity);
