@@ -15,7 +15,7 @@ import { Director } from './render/director';
 import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
 import { detail, lacquer } from './render/kit';
-import { autoFor, chosen, Judge, LEVELS, levelFor, LOOKS, suggest } from './render/level';
+import { autoFor, chosen, Judge, keepPixels, keptPixels, LEVELS, levelFor, LOOKS, ratioFor, SOFTEST, suggest } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
 import { Probes } from './render/probes';
@@ -56,7 +56,7 @@ const input = new Input($('#pad'));
 const phone = input.touch;
 if (phone) document.body.classList.add('touch');
 /** How good the picture is on this device. */
-const level = levelFor(phone);
+const level = levelFor();
 const gfx = LOOKS[level];
 
 const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#view'), antialias: !gfx.rich && level !== 'low', powerPreference: 'high-performance' });
@@ -81,7 +81,7 @@ if (gfx.rich) lacquer();
 /** What a camera adds to the picture, such as glow. It costs too much for a phone, so phones do not even load it. */
 const film = gfx.rich ? await import('./render/film').then(({ Film }) => new Film(renderer, gfx.grand)) : null;
 const maxRatio = Math.min(devicePixelRatio, gfx.ratio);
-let ratio = maxRatio;
+let ratio = ratioFor(keptPixels(level) ?? gfx.pixels, innerWidth, innerHeight, maxRatio);
 /** The sharpest picture that this machine has not failed to keep up with. */
 let best = maxRatio;
 let raised = false;
@@ -1168,7 +1168,12 @@ function chore(): void {
   chores = probes.next();
 }
 let busy = 0;
-const judge = new Judge(renderer.getContext() as WebGL2RenderingContext, level);
+/** Whether the next picture gets another sharpness. */
+let sharpen = false;
+const judge = new Judge(renderer.getContext() as WebGL2RenderingContext, level, phone);
+/** On high and ultra a sharp picture matters more than a slow frame now and then. The other settings have to run smoothly. */
+const strict = !gfx.rich;
+const [WEIGHT, LIMIT] = strict ? [16, 320] : [3, 80];
 /** Draws a vehicle on the whole screen, just before the real picture goes over it, and keeps the middle. */
 function portrait(): string {
   const { domElement } = renderer;
@@ -1294,28 +1299,32 @@ function frame(now: number): void {
   soften(menu.group.visible || !!podium);
   light();
   probes.look(focus);
-  if (current === 'race' && !busy && ratio === maxRatio) judge.start();
+  if (current === 'race' && !busy) judge.start();
+  // A new size wipes the screen, so it has to come just before the picture is drawn, and not after.
+  if (sharpen) resize();
+  sharpen = false;
   paint(dt);
-  judge.stop();
+  judge.stop(ratio, Math.min(devicePixelRatio, LOOKS.high.ratio));
 
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
   if (busy) busy--;
   else if (real < 0.25) {
-    // One slow frame in four is enough to look jerky.
-    slow = real > 1 / 45 ? slow + 3 : Math.max(0, slow - 1);
+    // This adds up when more than one frame in 4 is slow, or one in 17 on the settings that have to run smoothly.
+    slow = real > 1 / 45 ? slow + WEIGHT : Math.max(0, slow - 1);
     quick = real < 1 / 55 ? quick + 1 : 0;
-    if (slow > 80 && landing && ratio <= 0.75) still = true;
-    if (slow > 80 && mirror?.on) {
+    if (slow > LIMIT && landing && ratio <= SOFTEST) still = true;
+    if (slow > LIMIT && mirror?.on) {
       // The mirror image in the river goes first, because a sharp picture matters more.
       mirror.on = mirrors = false;
       slow = quick = 0;
-    } else if (slow > 80 && ratio > 0.75) {
-      ratio = Math.max(0.75, ratio * 0.85);
+    } else if (slow > LIMIT && ratio > SOFTEST) {
+      ratio = Math.max(SOFTEST, ratio * 0.85);
       if (raised) best = ratio;
       raised = false;
       slow = quick = 0;
-      resize();
-    } else if (slow > 400 && current === 'race' && level !== 'low' && !chosen()) {
+      sharpen = true;
+      if (strict) keepPixels(level, innerWidth * innerHeight * ratio ** 2);
+    } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen()) {
       // Even a soft picture is too much for this machine, so the next visit starts one setting lower.
       judge.end();
       suggest(LEVELS[LEVELS.indexOf(level) - 1]);
@@ -1324,7 +1333,8 @@ function frame(now: number): void {
       ratio = Math.min(best, ratio * 1.1);
       raised = true;
       quick = 0;
-      resize();
+      sharpen = true;
+      if (strict) keepPixels(level, innerWidth * innerHeight * ratio ** 2);
     } else if (quick > 900 && mirror && !mirrors && !tried) {
       // One bad moment does not count, but two do.
       mirror.on = mirrors = tried = true;
@@ -1351,4 +1361,4 @@ if (!invited) {
 requestAnimationFrame(frame);
 if (invited) meet();
 sound.preload();
-settings = new Settings(autoFor(phone), input, sound);
+settings = new Settings(autoFor(), input, sound);
