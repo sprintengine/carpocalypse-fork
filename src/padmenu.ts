@@ -1,19 +1,19 @@
 import type { Menu } from './menu';
 import type { Nameplate } from './nameplate';
-import { LONGEST } from './net/wire';
 import { BUTTON, type Pad } from './pad';
 
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const HOME = ['#play', '#meet', '#call'];
 /** What a name can be made of with a gamepad. */
 const SIGNS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ';
+const CODES = SIGNS.trim();
 
 /** Works the screens around a race with a gamepad. It presses the same buttons that a finger or a mouse would. */
 export class PadMenu {
   private where = '';
   private since = 0;
   private at = 0;
-  /** The button of the settings or of the garage that the next press is for. */
+  /** The button of the settings, the garage or the room that the next press is for. */
   private panel: HTMLElement | null = null;
 
   constructor(private readonly pad: Pad, private readonly menu: Menu, private readonly plate: Nameplate) {}
@@ -32,8 +32,8 @@ export class PadMenu {
     const yes = hit(BUTTON.A, BUTTON.MENU);
     const no = hit(BUTTON.B);
     const open = pad.on && document.body.classList.contains('settings');
-    const area = open ? '#settings' : pad.on && where === 'garage' && menu.fitting ? '#fit' : '';
-    if (!area || !this.panel?.getClientRects().length || !this.panel.closest(area)) this.mark(area ? $(open ? '#settings input' : '#parts button') : null);
+    const area = open ? '#settings' : pad.on && where === 'garage' && menu.fitting ? '#fit' : pad.on && where === 'room' ? '#room' : '';
+    if (!area || !this.panel?.getClientRects().length || !this.panel.closest(area === '#room' ? '#room, #where' : area)) this.mark(area ? $(open ? '#settings input' : area === '#fit' ? '#parts button' : $('#start').hidden ? '#code' : '#start') : null);
     if (!pad.on) {
       // Somebody has gone over to the keyboard.
       this.plate.box.readOnly = false;
@@ -71,7 +71,10 @@ export class PadMenu {
     } else if (where === 'room') {
       this.map();
       const start = $<HTMLButtonElement>('#start');
-      if (yes && !start.hidden) start.click();
+      if (hit(BUTTON.MENU)) start.hidden || start.click();
+      // The button under a thumb may have changed just now.
+      else if (hit(BUTTON.A) && settled) this.panel?.id === 'with' ? this.plate.show(true, true) : this.panel?.click();
+      else if (pad.step.x || pad.step.y) this.mark(this.beside(pad.step.x, pad.step.y, '#room'));
       else if (hit(BUTTON.X)) menu.show('garage');
       else if (no) $('#back').click();
     } else if (where === 'results' && settled) {
@@ -99,7 +102,7 @@ export class PadMenu {
     const [x0, y0] = middle(this.panel);
     let best = this.panel;
     let near = Infinity;
-    for (const b of document.querySelectorAll<HTMLElement>(`${area} button, ${area} input`)) {
+    for (const b of document.querySelectorAll<HTMLElement>(`${area} button, ${area} input${area === '#room' ? ', #where div:not(#maps) > button' : ''}`)) {
       const [dx, dy] = middle(b).map((v, i) => v - [x0, y0][i]);
       const on = dx * x + dy * y;
       const off = Math.abs(dx * y) + Math.abs(dy * x);
@@ -128,11 +131,13 @@ export class PadMenu {
     const { plate, pad } = this;
     const { box } = plate;
     const { y } = pad.step;
-    if (done || (back && !box.value)) return plate.close();
+    if (done) return plate.done();
+    if (back && !box.value) return plate.close();
+    const signs = plate.code ? CODES : SIGNS;
     const old = box.value.toUpperCase();
-    if (next && old.length < LONGEST) box.value = `${old}A`;
+    if (next && old.length < box.maxLength) box.value = `${old}A`;
     else if (back) box.value = old.slice(0, -1);
-    else if (y) box.value = old ? old.slice(0, -1) + SIGNS[(SIGNS.indexOf(old.at(-1)!) - y + SIGNS.length) % SIGNS.length] : 'A';
+    else if (y) box.value = old ? old.slice(0, -1) + signs[(signs.indexOf(old.at(-1)!) - y + signs.length) % signs.length] : 'A';
     else return;
     box.setSelectionRange(Math.max(0, box.value.length - 1), box.value.length);
   }

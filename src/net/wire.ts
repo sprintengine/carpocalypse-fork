@@ -2,16 +2,16 @@ import { RACERS, type Moving, type Race, type Racer } from '../sim/race';
 import { TOLD } from '../sim/bombs';
 import type { Life, Match, Result } from '../sim/flags';
 import type { Gear } from '../sim/gear';
-import type { MapId } from '../sim/maps';
+import type { MapId, Mode } from '../sim/maps';
 import type { Award } from '../sim/style';
 import { KINDS, type VehicleKind } from '../sim/vehicle';
 
 /** The letters of a game code. No vowels, so that a code never spells anything, and no letters that look alike. */
 export const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
-/** What the code of a game can look like. */
+/** What the code of a party can look like. People can make up their own, such as SMITH1. */
 export const CODE = /^[A-Z0-9]{3,12}$/;
-/** The code of the game that everybody goes to. */
-export const LOBBY = 'LOBBY';
+/** What the name of an open match looks like. It has a sign that no code can have, so the two never get mixed up. */
+export const MATCH = /^\*[A-Z]{6}$/;
 /** How many people can share a race, which is everybody on the grid. Each has a colour of their own. */
 export const PEOPLE = RACERS;
 export const isKind = (k: unknown): k is VehicleKind => KINDS.includes(k as VehicleKind);
@@ -27,7 +27,8 @@ export function clean(name: unknown): string {
 
 /** What a browser asks for. */
 export type Ask =
-  | { t: 'join'; code?: string; token?: string; kind: VehicleKind; map?: MapId; name?: string; gear?: Gear }
+  /** `code` names a party. `match` is the open match that the party was in, for when the server has forgotten it. */
+  | { t: 'join'; code?: string; match?: string; token?: string; kind: VehicleKind; map?: MapId; name?: string; gear?: Gear }
   | { t: 'kind'; kind: VehicleKind }
   | { t: 'name'; name: string }
   | { t: 'gear'; gear: Gear }
@@ -36,7 +37,18 @@ export type Ask =
   | { t: 'go' }
   | { t: 'ready' }
   | { t: 'back' }
+  /** Takes the whole party to an open match, or opens one for others to find. */
+  | { t: 'find' }
+  /** Takes the whole party to this open match. */
+  | { t: 'enter'; match: string }
+  /** Takes the whole party out of an open match, back to a room of its own. */
+  | { t: 'apart' }
+  /** Takes over the vehicle of a bot in the race that is on. */
+  | { t: 'jump' }
   | { t: 'leave' };
+
+/** An open match, as people see it who could join it. */
+export interface Open { match: string; map: MapId; mode: Mode; people: number; /** The names of a few of them. */ names: string[]; racing: boolean; left: number | null }
 
 declare const __BUILD__: string;
 /** Names this version of the game. The build fills it in. */
@@ -44,8 +56,16 @@ export const BUILD = __BUILD__;
 
 /** What the server says. A name is empty for people who have not given one. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
 export type Tell =
-  | { t: 'room'; code: string; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; /** The version of the game that the server runs. */ build: string }
-  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; gears: Gear[]; you: number; map: MapId }
+  /** `code` is the one of your own party. `match` is set in an open match, where `mates` says who belongs to your party. `late` says whether you can still jump into the race. */
+  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; /** The version of the game that the server runs. */ build: string }
+  /** The people are the first on the grid. `late` are the others who have taken over a bot since then. */
+  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; gears: Gear[]; you: number; map: MapId; late: number[] }
+  /** Somebody has taken over this bot. */
+  | { t: 'late'; id: number; name: string }
+  /** The open matches, and how many people are online. */
+  | { t: 'open'; list: Open[]; online: number }
+  /** The party could not go to that match, and stays where it is. */
+  | { t: 'sorry'; why: 'gone' | 'full' }
   /** Who did what best so far, for everybody who has finished. */
   | { t: 'awards'; awards: Award[] }
   | { t: 'end' }

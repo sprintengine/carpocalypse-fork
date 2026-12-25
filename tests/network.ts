@@ -1,5 +1,6 @@
 import { Link } from '../src/net/link';
-import { Room, type Send } from '../src/net/room';
+import { Hall, isJoin } from '../src/net/hall';
+import type { Room, Send } from '../src/net/room';
 import type { Ask } from '../src/net/wire';
 import type { MapId } from '../src/sim/maps';
 import { trackOf } from '../src/sim/maps';
@@ -18,10 +19,11 @@ const CONNECTING = 0;
 const OPEN = 1;
 const CLOSED = 3;
 
-/** A network, a server and a clock that exist only in the test. The real `Link` and `Room` talk to each other over it. */
+/** A network, a server and a clock that exist only in the test. The real `Link` and `Hall` talk to each other over it. */
 export class Network {
   now = 10_000;
-  readonly rooms = new Map<string, Room>();
+  readonly hall = new Hall(() => this.now, { races: 20 });
+  readonly rooms: Map<string, Room> = this.hall.rooms;
   readonly friends: Friend[] = [];
   private readonly todo: { at: number; n: number; run: () => void }[] = [];
   private n = 0;
@@ -44,20 +46,12 @@ export class Network {
         if (next < 0) break;
         this.todo.splice(next, 1)[0].run();
       }
-      if (this.now % 8 === 0) for (const r of this.rooms.values()) r.tick();
+      if (this.now % 8 === 0) this.hall.tick();
       if (this.now % 16 === 0) {
         for (const f of this.friends) f.frame();
         each();
       }
     }
-  }
-
-  room(code: string | undefined, token: string | undefined, map: MapId): Room | null {
-    const old = code && this.rooms.get(code);
-    if (old || (code && !token)) return old || null;
-    const room = new Room(code ?? `ROOM${this.rooms.size}`, map, () => this.now);
-    this.rooms.set(room.code, room);
-    return room;
   }
 }
 
@@ -139,8 +133,6 @@ class FakeSocket {
   onmessage: (e: { data: unknown }) => void = () => {};
   onclose: () => void = () => {};
   private readonly due = { up: 0, down: 0 };
-  private room: Room | null = null;
-  private token = '';
   private server = true;
 
   constructor(private readonly friend: Friend) {
@@ -171,14 +163,12 @@ class FakeSocket {
     if (this.readyState !== OPEN) return;
     const copy = typeof data === 'string' ? data : data.slice();
     this.carry('up', () => {
-      if (typeof copy !== 'string') return this.room?.hear(this.token, copy, this.answer);
+      const { hall } = this.friend.net;
+      if (typeof copy !== 'string') return hall.hear(this.answer, copy);
       const ask = JSON.parse(copy) as Ask;
-      if (ask.t !== 'join') return this.room?.hear(this.token, ask, this.answer);
-      const { net } = this.friend;
-      const room = net.room(ask.code, ask.token, ask.map ?? 'canyon');
-      const token = room?.join(this.answer, ask.kind, ask.token, () => `token${net.rand()}`, ask.name, ask.gear);
-      if (!room || !token) return this.answer(JSON.stringify({ t: 'no', why: room ? 'full' : 'gone' }));
-      [this.room, this.token] = [room, token];
+      if (ask.t !== 'join') return hall.hear(this.answer, ask);
+      const why = isJoin(ask) && hall.join(this.answer, ask, 'here');
+      if (why) this.answer(JSON.stringify({ t: 'no', why }));
     });
   }
 
@@ -199,7 +189,6 @@ class FakeSocket {
 
   private gone(): void {
     this.server = false;
-    this.room?.lost(this.token, this.answer);
-    this.room = null;
+    this.friend.net.hall.lost(this.answer);
   }
 }

@@ -137,6 +137,8 @@ export class Race {
   readonly calamity: Calamity | null;
   /** How many of the racers are people. They come first, and bots fill the rest. */
   readonly people: number;
+  /** People who have taken over a bot since the start. */
+  readonly late = new Set<number>();
   /** The rules of capture the flag, on a map for that. Nobody races there. */
   readonly flags: Flags | null;
   private readonly raiders: Raiders | null;
@@ -209,7 +211,7 @@ export class Race {
 
   /** Who did what best in this race, so far. */
   get awards(): Award[] {
-    return this.style.awards(this.people);
+    return this.style.awards(this.people, this.late);
   }
 
   /** How high the lava is here at this moment. Some paths are covered by it now and then. */
