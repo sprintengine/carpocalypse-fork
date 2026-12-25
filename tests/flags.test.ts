@@ -225,6 +225,24 @@ test('bots stay close to a friend who has the flag, and do not run into them', (
   race.dispose();
 });
 
+test('a bot that comes to a jump at the wrong angle turns towards it, and does not drive round in circles', () => {
+  for (const start of [0, 1, 2, 3, 4, 5]) {
+    const { race, flags, put, run } = match();
+    const { x, z } = arena.crossings.find((q) => q.name === 'the south jump')!;
+    // They are on their way to the blue flag, as if they had been turning round the place in front of the jump for a while.
+    const [cx, cz] = [x + 41, z + 1];
+    const a = (start * Math.PI) / 3;
+    race.racers[1].bot = true;
+    put(1, cx + 6.6 * Math.cos(a), cz + 6.6 * Math.sin(a), Math.atan2(Math.sin(a), -Math.cos(a)), 7);
+    race['raiders']!['minds'][1].pick = 2;
+    let t = 0;
+    for (; t < 22 && Math.hypot(race.racers[1].vehicle.pos.x - cx, race.racers[1].vehicle.pos.z - cz) < 40; t += DT) run(DT);
+expect(t, `from ${start}`).toBeLessThan(22);
+    expect(flags.out(race.racers[1])).toBe(false);
+    race.dispose();
+  }
+});
+
 test('nearly the whole team goes after somebody who has their flag', () => {
   const { race, flags, put, run } = match(['jeep']);
   put(1, blue.x, blue.z);

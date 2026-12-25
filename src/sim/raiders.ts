@@ -20,6 +20,8 @@ interface Mind {
   most: number;
   /** They are on the run-up of a jump, or in the air. */
   jump: boolean;
+  /** They have reached the place in front of a jump, and turn towards it there. */
+  lines: boolean;
   /** Somebody they want to hit. */
   prey: Racer | null;
   /** How long they have hardly moved, how long they still drive backwards, and where they were a while ago. */
@@ -30,6 +32,8 @@ interface Mind {
 
 /** How fast somebody has to be at the lip of a jump, and from how far away they line up for it, in metres. */
 const LEAP = { pace: 22.5, from: 62, lip: 7 };
+/** Whoever comes this `near` to the place where they line up turns towards the jump, until they are `lost` metres away from it or have less than `last` metres left for the run-up. Whoever has to turn right round does that `round` metres before the foot of the ramp. */
+const LINES = { near: 6, lost: 18, last: 22, round: 16 };
 /** A guard goes for whoever comes this close to the flag. Everybody goes for a foe who is this close in front of them. */
 const NEAR = { guard: 66, foe: 30 };
 /**
@@ -57,7 +61,7 @@ export class Raiders {
   constructor(private readonly race: Race, private readonly flags: Flags, private readonly rand: () => number) {
     this.used = flags.arena.crossings.map(() => 0);
     this.minds = race.racers.map((r) => ({
-      role: ROLES[Math.floor(r.id / 2) % ROLES.length], pick: 0, side: 0, x: 0, z: 0, most: 40, jump: false, prey: null, still: 0, back: 0, was: { x: 0, z: 0, at: 0 },
+      role: ROLES[Math.floor(r.id / 2) % ROLES.length], pick: 0, side: 0, x: 0, z: 0, most: 40, jump: false, lines: false, prey: null, still: 0, back: 0, was: { x: 0, z: 0, at: 0 },
     }));
     for (const r of race.racers) this.choose(r);
   }
@@ -75,7 +79,7 @@ export class Raiders {
   /** They have been put somewhere else. */
   moved(r: Racer): void {
     const { x, z } = r.vehicle.pos;
-    Object.assign(this.minds[r.id], { still: 0, back: 0, side: 0, jump: false, prey: null, was: { x, z, at: this.race.time } });
+    Object.assign(this.minds[r.id], { still: 0, back: 0, side: 0, jump: false, lines: false, prey: null, was: { x, z, at: this.race.time } });
     this.choose(r);
   }
 
@@ -200,6 +204,8 @@ export class Raiders {
     const goal = this.goal(r);
     mind.most = 60;
     mind.jump = false;
+    const { lines } = mind;
+    mind.lines = false;
     mind.prey = this.hunt(r);
     if (mind.prey) {
       const w = mind.prey.vehicle;
@@ -216,7 +222,7 @@ export class Raiders {
     }
     let path = nav.path(goal.way, pos.x, pos.z, 50 + speed * 2);
     const hole = path.find(([x, z]) => nav.kindAt(x, z) === 'gap');
-    const leap = hole && v.grounded ? this.leap(r, mind, hole) : null;
+    const leap = hole && v.grounded ? this.leap(r, mind, hole, lines) : null;
     if (leap === 'goes') return;
     if (leap) path = nav.path(leap.way, pos.x, pos.z, 50 + speed * 2);
     const gap = path.findIndex(([x, z]) => nav.kindAt(x, z) === 'gap');
@@ -258,7 +264,7 @@ export class Raiders {
    * A jump is taken straight and fast. Whoever is lined up for it goes, and everybody else gets the way to the place in
    * front of it first. It is null when the jump is still far away.
    */
-  private leap(r: Racer, mind: Mind, [gx, gz]: [number, number]): { way: Field; most: number } | 'goes' | null {
+  private leap(r: Racer, mind: Mind, [gx, gz]: [number, number], lines: boolean): { way: Field; most: number } | 'goes' | null {
     const { arena, nav } = this.flags;
     const { pos, fwd, speed } = r.vehicle;
     const far = (c: { x: number; z: number }): number => Math.hypot(c.x - gx, c.z - gz);
@@ -277,9 +283,17 @@ export class Raiders {
     // Close to the lip there is no way back.
     const lined = (left < 6 && Math.abs(side) < 10 && speed > LEAP.pace - 4) || (left < LEAP.from && Math.abs(side) < 3 + left * 0.1 && askew < 0.12 + left * 0.012 && pace > LEAP.pace);
     if (!lined) {
-      const [x, z] = [q.x - dx * (long + 6), q.z - dz * (long + 6)];
+      // Whoever comes from the shore has to turn right round, and needs more room for the run-up after that.
+      const back = long + (askew > 1.6 ? LINES.round : 6);
+      const [x, z] = nav.nearest(q.x - dx * back, q.z - dz * back);
       const [ax, az] = [x - pos.x, z - pos.z];
       const away = Math.hypot(ax, az);
+      // From there on only the jump counts. Whoever comes in at the wrong angle and still wants to be at that very place drives round it for ever.
+      mind.lines = left > LINES.last && away < (lines ? LINES.lost : LINES.near);
+      if (mind.lines) {
+        Object.assign(mind, { x: q.x + dx * (along + 12), z: q.z + dz * (along + 12), most: askew > 0.6 ? 7 : 14 });
+        return 'goes';
+      }
       // They arrive there so slowly that they can turn towards the jump.
       const turn = away < 3 ? askew : Math.acos(clamp((ax * dx + az * dz) / away, -1, 1));
       return { way: nav.to(x, z, false), most: Math.sqrt(90 / (turn + 0.05) + 2 * HARD.brake * Math.max(0, away - 6)) };
@@ -411,7 +425,7 @@ export class Raiders {
     }
     mind.still = Math.abs(speed) < 1.5 && grounded ? mind.still + this.race.world.timestep : 0;
     // In a narrow place they turn round in several goes.
-    if (Math.abs(angle) > 1.7 && Math.abs(speed) < 8 && this.flags.nav.roomAt(pos.x, pos.z) < 9 && !mind.prey) Object.assign(mind, { back: 0.9, still: 0 });
+    if (Math.abs(angle) > 1.7 && Math.abs(speed) < 8 && (mind.lines || this.flags.nav.roomAt(pos.x, pos.z) < 9) && !mind.prey) Object.assign(mind, { back: 0.9, still: 0 });
     if (mind.still > 0.6) Object.assign(mind, { back: 1.1, still: 0 });
     // Not when there is lava behind them.
     const { fwd } = r.vehicle;
