@@ -3,8 +3,10 @@ import { WATER_Y } from '../track';
 import type { MapData, P, Scatter } from './map';
 
 const MAIN: P[] = [
-  [-156, 195, 8], [0, 214, 8], [143, 208, 9], [260, 169, 13], [318, 91, 21], [325, 0, 32], [305, -91, 41],
-  [247, -169, 47], [143, -201, 47], [40, -195, 43], [-65, -195, 35], [-169, -182, 28], [-260, -130, 22],
+  [-156, 195, 8], [0, 214, 8], [143, 208, 9], [260, 169, 13], [318, 96, 20],
+  // The climb swings from side to side on its way up to the plateau.
+  [316, 66, 23], [288, 46, 25.5], [260, 28, 28], [266, 2, 30.5], [300, -10, 33], [330, -28, 35.5], [324, -58, 38],
+  [290, -72, 40.5], [264, -90, 42.5], [268, -118, 44.5], [264, -148, 46.2], [238, -174, 47], [143, -201, 47], [40, -195, 43], [-65, -195, 35], [-169, -182, 28], [-260, -130, 22],
   // Two hairpins through the forest.
   [-312, -101, 19.5], [-345, -76, 18.2], [-350, -50, 17.2], [-328, -32, 16.2], [-285, -30, 14.6], [-246, -27, 13.2], [-226, -7, 12],
   [-236, 17, 10.8], [-270, 32, 9], [-296, 66, 6], [-284, 128, 1.3], [-234, 182, 6],
@@ -16,6 +18,13 @@ const RIVER_JUMP: P[] = [
 const CLIFF_DROP: P[] = [
   [115, -200, 46], [45, -174, 45], [-12, -156, 44], [-70, -144, 32], [-140, -132, 27], [-200, -138, 25],
   [-250, -137, 22.6],
+];
+
+/** Up through two hairpins onto the top of the tall stone in the middle, and off its far edge. */
+const PILLAR: P[] = [
+  [244, -170, 47], [205, -178, 47], [160, -170, 46.5], [110, -153, 46], [72, -140, 46.5], [58, -118, 47.5], [78, -104, 48.5], [116, -108, 49.5],
+  [152, -106, 51], [166, -84, 52.5], [146, -66, 54], [106, -72, 55.5], [66, -84, 57], [30, -76, 58.5], [2, -56, 59.5], [-26, -36, 60],
+  [-60, -12, 42], [-94, 12, 31], [-130, 35, 20], [-172, 50, 13.5], [-222, 44, 11], [-262, 31, 9.4],
 ];
 
 const RIVER: [number, number][] = [
@@ -65,6 +74,8 @@ function scatter({ track, r, roadDist, slope, covered, add, put }: Scatter): voi
     const edge = roadDist(x, z);
     const pick = r();
     const size = r();
+    // Whoever lands after the river jump runs wide here, so there is room for it.
+    if (Math.hypot(x - 64, z - 55) < 13) continue;
     if (edge < 3.5 || slope(x, z) > 0.62 || covered(x, z)) continue;
     if (y < WATER_Y + 0.4) {
       if (pick < 0.12 && edge > 6) add('rock', x, z, 0.8 + size * 1.3, 0.3);
@@ -97,19 +108,19 @@ function scatter({ track, r, roadDist, slope, covered, add, put }: Scatter): voi
       const [bx, bz] = [x + (r() - 0.5) * 6 * j, z + (r() - 0.5) * 6 * j];
       const size = j ? 0.5 + r() * 0.7 : 1.1 + r() * 1.1;
       if (Math.abs(bx) > track.world.halfX - 12 || Math.abs(bz) > track.world.halfZ - 12 || Math.abs(track.heightAt(bx, bz) - WATER_Y) > 1.4) continue;
-      if (roadDist(bx, bz) < 4 + size || covered(bx, bz)) continue;
+      if (Math.hypot(bx - 64, bz - 55) < 13 || roadDist(bx, bz) < 4 + size || covered(bx, bz)) continue;
       add('rock', bx, bz, size, size * 0.25);
     }
   }
-  // Fence posts along the drop beside the cliff road. They break when something hits them.
-  const m = track.main;
-  for (const p of m.samples) {
-    if (p.s < 470 || p.s > 735 || p.s % 4 !== 0) continue;
+  // Fence posts along the drops beside the climb and on the pillar. They break when something hits them.
+  const pillar = track.branches[2];
+  for (const p of [...track.main.samples.filter((q) => q.s >= 470 && q.s <= 880), ...pillar.samples]) {
+    if (p.d % 4 !== 0 || !p.solid) continue;
     for (const side of [-1, 1]) {
       const px = p.x - p.tz * side * (p.half + 0.4);
       const pz = p.z + p.tx * side * (p.half + 0.4);
       const beyond = track.heightAt(p.x - p.tz * side * (p.half + 9), p.z + p.tx * side * (p.half + 9));
-      if (beyond > p.y - 4 || track.branches.some((b) => b.samples.some((q) => Math.hypot(q.x - px, q.z - pz) < q.half + 1))) continue;
+      if (beyond > p.y - 4 || track.routes.some((b) => b.samples.some((q) => q !== p && Math.hypot(q.x - px, q.z - pz) < q.half - 0.5))) continue;
       put('fence', px, pz, Math.atan2(p.tx, p.tz));
     }
   }
@@ -126,16 +137,17 @@ export const canyon: MapData = {
   half: [400, 290],
   main: { points: MAIN, half: 10 },
   // Rolling bumps on the low road, and three jumps along the plateau and the forest.
-  bumps: (s) => wave(s, 230, 326, 1.15, 24) + wave(s, 884, 920, 2.6, 36) + wave(s, 1120, 1156, 2.3, 36) + wave(s, 1236, 1290, 0.9, 18),
+  bumps: (s) => wave(s, 196, 292, 0.9, 24) + wave(s, 984, 1020, 2.6, 36) + wave(s, 1220, 1256, 2.3, 36) + wave(s, 1292, 1346, 0.45, 18),
   branches: [
     { name: 'river-jump', points: RIVER_JUMP, half: 8, jump: { at: [4, 136, 0], gap: 36, ramp: 26, rise: 5.2, landRise: 3, land: 34 } },
-    { name: 'cliff-drop', points: CLIFF_DROP, half: 10, jump: { at: [-16, -155, 0], gap: 26, ramp: 14, rise: 1.2, landRise: 4, land: 36 } },
+    { name: 'cliff-drop', points: CLIFF_DROP, half: 10, jump: { at: [-16, -155, 0], gap: 24, ramp: 14, rise: 2.4, landRise: 0.8, land: 36 } },
+    { name: 'pillar', points: PILLAR, half: 8, jump: { at: [-26, -36, 0], gap: 42, ramp: 14, rise: 1.6, landRise: 3, land: 40 } },
   ],
   river: RIVER,
   startS: 34,
   land,
   ground: ({ x, z, y, road, river, s, branch }) => {
-    const mud = road * smoothstep(1185, 1215, s) * (1 - smoothstep(1310, 1335, s)) * (branch[0] ? 0 : 1);
+    const mud = road * smoothstep(1285, 1315, s) * (1 - smoothstep(1410, 1435, s)) * (branch[0] ? 0 : 1);
     const bank = (1 - smoothstep(14, 44, river)) * 0.85;
     const patches = smoothstep(0.12, 0.4, fbm(x * 0.018 + 40, z * 0.018, 3));
     return [mud, Math.max(forestAt(x, z, -120), bank, patches * 0.7), 1 - smoothstep(2.2, 4.2, y)];
@@ -143,8 +155,8 @@ export const canyon: MapData = {
   surface: (track, x, z) => (track.maskAt(x, z, 1) > 0.4 ? 'mud' : 'dirt'),
   // The river jump has no strip, because it lands just before a bend and extra speed always overshoots it.
   strips: [
-    { branch: 1, beforeJump: 34, lane: -2.5, top: 1.18 }, { s: 1082, lane: -3, top: 1.22 }, { s: 150, lane: 4, top: 1.35 },
-    { s: 1735, lane: 4.5, top: 1.35 },
+    { branch: 1, beforeJump: 34, lane: -2.5, top: 1.18 }, { s: 1182, lane: -3, top: 1.22 }, { s: 150, lane: 4, top: 1.35 },
+    { s: 1835, lane: 4.5, top: 1.35 },
   ],
   scatter,
   // The river pours over the edge here.

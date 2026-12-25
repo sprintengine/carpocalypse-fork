@@ -34,11 +34,11 @@ interface Actor {
 const NEAR = { body: 30, wheels: 14 };
 
 /**
- * How a bike leans: at most `most` radians in a bend, and half of what it can at a sideways pull of about half of `force`.
+ * How a bike leans: at most `most` radians in a bend, because it slides round on dirt and would slip if it leaned further, and half of what it can at a sideways pull of about half of `force`.
  * `level` is how much of a side slope it evens out, `quick` how fast it gets there, and `rider` how much of the lean the
  * rider takes back.
  */
-const LEAN = { most: 0.42, force: 26, level: 0.7, quick: 8, rider: 0.35 };
+const LEAN = { most: 0.1, force: 26, level: 0.7, quick: 8, rider: 0.35 };
 /** How high the seat of the bike is, in metres above its middle. */
 const HIPS = 0.72;
 const side = new THREE.Vector3();
@@ -157,7 +157,9 @@ export class Actors {
         const y = s.wheelY + s.travel - 12 / 105 - drop;
         w.mount.position.y += (y - w.mount.position.y) * Math.min(1, dt * 25);
         w.spin.rotation.x = sim[0].spin;
-        if (sim[0].front) w.mount.rotation.y = v.steerAngle * (bike ? 0.8 : 1);
+        // The front wheel of a sliding bike points down the road, whichever way the rest of it points.
+        const slide = v.speed > 3 ? v.askew : 0;
+        if (sim[0].front) w.mount.rotation.y = bike ? THREE.MathUtils.clamp(v.steerAngle * (slide ? 0.3 : 0.8) - slide, -0.8, 0.8) : v.steerAngle;
       });
       if (a.lost !== v.lost) this.unscrew(a, v);
       if (a.seated) a.seated.visible = !r.ragdoll;

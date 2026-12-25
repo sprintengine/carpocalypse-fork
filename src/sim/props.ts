@@ -153,8 +153,9 @@ function gates(track: Track): Gate[] {
   return out;
 }
 
+/** The flags beside a jump are left out, because a thin cane should not stop a truck. */
 export function addLandmarkColliders(R: typeof RAPIER, world: RAPIER.World, track: Track, groups: number): void {
-  const { arch: first, signs, poles, gates: over } = landmarks(track);
+  const { arch: first, signs, gates: over } = landmarks(track);
   const turn = (a: number): { x: number; y: number; z: number; w: number } => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
   // Nothing starts or ends on the roads of an arena.
   for (const arch of track.map.arena ? [] : [first, ...over]) for (const side of [-1, 1]) {
@@ -164,9 +165,6 @@ export function addLandmarkColliders(R: typeof RAPIER, world: RAPIER.World, trac
   }
   for (const s of signs) {
     world.createCollider(R.ColliderDesc.cuboid(2.2, 1.7, 0.12).setTranslation(s.x, s.y + 1.5, s.z).setRotation(turn(s.yaw)).setCollisionGroups(groups));
-  }
-  for (const p of poles) {
-    world.createCollider(R.ColliderDesc.cylinder(1.6, 0.07).setTranslation(p.x, p.y + 1.6, p.z).setCollisionGroups(groups));
   }
 }
 
