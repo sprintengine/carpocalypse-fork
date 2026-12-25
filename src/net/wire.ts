@@ -51,6 +51,8 @@ export type Tell =
   | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; gears: Gear[]; you: number; map: MapId; bots: Bite }
   /** Who did what best so far, for everybody who has finished. */
   | { t: 'awards'; awards: Award[] }
+  /** The bot `id` has lost its temper, and is after `at`. */
+  | { t: 'rage'; id: number; at: number }
   | { t: 'end' }
   /** Nothing has happened, but the server is still there. */
   | { t: 'beat' }

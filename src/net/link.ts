@@ -43,6 +43,8 @@ export class Link {
   onRoom: (l: Lobby) => void = () => {};
   onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite) => void = () => {};
   onAwards: (awards: Award[]) => void = () => {};
+  /** A bot has lost its temper with somebody. */
+  onRage: (id: number, at: number) => void = () => {};
   /** The server has stopped running this race. */
   onEnd: () => void = () => {};
   onNo: (why: No) => void = () => {};
@@ -161,6 +163,8 @@ export class Link {
       this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots);
     } else if (m.t === 'awards') {
       this.onAwards(m.awards);
+    } else if (m.t === 'rage') {
+      this.onRage(m.id, m.at);
     } else if (m.t === 'end') {
       this.free();
       this.onEnd();

@@ -103,6 +103,7 @@ export class Bombs {
       if (near <= 0) continue;
       this.race.flags?.bombed(r, r === by ? 1 : near, this.race.racers[b.owner]);
       if (r.remote || r.burn || r.wait) continue;
+      this.race.feuds.wrong(r, this.race.racers[b.owner], r === by ? 1 : near * 0.6);
       const flat = Math.hypot(way.x, way.z) || 1;
       // A bike flies further than a truck.
       const k = Math.min(1, near * 1.5) * clamp((1400 / v.spec.mass) ** 0.4, 0.75, 1.4);

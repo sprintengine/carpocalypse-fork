@@ -433,6 +433,7 @@ function meet(): void {
     link!.follow(race!, you);
   };
   link.onAwards = (awards) => (given = awards);
+  link.onRage = (id, at) => race?.racers[id] && handle({ type: 'rage', id, at });
   link.onNo = (why) => {
     link = null;
     menu.setLobby(null);
@@ -755,6 +756,10 @@ function handle(e: RaceEvent): void {
   } else if (e.type === 'vent') {
     sound.boost(heard(e) * 0.6);
     if (me) shake = Math.max(shake, 0.4);
+  } else if (e.type === 'rage') {
+    actors?.rage.show(e.id);
+    // Whoever it is about hears of it, because the bot may be behind them.
+    if (!director && e.at === mine) shout(`${race!.racers[e.id].mind?.name ?? 'Somebody'} wants revenge!`, true);
   } else if (e.type === 'thrown') {
     sound.yell(heard(e));
     fallen.add(e.id);
@@ -771,13 +776,19 @@ function handle(e: RaceEvent): void {
   }
 }
 
+let warnedTill = 0;
 const PRAISE: Record<Way, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', exit: 'Clean exit', landing: 'Clean landing' };
 /** Says what the boost was for. */
-function wow(way: Way): void {
+const wow = (way: Way): void => shout(PRAISE[way]);
+/** Puts a word on the screen for a moment. A warning is red and stays for longer, and no praise takes its place. */
+function shout(words: string, warning = false): void {
   const e = $('#wow');
-  e.textContent = PRAISE[way];
+  if (!warning && performance.now() < warnedTill) return;
+  if (warning) warnedTill = performance.now() + 1800;
+  e.textContent = words;
+  e.classList.toggle('warning', warning);
   e.getAnimations().forEach((a) => a.cancel());
-  e.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.12, offset: 0.12 }, { opacity: 1, scale: 1, offset: 0.7 }, { opacity: 0, scale: 1 }], { duration: 1000, easing: 'ease-out' });
+  e.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.12, offset: 0.12 }, { opacity: 1, scale: 1, offset: 0.7 }, { opacity: 0, scale: 1 }], { duration: warning ? 2200 : 1000, easing: 'ease-out' });
 }
 
 /** Dust, mud and spray from the back wheels of anybody near the camera. */
