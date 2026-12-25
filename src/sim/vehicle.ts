@@ -101,6 +101,19 @@ const WIDE = { gas: 0.42, from: 11, to: 24, carry: 0.35 };
 /** How much loose ground slows people down, in m/s²: beside a road, so that running wide costs something, and on an arena, which is mostly loose ground. */
 const VERGE = { road: 5, arena: 2.2 };
 /**
+ * A slide with the handbrake, which the driver has to balance. Turning into the bend makes it deeper, and letting go of the
+ * wheel or turning against it makes it narrower. `rate` is how fast, in radians a second, and `mid` is how far the wheel has
+ * to be turned to hold it. Deeper than `edge` radians the vehicle comes round by itself, `over` times as fast for each
+ * radian, unless the driver turns against it.
+ */
+const BALANCE = { rate: 1.7, mid: 0.4, edge: 0.95, over: 4 };
+/**
+ * What a slide pays at its end. It counts while the nose points more than `least` radians into the bend, and in full from
+ * `full`, at more than `pace` m/s. Once the nose is back within `done` radians, a slide that counted for `worth` seconds or
+ * more gives a burst. Whoever comes round further than `spun` gets nothing.
+ */
+const EXIT = { least: 0.3, full: 0.65, pace: 10, done: 0.14, worth: 0.45, spun: 1.35, seconds: [0.45, 1.1], top: 1.16 };
+/**
  * Coming down on the wheels after a jump. The springs can take `soft` m/s on their own. What is faster than that ends when the
  * wheels touch, or the body would dig into the ground and lose its speed there. The most that such a landing counts for as
  * a hit is `most`, which is too little to break anything.
@@ -162,8 +175,14 @@ export class Vehicle {
   fwd = v3(0, 0, 1);
   /** The speed that the last step should end with, which is the speed just before a collision. */
   expected = v3();
+  /** What the driver has just earned a burst for, in this step. */
+  won: 'exit' | null = null;
   /** How hard the wheels came down in this step, in m/s. */
   private thump = 0;
+  /** For how many seconds the slide of this moment counts. */
+  private slid = 0;
+  /** How far the driver turns the wheel, from -1 for left to 1 for right. */
+  private asked = 0;
 
   constructor(
     private readonly R: typeof RAPIER,
@@ -242,6 +261,7 @@ export class Vehicle {
     this.steerAngle = 0;
     this.airTime = 0;
     this.nitro = 0;
+    this.slid = 0;
     this.lit = false;
     this.impact = 0;
     this.crewed = true;
@@ -273,6 +293,7 @@ export class Vehicle {
     const long = bike ? 3.4 : s.front - s.rear;
     const most = Math.atan((CALM.over[ctl.handbrake ? 1 : 0] * s.grip * GRAVITY * long) / Math.max(pace, 1) ** 2);
     const maxSteer = Math.min(most, (s.steer * (1 + (TIGHT.lock - 1) * slowly(pace) * (1 - ctl.brake))) / (1 + (pace / 17) ** 1.6)) * (this.crewed && this.lost ? LAME.steer : 1);
+    this.asked = ctl.steer;
     const target = -ctl.steer * maxSteer;
     this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
@@ -374,6 +395,7 @@ export class Vehicle {
     }
 
     this.thump = 0;
+    this.won = null;
     if (this.crewed && this.grounded && this.airTime > LANDING.after) {
       const n = norm(normal);
       const now = body.linvel();
@@ -423,8 +445,9 @@ export class Vehicle {
         const askew = -Math.atan2(dot(now, left), this.speed);
         if (!ctl.handbrake && this.speed > 0 && fast > 6 && yaw * askew > 0) yaw *= 1 - clamp((Math.abs(askew) - this.out(ctl.throttle, pace)) / 0.4, 0, 1);
         body.setAngvel(add(body.angvel(), mul(up, yaw - yawRate)), true);
+        this.slideOut(Math.abs(askew), pace, dt);
       }
-    }
+    } else this.slid = 0;
     if (this.inWater) {
       const drag = clamp(depth, 0, 1.6) * 0.42 * dt;
       const v = body.linvel();
@@ -437,6 +460,24 @@ export class Vehicle {
       body.setLinvel(v3(v.x * keep, Math.max(v.y * keep, -1.3), v.z * keep), true);
     }
     this.expected = body.linvel();
+  }
+
+  /** Counts how long the back is out, and pays for it once the nose is straight again. `askew` is how far it is out, in radians. */
+  private slideOut(askew: number, pace: number, dt: number): void {
+    if (askew > EXIT.spun || pace < EXIT.pace) this.slid = 0;
+    else if (askew > EXIT.done) this.slid += dt * clamp((askew - EXIT.least) / (EXIT.full - EXIT.least), 0, 1);
+    else {
+      if (this.slid > EXIT.worth) this.burst('exit', clamp(this.slid / 2, EXIT.seconds[0], EXIT.seconds[1]), EXIT.top);
+      this.slid = 0;
+    }
+  }
+
+  /** A short burst of speed. One from a strip that is still on is better, so it stays. */
+  private burst(why: 'exit', seconds: number, top: number): void {
+    this.won = why;
+    if (this.nitro > 0 && this.nitroTop > top) return;
+    this.nitro = Math.max(this.nitro, seconds);
+    this.nitroTop = top;
   }
 
   /** Which numbers of TIGHT count. A bike would spin right round with the second ones. */
@@ -465,6 +506,11 @@ export class Vehicle {
     // The nose answers the wheel on slippery ground as well, and the slide is what differs there.
     const least = (DRIFT.answer * this.spec.grip * GRAVITY * (1 + tail)) / 2 / pace;
     const most = Math.min(Math.abs(asked), Math.max(way, least) * DRIFT.quick[i] * kick);
+    if (handbrake && Math.abs(askew) > DRIFT.most[0]) {
+      const side = Math.sign(askew);
+      const lean = clamp(-this.asked * side, -1, 1);
+      return side * (way + BALANCE.rate * (lean - BALANCE.mid) + BALANCE.over * Math.max(0, Math.abs(askew) - BALANCE.edge));
+    }
     const furthest = handbrake ? DRIFT.most[1] : this.out(gas, pace);
     // The nearer it is to a full slide, the more it only follows the bend.
     const full = clamp((askew * Math.sign(asked)) / furthest, 0, 2.5);

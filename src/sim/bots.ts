@@ -176,7 +176,9 @@ export class Bots {
     // They slide through wide bends on purpose, because that earns boost. A bike would fall over, and beside lava it ends badly.
     if (!hot && v.kind !== 'bike' && !v.lit && r.fuel < 0.4 && speed > 17 && bend.vmax < 45 && bend.half > 5 && Math.abs(angle) > 0.07 && Math.abs(angle) < 0.6 && r.offTrack < -2 && !prey) {
       c.handbrake = true;
-      c.steer = Math.sign(angle);
+      // Halfway round is enough. Whoever keeps turning in comes round too far.
+      const out = -slip * Math.sign(angle);
+      c.steer = Math.sign(angle) * (out < 0.4 ? 1 : clamp(0.4 + (0.65 - out) * 2.5, -1, 1));
     }
     if (!v.grounded) {
       c.throttle = 0.5;

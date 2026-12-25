@@ -1,8 +1,8 @@
 import type { Race, Racer } from './race';
 import { add, dot, len, mul, sub, type V3 } from './vec';
 
-/** What fills the boost: a long jump, a slide, passing somebody very closely, ramming somebody, and a bomb that hits. */
-export type Way = 'air' | 'slide' | 'pass' | 'ram' | 'bomb';
+/** What fills the boost: a long jump, a slide, passing somebody very closely, ramming somebody, a bomb that hits and a clean end of a slide. */
+export type Way = 'air' | 'slide' | 'pass' | 'ram' | 'bomb' | 'exit';
 
 /** The boost that people earn. What it does is part of each vehicle. Everybody starts with a bit of it, so that they find the button. */
 export const BURST = {
@@ -11,7 +11,7 @@ export const BURST = {
   least: 0.08,
 };
 /** How much of a full boost each thing earns: per second in the air, per metre of a slide, and at once for the others. */
-const PAY = { air: 0.12, airMost: 0.3, slide: 0.006, slideMost: 0.25, pass: 0.1, ram: 0.2, bomb: 0.1 };
+const PAY = { air: 0.12, airMost: 0.3, slide: 0.006, slideMost: 0.25, pass: 0.1, ram: 0.2, bomb: 0.1, exit: 0.03 };
 /** Shorter ones happen all the time, and they earn nothing. Seconds in the air, and metres of a slide. */
 const LEAST = { air: 0.9, slide: 15 };
 /** The back slips out in every hard bend. That earns nothing until the nose points further away from the way they go than the steering alone can turn it, as a sine. */
@@ -122,6 +122,7 @@ export class Style {
       if (v.impact > 2.2) d.hitAt = time;
       this.fly(r, d, at[r.id], well);
       this.slide(r, d, well, dt);
+      if (well && v.won) this.pay(r, v.won, PAY[v.won]);
       // Nobody earns anything by bumping into their own team.
       const own = !!this.race.flags;
       for (const o of racers) if (o !== r && !(own && (o.id + r.id) % 2 === 0)) this.meet(r, o, at[r.id], at[o.id], well);

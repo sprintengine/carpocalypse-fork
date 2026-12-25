@@ -744,7 +744,7 @@ function handle(e: RaceEvent): void {
   }
 }
 
-const PRAISE: Record<Way, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom' };
+const PRAISE: Record<Way, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', exit: 'Clean exit' };
 /** Says what the boost was for. */
 function wow(way: Way): void {
   const e = $('#wow');
