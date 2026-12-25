@@ -15,6 +15,7 @@ import { canopy, type Felled, JUNGLE, jungleGeometry, jungleSky, jungleSoil, jun
 import { buildLava, buildPlainSky, PLAIN_HAZE, plainGround, plainPiste } from './plain';
 import { HAZE, Shade } from './rock';
 import { buildAlps, buildPiste, buildTiles } from './snow';
+import { yardGround, yardThings } from './yard';
 import { buildWater, groundGlsl, groundPicture } from './water';
 
 /** The light and the haze of a map. */
@@ -84,6 +85,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   const hell = plain && !!track.map.lava;
   /** The arena in the snow. */
   const frost = track.map.arena?.look === 'ice';
+  const yard = track.map.arena?.look === 'yard';
   const scenery = jungle ? buildScenery(props, shade, phone, true, 'damp', jungleGeometry, ['giant', 'clump']) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined);
   const strips = buildStrips(track);
   const fx = new Particles(phone ? 600 : 1600, bed, track.world);
@@ -135,11 +137,11 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
     };
   }
   function wide(): ReturnType<typeof canyon> {
-    const sky = hell ? hellSky() : sand ? dunesSky() : plain ? buildPlainSky() : buildAlps();
-    const tiles = buildTiles(track, shade, phone ? 150 : grand ? 420 : 260, hell ? hellGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : sand ? dunesGround(track) : undefined);
+    const sky = hell ? hellSky() : sand || yard ? dunesSky() : plain ? buildPlainSky() : buildAlps();
+    const tiles = buildTiles(track, shade, phone ? 150 : grand ? 420 : 260, hell ? hellGround(track) : yard ? yardGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : sand ? dunesGround(track) : undefined);
     const lava = plain && !hell ? buildLava(track) : null;
     const air = hell ? hellAir(track, phone) : sand ? dunesAir(track, phone) : null;
-    const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : frost ? [frostWater(track)] : sand ? [...sand.add, ...dunesStacks(track, shade, phone), air] : [lava?.mesh];
+    const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : yard ? yardThings(track) : frost ? [frostWater(track)] : sand ? [...sand.add, ...dunesStacks(track, shade, phone), air] : [lava?.mesh];
     const reach = phone ? 330 : grand ? 1100 : 620;
     const summit = track.main.samples[0].y;
     return {
@@ -160,7 +162,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
     };
   }
   return {
-    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : sand ? SAND : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
+    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : sand || yard ? SAND : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
     small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell,
     tick: (t, dt, camera) => {
       parts.around(camera.position);

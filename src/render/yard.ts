@@ -1,0 +1,140 @@
+import * as THREE from 'three';
+import { FIELDS, JUMPS, REACH, RINGS, SURFACES } from '../sim/maps/yard';
+import { smoothstep } from '../sim/noise';
+import { WATER_Y, type Track } from '../sim/track';
+import type { V3 } from '../sim/vec';
+import { shadeWith } from './rock';
+import type { TileLook } from './snow';
+
+/** Every kind of ground in its own colour, with a line every ten metres to judge distances by, and the rings to drive round. */
+export function yardGround(track: Track): TileLook {
+  const kinds = track.grounds.map((g) => new THREE.Color(track.map.grounds![g].colour));
+  const n = kinds.length;
+  const [land, out] = [new THREE.Color('#8f6a4a'), new THREE.Color()];
+  const data = new Float32Array(track.heights.length * 3);
+  for (let k = 0; k < track.heights.length; k++) {
+    out.setRGB(0, 0, 0);
+    let sum = 0;
+    kinds.forEach((c, i) => {
+      const w = track.mix[k * n + i];
+      sum += w;
+      out.r += c.r * w;
+      out.g += c.g * w;
+      out.b += c.b * w;
+    });
+    if (sum) out.multiplyScalar(1 / sum);
+    out.lerp(land, 1 - smoothstep(0.3, 0.7, track.masks[k * 4])).toArray(data, k * 3);
+  }
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+  mat.customProgramCacheKey = () => 'yard';
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 aLight; varying vec2 vL; varying vec3 vW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = aLight; vW = position;');
+    const rings = RINGS.radii.map((r) => `line(abs(length(vW.xz - vec2(${RINGS.x.toFixed(1)}, ${RINGS.z.toFixed(1)})) - ${r.toFixed(1)}), 0.16)`).reduce((a, b) => `max(${a}, ${b})`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec2 vL; varying vec3 vW; uniform sampler2D uTile;
+        float line(float d, float half1){ float w = fwidth(d); return (1.0 - smoothstep(half1, half1 + w * 1.5, d)) * min(1.0, half1 * 2.5 / w); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb *= 0.78 + 0.44 * (texture2D(uTile, vW.xz / 40.0).r * 0.5 + texture2D(uTile, vW.xz / 7.0).b * 0.5);
+        vec2 q = abs(fract(vW.xz / 10.0 + 0.5) - 0.5) * 10.0;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), 0.22 * max(line(q.x, 0.06), line(q.y, 0.06)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), 0.8 * ${rings});`);
+    shadeWith(s);
+  };
+  return { mat, name: 'color', size: 3, data };
+}
+
+/** A word that lies on the ground, and is read by somebody who drives along X. */
+function word(text: string, x: number, z: number, y: number, high = 7): THREE.Mesh {
+  const e = document.createElement('canvas');
+  [e.width, e.height] = [1024, 160];
+  const pen = e.getContext('2d')!;
+  pen.font = 'italic 800 150px "Barlow Condensed", "Arial Narrow", sans-serif';
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  pen.fillStyle = '#fff';
+  pen.fillText(text, 512, 84);
+  const map = new THREE.CanvasTexture(e);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(high * 6.4, high), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+  mesh.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+  mesh.position.set(x, y + 0.12, z);
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
+/** The names of the fields, and the water in the ford. */
+export function yardThings(track: Track): THREE.Object3D[] {
+  const west = -REACH;
+  const out: THREE.Object3D[] = FIELDS.map((f) => word(SURFACES[f.ground].name, west + f.from + 1, f.z, track.heightAt(west + f.from + 1, f.z)));
+  JUMPS.forEach(({ z, gap }) => out.push(word(gap ? `${gap.length} m gap` : 'Small jump', west + 40, z, track.heightAt(west + 40, z), 3)));
+  const f = FIELDS.find((q) => q.ground === 'water')!;
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(f.to - f.from + 8, 54).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2f8fb0', transparent: true, opacity: 0.72, roughness: 0.12, metalness: 0.1 }));
+  water.position.set(west + (f.from + f.to) / 2, WATER_Y, f.z);
+  out.push(water);
+  return out;
+}
+
+const MOST = 140;
+/** A line on the ground, or through the air, that changes in every frame. */
+class Line {
+  readonly mesh: THREE.Mesh;
+  private readonly at = new THREE.BufferAttribute(new Float32Array(MOST * 6), 3).setUsage(THREE.DynamicDrawUsage);
+
+  constructor(colour: string, private readonly half: number, order: number) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', this.at);
+    const idx: number[] = [];
+    for (let i = 0; i < MOST - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
+    geo.setIndex(idx);
+    // It is there to be read, so nothing hides it and no light changes it.
+    this.mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = order;
+  }
+
+  draw(path: V3[]): void {
+    const n = Math.min(MOST, path.length);
+    for (let i = 0; i < n; i++) {
+      const [a, b, p] = [path[Math.max(0, i - 1)], path[Math.min(n - 1, i + 1)], path[i]];
+      const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      const [sx, sz] = [(-(b.z - a.z) / l) * this.half, ((b.x - a.x) / l) * this.half];
+      this.at.setXYZ(i * 2, p.x + sx, p.y, p.z + sz);
+      this.at.setXYZ(i * 2 + 1, p.x - sx, p.y, p.z - sz);
+    }
+    this.mesh.geometry.setDrawRange(0, Math.max(0, n - 1) * 6);
+    this.at.needsUpdate = true;
+  }
+}
+
+export const WHEELS = '#35d0ff';
+export const REALLY = '#ffb020';
+/** Where the wheels point, where the vehicle really goes, and where it comes down. */
+export class Guides {
+  readonly group = new THREE.Group();
+  private readonly wheels = new Line(WHEELS, 0.13, 20);
+  private readonly really = new Line(REALLY, 0.2, 21);
+  private readonly spot = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: REALLY, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false, toneMapped: false, fog: false }));
+
+  constructor() {
+    this.spot.renderOrder = 22;
+    this.group.add(this.wheels.mesh, this.really.mesh, this.spot);
+  }
+
+  draw(wheels: V3[], really: V3[], lands: V3 | null): void {
+    this.wheels.draw(wheels);
+    this.really.draw(really);
+    this.spot.visible = !!lands;
+    if (lands) this.spot.position.set(lands.x, lands.y + 0.15, lands.z);
+  }
+
+  dispose(): void {
+    for (const m of [this.wheels.mesh, this.really.mesh, this.spot]) {
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    }
+  }
+}

@@ -100,7 +100,8 @@ const TAIL = 7 + 2 * LYING;
 /** In infected, this comes there instead: the round, and when it began and ended. */
 const ROUND = 13;
 /** The first byte of the news says what people play. A page's own message starts with 2. */
-const PLAY = { race: 1, flags: 3, infected: 4 };
+/** Nobody plays in the test yard over the network. */
+const PLAY = { race: 1, flags: 3, infected: 4, test: 0 };
 /** Who has a flag, when nobody carries it. */
 const NOBODY = { home: 255, ground: 254 };
 const WON: (Result | null)[] = [null, 0, 1, 'draw'];
