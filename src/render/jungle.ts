@@ -50,10 +50,10 @@ export function canopy(track: Track, props: Prop[]): { sun: Float32Array; sky: F
       const [lx, lz, wild] = [x + SUN_DIR.x * far, z + SUN_DIR.z * far, noise(x * 0.09, z * 0.09) * 5 + noise(x * 0.3, z * 0.3) * 3];
       let [light, open] = [1, 1];
       for (const t of trees) {
-        const shaded = 1 - smoothstep(9, 20, hypot(t.x - lx, t.z - lz) / t.scale + wild);
-        if (shaded > 0) light *= 1 - shaded * 0.86;
-        const over = 1 - smoothstep(4, 22, hypot(t.x - x, t.z - z) / t.scale);
-        if (over > 0) open *= 1 - over * 0.4;
+        const [a, b] = [(t.x - lx) ** 2 + (t.z - lz) ** 2, (t.x - x) ** 2 + (t.z - z) ** 2];
+        // Most trees are too far away to matter.
+        if (a < 1600) light *= 1 - 0.86 * (1 - smoothstep(9, 20, Math.sqrt(a) / t.scale + wild));
+        if (b < 1000) open *= 1 - 0.4 * (1 - smoothstep(4, 22, Math.sqrt(b) / t.scale));
       }
       [sun[k], sky[k]] = [Math.max(0.12, light), open];
     }
@@ -559,7 +559,7 @@ function beams(track: Track, shade: Shade, foot: V3, phone: boolean): THREE.Obje
         float streak = texture2D(uTile, vec2(vU.x * 0.16 + vS * 7.0, vS * 3.0 + uT * 0.004)).r;
         float a = smoothstep(0.0, 0.7, side) * smoothstep(0.32, 0.62, streak) * smoothstep(0.0, 0.08, vU.y) * (1.0 - smoothstep(0.45, 1.0, vU.y));
         a *= smoothstep(5.0, 26.0, vFar) * (1.0 - smoothstep(150.0, 300.0, vFar));
-        gl_FragColor = vec4(vec3(1.0, 0.80, 0.46) * a * 0.20, 0.0);
+        gl_FragColor = vec4(vec3(1.0, 0.80, 0.46) * a * ${phone ? '0.075' : '0.20'}, 0.0);
         #include <colorspace_fragment>
       }`,
   }));
