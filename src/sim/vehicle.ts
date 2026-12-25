@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { BOOST } from './boosts';
-import { clamp } from './noise';
+import { clamp, lerp } from './noise';
 import { WATER_Y, type Track } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, yawQ, type Q4, type V3 } from './vec';
 
@@ -92,12 +92,52 @@ const CALM = { over: [2, 3.5], from: 14, to: 34, hold: 0.8 };
  */
 const TIGHT = { lock: 1.4, kick: [1.6, 1.9], most: [0.62, 0.82], spin: 0.3, tail: [0.5, 0.38], from: 13, to: 24 };
 /**
+ * Gas in a fast bend. The tyres cannot pull and turn as hard as they can at once, so with a foot on the gas and the wheel turned
+ * they lose up to `gas` of their hold, and the vehicle runs wide. Lifting or braking brings it back. This begins at the speed
+ * `from` and counts in full at `to`, in m/s. A slide at that speed gives back only `carry` of what it costs, unless
+ * it is one with the handbrake.
+ */
+const WIDE = { gas: 0.42, from: 11, to: 24, carry: 0.35 };
+/**
+ * How much loose ground slows people down, in m/s²: beside a road, so that running wide costs something, and on an arena, which is mostly loose ground. Beside a
+ * road it is the same as there up to the speed `from`, so that everybody can get back onto the road, and in full at `to`, in m/s.
+ */
+const VERGE = { road: 5, arena: 2.2, from: 4, to: 12 };
+/**
+ * A slide with the handbrake, which the driver has to balance. Turning into the bend makes it deeper, and letting go of the
+ * wheel or turning against it makes it narrower. `rate` is how fast, in radians a second, and `mid` is how far the wheel has
+ * to be turned to hold it. Deeper than `edge` radians the vehicle comes round by itself, `over` times as fast for each
+ * radian, unless the driver turns against it.
+ */
+const BALANCE = { rate: 1.7, mid: 0.4, edge: 0.95, over: 4 };
+/**
+ * What a slide pays at its end. It counts while the nose points more than `least` radians into the bend, and in full from
+ * `full`, at more than `pace` m/s. Once the nose is back within `done` radians, a slide that counted for `worth` seconds or
+ * more gives a burst. Whoever comes round further than `spun` gets nothing.
+ */
+const EXIT = { least: 0.3, full: 0.65, pace: 10, done: 0.14, worth: 0.45, spun: 1.35, seconds: [0.45, 1.1], top: 1.16 };
+/**
+ * Tilting in the air. Gas lifts the nose and the brake drops it, by so much. After `after` seconds in the air, wheels that
+ * come down within `clean` radians of the slope give a short burst. From `rough` radians on, a landing costs speed, and at `worst`
+ * it costs `cost` of it.
+ */
+const TILT = { gas: 0.24, brake: 0.55, hold: 4.5, after: 0.6, clean: 0.13, rough: 0.24, worst: 0.6, cost: 0.3, seconds: 0.5, top: 1.12 };
+/**
  * Coming down on the wheels after a jump. The springs can take `soft` m/s on their own. What is faster than that ends when the
  * wheels touch, or the body would dig into the ground and lose its speed there. The most that such a landing counts for as
  * a hit is `most`, which is too little to break anything.
  */
 const LANDING = { after: 0.25, soft: 6.5, most: 20 };
+/** The pedals that tilt a vehicle in the air to `pitch`, in radians, while it goes up or down at `rise` m/s. */
+export function pedalsFor(pitch: number, rise: number): { throttle: number; brake: number } {
+  const more = pitch - drop(rise);
+  return { throttle: clamp(more / TILT.gas, 0, 1), brake: clamp(-more / TILT.brake, 0, 1) };
+}
+/** How far the nose follows the way that a vehicle flies, without any pedal. */
+const drop = (rise: number): number => clamp(rise / 60, -0.2, 0.1);
 export const slowly = (pace: number): number => 1 - clamp((pace - TIGHT.from) / (TIGHT.to - TIGHT.from), 0, 1);
+/** How much gas a bot gives while it steers this hard, because full gas would make it run wide. */
+export const easing = (steer: number, pace: number): number => 1 - 0.8 * clamp((Math.abs(steer) - 0.3) / 0.4, 0, 1) * (1 - slowly(pace));
 /** How fast somebody goes, from 0 for slowly to 1 for flat out. */
 export const rush = (pace: number): number => clamp((pace - CALM.from) / (CALM.to - CALM.from), 0, 1);
 
@@ -151,8 +191,14 @@ export class Vehicle {
   fwd = v3(0, 0, 1);
   /** The speed that the last step should end with, which is the speed just before a collision. */
   expected = v3();
+  /** What the driver has just earned a burst for, in this step. */
+  won: 'exit' | 'landing' | null = null;
   /** How hard the wheels came down in this step, in m/s. */
   private thump = 0;
+  /** For how many seconds the slide of this moment counts. */
+  private slid = 0;
+  /** How far the driver turns the wheel, from -1 for left to 1 for right. */
+  private asked = 0;
 
   constructor(
     private readonly R: typeof RAPIER,
@@ -231,6 +277,7 @@ export class Vehicle {
     this.steerAngle = 0;
     this.airTime = 0;
     this.nitro = 0;
+    this.slid = 0;
     this.lit = false;
     this.impact = 0;
     this.crewed = true;
@@ -262,17 +309,21 @@ export class Vehicle {
     const long = bike ? 3.4 : s.front - s.rear;
     const most = Math.atan((CALM.over[ctl.handbrake ? 1 : 0] * s.grip * GRAVITY * long) / Math.max(pace, 1) ** 2);
     const maxSteer = Math.min(most, (s.steer * (1 + (TIGHT.lock - 1) * slowly(pace) * (1 - ctl.brake))) / (1 + (pace / 17) ** 1.6)) * (this.crewed && this.lost ? LAME.steer : 1);
+    this.asked = ctl.steer;
     const target = -ctl.steer * maxSteer;
     this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
     const depth = WATER_Y - floor;
     this.inWater = !this.track.map.lava && depth > 0.15 && this.track.heightAt(pos.x, pos.z) < WATER_Y;
+    const verge = this.track.map.arena ? VERGE.arena : lerp(VERGE.arena, VERGE.road, clamp((pace - VERGE.from) / (VERGE.to - VERGE.from), 0, 1));
     const deck = this.track.deckAt(pos.x, pos.y, pos.z) !== null;
     const road = deck ? 1 : this.track.maskAt(pos.x, pos.z, 0);
     this.mud = deck ? 0 : this.track.maskAt(pos.x, pos.z, 1);
     const tyres = this.track.tyresAt(pos.x, pos.y, pos.z);
     const hold = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
-    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold;
+    const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);
+    const wide = 1 - WIDE.gas * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
+    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold * (ctl.handbrake ? 1 : wide);
 
     const perWheel = s.mass / 4;
     const k = perWheel * 105;
@@ -344,7 +395,7 @@ export class Vehicle {
       if (fast && vf > 0 && !gone) drive += share * BOOST.push * clamp((s.vmax * fast * (lame ? LAME.top : 1) - vf) / 4, 0, 1);
       if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 : ctl.brake * 7 * Math.max(0, 1 + vf / 9);
       if (ctl.throttle === 0 && ctl.brake === 0) drive -= clamp(vf * 0.5, -1.6, 1.6);
-      drive -= clamp(vf, -1, 1) * (0.25 + (1 - road) * 2.2 + this.mud * 0.7);
+      drive -= clamp(vf, -1, 1) * (0.25 + (1 - road) * verge + this.mud * 0.7);
       let jf = drive * perWheel * dt;
       let js = -vs * perWheel * 0.42;
       const total = Math.hypot(jf, js);
@@ -360,6 +411,8 @@ export class Vehicle {
     }
 
     this.thump = 0;
+    this.won = null;
+    if (this.crewed && this.grounded && this.airTime > TILT.after) this.touchDown(norm(normal));
     if (this.crewed && this.grounded && this.airTime > LANDING.after) {
       const n = norm(normal);
       const now = body.linvel();
@@ -382,7 +435,7 @@ export class Vehicle {
         const pitchRate = dot(av, left);
         let dw = mul(fwd, clamp(roll * 90 - rollRate * 14, -60, 60) * dt);
         if (!this.grounded) {
-          const lean = (ctl.brake - ctl.throttle * 0.15) * 9;
+          const lean = (drop(vel.y) + ctl.throttle * TILT.gas - ctl.brake * TILT.brake) * 40;
           dw = add(dw, mul(left, (pitch * 40 - pitchRate * 11 - lean) * dt));
         } else {
           dw = add(dw, mul(left, clamp(pitch * 14 - pitchRate * 3, -20, 20) * dt));
@@ -390,8 +443,10 @@ export class Vehicle {
         body.setAngvel(add(body.angvel(), dw), true);
       } else if (!this.grounded && this.airTime > 0.12) {
         // In the air a car slowly levels itself, and the steering turns it a little.
-        const dir = norm(v3(fwd.x, clamp(vel.y / 60, -0.25, 0.1), fwd.z));
-        const err = add(cross(up, v3(0, 1, 0)), mul(cross(fwd, dir), 0.8));
+        const tilt = drop(vel.y) + ctl.throttle * TILT.gas - ctl.brake * TILT.brake;
+        const flat = Math.hypot(fwd.x, fwd.z) || 1;
+        const nose = Math.asin(clamp(fwd.y, -1, 1));
+        const err = add(mul(fwd, dot(cross(up, v3(0, 1, 0)), fwd)), mul(v3(fwd.z / flat, 0, -fwd.x / flat), (nose - tilt) * TILT.hold / 3.2));
         body.setAngvel(add(av, mul(sub(mul(err, 3.2), mul(av, 0.9)), dt)), true);
       }
       if (this.grounded >= 2) {
@@ -402,15 +457,16 @@ export class Vehicle {
         const fast = Math.hypot(now.x, now.z);
         if (this.speed > 3 && ctl.throttle && fast < s.vmax) {
           const lost = Math.min(0.7, Math.sqrt(Math.max(0, 1 - (this.speed / Math.max(fast, this.speed)) ** 2)));
-          body.setLinvel(add(now, mul(v3(now.x, 0, now.z), (DRIFT.carry * Math.min(1, gripMul) * lost * ctl.throttle * dt) / fast)), true);
+          body.setLinvel(add(now, mul(v3(now.x, 0, now.z), (DRIFT.carry * (ctl.handbrake ? 1 : 1 - (1 - WIDE.carry) * swift) * Math.min(1, gripMul) * lost * ctl.throttle * dt) / fast)), true);
         }
         let yaw = yawRate + (wanted - yawRate) * Math.min(1, dt * (ctl.handbrake ? 3.5 : 5) * Math.max(0.6, hold));
         // Braking takes the hold from the back tyres, and that alone may not spin anybody round. The handbrake may.
         const askew = -Math.atan2(dot(now, left), this.speed);
         if (!ctl.handbrake && this.speed > 0 && fast > 6 && yaw * askew > 0) yaw *= 1 - clamp((Math.abs(askew) - this.out(ctl.throttle, pace)) / 0.4, 0, 1);
         body.setAngvel(add(body.angvel(), mul(up, yaw - yawRate)), true);
+        this.slideOut(Math.abs(askew), pace, dt);
       }
-    }
+    } else this.slid = 0;
     if (this.inWater) {
       const drag = clamp(depth, 0, 1.6) * 0.42 * dt;
       const v = body.linvel();
@@ -423,6 +479,33 @@ export class Vehicle {
       body.setLinvel(v3(v.x * keep, Math.max(v.y * keep, -1.3), v.z * keep), true);
     }
     this.expected = body.linvel();
+  }
+
+  /** Counts how long the back is out, and pays for it once the nose is straight again. `askew` is how far it is out, in radians. */
+  private slideOut(askew: number, pace: number, dt: number): void {
+    if (askew > EXIT.spun || pace < EXIT.pace) this.slid = 0;
+    else if (askew > EXIT.done) this.slid += dt * clamp((askew - EXIT.least) / (EXIT.full - EXIT.least), 0, 1);
+    else {
+      if (this.slid > EXIT.worth) this.burst('exit', clamp(this.slid / 2, EXIT.seconds[0], EXIT.seconds[1]), EXIT.top);
+      this.slid = 0;
+    }
+  }
+
+  /** The wheels touch the ground again, which has this normal. How well they match it decides what the landing is worth. */
+  private touchDown(normal: V3): void {
+    const off = Math.abs(Math.asin(clamp(dot(this.fwd, normal), -1, 1)));
+    if (off < TILT.clean) return this.burst('landing', TILT.seconds, TILT.top);
+    const v = this.body.linvel();
+    const keep = 1 - TILT.cost * clamp((off - TILT.rough) / (TILT.worst - TILT.rough), 0, 1);
+    this.body.setLinvel(v3(v.x * keep, v.y, v.z * keep), true);
+  }
+
+  /** A short burst of speed. One from a strip that is still on is better, so it stays. */
+  private burst(why: 'exit' | 'landing', seconds: number, top: number): void {
+    this.won = why;
+    if (this.nitro > 0 && this.nitroTop > top) return;
+    this.nitro = Math.max(this.nitro, seconds);
+    this.nitroTop = top;
   }
 
   /** Which numbers of TIGHT count. A bike would spin right round with the second ones. */
@@ -451,6 +534,11 @@ export class Vehicle {
     // The nose answers the wheel on slippery ground as well, and the slide is what differs there.
     const least = (DRIFT.answer * this.spec.grip * GRAVITY * (1 + tail)) / 2 / pace;
     const most = Math.min(Math.abs(asked), Math.max(way, least) * DRIFT.quick[i] * kick);
+    if (handbrake && Math.abs(askew) > DRIFT.most[0]) {
+      const side = Math.sign(askew);
+      const lean = clamp(-this.asked * side, -1, 1);
+      return side * (way + BALANCE.rate * (lean - BALANCE.mid) + BALANCE.over * Math.max(0, Math.abs(askew) - BALANCE.edge));
+    }
     const furthest = handbrake ? DRIFT.most[1] : this.out(gas, pace);
     // The nearer it is to a full slide, the more it only follows the bend.
     const full = clamp((askew * Math.sign(asked)) / furthest, 0, 2.5);

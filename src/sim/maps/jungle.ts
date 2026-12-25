@@ -20,7 +20,7 @@ const flown = (d: number): XZ => [LIP[0] + FLY[0] * d, LIP[1] + FLY[1] * d];
 
 const CORNERS: XZ[] = [
   [-112, 163], [-60, 165], [20, 165], [100, 160], [180, 162], [250, 138], [222, 78], [272, 38], [250, -12], [288, -62], [262, -118], [200, -146],
-  [130, -160], [50, -168], [-30, -165], [-110, -162], [-140, -159.5], LIP, flown(30), flown(60), [-246, -110], [-257, -82], [-254, -50], [-262, 0], [-238, 52],
+  [130, -160], [50, -168], [-30, -165], [-110, -162], [-140, -159.5], LIP, flown(30), flown(60), [-258, -115], [-281, -92], [-283, -58], [-268, 0], [-238, 52],
   [-180, 42], [-130, 75], [-165, 125],
 ];
 
@@ -75,7 +75,7 @@ const [LEAP, GAP] = [at(...LIP), 46];
 /** Here the road leaves the river. */
 const BANK = at(100, 160);
 const [FORK, LOG_END, BRIDGE, TRUNK_END] = [at(225, 91), at(158, -155), [at(-31, -165), at(-109, -162)], at(-158, 53)];
-const [SPLIT, TEMPLE, SHORE] = [at(-114, -162), [at(89, -164), at(15, -168)], at(-257, -72)];
+const [SPLIT, TEMPLE, SHORE] = [at(-114, -162), [at(89, -164), at(15, -168)], at(-284, -66)];
 /** The road leaves the lake here, and goes under the roots of the great tree. */
 const [ROOTS, GROVE] = [at(-261, 8), at(-196, 44)];
 
@@ -139,7 +139,7 @@ export const LOG = { way: LOG_WAY, from: 78, to: 136, inside: 4.7, bark: 0.9, up
 export const TRUNK = { way: TRUNK_WAY, from: 46, to: 118, radius: 3.7 };
 /** The temple stands over a stretch of the lap. `wall` is how far its walls are from the middle, and `roof` how high the ceiling is. */
 export const HALL = { way: along(TEMPLE[0] - 20, TEMPLE[1] + 20), from: 20, to: 20 + TEMPLE[1] - TEMPLE[0], wall: 4.7, roof: 8.6 };
-export const LAKE = { x: -250, z: -107, a: 60, b: 43 };
+export const LAKE = { x: -264, z: -106, a: 62, b: 46 };
 
 /** The great tree beside the road, whose roots arch over it. Each root is a line of points with a thickness. */
 const HUB = ((): { x: number; z: number; y: number; radius: number } => {
@@ -233,7 +233,7 @@ const clump = (): Float32Array[] => [
 /** The river comes through the gorge from the north, and leaves the map in the south. */
 const GORGE = curve([[-70, -252, 0], [-69, -162, 0], [-50, -90, 0], [0, -20, 0], [62, 22, 0]]);
 const RIVER = curve([[62, 22, 0], [70, 85, 0], [58, 165, 0], [48, 252, 0]]);
-const OUTLET = curve([[-296, -92, 0], [-325, -66, 0], [-352, -58, 0]]);
+const OUTLET = curve([[-312, -100, 0], [-332, -84, 0], [-352, -78, 0]]);
 /** The point of a line that is nearest to a place, and how far away it is. */
 function close(line: P[], x: number, z: number): [index: number, far: number] {
   let [best, least] = [0, Infinity];

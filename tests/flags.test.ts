@@ -204,7 +204,8 @@ test('bots stay close to a friend who has the flag, and do not run into them', (
   for (let i = 0; i < 12 * 60; i++) {
     run(DT);
     expect(me.vehicle.impact).toBeLessThan(3);
-    if (i > 5 * 60) near += friends.filter((r) => Math.hypot(r.vehicle.pos.x - me.vehicle.pos.x, r.vehicle.pos.z - me.vehicle.pos.z) < 45).length / (7 * 60);
+    // Whoever leads the way home waits further on.
+    if (i > 5 * 60) near += friends.filter((r) => Math.hypot(r.vehicle.pos.x - me.vehicle.pos.x, r.vehicle.pos.z - me.vehicle.pos.z) < 70).length / (7 * 60);
   }
   // The guard stays at the flag.
   expect(near).toBeGreaterThan(2);

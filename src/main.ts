@@ -715,7 +715,8 @@ function handle(e: RaceEvent): void {
   } else if (e.type === 'style') {
     if (me) {
       wow(e.way);
-      stunts++;
+      // Clean landings happen on every lap, so they bring no points.
+      if (e.way !== 'landing') stunts++;
     }
   } else if (e.type === 'drop') {
     sound.land(7, heard(e) * 0.5);
@@ -747,7 +748,7 @@ function handle(e: RaceEvent): void {
   }
 }
 
-const PRAISE: Record<Way, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom' };
+const PRAISE: Record<Way, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', exit: 'Clean exit', landing: 'Clean landing' };
 /** Says what the boost was for. */
 function wow(way: Way): void {
   const e = $('#wow');
