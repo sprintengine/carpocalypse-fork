@@ -708,8 +708,9 @@ function swap(kind: VehicleKind): void {
   actors!.capture();
   actors!.draw(1, 0, camera.position);
   actors!.focus(mine, focus);
-  chase.begin(race!.racers[mine].vehicle.fwd);
-  chase.turn(race!.racers[mine].vehicle.fwd);
+  const fwd = v3(Math.sin(kept.me.yaw), 0, Math.cos(kept.me.yaw));
+  chase.begin(fwd);
+  chase.turn(fwd);
 }
 /** Hangs the discs over the other vehicles, once at the start and again when somebody takes over a bot. */
 function mark(): void {

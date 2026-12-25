@@ -1,6 +1,7 @@
 import type { Chase } from './chase';
 import type { Input } from './input';
 import { clamp } from './sim/noise';
+import { rotate, v3 } from './sim/vec';
 import type { Controls, Vehicle } from './sim/vehicle';
 
 /** How fast the keys, the stick or a thumb turn the view, in radians a second, and how far a pixel of the mouse does. */
@@ -37,9 +38,16 @@ export class Aim {
     this.yaw = null;
   }
 
+  /** Forgets what the mouse did while nobody was driving. */
+  rest(): void {
+    this.moved = 0;
+  }
+
   /** Turns the view by what the player does, and gives the vehicle the steering that brings its nose there. */
   steer(dt: number, v: Vehicle, c: Controls, input: Input): void {
-    const nose = Math.atan2(v.fwd.x, v.fwd.z);
+    // `fwd` is a step old, and wrong when the vehicle has just been put somewhere else.
+    const fwd = rotate(v.rot, v3(0, 0, 1));
+    const nose = Math.atan2(fwd.x, fwd.z);
     let off = round((this.yaw ?? nose) - nose);
     const turn = -input.wheelAt * TURN * dt;
     // Whoever is already looking further round with the mouse keeps that.

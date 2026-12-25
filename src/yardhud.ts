@@ -20,6 +20,8 @@ const STEERING: Record<'now' | FeelName, string> = { now: 'Now', drift: 'Drift',
 const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB'];
 /** How it steers. Like the lines, it outlasts a change of vehicle. */
 let steering: keyof typeof STEERING = 'now';
+/** It is there while looking steers. It stays for the next vehicle, so that the mouse does too. */
+let aim: Aim | null = null;
 /** How far ahead the lines reach, in seconds. */
 const AHEAD = 1.4;
 /** Whether the lines are on. It outlasts a change of vehicle. */
@@ -33,7 +35,6 @@ export class YardHud extends ArenaHud {
   private readonly says = document.createElement('p');
   /** The last jump. It stays until the next one. */
   private readonly flew = document.createElement('p');
-  private aim: Aim | null = null;
   private readonly keys = new Map<string, HTMLButtonElement>();
 
   constructor(race: Race, private readonly actors: Actors, private readonly scene: THREE.Scene, swap: (kind: VehicleKind) => void, private readonly chase: Chase) {
@@ -93,21 +94,26 @@ export class YardHud extends ArenaHud {
     const choose = (): void => {
       buttons.forEach((b, i) => (b.ariaPressed = String(names[i] === steering)));
       this.game.me.vehicle.feel = steering === 'now' ? null : FEELS[steering];
-      this.aim?.dispose();
-      this.aim = steering === 'look' ? new Aim(this.chase) : null;
+      if (steering === 'look') aim ??= new Aim(this.chase);
+      else {
+        aim?.dispose();
+        aim = null;
+      }
     };
     choose();
+    this.reset();
   }
 
   /** Lets looking around steer, if the player has picked that. Call this after the controls have been read. */
   steer(dt: number, input: Input): void {
     const { vehicle, controls, ragdoll } = this.game.me;
-    if (!ragdoll) this.aim?.steer(dt, vehicle, controls, input);
+    if (ragdoll) aim?.rest();
+    else aim?.steer(dt, vehicle, controls, input);
   }
 
   /** The vehicle is back at a start. */
   reset(): void {
-    this.aim?.reset();
+    aim?.reset();
   }
 
   private readonly press = (e: KeyboardEvent): void => {
@@ -116,7 +122,6 @@ export class YardHud extends ArenaHud {
 
   override dispose(): void {
     super.dispose();
-    this.aim?.dispose();
     removeEventListener('keydown', this.press);
     this.scene.remove(this.guides.group);
     this.guides.dispose();
