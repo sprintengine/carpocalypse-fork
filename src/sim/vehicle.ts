@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { BOOST } from './boosts';
-import { clamp } from './noise';
+import { clamp, lerp } from './noise';
 import { WATER_Y, type Track } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, yawQ, type Q4, type V3 } from './vec';
 
@@ -98,8 +98,11 @@ const TIGHT = { lock: 1.4, kick: [1.6, 1.9], most: [0.62, 0.82], spin: 0.3, tail
  * it is one with the handbrake.
  */
 const WIDE = { gas: 0.42, from: 11, to: 24, carry: 0.35 };
-/** How much loose ground slows people down, in m/s²: beside a road, so that running wide costs something, and on an arena, which is mostly loose ground. */
-const VERGE = { road: 5, arena: 2.2 };
+/**
+ * How much loose ground slows people down, in m/s²: beside a road, so that running wide costs something, and on an arena, which is mostly loose ground. Beside a
+ * road it is the same as there up to the speed `from`, so that everybody can get back onto the road, and in full at `to`, in m/s.
+ */
+const VERGE = { road: 5, arena: 2.2, from: 4, to: 12 };
 /**
  * A slide with the handbrake, which the driver has to balance. Turning into the bend makes it deeper, and letting go of the
  * wheel or turning against it makes it narrower. `rate` is how fast, in radians a second, and `mid` is how far the wheel has
@@ -312,7 +315,7 @@ export class Vehicle {
 
     const depth = WATER_Y - floor;
     this.inWater = !this.track.map.lava && depth > 0.15 && this.track.heightAt(pos.x, pos.z) < WATER_Y;
-    const verge = this.track.map.arena ? VERGE.arena : VERGE.road;
+    const verge = this.track.map.arena ? VERGE.arena : lerp(VERGE.arena, VERGE.road, clamp((pace - VERGE.from) / (VERGE.to - VERGE.from), 0, 1));
     const deck = this.track.deckAt(pos.x, pos.y, pos.z) !== null;
     const road = deck ? 1 : this.track.maskAt(pos.x, pos.z, 0);
     this.mud = deck ? 0 : this.track.maskAt(pos.x, pos.z, 1);

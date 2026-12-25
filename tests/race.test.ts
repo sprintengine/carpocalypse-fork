@@ -286,6 +286,26 @@ test('a person who is wedged beside the road is put back on it', () => {
   race.dispose();
 });
 
+test.each([['jeep', 90, 4], ['buggy', 130, -4]] as const)('a %s that ran wide backs up onto the road again', (kind, s, past) => {
+  const race = new Race(track, [kind], 1, 1, 1);
+  while (race.time < 2) race.step();
+  const r = race.racers[0];
+  const p = track.sampleAt(track.main, s);
+  const side = Math.sign(past);
+  const lane = side * p.half + past;
+  const [x, z] = [p.x - p.tz * lane, p.z + p.tx * lane];
+  r.s = p.s;
+  r.vehicle.place(v3(x, track.heightAt(x, z) + 1, z), Math.atan2(-p.tz * side, p.tx * side), 0);
+  race.events = [];
+  for (let i = 0; i < 60 * 5 && (i < 30 || r.offTrack > 0); i++) {
+    r.controls.brake = 1;
+    race.step();
+  }
+  expect(r.offTrack).toBeLessThan(0);
+  expect(race.events.some((e) => e.type === 'reset')).toBe(false);
+  race.dispose();
+});
+
 test('a rider who hits a wall at speed is thrown off and then put back on', () => {
   const race = new Race(track, ['bike'], 1, 1, 1);
   while (race.time < 1.2) race.step();
