@@ -159,6 +159,11 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/infectedhud.ts` does the same for infected. What the two have in common, such as the small map and the arrows, is in `src/arenahud.ts`.
   Whoever is infected turns green in the shader of the paint, in `src/render/body.ts`.
 - `src/net/faces.ts` names the pictures that people can pick, and `src/faces.ts` draws them.
+- `src/hud.ts` shows the place, the lap, the speed and the countdown, and afterwards the results.
+- `src/minimap.ts` draws the small map in the corner.
+- `src/chase.ts` moves the camera behind the vehicle that somebody drives.
+- `src/effects.ts` shows and plays what happens in a race: dust, sparks, crashes, warnings and praise.
+- `src/playing.ts` names what everything that shows a race gets to know about it.
 - `src/render/discs.ts` draws the discs and the names over the vehicles.
 - `src/sim/maps/` holds the maps. Its `README.md` says how to make one: roads that split, bridges, jumps, lava and slippery ground.
 - `src/render/` draws all of that with Three.js. Every model and texture is made in code. The sounds are recordings, and `src/sounds/README.md` says where they come from.
