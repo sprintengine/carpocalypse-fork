@@ -41,7 +41,8 @@ export type Ask =
   /** Starts the countdown, in which everybody picks a vehicle. */
   | { t: 'go' }
   | { t: 'ready' }
-  | { t: 'back' }
+  /** Back from the race with this seed to the room. */
+  | { t: 'back'; seed?: number }
   /** Takes the whole party to an open match, or opens one for others to find. */
   | { t: 'find' }
   /** Takes the whole party to this open match. */

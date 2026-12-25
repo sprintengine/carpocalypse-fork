@@ -194,3 +194,26 @@ test('three races in a row over the network, each on its own map and with everyb
   expect(room['map']).toBe('jungle');
   room.close();
 });
+
+test('whoever goes back to the room just as the next race begins is in that race', () => {
+  const { net, friends: [, b] } = racing([HOME, WIFI]);
+  const room = [...net.rooms.values()][0];
+  net.run(3);
+  for (const r of room['race']!.racers.slice(0, 2)) r.finishedAt = room['race']!.time;
+  net.run(5.5);
+  // The race begins, and they press before their page has heard of it.
+  room['goAt'] = net.now + 8;
+  net.run(0.016);
+  expect(room['race']).not.toBeNull();
+  expect(b.starts).toBe(1);
+  b.link.back();
+  net.run(4);
+  expect(b.starts).toBe(2);
+  expect(room['players'][1].id).toBe(1);
+  expect(room['race']!.racers[1].remote).toBe(true);
+  // From there they can go back as always.
+  b.link.back();
+  net.run(1);
+  expect(room['players'][1].id).toBe(-1);
+  room.close();
+});

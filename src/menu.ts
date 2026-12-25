@@ -130,8 +130,9 @@ export class Menu {
       b.addEventListener('click', () => this.onBots(bite));
       $('#bots').append(b);
     }
-    let down = 0;
-    view.addEventListener('pointerdown', (e) => (down = e.clientX));
+    // A press that began on a button is not a swipe, wherever it is let go.
+    let down = NaN;
+    addEventListener('pointerdown', (e) => (down = e.target === view ? e.clientX : NaN), true);
     const open = (): boolean => document.body.classList.contains('menu');
     view.addEventListener('pointerup', (e) => {
       if (!open()) return;
