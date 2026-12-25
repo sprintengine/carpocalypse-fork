@@ -7,8 +7,8 @@ import { keepVolume, type Part } from './volume';
 const TEXT: Record<Level | 'auto', [name: string, about: string]> = {
   auto: ['Auto', 'Picks what suits this device'],
   low: ['Low', 'For old phones'],
-  medium: ['Medium', 'For phones'],
-  high: ['High', 'For computers'],
+  medium: ['Medium', 'For laptops, tablets and phones'],
+  high: ['High', 'For desktop computers'],
   ultra: ['Ultra', 'For fast graphics cards'],
 };
 const DOES: Record<Action, string> = {
