@@ -41,7 +41,10 @@ export class Nameplate {
     });
     this.box.addEventListener('input', () => (this.wrong.textContent = ''));
     $('#badge').addEventListener('keydown', (e) => {
-      if (e.code === 'Escape') this.close();
+      if (e.code !== 'Escape') return;
+      // The settings listen to this key as well.
+      e.stopPropagation();
+      this.close();
     });
     this.write();
   }
@@ -100,7 +103,8 @@ export class Nameplate {
     this.box.value = code ? '' : this.name;
     this.box.readOnly = pad;
     // The keyboard of a phone would cover the pictures, so there it waits for a tap on the name.
-    if (code || !document.body.classList.contains('touch')) this.box.focus();
+    if (pad || code || !document.body.classList.contains('touch')) this.box.focus();
+    else $('#faces [aria-pressed="true"]').focus();
   }
 
   /** Whatever is in the box is the name from now on. */
