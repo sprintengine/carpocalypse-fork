@@ -5,6 +5,8 @@ import { teamOf } from '../src/sim/flags';
 import { gearOf, PLACES } from '../src/sim/gear';
 import { trackOf } from '../src/sim/maps';
 import { initPhysics, Race, RACERS } from '../src/sim/race';
+import { Room } from '../src/net/room';
+import type { Ask, Tell } from '../src/net/wire';
 import { KINDS } from '../src/sim/vehicle';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -56,4 +58,27 @@ test('neither team of an arena gets the heavier or the angrier bots', () => {
   expect(a.map((c) => c.kind)).toEqual(b.map((c) => c.kind));
   const sum = (of: typeof CAST): number => of.reduce((n, c) => n + c.temper, 0);
   expect(Math.abs(sum(a) - sum(b))).toBeLessThan(0.3);
+});
+
+test('a room keeps how hard the bots play, tells everybody, and changes it only between two races', () => {
+  let now = 0;
+  const room = new Room('TEST', 'canyon', () => now, 'easy');
+  const heard: Tell[] = [];
+  const token = room.join((m) => typeof m === 'string' && heard.push(JSON.parse(m) as Tell), 'jeep', undefined, () => 'one')!;
+  const last = <T extends Tell['t']>(t: T): Extract<Tell, { t: T }> => heard.filter((m): m is Extract<Tell, { t: T }> => m.t === t).at(-1)!;
+  expect(last('room').bots).toBe('easy');
+  room.hear(token, { t: 'bots', bots: 'carnage' });
+  expect(last('room').bots).toBe('carnage');
+  room.hear(token, { t: 'bots', bots: 'nice' } as unknown as Ask);
+  expect(last('room').bots).toBe('carnage');
+  room.hear(token, { t: 'bots', bots: 'easy' });
+  room.hear(token, { t: 'go' });
+  room.hear(token, { t: 'ready' });
+  room.tick();
+  expect(last('start').bots).toBe('easy');
+  expect(room['race']!.bite).toBe('easy');
+  room.hear(token, { t: 'bots', bots: 'carnage' });
+  expect(last('room').bots).toBe('easy');
+  now += 1;
+  room.close();
 });
