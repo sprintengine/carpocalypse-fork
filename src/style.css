@@ -265,7 +265,7 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 .touch #outbreak { gap: 8px; padding-inline: .5em; }
 .touch :is(#round, #healthy) { width: auto; }
 /* On a small screen the small map needs the place to the right of the middle. */
-@media (max-width: 760px) { .plague #outbreak, .teams #sides { left: 42%; } .arena #map { width: 19vw; } .plague :is(#round, #healthy) { width: auto; } .plague #outbreak { gap: 8px; padding-inline: .5em; } }
+@media (max-width: 760px) { .plague #outbreak, .teams #sides { left: 42%; } .arena #map { width: 19vw; } .plague :is(#round, #healthy) { width: auto; } .plague #outbreak { gap: 8px; padding-inline: .5em; } .teams #health { top: 62px; } }
 #feed li { display: flex; align-items: center; gap: .4em; }
 #feed .me { color: #ffd21f; }
 #feed svg { display: block; width: 1.4em; }
