@@ -30,12 +30,20 @@ A map is one file here, and one line in `index.ts`. `tests/maps/forge.ts` is the
 | Narrow road | `widths` | |
 | Ground | `ground`, `patches` | The kinds are in `grounds` of the map: grip, top speed, bumps, colour. They fade into each other. |
 | Boost strip | `strips` | |
+| Trees in the road | `posts` | Bots pass them on either side. The map puts the trees there itself, in `scatter`. |
 | Lava right beside the road | `bank` | A small number gives a steep edge. |
 
 ## Lava
 
 `lava(x, z)` says how high the lava is, so it can have any shape and can also run downhill. It is seen wherever `land` is lower.
 Whoever touches it is back on their own road 2.4 seconds later, and behind the gap if they were close to one.
+
+## Solid things of its own
+
+`solids` are pieces that belong to one place, such as the walls and the roof of a tunnel. `shapes` describes a kind of thing
+that stands in many places, and a kind that is `hulls` may have several pieces. Each piece is a list of corners, and the shape
+around them is solid. Draw them from the same numbers, so that everything is solid where it looks solid. The camera comes
+nearer when one of the `solids` is in its way. `jungle.ts` has all of this.
 
 ## How far vehicles jump
 

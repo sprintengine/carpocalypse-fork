@@ -55,7 +55,12 @@ export interface Route {
   next?: Route[];
   prev?: Route[];
   end?: number;
+  /** What stands in this road. */
+  posts?: Post[];
 }
+
+/** Something in the road that everybody has to go round, as a position on the lap, a place across the road and a radius. */
+export interface Post { s: number; lane: number; r: number }
 
 function catmull(a: number, b: number, c: number, d: number, t: number): number {
   return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);

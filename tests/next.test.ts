@@ -35,7 +35,7 @@ function race(n: number, map: MapId = 'canyon') {
 }
 
 test('the maps for racing go round, and the arenas are never among them', () => {
-  expect([mapAfter('canyon'), mapAfter('snowpark'), mapAfter('cauldron'), mapAfter('ember'), mapAfter('frost')]).toEqual(['snowpark', 'cauldron', 'canyon', 'frost', 'ember']);
+  expect([mapAfter('canyon'), mapAfter('snowpark'), mapAfter('cauldron'), mapAfter('jungle'), mapAfter('ember'), mapAfter('frost')]).toEqual(['snowpark', 'cauldron', 'jungle', 'canyon', 'frost', 'ember']);
 });
 
 test('the next race starts by itself after 30 seconds, on the next map', () => {
@@ -148,13 +148,13 @@ test('a room where nobody touches anything for two races waits for a press', () 
     run(31);
     lap(0);
   }
-  expect(a.room()).toMatchObject({ racing: false, left: null, map: 'canyon' });
+  expect(a.room()).toMatchObject({ racing: false, left: null, map: 'jungle' });
   run(120);
   expect(on()).toBeNull();
   room.hear(a.token, { t: 'go' });
   room.hear(a.token, { t: 'ready' });
   run(0.1);
-  expect(a.starts()).toEqual(['canyon', 'snowpark', 'cauldron', 'canyon']);
+  expect(a.starts()).toEqual(['canyon', 'snowpark', 'cauldron', 'jungle']);
   lap(0);
   // The press was a sign of life.
   expect(a.room().left).toBe(30_000);
@@ -191,6 +191,6 @@ test('three races in a row over the network, each on its own map and with everyb
     }
   }
   expect(maps).toEqual(['canyon', 'snowpark', 'cauldron']);
-  expect(room['map']).toBe('canyon');
+  expect(room['map']).toBe('jungle');
   room.close();
 });

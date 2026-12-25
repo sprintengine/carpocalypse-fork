@@ -112,6 +112,10 @@ export interface Way {
   decks?: [from: number, to: number][];
   /** False for bridges without a rail. */
   rails?: boolean;
+  /** False for bridges that hang, and stand on no legs. */
+  legs?: boolean;
+  /** What stands in the road, such as a tree: how far along, how far to the right of the middle, and its radius. Bots pass it on either side. The map places the thing itself. */
+  posts?: { d: number; lane: number; r: number }[];
   /** Its half width at some distances along it, for a road that gets narrower. In between it changes evenly. */
   widths?: [d: number, half: number][];
   /** How many metres the ground needs to go from the road to the land beside it. It is 5.5 when it is left out. */
@@ -148,6 +152,8 @@ export interface MapData {
   net?: Net;
   /** Two teams play capture the flag here, and nobody races. The roads of `net` then only shape the land. */
   arena?: Arena;
+  /** A look of its own. Without one, a map with ways is a mountain in the snow, or a volcano where it has lava. */
+  look?: 'jungle';
   /** The kinds of ground that the ways are made of. Only a map with a `net` uses them. */
   grounds?: Record<string, Ground>;
   /**
@@ -176,6 +182,8 @@ export interface MapData {
   scatter: (kit: Scatter) => void;
   /** The shapes of the kinds of scenery that only this map has. */
   shapes?: Record<string, PropShape>;
+  /** Other solid things, such as the walls of a tunnel. Each is the corners of a shape without dents, and the look of the map draws it. */
+  solids?: Float32Array[];
   /** Stone stacks stand against every steep wall where this says yes. A map without it has none. */
   stacks?: (c: Cliff) => boolean;
 }

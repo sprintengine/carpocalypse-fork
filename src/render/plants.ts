@@ -96,7 +96,7 @@ export function plantMaterial(wind: THREE.IUniform<number>): THREE.MeshStandardM
 type Pt = [number, number, number];
 
 /** Collects the leaves of one plant. */
-class Leaves {
+export class Leaves {
   private readonly pos: number[] = [];
   private readonly nor: number[] = [];
   private readonly uv: number[] = [];
@@ -128,17 +128,17 @@ class Leaves {
 }
 
 /** Gives wood and stems the attributes that the leaves have. */
-function plain(g: THREE.BufferGeometry, leaf = 0): THREE.BufferGeometry {
+export function plain(g: THREE.BufferGeometry, leaf = 0): THREE.BufferGeometry {
   const n = g.attributes.position.count;
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2).fill(0.005), 2));
   g.setAttribute('aLeaf', new THREE.Float32BufferAttribute(new Float32Array(n).fill(leaf), 1));
   return g;
 }
 
-interface Crown { balls: { at: Pt; r: number }[]; mid: Pt; tall: number; dark: string; light: string; count: number; size: number; flat: number; seed: number }
+export interface Crown { balls: { at: Pt; r: number }[]; mid: Pt; tall: number; dark: string; light: string; count: number; size: number; flat: number; seed: number }
 
 /** A crown made of leafy balls. Each has a dark middle, so that no sky shows through it, and sprigs all over the outside. */
-function crown(out: THREE.BufferGeometry[], o: Crown): void {
+export function crown(out: THREE.BufferGeometry[], o: Crown): void {
   const r = rng(o.seed * 17 + 5);
   const [dark, light] = [new THREE.Color(o.dark), new THREE.Color(o.light)];
   const inner = new Kit();

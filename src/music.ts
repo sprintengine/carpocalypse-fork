@@ -27,6 +27,7 @@ export const RACES = {
   canyon: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs'],
   snowpark: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2', 'frantic-descent-two'],
   cauldron: ['digital-necrosis', 'chugging-syncopated-riffs'],
+  jungle: ['chugging-syncopated-riffs', 'dusty-recklessness', 'pressurized-frame'],
   frost: ['glitch-avalanche', 'frantic-descent'],
   ember: ['digital-necrosis', 'pressurized-frame'],
 } satisfies Record<MapId, Track[]>;

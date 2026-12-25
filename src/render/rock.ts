@@ -150,6 +150,39 @@ vec3 basalt(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
 }
 `;
 
+/** The bark of old trees, with moss on top of it, and the stone blocks of a temple with moss in their joints. Both need the code for sandstone. */
+const JUNGLE_GLSL = /* glsl */ `
+vec3 bark(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
+  float side = step(abs(n.x), abs(n.z));
+  float round1 = mix(w.z, w.x, side);
+  // Long, uneven grooves run up the trunk, or along it when it lies on the ground.
+  vec2 g = mix(vec2(w.z * 0.14, w.x * 1.1), vec2(round1 * 1.5 + fb(w.xy * 0.3) * 2.0, w.y * 0.16), step(0.0, 0.7 - abs(n.y)));
+  float groove = texture2D(uTile, g * 0.16).r, fine = texture2D(uTile, g * 0.55).b;
+  float patchy = fb(vec2(round1 + w.y * 0.3, w.y * 0.5) * 0.7);
+  vec3 col = mix(vec3(0.28,0.21,0.15), vec3(0.64,0.54,0.42), smoothstep(0.3, 0.72, groove * 0.7 + fine * 0.3));
+  float moss = smoothstep(0.48, 0.62, patchy * 0.9 + n.y * 0.1 + 0.08);
+  col = mix(col, mix(vec3(0.07,0.24,0.06), vec3(0.24,0.48,0.13), fine), moss * 0.8);
+  hgt = groove * 0.55 + fine * 0.2;
+  return rockFace(col, w, n, far, bend);
+}
+vec3 ruin(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
+  float side = step(abs(n.x), abs(n.z)), top = step(0.7, abs(n.y));
+  vec2 wall = mix(mix(w.zy, w.xy, side), w.xz, top);
+  float row = floor(wall.y / 1.25);
+  vec2 b = vec2(wall.x / 2.3 + fract(row * 0.37) , wall.y / 1.25);
+  vec2 id = floor(b), f = fract(b);
+  float edge = min(min(f.x, 1.0 - f.x) * 2.3, min(f.y, 1.0 - f.y) * 1.25);
+  float worn = fb(wall * 0.9), tone = texture2D(uTile, id * 0.137 + 0.05).b;
+  float joint = 1.0 - smoothstep(0.02, 0.10, edge + (worn - 0.5) * 0.08);
+  vec3 col = mix(vec3(0.44,0.35,0.24), vec3(0.80,0.66,0.46), tone * 0.6 + worn * 0.4);
+  float moss = smoothstep(0.52, 0.66, fb(wall * 0.33 + 9.0) * 0.8 + top * step(0.0, n.y) * 0.22 + joint * 0.14 + worn * 0.1);
+  col = mix(col, mix(vec3(0.08,0.24,0.08), vec3(0.26,0.46,0.15), worn), moss * 0.85);
+  col *= 1.0 - joint * 0.6;
+  hgt = smoothstep(0.0, 0.22, edge) * 0.35 + worn * 0.15;
+  return rockFace(col, w, n, far, bend);
+}
+`;
+
 /** Adds the baked shade: `vL.x` is how much sun arrives, and `vL.y` is how open the sky is. */
 export function shadeWith(s: { fragmentShader: string; uniforms: Record<string, THREE.IUniform> }): void {
   s.uniforms.uTile = { value: noiseTile() };
@@ -158,15 +191,19 @@ export function shadeWith(s: { fragmentShader: string; uniforms: Record<string, 
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vL.x; reflectedLight.directSpecular *= vL.x; reflectedLight.indirectDiffuse *= vL.y; reflectedLight.indirectSpecular *= vL.y;');
 }
 
-export type Stone = 'sand' | 'snow' | 'basalt';
+export type Stone = 'sand' | 'snow' | 'basalt' | 'bark' | 'ruin' | 'damp';
+const FACE: Partial<Record<Stone, string>> = { basalt: 'basalt', bark: 'bark', ruin: 'ruin' };
 export function rockMaterial(size = 1, local = false, kind: Stone = 'sand'): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
   m.customProgramCacheKey = () => `rock${size}${local}${kind}`;
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n#ifdef USE_INSTANCING\nattribute vec2 aLight;\n#endif')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n#if defined(USE_INSTANCING) || defined(LIT)\nattribute vec2 aLight;\n#endif')
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
         vec4 wp = vec4(transformed, 1.0); vec3 wn = objectNormal; vL = vec2(1.0);
+        #ifdef LIT
+          vL = aLight;
+        #endif
         #ifdef USE_INSTANCING
           mat3 turn = mat3(instanceMatrix);
           wp = instanceMatrix * wp; vL = aLight;
@@ -175,11 +212,14 @@ export function rockMaterial(size = 1, local = false, kind: Stone = 'sand'): THR
         ${local ? '' : 'wp = modelMatrix * wp;'}
         vW = wp.xyz * ${size.toFixed(3)}; vN = wn;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n${rockGlsl()}${kind === 'basalt' ? BASALT_GLSL : ''}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat hgt; vec3 bend; vec3 wn = normalize(vN); vec3 stone = ${kind === 'basalt' ? 'basalt(vW, wn, length(vViewPosition), hgt, bend)' : 'rockFace(rockColour(vW, wn, hgt), vW, wn, length(vViewPosition), bend)'};${kind === 'snow' ? /* glsl */ `
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n${rockGlsl()}${kind === 'basalt' ? BASALT_GLSL : FACE[kind] ? JUNGLE_GLSL : ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat hgt; vec3 bend; vec3 wn = normalize(vN); vec3 stone = ${FACE[kind] ? `${FACE[kind]}(vW, wn, length(vViewPosition), hgt, bend)` : 'rockFace(rockColour(vW, wn, hgt), vW, wn, length(vViewPosition), bend)'};${kind === 'snow' ? /* glsl */ `
         // Grey stone, with snow on top for as long as the ground is white.
         stone = mix(vec3(0.26,0.24,0.25), vec3(0.70,0.64,0.60), smoothstep(0.2, 0.7, dot(stone, vec3(0.4, 0.4, 0.2))));
-        stone = mix(stone, vec3(0.80,0.86,0.94), smoothstep(0.45, 0.7, wn.y + (fb(vW.xz * 1.3) - 0.5) * 0.4) * (1.0 - smoothstep(${(TOP_Z + 0.67 / DOWN).toFixed(1)}, ${(TOP_Z + 0.83 / DOWN).toFixed(1)}, vW.z)));` : ''}
+        stone = mix(stone, vec3(0.80,0.86,0.94), smoothstep(0.45, 0.7, wn.y + (fb(vW.xz * 1.3) - 0.5) * 0.4) * (1.0 - smoothstep(${(TOP_Z + 0.67 / DOWN).toFixed(1)}, ${(TOP_Z + 0.83 / DOWN).toFixed(1)}, vW.z)));` : kind === 'damp' ? /* glsl */ `
+        // Brown stone that never dries, with moss on top.
+        float tone = fb(vW.xz * 1.3 + vW.y);
+        stone = mix(stone * vec3(0.50,0.56,0.62), mix(vec3(0.06,0.19,0.05), vec3(0.20,0.38,0.11), tone), smoothstep(0.55, 0.85, wn.y + (tone - 0.5) * 0.9));` : ''}
         diffuseColor.rgb *= pow(max(stone, 0.0), vec3(1.45));`)
       .replace('#include <normal_fragment_maps>', 'normal = dent(-vViewPosition, normal, hgt, 0.9);\nnormal = normalize(normal + (viewMatrix * vec4(bend, 0.0)).xyz * 0.9);');
     // Black rock only stands around lava, which lights its sides.
@@ -267,7 +307,8 @@ export class Shade {
   private readonly top: Float32Array;
   private readonly world: World;
 
-  constructor(track: Track, cliffs: Cliff[]) {
+  /** `roof` says for each corner of the ground how much of the sun and of the sky gets past the trees and buildings above it. */
+  constructor(track: Track, cliffs: Cliff[], private readonly roof?: { sun: Float32Array; sky: Float32Array }) {
     this.world = track.world;
     this.top = track.heights.slice();
     for (const c of cliffs) {
@@ -290,11 +331,16 @@ export class Shade {
     return i < 0 || j < 0 || i > this.world.nx || j > this.world.nz ? -99 : this.top[i * (this.world.nz + 1) + j];
   }
 
+  private corner(x: number, z: number): number {
+    const { halfX, halfZ, cell, nx, nz } = this.world;
+    return Math.min(nx, Math.max(0, Math.round((x + halfX) / cell))) * (nz + 1) + Math.min(nz, Math.max(0, Math.round((z + halfZ) / cell)));
+  }
+
   /** How much sun reaches a point, from 0 to 1. `skip` is how far to go before looking for walls. */
   sun(x: number, y: number, z: number, skip = 3): number {
     const flat = Math.hypot(SUN_DIR.x, SUN_DIR.z);
     const [dx, dz, up] = [SUN_DIR.x / flat, SUN_DIR.z / flat, SUN_DIR.y / flat];
-    let open = 1;
+    let open = this.roof?.sun[this.corner(x, z)] ?? 1;
     for (let d = skip; d < 110 && open > 0; d += 1.8 + d * 0.03) {
       const clear = y + d * up - this.at(x + dx * d, z + dz * d);
       open = Math.min(open, 0.5 + clear / (0.8 + d * 0.09));
@@ -310,7 +356,7 @@ export class Shade {
       for (const d of [3, 7, 15, 30]) rise = Math.max(rise, (this.at(x + dx * d, z + dz * d) - y) / d);
       sum += rise / Math.hypot(1, rise);
     }
-    return 1 - (sum / 8) * 0.85;
+    return (1 - (sum / 8) * 0.85) * (this.roof?.sky[this.corner(x, z)] ?? 1);
   }
 }
 

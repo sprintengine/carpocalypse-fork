@@ -11,6 +11,7 @@ export interface Deck {
   /** No part of it is further than this from its middle. */
   reach: number;
   rails: boolean;
+  legs: boolean;
   /** The legs that it stands on. */
   piers: { x: number; z: number; low: number; high: number }[];
 }
@@ -111,7 +112,8 @@ function sample(way: Way, s0: number, s1: number, grip: (x: number, z: number) =
     const turn = Math.abs(Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz));
     p.vmax = clamp(Math.sqrt((9.5 * grip(p.x, p.z) * (p.grip ?? 1)) / (turn / (b.d - a.d) + 1e-4)), 11, 60);
   });
-  return { name: way.name, closed: false, samples, step, s0, s1, next: [], prev: [] };
+  const posts = way.posts?.map(({ d, lane, r }) => ({ s: lerp(s0, s1, d / total), lane, r }));
+  return { name: way.name, closed: false, samples, step, s0, s1, next: [], prev: [], posts };
 }
 
 /** The land, which the track owns and this file fills in. */
@@ -170,12 +172,13 @@ export function buildNet(map: MapData, net: Net, land: Land): { routes: Route[];
     return parts.filter((samples) => samples.length > 1).map((samples) => {
       const mid = samples[samples.length >> 1];
       const reach = Math.max(...samples.map((p) => Math.hypot(p.x - mid.x, p.z - mid.z) + p.half)) + 5;
-      return { samples, x: mid.x, z: mid.z, reach, rails: ways[i].rails !== false, piers: [] };
+      return { samples, x: mid.x, z: mid.z, reach, rails: ways[i].rails !== false, legs: ways[i].legs !== false, piers: [] };
     });
   });
   const edges = shape(map, ways, routes, land);
   const { halfX, halfZ, nz, cell } = land.world;
   for (const d of decks) {
+    if (!d.legs) continue;
     for (let i = 3; i < d.samples.length - 3; i += 6) {
       for (const side of [-1, 1]) {
         const p = d.samples[i];

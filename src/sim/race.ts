@@ -286,6 +286,8 @@ export class Race {
     let at = this.roadPoint(p, 0, 1.2);
     for (const lane of [0, 4, -4, 6.5, -6.5, 2, -2]) {
       if (Math.abs(lane) > p.half - 1.4) continue;
+      // Nobody starts again with their nose against a tree.
+      if (route.posts?.some((q) => q.s - p.s > -q.r - 3 && q.s - p.s < q.r + 14 && Math.abs(q.lane - lane) < q.r + 2)) continue;
       at = this.roadPoint(p, lane, 1.2);
       if (this.racers.every((o) => o === r || len(add(o.vehicle.pos, mul(at, -1))) > 4.2)) break;
     }
