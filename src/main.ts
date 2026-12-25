@@ -32,6 +32,7 @@ import { Nameplate } from './nameplate';
 import { Settings } from './settings';
 import { characterOf, isBite, type Bite } from './sim/cast';
 import { gearOf, type Gear, type Outfit } from './sim/gear';
+import { keepAnyway } from './storage';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, mapAfter, MAPS, type MapId } from './sim/maps';
 import type { Award, Feat, Way } from './sim/style';
@@ -43,6 +44,8 @@ import { clamp } from './sim/noise';
 import { add, rotate, v3, type V3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
 
+// Some browsers refuse to keep anything, and the game has to run there as well.
+keepAnyway();
 const plate = new Nameplate();
 /** The names that the people on this grid gave themselves. */
 let called: string[] = [];
@@ -370,23 +373,25 @@ function home(): void {
   mine = 0;
   say('');
   menu.setLobby(null);
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(history.state, '', location.pathname);
   if (settings?.late) location.reload();
-  if (!director) {
-    clear();
-    // A phone gets fewer vehicles, which saves its battery.
-    race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20);
-    // It has been going for a while already.
-    race.time = -0.1;
-    while (race.time < 4) race.step();
-    race.events = [];
-    actors = new Actors(race, lean);
-    scene.add(actors.group);
-    beware(false);
-    director = new Director(race, actors);
-  }
+  if (!director) extras();
   menu.show('home');
   mode('menu');
+}
+/** Starts a new race between bots behind the landing page. */
+function extras(): void {
+  clear();
+  // A phone gets fewer vehicles, which saves its battery.
+  race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20);
+  // It has been going for a while already.
+  race.time = -0.1;
+  while (race.time < 4) race.step();
+  race.events = [];
+  actors = new Actors(race, lean);
+  scene.add(actors.group);
+  beware(false);
+  director = new Director(race, actors);
 }
 /** Gets the calamity of this race ready. */
 function beware(heard: boolean): void {
@@ -434,10 +439,11 @@ function clear(): void {
  * again and goes back to the same room. It does that only once for each version, so that it can never go round in circles.
  */
 function outdated(code: string, build: string): boolean {
-  if (!build || build === BUILD || current === 'race' || sessionStorage.getItem('build') === build) return false;
+  if (!build || build === BUILD || current === 'race' || history.state === build || sessionStorage.getItem('build') === build) return false;
+  // A browser that keeps nothing still knows this one after it has loaded the page again.
   sessionStorage.setItem('build', build);
   say('Getting the new version…');
-  history.replaceState(null, '', `?game=${code}`);
+  history.replaceState(build, '', `?game=${code}`);
   location.reload();
   return true;
 }
@@ -465,7 +471,7 @@ function meet(code?: string): void {
     if (outdated(l.code, l.build)) return;
     lost = false;
     say(current === 'menu' ? about(l) : '');
-    history.replaceState(null, '', `?game=${l.code}`);
+    history.replaceState(history.state, '', `?game=${l.code}`);
     // After a race the time runs by itself, and people stay where they are.
     const picking = l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
     // The next race may be on another map than the one that is on.
@@ -510,7 +516,7 @@ function meet(code?: string): void {
   link.onNo = (why) => {
     link = null;
     menu.setLobby(null);
-    history.replaceState(null, '', location.pathname);
+    history.replaceState(history.state, '', location.pathname);
     if (current !== 'race') home();
     say(why === 'gone' ? 'That party has ended' : why === 'full' ? 'That party is full' : why === 'moved' ? 'The game is open in another tab' : 'The game server is not answering');
   };
@@ -525,6 +531,9 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('online', () => link?.wake());
 $('#play').addEventListener('click', () => {
   sound.start();
+  // They did not want to wait for the lobby any longer.
+  link?.leave();
+  link = null;
   say('');
   menu.show('garage');
 });
@@ -540,6 +549,21 @@ $('#back').addEventListener('click', () => {
   if (current === 'menu' && menu.fitting) menu.fit(false);
   else if (current === 'menu' && menu.screen === 'garage' && link) menu.show('room');
   else home();
+});
+$('#quit').addEventListener('click', () => {
+  if (current !== 'race') return;
+  $('#close').click();
+  // Whoever has finished already gets the points, as if the results had come up.
+  if (race && race.racers[mine].finishedAt !== null) pay();
+  clear();
+  menu.settle((at) => stage.arrive(at));
+  // The server may have gone in the meantime.
+  if (!link) menu.tame(bite);
+  // A bot drives on for them, and the others go on racing.
+  link?.back();
+  mine = menu.lobby?.you ?? 0;
+  mode('menu');
+  menu.show(link ? 'room' : 'garage');
 });
 $('#meet').addEventListener('click', () => {
   sound.start();
@@ -1399,8 +1423,9 @@ function frame(now: number): void {
       trail(dt);
       // A one-way map comes to an end, so the race behind the landing page starts again.
       if (director && !stage.track.round && race.racers.some((r) => r.finishedAt !== null)) {
-        clear();
-        home();
+        // Somebody may be on the way to the lobby, so only the race changes, and the picture dips.
+        extras();
+        menu.show('home');
       }
     }
   } else if (race && actors) {

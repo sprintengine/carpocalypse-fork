@@ -32,6 +32,8 @@ export interface Player {
   stampAt: number;
   /** The newest message about where they are, until the next step. */
   mine: Mine | null;
+  /** Whether their last message said that they had just dropped a bomb. */
+  bombed: boolean;
   /** How far this clock is ahead of theirs, counting the usual delay, in milliseconds. */
   ahead: number | null;
 }
@@ -174,7 +176,7 @@ export class Room {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), party, kind, name: '', gear: {}, face: '', ready: false, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, ahead: null };
+      p = { token: fresh(), party, kind, name: '', gear: {}, face: '', ready: false, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, bombed: false, ahead: null };
       this.players.push(p);
       this.stirred = true;
       this.hold();
@@ -339,6 +341,8 @@ export class Room {
     } else if (data.t === 'jump') {
       this.jump(p);
     } else if (data.t === 'back' || data.t === 'leave') {
+      // The next race may have begun while this was on its way, and their page is in that one by now.
+      if (data.t === 'back' && data.seed !== undefined && this.race && p.id >= 0 && data.seed !== this.seed) return;
       // They want to change something first.
       p.ready = false;
       this.quit(p);
@@ -415,6 +419,10 @@ export class Room {
     if ((steer || throttle || brake || boost) && this.race.racers[p.id].finishedAt === null) this.stirred = true;
     p.heardAt = p.stampAt;
     // After a hold-up many of these arrive at once. Only the last one counts, or the vehicle would jump back first.
+    // But a bomb that one of the others told of must not get lost with it.
+    const fresh = m.me.bomb && !p.bombed;
+    p.bombed = m.me.bomb;
+    m.me.bomb = fresh || !!p.mine?.me.bomb;
     p.mine = m;
   }
 
@@ -518,7 +526,9 @@ export class Room {
   }
 
   close(): void {
-    this.race?.dispose();
+    const { race } = this;
+    // After a crash inside the physics engine this can fail as well, and the room must not try it again.
     this.race = null;
+    race?.dispose();
   }
 }
