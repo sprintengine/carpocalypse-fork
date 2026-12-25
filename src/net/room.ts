@@ -332,7 +332,9 @@ export class Room {
   }
 
   close(): void {
-    this.race?.dispose();
+    const { race } = this;
+    // After a crash inside the physics engine this can fail as well, and the room must not try it again.
     this.race = null;
+    race?.dispose();
   }
 }
