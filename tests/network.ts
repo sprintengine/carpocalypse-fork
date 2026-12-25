@@ -72,6 +72,10 @@ export function racing(qualities: Quality[], map: MapId = 'canyon', bots?: Bite)
   return { net, friends };
 }
 
+/** Where somebody's screen shows a racer, and how far apart two places are on the ground. */
+export const place = (f: Friend, id: number): { x: number; y: number; z: number } => ({ ...f.race!.racers[id].vehicle.pos });
+export const gap = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
+
 /** One browser in that network. */
 export class Friend {
   race: Race | null = null;
