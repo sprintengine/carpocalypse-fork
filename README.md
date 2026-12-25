@@ -157,6 +157,8 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper.
 - `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
 - `src/net/faces.ts` names the pictures that people can pick, and `src/faces.ts` draws them.
+- `src/minimap.ts` draws the small map in the corner.
+- `src/playing.ts` names what everything that shows a race gets to know about it.
 - `src/render/discs.ts` draws the discs and the names over the vehicles.
 - `src/sim/maps/` holds the maps. Its `README.md` says how to make one: roads that split, bridges, jumps, lava and slippery ground.
 - `src/render/` draws all of that with Three.js. Every model and texture is made in code. The sounds are recordings, and `src/sounds/README.md` says where they come from.

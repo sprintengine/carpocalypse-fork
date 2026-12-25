@@ -8,6 +8,7 @@ import { FlagHud } from './flaghud';
 import { portraitOf } from './faces';
 import { Input } from './input';
 import { Menu, type Lobby } from './menu';
+import { Minimap } from './minimap';
 import { RACES } from './music';
 import { Link } from './net/link';
 import { BUILD, isKind } from './net/wire';
@@ -27,6 +28,7 @@ import { HAZE } from './render/rock';
 import { buildStage, type Stage } from './render/stage';
 import { Sun } from './render/sun';
 import { quality } from './render/surface';
+import type { Playing } from './playing';
 import { Podium } from './podium';
 import { Rate } from './rate';
 import { Nameplate } from './nameplate';
@@ -38,7 +40,7 @@ import { keepAnyway } from './storage';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, mapAfter, MAPS, type MapId } from './sim/maps';
 import type { Award, Feat, Way } from './sim/style';
-import { WATER_Y, type Route, type Track } from './sim/track';
+import { WATER_Y } from './sim/track';
 import { TEAMS } from './sim/arena';
 import { ALL } from './sim/damage';
 import { RULES, teamOf } from './sim/flags';
@@ -205,7 +207,7 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
   chores = true;
   // A picture that stands still has to be drawn again, and so do the roads on the small map.
   drawn = false;
-  roadsOf = null;
+  minimap.forget();
 });
 /** Gets ready what shiny things on a new map mirror. */
 function reflect(s: Stage): void {
@@ -591,6 +593,10 @@ $('#code').addEventListener('click', () => {
   if (phone && navigator.share) void navigator.share({ url: location.href }).catch(() => {});
   else void navigator.clipboard?.writeText(location.href).then(() => say('Link copied'));
 });
+
+const minimap = new Minimap($('#map'));
+/** What the screen shows of a race. Call it only while there is one. */
+const playing = (): Playing => ({ stage, race: race!, mine, teams });
 
 let acc = 0;
 let shake = 0;
@@ -1110,127 +1116,6 @@ function trail(dt: number): void {
   }
 }
 
-const map = $<HTMLCanvasElement>('#map');
-const pen = map.getContext('2d')!;
-const mapX = (x: number): number => ((x + 345) / 690) * 284 + 8;
-const mapY = (z: number): number => ((z + 225) / 460) * 200 + 8;
-function drawMap(): void {
-  if (teams) return teams.map(pen);
-  const { track } = stage;
-  pen.clearRect(0, 0, 300, 220);
-  if (track.net) return track.world.halfZ > track.world.halfX * 2.5 ? drawWay() : drawWhole();
-  pen.lineJoin = pen.lineCap = 'round';
-  drawRoads(track, (pen) => {
-    pen.lineJoin = pen.lineCap = 'round';
-    for (const [w, c] of [[12, 'rgba(60,20,5,.55)'], [7, '#fff']] as const) {
-      for (const r of [track.main, ...track.branches]) {
-        pen.beginPath();
-        r.samples.forEach((p, i) => (i ? pen.lineTo(mapX(p.x), mapY(p.z)) : pen.moveTo(mapX(p.x), mapY(p.z))));
-        if (r.closed) pen.closePath();
-        pen.lineWidth = r.closed ? w : w - 3;
-        pen.strokeStyle = c;
-        pen.stroke();
-      }
-    }
-  });
-  for (const r of [...race!.racers].reverse()) {
-    const p = r.vehicle.pos;
-    pen.beginPath();
-    pen.arc(mapX(p.x), mapY(p.z), r.id === mine ? 8.5 : 5, 0, 7);
-    pen.fillStyle = livery(r.colour).paint;
-    pen.fill();
-    pen.lineWidth = r.id === mine ? 3.5 : 1.5;
-    pen.strokeStyle = r.id === mine ? '#1c1c20' : 'rgba(60,20,5,.7)';
-    pen.stroke();
-  }
-}
-
-/** The roads never change, so they are drawn once for each map, and the racers go on top. */
-const roads = document.createElement('canvas');
-[roads.width, roads.height] = [map.width, map.height];
-let roadsOf: Track | null = null;
-roads.addEventListener('contextrestored', () => (roadsOf = null));
-function drawRoads(track: Track, draw: (pen: CanvasRenderingContext2D) => void): void {
-  if (roadsOf !== track) {
-    roadsOf = track;
-    const p = roads.getContext('2d')!;
-    p.clearRect(0, 0, roads.width, roads.height);
-    draw(p);
-  }
-  pen.drawImage(roads, 0, 0);
-}
-
-const POSTS = { none: '#fff', red: '#ff3b30', black: '#23242a', park: '#ff8a1f', cut: '#ffd21f' };
-/** All the roads of a map that is made of ways, with the lower ones first, so that a bridge covers the road below it. */
-function drawWhole(): void {
-  const { track } = stage;
-  const { halfX, halfZ } = track.world;
-  const k = Math.min(142 / halfX, 102 / halfZ);
-  const x = (p: { x: number }): number => 150 + p.x * k;
-  const y = (p: { z: number }): number => 110 + p.z * k;
-  drawRoads(track, (pen) => {
-    const high = (r: Route): number => (r.samples.some((p) => p.deck) ? 1 : 0);
-    const order = track.routes.map((r, i) => ({ r, way: track.net!.ways[i] })).sort((a, b) => high(a.r) - high(b.r));
-    pen.lineJoin = pen.lineCap = 'round';
-    for (const { r, way } of order) {
-      for (const [w, own] of [[7, false], [4, true]] as const) {
-        pen.beginPath();
-        r.samples.forEach((p, i) => (i ? pen.lineTo(x(p), y(p)) : pen.moveTo(x(p), y(p))));
-        pen.lineWidth = way.mark === 'cut' ? w - 1.5 : w;
-        pen.strokeStyle = own ? way.colour ?? POSTS[way.mark] : 'rgba(25,8,6,.7)';
-        pen.stroke();
-      }
-    }
-  });
-  for (const r of [...race!.racers].reverse()) {
-    const own = r.id === mine;
-    pen.beginPath();
-    pen.arc(x(r.vehicle.pos), y(r.vehicle.pos), own ? 8.5 : 5, 0, 7);
-    pen.fillStyle = livery(r.colour).paint;
-    pen.fill();
-    pen.lineWidth = own ? 3.5 : 1.5;
-    pen.strokeStyle = own ? '#1c1c20' : 'rgba(25,8,6,.8)';
-    pen.stroke();
-  }
-}
-
-/** A long one-way map does not fit on the picture, so this shows the roads ahead, with the finish at the top. */
-function drawWay(): void {
-  const { track } = stage;
-  const me = race!.racers[mine].vehicle.pos;
-  const [k, midX, low] = [0.3, 150, 182];
-  // Down the mountain is up on this picture, so left and right change places as well.
-  const x = (p: { x: number }): number => midX - (p.x - me.x) * k;
-  const y = (p: { z: number }): number => low - (p.z - me.z) * k;
-  for (const [w, own] of [[11, false], [6, true]] as const) {
-    track.routes.forEach((r, i) => {
-      pen.beginPath();
-      let on = false;
-      for (let j = 0; j < r.samples.length; j += 4) {
-        const p = r.samples[Math.min(r.samples.length - 1, j)];
-        const near = Math.abs(p.z - me.z - 250) < 420;
-        if (near) on ? pen.lineTo(x(p), y(p)) : pen.moveTo(x(p), y(p));
-        on = near;
-      }
-      const { mark, colour } = track.net!.ways[i];
-      pen.lineWidth = mark === 'cut' ? w - 3 : w;
-      pen.strokeStyle = own ? colour ?? POSTS[mark] : mark === 'black' ? '#fff' : 'rgba(20,40,70,.6)';
-      pen.stroke();
-    });
-  }
-  for (const r of [...race!.racers].reverse()) {
-    const p = r.vehicle.pos;
-    if (Math.abs(p.z - me.z - 250) > 430) continue;
-    pen.beginPath();
-    pen.arc(x(p), y(p), r.id === mine ? 8.5 : 5, 0, 7);
-    pen.fillStyle = livery(r.colour).paint;
-    pen.fill();
-    pen.lineWidth = r.id === mine ? 3.5 : 1.5;
-    pen.strokeStyle = r.id === mine ? '#1c1c20' : 'rgba(20,40,70,.8)';
-    pen.stroke();
-  }
-}
-
 const nth = (n: number): string => (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
 const clock = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const set = (q: string, html: string): void => {
@@ -1262,7 +1147,7 @@ function hud(): void {
   const out = r.flags?.lives[mine].out ?? 0;
   if (teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? teams.result : String(Math.ceil(out / PACE)));
   else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
-  drawMap();
+  minimap.draw(playing());
 }
 
 /** What the list on the results says. */
