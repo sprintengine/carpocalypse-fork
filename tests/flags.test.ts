@@ -261,6 +261,25 @@ test('nearly the whole team goes after somebody who has their flag', () => {
   race.dispose();
 });
 
+test('whoever is weak can still drive up the hill to their fort, whichever number they have', () => {
+  for (const id of [0, 1, 2, 3]) {
+    const race = new Race(trackOf('frost'), ['truck', 'truck', 'truck', 'truck'], 3);
+    race.racers.forEach((r) => (r.bot = false));
+    race.time = 0.01;
+    const { vehicle, controls } = race.racers[id];
+    const [x, z] = [146, -1];
+    vehicle.place({ x, y: race.track.heightAt(x, z) + 1, z }, Math.PI / 2, 0);
+    race.flags!.lives[id].health = RULES.weak;
+    for (let t = 0; t < 4; t += DT) {
+      controls.throttle = 1;
+      race.step();
+    }
+    expect(vehicle.lost, `number ${id}`).toBeGreaterThan(0);
+    expect(vehicle.pos.x - x, `number ${id}`).toBeGreaterThan(12);
+    race.dispose();
+  }
+});
+
 test('whoever has a flag cannot boost', () => {
   const { race, flags, put, run } = match();
   const r = race.racers[0];
