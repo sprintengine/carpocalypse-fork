@@ -119,6 +119,19 @@ test('being put back on the road is not a jump', () => {
   race.dispose();
 });
 
+test('nobody passes somebody who is put back on the road behind them', () => {
+  const race = alone(['jeep', 'jeep']);
+  const [a, b] = race.racers;
+  put(a, flat() + 20, 1.6, 15);
+  put(b, flat() + 22, 4.8, 15);
+  run(race, 0.1);
+  const { pos } = b.vehicle;
+  race.reset(b);
+  expect(Math.hypot(b.vehicle.pos.x - pos.x, b.vehicle.pos.z - pos.z)).toBeGreaterThan(3);
+  expect(ways(run(race, 0.5), a.id)).toEqual([]);
+  race.dispose();
+});
+
 test('others see the flames of a boost, but keep no count of it', () => {
   const race = alone(['jeep', 'jeep']);
   const [a, b] = race.racers;
