@@ -40,6 +40,10 @@ export class Feuds {
   wrong(r: Racer, by: Racer, bad: number): void {
     const { race } = this;
     if (!r.bot || r.remote || !r.mind || by === r || r.fury || race.infected || race.contest?.friends(r, by) || race.bite === 'easy' || !race.judge || race.time < 3 || race.time < (this.calm[r.id] ?? 0) || r.finishedAt !== null || by.finishedAt !== null) return;
+    // Whoever jumped in for a bot has nothing to do with its temper, also while the server drives for them.
+    if (race.late.has(r.id)) return;
+    // The owner of a bomb may be far away by now, or a wreck already.
+    if (!this.fit(by) || !this.near(r, by)) return;
     if (race.racers.filter((o) => o.fury?.at === by.id).length >= MOST) return;
     if (this.rand() > (0.15 + 0.85 * r.mind.temper) * bad * (by.bot ? KIN : 1)) return;
     this.start(r, by.id);
@@ -56,6 +60,8 @@ export class Feuds {
   step(dt: number): void {
     const { race } = this;
     for (const r of race.racers) {
+      // A person at the wheel has no temper of this kind.
+      if (!r.bot || r.remote) r.fury = null;
       if (r.fury) {
         const prey = race.racers[r.fury.at];
         // Being a wreck does not calm anybody down, and it takes nothing off the time that they have.

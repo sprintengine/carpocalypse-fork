@@ -181,3 +181,46 @@ test('everybody in a room hears that a bot has lost its temper', () => {
   net.run(0.5);
   expect(heard).toEqual(expect.arrayContaining([[0, 5, 1], [1, 5, 1]]));
 });
+
+test('a grudge ends with its time, with a new driver, and never begins with somebody far away', () => {
+  const race = begun();
+  const [me, spud] = [race.racers[0], race.racers[idOf('Spud')]];
+  alone(race, me, spud);
+  put(race, me, 340, 0, 15);
+  put(race, spud, 322, 0, 18);
+  const hunts = new Hunts(race);
+  const after = (): boolean => {
+    for (let i = 0; i < 10; i++) {
+      race.time += DT;
+      if (hunts.of(spud)?.prey === me) return true;
+    }
+    return false;
+  };
+  race.feuds.start(spud, 0);
+  expect(after()).toBe(true);
+  spud.fury = null;
+  for (let i = 0; i < 10; i++) {
+    race.time += DT;
+    hunts.of(spud);
+  }
+  expect(after()).toBe(false);
+  race.feuds.start(spud, 0);
+  Object.assign(spud, { bot: false, remote: true });
+  race.step();
+  expect(spud.fury).toBeNull();
+  const tank = race.racers[idOf('Tank')];
+  put(race, tank, 1500, 0, 0);
+  for (let i = 0; i < 50; i++) race.feuds.wrong(tank, me, 1);
+  expect(tank.fury).toBeNull();
+  race.dispose();
+});
+
+test.each(['cauldron', 'jungle', 'snowpark'] as const)('everybody gets to the finish of %s in carnage', (map) => {
+  const race = new Race(trackOf(map), [], 1, 2);
+  while (race.time < 330 && race.racers.some((r) => r.finishedAt === null)) {
+    race.step();
+    race.events = [];
+  }
+  expect(race.racers.filter((r) => r.finishedAt === null)).toHaveLength(0);
+  race.dispose();
+});

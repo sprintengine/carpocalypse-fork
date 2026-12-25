@@ -282,7 +282,7 @@ export class Bots {
     // The road never asks for less than this, but on ice that is still too much for a hairpin.
     if (bend.vmax < 12) limit *= Math.sqrt(clamp(hold / SLICK, 0.3, 1));
     // Somebody who is about to hit another one needs no brakes for that, because the other one does the braking.
-    if (ram) limit *= r.fury ? 1.15 : prey!.s - r.s > 0 && this.hunts.hold(prey!) < ICE ? 1.12 : 1;
+    if (ram) limit *= r.fury ? 1.15 : this.hunts.gap(r, prey!) > 0 && this.hunts.hold(prey!) < ICE ? 1.12 : 1;
     if (waits) limit = Math.min(limit, waits.most);
     if (crest !== null) limit = Math.min(limit, crest);
     // Whoever is about to slide off the road lifts off in time.
@@ -333,7 +333,8 @@ export class Bots {
         continue;
       }
       const pull = lead === -Infinity ? 0 : clamp((r.progress - lead) / 260, -0.1, 0.08);
-      r.vehicle.boost = (1 - pull) * TOP[bite] * (r.fury ? FURY.pace + clamp(this.race.track.apart(r.s, racers[r.fury.at].s) / 400, 0, FURY.chase) : 1);
+      // In an easy race nobody catches up by magic.
+      r.vehicle.boost = (bite === 'easy' ? Math.min(1, 1 - pull) : 1 - pull) * TOP[bite] * (r.fury ? FURY.pace + clamp(this.race.track.apart(r.s, racers[r.fury.at].s) / 400, 0, FURY.chase) : 1);
     }
   }
 }

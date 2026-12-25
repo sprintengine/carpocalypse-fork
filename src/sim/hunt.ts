@@ -68,6 +68,8 @@ export class Hunts {
       const prey = race.racers[r.fury.at];
       return this.sees(r, prey, REACH.fury) ? { prey, side: this.side(r, prey), until: Infinity } : null;
     }
+    // The grudge is over, and so is the hunt that came with it.
+    if (old?.until === Infinity) old.until = 0;
     if (old && (race.time > old.until || !this.sees(r, old.prey, 60))) {
       if (race.time > old.until) this.rests[r.id] = race.time + TRY.rest * (1.4 - this.temper(r));
       old = null;
@@ -89,7 +91,7 @@ export class Hunts {
       const peril = this.edges.at(o.route, o.s + o.vehicle.speed);
       const bend = race.track.sampleAt(o.route, o.s + 20).vmax < 35 ? 1 : 0;
       const worth = WORTH.near * (1 - far / reach) + WORTH.peril * Math.max(...peril) + WORTH.ice * +slick + WORTH.bend * bend + WORTH.person * +!o.bot;
-      if (worth <= most || this.hunts.filter((h, i) => i !== r.id && h?.prey === o).length >= CROWD[race.bite]) continue;
+      if (worth <= most || race.racers.filter((q) => q !== r && q.bot && !q.remote && this.hunts[q.id]?.prey === o).length >= CROWD[race.bite]) continue;
       [best, most] = [o, worth];
     }
     return best && { prey: best, side: this.side(r, best), until: race.time + TRY.seconds };

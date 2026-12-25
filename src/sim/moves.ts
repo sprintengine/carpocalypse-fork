@@ -308,7 +308,7 @@ export class Moves {
       // Whoever is furious keeps it for the one who made them so.
       return !!o && fair(o) && (!r.fury || o === prey) && len(sub(o.vehicle.pos, pos)) > 12;
     }
-    if (kind === 'truck') return this.prey(r).some((o) => o === prey || (!r.fury && fair(o)));
+    if (kind === 'truck') return this.prey(r).some((o) => fair(o) && (!r.fury || o === prey));
     if (!grounded || speed < 14) return false;
     const near = (from: number, to: number, side: number, whom: (o: Racer) => boolean = () => true): boolean => racers.some((o) => {
       if (!whom(o) || !this.open(r, o)) return false;
