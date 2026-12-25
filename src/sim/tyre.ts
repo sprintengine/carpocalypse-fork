@@ -5,15 +5,16 @@ import type { VehicleKind } from './vehicle';
  * Rally Pro, which is how people drive cars. Nothing here decides how far a car slides. Each wheel turns at a speed of its own,
  * which the engine, the brakes and the ground change, and it pushes against the ground the way that it slips. The weight
  * moves through the springs. What the car does follows from that, so it can also spin round.
+ * Most people drive with keys or thumbs, so the tyres are good and the engine holds back before the wheels only spin.
  */
 export const PRO = {
   /** How well tyres hold on loose ground, compared with those of the game. */
-  grip: 0.66,
+  grip: 1,
   /** How much better they hold when a car hardly moves, so that it gets away on a slope, and up to which speed, in m/s. */
   still: 0.35,
   slow: 8,
   /** How far below the middle of the car the ground pushes, from 1 for not at all to 0 for all the way down. The lower, the more it leans and dives. */
-  raise: 0.2,
+  raise: 0.7,
   /** How much less a tyre holds for its load when it carries twice its share. */
   heavy: 0.12,
   /** How far the front wheels turn when it stands and when it goes `fast`, in radians, and how quickly. */
@@ -24,7 +25,7 @@ export const PRO = {
   foot: [7, 7],
   /** The help for keys and thumbs: how much of a slide the front wheels follow by themselves, and how much a spin is held back, in shares a second. */
   help: 0.4,
-  calm: 0.3,
+  calm: 1.8,
   /** The physics engine slows all turning a little. This gives it back, in shares a second. */
   free: 1,
   /** What the brakes and the engine without gas can do, in m/s², and how much of the braking the front does. */
@@ -39,6 +40,10 @@ export const PRO = {
   limp: 0.7,
   /** How heavy a wheel and what turns with it is, compared with the weight that it carries. */
   wheel: 0.14,
+  /** The gas goes away as a wheel spins, from the first to the second of these, compared with the slip at which the tyre holds best. */
+  ease: [1, 3],
+  /** That help ends while the wheel slides sideways, from the first to the second of these, compared with how fast it goes. So gas still holds a slide. */
+  loose: [0.15, 0.35],
   /** How firmly the two wheels of an axle, and the two axles, are held to the same speed, in shares a second. */
   axle: 7,
   middle: 5,
@@ -47,7 +52,7 @@ export const PRO = {
 /** For each car: how much of the power goes to the front, and how well the back holds compared with the front. */
 export const DRIVEN: Record<Exclude<VehicleKind, 'bike'>, { front: number; rear: number }> = {
   jeep: { front: 0.36, rear: 0.92 },
-  buggy: { front: 0, rear: 1.05 },
+  buggy: { front: 0.15, rear: 1 },
   truck: { front: 0.42, rear: 0.93 },
 };
 
@@ -71,6 +76,13 @@ export interface Turning { front: boolean; along: number; across: number; most: 
 /** What acts on the wheels, in newtons for all of them together. `mass` is what one wheel carries. */
 export interface Acting { mass: number; drive: (rim: number) => number; brake: number; handbrake: boolean; front: number }
 
+/** How much of the gas a wheel still gets, so that it does not just spin. A driver with a key cannot give half of it. */
+function eased(w: Turning, { peak }: Slip): number {
+  const over = (w.rim - w.along) / Math.max(4, Math.abs(w.along));
+  const slide = clamp((Math.abs(w.across) / Math.max(4, Math.abs(w.along)) - PRO.loose[0]) / (PRO.loose[1] - PRO.loose[0]), 0, 1);
+  return 1 - (1 - slide) * clamp((over / peak - PRO.ease[0]) / (PRO.ease[1] - PRO.ease[0]), 0, 1);
+}
+
 const PARTS = 8;
 /** Turns the wheels for a step, and says how hard each of them pushes the car along and across itself. */
 export function roll(dt: number, wheels: Turning[], on: Acting, slip: Slip): [along: number, across: number][] {
@@ -86,7 +98,7 @@ export function roll(dt: number, wheels: Turning[], on: Acting, slip: Slip): [al
     wheels.forEach((w, i) => {
       const own = w.front ? fore : aft;
       let turn = (own - w.rim) * PRO.axle * on.mass + (w.front ? -tie : tie);
-      if (w.front || !on.handbrake) turn += (drive * (w.front ? on.front : 1 - on.front)) / 2;
+      if (w.front || !on.handbrake) turn += (drive * (w.front ? on.front : 1 - on.front) * (drive > 0 && w.most ? eased(w, slip) : 1)) / 2;
       if (w.most) {
         const [x, y] = [w.rim - w.along, -w.across];
         const s = Math.hypot(x, y);

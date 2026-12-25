@@ -29,10 +29,10 @@ come off, and the vehicle is back on the road after a few seconds.
 Whoever leaves the road is put back on it, but has to stand there for two seconds. The key that puts you back costs the same.
 Bikes wait only one second, because they come off more often.
 
-Cars drive like rally cars, and the tyres and the weight decide how far they slide. Brake while you turn in, and the weight goes
-to the front and the back comes out. Then gas holds the slide, and steering against it ends it. A tyre that brakes or pulls has less
-left for turning, too much gas only spins the wheels, and whoever just holds the wheel over spins round. The handbrake locks the
-back wheels for tight bends. The buggy pulls with its back wheels only, so it slides most. The bots drive in a simpler way.
+Cars drive like rally cars with good tyres. They hold the road with gas and the wheel all the way over, and the engine holds back
+when the wheels would only spin. Pull the handbrake as you turn in, and the back comes out. Then gas holds the slide, and steering
+against it ends it. A tyre that brakes or pulls has less left for turning, and whoever keeps the handbrake on for a whole bend
+spins round. The buggy pulls mostly with its back wheels. The bots drive in a simpler way.
 
 A slide round a bend that ends cleanly gives a short burst of speed, and one that goes too far spins you round. A bike always slides
 in a bend, with its front wheel pointing down the road and its back wheel out, so it needs no handbrake and earns boost as it goes.

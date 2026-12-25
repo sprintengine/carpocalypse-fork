@@ -67,9 +67,10 @@ describe('the tyres of Rally Pro', () => {
   it.each(CARS)('somebody who steers against it holds a slide of a %s round a bend, and comes out of it straight', (kind) => {
     for (const grip of [1, 0.6]) {
       const { go } = field(kind, 22, grip);
-      go(0.6, { brake: 1, steer: -1 });
+      go(0.6, { handbrake: true, steer: -1 });
       const bend = go(1.5, GAS, 25);
-      expect(bend.slide).toBeGreaterThan(12);
+      expect(bend.most).toBeGreaterThan(15);
+      expect(bend.slide).toBeGreaterThan(5);
       expect(bend.slide).toBeLessThan(45);
       const out = go(1.2, GAS, 0);
       expect(Math.abs(out.slide)).toBeLessThan(10);
@@ -106,10 +107,22 @@ describe('the tyres of Rally Pro', () => {
     expect(Math.abs(v.pos.z - z)).toBeLessThan(0.3);
   });
 
-  it('gas alone throws out the back of a car that only pulls with its back wheels, and hardly that of the others', () => {
-    const out = (kind: VehicleKind): number => field(kind, 14, 0.6).go(1.4, { ...GAS, steer: -1 }).most;
-    expect(out('buggy')).toBeGreaterThan(out('jeep') + 10);
-    expect(out('buggy')).toBeGreaterThan(out('truck') + 10);
+  it.each(CARS)('a %s gets away without its wheels just spinning, also on slippery ground', (kind) => {
+    for (const [grip, seconds] of [[1, 2.9], [0.6, 3.5], [0.34, 5]]) {
+      const { v, go } = field(kind, 0, grip);
+      expect(go(seconds, GAS).speed, `grip ${grip}`).toBeGreaterThan(19);
+      expect(Math.abs(v.askew * 57.3)).toBeLessThan(2);
+    }
+  });
+
+  it.each(CARS)('a %s with gas and the wheel all the way over goes round the bend and does not spin round', (kind) => {
+    for (const grip of [1, 0.6, 0.34]) for (const fast of [12, 24]) {
+      const seen = field(kind, fast, grip).go(2.5, { ...GAS, steer: -1 });
+      // The simpler way that the bots drive lets the back come out by up to 53 degrees here.
+      expect(seen.most, `grip ${grip} at ${fast}`).toBeLessThan(53);
+      expect(seen.speed).toBeGreaterThan(14);
+      expect(seen.up).toBeGreaterThan(0.95);
+    }
   });
 
   it('takes the jumps and the rough ground of the yard and stays on its wheels', () => {
