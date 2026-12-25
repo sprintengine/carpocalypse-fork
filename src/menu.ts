@@ -1,16 +1,17 @@
 import * as THREE from 'three';
-import type { Tell } from './net/wire';
+import type { Open, Tell } from './net/wire';
 import { free } from './render/kit';
 import { flat, underneath } from './render/under';
 import { livery, buildSeatedRider, buildPart, buildVehicle, type VehicleModel } from './render/models';
 import { PRICE, type Garage } from './garage';
 import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
+import { BITES, type Bite } from './sim/cast';
 import { MAP_IDS, MAPS, mapsFor, modesOf, type MapId, type Mode } from './sim/maps';
 import type { MapData, Skulls } from './sim/maps/map';
 import type { Track } from './sim/track';
 import { KINDS, SPECS, type VehicleKind } from './sim/vehicle';
 
-type Lobby = Extract<Tell, { t: 'room' }>;
+export type Lobby = Extract<Tell, { t: 'room' }>;
 export type Screen = 'home' | 'garage' | 'room';
 
 const ABOUT: Record<VehicleKind, { name: string; line: string; far: number; top: number }> = {
@@ -26,6 +27,7 @@ const CALLED: Record<PartName, string> = {
 /** What people can play. The words are for the buttons. */
 const MODES: Partial<Record<Mode, string>> = { race: 'Race', flags: 'Capture the flag' };
 const modeOf = (id: MapId): Mode => modesOf(id)[0];
+const BOTS: Record<Bite, string> = { easy: 'Easy', carnage: 'Carnage' };
 /** How hard a map is, for people who cannot see its skulls. */
 const HARD: Record<Skulls, string> = { 1: 'easy', 2: 'medium', 3: 'hard' };
 const SKULL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 19 3 23 9 22 15 18 17.5V23H15.2V19.5H13.2V23H10.8V19.5H8.8V23H6V17.5L2 15 1 9 5 3ZM4.5 9 6 14 10.5 13.5V11.5ZM19.5 9 13.5 11.5V13.5L18 14ZM12 14.5 10.5 17.5H13.5Z" /></svg>';
@@ -120,6 +122,13 @@ export class Menu {
       b.addEventListener('click', () => this.onMap(id));
       $('#maps').append(b);
     }
+    for (const bite of BITES) {
+      const b = document.createElement('button');
+      b.dataset.bots = bite;
+      b.textContent = BOTS[bite];
+      b.addEventListener('click', () => this.onBots(bite));
+      $('#bots').append(b);
+    }
     let down = 0;
     view.addEventListener('pointerdown', (e) => (down = e.clientX));
     const open = (): boolean => document.body.classList.contains('menu');
@@ -153,6 +162,12 @@ export class Menu {
   private dressed(): void {
     this.park(0);
     this.write();
+  }
+
+  onBots: (bite: Bite) => void = () => {};
+  /** Lights up how hard the bots play. */
+  tame(bite: Bite): void {
+    for (const b of document.querySelectorAll<HTMLElement>('#bots button')) b.ariaPressed = String(b.dataset.bots === bite);
   }
 
   onMap: (id: MapId) => void = () => {};
@@ -238,6 +253,8 @@ export class Menu {
     this.since = performance.now();
     document.body.dataset.screen = screen;
     if (screen === 'garage') this.park(0);
+    // The yellow buttons of the garage and the room are in the same place.
+    if (screen === 'room') this.turnedAt = this.since;
     // The picture dips for a moment, which hides the jump to another place.
     const dip = $('#dip');
     dip.getAnimations().forEach((a) => a.cancel());
@@ -354,6 +371,37 @@ export class Menu {
     free(model.root);
   }
 
+  private turnedAt = 0;
+  /** Whether a button of the room has only just got another meaning. The second half of a double click does not count then. */
+  get turned(): boolean {
+    return performance.now() - this.turnedAt < 600;
+  }
+
+  onEnter: (match: string) => void = () => {};
+  /** Shows the matches that the party could go to. A button stays the same one, so that it keeps the focus. */
+  setOpen(list: Open[], online: number): void {
+    const old = new Map([...document.querySelectorAll<HTMLElement>('#open button')].map((b) => [b.dataset.match, b]));
+    const all = list.map((o) => {
+      let b = old.get(o.match);
+      old.delete(o.match);
+      if (!b) {
+        b = document.createElement('button');
+        b.dataset.match = o.match;
+        b.append(...['b', 'span'].map((t) => document.createElement(t)));
+        b.addEventListener('click', () => this.onEnter(o.match));
+        $('#open').append(b);
+      }
+      const more = o.people - o.names.length;
+      const who = !o.names.length ? (o.people === 1 ? 'One player' : `${o.people} players`) : [...o.names, ...(more ? [`${more} more`] : [])].join(', ');
+      b.children[0].textContent = who;
+      b.children[1].textContent = `${o.mode === 'race' ? '' : `${MODES[o.mode]}, `}${MAPS[o.map].name}${o.racing ? (o.late ? ', racing now' : ', nearly over') : ''}`;
+      return b;
+    });
+    for (const b of old.values()) b.remove();
+    all.forEach((b, i) => $('#open').children[i] !== b && $('#open').insertBefore(b, $('#open').children[i]));
+    $('#online').textContent = `${list.length ? '' : 'None yet. '}${online > 1 ? `${online} people online` : 'Nobody else is online'}`;
+  }
+
   nameOf: (id: number) => string = String;
 
   /** Your own name has changed. */
@@ -388,14 +436,22 @@ export class Menu {
     const picking = l.left !== null;
     $('#code').textContent = l.code;
     const start = $<HTMLButtonElement>('#start');
-    start.disabled = l.racing;
-    start.textContent = l.racing ? 'Racing' : picking ? 'Ready' : 'Start';
+    const meant = start.textContent;
+    start.disabled = l.racing && !l.late;
+    start.textContent = l.racing ? (l.late ? 'Jump in' : 'Racing') : picking ? 'Ready' : l.match === null ? 'Find match' : 'Start';
     start.hidden = picking && l.ready[l.you];
+    const aside = $('#aside');
+    const other = l.match !== null ? 'Leave match' : picking ? 'Find match' : 'Private game';
+    if (aside.textContent !== other || start.textContent !== meant) this.turnedAt = performance.now();
+    aside.textContent = other;
+    aside.hidden = l.match === null && l.racing;
+    $('#side').hidden = l.match !== null || l.racing;
     const rest = this.grid.slice(ROW).map((p) => {
       const li = document.createElement('li');
       const dot = document.createElement('i');
       dot.style.background = livery(p.colour).paint;
       li.classList.toggle('wait', picking && !l.ready[p.colour]);
+      li.classList.toggle('mate', l.match !== null && l.mates[p.colour]);
       li.append(dot, this.nameOf(p.colour));
       return li;
     });
@@ -405,7 +461,7 @@ export class Menu {
       const waits = picking && !l.ready[p.colour];
       const me = p.colour === l.you;
       p.name.textContent = `${this.nameOf(p.colour)}${waits && !me ? '…' : ''}`;
-      p.name.className = me ? 'me' : waits ? 'wait' : '';
+      p.name.className = [me ? 'me' : l.match !== null && l.mates[p.colour] ? 'mate' : '', waits && !me ? 'wait' : ''].join(' ');
       return p.name;
     }));
   }

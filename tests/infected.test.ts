@@ -1,4 +1,5 @@
 import { beforeAll, expect, test, vi } from 'vitest';
+import { CAST } from '../src/sim/cast';
 import { gapOf, HEALTHY, Infected, OUTBREAK, pointsOf, WORTH } from '../src/sim/infected';
 import { mapAfter, mapsFor, modeOn, modesOf, trackOf } from '../src/sim/maps';
 import { DT, initPhysics, Race, type RaceEvent } from '../src/sim/race';
@@ -9,7 +10,7 @@ beforeAll(initPhysics);
 
 /** A match in which nobody drives, on open ground, and the test says who is infected. */
 function match(kinds: VehicleKind[] = ['jeep', 'jeep', 'jeep']): { race: Race; game: Infected; run: (seconds?: number) => RaceEvent[]; put: (id: number, x: number, z: number, yaw?: number, speed?: number) => void; at: [number, number] } {
-  const race = new Race(trackOf('frost'), kinds, 3, undefined, kinds.length, 'infected');
+  const race = new Race(trackOf('frost'), kinds, 3, undefined, kinds.length, undefined, 'infected');
   const game = race.infected!;
   race.racers.forEach((r) => (r.bot = false));
   game.patients.forEach((p, i) => (p.sick = i === 0));
@@ -34,13 +35,13 @@ function match(kinds: VehicleKind[] = ['jeep', 'jeep', 'jeep']): { race: Race; g
 
 test('one of them starts infected, everybody has a place of their own, and nobody is painted green', () => {
   for (const map of mapsFor('infected')) for (let seed = 1; seed < 4; seed++) {
-    const race = new Race(trackOf(map), ['bike'], seed, undefined, undefined, 'infected');
+    const race = new Race(trackOf(map), ['bike'], seed, undefined, undefined, undefined, 'infected');
     const { patients } = race.infected!;
     expect(race.racers).toHaveLength(OUTBREAK.size);
     expect(patients.filter((p) => p.sick)).toHaveLength(1);
     const first = race.racers[patients.findIndex((p) => p.sick)].vehicle.pos;
     for (const r of race.racers) {
-      expect(HEALTHY).toContain(r.colour);
+      expect([...HEALTHY, ...CAST.map((c) => c.colour)]).toContain(r.colour);
       expect(race.contest!.nav.good(r.vehicle.pos.x, r.vehicle.pos.z)).toBe(true);
       for (const o of race.racers) if (o !== r) expect(Math.hypot(o.vehicle.pos.x - r.vehicle.pos.x, o.vehicle.pos.z - r.vehicle.pos.z)).toBeGreaterThan(8);
       if (!patients[r.id].sick) expect(Math.hypot(first.x - r.vehicle.pos.x, first.z - r.vehicle.pos.z)).toBeGreaterThan(35);
@@ -89,7 +90,7 @@ test('whoever has just caught it cannot pass it on at once', () => {
 });
 
 test('the first one has to wait at the start while the others leave', () => {
-  const race = new Race(trackOf('frost'), [], 5, undefined, undefined, 'infected');
+  const race = new Race(trackOf('frost'), [], 5, undefined, undefined, undefined, 'infected');
   const game = race.infected!;
   const from = race.racers.map((r) => ({ ...r.vehicle.pos }));
   while (race.time < OUTBREAK.wait - 0.1) race.step();
@@ -102,7 +103,7 @@ test('the first one has to wait at the start while the others leave', () => {
 });
 
 test('the lava is no place to hide', () => {
-  const race = new Race(trackOf('ember'), ['jeep', 'jeep', 'jeep'], 3, undefined, 3, 'infected');
+  const race = new Race(trackOf('ember'), ['jeep', 'jeep', 'jeep'], 3, undefined, 3, undefined, 'infected');
   const game = race.infected!;
   race.racers.forEach((r) => (r.bot = false));
   race.time = 5;
@@ -145,7 +146,7 @@ test('three rounds with another first one each time, and the one with the most p
 });
 
 test('bots infect each other, and get through a whole match without getting lost', () => {
-  const race = new Race(trackOf('frost'), [], 2, undefined, undefined, 'infected');
+  const race = new Race(trackOf('frost'), [], 2, undefined, undefined, undefined, 'infected');
   const game = race.infected!;
   let [caught, rounds, turned] = [0, 0, 0];
   while (!game.over && race.time < 400) {

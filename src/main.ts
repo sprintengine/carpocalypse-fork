@@ -6,10 +6,10 @@ import { Sound } from './audio';
 import { earned, Garage } from './garage';
 import { FlagHud } from './flaghud';
 import { Input } from './input';
-import { Menu } from './menu';
+import { Menu, type Lobby } from './menu';
 import { RACES } from './music';
 import { Link } from './net/link';
-import { BUILD, isKind, LOBBY } from './net/wire';
+import { BUILD, isKind } from './net/wire';
 import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
 import { CalamityModel } from './render/calamity';
@@ -27,7 +27,8 @@ import { quality } from './render/surface';
 import { Podium } from './podium';
 import { Nameplate } from './nameplate';
 import { Settings } from './settings';
-import { gearOf, type Gear } from './sim/gear';
+import { characterOf, isBite, type Bite } from './sim/cast';
+import { gearOf, type Gear, type Outfit } from './sim/gear';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, mapAfter, MAPS, type MapId } from './sim/maps';
 import type { Award, Feat, Way } from './sim/style';
@@ -39,17 +40,15 @@ import { clamp } from './sim/noise';
 import { add, rotate, v3, type V3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
 
-const NAMES = [
-  'You', 'Dusty', 'Marge', 'Skids', 'Big Al', 'Pickles', 'Roxy', 'Wobble', 'Tank', 'Biscuit', 'Turbo Tina', 'Mudge', 'Clutch', 'Nacho', 'Sprocket',
-  'Granny', 'Bonk', 'Rusty', 'Pepper', 'Spud',
-];
 const plate = new Nameplate();
 /** The names that the people on this grid gave themselves. */
 let called: string[] = [];
+/** Who has taken over a bot in this race. */
+let late: number[] = [];
 /** What the people on this grid wear. The bots have their own. */
 let worn: Gear[] = [];
-const wears = (id: number): Gear => worn[id] ?? gearOf(id);
-const spare = (id: number): string => (id === 0 ? 'Ziggy' : NAMES[id]);
+const wears = (id: number): Outfit => worn[id] ?? gearOf(id);
+const spare = (id: number): string => characterOf(id).name;
 /** Bots share the other names with people who have not given one. Only you are called You then. */
 const nameOf = (id: number): string =>
   (id === mine ? plate.name || 'You' : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || spare(id);
@@ -265,6 +264,14 @@ function settled(): void {
   menu.mark(stage.id);
   document.body.classList.remove('busy');
 }
+/** How hard the bots play in a race alone, and in a room that this page opens. */
+let bite: Bite = isBite(localStorage.getItem('bots')) ? (localStorage.getItem('bots') as Bite) : 'carnage';
+menu.tame(bite);
+menu.onBots = (to) => {
+  localStorage.setItem('bots', (bite = to));
+  if (link) link.pickBots(to);
+  else menu.tame(to);
+};
 menu.setMap(stage.id, stage.track);
 menu.settle((at) => stage.arrive(at));
 /** Changes the map. Whatever race is on the old one ends. */
@@ -309,6 +316,7 @@ function home(): void {
   link?.leave();
   link = null;
   settled();
+  menu.tame(bite);
   mine = 0;
   say('');
   menu.setLobby(null);
@@ -384,12 +392,20 @@ function outdated(code: string, build: string): boolean {
   return true;
 }
 const MISSED = 'They are racing. You are in the next one';
-/** Everybody who plays together meets in the same lobby. */
-function meet(): void {
+/** What there is to say about the room that somebody is in, when nothing else has happened. */
+function about(l: Lobby): string {
+  if (l.busy) return 'The server is busy. The race starts as soon as another one ends';
+  if (l.racing) return l.late ? 'They are racing. Jump in, or wait for the next one' : MISSED;
+  if (l.match === null) return l.kinds.length > 1 ? '' : 'Send friends this code, or find a match';
+  const others = l.mates.filter((m) => !m).length;
+  return others ? '' : 'Bots fill the empty places';
+}
+/** Goes online: into the party with this code, or into a new one. */
+function meet(code?: string): void {
   // The server may have to wake up first.
   say('Getting your game…');
   link?.leave();
-  link = new Link(menu.kind, stage.id, undefined, plate.name, garage.kept.worn);
+  link = new Link(menu.kind, stage.id, undefined, plate.name, garage.kept.worn, bite);
   lost = false;
   link.onLost = () => {
     lost = true;
@@ -398,42 +414,56 @@ function meet(): void {
   link.onRoom = (l) => {
     if (outdated(l.code, l.build)) return;
     lost = false;
-    say(l.racing && current === 'menu' ? MISSED : '');
+    say(current === 'menu' ? about(l) : '');
     history.replaceState(null, '', `?game=${l.code}`);
     // After a race the time runs by itself, and people stay where they are.
     const picking = l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
     // The next race may be on another map than the one that is on.
     if (current === 'menu' && !l.racing) useMap(l.map);
     settled();
+    menu.tame(l.bots);
     // In a race this number belongs to the grid, which does not change when somebody leaves.
     if (current === 'menu') mine = l.you;
-    const fresh = !menu.lobby;
+    // The party has gone to another room, or the page has only just come.
+    const fresh = !menu.lobby || menu.lobby.match !== l.match;
     menu.setLobby(l);
-    if (fresh) menu.show('room');
+    if (fresh && current === 'menu') menu.show('room');
     if (!picking || current !== 'menu') return;
     // Somebody has pressed Start, so everybody picks a vehicle now.
     menu.show('garage');
   };
-  link.onStart = (seed, kinds, you, map, names, gears) => {
+  link.onStart = (seed, kinds, you, map, names, gears, bots, others) => {
     // After a lost connection the same race is still on the screen.
     if (!race || director || raceSeed !== seed) {
       // Somebody may have got to the finish so late that they have not seen the results yet.
       if (race && current === 'race' && race.racers[mine].finishedAt !== null) pay();
       useMap(map);
-      startRace(kinds[you], { seed, kinds, you, gears, names });
-      called = names;
+      late = others;
+      startRace(menu.kind, { seed, kinds, you, gears, names, bots });
+    } else {
+      // Somebody may have jumped in meanwhile.
+      [called, late] = [names, others];
+      mark();
     }
     link!.follow(race!, you);
   };
+  link.onLate = (id, name) => {
+    if (!race || director) return;
+    called[id] = name;
+    if (!late.includes(id) && id >= race.people) late.push(id);
+    mark();
+  };
+  link.onOpen = (list, online) => menu.setOpen(list, online);
+  link.onSorry = (why) => say(why === 'gone' ? 'That match has ended' : why === 'full' ? 'That match is full' : 'Somebody in your party is still racing');
   link.onAwards = (awards) => (given = awards);
   link.onNo = (why) => {
     link = null;
     menu.setLobby(null);
     history.replaceState(null, '', location.pathname);
     if (current !== 'race') home();
-    say(why === 'gone' ? 'That game has ended' : why === 'full' ? 'That game is full' : why === 'moved' ? 'The game is open in another tab' : 'The game server is not answering');
+    say(why === 'gone' ? 'That party has ended' : why === 'full' ? 'That party is full' : why === 'moved' ? 'The game is open in another tab' : 'The game server is not answering');
   };
-  link.open(LOBBY);
+  link.open(code);
 }
 
 // Phones cut the connection of a page that nobody sees, so it is checked as soon as somebody looks again.
@@ -466,9 +496,25 @@ $('#meet').addEventListener('click', () => {
 });
 $('#start').addEventListener('click', () => {
   sound.start();
-  if (menu.lobby?.left != null) link?.ready();
+  const l = menu.lobby;
+  if (menu.turned) return;
+  if (l?.racing) link?.jump();
+  else if (l?.left != null) link?.ready();
+  else if (l?.match === null) link?.find();
   else link?.go();
 });
+$('#aside').addEventListener('click', () => {
+  sound.start();
+  if (menu.turned) return;
+  if (menu.lobby?.match !== null) link?.apart();
+  else if (menu.lobby.left !== null) link?.find();
+  else link?.go();
+});
+menu.onEnter = (match) => {
+  sound.start();
+  link?.enter(match);
+};
+plate.onCode = (code) => meet(code);
 $('#code').addEventListener('click', () => {
   // Browsers offer these only on secure pages. The address bar has the same link.
   if (phone && navigator.share) void navigator.share({ url: location.href }).catch(() => {});
@@ -503,7 +549,7 @@ function sideways(): void {
 // Tapping the message turns the page on a phone that has its rotation locked.
 $('#turn').addEventListener('click', sideways);
 
-function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[] }): void {
+function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite }): void {
   sound.start();
   called = friends?.names ?? [];
   worn = friends?.gears ?? [garage.kept.worn];
@@ -516,7 +562,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   camera.clearViewOffset();
   raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
   mine = friends?.you ?? 0;
-  race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed);
+  race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite);
   actors = new Actors(race, gfx.lean, wears);
   scene.add(actors.group);
   beware(true);
@@ -525,12 +571,8 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     scene.add(banners.group);
     teams = new FlagHud(race, mine, nameOf);
   }
-  discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
-    // The room may have other people in it by now than the grid.
-    id: r.id, name: r.id < (friends?.kinds.length ?? 0) ? friends!.names[r.id] || spare(r.id) : null,
-    colour: race!.flags ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: !!race!.flags && teamOf(r.id) !== teamOf(mine),
-  })));
-  scene.add(discs.group);
+  if (!friends) late = [];
+  mark();
   menu.group.visible = false;
   lastCount = 9;
   acc = 0;
@@ -543,6 +585,20 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   look.copy(focus);
   say('');
   mode('race');
+}
+/** Hangs the discs over the other vehicles, once at the start and again when somebody takes over a bot. */
+function mark(): void {
+  if (!race || !actors) return;
+  if (discs) {
+    scene.remove(discs.group);
+    discs.dispose();
+  }
+  discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
+    // The room may have other people in it by now than the grid.
+    id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || spare(r.id) : null,
+    colour: race!.flags ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: !!race!.flags && teamOf(r.id) !== teamOf(mine),
+  })));
+  scene.add(discs.group);
 }
 // The button appears under the thumb that was holding the pedal, so only a fresh press counts.
 let pressed = false;
@@ -1385,14 +1441,14 @@ if (import.meta.env.DEV) {
     },
   });
 }
-// A link from a friend goes straight to the lobby.
-const invited = new URLSearchParams(location.search).has('game');
+// A link from a friend goes straight to their party.
+const invited = new URLSearchParams(location.search).get('game');
 home();
-if (!invited) {
+if (invited === null) {
   covered = performance.now() + 4000;
   document.body.classList.add('loading');
 }
 requestAnimationFrame(frame);
-if (invited) meet();
+if (invited !== null) meet(invited || undefined);
 sound.preload();
 settings = new Settings(autoFor(), input, sound);

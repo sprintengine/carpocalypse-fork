@@ -1,5 +1,6 @@
 import type { Arena } from './arena';
 import { Contest } from './contest';
+import { ARMOUR } from './damage';
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
 import { dot, len, mul, sub, v3, type V3 } from './vec';
@@ -34,8 +35,8 @@ export const RULES = {
   score: 6,
   bomb: 50,
 };
-/** What a ram costs: this much for every metre a second above `least`, and something at once. `nose` is the part that whoever hits with the nose takes. `press` is what it costs in a second when two foes stand and push, so that no heap lasts. */
-const RAM = { least: 4, each: 2.4, once: 4, nose: 0.42, again: 0.7, press: 9 };
+/** What a ram costs: this much for every metre a second above `least`, and something at once. `press` is what it costs in a second when two foes stand and push, so that no heap lasts. */
+const RAM = { least: 4, each: 2.4, once: 4, again: 0.7, press: 9 };
 
 export interface Flag {
   team: Team;
@@ -208,7 +209,8 @@ export class Flags extends Contest {
   }
 
   private rams(dt: number): void {
-    const { racers, time } = this.race;
+    const { race } = this;
+    const { racers, time } = race;
     for (const a of racers) {
       for (const b of racers) {
         if (b.id <= a.id || teamOf(a.id) === teamOf(b.id) || this.out(a) || this.out(b)) continue;
@@ -229,8 +231,8 @@ export class Flags extends Contest {
         if (hit < RAM.least) continue;
         this.hitAt[pair] = time;
         const n = (hit - RAM.least) * RAM.each + RAM.once;
-        this.hurt(b, n * (dot(w.fwd, dir) < -0.75 ? RAM.nose : 1), a);
-        this.hurt(a, n * (dot(v.fwd, dir) > 0.75 ? RAM.nose : 1), b);
+        this.hurt(b, n * (race.damage.armour(b, a) ?? ARMOUR.rest), a);
+        this.hurt(a, n * (race.damage.armour(a, b) ?? ARMOUR.rest), b);
       }
     }
   }

@@ -16,8 +16,8 @@
         <h1><img src="/src/assets/logo.webp" width="1400" height="290" alt="Carpocalypse" fetchpriority="high" /></h1>
         <p class="note" role="status"></p>
         <nav>
-          <button id="play" class="go">Play solo</button>
-          <button id="meet">Join lobby</button>
+          <button id="play" class="go">Play local</button>
+          <button id="meet">Play online</button>
         </nav>
       </div>
       <div id="garage">
@@ -35,16 +35,26 @@
         <button id="race" class="go">Race</button>
       </div>
       <div id="room">
-        <button id="code" aria-label="Share this game"></button>
+        <button id="code" aria-label="Share the code of your party"></button>
         <p class="note" role="status"></p>
         <ol id="others"></ol>
         <div id="names"></div>
+        <div id="side">
+          <button id="with">Enter a code</button>
+          <h2>Open matches</h2>
+          <div id="open"></div>
+          <p id="online"></p>
+        </div>
         <p id="swap">Change vehicle</p>
-        <button id="start" class="go">Start</button>
+        <nav>
+          <button id="aside"></button>
+          <button id="start" class="go">Start</button>
+        </nav>
       </div>
       <div id="where">
         <div id="modes"></div>
         <div id="maps"></div>
+        <div id="bots" role="group" aria-label="Bots"><span>Bots</span></div>
       </div>
       <div id="time" role="timer"></div>
     </section>
@@ -122,6 +132,7 @@
         <label for="name">Your name</label>
         <input id="name" placeholder="Optional" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" spellcheck="false" />
         <p>Up and down change the letter. Right adds one.</p>
+        <p id="wrong" role="alert"></p>
         <button class="go">Done</button>
       </form>
     </section>
