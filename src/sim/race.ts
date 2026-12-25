@@ -359,6 +359,19 @@ export class Race {
     r.wait = left < 0 ? 0 : Math.max(waitOf(kind), left);
     r.ragdoll?.remove();
     r.ragdoll = null;
+    const { route, p } = this.spotFor(r);
+    const at = this.freeLane(r, route, p);
+    this.style.moved(r);
+    r.vehicle.place(at, Math.atan2(p.tx, p.tz), 0);
+    r.trouble = 0;
+    r.burn = 0;
+    r.offTrack = 0;
+    r.far = -Infinity;
+    this.events.push({ type: 'reset', id: r.id });
+  }
+
+  /** The place on the road where somebody goes on after a reset, and the road that it is on. */
+  private spotFor(r: Racer): { route: Route; p: Sample } {
     const { track } = this;
     let route = r.route;
     let s = r.s - 6;
@@ -392,7 +405,11 @@ export class Race {
       // The run-up to a leap has to stay long enough.
       if (q.solid && (track.net || track.sampleAt(route, q.s + RUN_UP).solid)) p = q;
     }
-    // Look for a lane with nobody in it. A narrow road has fewer of them.
+    return { route, p };
+  }
+
+  /** Looks for a lane with nobody in it. A narrow road has fewer of them. */
+  private freeLane(r: Racer, route: Route, p: Sample): V3 {
     let at = this.roadPoint(p, 0, 1.2);
     for (const lane of [0, 4, -4, 6.5, -6.5, 2, -2]) {
       if (Math.abs(lane) > p.half - 1.4) continue;
@@ -401,13 +418,7 @@ export class Race {
       at = this.roadPoint(p, lane, 1.2);
       if (this.racers.every((o) => o === r || len(add(o.vehicle.pos, mul(at, -1))) > 4.2)) break;
     }
-    this.style.moved(r);
-    r.vehicle.place(at, Math.atan2(p.tx, p.tz), 0);
-    r.trouble = 0;
-    r.burn = 0;
-    r.offTrack = 0;
-    r.far = -Infinity;
-    this.events.push({ type: 'reset', id: r.id });
+    return at;
   }
 
   /** Brings a remote vehicle to where its own computer says it is. `age` is how old that news is, in seconds. */
@@ -514,87 +525,91 @@ export class Race {
     }
   }
 
-  step(): void {
-    const { track } = this;
-    this.time += DT;
-    const go = this.time >= 0;
-    if (!this.contest) this.bots.help();
-    for (const r of this.racers) {
-      const v = r.vehicle;
-      if (r.remote) this.catchUp(r);
-      else if (r.bot || r.finishedAt !== null) (this.pilot ?? this.bots).drive(r);
-      if (!go || this.contest?.held(r)) {
-        r.controls.throttle = 0;
-        r.controls.brake = 0;
-        r.controls.steer = 0;
-      }
-      if (r.remote) r.wait = 0;
-      if (r.wait) {
-        r.wait = Math.max(0, r.wait - DT);
-        Object.assign(r.controls, { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false });
-        // Ice and steep roads would carry them off again, so only the springs may move.
-        v.body.setLinvel(v3(0, Math.min(0, v.body.linvel().y), 0), true);
-        r.farAt = this.time;
-      }
-      if (r.finishedAt !== null && !r.remote) r.controls.throttle *= 0.55;
-      if (!this.contest && !track.round && r.finishedAt !== null && !r.remote && r.s > track.length - 14 - r.place * 7) {
-        // The road ends behind the finish, so they stop there, one behind the other.
-        Object.assign(r.controls, { throttle: 0, brake: v.speed > 1.5 ? 1 : 0, handbrake: true });
-      }
-      this.light(r);
-      v.step(DT, go ? r.controls : { ...r.controls, handbrake: false });
-      r.ragdoll?.step(DT);
+  /** Keeps somebody still who may not drive now: before the start, while they are out, and after a reset. */
+  private hold(r: Racer, go: boolean): void {
+    const v = r.vehicle;
+    if (!go || this.contest?.held(r)) {
+      r.controls.throttle = 0;
+      r.controls.brake = 0;
+      r.controls.steer = 0;
     }
-    this.world.step();
-    for (const r of this.racers) r.vehicle.after(DT);
-    this.style.blast();
-    for (const r of this.racers) {
-      const v = r.vehicle;
-      const pos = v.pos;
-      if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact, landing: v.cleanLanding });
-      if (!this.contest && !r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (this.damage.felt(r) > (v.cleanLanding ? 22 : 15) || (v.up.y < 0 && (v.grounded || v.impact > 1)))) this.throwRider(r);
-      this.damage.step(r);
-      r.best = Math.max(r.best * 0.96, len(v.body.linvel()));
-      // Whoever has touched lava stays in it until they are put back, also when they slide out on the other side.
-      if (v.inLava && !r.burn) this.fell(r, 'lava', { type: 'lava', id: r.id, at: v3(pos.x, this.lavaAt(pos.x, pos.z), pos.z), force: r.best });
-      // On an arena, whoever has the last word on that says when it is over.
-      r.burn = v.inLava || (r.burn && !r.remote && (!this.contest || this.contest.out(r))) ? r.burn + DT : 0;
-      if (v.inWater && !r.wet) this.events.push({ type: 'splash', id: r.id, at: v3(pos.x, WATER_Y, pos.z), force: r.best });
-      r.wet = v.inWater;
-      const strip = v.crewed && v.grounded ? this.boosts.find((b) => onBoost(b, pos.x, pos.y, pos.z, v.fwd.x, v.fwd.z)) : undefined;
-      if (strip) {
-        if (v.nitro < BOOST.seconds / 2) this.events.push({ type: 'boost', id: r.id });
-        v.nitro = BOOST.seconds;
-        // A bike is light and fast already, so it gets less. Otherwise it flies past the landings.
-        v.nitroTop = 1 + (strip.top - 1) * (v.kind === 'bike' ? BOOST.bike : 1);
-      }
+    if (r.remote) r.wait = 0;
+    if (r.wait) {
+      r.wait = Math.max(0, r.wait - DT);
+      Object.assign(r.controls, { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false });
+      // Ice and steep roads would carry them off again, so only the springs may move.
+      v.body.setLinvel(v3(0, Math.min(0, v.body.linvel().y), 0), true);
+      r.farAt = this.time;
+    }
+  }
 
-      if (!this.contest) this.follows(r, go);
-      for (const i of this.fencesAt(pos.x, pos.z)) {
-        const f = this.props[i];
-        if (Math.abs(f.x - pos.x) > 3 || Math.abs(f.z - pos.z) > 3 || this.broken.has(i)) continue;
-        // On a bridge, the posts of the road below are out of reach.
-        if (track.decks.length && Math.abs(f.y - pos.y) > 3) continue;
-        const reach = v.spec.half.x + 0.5;
-        const dx = f.x - pos.x;
-        const dz = f.z - pos.z;
-        const along = dx * v.fwd.x + dz * v.fwd.z;
-        const side = dx * -v.fwd.z + dz * v.fwd.x;
-        if (Math.abs(along) < v.spec.half.z + 0.6 && Math.abs(side) < reach) {
-          this.broken.add(i);
-          this.events.push({ type: 'fence', prop: i, vel: v.body.linvel() });
-          const lv = v.body.linvel();
-          const keep = lerp(0.97, 0.992, Math.min(1, v.spec.mass / 2500));
-          v.body.setLinvel(v3(lv.x * keep, lv.y, lv.z * keep), true);
-        }
+  /** Whoever has finished rolls on slowly, and stops where the road ends. */
+  private park(r: Racer): void {
+    const { track } = this;
+    const v = r.vehicle;
+    if (r.finishedAt !== null && !r.remote) r.controls.throttle *= 0.55;
+    if (!this.contest && !track.round && r.finishedAt !== null && !r.remote && r.s > track.length - 14 - r.place * 7) {
+      // The road ends behind the finish, so they stop there, one behind the other.
+      Object.assign(r.controls, { throttle: 0, brake: v.speed > 1.5 ? 1 : 0, handbrake: true });
+    }
+  }
+
+  /** Tells everybody about a hard knock, which may throw a rider off their bike. */
+  private knock(r: Racer, pos: V3): void {
+    const v = r.vehicle;
+    if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact, landing: v.cleanLanding });
+    if (!this.contest && !r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (this.damage.felt(r) > (v.cleanLanding ? 22 : 15) || (v.up.y < 0 && (v.grounded || v.impact > 1)))) this.throwRider(r);
+  }
+
+  /** Finds out who is in lava or in water. */
+  private soak(r: Racer, pos: V3): void {
+    const v = r.vehicle;
+    // Whoever has touched lava stays in it until they are put back, also when they slide out on the other side.
+    if (v.inLava && !r.burn) this.fell(r, 'lava', { type: 'lava', id: r.id, at: v3(pos.x, this.lavaAt(pos.x, pos.z), pos.z), force: r.best });
+    // On an arena, whoever has the last word on that says when it is over.
+    r.burn = v.inLava || (r.burn && !r.remote && (!this.contest || this.contest.out(r))) ? r.burn + DT : 0;
+    if (v.inWater && !r.wet) this.events.push({ type: 'splash', id: r.id, at: v3(pos.x, WATER_Y, pos.z), force: r.best });
+    r.wet = v.inWater;
+  }
+
+  /** Whoever drives over a boost strip gets faster for a moment. */
+  private speedUp(r: Racer, pos: V3): void {
+    const v = r.vehicle;
+    const strip = v.crewed && v.grounded ? this.boosts.find((b) => onBoost(b, pos.x, pos.y, pos.z, v.fwd.x, v.fwd.z)) : undefined;
+    if (strip) {
+      if (v.nitro < BOOST.seconds / 2) this.events.push({ type: 'boost', id: r.id });
+      v.nitro = BOOST.seconds;
+      // A bike is light and fast already, so it gets less. Otherwise it flies past the landings.
+      v.nitroTop = 1 + (strip.top - 1) * (v.kind === 'bike' ? BOOST.bike : 1);
+    }
+  }
+
+  /** Breaks the fences that somebody drives through. `pos` is where they were before a reset in this step. */
+  private smash(r: Racer, pos: V3): void {
+    const { track } = this;
+    const v = r.vehicle;
+    for (const i of this.fencesAt(pos.x, pos.z)) {
+      const f = this.props[i];
+      if (Math.abs(f.x - pos.x) > 3 || Math.abs(f.z - pos.z) > 3 || this.broken.has(i)) continue;
+      // On a bridge, the posts of the road below are out of reach.
+      if (track.decks.length && Math.abs(f.y - pos.y) > 3) continue;
+      const reach = v.spec.half.x + 0.5;
+      const dx = f.x - pos.x;
+      const dz = f.z - pos.z;
+      const along = dx * v.fwd.x + dz * v.fwd.z;
+      const side = dx * -v.fwd.z + dz * v.fwd.x;
+      if (Math.abs(along) < v.spec.half.z + 0.6 && Math.abs(side) < reach) {
+        this.broken.add(i);
+        this.events.push({ type: 'fence', prop: i, vel: v.body.linvel() });
+        const lv = v.body.linvel();
+        const keep = lerp(0.97, 0.992, Math.min(1, v.spec.mass / 2500));
+        v.body.setLinvel(v3(lv.x * keep, lv.y, lv.z * keep), true);
       }
     }
-    this.feuds.step(DT);
-    this.style.step(DT);
-    this.bombs.step(DT);
-    this.moves.step(DT);
-    this.calamity?.step(DT);
-    this.contest?.step(DT);
+  }
+
+  /** Puts everybody in order. Somebody else may decide the places, and then only the list has to follow. */
+  private rank(): void {
     if (!this.judge || this.contest) {
       this.order.sort((a, b) => a.place - b.place);
       return;
@@ -605,6 +620,41 @@ export class Race {
         : b.progress - a.progress,
     );
     this.order.forEach((r, i) => (r.place = i + 1));
+  }
+
+  step(): void {
+    this.time += DT;
+    const go = this.time >= 0;
+    if (!this.contest) this.bots.help();
+    for (const r of this.racers) {
+      if (r.remote) this.catchUp(r);
+      else if (r.bot || r.finishedAt !== null) (this.pilot ?? this.bots).drive(r);
+      this.hold(r, go);
+      this.park(r);
+      this.light(r);
+      r.vehicle.step(DT, go ? r.controls : { ...r.controls, handbrake: false });
+      r.ragdoll?.step(DT);
+    }
+    this.world.step();
+    for (const r of this.racers) r.vehicle.after(DT);
+    this.style.blast();
+    for (const r of this.racers) {
+      const { pos } = r.vehicle;
+      this.knock(r, pos);
+      this.damage.step(r);
+      r.best = Math.max(r.best * 0.96, len(r.vehicle.body.linvel()));
+      this.soak(r, pos);
+      this.speedUp(r, pos);
+      if (!this.contest) this.follows(r, go);
+      this.smash(r, pos);
+    }
+    this.feuds.step(DT);
+    this.style.step(DT);
+    this.bombs.step(DT);
+    this.moves.step(DT);
+    this.calamity?.step(DT);
+    this.contest?.step(DT);
+    this.rank();
   }
 
   /** How often the bots have used each crossing of an arena. */
