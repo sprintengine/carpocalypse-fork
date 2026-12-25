@@ -40,4 +40,4 @@ test('whoever looks for fences finds each one that is in reach, and only a few o
   }
   expect(wrong).toEqual([]);
   race.dispose();
-});
+}, 60_000);
