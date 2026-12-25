@@ -20,6 +20,7 @@ import { detail, lacquer } from './render/kit';
 import { autoFor, chosen, Judge, keepPixels, keptPixels, LEVELS, levelFor, LOOKS, ratioFor, SOFTEST, suggest } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
+import { JETS } from './render/vehicles/bike';
 import { Probes } from './render/probes';
 import { HAZE, SUN_DIR } from './render/rock';
 import { buildStage, type Stage } from './render/stage';
@@ -27,6 +28,7 @@ import { quality } from './render/surface';
 import { Podium } from './podium';
 import { Nameplate } from './nameplate';
 import { Settings } from './settings';
+import { FLIP, moveOf, type Move } from './sim/moves';
 import { gearOf, type Gear } from './sim/gear';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, mapAfter, MAPS, type MapId } from './sim/maps';
@@ -541,6 +543,8 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   camPos.copy(focus).add(new THREE.Vector3(0, 9, 0));
   stage.arrive(focus);
   look.copy(focus);
+  for (const e of document.querySelectorAll(':is(#move, .trick) path')) e.setAttribute('d', SIGN[moveOf(race.racers[mine])]);
+  prey = null;
   say('');
   mode('race');
 }
@@ -739,6 +743,15 @@ function handle(e: RaceEvent): void {
     if (me) $('#bomb').classList.add('known');
   } else if (e.type === 'blast') {
     bang(e.at, heard(e));
+  } else if (e.type === 'move') {
+    moved(e, me);
+  } else if (e.type === 'struck') {
+    sound.struck(e.move, heard(e));
+    if (e.move === 'flip') {
+      fx.burst(e.at, 14, 6, 5, { kind: 'glow', colour: '#ffcf5a', size: 0.17, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
+      fx.burst(e.at, 12, 5, 3, { colour: '#c9a27c', size: 1.5, life: 1, alpha: 0.55, grow: 2 });
+    } else if (e.move === 'fire') fx.burst(e.at, 14, 3, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.6, life: 0.45, alpha: 1, grow: -0.6 });
+    if (me || (!director && e.by === mine)) shake = Math.max(shake, e.move === 'fire' ? 0.25 : me ? 0.7 : 0.4);
   } else if (e.type === 'broke') {
     // The lava makes a noise of its own.
     if (!race!.racers[e.id].burn) bang(e.at, heard(e));
@@ -764,11 +777,97 @@ function handle(e: RaceEvent): void {
   }
 }
 
-const PRAISE: Record<Way, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', move: 'Got them', exit: 'Clean exit', landing: 'Clean landing' };
+/** Somebody uses their special move. */
+function moved(e: Extract<RaceEvent, { type: 'move' }>, me: boolean): void {
+  const { fx } = stage;
+  const v = race!.racers[e.id].vehicle;
+  sound.move(e.move, heard(e));
+  if (e.move === 'missile') {
+    // Smoke comes out of the back of the tube.
+    const tail = add(e.at, rotate(v.rot, v3(0, 1.7, -1.1)));
+    const out = v3(-v.fwd.x * 7, 0.8, -v.fwd.z * 7);
+    for (let i = 0; i < (phone ? 5 : 12); i++) fx.emit(tail, out, { colour: '#cfc8c0', size: 0.9, life: 0.9, alpha: 0.6, grow: 2.4, spread: 1.6 });
+    fx.burst(add(e.at, rotate(v.rot, v3(0, 1.6, 0.9))), 8, 3, 2, { kind: 'glow', colour: '#ffb23a', size: 0.7, life: 0.22, alpha: 1, grow: -0.5 });
+  } else if (e.move === 'flip') {
+    const nose = add(e.at, rotate(v.rot, v3(0, -0.7, v.spec.half.z + FLIP.far / 3)));
+    fx.burst(nose, phone ? 8 : 18, 6, 4, { colour: '#c9a27c', size: 1.3, life: 0.8, alpha: 0.5, grow: 2.2 });
+  } else if (e.move === 'hop') {
+    fx.burst(add(e.at, v3(0, -0.6, 0)), phone ? 8 : 16, 6, 1.2, { colour: '#d8cfc6', size: 1, life: 0.8, alpha: 0.5, grow: 2.4 });
+  }
+  if (!me) return;
+  shake = Math.max(shake, e.move === 'flip' ? 0.35 : 0.22);
+  // Once they have used it, they know the button.
+  $('#move').classList.add('known');
+}
+
+/** The smoke behind missiles that are near enough to be seen. */
+function smoke(dt: number): void {
+  const { fx } = stage;
+  for (const m of race!.moves.missiles) {
+    if (camera.position.distanceToSquared(m.pos as THREE.Vector3) > 140 ** 2) continue;
+    // It flies a metre or more in a frame, so the smoke is spread along the way.
+    const n = Math.ceil(dt * (phone ? 60 : 130));
+    for (let i = 0; i < n; i++) {
+      const back = dt * (i / n) + 0.7 / Math.hypot(m.vel.x, m.vel.z);
+      const at = v3(m.pos.x - m.vel.x * back, m.pos.y - m.vel.y * back, m.pos.z - m.vel.z * back);
+      fx.emit(at, v3(0, 0.5, 0), { colour: i % 3 ? '#d6cfc8' : '#8d857e', size: 0.55, life: 0.9, alpha: 0.5, grow: 2.2, spread: 0.5 });
+      if (i % 2) fx.emit(at, v3(m.vel.x * 0.5, 0, m.vel.z * 0.5), { kind: 'glow', colour: '#ff9a2e', size: 0.5, life: 0.14, alpha: 1, grow: -0.6, spread: 0.4 });
+    }
+  }
+}
+
+/** What the special move of each vehicle looks like on its button. */
+const SIGN: Record<Move, string> = {
+  missile: 'M36 12c-7 0-12 3-16 9l-6 1-3 4 6 1 4 4 1 6 4-3 1-6c6-4 9-9 9-16zM16 32l-4 4',
+  hop: 'M24 10l10 12h-6v7h-8v-7h-6zM19 33v4M24 33v5M29 33v4',
+  fire: 'M25 9c2 6 9 10 9 18a10 10 0 0 1-20 0c0-4 2-7 4-9 1 3 2 4 4 4 1-4 0-8 3-13z',
+  flip: 'M12 36h24v-4H12zM18 28V19h-6l12-10 12 10h-6v9z',
+};
+const HIT: Record<Move, string> = { missile: 'Direct hit', flip: 'Up you go', fire: 'Hot wheels', hop: '' };
+/** Whom a missile of this player would go after. It looks for them only a few times a second. */
+let prey: number | null = null;
+let preyIn = 0;
+let warnIn = 0;
+/** The button of the special move, the bracket around whoever a missile would hit, and the warning about one. Call it after the camera has moved. */
+function trick(dt: number): void {
+  const { moves, racers } = race!;
+  const me = racers[mine];
+  const ready = moves.ready(me);
+  document.body.style.setProperty('--charge', me.charge.toFixed(2));
+  document.body.classList.toggle('primed', ready);
+  if ((preyIn -= dt) <= 0) {
+    preyIn = 0.1;
+    prey = ready && moveOf(me) === 'missile' && !input.behind ? moves.target(me)?.id ?? null : null;
+  }
+  const aim = $('#aim');
+  let seen = prey !== null && ready;
+  if (seen) {
+    tmp.copy(actors!.list[prey!].model.root.position);
+    const far = tmp.distanceTo(camera.position);
+    camera.updateMatrixWorld();
+    tmp.y += 0.4;
+    tmp.project(camera);
+    seen = tmp.z < 1;
+    // As large as the vehicle looks, within reason.
+    const size = clamp((innerHeight * 2.1) / far, 40, 170) / 60;
+    if (seen) aim.style.transform = `translate(${((tmp.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((0.5 - tmp.y * 0.5) * innerHeight).toFixed(1)}px) scale(${size.toFixed(2)})`;
+  }
+  aim.classList.toggle('on', seen);
+  const chaser = moves.missiles.filter((m) => m.at === mine).map((m) => camera.position.distanceTo(m.pos as THREE.Vector3)).sort((a, b) => a - b)[0];
+  document.body.classList.toggle('hunted', chaser !== undefined);
+  if (chaser === undefined) warnIn = 0;
+  else if ((warnIn -= dt) <= 0) {
+    // The nearer it is, the faster it beeps.
+    warnIn = clamp(chaser / 130, 0.09, 0.4);
+    sound.beep(0.4);
+  }
+}
+
+const PRAISE: Record<Exclude<Way, 'move'>, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', exit: 'Clean exit', landing: 'Clean landing' };
 /** Says what the boost was for. */
 function wow(way: Way): void {
   const e = $('#wow');
-  e.textContent = PRAISE[way];
+  e.textContent = way === 'move' ? HIT[moveOf(race!.racers[mine])] : PRAISE[way];
   e.getAnimations().forEach((a) => a.cancel());
   e.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.12, offset: 0.12 }, { opacity: 1, scale: 1, offset: 0.7 }, { opacity: 0, scale: 1 }], { duration: 1000, easing: 'ease-out' });
 }
@@ -777,6 +876,7 @@ function wow(way: Way): void {
 function trail(dt: number): void {
   if (!race) return;
   const { fx, shade, track } = stage;
+  smoke(dt);
   for (const r of race.racers) {
     const v = r.vehicle;
     const pos = v.pos;
@@ -792,6 +892,24 @@ function trail(dt: number): void {
         fx.emit(tail, out, { kind: 'glow', colour: i % 2 ? '#2a7dff' : '#59d4ff', size: 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
         fx.emit(tail, out, { kind: 'glow', colour: '#f2fdff', size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
       }
+    }
+    if (v.jet && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
+      // Two flames point down from the jets.
+      const lv = v.body.linvel();
+      const down = v3(lv.x * PACE, lv.y * PACE - 9, lv.z * PACE);
+      for (let i = Math.ceil(dt * 220); i > 0; i--) {
+        const from = add(pos, rotate(v.rot, v3(i % 2 ? JETS.x : -JETS.x, JETS.y - Math.random() * 0.3, JETS.z)));
+        fx.emit(from, down, { kind: 'glow', colour: i % 4 < 2 ? '#ff7a1c' : '#ffc04a', size: 0.5, life: 0.2, alpha: 1, spread: 0.5, grow: -0.6 });
+        fx.emit(from, down, { kind: 'glow', colour: '#fff6d8', size: 0.26, life: 0.12, alpha: 1, spread: 0.2, grow: -0.5 });
+      }
+    }
+    if (v.scorched && Math.random() < dt * (phone ? 30 : 70) && camera.position.distanceToSquared(pos as THREE.Vector3) < 80 ** 2) {
+      // The tyres burn.
+      const { local } = v.wheels[Math.floor(Math.random() * 4)];
+      const at = add(pos, rotate(v.rot, v3(local.x, local.y, local.z)));
+      const lv = v.body.linvel();
+      fx.emit(at, v3(lv.x * 0.7, 1.8, lv.z * 0.7), { kind: 'glow', colour: Math.random() < 0.6 ? '#ff7a1c' : '#ffc04a', size: 0.6, life: 0.3, alpha: 1, spread: 0.6, grow: -0.6 });
+      if (Math.random() < 0.3) fx.emit(at, v3(lv.x * 0.3, 1.6, lv.z * 0.3), { colour: '#2b2726', size: 0.7, life: 0.9, alpha: 0.4, grow: 2 });
     }
     const life = race.flags?.lives[r.id];
     if (life && !life.out && life.health <= RULES.smoke && Math.random() < dt * (phone ? 8 : 16) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
@@ -1321,7 +1439,10 @@ function frame(now: number): void {
   }
   if (current !== 'menu') upcoming(now, dt);
   moveCamera(dt);
-  if (current === 'race' && actors) teams?.draw(camera);
+  if (current === 'race' && actors) {
+    teams?.draw(camera);
+    trick(dt);
+  }
   view?.();
   // Mist hangs where the waterfall lands.
   const { foot, fx } = stage;

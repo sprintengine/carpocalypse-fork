@@ -7,6 +7,23 @@ import { axles, barredTail, BODY, chain, DARK, hazard, holed, IRON, lamp, onSide
 /** Where the two back axles are. The physics has one, halfway between them. */
 export const TANDEM: [number, number] = [-0.86, -2.22];
 
+/** The hinge of the bumper that throws people into the air, in metres from the middle of the truck. */
+export const HINGE = { y: 0.1, z: 2.35 };
+/** That bumper: a heavy bar on two arms, which reaches past whatever else is bolted on in front. The hinge is at zero. */
+export function bumper(look: Livery, k = new Kit(true)): Kit {
+  for (const x of [-1, 1]) {
+    k.cyl(0.13, 0.16, [x * 1.62, 0, 0], '#6d655e', 'metal', [0, 0, Math.PI / 2], 12);
+    k.box([0.5, 0.12, 0.12], [x * 1.38, 0, -0.02], '#3a3431', 'iron', [0, 0, 0], 0);
+    k.tube([[x * 1.62, 0, 0], [x * 1.62, -0.4, 0.3], [x * 1.62, -0.5, 1.06]], 0.075, PIPE, 'iron', 0.12);
+    k.plate([0.14, 0.34, 0.24], [x * 1.62, -0.46, 1.04], BODY, 'iron');
+    spike(k, [x * 1.69, -0.46, 1.04], 0.24, [0, 0, x * -Math.PI / 2], 0.07);
+  }
+  k.plate([3.24, 0.24, 0.13], [0, -0.48, 1.06], IRON, 'iron');
+  hazard(k, mat([0, -0.48, 1.13]), 2.9, 0.19, markOf(look), 9);
+  k.tube([[-1.62, -0.34, 1.05], [1.62, -0.34, 1.05]], 0.045, '#8b8580', 'metal');
+  return k;
+}
+
 /** A long-nosed hauler on six wheels, with a plough in front and an open bed behind. */
 export function truck(look: Livery, k = new Kit(true), bare = false): Kit {
   const mark = markOf(look);

@@ -2,6 +2,9 @@ import { Kit, type XYZ } from '../kit';
 import { markOf, type Livery } from './livery';
 import { BODY, chain, coilover, DARK, hazard, holed, IRON, lamp, onSide, PIPE, spike } from './parts';
 
+/** Where the nozzles of its jets are. */
+export const JETS = { x: 0.33, y: 0.08, z: -0.62 };
+
 /** A tall scrambler with its engine and chain on show, and a warning on its tank. */
 export function bike(look: Livery, k = new Kit(true)): Kit {
   const mark = markOf(look);
@@ -32,6 +35,14 @@ export function bike(look: Livery, k = new Kit(true)): Kit {
     // Swing arm, footrests.
     k.plate([0.045, 0.1, 0.56], [x * 0.155, -0.25, -0.5], BODY, 'iron', [-0.12, 0, 0]);
     k.box([0.18, 0.035, 0.09], [x * 0.24, -0.1, -0.1], '#3a3634', 'iron', [0, 0, 0], 0);
+  }
+  // A jet on each side of the back wheel, which lifts the bike when it jumps.
+  for (const x of [-1, 1]) {
+    k.box([0.2, 0.05, 0.09], [x * 0.2, 0.42, JETS.z], PIPE, 'iron', [0, 0, 0], 0);
+    k.cyl(0.075, 0.34, [x * JETS.x, 0.38, JETS.z], '#8b8580', 'metal', [0, 0, 0], 12);
+    k.ball(0.075, [x * JETS.x, 0.55, JETS.z], markOf(look), 'paint');
+    k.cyl(0.085, 0.13, [x * JETS.x, 0.15, JETS.z], '#3a3634', 'iron', [0, 0, 0], 12, 0.05);
+    k.cyl(0.066, 0.02, [x * JETS.x, 0.088, JETS.z], '#ff6a1a', 'glow', [0, 0, 0], 12);
   }
   coilover(k, [0.1, -0.16, -0.5], [0.09, 0.42, -0.34]);
   coilover(k, [-0.1, -0.16, -0.5], [-0.09, 0.42, -0.34]);
