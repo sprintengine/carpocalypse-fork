@@ -38,10 +38,14 @@ export class Nav {
   /** Ramps, vents and steep slopes, which bots leave to people. */
   private readonly rough: Uint8Array;
   /** Squares that can be reached from a base: 1 where somebody can stand, and 2 where a flag can lie as well, clear of a shore that slopes into the lava. */
-  private readonly good: Uint8Array;
+  private readonly sound: Uint8Array;
+
+  /** Half of the size of the land, along X and Z. */
+  readonly reach: [x: number, z: number];
 
   constructor(track: Track, private readonly arena: Arena) {
     const { halfX, halfZ } = track.world;
+    this.reach = [halfX, halfZ];
     this.w = Math.ceil((halfX * 2) / CELL);
     this.h = Math.ceil((halfZ * 2) / CELL);
     const n = this.w * this.h;
@@ -101,12 +105,12 @@ export class Nav {
       this.rough[c] = bumpy > 2 ? 1 : 0;
       this.cost[c] = 1 + bumpy + (room < 2.6 ? 9 : room < 4 ? 3 : room < 6 ? 1.2 : room < 10 ? 0.4 : 0) + (kind === 'gap' ? 3 : 0);
     }
-    this.good = new Uint8Array(n);
+    this.sound = new Uint8Array(n);
     const from = this.field(arena.bases[0].x, arena.bases[0].z);
     for (let c = 0; c < n; c++) {
       const kind = KINDS[this.kinds[c]];
       if (from[c] === Infinity || this.room[c] <= 3 || ['gap', 'ramp', 'flood'].includes(kind)) continue;
-      this.good[c] = kind === 'open' && (this.room[c] < 7 || this.rough[c]) ? 1 : 2;
+      this.sound[c] = kind === 'open' && (this.room[c] < 7 || this.rough[c]) ? 1 : 2;
     }
   }
 
@@ -151,14 +155,14 @@ export class Nav {
   nearest(x: number, z: number, flag = false): [number, number] {
     const at = this.cell(x, z);
     const want = flag ? 2 : 1;
-    if (this.good[at] >= want) return [x, z];
+    if (this.sound[at] >= want) return [x, z];
     let [best, least] = [at, Infinity];
     const [i, j] = [at % this.w, Math.floor(at / this.w)];
     for (let r = 1; r < Math.max(this.w, this.h) && r * CELL < least + CELL; r++) {
       for (let b = -r; b <= r; b++) {
         for (let a = -r; a <= r; a += Math.abs(b) === r ? 1 : 2 * r) {
           const [u, v] = [i + a, j + b];
-          if (u < 0 || v < 0 || u >= this.w || v >= this.h || this.good[v * this.w + u] < want) continue;
+          if (u < 0 || v < 0 || u >= this.w || v >= this.h || this.sound[v * this.w + u] < want) continue;
           const [p, q] = this.middle(v * this.w + u);
           const far = Math.hypot(p - x, q - z);
           if (far < least) [best, least] = [v * this.w + u, far];
@@ -260,6 +264,11 @@ export class Nav {
       out.push(this.middle(c));
     }
     return out;
+  }
+
+  /** Whether somebody can stand here and drive to the rest of the arena. */
+  good(x: number, z: number): boolean {
+    return this.sound[this.cell(x, z)] > 0;
   }
 
   roughAt(x: number, z: number): boolean {

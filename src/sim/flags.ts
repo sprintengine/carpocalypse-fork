@@ -1,6 +1,6 @@
-import { ventAt, VENT, type Arena } from './arena';
+import type { Arena } from './arena';
+import { Contest } from './contest';
 import { clamp } from './noise';
-import { navOf, type Nav } from './nav';
 import type { Race, Racer } from './race';
 import { dot, len, mul, sub, v3, type V3 } from './vec';
 import { PACE } from './vehicle';
@@ -36,9 +36,6 @@ export const RULES = {
 };
 /** What a ram costs: this much for every metre a second above `least`, and something at once. `nose` is the part that whoever hits with the nose takes. `press` is what it costs in a second when two foes stand and push, so that no heap lasts. */
 const RAM = { least: 4, each: 2.4, once: 4, nose: 0.42, again: 0.7, press: 9 };
-/** Seconds that somebody has to lie on the roof, or to be stuck, before they are put upright. */
-const LIES = 1.5 * PACE;
-const STUCK = 3 * PACE;
 
 export interface Flag {
   team: Team;
@@ -84,30 +81,23 @@ export function startOf(arena: Arena, team: Team, i: number): { x: number; z: nu
  * The rules of capture the flag. Whoever has `race.judge` decides about flags, health and points, and every other computer
  * hears about it with `hear`. What moves a vehicle, such as a vent, happens on the computer that drives it.
  */
-export class Flags {
+export class Flags extends Contest {
   readonly flags: [Flag, Flag];
   readonly score: [number, number] = [0, 0];
   readonly lives: Life[];
   won: Result | null = null;
-  readonly nav: Nav;
-  readonly arena: Arena;
   /** The server has said something before. */
   private heard = false;
   /** What everybody has been told, to find out what is new. */
   private told: { flags: { by: number | null; home: boolean }[]; score: number[]; lives: { out: boolean; scored: number; sent: number }[] };
   private readonly hitAt: Float32Array;
-  private readonly blown: Float32Array;
-  private readonly trouble: { lies: number; stuck: number }[];
 
-  constructor(private readonly race: Race) {
-    const { track, racers } = race;
-    this.arena = track.map.arena!;
-    this.nav = navOf(track);
+  constructor(race: Race) {
+    super(race);
+    const { racers } = race;
     this.flags = [this.fresh(0), this.fresh(1)];
     this.lives = racers.map(() => ({ health: RULES.health, out: 0, safe: RULES.safe, scored: 0, sent: 0, broke: 0 }));
-    this.trouble = racers.map(() => ({ lies: 0, stuck: 0 }));
     this.hitAt = new Float32Array(racers.length ** 2).fill(-9);
-    this.blown = new Float32Array(racers.length).fill(-1);
     this.told = this.now();
   }
 
@@ -128,8 +118,20 @@ export class Flags {
     return this.flags.find((f) => f.by === r.id) ?? null;
   }
 
+  get over(): boolean {
+    return this.won !== null;
+  }
+
   out(r: Racer): boolean {
     return this.lives[r.id].out > 0;
+  }
+
+  friends(a: Racer, b: Racer): boolean {
+    return teamOf(a.id) === teamOf(b.id);
+  }
+
+  laden(r: Racer): boolean {
+    return !!this.carried(r);
   }
 
   /** How long the match still takes. After the usual time it is what is left of the time in which the next flag wins. */
@@ -243,7 +245,6 @@ export class Flags {
     this.break(r);
   }
 
-  /** A bomb went off. `near` runs from 0 at the edge of the blast to 1 in its middle, and it is 1 for whoever drove over it. */
   bombed(r: Racer, near: number, owner: Racer): void {
     if (this.race.judge && teamOf(r.id) !== teamOf(owner.id)) this.hurt(r, RULES.bomb * near, owner);
   }
@@ -270,37 +271,6 @@ export class Flags {
     const own = spots[Math.floor(r.id / 2) % spots.length];
     const { x, z, yaw } = free(own) ? own : spots.find(free) ?? own;
     race.put(r, v3(x, race.track.heightAt(x, z) + 1.1, z), yaw);
-  }
-
-  /** Vents, and help for whoever lies on the roof or cannot get away. */
-  private move(r: Racer, dt: number): void {
-    const { race } = this;
-    const v = r.vehicle;
-    const { x, y, z } = v.pos;
-    for (const q of this.arena.vents) {
-      const blow = Math.floor((race.time - q.at) / VENT.every);
-      if (ventAt(q, race.time) !== 2 || this.blown[r.id] === blow || Math.hypot(q.x - x, q.z - z) > q.radius || y > race.track.heightAt(q.x, q.z) + 3) continue;
-      this.blown[r.id] = blow;
-      const now = v.body.linvel();
-      v.body.setLinvel(v3(now.x, q.up, now.z), true);
-      race.events.push({ type: 'vent', id: r.id, at: v.pos });
-    }
-    const t = this.trouble[r.id];
-    const pace = len(v.body.linvel());
-    t.lies = v.up.y < 0.3 && pace < 4 ? t.lies + dt : 0;
-    const { throttle, brake } = r.controls;
-    // Bots know for themselves when they are stuck.
-    t.stuck = !r.bot && pace < 1 && (throttle > 0.3 || brake > 0.3) ? t.stuck + dt : 0;
-    if (t.lies > LIES || t.stuck > STUCK) this.upright(r);
-  }
-
-  /** Puts somebody on their wheels where they are, or on the nearest free ground. A bot that got stuck goes further from the lava and the walls, and looks at where it wants to go. */
-  upright(r: Racer, to?: { x: number; z: number }): void {
-    if (this.out(r) || this.won !== null || r.vehicle.inLava || len(r.vehicle.body.linvel()) > 6) return;
-    const { pos, fwd } = r.vehicle;
-    const [x, z] = this.nav.nearest(pos.x, pos.z, !!to);
-    Object.assign(this.trouble[r.id], { lies: 0, stuck: 0 });
-    this.race.put(r, v3(x, this.race.track.floorAt(x, pos.y + 1, z) + 1.1, z), to ? Math.atan2(to.x - x, to.z - z) : Math.atan2(fwd.x, fwd.z));
   }
 
   /** The match is over. The winners come first, and in each team whoever did the most. */

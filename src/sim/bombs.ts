@@ -101,7 +101,7 @@ export class Bombs {
       const way = sub(v.pos, b.pos);
       const near = 1 - len(way) / BOMB.reach;
       if (near <= 0) continue;
-      this.race.flags?.bombed(r, r === by ? 1 : near, this.race.racers[b.owner]);
+      this.race.contest?.bombed(r, r === by ? 1 : near, this.race.racers[b.owner]);
       if (r.remote || r.burn || r.wait) continue;
       const flat = Math.hypot(way.x, way.z) || 1;
       // A bike flies further than a truck.

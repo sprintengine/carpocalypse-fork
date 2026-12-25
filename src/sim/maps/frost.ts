@@ -115,6 +115,7 @@ yard.close(rim);
 const VENTS: Vent[] = twice([[-98, -52, 0], [-150, 58, 4.5]].map(([x, z, at]) => ({ x, z, radius: 4.2, up: 13, at })));
 
 const arena: Arena = {
+  plays: ['flags', 'infected'],
   look: 'ice',
   bases: [{ x: -BASE, z: 0, yaw: PI / 2, radius: 28 }, { x: BASE, z: 0, yaw: -PI / 2, radius: 28 }],
   kind,
