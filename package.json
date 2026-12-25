@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && vite build --ssr server/main.ts --outDir dist-server",
     "start": "node dist-server/main.js",
+    "host": "npm run build && node dist-server/main.js --lan",
     "yard": "vite build --mode yard --outDir dist-yard",
     "preview": "vite preview",
     "test": "vitest run"
