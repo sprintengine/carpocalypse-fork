@@ -33,9 +33,10 @@ export const PRO = {
   /** How much of the gas is lost with a foot on the brake as well, so that the brakes always win. */
   both: 0.65,
   front: 0.56,
-  /** On three wheels: how much of the power is left, and how hard the car pulls to that side, compared with the other handling. */
+  /** On three wheels: how much of the power is left, how hard the car pulls to that side, and how well the stump grips. */
   lame: 0.72,
-  pull: 20,
+  pull: 8,
+  limp: 0.7,
   /** How heavy a wheel and what turns with it is, compared with the weight that it carries. */
   wheel: 0.14,
   /** How firmly the two wheels of an axle, and the two axles, are held to the same speed, in shares a second. */

@@ -465,7 +465,7 @@ export class Vehicle {
       w.spin += ((pro ? this.rims[i] : vf) / s.wheelR) * dt;
       if (pro) {
         const share = load / (perWheel * GRAVITY);
-        const most = s.grip * PRO.grip * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? LAME.grip : 1) * (w.front ? 1 : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
+        const most = s.grip * PRO.grip * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? 1 : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
         Object.assign(turning[i], { along: vf, across: vs, most });
         touching.push({ i, f, side, at: add(contact, mul(up, -dot(arm, up) * PRO.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7) * perWheel });
         this.sliding = Math.max(this.sliding, clamp((Math.hypot(vs, this.rims[i] - vf) - 2) / 7, 0, 1));

@@ -156,7 +156,7 @@ export const initPhysics = (): Promise<void> => (ready ??= RAPIER.init());
 const squareOf = (x: number, z: number): number => Math.floor(x / 8) * 10_000 + Math.floor(z / 8);
 
 /** How many metres before a leap somebody is put back, so that they are fast enough for it. */
-const RUN_UP = 48;
+const RUN_UP = 60;
 
 /** One whole race. It has no browser code, so the same class can run on a server. */
 export class Race {

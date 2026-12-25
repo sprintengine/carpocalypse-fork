@@ -132,3 +132,13 @@ describe('the tyres of Rally Pro', () => {
     }
   });
 });
+
+it.each(CARS)('a %s that has lost a wheel does not spin round while somebody steers against it', (kind) => {
+  for (const wheel of [0, 1, 2, 3]) {
+    const { v, go } = field(kind, 15);
+    v.lost = 1 << wheel;
+    expect(Math.abs(go(6, GAS, 0).most), `wheel ${wheel}`).toBeLessThan(45);
+    expect(Math.abs(v.askew * 57.3)).toBeLessThan(45);
+    expect(v.speed).toBeGreaterThan(12);
+  }
+});

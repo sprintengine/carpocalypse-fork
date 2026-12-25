@@ -120,7 +120,7 @@ test.each(CARS)('a %s on three wheels is slower and pulls to that side, and its 
     const from = v.pos;
     v.lost = lost;
     r.controls.throttle = 1;
-    run(race, 1.8);
+    run(race, 3);
     const d = rotate(yawQ(-yaw), v3(v.pos.x - from.x, 0, v.pos.z - from.z));
     expect(v.up.y).toBeGreaterThan(0.85);
     race.dispose();
@@ -131,7 +131,7 @@ test.each(CARS)('a %s on three wheels is slower and pulls to that side, and its 
     const lame = drive(1 << i);
     expect(lame.far, `wheel ${i}`).toBeLessThan(whole.far * 0.92);
     expect(lame.far, `wheel ${i}`).toBeGreaterThan(whole.far * 0.4);
-    expect((lame.left - whole.left) * (i % 2 ? -1 : 1), `wheel ${i}`).toBeGreaterThan(0.4);
+    expect((lame.left - whole.left) * (i % 2 ? -1 : 1), `wheel ${i}`).toBeGreaterThan(0.1);
   }
   const { race, r } = alone(kind);
   r.vehicle.lost = 1;
