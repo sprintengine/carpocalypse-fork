@@ -275,6 +275,21 @@ test.each(KINDS)('a %s climbs the tall stone, leaps off its far edge and drives 
   race.dispose();
 });
 
+test.each(KINDS.flatMap((kind) => [0, 1, 2].map((branch) => [kind, branch] as const)))('a %s that is put back just before the leap of branch %i can still make it', (kind, branch) => {
+  const race = new Race(track, [kind], 1, 3, 1);
+  while (race.time < 1) race.step();
+  const r = race.racers[0];
+  const road = track.branches[branch];
+  const lip = road.samples.find((q) => !q.solid)!;
+  Object.assign(r, { route: road, s: lip.s - 2, progress: lip.s - 2 - track.startS, bot: true, fuel: 0, branchPick: [0, 1, 2].map((i) => +(i === branch)) });
+  race.reset(r);
+  race.events = [];
+  for (let i = 0; i < 60 * 14; i++) race.step();
+  expect(r.s).toBeGreaterThan(lip.s + 80);
+  expect(race.events.some((e) => e.type === 'thrown' || e.type === 'reset')).toBe(false);
+  race.dispose();
+});
+
 test('bots take the road that they have picked, also where two of them begin side by side', () => {
   for (const [pick, name] of [[[0, 0, 0], 'main'], [[0, 1, 0], 'cliff-drop'], [[0, 0, 1], 'pillar']] as const) {
     const race = new Race(track, ['jeep'], 1, 3, 1);

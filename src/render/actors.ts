@@ -158,7 +158,8 @@ export class Actors {
         w.mount.position.y += (y - w.mount.position.y) * Math.min(1, dt * 25);
         w.spin.rotation.x = sim[0].spin;
         // The front wheel of a sliding bike points down the road, whichever way the rest of it points.
-        if (sim[0].front) w.mount.rotation.y = bike ? THREE.MathUtils.clamp(v.steerAngle * 0.3 - v.askew, -0.8, 0.8) : v.steerAngle;
+        const slide = v.speed > 3 ? v.askew : 0;
+        if (sim[0].front) w.mount.rotation.y = bike ? THREE.MathUtils.clamp(v.steerAngle * (slide ? 0.3 : 0.8) - slide, -0.8, 0.8) : v.steerAngle;
       });
       if (a.lost !== v.lost) this.unscrew(a, v);
       if (a.seated) a.seated.visible = !r.ragdoll;

@@ -111,6 +111,9 @@ export interface Racer {
 let ready: Promise<void> | null = null;
 export const initPhysics = (): Promise<void> => (ready ??= RAPIER.init());
 
+/** How many metres before a leap somebody is put back, so that they are fast enough for it. */
+const RUN_UP = 48;
+
 /** One whole race. It has no browser code, so the same class can run on a server. */
 export class Race {
   readonly world: RAPIER.World;
@@ -270,6 +273,9 @@ export class Race {
     let route = r.route;
     let s = r.s - 6;
     if (!track.net && route !== track.main && s <= route.s0) route = track.main;
+    // Whoever comes to rest just before a leap goes back far enough for a run-up, or they would only drop into the gap.
+    const lip = track.net ? undefined : route.samples.find((q) => !q.solid && q.s > s && q.s < s + RUN_UP);
+    if (lip && track.sampleAt(route, s).solid) s = lip.s - RUN_UP;
     // Nobody can take a run-up from just before a gap, so whoever burns there goes on behind it.
     const run = r.burn ? route.samples.find((q) => !q.solid && q.s > r.s && q.d < track.sampleAt(route, r.s).d + 45) : undefined;
     let p = run ?? (track.net ? track.ahead(route, r.s, -6, r.branchPick) : track.sampleAt(route, s));
