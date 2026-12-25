@@ -31,6 +31,15 @@ export class Bots {
     }));
   }
 
+  /** Whoever was knocked off the branch that they wanted takes the road that they are on now, or they would drive into the wall between the two. */
+  private forget(r: Racer): void {
+    const { track } = this.race;
+    if (track.net) return;
+    track.branches.forEach((b, i) => {
+      if (r.branchPick[i] && r.route !== b && r.s > b.s0 + 100 && r.s < b.s1) r.branchPick[i] = 0;
+    });
+  }
+
   /** The point on the road that a bot aims for. */
   private aim(r: Racer, s: number): Sample {
     const { track } = this.race;
@@ -141,6 +150,7 @@ export class Bots {
   }
 
   drive(r: Racer): void {
+    this.forget(r);
     const v = r.vehicle;
     const pos = v.pos;
     const speed = Math.max(0, v.speed);
@@ -212,6 +222,10 @@ export class Bots {
     const clear = !jump && (this.race.calamity?.most(r) ?? Infinity) > speed && join > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9);
     c.boost = r.fuel > (v.lit ? 0 : prey ? 0.1 : 0.25) && Math.abs(angle) < (prey ? 0.3 : 0.2) && clear;
     c.bomb = this.chased(r);
+    c.move = this.race.moves.wise(r, (metres) => Math.abs(angle) < 0.2 && join > speed && [0.2, 0.4, 0.6, 0.8, 1].every((t) => {
+      const p = this.aim(r, r.s + metres * t);
+      return p.solid && p.vmax * r.skill > speed;
+    }));
     // They slide through wide bends on purpose, because that earns boost. A bike would fall over, and beside lava it ends badly.
     if (!hot && v.kind !== 'bike' && !v.lit && r.fuel < 0.4 && speed > 17 && bend.vmax < 45 && bend.half > 5 && Math.abs(angle) > 0.07 && Math.abs(angle) < 0.6 && r.offTrack < -2 && !prey) {
       c.handbrake = true;

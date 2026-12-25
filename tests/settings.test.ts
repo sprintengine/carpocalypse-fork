@@ -9,7 +9,7 @@ test('the usual keys are the letters, the arrows and both Shift keys', () => {
   const does = (codes: string): unknown[] => codes.split(' ').map((c) => actionOf(keys, c));
   expect(does('KeyW KeyS KeyA KeyD')).toEqual(['go', 'brake', 'left', 'right']);
   expect(does('ArrowUp ArrowDown ArrowLeft ArrowRight')).toEqual(['go', 'brake', 'left', 'right']);
-  expect(does('Space ShiftLeft ShiftRight KeyC KeyR KeyQ')).toEqual(['handbrake', 'boost', 'boost', 'behind', 'reset', undefined]);
+  expect(does('Space ShiftLeft ShiftRight KeyC KeyR KeyQ KeyT')).toEqual(['handbrake', 'boost', 'boost', 'behind', 'reset', 'move', undefined]);
 });
 
 test('a new key takes over from the old one, and the arrow stays', () => {

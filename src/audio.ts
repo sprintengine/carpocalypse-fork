@@ -1,4 +1,5 @@
 import { Music } from './music';
+import type { Move } from './sim/moves';
 import type { VehicleKind } from './sim/vehicle';
 import { gainOf, keptVolume, type Part } from './volume';
 
@@ -264,6 +265,29 @@ export class Sound {
     this.lastBlast = now;
     this.shot('crash', near, 0.55);
     this.shot('thump', near, 0.4);
+  }
+
+  /** Somebody uses the special move of their vehicle. All of it is made of the other recordings, played faster or slower. */
+  move(what: Move, near: number): void {
+    if (what === 'missile') {
+      this.shot('boost', near * 0.8, 0.62);
+      this.shot('thump', near * 0.7, 0.8);
+    } else if (what === 'hop') this.shot('boost', near * 0.7, 1.5);
+    else if (what === 'fire') {
+      this.shot('burn', near * 0.6, 1.25);
+      this.shot('boost', near * 0.6, 0.85);
+    } else {
+      this.shot('knock', near * 0.8, 0.55);
+      this.shot('thump', near * 0.6, 0.6);
+    }
+  }
+
+  /** A move has got somebody. The missile makes the noise of its blast. */
+  struck(what: Move, near: number): void {
+    if (what === 'flip') {
+      this.shot('crash', near * 0.9, 0.8);
+      this.shot('thump', near, 0.55);
+    } else if (what === 'fire') this.shot('burn', near * 0.6, 1.5);
   }
 
   fence(near: number): void {

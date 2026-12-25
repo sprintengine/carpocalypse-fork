@@ -438,9 +438,9 @@ export class Room {
     if (p.ahead === null || Math.abs(ahead - p.ahead) > 1000) p.ahead = ahead;
     const late = ahead - p.ahead;
     p.ahead += late * 0.05;
-    r.remote = true;
     r.bot = false;
     race!.follow(r, m.me, Math.min(MAX_AGE, Math.max(0, m.delay + late) / 1000) * PACE);
+    r.remote = true;
   }
 
   /** Call this often. It runs as many steps of the race as the clock asks for. */
