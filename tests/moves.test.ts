@@ -228,6 +228,16 @@ test('a move of a bot that drives for somebody who is away is seen once, and so 
   away.hidden = false;
   net.run(2, hold);
   expect(seen()).toEqual([2, 1, 2]);
+  // A page that was hidden does not see what the others did long ago.
+  const late = vi.spyOn(me.race!.moves as unknown as Inside, 'use');
+  away.hidden = true;
+  net.run(2, hold);
+  late.mockClear();
+  (server.moves as unknown as Inside).use(server.racers.find((r) => r.id !== me.you && r.id !== friend.you)!, [me.you]);
+  net.run(3, hold);
+  away.hidden = false;
+  net.run(1, hold);
+  expect(late).not.toHaveBeenCalled();
 });
 
 test('a missile flies over lava and up the other bank, but a wall stops the bumper', () => {
