@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Sound } from './audio';
 import { Chase } from './chase';
 import { earned, Garage } from './garage';
+import { Effects } from './effects';
 import { FlagHud } from './flaghud';
 import { portraitOf } from './faces';
 import { Input } from './input';
@@ -22,7 +23,6 @@ import { detail, lacquer } from './render/kit';
 import { autoFor, Budget, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
-import { JETS } from './render/vehicles/bike';
 import { Probes } from './render/probes';
 import { HAZE } from './render/rock';
 import { buildStage, type Stage } from './render/stage';
@@ -34,18 +34,15 @@ import { Rate } from './rate';
 import { Nameplate } from './nameplate';
 import { Settings } from './settings';
 import { characterOf, isBite, type Bite } from './sim/cast';
-import { FLIP, moveOf, type Move } from './sim/moves';
+import { moveOf } from './sim/moves';
 import { gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
-import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
+import { DT, initPhysics, Race } from './sim/race';
 import { isMap, mapAfter, MAPS, type MapId } from './sim/maps';
-import type { Award, Feat, Way } from './sim/style';
-import { WATER_Y } from './sim/track';
+import type { Award, Feat } from './sim/style';
 import { TEAMS } from './sim/arena';
-import { ALL } from './sim/damage';
-import { RULES, teamOf } from './sim/flags';
-import { clamp } from './sim/noise';
-import { add, rotate, v3, type V3 } from './sim/vec';
+import { teamOf } from './sim/flags';
+import { add, v3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
 
 // Some browsers refuse to keep anything, and the game has to run there as well.
@@ -147,7 +144,6 @@ detail(gfx.cars as 0 | 1 | 2 | 3);
 await initPhysics();
 /** What the camera looks at, which is also where the light and the shadows are at their best. */
 const focus = new THREE.Vector3();
-const tmp = new THREE.Vector3();
 const pmrem = new THREE.PMREMGenerator(renderer);
 const keptMap = localStorage.getItem('map');
 /** What shiny things on this map mirror. */
@@ -400,7 +396,7 @@ function beware(heard: boolean): void {
 function clear(): void {
   sound.drive(null);
   sound.lava(0);
-  fallen.clear();
+  effects.clear();
   if (calamity) {
     scene.remove(calamity.group);
     calamity.dispose();
@@ -510,7 +506,7 @@ function meet(code?: string): void {
   link.onOpen = (list, online) => menu.setOpen(list, online);
   link.onSorry = (why) => say(why === 'gone' ? 'That match has ended' : why === 'full' ? 'That match is full' : 'Somebody in your party is still racing');
   link.onAwards = (awards) => (given = awards);
-  link.onRage = (id, at) => race?.racers[id] && handle({ type: 'rage', id, at });
+  link.onRage = (id, at) => race?.racers[id] && effects.handle({ type: 'rage', id, at }, playing());
   link.onNo = (why) => {
     link = null;
     menu.setLobby(null);
@@ -595,15 +591,15 @@ $('#code').addEventListener('click', () => {
 });
 
 const chase = new Chase(camera, focus);
+const effects = new Effects(camera, sound, chase, phone, lean);
 const minimap = new Minimap($('#map'));
 /** What the screen shows of a race. Call it only while there is one. */
-const playing = (): Playing => ({ stage, race: race!, actors: actors!, mine, teams });
+const playing = (): Playing => ({ stage, race: race!, actors: actors!, mine, teams, demo: !!director });
 
 let acc = 0;
 let lastCount = 9;
 let finishAt = 0;
-/** The stunts of this race, and the points that it brought. */
-let stunts = 0;
+/** The points that this race brought. */
 let won = 0;
 
 /** Phones that allow it are held sideways. The others show a message until they are turned. */
@@ -619,7 +615,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   called = friends?.names ?? [];
   faces = friends?.faces ?? [];
   worn = friends?.gears ?? [garage.kept.worn];
-  stunts = won = 0;
+  won = 0;
   raced = stage.id;
   plate.close();
   // Only a tap may ask for the full screen.
@@ -647,8 +643,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   actors.focus(mine, focus);
   chase.begin(race.racers[mine].vehicle.fwd);
   stage.arrive(focus);
-  for (const e of document.querySelectorAll(':is(#move, .trick) path')) e.setAttribute('d', SIGN[moveOf(race.racers[mine])]);
-  prey = null;
+  effects.begin(moveOf(race.racers[mine]));
   say('');
   mode('race');
 }
@@ -762,345 +757,6 @@ input.onReset = () => {
   if (race && current === 'race' && race.time > 0) race.reset(race.racers[mine]);
 };
 
-function heard(e: RaceEvent): number {
-  if (director || e.type === 'reset' || e.type === 'fence' || e.type === 'flag') return 0;
-  const d = actors!.list[e.id].model.root.position.distanceTo(camera.position);
-  // Things sound much quieter further away.
-  return Math.max(0, 1 - d / 70) ** 2;
-}
-
-/** Riders who are still in the air. */
-const fallen = new Set<number>();
-/** Plays the thump when a flying rider comes down. */
-function landings(): void {
-  for (const id of fallen) {
-    const doll = race!.racers[id].ragdoll;
-    const at = doll?.pos;
-    if (at && (doll.age < 0.3 || at.y > (stage.track.deckAt(at.x, at.y, at.z) ?? stage.track.heightAt(at.x, at.z)) + 0.75)) continue;
-    fallen.delete(id);
-    if (at) sound.thump(Math.max(0, 1 - camera.position.distanceTo(at as THREE.Vector3) / 70));
-  }
-}
-
-let lavaHeard = 0;
-let lavaIn = 0;
-/** How near the camera is to lava, from 0 far away to 1 right above it. It looks around itself a few times a second. */
-function lavaNear(dt: number): number {
-  const { track } = stage;
-  if (track.map.arena?.look === 'ice') return 0;
-  if (!track.map.lava || (lavaIn -= dt) > 0) return track.map.lava ? lavaHeard : 0;
-  lavaIn = 0.15;
-  let least = Infinity;
-  for (let i = 0; i < 24; i++) {
-    const far = [5, 18, 40][i % 3];
-    const x = camera.position.x + Math.cos(i * 0.8) * far;
-    const z = camera.position.z + Math.sin(i * 0.8) * far;
-    const y = track.lavaAt(x, z);
-    if (y > track.heightAt(x, z)) least = Math.min(least, Math.hypot(far, camera.position.y - y));
-  }
-  return (lavaHeard = Math.max(0, 1 - least / 70));
-}
-
-/** Something blows up. */
-function bang(at: V3, near: number): void {
-  const { fx } = stage;
-  fx.burst(at, phone ? 18 : 40, 11, 9, { kind: 'glow', colour: '#ff9a2e', size: 1.3, life: 0.5, alpha: 1, gravity: 4, grow: 1 });
-  fx.burst(at, 14, 5, 6, { kind: 'glow', colour: '#fff3c4', size: 1.8, life: 0.25, alpha: 1, grow: 1.5 });
-  fx.burst(at, 16, 5, 5, { colour: '#3a3230', size: 2.4, life: 1.8, alpha: 0.65, grow: 2.2 });
-  sound.blast(near);
-  if (!director) chase.jolt(0.8 * Math.max(0, 1 - camera.position.distanceTo(at as THREE.Vector3) / 40));
-}
-
-/** A flag was taken, dropped, sent home or brought to the other base. */
-function flagged(e: Extract<RaceEvent, { type: 'flag' }>): void {
-  if (!teams) return;
-  const { text, good } = teams.news(e);
-  teams.tell(text, good);
-  if (e.what === 'scored') {
-    sound.go();
-    for (const colour of ['#ffd21f', '#ffffff', good ? '#7be04a' : '#ff4a6a']) stage.fx.burst(e.at, 16, 6, 11, { kind: 'drop', colour, size: 0.3, life: 2.4, alpha: 1, gravity: 7, grow: 0, spread: 2 });
-  } else if (e.what === 'taken') good ? sound.boost(1) : sound.beep(0.6);
-  else sound.beep(0.3);
-}
-
-function handle(e: RaceEvent): void {
-  // What lies in the crevasses of an arena in the snow is water.
-  if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return handle({ ...e, type: 'splash' });
-  if (e.type === 'flag') return flagged(e);
-  const { fx, shade, scenery, props } = stage;
-  const me = !director && e.type !== 'fence' && e.id === mine;
-  if (e.type === 'impact') {
-    if (e.landing) sound.land(e.force, heard(e));
-    else sound.crash(e.force, heard(e));
-    if (e.force > 5) fx.burst(e.at, 6, 4, 3, { kind: 'glow', colour: '#ffcf5a', size: 0.14, life: 0.5, alpha: 1, gravity: 12, grow: 0 });
-    if (e.force > 4) fx.burst(e.at, 8, 3, 2, { colour: '#dc9a62', size: 1.1, life: 0.9, alpha: 0.5 });
-    if (me) chase.jolt(Math.min(0.7, e.force * 0.045));
-  } else if (e.type === 'splash') {
-    const n = Math.min(60, 14 + e.force * 2.2);
-    const sun = shade.sun(e.at.x, e.at.y + 1, e.at.z);
-    fx.burst(e.at, n, 2 + e.force * 0.28, 2.5 + e.force * 0.3, { kind: 'drop', colour: '#eefbff', size: 0.17, life: 1, alpha: 0.95, gravity: 12, grow: 0, sun });
-    fx.burst(e.at, n * 0.6, 1 + e.force * 0.2, 4 + e.force * 0.32, { kind: 'drop', colour: '#8fdcf0', size: 0.11, life: 1.1, alpha: 0.9, gravity: 13, grow: 0, sun });
-    fx.burst(e.at, n * 0.5, 1 + e.force * 0.22, 2 + e.force * 0.2, { colour: '#f0fbff', size: 1.3, life: 0.9, alpha: 0.8, gravity: 5, grow: 1.4, sun });
-    fx.burst(e.at, 7, 1.5 + e.force * 0.12, 0, { kind: 'foam', colour: '#f2fcff', size: 2.2, life: 2.6, alpha: 0.9, grow: 1.3, sun });
-    sound.splash(heard(e));
-  } else if (e.type === 'lava') {
-    fx.burst(e.at, Math.min(50, 16 + e.force * 1.5), 2 + e.force * 0.2, 4 + e.force * 0.22, { kind: 'glow', colour: '#ff8a1c', size: 0.35, life: 1.1, alpha: 1, gravity: 12, grow: 0 });
-    fx.burst(e.at, 14, 2, 3, { colour: '#4a3a36', size: 1.6, life: 1.8, alpha: 0.6, grow: 2 });
-    sound.burn(heard(e));
-  } else if (e.type === 'boost') {
-    if (me || heard(e) > 0.5) sound.boost(heard(e) * (me ? 1 : 0.4));
-    if (me) chase.jolt(0.22);
-  } else if (e.type === 'style') {
-    if (me) {
-      wow(e.way);
-      // Clean landings happen on every lap, so they bring no points.
-      if (e.way !== 'landing') stunts++;
-    }
-  } else if (e.type === 'drop') {
-    sound.land(7, heard(e) * 0.5);
-    if (me) $('#bomb').classList.add('known');
-  } else if (e.type === 'blast') {
-    bang(e.at, heard(e));
-  } else if (e.type === 'move') {
-    moved(e, me);
-  } else if (e.type === 'struck') {
-    sound.struck(e.move, heard(e));
-    if (e.move === 'flip') {
-      fx.burst(e.at, 14, 6, 5, { kind: 'glow', colour: '#ffcf5a', size: 0.17, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
-      fx.burst(e.at, 12, 5, 3, { colour: '#c9a27c', size: 1.5, life: 1, alpha: 0.55, grow: 2 });
-    } else if (e.move === 'fire') fx.burst(e.at, 14, 3, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.6, life: 0.45, alpha: 1, grow: -0.6 });
-    if (me || (!director && e.by === mine)) chase.jolt(e.move === 'fire' ? 0.25 : me ? 0.7 : 0.4);
-  } else if (e.type === 'broke') {
-    // The lava makes a noise of its own.
-    if (!race!.racers[e.id].burn) bang(e.at, heard(e));
-  } else if (e.type === 'back') {
-    if (me) chase.turn(race!.racers[e.id].vehicle.fwd);
-  } else if (e.type === 'vent') {
-    sound.boost(heard(e) * 0.6);
-    if (me) chase.jolt(0.4);
-  } else if (e.type === 'rage') {
-    actors?.rage.show(e.id);
-    // Whoever it is about hears of it, because the bot may be behind them.
-    if (!director && e.at === mine) shout(`${race!.racers[e.id].mind?.name ?? 'Somebody'} wants revenge!`, true);
-  } else if (e.type === 'thrown') {
-    sound.yell(heard(e));
-    fallen.add(e.id);
-  } else if (e.type === 'wheel') {
-    const v = race!.racers[e.id].vehicle;
-    const at = add(v.pos, rotate(v.rot, v.wheels[e.wheel].local));
-    fx.burst(at, 10, 5, 4, { kind: 'glow', colour: '#ffcf5a', size: 0.16, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
-    fx.burst(at, 5, 2, 2, { colour: '#6b625c', size: 0.9, life: 0.9, alpha: 0.5 });
-  } else if (e.type === 'fence') {
-    scenery.hide(e.prop);
-    const p = props[e.prop];
-    fx.burst(v3(p.x, p.y + 0.8, p.z), 16, 3, 4, { kind: 'drop', colour: '#a0683d', size: 0.24, life: 1.4, alpha: 1, gravity: 12, grow: 0 });
-    if (!director && camera.position.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) < 50) sound.fence(0.8);
-  }
-}
-
-/** Somebody uses their special move. */
-function moved(e: Extract<RaceEvent, { type: 'move' }>, me: boolean): void {
-  const { fx } = stage;
-  const v = race!.racers[e.id].vehicle;
-  sound.move(e.move, heard(e));
-  if (e.move === 'missile') {
-    // Smoke comes out of the back of the tube.
-    const tail = add(e.at, rotate(v.rot, v3(0, 1.7, -1.1)));
-    const out = v3(-v.fwd.x * 7, 0.8, -v.fwd.z * 7);
-    for (let i = 0; i < (lean ? 5 : 12); i++) fx.emit(tail, out, { colour: '#cfc8c0', size: 0.9, life: 0.9, alpha: 0.6, grow: 2.4, spread: 1.6 });
-    fx.burst(add(e.at, rotate(v.rot, v3(0, 1.6, 0.9))), 8, 3, 2, { kind: 'glow', colour: '#ffb23a', size: 0.7, life: 0.22, alpha: 1, grow: -0.5 });
-  } else if (e.move === 'flip') {
-    const nose = add(e.at, rotate(v.rot, v3(0, -0.7, v.spec.half.z + FLIP.far / 3)));
-    fx.burst(nose, lean ? 8 : 18, 6, 4, { colour: '#c9a27c', size: 1.3, life: 0.8, alpha: 0.5, grow: 2.2 });
-  } else if (e.move === 'hop') {
-    fx.burst(add(e.at, v3(0, -0.6, 0)), lean ? 8 : 16, 6, 1.2, { colour: '#d8cfc6', size: 1, life: 0.8, alpha: 0.5, grow: 2.4 });
-  }
-  if (!me) return;
-  chase.jolt(e.move === 'flip' ? 0.35 : 0.22);
-  // Once they have used it, they know the button.
-  $('#move').classList.add('known');
-}
-
-/** The smoke behind missiles that are near enough to be seen. */
-function smoke(dt: number): void {
-  const { fx } = stage;
-  for (const m of race!.moves.missiles) {
-    if (camera.position.distanceToSquared(m.pos as THREE.Vector3) > 140 ** 2) continue;
-    // It flies a metre or more in a frame, so the smoke is spread along the way.
-    const n = Math.ceil(dt * (lean ? 60 : 130));
-    for (let i = 0; i < n; i++) {
-      const back = dt * (i / n) + 0.7 / Math.hypot(m.vel.x, m.vel.z);
-      const at = v3(m.pos.x - m.vel.x * back, m.pos.y - m.vel.y * back, m.pos.z - m.vel.z * back);
-      fx.emit(at, v3(0, 0.5, 0), { colour: i % 3 ? '#d6cfc8' : '#8d857e', size: 0.55, life: 0.9, alpha: 0.5, grow: 2.2, spread: 0.5 });
-      if (i % 2) fx.emit(at, v3(m.vel.x * 0.5, 0, m.vel.z * 0.5), { kind: 'glow', colour: '#ff9a2e', size: 0.5, life: 0.14, alpha: 1, grow: -0.6, spread: 0.4 });
-    }
-  }
-}
-
-/** What the special move of each vehicle looks like on its button. */
-const SIGN: Record<Move, string> = {
-  missile: 'M36 12c-7 0-12 3-16 9l-6 1-3 4 6 1 4 4 1 6 4-3 1-6c6-4 9-9 9-16zM16 32l-4 4',
-  hop: 'M24 10l10 12h-6v7h-8v-7h-6zM19 33v4M24 33v5M29 33v4',
-  fire: 'M25 9c2 6 9 10 9 18a10 10 0 0 1-20 0c0-4 2-7 4-9 1 3 2 4 4 4 1-4 0-8 3-13z',
-  flip: 'M12 36h24v-4H12zM18 28V19h-6l12-10 12 10h-6v9z',
-};
-const HIT: Record<Move, string> = { missile: 'Direct hit', flip: 'Up you go', fire: 'Hot wheels', hop: '' };
-/** Whom a missile of this player would go after. It looks for them only a few times a second. */
-let prey: number | null = null;
-let preyIn = 0;
-let warnIn = 0;
-/** The button of the special move, the bracket around whoever a missile would hit, and the warning about one. Call it after the camera has moved. */
-function trick(dt: number): void {
-  const { moves, racers } = race!;
-  const me = racers[mine];
-  const ready = moves.ready(me);
-  document.body.style.setProperty('--charge', me.charge.toFixed(2));
-  document.body.classList.toggle('primed', ready);
-  if ((preyIn -= dt) <= 0) {
-    preyIn = 0.1;
-    prey = ready && moveOf(me) === 'missile' && !input.behind ? moves.target(me)?.id ?? null : null;
-  }
-  const aim = $('#aim');
-  let seen = prey !== null && ready;
-  if (seen) {
-    tmp.copy(actors!.list[prey!].model.root.position);
-    const far = tmp.distanceTo(camera.position);
-    camera.updateMatrixWorld();
-    tmp.y += 0.4;
-    tmp.project(camera);
-    seen = tmp.z < 1;
-    // As large as the vehicle looks, within reason.
-    const size = clamp((innerHeight * 2.1) / far, 40, 170) / 60;
-    if (seen) aim.style.transform = `translate(${((tmp.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((0.5 - tmp.y * 0.5) * innerHeight).toFixed(1)}px) scale(${size.toFixed(2)})`;
-  }
-  aim.classList.toggle('on', seen);
-  let chaser = Infinity;
-  for (const m of moves.missiles) if (m.at === mine) chaser = Math.min(chaser, camera.position.distanceTo(m.pos as THREE.Vector3));
-  document.body.classList.toggle('hunted', chaser < Infinity);
-  if (chaser === Infinity) warnIn = 0;
-  else if ((warnIn -= dt) <= 0) {
-    // The nearer it is, the faster it beeps.
-    warnIn = clamp(chaser / 130, 0.09, 0.4);
-    sound.beep(0.4);
-  }
-}
-
-let warnedTill = 0;
-const PRAISE: Record<Exclude<Way, 'move'>, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', exit: 'Clean exit', landing: 'Clean landing' };
-/** Says what the boost was for. */
-const wow = (way: Way): void => shout(way === 'move' ? HIT[moveOf(race!.racers[mine])] : PRAISE[way]);
-/** Puts a word on the screen for a moment. A warning is red and stays for longer, and no praise takes its place. */
-function shout(words: string, warning = false): void {
-  const e = $('#wow');
-  if (!warning && performance.now() < warnedTill) return;
-  if (warning) warnedTill = performance.now() + 1800;
-  e.textContent = words;
-  e.classList.toggle('warning', warning);
-  e.getAnimations().forEach((a) => a.cancel());
-  e.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.12, offset: 0.12 }, { opacity: 1, scale: 1, offset: 0.7 }, { opacity: 0, scale: 1 }], { duration: warning ? 2200 : 1000, easing: 'ease-out' });
-}
-
-/** Dust, mud and spray from the back wheels of anybody near the camera. */
-function trail(dt: number): void {
-  if (!race) return;
-  const { fx, shade, track } = stage;
-  smoke(dt);
-  for (const r of race.racers) {
-    const v = r.vehicle;
-    const pos = v.pos;
-    const speed = Math.abs(v.speed);
-    if (v.boosting && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
-      // Blue flames from the back.
-      const lv = v.body.linvel();
-      const out = v3(lv.x * PACE - v.fwd.x * 9, lv.y * PACE, lv.z * PACE - v.fwd.z * 9);
-      const n = Math.ceil(dt * 150);
-      for (let i = 0; i < n; i++) {
-        const side = v.kind === 'bike' ? 0 : (i % 2 ? 0.5 : -0.5) * v.spec.half.x;
-        const tail = add(pos, rotate(v.rot, v3(side, v.spec.boxY - 0.15, -v.spec.half.z - 0.2 - Math.random() * 0.9)));
-        fx.emit(tail, out, { kind: 'glow', colour: i % 2 ? '#2a7dff' : '#59d4ff', size: 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
-        fx.emit(tail, out, { kind: 'glow', colour: '#f2fdff', size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
-      }
-    }
-    if (v.jet && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
-      // Two flames point down from the jets.
-      const lv = v.body.linvel();
-      const down = v3(lv.x * PACE, lv.y * PACE - 9, lv.z * PACE);
-      for (let i = Math.ceil(dt * (lean ? 110 : 220)); i > 0; i--) {
-        const from = add(pos, rotate(v.rot, v3(i % 2 ? JETS.x : -JETS.x, JETS.y - Math.random() * 0.3, JETS.z)));
-        fx.emit(from, down, { kind: 'glow', colour: i % 4 < 2 ? '#ff7a1c' : '#ffc04a', size: 0.5, life: 0.2, alpha: 1, spread: 0.5, grow: -0.6 });
-        fx.emit(from, down, { kind: 'glow', colour: '#fff6d8', size: 0.26, life: 0.12, alpha: 1, spread: 0.2, grow: -0.5 });
-      }
-    }
-    if (v.scorched && Math.random() < dt * (lean ? 30 : 70) && camera.position.distanceToSquared(pos as THREE.Vector3) < 80 ** 2) {
-      // The tyres burn.
-      const { local } = v.wheels[Math.floor(Math.random() * 4)];
-      const at = add(pos, rotate(v.rot, v3(local.x, local.y, local.z)));
-      const lv = v.body.linvel();
-      fx.emit(at, v3(lv.x * 0.7, 1.8, lv.z * 0.7), { kind: 'glow', colour: Math.random() < 0.6 ? '#ff7a1c' : '#ffc04a', size: 0.6, life: 0.3, alpha: 1, spread: 0.6, grow: -0.6 });
-      if (Math.random() < 0.3) fx.emit(at, v3(lv.x * 0.3, 1.6, lv.z * 0.3), { colour: '#2b2726', size: 0.7, life: 0.9, alpha: 0.4, grow: 2 });
-    }
-    const life = race.flags?.lives[r.id];
-    if (life && !life.out && life.health <= RULES.smoke && Math.random() < dt * (phone ? 8 : 16) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
-      // It will not take much more.
-      fx.emit(add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.4, v.spec.half.z * 0.5))), v3(0, 2.2, 0), { colour: '#2b2726', size: 0.8, life: 1.3, alpha: 0.5, grow: 2 });
-    }
-    if (v.lost === ALL && r.ragdoll && Math.random() < dt * (phone ? 14 : 26) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
-      // A wreck smokes, and a flame licks out of it now and then.
-      const from = add(pos, rotate(v.rot, v3(0, v.spec.boxY + 0.3, v.spec.half.z * 0.6)));
-      fx.emit(from, v3(0, 2.6, 0), { colour: Math.random() < 0.6 ? '#2b2726' : '#57504c', size: 1.1, life: 1.8, alpha: 0.6, grow: 2.4 });
-      if (Math.random() < 0.4) fx.emit(from, v3(0, 2, 0), { kind: 'glow', colour: '#ff8a1c', size: 0.4, life: 0.35, alpha: 1, grow: -0.6 });
-    }
-    if (v.crewed && v.lost && speed > 3 && Math.random() < dt * 110 && camera.position.distanceToSquared(pos as THREE.Vector3) < (phone ? 45 : 80) ** 2) {
-      // The bare axle strikes sparks from the road.
-      const stump = v.wheels.find((w, i) => w.ground && v.lost & (1 << i));
-      if (stump) {
-        const at = add(pos, rotate(v.rot, v3(stump.local.x, stump.local.y - 0.25, stump.local.z)));
-        fx.emit(at, v3(-v.fwd.x * speed * 0.2, 2 + speed * 0.06, -v.fwd.z * speed * 0.2), { kind: 'glow', colour: Math.random() < 0.5 ? '#ffcf5a' : '#ff9a2e', size: 0.2, life: 0.5, alpha: 1, gravity: 12, spread: 2, grow: 0 });
-      }
-    }
-    if (speed < 5 || !v.grounded || camera.position.distanceToSquared(pos as THREE.Vector3) > (phone ? 60 : 130) ** 2) continue;
-    const which = 2 + Math.floor(Math.random() * 2);
-    const wheel = v.wheels[which];
-    if (!wheel.ground || v.lost & (1 << which)) continue;
-    const p = add(pos, rotate(v.rot, v3(wheel.local.x, wheel.local.y - v.spec.wheelR * 0.8, wheel.local.z - 0.2)));
-    const back = v3(-v.fwd.x * speed * 0.16, 0.9 + speed * 0.03, -v.fwd.z * speed * 0.16);
-    const rate = (r.id === mine ? 60 : 34) * (0.35 + speed / 32 + v.sliding);
-    if (Math.random() > rate * dt) continue;
-    const sun = shade.sun(p.x, p.y + 0.8, p.z);
-    if (v.inWater) {
-      p.y = WATER_Y + 0.1;
-      // Water is thrown out to both sides, with mist behind and a trail of foam left on the surface.
-      for (const s of [-1, 1]) {
-        const wide = speed * (0.12 + Math.random() * 0.22) * s;
-        const from = add(p, v3(v.fwd.z * s * 0.4, 0, -v.fwd.x * s * 0.4));
-        const out = v3(v.fwd.x * speed * 0.25 + v.fwd.z * wide, 1.8 + speed * 0.16 * Math.random(), v.fwd.z * speed * 0.25 - v.fwd.x * wide);
-        fx.emit(from, out, { kind: 'drop', colour: '#eefbff', size: 0.13, life: 0.8, alpha: 0.95, gravity: 12, grow: 0, sun });
-        fx.emit(from, out, { kind: 'drop', colour: '#8fdcf0', size: 0.09, life: 0.8, alpha: 0.9, gravity: 12, spread: 1.6, grow: 0, sun });
-        fx.emit(from, out, { colour: '#f0fbff', size: 0.8, life: 0.7, alpha: 0.75, gravity: 7, grow: 1.6, sun });
-      }
-      if (Math.random() < 0.4) fx.emit(v3(p.x, WATER_Y + 0.03, p.z), v3(0, 0, 0), { kind: 'foam', colour: '#f2fcff', size: 1.5, life: 2.4, alpha: 0.85, grow: 1.2, sun });
-    } else if (v.mud > 0.4) {
-      const up = v3(back.x, 3.4 + speed * 0.08, back.z);
-      for (let i = 0; i < 2; i++) fx.emit(p, up, { kind: 'drop', colour: i ? '#5d3419' : '#7a4825', size: 0.15, life: 0.8, alpha: 1, gravity: 13, spread: 1.5, grow: 0, sun });
-      fx.emit(p, back, { colour: '#8a5a36', size: 0.8, life: 0.7, alpha: 0.4, sun });
-    } else if (track.grounds.length) {
-      const { dust, colour } = track.groundOn(pos.x, pos.y, pos.z) ?? { colour: '#8a7a70' };
-      fx.emit(p, back, { colour: dust ?? colour, size: 0.9 + v.sliding * 0.6, life: 1.2, alpha: 0.36, grow: 2.6, sun });
-    } else if (track.map.net) {
-      // Snow flies up in a white cloud with lumps in it, and slush in brown drops.
-      const soft = 1 - Math.min(1, v.mud * 2.4);
-      const icy = track.surfaceAt(pos.x, pos.y, pos.z) === 'ice';
-      fx.emit(p, back, { colour: soft > 0.5 ? '#dfe9f6' : '#b9a898', size: icy ? 0.6 : 0.8 + v.sliding * 0.5, life: icy ? 0.6 : 0.9, alpha: icy ? 0.2 : 0.32, grow: 2.2, sun });
-      if (Math.random() < 0.6) fx.emit(p, v3(back.x, 2.4 + speed * 0.08, back.z), { kind: 'drop', colour: soft > 0.5 ? '#ffffff' : '#8d7763', size: 0.13, life: 0.8, alpha: 1, gravity: 12, spread: 1.5, grow: 0, sun });
-    } else {
-      const green = track.maskAt(pos.x, pos.z, 0) < 0.3 && track.maskAt(pos.x, pos.z, 2) > 0.5;
-      fx.emit(p, back, { colour: green ? '#c9bd84' : '#efb986', size: 1.1 + v.sliding * 0.6, life: 1.7, alpha: 0.42, grow: 3.2, sun });
-      // Loose dirt that the tyres kick up.
-      if (Math.random() < 0.35) fx.emit(p, v3(back.x, 2.2 + speed * 0.07, back.z), { kind: 'drop', colour: green ? '#6d5a2c' : '#a85f33', size: 0.1, life: 0.8, alpha: 1, gravity: 12, spread: 1.3, grow: 0, sun });
-    }
-  }
-}
-
 const nth = (n: number): string => (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
 const clock = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const set = (q: string, html: string): void => {
@@ -1183,7 +839,7 @@ function praise(): void {
 
 /** Gives out the points for the race on the screen. */
 function pay(): void {
-  won = earned(race!.racers[mine].place, stunts, race!.track.map.skulls);
+  won = earned(race!.racers[mine].place, effects.stunts, race!.track.map.skulls);
   garage.earn(won, raceSeed);
 }
 
@@ -1337,9 +993,9 @@ function frame(now: number): void {
       }
       actors.draw(acc / DT, dt, camera.position);
       calamity?.draw(acc / DT, dt, camera.position);
-      for (const e of race.events) handle(e);
+      for (const e of race.events) effects.handle(e, playing());
       race.events = [];
-      trail(dt);
+      effects.trail(dt, playing());
       // A one-way map comes to an end, so the race behind the landing page starts again.
       if (director && !stage.track.round && race.racers.some((r) => r.finishedAt !== null)) {
         // Somebody may be on the way to the lobby, so only the race changes, and the picture dips.
@@ -1371,9 +1027,9 @@ function frame(now: number): void {
     if (banners) banners.group.visible = !podium;
     // Behind the podium nobody sees or hears the rest of the race.
     if (!podium) {
-      for (const e of race.events) handle(e);
-      if (!waits) trail(dt);
-      landings();
+      for (const e of race.events) effects.handle(e, playing());
+      if (!waits) effects.trail(dt, playing());
+      effects.landings(playing());
     }
     race.events = [];
     if (!podium) hud();
@@ -1382,7 +1038,7 @@ function frame(now: number): void {
       kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : me.controls.throttle, brake: me.controls.brake,
       sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);
-    sound.lava(current === 'race' && !upright && !waits ? lavaNear(dt) : 0);
+    sound.lava(current === 'race' && !upright && !waits ? effects.lavaNear(dt, stage.track) : 0);
     if (me.finishedAt !== null) {
       finishAt ||= race.time;
       if (race.time - finishAt > 4 * PACE) {
@@ -1399,7 +1055,7 @@ function frame(now: number): void {
   moveCamera(dt);
   if (current === 'race' && actors) {
     teams?.draw(camera);
-    trick(dt);
+    effects.trick(dt, playing(), input.behind);
   }
   view?.();
   // Mist hangs where the waterfall lands.

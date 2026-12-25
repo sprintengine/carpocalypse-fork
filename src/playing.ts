@@ -12,4 +12,6 @@ export interface Playing {
   mine: number;
   /** Only in capture the flag. */
   teams: FlagHud | null;
+  /** Whether it is the race between bots behind the landing page, where nothing happens to this player. */
+  demo: boolean;
 }
