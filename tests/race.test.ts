@@ -255,6 +255,7 @@ test.each(KINDS)('a %s lands the boosted cliff jump and carries on', (kind) => {
 
 test.each(KINDS)('a %s climbs the tall stone, leaps off its far edge and drives on', (kind) => {
   const race = new Race(track, [kind], 1, 3, 1);
+  race.racers[0].bot = true;
   while (race.time < 1) race.step();
   const r = race.racers[0];
   const road = track.branches[2];

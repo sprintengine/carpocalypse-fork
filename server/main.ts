@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
@@ -8,7 +9,9 @@ import { MAP_IDS, trackOf } from '../src/sim/maps';
 import { Door } from './door';
 
 const PORT = Number(process.env.PORT ?? 8792);
-const HOST = process.env.HOST ?? '127.0.0.1';
+/** Lets everybody on the same network in. */
+const LAN = process.argv.includes('--lan');
+const HOST = process.env.HOST ?? (LAN ? '0.0.0.0' : '127.0.0.1');
 const FILES = join(process.cwd(), 'dist');
 /** How many races may run at once. */
 const ROOMS = Number(process.env.ROOMS ?? 20);
@@ -16,7 +19,7 @@ const ROOMS = Number(process.env.ROOMS ?? 20);
 await initPhysics();
 
 // The game itself is a few plain files.
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.webp': 'image/webp' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const packed = new Map<string, Buffer>();
 const web = createServer(async (req, res) => {
   try {
@@ -25,10 +28,10 @@ const web = createServer(async (req, res) => {
     if (!file.startsWith(FILES + sep)) throw new Error('outside');
     const type = TYPES[extname(file)];
     if (!type) throw new Error('unknown');
-    const page = file.endsWith('.html');
+    // Only the files in `assets` have names that change with their contents.
+    const page = !file.startsWith(join(FILES, 'assets') + sep);
     // Sounds and fonts are packed already.
     const small = /\.(html|js|css)$/.test(file) && /\bgzip\b/.test(String(req.headers['accept-encoding']));
-    // The names of the big files change with their contents, so they can be kept.
     let body = small && !page ? packed.get(file) : undefined;
     if (!body) {
       body = await readFile(file);
@@ -49,7 +52,9 @@ const door = new Door(web, { races: ROOMS, proxy: process.env.PROXY_HEADER?.toLo
 setInterval(() => door.tick(), 8);
 
 web.listen(PORT, HOST, () => {
-  console.log(`Carpocalypse is on http://${HOST}:${PORT}`);
+  const near = LAN ? Object.values(networkInterfaces()).flatMap((all) => all ?? []).filter((a) => a.family === 'IPv4' && !a.internal && /^(10|172|192)\./.test(a.address)) : [];
+  if (near.length) console.log(`Everybody on this network can play at\n${near.map((a) => `  http://${a.address}:${PORT}`).join('\n')}`);
+  else console.log(`Carpocalypse is on http://${HOST}:${PORT}`);
   // The maps take a moment to build. People can come in and pick a vehicle while that happens, one map at a time.
   const ids = [...MAP_IDS];
   const next = (): void => {

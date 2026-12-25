@@ -226,7 +226,7 @@ export class Vehicle {
   askew = 0;
   /** Another way to steer. Only the test yard sets it. */
   feel: Feel | null = null;
-  /** Rally Pro: the tyres alone decide. It is only for cars, and only the test yard sets it. */
+  /** Rally Pro: the tyres alone decide. It is how people drive cars. Bikes, and the bots, drive the other way. */
   get pro(): boolean {
     return this.tyred;
   }
@@ -239,6 +239,8 @@ export class Vehicle {
   /** For `pro`: how fast the rim of each wheel goes, in m/s, and how far the feet are on the pedals. */
   private readonly rims = [0, 0, 0, 0];
   private gas = 0;
+  /** The speed along its nose a step ago. */
+  private before = 0;
   private stop = 0;
   /** The brake becomes the gas of the reverse gear once the car has stood still, until there is gas again. */
   private reverse = false;
@@ -336,6 +338,7 @@ export class Vehicle {
   /** For `pro`: sets all wheels turning at this speed, with no foot on a pedal. */
   private wind(speed: number): void {
     this.rims.fill(speed);
+    this.before = speed;
     this.gas = this.stop = 0;
     this.reverse = false;
   }
@@ -372,6 +375,9 @@ export class Vehicle {
     const target = -ctl.steer * maxSteer;
     const { pro } = this;
     if (pro) {
+      // A crash, or news from another computer, changed its speed at once. The wheels go along with that.
+      if (Math.abs(this.speed - this.before) > 3) this.rims.fill(this.speed);
+      this.before = this.speed;
       const slide = this.speed > 3 ? -Math.atan2(dot(vel, left), this.speed) * clamp((pace - 4) / 4, 0, 1) : 0;
       const lock = lerp(PRO.lock[0], PRO.lock[1], clamp(pace / PRO.fast, 0, 1)) * (this.lost ? LAME.steer : 1);
       this.steerAngle += clamp(clamp(-ctl.steer * lock - slide * PRO.help, -0.7, 0.7) - this.steerAngle, -PRO.hand * dt, PRO.hand * dt);
@@ -459,7 +465,7 @@ export class Vehicle {
       w.spin += ((pro ? this.rims[i] : vf) / s.wheelR) * dt;
       if (pro) {
         const share = load / (perWheel * GRAVITY);
-        const most = s.grip * PRO.grip * gripMul * (gone ? LAME.grip : 1) * (w.front ? 1 : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
+        const most = s.grip * PRO.grip * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? 1 : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
         Object.assign(turning[i], { along: vf, across: vs, most });
         touching.push({ i, f, side, at: add(contact, mul(up, -dot(arm, up) * PRO.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7) * perWheel });
         this.sliding = Math.max(this.sliding, clamp((Math.hypot(vs, this.rims[i] - vf) - 2) / 7, 0, 1));
@@ -500,10 +506,12 @@ export class Vehicle {
       if (ctl.throttle > 0 || this.speed > 1) this.reverse = false;
       else if (ctl.brake > 0 && pace < 1) this.reverse = true;
       const back = this.reverse && ctl.brake > 0;
-      const drive = (rim: number): number => s.mass * ((back ? -this.stop * 7 * Math.max(0, 1 + rim / 9) : this.gas * (1 - PRO.both * this.stop) * s.accel * Math.max(0, 1 - Math.max(0, rim / top) ** 3) - (1 - this.gas) * PRO.engine * clamp(rim / 3, -1, 1))
+      const drive = (rim: number): number => s.mass * ((back ? -this.stop * 7 * Math.max(0, 1 + rim / 9) : this.gas * (lame ? PRO.lame : 1) * (1 - PRO.both * this.stop) * s.accel * Math.max(0, 1 - Math.max(0, rim / top) ** 3) - (1 - this.gas) ** 3 * PRO.engine * clamp(rim / 3, -1, 1))
         + (fast && !back ? BOOST.push * clamp((s.vmax * fast * (lame ? LAME.top : 1) - rim) / 4, 0, 1) : 0));
       const pushes = roll(dt, turning, { mass: perWheel, drive, brake: back ? 0 : this.stop * PRO.brake * s.mass, handbrake: ctl.handbrake, front: DRIVEN[this.kind as 'jeep'].front }, slipOn(hold, this.mud, this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip));
       turning.forEach((w, i) => (this.rims[i] = w.rim));
+      // In the air the pedals tilt the car. The wheels keep up with the ground, or everybody who brakes there would land on locked ones.
+      if (!this.grounded) this.rims.fill(this.speed);
       for (const { i, f, side, at, drag } of touching) body.applyImpulseAtPoint(add(mul(f, (pushes[i][0] - drag) * dt), mul(side, pushes[i][1] * dt)), at, true);
     }
 
@@ -553,7 +561,8 @@ export class Vehicle {
         // A little help against spinning round, which a big slide overcomes.
         const turning = dot(body.angvel(), up);
         const ease = ((this.follow(now, pace, dt) - turning) * PRO.calm + turning * PRO.free) * clamp((pace - 5) / 5, 0, 1);
-        body.setAngvel(add(body.angvel(), mul(up, (ease + this.pull()) * dt)), true);
+        body.setAngvel(add(body.angvel(), mul(up, (ease + this.pull() * PRO.pull) * dt)), true);
+        this.slideOut(Math.abs(this.askew), pace, dt);
       } else if (this.grounded >= 2) {
         // A gentle push towards the turn that the driver asked for.
         const wanted = (feel ? this.felt(feel, ctl, pace, hold, long, dt) : this.turn(ctl.handbrake, ctl.throttle, s.grip * gripMul * GRAVITY, pace)) + this.pull();

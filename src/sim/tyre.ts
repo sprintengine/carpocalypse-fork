@@ -2,13 +2,16 @@ import { clamp, lerp } from './noise';
 import type { VehicleKind } from './vehicle';
 
 /**
- * Rally Pro, for trying out in the test yard. Nothing here decides how far a car slides. Each wheel turns at a speed of its own,
+ * Rally Pro, which is how people drive cars. Nothing here decides how far a car slides. Each wheel turns at a speed of its own,
  * which the engine, the brakes and the ground change, and it pushes against the ground the way that it slips. The weight
  * moves through the springs. What the car does follows from that, so it can also spin round.
  */
 export const PRO = {
   /** How well tyres hold on loose ground, compared with those of the game. */
   grip: 0.66,
+  /** How much better they hold when a car hardly moves, so that it gets away on a slope, and up to which speed, in m/s. */
+  still: 0.35,
+  slow: 8,
   /** How far below the middle of the car the ground pushes, from 1 for not at all to 0 for all the way down. The lower, the more it leans and dives. */
   raise: 0.2,
   /** How much less a tyre holds for its load when it carries twice its share. */
@@ -30,6 +33,10 @@ export const PRO = {
   /** How much of the gas is lost with a foot on the brake as well, so that the brakes always win. */
   both: 0.65,
   front: 0.56,
+  /** On three wheels: how much of the power is left, how hard the car pulls to that side, and how well the stump grips. */
+  lame: 0.72,
+  pull: 8,
+  limp: 0.7,
   /** How heavy a wheel and what turns with it is, compared with the weight that it carries. */
   wheel: 0.14,
   /** How firmly the two wheels of an axle, and the two axles, are held to the same speed, in shares a second. */

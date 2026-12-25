@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#2f8fe8" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="/app.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
     <title>Carpocalypse</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏁</text></svg>" />
     <link rel="stylesheet" href="/src/style.css" />
@@ -19,6 +22,7 @@
           <button id="play" class="go">Play local</button>
           <button id="meet">Play online</button>
         </nav>
+        <p id="whole" hidden>For full screen, tap Share, then Add to Home Screen</p>
       </div>
       <div id="garage">
         <div id="about">
@@ -101,6 +105,7 @@
       <div class="pedal brake" data-pedal="stop"></div>
       <div class="pedal boost" data-pedal="boost"><i></i></div>
       <div class="pedal gas" data-pedal="go"></div>
+      <div class="pedal hand" data-pedal="hand"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 38h28M16 38 34 12" /><circle cx="34" cy="12" r="4" /></svg></div>
       <svg class="wheel" viewBox="-100 -100 200 200" aria-hidden="true">
         <g>
           <path class="spoke" d="M-84-10C-50-16-34-22-24-22H24C34-22 50-16 84-10L82 16C54 10 38 14 27 27L15 84H-15L-27 27C-38 14-54 10-82 16Z" />

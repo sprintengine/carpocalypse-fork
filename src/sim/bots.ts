@@ -331,7 +331,7 @@ export class Bots {
     }
   }
 
-  /** Bots push when they are behind the people, and ease off only a little when they are far ahead. In an easy race they are slower. */
+  /** Bots push when they are behind the people, and ease off when they are far ahead. In an easy race they are slower. */
   help(): void {
     const { racers, bite } = this.race;
     const lead = racers.reduce((m, r) => (r.bot ? m : Math.max(m, r.progress)), -Infinity);
@@ -340,7 +340,7 @@ export class Bots {
         r.vehicle.boost = 1;
         continue;
       }
-      const pull = lead === -Infinity ? 0 : clamp((r.progress - lead) / 260, -0.1, 0.08);
+      const pull = lead === -Infinity ? 0 : clamp((r.progress - lead) / 260, -0.1, 0.16);
       // In an easy race nobody catches up by magic.
       r.vehicle.boost = (bite === 'easy' ? Math.min(1, 1 - pull) : 1 - pull) * TOP[bite] * (r.fury ? FURY.pace + clamp(this.race.track.apart(r.s, racers[r.fury.at].s) / 400, 0, FURY.chase) : 1);
     }

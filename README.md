@@ -29,11 +29,14 @@ come off, and the vehicle is back on the road after a few seconds.
 Whoever leaves the road is put back on it, but has to stand there for two seconds. The key that puts you back costs the same.
 Bikes wait only one second, because they come off more often.
 
-Holding the gas all the way round is slow. With the wheel turned, gas makes you run wide, and the loose ground beside the road
-slows you down. Lift or brake before a bend, and put your foot down again on the way out. The handbrake throws the back out.
-Turn into the bend to slide deeper and against it to slide less. A slide round a bend that ends cleanly gives a short
-burst of speed, and one that goes too far spins you round. A bike always slides in a bend, with its front wheel pointing down the
-road and its back wheel out, so it needs no handbrake and earns boost as it goes. In the air, gas lifts the nose and the brake drops it. Land in line with the ground for another burst,
+Cars drive like rally cars, and the tyres and the weight decide how far they slide. Brake while you turn in, and the weight goes
+to the front and the back comes out. Then gas holds the slide, and steering against it ends it. A tyre that brakes or pulls has less
+left for turning, too much gas only spins the wheels, and whoever just holds the wheel over spins round. The handbrake locks the
+back wheels for tight bends. The buggy pulls with its back wheels only, so it slides most. The bots drive in a simpler way.
+
+A slide round a bend that ends cleanly gives a short burst of speed, and one that goes too far spins you round. A bike always slides
+in a bend, with its front wheel pointing down the road and its back wheel out, so it needs no handbrake and earns boost as it goes.
+In the air, gas lifts the nose and the brake drops it. Land in line with the ground for another burst,
 because a landing at the wrong angle costs speed.
 
 Blue strips on the road give a short burst of speed. Two of them lead to a jump. You also earn a boost of your own by
@@ -102,7 +105,7 @@ npm run build
 npm start        # then open http://127.0.0.1:8792
 ```
 
-That runs the game and its server in one small Node program. To put it on another machine, use the `Dockerfile`:
+That runs the game and its server in one small Node program, for this computer only. To put it on another machine, use the `Dockerfile`:
 
 ```bash
 docker build -t carpocalypse .
@@ -115,17 +118,38 @@ To let friends in from anywhere, `cloudflare/README.md` puts it on Cloudflare in
 otherwise. Behind a proxy, `PROXY_HEADER` names the header that holds the address of the caller. A race uses about 5 percent of a fast laptop core and 50 MB of memory. While working on the game, run `npm run dev`
 beside `npm start`.
 
+A phone or a tablet shows the game on the whole screen once a race starts. An iPhone does that only when the game is opened from the
+home screen: tap Share, then Add to Home Screen.
+
+### On one network, without the internet
+
+One person runs the game, and everybody else opens it in a browser. They install nothing.
+
+```bash
+npm install      # needs the internet, once
+npm run host
+```
+
+It shows the address to open. The person who runs it opens that same address too, presses Play online, and gives the others the
+code of the party or the address from the address bar. If nobody else can open it, let Node through the firewall of that computer.
+Any laptop is fast enough, and a network cable helps more than a fast computer does. Points and parts are kept separately for each
+address, so the ones from the internet are not there.
+
+### The test yard
+
 There is a test yard for trying out how things drive. It has every kind of ground, three jumps, foes that come when you
-call them, and lines that show where the front wheels point and where the vehicle really goes. It also has other ways to steer, from `src/sim/feel.ts` and `src/sim/tyre.ts`, which
-the game itself does not use. Run `npm run dev` and open
+call them, and lines that show where the front wheels point and where the vehicle really goes. It also has the ways to steer that the
+game does not use, from `src/sim/feel.ts`. Run `npm run dev` and open
 the game with `/?yard` at the end of the address. `npm run yard` builds a copy that has it into `dist-yard`. The normal
 build never opens it.
+
+### Controls
 
 | | Keyboard | Gamepad | Phone |
 | --- | --- | --- | --- |
 | Go and brake | Up and Down, or W and S | Triggers | Pedals on the left |
 | Steer | Left and Right, or A and D | Left stick or D-pad | Press anywhere else and swipe left or right |
-| Handbrake | Space | A | |
+| Handbrake | Space | A | The red lever above the brake |
 | Your own boost, while held | Shift | RB | The blue pedal above the gas |
 | Drop a bomb | E | LB | The bomb above the wheel |
 | Special move | Q | X | The ring with a picture, beside the bomb |

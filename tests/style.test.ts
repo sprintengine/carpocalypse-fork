@@ -215,12 +215,12 @@ test('a bot goes for a person who is just ahead, and uses its boost to get there
   while (race.time < 4.5) race.step();
   race.events = [];
   const [me, bot] = race.racers;
-  put(me, flat() + 13, 4, 18);
+  put(me, flat() + 9, 4, 18);
   put(bot, flat(), 0, 24);
   bot.fuel = 1;
   let lit = false;
   const all = run(race, 4, () => {
-    me.controls.throttle = 0.5;
+    me.controls.throttle = 0.6;
     lit ||= bot.vehicle.lit;
   });
   expect(lit).toBe(true);

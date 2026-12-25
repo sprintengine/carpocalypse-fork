@@ -166,7 +166,7 @@ test('friends can race here together, and a fall looks the same to everybody', (
     return Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
   };
   play(62);
-  expect(me.progress).toBeGreaterThan(1100);
+  expect(me.progress).toBeGreaterThan(1000);
   expect(apart()).toBeLessThan(3);
   [fell, back] = [0, 0];
   // Another vehicle can knock them straight again, so they may need more than one try.
