@@ -62,6 +62,9 @@ export class Link {
   private tries = 0;
   private race: Race | null = null;
   private you = 0;
+  /** The race that the server has started last, and the one that this page has gone back from. */
+  private seed: number | null = null;
+  private left: number | null = null;
   /** The spell of driving that this page has caught up with. A fresh page has to hear from the server first. */
   private spell: number | null = null;
   private delay = 60;
@@ -69,6 +72,9 @@ export class Link {
   private newsAt = 0;
   /** The newest message about the race, until the next frame. */
   private latest: News | null = null;
+  /** Who had just dropped a bomb in the last message, and when a frame last looked at the news. */
+  private bombed: boolean[] = [];
+  private lookedAt = 0;
   /** Seconds since the server last said anything. A page that sleeps does not count them. */
   private quiet = 0;
   private counting = false;
@@ -134,8 +140,16 @@ export class Link {
       this.quiet = 0;
       if (typeof e.data === 'string') return this.told(JSON.parse(e.data) as Tell);
       // After a hold-up many of these arrive at once. Only the last one counts, or everybody would jump back first.
-      this.latest = readNews(e.data as ArrayBuffer);
+      const news = readNews(e.data as ArrayBuffer);
       this.newsAt = this.at.now();
+      // But a bomb that one of the others told of must not get lost with it, unless the page sleeps and it is long gone.
+      const old = this.newsAt - this.lookedAt < OLD ? this.latest : null;
+      news.racers.forEach(({ moving }, i) => {
+        const fresh = moving.bomb && !this.bombed[i];
+        this.bombed[i] = moving.bomb;
+        moving.bomb = fresh || !!old?.racers[i]?.moving.bomb;
+      });
+      this.latest = news;
     };
     ws.onclose = () => {
       if (ws === this.ws && this.wanted) this.again();
@@ -162,10 +176,14 @@ export class Link {
       this.tries = 0;
       this.lobby = m;
       this.code = m.code;
+      if (!m.racing) this.left = null;
       this.kind = m.kinds[m.you];
       this.at.kept.setItem(`room-${m.code}`, m.token);
       this.onRoom(m);
     } else if (m.t === 'start') {
+      this.seed = m.seed;
+      // They went back while the connection was down, so the server has not heard of it.
+      if (m.seed === this.left) return this.ask({ t: 'back', seed: m.seed });
       this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late, m.faces);
     } else if (m.t === 'late') {
       this.onLate(m.id, m.name, m.face);
@@ -239,13 +257,15 @@ export class Link {
 
   /** Takes over a bot in the race that is on. */
   jump(): void {
+    this.left = null;
     this.ask({ t: 'jump' });
   }
 
   /** Back from the race to the room. */
   back(): void {
     this.race = null;
-    this.ask({ t: 'back' });
+    this.left = this.seed;
+    this.ask({ t: 'back', seed: this.seed ?? undefined });
   }
 
   leave(): void {
@@ -267,6 +287,7 @@ export class Link {
     this.race = race;
     this.you = you;
     this.latest = null;
+    this.bombed = [];
     this.newsAt = this.at.now();
     race.judge = false;
     for (const r of race.racers) r.remote = r.id !== you;
@@ -321,7 +342,7 @@ export class Link {
       r.finishedAt = s.finishedAt;
       if (i !== this.you) {
         r.remote = true;
-        if (net && Math.abs(race.track.apart(r.s, race.track.placeOf(s.progress))) > 40) jump(r, s);
+        if (Math.abs(race.track.apart(r.s, race.track.placeOf(s.progress))) > 40) jump(r, s);
         r.progress = s.progress;
         race.follow(r, s.moving, age);
       } else if (n.spell !== this.spell) {
@@ -344,6 +365,7 @@ export class Link {
     const now = this.at.now();
     const { latest } = this;
     this.latest = null;
+    this.lookedAt = now;
     if (latest && now - this.newsAt < OLD) this.news(latest);
     if (now - this.newsAt > SILENCE) this.release(race);
     if (this.spell === null || now - this.sentAt < SEND_EVERY || this.ws?.readyState !== OPEN) return;

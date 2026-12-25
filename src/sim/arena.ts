@@ -76,5 +76,5 @@ export function addBlockColliders(R: typeof RAPIER, world: RAPIER.World, blocks:
 
 /** How much later than the others a place has its turn. */
 const lateAt = (a: Arena, x: number, z: number): number => a.holes?.find((h) => Math.hypot(h.x - x, h.z - z) < h.radius + 2)?.late ?? 0;
-/** How high the lava stands on a path that floods, or the water where the ice has broken. It is -Infinity where and when there is none. */
-export const floodAt = (a: Arena, x: number, z: number, time: number): number => (a.kind(x, z) === 'flood' && tideAt(time, lateAt(a, x, z)) === 2 ? a.flood : -Infinity);
+/** How high the lava stands on a path that floods, or the water where the ice has broken. It is -Infinity where and when there is none. The time comes first, because `kind` takes far longer to say, and every vehicle asks in every step. */
+export const floodAt = (a: Arena, x: number, z: number, time: number): number => (tideAt(time, lateAt(a, x, z)) === 2 && a.kind(x, z) === 'flood' ? a.flood : -Infinity);
