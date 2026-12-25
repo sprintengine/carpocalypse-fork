@@ -7,7 +7,7 @@ import { livery, buildSeatedRider, buildPart, buildVehicle, type VehicleModel } 
 import { PRICE, type Garage } from './garage';
 import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
 import { BITES, type Bite } from './sim/cast';
-import { MAP_IDS, MAPS, mapsFor, modeOf, type MapId, type Mode } from './sim/maps';
+import { MAP_IDS, MAPS, mapsFor, modesOf, type MapId, type Mode } from './sim/maps';
 import type { MapData, Skulls } from './sim/maps/map';
 import type { Track } from './sim/track';
 import { KINDS, SPECS, type VehicleKind } from './sim/vehicle';
@@ -26,7 +26,8 @@ const CALLED: Record<PartName, string> = {
   flag: 'Torn flag', spikes: 'Spikes', claws: 'Claws', horns: 'Horns', skull: 'Skull',
 };
 /** What people can play. The words are for the buttons. */
-const MODES: Record<Mode, string> = { race: 'Race', flags: 'Capture the flag' };
+const MODES: Partial<Record<Mode, string>> = { race: 'Race', flags: 'Capture the flag' };
+const modeOf = (id: MapId): Mode => modesOf(id)[0];
 const BOTS: Record<Bite, string> = { easy: 'Easy', carnage: 'Carnage' };
 /** How hard a map is, for people who cannot see its skulls. */
 const HARD: Record<Skulls, string> = { 1: 'easy', 2: 'medium', 3: 'hard' };
@@ -102,7 +103,7 @@ export class Menu {
     for (const mode of Object.keys(MODES) as Mode[]) {
       const b = document.createElement('button');
       b.dataset.mode = mode;
-      b.textContent = MODES[mode];
+      b.textContent = MODES[mode]!;
       b.addEventListener('click', () => {
         if (!this.marked || modeOf(this.marked) !== mode) this.onMap(this.last[mode] ?? mapsFor(mode)[0]);
       });

@@ -2,7 +2,7 @@ import { DT, Race, type Racer } from '../sim/race';
 import { isBite, type Bite } from '../sim/cast';
 import { gearFrom, type Gear } from '../sim/gear';
 import { teamOf } from '../sim/flags';
-import { isMap, mapAfter, MAPS, modeOf, trackOf, type MapId, type Mode } from '../sim/maps';
+import { isMap, mapAfter, MAPS, modesOf, trackOf, type MapId, type Mode } from '../sim/maps';
 import type { MapData } from '../sim/maps/map';
 import { PACE, type VehicleKind } from '../sim/vehicle';
 import { isFace, type Face } from './faces';
@@ -108,7 +108,7 @@ export class Room {
 
   /** What people play here. */
   get mode(): Mode {
-    return modeOf(this.map);
+    return modesOf(this.map)[0];
   }
 
   get racing(): boolean {
