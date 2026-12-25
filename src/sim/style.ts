@@ -1,4 +1,5 @@
 import type { Race, Racer } from './race';
+import { EXIT } from './vehicle';
 import { add, dot, len, mul, sub, type V3 } from './vec';
 
 /** What fills the boost: a long jump, a slide, passing somebody very closely, ramming somebody, a bomb that hits, a clean end of a slide, and a clean landing. */
@@ -155,7 +156,7 @@ export class Style {
     if (!d.slide || (well && (d.still += dt) < 0.3)) return;
     const f = this.feats[r.id];
     if (well) f.slide = Math.max(f.slide, d.slide);
-    if (well && d.slide > LEAST.slide) this.pay(r, 'slide', Math.min(PAY.slideMost, d.slide * PAY.slide));
+    if (well && d.slide > LEAST.slide && Math.abs(v.bent) > EXIT.bend) this.pay(r, 'slide', Math.min(PAY.slideMost, d.slide * PAY.slide));
     d.slide = 0;
   }
 

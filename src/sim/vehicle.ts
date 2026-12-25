@@ -40,10 +40,10 @@ export interface Spec {
 }
 
 export const SPECS: Record<VehicleKind, Spec> = {
-  jeep: { mass: 1400, half: v3(0.92, 0.5, 1.85), boxY: 0.32, wheelR: 0.55, wheelX: 0.98, front: 1.3, rear: -1.3, wheelY: -0.42, travel: 0.45, accel: 11.5, vmax: 33, grip: 1.5, tail: 0.68, steer: 0.55, pull: 0.3, boost: { seconds: 3, top: 1.22 } },
+  jeep: { mass: 1400, half: v3(0.92, 0.5, 1.85), boxY: 0.32, wheelR: 0.55, wheelX: 0.98, front: 1.3, rear: -1.3, wheelY: -0.42, travel: 0.45, accel: 12, vmax: 33.6, grip: 1.5, tail: 0.68, steer: 0.55, pull: 0.3, boost: { seconds: 3, top: 1.22 } },
   bike: { mass: 260, half: v3(0.24, 0.42, 0.8), boxY: 0.28, wheelR: 0.42, wheelX: 0.26, front: 0.8, rear: -0.74, wheelY: -0.3, travel: 0.42, accel: 14.5, vmax: 37, grip: 1.55, tail: 0.82, steer: 0.5, pull: 0, boost: { seconds: 1.8, top: 1.45 } },
   buggy: { mass: 950, half: v3(0.85, 0.42, 1.8), boxY: 0.25, wheelR: 0.54, wheelX: 1.08, front: 1.55, rear: -1.35, wheelY: -0.34, travel: 0.55, accel: 12.6, vmax: 34, grip: 1.55, tail: 0.68, steer: 0.55, pull: 0, boost: { seconds: 3, top: 1.22 } },
-  truck: { mass: 2700, half: v3(1.1, 0.68, 2.45), boxY: 0.62, wheelR: 0.78, wheelX: 1.25, front: 1.62, rear: -1.62, wheelY: -0.42, travel: 0.55, accel: 10.6, vmax: 31, grip: 1.42, tail: 0.6, steer: 0.5, pull: 0.3, boost: { seconds: 6, top: 1.14 } },
+  truck: { mass: 2700, half: v3(1.1, 0.68, 2.45), boxY: 0.62, wheelR: 0.78, wheelX: 1.25, front: 1.62, rear: -1.62, wheelY: -0.42, travel: 0.55, accel: 10.6, vmax: 31, grip: 1.42, tail: 0.6, steer: 0.5, pull: 0.3, boost: { seconds: 4, top: 1.14 } },
 };
 
 export interface Controls {
@@ -111,11 +111,20 @@ const VERGE = { road: 5, arena: 2.2, from: 4, to: 12 };
  */
 const BALANCE = { rate: 1.7, mid: 0.4, edge: 0.95, over: 4 };
 /**
+ * A bike turns by sliding. There is too little grip on dirt to lean into a bend, so the rider throws the back wheel out, up to
+ * `most` radians with the wheel all the way round, and it gets there `quick` times a second. How far the back is out is up to the
+ * wheel alone, so a bike never spins round without the handbrake. Gas makes it run wide only `wide` times as much as others.
+ * The back tyre keeps `tail` of its hold in a full slide, and `hold` is how firmly the rider keeps the slide where it should be.
+ * `upright` is the most that the rider can do against falling over, in rad/s².
+ */
+const BIKE = { most: 0.72, quick: 5, wide: 0.45, tail: 0.7, hold: 14, upright: 160 };
+/**
  * What a slide pays at its end. It counts while the nose points more than `least` radians into the bend, and in full from
  * `full`, at more than `pace` m/s. Once the nose is back within `done` radians, a slide that counted for `worth` seconds or
- * more gives a burst. Whoever comes round further than `spun` gets nothing.
+ * more gives a burst. Whoever comes round further than `spun` gets nothing. Neither does whoever slides without going round a
+ * bend of at least `bend` radians, or weaving down a straight would be the fastest way along it.
  */
-const EXIT = { least: 0.3, full: 0.65, pace: 10, done: 0.14, worth: 0.45, spun: 1.35, seconds: [0.45, 1.1], top: 1.16 };
+export const EXIT = { least: 0.3, full: 0.65, pace: 10, done: 0.14, worth: 0.45, spun: 1.35, bend: 0.8, seconds: [0.45, 1.1], top: 1.16 };
 /**
  * Tilting in the air. Gas lifts the nose and the brake drops it, by so much. After `after` seconds in the air, wheels that
  * come down within `clean` radians of the slope give a short burst. From `rough` radians on, a landing costs speed, and at `worst`
@@ -197,8 +206,13 @@ export class Vehicle {
   private thump = 0;
   /** For how many seconds the slide of this moment counts. */
   private slid = 0;
+  /** How far the way that it goes has turned since the last slide began, in radians, and where it went a step ago. */
+  bent = 0;
+  private headed: number | null = null;
   /** How far the driver turns the wheel, from -1 for left to 1 for right. */
   private asked = 0;
+  /** How far the nose points to the left of the way that the vehicle goes, in radians. */
+  askew = 0;
 
   constructor(
     private readonly R: typeof RAPIER,
@@ -277,7 +291,7 @@ export class Vehicle {
     this.steerAngle = 0;
     this.airTime = 0;
     this.nitro = 0;
-    this.slid = 0;
+    [this.slid, this.headed] = [0, null];
     this.lit = false;
     this.impact = 0;
     this.crewed = true;
@@ -322,7 +336,7 @@ export class Vehicle {
     const tyres = this.track.tyresAt(pos.x, pos.y, pos.z);
     const hold = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
     const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);
-    const wide = 1 - WIDE.gas * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
+    const wide = 1 - WIDE.gas * (bike ? BIKE.wide : 1) * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
     const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold * (ctl.handbrake ? 1 : wide);
 
     const perWheel = s.mass / 4;
@@ -384,7 +398,7 @@ export class Vehicle {
       w.spin += (vf / s.wheelR) * dt;
 
       let mu = s.grip * gripMul * (gone ? LAME.grip : 1);
-      if (!w.front) mu *= ctl.handbrake ? s.tail * 0.65 : loose * kicked;
+      if (!w.front) mu *= ctl.handbrake ? s.tail * 0.65 : bike ? 1 - (1 - BIKE.tail) * Math.abs(ctl.steer) : loose * kicked;
       const limit = mu * Math.max(load, perWheel * 4) * dt;
       const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1);
       let drive = 0;
@@ -405,13 +419,15 @@ export class Vehicle {
         jf *= Math.max(limit / total, 0.6);
         this.sliding = Math.max(this.sliding, clamp(Math.abs(vs) / 5, 0, 1));
       }
-      // Pushing sideways nearer the centre of mass stops the vehicle rolling over in every bend.
-      const at = add(contact, mul(up, -dot(arm, up) * 0.9));
+      // Pushing sideways nearer the centre of mass stops the vehicle rolling over in every bend. A rider balances all of it,
+      // or a bike that lands in a bend would be flat on its side at once.
+      const at = add(contact, mul(up, -dot(arm, up) * (bike ? 1 : 0.9)));
       body.applyImpulseAtPoint(add(mul(f, jf), mul(side, js)), at, true);
     }
 
     this.thump = 0;
     this.won = null;
+    this.askew = 0;
     if (this.crewed && this.grounded && this.airTime > TILT.after) this.touchDown(norm(normal));
     if (this.crewed && this.grounded && this.airTime > LANDING.after) {
       const n = norm(normal);
@@ -433,7 +449,7 @@ export class Vehicle {
         const rollRate = dot(av, fwd);
         const pitch = dot(err, left);
         const pitchRate = dot(av, left);
-        let dw = mul(fwd, clamp(roll * 90 - rollRate * 14, -60, 60) * dt);
+        let dw = mul(fwd, clamp(roll * 90 - rollRate * 14, -BIKE.upright, BIKE.upright) * dt);
         if (!this.grounded) {
           const lean = (drop(vel.y) + ctl.throttle * TILT.gas - ctl.brake * TILT.brake) * 40;
           dw = add(dw, mul(left, (pitch * 40 - pitchRate * 11 - lean) * dt));
@@ -457,16 +473,16 @@ export class Vehicle {
         const fast = Math.hypot(now.x, now.z);
         if (this.speed > 3 && ctl.throttle && fast < s.vmax) {
           const lost = Math.min(0.7, Math.sqrt(Math.max(0, 1 - (this.speed / Math.max(fast, this.speed)) ** 2)));
-          body.setLinvel(add(now, mul(v3(now.x, 0, now.z), (DRIFT.carry * (ctl.handbrake ? 1 : 1 - (1 - WIDE.carry) * swift) * Math.min(1, gripMul) * lost * ctl.throttle * dt) / fast)), true);
+          body.setLinvel(add(now, mul(v3(now.x, 0, now.z), (DRIFT.carry * (ctl.handbrake || bike ? 1 : 1 - (1 - WIDE.carry) * swift) * Math.min(1, gripMul) * lost * ctl.throttle * dt) / fast)), true);
         }
-        let yaw = yawRate + (wanted - yawRate) * Math.min(1, dt * (ctl.handbrake ? 3.5 : 5) * Math.max(0.6, hold));
+        let yaw = yawRate + (wanted - yawRate) * Math.min(1, dt * (ctl.handbrake ? 3.5 : bike ? BIKE.hold : 5) * Math.max(0.6, hold));
         // Braking takes the hold from the back tyres, and that alone may not spin anybody round. The handbrake may.
-        const askew = -Math.atan2(dot(now, left), this.speed);
+        const askew = (this.askew = -Math.atan2(dot(now, left), this.speed));
         if (!ctl.handbrake && this.speed > 0 && fast > 6 && yaw * askew > 0) yaw *= 1 - clamp((Math.abs(askew) - this.out(ctl.throttle, pace)) / 0.4, 0, 1);
         body.setAngvel(add(body.angvel(), mul(up, yaw - yawRate)), true);
         this.slideOut(Math.abs(askew), pace, dt);
       }
-    } else this.slid = 0;
+    } else [this.slid, this.headed] = [0, null];
     if (this.inWater) {
       const drag = clamp(depth, 0, 1.6) * 0.42 * dt;
       const v = body.linvel();
@@ -483,10 +499,18 @@ export class Vehicle {
 
   /** Counts how long the back is out, and pays for it once the nose is straight again. `askew` is how far it is out, in radians. */
   private slideOut(askew: number, pace: number, dt: number): void {
+    if (askew <= EXIT.done) this.headed = null;
+    else {
+      const { x, z } = this.body.linvel();
+      const way = Math.atan2(x, z);
+      if (this.headed === null) this.bent = 0;
+      else this.bent += Math.atan2(Math.sin(way - this.headed), Math.cos(way - this.headed));
+      this.headed = way;
+    }
     if (askew > EXIT.spun || pace < EXIT.pace) this.slid = 0;
     else if (askew > EXIT.done) this.slid += dt * clamp((askew - EXIT.least) / (EXIT.full - EXIT.least), 0, 1);
     else {
-      if (this.slid > EXIT.worth) this.burst('exit', clamp(this.slid / 2, EXIT.seconds[0], EXIT.seconds[1]), EXIT.top);
+      if (this.slid > EXIT.worth && Math.abs(this.bent) > EXIT.bend) this.burst('exit', clamp(this.slid / 2, EXIT.seconds[0], EXIT.seconds[1]), EXIT.top);
       this.slid = 0;
     }
   }
@@ -515,6 +539,7 @@ export class Vehicle {
 
   /** How far the back may come out without the handbrake, in radians. */
   private out(gas: number, pace: number): number {
+    if (this.kind === 'bike') return BIKE.most;
     return DRIFT.most[0] + (TIGHT.most[this.wild] - DRIFT.most[0]) * slowly(pace) * gas;
   }
 
@@ -539,6 +564,7 @@ export class Vehicle {
       const lean = clamp(-this.asked * side, -1, 1);
       return side * (way + BALANCE.rate * (lean - BALANCE.mid) + BALANCE.over * Math.max(0, Math.abs(askew) - BALANCE.edge));
     }
+    if (this.kind === 'bike' && !handbrake) return way * -this.asked + BIKE.quick * (BIKE.most * -this.asked - askew);
     const furthest = handbrake ? DRIFT.most[1] : this.out(gas, pace);
     // The nearer it is to a full slide, the more it only follows the bend.
     const full = clamp((askew * Math.sign(asked)) / furthest, 0, 2.5);

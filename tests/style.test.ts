@@ -231,7 +231,7 @@ test('a full boost lasts longest on a truck and is fastest on a bike', () => {
     return { seconds, top };
   };
   const [jeep, bike, truck] = [of('jeep'), of('bike'), of('truck')];
-  expect(truck.seconds).toBe(jeep.seconds * 2);
+  expect(truck.seconds).toBeGreaterThan(jeep.seconds);
   expect(bike.seconds).toBeLessThan(jeep.seconds);
   expect(bike.top).toBeGreaterThan(jeep.top);
 });
