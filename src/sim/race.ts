@@ -155,6 +155,8 @@ export class Race {
     this.bots = new Bots(this, this.rand);
     this.world = new RAPIER.World(v3(0, -GRAVITY, 0));
     this.world.timestep = DT;
+    // After every step the engine looks through all solid things for pieces of torn soft bodies. There are none here.
+    this.world.mapNewSoftBodies = () => {};
     const { halfX, halfZ, nx, nz } = track.world;
     this.world.createCollider(
       RAPIER.ColliderDesc.heightfield(nz, nx, track.heights, v3(halfX * 2, 1, halfZ * 2))
