@@ -161,7 +161,8 @@ export class Moves {
 
   /** Whether to believe another computer that the move of `r` was for `o`. */
   private may(r: Racer, o: Racer): boolean {
-    return this.race.foes(r, o) && (moveOf(r) !== 'flip' || len(sub(o.vehicle.pos, r.vehicle.pos)) < REACH);
+    // Who is a friend changes while people infect each other, and the news of that may come first.
+    return (!!this.race.infected || this.race.foes(r, o)) && (moveOf(r) !== 'flip' || len(sub(o.vehicle.pos, r.vehicle.pos)) < REACH);
   }
 
   /** Another computer says how often somebody has used their move, and on whom the last time. With `old` that is no news. */
@@ -182,7 +183,10 @@ export class Moves {
     const news = more > 0 && more < 8;
     if (news && !old) this.use(r, known);
     if (news) r.charge = 0;
-    Object.assign(r, { uses, whom: known });
+    // A page that slept has not counted the seconds, and the next move must not look too early.
+    if (old && r.remote) r.used = Math.max(r.used, SOON);
+    // Whoever has been burnt already does not count again.
+    Object.assign(r, { uses, whom: moveOf(r) === 'fire' && !more ? r.whom : known });
   }
 
   /** Runs after every physics step. */

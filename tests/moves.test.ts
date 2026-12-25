@@ -341,3 +341,23 @@ test('a missile flies over lava and up the other bank, but a wall stops the bump
   expect(hits / shots).toBeGreaterThan(0.75);
   race.dispose();
 });
+
+test('whoever comes back to a page that slept sees the next move at once, and nobody is burnt twice by one fire', () => {
+  const race = new Race(trackOf('canyon'), ['jeep', 'buggy'], 3, 1, 2);
+  race.time = 5;
+  const [jeep, buggy] = race.racers;
+  jeep.remote = buggy.remote = true;
+  race.moves.hear(jeep, { uses: 1, whom: [] }, false);
+  expect(jeep.used).toBe(0);
+  // The page slept for a while, and hardly any of its own time has passed.
+  race.moves.hear(jeep, { uses: 1, whom: [] }, true);
+  race.events = [];
+  race.moves.hear(jeep, { uses: 2, whom: [] }, false);
+  expect(race.events.filter((e) => e.type === 'move')).toHaveLength(1);
+
+  race.moves.hear(buggy, { uses: 1, whom: [] }, false);
+  buggy.whom.push(jeep.id);
+  race.moves.hear(buggy, { uses: 1, whom: [] }, true);
+  expect(buggy.whom).toEqual([jeep.id]);
+  race.dispose();
+});
