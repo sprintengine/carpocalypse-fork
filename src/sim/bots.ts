@@ -184,7 +184,7 @@ export class Bots {
     });
     // Go for whoever they are after, instead of the empty road.
     if (prey && !gap) line = prey.lane;
-    const lane = clamp(this.past(r, line + push), Math.min(0, 2.2 - target.half), Math.max(0, target.half - 2.2));
+    const lane = clamp(this.race.calamity?.lane(r, this.past(r, line + push)) ?? this.past(r, line + push), Math.min(0, 2.2 - target.half), Math.max(0, target.half - 2.2));
     const tx = target.x - target.tz * lane - pos.x;
     const tz = target.z + target.tx * lane - pos.z;
     const ahead = tx * v.fwd.x + tz * v.fwd.z;
@@ -201,7 +201,7 @@ export class Bots {
     const hot = !!this.race.track.map.lava;
     const join = this.join(r);
     // The road knows how fast its bends are with tyres that all hold equally well, and the back ones hold less.
-    const limit = Math.min(bend.vmax, join) * r.skill * PUSH;
+    const limit = Math.min(Math.min(bend.vmax, join) * r.skill * PUSH, this.race.calamity?.most(r) ?? Infinity);
     c.throttle = speed < limit ? easing(c.steer, speed) : 0;
     c.brake = speed > limit + 2.5 ? clamp((speed - limit) / 7, 0.2, 1) : 0;
     if (Math.abs(angle) > 1.3 && speed > 8) c.brake = 0.6;
@@ -209,7 +209,7 @@ export class Bots {
     // They blast into somebody, and otherwise use it wherever the road stays fast for a moment.
     // Whoever has too much speed flies past the landing of a jump.
     const jump = [1, 1.5, 2, 2.5].some((t) => !this.aim(r, r.s + speed * t).solid);
-    const clear = !jump && join > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9);
+    const clear = !jump && (this.race.calamity?.most(r) ?? Infinity) > speed && join > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9);
     c.boost = r.fuel > (v.lit ? 0 : prey ? 0.1 : 0.25) && Math.abs(angle) < (prey ? 0.3 : 0.2) && clear;
     c.bomb = this.chased(r);
     // They slide through wide bends on purpose, because that earns boost. A bike would fall over, and beside lava it ends badly.

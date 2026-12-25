@@ -262,6 +262,7 @@ export class Link {
     // the usual delay makes everybody speed up and slow down with each message.
     const age = Math.min(MAX_AGE * PACE, Math.max(0, race.time - n.time));
     if (n.match) race.flags?.hear(n.match);
+    if (race.calamity) race.calamity.since = n.calamity;
     // Nobody is on a road in capture the flag.
     const net = race.flags ? undefined : race.track.net;
     // On a map with ways the road has to be found again as well.

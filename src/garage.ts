@@ -1,4 +1,5 @@
 import { gearFrom, PARTS_OF, PLACES, type Gear, type PartName, type Place } from './sim/gear';
+import type { Skulls } from './sim/maps/map';
 
 /** What each part costs. The first is about one good race, and the last about five. */
 export const PRICE: Record<PartName, number> = {
@@ -10,10 +11,13 @@ export const PRICE: Record<PartName, number> = {
 /** What each of their stunts in a race is worth, and the most that all of them add up to. */
 const STUNT = { each: 3, most: 30 };
 
-/** The points for a race. Everybody who gets to the finish earns some. */
-export function earned(place: number, stunts: number): number {
+/** How many times the points a race on a harder map pays. */
+const TIMES: Record<Skulls, number> = { 1: 1, 2: 1.5, 3: 2 };
+
+/** The points for a race. Everybody who gets to the finish earns some. Capture the flag has no skulls and pays them once. */
+export function earned(place: number, stunts: number, skulls: Skulls = 1): number {
   const base = place < 4 ? [100, 85, 75][place - 1] : Math.max(10, 74 - (place - 3) * 4);
-  return base + Math.min(STUNT.most, stunts * STUNT.each);
+  return Math.round((base + Math.min(STUNT.most, stunts * STUNT.each)) * TIMES[skulls]);
 }
 
 interface Kept {

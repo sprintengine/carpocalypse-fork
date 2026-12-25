@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import { earned, Garage, keptFrom, PRICE } from '../src/garage';
 import { gearFrom, PARTS_OF, type PartName } from '../src/sim/gear';
+import { mapsFor, MAPS } from '../src/sim/maps';
+import type { MapData } from '../src/sim/maps/map';
 
 const shelf = (): Pick<Storage, 'getItem' | 'setItem'> => {
   let kept: string | null = null;
@@ -13,6 +15,21 @@ test('a better place always earns more, and stunts add a little', () => {
   expect([all[0], all[19]]).toEqual([100, 10]);
   expect(earned(5, 4) - earned(5, 0)).toBe(12);
   expect(earned(5, 99) - earned(5, 0)).toBe(30);
+});
+
+test('a race on a harder map pays more, for the place and the stunts together', () => {
+  expect(([1, 2, 3] as const).map((skulls) => earned(1, 0, skulls))).toEqual([100, 150, 200]);
+  // 85 for the second place and 6 for two stunts. Half a point counts as a whole one.
+  expect(([1, 2, 3] as const).map((skulls) => earned(2, 2, skulls))).toEqual([91, 137, 182]);
+});
+
+test('every race map has skulls, and capture the flag has none and pays the plain points', () => {
+  const skulls = (id: keyof typeof MAPS): MapData['skulls'] => (MAPS[id] as MapData).skulls;
+  for (const id of mapsFor('race')) expect([1, 2, 3], id).toContain(skulls(id));
+  for (const id of mapsFor('flags')) {
+    expect(skulls(id), id).toBeUndefined();
+    expect([earned(1, 0, skulls(id)), earned(5, 4, skulls(id))]).toEqual([100, 78]);
+  }
 });
 
 test('every part has a price', () => {

@@ -6,6 +6,7 @@ import { livery, buildSeatedRider, buildPart, buildVehicle, type VehicleModel } 
 import { PRICE, type Garage } from './garage';
 import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
 import { MAP_IDS, MAPS, mapsFor, modeOf, type MapId, type Mode } from './sim/maps';
+import type { MapData, Skulls } from './sim/maps/map';
 import type { Track } from './sim/track';
 import { KINDS, SPECS, type VehicleKind } from './sim/vehicle';
 
@@ -24,6 +25,9 @@ const CALLED: Record<PartName, string> = {
 };
 /** What people can play. The words are for the buttons. */
 const MODES: Record<Mode, string> = { race: 'Race', flags: 'Capture the flag' };
+/** How hard a map is, for people who cannot see its skulls. */
+const HARD: Record<Skulls, string> = { 1: 'easy', 2: 'medium', 3: 'hard' };
+const SKULL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 19 3 23 9 22 15 18 17.5V23H15.2V19.5H13.2V23H10.8V19.5H8.8V23H6V17.5L2 15 1 9 5 3ZM4.5 9 6 14 10.5 13.5V11.5ZM19.5 9 13.5 11.5V13.5L18 14ZM12 14.5 10.5 17.5H13.5Z" /></svg>';
 /** How each vehicle compares with the others, from a quarter to a full bar. */
 function bars(kind: VehicleKind): number[] {
   return ([(k) => SPECS[k].vmax, (k) => SPECS[k].grip, (k) => Math.log(SPECS[k].mass)] as ((k: VehicleKind) => number)[]).map((of) => {
@@ -104,7 +108,14 @@ export class Menu {
     for (const id of MAP_IDS) {
       const b = document.createElement('button');
       b.dataset.map = id;
-      b.textContent = MAPS[id].name;
+      const { name, skulls }: MapData = MAPS[id];
+      b.textContent = name;
+      if (skulls) {
+        b.ariaLabel = `${name}, ${HARD[skulls]}`;
+        const row = document.createElement('i');
+        row.innerHTML = SKULL.repeat(skulls);
+        b.append(row);
+      }
       b.addEventListener('click', () => this.onMap(id));
       $('#maps').append(b);
     }

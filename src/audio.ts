@@ -149,7 +149,8 @@ export class Sound {
     let l = this.loops.get(name);
     if (!l) {
       if (vol < 0.001) return;
-      const b = this.buffer(name);
+      // The same recording can go round twice, with a second name behind the #.
+      const b = this.buffer(name.split('#')[0]);
       if (!b) return;
       const src = ctx.createBufferSource();
       src.buffer = this.seamless(b);
@@ -279,6 +280,17 @@ export class Sound {
   /** The rumble and the crackle of lava. `near` runs from 0 far away to 1 right above it. */
   lava(near: number): void {
     this.loop('lava', near * 0.42, 1, 600 + near * near * 9000, 0.3);
+  }
+
+  /** The ground shakes: a recording of mud that plays so slowly that only a deep rumble is left. */
+  quake(near: number): void {
+    this.loop('ground-mud#quake', near * 1.5, 0.42, 260 + near * 500, 0.12);
+  }
+
+  /** Wood or ice breaks. */
+  crack(near: number): void {
+    this.shot('fence', near, 0.42 + Math.random() * 0.12);
+    this.shot('knock', near * 0.8, 0.4);
   }
 
   boost(near: number): void {

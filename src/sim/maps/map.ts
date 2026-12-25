@@ -141,9 +141,14 @@ export interface Net {
   finish: number;
 }
 
+/** How hard a race map is. Three is the hardest. */
+export type Skulls = 1 | 2 | 3;
+
 /** Everything about a map that the race itself needs. It has no browser code, because the server uses it too. */
 export interface MapData {
   name: string;
+  /** How hard it is. A race on a harder map earns more points. A map for capture the flag has none. */
+  skulls?: Skulls;
   /** One line about it, for the map screen. */
   line: string;
   /** Half of the size of the land, along X and Z, in whole metres. */
