@@ -267,6 +267,25 @@ test('the match ends after three flags, or when the time is up', () => {
   expect(end([1, 1], RULES.limit + RULES.extra + 0.1)).toBe('draw');
 });
 
+test('the clock stands still once the match is over', () => {
+  const end = (score: [number, number], time: number): [number, number] => {
+    const { race, flags, run } = match();
+    [flags.score[0], flags.score[1]] = score;
+    race.time = time;
+    run();
+    const at = flags.left;
+    run(1);
+    const later = flags.left;
+    race.dispose();
+    return [at, later];
+  };
+  // Whoever leads when the time is up has won, so there are no two minutes more.
+  expect(end([1, 2], RULES.limit - DT / 2)).toEqual([0, 0].map((n) => expect.closeTo(n, 1)));
+  const [at, later] = end([3, 1], 60);
+  expect(at).toBeCloseTo(RULES.limit - 60, 0);
+  expect(later).toBe(at);
+});
+
 test('a fresh page does not tell old news, but it does tell what comes after', () => {
   const [server, page] = [match(), match()];
   Object.assign(server.flags.lives[0], { scored: 1 });

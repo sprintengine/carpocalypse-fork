@@ -134,12 +134,18 @@ export class Flags {
 
   /** How long the match still takes. After the usual time it is what is left of the time in which the next flag wins. */
   get left(): number {
-    const { time } = this.race;
+    const { time } = this;
     return Math.max(0, (time > RULES.limit ? RULES.limit + RULES.extra : RULES.limit) - Math.max(0, time));
   }
 
   get late(): boolean {
-    return this.race.time > RULES.limit;
+    return this.time > RULES.limit;
+  }
+
+  /** The time that the clock shows. It stands still once the match is over, just before the step that ended it, or a match that ends on time would show the two minutes more. */
+  private get time(): number {
+    const { racers, time } = this.race;
+    return this.won === null ? time : (racers[0].finishedAt ?? time) - 1.5 * this.race.world.timestep;
   }
 
   /** Runs after every physics step. */
