@@ -17,14 +17,16 @@ import { Director, SOLID } from './render/director';
 import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
 import { detail, lacquer } from './render/kit';
-import { autoFor, chosen, Judge, keepPixels, keptPixels, LEVELS, levelFor, LOOKS, ratioFor, SOFTEST, suggest } from './render/level';
+import { autoFor, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
 import { Probes } from './render/probes';
-import { HAZE, SUN_DIR } from './render/rock';
+import { HAZE } from './render/rock';
 import { buildStage, type Stage } from './render/stage';
+import { Sun } from './render/sun';
 import { quality } from './render/surface';
 import { Podium } from './podium';
+import { Rate } from './rate';
 import { Nameplate } from './nameplate';
 import { Settings } from './settings';
 import { gearOf, type Gear } from './sim/gear';
@@ -59,33 +61,31 @@ const phone = input.touch;
 if (phone) document.body.classList.add('touch');
 /** How good the picture is on this device. */
 const level = levelFor();
-const gfx = LOOKS[level];
+const gfx = lookFor(level);
+const lean = !gfx.land;
+const filmed = needsFilm(gfx);
 
-const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#view'), antialias: !gfx.rich && level !== 'low', powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#view'), antialias: !filmed && gfx.smooth > 0, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.08;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(HAZE, 160, 1250);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 2600);
-const sun = new THREE.DirectionalLight('#ffd9a0', 4.3);
-sun.castShadow = true;
-sun.shadow.mapSize.setScalar(gfx.shadow);
-const { span } = gfx;
-Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 10, far: 330 });
-sun.shadow.bias = -0.0006;
-sun.shadow.normalBias = 0.06;
+const sun = new Sun(renderer, scene, gfx);
 const ambient = new THREE.HemisphereLight();
-scene.add(sun, sun.target, ambient);
+scene.add(ambient);
 
-if (gfx.rich) lacquer();
+if (gfx.paint) lacquer();
 /** What a camera adds to the picture, such as glow. It costs too much for a phone, so phones do not even load it. */
-const film = gfx.rich ? await import('./render/film').then(({ Film }) => new Film(renderer, gfx.grand)) : null;
-const maxRatio = Math.min(devicePixelRatio, gfx.ratio);
-let ratio = ratioFor(keptPixels(level) ?? gfx.pixels, innerWidth, innerHeight, maxRatio);
+const film = filmed ? await import('./render/film').then(({ Film }) => new Film(renderer, gfx, sun)) : null;
+/** How sharp the picture is to begin with. Somebody who asked for a number of pixels gets those. */
+const firstRatio = (): number => {
+  const most = mostFor(level, gfx, devicePixelRatio);
+  return gfx.scale ? most : ratioFor(keptPixels(level) ?? SHARP[level].pixels, innerWidth, innerHeight, most);
+};
+let ratio = firstRatio();
 /** The sharpest picture that this machine has not failed to keep up with. */
-let best = maxRatio;
+let best = mostFor(level, gfx, devicePixelRatio);
 let raised = false;
 /** Whether this machine is fast enough for the mirror image in a river. It gets a second chance, and no more. */
 let mirrors = true;
@@ -117,8 +117,8 @@ $('#mute').addEventListener('click', () => {
 // Phones stop the sound during a call, so later ones bring it back.
 for (const type of ['click', 'keydown', 'pointerup']) addEventListener(type, () => sound.start());
 
-Object.assign(quality, { size: gfx.size, sharp: gfx.sharp, fine: gfx.fine, film: gfx.grand });
-detail(LEVELS.indexOf(level) as 0 | 1 | 2 | 3);
+Object.assign(quality, TEXTURES[gfx.textures], { film: filmed });
+detail(gfx.cars as 0 | 1 | 2 | 3);
 
 await initPhysics();
 /** What the camera looks at, which is also where the light and the shadows are at their best. */
@@ -146,7 +146,7 @@ if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([n
 blank.dispose();
 reflect(stage);
 function setStage(id: MapId): Stage {
-  const s = buildStage(id, gfx.lean, gfx.grand);
+  const s = buildStage(id, lean, gfx.land === 2);
   // While the pictures for the mirror images are taken, the land itself is lit by the sky alone.
   const env = new THREE.Scene();
   env.add(s.sky);
@@ -156,8 +156,8 @@ function setStage(id: MapId): Stage {
   const { air } = s;
   scene.environmentIntensity = air.shine;
   Object.assign(scene.fog as THREE.Fog, { color: new THREE.Color(air.haze), near: air.fog[0], far: air.fog[1] });
-  sun.color.set(air.sun[0]);
-  sun.intensity = air.sun[1];
+  sun.light.color.set(air.sun[0]);
+  sun.light.intensity = air.sun[1];
   ambient.color.set(air.above);
   ambient.groundColor.set(air.below);
   ambient.intensity = air.ambient;
@@ -167,7 +167,7 @@ function setStage(id: MapId): Stage {
 }
 /** Gets ready what shiny things on a new map mirror. */
 function reflect(s: Stage): void {
-  probes = new Probes(renderer, scene, s.track, gfx.probes, gfx.steps, (at, take) => {
+  probes = new Probes(renderer, scene, s.track, PROBES[gfx.shine].count, PROBES[gfx.shine].steps, (at, take) => {
     // Only the land and the light belong in the picture.
     const away = [...s.small, ...scene.children.filter((o) => o !== s.group && !(o as THREE.Light).isLight)].filter((o) => o.visible);
     const [eye, env] = [focus.clone(), scene.environment];
@@ -177,14 +177,14 @@ function reflect(s: Stage): void {
     ambient.intensity = s.air.ambient;
     scene.environmentIntensity = s.air.shine;
     focus.copy(at);
-    light();
+    sun.at(focus, true);
     take();
     focus.copy(eye);
     scene.environment = env;
     for (const o of away) o.visible = true;
   });
   scene.environment = probes.texture;
-  mirror = gfx.rich && s.water ? new Mirror(s.track, [...s.small, s.water.mesh]) : null;
+  mirror = gfx.river && s.water ? new Mirror(s.track, [...s.small, s.water.mesh]) : null;
   if (mirror) {
     mirror.on = mirrors;
     s.water!.reflect(mirror);
@@ -322,7 +322,7 @@ function home(): void {
     race.time = -0.1;
     while (race.time < 4) race.step();
     race.events = [];
-    actors = new Actors(race, gfx.lean);
+    actors = new Actors(race, lean);
     scene.add(actors.group);
     beware(false);
     director = new Director(race, actors);
@@ -333,7 +333,7 @@ function home(): void {
 /** Gets the calamity of this race ready. */
 function beware(heard: boolean): void {
   if (!race!.calamity) return;
-  calamity = new CalamityModel(race!, stage, gfx.lean, heard ? sound : null);
+  calamity = new CalamityModel(race!, stage, lean, heard ? sound : null);
   scene.add(calamity.group);
 }
 /** Takes the race off the track. */
@@ -491,7 +491,7 @@ const look = new THREE.Vector3();
 /** Where it looks in this frame, which is the other way while the player looks behind. */
 const gaze = new THREE.Vector3();
 /** How steeply the road goes down, on a map that goes down a mountain. The camera leans over with it. */
-let lean = 0;
+let tip = 0;
 /** How much of its usual way back the camera has, when a roof or a root is in the way. */
 let near = 1;
 
@@ -517,7 +517,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
   mine = friends?.you ?? 0;
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed);
-  actors = new Actors(race, gfx.lean, wears);
+  actors = new Actors(race, lean, wears);
   scene.add(actors.group);
   beware(true);
   if (race.flags) {
@@ -1096,12 +1096,12 @@ function moveCamera(dt: number): void {
   const size = { jeep: 6.9, buggy: 6.7, truck: 9, bike: 5.4 }[v.kind] + (portrait ? 3 : 0);
   // A driver in the air is small, so the camera goes nearer.
   const back = flying ? 5 : size + fast * 0.05;
-  if (stage.track.net && !flying && v.grounded) lean += (clamp(-v.fwd.y, 0, 0.5) - lean) * (1 - Math.exp(-3 * dt));
-  if (!stage.track.net) lean = 0;
-  const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3 + back * lean * 2.3, focus.z - Math.cos(camYaw) * back);
+  if (stage.track.net && !flying && v.grounded) tip += (clamp(-v.fwd.y, 0, 0.5) - tip) * (1 - Math.exp(-3 * dt));
+  if (!stage.track.net) tip = 0;
+  const target = new THREE.Vector3(focus.x - Math.sin(camYaw) * back, focus.y + size * 0.4 + 0.3 + back * tip * 2.3, focus.z - Math.cos(camYaw) * back);
   // Stick to the vehicle along the ground, and follow it up and down more slowly, so that jumps feel high.
   const k = flying ? 7 : 16;
-  const ahead = new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17 - 7 * lean, focus.z + Math.cos(camYaw) * 4);
+  const ahead = new THREE.Vector3(focus.x + Math.sin(camYaw) * 4, focus.y + size * 0.17 - 7 * tip, focus.z + Math.cos(camYaw) * 4);
   // After a respawn there is no path to follow.
   if (camWas.distanceToSquared(target) > 100) {
     camWas.copy(target);
@@ -1129,9 +1129,9 @@ function moveCamera(dt: number): void {
     // The same view from the front of the vehicle. The usual one goes on underneath, so letting go is instant.
     // It is closer, because the vehicle ahead would often be in the way.
     // Downhill the road falls away under it, and the slope behind rises.
-    camera.position.set(focus.x + (focus.x - camPos.x) * 0.6, camPos.y - back * lean * 2.9, focus.z + (focus.z - camPos.z) * 0.6);
+    camera.position.set(focus.x + (focus.x - camPos.x) * 0.6, camPos.y - back * tip * 2.9, focus.z + (focus.z - camPos.z) * 0.6);
     camera.position.y = Math.max(camera.position.y, stage.track.heightAt(camera.position.x, camera.position.z) + 1.1);
-    gaze.set(focus.x * 2 - look.x, look.y + 11 * lean, focus.z * 2 - look.z);
+    gaze.set(focus.x * 2 - look.x, look.y + 11 * tip, focus.z * 2 - look.z);
   }
   shake *= Math.max(0, 1 - dt * 6);
   camera.position.x += (Math.random() - 0.5) * shake;
@@ -1142,13 +1142,6 @@ function moveCamera(dt: number): void {
   camera.updateProjectionMatrix();
 }
 
-/** The shadow box follows the action in whole steps, which stops the shadow edges from shimmering. */
-function light(): void {
-  const step = (span * 2) / sun.shadow.mapSize.x * 8;
-  tmp.set(Math.round(focus.x / step) * step, Math.round(focus.y / step) * step, Math.round(focus.z / step) * step);
-  sun.target.position.copy(tmp);
-  sun.position.copy(tmp).addScaledVector(SUN_DIR, 170);
-}
 /** Dark maps get more light in the garage, so that people see what they pick. */
 function soften(garage: boolean): void {
   const { air } = stage;
@@ -1197,11 +1190,12 @@ function chore(): void {
   chores = probes.next();
 }
 let busy = 0;
+const rate = new Rate();
 /** Whether the next picture gets another sharpness. */
 let sharpen = false;
 const judge = new Judge(renderer.getContext() as WebGL2RenderingContext, level, phone);
 /** On high and ultra a sharp picture matters more than a slow frame now and then. The other settings have to run smoothly. */
-const strict = !gfx.rich;
+const strict = !filmed;
 const [WEIGHT, LIMIT] = strict ? [16, 320] : [3, 80];
 /** Draws a vehicle on the whole screen, just before the real picture goes over it, and keeps the middle. */
 function portrait(): string {
@@ -1219,7 +1213,7 @@ function portrait(): string {
   focus.copy(menu.focus);
   stage.around(camera.position);
   soften(true);
-  light();
+  sun.at(focus, true);
   probes.look(focus);
   paint();
   const small = document.createElement('canvas');
@@ -1331,18 +1325,19 @@ function frame(now: number): void {
   stage.timed(race?.time ?? 0);
   stage.tick(clockT, dt, camera);
   soften(menu.group.visible || !!podium);
-  light();
+  sun.at(focus);
   probes.look(focus);
   if (current === 'race' && !busy) judge.start();
   // A new size wipes the screen, so it has to come just before the picture is drawn, and not after.
   if (sharpen) resize();
   sharpen = false;
   paint(dt);
-  judge.stop(ratio, Math.min(devicePixelRatio, LOOKS.high.ratio));
+  judge.stop(ratio, Math.min(devicePixelRatio, SHARP.high.ratio));
+  rate.tick(real, renderer.domElement);
 
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
   if (busy) busy--;
-  else if (real < 0.25) {
+  else if (gfx.adapt && real < 0.25) {
     // This adds up when more than one frame in 4 is slow, or one in 17 on the settings that have to run smoothly.
     slow = real > 1 / 45 ? slow + WEIGHT : Math.max(0, slow - 1);
     quick = real < 1 / 55 ? quick + 1 : 0;
@@ -1357,7 +1352,7 @@ function frame(now: number): void {
       raised = false;
       slow = quick = 0;
       sharpen = true;
-      if (strict) keepPixels(level, innerWidth * innerHeight * ratio ** 2);
+      if (strict && !gfx.scale) keepPixels(level, innerWidth * innerHeight * ratio ** 2);
     } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen()) {
       // Even a soft picture is too much for this machine, so the next visit starts one setting lower.
       judge.end();
@@ -1368,7 +1363,7 @@ function frame(now: number): void {
       raised = true;
       quick = 0;
       sharpen = true;
-      if (strict) keepPixels(level, innerWidth * innerHeight * ratio ** 2);
+      if (strict && !gfx.scale) keepPixels(level, innerWidth * innerHeight * ratio ** 2);
     } else if (quick > 900 && mirror && !mirrors && !tried) {
       // One bad moment does not count, but two do.
       mirror.on = mirrors = tried = true;
@@ -1395,4 +1390,13 @@ if (!invited) {
 requestAnimationFrame(frame);
 if (invited) meet();
 sound.preload();
-settings = new Settings(autoFor(), input, sound);
+settings = new Settings(autoFor(), input, sound, rate, !!film);
+/** Shows at once what can be changed without loading the game again. */
+settings.onLook = (now: Look) => {
+  for (const k of KNOBS) if (isLive(k, !!film)) gfx[k] = now[k];
+  film?.set(gfx);
+  ratio = firstRatio();
+  best = mostFor(level, gfx, devicePixelRatio);
+  slow = quick = 0;
+  resize();
+};

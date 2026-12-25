@@ -64,7 +64,7 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #badge .go { justify-self: end; font-size: 1em; }
 #settings { z-index: 5; overflow-y: auto; touch-action: pan-y; background: rgb(24 9 4 / .55); outline: none; font-size: clamp(18px, 3.4vh, 28px); }
 .settings #settings { display: grid; pointer-events: auto; }
-#settings > div { margin: auto; display: grid; grid-template-rows: repeat(4, auto) 1fr auto; align-items: start; gap: 0 clamp(28px, 5vw, 80px); padding: clamp(10px, 4vh, 40px) clamp(28px, 5vw, 64px); background: rgb(34 12 5 / .94); clip-path: polygon(28px 0, 100% 0, calc(100% - 28px) 100%, 0 100%); }
+#settings > div:not(#graphics) { margin: auto; display: grid; grid-template-rows: repeat(5, auto) 1fr auto; align-items: start; gap: 0 clamp(28px, 5vw, 80px); padding: clamp(10px, 4vh, 40px) clamp(28px, 5vw, 64px); background: rgb(34 12 5 / .94); clip-path: polygon(28px 0, 100% 0, calc(100% - 28px) 100%, 0 100%); }
 #settings button:not(.go) { min-height: clamp(35px, 6.4vh, 52px); text-align: left; }
 #settings button:not(.go):hover, #settings [aria-pressed="true"] { color: #ffd21f; }
 #settings :focus-visible { outline: 3px solid #ffd21f; }
@@ -78,16 +78,37 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #settings p { padding-left: 5.5em; font-weight: 600; font-size: .8em; opacity: .85; }
 /* A phone has nothing to change here, unless it has a keyboard or a gamepad. */
 #controls, #usual { display: none; }
-.driven #controls { display: grid; grid-column: 2; grid-row: 1 / span 5; }
-.driven #usual:not([hidden]) { display: block; grid-column: 2; grid-row: 6; justify-self: start; align-self: end; padding: 0 .3em; opacity: .8; }
+.driven #controls { display: grid; grid-column: 2; grid-row: 1 / span 6; }
+.driven #usual:not([hidden]) { display: block; grid-column: 2; grid-row: 7; justify-self: start; align-self: end; padding: 0 .3em; opacity: .8; }
 #controls button { display: flex; align-items: center; gap: .4em; min-width: 12.5em; padding: 0 .3em; }
 #controls kbd { min-width: 1.7em; padding: 0 .45em; border-radius: .25em; font: inherit; font-size: .85em; font-style: normal; line-height: 1.5; text-align: center; background: rgb(255 255 255 / .16); }
 #controls kbd:first-of-type { margin-left: auto; }
 #controls kbd.round { border-radius: 1em; }
 #controls .asks { color: #ffd21f; }
 #controls .asks kbd { background: #ffd21f; color: #2a1206; }
-#close { grid-row: 6; grid-column: 1; justify-self: start; margin-top: clamp(6px, 2.4vh, 24px); }
+#close { grid-row: 7; grid-column: 1; justify-self: start; margin-top: clamp(6px, 2.4vh, 24px); }
 @media (orientation: portrait) { .driven #controls, .driven #usual:not([hidden]) { grid-column: 1; grid-row: auto; } #close { grid-row: auto; } }
+#finer { justify-self: start; margin-left: 4em; padding: 0 .4em; border-bottom: 3px solid rgb(255 255 255 / .45); }
+/* All the graphics options are on one side, so that people see what they change. */
+#settings.finer { background: none; }
+#settings.finer > div:not(#graphics) { display: none; }
+#graphics { display: none; width: min(21em, 100vw); min-height: 100%; margin-left: auto; padding: 0 max(18px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) 28px; font-size: clamp(17px, 2.7vh, 23px); background: rgb(34 12 5 / .9); }
+.finer #graphics { display: block; }
+#graphics header { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 .6em; margin: 0 -10px; padding: max(6px, env(safe-area-inset-top)) 10px 6px; background: rgb(34 12 5); }
+#graphics h2 { font-size: 1.4em; }
+#graphics p { grid-column: 1 / -1; padding: 0; font-size: .85em; line-height: 1.25; }
+#about-option { min-height: 3.75em; }
+#graphics [role="status"] { color: #ffd21f; }
+#coarser { padding: 0 .4em; font-size: 1.4em; }
+#plain { font-size: .85em; text-decoration: underline; }
+#plain[hidden] { display: none; }
+#options h3 { margin: .7em 0 .1em; font-size: .85em; opacity: .7; }
+#options button { display: flex; align-items: center; gap: .6em; width: 100%; padding: 0 .3em; }
+#options kbd { min-width: 3.4em; margin-left: auto; padding: 0 .5em; border-radius: .25em; font: inherit; font-size: .9em; line-height: 1.5; text-align: center; background: rgb(255 255 255 / .16); }
+#options .own kbd { background: #ffd21f; color: #2a1206; }
+#rate { position: fixed; z-index: 7; top: max(4px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 0 .6em; border-radius: .3em; font: 600 14px/1.6 ui-monospace, monospace; white-space: nowrap; background: rgb(0 0 0 / .6); pointer-events: none; }
+#settings.finer ~ #rate { left: 8px; transform: none; }
+#rate[hidden] { display: none; }
 /* Something to look at while the game or another map loads. The bar moves by itself, because loading keeps the page busy. */
 .loading { background: #2a1007; }
 .loading #menu, .loading #home { display: block; }
