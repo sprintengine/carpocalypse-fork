@@ -1,4 +1,4 @@
-import { armour } from './damage';
+import { ARMOUR } from './damage';
 import { ventAt, VENT, type Arena } from './arena';
 import { clamp } from './noise';
 import { navOf, type Nav } from './nav';
@@ -207,7 +207,8 @@ export class Flags {
   }
 
   private rams(dt: number): void {
-    const { racers, time } = this.race;
+    const { race } = this;
+    const { racers, time } = race;
     for (const a of racers) {
       for (const b of racers) {
         if (b.id <= a.id || teamOf(a.id) === teamOf(b.id) || this.out(a) || this.out(b)) continue;
@@ -228,8 +229,8 @@ export class Flags {
         if (hit < RAM.least) continue;
         this.hitAt[pair] = time;
         const n = (hit - RAM.least) * RAM.each + RAM.once;
-        this.hurt(b, n * armour(w, mul(dir, -1)), a);
-        this.hurt(a, n * armour(v, dir), b);
+        this.hurt(b, n * (race.damage.armour(b, a) ?? ARMOUR.rest), a);
+        this.hurt(a, n * (race.damage.armour(a, b) ?? ARMOUR.rest), b);
       }
     }
   }

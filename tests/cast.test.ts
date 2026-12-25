@@ -5,6 +5,7 @@ import { teamOf } from '../src/sim/flags';
 import { gearOf, PLACES } from '../src/sim/gear';
 import { trackOf } from '../src/sim/maps';
 import { initPhysics, Race, RACERS } from '../src/sim/race';
+import { HOME, racing } from './network';
 import { Room } from '../src/net/room';
 import type { Ask, Tell } from '../src/net/wire';
 import { KINDS } from '../src/sim/vehicle';
@@ -81,4 +82,10 @@ test('a room keeps how hard the bots play, tells everybody, and changes it only 
   expect(last('room').bots).toBe('easy');
   now += 1;
   room.close();
+});
+
+test('whoever opens a room brings how hard the bots play, and every screen hears it', () => {
+  const { net, friends } = racing([HOME, HOME], 'canyon', 'easy');
+  expect([...net.rooms.values()][0]['race']!.bite).toBe('easy');
+  for (const f of friends) expect([f.link.lobby!.bots, f.race!.bite]).toEqual(['easy', 'easy']);
 });

@@ -134,7 +134,7 @@ export class Race {
   private readonly bots: Bots;
   private order: Racer[] = [];
   private readonly style: Style;
-  private readonly damage = new Damage(this);
+  readonly damage = new Damage(this);
   readonly bombs: Bombs;
   /** The one big thing that happens near the end, on a map that has one. */
   readonly calamity: Calamity | null;
