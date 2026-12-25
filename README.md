@@ -14,6 +14,9 @@ come off, and the vehicle is back on the road after a few seconds.
 Whoever leaves the road is put back on it, but has to stand there for two seconds. The key that puts you back costs the same.
 Bikes wait only one second, because they come off more often.
 
+Holding the gas all the way round is slow. With the wheel turned, gas makes you run wide, and the loose ground beside the road
+slows you down. Lift or brake before a bend, and put your foot down again on the way out.
+
 Blue strips on the road give a short burst of speed. Two of them lead to a jump. You also earn a boost of your own by
 driving boldly: with long jumps, long slides, close passes and by ramming people. A truck's boost lasts twice as long, and a
 bike's is short but much faster. You choose when to use it, and a

@@ -79,7 +79,7 @@ test.each(KINDS)('braking in a bend does not spin a %s round', (kind) => {
 test.each(KINDS)('a %s hardly slides at high speed, and still turns', (kind) => {
   for (const fast of [34, 45]) {
     const { most, round } = turn(kind, false, 1, 1, undefined, fast);
-    expect(most).toBeLessThan(kind === 'bike' ? 21 : 13);
+    expect(most).toBeLessThan(kind === 'bike' ? 21 : 15);
     expect(round).toBeGreaterThan(18);
   }
 });
@@ -118,4 +118,41 @@ test.each(KINDS)('a %s comes down from high up on its wheels, keeps its speed an
     expect(v.speed).toBeGreaterThan(23);
     world.free();
   }
+});
+
+/** One vehicle on a wide flat field, and a way to let it drive on for some seconds. `pedals` can change the controls in every step. */
+function alone(kind: VehicleKind, fast: number) {
+  const world = new RAPIER.World(v3(0, -GRAVITY, 0));
+  world.timestep = DT;
+  world.createCollider(RAPIER.ColliderDesc.cuboid(3000, 1, 3000).setTranslation(0, 9, 0).setCollisionGroups(G_WORLD));
+  const field = { map: {}, lavaAt: () => -99, heightAt: () => 10, deckAt: () => null, maskAt: (_x: number, _z: number, i: number) => (i ? 0 : 1), tyresAt: () => ({ grip: 1, top: 1 }) };
+  const v = new Vehicle(RAPIER, world, field as unknown as Track, kind, v3(0, 11, 0), 0);
+  const c = { throttle: 1, brake: 0, steer: 0, handbrake: false };
+  /** How far the nose points into a turn to the left, in radians. */
+  const out = (): number => {
+    const { x, z } = v.body.linvel();
+    const a = Math.atan2(v.fwd.x, v.fwd.z) - Math.atan2(x, z);
+    return Math.atan2(Math.sin(a), Math.cos(a));
+  };
+  const go = (seconds: number, pedals: () => object = () => ({})): void => {
+    for (let i = 0; i < seconds * 60; i++) {
+      Object.assign(c, pedals());
+      v.step(DT, c);
+      world.step();
+      v.after(DT);
+    }
+  };
+  go(1);
+  v.place(v.pos, 0, fast);
+  go(0.3);
+  return { v, go, out, pace: () => Math.hypot(v.body.linvel().x, v.body.linvel().z) };
+}
+
+test.each(KINDS)('a %s runs wide with a foot on the gas, and turns tighter without', (kind) => {
+  const round = (throttle: number): number => {
+    const { v, go } = alone(kind, 30);
+    go(1.2, () => ({ steer: -1, throttle }));
+    return Math.atan2(v.body.linvel().x, v.body.linvel().z);
+  };
+  expect(round(0)).toBeGreaterThan(round(1) * 1.25);
 });

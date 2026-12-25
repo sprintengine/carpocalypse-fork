@@ -3,7 +3,7 @@ import { teamOf, type Flags } from './flags';
 import type { Field } from './nav';
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
-import { slowly } from './vehicle';
+import { slowly, easing } from './vehicle';
 
 /** What a bot does as long as nothing else comes up. The third one follows their own carrier. */
 type Role = 'attack' | 'escort' | 'chase' | 'guard';
@@ -384,7 +384,7 @@ export class Raiders {
     c.steer = clamp((angle + clamp(push, -0.5, 0.5) + slip * 0.4) * 2.6, -wheel, wheel);
     let most = Math.min(mind.most, behind);
     if (!mind.jump && v.grounded && this.danger(r)) most = 0;
-    c.throttle = speed < most ? 1 : 0;
+    c.throttle = speed < most ? easing(c.steer, speed) : 0;
     c.brake = speed > most + 2 ? clamp((speed - most) / 6, 0.25, 1) : 0;
     if (Math.abs(angle) > 1.3 && speed > 8) c.brake = 0.7;
     const straight = Math.abs(angle) < 0.2 && most > v.spec.vmax;

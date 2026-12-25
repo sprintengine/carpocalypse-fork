@@ -92,12 +92,23 @@ const CALM = { over: [2, 3.5], from: 14, to: 34, hold: 0.8 };
  */
 const TIGHT = { lock: 1.4, kick: [1.6, 1.9], most: [0.62, 0.82], spin: 0.3, tail: [0.5, 0.38], from: 13, to: 24 };
 /**
+ * Gas in a fast bend. The tyres cannot pull and turn as hard as they can at once, so with a foot on the gas and the wheel turned
+ * they lose up to `gas` of their hold, and the vehicle runs wide. Lifting or braking brings it back. This begins at the speed
+ * `from` and counts in full at `to`, in m/s. A slide at that speed gives back only `carry` of what it costs, unless
+ * it is one with the handbrake.
+ */
+const WIDE = { gas: 0.42, from: 11, to: 24, carry: 0.35 };
+/** How much loose ground slows people down, in m/s²: beside a road, so that running wide costs something, and on an arena, which is mostly loose ground. */
+const VERGE = { road: 5, arena: 2.2 };
+/**
  * Coming down on the wheels after a jump. The springs can take `soft` m/s on their own. What is faster than that ends when the
  * wheels touch, or the body would dig into the ground and lose its speed there. The most that such a landing counts for as
  * a hit is `most`, which is too little to break anything.
  */
 const LANDING = { after: 0.25, soft: 6.5, most: 20 };
 export const slowly = (pace: number): number => 1 - clamp((pace - TIGHT.from) / (TIGHT.to - TIGHT.from), 0, 1);
+/** How much gas a bot gives while it steers this hard, because full gas would make it run wide. */
+export const easing = (steer: number, pace: number): number => 1 - 0.8 * clamp((Math.abs(steer) - 0.3) / 0.4, 0, 1) * (1 - slowly(pace));
 /** How fast somebody goes, from 0 for slowly to 1 for flat out. */
 export const rush = (pace: number): number => clamp((pace - CALM.from) / (CALM.to - CALM.from), 0, 1);
 
@@ -267,12 +278,15 @@ export class Vehicle {
 
     const depth = WATER_Y - floor;
     this.inWater = !this.track.map.lava && depth > 0.15 && this.track.heightAt(pos.x, pos.z) < WATER_Y;
+    const verge = this.track.map.arena ? VERGE.arena : VERGE.road;
     const deck = this.track.deckAt(pos.x, pos.y, pos.z) !== null;
     const road = deck ? 1 : this.track.maskAt(pos.x, pos.z, 0);
     this.mud = deck ? 0 : this.track.maskAt(pos.x, pos.z, 1);
     const tyres = this.track.tyresAt(pos.x, pos.y, pos.z);
     const hold = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
-    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold;
+    const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);
+    const wide = 1 - WIDE.gas * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
+    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold * (ctl.handbrake ? 1 : wide);
 
     const perWheel = s.mass / 4;
     const k = perWheel * 105;
@@ -344,7 +358,7 @@ export class Vehicle {
       if (fast && vf > 0 && !gone) drive += share * BOOST.push * clamp((s.vmax * fast * (lame ? LAME.top : 1) - vf) / 4, 0, 1);
       if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 : ctl.brake * 7 * Math.max(0, 1 + vf / 9);
       if (ctl.throttle === 0 && ctl.brake === 0) drive -= clamp(vf * 0.5, -1.6, 1.6);
-      drive -= clamp(vf, -1, 1) * (0.25 + (1 - road) * 2.2 + this.mud * 0.7);
+      drive -= clamp(vf, -1, 1) * (0.25 + (1 - road) * verge + this.mud * 0.7);
       let jf = drive * perWheel * dt;
       let js = -vs * perWheel * 0.42;
       const total = Math.hypot(jf, js);
@@ -402,7 +416,7 @@ export class Vehicle {
         const fast = Math.hypot(now.x, now.z);
         if (this.speed > 3 && ctl.throttle && fast < s.vmax) {
           const lost = Math.min(0.7, Math.sqrt(Math.max(0, 1 - (this.speed / Math.max(fast, this.speed)) ** 2)));
-          body.setLinvel(add(now, mul(v3(now.x, 0, now.z), (DRIFT.carry * Math.min(1, gripMul) * lost * ctl.throttle * dt) / fast)), true);
+          body.setLinvel(add(now, mul(v3(now.x, 0, now.z), (DRIFT.carry * (ctl.handbrake ? 1 : 1 - (1 - WIDE.carry) * swift) * Math.min(1, gripMul) * lost * ctl.throttle * dt) / fast)), true);
         }
         let yaw = yawRate + (wanted - yawRate) * Math.min(1, dt * (ctl.handbrake ? 3.5 : 5) * Math.max(0.6, hold));
         // Braking takes the hold from the back tyres, and that alone may not spin anybody round. The handbrake may.
