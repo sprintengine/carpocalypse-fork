@@ -157,6 +157,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper.
 - `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
 - `src/net/faces.ts` names the pictures that people can pick, and `src/faces.ts` draws them.
+- `src/hud.ts` shows the place, the lap, the speed and the countdown, and afterwards the results.
 - `src/minimap.ts` draws the small map in the corner.
 - `src/chase.ts` moves the camera behind the vehicle that somebody drives.
 - `src/effects.ts` shows and plays what happens in a race: dust, sparks, crashes, warnings and praise.

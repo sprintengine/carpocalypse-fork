@@ -7,6 +7,7 @@ import { earned, Garage } from './garage';
 import { Effects } from './effects';
 import { FlagHud } from './flaghud';
 import { portraitOf } from './faces';
+import { Hud, set } from './hud';
 import { Input } from './input';
 import { Menu, type Lobby } from './menu';
 import { Minimap } from './minimap';
@@ -39,7 +40,7 @@ import { gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
 import { DT, initPhysics, Race } from './sim/race';
 import { isMap, mapAfter, MAPS, type MapId } from './sim/maps';
-import type { Award, Feat } from './sim/style';
+import type { Award } from './sim/style';
 import { TEAMS } from './sim/arena';
 import { teamOf } from './sim/flags';
 import { add, v3 } from './sim/vec';
@@ -593,11 +594,11 @@ $('#code').addEventListener('click', () => {
 const chase = new Chase(camera, focus);
 const effects = new Effects(camera, sound, chase, phone, lean);
 const minimap = new Minimap($('#map'));
+const hud = new Hud(sound, minimap, nameOf, faceOf);
 /** What the screen shows of a race. Call it only while there is one. */
 const playing = (): Playing => ({ stage, race: race!, actors: actors!, mine, teams, demo: !!director });
 
 let acc = 0;
-let lastCount = 9;
 let finishAt = 0;
 /** The points that this race brought. */
 let won = 0;
@@ -636,7 +637,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   if (!friends) late = [];
   mark();
   menu.group.visible = false;
-  lastCount = 9;
+  hud.begin();
   acc = 0;
   finishAt = 0;
   actors.draw(1, 0, camera.position);
@@ -756,86 +757,6 @@ function upcoming(now: number, dt: number): void {
 input.onReset = () => {
   if (race && current === 'race' && race.time > 0) race.reset(race.racers[mine]);
 };
-
-const nth = (n: number): string => (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
-const clock = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
-const set = (q: string, html: string): void => {
-  const e = $(q);
-  if (e.innerHTML !== html) e.innerHTML = html;
-};
-
-function hud(): void {
-  const r = race!;
-  const me = r.racers[mine];
-  set('#place', `${me.place}<small>${nth(me.place)}</small>`);
-  const { track } = stage;
-  const left = Math.max(0, track.distance(r.laps) - me.progress);
-  set('#lap', !track.round ? `${(left / 1000).toFixed(1)} km` : `${Math.min(r.laps, Math.max(1, Math.floor(me.progress / track.length) + 1))}/${r.laps}`);
-  set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6 * PACE)}<small> km/h</small>`);
-  document.body.style.setProperty('--fuel', me.fuel.toFixed(3));
-  document.body.classList.toggle('armed', r.bombs.ready(me));
-  const { lit } = me.vehicle;
-  $('#fuel').classList.toggle('lit', lit);
-  // Once they have used it, they know the button.
-  if (lit) $('#fuel').classList.add('known');
-  const count = Math.ceil(-r.time / PACE);
-  if (count !== lastCount && count <= 3 && count >= 0) {
-    if (count) sound.beep();
-    else sound.go();
-    lastCount = count;
-  }
-  $('#big').classList.toggle('words', !!teams && me.finishedAt !== null);
-  const out = r.flags?.lives[mine].out ?? 0;
-  if (teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? teams.result : String(Math.ceil(out / PACE)));
-  else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
-  minimap.draw(playing());
-}
-
-/** What the list on the results says. */
-let listed = '';
-function results(): void {
-  const list = $('#results ol');
-  // This runs in every frame, and new pictures would flicker, so the list stays until something in it changes.
-  const { flags } = race!;
-  const says = JSON.stringify([raceSeed, mine, race!.standings.map((r) => [r.id, r.finishedAt, nameOf(r.id), faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])]]);
-  if (says === listed) return;
-  listed = says;
-  list.classList.toggle('teams', !!teams);
-  if (teams) return teams.results(list);
-  list.innerHTML = '';
-  for (const r of race!.standings) {
-    const li = document.createElement('li');
-    li.className = r.id === mine ? 'me' : '';
-    const { paint } = livery(r.colour);
-    const dot = portraitOf(faceOf(r.id)) ?? document.createElement('i');
-    if (dot instanceof HTMLImageElement) dot.style.setProperty('--paint', paint);
-    else dot.style.background = paint;
-    const cells = [String(r.place), nameOf(r.id), r.finishedAt === null ? '' : clock(r.finishedAt / PACE)].map((t) => {
-      const s = document.createElement('span');
-      s.textContent = t;
-      return s;
-    });
-    li.append(cells[0], dot, cells[1], cells[2]);
-    list.append(li);
-  }
-}
-
-const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
-const DID: Record<Feat, (n: number) => string> = {
-  air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`, bomb: (n) => `bombed people ${times(n)}`, move: (n) => `got people with a special move ${times(n)}`,
-  lava: (n) => `fell into the ${race!.track.map.arena?.look === 'ice' ? 'water' : 'lava'} ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
-};
-function praise(): void {
-  const pay = document.createElement('p');
-  pay.className = 'me';
-  pay.textContent = `You earned ${won} points`;
-  $('#awards').replaceChildren(pay, ...(given ?? (race!.judge ? race!.awards : [])).map((a) => {
-    const p = document.createElement('p');
-    p.className = a.id === mine ? 'me' : '';
-    p.textContent = `${nameOf(a.id)} ${DID[a.feat](a.n)}`;
-    return p;
-  }));
-}
 
 /** Gives out the points for the race on the screen. */
 function pay(): void {
@@ -1032,7 +953,7 @@ function frame(now: number): void {
       effects.landings(playing());
     }
     race.events = [];
-    if (!podium) hud();
+    if (!podium) hud.tick(playing());
     const v = me.vehicle;
     sound.drive(current !== 'race' || me.ragdoll || upright || waits ? null : {
       kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : me.controls.throttle, brake: me.controls.brake,
@@ -1046,8 +967,8 @@ function frame(now: number): void {
           pay();
           mode('results');
         }
-        results();
-        praise();
+        hud.results(playing(), raceSeed);
+        hud.praise(playing(), won, given);
       }
     }
   }
