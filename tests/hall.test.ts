@@ -306,7 +306,7 @@ test.each([
   a.link.ready();
   net.run(8);
   const server = [...net.rooms.values()].find((r) => r.racing)!['race']!;
-  const b = new Friend(net, WIFI, 'bike');
+  const b = new Friend(net, HOME, 'bike');
   b.link.open();
   net.run(1);
   b.link.find();
