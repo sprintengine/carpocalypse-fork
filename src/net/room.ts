@@ -54,6 +54,8 @@ const ARRIVE = 10_000;
 const HOLD = 20_000;
 /** Nobody can jump into a race of which the leader has done more than this part. */
 const LATE = 0.7;
+/** Nor into a match with less than this many seconds of the race on the clock. */
+const LAST = 45 * PACE;
 /** When too many races are on, the next one tries again after this long. */
 const RETRY = 3000;
 /** After this many races in which nobody touched anything, the room waits for a press, because each race costs the server work. */
@@ -161,7 +163,7 @@ export class Room {
     const { left, racing } = this;
     const match = this.open ? this.code : null;
     const late = (this.toldLate = this.joinable);
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late, busy: this.busy, token: p.token, you, racing, kinds, names, gears, ready, left, map: this.map, bots: this.bots, build: BUILD }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late, busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, gears, ready, left, map: this.map, bots: this.bots, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
@@ -231,11 +233,12 @@ export class Room {
     return this.race?.racers.filter((r) => r.finishedAt === null && !taken.includes(r.id)) ?? [];
   }
 
-  /** Whether it is still worth jumping into the race. A match on an arena has no laps, and can turn until its end. */
+  /** Whether it is still worth jumping into the race. A match on an arena has no laps, and can turn until shortly before its end. */
   private get joinable(): boolean {
     const { race } = this;
     if (!race || !this.spare.length || this.overAt !== this.latest) return false;
     const { track } = race;
+    if (race.flags) return race.flags.left > LAST;
     return !!track.map.arena || Math.max(...race.racers.map((r) => r.progress)) < LATE * track.distance(race.laps);
   }
 

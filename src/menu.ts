@@ -252,6 +252,8 @@ export class Menu {
     this.since = performance.now();
     document.body.dataset.screen = screen;
     if (screen === 'garage') this.park(0);
+    // The yellow buttons of the garage and the room are in the same place.
+    if (screen === 'room') this.turnedAt = this.since;
     // The picture dips for a moment, which hides the jump to another place.
     const dip = $('#dip');
     dip.getAnimations().forEach((a) => a.cancel());

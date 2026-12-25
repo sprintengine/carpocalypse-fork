@@ -141,6 +141,7 @@ export class PadMenu {
     else if (back) box.value = old.slice(0, -1);
     else if (y) box.value = old ? old.slice(0, -1) + signs[(signs.indexOf(old.at(-1)!) - y + signs.length) % signs.length] : 'A';
     else return;
+    box.dispatchEvent(new Event('input'));
     box.setSelectionRange(Math.max(0, box.value.length - 1), box.value.length);
   }
 }
