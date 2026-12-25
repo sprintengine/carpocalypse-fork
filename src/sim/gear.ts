@@ -7,19 +7,25 @@ export const PARTS_OF = {
 } as const;
 export type Place = keyof typeof PARTS_OF;
 export type Gear = { [P in Place]?: (typeof PARTS_OF)[P][number] };
+/** What a vehicle wears: the parts, and even more chains and spikes on the angriest bots. */
+export type Outfit = Gear & { fury?: boolean };
 export type PartName = (typeof PARTS_OF)[Place][number];
 export const PLACES = Object.keys(PARTS_OF) as Place[];
 
-/** The gear of a bot. The same number always wears the same, and no two of the twenty on a grid look alike. */
-export function gearOf(id: number): Gear {
-  const pick = <T>(of: readonly T[], n: number): T | undefined => of[n % (of.length + 1)];
-  return {
-    front: PARTS_OF.front[id % 3],
-    sides: PARTS_OF.sides[Math.floor(id / 3) % 3],
-    top: pick(PARTS_OF.top, id + Math.floor(id / 9)),
-    trophy: pick(PARTS_OF.trophy, id + Math.floor(id / 4)),
-  };
-}
+/** What each bot wears. The angrier they are, the more is bolted on, and no two of them look alike. Only the furious ones have `fury`, which nobody can buy. */
+const WORN: Outfit[] = [
+  { front: 'bar', sides: 'chains' }, { front: 'wedge', sides: 'plates', top: 'flag' },
+  { front: 'wedge', sides: 'chains', top: 'spikes', trophy: 'skull', fury: true }, { front: 'bar', sides: 'saws', top: 'claws', trophy: 'skull', fury: true },
+  { front: 'plough', sides: 'chains', top: 'spikes', trophy: 'skull', fury: true }, { front: 'plough', sides: 'chains', top: 'claws', trophy: 'horns', fury: true },
+  { front: 'wedge', sides: 'chains', top: 'flag' }, { front: 'bar', sides: 'plates', top: 'spikes' },
+  { front: 'bar' }, { top: 'flag' },
+  { front: 'wedge', sides: 'saws', top: 'spikes', trophy: 'horns', fury: true }, { front: 'plough', sides: 'chains', top: 'spikes', trophy: 'horns', fury: true },
+  { front: 'bar', top: 'flag' }, { front: 'plough', sides: 'plates' },
+  { sides: 'plates' }, {},
+  { front: 'wedge', sides: 'saws', top: 'claws', trophy: 'skull', fury: true }, { front: 'bar', sides: 'chains', trophy: 'horns' },
+  { front: 'plough', sides: 'saws', top: 'claws', trophy: 'skull', fury: true }, { sides: 'plates', top: 'flag' },
+];
+export const gearOf = (id: number): Outfit => WORN[id % WORN.length];
 
 /** Keeps only the gear that exists, whatever somebody sent or stored. */
 export function gearFrom(x: unknown): Gear {

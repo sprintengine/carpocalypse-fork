@@ -1,4 +1,5 @@
 import { DT, Race, type Racer } from '../sim/race';
+import { isBite, type Bite } from '../sim/cast';
 import { gearFrom, type Gear } from '../sim/gear';
 import { teamOf } from '../sim/flags';
 import { isMap, mapAfter, MAPS, modeOf, trackOf, type MapId, type Mode } from '../sim/maps';
@@ -91,13 +92,14 @@ export class Room {
   private toldLate = false;
 
   /** `open` is for a match that any party can join. `may` says whether the server can take one more race. */
-  constructor(readonly code: string, private map: MapId, private readonly now: () => number, readonly open = false, private readonly may: () => boolean = () => true) {
+  constructor(readonly code: string, private map: MapId, private readonly now: () => number, private bots: Bite = 'carnage', readonly open = false, private readonly may: () => boolean = () => true) {
     this.emptyAt = now();
   }
 
   /** Takes over what the people in another room have chosen to play. */
   like(other: Room): void {
     this.map = other.map;
+    this.bots = other.bots;
   }
 
   /** What people play here. */
@@ -159,7 +161,7 @@ export class Room {
     const { left, racing } = this;
     const match = this.open ? this.code : null;
     const late = (this.toldLate = this.joinable);
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late, busy: this.busy, token: p.token, you, racing, kinds, names, gears, ready, left, map: this.map, build: BUILD }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late, busy: this.busy, token: p.token, you, racing, kinds, names, gears, ready, left, map: this.map, bots: this.bots, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
@@ -220,11 +222,11 @@ export class Room {
   }
 
   private begin(p: Player): void {
-    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, gears: this.gears, you: p.id, map: this.map, late: this.late });
+    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, gears: this.gears, you: p.id, map: this.map, bots: this.bots, late: this.late });
   }
 
   /** The bots that somebody can still take over. */
-  private get bots(): Racer[] {
+  private get spare(): Racer[] {
     const taken = this.players.map((p) => p.id);
     return this.race?.racers.filter((r) => r.finishedAt === null && !taken.includes(r.id)) ?? [];
   }
@@ -232,7 +234,7 @@ export class Room {
   /** Whether it is still worth jumping into the race. A match on an arena has no laps, and can turn until its end. */
   private get joinable(): boolean {
     const { race } = this;
-    if (!race || !this.bots.length || this.overAt !== this.latest) return false;
+    if (!race || !this.spare.length || this.overAt !== this.latest) return false;
     const { track } = race;
     return !!track.map.arena || Math.max(...race.racers.map((r) => r.progress)) < LATE * track.distance(race.laps);
   }
@@ -243,7 +245,7 @@ export class Room {
     const race = this.race!;
     const people = this.players.filter((q) => q.id >= 0).map((q) => race.racers[q.id]);
     const on = (r: Racer): number => people.filter((q) => teamOf(q.id) === teamOf(r.id)).length;
-    const { bots } = this;
+    const bots = this.spare;
     const at = people.length ? people.reduce((n, r) => n + r.progress, 0) / people.length : bots.map((r) => r.progress).sort((a, b) => a - b)[bots.length >> 1];
     // On an arena the team with fewer people gets them.
     const far = race.track.map.arena ? on : (r: Racer): number => Math.abs(r.progress - at);
@@ -308,6 +310,9 @@ export class Room {
       // The map of a race that is on cannot change.
       if (!this.race) this.map = data.map;
       this.tellRoom();
+    } else if (data.t === 'bots' && isBite(data.bots)) {
+      if (!this.race) this.bots = data.bots;
+      this.tellRoom();
     } else if (data.t === 'go') {
       if (this.race || this.goAt !== null) return;
       this.count(PICK);
@@ -342,7 +347,7 @@ export class Room {
     this.names = grid.map((p) => p.name);
     this.gears = grid.map((p) => p.gear);
     this.late = [];
-    this.race = new Race(trackOf(this.map), this.kinds, this.seed);
+    this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots);
     this.last = this.now();
     this.acc = this.steps = 0;
     this.overAt = this.latest = this.last + 12 * 60_000;

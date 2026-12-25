@@ -2,6 +2,7 @@ import { Link } from '../src/net/link';
 import { Hall, isJoin } from '../src/net/hall';
 import type { Room, Send } from '../src/net/room';
 import type { Ask } from '../src/net/wire';
+import type { Bite } from '../src/sim/cast';
 import type { MapId } from '../src/sim/maps';
 import { trackOf } from '../src/sim/maps';
 import { rng } from '../src/sim/noise';
@@ -56,10 +57,10 @@ export class Network {
 }
 
 /** Friends who have met in one room and are racing. The first one opened it. */
-export function racing(qualities: Quality[], map: MapId = 'canyon'): { net: Network; friends: Friend[] } {
+export function racing(qualities: Quality[], map: MapId = 'canyon', bots?: Bite): { net: Network; friends: Friend[] } {
   const net = new Network();
   const kinds: VehicleKind[] = ['jeep', 'bike', 'truck', 'buggy'];
-  const friends = qualities.map((q, i) => new Friend(net, q, kinds[i % 4], map));
+  const friends = qualities.map((q, i) => new Friend(net, q, kinds[i % 4], map, bots));
   friends[0].link.open();
   net.run(1);
   for (const f of friends.slice(1)) f.link.open(friends[0].link.lobby!.code);
@@ -87,19 +88,19 @@ export class Friend {
   readonly sockets: FakeSocket[] = [];
   private acc = 0;
 
-  constructor(readonly net: Network, public quality: Quality, kind: VehicleKind = 'jeep', map: MapId = 'canyon') {
+  constructor(readonly net: Network, public quality: Quality, kind: VehicleKind = 'jeep', map: MapId = 'canyon', bots?: Bite) {
     net.friends.push(this);
     this.link = new Link(kind, map, {
       now: () => net.now,
       after: (ms, run) => net.later(ms, run),
       dial: () => new FakeSocket(this) as unknown as WebSocket,
       kept: { getItem: (k) => this.kept.get(k) ?? null, setItem: (k, v) => void this.kept.set(k, v), removeItem: (k) => void this.kept.delete(k) },
-    });
-    this.link.onStart = (seed, kinds, you, id) => {
+    }, '', {}, bots);
+    this.link.onStart = (seed, kinds, you, id, _names, _gears, bots) => {
       this.starts++;
       if (!this.race || this.seed !== seed) {
         this.race?.dispose();
-        this.race = new Race(trackOf(id), kinds, seed);
+        this.race = new Race(trackOf(id), kinds, seed, undefined, undefined, bots);
       }
       this.seed = seed;
       this.you = you;

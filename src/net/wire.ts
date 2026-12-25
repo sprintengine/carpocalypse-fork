@@ -1,6 +1,7 @@
 import { RACERS, type Moving, type Race, type Racer } from '../sim/race';
 import { TOLD } from '../sim/bombs';
 import type { Life, Match, Result } from '../sim/flags';
+import type { Bite } from '../sim/cast';
 import type { Gear } from '../sim/gear';
 import type { MapId, Mode } from '../sim/maps';
 import type { Award } from '../sim/style';
@@ -28,11 +29,13 @@ export function clean(name: unknown): string {
 /** What a browser asks for. */
 export type Ask =
   /** `code` names a party. `match` is the open match that the party was in, for when the server has forgotten it. */
-  | { t: 'join'; code?: string; match?: string; token?: string; kind: VehicleKind; map?: MapId; name?: string; gear?: Gear }
+  | { t: 'join'; code?: string; match?: string; token?: string; kind: VehicleKind; map?: MapId; bots?: Bite; name?: string; gear?: Gear }
   | { t: 'kind'; kind: VehicleKind }
   | { t: 'name'; name: string }
   | { t: 'gear'; gear: Gear }
   | { t: 'map'; map: MapId }
+  /** How hard the bots play. */
+  | { t: 'bots'; bots: Bite }
   /** Starts the countdown, in which everybody picks a vehicle. */
   | { t: 'go' }
   | { t: 'ready' }
@@ -57,9 +60,9 @@ export const BUILD = __BUILD__;
 /** What the server says. A name is empty for people who have not given one. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
 export type Tell =
   /** `code` is the one of your own party. `match` is set in an open match, where `mates` says who belongs to your party. `late` says whether you can still jump into the race, and `busy` that the server has too many races on to start this one. */
-  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; /** The version of the game that the server runs. */ build: string }
+  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; bots: Bite; /** The version of the game that the server runs. */ build: string }
   /** The people are the first on the grid. `late` are the others who have taken over a bot since then. */
-  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; gears: Gear[]; you: number; map: MapId; late: number[] }
+  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; gears: Gear[]; you: number; map: MapId; bots: Bite; late: number[] }
   /** Somebody has taken over this bot. */
   | { t: 'late'; id: number; name: string }
   /** The open matches, and how many people are online. */

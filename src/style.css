@@ -245,12 +245,16 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #buy { margin-top: clamp(8px, 2.4vh, 22px); font-size: clamp(20px, 4.8vh, 42px); }
 #where { position: absolute; right: max(64px, calc(var(--edge-right) + 52px)); top: max(3.5vh, 14px); display: none; justify-items: end; }
 [data-screen="garage"] #where, [data-screen="room"] #where { display: grid; }
-#maps, #modes { display: flex; gap: clamp(14px, 2.4vw, 34px); }
+#maps, #modes, #bots { display: flex; gap: clamp(14px, 2.4vw, 34px); }
 #maps { gap: clamp(8px, 4vw - 24px, 34px); }
 /* The code of the game fills the top of the room, so the maps go to the bottom there. */
 [data-screen="room"] #where { inset: auto auto var(--low) var(--edge); justify-items: start; max-width: 38vw; }
 [data-screen="room"] #maps { flex-wrap: wrap; row-gap: 0; }
 @media (orientation: portrait) { [data-screen="room"] #where { bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); max-width: 90vw; } }
+#bots { align-items: center; font-size: clamp(17px, 3.4vh, 28px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
+#bots button { min-height: 44px; font-size: inherit; text-shadow: inherit; opacity: .7; border-bottom: 3px solid transparent; }
+#bots [aria-pressed="true"] { opacity: 1; color: #ffd21f; border-color: #ffd21f; }
+#bots [data-bots="carnage"][aria-pressed="true"] { color: #ff5a36; border-color: #ff5a36; }
 #maps button, #modes button { min-height: 44px; font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); opacity: .7; border-bottom: 3px solid transparent; }
 #modes [aria-pressed="true"] { opacity: 1; }
 #modes button { font-size: clamp(22px, 5vh, 42px); border: 0; }
@@ -311,6 +315,7 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 [data-pad] #settings :focus-visible:not(.at) { outline: none; }
 #home .go.at { background: #fff; }
 /* A phone held sideways has little height, more so with an address bar. */
+@media (max-height: 400px) { #maps button, #modes button, #bots button { min-height: 34px; } }
 @media (max-height: 360px) {
   #about { left: max(11vw, 80px); top: 17vh; width: 34vw; font-size: 15px; }
   #about h2 { font-size: 20vh; }
@@ -323,10 +328,10 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
   h1 { top: 12vh; width: calc(100vw - var(--edge) * 2 + 2vw); }
   #home nav { flex-wrap: wrap; right: var(--edge); }
   #garage { background: linear-gradient(rgb(34 12 5 / .8), transparent 50%, transparent 62%, rgb(34 12 5 / .75)); }
-  #about { top: calc(max(3.5vh, 14px) + 134px); width: auto; right: var(--edge); }
+  #about { top: calc(max(3.5vh, 14px) + 182px); width: auto; right: var(--edge); }
   #about h2 { font-size: 18vw; }
   #picks { bottom: calc(var(--low) + 90px); flex-wrap: wrap; }
-  #fit { top: calc(max(3.5vh, 14px) + 134px); }
+  #fit { top: calc(max(3.5vh, 14px) + 182px); }
   #modes button { font-size: min(6.4vw, 30px); }
   [data-screen="garage"] #maps button { width: min-content; font-size: min(4.7vw, 22px); }
   #code { top: 9vh; }

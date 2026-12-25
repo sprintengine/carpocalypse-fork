@@ -65,12 +65,13 @@ test('two parties that look for a match end up in the same one, and can go apart
   const { h, run, come } = hall();
   const [a, b] = [come('MUM', { map: 'jungle' }), come('MUM')];
   const c = come('DAD', { map: 'jungle' });
+  b.ask({ t: 'bots', bots: 'easy' });
   a.ask({ t: 'find' });
   run(0.6);
   expect(c.last('open')).toMatchObject({ online: 3, list: [{ people: 2, map: 'jungle', mode: 'race', racing: false }] });
   c.ask({ t: 'find' });
   expect(h.rooms.size).toBe(1);
-  expect(b.room()).toMatchObject({ code: 'MUM', kinds: { length: 3 }, mates: [true, true, false], map: 'jungle' });
+  expect(b.room()).toMatchObject({ code: 'MUM', kinds: { length: 3 }, mates: [true, true, false], map: 'jungle', bots: 'easy' });
   expect(c.room()).toMatchObject({ code: 'DAD', you: 2, mates: [false, false, true], match: b.room().match });
   // A friend with the code finds the party in its match.
   const d = come('MUM');

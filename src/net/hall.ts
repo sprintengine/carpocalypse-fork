@@ -1,3 +1,4 @@
+import { isBite, type Bite } from '../sim/cast';
 import { isMap, type MapId } from '../sim/maps';
 import { Room, type Send } from './room';
 import { CODE, isKind, LETTERS, MATCH, PEOPLE, type Ask, type Open, type Tell } from './wire';
@@ -16,6 +17,10 @@ const SHOWN = 10;
 const ROOMS = 500;
 /** How often people hear about the open matches when something has changed, in milliseconds. */
 const BOARD = 500;
+
+/** What a new room plays. */
+interface What { map: MapId; bots: Bite }
+const USUAL: What = { map: 'canyon', bots: 'carnage' };
 
 /** Where somebody's connection is. */
 interface Seat { room: Room; token: string; /** Their address. */ from: string; /** What they were last told about the open matches. */ board: string }
@@ -42,11 +47,11 @@ export class Hall {
   join(send: Send, ask: Join, from: string): 'gone' | 'full' | null {
     const code = ask.code?.toUpperCase();
     if (code && !CODE.test(code)) return 'gone';
-    const map = isMap(ask.map) ? ask.map : 'canyon';
+    const what = { map: isMap(ask.map) ? ask.map : 'canyon', bots: isBite(ask.bots) ? ask.bots : 'carnage' } as const;
     const party = code || this.fresh();
     // The first one who comes with a code opens the party, and the others find it there. So people can agree on a code
     // of their own, and both the parties and their matches come back after the server has restarted.
-    const room = this.where(party) ?? this.back(ask.match, map, from) ?? this.open(party, map, from);
+    const room = this.where(party) ?? this.back(ask.match, what, from) ?? this.open(party, what, from);
     const token = room?.join(send, ask.kind, ask.token, secret, ask.name, ask.gear, party);
     if (!room || !token) return 'full';
     this.seats.set(send, { room, token, from, board: '' });
@@ -60,9 +65,9 @@ export class Hall {
   }
 
   /** The match that somebody was in before their connection broke. */
-  private back(match: unknown, map: MapId, from: string): Room | null {
+  private back(match: unknown, what: What, from: string): Room | null {
     if (typeof match !== 'string' || !MATCH.test(match)) return null;
-    const room = this.rooms.get(match) ?? this.open(match, map, from);
+    const room = this.rooms.get(match) ?? this.open(match, what, from);
     return room && room.size < PEOPLE ? room : null;
   }
 
@@ -85,12 +90,12 @@ export class Hall {
     const people = room.free(party);
     if (!people) return sorry('racing');
     let to: Room | null | undefined;
-    if (ask.t === 'apart') to = this.open(party, 'canyon', from);
+    if (ask.t === 'apart') to = this.open(party, USUAL, from);
     else if (ask.t === 'enter') {
       to = this.rooms.get(ask.match);
       if (!to?.open) return sorry('gone');
       if (to.size + people.length > PEOPLE) return sorry('full');
-    } else to = this.best(room, people.length) ?? this.open(`*${letters()}`, 'canyon', from);
+    } else to = this.best(room, people.length) ?? this.open(`*${letters()}`, USUAL, from);
     if (!to) return sorry('full');
     if (!to.size) to.like(room);
     room.release(people);
@@ -132,14 +137,14 @@ export class Hall {
   }
 
   /** Opens a room, in the place of an empty one if there are too many. */
-  private open(code: string, map: MapId, owner: string): Room | null {
+  private open(code: string, { map, bots }: What, owner: string): Room | null {
     const own = (r: Room): boolean => this.owners.get(r) === owner;
     const crowded = (): boolean => [...this.rooms.values()].filter(own).length >= PER_ADDRESS.rooms;
     const full = (): boolean => this.rooms.size >= ROOMS;
     if (crowded()) this.evict(own);
     if (full()) this.evict(() => true);
     if (crowded() || full()) return null;
-    const room: Room = new Room(code, map, this.now, code.startsWith('*'), () => {
+    const room: Room = new Room(code, map, this.now, bots, code.startsWith('*'), () => {
       const on = [...this.rooms.values()].filter((r) => r.racing);
       return on.length < this.limits.races && on.filter(own).length < Math.min(PER_ADDRESS.races, Math.ceil(this.limits.races * PER_ADDRESS.part));
     });

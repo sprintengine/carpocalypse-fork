@@ -27,7 +27,8 @@ import { quality } from './render/surface';
 import { Podium } from './podium';
 import { Nameplate } from './nameplate';
 import { Settings } from './settings';
-import { gearOf, type Gear } from './sim/gear';
+import { characterOf, isBite, type Bite } from './sim/cast';
+import { gearOf, type Gear, type Outfit } from './sim/gear';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, mapAfter, MAPS, type MapId } from './sim/maps';
 import type { Award, Feat, Way } from './sim/style';
@@ -39,10 +40,6 @@ import { clamp } from './sim/noise';
 import { add, rotate, v3, type V3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
 
-const NAMES = [
-  'You', 'Dusty', 'Marge', 'Skids', 'Big Al', 'Pickles', 'Roxy', 'Wobble', 'Tank', 'Biscuit', 'Turbo Tina', 'Mudge', 'Clutch', 'Nacho', 'Sprocket',
-  'Granny', 'Bonk', 'Rusty', 'Pepper', 'Spud',
-];
 const plate = new Nameplate();
 /** The names that the people on this grid gave themselves. */
 let called: string[] = [];
@@ -50,8 +47,8 @@ let called: string[] = [];
 let late: number[] = [];
 /** What the people on this grid wear. The bots have their own. */
 let worn: Gear[] = [];
-const wears = (id: number): Gear => worn[id] ?? gearOf(id);
-const spare = (id: number): string => (id === 0 ? 'Ziggy' : NAMES[id]);
+const wears = (id: number): Outfit => worn[id] ?? gearOf(id);
+const spare = (id: number): string => characterOf(id).name;
 /** Bots share the other names with people who have not given one. Only you are called You then. */
 const nameOf = (id: number): string =>
   (id === mine ? plate.name || 'You' : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || spare(id);
@@ -267,6 +264,14 @@ function settled(): void {
   menu.mark(stage.id);
   document.body.classList.remove('busy');
 }
+/** How hard the bots play in a race alone, and in a room that this page opens. */
+let bite: Bite = isBite(localStorage.getItem('bots')) ? (localStorage.getItem('bots') as Bite) : 'carnage';
+menu.tame(bite);
+menu.onBots = (to) => {
+  localStorage.setItem('bots', (bite = to));
+  if (link) link.pickBots(to);
+  else menu.tame(to);
+};
 menu.setMap(stage.id, stage.track);
 menu.settle((at) => stage.arrive(at));
 /** Changes the map. Whatever race is on the old one ends. */
@@ -311,6 +316,7 @@ function home(): void {
   link?.leave();
   link = null;
   settled();
+  menu.tame(bite);
   mine = 0;
   say('');
   menu.setLobby(null);
@@ -399,7 +405,7 @@ function meet(code?: string): void {
   // The server may have to wake up first.
   say('Getting your game…');
   link?.leave();
-  link = new Link(menu.kind, stage.id, undefined, plate.name, garage.kept.worn);
+  link = new Link(menu.kind, stage.id, undefined, plate.name, garage.kept.worn, bite);
   lost = false;
   link.onLost = () => {
     lost = true;
@@ -415,6 +421,7 @@ function meet(code?: string): void {
     // The next race may be on another map than the one that is on.
     if (current === 'menu' && !l.racing) useMap(l.map);
     settled();
+    menu.tame(l.bots);
     // In a race this number belongs to the grid, which does not change when somebody leaves.
     if (current === 'menu') mine = l.you;
     // The party has gone to another room, or the page has only just come.
@@ -425,14 +432,14 @@ function meet(code?: string): void {
     // Somebody has pressed Start, so everybody picks a vehicle now.
     menu.show('garage');
   };
-  link.onStart = (seed, kinds, you, map, names, gears, others) => {
+  link.onStart = (seed, kinds, you, map, names, gears, bots, others) => {
     // After a lost connection the same race is still on the screen.
     if (!race || director || raceSeed !== seed) {
       // Somebody may have got to the finish so late that they have not seen the results yet.
       if (race && current === 'race' && race.racers[mine].finishedAt !== null) pay();
       useMap(map);
       late = others;
-      startRace(menu.kind, { seed, kinds, you, gears, names });
+      startRace(menu.kind, { seed, kinds, you, gears, names, bots });
     } else {
       // Somebody may have jumped in meanwhile.
       [called, late] = [names, others];
@@ -542,7 +549,7 @@ function sideways(): void {
 // Tapping the message turns the page on a phone that has its rotation locked.
 $('#turn').addEventListener('click', sideways);
 
-function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[] }): void {
+function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite }): void {
   sound.start();
   called = friends?.names ?? [];
   worn = friends?.gears ?? [garage.kept.worn];
@@ -555,7 +562,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   camera.clearViewOffset();
   raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
   mine = friends?.you ?? 0;
-  race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed);
+  race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite);
   actors = new Actors(race, gfx.lean, wears);
   scene.add(actors.group);
   beware(true);

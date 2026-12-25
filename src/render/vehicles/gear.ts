@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { VehicleKind } from '../../sim/vehicle';
 import { SPECS } from '../../sim/vehicle';
-import type { Gear } from '../../sim/gear';
+import type { Gear, Outfit } from '../../sim/gear';
 import { Kit, mat, sides, type XYZ } from '../kit';
 import { markOf, type Livery } from './livery';
 import { BODY, chain, hazard, IRON, onSide, PIPE, skull, spike, TRUCK_WHEEL } from './parts';
@@ -195,13 +195,14 @@ function bull(k: Kit, [x, y, z]: XYZ, size: number): void {
 }
 
 /** Puts the gear on a car. This comes before the car itself, because whatever comes last flies out with the driver. */
-export function dress(k: Kit, kind: VehicleKind, gear: Gear, look: Livery): Kit {
+export function dress(k: Kit, kind: VehicleKind, gear: Outfit, look: Livery): Kit {
   const mark = markOf(look);
   if (kind === 'bike') return dressBike(k, gear, mark);
   const fit = FIT[kind];
   if (gear.front) front(k, gear.front, fit.front, mark);
   if (gear.sides) flanks(k, gear.sides, fit, mark);
   if (gear.top) roof(k, gear.top, fit, mark);
+  if (gear.fury) rage(k, fit);
   const { at, size } = fit.trophy;
   if (gear.trophy === 'horns') bull(k, at, size);
   if (gear.trophy === 'skull') {
@@ -211,7 +212,20 @@ export function dress(k: Kit, kind: VehicleKind, gear: Gear, look: Livery): Kit 
   return k;
 }
 
-function dressBike(k: Kit, gear: Gear, mark: string): Kit {
+/** What only the furious ones have: a chain across the nose, one that drags behind each corner, long spikes low on the sides, and burning eyes in the grille. */
+function rage(k: Kit, { front: f, side: s, hooks }: Fit): void {
+  const y = f.y + f.h * 0.9;
+  chain(k, [-f.w * 0.9, y, f.z + 0.12], [f.w * 0.9, y, f.z + 0.12], 0.22, 0.09, CHAIN);
+  const [hx, hy, hz] = hooks[hooks.length - 1];
+  for (const x of [-1, 1]) {
+    chain(k, [x * hx * 0.8, hy - 0.25, hz - 0.25], [x * hx * 0.9, hy - 0.95, hz - 0.75], 0.1, 0.08, CHAIN);
+    for (const t of [-0.42, 0, 0.42]) tooth(k, [x * s.x, s.y - s.tall * 0.55, s.z + t * s.long], 0.42, [0.35, 0, x * -1.35]);
+    k.plate([0.3, 0.13, 0.05], [x * f.w * 0.46, y + 0.12, f.z - 0.06], '#120c0b', 'iron', [0, 0, x * 0.42]);
+    k.box([0.24, 0.07, 0.04], [x * f.w * 0.46, y + 0.12, f.z - 0.02], '#ff2a0a', 'glow', [0, 0, x * 0.42], 0);
+  }
+}
+
+function dressBike(k: Kit, gear: Outfit, mark: string): Kit {
   if (gear.sides === 'plates') {
     for (const x of [-1, 1]) {
       k.plate([0.03, 0.36, 0.5], [x * 0.24, 0.18, 0.2], BODY, 'iron', [0.2, 0, x * -0.1]);
@@ -223,6 +237,12 @@ function dressBike(k: Kit, gear: Gear, mark: string): Kit {
       chain(k, [x * 0.16, 0.6, 0.4], [x * 0.24, 0.0, 0.1], 0.1, 0.055, CHAIN);
       chain(k, [x * 0.2, 0.52, 0.3], [x * 0.22, 0.42, -0.5], 0.28, 0.055, CHAIN);
       chain(k, [x * 0.16, 0.58, -0.66], [x * 0.18, 0.2, -0.7], 0, 0.055, CHAIN);
+    }
+  }
+  if (gear.fury) {
+    for (const x of [-1, 1]) {
+      chain(k, [x * 0.2, 0.4, -0.6], [x * 0.24, -0.15, -1.05], 0.08, 0.055, CHAIN);
+      for (const z of [-0.25, 0.1]) tooth(k, [x * 0.2, 0.1, z], 0.3, [0.3, 0, x * -1.3]);
     }
   }
   if (gear.top === 'flag') flag(k, [0, 0.68, -1.0], 1.35, mark);
