@@ -129,7 +129,10 @@ export class Moves {
     Object.assign(r, { charge: 0, used: 0, whom, uses: (r.uses + 1) % 16 });
     this.race.events.push({ type: 'move', id: r.id, move, at: v.pos });
     if (move === 'missile') {
-      const pos = add(v.pos, rotate(v.rot, v3(0, 1.1, v.spec.half.z + 0.4)));
+      const from = add(v.pos, rotate(v.rot, v3(0, 1.1, 0)));
+      let pos = add(v.pos, rotate(v.rot, v3(0, 1.1, v.spec.half.z + 0.4)));
+      // With the nose against a thin board it would start behind it.
+      if (this.wall(from, pos)) pos = from;
       const flat = norm(v3(v.fwd.x, 0, v.fwd.z));
       this.missiles.push({ id: this.count++, owner: r.id, pos, vel: mul(flat, Math.max(MISSILE.pace, v.speed + MISSILE.faster)), age: 0, at: whom[0] ?? null });
     } else if (move === 'hop') {

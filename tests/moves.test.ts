@@ -3,6 +3,7 @@ import { readMine, writeMine } from '../src/net/wire';
 import { RULES } from '../src/sim/flags';
 import { trackOf } from '../src/sim/maps';
 import { FIRE, MOVES } from '../src/sim/moves';
+import { landmarks } from '../src/sim/props';
 import { DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import { add, v3 } from '../src/sim/vec';
 import { KINDS, type VehicleKind } from '../src/sim/vehicle';
@@ -152,6 +153,22 @@ test('everybody hears about a move once, and it hits the one that the player saw
   expect(there.b.vehicle.grounded).toBe(0);
   here.race.dispose();
   there.race.dispose();
+});
+
+test('a missile does not start behind a board that the jeep stands against', () => {
+  const { race, a, run, press } = pair('jeep', 'bike', 60);
+  const { track } = race;
+  for (const { x, y, z, yaw } of landmarks(track).signs) {
+    // The board is 24 cm thick, and the missile leaves 40 cm in front of the nose.
+    a.vehicle.place(v3(x - Math.sin(yaw) * 2, y + 1, z - Math.cos(yaw) * 2), yaw, 0);
+    a.controls.throttle = 0;
+    race.time = 5;
+    press();
+    let far = 0;
+    run(0.5, () => race.moves.missiles.forEach((m) => (far = Math.max(far, (m.pos.x - x) * Math.sin(yaw) + (m.pos.z - z) * Math.cos(yaw)))));
+    expect(far).toBeLessThanOrEqual(0);
+  }
+  race.dispose();
 });
 
 test('a move spares friends in capture the flag, and costs foes health', () => {
