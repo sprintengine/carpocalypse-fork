@@ -15,7 +15,7 @@ const MOST = 2;
 /** A crash has to be this hard, as a change of speed in m/s. At `full` the bot is as angry as it gets. */
 const HARD = { least: 2.5, full: 9 };
 /** Bots shrug off most of what other bots do to them. */
-const KIN = 0.4;
+const KIN = 0.22;
 /** Anger gives them this much boost at once, and fills it all up again in so many seconds. */
 const WIND = 0.6;
 const REFILL = 8;

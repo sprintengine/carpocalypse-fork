@@ -279,6 +279,8 @@ export class Bots {
     const join = this.join(r);
     // The road knows how fast its bends are with tyres that all hold equally well, and the back ones hold less.
     let limit = Math.min(Math.min(bend.vmax, join) * r.skill * PUSH, this.race.calamity?.most(r) ?? Infinity);
+    // The road never asks for less than this, but on ice that is still too much for a hairpin.
+    if (bend.vmax < 12) limit *= Math.sqrt(clamp(hold / SLICK, 0.3, 1));
     // Somebody who is about to hit another one needs no brakes for that, because the other one does the braking.
     if (ram) limit *= r.fury ? 1.15 : prey!.s - r.s > 0 && this.hunts.hold(prey!) < ICE ? 1.12 : 1;
     if (waits) limit = Math.min(limit, waits.most);

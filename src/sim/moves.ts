@@ -36,7 +36,7 @@ export const FIRE = { seconds: 1.3, top: 1.2, gap: 2.4, burns: 5, wide: 1.5, sco
  */
 export const FLIP = { seconds: 0.15, far: 5, wide: 0.9, tall: 2.4, up: 10.5, on: 3, roll: 2.4, power: 0.3 };
 /** A bot leaves people alone who were hit less than so many seconds ago, so that nobody is hit by one after the other. A cunning one waits for less time, and a furious one for hardly any. */
-const MERCY = { plain: 18, sly: 10, fury: 4 };
+const MERCY = { plain: 22, sly: 13, fury: 4 };
 /** Bikes that are this cunning jump over bombs and fire. */
 const CUNNING = 0.4;
 
