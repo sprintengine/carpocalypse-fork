@@ -40,7 +40,7 @@ export interface Spec {
 }
 
 export const SPECS: Record<VehicleKind, Spec> = {
-  jeep: { mass: 1400, half: v3(0.92, 0.5, 1.85), boxY: 0.32, wheelR: 0.55, wheelX: 0.98, front: 1.3, rear: -1.3, wheelY: -0.42, travel: 0.45, accel: 12, vmax: 33.6, grip: 1.5, tail: 0.68, steer: 0.55, pull: 0.3, boost: { seconds: 3, top: 1.22 } },
+  jeep: { mass: 1400, half: v3(0.92, 0.5, 1.85), boxY: 0.32, wheelR: 0.55, wheelX: 0.98, front: 1.3, rear: -1.3, wheelY: -0.42, travel: 0.45, accel: 12.5, vmax: 34.4, grip: 1.5, tail: 0.68, steer: 0.55, pull: 0.3, boost: { seconds: 3, top: 1.22 } },
   bike: { mass: 260, half: v3(0.24, 0.42, 0.8), boxY: 0.28, wheelR: 0.42, wheelX: 0.26, front: 0.8, rear: -0.74, wheelY: -0.3, travel: 0.42, accel: 14.5, vmax: 37, grip: 1.55, tail: 0.82, steer: 0.5, pull: 0, boost: { seconds: 1.8, top: 1.45 } },
   buggy: { mass: 950, half: v3(0.85, 0.42, 1.8), boxY: 0.25, wheelR: 0.54, wheelX: 1.08, front: 1.55, rear: -1.35, wheelY: -0.34, travel: 0.55, accel: 12.6, vmax: 34, grip: 1.55, tail: 0.68, steer: 0.55, pull: 0, boost: { seconds: 3, top: 1.22 } },
   truck: { mass: 2700, half: v3(1.1, 0.68, 2.45), boxY: 0.62, wheelR: 0.78, wheelX: 1.25, front: 1.62, rear: -1.62, wheelY: -0.42, travel: 0.55, accel: 10.6, vmax: 31, grip: 1.42, tail: 0.6, steer: 0.5, pull: 0.3, boost: { seconds: 4, top: 1.14 } },
