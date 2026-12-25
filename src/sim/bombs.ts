@@ -1,5 +1,4 @@
 import type { Damage } from './damage';
-import { teamOf } from './flags';
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
 import type { Style } from './style';
@@ -97,13 +96,13 @@ export class Bombs {
     this.list.splice(this.list.indexOf(b), 1);
     this.race.events.push({ type: 'blast', id: b.owner, at: b.pos });
     // Nobody earns anything with a friend who drives over it.
-    if (by && by.id !== b.owner && !(this.race.flags && teamOf(by.id) === teamOf(b.owner))) this.style.bombed(this.race.racers[b.owner]);
+    if (by && by.id !== b.owner && !this.race.contest?.friends(by, this.race.racers[b.owner])) this.style.bombed(this.race.racers[b.owner]);
     for (const r of this.race.racers) {
       const v = r.vehicle;
       const way = sub(v.pos, b.pos);
       const near = 1 - len(way) / BOMB.reach;
       if (near <= 0) continue;
-      this.race.flags?.bombed(r, r === by ? 1 : near, this.race.racers[b.owner]);
+      this.race.contest?.bombed(r, r === by ? 1 : near, this.race.racers[b.owner]);
       if (r.remote || r.burn || r.wait) continue;
       const flat = Math.hypot(way.x, way.z) || 1;
       // A bike flies further than a truck.

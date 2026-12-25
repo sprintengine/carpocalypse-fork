@@ -258,3 +258,15 @@ test('whoever goes back to the room while the connection is down is not pulled i
   net.run(1);
   expect(b.starts).toBe(2);
 });
+
+test('whoever has gone back to the room can jump into the same race again', () => {
+  const { net, friends: [, b] } = racing([HOME, WIFI]);
+  net.run(4);
+  b.link.back();
+  net.run(1);
+  expect(b.starts).toBe(1);
+  b.link.jump();
+  net.run(2);
+  expect(b.starts).toBe(2);
+  expect(b.link.following).toBe(true);
+});

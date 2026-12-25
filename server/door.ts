@@ -1,20 +1,16 @@
-import { randomBytes, randomInt } from 'node:crypto';
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocketServer } from 'ws';
-import { Room, type Send } from '../src/net/room';
-import { CODE, isKind, LETTERS, type Ask, type Tell } from '../src/net/wire';
-import { isBite, type Bite } from '../src/sim/cast';
-import { isMap, type MapId } from '../src/sim/maps';
+import { Hall, isJoin, type Limits } from '../src/net/hall';
+import type { Send } from '../src/net/room';
+import type { Ask, Tell } from '../src/net/wire';
 
-export interface Limits {
-  /** How many games may run at once. */
-  rooms: number;
+export interface Doorway extends Limits {
   /** The header in which the proxy in front of this server says who is calling. Leave it out when there is no proxy. */
   proxy?: string;
 }
 
 /** A whole family can sit behind one address, and so can a school. */
-const PER_ADDRESS = { sockets: 60, rooms: 6 };
+const PER_ADDRESS = 60;
 const SOCKETS = 400;
 /** How long a new connection may stay silent. */
 const SHY = 15_000;
@@ -24,24 +20,24 @@ const IDLE = 30 * 60_000;
 const RATE = 40;
 const BUCKET = 300;
 
-/** Lets people in from the internet, and keeps the rooms. */
+/** Lets people in from the internet. */
 export class Door {
-  readonly rooms = new Map<string, Room>();
-  private readonly owners = new Map<Room, string>();
+  readonly hall: Hall;
   private readonly callers = new Map<string, number>();
   private readonly sockets: WebSocketServer;
 
-  constructor(web: Server, private readonly limits: Limits) {
+  constructor(web: Server, private readonly limits: Doorway) {
+    this.hall = new Hall(() => performance.now(), limits);
     this.sockets = new WebSocketServer({
       server: web, path: '/ws', maxPayload: 1024,
       verifyClient: ({ req }: { req: IncomingMessage }, answer: (ok: boolean, status?: number) => void) =>
-        this.sockets.clients.size < SOCKETS && (this.callers.get(this.caller(req)) ?? 0) < PER_ADDRESS.sockets ? answer(true) : answer(false, 429),
+        this.sockets.clients.size < SOCKETS && (this.callers.get(this.caller(req)) ?? 0) < PER_ADDRESS ? answer(true) : answer(false, 429),
     });
     this.sockets.on('connection', (ws, req) => {
       const from = this.caller(req);
       this.callers.set(from, (this.callers.get(from) ?? 0) + 1);
-      let room: Room | null = null;
-      let token = '';
+      /** Whether they have joined a party. Before that they can do nothing else, and after they have left it neither. */
+      let inside = false;
       let alive = true;
       let busyAt = performance.now();
       let bucket = BUCKET;
@@ -56,7 +52,7 @@ export class Door {
         send(JSON.stringify({ t: 'no', why } satisfies Tell));
         ws.close();
       };
-      const shy = setTimeout(() => room || ws.terminate(), SHY);
+      const shy = setTimeout(() => inside || ws.terminate(), SHY);
       ws.on('pong', () => (alive = true));
       const beat = setInterval(() => {
         if (!alive) return ws.terminate();
@@ -71,7 +67,7 @@ export class Door {
         const left = (this.callers.get(from) ?? 1) - 1;
         if (left) this.callers.set(from, left);
         else this.callers.delete(from);
-        room?.lost(token, send);
+        this.hall.lost(send);
       });
       ws.on('message', (data, binary) => {
         const now = performance.now();
@@ -80,7 +76,7 @@ export class Door {
         if (bucket < 0) return ws.terminate();
         if (binary) {
           busyAt = now;
-          if (room) this.safely(room, (r) => r.hear(token, data as Buffer, send));
+          this.hall.hear(send, data as Buffer);
           return;
         }
         let ask: Ask;
@@ -91,20 +87,16 @@ export class Door {
         }
         if (!ask || typeof ask !== 'object') return;
         busyAt = now;
-        if (ask.t === 'join') {
-          if (room || ws.readyState !== ws.OPEN || !isKind(ask.kind) || (ask.code != null && typeof ask.code !== 'string')) return;
-          const code = ask.code?.toUpperCase();
-          if (code && !CODE.test(code)) return no('gone');
-          // The first one who comes with a code opens the game, and the others find it there. So people can agree on a
-          // code of their own, and a game comes back after the server has restarted.
-          const found = (code && this.rooms.get(code)) || this.open(isMap(ask.map) ? ask.map : 'canyon', isBite(ask.bots) ? ask.bots : 'carnage', from, code);
-          if (!found) return no('full');
-          const mine = found.join(send, ask.kind, ask.token, () => randomBytes(12).toString('hex'), ask.name, ask.gear);
-          if (!mine) return no('full');
-          [room, token] = [found, mine];
-        } else if (room) {
-          this.safely(room, (r) => r.hear(token, ask, send));
-          if (ask.t === 'leave') room = null;
+        try {
+          if (ask.t !== 'join') return this.hall.hear(send, ask);
+          if (inside || ws.readyState !== ws.OPEN || !isJoin(ask)) return;
+          const why = this.hall.join(send, ask, from);
+          if (why) return no(why);
+          inside = true;
+        } catch (e) {
+          // Nothing that one caller sends may stop the server for the others.
+          console.error('A message broke something', e);
+          ws.terminate();
         }
       });
     });
@@ -115,55 +107,8 @@ export class Door {
     return String((proxy && req.headers[proxy]) || req.socket.remoteAddress);
   }
 
-  /** Opens a room, in the place of an empty one if there are too many. */
-  private open(map: MapId, bots: Bite, owner: string, code?: string): Room | null {
-    const own = (r: Room): boolean => this.owners.get(r) === owner;
-    const crowded = (): boolean => [...this.rooms.values()].filter(own).length >= PER_ADDRESS.rooms;
-    const full = (): boolean => this.rooms.size >= this.limits.rooms;
-    if (crowded()) this.evict(own);
-    if (full()) this.evict(() => true);
-    return crowded() || full() ? null : this.make(map, bots, owner, code);
-  }
-
-  private make(map: MapId, bots: Bite, owner: string, code?: string): Room {
-    while (!code || this.rooms.has(code)) code = Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
-    const room = new Room(code, map, () => performance.now(), bots);
-    this.rooms.set(code, room);
-    this.owners.set(room, owner);
-    return room;
-  }
-
-  /** Gives up the room that has been empty for longest. */
-  private evict(may: (r: Room) => boolean): void {
-    const [room] = [...this.rooms.values()].filter((r) => may(r) && r.empty > 0).sort((a, b) => b.empty - a.empty);
-    if (room) this.shut(room);
-  }
-
-  private shut(room: Room): void {
-    room.close();
-    this.rooms.delete(room.code);
-    this.owners.delete(room);
-  }
-
-  /** Whatever goes wrong in one room may not stop the races in the others. */
-  private safely(room: Room, run: (r: Room) => void): void {
-    try {
-      run(room);
-    } catch (e) {
-      console.error(`Room ${room.code} broke`, e);
-      try {
-        room.end();
-      } catch {
-        this.shut(room);
-      }
-    }
-  }
-
   tick(): void {
-    for (const room of this.rooms.values()) {
-      this.safely(room, (r) => r.tick());
-      if (room.stale) this.shut(room);
-    }
+    this.hall.tick();
   }
 
   /** Tells every browser to come back in a moment, for when the server is about to stop. */

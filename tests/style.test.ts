@@ -163,7 +163,9 @@ test('a room gives its awards to people, and only to those who have finished', (
     now += 50;
     room.tick();
   }
-  expect(Math.min(awards(0).length, awards(1).length)).toBe(0);
+  // Both may cross the line within the same second, so what counts is that nobody hears of it before they are there.
+  const { racers } = (room as unknown as { race: Race }).race;
+  for (const i of [0, 1]) if (awards(i).length) expect(racers[i].finishedAt).not.toBeNull();
   const [{ awards: got }] = [...awards(0), ...awards(1)];
   expect(got.length).toBeGreaterThan(0);
   for (const a of got) expect(a.id).toBeLessThan(2);

@@ -1,7 +1,7 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { TIDE, VENT } from '../src/sim/arena';
 import { RULES, teamOf, type Flags } from '../src/sim/flags';
-import { mapAfter, modeOf, MAPS, trackOf } from '../src/sim/maps';
+import { mapAfter, modesOf, MAPS, trackOf } from '../src/sim/maps';
 import { DT, initPhysics, Race, type RaceEvent } from '../src/sim/race';
 import type { VehicleKind } from '../src/sim/vehicle';
 import { HOME, racing, WIFI } from './network';
@@ -45,7 +45,7 @@ test('the teams are even, and everybody starts in their own fort', () => {
     expect(r.vehicle.fwd.x * Math.sin(b.yaw) + r.vehicle.fwd.z * Math.cos(b.yaw)).toBeGreaterThan(0.9);
   }
   expect(flags.score).toEqual([0, 0]);
-  expect(modeOf(mapAfter('ember'))).toBe('flags');
+  expect(modesOf(mapAfter('ember'))).toContain('flags');
   race.dispose();
 });
 
@@ -248,7 +248,7 @@ test('a bot that comes to a jump at the wrong angle turns towards it, and does n
     const a = (start * Math.PI) / 3;
     race.racers[1].bot = true;
     put(1, cx + 6.6 * Math.cos(a), cz + 6.6 * Math.sin(a), Math.atan2(Math.sin(a), -Math.cos(a)), 7);
-    race['raiders']!['minds'][1].pick = 2;
+    race['pilot']!['minds'][1].pick = 2;
     let t = 0;
     for (; t < 22 && Math.hypot(race.racers[1].vehicle.pos.x - cx, race.racers[1].vehicle.pos.z - cz) < 40; t += DT) run(DT);
     expect(t, `from ${start}`).toBeLessThan(22);
