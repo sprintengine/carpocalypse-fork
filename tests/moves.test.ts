@@ -183,6 +183,21 @@ test('a car that is put back on the road in the middle of its dash leaves no mor
   race.dispose();
 });
 
+test('fire counts on every computer, also when the news of it comes late', () => {
+  const [here, there] = [pair('buggy', 'jeep', -8, 24), pair('buggy', 'jeep', -8, 24)];
+  there.a.remote = here.b.remote = true;
+  here.press();
+  while (!here.struck().length && here.race.time < 8) here.run(DT);
+  expect(here.struck()).toHaveLength(1);
+  there.race.follow(there.a, readMine(writeMine(here.a, 1, 1, 0))!.me, 0);
+  there.b.vehicle.place(add(there.a.vehicle.pos, v3(-there.a.vehicle.fwd.x * 8, 0, -there.a.vehicle.fwd.z * 8)), Math.atan2(there.a.vehicle.fwd.x, there.a.vehicle.fwd.z), 24);
+  there.run(1.5);
+  expect(there.b.vehicle.scorched).toBeGreaterThan(0);
+  expect(there.struck()).toMatchObject([{ id: 1, by: 0, move: 'fire' }]);
+  here.race.dispose();
+  there.race.dispose();
+});
+
 test('a move spares friends in capture the flag, and costs foes health', () => {
   const race = new Race(trackOf('ember'), ['truck', 'jeep', 'jeep', 'jeep'], 3);
   race.racers.forEach((r) => (r.bot = false));

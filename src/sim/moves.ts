@@ -155,7 +155,8 @@ export class Moves {
 
   /** Another computer says how often somebody has used their move, and on whom the last time. With `old` that is no news. */
   hear(r: Racer, { uses, whom }: { uses: number; whom: number[] }, old: boolean): void {
-    const known = whom.filter((id) => id < this.race.racers.length && id !== r.id);
+    // Every computer finds out for itself who drives through a fire. Whoever is named here already would not count any more.
+    const known = moveOf(r) === 'fire' ? [] : whom.filter((id) => id < this.race.racers.length && id !== r.id);
     const more = (uses - r.uses + 16) % 16;
     if (!old && !more) {
       // The bumper may have caught one more since the last message.
