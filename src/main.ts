@@ -12,6 +12,7 @@ import { Link } from './net/link';
 import { BUILD, isKind, LOBBY } from './net/wire';
 import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
+import { CalamityModel } from './render/calamity';
 import { Director, SOLID } from './render/director';
 import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
@@ -196,6 +197,8 @@ let link: Link | null = null;
 let race: Race | null = null;
 let raceSeed = 0;
 let actors: Actors | null = null;
+/** The boulder, the tree or whatever else comes down near the end. */
+let calamity: CalamityModel | null = null;
 /** What hangs over the other vehicles. */
 let discs: Discs | null = null;
 /** Only in capture the flag. */
@@ -321,16 +324,28 @@ function home(): void {
     race.events = [];
     actors = new Actors(race, gfx.lean);
     scene.add(actors.group);
+    beware(false);
     director = new Director(race, actors);
   }
   menu.show('home');
   mode('menu');
+}
+/** Gets the calamity of this race ready. */
+function beware(heard: boolean): void {
+  if (!race!.calamity) return;
+  calamity = new CalamityModel(race!, stage, gfx.lean, heard ? sound : null);
+  scene.add(calamity.group);
 }
 /** Takes the race off the track. */
 function clear(): void {
   sound.drive(null);
   sound.lava(0);
   fallen.clear();
+  if (calamity) {
+    scene.remove(calamity.group);
+    calamity.dispose();
+  }
+  calamity = null;
   if (actors) {
     scene.remove(actors.group);
     actors.dispose();
@@ -504,6 +519,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed);
   actors = new Actors(race, gfx.lean, wears);
   scene.add(actors.group);
+  beware(true);
   if (race.flags) {
     banners = new FlagModels(race, actors, mine);
     scene.add(banners.group);
@@ -1245,6 +1261,7 @@ function frame(now: number): void {
         acc -= DT;
       }
       actors.draw(acc / DT, dt, camera.position);
+      calamity?.draw(acc / DT, dt, camera.position);
       for (const e of race.events) handle(e);
       race.events = [];
       trail(dt);
@@ -1268,6 +1285,10 @@ function frame(now: number): void {
     }
     link?.tick();
     actors.draw(acc / DT, dt, camera.position);
+    if (!podium && calamity) shake = Math.max(shake, calamity.draw(acc / DT, dt, camera.position));
+    if (calamity) calamity.group.visible &&= !podium;
+    // A race that waits is quiet.
+    if (waits || podium) sound.quake(0);
     discs?.draw();
     if (discs) discs.group.visible = !podium;
     banners?.draw(dt);

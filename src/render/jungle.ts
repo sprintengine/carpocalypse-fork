@@ -619,7 +619,7 @@ export function jungleSky(): THREE.Group {
 }
 
 /** The giant trees, in patches, so that those behind the camera cost nothing. */
-function giants(props: Prop[], shade: Shade, phone: boolean): THREE.InstancedMesh[] {
+function giants(props: Prop[], shade: Shade, phone: boolean): { out: THREE.InstancedMesh[]; fell: (p: Prop) => Felled } {
   const [bark, leaf] = [rockMaterial(1, false, 'bark'), plantMaterial(clock)];
   const patches = new Map<string, Prop[]>();
   for (const p of props) {
@@ -630,32 +630,57 @@ function giants(props: Prop[], shade: Shade, phone: boolean): THREE.InstancedMes
   const wood = { giant: [0, 1].map((v) => trunk(v, phone)), clump: [cluster(phone)] };
   const tops = [0, 1].map((v) => canopyGeometry(v, phone));
   const out: THREE.InstancedMesh[] = [];
+  const where = new Map<Prop, { mesh: THREE.InstancedMesh; slot: number }[]>();
   const [m, up] = [new THREE.Matrix4(), new THREE.Vector3(0, 1, 0)];
-  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, list: { x: number; y: number; z: number; yaw: number; scale: number }[], light: number[], cast: boolean): void => {
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, list: { x: number; y: number; z: number; yaw: number; scale: number }[], light: number[], cast: boolean): THREE.InstancedMesh => {
     const mesh = new THREE.InstancedMesh(withLight(geo, light), mat, list.length);
     list.forEach((p, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromAxisAngle(up, p.yaw), new THREE.Vector3(p.scale, p.scale, p.scale))));
     mesh.castShadow = cast;
     mesh.receiveShadow = cast;
     mesh.computeBoundingSphere();
     out.push(mesh);
+    return mesh;
   };
   for (const [key, list] of patches) {
     const [kind, v] = key.split('|') as ['giant' | 'clump', string];
     // The crowns are above all shade. The shade that they throw is baked into the ground, because it falls far away from them.
-    add(wood[kind][Number(v)], bark, list, list.flatMap((p) => [Math.max(0.3, shade.sun(p.x, p.y + 3, p.z, 7)), 0.5 + 0.5 * shade.sky(p.x, p.y + 1, p.z)]), true);
-    add(tops[Number(v)], leaf, list, list.flatMap(() => [1, 1]), false);
+    const both = [add(wood[kind][Number(v)], bark, list, list.flatMap((p) => [Math.max(0.3, shade.sun(p.x, p.y + 3, p.z, 7)), 0.5 + 0.5 * shade.sky(p.x, p.y + 1, p.z)]), true),
+      add(tops[Number(v)], leaf, list, list.flatMap(() => [1, 1]), false)];
+    list.forEach((p, slot) => where.set(p, both.map((mesh) => ({ mesh, slot }))));
   }
   add(tops[0], leaf, [{ x: TREE.x, y: 4, z: TREE.z, yaw: 1, scale: 1.4 }], [1, 1], false);
-  return out;
+  const fell = (p: Prop): Felled => {
+    const [own, old] = [where.get(p)!, new THREE.Matrix4()];
+    own[0].mesh.getMatrixAt(own[0].slot, old);
+    const show = (to: THREE.Matrix4): void => own.forEach(({ mesh, slot }) => {
+      mesh.setMatrixAt(slot, to);
+      mesh.instanceMatrix.needsUpdate = true;
+    });
+    show(new THREE.Matrix4().makeScale(0, 0, 0));
+    const wood = new THREE.BufferGeometry();
+    const shape = own[0].mesh.geometry;
+    for (const name of ['position', 'normal', 'color']) wood.setAttribute(name, shape.attributes[name].clone());
+    wood.setIndex(shape.index!.clone());
+    const n = shape.attributes.position.count;
+    wood.setAttribute('aLight', new THREE.Float32BufferAttribute(Array.from({ length: n * 2 }, () => 0.9), 2));
+    const crown = new THREE.InstancedMesh(withLight(own[1].mesh.geometry, [1, 1]), leaf, 1);
+    crown.setMatrixAt(0, new THREE.Matrix4());
+    return { trunk: wood, bark: lit('bark'), crown, back: () => show(old) };
+  };
+  return { out, fell };
 }
 
+/** A giant tree that has been taken out of the forest, so that it can fall: its trunk, its bark and its crown. `back` puts it back. */
+export interface Felled { trunk: THREE.BufferGeometry; bark: THREE.Material; crown: THREE.InstancedMesh; back: () => void }
+
 /** Everything that only this map has. `glow` are the beams and the mist, which no mirror needs. */
-export function jungleThings(track: Track, props: Prop[], shade: Shade, phone: boolean): { add: THREE.Object3D[]; glow: THREE.Object3D[]; foot: V3; tick: (t: number) => void } {
+export function jungleThings(track: Track, props: Prop[], shade: Shade, phone: boolean): { add: THREE.Object3D[]; glow: THREE.Object3D[]; foot: V3; tick: (t: number) => void; fell: (p: Prop) => Felled } {
+  const trees = giants(props, shade, phone);
   const fall = cascade(track);
   const glow = beams(track, shade, fall.foot, phone);
   return {
-    add: [...giants(props, shade, phone), ...wood(track, shade, phone), temple(), ...ropeBridge(track), fall.mesh, ...glow],
-    glow, foot: fall.foot,
+    add: [...trees.out, ...wood(track, shade, phone), temple(), ...ropeBridge(track), fall.mesh, ...glow],
+    glow, foot: fall.foot, fell: trees.fell,
     tick: (t) => {
       clock.value = t;
       fall.mat.uniforms.uT.value = t;

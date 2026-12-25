@@ -10,7 +10,7 @@ import { buildClutter, buildCliffScenery, buildDressing, buildGround, buildScene
 import { buildArena } from './arena';
 import { columns, HELL, hazards, hellAir, hellGround, hellLava, hellPiste, hellSky, hellTick } from './hell';
 import { FROST, frostGround, frostWater } from './frost';
-import { canopy, JUNGLE, jungleGeometry, jungleSky, jungleSoil, jungleThings, MURKY, UNDERGROWTH } from './jungle';
+import { canopy, type Felled, JUNGLE, jungleGeometry, jungleSky, jungleSoil, jungleThings, MURKY, UNDERGROWTH } from './jungle';
 import { buildLava, buildPlainSky, PLAIN_HAZE, plainGround, plainPiste } from './plain';
 import { HAZE, Shade } from './rock';
 import { buildAlps, buildPiste, buildTiles } from './snow';
@@ -57,6 +57,8 @@ export interface Stage {
   /** Puts the sky around a place. */
   around: (eye: THREE.Vector3) => void;
   tick: (t: number, dt: number, camera: THREE.Camera) => void;
+  /** Takes one giant tree out of the jungle, so that it can fall. */
+  fell?: (p: Prop) => Felled;
   /** Moves what follows the clock of the race, such as lava that comes and goes. */
   timed: (time: number) => void;
   dispose: () => void;
@@ -89,7 +91,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   const parts = jungle ? forest() : long ? wide() : canyon();
   group.add(...parts.add);
 
-  function canyon(): { add: THREE.Object3D[]; small: THREE.Object3D[]; water: Stage['water']; around: Stage['around']; sky: THREE.Group; foot: V3 | null; arrive: Stage['arrive']; tick: (t: number, camera: THREE.Camera) => void } {
+  function canyon(): { add: THREE.Object3D[]; small: THREE.Object3D[]; water: Stage['water']; around: Stage['around']; sky: THREE.Group; foot: V3 | null; arrive: Stage['arrive']; tick: (t: number, camera: THREE.Camera) => void; fell?: Stage['fell'] } {
     const sky = buildSky();
     const water = buildWater(track, cliffs, props, shade, bed);
     const dressing = buildDressing(track);
@@ -118,7 +120,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
     if (phone) for (const m of ground.children) m.castShadow = false;
     const reach = phone ? 70 : grand ? 260 : 150;
     return {
-      add: [sky, ground, water.mesh, buildPiste(track, undefined, undefined, undefined, false), ...things.add], small: things.glow, water, sky, foot: things.foot, arrive: () => {},
+      add: [sky, ground, water.mesh, buildPiste(track, undefined, undefined, undefined, false), ...things.add], small: things.glow, water, sky, foot: things.foot, fell: things.fell, arrive: () => {},
       around: (eye) => {
         sky.position.copy(eye);
         for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(eye) < (UNDERGROWTH.includes(m.name) ? reach : 330);
@@ -156,7 +158,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   }
   return {
     id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
-    small: [...parts.small, strips.group, fx.mesh], water: parts.water,
+    small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell,
     tick: (t, dt, camera) => {
       parts.around(camera.position);
       parts.tick(t, camera);
