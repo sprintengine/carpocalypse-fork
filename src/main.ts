@@ -35,7 +35,7 @@ import { gearOf, type Gear, type Outfit } from './sim/gear';
 import { DT, initPhysics, Race, type RaceEvent } from './sim/race';
 import { isMap, mapAfter, MAPS, type MapId } from './sim/maps';
 import type { Award, Feat, Way } from './sim/style';
-import { WATER_Y, type Route } from './sim/track';
+import { WATER_Y, type Route, type Track } from './sim/track';
 import { TEAMS } from './sim/arena';
 import { ALL } from './sim/damage';
 import { RULES, teamOf } from './sim/flags';
@@ -106,7 +106,22 @@ function resize(): void {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize);
+/** With how many pixels in all this machine kept up after the picture had to change, or null while it never had to. */
+let coped: number | null = null;
+/** The same for the sharpest picture that was not too much. */
+let limit: number | null = null;
+const pixels = (r: number): number => innerWidth * innerHeight * r ** 2;
+/** Another size of the window needs another sharpness, or a window that grows would draw far more pixels than the machine can. */
+function refit(): void {
+  const most = mostFor(level, gfx, devicePixelRatio);
+  const fit = (n: number, to: number): number => Math.min(to, Math.max(softest(), Math.sqrt(n / Math.max(1, pixels(1)))));
+  best = limit === null ? most : fit(limit, most);
+  ratio = Math.min(best, coped === null ? firstRatio() : fit(coped, best));
+  // A slow moment after this says nothing about the step up before it.
+  raised = false;
+  resize();
+}
+addEventListener('resize', refit);
 resize();
 
 const sound = new Sound();
@@ -155,9 +170,7 @@ function setStage(id: MapId): Stage {
   // While the pictures for the mirror images are taken, the land itself is lit by the sky alone.
   const env = new THREE.Scene();
   env.add(s.sky);
-  skylight?.dispose();
-  skylight = pmrem.fromScene(env, 0.02, 1, 3000);
-  scene.environment = skylight.texture;
+  lightUp(env);
   const { air } = s;
   scene.environmentIntensity = air.shine;
   Object.assign(scene.fog as THREE.Fog, { color: new THREE.Color(air.haze), near: air.fog[0], far: air.fog[1] });
@@ -170,6 +183,23 @@ function setStage(id: MapId): Stage {
   scene.add(s.group);
   return s;
 }
+/** Takes the picture of the sky that lights the land. */
+function lightUp(sky: THREE.Scene): void {
+  skylight?.dispose();
+  skylight = pmrem.fromScene(sky, 0.02, 1, 3000);
+  scene.environment = skylight.texture;
+}
+// A phone may take the graphics card away from a page in the background. Everything that was drawn only once is gone then.
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  const env = new THREE.Scene();
+  env.add(stage.sky);
+  lightUp(env);
+  stage.group.add(stage.sky);
+  probes.dispose();
+  mirror?.dispose();
+  reflect(stage);
+  chores = true;
+});
 /** Gets ready what shiny things on a new map mirror. */
 function reflect(s: Stage): void {
   probes = new Probes(renderer, scene, s.track, PROBES[gfx.shine].count, PROBES[gfx.shine].steps, (at, take) => {
@@ -933,17 +963,19 @@ function drawMap(): void {
   const { track } = stage;
   pen.clearRect(0, 0, 300, 220);
   if (track.net) return track.world.halfZ > track.world.halfX * 2.5 ? drawWay() : drawWhole();
-  pen.lineJoin = pen.lineCap = 'round';
-  for (const [w, c] of [[12, 'rgba(60,20,5,.55)'], [7, '#fff']] as const) {
-    for (const r of [track.main, ...track.branches]) {
-      pen.beginPath();
-      r.samples.forEach((p, i) => (i ? pen.lineTo(mapX(p.x), mapY(p.z)) : pen.moveTo(mapX(p.x), mapY(p.z))));
-      if (r.closed) pen.closePath();
-      pen.lineWidth = r.closed ? w : w - 3;
-      pen.strokeStyle = c;
-      pen.stroke();
+  drawRoads(track, (pen) => {
+    pen.lineJoin = pen.lineCap = 'round';
+    for (const [w, c] of [[12, 'rgba(60,20,5,.55)'], [7, '#fff']] as const) {
+      for (const r of [track.main, ...track.branches]) {
+        pen.beginPath();
+        r.samples.forEach((p, i) => (i ? pen.lineTo(mapX(p.x), mapY(p.z)) : pen.moveTo(mapX(p.x), mapY(p.z))));
+        if (r.closed) pen.closePath();
+        pen.lineWidth = r.closed ? w : w - 3;
+        pen.strokeStyle = c;
+        pen.stroke();
+      }
     }
-  }
+  });
   for (const r of [...race!.racers].reverse()) {
     const p = r.vehicle.pos;
     pen.beginPath();
@@ -956,6 +988,20 @@ function drawMap(): void {
   }
 }
 
+/** The roads never change, so they are drawn once for each map, and the racers go on top. */
+const roads = document.createElement('canvas');
+[roads.width, roads.height] = [map.width, map.height];
+let roadsOf: Track | null = null;
+function drawRoads(track: Track, draw: (pen: CanvasRenderingContext2D) => void): void {
+  if (roadsOf !== track) {
+    roadsOf = track;
+    const p = roads.getContext('2d')!;
+    p.clearRect(0, 0, roads.width, roads.height);
+    draw(p);
+  }
+  pen.drawImage(roads, 0, 0);
+}
+
 const POSTS = { none: '#fff', red: '#ff3b30', black: '#23242a', park: '#ff8a1f', cut: '#ffd21f' };
 /** All the roads of a map that is made of ways, with the lower ones first, so that a bridge covers the road below it. */
 function drawWhole(): void {
@@ -964,18 +1010,20 @@ function drawWhole(): void {
   const k = Math.min(142 / halfX, 102 / halfZ);
   const x = (p: { x: number }): number => 150 + p.x * k;
   const y = (p: { z: number }): number => 110 + p.z * k;
-  const high = (r: Route): number => (r.samples.some((p) => p.deck) ? 1 : 0);
-  const order = track.routes.map((r, i) => ({ r, way: track.net!.ways[i] })).sort((a, b) => high(a.r) - high(b.r));
-  pen.lineJoin = pen.lineCap = 'round';
-  for (const { r, way } of order) {
-    for (const [w, own] of [[7, false], [4, true]] as const) {
-      pen.beginPath();
-      r.samples.forEach((p, i) => (i ? pen.lineTo(x(p), y(p)) : pen.moveTo(x(p), y(p))));
-      pen.lineWidth = way.mark === 'cut' ? w - 1.5 : w;
-      pen.strokeStyle = own ? way.colour ?? POSTS[way.mark] : 'rgba(25,8,6,.7)';
-      pen.stroke();
+  drawRoads(track, (pen) => {
+    const high = (r: Route): number => (r.samples.some((p) => p.deck) ? 1 : 0);
+    const order = track.routes.map((r, i) => ({ r, way: track.net!.ways[i] })).sort((a, b) => high(a.r) - high(b.r));
+    pen.lineJoin = pen.lineCap = 'round';
+    for (const { r, way } of order) {
+      for (const [w, own] of [[7, false], [4, true]] as const) {
+        pen.beginPath();
+        r.samples.forEach((p, i) => (i ? pen.lineTo(x(p), y(p)) : pen.moveTo(x(p), y(p))));
+        pen.lineWidth = way.mark === 'cut' ? w - 1.5 : w;
+        pen.strokeStyle = own ? way.colour ?? POSTS[way.mark] : 'rgba(25,8,6,.7)';
+        pen.stroke();
+      }
     }
-  }
+  });
   for (const r of [...race!.racers].reverse()) {
     const own = r.id === mine;
     pen.beginPath();
@@ -1427,7 +1475,8 @@ function frame(now: number): void {
       slow = quick = 0;
     } else if (slow > LIMIT && ratio > softest()) {
       ratio = Math.max(softest(), ratio * 0.85);
-      if (raised) best = ratio;
+      coped = pixels(ratio);
+      if (raised) [best, limit] = [ratio, coped];
       raised = false;
       slow = quick = 0;
       sharpen = true;
@@ -1439,6 +1488,7 @@ function frame(now: number): void {
       slow = 0;
     } else if (quick > 900 && ratio < best) {
       ratio = Math.min(best, ratio * 1.1);
+      coped = pixels(ratio);
       raised = true;
       quick = 0;
       sharpen = true;
@@ -1476,8 +1526,7 @@ settings.onLook = (now: Look) => {
   film?.set(gfx);
   // From now on the picture says nothing about how fast this machine is on medium.
   if (Object.keys(changes()).length) judge.end();
-  ratio = firstRatio();
-  best = mostFor(level, gfx, devicePixelRatio);
+  coped = limit = null;
   slow = quick = 0;
-  resize();
+  refit();
 };
