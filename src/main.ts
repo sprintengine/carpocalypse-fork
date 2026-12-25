@@ -109,15 +109,15 @@ function resize(): void {
   camera.updateProjectionMatrix();
 }
 const pixels = (): number => innerWidth * innerHeight * ratio ** 2;
-/** The size of the window that `best` is about. */
+/** The size of the window that `best` is about, and how sharp the screen allowed it to be. */
 let area = innerWidth * innerHeight;
+let allowed = best;
 /** Another size of the window needs another sharpness, or a window that grows would draw far more pixels than the machine can. */
 function refit(): void {
   const most = mostFor(level, gfx, devicePixelRatio);
   const now = innerWidth * innerHeight;
   // A phone that is turned round or hides its address bar still has about the same window.
-  if (Math.abs(now / area - 1) > 0.25) [best, area, raised] = [most, now, false];
-  best = Math.min(best, most);
+  if (most !== allowed || Math.abs(now / area - 1) > 0.25) [best, allowed, area, raised] = [most, most, now, false];
   ratio = Math.min(best, fitting());
   resize();
 }
@@ -1561,8 +1561,7 @@ settings.onLook = (now: Look) => {
   // From now on the picture says nothing about how fast this machine is on medium.
   if (Object.keys(changes()).length) judge.end();
   budget = budgetNow();
-  best = Infinity;
-  raised = false;
+  allowed = 0;
   slow = quick = 0;
   refit();
 };
