@@ -54,7 +54,8 @@ test('twenty bots finish three laps in about four minutes, and no road is always
     const [rim, ledge] = ['rim', 'ledge'].map((w) => {
       const all = times[`${split}, ${w}`];
       expect(all.length, `${split}, ${w}`).toBeGreaterThan(5);
-      return all.reduce((a, b) => a + b, 0) / all.length;
+      // The middle one, because a few falls would say more about luck than about the road.
+      return all.sort((a, b) => a - b)[all.length >> 1];
     });
     expect(Math.abs(rim - ledge), split).toBeLessThan(2.5);
   }

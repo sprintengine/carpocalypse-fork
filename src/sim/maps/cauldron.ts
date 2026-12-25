@@ -17,8 +17,14 @@ const ROAD = 8;
 const SHARED = 11;
 
 const CORNERS: [number, number][] = [
-  [-190, 292], [-10, 312], [175, 286], [330, 188], [395, 25], [365, -140], [250, -255], [70, -302], [-110, -292], [-275, -235],
-  [-390, -112], [-412, 50], [-335, 202],
+  [-190, 292], [-10, 312], [165, 294],
+  // A tight corner on the way to the gallows.
+  [270, 282], [312, 268], [334, 236], [342, 190],
+  [388, 30], [365, -140], [250, -255], [70, -302], [-110, -292], [-275, -235],
+  [-390, -112], [-424, -30],
+  // A quick left and right before the hot crust.
+  [-418, 2], [-388, 24], [-376, 52],
+  [-384, 90], [-335, 202],
 ];
 
 /** Where the road is broken for everybody, as metres along the lap, and the straight that they jump on. */

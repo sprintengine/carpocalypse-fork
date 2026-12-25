@@ -5,7 +5,9 @@ import type { MapData, P, Scatter } from './map';
 const MAIN: P[] = [
   [-156, 195, 8], [0, 214, 8], [143, 208, 9], [260, 169, 13], [318, 91, 21], [325, 0, 32], [305, -91, 41],
   [247, -169, 47], [143, -201, 47], [40, -195, 43], [-65, -195, 35], [-169, -182, 28], [-260, -130, 22],
-  [-305, -40, 15], [-299, 50, 8], [-284, 128, 1.3], [-234, 182, 6],
+  // Two hairpins through the forest.
+  [-312, -101, 19.5], [-345, -76, 18.2], [-350, -50, 17.2], [-328, -32, 16.2], [-285, -30, 14.6], [-246, -27, 13.2], [-226, -7, 12],
+  [-236, 17, 10.8], [-270, 32, 9], [-296, 66, 6], [-284, 128, 1.3], [-234, 182, 6],
 ];
 const RIVER_JUMP: P[] = [
   [-100, 203, 8], [-40, 186, 9], [2, 140, 10], [34, 90, 9], [84, 66, 7], [130, 54, 4], [172, 52, 1.3], [226, 78, 8],
@@ -133,7 +135,7 @@ export const canyon: MapData = {
   startS: 34,
   land,
   ground: ({ x, z, y, road, river, s, branch }) => {
-    const mud = road * smoothstep(1185, 1215, s) * (1 - smoothstep(1420, 1450, s)) * (branch[0] ? 0 : 1);
+    const mud = road * smoothstep(1185, 1215, s) * (1 - smoothstep(1310, 1335, s)) * (branch[0] ? 0 : 1);
     const bank = (1 - smoothstep(14, 44, river)) * 0.85;
     const patches = smoothstep(0.12, 0.4, fbm(x * 0.018 + 40, z * 0.018, 3));
     return [mud, Math.max(forestAt(x, z, -120), bank, patches * 0.7), 1 - smoothstep(2.2, 4.2, y)];
@@ -142,7 +144,7 @@ export const canyon: MapData = {
   // The river jump has no strip, because it lands just before a bend and extra speed always overshoots it.
   strips: [
     { branch: 1, beforeJump: 34, lane: -2.5, top: 1.18 }, { s: 1082, lane: -3, top: 1.22 }, { s: 150, lane: 4, top: 1.35 },
-    { s: 1560, lane: 4.5, top: 1.35 },
+    { s: 1735, lane: 4.5, top: 1.35 },
   ],
   scatter,
   // The river pours over the edge here.
