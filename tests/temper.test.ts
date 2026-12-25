@@ -4,6 +4,7 @@ import { Hunts } from '../src/sim/hunt';
 import { CAST, type Bite } from '../src/sim/cast';
 import { trackOf } from '../src/sim/maps';
 import { DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
+import { dot, len, sub } from '../src/sim/vec';
 import type { VehicleKind } from '../src/sim/vehicle';
 import { HOME, racing } from './network';
 
@@ -73,14 +74,21 @@ test('a hot temper goes after whoever is ahead, and a calm one does not', () => 
 
 test('bots ram each other much more in carnage than in an easy race, and get to the finish all the same', () => {
   const rams = (['easy', 'carnage'] as const).map((bite) => {
-    const race = new Race(trackOf('jungle'), [], 2, 2, undefined, bite);
+    const race = new Race(trackOf('canyon'), [], 2, 2, undefined, bite);
     let [n, rages] = [0, 0];
     const last = new Map<number, number>();
     while (race.time < 260 && race.racers.some((r) => r.finishedAt === null)) {
       race.step();
       for (const r of race.racers) {
         if (r.vehicle.impact < 2 || r.vehicle.cleanLanding || race.time - (last.get(r.id) ?? -9) < 1) continue;
-        if (!race.racers.some((o) => o !== r && race.damage.armour(r, o) !== null)) continue;
+        // Somebody drove into them, and not the other way round.
+        const rammed = race.racers.some((o) => {
+          if (o === r || race.damage.armour(r, o) === null) return false;
+          const way = sub(r.vehicle.pos, o.vehicle.pos);
+          const [theirs, mine] = [dot(o.vehicle.expected, way), -dot(r.vehicle.expected, way)];
+          return theirs > mine && theirs + mine > len(way);
+        });
+        if (!rammed) continue;
         last.set(r.id, race.time);
         n++;
       }
@@ -91,7 +99,7 @@ test('bots ram each other much more in carnage than in an easy race, and get to 
     race.dispose();
     return { n, rages };
   });
-  expect(rams[1].n).toBeGreaterThan(rams[0].n * 1.2);
+  expect(rams[1].n).toBeGreaterThan(rams[0].n * 1.4);
   expect(rams[0].rages).toBe(0);
   expect(rams[1].rages).toBeGreaterThan(3);
 });
