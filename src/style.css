@@ -118,7 +118,9 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #controls .asks { color: #ffd21f; }
 #controls .asks kbd { background: #ffd21f; color: #2a1206; }
 #close { grid-row: 7; grid-column: 1; justify-self: start; margin-top: clamp(6px, 2.4vh, 24px); }
-@media (orientation: portrait) { .driven #controls, .driven #usual:not([hidden]) { grid-column: 1; grid-row: auto; } #close { grid-row: auto; } }
+#quit { display: none; grid-row: 7; grid-column: 1; justify-self: end; margin-top: clamp(6px, 2.4vh, 24px); padding: 0 .4em; }
+.race #quit { display: block; }
+@media (orientation: portrait) { .driven #controls, .driven #usual:not([hidden]) { grid-column: 1; grid-row: auto; } #close, #quit { grid-row: auto; } #quit { justify-self: start; } }
 #finer { justify-self: start; margin-left: 4em; padding: 0 .4em; border-bottom: 3px solid rgb(255 255 255 / .45); }
 /* All the graphics options are on one side, so that people see what they change. */
 #settings.finer { background: none; scroll-padding-top: 11em; }
