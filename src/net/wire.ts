@@ -67,7 +67,7 @@ export type Tell =
   /** The people are the first on the grid. `late` are the others who have taken over a bot since then. */
   | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; you: number; map: MapId; bots: Bite; late: number[]; /** How much boost there is in the vehicle that they get. */ fuel: number }
   /** How things stand, for whoever has just come into the race or has not listened for a while. */
-  | ({ t: 'now' } & Underway)
+  | ({ t: 'now'; /** The newest message of theirs that this counts. */ stamp: number } & Underway)
   /** Somebody has taken over this bot. */
   | { t: 'late'; id: number; name: string; face: Face | '' }
   /** The open matches, and how many people are online. */

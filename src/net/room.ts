@@ -420,11 +420,8 @@ export class Room {
     p.stamp = m.stamp;
     p.stampAt = this.now();
     if (m.spell !== p.spell) return;
-    // Their page is up and running now. That can take a while after the start of a spell, and a page can also stop for a moment later on.
-    if (p.behind || p.stampAt - p.heardAt > GAP) {
-      p.behind = false;
-      this.tell(p, { t: 'now', ...this.race.underway });
-    }
+    // A page can stop for a moment, or the connection.
+    if (p.stampAt - p.heardAt > GAP) p.behind = true;
     const { steer, throttle, brake, boost } = m.me.controls;
     // Behind the finish the vehicle drives itself.
     if ((steer || throttle || brake || boost) && this.race.racers[p.id].finishedAt === null) this.stirred = true;
@@ -452,6 +449,9 @@ export class Room {
     r.remote = true;
     r.bot = false;
     race!.follow(r, m.me, Math.min(MAX_AGE, Math.max(0, m.delay + late) / 1000) * PACE);
+    // Their page is up and running now, which can take a while after the start of a spell.
+    if (p.behind) this.tell(p, { t: 'now', stamp: m.stamp, ...race!.underway });
+    p.behind = false;
   }
 
   /** Call this often. It runs as many steps of the race as the clock asks for. */

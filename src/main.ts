@@ -478,6 +478,8 @@ function meet(code?: string): void {
     link!.follow(race!, you);
   };
   link.onFences = (broken) => {
+    // Behind the podium the next map may be up already.
+    if (race?.track !== stage.track) return;
     for (const i of broken) stage.scenery.hide(i);
   };
   link.onLate = (id, name, face) => {

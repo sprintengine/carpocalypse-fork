@@ -1,5 +1,5 @@
 import { beforeAll, expect, test, vi } from 'vitest';
-import { initPhysics } from '../src/sim/race';
+import { initPhysics, type Race } from '../src/sim/race';
 import { mapsFor } from '../src/sim/maps';
 import { HOME, MOBILE, racing, WIFI, type Friend } from './network';
 
@@ -210,6 +210,14 @@ test('a bomb is not lost when the connection holds up the messages about it, and
       if (r.id === 1) seen[i]++;
       drop(r);
     };
+    // It can also come with everything else that is on the road.
+    const take = race.bombs.take.bind(race.bombs);
+    race.bombs.take = (...x) => {
+      const count = (): number => race.bombs.list.filter((o) => o.owner === 1).length;
+      const n = count();
+      take(...x);
+      seen[i] += count() - n;
+    };
   });
   // First what the driver sends arrives late and all at once, then what the friend hears, and then nothing does.
   for (const [n, slow] of [b, a, null].entries()) {
@@ -221,6 +229,36 @@ test('a bomb is not lost when the connection holds up the messages about it, and
     net.run(2);
     expect(seen).toEqual([n + 1, n + 1, n + 1]);
   }
+});
+
+test.each([
+  ['their page stops for a moment', 0.15, (f: Friend): void => void (f.hidden = true), (f: Friend): void => void (f.hidden = false)],
+  ['what they send is held up', 0, (f: Friend): void => void (f.quality = { ...HOME, delay: 1200 }), (f: Friend): void => void (f.quality = HOME)],
+])('somebody keeps their own two bombs, and each only once, when %s', (_, wait, stop, go) => {
+  const { net, friends: [, b] } = racing([HOME, HOME]);
+  net.run(5);
+  const server = [...net.rooms.values()][0]['race']!;
+  for (const { bombs } of [b.race!, server]) {
+    const drop = bombs.drop.bind(bombs);
+    bombs.drop = (r) => {
+      drop(r);
+      // Nobody drives into it up there.
+      bombs.list.at(-1)!.pos.y += 300;
+    };
+  }
+  const drop = (): void => b.race!.bombs.drop(b.race!.racers[1]);
+  const own = (r: Race): number => r.bombs.list.filter((x) => x.owner === 1).length;
+  for (const r of [b.race!, server]) r.bombs.list.length = 0;
+  drop();
+  net.run(0.7);
+  drop();
+  net.run(wait);
+  stop(b);
+  net.run(1);
+  go(b);
+  net.run(1.2);
+  expect(own(server)).toBe(2);
+  expect(own(b.race!)).toBe(2);
 });
 
 test('whoever comes back to a hidden page does not find the bombs from meanwhile', () => {

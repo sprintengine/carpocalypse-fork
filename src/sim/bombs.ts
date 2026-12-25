@@ -54,10 +54,8 @@ export class Bombs {
   }
 
   /** Takes over the bombs that the server has, in place of the ones here. `you` is the racer that this computer drives. */
-  take(bombs: Omit<Bomb, 'id'>[], you: number): void {
-    // The server may not have heard yet of one that has only just been dropped here.
-    const own = this.list.filter((b) => b.owner === you && b.age < BOMB.again && !bombs.some((s) => s.owner === you && s.age < BOMB.again));
-    this.list.splice(0, Infinity, ...own, ...bombs.map((b) => ({ ...b, id: this.count++ })));
+  take(bombs: Omit<Bomb, 'id'>[], you: number, keep: (b: Bomb) => boolean): void {
+    this.list.splice(0, Infinity, ...this.list.filter(keep), ...bombs.map((b) => ({ ...b, id: this.count++ })));
     for (const b of bombs) {
       // The next message may still tell of the same bomb. But the server must not hear of its own one from here.
       const owner = this.race.racers[b.owner];

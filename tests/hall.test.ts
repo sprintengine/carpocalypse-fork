@@ -337,7 +337,7 @@ test.each([
   const high = (r: Race): number[][] => r.bombs.list.filter((x) => x.pos.y > 400).map((x) => [x.owner, x.pos.y]).sort((x, y) => x[0] - y[0]);
   expect(high(server)).toHaveLength(3);
   expect(high(b.race!)).toEqual(high(server));
-  for (const x of b.race!.bombs.list) if (x.pos.y > 400) expect(Math.abs(x.age - server.bombs.list.find((y) => y.owner === x.owner)!.age)).toBeLessThan(0.3);
+  for (const x of b.race!.bombs.list) if (x.pos.y > 400) expect(Math.abs(x.age - server.bombs.list.find((y) => y.owner === x.owner && y.pos.y > 400)!.age)).toBeLessThan(0.3);
   expect([...b.race!.broken]).toEqual(expect.arrayContaining(fences.slice(0, 2)));
   expect(told).toEqual(expect.arrayContaining(fences.slice(0, 2)));
 });

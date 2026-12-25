@@ -251,10 +251,10 @@ export class Race {
     return { broken: [...this.broken], bombs: this.bombs.list.map(({ id: _, ...b }) => b) };
   }
 
-  /** Brings the race of whoever drives this racer to where the server already is. */
-  resume(id: number, { broken, bombs }: Underway): void {
+  /** Brings the race of whoever drives this racer to where the server already is. `keep` picks the bombs here that the server has not heard of. */
+  resume(id: number, { broken, bombs }: Underway, keep: (b: Bomb) => boolean): void {
     for (const i of broken) this.broken.add(i);
-    this.bombs.take(bombs, id);
+    this.bombs.take(bombs, id, keep);
   }
 
   /** Who did what best in this race, so far. */
