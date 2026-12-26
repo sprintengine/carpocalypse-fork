@@ -14,6 +14,7 @@ import type { Contest } from './contest';
 import { CHARGED, Moves, type Move } from './moves';
 import { Drill } from './drill';
 import { POOL, Practice } from './practice';
+import type { Gear } from './gear';
 import { Ease, GLIDE, seen } from './glide';
 import { Flags, PAINT, RULES, startOf, teamOf } from './flags';
 import { Herd } from './herd';
@@ -274,6 +275,11 @@ export class Race {
     this.bombs = new Bombs(this, this.damage, this.style);
     this.moves = new Moves(RAPIER, this);
     this.calamity = Calamity.of(RAPIER, this, seed);
+  }
+
+  /** Puts chains on the tyres of whoever wears them. The people are the first on the grid. */
+  fit(gears: Gear[]): void {
+    gears.forEach((g, i) => (this.racers[i].vehicle.chains = !!g.tyres));
   }
 
   /** Every fence stands again. */

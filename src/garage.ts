@@ -1,4 +1,4 @@
-import { gearFrom, PARTS_OF, PLACES, type Gear, type PartName, type Place } from './sim/gear';
+import { CHAINED, gearFrom, PARTS_OF, PLACES, type Gear, type PartName, type Place } from './sim/gear';
 import type { Skulls } from './sim/maps/map';
 
 /** What each part costs. The first is about one good race, and the last about five. */
@@ -38,12 +38,12 @@ function parsed(text: string | null): Partial<Record<keyof Kept, unknown>> | nul
   }
 }
 
-/** Reads what was stored. Nobody wears what they do not own. */
+/** Reads what was stored. Nobody wears what they do not own, but the chains on the tyres are free. */
 export function keptFrom(text: string | null): Kept {
   const x = parsed(text);
   const list = Array.isArray(x?.owned) ? (x.owned as unknown[]) : [];
   const owned = (Object.keys(PRICE) as PartName[]).filter((p) => list.includes(p));
-  const worn = Object.fromEntries(Object.entries(gearFrom(x?.worn)).filter(([, p]) => owned.includes(p))) as Gear;
+  const worn = Object.fromEntries(Object.entries(gearFrom(x?.worn)).filter(([, p]) => p === CHAINED || owned.includes(p))) as Gear;
   const points = Number.isSafeInteger(x?.points) && (x!.points as number) > 0 ? (x!.points as number) : 0;
   return { points, owned, worn, paid: Number(x?.paid) || 0 };
 }
@@ -90,6 +90,15 @@ export class Garage {
     this.trying = null;
     const worn = { ...k.worn, [place]: part } as Gear;
     if (off) delete worn[place];
+    this.keep({ ...k, worn });
+    this.onWear(worn);
+  }
+
+  /** Puts chains on the tyres, or takes them off again. */
+  chain(): void {
+    const k = this.kept;
+    const worn = { ...k.worn, tyres: CHAINED } as Gear;
+    if (k.worn.tyres) delete worn.tyres;
     this.keep({ ...k, worn });
     this.onWear(worn);
   }

@@ -66,6 +66,14 @@ export const GRAVITY = 12;
 /** How hard the jets of a bike push it up, in m/s², and what scorched tyres are left with: the top speed and the grip, compared with normal. */
 const JET = 8;
 const SCORCHED = { top: 0.74, grip: 0.8 };
+/**
+ * Chains on the tyres. They bite a little better everywhere, by `more`, and make up for `lack` of the grip that mud, snow or ice takes
+ * away. The mud itself stays the same: it slows people down as much as before. `top` is the top speed that is left, also with a boost of their own. A strip on the
+ * road throws them as far as everybody else, because a jump may follow it.
+ */
+export const CHAINS = { more: 0.15, lack: 0.6, top: 0.88 };
+/** The grip with chains on the tyres, for ground that leaves this much without them. */
+export const chained = (grip: number): number => grip * (1 + CHAINS.more) + Math.max(0, 1 - grip) * CHAINS.lack;
 /** Collision groups: the world, the vehicles, and the thrown riders. Riders pass through vehicles. */
 export const G_WORLD = (0x0001 << 16) | 0xffff;
 export const G_VEHICLE = (0x0002 << 16) | 0x0013;
@@ -193,6 +201,8 @@ export class Vehicle {
   lavaAt: (x: number, z: number) => number = (x, z) => this.track.lavaAt(x, z);
   /** False once the driver has been thrown out. */
   crewed = true;
+  /** There are chains on its tyres. */
+  chains = false;
   /** The wheels that have come off, with one bit for each. */
   lost = 0;
   /** A bot that is catching up gets a little more than 1, and one that is far ahead gets a little less. */
@@ -395,7 +405,8 @@ export class Vehicle {
     const hold = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
     const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);
     const wide = 1 - WIDE.gas * (feel ? feel.wide : bike ? BIKE.wide : 1) * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
-    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
+    const bare = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold;
+    const gripMul = (this.chains ? chained(bare) : bare) * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
 
     const perWheel = s.mass / 4;
     const k = perWheel * 105;
@@ -410,7 +421,7 @@ export class Vehicle {
       body.applyImpulse(v3(0, s.mass * JET * dt, 0), true);
     }
     // The two kinds do not add up, so nobody flies further than the strips allow.
-    const own = this.lit ? s.boost.top : 0;
+    const own = this.lit ? s.boost.top * (this.chains ? CHAINS.top : 1) : 0;
     const fast = Math.max(own, this.nitro > 0 ? this.nitroTop : 0);
     // The back only lets go while the driver turns hard. Otherwise the vehicle would go on turning after a tap.
     const loose = 1 - (1 - s.tail) * (1 - CALM.hold * rush(pace)) * clamp((Math.abs(this.steerAngle) / maxSteer - 0.35) / 0.5, 0, 1);
@@ -419,6 +430,7 @@ export class Vehicle {
     const slow = lame ? 0 : slowly(pace);
     const front = 0.5 + (s.pull - 0.5) * slow;
     const kicked = 1 - (1 - TIGHT.tail[this.wild]) * slow * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
+    const top = s.vmax * this.boost * (this.chains ? CHAINS.top : 1) * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1) * (this.scorched ? SCORCHED.top : 1);
     this.grounded = 0;
     this.sliding = 0;
     let normal = v3();
@@ -475,7 +487,6 @@ export class Vehicle {
       let mu = s.grip * gripMul * (gone ? LAME.grip : 1);
       if (!w.front) mu *= ctl.handbrake ? s.tail * 0.65 : feel ? feel.tail : bike ? 1 - (1 - BIKE.tail) * Math.abs(ctl.steer) : loose * kicked;
       const limit = mu * Math.max(load, perWheel * 4) * dt;
-      const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1) * (this.scorched ? SCORCHED.top : 1);
       let drive = 0;
       const share = 2 * (w.front ? front : 1 - front);
       if (ctl.throttle > 0 && !gone) {
@@ -501,7 +512,6 @@ export class Vehicle {
     }
 
     if (pro) {
-      const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1) * (this.scorched ? SCORCHED.top : 1);
       // The brake is the reverse gear, too, once the car stands.
       if (ctl.throttle > 0 || this.speed > 1) this.reverse = false;
       else if (ctl.brake > 0 && pace < 1) this.reverse = true;

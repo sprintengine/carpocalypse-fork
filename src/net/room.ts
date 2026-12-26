@@ -373,6 +373,7 @@ export class Room {
     this.gears = grid.map((p) => p.gear);
     this.late = [];
     this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode);
+    this.race.fit(this.gears);
     this.last = this.now();
     this.acc = this.steps = 0;
     this.overAt = this.latest = this.last + 12 * 60_000;

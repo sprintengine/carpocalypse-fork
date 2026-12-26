@@ -22,6 +22,8 @@ const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN'];
 let steering: keyof typeof STEERING = 'pro';
 /** It is there while looking steers. It stays for the next vehicle, so that the mouse does too. */
 let aim: Aim | null = null;
+/** Whether there are chains on the tyres. At first that is as in the garage. */
+let chains: boolean | null = null;
 /** How far ahead the lines reach, in seconds. */
 const AHEAD = 1.4;
 /** Whether the lines are on. It outlasts a change of vehicle. */
@@ -45,6 +47,7 @@ export class YardHud extends ArenaHud {
     const mine = this.game.me.vehicle.kind;
     this.row(KINDS.map((k) => [VEHICLES[k], () => k !== mine && swap(k), k === mine]));
     this.wheels();
+    this.chain();
     this.row([
       ...(Object.keys(FOES) as Mood[]).map((m): [string, () => void] => [FOES[m], () => void this.game.bring(m)]),
       ['Clear', () => this.game.clear()],
@@ -105,6 +108,19 @@ export class YardHud extends ArenaHud {
     };
     choose();
     this.reset();
+  }
+
+  /** Chains on the tyres, to feel the difference without a trip to the garage. The wheels look the same until the next race. */
+  private chain(): void {
+    const { vehicle } = this.game.me;
+    vehicle.chains = chains ??= vehicle.chains;
+    const b = this.button('M', 'KeyM', 'Chains', () => {
+      vehicle.chains = chains = !vehicle.chains;
+      b.ariaPressed = String(chains);
+    });
+    b.ariaPressed = String(chains);
+    b.classList.add('apart');
+    this.bar.lastElementChild!.append(b);
   }
 
   /** Lets looking around steer, if the player has picked that. Call this after the controls have been read. */

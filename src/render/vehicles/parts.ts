@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BIKE_POSE, PARTS, PART_SIZE, SEAT_POSE, SEATS, type Part } from '../../sim/ragdoll';
 import { SPECS, type VehicleKind } from '../../sim/vehicle';
 import { Kit, mat, sides, type Finish, type XYZ } from '../kit';
@@ -17,11 +18,54 @@ export const RIM = '#6e6660';
 /** The truck has six smaller wheels where the physics has four. */
 export const TRUCK_WHEEL = 0.68;
 
+/** How wide the tyres are, in metres. */
+const TYRE_W: Record<VehicleKind, number> = { jeep: 0.44, bike: 0.24, buggy: 0.48, truck: 0.66 };
+
+/** Snow chains round a tyre from `addWheel`: a loop on each side wall, and one long chain that zigzags between them over the tread. */
+export function addChains(k: Kit, kind: VehicleKind): Kit {
+  const R = kind === 'truck' ? TRUCK_WHEEL : SPECS[kind].wheelR;
+  const h = TYRE_W[kind] / 2;
+  const size = { jeep: 0.041, bike: 0.028, buggy: 0.041, truck: 0.052 }[kind];
+  const links: THREE.BufferGeometry[] = [];
+  // Every second link stands on its edge, half sunk into the rubber. Little of it shows, so a small bar will do.
+  const flat = new THREE.TorusGeometry(size * 0.8, size * 0.3, 3, sides(6)).scale(0.95, 1.9, 1).toNonIndexed();
+  const edge = new THREE.BoxGeometry(size * 0.55, size * 2.7, size * 1.3).translate(0, 0, size * -0.3).toNonIndexed();
+  /** Lays links along a line. `at` gives the place and the way out of the rubber, for 0 to 1. */
+  const lay = (long: number, at: (t: number) => [THREE.Vector3, THREE.Vector3]): void => {
+    const n = Math.round(long / (size * 4.9)) * 2;
+    for (let i = 0; i < n; i++) {
+      const [[p], [mid, out], [q]] = [at(i / n), at((i + 0.5) / n), at((i + 1) / n)];
+      const along = q.sub(p).normalize();
+      const across = along.clone().cross(out).normalize();
+      links.push((i % 2 ? edge : flat).clone().applyMatrix4(new THREE.Matrix4().makeBasis(across, along, across.clone().cross(along)).setPosition(mid)));
+    }
+  };
+  /** A place on the tyre: `x` across it, `r` from its middle, and the angle `a` round it. */
+  const on = (x: number, r: number, a: number): THREE.Vector3 => new THREE.Vector3(x, Math.cos(a) * r, Math.sin(a) * r);
+  const [wall, low] = [h + size * 0.3, R * 0.78];
+  for (const side of [-1, 1]) lay(low * Math.PI * 2, (t) => [on(side * wall, low, t * Math.PI * 2), new THREE.Vector3(side, 0, 0)]);
+  // It rests on the corners of the shoulder blocks and then on the tread.
+  const [cos, sin, lift] = [Math.cos(0.62), Math.sin(0.62), size * 0.4];
+  const half = [[wall, low], [h * (0.84 + 0.23 * cos) + R * 0.065 * sin + lift, R * (0.89 + 0.065 * cos) - h * 0.23 * sin + lift * 0.6], [h * 0.6, R * 1.005 + lift]];
+  const over = new THREE.CatmullRomCurve3([...half.map(([x, r]) => [-x, r]), [0, R * 1.005 + lift], ...half.reverse()].map(([x, r]) => new THREE.Vector3(x, r, 0)), false, 'centripetal');
+  const runs = 12;
+  const step = (Math.PI * 2) / runs;
+  for (let i = 0; i < runs; i++) {
+    const way = i % 2 ? -1 : 1;
+    lay(Math.hypot(over.getLength(), step * R), (t) => {
+      const [p, d, a] = [over.getPointAt(t), over.getTangentAt(t), (i + (way > 0 ? t : 1 - t)) * step];
+      return [on(p.x, p.y, a), on(-d.y, d.x, a)];
+    });
+  }
+  // They are one shape, so that they do not vanish at a distance like other small things.
+  return k.add(mergeGeometries(links), '#b5afa6', 'metal');
+}
+
 /** A fat tyre with deep, chunky tread that wraps over its shoulders, on a rim with bolts. */
 export function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4()): Kit {
   const R = kind === 'truck' ? TRUCK_WHEEL : SPECS[kind].wheelR;
   const moto = kind === 'bike';
-  const W = { jeep: 0.44, bike: 0.24, buggy: 0.48, truck: 0.66 }[kind];
+  const W = TYRE_W[kind];
   const h = W / 2;
   const put = (g: THREE.BufferGeometry, c: string, f: Finish, m: THREE.Matrix4): void => void k.add(g, c, f, at.clone().multiply(m));
   const across: [number, number, number] = [0, 0, Math.PI / 2];

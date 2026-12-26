@@ -10,7 +10,7 @@ import { BITES, type Bite } from './sim/cast';
 import { MAP_IDS, MAPS, mapsFor, modeOn, modesOf, type MapId, type Mode } from './sim/maps';
 import type { MapData, Skulls } from './sim/maps/map';
 import type { Track } from './sim/track';
-import { KINDS, SPECS, type VehicleKind } from './sim/vehicle';
+import { CHAINS, KINDS, SPECS, type VehicleKind } from './sim/vehicle';
 
 export type Lobby = Extract<Tell, { t: 'room' }>;
 export type Screen = 'home' | 'garage' | 'room';
@@ -43,12 +43,13 @@ const BOTS: Record<Bite, string> = { easy: 'Easy', carnage: 'Carnage' };
 /** How hard a map is, for people who cannot see its skulls. */
 const HARD: Record<Skulls, string> = { 1: 'easy', 2: 'medium', 3: 'hard' };
 const SKULL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 19 3 23 9 22 15 18 17.5V23H15.2V19.5H13.2V23H10.8V19.5H8.8V23H6V17.5L2 15 1 9 5 3ZM4.5 9 6 14 10.5 13.5V11.5ZM19.5 9 13.5 11.5V13.5L18 14ZM12 14.5 10.5 17.5H13.5Z" /></svg>';
-/** How each vehicle compares with the others, from a quarter to a full bar. */
-function bars(kind: VehicleKind): number[] {
-  return ([(k) => SPECS[k].vmax, (k) => SPECS[k].grip, (k) => Math.log(SPECS[k].mass)] as ((k: VehicleKind) => number)[]).map((of) => {
+/** How each vehicle compares with the others, from a quarter to a full bar. Chains on the tyres can go beyond that. */
+function bars(kind: VehicleKind, chains: boolean): number[] {
+  const more = chains ? [CHAINS.top, 1 + CHAINS.more, 1] : [1, 1, 1];
+  return ([(k) => SPECS[k].vmax, (k) => SPECS[k].grip, (k) => Math.log(SPECS[k].mass)] as ((k: VehicleKind) => number)[]).map((of, i) => {
     const all = KINDS.map(of);
     const [low, high] = [Math.min(...all), Math.max(...all)];
-    return 25 + (75 * (of(kind) - low)) / (high - low);
+    return Math.max(8, Math.min(100, 25 + (75 * (of(kind) * more[i] - low)) / (high - low)));
   });
 }
 
@@ -115,6 +116,10 @@ export class Menu {
       });
       $('#parts').append(b);
     }
+    $('#chains').addEventListener('click', () => {
+      garage.chain();
+      this.dressed();
+    });
     $('#shop').addEventListener('click', () => this.fit(true));
     $('#buy').addEventListener('click', () => {
       if (garage.buy()) this.dressed();
@@ -441,12 +446,14 @@ export class Menu {
   /** Writes everything that does not change from frame to frame. */
   private write(): void {
     const about = ABOUT[this.kind];
+    const chained = !!this.garage.kept.worn.tyres;
     $('#about h2').textContent = about.name;
     $('#about p').textContent = about.line;
     const name = document.createElement('b');
     [name.textContent] = DOES[this.kind];
     $('#does').replaceChildren(name, ` ${DOES[this.kind][1]}`);
-    document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${bars(this.kind)[i]}%`));
+    document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${bars(this.kind, chained)[i]}%`));
+    $('#chains').ariaPressed = String(chained);
     for (const b of document.querySelectorAll<HTMLElement>('#picks [data-kind]')) b.ariaPressed = String(b.dataset.kind === this.kind);
     const { trying, kept } = this.garage;
     $('#points').textContent = `${kept.points} points`;

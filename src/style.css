@@ -341,9 +341,11 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #picks button:hover, #picks [aria-pressed="true"] { filter: none; }
 #picks [aria-pressed="true"] { box-shadow: 0 0 0 3px #ffd21f; }
 #picks { align-items: center; }
-#shop { padding: 0 .5em; min-height: 44px; font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
-#shop:hover { color: #ffd21f; }
-#picks #shop { width: auto; height: auto; transform: none; filter: none; }
+#shop, #chains { padding: 0 .5em; min-height: 44px; font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
+#shop:hover, #chains:hover, #chains[aria-pressed="true"] { color: #ffd21f; }
+#picks :is(#shop, #chains) { width: auto; height: auto; transform: none; filter: none; white-space: nowrap; }
+#picks #chains { min-width: 0; border-bottom: 3px solid transparent; }
+#picks #chains[aria-pressed="true"] { box-shadow: none; border-color: #ffd21f; }
 /* Each column holds the parts for one place on the vehicle, and only one of them fits. */
 #fit { display: none; position: absolute; left: var(--edge); top: 17vh; }
 .fitting #fit { display: block; }
@@ -466,7 +468,7 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
   #garage { background: linear-gradient(rgb(34 12 5 / .8), transparent 50%, transparent 62%, rgb(34 12 5 / .75)); }
   #about { top: calc(max(3.5vh, 14px) + 182px); width: auto; right: var(--edge); }
   #about h2 { font-size: 18vw; }
-  #picks { bottom: calc(var(--low) + 90px); flex-wrap: wrap; }
+  #picks { bottom: calc(var(--low) + 100px); flex-wrap: wrap; }
   #fit { top: calc(max(3.5vh, 14px) + 182px); }
   #modes { gap: 2.4vw; }
   #modes button { padding: 0 .2em; font-size: min(4.9vw, 30px); }
