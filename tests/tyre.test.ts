@@ -93,7 +93,7 @@ describe('the tyres of Rally Pro', () => {
     expect(go(1, { brake: 1 }).speed).toBeLessThan(9);
     go(3, { brake: 1 });
     expect(v.speed).toBeLessThan(-3);
-    expect(v.speed).toBeGreaterThan(-10);
+    expect(v.speed).toBeGreaterThan(-17);
   });
 
   it.each(CARS)('a parked %s stays where it is when somebody picks Rally Pro again', (kind) => {
