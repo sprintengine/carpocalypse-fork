@@ -9,6 +9,8 @@ type Role = 'attack' | 'escort' | 'chase' | 'guard';
 const ROLES: Role[] = ['attack', 'guard', 'attack', 'chase', 'escort'];
 
 interface Mind extends Base {
+  /** They are past the middle, and pick again once they have left the crossing. */
+  across: boolean;
   role: Role;
 }
 
@@ -32,7 +34,7 @@ export class Raiders extends Pilot<Mind> {
   readonly used: number[];
 
   constructor(race: Race, private readonly flags: Flags, rand: () => number) {
-    super(race, flags, rand, (r, mind) => ({ ...mind, role: ROLES[Math.floor(r.id / 2) % ROLES.length] }));
+    super(race, flags, rand, (r, mind) => ({ ...mind, role: ROLES[Math.floor(r.id / 2) % ROLES.length], across: false }));
     this.used = flags.arena.crossings.map(() => 0);
     for (const r of race.racers) this.choose(r);
   }
@@ -171,6 +173,11 @@ export class Raiders extends Pilot<Mind> {
       const far = arena.crossings.map((q) => Math.hypot(q.x - pos.x, q.z - pos.z));
       this.used[far.indexOf(Math.min(...far))]++;
       mind.side = side;
+      mind.across = true;
+    }
+    // In the middle of one crossing no way leads over the others, so they wait until they have left it.
+    if (mind.across && nav.gateAt(pos.x, pos.z) < 0) {
+      mind.across = false;
       this.choose(r);
     }
     mind.side ||= side;

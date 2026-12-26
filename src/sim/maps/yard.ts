@@ -60,7 +60,7 @@ export const JUMPS: Jump[] = [
   { name: 'Snowpark cut', z: -278, more: {}, gap: { d: 230, length: 16, ramp: 10, rise: 1 }, path: [[0, 0], [125, 34], [170, 28.8], [190, 25.4], [206, 22.1], [214, 20.2], [230, 16.3], [246, 12.6], [266, 7.8], [286, 3.5], [306, 0]], from: 130, half: 5.5 },
   { name: 'Snowpark steep cut', z: -306, more: {}, gap: { d: 230, length: 18, ramp: 10, rise: 1 }, path: [[0, 0], [125, 53], [170, 48.6], [190, 43.5], [206, 38.1], [214, 35], [230, 28.1], [248, 20.7], [268, 12.5], [288, 5.3], [308, 0]], from: 130, half: 5.5 },
   { name: 'Snowpark kickers', z: -334, more: { kickers: [{ d: 130, rise: 2.3, ramp: 15, land: 22 }, { d: 270, rise: 3, ramp: 15, land: 22 }] } },
-  { name: 'Gulch high road', z: -362, more: { kickers: [{ d: 178, rise: 3.2, ramp: 0.5, land: 21 }], strips: [{ d: 102, lane: 0, top: 1.25 }] }, gap: { d: 150, length: 28, ramp: 20, rise: 2.6, deep: 3.5 } },
+  { name: 'Gulch high road', z: -362, more: { kickers: [{ d: 178, rise: 3.2, ramp: 0.5, land: 21 }], strips: [{ d: 120, lane: 0, top: 1.25 }] }, gap: { d: 150, length: 28, ramp: 20, rise: 2.6, deep: 3.5 } },
 ];
 /** The run-up of a jump starts here. */
 export const RUN_UP = -REACH + 8;

@@ -148,6 +148,11 @@ export class Nav {
     return KINDS[this.kinds[this.cell(x, z)]];
   }
 
+  /** The number of the crossing that a place belongs to, or -1. */
+  gateAt(x: number, z: number): number {
+    return this.gate[this.cell(x, z)];
+  }
+
   /** How far a place is from lava and from walls, in metres. */
   roomAt(x: number, z: number): number {
     return this.room[this.cell(x, z)];

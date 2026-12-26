@@ -177,6 +177,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     const q = arena.crossings.filter((c) => c.jump).sort((a, b) => far(a) - far(b))[0];
     const [jx, jz] = [q.x - q.jump!.x, q.z - q.jump!.z];
     const long = Math.hypot(jx, jz);
+    const least = q.jump!.pace ?? LEAP.pace;
     // From the other shore it goes the other way.
     const s = (gx - q.x) * jx + (gz - q.z) * jz < 0 ? 1 : -1;
     const [dx, dz] = [(jx / long) * s, (jz / long) * s];
@@ -187,7 +188,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     const askew = Math.abs(Math.atan2(fwd.x * -dz + fwd.z * dx, fwd.x * dx + fwd.z * dz));
     const pace = Math.sqrt(Math.max(0, speed) ** 2 + 2 * 8 * Math.max(0, left));
     // Close to the lip there is no way back.
-    const lined = (left < 6 && Math.abs(side) < 10 && speed > LEAP.pace - 4) || (left < LEAP.from && Math.abs(side) < 3 + left * 0.1 && askew < 0.12 + left * 0.012 && pace > LEAP.pace);
+    const lined = (left < 6 && Math.abs(side) < 10 && speed > least - 4) || (left < LEAP.from && Math.abs(side) < 3 + left * 0.1 && askew < 0.12 + left * 0.012 && pace > least);
     if (!lined) {
       // Whoever comes from the shore has to turn right round, and needs more room for the run-up after that.
       const back = long + (askew > 1.6 ? LINES.round : 6);
