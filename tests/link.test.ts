@@ -293,7 +293,7 @@ test('after a hold-up the picture of a vehicle glides to its new place, and does
   const r = race.racers[0];
   const { body } = r.vehicle;
   const shown = (): { x: number; y: number; z: number } => seen(r).pos;
-  const still = { controls: { ...r.controls }, thrown: false, lost: r.vehicle.lost, bomb: false, move: { uses: r.uses, whom: [] } };
+  const still = { controls: { ...r.controls }, thrown: false, lost: r.vehicle.lost, bomb: false, ghost: false, armed: true, move: { uses: r.uses, whom: [] } };
   const { x, y, z } = body.translation();
   const news = (far: number, vel = { x: 12, y: 0, z: 0 }) => ({ ...still, pos: { x: x + far, y, z }, rot: { ...body.rotation() }, vel, ang: { x: 0, y: 0, z: 0 } });
   const before = { ...shown() };

@@ -31,7 +31,7 @@ export interface Bomb {
 }
 
 /**
- * Bombs that people drop behind them. Every computer has all of them and lets them go off by itself, but the blast moves and
+ * Bombs that people drop behind them. Everybody has one for the whole round. Every computer has all of them and lets them go off by itself, but the blast moves and
  * breaks only the vehicles that this computer drives. The others hear about it with the next message, as with a crash.
  */
 export class Bombs {
@@ -42,12 +42,13 @@ export class Bombs {
 
   /** Whether somebody could drop one now. */
   ready(r: Racer): boolean {
-    return r.fuel >= BOMB.cost && r.dropped > BOMB.again && r.vehicle.crewed && !r.burn && !r.wait && r.finishedAt === null && this.race.time > 0;
+    return r.armed && r.fuel >= BOMB.cost && r.dropped > BOMB.again && r.vehicle.crewed && !r.burn && !r.wait && r.finishedAt === null && this.race.time > 0;
   }
 
   drop(r: Racer): void {
     const v = r.vehicle;
     r.dropped = 0;
+    r.armed = false;
     const pos = add(v.pos, rotate(v.rot, v3(0, 0.1, -v.spec.half.z - 0.7)));
     this.list.push({ id: this.count++, owner: r.id, pos, vel: mul(v.body.linvel(), 0.25), age: 0, lies: false });
     this.race.events.push({ type: 'drop', id: r.id, at: pos });

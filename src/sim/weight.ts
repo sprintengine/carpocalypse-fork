@@ -1,13 +1,13 @@
 /**
  * What makes a car feel heavy, for trying out in the test yard. Every push on a car grows with its mass, so more mass alone
- * would change nothing about how it drives. Weight shows in how it falls, settles, turns and pulls away. Each part can be on
+ * would change nothing about how it drives. Weight shows in how it falls, settles, turns and rolls on. Each part can be on
  * by itself, and they count for Rally Pro only.
  *
  * - `fall`: it comes down sooner, and floats less over crests and jumps. The tyres hold as well as before.
  * - `springs`: the body leans and dives with its weight, and settles at once instead of bobbing.
  * - `turning`: the nose takes longer to start turning, and longer to stop.
  * - `tyres`: they hold better, and let go later and more gently, so the car bites into a bend instead of skating over it.
- * - `pulling`: it gathers speed slowly, and rolls on for longer without gas.
+ * - `pulling`: a big engine pulls all that weight away hard, and the car rolls on for longer without gas.
  */
 export const PARTS = ['fall', 'springs', 'turning', 'tyres', 'pulling'] as const;
 export type Part = (typeof PARTS)[number];
@@ -36,7 +36,7 @@ const HEAVY: Record<Part, Partial<Weight>> = {
   springs: { damp: [0.55, 1], raise: 0.5 },
   turning: { inertia: 1.8, hand: 2.8 },
   tyres: { grip: 1.2, peak: 1.3 },
-  pulling: { power: 0.6, engine: 0.5 },
+  pulling: { power: 1.3, engine: 0.5 },
 };
 
 /** The weight of a car with these parts on. */
