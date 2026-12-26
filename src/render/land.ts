@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { noise, rng } from '../sim/noise';
-import { BOOST, buildBoosts } from '../sim/boosts';
+import { BOOST, buildBoosts, isDouble } from '../sim/boosts';
 import type { Cliff } from '../sim/cliffs';
 import { landmarks, type Prop, type PropKind } from '../sim/props';
 import { WATER_Y, type Track } from '../sim/track';
@@ -478,10 +478,11 @@ export function buildClutter(track: Track, amount: number, reach: number): { gro
   };
 }
 
-/** The boost strips: bright blue arrows that run along the road. They follow the ground, so that they never float. */
+/** The boost strips: bright blue arrows that run along the road, and orange ones in pairs on a double strip. They follow the ground, so that they never float. */
 export function buildStrips(track: Track): { group: THREE.Group; tick: (t: number) => void } {
   // A map may have none.
   if (!buildBoosts(track).length) return { group: new THREE.Group(), tick: () => {} };
+  const mark = (g: THREE.PlaneGeometry, top: number): THREE.PlaneGeometry => g.setAttribute('two', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(isDouble(top) ? 1 : 0), 1));
   const parts = buildBoosts(track).map((b) => {
     const g = new THREE.PlaneGeometry(BOOST.half * 2, BOOST.length, 8, 26);
     const p = g.attributes.position;
@@ -492,19 +493,21 @@ export function buildStrips(track: Track): { group: THREE.Group; tick: (t: numbe
       p.setXYZ(i, x, track.floorAt(x, b.y + 1, z) + 0.09, z);
     }
     g.deleteAttribute('normal');
-    return g;
+    return mark(g, b.top);
   });
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: { value: 0 } },
-    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `varying vec2 vU; uniform float uT;
+    vertexShader: 'attribute float two; varying vec2 vU; varying float vTwo; void main(){ vU = uv; vTwo = two; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `varying vec2 vU; varying float vTwo; uniform float uT;
       void main(){
         float x = abs(vU.x - 0.5) * 2.0;
         float a = fract(vU.y * 4.0 + x * 0.5 - uT * 2.2);
-        float arrow = smoothstep(0.42, 0.5, a) * (1.0 - smoothstep(0.88, 0.96, a)) * (1.0 - smoothstep(0.74, 0.8, x));
+        float one = smoothstep(0.42, 0.5, a) * (1.0 - smoothstep(0.88, 0.96, a));
+        float pair = smoothstep(0.2, 0.26, a) * (1.0 - smoothstep(0.44, 0.5, a)) + smoothstep(0.62, 0.68, a) * (1.0 - smoothstep(0.86, 0.92, a));
+        float arrow = mix(one, pair, vTwo) * (1.0 - smoothstep(0.74, 0.8, x));
         float rim = smoothstep(0.86, 0.92, x);
-        vec3 c = mix(vec3(0.0,0.16,0.55), vec3(0.1,1.0,1.9), arrow);
-        c = mix(c, vec3(1.0,1.9,2.2), max(rim, arrow * smoothstep(0.7, 0.9, a)));
+        vec3 c = mix(mix(vec3(0.0,0.16,0.55), vec3(0.45,0.07,0.0), vTwo), mix(vec3(0.1,1.0,1.9), vec3(2.0,0.75,0.05), vTwo), arrow);
+        c = mix(c, mix(vec3(1.0,1.9,2.2), vec3(2.3,1.7,0.7), vTwo), max(rim, arrow * smoothstep(0.7, 0.9, a)));
         gl_FragColor = vec4(c, 0.72 + 0.28 * max(arrow, rim));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -523,16 +526,16 @@ export function buildStrips(track: Track): { group: THREE.Group; tick: (t: numbe
       p.setXYZ(i, x, track.floorAt(x, b.y + 1, z) + 0.05 + up * 2.1, z);
     }
     g.deleteAttribute('normal');
-    return g;
+    return mark(g, b.top);
   }));
   const glow = new THREE.Mesh(mergeGeometries(curtains), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: mat.uniforms,
     vertexShader: mat.vertexShader,
-    fragmentShader: /* glsl */ `varying vec2 vU; uniform float uT;
+    fragmentShader: /* glsl */ `varying vec2 vU; varying float vTwo; uniform float uT;
       void main(){
         float ends = smoothstep(0.0, 0.08, vU.x) * smoothstep(1.0, 0.92, vU.x);
         float pulse = 0.75 + 0.25 * sin(vU.x * 16.0 - uT * 13.0);
-        gl_FragColor = vec4(mix(vec3(0.7,1.2,1.4), vec3(0.05,0.65,1.3), smoothstep(0.0, 0.35, vU.y)), pow(max(1.0 - vU.y, 0.0), 1.7) * 0.85 * ends * pulse);
+        gl_FragColor = vec4(mix(mix(vec3(0.7,1.2,1.4), vec3(1.5,1.0,0.4), vTwo), mix(vec3(0.05,0.65,1.3), vec3(1.4,0.4,0.02), vTwo), smoothstep(0.0, 0.35, vU.y)), pow(max(1.0 - vU.y, 0.0), 1.7) * 0.85 * ends * pulse);
         #include <colorspace_fragment>
       }`,
   }));

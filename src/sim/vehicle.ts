@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { BOOST } from './boosts';
+import { BOOST, DOUBLE, isDouble } from './boosts';
 import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
 import { bars, geared, hand, rear, RIDER, swung, type Ride, type Riding } from './ride';
@@ -523,6 +523,7 @@ export class Vehicle {
     // The two kinds do not add up, so nobody flies further than the strips allow.
     const own = this.lit ? s.boost.top * (this.chains ? chainedTop(s) : 1) : 0;
     const fast = Math.max(own, this.nitro > 0 ? this.nitroTop : 0);
+    const shove = BOOST.push * (this.nitro > 0 && isDouble(this.nitroTop) ? DOUBLE.push : 1);
     // The back only lets go while the driver turns hard. Otherwise the vehicle would go on turning after a tap.
     const loose = 1 - (1 - s.tail) * (1 - CALM.hold * rush(pace)) * clamp((Math.abs(this.steerAngle) / maxSteer - 0.35) / 0.5, 0, 1);
     const spin = 1 - TIGHT.spin * slowly(pace) * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
@@ -597,7 +598,7 @@ export class Vehicle {
       if (ctl.throttle > 0 && !gone) {
         drive = share * spin * ctl.throttle * s.accel * this.boost * Math.max(0, 1 - Math.max(0, vf / top) ** 3);
       }
-      if (fast && vf > 0 && !gone) drive += share * BOOST.push * clamp((s.vmax * fast * (lame ? LAME.top : 1) - vf) / 4, 0, 1);
+      if (fast && vf > 0 && !gone) drive += share * shove * clamp((s.vmax * fast * (lame ? LAME.top : 1) - vf) / 4, 0, 1);
       if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 : ctl.brake * REVERSE.push * Math.max(0, 1 + vf / REVERSE.top);
       if (ctl.throttle === 0 && ctl.brake === 0) drive -= clamp(vf * 0.5, -1.6, 1.6);
       drive -= clamp(vf, -1, 1) * (0.25 + (1 - road) * verge + this.mud * 0.7);
@@ -632,7 +633,7 @@ export class Vehicle {
       const pull = (rim: number): number => (ride && riding ? geared(ride, riding, rim, pace, top) : Math.max(0, 1 - Math.max(0, rim / top) ** 3));
       const engine = (rim: number): number => s.mass * ((back ? -this.stop * REVERSE.push * Math.max(0, 1 + rim / REVERSE.top) : this.gas * (lame ? PRO.lame : 1) * (1 - PRO.both * this.stop) * s.accel * weight.power * pull(rim) - (1 - this.gas) ** 3 * PRO.engine * weight.engine * clamp(rim / 3, -1, 1))
         // The boost lets go on the brakes, or it would push against them.
-        + (fast && !back ? BOOST.push * (1 - this.stop) * clamp((s.vmax * fast * (lame ? LAME.top : 1) - rim) / 4, 0, 1) : 0));
+        + (fast && !back ? shove * (1 - this.stop) * clamp((s.vmax * fast * (lame ? LAME.top : 1) - rim) / 4, 0, 1) : 0));
       const drive = (rim: number): number => { const f = engine(rim); return f * (f > 0 ? eased(rim) : slips(rim)); };
       const pushes = roll(dt, turning, {
         mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : PRO.brake) * s.mass, handbrake: ctl.handbrake,

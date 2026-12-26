@@ -20,6 +20,12 @@ export interface Boost {
 }
 
 export const BOOST = { half: 1.9, length: 13, seconds: 1, push: 13, bike: 0.35 };
+/**
+ * A double strip, which is orange, for jumps that heavy cars only just make. `top` is how much faster than normal it makes them at
+ * best, and `push` how much harder it pushes than the others. Light cars fly far past the landing with that, so they only get `light`.
+ */
+export const DOUBLE = { top: 1.5, push: 1.7, light: 1.35 };
+export const isDouble = (top: number): boolean => top >= DOUBLE.top;
 
 const cache = new WeakMap<Track, Boost[]>();
 

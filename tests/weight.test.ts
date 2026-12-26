@@ -4,8 +4,9 @@ import { DT, initPhysics, Race } from '../src/sim/race';
 import type { Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
 import { G_WORLD, GRAVITY, Vehicle, type Controls, type VehicleKind } from '../src/sim/vehicle';
+import { isDouble } from '../src/sim/boosts';
 import { trackOf } from '../src/sim/maps';
-import { HEFT, LIGHT, PARTS, weigh, type Part } from '../src/sim/weight';
+import { HEFT, LIGHT, PARTS, weigh, type Part, type Weight } from '../src/sim/weight';
 
 beforeAll(initPhysics);
 const CARS = ['jeep', 'buggy', 'truck', 'tanker'] as const;
@@ -156,13 +157,13 @@ it.each(CARS)('a %s that comes down in the river on the canyon drives out of it'
   race.dispose();
 });
 
-it.each(CARS)('a %s with chains clears the big jump on the cauldron in every lane', (kind) => {
+it.each(CARS.flatMap((kind) => ['the big jump', 'before the breach'].map((name) => [kind, name] as const)))('a %s with chains clears the gap of the cauldron on %s in every lane', (kind, name) => {
   const track = trackOf('cauldron');
-  const route = track.branches.find((b) => b.name === 'the big jump')!;
+  const route = [track.main, ...track.branches].find((b) => b.name === name)!;
   const gap = route.samples.findIndex((p) => !p.solid);
   const land = route.samples.find((p, i) => i > gap && p.solid)!;
   const start = route.samples.filter((p) => p.d <= route.samples[gap - 1].d - 60).pop()!;
-  for (const lane of [-4, 0, 4]) {
+  for (const lane of [-4, -2.5, 0, 2.5, 4]) {
     const race = new Race(track, [kind], 1, 9, 1);
     race.chain([0]);
     while (race.time < 0.1) race.step();
@@ -196,4 +197,26 @@ it('only the heavy cars of people feel the strips before the river on the canyon
     expect(burst > 0, `${kind}, bot: ${bot}`).toBe(kind === 'jeep' && !bot);
     race.dispose();
   }
+});
+
+it('a double strip gives a heavy car far more than a normal one, and a light car no more than that', () => {
+  const track = trackOf('yard');
+  const gain = (double: boolean, weight: Weight): number => {
+    const race = new Race(track, ['jeep'], 1, undefined, undefined, undefined, 'test');
+    const v = race.racers[0].vehicle;
+    v.pro = true;
+    v.weight = weight;
+    const b = race.boosts.find((q) => isDouble(q.top) === double)!;
+    v.place(v3(b.x - b.tx * 6, b.y + 0.9, b.z - b.tz * 6), Math.atan2(b.tx, b.tz), 24);
+    let best = 0;
+    for (let i = 0; i < 50; i++) {
+      race.racers[0].controls.throttle = 1;
+      race.step();
+      best = Math.max(best, v.speed);
+    }
+    race.dispose();
+    return best - 24;
+  };
+  expect(gain(true, HEFT)).toBeGreaterThan(gain(false, HEFT) * 1.3);
+  expect(gain(true, LIGHT)).toBeLessThan(gain(true, HEFT));
 });

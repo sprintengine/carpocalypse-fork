@@ -5,7 +5,7 @@ import { Bombs, TOLD, type Bomb } from './bombs';
 import { Bots } from './bots';
 import { Calamity } from './calamity';
 import { characterOf, type Bite, type Character } from './cast';
-import { BOOST, buildBoosts, onBoost, type Boost } from './boosts';
+import { BOOST, buildBoosts, DOUBLE, isDouble, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
 import { addDeckColliders } from './course';
 import { ALL, Damage, wrecked } from './damage';
@@ -670,7 +670,8 @@ export class Race {
       if (v.nitro < BOOST.seconds / 2) this.events.push({ type: 'boost', id: r.id });
       v.nitro = BOOST.seconds;
       // A bike is light and fast already, so it gets less. Otherwise it flies past the landings.
-      v.nitroTop = 1 + (strip.top - 1) * (v.kind === 'bike' ? BOOST.bike : 1);
+      const top = isDouble(strip.top) && v.kind !== 'bike' && v.weight.fall <= 1 ? DOUBLE.light : strip.top;
+      v.nitroTop = 1 + (top - 1) * (v.kind === 'bike' ? BOOST.bike : 1);
     }
   }
 
