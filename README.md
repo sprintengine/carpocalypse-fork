@@ -141,7 +141,7 @@ To let friends in from anywhere, `cloudflare/README.md` puts it on Cloudflare in
 otherwise. Behind a proxy, `PROXY_HEADER` names the header that holds the address of the caller. A race uses about 5 percent of a fast laptop core and 50 MB of memory. While working on the game, run `npm run dev`
 beside `npm start`.
 
-A phone or a tablet shows the game on the whole screen once a race starts. An iPhone does that only when the game is opened from the
+A phone or a tablet shows the game on the whole screen from the first touch on. An iPhone does that only when the game is opened from the
 home screen: tap Share, then Add to Home Screen.
 
 ### On one network, without the internet
