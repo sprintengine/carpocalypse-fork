@@ -312,7 +312,7 @@ export class Bots {
     c.handbrake = false;
     // They blast into somebody, and otherwise use it wherever the road stays fast for a moment.
     // Whoever has too much speed flies past the landing of a jump.
-    const jump = [1, 1.5, 2, 2.5].some((t) => !this.aim(r, r.s + speed * t).solid);
+    const jump = [1, 1.5, 2, 2.5, ...(r.gold ? [3, 3.5, 4] : [])].some((t) => !this.aim(r, r.s + speed * t).solid);
     const clear = !jump && (this.race.calamity?.most(r) ?? Infinity) > speed && join > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9);
     const charge = !!ram?.near && !jump && bend.vmax > speed;
     c.boost = r.fuel > (v.lit ? 0 : prey ? 0.1 : 0.25) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge) && !waits;

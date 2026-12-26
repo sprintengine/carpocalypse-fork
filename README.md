@@ -70,6 +70,8 @@ Canyon, falling trees in Drowned Jungle, an avalanche in Snow Park, and lava rai
 take it, so whoever leads cannot, and it looks dim to them. The button of the special move calls it down, and your own move keeps
 its charge meanwhile. It lands just ahead of the leader about two and a half seconds later, and is gone before you get there. Rings on the road show where each piece lands,
 and one side of the road always stays free. Whoever is hit loses most of their speed, but no wheels. Bots take both, use them, and sometimes see one coming.
+The golden arrows fill your boost and turn it gold until you have used a full one. It then pushes as hard as the orange strips, up to 50% over your
+normal top speed, and the flames behind you are gold too. Take care before a jump, because it can throw you past the landing. Bots do not use it there.
 
 A small disc hangs over every other vehicle, in the colour that it has in the list. The people from your room have a larger one
 with their picture and their name, which you can also see through hills.

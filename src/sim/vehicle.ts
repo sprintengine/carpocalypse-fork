@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { BOOST, DOUBLE, isDouble } from './boosts';
+import { BOOST, DOUBLE, GOLD, isDouble } from './boosts';
 import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
 import { bars, geared, hand, rear, RIDER, swung, type Ride, type Riding } from './ride';
@@ -244,6 +244,8 @@ export class Vehicle {
   oiled = 0;
   /** The boost that the driver earned is on. */
   lit = false;
+  /** Their own boost is a golden one. */
+  golden = false;
   up = v3(0, 1, 0);
   fwd = v3(0, 0, 1);
   /** The speed that the last step should end with, which is the speed just before a collision. */
@@ -378,6 +380,18 @@ export class Vehicle {
       v3(m * (h * h + l * l) * 1.3, m * (w * w + l * l) * (this.kind === 'tanker' ? 0.8 : 1.15) * this.weighs.inertia, m * (w * w + h * h) * 1.9),
       { x: 0, y: 0, z: 0, w: 1 },
     ];
+  }
+
+  /** How much faster than normal their own boost makes them. Bots are light, and would fly past every landing with all of a golden one. */
+  private get ownTop(): number {
+    const { top } = this.spec.boost;
+    if (!this.golden) return top;
+    return this.kind !== 'bike' && this.weighs.fall <= 1 ? Math.max(top, DOUBLE.light) : Math.max(DOUBLE.top, top + GOLD.more);
+  }
+
+  /** The strongest kind of boost is on, which burns gold. */
+  get blazing(): boolean {
+    return (this.lit && this.golden) || (this.nitro > 0 && isDouble(this.nitroTop));
   }
 
   /** Any boost is on, from a strip or from the driver. */
@@ -521,9 +535,9 @@ export class Vehicle {
       body.applyImpulse(v3(0, s.mass * JET * dt, 0), true);
     }
     // The two kinds do not add up, so nobody flies further than the strips allow.
-    const own = this.lit ? s.boost.top * (this.chains ? chainedTop(s) : 1) : 0;
+    const own = this.lit ? this.ownTop * (this.chains ? chainedTop(s) : 1) : 0;
     const fast = Math.max(own, this.nitro > 0 ? this.nitroTop : 0);
-    const shove = BOOST.push * (this.nitro > 0 && isDouble(this.nitroTop) ? DOUBLE.push : 1);
+    const shove = BOOST.push * (this.blazing && isDouble(fast) ? DOUBLE.push : 1);
     // The back only lets go while the driver turns hard. Otherwise the vehicle would go on turning after a tap.
     const loose = 1 - (1 - s.tail) * (1 - CALM.hold * rush(pace)) * clamp((Math.abs(this.steerAngle) / maxSteer - 0.35) / 0.5, 0, 1);
     const spin = 1 - TIGHT.spin * slowly(pace) * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
@@ -746,7 +760,7 @@ export class Vehicle {
     if (!this.lit) return;
     const now = body.linvel();
     const along = dot(now, fwd);
-    const push = ROCKET.push * clamp((this.spec.vmax * this.spec.boost.top * (this.chains ? chainedTop(this.spec) : 1) - along) / 4, 0, 1);
+    const push = ROCKET.push * clamp((this.spec.vmax * this.ownTop * (this.chains ? chainedTop(this.spec) : 1) - along) / 4, 0, 1);
     const high = clamp((pos.y - this.track.heightAt(pos.x, pos.z) - ROCKET.ceiling + 10) / 10, 0, 1);
     const flat = norm(v3(fwd.x, 0, fwd.z));
     // What goes past the nose sideways turns into the way that it points, or it would fly on as before.

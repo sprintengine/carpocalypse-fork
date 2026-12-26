@@ -212,12 +212,12 @@ export class Effects {
       }
       if (me || (!demo && e.by === mine)) this.chase.jolt(e.move === 'fire' || e.move === 'oil' ? 0.25 : me ? 0.7 : 0.4);
     } else if (e.type === 'pickup') {
-      const colour = e.what === 'doom' ? '#a02bff' : '#ff2a1a';
+      const colour = { doom: '#a02bff', charge: '#ff2a1a', gold: '#ffb31a' }[e.what];
       fx.burst(e.at, this.lean ? 10 : 24, 6, 5, { kind: 'glow', colour, size: 0.5, life: 0.6, alpha: 1, grow: -0.4 });
       this.sound.boost(this.heard(e, on) * 0.5);
       if (me) {
         this.sound.go();
-        this.shout(e.what === 'doom' ? `${DISASTER[race.pickups!.theme]} ready` : 'Special move ready');
+        this.shout(e.what === 'doom' ? `${DISASTER[race.pickups!.theme]} ready` : e.what === 'gold' ? 'Golden boost' : 'Special move ready');
       }
     } else if (e.type === 'strike') {
       if (me) {
@@ -368,15 +368,16 @@ export class Effects {
       const { pos, rot } = seen(r);
       const speed = Math.abs(v.speed);
       if (v.boosting && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
-        // Blue flames from the back.
+        // Flames from the back: blue ones, and gold for the strongest boost.
+        const [dark, bright, hot] = v.blazing ? ['#ff8a00', '#ffd23a', '#fffbe0'] : ['#2a7dff', '#59d4ff', '#f2fdff'];
         const lv = v.body.linvel();
         const out = v3(lv.x * PACE - v.fwd.x * 9, lv.y * PACE, lv.z * PACE - v.fwd.z * 9);
         const n = Math.ceil(dt * 150);
         for (let i = 0; i < n; i++) {
           const side = v.kind === 'bike' ? 0 : (i % 2 ? 0.5 : -0.5) * v.spec.half.x;
           const tail = add(pos, rotate(rot, v3(side, v.spec.boxY - 0.15, -v.spec.half.z - 0.2 - Math.random() * 0.9)));
-          fx.emit(tail, out, { kind: 'glow', colour: i % 2 ? '#2a7dff' : '#59d4ff', size: 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
-          fx.emit(tail, out, { kind: 'glow', colour: '#f2fdff', size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
+          fx.emit(tail, out, { kind: 'glow', colour: i % 4 < 2 ? dark : bright, size: v.blazing ? 1.2 : 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
+          fx.emit(tail, out, { kind: 'glow', colour: hot, size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
         }
       }
       if (v.jet && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
