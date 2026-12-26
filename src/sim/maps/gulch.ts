@@ -186,8 +186,9 @@ const above = (side: number): Way => {
   const at = (x: number): [number, number] => [x, middle(x) + side * ledge(x)];
   return road(side < 0 ? 'the north high road' : 'the south high road', 9, 'red', [-184, -170, -150, -130, -110, -90, -70, -50, -30, -12, 0, 12, 30, 50, 70, 90, 110, 130, 150, 170, 184].map(at), (p) => {
     const d = along(p, -HIGH.gap, at(-HIGH.gap)[1]);
+    // The cars of people fall faster and need the burst, so they find a strip in every lane.
     // The land has the hole and both ramps already, the same from either side. The road only stops there.
-    return { points: p.map(([x, z, y]): P => [x, z, abs(x) < HIGH.from ? GROUND + course(x) : y]), gap: { d, length: HIGH.gap * 2 + 2.6, ramp: 1, rise: 0, deep: 0 }, strips: [{ d: d - 30, lane: 0, top: 1.25 }] };
+    return { points: p.map(([x, z, y]): P => [x, z, abs(x) < HIGH.from ? GROUND + course(x) : y]), gap: { d, length: HIGH.gap * 2 + 2.6, ramp: 1, rise: 0, deep: 0 }, strips: [{ d: d - 30, lane: 0, top: 1.25 }, ...[-4.4, 4.4].map((lane) => ({ d: d - 30, lane, top: 1.25, heavy: true as const }))] };
   });
 };
 
