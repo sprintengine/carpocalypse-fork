@@ -9,6 +9,7 @@ import { v3 } from '../src/sim/vec';
 import { G_WORLD, GRAVITY, Vehicle, type Controls } from '../src/sim/vehicle';
 
 beforeAll(initPhysics);
+const OTHERS = [RIDES.drifty, RIDES.smooth, RIDES.quick, RIDES.heavy];
 const GAS = { throttle: 1 };
 const LEFT = { steer: -1 };
 /** Degrees count to the left. `most` and `least` are how far the back came out, `out` and `rate` are the mean of the last quarter of a second, and `turned` is how far the way that it goes came round. */
@@ -143,7 +144,7 @@ describe('riding a bike', () => {
 
   it('stops in a short way on the brakes, with the gas held down as well', () => {
     for (const gas of [{}, GAS]) {
-      const { v, go } = field(30, { ride: RIDES.sharp });
+      const { v, go } = field(30, { ride: RIDE });
       const from = v.pos;
       for (let i = 0; i < 80 && v.speed > 2; i++) go(0.05, { ...gas, brake: 1 });
       expect(Math.hypot(v.pos.x - from.x, v.pos.z - from.z)).toBeLessThan(35);
@@ -152,7 +153,7 @@ describe('riding a bike', () => {
 
   it('slows down as quickly from full boost, whether or not the boost is still held', () => {
     for (const held of [false, true]) {
-      const { v, go } = field(30, { ride: RIDES.sharp });
+      const { v, go } = field(30, { ride: RIDE });
       for (let i = 0; i < 80; i++) {
         v.lit = true;
         go(0.1, GAS);
@@ -231,7 +232,7 @@ describe('riding a bike', () => {
   });
 
   it('takes the jumps and the rough ground of the yard, and stays up', () => {
-    for (const ride of [RIDES.dirt, RIDE]) for (const z of [...JUMPS.map((j) => j.z), 44, 96]) for (const side of [0, 0.5]) {
+    for (const ride of [RIDES.dirt, ...OTHERS]) for (const z of [...JUMPS.map((j) => j.z), 44, 96]) for (const side of [0, 0.5]) {
       const race = new Race(trackOf('yard'), ['bike'], 5, undefined, undefined, undefined, 'test');
       const { vehicle, controls } = race.racers[0];
       vehicle.ride = ride;
@@ -273,20 +274,18 @@ describe('the bike of the game', () => {
   const ride = RIDE;
 
   it('turns tighter in slow bends than the dirt bike, and hardly slides there', () => {
-    for (const fast of [8, 14, 20]) {
-      const [own, dirt] = [field(fast, { ride }).go(2, { ...GAS, ...LEFT }), field(fast).go(2, { ...GAS, ...LEFT })];
-      expect(own.turned, `${fast} m/s`).toBeGreaterThan(dirt.turned * 1.15);
-      expect(Math.max(own.most, -own.least), `${fast} m/s`).toBeLessThan(15);
-    }
+    const [own, dirt] = [field(8, { ride }).go(2, { ...GAS, ...LEFT }), field(8).go(2, { ...GAS, ...LEFT })];
+    expect(own.turned).toBeGreaterThan(dirt.turned * 1.15);
+    expect(Math.max(own.most, -own.least)).toBeLessThan(15);
   });
 
-  it('slides deep on the gas when it goes fast, and is straight again soon after somebody lets go', () => {
+  it('slides deep on the gas when it goes fast, and is straight again within a second and a half after somebody lets go', () => {
     for (const grip of [1, 0.6, 0.45]) {
       const { go } = field(28, { ride, grip });
-      expect(go(2, { ...GAS, ...LEFT }).out, `grip ${grip}`).toBeGreaterThan(38);
+      expect(go(2, { ...GAS, ...LEFT }).out, `grip ${grip}`).toBeGreaterThan(24);
       const held = go(3, { ...GAS, ...LEFT });
       expect(held.most, `grip ${grip}`).toBeLessThan(70);
-      go(0.6, GAS);
+      go(1.5, GAS);
       const seen = go(1, GAS);
       expect(Math.max(seen.most, -seen.least), `grip ${grip}`).toBeLessThan(6);
     }
@@ -295,7 +294,7 @@ describe('the bike of the game', () => {
   it('can brake in the middle of a deep slide without spinning round', () => {
     for (const fast of [24, 30, 36]) for (const steer of [-1, 0]) {
       const { go } = field(fast, { ride });
-      expect(go(1.2, { ...GAS, ...LEFT }).out, `${fast} m/s`).toBeGreaterThan(38);
+      expect(go(1.2, { ...GAS, ...LEFT }).out, `${fast} m/s`).toBeGreaterThan(28);
       const seen = go(1, { brake: 1, steer });
       expect(Math.max(seen.most, -seen.least), `${fast} m/s`).toBeLessThan(62);
       // A spin would nearly stop it. The brakes alone leave this much.
@@ -318,6 +317,52 @@ describe('the bike of the game', () => {
       const seen = go(3, { ...GAS, ...LEFT });
       expect(seen.most, `${high} m`).toBeLessThan(90);
       expect(seen.up, `${high} m`).toBeGreaterThan(0.95);
+    }
+  });
+});
+
+describe('the ways to ride that stand in the test yard', () => {
+  it('swing the nose back gently when somebody lets go in a fast bend, and go straight soon after', () => {
+    for (const [i, ride] of OTHERS.entries()) for (const fast of [20, 28, 36]) for (const after of [{}, GAS]) {
+      const { v, go } = field(fast, { ride });
+      go(1.5, { ...GAS, ...LEFT });
+      let whip = 0;
+      let nose = Math.atan2(v.fwd.x, v.fwd.z);
+      for (let n = 0; n < 60; n++) {
+        go(1 / 60, after);
+        const now = Math.atan2(v.fwd.x, v.fwd.z);
+        whip = Math.min(whip, (Math.atan2(Math.sin(now - nose), Math.cos(now - nose)) * 57.3) / DT);
+        nose = now;
+      }
+      expect(whip, `${i}, ${fast} m/s`).toBeGreaterThan(-100);
+      go(0.8, after);
+      const seen = go(0.5, after);
+      expect(Math.max(seen.most, -seen.least), `${i}, ${fast} m/s`).toBeLessThan(6);
+      expect(Math.abs(seen.rate), `${i}, ${fast} m/s`).toBeLessThan(6);
+    }
+  });
+
+  it('slide the back out on a tap of the handbrake, and come out of that without a snap or a spin', () => {
+    for (const [i, ride] of OTHERS.entries()) for (const fast of [16, 22, 28, 36]) for (const tap of [0.3, 0.6]) {
+      const { go } = field(fast, { ride });
+      go(0.3, { ...GAS, ...LEFT });
+      const out = Math.max(go(tap, { ...GAS, ...LEFT, handbrake: true }).most, go(0.2, { ...GAS, ...LEFT }).most);
+      go(1, GAS);
+      expect(out, `${i}, ${fast} m/s, ${tap} s`).toBeGreaterThan(tap > 0.5 ? 18 : 8);
+      expect(out, `${i}, ${fast} m/s, ${tap} s`).toBeLessThan(75);
+      expect(go(0.6, GAS).most, `${i}, ${fast} m/s, ${tap} s`).toBeLessThan(8);
+    }
+  });
+
+  it('stay up and do not spin round, on any ground and when they are flicked or brake', () => {
+    for (const [i, ride] of OTHERS.entries()) for (const ground of [{}, { grip: 0.6 }, { grip: 0.34 }, { mud: 1 }]) for (const fast of [12, 28, 36]) {
+      const { go } = field(fast, { ride, ...ground });
+      for (const c of [{ ...GAS, brake: 0, steer: -1 }, { ...GAS, steer: 1 }, { ...GAS, steer: -1 }, { brake: 1, steer: -1 }]) {
+        // Whoever brakes for longer rolls backwards.
+        const seen = go(c.brake ? 0.4 : 1.2, c);
+        expect(Math.max(seen.most, -seen.least), `${i}, ${fast} m/s, ${JSON.stringify(ground)}, ${JSON.stringify(c)}`).toBeLessThan(85);
+        expect(seen.up).toBeGreaterThan(0.95);
+      }
     }
   });
 });

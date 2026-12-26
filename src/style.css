@@ -114,6 +114,14 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 .levels button { padding: 0 .4em; border-bottom: 3px solid transparent; opacity: .75; }
 .levels [aria-pressed="true"] { opacity: 1; border-color: #ffd21f; }
 #settings p { padding-left: 5.5em; font-weight: 600; font-size: .8em; opacity: .85; }
+#gas { justify-self: start; padding: 0; }
+#gas::after { content: "Off"; margin-left: .6em; opacity: .7; }
+#gas[aria-pressed="true"]::after { content: "On"; }
+@media (orientation: landscape) {
+  .touch #settings > div:not(#graphics) { grid-template-rows: repeat(6, auto) 1fr auto; }
+  .touch :is(#close, #quit), .touch.touch #usual:not([hidden]) { grid-row: 8; }
+  .touch.touch #controls { grid-row: 1 / span 7; }
+}
 /* A phone has nothing to change here, unless it has a keyboard or a gamepad. */
 #controls, #usual { display: none; }
 .driven #controls { display: grid; grid-column: 2; grid-row: 1 / span 6; }
@@ -188,6 +196,21 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #pad .behind { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + min(46vh, 190px) + 5px); width: clamp(40px, 15vh, 60px); height: clamp(40px, 15vh, 60px); padding: min(3vh, 11px); border-radius: 50%; background: rgb(42 38 41 / .6); border: 3px solid rgb(255 255 255 / .75); pointer-events: auto; }
 #pad .behind.on { border-color: #ffd21f; }
 #pad .behind svg { display: block; width: 100%; fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+/* With the automatic gas, either thumb steers wherever there is no button. The brakes are on the left, and the boost and the attacks on the right. There is as little as possible in the way of the road. */
+.easy #pad :is(.gas, .behind) { display: none; }
+/* The wheel only says that the whole screen steers. It goes as soon as somebody does, and comes back a little after they let go, so that it does not flicker. */
+.easy #pad .wheel { left: 50%; right: auto; translate: -50%; width: min(34vh, 140px); height: min(34vh, 140px); opacity: .28; filter: none; transition: opacity .5s .9s; }
+.easy.arena #pad .wheel { bottom: calc(max(10px, env(safe-area-inset-bottom)) + clamp(30px, 8vh, 56px) + 8px); }
+.easy #pad.steering .wheel { opacity: 0; transition: opacity .12s; }
+.easy #pad .pedal { opacity: .55; }
+.easy #pad .pedal.on { opacity: .9; }
+.easy #pad :is(.brake, .hand) { width: 92px; }
+.easy #pad .brake { height: min(30vh, 116px); }
+.easy #pad .hand { bottom: calc(max(20px, env(safe-area-inset-bottom)) + min(30vh, 116px) + 12px); height: min(17vh, 66px); }
+.easy #pad .boost { left: auto; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); width: 92px; height: min(30vh, 116px); }
+.easy #pad :is(.trick, .lob) { width: min(17vh, 66px); height: min(17vh, 66px); }
+.easy #pad .trick { right: calc(max(20px, env(safe-area-inset-right)) + 46px - min(8.5vh, 33px)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + min(30vh, 116px) + 12px); }
+.easy #pad .lob { right: calc(max(20px, env(safe-area-inset-right)) + 106px); bottom: max(20px, env(safe-area-inset-bottom)); }
 #turn { z-index: 5; background: #e2622a; text-align: center; text-transform: uppercase; font-size: 28px; }
 #turn svg { position: absolute; left: 50%; top: 42%; width: 190px; margin: -95px; fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; animation: turn 2.4s ease-in-out infinite; }
 #turn p { position: absolute; top: calc(42% + 110px); left: 0; right: 0; }
@@ -508,34 +531,7 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #yard kbd { margin-right: .45em; font: inherit; opacity: .55; }
 .touch #yard kbd { display: none; }
 #yard p { justify-self: start; padding: .15em .5em; border-radius: .3em; background: rgb(0 0 0 / .5); font-variant-numeric: tabular-nums; }
-#yard p:empty { display: none; }
+#yard p:empty, #yard.folded > :not(.more) { display: none; }
+#yard .more { justify-self: start; }
 body:not(.race) #yard, .settings #yard { display: none; }
 #yard .apart { margin-left: 14px; }
-#yard .changed::after { content: "*"; }
-#ride { width: min(340px, 100%); max-height: calc(100vh - 190px); overflow: hidden auto; border-radius: .3em; background: rgb(0 0 0 / .62); pointer-events: auto; touch-action: pan-y; scrollbar-width: thin; }
-#ride[hidden], #ride.folded .body { display: none; }
-#ride .fold { width: 100%; background: none; text-align: left; }
-#ride .fold::before { content: "▾"; display: inline-block; width: 1.2em; }
-#ride.folded { width: auto; justify-self: start; }
-#ride.folded .fold::before { content: "▸"; }
-#ride .body { display: block; padding: 0 .7em .6em; }
-#ride .knobs { display: grid; gap: 7px 18px; }
-#ride label { display: grid; grid-template-columns: 1fr auto; line-height: 1.15; }
-#ride label > :nth-child(n + 3) { grid-column: 1 / -1; }
-#ride output { font-variant-numeric: tabular-nums; }
-#ride .changed::after { content: none; }
-#ride .changed output { color: #ffd21f; }
-#ride input { width: 100%; height: 20px; margin: 0; accent-color: #ffd21f; cursor: pointer; touch-action: none; }
-#ride small { font-size: .78em; opacity: .7; }
-#ride .foot { align-items: center; margin-top: 8px; }
-#ride .foot button { background: rgb(255 255 255 / .18); }
-#ride .foot :disabled { opacity: .4; cursor: default; }
-#ride .copied { margin-top: 6px; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
-/* On a phone it goes between the pedals and the wheel, and the explanations are left out. */
-@media (max-height: 600px) {
-  #ride { max-height: calc(100vh - 150px); }
-  #ride small { display: none; }
-  #ride:not(.folded) { width: min(420px, 100%); }
-  #ride .knobs { grid-template-columns: 1fr 1fr; }
-  .touch #ride { margin-left: 190px; }
-}

@@ -1,8 +1,8 @@
 import { clamp, lerp } from './noise';
 
 /**
- * How people ride a bike. The front wheel steers it round slow bends without any slide. Going fast, a foot on the gas takes
- * hold from the back tyre, so the back comes out, and it stays out for as long as the gas does.
+ * How people ride a bike. The front wheel steers it round slow bends without any slide. Going fast, a bend on the gas takes hold from the
+ * back tyre, so the back comes out. The rider holds the nose, so that it never snaps back when they let go.
  * The bots ride in the simpler way that is in `vehicle.ts`.
  */
 export interface Ride {
@@ -20,17 +20,34 @@ export interface Ride {
   settle: number;
   /** How much the weight goes to the front wheel when braking and to the back wheel on the gas, compared with a real bike. */
   weight: number;
+  /** How far it leans over at most, in radians. This is only for the eye. */
+  tip: number;
+  /** How fast the nose may swing in or out of a slide, in radians a second. At `FREE` the tyres alone decide. */
+  nose: number;
+  /** How much of a slide stays without gas, for as long as they steer. */
+  stay: number;
+  /** After a slide: with 0 the nose swings back to the way that the bike goes, and with 1 the bike goes off to where the nose points. */
+  follow: number;
 }
 
-export type RideName = 'grip' | 'dirt' | 'loose' | 'sharp';
+/** From this `nose` on, nobody holds it. */
+export const FREE = 4;
+
+export type RideName = 'drifty' | 'smooth' | 'quick' | 'heavy' | 'dirt';
 export const RIDES: Record<RideName, Ride> = {
-  grip: { grip: 1.1, turn: 1.1, quick: 9, from: 22, slide: 0.3, settle: 7, weight: 0.8 },
-  dirt: { grip: 1, turn: 1, quick: 8, from: 18, slide: 0.5, settle: 5, weight: 1 },
-  loose: { grip: 0.92, turn: 1, quick: 8, from: 11, slide: 0.75, settle: 3, weight: 1.2 },
-  sharp: { grip: 1, turn: 2, quick: 16, from: 18, slide: 1, settle: 10, weight: 1 },
+  /** Slides through every fast bend, and goes off to where it points. */
+  drifty: { grip: 1, turn: 1.4, quick: 7, from: 13, slide: 0.65, settle: 2.5, weight: 1, tip: 0.35, nose: 1.6, stay: 0.9, follow: 0.9 },
+  /** Never slides on the gas. It goes round on its tyres, and only the handbrake throws the back out. */
+  smooth: { grip: 1.15, turn: 1.3, quick: 7, from: 40, slide: 0.25, settle: 4, weight: 0.8, tip: 0.45, nose: 1.4, stay: 0, follow: 0.7 },
+  /** The same, but it turns in at once. */
+  quick: { grip: 1.35, turn: 1.8, quick: 13, from: 40, slide: 0.2, settle: 6, weight: 0.8, tip: 0.5, nose: 2.4, stay: 0, follow: 0.5 },
+  /** Takes its time to lean in and to come up. */
+  heavy: { grip: 1, turn: 1.1, quick: 3.5, from: 20, slide: 0.35, settle: 2, weight: 1.2, tip: 0.45, nose: 0.8, stay: 0.4, follow: 0.3 },
+  /** The tyres alone decide where the nose goes. */
+  dirt: { grip: 1, turn: 1, quick: 8, from: 18, slide: 0.5, settle: 5, weight: 1, tip: 0.62, nose: FREE, stay: 0, follow: 0 },
 };
 /** How people ride everywhere but in the test yard. */
-export const RIDE = RIDES.sharp;
+export const RIDE = RIDES.drifty;
 
 /**
  * The rider, who only has the handlebars and the right hand. The bike itself runs on the tyres of `tyre.ts`, and how far it slides follows from them.
@@ -90,6 +107,10 @@ export const RIDER = {
   calm: 2,
   /** The physics engine slows all turning of a bike. This gives it back, in shares a second. */
   free: 2.2,
+  /** For a rider who holds the nose: how firmly, and how quickly they correct it, both in shares a second. `still` is how firmly they keep it where it points. */
+  firm: 14,
+  still: 45,
+  correct: 6,
 };
 
 /** What a rider notices. Angles are in radians and count to the left. `lean` is how far they lean in, and `swing` how far they want the back out. */

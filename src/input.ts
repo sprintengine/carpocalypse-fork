@@ -6,7 +6,10 @@ import { rush, type Controls } from './sim/vehicle';
 export class Input {
   private readonly keys = new Set<string>();
   private readonly wheel: SVGElement;
-  private pedal: string | null = null;
+  /** The pedals that are down. */
+  private pedals = new Set<string>();
+  /** The finger that has tapped twice and stays down, which is the boost, too. */
+  private twice = -1;
   private steerTouch = 0;
   private steer = 0;
   readonly pad = new Pad();
@@ -23,6 +26,9 @@ export class Input {
   /** Lets go of everything, for when the controls go away under a thumb. */
   release: () => void = () => {};
   readonly touch = matchMedia('(pointer: coarse)').matches;
+  /** Somebody drives with the keys, until they touch the screen again. */
+  private keyed = false;
+  private easy = this.touch && localStorage.getItem('gas') !== 'pedal';
   bindings: Bindings = bindingsFrom(localStorage.getItem('controls'));
   /** Whether there is a keyboard. A phone has one only when somebody presses a key on it. */
   typed = !this.touch;
@@ -37,6 +43,7 @@ export class Input {
   private idle = false;
 
   constructor(pad: HTMLElement) {
+    document.body.classList.toggle('easy', this.easy);
     // This one comes first, because a key that somebody picks for the controls must not do anything else.
     addEventListener('keydown', (e) => {
       if (!this.asker) return;
@@ -67,6 +74,7 @@ export class Input {
       if ((ours || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) && !(e.target instanceof HTMLButtonElement)) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
+      if (action) this.keyed = true;
       if (action === 'reset') this.onReset();
       if (action === 'bomb') this.lob = true;
       if (action === 'move') this.trick = true;
@@ -76,11 +84,11 @@ export class Input {
       this.keys.clear();
     });
     const pedals = [...pad.querySelectorAll<HTMLElement>('[data-pedal]')];
-    // Which pedal each finger is on. The newest one counts, and lifting it goes back to the one before.
+    // Which pedal each finger is on.
     const feet = new Map<number, string>();
     const press = (): void => {
-      const name = (this.pedal = [...feet.values()].pop() ?? null);
-      for (const p of pedals) p.classList.toggle('on', p.dataset.pedal === name);
+      this.pedals = new Set(feet.values());
+      for (const p of pedals) p.classList.toggle('on', this.pedals.has(p.dataset.pedal!) || (this.twice >= 0 && p.dataset.pedal === 'boost'));
     };
     /** The pedal under a thumb. The area around the pedals counts too, because nobody looks down while racing. */
     const under = (x: number, y: number, slack: number): string | null => {
@@ -93,20 +101,32 @@ export class Input {
       }
       return best;
     };
-    let hand = -1;
-    let x0 = 0;
+    /** The thumbs that could steer, with where each one has its middle. The first one does, and when it goes away, the next one takes over from there. */
+    const hands = new Map<number, { x0: number; x: number }>();
+    /** This far from the middle is all the way, in points. */
+    const full = 85;
+    /** The last short tap beside the buttons, and when and where each finger came down. */
+    let tapped = { at: -1e9, x: 0, y: 0 };
+    const downs = new Map<number, { at: number; x: number; y: number }>();
+    const turn = (): void => {
+      const [hand] = hands.values();
+      const t = hand ? (hand.x - hand.x0) / full : 0;
+      this.steerTouch = Math.sign(t) * Math.abs(t) ** 1.25;
+      pad.classList.toggle('steering', !!hand);
+    };
     const eye = pad.querySelector<HTMLElement>('[data-behind]')!;
     const peek = (id: number): void => {
       this.glance = id;
       eye.classList.toggle('on', id >= 0);
     };
     const lift = (): void => {
-      hand = -1;
+      hands.clear();
+      downs.clear();
+      this.twice = -1;
+      turn();
       peek(-1);
-      this.steerTouch = 0;
       feet.clear();
       press();
-      pad.classList.remove('steering');
     };
     addEventListener('blur', lift);
     this.release = lift;
@@ -132,11 +152,16 @@ export class Input {
       if (pedal) {
         feet.set(e.pointerId, pedal);
         press();
-      } else if (hand < 0) {
+      } else {
         // Any other place on the screen steers, starting from wherever the thumb lands.
-        hand = e.pointerId;
-        x0 = e.clientX;
-        pad.classList.add('steering');
+        hands.set(e.pointerId, { x0: e.clientX, x: e.clientX });
+        turn();
+        const down = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+        downs.set(e.pointerId, down);
+        if (this.easy && down.at - tapped.at < 260 && Math.hypot(down.x - tapped.x, down.y - tapped.y) < 70) {
+          this.twice = e.pointerId;
+          press();
+        }
       }
     });
     pad.addEventListener('pointermove', (e) => {
@@ -147,31 +172,51 @@ export class Input {
           feet.set(e.pointerId, next);
           press();
         }
-      } else if (e.pointerId === hand) {
-        const full = 85;
+      } else {
+        const hand = hands.get(e.pointerId);
+        if (!hand) return;
+        hand.x = e.clientX;
         // The middle follows a long swipe, so that turning back works at once.
-        x0 = Math.min(e.clientX + full, Math.max(e.clientX - full, x0));
-        const t = (e.clientX - x0) / full;
-        this.steerTouch = Math.sign(t) * Math.abs(t) ** 1.25;
+        hand.x0 = Math.min(hand.x + full, Math.max(hand.x - full, hand.x0));
+        turn();
       }
     });
     const end = (e: PointerEvent): void => {
       if (e.pointerId === this.glance) peek(-1);
+      const down = downs.get(e.pointerId);
+      downs.delete(e.pointerId);
+      if (e.pointerId === this.twice) {
+        this.twice = -1;
+        press();
+      } else if (down && e.type === 'pointerup' && e.timeStamp - down.at < 220 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 20) tapped = { at: e.timeStamp, x: e.clientX, y: e.clientY };
       if (feet.delete(e.pointerId)) {
         press();
-      } else if (e.pointerId === hand) {
-        hand = -1;
-        this.steerTouch = 0;
-        pad.classList.remove('steering');
+      } else {
+        const [first, next] = hands.entries();
+        if (!hands.delete(e.pointerId)) return;
+        // The other thumb goes on with the bend where this one leaves it.
+        if (next && first[0] === e.pointerId) next[1].x0 = next[1].x - (first[1].x - first[1].x0);
+        turn();
       }
     };
     pad.addEventListener('pointerup', end);
     pad.addEventListener('pointercancel', end);
     // Whoever touches the screen or a key is not on the gamepad any more, until they press something on it again.
-    addEventListener('pointerdown', () => (this.pad.on = false), true);
+    addEventListener('pointerdown', () => (this.pad.on = this.keyed = false), true);
     // Some phones send a nameless key for a gamepad button.
     addEventListener('keydown', (e) => (this.pad.on &&= !e.code), true);
     this.wheel = pad.querySelector<SVGElement>('.wheel g')!;
+  }
+
+  /** On a phone the gas is always down, unless somebody brakes or wants a pedal for it. Then there is no wheel, and either thumb steers wherever there is no button. */
+  get auto(): boolean {
+    return this.easy;
+  }
+  set auto(on: boolean) {
+    this.easy = on;
+    this.release();
+    document.body.classList.toggle('easy', on);
+    localStorage.setItem('gas', on ? 'auto' : 'pedal');
   }
 
   /** Reads the gamepads. Call this once per frame, before `read`. */
@@ -232,11 +277,13 @@ export class Input {
     const k = (action: Action): boolean => held.has(action);
     const { pad: button } = this.bindings;
     let target = (k('right') ? 1 : 0) - (k('left') ? 1 : 0) || this.steerTouch;
-    let throttle = k('go') || this.pedal === 'go' || this.pedal === 'boost' ? 1 : 0;
-    let brake = k('brake') || this.pedal === 'stop' ? 1 : 0;
-    let hand = k('handbrake') || this.pedal === 'hand';
+    let brake = k('brake') || this.pedals.has('stop') ? 1 : 0;
+    // Whoever plays with a keyboard or a gamepad on their phone has a gas of their own.
+    const auto = this.easy && !this.keyed && !this.pad.on && !brake;
+    let throttle = auto || k('go') || this.pedals.has('go') || this.pedals.has('boost') ? 1 : 0;
+    let hand = k('handbrake') || this.pedals.has('hand');
     // The boost of a phone is a pedal above the other one, so the thumb rolls up to it and stays on the gas.
-    out.boost = k('boost') || this.pedal === 'boost' || this.pad.value(button.boost) > 0.5;
+    out.boost = k('boost') || this.pedals.has('boost') || this.twice >= 0 || this.pad.value(button.boost) > 0.5;
     this.behind = k('behind') || this.glance >= 0;
     const { pad } = this;
     pad.cross = button;

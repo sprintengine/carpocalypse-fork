@@ -38,8 +38,8 @@ come round, and they come down from a jump sooner. The bots drive in a simpler w
 Tyre chains are a free choice in the garage, for every vehicle. They grip better everywhere, and most of all in mud, snow and on ice,
 but the top speed is 12 percent lower, or 8 percent for the Juggernaut, also with your own boost. Everybody sees who has them on. Oil on the tyres makes them useless for as long as it lasts. Bots drive without, and whoever jumps into a race brings their own.
 
-A bike has the same kind of tyres. In slow bends, and whenever there is no foot on the gas, it goes where its front wheel points. From about
-65 km/h on, gas in a bend spins the back wheel, so the back comes out and stays out until the gas goes. The brake puts the weight on the
+A bike has the same kind of tyres. In slow bends it goes where its front wheel points. From about
+50 km/h on, the back comes out in a bend and stays out for as long as you steer. When you let go, the bike goes off to where it points. The handbrake throws the back out at any speed. The brake puts the weight on the
 front wheel, so the bike turns in more sharply. Whoever brakes lets go of the gas and the boost, even with those keys still down.
 
 A slide round a bend that ends cleanly fills up some of your boost, and one that goes too far spins you round.
@@ -141,7 +141,7 @@ To let friends in from anywhere, `cloudflare/README.md` puts it on Cloudflare in
 otherwise. Behind a proxy, `PROXY_HEADER` names the header that holds the address of the caller. A race uses about 5 percent of a fast laptop core and 50 MB of memory. While working on the game, run `npm run dev`
 beside `npm start`.
 
-A phone or a tablet shows the game on the whole screen once a race starts. An iPhone does that only when the game is opened from the
+A phone or a tablet shows the game on the whole screen from the first touch on. An iPhone does that only when the game is opened from the
 home screen: tap Share, then Add to Home Screen.
 
 ### On one network, without the internet
@@ -166,23 +166,24 @@ game does not use, from `src/sim/feel.ts`, and switches for each thing that make
 the game with `/?yard` at the end of the address. `npm run yard` builds a copy that has it into `dist-yard`. The normal
 build never opens it.
 
-On the bike the yard offers the old way to ride it and the four from `src/sim/ride.ts`. The game itself uses Sharp. Below them, Bike handling
-has a slider for each number of the way that is picked. They work while you drive, and the browser keeps what you changed. Reset takes
-it back, and Copy gives you the numbers as text, to send to whoever works on the game.
+On the bike the yard offers the ways to ride from `src/sim/ride.ts`. The game itself uses Drifty.
 
 ### Controls
 
 | | Keyboard | Gamepad | Phone |
 | --- | --- | --- | --- |
-| Go and brake | Up and Down, or W and S | Triggers | Pedals on the left |
-| Steer | Left and Right, or A and D | Left stick or D-pad | Press anywhere else and swipe left or right |
+| Go and brake | Up and Down, or W and S | Triggers | The gas is always down. The brake is on the left |
+| Steer | Left and Right, or A and D | Left stick or D-pad | Press anywhere without a button and swipe left or right |
 | Handbrake | Space | A | The red lever above the brake |
-| Your own boost, while held | Shift | RB | The blue pedal above the gas |
-| Drop a bomb | E | LB | The bomb above the wheel |
-| Special move | Q | X | The ring with a picture, beside the bomb |
-| Look behind, while held | C | B | The round button above the wheel |
+| Your own boost, while held | Shift | RB | Tap twice beside the buttons and hold, or the blue pedal on the right |
+| Drop a bomb | E | LB | The bomb beside the boost |
+| Special move | Q | X | The ring with a picture, above the boost |
+| Look behind, while held | C | B | Only without the automatic gas |
 | Back to the road | R | Y | ↺ |
 | Settings | Escape | Menu, or Y outside a race | The button beside ♪ |
+
+On a phone, steer with the right thumb while the left one brakes, and with the left thumb while the right one boosts or attacks. Automatic gas in the settings can be turned off. Then there is a pedal for
+the gas, all the pedals are on the left, and a wheel is on the right.
 
 The settings hold your name, the volume of the music and of everything else, the graphics, and the keys and buttons for
 everything in this table except the settings themselves. A race alone waits while they are open. A race with friends goes on.

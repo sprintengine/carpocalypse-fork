@@ -197,7 +197,8 @@ test('over a slow connection a ram at speed infects, and a near miss does not', 
   const go = (r: Racer, speed: number): void => {
     const { body, fwd } = r.vehicle;
     Object.assign(r.controls, { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false });
-    body.setLinvel({ x: fwd.x * speed, y: body.linvel().y, z: fwd.z * speed }, true);
+    // Everybody here goes along z. Pushed to where its nose points, a bike would turn further with every small wobble.
+    body.setLinvel({ x: 0, y: body.linvel().y, z: Math.sign(fwd.z) * speed }, true);
     // On a slope a rider steers a little against sliding down. Here nothing slides, so that would turn the bike round.
     body.setAngvel({ ...body.angvel(), y: 0 }, true);
   };

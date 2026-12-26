@@ -2,7 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { BOOST, DOUBLE, GOLD, isDouble } from './boosts';
 import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
-import { bars, geared, hand, rear, RIDER, swung, type Ride, type Riding } from './ride';
+import { bars, FREE, geared, hand, rear, RIDER, swung, type Ride, type Riding } from './ride';
 import { DRIVEN, PRO, roll, slipOn, type Turning } from './tyre';
 import { WATER_Y, type Track } from './track';
 import { weigh, type Weight } from './weight';
@@ -509,8 +509,9 @@ export class Vehicle {
     if (ride) {
       Object.assign(slip, { peak: slip.peak * RIDER.peak, slow: RIDER.slow });
       this.lean += (-ctl.steer - this.lean) * Math.min(1, ride.quick * dt);
+      const push = this.pushing(ride, ctl);
       // A bike in the air has nothing to slide on, and one that came down with a slide wound up would go right round.
-      const wish = this.speed > 0 && this.airTime < 0.1 ? swung(ride, this.lean, this.gas, ctl.handbrake, pace, slip.peak) : 0;
+      const wish = this.speed > 0 && this.airTime < 0.1 ? swung(ride, this.lean, push, ctl.handbrake, pace, slip.peak) : 0;
       this.swing += (wish - this.swing) * Math.min(1, (wish * this.swing >= 0 && Math.abs(wish) > Math.abs(this.swing) ? RIDER.out : ride.settle) * dt);
       const [across, turning] = [dot(vel, left), dot(ang, up)];
       const ahead = Math.max(this.speed, 1);
@@ -600,7 +601,7 @@ export class Vehicle {
       w.spin += ((pro ? this.rims[i] : vf) / s.wheelR) * dt;
       if (pro) {
         const share = load / (perWheel * gravity);
-        const most = ((s.grip * (ride ? ride.grip * RIDER.hold : PRO.grip * weight.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? 1 : ride ? rear(ride, this.swing, this.gas, this.lean) : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
+        const most = ((s.grip * (ride ? ride.grip * RIDER.hold : PRO.grip * weight.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? 1 : ride ? rear(ride, this.swing, this.pushing(ride, ctl), this.lean) : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
         Object.assign(turning[i], { along: vf, across: vs, most });
         touching.push({ i, f, side, at: add(contact, mul(up, ride ? -dot(arm, up) - high : -dot(arm, up) * weight.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7) * perWheel });
         this.sliding = Math.max(this.sliding, clamp((Math.hypot(vs, this.rims[i] - vf) - 2) / 7, 0, 1));
@@ -716,6 +717,16 @@ export class Vehicle {
         const turning = dot(body.angvel(), up);
         const ease = ((this.follow(now, pace, dt) - turning) * (ride ? RIDER.calm : PRO.calm) + turning * (ride ? RIDER.free : PRO.free)) * clamp((pace - 5) / 5, 0, 1);
         body.setAngvel(add(body.angvel(), mul(up, (ease + this.pull() * PRO.pull) * dt)), true);
+        if (ride && ride.nose < FREE && this.speed > 0) {
+          const wanted = Math.abs(this.swing) > Math.abs(this.lean) * RIDER.slip ? this.swing : this.lean * RIDER.slip;
+          const beside = this.bending + clamp((wanted - this.askew) * RIDER.correct, -ride.nose, ride.nose);
+          // Once they no longer steer, the nose can stay where it points, and the way that the bike goes comes round to it.
+          const steady = ride.follow * (1 - clamp(Math.abs(this.lean) * 2, 0, 1)) * clamp(Math.abs(this.askew) / 0.1, 0, 1);
+          // The rider then goes along with the slide as it is, and does not steer it back.
+          this.swing = lerp(this.swing, this.askew, steady);
+          const spin = dot(body.angvel(), up);
+          body.setAngvel(add(body.angvel(), mul(up, (lerp(beside, 0, steady) - spin) * Math.min(1, lerp(RIDER.firm, RIDER.still, steady) * dt) * clamp((pace - 5) / 5, 0, 1))), true);
+        }
         this.slideOut(Math.abs(this.askew), pace, dt);
       } else if (this.grounded >= 2) {
         // A gentle push towards the turn that the driver asked for.
@@ -853,6 +864,11 @@ export class Vehicle {
     const nose = Math.sign(asked) * (most + (steady - most) * full);
     const straight = 1 - clamp(Math.abs(this.steerAngle) / 0.06, 0, 1);
     return nose - askew * DRIFT.back * straight;
+  }
+
+  /** How much a rider keeps the back out, with the gas or only by steering. */
+  private pushing(ride: Ride, c: Controls): number {
+    return Math.max(this.gas, ride.stay * (1 - c.brake));
   }
 
   /** How fast the way that it goes turns, in radians a second, without the jitter. */

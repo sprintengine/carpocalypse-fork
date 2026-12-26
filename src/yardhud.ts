@@ -6,9 +6,8 @@ import { Guides } from './render/yard';
 import { Aim } from './aim';
 import type { Chase } from './chase';
 import type { Input } from './input';
-import { BIKES, RidePanel } from './ridepanel';
-import type { Tuned } from './ridetune';
 import { FEELS, type FeelName } from './sim/feel';
+import { RIDES, type RideName } from './sim/ride';
 import { headed, pointed, slide } from './sim/foresee';
 import { FIELDS, REACH, SURFACES, WIDE } from './sim/maps/yard';
 import type { Mood, Practice } from './sim/practice';
@@ -20,6 +19,7 @@ import { KINDS, PACE, type VehicleKind } from './sim/vehicle';
 const VEHICLES: Record<VehicleKind, string> = { jeep: 'Jeep', bike: 'Bike', buggy: 'Buggy', truck: 'Truck', tanker: 'Tanker' };
 const FOES: Record<Mood, string> = { attacks: 'Attacker', chases: 'Chaser', flees: 'Runner', parked: 'Parked car' };
 const STEERING: Record<'now' | 'pro' | FeelName, string> = { now: 'Before', drift: 'Drift', rally: 'Rally', look: 'Look', pro: 'Rally Pro' };
+const BIKES: Record<RideName, string> = { drifty: 'Drifty', smooth: 'Smooth', quick: 'Quick', heavy: 'Heavy', dirt: 'Dirt bike' };
 const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN'];
 const WEIGHTS: Record<Part, string> = { fall: 'Fall', springs: 'Springs', turning: 'Turning', tyres: 'Tyres', pulling: 'Engine' };
 const HEAVIER = ['KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP'];
@@ -27,12 +27,16 @@ const HEAVIER = ['KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP'];
 const heavy = new Set<Part>(PARTS);
 /** Whether the boost flies. It outlasts a change of vehicle. */
 let rocket = true;
-/** How a car steers. Like the lines, it outlasts a change of vehicle. The panel of the bike keeps its own choice. */
+/** How a car steers. Like the lines, it outlasts a change of vehicle. */
 let steering: keyof typeof STEERING = 'pro';
+/** How the bike rides. The first is that of the game. */
+let riding: RideName = 'drifty';
 /** It is there while looking steers. It stays for the next vehicle, so that the mouse does too. */
 let aim: Aim | null = null;
 /** How far ahead the lines reach, in seconds. */
 const AHEAD = 1.4;
+/** Whether the buttons are folded away, as they are on a phone at first. */
+let folded = matchMedia('(pointer: coarse)').matches;
 /** Whether the lines are on. It outlasts a change of vehicle. */
 let lines = true;
 
@@ -45,8 +49,6 @@ export class YardHud extends ArenaHud {
   /** The last jump. It stays until the next one. */
   private readonly flew = document.createElement('p');
   private readonly keys = new Map<string, HTMLButtonElement>();
-  /** The sliders for the bike. A car has none. */
-  private panel: RidePanel | null = null;
 
   constructor(race: Race, private readonly actors: Actors, private readonly scene: THREE.Scene, swap: (kind: VehicleKind) => void, chain: () => void, private readonly chase: Chase) {
     super(race, 0, () => '', 'yard', []);
@@ -72,7 +74,19 @@ export class YardHud extends ArenaHud {
     });
     fly.ariaPressed = String((this.game.me.vehicle.rocket = rocket));
     this.bar.lastElementChild!.append(fly);
-    this.bar.append(this.says, ...(this.panel ? [this.panel.root] : []), this.flew);
+    this.bar.append(this.says, this.flew);
+    if (document.body.classList.contains('touch')) {
+      const more = document.createElement('button');
+      more.className = 'more';
+      more.textContent = 'Test';
+      const fold = (): void => {
+        this.bar.classList.toggle('folded', folded);
+        more.ariaExpanded = String(!folded);
+      };
+      more.addEventListener('click', () => (more.blur(), (folded = !folded), fold()));
+      this.bar.prepend(more);
+      fold();
+    }
     document.body.append(this.bar);
     addEventListener('keydown', this.press);
   }
@@ -135,14 +149,13 @@ export class YardHud extends ArenaHud {
     this.lower();
     vehicle.pro = false;
     vehicle.feel = null;
-    const panel = (this.panel = new RidePanel(() => choose()));
-    const buttons = this.ways<Tuned['pick']>(BIKES, (name) => (panel.pick = name));
+    const buttons = this.ways(BIKES, (name) => {
+      riding = name;
+      choose();
+    });
     const choose = (): void => {
-      for (const [name, b] of buttons) {
-        b.ariaPressed = String(name === panel.pick);
-        b.classList.toggle('changed', panel.changed(name));
-      }
-      vehicle.ride = panel.ride;
+      for (const [name, b] of buttons) b.ariaPressed = String(name === riding);
+      vehicle.ride = RIDES[riding];
     };
     choose();
   }
