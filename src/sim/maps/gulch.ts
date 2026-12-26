@@ -21,8 +21,8 @@ const { hypot, sin, cos, abs, sign, min, max, PI } = Math;
 const middle = (x: number): number => -16 * sin((x / LONG) * PI);
 const [BX, BZ] = [-206, middle(-206)];
 
-/** The high road: how high it lies, between where it climbs on each side, and how wide it is. `gap` is half of the hole in its middle. */
-const HIGH = { up: 9, from: 118, to: 182, half: 10, gap: 12 };
+/** The high road: how high it lies, between where it climbs on each side, and how wide it is. `gap` is half of the hole in its middle, with a ramp of that length and height on both sides. */
+const HIGH = { up: 9, from: 118, to: 182, half: 10, gap: 12, ramp: 20, rise: 2.6 };
 /** The middle of the high road, seen from the middle of the canyon. */
 const ledge = (x: number): number => 118 - 24 * smoothstep(HIGH.from, HIGH.to, abs(x));
 /** How far a place is from the middle of the high road on its side. It is positive towards the middle of the canyon. */
@@ -38,7 +38,7 @@ const onAnvil = (x: number, z: number): [along: number, across: number] => {
 
 /** Ramps of packed earth. The first one leads over the back wall of the fort, and the next two throw people past the giant geyser. */
 const KICKS: Kick[] = [
-  [-254, BZ, 0, 13, 6.5, 4.4], [-54, -15, 0, 18, 6.5, 4], [15, 56, PI / 2, 18, 6.5, 4],
+  [-254, BZ, 0, 13, 6.5, 4.4], [-54, -15, 0, 16, 6.5, 4.6], [15, 56, PI / 2, 16, 6.5, 4.6],
   [-158, 44, 0.25, 16, 6, 3.6], [-134, -42, -0.2, 16, 6, 3.6], [-112, 94, 0.05, 17, 6, 3.8], [-74, -70, -0.6, 16, 5.5, 3.4], [-226, -40, 1.25, 15, 6, 3.4],
 ];
 const HILLS: Hill[] = [[-122, 10, 16, 3.6], [-44, 90, 15, 3.4], [-36, -84, 14, 3], [-206, 66, 17, 4.2], [-160, -76, 15, 3.4], [-88, -30, 12, 2.4]];
@@ -73,10 +73,11 @@ function anvil(x: number, z: number): number {
   return max(run, top) * smoothstep(long + 3, long, a);
 }
 
-/** The high road, without the ramps at its hole. */
+/** How high the high road lies above the floor, as if there were no hole in it. */
+const course = (x: number): number => HIGH.up * (1 - max(0, min(1, (abs(x) - HIGH.from) / (HIGH.to - HIGH.from)))) + HIGH.rise * (1 - max(0, min(1, (abs(x) - HIGH.gap) / HIGH.ramp))) ** 1.6;
+/** The high road, with its hole. */
 function shelf(x: number, z: number): number {
-  const at = abs(x);
-  const up = HIGH.up * smoothstep(8, 4, rim(x, z)) * (1 - max(0, min(1, (at - HIGH.from) / (HIGH.to - HIGH.from)))) * smoothstep(HIGH.gap - 3, HIGH.gap, at);
+  const up = course(x) * smoothstep(8, 4, rim(x, z)) * smoothstep(HIGH.gap - 3, HIGH.gap, abs(x));
   return up * smoothstep(HIGH.half + 5, HIGH.half + 1.5, offLedge(x, z));
 }
 
@@ -146,8 +147,8 @@ const arena: Arena = {
   crossings: [
     { name: 'north of the geyser', x: 0, z: -40 },
     { name: 'south of the geyser', x: 0, z: 40 },
-    { name: 'the north high road', x: 0, z: LINE, jump: { x: -46, z: LINE }, seems: 0.64 },
-    { name: 'the south high road', x: 0, z: -LINE, jump: { x: -46, z: -LINE }, seems: 0.64 },
+    { name: 'the north high road', x: 0, z: LINE, jump: { x: -46, z: LINE }, out: { x: 0, z: LINE + 28, below: GROUND + 4 }, seems: 0.64 },
+    { name: 'the south high road', x: 0, z: -LINE, jump: { x: -46, z: -LINE }, out: { x: 0, z: -LINE - 28, below: GROUND + 4 }, seems: 0.64 },
   ],
   // Without lava between the two halves, a line through the middle says which way somebody takes.
   gate: (x, z) => (abs(x) > 4 ? -1 : z < 0 ? 0 : 1),
@@ -184,8 +185,8 @@ const above = (side: number): Way => {
   const at = (x: number): [number, number] => [x, middle(x) + side * ledge(x)];
   return road(side < 0 ? 'the north high road' : 'the south high road', 9, 'red', [-184, -170, -150, -130, -110, -90, -70, -50, -30, -12, 0, 12, 30, 50, 70, 90, 110, 130, 150, 170, 184].map(at), (p) => {
     const d = along(p, -HIGH.gap, at(-HIGH.gap)[1]);
-    // The hole and the ramps on both sides of it.
-    return { gap: { d, length: HIGH.gap * 2, ramp: 20, rise: 2.6, deep: HIGH.up - 1 }, kickers: [{ d: d + HIGH.gap * 2, rise: 2.6, ramp: 0.5, land: 20 }], strips: [{ d: d - 48, lane: 0, top: 1.25 }] };
+    // The land has the hole and both ramps already, the same from either side. The road only stops there.
+    return { points: p.map(([x, z, y]): P => [x, z, abs(x) < HIGH.from ? GROUND + course(x) : y]), gap: { d, length: HIGH.gap * 2 + 2.6, ramp: 1, rise: 0, deep: 0 }, strips: [{ d: d - 48, lane: 0, top: 1.25 }] };
   });
 };
 

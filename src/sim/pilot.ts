@@ -105,6 +105,9 @@ export abstract class Pilot<M extends Mind = Mind> {
       mind.most = goal.most ?? (goal.way ? 10 + this.far(r, goal) * 0.7 : 12);
       return void Object.assign(mind, { x: goal.x, z: goal.z });
     }
+    // Whoever fell short of a jump stands under the road that the way follows, so they drive out of the hole first.
+    const out = this.contest.arena.crossings.find((q) => q.out && pos.y < q.out.below && Math.hypot(q.x - pos.x, q.z - pos.z) < 23)?.out;
+    if (out) return void Object.assign(mind, { x: out.x, z: out.z, most: 12 });
     let path = nav.path(goal.way, pos.x, pos.z, 50 + speed * 2);
     const hole = path.find(([x, z]) => nav.kindAt(x, z) === 'gap');
     const leap = hole && v.grounded ? this.leap(r, mind, hole, lines) : null;

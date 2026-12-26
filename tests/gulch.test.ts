@@ -53,10 +53,32 @@ test('Geyser Gulch has no mistakes, and is the same for both teams', () => {
   // The tracks past the geyser run over ramps, which are steeper than a road may be.
   expect(mistakes(trackOf('gulch')).filter((m) => !/of the geyser.*too steep/.test(m))).toEqual([]);
   const other: string[] = [];
-  for (let x = -286; x <= 286; x += 4) for (let z = -166; z <= 166; z += 4) {
-    if (arena.kind(x, z) !== arena.kind(-x, -z) || Math.abs(MAPS.gulch.land(x, z, Infinity) - MAPS.gulch.land(-x, -z, Infinity)) > 0.01) other.push(`${x}, ${z}`);
+  const track = trackOf('gulch');
+  for (let x = -286; x <= 286; x += 2) for (let z = -166; z <= 166; z += 2) {
+    const off = Math.abs(track.heightAt(x, z) - track.heightAt(-x, -z));
+    // The two sides may differ a little, because each road is laid from its own beginning.
+    if (arena.kind(x, z) !== arena.kind(-x, -z) || off > 1) other.push(`${x}, ${z}: ${off.toFixed(1)}`);
   }
   expect(other).toEqual([]);
+});
+
+test('the hole in the high road goes down to the floor and no further, and bots drive out of it', () => {
+  const track = trackOf('gulch');
+  for (const c of arena.crossings.filter((q) => q.out)) {
+    expect(Math.abs(track.heightAt(c.x, c.z) - track.heightAt(c.out!.x, c.out!.z))).toBeLessThan(1);
+    // Beside the run-up there is no trench that `kind` does not know of.
+    for (let x = -30; x <= 30; x++) for (let z = -8; z <= 9; z++) if (arena.kind(x, c.z + z) === 'ramp' && Math.abs(x) > 13) expect(track.heightAt(x, c.z + z), `${x}, ${c.z + z}`).toBeGreaterThan(20);
+    const race = new Race(track, [], 1);
+    race.time = 0.01;
+    race.racers.forEach((r, i) => r.vehicle.place({ x: (i % 2) * 6 - 3, y: track.heightAt(0, c.z) + 1, z: c.z + (i - 4) * 2 }, i, 0));
+    const free = new Set<number>();
+    for (let t = 0; t < 8; t += DT) {
+      race.step();
+      for (const r of race.racers) if (Math.hypot(r.vehicle.pos.x - c.x, r.vehicle.pos.z - c.z) > 24) free.add(r.id);
+    }
+    expect(free.size, c.name).toBeGreaterThan(7);
+    race.dispose();
+  }
 });
 
 test('every ramp throws every vehicle through the air, and nobody falls off', () => {
