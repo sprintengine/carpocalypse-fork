@@ -319,6 +319,19 @@ test('a move that arrives just after a refill does not use it up', () => {
   race.pickups!['give'](a, find(race, 'charge'));
   expect(hear(7, true)).toBe(true);
   expect(a.charge).toBeLessThan(0.1);
+  // It can also be from the refill before.
+  for (let n = 0; n < 100; n++) step(race, DT);
+  for (let n = 0; n < 2; n++) race.pickups!['give'](a, find(race, 'charge'));
+  expect(hear(8, true)).toBe(true);
+  expect(a.charge).toBe(1);
+  expect(hear(9, true)).toBe(true);
+  expect(a.charge).toBeLessThan(0.1);
+  // No message takes so long.
+  for (let n = 0; n < 100; n++) step(race, DT);
+  race.pickups!['give'](a, find(race, 'charge'));
+  for (let n = 0; n < 100; n++) step(race, DT);
+  expect(hear(10, false)).toBe(true);
+  expect(a.charge).toBeLessThan(0.1);
   race.dispose();
 });
 
