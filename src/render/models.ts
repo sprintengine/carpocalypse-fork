@@ -9,8 +9,9 @@ import { jeep } from './vehicles/jeep';
 import { PARTS_OF, PLACES, type Outfit, type PartName } from '../sim/gear';
 import { dress, dressFork, saw } from './vehicles/gear';
 import { LIVERIES, livery } from './vehicles/livery';
-import { addWheel, drawPart, partMatrix, TRUCK_WHEEL } from './vehicles/parts';
-import { bumper, HINGE, TANDEM, truck } from './vehicles/truck';
+import { addWheel, drawPart, partMatrix, TANDEM, wheelOf } from './vehicles/parts';
+import { tanker } from './vehicles/tanker';
+import { bumper, HINGE, truck } from './vehicles/truck';
 
 export { LIVERIES, livery };
 
@@ -58,7 +59,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, gear: Outfit = {
   const ill = { value: 0 };
   const tilt = new THREE.Group();
   root.add(tilt);
-  const make = { jeep, buggy: car, truck, bike }[kind];
+  const make = { jeep, buggy: car, truck, tanker, bike }[kind];
   tilt.add(cached(`${kind}-${worn}`, () => make(look, dress(new Kit(true), kind, gear, look), !!gear.front).build()));
   if (Object.keys(gear).length) remember(`${kind}-${worn}`);
   const wheels: VehicleModel['wheels'] = [];
@@ -94,13 +95,16 @@ export function buildVehicle(kind: VehicleKind, colour: number, gear: Outfit = {
     bar.position.set(0, HINGE.y, HINGE.z);
     soil(bar, dirt, false, ill);
     tilt.add(bar);
+  }
+  const pair = TANDEM[kind];
+  if (pair) {
     // Its wheels are smaller than those of the physics, so they sit lower. The two at the back are one wheel there.
     wheels.forEach((w, i) => {
-      w.spin.position.y = TRUCK_WHEEL - s.wheelR;
+      w.spin.position.y = wheelOf(kind) - s.wheelR;
       if (i < 2) return;
-      w.spin.position.z = TANDEM[0] - s.rear;
+      w.spin.position.z = pair[0] - s.rear;
       const hub = new THREE.Group();
-      hub.position.z = TANDEM[1] - TANDEM[0];
+      hub.position.z = pair[1] - pair[0];
       const twin = wheelModel(kind);
       blades(twin, Math.sign(w.mount.position.x));
       // It turns with the other one, because the two share one matrix.
@@ -113,7 +117,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, gear: Outfit = {
   }
   soil(rolling, dirt, true, ill);
   for (const w of wheels) w.mount.add(w.spin);
-  if (kind === 'truck') rolling.children.slice().forEach((hub, i) => wheels[i + 2].mount.add(hub));
+  if (pair) rolling.children.slice().forEach((hub, i) => wheels[i + 2].mount.add(hub));
   const crew: VehicleModel['crew'] = [];
   tilt.traverse((o) => {
     if (o instanceof THREE.Mesh && o.userData.empty !== undefined) crew.push({ mesh: o, whole: o.geometry, empty: emptied(o.geometry, o.userData.empty as number) });

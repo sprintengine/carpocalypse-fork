@@ -51,8 +51,8 @@ export const SEAT_POSE = pose(v3(0, 0, 0), {
   thighL: v3(0.12, 0.12, 1), thighR: v3(-0.12, 0.12, 1), shinL: v3(0, -0.8, 0.7), shinR: v3(0, -0.8, 0.7),
 });
 
-/** Where the driver sits. Nobody can see the one in the truck until they fly out. */
-export const SEATS: Record<Exclude<VehicleKind, 'bike'>, V3> = { jeep: v3(0.36, 0.32, -0.24), buggy: v3(0.34, 0.16, -0.26), truck: v3(0.4, 0.95, 0.1) };
+/** Where the driver sits. Nobody can see the ones in the truck and the tanker until they fly out. */
+export const SEATS: Record<Exclude<VehicleKind, 'bike'>, V3> = { jeep: v3(0.36, 0.32, -0.24), buggy: v3(0.34, 0.16, -0.26), truck: v3(0.4, 0.95, 0.1), tanker: v3(0.4, 0.95, 1.0) };
 
 export class Ragdoll {
   readonly bodies = {} as Record<Part, RAPIER.RigidBody>;

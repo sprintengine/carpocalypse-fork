@@ -3,8 +3,8 @@ import type { Race, Racer } from './race';
 import type { Sample } from './track';
 import { TOP } from './cast';
 import { Hunts, ICE } from './hunt';
-import { HOP } from './moves';
-import { easing, GRAVITY, pedalsFor } from './vehicle';
+import { HOP, OIL } from './moves';
+import { easing, GRAVITY, isBig, pedalsFor } from './vehicle';
 
 /** How fast bots take bends, compared with what the road says. */
 const PUSH = 1.05;
@@ -32,13 +32,13 @@ export class Bots {
   }
 
   pickBranches(r: Racer): void {
-    const heavy = r.vehicle.kind === 'truck' ? 0.3 : 0.55;
+    const heavy = isBig(r.vehicle.kind) ? 0.3 : 0.55;
     const { net } = this.race.track;
     if (net) {
       // For every place, the number of the road to take from there.
       r.branchPick = Object.keys(net.places).map((name) => {
         const out = net.ways.filter((w) => w.from === name);
-        const like = out.map((w) => (w.pull ?? 1) * (w.mark === 'cut' && r.vehicle.kind === 'truck' ? 0.6 : 1));
+        const like = out.map((w) => (w.pull ?? 1) * (w.mark === 'cut' && isBig(r.vehicle.kind) ? 0.6 : 1));
         let pick = this.rand() * like.reduce((a, b) => a + b, 0);
         return Math.max(0, like.findIndex((l) => (pick -= l) < 0));
       });
@@ -228,6 +228,16 @@ export class Bots {
       const side = dx * -v.fwd.z + dz * v.fwd.x;
       if ((r.id + b.id) % 3 && ahead > 0 && ahead < 8 + speed && Math.abs(side) < 2.8 && Math.abs(b.pos.y - pos.y) < 4) push += (side > 0 ? -1 : 1) * (2.8 - Math.abs(side)) * 1.4;
     }
+    // Half of them see a trail of oil in time. The puddles overlap, so only the one that is most in the way counts.
+    let dodge = 0;
+    for (const p of this.race.moves.pools) {
+      const [dx, dz] = [p.pos.x - pos.x, p.pos.z - pos.z];
+      const ahead = dx * v.fwd.x + dz * v.fwd.z;
+      const side = dx * -v.fwd.z + dz * v.fwd.x;
+      const near = OIL.wide + v.spec.half.x + 0.4 - Math.abs(side);
+      if ((r.id + p.owner) % 2 && ahead > 0 && ahead < 8 + speed && near > Math.abs(dodge) && Math.abs(p.pos.y - pos.y) < 4) dodge = side > 0 ? -near : near;
+    }
+    push += dodge * 1.4;
     // Bots go for about two thirds of the strips, and for different ones on each lap. They land in the middle of the road.
     let line = v.nitro > 0 ? 0 : hold < SLICK ? r.lane : this.cuts(r, target);
     line = this.towards(r) ?? line;

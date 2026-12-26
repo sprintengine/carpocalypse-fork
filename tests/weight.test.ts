@@ -7,7 +7,7 @@ import { G_WORLD, GRAVITY, Vehicle, type Controls, type VehicleKind } from '../s
 import { PARTS, weigh, type Part } from '../src/sim/weight';
 
 beforeAll(initPhysics);
-const CARS = ['jeep', 'buggy', 'truck'] as const;
+const CARS = ['jeep', 'buggy', 'truck', 'tanker'] as const;
 const MIXES: Part[][] = [[], ...PARTS.map((p) => [p]), [...PARTS]];
 
 function drive(kind: VehicleKind, on: Part[], fast: number) {

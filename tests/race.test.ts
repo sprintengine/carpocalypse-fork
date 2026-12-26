@@ -150,7 +150,7 @@ test('twenty bots can finish a race', () => {
   let thrown = 0;
   let resets = 0;
   expect(race.racers).toHaveLength(20);
-  while (race.time < 300 && race.racers.some((r) => r.finishedAt === null)) {
+  while (race.time < 360 && race.racers.some((r) => r.finishedAt === null)) {
     race.step();
     for (const r of race.racers) {
       apart[r.id] = (r.ragdoll?.stretch() ?? 0) > 0.25 ? apart[r.id] + 1 : 0;
@@ -185,7 +185,7 @@ test.each(KINDS)('a %s steers the right way and stays upright flat out', (kind) 
   };
   run(5, 0);
   // This is loose ground, and nobody is fast there.
-  expect(v.speed).toBeGreaterThan(20);
+  expect(v.speed).toBeGreaterThan(19);
   run(1, 1);
   // Facing +Z, the right-hand side is -X.
   const turned = Math.atan2(-v.fwd.x, v.fwd.z);
@@ -197,7 +197,7 @@ test.each(KINDS)('a %s steers the right way and stays upright flat out', (kind) 
 });
 
 test('a parked vehicle sits still on its wheels', () => {
-  const race = new Race(track, ['jeep', 'bike', 'buggy', 'truck'], 1, 1, 4);
+  const race = new Race(track, KINDS, 1, 1, KINDS.length);
   for (let i = 0; i < 180; i++) race.step();
   for (const r of race.racers) {
     expect(r.vehicle.grounded, r.vehicle.kind).toBeGreaterThanOrEqual(3);

@@ -177,6 +177,9 @@ test('a bomb is not lost when the connection holds up the messages about it, and
   const races = [b.race!, [...net.rooms.values()][0]['race']!, a.race!];
   const seen = [0, 0, 0];
   races.forEach((race, i) => {
+    // Nobody sets them off, or one that is gone here and not there would count again.
+    const touches = race.bombs['touches'].bind(race.bombs);
+    race.bombs['touches'] = (r, o) => o.owner !== 1 && touches(r, o);
     const drop = race.bombs.drop.bind(race.bombs);
     race.bombs.drop = (r) => {
       if (r.id === 1) seen[i]++;
