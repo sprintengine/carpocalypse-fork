@@ -31,6 +31,7 @@ export const RACES = {
   frost: ['glitch-avalanche', 'frantic-descent'],
   gulch: ['chugging-syncopated-riffs', 'dusty-recklessness', 'pressurized-frame'],
   dunes: ['dusty-recklessness', 'chugging-syncopated-riffs'],
+  scrapyard: ['pressurized-frame', 'digital-necrosis', 'chugging-syncopated-riffs'],
   ember: ['digital-necrosis', 'pressurized-frame'],
   // The test yard is quiet, so that people hear the tyres and the engine.
   yard: [],
