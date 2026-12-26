@@ -147,8 +147,8 @@ const arena: Arena = {
   crossings: [
     { name: 'north of the geyser', x: 0, z: -40 },
     { name: 'south of the geyser', x: 0, z: 40 },
-    { name: 'the north high road', x: 0, z: LINE, jump: { x: -46, z: LINE + middle(-46), pace: 26 }, out: { x: 0, z: LINE + 28, below: GROUND + 4 }, seems: 0.64 },
-    { name: 'the south high road', x: 0, z: -LINE, jump: { x: -46, z: -LINE + middle(-46), pace: 26 }, out: { x: 0, z: -LINE - 28, below: GROUND + 4 }, seems: 0.64 },
+    { name: 'the north high road', x: 0, z: LINE, jump: { x: -46, z: LINE + middle(-46), pace: 26 }, out: { x: 0, z: LINE + 28, below: GROUND + HIGH.up - 0.5 }, seems: 0.64 },
+    { name: 'the south high road', x: 0, z: -LINE, jump: { x: -46, z: -LINE + middle(-46), pace: 26 }, out: { x: 0, z: -LINE - 28, below: GROUND + HIGH.up - 0.5 }, seems: 0.64 },
   ],
   // Without lava between the two halves, a line through the middle says which way somebody takes.
   gate: (x, z) => (abs(x) > 4 ? -1 : z < 0 ? 0 : 1),

@@ -73,9 +73,10 @@ test('the hole in the high road goes down to the floor and no further, and bots 
     race.time = 0.01;
     // Three of them lie in it, each with its nose another way, and one of those points at the wall.
     const down = race.racers.slice(0, 3);
-    down.forEach((r, i) => put(r, 0, c.z + (i - 1) * 6, Math.sin(i * 2), Math.cos(i * 2), 0));
+    // The first one lies on the bank at the very back.
+    down.forEach((r, i) => put(r, 0, c.z + [10, 3, -5][i] * Math.sign(c.z), Math.sin(i * 2), Math.cos(i * 2), 0));
     const free = new Set<number>();
-    for (let t = 0; t < 8; t += DT) {
+    for (let t = 0; t < 12; t += DT) {
       race.step();
       for (const r of down) if (Math.hypot(r.vehicle.pos.x - c.x, r.vehicle.pos.z - c.z) > 23) free.add(r.id);
     }
@@ -137,12 +138,12 @@ test('the giant geyser throws people far higher than the small ones do', () => {
   }
 });
 
-test('nobody can hide from bots in the hole under the high road', () => {
+test.each([0, 6, 10])('nobody can hide from bots in the hole under the high road, %i metres behind its middle', (back) => {
   const [c] = arena.crossings.filter((q) => q.out);
   const race = new Race(trackOf('gulch'), ['truck'], 1);
   const thief = race.racers[0];
   const flags = race.flags!;
-  put(thief, c.x, c.z, 1, 0, 0);
+  put(thief, c.x + 3, c.z + back * Math.sign(c.z), 1, 0, 0);
   race.time = 0.01;
   const mine = flags.flags.find((f) => f.team !== thief.id % 2)!;
   Object.assign(mine, { by: thief.id, home: false });
@@ -155,12 +156,12 @@ test('nobody can hide from bots in the hole under the high road', () => {
   expect(near).toBeLessThan(5);
 });
 
-test('in infected nobody is safe in the hole under the high road either', () => {
+test.each([0, 6, 10])('in infected nobody is safe there either, %i metres behind its middle', (back) => {
   for (const c of arena.crossings.filter((q) => q.out)) {
     const race = new Race(trackOf('gulch'), ['truck'], 1, undefined, undefined, undefined, 'infected');
     const game = race.infected!;
     game.patients.forEach((p, i) => (p.sick = i > 0 && i < 7));
-    put(race.racers[0], c.x, c.z, 1, 0, 0);
+    put(race.racers[0], c.x + 3, c.z + back * Math.sign(c.z), 1, 0, 0);
     race.time = 0.01;
     for (let t = 0; t < 45 && !game.sick(race.racers[0]); t += DT) race.step();
     expect(game.sick(race.racers[0]), c.name).toBe(true);
