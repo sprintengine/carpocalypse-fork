@@ -1,11 +1,13 @@
+import { pointsOf } from '../../src/sim/infected';
 import { PACE } from '../../src/sim/vehicle';
 import type { Check } from '../check';
-import { mean, seconds, share, spread, sum } from '../stats';
+import { best, mean, seconds, share, spread, sum } from '../stats';
 
 interface Plague { rounds: { seconds: number; healthy: number }[]; caught: number; lava: number }
 
 /** Infected. A round is good when the healthy ones can make it, and mostly do not. */
 export const infected: Check<Plague> = {
+  winner: (match, rand) => best(match.racers, (r) => pointsOf(match.infected!.patients[r.id]), rand),
   wins: 'most points',
   watch(match) {
     const game = match.infected!;

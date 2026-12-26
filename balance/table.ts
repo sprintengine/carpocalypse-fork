@@ -1,3 +1,4 @@
+import { CAST } from '../src/sim/cast';
 import { KINDS } from '../src/sim/vehicle';
 import type { Line } from './check';
 import type { Field, Job } from './jobs';
@@ -5,7 +6,7 @@ import { CHECKS } from './modes';
 import type { Match } from './play';
 import { mean, percent, seconds, share, spread } from './stats';
 
-/** A match that did not even get to its end, because the game threw an error. */
+/** A match without a result, because the game threw an error or the worker that had it stopped. */
 export interface Broken { job: Job; error: string }
 export const isBroken = (m: Match | Broken): m is Broken => 'error' in m;
 
@@ -21,7 +22,7 @@ function winners(matches: readonly Match[]): Line[] {
   if (!won.length) return [{ name: 'wins', value: 'nobody won' }];
   const line = (name: string, fits: (v: Match['grid'][number]) => boolean): Line[] => {
     const grid = mean(won.map((m) => m.grid.filter(fits).length / m.grid.length));
-    if (!grid) return [];
+    if (!grid) return name.startsWith(' ') || name.startsWith('all') ? [] : [{ name, value: matches.some((m) => m.grid.some(fits)) ? 'only there when nobody won' : 'not on the grid' }];
     return [{ name, value: `${share(won.filter((m) => fits(m.grid[m.winner!])).length, won.length).padEnd(16)} of the wins, ${percent(grid)} of the grid` }];
   };
   return [
@@ -58,6 +59,7 @@ export function table(all: readonly (Match | Broken)[]): string {
   ];
   if (ended.length) {
     lines.push({ name: 'length', value: spread(ended.map((m) => m.seconds), clock) }, ...finishes(ended));
+    if (ended[0].grid.length < CAST.length) lines.push({ name: 'grid', value: `${ended[0].grid.length} of the ${CAST.length} bots, other ones in every match. The game itself always brings the same` });
     if (check.wins) lines.push({ name: 'a win is', value: check.wins });
     lines.push(...winners(ended), ...check.lines(ended.map((m) => m.own)));
   }

@@ -1,14 +1,18 @@
 import { beforeAll, expect, test } from 'vitest';
 import { parse } from '../balance/args';
 import type { Check } from '../balance/check';
+import { mixed } from '../balance/cast';
 import { fatten, heavies, stillHeavy } from '../balance/heavy';
 import { jobsOf, seedOf } from '../balance/jobs';
 import { CHECKS } from '../balance/modes';
 import { play } from '../balance/play';
-import { margin, quantile, share, spread } from '../balance/stats';
+import { Wrecks } from '../balance/road';
+import { best, margin, quantile, share, spread } from '../balance/stats';
 import { table } from '../balance/table';
+import { CAST } from '../src/sim/cast';
 import { mapsFor, trackOf } from '../src/sim/maps';
-import { DT, initPhysics, Race } from '../src/sim/race';
+import { rng } from '../src/sim/noise';
+import { DT, initPhysics, Race, type RaceEvent } from '../src/sim/race';
 import { ROADS } from '../src/sim/roads';
 import { HEFT, LIGHT } from '../src/sim/weight';
 import { doom, Trial, TRIAL } from './trial';
@@ -119,4 +123,66 @@ test('a mode with rules of its own ends when they say so, and its numbers come i
     delete ROADS[TRIAL];
     delete checks[TRIAL];
   }
+});
+
+/** Plays some steps of a race in which these are put out in the first one, and counts the wrecks. */
+function wrecks(out: number[], before: (race: Race) => void): { counted: number; events: RaceEvent[] } {
+  ROADS[TRIAL] = (race) => new Trial(race);
+  try {
+    const race = new Race(trackOf('canyon'), [], 1, undefined, undefined, undefined, TRIAL);
+    const count = new Wrecks(race);
+    const events: RaceEvent[] = [];
+    before(race);
+    doom(race, ...out);
+    for (let i = 0; i < 10; i++) {
+      race.step();
+      count.step(race.events);
+      events.push(...race.events.filter((e) => (e.type === 'out' || e.type === 'thrown') && out.includes(e.id)));
+      race.events = [];
+    }
+    race.dispose();
+    return { counted: Object.values(count.places).reduce((a, b) => a + b, 0), events };
+  } finally {
+    delete ROADS[TRIAL];
+  }
+}
+
+test('the wreck that puts somebody out counts, and once', () => {
+  const { counted, events } = wrecks([4], (race) => race.throwRider(race.racers[4]));
+  expect(events.map((e) => e.type)).toEqual(['thrown', 'out']);
+  expect(counted).toBe(1);
+});
+
+test('whoever is out only for being last was not wrecked', () => {
+  const { counted, events } = wrecks([4, 5], () => {});
+  expect(events.map((e) => e.type)).toEqual(['out', 'thrown', 'out', 'thrown']);
+  expect(counted).toBe(0);
+});
+
+test('the seed draws among those who are level', () => {
+  const drawn = (seed: number): number => best([0, 1, 2, 3], (n) => (n === 1 || n === 3 ? 5 : n), rng(seed));
+  const all = Array.from({ length: 40 }, (_, seed) => drawn(seed));
+  expect(new Set(all)).toEqual(new Set([1, 3]));
+  expect(all).toEqual(all.map((_, seed) => drawn(seed)));
+});
+
+test('other bots come to every small match, alike on both teams, and the cast stays as it was', () => {
+  const usual = [...CAST];
+  const kinds = Array.from({ length: 12 }, (_, seed) => {
+    const race = mixed(seed, () => new Race(trackOf('ember'), [], seed, undefined, undefined, undefined, 'flags'));
+    const grid = race.racers.map((r) => r.vehicle.kind);
+    race.dispose();
+    expect(grid.filter((_, id) => id % 2)).toEqual(grid.filter((_, id) => id % 2 === 0));
+    return grid;
+  });
+  expect(new Set(kinds.flat())).toEqual(new Set(CAST.map((c) => c.kind)));
+  expect(CAST).toEqual(usual);
+});
+
+test('the table says which vehicles were not there', () => {
+  const job = { mode: 'flags' as const, map: 'ember' as const, field: 'light' as const, seed: 1 };
+  const own = { won: 0, score: [3, 0], late: false, taken: 3, scored: 3, broke: 1 };
+  const text = table([{ job, ended: true, seconds: 200, grid: [{ kind: 'jeep', heavy: false }, { kind: 'jeep', heavy: false }], winner: 0, finishes: [], left: [], own }]);
+  expect(text).toMatch(/tanker +not on the grid/);
+  expect(text).toMatch(/jeep +100% .* 100% of the grid/);
 });

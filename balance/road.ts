@@ -68,6 +68,7 @@ export type Places = Record<number, number>;
 /** Counts wrecks, riders who are thrown off, and whoever falls into lava. All of those cost a life in a mode that has lives. */
 export class Wrecks {
   readonly places: Places = {};
+  /** Who lies in a wreck, or is out. */
   private readonly down = new Set<number>();
 
   constructor(private readonly race: Race) {}
@@ -75,10 +76,12 @@ export class Wrecks {
   step(events: readonly RaceEvent[]): void {
     for (const e of events) {
       if (e.type === 'reset') this.down.delete(e.id);
+      // Whoever is put out is thrown off as well, right after this. That is only for show, and no wreck.
+      if (e.type === 'out') this.down.add(e.id);
       if (e.type !== 'thrown' && e.type !== 'lava') continue;
       const r = this.race.racers[e.id];
-      // A rider who is thrown off into the lava is wrecked once.
-      if (this.down.has(e.id) || !racing(r)) continue;
+      // A rider who is thrown off into the lava is wrecked once. A wreck may also be what put them out in this very step.
+      if (this.down.has(e.id) || !(racing(r) || r.outAt === this.race.time)) continue;
       this.down.add(e.id);
       const place = Math.floor(r.s / PLACE);
       this.places[place] = (this.places[place] ?? 0) + 1;

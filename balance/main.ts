@@ -16,8 +16,8 @@ const quiet: Reporter = {
 
 const said = (dir: string): number => readdirSync(dir).filter((f) => f.endsWith('.json')).length;
 
-/** Plays all matches and hands them back in their order, whoever played them. One that is missing is null. */
-async function run(order: Order, dir: string): Promise<(Match | Broken | null)[]> {
+/** Plays all matches and hands them back in their order, whoever played them. One that is missing counts as broken. */
+async function run(order: Order, dir: string): Promise<(Match | Broken)[]> {
   const jobs = jobsOf(order);
   writeFileSync(join(dir, 'jobs'), JSON.stringify(jobs));
   const workers = Math.min(order.workers, jobs.length);
@@ -30,9 +30,10 @@ async function run(order: Order, dir: string): Promise<(Match | Broken | null)[]
   } finally {
     clearInterval(news);
   }
-  return jobs.map((_, i) => {
+  return jobs.map((job, i) => {
     const file = join(dir, `${i}.json`);
-    return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Match | Broken) : null;
+    if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as Match | Broken;
+    return { job, error: existsSync(join(dir, `${i}.taken`)) ? 'the worker that played it stopped' : 'nobody played it, because every worker had stopped' };
   });
 }
 
@@ -49,16 +50,12 @@ export async function main(args: string[]): Promise<number> {
   const dir = mkdtempSync(join(tmpdir(), 'balance-'));
   try {
     const all = await run(order, dir);
-    const there = all.filter((m) => m !== null);
     for (const map of order.maps) {
       for (const field of FIELDS) {
-        const some = there.filter(({ job }) => job.map === map && job.field === field);
-        if (some.length) console.log(`\n${table(some)}`);
+        console.log(`\n${table(all.filter(({ job }) => job.map === map && job.field === field))}`);
       }
     }
-    const lost = all.length - there.length;
-    if (lost) console.error(`\n${lost} matches are missing, because a worker stopped.`);
-    return lost || there.some(isBroken) ? 1 : 0;
+    return all.some(isBroken) ? 1 : 0;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

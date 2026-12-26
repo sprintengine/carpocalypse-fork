@@ -1,7 +1,9 @@
 import { trackOf } from '../src/sim/maps';
+import { rng } from '../src/sim/noise';
 import { racing } from '../src/sim/out';
 import { DT, Race } from '../src/sim/race';
 import { PACE, type VehicleKind } from '../src/sim/vehicle';
+import { mixed } from './cast';
 import { fatten, heavies, stillHeavy } from './heavy';
 import type { Job } from './jobs';
 import { CHECKS } from './modes';
@@ -30,7 +32,7 @@ export interface Match {
 export function play(job: Job, cap = CAP): Match {
   const check = CHECKS[job.mode];
   if (!check) throw new Error(`Nobody has written down what to count in ${job.mode}`);
-  const race = new Race(trackOf(job.map), [], job.seed, undefined, undefined, undefined, job.mode);
+  const race = mixed(job.seed, () => new Race(trackOf(job.map), [], job.seed, undefined, undefined, undefined, job.mode));
   const heavy = job.field === 'heavy' ? heavies(race.racers, job.seed) : [];
   fatten(race, heavy);
   const watch = check.watch(race);
@@ -42,7 +44,7 @@ export function play(job: Job, cap = CAP): Match {
     watch.step?.(race.events);
   }
   const ended = over();
-  const winner = ended ? (check.winner ? check.winner(race) : race.standings[0]) : null;
+  const winner = ended ? (check.winner ? check.winner(race, rng(job.seed ^ 0x7d1e5)) : race.standings[0]) : null;
   const line = !race.contest && !race.rules?.endless;
   const match: Match = {
     job,

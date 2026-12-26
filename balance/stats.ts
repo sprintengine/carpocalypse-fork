@@ -24,6 +24,23 @@ export function quantile(values: readonly number[], part: number): number {
 export const mean = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0) / values.length;
 export const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0);
 
+/** The same things in an order by chance. */
+export function shuffled<T>(list: readonly T[], rand: () => number): T[] {
+  const all = [...list];
+  for (let i = all.length - 1; i > 0; i--) {
+    const k = Math.floor(rand() * (i + 1));
+    [all[i], all[k]] = [all[k], all[i]];
+  }
+  return all;
+}
+
+/** One of those with the most points. The game puts the lowest number first when some are level, which would favour its vehicle. */
+export function best<T>(list: readonly T[], points: (v: T) => number, rand: () => number): T {
+  const most = Math.max(...list.map(points));
+  const level = list.filter((v) => points(v) === most);
+  return level[Math.floor(rand() * level.length)];
+}
+
 const round = (share: number): string => (share * 100).toFixed();
 export const percent = (share: number): string => `${round(share)}%`;
 export const seconds = (s: number): string => `${s.toFixed()} s`;

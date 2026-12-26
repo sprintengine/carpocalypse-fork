@@ -1,13 +1,18 @@
-import { RULES, type Result } from '../../src/sim/flags';
+import { RULES, teamOf, type Result } from '../../src/sim/flags';
 import type { Check } from '../check';
-import { mean, share, sum } from '../stats';
+import { best, mean, share, sum } from '../stats';
 
 interface Fight { won: Result | null; score: [number, number]; late: boolean; taken: number; scored: number; broke: number }
 
 /** Capture the flag. Both sides are the same, so neither may win more often than the other. */
 export const flags: Check<Fight> = {
   // Everybody in a team wins together, and the teams have the same vehicles. So the best one of the winners counts.
-  winner: (match) => (match.flags!.won === 'draw' ? null : match.standings[0]),
+  winner(match, rand) {
+    const { won, lives } = match.flags!;
+    // What counts is what `Flags` puts the winners in order by.
+    const worth = (l: (typeof lives)[number]): number => l.scored * 5 + l.sent * 2 + l.broke;
+    return won === 'draw' ? null : best(match.racers.filter((r) => teamOf(r.id) === won), (r) => worth(lives[r.id]), rand);
+  },
   wins: 'best of the winning team',
   watch(match) {
     const game = match.flags!;
