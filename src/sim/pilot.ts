@@ -81,7 +81,12 @@ export abstract class Pilot<M extends Mind = Mind> {
   /** The jump whose hole somebody lies in, if there is a way out of it. */
   private hole(r: Racer): Arena['crossings'][number] | undefined {
     const { x, y, z } = r.vehicle.pos;
-    return this.contest.arena.crossings.find((q) => q.out && y < q.out.below && Math.hypot(q.x - x, q.z - z) < 23);
+    return this.contest.arena.crossings.find((q) => {
+      if (!q.out || y > q.out.below || Math.hypot(q.x - x, q.z - z) > 23) return false;
+      // The open floor in front of the hole is no part of it.
+      const [dx, dz] = [q.out.x - q.x, q.out.z - q.z];
+      return ((x - q.x) * dx + (z - q.z) * dz) / Math.hypot(dx, dz) < 15;
+    });
   }
   /**
    * The ways of `nav` follow the road over a jump and know nothing of the hole below it. So whoever fell short drives out of
@@ -351,7 +356,8 @@ export abstract class Pilot<M extends Mind = Mind> {
     // Not when there is lava behind them.
     const { fwd } = r.vehicle;
     if (mind.back > 0 && !this.hole(r) && [4, 7, 10].some((d) => ['lava', 'gap'].includes(this.contest.nav.kindAt(pos.x - fwd.x * d, pos.z - fwd.z * d)))) mind.back = 0;
-    if (Math.hypot(pos.x - mind.was.x, pos.z - mind.was.z) > 5) mind.was = { x: pos.x, z: pos.z, at: time };
+    // In a hole they may go back and forth between its walls for ever, so there it does not count that they move.
+    if (Math.hypot(pos.x - mind.was.x, pos.z - mind.was.z) > 5 && !this.hole(r)) mind.was = { x: pos.x, z: pos.z, at: time };
     else if (time - mind.was.at > 6) {
       this.contest.upright(r, mind);
       this.moved(r);

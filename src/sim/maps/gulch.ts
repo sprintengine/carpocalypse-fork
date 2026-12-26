@@ -39,7 +39,7 @@ const onAnvil = (x: number, z: number): [along: number, across: number] => {
 /** Ramps of packed earth. The first one leads over the back wall of the fort, and the next two throw people past the giant geyser. */
 const KICKS: Kick[] = [
   [-254, BZ, 0, 13, 6.5, 4.4], [-54, -15, 0, 16, 6.5, 4.6], [15, 56, PI / 2, 16, 6.5, 4.6],
-  [-158, 44, 0.25, 16, 6, 3.6], [-134, -42, -0.2, 16, 6, 3.6], [-112, 94, 0.05, 17, 6, 3.8], [-74, -70, -0.6, 16, 5.5, 3.4], [-226, -40, 1.25, 15, 6, 3.4],
+  [-158, 44, 0.25, 16, 6, 3.6], [-134, -42, -0.2, 16, 6, 3.6], [-112, 94, 0.05, 17, 6, 3.8], [-92, -84, 0.15, 16, 5.5, 3.4], [-226, -40, 0.2, 15, 6, 3.4],
 ];
 const HILLS: Hill[] = [[-122, 10, 16, 3.6], [-44, 90, 15, 3.4], [-36, -84, 14, 3], [-206, 66, 17, 4.2], [-160, -76, 15, 3.4], [-88, -30, 12, 2.4]];
 /** Fields of waves, as x, z, radius, height, distance between two of them, and their direction. */
@@ -101,7 +101,8 @@ function land(x: number, z: number): number {
   y += 1.3 * (1 - smoothstep(GIANT.radius + 1, 24, hypot(x, z)));
   y = max(y, kicks ? GROUND + kicks : 0, high || rock ? GROUND + max(high, rock) : 0);
   // The bank in front of the walls is there to ride on, but not beside the high road, which reaches the wall.
-  const bank = smoothstep(-20, 0, rim(x, z)) ** 2 * 7;
+  // Nor is it in the hole of that road, where people would sit on it out of reach.
+  const bank = smoothstep(-20, 0, rim(x, z)) ** 2 * 7 * (1 - smoothstep(28, 16, abs(x)) * smoothstep(HIGH.half + 8, HIGH.half, offLedge(x, z)));
   y = max(y, y + bank * (1 - smoothstep(0, 5, high)));
   return max(y, lerp(min(y, GROUND + 7), GROUND + 33 + 9 * (fbm(x * 0.035, z * 0.035) + fbm(-x * 0.035, -z * 0.035)), smoothstep(0, 9, rim(x, z))));
 }

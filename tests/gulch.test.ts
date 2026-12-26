@@ -76,7 +76,8 @@ test('the hole in the high road goes down to the floor and no further, and bots 
     // The first one lies on the bank at the very back.
     down.forEach((r, i) => put(r, 0, c.z + [10, 3, -5][i] * Math.sign(c.z), Math.sin(i * 2), Math.cos(i * 2), 0));
     const free = new Set<number>();
-    for (let t = 0; t < 12; t += DT) {
+    // Whoever cannot turn round between its walls gets help after a while.
+    for (let t = 0; t < 16; t += DT) {
       race.step();
       for (const r of down) if (Math.hypot(r.vehicle.pos.x - c.x, r.vehicle.pos.z - c.z) > 23) free.add(r.id);
     }
@@ -91,6 +92,33 @@ test('every ramp throws every vehicle through the air, and nobody falls off', ()
     expect(far, `${kind} at ${k.x}, ${k.z}`).toBeGreaterThan(20);
   }
   for (const [kind, far] of Object.entries(flights(ANVIL.x, ANVIL.z, ANVIL.way, 55, 18))) expect(far, `${kind} off the rock`).toBeGreaterThan(20);
+});
+
+test('nobody lands against the side of something after a ramp', () => {
+  for (const k of arena.ramps.filter((_, i) => i % 2 === 0).slice(1)) {
+    // Now and then somebody comes down on their nose. Only a ramp that stops people again and again is a bad one.
+    const stopped: string[] = [];
+    for (const speed of [16, 20, 24]) for (const i of [0, 2, 3]) {
+      const race = still();
+      const r = race.racers[i];
+      const [ux, uz] = [Math.cos(k.yaw), -Math.sin(k.yaw)];
+      put(r, k.x - ux * 14, k.z - uz * 14, ux, uz, speed);
+      let [air, landed, least, after] = [0, 0, Infinity, 0];
+      for (let t = 0; t < 6 && after < 1; t += DT) {
+        r.controls.throttle = 1;
+        race.step();
+        const { x, z } = r.vehicle.body.linvel();
+        const pace = Math.hypot(x, z);
+        if (landed) [least, after] = [Math.min(least, pace), after + DT];
+        else if (!r.vehicle.grounded) air += DT;
+        else [landed, air] = [air > 0.7 ? pace : 0, 0];
+      }
+      race.dispose();
+      expect(landed, `${KINDS[i]} at ${speed} from ${k.x}, ${k.z}`).toBeGreaterThan(10);
+      if (least < landed * 0.6) stopped.push(`${KINDS[i]} at ${speed} from ${k.x}, ${k.z}`);
+    }
+    expect(stopped.length, stopped.join(' and ')).toBeLessThan(2);
+  }
 });
 
 test('every vehicle gets over the hole in the high road, in both directions', () => {
