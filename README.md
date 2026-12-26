@@ -174,15 +174,18 @@ it back, and Copy gives you the numbers as text, to send to whoever works on the
 
 | | Keyboard | Gamepad | Phone |
 | --- | --- | --- | --- |
-| Go and brake | Up and Down, or W and S | Triggers | Pedals on the left |
+| Go and brake | Up and Down, or W and S | Triggers | The gas is always down. The brake is on the right |
 | Steer | Left and Right, or A and D | Left stick or D-pad | Press anywhere else and swipe left or right |
 | Handbrake | Space | A | The red lever above the brake |
-| Your own boost, while held | Shift | RB | The blue pedal above the gas |
-| Drop a bomb | E | LB | The bomb above the wheel |
+| Your own boost, while held | Shift | RB | The blue pedal on the right |
+| Drop a bomb | E | LB | The bomb above the pedals |
 | Special move | Q | X | The ring with a picture, beside the bomb |
-| Look behind, while held | C | B | The round button above the wheel |
+| Look behind, while held | C | B | The round button above the pedals |
 | Back to the road | R | Y | ↺ |
 | Settings | Escape | Menu, or Y outside a race | The button beside ♪ |
+
+On a phone, the left thumb steers and the right one does the rest. Automatic gas in the settings can be turned off. Then there is a pedal for
+the gas, all the pedals are on the left, and the wheel is on the right.
 
 The settings hold your name, the volume of the music and of everything else, the graphics, and the keys and buttons for
 everything in this table except the settings themselves. A race alone waits while they are open. A race with friends goes on.

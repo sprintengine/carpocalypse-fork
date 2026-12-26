@@ -38,6 +38,7 @@ export class Settings {
     this.graphics(auto, rate, film);
     for (const slider of this.panel.querySelectorAll<HTMLInputElement>('[data-part]')) this.fader(slider, slider.dataset.part as Part);
     this.controls();
+    this.gas();
     this.gear.addEventListener('click', () => this.show(true));
     this.panel.querySelector('#close')!.addEventListener('click', () => this.show(false));
     // Somebody who drags a slider may let go of it outside, which must not close anything.
@@ -124,6 +125,18 @@ export class Settings {
       // Nothing else may be making a sound at the moment.
       if (part === 'sounds') this.sound.crash(12, 1);
     });
+  }
+
+  /** Only a phone has this one. */
+  private gas(): void {
+    const b = this.panel.querySelector<HTMLElement>('#gas')!;
+    b.hidden = !this.input.touch;
+    const write = (): void => void (b.ariaPressed = String(this.input.auto));
+    b.addEventListener('click', () => {
+      this.input.auto = !this.input.auto;
+      write();
+    });
+    write();
   }
 
   private controls(): void {
