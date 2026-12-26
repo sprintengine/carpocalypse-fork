@@ -1,6 +1,6 @@
 # Carpocalypse
 
-A bright, chaotic off-road race that runs in the browser. Twenty racers in armoured jeeps, motorbikes, muscle cars and trucks fight it
+A bright, chaotic off-road race that runs in the browser. Twenty racers in armoured jeeps, motorbikes, muscle cars, trucks and oil tankers fight it
 out over a canyon circuit with big jumps, a river, mud, a forest and a cliff road. The road splits in three places. One of the
 ways leads up onto a tall stone in the middle, and leaps off its far edge.
 
@@ -41,17 +41,21 @@ because a landing at the wrong angle costs speed.
 
 Blue strips on the road give a short burst of speed. Two of them lead to a jump. You also earn a boost of your own by
 driving boldly: with long jumps, long slides, close passes and by ramming people. A truck's boost lasts longer, and a
-bike's is short but much faster. You choose when to use it, and a
+bike's is short but much faster. The tanker carries the most of all. You choose when to use it, and a
 ram with the boost on hits twice as hard. Bots do that too, and they go for people first. The first
 three end up on a podium, beside awards for things like the longest jump.
 
 A bomb costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
 it, which costs them a wheel or throws them off their bike. Bots drop them too, mostly in front of people.
 
+The Juggernaut is the longest vehicle, and slow without its boost. Its back wheels steer as well while it goes slowly, so it gets
+round a tight bend as easily as a jeep. At speed it needs as much room as a truck.
+
 Every vehicle has a special move of its own, in every game. A ring on the screen fills until it is ready again. The Warhound fires a
 missile that turns after whoever is ahead, and a bracket shows who that is. The Goliath swings up its bumper and throws whoever is right
 in front of it into the air. The jets of the Banshee lift it over other vehicles. The Reaper dashes off and leaves a trail of fire, and
-burning tyres are slow. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
+burning tyres are slow. The Juggernaut opens the valve of its tank, and whoever follows it into the oil slides as on ice until it has
+worn off, or until a river washes it off. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
 
 A small disc hangs over every other vehicle, in the colour that it has in the list. The people from your room have a larger one
 with their picture and their name, which you can also see through hills.
@@ -65,7 +69,7 @@ The same cast of bots comes to every race, each with a name, a vehicle, a look a
 more rams, chains, blades and horns are bolted on. The furious ones drive in red and black with burning eyes, the calm ones in
 blue and green, and the rest in yellow, gold and grey. The parts themselves change nothing about how a vehicle drives. You buy the same parts for yourself with the points that every finished race earns: more for a better place, and a little for
 each stunt. The skulls beside the name of a race map say how hard it is. Two skulls pay 1.5 times the points, and three pay
-twice as much. Parts in the garage fit all four vehicles, and friends see them in a race. Points and parts stay in the browser
+twice as much. Parts in the garage fit all five vehicles, and friends see them in a race. Points and parts stay in the browser
 that earned them.
 
 The front of every vehicle is armoured. Whoever rams with the nose feels less than half of the crash, and whoever is hit on the
@@ -184,7 +188,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   `src/render/calamity.ts` draws it.
 - `src/sim/flags.ts` holds the rules of capture the flag: flags, health, scores and the end of a match. A map that has an `arena`
   is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
-- `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper.
+- `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire, the oil and the bumper.
 - `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
 - `src/infectedhud.ts` does the same for infected. What the two have in common, such as the small map and the arrows, is in `src/arenahud.ts`.
   Whoever is infected turns green in the shader of the paint, in `src/render/body.ts`.

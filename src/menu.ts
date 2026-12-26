@@ -20,6 +20,7 @@ const ABOUT: Record<VehicleKind, { name: string; line: string; far: number; top:
   bike: { name: 'Banshee', line: 'A motorbike with teeth. The fastest of all, until something hits you.', far: 5.2, top: 1.7 },
   buggy: { name: 'Reaper', line: 'A stripped muscle car. Quick, light and happy in the air.', far: 7.2, top: 1.6 },
   truck: { name: 'Goliath', line: 'A truck behind a plough. Slow to start. Everybody else moves over.', far: 9.6, top: 2.5 },
+  tanker: { name: 'Juggernaut', line: 'A war rig full of oil. Hard to stop, and nobody wants to be behind it.', far: 12.6, top: 2.9 },
 };
 /** The special move of each vehicle, in a few words. */
 const DOES: Record<VehicleKind, [name: string, what: string]> = {
@@ -27,6 +28,7 @@ const DOES: Record<VehicleKind, [name: string, what: string]> = {
   bike: ['Jets', 'hop over whatever is in the way'],
   buggy: ['Fire trail', 'dash off and burn whoever follows'],
   truck: ['Bumper', 'throws cars into the air'],
+  tanker: ['Oil slick', 'everybody behind you slides'],
 };
 const CALLED: Record<PartName, string> = {
   bar: 'Ram bar', wedge: 'Wedge', plough: 'Plough', plates: 'Scrap plates', chains: 'Chains', saws: 'Saw blades',

@@ -7,7 +7,7 @@ import type { Race, Racer } from '../sim/race';
 import { PACE, SPECS } from '../sim/vehicle';
 import { free } from './kit';
 import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
-import { TRUCK_WHEEL } from './vehicles/parts';
+import { wheelOf } from './vehicles/parts';
 import { flat, underneath } from './under';
 import { BombModels } from './bombs';
 import { RageBubbles } from './rage';
@@ -176,7 +176,7 @@ export class Actors {
         const slide = v.speed > 3 ? v.askew : 0;
         if (sim[0].front) w.mount.rotation.y = bike ? THREE.MathUtils.clamp(v.steerAngle * (slide ? 0.3 : 0.8) - slide, -0.8, 0.8) : v.shown;
         // Here all four wheels seem to steer.
-        else if (!bike) w.mount.rotation.y = v.feel?.name === 'look' ? -v.steerAngle * 0.7 : 0;
+        else if (!bike) w.mount.rotation.y = v.feel?.name === 'look' ? -v.steerAngle * 0.7 : v.hindAngle;
       });
       if (a.lost !== v.lost) this.unscrew(a, v);
       if (a.seated) a.seated.visible = !r.ragdoll;
@@ -239,7 +239,7 @@ export class Actors {
       const bit = 1 << (v.kind === 'bike' ? k * 2 : k);
       const away = new THREE.Vector3(v.kind === 'bike' ? 0 : Math.sign(w.mount.position.x), 0, 0).applyQuaternion(a.model.root.quaternion).setY(0);
       for (const wheel of w.twin ? [w.spin, w.twin] : [w.spin]) {
-        if (fresh & bit) this.loose.add(wheel, v.kind === 'truck' ? TRUCK_WHEEL : v.spec.wheelR, v.expected, away);
+        if (fresh & bit) this.loose.add(wheel, wheelOf(v.kind), v.expected, away);
         wheel.visible = !(v.lost & bit);
       }
     });

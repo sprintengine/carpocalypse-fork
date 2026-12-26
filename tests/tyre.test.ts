@@ -9,7 +9,7 @@ import { v3 } from '../src/sim/vec';
 import { G_WORLD, GRAVITY, Vehicle, type Controls, type VehicleKind } from '../src/sim/vehicle';
 
 beforeAll(initPhysics);
-const CARS = ['jeep', 'buggy', 'truck'] as const;
+const CARS = ['jeep', 'buggy', 'truck', 'tanker'] as const;
 const GAS = { throttle: 1 };
 type Seen = { slide: number; most: number; speed: number; nose: number; up: number };
 
@@ -113,6 +113,26 @@ describe('the tyres of Rally Pro', () => {
       expect(go(seconds, GAS).speed, `grip ${grip}`).toBeGreaterThan(19);
       expect(Math.abs(v.askew * 57.3)).toBeLessThan(2);
     }
+  });
+
+  it('a tanker turns as tightly as a jeep when it goes slowly, and needs as much room as a truck when it goes fast', () => {
+    /** How wide the bend is with the wheel all the way over, in metres from its middle. */
+    const bend = (kind: VehicleKind, fast: number): number => {
+      const { v, go } = field(kind, fast);
+      const way = (): number => Math.atan2(v.body.linvel().x, v.body.linvel().z);
+      let [far, turned] = [0, 0];
+      for (let i = 0; i < 180; i++) {
+        const from = way();
+        const { speed } = go(DT, { steer: 1, throttle: v.speed < fast ? 0.6 : 0 });
+        if (i < 60) continue;
+        far += speed * DT;
+        turned += Math.atan2(Math.sin(way() - from), Math.cos(way() - from));
+      }
+      return far / Math.abs(turned);
+    };
+    expect(bend('tanker', 6)).toBeLessThan(bend('jeep', 6) + 0.5);
+    expect(bend('tanker', 6)).toBeLessThan(bend('truck', 6));
+    expect(bend('tanker', 26)).toBeGreaterThan(bend('truck', 26) * 0.9);
   });
 
   it('a wheel in the air does not spin up the one beside it', () => {

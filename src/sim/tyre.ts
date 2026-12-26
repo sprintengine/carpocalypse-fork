@@ -54,6 +54,7 @@ export const DRIVEN: Record<Exclude<VehicleKind, 'bike'>, { front: number; rear:
   jeep: { front: 0.36, rear: 0.92 },
   buggy: { front: 0.15, rear: 1 },
   truck: { front: 0.42, rear: 0.93 },
+  tanker: { front: 0.42, rear: 0.93 },
 };
 
 /** A tyre holds best when it slips by `peak`, compared with how fast it goes. Far beyond that it keeps `keep` of its hold. */

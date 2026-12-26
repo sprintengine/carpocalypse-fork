@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BIKE_POSE, PARTS, PART_SIZE, SEAT_POSE, SEATS, type Part } from '../../sim/ragdoll';
-import { SPECS, type VehicleKind } from '../../sim/vehicle';
+import { isBig, SPECS, type VehicleKind } from '../../sim/vehicle';
 import { Kit, mat, sides, type Finish, type XYZ } from '../kit';
 import { markOf, type Livery } from './livery';
 
@@ -14,14 +14,18 @@ export const RUBBER = '#1c1b1c';
 
 export const RIM = '#6e6660';
 
-/** The truck has six smaller wheels where the physics has four. */
-export const TRUCK_WHEEL = 0.68;
+/** The truck and the tanker have six smaller wheels where the physics has four. */
+const BIG_WHEEL = 0.68;
+/** How large the wheels of each vehicle look. */
+export const wheelOf = (kind: VehicleKind): number => (isBig(kind) ? BIG_WHEEL : SPECS[kind].wheelR);
+/** Where the two back axles of those two are. The physics has one, halfway between them. */
+export const TANDEM: Partial<Record<VehicleKind, [number, number]>> = { truck: [-0.86, -2.22], tanker: [-1.24, -2.7] };
 
 /** A fat tyre with deep, chunky tread that wraps over its shoulders, on a rim with bolts. */
 export function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4()): Kit {
-  const R = kind === 'truck' ? TRUCK_WHEEL : SPECS[kind].wheelR;
+  const R = wheelOf(kind);
   const moto = kind === 'bike';
-  const W = { jeep: 0.44, bike: 0.24, buggy: 0.48, truck: 0.66 }[kind];
+  const W = { jeep: 0.44, bike: 0.24, buggy: 0.48, truck: 0.66, tanker: 0.66 }[kind];
   const h = W / 2;
   const put = (g: THREE.BufferGeometry, c: string, f: Finish, m: THREE.Matrix4): void => void k.add(g, c, f, at.clone().multiply(m));
   const across: [number, number, number] = [0, 0, Math.PI / 2];
