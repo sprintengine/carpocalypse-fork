@@ -289,7 +289,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     }
     const vel = v.body.linvel();
     const slip = speed > 6 ? Math.atan2(vel.x * -v.fwd.z + vel.z * v.fwd.x, speed) : 0;
-    // A bike slides round every bend, so what counts is where it goes and not where its nose points.
+    // A bot's bike slides round every bend, so what counts is where it goes and not where its nose points.
     const bike = v.kind === 'bike';
     const angle = Math.atan2(tx * -v.fwd.z + tz * v.fwd.x, tx * v.fwd.x + tz * v.fwd.z) - (bike ? slip : 0);
     // With the wheel all the way round, a slow vehicle spins on the spot.

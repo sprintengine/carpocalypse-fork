@@ -37,7 +37,7 @@ export const RIDE = RIDES.dirt;
  */
 export const RIDER = {
   /** The tyres, compared with those of a car: how well they hold, and at which slip they hold best. Below the speed `slow`, in m/s, a slip counts for less. */
-  hold: 1.08,
+  hold: 1.2,
   peak: 0.7,
   slow: 8,
   /** How well the back tyre holds compared with the front one: when it rolls, and when it digs itself loose ground in a slide on the gas. */
@@ -64,9 +64,9 @@ export const RIDER = {
   /** How far the back wheel spins on the gas to bring the back out, for each radian of the slide, and for each radian that is still missing. */
   spin: 0.8,
   more: 2,
-  /** For a slide the rider shifts down and lets the clutch go, which gives `kick` times the pull. Once the back is out, the engine pulls as at `gear` times the speed. */
-  kick: 1.1,
-  gear: 0.6,
+  /** For a slide the rider shifts down and lets the clutch go, which leaves `kick` times the pull. Once the back is out, the engine pulls as at `gear` times the speed. */
+  kick: 0.85,
+  gear: 0.8,
   /** In a bend without a slide they leave the engine only this much of its pull, so that the bike does not run wide. */
   bend: 0.25,
   /** The least that the back wheel may slip on the gas when the bend needs all its hold, compared with the slip at which it holds best. */

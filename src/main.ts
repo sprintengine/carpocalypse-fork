@@ -725,6 +725,8 @@ function swap(kind: VehicleKind): void {
 /** Hangs the discs over the other vehicles, once at the start and again when somebody takes over a bot. */
 function mark(): void {
   if (!race || !actors) return;
+  // Whoever has jumped in drives as a person now, and not as the bot whose vehicle they took.
+  for (const id of late) race.racers[id].bot = false;
   const old = discs;
   if (old) {
     scene.remove(old.group);

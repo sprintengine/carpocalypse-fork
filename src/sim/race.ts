@@ -21,6 +21,7 @@ import { HEALTHY, Infected, OUTBREAK } from './infected';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
 import { Raiders } from './raiders';
 import { Ragdoll } from './ragdoll';
+import { RIDE } from './ride';
 import { BURST, Style, type Award, type Way } from './style';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
@@ -650,7 +651,12 @@ export class Race {
       if (r.remote) this.catchUp(r);
       else if (r.bot || r.finishedAt !== null) (this.pilot ?? this.bots).drive(r);
       // Bots cannot catch a slide yet. In the test yard the player picks how it drives.
-      if (!this.practice) r.vehicle.pro = !r.bot && r.finishedAt === null && r.vehicle.kind !== 'bike';
+      if (!this.practice) {
+        const own = !r.bot && r.finishedAt === null;
+        const bike = r.vehicle.kind === 'bike';
+        r.vehicle.pro = own && !bike;
+        r.vehicle.ride = own && bike ? RIDE : null;
+      }
       this.hold(r, go);
       this.park(r);
       this.light(r);
