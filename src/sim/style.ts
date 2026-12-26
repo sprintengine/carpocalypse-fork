@@ -151,10 +151,12 @@ export class Style {
     }
     const { flight } = d;
     d.flight = null;
-    if (!flight || !well || time - flight.since < LEAST.air) return;
+    // A heavy car comes down sooner, so its time counts for more, and the same jump pays the same.
+    const long = flight ? (time - flight.since) * r.vehicle.weight.fall : 0;
+    if (!flight || !well || long < LEAST.air) return;
     const f = this.feats[r.id];
     f.air = Math.max(f.air, Math.hypot(at.x - flight.at.x, at.z - flight.at.z));
-    this.pay(r, 'air', Math.min(PAY.airMost, (time - flight.since) * PAY.air));
+    this.pay(r, 'air', Math.min(PAY.airMost, long * PAY.air));
   }
 
   private slide(r: Racer, d: Doing, well: boolean, dt: number): void {

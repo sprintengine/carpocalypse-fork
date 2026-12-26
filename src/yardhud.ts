@@ -14,7 +14,7 @@ import { FIELDS, REACH, SURFACES, WIDE } from './sim/maps/yard';
 import type { Mood, Practice } from './sim/practice';
 import type { Race } from './sim/race';
 import { v3, type V3 } from './sim/vec';
-import { PARTS, RACED, weigh, type Part } from './sim/weight';
+import { PARTS, weigh, type Part } from './sim/weight';
 import { KINDS, PACE, type VehicleKind } from './sim/vehicle';
 
 const VEHICLES: Record<VehicleKind, string> = { jeep: 'Jeep', bike: 'Bike', buggy: 'Buggy', truck: 'Truck', tanker: 'Tanker' };
@@ -23,8 +23,8 @@ const STEERING: Record<'now' | 'pro' | FeelName, string> = { now: 'Before', drif
 const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN'];
 const WEIGHTS: Record<Part, string> = { fall: 'Fall', springs: 'Springs', turning: 'Turning', tyres: 'Tyres', pulling: 'Engine' };
 const HEAVIER = ['KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP'];
-/** What makes the car heavier, which starts as it is in a race. It outlasts a change of vehicle, too. */
-const heavy = new Set<Part>(RACED);
+/** What makes the car heavier, which is all of it in a race. It outlasts a change of vehicle, too. */
+const heavy = new Set<Part>(PARTS);
 /** Whether the boost flies. It outlasts a change of vehicle. */
 let rocket = true;
 /** How a car steers. Like the lines, it outlasts a change of vehicle. The panel of the bike keeps its own choice. */

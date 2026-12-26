@@ -1,8 +1,7 @@
 /**
  * What makes the cars of people feel heavy. Every push on a car grows with its mass, so more mass alone would change nothing
- * about how it drives. Weight shows in how it falls, settles, turns and rolls on. Races have all of it but `fall`, with
- * which cars miss the far side of jumps. In the test yard each part can be on by itself. It counts for Rally Pro only, so the
- * bots and the bikes have none of it.
+ * about how it drives. Weight shows in how it falls, settles, turns and rolls on. Races have all of it. In the test yard
+ * each part can be on by itself. It counts for Rally Pro only, so the bots and the bikes have none of it.
  *
  * - `fall`: it comes down sooner, and floats less over crests and jumps. The tyres hold as well as before.
  * - `springs`: the body leans and dives with its weight, and settles at once instead of bobbing.
@@ -47,5 +46,4 @@ export function weigh(on: Iterable<Part> = []): Weight {
 
 /** Cars without any of it, and the cars that people race. */
 export const LIGHT = weigh();
-export const RACED: readonly Part[] = PARTS.filter((p) => p !== 'fall');
-export const HEFT = weigh(RACED);
+export const HEFT = weigh(PARTS);
