@@ -88,7 +88,7 @@ export class Pick {
   /** Says how many people play each game in the open matches. */
   count(list: Open[]): void {
     for (const b of document.querySelectorAll<HTMLElement>('#modes button')) {
-      const n = list.reduce((sum, o) => sum + (o.mode === b.dataset.mode ? o.people : 0), 0);
+      const n = list.reduce((sum, o) => sum + (o.mode === b.dataset.mode && !o.voting ? o.people : 0), 0);
       const [, says] = b.children;
       if (says) says.textContent = n ? `${n} playing` : '';
     }
@@ -102,6 +102,8 @@ export class Pick {
     const maps = mapsFor(this.mode);
     for (const b of document.querySelectorAll<HTMLElement>('#maps button')) {
       b.hidden = !maps.includes(b.dataset.map as MapId);
+      // Nobody sees them then, so the stick of a gamepad may not stop there either.
+      (b as HTMLButtonElement).disabled = this.any;
       on(b, b.dataset.map === this.marked);
     }
     for (const b of document.querySelectorAll<HTMLElement>('#modes button')) on(b, b.dataset.mode === (this.any ? 'any' : this.mode));

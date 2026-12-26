@@ -114,13 +114,13 @@ export class Hall {
   }
 
   /**
-   * The open match that suits a party best. It has to play what they picked, unless they take anything. One that has not
+   * The open match that suits a party best. It has to play what they picked, unless they take anything, so one that still votes will not do. One that has not
    * started goes first, then the one with the most people, and then the one on the map that they picked.
    * A race that is nearly over does not count, because a new match starts sooner than the next race there.
    */
   private best(from: Room, people: number, any: boolean): Room | undefined {
     const worth = (o: Open): number => (o.racing ? 0 : 50) + o.people + (o.map === from.map ? 0.5 : 0);
-    const all = this.matches().filter((o) => (any || o.mode === from.mode) && o.people + people <= PEOPLE && (o.late || !o.racing)).sort((a, b) => worth(b) - worth(a));
+    const all = this.matches().filter((o) => (any || (o.mode === from.mode && !o.voting)) && o.people + people <= PEOPLE && (o.late || !o.racing)).sort((a, b) => worth(b) - worth(a));
     return all[0] && this.rooms.get(all[0].match);
   }
 

@@ -106,6 +106,24 @@ test('people get a match of the game that they picked, and any match when they t
   expect(h.rooms.size).toBe(2);
 });
 
+test('a match that still votes for its next game is only for people who take anything', () => {
+  const { h, come, run } = hall();
+  const a = come();
+  a.ask({ t: 'find' });
+  a.ask({ t: 'ready' });
+  run(1);
+  const { race } = [...h.rooms.values()][0] as unknown as { race: Race };
+  race.racers[0].finishedAt = race.time;
+  run(6);
+  expect(a.room()).toMatchObject({ racing: false, mode: 'race', ballot: { chosen: null } });
+  const [any, picky] = [come(), come()];
+  picky.ask({ t: 'find' });
+  expect(picky.room().match).not.toBe(a.room().match);
+  picky.ask({ t: 'leave' });
+  any.ask({ t: 'find', any: true });
+  expect(any.room().match).toBe(a.room().match);
+});
+
 test('whoever takes anything when no match is open gets a new one with a game that fits its map', () => {
   for (let i = 0; i < 30; i++) {
     const { come } = hall();

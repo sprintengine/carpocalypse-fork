@@ -541,7 +541,8 @@ function meet(code?: string): void {
     lost = false;
     history.replaceState(history.state, '', `?game=${l.code}`);
     // After a race the time runs by itself, and people stay where they are.
-    const picking = l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
+    // While people vote in the room, they stay there.
+    const picking = l.ballot?.chosen !== null && l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
     // The party has gone to another room, or the page has only just come.
     const fresh = !menu.lobby || menu.lobby.match !== l.match;
     // Whoever has come alone picks a game first. When somebody has pressed Start, everybody picks a vehicle.
@@ -625,8 +626,8 @@ $('#play').addEventListener('click', () => {
   menu.show('pick');
 });
 $('#race').addEventListener('click', (e) => {
-  // It opens under the finger that pressed Start, so the second half of a double click does not count.
-  if (link && e.detail && performance.now() - menu.since < 700) return;
+  // It opens under the finger that pressed Next or Start, so the second half of a double click does not count.
+  if (e.detail && performance.now() - menu.since < 700) return;
   sound.start();
   if (!link) return startRace(menu.kind);
   if (menu.lobby?.left != null || menu.lobby?.racing) link.ready();
@@ -671,7 +672,12 @@ $('#start').addEventListener('click', () => {
 });
 $('#onward').addEventListener('click', () => {
   sound.start();
-  if (!link || menu.changing) return onward(link ? 'room' : 'garage');
+  if (!link || menu.changing) {
+    onward(link ? 'room' : 'garage');
+    // Whoever picks by hand ends the vote, also with the game that was lit up already.
+    if (menu.lobby?.ballot?.chosen === null) link?.pickMap(menu.pick.marked, menu.pick.mode);
+    return;
+  }
   // The match may be on a map that has to be built.
   busyWith(true);
   link.find(menu.pick.any);
@@ -679,6 +685,9 @@ $('#onward').addEventListener('click', () => {
 $('#friends').addEventListener('click', () => onward('room'));
 for (const q of ['#game', '#instead']) $(q).addEventListener('click', () => {
   menu.changing = true;
+  // They may have left something to luck before they came into this room.
+  menu.pick.any = false;
+  menu.pick.mark(menu.pick.marked, menu.pick.mode);
   say('');
   menu.show('pick');
 });

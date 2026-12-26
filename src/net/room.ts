@@ -160,7 +160,7 @@ export class Room {
   about(): Open | null {
     if (!this.open || !this.players.some((p) => p.send)) return null;
     const names = this.players.map((p) => p.name).filter(Boolean).slice(0, 3);
-    return { match: this.code, map: this.map, mode: this.mode, people: this.size, names, racing: this.racing, late: this.joinable, left: this.left };
+    return { match: this.code, map: this.map, mode: this.mode, people: this.size, names, racing: this.racing, late: this.joinable, voting: !this.race && this.ballot?.chosen === null, left: this.left };
   }
 
   private get left(): number | null {

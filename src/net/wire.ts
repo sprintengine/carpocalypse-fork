@@ -60,7 +60,7 @@ export type Ask =
   | { t: 'leave' };
 
 /** An open match, as people see it who could join it. */
-export interface Open { match: string; map: MapId; mode: Mode; people: number; /** The names of a few of them. */ names: string[]; racing: boolean; /** People can still jump into the race. */ late: boolean; left: number | null }
+export interface Open { match: string; map: MapId; mode: Mode; people: number; /** The names of a few of them. */ names: string[]; racing: boolean; /** People can still jump into the race. */ late: boolean; /** The people there still vote for the next game, so nobody knows what it is. */ voting: boolean; left: number | null }
 
 declare const __BUILD__: string;
 /** Names this version of the game. The build fills it in. */
