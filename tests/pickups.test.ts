@@ -234,15 +234,15 @@ test('others believe a second move right after the first one when there was a re
   const a = race.racers[0];
   put(race, a, 300, 0, 25);
   a.remote = true;
-  race.moves.hear(a, { uses: 1, whom: [] }, false);
+  race.moves.hear(a, { uses: 1, whom: [], spent: false }, false);
   step(race, 0.3);
-  race.moves.hear(a, { uses: 2, whom: [] }, false);
+  race.moves.hear(a, { uses: 2, whom: [], spent: false }, false);
   expect(step(race, DT).some((e) => e.type === 'move')).toBe(false);
   const taken = race.pickups!.taken.map((q) => ({ ...q }));
   taken[find(race, 'charge')] = { at: race.time, by: a.id, uses: 2 };
   // One message may tell of the refill and of the move after it.
   race.pickups!.expect({ taken, call: null });
-  race.moves.hear(a, { uses: 3, whom: [] }, false);
+  race.moves.hear(a, { uses: 3, whom: [], spent: false }, false);
   expect(race.events.some((e) => e.type === 'move')).toBe(true);
   race.dispose();
 });
@@ -299,16 +299,26 @@ test('a move that arrives just after a refill does not use it up', () => {
   const a = race.racers[0];
   a.remote = true;
   race.pickups!['give'](a, find(race, 'charge'));
-  const hear = (uses: number): boolean => {
-    race.moves.hear(a, { uses, whom: [] }, false);
+  const hear = (uses: number, spent: boolean): boolean => {
+    race.moves.hear(a, { uses, whom: [], spent }, false);
     return step(race, DT).some((e) => e.type === 'move');
   };
-  expect(hear(1)).toBe(true);
+  expect(hear(1, false)).toBe(true);
   expect(a.charge).toBe(1);
-  expect(hear(2)).toBe(true);
+  expect(hear(2, true)).toBe(true);
   expect(a.charge).toBeLessThan(0.1);
-  // One refill is good for one move.
-  expect(hear(3)).toBe(false);
+  // One refill is good for one move, whatever their computer says.
+  expect(hear(3, false)).toBe(false);
+  for (let n = 0; n < 100; n++) step(race, DT);
+  race.pickups!['give'](a, find(race, 'charge'));
+  expect(hear(4, false)).toBe(true);
+  expect(hear(5, false)).toBe(true);
+  expect(hear(6, false)).toBe(false);
+  // A move that did come out of the refill uses it up at once.
+  for (let n = 0; n < 100; n++) step(race, DT);
+  race.pickups!['give'](a, find(race, 'charge'));
+  expect(hear(7, true)).toBe(true);
+  expect(a.charge).toBeLessThan(0.1);
   race.dispose();
 });
 

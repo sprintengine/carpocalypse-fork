@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { clamp, lerp } from './noise';
-import type { Race, Racer } from './race';
+import type { Moving, Race, Racer } from './race';
 import { WATER_Y } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, type V3 } from './vec';
 import { chainedTop, G_WORLD, type VehicleKind } from './vehicle';
@@ -142,7 +142,7 @@ export class Moves {
   private use(r: Racer, whom: number[]): void {
     const v = r.vehicle;
     const move = moveOf(r);
-    Object.assign(r, { charge: 0, used: 0, refilled: false, whom, uses: (r.uses + 1) % 16 });
+    Object.assign(r, { charge: 0, used: 0, spent: r.refilled, refilled: false, whom, uses: (r.uses + 1) % 16 });
     this.race.events.push({ type: 'move', id: r.id, move, at: v.pos });
     if (move === 'missile') {
       const from = add(v.pos, rotate(v.rot, v3(0, 1.1, 0)));
@@ -176,15 +176,15 @@ export class Moves {
     return (!!this.race.infected || this.race.foes(r, o)) && (moveOf(r) !== 'flip' || len(sub(o.vehicle.pos, r.vehicle.pos)) < REACH);
   }
 
-  /** Another computer says how often somebody has used their move, and on whom the last time. With `old` that is no news. */
-  hear(r: Racer, { uses, whom }: { uses: number; whom: number[] }, old: boolean): void {
+  /** Another computer says how often somebody has used their move, and on whom the last time. `spent` says whether that one came out of a refill. With `old` that is no news. */
+  hear(r: Racer, { uses, whom, spent }: Moving['move'], old: boolean): void {
     // Every computer finds out for itself who drives through fire or oil. Whoever is named here already would not count any more.
     const known = lays(r) ? [] : whom.filter((id) => id < this.race.racers.length && this.may(r, this.race.racers[id]));
     const more = (uses - r.uses + 16) % 16;
     // Whoever has counted fewer was away while a bot used the move for them. Its victims of before have flown already.
     if (!old && more >= 8 && r.used < SOON) return;
     if (!old && (!more || (r.used < SOON && !r.refilled))) {
-      r.uses = uses;
+      Object.assign(r, { uses, spent });
       // The bumper may have caught one more since the last message.
       if (moveOf(r) === 'flip' && !more && r.used < SOON) for (const id of known) if (!r.whom.includes(id)) {
         r.whom.push(id);
@@ -194,14 +194,14 @@ export class Moves {
     }
     // Fewer is no news either.
     const news = more > 0 && more < 8;
-    // A move from just before a refill can arrive just after it, and then the refill is still there.
-    const refilled = news && !old && r.refilled && !!this.race.pickups?.late(r);
+    // A move from just before a refill can arrive just after it, and then the refill is still there. Their own computer knows which of the two it was.
+    const refilled = news && !old && !spent && r.refilled && !!this.race.pickups?.late(r);
     if (news && !old) this.use(r, known);
     if (news) Object.assign(r, { charge: refilled ? 1 : 0, refilled });
     // A page that slept has not counted the seconds, and the next move must not look too early.
     if (old && r.remote) r.used = Math.max(r.used, SOON);
     // Whoever has driven through it already does not count again.
-    Object.assign(r, { uses, whom: lays(r) && !more ? r.whom : known });
+    Object.assign(r, { uses, spent, whom: lays(r) && !more ? r.whom : known });
   }
 
   /** Runs after every physics step. */

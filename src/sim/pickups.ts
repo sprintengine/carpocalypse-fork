@@ -195,8 +195,8 @@ export class Pickups {
   private count = 0;
   /** Whether there was a place for one ahead of the leader the last time that somebody looked. */
   private looked: { id: number; at: number; fits: boolean } | null = null;
-  /** When everybody had their last refill. */
-  private readonly filledAt: number[] = [];
+  /** Who has had a refill since the last move of theirs that came too late for it. */
+  private readonly filled = new Set<number>();
   /** How often everybody had used their move before the newest message. */
   private counted: number[] = [];
   /** When the newest call was, so that late news of it does not begin it again. */
@@ -401,7 +401,7 @@ export class Pickups {
     const { what, x, y, z } = this.places[i];
     if (what === 'charge') {
       Object.assign(r, { charge: 1, refilled: true });
-      this.filledAt[r.id] = this.race.time;
+      this.filled.add(r.id);
     } else {
       r.holds = true;
       this.gotAt[r.id] = this.race.time;
@@ -409,11 +409,9 @@ export class Pickups {
     this.race.events.push({ type: 'pickup', id: r.id, what, at: v3(x, y + 1.3, z) });
   }
 
-  /** Whether somebody had a refill so recently that a move of theirs that arrives now may be from before it. That holds for one move per refill. */
+  /** Whether to believe that a move of theirs is from before their refill. That holds for one move per refill. */
   late(r: Racer): boolean {
-    const late = this.race.time - (this.filledAt[r.id] ?? -Infinity) < 0.25;
-    delete this.filledAt[r.id];
-    return late;
+    return this.filled.delete(r.id);
   }
 
   private fall(s: Strike): void {
@@ -541,7 +539,7 @@ export class Pickups {
         const { charge } = r;
         this.give(r, i);
         // Whoever drives here knows best what they have used, but of the others the same message may tell that it is gone already.
-        if (r.remote && spent && this.places[i].what === 'charge') r.charge = charge;
+        if (r.remote && spent && r.spent && this.places[i].what === 'charge') r.charge = charge;
       }
       // Nothing else tells of a refill, so whoever got it while the connection was down hears of it now.
       else if (!spent && time - q.at < LATE && this.places[i].what === 'charge') Object.assign(r, { charge: 1, refilled: true });
