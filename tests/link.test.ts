@@ -177,6 +177,9 @@ test('a bomb is not lost when the connection holds up the messages about it, and
   const races = [b.race!, [...net.rooms.values()][0]['race']!, a.race!];
   const seen = [0, 0, 0];
   races.forEach((race, i) => {
+    // Nobody sets them off, or one that is gone here and not there would count again.
+    const touches = race.bombs['touches'].bind(race.bombs);
+    race.bombs['touches'] = (r, o) => o.owner !== 1 && touches(r, o);
     const drop = race.bombs.drop.bind(race.bombs);
     race.bombs.drop = (r) => {
       if (r.id === 1) seen[i]++;
@@ -185,15 +188,10 @@ test('a bomb is not lost when the connection holds up the messages about it, and
     // It can also come with everything else that is on the road.
     const take = race.bombs.take.bind(race.bombs);
     race.bombs.take = (...x) => {
-      const ages = (): number[] => race.bombs.list.filter((o) => o.owner === 1).map((o) => o.age);
-      const had = ages();
+      const count = (): number => race.bombs.list.filter((o) => o.owner === 1).length;
+      const n = count();
       take(...x);
-      // An older one may have gone off meanwhile, so the number of them does not say enough.
-      for (const age of ages()) {
-        const same = had.findIndex((old) => Math.abs(old - age) < 0.5);
-        if (same < 0) seen[i]++;
-        else had.splice(same, 1);
-      }
+      seen[i] += count() - n;
     };
   });
   // First what the driver sends arrives late and all at once, then what the friend hears, and then nothing does.

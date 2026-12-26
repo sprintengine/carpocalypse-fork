@@ -20,8 +20,11 @@ function still(): Race {
   return race;
 }
 function put(r: Racer, x: number, z: number, dx: number, dz: number, speed: number): void {
-  // Under the bones and between the walls, so not on top of them.
-  r.vehicle.place({ x, y: trackOf('dunes').heightAt(x, z) + 1, z }, Math.atan2(dx, dz), speed);
+  // Under the bones and between the walls, so not on top of them. On a slope the tail of something long would start inside the ground.
+  const { half } = r.vehicle.spec;
+  const far = half.z / (Math.hypot(dx, dz) || 1);
+  const y = Math.max(...[-far, 0, far].map((k) => trackOf('dunes').heightAt(x + dx * k, z + dz * k)));
+  r.vehicle.place({ x, y: y + 1, z }, Math.atan2(dx, dz), speed);
 }
 /** Drives along a line at a steady speed, as a person would, and says how many seconds it took, or Infinity for somebody who got stuck. */
 function drive(race: Race, r: Racer, line: [number, number][], pace: number, most: number): number {
