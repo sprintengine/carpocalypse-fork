@@ -245,7 +245,9 @@ export class Moves {
     const k = clamp((1400 / v.spec.mass) ** 0.25, 0.85, 1.15);
     const now = v.body.linvel();
     const way = r.vehicle.fwd;
-    v.body.setLinvel(v3(now.x + way.x * FLIP.on * k, Math.max(0, now.y) + FLIP.up * k, now.z + way.z * FLIP.on * k), true);
+    // What falls faster is thrown harder, so that it gets just as high.
+    const up = FLIP.up * k * Math.sqrt(v.weight.fall);
+    v.body.setLinvel(v3(now.x + way.x * FLIP.on * k, Math.max(0, now.y) + up, now.z + way.z * FLIP.on * k), true);
     // They turn over the way that the bumper pushes them.
     v.body.setAngvel(add(v.body.angvel(), mul(cross(v3(0, 1, 0), way), FLIP.roll * k)), true);
   }

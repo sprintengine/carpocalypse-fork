@@ -70,7 +70,8 @@ export abstract class Contest {
       if (ventAt(q, race.time) !== 2 || this.blown[r.id] === blow || Math.hypot(q.x - x, q.z - z) > q.radius || y > race.track.heightAt(q.x, q.z) + 3) continue;
       this.blown[r.id] = blow;
       const now = v.body.linvel();
-      v.body.setLinvel(v3(now.x, q.up, now.z), true);
+      // What falls faster is thrown harder, so that it gets just as high.
+      v.body.setLinvel(v3(now.x, q.up * Math.sqrt(v.weight.fall), now.z), true);
       race.events.push({ type: 'vent', id: r.id, at: v.pos });
     }
     const t = this.trouble[r.id];

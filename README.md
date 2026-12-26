@@ -33,7 +33,7 @@ Cars drive like rally cars with good tyres. They hold the road with gas and the 
 when the wheels would only spin. Pull the handbrake as you turn in, and the back comes out. Then gas holds the slide, and steering
 against it ends it. A tyre that brakes or pulls has less left for turning, and whoever keeps the handbrake on for a whole bend
 spins round. The buggy pulls mostly with its back wheels. They are heavy, too: the body leans and dives, the nose takes a moment to
-come round. The bots drive in a simpler way.
+come round, and they come down from a jump sooner. The bots drive in a simpler way.
 
 Tyre chains are a free choice in the garage, for every vehicle. They grip better everywhere, and most of all in mud, snow and on ice,
 but the top speed is 12 percent lower, or 8 percent for the Juggernaut, also with your own boost. Everybody sees who has them on. Oil on the tyres makes them useless for as long as it lasts. Bots drive without, and whoever jumps into a race brings their own.

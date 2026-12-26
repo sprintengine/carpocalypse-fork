@@ -210,8 +210,11 @@ SPLITS.forEach((split, i) => {
     deck: cut.deck && [cut.deck[0] * total, cut.deck[1] * total],
     rails: false,
     gap: cut.gap && { d: cut.gap.u * total, length: cut.gap.length, ramp: 24, rise: 4, deep: 30 },
-    // One boost to make the jump with, and one as a prize for landing it.
-    strips: cut.gap && [{ d: cut.gap.u * total - 46, lane: 0, top: cut.top! }, { d: 0.8 * total, lane: 0, top: 1.25 }],
+    // One boost to make the jump with, and one as a prize for landing it. Heavy cars need the first one in every lane.
+    strips: cut.gap && [
+      { d: cut.gap.u * total - 46, lane: 0, top: cut.top! }, { d: 0.8 * total, lane: 0, top: 1.25 },
+      ...[-4.4, 4.4].map((lane) => ({ d: cut.gap!.u * total - 46, lane, top: cut.top!, heavy: true as const })),
+    ],
   });
 });
 

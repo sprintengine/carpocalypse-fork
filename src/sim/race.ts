@@ -665,7 +665,7 @@ export class Race {
   /** Whoever drives over a boost strip gets faster for a moment. */
   private speedUp(r: Racer, pos: V3): void {
     const v = r.vehicle;
-    const strip = v.crewed && v.grounded ? this.boosts.find((b) => onBoost(b, pos.x, pos.y, pos.z, v.fwd.x, v.fwd.z)) : undefined;
+    const strip = v.crewed && v.grounded ? this.boosts.find((b) => (!b.heavy || v.weight.fall > 1) && onBoost(b, pos.x, pos.y, pos.z, v.fwd.x, v.fwd.z)) : undefined;
     if (strip) {
       if (v.nitro < BOOST.seconds / 2) this.events.push({ type: 'boost', id: r.id });
       v.nitro = BOOST.seconds;

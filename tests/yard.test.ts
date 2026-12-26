@@ -28,18 +28,21 @@ describe('the test yard', () => {
   });
 
   it('has every road jump of the maps, with the same lip, gap and landing', () => {
-    type Shape = { gap: number; lip: number; near: number; land: number; past: number };
+    type Shape = { gap: number; lip: number; near: number; land: number; past: number; open: number };
     const shapes = (t: Track): Shape[] => [t.main, ...t.branches].flatMap((r) => r.samples.flatMap((p, i) => {
       const next = r.samples.findIndex((q, k) => k > i && q.solid);
       if (!p.solid || next <= i + 1) return [];
       const at = (d: number): number => r.samples.reduce((a, b) => (Math.abs(b.d - d) < Math.abs(a.d - d) ? b : a)).y - p.y;
       const end = r.samples[next].d;
-      return [{ gap: end - p.d, lip: at(p.d - 8), near: at(p.d - 24), land: at(end), past: at(end + 20) }];
+      // How far the ground itself is away between the two edges.
+      const q = r.samples[next];
+      const low = Array.from({ length: Math.round(end - p.d) }, (_, k) => k / (end - p.d)).filter((f) => t.heightAt(p.x + (q.x - p.x) * f, p.z + (q.z - p.z) * f) < Math.min(p.y, q.y) - 1.5);
+      return [{ open: low.length, gap: end - p.d, lip: at(p.d - 8), near: at(p.d - 24), land: at(end), past: at(end + 20) }];
     }));
     const here = shapes(track);
     expect(here).toHaveLength(JUMPS.filter((j) => j.gap).length);
     for (const id of MAP_IDS) for (const real of shapes(trackOf(id))) {
-      const off = Math.min(...here.map((h) => Math.max(Math.abs(h.gap - real.gap) / 2, ...(['lip', 'near', 'land', 'past'] as const).map((k) => Math.abs(h[k] - real[k])))));
+      const off = Math.min(...here.map((h) => Math.max(Math.abs(h.gap - real.gap) / 2, Math.abs(h.open - real.open) / 4, ...(['lip', 'near', 'land', 'past'] as const).map((k) => Math.abs(h[k] - real[k])))));
       expect(off, `${id}: ${JSON.stringify(real)}`).toBeLessThan(1.3);
     }
   }, 60000);

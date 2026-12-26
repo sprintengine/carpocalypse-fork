@@ -253,7 +253,7 @@ export class Bots {
     this.race.boosts.forEach((b, i) => {
       const far = b.s - r.s;
       const mine = this.race.track.net ? b.route === r.route : far > -4 && far < 60 && this.aim(r, b.s) === this.race.track.sampleAt(b.route, b.s);
-      if (far > -4 && far < 60 && mine && (r.id * 7 + i * 3 + lap * 5) % 11 < 7) line = b.lane;
+      if (far > -4 && far < 60 && mine && !b.heavy && (r.id * 7 + i * 3 + lap * 5) % 11 < 7) line = b.lane;
     });
     // Whoever is after somebody lets them hang there.
     const wish = prey ? null : this.race.pickups?.wish(r, lap) ?? null;

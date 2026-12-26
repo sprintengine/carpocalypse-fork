@@ -15,6 +15,8 @@ export interface Boost {
   tz: number;
   /** The top speed on it, compared with normal. It is lower where a jump lands just before a bend. */
   top: number;
+  /** Only the heavy cars of people feel it. */
+  heavy?: true;
 }
 
 export const BOOST = { half: 1.9, length: 13, seconds: 1, push: 13, bike: 0.35 };
@@ -25,11 +27,11 @@ const cache = new WeakMap<Track, Boost[]>();
 export function buildBoosts(track: Track): Boost[] {
   const known = cache.get(track);
   if (known) return known;
-  const place = (route: Route, p: Sample, lane: number, top: number): Boost =>
-    ({ route, s: p.s, lane, x: p.x - p.tz * lane, y: p.y, z: p.z + p.tx * lane, tx: p.tx, tz: p.tz, top });
+  const place = (route: Route, p: Sample, lane: number, top: number, heavy?: true): Boost =>
+    ({ ...(heavy && { heavy }), route, s: p.s, lane, x: p.x - p.tz * lane, y: p.y, z: p.z + p.tx * lane, tx: p.tx, tz: p.tz, top });
   const out = track.net ? track.net.ways.flatMap((w, i) => (w.strips ?? []).map((q) => {
     const route = track.routes[i];
-    return place(route, route.samples[Math.min(route.samples.length - 1, Math.round(q.d / route.step))], q.lane, q.top);
+    return place(route, route.samples[Math.min(route.samples.length - 1, Math.round(q.d / route.step))], q.lane, q.top, q.heavy);
   })) : track.map.strips.map((strip): Boost => {
     const { lane, top } = strip;
     const route = 'branch' in strip ? track.branches[strip.branch] : track.main;
@@ -37,8 +39,10 @@ export function buildBoosts(track: Track): Boost[] {
       ? route.samples.findIndex((p) => !p.solid) - 1 - Math.round(strip.beforeJump / route.step)
       : Math.round(strip.s / route.step);
     const p = route.samples[i];
-    return place(route, p, lane, top);
+    return place(route, p, lane, top, strip.heavy);
   });
+  // The bots choose a strip by its number, so those that they do not feel come last.
+  out.sort((a, b) => Number(!!a.heavy) - Number(!!b.heavy));
   // The roads of an arena all start at one team, so the other team gets the same strips after half a turn.
   if (track.map.arena && !track.map.arena.lone) out.push(...out.map((b) => ({ ...b, x: -b.x, z: -b.z, tx: -b.tx, tz: -b.tz })));
   cache.set(track, out);
