@@ -16,6 +16,8 @@ function bend({ x, z }: V3, way: number, pace: number, turn: number, seconds: nu
 export function pointed(v: Vehicle, seconds: number): V3[] {
   const long = v.spec.front - v.spec.rear;
   const pace = Math.max(6, Math.abs(v.speed));
+  // The front wheel of a bike that somebody rides follows a slide by itself, and a circle from it would curl up on the outside.
+  if (v.ride && Math.abs(v.askew) > 0.15) return bend(v.pos, Math.atan2(v.fwd.x, v.fwd.z) + v.steerAngle, pace, 0, seconds);
   return bend(v.pos, Math.atan2(v.fwd.x, v.fwd.z), pace, (pace * Math.tan(v.steerAngle)) / long, seconds);
 }
 

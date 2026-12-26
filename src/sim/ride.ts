@@ -25,7 +25,7 @@ export interface Ride {
 export type RideName = 'grip' | 'dirt' | 'loose';
 export const RIDES: Record<RideName, Ride> = {
   grip: { grip: 1.1, turn: 1.1, quick: 9, from: 22, slide: 0.3, settle: 7, weight: 0.8 },
-  dirt: { grip: 1, turn: 1, quick: 8, from: 16, slide: 0.5, settle: 5, weight: 1 },
+  dirt: { grip: 1, turn: 1, quick: 8, from: 18, slide: 0.5, settle: 5, weight: 1 },
   loose: { grip: 0.92, turn: 1, quick: 8, from: 11, slide: 0.75, settle: 3, weight: 1.2 },
 };
 /** How people ride everywhere but in the test yard. */
@@ -49,6 +49,8 @@ export const RIDER = {
   most: 0.95,
   lock: 0.8,
   arms: 9,
+  /** How much of that they use to roll backwards, where the front wheel swings the nose round quickly. */
+  reverse: 0.6,
   /** How far the back is out in a bend without a slide, in radians, because tyres have to slip to hold. */
   slip: 0.07,
   /** How hard the rider steers against a slide that is too deep, for each radian, and against a nose that turns faster than the bend, for each radian a second. */
@@ -59,7 +61,7 @@ export const RIDER = {
   out: 5,
   /** On ground so slippery that tyres hold best at less slip than this, the rider keeps the slide smaller, because the front tyre could not catch it. */
   sure: 0.15,
-  /** How deep a slide with the handbrake is, in radians. */
+  /** How deep a slide the rider wants with the handbrake, in radians. A locked wheel takes it a little further. */
   hand: 0.6,
   /** How far the back wheel spins on the gas to bring the back out, for each radian of the slide, and for each radian that is still missing. */
   spin: 0.8,
@@ -67,6 +69,9 @@ export const RIDER = {
   /** For a slide the rider shifts down and lets the clutch go, which leaves `kick` times the pull. Once the back is out, the engine pulls as at `gear` times the speed. */
   kick: 0.85,
   gear: 0.8,
+  /** Straight on they sit back and use all the gears, so the engine pulls `pull` times as hard, and the back tyre holds `dig` times as well on the gas. Otherwise the bots would leave them behind. */
+  pull: 1.28,
+  dig: 1.35,
   /** In a bend without a slide they leave the engine only this much of its pull, so that the bike does not run wide. */
   bend: 0.25,
   /** The least that the back wheel may slip on the gas when the bend needs all its hold, compared with the slip at which it holds best. */
@@ -94,8 +99,9 @@ export interface Riding {
   way: number;
   /** How much faster the nose turns than the way that it goes, in radians a second. */
   extra: number;
-  /** In m/s, and 0 backwards. */
+  /** In m/s, and 0 backwards, which is what `back` says. */
   pace: number;
+  back: boolean;
   /** The hardest that the tyres push, in m/s², and at which slip. */
   hold: number;
   peak: number;
@@ -117,7 +123,7 @@ export function bars(ride: Ride, r: Riding): number {
   const push = clamp(asked + r.slope + RIDER.counter * (wanted - r.askew) - RIDER.damp * r.extra, -RIDER.most, RIDER.most);
   const slip = ((Math.asin(push) * 2) / Math.PI) * r.peak * (Math.max(RIDER.slow, r.pace) / Math.max(r.pace, 1));
   // Hardly moving, the wheel just points where they want to go.
-  return clamp(lerp(r.lean * RIDER.lock, r.way + Math.atan(slip), clamp((r.pace - 2) / 3, 0, 1)), -RIDER.lock, RIDER.lock);
+  return clamp(lerp(r.lean * RIDER.lock * (r.back ? RIDER.reverse : 1), r.way + Math.atan(slip), clamp((r.pace - 2) / 3, 0, 1)), -RIDER.lock, RIDER.lock);
 }
 
 /** How far the back wheel may slip on the gas. The bend takes its part of the hold first, and a slide needs a wheel that spins. */
@@ -131,15 +137,19 @@ export function hand(r: Riding, side: number): number {
 /** How far a slide on the gas is on, from 0 to 1. */
 export const sliding = (ride: Ride, swing: number): number => clamp((Math.abs(swing) / Math.max(0.1, ride.slide) - 0.2) * 2, 0, 1);
 
-/** How well the back tyre holds compared with the front one. A wheel that spins digs itself loose ground, whatever the tyre and however hard it is pressed down. */
-export const rear = (ride: Ride, swing: number, gas: number): number => lerp(RIDER.rear[0], RIDER.rear[1] / Math.max(1, ride.grip * (0.7 + 0.3 * ride.weight)), sliding(ride, swing) * gas);
+/** How far the bike is upright, from 0 in any real bend to 1. */
+const straightened = (lean: number): number => 1 - clamp(Math.abs(lean) / 0.3, 0, 1);
 
-/** How much of its pull the engine gives, from 0 to 1, when the back wheel turns at `rim` m/s. */
+/** How well the back tyre holds compared with the front one. A wheel that spins digs itself loose ground, whatever the tyre and however hard it is pressed down. */
+export const rear = (ride: Ride, swing: number, gas: number, lean: number): number =>
+  lerp(RIDER.rear[0] * lerp(1, RIDER.dig, gas * straightened(lean)), RIDER.rear[1] / Math.max(1, ride.grip * (0.7 + 0.3 * ride.weight)), sliding(ride, swing) * gas);
+
+/** How much of its pull the engine gives, compared with that of a bot, when the back wheel turns at `rim` m/s. */
 export function geared(ride: Ride, { lean, swing, askew }: Riding, rim: number, pace: number, top: number): number {
   const slide = sliding(ride, swing);
   const curve = (at: number): number => Math.max(0, 1 - Math.max(0, at / top) ** 3);
   // Hardly moving, a bend needs so little of the hold that they can give more.
-  const straight = curve(rim) * (1 - (1 - Math.min(1, RIDER.bend / ride.turn)) * Math.abs(lean) * clamp(pace / RIDER.slow, 0.3, 1));
+  const straight = curve(rim) * lerp(1, RIDER.pull, straightened(lean)) * (1 - (1 - Math.min(1, RIDER.bend / ride.turn)) * Math.abs(lean) * clamp(pace / RIDER.slow, 0.3, 1));
   // Nobody gets faster by sliding, so the pull ends at the top speed.
   const kick = RIDER.kick * clamp((top * 1.05 - pace) / 1.5, 0, 1);
   const slid = curve(rim * RIDER.gear) * clamp((top - pace) / 1.5, 0, 1);

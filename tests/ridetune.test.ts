@@ -4,7 +4,7 @@ import { RIDES } from '../src/sim/ride';
 
 const none = { pick: 'dirt', own: { grip: {}, dirt: {}, loose: {} } };
 
-test('every way to ride fits on the sliders, which reach half and double of the usual one', () => {
+test('every way to ride fits on the sliders, which reach half and about double of the usual one', () => {
   for (const part of PARTS) {
     const [low, high] = ends(part);
     for (const n of RIDE_NAMES) {
@@ -13,7 +13,7 @@ test('every way to ride fits on the sliders, which reach half and double of the 
       expect(at).toBeLessThanOrEqual(high);
     }
     expect(low).toBeLessThanOrEqual(shown(part, RIDES.dirt[part] / 2));
-    expect(high).toBeGreaterThanOrEqual(shown(part, RIDES.dirt[part] * 2));
+    expect(high).toBeGreaterThanOrEqual(shown(part, RIDES.dirt[part] * (part === 'weight' ? 1.65 : 2)));
   }
 });
 

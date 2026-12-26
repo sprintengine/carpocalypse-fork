@@ -228,3 +228,21 @@ describe('riding a bike', () => {
     }
   });
 });
+
+it('people on bikes pull away about as fast as the bots, and faster than a jeep on ice', () => {
+  for (const [grip, seconds] of [[1, 1.7], [0.6, 2.4], [0.34, 4.2]]) {
+    expect(field(0, { grip }).go(seconds, GAS).speed, `grip ${grip}`).toBeGreaterThan(20);
+  }
+});
+
+it('a bike that comes down in a bend on the gas slides no further than usual for long, and one without any grip goes on existing', () => {
+  for (const high of [2, 4, 8]) {
+    const { v, go } = field(28);
+    v.body.setTranslation(v3(0, 11 + high, 0), true);
+    expect(go(3, { ...GAS, ...LEFT }).most, `${high} m`).toBeLessThan(55);
+    expect(Math.abs(v.askew * 57.3)).toBeLessThan(36);
+  }
+  const { v, go } = field(10, { grip: 0 });
+  go(2, { ...GAS, ...LEFT });
+  expect(Number.isFinite(v.pos.x + v.pos.z)).toBe(true);
+});

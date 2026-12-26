@@ -35,7 +35,7 @@ against it ends it. A tyre that brakes or pulls has less left for turning, and w
 spins round. The buggy pulls mostly with its back wheels. The bots drive in a simpler way.
 
 A bike has the same kind of tyres. In slow bends, and whenever there is no foot on the gas, it goes where its front wheel points. From about
-60 km/h on, gas in a bend spins the back wheel, so the back comes out and stays out until the gas goes. The brake puts the weight on the
+65 km/h on, gas in a bend spins the back wheel, so the back comes out and stays out until the gas goes. The brake puts the weight on the
 front wheel, so the bike turns in more sharply.
 
 A slide round a bend that ends cleanly gives a short burst of speed, and one that goes too far spins you round.

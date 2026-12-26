@@ -251,7 +251,7 @@ export class Vehicle {
   /** The brake becomes the gas of the reverse gear once the car has stood still, until there is gas again. */
   private reverse = false;
   /** For `feel`: how fast the way that it goes turns, in radians a second, where it went a step ago, and where the wheel was lately. */
-  private bending = 0;
+  bending = 0;
   private went: number | null = null;
   private lately = 0;
 
@@ -413,14 +413,15 @@ export class Vehicle {
     if (ride) {
       Object.assign(slip, { peak: slip.peak * RIDER.peak, slow: RIDER.slow });
       this.lean += (-ctl.steer - this.lean) * Math.min(1, ride.quick * dt);
-      const wish = this.speed > 0 ? swung(ride, this.lean, this.gas, ctl.handbrake, pace, slip.peak) : 0;
+      // A bike in the air has nothing to slide on, and one that came down with a slide wound up would go right round.
+      const wish = this.speed > 0 && this.airTime < 0.1 ? swung(ride, this.lean, this.gas, ctl.handbrake, pace, slip.peak) : 0;
       this.swing += (wish - this.swing) * Math.min(1, (wish * this.swing >= 0 && Math.abs(wish) > Math.abs(this.swing) ? RIDER.out : ride.settle) * dt);
       const [across, turning] = [dot(vel, left), dot(ang, up)];
       const ahead = Math.max(this.speed, 1);
-      const most = s.grip * ride.grip * RIDER.hold * gripMul * GRAVITY;
+      const most = s.grip * Math.max(0.05, ride.grip * RIDER.hold * gripMul) * GRAVITY;
       riding = {
         lean: this.lean, swing: this.swing, askew: -Math.atan2(across, ahead), way: Math.atan2(across + turning * s.front, ahead),
-        extra: turning - this.bending, pace: Math.max(0, this.speed), hold: most, peak: slip.peak,
+        extra: turning - this.bending, pace: Math.max(0, this.speed), back: this.speed < -1, hold: most, peak: slip.peak,
         // The rider stands more upright than the slope, by the 0.6 further down.
         slope: this.grounded ? (left.y * 1.6 * GRAVITY) / most : 0,
       };
@@ -500,7 +501,7 @@ export class Vehicle {
       w.spin += ((pro ? this.rims[i] : vf) / s.wheelR) * dt;
       if (pro) {
         const share = load / (perWheel * GRAVITY);
-        const most = s.grip * (ride ? ride.grip * RIDER.hold : PRO.grip) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? 1 : ride ? rear(ride, this.swing, this.gas) : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
+        const most = s.grip * (ride ? ride.grip * RIDER.hold : PRO.grip) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? 1 : ride ? rear(ride, this.swing, this.gas, this.lean) : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
         Object.assign(turning[i], { along: vf, across: vs, most });
         touching.push({ i, f, side, at: add(contact, mul(up, ride ? -dot(arm, up) - high : -dot(arm, up) * PRO.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7) * perWheel });
         this.sliding = Math.max(this.sliding, clamp((Math.hypot(vs, this.rims[i] - vf) - 2) / 7, 0, 1));

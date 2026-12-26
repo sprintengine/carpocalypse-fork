@@ -25,7 +25,9 @@ const tidy = (n: number): number => Math.round(n * 1000) / 1000;
 /** The ends of a slider: half and double of the usual bike, and further where one of the others lies outside that. */
 export function ends(part: keyof Ride): [low: number, high: number] {
   const all = RIDE_NAMES.map((n) => shown(part, RIDES[n][part]));
-  return [Math.min(shown(part, usual[part] / 2), ...all), Math.max(shown(part, usual[part] * 2), ...all)];
+  // More weight than that would tip the bike over, so the physics stops there.
+  const most = part === 'weight' ? 1.65 : 2;
+  return [Math.min(shown(part, usual[part] / 2), ...all), Math.max(shown(part, usual[part] * most), ...all)];
 }
 
 /** Only what the player has changed, so that the rest follows when the game gets better numbers. */

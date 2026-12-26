@@ -41,11 +41,11 @@ const NEAR = { body: 30, wheels: 14 };
 
 /**
  * How a bike leans: at most `most` radians in a bend, and half of what it can at a sideways pull of about half of `force`, in m/s². Each has two numbers. The first
- * is for the bots, who slide round every bend and would slip if they leaned further, and the second for people. In a slide of `deep` radians people lean `less`.
+ * is for the bots, who slide round every bend and would slip if they leaned further, and the second for people. In a slide of `deep` radians people lean `less`. They keep their lean over a hop of up to `hop` seconds.
  * `level` is how much of a side slope it evens out, `quick` how fast it gets there, and `rider` how much of the lean the
  * rider takes back.
  */
-const LEAN = { most: [0.1, 0.62], force: [26, 16], level: 0.7, quick: 8, rider: [0.35, 0.5], deep: 0.5, less: 0.3 };
+const LEAN = { most: [0.1, 0.62], force: [26, 16], level: 0.7, quick: [8, 12], rider: [0.35, 0.35], deep: 0.5, less: 0.15, hop: 0.2 };
 /** How high the seat of the bike is, in metres above its middle. */
 const HIPS = 0.72;
 const GREEN = new THREE.Color(SICK);
@@ -217,13 +217,13 @@ export class Actors {
     const own = v.ride ? 1 : 0;
     let want = 0;
     if (v.crewed) {
-      // The lean comes from how hard it really turns, and not from the key that is down.
-      const bend = v.grounded ? LEAN.most[own] * (1 - own * LEAN.less * Math.min(1, Math.abs(v.askew) / LEAN.deep)) * Math.tanh((v.body.angvel().y * v.speed) / LEAN.force[own]) : 0;
+      // The lean comes from how hard it really turns, and not from the key that is down. For people that is the way that it goes, because the nose also swings when a slide begins or ends.
+      const bend = v.grounded || (own && v.airTime < LEAN.hop) ? LEAN.most[own] * (1 - own * LEAN.less * Math.min(1, Math.abs(v.askew) / LEAN.deep)) * Math.tanh(((own ? v.bending : v.body.angvel().y) * v.speed) / LEAN.force[own]) : 0;
       // On a slope that falls away to the side, the rider stays nearly upright.
       side.set(1, 0, 0).applyQuaternion(a.q1);
       want = -bend - THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(side.y, -1, 1)), -0.5, 0.5) * LEAN.level;
     }
-    a.lean += (want - a.lean) * (1 - Math.exp(-LEAN.quick * dt));
+    a.lean += (want - a.lean) * (1 - Math.exp(-LEAN.quick[own] * dt));
     // It turns where the tyres touch the ground, so that the wheels do not swing out to the side.
     const { tilt, wheels } = a.model;
     pivot(tilt, a.lean, (wheels[0].mount.position.y + wheels[1].mount.position.y) / 2 - v.spec.wheelR);
