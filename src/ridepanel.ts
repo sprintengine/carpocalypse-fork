@@ -2,7 +2,7 @@ import { ends, KNOBS, moved, PARTS, rideOf, said, shown, told, tunedFrom, type T
 import { RIDES, type Ride, type RideName } from './sim/ride';
 
 const KEY = 'yard-bike-3';
-const NAMES: Record<Tuned['pick'], string> = { now: 'Before', grip: 'Grip', dirt: 'Dirt bike', loose: 'Loose', sharp: 'Now', smooth: 'Smooth', quick: 'Quick', drifty: 'Drifty', heavy: 'Heavy' };
+const NAMES: Record<Tuned['pick'], string> = { now: 'Before', grip: 'Grip', dirt: 'Dirt bike', loose: 'Loose', sharp: 'Old', smooth: 'Smooth', quick: 'Quick', drifty: 'Drifty', heavy: 'Heavy' };
 /** The ways to ride that have a button. */
 export const BIKES: Partial<typeof NAMES> = Object.fromEntries((['sharp', 'smooth', 'quick', 'drifty', 'heavy'] as const).map((n) => [n, NAMES[n]]));
 /** Whether the panel is folded away. It outlasts a change of vehicle. On a phone it would cover much of the picture. */

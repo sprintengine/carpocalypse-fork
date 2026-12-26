@@ -52,7 +52,7 @@ export const RIDES: Record<RideName, Ride> = {
   heavy: { grip: 1, turn: 1.1, quick: 3.5, from: 20, slide: 0.35, settle: 2, weight: 1.2, tip: 0.45, nose: 0.8, stay: 0.4, follow: 0.3, button: 0 },
 };
 /** How people ride everywhere but in the test yard. */
-export const RIDE = RIDES.sharp;
+export const RIDE = RIDES.drifty;
 
 /**
  * The rider, who only has the handlebars and the right hand. The bike itself runs on the tyres of `tyre.ts`, and how far it slides follows from them.
