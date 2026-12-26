@@ -4,6 +4,7 @@ import { RULES } from '../src/sim/flags';
 import { trackOf } from '../src/sim/maps';
 import { FIRE, MOVES, OIL } from '../src/sim/moves';
 import { landmarks } from '../src/sim/props';
+import { RIDE } from '../src/sim/ride';
 import { DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import { WATER_Y } from '../src/sim/track';
 import { add, v3 } from '../src/sim/vec';
@@ -156,14 +157,15 @@ test('a tanker spills oil, and whoever drives into it slides as on ice until it 
 });
 
 test('oil takes the grip of people and of bots, and the river washes it off', () => {
-  for (const pro of [true, false]) {
+  for (const [kind, own] of [['jeep', true], ['jeep', false], ['bike', true], ['bike', false]] as const) {
     /** How far the way that somebody goes turns in a second of steering, in radians. */
     const turned = (oiled: number): number => {
-      const { race, b } = pair('tanker', 'jeep', 60, 24);
+      const { race, b } = pair('tanker', kind, 60, 24);
       const v = b.vehicle;
       const from = { ...v.body.linvel() };
       for (let t = 0; t < 60; t++) {
-        v.pro = pro;
+        v.pro = own && kind !== 'bike';
+        v.ride = own && kind === 'bike' ? RIDE : null;
         v.oiled = oiled;
         v.step(DT, { throttle: 0, brake: 0, steer: 1, handbrake: false });
         race.world.step();
@@ -173,7 +175,7 @@ test('oil takes the grip of people and of bots, and the river washes it off', ()
       race.dispose();
       return Math.abs(Math.atan2(from.x * to.z - from.z * to.x, from.x * to.x + from.z * to.z));
     };
-    expect(turned(1), `a person: ${pro}`).toBeLessThan(turned(0) * 0.6);
+    expect(turned(1), `${kind} of a ${own ? 'person' : 'bot'}`).toBeLessThan(turned(0) * 0.6);
   }
   const { race, b, run } = pair('tanker', 'jeep', 60);
   const { track } = race;
