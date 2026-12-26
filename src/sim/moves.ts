@@ -3,7 +3,7 @@ import { clamp, lerp } from './noise';
 import type { Race, Racer } from './race';
 import { WATER_Y } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, type V3 } from './vec';
-import { G_WORLD, type VehicleKind } from './vehicle';
+import { chainedTop, G_WORLD, type VehicleKind } from './vehicle';
 
 export type Move = 'missile' | 'hop' | 'fire' | 'flip' | 'oil';
 /** The special move of each vehicle, and how many seconds of the race it takes to be ready again. */
@@ -165,6 +165,7 @@ export class Moves {
 
   private burst(r: Racer, seconds: number, top: number): void {
     const v = r.vehicle;
+    if (v.chains) top *= chainedTop(v.spec);
     v.nitroTop = v.nitro ? Math.max(v.nitroTop, top) : top;
     v.nitro = Math.max(v.nitro, seconds);
   }

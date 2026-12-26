@@ -258,6 +258,27 @@ test('friends see what the others wear, and only parts that exist', () => {
   room.close();
 });
 
+test('the server drives with chains for whoever has them on, and whoever jumps in brings their own', () => {
+  const { room, people: [a, b, c], run } = meet(['jeep', 'truck', 'jeep']);
+  room.hear(b.token, { t: 'gear', gear: { tyres: 'chained' } });
+  begin(room, [a, b, c]);
+  expect(a.told.find((m) => m.t === 'start')).toMatchObject({ chained: [1] });
+  const { race } = room as unknown as { race: Race };
+  expect(race.chained).toEqual([1]);
+  // They leave with their chains and come back without them.
+  for (const [gear, chains] of [[{}, false], [{ tyres: 'chained' }, true]] as const) {
+    room.hear(b.token, { t: 'back' });
+    room.hear(b.token, { t: 'gear', gear });
+    run(0.2);
+    room.hear(b.token, { t: 'jump' });
+    const start = b.told.filter((m) => m.t === 'start').at(-1)!;
+    expect(start.chained.includes(start.you)).toBe(chains);
+    expect(race.racers[start.you].vehicle.chains).toBe(chains);
+    expect(a.told.filter((m) => m.t === 'late').at(-1)).toMatchObject({ id: start.you, chains });
+  }
+  room.close();
+});
+
 test('a room that nobody was in when its race could not start says nothing about that later', () => {
   let now = 1000;
   let free = false;

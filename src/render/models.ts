@@ -9,7 +9,7 @@ import { jeep } from './vehicles/jeep';
 import { PARTS_OF, PLACES, type Outfit, type PartName } from '../sim/gear';
 import { dress, dressFork, saw } from './vehicles/gear';
 import { LIVERIES, livery } from './vehicles/livery';
-import { addWheel, drawPart, partMatrix, TANDEM, wheelOf } from './vehicles/parts';
+import { addChains, addWheel, drawPart, partMatrix, TANDEM, wheelOf } from './vehicles/parts';
 import { tanker } from './vehicles/tanker';
 import { bumper, HINGE, truck } from './vehicles/truck';
 
@@ -33,7 +33,10 @@ function remember(key: string): void {
   if (dressed.length > KEEP) cache.delete(dressed.shift()!);
 }
 
-const wheelModel = (kind: VehicleKind): THREE.Group => cached(`wheel-${kind}`, () => addWheel(new Kit(true), kind).build());
+const wheelModel = (kind: VehicleKind, chained: boolean): THREE.Group => cached(`wheel-${kind}${chained ? '-chained' : ''}`, () => {
+  const k = addWheel(new Kit(true), kind);
+  return (chained ? addChains(k, kind) : k).build();
+});
 
 export interface VehicleModel {
   root: THREE.Group;
@@ -51,7 +54,8 @@ export interface VehicleModel {
   crew: { mesh: THREE.Mesh; whole: THREE.BufferGeometry; empty: THREE.BufferGeometry }[];
 }
 
-export function buildVehicle(kind: VehicleKind, colour: number, gear: Outfit = {}): VehicleModel {
+/** The chains on the tyres are part of the wheels, so the body is the same with and without them. */
+export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear }: Outfit = {}): VehicleModel {
   const look = livery(colour);
   const worn = `${colour % LIVERIES.length}-${Object.values(gear).join('-')}`;
   const root = new THREE.Group();
@@ -76,7 +80,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, gear: Outfit = {
   for (const [x, z] of spots) {
     const mount = new THREE.Group();
     mount.position.set(x, s.wheelY, z);
-    const spin = wheelModel(kind);
+    const spin = wheelModel(kind, !!tyres);
     // A bike has room for a blade on both sides of its wheels.
     for (const side of x ? [Math.sign(x)] : [1, -1]) blades(spin, side);
     rolling.add(spin);
@@ -105,7 +109,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, gear: Outfit = {
       w.spin.position.z = pair[0] - s.rear;
       const hub = new THREE.Group();
       hub.position.z = pair[1] - pair[0];
-      const twin = wheelModel(kind);
+      const twin = wheelModel(kind, !!tyres);
       blades(twin, Math.sign(w.mount.position.x));
       // It turns with the other one, because the two share one matrix.
       twin.matrixAutoUpdate = false;

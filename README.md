@@ -34,6 +34,9 @@ when the wheels would only spin. Pull the handbrake as you turn in, and the back
 against it ends it. A tyre that brakes or pulls has less left for turning, and whoever keeps the handbrake on for a whole bend
 spins round. The buggy pulls mostly with its back wheels. The bots drive in a simpler way.
 
+Tyre chains are a free choice in the garage, for every vehicle. They grip better everywhere, and most of all in mud, snow and on ice,
+but the top speed is 12 percent lower, or 8 percent for the Juggernaut, also with your own boost. Everybody sees who has them on. Oil on the tyres makes them useless for as long as it lasts. Bots drive without, and whoever jumps into a race brings their own.
+
 A bike has the same kind of tyres. In slow bends, and whenever there is no foot on the gas, it goes where its front wheel points. From about
 65 km/h on, gas in a bend spins the back wheel, so the back comes out and stays out until the gas goes. The brake puts the weight on the
 front wheel, so the bike turns in more sharply.
@@ -145,7 +148,7 @@ address, so the ones from the internet are not there.
 ### The test yard
 
 There is a test yard for trying out how things drive. It has every kind of ground, three jumps, foes that come when you
-call them, and lines that show where the front wheels point and where the vehicle really goes. It also has the ways to steer that the
+call them, a button for tyre chains, and lines that show where the front wheels point and where the vehicle really goes. It also has the ways to steer that the
 game does not use, from `src/sim/feel.ts`, and switches that make a car feel heavier, from `src/sim/weight.ts`. With Rocket on, the boost works in the air too: steer left and right, climb with gas and drop with the brake. Run `npm run dev` and open
 the game with `/?yard` at the end of the address. `npm run yard` builds a copy that has it into `dist-yard`. The normal
 build never opens it.
@@ -177,7 +180,7 @@ options every part of the picture can be changed by itself, on top of the preset
 the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. Show speed puts the pictures per second on the screen. In a race with friends it shows, in place of their size, the ping (how long a message takes to the server and back), and the longest wait for news from the server in the last ten seconds.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
-D-pad moves around, A says yes and B goes back. LB and RB change the map, and in the garage they go on to the maps of the next game mode after the last one. Up and down there change how hard the bots play. In a room the stick picks the button that A presses, and Menu always means the yellow one. X changes your vehicle there and opens the parts in the garage, and View turns
+D-pad moves around, A says yes and B goes back. LB and RB change the map, and in the garage they go on to the maps of the next game mode after the last one. Up and down there change how hard the bots play. In a room the stick picks the button that A presses, and Menu always means the yellow one. X changes your vehicle there and opens the parts in the garage, Y puts the tyre chains on or takes them off in the garage, and View turns
 the sound off. On a PlayStation pad these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.

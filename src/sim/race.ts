@@ -291,6 +291,16 @@ export class Race {
     this.calamity = Calamity.of(RAPIER, this, seed);
   }
 
+  /** Puts chains on the tyres of these racers, and takes them off everybody else. */
+  chain(ids: number[]): void {
+    for (const r of this.racers) r.vehicle.chains = ids.includes(r.id);
+  }
+
+  /** Who has chains on the tyres. */
+  get chained(): number[] {
+    return this.racers.filter((r) => r.vehicle.chains).map((r) => r.id);
+  }
+
   /** Every fence stands again. */
   mend(): void {
     this.broken.clear();
