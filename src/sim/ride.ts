@@ -36,20 +36,18 @@ export interface Ride {
 export const FREE = 4;
 const REAL = { tip: 0.62, nose: FREE, stay: 0, follow: 0, button: 0 };
 
-export type RideName = 'grip' | 'dirt' | 'loose' | 'sharp' | 'carve' | 'flow' | 'track' | 'button' | 'heavy';
+export type RideName = 'grip' | 'dirt' | 'loose' | 'sharp' | 'smooth' | 'quick' | 'drifty' | 'heavy';
 export const RIDES: Record<RideName, Ride> = {
   grip: { grip: 1.1, turn: 1.1, quick: 9, from: 22, slide: 0.3, settle: 7, weight: 0.8, ...REAL },
   dirt: { grip: 1, turn: 1, quick: 8, from: 18, slide: 0.5, settle: 5, weight: 1, ...REAL },
   loose: { grip: 0.92, turn: 1, quick: 8, from: 11, slide: 0.75, settle: 3, weight: 1.2, ...REAL },
   sharp: { grip: 1, turn: 2, quick: 16, from: 18, slide: 1, settle: 10, weight: 1, ...REAL },
-  /** Never slides on the gas. It goes round on its tyres. */
-  carve: { grip: 1.15, turn: 1.3, quick: 7, from: 40, slide: 0.25, settle: 4, weight: 0.8, tip: 0.5, nose: 1.4, stay: 0, follow: 0, button: 0 },
-  /** Slides a little, and the nose comes back slowly. */
-  flow: { grip: 1.05, turn: 1.4, quick: 8, from: 18, slide: 0.4, settle: 3, weight: 0.9, tip: 0.42, nose: 1.1, stay: 0.5, follow: 0.4, button: 0 },
-  /** Steering alone holds the slide, and the bike goes off to where it points. */
-  track: { grip: 1, turn: 1.4, quick: 7, from: 13, slide: 0.65, settle: 2.5, weight: 1, tip: 0.35, nose: 1.6, stay: 0.9, follow: 0.9, button: 0 },
-  /** Grips, until the drift button is down. */
-  button: { grip: 1.1, turn: 1.3, quick: 9, from: 40, slide: 0.2, settle: 4, weight: 0.8, tip: 0.45, nose: 2, stay: 0, follow: 0.85, button: 0.6 },
+  /** Never slides on the gas. It goes round on its tyres, and only the handbrake throws the back out. */
+  smooth: { grip: 1.15, turn: 1.3, quick: 7, from: 40, slide: 0.25, settle: 4, weight: 0.8, tip: 0.45, nose: 1.4, stay: 0, follow: 0.7, button: 0 },
+  /** The same, but it turns in at once. */
+  quick: { grip: 1.35, turn: 1.8, quick: 13, from: 40, slide: 0.2, settle: 6, weight: 0.8, tip: 0.5, nose: 2.4, stay: 0, follow: 0.5, button: 0 },
+  /** Slides through every fast bend, and goes off to where it points. */
+  drifty: { grip: 1, turn: 1.4, quick: 7, from: 13, slide: 0.65, settle: 2.5, weight: 1, tip: 0.35, nose: 1.6, stay: 0.9, follow: 0.9, button: 0 },
   /** Takes its time to lean in and to come up. */
   heavy: { grip: 1, turn: 1.1, quick: 3.5, from: 20, slide: 0.35, settle: 2, weight: 1.2, tip: 0.45, nose: 0.8, stay: 0.4, follow: 0.3, button: 0 },
 };

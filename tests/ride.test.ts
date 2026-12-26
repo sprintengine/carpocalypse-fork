@@ -9,7 +9,7 @@ import { v3 } from '../src/sim/vec';
 import { G_WORLD, GRAVITY, Vehicle, type Controls } from '../src/sim/vehicle';
 
 beforeAll(initPhysics);
-const OTHERS = [RIDES.carve, RIDES.flow, RIDES.track, RIDES.button, RIDES.heavy];
+const OTHERS = [RIDES.smooth, RIDES.quick, RIDES.drifty, RIDES.heavy];
 const GAS = { throttle: 1 };
 const LEFT = { steer: -1 };
 /** Degrees count to the left. `most` and `least` are how far the back came out, `out` and `rate` are the mean of the last quarter of a second, and `turned` is how far the way that it goes came round. */
@@ -344,11 +344,24 @@ describe('the ways to ride that stand in the test yard', () => {
     }
   });
 
+  it('slide the back out on a tap of the handbrake, and come out of that without a snap or a spin', () => {
+    for (const [i, ride] of OTHERS.entries()) for (const fast of [16, 22, 28, 36]) for (const tap of [0.3, 0.6]) {
+      const { go } = field(fast, { ride });
+      go(0.3, { ...GAS, ...LEFT });
+      const out = Math.max(go(tap, { ...GAS, ...LEFT, handbrake: true }).most, go(0.2, { ...GAS, ...LEFT }).most);
+      go(1, GAS);
+      expect(out, `${i}, ${fast} m/s, ${tap} s`).toBeGreaterThan(tap > 0.5 ? 18 : 8);
+      expect(out, `${i}, ${fast} m/s, ${tap} s`).toBeLessThan(75);
+      expect(go(0.6, GAS).most, `${i}, ${fast} m/s, ${tap} s`).toBeLessThan(8);
+    }
+  });
+
   it('stay up and do not spin round, on any ground and when they are flicked or brake', () => {
     for (const [i, ride] of OTHERS.entries()) for (const ground of [{}, { grip: 0.6 }, { grip: 0.34 }, { mud: 1 }]) for (const fast of [12, 28, 36]) for (const handbrake of ride.button ? [false, true] : [false]) {
       const { go } = field(fast, { ride, ...ground });
-      for (const c of [{ ...GAS, steer: -1, handbrake }, { ...GAS, steer: 1, handbrake }, { ...GAS, steer: -1 }, { brake: 1, steer: -1 }]) {
-        const seen = go(1.2, c);
+      for (const c of [{ ...GAS, brake: 0, steer: -1, handbrake }, { ...GAS, steer: 1, handbrake }, { ...GAS, steer: -1 }, { brake: 1, steer: -1 }]) {
+        // Whoever brakes for longer rolls backwards.
+        const seen = go(c.brake ? 0.4 : 1.2, c);
         expect(Math.max(seen.most, -seen.least), `${i}, ${fast} m/s, ${JSON.stringify(ground)}, ${JSON.stringify(c)}`).toBeLessThan(85);
         expect(seen.up).toBeGreaterThan(0.95);
       }

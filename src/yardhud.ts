@@ -47,8 +47,6 @@ export class YardHud extends ArenaHud {
   /** The last jump. It stays until the next one. */
   private readonly flew = document.createElement('p');
   private readonly keys = new Map<string, HTMLButtonElement>();
-  /** The sliders for the bike. A car has none. */
-  private panel: RidePanel | null = null;
 
   constructor(race: Race, private readonly actors: Actors, private readonly scene: THREE.Scene, swap: (kind: VehicleKind) => void, chain: () => void, private readonly chase: Chase) {
     super(race, 0, () => '', 'yard', []);
@@ -74,7 +72,7 @@ export class YardHud extends ArenaHud {
     });
     fly.ariaPressed = String((this.game.me.vehicle.rocket = rocket));
     this.bar.lastElementChild!.append(fly);
-    this.bar.append(this.says, ...(this.panel ? [this.panel.root] : []), this.flew);
+    this.bar.append(this.says, this.flew);
     if (document.body.classList.contains('touch')) {
       const more = document.createElement('button');
       more.className = 'more';
@@ -149,7 +147,7 @@ export class YardHud extends ArenaHud {
     this.lower();
     vehicle.pro = false;
     vehicle.feel = null;
-    const panel = (this.panel = new RidePanel(() => choose()));
+    const panel = new RidePanel(() => choose());
     const buttons = this.ways<Tuned['pick']>(BIKES, (name) => (panel.pick = name));
     const choose = (): void => {
       for (const [name, b] of buttons) {
