@@ -141,7 +141,7 @@ To let friends in from anywhere, `cloudflare/README.md` puts it on Cloudflare in
 otherwise. Behind a proxy, `PROXY_HEADER` names the header that holds the address of the caller. A race uses about 5 percent of a fast laptop core and 50 MB of memory. While working on the game, run `npm run dev`
 beside `npm start`.
 
-A phone or a tablet shows the game on the whole screen once a race starts. An iPhone does that only when the game is opened from the
+A phone or a tablet shows the game on the whole screen from the first touch on. An iPhone does that only when the game is opened from the
 home screen: tap Share, then Add to Home Screen.
 
 ### On one network, without the internet
@@ -174,15 +174,18 @@ it back, and Copy gives you the numbers as text, to send to whoever works on the
 
 | | Keyboard | Gamepad | Phone |
 | --- | --- | --- | --- |
-| Go and brake | Up and Down, or W and S | Triggers | Pedals on the left |
+| Go and brake | Up and Down, or W and S | Triggers | The gas is always down. The brake is on the right |
 | Steer | Left and Right, or A and D | Left stick or D-pad | Press anywhere else and swipe left or right |
 | Handbrake | Space | A | The red lever above the brake |
-| Your own boost, while held | Shift | RB | The blue pedal above the gas |
-| Drop a bomb | E | LB | The bomb above the wheel |
+| Your own boost, while held | Shift | RB | The blue pedal on the right |
+| Drop a bomb | E | LB | The bomb above the pedals |
 | Special move | Q | X | The ring with a picture, beside the bomb |
-| Look behind, while held | C | B | The round button above the wheel |
+| Look behind, while held | C | B | The round button above the pedals |
 | Back to the road | R | Y | ↺ |
 | Settings | Escape | Menu, or Y outside a race | The button beside ♪ |
+
+On a phone, the left thumb steers and the right one does the rest. Automatic gas in the settings can be turned off. Then there is a pedal for
+the gas, all the pedals are on the left, and the wheel is on the right.
 
 The settings hold your name, the volume of the music and of everything else, the graphics, and the keys and buttons for
 everything in this table except the settings themselves. A race alone waits while they are open. A race with friends goes on.

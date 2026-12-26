@@ -675,16 +675,17 @@ let won = 0;
 const installed = matchMedia('(display-mode: standalone)').matches || !!(navigator as Navigator & { standalone?: boolean }).standalone;
 // An iPhone gives a page the whole screen only from there.
 $('#whole').hidden = !phone || installed || document.fullscreenEnabled;
-// A race with friends starts without a tap, and a swipe can bring the address bar back. The next touch hides it.
+// The bars of the browser and of the phone take a lot of a screen that lies on its side, so the game fills it from the first touch on.
+// A swipe can bring them back, and the next touch hides them again.
 addEventListener('pointerup', (e) => {
-  if (phone && e.pointerType === 'touch' && current === 'race' && !document.fullscreenElement) sideways();
+  if (phone && e.pointerType === 'touch' && !document.fullscreenElement) sideways();
 }, true);
 
 /** Phones that allow it are held sideways. The others show a message until they are turned. */
 function sideways(): void {
   if (installed) return;
   const turn = screen.orientation as ScreenOrientation & { lock?: (way: string) => Promise<void> };
-  void document.documentElement.requestFullscreen?.().then(() => turn.lock?.('landscape')).catch(() => {});
+  void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => turn.lock?.('landscape')).catch(() => {});
 }
 // Tapping the message turns the page on a phone that has its rotation locked.
 $('#turn').addEventListener('click', sideways);

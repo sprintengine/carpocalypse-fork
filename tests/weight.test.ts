@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, expect, it } from 'vitest';
 import { DT, initPhysics, Race } from '../src/sim/race';
+import { RIDE } from '../src/sim/ride';
 import type { Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
 import { G_WORLD, GRAVITY, Vehicle, type Controls, type VehicleKind } from '../src/sim/vehicle';
@@ -219,4 +220,26 @@ it('a double strip gives a heavy car far more than a normal one, and a light car
   };
   expect(gain(true, HEFT)).toBeGreaterThan(gain(false, HEFT) * 1.3);
   expect(gain(true, LIGHT)).toBeLessThan(gain(true, HEFT));
+});
+
+it('burns gold after a double strip and blue after a normal one, in every vehicle, for people and bots', () => {
+  for (const kind of [...CARS, 'bike'] as const) for (const bot of [false, true]) for (const double of [false, true]) {
+    const race = new Race(trackOf('yard'), [kind], 1, undefined, undefined, undefined, 'test');
+    const v = race.racers[0].vehicle;
+    if (kind === 'bike') v.ride = bot ? null : RIDE;
+    else Object.assign(v, { pro: !bot, weight: bot ? LIGHT : HEFT });
+    const b = race.boosts.find((q) => !q.heavy && isDouble(q.top) === double)!;
+    v.place(v3(b.x - b.tx * 4, b.y + 0.9, b.z - b.tz * 4), Math.atan2(b.tx, b.tz), 24);
+    let [boosted, gold] = [0, 0];
+    for (let i = 0; i < 100; i++) {
+      race.racers[0].controls.throttle = 1;
+      race.step();
+      boosted += Number(v.boosting);
+      gold += Number(v.blazing);
+    }
+    expect(boosted, `${kind}, bot: ${bot}`).toBeGreaterThan(30);
+    expect(gold, `${kind}, bot: ${bot}, double: ${double}`).toBe(double ? boosted : 0);
+    expect(v.boosting).toBe(false);
+    race.dispose();
+  }
 });
