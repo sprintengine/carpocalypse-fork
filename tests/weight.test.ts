@@ -72,7 +72,9 @@ it.each(CARS)('each switch gives a %s the weight that it promises', (kind) => {
   expect(springs.bob).toBeLessThan(light.bob / 2);
   expect(turning.early).toBeLessThan(light.early * 0.8);
   expect(tyres.side).toBeGreaterThan(light.side * 1.1);
-  expect(pulling.to20).toBeGreaterThan(light.to20 * 1.4);
+  expect(pulling.to20).toBeLessThan(light.to20 * 0.9);
+  // All of it together may not make the car slower to get away.
+  expect(measure(kind, [...PARTS]).to20).toBeLessThan(light.to20);
   expect(pulling.coast).toBeGreaterThan(light.coast + 1.5);
 });
 

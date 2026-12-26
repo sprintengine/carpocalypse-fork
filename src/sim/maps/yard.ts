@@ -21,7 +21,7 @@ export const SURFACES: Record<string, Ground & { name: string }> = {
   snow: { name: 'Snow', grip: 0.86, slip: { peak: 0.26, keep: 0.92 }, colour: '#dfe8f4', dust: '#ffffff', sound: 'snow' },
   sand: { name: 'Sand', grip: 0.8, slip: { peak: 0.34, keep: 0.97 }, colour: '#e3bd78', dust: '#f0d49a' },
   humps: { name: 'Humps', grip: 1, colour: '#8a6a58', bumps: { rise: 0.45, every: 10 } },
-  ice: { name: 'Ice', grip: 0.34, colour: '#7cc6e6', dust: '#e4f6ff', sound: 'ice' },
+  ice: { name: 'Ice', grip: 0.45, colour: '#7cc6e6', dust: '#e4f6ff', sound: 'ice' },
   glass: { name: 'Black glass', grip: 0.45, slip: { peak: 0.08, keep: 0.62 }, colour: '#2a2436', dust: '#8d86a0', sound: 'ice' },
   ash: { name: 'Ash', grip: 0.8, top: 0.95, colour: '#8f8782', dust: '#d8cdc6' },
   moss: { name: 'Moss', grip: 0.95, top: 0.8, colour: '#6d7a2c', dust: '#8a8a4a' },

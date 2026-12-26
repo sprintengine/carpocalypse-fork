@@ -27,7 +27,7 @@ after ten seconds. Losing a second wheel, a very big crash or lying on the roof 
 come off, and the vehicle is back on the road after a few seconds.
 
 Whoever leaves the road is put back on it, but has to stand there for two seconds. The key that puts you back costs the same.
-Bikes wait only one second, because they come off more often.
+Bikes wait only one second, because they come off more often. Until they are up to speed again they blink, and everybody goes through them.
 
 Cars drive like rally cars with good tyres. They hold the road with gas and the wheel all the way over, and the engine holds back
 when the wheels would only spin. Pull the handbrake as you turn in, and the back comes out. Then gas holds the slide, and steering
@@ -38,8 +38,8 @@ A bike has the same kind of tyres. In slow bends, and whenever there is no foot 
 65 km/h on, gas in a bend spins the back wheel, so the back comes out and stays out until the gas goes. The brake puts the weight on the
 front wheel, so the bike turns in more sharply.
 
-A slide round a bend that ends cleanly gives a short burst of speed, and one that goes too far spins you round.
-In the air, gas lifts the nose and the brake drops it. Land in line with the ground for another burst,
+A slide round a bend that ends cleanly fills up some of your boost, and one that goes too far spins you round.
+In the air, gas lifts the nose and the brake drops it. Land in line with the ground for a short burst of speed,
 because a landing at the wrong angle costs speed.
 
 Blue strips on the road give a short burst of speed. Two of them lead to a jump. You also earn a boost of your own by
@@ -48,7 +48,7 @@ bike's is short but much faster. You choose when to use it, and a
 ram with the boost on hits twice as hard. Bots do that too, and they go for people first. The first
 three end up on a podium, beside awards for things like the longest jump.
 
-A bomb costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
+Everybody has one bomb for the whole race, and in infected one for each round. It costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
 it, which costs them a wheel or throws them off their bike. Bots drop them too, mostly in front of people.
 
 Every vehicle has a special move of its own, in every game. A ring on the screen fills until it is ready again. The Warhound fires a
@@ -76,7 +76,7 @@ side or from behind feels a third more.
 
 The bots read the road: they cut bends, slow down for a crest that would throw them off (the bikes take it flying), and go easy on ice. The hot ones look for
 somebody to ram, people and other bots alike, and best of all beside a drop, a rock or lava, or on ice. They hit the corner of the tail
-from the other side, so that whoever they hit goes over the edge. In a race bikes only pick on bikes, unless they are angry. The cunning ones use more bombs and special moves.
+from the other side, so that whoever they hit goes over the edge. In a race bikes only pick on bikes, unless they are angry. The cunning ones use their bomb and special moves sooner.
 Ram a bot or blow it up, and it may want revenge. An angry face pops up above it, and for a while it is faster and only after you,
 even if both of you go over the edge. It waits for you when you are behind, and it is content once you are a wreck. In an easy game bots
 are slower, ram only when it is too good a chance to miss, and never want revenge.
@@ -96,7 +96,7 @@ three flags wins. After eight minutes the team that leads wins, and when nobody 
 Everybody has health. A ram costs it, and costs far less for whoever hits with the nose. A bomb takes about half. Below half a wheel comes
 off, and a vehicle that is nearly done for smokes. At zero, or in the lava, the vehicle breaks. It drops the flag and starts again at
 its own base after four seconds. A flag on the ground goes home when its own team touches it, or by itself after 20 seconds.
-Whoever carries a flag can drop bombs but cannot boost. Lava covers some of the paths now and then, and vents throw people up.
+Whoever carries a flag can still drop their bomb but cannot boost. Lava covers some of the paths now and then, and vents throw people up.
 
 Friends have a ring under them and a round disc over them. Foes have arrows and a triangle.
 
@@ -142,7 +142,7 @@ address, so the ones from the internet are not there.
 
 There is a test yard for trying out how things drive. It has every kind of ground, three jumps, foes that come when you
 call them, and lines that show where the front wheels point and where the vehicle really goes. It also has the ways to steer that the
-game does not use, from `src/sim/feel.ts`, and switches that make a car feel heavier, from `src/sim/weight.ts`. Run `npm run dev` and open
+game does not use, from `src/sim/feel.ts`, and switches that make a car feel heavier, from `src/sim/weight.ts`. With Rocket on, the boost works in the air too: steer left and right, climb with gas and drop with the brake. Run `npm run dev` and open
 the game with `/?yard` at the end of the address. `npm run yard` builds a copy that has it into `dist-yard`. The normal
 build never opens it.
 

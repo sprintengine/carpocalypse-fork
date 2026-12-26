@@ -75,6 +75,8 @@ export const G_WORLD = (0x0001 << 16) | 0xffff;
 export const G_VEHICLE = (0x0002 << 16) | 0x0013;
 /** The space around the wheels. It is solid to other vehicles only, so it never catches on the ground. */
 const G_WHEELS = (0x0010 << 16) | 0x0012;
+/** Somebody who has just been put back on the road. They stand on the ground, and everybody else goes through them. */
+const G_GHOST = (0x0020 << 16) | 0x0001;
 export const G_RAGDOLL = (0x0004 << 16) | 0x0001;
 const G_WHEEL_RAY = (0x0008 << 16) | 0x0003;
 
@@ -132,7 +134,7 @@ const BIKE = { most: 0.72, quick: 5, wide: 0.45, tail: 0.7, hold: 14, upright: 1
 /**
  * What a slide pays at its end. It counts while the nose points more than `least` radians into the bend, and in full from
  * `full`, at more than `pace` m/s. Once the nose is back within `done` radians, a slide that counted for `worth` seconds or
- * more gives a burst. Whoever comes round further than `spun` gets nothing. Neither does whoever slides without going round a
+ * more fills the boost by as much as `seconds` of going up to `top` times as fast, for the driver to use when it suits them. Whoever comes round further than `spun` gets nothing. Neither does whoever slides without going round a
  * bend of at least `bend` radians, or weaving down a straight would be the fastest way along it.
  */
 export const EXIT = { least: 0.3, full: 0.65, pace: 10, done: 0.14, worth: 0.45, spun: 1.35, bend: 0.8, seconds: [0.45, 1.1], top: 1.16 };
@@ -148,6 +150,13 @@ const TILT = { gas: 0.24, brake: 0.55, hold: 4.5, after: 0.6, clean: 0.13, rough
  * a hit is `most`, which is too little to break anything.
  */
 const LANDING = { after: 0.25, soft: 6.5, most: 20 };
+/**
+ * Flying with the boost on, like a rocket. The jets push by `push` m/s² along the nose, up to the top speed of the boost. The
+ * steering turns the nose by `turn` radians a second, in the air and also without the boost. The pedals tilt it up to `tilt` radians,
+ * steeply enough to climb. `follow` is how quickly the way that it flies comes round to the nose, in shares a second.
+ * Above `ceiling` metres the jets no longer lift.
+ */
+const ROCKET = { push: 24, turn: 1.9, answer: 6, tilt: 0.7, follow: 2, ceiling: 40 };
 /** The pedals that tilt a vehicle in the air to `pitch`, in radians, while it goes up or down at `rise` m/s. */
 export function pedalsFor(pitch: number, rise: number): { throttle: number; brake: number } {
   const more = pitch - drop(rise);
@@ -215,8 +224,10 @@ export class Vehicle {
   fwd = v3(0, 0, 1);
   /** The speed that the last step should end with, which is the speed just before a collision. */
   expected = v3();
-  /** What the driver has just earned a burst for, in this step. */
+  /** What the driver has just earned something for, in this step. */
   won: 'exit' | 'landing' | null = null;
+  /** How much of a full boost the end of that slide is worth. */
+  gain = 0;
   /** How hard the wheels came down in this step, in m/s. */
   private thump = 0;
   /** For how many seconds the slide of this moment counts. */
@@ -242,6 +253,8 @@ export class Vehicle {
     this.tyred = on;
   }
   private tyred = false;
+  /** The boost works in the air as well, and the wheel steers there. Only the test yard turns this on. */
+  rocket = false;
   /** For `ride`: how far the rider leans to the left, from -1 to 1, and how far the back should be out, in radians. */
   private lean = 0;
   private swing = 0;
@@ -258,6 +271,19 @@ export class Vehicle {
   }
   private weighs = weigh();
   private readonly shell: RAPIER.Collider;
+  /** The space around the wheels. A bike has none. */
+  private readonly skirt: RAPIER.Collider | null = null;
+  /** Other vehicles go through this one, because it has only just been put back on the road. */
+  get ghost(): boolean {
+    return this.faint;
+  }
+  set ghost(on: boolean) {
+    if (on === this.faint) return;
+    this.faint = on;
+    this.shell.setCollisionGroups(on ? G_GHOST : G_VEHICLE);
+    this.skirt?.setCollisionGroups(on ? 0 : G_WHEELS);
+  }
+  private faint = false;
   /** For `pro`: how fast the rim of each wheel goes, in m/s, and how far the feet are on the pedals. */
   private readonly rims = [0, 0, 0, 0];
   private gas = 0;
@@ -299,7 +325,7 @@ export class Vehicle {
       this.body,
     );
     if (kind !== 'bike') {
-      world.createCollider(
+      this.skirt = world.createCollider(
         R.ColliderDesc.cuboid(s.wheelX + 0.16, s.wheelR * 0.72, (s.front - s.rear) / 2 + s.wheelR * 0.85)
           .setTranslation(0, s.wheelY + 0.1, (s.front + s.rear) / 2)
           .setDensity(0)
@@ -427,7 +453,7 @@ export class Vehicle {
     const hold = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
     const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);
     const wide = 1 - WIDE.gas * (feel ? feel.wide : bike ? BIKE.wide : 1) * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
-    const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
+    const gripMul = (1 - this.mud * 0.14 - (this.inWater ? 0.12 : 0)) * hold * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
 
     const slip = slipOn(hold, this.mud, pro ? this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip : undefined);
     let riding: Riding | null = null;
@@ -590,6 +616,8 @@ export class Vehicle {
       }
     }
 
+    if (this.rocket && this.crewed && !this.grounded && this.airTime > 0.12) this.fly(dt, ctl, pos);
+
     this.thump = 0;
     this.won = null;
     this.askew = 0;
@@ -616,7 +644,7 @@ export class Vehicle {
         const pitchRate = dot(av, left);
         let dw = mul(fwd, clamp(roll * 90 - rollRate * 14, -BIKE.upright, BIKE.upright) * dt);
         if (!this.grounded) {
-          const lean = (drop(vel.y) + ctl.throttle * TILT.gas - ctl.brake * TILT.brake) * 40;
+          const lean = this.tilt(vel.y, ctl) * 40;
           dw = add(dw, mul(left, (pitch * 40 - pitchRate * 11 - lean) * dt));
         } else {
           dw = add(dw, mul(left, clamp(pitch * 14 - pitchRate * 3, -20, 20) * dt));
@@ -624,7 +652,7 @@ export class Vehicle {
         body.setAngvel(add(body.angvel(), dw), true);
       } else if (!this.grounded && this.airTime > 0.12) {
         // In the air a car slowly levels itself, and the steering turns it a little.
-        const tilt = drop(vel.y) + ctl.throttle * TILT.gas - ctl.brake * TILT.brake;
+        const tilt = this.tilt(vel.y, ctl);
         const flat = Math.hypot(fwd.x, fwd.z) || 1;
         const nose = Math.asin(clamp(fwd.y, -1, 1));
         const err = add(mul(fwd, dot(cross(up, v3(0, 1, 0)), fwd)), mul(v3(fwd.z / flat, 0, -fwd.x / flat), (nose - tilt) * TILT.hold / 3.2));
@@ -670,6 +698,29 @@ export class Vehicle {
     this.expected = body.linvel();
   }
 
+  /** How far the nose should point up in the air, in radians. */
+  private tilt(rise: number, c: Controls): number {
+    if (this.rocket && this.lit) return (c.throttle - c.brake) * ROCKET.tilt;
+    return drop(rise) + c.throttle * TILT.gas - c.brake * TILT.brake;
+  }
+
+  /** Steers in the air, and flies with the boost on. */
+  private fly(dt: number, c: Controls, pos: V3): void {
+    const { body, fwd } = this;
+    const ang = body.angvel();
+    body.setAngvel(v3(ang.x, ang.y + (-c.steer * ROCKET.turn - ang.y) * Math.min(1, dt * ROCKET.answer), ang.z), true);
+    if (!this.lit) return;
+    const now = body.linvel();
+    const along = dot(now, fwd);
+    const push = ROCKET.push * clamp((this.spec.vmax * this.spec.boost.top - along) / 4, 0, 1);
+    const high = clamp((pos.y - this.track.heightAt(pos.x, pos.z) - ROCKET.ceiling + 10) / 10, 0, 1);
+    const flat = norm(v3(fwd.x, 0, fwd.z));
+    // What goes past the nose sideways turns into the way that it points, or it would fly on as before.
+    const past = sub(v3(now.x, 0, now.z), mul(flat, dot(now, flat)));
+    const more = add(mul(fwd, push), mul(past, -ROCKET.follow));
+    body.setLinvel(add(now, mul(v3(more.x, more.y > 0 ? more.y * (1 - high) : more.y, more.z), dt)), true);
+  }
+
   /** Counts how long the back is out, and pays for it once the nose is straight again. `askew` is how far it is out, in radians. */
   private slideOut(askew: number, pace: number, dt: number): void {
     if (askew <= EXIT.done) this.headed = null;
@@ -683,7 +734,12 @@ export class Vehicle {
     if (askew > EXIT.spun || pace < EXIT.pace) this.slid = 0;
     else if (askew > EXIT.done) this.slid += dt * clamp((askew - EXIT.least) / (EXIT.full - EXIT.least), 0, 1);
     else {
-      if (this.slid > EXIT.worth && Math.abs(this.bent) > EXIT.bend) this.burst('exit', clamp(this.slid / 2, EXIT.seconds[0], EXIT.seconds[1]), EXIT.top);
+      if (this.slid > EXIT.worth && Math.abs(this.bent) > EXIT.bend) {
+        const { seconds, top } = this.spec.boost;
+        this.won = 'exit';
+        // A boost that is stronger than the burst would have been counts for more, so there is less of it.
+        this.gain = (clamp(this.slid / 2, EXIT.seconds[0], EXIT.seconds[1]) / seconds) * Math.min(1, (EXIT.top - 1) / (top - 1));
+      }
       this.slid = 0;
     }
   }
@@ -698,7 +754,7 @@ export class Vehicle {
   }
 
   /** A short burst of speed. One from a strip that is still on is better, so it stays. */
-  private burst(why: 'exit' | 'landing', seconds: number, top: number): void {
+  private burst(why: 'landing', seconds: number, top: number): void {
     this.won = why;
     if (this.nitro > 0 && this.nitroTop > top) return;
     this.nitro = Math.max(this.nitro, seconds);

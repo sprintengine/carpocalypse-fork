@@ -420,8 +420,8 @@ export const snowpark: MapData = {
   land,
   grip: (_, z) => {
     const v = down(z);
-    // Ice hardly holds at all. Mud is slippery too, but less so.
-    return lerp(lerp(lerp(0.86, 0.36, smoothstep(0.42, 0.48, v)), 0.68, smoothstep(0.67, 0.73, v)), 0.62, smoothstep(0.78, 0.86, v));
+    // Ice holds badly. Mud is slippery too, but less so.
+    return lerp(lerp(lerp(0.86, 0.46, smoothstep(0.42, 0.48, v)), 0.68, smoothstep(0.67, 0.73, v)), 0.72, smoothstep(0.78, 0.86, v));
   },
   ground: ({ x, z, road }) => {
     const { deep, lake } = drop(x, z);

@@ -89,8 +89,8 @@ export type Tell =
 /** The most, in seconds, that somebody is moved ahead to make up for the age of their message. */
 export const MAX_AGE = 0.5;
 
-const STATE = 36;
-/** The last three bytes are about the special move: one bit for everybody whom it was used on, and from this bit on how often it was used. */
+const STATE = 37;
+/** The last byte says whether others go through them, and whether they still have their bomb. The three before it are about the special move: one bit for everybody whom it was used on, and from this bit on how often it was used. */
 const USES = 20;
 const EACH = STATE + 9;
 const HEAD = 16;
@@ -126,6 +126,7 @@ function putMoving(v: DataView, o: number, r: Racer): void {
   const move = r.whom.reduce((n, id) => n | (1 << id), r.uses << USES);
   v.setUint16(o + 33, move & 0xffff);
   v.setUint8(o + 35, move >> 16);
+  v.setUint8(o + 36, (r.vehicle.ghost ? 1 : 0) | (r.armed ? 2 : 0));
 }
 
 function getMoving(v: DataView, o: number): Moving {
@@ -144,6 +145,8 @@ function getMoving(v: DataView, o: number): Moving {
     thrown: !!(f & 2),
     lost: (f >> 3) & 15,
     bomb: !!(f & 128),
+    ghost: !!(v.getUint8(o + 36) & 1),
+    armed: !!(v.getUint8(o + 36) & 2),
     move: { uses: move >> USES, whom: Array.from({ length: USES }, (_, i) => i).filter((i) => move & (1 << i)) },
   };
 }

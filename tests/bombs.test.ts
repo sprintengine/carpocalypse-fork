@@ -12,8 +12,8 @@ vi.setConfig({ testTimeout: 60_000 });
 beforeAll(initPhysics);
 
 /** Two people alone on the canyon road, the second one right behind the first, `since` seconds after the start. */
-function pair(kind: VehicleKind, since = 4) {
-  const race = new Race(trackOf('canyon'), ['jeep', kind], 5, 3, 2);
+function pair(kind: VehicleKind, since = 4, first: VehicleKind = 'jeep') {
+  const race = new Race(trackOf('canyon'), [first, kind], 5, 3, 2);
   while (race.time < since) race.step();
   const [a, b] = race.racers;
   const p = race.track.sampleAt(race.track.main, 60);
@@ -73,6 +73,18 @@ test('a bomb needs a third of the boost, and goes off by itself in the end', () 
   run(BOMB.fuse);
   expect(race.bombs.list).toHaveLength(0);
   expect(seen.filter((e) => e.type === 'blast')).toHaveLength(1);
+  race.dispose();
+});
+
+test.each(['jeep', 'bike'] as const)('a %s has one bomb for the whole race', (kind) => {
+  const { race, a, seen, run } = pair('jeep', 4, kind);
+  for (let i = 0; i < 3; i++) {
+    a.fuel = 1;
+    a.controls.bomb = true;
+    run(BOMB.again + 0.5);
+  }
+  expect(seen.filter((e) => e.type === 'drop')).toHaveLength(1);
+  expect(race.bombs.ready(a)).toBe(false);
   race.dispose();
 });
 
