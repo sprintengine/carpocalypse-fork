@@ -88,8 +88,8 @@ function bolt(): THREE.BufferGeometry {
 }
 /** Two arrows that point up, one above the other, like those on a double strip. */
 function arrows(): THREE.BufferGeometry {
-  const s = [0.05, -0.95].map((y) => new THREE.Shape([[0, 1.05], [0.95, 0.2], [0.95, -0.3], [0, 0.5], [-0.95, -0.3], [-0.95, 0.2]].map(([x, up]) => new THREE.Vector2(x, y + up))));
-  return new THREE.ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 }).translate(0, 0.35, -0.12);
+  const s = [0.2, -1].map((y) => new THREE.Shape([[0, 1.05], [0.95, 0.2], [0.95, -0.3], [0, 0.5], [-0.95, -0.3], [-0.95, 0.2]].map(([x, up]) => new THREE.Vector2(x, y + up))));
+  return new THREE.ExtrudeGeometry(s, { depth: 0.5, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 }).translate(0, 0.35, -0.25);
 }
 const ARROWS = arrows();
 const BOLT = bolt();
@@ -186,12 +186,14 @@ export class PickupModels {
     });
     if (what !== 'doom') {
       // Red in front of red would not be seen, nor gold in front of gold.
-      holo.uniforms.uColour.value.set(what === 'gold' ? '#ffe27a' : '#ffb3a0');
-      const shape = what === 'gold' ? ARROWS : BOLT;
-      // Two of them, crossed, so that one always faces the road.
-      const other = new THREE.Mesh(shape, holo);
-      other.rotation.y = PI / 2;
-      icon.add(new THREE.Mesh(shape, holo), other);
+      holo.uniforms.uColour.value.set(what === 'gold' ? '#ffc21f' : '#ffb3a0');
+      icon.add(new THREE.Mesh(what === 'gold' ? ARROWS : BOLT, holo));
+      if (what === 'charge') {
+        // Two of them, crossed, so that one always faces the road. Crossed arrows would look like a tree.
+        const other = new THREE.Mesh(BOLT, holo);
+        other.rotation.y = PI / 2;
+        icon.add(other);
+      }
     }
     else {
       icon.add(new THREE.Mesh(ROCK, holo), new THREE.Mesh(HOOP, holo));

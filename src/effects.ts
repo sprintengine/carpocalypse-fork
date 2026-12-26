@@ -376,7 +376,7 @@ export class Effects {
         for (let i = 0; i < n; i++) {
           const side = v.kind === 'bike' ? 0 : (i % 2 ? 0.5 : -0.5) * v.spec.half.x;
           const tail = add(pos, rotate(rot, v3(side, v.spec.boxY - 0.15, -v.spec.half.z - 0.2 - Math.random() * 0.9)));
-          fx.emit(tail, out, { kind: 'glow', colour: i % 2 ? dark : bright, size: v.blazing ? 1.2 : 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
+          fx.emit(tail, out, { kind: 'glow', colour: i % 4 < 2 ? dark : bright, size: v.blazing ? 1.2 : 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
           fx.emit(tail, out, { kind: 'glow', colour: hot, size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
         }
       }
