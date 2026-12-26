@@ -33,6 +33,8 @@ let steering: keyof typeof STEERING = 'pro';
 let aim: Aim | null = null;
 /** How far ahead the lines reach, in seconds. */
 const AHEAD = 1.4;
+/** Whether the buttons are folded away, as they are on a phone at first. */
+let folded = matchMedia('(pointer: coarse)').matches;
 /** Whether the lines are on. It outlasts a change of vehicle. */
 let lines = true;
 
@@ -73,6 +75,18 @@ export class YardHud extends ArenaHud {
     fly.ariaPressed = String((this.game.me.vehicle.rocket = rocket));
     this.bar.lastElementChild!.append(fly);
     this.bar.append(this.says, ...(this.panel ? [this.panel.root] : []), this.flew);
+    if (document.body.classList.contains('touch')) {
+      const more = document.createElement('button');
+      more.className = 'more';
+      more.textContent = 'Test';
+      const fold = (): void => {
+        this.bar.classList.toggle('folded', folded);
+        more.ariaExpanded = String(!folded);
+      };
+      more.addEventListener('click', () => (more.blur(), (folded = !folded), fold()));
+      this.bar.prepend(more);
+      fold();
+    }
     document.body.append(this.bar);
     addEventListener('keydown', this.press);
   }
