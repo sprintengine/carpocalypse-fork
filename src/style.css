@@ -430,13 +430,14 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #game:not(:disabled):hover .card { box-shadow: 0 0 0 3px #ffd21f; }
 #game:disabled { cursor: default; }
 /* The vote is on the results, and in the room for whoever has gone back there. */
+body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 #vote { display: none; position: fixed; right: max(3vw, 22px, env(safe-area-inset-right)); }
-.voting:is(.results, .menu[data-screen="room"]) #vote { display: grid; justify-items: end; gap: clamp(4px, 1.2vh, 12px); }
+.voting:is(.results, .menu[data-screen="room"]) #vote { display: grid; justify-items: start; gap: clamp(4px, 1.2vh, 12px); }
 .voting[data-screen="room"].menu #game { display: none; }
 #vote h2 { font-size: clamp(18px, 3.6vh, 32px); line-height: 1; text-transform: none; letter-spacing: 0; text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
 #vote.over h2 { visibility: hidden; }
 #choices { display: grid; grid-template-columns: repeat(4, auto); gap: clamp(6px, .9vw, 14px); }
-#choices .card { width: clamp(104px, 13vw, 210px); height: clamp(74px, 19vh, 160px); padding: .3em .5em .35em; font-size: clamp(14px, 2.7vh, 23px); }
+#choices .card { width: clamp(104px, 13vw, 210px); height: var(--card); padding: .3em .5em .35em; font-size: clamp(14px, 2.7vh, 23px); }
 #choices .card > div { position: absolute; top: .3em; right: .4em; display: flex; align-items: center; }
 #choices u { text-decoration: none; font-size: 1.35em; margin-right: .2em; }
 #choices u:empty { display: none; }
@@ -447,11 +448,17 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #choices .won { box-shadow: 0 0 0 4px #ffd21f; }
 #choices .won b { color: #ffd21f; }
 #vote :focus-visible, #vote .at { outline: 3px solid #fff; outline-offset: 4px; }
-#instead { display: none; min-height: 44px; padding: 0; font-size: clamp(16px, 3.2vh, 26px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
+#instead { display: none; grid-area: 1 / 2; min-height: 34px; margin-bottom: -6px; padding: 0; font-size: clamp(15px, 3vh, 26px); border-bottom: 3px solid rgb(255 255 255 / .45); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
 .menu #instead:not([hidden]) { display: block; }
 #instead:hover { color: #ffd21f; }
-.results #vote { bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + clamp(24px, 6vh, 52px) * 1.2 + 14px); }
-.menu #vote { right: auto; left: max(5vw, 28px, env(safe-area-inset-left)); bottom: max(8vh, env(safe-area-inset-bottom)); justify-items: start !important; }
+/* What comes next, and when, is on the line of its title. */
+.results #vote { bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 4px); }
+.voting.results:not(.settings) #next { bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + var(--cards) + clamp(4px, 1.2vh, 12px) + 4px); font-size: clamp(18px, 3.6vh, 32px); line-height: 1; }
+.menu #vote { right: auto; left: max(5vw, 28px, env(safe-area-inset-left)); bottom: max(8vh, env(safe-area-inset-bottom)); }
+/* The list of people is above it, so it stays low there. */
+.menu #vote { --card: clamp(46px, 12vh, 110px); grid-template-columns: 1fr auto; align-items: end; }
+.menu #vote h2 { font-size: clamp(16px, 3.4vh, 30px); }
+.menu #choices { grid-column: 1 / -1; }
 .menu #choices { grid-template-columns: repeat(2, auto); }
 .settings #vote, .naming #vote { visibility: hidden; }
 #room { background: linear-gradient(rgb(34 12 5 / .7), transparent 34%, transparent 60%, rgb(34 12 5 / .82)); }
@@ -535,6 +542,7 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
   #modes .card { width: 42vw; height: 13vh; }
   #maps .card { width: 28vw; height: 10vh; }
   #bots { bottom: calc(max(5vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
+  body { --cards: calc(var(--card) * 2 + clamp(6px, .9vw, 14px)); }
   #game { bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
   .menu #vote { bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
   #choices { grid-template-columns: repeat(2, auto); }

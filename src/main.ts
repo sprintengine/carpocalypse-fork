@@ -354,6 +354,7 @@ function onward(to: Screen): void {
     if (current !== 'menu' || menu.screen !== 'pick' || link !== from) return;
     useMap(menu.pick.marked, menu.pick.mode);
     menu.show(to);
+    say(menu.lobby ? about(menu.lobby) : '');
   };
   if (menu.pick.marked === stage.id) go();
   else requestAnimationFrame(() => setTimeout(go));
@@ -538,7 +539,6 @@ function meet(code?: string): void {
   link.onRoom = (l) => {
     if (outdated(l.code, l.build)) return;
     lost = false;
-    say(current === 'menu' ? about(l) : '');
     history.replaceState(history.state, '', `?game=${l.code}`);
     // After a race the time runs by itself, and people stay where they are.
     const picking = l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
@@ -554,6 +554,8 @@ function meet(code?: string): void {
     menu.pick.tame(l.bots);
     // In a race this number belongs to the grid, which does not change when somebody leaves.
     if (current === 'menu') mine = l.you;
+    // The cards have nothing to do with the code of the party.
+    say(current === 'menu' && screen !== 'pick' ? about(l) : '');
     menu.setLobby(l);
     if (current === 'menu' && (fresh || screen !== menu.screen)) menu.show(screen);
   };
@@ -677,6 +679,7 @@ $('#onward').addEventListener('click', () => {
 $('#friends').addEventListener('click', () => onward('room'));
 for (const q of ['#game', '#instead']) $(q).addEventListener('click', () => {
   menu.changing = true;
+  say('');
   menu.show('pick');
 });
 const cards = new VoteCards();

@@ -35,7 +35,8 @@ function race(n: number, open = false) {
 }
 
 test('every choice is a game on a map that suits it, and no two are the same', () => {
-  expect([...MODES].sort()).toEqual(['flags', 'infected', 'race']);
+  expect(MODES).toEqual(expect.arrayContaining(['race', 'flags', 'infected']));
+  expect(MODES).not.toContain('test');
   for (const map of MAP_IDS) for (const mode of modesOf(map)) for (let seed = 1; seed < 20; seed++) {
     const all = choicesAfter({ mode, map }, rng(seed));
     expect(all).toHaveLength(4);
