@@ -22,6 +22,7 @@ import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop 
 import { Raiders } from './raiders';
 import { Ragdoll } from './ragdoll';
 import { RIDE } from './ride';
+import { HEFT, LIGHT } from './weight';
 import { BURST, Style, type Award, type Way } from './style';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
@@ -691,6 +692,9 @@ export class Race {
         const bike = r.vehicle.kind === 'bike';
         r.vehicle.pro = own && !bike;
         r.vehicle.ride = own && bike ? RIDE : null;
+        const weight = r.vehicle.pro ? HEFT : LIGHT;
+        // A new weight balances the car anew, so this only happens when it changes.
+        if (r.vehicle.weight !== weight) r.vehicle.weight = weight;
       }
       this.hold(r, go);
       this.park(r);

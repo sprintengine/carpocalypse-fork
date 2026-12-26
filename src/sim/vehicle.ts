@@ -269,7 +269,7 @@ export class Vehicle {
   /** For `ride`: how far the rider leans to the left, from -1 to 1, and how far the back should be out, in radians. */
   private lean = 0;
   private swing = 0;
-  /** How heavy the car feels. Only the test yard changes it, and only for `pro`. */
+  /** How heavy the car feels. It counts for `pro` only. */
   get weight(): Weight {
     return this.weighs;
   }

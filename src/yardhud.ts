@@ -23,8 +23,8 @@ const STEERING: Record<'now' | 'pro' | FeelName, string> = { now: 'Before', drif
 const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN'];
 const WEIGHTS: Record<Part, string> = { fall: 'Fall', springs: 'Springs', turning: 'Turning', tyres: 'Tyres', pulling: 'Engine' };
 const HEAVIER = ['KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP'];
-/** What makes the car heavier. It outlasts a change of vehicle, too. */
-const heavy = new Set<Part>();
+/** What makes the car heavier, which is all of it in a race. It outlasts a change of vehicle, too. */
+const heavy = new Set<Part>(PARTS);
 /** Whether the boost flies. It outlasts a change of vehicle. */
 let rocket = true;
 /** How a car steers. Like the lines, it outlasts a change of vehicle. The panel of the bike keeps its own choice. */
