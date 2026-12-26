@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { trackOf } from '../src/sim/maps';
 import { JUMPS, RUN_UP } from '../src/sim/maps/yard';
 import { DT, initPhysics, Race } from '../src/sim/race';
-import { RIDES, type Ride } from '../src/sim/ride';
+import { RIDE, RIDES, type Ride } from '../src/sim/ride';
 import type { Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
 import { G_WORLD, GRAVITY, Vehicle, type Controls } from '../src/sim/vehicle';
@@ -209,10 +209,10 @@ describe('riding a bike', () => {
   });
 
   it('takes the jumps and the rough ground of the yard, and stays up', () => {
-    for (const z of [...JUMPS.map((j) => j.z), 44, 96]) for (const side of [0, 0.5]) {
+    for (const ride of [RIDES.dirt, RIDE]) for (const z of [...JUMPS.map((j) => j.z), 44, 96]) for (const side of [0, 0.5]) {
       const race = new Race(trackOf('yard'), ['bike'], 5, undefined, undefined, undefined, 'test');
       const { vehicle, controls } = race.racers[0];
-      vehicle.ride = RIDES.dirt;
+      vehicle.ride = ride;
       race.put(race.racers[0], v3(RUN_UP, race.track.heightAt(RUN_UP, z) + 1.1, z), Math.PI / 2);
       let up = 1;
       for (let i = 0; i < 9 * 60; i++) {
@@ -245,4 +245,46 @@ it('a bike that comes down in a bend on the gas slides no further than usual for
   const { v, go } = field(10, { grip: 0 });
   go(2, { ...GAS, ...LEFT });
   expect(Number.isFinite(v.pos.x + v.pos.z)).toBe(true);
+});
+
+describe('the bike of the game', () => {
+  const ride = RIDE;
+
+  it('turns tighter in slow bends than the dirt bike, and hardly slides there', () => {
+    for (const fast of [8, 14, 20]) {
+      const [own, dirt] = [field(fast, { ride }).go(2, { ...GAS, ...LEFT }), field(fast).go(2, { ...GAS, ...LEFT })];
+      expect(own.turned, `${fast} m/s`).toBeGreaterThan(dirt.turned * 1.15);
+      expect(Math.max(own.most, -own.least), `${fast} m/s`).toBeLessThan(15);
+    }
+  });
+
+  it('slides deep on the gas when it goes fast, and is straight again soon after somebody lets go', () => {
+    for (const grip of [1, 0.6, 0.45]) {
+      const { go } = field(28, { ride, grip });
+      expect(go(2, { ...GAS, ...LEFT }).out, `grip ${grip}`).toBeGreaterThan(38);
+      const held = go(3, { ...GAS, ...LEFT });
+      expect(held.most, `grip ${grip}`).toBeLessThan(70);
+      go(0.6, GAS);
+      const seen = go(1, GAS);
+      expect(Math.max(seen.most, -seen.least), `grip ${grip}`).toBeLessThan(6);
+    }
+  });
+
+  it('neither spins round nor falls over when it is flicked from side to side or comes down in a bend', () => {
+    for (const fast of [12, 20, 28, 36]) {
+      const { go } = field(fast, { ride });
+      for (const steer of [-1, 1, -1, 1]) {
+        const seen = go(1.2, { ...GAS, steer });
+        expect(Math.max(seen.most, -seen.least), `${fast} m/s`).toBeLessThan(80);
+        expect(seen.up, `${fast} m/s`).toBeGreaterThan(0.95);
+      }
+    }
+    for (const high of [2, 4, 8]) {
+      const { v, go } = field(28, { ride });
+      v.body.setTranslation(v3(0, 11 + high, 0), true);
+      const seen = go(3, { ...GAS, ...LEFT });
+      expect(seen.most, `${high} m`).toBeLessThan(90);
+      expect(seen.up, `${high} m`).toBeGreaterThan(0.95);
+    }
+  });
 });

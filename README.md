@@ -146,7 +146,7 @@ game does not use, from `src/sim/feel.ts`, and switches that make a car feel hea
 the game with `/?yard` at the end of the address. `npm run yard` builds a copy that has it into `dist-yard`. The normal
 build never opens it.
 
-On the bike the yard offers the old way to ride it and the three from `src/sim/ride.ts`. The game itself uses Dirt bike. Below them, Bike handling
+On the bike the yard offers the old way to ride it and the four from `src/sim/ride.ts`. The game itself uses Sharp. Below them, Bike handling
 has a slider for each number of the way that is picked. They work while you drive, and the browser keeps what you changed. Reset takes
 it back, and Copy gives you the numbers as text, to send to whoever works on the game.
 

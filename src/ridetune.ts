@@ -3,7 +3,7 @@ import { PACE } from './sim/vehicle';
 
 /** What the player sees of one number in `Ride`: `per` turns it into the unit that they read. */
 interface Knob { name: string; hint: string; unit: string; per: number }
-/** The quickness of the usual bike counts as 100%, because shares a second say nothing to a player. */
+/** The quickness of the dirt bike counts as 100%, because shares a second say nothing to a player. */
 const usual = RIDES.dirt;
 export const KNOBS: Record<keyof Ride, Knob> = {
   grip: { name: 'Tyre grip', hint: 'How well both tyres hold', unit: '%', per: 100 },
@@ -61,8 +61,8 @@ export function tunedFrom(kept: string | null): Tuned {
   }, {});
   const pick = all?.pick;
   return {
-    pick: pick === 'now' || RIDE_NAMES.includes(pick as RideName) ? (pick as Tuned['pick']) : 'dirt',
-    own: { grip: mend('grip'), dirt: mend('dirt'), loose: mend('loose') },
+    pick: pick === 'now' || RIDE_NAMES.includes(pick as RideName) ? (pick as Tuned['pick']) : 'sharp',
+    own: { grip: mend('grip'), dirt: mend('dirt'), loose: mend('loose'), sharp: mend('sharp') },
   };
 }
 
