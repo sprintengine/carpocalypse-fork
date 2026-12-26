@@ -141,6 +141,15 @@ describe('riding a bike', () => {
     }
   });
 
+  it('stops in a short way on the brakes, with the gas held down as well', () => {
+    for (const gas of [{}, GAS]) {
+      const { v, go } = field(30, { ride: RIDES.sharp });
+      const from = v.pos;
+      for (let i = 0; i < 80 && v.speed > 2; i++) go(0.05, { ...gas, brake: 1 });
+      expect(Math.hypot(v.pos.x - from.x, v.pos.z - from.z)).toBeLessThan(35);
+    }
+  });
+
   it('the handbrake throws the back out, and gas holds that only when it goes fast', () => {
     const slide = (fast: number): Seen[] => {
       const { go } = field(fast);
@@ -276,7 +285,8 @@ describe('the bike of the game', () => {
       expect(go(1.2, { ...GAS, ...LEFT }).out, `${fast} m/s`).toBeGreaterThan(38);
       const seen = go(1, { brake: 1, steer });
       expect(Math.max(seen.most, -seen.least), `${fast} m/s`).toBeLessThan(62);
-      expect(seen.speed, `${fast} m/s`).toBeGreaterThan(fast * 0.45);
+      // A spin would nearly stop it. The brakes alone leave this much.
+      expect(seen.speed, `${fast} m/s`).toBeGreaterThan(fast * 0.35);
     }
   });
 

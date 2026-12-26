@@ -446,7 +446,9 @@ export class Vehicle {
       // A crash, or news from another computer, changed its speed at once. The wheels go along with that.
       if (Math.abs(this.speed - this.before) > 3) this.rims.fill(this.speed);
       this.before = this.speed;
-      this.gas += clamp(ctl.throttle - this.gas, -PRO.foot[0] * dt, PRO.foot[0] * dt);
+      // A rider who brakes lets go of the gas, even with both keys down. It takes the same hand.
+      const gas = ride ? ctl.throttle * (1 - ctl.brake) : ctl.throttle;
+      this.gas += clamp(gas - this.gas, -PRO.foot[0] * dt, PRO.foot[0] * dt);
       this.stop += clamp(ctl.brake - this.stop, -PRO.foot[1] * dt, PRO.foot[1] * dt);
     }
     if (pro && !ride) {
