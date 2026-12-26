@@ -34,8 +34,11 @@ when the wheels would only spin. Pull the handbrake as you turn in, and the back
 against it ends it. A tyre that brakes or pulls has less left for turning, and whoever keeps the handbrake on for a whole bend
 spins round. The buggy pulls mostly with its back wheels. The bots drive in a simpler way.
 
-A slide round a bend that ends cleanly gives a short burst of speed, and one that goes too far spins you round. A bike always slides
-in a bend, with its front wheel pointing down the road and its back wheel out, so it needs no handbrake and earns boost as it goes.
+A bike has the same kind of tyres. In slow bends, and whenever there is no foot on the gas, it goes where its front wheel points. From about
+65 km/h on, gas in a bend spins the back wheel, so the back comes out and stays out until the gas goes. The brake puts the weight on the
+front wheel, so the bike turns in more sharply.
+
+A slide round a bend that ends cleanly gives a short burst of speed, and one that goes too far spins you round.
 In the air, gas lifts the nose and the brake drops it. Land in line with the ground for another burst,
 because a landing at the wrong angle costs speed.
 
@@ -142,6 +145,10 @@ call them, and lines that show where the front wheels point and where the vehicl
 game does not use, from `src/sim/feel.ts`, and switches that make a car feel heavier, from `src/sim/weight.ts`. Run `npm run dev` and open
 the game with `/?yard` at the end of the address. `npm run yard` builds a copy that has it into `dist-yard`. The normal
 build never opens it.
+
+On the bike the yard offers the old way to ride it and the three from `src/sim/ride.ts`. The game itself uses Dirt bike. Below them, Bike handling
+has a slider for each number of the way that is picked. They work while you drive, and the browser keeps what you changed. Reset takes
+it back, and Copy gives you the numbers as text, to send to whoever works on the game.
 
 ### Controls
 
