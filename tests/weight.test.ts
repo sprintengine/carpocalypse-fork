@@ -1,0 +1,92 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { beforeAll, expect, it } from 'vitest';
+import { DT, initPhysics } from '../src/sim/race';
+import type { Track } from '../src/sim/track';
+import { v3 } from '../src/sim/vec';
+import { G_WORLD, GRAVITY, Vehicle, type Controls, type VehicleKind } from '../src/sim/vehicle';
+import { PARTS, weigh, type Part } from '../src/sim/weight';
+
+beforeAll(initPhysics);
+const CARS = ['jeep', 'buggy', 'truck', 'tanker'] as const;
+const MIXES: Part[][] = [[], ...PARTS.map((p) => [p]), [...PARTS]];
+
+function drive(kind: VehicleKind, on: Part[], fast: number) {
+  const world = new RAPIER.World(v3(0, -GRAVITY, 0));
+  world.timestep = DT;
+  world.createCollider(RAPIER.ColliderDesc.cuboid(3000, 1, 3000).setTranslation(0, 9, 0).setCollisionGroups(G_WORLD));
+  const flat = { map: { arena: {} }, lavaAt: () => -99, heightAt: () => 10, deckAt: () => null, maskAt: (_x: number, _z: number, i: number) => (i ? 0 : 1), tyresAt: () => ({ grip: 1, top: 1 }) };
+  const v = new Vehicle(RAPIER, world, flat as unknown as Track, kind, v3(0, 11, 0), 0);
+  v.pro = true;
+  v.weight = weigh(on);
+  const go = (seconds: number, c: Partial<Controls>, each: () => void = () => {}): void => {
+    for (let i = 0; i < Math.round(seconds * 60); i++) {
+      v.step(DT, { throttle: 0, brake: 0, steer: 0, handbrake: false, ...c });
+      world.step();
+      v.after(DT);
+      each();
+    }
+  };
+  go(1.5, {});
+  const rest = v.pos.y;
+  v.place(v.pos, 0, fast);
+  go(0.1, { throttle: fast ? 1 : 0 });
+  return { v, go, rest };
+}
+
+/** Everything that a switch should change, measured. */
+function measure(kind: VehicleKind, on: Part[]) {
+  const pull = drive(kind, on, 0);
+  let to20 = 0;
+  for (; pull.v.speed < 20 && to20 < 12; to20 += 0.1) pull.go(0.1, { throttle: 1 });
+  const coast = drive(kind, on, 25);
+  coast.go(2, {});
+  const bend = drive(kind, on, 20);
+  let [early, lean, up, most] = [0, 0, 1, 0];
+  let n = 0;
+  bend.go(2.5, { throttle: 1, steer: -1 }, () => {
+    if (++n === 12) early = bend.v.body.angvel().y;
+    lean = Math.max(lean, Math.asin(Math.min(1, Math.hypot(bend.v.up.x, bend.v.up.z))) * 57.3);
+    up = Math.min(up, bend.v.up.y);
+    most = Math.max(most, Math.abs(bend.v.askew) * 57.3);
+  });
+  const rate = bend.v.body.angvel().y * Math.hypot(bend.v.body.linvel().x, bend.v.body.linvel().z);
+  const dropped = drive(kind, on, 0);
+  dropped.v.place(v3(0, dropped.rest + 2, 0), 0, 0);
+  let [air, bob, t] = [0, 0, 0];
+  dropped.go(3, {}, () => {
+    t += DT;
+    if (!air && dropped.v.grounded) air = t;
+    // How far it comes back up beyond where it stands.
+    if (air && t > air + 0.1) bob = Math.max(bob, dropped.v.pos.y - dropped.rest);
+  });
+  return { rest: dropped.rest, to20, coast: coast.v.speed, early, lean, up, most, side: rate, air, bob };
+}
+
+it.each(CARS)('each switch gives a %s the weight that it promises', (kind) => {
+  const [light, fall, springs, turning, tyres, pulling] = MIXES.map((on) => measure(kind, on));
+  expect(fall.air).toBeLessThan(light.air * 0.85);
+  // The tyres hold as well as before, and the car stands as high.
+  expect(Math.abs(fall.side - light.side)).toBeLessThan(1);
+  expect(Math.abs(fall.rest - light.rest)).toBeLessThan(0.02);
+  expect(springs.lean).toBeGreaterThan(light.lean * 1.15);
+  expect(springs.bob).toBeLessThan(light.bob / 2);
+  expect(turning.early).toBeLessThan(light.early * 0.8);
+  expect(tyres.side).toBeGreaterThan(light.side * 1.1);
+  expect(pulling.to20).toBeGreaterThan(light.to20 * 1.4);
+  expect(pulling.coast).toBeGreaterThan(light.coast + 1.5);
+});
+
+it.each(CARS)('a %s stays on its wheels and does not spin round with any of them', (kind) => {
+  for (const on of MIXES) {
+    const { up, most } = measure(kind, on);
+    expect(up, on.join()).toBeGreaterThan(0.95);
+    expect(most, on.join()).toBeLessThan(53);
+  }
+});
+
+it.each(CARS)('a %s reverses quickly and straight', (kind) => {
+  const { v, go } = drive(kind, [], 0);
+  go(4, { brake: 1 });
+  expect(v.speed).toBeLessThan(-12);
+  expect(Math.abs(v.body.angvel().y)).toBeLessThan(0.05);
+});

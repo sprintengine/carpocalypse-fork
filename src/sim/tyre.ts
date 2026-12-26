@@ -13,14 +13,11 @@ export const PRO = {
   /** How much better they hold when a car hardly moves, so that it gets away on a slope, and up to which speed, in m/s. */
   still: 0.35,
   slow: 8,
-  /** How far below the middle of the car the ground pushes, from 1 for not at all to 0 for all the way down. The lower, the more it leans and dives. */
-  raise: 0.7,
   /** How much less a tyre holds for its load when it carries twice its share. */
   heavy: 0.12,
-  /** How far the front wheels turn when it stands and when it goes `fast`, in radians, and how quickly. */
+  /** How far the front wheels turn when it stands and when it goes `fast`, in radians. */
   lock: [0.62, 0.36],
   fast: 28,
-  hand: 4.5,
   /** How quickly a key becomes a foot on the gas and on the brake, in shares a second. */
   foot: [7, 7],
   /** The help for keys and thumbs: how much of a slide the front wheels follow by themselves, and how much a spin is held back, in shares a second. */
