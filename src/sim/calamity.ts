@@ -324,6 +324,13 @@ export class Calamity {
     return (track.round ? ((d + track.length) % track.length) + (laps - 1) * track.length : d) - r.progress;
   }
 
+  /** Whether it is still to come, and somebody who leads is not far from it any more. */
+  looms(lead: Racer): boolean {
+    if (this.since !== null) return this.age < this.plan.end;
+    const left = this.left(lead, this.plan.meets(lead.route).s);
+    return left > 0 && left < 500;
+  }
+
   /** How long somebody who drives on flat out needs to a place, in seconds. */
   private eta(r: Racer, s: number): number {
     const { track } = this.race;

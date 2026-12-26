@@ -1,4 +1,4 @@
-import { tideAt } from './arena';
+import { tideAt, type Arena } from './arena';
 import type { Contest } from './contest';
 import type { Field } from './nav';
 import { clamp } from './noise';
@@ -20,6 +20,8 @@ export interface Mind {
   lines: boolean;
   /** Somebody they want to hit. */
   prey: Racer | null;
+  /** They are on their way out of the hole under a jump. */
+  climbs: boolean;
   /** How long they have hardly moved, how long they still drive backwards, and where they were a while ago. */
   still: number;
   back: number;
@@ -27,7 +29,7 @@ export interface Mind {
 }
 
 /** A place to go to, the way there when it is not right in front of them, and how fast they may arrive. */
-export interface Goal { x: number; z: number; way: Field | null; most?: number }
+export interface Goal { x: number; z: number; way: Field | null; most?: number; /** Whoever they are after. */ who?: Racer }
 
 /** How fast somebody has to be at the lip of a jump, and from how far away they line up for it, in metres. */
 const LEAP = { pace: 22.5, from: 62, lip: 7 };
@@ -47,7 +49,7 @@ export abstract class Pilot<M extends Mind = Mind> {
   protected readonly minds: M[];
 
   constructor(protected readonly race: Race, protected readonly contest: Contest, protected readonly rand: () => number, fresh: (r: Racer, mind: Mind) => M) {
-    this.minds = race.racers.map((r) => fresh(r, { pick: 0, side: 0, x: 0, z: 0, most: 40, jump: false, lines: false, prey: null, still: 0, back: 0, was: { x: 0, z: 0, at: 0 } }));
+    this.minds = race.racers.map((r) => fresh(r, { pick: 0, side: 0, x: 0, z: 0, most: 40, jump: false, lines: false, prey: null, climbs: false, still: 0, back: 0, was: { x: 0, z: 0, at: 0 } }));
   }
 
   /** Where they want to go. */
@@ -78,6 +80,33 @@ export abstract class Pilot<M extends Mind = Mind> {
     return !this.contest.out(r) && r.vehicle.crewed;
   }
 
+  /** The jump whose hole somebody lies in, if there is a way out of it. */
+  private hole(r: Racer): Arena['crossings'][number] | undefined {
+    const { x, y, z } = r.vehicle.pos;
+    return this.contest.arena.crossings.find((q) => {
+      if (!q.out || y > q.out.below || Math.hypot(q.x - x, q.z - z) > 23) return false;
+      // The open floor in front of the hole is no part of it.
+      const [dx, dz] = [q.out.x - q.x, q.out.z - q.z];
+      return ((x - q.x) * dx + (z - q.z) * dz) / Math.hypot(dx, dz) < 15;
+    });
+  }
+  /**
+   * The ways of `nav` follow the road over a jump and know nothing of the hole below it. So whoever fell short drives out of
+   * it first, and whoever is after somebody down there drives in from the same side.
+   */
+  private fallen(r: Racer, goal: Goal): Goal {
+    const own = this.hole(r);
+    const prey = goal.who ?? this.race.racers.find((o) => o !== r && Math.hypot(o.vehicle.pos.x - goal.x, o.vehicle.pos.z - goal.z) < 4);
+    const there = prey && this.hole(prey);
+    this.minds[r.id].climbs = !!own && own !== there;
+    if (prey && there && (!own || own === there)) {
+      const { x, z, below } = there.out!;
+      if (own || (r.vehicle.pos.y < below && this.far(r, there.out!) < 14)) return { x: prey.vehicle.pos.x, z: prey.vehicle.pos.z, way: null, most: 16 };
+      return { x, z, way: this.contest.nav.to(x, z, false) };
+    }
+    return own ? { x: own.out!.x, z: own.out!.z, way: null, most: 12 } : goal;
+  }
+
   protected think(r: Racer): void {
     const { nav } = this.contest;
     const mind = this.minds[r.id];
@@ -85,7 +114,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     const { pos, fwd } = v;
     const speed = Math.max(0, v.speed);
     const hold = this.holds(pos.x + fwd.x * speed * 0.4, pos.z + fwd.z * speed * 0.4);
-    const goal = this.goal(r);
+    const goal = this.fallen(r, this.goal(r));
     mind.most = 60;
     mind.jump = false;
     const { lines } = mind;
@@ -156,6 +185,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     const q = arena.crossings.filter((c) => c.jump).sort((a, b) => far(a) - far(b))[0];
     const [jx, jz] = [q.x - q.jump!.x, q.z - q.jump!.z];
     const long = Math.hypot(jx, jz);
+    const least = q.jump!.pace ?? LEAP.pace;
     // From the other shore it goes the other way.
     const s = (gx - q.x) * jx + (gz - q.z) * jz < 0 ? 1 : -1;
     const [dx, dz] = [(jx / long) * s, (jz / long) * s];
@@ -166,7 +196,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     const askew = Math.abs(Math.atan2(fwd.x * -dz + fwd.z * dx, fwd.x * dx + fwd.z * dz));
     const pace = Math.sqrt(Math.max(0, speed) ** 2 + 2 * 8 * Math.max(0, left));
     // Close to the lip there is no way back.
-    const lined = (left < 6 && Math.abs(side) < 10 && speed > LEAP.pace - 4) || (left < LEAP.from && Math.abs(side) < 3 + left * 0.1 && askew < 0.12 + left * 0.012 && pace > LEAP.pace);
+    const lined = (left < 6 && Math.abs(side) < 10 && speed > least - 4) || (left < LEAP.from && Math.abs(side) < 3 + left * 0.1 && askew < 0.12 + left * 0.012 && pace > least);
     if (!lined) {
       // Whoever comes from the shore has to turn right round, and needs more room for the run-up after that.
       const back = long + (askew > 1.6 ? LINES.round : 6);
@@ -218,7 +248,8 @@ export abstract class Pilot<M extends Mind = Mind> {
     const { pos, body } = r.vehicle;
     const v = body.linvel();
     const pace = Math.hypot(v.x, v.z);
-    if (pace < 2) return false;
+    // Whoever is down in a hole already cannot fall into it.
+    if (pace < 2 || this.hole(r)) return false;
     const tide = tideAt(this.race.time + 0.8) === 2 && nav.kindAt(pos.x, pos.z) !== 'flood';
     const stop = (pace * pace) / (2 * 8.5 * this.holds(pos.x, pos.z)) + 2;
     for (let d = 3; d < stop; d += 2.5) {
@@ -327,8 +358,9 @@ export abstract class Pilot<M extends Mind = Mind> {
     if (mind.still > 0.6) Object.assign(mind, { back: 1.1, still: 0 });
     // Not when there is lava behind them.
     const { fwd } = r.vehicle;
-    if (mind.back > 0 && [4, 7, 10].some((d) => ['lava', 'gap'].includes(this.contest.nav.kindAt(pos.x - fwd.x * d, pos.z - fwd.z * d)))) mind.back = 0;
-    if (Math.hypot(pos.x - mind.was.x, pos.z - mind.was.z) > 5) mind.was = { x: pos.x, z: pos.z, at: time };
+    if (mind.back > 0 && !this.hole(r) && [4, 7, 10].some((d) => ['lava', 'gap'].includes(this.contest.nav.kindAt(pos.x - fwd.x * d, pos.z - fwd.z * d)))) mind.back = 0;
+    // On the way out of a hole they may go back and forth between its walls for ever, so there it does not count that they move.
+    if (Math.hypot(pos.x - mind.was.x, pos.z - mind.was.z) > 5 && !mind.climbs) mind.was = { x: pos.x, z: pos.z, at: time };
     else if (time - mind.was.at > 6) {
       this.contest.upright(r, mind);
       this.moved(r);

@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { clamp, lerp } from './noise';
-import type { Race, Racer } from './race';
+import type { Moving, Race, Racer } from './race';
 import { WATER_Y } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, type V3 } from './vec';
 import { chainedTop, G_WORLD, type VehicleKind } from './vehicle';
@@ -49,7 +49,7 @@ export const FLIP = { seconds: 0.15, far: 5, wide: 0.9, tall: 2.4, up: 10.5, on:
 /** A bot leaves people alone who were hit less than so many seconds ago, so that nobody is hit by one after the other. A cunning one waits for less time, and a furious one for hardly any. */
 const MERCY = { plain: 22, sly: 13, fury: 4 };
 /**
- * What another computer may say. No vehicle has its move back `SOON` seconds after the last one, however unevenly the messages arrive.
+ * What another computer may say. No vehicle has its move back `SOON` seconds after the last one, however unevenly the messages arrive, unless it has picked up a refill.
  * Its driver may have seen somebody in a slightly different place, but nobody is `REACH` metres from the bumper that threw them.
  */
 const SOON = 1.5;
@@ -142,7 +142,7 @@ export class Moves {
   private use(r: Racer, whom: number[]): void {
     const v = r.vehicle;
     const move = moveOf(r);
-    Object.assign(r, { charge: 0, used: 0, whom, uses: (r.uses + 1) % 16 });
+    Object.assign(r, { charge: 0, used: 0, seen: r.fills, late: false, whom, uses: (r.uses + 1) % 16 });
     this.race.events.push({ type: 'move', id: r.id, move, at: v.pos });
     if (move === 'missile') {
       const from = add(v.pos, rotate(v.rot, v3(0, 1.1, 0)));
@@ -176,14 +176,14 @@ export class Moves {
     return (!!this.race.infected || this.race.foes(r, o)) && (moveOf(r) !== 'flip' || len(sub(o.vehicle.pos, r.vehicle.pos)) < REACH);
   }
 
-  /** Another computer says how often somebody has used their move, and on whom the last time. With `old` that is no news. */
-  hear(r: Racer, { uses, whom }: { uses: number; whom: number[] }, old: boolean): void {
+  /** Another computer says how often somebody has used their move, and on whom the last time. `seen` is how many refills they had heard of then. With `old` that is no news. */
+  hear(r: Racer, { uses, whom, seen }: Moving['move'], old: boolean): void {
     // Every computer finds out for itself who drives through fire or oil. Whoever is named here already would not count any more.
     const known = lays(r) ? [] : whom.filter((id) => id < this.race.racers.length && this.may(r, this.race.racers[id]));
     const more = (uses - r.uses + 16) % 16;
     // Whoever has counted fewer was away while a bot used the move for them. Its victims of before have flown already.
     if (!old && more >= 8 && r.used < SOON) return;
-    if (!old && (!more || r.used < SOON)) {
+    if (!old && (!more || (r.used < SOON && r.seen === r.fills))) {
       r.uses = uses;
       // The bumper may have caught one more since the last message.
       if (moveOf(r) === 'flip' && !more && r.used < SOON) for (const id of known) if (!r.whom.includes(id)) {
@@ -194,8 +194,13 @@ export class Moves {
     }
     // Fewer is no news either.
     const news = more > 0 && more < 8;
+    // A move from just before a refill can arrive just after it, and then the refill is still there. Nobody can have heard of more refills than there were, and only one move per refill can be late.
+    const ahead = (seen - r.seen + 16) % 16 <= (r.fills - r.seen + 16) % 16;
+    let heard = old || ahead ? seen : r.seen;
+    if (news && !old && r.late) heard = r.fills;
     if (news && !old) this.use(r, known);
-    if (news) r.charge = 0;
+    if (news || old) r.seen = heard;
+    if (news) Object.assign(r, { charge: r.seen === r.fills ? 0 : 1, late: r.seen !== r.fills });
     // A page that slept has not counted the seconds, and the next move must not look too early.
     if (old && r.remote) r.used = Math.max(r.used, SOON);
     // Whoever has driven through it already does not count again.

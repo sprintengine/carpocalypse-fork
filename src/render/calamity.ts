@@ -366,10 +366,10 @@ export class CalamityModel {
 const lerped = (a: V3, b: V3, t: number): V3 => v3(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t));
 
 let sandstone: THREE.Material | null = null;
-const stone = (): THREE.Material => (sandstone ??= rockMaterial(1, true));
+export const stone = (): THREE.Material => (sandstone ??= rockMaterial(1, true));
 
 /** Black rock with fire in its cracks. */
-function molten(heat: THREE.IUniform<number>): THREE.MeshStandardMaterial {
+export function molten(heat: THREE.IUniform<number>): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ color: '#1d1614', roughness: 0.9, vertexColors: true });
   mat.customProgramCacheKey = () => 'molten';
   mat.onBeforeCompile = (s) => {
