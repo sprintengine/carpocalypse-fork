@@ -2,7 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { BOOST } from './boosts';
 import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
-import type { Ride } from './ride';
+import { bars, geared, hand, rear, RIDER, swung, type Ride, type Riding } from './ride';
 import { DRIVEN, PRO, roll, slipOn, type Turning } from './tyre';
 import { WATER_Y, type Track } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, yawQ, type Q4, type V3 } from './vec';
@@ -227,7 +227,7 @@ export class Vehicle {
   askew = 0;
   /** Another way to steer. Only the test yard sets it. */
   feel: Feel | null = null;
-  /** How somebody rides a bike. Without it, a bike goes the simpler way of the bots. */
+  /** How somebody rides a bike, on the tyres of Rally Pro. Without it, a bike goes the simpler way of the bots. */
   ride: Ride | null = null;
   /** Rally Pro: the tyres alone decide. It is how people drive cars. Bikes, and the bots, drive the other way. */
   get pro(): boolean {
@@ -239,6 +239,9 @@ export class Vehicle {
     this.tyred = on;
   }
   private tyred = false;
+  /** For `ride`: how far the rider leans to the left, from -1 to 1, and how far the back should be out, in radians. */
+  private lean = 0;
+  private swing = 0;
   /** For `pro`: how fast the rim of each wheel goes, in m/s, and how far the feet are on the pedals. */
   private readonly rims = [0, 0, 0, 0];
   private gas = 0;
@@ -332,6 +335,7 @@ export class Vehicle {
     [this.slid, this.headed] = [0, null];
     [this.bending, this.went, this.lately] = [0, null, 0];
     this.wind(speed);
+    this.lean = this.swing = 0;
     this.lit = false;
     this.impact = 0;
     this.crewed = true;
@@ -376,17 +380,21 @@ export class Vehicle {
     const maxSteer = Math.min(most, (s.steer * (1 + (TIGHT.lock - 1) * slowly(pace) * (1 - ctl.brake))) / (1 + (pace / 17) ** 1.6)) * (this.crewed && this.lost ? LAME.steer : 1);
     this.asked = ctl.steer;
     const target = -ctl.steer * maxSteer;
-    const { pro } = this;
+    // A bike that somebody rides runs on the same tyres.
+    const ride = bike && this.crewed ? this.ride : null;
+    const pro = this.pro || !!ride;
     if (pro) {
       // A crash, or news from another computer, changed its speed at once. The wheels go along with that.
       if (Math.abs(this.speed - this.before) > 3) this.rims.fill(this.speed);
       this.before = this.speed;
+      this.gas += clamp(ctl.throttle - this.gas, -PRO.foot[0] * dt, PRO.foot[0] * dt);
+      this.stop += clamp(ctl.brake - this.stop, -PRO.foot[1] * dt, PRO.foot[1] * dt);
+    }
+    if (pro && !ride) {
       const slide = this.speed > 3 ? -Math.atan2(dot(vel, left), this.speed) * clamp((pace - 4) / 4, 0, 1) : 0;
       const lock = lerp(PRO.lock[0], PRO.lock[1], clamp(pace / PRO.fast, 0, 1)) * (this.lost ? LAME.steer : 1);
       this.steerAngle += clamp(clamp(-ctl.steer * lock - slide * PRO.help, -0.7, 0.7) - this.steerAngle, -PRO.hand * dt, PRO.hand * dt);
-      this.gas += clamp(ctl.throttle - this.gas, -PRO.foot[0] * dt, PRO.foot[0] * dt);
-      this.stop += clamp(ctl.brake - this.stop, -PRO.foot[1] * dt, PRO.foot[1] * dt);
-    } else this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
+    } else if (!ride) this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
     const depth = WATER_Y - floor;
     this.inWater = !this.track.map.lava && depth > 0.15 && this.track.heightAt(pos.x, pos.z) < WATER_Y;
@@ -399,6 +407,25 @@ export class Vehicle {
     const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);
     const wide = 1 - WIDE.gas * (feel ? feel.wide : bike ? BIKE.wide : 1) * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
     const gripMul = (1 - this.mud * 0.24 - (this.inWater ? 0.12 : 0)) * hold * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
+
+    const slip = slipOn(hold, this.mud, pro ? this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip : undefined);
+    let riding: Riding | null = null;
+    if (ride) {
+      Object.assign(slip, { peak: slip.peak * RIDER.peak, slow: RIDER.slow });
+      this.lean += (-ctl.steer - this.lean) * Math.min(1, ride.quick * dt);
+      const wish = this.speed > 0 ? swung(ride, this.lean, this.gas, ctl.handbrake, pace, slip.peak) : 0;
+      this.swing += (wish - this.swing) * Math.min(1, (wish * this.swing >= 0 && Math.abs(wish) > Math.abs(this.swing) ? RIDER.out : ride.settle) * dt);
+      const [across, turning] = [dot(vel, left), dot(ang, up)];
+      const ahead = Math.max(this.speed, 1);
+      const most = s.grip * ride.grip * RIDER.hold * gripMul * GRAVITY;
+      riding = {
+        lean: this.lean, swing: this.swing, askew: -Math.atan2(across, ahead), way: Math.atan2(across + turning * s.front, ahead),
+        extra: turning - this.bending, pace: Math.max(0, this.speed), hold: most, peak: slip.peak,
+        // The rider stands more upright than the slope, by the 0.6 further down.
+        slope: this.grounded ? (left.y * 1.6 * GRAVITY) / most : 0,
+      };
+      this.steerAngle += clamp(bars(ride, riding) - this.steerAngle, -RIDER.arms * dt, RIDER.arms * dt);
+    }
 
     const perWheel = s.mass / 4;
     const k = perWheel * 105;
@@ -422,6 +449,9 @@ export class Vehicle {
     const slow = lame ? 0 : slowly(pace);
     const front = 0.5 + (s.pull - 0.5) * slow;
     const kicked = 1 - (1 - TIGHT.tail[this.wild]) * slow * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
+    // The weight of a bike sits above its origin. The others count from the origin, and are tuned to that.
+    const heart = ride ? body.worldCom() : pos;
+    const high = ride ? Math.min(0.5, RIDER.high * ride.weight) : 0;
     this.grounded = 0;
     this.sliding = 0;
     let normal = v3();
@@ -454,9 +484,11 @@ export class Vehicle {
       const n = hit.normal;
       normal = add(normal, n);
       const contact = add(mount, mul(up, -dist));
-      const arm = sub(contact, pos);
+      const arm = sub(contact, heart);
       const pv = add(vel, cross(ang, arm));
-      const load = clamp(k * (full - dist) - damp * dot(pv, up), 0, perWheel * 75);
+      // The ground itself decides how fast a spring closes. Measured along the body, a bike with its nose up would count its own speed and lift off.
+      const closing = ride ? dot(pv, n) / dot(up, n) : dot(pv, up);
+      const load = clamp(k * (full - dist) - damp * closing, 0, perWheel * 75);
       body.applyImpulseAtPoint(mul(up, load * dt), contact, true);
 
       const a = w.front ? this.steerAngle : 0;
@@ -468,9 +500,9 @@ export class Vehicle {
       w.spin += ((pro ? this.rims[i] : vf) / s.wheelR) * dt;
       if (pro) {
         const share = load / (perWheel * GRAVITY);
-        const most = s.grip * PRO.grip * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? 1 : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
+        const most = s.grip * (ride ? ride.grip * RIDER.hold : PRO.grip) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? 1 : ride ? rear(ride, this.swing, this.gas) : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
         Object.assign(turning[i], { along: vf, across: vs, most });
-        touching.push({ i, f, side, at: add(contact, mul(up, -dot(arm, up) * PRO.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7) * perWheel });
+        touching.push({ i, f, side, at: add(contact, mul(up, ride ? -dot(arm, up) - high : -dot(arm, up) * PRO.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7) * perWheel });
         this.sliding = Math.max(this.sliding, clamp((Math.hypot(vs, this.rims[i] - vf) - 2) / 7, 0, 1));
         continue;
       }
@@ -509,13 +541,31 @@ export class Vehicle {
       if (ctl.throttle > 0 || this.speed > 1) this.reverse = false;
       else if (ctl.brake > 0 && pace < 1) this.reverse = true;
       const back = this.reverse && ctl.brake > 0;
-      const drive = (rim: number): number => s.mass * ((back ? -this.stop * 7 * Math.max(0, 1 + rim / 9) : this.gas * (lame ? PRO.lame : 1) * (1 - PRO.both * this.stop) * s.accel * Math.max(0, 1 - Math.max(0, rim / top) ** 3) - (1 - this.gas) ** 3 * PRO.engine * clamp(rim / 3, -1, 1))
+      // The rider holds the gas back before the back wheel spins further than they want.
+      const aft = turning.filter((w) => !w.front && w.most);
+      const along = aft.reduce((n, w) => n + w.along / aft.length, 0);
+      const over = Math.max(slip.slow ?? 4, Math.abs(along));
+      const may = riding && aft.length ? hand(riding, aft[0].across / over) : 0;
+      const eased = (rim: number): number => (may ? clamp((may - (rim - along) / over) / (0.4 * slip.peak), 0, 1) : 1);
+      // Without gas they pull the clutch once the engine drags at a tyre that slides, or it would take what holds the bend.
+      const slips = (rim: number): number => (ride && !back ? 1 - clamp((along - rim) / over / slip.peak * 2, 0, 1) : 1);
+      const pull = (rim: number): number => (ride && riding ? geared(ride, riding, rim, pace, top) : Math.max(0, 1 - Math.max(0, rim / top) ** 3));
+      const engine = (rim: number): number => s.mass * ((back ? -this.stop * 7 * Math.max(0, 1 + rim / 9) : this.gas * (lame ? PRO.lame : 1) * (1 - PRO.both * this.stop) * s.accel * pull(rim) - (1 - this.gas) ** 3 * PRO.engine * clamp(rim / 3, -1, 1))
         + (fast && !back ? BOOST.push * clamp((s.vmax * fast * (lame ? LAME.top : 1) - rim) / 4, 0, 1) : 0));
-      const pushes = roll(dt, turning, { mass: perWheel, drive, brake: back ? 0 : this.stop * PRO.brake * s.mass, handbrake: ctl.handbrake, front: DRIVEN[this.kind as 'jeep'].front }, slipOn(hold, this.mud, this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip));
+      const drive = (rim: number): number => { const f = engine(rim); return f * (f > 0 ? eased(rim) : slips(rim)); };
+      const pushes = roll(dt, turning, {
+        mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : PRO.brake) * s.mass, handbrake: ctl.handbrake,
+        ...(ride ? { front: 0, rider: RIDER.front } : { front: DRIVEN[this.kind as 'jeep'].front }),
+      }, slip);
       turning.forEach((w, i) => (this.rims[i] = w.rim));
       // In the air the pedals tilt the car. The wheels keep up with the ground, or everybody who brakes there would land on locked ones.
       if (!this.grounded) this.rims.fill(this.speed);
-      for (const { i, f, side, at, drag } of touching) body.applyImpulseAtPoint(add(mul(f, (pushes[i][0] - drag) * dt), mul(side, pushes[i][1] * dt)), at, true);
+      for (const { i, f, side, at, drag } of touching) {
+        const across = mul(side, pushes[i][1] * dt);
+        body.applyImpulseAtPoint(add(mul(f, (pushes[i][0] - drag) * dt), ride ? v3() : across), at, true);
+        // The rider leans against all of the push from the side, so the bike does not fall over.
+        if (ride) body.applyImpulseAtPoint(across, add(at, mul(up, high)), true);
+      }
     }
 
     this.thump = 0;
@@ -563,7 +613,7 @@ export class Vehicle {
         this.askew = -Math.atan2(dot(now, left), this.speed);
         // A little help against spinning round, which a big slide overcomes.
         const turning = dot(body.angvel(), up);
-        const ease = ((this.follow(now, pace, dt) - turning) * PRO.calm + turning * PRO.free) * clamp((pace - 5) / 5, 0, 1);
+        const ease = ((this.follow(now, pace, dt) - turning) * (ride ? RIDER.calm : PRO.calm) + turning * (ride ? RIDER.free : PRO.free)) * clamp((pace - 5) / 5, 0, 1);
         body.setAngvel(add(body.angvel(), mul(up, (ease + this.pull() * PRO.pull) * dt)), true);
         this.slideOut(Math.abs(this.askew), pace, dt);
       } else if (this.grounded >= 2) {
