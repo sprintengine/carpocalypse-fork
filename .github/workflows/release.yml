@@ -71,8 +71,8 @@ jobs:
             echo "::error::Nothing went live. Add the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, then run this again."
             exit 1
           fi
-          # Anybody can read this log, and the address on workers.dev has the name of the account in it.
-          npx wrangler deploy 2>&1 | sed -E 's/[A-Za-z0-9.-]+\.workers\.dev/(address on workers.dev)/g'
+          # Anybody can read this log. The address on workers.dev has the name of the account in it, and a refused token prints an email.
+          npx wrangler deploy 2>&1 | sed -E 's/[A-Za-z0-9.-]+\.workers\.dev/(address on workers.dev)/g; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+/(email)/g'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
