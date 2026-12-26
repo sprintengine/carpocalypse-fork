@@ -228,7 +228,7 @@ export class PickupModels {
       if (!s.group.visible) return;
       const up = pickups.up(i);
       // It is dim while this player cannot have it.
-      const want = !up ? 0 : me && what === 'doom' && !pickups.mayTake(me, what) ? 0.3 : 1;
+      const want = !up ? 0 : me && !pickups.mayTake(me, what) ? 0.3 : 1;
       s.level += (want - s.level) * (1 - Math.exp(-dt * (up ? 6 : 22)));
       const { at } = pickups.taken[i];
       s.ring.uniforms.uLevel.value = up ? 1 : clamp(at === null ? time / PICKUP[what].from : (time - at) / PICKUP[what].again, 0, 0.99);
