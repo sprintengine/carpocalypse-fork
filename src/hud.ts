@@ -43,6 +43,7 @@ export class Hud {
     set('#lap', !track.round ? `${(left / 1000).toFixed(1)} km` : `${Math.min(r.laps, Math.max(1, Math.floor(me.progress / track.length) + 1))}/${r.laps}`);
     set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6 * PACE)}<small> km/h</small>`);
     document.body.style.setProperty('--fuel', me.fuel.toFixed(3));
+    document.body.classList.toggle('gold', me.gold > 0);
     document.body.classList.toggle('armed', r.bombs.ready(me));
     document.body.classList.toggle('bombless', !me.armed);
     const { lit } = me.vehicle;

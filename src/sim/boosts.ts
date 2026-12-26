@@ -25,6 +25,8 @@ export const BOOST = { half: 1.9, length: 13, seconds: 1, push: 13, bike: 0.35 }
  * best, and `push` how much harder it pushes than the others. Light cars fly far past the landing with that, so they only get `light`.
  */
 export const DOUBLE = { top: 1.5, push: 1.7, light: 1.35 };
+/** A golden boost makes the boost that somebody has earned as strong as a double strip. One that is about as strong already gets `more` on top. */
+export const GOLD = { more: 0.15 };
 export const isDouble = (top: number): boolean => top >= DOUBLE.top;
 
 const cache = new WeakMap<Track, Boost[]>();

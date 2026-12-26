@@ -3,7 +3,9 @@ import { readMine, readNews, writeMine, writeNews } from '../src/net/wire';
 import { mapsFor, trackOf, type MapId } from '../src/sim/maps';
 import { DOOM, PICKUP, pieceAt, type Pickup } from '../src/sim/pickups';
 import { type Moving, DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
+import { RIDE } from '../src/sim/ride';
 import { len, sub } from '../src/sim/vec';
+import { HEFT } from '../src/sim/weight';
 import { HOME, MOBILE, racing, WIFI } from './network';
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -46,11 +48,11 @@ function onto(race: Race, r: Racer, i: number): void {
   Object.assign(r, { s: q.s, route: q.route, progress: q.s - race.track.startS, wait: 0, burn: 0 });
 }
 
-test.each(maps)('there are some of both on %s, on solid road and away from each other', (map) => {
+test.each(maps)('there are some of each kind on %s, on solid road and away from each other', (map) => {
   const race = new Race(trackOf(map), [], 1);
   const { places } = race.pickups!;
   expect(places.filter((p) => p.what === 'charge').length).toBeGreaterThan(2);
-  expect(places.filter((p) => p.what === 'doom').length).toBeGreaterThan(0);
+  for (const what of ['doom', 'gold'] as const) expect(places.filter((p) => p.what === what).length).toBeGreaterThan(0);
   for (const p of places) {
     const q = race.track.sampleAt(p.route, p.s);
     expect(q.solid).toBe(true);
@@ -513,4 +515,87 @@ test('online the server gives it to one of them, and everybody sees the same dis
   // It does not begin again with late news.
   expect(server.pickups!.strike?.n ?? null).not.toBe(strike!.n);
   for (const q of friends) expect(q.race!.pickups!.strike?.n ?? null).not.toBe(strike!.n);
+});
+
+const KINDS = ['jeep', 'bike', 'buggy', 'truck', 'tanker'] as const;
+test.each(KINDS)('the golden arrows fill the boost of a %s, and it stays golden until a full one is used up', (kind) => {
+  const race = new Race(trackOf('snowpark'), [kind], 3, 3, 1);
+  race.time = PICKUP.gold.from + 1;
+  const [a] = race.racers;
+  a.fuel = 0.1;
+  onto(race, a, find(race, 'gold'));
+  expect(step(race, 0.1).filter((e) => e.type === 'pickup')).toMatchObject([{ id: a.id, what: 'gold' }]);
+  expect(a).toMatchObject({ fuel: 1, gold: 1 });
+  // It stays golden while nobody uses it, and earning more boost does not make it last longer.
+  put(race, a, 300, 0, 20);
+  Object.assign(a, { fuel: 1, gold: 1 });
+  Object.assign(a.controls, { throttle: 0, boost: false, move: false });
+  step(race, 1, () => Object.assign(a.controls, { throttle: 0, boost: false, move: false }));
+  expect(a.gold).toBe(1);
+  let used = 0;
+  for (let i = 0; i < 40 && a.gold; i++) {
+    put(race, a, 300, 0, 20);
+    a.fuel = 1;
+    step(race, 0.25, () => {
+      Object.assign(a.controls, { throttle: 1, boost: true, move: false });
+      if (a.vehicle.lit) used += DT;
+    });
+  }
+  expect(a.gold).toBe(0);
+  expect(used).toBeGreaterThan(a.vehicle.spec.boost.seconds * 0.9);
+  expect(used).toBeLessThan(a.vehicle.spec.boost.seconds + 0.5);
+  step(race, DT);
+  expect(a.vehicle.blazing).toBe(false);
+  race.dispose();
+});
+
+test.each(KINDS)('a golden boost makes a %s of a person faster than a normal one', (kind) => {
+  const fastest = (gold: number): number => {
+    const race = new Race(trackOf('yard'), [kind], 5, undefined, undefined, undefined, 'test');
+    const [a] = race.racers;
+    const v = a.vehicle;
+    if (kind === 'bike') v.ride = RIDE;
+    else Object.assign(v, { pro: true, weight: HEFT });
+    v.place({ x: -200, y: race.track.heightAt(-200, -8) + 1, z: -8 }, Math.PI / 2, v.spec.vmax * 0.9);
+    let best = 0;
+    step(race, 1.7, () => {
+      Object.assign(a, { fuel: 1, gold });
+      Object.assign(a.controls, { throttle: 1, boost: true });
+      best = Math.max(best, v.speed);
+    });
+    race.dispose();
+    return best;
+  };
+  const [plain, gold] = [fastest(0), fastest(1)];
+  expect(gold - plain, `${plain} and ${gold}`).toBeGreaterThan(3);
+});
+
+test('a bot gets less out of a golden boost, because it is light', () => {
+  const race = new Race(trackOf('canyon'), ['jeep'], 1, 3, 2);
+  step(race, 0.1);
+  for (const r of race.racers) r.vehicle.golden = true;
+  const [me, bot] = race.racers.map((r) => r.vehicle['ownTop']);
+  expect(me).toBe(1.5);
+  expect(bot).toBeLessThan(1.4);
+  race.dispose();
+});
+
+test('online whoever takes the golden arrows gets them once, and the others see that the boost is golden', () => {
+  const { net, friends } = racing([WIFI, MOBILE]);
+  net.run(8);
+  const server = [...net.rooms.values()][0]['race']!;
+  const [a, b] = friends;
+  const me = a.race!.racers[a.you];
+  me.fuel = 0;
+  const i = find(server, 'gold');
+  server.pickups!.taken[i] = { at: server.time, by: a.you };
+  server.pickups!['give'](server.racers[a.you], i);
+  const golden = (): boolean[] => [me, server.racers[a.you], b.race!.racers[a.you]].map((r) => r.gold > 0);
+  for (let n = 0; n < 40 && golden().includes(false); n++) net.run(0.05);
+  expect(golden()).toEqual([true, true, true]);
+  expect(b.race!.racers[b.you].gold).toBe(0);
+  // Once it is used up it stays used up, whatever older messages say.
+  me.gold = 0;
+  net.run(1);
+  expect(golden()).toEqual([false, false, false]);
 });

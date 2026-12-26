@@ -130,7 +130,7 @@ function putMoving(v: DataView, o: number, r: Racer): void {
   const move = r.whom.reduce((n, id) => n | (1 << id), r.uses << USES);
   v.setUint16(o + 33, move & 0xffff);
   v.setUint8(o + 35, move >> 16);
-  v.setUint8(o + 36, (r.vehicle.ghost ? 1 : 0) | (r.armed ? 2 : 0) | (r.holds ? 4 : 0) | (r.calls ? 8 : 0));
+  v.setUint8(o + 36, (r.vehicle.ghost ? 1 : 0) | (r.armed ? 2 : 0) | (r.holds ? 4 : 0) | (r.calls ? 8 : 0) | (r.gold > 0 ? 16 : 0));
   v.setUint8(o + 37, r.seen | (r.fills << 4));
 }
 
@@ -156,6 +156,7 @@ function getMoving(v: DataView, o: number): Moving {
     fills: v.getUint8(o + 37) >> 4,
     holds: !!(v.getUint8(o + 36) & 4),
     calls: !!(v.getUint8(o + 36) & 8),
+    gold: !!(v.getUint8(o + 36) & 16),
   };
 }
 

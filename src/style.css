@@ -18,6 +18,8 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #fuel { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(44px, 10vh, 88px) + 6px); width: clamp(130px, 17vw, 230px); height: clamp(12px, 2vh, 18px); border-radius: 9px; background: rgb(42 20 8 / .75); }
 #fuel i { display: block; width: calc(var(--fuel, 0) * 100%); min-width: 0; height: 100%; border-radius: inherit; background: #38b6ff; }
 #fuel.lit i { background: #e8fbff; box-shadow: 0 0 16px #38b6ff; }
+.gold #fuel i { background: #ffb31a; box-shadow: 0 0 14px #ff9a1a; }
+.gold #fuel.lit i { background: #fff0b8; box-shadow: 0 0 22px #ffb31a; }
 #fuel b { position: absolute; right: calc(100% + 10px); top: 50%; translate: 0 -50%; padding: 0 .5em; border-radius: 1em; font-size: 16px; font-style: normal; line-height: 1.5; background: rgb(34 12 5 / .75); }
 #fuel b { white-space: nowrap; }
 #fuel b::before { content: attr(data-key); }
@@ -171,6 +173,7 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #pad .hand { left: max(20px, env(safe-area-inset-left)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + min(23vh, 90px) + 12px); width: 70px; height: min(17vh, 66px); display: grid; place-items: center; background: rgb(150 30 14 / .85); }
 #pad .hand svg { height: 74%; fill: #fff; stroke: #fff; stroke-width: 6; stroke-linecap: round; }
 #pad .pedal.on { opacity: .34; transform: perspective(300px) rotateX(24deg) scaleY(.94); }
+.gold #pad .boost i { background: #ffb31a; }
 #pad .boost.on { opacity: 1; border-color: #e8fbff; }
 #pad .gas.on { border-color: #ffd21f; }
 #pad :is(.brake, .hand).on { border-color: #ff4a26; }

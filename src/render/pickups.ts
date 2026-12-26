@@ -8,8 +8,8 @@ import type { Particles } from './fx';
 import { boulderGeometry, noiseTile } from './rock';
 import { keepWarm } from './warm';
 
-/** What they look like from far away: red fills up the special move, and violet is a disaster. */
-const COLOUR: Record<Pickup, string> = { charge: '#ff1a1a', doom: '#a02bff' };
+/** What they look like from far away: red fills up the special move, violet is a disaster, and gold is a stronger boost. */
+const COLOUR: Record<Pickup, string> = { charge: '#ff1a1a', doom: '#a02bff', gold: '#ffa800' };
 const { sin, PI, random } = Math;
 const any = (n: number): number => (random() - 0.5) * 2 * n;
 const times = (rate: number, dt: number): number => Math.floor(rate * dt + random());
@@ -86,6 +86,12 @@ function bolt(): THREE.BufferGeometry {
   const s = new THREE.Shape(([[0.18, 1], [-0.55, -0.12], [-0.05, -0.12], [-0.2, -1], [0.55, 0.22], [0.06, 0.22]] as const).map(([x, y]) => new THREE.Vector2(x * 1.05, y * 1.05).multiplyScalar(1.2)));
   return new THREE.ExtrudeGeometry(s, { depth: 0.22, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 }).translate(0, 0, -0.11);
 }
+/** Two arrows that point up, one above the other, like those on a double strip. */
+function arrows(): THREE.BufferGeometry {
+  const s = [0.05, -0.95].map((y) => new THREE.Shape([[0, 1.05], [0.95, 0.2], [0.95, -0.3], [0, 0.5], [-0.95, -0.3], [-0.95, 0.2]].map(([x, up]) => new THREE.Vector2(x, y + up))));
+  return new THREE.ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 }).translate(0, 0.35, -0.12);
+}
+const ARROWS = arrows();
 const BOLT = bolt();
 const ROCK = boulderGeometry(4, true).scale(0.62, 0.62, 0.62);
 ROCK.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(ROCK.attributes.position.count * 2), 2));
@@ -178,13 +184,14 @@ export class PickupModels {
       own.uniforms.uColour.value = new THREE.Color(COLOUR[what]);
       return own;
     });
-    if (what === 'charge') {
-      // Red in front of red would not be seen.
-      holo.uniforms.uColour.value.set('#ffb3a0');
+    if (what !== 'doom') {
+      // Red in front of red would not be seen, nor gold in front of gold.
+      holo.uniforms.uColour.value.set(what === 'gold' ? '#ffe27a' : '#ffb3a0');
+      const shape = what === 'gold' ? ARROWS : BOLT;
       // Two of them, crossed, so that one always faces the road.
-      const other = new THREE.Mesh(BOLT, holo);
+      const other = new THREE.Mesh(shape, holo);
       other.rotation.y = PI / 2;
-      icon.add(new THREE.Mesh(BOLT, holo), other);
+      icon.add(new THREE.Mesh(shape, holo), other);
     }
     else {
       icon.add(new THREE.Mesh(ROCK, holo), new THREE.Mesh(HOOP, holo));

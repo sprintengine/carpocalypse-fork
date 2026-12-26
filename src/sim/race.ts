@@ -107,6 +107,8 @@ export interface Moving {
   /** They have a disaster that they can call down, and they are asking for it now. */
   holds: boolean;
   calls: boolean;
+  /** Their boost is golden. */
+  gold: boolean;
 }
 
 /** What has happened in a race so far that the regular messages do not tell. Whoever comes into it later needs this. */
@@ -164,6 +166,8 @@ export interface Racer {
   farAt: number;
   /** How much boost they have earned, from 0 to 1. */
   fuel: number;
+  /** How much of a full boost is still golden, from 0 to 1. For whoever is driven by another computer it only says whether any is. */
+  gold: number;
   /** When their own boost was last on. */
   litAt: number;
   /** How long ago they dropped their last bomb. */
@@ -296,7 +300,7 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: mode === 'flags' ? PAINT[teamOf(id)] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0,
+        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
@@ -516,6 +520,7 @@ export class Race {
     if (m.bomb && r.dropped > TOLD * 2) this.bombs.drop(r);
     // After a reload the page learns from the server that the bomb is gone.
     r.armed = m.armed;
+    r.gold = m.gold ? r.gold || 1 : 0;
     this.moves.hear(r, m.move, jump);
     // Only whoever judges the race says who has one.
     r.calls = m.calls ? Math.max(r.calls, DT * 2) : 0;
@@ -564,11 +569,12 @@ export class Race {
   private light(r: Racer): void {
     const v = r.vehicle;
     const was = v.lit;
+    v.golden = r.gold > 0;
     if (r.remote) v.lit = !!r.controls.boost;
     else {
       v.lit = !!r.controls.boost && r.fuel > (was ? 0 : BURST.least) && v.crewed && !v.scorched && !r.burn && r.finishedAt === null && this.time >= 0 && !this.contest?.laden(r)
         && (v.airTime < 0.2 || v.rocket) && v.speed > 0;
-      if (v.lit) r.fuel = Math.max(0, r.fuel - DT / v.spec.boost.seconds);
+      if (v.lit) for (const k of ['fuel', 'gold'] as const) r[k] = Math.max(0, r[k] - DT / v.spec.boost.seconds);
     }
     if (!v.lit) return;
     if (this.time - r.litAt > 0.5) this.events.push({ type: 'boost', id: r.id });

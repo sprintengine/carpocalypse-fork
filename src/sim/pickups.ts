@@ -9,8 +9,8 @@ import type { Route, Sample, Track } from './track';
 import { add, dot, len, mul, norm, sub, v3, type V3 } from './vec';
 import { G_WORLD } from './vehicle';
 
-/** A `charge` fills up the special move at once. A `doom` lets somebody call down a disaster on whoever leads. */
-export type Pickup = 'charge' | 'doom';
+/** A `charge` fills up the special move at once. A `doom` lets somebody call down a disaster on whoever leads. A `gold` fills their boost and makes it golden until they have used a full one. */
+export type Pickup = 'charge' | 'doom' | 'gold';
 
 /** Something that hangs over the road until somebody drives through it. */
 export interface Place { what: Pickup; route: Route; s: number; lane: number; x: number; y: number; z: number }
@@ -22,6 +22,7 @@ export interface Place { what: Pickup; route: Route; s: number; lane: number; x:
 export const PICKUP: Record<Pickup, { every: number; again: number; from: number }> = {
   charge: { every: 380, again: 7, from: 0 },
   doom: { every: 1100, again: 40, from: 20 },
+  gold: { every: 1000, again: 15, from: 8 },
 };
 /** How far from its middle somebody still gets it, besides half the width of the vehicle, and how far above or below. */
 const REACH = { wide: 1.5, high: 3.5 };
@@ -111,7 +112,8 @@ export function placesOf(track: Track): Place[] {
     if (Math.abs(track.apart(track.startS, p.s)) < 80 || (!track.round && track.length - p.s < 80)) return false;
     if (route.posts?.some((q) => Math.abs(track.apart(q.s, p.s)) < 30)) return false;
     if (!track.net && track.branches.some((b) => [b.s0, b.s1].some((s) => Math.abs(track.apart(s, p.s)) < 45))) return false;
-    return [...boosts, ...out].every((b) => Math.hypot(b.x - p.x, b.z - p.z) > 35);
+    // Those that are there already lie beside the middle of the road, and so will this one.
+    return boosts.every((b) => Math.hypot(b.x - p.x, b.z - p.z) > 35) && out.every((b) => Math.hypot(b.x - p.x, b.z - p.z) > 42);
   };
   const lay = (what: Pickup, s: number, n: number): void => {
     // Near the end of a one-way map nobody could use a disaster any more.
@@ -134,9 +136,9 @@ export function placesOf(track: Track): Place[] {
     }
   };
   // The rarer ones choose first.
-  for (const what of ['doom', 'charge'] as const) {
+  for (const what of ['doom', 'gold', 'charge'] as const) {
     const n = Math.max(1, Math.round((track.length / PICKUP[what].every) * (track.round ? 1 : 1.5)));
-    for (let i = 0; i < n; i++) lay(what, ((i + 0.55) / n) * track.length, i + (what === 'doom' ? 1 : 0));
+    for (let i = 0; i < n; i++) lay(what, ((i + 0.55) / n) * track.length, i + (what === 'charge' ? 0 : 1));
   }
   known.set(track, out);
   return out;
@@ -225,7 +227,7 @@ export class Pickups {
   /** Whether this one could pick it up now. Nobody can take a disaster who is so close to the front that there is nobody to call it on, or when the race is nearly over. */
   mayTake(r: Racer, what: Pickup): boolean {
     if (!this.fit(r)) return false;
-    if (what === 'charge') return true;
+    if (what !== 'doom') return true;
     const lead = this.race.standings.find((o) => o.finishedAt === null);
     return !r.holds && !!lead && lead.progress - r.progress > DOOM.gap && this.left(lead) > LAST + SOON;
   }
@@ -392,10 +394,12 @@ export class Pickups {
   }
 
   private give(r: Racer, i: number): void {
-    if (this.places[i].what === 'charge') {
+    const { what } = this.places[i];
+    if (what === 'charge') {
       r.charge = 1;
       this.filled(r, (r.fills + 1) % 16);
-    } else r.holds = true;
+    } else if (what === 'gold') r.fuel = r.gold = 1;
+    else r.holds = true;
     this.tell(r, i);
   }
 
@@ -482,7 +486,7 @@ export class Pickups {
       if (far < -2 || far > 60 || !this.mayTake(r, q.what)) continue;
       // In an easy game nobody pushes for them, so they leave one to whoever is beside them.
       if (bite === 'easy' && racers.some((o) => o !== r && Math.hypot(o.vehicle.pos.x - r.vehicle.pos.x, o.vehicle.pos.z - r.vehicle.pos.z) < 14)) return null;
-      if (q.what === 'charge' ? r.charge < 0.75 && (r.id * 5 + i * 3 + lap) % 7 < 4 : (r.id * 3 + i + lap) % 5 < 3) return q.lane;
+      if (q.what === 'gold' ? !r.gold && (r.id * 3 + i * 2 + lap) % 5 < 2 : q.what === 'charge' ? r.charge < 0.75 && (r.id * 5 + i * 3 + lap) % 7 < 4 : (r.id * 3 + i + lap) % 5 < 3) return q.lane;
     }
     return null;
   }
@@ -529,7 +533,10 @@ export class Pickups {
       if (!this.places[i] || q.at === this.taken[i].at) return;
       this.taken[i] = q;
       const r = this.race.racers[q.by];
-      if (r && q.at !== null && !old && time - q.at < 2) this.tell(r, i);
+      if (!r || q.at === null || old) return;
+      // Everybody keeps count of their own boost, so whoever drives here fills it when the news arrives.
+      if (this.places[i].what === 'gold' && !r.remote) r.fuel = r.gold = 1;
+      if (time - q.at < 2) this.tell(r, i);
     });
     if (!call) {
       if (this.strike) this.overAt = time;
