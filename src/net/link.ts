@@ -385,6 +385,8 @@ export class Link {
     this.toldAt = now;
     n.racers.forEach((s, i) => {
       const r = race.racers[i];
+      r.holds = s.moving.holds;
+      race.pickups?.refill(r, s.moving, i === this.you, n.spell !== this.spell);
       r.place = s.place;
       r.finishedAt = s.finishedAt;
       if (i !== this.you) {
@@ -404,6 +406,7 @@ export class Link {
         race.follow(r, s.moving, 0, true);
       }
     });
+    if (n.pickups) race.pickups?.hear(n.pickups, fresh);
   }
 
   /** Call this once per frame during a race. */

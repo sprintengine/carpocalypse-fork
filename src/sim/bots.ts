@@ -255,6 +255,10 @@ export class Bots {
       const mine = this.race.track.net ? b.route === r.route : far > -4 && far < 60 && this.aim(r, b.s) === this.race.track.sampleAt(b.route, b.s);
       if (far > -4 && far < 60 && mine && (r.id * 7 + i * 3 + lap * 5) % 11 < 7) line = b.lane;
     });
+    // Whoever is after somebody lets them hang there.
+    const wish = prey ? null : this.race.pickups?.wish(r, lap) ?? null;
+    if (wish !== null && !gap) line = wish;
+    if (this.race.pickups?.wise(r)) this.race.pickups.call(r);
     // Go for whoever they are after, instead of the empty road.
     // In a tight bend everybody has enough to do, unless it is a matter of honour.
     const busy = !r.fury && this.aim(r, r.s + speed * 0.8).vmax * r.skill < speed;
@@ -267,6 +271,7 @@ export class Bots {
     if (waits && !gap) line = waits.lane;
     const free = this.past(r, line + push);
     let want = this.race.calamity?.lane(r, free) ?? free;
+    want = this.race.pickups?.lane(r, want) ?? want;
     // In a bend they come out a little beside the lane that they want. That is too close to a boulder, so they aim further.
     if (want !== free) want += (want - across) * 0.5;
     const lane = clamp(want, Math.min(0, 2.2 - target.half) - brave, Math.max(0, target.half - 2.2) + brave);

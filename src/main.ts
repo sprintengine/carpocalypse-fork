@@ -19,6 +19,7 @@ import { BUILD, isKind } from './net/wire';
 import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
 import { CalamityModel } from './render/calamity';
+import { PickupModels } from './render/pickups';
 import { Director } from './render/director';
 import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
@@ -262,6 +263,7 @@ let raceSeed = 0;
 let actors: Actors | null = null;
 /** The boulder, the tree or whatever else comes down near the end. */
 let calamity: CalamityModel | null = null;
+let pickups: PickupModels | null = null;
 /** What hangs over the other vehicles. */
 let discs: Discs | null = null;
 /** Only in capture the flag. */
@@ -423,8 +425,12 @@ function extras(): void {
   beware(false);
   director = new Director(race, actors);
 }
-/** Gets the calamity of this race ready. */
+/** Gets the calamity of this race ready, and whatever lies on the road. */
 function beware(heard: boolean): void {
+  if (race!.pickups) {
+    pickups = new PickupModels(race!, race!.pickups, heard ? mine : -1, stage.fx, lean, heard ? sound : null);
+    scene.add(pickups.group);
+  }
   if (!race!.calamity) return;
   calamity = new CalamityModel(race!, stage, lean, heard ? sound : null);
   scene.add(calamity.group);
@@ -439,6 +445,11 @@ function clear(): void {
     calamity.dispose();
   }
   calamity = null;
+  if (pickups) {
+    scene.remove(pickups.group);
+    pickups.dispose();
+  }
+  pickups = null;
   if (actors) {
     scene.remove(actors.group);
     actors.dispose();
@@ -1004,6 +1015,7 @@ function frame(now: number): void {
       }
       actors.draw(acc / DT, dt, camera.position);
       calamity?.draw(acc / DT, dt, camera.position);
+      pickups?.draw(acc / DT, dt, camera.position);
       for (const e of race.events) effects.handle(e, showing());
       race.events = [];
       effects.trail(dt, showing());
@@ -1031,6 +1043,8 @@ function frame(now: number): void {
     actors.draw(acc / DT, dt, camera.position);
     if (!podium && calamity) chase.jolt(calamity.draw(acc / DT, dt, camera.position));
     if (calamity) calamity.group.visible &&= !podium;
+    if (!podium && pickups) chase.jolt(pickups.draw(acc / DT, dt, camera.position));
+    if (pickups) pickups.group.visible = !podium;
     // A race that waits is quiet.
     if (waits || podium) sound.quake(0);
     discs?.draw();
