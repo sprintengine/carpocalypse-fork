@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { COARSE } from '../src/render/snow';
 import { headed, pointed } from '../src/sim/foresee';
 import { isMap, trackOf, MAP_IDS } from '../src/sim/maps';
 import { FIELDS, JUMPS, KICKS, REACH, runUp } from '../src/sim/maps/yard';
@@ -25,6 +26,10 @@ describe('the test yard', () => {
     expect(mistakes(track)).toEqual([]);
     expect(MAP_IDS).not.toContain('yard');
     expect(isMap('yard')).toBe(false);
+  });
+
+  it('can be drawn, as every map can, because the land divides into whole tiles', () => {
+    for (const id of [...MAP_IDS, 'yard'] as const) for (const n of [trackOf(id).world.nx, trackOf(id).world.nz]) expect(n % COARSE, id).toBe(0);
   });
 
   it('has every road jump of the maps, with the same lip, gap and landing', () => {

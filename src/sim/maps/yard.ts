@@ -10,7 +10,8 @@ import type { Gap, Ground, MapData, P, Way } from './map';
  * kind of ground, and in the south stands every ramp of the open maps.
  */
 const GROUND = 6;
-const HALF: [number, number] = [230, 398];
+/** The ground is drawn in tiles, so both have to be multiples of `COARSE` in `src/render/snow.ts`. */
+const HALF: [number, number] = [230, 400];
 /** Where the flat ground ends in the north and in the south. */
 const [NORTH, SOUTH] = [-378, 324];
 /** Every road runs along X, from here to the same distance on the other side. */
