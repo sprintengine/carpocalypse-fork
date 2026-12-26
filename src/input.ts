@@ -95,20 +95,27 @@ export class Input {
       }
       return best;
     };
-    let hand = -1;
-    let x0 = 0;
+    /** The thumbs that could steer, with where each one has its middle. The first one does, and when it goes away, the next one takes over from there. */
+    const hands = new Map<number, { x0: number; x: number }>();
+    /** This far from the middle is all the way, in points. */
+    const full = 85;
+    const turn = (): void => {
+      const [hand] = hands.values();
+      const t = hand ? (hand.x - hand.x0) / full : 0;
+      this.steerTouch = Math.sign(t) * Math.abs(t) ** 1.25;
+      pad.classList.toggle('steering', !!hand);
+    };
     const eye = pad.querySelector<HTMLElement>('[data-behind]')!;
     const peek = (id: number): void => {
       this.glance = id;
       eye.classList.toggle('on', id >= 0);
     };
     const lift = (): void => {
-      hand = -1;
+      hands.clear();
+      turn();
       peek(-1);
-      this.steerTouch = 0;
       feet.clear();
       press();
-      pad.classList.remove('steering');
     };
     addEventListener('blur', lift);
     this.release = lift;
@@ -134,11 +141,10 @@ export class Input {
       if (pedal) {
         feet.set(e.pointerId, pedal);
         press();
-      } else if (hand < 0) {
+      } else {
         // Any other place on the screen steers, starting from wherever the thumb lands.
-        hand = e.pointerId;
-        x0 = e.clientX;
-        pad.classList.add('steering');
+        hands.set(e.pointerId, { x0: e.clientX, x: e.clientX });
+        turn();
       }
     });
     pad.addEventListener('pointermove', (e) => {
@@ -149,22 +155,25 @@ export class Input {
           feet.set(e.pointerId, next);
           press();
         }
-      } else if (e.pointerId === hand) {
-        const full = 85;
+      } else {
+        const hand = hands.get(e.pointerId);
+        if (!hand) return;
+        hand.x = e.clientX;
         // The middle follows a long swipe, so that turning back works at once.
-        x0 = Math.min(e.clientX + full, Math.max(e.clientX - full, x0));
-        const t = (e.clientX - x0) / full;
-        this.steerTouch = Math.sign(t) * Math.abs(t) ** 1.25;
+        hand.x0 = Math.min(hand.x + full, Math.max(hand.x - full, hand.x0));
+        turn();
       }
     });
     const end = (e: PointerEvent): void => {
       if (e.pointerId === this.glance) peek(-1);
       if (feet.delete(e.pointerId)) {
         press();
-      } else if (e.pointerId === hand) {
-        hand = -1;
-        this.steerTouch = 0;
-        pad.classList.remove('steering');
+      } else {
+        const [first, next] = hands.entries();
+        if (!hands.delete(e.pointerId)) return;
+        // The other thumb goes on with the bend where this one leaves it.
+        if (next && first[0] === e.pointerId) next[1].x0 = next[1].x - (first[1].x - first[1].x0);
+        turn();
       }
     };
     pad.addEventListener('pointerup', end);
@@ -176,7 +185,7 @@ export class Input {
     this.wheel = pad.querySelector<SVGElement>('.wheel g')!;
   }
 
-  /** On a phone the gas is always down, unless somebody brakes or wants a pedal for it. Then one thumb steers, and the other has everything else. */
+  /** On a phone the gas is always down, unless somebody brakes or wants a pedal for it. Then there is no wheel, and either thumb steers wherever there is no button. */
   get auto(): boolean {
     return this.easy;
   }

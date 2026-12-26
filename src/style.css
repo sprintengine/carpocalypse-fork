@@ -196,11 +196,13 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #pad .behind { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + min(46vh, 190px) + 5px); width: clamp(40px, 15vh, 60px); height: clamp(40px, 15vh, 60px); padding: min(3vh, 11px); border-radius: 50%; background: rgb(42 38 41 / .6); border: 3px solid rgb(255 255 255 / .75); pointer-events: auto; }
 #pad .behind.on { border-color: #ffd21f; }
 #pad .behind svg { display: block; width: 100%; fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
-/* With the automatic gas, the left thumb steers, and everything else is under the right one. */
-.easy #pad .gas { display: none; }
-.easy #pad .wheel { left: max(26px, env(safe-area-inset-left)); right: auto; }
-.easy #pad .boost { left: auto; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); width: 96px; height: min(42vh, 168px); }
-.easy #pad :is(.brake, .hand) { left: auto; right: calc(max(20px, env(safe-area-inset-right)) + 110px); width: 92px; }
+/* With the automatic gas, either thumb steers wherever there is no button. What makes them faster or attacks is on the left, and what slows them down on the right. */
+.easy #pad :is(.gas, .wheel) { display: none; }
+.easy #pad .boost { bottom: max(20px, env(safe-area-inset-bottom)); left: max(20px, env(safe-area-inset-left)); width: 96px; height: min(42vh, 168px); }
+.easy #pad :is(.trick, .lob) { left: calc(max(20px, env(safe-area-inset-left)) + 112px); right: auto; width: min(19vh, 76px); height: min(19vh, 76px); bottom: max(20px, env(safe-area-inset-bottom)); }
+.easy #pad .trick { bottom: calc(max(20px, env(safe-area-inset-bottom)) + min(23vh, 92px)); }
+.easy #pad .brake { left: auto; right: max(20px, env(safe-area-inset-right)); width: 104px; height: min(42vh, 168px); }
+.easy #pad .hand { left: auto; right: calc(max(20px, env(safe-area-inset-right)) + 118px); bottom: max(20px, env(safe-area-inset-bottom)); width: 80px; height: min(24vh, 94px); }
 #turn { z-index: 5; background: #e2622a; text-align: center; text-transform: uppercase; font-size: 28px; }
 #turn svg { position: absolute; left: 50%; top: 42%; width: 190px; margin: -95px; fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; animation: turn 2.4s ease-in-out infinite; }
 #turn p { position: absolute; top: calc(42% + 110px); left: 0; right: 0; }
@@ -550,5 +552,5 @@ body:not(.race) #yard, .settings #yard { display: none; }
   #ride small { display: none; }
   #ride:not(.folded) { width: min(420px, 100%); }
   #ride .knobs { grid-template-columns: 1fr 1fr; }
-  .touch #ride { margin-left: 190px; }
+  .touch #ride { margin-left: 210px; }
 }
