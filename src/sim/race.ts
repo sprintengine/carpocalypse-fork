@@ -675,6 +675,7 @@ export class Race {
     if (strip) {
       if (v.nitro < BOOST.seconds / 2) this.events.push({ type: 'boost', id: r.id });
       v.nitro = BOOST.seconds;
+      v.double = isDouble(strip.top) ? BOOST.seconds : 0;
       // A bike is light and fast already, so it gets less. Otherwise it flies past the landings.
       const top = isDouble(strip.top) && v.kind !== 'bike' && v.weight.fall <= 1 ? DOUBLE.light : strip.top;
       v.nitroTop = 1 + (top - 1) * (v.kind === 'bike' ? BOOST.bike : 1);

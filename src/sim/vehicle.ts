@@ -236,6 +236,8 @@ export class Vehicle {
   nitro = 0;
   /** The top speed that the last strip allows, compared with normal. */
   nitroTop = 1;
+  /** Seconds that a double strip still counts. Whatever it gives this vehicle, the flame is golden. */
+  double = 0;
   /** Seconds that the jets of a bike still push. */
   jet = 0;
   /** Seconds that the tyres are still scorched from driving through fire. */
@@ -391,7 +393,7 @@ export class Vehicle {
 
   /** The strongest kind of boost is on, which burns gold. */
   get blazing(): boolean {
-    return (this.lit && this.golden) || (this.nitro > 0 && isDouble(this.nitroTop));
+    return (this.lit && this.golden) || this.double > 0 || (this.nitro > 0 && isDouble(this.nitroTop));
   }
 
   /** Any boost is on, from a strip or from the driver. */
@@ -415,7 +417,7 @@ export class Vehicle {
     this.expected = this.body.linvel();
     this.steerAngle = this.hindAngle = 0;
     this.airTime = 0;
-    this.nitro = this.jet = this.scorched = this.oiled = 0;
+    this.nitro = this.double = this.jet = this.scorched = this.oiled = 0;
     [this.slid, this.headed] = [0, null];
     [this.bending, this.went, this.lately] = [0, null, 0];
     this.wind(speed);
@@ -528,6 +530,7 @@ export class Vehicle {
     const lame = this.crewed && !!this.lost;
     const sag = gravity / 105;
     this.nitro = Math.max(0, this.nitro - dt);
+    this.double = Math.max(0, this.double - dt);
     this.scorched = Math.max(0, this.scorched - dt);
     this.oiled = Math.max(0, this.oiled - dt);
     if (this.jet) {
