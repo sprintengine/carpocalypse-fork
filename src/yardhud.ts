@@ -22,7 +22,7 @@ type Steering = keyof typeof STEERING;
 /** Tyres that decide everything know nothing about a rider who leans, so a bike has ways of its own. */
 const WAYS: Record<'car' | 'bike', Steering[]> = { car: ['now', 'drift', 'rally', 'look', 'pro'], bike: ['now', 'drift', 'rally', 'look', 'carve', 'scramble'] };
 const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN', 'KeyG'];
-const WEIGHTS: Record<Part, string> = { fall: 'Fall', springs: 'Springs', turning: 'Turning', tyres: 'Tyres', pulling: 'Pulling' };
+const WEIGHTS: Record<Part, string> = { fall: 'Fall', springs: 'Springs', turning: 'Turning', tyres: 'Tyres', pulling: 'Engine' };
 const HEAVIER = ['KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP'];
 /** What makes the car heavier. It outlasts a change of vehicle, too. */
 const heavy = new Set<Part>();
