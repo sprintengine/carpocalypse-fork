@@ -2,6 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { BOOST } from './boosts';
 import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
+import type { Ride } from './ride';
 import { DRIVEN, PRO, roll, slipOn, type Turning } from './tyre';
 import { WATER_Y, type Track } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, yawQ, type Q4, type V3 } from './vec';
@@ -226,6 +227,8 @@ export class Vehicle {
   askew = 0;
   /** Another way to steer. Only the test yard sets it. */
   feel: Feel | null = null;
+  /** How somebody rides a bike. Without it, a bike goes the simpler way of the bots. */
+  ride: Ride | null = null;
   /** Rally Pro: the tyres alone decide. It is how people drive cars. Bikes, and the bots, drive the other way. */
   get pro(): boolean {
     return this.tyred;
