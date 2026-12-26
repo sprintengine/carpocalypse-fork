@@ -263,7 +263,7 @@ test('nobody can throw friends, or everybody on the map, or again and again, wha
   const says = (uses: number, whom: number[]): number[] => {
     race.events = [];
     const m = readMine(writeMine(a, 1, 1, 0))!.me;
-    race.follow(a, { ...m, move: { uses, whom, spent: false } }, 0);
+    race.follow(a, { ...m, move: { uses, whom, seen: 0 } }, 0);
     return race.events.flatMap((e) => (e.type === 'struck' ? [e.id] : []));
   };
   const all = race.racers.map((r) => r.id);
@@ -286,10 +286,10 @@ test('nobody is thrown again by messages from before a bot used the bumper for s
   old.vehicle.place(add(pos, v3(fwd.x * 6, 0, fwd.z * 6)), 0, 0);
   Object.assign(a, { uses: 5, used: 0, whom: [] });
   // The first one must not make the next ones look new.
-  for (let i = 0; i < 3; i++) race.moves.hear(a, { uses: 4, whom: [old.id], spent: false }, false);
+  for (let i = 0; i < 3; i++) race.moves.hear(a, { uses: 4, whom: [old.id], seen: 0 }, false);
   expect(race.events.filter((e) => e.type === 'struck')).toEqual([]);
   // Somebody else that the last use has caught as well still flies.
-  race.moves.hear(a, { uses: 5, whom: [old.id], spent: false }, false);
+  race.moves.hear(a, { uses: 5, whom: [old.id], seen: 0 }, false);
   expect(race.events.filter((e) => e.type === 'struck')).toHaveLength(1);
   race.dispose();
 });
@@ -418,17 +418,17 @@ test('whoever comes back to a page that slept sees the next move at once, and no
   race.time = 5;
   const [jeep, buggy] = race.racers;
   jeep.remote = buggy.remote = true;
-  race.moves.hear(jeep, { uses: 1, whom: [], spent: false }, false);
+  race.moves.hear(jeep, { uses: 1, whom: [], seen: 0 }, false);
   expect(jeep.used).toBe(0);
   // The page slept for a while, and hardly any of its own time has passed.
-  race.moves.hear(jeep, { uses: 1, whom: [], spent: false }, true);
+  race.moves.hear(jeep, { uses: 1, whom: [], seen: 0 }, true);
   race.events = [];
-  race.moves.hear(jeep, { uses: 2, whom: [], spent: false }, false);
+  race.moves.hear(jeep, { uses: 2, whom: [], seen: 0 }, false);
   expect(race.events.filter((e) => e.type === 'move')).toHaveLength(1);
 
-  race.moves.hear(buggy, { uses: 1, whom: [], spent: false }, false);
+  race.moves.hear(buggy, { uses: 1, whom: [], seen: 0 }, false);
   buggy.whom.push(jeep.id);
-  race.moves.hear(buggy, { uses: 1, whom: [], spent: false }, true);
+  race.moves.hear(buggy, { uses: 1, whom: [], seen: 0 }, true);
   expect(buggy.whom).toEqual([jeep.id]);
   race.dispose();
 });

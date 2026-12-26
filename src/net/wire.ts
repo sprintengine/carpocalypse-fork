@@ -90,8 +90,8 @@ export type Tell =
 /** The most, in seconds, that somebody is moved ahead to make up for the age of their message. */
 export const MAX_AGE = 0.5;
 
-const STATE = 37;
-/** The last byte says whether others go through them, and whether they still have their bomb. The three before it are about the special move: one bit for everybody whom it was used on, and from this bit on how often it was used. */
+const STATE = 38;
+/** The last byte is about refills. The one before it says whether others go through them, and whether they still have their bomb. The three before that one are about the special move: one bit for everybody whom it was used on, and from this bit on how often it was used. */
 const USES = 20;
 const EACH = STATE + 9;
 const HEAD = 16;
@@ -100,8 +100,8 @@ const LYING = 8;
 const TAIL = 7 + 2 * LYING;
 /** In infected, this comes there instead: the round, and when it began and ended. */
 const ROUND = 13;
-/** In a race, these come after the vehicles: when each thing on the road was taken, by whom, and how often they had used their move, and the disaster that is on. The last byte says how many things there are. */
-const TAKEN = 6;
+/** In a race, these come after the vehicles: when each thing on the road was taken and by whom, and the disaster that is on. The last byte says how many things there are. */
+const TAKEN = 5;
 const CALL = 20;
 /** The first byte of the news says what people play. A page's own message starts with 2. */
 /** Nobody plays in the test yard over the network. */
@@ -130,7 +130,8 @@ function putMoving(v: DataView, o: number, r: Racer): void {
   const move = r.whom.reduce((n, id) => n | (1 << id), r.uses << USES);
   v.setUint16(o + 33, move & 0xffff);
   v.setUint8(o + 35, move >> 16);
-  v.setUint8(o + 36, (r.vehicle.ghost ? 1 : 0) | (r.armed ? 2 : 0) | (r.holds ? 4 : 0) | (r.calls ? 8 : 0) | (r.spent ? 16 : 0));
+  v.setUint8(o + 36, (r.vehicle.ghost ? 1 : 0) | (r.armed ? 2 : 0) | (r.holds ? 4 : 0) | (r.calls ? 8 : 0));
+  v.setUint8(o + 37, r.seen | (r.fills << 4));
 }
 
 function getMoving(v: DataView, o: number): Moving {
@@ -151,7 +152,8 @@ function getMoving(v: DataView, o: number): Moving {
     bomb: !!(f & 128),
     ghost: !!(v.getUint8(o + 36) & 1),
     armed: !!(v.getUint8(o + 36) & 2),
-    move: { uses: move >> USES, whom: Array.from({ length: USES }, (_, i) => i).filter((i) => move & (1 << i)), spent: !!(v.getUint8(o + 36) & 16) },
+    move: { uses: move >> USES, whom: Array.from({ length: USES }, (_, i) => i).filter((i) => move & (1 << i)), seen: v.getUint8(o + 37) & 15 },
+    fills: v.getUint8(o + 37) >> 4,
     holds: !!(v.getUint8(o + 36) & 4),
     calls: !!(v.getUint8(o + 36) & 8),
   };
@@ -255,7 +257,6 @@ function putPickups(v: DataView, o: number, { taken, call }: PickupNews): void {
   taken.forEach((q, i) => {
     v.setFloat32(o + i * TAKEN, q.at ?? -1);
     v.setUint8(o + i * TAKEN + 4, q.by & 255);
-    v.setUint8(o + i * TAKEN + 5, q.uses);
   });
   const p = o + taken.length * TAKEN;
   v.setFloat32(p, call?.since ?? -1);
@@ -273,7 +274,7 @@ function getPickups(v: DataView, o: number): PickupNews {
   const [k, by, route] = [4, 5, 6].map((i) => v.getUint8(p + i));
   const [s, far, pace] = [7, 11, 15].map((i) => v.getFloat32(p + i));
   return {
-    taken: Array.from({ length: n }, (_, i) => ({ at: maybe(v.getFloat32(o + i * TAKEN)), by: v.getUint8(o + i * TAKEN + 4), uses: v.getUint8(o + i * TAKEN + 5) })),
+    taken: Array.from({ length: n }, (_, i) => ({ at: maybe(v.getFloat32(o + i * TAKEN)), by: v.getUint8(o + i * TAKEN + 4) })),
     call: since === null ? null : { n: k, by, since, route, s, far, pace, open: v.getInt8(p + 19) },
   };
 }

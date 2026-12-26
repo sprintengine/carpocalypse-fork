@@ -2,7 +2,7 @@ import { beforeAll, expect, test, vi } from 'vitest';
 import { readMine, readNews, writeMine, writeNews } from '../src/net/wire';
 import { mapsFor, trackOf, type MapId } from '../src/sim/maps';
 import { DOOM, PICKUP, pieceAt, type Pickup } from '../src/sim/pickups';
-import { DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
+import { type Moving, DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import { len, sub } from '../src/sim/vec';
 import { HOME, MOBILE, racing, WIFI } from './network';
 
@@ -234,15 +234,14 @@ test('others believe a second move right after the first one when there was a re
   const a = race.racers[0];
   put(race, a, 300, 0, 25);
   a.remote = true;
-  race.moves.hear(a, { uses: 1, whom: [], spent: false }, false);
+  race.moves.hear(a, { uses: 1, whom: [], seen: 0 }, false);
   step(race, 0.3);
-  race.moves.hear(a, { uses: 2, whom: [], spent: false }, false);
+  race.moves.hear(a, { uses: 2, whom: [], seen: 0 }, false);
   expect(step(race, DT).some((e) => e.type === 'move')).toBe(false);
-  const taken = race.pickups!.taken.map((q) => ({ ...q }));
-  taken[find(race, 'charge')] = { at: race.time, by: a.id, uses: 2 };
   // One message may tell of the refill and of the move after it.
-  race.pickups!.expect({ taken, call: null });
-  race.moves.hear(a, { uses: 3, whom: [], spent: false }, false);
+  race.pickups!.refill(a, { fills: 1, move: { uses: 3, whom: [], seen: 1 } } as unknown as Moving, false, false);
+  race.moves.hear(a, { uses: 3, whom: [], seen: 1 }, false);
+  expect(a.charge).toBe(0);
   expect(race.events.some((e) => e.type === 'move')).toBe(true);
   race.dispose();
 });
@@ -272,8 +271,8 @@ test('a refill from while a bot stood in for somebody is there when they come ba
   net.run(4.5);
   // The bot has used the move, and has driven through a refill after that.
   const r = server.racers[f.you];
-  Object.assign(r, { charge: 1, uses: (r.uses + 1) % 16 });
-  server.pickups!.taken[find(server, 'charge')] = { at: server.time, by: f.you, uses: r.uses };
+  r.uses = (r.uses + 1) % 16;
+  server.pickups!['give'](r, find(server, 'charge'));
   f.race!.racers[f.you].charge = 0;
   f.dead = false;
   f.cut();
@@ -298,39 +297,37 @@ test('a move that arrives just after a refill does not use it up', () => {
   const race = begun();
   const a = race.racers[0];
   a.remote = true;
-  race.pickups!['give'](a, find(race, 'charge'));
-  const hear = (uses: number, spent: boolean): boolean => {
-    race.moves.hear(a, { uses, whom: [], spent }, false);
+  const give = (): void => race.pickups!['give'](a, find(race, 'charge'));
+  const hear = (uses: number, seen: number): boolean => {
+    race.moves.hear(a, { uses, whom: [], seen }, false);
     return step(race, DT).some((e) => e.type === 'move');
   };
-  expect(hear(1, false)).toBe(true);
+  give();
+  expect(hear(1, 0)).toBe(true);
   expect(a.charge).toBe(1);
-  expect(hear(2, true)).toBe(true);
+  expect(hear(2, 1)).toBe(true);
   expect(a.charge).toBeLessThan(0.1);
   // One refill is good for one move, whatever their computer says.
-  expect(hear(3, false)).toBe(false);
-  for (let n = 0; n < 100; n++) step(race, DT);
-  race.pickups!['give'](a, find(race, 'charge'));
-  expect(hear(4, false)).toBe(true);
-  expect(hear(5, false)).toBe(true);
-  expect(hear(6, false)).toBe(false);
-  // A move that did come out of the refill uses it up at once.
-  for (let n = 0; n < 100; n++) step(race, DT);
-  race.pickups!['give'](a, find(race, 'charge'));
-  expect(hear(7, true)).toBe(true);
-  expect(a.charge).toBeLessThan(0.1);
-  // It can also be from the refill before.
-  for (let n = 0; n < 100; n++) step(race, DT);
-  for (let n = 0; n < 2; n++) race.pickups!['give'](a, find(race, 'charge'));
-  expect(hear(8, true)).toBe(true);
+  expect(hear(3, 0)).toBe(false);
+  expect(hear(4, 9)).toBe(false);
+  step(race, 2);
+  give();
+  expect(hear(5, 1)).toBe(true);
+  expect(hear(6, 1)).toBe(true);
+  expect(hear(7, 1)).toBe(false);
+  // A move that did come out of the refill uses it up at once, and it can also be from the one before.
+  step(race, 2);
+  give();
+  give();
+  expect(hear(8, 3)).toBe(true);
   expect(a.charge).toBe(1);
-  expect(hear(9, true)).toBe(true);
+  expect(hear(9, 4)).toBe(true);
   expect(a.charge).toBeLessThan(0.1);
-  // No message takes so long.
-  for (let n = 0; n < 100; n++) step(race, DT);
-  race.pickups!['give'](a, find(race, 'charge'));
-  for (let n = 0; n < 100; n++) step(race, DT);
-  expect(hear(10, false)).toBe(true);
+  // Two moves can come in one message.
+  step(race, 2);
+  give();
+  give();
+  expect(hear(11, 6)).toBe(true);
   expect(a.charge).toBeLessThan(0.1);
   race.dispose();
 });
@@ -354,33 +351,29 @@ test('the button is for the special move while the leader is on a shortcut that 
   race.dispose();
 });
 
-test('a refill that somebody got while the connection was down still counts', () => {
+test('whoever drives here gets a refill from the server once, and only while it is not used', () => {
   const race = begun();
   const a = race.racers[0];
-  a.charge = 0;
-  const taken = race.pickups!.taken.map((q) => ({ ...q }));
-  taken[find(race, 'charge')] = { at: race.time - 1.5, by: a.id, uses: a.uses };
-  const hear = (uses: number): void => {
-    race.pickups!.expect({ taken, call: null });
-    race.pickups!.hear({ taken, call: null }, race.racers.map((r) => (r === a ? uses : r.uses)), true);
+  const hear = (fills: number, seen: number, all = false): number => {
+    a.charge = 0;
+    race.pickups!.refill(a, { fills, move: { uses: a.uses, whom: [], seen } } as unknown as Moving, true, all);
+    return a.charge;
   };
-  hear(a.uses);
-  expect(a.charge).toBe(1);
-  expect(race.events.some((e) => e.type === 'pickup')).toBe(false);
-  // It does not count when the bot that stood in for them has used it since.
-  a.charge = 0;
-  taken[find(race, 'charge')] = { at: race.time - 1.2, by: a.id, uses: 1 };
-  hear(2);
-  expect(a.charge).toBe(0);
-  // It does when the bot had used the move before that, which this computer has not heard of.
-  taken[find(race, 'charge')] = { at: race.time - 1.3, by: a.id, uses: 2 };
-  hear(2);
-  expect(a.charge).toBe(1);
-  // And it does when they had used it themselves just before the refill, and the server heard of that just after it.
-  Object.assign(a, { charge: 0, uses: 3, used: 1.6 });
-  taken[find(race, 'charge')] = { at: race.time - 1.5, by: a.id, uses: 2 };
-  hear(3);
-  expect(a.charge).toBe(1);
+  expect(hear(1, 0)).toBe(1);
+  expect(hear(1, 0)).toBe(0);
+  // The bot that stood in for them has used this one already.
+  expect(hear(2, 2)).toBe(0);
+  // They have used their move, and the server has not heard of that yet.
+  expect(hear(3, 2)).toBe(1);
+  race.moves['use'](a, []);
+  expect(hear(3, 2)).toBe(0);
+  expect(a.seen).toBe(3);
+  expect(hear(4, 2)).toBe(1);
+  // A page that has just come knows nothing.
+  Object.assign(a, { fills: 0, seen: 0 });
+  expect(hear(12, 12, true)).toBe(0);
+  Object.assign(a, { fills: 0, seen: 0 });
+  expect(hear(12, 11, true)).toBe(1);
   race.dispose();
 });
 
@@ -438,15 +431,15 @@ test('the messages carry all of it', () => {
   expect(told().racers.map((r) => r.moving.holds)).toEqual(race.racers.map((r) => r === a));
   a.calls = 0;
   race.pickups!.call(a);
-  race.pickups!.taken[1] = { at: 12.5, by: 3, uses: 7 };
+  race.pickups!.taken[1] = { at: 12.5, by: 3 };
   step(race, DT);
   const { call, taken } = told().pickups!;
-  expect(taken[1]).toEqual({ at: 12.5, by: 3, uses: 7 });
+  expect(taken[1]).toEqual({ at: 12.5, by: 3 });
   expect(call).toMatchObject({ n: 1, by: 0, route: 0 });
   // Everybody works out the same places from it.
   const other = begun();
   other.time = race.time;
-  other.pickups!.hear({ call, taken }, other.racers.map((r) => r.uses), false);
+  other.pickups!.hear({ call, taken }, false);
   expect(other.pickups!.strike!.pieces.map((q) => q.to)).toEqual(race.pickups!.strike!.pieces.map((q) => q.to));
   other.dispose();
   race.dispose();
@@ -460,15 +453,16 @@ test('online the server gives it to one of them, and everybody sees the same dis
   const events: RaceEvent[][] = [[], []];
   // The tests throw the events away with each frame, so this listens before that.
   friends.forEach((f, i) => {
-    const { give, hit } = f.race!.pickups! as unknown as { give: (...a: unknown[]) => void; hit: (...a: unknown[]) => void };
+    const { tell, hit } = f.race!.pickups! as unknown as { tell: (...a: unknown[]) => void; hit: (...a: unknown[]) => void };
     Object.assign(f.race!.pickups!, {
-      give: (...q: unknown[]) => (events[i].push({ type: 'pickup' } as RaceEvent), give.apply(f.race!.pickups, q)),
+      tell: (...q: unknown[]) => (events[i].push({ type: 'pickup' } as RaceEvent), tell.apply(f.race!.pickups, q)),
       hit: (...q: unknown[]) => (events[i].push({ type: 'crushed' } as RaceEvent), hit.apply(f.race!.pickups, q)),
     });
   });
   // The first friend takes a refill.
   const i = find(server, 'charge');
-  server.pickups!.taken[i] = { at: server.time, by: a.you, uses: server.racers[a.you].uses };
+  server.pickups!.taken[i] = { at: server.time, by: a.you };
+  server.pickups!['give'](server.racers[a.you], i);
   // The bot that drives for them would use the move at once.
   a.race!.moves.wise = () => false;
   a.race!.racers[a.you].charge = 0;

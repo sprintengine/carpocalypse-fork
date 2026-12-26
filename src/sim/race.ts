@@ -100,8 +100,10 @@ export interface Moving {
   ghost: boolean;
   /** They still have their bomb. */
   armed: boolean;
-  /** How often they have used their special move, from 0 to 15 and round again, on whom the last time, and whether that one came out of a refill. */
-  move: { uses: number; whom: number[]; spent: boolean };
+  /** How often they have used their special move, from 0 to 15 and round again, on whom the last time, and how many refills they had heard of by then. */
+  move: { uses: number; whom: number[]; seen: number };
+  /** How many refills they have picked up, from 0 to 15 and round again. The server decides that. */
+  fills: number;
   /** They have a disaster that they can call down, and they are asking for it now. */
   holds: boolean;
   calls: boolean;
@@ -172,10 +174,11 @@ export interface Racer {
   whom: number[];
   /** How often they have used it, from 0 to 15 and round again. */
   uses: number;
-  /** They have picked up a refill since the last time that they used it. */
-  refilled: boolean;
-  /** Their last special move came out of a refill. */
-  spent: boolean;
+  /** How many refills they have picked up, and how many of those they had heard of when they last used it. Both go from 0 to 15 and round again. While they differ, there is one that they have not used. */
+  fills: number;
+  seen: number;
+  /** Their last move was from before their newest refill, and only arrived after it. */
+  late: boolean;
   /** They have picked up a disaster and not called it down yet. For so many more seconds they ask for it. */
   holds: boolean;
   calls: number;
@@ -293,7 +296,7 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: mode === 'flags' ? PAINT[teamOf(id)] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, refilled: false, spent: false, holds: false, calls: 0,
+        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);

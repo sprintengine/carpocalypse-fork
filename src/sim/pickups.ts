@@ -4,7 +4,7 @@ import { canyon } from './maps/canyon';
 import { jungle } from './maps/jungle';
 import { snowpark } from './maps/snowpark';
 import { lerp, rng } from './noise';
-import type { Race, Racer } from './race';
+import type { Moving, Race, Racer } from './race';
 import type { Route, Sample, Track } from './track';
 import { add, dot, len, mul, norm, sub, v3, type V3 } from './vec';
 import { G_WORLD } from './vehicle';
@@ -47,8 +47,6 @@ const NARROW = 3.4;
 const HIT = { keep: 0.3, up: 4.5, side: 2.5 };
 /** For so long a page goes on asking the server for it after somebody has pressed the button, in seconds. */
 const ASKS = 1;
-/** A refill still counts when the news of it is this old, in seconds. */
-const LATE = 8;
 /** Bots leave a leader alone who had one less than so many seconds ago. */
 const MERCY = { carnage: 50, easy: 90 };
 
@@ -89,8 +87,8 @@ export interface Piece {
   free: number;
   p: Sample;
 }
-/** When somebody last took one of the things on the road, who that was, and how often they had used their special move by then. */
-export interface Taken { at: number | null; by: number; uses: number }
+/** When somebody last took one of the things on the road, and who that was. */
+export interface Taken { at: number | null; by: number }
 /** What the server tells about all this. */
 export interface PickupNews { taken: Taken[]; call: Call | null }
 
@@ -195,11 +193,6 @@ export class Pickups {
   private count = 0;
   /** Whether there was a place for one ahead of the leader the last time that somebody looked. */
   private looked: { id: number; at: number; fits: boolean } | null = null;
-  /** Who has had a refill since the last move of theirs: when that was, and whether they still had the one before it. */
-  private readonly filled = new Map<number, { at: number; twice: boolean }>();
-  /** How often everybody had used their move before the newest message, and whether they had a refill then. */
-  private counted: number[] = [];
-  private had: boolean[] = [];
   /** When the newest call was, so that late news of it does not begin it again. */
   private calledAt = -Infinity;
   /** When the last disaster was over, and when each racer last had one come down on them. */
@@ -210,7 +203,7 @@ export class Pickups {
   private constructor(private readonly R: typeof RAPIER, private readonly race: Race) {
     this.places = placesOf(race.track);
     this.theme = themeOf(race.track);
-    this.taken = this.places.map(() => ({ at: null, by: -1, uses: 0 }));
+    this.taken = this.places.map(() => ({ at: null, by: -1 }));
   }
 
   /** There are none on an arena, where nobody leads. */
@@ -393,28 +386,21 @@ export class Pickups {
         if (far < least) [who, least] = [r, far];
       }
       if (!who) return;
-      this.taken[i] = { at: this.race.time, by: who.id, uses: who.uses };
+      this.taken[i] = { at: this.race.time, by: who.id };
       this.give(who, i);
     });
   }
 
   private give(r: Racer, i: number): void {
-    const { what, x, y, z } = this.places[i];
-    if (what === 'charge') {
-      this.filled.set(r.id, { at: this.race.time, twice: r.refilled });
-      Object.assign(r, { charge: 1, refilled: true });
-    } else {
-      r.holds = true;
-      this.gotAt[r.id] = this.race.time;
-    }
-    this.race.events.push({ type: 'pickup', id: r.id, what, at: v3(x, y + 1.3, z) });
+    if (this.places[i].what === 'charge') Object.assign(r, { charge: 1, fills: (r.fills + 1) % 16 });
+    else r.holds = true;
+    this.tell(r, i);
   }
 
-  /** Whether a move of theirs that arrives now is from before their newest refill. That holds for one move per refill, and only for as long as a message can take. `spent` says that it came out of a refill, which can only be the one before then. */
-  late(r: Racer, spent: boolean): boolean {
-    const q = this.filled.get(r.id);
-    this.filled.delete(r.id);
-    return !!q && this.race.time - q.at < 1 && (!spent || q.twice);
+  private tell(r: Racer, i: number): void {
+    const { what, x, y, z } = this.places[i];
+    if (what === 'doom') this.gotAt[r.id] = this.race.time;
+    this.race.events.push({ type: 'pickup', id: r.id, what, at: v3(x, y + 1.3, z) });
   }
 
   private fall(s: Strike): void {
@@ -519,40 +505,23 @@ export class Pickups {
     return { taken: this.taken, call: this.strike };
   }
 
-  /** Call this before the moves of the same message count. Whoever has just had a refill may use their move again at once. */
-  expect({ taken }: PickupNews): void {
-    this.counted = this.race.racers.map((r) => r.uses);
-    this.had = this.race.racers.map((r) => r.refilled);
-    taken.forEach((q, i) => {
-      const r = this.race.racers[q.by];
-      if (r && q.at !== null && this.places[i]?.what === 'charge' && q.at !== this.taken[i].at && this.race.time - q.at < 2) r.refilled = true;
-    });
+  /** The server says how many refills somebody has had, and how many of those they had heard of at their last move. Call this before the moves of the same message count. `mine` is for whoever drives here, and `all` when a bot has driven for them. */
+  refill(r: Racer, { fills, move: { seen } }: Moving, mine: boolean, all: boolean): void {
+    // Whoever drives here knows best what they have used, unless a bot has used something since.
+    if (mine && (all || (seen - r.seen + 16) % 16 < 8)) r.seen = seen;
+    const more = fills !== r.fills;
+    r.fills = fills;
+    if (more && fills !== (mine ? r.seen : seen)) r.charge = 1;
   }
 
-  /** Takes over what the server says, after the moves of the same message, because an older move would empty a refill again. `uses` is how often the server says that everybody has used their move by now. With `old` nothing of it has only just happened. */
-  hear({ taken, call }: PickupNews, uses: number[], old: boolean): void {
+  /** Takes over what the server says. With `old` nothing of it has only just happened. */
+  hear({ taken, call }: PickupNews, old: boolean): void {
     const { time } = this.race;
     taken.forEach((q, i) => {
       if (!this.places[i] || q.at === this.taken[i].at) return;
       this.taken[i] = q;
       const r = this.race.racers[q.by];
-      if (!r || q.at === null) return;
-      // Has it been used already, maybe by the bot that stood in for them? A move of their own from before it does not count, even if the server heard of that one later.
-      const spent = uses[q.by] !== q.uses && !(uses[q.by] === this.counted[q.by] && r.used >= time - q.at);
-      if (!old && time - q.at < 2) {
-        const { charge } = r;
-        this.give(r, i);
-        // `expect` has marked them as refilled already, so what counts is how it was before that.
-        const fill = this.filled.get(r.id);
-        if (fill) fill.twice = this.had[r.id] && this.counted[r.id] === r.uses;
-        // Whoever drives here knows best what they have used, but of the others the same message may tell that it is gone already.
-        if (r.remote && spent && r.spent && this.places[i].what === 'charge') {
-          Object.assign(r, { charge, refilled: false });
-          this.filled.delete(r.id);
-        }
-      }
-      // Nothing else tells of a refill, so whoever got it while the connection was down hears of it now.
-      else if (!spent && time - q.at < LATE && this.places[i].what === 'charge') Object.assign(r, { charge: 1, refilled: true });
+      if (r && q.at !== null && !old && time - q.at < 2) this.tell(r, i);
     });
     if (!call) {
       if (this.strike) this.overAt = time;
