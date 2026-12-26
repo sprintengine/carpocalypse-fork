@@ -27,12 +27,12 @@ pays twice as much.
 | --- | --- | --- |
 | Bridge | `deck`, `decks`, `rails` | Needed wherever a road crosses 5 metres or more above another one. End it only where the two roads and their banks are clear of each other. |
 | Crossing on the level | nothing | Give both roads the same height there. |
-| Jump over a gap | `gap`, `gaps` | It may lie on a bridge. The landing may be lower than the lip. |
+| Jump over a gap | `gap`, `gaps` | It may lie on a bridge. The landing may be lower than the lip. With `climb`, the last metres of the ground in it rise to the landing, so that whoever falls short can drive out. |
 | Small jump | `kickers` | |
 | Ledge | `ledge`, `ledges` | On one side or on both. |
 | Narrow road | `widths` | |
 | Ground | `ground`, `patches` | The kinds are in `grounds` of the map: grip, top speed, bumps, colour. They fade into each other. |
-| Boost strip | `strips` | |
+| Boost strip | `strips` | With `heavy`, only the cars of people feel it. They fall faster than bots and bikes, which would fly too far. |
 | Trees in the road | `posts` | Bots pass them on either side. The map puts the trees there itself, in `scatter`. |
 | Lava right beside the road | `bank` | A small number gives a steep edge. |
 

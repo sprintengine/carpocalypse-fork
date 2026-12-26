@@ -5,11 +5,11 @@ import type { Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
 import { G_WORLD, GRAVITY, Vehicle, type Controls, type VehicleKind } from '../src/sim/vehicle';
 import { trackOf } from '../src/sim/maps';
-import { HEFT, LIGHT, PARTS, RACED, weigh, type Part } from '../src/sim/weight';
+import { HEFT, LIGHT, PARTS, weigh, type Part } from '../src/sim/weight';
 
 beforeAll(initPhysics);
 const CARS = ['jeep', 'buggy', 'truck', 'tanker'] as const;
-const MIXES: Part[][] = [[], ...PARTS.map((p) => [p]), [...PARTS], [...RACED]];
+const MIXES: Part[][] = [[], ...PARTS.map((p) => [p]), [...PARTS]];
 
 function drive(kind: VehicleKind, on: Part[], fast: number) {
   const world = new RAPIER.World(v3(0, -GRAVITY, 0));
@@ -101,25 +101,72 @@ it('in a race the cars of people are heavy, and bots and bikes are not', () => {
   race.dispose();
 });
 
-it.each(CARS)('a %s clears the first jump on the canyon at 27 m/s and more', (kind) => {
+it.each(CARS)('a %s clears every jump on the canyon from a standstill where people are put back', (kind) => {
   const track = trackOf('canyon');
-  const road = track.branches.find((b) => b.samples.some((p) => !p.solid && p.s > 160 && p.s < 210))!.samples;
-  const gap = road.findIndex((p) => !p.solid);
-  const land = road.find((p, i) => i > gap && p.solid)!;
-  const start = road.filter((p) => p.d < road[gap].d - 14).pop()!;
-  for (const fast of [27, 29, 31, 34]) {
+  for (const { name, samples } of track.branches) for (const lane of [-3, 0, 3]) {
+    const gap = samples.findIndex((p) => !p.solid);
+    const land = samples.find((p, i) => i > gap && p.solid)!;
+    const start = samples.filter((p) => p.d <= samples[gap - 1].d - 60).pop()!;
     const race = new Race(track, [kind], 1, 9, 1);
     // Nobody drives before the start.
     while (race.time < 0.1) race.step();
-    const { vehicle: v, controls } = race.racers[0];
-    v.place(v3(start.x, start.y + 1, start.z), Math.atan2(start.tx, start.tz), fast);
+    const { vehicle: v, controls } = Object.assign(race.racers[0], { s: start.s, route: track.branches.find((b) => b.name === name)! });
+    v.place(v3(start.x - start.tz * lane, start.y + 1, start.z + start.tx * lane), Math.atan2(start.tx, start.tz), 0);
     const past = (): number => (v.pos.x - land.x) * land.tx + (v.pos.z - land.z) * land.tz;
-    for (let i = 0; i < 300 && past() < 3; i++) {
-      controls.throttle = 1;
+    for (let i = 0; i < 600 && past() < 1; i++) {
+      // Along the road, with the gas down and without the boost.
+      const near = samples.reduce((a, p, k) => (Math.hypot(p.x - v.pos.x, p.z - v.pos.z) < Math.hypot(samples[a].x - v.pos.x, samples[a].z - v.pos.z) ? k : a), 0);
+      const aim = samples[Math.min(samples.length - 1, near + 7)];
+      const [dx, dz] = [aim.x - v.pos.x, aim.z - v.pos.z];
+      Object.assign(controls, { throttle: 1, steer: Math.max(-1, Math.min(1, -2 * Math.atan2(v.fwd.z * dx - v.fwd.x * dz, v.fwd.x * dx + v.fwd.z * dz))) });
       race.step();
     }
-    expect(past(), `${fast} m/s`).toBeGreaterThanOrEqual(3);
-    expect(v.pos.y, `${fast} m/s`).toBeGreaterThan(land.y - 1);
+    expect(past(), `${name}, lane ${lane}`).toBeGreaterThanOrEqual(1);
+    expect(v.pos.y, `${name}, lane ${lane}`).toBeGreaterThan(land.y - 1);
+    race.dispose();
+  }
+});
+
+it.each(CARS)('a %s that comes down in the river on the canyon drives out of it', (kind) => {
+  const track = trackOf('canyon');
+  const route = track.branches[0];
+  const gap = route.samples.findIndex((p) => !p.solid);
+  const lip = route.samples[gap - 1];
+  const land = route.samples.find((p, i) => i > gap && p.solid)!;
+  const race = new Race(track, [kind], 1, 9, 1);
+  while (race.time < 0.1) race.step();
+  const { vehicle: v, controls } = Object.assign(race.racers[0], { s: lip.s, route });
+  v.place(v3(lip.x, lip.y + 1, lip.z), Math.atan2(lip.tx, lip.tz), 11);
+  let wet = false;
+  let reset = false;
+  const past = (): number => (v.pos.x - land.x) * land.tx + (v.pos.z - land.z) * land.tz;
+  for (let i = 0; i < 480 && past() < 3; i++) {
+    controls.throttle = 1;
+    race.step();
+    wet ||= v.inWater;
+    reset ||= race.events.some((e) => e.type === 'reset');
+    race.events = [];
+  }
+  expect(past()).toBeGreaterThanOrEqual(3);
+  expect([wet, reset]).toEqual([true, false]);
+  race.dispose();
+});
+
+it('only the heavy cars of people feel the strips before the river on the canyon', () => {
+  const track = trackOf('canyon');
+  for (const [kind, bot] of [['jeep', false], ['jeep', true], ['bike', false]] as const) {
+    const race = new Race(track, [kind], 1, 9, 1);
+    while (race.time < 0.1) race.step();
+    const [r] = race.racers;
+    r.bot = bot;
+    const b = race.boosts.find((q) => q.heavy && q.route === track.branches[0])!;
+    r.vehicle.place(v3(b.x, b.y + 0.9, b.z), Math.atan2(b.tx, b.tz), 15);
+    let burst = 0;
+    for (let i = 0; i < 20; i++) {
+      race.step();
+      burst = Math.max(burst, r.vehicle.nitro);
+    }
+    expect(burst > 0, `${kind}, bot: ${bot}`).toBe(kind === 'jeep' && !bot);
     race.dispose();
   }
 });

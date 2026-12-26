@@ -140,7 +140,7 @@ export const canyon: MapData = {
   // Rolling bumps on the low road, and three jumps along the plateau and the forest.
   bumps: (s) => wave(s, 196, 292, 0.9, 24) + wave(s, 984, 1020, 2.6, 36) + wave(s, 1220, 1256, 2.3, 36) + wave(s, 1292, 1346, 0.45, 18),
   branches: [
-    { name: 'river-jump', points: RIVER_JUMP, half: 8, jump: { at: [4, 136, 0], gap: 36, ramp: 26, rise: 5.2, landRise: 3, land: 34 } },
+    { name: 'river-jump', points: RIVER_JUMP, half: 8, jump: { at: [4, 136, 0], gap: 36, ramp: 26, rise: 5.2, landRise: 0, land: 34, climb: 24 } },
     { name: 'cliff-drop', points: CLIFF_DROP, half: 10, jump: { at: [-16, -155, 0], gap: 24, ramp: 14, rise: 2.4, landRise: 0.8, land: 36 } },
     { name: 'pillar', points: PILLAR, half: 8, jump: { at: [-26, -36, 0], gap: 42, ramp: 14, rise: 1.6, landRise: 3, land: 40 } },
   ],
@@ -154,10 +154,13 @@ export const canyon: MapData = {
     return [mud, Math.max(forestAt(x, z, -120), bank, patches * 0.7), 1 - smoothstep(2.2, 4.2, y)];
   },
   surface: (track, x, z) => (track.maskAt(x, z, 1) > 0.4 ? 'mud' : 'dirt'),
-  // The river jump has no strip, because it lands just before a bend and extra speed always overshoots it.
   strips: [
     { branch: 1, beforeJump: 34, lane: -2.5, top: 1.18 }, { s: 1182, lane: -3, top: 1.22 }, { s: 150, lane: 4, top: 1.35 },
     { s: 1835, lane: 4.5, top: 1.35 },
+    // Heavy cars need a push over the river and past the pillar, also from a standstill. It is a gentle one, because the river jump
+    // lands just before a bend, and it lies across the whole road, so that nobody misses it. Bots and bikes stay in the air for longer.
+    // They get over both without a push, and with one they overshoot the bend behind the river.
+    ...[0, 2].flatMap((branch) => [-4.4, 0, 4.4].map((lane) => ({ branch, beforeJump: 34, lane, top: 1.15, heavy: true as const }))),
   ],
   scatter,
   // The river pours over the edge here.

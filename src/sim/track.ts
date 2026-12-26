@@ -6,6 +6,8 @@ import { clamp, lerp, noise, smoothstep } from './noise';
  * A circuit, built from the data of its map. This is all maths with no browser code, so a server can run it too.
  * X runs from left to right, Z runs towards the viewer, and Y is up. Units are metres.
  */
+/** How high the bed of a river lies. */
+const BED = 0.5;
 export const WATER_Y = 2;
 /** The distance between two corners of the ground. */
 const CELL = 2;
@@ -34,6 +36,8 @@ export interface Sample {
   half: number;
   /** False in the gap of a jump, where there is no road. */
   solid: boolean;
+  /** In the gap of a jump: the ground slopes up to the landing here, so `y` is its height. */
+  climb?: boolean;
   /** The fastest speed that a bot should carry here. */
   vmax: number;
   /** The road is a bridge here, so the ground is somewhere below it. */
@@ -167,7 +171,11 @@ function buildRoute(name: string, pts: P[], closed: boolean, half: number, jump?
     }
     // Inside the gap, `y` is the highest that the ground may be, so that no ledge sticks out under the jump.
     const landing = samples.find((p) => p.solid && p.d > lip)!.y;
-    for (const p of samples) if (!p.solid) p.y = landing - 3.5;
+    for (const p of samples) if (!p.solid) {
+      const left = lip + jump.gap - p.d;
+      p.climb = !!jump.climb && left < jump.climb;
+      p.y = p.climb ? lerp(landing, BED, left / jump.climb!) : landing - 3.5;
+    }
   }
   // The speed that each bend allows, then a backward pass so that bots brake in time.
   for (let i = 0; i < n; i++) {
@@ -351,7 +359,7 @@ export class Track {
         river = Math.sqrt(river) + noise(x * 0.07, z * 0.07) * 2.5;
         let y = this.map.land(x, z, river);
         const riverT = smoothstep(9, 23, river);
-        y = lerp(0.5 + noise(x * 0.15, z * 0.15) * 0.3, y, riverT);
+        y = lerp(BED + noise(x * 0.15, z * 0.15) * 0.3, y, riverT);
 
         const near: ({ d: number; p: Sample } | null)[] = routes.map(() => null);
         const bx = Math.floor(x / B);
@@ -366,7 +374,7 @@ export class Track {
           }
         }
         for (const e of near) {
-          if (e && !e.p.solid) y = lerp(Math.min(y, e.p.y), y, smoothstep(e.p.half + 2, e.p.half + 9, e.d));
+          if (e && !e.p.solid) y = lerp(e.p.climb ? e.p.y : Math.min(y, e.p.y), y, smoothstep(e.p.half + 2, e.p.half + 9, e.d));
         }
         const close = near.reduce((a, b) => (b && b.p.solid && (!a || b.d < a.d) ? b : a), null);
         if (close) this.across[k] = clamp(Math.abs((x - close.p.x) * -close.p.tz + (z - close.p.z) * close.p.tx), 0, 30);

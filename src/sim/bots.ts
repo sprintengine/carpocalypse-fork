@@ -253,7 +253,7 @@ export class Bots {
     this.race.boosts.forEach((b, i) => {
       const far = b.s - r.s;
       const mine = this.race.track.net ? b.route === r.route : far > -4 && far < 60 && this.aim(r, b.s) === this.race.track.sampleAt(b.route, b.s);
-      if (far > -4 && far < 60 && mine && (r.id * 7 + i * 3 + lap * 5) % 11 < 7) line = b.lane;
+      if (far > -4 && far < 60 && mine && !b.heavy && (r.id * 7 + i * 3 + lap * 5) % 11 < 7) line = b.lane;
     });
     // Go for whoever they are after, instead of the empty road.
     // In a tight bend everybody has enough to do, unless it is a matter of honour.

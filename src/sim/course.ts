@@ -21,6 +21,11 @@ const STEP = 2;
 const REACH = 26;
 
 const gapsOf = (w: Way): Gap[] => [...(w.gap ? [w.gap] : []), ...(w.gaps ?? [])];
+/** How far the land is down in a gap. */
+function deepAt(gaps: Gap[], d: number): number {
+  const g = gaps.find((q) => d > q.d && d < q.d + q.length);
+  return (g?.deep ?? 12) * (g?.climb ? Math.min(1, (g.d + g.length - d) / g.climb) : 1);
+}
 const decksOf = (w: Way): [number, number][] => [...(w.deck ? [w.deck] : []), ...(w.decks ?? [])];
 const ledgesOf = (w: Way): Ledge[] => [...(w.ledge ? [{ from: w.ledge[0], to: w.ledge[1] }] : []), ...(w.ledges ?? [])];
 
@@ -219,6 +224,7 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
   routes.forEach((route, r) => {
     const { samples } = route;
     const [ledges, gaps] = [ledgesOf(ways[r]), gapsOf(ways[r])];
+    const sharp = gaps.filter((g) => g.sharp);
     samples.forEach((p, i) => {
       const [before, after] = [samples[i - 1], samples[i + 1]];
       const free = (q: Sample | undefined): boolean => !!q && (!q.solid || !!q.deck);
@@ -230,7 +236,7 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
       }
       const thin = ledges.find((l) => p.d >= l.from && p.d <= l.to);
       if (!p.solid || thin) {
-        const deep = p.solid ? thin!.deep ?? 13 : gaps.find((g) => p.d > g.d && p.d < g.d + g.length)?.deep ?? 12;
+        const deep = p.solid ? thin!.deep ?? 13 : deepAt(gaps, p.d);
         const only = p.solid ? { left: -1, right: 1, both: 0 }[thin!.side ?? 'both'] : 0;
         each(p, REACH, (k, dx, dz) => {
           if (only && (dx * -p.tz + dz * p.tx) * only < 0) return;
@@ -240,10 +246,13 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
         });
       }
       if (!p.solid) return;
+      // How far it is from here to the edge of a sharp gap, forwards and backwards.
+      const [ahead, behind] = [Math.min(...sharp.map((g) => (g.d >= p.d ? g.d - p.d : 99))), Math.min(...sharp.map((g) => (g.d + g.length <= p.d ? p.d - g.d - g.length : 99)))];
       const rise = after && !free(after) ? (after.y - p.y) / route.step : before && !free(before) ? (p.y - before.y) / route.step : 0;
       each(p, REACH, (k, dx, dz) => {
         const along = dx * p.tx + dz * p.tz;
         // The road stops dead at a gap and at a bridge.
+        if (along > ahead + 0.9 || along < -behind - 0.9) return;
         if ((free(after) && along > 0.9) || (free(before) && along < -0.9)) return;
         // So does the end of a road, where the next one takes over.
         if ((!after && along > 1.5) || (!before && along < -1.5)) return;

@@ -14,6 +14,8 @@ export interface Jump {
   rise: number;
   landRise: number;
   land: number;
+  /** How long the slope is that leads out of the gap up to the landing, in m. Without it there is a wall, and whoever falls short is stuck. */
+  climb?: number;
 }
 
 export interface Road {
@@ -44,7 +46,7 @@ export interface Spot {
 }
 
 /** A boost strip lies on the main road at `s`, or on a branch a number of metres before its jump. */
-export type Strip = { lane: number; top: number } & ({ s: number } | { branch: number; beforeJump: number });
+export type Strip = { lane: number; top: number; /** Only the heavy cars of people feel it. Everybody else would fly too far. */ heavy?: true } & ({ s: number } | { branch: number; beforeJump: number });
 
 /** What a map gets to place its scenery with. */
 export interface Scatter {
@@ -84,7 +86,7 @@ export interface Ground {
 export interface Patch { ground: string; from: number; to: number; fade?: number }
 
 /** A hole in the road that has to be jumped. `d` is where the lip is. The land is at least `deep` metres down, 12 when left out. */
-export interface Gap { d: number; length: number; ramp: number; rise: number; deep?: number }
+export interface Gap { d: number; length: number; ramp: number; rise: number; deep?: number; /** How long the slope up to the landing is, in m. There is a wall without it. */ climb?: number; /** The ground ends right at the lip and the landing, as on the canyon. Without it, both reach some metres into the gap. */ sharp?: true }
 
 /** A stretch where the ground falls away, `deep` metres down, on both sides or on one of them. */
 export interface Ledge { from: number; to: number; side?: 'left' | 'right'; deep?: number }
@@ -125,7 +127,7 @@ export interface Way {
   /** What it is made of, from the `grounds` of the map. It is the first of them when it is left out. */
   ground?: string;
   patches?: Patch[];
-  strips?: { d: number; lane: number; top: number }[];
+  strips?: { d: number; lane: number; top: number; heavy?: true }[];
   /** How much bots like this way, compared with the others that leave from the same place. It is 1 when it is left out. */
   pull?: number;
 }
