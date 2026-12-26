@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { ends, moved, PARTS, RIDE_NAMES, rideOf, said, shown, told, tunedFrom } from '../src/ridetune';
 import { RIDES } from '../src/sim/ride';
 
-const none = { pick: 'dirt', own: { grip: {}, dirt: {}, loose: {} } };
+const none = { pick: 'sharp', own: { grip: {}, dirt: {}, loose: {}, sharp: {} } };
 
 test('every way to ride fits on the sliders, which reach half and about double of the usual one', () => {
   for (const part of PARTS) {
