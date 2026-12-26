@@ -459,7 +459,7 @@ export class Effects {
       } else if (track.grounds.length) {
         const { dust, colour } = track.groundOn(pos.x, pos.y, pos.z) ?? { colour: '#8a7a70' };
         fx.emit(p, back, { colour: dust ?? colour, size: 0.9 + v.sliding * 0.6, life: 1.2, alpha: 0.36, grow: 2.6, sun });
-      } else if (track.map.net && track.map.arena?.look !== 'sand') {
+      } else if (track.map.net && !['sand', 'gulch'].includes(track.map.arena?.look ?? '')) {
         // Snow flies up in a white cloud with lumps in it, and slush in brown drops.
         const soft = 1 - Math.min(1, v.mud * 2.4);
         const icy = track.surfaceAt(pos.x, pos.y, pos.z) === 'ice';
