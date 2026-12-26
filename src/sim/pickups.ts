@@ -193,6 +193,12 @@ export class Pickups {
   readonly taken: Taken[];
   strike: Strike | null = null;
   private count = 0;
+  /** Whether there was a place for one ahead of the leader the last time that somebody looked. */
+  private looked: { id: number; at: number; fits: boolean } | null = null;
+  /** When everybody had their last refill. */
+  private readonly filledAt: number[] = [];
+  /** How often everybody had used their move before the newest message. */
+  private counted: number[] = [];
   /** When the newest call was, so that late news of it does not begin it again. */
   private calledAt = -Infinity;
   /** When the last disaster was over, and when each racer last had one come down on them. */
@@ -241,13 +247,20 @@ export class Pickups {
     return r.holds && (!!r.calls || this.free(r));
   }
 
+  /** Whether there is a place for it ahead of somebody. A narrow shortcut can be too long to wait for its end. It looks again a few times per second. */
+  private fits(r: Racer, o: Racer): boolean {
+    const { time } = this.race;
+    if (this.looked?.id !== o.id || time - this.looked.at > 0.2 || time < this.looked.at) this.looked = { id: o.id, at: time, fits: !!this.seek(r, o) };
+    return this.looked.fits;
+  }
+
   /** Whether nothing stands in the way of a disaster now. */
   private free(r: Racer): boolean {
     const { race } = this;
     if (!r.holds || !this.fit(r) || this.strike || race.time - this.overAt < DOOM.rest) return false;
     const o = this.target(r);
     // It must not come down behind the finish. The map also has one of its own, and two at once would be too much.
-    return !!o && this.left(o) > LAST && !race.calamity?.looms(o);
+    return !!o && this.left(o) > LAST && !race.calamity?.looms(o) && this.fits(r, o);
   }
 
   /** How far somebody still has to go, in metres. */
@@ -260,11 +273,21 @@ export class Pickups {
     if (!r.calls && this.ready(r)) r.calls = ASKS;
   }
 
-  /** Works out where it has to come down, and begins it. Where there is no place for it at all, they keep it and it is tried again a moment later. */
+  /** Begins it. Where there is no place for it at all, they keep it and it is tried again a moment later. */
   private begin(r: Racer): void {
-    const { track, time, racers } = this.race;
+    const { time, racers } = this.race;
     const o = this.target(r);
-    if (!o) return;
+    const best = o && this.seek(r, o);
+    if (!best) return;
+    Object.assign(r, { holds: false, calls: 0 });
+    this.meantAt[o.id] = time;
+    this.start(best.call, best.pieces);
+    this.race.events.push({ type: 'strike', id: r.id, at: racers[o.id].vehicle.pos });
+  }
+
+  /** Works out where it has to come down so that it meets `o`, or null where there is no place for it. */
+  private seek(r: Racer, o: Racer): { call: Call; pieces: Piece[] } | null {
+    const { track, time } = this.race;
     const { spec, speed, pos } = o.vehicle;
     const here = onwards(track, o.route, o.s, 0)[0];
     const across = (pos.z - here.z) * here.tx - (pos.x - here.x) * here.tz;
@@ -285,11 +308,7 @@ export class Pickups {
       if (pieces.length > (best?.pieces.length ?? DOOM.pieces / 2 - 1)) best = { call: tried, pieces };
       if (pieces.length >= DOOM.pieces - 1) break;
     }
-    if (!best) return;
-    Object.assign(r, { holds: false, calls: 0 });
-    this.meantAt[o.id] = time;
-    this.start(best.call, best.pieces);
-    this.race.events.push({ type: 'strike', id: r.id, at: racers[o.id].vehicle.pos });
+    return best;
   }
 
   private start(call: Call, pieces = this.plan(call)): void {
@@ -380,12 +399,19 @@ export class Pickups {
 
   private give(r: Racer, i: number): void {
     const { what, x, y, z } = this.places[i];
-    if (what === 'charge') Object.assign(r, { charge: 1, refilled: true });
-    else {
+    if (what === 'charge') {
+      Object.assign(r, { charge: 1, refilled: true });
+      this.filledAt[r.id] = this.race.time;
+    } else {
       r.holds = true;
       this.gotAt[r.id] = this.race.time;
     }
     this.race.events.push({ type: 'pickup', id: r.id, what, at: v3(x, y + 1.3, z) });
+  }
+
+  /** Whether somebody had a refill so recently that a move of theirs that arrives now may be from before it. */
+  late(r: Racer): boolean {
+    return this.race.time - (this.filledAt[r.id] ?? -Infinity) < 0.5;
   }
 
   private fall(s: Strike): void {
@@ -492,27 +518,24 @@ export class Pickups {
 
   /** Call this before the moves of the same message count. Whoever has just had a refill may use their move again at once. */
   expect({ taken }: PickupNews): void {
+    this.counted = this.race.racers.map((r) => r.uses);
     taken.forEach((q, i) => {
       const r = this.race.racers[q.by];
       if (r && q.at !== null && this.places[i]?.what === 'charge' && q.at !== this.taken[i].at && this.race.time - q.at < 2) r.refilled = true;
     });
   }
 
-  /** Takes over what the server says, after the moves of the same message, because an older move would empty a refill again. With `old` nothing of it has only just happened. */
-  hear({ taken, call }: PickupNews, old: boolean): void {
+  /** Takes over what the server says, after the moves of the same message, because an older move would empty a refill again. `uses` is how often the server says that everybody has used their move by now. With `old` nothing of it has only just happened. */
+  hear({ taken, call }: PickupNews, uses: number[], old: boolean): void {
     const { time } = this.race;
     taken.forEach((q, i) => {
       if (!this.places[i] || q.at === this.taken[i].at) return;
       this.taken[i] = q;
       const r = this.race.racers[q.by];
       if (!r || q.at === null) return;
-      const { charge } = r;
-      const spent = r.uses !== q.uses;
-      if (!old && time - q.at < 2) {
-        this.give(r, i);
-        // The same message may tell that they have used it already. Whoever drives here knows best what they have used.
-        if (r.remote && spent && this.places[i].what === 'charge') Object.assign(r, { charge, refilled: false });
-      }
+      // Has it been used already, maybe by the bot that stood in for them? A move of their own from before it does not count, even if the server heard of that one later.
+      const spent = uses[q.by] !== q.uses && !(uses[q.by] === this.counted[q.by] && r.used >= time - q.at);
+      if (!old && time - q.at < 2) this.give(r, i);
       // Nothing else tells of a refill, so whoever got it while the connection was down hears of it now.
       else if (!spent && time - q.at < LATE && this.places[i].what === 'charge') Object.assign(r, { charge: 1, refilled: true });
     });

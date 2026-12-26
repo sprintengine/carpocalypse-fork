@@ -406,7 +406,7 @@ export class Link {
         race.follow(r, s.moving, 0, true);
       }
     });
-    if (n.pickups) race.pickups?.hear(n.pickups, fresh);
+    if (n.pickups) race.pickups?.hear(n.pickups, n.racers.map((s) => s.moving.move.uses), fresh);
   }
 
   /** Call this once per frame during a race. */

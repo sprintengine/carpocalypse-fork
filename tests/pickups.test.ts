@@ -294,20 +294,64 @@ test('every disaster can still be called down after somebody has taken it', () =
   }
 });
 
+test('a move that arrives just after a refill does not use it up', () => {
+  const race = begun();
+  const a = race.racers[0];
+  a.remote = true;
+  race.pickups!['give'](a, find(race, 'charge'));
+  race.moves.hear(a, { uses: 1, whom: [] }, false);
+  for (let n = 0; n < 60; n++) step(race, DT);
+  race.moves.hear(a, { uses: 2, whom: [] }, false);
+  expect(step(race, DT).some((e) => e.type === 'move')).toBe(true);
+  race.dispose();
+});
+
+test('the button is for the special move while the leader is on a shortcut that is too narrow for a disaster', () => {
+  const race = begun('jungle');
+  const { track } = race;
+  const [a, b] = race.racers;
+  const thin = (q: (typeof track.branches)[number]): number => Math.min(...q.samples.map((p) => p.half));
+  const trunk = track.branches.reduce((m, q) => (thin(q) < thin(m) ? q : m));
+  Object.assign(a, { holds: true, charge: 1, progress: 1000 });
+  Object.assign(b, { route: trunk, s: trunk.s0 + 20, progress: 1200 });
+  race.pickups!['target'] = () => b;
+  race.pickups!['looked'] = null;
+  expect(race.pickups!['seek'](a, b)).toBe(null);
+  expect(race.pickups!.ready(a)).toBe(false);
+  // On the road again it is for the disaster.
+  Object.assign(b, { route: track.main, s: 100 });
+  race.pickups!['looked'] = null;
+  expect(race.pickups!.ready(a)).toBe(true);
+  race.dispose();
+});
+
 test('a refill that somebody got while the connection was down still counts', () => {
   const race = begun();
   const a = race.racers[0];
   a.charge = 0;
   const taken = race.pickups!.taken.map((q) => ({ ...q }));
   taken[find(race, 'charge')] = { at: race.time - 1.5, by: a.id, uses: a.uses };
-  race.pickups!.hear({ taken, call: null }, true);
+  const hear = (uses: number): void => {
+    race.pickups!.expect({ taken, call: null });
+    race.pickups!.hear({ taken, call: null }, race.racers.map((r) => (r === a ? uses : r.uses)), true);
+  };
+  hear(a.uses);
   expect(a.charge).toBe(1);
   expect(race.events.some((e) => e.type === 'pickup')).toBe(false);
   // It does not count when the bot that stood in for them has used it since.
-  Object.assign(a, { charge: 0, uses: a.uses + 1 });
-  taken[find(race, 'charge')] = { at: race.time - 1.2, by: a.id, uses: a.uses - 1 };
-  race.pickups!.hear({ taken, call: null }, true);
+  a.charge = 0;
+  taken[find(race, 'charge')] = { at: race.time - 1.2, by: a.id, uses: 1 };
+  hear(2);
   expect(a.charge).toBe(0);
+  // It does when the bot had used the move before that, which this computer has not heard of.
+  taken[find(race, 'charge')] = { at: race.time - 1.3, by: a.id, uses: 2 };
+  hear(2);
+  expect(a.charge).toBe(1);
+  // And it does when they had used it themselves just before the refill, and the server heard of that just after it.
+  Object.assign(a, { charge: 0, uses: 3, used: 1.6 });
+  taken[find(race, 'charge')] = { at: race.time - 1.5, by: a.id, uses: 2 };
+  hear(3);
+  expect(a.charge).toBe(1);
   race.dispose();
 });
 
@@ -373,7 +417,7 @@ test('the messages carry all of it', () => {
   // Everybody works out the same places from it.
   const other = begun();
   other.time = race.time;
-  other.pickups!.hear({ call, taken }, false);
+  other.pickups!.hear({ call, taken }, other.racers.map((r) => r.uses), false);
   expect(other.pickups!.strike!.pieces.map((q) => q.to)).toEqual(race.pickups!.strike!.pieces.map((q) => q.to));
   other.dispose();
   race.dispose();
