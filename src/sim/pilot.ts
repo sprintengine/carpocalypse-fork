@@ -20,6 +20,8 @@ export interface Mind {
   lines: boolean;
   /** Somebody they want to hit. */
   prey: Racer | null;
+  /** They are on their way out of the hole under a jump. */
+  climbs: boolean;
   /** How long they have hardly moved, how long they still drive backwards, and where they were a while ago. */
   still: number;
   back: number;
@@ -47,7 +49,7 @@ export abstract class Pilot<M extends Mind = Mind> {
   protected readonly minds: M[];
 
   constructor(protected readonly race: Race, protected readonly contest: Contest, protected readonly rand: () => number, fresh: (r: Racer, mind: Mind) => M) {
-    this.minds = race.racers.map((r) => fresh(r, { pick: 0, side: 0, x: 0, z: 0, most: 40, jump: false, lines: false, prey: null, still: 0, back: 0, was: { x: 0, z: 0, at: 0 } }));
+    this.minds = race.racers.map((r) => fresh(r, { pick: 0, side: 0, x: 0, z: 0, most: 40, jump: false, lines: false, prey: null, climbs: false, still: 0, back: 0, was: { x: 0, z: 0, at: 0 } }));
   }
 
   /** Where they want to go. */
@@ -96,6 +98,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     const own = this.hole(r);
     const prey = goal.who ?? this.race.racers.find((o) => o !== r && Math.hypot(o.vehicle.pos.x - goal.x, o.vehicle.pos.z - goal.z) < 4);
     const there = prey && this.hole(prey);
+    this.minds[r.id].climbs = !!own && own !== there;
     if (prey && there && (!own || own === there)) {
       const { x, z, below } = there.out!;
       if (own || (r.vehicle.pos.y < below && this.far(r, there.out!) < 14)) return { x: prey.vehicle.pos.x, z: prey.vehicle.pos.z, way: null, most: 16 };
@@ -356,8 +359,8 @@ export abstract class Pilot<M extends Mind = Mind> {
     // Not when there is lava behind them.
     const { fwd } = r.vehicle;
     if (mind.back > 0 && !this.hole(r) && [4, 7, 10].some((d) => ['lava', 'gap'].includes(this.contest.nav.kindAt(pos.x - fwd.x * d, pos.z - fwd.z * d)))) mind.back = 0;
-    // In a hole they may go back and forth between its walls for ever, so there it does not count that they move.
-    if (Math.hypot(pos.x - mind.was.x, pos.z - mind.was.z) > 5 && !this.hole(r)) mind.was = { x: pos.x, z: pos.z, at: time };
+    // On the way out of a hole they may go back and forth between its walls for ever, so there it does not count that they move.
+    if (Math.hypot(pos.x - mind.was.x, pos.z - mind.was.z) > 5 && !mind.climbs) mind.was = { x: pos.x, z: pos.z, at: time };
     else if (time - mind.was.at > 6) {
       this.contest.upright(r, mind);
       this.moved(r);
