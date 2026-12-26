@@ -299,10 +299,16 @@ test('a move that arrives just after a refill does not use it up', () => {
   const a = race.racers[0];
   a.remote = true;
   race.pickups!['give'](a, find(race, 'charge'));
-  race.moves.hear(a, { uses: 1, whom: [] }, false);
-  for (let n = 0; n < 60; n++) step(race, DT);
-  race.moves.hear(a, { uses: 2, whom: [] }, false);
-  expect(step(race, DT).some((e) => e.type === 'move')).toBe(true);
+  const hear = (uses: number): boolean => {
+    race.moves.hear(a, { uses, whom: [] }, false);
+    return step(race, DT).some((e) => e.type === 'move');
+  };
+  expect(hear(1)).toBe(true);
+  expect(a.charge).toBe(1);
+  expect(hear(2)).toBe(true);
+  expect(a.charge).toBeLessThan(0.1);
+  // One refill is good for one move.
+  expect(hear(3)).toBe(false);
   race.dispose();
 });
 

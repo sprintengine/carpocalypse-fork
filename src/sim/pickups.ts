@@ -409,9 +409,11 @@ export class Pickups {
     this.race.events.push({ type: 'pickup', id: r.id, what, at: v3(x, y + 1.3, z) });
   }
 
-  /** Whether somebody had a refill so recently that a move of theirs that arrives now may be from before it. */
+  /** Whether somebody had a refill so recently that a move of theirs that arrives now may be from before it. That holds for one move per refill. */
   late(r: Racer): boolean {
-    return this.race.time - (this.filledAt[r.id] ?? -Infinity) < 0.5;
+    const late = this.race.time - (this.filledAt[r.id] ?? -Infinity) < 0.25;
+    delete this.filledAt[r.id];
+    return late;
   }
 
   private fall(s: Strike): void {
@@ -535,7 +537,12 @@ export class Pickups {
       if (!r || q.at === null) return;
       // Has it been used already, maybe by the bot that stood in for them? A move of their own from before it does not count, even if the server heard of that one later.
       const spent = uses[q.by] !== q.uses && !(uses[q.by] === this.counted[q.by] && r.used >= time - q.at);
-      if (!old && time - q.at < 2) this.give(r, i);
+      if (!old && time - q.at < 2) {
+        const { charge } = r;
+        this.give(r, i);
+        // Whoever drives here knows best what they have used, but of the others the same message may tell that it is gone already.
+        if (r.remote && spent && this.places[i].what === 'charge') r.charge = charge;
+      }
       // Nothing else tells of a refill, so whoever got it while the connection was down hears of it now.
       else if (!spent && time - q.at < LATE && this.places[i].what === 'charge') Object.assign(r, { charge: 1, refilled: true });
     });

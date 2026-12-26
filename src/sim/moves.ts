@@ -195,12 +195,9 @@ export class Moves {
     // Fewer is no news either.
     const news = more > 0 && more < 8;
     // A move from just before a refill can arrive just after it, and then the refill is still there.
-    const refilled = r.refilled && !!this.race.pickups?.late(r);
-    if (news && !old) {
-      this.use(r, known);
-      r.refilled = refilled;
-    }
-    if (news) r.charge = 0;
+    const refilled = news && !old && r.refilled && !!this.race.pickups?.late(r);
+    if (news && !old) this.use(r, known);
+    if (news) Object.assign(r, { charge: refilled ? 1 : 0, refilled });
     // A page that slept has not counted the seconds, and the next move must not look too early.
     if (old && r.remote) r.used = Math.max(r.used, SOON);
     // Whoever has driven through it already does not count again.
