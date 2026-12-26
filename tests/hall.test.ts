@@ -128,7 +128,7 @@ test('somebody who comes during a race can take over a bot, and everybody hears 
   expect(kinds).toHaveLength(1);
   expect(you).toBeGreaterThan(0);
   expect(late).toEqual([you]);
-  expect(a.last('late')).toEqual({ t: 'late', id: you, name: 'Zoë', face: '' });
+  expect(a.last('late')).toEqual({ t: 'late', id: you, name: 'Zoë', face: '', chains: false });
   expect(b.last('start').seed).toBe(a.last('start').seed);
   // They cannot jump twice, and the party cannot walk off with the race.
   b.ask({ t: 'jump' });

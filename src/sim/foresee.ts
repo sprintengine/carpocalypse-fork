@@ -16,6 +16,8 @@ function bend({ x, z }: V3, way: number, pace: number, turn: number, seconds: nu
 export function pointed(v: Vehicle, seconds: number): V3[] {
   const long = v.spec.front - v.spec.rear;
   const pace = Math.max(6, Math.abs(v.speed));
+  // The front wheel of a bike that somebody rides follows a slide by itself, and a circle from it would curl up on the outside.
+  if (v.ride && Math.abs(v.askew) > 0.15) return bend(v.pos, Math.atan2(v.fwd.x, v.fwd.z) + v.steerAngle, pace, 0, seconds);
   return bend(v.pos, Math.atan2(v.fwd.x, v.fwd.z), pace, (pace * Math.tan(v.steerAngle)) / long, seconds);
 }
 
@@ -31,7 +33,7 @@ export function headed(v: Vehicle, seconds: number, floorAt: (x: number, y: numb
   // The wheels touch the ground before the middle does.
   const under = v.spec.wheelR - v.spec.wheelY;
   for (let t = STEP; t < 6; t += STEP) {
-    const at = add(add(pos, mul(vel, t)), v3(0, (-GRAVITY * t * t) / 2, 0));
+    const at = add(add(pos, mul(vel, t)), v3(0, (-GRAVITY * v.weight.fall * t * t) / 2, 0));
     path.push(at);
     const floor = floorAt(at.x, at.y, at.z);
     if (at.y - under < floor) return { path, lands: v3(at.x, floor, at.z) };

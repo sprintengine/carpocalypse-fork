@@ -340,7 +340,8 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #picks button { width: min(9.5vw, 120px); height: min(16vh, 80px); min-width: 64px; min-height: 44px; background: center / cover; transform: skewX(-8deg); filter: brightness(.6); transition: filter .2s; }
 #picks button:hover, #picks [aria-pressed="true"] { filter: none; }
 #picks [aria-pressed="true"] { box-shadow: 0 0 0 3px #ffd21f; }
-#picks { align-items: center; }
+#picks { align-items: end; }
+#extras { display: grid; justify-items: start; }
 #shop, #chains { padding: 0 .5em; min-height: 44px; font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
 #shop:hover, #chains:hover, #chains[aria-pressed="true"] { color: #ffd21f; }
 #picks :is(#shop, #chains) { width: auto; height: auto; transform: none; filter: none; white-space: nowrap; }
@@ -413,14 +414,15 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 [data-pad="sony"] { --yes: "✕"; --swap: "□"; --name: "△"; --left: "L1"; --right: "R1"; }
 [data-pad="nintendo"] { --yes: "B"; --swap: "Y"; --name: "X"; --left: "L"; --right: "R"; }
 .race.touch[data-pad] #pad { display: none; }
-[data-pad] :is(#race, #start, #again)::after, [data-pad] #swap::before, [data-pad] #shop::before, [data-pad] #other::before, [data-pad] #maps::before, [data-pad] #maps::after { display: inline-block; min-width: 1.5em; padding: 0 .35em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; }
+[data-pad] :is(#race, #start, #again)::after, [data-pad] #swap::before, [data-pad] #shop::before, [data-pad] #chains::before, [data-pad] #other::before, [data-pad] #maps::before, [data-pad] #maps::after { display: inline-block; min-width: 1.5em; padding: 0 .35em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; }
 [data-pad] :is(#race, #start, #again)::after { content: var(--yes); margin-left: .5em; vertical-align: .12em; background: #2a1206; color: #ffd21f; }
 [data-pad] #maps { align-items: center; font-size: clamp(18px, 3.8vh, 32px); }
-[data-pad] #maps::before, [data-pad] #maps::after, [data-pad] #swap::before, [data-pad] #shop::before, [data-pad] #other::before { background: rgb(34 12 5 / .75); color: #fff; }
+[data-pad] #maps::before, [data-pad] #maps::after, [data-pad] #swap::before, [data-pad] #shop::before, [data-pad] #chains::before, [data-pad] #other::before { background: rgb(34 12 5 / .75); color: #fff; }
 [data-pad] #maps::before { content: var(--left); }
 [data-pad] #maps::after { content: var(--right); }
 #swap { display: none; position: absolute; right: var(--edge-right); bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
 [data-pad] #swap { display: block; }
+[data-pad] #chains::before { content: var(--name); margin-right: .5em; }
 #swap::before, [data-pad] :is(#shop, #other)::before { content: var(--swap); margin-right: .5em; }
 [data-pad][data-screen="room"] #call::before { content: var(--name); display: inline-block; min-width: 1.5em; margin-right: .5em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; background: rgb(34 12 5 / .75); }
 [data-pad].race { --name: "☰"; }
@@ -468,7 +470,8 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
   #garage { background: linear-gradient(rgb(34 12 5 / .8), transparent 50%, transparent 62%, rgb(34 12 5 / .75)); }
   #about { top: calc(max(3.5vh, 14px) + 182px); width: auto; right: var(--edge); }
   #about h2 { font-size: 18vw; }
-  #picks { bottom: calc(var(--low) + 100px); flex-wrap: wrap; }
+  #picks { bottom: calc(var(--low) + 100px); flex-wrap: wrap; row-gap: 0; }
+  #extras { display: flex; }
   #fit { top: calc(max(3.5vh, 14px) + 182px); }
   #modes { gap: 2.4vw; }
   #modes button { padding: 0 .2em; font-size: min(4.9vw, 30px); }
@@ -489,9 +492,38 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #yard div { display: flex; flex-wrap: wrap; gap: 6px; }
 #yard button { min-height: 32px; padding: 0 .7em; border-radius: .3em; background: rgb(0 0 0 / .5); font: inherit; pointer-events: auto; }
 #yard button[aria-pressed="true"] { background: #ffd21f; color: #2a1206; }
+#yard button:disabled { opacity: .4; }
 #yard kbd { margin-right: .45em; font: inherit; opacity: .55; }
 .touch #yard kbd { display: none; }
 #yard p { justify-self: start; padding: .15em .5em; border-radius: .3em; background: rgb(0 0 0 / .5); font-variant-numeric: tabular-nums; }
 #yard p:empty { display: none; }
 body:not(.race) #yard, .settings #yard { display: none; }
 #yard .apart { margin-left: 14px; }
+#yard .changed::after { content: "*"; }
+#ride { width: min(340px, 100%); max-height: calc(100vh - 190px); overflow: hidden auto; border-radius: .3em; background: rgb(0 0 0 / .62); pointer-events: auto; touch-action: pan-y; scrollbar-width: thin; }
+#ride[hidden], #ride.folded .body { display: none; }
+#ride .fold { width: 100%; background: none; text-align: left; }
+#ride .fold::before { content: "▾"; display: inline-block; width: 1.2em; }
+#ride.folded { width: auto; justify-self: start; }
+#ride.folded .fold::before { content: "▸"; }
+#ride .body { display: block; padding: 0 .7em .6em; }
+#ride .knobs { display: grid; gap: 7px 18px; }
+#ride label { display: grid; grid-template-columns: 1fr auto; line-height: 1.15; }
+#ride label > :nth-child(n + 3) { grid-column: 1 / -1; }
+#ride output { font-variant-numeric: tabular-nums; }
+#ride .changed::after { content: none; }
+#ride .changed output { color: #ffd21f; }
+#ride input { width: 100%; height: 20px; margin: 0; accent-color: #ffd21f; cursor: pointer; touch-action: none; }
+#ride small { font-size: .78em; opacity: .7; }
+#ride .foot { align-items: center; margin-top: 8px; }
+#ride .foot button { background: rgb(255 255 255 / .18); }
+#ride .foot :disabled { opacity: .4; cursor: default; }
+#ride .copied { margin-top: 6px; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
+/* On a phone it goes between the pedals and the wheel, and the explanations are left out. */
+@media (max-height: 600px) {
+  #ride { max-height: calc(100vh - 150px); }
+  #ride small { display: none; }
+  #ride:not(.folded) { width: min(420px, 100%); }
+  #ride .knobs { grid-template-columns: 1fr 1fr; }
+  .touch #ride { margin-left: 190px; }
+}

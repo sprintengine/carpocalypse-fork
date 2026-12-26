@@ -4,17 +4,19 @@ import { gearFrom } from '../src/sim/gear';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { FIELDS, REACH } from '../src/sim/maps/yard';
 import { initPhysics, Race } from '../src/sim/race';
+import { RIDE } from '../src/sim/ride';
 import { v3 } from '../src/sim/vec';
 import { CHAINS, chained, KINDS, SPECS, type VehicleKind } from '../src/sim/vehicle';
 
 beforeAll(initPhysics);
 
-/** Drives on one of the grounds of the yard, or on the dirt of its jumps, and says how fast it is and how far it turned. */
+/** Drives on one of the grounds of the yard, or on the dirt beside it, and says how fast it is and how far it turned. */
 function drive(kind: VehicleKind, ground: string | null, chains: boolean, steer: number, seconds: number, fast: number): { speed: number; turned: number; up: number } {
   const race = new Race(trackOf('yard'), [kind], 5, undefined, undefined, undefined, 'test');
   const [r] = race.racers;
-  race.fit([chains ? { tyres: 'chained' } : {}]);
-  r.vehicle.pro = kind !== 'bike';
+  race.chain(chains ? [0] : []);
+  if (kind === 'bike') r.vehicle.ride = RIDE;
+  else r.vehicle.pro = true;
   const f = FIELDS.find((q) => q.ground === (ground ?? 'mud'))!;
   // The dirt is beside the field.
   const [x, z] = [f.from - REACH + 6, ground ? f.z : f.z + 26];
@@ -51,13 +53,40 @@ describe('chains on the tyres', () => {
     expect(on.up).toBeGreaterThan(0.85);
   });
 
+  it.each(KINDS)('do not tip a %s over on dry dirt', (kind) => {
+    for (const fast of [12, 20, 28]) expect(drive(kind, null, true, -1, 1.2, fast).up, `at ${fast}`).toBeGreaterThan(0.6);
+  });
+
+  it.each(KINDS)('cost a %s speed with a boost of its own as well, but not on a strip', (kind) => {
+    const fastest = (chains: boolean, set: (r: Race['racers'][number]) => void): number => {
+      const race = new Race(trackOf('yard'), [kind], 5, undefined, undefined, undefined, 'test');
+      const [r] = race.racers;
+      race.chain(chains ? [0] : []);
+      if (kind === 'bike') r.vehicle.ride = RIDE;
+      else r.vehicle.pro = true;
+      r.vehicle.place(v3(-150, race.track.heightAt(-150, 0) + 1.1, 0), Math.PI / 2, 24);
+      let most = 0;
+      for (let i = 0; i < 120; i++) {
+        r.controls.throttle = 1;
+        set(r);
+        race.step();
+        most = Math.max(most, r.vehicle.speed);
+      }
+      race.dispose();
+      return most;
+    };
+    const own = [false, true].map((c) => fastest(c, (r) => (r.controls.boost = true)));
+    expect(own[1]).toBeLessThan(own[0] - 1.5);
+    const strip = [false, true].map((c) => fastest(c, (r) => Object.assign(r.vehicle, { nitro: 1, nitroTop: 1.2 })));
+    expect(Math.abs(strip[1] - strip[0])).toBeLessThan(1.5);
+  });
+
   it.each(KINDS)('cost a %s its top speed', (kind) => {
     const top = (chains: boolean): number => {
       const race = new Race(trackOf('canyon'), [kind], 5, 1, 1);
       const { vehicle, controls } = race.racers[0];
-      race.fit([chains ? { tyres: 'chained' } : {}]);
-      vehicle.pro = kind !== 'bike';
-      // Straight down the first road, from a speed that it cannot hold.
+      race.chain(chains ? [0] : []);
+      // Straight down the first road, from close to its top speed.
       const p = race.track.sampleAt(race.track.main, race.track.startS);
       vehicle.place(v3(p.x, p.y + 1.1, p.z), Math.atan2(p.tx, p.tz), vehicle.spec.vmax * 0.8);
       race.time = 1;
@@ -80,7 +109,7 @@ describe('chains on the tyres', () => {
       // The driver of a bot, in a vehicle that drives as those of people do.
       const race = new Race(trackOf(map), [kind], 5, 1, 1);
       const [r] = race.racers;
-      race.fit([chains ? { tyres: 'chained' } : {}]);
+      race.chain(chains ? [0] : []);
       const { bots } = race as unknown as { bots: { drive: (q: typeof r) => void } };
       let reset = 0;
       for (let i = 0; i < 200 * 60 && r.finishedAt === null; i++) {

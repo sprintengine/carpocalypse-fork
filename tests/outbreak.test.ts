@@ -198,6 +198,8 @@ test('over a slow connection a ram at speed infects, and a near miss does not', 
     const { body, fwd } = r.vehicle;
     Object.assign(r.controls, { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false });
     body.setLinvel({ x: fwd.x * speed, y: body.linvel().y, z: fwd.z * speed }, true);
+    // On a slope a rider steers a little against sliding down. Here nothing slides, so that would turn the bike round.
+    body.setAngvel({ ...body.angvel(), y: 0 }, true);
   };
   const cure = (): void => {
     Object.assign(game, { round: 1, from: 0, ended: null });

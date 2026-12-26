@@ -14,7 +14,6 @@ import type { Contest } from './contest';
 import { CHARGED, Moves, type Move } from './moves';
 import { Drill } from './drill';
 import { POOL, Practice } from './practice';
-import type { Gear } from './gear';
 import { Ease, GLIDE, seen } from './glide';
 import { Flags, PAINT, RULES, startOf, teamOf } from './flags';
 import { Herd } from './herd';
@@ -22,6 +21,7 @@ import { HEALTHY, Infected, OUTBREAK } from './infected';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
 import { Raiders } from './raiders';
 import { Ragdoll } from './ragdoll';
+import { RIDE } from './ride';
 import { BURST, Style, type Award, type Way } from './style';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
@@ -277,9 +277,14 @@ export class Race {
     this.calamity = Calamity.of(RAPIER, this, seed);
   }
 
-  /** Puts chains on the tyres of whoever wears them. The people are the first on the grid. */
-  fit(gears: Gear[]): void {
-    gears.forEach((g, i) => (this.racers[i].vehicle.chains = !!g.tyres));
+  /** Puts chains on the tyres of these racers, and takes them off everybody else. */
+  chain(ids: number[]): void {
+    for (const r of this.racers) r.vehicle.chains = ids.includes(r.id);
+  }
+
+  /** Who has chains on the tyres. */
+  get chained(): number[] {
+    return this.racers.filter((r) => r.vehicle.chains).map((r) => r.id);
   }
 
   /** Every fence stands again. */
@@ -656,7 +661,12 @@ export class Race {
       if (r.remote) this.catchUp(r);
       else if (r.bot || r.finishedAt !== null) (this.pilot ?? this.bots).drive(r);
       // Bots cannot catch a slide yet. In the test yard the player picks how it drives.
-      if (!this.practice) r.vehicle.pro = !r.bot && r.finishedAt === null && r.vehicle.kind !== 'bike';
+      if (!this.practice) {
+        const own = !r.bot && r.finishedAt === null;
+        const bike = r.vehicle.kind === 'bike';
+        r.vehicle.pro = own && !bike;
+        r.vehicle.ride = own && bike ? RIDE : null;
+      }
       this.hold(r, go);
       this.park(r);
       this.light(r);

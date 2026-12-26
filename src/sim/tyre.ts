@@ -13,14 +13,11 @@ export const PRO = {
   /** How much better they hold when a car hardly moves, so that it gets away on a slope, and up to which speed, in m/s. */
   still: 0.35,
   slow: 8,
-  /** How far below the middle of the car the ground pushes, from 1 for not at all to 0 for all the way down. The lower, the more it leans and dives. */
-  raise: 0.7,
   /** How much less a tyre holds for its load when it carries twice its share. */
   heavy: 0.12,
-  /** How far the front wheels turn when it stands and when it goes `fast`, in radians, and how quickly. */
+  /** How far the front wheels turn when it stands and when it goes `fast`, in radians. */
   lock: [0.62, 0.36],
   fast: 28,
-  hand: 4.5,
   /** How quickly a key becomes a foot on the gas and on the brake, in shares a second. */
   foot: [7, 7],
   /** The help for keys and thumbs: how much of a slide the front wheels follow by themselves, and how much a spin is held back, in shares a second. */
@@ -57,10 +54,10 @@ export const DRIVEN: Record<Exclude<VehicleKind, 'bike'>, { front: number; rear:
 };
 
 /** A tyre holds best when it slips by `peak`, compared with how fast it goes. Far beyond that it keeps `keep` of its hold. */
-export interface Slip { peak: number; keep: number }
+export interface Slip { peak: number; keep: number; /** Below this speed, in m/s, a slip counts as if it went this fast. */ slow?: number }
 /** The more slippery the ground, the sooner and the more suddenly a tyre lets go. Mud piles up against it. */
 export function slipOn(grip: number, mud: number, given?: Slip): Slip {
-  if (given) return given;
+  if (given) return { ...given };
   const slick = clamp((1 - grip) / 0.6, 0, 1);
   return { peak: lerp(lerp(0.25, 0.13, slick), 0.34, mud), keep: lerp(lerp(0.88, 0.74, slick), 0.95, mud) };
 }
@@ -74,7 +71,11 @@ export function held(slip: number, { peak, keep }: Slip): number {
 /** A wheel in one step. `along` and `across` are how fast it moves over the ground, and `most` is the hardest that it can push. It is 0 in the air. */
 export interface Turning { front: boolean; along: number; across: number; most: number; /** How fast its rim goes, in m/s. */ rim: number }
 /** What acts on the wheels, in newtons for all of them together. `mass` is what one wheel carries. */
-export interface Acting { mass: number; drive: (rim: number) => number; brake: number; handbrake: boolean; front: number }
+export interface Acting {
+  mass: number; drive: (rim: number) => number; brake: number; handbrake: boolean; front: number;
+  /** For a bike: how much of the braking the front does. Its rider holds the gas back alone, so there is no help from here. */
+  rider?: number;
+}
 
 /** How far the car slides, from 0 to 1. Only the back wheels tell, because the front ones also point elsewhere when somebody steers. */
 function skid(wheels: Turning[]): number {
@@ -94,7 +95,8 @@ export function roll(dt: number, wheels: Turning[], on: Acting, slip: Slip): [al
   const out = wheels.map((): [number, number] => [0, 0]);
   const h = dt / PARTS;
   const heavy = on.mass * PRO.wheel;
-  const slide = skid(wheels);
+  const slide = on.rider === undefined ? skid(wheels) : 1;
+  const stopping = on.rider ?? PRO.front;
   const mean = (front: boolean): number => wheels.reduce((n, w) => n + (w.front === front ? w.rim / 2 : 0), 0);
   for (let part = 0; part < PARTS; part++) {
     const [fore, aft] = [mean(true), mean(false)];
@@ -110,13 +112,13 @@ export function roll(dt: number, wheels: Turning[], on: Acting, slip: Slip): [al
       if (w.most) {
         const [x, y] = [w.rim - w.along, -w.across];
         const s = Math.hypot(x, y);
-        const f = s > 1e-6 ? (w.most * held(s / Math.max(4, Math.abs(w.along), Math.abs(w.rim)), slip)) / s : 0;
+        const f = s > 1e-6 ? (w.most * held(s / Math.max(slip.slow ?? 4, Math.abs(w.along), Math.abs(w.rim)), slip)) / s : 0;
         out[i][0] += (f * x) / PARTS;
         out[i][1] += (f * y) / PARTS;
         turn -= f * x;
       }
       const rim = w.rim + (turn / heavy) * h;
-      const stop = (((on.brake * (w.front ? PRO.front : 1 - PRO.front)) / 2 + (on.handbrake && !w.front ? on.mass * 40 : 0)) / heavy) * h;
+      const stop = (((on.brake * (w.front ? stopping : 1 - stopping)) / 2 + (on.handbrake && !w.front ? on.mass * 40 : 0)) / heavy) * h;
       w.rim = Math.sign(rim) * Math.max(0, Math.abs(rim) - stop);
     });
   }

@@ -43,13 +43,13 @@ const BOTS: Record<Bite, string> = { easy: 'Easy', carnage: 'Carnage' };
 /** How hard a map is, for people who cannot see its skulls. */
 const HARD: Record<Skulls, string> = { 1: 'easy', 2: 'medium', 3: 'hard' };
 const SKULL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 19 3 23 9 22 15 18 17.5V23H15.2V19.5H13.2V23H10.8V19.5H8.8V23H6V17.5L2 15 1 9 5 3ZM4.5 9 6 14 10.5 13.5V11.5ZM19.5 9 13.5 11.5V13.5L18 14ZM12 14.5 10.5 17.5H13.5Z" /></svg>';
-/** How each vehicle compares with the others, from a quarter to a full bar. Chains on the tyres can go beyond that. */
+/** How each vehicle compares with the others, from a tenth to a full bar. The scale leaves room for what chains on the tyres change. */
 function bars(kind: VehicleKind, chains: boolean): number[] {
-  const more = chains ? [CHAINS.top, 1 + CHAINS.more, 1] : [1, 1, 1];
-  return ([(k) => SPECS[k].vmax, (k) => SPECS[k].grip, (k) => Math.log(SPECS[k].mass)] as ((k: VehicleKind) => number)[]).map((of, i) => {
-    const all = KINDS.map(of);
-    const [low, high] = [Math.min(...all), Math.max(...all)];
-    return Math.max(8, Math.min(100, 25 + (75 * (of(kind) * more[i] - low)) / (high - low)));
+  const all: [of: (k: VehicleKind) => number, chained: number][] = [[(k) => SPECS[k].vmax, CHAINS.top], [(k) => SPECS[k].grip, 1 + CHAINS.more], [(k) => Math.log(SPECS[k].mass), 1]];
+  return all.map(([of, chained]) => {
+    const each = KINDS.flatMap((k) => [of(k), of(k) * chained]);
+    const [low, high] = [Math.min(...each), Math.max(...each)];
+    return 10 + (90 * (of(kind) * (chains ? chained : 1) - low)) / (high - low);
   });
 }
 
@@ -105,7 +105,7 @@ export class Menu {
       b.dataset.kind = k;
       b.ariaLabel = ABOUT[k].name;
       b.addEventListener('click', () => this.pick(k));
-      $('#picks').insertBefore(b, $('#shop'));
+      $('#picks').insertBefore(b, $('#extras'));
     }
     for (const part of PLACES.flatMap((p) => PARTS_OF[p] as readonly PartName[])) {
       const b = document.createElement('button');
