@@ -197,7 +197,11 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #pad .behind.on { border-color: #ffd21f; }
 #pad .behind svg { display: block; width: 100%; fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
 /* With the automatic gas, either thumb steers wherever there is no button. The brakes are on the left, and the boost and the attacks on the right. There is as little as possible in the way of the road. */
-.easy #pad :is(.gas, .wheel, .behind) { display: none; }
+.easy #pad :is(.gas, .behind) { display: none; }
+/* The wheel only says that the whole screen steers. It goes as soon as somebody does, and comes back a little after they let go, so that it does not flicker. */
+.easy #pad .wheel { left: 50%; right: auto; translate: -50%; width: min(34vh, 140px); height: min(34vh, 140px); opacity: .28; filter: none; transition: opacity .5s .9s; }
+.easy.arena #pad .wheel { bottom: calc(max(10px, env(safe-area-inset-bottom)) + clamp(30px, 8vh, 56px) + 8px); }
+.easy #pad.steering .wheel { opacity: 0; transition: opacity .12s; }
 .easy #pad .pedal { opacity: .55; }
 .easy #pad .pedal.on { opacity: .9; }
 .easy #pad :is(.brake, .hand) { width: 92px; }
