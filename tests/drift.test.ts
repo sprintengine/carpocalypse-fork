@@ -49,7 +49,7 @@ function turn(kind: VehicleKind, handbrake: boolean, grip = 1, seconds = 1.5, fe
 test.each(KINDS)('the back of a %s slips out in a hard bend, holds there, and comes back', (kind) => {
   for (const grip of [1, 0.6]) {
     const { most, after, speed } = turn(kind, false, grip);
-    // A bike turns by sliding, so its back comes out much further.
+    // A bot's bike turns by sliding, so its back comes out much further.
     expect(most).toBeGreaterThan(kind === 'bike' ? 30 : 13);
     expect(most).toBeLessThan(kind === 'bike' ? 48 : 40);
     expect(after).toBeLessThan(8);
@@ -69,7 +69,7 @@ test.each(KINDS)('a tap turns a %s a little, and it does not go on turning after
   }
 });
 
-// A bike that brakes hard skids round on the spot at the end, so what counts is whether it holds its slide until then.
+// A bot's bike that brakes hard skids round on the spot at the end, so what counts is whether it holds its slide until then.
 test.each(KINDS)('braking in a bend does not spin a %s round', (kind) => {
   for (const grip of [1, 0.6]) {
     const { most, after } = turn(kind, false, grip, kind === 'bike' ? 0.7 : 1, { throttle: 0, brake: 1 });
@@ -184,7 +184,7 @@ test.each(CARS)('a slide of a %s has to be balanced: whoever does comes out with
   expect(wild.won).toEqual([]);
 });
 
-test('a bike throws its back out at any speed, stays upright, and never spins however long the turn is', () => {
+test('the bike of a bot throws its back out at any speed, stays upright, and never spins however long the turn is', () => {
   for (const fast of [12, 20, 28, 36]) {
     const { v, go, out } = alone('bike', fast);
     go(0.7, () => ({ steer: -1 }));
@@ -203,7 +203,7 @@ test('a bike throws its back out at any speed, stays upright, and never spins ho
   }
 });
 
-test('a bike gets a burst for sliding round a bend, and nothing for weaving down a straight', () => {
+test('the bike of a bot gets a burst for sliding round a bend, and nothing for weaving down a straight', () => {
   const bend = alone('bike', 26);
   bend.go(2, () => ({ steer: -1 }));
   bend.go(1, () => ({ steer: 0 }));
