@@ -209,7 +209,7 @@ test('on the narrow roads of the jungle there is room beside the trees, too', ()
       }
     }
   }
-  expect(narrow).toBeGreaterThan(5);
+  expect(narrow).toBeGreaterThan(0);
   race.dispose();
 });
 
@@ -239,7 +239,7 @@ test('others believe a second move right after the first one when there was a re
   race.moves.hear(a, { uses: 2, whom: [] }, false);
   expect(step(race, DT).some((e) => e.type === 'move')).toBe(false);
   const taken = race.pickups!.taken.map((q) => ({ ...q }));
-  taken[find(race, 'charge')] = { at: race.time, by: a.id };
+  taken[find(race, 'charge')] = { at: race.time, by: a.id, uses: 2 };
   // One message may tell of the refill and of the move after it.
   race.pickups!.expect({ taken, call: null });
   race.moves.hear(a, { uses: 3, whom: [] }, false);
@@ -273,7 +273,7 @@ test('a refill from while a bot stood in for somebody is there when they come ba
   // The bot has used the move, and has driven through a refill after that.
   const r = server.racers[f.you];
   Object.assign(r, { charge: 1, uses: (r.uses + 1) % 16 });
-  server.pickups!.taken[find(server, 'charge')] = { at: server.time, by: f.you };
+  server.pickups!.taken[find(server, 'charge')] = { at: server.time, by: f.you, uses: r.uses };
   f.race!.racers[f.you].charge = 0;
   f.dead = false;
   f.cut();
@@ -286,9 +286,9 @@ test('every disaster can still be called down after somebody has taken it', () =
     const race = begun(map);
     const { track } = race;
     const [a, b] = race.racers;
-    if (!track.round) for (const p of race.pickups!.places) if (p.what === 'doom') expect(track.length - p.s).toBeGreaterThan(500);
-    a.progress = track.distance(3) - 400;
-    b.progress = track.distance(3) - 200;
+    if (!track.round) for (const p of race.pickups!.places) if (p.what === 'doom') expect(track.length - p.s).toBeGreaterThan(700);
+    a.progress = track.distance(3) - 600;
+    b.progress = track.distance(3) - 500;
     expect(race.pickups!.mayTake(a, 'doom')).toBe(false);
     race.dispose();
   }
@@ -299,10 +299,15 @@ test('a refill that somebody got while the connection was down still counts', ()
   const a = race.racers[0];
   a.charge = 0;
   const taken = race.pickups!.taken.map((q) => ({ ...q }));
-  taken[find(race, 'charge')] = { at: race.time - 1.5, by: a.id };
+  taken[find(race, 'charge')] = { at: race.time - 1.5, by: a.id, uses: a.uses };
   race.pickups!.hear({ taken, call: null }, true);
   expect(a.charge).toBe(1);
   expect(race.events.some((e) => e.type === 'pickup')).toBe(false);
+  // It does not count when the bot that stood in for them has used it since.
+  Object.assign(a, { charge: 0, uses: a.uses + 1 });
+  taken[find(race, 'charge')] = { at: race.time - 1.2, by: a.id, uses: a.uses - 1 };
+  race.pickups!.hear({ taken, call: null }, true);
+  expect(a.charge).toBe(0);
   race.dispose();
 });
 
@@ -360,10 +365,10 @@ test('the messages carry all of it', () => {
   expect(told().racers.map((r) => r.moving.holds)).toEqual(race.racers.map((r) => r === a));
   a.calls = 0;
   race.pickups!.call(a);
-  race.pickups!.taken[1] = { at: 12.5, by: 3 };
+  race.pickups!.taken[1] = { at: 12.5, by: 3, uses: 7 };
   step(race, DT);
   const { call, taken } = told().pickups!;
-  expect(taken[1]).toEqual({ at: 12.5, by: 3 });
+  expect(taken[1]).toEqual({ at: 12.5, by: 3, uses: 7 });
   expect(call).toMatchObject({ n: 1, by: 0, route: 0 });
   // Everybody works out the same places from it.
   const other = begun();
@@ -390,7 +395,7 @@ test('online the server gives it to one of them, and everybody sees the same dis
   });
   // The first friend takes a refill.
   const i = find(server, 'charge');
-  server.pickups!.taken[i] = { at: server.time, by: a.you };
+  server.pickups!.taken[i] = { at: server.time, by: a.you, uses: server.racers[a.you].uses };
   // The bot that drives for them would use the move at once.
   a.race!.moves.wise = () => false;
   a.race!.racers[a.you].charge = 0;
@@ -412,7 +417,8 @@ test('online the server gives it to one of them, and everybody sees the same dis
   for (let n = 0; n < 40 && !f.race!.pickups!.ready(me); n++) net.run(0.25);
   expect(f.race!.pickups!.ready(me)).toBe(true);
   f.race!.pickups!.call(me);
-  net.run(0.6);
+  // A lost packet can hold up either way.
+  for (let n = 0; n < 40 && friends.some((q) => !q.race!.pickups!.strike); n++) net.run(0.05);
   const { strike } = server.pickups!;
   expect(strike).toMatchObject({ by: f.you });
   expect(me.holds).toBe(false);

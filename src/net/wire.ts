@@ -100,8 +100,8 @@ const LYING = 8;
 const TAIL = 7 + 2 * LYING;
 /** In infected, this comes there instead: the round, and when it began and ended. */
 const ROUND = 13;
-/** In a race, these come after the vehicles: when each thing on the road was taken and by whom, and the disaster that is on. The last byte says how many things there are. */
-const TAKEN = 5;
+/** In a race, these come after the vehicles: when each thing on the road was taken, by whom, and how often they had used their move, and the disaster that is on. The last byte says how many things there are. */
+const TAKEN = 6;
 const CALL = 20;
 /** The first byte of the news says what people play. A page's own message starts with 2. */
 /** Nobody plays in the test yard over the network. */
@@ -255,6 +255,7 @@ function putPickups(v: DataView, o: number, { taken, call }: PickupNews): void {
   taken.forEach((q, i) => {
     v.setFloat32(o + i * TAKEN, q.at ?? -1);
     v.setUint8(o + i * TAKEN + 4, q.by & 255);
+    v.setUint8(o + i * TAKEN + 5, q.uses);
   });
   const p = o + taken.length * TAKEN;
   v.setFloat32(p, call?.since ?? -1);
@@ -272,7 +273,7 @@ function getPickups(v: DataView, o: number): PickupNews {
   const [k, by, route] = [4, 5, 6].map((i) => v.getUint8(p + i));
   const [s, far, pace] = [7, 11, 15].map((i) => v.getFloat32(p + i));
   return {
-    taken: Array.from({ length: n }, (_, i) => ({ at: maybe(v.getFloat32(o + i * TAKEN)), by: v.getUint8(o + i * TAKEN + 4) })),
+    taken: Array.from({ length: n }, (_, i) => ({ at: maybe(v.getFloat32(o + i * TAKEN)), by: v.getUint8(o + i * TAKEN + 4), uses: v.getUint8(o + i * TAKEN + 5) })),
     call: since === null ? null : { n: k, by, since, route, s, far, pace, open: v.getInt8(p + 19) },
   };
 }

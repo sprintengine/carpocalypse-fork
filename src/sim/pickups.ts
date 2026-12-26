@@ -39,6 +39,10 @@ const BLOW = 0.9;
 const BESIDE = BLOW + 1.6;
 /** Nobody can call down a disaster on somebody who has less than this to go, in metres, or it would come down behind the finish. */
 const LAST = 260;
+/** Whoever takes one needs a few seconds until they can call it, and the leader drives on meanwhile. */
+const SOON = 300;
+/** A road that is narrower than this, from its middle to its edge, has no room for a piece and a car beside it. */
+const NARROW = 3.4;
 /** What is left of their speed, and how fast it throws a jeep up. */
 const HIT = { keep: 0.3, up: 4.5, side: 2.5 };
 /** For so long a page goes on asking the server for it after somebody has pressed the button, in seconds. */
@@ -85,8 +89,10 @@ export interface Piece {
   free: number;
   p: Sample;
 }
+/** When somebody last took one of the things on the road, who that was, and how often they had used their special move by then. */
+export interface Taken { at: number | null; by: number; uses: number }
 /** What the server tells about all this. */
-export interface PickupNews { taken: { at: number | null; by: number }[]; call: Call | null }
+export interface PickupNews { taken: Taken[]; call: Call | null }
 
 const known = new WeakMap<Track, Place[]>();
 
@@ -111,7 +117,7 @@ export function placesOf(track: Track): Place[] {
   };
   const lay = (what: Pickup, s: number, n: number): void => {
     // Near the end of a one-way map nobody could use a disaster any more.
-    const last = track.length - (what === 'doom' && !track.round ? LAST * 2 : 0);
+    const last = track.length - (what === 'doom' && !track.round ? LAST + SOON + 160 : 0);
     const on = track.net ? track.routes.filter((r) => s >= r.s0 && s <= r.s1) : [track.main];
     // Where the road splits they lie on one of the ways, and not always on the same one.
     for (let k = 0; k < on.length; k++) {
@@ -184,7 +190,7 @@ export interface Strike extends Call {
 export class Pickups {
   readonly places: Place[];
   readonly theme: Theme;
-  readonly taken: { at: number | null; by: number }[];
+  readonly taken: Taken[];
   strike: Strike | null = null;
   private count = 0;
   /** When the newest call was, so that late news of it does not begin it again. */
@@ -197,7 +203,7 @@ export class Pickups {
   private constructor(private readonly R: typeof RAPIER, private readonly race: Race) {
     this.places = placesOf(race.track);
     this.theme = themeOf(race.track);
-    this.taken = this.places.map(() => ({ at: null, by: -1 }));
+    this.taken = this.places.map(() => ({ at: null, by: -1, uses: 0 }));
   }
 
   /** There are none on an arena, where nobody leads. */
@@ -221,7 +227,7 @@ export class Pickups {
     if (!this.fit(r)) return false;
     if (what === 'charge') return true;
     const lead = this.race.standings.find((o) => o.finishedAt === null);
-    return !r.holds && !!lead && lead.progress - r.progress > DOOM.gap && this.left(lead) > LAST;
+    return !r.holds && !!lead && lead.progress - r.progress > DOOM.gap && this.left(lead) > LAST + SOON;
   }
 
   /** Whom a disaster would be for: whoever leads, or the next one when that one is down already. */
@@ -304,7 +310,7 @@ export class Pickups {
       const x = (i - 1) * DOOM.apart;
       const [a, b, c, late] = [rand(), rand(), rand(), rand()];
       for (const p of onwards(track, from, s, far + x)) {
-        if (!p.solid) continue;
+        if (!p.solid || p.half < NARROW) continue;
         const right = v3(-p.tz, 0, p.tx);
         // From the middle of the road to the closed side, one after the other. On a narrow road they stay further out, so that there is room beside them.
         const free = p.half - ROOM;
@@ -367,7 +373,7 @@ export class Pickups {
         if (far < least) [who, least] = [r, far];
       }
       if (!who) return;
-      this.taken[i] = { at: this.race.time, by: who.id };
+      this.taken[i] = { at: this.race.time, by: who.id, uses: who.uses };
       this.give(who, i);
     });
   }
@@ -500,9 +506,15 @@ export class Pickups {
       this.taken[i] = q;
       const r = this.race.racers[q.by];
       if (!r || q.at === null) return;
-      if (!old && time - q.at < 2) this.give(r, i);
+      const { charge } = r;
+      const spent = r.uses !== q.uses;
+      if (!old && time - q.at < 2) {
+        this.give(r, i);
+        // The same message may tell that they have used it already. Whoever drives here knows best what they have used.
+        if (r.remote && spent && this.places[i].what === 'charge') Object.assign(r, { charge, refilled: false });
+      }
       // Nothing else tells of a refill, so whoever got it while the connection was down hears of it now.
-      else if (time - q.at < LATE && this.places[i].what === 'charge') Object.assign(r, { charge: 1, refilled: true });
+      else if (!spent && time - q.at < LATE && this.places[i].what === 'charge') Object.assign(r, { charge: 1, refilled: true });
     });
     if (!call) {
       if (this.strike) this.overAt = time;
