@@ -4,7 +4,7 @@ import { mapsFor, trackOf, type MapId } from '../src/sim/maps';
 import { DOOM, PICKUP, pieceAt, type Pickup } from '../src/sim/pickups';
 import { DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import { len, sub } from '../src/sim/vec';
-import { MOBILE, racing, WIFI } from './network';
+import { HOME, MOBILE, racing, WIFI } from './network';
 
 vi.setConfig({ testTimeout: 120_000 });
 beforeAll(() => initPhysics());
@@ -205,7 +205,7 @@ test('on the narrow roads of the jungle there is room beside the trees, too', ()
       const free = { x: q.p.x - q.p.tz * q.free, z: q.p.z + q.p.tx * q.free };
       for (const k of [-1, 0, 1]) {
         const [x, z] = [q.to.x + q.along.x * k, q.to.z + q.along.z * k];
-        expect(Math.hypot(x - free.x, z - free.z)).toBeGreaterThan(0.8 + 1.1);
+        expect(Math.hypot(x - free.x, z - free.z)).toBeGreaterThan(0.8 + 0.9 + 1.1);
       }
     }
   }
@@ -240,10 +240,58 @@ test('others believe a second move right after the first one when there was a re
   expect(step(race, DT).some((e) => e.type === 'move')).toBe(false);
   const taken = race.pickups!.taken.map((q) => ({ ...q }));
   taken[find(race, 'charge')] = { at: race.time, by: a.id };
-  race.pickups!.hear({ taken, call: null }, false);
+  // One message may tell of the refill and of the move after it.
+  race.pickups!.expect({ taken, call: null });
   race.moves.hear(a, { uses: 3, whom: [] }, false);
   expect(race.events.some((e) => e.type === 'move')).toBe(true);
   race.dispose();
+});
+
+test('a bot whose call does not begin at once waits, also when there is nobody left to call it on', () => {
+  const race = begun();
+  const [a, b] = race.racers;
+  a.bot = true;
+  put(race, a, 300, 0, 20);
+  put(race, b, 310, 0, 20);
+  a.holds = true;
+  for (let i = 0; i < 60; i++) {
+    a.calls = 1;
+    race.step();
+  }
+  expect(a.holds).toBe(true);
+  expect(race.pickups!.wise(a)).toBe(false);
+  race.dispose();
+});
+
+test('a refill from while a bot stood in for somebody is there when they come back', () => {
+  const { net, friends: [f] } = racing([HOME, HOME]);
+  net.run(6);
+  const server = [...net.rooms.values()][0]['race']!;
+  for (const race of [server, f.race!]) race.moves.wise = () => false;
+  f.dead = true;
+  net.run(4.5);
+  // The bot has used the move, and has driven through a refill after that.
+  const r = server.racers[f.you];
+  Object.assign(r, { charge: 1, uses: (r.uses + 1) % 16 });
+  server.pickups!.taken[find(server, 'charge')] = { at: server.time, by: f.you };
+  f.race!.racers[f.you].charge = 0;
+  f.dead = false;
+  f.cut();
+  net.run(3);
+  expect(f.race!.racers[f.you].charge).toBe(1);
+});
+
+test('every disaster can still be called down after somebody has taken it', () => {
+  for (const map of maps) {
+    const race = begun(map);
+    const { track } = race;
+    const [a, b] = race.racers;
+    if (!track.round) for (const p of race.pickups!.places) if (p.what === 'doom') expect(track.length - p.s).toBeGreaterThan(500);
+    a.progress = track.distance(3) - 400;
+    b.progress = track.distance(3) - 200;
+    expect(race.pickups!.mayTake(a, 'doom')).toBe(false);
+    race.dispose();
+  }
 });
 
 test('a refill that somebody got while the connection was down still counts', () => {

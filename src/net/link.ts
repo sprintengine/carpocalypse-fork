@@ -383,7 +383,7 @@ export class Link {
     // A page that has just come, or was hidden for a while, knows nothing of what they did before.
     const fresh = this.spell === null || now - this.toldAt > PAST;
     this.toldAt = now;
-    if (n.pickups) race.pickups?.hear(n.pickups, fresh);
+    if (n.pickups) race.pickups?.expect(n.pickups);
     n.racers.forEach((s, i) => {
       const r = race.racers[i];
       r.holds = s.moving.holds;
@@ -406,6 +406,7 @@ export class Link {
         race.follow(r, s.moving, 0, true);
       }
     });
+    if (n.pickups) race.pickups?.hear(n.pickups, fresh);
   }
 
   /** Call this once per frame during a race. */

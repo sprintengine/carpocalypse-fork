@@ -34,6 +34,11 @@ const REACH = { wide: 1.5, high: 3.5 };
 export const DOOM = { lead: 2.6, gap: 55, falls: 1.25, lies: 1, early: 0.3, after: 1.6, rest: 6, pieces: 8, apart: 7 };
 /** How much of the free side a vehicle needs, from its middle to either side. */
 const ROOM = 1.6;
+/** How much further the blow of a landing reaches than the piece itself, and how much room there has to be between a piece and the free lane for that. */
+const BLOW = 0.9;
+const BESIDE = BLOW + 1.6;
+/** Nobody can call down a disaster on somebody who has less than this to go, in metres, or it would come down behind the finish. */
+const LAST = 260;
 /** What is left of their speed, and how fast it throws a jeep up. */
 const HIT = { keep: 0.3, up: 4.5, side: 2.5 };
 /** For so long a page goes on asking the server for it after somebody has pressed the button, in seconds. */
@@ -105,6 +110,8 @@ export function placesOf(track: Track): Place[] {
     return [...boosts, ...out].every((b) => Math.hypot(b.x - p.x, b.z - p.z) > 35);
   };
   const lay = (what: Pickup, s: number, n: number): void => {
+    // Near the end of a one-way map nobody could use a disaster any more.
+    const last = track.length - (what === 'doom' && !track.round ? LAST * 2 : 0);
     const on = track.net ? track.routes.filter((r) => s >= r.s0 && s <= r.s1) : [track.main];
     // Where the road splits they lie on one of the ways, and not always on the same one.
     for (let k = 0; k < on.length; k++) {
@@ -113,7 +120,7 @@ export function placesOf(track: Track): Place[] {
       for (let d = 0; d < 110; d += route.step) for (const way of [1, -1]) {
         const j = mid + way * Math.round(d / route.step);
         const i = route.closed ? (j + route.samples.length) % route.samples.length : j;
-        if (!route.samples[i] || !good(route, i)) continue;
+        if (!route.samples[i] || route.samples[i].s > last || !good(route, i)) continue;
         const p = route.samples[i];
         const lane = (n % 2 ? 1 : -1) * Math.min(p.half * 0.5, p.half - 2.4);
         const [x, z] = [p.x - p.tz * lane, p.z + p.tx * lane];
@@ -209,12 +216,12 @@ export class Pickups {
     return r.vehicle.crewed && !r.burn && !r.wait && r.finishedAt === null;
   }
 
-  /** Whether this one could pick it up now. Nobody can take a disaster who is so close to the front that there is nobody to call it on. */
+  /** Whether this one could pick it up now. Nobody can take a disaster who is so close to the front that there is nobody to call it on, or when the race is nearly over. */
   mayTake(r: Racer, what: Pickup): boolean {
     if (!this.fit(r)) return false;
     if (what === 'charge') return true;
     const lead = this.race.standings.find((o) => o.finishedAt === null);
-    return !r.holds && !!lead && lead.progress - r.progress > DOOM.gap;
+    return !r.holds && !!lead && lead.progress - r.progress > DOOM.gap && this.left(lead) > LAST;
   }
 
   /** Whom a disaster would be for: whoever leads, or the next one when that one is down already. */
@@ -234,7 +241,7 @@ export class Pickups {
     if (!r.holds || !this.fit(r) || this.strike || race.time - this.overAt < DOOM.rest) return false;
     const o = this.target(r);
     // It must not come down behind the finish. The map also has one of its own, and two at once would be too much.
-    return !!o && this.left(o) > 260 && !race.calamity?.looms(o);
+    return !!o && this.left(o) > LAST && !race.calamity?.looms(o);
   }
 
   /** How far somebody still has to go, in metres. */
@@ -301,7 +308,7 @@ export class Pickups {
         const right = v3(-p.tz, 0, p.tx);
         // From the middle of the road to the closed side, one after the other. On a narrow road they stay further out, so that there is room beside them.
         const free = p.half - ROOM;
-        const inner = Math.min(p.half * 0.05, free - r - long - ROOM);
+        const inner = Math.min(p.half * 0.05, free - r - long - BESIDE);
         const lane = open * Math.min(inner, lerp(inner, -p.half * 0.8, (i % 3) / 2) + (a - 0.5) * p.half * 0.15);
         const to = add(v3(p.x, 0, p.z), mul(right, lane));
         to.y = track.roadY(p, to.x, to.z) + r * 0.65;
@@ -393,7 +400,7 @@ export class Pickups {
         const v = r.vehicle;
         if (Math.abs(v.pos.x - at.x) > 9 || Math.abs(v.pos.z - at.z) > 9) continue;
         // The blow of the landing reaches a little further than the thing itself.
-        const reach = size + v.spec.half.x + (t > q.hit && t < q.hit + 0.2 ? 0.9 : 0.1);
+        const reach = size + v.spec.half.x + (t > q.hit && t < q.hit + 0.2 ? BLOW : 0.1);
         const near = [0, 1, -1].map((k) => add(v.pos, mul(v.fwd, k * (v.spec.half.z - v.spec.half.x)))).find((p) => len(sub(p, this.nearest(at, q.along, p))) < reach);
         if (!near) continue;
         s.hits.add(r.id);
@@ -468,15 +475,24 @@ export class Pickups {
   wise(r: Racer): boolean {
     if (!r.holds) return false;
     const { time, bite, world } = this.race;
-    if ((Math.round(time / world.timestep) + r.id) % 20 || time - (this.gotAt[r.id] ?? 0) < 2 + (r.id % 5) || !this.ready(r)) return false;
-    return time - (this.meantAt[this.target(r)!.id] ?? -Infinity) > MERCY[bite];
+    if (r.calls || (Math.round(time / world.timestep) + r.id) % 20 || time - (this.gotAt[r.id] ?? 0) < 2 + (r.id % 5) || !this.free(r)) return false;
+    const o = this.target(r);
+    return !!o && time - (this.meantAt[o.id] ?? -Infinity) > MERCY[bite];
   }
 
   get news(): PickupNews {
     return { taken: this.taken, call: this.strike };
   }
 
-  /** Takes over what the server says. With `old` nothing of it has only just happened. */
+  /** Call this before the moves of the same message count. Whoever has just had a refill may use their move again at once. */
+  expect({ taken }: PickupNews): void {
+    taken.forEach((q, i) => {
+      const r = this.race.racers[q.by];
+      if (r && q.at !== null && this.places[i]?.what === 'charge' && q.at !== this.taken[i].at && this.race.time - q.at < 2) r.refilled = true;
+    });
+  }
+
+  /** Takes over what the server says, after the moves of the same message, because an older move would empty a refill again. With `old` nothing of it has only just happened. */
   hear({ taken, call }: PickupNews, old: boolean): void {
     const { time } = this.race;
     taken.forEach((q, i) => {
