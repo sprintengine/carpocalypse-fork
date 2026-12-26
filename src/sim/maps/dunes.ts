@@ -26,9 +26,9 @@ const DUNES: Dune[] = [
 ];
 /** Dunes that the wind blows on from all sides. */
 const HILLS: Hill[] = [[-112, 66, 34, 6.4], [-146, -22, 17, 3.4], [66, -106, 19, 3.8], [148, 56, 16, 3.2], [82, -14, 15, 2.8], [-46, -70, 16, 3]];
-/** Ramps of packed sand and stone: two pairs over the river bed, and others that stand on their own. */
+/** Ramps of packed sand and stone: two pairs over the river bed, and others that stand on their own. The two of a pair stand beside each other, so that nobody lands on the end of the other one. */
 const KICKS: Kick[] = [
-  [-13, 44.5, -PI / 2, 15, 6.5, 3], [-5, 105.5, PI / 2, 15, 6.5, 3], [52, 40, -PI / 2 + 0.1, 14, 6, 2.8], [57, 98, PI / 2 + 0.1, 14, 6, 2.8],
+  [-22, 44.5, -PI / 2, 15, 6.5, 3], [4, 105.5, PI / 2, 15, 6.5, 3], [43, 40, -PI / 2 + 0.1, 14, 6, 2.8], [66, 98, PI / 2 + 0.1, 14, 6, 2.8],
   [-60, -26, 2.2, 15, 6, 3.4], [112, -26, 1.3, 15, 6, 3.2], [-132, -38, 1.85, 14, 6, 3], [40, -70, -0.5, 14, 6, 3],
 ];
 /** The middle of the dry river, and how wide and how deep its bed is. */

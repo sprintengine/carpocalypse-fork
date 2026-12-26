@@ -130,7 +130,7 @@ test('every vehicle flies over the river with a ramp, from both sides', () => {
 
 test('every vehicle gets out of the river bed from a standstill, on both sides', () => {
   const race = still();
-  for (const r of race.racers.slice(0, KINDS.length)) for (const [x, z] of [[-46, 70], [10, 73], [34, 70.5]]) for (const way of [1, -1]) {
+  for (const r of race.racers.slice(0, KINDS.length)) for (const [x, z] of [[-46, 70], [18, 72.5], [24, 71.6]]) for (const way of [1, -1]) {
     expect(dunesAt(x, z)[0]).toBeGreaterThan(0.95);
     put(r, x, z, 0, way, 0);
     for (let t = 0; t < 5 && dunesAt(r.vehicle.pos.x, r.vehicle.pos.z)[0] > 0; t += DT) {
