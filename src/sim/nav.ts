@@ -68,6 +68,7 @@ export class Nav {
       this.kinds[c] = KINDS.indexOf(kind);
       this.room[c] = kind === 'lava' || kind === 'wall' ? 0 : 99;
       if (kind === 'ice') this.gate[c] = arena.crossings.findIndex((q) => !q.jump && !q.downhill);
+      if (arena.gate && kind === 'open') this.gate[c] = arena.gate(x, z);
       if (!ACROSS.includes(kind)) continue;
       // The end of a long way across can be closer to a jump than to its own middle.
       const far = arena.crossings.map((q) => (!!q.jump === (kind === 'gap') ? Math.hypot(q.x - x, q.z - z) : Infinity));

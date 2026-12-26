@@ -5,6 +5,7 @@ import { rng } from '../sim/noise';
 import type { Track } from '../sim/track';
 import { clock, GLOWING, HEAT_GLSL, upright, UPRIGHT } from './hell';
 import { thinIce } from './frost';
+import { springs } from './gulch';
 import { BASALT_GLSL, noiseTile, rockGlsl } from './rock';
 import { surfaces } from './surface';
 
@@ -78,7 +79,7 @@ function walls(arena: Arena): THREE.Mesh {
     for (let i = 0; i <= posts; i++) add([0.7, h * 2 + 0.5, d * 2 + 0.3], [(i / posts) * (w * 2 - 0.7) - w + 0.35, 0.1, 0], '#7a5238');
     add([w * 2, 0.24, d * 1.7], [0, h + 0.1, 0], '#2a2422', team < 0 ? [0.5, 0.17, 0.02] : rgb(TEAMS[team].colour));
   }
-  const mesh = new THREE.Mesh(mergeGeometries(parts), iron(false, !!arena.look));
+  const mesh = new THREE.Mesh(mergeGeometries(parts), iron(false, arena.look === 'ice'));
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
@@ -98,7 +99,7 @@ function leaps(arena: Arena): THREE.Mesh {
     const under = (d < 2 ? [] : [-0.8, 0, 0.8]).map((x) => painted(new THREE.BoxGeometry(0.5, 1.4, d * 1.1).translate(x * w, -0.9, d * 0.42), '#6b4a34'));
     return [top, ...under].map((g) => g.applyMatrix4(placed(b)));
   });
-  const mesh = new THREE.Mesh(mergeGeometries(parts), iron(true, !!arena.look));
+  const mesh = new THREE.Mesh(mergeGeometries(parts), iron(true, arena.look === 'ice'));
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
@@ -137,7 +138,7 @@ function sheets(track: Track, arena: Arena): THREE.Mesh {
   const geo = new THREE.BufferGeometry();
   for (const [name, list, size] of [['position', pos, 3], ['color', col, 3], ['aPaint', paint, 3], ['aSheet', sheet, 2]] as const) geo.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
   geo.computeVertexNormals();
-  const mat = iron(true, !!arena.look);
+  const mat = iron(true, arena.look === 'ice');
   mat.side = THREE.DoubleSide;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
@@ -311,6 +312,12 @@ export function buildArena(track: Track, arena: Arena): { group: THREE.Group; ti
     // Nobody lives there, and dunes.ts draws what stands there.
     const { add, tick } = vents(track, arena);
     group.add(...add);
+    return { group, tick };
+  }
+  if (arena.look === 'gulch') {
+    // Nothing floods there, and its ramps are made of earth.
+    const { add, tick } = springs(track, arena);
+    group.add(walls(arena), sheets(track, arena), ...add);
     return { group, tick };
   }
   const [flood, holes, roof] = [arena.look ? thinIce(arena) : tide(track, arena), vents(track, arena), roofs(arena)];

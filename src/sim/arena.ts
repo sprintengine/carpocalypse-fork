@@ -29,11 +29,13 @@ export interface Arena {
   /** The two sides differ, so nothing is copied to the other side. No teams can play here. */
   lone?: true;
   /** A volcano when it is left out. */
-  look?: 'ice' | 'sand' | 'yard';
+  look?: 'ice' | 'sand' | 'gulch' | 'yard';
   bases: [Base, Base];
   kind: (x: number, z: number) => Kind;
   /** The ways across, for bots that pick one, each as the place in its middle. A jump has the place in front of its ramp on the side of the first team. */
   crossings: { name: string; x: number; z: number; jump?: { x: number; z: number }; /** 1 when it runs downhill towards +X, and -1 the other way. */ downhill?: 1 | -1; /** How long this way seems to bots, against how long it is. Without it they would all take the shortest one. */ seems?: number }[];
+  /** Which of the `crossings` an open place belongs to, or -1. Only a map without lava between its two halves needs it. */
+  gate?: (x: number, z: number) => number;
   blocks: Block[];
   vents: Vent[];
   ramps: Ramp[];

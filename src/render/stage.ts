@@ -79,7 +79,9 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   const sand = track.map.arena?.look === 'sand' ? dunesThings(track, phone) : null;
   const shade = new Shade(track, cliffs, jungle ? canopy(track, props) : sand?.roof);
   const bed = groundPicture(track);
-  const long = !!MAPS[id].net;
+  /** The red canyon with the hot springs. It looks like the first map, but it is made of ways. */
+  const gulch = track.map.arena?.look === 'gulch';
+  const long = !!MAPS[id].net && !gulch;
   const plain = !!track.grounds.length;
   /** The volcano. */
   const hell = plain && !!track.map.lava;
@@ -93,26 +95,28 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   group.add(scenery.group, strips.group, fx.mesh);
   const arena = track.map.arena && buildArena(track, track.map.arena);
   if (arena) group.add(arena.group);
-  const parts = jungle ? forest() : long ? wide() : canyon();
+  const parts = jungle ? forest() : gulch ? canyon(false) : long ? wide() : canyon();
   group.add(...parts.add);
 
-  function canyon(): { add: THREE.Object3D[]; small: THREE.Object3D[]; water: Stage['water']; around: Stage['around']; sky: THREE.Group; foot: V3 | null; arrive: Stage['arrive']; tick: (t: number, camera: THREE.Camera) => void; fell?: Stage['fell'] } {
+  function canyon(river = true): { add: THREE.Object3D[]; small: THREE.Object3D[]; water: Stage['water']; around: Stage['around']; sky: THREE.Group; foot: V3 | null; arrive: Stage['arrive']; tick: (t: number, camera: THREE.Camera) => void; fell?: Stage['fell'] } {
     const sky = buildSky();
-    const water = buildWater(track, cliffs, props, shade, bed);
-    const dressing = buildDressing(track);
+    const water = river ? buildWater(track, cliffs, props, shade, bed) : null;
+    const dressing = river ? buildDressing(track) : null;
     const clutter = buildClutter(track, phone ? 5000 : grand ? 26000 : 14000, phone ? 60 : grand ? 240 : 170);
     const ground = buildGround(track, shade);
     if (phone) for (const m of ground.children) m.castShadow = false;
     return {
-      add: [sky, ground, buildCliffScenery(cliffs, shade, phone), water.mesh, dressing.group, clutter.group], small: [clutter.group], water, sky, foot: dressing.foot, arrive: () => {},
+      add: [sky, ground, buildCliffScenery(cliffs, shade, phone), ...(water && dressing ? [water.mesh, dressing.group] : []), clutter.group], small: [clutter.group], water, sky, foot: dressing?.foot ?? null, arrive: () => {},
       around: (eye) => {
         sky.position.set(eye.x * 0.8, 0, eye.z * 0.8);
         // Far away, the plants are only a few pixels high, and a phone has better things to draw.
         if (phone) for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(eye) < (SMALL.includes(m.name) ? 70 : 230);
       },
       tick: (t, camera) => {
-        water.tick(t);
-        dressing.tick(t);
+        water?.tick(t);
+        dressing?.tick(t);
+        // The hot springs follow the same clock as the lava.
+        hellTick(t);
         clutter.tick(camera.position);
       },
     };

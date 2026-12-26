@@ -106,6 +106,9 @@ off, and a vehicle that is nearly done for smokes. At zero, or in the lava, the 
 its own base after four seconds. A flag on the ground goes home when its own team touches it, or by itself after 20 seconds.
 Whoever carries a flag can still drop their bomb but cannot boost. Lava covers some of the paths now and then, and vents throw people up.
 
+Geyser Gulch is a long red canyon with a fort at each end, and nothing in it burns or drowns anybody. It is all ramps and geysers: the
+giant one in the middle throws people 20 metres up, and the high road along each wall has a hole to jump over.
+
 Friends have a ring under them and a round disc over them. Foes have arrows and a triangle.
 
 ## Play

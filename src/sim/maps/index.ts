@@ -5,6 +5,7 @@ import { cauldron } from './cauldron';
 import { dunes } from './dunes';
 import { ember } from './ember';
 import { frost } from './frost';
+import { gulch } from './gulch';
 import { jungle } from './jungle';
 import { snowpark } from './snowpark';
 import type { MapData } from './map';
@@ -18,6 +19,7 @@ export const MAPS = {
   jungle,
   ember,
   frost,
+  gulch,
   dunes,
   yard,
 } satisfies Record<string, MapData>;

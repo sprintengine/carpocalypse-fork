@@ -1,0 +1,159 @@
+import { beforeAll, expect, test } from 'vitest';
+import { VENT } from '../src/sim/arena';
+import { buildBoosts } from '../src/sim/boosts';
+import { MAPS, trackOf } from '../src/sim/maps';
+import { ANVIL, GIANT } from '../src/sim/maps/gulch';
+import { navOf } from '../src/sim/nav';
+import { buildProps } from '../src/sim/props';
+import { DT, initPhysics, Race, type Racer } from '../src/sim/race';
+import type { VehicleKind } from '../src/sim/vehicle';
+import { mistakes } from './maps/check';
+
+const arena = MAPS.gulch.arena!;
+const KINDS: VehicleKind[] = ['jeep', 'bike', 'buggy', 'truck', 'tanker'];
+beforeAll(initPhysics);
+
+/** A match with one vehicle of every kind, in which nobody drives by themselves. */
+function still(): Race {
+  const race = new Race(trackOf('gulch'), KINDS, 1);
+  for (const r of race.racers) r.bot = false;
+  race.time = 4;
+  return race;
+}
+function put(r: Racer, x: number, z: number, dx: number, dz: number, speed: number): void {
+  r.vehicle.place({ x, y: trackOf('gulch').floorAt(x, 60, z) + 1, z }, Math.atan2(dx, dz), speed);
+}
+
+/** Drives every kind of vehicle straight on, and says how far each of them flew, or that its driver fell off. */
+function flights(x: number, z: number, yaw: number, back: number, speed: number): Record<string, number> {
+  const [ux, uz] = [Math.cos(yaw), -Math.sin(yaw)];
+  const out: Record<string, number> = {};
+  for (const [i, kind] of KINDS.entries()) {
+    const race = still();
+    const r = race.racers[i];
+    put(r, x - ux * back, z - uz * back, ux, uz, speed);
+    let [from, far]: [{ x: number; z: number } | null, number] = [null, 0];
+    for (let t = 0; t < 6; t += DT) {
+      r.controls.throttle = 1;
+      race.step();
+      const p = r.vehicle.pos;
+      if (r.ragdoll) far = -Infinity;
+      if (r.vehicle.grounded) {
+        from = null;
+        if (far > 20) break;
+      } else far = Math.max(far, Math.hypot(p.x - (from ??= { x: p.x, z: p.z }).x, p.z - from.z));
+    }
+    out[kind] = far;
+    race.dispose();
+  }
+  return out;
+}
+
+test('Geyser Gulch has no mistakes, and is the same for both teams', () => {
+  // The tracks past the geyser run over ramps, which are steeper than a road may be.
+  expect(mistakes(trackOf('gulch')).filter((m) => !/of the geyser.*too steep/.test(m))).toEqual([]);
+  const other: string[] = [];
+  for (let x = -286; x <= 286; x += 4) for (let z = -166; z <= 166; z += 4) {
+    if (arena.kind(x, z) !== arena.kind(-x, -z) || Math.abs(MAPS.gulch.land(x, z, Infinity) - MAPS.gulch.land(-x, -z, Infinity)) > 0.01) other.push(`${x}, ${z}`);
+  }
+  expect(other).toEqual([]);
+});
+
+test('every ramp throws every vehicle through the air, and nobody falls off', () => {
+  // The first ramp of each side is the one behind the fort, which people take from a standstill.
+  for (const k of arena.ramps.filter((_, i) => i % 2 === 0).slice(1)) for (const [kind, far] of Object.entries(flights(k.x, k.z, k.yaw, 14, 24))) {
+    expect(far, `${kind} at ${k.x}, ${k.z}`).toBeGreaterThan(20);
+  }
+  for (const [kind, far] of Object.entries(flights(ANVIL.x, ANVIL.z, ANVIL.way, 55, 18))) expect(far, `${kind} off the rock`).toBeGreaterThan(20);
+});
+
+test('every vehicle gets over the hole in the high road, in both directions', () => {
+  const jumps = arena.crossings.filter((c) => c.jump);
+  expect(jumps).toHaveLength(2);
+  for (const c of jumps) for (const way of [1, -1]) {
+    const race = still();
+    for (const [i, kind] of KINDS.entries()) {
+      const r = race.racers[i];
+      put(r, c.x - way * 58, c.z, way, 0, 22);
+      for (let t = 0; t < 5 && (r.vehicle.pos.x - c.x) * way < 24; t += DT) {
+        r.controls.throttle = 1;
+        race.step();
+        expect(r.ragdoll, `${kind} over ${c.name}`).toBeNull();
+      }
+      expect((r.vehicle.pos.x - c.x) * way, `${kind} over ${c.name}`).toBeGreaterThan(23);
+      expect(r.vehicle.pos.y, `${kind} over ${c.name}`).toBeGreaterThan(20);
+      r.controls.throttle = 0;
+      put(r, -190, 0, 1, 0, 0);
+    }
+    race.dispose();
+  }
+});
+
+test('the giant geyser throws people far higher than the small ones do', () => {
+  const height = (v: typeof GIANT): number => {
+    const race = still();
+    race.racers.slice(1).forEach((r, i) => put(r, -206 + i * 4, 12, 1, 0, 0));
+    race.time = v.at + VENT.every - 1;
+    put(race.racers[0], v.x, v.z, 1, 0, 0);
+    let top = 0;
+    for (let t = 0; t < 5; t += DT) {
+      race.step();
+      top = Math.max(top, race.racers[0].vehicle.pos.y - trackOf('gulch').heightAt(v.x, v.z));
+    }
+    race.dispose();
+    return top;
+  };
+  expect(arena.vents).toHaveLength(7);
+  const [giant, ...small] = arena.vents.filter((_, i) => i === 0 || i % 2 === 1).map(height);
+  expect(giant).toBeGreaterThan(16);
+  for (const h of small) {
+    expect(h).toBeGreaterThan(5);
+    expect(h).toBeLessThan(giant - 3);
+  }
+});
+
+test('both teams get the same boost strips', () => {
+  const strips = buildBoosts(trackOf('gulch'));
+  expect(strips.length).toBeGreaterThan(0);
+  for (const b of strips) expect(strips.some((o) => Math.hypot(o.x + b.x, o.z + b.z) < 0.1 && o.tx * b.tx + o.tz * b.tz < -0.99)).toBe(true);
+});
+
+test('nobody drives out of the canyon, not even from the high road', () => {
+  const gone = new Set<string>();
+  for (const turn of [0.1, 0.4]) {
+    const race = still();
+    race.racers.forEach((r, i) => {
+      const a = (i / 10) * Math.PI * 2 + turn;
+      let far = 330;
+      while (arena.kind(far * Math.cos(a), far * Math.sin(a)) === 'wall') far--;
+      put(r, (far - 26) * Math.cos(a), (far - 26) * Math.sin(a), Math.cos(a), Math.sin(a), 34);
+    });
+    /** Somebody may ride up a wall, but there has to be a place to drive just beside them. */
+    const inside = ({ x, z }: { x: number; z: number }): boolean => {
+      for (let a = 0; a < 6.3; a += 0.4) for (const d of [0, 5, 10]) if (arena.kind(x + d * Math.cos(a), z + d * Math.sin(a)) !== 'wall') return true;
+      return false;
+    };
+    for (let t = 0; t < 4; t += DT) {
+      for (const r of race.racers) Object.assign(r.controls, { throttle: 1, steer: 0, brake: 0 });
+      race.step();
+      for (const r of race.racers) if (!inside(r.vehicle.pos)) gone.add(`${r.id} ${r.vehicle.kind} at ${r.vehicle.pos.x.toFixed()}, ${r.vehicle.pos.z.toFixed()}`);
+    }
+    race.dispose();
+  }
+  expect([...gone]).toEqual([]);
+});
+
+test('bots find every way across, from both sides', () => {
+  const nav = navOf(trackOf('gulch'));
+  for (const to of [0, 1]) for (const [i, c] of arena.crossings.entries()) {
+    const { x, z } = arena.bases[1 - to];
+    expect(nav.costAt(nav.home(to, i, false), x, z), `${c.name} to ${to}`).toBeLessThan(400);
+  }
+});
+
+test('bots know where every rock stands', () => {
+  const track = trackOf('gulch');
+  const nav = navOf(track);
+  const unseen = buildProps(track).filter((p) => p.kind === 'rock' && nav.roomAt(p.x, p.z) > 0);
+  expect(unseen.map((p) => `${p.kind} at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`)).toEqual([]);
+});
