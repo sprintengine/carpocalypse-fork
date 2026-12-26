@@ -64,12 +64,15 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Put the game live
+        # With this shell the step also fails when only the first command of a pipe does.
+        shell: bash
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::error::Nothing went live. Add the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, then run this again."
             exit 1
           fi
-          npx wrangler deploy
+          # Anybody can read this log, and the address on workers.dev has the name of the account in it.
+          npx wrangler deploy 2>&1 | sed -E 's/[A-Za-z0-9.-]+\.workers\.dev/(address on workers.dev)/g'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
