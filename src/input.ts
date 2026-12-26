@@ -6,7 +6,10 @@ import { rush, type Controls } from './sim/vehicle';
 export class Input {
   private readonly keys = new Set<string>();
   private readonly wheel: SVGElement;
-  private pedal: string | null = null;
+  /** The pedals that are down. */
+  private pedals = new Set<string>();
+  /** The finger that has tapped twice and stays down, which is the boost, too. */
+  private twice = -1;
   private steerTouch = 0;
   private steer = 0;
   readonly pad = new Pad();
@@ -78,11 +81,11 @@ export class Input {
       this.keys.clear();
     });
     const pedals = [...pad.querySelectorAll<HTMLElement>('[data-pedal]')];
-    // Which pedal each finger is on. The newest one counts, and lifting it goes back to the one before.
+    // Which pedal each finger is on.
     const feet = new Map<number, string>();
     const press = (): void => {
-      const name = (this.pedal = [...feet.values()].pop() ?? null);
-      for (const p of pedals) p.classList.toggle('on', p.dataset.pedal === name);
+      this.pedals = new Set(feet.values());
+      for (const p of pedals) p.classList.toggle('on', this.pedals.has(p.dataset.pedal!) || (this.twice >= 0 && p.dataset.pedal === 'boost'));
     };
     /** The pedal under a thumb. The area around the pedals counts too, because nobody looks down while racing. */
     const under = (x: number, y: number, slack: number): string | null => {
@@ -99,6 +102,9 @@ export class Input {
     const hands = new Map<number, { x0: number; x: number }>();
     /** This far from the middle is all the way, in points. */
     const full = 85;
+    /** The last short tap beside the buttons, and when and where each finger came down. */
+    let tapped = { at: -1e9, x: 0, y: 0 };
+    const downs = new Map<number, { at: number; x: number; y: number }>();
     const turn = (): void => {
       const [hand] = hands.values();
       const t = hand ? (hand.x - hand.x0) / full : 0;
@@ -112,6 +118,8 @@ export class Input {
     };
     const lift = (): void => {
       hands.clear();
+      downs.clear();
+      this.twice = -1;
       turn();
       peek(-1);
       feet.clear();
@@ -145,6 +153,12 @@ export class Input {
         // Any other place on the screen steers, starting from wherever the thumb lands.
         hands.set(e.pointerId, { x0: e.clientX, x: e.clientX });
         turn();
+        const down = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+        downs.set(e.pointerId, down);
+        if (this.easy && down.at - tapped.at < 260 && Math.hypot(down.x - tapped.x, down.y - tapped.y) < 70) {
+          this.twice = e.pointerId;
+          press();
+        }
       }
     });
     pad.addEventListener('pointermove', (e) => {
@@ -166,6 +180,12 @@ export class Input {
     });
     const end = (e: PointerEvent): void => {
       if (e.pointerId === this.glance) peek(-1);
+      const down = downs.get(e.pointerId);
+      downs.delete(e.pointerId);
+      if (e.pointerId === this.twice) {
+        this.twice = -1;
+        press();
+      } else if (down && e.type === 'pointerup' && e.timeStamp - down.at < 220 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 20) tapped = { at: e.timeStamp, x: e.clientX, y: e.clientY };
       if (feet.delete(e.pointerId)) {
         press();
       } else {
@@ -254,13 +274,13 @@ export class Input {
     const k = (action: Action): boolean => held.has(action);
     const { pad: button } = this.bindings;
     let target = (k('right') ? 1 : 0) - (k('left') ? 1 : 0) || this.steerTouch;
-    let brake = k('brake') || this.pedal === 'stop' ? 1 : 0;
+    let brake = k('brake') || this.pedals.has('stop') ? 1 : 0;
     // Whoever plays with a keyboard or a gamepad on their phone has a gas of their own.
     const auto = this.easy && !this.typed && !this.pad.on && !brake;
-    let throttle = auto || k('go') || this.pedal === 'go' || this.pedal === 'boost' ? 1 : 0;
-    let hand = k('handbrake') || this.pedal === 'hand';
+    let throttle = auto || k('go') || this.pedals.has('go') || this.pedals.has('boost') ? 1 : 0;
+    let hand = k('handbrake') || this.pedals.has('hand');
     // The boost of a phone is a pedal above the other one, so the thumb rolls up to it and stays on the gas.
-    out.boost = k('boost') || this.pedal === 'boost' || this.pad.value(button.boost) > 0.5;
+    out.boost = k('boost') || this.pedals.has('boost') || this.twice >= 0 || this.pad.value(button.boost) > 0.5;
     this.behind = k('behind') || this.glance >= 0;
     const { pad } = this;
     pad.cross = button;

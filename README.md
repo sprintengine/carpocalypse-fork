@@ -177,7 +177,7 @@ it back, and Copy gives you the numbers as text, to send to whoever works on the
 | Go and brake | Up and Down, or W and S | Triggers | The gas is always down. The brake is on the left |
 | Steer | Left and Right, or A and D | Left stick or D-pad | Press anywhere without a button and swipe left or right |
 | Handbrake | Space | A | The red lever above the brake |
-| Your own boost, while held | Shift | RB | The blue pedal on the right |
+| Your own boost, while held | Shift | RB | Tap twice beside the buttons and hold, or the blue pedal on the right |
 | Drop a bomb | E | LB | The bomb beside the boost |
 | Special move | Q | X | The ring with a picture, above the boost |
 | Look behind, while held | C | B | Only without the automatic gas |
