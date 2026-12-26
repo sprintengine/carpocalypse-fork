@@ -1,4 +1,5 @@
 import type { Arena, Kind } from '../arena';
+import { DOUBLE } from '../boosts';
 import { lerp, smoothstep } from '../noise';
 import { kicksAt, type Kick } from './field';
 import type { Gap, Ground, MapData, P, Way } from './map';
@@ -9,7 +10,8 @@ import type { Gap, Ground, MapData, P, Way } from './map';
  * kind of ground, and in the south stands every ramp of the open maps.
  */
 const GROUND = 6;
-const HALF: [number, number] = [230, 398];
+/** The ground is drawn in tiles, so both have to be multiples of `COARSE` in `src/render/snow.ts`. */
+const HALF: [number, number] = [230, 400];
 /** Where the flat ground ends in the north and in the south. */
 const [NORTH, SOUTH] = [-378, 324];
 /** Every road runs along X, from here to the same distance on the other side. */
@@ -47,14 +49,14 @@ const inField = (name: string, x: number, z: number): number => {
  * Those with a deep drop begin on a hill, and `from` is where the run-up starts on it.
  */
 export interface Jump { name: string; z: number; more: Partial<Way>; gap?: Gap; path?: [d: number, y: number][]; from?: number; half?: number }
-/** Strips that lie side by side across the whole road, as before two of the jumps on the canyon. */
+/** Strips that lie side by side across the whole road, as before the wide jumps of the maps. */
 const ACROSS = [-4.4, 0, 4.4];
 /** The numbers are those of the maps, and `yard.test.ts` compares them. A gap goes from the last bit of road to the next one. */
 export const JUMPS: Jump[] = [
   { name: 'Cauldron hop', z: -110, more: { kickers: [{ d: 150, rise: 1.5, ramp: 14, land: 20 }] } },
   { name: 'Ember and Frost river', z: -82, more: { kickers: [{ d: 169, rise: 3.75, ramp: 0.5, land: 15 }], strips: [{ d: 111, lane: 0, top: 1.25 }] }, gap: { d: 150, length: 20, ramp: 15, rise: 3, deep: 3.5 } },
-  { name: 'Cauldron big jump', z: -54, more: { strips: [{ d: 104, lane: 0, top: 1.35 }, ...[-4.4, 4.4].map((lane) => ({ d: 104, lane, top: 1.35, heavy: true as const }))] }, gap: { d: 150, length: 40, ramp: 24, rise: 4, deep: 3.5 } },
-  { name: 'Cauldron breach', z: -138, more: { strips: [{ d: 106, lane: 0, top: 1.3 }] }, gap: { d: 150, length: 44, ramp: 24, rise: 4.6, deep: 3.5 }, path: [[150, 0], [194, 1.1], [254, 1.9]] },
+  { name: 'Cauldron big jump', z: -54, more: { strips: ACROSS.map((lane) => ({ d: 104, lane, top: DOUBLE.top })) }, gap: { d: 150, length: 40, ramp: 24, rise: 4, deep: 3.5 } },
+  { name: 'Cauldron breach', z: -138, more: { strips: ACROSS.map((lane) => ({ d: 106, lane, top: DOUBLE.top })) }, gap: { d: 150, length: 44, ramp: 24, rise: 4.6, deep: 3.5 }, path: [[150, 0], [194, 1.1], [254, 1.9]] },
   { name: 'Canyon river', z: -166, more: { strips: ACROSS.map((lane) => ({ d: 116, lane, top: 1.15, heavy: true })) }, gap: { d: 150, length: 36, ramp: 26, rise: 5.2, deep: 3.5, climb: 24, sharp: true }, path: [[0, 0], [90, 0.6], [124, 0.9], [150, 0.8], [186, 0]] },
   { name: 'Canyon cliff', z: -194, more: {}, gap: { d: 230, length: 24, ramp: 14, rise: 2.4, deep: 3.5, sharp: true }, path: [[0, 0], [125, 15], [170, 15], [210, 14.3], [230, 13.3], [254, 9.2], [274, 4.7], [294, 1.4], [314, 0]], from: 130 },
   { name: 'Canyon pillar', z: -222, more: { strips: ACROSS.map((lane) => ({ d: 196, lane, top: 1.15, heavy: true })) }, gap: { d: 230, length: 42, ramp: 14, rise: 1.6, deep: 3.5, sharp: true }, path: [[0, 0], [125, 32.5], [170, 32.5], [210, 33.5], [230, 33.2], [272, 19], [292, 12], [312, 5.2], [332, 0]], from: 130 },
@@ -62,7 +64,7 @@ export const JUMPS: Jump[] = [
   { name: 'Snowpark cut', z: -278, more: {}, gap: { d: 230, length: 16, ramp: 10, rise: 1 }, path: [[0, 0], [125, 34], [170, 28.8], [190, 25.4], [206, 22.1], [214, 20.2], [230, 16.3], [246, 12.6], [266, 7.8], [286, 3.5], [306, 0]], from: 130, half: 5.5 },
   { name: 'Snowpark steep cut', z: -306, more: {}, gap: { d: 230, length: 18, ramp: 10, rise: 1 }, path: [[0, 0], [125, 53], [170, 48.6], [190, 43.5], [206, 38.1], [214, 35], [230, 28.1], [248, 20.7], [268, 12.5], [288, 5.3], [308, 0]], from: 130, half: 5.5 },
   { name: 'Snowpark kickers', z: -334, more: { kickers: [{ d: 130, rise: 2.3, ramp: 15, land: 22 }, { d: 270, rise: 3, ramp: 15, land: 22 }] } },
-  { name: 'Gulch high road', z: -362, more: { kickers: [{ d: 178, rise: 3.2, ramp: 0.5, land: 21 }], strips: [{ d: 120, lane: 0, top: 1.25 }] }, gap: { d: 150, length: 28, ramp: 20, rise: 2.6, deep: 3.5 } },
+  { name: 'Gulch high road', z: -362, more: { kickers: [{ d: 178, rise: 3.2, ramp: 0.5, land: 21 }], strips: ACROSS.map((lane) => ({ d: 120, lane, top: DOUBLE.top })) }, gap: { d: 150, length: 28, ramp: 20, rise: 2.6, deep: 3.5 } },
 ];
 /** The run-up of a jump starts here. */
 export const RUN_UP = -REACH + 8;

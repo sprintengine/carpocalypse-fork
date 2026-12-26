@@ -86,7 +86,7 @@ function groundMaterial(): THREE.MeshStandardMaterial {
 
 /** How many squares of ground one tile has each way, and how many of them the coarse version joins into one. */
 const TILE = 50;
-const COARSE = 5;
+export const COARSE = 5;
 
 /** Another look for the ground. `masks` can stand in for those of the track. `data` has `size` numbers for every corner of the land, and the shader reads them as `name`. `own` are the pictures that nothing else uses. */
 export interface TileLook { mat: THREE.Material; name: string; size: number; data: Float32Array; masks?: Float32Array; own?: THREE.Texture[] }

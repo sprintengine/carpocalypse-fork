@@ -1,3 +1,4 @@
+import { DOUBLE } from '../boosts';
 import { clamp, fbm, lerp, noise, smoothstep } from '../noise';
 import { curve } from '../track';
 import type { MapData, P, Scatter, Way } from './map';
@@ -82,7 +83,7 @@ function onLine(s: number): { x: number; z: number; tx: number; tz: number } {
 const top = (s: number): number => 30 + 2.5 * Math.sin((s / L) * Math.PI * 4 + 1);
 
 type Kind = 'apart' | 'touch' | 'cross';
-interface Cut { name: string; reach: number; half: number; pull: number; deck?: [number, number]; gap?: { u: number; length: number }; top?: number }
+interface Cut { name: string; reach: number; half: number; pull: number; deck?: [number, number]; gap?: { u: number; length: number } }
 /** One place where the road splits. Everything in `rim`, `ledge` and `cut` is given as a part of the way, from 0 to 1. */
 interface Split {
   name: string;
@@ -107,7 +108,7 @@ const SPLITS: Split[] = [
   {
     name: 'the breach', from: 0.478, to: 0.632, kind: 'apart', ground: 'rock',
     rim: { patches: [['glass', 0.42, 0.55]], hops: [0.8], strips: [0.2, 0.66] }, ledge: { patches: [['humps', 0.34, 0.6]], strips: [0.72] },
-    cut: { name: 'the big jump', reach: 42, half: 8, pull: 0.7, gap: { u: 0.4, length: 38 }, top: 1.35 },
+    cut: { name: 'the big jump', reach: 42, half: 8, pull: 0.7, gap: { u: 0.4, length: 38 }},
   },
   {
     name: 'widowmaker', from: 0.675, to: 0.82, kind: 'cross', ground: 'rock',
@@ -166,7 +167,8 @@ SPLITS.forEach((split, i) => {
     kickers: split.kind === 'cross' ? [{ d: 40, rise: 1.6, ramp: 14, land: 22 }] : [],
     ...(split.name === 'the breach' && {
       gap: { d: CHASM.at - before, length: CHASM.length, ramp: 24, rise: 4.6, deep: 30 },
-      strips: [-6.5, 0, 6.5].map((lane) => ({ d: CHASM.at - before - 44, lane, top: 1.3 })),
+      // They lie side by side without room between them, or cars slip through and fall short.
+      strips: [-7.05, -2.35, 2.35, 7.05].map((lane) => ({ d: CHASM.at - before - 44, lane, top: DOUBLE.top })),
     }),
   });
   const line = (road: 'rim' | 'ledge' | 'cut'): P[] => many(from, to, (s) => place(s, ...lane(split, road, (s - from) / (to - from))));
@@ -199,9 +201,9 @@ SPLITS.forEach((split, i) => {
   const { cut } = split;
   if (!cut) return;
   const round = line('cut');
-  // A jump has to be straight, from before the ramp until everybody has landed.
+  // A jump has to be straight, from before the boosts until everybody has landed. In a bend they push cars off the side of the ramp.
   const part = (u: number): number => Math.round((round.length - 1) * u);
-  const points = cut.gap ? straighten(round, part(0.35), part(0.64), part(0.11)) : round;
+  const points = cut.gap ? straighten(round, part(0.25), part(0.64), part(0.11)) : round;
   const total = long(points);
   ways.push({
     name: cut.name, mark: 'cut', colour: '#ff6a1a', from: open, to: close, half: cut.half, bank: 3, ground: split.ground, points, pull: cut.pull,
@@ -210,11 +212,8 @@ SPLITS.forEach((split, i) => {
     deck: cut.deck && [cut.deck[0] * total, cut.deck[1] * total],
     rails: false,
     gap: cut.gap && { d: cut.gap.u * total, length: cut.gap.length, ramp: 24, rise: 4, deep: 30 },
-    // One boost to make the jump with, and one as a prize for landing it. Heavy cars need the first one in every lane.
-    strips: cut.gap && [
-      { d: cut.gap.u * total - 46, lane: 0, top: cut.top! }, { d: 0.8 * total, lane: 0, top: 1.25 },
-      ...[-4.4, 4.4].map((lane) => ({ d: cut.gap!.u * total - 46, lane, top: cut.top!, heavy: true as const })),
-    ],
+    // A double boost in every lane to make the jump with, and one as a prize for landing it.
+    strips: cut.gap && [...[0, -4.4, 4.4].map((lane) => ({ d: cut.gap!.u * total - 46, lane, top: DOUBLE.top })), { d: 0.8 * total, lane: 0, top: 1.25 }],
   });
 });
 
