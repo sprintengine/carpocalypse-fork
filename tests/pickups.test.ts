@@ -323,11 +323,21 @@ test('a move that arrives just after a refill does not use it up', () => {
   expect(a.charge).toBe(1);
   expect(hear(9, 4)).toBe(true);
   expect(a.charge).toBeLessThan(0.1);
+  // The one before may have been late, too.
+  step(race, 2);
+  give();
+  expect(hear(10, 4)).toBe(true);
+  step(race, 2);
+  give();
+  expect(hear(11, 5)).toBe(true);
+  expect(a.charge).toBe(1);
+  expect(hear(12, 6)).toBe(true);
+  expect(a.charge).toBeLessThan(0.1);
   // Two moves can come in one message.
   step(race, 2);
   give();
   give();
-  expect(hear(11, 6)).toBe(true);
+  expect(hear(14, 8)).toBe(true);
   expect(a.charge).toBeLessThan(0.1);
   race.dispose();
 });
@@ -369,6 +379,12 @@ test('whoever drives here gets a refill from the server once, and only while it 
   expect(hear(3, 2)).toBe(0);
   expect(a.seen).toBe(3);
   expect(hear(4, 2)).toBe(1);
+  // However many they collect without using one, old news does not undo their next move.
+  race.moves['use'](a, []);
+  for (let n = 5; n < 25; n++) expect(hear(n % 16, Math.max(4, n - 7) % 16)).toBe(1);
+  race.moves['use'](a, []);
+  expect(hear(8, 1)).toBe(0);
+  expect(a.seen).toBe(8);
   // A page that has just come knows nothing.
   Object.assign(a, { fills: 0, seen: 0 });
   expect(hear(12, 12, true)).toBe(0);

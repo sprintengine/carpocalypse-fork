@@ -392,9 +392,17 @@ export class Pickups {
   }
 
   private give(r: Racer, i: number): void {
-    if (this.places[i].what === 'charge') Object.assign(r, { charge: 1, fills: (r.fills + 1) % 16 });
-    else r.holds = true;
+    if (this.places[i].what === 'charge') {
+      r.charge = 1;
+      this.filled(r, (r.fills + 1) % 16);
+    } else r.holds = true;
     this.tell(r, i);
+  }
+
+  /** They have had so many refills now. Only one can wait to be used, so the oldest ones are let go. With more than seven in between nobody could tell which of two counts is the newer one. */
+  private filled(r: Racer, fills: number): void {
+    const seen = (fills - r.seen + 16) % 16 > 7 ? (fills + 9) % 16 : r.seen;
+    Object.assign(r, { fills, seen, late: false });
   }
 
   private tell(r: Racer, i: number): void {
@@ -509,9 +517,9 @@ export class Pickups {
   refill(r: Racer, { fills, move: { seen } }: Moving, mine: boolean, all: boolean): void {
     // Whoever drives here knows best what they have used, unless a bot has used something since.
     if (mine && (all || (seen - r.seen + 16) % 16 < 8)) r.seen = seen;
-    const more = fills !== r.fills;
-    r.fills = fills;
-    if (more && fills !== (mine ? r.seen : seen)) r.charge = 1;
+    if (fills === r.fills) return;
+    this.filled(r, fills);
+    if (fills !== (mine ? r.seen : seen)) r.charge = 1;
   }
 
   /** Takes over what the server says. With `old` nothing of it has only just happened. */
