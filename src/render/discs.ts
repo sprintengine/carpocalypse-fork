@@ -151,7 +151,7 @@ export class Discs {
 
   /** Call this once per frame, after the vehicles. Whoever is out of the match for a moment has no disc. */
   draw(): void {
-    const { contest, infected, racers } = this.race;
+    const { rules, infected, racers } = this.race;
     this.shown.forEach((d, i) => {
       const { of } = d;
       const sick = !!infected?.sick(racers[of.id]);
@@ -164,7 +164,7 @@ export class Discs {
       const { root } = this.actors.list[of.id].model;
       const { x, y, z } = root.position;
       const { spec } = racers[of.id].vehicle;
-      this.at.setXYZW(i, x, y + spec.boxY + spec.half.y + OVER, z, contest?.out(racers[of.id]) ? 0 : 1);
+      this.at.setXYZW(i, x, y + spec.boxY + spec.half.y + OVER, z, rules?.out(racers[of.id]) ? 0 : 1);
     });
     this.at.needsUpdate = true;
     for (const look of this.looks) look.uniforms.uHigh.value = innerHeight;

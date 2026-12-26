@@ -34,7 +34,7 @@ const CALLED: Record<PartName, string> = {
   bar: 'Ram bar', wedge: 'Wedge', plough: 'Plough', plates: 'Scrap plates', chains: 'Chains', saws: 'Saw blades',
   flag: 'Torn flag', spikes: 'Spikes', claws: 'Claws', horns: 'Horns', skull: 'Skull',
 };
-/** What people can play. The words are for the buttons. */
+/** What people can play. The words are for the buttons, and only what has a map gets one. */
 const MODES: Record<Mode, { name: string; line?: string }> = {
   race: { name: 'Race' },
   flags: { name: 'Capture the flag' },
@@ -205,8 +205,8 @@ export class Menu {
   onMap: (id: MapId, mode: Mode) => void = () => {};
   /** The map whose name is lit up. It is the one on the screen, unless that is still being built. */
   marked: MapId | null = null;
-  /** Everything that people can play. */
-  readonly modes = (Object.keys(MODES) as Mode[]).filter((m) => m !== 'test');
+  /** Everything that people can play. The test yard is not on any map that they can pick. */
+  readonly modes = (Object.keys(MODES) as Mode[]).filter((m) => mapsFor(m).length);
   /** What people play on it. */
   mode: Mode = 'race';
   /** The map that they had last for each thing to play. */

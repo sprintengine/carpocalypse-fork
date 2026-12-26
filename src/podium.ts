@@ -22,7 +22,7 @@ interface Winner {
 }
 
 /**
- * The end of a race: the first three drop onto a podium at the start line, each as soon as they have finished. With
+ * The end of a race: the first three drop onto a podium at the start line, each as soon as they have finished, or all at once when the match is over without that. With
  * `standing`, whoever has finished by now stands there already.
  */
 export class Podium {
@@ -91,7 +91,7 @@ export class Podium {
         w = this.winners[i] = null;
       }
       if (!w) {
-        if (!r || r.finishedAt === null) return;
+        if (!r || (r.finishedAt === null && !this.race.settled)) return;
         const name = document.createElement('span');
         name.append(...[portraitOf(menu.faceOf(r.id))].filter((f) => f !== null), menu.nameOf(r.id));
         this.names.append(name);

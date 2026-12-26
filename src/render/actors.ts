@@ -150,6 +150,11 @@ export class Actors {
     this.race.racers.forEach((r, i) => {
       const a = this.list[i];
       const v = r.vehicle;
+      if (r.gone) {
+        a.model.root.visible = a.under.visible = false;
+        if (a.parts) for (const part of PARTS) a.parts[part].visible = false;
+        return;
+      }
       const s = SPECS[v.kind];
       // Whoever others can go through blinks.
       if (v.ghost || a.blinks) a.model.root.visible = !v.ghost || (this.race.time * 2.5) % 1 < 0.7;

@@ -70,6 +70,11 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #map { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(112px, calc(env(safe-area-inset-right) + 104px)); width: min(24vw, 230px); }
 .touch #map { width: min(20vw, 150px); }
 #big { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-size: min(34vh, 30vw); line-height: 1; color: #ffd21f; }
+/* Whoever is out watches somebody else, and has nothing to press but the next one and the next race. */
+.race.watching :is(#pad, #fuel, #bomb, #move) { display: none; }
+#watched { position: absolute; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom)); text-align: center; font-size: clamp(24px, 5.4vh, 46px); text-shadow: 0 3px 0 rgb(60 20 5 / .55), 0 0 22px rgb(60 20 5 / .35); }
+#rerun { position: absolute; left: 50%; bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(24px, 5.4vh, 46px) + 16px); translate: -50%; pointer-events: auto; }
+#rerun[hidden] { display: none; }
 #mute { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 44px; height: 44px; font-size: 26px; text-shadow: 0 2px 0 rgb(60 20 5 / .5); }
 #mute.off { opacity: .4; text-decoration: line-through; }
 .loading #mute { display: none; }

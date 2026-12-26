@@ -5,6 +5,7 @@ import { Sound } from './audio';
 import { Chase } from './chase';
 import { earned, Garage } from './garage';
 import type { ArenaHud } from './arenahud';
+import { isButton } from './bindings';
 import { Effects } from './effects';
 import { FlagHud } from './flaghud';
 import { portraitOf } from './faces';
@@ -38,11 +39,13 @@ import { Podium } from './podium';
 import { Rate } from './rate';
 import { Nameplate } from './nameplate';
 import { Settings } from './settings';
+import { Watch } from './watch';
 import { characterOf, isBite, type Bite } from './sim/cast';
 import { moveOf } from './sim/moves';
 import { CHAINED, gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
 import { DT, initPhysics, Race } from './sim/race';
+import { racing } from './sim/out';
 import { isMap, mapAfter, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
 import type { Award } from './sim/style';
 import { TEAMS } from './sim/arena';
@@ -275,6 +278,11 @@ let plague: InfectedHud | null = null;
 let tester: import('./yardhud').YardHud | null = null;
 /** Whichever of the two is on. */
 let board: ArenaHud | null = null;
+/** Whom this player looks at once they are out. */
+let watch: Watch | null = null;
+/** When they began to watch. Whoever still drives in their mind presses all kinds of things in that moment. */
+let watchedAt = 0;
+const settledIn = (): boolean => performance.now() - watchedAt > 700;
 let resultsAt = 0;
 /** The map of the latest race, and what people played there. */
 let raced = { map: stage.id, mode: playing };
@@ -411,11 +419,11 @@ function home(): void {
   menu.show('home');
   mode('menu');
 }
-/** Starts a new race between bots behind the landing page. */
+/** Starts a new race between bots behind the landing page. On a road it is always a plain one, because it has to go on and on. */
 function extras(): void {
   clear();
   // A phone gets fewer vehicles, which saves its battery.
-  race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20, undefined, playing);
+  race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20, undefined, stage.track.map.arena ? playing : 'race');
   // It has been going for a while already.
   race.time = -0.1;
   while (race.time < 4) race.step();
@@ -464,6 +472,7 @@ function clear(): void {
     banners.dispose();
   }
   board?.dispose();
+  watch = null;
   banners = teams = plague = tester = board = null;
   if (podium) {
     scene.remove(podium.group);
@@ -541,7 +550,7 @@ function meet(code?: string): void {
   link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, chained) => {
     const other = !race || director || raceSeed !== seed;
     // Somebody may have got to the finish so late that they have not seen the results yet.
-    if (other && race && current === 'race' && race.racers[mine].finishedAt !== null) pay();
+    if (other && race && current === 'race' && !racing(race.racers[mine])) pay();
     // While they drove on alone the server may have got a new version, and this page could not follow its races.
     if (menu.lobby && outdated(menu.lobby.code, menu.lobby.build, true)) return;
     // After a lost connection the same race is still on the screen.
@@ -616,8 +625,8 @@ $('#quit').addEventListener('click', () => {
   if (current !== 'race') return;
   if (yard) return home();
   $('#close').click();
-  // Whoever has finished already gets the points, as if the results had come up.
-  if (race && race.racers[mine].finishedAt !== null) pay();
+  // Whoever has finished already, or is out, gets the points, as if the results had come up.
+  if (race && !racing(race.racers[mine])) pay();
   clear();
   menu.settle((at) => stage.arrive(at));
   // The server may have gone in the meantime.
@@ -664,7 +673,7 @@ const effects = new Effects(camera, sound, chase, phone, lean);
 const minimap = new Minimap($('#map'));
 const hud = new Hud(sound, minimap, nameOf, faceOf);
 /** What the screen shows of a race. Call it only while there is one. */
-const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, board, teams, plague, demo: !!director });
+const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, demo: !!director });
 
 let acc = 0;
 let finishAt = 0;
@@ -875,6 +884,43 @@ function celebrate(standing = false): void {
   $('#dip').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
 }
 
+/** Moves the camera to whoever this player watches. */
+const cut = (to: boolean): void => {
+  if (to) chase.cut(race!.racers[watch!.at!].vehicle.fwd);
+};
+/** Shows the others to a player who is out. Call it once per frame of a race. */
+function look(): void {
+  const on = current === 'race' && race!.racers[mine].outAt !== null;
+  if (on) {
+    if (!watch) {
+      watch = new Watch();
+      watchedAt = performance.now();
+      // The pedals go away under their thumbs.
+      input.release();
+    }
+    cut(watch.tick(race!));
+  }
+  // With friends in the room, the next race starts when they are done.
+  $('#rerun').hidden = !on || (!!link && (menu.lobby?.kinds.length ?? 1) > 1);
+}
+/** Goes on to the next racer, unless the press was meant for something else. */
+function another(e?: Event): void {
+  if (!watch || !settledIn() || current !== 'race' || settings?.open || plate.open || (e?.target instanceof Element && e.target.closest('button, input, section:not(#hud, #pad)'))) return;
+  cut(watch.next(race!));
+}
+addEventListener('pointerdown', another);
+addEventListener('keydown', (e) => {
+  if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.code !== 'Escape') another(e);
+});
+$('#rerun').addEventListener('click', () => {
+  if (current !== 'race' || !race || !settledIn()) return;
+  sound.start();
+  // The room ends the race when everybody in it is ready, and starts the next one.
+  if (link) return link.ready();
+  pay();
+  startRace(menu.kind);
+});
+
 /** Lets whoever has the camera move it: the menu, the race behind the landing page, the podium or the race itself. */
 function moveCamera(dt: number): void {
   const portrait = innerWidth < innerHeight;
@@ -898,6 +944,8 @@ function moveCamera(dt: number): void {
     return;
   }
   if (!race || !actors) return;
+  // There is nobody to look at when everybody is out.
+  if (watch && watch.at === null) return;
   chase.follow(dt, showing(), input.behind && current === 'race');
 }
 
@@ -993,6 +1041,8 @@ function frame(now: number): void {
   input.poll(now);
   // Chrome lets a gamepad start the sound. Other browsers wait for a tap or a key.
   if (input.pad.hits.size) sound.start();
+  // The two buttons that open something do so here as well.
+  if ([...input.pad.hits].some(isButton)) another();
   padMenu.tick(current, now);
   keepAwake((input.pad.on || (phone && !!link)) && !document.hidden);
   sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id], link && raceSeed);
@@ -1041,6 +1091,7 @@ function frame(now: number): void {
       acc -= DT;
     }
     link?.tick();
+    look();
     actors.draw(acc / DT, dt, camera.position);
     if (!podium && calamity) chase.jolt(calamity.draw(acc / DT, dt, camera.position));
     if (calamity) calamity.group.visible &&= !podium;
@@ -1060,15 +1111,20 @@ function frame(now: number): void {
     }
     race.events = [];
     if (!podium) hud.tick(showing());
-    const v = me.vehicle;
-    sound.drive(current !== 'race' || me.ragdoll || upright || waits ? null : {
-      kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : me.controls.throttle, brake: me.controls.brake,
+    // Whoever watches hears the one that they see.
+    const heard = race.racers[watch?.at ?? mine];
+    const v = heard.vehicle;
+    sound.drive(current !== 'race' || heard.ragdoll || heard.gone || upright || waits ? null : {
+      kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : heard.controls.throttle, brake: heard.controls.brake,
       sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);
     sound.lava(current === 'race' && !upright && !waits ? effects.lavaNear(dt, stage.track) : 0);
-    if (me.finishedAt !== null) {
+    // Whoever is out watches until the match is over, and alone it is over at once.
+    if (me.finishedAt !== null || (me.outAt !== null && (race.settled || !link))) {
       finishAt ||= race.time;
-      if (race.time - finishAt > 4 * PACE) {
+      if (race.closed || race.time - finishAt > 4 * PACE) {
+        // No person is in it any more, so nobody waits for the bots.
+        if (me.outAt !== null && !link) race.close();
         if (current === 'race') {
           pay();
           mode('results');

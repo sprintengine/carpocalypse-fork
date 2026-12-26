@@ -230,6 +230,8 @@ export class Effects {
     } else if (e.type === 'broke') {
       // The lava makes a noise of its own.
       if (!race.racers[e.id].burn) this.bang(e.at, this.heard(e, on), on);
+    } else if (e.type === 'out') {
+      this.bang(e.at, this.heard(e, on), on);
     } else if (e.type === 'back') {
       if (me) this.chase.turn(race.racers[e.id].vehicle.fwd);
     } else if (e.type === 'vent') {
