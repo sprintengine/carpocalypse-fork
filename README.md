@@ -64,6 +64,13 @@ in front of it into the air. The jets of the Banshee lift it over other vehicles
 burning tyres are slow. The Juggernaut opens the valve of its tank, and whoever follows it into the oil slides as on ice until it has
 worn off, or until a river washes it off. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
 
+In a race, things hang over the road that anybody can pick up, and each goes to only one driver. The red flash of lightning fills up your special
+move at once, and is back after seven seconds. The violet rock is rarer, and it is a disaster that you can call down on whoever leads: a rockslide in Red
+Canyon, falling trees in Drowned Jungle, an avalanche in Snow Park, and lava rain in The Cauldron. You need somebody at least 55 metres in front of you to
+take it, so whoever leads cannot, and it looks dim to them. The button of the special move calls it down, and your own move keeps
+its charge meanwhile. It lands just ahead of the leader about two and a half seconds later, and is gone before you get there. Rings on the road show where each piece lands,
+and one side of the road always stays free. Whoever is hit loses most of their speed, but no wheels. Bots take both, use them, and sometimes see one coming.
+
 A small disc hangs over every other vehicle, in the colour that it has in the list. The people from your room have a larger one
 with their picture and their name, which you can also see through hills.
 
@@ -203,6 +210,8 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/flags.ts` holds the rules of capture the flag: flags, health, scores and the end of a match. A map that has an `arena`
   is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire, the oil and the bumper.
+- `src/sim/pickups.ts` holds what people can pick up in a race. It finds the places on every race map by itself. The server decides who gets each thing and when a
+  disaster begins, and everybody works out from that where the pieces land. `src/render/pickups.ts` draws it.
 - `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
 - `src/infectedhud.ts` does the same for infected. What the two have in common, such as the small map and the arrows, is in `src/arenahud.ts`.
   Whoever is infected turns green in the shader of the paint, in `src/render/body.ts`.

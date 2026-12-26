@@ -10,6 +10,7 @@ import { RULES } from './sim/flags';
 import { SICK } from './sim/infected';
 import { FLIP, moveOf, OIL, type Move } from './sim/moves';
 import { clamp } from './sim/noise';
+import type { Theme } from './sim/pickups';
 import type { RaceEvent } from './sim/race';
 import type { Way } from './sim/style';
 import { WATER_Y, type Track } from './sim/track';
@@ -26,8 +27,12 @@ const SIGN: Record<Move, string> = {
   flip: 'M12 36h24v-4H12zM18 28V19h-6l12-10 12 10h-6v9z',
   oil: 'M24 8c5 8 8 12 8 16a8 8 0 0 1-16 0c0-4 3-8 8-16zM11 38c4-3 22-3 26 0',
 };
+/** The same for a disaster: a burning rock. */
+const DOOMED = 'M29 19a10 10 0 1 1-12 14 10 10 0 0 1 12-14zM19 18l9-10M27 16l9-8M32 22l7-6';
+/** What people call the disaster of each map. */
+const DISASTER: Record<Theme, string> = { rocks: 'Rockslide', logs: 'Falling trees', snow: 'Avalanche', lava: 'Lava rain' };
 const HIT: Record<Move, string> = { missile: 'Direct hit', flip: 'Up you go', fire: 'Hot wheels', oil: 'Slippery', hop: '' };
-const PRAISE: Record<Exclude<Way, 'move'>, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', exit: 'Clean exit', landing: 'Clean landing' };
+const PRAISE: Record<Exclude<Way, 'move'>, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', strike: 'Bullseye', exit: 'Clean exit', landing: 'Clean landing' };
 
 /** What trails behind whoever is infected. */
 const TOXIC: PuffLook = { colour: '#5cff3a', size: 0.7, life: 1.1, alpha: 0.3, grow: 2.2 };
@@ -42,6 +47,9 @@ export class Effects {
   private lavaIn = 0;
   /** Whom a missile of this player would go after. It looks for them only a few times a second. */
   private prey: number | null = null;
+  /** The picture on the button, and whether a disaster comes down on this player. */
+  private sign = '';
+  private doomed = false;
   private preyIn = 0;
   private warnIn = 0;
   private warnedTill = 0;
@@ -54,7 +62,14 @@ export class Effects {
   begin(move: Move): void {
     this.stunts = 0;
     this.prey = null;
-    for (const e of document.querySelectorAll(':is(#move, .trick) path')) e.setAttribute('d', SIGN[move]);
+    this.doomed = false;
+    this.show(SIGN[move]);
+  }
+
+  private show(sign: string): void {
+    if (sign === this.sign) return;
+    this.sign = sign;
+    for (const e of document.querySelectorAll(':is(#move, .trick) path')) e.setAttribute('d', sign);
   }
 
   /** The race is gone, and nobody in it comes down any more. */
@@ -196,6 +211,22 @@ export class Effects {
         if (me && !demo) this.shout('Oil!', true);
       }
       if (me || (!demo && e.by === mine)) this.chase.jolt(e.move === 'fire' || e.move === 'oil' ? 0.25 : me ? 0.7 : 0.4);
+    } else if (e.type === 'pickup') {
+      const colour = e.what === 'doom' ? '#a02bff' : '#ff2a1a';
+      fx.burst(e.at, this.lean ? 10 : 24, 6, 5, { kind: 'glow', colour, size: 0.5, life: 0.6, alpha: 1, grow: -0.4 });
+      this.sound.boost(this.heard(e, on) * 0.5);
+      if (me) {
+        this.sound.go();
+        this.shout(e.what === 'doom' ? `${DISASTER[race.pickups!.theme]} ready` : 'Special move ready');
+      }
+    } else if (e.type === 'strike') {
+      if (me) {
+        this.sound.blast(0.6);
+        this.shout(`${DISASTER[race.pickups!.theme]}!`);
+      }
+    } else if (e.type === 'crushed') {
+      this.sound.crash(16, this.heard(e, on));
+      if (me) this.chase.jolt(0.8);
     } else if (e.type === 'broke') {
       // The lava makes a noise of its own.
       if (!race.racers[e.id].burn) this.bang(e.at, this.heard(e, on), on);
@@ -269,12 +300,18 @@ export class Effects {
     const { camera } = this;
     const { moves, racers } = race;
     const me = racers[mine];
+    // A disaster goes first on the button, and the special move keeps its charge meanwhile.
+    const doom = !!race.pickups?.ready(me);
     const ready = moves.ready(me);
-    document.body.style.setProperty('--charge', me.charge.toFixed(2));
-    document.body.classList.toggle('primed', ready);
+    this.show(doom ? DOOMED : SIGN[moveOf(me)]);
+    document.body.classList.toggle('holds', me.holds);
+    document.body.classList.toggle('doom', doom);
+    document.body.style.setProperty('--charge', (doom ? 1 : me.charge).toFixed(2));
+    document.body.classList.toggle('primed', ready || doom);
     if ((this.preyIn -= dt) <= 0) {
       this.preyIn = 0.1;
-      this.prey = ready && moveOf(me) === 'missile' && !behind ? moves.target(me)?.id ?? null : null;
+      this.doomed = !!race.pickups?.threatens(me);
+      this.prey = ready && !doom && moveOf(me) === 'missile' && !behind ? moves.target(me)?.id ?? null : null;
     }
     const aim = $('#aim');
     let seen = this.prey !== null && ready;
@@ -292,7 +329,10 @@ export class Effects {
     aim.classList.toggle('on', seen);
     let chaser = Infinity;
     for (const m of moves.missiles) if (m.at === mine) chaser = Math.min(chaser, camera.position.distanceTo(m.pos as THREE.Vector3));
+    if (this.doomed && chaser > 40) chaser = 40;
     document.body.classList.toggle('hunted', chaser < Infinity);
+    const danger = this.doomed ? DISASTER[race.pickups!.theme] : 'Missile';
+    if ($('#hunted').textContent !== danger) $('#hunted').textContent = danger;
     if (chaser === Infinity) this.warnIn = 0;
     else if ((this.warnIn -= dt) <= 0) {
       // The nearer it is, the faster it beeps.
