@@ -20,6 +20,7 @@ test.each(KINDS)('nobody crashes into a %s that has just been put back, and it i
   expect(b.vehicle.ghost).toBe(true);
   expect(readMine(writeMine(b, 1, 1, 0))!.me.ghost).toBe(true);
   let [hit, inside] = [0, false];
+  race.events = [];
   for (let t = 0; t < 1; t += DT) {
     a.controls.throttle = 1;
     race.step();
@@ -27,6 +28,8 @@ test.each(KINDS)('nobody crashes into a %s that has just been put back, and it i
     inside ||= Math.hypot(a.vehicle.pos.x - b.vehicle.pos.x, a.vehicle.pos.z - b.vehicle.pos.z) < 1.5;
   }
   expect(inside).toBe(true);
+  // Driving through somebody is not a close pass.
+  expect(race.events.filter((e) => e.type === 'style' && e.way === 'pass' && e.id === a.id)).toEqual([]);
   expect(hit).toBeLessThan(5);
   for (let t = 0; t < 6; t += DT) {
     b.controls.throttle = 1;
@@ -47,4 +50,27 @@ test('nobody becomes solid while somebody is inside them', () => {
   }
   expect(b.vehicle.ghost).toBe(true);
   race.dispose();
+});
+
+test('a page that hears of a respawn gives it its whole time, every time, and knows whether the bomb is gone', () => {
+  const make = (): Race => new Race(trackOf('canyon'), ['jeep', 'jeep'], 5, 3, 2);
+  const [server, page] = [make(), make()];
+  for (const race of [server, page]) while (race.time < 4) race.step();
+  const [there, here] = [server.racers[0], page.racers[0]];
+  there.armed = false;
+  for (let n = 0; n < 3; n++) {
+    server.haunt(there);
+    page.follow(here, readMine(writeMine(there, 1, 1, 0))!.me, 0, true);
+    let seconds = 0;
+    for (; here.vehicle.ghost && seconds < 9; seconds += DT) {
+      // Somebody who stands still.
+      here.vehicle.place(here.vehicle.pos, 0, 0);
+      for (const r of page.racers.slice(1)) r.vehicle.place(v3(0, 400 + r.id * 20, 0), 0, 0);
+      page.step();
+    }
+    expect(seconds, `respawn ${n}`).toBeGreaterThan(3.9);
+  }
+  expect(here.armed).toBe(false);
+  server.dispose();
+  page.dispose();
 });

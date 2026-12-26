@@ -90,6 +90,8 @@ export interface Moving {
   bomb: boolean;
   /** They have just been put back on the road, and others go through them. */
   ghost: boolean;
+  /** They still have their bomb. */
+  armed: boolean;
   /** How often they have used their special move, from 0 to 15 and round again, and on whom the last time. */
   move: { uses: number; whom: number[] };
 }
@@ -475,8 +477,11 @@ export class Race {
       r.vehicle.crewed = true;
     }
     r.vehicle.lost = m.lost;
+    if (m.ghost && !r.vehicle.ghost) this.haunt(r);
     r.vehicle.ghost = m.ghost;
     if (m.bomb && r.dropped > TOLD * 2) this.bombs.drop(r);
+    // After a reload the page learns from the server that the bomb is gone.
+    r.armed = m.armed;
     this.moves.hear(r, m.move, jump);
     Object.assign(r.controls, m.controls);
     // It has moved on since the message was sent.

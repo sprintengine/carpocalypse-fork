@@ -45,7 +45,7 @@ bike's is short but much faster. You choose when to use it, and a
 ram with the boost on hits twice as hard. Bots do that too, and they go for people first. The first
 three end up on a podium, beside awards for things like the longest jump.
 
-Everybody has one bomb for the whole race or match. It costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
+Everybody has one bomb for the whole race, and in infected one for each round. It costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
 it, which costs them a wheel or throws them off their bike. Bots drop them too, mostly in front of people.
 
 Every vehicle has a special move of its own, in every game. A ring on the screen fills until it is ready again. The Warhound fires a

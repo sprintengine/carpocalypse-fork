@@ -193,7 +193,7 @@ export class Style {
       this.pay(r, 'ram', PAY.ram);
       return;
     }
-    if (was <= 0 || was > 3 || along > 0 || !w.crewed || dot(closing, v.fwd) < 2) return;
+    if (was <= 0 || was > 3 || along > 0 || !w.crewed || v.ghost || w.ghost || dot(closing, v.fwd) < 2) return;
     const side = len(sub(way, add(mul(v.fwd, along), mul(v.up, dot(way, v.up)))));
     if (side - v.spec.wheelX - w.spec.wheelX > 1.8 || time - Math.max(this.doing[r.id].hitAt, this.doing[o.id].hitAt) < 0.5) return;
     this.paidAt[pair] = time;
