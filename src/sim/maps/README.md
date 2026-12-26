@@ -67,3 +67,6 @@ less speed. Leave a quarter of the distance spare, because few people arrive fla
 
 `mistakes` in `tests/maps/check.ts` finds roads that do not meet, bridges that are missing or too low, and lava on the road.
 The tests run it on every map that has both ways and lava. A map with `grounds` is drawn in a plain look until it gets its own.
+
+The cards on which people pick and vote show `src/assets/maps/<id>.webp`, 512 by 288 pixels, taken in the game from behind and above some vehicles.
+The name goes over the lower left corner. Without the file the card is plain. A new game also needs its words in `src/modes.ts`.

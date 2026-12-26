@@ -68,7 +68,7 @@ export class Actors {
   constructor(private readonly race: Race, private readonly few = false, wears: (id: number) => Outfit = gearOf) {
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
     this.bombs = new BombModels(race.bombs.list, !few);
-    this.moves = new MoveModels(race.moves, few);
+    this.moves = new MoveModels(race, few);
     this.group.add(this.loose.group, this.bombs.group, this.moves.group, this.rage.group);
     this.list = race.racers.map((r) => {
       const model = buildVehicle(r.vehicle.kind, r.colour, wears(r.id));

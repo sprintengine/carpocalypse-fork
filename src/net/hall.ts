@@ -1,5 +1,6 @@
 import { isBite, type Bite } from '../sim/cast';
 import { isMap, type MapId, type Mode } from '../sim/maps';
+import { anything } from './ballot';
 import { Room, type Send } from './room';
 import { CODE, isKind, LETTERS, MATCH, PEOPLE, type Ask, type Open, type Tell } from './wire';
 
@@ -95,9 +96,12 @@ export class Hall {
       to = this.rooms.get(ask.match);
       if (!to?.open) return sorry('gone');
       if (to.size + people.length > PEOPLE) return sorry('full');
-    } else to = this.best(room, people.length) ?? this.open(`*${letters()}`, USUAL, from);
+    } else to = this.best(room, people.length, ask.any === true) ?? this.open(`*${letters()}`, USUAL, from);
     if (!to) return sorry('full');
-    if (!to.size) to.like(room);
+    if (!to.size) {
+      to.like(room);
+      if (ask.t === 'find' && ask.any === true) to.play(anything());
+    }
     room.release(people);
     to.take(people);
     for (const p of people) {
@@ -110,13 +114,13 @@ export class Hall {
   }
 
   /**
-   * The open match that suits a party best. One that plays the same thing goes first, then one that has not started, and
-   * then the one with the most people. When there is only another kind of match, it is still better than playing alone.
+   * The open match that suits a party best. It has to play what they picked, unless they take anything, so one that still votes will not do. One that has not
+   * started goes first, then the one with the most people, and then the one on the map that they picked.
    * A race that is nearly over does not count, because a new match starts sooner than the next race there.
    */
-  private best(from: Room, people: number): Room | undefined {
-    const worth = (o: Open): number => (o.mode === from.mode ? 100 : 0) + (o.racing ? 0 : 50) + o.people;
-    const all = this.matches().filter((o) => o.people + people <= PEOPLE && (o.late || !o.racing)).sort((a, b) => worth(b) - worth(a));
+  private best(from: Room, people: number, any: boolean): Room | undefined {
+    const worth = (o: Open): number => (o.racing ? 0 : 50) + o.people + (o.map === from.map ? 0.5 : 0);
+    const all = this.matches().filter((o) => (any || (o.mode === from.mode && !o.voting)) && o.people + people <= PEOPLE && (o.late || !o.racing)).sort((a, b) => worth(b) - worth(a));
     return all[0] && this.rooms.get(all[0].match);
   }
 

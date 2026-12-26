@@ -31,6 +31,8 @@ export type { Mode } from '../arena';
 /** What people can play on a map. The first one is what it is usually for. */
 export const modesOf = (id: MapId): Mode[] => (MAPS[id] as MapData).arena?.plays ?? ['race', ...((MAPS[id] as MapData).also ?? [])];
 export const mapsFor = (mode: Mode): MapId[] => MAP_IDS.filter((id) => modesOf(id).includes(mode)).sort((a, b) => modesOf(a).indexOf(mode) - modesOf(b).indexOf(mode));
+/** Every game that has a map, in the order in which maps name them. The picker, the search for a match and the vote offer these. */
+export const MODES: readonly Mode[] = [...new Set(MAP_IDS.flatMap(modesOf))];
 /** What people play on this map when they asked for `mode`. */
 export const modeOn = (id: MapId, mode: unknown): Mode => modesOf(id).find((m) => m === mode) ?? modesOf(id)[0];
 /** The map that follows on this one. Each mode goes round its own maps, so the only map of a mode follows on itself. */

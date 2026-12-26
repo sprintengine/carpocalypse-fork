@@ -1,0 +1,9 @@
+import type { Mode } from './sim/maps';
+
+/** What each game is called, and what it is about in a few words. The picker and the vote show a game as soon as a map names it. */
+export const WORDS: Record<Mode, { name: string; line: string }> = {
+  race: { name: 'Race', line: 'Twenty start, and the first one home wins.' },
+  flags: { name: 'Capture the flag', line: 'Two teams. Bring their flag to your base.' },
+  infected: { name: 'Infected', line: 'One of you has it. Do not get touched.' },
+  test: { name: 'Test yard', line: '' },
+};
