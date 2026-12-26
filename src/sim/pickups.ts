@@ -225,11 +225,12 @@ export class Pickups {
     return r.vehicle.crewed && !r.burn && !r.wait && racing(r);
   }
 
-  /** Whether this one could pick it up now. Nobody can take a disaster who is so close to the front that there is nobody to call it on, or when the race is nearly over. */
+  /** Whether this one could pick it up now. Whoever is in first place gets nothing, so that they do not get away from the others. Nobody can take a disaster who is so close to the front that there is nobody to call it on, or when the race is nearly over. */
   mayTake(r: Racer, what: Pickup): boolean {
-    if (!this.fit(r)) return false;
+    const { standings } = this.race;
+    if (!this.fit(r) || (standings[0] === r && standings.length > 1)) return false;
     if (what !== 'doom') return true;
-    const lead = this.race.standings.find(racing);
+    const lead = standings.find(racing);
     return !r.holds && !!lead && lead.progress - r.progress > DOOM.gap && this.left(lead) > LAST + SOON;
   }
 

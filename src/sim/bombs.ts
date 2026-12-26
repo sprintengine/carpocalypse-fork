@@ -11,6 +11,8 @@ export const BOMB = {
   cost: 1 / 3,
   /** The least time between two bombs from the same vehicle, in seconds of the race. */
   again: 0.8,
+  /** Nobody can drop one before this, in seconds after the start. Until then everybody is still so close together that one bomb would get half of them. */
+  from: 15,
   /** For so long nothing sets it off, so that it falls clear of whoever dropped it. It goes off by itself at `fuse`. */
   safe: 0.45,
   fuse: 14,
@@ -41,9 +43,15 @@ export class Bombs {
 
   constructor(private readonly race: Race, private readonly damage: Damage, private readonly style: Style) {}
 
+  /** Whether the start is over. In infected everybody begins in a place of their own, and in the test yard there is no start. */
+  private get open(): boolean {
+    const { mode, time } = this.race;
+    return time > (mode === 'infected' || mode === 'test' ? 0 : BOMB.from);
+  }
+
   /** Whether somebody could drop one now. */
   ready(r: Racer): boolean {
-    return r.armed && r.fuel >= BOMB.cost && r.dropped > BOMB.again && r.vehicle.crewed && !r.burn && !r.wait && racing(r) && this.race.time > 0;
+    return r.armed && r.fuel >= BOMB.cost && r.dropped > BOMB.again && r.vehicle.crewed && !r.burn && !r.wait && racing(r) && this.open;
   }
 
   drop(r: Racer): void {

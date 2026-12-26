@@ -107,32 +107,35 @@ test.each(BACK.map((root, i) => [i, root] as const))('root %i behind the great t
 });
 
 test('twenty bots finish three laps, and each shortcut is worth one or two seconds', () => {
-  // In carnage they push each other off all the time, which says nothing about the roads.
-  const race = new Race(track, [], 1, undefined, undefined, 'easy');
-  const at = race.racers.map(() => ({ name: '', since: 0 }));
   const times: Record<string, number[]> = {};
-  let resets = 0;
-  while (race.time < 330 && race.racers.some((r) => r.finishedAt === null)) {
-    race.step();
-    resets += race.events.filter((e) => e.type === 'reset').length;
-    race.events = [];
-    for (const r of race.racers) {
-      const a = at[r.id];
-      if (a.name === r.route.name) continue;
-      // Whoever swaps roads halfway does not count for either of them.
-      if (a.name && r.route.s0 !== road(a.name).s0 && race.time - a.since > 6) (times[a.name] ??= []).push(race.time - a.since);
-      Object.assign(a, { name: r.route.name, since: race.time });
+  // Within a single race a pile-up on one of the roads can change its usual time by a second, so this looks at three of them.
+  for (const seed of [1, 2, 3]) {
+    // In carnage they push each other off all the time, which says nothing about the roads.
+    const race = new Race(track, [], seed, undefined, undefined, 'easy');
+    const at = race.racers.map(() => ({ name: '', since: 0 }));
+    let resets = 0;
+    while (race.time < 330 && race.racers.some((r) => r.finishedAt === null)) {
+      race.step();
+      resets += race.events.filter((e) => e.type === 'reset').length;
+      race.events = [];
+      for (const r of race.racers) {
+        const a = at[r.id];
+        if (a.name === r.route.name) continue;
+        // Whoever swaps roads halfway does not count for either of them.
+        if (a.name && r.route.s0 !== road(a.name).s0 && race.time - a.since > 6) (times[a.name] ??= []).push(race.time - a.since);
+        Object.assign(a, { name: r.route.name, since: race.time });
+      }
     }
+    const ends = race.racers.map((r) => r.finishedAt ?? Infinity);
+    expect(Math.min(...ends)).toBeGreaterThan(180);
+    expect(Math.max(...ends)).toBeLessThan(280);
+    expect(resets).toBeLessThan(60);
+    race.dispose();
   }
-  const ends = race.racers.map((r) => r.finishedAt ?? Infinity);
-  expect(Math.min(...ends)).toBeGreaterThan(180);
-  expect(Math.max(...ends)).toBeLessThan(280);
-  expect(resets).toBeLessThan(60);
   for (const [way, cut] of [['cliff road', 'hollow log'], ['the leap', 'fallen trunk']]) {
     const [slow, fast] = [way, cut].map((name) => times[name].sort((a, b) => a - b)[times[name].length >> 1]);
-    expect(times[cut].length, cut).toBeGreaterThan(10);
+    expect(times[cut].length, cut).toBeGreaterThan(30);
     expect(slow - fast, cut).toBeGreaterThan(0.5);
     expect(slow - fast, cut).toBeLessThan(2.6);
   }
-  race.dispose();
 });

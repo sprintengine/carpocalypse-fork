@@ -12,7 +12,7 @@ vi.setConfig({ testTimeout: 60_000 });
 beforeAll(initPhysics);
 
 /** Two people alone on the canyon road, the second one right behind the first, `since` seconds after the start. */
-function pair(kind: VehicleKind, since = 4, first: VehicleKind = 'jeep') {
+function pair(kind: VehicleKind, since = BOMB.from + 1, first: VehicleKind = 'jeep') {
   const race = new Race(trackOf('canyon'), [first, kind], 5, 3, 2);
   while (race.time < since) race.step();
   const [a, b] = race.racers;
@@ -48,12 +48,29 @@ test.each(['jeep', 'bike', 'truck'] as const)('a %s that drives over a bomb is t
 });
 
 test('a wheel that a bomb takes later in the race stays off as well', () => {
-  const { race, a, b, seen, run } = pair('jeep', 15);
+  const { race, a, b, seen, run } = pair('jeep', 25);
   a.fuel = 0.5;
   a.controls.bomb = true;
   run(3);
   expect(seen.filter((e) => e.type === 'wheel')).toMatchObject([{ id: b.id }]);
   expect(b.vehicle.lost).not.toBe(0);
+  race.dispose();
+});
+
+test.each(['race', 'flags'] as const)('nobody can drop a bomb at the start of a %s, and keeps it for later', (mode) => {
+  const race = new Race(trackOf(mode === 'race' ? 'canyon' : 'gulch'), [], 5, undefined, undefined, undefined, mode);
+  let early = 0;
+  while (race.time < BOMB.from - 0.1) {
+    for (const r of race.racers) Object.assign(r, { fuel: 1 }).controls.bomb = true;
+    race.step();
+    early += race.events.filter((e) => e.type === 'drop').length;
+    race.events = [];
+  }
+  expect(early).toBe(0);
+  expect(race.racers.every((r) => r.armed)).toBe(true);
+  expect(race.racers.some((r) => race.bombs.ready(r))).toBe(false);
+  while (race.time < BOMB.from + 0.1) race.step();
+  expect(race.racers.some((r) => race.bombs.ready(r))).toBe(true);
   race.dispose();
 });
 
@@ -77,7 +94,7 @@ test('a bomb needs a third of the boost, and goes off by itself in the end', () 
 });
 
 test.each(['jeep', 'bike'] as const)('a %s has one bomb for the whole race', (kind) => {
-  const { race, a, seen, run } = pair('jeep', 4, kind);
+  const { race, a, seen, run } = pair('jeep', undefined, kind);
   for (let i = 0; i < 3; i++) {
     a.fuel = 1;
     a.controls.bomb = true;
