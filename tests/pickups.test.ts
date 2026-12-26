@@ -186,10 +186,96 @@ test('one side of the road stays free, so whoever sees the marks gets through', 
     step(race, DT);
     for (const q of race.pickups!.strike!.pieces) {
       const lane = (q.to.z - q.p.z) * q.p.tx - (q.to.x - q.p.x) * q.p.tz;
-      expect(Math.abs(q.free - lane)).toBeGreaterThan(q.p.half * 0.45);
+      // A jeep fits between a piece and the edge of the road.
+      expect(Math.abs(q.free - lane) - 1.7 - 1.1).toBeGreaterThan(0.1);
+      expect(Math.abs(q.free)).toBeLessThan(q.p.half - 1);
     }
     race.dispose();
   }
+});
+
+test('on the narrow roads of the jungle there is room beside the trees, too', () => {
+  const race = begun('jungle');
+  const { track } = race;
+  let narrow = 0;
+  for (let s = 0; s < track.length; s += 40) for (const open of [1, -1]) {
+    const call = { n: 1, by: 0, since: 0, route: 0, s, far: 60, pace: 25, open };
+    for (const q of race.pickups!['plan'](call)) {
+      if (q.p.half < 4) narrow++;
+      const free = { x: q.p.x - q.p.tz * q.free, z: q.p.z + q.p.tx * q.free };
+      for (const k of [-1, 0, 1]) {
+        const [x, z] = [q.to.x + q.along.x * k, q.to.z + q.along.z * k];
+        expect(Math.hypot(x - free.x, z - free.z)).toBeGreaterThan(0.8 + 1.1);
+      }
+    }
+  }
+  expect(narrow).toBeGreaterThan(5);
+  race.dispose();
+});
+
+test('pressing twice does not use up the special move while the server has not answered', () => {
+  const race = begun();
+  const [a, b] = race.racers;
+  put(race, a, 300, 0, 25);
+  put(race, b, 420, 0, 25);
+  race.judge = false;
+  Object.assign(a, { charge: 1, holds: true });
+  a.controls.move = true;
+  step(race, 0.1);
+  a.controls.move = true;
+  expect(step(race, 0.1).some((e) => e.type === 'move')).toBe(false);
+  expect(a.calls).toBeGreaterThan(0);
+  expect(race.pickups!.ready(a)).toBe(true);
+  race.dispose();
+});
+
+test('others believe a second move right after the first one when there was a refill in between', () => {
+  const race = begun();
+  const a = race.racers[0];
+  put(race, a, 300, 0, 25);
+  a.remote = true;
+  race.moves.hear(a, { uses: 1, whom: [] }, false);
+  step(race, 0.3);
+  race.moves.hear(a, { uses: 2, whom: [] }, false);
+  expect(step(race, DT).some((e) => e.type === 'move')).toBe(false);
+  const taken = race.pickups!.taken.map((q) => ({ ...q }));
+  taken[find(race, 'charge')] = { at: race.time, by: a.id };
+  race.pickups!.hear({ taken, call: null }, false);
+  race.moves.hear(a, { uses: 3, whom: [] }, false);
+  expect(race.events.some((e) => e.type === 'move')).toBe(true);
+  race.dispose();
+});
+
+test('a refill that somebody got while the connection was down still counts', () => {
+  const race = begun();
+  const a = race.racers[0];
+  a.charge = 0;
+  const taken = race.pickups!.taken.map((q) => ({ ...q }));
+  taken[find(race, 'charge')] = { at: race.time - 1.5, by: a.id };
+  race.pickups!.hear({ taken, call: null }, true);
+  expect(a.charge).toBe(1);
+  expect(race.events.some((e) => e.type === 'pickup')).toBe(false);
+  race.dispose();
+});
+
+test('none comes down behind the finish, or together with the one of the map', () => {
+  const race = begun('canyon');
+  const [a, b] = race.racers;
+  const { track } = race;
+  a.holds = true;
+  put(race, a, 300);
+  put(race, b, 420);
+  expect(race.pickups!.ready(a)).toBe(true);
+  const { s } = race.calamity!.plan.meets(track.main);
+  const near = track.distance(3) - track.length + ((s - track.startS + track.length) % track.length) - 200;
+  Object.assign(b, { progress: near });
+  expect(race.pickups!.ready(a)).toBe(false);
+  race.calamity!.since = 0;
+  race.time = 100;
+  expect(race.pickups!.ready(a)).toBe(true);
+  b.progress = track.distance(3) - 200;
+  expect(race.pickups!.ready(a)).toBe(false);
+  race.dispose();
 });
 
 test('it is over before whoever called it gets there', () => {
@@ -257,6 +343,8 @@ test('online the server gives it to one of them, and everybody sees the same dis
   // The first friend takes a refill.
   const i = find(server, 'charge');
   server.pickups!.taken[i] = { at: server.time, by: a.you };
+  // The bot that drives for them would use the move at once.
+  a.race!.moves.wise = () => false;
   a.race!.racers[a.you].charge = 0;
   net.run(0.4);
   expect(a.race!.racers[a.you].charge).toBe(1);

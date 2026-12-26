@@ -3,7 +3,7 @@ import { buildBoosts } from './boosts';
 import { canyon } from './maps/canyon';
 import { jungle } from './maps/jungle';
 import { snowpark } from './maps/snowpark';
-import { rng } from './noise';
+import { lerp, rng } from './noise';
 import type { Race, Racer } from './race';
 import type { Route, Sample, Track } from './track';
 import { add, dot, len, mul, norm, sub, v3, type V3 } from './vec';
@@ -32,10 +32,14 @@ const REACH = { wide: 1.5, high: 3.5 };
  * `lies`, and there are `rest` seconds between the end of one disaster and the next call.
  */
 export const DOOM = { lead: 2.6, gap: 55, falls: 1.25, lies: 1, early: 0.3, after: 1.6, rest: 6, pieces: 8, apart: 7 };
+/** How much of the free side a vehicle needs, from its middle to either side. */
+const ROOM = 1.6;
 /** What is left of their speed, and how fast it throws a jeep up. */
 const HIT = { keep: 0.3, up: 4.5, side: 2.5 };
 /** For so long a page goes on asking the server for it after somebody has pressed the button, in seconds. */
 const ASKS = 1;
+/** A refill still counts when the news of it is this old, in seconds. */
+const LATE = 8;
 /** Bots leave a leader alone who had one less than so many seconds ago. */
 const MERCY = { carnage: 50, easy: 90 };
 
@@ -219,27 +223,33 @@ export class Pickups {
     return o && o !== r && o.progress - r.progress > DOOM.gap ? o : null;
   }
 
-  /** Whether somebody could call down a disaster now. */
+  /** Whether somebody could call down a disaster now, or is waiting for the answer. The button belongs to it for as long as that. */
   ready(r: Racer): boolean {
+    return r.holds && (!!r.calls || this.free(r));
+  }
+
+  /** Whether nothing stands in the way of a disaster now. */
+  private free(r: Racer): boolean {
     const { race } = this;
-    const { calamity } = race;
-    if (!r.holds || r.calls || !this.fit(r) || this.strike || race.time - this.overAt < DOOM.rest) return false;
-    // The map has one of its own, and two at once would be too much.
-    if (calamity && calamity.since !== null && calamity.age < calamity.plan.end) return false;
+    if (!r.holds || !this.fit(r) || this.strike || race.time - this.overAt < DOOM.rest) return false;
     const o = this.target(r);
-    // It must not come down behind the finish.
-    return !!o && race.track.distance(race.laps) - o.progress > 260;
+    // It must not come down behind the finish. The map also has one of its own, and two at once would be too much.
+    return !!o && this.left(o) > 260 && !race.calamity?.looms(o);
+  }
+
+  /** How far somebody still has to go, in metres. */
+  private left(r: Racer): number {
+    return this.race.track.distance(this.race.laps) - r.progress;
   }
 
   /** Somebody asks for it. */
   call(r: Racer): void {
-    if (this.ready(r)) r.calls = ASKS;
+    if (!r.calls && this.ready(r)) r.calls = ASKS;
   }
 
-  /** Works out where it has to come down, and begins it. */
+  /** Works out where it has to come down, and begins it. Where there is no place for it at all, they keep it and it is tried again a moment later. */
   private begin(r: Racer): void {
     const { track, time, racers } = this.race;
-    r.calls = 0;
     const o = this.target(r);
     if (!o) return;
     const { spec, speed, pos } = o.vehicle;
@@ -255,16 +265,18 @@ export class Pickups {
     const call: Call = { n: (this.count + 1) % 256, by: r.id, since: time, route: track.routes.indexOf(o.route), s: Math.fround(o.s), far, pace: Math.fround(far / t), open: across > 0 ? -1 : 1 };
     // These numbers are as exact as what the others get to hear.
     // Over a gap, or below a roof, it comes down a little later.
-    for (let more = 0; more < 100; more += 10) {
+    let best: { call: Call; pieces: Piece[] } | null = null;
+    for (let more = 0; more < 150 && far + more + DOOM.pieces * DOOM.apart < this.left(o); more += 10) {
       const tried = { ...call, far: far + more };
       const pieces = this.plan(tried);
-      if (pieces.length < DOOM.pieces - 1) continue;
-      r.holds = false;
-      this.meantAt[o.id] = time;
-      this.start(tried, pieces);
-      this.race.events.push({ type: 'strike', id: r.id, at: racers[o.id].vehicle.pos });
-      return;
+      if (pieces.length > (best?.pieces.length ?? DOOM.pieces / 2 - 1)) best = { call: tried, pieces };
+      if (pieces.length >= DOOM.pieces - 1) break;
     }
+    if (!best) return;
+    Object.assign(r, { holds: false, calls: 0 });
+    this.meantAt[o.id] = time;
+    this.start(best.call, best.pieces);
+    this.race.events.push({ type: 'strike', id: r.id, at: racers[o.id].vehicle.pos });
   }
 
   private start(call: Call, pieces = this.plan(call)): void {
@@ -287,8 +299,10 @@ export class Pickups {
       for (const p of onwards(track, from, s, far + x)) {
         if (!p.solid) continue;
         const right = v3(-p.tz, 0, p.tx);
-        // From the middle of the road to the closed side, one after the other.
-        const lane = -open * p.half * (((i % 3) / 2) * 0.8 + (a - 0.5) * 0.15 - 0.05);
+        // From the middle of the road to the closed side, one after the other. On a narrow road they stay further out, so that there is room beside them.
+        const free = p.half - ROOM;
+        const inner = Math.min(p.half * 0.05, free - r - long - ROOM);
+        const lane = open * Math.min(inner, lerp(inner, -p.half * 0.8, (i % 3) / 2) + (a - 0.5) * p.half * 0.15);
         const to = add(v3(p.x, 0, p.z), mul(right, lane));
         to.y = track.roadY(p, to.x, to.z) + r * 0.65;
         if (this.covered(to)) continue;
@@ -298,7 +312,7 @@ export class Pickups {
         const way = add(mul(right, slope * wide * (0.8 + b * 0.4)), v3(p.tx * (c - 0.3) * 14, high * (0.85 + b * 0.3), p.tz * (c - 0.3) * 14));
         const turn = (c - 0.5) * 0.7;
         const along = long ? mul(norm(add(right, v3(p.tx * turn, 0, p.tz * turn))), long) : v3();
-        out.push({ to, from: way, along, hit: DOOM.lead - DOOM.early + (x + far - pace * DOOM.lead) / pace + late * 0.12, free: open * p.half * 0.6, p });
+        out.push({ to, from: way, along, hit: DOOM.lead - DOOM.early + (x + far - pace * DOOM.lead) / pace + late * 0.12, free: open * free, p });
       }
     }
     return out;
@@ -320,13 +334,11 @@ export class Pickups {
     for (const r of race.racers) {
       if (!r.holds) r.calls = 0;
       if (r.controls.move && !r.remote && !r.bot && this.ready(r)) {
+        // Pressing it again while the server has not answered yet must not use up the special move.
         r.controls.move = false;
-        r.calls = ASKS;
+        r.calls ||= ASKS;
       }
-      if (r.calls && race.judge) {
-        r.calls = 0;
-        if (this.ready(r)) this.begin(r);
-      }
+      if (r.calls && race.judge && this.free(r)) this.begin(r);
       r.calls = Math.max(0, r.calls - dt);
     }
     if (race.judge) this.hand();
@@ -355,7 +367,7 @@ export class Pickups {
 
   private give(r: Racer, i: number): void {
     const { what, x, y, z } = this.places[i];
-    if (what === 'charge') r.charge = 1;
+    if (what === 'charge') Object.assign(r, { charge: 1, refilled: true });
     else {
       r.holds = true;
       this.gotAt[r.id] = this.race.time;
@@ -469,7 +481,10 @@ export class Pickups {
       if (!this.places[i] || q.at === this.taken[i].at) return;
       this.taken[i] = q;
       const r = this.race.racers[q.by];
-      if (r && q.at !== null && !old && time - q.at < 2) this.give(r, i);
+      if (!r || q.at === null) return;
+      if (!old && time - q.at < 2) this.give(r, i);
+      // Nothing else tells of a refill, so whoever got it while the connection was down hears of it now.
+      else if (time - q.at < LATE && this.places[i].what === 'charge') Object.assign(r, { charge: 1, refilled: true });
     });
     if (!call) {
       if (this.strike) this.overAt = time;

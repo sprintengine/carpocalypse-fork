@@ -49,7 +49,7 @@ export const FLIP = { seconds: 0.15, far: 5, wide: 0.9, tall: 2.4, up: 10.5, on:
 /** A bot leaves people alone who were hit less than so many seconds ago, so that nobody is hit by one after the other. A cunning one waits for less time, and a furious one for hardly any. */
 const MERCY = { plain: 22, sly: 13, fury: 4 };
 /**
- * What another computer may say. No vehicle has its move back `SOON` seconds after the last one, however unevenly the messages arrive.
+ * What another computer may say. No vehicle has its move back `SOON` seconds after the last one, however unevenly the messages arrive, unless it has picked up a refill.
  * Its driver may have seen somebody in a slightly different place, but nobody is `REACH` metres from the bumper that threw them.
  */
 const SOON = 1.5;
@@ -142,7 +142,7 @@ export class Moves {
   private use(r: Racer, whom: number[]): void {
     const v = r.vehicle;
     const move = moveOf(r);
-    Object.assign(r, { charge: 0, used: 0, whom, uses: (r.uses + 1) % 16 });
+    Object.assign(r, { charge: 0, used: 0, refilled: false, whom, uses: (r.uses + 1) % 16 });
     this.race.events.push({ type: 'move', id: r.id, move, at: v.pos });
     if (move === 'missile') {
       const from = add(v.pos, rotate(v.rot, v3(0, 1.1, 0)));
@@ -183,7 +183,7 @@ export class Moves {
     const more = (uses - r.uses + 16) % 16;
     // Whoever has counted fewer was away while a bot used the move for them. Its victims of before have flown already.
     if (!old && more >= 8 && r.used < SOON) return;
-    if (!old && (!more || r.used < SOON)) {
+    if (!old && (!more || (r.used < SOON && !r.refilled))) {
       r.uses = uses;
       // The bumper may have caught one more since the last message.
       if (moveOf(r) === 'flip' && !more && r.used < SOON) for (const id of known) if (!r.whom.includes(id)) {
