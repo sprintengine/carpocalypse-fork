@@ -33,7 +33,7 @@ Cars drive like rally cars with good tyres. They hold the road with gas and the 
 when the wheels would only spin. Pull the handbrake as you turn in, and the back comes out. Then gas holds the slide, and steering
 against it ends it. A tyre that brakes or pulls has less left for turning, and whoever keeps the handbrake on for a whole bend
 spins round. The buggy pulls mostly with its back wheels. They are heavy, too: the body leans and dives, the nose takes a moment to
-come round, and they come down from a jump sooner. The bots drive in a simpler way.
+come round. The bots drive in a simpler way.
 
 A bike has the same kind of tyres. In slow bends, and whenever there is no foot on the gas, it goes where its front wheel points. From about
 65 km/h on, gas in a bend spins the back wheel, so the back comes out and stays out until the gas goes. The brake puts the weight on the
@@ -145,9 +145,9 @@ address, so the ones from the internet are not there.
 
 ### The test yard
 
-There is a test yard for trying out how things drive. It has every kind of ground, three jumps, foes that come when you
-call them, and lines that show where the front wheels point and where the vehicle really goes. It also has the ways to steer that the
-game does not use, from `src/sim/feel.ts`, and switches for each thing that makes a car feel heavy, from `src/sim/weight.ts`. With Rocket on, the boost works in the air too: steer left and right, climb with gas and drop with the brake. Run `npm run dev` and open
+There is a test yard for trying out how things drive. It has every kind of ground, every jump and every size of ramp that
+the maps have, foes that come when you call them, and lines that show where the front wheels point and where the vehicle really goes. It also has the ways to steer that the
+game does not use, from `src/sim/feel.ts`, and switches for each thing that makes a car feel heavy, from `src/sim/weight.ts`. With Rocket on, the boost works in the air too: steer left and right, climb with gas and drop with the brake. The key for going back puts you at the run-up of the jump or ramp that you are at. Run `npm run dev` and open
 the game with `/?yard` at the end of the address. `npm run yard` builds a copy that has it into `dist-yard`. The normal
 build never opens it.
 

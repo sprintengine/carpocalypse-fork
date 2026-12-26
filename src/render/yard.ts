@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FIELDS, JUMPS, REACH, RINGS, SURFACES } from '../sim/maps/yard';
+import { FIELDS, JUMPS, KICKS, REACH, RINGS, runUp, SURFACES } from '../sim/maps/yard';
 import { smoothstep } from '../sim/noise';
 import { WATER_Y, type Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
@@ -70,7 +70,9 @@ function word(text: string, x: number, z: number, y: number, high = 7): THREE.Me
 export function yardThings(track: Track): THREE.Object3D[] {
   const west = -REACH;
   const out: THREE.Object3D[] = FIELDS.map((f) => word(SURFACES[f.ground].name, west + f.from + 1, f.z, track.heightAt(west + f.from + 1, f.z)));
-  JUMPS.forEach(({ z, gap }) => out.push(word(gap ? `${gap.length} m gap` : 'Small jump', west + 40, z, track.heightAt(west + 40, z), 3)));
+  const sign = (text: string, x: number, z: number, high: number): void => void out.push(word(text, x, z, track.heightAt(x, z), high));
+  for (const j of JUMPS) sign(j.name, runUp(j) + (j.from === undefined ? 32 : 12), j.z, 2.6);
+  for (const [x, z, , , , high] of KICKS) sign(`${high} m`, x - 14, z, 3);
   const f = FIELDS.find((q) => q.ground === 'water')!;
   const water = new THREE.Mesh(new THREE.PlaneGeometry(f.to - f.from + 8, 54).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2f8fb0', transparent: true, opacity: 0.72, roughness: 0.12, metalness: 0.1 }));
   water.position.set(west + (f.from + f.to) / 2, WATER_Y, f.z);
