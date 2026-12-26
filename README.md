@@ -212,7 +212,8 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   `src/render/calamity.ts` draws it.
 - `src/sim/flags.ts` holds the rules of capture the flag: flags, health, scores and the end of a match. A map that has an `arena`
   is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
-- `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire, the oil and the bumper.
+- `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper. `src/render/oil.ts` lays
+  the oil over the ground, which stays there for 30 seconds.
 - `src/sim/pickups.ts` holds what people can pick up in a race. It finds the places on every race map by itself. The server decides who gets each thing and when a
   disaster begins, and everybody works out from that where the pieces land. `src/render/pickups.ts` draws it.
 - `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
