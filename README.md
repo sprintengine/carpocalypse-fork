@@ -53,7 +53,7 @@ ram with the boost on hits twice as hard. Bots do that too, and they go for peop
 three end up on a podium, beside awards for things like the longest jump.
 
 Everybody has one bomb for the whole race, and in infected one for each round. It costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
-it, which costs them a wheel or throws them off their bike. Bots drop them too, mostly in front of people.
+it, which costs them a wheel or throws them off their bike. In a race and in capture the flag nobody can drop one in the first 15 seconds, while everybody is still close together. Bots drop them too, mostly in front of people.
 
 The Juggernaut is the longest vehicle, and slow without its boost. Its back wheels steer as well while it goes slowly, so it gets
 round a tight bend as easily as a jeep. At speed it needs as much room as a truck.
@@ -64,10 +64,10 @@ in front of it into the air. The jets of the Banshee lift it over other vehicles
 burning tyres are slow. The Juggernaut opens the valve of its tank, and whoever follows it into the oil slides as on ice until it has
 worn off, or until a river washes it off. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
 
-In a race, things hang over the road that anybody can pick up, and each goes to only one driver. The red flash of lightning fills up your special
+In a race, things hang over the road that anybody can pick up, and each goes to only one driver. Whoever is in first place gets none of them, and they look dim to them. The red flash of lightning fills up your special
 move at once, and is back after seven seconds. The violet rock is rarer, and it is a disaster that you can call down on whoever leads: a rockslide in Red
 Canyon, falling trees in Drowned Jungle, an avalanche in Snow Park, and lava rain in The Cauldron. You need somebody at least 55 metres in front of you to
-take it, so whoever leads cannot, and it looks dim to them. The button of the special move calls it down, and your own move keeps
+take it, and it looks dim to you until then. The button of the special move calls it down, and your own move keeps
 its charge meanwhile. It lands just ahead of the leader about two and a half seconds later, and is gone before you get there. Rings on the road show where each piece lands,
 and one side of the road always stays free. Whoever is hit loses most of their speed, but no wheels. Bots take both, use them, and sometimes see one coming.
 The golden arrows fill your boost and turn it gold until you have used a full one. It then pushes as hard as the orange strips, up to 50% over your

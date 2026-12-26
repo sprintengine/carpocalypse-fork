@@ -92,6 +92,29 @@ test('a refill fills the special move of one of two who touch it together, and i
   race.dispose();
 });
 
+test.each(['charge', 'gold', 'doom'] as const)('whoever is in first place drives through a %s without getting it, and the next one gets it', (what) => {
+  const race = begun();
+  const [a, b] = race.racers;
+  const i = find(race, what);
+  // Nobody has finished yet.
+  for (const r of race.racers) r.finishedAt = null;
+  Object.assign(a, { charge: 0, fuel: 0 });
+  put(race, b, race.pickups!.places[i].s - 100);
+  onto(race, a, i);
+  step(race, 0.1);
+  expect(race.standings[0]).toBe(a);
+  expect(race.pickups!.up(i)).toBe(true);
+  expect(a).toMatchObject({ gold: 0, holds: false, fills: 0 });
+  // No bot in front steers for one either.
+  Object.assign(a, { s: a.s - 30 });
+  for (let lap = 0; lap < 7; lap++) expect(race.pickups!.wish(a, lap)).toBe(null);
+  put(race, a, race.pickups!.places[i].s + 200);
+  onto(race, b, i);
+  step(race, 0.1);
+  expect(race.pickups!.taken[i].by).toBe(b.id);
+  race.dispose();
+});
+
 test('whoever leads cannot take a disaster, and somebody further back can', () => {
   const race = begun();
   const [a, b] = race.racers;
