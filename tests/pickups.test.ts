@@ -100,6 +100,8 @@ test.each(['charge', 'gold', 'doom'] as const)('whoever is in first place drives
   for (const r of race.racers) r.finishedAt = null;
   Object.assign(a, { charge: 0, fuel: 0 });
   put(race, b, race.pickups!.places[i].s - 100);
+  put(race, a, race.pickups!.places[i].s - 50);
+  step(race, DT);
   onto(race, a, i);
   step(race, 0.1);
   expect(race.standings[0]).toBe(a);
