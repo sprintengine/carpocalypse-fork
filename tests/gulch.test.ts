@@ -7,6 +7,7 @@ import { navOf } from '../src/sim/nav';
 import { buildProps } from '../src/sim/props';
 import { DT, initPhysics, Race, type Racer } from '../src/sim/race';
 import type { VehicleKind } from '../src/sim/vehicle';
+import { buildCliffs } from '../src/sim/cliffs';
 import { mistakes } from './maps/check';
 
 const arena = MAPS.gulch.arena!;
@@ -132,6 +133,29 @@ test('the giant geyser throws people far higher than the small ones do', () => {
     expect(h).toBeGreaterThan(5);
     expect(h).toBeLessThan(giant - 3);
   }
+});
+
+test('nobody can hide from bots in the hole under the high road', () => {
+  const [c] = arena.crossings.filter((q) => q.out);
+  const race = new Race(trackOf('gulch'), ['truck'], 1);
+  const thief = race.racers[0];
+  const flags = race.flags!;
+  put(thief, c.x, c.z, 1, 0, 0);
+  race.time = 0.01;
+  const mine = flags.flags.find((f) => f.team !== thief.id % 2)!;
+  Object.assign(mine, { by: thief.id, home: false });
+  let near = Infinity;
+  for (let t = 0; t < 40 && near > 5; t += DT) {
+    race.step();
+    for (const r of race.racers) if (r.id % 2 !== thief.id % 2) near = Math.min(near, Math.hypot(r.vehicle.pos.x - thief.vehicle.pos.x, r.vehicle.pos.z - thief.vehicle.pos.z));
+  }
+  race.dispose();
+  expect(near).toBeLessThan(5);
+});
+
+test('stacks of stone lean against the walls all around', () => {
+  const cliffs = buildCliffs(trackOf('gulch'));
+  for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) expect(cliffs.filter((c) => c.x * x > 0 && c.z * z > 0).length).toBeGreaterThan(12);
 });
 
 test('both teams get the same boost strips', () => {

@@ -218,6 +218,6 @@ export const gulch: MapData = {
   surface: () => 'dirt',
   strips: [],
   scatter,
-  // They stand behind the wall that closes the canyon, so they are only something to look at.
-  stacks: (c) => rim(c.x, c.z) - c.sz > 2.5,
+  // They lean against the wall that closes the canyon, and leave the bank in front of it free to ride on.
+  stacks: (c) => rim(c.x, c.z) - c.sz > -2,
 };

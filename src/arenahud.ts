@@ -95,7 +95,9 @@ export abstract class ArenaHud {
     const cold = { ...hot, open: '#a9bccf', ramp: '#c9804e', lava: '#12395a', gap: '#12395a', cave: '#3f9fc4', ice: '#6cc3dc' };
     const { arena, nav } = this.race.contest!;
     const sand = { ...hot, open: '#d6ab6c', ramp: '#8a5a34' };
-    const colours = !arena.look ? hot : arena.look === 'ice' ? cold : sand;
+    // Nothing burns there, so the hole under a jump is only dark.
+    const red = { ...sand, open: '#d98a52', ramp: '#f0cd9a', gap: '#5e2f1e' };
+    const colours = !arena.look ? hot : arena.look === 'ice' ? cold : arena.look === 'gulch' ? red : sand;
     for (let i = 0; i < e.width; i += 2) {
       for (let j = 0; j < e.height; j += 2) {
         const colour = colours[nav.kindAt((i / e.width - 0.5) * 2 * halfX, (j / e.height - 0.5) * 2 * halfZ)];

@@ -78,6 +78,25 @@ export abstract class Pilot<M extends Mind = Mind> {
     return !this.contest.out(r) && r.vehicle.crewed;
   }
 
+  /**
+   * The ways of `nav` follow the road over a jump and know nothing of the hole below it. So whoever fell short drives out of
+   * it first, and whoever is after somebody down there drives in from the same side.
+   */
+  private fallen(r: Racer, goal: Goal): Goal {
+    const { pos } = r.vehicle;
+    const under = (q: { x: number; z: number; out?: { below: number } }, p: { x: number; y: number; z: number }): boolean => !!q.out && p.y < q.out.below && Math.hypot(q.x - p.x, q.z - p.z) < 23;
+    for (const q of this.contest.arena.crossings) {
+      if (!q.out) continue;
+      const { x, z } = q.out;
+      const inside = under(q, pos);
+      if (this.race.racers.some((o) => o !== r && under(q, o.vehicle.pos) && Math.hypot(o.vehicle.pos.x - goal.x, o.vehicle.pos.z - goal.z) < 4)) {
+        return inside || (pos.y < q.out.below && this.far(r, q.out) < 14) ? { x: goal.x, z: goal.z, way: null, most: 16 } : { x, z, way: this.contest.nav.to(x, z, false) };
+      }
+      if (inside) return { x, z, way: null, most: 12 };
+    }
+    return goal;
+  }
+
   protected think(r: Racer): void {
     const { nav } = this.contest;
     const mind = this.minds[r.id];
@@ -85,7 +104,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     const { pos, fwd } = v;
     const speed = Math.max(0, v.speed);
     const hold = this.holds(pos.x + fwd.x * speed * 0.4, pos.z + fwd.z * speed * 0.4);
-    const goal = this.goal(r);
+    const goal = this.fallen(r, this.goal(r));
     mind.most = 60;
     mind.jump = false;
     const { lines } = mind;
@@ -105,9 +124,6 @@ export abstract class Pilot<M extends Mind = Mind> {
       mind.most = goal.most ?? (goal.way ? 10 + this.far(r, goal) * 0.7 : 12);
       return void Object.assign(mind, { x: goal.x, z: goal.z });
     }
-    // Whoever fell short of a jump stands under the road that the way follows, so they drive out of the hole first.
-    const out = this.contest.arena.crossings.find((q) => q.out && pos.y < q.out.below && Math.hypot(q.x - pos.x, q.z - pos.z) < 23)?.out;
-    if (out) return void Object.assign(mind, { x: out.x, z: out.z, most: 12 });
     let path = nav.path(goal.way, pos.x, pos.z, 50 + speed * 2);
     const hole = path.find(([x, z]) => nav.kindAt(x, z) === 'gap');
     const leap = hole && v.grounded ? this.leap(r, mind, hole, lines) : null;
