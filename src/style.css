@@ -514,6 +514,8 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 /* The list of people ends above the maps, however many there are. */
 @media (max-height: 420px) and (orientation: landscape) {
   #others { row-gap: .1em; }
+  /* The cards in the room are so low there that the pictures would cover the names on them. */
+  .menu #choices .face { display: none; }
   /* The button to find a match is right below the list of the open ones. */
   #side { top: 17vh; }
   #open { max-height: 25vh; }
