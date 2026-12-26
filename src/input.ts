@@ -26,6 +26,8 @@ export class Input {
   /** Lets go of everything, for when the controls go away under a thumb. */
   release: () => void = () => {};
   readonly touch = matchMedia('(pointer: coarse)').matches;
+  /** Somebody drives with the keys, until they touch the screen again. */
+  private keyed = false;
   private easy = this.touch && localStorage.getItem('gas') !== 'pedal';
   bindings: Bindings = bindingsFrom(localStorage.getItem('controls'));
   /** Whether there is a keyboard. A phone has one only when somebody presses a key on it. */
@@ -72,6 +74,7 @@ export class Input {
       if ((ours || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) && !(e.target instanceof HTMLButtonElement)) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
+      if (action) this.keyed = true;
       if (action === 'reset') this.onReset();
       if (action === 'bomb') this.lob = true;
       if (action === 'move') this.trick = true;
@@ -199,7 +202,7 @@ export class Input {
     pad.addEventListener('pointerup', end);
     pad.addEventListener('pointercancel', end);
     // Whoever touches the screen or a key is not on the gamepad any more, until they press something on it again.
-    addEventListener('pointerdown', () => (this.pad.on = false), true);
+    addEventListener('pointerdown', () => (this.pad.on = this.keyed = false), true);
     // Some phones send a nameless key for a gamepad button.
     addEventListener('keydown', (e) => (this.pad.on &&= !e.code), true);
     this.wheel = pad.querySelector<SVGElement>('.wheel g')!;
@@ -276,7 +279,7 @@ export class Input {
     let target = (k('right') ? 1 : 0) - (k('left') ? 1 : 0) || this.steerTouch;
     let brake = k('brake') || this.pedals.has('stop') ? 1 : 0;
     // Whoever plays with a keyboard or a gamepad on their phone has a gas of their own.
-    const auto = this.easy && !this.typed && !this.pad.on && !brake;
+    const auto = this.easy && !this.keyed && !this.pad.on && !brake;
     let throttle = auto || k('go') || this.pedals.has('go') || this.pedals.has('boost') ? 1 : 0;
     let hand = k('handbrake') || this.pedals.has('hand');
     // The boost of a phone is a pedal above the other one, so the thumb rolls up to it and stays on the gas.

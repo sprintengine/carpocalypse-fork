@@ -119,8 +119,8 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #gas[aria-pressed="true"]::after { content: "On"; }
 @media (orientation: landscape) {
   .touch #settings > div:not(#graphics) { grid-template-rows: repeat(6, auto) 1fr auto; }
-  .touch :is(#close, #quit), .touch.touch #usual { grid-row: 8; }
-  .touch #controls { grid-row: 1 / span 7; }
+  .touch :is(#close, #quit), .touch.touch #usual:not([hidden]) { grid-row: 8; }
+  .touch.touch #controls { grid-row: 1 / span 7; }
 }
 /* A phone has nothing to change here, unless it has a keyboard or a gamepad. */
 #controls, #usual { display: none; }
