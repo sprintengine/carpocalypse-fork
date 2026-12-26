@@ -33,7 +33,7 @@ export function headed(v: Vehicle, seconds: number, floorAt: (x: number, y: numb
   // The wheels touch the ground before the middle does.
   const under = v.spec.wheelR - v.spec.wheelY;
   for (let t = STEP; t < 6; t += STEP) {
-    const at = add(add(pos, mul(vel, t)), v3(0, (-GRAVITY * t * t) / 2, 0));
+    const at = add(add(pos, mul(vel, t)), v3(0, (-GRAVITY * v.weight.fall * t * t) / 2, 0));
     path.push(at);
     const floor = floorAt(at.x, at.y, at.z);
     if (at.y - under < floor) return { path, lands: v3(at.x, floor, at.z) };

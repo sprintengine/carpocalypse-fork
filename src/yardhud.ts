@@ -14,12 +14,17 @@ import { FIELDS, REACH, SURFACES, WIDE } from './sim/maps/yard';
 import type { Mood, Practice } from './sim/practice';
 import type { Race } from './sim/race';
 import { v3, type V3 } from './sim/vec';
+import { PARTS, weigh, type Part } from './sim/weight';
 import { KINDS, PACE, type VehicleKind } from './sim/vehicle';
 
 const VEHICLES: Record<VehicleKind, string> = { jeep: 'Jeep', bike: 'Bike', buggy: 'Buggy', truck: 'Truck' };
 const FOES: Record<Mood, string> = { attacks: 'Attacker', chases: 'Chaser', flees: 'Runner', parked: 'Parked car' };
 const STEERING: Record<'now' | 'pro' | FeelName, string> = { now: 'Before', drift: 'Drift', rally: 'Rally', look: 'Look', pro: 'Rally Pro' };
 const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN'];
+const WEIGHTS: Record<Part, string> = { fall: 'Fall', springs: 'Springs', turning: 'Turning', tyres: 'Tyres', pulling: 'Pulling' };
+const HEAVIER = ['KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP'];
+/** What makes the car heavier. It outlasts a change of vehicle, too. */
+const heavy = new Set<Part>();
 /** How a car steers. Like the lines, it outlasts a change of vehicle. The panel of the bike keeps its own choice. */
 let steering: keyof typeof STEERING = 'pro';
 /** It is there while looking steers. It stays for the next vehicle, so that the mouse does too. */
@@ -49,7 +54,10 @@ export class YardHud extends ArenaHud {
     const mine = this.game.me.vehicle.kind;
     this.row(KINDS.map((k) => [VEHICLES[k], () => k !== mine && swap(k), k === mine]));
     if (mine === 'bike') this.bikes();
-    else this.wheels();
+    else {
+      this.wheels();
+      this.weights();
+    }
     this.row([
       ...(Object.keys(FOES) as Mood[]).map((m): [string, () => void] => [FOES[m], () => void this.game.bring(m)]),
       ['Clear', () => this.game.clear()],
@@ -104,6 +112,7 @@ export class YardHud extends ArenaHud {
       const { vehicle } = this.game.me;
       vehicle.pro = steering === 'pro';
       vehicle.feel = steering === 'now' || steering === 'pro' ? null : FEELS[steering];
+      this.weighed();
       if (steering === 'look') aim ??= new Aim(this.chase);
       else this.lower();
     };
@@ -134,6 +143,30 @@ export class YardHud extends ArenaHud {
     aim?.dispose();
     aim = null;
   }
+
+  /** What makes the car heavier: all of it at once, or each part by itself. */
+  private weights(): void {
+    const div = document.createElement('div');
+    const flip = (run: () => void) => (): void => (run(), this.weighed());
+    const all = this.button(HEAVIER[0].slice(3), HEAVIER[0], 'All heavy', flip(() => {
+      const full = heavy.size === PARTS.length;
+      for (const p of PARTS) full ? heavy.delete(p) : heavy.add(p);
+    }));
+    const parts = PARTS.map((p, i) => this.button(HEAVIER[i + 1].slice(3), HEAVIER[i + 1], WEIGHTS[p], flip(() => heavy.delete(p) || heavy.add(p))));
+    div.append(all, ...parts);
+    this.bar.append(div);
+    this.weighed = () => {
+      const { vehicle } = this.game.me;
+      vehicle.weight = weigh(vehicle.pro ? heavy : []);
+      all.ariaPressed = String(heavy.size === PARTS.length);
+      parts.forEach((b, i) => (b.ariaPressed = String(heavy.has(PARTS[i]))));
+      // The other ways to steer know nothing about it.
+      for (const b of [all, ...parts]) b.disabled = !vehicle.pro;
+    };
+    this.weighed();
+  }
+  /** Gives the car the weight that the player has picked. */
+  private weighed = (): void => {};
 
   /** Lets looking around steer, if the player has picked that. Call this after the controls have been read. */
   steer(dt: number, input: Input): void {

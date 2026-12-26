@@ -5,6 +5,7 @@ import { clamp, lerp } from './noise';
 import { bars, geared, hand, rear, RIDER, swung, type Ride, type Riding } from './ride';
 import { DRIVEN, PRO, roll, slipOn, type Turning } from './tyre';
 import { WATER_Y, type Track } from './track';
+import { weigh, type Weight } from './weight';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, yawQ, type Q4, type V3 } from './vec';
 
 /**
@@ -64,6 +65,8 @@ export interface Controls {
 }
 
 export const GRAVITY = 12;
+/** Going backwards: how hard it pulls away, in m/s², and how fast it gets, in m/s. */
+const REVERSE = { push: 10, top: 17 };
 /** How hard the jets of a bike push it up, in m/s², and what scorched tyres are left with: the top speed and the grip, compared with normal. */
 const JET = 8;
 const SCORCHED = { top: 0.74, grip: 0.8 };
@@ -242,6 +245,19 @@ export class Vehicle {
   /** For `ride`: how far the rider leans to the left, from -1 to 1, and how far the back should be out, in radians. */
   private lean = 0;
   private swing = 0;
+  /** How heavy the car feels. Only the test yard changes it, and only for `pro`. */
+  get weight(): Weight {
+    return this.weighs;
+  }
+  set weight(to: Weight) {
+    this.weighs = to;
+    this.body.setGravityScale(to.fall, true);
+    this.shell.setMassProperties(...this.balance());
+    // Otherwise the body would only know at the next step.
+    this.body.recomputeMassPropertiesFromColliders();
+  }
+  private weighs = weigh();
+  private readonly shell: RAPIER.Collider;
   /** For `pro`: how fast the rim of each wheel goes, in m/s, and how far the feet are on the pedals. */
   private readonly rims = [0, 0, 0, 0];
   private gas = 0;
@@ -273,23 +289,13 @@ export class Vehicle {
         .setCcdEnabled(true)
         .setCanSleep(false),
     );
-    const w = s.half.x * 2;
-    const h = s.half.y * 2;
-    const l = s.half.z * 2;
-    const m = s.mass / 12;
-    world.createCollider(
+    this.shell = world.createCollider(
       R.ColliderDesc.roundCuboid(s.half.x - 0.12, s.half.y - 0.12, s.half.z - 0.12, 0.12)
         .setTranslation(0, s.boxY, 0)
         .setFriction(0.25)
         .setRestitution(0.15)
         .setCollisionGroups(G_VEHICLE)
-        .setMassProperties(
-          s.mass,
-          // A truck is tall, so its weight sits lower. Otherwise it rolls over in every fast bend.
-          v3(0, { bike: 0, jeep: -0.12, buggy: -0.12, truck: -0.4 }[kind], 0),
-          v3(m * (h * h + l * l) * 1.3, m * (w * w + l * l) * 1.15, m * (w * w + h * h) * 1.9),
-          { x: 0, y: 0, z: 0, w: 1 },
-        ),
+        .setMassProperties(...this.balance()),
       this.body,
     );
     if (kind !== 'bike') {
@@ -308,6 +314,19 @@ export class Vehicle {
         this.wheels.push({ local: v3(side * s.wheelX, s.wheelY, front ? s.front : s.rear), front, drop: 0, spin: 0, ground: false });
       }
     }
+  }
+
+  /** Spreads the mass over the body, which decides how hard it is to turn. */
+  private balance(): [mass: number, middle: V3, inertia: V3, frame: Q4] {
+    const { mass, half } = this.spec;
+    const [w, h, l, m] = [half.x * 2, half.y * 2, half.z * 2, mass / 12];
+    return [
+      mass,
+      // A truck is tall, so its weight sits lower. Otherwise it rolls over in every fast bend.
+      v3(0, { bike: 0, jeep: -0.12, buggy: -0.12, truck: -0.4 }[this.kind], 0),
+      v3(m * (h * h + l * l) * 1.3, m * (w * w + l * l) * 1.15 * this.weighs.inertia, m * (w * w + h * h) * 1.9),
+      { x: 0, y: 0, z: 0, w: 1 },
+    ];
   }
 
   /** Any boost is on, from a strip or from the driver. */
@@ -383,6 +402,8 @@ export class Vehicle {
     // A bike that somebody rides runs on the same tyres.
     const ride = bike && this.crewed ? this.ride : null;
     const pro = this.pro || !!ride;
+    const { weight } = this;
+    const gravity = GRAVITY * weight.fall;
     if (pro) {
       // A crash, or news from another computer, changed its speed at once. The wheels go along with that.
       if (Math.abs(this.speed - this.before) > 3) this.rims.fill(this.speed);
@@ -393,7 +414,7 @@ export class Vehicle {
     if (pro && !ride) {
       const slide = this.speed > 3 ? -Math.atan2(dot(vel, left), this.speed) * clamp((pace - 4) / 4, 0, 1) : 0;
       const lock = lerp(PRO.lock[0], PRO.lock[1], clamp(pace / PRO.fast, 0, 1)) * (this.lost ? LAME.steer : 1);
-      this.steerAngle += clamp(clamp(-ctl.steer * lock - slide * PRO.help, -0.7, 0.7) - this.steerAngle, -PRO.hand * dt, PRO.hand * dt);
+      this.steerAngle += clamp(clamp(-ctl.steer * lock - slide * PRO.help, -0.7, 0.7) - this.steerAngle, -weight.hand * dt, weight.hand * dt);
     } else if (!ride) this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
     const depth = WATER_Y - floor;
@@ -430,9 +451,9 @@ export class Vehicle {
 
     const perWheel = s.mass / 4;
     const k = perWheel * 105;
-    const damp = perWheel * 2 * 0.5 * Math.sqrt(105);
+    const damp = weight.damp.map((d) => perWheel * 2 * d * Math.sqrt(105));
     const lame = this.crewed && !!this.lost;
-    const sag = GRAVITY / 105;
+    const sag = gravity / 105;
     this.nitro = Math.max(0, this.nitro - dt);
     // The river puts out any fire.
     this.scorched = this.inWater ? 0 : Math.max(0, this.scorched - dt);
@@ -489,7 +510,7 @@ export class Vehicle {
       const pv = add(vel, cross(ang, arm));
       // The ground itself decides how fast a spring closes. Measured along the body, a bike with its nose up would count its own speed and lift off.
       const closing = ride ? dot(pv, n) / dot(up, n) : dot(pv, up);
-      const load = clamp(k * (full - dist) - damp * closing, 0, perWheel * 75);
+      const load = clamp(k * (full - dist) - damp[closing < 0 ? 0 : 1] * closing, 0, perWheel * 75);
       body.applyImpulseAtPoint(mul(up, load * dt), contact, true);
 
       const a = w.front ? this.steerAngle : 0;
@@ -500,10 +521,10 @@ export class Vehicle {
       const vs = dot(pv, side);
       w.spin += ((pro ? this.rims[i] : vf) / s.wheelR) * dt;
       if (pro) {
-        const share = load / (perWheel * GRAVITY);
-        const most = s.grip * (ride ? ride.grip * RIDER.hold : PRO.grip) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? 1 : ride ? rear(ride, this.swing, this.gas, this.lean) : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
+        const share = load / (perWheel * gravity);
+        const most = ((s.grip * (ride ? ride.grip * RIDER.hold : PRO.grip * weight.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? 1 : ride ? rear(ride, this.swing, this.gas, this.lean) : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
         Object.assign(turning[i], { along: vf, across: vs, most });
-        touching.push({ i, f, side, at: add(contact, mul(up, ride ? -dot(arm, up) - high : -dot(arm, up) * PRO.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7) * perWheel });
+        touching.push({ i, f, side, at: add(contact, mul(up, ride ? -dot(arm, up) - high : -dot(arm, up) * weight.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7) * perWheel });
         this.sliding = Math.max(this.sliding, clamp((Math.hypot(vs, this.rims[i] - vf) - 2) / 7, 0, 1));
         continue;
       }
@@ -518,7 +539,7 @@ export class Vehicle {
         drive = share * spin * ctl.throttle * s.accel * this.boost * Math.max(0, 1 - Math.max(0, vf / top) ** 3);
       }
       if (fast && vf > 0 && !gone) drive += share * BOOST.push * clamp((s.vmax * fast * (lame ? LAME.top : 1) - vf) / 4, 0, 1);
-      if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 : ctl.brake * 7 * Math.max(0, 1 + vf / 9);
+      if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 : ctl.brake * REVERSE.push * Math.max(0, 1 + vf / REVERSE.top);
       if (ctl.throttle === 0 && ctl.brake === 0) drive -= clamp(vf * 0.5, -1.6, 1.6);
       drive -= clamp(vf, -1, 1) * (0.25 + (1 - road) * verge + this.mud * 0.7);
       let jf = drive * perWheel * dt;
@@ -551,13 +572,13 @@ export class Vehicle {
       // Without gas they pull the clutch once the engine drags at a tyre that slides, or it would take what holds the bend.
       const slips = (rim: number): number => (ride && !back ? 1 - clamp((along - rim) / over / slip.peak * 2, 0, 1) : 1);
       const pull = (rim: number): number => (ride && riding ? geared(ride, riding, rim, pace, top) : Math.max(0, 1 - Math.max(0, rim / top) ** 3));
-      const engine = (rim: number): number => s.mass * ((back ? -this.stop * 7 * Math.max(0, 1 + rim / 9) : this.gas * (lame ? PRO.lame : 1) * (1 - PRO.both * this.stop) * s.accel * pull(rim) - (1 - this.gas) ** 3 * PRO.engine * clamp(rim / 3, -1, 1))
+      const engine = (rim: number): number => s.mass * ((back ? -this.stop * REVERSE.push * Math.max(0, 1 + rim / REVERSE.top) : this.gas * (lame ? PRO.lame : 1) * (1 - PRO.both * this.stop) * s.accel * weight.power * pull(rim) - (1 - this.gas) ** 3 * PRO.engine * weight.engine * clamp(rim / 3, -1, 1))
         + (fast && !back ? BOOST.push * clamp((s.vmax * fast * (lame ? LAME.top : 1) - rim) / 4, 0, 1) : 0));
       const drive = (rim: number): number => { const f = engine(rim); return f * (f > 0 ? eased(rim) : slips(rim)); };
       const pushes = roll(dt, turning, {
         mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : PRO.brake) * s.mass, handbrake: ctl.handbrake,
         ...(ride ? { front: 0, rider: RIDER.front } : { front: DRIVEN[this.kind as 'jeep'].front }),
-      }, slip);
+      }, { ...slip, peak: slip.peak * weight.peak });
       turning.forEach((w, i) => (this.rims[i] = w.rim));
       // In the air the pedals tilt the car. The wheels keep up with the ground, or everybody who brakes there would land on locked ones.
       if (!this.grounded) this.rims.fill(this.speed);
@@ -764,7 +785,7 @@ export class Vehicle {
   /** Runs after the physics step. Whatever speed changed beyond our own forces came from hitting something. */
   after(dt: number): void {
     const v = this.body.linvel();
-    const hit = sub(v, v3(this.expected.x, this.expected.y - GRAVITY * dt, this.expected.z));
+    const hit = sub(v, v3(this.expected.x, this.expected.y - GRAVITY * this.weighs.fall * dt, this.expected.z));
     this.impact = len(hit);
     this.cleanLanding = this.up.y > 0.75 && hit.y > this.impact * 0.75;
     if (this.thump > this.impact) [this.impact, this.cleanLanding] = [this.thump, true];
