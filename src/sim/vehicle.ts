@@ -285,8 +285,6 @@ export class Vehicle {
   rocket = false;
   /** For `ride`: how far the rider leans to the left, from -1 to 1, and how far the back should be out, in radians. */
   private lean = 0;
-  /** To which side the drift button holds a slide, or 0. */
-  private held = 0;
   private swing = 0;
   /** How heavy the car feels. It counts for `pro` only. */
   get weight(): Weight {
@@ -423,7 +421,7 @@ export class Vehicle {
     [this.slid, this.headed] = [0, null];
     [this.bending, this.went, this.lately] = [0, null, 0];
     this.wind(speed);
-    this.lean = this.swing = this.held = 0;
+    this.lean = this.swing = 0;
     this.lit = false;
     this.impact = 0;
     this.crewed = true;
@@ -510,17 +508,10 @@ export class Vehicle {
     let riding: Riding | null = null;
     if (ride) {
       Object.assign(slip, { peak: slip.peak * RIDER.peak, slow: RIDER.slow });
-      if (ride.button) {
-        if (!ctl.handbrake || pace < 6 || this.speed < 0) this.held = 0;
-        else if (!this.held && Math.abs(ctl.steer) > 0.3) this.held = -Math.sign(ctl.steer);
-        ctl = { ...ctl, handbrake: false };
-      }
-      // While the button holds a slide, steering only makes it tighter or wider.
-      const lean = this.held ? this.held * (0.65 - 0.35 * ctl.steer * this.held) : -ctl.steer;
-      this.lean += (lean - this.lean) * Math.min(1, ride.quick * dt);
+      this.lean += (-ctl.steer - this.lean) * Math.min(1, ride.quick * dt);
       const push = this.pushing(ride, ctl);
       // A bike in the air has nothing to slide on, and one that came down with a slide wound up would go right round.
-      const wish = this.speed > 0 && this.airTime < 0.1 ? (this.held ? this.lean * ride.button : swung(ride, this.lean, push, ctl.handbrake, pace, slip.peak)) : 0;
+      const wish = this.speed > 0 && this.airTime < 0.1 ? swung(ride, this.lean, push, ctl.handbrake, pace, slip.peak) : 0;
       this.swing += (wish - this.swing) * Math.min(1, (wish * this.swing >= 0 && Math.abs(wish) > Math.abs(this.swing) ? RIDER.out : ride.settle) * dt);
       const [across, turning] = [dot(vel, left), dot(ang, up)];
       const ahead = Math.max(this.speed, 1);
@@ -875,9 +866,9 @@ export class Vehicle {
     return nose - askew * DRIFT.back * straight;
   }
 
-  /** How much a rider keeps the back out: with the gas, with the drift button, or only by steering. */
+  /** How much a rider keeps the back out, with the gas or only by steering. */
   private pushing(ride: Ride, c: Controls): number {
-    return this.held ? 1 : Math.max(this.gas, ride.stay * (1 - c.brake));
+    return Math.max(this.gas, ride.stay * (1 - c.brake));
   }
 
   /** How fast the way that it goes turns, in radians a second, without the jitter. */

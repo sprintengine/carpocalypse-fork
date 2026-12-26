@@ -6,9 +6,8 @@ import { Guides } from './render/yard';
 import { Aim } from './aim';
 import type { Chase } from './chase';
 import type { Input } from './input';
-import { BIKES, RidePanel } from './ridepanel';
-import type { Tuned } from './ridetune';
 import { FEELS, type FeelName } from './sim/feel';
+import { RIDES, type RideName } from './sim/ride';
 import { headed, pointed, slide } from './sim/foresee';
 import { FIELDS, REACH, SURFACES, WIDE } from './sim/maps/yard';
 import type { Mood, Practice } from './sim/practice';
@@ -20,15 +19,18 @@ import { KINDS, PACE, type VehicleKind } from './sim/vehicle';
 const VEHICLES: Record<VehicleKind, string> = { jeep: 'Jeep', bike: 'Bike', buggy: 'Buggy', truck: 'Truck', tanker: 'Tanker' };
 const FOES: Record<Mood, string> = { attacks: 'Attacker', chases: 'Chaser', flees: 'Runner', parked: 'Parked car' };
 const STEERING: Record<'now' | 'pro' | FeelName, string> = { now: 'Before', drift: 'Drift', rally: 'Rally', look: 'Look', pro: 'Rally Pro' };
-const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN', 'KeyT'];
+const BIKES: Record<RideName, string> = { drifty: 'Drifty', smooth: 'Smooth', quick: 'Quick', heavy: 'Heavy', dirt: 'Dirt bike' };
+const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN'];
 const WEIGHTS: Record<Part, string> = { fall: 'Fall', springs: 'Springs', turning: 'Turning', tyres: 'Tyres', pulling: 'Engine' };
 const HEAVIER = ['KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP'];
 /** What makes the car heavier, which is all of it in a race. It outlasts a change of vehicle, too. */
 const heavy = new Set<Part>(PARTS);
 /** Whether the boost flies. It outlasts a change of vehicle. */
 let rocket = true;
-/** How a car steers. Like the lines, it outlasts a change of vehicle. The panel of the bike keeps its own choice. */
+/** How a car steers. Like the lines, it outlasts a change of vehicle. */
 let steering: keyof typeof STEERING = 'pro';
+/** How the bike rides. The first is that of the game. */
+let riding: RideName = 'drifty';
 /** It is there while looking steers. It stays for the next vehicle, so that the mouse does too. */
 let aim: Aim | null = null;
 /** How far ahead the lines reach, in seconds. */
@@ -114,9 +116,9 @@ export class YardHud extends ArenaHud {
   }
 
   /** The ways to steer stand beside the vehicles, because both change how it drives. */
-  private ways<T extends string>(all: Partial<Record<T, string>>, pick: (name: T) => void): Map<T, HTMLButtonElement> {
+  private ways<T extends string>(all: Record<T, string>, pick: (name: T) => void): Map<T, HTMLButtonElement> {
     return new Map((Object.keys(all) as T[]).map((name, i) => {
-      const b = this.button(LETTERS[i].slice(3), LETTERS[i], all[name]!, () => pick(name));
+      const b = this.button(LETTERS[i].slice(3), LETTERS[i], all[name], () => pick(name));
       b.classList.toggle('apart', !i);
       this.bar.lastElementChild!.append(b);
       return [name, b];
@@ -147,14 +149,13 @@ export class YardHud extends ArenaHud {
     this.lower();
     vehicle.pro = false;
     vehicle.feel = null;
-    const panel = new RidePanel(() => choose());
-    const buttons = this.ways<Tuned['pick']>(BIKES, (name) => (panel.pick = name));
+    const buttons = this.ways(BIKES, (name) => {
+      riding = name;
+      choose();
+    });
     const choose = (): void => {
-      for (const [name, b] of buttons) {
-        b.ariaPressed = String(name === panel.pick);
-        b.classList.toggle('changed', panel.changed(name));
-      }
-      vehicle.ride = panel.ride;
+      for (const [name, b] of buttons) b.ariaPressed = String(name === riding);
+      vehicle.ride = RIDES[riding];
     };
     choose();
   }

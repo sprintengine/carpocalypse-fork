@@ -38,8 +38,8 @@ come round, and they come down from a jump sooner. The bots drive in a simpler w
 Tyre chains are a free choice in the garage, for every vehicle. They grip better everywhere, and most of all in mud, snow and on ice,
 but the top speed is 12 percent lower, or 8 percent for the Juggernaut, also with your own boost. Everybody sees who has them on. Oil on the tyres makes them useless for as long as it lasts. Bots drive without, and whoever jumps into a race brings their own.
 
-A bike has the same kind of tyres. In slow bends, and whenever there is no foot on the gas, it goes where its front wheel points. From about
-65 km/h on, gas in a bend spins the back wheel, so the back comes out and stays out until the gas goes. The brake puts the weight on the
+A bike has the same kind of tyres. In slow bends it goes where its front wheel points. From about
+50 km/h on, the back comes out in a bend and stays out for as long as you steer. When you let go, the bike goes off to where it points. The handbrake throws the back out at any speed. The brake puts the weight on the
 front wheel, so the bike turns in more sharply. Whoever brakes lets go of the gas and the boost, even with those keys still down.
 
 A slide round a bend that ends cleanly fills up some of your boost, and one that goes too far spins you round.
@@ -166,9 +166,7 @@ game does not use, from `src/sim/feel.ts`, and switches for each thing that make
 the game with `/?yard` at the end of the address. `npm run yard` builds a copy that has it into `dist-yard`. The normal
 build never opens it.
 
-On the bike the yard offers the old way to ride it and the four from `src/sim/ride.ts`. The game itself uses Sharp. Below them, Bike handling
-has a slider for each number of the way that is picked. They work while you drive, and the browser keeps what you changed. Reset takes
-it back, and Copy gives you the numbers as text, to send to whoever works on the game.
+On the bike the yard offers the ways to ride from `src/sim/ride.ts`. The game itself uses Drifty.
 
 ### Controls
 
