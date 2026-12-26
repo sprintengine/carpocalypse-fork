@@ -139,7 +139,7 @@ address, so the ones from the internet are not there.
 
 There is a test yard for trying out how things drive. It has every kind of ground, three jumps, foes that come when you
 call them, and lines that show where the front wheels point and where the vehicle really goes. It also has the ways to steer that the
-game does not use, from `src/sim/feel.ts`. Run `npm run dev` and open
+game does not use, from `src/sim/feel.ts`, and switches that make a car feel heavier, from `src/sim/weight.ts`. Run `npm run dev` and open
 the game with `/?yard` at the end of the address. `npm run yard` builds a copy that has it into `dist-yard`. The normal
 build never opens it.
 
