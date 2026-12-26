@@ -67,11 +67,11 @@ export type Tell =
   /** `code` is the one of your own party. `match` is set in an open match, where `mates` says who belongs to your party. `late` says whether you can still jump into the race, and `busy` that the server has too many races on to start this one. */
   | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; mode: Mode; bots: Bite; /** The version of the game that the server runs. */ build: string }
   /** The people are the first on the grid. `late` are the others who have taken over a bot since then. */
-  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; you: number; map: MapId; mode: Mode; bots: Bite; late: number[]; /** How much boost there is in the vehicle that they get. */ fuel: number }
+  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; you: number; map: MapId; mode: Mode; bots: Bite; late: number[]; /** Who has chains on the tyres now. */ chained: number[]; /** How much boost there is in the vehicle that they get. */ fuel: number }
   /** How things stand, for whoever has just come into the race or has not listened for a while. */
   | ({ t: 'now'; /** The newest message of theirs that this counts. */ stamp: number } & Underway)
   /** Somebody has taken over this bot. */
-  | { t: 'late'; id: number; name: string; face: Face | '' }
+  | { t: 'late'; id: number; name: string; face: Face | ''; chains: boolean }
   /** The open matches, and how many people are online. */
   | { t: 'open'; list: Open[]; online: number }
   /** The party could not go to that match, and stays where it is. */

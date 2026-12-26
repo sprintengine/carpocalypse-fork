@@ -47,14 +47,14 @@ export class Link {
   lobby: Lobby | null = null;
   onRoom: (l: Lobby) => void = () => {};
   /** `late` are the people who have taken over a bot since the start. */
-  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], faces: string[], fuel: number, mode: Mode) => void = () => {};
+  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], faces: string[], fuel: number, mode: Mode, chained: number[]) => void = () => {};
   /** These fences are down. */
   onFences: (broken: number[]) => void = () => {};
   onAwards: (awards: Award[]) => void = () => {};
   /** A bot has lost its temper with somebody. */
   onRage: (id: number, at: number) => void = () => {};
   /** Somebody has taken over a bot. */
-  onLate: (id: number, name: string, face: string) => void = () => {};
+  onLate: (id: number, name: string, face: string, chains: boolean) => void = () => {};
   /** The open matches that the party could go to, and how many people are online. */
   onOpen: (list: Open[], online: number) => void = () => {};
   /** The party could not go to the match that it wanted. */
@@ -199,7 +199,7 @@ export class Link {
       this.seed = m.seed;
       // They went back while the connection was down, so the server has not heard of it.
       if (m.seed === this.left) return this.ask({ t: 'back', seed: m.seed });
-      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late, m.faces, m.fuel, m.mode);
+      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late, m.faces, m.fuel, m.mode, m.chained);
     } else if (m.t === 'now') {
       if (!this.race) return;
       // This already counts the bombs of all the messages before it.
@@ -209,7 +209,7 @@ export class Link {
       for (const b of this.race.bombs.list) if (!here.includes(b.id)) this.bombs.set(b.id, 0);
       this.onFences(m.broken);
     } else if (m.t === 'late') {
-      this.onLate(m.id, m.name, m.face);
+      this.onLate(m.id, m.name, m.face, m.chains);
     } else if (m.t === 'open') {
       this.onOpen(m.list, m.online);
     } else if (m.t === 'sorry') {

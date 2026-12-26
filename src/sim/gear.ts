@@ -1,4 +1,4 @@
-/** What is bolted to a vehicle, one thing for each place. It only changes the looks. */
+/** What is bolted to a vehicle, one thing for each place. Only the chains on the tyres change how it drives. */
 export const PARTS_OF = {
   front: ['bar', 'wedge', 'plough'],
   sides: ['plates', 'chains', 'saws'],
@@ -6,7 +6,9 @@ export const PARTS_OF = {
   trophy: ['horns', 'skull'],
 } as const;
 export type Place = keyof typeof PARTS_OF;
-export type Gear = { [P in Place]?: (typeof PARTS_OF)[P][number] };
+/** The chains on the tyres are free, so they are not one of the parts that people buy. */
+export const CHAINED = 'chained';
+export type Gear = { [P in Place]?: (typeof PARTS_OF)[P][number] } & { tyres?: typeof CHAINED };
 /** What a vehicle wears: the parts, and even more chains and spikes on the angriest bots. */
 export type Outfit = Gear & { fury?: boolean };
 export type PartName = (typeof PARTS_OF)[Place][number];
@@ -30,5 +32,6 @@ export const gearOf = (id: number): Outfit => WORN[id % WORN.length];
 /** Keeps only the gear that exists, whatever somebody sent or stored. */
 export function gearFrom(x: unknown): Gear {
   const all = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
-  return Object.fromEntries(PLACES.flatMap((p) => ((PARTS_OF[p] as readonly unknown[]).includes(all[p]) ? [[p, all[p]]] : []))) as Gear;
+  const parts = PLACES.flatMap((p) => ((PARTS_OF[p] as readonly unknown[]).includes(all[p]) ? [[p, all[p]]] : []));
+  return Object.fromEntries([...parts, ...(all.tyres === CHAINED ? [['tyres', CHAINED]] : [])]) as Gear;
 }

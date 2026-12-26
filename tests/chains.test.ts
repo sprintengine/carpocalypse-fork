@@ -1,0 +1,150 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Garage, keptFrom } from '../src/garage';
+import { gearFrom } from '../src/sim/gear';
+import { trackOf, type MapId } from '../src/sim/maps';
+import { FIELDS, REACH } from '../src/sim/maps/yard';
+import { initPhysics, Race } from '../src/sim/race';
+import { RIDE } from '../src/sim/ride';
+import { v3 } from '../src/sim/vec';
+import { CHAINS, chained, chainedTop, KINDS, SPECS, type VehicleKind } from '../src/sim/vehicle';
+
+beforeAll(initPhysics);
+
+/** Drives on one of the grounds of the yard, or on the dirt beside it, and says how fast it is and how far it turned. */
+function drive(kind: VehicleKind, ground: string | null, chains: boolean, steer: number, seconds: number, fast: number, oiled = 0): { speed: number; turned: number; up: number } {
+  const race = new Race(trackOf('yard'), [kind], 5, undefined, undefined, undefined, 'test');
+  const [r] = race.racers;
+  race.chain(chains ? [0] : []);
+  if (kind === 'bike') r.vehicle.ride = RIDE;
+  else r.vehicle.pro = true;
+  const f = FIELDS.find((q) => q.ground === (ground ?? 'mud'))!;
+  // The dirt is beside the field.
+  const [x, z] = [f.from - REACH + 6, ground ? f.z : f.z + 26];
+  r.vehicle.place(v3(x, race.track.heightAt(x, z) + 1.1, z), Math.PI / 2, fast);
+  r.vehicle.oiled = oiled;
+  let [turned, up, was] = [0, 1, Math.PI / 2];
+  for (let i = 0; i < seconds * 60; i++) {
+    Object.assign(r.controls, { throttle: 1, steer });
+    race.step();
+    const { x: a, z: b } = r.vehicle.body.linvel();
+    const way = Math.atan2(a, b);
+    turned += Math.atan2(Math.sin(way - was), Math.cos(way - was));
+    was = way;
+    up = Math.min(up, r.vehicle.up.y);
+  }
+  const { x: a, z: b } = r.vehicle.body.linvel();
+  race.dispose();
+  return { speed: Math.hypot(a, b), turned: Math.abs(turned), up };
+}
+
+describe('chains on the tyres', () => {
+  it('help everywhere, and the more the ground lacks', () => {
+    const more = (grip: number): number => chained(grip) / grip;
+    expect(more(1)).toBeCloseTo(1 + CHAINS.more);
+    expect(more(0.76)).toBeGreaterThan(more(1));
+    expect(more(0.34)).toBeGreaterThan(more(0.76));
+    // Slippery ground is still worse than dirt.
+    expect(chained(0.34)).toBeLessThan(chained(0.76));
+    expect(chained(0.76)).toBeLessThan(chained(1));
+  });
+
+  it.each(KINDS)('bring a %s round a bend in mud more tightly, and it stays on its wheels', (kind) => {
+    const [bare, on] = [false, true].map((c) => drive(kind, 'mud', c, -1, 1.2, 18));
+    expect(on.turned).toBeGreaterThan(bare.turned * 1.08);
+    expect(on.up).toBeGreaterThan(0.85);
+  });
+
+  it('do not help on tyres with oil on them', () => {
+    const oil = (chains: boolean): number => drive('jeep', 'mud', chains, -1, 1.2, 18, 3).turned;
+    expect(oil(true)).toBeLessThan(oil(false) * 1.1);
+  });
+
+  it.each(KINDS)('do not tip a %s over on dry dirt', (kind) => {
+    for (const fast of [12, 20, 28]) expect(drive(kind, null, true, -1, 1.2, fast).up, `at ${fast}`).toBeGreaterThan(0.6);
+  });
+
+  it.each(KINDS)('cost a %s speed with a boost of its own as well, but not on a strip', (kind) => {
+    const fastest = (chains: boolean, set: (r: Race['racers'][number]) => void): number => {
+      const race = new Race(trackOf('yard'), [kind], 5, undefined, undefined, undefined, 'test');
+      const [r] = race.racers;
+      race.chain(chains ? [0] : []);
+      if (kind === 'bike') r.vehicle.ride = RIDE;
+      else r.vehicle.pro = true;
+      r.vehicle.place(v3(-150, race.track.heightAt(-150, 0) + 1.1, 0), Math.PI / 2, 24);
+      let most = 0;
+      for (let i = 0; i < 120; i++) {
+        r.controls.throttle = 1;
+        set(r);
+        race.step();
+        most = Math.max(most, r.vehicle.speed);
+      }
+      race.dispose();
+      return most;
+    };
+    const own = [false, true].map((c) => fastest(c, (r) => (r.controls.boost = true)));
+    expect(own[1]).toBeLessThan(own[0] - 1.5);
+    const strip = [false, true].map((c) => fastest(c, (r) => Object.assign(r.vehicle, { nitro: 1, nitroTop: 1.2 })));
+    expect(Math.abs(strip[1] - strip[0])).toBeLessThan(1.5);
+  });
+
+  it.each(KINDS)('cost a %s its top speed', (kind) => {
+    const top = (chains: boolean): number => {
+      const race = new Race(trackOf('canyon'), [kind], 5, 1, 1);
+      const { vehicle, controls } = race.racers[0];
+      race.chain(chains ? [0] : []);
+      // Straight down the first road, from close to its top speed.
+      const p = race.track.sampleAt(race.track.main, race.track.startS);
+      vehicle.place(v3(p.x, p.y + 1.1, p.z), Math.atan2(p.tx, p.tz), vehicle.spec.vmax * 0.8);
+      race.time = 1;
+      for (let i = 0; i < 90; i++) {
+        controls.throttle = 1;
+        race.step();
+      }
+      const { speed } = vehicle;
+      race.dispose();
+      return speed;
+    };
+    const [bare, on] = [top(false), top(true)];
+    expect(on).toBeLessThan(bare - 1);
+    expect(on).toBeLessThan(SPECS[kind].vmax * (chainedTop(SPECS[kind]) + 0.02));
+  });
+
+  // A strip still throws everybody as far, so that nobody with chains falls into a gap.
+  it.each((['canyon', 'jungle', 'cauldron'] as MapId[]).flatMap((map) => KINDS.map((kind) => [kind, map] as const)))('let a %s get round %s, jumps and all', (kind, map) => {
+    const lap = (chains: boolean): { done: number | null; reset: number } => {
+      // The driver of a bot, in a vehicle that drives as those of people do.
+      const race = new Race(trackOf(map), [kind], 5, 1, 1);
+      const [r] = race.racers;
+      race.chain(chains ? [0] : []);
+      const { bots } = race as unknown as { bots: { drive: (q: typeof r) => void } };
+      let reset = 0;
+      for (let i = 0; i < 200 * 60 && r.finishedAt === null; i++) {
+        if (race.time > 0) bots.drive(r);
+        race.events = [];
+        race.step();
+        reset += race.events.filter((e) => e.type === 'reset' || e.type === 'thrown').length;
+      }
+      const done = r.finishedAt;
+      race.dispose();
+      return { done, reset };
+    };
+    const [bare, on] = [lap(false), lap(true)];
+    expect(on.done).not.toBeNull();
+    expect(on.reset).toBeLessThanOrEqual(bare.reset + 1);
+  }, 60_000);
+
+  it('are free, stay on, come off again, and reach the others', () => {
+    const kept = new Map<string, string>();
+    const g = new Garage({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) });
+    const told: unknown[] = [];
+    g.onWear = (gear) => told.push(gear);
+    g.chain();
+    expect(g.shown).toEqual({ tyres: 'chained' });
+    expect(keptFrom(kept.get('garage')!).worn).toEqual({ tyres: 'chained' });
+    expect(g.kept.points).toBe(0);
+    g.chain();
+    expect(told).toEqual([{ tyres: 'chained' }, {}]);
+    expect(gearFrom({ tyres: 'chained', sides: 'chains' })).toEqual({ tyres: 'chained', sides: 'chains' });
+    expect(gearFrom({ tyres: 'chains' })).toEqual({});
+  });
+});

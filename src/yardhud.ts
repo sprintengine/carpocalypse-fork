@@ -48,7 +48,7 @@ export class YardHud extends ArenaHud {
   /** The sliders for the bike. A car has none. */
   private panel: RidePanel | null = null;
 
-  constructor(race: Race, private readonly actors: Actors, private readonly scene: THREE.Scene, swap: (kind: VehicleKind) => void, private readonly chase: Chase) {
+  constructor(race: Race, private readonly actors: Actors, private readonly scene: THREE.Scene, swap: (kind: VehicleKind) => void, chain: () => void, private readonly chase: Chase) {
     super(race, 0, () => '', 'yard', []);
     this.game = race.practice!;
     scene.add(this.guides.group);
@@ -60,6 +60,7 @@ export class YardHud extends ArenaHud {
       this.wheels();
       this.weights();
     }
+    this.chain(chain);
     this.row([
       ...(Object.keys(FOES) as Mood[]).map((m): [string, () => void] => [FOES[m], () => void this.game.bring(m)]),
       ['Clear', () => this.game.clear()],
@@ -144,6 +145,14 @@ export class YardHud extends ArenaHud {
       vehicle.ride = panel.ride;
     };
     choose();
+  }
+
+  /** Chains on the tyres. They go on in the garage too, and the vehicle is built anew, so that they show on the wheels. */
+  private chain(run: () => void): void {
+    const b = this.button('M', 'KeyM', 'Chains', run);
+    b.ariaPressed = String(this.game.me.vehicle.chains);
+    b.classList.add('apart');
+    this.bar.firstElementChild!.append(b);
   }
 
   /** Looking around does not steer any more. */

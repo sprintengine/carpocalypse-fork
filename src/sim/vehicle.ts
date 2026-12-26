@@ -75,6 +75,17 @@ const REVERSE = { push: 10, top: 17 };
 /** How hard the jets of a bike push it up, in m/s², and what scorched tyres are left with: the top speed and the grip, compared with normal. */
 const JET = 8;
 const SCORCHED = { top: 0.74, grip: 0.8 };
+/**
+ * Chains on the tyres. They bite a little better everywhere, by `more`, and make up for `lack` of the grip that mud, snow or ice takes
+ * away. The mud itself stays the same: it slows people down as much as before. `top` is the top speed that is left, also with a boost of their own. Only a strip on the
+ * road throws them as far as everybody else, because a jump may follow it. They are no help while there is
+ * oil on the tyres. Nobody loses so much that they cannot go `least` m/s, or a tanker would fall short of the river jump.
+ */
+export const CHAINS = { more: 0.15, lack: 0.6, top: 0.88, least: 27.3 };
+/** The top speed that chains leave a vehicle, compared with normal. */
+export const chainedTop = ({ vmax }: Spec): number => Math.max(CHAINS.top, Math.min(1, CHAINS.least / vmax));
+/** The grip with chains on the tyres, for ground that leaves this much without them. */
+export const chained = (grip: number): number => grip * (1 + CHAINS.more) + Math.max(0, 1 - grip) * CHAINS.lack;
 /** How well tyres with oil on them hold, compared with dry ground. It is a little worse than on ice. */
 export const OILED = 0.3;
 /** Collision groups: the world, the vehicles, and the thrown riders. Riders pass through vehicles. */
@@ -215,6 +226,8 @@ export class Vehicle {
   lavaAt: (x: number, z: number) => number = (x, z) => this.track.lavaAt(x, z);
   /** False once the driver has been thrown out. */
   crewed = true;
+  /** There are chains on its tyres. */
+  chains = false;
   /** The wheels that have come off, with one bit for each. */
   lost = 0;
   /** A bot that is catching up gets a little more than 1, and one that is far ahead gets a little less. */
@@ -472,7 +485,8 @@ export class Vehicle {
     const hold = this.oiled ? Math.min(ground, OILED) : ground;
     const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);
     const wide = 1 - WIDE.gas * (feel ? feel.wide : bike ? BIKE.wide : 1) * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
-    const gripMul = (1 - this.mud * 0.14 - (this.inWater ? 0.12 : 0)) * hold * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
+    const bare = (1 - this.mud * 0.14 - (this.inWater ? 0.12 : 0)) * hold;
+    const gripMul = (this.chains && !this.oiled ? chained(bare) : bare) * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
 
     const slip = slipOn(hold, this.mud, pro && !this.oiled ? this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip : undefined);
     let riding: Riding | null = null;
@@ -507,7 +521,7 @@ export class Vehicle {
       body.applyImpulse(v3(0, s.mass * JET * dt, 0), true);
     }
     // The two kinds do not add up, so nobody flies further than the strips allow.
-    const own = this.lit ? s.boost.top : 0;
+    const own = this.lit ? s.boost.top * (this.chains ? chainedTop(s) : 1) : 0;
     const fast = Math.max(own, this.nitro > 0 ? this.nitroTop : 0);
     // The back only lets go while the driver turns hard. Otherwise the vehicle would go on turning after a tap.
     const loose = 1 - (1 - s.tail) * (1 - CALM.hold * rush(pace)) * clamp((Math.abs(this.steerAngle) / maxSteer - 0.35) / 0.5, 0, 1);
@@ -516,6 +530,7 @@ export class Vehicle {
     const slow = lame ? 0 : slowly(pace);
     const front = 0.5 + (s.pull - 0.5) * slow;
     const kicked = 1 - (1 - TIGHT.tail[this.wild]) * slow * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
+    const top = s.vmax * this.boost * (this.chains ? chainedTop(s) : 1) * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1) * (this.scorched ? SCORCHED.top : 1);
     // The weight of a bike sits above its origin. The others count from the origin, and are tuned to that.
     const heart = ride ? body.worldCom() : pos;
     const high = ride ? Math.min(0.5, RIDER.high * ride.weight) : 0;
@@ -577,7 +592,6 @@ export class Vehicle {
       let mu = s.grip * gripMul * (gone ? LAME.grip : 1);
       if (!w.front) mu *= ctl.handbrake ? s.tail * 0.65 : feel ? feel.tail : bike ? 1 - (1 - BIKE.tail) * Math.abs(ctl.steer) : loose * kicked;
       const limit = mu * Math.max(load, perWheel * 4) * dt;
-      const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1) * (this.scorched ? SCORCHED.top : 1);
       let drive = 0;
       const share = 2 * (w.front ? front : 1 - front);
       if (ctl.throttle > 0 && !gone) {
@@ -603,7 +617,6 @@ export class Vehicle {
     }
 
     if (pro) {
-      const top = s.vmax * this.boost * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1) * (this.scorched ? SCORCHED.top : 1);
       // The brake is the reverse gear, too, once the car stands.
       if (ctl.throttle > 0 || this.speed > 1) this.reverse = false;
       else if (ctl.brake > 0 && pace < 1) this.reverse = true;
@@ -732,7 +745,7 @@ export class Vehicle {
     if (!this.lit) return;
     const now = body.linvel();
     const along = dot(now, fwd);
-    const push = ROCKET.push * clamp((this.spec.vmax * this.spec.boost.top - along) / 4, 0, 1);
+    const push = ROCKET.push * clamp((this.spec.vmax * this.spec.boost.top * (this.chains ? chainedTop(this.spec) : 1) - along) / 4, 0, 1);
     const high = clamp((pos.y - this.track.heightAt(pos.x, pos.z) - ROCKET.ceiling + 10) / 10, 0, 1);
     const flat = norm(v3(fwd.x, 0, fwd.z));
     // What goes past the nose sideways turns into the way that it points, or it would fly on as before.
@@ -776,6 +789,7 @@ export class Vehicle {
   /** A short burst of speed. One from a strip that is still on is better, so it stays. */
   private burst(why: 'landing', seconds: number, top: number): void {
     this.won = why;
+    if (this.chains) top *= chainedTop(this.spec);
     if (this.nitro > 0 && this.nitroTop > top) return;
     this.nitro = Math.max(this.nitro, seconds);
     this.nitroTop = top;
