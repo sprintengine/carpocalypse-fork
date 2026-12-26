@@ -1,0 +1,483 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { buildBoosts } from './boosts';
+import { canyon } from './maps/canyon';
+import { jungle } from './maps/jungle';
+import { snowpark } from './maps/snowpark';
+import { rng } from './noise';
+import type { Race, Racer } from './race';
+import type { Route, Sample, Track } from './track';
+import { add, dot, len, mul, norm, sub, v3, type V3 } from './vec';
+import { G_WORLD } from './vehicle';
+
+/** A `charge` fills up the special move at once. A `doom` lets somebody call down a disaster on whoever leads. */
+export type Pickup = 'charge' | 'doom';
+
+/** Something that hangs over the road until somebody drives through it. */
+export interface Place { what: Pickup; route: Route; s: number; lane: number; x: number; y: number; z: number }
+
+/**
+ * How many metres of the race there are between two of them, how many seconds one is away after somebody took it, and from
+ * when on there are any. On a one-way map everybody passes only once, so there they come more often.
+ */
+export const PICKUP: Record<Pickup, { every: number; again: number; from: number }> = {
+  charge: { every: 380, again: 7, from: 0 },
+  doom: { every: 1100, again: 40, from: 20 },
+};
+/** How far from its middle somebody still gets it, besides half the width of the vehicle, and how far above or below. */
+const REACH = { wide: 1.5, high: 3.5 };
+
+/**
+ * A disaster comes down `lead` seconds after the call, just ahead of whoever it is for. They have to be `gap` metres in
+ * front of whoever calls it, so that it is over when that one gets there. Each piece falls for `falls` seconds, lies there for
+ * `lies`, and there are `rest` seconds between the end of one disaster and the next call.
+ */
+export const DOOM = { lead: 2.6, gap: 55, falls: 1.25, lies: 1, early: 0.3, after: 1.6, rest: 6, pieces: 8, apart: 7 };
+/** What is left of their speed, and how fast it throws a jeep up. */
+const HIT = { keep: 0.3, up: 4.5, side: 2.5 };
+/** For so long a page goes on asking the server for it after somebody has pressed the button, in seconds. */
+const ASKS = 1;
+/** Bots leave a leader alone who had one less than so many seconds ago. */
+const MERCY = { carnage: 50, easy: 90 };
+
+export type Theme = 'rocks' | 'logs' | 'snow' | 'lava';
+/** How big a piece is, and half of how long it is besides that. How high it comes from, and from how far beside the road. */
+const PIECE: Record<Theme, { r: number; long: number; high: number; side: number }> = {
+  rocks: { r: 1.7, long: 0, high: 30, side: 26 },
+  logs: { r: 0.8, long: 2.4, high: 26, side: 22 },
+  snow: { r: 2, long: 0, high: 24, side: 32 },
+  lava: { r: 1.5, long: 0, high: 80, side: 14 },
+};
+/** What comes down fits the map. */
+export const themeOf = (track: Track): Theme => (track.map === snowpark ? 'snow' : track.map === jungle ? 'logs' : track.map === canyon || !track.map.lava ? 'rocks' : 'lava');
+
+/** Everything that the computers have to agree on. The rest follows from it. */
+export interface Call {
+  n: number;
+  /** Who called it, and when. */
+  by: number;
+  since: number;
+  /** Where the leader was: the number of the road, and the place on the lap. */
+  route: number;
+  s: number;
+  /** How many metres further on it comes down, and how fast the leader is thought to go there. */
+  far: number;
+  pace: number;
+  /** The half of the road that stays free: 1 is the right one, and -1 the left one. It is the one where the leader is not. */
+  open: number;
+}
+export interface Piece {
+  /** Where it lands, and the way from there to where it comes from. */
+  to: V3;
+  from: V3;
+  /** The line through its middle. It is nothing for whatever is round. */
+  along: V3;
+  hit: number;
+  /** The lane that stays free beside it. */
+  free: number;
+  p: Sample;
+}
+/** What the server tells about all this. */
+export interface PickupNews { taken: { at: number | null; by: number }[]; call: Call | null }
+
+const known = new WeakMap<Track, Place[]>();
+
+/** Finds good places by itself, so that a new map needs nothing for this: straight and solid road, away from leaps, splits, strips and trees. */
+export function placesOf(track: Track): Place[] {
+  const old = known.get(track);
+  if (old) return old;
+  const boosts = buildBoosts(track);
+  const out: Place[] = [];
+  const good = (route: Route, i: number): boolean => {
+    const p = route.samples[i];
+    if (p.half < 4 || p.vmax < 18) return false;
+    const at = (metres: number): Sample | undefined => {
+      const k = i + Math.round(metres / route.step);
+      return route.samples[route.closed ? (k + route.samples.length) % route.samples.length : k];
+    };
+    for (let d = -20; d <= 30; d += 5) if (!at(d)?.solid) return false;
+    if (Math.abs(track.apart(track.startS, p.s)) < 80 || (!track.round && track.length - p.s < 80)) return false;
+    if (route.posts?.some((q) => Math.abs(track.apart(q.s, p.s)) < 30)) return false;
+    if (!track.net && track.branches.some((b) => [b.s0, b.s1].some((s) => Math.abs(track.apart(s, p.s)) < 45))) return false;
+    return [...boosts, ...out].every((b) => Math.hypot(b.x - p.x, b.z - p.z) > 35);
+  };
+  const lay = (what: Pickup, s: number, n: number): void => {
+    const on = track.net ? track.routes.filter((r) => s >= r.s0 && s <= r.s1) : [track.main];
+    // Where the road splits they lie on one of the ways, and not always on the same one.
+    for (let k = 0; k < on.length; k++) {
+      const route = on[(n + k) % on.length];
+      const mid = route.samples.reduce((a, p, i) => (Math.abs(p.s - s) < Math.abs(route.samples[a].s - s) ? i : a), 0);
+      for (let d = 0; d < 110; d += route.step) for (const way of [1, -1]) {
+        const j = mid + way * Math.round(d / route.step);
+        const i = route.closed ? (j + route.samples.length) % route.samples.length : j;
+        if (!route.samples[i] || !good(route, i)) continue;
+        const p = route.samples[i];
+        const lane = (n % 2 ? 1 : -1) * Math.min(p.half * 0.5, p.half - 2.4);
+        const [x, z] = [p.x - p.tz * lane, p.z + p.tx * lane];
+        out.push({ what, route, s: p.s, lane, x, y: track.roadY(p, x, z), z });
+        return;
+      }
+    }
+  };
+  // The rarer ones choose first.
+  for (const what of ['doom', 'charge'] as const) {
+    const n = Math.max(1, Math.round((track.length / PICKUP[what].every) * (track.round ? 1 : 1.5)));
+    for (let i = 0; i < n; i++) lay(what, ((i + 0.55) / n) * track.length, i + (what === 'doom' ? 1 : 0));
+  }
+  known.set(track, out);
+  return out;
+}
+
+/** All the roads that somebody can be on who drives on for so many metres from here. */
+function onwards(track: Track, route: Route, s: number, metres: number): Sample[] {
+  const found: Sample[] = [];
+  const put = (p: Sample): void => {
+    if (!found.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 9)) found.push(p);
+  };
+  if (track.net) {
+    const go = (r: Route, d: number, deep: number): void => {
+      const over = d - track.lengthOf(r);
+      if (over > 0 && r.next?.length && deep < 6) for (const q of r.next) go(q, over, deep + 1);
+      else put(r.samples[Math.max(0, Math.min(r.samples.length - 1, Math.round(d / r.step)))]);
+    };
+    go(route, track.ahead(route, s, 0, []).d + metres, 0);
+    return found;
+  }
+  if (route !== track.main && s + metres < route.s1) return [track.sampleAt(route, s + metres)];
+  const p = track.sampleAt(track.main, (s + metres) % track.length);
+  put(p);
+  for (const b of track.branches) if (p.s > b.s0 && p.s < b.s1 && track.apart(s, b.s0) > 0) put(track.sampleAt(b, p.s));
+  return found;
+}
+
+/** Where a piece is so many seconds after the call. */
+export function pieceAt(q: Piece, t: number): V3 | null {
+  const u = (q.hit - t) / DOOM.falls;
+  if (u > 1 || t > q.hit + DOOM.lies) return null;
+  return u <= 0 ? q.to : add(q.to, v3(q.from.x * u, q.from.y * u * (1.6 - 0.6 * u), q.from.z * u));
+}
+
+/** A disaster that is on its way. */
+export interface Strike extends Call {
+  pieces: Piece[];
+  /** Everybody whom it has hit, as far as this computer knows. Nobody is hit twice. */
+  hits: Set<number>;
+  /** The pieces that have broken on somebody. */
+  broken: Set<number>;
+  end: number;
+}
+
+/**
+ * The things that anybody can pick up in a race. Only one of them gets each. The computer that judges the race decides who that is, and
+ * when a disaster begins, and the others are told. As with everything else, each computer only pushes the vehicles that it drives.
+ */
+export class Pickups {
+  readonly places: Place[];
+  readonly theme: Theme;
+  readonly taken: { at: number | null; by: number }[];
+  strike: Strike | null = null;
+  private count = 0;
+  /** When the newest call was, so that late news of it does not begin it again. */
+  private calledAt = -Infinity;
+  /** When the last disaster was over, and when each racer last had one come down on them. */
+  private overAt = -Infinity;
+  private readonly meantAt: number[] = [];
+  private readonly gotAt: number[] = [];
+
+  private constructor(private readonly R: typeof RAPIER, private readonly race: Race) {
+    this.places = placesOf(race.track);
+    this.theme = themeOf(race.track);
+    this.taken = this.places.map(() => ({ at: null, by: -1 }));
+  }
+
+  /** There are none on an arena, where nobody leads. */
+  static of(R: typeof RAPIER, race: Race): Pickups | null {
+    return race.mode === 'race' ? new Pickups(R, race) : null;
+  }
+
+  /** Whether it is there now. */
+  up(i: number): boolean {
+    const { at } = this.taken[i];
+    const { again, from } = PICKUP[this.places[i].what];
+    return at === null ? this.race.time > from : this.race.time - at > again;
+  }
+
+  private fit(r: Racer): boolean {
+    return r.vehicle.crewed && !r.burn && !r.wait && r.finishedAt === null;
+  }
+
+  /** Whether this one could pick it up now. Nobody can take a disaster who is so close to the front that there is nobody to call it on. */
+  mayTake(r: Racer, what: Pickup): boolean {
+    if (!this.fit(r)) return false;
+    if (what === 'charge') return true;
+    const lead = this.race.standings.find((o) => o.finishedAt === null);
+    return !r.holds && !!lead && lead.progress - r.progress > DOOM.gap;
+  }
+
+  /** Whom a disaster would be for: whoever leads, or the next one when that one is down already. */
+  target(r: Racer): Racer | null {
+    const o = this.race.standings.find((q) => this.fit(q));
+    return o && o !== r && o.progress - r.progress > DOOM.gap ? o : null;
+  }
+
+  /** Whether somebody could call down a disaster now. */
+  ready(r: Racer): boolean {
+    const { race } = this;
+    const { calamity } = race;
+    if (!r.holds || r.calls || !this.fit(r) || this.strike || race.time - this.overAt < DOOM.rest) return false;
+    // The map has one of its own, and two at once would be too much.
+    if (calamity && calamity.since !== null && calamity.age < calamity.plan.end) return false;
+    const o = this.target(r);
+    // It must not come down behind the finish.
+    return !!o && race.track.distance(race.laps) - o.progress > 260;
+  }
+
+  /** Somebody asks for it. */
+  call(r: Racer): void {
+    if (this.ready(r)) r.calls = ASKS;
+  }
+
+  /** Works out where it has to come down, and begins it. */
+  private begin(r: Racer): void {
+    const { track, time, racers } = this.race;
+    r.calls = 0;
+    const o = this.target(r);
+    if (!o) return;
+    const { spec, speed, pos } = o.vehicle;
+    const here = onwards(track, o.route, o.s, 0)[0];
+    const across = (pos.z - here.z) * here.tx - (pos.x - here.x) * here.tz;
+    let [v, t, far] = [Math.max(12, speed), 0, 0];
+    while (t < DOOM.lead) {
+      const p = onwards(track, o.route, o.s, far)[0];
+      v = Math.min(Math.sqrt(v * v + 2 * 3 * 4), Math.max(v * 0.97, spec.vmax), Math.max(12, p.vmax * 1.05));
+      far += 4;
+      t += 4 / v;
+    }
+    const call: Call = { n: (this.count + 1) % 256, by: r.id, since: time, route: track.routes.indexOf(o.route), s: Math.fround(o.s), far, pace: Math.fround(far / t), open: across > 0 ? -1 : 1 };
+    // These numbers are as exact as what the others get to hear.
+    // Over a gap, or below a roof, it comes down a little later.
+    for (let more = 0; more < 100; more += 10) {
+      const tried = { ...call, far: far + more };
+      const pieces = this.plan(tried);
+      if (pieces.length < DOOM.pieces - 1) continue;
+      r.holds = false;
+      this.meantAt[o.id] = time;
+      this.start(tried, pieces);
+      this.race.events.push({ type: 'strike', id: r.id, at: racers[o.id].vehicle.pos });
+      return;
+    }
+  }
+
+  private start(call: Call, pieces = this.plan(call)): void {
+    this.count = call.n;
+    this.calledAt = call.since;
+    this.strike = { ...call, pieces, hits: new Set(), broken: new Set(), end: Math.max(DOOM.lead, ...pieces.map((q) => q.hit)) + DOOM.lies + DOOM.after };
+  }
+
+  /** Where every piece of a disaster lands, and when. It walks along the road with the leader, and leaves one side of the road free. */
+  private plan({ n, route, s, far, pace, open }: Call): Piece[] {
+    const { track } = this.race;
+    const from = track.routes[route];
+    if (!from) return [];
+    const { r, high, side: wide, long } = PIECE[this.theme];
+    const rand = rng(n * 7919 + Math.round(s));
+    const out: Piece[] = [];
+    for (let i = 0; i < DOOM.pieces; i++) {
+      const x = (i - 1) * DOOM.apart;
+      const [a, b, c, late] = [rand(), rand(), rand(), rand()];
+      for (const p of onwards(track, from, s, far + x)) {
+        if (!p.solid) continue;
+        const right = v3(-p.tz, 0, p.tx);
+        // From the middle of the road to the closed side, one after the other.
+        const lane = -open * p.half * (((i % 3) / 2) * 0.8 + (a - 0.5) * 0.15 - 0.05);
+        const to = add(v3(p.x, 0, p.z), mul(right, lane));
+        to.y = track.roadY(p, to.x, to.z) + r * 0.65;
+        if (this.covered(to)) continue;
+        // Rocks, trees and snow come down the slope beside the road.
+        const height = (d: number): number => track.heightAt(p.x + right.x * d, p.z + right.z * d);
+        const slope = this.theme === 'lava' ? open : height(28) + height(40) >= height(-28) + height(-40) ? 1 : -1;
+        const way = add(mul(right, slope * wide * (0.8 + b * 0.4)), v3(p.tx * (c - 0.3) * 14, high * (0.85 + b * 0.3), p.tz * (c - 0.3) * 14));
+        const turn = (c - 0.5) * 0.7;
+        const along = long ? mul(norm(add(right, v3(p.tx * turn, 0, p.tz * turn))), long) : v3();
+        out.push({ to, from: way, along, hit: DOOM.lead - DOOM.early + (x + far - pace * DOOM.lead) / pace + late * 0.12, free: open * p.half * 0.6, p });
+      }
+    }
+    return out;
+  }
+
+  /** Whether there is a roof or a bridge over a place. */
+  private covered(at: V3): boolean {
+    return !!this.race.world.castRay(new this.R.Ray(add(at, v3(0, 2.2, 0)), v3(0, 1, 0)), 22, true, undefined, (0x0008 << 16) | (G_WORLD >>> 16));
+  }
+
+  /** How long ago the call was. */
+  get age(): number {
+    return this.strike ? this.race.time - this.strike.since : -1;
+  }
+
+  /** Runs after every physics step, and before the special moves, because the two share a button. */
+  step(dt: number): void {
+    const { race } = this;
+    for (const r of race.racers) {
+      if (!r.holds) r.calls = 0;
+      if (r.controls.move && !r.remote && !r.bot && this.ready(r)) {
+        r.controls.move = false;
+        r.calls = ASKS;
+      }
+      if (r.calls && race.judge) {
+        r.calls = 0;
+        if (this.ready(r)) this.begin(r);
+      }
+      r.calls = Math.max(0, r.calls - dt);
+    }
+    if (race.judge) this.hand();
+    if (this.strike) this.fall(this.strike);
+  }
+
+  /** Gives everything that is there to whoever is nearest to it. */
+  private hand(): void {
+    this.places.forEach((q, i) => {
+      if (!this.up(i)) return;
+      let [who, least]: [Racer | null, number] = [null, Infinity];
+      for (const r of this.race.racers) {
+        const { pos, fwd, spec } = r.vehicle;
+        if (Math.abs(pos.x - q.x) > 6 || Math.abs(pos.z - q.z) > 6 || Math.abs(pos.y - q.y) > REACH.high) continue;
+        const [dx, dz] = [q.x - pos.x, q.z - pos.z];
+        const [along, side] = [Math.abs(dx * fwd.x + dz * fwd.z), Math.abs(dx * -fwd.z + dz * fwd.x)];
+        if (along > spec.half.z + 0.5 || side > spec.half.x + REACH.wide || !this.mayTake(r, q.what)) continue;
+        const far = Math.hypot(dx, dz);
+        if (far < least) [who, least] = [r, far];
+      }
+      if (!who) return;
+      this.taken[i] = { at: this.race.time, by: who.id };
+      this.give(who, i);
+    });
+  }
+
+  private give(r: Racer, i: number): void {
+    const { what, x, y, z } = this.places[i];
+    if (what === 'charge') r.charge = 1;
+    else {
+      r.holds = true;
+      this.gotAt[r.id] = this.race.time;
+    }
+    this.race.events.push({ type: 'pickup', id: r.id, what, at: v3(x, y + 1.3, z) });
+  }
+
+  private fall(s: Strike): void {
+    const { race } = this;
+    const t = this.age;
+    if (t > s.end) {
+      this.overAt = s.since + s.end;
+      this.strike = null;
+      return;
+    }
+    const { r: size } = PIECE[this.theme];
+    s.pieces.forEach((q, i) => {
+      const at = s.broken.has(i) ? null : pieceAt(q, t);
+      if (!at || at.y > q.to.y + 9) return;
+      for (const r of race.racers) {
+        // Whoever called it drives through what is left of it.
+        if (r.id === s.by || s.hits.has(r.id) || !this.fit(r)) continue;
+        const v = r.vehicle;
+        if (Math.abs(v.pos.x - at.x) > 9 || Math.abs(v.pos.z - at.z) > 9) continue;
+        // The blow of the landing reaches a little further than the thing itself.
+        const reach = size + v.spec.half.x + (t > q.hit && t < q.hit + 0.2 ? 0.9 : 0.1);
+        const near = [0, 1, -1].map((k) => add(v.pos, mul(v.fwd, k * (v.spec.half.z - v.spec.half.x)))).find((p) => len(sub(p, this.nearest(at, q.along, p))) < reach);
+        if (!near) continue;
+        s.hits.add(r.id);
+        s.broken.add(i);
+        this.hit(r, race.racers[s.by], at);
+        return;
+      }
+    });
+  }
+
+  private nearest(at: V3, along: V3, p: V3): V3 {
+    const l = dot(along, along);
+    return l ? add(at, mul(along, Math.max(-1, Math.min(1, dot(sub(p, at), along) / l)))) : at;
+  }
+
+  /** It takes most of their speed, and leaves the vehicle whole. Every computer sees it, and only their own one moves them. */
+  private hit(r: Racer, by: Racer, at: V3): void {
+    this.race.events.push({ type: 'crushed', id: r.id, by: by.id, at });
+    this.race.praise(by, 'strike');
+    if (r.remote) return;
+    this.race.feuds.wrong(r, by, 0.5);
+    const { body, pos, spec } = r.vehicle;
+    const light = Math.min(1.15, Math.max(0.8, (1400 / spec.mass) ** 0.3));
+    const out = norm(v3(pos.x - at.x, 0, pos.z - at.z));
+    const now = body.linvel();
+    body.setLinvel(v3(now.x * HIT.keep + out.x * HIT.side, Math.max(0, now.y) + HIT.up * light, now.z * HIT.keep + out.z * HIT.side), true);
+    body.setAngvel(add(body.angvel(), v3(0, (r.id % 2 ? 1 : -1) * 1.1, 0)), true);
+  }
+
+  /** Whether it comes down in front of somebody, so that they should be warned. */
+  threatens(r: Racer): boolean {
+    const { strike } = this;
+    if (!strike || r.id === strike.by || strike.hits.has(r.id) || !this.fit(r)) return false;
+    const { pos, fwd } = r.vehicle;
+    return strike.pieces.some((q) => {
+      if (this.age > q.hit + DOOM.lies) return false;
+      const way = sub(q.to, pos);
+      const ahead = way.x * fwd.x + way.z * fwd.z;
+      return ahead > 0 && ahead < 150 && Math.abs(way.x * -fwd.z + way.z * fwd.x) < 45 && Math.abs(way.y) < 25;
+    });
+  }
+
+  /** The lane of whatever a bot wants to pick up just ahead, or null. They do not all go for the same thing. */
+  wish(r: Racer, lap: number): number | null {
+    const { track } = this.race;
+    for (let i = 0; i < this.places.length; i++) {
+      const q = this.places[i];
+      if (q.route !== r.route || !this.up(i)) continue;
+      const far = track.apart(r.s, q.s);
+      if (far < -2 || far > 60 || !this.mayTake(r, q.what)) continue;
+      if (q.what === 'charge' ? r.charge < 0.75 && (r.id * 5 + i * 3 + lap) % 7 < 4 : (r.id * 3 + i + lap) % 5 < 3) return q.lane;
+    }
+    return null;
+  }
+
+  /** The lane that a bot takes when it sees a disaster come down ahead. Fewer than half of them see it in time. */
+  lane(r: Racer, lane: number): number {
+    const { strike } = this;
+    if (!strike || (r.id * 7 + strike.n * 3) % 10 > 3 || !this.threatens(r) || this.age < 0.7) return lane;
+    const { pos, fwd, speed } = r.vehicle;
+    const q = strike.pieces.find((e) => {
+      const way = sub(e.to, pos);
+      const ahead = way.x * fwd.x + way.z * fwd.z;
+      return ahead > -2 && ahead < 30 + speed * 1.5 && Math.abs(way.x * -fwd.z + way.z * fwd.x) < e.p.half * 2 && Math.abs(way.y) < 6;
+    });
+    return q ? q.free : lane;
+  }
+
+  /** Whether this is a good moment for a bot to call one down. */
+  wise(r: Racer): boolean {
+    if (!r.holds) return false;
+    const { time, bite, world } = this.race;
+    if ((Math.round(time / world.timestep) + r.id) % 20 || time - (this.gotAt[r.id] ?? 0) < 2 + (r.id % 5) || !this.ready(r)) return false;
+    return time - (this.meantAt[this.target(r)!.id] ?? -Infinity) > MERCY[bite];
+  }
+
+  get news(): PickupNews {
+    return { taken: this.taken, call: this.strike };
+  }
+
+  /** Takes over what the server says. With `old` nothing of it has only just happened. */
+  hear({ taken, call }: PickupNews, old: boolean): void {
+    const { time } = this.race;
+    taken.forEach((q, i) => {
+      if (!this.places[i] || q.at === this.taken[i].at) return;
+      this.taken[i] = q;
+      const r = this.race.racers[q.by];
+      if (r && q.at !== null && !old && time - q.at < 2) this.give(r, i);
+    });
+    if (!call) {
+      if (this.strike) this.overAt = time;
+      this.strike = null;
+    } else if (this.calledAt !== call.since) {
+      this.start(call);
+      const at = this.race.racers[call.by]?.vehicle.pos;
+      if (at && !old) this.race.events.push({ type: 'strike', id: call.by, at });
+    }
+  }
+}

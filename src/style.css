@@ -48,6 +48,11 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 :is(#move, .trick) path { fill: #ff9a2e; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: .4; }
 .primed :is(#move, .trick) .wait { stroke: #ffd21f; fill: rgb(150 50 5 / .8); }
 .primed :is(#move, .trick) path { opacity: 1; }
+/* Somebody has picked up a disaster. Until there is anybody to call it on, only the glow shows that. */
+.holds :is(#move, .trick) svg { filter: drop-shadow(0 0 5px #c070ff) drop-shadow(0 0 2px #c070ff); }
+.doom :is(#move, .trick) .wait { fill: rgb(80 10 140 / .85); stroke: #d08bff; }
+.doom :is(#move, .trick) path { fill: #c070ff; }
+.doom #move b { display: block; }
 #pad .trick { position: absolute; right: calc(max(14px, env(safe-area-inset-right)) + 2 * (clamp(40px, 15vh, 60px) + 14px)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + min(46vh, 190px) + 5px); width: clamp(40px, 15vh, 60px); height: clamp(40px, 15vh, 60px); padding: 0; pointer-events: auto; }
 #pad .trick svg { display: block; width: 100%; overflow: visible; }
 /* Whom a missile would go after, and a warning for whoever has one behind them. */

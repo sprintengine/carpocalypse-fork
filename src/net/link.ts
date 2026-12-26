@@ -383,8 +383,10 @@ export class Link {
     // A page that has just come, or was hidden for a while, knows nothing of what they did before.
     const fresh = this.spell === null || now - this.toldAt > PAST;
     this.toldAt = now;
+    if (n.pickups) race.pickups?.hear(n.pickups, fresh);
     n.racers.forEach((s, i) => {
       const r = race.racers[i];
+      r.holds = s.moving.holds;
       r.place = s.place;
       r.finishedAt = s.finishedAt;
       if (i !== this.you) {

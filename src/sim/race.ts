@@ -13,6 +13,7 @@ import { Feuds, type Fury } from './feuds';
 import type { Contest } from './contest';
 import { CHARGED, Moves, type Move } from './moves';
 import { Drill } from './drill';
+import { Pickups, type Pickup } from './pickups';
 import { POOL, Practice } from './practice';
 import { Ease, GLIDE, seen } from './glide';
 import { Flags, PAINT, RULES, startOf, teamOf } from './flags';
@@ -55,6 +56,11 @@ export type RaceEvent =
   | { type: 'move'; id: number; move: Move; at: V3 }
   /** The move of `by` got somebody. */
   | { type: 'struck'; id: number; by: number; move: Move; at: V3 }
+  /** Somebody has picked something up from the road. */
+  | { type: 'pickup'; id: number; what: Pickup; at: V3 }
+  /** Somebody has called down a disaster, which begins near `at`, and a piece of it has hit somebody. */
+  | { type: 'strike'; id: number; at: V3 }
+  | { type: 'crushed'; id: number; by: number; at: V3 }
   /** Somebody drove boldly, and got some boost for it. */
   | { type: 'style'; id: number; way: Way }
   /** A bot has lost its temper, and is after somebody. */
@@ -96,6 +102,9 @@ export interface Moving {
   armed: boolean;
   /** How often they have used their special move, from 0 to 15 and round again, and on whom the last time. */
   move: { uses: number; whom: number[] };
+  /** They have a disaster that they can call down, and they are asking for it now. */
+  holds: boolean;
+  calls: boolean;
 }
 
 /** What has happened in a race so far that the regular messages do not tell. Whoever comes into it later needs this. */
@@ -163,6 +172,9 @@ export interface Racer {
   whom: number[];
   /** How often they have used it, from 0 to 15 and round again. */
   uses: number;
+  /** They have picked up a disaster and not called it down yet. For so many more seconds they ask for it. */
+  holds: boolean;
+  calls: number;
 }
 
 let ready: Promise<void> | null = null;
@@ -197,6 +209,8 @@ export class Race {
   readonly moves: Moves;
   /** The one big thing that happens near the end, on a map that has one. */
   readonly calamity: Calamity | null;
+  /** What lies on the road for anybody to pick up. Only a race has it. */
+  readonly pickups: Pickups | null;
   /** How many of the racers are people. They come first, and bots fill the rest. */
   readonly people: number;
   /** People who have taken over a bot since the start. */
@@ -275,7 +289,7 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: mode === 'flags' ? PAINT[teamOf(id)] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0,
+        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, holds: false, calls: 0,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
@@ -290,6 +304,7 @@ export class Race {
     this.bombs = new Bombs(this, this.damage, this.style);
     this.moves = new Moves(RAPIER, this);
     this.calamity = Calamity.of(RAPIER, this, seed);
+    this.pickups = Pickups.of(RAPIER, this);
   }
 
   /** Puts chains on the tyres of these racers, and takes them off everybody else. */
@@ -328,9 +343,9 @@ export class Race {
     return r !== o && !this.contest?.friends(r, o);
   }
 
-  /** The special move of somebody got somebody else. */
-  praise(r: Racer): void {
-    this.style.struck(r);
+  /** The special move of somebody got somebody else, or the disaster that they called down did. */
+  praise(r: Racer, way: 'move' | 'strike' = 'move'): void {
+    this.style.struck(r, way);
   }
 
   /** How high the lava is here at this moment. Some paths are covered by it now and then. */
@@ -495,6 +510,8 @@ export class Race {
     // After a reload the page learns from the server that the bomb is gone.
     r.armed = m.armed;
     this.moves.hear(r, m.move, jump);
+    // Only whoever judges the race says who has one.
+    r.calls = m.calls ? Math.max(r.calls, DT * 2) : 0;
     Object.assign(r.controls, m.controls);
     // It has moved on since the message was sent.
     const pos = sub(add(m.pos, mul(m.vel, age)), body.translation());
@@ -729,6 +746,7 @@ export class Race {
     this.feuds.step(DT);
     this.style.step(DT);
     this.bombs.step(DT);
+    this.pickups?.step(DT);
     this.moves.step(DT);
     this.calamity?.step(DT);
     this.contest?.step(DT);
