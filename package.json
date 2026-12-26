@@ -10,7 +10,8 @@
     "host": "npm run build && node dist-server/main.js --lan",
     "yard": "vite build --mode yard --outDir dist-yard",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "balance": "node balance/run.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
