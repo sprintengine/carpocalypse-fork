@@ -57,11 +57,14 @@ describe('the test yard', () => {
       expect(race.racers[0].vehicle.pos.x).toBeLessThan(x - 40);
       let air = 0;
       run(race, 9, (r) => {
-        r.controls.throttle = r.vehicle.pos.x < x + long + 12 ? 1 : 0;
+        const over = r.vehicle.pos.x > x + long + 12;
+        Object.assign(r.controls, { throttle: over ? 0 : 1, brake: over && r.vehicle.grounded && r.vehicle.speed > 2 ? 1 : 0 });
         air = Math.max(air, r.vehicle.airTime);
       });
       expect(race.racers[0].vehicle.pos.x, `ramp ${i}`).toBeGreaterThan(x + long);
       expect(air, `ramp ${i}`).toBeGreaterThan(0.4);
+      race.practice!.upright(race.racers[0]);
+      expect(race.racers[0].vehicle.pos.x, `back from ramp ${i}`).toBeCloseTo(x - 60, 0);
     }
   });
 

@@ -31,6 +31,8 @@ export class Practice extends Contest {
   leap: Leap | null = null;
   private flight: { from: V3; top: number; seconds: number; speed: number } | null = null;
   private next = 1;
+  /** The ramp that the player drove up last. */
+  private ramp: (typeof KICKS)[number] | null = null;
 
   constructor(race: Race) {
     super(race);
@@ -77,6 +79,8 @@ export class Practice extends Contest {
       if (!r.ragdoll) this.move(r, dt);
       else if (r.ragdoll.age > wrecked(r.vehicle.kind)) this.stand(r);
     }
+    const { x, z } = me.vehicle.pos;
+    this.ramp = KICKS.find(([a, b, , long]) => Math.abs(b - z) < 9 && x > a && x < a + long) ?? this.ramp;
     this.fly(dt);
   }
 
@@ -126,7 +130,9 @@ export class Practice extends Contest {
     if (r !== this.me) return super.upright(r, to);
     const { pos } = r.vehicle;
     const jump = JUMPS.find((j) => Math.abs(j.z - pos.z) < 13);
-    const ramp = KICKS.find(([x, z]) => Math.abs(z - pos.z) < 13 && pos.x > x - 65 && pos.x < x + 53);
+    // Whoever lands from one ramp is on the run-up of the next one already, and still wants the first one again.
+    const near = (q: (typeof KICKS)[number], from: number, to: number): boolean => Math.abs(q[1] - pos.z) < 13 && pos.x > q[0] + from && pos.x < q[0] + to;
+    const ramp = this.ramp && near(this.ramp, 0, 118) ? this.ramp : KICKS.find((q) => near(q, -65, 53));
     if (jump) this.place(r, runUp(jump), jump.z, Math.PI / 2);
     else if (ramp) this.place(r, ramp[0] - 60, ramp[1], Math.PI / 2);
     else this.stand(r);
