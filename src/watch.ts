@@ -5,6 +5,12 @@ import { PACE } from './sim/vehicle';
 /** Somebody else has to lead for so many seconds of the race before the camera goes over to them. */
 const LEADS = 2 * PACE;
 
+/** Whether the race is over for somebody, so that they see the results. Whoever is out waits for the others, unless no room runs the race any more. */
+export const through = (race: Race, id: number, following: boolean): boolean => {
+  const { finishedAt, outAt } = race.racers[id];
+  return finishedAt !== null || (outAt !== null && (race.settled || !following));
+};
+
 /** Whom somebody watches who is out themselves: whoever leads, until they pick another one. */
 export class Watch {
   /** The racer in the picture, or null as long as there is nobody to see. */

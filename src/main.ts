@@ -17,6 +17,7 @@ import { Minimap } from './minimap';
 import { RACES } from './music';
 import { Link } from './net/link';
 import { BUILD, isKind } from './net/wire';
+import { BUTTON } from './pad';
 import { PadMenu } from './padmenu';
 import { Actors } from './render/actors';
 import { CalamityModel } from './render/calamity';
@@ -39,7 +40,7 @@ import { Podium } from './podium';
 import { Rate } from './rate';
 import { Nameplate } from './nameplate';
 import { Settings } from './settings';
-import { Watch } from './watch';
+import { through, Watch } from './watch';
 import { characterOf, isBite, type Bite } from './sim/cast';
 import { moveOf } from './sim/moves';
 import { CHAINED, gearOf, type Gear, type Outfit } from './sim/gear';
@@ -282,7 +283,7 @@ let board: ArenaHud | null = null;
 let watch: Watch | null = null;
 /** When they began to watch. Whoever still drives in their mind presses all kinds of things in that moment. */
 let watchedAt = 0;
-const settledIn = (): boolean => performance.now() - watchedAt > 700;
+const settledIn = (): boolean => performance.now() - watchedAt > 1000;
 let resultsAt = 0;
 /** The map of the latest race, and what people played there. */
 let raced = { map: stage.id, mode: playing };
@@ -778,13 +779,17 @@ function onPress(q: string, run: () => void): void {
     run();
   });
 }
+/** Says that this player wants the next race. */
+function readyUp(to: Link): void {
+  // The room counts down already, unless nobody has touched anything for a long time.
+  if (!menu.lobby?.racing && menu.lobby?.left == null) to.go();
+  to.ready();
+}
 onPress('#again', () => {
   sound.start();
   moveOn(() => {
     if (!link) return startRace(menu.kind);
-    // The room counts down already, unless nobody has touched anything for a long time.
-    if (!menu.lobby?.racing && menu.lobby?.left == null) link.go();
-    link.ready();
+    readyUp(link);
   });
 });
 onPress('#other', () => {
@@ -901,22 +906,30 @@ function look(): void {
     cut(watch.tick(race!));
   }
   // With friends in the room, the next race starts when they are done.
-  $('#rerun').hidden = !on || (!!link && (menu.lobby?.kinds.length ?? 1) > 1);
+  $('#rerun').hidden = !on || (!!link?.following && (menu.lobby?.kinds.length ?? 1) > 1);
 }
-/** Goes on to the next racer, unless the press was meant for something else. */
+/** Whether a press is for whoever watches. They may have meant something else, or still have wanted to drive. */
+const watching = (e?: Event): boolean =>
+  !!watch && settledIn() && current === 'race' && !settings?.open && !plate.open && !(e?.target instanceof Element && e.target.closest('button, input, section:not(#hud, #pad)'));
+/** Goes on to the next racer. */
 function another(e?: Event): void {
-  if (!watch || !settledIn() || current !== 'race' || settings?.open || plate.open || (e?.target instanceof Element && e.target.closest('button, input, section:not(#hud, #pad)'))) return;
-  cut(watch.next(race!));
+  if (watching(e)) cut(watch!.next(race!));
+}
+/** Presses the button to race again, for a key or a gamepad. */
+function rerun(e?: Event): void {
+  if (watching(e)) $('#rerun').click();
 }
 addEventListener('pointerdown', another);
 addEventListener('keydown', (e) => {
-  if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.code !== 'Escape') another(e);
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.code === 'Escape') return;
+  if (e.code === 'Enter' && !$('#rerun').hidden) rerun(e);
+  else another(e);
 });
 $('#rerun').addEventListener('click', () => {
   if (current !== 'race' || !race || !settledIn()) return;
   sound.start();
   // The room ends the race when everybody in it is ready, and starts the next one.
-  if (link) return link.ready();
+  if (link) return readyUp(link);
   pay();
   startRace(menu.kind);
 });
@@ -1042,7 +1055,8 @@ function frame(now: number): void {
   // Chrome lets a gamepad start the sound. Other browsers wait for a tap or a key.
   if (input.pad.hits.size) sound.start();
   // The two buttons that open something do so here as well.
-  if ([...input.pad.hits].some(isButton)) another();
+  if (input.pad.hits.has(BUTTON.A) && !$('#rerun').hidden) rerun();
+  else if ([...input.pad.hits].some(isButton)) another();
   padMenu.tick(current, now);
   keepAwake((input.pad.on || (phone && !!link)) && !document.hidden);
   sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id], link && raceSeed);
@@ -1119,12 +1133,12 @@ function frame(now: number): void {
       sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);
     sound.lava(current === 'race' && !upright && !waits ? effects.lavaNear(dt, stage.track) : 0);
-    // Whoever is out watches until the match is over, and alone it is over at once.
-    if (me.finishedAt !== null || (me.outAt !== null && (race.settled || !link))) {
+    // Whoever is out watches until the match is over. Without a room that runs it, it is over at once.
+    if (through(race, mine, !!link?.following)) {
       finishAt ||= race.time;
       if (race.closed || race.time - finishAt > 4 * PACE) {
         // No person is in it any more, so nobody waits for the bots.
-        if (me.outAt !== null && !link) race.close();
+        if (me.outAt !== null && !link?.following) race.close();
         if (current === 'race') {
           pay();
           mode('results');

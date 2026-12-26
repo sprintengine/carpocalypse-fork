@@ -64,9 +64,12 @@ export abstract class Rules {
     return false;
   }
 
-  /** People can still take over a bot. The room also looks how far the leader is, where there is a finish. */
+  /**
+   * People can still take over a bot. Once somebody is out nobody can, or whoever is out would quit and come back as somebody new.
+   * The room also looks how far the leader is, where there is a finish.
+   */
   get open(): boolean {
-    return true;
+    return !this.race.racers.some((r) => r.outAt !== null);
   }
 
   /** The order of two who are out: it is negative when `a` comes before `b`. Whoever lasted longer does. */

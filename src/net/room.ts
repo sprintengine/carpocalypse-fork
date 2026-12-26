@@ -85,8 +85,6 @@ export class Room {
   private last = 0;
   private steps = 0;
   private overAt = Infinity;
-  /** Everybody who was put out of this race. They do not get into it again by taking over a bot. */
-  private readonly spent = new Set<string>();
   /** The end of a race in which nobody has finished. */
   private latest = Infinity;
   /** When the next race starts: a while after somebody has pressed Start, or after the end of the last race. */
@@ -175,7 +173,7 @@ export class Room {
     const { left, racing } = this;
     const match = this.open ? this.code : null;
     const late = (this.toldLate = this.joinable);
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && !this.spent.has(p.token), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, left, map: this.map, mode: this.mode, bots: this.bots, build: BUILD }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late, busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, left, map: this.map, mode: this.mode, bots: this.bots, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
@@ -260,7 +258,7 @@ export class Room {
 
   /** Puts somebody into the race that is on, in the vehicle of a bot near the other people. */
   private jump(p: Player): void {
-    if (p.id >= 0 || !this.joinable || this.spent.has(p.token)) return this.tellRoom();
+    if (p.id >= 0 || !this.joinable) return this.tellRoom();
     const race = this.race!;
     const people = this.players.filter((q) => q.id >= 0).map((q) => race.racers[q.id]).filter((r) => r.outAt === null);
     const on = (r: Racer): number => people.filter((q) => teamOf(q.id) === teamOf(r.id)).length;
@@ -377,7 +375,6 @@ export class Room {
     this.faces = grid.map((p) => p.face);
     this.gears = grid.map((p) => p.gear);
     this.late = [];
-    this.spent.clear();
     this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode);
     this.race.chain(grid.flatMap((p, id) => (p.gear.tyres ? [id] : [])));
     this.last = this.now();
@@ -500,11 +497,7 @@ export class Room {
       this.acc -= DT;
       race.step();
       // On an arena the server decides when somebody is out and where they start again, and it puts everybody somewhere else for each round of infected, so it takes the wheel for that moment.
-      for (const e of race.events) if (e.type === 'broke' || e.type === 'back') for (const p of this.players) if (p.id === e.id) this.takeWheel(p);
-      for (const e of race.events) if (e.type === 'out') for (const p of this.players) if (p.id === e.id) {
-        this.takeWheel(p);
-        this.spent.add(p.token);
-      }
+      for (const e of race.events) if (e.type === 'broke' || e.type === 'back' || e.type === 'out') for (const p of this.players) if (p.id === e.id) this.takeWheel(p);
       for (const e of race.events) if (e.type === 'rage') for (const p of this.players) if (p.id >= 0) this.tell(p, { t: 'rage', id: e.id, at: e.at });
       race.events = [];
       if (++this.steps % NEWS_EVERY === 0) this.news();

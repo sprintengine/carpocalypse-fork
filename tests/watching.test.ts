@@ -4,6 +4,7 @@ import type { Tell } from '../src/net/wire';
 import { LIES } from '../src/sim/out';
 import { initPhysics, type Race } from '../src/sim/race';
 import { gap, HOME, place, racing, WIFI, Friend, type Network } from './network';
+import { through } from '../src/watch';
 import { doom, rulesOf, trial, TRIAL } from './trial';
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -123,29 +124,92 @@ test('somebody can go out while their connection is gone', () => {
   expect(b.race!.racers[1].gone).toBe(true);
 });
 
-test('whoever comes late takes over a bot that is still in it, and whoever is out cannot do the same', () => {
+/** Somebody new, or somebody who has left the room and opens it again by its code. */
+const visit = (net: Network, code: string, f = new Friend(net, HOME, 'jeep')): Friend => {
+  f.link.open(code);
+  net.run(1);
+  return f;
+};
+const jumps = (net: Network, f: Friend): boolean => {
+  const { starts } = f;
+  f.link.jump();
+  net.run(1);
+  return f.starts > starts;
+};
+
+test('people can take over a bot until the first one is out, and then nobody can any more', () => {
+  const { net, friends: [a] } = start();
+  net.run(4);
+  const server = serverOf(net);
+  const { code } = a.link.lobby!;
+  const c = visit(net, code);
+  expect(c.link.lobby).toMatchObject({ racing: true, late: true });
+  expect(jumps(net, c)).toBe(true);
+  expect(server.racers[c.you]).toMatchObject({ remote: true, outAt: null });
+  const d = visit(net, code);
+  expect(d.link.lobby).toMatchObject({ racing: true, late: true });
+  doom(server, server.racers.findIndex((r) => !r.remote));
+  net.run(1);
+  // The room says so by itself.
+  expect(d.link.lobby).toMatchObject({ racing: true, late: false });
+  expect(jumps(net, d)).toBe(false);
+  const e = visit(net, code);
+  expect(e.link.lobby).toMatchObject({ racing: true, late: false });
+  expect(jumps(net, e)).toBe(false);
+});
+
+test('whoever is out does not get in again, not even as somebody new', () => {
   const { net, friends: [a, b] } = start();
   net.run(4);
   const server = serverOf(net);
-  doom(server, 1, 2, 3, 4);
-  net.run(LIES + 1);
-  const c = new Friend(net, HOME, 'jeep');
-  c.link.open(a.link.lobby!.code);
+  const { code } = a.link.lobby!;
+  const token = roomOf(net)['players'][1].token;
+  doom(server, 1);
   net.run(1);
-  expect(c.link.lobby).toMatchObject({ racing: true, late: true });
-  c.link.jump();
-  net.run(2);
-  expect(server.racers[c.you].outAt).toBeNull();
-  expect(server.racers[c.you].remote).toBe(true);
-  expect([1, 2, 3, 4].map((id) => c.race!.racers[id].gone)).toEqual([true, true, true, true]);
   b.link.back();
   net.run(0.5);
   expect(b.link.lobby).toMatchObject({ racing: true, late: false });
-  expect(a.link.lobby).toMatchObject({ late: true });
-  b.link.jump();
+  expect(jumps(net, b)).toBe(false);
+  b.link.leave();
   net.run(1);
-  expect(b.starts).toBe(1);
+  visit(net, code, b);
+  expect(roomOf(net)['players'][1].token).not.toBe(token);
+  expect(b.link.lobby).toMatchObject({ code, racing: true, late: false });
+  expect(jumps(net, b)).toBe(false);
   expect(roomOf(net)['players'][1].id).toBe(-1);
+});
+
+test('whoever quits just before they go out does not get in again either', () => {
+  const { net, friends: [a, b] } = start();
+  net.run(4);
+  const server = serverOf(net);
+  const { code } = a.link.lobby!;
+  b.link.leave();
+  net.run(0.5);
+  doom(server, 1);
+  net.run(0.5);
+  visit(net, code, b);
+  expect(b.link.lobby).toMatchObject({ code, racing: true, late: false });
+  expect(jumps(net, b)).toBe(false);
+});
+
+test('whoever goes out while they drive on alone after the end gets their results', () => {
+  const { net, friends: [a] } = start();
+  net.run(4);
+  roomOf(net)['overAt'] = 0;
+  net.run(0.5);
+  expect(roomOf(net).racing).toBe(false);
+  // The connection is still there, but no room runs this race any more.
+  expect(a.link.lobby).toMatchObject({ racing: false });
+  expect(a.link.following).toBe(false);
+  expect(through(a.race!, 0, a.link.following)).toBe(false);
+  doom(a.race!, 0);
+  net.run(0.5);
+  expect(a.race!.racers[0].outAt).not.toBeNull();
+  expect(a.race!.settled).toBe(false);
+  expect(through(a.race!, 0, a.link.following)).toBe(true);
+  // In a race that a room runs they wait for the others.
+  expect(through(a.race!, 0, true)).toBe(false);
 });
 
 test('somebody who quits leaves a bot behind that can go out, and the last one to quit ends the match', () => {
