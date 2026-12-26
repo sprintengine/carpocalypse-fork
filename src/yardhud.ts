@@ -17,14 +17,19 @@ import { KINDS, PACE, type VehicleKind } from './sim/vehicle';
 
 const VEHICLES: Record<VehicleKind, string> = { jeep: 'Jeep', bike: 'Bike', buggy: 'Buggy', truck: 'Truck' };
 const FOES: Record<Mood, string> = { attacks: 'Attacker', chases: 'Chaser', flees: 'Runner', parked: 'Parked car' };
-const STEERING: Record<'now' | 'pro' | FeelName, string> = { now: 'Before', drift: 'Drift', rally: 'Rally', look: 'Look', pro: 'Rally Pro' };
-const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN'];
+const STEERING: Record<'now' | 'pro' | FeelName, string> = { now: 'Before', drift: 'Drift', rally: 'Rally', look: 'Look', carve: 'Carve', scramble: 'Scramble', pro: 'Rally Pro' };
+type Steering = keyof typeof STEERING;
+/** Tyres that decide everything know nothing about a rider who leans, so a bike has ways of its own. */
+const WAYS: Record<'car' | 'bike', Steering[]> = { car: ['now', 'drift', 'rally', 'look', 'pro'], bike: ['now', 'drift', 'rally', 'look', 'carve', 'scramble'] };
+const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN', 'KeyG'];
 const WEIGHTS: Record<Part, string> = { fall: 'Fall', springs: 'Springs', turning: 'Turning', tyres: 'Tyres', pulling: 'Pulling' };
 const HEAVIER = ['KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP'];
 /** What makes the car heavier. It outlasts a change of vehicle, too. */
 const heavy = new Set<Part>();
 /** How it steers. Like the lines, it outlasts a change of vehicle. */
-let steering: keyof typeof STEERING = 'pro';
+const steering: Record<'car' | 'bike', Steering> = { car: 'pro', bike: 'carve' };
+/** Whether the boost flies. It outlasts a change of vehicle. */
+let rocket = true;
 /** It is there while looking steers. It stays for the next vehicle, so that the mouse does too. */
 let aim: Aim | null = null;
 /** How far ahead the lines reach, in seconds. */
@@ -56,6 +61,12 @@ export class YardHud extends ArenaHud {
       ['Clear', () => this.game.clear()],
       ['Lines', (b) => b.setAttribute('aria-pressed', String((lines = !lines))), lines],
     ]);
+    const fly = this.button('H', 'KeyH', 'Rocket', (b) => {
+      this.game.me.vehicle.rocket = rocket = !rocket;
+      b.ariaPressed = String(rocket);
+    });
+    fly.ariaPressed = String((this.game.me.vehicle.rocket = rocket));
+    this.bar.lastElementChild!.append(fly);
     this.bar.append(this.says, this.flew);
     document.body.append(this.bar);
     addEventListener('keydown', this.press);
@@ -87,10 +98,12 @@ export class YardHud extends ArenaHud {
 
   /** The ways to steer stand beside the vehicles, because both change how it drives. */
   private wheels(): void {
-    const names = Object.keys(STEERING) as (keyof typeof STEERING)[];
+    const { vehicle } = this.game.me;
+    const mine = vehicle.kind === 'bike' ? 'bike' : 'car';
+    const names = WAYS[mine];
     const buttons = names.map((name, i) => {
       const b = this.button(LETTERS[i].slice(3), LETTERS[i], STEERING[name], () => {
-        steering = name;
+        steering[mine] = name;
         choose();
       });
       this.bar.lastElementChild!.append(b);
@@ -98,13 +111,12 @@ export class YardHud extends ArenaHud {
     });
     buttons[0].classList.add('apart');
     const choose = (): void => {
-      buttons.forEach((b, i) => (b.ariaPressed = String(names[i] === steering)));
-      const { vehicle } = this.game.me;
-      // A bike stays up because its rider leans, which these tyres know nothing about, so it gets the other rally steering.
-      vehicle.pro = steering === 'pro' && vehicle.kind !== 'bike';
-      vehicle.feel = steering === 'now' || vehicle.pro ? null : FEELS[steering === 'pro' ? 'rally' : steering];
+      buttons.forEach((b, i) => (b.ariaPressed = String(names[i] === steering[mine])));
+      const way = steering[mine];
+      vehicle.pro = way === 'pro';
+      vehicle.feel = way === 'now' || way === 'pro' ? null : FEELS[way];
       this.weighed();
-      if (steering === 'look') aim ??= new Aim(this.chase);
+      if (way === 'look') aim ??= new Aim(this.chase);
       else {
         aim?.dispose();
         aim = null;

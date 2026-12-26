@@ -30,6 +30,7 @@ interface Actor {
   /** What casts a shadow: the body first, then the wheels. */
   casters: { body: THREE.Object3D[]; wheels: THREE.Object3D[] };
   thrown: boolean;
+  blinks: boolean;
   /** They have caught it, and the flash has not been at its brightest yet. */
   flash: boolean;
   /** The wheels that were off in the last picture, with one bit for each. */
@@ -83,7 +84,7 @@ export class Actors {
       };
       if (few) find(model.root, false);
       const a: Actor = {
-        casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false, flash: true, lost: 0,
+        casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false, blinks: false, flash: true, lost: 0,
         p0: new THREE.Vector3(), p1: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(),
       };
       this.read(r, a);
@@ -149,6 +150,9 @@ export class Actors {
       const a = this.list[i];
       const v = r.vehicle;
       const s = SPECS[v.kind];
+      // Whoever others can go through blinks.
+      if (v.ghost || a.blinks) a.model.root.visible = !v.ghost || (this.race.time * 2.5) % 1 < 0.7;
+      a.blinks = v.ghost;
       a.model.root.position.lerpVectors(a.p0, a.p1, t);
       a.model.root.quaternion.slerpQuaternions(a.q0, a.q1, t);
       const bike = v.kind === 'bike';
@@ -216,7 +220,7 @@ export class Actors {
     let want = 0;
     if (v.crewed) {
       // The lean comes from how hard it really turns, and not from the key that is down.
-      const bend = v.grounded ? LEAN.most * Math.tanh((v.body.angvel().y * v.speed) / LEAN.force) : 0;
+      const bend = v.grounded ? (v.feel?.lean ?? LEAN.most) * Math.tanh((v.body.angvel().y * v.speed) / LEAN.force) : 0;
       // On a slope that falls away to the side, the rider stays nearly upright.
       side.set(1, 0, 0).applyQuaternion(a.q1);
       want = -bend - THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(side.y, -1, 1)), -0.5, 0.5) * LEAN.level;

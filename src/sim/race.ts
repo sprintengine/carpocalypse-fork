@@ -69,6 +69,12 @@ export type RaceEvent =
   | { type: 'round'; what: 'begins' | 'ends'; id: number; at: V3 }
   | { type: 'fence'; prop: number; vel: V3 };
 
+/**
+ * Whoever has been put back on the road stands there or is still slow, and nobody should crash into them for that. Others go
+ * through them until they go `pace` m/s or `most` seconds are over after their wait, and there are `room` metres around them.
+ */
+const GHOST = { pace: 14, most: 4, room: 1 };
+
 /** Where a vehicle is and what its driver is doing. This is what travels between computers. */
 export interface Moving {
   pos: V3;
@@ -82,6 +88,8 @@ export interface Moving {
   lost: number;
   /** They have only just dropped a bomb. */
   bomb: boolean;
+  /** They have just been put back on the road, and others go through them. */
+  ghost: boolean;
   /** How often they have used their special move, from 0 to 15 and round again, and on whom the last time. */
   move: { uses: number; whom: number[] };
 }
@@ -122,6 +130,10 @@ export interface Racer {
   trouble: number;
   /** How long they still have to stand on the road after a reset. */
   wait: number;
+  /** For how long they have been able to drive again since a reset, while others still go through them. */
+  back: number;
+  /** They still have the one bomb that everybody gets for the round. */
+  armed: boolean;
   /** Who drives while no person does. Whoever stands in for a person is nobody in particular. */
   mind: Character | null;
   /** Whom a bot is after, whatever it costs. */
@@ -259,7 +271,7 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: mode === 'flags' ? PAINT[teamOf(id)] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0,
+        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
@@ -378,11 +390,28 @@ export class Race {
     this.style.moved(r);
     r.vehicle.place(at, Math.atan2(p.tx, p.tz), 0);
     r.ease = null;
+    this.haunt(r);
     r.trouble = 0;
     r.burn = 0;
     r.offTrack = 0;
     r.far = -Infinity;
     this.events.push({ type: 'reset', id: r.id });
+  }
+
+  /** Lets everybody go through somebody who has just been put back. */
+  haunt(r: Racer): void {
+    r.vehicle.ghost = true;
+    r.back = 0;
+  }
+
+  /** Makes them solid again once they are up to speed, and not while somebody is inside them, or the two would be thrown apart. */
+  private wake(r: Racer): void {
+    const v = r.vehicle;
+    if (!v.ghost || r.remote || r.wait) return;
+    r.back += DT;
+    if (r.back < GHOST.most && len(v.body.linvel()) < GHOST.pace) return;
+    const size = ({ vehicle: { spec } }: Racer): number => Math.hypot(spec.half.x, spec.half.z);
+    if (this.racers.every((o) => o === r || len(sub(o.vehicle.pos, v.pos)) > size(o) + size(r) + GHOST.room)) v.ghost = false;
   }
 
   /** The place on the road where somebody goes on after a reset, and the road that it is on. */
@@ -446,6 +475,7 @@ export class Race {
       r.vehicle.crewed = true;
     }
     r.vehicle.lost = m.lost;
+    r.vehicle.ghost = m.ghost;
     if (m.bomb && r.dropped > TOLD * 2) this.bombs.drop(r);
     this.moves.hear(r, m.move, jump);
     Object.assign(r.controls, m.controls);
@@ -496,7 +526,7 @@ export class Race {
     if (r.remote) v.lit = !!r.controls.boost;
     else {
       v.lit = !!r.controls.boost && r.fuel > (was ? 0 : BURST.least) && v.crewed && !v.scorched && !r.burn && r.finishedAt === null && this.time >= 0 && !this.contest?.laden(r)
-        && v.airTime < 0.2 && v.speed > 0;
+        && (v.airTime < 0.2 || v.rocket) && v.speed > 0;
       if (v.lit) r.fuel = Math.max(0, r.fuel - DT / v.spec.boost.seconds);
     }
     if (!v.lit) return;
@@ -667,6 +697,7 @@ export class Race {
       r.best = Math.max(r.best * 0.96, len(r.vehicle.body.linvel()));
       this.soak(r, pos);
       this.speedUp(r, pos);
+      this.wake(r);
       if (!this.contest) this.follows(r, go);
       this.smash(r, pos);
     }
