@@ -174,17 +174,17 @@ it back, and Copy gives you the numbers as text, to send to whoever works on the
 
 | | Keyboard | Gamepad | Phone |
 | --- | --- | --- | --- |
-| Go and brake | Up and Down, or W and S | Triggers | The gas is always down. The brake is on the right |
+| Go and brake | Up and Down, or W and S | Triggers | The gas is always down. The brake is on the left |
 | Steer | Left and Right, or A and D | Left stick or D-pad | Press anywhere without a button and swipe left or right |
-| Handbrake | Space | A | The red lever beside the brake |
-| Your own boost, while held | Shift | RB | The blue pedal on the left |
+| Handbrake | Space | A | The red lever above the brake |
+| Your own boost, while held | Shift | RB | The blue pedal on the right |
 | Drop a bomb | E | LB | The bomb beside the boost |
-| Special move | Q | X | The ring with a picture, above the bomb |
-| Look behind, while held | C | B | The round button above the brake |
+| Special move | Q | X | The ring with a picture, above the boost |
+| Look behind, while held | C | B | Only without the automatic gas |
 | Back to the road | R | Y | ↺ |
 | Settings | Escape | Menu, or Y outside a race | The button beside ♪ |
 
-On a phone, steer with the right thumb while the left one boosts or attacks, and with the left thumb while the right one brakes. Automatic gas in the settings can be turned off. Then there is a pedal for
+On a phone, steer with the right thumb while the left one brakes, and with the left thumb while the right one boosts or attacks. Automatic gas in the settings can be turned off. Then there is a pedal for
 the gas, all the pedals are on the left, and a wheel is on the right.
 
 The settings hold your name, the volume of the music and of everything else, the graphics, and the keys and buttons for
