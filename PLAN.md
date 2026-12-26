@@ -3,6 +3,10 @@
 This file is the brief for whoever builds it. This branch, `agent/new-modes`, is the feature branch for all of the work.
 Delete this file in the last commit before the branch goes into `main`.
 
+**Two agents share this work.** You build the modes, which are stages 1 to 5. Somebody else designs and builds the new maps
+together with the owner, and brings them into this branch as pull requests. So do not make any map, and leave the map files in
+`src/sim/maps` and the looks in `src/render/looks` alone, apart from the small changes to `map.ts` and `index.ts` that a mode needs.
+
 ## What the owner asked for
 
 - **Hardcore**: a race in which whoever dies is out.
@@ -25,9 +29,8 @@ disagree, the code is right.
 | 2 | Last One Rolling and Hardcore | Both are "a race where people drop out", on maps that exist |
 | 3 | King of the Hill | It runs on the arenas that exist |
 | 4 | Convoy | It needs teams on a road |
-| 5 | Tanker Heist with Scrapyard City | The most new parts, and the first new map |
-| 6 | Storm Coast, then Night Carnival | Race maps |
-| 7 | Runaway Train | Last, and it may be dropped. The owner prefers the heist to the train |
+| 5 | Tanker Heist, first on the road of Red Canyon | The most new parts. Its own map follows |
+| Maps | Scrapyard City, Storm Coast, Night Carnival, and maybe Runaway Train | Not yours. They are made beside the stages |
 
 Each stage is worth releasing without the ones after it.
 
@@ -182,7 +185,15 @@ With one life, 7 of 20 are out within 30 seconds, and in 3 of the 32 races nobod
 - Check: the tanker arrives in 40% to 55% of the rounds, the median round takes 80 to 150 seconds, and when it does not arrive,
   it is beyond the halfway point at least half of the time. Tune the health first and nothing else.
 
-### Its map: Scrapyard City
+### The road for it
+
+- Build it on the main road of Red Canyon first, and do not wait for Scrapyard City.
+- The map says where the tanker starts, where the evacuation zone is, and which checkpoints lie between them. The tanker has to
+  pass all of them in their order, or the zone stays shut. Otherwise its driver would take the shortcuts of the attackers.
+- Run the balance with roads of 1.8, 2.4 and 3 km and with different amounts of health, and write the results into the pull
+  request. The length of Scrapyard City depends on them, so do this early in the stage.
+
+### Its map: Scrapyard City (not yours)
 
 - A desert city built out of scrap, in late golden sun. Palette: rust orange, sand, faded yellow and teal paint on the
   containers, black shadows, and one green that only the evacuation zone has.
@@ -196,7 +207,7 @@ With one life, 7 of 20 are out within 30 seconds, and in 3 of the 32 races nobod
 - Shapes: stacks of flat cars, containers, cranes, tyres and a water tower. Each is one or two simple pieces, repeated.
 - It is for the heist only at first.
 
-## Stages 6 and 7: race maps
+## The race maps (not yours)
 
 `src/sim/maps/README.md` says how to make a map, and `mistakes` in `tests/maps/check.ts` finds broken roads. Every map is
 drawn by code, without files for models or textures. Each of these has 2 or 3 `skulls`.
@@ -221,7 +232,7 @@ to 249, The Cauldron 241 to 296, Drowned Jungle 197 to 246.
 ## How to work
 
 - Every stage is a branch from `agent/new-modes` and a pull request back into it, never into `main`. A stage may be two pull
-  requests when it has a mode and a map. Commit in pieces that make sense by themselves, and merge with a merge commit.
+  requests when it is large. Commit in pieces that make sense by themselves, and merge with a merge commit.
 - There is no CI. Before each merge run `npx tsc --noEmit`, `npm test` and `npm run build`, and say in the pull request
   what you ran.
 - One fresh Claude Opus agent that did not write the code reviews each pull request. It reports only what a player will really
@@ -232,7 +243,7 @@ to 249, The Cauldron 241 to 296, Drowned Jungle 197 to 246.
 - Bring the branch up to date with `main` before every stage.
 - The repository is public. Never write personal details, machine names, addresses or home folders into code, commits or pull
   requests, and do not name other games. Do not commit screenshots, mock-ups or concept art. The owner gives you the concept
-  pictures in the chat. Use them for mood and shapes, and use the words above for the layout.
+  pictures in the chat. They show mood and shapes only. Their roads are far too short, so never take a size from them.
 - Keep the screen simple: no small labels and no text that explains what the picture already shows. Everything has to work with
   thumbs on a phone. You cannot test on a phone, so list what the owner should try on theirs.
 - Keep to the style of the code: small files, and comments in plain, complete sentences that say why.
