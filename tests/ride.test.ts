@@ -150,6 +150,19 @@ describe('riding a bike', () => {
     }
   });
 
+  it('slows down as quickly from full boost, whether or not the boost is still held', () => {
+    for (const held of [false, true]) {
+      const { v, go } = field(30, { ride: RIDES.sharp });
+      for (let i = 0; i < 80; i++) {
+        v.lit = true;
+        go(0.1, GAS);
+      }
+      expect(v.speed).toBeGreaterThan(48);
+      v.lit = held;
+      expect(go(2.5, { brake: 1 }).speed, `held: ${held}`).toBeLessThan(20);
+    }
+  });
+
   it('the handbrake throws the back out, and gas holds that only when it goes fast', () => {
     const slide = (fast: number): Seen[] => {
       const { go } = field(fast);
