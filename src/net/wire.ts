@@ -7,6 +7,7 @@ import type { Outbreak, Patient } from '../sim/infected';
 import type { MapId, Mode } from '../sim/maps';
 import type { PickupNews } from '../sim/pickups';
 import type { Award } from '../sim/style';
+import type { Ballot } from './ballot';
 import type { Face } from './faces';
 import { KINDS, type VehicleKind } from '../sim/vehicle';
 
@@ -37,17 +38,19 @@ export type Ask =
   | { t: 'name'; name: string }
   | { t: 'gear'; gear: Gear }
   | { t: 'face'; face: Face }
-  /** Without a mode, the room keeps the one that it has if people can play it on this map. */
+  /** Without a mode, the room keeps the one that it has if people can play it on this map. In an open match only the vote decides. */
   | { t: 'map'; map: MapId; mode?: Mode }
   /** How hard the bots play. */
   | { t: 'bots'; bots: Bite }
+  /** Votes for one of the choices of the ballot. Until the vote is over, people can change their mind. */
+  | { t: 'vote'; n: number }
   /** Starts the countdown, in which everybody picks a vehicle. */
   | { t: 'go' }
   | { t: 'ready' }
   /** Back from the race with this seed to the room. */
   | { t: 'back'; seed?: number }
-  /** Takes the whole party to an open match, or opens one for others to find. */
-  | { t: 'find' }
+  /** Takes the whole party to an open match of the game that their room is set to, or opens one for others to find. With `any`, every game will do. */
+  | { t: 'find'; any?: boolean }
   /** Takes the whole party to this open match. */
   | { t: 'enter'; match: string }
   /** Takes the whole party out of an open match, back to a room of its own. */
@@ -57,7 +60,7 @@ export type Ask =
   | { t: 'leave' };
 
 /** An open match, as people see it who could join it. */
-export interface Open { match: string; map: MapId; mode: Mode; people: number; /** The names of a few of them. */ names: string[]; racing: boolean; /** People can still jump into the race. */ late: boolean; left: number | null }
+export interface Open { match: string; map: MapId; mode: Mode; people: number; /** The names of a few of them. */ names: string[]; racing: boolean; /** People can still jump into the race. */ late: boolean; /** The people there still vote for the next game, so nobody knows what it is. */ voting: boolean; left: number | null }
 
 declare const __BUILD__: string;
 /** Names this version of the game. The build fills it in. */
@@ -66,7 +69,7 @@ export const BUILD = __BUILD__;
 /** What the server says. A name is empty for people who have not given one. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
 export type Tell =
   /** `code` is the one of your own party. `match` is set in an open match, where `mates` says who belongs to your party. `late` says whether you can still jump into the race, and `busy` that the server has too many races on to start this one. */
-  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; mode: Mode; bots: Bite; /** The version of the game that the server runs. */ build: string }
+  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; mode: Mode; bots: Bite; /** What people can vote for next. It is null in a room without a race yet. */ ballot: Ballot | null; /** The version of the game that the server runs. */ build: string }
   /** The people are the first on the grid. `late` are the others who have taken over a bot since then. */
   | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; you: number; map: MapId; mode: Mode; bots: Bite; late: number[]; /** Who has chains on the tyres now. */ chained: number[]; /** How much boost there is in the vehicle that they get. */ fuel: number }
   /** How things stand, for whoever has just come into the race or has not listened for a while. */

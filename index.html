@@ -24,6 +24,18 @@
         </nav>
         <p id="whole" hidden>For full screen, tap Share, then Add to Home Screen</p>
       </div>
+      <div id="pick">
+        <h2>Pick a game</h2>
+        <div id="modes" role="group" aria-label="Games"></div>
+        <p id="goal"></p>
+        <div id="maps" role="group" aria-label="Maps"></div>
+        <div id="bots" role="group" aria-label="Bots"><span>Bots</span></div>
+        <p class="note" role="status"></p>
+        <nav>
+          <button id="friends">Play with friends</button>
+          <button id="onward" class="go"></button>
+        </nav>
+      </div>
       <div id="garage">
         <div id="about">
           <h2></h2>
@@ -50,17 +62,12 @@
           <div id="open"></div>
           <p id="online"></p>
         </div>
+        <button id="game" aria-label="Pick another game"></button>
         <p id="swap">Change vehicle</p>
         <nav>
           <button id="aside"></button>
           <button id="start" class="go">Start</button>
         </nav>
-      </div>
-      <div id="where">
-        <div id="modes"></div>
-        <div id="maps"></div>
-        <p id="goal"></p>
-        <div id="bots" role="group" aria-label="Bots"><span>Bots</span></div>
       </div>
       <div id="time" role="timer"></div>
     </section>
@@ -125,6 +132,11 @@
         <button id="again" class="go"></button>
       </nav>
     </section>
+    <div id="vote" role="group" aria-label="Vote for the next game">
+      <h2>Vote for the next game</h2>
+      <div id="choices"></div>
+      <button id="instead">Something else</button>
+    </div>
     <p id="next" role="timer"></p>
     <section id="turn">
       <svg viewBox="-60 -60 120 120" aria-hidden="true"><rect x="-26" y="-48" width="52" height="96" rx="9" /><path d="M-7 39H7" /></svg>

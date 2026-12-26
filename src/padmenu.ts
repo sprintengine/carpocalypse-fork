@@ -1,10 +1,17 @@
 import type { Menu } from './menu';
-import { mapsFor } from './sim/maps';
 import type { Nameplate } from './nameplate';
 import { BUTTON, type Pad } from './pad';
 
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const HOME = ['#play', '#meet', '#call'];
+/** The buttons that the stick goes to on each screen. */
+const BUTTONS: Record<string, string> = {
+  '#settings': '#settings button, #settings input',
+  '#fit': '#fit button',
+  '#pick': '#pick button',
+  '#room': '#room button, #vote button',
+  '#results': '#vote button, #results button',
+};
 /** What a name can be made of with a gamepad. */
 const SIGNS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ';
 const CODES = SIGNS.trim();
@@ -33,8 +40,8 @@ export class PadMenu {
     const yes = hit(BUTTON.A, BUTTON.MENU);
     const no = hit(BUTTON.B);
     const open = pad.on && document.body.classList.contains('settings');
-    const area = open ? '#settings' : pad.on && where === 'garage' && menu.fitting ? '#fit' : pad.on && where === 'room' ? '#room' : '';
-    if (!area || !this.panel?.getClientRects().length || !this.panel.closest(area === '#room' ? '#room, #where' : area)) this.mark(area ? open ? [...document.querySelectorAll<HTMLElement>('#settings input, #options button')].find((b) => b.offsetParent) ?? null : $(area === '#fit' ? '#parts button' : $('#start').hidden ? '#code' : '#start') : null);
+    const area = open ? '#settings' : pad.on && where === 'garage' && menu.fitting ? '#fit' : pad.on && ['pick', 'room', 'results'].includes(where) ? `#${where}` : '';
+    if (!area || !this.panel?.getClientRects().length || !this.panel.matches(BUTTONS[area]) || (this.panel as HTMLButtonElement).disabled) this.mark(area ? open ? [...document.querySelectorAll<HTMLElement>('#settings input, #options button')].find((b) => b.offsetParent) ?? null : this.first(area) : null);
     if (!pad.on) {
       // Somebody has gone over to the keyboard.
       this.plate.box.readOnly = false;
@@ -68,13 +75,15 @@ export class PadMenu {
       if (hit(BUTTON.X)) $('#shop').click();
       if (hit(BUTTON.Y)) $('#chains').click();
       if (pad.step.x) menu.next(pad.step.x);
-      // It repeats while they hold it, so each way has one answer.
-      if (pad.step.y) $(`#bots [data-bots="${pad.step.y < 0 ? 'easy' : 'carnage'}"]`).click();
-      this.map(true);
       if (yes && (settled || !menu.lobby)) $('#race').click();
       else if (no) $('#back').click();
+    } else if (where === 'pick') {
+      menu.pick.turn(Number(hit(BUTTON.RB)) - Number(hit(BUTTON.LB)));
+      if (hit(BUTTON.MENU)) $('#onward').click();
+      else if (hit(BUTTON.A) && settled) this.panel?.click();
+      else if (pad.step.x || pad.step.y) this.mark(this.beside(pad.step.x, pad.step.y, '#pick'));
+      else if (no) $('#back').click();
     } else if (where === 'room') {
-      this.map();
       const start = $<HTMLButtonElement>('#start');
       if (hit(BUTTON.MENU)) start.hidden || start.click();
       // The button under a thumb may have changed just now.
@@ -83,7 +92,9 @@ export class PadMenu {
       else if (hit(BUTTON.X)) menu.show('garage');
       else if (no) $('#back').click();
     } else if (where === 'results' && settled) {
-      if (yes) $('#again').click();
+      if (hit(BUTTON.MENU)) $('#again').click();
+      else if (hit(BUTTON.A)) this.panel?.click();
+      else if (pad.step.x || pad.step.y) this.mark(this.beside(pad.step.x, pad.step.y, '#results'));
       else if (hit(BUTTON.X)) $('#other').click();
       else if (no) $('#back').click();
     }
@@ -108,26 +119,26 @@ export class PadMenu {
     const [x0, y0] = middle(this.panel);
     let best = this.panel;
     let near = Infinity;
-    for (const b of document.querySelectorAll<HTMLElement>(`${area} button, ${area} input${area === '#room' ? ', #where div:not(#maps) > button' : ''}`)) {
+    for (const b of document.querySelectorAll<HTMLElement>(BUTTONS[area])) {
       const [dx, dy] = middle(b).map((v, i) => v - [x0, y0][i]);
       const on = dx * x + dy * y;
       const off = Math.abs(dx * y) + Math.abs(dy * x);
       // Going sideways stays in the row, and at the end of it goes over to the other column.
       const far = x ? on + off * 3 : on * 3 + off;
-      if (!b.offsetParent || on < 4 || far >= near) continue;
+      if (!b.getClientRects().length || (b as HTMLButtonElement).disabled || on < 4 || far >= near) continue;
       [best, near] = [b, far];
     }
     return best;
   }
 
-  /** Goes to the next map. With `all`, the maps of the next thing to play follow after the last one, because no other button in the garage leads there. */
-  private map(all = false): void {
-    const way = Number(this.pad.hits.has(BUTTON.RB)) - Number(this.pad.hits.has(BUTTON.LB));
-    if (!way) return;
-    const { menu } = this;
-    const list = (all ? menu.modes : [menu.mode]).flatMap((mode) => mapsFor(mode).map((id) => ({ id, mode })));
-    const { id, mode } = list[(list.findIndex((q) => q.id === menu.marked && q.mode === menu.mode) + way + list.length) % list.length];
-    menu.onMap(id, mode);
+  /** Where the stick begins on a screen. */
+  private first(area: string): HTMLElement {
+    if (area === '#fit') return $('#parts button');
+    if (area === '#pick') return $('#modes [aria-pressed="true"]');
+    // On the results the vote comes first, because nothing is lost with a press too many there.
+    const vote = document.querySelector<HTMLElement>('.voting #vote:not(.over) #choices button');
+    if (area === '#results') return vote ?? $('#again');
+    return $('#start').hidden ? vote ?? $('#code') : $('#start');
   }
 
   private open(): void {

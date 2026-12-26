@@ -258,6 +258,11 @@ export class Link {
     this.ask({ t: 'map', map, mode });
   }
 
+  /** Votes for what to play next. */
+  vote(n: number): void {
+    this.ask({ t: 'vote', n });
+  }
+
   go(): void {
     this.ask({ t: 'go' });
   }
@@ -266,9 +271,9 @@ export class Link {
     this.ask({ t: 'ready' });
   }
 
-  /** Takes the party to an open match, or opens one. */
-  find(): void {
-    this.ask({ t: 'find' });
+  /** Takes the party to an open match, or opens one. With `any` it does not matter what people play there. */
+  find(any = false): void {
+    this.ask({ t: 'find', any });
   }
 
   enter(match: string): void {

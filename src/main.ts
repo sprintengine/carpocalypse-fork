@@ -11,9 +11,11 @@ import { portraitOf } from './faces';
 import { Hud, set } from './hud';
 import { InfectedHud } from './infectedhud';
 import { Input } from './input';
-import { Menu, type Lobby } from './menu';
+import { Menu, type Lobby, type Screen } from './menu';
 import { Minimap } from './minimap';
+import { WORDS } from './modes';
 import { RACES } from './music';
+import { choicesAfter, type Choice } from './net/ballot';
 import { Link } from './net/link';
 import { BUILD, isKind } from './net/wire';
 import { PadMenu } from './padmenu';
@@ -37,13 +39,14 @@ import type { Playing } from './playing';
 import { Podium } from './podium';
 import { Rate } from './rate';
 import { Nameplate } from './nameplate';
+import { VoteCards, type Vote } from './vote';
 import { Settings } from './settings';
 import { characterOf, isBite, type Bite } from './sim/cast';
 import { moveOf } from './sim/moves';
 import { CHAINED, gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
 import { DT, initPhysics, Race } from './sim/race';
-import { isMap, mapAfter, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
+import { isMap, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
 import type { Award } from './sim/style';
 import { TEAMS } from './sim/arena';
 import { teamOf } from './sim/flags';
@@ -277,10 +280,17 @@ let tester: import('./yardhud').YardHud | null = null;
 let board: ArenaHud | null = null;
 let resultsAt = 0;
 /** The map of the latest race, and what people played there. */
-let raced = { map: stage.id, mode: playing };
+let raced: Choice = { map: stage.id, mode: playing };
+/** What can come after a race alone, and which of it this player wants, or -1. In a room the server asks everybody. */
+let offers: Choice[] = [];
+let wish = -1;
+/** They have pressed Start now, so their wish cannot change any more. */
+let sure = false;
 /** How many seconds are left until the next race alone starts by itself. With friends the server counts. */
 let rest = 0;
 const REST = 30;
+/** The vote is over when this many seconds are left, so that there is time to build the map. */
+const BUILDS = 10;
 /** Whether the link to the room is broken at the moment. */
 let lost = false;
 let podium: Podium | null = null;
@@ -297,6 +307,7 @@ function mode(m: 'menu' | 'race' | 'results'): void {
   if (m === 'results') {
     resultsAt = performance.now();
     rest = REST;
+    [offers, wish, sure] = [choicesAfter(raced), -1, false];
     // During the race it had to wait. The points have been paid by now.
     if (link && menu.lobby) outdated(menu.lobby.code, menu.lobby.build);
     celebrate();
@@ -323,33 +334,38 @@ plate.onFace = (face) => {
   link?.show(face);
   menu.rename();
 };
-menu.onMap = (id, wish) => {
-  const what = modeOn(id, wish);
+menu.pick.onPick = (id, wanted) => {
+  const what = modeOn(id, wanted);
   localStorage.setItem('map', id);
   localStorage.setItem('mode', what);
-  // Building a map keeps the page busy for a while, so first show that something is happening.
-  menu.mark(id, what);
-  document.body.classList.toggle('busy', id !== stage.id);
-  if (link) return link.pickMap(id, what);
-  requestAnimationFrame(() => setTimeout(() => {
-    // They may have picked another one already.
-    if (link || menu.marked !== id || menu.mode !== what) return;
-    if (current === 'menu') useMap(id, what);
-    settled();
-  }));
+  // The cards have pictures, so the map itself is only built once they go on.
+  menu.pick.mark(id, what);
+  link?.pickMap(id, what);
 };
-/** The map that people see is the one that is lit up again. */
-function settled(): void {
-  menu.mark(stage.id, playing);
-  document.body.classList.remove('busy');
+const busyWith = (on: boolean): void => void document.body.classList.toggle('busy', on);
+/** Goes on from the cards to another screen, with the map that is lit up. Building it keeps the page busy for a while, so first show that something is happening. */
+function onward(to: Screen): void {
+  menu.pick.settle();
+  const from = link;
+  busyWith(menu.pick.marked !== stage.id);
+  const go = (): void => {
+    busyWith(false);
+    // Somebody may have pressed Back meanwhile, or a friend has started a race.
+    if (current !== 'menu' || menu.screen !== 'pick' || link !== from) return;
+    useMap(menu.pick.marked, menu.pick.mode);
+    menu.show(to);
+    say(menu.lobby ? about(menu.lobby) : '');
+  };
+  if (menu.pick.marked === stage.id) go();
+  else requestAnimationFrame(() => setTimeout(go));
 }
 /** How hard the bots play in a race alone, and in a room that this page opens. */
 let bite: Bite = isBite(localStorage.getItem('bots')) ? (localStorage.getItem('bots') as Bite) : 'carnage';
-menu.tame(bite);
-menu.onBots = (to) => {
+menu.pick.tame(bite);
+menu.pick.onBots = (to) => {
   localStorage.setItem('bots', (bite = to));
   if (link) link.pickBots(to);
-  else menu.tame(to);
+  else menu.pick.tame(to);
 };
 menu.setMap(stage.id, playing, stage.track);
 menu.settle((at) => stage.arrive(at));
@@ -395,13 +411,16 @@ document.addEventListener('visibilitychange', () => keepAwake(false));
 
 /** Behind the landing page, a race between bots goes on and on. */
 let director: Director | null = null;
+/** Whether that race is on the screen. It goes on behind the cards on which people pick a game. */
+const inFront = (): boolean => current === 'menu' && (menu.screen === 'home' || (menu.screen === 'pick' && !!director));
 function home(): void {
   // The yard has no menu, so whoever leaves it loads the game.
   if (yard) return location.assign(location.pathname);
   link?.leave();
   link = null;
-  settled();
-  menu.tame(bite);
+  busyWith(false);
+  menu.changing = false;
+  menu.pick.tame(bite);
   mine = 0;
   say('');
   menu.setLobby(null);
@@ -511,7 +530,7 @@ function meet(code?: string): void {
   // The server may have to wake up first.
   say('Getting your game…');
   link?.leave();
-  link = new Link(menu.kind, stage.id, undefined, plate.name, garage.kept.worn, bite, plate.face, playing);
+  link = new Link(menu.kind, menu.pick.marked, undefined, plate.name, garage.kept.worn, bite, plate.face, menu.pick.mode);
   lost = false;
   link.onLost = () => {
     lost = true;
@@ -520,23 +539,26 @@ function meet(code?: string): void {
   link.onRoom = (l) => {
     if (outdated(l.code, l.build)) return;
     lost = false;
-    say(current === 'menu' ? about(l) : '');
     history.replaceState(history.state, '', `?game=${l.code}`);
     // After a race the time runs by itself, and people stay where they are.
-    const picking = l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
-    // The next race may be on another map than the one that is on.
-    if (current === 'menu' && !l.racing) useMap(l.map, l.mode);
-    settled();
-    menu.tame(l.bots);
-    // In a race this number belongs to the grid, which does not change when somebody leaves.
-    if (current === 'menu') mine = l.you;
+    // While people vote in the room, they stay there.
+    const picking = l.ballot?.chosen !== null && l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
     // The party has gone to another room, or the page has only just come.
     const fresh = !menu.lobby || menu.lobby.match !== l.match;
+    // Whoever has come alone picks a game first. When somebody has pressed Start, everybody picks a vehicle.
+    const screen = picking ? 'garage' : fresh ? (menu.lobby || code ? 'room' : 'pick') : l.racing && menu.screen === 'pick' ? 'room' : menu.screen;
+    // The next race may be on another map than the one that is on. Nobody knows which one before the vote is over, and on the cards people may still change their mind.
+    if (current === 'menu' && !l.racing && screen !== 'pick' && l.ballot?.chosen !== null) useMap(l.map, l.mode);
+    busyWith(false);
+    if (l.match !== null) menu.pick.any = false;
+    menu.pick.mark(l.map, l.mode);
+    menu.pick.tame(l.bots);
+    // In a race this number belongs to the grid, which does not change when somebody leaves.
+    if (current === 'menu') mine = l.you;
+    // The cards have nothing to do with the code of the party.
+    say(current === 'menu' && screen !== 'pick' ? about(l) : '');
     menu.setLobby(l);
-    if (fresh && current === 'menu') menu.show('room');
-    if (!picking || current !== 'menu') return;
-    // Somebody has pressed Start, so everybody picks a vehicle now.
-    menu.show('garage');
+    if (current === 'menu' && (fresh || screen !== menu.screen)) menu.show(screen);
   };
   link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, chained) => {
     const other = !race || director || raceSeed !== seed;
@@ -572,7 +594,10 @@ function meet(code?: string): void {
     mark();
   };
   link.onOpen = (list, online) => menu.setOpen(list, online);
-  link.onSorry = (why) => say(why === 'gone' ? 'That match has ended' : why === 'full' ? 'That match is full' : 'Somebody in your party is still racing');
+  link.onSorry = (why) => {
+    busyWith(false);
+    say(why === 'gone' ? 'That match has ended' : why === 'full' ? 'That match is full' : 'Somebody in your party is still racing');
+  };
   link.onAwards = (awards) => (given = awards);
   link.onRage = (id, at) => race?.racers[id] && effects.handle({ type: 'rage', id, at }, showing());
   link.onNo = (why) => {
@@ -597,11 +622,12 @@ $('#play').addEventListener('click', () => {
   link?.leave();
   link = null;
   say('');
-  menu.show('garage');
+  menu.changing = false;
+  menu.show('pick');
 });
 $('#race').addEventListener('click', (e) => {
-  // It opens under the finger that pressed Start, so the second half of a double click does not count.
-  if (link && e.detail && performance.now() - menu.since < 700) return;
+  // It opens under the finger that pressed Next or Start, so the second half of a double click does not count.
+  if (e.detail && performance.now() - menu.since < 700) return;
   sound.start();
   if (!link) return startRace(menu.kind);
   if (menu.lobby?.left != null || menu.lobby?.racing) link.ready();
@@ -609,7 +635,11 @@ $('#race').addEventListener('click', (e) => {
 });
 $('#back').addEventListener('click', () => {
   if (current === 'menu' && menu.fitting) menu.fit(false);
-  else if (current === 'menu' && menu.screen === 'garage' && link) menu.show('room');
+  else if (current === 'menu' && menu.screen === 'garage') menu.show(link ? 'room' : 'pick');
+  else if (current === 'menu' && menu.screen === 'pick' && link && menu.changing) {
+    menu.pick.any = false;
+    onward('room');
+  }
   else home();
 });
 $('#quit').addEventListener('click', () => {
@@ -621,7 +651,7 @@ $('#quit').addEventListener('click', () => {
   clear();
   menu.settle((at) => stage.arrive(at));
   // The server may have gone in the meantime.
-  if (!link) menu.tame(bite);
+  if (!link) menu.pick.tame(bite);
   // A bot drives on for them, and the others go on racing.
   link?.back();
   mine = menu.lobby?.you ?? 0;
@@ -638,15 +668,39 @@ $('#start').addEventListener('click', () => {
   if (menu.turned) return;
   if (l?.racing) link?.jump();
   else if (l?.left != null) link?.ready();
-  else if (l?.match === null) link?.find();
   else link?.go();
 });
+$('#onward').addEventListener('click', () => {
+  sound.start();
+  if (!link || menu.changing) {
+    onward(link ? 'room' : 'garage');
+    // Whoever picks by hand ends the vote, also with the game that was lit up already.
+    if (menu.lobby?.ballot?.chosen === null) link?.pickMap(menu.pick.marked, menu.pick.mode);
+    return;
+  }
+  // The match may be on a map that has to be built.
+  busyWith(true);
+  link.find(menu.pick.any);
+});
+$('#friends').addEventListener('click', () => onward('room'));
+for (const q of ['#game', '#instead']) $(q).addEventListener('click', () => {
+  menu.changing = true;
+  // They may have left something to luck before they came into this room.
+  menu.pick.any = false;
+  menu.pick.mark(menu.pick.marked, menu.pick.mode);
+  say('');
+  menu.show('pick');
+});
+const cards = new VoteCards();
+cards.onVote = (n) => {
+  if (link) link.vote(n);
+  else wish = n;
+};
 $('#aside').addEventListener('click', () => {
   sound.start();
   if (menu.turned) return;
   if (menu.lobby?.match !== null) link?.apart();
-  else if (menu.lobby.left !== null) link?.find();
-  else link?.go();
+  else link?.find();
 });
 menu.onEnter = (match) => {
   sound.start();
@@ -697,6 +751,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   worn = friends?.gears ?? [garage.kept.worn];
   won = 0;
   raced = { map: stage.id, mode: playing };
+  menu.pick.mark(stage.id, playing);
   plate.close();
   // Only a tap may ask for the full screen.
   if (phone && navigator.userActivation?.isActive !== false) sideways();
@@ -771,6 +826,7 @@ function onPress(q: string, run: () => void): void {
 }
 onPress('#again', () => {
   sound.start();
+  sure = true;
   moveOn(() => {
     if (!link) return startRace(menu.kind);
     // The room counts down already, unless nobody has touched anything for a long time.
@@ -794,10 +850,20 @@ onPress('#other', () => {
   });
 });
 
-/** The map of the next race. Friends can pick another one while they wait. */
-function nextMap(): MapId {
+/** The next game, or null while people still vote. */
+function nextGame(): Choice | null {
   const l = link && menu.lobby;
-  return !l ? mapAfter(raced.map, raced.mode) : l.racing ? mapAfter(l.map, l.mode) : l.map;
+  if (l) return l.racing || l.ballot?.chosen === null ? null : { map: l.map, mode: l.mode };
+  return sure || rest <= BUILDS ? offers[Math.max(0, wish)] : null;
+}
+/** The vote as it stands, on the results and in the room. */
+function voteNow(): Vote | null {
+  if (current === 'race' || (current === 'menu' && menu.screen !== 'room')) return null;
+  const l = link && menu.lobby;
+  if (!l) return current === 'results' ? { choices: offers, votes: [wish], faces: [plate.face], mine: wish, chosen: nextGame() && Math.max(0, wish) } : null;
+  // Whoever is in the room and not in the race waits for its end, and then the room shows what has won.
+  if (!l.ballot || (l.racing && !link!.following) || (current === 'menu' && (l.racing || l.ballot.chosen !== null))) return null;
+  return { ...l.ballot, faces: l.faces, mine: l.ballot.votes[l.you] };
 }
 /** Does something on the results screen that needs a map. If that has to be built, the screen first shows that it is busy. */
 function busily(id: MapId, run: () => void): void {
@@ -806,18 +872,19 @@ function busily(id: MapId, run: () => void): void {
   requestAnimationFrame(() => setTimeout(() => {
     // The race may have started already.
     if (current === 'results') run();
-    settled();
+    busyWith(false);
   }));
 }
-/** Takes the podium to the next map, so that the race there can start at once. */
+/** Takes the podium to the next map, so that the race there can start at once. While people still vote, there is none yet. */
 function moveOn(then: () => void = () => {}): void {
-  const id = nextMap();
-  busily(id, () => {
-    if (stage.id !== id && podium) {
+  const next = nextGame();
+  if (!next) return then();
+  busily(next.map, () => {
+    playing = modeOn(next.map, next.mode);
+    if (stage.id !== next.map && podium) {
       scene.remove(podium.group);
       podium.dispose();
-      playing = modeOn(id, link && menu.lobby ? menu.lobby.mode : raced.mode);
-      rebuild(id);
+      rebuild(next.map);
       celebrate(true);
     }
     then();
@@ -834,8 +901,9 @@ function upcoming(now: number, dt: number): void {
   const done = current === 'results';
   if (done && !link && !settings?.open && !document.body.classList.contains('busy')) rest -= dt;
   const left = link ? menu.left : done ? Math.max(0, rest) : null;
-  const id = nextMap();
-  const text = left !== null ? `${MAPS[id].name} in ${Math.ceil(left)}` : !done ? '' : link && menu.lobby?.racing && !link.following ? MISSED : `${MAPS[id].name} is next`;
+  const next = nextGame();
+  const name = next && `${next.mode === raced.mode ? '' : `${WORDS[next.mode].name}, `}${MAPS[next.map].name}`;
+  const text = left !== null ? `${name ?? 'Next game'} in ${Math.ceil(left)}` : !done ? '' : link && menu.lobby?.racing && !link.following ? MISSED : name ? `${name} is next` : '';
   set('#next', !(link && lost) ? text : done ? 'Reconnecting…' : '');
   if (left !== null && Math.ceil(left) !== lastLeft) {
     lastLeft = Math.ceil(left);
@@ -846,10 +914,10 @@ function upcoming(now: number, dt: number): void {
   again.disabled = !!link && !!menu.lobby?.ready[menu.lobby.you];
   set('#again', again.disabled ? 'Ready' : 'Start now');
   set('#other', link ? 'Change vehicle' : 'Race again');
-  $('#other').hidden = !link && id === raced.map;
+  const id = next?.map ?? null;
   if (id !== coming) [coming, comingAt] = [id, now];
   const soon = left !== null && left < 10;
-  if (!document.body.classList.contains('busy') && id !== stage.id && now - comingAt > 1000 && (soon || now - resultsAt > CHEERS)) moveOn();
+  if (!document.body.classList.contains('busy') && id && id !== stage.id && now - comingAt > 1000 && (soon || now - resultsAt > CHEERS)) moveOn();
   else if (!link && rest <= 0) moveOn(() => startRace(menu.kind));
 }
 input.onReset = () => {
@@ -879,7 +947,7 @@ function celebrate(standing = false): void {
 function moveCamera(dt: number): void {
   const portrait = innerWidth < innerHeight;
   if (current === 'menu') {
-    if (menu.screen !== 'home') {
+    if (!inFront()) {
       menu.frame(dt);
       focus.copy(menu.focus);
     } else if (director) {
@@ -996,7 +1064,7 @@ function frame(now: number): void {
   padMenu.tick(current, now);
   keepAwake((input.pad.on || (phone && !!link)) && !document.hidden);
   sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id], link && raceSeed);
-  const landing = current === 'menu' && menu.screen === 'home';
+  const landing = inFront();
   // A race alone waits while the settings are open, and its picture stands still behind them.
   const waits = current === 'race' && !link && !!settings?.open;
   // It goes on while somebody weighs the graphics options by their speed.
@@ -1004,10 +1072,10 @@ function frame(now: number): void {
   drawn = landing || waits;
   clockT += dt;
 
-  menu.group.visible = current === 'menu' && menu.screen !== 'home';
+  menu.group.visible = current === 'menu' && !landing;
   if (actors) actors.group.visible = !menu.group.visible && !podium;
   if (current === 'menu' && race && actors) {
-    if (menu.screen === 'home' && !(phone && innerWidth < innerHeight)) {
+    if (landing && !(phone && innerWidth < innerHeight)) {
       acc += dt * PACE;
       while (acc >= DT) {
         race.step();
@@ -1023,8 +1091,9 @@ function frame(now: number): void {
       // A one-way map comes to an end, so the race behind the landing page starts again.
       if (director && !stage.track.round && race.racers.some((r) => r.finishedAt !== null)) {
         // Somebody may be on the way to the lobby, so only the race changes, and the picture dips.
+        const { screen } = menu;
         extras();
-        menu.show('home');
+        menu.show(screen);
       }
     }
   } else if (race && actors) {
@@ -1079,6 +1148,7 @@ function frame(now: number): void {
     }
   }
   if (current !== 'menu') upcoming(now, dt);
+  cards.show(voteNow());
   moveCamera(dt);
   if (current === 'race' && actors) {
     board?.draw(camera);
