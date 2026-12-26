@@ -14,6 +14,9 @@ import { FROST, frostGround, frostWater } from './frost';
 import { canopy, type Felled, JUNGLE, jungleGeometry, jungleSky, jungleSoil, jungleThings, MURKY, UNDERGROWTH } from './jungle';
 import { buildLava, buildPlainSky, PLAIN_HAZE, plainGround, plainPiste } from './plain';
 import { HAZE, Shade } from './rock';
+import { scrapGeometry } from './scrap';
+import { SCRAP, scrapGround, scrapPiste, scrapSky } from './scrapland';
+import { OWN, scrapShade, scrapThings } from './scrapyard';
 import { buildAlps, buildPiste, buildTiles } from './snow';
 import { yardGround, yardThings } from './yard';
 import { buildWater, groundGlsl, groundPicture } from './water';
@@ -77,7 +80,9 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   const jungle = track.map.look === 'jungle';
   /** The arena in the desert. */
   const sand = track.map.arena?.look === 'sand' ? dunesThings(track, phone) : null;
-  const shade = new Shade(track, cliffs, jungle ? canopy(track, props) : sand?.roof);
+  /** The city built out of scrap. */
+  const scrap = track.map.look === 'scrap';
+  const shade = new Shade(track, cliffs, jungle ? canopy(track, props) : scrap ? scrapShade(track, props) : sand?.roof);
   const bed = groundPicture(track);
   /** The red canyon with the hot springs. It looks like the first map, but it is made of ways. */
   const gulch = track.map.arena?.look === 'gulch';
@@ -88,7 +93,8 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   /** The arena in the snow. */
   const frost = track.map.arena?.look === 'ice';
   const yard = track.map.arena?.look === 'yard';
-  const scenery = jungle ? buildScenery(props, shade, phone, true, 'damp', jungleGeometry, ['giant', 'clump']) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined);
+  const scenery = jungle ? buildScenery(props, shade, phone, true, 'damp', jungleGeometry, ['giant', 'clump'])
+    : scrap ? buildScenery(props, shade, phone, true, 'sand', scrapGeometry, OWN) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined);
   const strips = buildStrips(track);
   const fx = new Particles(phone ? 600 : 1600, bed, track.world);
   const group = new THREE.Group();
@@ -141,32 +147,35 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
     };
   }
   function wide(): ReturnType<typeof canyon> {
-    const sky = hell ? hellSky() : sand || yard ? dunesSky() : plain ? buildPlainSky() : buildAlps();
-    const tiles = buildTiles(track, shade, phone ? 150 : grand ? 420 : 260, hell ? hellGround(track) : yard ? yardGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : sand ? dunesGround(track) : undefined);
+    const sky = hell ? hellSky() : scrap ? scrapSky() : sand || yard ? dunesSky() : plain ? buildPlainSky() : buildAlps();
+    const tiles = buildTiles(track, shade, phone ? 150 : grand ? 420 : 260, hell ? hellGround(track) : yard ? yardGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : sand ? dunesGround(track) : scrap ? scrapGround(track) : undefined);
+    // The ground already knows the shade of the piles, but the piles themselves stand above it.
+    const city = scrap ? scrapThings(props, new Shade(track, cliffs), phone) : null;
     const lava = plain && !hell ? buildLava(track) : null;
     const air = hell ? hellAir(track, phone) : sand ? dunesAir(track, phone) : null;
-    const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : yard ? yardThings(track) : frost ? [frostWater(track)] : sand ? [...sand.add, ...dunesStacks(track, shade, phone), air] : [lava?.mesh];
+    const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : yard ? yardThings(track) : frost ? [frostWater(track)] : sand ? [...sand.add, ...dunesStacks(track, shade, phone), air] : city ? city.add : [lava?.mesh];
     const reach = phone ? 330 : grand ? 1100 : 620;
     const summit = track.main.samples[0].y;
     return {
-      add: [sky, tiles.group, hell ? hellPiste(track) : plain ? plainPiste(track) : buildPiste(track), ...more.filter((o) => !!o)], small: air ? [air] : [], water: null, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
+      add: [sky, tiles.group, hell ? hellPiste(track) : plain ? plainPiste(track) : scrap ? scrapPiste(track) : buildPiste(track), ...more.filter((o) => !!o)], small: air ? [air] : city?.glow ?? [], water: null, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
       around: (eye) => {
         sky.position.copy(eye);
         // From the top of the ski mountain people look down on the other mountains. From the bottom they look up at them.
         if (frost) sky.position.y -= 60;
-        else if (!plain && !sand) sky.position.y -= 190 * Math.min(1, eye.y / summit);
+        else if (!plain && !sand && !scrap) sky.position.y -= 190 * Math.min(1, eye.y / summit);
         // Only what is near is drawn, because these maps are long.
-        for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(eye) < reach;
+        for (const m of [...scenery.group.children as THREE.InstancedMesh[], ...city?.piles ?? []]) m.visible = m.boundingSphere!.distanceToPoint(eye) < reach;
       },
       tick: (t, camera) => {
         lava?.tick(t);
+        city?.tick(t);
         hellTick(t);
         tiles.tick(camera.position);
       },
     };
   }
   return {
-    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : sand || yard ? SAND : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
+    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : sand || yard ? SAND : scrap ? SCRAP : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
     small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell,
     tick: (t, dt, camera) => {
       parts.around(camera.position);
