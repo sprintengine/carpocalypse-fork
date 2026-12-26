@@ -6,6 +6,8 @@ import { Guides } from './render/yard';
 import { Aim } from './aim';
 import type { Chase } from './chase';
 import type { Input } from './input';
+import { BIKES, RidePanel } from './ridepanel';
+import type { Tuned } from './ridetune';
 import { FEELS, type FeelName } from './sim/feel';
 import { headed, pointed, slide } from './sim/foresee';
 import { FIELDS, REACH, SURFACES, WIDE } from './sim/maps/yard';
@@ -18,7 +20,7 @@ const VEHICLES: Record<VehicleKind, string> = { jeep: 'Jeep', bike: 'Bike', bugg
 const FOES: Record<Mood, string> = { attacks: 'Attacker', chases: 'Chaser', flees: 'Runner', parked: 'Parked car' };
 const STEERING: Record<'now' | 'pro' | FeelName, string> = { now: 'Before', drift: 'Drift', rally: 'Rally', look: 'Look', pro: 'Rally Pro' };
 const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN'];
-/** How it steers. Like the lines, it outlasts a change of vehicle. */
+/** How a car steers. Like the lines, it outlasts a change of vehicle. The panel of the bike keeps its own choice. */
 let steering: keyof typeof STEERING = 'pro';
 /** It is there while looking steers. It stays for the next vehicle, so that the mouse does too. */
 let aim: Aim | null = null;
@@ -36,6 +38,8 @@ export class YardHud extends ArenaHud {
   /** The last jump. It stays until the next one. */
   private readonly flew = document.createElement('p');
   private readonly keys = new Map<string, HTMLButtonElement>();
+  /** The sliders for the bike. A car has none. */
+  private panel: RidePanel | null = null;
 
   constructor(race: Race, private readonly actors: Actors, private readonly scene: THREE.Scene, swap: (kind: VehicleKind) => void, private readonly chase: Chase) {
     super(race, 0, () => '', 'yard', []);
@@ -44,13 +48,14 @@ export class YardHud extends ArenaHud {
     this.bar.id = 'yard';
     const mine = this.game.me.vehicle.kind;
     this.row(KINDS.map((k) => [VEHICLES[k], () => k !== mine && swap(k), k === mine]));
-    this.wheels();
+    if (mine === 'bike') this.bikes();
+    else this.wheels();
     this.row([
       ...(Object.keys(FOES) as Mood[]).map((m): [string, () => void] => [FOES[m], () => void this.game.bring(m)]),
       ['Clear', () => this.game.clear()],
       ['Lines', (b) => b.setAttribute('aria-pressed', String((lines = !lines))), lines],
     ]);
-    this.bar.append(this.says, this.flew);
+    this.bar.append(this.says, ...(this.panel ? [this.panel.root] : []), this.flew);
     document.body.append(this.bar);
     addEventListener('keydown', this.press);
   }
@@ -80,31 +85,54 @@ export class YardHud extends ArenaHud {
   }
 
   /** The ways to steer stand beside the vehicles, because both change how it drives. */
-  private wheels(): void {
-    const names = Object.keys(STEERING) as (keyof typeof STEERING)[];
-    const buttons = names.map((name, i) => {
-      const b = this.button(LETTERS[i].slice(3), LETTERS[i], STEERING[name], () => {
-        steering = name;
-        choose();
-      });
+  private ways<T extends string>(all: Record<T, string>, pick: (name: T) => void): Map<T, HTMLButtonElement> {
+    return new Map((Object.keys(all) as T[]).map((name, i) => {
+      const b = this.button(LETTERS[i].slice(3), LETTERS[i], all[name], () => pick(name));
+      b.classList.toggle('apart', !i);
       this.bar.lastElementChild!.append(b);
-      return b;
+      return [name, b];
+    }));
+  }
+
+  private wheels(): void {
+    const buttons = this.ways(STEERING, (name) => {
+      steering = name;
+      choose();
     });
-    buttons[0].classList.add('apart');
     const choose = (): void => {
-      buttons.forEach((b, i) => (b.ariaPressed = String(names[i] === steering)));
+      for (const [name, b] of buttons) b.ariaPressed = String(name === steering);
       const { vehicle } = this.game.me;
-      // A bike stays up because its rider leans, which these tyres know nothing about, so it gets the other rally steering.
-      vehicle.pro = steering === 'pro' && vehicle.kind !== 'bike';
-      vehicle.feel = steering === 'now' || vehicle.pro ? null : FEELS[steering === 'pro' ? 'rally' : steering];
+      vehicle.pro = steering === 'pro';
+      vehicle.feel = steering === 'now' || steering === 'pro' ? null : FEELS[steering];
       if (steering === 'look') aim ??= new Aim(this.chase);
-      else {
-        aim?.dispose();
-        aim = null;
-      }
+      else this.lower();
     };
     choose();
     this.reset();
+  }
+
+  /** A bike stays up because its rider leans, which the tyres of the cars know nothing about, so it has other ways to steer. */
+  private bikes(): void {
+    const { vehicle } = this.game.me;
+    this.lower();
+    vehicle.pro = false;
+    vehicle.feel = null;
+    const panel = (this.panel = new RidePanel(() => choose()));
+    const buttons = this.ways<Tuned['pick']>(BIKES, (name) => (panel.pick = name));
+    const choose = (): void => {
+      for (const [name, b] of buttons) {
+        b.ariaPressed = String(name === panel.pick);
+        b.classList.toggle('changed', panel.changed(name));
+      }
+      vehicle.ride = panel.ride;
+    };
+    choose();
+  }
+
+  /** Looking around does not steer any more. */
+  private lower(): void {
+    aim?.dispose();
+    aim = null;
   }
 
   /** Lets looking around steer, if the player has picked that. Call this after the controls have been read. */
@@ -120,7 +148,7 @@ export class YardHud extends ArenaHud {
   }
 
   private readonly press = (e: KeyboardEvent): void => {
-    if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.body.classList.contains('settings') && !(e.target instanceof HTMLInputElement)) this.keys.get(e.code)?.click();
+    if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !document.body.classList.contains('settings') && !(e.target instanceof HTMLInputElement && e.target.type !== 'range')) this.keys.get(e.code)?.click();
   };
 
   override dispose(): void {
@@ -169,7 +197,7 @@ export class YardHud extends ArenaHud {
     }
     const ground = track.groundOn(pos.x, pos.y, pos.z);
     const name = Object.values(SURFACES).find((s) => s === ground)?.name ?? 'Dirt';
-    const text = v.grounded ? `${name} · grip ${track.tyresAt(pos.x, pos.y, pos.z).grip.toFixed(2)} · slide ${Math.round(slide(v))}°` : 'In the air';
+    const text = v.grounded ? `${name} · grip ${track.tyresAt(pos.x, pos.y, pos.z).grip.toFixed(2)} · slide ${Math.round(slide(v))}° · ${Math.round(Math.abs(v.speed) * 3.6 * PACE)} km/h` : 'In the air';
     if (this.says.textContent !== text) this.says.textContent = text;
     const { leap } = game;
     if (leap) {
