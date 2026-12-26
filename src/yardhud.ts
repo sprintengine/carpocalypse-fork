@@ -20,7 +20,7 @@ import { KINDS, PACE, type VehicleKind } from './sim/vehicle';
 const VEHICLES: Record<VehicleKind, string> = { jeep: 'Jeep', bike: 'Bike', buggy: 'Buggy', truck: 'Truck', tanker: 'Tanker' };
 const FOES: Record<Mood, string> = { attacks: 'Attacker', chases: 'Chaser', flees: 'Runner', parked: 'Parked car' };
 const STEERING: Record<'now' | 'pro' | FeelName, string> = { now: 'Before', drift: 'Drift', rally: 'Rally', look: 'Look', pro: 'Rally Pro' };
-const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN'];
+const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN', 'KeyT'];
 const WEIGHTS: Record<Part, string> = { fall: 'Fall', springs: 'Springs', turning: 'Turning', tyres: 'Tyres', pulling: 'Engine' };
 const HEAVIER = ['KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP'];
 /** What makes the car heavier, which is all of it in a race. It outlasts a change of vehicle, too. */
@@ -102,9 +102,9 @@ export class YardHud extends ArenaHud {
   }
 
   /** The ways to steer stand beside the vehicles, because both change how it drives. */
-  private ways<T extends string>(all: Record<T, string>, pick: (name: T) => void): Map<T, HTMLButtonElement> {
+  private ways<T extends string>(all: Partial<Record<T, string>>, pick: (name: T) => void): Map<T, HTMLButtonElement> {
     return new Map((Object.keys(all) as T[]).map((name, i) => {
-      const b = this.button(LETTERS[i].slice(3), LETTERS[i], all[name], () => pick(name));
+      const b = this.button(LETTERS[i].slice(3), LETTERS[i], all[name]!, () => pick(name));
       b.classList.toggle('apart', !i);
       this.bar.lastElementChild!.append(b);
       return [name, b];

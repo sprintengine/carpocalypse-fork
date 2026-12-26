@@ -1,4 +1,4 @@
-import { RIDES, type Ride, type RideName } from './sim/ride';
+import { FREE, RIDES, type Ride, type RideName } from './sim/ride';
 import { PACE } from './sim/vehicle';
 
 /** What the player sees of one number in `Ride`: `per` turns it into the unit that they read. */
@@ -13,6 +13,11 @@ export const KNOBS: Record<keyof Ride, Knob> = {
   slide: { name: 'How far it slides', hint: 'The most that gas alone brings the back out', unit: '°', per: 180 / Math.PI },
   settle: { name: 'Slide recovery', hint: 'How quickly the back comes in without gas', unit: '%', per: 100 / usual.settle },
   weight: { name: 'Weight shift', hint: 'To the front on the brakes, to the back on the gas', unit: '%', per: 100 },
+  tip: { name: 'Lean angle', hint: 'How far it leans over at most', unit: '°', per: 180 / Math.PI },
+  nose: { name: 'Swing speed', hint: 'How fast the nose may swing in and out of a slide', unit: '°/s', per: 180 / Math.PI },
+  stay: { name: 'Slide without gas', hint: 'How much of a slide stays while you steer', unit: '%', per: 100 },
+  follow: { name: 'Goes where it points', hint: 'After a slide the bike follows its nose, and not the other way round', unit: '%', per: 100 },
+  button: { name: 'Drift button', hint: 'How deep a slide the handbrake holds. At 0 it brakes', unit: '°', per: 180 / Math.PI },
 };
 export const PARTS = Object.keys(KNOBS) as (keyof Ride)[];
 export const RIDE_NAMES = Object.keys(RIDES) as RideName[];
@@ -25,6 +30,9 @@ const tidy = (n: number): number => Math.round(n * 1000) / 1000;
 /** The ends of a slider: half and double of the usual bike, and further where one of the others lies outside that. */
 export function ends(part: keyof Ride): [low: number, high: number] {
   const all = RIDE_NAMES.map((n) => shown(part, RIDES[n][part]));
+  const fixed: Partial<Record<keyof Ride, [number, number]>> = { tip: [0, 0.8], nose: [0.4, FREE], stay: [0, 1], follow: [0, 1], button: [0, 1] };
+  const own = fixed[part];
+  if (own) return [shown(part, own[0]), shown(part, own[1])];
   // More weight than that would tip the bike over, so the physics stops there.
   const most = part === 'weight' ? 1.65 : 2;
   return [Math.min(shown(part, usual[part] / 2), ...all), Math.max(shown(part, usual[part] * most), ...all)];
@@ -62,11 +70,11 @@ export function tunedFrom(kept: string | null): Tuned {
   const pick = all?.pick;
   return {
     pick: pick === 'now' || RIDE_NAMES.includes(pick as RideName) ? (pick as Tuned['pick']) : 'sharp',
-    own: { grip: mend('grip'), dirt: mend('dirt'), loose: mend('loose'), sharp: mend('sharp') },
+    own: Object.fromEntries(RIDE_NAMES.map((n) => [n, mend(n)])) as Record<RideName, Own>,
   };
 }
 
-/** All seven numbers as they stand in `ride.ts`, for the player to send to whoever works on the game. */
+/** All the numbers as they stand in `ride.ts`, for the player to send to whoever works on the game. */
 export function told(name: RideName, own: Own): string {
   const ride = rideOf(name, own);
   return `${name}${Object.keys(own).length ? ' (changed)' : ''}: { ${PARTS.map((p) => `${p}: ${tidy(ride[p])}`).join(', ')} }`;

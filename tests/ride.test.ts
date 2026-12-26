@@ -9,6 +9,7 @@ import { v3 } from '../src/sim/vec';
 import { G_WORLD, GRAVITY, Vehicle, type Controls } from '../src/sim/vehicle';
 
 beforeAll(initPhysics);
+const OTHERS = [RIDES.carve, RIDES.flow, RIDES.track, RIDES.button, RIDES.heavy];
 const GAS = { throttle: 1 };
 const LEFT = { steer: -1 };
 /** Degrees count to the left. `most` and `least` are how far the back came out, `out` and `rate` are the mean of the last quarter of a second, and `turned` is how far the way that it goes came round. */
@@ -231,7 +232,7 @@ describe('riding a bike', () => {
   });
 
   it('takes the jumps and the rough ground of the yard, and stays up', () => {
-    for (const ride of [RIDES.dirt, RIDE]) for (const z of [...JUMPS.map((j) => j.z), 44, 96]) for (const side of [0, 0.5]) {
+    for (const ride of [RIDES.dirt, RIDE, ...OTHERS]) for (const z of [...JUMPS.map((j) => j.z), 44, 96]) for (const side of [0, 0.5]) {
       const race = new Race(trackOf('yard'), ['bike'], 5, undefined, undefined, undefined, 'test');
       const { vehicle, controls } = race.racers[0];
       vehicle.ride = ride;
@@ -318,6 +319,39 @@ describe('the bike of the game', () => {
       const seen = go(3, { ...GAS, ...LEFT });
       expect(seen.most, `${high} m`).toBeLessThan(90);
       expect(seen.up, `${high} m`).toBeGreaterThan(0.95);
+    }
+  });
+});
+
+describe('the ways to ride that stand in the test yard', () => {
+  it('swing the nose back gently when somebody lets go in a fast bend, and go straight soon after', () => {
+    for (const [i, ride] of OTHERS.entries()) for (const fast of [20, 28, 36]) for (const after of [{}, GAS]) {
+      const { v, go } = field(fast, { ride });
+      go(1.5, { ...GAS, ...LEFT, handbrake: ride.button > 0 });
+      let whip = 0;
+      let nose = Math.atan2(v.fwd.x, v.fwd.z);
+      for (let n = 0; n < 60; n++) {
+        go(1 / 60, after);
+        const now = Math.atan2(v.fwd.x, v.fwd.z);
+        whip = Math.min(whip, (Math.atan2(Math.sin(now - nose), Math.cos(now - nose)) * 57.3) / DT);
+        nose = now;
+      }
+      expect(whip, `${i}, ${fast} m/s`).toBeGreaterThan(-100);
+      go(0.8, after);
+      const seen = go(0.5, after);
+      expect(Math.max(seen.most, -seen.least), `${i}, ${fast} m/s`).toBeLessThan(6);
+      expect(Math.abs(seen.rate), `${i}, ${fast} m/s`).toBeLessThan(6);
+    }
+  });
+
+  it('stay up and do not spin round, on any ground and when they are flicked or brake', () => {
+    for (const [i, ride] of OTHERS.entries()) for (const ground of [{}, { grip: 0.6 }, { grip: 0.34 }, { mud: 1 }]) for (const fast of [12, 28, 36]) for (const handbrake of ride.button ? [false, true] : [false]) {
+      const { go } = field(fast, { ride, ...ground });
+      for (const c of [{ ...GAS, steer: -1, handbrake }, { ...GAS, steer: 1, handbrake }, { ...GAS, steer: -1 }, { brake: 1, steer: -1 }]) {
+        const seen = go(1.2, c);
+        expect(Math.max(seen.most, -seen.least), `${i}, ${fast} m/s, ${JSON.stringify(ground)}, ${JSON.stringify(c)}`).toBeLessThan(85);
+        expect(seen.up).toBeGreaterThan(0.95);
+      }
     }
   });
 });

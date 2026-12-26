@@ -1,8 +1,10 @@
 import { ends, KNOBS, moved, PARTS, rideOf, said, shown, told, tunedFrom, type Tuned } from './ridetune';
 import { RIDES, type Ride, type RideName } from './sim/ride';
 
-const KEY = 'yard-bike';
-export const BIKES: Record<Tuned['pick'], string> = { now: 'Before', grip: 'Grip', dirt: 'Dirt bike', loose: 'Loose', sharp: 'Sharp' };
+const KEY = 'yard-bike-2';
+const NAMES: Record<Tuned['pick'], string> = { now: 'Before', grip: 'Grip', dirt: 'Dirt bike', loose: 'Loose', sharp: 'Now', carve: 'Carve', flow: 'Flow', track: 'Flat track', button: 'Drift button', heavy: 'Heavy' };
+/** The ways to ride that have a button. */
+export const BIKES: Partial<typeof NAMES> = Object.fromEntries((['sharp', 'carve', 'flow', 'track', 'button', 'heavy'] as const).map((n) => [n, NAMES[n]]));
 /** Whether the panel is folded away. It outlasts a change of vehicle. On a phone it would cover much of the picture. */
 let folded = innerHeight < 600;
 
@@ -98,15 +100,15 @@ export class RidePanel {
     this.root.classList.toggle('folded', folded);
     this.title.ariaExpanded = String(!folded);
     if (pick === 'now') return;
-    this.title.textContent = `Bike handling: ${BIKES[pick]}${this.changed(pick) ? ', changed' : ''}`;
+    this.title.textContent = `Bike handling: ${NAMES[pick]}${this.changed(pick) ? ', changed' : ''}`;
     this.back.disabled = !this.changed(pick);
-    this.back.title = `Back to the numbers of ${BIKES[pick]}`;
+    this.back.title = `Back to the numbers of ${NAMES[pick]}`;
     const ride = rideOf(pick, own[pick]);
     for (const [part, { row, slider, value }] of this.rows) {
       slider.valueAsNumber = shown(part, ride[part]);
       value.textContent = slider.ariaValueText = said(part, ride[part]);
       row.classList.toggle('changed', part in own[pick]);
-      row.title = `${KNOBS[part].hint}. ${BIKES[pick]} has ${said(part, RIDES[pick][part])}.`;
+      row.title = `${KNOBS[part].hint}. ${NAMES[pick]} has ${said(part, RIDES[pick][part])}.`;
     }
   }
 
