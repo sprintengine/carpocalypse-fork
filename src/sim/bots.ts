@@ -255,7 +255,8 @@ export class Bots {
       const mine = this.race.track.net ? b.route === r.route : far > -4 && far < 60 && this.aim(r, b.s) === this.race.track.sampleAt(b.route, b.s);
       if (far > -4 && far < 60 && mine && (r.id * 7 + i * 3 + lap * 5) % 11 < 7) line = b.lane;
     });
-    const wish = this.race.pickups?.wish(r, lap) ?? null;
+    // Whoever is after somebody lets them hang there.
+    const wish = prey ? null : this.race.pickups?.wish(r, lap) ?? null;
     if (wish !== null && !gap) line = wish;
     if (this.race.pickups?.wise(r)) this.race.pickups.call(r);
     // Go for whoever they are after, instead of the empty road.

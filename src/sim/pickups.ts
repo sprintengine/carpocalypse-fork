@@ -438,12 +438,14 @@ export class Pickups {
 
   /** The lane of whatever a bot wants to pick up just ahead, or null. They do not all go for the same thing. */
   wish(r: Racer, lap: number): number | null {
-    const { track } = this.race;
+    const { track, bite, racers } = this.race;
     for (let i = 0; i < this.places.length; i++) {
       const q = this.places[i];
       if (q.route !== r.route || !this.up(i)) continue;
       const far = track.apart(r.s, q.s);
       if (far < -2 || far > 60 || !this.mayTake(r, q.what)) continue;
+      // In an easy game nobody pushes for them, so they leave one to whoever is beside them.
+      if (bite === 'easy' && racers.some((o) => o !== r && Math.hypot(o.vehicle.pos.x - r.vehicle.pos.x, o.vehicle.pos.z - r.vehicle.pos.z) < 14)) return null;
       if (q.what === 'charge' ? r.charge < 0.75 && (r.id * 5 + i * 3 + lap) % 7 < 4 : (r.id * 3 + i + lap) % 5 < 3) return q.lane;
     }
     return null;
