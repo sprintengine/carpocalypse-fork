@@ -2,9 +2,11 @@ import { beforeAll, expect, test, vi } from 'vitest';
 import { readMine, writeMine } from '../src/net/wire';
 import { RULES } from '../src/sim/flags';
 import { trackOf } from '../src/sim/maps';
-import { FIRE, MOVES } from '../src/sim/moves';
+import { FIRE, MOVES, OIL } from '../src/sim/moves';
 import { landmarks } from '../src/sim/props';
+import { RIDE } from '../src/sim/ride';
 import { DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
+import { WATER_Y } from '../src/sim/track';
 import { add, v3 } from '../src/sim/vec';
 import { KINDS, type VehicleKind } from '../src/sim/vehicle';
 import { MOBILE, racing, WIFI } from './network';
@@ -135,6 +137,57 @@ test('a car dashes away, and whoever drives through its fire is slowed', () => {
   race.dispose();
 });
 
+test('a tanker spills oil, and whoever drives into it slides as on ice until it has worn off', () => {
+  const { race, a, b, run, press, struck, seen } = pair('tanker', 'jeep', -20, 22);
+  press();
+  run(OIL.seconds);
+  const { length } = race.moves.pools;
+  expect(length).toBeGreaterThan(10);
+  expect(struck()).toMatchObject([{ id: 1, by: 0, move: 'oil' }]);
+  expect(b.vehicle.oiled).toBeGreaterThan(0);
+  // It does not matter to the one who spilt it, and it is paid for once.
+  expect(a.vehicle.oiled).toBe(0);
+  expect(seen.filter((e) => e.type === 'style' && e.way === 'move')).toHaveLength(1);
+  run(1);
+  expect(race.moves.pools).toHaveLength(length);
+  run(OIL.lasts + OIL.slip);
+  expect(race.moves.pools).toHaveLength(0);
+  expect(b.vehicle.oiled).toBe(0);
+  race.dispose();
+});
+
+test('oil takes the grip of people and of bots, and the river washes it off', () => {
+  for (const [kind, own] of [['jeep', true], ['jeep', false], ['bike', true], ['bike', false]] as const) {
+    /** How far the way that somebody goes turns in a second of steering, in radians. */
+    const turned = (oiled: number): number => {
+      const { race, b } = pair('tanker', kind, 60, 24);
+      const v = b.vehicle;
+      const from = { ...v.body.linvel() };
+      for (let t = 0; t < 60; t++) {
+        v.pro = own && kind !== 'bike';
+        v.ride = own && kind === 'bike' ? RIDE : null;
+        v.oiled = oiled;
+        v.step(DT, { throttle: 0, brake: 0, steer: 1, handbrake: false });
+        race.world.step();
+        v.after(DT);
+      }
+      const to = v.body.linvel();
+      race.dispose();
+      return Math.abs(Math.atan2(from.x * to.z - from.z * to.x, from.x * to.x + from.z * to.z));
+    };
+    expect(turned(1), `${kind} of a ${own ? 'person' : 'bot'}`).toBeLessThan(turned(0) * 0.6);
+  }
+  const { race, b, run } = pair('tanker', 'jeep', 60);
+  const { track } = race;
+  const wet = [track.main, ...track.branches].flatMap((r) => r.samples).find((p) => p.solid && track.heightAt(p.x, p.z) < WATER_Y - 0.4)!;
+  b.vehicle.place(v3(wet.x, track.heightAt(wet.x, wet.z) + 1, wet.z), 0, 0);
+  b.vehicle.oiled = 1;
+  run(0.1);
+  expect(b.vehicle.inWater).toBe(true);
+  expect(b.vehicle.oiled).toBe(0);
+  race.dispose();
+});
+
 test('everybody hears about a move once, and it hits the one that the player saw', () => {
   const [here, there] = [pair('truck', 'jeep', 6), pair('truck', 'jeep', 6)];
   // On the other computer the jeep is driven there, and it is a little further on than the player saw.
@@ -183,17 +236,17 @@ test('a car that is put back on the road in the middle of its dash leaves no mor
   race.dispose();
 });
 
-test('fire counts on every computer, also when the news of it comes late', () => {
-  const [here, there] = [pair('buggy', 'jeep', -8, 24), pair('buggy', 'jeep', -8, 24)];
+test.each([['fire', 'buggy', 'scorched'], ['oil', 'tanker', 'oiled']] as const)('%s counts on every computer, also when the news of it comes late', (move, kind, state) => {
+  const [here, there] = [pair(kind, 'jeep', -11, 24), pair(kind, 'jeep', -11, 24)];
   there.a.remote = here.b.remote = true;
   here.press();
   while (!here.struck().length && here.race.time < 8) here.run(DT);
   expect(here.struck()).toHaveLength(1);
   there.race.follow(there.a, readMine(writeMine(here.a, 1, 1, 0))!.me, 0);
-  there.b.vehicle.place(add(there.a.vehicle.pos, v3(-there.a.vehicle.fwd.x * 8, 0, -there.a.vehicle.fwd.z * 8)), Math.atan2(there.a.vehicle.fwd.x, there.a.vehicle.fwd.z), 24);
+  there.b.vehicle.place(add(there.a.vehicle.pos, v3(-there.a.vehicle.fwd.x * 11, 0, -there.a.vehicle.fwd.z * 11)), Math.atan2(there.a.vehicle.fwd.x, there.a.vehicle.fwd.z), 24);
   there.run(1.5);
-  expect(there.b.vehicle.scorched).toBeGreaterThan(0);
-  expect(there.struck()).toMatchObject([{ id: 1, by: 0, move: 'fire' }]);
+  expect(there.b.vehicle[state]).toBeGreaterThan(0);
+  expect(there.struck()).toMatchObject([{ id: 1, by: 0, move }]);
   here.race.dispose();
   there.race.dispose();
 });

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FIRE, type Flame, type Missile, type Moves } from '../sim/moves';
+import { FIRE, OIL, type Missile, type Moves, type Spot } from '../sim/moves';
 import { DT } from '../sim/race';
 import { Kit, mat } from './kit';
 import type { VehicleModel } from './models';
@@ -89,9 +89,26 @@ const FLAME = burning(/* glsl */ `
         // The dark red edge keeps the tongues apart where many of them stand behind each other.
         vec3 c = mix(vec3(0.55, 0.02, 0.0), vec3(1.0, 0.24, 0.01), smoothstep(0.2, 0.6, heat));
         c = mix(c, vec3(1.0, 0.7, 0.16), smoothstep(0.7, 1.15, heat)) * a;`);
-keepWarm([GLOW, FLAME], new THREE.PlaneGeometry().deleteAttribute('normal'));
+/** Oil on the road. Its colour depends only on the place and never on the puddle, so puddles that overlap look like one. */
+const POOL = burning(/* glsl */ `
+        vec3 at = iAt.xyz + position * 6.0;`, /* glsl */ `
+        vec2 q = vP.xz;
+        float a1 = atan(vU.y, vU.x);
+        // A round puddle with a few soft bulges.
+        float rim = 0.86 + 0.07 * sin(a1 * 3.0 + vSeed * 9.0) + 0.05 * sin(a1 * 5.0 - vSeed * 5.0);
+        float a = smoothstep(0.0, 0.07, vLeft * rim - length(vU));
+        // The surface is not quite flat, so the sky lies on it in slow bands.
+        vec2 bent = q + 0.7 * vec2(sin(q.y * 0.9 + 1.3), sin(q.x * 0.8));
+        float swell = 0.5 + 0.5 * sin(bent.x * 1.5 + bent.y * 0.8 + 0.8 * sin(bent.y * 1.9));
+        vec3 eye = normalize(cameraPosition - vP);
+        float sky = 0.03 + 0.75 * pow(1.0 - clamp(eye.y, 0.0, 1.0), 4.0);
+        // A thin film shows all colours, here and there.
+        vec3 film = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + swell * 1.3 + bent.y * 0.12));
+        vec3 c = vec3(0.004, 0.003, 0.005) + vec3(0.55, 0.62, 0.7) * sky * smoothstep(0.45, 1.0, swell) + film * 0.035 * smoothstep(0.2, 0.6, swell) * smoothstep(1.0, 0.6, swell);
+        c *= a;`);
+keepWarm([GLOW, FLAME, POOL], new THREE.PlaneGeometry().deleteAttribute('normal'));
 
-/** The missiles in the air and the fire on the road. */
+/** The missiles in the air, and the fire and the oil on the road. */
 export class MoveModels {
   readonly group = new THREE.Group();
   private readonly shape = missile();
@@ -102,15 +119,19 @@ export class MoveModels {
   /** Where each flame is and how much of it is left, once for the glow on the ground and once for every tongue. */
   private readonly glow: THREE.InstancedBufferAttribute;
   private readonly fire: THREE.InstancedBufferAttribute;
+  /** The same for each puddle of oil. */
+  private readonly oil: THREE.InstancedBufferAttribute;
   private readonly meshes: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>[];
 
   constructor(private readonly moves: Moves, few: boolean) {
     [this.most, this.tongues] = few ? [MOST[0], TONGUES[0]] : [MOST[1], TONGUES[1]];
     this.glow = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.fire = new THREE.InstancedBufferAttribute(new Float32Array(this.most * this.tongues * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    this.oil = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.meshes = [
       this.layer(this.glow, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), GLOW),
       this.layer(this.fire, new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), FLAME),
+      this.layer(this.oil, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), POOL),
     ];
     this.group.add(...this.meshes);
   }
@@ -134,6 +155,7 @@ export class MoveModels {
   draw(t: number): void {
     this.fly(this.moves.missiles, (t - 1) * DT);
     this.burn(this.moves.flames);
+    this.spill(this.moves.pools);
   }
 
   private fly(list: readonly Missile[], late: number): void {
@@ -156,9 +178,9 @@ export class MoveModels {
     }
   }
 
-  private burn(list: readonly Flame[]): void {
+  private burn(list: readonly Spot[]): void {
     const shown = list.slice(-this.most);
-    for (const m of this.meshes) m.visible = shown.length > 0;
+    this.meshes[0].visible = this.meshes[1].visible = shown.length > 0;
     if (!shown.length) return;
     clock.value = (performance.now() / 1000) % 1000;
     shown.forEach((f, i) => {
@@ -173,6 +195,16 @@ export class MoveModels {
     this.glow.needsUpdate = this.fire.needsUpdate = true;
     this.meshes[0].geometry.instanceCount = shown.length;
     this.meshes[1].geometry.instanceCount = shown.length * this.tongues;
+  }
+
+  private spill(list: readonly Spot[]): void {
+    const shown = list.slice(-this.most);
+    const pool = this.meshes[2];
+    pool.visible = shown.length > 0;
+    // They spread out quickly, and in the last two seconds the ground soaks them up.
+    shown.forEach((p, i) => this.oil.setXYZW(i, p.pos.x, p.pos.y + 0.06, p.pos.z, Math.min(1, 0.6 + p.age * 1.6, (OIL.lasts - p.age) / 2)));
+    this.oil.needsUpdate = true;
+    pool.geometry.instanceCount = shown.length;
   }
 
   dispose(): void {

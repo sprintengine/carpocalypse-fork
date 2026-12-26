@@ -25,12 +25,13 @@ const SHOTS = { crash: 4, knock: 5, fence: 3, yell: 4, thump: 1, splash: 1, burn
 type Shot = keyof typeof SHOTS;
 const versions = (s: Shot): string[] => (SHOTS[s] === 1 ? [s] : Array.from({ length: SHOTS[s] }, (_, i) => `${s}-${i + 1}`));
 
-/** How fast each engine recording plays when it idles and at full revs, and how loud it is. */
-const ENGINES: Record<VehicleKind, { idle: number; full: number; vol: number }> = {
-  jeep: { idle: 0.85, full: 2.1, vol: 0.5 },
-  bike: { idle: 0.95, full: 2.3, vol: 0.34 },
-  buggy: { idle: 0.8, full: 2, vol: 0.5 },
-  truck: { idle: 0.75, full: 1.7, vol: 0.45 },
+/** The recording of each engine, how fast it plays when it idles and at full revs, and how loud it is. The tanker is a slower truck. */
+const ENGINES: Record<VehicleKind, { file: string; idle: number; full: number; vol: number }> = {
+  jeep: { file: 'engine-jeep', idle: 0.85, full: 2.1, vol: 0.5 },
+  bike: { file: 'engine-bike', idle: 0.95, full: 2.3, vol: 0.34 },
+  buggy: { file: 'engine-buggy', idle: 0.8, full: 2, vol: 0.5 },
+  truck: { file: 'engine-truck', idle: 0.75, full: 1.7, vol: 0.45 },
+  tanker: { file: 'engine-truck', idle: 0.56, full: 1.35, vol: 0.55 },
 };
 
 interface Loop { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode }
@@ -66,7 +67,7 @@ export class Sound {
   preload(): void {
     for (const s of Object.keys(SHOTS) as Shot[]) for (const v of versions(s)) void this.fetch(v);
     for (const n of ['ground-dirt', 'ground-mud', 'skid', 'wind']) void this.fetch(n);
-    for (const k of Object.keys(ENGINES)) void this.fetch(`engine-${k}`);
+    for (const { file } of Object.values(ENGINES)) void this.fetch(file);
   }
 
   private fetch(name: string): Promise<ArrayBuffer | null> {
@@ -183,7 +184,7 @@ export class Sound {
   /** The engine, the tyres, the brakes and the wind. Without `d`, all of them fade out. */
   drive(d: Driving | null, dt = 0): void {
     if (!this.ctx) return;
-    for (const k of Object.keys(ENGINES) as VehicleKind[]) if (k !== d?.kind) this.loop(`engine-${k}`, 0, 1);
+    for (const { file } of Object.values(ENGINES)) if (file !== (d && ENGINES[d.kind].file)) this.loop(file, 0, 1);
     const speed = Math.abs(d?.speed ?? 0);
     const fast = Math.min(1, speed / 34);
     if (d) {
@@ -194,7 +195,7 @@ export class Sound {
       const pull = d.grounded ? 0.12 + (v - gear) * 0.55 + gear * 0.075 : 0.55 + d.throttle * 0.45;
       const want = Math.min(1, speed < 1 ? d.throttle * 0.7 : pull * (0.65 + d.throttle * 0.35));
       this.rev += (want - this.rev) * Math.min(1, dt * (want > this.rev ? 9 : 6));
-      this.loop(`engine-${d.kind}`, e.vol * (0.55 + d.throttle * 0.45), e.idle + (e.full - e.idle) * this.rev, 900 + this.rev * 3000 + d.throttle * 5000);
+      this.loop(e.file, e.vol * (0.55 + d.throttle * 0.45), e.idle + (e.full - e.idle) * this.rev, 900 + this.rev * 3000 + d.throttle * 5000);
     }
     const on = d?.grounded ? d.surface : null;
     // Water has no recording of its own while driving. Mud that is played faster is close to it.
@@ -276,6 +277,9 @@ export class Sound {
     else if (what === 'fire') {
       this.shot('burn', near * 0.6, 1.25);
       this.shot('boost', near * 0.6, 0.85);
+    } else if (what === 'oil') {
+      this.shot('splash', near * 0.8, 0.5);
+      this.shot('knock', near * 0.4, 0.7);
     } else {
       this.shot('knock', near * 0.8, 0.55);
       this.shot('thump', near * 0.6, 0.6);
@@ -288,6 +292,7 @@ export class Sound {
       this.shot('crash', near * 0.9, 0.8);
       this.shot('thump', near, 0.55);
     } else if (what === 'fire') this.shot('burn', near * 0.6, 1.5);
+    else if (what === 'oil') this.shot('splash', near * 0.6, 0.7);
   }
 
   fence(near: number): void {

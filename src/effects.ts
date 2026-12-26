@@ -8,7 +8,7 @@ import { seen } from './sim/glide';
 import { ALL } from './sim/damage';
 import { RULES } from './sim/flags';
 import { SICK } from './sim/infected';
-import { FLIP, moveOf, type Move } from './sim/moves';
+import { FLIP, moveOf, OIL, type Move } from './sim/moves';
 import { clamp } from './sim/noise';
 import type { RaceEvent } from './sim/race';
 import type { Way } from './sim/style';
@@ -24,8 +24,9 @@ const SIGN: Record<Move, string> = {
   hop: 'M24 10l10 12h-6v7h-8v-7h-6zM19 33v4M24 33v5M29 33v4',
   fire: 'M25 9c2 6 9 10 9 18a10 10 0 0 1-20 0c0-4 2-7 4-9 1 3 2 4 4 4 1-4 0-8 3-13z',
   flip: 'M12 36h24v-4H12zM18 28V19h-6l12-10 12 10h-6v9z',
+  oil: 'M24 8c5 8 8 12 8 16a8 8 0 0 1-16 0c0-4 3-8 8-16zM11 38c4-3 22-3 26 0',
 };
-const HIT: Record<Move, string> = { missile: 'Direct hit', flip: 'Up you go', fire: 'Hot wheels', hop: '' };
+const HIT: Record<Move, string> = { missile: 'Direct hit', flip: 'Up you go', fire: 'Hot wheels', oil: 'Slippery', hop: '' };
 const PRAISE: Record<Exclude<Way, 'move'>, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', exit: 'Clean exit', landing: 'Clean landing' };
 
 /** What trails behind whoever is infected. */
@@ -189,7 +190,12 @@ export class Effects {
         fx.burst(e.at, 14, 6, 5, { kind: 'glow', colour: '#ffcf5a', size: 0.17, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
         fx.burst(e.at, 12, 5, 3, { colour: '#c9a27c', size: 1.5, life: 1, alpha: 0.55, grow: 2 });
       } else if (e.move === 'fire') fx.burst(e.at, 14, 3, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.6, life: 0.45, alpha: 1, grow: -0.6 });
-      if (me || (!demo && e.by === mine)) this.chase.jolt(e.move === 'fire' ? 0.25 : me ? 0.7 : 0.4);
+      else if (e.move === 'oil') {
+        fx.burst(e.at, 12, 4, 3, { kind: 'drop', colour: '#0b090a', size: 0.2, life: 0.8, alpha: 1, gravity: 12, grow: 0 });
+        // Otherwise nobody would know why the wheel does nothing any more.
+        if (me && !demo) this.shout('Oil!', true);
+      }
+      if (me || (!demo && e.by === mine)) this.chase.jolt(e.move === 'fire' || e.move === 'oil' ? 0.25 : me ? 0.7 : 0.4);
     } else if (e.type === 'broke') {
       // The lava makes a noise of its own.
       if (!race.racers[e.id].burn) this.bang(e.at, this.heard(e, on), on);
@@ -350,6 +356,18 @@ export class Effects {
         const lv = v.body.linvel();
         fx.emit(at, v3(lv.x * 0.7, 1.8, lv.z * 0.7), { kind: 'glow', colour: Math.random() < 0.6 ? '#ff7a1c' : '#ffc04a', size: 0.6, life: 0.3, alpha: 1, spread: 0.6, grow: -0.6 });
         if (Math.random() < 0.3) fx.emit(at, v3(lv.x * 0.3, 1.6, lv.z * 0.3), { colour: '#2b2726', size: 0.7, life: 0.9, alpha: 0.4, grow: 2 });
+      }
+      if (v.oiled && v.grounded && speed > 3 && Math.random() < dt * (lean ? 20 : 45) && camera.position.distanceToSquared(pos as THREE.Vector3) < 80 ** 2) {
+        // The tyres throw off the oil.
+        const { local } = v.wheels[Math.floor(Math.random() * 4)];
+        const lv = v.body.linvel();
+        fx.emit(add(pos, rotate(rot, v3(local.x, local.y - 0.2, local.z))), v3(lv.x * 0.6, 2.4, lv.z * 0.6), { kind: 'drop', colour: '#0b090a', size: 0.15, life: 0.7, alpha: 1, gravity: 12, spread: 1.6, grow: 0 });
+      }
+      if (moveOf(r) === 'oil' && r.used < OIL.seconds && v.crewed && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
+        // It pours out of the valve at the back.
+        const from = add(pos, rotate(rot, v3(0, 0.35, -v.spec.half.z - 0.1)));
+        const lv = v.body.linvel();
+        for (let i = Math.ceil(dt * (lean ? 50 : 110)); i > 0; i--) fx.emit(from, v3(lv.x * 0.75, 0.6, lv.z * 0.75), { kind: 'drop', colour: i % 3 ? '#0b090a' : '#2a1c12', size: 0.26, life: 0.6, alpha: 1, gravity: 12, spread: 1.8, grow: 0 });
       }
       const life = race.flags?.lives[r.id];
       if (life && !life.out && life.health <= RULES.smoke && Math.random() < dt * (phone ? 8 : 16) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
