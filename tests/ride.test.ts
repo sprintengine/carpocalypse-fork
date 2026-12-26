@@ -270,6 +270,16 @@ describe('the bike of the game', () => {
     }
   });
 
+  it('can brake in the middle of a deep slide without spinning round', () => {
+    for (const fast of [24, 30, 36]) for (const steer of [-1, 0]) {
+      const { go } = field(fast, { ride });
+      expect(go(1.2, { ...GAS, ...LEFT }).out, `${fast} m/s`).toBeGreaterThan(38);
+      const seen = go(1, { brake: 1, steer });
+      expect(Math.max(seen.most, -seen.least), `${fast} m/s`).toBeLessThan(62);
+      expect(seen.speed, `${fast} m/s`).toBeGreaterThan(fast * 0.45);
+    }
+  });
+
   it('neither spins round nor falls over when it is flicked from side to side or comes down in a bend', () => {
     for (const fast of [12, 20, 28, 36]) {
       const { go } = field(fast, { ride });

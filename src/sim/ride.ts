@@ -49,6 +49,8 @@ export const RIDER = {
   /** How much of its hold the front tyre may use, how far the front wheel turns, in radians, and how quickly the arms turn it, in radians a second. */
   most: 0.95,
   lock: 0.8,
+  /** How far it turns to catch a slide, in radians. This has to be as far as the deepest slide, or whoever brakes in one spins round. */
+  reach: 1,
   arms: 9,
   /** How much of that they use to roll backwards, where the front wheel swings the nose round quickly. */
   reverse: 0.6,
@@ -124,7 +126,7 @@ export function bars(ride: Ride, r: Riding): number {
   const push = clamp(asked + r.slope + RIDER.counter * (wanted - r.askew) - RIDER.damp * r.extra, -RIDER.most, RIDER.most);
   const slip = ((Math.asin(push) * 2) / Math.PI) * r.peak * (Math.max(RIDER.slow, r.pace) / Math.max(r.pace, 1));
   // Hardly moving, the wheel just points where they want to go.
-  return clamp(lerp(r.lean * RIDER.lock * (r.back ? RIDER.reverse : 1), r.way + Math.atan(slip), clamp((r.pace - 2) / 3, 0, 1)), -RIDER.lock, RIDER.lock);
+  return clamp(lerp(r.lean * RIDER.lock * (r.back ? RIDER.reverse : 1), r.way + Math.atan(slip), clamp((r.pace - 2) / 3, 0, 1)), -RIDER.reach, RIDER.reach);
 }
 
 /** How far the back wheel may slip on the gas. The bend takes its part of the hold first, and a slide needs a wheel that spins. */
