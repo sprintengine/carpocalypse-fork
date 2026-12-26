@@ -11,8 +11,8 @@ export const BURST = {
   /** This much has to be there to begin, so that an empty one does not stutter. */
   least: 0.08,
 };
-/** How much of a full boost each thing earns: per second in the air, per metre of a slide, and at once for the others. */
-const PAY = { air: 0.12, airMost: 0.3, slide: 0.006, slideMost: 0.25, pass: 0.1, ram: 0.2, bomb: 0.1, move: 0.1, exit: 0.03, landing: 0.03 };
+/** How much of a full boost each thing earns: per second in the air, per metre of a slide, and at once for the others. A clean end of a slide earns what it is worth, which the vehicle knows. */
+const PAY = { air: 0.12, airMost: 0.3, slide: 0.006, slideMost: 0.25, pass: 0.1, ram: 0.2, bomb: 0.1, move: 0.1, landing: 0.03 };
 /** Shorter ones happen all the time, and they earn nothing. Seconds in the air, and metres of a slide. */
 const LEAST = { air: 0.9, slide: 15 };
 /** The back slips out in every hard bend. That earns nothing until the nose points further away from the way they go than the steering alone can turn it, as a sine. */
@@ -135,7 +135,7 @@ export class Style {
       this.fly(r, d, at[r.id], well);
       this.slide(r, d, well, dt);
       // The jets of a bike land it cleanly without any skill, so that is not worth anything either.
-      if (well && v.won && !(v.won === 'landing' && v.kind === 'bike' && r.used < 3)) this.pay(r, v.won, PAY[v.won]);
+      if (well && v.won && !(v.won === 'landing' && v.kind === 'bike' && r.used < 3)) this.pay(r, v.won, v.won === 'exit' ? v.gain : PAY[v.won]);
       // Nobody earns anything by bumping into their own team.
       for (const o of racers) if (this.race.foes(r, o)) this.meet(r, o, at[r.id], at[o.id], well);
     }
@@ -193,7 +193,7 @@ export class Style {
       this.pay(r, 'ram', PAY.ram);
       return;
     }
-    if (was <= 0 || was > 3 || along > 0 || !w.crewed || dot(closing, v.fwd) < 2) return;
+    if (was <= 0 || was > 3 || along > 0 || !w.crewed || v.ghost || w.ghost || dot(closing, v.fwd) < 2) return;
     const side = len(sub(way, add(mul(v.fwd, along), mul(v.up, dot(way, v.up)))));
     if (side - v.spec.wheelX - w.spec.wheelX > 1.8 || time - Math.max(this.doing[r.id].hitAt, this.doing[o.id].hitAt) < 0.5) return;
     this.paidAt[pair] = time;

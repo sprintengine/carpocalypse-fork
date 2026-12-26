@@ -44,6 +44,7 @@ export class Hud {
     set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6 * PACE)}<small> km/h</small>`);
     document.body.style.setProperty('--fuel', me.fuel.toFixed(3));
     document.body.classList.toggle('armed', r.bombs.ready(me));
+    document.body.classList.toggle('bombless', !me.armed);
     const { lit } = me.vehicle;
     $('#fuel').classList.toggle('lit', lit);
     // Once they have used it, they know the button.

@@ -50,7 +50,7 @@ export class Hunts {
 
   /** Whether somebody can be rammed at all. */
   private there(o: Racer): boolean {
-    return o.vehicle.crewed && !o.burn && !o.wait && o.finishedAt === null;
+    return o.vehicle.crewed && !o.vehicle.ghost && !o.burn && !o.wait && o.finishedAt === null;
   }
 
   of(r: Racer): Hunt | null {

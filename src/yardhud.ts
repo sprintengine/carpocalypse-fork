@@ -21,10 +21,12 @@ const VEHICLES: Record<VehicleKind, string> = { jeep: 'Jeep', bike: 'Bike', bugg
 const FOES: Record<Mood, string> = { attacks: 'Attacker', chases: 'Chaser', flees: 'Runner', parked: 'Parked car' };
 const STEERING: Record<'now' | 'pro' | FeelName, string> = { now: 'Before', drift: 'Drift', rally: 'Rally', look: 'Look', pro: 'Rally Pro' };
 const LETTERS = ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN'];
-const WEIGHTS: Record<Part, string> = { fall: 'Fall', springs: 'Springs', turning: 'Turning', tyres: 'Tyres', pulling: 'Pulling' };
+const WEIGHTS: Record<Part, string> = { fall: 'Fall', springs: 'Springs', turning: 'Turning', tyres: 'Tyres', pulling: 'Engine' };
 const HEAVIER = ['KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP'];
 /** What makes the car heavier. It outlasts a change of vehicle, too. */
 const heavy = new Set<Part>();
+/** Whether the boost flies. It outlasts a change of vehicle. */
+let rocket = true;
 /** How a car steers. Like the lines, it outlasts a change of vehicle. The panel of the bike keeps its own choice. */
 let steering: keyof typeof STEERING = 'pro';
 /** It is there while looking steers. It stays for the next vehicle, so that the mouse does too. */
@@ -64,6 +66,12 @@ export class YardHud extends ArenaHud {
       ['Clear', () => this.game.clear()],
       ['Lines', (b) => b.setAttribute('aria-pressed', String((lines = !lines))), lines],
     ]);
+    const fly = this.button('H', 'KeyH', 'Rocket', (b) => {
+      this.game.me.vehicle.rocket = rocket = !rocket;
+      b.ariaPressed = String(rocket);
+    });
+    fly.ariaPressed = String((this.game.me.vehicle.rocket = rocket));
+    this.bar.lastElementChild!.append(fly);
     this.bar.append(this.says, ...(this.panel ? [this.panel.root] : []), this.flew);
     document.body.append(this.bar);
     addEventListener('keydown', this.press);

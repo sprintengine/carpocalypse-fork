@@ -253,7 +253,10 @@ export class Infected extends Contest {
     const first = fresh[Math.floor(this.rand() * fresh.length)];
     this.began.add(first.id);
     this.first = first.id;
-    for (const r of racers) Object.assign(this.patients[r.id], { sick: r === first, ripe: 0, out: 0 });
+    for (const r of racers) {
+      Object.assign(this.patients[r.id], { sick: r === first, ripe: 0, out: 0 });
+      r.armed = true;
+    }
     // The first one starts anywhere, and the others in the nearest places that are not too near.
     const spots = [...this.spots];
     const [[x, z]] = spots.splice(Math.floor(this.rand() * spots.length), 1);

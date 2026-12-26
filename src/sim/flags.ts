@@ -286,6 +286,7 @@ export class Flags extends Contest {
     const own = spots[Math.floor(r.id / 2) % spots.length];
     const { x, z, yaw } = free(own) ? own : spots.find(free) ?? own;
     race.put(r, v3(x, race.track.heightAt(x, z) + 1.1, z), yaw);
+    race.haunt(r);
   }
 
   /** The match is over. The winners come first, and in each team whoever did the most. */

@@ -198,7 +198,7 @@ export const frost: MapData = {
   net: { ways: [crossing, jump(-1), jump(1), chute(-1), chute(1)], places: { blue: 0, purple: 520 }, finish: 500 },
   lava: (x, z) => (depth(x, z) > -4 && glacier(x, z) < 2 ? WATER : -Infinity),
   // Packed snow holds well. The lake hardly does, and a chute lies in between.
-  grip: (x, z) => lerp(lerp(0.92, 0.34, smoothstep(-1, 2, lake(x, z))), 0.7, smoothstep(0, 4, glacier(x, z))),
+  grip: (x, z) => lerp(lerp(0.92, 0.45, smoothstep(-1, 2, lake(x, z))), 0.7, smoothstep(0, 4, glacier(x, z))),
   main: { points: [], half: 8 },
   branches: [],
   river: [],

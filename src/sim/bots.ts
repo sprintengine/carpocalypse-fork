@@ -173,7 +173,7 @@ export class Bots {
   /** Whether somebody is close behind a bot that has boost to spare for a bomb. They do it to people more often than to each other, and the cunning ones do it most. */
   private chased(r: Racer): boolean {
     const rest = (28 - 16 * (r.mind?.sly ?? 0.4)) * (this.race.bite === 'easy' ? 2 : 1);
-    if (r.fuel < 0.4 || r.dropped < rest || !r.bot || r.vehicle.speed < 12) return false;
+    if (!r.armed || r.fuel < 0.4 || r.dropped < rest || !r.bot || r.vehicle.speed < 12) return false;
     const { pos, fwd } = r.vehicle;
     return this.race.racers.some((o) => {
       if (o === r || (o.bot && (o.id + r.id) % 4) || !o.vehicle.crewed) return false;

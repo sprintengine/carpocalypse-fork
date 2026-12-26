@@ -35,7 +35,7 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 :is(#bomb, .lob) path { fill: none; stroke: #ffb21f; stroke-width: 4; stroke-linecap: round; }
 :is(#bomb, .lob) { opacity: .35; transition: opacity .15s; }
 .armed :is(#bomb, .lob) { opacity: 1; }
-.touch:not([data-pad]) #bomb { display: none; }
+.touch:not([data-pad]) #bomb, .bombless :is(#bomb, .lob) { display: none; }
 /* The special move. The ring fills until it is ready again. */
 #move { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(44px, 10vh, 88px) + clamp(12px, 2vh, 18px) + clamp(30px, 5.5vh, 48px) + 22px); display: flex; align-items: center; gap: 10px; }
 #move b { padding: 0 .5em; border-radius: 1em; font-size: 16px; font-style: normal; line-height: 1.5; background: rgb(34 12 5 / .75); }
