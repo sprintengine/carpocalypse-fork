@@ -185,10 +185,15 @@ test('a bomb is not lost when the connection holds up the messages about it, and
     // It can also come with everything else that is on the road.
     const take = race.bombs.take.bind(race.bombs);
     race.bombs.take = (...x) => {
-      const count = (): number => race.bombs.list.filter((o) => o.owner === 1).length;
-      const n = count();
+      const ages = (): number[] => race.bombs.list.filter((o) => o.owner === 1).map((o) => o.age);
+      const had = ages();
       take(...x);
-      seen[i] += count() - n;
+      // An older one may have gone off meanwhile, so the number of them does not say enough.
+      for (const age of ages()) {
+        const same = had.findIndex((old) => Math.abs(old - age) < 0.5);
+        if (same < 0) seen[i]++;
+        else had.splice(same, 1);
+      }
     };
   });
   // First what the driver sends arrives late and all at once, then what the friend hears, and then nothing does.
