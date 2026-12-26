@@ -283,7 +283,7 @@ export class Bots {
     const c = r.controls;
     const vel = v.body.linvel();
     const slip = speed > 6 ? Math.atan2(vel.x * -v.fwd.z + vel.z * v.fwd.x, speed) : 0;
-    // A bike always slides round a bend, so what counts is where it goes and not where its nose points.
+    // A bot's bike always slides round a bend, so what counts is where it goes and not where its nose points.
     const angle = Math.atan2(side, ahead) - (bike ? slip : 0);
     // The others countersteer a little when the back slides out.
     c.steer = clamp((angle + (bike ? 0 : slip * 0.4)) * 2.6, -1, 1);

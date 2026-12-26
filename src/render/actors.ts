@@ -40,11 +40,12 @@ interface Actor {
 const NEAR = { body: 30, wheels: 14 };
 
 /**
- * How a bike leans: at most `most` radians in a bend, because it slides round on dirt and would slip if it leaned further, and half of what it can at a sideways pull of about half of `force`.
+ * How a bike leans: at most `most` radians in a bend, and half of what it can at a sideways pull of about half of `force`, in m/s². Each has two numbers. The first
+ * is for the bots, who slide round every bend and would slip if they leaned further, and the second for people. In a slide of `deep` radians people lean `less`. They keep their lean over a hop of up to `hop` seconds.
  * `level` is how much of a side slope it evens out, `quick` how fast it gets there, and `rider` how much of the lean the
  * rider takes back.
  */
-const LEAN = { most: 0.1, force: 26, level: 0.7, quick: 8, rider: 0.35 };
+const LEAN = { most: [0.1, 0.62], force: [26, 16], level: 0.7, quick: [8, 12], rider: [0.35, 0.35], deep: 0.5, less: 0.15, hop: 0.2 };
 /** How high the seat of the bike is, in metres above its middle. */
 const HIPS = 0.72;
 const GREEN = new THREE.Color(SICK);
@@ -172,9 +173,9 @@ export class Actors {
         const y = s.wheelY + s.travel - 12 / 105 - drop;
         w.mount.position.y += (y - w.mount.position.y) * Math.min(1, dt * 25);
         w.spin.rotation.x = sim[0].spin;
-        // The front wheel of a sliding bike points down the road, whichever way the rest of it points.
+        // The front wheel of a bot's bike, which always slides, points down the road, whichever way the rest of it points.
         const slide = v.speed > 3 ? v.askew : 0;
-        if (sim[0].front) w.mount.rotation.y = bike ? THREE.MathUtils.clamp(v.steerAngle * (slide ? 0.3 : 0.8) - slide, -0.8, 0.8) : v.shown;
+        if (sim[0].front) w.mount.rotation.y = bike && !v.ride ? THREE.MathUtils.clamp(v.steerAngle * (slide ? 0.3 : 0.8) - slide, -0.8, 0.8) : v.shown;
         // Here all four wheels seem to steer.
         else if (!bike) w.mount.rotation.y = v.feel?.name === 'look' ? -v.steerAngle * 0.7 : v.hindAngle;
       });
@@ -213,20 +214,21 @@ export class Actors {
   /** Leans a bike into its bend. The physics keeps it square to the ground, so this is only for the eye. */
   private tip(a: Actor, r: Racer, dt: number): void {
     const v = r.vehicle;
+    const own = v.ride ? 1 : 0;
     let want = 0;
     if (v.crewed) {
-      // The lean comes from how hard it really turns, and not from the key that is down.
-      const bend = v.grounded ? LEAN.most * Math.tanh((v.body.angvel().y * v.speed) / LEAN.force) : 0;
+      // The lean comes from how hard it really turns, and not from the key that is down. For people that is the way that it goes, because the nose also swings when a slide begins or ends.
+      const bend = v.grounded || (own && v.airTime < LEAN.hop) ? LEAN.most[own] * (1 - own * LEAN.less * Math.min(1, Math.abs(v.askew) / LEAN.deep)) * Math.tanh(((own ? v.bending : v.body.angvel().y) * v.speed) / LEAN.force[own]) : 0;
       // On a slope that falls away to the side, the rider stays nearly upright.
       side.set(1, 0, 0).applyQuaternion(a.q1);
       want = -bend - THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(side.y, -1, 1)), -0.5, 0.5) * LEAN.level;
     }
-    a.lean += (want - a.lean) * (1 - Math.exp(-LEAN.quick * dt));
+    a.lean += (want - a.lean) * (1 - Math.exp(-LEAN.quick[own] * dt));
     // It turns where the tyres touch the ground, so that the wheels do not swing out to the side.
     const { tilt, wheels } = a.model;
     pivot(tilt, a.lean, (wheels[0].mount.position.y + wheels[1].mount.position.y) / 2 - v.spec.wheelR);
     // The rider leans less than the bike does.
-    if (a.seated) pivot(a.seated, -a.lean * LEAN.rider, HIPS);
+    if (a.seated) pivot(a.seated, -a.lean * LEAN.rider[own], HIPS);
   }
 
   /** Lets the wheels go that have just come off, and hides them on the vehicle. */

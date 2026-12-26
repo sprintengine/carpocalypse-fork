@@ -54,8 +54,8 @@ export class Input {
       this.answer = '';
     }, true);
     addEventListener('keydown', (e) => {
-      // Somebody who types a name or a code is not driving.
-      if (e.target instanceof HTMLInputElement) return;
+      // Somebody who types a name or a code is not driving. Somebody who has a hand on a slider may be.
+      if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return;
       if (e.code && !this.typed) {
         this.typed = true;
         this.onDevice();
