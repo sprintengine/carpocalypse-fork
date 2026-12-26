@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BIKE_POSE, PARTS, PART_SIZE, SEAT_POSE, SEATS, type Part } from '../../sim/ragdoll';
-import { SPECS, type VehicleKind } from '../../sim/vehicle';
+import { isBig, SPECS, type VehicleKind } from '../../sim/vehicle';
 import { Kit, mat, sides, type Finish, type XYZ } from '../kit';
 import { markOf, type Livery } from './livery';
 
@@ -15,17 +15,21 @@ export const RUBBER = '#1c1b1c';
 
 export const RIM = '#6e6660';
 
-/** The truck has six smaller wheels where the physics has four. */
-export const TRUCK_WHEEL = 0.68;
+/** The truck and the tanker have six smaller wheels where the physics has four. */
+const BIG_WHEEL = 0.68;
+/** How large the wheels of each vehicle look. */
+export const wheelOf = (kind: VehicleKind): number => (isBig(kind) ? BIG_WHEEL : SPECS[kind].wheelR);
+/** Where the two back axles of those two are. The physics has one, halfway between them. */
+export const TANDEM: Partial<Record<VehicleKind, [number, number]>> = { truck: [-0.86, -2.22], tanker: [-1.24, -2.7] };
 
 /** How wide the tyres are, in metres. */
-const TYRE_W: Record<VehicleKind, number> = { jeep: 0.44, bike: 0.24, buggy: 0.48, truck: 0.66 };
+const TYRE_W: Record<VehicleKind, number> = { jeep: 0.44, bike: 0.24, buggy: 0.48, truck: 0.66, tanker: 0.66 };
 
 /** Snow chains round a tyre from `addWheel`: a loop on each side wall, and one long chain that zigzags between them over the tread. */
 export function addChains(k: Kit, kind: VehicleKind): Kit {
-  const R = kind === 'truck' ? TRUCK_WHEEL : SPECS[kind].wheelR;
+  const R = wheelOf(kind);
   const h = TYRE_W[kind] / 2;
-  const size = { jeep: 0.041, bike: 0.028, buggy: 0.041, truck: 0.052 }[kind];
+  const size = { jeep: 0.041, bike: 0.028, buggy: 0.041, truck: 0.052, tanker: 0.052 }[kind];
   const links: THREE.BufferGeometry[] = [];
   // Every second link stands on its edge, half sunk into the rubber. Little of it shows, so a small bar will do.
   const flat = new THREE.TorusGeometry(size * 0.8, size * 0.3, 3, sides(6)).scale(0.95, 1.9, 1).toNonIndexed();
@@ -63,7 +67,7 @@ export function addChains(k: Kit, kind: VehicleKind): Kit {
 
 /** A fat tyre with deep, chunky tread that wraps over its shoulders, on a rim with bolts. */
 export function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4()): Kit {
-  const R = kind === 'truck' ? TRUCK_WHEEL : SPECS[kind].wheelR;
+  const R = wheelOf(kind);
   const moto = kind === 'bike';
   const W = TYRE_W[kind];
   const h = W / 2;

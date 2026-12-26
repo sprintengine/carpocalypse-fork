@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import type { VehicleKind } from '../../sim/vehicle';
-import { SPECS } from '../../sim/vehicle';
 import type { Gear, Outfit } from '../../sim/gear';
 import { Kit, mat, sides, type XYZ } from '../kit';
 import { markOf, type Livery } from './livery';
-import { BODY, chain, hazard, IRON, onSide, PIPE, skull, spike, TRUCK_WHEEL } from './parts';
+import { BODY, chain, hazard, IRON, onSide, PIPE, skull, spike, wheelOf } from './parts';
 
 const BONE = '#d8c7a0';
 const CHAIN = '#b3aaa0';
@@ -52,6 +51,15 @@ const FIT: Record<Exclude<VehicleKind, 'bike'>, Fit> = {
     tall: 0.42,
     flag: [1.02, 1.1, -2.66],
     trophy: { at: [0, 1.44, 1.94], size: 0.6 },
+  },
+  tanker: {
+    front: { y: 0.1, z: 3.42, w: 1.36, h: 0.6 },
+    side: { x: 1.04, y: 0.74, z: 1.1, long: 0.9, tall: 0.8 },
+    hooks: [[1.02, 1.1, 1.55], [1.16, 0.98, 0.1], [1.16, 0.98, -1.45], [1.16, 0.98, -3.0]],
+    edge: [[0.66, 2.16, -2.85], [0.66, 2.16, -0.05]],
+    tall: 0.42,
+    flag: [0.98, 1.0, -3.0],
+    trophy: { at: [0, 1.5, 2.6], size: 0.62 },
   },
 };
 
@@ -289,8 +297,8 @@ export function dressFork(k: Kit, gear: Gear, look: Livery): Kit {
 
 /** A blade that is bolted to the outside of a wheel and turns with it. `side` is 1 for the left and -1 for the right. */
 export function saw(k: Kit, kind: VehicleKind, side: number): Kit {
-  const R = kind === 'truck' ? TRUCK_WHEEL : SPECS[kind].wheelR;
-  const x = side * ({ jeep: 0.24, bike: 0.13, buggy: 0.26, truck: 0.35 }[kind]);
+  const R = wheelOf(kind);
+  const x = side * ({ jeep: 0.24, bike: 0.13, buggy: 0.26, truck: 0.35, tanker: 0.35 }[kind]);
   const r = R * (kind === 'bike' ? 0.52 : 0.66);
   const n = 14;
   const shape = new THREE.Shape();

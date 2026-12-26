@@ -2,6 +2,7 @@ import { Edges } from './edges';
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
 import type { Sample } from './track';
+import { OILED } from './vehicle';
 
 /** Whom a bot is after, and which way it wants to push them: 1 is to the right of the road, and -1 to the left. */
 export interface Hunt { prey: Racer; side: 1 | -1; until: number }
@@ -41,11 +42,12 @@ export class Hunts {
     return r.mind?.temper ?? 0.3;
   }
 
-  /** How well the ground holds somebody. */
+  /** How well the ground holds somebody, with whatever is on their tyres. */
   hold(r: Racer): number {
     const { x, y, z } = r.vehicle.pos;
     const { track } = this.race;
-    return track.tyresAt(x, y, z).grip * (track.map.grip?.(x, z) ?? 1);
+    const ground = track.tyresAt(x, y, z).grip * (track.map.grip?.(x, z) ?? 1);
+    return r.vehicle.oiled ? Math.min(ground, OILED) : ground;
   }
 
   /** Whether somebody can be rammed at all. */

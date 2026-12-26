@@ -83,7 +83,7 @@ export class Chase {
       this.yaw += Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) * (1 - Math.exp(-5.5 * dt));
     }
     if (me.finishedAt !== null) this.yaw += dt * 0.7;
-    const size = { jeep: 6.9, buggy: 6.7, truck: 9, bike: 5.4 }[v.kind] + (portrait ? 3 : 0);
+    const size = { jeep: 6.9, buggy: 6.7, truck: 9, tanker: 11, bike: 5.4 }[v.kind] + (portrait ? 3 : 0);
     // A driver in the air is small, so the camera goes nearer.
     const back = flying ? 5 : size + fast * 0.05;
     if (track.net && !flying && v.grounded) this.tip += (clamp(-v.fwd.y, 0, 0.5) - this.tip) * (1 - Math.exp(-3 * dt));

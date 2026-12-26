@@ -342,6 +342,8 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #picks [aria-pressed="true"] { box-shadow: 0 0 0 3px #ffd21f; }
 #picks { align-items: end; }
 #extras { display: grid; justify-items: start; }
+/* Five vehicles, the two words and the yellow button have to fit side by side. */
+@media (max-width: 1100px) and (orientation: landscape) { #picks { gap: 6px; } #picks [data-kind] { width: 7vw; min-width: 44px; } }
 #shop, #chains { padding: 0 .5em; min-height: 44px; font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
 #shop:hover, #chains:hover, #chains[aria-pressed="true"] { color: #ffd21f; }
 #picks :is(#shop, #chains) { width: auto; height: auto; transform: none; filter: none; white-space: nowrap; }
@@ -472,6 +474,8 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
   #about h2 { font-size: 18vw; }
   #picks { bottom: calc(var(--low) + 100px); flex-wrap: wrap; row-gap: 0; }
   #extras { display: flex; }
+  /* All five of them in one row. */
+  #picks [data-kind] { width: 14.5vw; min-width: 0; }
   #fit { top: calc(max(3.5vh, 14px) + 182px); }
   #modes { gap: 2.4vw; }
   #modes button { padding: 0 .2em; font-size: min(4.9vw, 30px); }

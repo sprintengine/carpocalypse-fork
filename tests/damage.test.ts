@@ -5,7 +5,7 @@ import { trackOf } from '../src/sim/maps';
 import { initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import type { Track } from '../src/sim/track';
 import { add, rotate, v3, yawQ } from '../src/sim/vec';
-import { G_WORLD, type VehicleKind } from '../src/sim/vehicle';
+import { G_WORLD, isBig, type VehicleKind } from '../src/sim/vehicle';
 
 // Physics takes a while on a busy machine.
 vi.setConfig({ testTimeout: 60_000 });
@@ -16,7 +16,7 @@ beforeAll(async () => {
   track = trackOf('canyon');
 });
 
-const CARS: VehicleKind[] = ['jeep', 'buggy', 'truck'];
+const CARS: VehicleKind[] = ['jeep', 'buggy', 'truck', 'tanker'];
 
 /** One person on the long straight behind the start line, a while after the start. */
 function alone(kind: VehicleKind): { race: Race; r: Racer; yaw: number } {
@@ -94,8 +94,8 @@ function post(kind: VehicleKind, side: number, speed: number): { lost: number; t
 }
 
 test.each(CARS)('a hit on a wheel of a %s takes off that wheel, and the same hit on the nose does not', (kind) => {
-  const { wheel, body } = kind === 'truck' ? TRUCK : HARD;
-  const wide = kind === 'truck' ? 0.95 : 0.8;
+  const { wheel, body } = isBig(kind) ? TRUCK : HARD;
+  const wide = isBig(kind) ? 0.95 : 0.8;
   // Just hard enough for a wheel. A post at the corner turns the vehicle aside, so that needs more speed for the same hit.
   for (const [side, bit] of [[wide, 0], [-wide, 1]]) {
     let hit = { lost: 0, thrown: false, impact: 0 };

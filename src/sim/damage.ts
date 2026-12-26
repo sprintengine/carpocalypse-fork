@@ -1,5 +1,5 @@
 import type { Race, Racer } from './race';
-import { PACE, type VehicleKind } from './vehicle';
+import { isBig, PACE, type VehicleKind } from './vehicle';
 import { add, dot, len, mul, rotate, sub, v3, type V3 } from './vec';
 
 /** How long a wreck lies on the road before it is whole again, in seconds of the race. Bikes throw their riders more often, so it takes them less. */
@@ -20,7 +20,7 @@ const ROOF = 0.8;
  * four wheels, which nearly never breaks anything.
  */
 export const HARD = { wheel: 8, body: 17, wreck: 25, landing: 22 };
-/** The truck stands more, and its wheels most of all. */
+/** The truck and the tanker stand more, and their wheels most of all. */
 export const TRUCK = { wheel: 14, body: 24, wreck: 31, landing: 28 };
 /** A wheel can be hit this far inwards from its middle, and this far beyond the tyre, in metres. */
 const ZONE = { inwards: 0.5, beyond: 0.25 };
@@ -114,7 +114,7 @@ export class Damage {
   private crash(r: Racer, s: State): void {
     const v = r.vehicle;
     const impact = this.felt(r);
-    const hard = v.kind === 'truck' ? TRUCK : HARD;
+    const hard = isBig(v.kind) ? TRUCK : HARD;
     if (s.roof > ROOF || (!v.cleanLanding && impact > hard.wreck)) return this.race.throwRider(r);
     if (impact < hard.wheel || (v.lost && s.since < AGAIN)) return;
     if (v.cleanLanding && v.impact < hard.landing) return;

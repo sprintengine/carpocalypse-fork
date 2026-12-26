@@ -22,14 +22,15 @@ export interface Ride {
   weight: number;
 }
 
-export type RideName = 'grip' | 'dirt' | 'loose';
+export type RideName = 'grip' | 'dirt' | 'loose' | 'sharp';
 export const RIDES: Record<RideName, Ride> = {
   grip: { grip: 1.1, turn: 1.1, quick: 9, from: 22, slide: 0.3, settle: 7, weight: 0.8 },
   dirt: { grip: 1, turn: 1, quick: 8, from: 18, slide: 0.5, settle: 5, weight: 1 },
   loose: { grip: 0.92, turn: 1, quick: 8, from: 11, slide: 0.75, settle: 3, weight: 1.2 },
+  sharp: { grip: 1, turn: 2, quick: 16, from: 18, slide: 1, settle: 10, weight: 1 },
 };
 /** How people ride everywhere but in the test yard. */
-export const RIDE = RIDES.dirt;
+export const RIDE = RIDES.sharp;
 
 /**
  * The rider, who only has the handlebars and the right hand. The bike itself runs on the tyres of `tyre.ts`, and how far it slides follows from them.
@@ -48,6 +49,8 @@ export const RIDER = {
   /** How much of its hold the front tyre may use, how far the front wheel turns, in radians, and how quickly the arms turn it, in radians a second. */
   most: 0.95,
   lock: 0.8,
+  /** How far it turns to catch a slide, in radians. This has to be as far as the deepest slide, or whoever brakes in one spins round. */
+  reach: 1,
   arms: 9,
   /** How much of that they use to roll backwards, where the front wheel swings the nose round quickly. */
   reverse: 0.6,
@@ -123,7 +126,7 @@ export function bars(ride: Ride, r: Riding): number {
   const push = clamp(asked + r.slope + RIDER.counter * (wanted - r.askew) - RIDER.damp * r.extra, -RIDER.most, RIDER.most);
   const slip = ((Math.asin(push) * 2) / Math.PI) * r.peak * (Math.max(RIDER.slow, r.pace) / Math.max(r.pace, 1));
   // Hardly moving, the wheel just points where they want to go.
-  return clamp(lerp(r.lean * RIDER.lock * (r.back ? RIDER.reverse : 1), r.way + Math.atan(slip), clamp((r.pace - 2) / 3, 0, 1)), -RIDER.lock, RIDER.lock);
+  return clamp(lerp(r.lean * RIDER.lock * (r.back ? RIDER.reverse : 1), r.way + Math.atan(slip), clamp((r.pace - 2) / 3, 0, 1)), -RIDER.reach, RIDER.reach);
 }
 
 /** How far the back wheel may slip on the gas. The bend takes its part of the hold first, and a slide needs a wheel that spins. */

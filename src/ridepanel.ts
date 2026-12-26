@@ -2,7 +2,7 @@ import { ends, KNOBS, moved, PARTS, rideOf, said, shown, told, tunedFrom, type T
 import { RIDES, type Ride, type RideName } from './sim/ride';
 
 const KEY = 'yard-bike';
-export const BIKES: Record<Tuned['pick'], string> = { now: 'Before', grip: 'Grip', dirt: 'Dirt bike', loose: 'Loose' };
+export const BIKES: Record<Tuned['pick'], string> = { now: 'Before', grip: 'Grip', dirt: 'Dirt bike', loose: 'Loose', sharp: 'Sharp' };
 /** Whether the panel is folded away. It outlasts a change of vehicle. On a phone it would cover much of the picture. */
 let folded = innerHeight < 600;
 

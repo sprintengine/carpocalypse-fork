@@ -35,8 +35,8 @@ export const CAST: Character[] = ([
   ['Turbo Tina', 'buggy', 0.8, 0.8], ['Bonk', 'buggy', 0.9, 0.3],
   ['Wobble', 'truck', 0.2, 0.2], ['Mudge', 'truck', 0.5, 0.5],
   ['Sprocket', 'bike', 0.2, 0.5], ['Pickles', 'bike', 0.1, 0.7],
-  ['Granny', 'buggy', 0.95, 0.9], ['Clutch', 'jeep', 0.4, 0.5],
-  ['Pepper', 'bike', 0.85, 0.9], ['Spud', 'truck', 0.1, 0.1],
+  ['Granny', 'tanker', 0.95, 0.9], ['Clutch', 'tanker', 0.4, 0.5],
+  ['Pepper', 'tanker', 0.85, 0.9], ['Spud', 'tanker', 0.1, 0.1],
 ] as const).map(([name, kind, temper, sly], i) => ({ name, kind, temper, sly, colour: PAINT + i }));
 
 export const characterOf = (id: number): Character => CAST[id % CAST.length];

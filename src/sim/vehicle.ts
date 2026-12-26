@@ -15,8 +15,10 @@ import { add, cross, dot, len, mul, norm, rotate, sub, v3, yawQ, type Q4, type V
  */
 export const PACE = 1;
 
-export type VehicleKind = 'jeep' | 'bike' | 'buggy' | 'truck';
-export const KINDS: VehicleKind[] = ['jeep', 'bike', 'buggy', 'truck'];
+export type VehicleKind = 'jeep' | 'bike' | 'buggy' | 'truck' | 'tanker';
+export const KINDS: VehicleKind[] = ['jeep', 'bike', 'buggy', 'truck', 'tanker'];
+/** The truck and the tanker are tall, tough and heavy, and roll on six wheels where the physics has four. */
+export const isBig = (kind: VehicleKind): boolean => kind === 'truck' || kind === 'tanker';
 
 export interface Spec {
   mass: number;
@@ -37,6 +39,8 @@ export interface Spec {
   /** How well the back tyres hold, compared with the front ones. */
   tail: number;
   steer: number;
+  /** How far the back wheels turn the other way when it goes slowly, compared with the front ones. It gets something long round a tight bend. */
+  hind: number;
   /** How much of the power goes to the front wheels. Without any, the back kicks out more, and with some the vehicle pulls better on ice. */
   pull: number;
   /** The boost that the driver earns: how many seconds a full one lasts, and the top speed with it, compared with normal. */
@@ -44,10 +48,11 @@ export interface Spec {
 }
 
 export const SPECS: Record<VehicleKind, Spec> = {
-  jeep: { mass: 1400, half: v3(0.92, 0.5, 1.85), boxY: 0.32, wheelR: 0.55, wheelX: 0.98, front: 1.3, rear: -1.3, wheelY: -0.42, travel: 0.45, accel: 12.5, vmax: 34.4, grip: 1.5, tail: 0.68, steer: 0.55, pull: 0.3, boost: { seconds: 3, top: 1.22 } },
-  bike: { mass: 260, half: v3(0.24, 0.42, 0.8), boxY: 0.28, wheelR: 0.42, wheelX: 0.26, front: 0.8, rear: -0.74, wheelY: -0.3, travel: 0.42, accel: 14.5, vmax: 37, grip: 1.55, tail: 0.82, steer: 0.5, pull: 0, boost: { seconds: 1.8, top: 1.45 } },
-  buggy: { mass: 950, half: v3(0.85, 0.42, 1.8), boxY: 0.25, wheelR: 0.54, wheelX: 1.08, front: 1.55, rear: -1.35, wheelY: -0.34, travel: 0.55, accel: 12.6, vmax: 34, grip: 1.55, tail: 0.68, steer: 0.55, pull: 0, boost: { seconds: 3, top: 1.22 } },
-  truck: { mass: 2700, half: v3(1.1, 0.68, 2.45), boxY: 0.62, wheelR: 0.78, wheelX: 1.25, front: 1.62, rear: -1.62, wheelY: -0.42, travel: 0.55, accel: 10.6, vmax: 31, grip: 1.42, tail: 0.6, steer: 0.5, pull: 0.3, boost: { seconds: 4, top: 1.14 } },
+  jeep: { mass: 1400, half: v3(0.92, 0.5, 1.85), boxY: 0.32, wheelR: 0.55, wheelX: 0.98, front: 1.3, rear: -1.3, wheelY: -0.42, travel: 0.45, accel: 12.5, vmax: 34.4, grip: 1.5, tail: 0.68, steer: 0.55, hind: 0, pull: 0.3, boost: { seconds: 3, top: 1.22 } },
+  bike: { mass: 260, half: v3(0.24, 0.42, 0.8), boxY: 0.28, wheelR: 0.42, wheelX: 0.26, front: 0.8, rear: -0.74, wheelY: -0.3, travel: 0.42, accel: 14.5, vmax: 37, grip: 1.55, tail: 0.82, steer: 0.5, hind: 0, pull: 0, boost: { seconds: 1.8, top: 1.45 } },
+  buggy: { mass: 950, half: v3(0.85, 0.42, 1.8), boxY: 0.25, wheelR: 0.54, wheelX: 1.08, front: 1.55, rear: -1.35, wheelY: -0.34, travel: 0.55, accel: 12.6, vmax: 34, grip: 1.55, tail: 0.68, steer: 0.55, hind: 0, pull: 0, boost: { seconds: 3, top: 1.22 } },
+  truck: { mass: 2700, half: v3(1.1, 0.68, 2.45), boxY: 0.62, wheelR: 0.78, wheelX: 1.25, front: 1.62, rear: -1.62, wheelY: -0.42, travel: 0.55, accel: 10.6, vmax: 31, grip: 1.42, tail: 0.6, steer: 0.5, hind: 0, pull: 0.3, boost: { seconds: 4, top: 1.14 } },
+  tanker: { mass: 3500, half: v3(1.12, 0.95, 3.2), boxY: 0.9, wheelR: 0.78, wheelX: 1.25, front: 2.25, rear: -2, wheelY: -0.42, travel: 0.55, accel: 9.8, vmax: 29.7, grip: 1.42, tail: 0.66, steer: 0.55, hind: 0.5, pull: 0.3, boost: { seconds: 6, top: 1.2 } },
 };
 
 export interface Controls {
@@ -73,11 +78,16 @@ const SCORCHED = { top: 0.74, grip: 0.8 };
 /**
  * Chains on the tyres. They bite a little better everywhere, by `more`, and make up for `lack` of the grip that mud, snow or ice takes
  * away. The mud itself stays the same: it slows people down as much as before. `top` is the top speed that is left, also with a boost of their own. Only a strip on the
- * road throws them as far as everybody else, because a jump may follow it.
+ * road throws them as far as everybody else, because a jump may follow it. They are no help while there is
+ * oil on the tyres. Nobody loses so much that they cannot go `least` m/s, or a tanker would fall short of the river jump.
  */
-export const CHAINS = { more: 0.15, lack: 0.6, top: 0.88 };
+export const CHAINS = { more: 0.15, lack: 0.6, top: 0.88, least: 27.3 };
+/** The top speed that chains leave a vehicle, compared with normal. */
+export const chainedTop = ({ vmax }: Spec): number => Math.max(CHAINS.top, Math.min(1, CHAINS.least / vmax));
 /** The grip with chains on the tyres, for ground that leaves this much without them. */
 export const chained = (grip: number): number => grip * (1 + CHAINS.more) + Math.max(0, 1 - grip) * CHAINS.lack;
+/** How well tyres with oil on them hold, compared with dry ground. It is a little worse than on ice. */
+export const OILED = 0.3;
 /** Collision groups: the world, the vehicles, and the thrown riders. Riders pass through vehicles. */
 export const G_WORLD = (0x0001 << 16) | 0xffff;
 export const G_VEHICLE = (0x0002 << 16) | 0x0013;
@@ -198,6 +208,8 @@ export class Vehicle {
   readonly body: RAPIER.RigidBody;
   readonly wheels: Wheel[] = [];
   steerAngle = 0;
+  /** The same for the back wheels, which only turn on something long. */
+  hindAngle = 0;
   /** Speed along the nose. */
   speed = 0;
   grounded = 0;
@@ -228,6 +240,8 @@ export class Vehicle {
   jet = 0;
   /** Seconds that the tyres are still scorched from driving through fire. */
   scorched = 0;
+  /** Seconds that there is still oil on the tyres. */
+  oiled = 0;
   /** The boost that the driver earned is on. */
   lit = false;
   up = v3(0, 1, 0);
@@ -358,9 +372,10 @@ export class Vehicle {
     const [w, h, l, m] = [half.x * 2, half.y * 2, half.z * 2, mass / 12];
     return [
       mass,
-      // A truck is tall, so its weight sits lower. Otherwise it rolls over in every fast bend.
-      v3(0, { bike: 0, jeep: -0.12, buggy: -0.12, truck: -0.4 }[this.kind], 0),
-      v3(m * (h * h + l * l) * 1.3, m * (w * w + l * l) * 1.15 * this.weighs.inertia, m * (w * w + h * h) * 1.9),
+      // A truck and a tanker are tall, so their weight sits lower. Otherwise they roll over in every fast bend.
+      v3(0, { bike: 0, jeep: -0.12, buggy: -0.12, truck: -0.4, tanker: -0.75 }[this.kind], 0),
+      // Most of the oil lies near the middle, or the tanker would hardly turn at all.
+      v3(m * (h * h + l * l) * 1.3, m * (w * w + l * l) * (this.kind === 'tanker' ? 0.8 : 1.15) * this.weighs.inertia, m * (w * w + h * h) * 1.9),
       { x: 0, y: 0, z: 0, w: 1 },
     ];
   }
@@ -384,9 +399,9 @@ export class Vehicle {
     this.body.setLinvel(v3(Math.sin(yaw) * speed, 0, Math.cos(yaw) * speed), true);
     this.body.setAngvel(v3(), true);
     this.expected = this.body.linvel();
-    this.steerAngle = 0;
+    this.steerAngle = this.hindAngle = 0;
     this.airTime = 0;
-    this.nitro = this.jet = this.scorched = 0;
+    this.nitro = this.jet = this.scorched = this.oiled = 0;
     [this.slid, this.headed] = [0, null];
     [this.bending, this.went, this.lately] = [0, null, 0];
     this.wind(speed);
@@ -453,6 +468,8 @@ export class Vehicle {
       this.steerAngle += clamp(clamp(-ctl.steer * lock - slide * PRO.help, -0.7, 0.7) - this.steerAngle, -weight.hand * dt, weight.hand * dt);
     } else if (!ride) this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
+    this.hindAngle = -this.steerAngle * s.hind * slowly(pace);
+
     const depth = WATER_Y - floor;
     this.inWater = !this.track.map.lava && depth > 0.15 && this.track.heightAt(pos.x, pos.z) < WATER_Y;
     const verge = this.track.map.arena ? VERGE.arena : lerp(VERGE.arena, VERGE.road, clamp((pace - VERGE.from) / (VERGE.to - VERGE.from), 0, 1));
@@ -460,13 +477,16 @@ export class Vehicle {
     const road = deck ? 1 : this.track.maskAt(pos.x, pos.z, 0);
     this.mud = deck ? 0 : this.track.maskAt(pos.x, pos.z, 1);
     const tyres = this.track.tyresAt(pos.x, pos.y, pos.z);
-    const hold = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
+    const ground = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
+    // The river washes the oil off, and puts out any fire.
+    if (this.inWater) this.oiled = this.scorched = 0;
+    const hold = this.oiled ? Math.min(ground, OILED) : ground;
     const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);
     const wide = 1 - WIDE.gas * (feel ? feel.wide : bike ? BIKE.wide : 1) * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
     const bare = (1 - this.mud * 0.14 - (this.inWater ? 0.12 : 0)) * hold;
-    const gripMul = (this.chains ? chained(bare) : bare) * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
+    const gripMul = (this.chains && !this.oiled ? chained(bare) : bare) * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
 
-    const slip = slipOn(hold, this.mud, pro ? this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip : undefined);
+    const slip = slipOn(hold, this.mud, pro && !this.oiled ? this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip : undefined);
     let riding: Riding | null = null;
     if (ride) {
       Object.assign(slip, { peak: slip.peak * RIDER.peak, slow: RIDER.slow });
@@ -492,14 +512,14 @@ export class Vehicle {
     const lame = this.crewed && !!this.lost;
     const sag = gravity / 105;
     this.nitro = Math.max(0, this.nitro - dt);
-    // The river puts out any fire.
-    this.scorched = this.inWater ? 0 : Math.max(0, this.scorched - dt);
+    this.scorched = Math.max(0, this.scorched - dt);
+    this.oiled = Math.max(0, this.oiled - dt);
     if (this.jet) {
       this.jet = Math.max(0, this.jet - dt);
       body.applyImpulse(v3(0, s.mass * JET * dt, 0), true);
     }
     // The two kinds do not add up, so nobody flies further than the strips allow.
-    const own = this.lit ? s.boost.top * (this.chains ? CHAINS.top : 1) : 0;
+    const own = this.lit ? s.boost.top * (this.chains ? chainedTop(s) : 1) : 0;
     const fast = Math.max(own, this.nitro > 0 ? this.nitroTop : 0);
     // The back only lets go while the driver turns hard. Otherwise the vehicle would go on turning after a tap.
     const loose = 1 - (1 - s.tail) * (1 - CALM.hold * rush(pace)) * clamp((Math.abs(this.steerAngle) / maxSteer - 0.35) / 0.5, 0, 1);
@@ -508,7 +528,7 @@ export class Vehicle {
     const slow = lame ? 0 : slowly(pace);
     const front = 0.5 + (s.pull - 0.5) * slow;
     const kicked = 1 - (1 - TIGHT.tail[this.wild]) * slow * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
-    const top = s.vmax * this.boost * (this.chains ? CHAINS.top : 1) * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1) * (this.scorched ? SCORCHED.top : 1);
+    const top = s.vmax * this.boost * (this.chains ? chainedTop(s) : 1) * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1) * (this.scorched ? SCORCHED.top : 1);
     // The weight of a bike sits above its origin. The others count from the origin, and are tuned to that.
     const heart = ride ? body.worldCom() : pos;
     const high = ride ? Math.min(0.5, RIDER.high * ride.weight) : 0;
@@ -551,7 +571,7 @@ export class Vehicle {
       const load = clamp(k * (full - dist) - damp[closing < 0 ? 0 : 1] * closing, 0, perWheel * 75);
       body.applyImpulseAtPoint(mul(up, load * dt), contact, true);
 
-      const a = w.front ? this.steerAngle : 0;
+      const a = w.front ? this.steerAngle : this.hindAngle;
       let f = add(mul(fwd, Math.cos(a)), mul(left, Math.sin(a)));
       f = norm(sub(f, mul(n, dot(f, n))));
       const side = cross(n, f);
@@ -722,7 +742,7 @@ export class Vehicle {
     if (!this.lit) return;
     const now = body.linvel();
     const along = dot(now, fwd);
-    const push = ROCKET.push * clamp((this.spec.vmax * this.spec.boost.top * (this.chains ? CHAINS.top : 1) - along) / 4, 0, 1);
+    const push = ROCKET.push * clamp((this.spec.vmax * this.spec.boost.top * (this.chains ? chainedTop(this.spec) : 1) - along) / 4, 0, 1);
     const high = clamp((pos.y - this.track.heightAt(pos.x, pos.z) - ROCKET.ceiling + 10) / 10, 0, 1);
     const flat = norm(v3(fwd.x, 0, fwd.z));
     // What goes past the nose sideways turns into the way that it points, or it would fly on as before.
@@ -766,7 +786,7 @@ export class Vehicle {
   /** A short burst of speed. One from a strip that is still on is better, so it stays. */
   private burst(why: 'landing', seconds: number, top: number): void {
     this.won = why;
-    if (this.chains) top *= CHAINS.top;
+    if (this.chains) top *= chainedTop(this.spec);
     if (this.nitro > 0 && this.nitroTop > top) return;
     this.nitro = Math.max(this.nitro, seconds);
     this.nitroTop = top;
@@ -788,7 +808,7 @@ export class Vehicle {
     const { front, rear, tail } = this.spec;
     const push = slowly(pace) * gas;
     const kick = 1 + (TIGHT.kick[this.wild] - 1) * push;
-    const asked = clamp((this.speed * Math.tan(this.steerAngle) * kick) / (front - rear), -2.2 * kick, 2.2 * kick);
+    const asked = clamp((this.speed * (Math.tan(this.steerAngle) - Math.tan(this.hindAngle)) * kick) / (front - rear), -2.2 * kick, 2.2 * kick);
     if (pace < 6 || this.speed < 0) return asked;
     const i = handbrake ? 1 : 0;
     const vel = this.body.linvel();

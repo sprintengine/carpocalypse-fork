@@ -2,10 +2,7 @@ import * as THREE from 'three';
 import { Kit, mat, type XYZ } from '../kit';
 import { SPECS } from '../../sim/vehicle';
 import { bodyOf, markOf, type Livery } from './livery';
-import { axles, barredTail, chain, DARK, hazard, holed, IRON, lamp, onSide, PIPE, skull, spike, TRUCK_WHEEL } from './parts';
-
-/** Where the two back axles are. The physics has one, halfway between them. */
-export const TANDEM: [number, number] = [-0.86, -2.22];
+import { axles, barredTail, chain, DARK, hazard, holed, IRON, lamp, onSide, PIPE, skull, spike, TANDEM, wheelOf } from './parts';
 
 /** The hinge of the bumper that throws people into the air, in metres from the middle of the truck. */
 export const HINGE = { y: 0.1, z: 2.35 };
@@ -29,7 +26,7 @@ export function truck(look: Livery, k = new Kit(true), bare = false): Kit {
   const mark = markOf(look);
   const BODY = bodyOf(look);
   const spec = SPECS.truck;
-  axles(k, 'truck', 0.5, [spec.front, ...TANDEM], spec.wheelR - TRUCK_WHEEL);
+  axles(k, 'truck', 0.5, [spec.front, ...TANDEM.truck!], spec.wheelR - wheelOf('truck'));
   k.box([1.0, 0.24, 5.0], [0, 0.06, -0.2], '#2a2726', 'matte', [0, 0, 0], 0);
 
   // The long bonnet, up to a tall square grille.

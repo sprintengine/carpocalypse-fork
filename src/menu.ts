@@ -10,7 +10,7 @@ import { BITES, type Bite } from './sim/cast';
 import { MAP_IDS, MAPS, mapsFor, modeOn, modesOf, type MapId, type Mode } from './sim/maps';
 import type { MapData, Skulls } from './sim/maps/map';
 import type { Track } from './sim/track';
-import { CHAINS, KINDS, SPECS, type VehicleKind } from './sim/vehicle';
+import { chainedTop, CHAINS, KINDS, SPECS, type VehicleKind } from './sim/vehicle';
 
 export type Lobby = Extract<Tell, { t: 'room' }>;
 export type Screen = 'home' | 'garage' | 'room';
@@ -20,6 +20,7 @@ const ABOUT: Record<VehicleKind, { name: string; line: string; far: number; top:
   bike: { name: 'Banshee', line: 'A motorbike with teeth. The fastest of all, until something hits you.', far: 5.2, top: 1.7 },
   buggy: { name: 'Reaper', line: 'A stripped muscle car. Quick, light and happy in the air.', far: 7.2, top: 1.6 },
   truck: { name: 'Goliath', line: 'A truck behind a plough. Slow to start. Everybody else moves over.', far: 9.6, top: 2.5 },
+  tanker: { name: 'Juggernaut', line: 'A war rig full of oil. Hard to stop, and nobody wants to be behind it.', far: 12.6, top: 2.9 },
 };
 /** The special move of each vehicle, in a few words. */
 const DOES: Record<VehicleKind, [name: string, what: string]> = {
@@ -27,6 +28,7 @@ const DOES: Record<VehicleKind, [name: string, what: string]> = {
   bike: ['Jets', 'hop over whatever is in the way'],
   buggy: ['Fire trail', 'dash off and burn whoever follows'],
   truck: ['Bumper', 'throws cars into the air'],
+  tanker: ['Oil slick', 'everybody behind you slides'],
 };
 const CALLED: Record<PartName, string> = {
   bar: 'Ram bar', wedge: 'Wedge', plough: 'Plough', plates: 'Scrap plates', chains: 'Chains', saws: 'Saw blades',
@@ -45,11 +47,15 @@ const HARD: Record<Skulls, string> = { 1: 'easy', 2: 'medium', 3: 'hard' };
 const SKULL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 19 3 23 9 22 15 18 17.5V23H15.2V19.5H13.2V23H10.8V19.5H8.8V23H6V17.5L2 15 1 9 5 3ZM4.5 9 6 14 10.5 13.5V11.5ZM19.5 9 13.5 11.5V13.5L18 14ZM12 14.5 10.5 17.5H13.5Z" /></svg>';
 /** How each vehicle compares with the others, from a tenth to a full bar. The scale leaves room for what chains on the tyres change. */
 function bars(kind: VehicleKind, chains: boolean): number[] {
-  const all: [of: (k: VehicleKind) => number, chained: number][] = [[(k) => SPECS[k].vmax, CHAINS.top], [(k) => SPECS[k].grip, 1 + CHAINS.more], [(k) => Math.log(SPECS[k].mass), 1]];
+  const all: [of: (k: VehicleKind) => number, chained: (k: VehicleKind) => number][] = [
+    [(k) => SPECS[k].vmax, (k) => SPECS[k].vmax * chainedTop(SPECS[k])],
+    [(k) => SPECS[k].grip, (k) => SPECS[k].grip * (1 + CHAINS.more)],
+    [(k) => Math.log(SPECS[k].mass), (k) => Math.log(SPECS[k].mass)],
+  ];
   return all.map(([of, chained]) => {
-    const each = KINDS.flatMap((k) => [of(k), of(k) * chained]);
+    const each = KINDS.flatMap((k) => [of(k), chained(k)]);
     const [low, high] = [Math.min(...each), Math.max(...each)];
-    return 10 + (90 * (of(kind) * (chains ? chained : 1) - low)) / (high - low);
+    return 10 + (90 * ((chains ? chained : of)(kind) - low)) / (high - low);
   });
 }
 

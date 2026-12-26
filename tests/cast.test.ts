@@ -31,7 +31,7 @@ test('the same bots come to every race, and only their places on the grid change
   expect(b.places).not.toEqual(a.places);
   expect(new Set(a.places).size).toBe(RACERS);
   expect(new Set(CAST.map((c) => c.name)).size).toBe(RACERS);
-  for (const kind of KINDS) expect(CAST.filter((c) => c.kind === kind)).toHaveLength(5);
+  for (const kind of KINDS) expect(CAST.filter((c) => c.kind === kind)).toHaveLength(RACERS / KINDS.length);
 });
 
 test('the angrier a bot is, the more it wears, and its paint says so too', () => {

@@ -3,17 +3,20 @@ import { clamp, lerp } from './noise';
 import type { Race, Racer } from './race';
 import { WATER_Y } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, type V3 } from './vec';
-import { CHAINS, G_WORLD, type VehicleKind } from './vehicle';
+import { chainedTop, G_WORLD, type VehicleKind } from './vehicle';
 
-export type Move = 'missile' | 'hop' | 'fire' | 'flip';
+export type Move = 'missile' | 'hop' | 'fire' | 'flip' | 'oil';
 /** The special move of each vehicle, and how many seconds of the race it takes to be ready again. */
 export const MOVES: Record<VehicleKind, { move: Move; again: number }> = {
   jeep: { move: 'missile', again: 16 },
   bike: { move: 'hop', again: 6 },
   buggy: { move: 'fire', again: 12 },
   truck: { move: 'flip', again: 10 },
+  tanker: { move: 'oil', again: 17 },
 };
 export const moveOf = (r: Racer): Move => MOVES[r.vehicle.kind].move;
+/** Whether their move leaves something on the road for others to drive through. */
+const lays = (r: Racer): boolean => moveOf(r) === 'fire' || moveOf(r) === 'oil';
 /** How ready everybody is at the start, so that the first bend is not all fireworks. */
 export const CHARGED = 0.4;
 
@@ -34,6 +37,11 @@ export const HOP = { up: 6.4, forward: 4, seconds: 0.55, burst: 2.6, top: 1.14 }
  */
 export const FIRE = { seconds: 1.3, top: 1.2, gap: 2.4, burns: 5, wide: 1.5, scorch: 1.4, hurts: 0.12, again: 0.4 };
 /**
+ * The oil of the tanker runs out for `seconds`, and leaves a puddle every `gap` metres that lies there for `lasts` seconds. Whoever
+ * touches one, `wide` metres from its middle, has oil on their tyres for `slip` seconds and slides as on ice.
+ */
+export const OIL = { seconds: 1.8, gap: 2.4, lasts: 9, wide: 2.2, slip: 1.7 };
+/**
  * The bumper of the truck swings up for `seconds`, and throws whoever is up to `far` metres in front of it: `up` and `on` are
  * how fast, in m/s, and `roll` how fast they turn over, in radians a second.
  */
@@ -46,11 +54,12 @@ const MERCY = { plain: 22, sly: 13, fury: 4 };
  */
 const SOON = 1.5;
 const REACH = 40;
-/** Bikes that are this cunning jump over bombs and fire. */
+/** Bikes that are this cunning jump over bombs, fire and oil. */
 const CUNNING = 0.4;
 
 export interface Missile { id: number; owner: number; pos: V3; vel: V3; age: number; /** Whom it is after, or null when it only flies ahead. */ at: number | null }
-export interface Flame { id: number; owner: number; pos: V3; age: number }
+/** Something that somebody has left on the road. */
+export interface Spot { id: number; owner: number; pos: V3; age: number }
 
 /**
  * The special moves. As with bombs, every computer sees all of them happen, but each one only moves the vehicles that it
@@ -58,11 +67,12 @@ export interface Flame { id: number; owner: number; pos: V3; age: number }
  */
 export class Moves {
   readonly missiles: Missile[] = [];
-  readonly flames: Flame[] = [];
+  readonly flames: Spot[] = [];
+  readonly pools: Spot[] = [];
   /** When each racer was last hit by a move. */
   private readonly struckAt: number[] = [];
   private readonly burntAt: number[] = [];
-  /** Where each car left its last flame. */
+  /** Where each car left its last flame, and each tanker its last puddle. */
   private readonly trail = new Map<number, V3>();
   private count = 0;
 
@@ -155,7 +165,7 @@ export class Moves {
 
   private burst(r: Racer, seconds: number, top: number): void {
     const v = r.vehicle;
-    if (v.chains) top *= CHAINS.top;
+    if (v.chains) top *= chainedTop(v.spec);
     v.nitroTop = v.nitro ? Math.max(v.nitroTop, top) : top;
     v.nitro = Math.max(v.nitro, seconds);
   }
@@ -168,8 +178,8 @@ export class Moves {
 
   /** Another computer says how often somebody has used their move, and on whom the last time. With `old` that is no news. */
   hear(r: Racer, { uses, whom }: { uses: number; whom: number[] }, old: boolean): void {
-    // Every computer finds out for itself who drives through a fire. Whoever is named here already would not count any more.
-    const known = moveOf(r) === 'fire' ? [] : whom.filter((id) => id < this.race.racers.length && this.may(r, this.race.racers[id]));
+    // Every computer finds out for itself who drives through fire or oil. Whoever is named here already would not count any more.
+    const known = lays(r) ? [] : whom.filter((id) => id < this.race.racers.length && this.may(r, this.race.racers[id]));
     const more = (uses - r.uses + 16) % 16;
     // Whoever has counted fewer was away while a bot used the move for them. Its victims of before have flown already.
     if (!old && more >= 8 && r.used < SOON) return;
@@ -188,8 +198,8 @@ export class Moves {
     if (news) r.charge = 0;
     // A page that slept has not counted the seconds, and the next move must not look too early.
     if (old && r.remote) r.used = Math.max(r.used, SOON);
-    // Whoever has been burnt already does not count again.
-    Object.assign(r, { uses, whom: moveOf(r) === 'fire' && !more ? r.whom : known });
+    // Whoever has driven through it already does not count again.
+    Object.assign(r, { uses, whom: lays(r) && !more ? r.whom : known });
   }
 
   /** Runs after every physics step. */
@@ -203,14 +213,16 @@ export class Moves {
       r.controls.move = false;
       const move = moveOf(r);
       if (move === 'flip' && !r.remote && r.used < FLIP.seconds) this.swing(r);
-      if (move === 'fire' && r.used < FIRE.seconds && r.vehicle.crewed) this.burn(r);
+      if (move === 'fire' && r.used < FIRE.seconds) this.lay(r, this.flames, FIRE.gap);
+      if (move === 'oil' && r.used < OIL.seconds) this.lay(r, this.pools, OIL.gap);
     }
     for (const m of [...this.missiles]) this.fly(m, dt);
-    for (const f of [...this.flames]) {
+    for (const [list, most] of [[this.flames, FIRE.burns], [this.pools, OIL.lasts]] as const) for (const f of [...list]) {
       f.age += dt;
-      if (f.age > FIRE.burns) this.flames.splice(this.flames.indexOf(f), 1);
+      if (f.age > most) list.splice(list.indexOf(f), 1);
     }
     if (this.flames.length) for (const r of racers) this.scorch(r);
+    if (this.pools.length) for (const r of racers) this.grease(r);
   }
 
   private swing(r: Racer): void {
@@ -233,35 +245,54 @@ export class Moves {
     v.body.setAngvel(add(v.body.angvel(), mul(cross(v3(0, 1, 0), way), FLIP.roll * k)), true);
   }
 
-  private burn(r: Racer): void {
+  /** Leaves something on the road behind somebody, every `gap` metres. */
+  private lay(r: Racer, list: Spot[], gap: number): void {
     const { track } = this.race;
     const v = r.vehicle;
     const back = add(v.pos, rotate(v.rot, v3(0, 0, -v.spec.half.z)));
     const last = this.trail.get(r.id);
-    // Whoever is put back on the road in the middle of a dash stands still there, and the dash is over.
-    if (!v.grounded || v.inWater || v.inLava || Math.hypot(v.expected.x, v.expected.z) < 1 || (last && Math.hypot(last.x - back.x, last.z - back.z) < FIRE.gap)) return;
+    // Whoever is put back on the road in the middle of it stands still there, and it is over.
+    if (!v.crewed || !v.grounded || v.inWater || v.inLava || Math.hypot(v.expected.x, v.expected.z) < 1 || (last && Math.hypot(last.x - back.x, last.z - back.z) < gap)) return;
     back.y = track.floorAt(back.x, back.y, back.z);
     this.trail.set(r.id, back);
-    this.flames.push({ id: this.count++, owner: r.id, pos: back, age: 0 });
+    list.push({ id: this.count++, owner: r.id, pos: back, age: 0 });
   }
 
   private scorch(o: Racer): void {
     const v = o.vehicle;
     const { time, racers } = this.race;
     if (!v.grounded || v.scorched > FIRE.scorch - 0.1) return;
-    const { pos } = v;
-    const f = this.flames.find((q) => Math.hypot(q.pos.x - pos.x, q.pos.z - pos.z) < FIRE.wide + v.spec.half.x && Math.abs(q.pos.y - pos.y) < 2.5 && this.open(racers[q.owner], o));
+    const f = this.touches(o, this.flames, FIRE.wide);
     if (!f) return;
-    // Driving along the trail is one hit after the other, but it counts once for each of them, and pays once for all.
     const owner = racers[f.owner];
-    if (!v.scorched && !owner.whom.includes(o.id)) {
-      this.strike(owner, o, 0, !owner.whom.length);
-      owner.whom.push(o.id);
-    }
+    if (!v.scorched) this.trap(owner, o);
     v.scorched = FIRE.scorch;
     if (time - (this.burntAt[o.id] ?? -9) < FIRE.again) return;
     this.burntAt[o.id] = time;
     this.race.contest?.bombed(o, FIRE.hurts, owner);
+  }
+
+  /** Puts oil on the tyres of whoever drives through a puddle. */
+  private grease(o: Racer): void {
+    const v = o.vehicle;
+    if (!v.grounded || v.inWater || v.oiled > OIL.slip - 0.1) return;
+    const p = this.touches(o, this.pools, OIL.wide);
+    if (!p) return;
+    if (!v.oiled) this.trap(this.race.racers[p.owner], o);
+    v.oiled = OIL.slip;
+  }
+
+  /** What a foe of theirs has left on the road, right below them. */
+  private touches(o: Racer, list: Spot[], wide: number): Spot | undefined {
+    const { pos, spec } = o.vehicle;
+    return list.find((q) => Math.hypot(q.pos.x - pos.x, q.pos.z - pos.z) < wide + spec.half.x && Math.abs(q.pos.y - pos.y) < 2.5 && this.open(this.race.racers[q.owner], o));
+  }
+
+  /** Driving along a trail is one hit after the other, but it counts once for each of them, and pays once for all. */
+  private trap(owner: Racer, o: Racer): void {
+    if (owner.whom.includes(o.id)) return;
+    this.strike(owner, o, 0, !owner.whom.length);
+    owner.whom.push(o.id);
   }
 
   private fly(m: Missile, dt: number): void {
@@ -352,7 +383,7 @@ export class Moves {
     });
     if (kind === 'bike') {
       // A cunning one also jumps over what others have left on the road.
-      const trap = (r.mind?.sly ?? 0) > CUNNING && [...this.race.bombs.list, ...this.flames.filter((f) => f.owner !== r.id)].some((b) => {
+      const trap = (r.mind?.sly ?? 0) > CUNNING && [...this.race.bombs.list, ...this.flames.filter((f) => f.owner !== r.id), ...this.pools].some((b) => {
         const way = sub(b.pos, pos);
         const ahead = way.x * fwd.x + way.z * fwd.z;
         return ahead > speed * 0.2 && ahead < speed * 0.6 && Math.abs(way.x * -fwd.z + way.z * fwd.x) < 1.6 && Math.abs(way.y) < 3;
@@ -361,6 +392,8 @@ export class Moves {
       if (this.missiles.some((m) => m.at === r.id && len(sub(m.pos, pos)) < 30)) return clear((speed + HOP.forward) * 1.7, true);
       return (trap || near(4, 16, 3)) && clear(speed * 2.4, true);
     }
+    // Oil is best with a few of them behind, and one is enough.
+    if (kind === 'tanker') return near(-40, -7, 5);
     // The dash is also a way to hit somebody harder.
     return (near(-28, -5, 4) || near(5, 22, 2, (o) => o === prey)) && clear(speed * 2.8);
   }

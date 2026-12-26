@@ -6,12 +6,12 @@ import { FIELDS, REACH } from '../src/sim/maps/yard';
 import { initPhysics, Race } from '../src/sim/race';
 import { RIDE } from '../src/sim/ride';
 import { v3 } from '../src/sim/vec';
-import { CHAINS, chained, KINDS, SPECS, type VehicleKind } from '../src/sim/vehicle';
+import { CHAINS, chained, chainedTop, KINDS, SPECS, type VehicleKind } from '../src/sim/vehicle';
 
 beforeAll(initPhysics);
 
 /** Drives on one of the grounds of the yard, or on the dirt beside it, and says how fast it is and how far it turned. */
-function drive(kind: VehicleKind, ground: string | null, chains: boolean, steer: number, seconds: number, fast: number): { speed: number; turned: number; up: number } {
+function drive(kind: VehicleKind, ground: string | null, chains: boolean, steer: number, seconds: number, fast: number, oiled = 0): { speed: number; turned: number; up: number } {
   const race = new Race(trackOf('yard'), [kind], 5, undefined, undefined, undefined, 'test');
   const [r] = race.racers;
   race.chain(chains ? [0] : []);
@@ -21,6 +21,7 @@ function drive(kind: VehicleKind, ground: string | null, chains: boolean, steer:
   // The dirt is beside the field.
   const [x, z] = [f.from - REACH + 6, ground ? f.z : f.z + 26];
   r.vehicle.place(v3(x, race.track.heightAt(x, z) + 1.1, z), Math.PI / 2, fast);
+  r.vehicle.oiled = oiled;
   let [turned, up, was] = [0, 1, Math.PI / 2];
   for (let i = 0; i < seconds * 60; i++) {
     Object.assign(r.controls, { throttle: 1, steer });
@@ -51,6 +52,11 @@ describe('chains on the tyres', () => {
     const [bare, on] = [false, true].map((c) => drive(kind, 'mud', c, -1, 1.2, 18));
     expect(on.turned).toBeGreaterThan(bare.turned * 1.08);
     expect(on.up).toBeGreaterThan(0.85);
+  });
+
+  it('do not help on tyres with oil on them', () => {
+    const oil = (chains: boolean): number => drive('jeep', 'mud', chains, -1, 1.2, 18, 3).turned;
+    expect(oil(true)).toBeLessThan(oil(false) * 1.1);
   });
 
   it.each(KINDS)('do not tip a %s over on dry dirt', (kind) => {
@@ -100,7 +106,7 @@ describe('chains on the tyres', () => {
     };
     const [bare, on] = [top(false), top(true)];
     expect(on).toBeLessThan(bare - 1);
-    expect(on).toBeLessThan(SPECS[kind].vmax * (CHAINS.top + 0.02));
+    expect(on).toBeLessThan(SPECS[kind].vmax * (chainedTop(SPECS[kind]) + 0.02));
   });
 
   // A strip still throws everybody as far, so that nobody with chains falls into a gap.
