@@ -11,6 +11,14 @@ beforeAll(initPhysics);
 const CARS = ['jeep', 'buggy', 'truck', 'tanker'] as const;
 const MIXES: Part[][] = [[], ...PARTS.map((p) => [p]), [...PARTS]];
 
+/** Along a lane of the road, with the gas down and without the boost. */
+function follow(v: Vehicle, controls: Controls, samples: Track['main']['samples'], lane: number): void {
+  const near = samples.reduce((a, p, k) => (Math.hypot(p.x - v.pos.x, p.z - v.pos.z) < Math.hypot(samples[a].x - v.pos.x, samples[a].z - v.pos.z) ? k : a), 0);
+  const aim = samples[Math.min(samples.length - 1, near + 7)];
+  const [dx, dz] = [aim.x - aim.tz * lane - v.pos.x, aim.z + aim.tx * lane - v.pos.z];
+  Object.assign(controls, { throttle: 1, steer: Math.max(-1, Math.min(1, -2 * Math.atan2(v.fwd.z * dx - v.fwd.x * dz, v.fwd.x * dx + v.fwd.z * dz))) });
+}
+
 function drive(kind: VehicleKind, on: Part[], fast: number) {
   const world = new RAPIER.World(v3(0, -GRAVITY, 0));
   world.timestep = DT;
@@ -114,11 +122,7 @@ it.each(CARS)('a %s clears every jump on the canyon from a standstill where peop
     v.place(v3(start.x - start.tz * lane, start.y + 1, start.z + start.tx * lane), Math.atan2(start.tx, start.tz), 0);
     const past = (): number => (v.pos.x - land.x) * land.tx + (v.pos.z - land.z) * land.tz;
     for (let i = 0; i < 600 && past() < 1; i++) {
-      // Along the road, with the gas down and without the boost.
-      const near = samples.reduce((a, p, k) => (Math.hypot(p.x - v.pos.x, p.z - v.pos.z) < Math.hypot(samples[a].x - v.pos.x, samples[a].z - v.pos.z) ? k : a), 0);
-      const aim = samples[Math.min(samples.length - 1, near + 7)];
-      const [dx, dz] = [aim.x - v.pos.x, aim.z - v.pos.z];
-      Object.assign(controls, { throttle: 1, steer: Math.max(-1, Math.min(1, -2 * Math.atan2(v.fwd.z * dx - v.fwd.x * dz, v.fwd.x * dx + v.fwd.z * dz))) });
+      follow(v, controls, samples, lane);
       race.step();
     }
     expect(past(), `${name}, lane ${lane}`).toBeGreaterThanOrEqual(1);
@@ -150,6 +154,29 @@ it.each(CARS)('a %s that comes down in the river on the canyon drives out of it'
   expect(past()).toBeGreaterThanOrEqual(3);
   expect([wet, reset]).toEqual([true, false]);
   race.dispose();
+});
+
+it.each(CARS)('a %s with chains clears the big jump on the cauldron in every lane', (kind) => {
+  const track = trackOf('cauldron');
+  const route = track.branches.find((b) => b.name === 'the big jump')!;
+  const gap = route.samples.findIndex((p) => !p.solid);
+  const land = route.samples.find((p, i) => i > gap && p.solid)!;
+  const start = route.samples.filter((p) => p.d <= route.samples[gap - 1].d - 60).pop()!;
+  for (const lane of [-4, 0, 4]) {
+    const race = new Race(track, [kind], 1, 9, 1);
+    race.chain([0]);
+    while (race.time < 0.1) race.step();
+    const { vehicle: v, controls } = Object.assign(race.racers[0], { s: start.s, route });
+    v.place(v3(start.x - start.tz * lane, start.y + 1, start.z + start.tx * lane), Math.atan2(start.tx, start.tz), 25);
+    const past = (): number => (v.pos.x - land.x) * land.tx + (v.pos.z - land.z) * land.tz;
+    for (let i = 0; i < 400 && past() < 1; i++) {
+      follow(v, controls, route.samples, lane);
+      race.step();
+    }
+    expect(past(), `lane ${lane}`).toBeGreaterThanOrEqual(1);
+    expect(v.pos.y, `lane ${lane}`).toBeGreaterThan(land.y - 1);
+    race.dispose();
+  }
 });
 
 it('only the heavy cars of people feel the strips before the river on the canyon', () => {

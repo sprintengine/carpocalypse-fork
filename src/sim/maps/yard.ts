@@ -53,7 +53,7 @@ const ACROSS = [-4.4, 0, 4.4];
 export const JUMPS: Jump[] = [
   { name: 'Cauldron hop', z: -110, more: { kickers: [{ d: 150, rise: 1.5, ramp: 14, land: 20 }] } },
   { name: 'Ember and Frost river', z: -82, more: { kickers: [{ d: 169, rise: 3.75, ramp: 0.5, land: 15 }], strips: [{ d: 111, lane: 0, top: 1.25 }] }, gap: { d: 150, length: 20, ramp: 15, rise: 3, deep: 3.5 } },
-  { name: 'Cauldron big jump', z: -54, more: { strips: [{ d: 104, lane: 0, top: 1.35 }] }, gap: { d: 150, length: 40, ramp: 24, rise: 4, deep: 3.5 } },
+  { name: 'Cauldron big jump', z: -54, more: { strips: [{ d: 104, lane: 0, top: 1.35 }, ...[-4.4, 4.4].map((lane) => ({ d: 104, lane, top: 1.35, heavy: true as const }))] }, gap: { d: 150, length: 40, ramp: 24, rise: 4, deep: 3.5 } },
   { name: 'Cauldron breach', z: -138, more: { strips: [{ d: 106, lane: 0, top: 1.3 }] }, gap: { d: 150, length: 44, ramp: 24, rise: 4.6, deep: 3.5 }, path: [[150, 0], [194, 1.1], [254, 1.9]] },
   { name: 'Canyon river', z: -166, more: { strips: ACROSS.map((lane) => ({ d: 116, lane, top: 1.15, heavy: true })) }, gap: { d: 150, length: 36, ramp: 26, rise: 5.2, deep: 3.5, climb: 24, sharp: true }, path: [[0, 0], [90, 0.6], [124, 0.9], [150, 0.8], [186, 0]] },
   { name: 'Canyon cliff', z: -194, more: {}, gap: { d: 230, length: 24, ramp: 14, rise: 2.4, deep: 3.5, sharp: true }, path: [[0, 0], [125, 15], [170, 15], [210, 14.3], [230, 13.3], [254, 9.2], [274, 4.7], [294, 1.4], [314, 0]], from: 130 },
