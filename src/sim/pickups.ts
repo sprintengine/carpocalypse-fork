@@ -526,17 +526,17 @@ export class Pickups {
     if (fills !== (mine ? r.seen : seen)) r.charge = 1;
   }
 
-  /** Takes over what the server says. With `old` nothing of it has only just happened. */
-  hear({ taken, call }: PickupNews, old: boolean): void {
+  /** Takes over what the server says. With `old` nothing of it has only just happened. `mine` says whether golden arrows still count that whoever drives here took meanwhile. */
+  hear({ taken, call }: PickupNews, old: boolean, mine = !old): void {
     const { time } = this.race;
     taken.forEach((q, i) => {
       if (!this.places[i] || q.at === this.taken[i].at) return;
       this.taken[i] = q;
       const r = this.race.racers[q.by];
-      if (!r || q.at === null || old) return;
-      // Everybody keeps count of their own boost, so whoever drives here fills it when the news arrives.
-      if (this.places[i].what === 'gold' && !r.remote) r.fuel = r.gold = 1;
-      if (time - q.at < 2) this.tell(r, i);
+      if (!r || q.at === null) return;
+      // Everybody keeps count of their own boost, so whoever drives here fills it when the news arrives, also when that was held up.
+      if (mine && this.places[i].what === 'gold' && !r.remote) r.fuel = r.gold = 1;
+      if (!old && time - q.at < 2) this.tell(r, i);
     });
     if (!call) {
       if (this.strike) this.overAt = time;

@@ -383,6 +383,7 @@ export class Link {
     // A page that has just come, or was hidden for a while, knows nothing of what they did before.
     const fresh = this.spell === null || now - this.toldAt > PAST;
     this.toldAt = now;
+    const [first, same] = [this.spell === null, this.spell === n.spell];
     n.racers.forEach((s, i) => {
       const r = race.racers[i];
       r.holds = s.moving.holds;
@@ -406,7 +407,8 @@ export class Link {
         race.follow(r, s.moving, 0, true);
       }
     });
-    if (n.pickups) race.pickups?.hear(n.pickups, fresh);
+    // After a bot has driven for them, the server knows whether any gold is left. A page that has just come has not taken anything.
+    if (n.pickups) race.pickups?.hear(n.pickups, fresh, !first && (same || race.racers[this.you].gold > 0));
   }
 
   /** Call this once per frame during a race. */

@@ -599,3 +599,24 @@ test('online whoever takes the golden arrows gets them once, and the others see 
   net.run(1);
   expect(golden()).toEqual([false, false, false]);
 });
+
+test.each([['a short stall', 1.5, 'dead'], ['a hidden page', 1.5, 'hidden'], ['a stall in which a bot drives for them', 4, 'dead']] as const)('golden arrows that somebody takes during %s still fill their boost', (_, seconds, how) => {
+  const { net, friends } = racing([WIFI, HOME]);
+  net.run(8);
+  const server = [...net.rooms.values()][0]['race']!;
+  const [a] = friends;
+  const me = a.race!.racers[a.you];
+  a[how] = true;
+  net.run(seconds - 0.4);
+  Object.assign(me, { fuel: 0.1, gold: 0 });
+  // Nobody uses any of it before the test has looked.
+  for (const race of [server, a.race!]) race['light'] = () => {};
+  const i = find(server, 'gold');
+  server.pickups!.taken[i] = { at: server.time, by: a.you };
+  server.pickups!['give'](server.racers[a.you], i);
+  net.run(0.4);
+  a[how] = false;
+  net.run(1);
+  expect(me.gold).toBe(1);
+  expect(me.fuel).toBeGreaterThan(0.95);
+});
