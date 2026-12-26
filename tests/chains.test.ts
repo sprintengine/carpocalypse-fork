@@ -130,7 +130,8 @@ describe('chains on the tyres', () => {
     };
     const [bare, on] = [lap(false), lap(true)];
     expect(on.done).not.toBeNull();
-    expect(on.reset).toBeLessThanOrEqual(bare.reset + 1);
+    // Whoever gets stuck in the river has no resets, but has not done better for it.
+    expect(on.reset).toBeLessThanOrEqual(bare.reset + (bare.done === null ? 2 : 1));
   }, 60_000);
 
   it('are free, stay on, come off again, and reach the others', () => {

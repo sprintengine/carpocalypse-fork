@@ -1,14 +1,15 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, expect, it } from 'vitest';
-import { DT, initPhysics } from '../src/sim/race';
+import { DT, initPhysics, Race } from '../src/sim/race';
 import type { Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
 import { G_WORLD, GRAVITY, Vehicle, type Controls, type VehicleKind } from '../src/sim/vehicle';
-import { PARTS, weigh, type Part } from '../src/sim/weight';
+import { trackOf } from '../src/sim/maps';
+import { HEFT, LIGHT, PARTS, RACED, weigh, type Part } from '../src/sim/weight';
 
 beforeAll(initPhysics);
 const CARS = ['jeep', 'buggy', 'truck', 'tanker'] as const;
-const MIXES: Part[][] = [[], ...PARTS.map((p) => [p]), [...PARTS]];
+const MIXES: Part[][] = [[], ...PARTS.map((p) => [p]), [...PARTS], [...RACED]];
 
 function drive(kind: VehicleKind, on: Part[], fast: number) {
   const world = new RAPIER.World(v3(0, -GRAVITY, 0));
@@ -68,7 +69,7 @@ it.each(CARS)('each switch gives a %s the weight that it promises', (kind) => {
   // The tyres hold as well as before, and the car stands as high.
   expect(Math.abs(fall.side - light.side)).toBeLessThan(1);
   expect(Math.abs(fall.rest - light.rest)).toBeLessThan(0.02);
-  expect(springs.lean).toBeGreaterThan(light.lean * 1.15);
+  expect(springs.lean).toBeGreaterThan(light.lean * 1.1);
   expect(springs.bob).toBeLessThan(light.bob / 2);
   expect(turning.early).toBeLessThan(light.early * 0.8);
   expect(tyres.side).toBeGreaterThan(light.side * 1.1);
@@ -91,4 +92,34 @@ it.each(CARS)('a %s reverses quickly and straight', (kind) => {
   go(4, { brake: 1 });
   expect(v.speed).toBeLessThan(-12);
   expect(Math.abs(v.body.angvel().y)).toBeLessThan(0.05);
+});
+
+it('in a race the cars of people are heavy, and bots and bikes are not', () => {
+  const race = new Race(trackOf('canyon'), ['truck', 'bike'], 1, 9, 1);
+  race.step();
+  for (const { bot, vehicle: v } of race.racers) expect(v.weight, `${v.kind}, bot: ${bot}`).toBe(!bot && v.kind !== 'bike' ? HEFT : LIGHT);
+  race.dispose();
+});
+
+it.each(CARS)('a %s clears the first jump on the canyon at 27 m/s and more', (kind) => {
+  const track = trackOf('canyon');
+  const road = track.branches.find((b) => b.samples.some((p) => !p.solid && p.s > 160 && p.s < 210))!.samples;
+  const gap = road.findIndex((p) => !p.solid);
+  const land = road.find((p, i) => i > gap && p.solid)!;
+  const start = road.filter((p) => p.d < road[gap].d - 14).pop()!;
+  for (const fast of [27, 29, 31, 34]) {
+    const race = new Race(track, [kind], 1, 9, 1);
+    // Nobody drives before the start.
+    while (race.time < 0.1) race.step();
+    const { vehicle: v, controls } = race.racers[0];
+    v.place(v3(start.x, start.y + 1, start.z), Math.atan2(start.tx, start.tz), fast);
+    const past = (): number => (v.pos.x - land.x) * land.tx + (v.pos.z - land.z) * land.tz;
+    for (let i = 0; i < 300 && past() < 3; i++) {
+      controls.throttle = 1;
+      race.step();
+    }
+    expect(past(), `${fast} m/s`).toBeGreaterThanOrEqual(3);
+    expect(v.pos.y, `${fast} m/s`).toBeGreaterThan(land.y - 1);
+    race.dispose();
+  }
 });

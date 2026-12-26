@@ -80,9 +80,9 @@ export const RIDER = {
   /** The least that the back wheel may slip on the gas when the bend needs all its hold, compared with the slip at which it holds best. */
   least: 0.25,
   /** The brakes, in m/s², the most of them that somebody uses compared with what the ground holds, and how much less they brake while they lean in all the way. */
-  brake: 12,
+  brake: 18,
   sense: 0.75,
-  trail: 0.5,
+  trail: 0.6,
   /** How much of the braking the front does, and how far below the middle of the weight the ground pushes along the bike, in m. This moves the weight. */
   front: 0.78,
   high: 0.3,

@@ -282,7 +282,7 @@ export class Vehicle {
   /** For `ride`: how far the rider leans to the left, from -1 to 1, and how far the back should be out, in radians. */
   private lean = 0;
   private swing = 0;
-  /** How heavy the car feels. Only the test yard changes it, and only for `pro`. */
+  /** How heavy the car feels. It counts for `pro` only. */
   get weight(): Weight {
     return this.weighs;
   }
@@ -459,7 +459,9 @@ export class Vehicle {
       // A crash, or news from another computer, changed its speed at once. The wheels go along with that.
       if (Math.abs(this.speed - this.before) > 3) this.rims.fill(this.speed);
       this.before = this.speed;
-      this.gas += clamp(ctl.throttle - this.gas, -PRO.foot[0] * dt, PRO.foot[0] * dt);
+      // A rider who brakes lets go of the gas, even with both keys down. It takes the same hand.
+      const gas = ride ? ctl.throttle * (1 - ctl.brake) : ctl.throttle;
+      this.gas += clamp(gas - this.gas, -PRO.foot[0] * dt, PRO.foot[0] * dt);
       this.stop += clamp(ctl.brake - this.stop, -PRO.foot[1] * dt, PRO.foot[1] * dt);
     }
     if (pro && !ride) {
@@ -629,7 +631,8 @@ export class Vehicle {
       const slips = (rim: number): number => (ride && !back ? 1 - clamp((along - rim) / over / slip.peak * 2, 0, 1) : 1);
       const pull = (rim: number): number => (ride && riding ? geared(ride, riding, rim, pace, top) : Math.max(0, 1 - Math.max(0, rim / top) ** 3));
       const engine = (rim: number): number => s.mass * ((back ? -this.stop * REVERSE.push * Math.max(0, 1 + rim / REVERSE.top) : this.gas * (lame ? PRO.lame : 1) * (1 - PRO.both * this.stop) * s.accel * weight.power * pull(rim) - (1 - this.gas) ** 3 * PRO.engine * weight.engine * clamp(rim / 3, -1, 1))
-        + (fast && !back ? BOOST.push * clamp((s.vmax * fast * (lame ? LAME.top : 1) - rim) / 4, 0, 1) : 0));
+        // The boost lets go on the brakes, or it would push against them.
+        + (fast && !back ? BOOST.push * (1 - this.stop) * clamp((s.vmax * fast * (lame ? LAME.top : 1) - rim) / 4, 0, 1) : 0));
       const drive = (rim: number): number => { const f = engine(rim); return f * (f > 0 ? eased(rim) : slips(rim)); };
       const pushes = roll(dt, turning, {
         mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : PRO.brake) * s.mass, handbrake: ctl.handbrake,

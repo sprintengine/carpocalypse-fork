@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { headed, pointed } from '../src/sim/foresee';
 import { isMap, trackOf, MAP_IDS } from '../src/sim/maps';
-import { FIELDS, JUMPS, REACH, RUN_UP } from '../src/sim/maps/yard';
+import { FIELDS, JUMPS, KICKS, REACH, runUp } from '../src/sim/maps/yard';
 import { MOODS, POOL } from '../src/sim/practice';
 import { DT, initPhysics, Race, type Racer } from '../src/sim/race';
+import type { Track } from '../src/sim/track';
 import { v3, type V3 } from '../src/sim/vec';
 import { mistakes } from './maps/check';
 
@@ -24,6 +25,47 @@ describe('the test yard', () => {
     expect(mistakes(track)).toEqual([]);
     expect(MAP_IDS).not.toContain('yard');
     expect(isMap('yard')).toBe(false);
+  });
+
+  it('has every road jump of the maps, with the same lip, gap and landing', () => {
+    type Shape = { gap: number; lip: number; near: number; land: number; past: number };
+    const shapes = (t: Track): Shape[] => [t.main, ...t.branches].flatMap((r) => r.samples.flatMap((p, i) => {
+      const next = r.samples.findIndex((q, k) => k > i && q.solid);
+      if (!p.solid || next <= i + 1) return [];
+      const at = (d: number): number => r.samples.reduce((a, b) => (Math.abs(b.d - d) < Math.abs(a.d - d) ? b : a)).y - p.y;
+      const end = r.samples[next].d;
+      return [{ gap: end - p.d, lip: at(p.d - 8), near: at(p.d - 24), land: at(end), past: at(end + 20) }];
+    }));
+    const here = shapes(track);
+    expect(here).toHaveLength(JUMPS.filter((j) => j.gap).length);
+    for (const id of MAP_IDS) for (const real of shapes(trackOf(id))) {
+      const off = Math.min(...here.map((h) => Math.max(Math.abs(h.gap - real.gap) / 2, ...(['lip', 'near', 'land', 'past'] as const).map((k) => Math.abs(h[k] - real[k])))));
+      expect(off, `${id}: ${JSON.stringify(real)}`).toBeLessThan(1.3);
+    }
+  }, 60000);
+
+  it('has a ramp of every size that stands on a map', () => {
+    for (const id of MAP_IDS) for (const { long, half } of trackOf(id).map.arena?.ramps ?? []) expect(KICKS.some((k) => k[3] === long && k[4] === half), `${id}: ${long} by ${half}`).toBe(true);
+    for (const [x, z, , long, , high] of KICKS) expect(track.heightAt(x + long - 0.5, z) - track.heightAt(x - 5, z)).toBeGreaterThan(high * 0.8);
+  });
+
+  it('puts the player back before the ramp or the jump that they are at, and from there a car gets over it', () => {
+    for (const [i, [x, z, , long]] of KICKS.entries()) {
+      const race = make((['jeep', 'buggy', 'truck'] as const)[i % 3]);
+      put(race, x + 30, z);
+      race.practice!.upright(race.racers[0]);
+      expect(race.racers[0].vehicle.pos.x).toBeLessThan(x - 40);
+      let air = 0;
+      run(race, 9, (r) => {
+        const over = r.vehicle.pos.x > x + long + 12;
+        Object.assign(r.controls, { throttle: over ? 0 : 1, brake: over && r.vehicle.grounded && r.vehicle.speed > 2 ? 1 : 0 });
+        air = Math.max(air, r.vehicle.airTime);
+      });
+      expect(race.racers[0].vehicle.pos.x, `ramp ${i}`).toBeGreaterThan(x + long);
+      expect(air, `ramp ${i}`).toBeGreaterThan(0.4);
+      race.practice!.upright(race.racers[0]);
+      expect(race.racers[0].vehicle.pos.x, `back from ramp ${i}`).toBeCloseTo(x - 60, 0);
+    }
   });
 
   it('has the ground on each field that its name promises', () => {
@@ -101,7 +143,7 @@ describe('the test yard', () => {
   it('foretells where a jump comes down, and measures it', () => {
     for (const jump of JUMPS) {
       const race = make();
-      put(race, RUN_UP, jump.z);
+      put(race, runUp(jump), jump.z);
       let lands: V3 | null = null;
       let air = 0;
       let miss = Infinity;

@@ -32,14 +32,15 @@ Bikes wait only one second, because they come off more often. Until they are up 
 Cars drive like rally cars with good tyres. They hold the road with gas and the wheel all the way over, and the engine holds back
 when the wheels would only spin. Pull the handbrake as you turn in, and the back comes out. Then gas holds the slide, and steering
 against it ends it. A tyre that brakes or pulls has less left for turning, and whoever keeps the handbrake on for a whole bend
-spins round. The buggy pulls mostly with its back wheels. The bots drive in a simpler way.
+spins round. The buggy pulls mostly with its back wheels. They are heavy, too: the body leans and dives, the nose takes a moment to
+come round. The bots drive in a simpler way.
 
 Tyre chains are a free choice in the garage, for every vehicle. They grip better everywhere, and most of all in mud, snow and on ice,
 but the top speed is 12 percent lower, or 8 percent for the Juggernaut, also with your own boost. Everybody sees who has them on. Oil on the tyres makes them useless for as long as it lasts. Bots drive without, and whoever jumps into a race brings their own.
 
 A bike has the same kind of tyres. In slow bends, and whenever there is no foot on the gas, it goes where its front wheel points. From about
 65 km/h on, gas in a bend spins the back wheel, so the back comes out and stays out until the gas goes. The brake puts the weight on the
-front wheel, so the bike turns in more sharply.
+front wheel, so the bike turns in more sharply. Whoever brakes lets go of the gas and the boost, even with those keys still down.
 
 A slide round a bend that ends cleanly fills up some of your boost, and one that goes too far spins you round.
 In the air, gas lifts the nose and the brake drops it. Land in line with the ground for a short burst of speed,
@@ -147,9 +148,9 @@ address, so the ones from the internet are not there.
 
 ### The test yard
 
-There is a test yard for trying out how things drive. It has every kind of ground, three jumps, foes that come when you
-call them, a button for tyre chains, and lines that show where the front wheels point and where the vehicle really goes. It also has the ways to steer that the
-game does not use, from `src/sim/feel.ts`, and switches that make a car feel heavier, from `src/sim/weight.ts`. With Rocket on, the boost works in the air too: steer left and right, climb with gas and drop with the brake. Run `npm run dev` and open
+There is a test yard for trying out how things drive. It has every kind of ground, every jump and every size of ramp that
+the maps have, foes that come when you call them, a button for tyre chains, and lines that show where the front wheels point and where the vehicle really goes. It also has the ways to steer that the
+game does not use, from `src/sim/feel.ts`, and switches for each thing that makes a car feel heavy, from `src/sim/weight.ts`. With Rocket on, the boost works in the air too: steer left and right, climb with gas and drop with the brake. The key for going back puts you at the run-up of the jump or ramp that you are at. Run `npm run dev` and open
 the game with `/?yard` at the end of the address. `npm run yard` builds a copy that has it into `dist-yard`. The normal
 build never opens it.
 

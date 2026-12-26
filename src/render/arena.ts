@@ -305,8 +305,8 @@ function vents(track: Track, arena: Arena): { add: THREE.Object3D[]; tick: (time
 /** Everything that stands in an arena. `tick` takes the time of the race, because the lava and the vents follow that clock. */
 export function buildArena(track: Track, arena: Arena): { group: THREE.Group; tick: (time: number) => void } {
   const group = new THREE.Group();
-  // Nothing stands in the test yard, and yard.ts draws the rest.
-  if (arena.look === 'yard') return { group, tick: () => {} };
+  // Only its ramps stand in the test yard, and yard.ts draws the rest.
+  if (arena.look === 'yard') return { group: group.add(sheets(track, { ...arena, bases: [] as unknown as Arena['bases'] })), tick: () => {} };
   if (arena.look === 'sand') {
     // Nobody lives there, and dunes.ts draws what stands there.
     const { add, tick } = vents(track, arena);
