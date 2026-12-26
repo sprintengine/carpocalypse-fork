@@ -159,7 +159,7 @@ export class Herd extends Pilot<Mind> {
     const vel = body.linvel();
     const t = clamp(this.far(r, q) / 45, 0, 1.6) * (0.5 + 0.5 * wits);
     const [x, z] = nav.nearest(q.x + vel.x * t, q.z + vel.z * t);
-    return { x, z, way: nav.to(x, z, dry), most: 60 };
+    return { x, z, way: nav.to(x, z, dry), most: 60, who: mind.after };
   }
 
   /** The last metres to somebody who hides where no way leads. Only lava keeps them away. */

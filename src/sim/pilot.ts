@@ -1,4 +1,4 @@
-import { tideAt } from './arena';
+import { tideAt, type Arena } from './arena';
 import type { Contest } from './contest';
 import type { Field } from './nav';
 import { clamp } from './noise';
@@ -27,7 +27,7 @@ export interface Mind {
 }
 
 /** A place to go to, the way there when it is not right in front of them, and how fast they may arrive. */
-export interface Goal { x: number; z: number; way: Field | null; most?: number }
+export interface Goal { x: number; z: number; way: Field | null; most?: number; /** Whoever they are after. */ who?: Racer }
 
 /** How fast somebody has to be at the lip of a jump, and from how far away they line up for it, in metres. */
 const LEAP = { pace: 22.5, from: 62, lip: 7 };
@@ -78,23 +78,25 @@ export abstract class Pilot<M extends Mind = Mind> {
     return !this.contest.out(r) && r.vehicle.crewed;
   }
 
+  /** The jump whose hole somebody lies in, if there is a way out of it. */
+  private hole(r: Racer): Arena['crossings'][number] | undefined {
+    const { x, y, z } = r.vehicle.pos;
+    return this.contest.arena.crossings.find((q) => q.out && y < q.out.below && Math.hypot(q.x - x, q.z - z) < 23);
+  }
   /**
    * The ways of `nav` follow the road over a jump and know nothing of the hole below it. So whoever fell short drives out of
    * it first, and whoever is after somebody down there drives in from the same side.
    */
   private fallen(r: Racer, goal: Goal): Goal {
-    const { pos } = r.vehicle;
-    const under = (q: { x: number; z: number; out?: { below: number } }, p: { x: number; y: number; z: number }): boolean => !!q.out && p.y < q.out.below && Math.hypot(q.x - p.x, q.z - p.z) < 23;
-    for (const q of this.contest.arena.crossings) {
-      if (!q.out) continue;
-      const { x, z } = q.out;
-      const inside = under(q, pos);
-      if (this.race.racers.some((o) => o !== r && under(q, o.vehicle.pos) && Math.hypot(o.vehicle.pos.x - goal.x, o.vehicle.pos.z - goal.z) < 4)) {
-        return inside || (pos.y < q.out.below && this.far(r, q.out) < 14) ? { x: goal.x, z: goal.z, way: null, most: 16 } : { x, z, way: this.contest.nav.to(x, z, false) };
-      }
-      if (inside) return { x, z, way: null, most: 12 };
+    const own = this.hole(r);
+    const prey = goal.who ?? this.race.racers.find((o) => o !== r && Math.hypot(o.vehicle.pos.x - goal.x, o.vehicle.pos.z - goal.z) < 4);
+    const there = prey && this.hole(prey);
+    if (prey && there && (!own || own === there)) {
+      const { x, z, below } = there.out!;
+      if (own || (r.vehicle.pos.y < below && this.far(r, there.out!) < 14)) return { x: prey.vehicle.pos.x, z: prey.vehicle.pos.z, way: null, most: 16 };
+      return { x, z, way: this.contest.nav.to(x, z, false) };
     }
-    return goal;
+    return own ? { x: own.out!.x, z: own.out!.z, way: null, most: 12 } : goal;
   }
 
   protected think(r: Racer): void {
@@ -237,7 +239,8 @@ export abstract class Pilot<M extends Mind = Mind> {
     const { pos, body } = r.vehicle;
     const v = body.linvel();
     const pace = Math.hypot(v.x, v.z);
-    if (pace < 2) return false;
+    // Whoever is down in a hole already cannot fall into it.
+    if (pace < 2 || this.hole(r)) return false;
     const tide = tideAt(this.race.time + 0.8) === 2 && nav.kindAt(pos.x, pos.z) !== 'flood';
     const stop = (pace * pace) / (2 * 8.5 * this.holds(pos.x, pos.z)) + 2;
     for (let d = 3; d < stop; d += 2.5) {
@@ -346,7 +349,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     if (mind.still > 0.6) Object.assign(mind, { back: 1.1, still: 0 });
     // Not when there is lava behind them.
     const { fwd } = r.vehicle;
-    if (mind.back > 0 && [4, 7, 10].some((d) => ['lava', 'gap'].includes(this.contest.nav.kindAt(pos.x - fwd.x * d, pos.z - fwd.z * d)))) mind.back = 0;
+    if (mind.back > 0 && !this.hole(r) && [4, 7, 10].some((d) => ['lava', 'gap'].includes(this.contest.nav.kindAt(pos.x - fwd.x * d, pos.z - fwd.z * d)))) mind.back = 0;
     if (Math.hypot(pos.x - mind.was.x, pos.z - mind.was.z) > 5) mind.was = { x: pos.x, z: pos.z, at: time };
     else if (time - mind.was.at > 6) {
       this.contest.upright(r, mind);

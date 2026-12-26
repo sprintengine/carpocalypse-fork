@@ -7,7 +7,7 @@ import { navOf } from '../src/sim/nav';
 import { buildProps } from '../src/sim/props';
 import { DT, initPhysics, Race, type Racer } from '../src/sim/race';
 import type { VehicleKind } from '../src/sim/vehicle';
-import { buildCliffs } from '../src/sim/cliffs';
+import { buildCliffs, underCliff } from '../src/sim/cliffs';
 import { mistakes } from './maps/check';
 
 const arena = MAPS.gulch.arena!;
@@ -71,13 +71,15 @@ test('the hole in the high road goes down to the floor and no further, and bots 
     for (let x = -30; x <= 30; x++) for (let z = -8; z <= 9; z++) if (arena.kind(x, c.z + z) === 'ramp' && Math.abs(x) > 13) expect(track.heightAt(x, c.z + z), `${x}, ${c.z + z}`).toBeGreaterThan(20);
     const race = new Race(track, [], 1);
     race.time = 0.01;
-    race.racers.forEach((r, i) => r.vehicle.place({ x: (i % 2) * 6 - 3, y: track.heightAt(0, c.z) + 1, z: c.z + (i - 4) * 2 }, i, 0));
+    // Three of them lie in it, each with its nose another way, and one of those points at the wall.
+    const down = race.racers.slice(0, 3);
+    down.forEach((r, i) => put(r, 0, c.z + (i - 1) * 6, Math.sin(i * 2), Math.cos(i * 2), 0));
     const free = new Set<number>();
     for (let t = 0; t < 8; t += DT) {
       race.step();
-      for (const r of race.racers) if (Math.hypot(r.vehicle.pos.x - c.x, r.vehicle.pos.z - c.z) > 24) free.add(r.id);
+      for (const r of down) if (Math.hypot(r.vehicle.pos.x - c.x, r.vehicle.pos.z - c.z) > 23) free.add(r.id);
     }
-    expect(free.size, c.name).toBeGreaterThan(7);
+    expect(free.size, c.name).toBe(3);
     race.dispose();
   }
 });
@@ -153,9 +155,26 @@ test('nobody can hide from bots in the hole under the high road', () => {
   expect(near).toBeLessThan(5);
 });
 
+test('in infected nobody is safe in the hole under the high road either', () => {
+  for (const c of arena.crossings.filter((q) => q.out)) {
+    const race = new Race(trackOf('gulch'), ['truck'], 1, undefined, undefined, undefined, 'infected');
+    const game = race.infected!;
+    game.patients.forEach((p, i) => (p.sick = i > 0 && i < 7));
+    put(race.racers[0], c.x, c.z, 1, 0, 0);
+    race.time = 0.01;
+    for (let t = 0; t < 45 && !game.sick(race.racers[0]); t += DT) race.step();
+    expect(game.sick(race.racers[0]), c.name).toBe(true);
+    race.dispose();
+  }
+});
+
 test('stacks of stone lean against the walls all around', () => {
   const cliffs = buildCliffs(trackOf('gulch'));
   for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) expect(cliffs.filter((c) => c.x * x > 0 && c.z * z > 0).length).toBeGreaterThan(12);
+  // Nobody is put back inside one.
+  const nav = navOf(trackOf('gulch'));
+  expect(cliffs.filter((c) => nav.good(c.x, c.z))).toEqual([]);
+  for (let x = -286; x <= 286; x += 2.5) for (let z = -166; z <= 166; z += 2.5) if (nav.good(x, z)) expect(cliffs.some((c) => underCliff(c, x, z)), `${x}, ${z}`).toBe(false);
 });
 
 test('both teams get the same boost strips', () => {

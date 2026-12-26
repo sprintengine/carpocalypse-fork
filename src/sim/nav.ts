@@ -1,5 +1,6 @@
 import type { Arena, Block, Kind } from './arena';
 import { clamp } from './noise';
+import { buildCliffs, underCliff } from './cliffs';
 import type { Track } from './track';
 
 /** The size of one square, in metres. A bridge is three or four of them wide. */
@@ -51,6 +52,7 @@ export class Nav {
     this.w = Math.ceil((halfX * 2) / CELL);
     this.h = Math.ceil((halfZ * 2) / CELL);
     const n = this.w * this.h;
+    const cliffs = buildCliffs(track);
     this.kinds = new Uint8Array(n);
     this.room = new Float32Array(n);
     this.cost = new Float32Array(n);
@@ -61,6 +63,7 @@ export class Nav {
       const there = arena.kind(x, z);
       // An iron ramp on open ground is not on anybody's way, and hard to get out of from the side.
       let kind = there === 'open' && arena.blocks.some((b) => b.look === 'ramp' && inside(b, x, z)) ? 'wall' : there;
+      if (kind === 'open' && cliffs.some((q) => underCliff(q, x, z, 1))) kind = 'wall';
       // A pool that lies beside a jump is not a part of it.
       if (kind === 'gap' && !arena.crossings.some((q) => q.jump && Math.hypot(q.x - x, q.z - z) < 24)) kind = 'lava';
       // There is room enough to go round thin ice, so bots never drive on it.
