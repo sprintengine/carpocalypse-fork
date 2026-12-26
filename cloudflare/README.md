@@ -25,6 +25,21 @@ alone, and everybody meets in the same party and match again afterwards.
 
 With Docker running, `npm ci`, `npx wrangler login` and `npx wrangler deploy` do the same.
 
+## By itself, from GitHub
+
+Every merge into `main` of this repository goes live by itself. GitHub runs the tests, and when they pass it sends the page and the
+server to Cloudflare, as `.github/workflows/release.yml` says. Pull requests are only tested. How it went is under Actions on
+GitHub, and "Run workflow" there, on `main`, sends it again. So a change that people should try first stays on its branch until then.
+
+It needs two secrets in the repository, under Settings, Secrets and variables, Actions. Until both are there nothing goes out.
+
+- `CLOUDFLARE_API_TOKEN` is a token made from Cloudflare's template "Edit Cloudflare Workers", with the permission to edit
+  Containers added, for your account and the zone of your domain.
+- `CLOUDFLARE_ACCOUNT_ID` is the number of the account, on the page Workers & Pages.
+
+Use this or the steps in the browser above, and not both, or every change is sent twice. If something is wrong, revert the merge on
+GitHub and merge that, and the version before goes live again.
+
 ## What it costs
 
 These are the [prices](https://developers.cloudflare.com/containers/pricing/) of December 2026. The $5 include about 4 hours of
