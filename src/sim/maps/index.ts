@@ -29,7 +29,7 @@ export type MapId = keyof typeof MAPS;
 export const MAP_IDS = (Object.keys(MAPS) as MapId[]).filter((id) => id !== 'yard');
 export type { Mode } from '../arena';
 /** What people can play on a map. The first one is what it is usually for. */
-export const modesOf = (id: MapId): Mode[] => (MAPS[id] as MapData).arena?.plays ?? ['race'];
+export const modesOf = (id: MapId): Mode[] => (MAPS[id] as MapData).arena?.plays ?? ['race', ...((MAPS[id] as MapData).also ?? [])];
 export const mapsFor = (mode: Mode): MapId[] => MAP_IDS.filter((id) => modesOf(id).includes(mode)).sort((a, b) => modesOf(a).indexOf(mode) - modesOf(b).indexOf(mode));
 /** What people play on this map when they asked for `mode`. */
 export const modeOn = (id: MapId, mode: unknown): Mode => modesOf(id).find((m) => m === mode) ?? modesOf(id)[0];

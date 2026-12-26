@@ -1,5 +1,6 @@
 import type { Damage } from './damage';
 import { clamp } from './noise';
+import { racing } from './out';
 import type { Race, Racer } from './race';
 import type { Style } from './style';
 import { add, len, mul, rotate, sub, v3, type V3 } from './vec';
@@ -42,7 +43,7 @@ export class Bombs {
 
   /** Whether somebody could drop one now. */
   ready(r: Racer): boolean {
-    return r.armed && r.fuel >= BOMB.cost && r.dropped > BOMB.again && r.vehicle.crewed && !r.burn && !r.wait && r.finishedAt === null && this.race.time > 0;
+    return r.armed && r.fuel >= BOMB.cost && r.dropped > BOMB.again && r.vehicle.crewed && !r.burn && !r.wait && racing(r) && this.race.time > 0;
   }
 
   drop(r: Racer): void {
@@ -79,7 +80,7 @@ export class Bombs {
     for (const b of [...this.list]) {
       b.age += dt;
       if (!b.lies) this.fall(b, dt);
-      const by = b.age > BOMB.safe ? racers.find((r) => this.touches(r, b)) : undefined;
+      const by = b.age > BOMB.safe ? racers.find((r) => r.outAt === null && this.touches(r, b)) : undefined;
       if (by || b.age > BOMB.fuse) this.blow(b, by);
       else if (b.pos.y < this.race.lavaAt(b.pos.x, b.pos.z)) this.list.splice(this.list.indexOf(b), 1);
     }
@@ -120,12 +121,12 @@ export class Bombs {
 
   private push(at: V3, owner: Racer, by: Racer | undefined, power: number, reach: number, hurts: number, spared?: Racer): void {
     for (const r of this.race.racers) {
-      if (r === spared) continue;
+      if (r === spared || r.outAt !== null) continue;
       const v = r.vehicle;
       const way = sub(v.pos, at);
       const near = 1 - len(way) / reach;
       if (near <= 0) continue;
-      this.race.contest?.bombed(r, (r === by ? 1 : near) * hurts, owner);
+      this.race.rules?.bombed(r, (r === by ? 1 : near) * hurts, owner);
       if (r.remote || r.burn || r.wait) continue;
       this.race.feuds.wrong(r, owner, r === by ? 1 : near * 0.6);
       const flat = Math.hypot(way.x, way.z) || 1;

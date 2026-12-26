@@ -1,3 +1,4 @@
+import { racing } from './out';
 import type { Race, Racer } from './race';
 import { EXIT } from './vehicle';
 import { add, dot, len, mul, sub, type V3 } from './vec';
@@ -82,14 +83,14 @@ export class Style {
 
   /** Somebody drove over the bomb of this racer. */
   bombed(r: Racer): void {
-    if (r.finishedAt !== null) return;
+    if (!racing(r)) return;
     this.feats[r.id].bomb++;
     this.pay(r, 'bomb', PAY.bomb);
   }
 
   /** The special move of this racer hit somebody, or their disaster did. */
   struck(r: Racer, way: 'move' | 'strike'): void {
-    if (r.finishedAt !== null) return;
+    if (!racing(r)) return;
     this.feats[r.id].move++;
     this.pay(r, way, PAY[way]);
   }
@@ -126,7 +127,7 @@ export class Style {
     const { racers, time } = this.race;
     const at = racers.map((r) => r.vehicle.pos);
     for (const r of racers) {
-      if (time <= 0 || r.finishedAt !== null) continue;
+      if (time <= 0 || !racing(r)) continue;
       const v = r.vehicle;
       const d = this.doing[r.id];
       if (r.bot && !r.remote) r.fuel = Math.min(1, r.fuel + dt / TRICKLE);

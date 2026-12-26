@@ -1,3 +1,4 @@
+import { racing } from './out';
 import type { Race, Racer } from './race';
 import { dot, len, sub } from './vec';
 import { rng } from './noise';
@@ -39,7 +40,7 @@ export class Feuds {
   /** `by` did something to `r`, which was this bad, from 0 to 1. */
   wrong(r: Racer, by: Racer, bad: number): void {
     const { race } = this;
-    if (!r.bot || r.remote || !r.mind || by === r || r.fury || race.infected || race.contest?.friends(r, by) || race.bite === 'easy' || !race.judge || race.time < 3 || race.time < (this.calm[r.id] ?? 0) || r.finishedAt !== null || by.finishedAt !== null) return;
+    if (!r.bot || r.remote || !r.mind || by === r || r.fury || race.infected || race.rules?.friends(r, by) || race.bite === 'easy' || !race.judge || race.time < 3 || race.time < (this.calm[r.id] ?? 0) || !racing(r) || !racing(by)) return;
     // Whoever jumped in for a bot has nothing to do with its temper, also while the server drives for them.
     if (race.late.has(r.id)) return;
     // The owner of a bomb may be far away by now, or a wreck already.
@@ -70,7 +71,7 @@ export class Feuds {
           r.fuel = Math.min(1, r.fuel + dt / REFILL);
         }
         // A wreck of the other one is revenge enough.
-        if (r.fury.left <= 0 || r.finishedAt !== null || !this.fit(prey) || prey.finishedAt !== null || !this.near(r, prey)) {
+        if (r.fury.left <= 0 || !racing(r) || !this.fit(prey) || !racing(prey) || !this.near(r, prey)) {
           r.fury = null;
           this.calm[r.id] = race.time + CONTENT;
         }
