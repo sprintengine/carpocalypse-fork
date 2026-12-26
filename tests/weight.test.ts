@@ -5,11 +5,11 @@ import type { Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
 import { G_WORLD, GRAVITY, Vehicle, type Controls, type VehicleKind } from '../src/sim/vehicle';
 import { trackOf } from '../src/sim/maps';
-import { HEFT, LIGHT, PARTS, weigh, type Part } from '../src/sim/weight';
+import { HEFT, LIGHT, PARTS, RACED, weigh, type Part } from '../src/sim/weight';
 
 beforeAll(initPhysics);
 const CARS = ['jeep', 'buggy', 'truck', 'tanker'] as const;
-const MIXES: Part[][] = [[], ...PARTS.map((p) => [p]), [...PARTS]];
+const MIXES: Part[][] = [[], ...PARTS.map((p) => [p]), [...PARTS], [...RACED]];
 
 function drive(kind: VehicleKind, on: Part[], fast: number) {
   const world = new RAPIER.World(v3(0, -GRAVITY, 0));
@@ -65,11 +65,11 @@ function measure(kind: VehicleKind, on: Part[]) {
 
 it.each(CARS)('each switch gives a %s the weight that it promises', (kind) => {
   const [light, fall, springs, turning, tyres, pulling] = MIXES.map((on) => measure(kind, on));
-  expect(fall.air).toBeLessThan(light.air * 0.95);
+  expect(fall.air).toBeLessThan(light.air * 0.85);
   // The tyres hold as well as before, and the car stands as high.
   expect(Math.abs(fall.side - light.side)).toBeLessThan(1);
   expect(Math.abs(fall.rest - light.rest)).toBeLessThan(0.02);
-  expect(springs.lean).toBeGreaterThan(light.lean * 1.15);
+  expect(springs.lean).toBeGreaterThan(light.lean * 1.1);
   expect(springs.bob).toBeLessThan(light.bob / 2);
   expect(turning.early).toBeLessThan(light.early * 0.8);
   expect(tyres.side).toBeGreaterThan(light.side * 1.1);

@@ -1,7 +1,8 @@
 /**
  * What makes the cars of people feel heavy. Every push on a car grows with its mass, so more mass alone would change nothing
- * about how it drives. Weight shows in how it falls, settles, turns and rolls on. Races have all of it. In the test yard each
- * part can be on by itself. It counts for Rally Pro only, so the bots and the bikes have none of it.
+ * about how it drives. Weight shows in how it falls, settles, turns and rolls on. Races have all of it but `fall`, with
+ * which cars miss the far side of jumps. In the test yard each part can be on by itself. It counts for Rally Pro only, so the
+ * bots and the bikes have none of it.
  *
  * - `fall`: it comes down sooner, and floats less over crests and jumps. The tyres hold as well as before.
  * - `springs`: the body leans and dives with its weight, and settles at once instead of bobbing.
@@ -32,9 +33,8 @@ export interface Weight {
 
 const NORMAL: Weight = { fall: 1, damp: [0.5, 0.5], raise: 0.7, inertia: 1, hand: 4.5, grip: 1, peak: 1, power: 1, engine: 1 };
 const HEAVY: Record<Part, Partial<Weight>> = {
-  // Much more than this, and a truck at its top speed falls short of the first jump on the canyon.
-  fall: { fall: 1.2 },
-  springs: { damp: [0.55, 1], raise: 0.5 },
+  fall: { fall: 1.6 },
+  springs: { damp: [0.55, 1], raise: 0.6 },
   turning: { inertia: 1.8, hand: 2.8 },
   tyres: { grip: 1.2, peak: 1.3 },
   pulling: { power: 1.3, engine: 0.5 },
@@ -47,4 +47,5 @@ export function weigh(on: Iterable<Part> = []): Weight {
 
 /** Cars without any of it, and the cars that people race. */
 export const LIGHT = weigh();
-export const HEFT = weigh(PARTS);
+export const RACED: readonly Part[] = PARTS.filter((p) => p !== 'fall');
+export const HEFT = weigh(RACED);
