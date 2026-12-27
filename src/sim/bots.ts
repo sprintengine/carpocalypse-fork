@@ -349,7 +349,7 @@ export class Bots {
   /** Bots push when they are behind the people, and ease off when they are far ahead. In an easy race they are slower. */
   help(): void {
     const { racers, bite } = this.race;
-    const lead = racers.reduce((m, r) => (r.bot ? m : Math.max(m, r.progress)), -Infinity);
+    const lead = racers.reduce((m, r) => (r.bot || r.outAt !== null ? m : Math.max(m, r.progress)), -Infinity);
     for (const r of racers) {
       if (!r.bot) {
         r.vehicle.boost = 1;

@@ -1,5 +1,6 @@
 import { Edges } from './edges';
 import { clamp } from './noise';
+import { racing } from './out';
 import type { Race, Racer } from './race';
 import type { Sample } from './track';
 import { OILED } from './vehicle';
@@ -52,7 +53,7 @@ export class Hunts {
 
   /** Whether somebody can be rammed at all. */
   private there(o: Racer): boolean {
-    return o.vehicle.crewed && !o.vehicle.ghost && !o.burn && !o.wait && o.finishedAt === null;
+    return o.vehicle.crewed && !o.vehicle.ghost && !o.burn && !o.wait && racing(o);
   }
 
   of(r: Racer): Hunt | null {
@@ -78,7 +79,7 @@ export class Hunts {
     }
     if (old) return { ...old, side: this.side(r, old.prey) };
     // At the start everybody has enough to do.
-    if (race.time < 4 || v.speed < 12 || !v.grounded || r.finishedAt !== null || race.time < (this.rests[r.id] ?? 0)) return null;
+    if (race.time < 4 || v.speed < 12 || !v.grounded || !racing(r) || race.time < (this.rests[r.id] ?? 0)) return null;
     const temper = this.temper(r);
     const { calm, furious } = NEEDS[race.bite];
     let [best, most]: [Racer | null, number] = [null, calm + (furious - calm) * temper];

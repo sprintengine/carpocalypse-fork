@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { clamp, lerp } from './noise';
+import { racing } from './out';
 import type { Moving, Race, Racer } from './race';
 import { WATER_Y } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, type V3 } from './vec';
@@ -40,7 +41,7 @@ export const FIRE = { seconds: 1.3, top: 1.2, gap: 2.4, burns: 5, wide: 1.5, sco
  * The oil of the tanker runs out for `seconds`, and leaves a puddle every `gap` metres that lies there for `lasts` seconds. Whoever
  * touches one, `wide` metres from its middle, has oil on their tyres for `slip` seconds and slides as on ice.
  */
-export const OIL = { seconds: 1.8, gap: 2.4, lasts: 9, wide: 2.2, slip: 1.7 };
+export const OIL = { seconds: 1.8, gap: 2.4, lasts: 30, wide: 2.2, slip: 1.7 };
 /**
  * The bumper of the truck swings up for `seconds`, and throws whoever is up to `far` metres in front of it: `up` and `on` are
  * how fast, in m/s, and `roll` how fast they turn over, in radians a second.
@@ -58,8 +59,8 @@ const REACH = 40;
 const CUNNING = 0.4;
 
 export interface Missile { id: number; owner: number; pos: V3; vel: V3; age: number; /** Whom it is after, or null when it only flies ahead. */ at: number | null }
-/** Something that somebody has left on the road. */
-export interface Spot { id: number; owner: number; pos: V3; age: number }
+/** Something that somebody has left on the road, and at what time of the race. */
+export interface Spot { id: number; owner: number; pos: V3; born: number; age: number }
 
 /**
  * The special moves. As with bombs, every computer sees all of them happen, but each one only moves the vehicles that it
@@ -85,13 +86,13 @@ export class Moves {
 
   private can(r: Racer): boolean {
     const { race } = this;
-    return r.vehicle.crewed && !r.burn && !r.wait && r.finishedAt === null && race.time > 0 && !race.contest?.held(r);
+    return r.vehicle.crewed && !r.burn && !r.wait && racing(r) && race.time > 0 && !race.rules?.held(r);
   }
 
   /** Whether a move may do something to `o`. */
   private open(r: Racer, o: Racer): boolean {
-    const { contest } = this.race;
-    return this.race.foes(r, o) && o.vehicle.crewed && !o.burn && !o.wait && o.finishedAt === null && !contest?.held(o) && !contest?.safe(o);
+    const { rules } = this.race;
+    return this.race.foes(r, o) && o.vehicle.crewed && !o.burn && !o.wait && racing(o) && !rules?.held(o) && !rules?.safe(o);
   }
 
   /** Whom a missile from here would go after. */
@@ -154,9 +155,9 @@ export class Moves {
     } else if (move === 'hop') {
       const now = v.body.linvel();
       v.jet = HOP.seconds;
-      if (!this.race.contest?.laden(r)) this.burst(r, HOP.burst, HOP.top);
+      if (!this.race.rules?.laden(r)) this.burst(r, HOP.burst, HOP.top);
       if (!r.remote) v.body.setLinvel(v3(now.x + v.fwd.x * HOP.forward, Math.max(0, now.y) + HOP.up, now.z + v.fwd.z * HOP.forward), true);
-    } else if (move === 'fire' && !this.race.contest?.laden(r)) {
+    } else if (move === 'fire' && !this.race.rules?.laden(r)) {
       // Whoever carries a flag is not allowed to go faster, but the road burns all the same.
       this.burst(r, FIRE.seconds, FIRE.top);
     }
@@ -223,7 +224,8 @@ export class Moves {
     }
     for (const m of [...this.missiles]) this.fly(m, dt);
     for (const [list, most] of [[this.flames, FIRE.burns], [this.pools, OIL.lasts]] as const) for (const f of [...list]) {
-      f.age += dt;
+      // A page that slept makes up for the time that it missed without any steps, and this must not lie there for longer than for everybody else.
+      f.age = this.race.time - f.born;
       if (f.age > most) list.splice(list.indexOf(f), 1);
     }
     if (this.flames.length) for (const r of racers) this.scorch(r);
@@ -262,7 +264,7 @@ export class Moves {
     if (!v.crewed || !v.grounded || v.inWater || v.inLava || Math.hypot(v.expected.x, v.expected.z) < 1 || (last && Math.hypot(last.x - back.x, last.z - back.z) < gap)) return;
     back.y = track.floorAt(back.x, back.y, back.z);
     this.trail.set(r.id, back);
-    list.push({ id: this.count++, owner: r.id, pos: back, age: 0 });
+    list.push({ id: this.count++, owner: r.id, pos: back, born: this.race.time, age: 0 });
   }
 
   private scorch(o: Racer): void {
@@ -276,7 +278,7 @@ export class Moves {
     v.scorched = FIRE.scorch;
     if (time - (this.burntAt[o.id] ?? -9) < FIRE.again) return;
     this.burntAt[o.id] = time;
-    this.race.contest?.bombed(o, FIRE.hurts, owner);
+    this.race.rules?.bombed(o, FIRE.hurts, owner);
   }
 
   /** Puts oil on the tyres of whoever drives through a puddle. */
@@ -351,7 +353,7 @@ export class Moves {
     this.struckAt[o.id] = this.race.time;
     this.race.events.push({ type: 'struck', id: o.id, by: r.id, move: moveOf(r), at: o.vehicle.pos });
     if (pays) this.race.praise(r);
-    if (power) this.race.contest?.bombed(o, power, r);
+    if (power) this.race.rules?.bombed(o, power, r);
     // A missile makes them angry with its blast.
     if (moveOf(r) !== 'missile') this.race.feuds.wrong(o, r, moveOf(r) === 'flip' ? 0.8 : 0.4);
   }

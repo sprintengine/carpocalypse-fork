@@ -9,18 +9,18 @@ road, goes through a temple and over a rope bridge, and leaps off the cliff into
 corners, for whoever dares.
 
 Play local, alone against bots, or play online. Up to twenty people can race together, and bots fill
-the rest of the grid. Everybody can give themselves a name and pick one of twelve pictures, which only their own device remembers.
+the rest of the grid. Either way it begins with the cards: a game, and one of the maps that suit it. Surprise me leaves both to luck. Everybody can give themselves a name and pick one of twelve pictures, which only their own device remembers.
 
 ### Parties and matches
 
 Everybody who goes online starts in a party of their own, which has a code. Friends come into it with that code or with a link,
-and people can make up a code, such as SMITH1. Find match takes the whole party to an open match. When there is none, it
-opens one and starts in 20 seconds, so nobody waits for a full grid. An open match that plays the same thing goes first, but
-any match is better than playing alone. The open matches are also in a list, to pick one by hand.
+and people can make up a code, such as SMITH1. Find match takes the whole party to an open match of the game that they picked, and the cards
+say how many people play each game. When there is no such match, it
+opens one and starts in 20 seconds, so nobody waits for a full grid. With Surprise me, a match of any game will do. The open matches are also in a list, to pick one by hand.
 
 When a race is on already, Jump in takes over the vehicle of a bot near the other people. That works until the leader has
-done 70 percent of the way. Leave match brings the party back to a room of its own, where Private game starts a race without
-anybody else. In capture the flag the people of a party play on the same team, as far as the teams stay equally big.
+done 70 percent of the way. Leave match brings the party back to a room of its own, where Start begins a race without
+anybody else. In that room any of them can press the card of the game to pick another one. In capture the flag the people of a party play on the same team, as far as the teams stay equally big.
 
 A hit on a wheel knocks that wheel off. You can drive on with three, slower and with a pull to that side, and the wheel is back
 after ten seconds. Losing a second wheel, a very big crash or lying on the roof makes a wreck: the driver flies out, all the wheels
@@ -53,7 +53,7 @@ ram with the boost on hits twice as hard. Bots do that too, and they go for peop
 three end up on a podium, beside awards for things like the longest jump.
 
 Everybody has one bomb for the whole race, and in infected one for each round. It costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
-it, which costs them a wheel or throws them off their bike. Bots drop them too, mostly in front of people.
+it, which costs them a wheel or throws them off their bike. In a race and in capture the flag nobody can drop one in the first 15 seconds, while everybody is still close together. Bots drop them too, mostly in front of people.
 
 The Juggernaut is the longest vehicle, and slow without its boost. Its back wheels steer as well while it goes slowly, so it gets
 round a tight bend as easily as a jeep. At speed it needs as much room as a truck.
@@ -64,10 +64,10 @@ in front of it into the air. The jets of the Banshee lift it over other vehicles
 burning tyres are slow. The Juggernaut opens the valve of its tank, and whoever follows it into the oil slides as on ice until it has
 worn off, or until a river washes it off. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
 
-In a race, things hang over the road that anybody can pick up, and each goes to only one driver. The red flash of lightning fills up your special
+In a race, things hang over the road that anybody can pick up, and each goes to only one driver. Whoever is in first place gets none of them, and they look dim to them. The red flash of lightning fills up your special
 move at once, and is back after seven seconds. The violet rock is rarer, and it is a disaster that you can call down on whoever leads: a rockslide in Red
 Canyon, falling trees in Drowned Jungle, an avalanche in Snow Park, and lava rain in The Cauldron. You need somebody at least 55 metres in front of you to
-take it, so whoever leads cannot, and it looks dim to them. The button of the special move calls it down, and your own move keeps
+take it, and it looks dim to you until then. The button of the special move calls it down, and your own move keeps
 its charge meanwhile. It lands just ahead of the leader about two and a half seconds later, and is gone before you get there. Rings on the road show where each piece lands,
 and one side of the road always stays free. Whoever is hit loses most of their speed, but no wheels. Bots take both, use them, and sometimes see one coming.
 The golden arrows fill your boost and turn it gold until you have used a full one. It then pushes as hard as the orange strips, up to 50% over your
@@ -98,11 +98,16 @@ Ram a bot or blow it up, and it may want revenge. An angry face pops up above it
 even if both of you go over the edge. It waits for you when you are behind, and it is content once you are a wreck. In an easy game bots
 are slower, ram only when it is too good a chance to miss, and never want revenge.
 
-Under the maps you pick how hard the bots play: Easy or Carnage. In a room anybody can change it between two races.
+Under the maps you pick how hard the bots play: Easy or Carnage. A party can change it between two races.
 
-After a race the results stay up for 30 seconds. Then the next race starts by itself, on the next map, for everybody who is
-in the room. It starts sooner when everybody presses Start now. A room where nobody touches anything for two whole races
-waits for somebody to press the button.
+After a race the results stay up for 30 seconds, and everybody in the room votes for what comes next. There are four cards to
+vote for, each a game on a map that suits it: the same game on its next map, two other games, and the same game on one more map. Everybody sees who
+wants what, and can change their mind. The vote ends ten seconds before the next race, or three seconds after the last of them has voted, and
+then there are only ten seconds to go. A draw is settled by lot. When nobody votes, the same game goes on with its next map. It all starts sooner when everybody presses Start now.
+Somebody who races alone picks from the same cards.
+
+Whoever is still driving can vote once they are through. In a party anybody can also pick something else by hand, which ends the vote. In an open match only
+the vote decides. A room where nobody touches anything for two whole races waits for a vote or for somebody to press the button.
 
 ### Capture the flag
 
@@ -202,7 +207,7 @@ options every part of the picture can be changed by itself, on top of the preset
 the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. Show speed puts the pictures per second on the screen. In a race with friends it shows, in place of their size, the ping (how long a message takes to the server and back), and the longest wait for news from the server in the last ten seconds.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
-D-pad moves around, A says yes and B goes back. LB and RB change the map, and in the garage they go on to the maps of the next game mode after the last one. Up and down there change how hard the bots play. In a room the stick picks the button that A presses, and Menu always means the yellow one. X changes your vehicle there and opens the parts in the garage, Y puts the tyre chains on or takes them off in the garage, and View turns
+D-pad moves around, A says yes and B goes back. On the cards, in a room and on the results the stick picks what A presses, and Menu always means the yellow button. LB and RB change the map on the cards. X changes your vehicle there and opens the parts in the garage, Y puts the tyre chains on or takes them off in the garage, and View turns
 the sound off. On a PlayStation pad these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.
@@ -220,7 +225,8 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   `src/render/calamity.ts` draws it.
 - `src/sim/flags.ts` holds the rules of capture the flag: flags, health, scores and the end of a match. A map that has an `arena`
   is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
-- `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire, the oil and the bumper.
+- `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper. `src/render/oil.ts` lays
+  the oil over the ground, which stays there for 30 seconds.
 - `src/sim/pickups.ts` holds what people can pick up in a race. It finds the places on every race map by itself. The server decides who gets each thing and when a
   disaster begins, and everybody works out from that where the pieces land. `src/render/pickups.ts` draws it.
 - `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
@@ -256,3 +262,21 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 `npm test` checks that no vehicle can drive through a tree, a boulder, a sign or another vehicle, and that twenty bots can
 finish a race. It also checks that people in a room can lose their connection, come back and race again.
 `tests/network.ts` is a pretend network with delays and lost packets, for the tests of races between friends.
+
+### Checking the balance
+
+```bash
+npm run balance -- race              # 32 matches on every race map, and as many again with heavy cars
+npm run balance -- flags ember 200   # one map, with enough matches to change a number for
+```
+
+This plays whole matches between bots, without a screen and faster than real time, and prints a table for each map. It is not part of `npm test`,
+because it takes minutes. Bots drive light cars and people drive heavy ones, so every map is played twice: with bots as they are, and with half of
+the cars as heavy as those of people. Behind each share, the brackets say where the true one probably lies. A match that never ends is named with its seed, and does not count.
+Where there is no room for all bots, as in capture the flag, other ones come to every match. The game itself always brings the same few there.
+
+The same `--seed` always gives the same matches. `--workers`, or `BALANCE_WORKERS`, says how many are played side by side. Otherwise one core stays free.
+Bots are not people, so this finds rules that are broken. It does not prove that a mode is fun.
+
+Every mode has a file in `balance/modes` with the numbers of its own, and `balance/check.ts` says what goes into it. `balance/road.ts` counts
+which roads people take and where they are wrecked, for any mode on a road.

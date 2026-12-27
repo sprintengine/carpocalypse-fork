@@ -1,4 +1,4 @@
-import type { Arena } from '../arena';
+import type { Arena, Mode } from '../arena';
 import type { Cliff } from '../cliffs';
 import type { PropKind, PropShape } from '../props';
 import type { Track } from '../track';
@@ -161,6 +161,8 @@ export interface MapData {
   net?: Net;
   /** Two teams play capture the flag here, and nobody races. The roads of `net` then only shape the land. */
   arena?: Arena;
+  /** What else people can play on these roads, besides a plain race. Each of them needs its rules in `ROADS`. */
+  also?: Mode[];
   /** A look of its own. Without one, a map with ways is a mountain in the snow, or a volcano where it has lava. */
   look?: 'jungle' | 'scrap';
   /** The kinds of ground that the ways are made of. Only a map with a `net` uses them. */

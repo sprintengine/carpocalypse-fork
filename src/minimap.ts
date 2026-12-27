@@ -1,10 +1,14 @@
 import type { Playing } from './playing';
 import { livery } from './render/models';
+import type { Race, Racer } from './sim/race';
 import type { Route, Track } from './sim/track';
 
 const mapX = (x: number): number => ((x + 345) / 690) * 284 + 8;
 const mapY = (z: number): number => ((z + 225) / 460) * 200 + 8;
 const POSTS = { none: '#fff', red: '#ff3b30', black: '#23242a', park: '#ff8a1f', cut: '#ffd21f' };
+
+/** Everybody who is on the map, with the people last, so that they are on top. */
+const seen = (race: Race): Racer[] => race.racers.filter((r) => !r.gone).reverse();
 
 /** The small map in the corner, with the roads and everybody on them. */
 export class Minimap {
@@ -26,7 +30,7 @@ export class Minimap {
 
   draw(on: Playing): void {
     const { pen } = this;
-    const { race, mine, board } = on;
+    const { race, eye, board } = on;
     if (board) return board.map(pen);
     const { track } = on.stage;
     pen.clearRect(0, 0, 300, 220);
@@ -45,14 +49,14 @@ export class Minimap {
         }
       }
     });
-    for (const r of [...race.racers].reverse()) {
+    for (const r of seen(race)) {
       const p = r.vehicle.pos;
       pen.beginPath();
-      pen.arc(mapX(p.x), mapY(p.z), r.id === mine ? 8.5 : 5, 0, 7);
+      pen.arc(mapX(p.x), mapY(p.z), r.id === eye ? 8.5 : 5, 0, 7);
       pen.fillStyle = livery(r.colour).paint;
       pen.fill();
-      pen.lineWidth = r.id === mine ? 3.5 : 1.5;
-      pen.strokeStyle = r.id === mine ? '#1c1c20' : 'rgba(60,20,5,.7)';
+      pen.lineWidth = r.id === eye ? 3.5 : 1.5;
+      pen.strokeStyle = r.id === eye ? '#1c1c20' : 'rgba(60,20,5,.7)';
       pen.stroke();
     }
   }
@@ -69,7 +73,7 @@ export class Minimap {
   }
 
   /** All the roads of a map that is made of ways, with the lower ones first, so that a bridge covers the road below it. */
-  private drawWhole({ stage: { track }, race, mine }: Playing): void {
+  private drawWhole({ stage: { track }, race, eye }: Playing): void {
     const { pen } = this;
     const { halfX, halfZ } = track.world;
     const k = Math.min(142 / halfX, 102 / halfZ);
@@ -89,8 +93,8 @@ export class Minimap {
         }
       }
     });
-    for (const r of [...race.racers].reverse()) {
-      const own = r.id === mine;
+    for (const r of seen(race)) {
+      const own = r.id === eye;
       pen.beginPath();
       pen.arc(x(r.vehicle.pos), y(r.vehicle.pos), own ? 8.5 : 5, 0, 7);
       pen.fillStyle = livery(r.colour).paint;
@@ -102,9 +106,9 @@ export class Minimap {
   }
 
   /** A long one-way map does not fit on the picture, so this shows the roads ahead, with the finish at the top. */
-  private drawWay({ stage: { track }, race, mine }: Playing): void {
+  private drawWay({ stage: { track }, race, eye }: Playing): void {
     const { pen } = this;
-    const me = race.racers[mine].vehicle.pos;
+    const me = race.racers[eye].vehicle.pos;
     const [k, midX, low] = [0.3, 150, 182];
     // Down the mountain is up on this picture, so left and right change places as well.
     const x = (p: { x: number }): number => midX - (p.x - me.x) * k;
@@ -125,15 +129,15 @@ export class Minimap {
         pen.stroke();
       });
     }
-    for (const r of [...race.racers].reverse()) {
+    for (const r of seen(race)) {
       const p = r.vehicle.pos;
       if (Math.abs(p.z - me.z - 250) > 430) continue;
       pen.beginPath();
-      pen.arc(x(p), y(p), r.id === mine ? 8.5 : 5, 0, 7);
+      pen.arc(x(p), y(p), r.id === eye ? 8.5 : 5, 0, 7);
       pen.fillStyle = livery(r.colour).paint;
       pen.fill();
-      pen.lineWidth = r.id === mine ? 3.5 : 1.5;
-      pen.strokeStyle = r.id === mine ? '#1c1c20' : 'rgba(20,40,70,.8)';
+      pen.lineWidth = r.id === eye ? 3.5 : 1.5;
+      pen.strokeStyle = r.id === eye ? '#1c1c20' : 'rgba(20,40,70,.8)';
       pen.stroke();
     }
   }

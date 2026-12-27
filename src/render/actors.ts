@@ -68,7 +68,7 @@ export class Actors {
   constructor(private readonly race: Race, private readonly few = false, wears: (id: number) => Outfit = gearOf) {
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
     this.bombs = new BombModels(race.bombs.list, !few);
-    this.moves = new MoveModels(race.moves, few);
+    this.moves = new MoveModels(race, few);
     this.group.add(this.loose.group, this.bombs.group, this.moves.group, this.rage.group);
     this.list = race.racers.map((r) => {
       const model = buildVehicle(r.vehicle.kind, r.colour, wears(r.id));
@@ -150,6 +150,11 @@ export class Actors {
     this.race.racers.forEach((r, i) => {
       const a = this.list[i];
       const v = r.vehicle;
+      if (r.gone) {
+        a.model.root.visible = a.under.visible = false;
+        if (a.parts) for (const part of PARTS) a.parts[part].visible = false;
+        return;
+      }
       const s = SPECS[v.kind];
       // Whoever others can go through blinks.
       if (v.ghost || a.blinks) a.model.root.visible = !v.ghost || (this.race.time * 2.5) % 1 < 0.7;

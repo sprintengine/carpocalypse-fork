@@ -3,7 +3,7 @@ import { Hall } from '../src/net/hall';
 import type { Send } from '../src/net/room';
 import type { Ask, Tell } from '../src/net/wire';
 import { teamOf } from '../src/sim/flags';
-import type { MapId } from '../src/sim/maps';
+import { mapsFor, type MapId } from '../src/sim/maps';
 import { initPhysics, type Race } from '../src/sim/race';
 import { HOME, Friend, Network, WIFI } from './network';
 
@@ -83,21 +83,65 @@ test('two parties that look for a match end up in the same one, and can go apart
   expect([...h.rooms.keys()]).toEqual(['MUM']);
 });
 
-test('a match that plays the same thing goes first, but any match is better than none', () => {
-  const { come, run } = hall();
+test('people get a match of the game that they picked, and any match when they take anything', () => {
+  const { h, come, run } = hall();
   const [race, flags] = [come(undefined, { map: 'canyon' }), come(undefined, { map: 'ember' })];
   race.ask({ t: 'find' });
-  flags.ask({ t: 'enter', match: race.room().match! });
-  expect(flags.room().match).toBe(race.room().match);
-  flags.ask({ t: 'apart' });
-  // Now there are two kinds to choose from.
-  flags.ask({ t: 'map', map: 'ember' });
-  const other = come(undefined, { map: 'frost' });
   flags.ask({ t: 'find' });
-  expect(flags.room().match).toBe(race.room().match);
-  run(0.1);
+  expect(flags.room()).toMatchObject({ mode: 'flags', kinds: { length: 1 } });
+  expect(flags.room().match).not.toBe(race.room().match);
+  // Another map of the same game will do.
+  const other = come(undefined, { map: 'frost' });
   other.ask({ t: 'find' });
-  expect(other.room().match).toBe(race.room().match);
+  expect(other.room()).toMatchObject({ match: flags.room().match, map: 'ember' });
+  // Whoever takes anything goes to where most people are.
+  const any = come(undefined, { map: 'canyon' });
+  any.ask({ t: 'find', any: true });
+  expect(any.room().match).toBe(flags.room().match);
+  // By hand they can still go to a match of another game.
+  any.ask({ t: 'apart' });
+  any.ask({ t: 'enter', match: race.room().match! });
+  expect(any.room()).toMatchObject({ match: race.room().match, mode: 'race' });
+  run(0.1);
+  expect(h.rooms.size).toBe(2);
+});
+
+test('a match that still votes for its next game is only for people who take anything', () => {
+  const { h, come, run } = hall();
+  const a = come();
+  a.ask({ t: 'find' });
+  a.ask({ t: 'ready' });
+  run(1);
+  const { race } = [...h.rooms.values()][0] as unknown as { race: Race };
+  race.racers[0].finishedAt = race.time;
+  run(6);
+  expect(a.room()).toMatchObject({ racing: false, mode: 'race', ballot: { chosen: null } });
+  const [any, picky] = [come(), come()];
+  picky.ask({ t: 'find' });
+  expect(picky.room().match).not.toBe(a.room().match);
+  picky.ask({ t: 'leave' });
+  any.ask({ t: 'find', any: true });
+  expect(any.room().match).toBe(a.room().match);
+});
+
+test('whoever takes anything when no match is open gets a new one with a game that fits its map', () => {
+  for (let i = 0; i < 30; i++) {
+    const { come } = hall();
+    const a = come();
+    a.ask({ t: 'find', any: true });
+    const { map, mode, left } = a.room();
+    expect(mapsFor(mode)).toContain(map);
+    expect(left).toBe(20_000);
+  }
+});
+
+test('in an open match nobody picks the map alone', () => {
+  const { come } = hall();
+  const a = come(undefined, { map: 'canyon' });
+  a.ask({ t: 'find' });
+  a.ask({ t: 'map', map: 'ember' });
+  a.ask({ t: 'bots', bots: 'easy' });
+  expect(a.room()).toMatchObject({ map: 'canyon', mode: 'race', bots: 'carnage' });
 });
 
 test('whoever arrives late has time to pick a vehicle, but nobody can put off the start for ever', () => {

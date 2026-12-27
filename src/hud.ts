@@ -35,13 +35,19 @@ export class Hud {
 
   /** Shows how the race goes for this player. Call it once per frame. */
   tick(on: Playing): void {
-    const { race: r, mine, board, teams, plague } = on;
+    const { race: r, mine, eye, board, teams, plague } = on;
     const me = r.racers[mine];
-    set('#place', `${me.place}<small>${nth(me.place)}</small>`);
+    // Whoever is out sees how the one in the picture is doing.
+    const shown = r.racers[eye];
+    document.body.classList.toggle('watching', me.outAt !== null);
+    const watched = $('#watched');
+    const name = eye === mine ? '' : this.nameOf(eye);
+    if (watched.textContent !== name) watched.textContent = name;
+    set('#place', `${shown.place}<small>${nth(shown.place)}</small>`);
     const { track } = on.stage;
-    const left = Math.max(0, track.distance(r.laps) - me.progress);
-    set('#lap', !track.round ? `${(left / 1000).toFixed(1)} km` : `${Math.min(r.laps, Math.max(1, Math.floor(me.progress / track.length) + 1))}/${r.laps}`);
-    set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6 * PACE)}<small> km/h</small>`);
+    const left = Math.max(0, r.goal - shown.progress);
+    set('#lap', !track.round ? `${(left / 1000).toFixed(1)} km` : r.rules?.endless ? `${Math.max(1, Math.floor(shown.progress / track.length) + 1)}` : `${Math.min(r.laps, Math.max(1, Math.floor(shown.progress / track.length) + 1))}/${r.laps}`);
+    set('#speed', `${Math.round(Math.abs(shown.vehicle.speed) * 3.6 * PACE)}<small> km/h</small>`);
     document.body.style.setProperty('--fuel', me.fuel.toFixed(3));
     document.body.classList.toggle('gold', me.gold > 0);
     document.body.classList.toggle('armed', r.bombs.ready(me));
@@ -61,6 +67,7 @@ export class Hud {
     const out = r.flags?.lives[mine].out ?? 0;
     if (plague) set('#big', me.finishedAt === null ? plague.big : plague.result || `${me.place}${nth(me.place)}`);
     else if (teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? teams.result : String(Math.ceil(out / PACE)));
+    else if (me.outAt !== null) set('#big', r.time - me.outAt < 2 * PACE ? 'Out' : '');
     else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
     this.minimap.draw(on);
   }

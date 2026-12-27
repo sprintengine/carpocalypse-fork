@@ -12,6 +12,8 @@ export interface Playing {
   actors: Actors;
   /** Which racer this player drives. */
   mine: number;
+  /** Which racer is in the picture. It is another one while this player is out and watches. */
+  eye: number;
   /** Only in capture the flag. */
   teams: FlagHud | null;
   /** Only in infected. */

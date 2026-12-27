@@ -5,6 +5,7 @@ import { jungle } from './maps/jungle';
 import type { MapData } from './maps/map';
 import { snowpark } from './maps/snowpark';
 import { clamp, lerp, rng, smoothstep } from './noise';
+import { racing } from './out';
 import { buildProps, type Prop } from './props';
 import type { Race, Racer } from './race';
 import type { Route, Sample, Track } from './track';
@@ -348,7 +349,7 @@ export class Calamity {
 
   /** The leader is just far enough away to be caught. */
   private due(): boolean {
-    const lead = this.race.standings.find((r) => r.finishedAt === null && this.left(r, this.plan.meets(r.route).s) > 0);
+    const lead = this.race.standings.find((r) => racing(r) && this.left(r, this.plan.meets(r.route).s) > 0);
     if (!lead || lead.ragdoll || lead.burn) return false;
     const { s, t } = this.plan.meets(lead.route);
     return this.left(lead, s) < 420 && this.eta(lead, s) <= t;
@@ -370,7 +371,7 @@ export class Calamity {
     const high = plan.kind === 'boulder' ? 1.2 : 0;
     for (const r of race.racers) {
       // The computer that drives a vehicle decides whether it is hit. The others hear about it with the next message, as with a crash.
-      if (r.remote || r.burn || r.wait || r.finishedAt !== null) continue;
+      if (r.remote || r.burn || r.wait || !racing(r)) continue;
       const v = r.vehicle;
       if (Math.abs(v.pos.x - now.a.x) > 70 || Math.abs(v.pos.z - now.a.z) > 70) continue;
       const wide = v.spec.half.x + (lies || plan.kind === 'boulder' ? 0.35 : 0.1);

@@ -22,7 +22,7 @@ interface Winner {
 }
 
 /**
- * The end of a race: the first three drop onto a podium at the start line, each as soon as they have finished. With
+ * The end of a race: the first three drop onto a podium at the start line, each as soon as they have finished, or all at once when the match is over without that. With
  * `standing`, whoever has finished by now stands there already.
  */
 export class Podium {
@@ -74,12 +74,12 @@ export class Podium {
     const { spot } = menu;
     const yaw = Math.atan2(spot.tx, spot.tz);
     const portrait = innerWidth < innerHeight;
-    const far = Math.max(21, 27 / camera.aspect);
+    const far = Math.max(24, 27 / camera.aspect);
     camera.position.set(spot.x + Math.sin(yaw + 0.1) * far, this.ground + 3.6, spot.z + Math.cos(yaw + 0.1) * far);
     camera.lookAt(spot.x, this.ground + 2, spot.z);
     camera.fov = 40;
-    // The list is on the left, and the awards are above.
-    camera.setViewOffset(innerWidth, innerHeight, portrait ? 0 : -innerWidth * 0.155, -innerHeight * 0.1, innerWidth, innerHeight);
+    // The list is on the left, the awards are above, and the vote is below.
+    camera.setViewOffset(innerWidth, innerHeight, portrait ? 0 : -innerWidth * 0.155, innerHeight * (portrait ? -0.1 : 0.05), innerWidth, innerHeight);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 
@@ -91,7 +91,7 @@ export class Podium {
         w = this.winners[i] = null;
       }
       if (!w) {
-        if (!r || r.finishedAt === null) return;
+        if (!r || (r.finishedAt === null && !this.race.settled)) return;
         const name = document.createElement('span');
         name.append(...[portraitOf(menu.faceOf(r.id))].filter((f) => f !== null), menu.nameOf(r.id));
         this.names.append(name);

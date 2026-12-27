@@ -1,6 +1,7 @@
 import { ventAt, VENT, type Arena } from './arena';
 import { navOf, type Nav } from './nav';
 import type { Race, Racer } from './race';
+import { Rules } from './rules';
 import { len, v3 } from './vec';
 import { PACE } from './vehicle';
 
@@ -12,48 +13,29 @@ const STUCK = 3 * PACE;
  * What every game on an arena shares: vents that throw people up, and help for whoever lies on the roof. The rules
  * themselves are in `flags.ts` and `infected.ts`. Whoever has `race.judge` decides, and every other computer hears about it.
  */
-export abstract class Contest {
+export abstract class Contest extends Rules {
   readonly nav: Nav;
   readonly arena: Arena;
   /** The last time that each vent blew each racer up. */
   private readonly blown: Float32Array;
   private readonly trouble: { lies: number; stuck: number }[];
 
-  constructor(protected readonly race: Race) {
+  constructor(race: Race) {
+    super(race);
     this.arena = race.track.map.arena!;
     this.nav = navOf(race.track);
     this.blown = new Float32Array(race.racers.length).fill(-99);
     this.trouble = race.racers.map(() => ({ lies: 0, stuck: 0 }));
   }
 
-  /** Nothing changes any more. */
-  abstract get over(): boolean;
+  // What a game on a road takes from a race, every game on an arena has to say for itself.
+  abstract override get over(): boolean;
   /** They are broken or in the lava, and come back in a moment. */
-  abstract out(r: Racer): boolean;
-  /** The two are on the same side. */
-  abstract friends(a: Racer, b: Racer): boolean;
-  /** Runs after every physics step. */
-  abstract step(dt: number): void;
-  /** A bomb went off. `near` runs from 0 at the edge of the blast to 1 in its middle, and it is 1 for whoever drove over it. */
-  abstract bombed(r: Racer, near: number, owner: Racer): void;
+  abstract override out(r: Racer): boolean;
+  abstract override friends(a: Racer, b: Racer): boolean;
+  abstract override bombed(r: Racer, near: number, owner: Racer): void;
 
-  /** They cannot drive at the moment. */
-  held(r: Racer): boolean {
-    return this.out(r);
-  }
-
-  /** Nothing can harm them at the moment. */
-  safe(_: Racer): boolean {
-    return false;
-  }
-
-  /** A hard knock throws a rider off their bike, as in a race. */
-  get rough(): boolean {
-    return false;
-  }
-
-  /** They carry something that is too heavy for a boost. */
-  laden(_: Racer): boolean {
+  override get rough(): boolean {
     return false;
   }
 
