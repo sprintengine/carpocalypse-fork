@@ -206,8 +206,9 @@ export const rush = (pace: number): number => clamp((pace - CALM.from) / (CALM.t
 /**
  * What driving on three wheels is like. The axle drags on a stump that is `stump` times as high as the wheel, and holds the
  * road badly. The top speed is lower, the steering is weaker, and the vehicle pulls towards the missing wheel, in radians a second.
+ * A bike without its back wheel scrapes along on its tail, and is slower still: `tail` is its top speed.
  */
-const LAME = { stump: 0.6, grip: 0.35, top: 0.84, steer: 0.7, pull: 0.32 };
+const LAME = { stump: 0.6, grip: 0.35, top: 0.84, tail: 0.65, steer: 0.7, pull: 0.32 };
 
 export interface Wheel {
   local: V3;
@@ -561,6 +562,7 @@ export class Vehicle {
     const k = perWheel * 105;
     const damp = weight.damp.map((d) => perWheel * 2 * d * Math.sqrt(105));
     const lame = this.crewed && !!this.lost;
+    const limp = lame ? (bike ? LAME.tail : LAME.top) : 1;
     const sag = gravity / 105;
     this.nitro = Math.max(0, this.nitro - dt);
     this.double = Math.max(0, this.double - dt);
@@ -583,7 +585,7 @@ export class Vehicle {
     const slow = lame ? 0 : slowly(pace);
     const front = 0.5 + (s.pull - 0.5) * slow;
     const kicked = 1 - (1 - TIGHT.tail[this.wild]) * slow * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
-    const top = s.vmax * this.boost * (this.chained ? chainedTop(this.kind) : 1) * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1) * (this.scorched ? SCORCHED.top : 1) * (this.flat ? FLAT.top : 1);
+    const top = s.vmax * this.boost * (this.chained ? chainedTop(this.kind) : 1) * (1 - this.mud * 0.12) * tyres.top * limp * (this.scorched ? SCORCHED.top : 1) * (this.flat ? FLAT.top : 1);
     // The weight of a bike sits above its origin. The others count from the origin, and are tuned to that.
     const heart = ride ? body.worldCom() : pos;
     const high = ride ? Math.min(0.5, RIDER.high * ride.weight) : 0;
@@ -650,7 +652,7 @@ export class Vehicle {
       if (ctl.throttle > 0 && !gone) {
         drive = share * spin * ctl.throttle * s.accel * this.boost * Math.max(0, 1 - Math.max(0, vf / top) ** 3);
       }
-      if (fast && vf > 0 && !gone) drive += share * shove * clamp((s.vmax * fast * (lame ? LAME.top : 1) - vf) / 4, 0, 1);
+      if (fast && vf > 0 && !gone) drive += share * shove * clamp((s.vmax * fast * limp - vf) / 4, 0, 1);
       if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 : ctl.brake * REVERSE.push * Math.max(0, 1 + vf / REVERSE.top);
       if (ctl.throttle === 0 && ctl.brake === 0) drive -= clamp(vf * 0.5, -1.6, 1.6);
       drive -= clamp(vf, -1, 1) * (0.25 + (1 - road) * verge + this.mud * 0.7);
@@ -685,7 +687,7 @@ export class Vehicle {
       const pull = (rim: number): number => (ride && riding ? geared(ride, riding, rim, pace, top) : Math.max(0, 1 - Math.max(0, rim / top) ** 3));
       const engine = (rim: number): number => s.mass * ((back ? -this.stop * REVERSE.push * Math.max(0, 1 + rim / REVERSE.top) : this.gas * (lame ? PRO.lame : 1) * (1 - PRO.both * this.stop) * s.accel * weight.power * pull(rim) - (1 - this.gas) ** 3 * PRO.engine * weight.engine * clamp(rim / 3, -1, 1))
         // The boost lets go on the brakes, or it would push against them.
-        + (fast && !back ? shove * (1 - this.stop) * clamp((s.vmax * fast * (lame ? LAME.top : 1) - rim) / 4, 0, 1) : 0));
+        + (fast && !back ? shove * (1 - this.stop) * clamp((s.vmax * fast * limp - rim) / 4, 0, 1) : 0));
       const drive = (rim: number): number => { const f = engine(rim); return f * (f > 0 ? eased(rim) : slips(rim)); };
       const pushes = roll(dt, turning, {
         mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : PRO.brake) * s.mass, handbrake: ctl.handbrake,
