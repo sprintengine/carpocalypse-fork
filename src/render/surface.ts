@@ -186,20 +186,26 @@ export function surfaces(): THREE.DataArrayTexture {
 
 /**
  * `surface` reads a layer at a place in metres. It gives the height, the slope along both directions, and the tone, which
- * is 0 on average. A second, bigger and turned copy hides the repeats, and phones do without it.
+ * is 0 on average. A second, bigger and turned copy hides the repeats, and phones do without it. Inside of an `if` it has
+ * to be told how far the place moves from one pixel to the next, to the side and up, because it cannot measure that there.
  */
 export const surfaceGlsl = (): string => /* glsl */ `
 uniform sampler2DArray uSurface;
-vec4 surface(float layer, vec2 p){
-  vec4 a = texture(uSurface, vec3(p, layer));
+const mat2 TURNED = mat2(0.274, 0.167, -0.167, 0.274);
+vec4 surfaceOf(vec4 a, vec4 b){
   a.yzw = a.yzw * 2.0 - 1.0;
   ${quality.fine ? /* glsl */ `
-  vec4 b = texture(uSurface, vec3(mat2(0.274, 0.167, -0.167, 0.274) * p + 0.37, layer));
   b.yzw = b.yzw * 2.0 - 1.0;
   b.yz = b.yz * mat2(0.854, 0.520, -0.520, 0.854);
   a = vec4(a.x * 0.6 + b.x * 0.4, a.yz * 0.9 + b.yz * 0.4, a.w * 0.8 + b.w * 0.42);` : ''}
   // Never more than about half as dark, because a colour below zero spoils every picture that it gets into.
   a.w = clamp(a.w, -0.6, 0.8);
   return a;
+}
+vec4 surface(float layer, vec2 p){
+  return surfaceOf(texture(uSurface, vec3(p, layer)), ${quality.fine ? 'texture(uSurface, vec3(TURNED * p + 0.37, layer))' : 'vec4(0.0)'});
+}
+vec4 surface(float layer, vec2 p, mat2 d){
+  return surfaceOf(textureGrad(uSurface, vec3(p, layer), d[0], d[1]), ${quality.fine ? 'textureGrad(uSurface, vec3(TURNED * p + 0.37, layer), TURNED * d[0], TURNED * d[1])' : 'vec4(0.0)'});
 }
 `;

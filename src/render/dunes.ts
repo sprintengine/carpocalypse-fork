@@ -48,12 +48,13 @@ export function dunesGround(track: Track): TileLook {
       .replace('#include <common>', '#include <common>\nattribute vec4 aMask, aKind; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vMask, vKind; varying vec3 vW, vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vKind = aKind; vL = aLight; vA = aAcross; vW = position; vN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask, vKind; varying vec3 vW, vN; uniform float uT;\n${rockGlsl()}${DUNES_GLSL}
+      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask, vKind; varying vec3 vW, vN; uniform float uT;\n${rockGlsl(true)}${DUNES_GLSL}
         const vec2 WIND = vec2(${n(WIND[0])}, ${n(WIND[1])});
         // How a row of ripples slopes along the wind. They are steeper on one side, and fade out where they get smaller than a pixel.
         float ripple(float at){ float a = at * 6.2831853; return cos(a + 0.55 * sin(a)) * (1.0 - smoothstep(0.22, 0.55, fwidth(at))); }`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz; vec3 up = normalize(vN);
+        measure(vW, up);
         float far = length(vViewPosition);
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045), steep = 1.0 - up.y;
         vec4 dSand = surface(${LAYER.sand}.0, p * 0.21);
@@ -76,12 +77,15 @@ export function dunesGround(track: Track): TileLook {
 
         // The bed of the river is clay that has dried into plates, with sand in some of the cracks.
         float bed = smoothstep(0.30, 0.62, vKind.x + (n1 - 0.5) * 0.35) * smoothstep(0.30, 0.18, steep);
-        vec2 plates = stones(p * 0.36 + (n1 - 0.5) * 0.7), bits = stones(p * 0.95 + 5.0);
-        float gap = 1.0 - smoothstep(0.015, 0.085, plates.x), hair = (1.0 - smoothstep(0.0, 0.07, bits.x)) * (1.0 - smoothstep(30.0, 80.0, far));
-        vec3 clay = mix(vec3(0.60,0.43,0.33), vec3(0.80,0.64,0.51), plates.y * 0.55 + n1 * 0.45) * (1.0 + smoothstep(0.22, 0.08, plates.x) * 0.16);
-        clay = mix(clay, vec3(0.29,0.17,0.13), max(gap, hair * 0.45) * smoothstep(0.62, 0.45, fb(p * 0.10 + 8.0)));
-        clay *= 1.0 - ruts * worn * 0.10;
-        col = mix(col, clay, bed);
+        vec2 plates = vec2(0.0), bits = vec2(0.0);
+        if (bed + fwidth(bed) > 0.0) {
+          plates = stones(p * 0.36 + (n1 - 0.5) * 0.7, stepFlat() * 0.36); bits = stones(p * 0.95 + 5.0, stepFlat() * 0.95);
+          float gap = 1.0 - smoothstep(0.015, 0.085, plates.x), hair = (1.0 - smoothstep(0.0, 0.07, bits.x)) * (1.0 - smoothstep(30.0, 80.0, far));
+          vec3 clay = mix(vec3(0.60,0.43,0.33), vec3(0.80,0.64,0.51), plates.y * 0.55 + n1 * 0.45) * (1.0 + smoothstep(0.22, 0.08, plates.x) * 0.16);
+          clay = mix(clay, vec3(0.29,0.17,0.13), max(gap, hair * 0.45) * smoothstep(0.62, 0.45, fb(p * 0.10 + 8.0, stepFlat() * 0.10)));
+          clay *= 1.0 - ruts * worn * 0.10;
+          col = mix(col, clay, bed);
+        }
 
         // The temple has a floor of worn slabs, with rings around its middle. The wind has covered some of it.
         vec2 t = mat2(${n(cos(TEMPLE.way))}, ${n(sin(TEMPLE.way))}, ${n(-sin(TEMPLE.way))}, ${n(cos(TEMPLE.way))}) * (p - vec2(${n(TEMPLE.x)}, ${n(TEMPLE.z)}));
@@ -96,9 +100,9 @@ export function dunesGround(track: Track): TileLook {
         col = mix(col, floor1 * (1.0 - ruts * worn * 0.12), paved);
 
         // Sandstone in layers wherever it is steep.
-        float hgt; vec3 bend;
-        vec3 wall1 = strata(vW, up, far, hgt, bend);
+        float hgt = 0.0; vec3 bend = vec3(0.0), wall1 = vec3(0.0);
         float r = smoothstep(0.26, 0.40, steep + (n2 - 0.5) * 0.12);
+        if (r + fwidth(r) > 0.0) wall1 = strata(vW, up, far, hgt, bend);
         col = mix(col, wall1 * mix(vec3(1.0), vec3(0.80,0.76,0.92), lee * 0.6), r);
 
         // The wind drives thin sheets of sand along the ground.

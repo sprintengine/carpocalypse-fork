@@ -18,18 +18,21 @@ function groundMaterial(): THREE.MeshStandardMaterial {
       .replace('#include <common>', '#include <common>\nattribute vec4 aMask; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vMask; varying vec3 vW; varying vec3 vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vL = aLight; vA = aAcross; vW = position; vN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask; varying vec3 vW; varying vec3 vN;\n${rockGlsl()}`)
+      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask; varying vec3 vW; varying vec3 vN;\n${rockGlsl(true)}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz;
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045);
         float v = (p.y - ${TOP_Z.toFixed(2)}) * ${(DOWN * 5200).toFixed(5)};
-        float steep = 1.0 - normalize(vN).y;
+        vec3 up = normalize(vN);
+        measure(vW, up);
+        float steep = 1.0 - up.y;
         // The snow breaks up into patches before it is gone.
         float thaw = smoothstep(3650.0, 4650.0, v);
         float snow = 1.0 - smoothstep(-0.12, 0.12, thaw * 1.3 - 0.15 - (big * 0.6 + n1 * 0.4) - 0.02);
         snow = mix(snow, 1.0, 1.0 - smoothstep(3500.0, 3850.0, v));
         float ice = smoothstep(2150.0, 2500.0, v) * (1.0 - smoothstep(3500.0, 3800.0, v));
         // Wind leaves ripples in the snow, and the slush is full of grit.
+        float road = smoothstep(0.35, 0.6, vMask.x + (n1 - 0.5) * 0.3), melt = smoothstep(3500.0, 3950.0, v + (n1 - 0.5) * 500.0);
         vec4 dSnow = surface(${LAYER.sand}.0, p * 0.13), dRoad = surface(${LAYER.gravel}.0, p * 0.3);
         vec3 white = (1.0 + dSnow.w * 0.3) * mix(vec3(0.66,0.76,0.88), vec3(0.84,0.88,0.93), n1 * 0.6 + big * 0.5);
         vec3 grass = mix(vec3(0.24,0.44,0.09), vec3(0.52,0.67,0.16), n2 * 0.5 + big * 0.5);
@@ -38,16 +41,16 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         vec3 col = mix(bare, white, snow);
 
         // Grey rock on anything steep, with snow on its ledges.
-        float hgt;
-        vec3 bend;
-        vec3 red = rockFace(rockColour(vW, normalize(vN), hgt), vW, normalize(vN), length(vViewPosition), bend);
-        float tone = dot(red, vec3(0.4, 0.4, 0.2));
-        vec3 rock = mix(vec3(0.24,0.22,0.23), vec3(0.68,0.62,0.58), smoothstep(0.2, 0.7, tone));
+        float hgt = 0.0;
+        vec3 bend = vec3(0.0);
         float r = smoothstep(0.24, 0.36, steep + (n2 - 0.5) * 0.14);
-        col = mix(col, rock, r);
+        if (r + fwidth(r) > 0.0) {
+          vec3 red = rockFace(rockColour(vW, up, hgt), vW, up, length(vViewPosition), bend);
+          float tone = dot(red, vec3(0.4, 0.4, 0.2));
+          col = mix(col, mix(vec3(0.24,0.22,0.23), vec3(0.68,0.62,0.58), smoothstep(0.2, 0.7, tone)), r);
+        }
 
         // The road: rolled snow with fine lines, then blue ice, then brown slush and mud.
-        float road = smoothstep(0.35, 0.6, vMask.x + (n1 - 0.5) * 0.3);
         float lines = 0.5 + 0.5 * sin(vA * 11.0);
         float wob = (fb(p * 0.07) - 0.5) * 2.6;
         float ruts = 0.0;
@@ -59,7 +62,6 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         vec3 slush = mix(vec3(0.44,0.35,0.28), vec3(0.72,0.68,0.66), smoothstep(0.35, 0.7, n1 * 0.6 + n2 * 0.4));
         vec3 mud = mix(vec3(0.27,0.16,0.09), vec3(0.50,0.33,0.20), n2);
         vec3 wetRoad = mix(slush, mud, smoothstep(3900.0, 4500.0, v)) * (1.0 - ruts * 0.3) * (1.0 + dRoad.w * 0.8);
-        float melt = smoothstep(3500.0, 3950.0, v + (n1 - 0.5) * 500.0);
         vec3 way = mix(rolled, wetRoad, melt);
         col = mix(col, way, road * (1.0 - r * 0.5));
         float puddle = road * melt * smoothstep(0.58, 0.66, fb(p * 0.16 + 4.0));
@@ -67,8 +69,7 @@ function groundMaterial(): THREE.MeshStandardMaterial {
 
         // A lake that is frozen over.
         float lake = smoothstep(0.4, 0.8, vMask.w) * (1.0 - r);
-        vec2 crack = stones(p * 0.35);
-        col = mix(col, mix(vec3(0.85,0.97,1.0), mix(vec3(0.03,0.42,0.58), vec3(0.16,0.68,0.78), n1), smoothstep(0.02, 0.10, crack.x)), lake);
+        if (lake > 0.0) col = mix(col, mix(vec3(0.85,0.97,1.0), mix(vec3(0.03,0.42,0.58), vec3(0.16,0.68,0.78), n1), smoothstep(0.02, 0.10, stones(p * 0.35, stepFlat() * 0.35).x)), lake);
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
       `)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.16, max(puddle, max(lake, sheet * road * (1.0 - melt))));')
@@ -88,6 +89,8 @@ function groundMaterial(): THREE.MeshStandardMaterial {
 /** How many squares of ground one tile has each way, and how many of them the coarse version joins into one. */
 const TILE = 50;
 export const COARSE = 5;
+/** How many tiles each way are drawn as one, as long as they are coarse. */
+const BLOCK = 4;
 
 /** Another look for the ground. `masks` can stand in for those of the track. `data` has `size` numbers for every corner of the land, and the shader reads them as `name`. `own` are the pictures that nothing else uses. */
 export interface TileLook { mat: THREE.Material; name: string; size: number; data: Float32Array; masks?: Float32Array; own?: THREE.Texture[] }
@@ -102,7 +105,7 @@ export function buildTiles(track: Track, shade: Shade, reach: number, look?: Til
   const group = new THREE.Group();
   group.userData.own = look?.own;
   const at = (ix: number, iz: number): number => track.heights[Math.min(nx, Math.max(0, ix)) * (nz + 1) + Math.min(nz, Math.max(0, iz))];
-  const make = (cx: number, cz: number, step: number): THREE.Mesh => {
+  const make = (cx: number, cz: number, step: number): THREE.BufferGeometry => {
     const [w, h] = [Math.min(TILE, nx - cx) / step, Math.min(TILE, nz - cz) / step];
     const skirt = step > 1 ? 1 : 0;
     const [cols, rows] = [w + 1 + skirt * 2, h + 1 + skirt * 2];
@@ -142,45 +145,65 @@ export function buildTiles(track: Track, shade: Shade, reach: number, look?: Til
     }
     if (look) geo.setAttribute(look.name, new THREE.BufferAttribute(extra!, look.size));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    return geo;
+  };
+  const show = (geo: THREE.BufferGeometry, fine: boolean): THREE.Mesh => {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
-    mesh.castShadow = step === 1 && reach > 200;
+    mesh.castShadow = fine && reach > 200;
     mesh.renderOrder = ORDER.ground;
     mesh.matrixAutoUpdate = false;
     group.add(mesh);
     return mesh;
   };
-  const tiles: { cx: number; cz: number; x: number; z: number; coarse: THREE.Mesh; fine: THREE.Mesh | null }[] = [];
-  for (let cx = 0; cx < nx; cx += TILE) {
-    for (let cz = 0; cz < nz; cz += TILE) {
-      tiles.push({ cx, cz, x: (cx + TILE / 2) * cell - halfX, z: (cz + TILE / 2) * cell - halfZ, coarse: make(cx, cz, COARSE), fine: null });
+  /** `index` lists the corners of all the coarse tiles of a block, and those of this one start at `from`. */
+  interface Tile { cx: number; cz: number; x: number; z: number; index: THREE.BufferAttribute; from: number; corners: THREE.TypedArray; fine: THREE.Mesh | null }
+  const tiles: Tile[] = [];
+  for (let bx = 0; bx < nx; bx += TILE * BLOCK) {
+    for (let bz = 0; bz < nz; bz += TILE * BLOCK) {
+      const spots: [number, number][] = [];
+      for (let cx = bx; cx < Math.min(nx, bx + TILE * BLOCK); cx += TILE) for (let cz = bz; cz < Math.min(nz, bz + TILE * BLOCK); cz += TILE) spots.push([cx, cz]);
+      const parts = spots.map(([cx, cz]) => make(cx, cz, COARSE));
+      const block = mergeGeometries(parts);
+      const index = block.index!;
+      let from = 0;
+      spots.forEach(([cx, cz], i) => {
+        const { count } = parts[i].index!;
+        tiles.push({ cx, cz, x: (cx + TILE / 2) * cell - halfX, z: (cz + TILE / 2) * cell - halfZ, index, from, corners: index.array.slice(from, from + count), fine: null });
+        from += count;
+      });
+      show(block, false);
     }
   }
+  /** Shows the fine version of a tile, or goes back to the coarse one, whose triangles have no size in the meantime. */
+  const refine = (t: Tile, fine: boolean): void => {
+    if (fine) t.index.array.fill(0, t.from, t.from + t.corners.length);
+    else t.index.array.set(t.corners, t.from);
+    t.index.needsUpdate = true;
+    if (fine) t.fine = show(make(t.cx, t.cz, 1), true);
+    else if (t.fine) {
+      group.remove(t.fine);
+      t.fine.geometry.dispose();
+      t.fine = null;
+    }
+  };
   const half = (TILE * cell) / 2;
   return {
     group,
     tick: (eye, all = false) => {
       const far = (t: { x: number; z: number }): number => Math.hypot(Math.max(0, Math.abs(t.x - eye.x) - half), Math.max(0, Math.abs(t.z - eye.z) - half));
-      let next: (typeof tiles)[number] | null = null;
+      let next: Tile | null = null;
       for (const t of tiles) {
         const d = far(t);
         if (t.fine && d > reach + 90) {
-          group.remove(t.fine);
-          t.fine.geometry.dispose();
-          t.fine = null;
-          t.coarse.visible = true;
+          refine(t, false);
         } else if (!t.fine && d < reach) {
-          if (all) {
-            t.fine = make(t.cx, t.cz, 1);
-            t.coarse.visible = false;
-          } else if (!next || d < far(next)) next = t;
+          if (all) refine(t, true);
+          else if (!next || d < far(next)) next = t;
         }
       }
       // One tile for each frame is enough to keep up with the fastest vehicle, and it causes no hitch.
-      if (next) {
-        next.fine = make(next.cx, next.cz, 1);
-        next.coarse.visible = false;
-      }
+      if (next) refine(next, true);
     },
   };
 }
