@@ -1,4 +1,5 @@
 import type { ArenaHud } from './arenahud';
+import type { ConvoyHud } from './convoyhud';
 import type { FlagHud } from './flaghud';
 import type { InfectedHud } from './infectedhud';
 import type { LastHud } from './lasthud';
@@ -23,6 +24,8 @@ export interface Playing {
   board: ArenaHud | null;
   /** Only in Last One Rolling. */
   last: LastHud | null;
+  /** Only in Convoy. */
+  convoy: ConvoyHud | null;
   /** Whether it is the race between bots behind the landing page, where nothing happens to this player. */
   demo: boolean;
 }
