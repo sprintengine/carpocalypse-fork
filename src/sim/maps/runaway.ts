@@ -2,6 +2,7 @@ import type { Rail } from '../railway';
 import type { MapData, Net } from './map';
 import { byRails, crossings, HALF, LAP, START } from './runawayroute';
 import { runawayLand } from './runawayland';
+import { builtWalls, mineWalls, POLES, runawayScatter } from './runawayscene';
 import { COAL, MAIN, places, runawayWays, YARD } from './runawayways';
 
 /**
@@ -11,6 +12,7 @@ import { COAL, MAIN, places, runawayWays, YARD } from './runawayways';
 
 let net: Net | null = null;
 let rail: Rail | null = null;
+let solids: Float32Array[] | null = null;
 
 export const runaway: MapData = {
   name: 'Runaway Train',
@@ -35,5 +37,9 @@ export const runaway: MapData = {
   surface: () => 'dirt',
   grip: () => 0.78,
   strips: [],
-  scatter: () => {},
+  scatter: runawayScatter,
+  shapes: { pole: { solid: 'trunk', radius: POLES.r, half: POLES.high / 2, lift: POLES.high / 2 }, signal: { solid: 'trunk', radius: 0.17, half: 2.8, lift: 2.6 } },
+  get solids() {
+    return (solids ??= [...mineWalls(), ...builtWalls(runawayLand)]);
+  },
 };
