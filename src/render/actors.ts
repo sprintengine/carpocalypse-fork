@@ -20,6 +20,7 @@ import type { Alarm } from '../alarm';
 import { FUSE, lastOf } from '../sim/last';
 import { RageBubbles } from './rage';
 import { MoveModels, swing, type Torch } from './moves';
+import { Tracks } from './tracks';
 import { LooseWheels } from './wheels';
 
 /** Where somebody was after one step of the race. */
@@ -77,13 +78,16 @@ export class Actors {
   private readonly bombs: BombModels;
   readonly rage = new RageBubbles();
   private readonly moves: MoveModels;
+  private readonly tracks: Tracks | null;
   /** Only in Last One Rolling. */
   readonly fuse: FuseModel | null;
   /** Only in hardcore. */
   private readonly lives: Hardcore | null;
   private readonly heist: Heist | null;
 
-  constructor(private readonly race: Race, private readonly few = false, private readonly wears: (id: number) => Outfit = gearOf) {
+  constructor(private readonly race: Race, private readonly few = false, private readonly wears: (id: number) => Outfit = gearOf, tracks = 0) {
+    this.tracks = tracks ? new Tracks(race, tracks) : null;
+    if (this.tracks) this.group.add(this.tracks.mesh);
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
     this.bombs = new BombModels(race.bombs.list, !few);
     this.moves = new MoveModels(race, few);
@@ -240,6 +244,7 @@ export class Actors {
     // With friends, the news from the server can change a vehicle after the last step.
     this.renew();
     if (this.kept) t = this.late(dt * PACE, this.kept);
+    this.tracks?.tick(dt * PACE);
     const counts = !!this.heist && this.race.time < this.heist.from;
     this.race.racers.forEach((r, i) => {
       const a = this.list[i];
@@ -258,6 +263,8 @@ export class Actors {
       const bike = v.kind === 'bike';
       this.turn(a, !!this.race.infected?.sick(r), dt);
       this.shade(a, s);
+      // In slow motion the wheels are where they are now, and the picture is not.
+      if (!this.kept) this.tracks?.mark(i, a.model.root, eye);
       if (this.few) {
         const far = a.model.root.position.distanceTo(eye);
         for (const k of ['body', 'wheels'] as const) for (const o of a.casters[k]) o.castShadow = far < NEAR[k];

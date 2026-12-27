@@ -490,7 +490,7 @@ function extras(): void {
   race.time = -0.1;
   while (race.time < 4) race.step();
   race.events = [];
-  actors = new Actors(race, lean);
+  actors = new Actors(race, lean, undefined, gfx.tracks);
   scene.add(actors.group);
   beware(false);
   director = new Director(race, actors);
@@ -834,7 +834,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   mine = friends?.you ?? 0;
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides);
   race.chain(friends?.chained ?? (worn[0].tyres ? [0] : []));
-  actors = new Actors(race, lean, wears);
+  actors = new Actors(race, lean, wears, gfx.tracks);
   scene.add(actors.group);
   beware(true);
   if (race.flags) {
