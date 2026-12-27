@@ -3,17 +3,17 @@ import { Rate } from '../src/rate';
 
 const box = { hidden: false, textContent: '' };
 /** A graphics card that answers one picture later. */
-function card(ms: number, broken = false): { gl: WebGL2RenderingContext; asked: number[]; lose: () => void } {
+function card(ms: number, broken = false): { gl: WebGL2RenderingContext; asked: number[]; lose: () => void; back: () => void } {
   const asked = [0, 0];
-  let lose = (): void => {};
+  const events: Record<string, () => void> = {};
   let ready = false;
   const gl = {
-    canvas: { addEventListener: (_: string, f: () => void) => (lose = f) },
+    canvas: { addEventListener: (type: string, f: () => void) => (events[type] = f) },
     getExtension: () => ({ TIME_ELAPSED_EXT: 1, GPU_DISJOINT_EXT: 2 }), QUERY_RESULT: 3, QUERY_RESULT_AVAILABLE: 4,
     createQuery: () => ({}), deleteQuery: () => {}, beginQuery: () => asked[0]++, endQuery: () => asked[1]++,
     getQueryParameter: (_: unknown, what: number) => (what === 4 ? (ready = !ready) : ms * 1e6), getParameter: () => broken,
   };
-  return { gl: gl as unknown as WebGL2RenderingContext, asked, lose: () => lose() };
+  return { gl: gl as unknown as WebGL2RenderingContext, asked, lose: () => events.webglcontextlost(), back: () => events.webglcontextrestored() };
 }
 const run = (rate: Rate, pictures: number, busy = false): void => {
   for (let i = 0; i < pictures; i++) {
@@ -57,11 +57,14 @@ test('only one question at a time goes to the graphics card, and a wrong answer 
 });
 
 test('it goes on after the browser took the graphics card away', () => {
-  const { gl, asked, lose } = card(5);
+  const { gl, asked, lose, back } = card(5);
   const rate = new Rate(gl);
   rate.on = true;
   rate.start(false);
   lose();
+  run(rate, 10);
+  expect(asked[0]).toBe(1);
+  back();
   run(rate, 40);
   expect(asked[0]).toBeGreaterThan(2);
   expect(box.textContent).toContain('GPU 5.0 ms');

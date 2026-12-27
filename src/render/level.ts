@@ -80,7 +80,7 @@ export const TEXTURES = [
   { size: 128, sharp: 2, fine: false }, { size: 256, sharp: 4, fine: false }, { size: 512, sharp: 8, fine: true }, { size: 1024, sharp: 16, fine: true }, { size: 2048, sharp: 16, fine: true },
 ];
 /** The side of the picture of the shadows, and how many metres they reach. */
-export const SHADOWS = [{ size: 0, span: 30 }, { size: 512, span: 30 }, { size: 1024, span: 42 }, { size: 2048, span: 62 }, { size: 4096, span: 80 }, { size: 8192, span: 110 }];
+export const SHADOWS = [{ size: 0, span: 30 }, { size: 512, span: 30 }, { size: 1024, span: 42 }, { size: 2048, span: 62 }, { size: 4096, span: 80 }, { size: 8192, span: 80 }];
 /** How many pictures of the land shiny things can mirror, and in how many steps they change into each other. */
 export const PROBES = [{ count: 2, steps: 6 }, { count: 6, steps: 12 }, { count: 12, steps: 60 }, { count: 20, steps: 90 }];
 
@@ -220,7 +220,11 @@ export class Judge {
 
   /** Stops for good, because this machine has trouble already. */
   end(): void {
-    this.timer = this.running ? this.timer : null;
+    if (this.running) return;
+    this.timer = null;
+    // Nobody waits for the last answer any more.
+    if (this.query) this.gl.deleteQuery(this.query);
+    this.query = null;
   }
 
   /** Call these two around the drawing of a picture. `ratio` is how sharp it is. */

@@ -2,7 +2,7 @@ const KEY = 'graphics-rate';
 
 /** Asks the graphics card how long it works on a picture. Not every browser tells. */
 class Stopwatch {
-  private readonly timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+  private timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
   private query: WebGLQuery | null = null;
   private running = false;
   /** The last answer in milliseconds, or null while there is none. */
@@ -10,8 +10,9 @@ class Stopwatch {
 
   constructor(private readonly gl: WebGL2RenderingContext) {
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
-    // The browser takes the graphics card away now and then, and the question goes with it.
-    gl.canvas.addEventListener('webglcontextlost', () => {
+    // The browser takes the graphics card away now and then, and the question goes with it. Afterwards it has to be asked for the timer again.
+    for (const type of ['webglcontextlost', 'webglcontextrestored']) gl.canvas.addEventListener(type, () => {
+      this.timer = type === 'webglcontextlost' ? null : gl.getExtension('EXT_disjoint_timer_query_webgl2');
       this.query = this.ms = null;
       this.running = false;
     });

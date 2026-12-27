@@ -242,10 +242,10 @@ vec4 surfaceOf(vec4 a, vec4 b){
   a.w = clamp(a.w, -0.6, 0.8);
   return a;
 }
-${quality.relief && sun ? deepGlsl(sun) : ''}
+${sun ? deepGlsl(sun) : ''}
 vec4 surface(float layer, vec2 p, mat2 d);
 vec4 surface(float layer, vec2 p){
-  ${quality.relief && sun ? `mat2 d = mat2(dFdx(p), dFdy(p));
+  ${sun ? `mat2 d = mat2(dFdx(p), dFdy(p));
   return slant.z > 0.0 ? deep(layer, p, d[0], d[1]) : surface(layer, p, d);` : `return surfaceOf(texture(uSurface, vec3(p, layer)), ${quality.fine ? 'texture(uSurface, vec3(TURNED * p + 0.37, layer))' : 'vec4(0.0)'});`}
 }
 vec4 surface(float layer, vec2 p, mat2 d){

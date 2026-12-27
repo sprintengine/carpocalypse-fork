@@ -19,6 +19,7 @@ export class Turf {
   private readonly geo: THREE.BufferGeometry;
   private readonly mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
   private readonly time = { value: 0 };
+  private started = false;
 
   constructor(private readonly track: Track, private readonly shade: Shade, low: string, high: string) {
     this.geo = blades(9, 0.5, 0.03, 0.8, low, high, 12);
@@ -46,14 +47,15 @@ export class Turf {
       this.group.remove(p);
       this.spare.push(p);
     }
-    // All of them at once would make the picture stutter, except when there are none yet.
-    let left = this.laid.size ? 2 : Infinity;
+    // All of them at once would make the picture stutter, except before the first one. After a jump to another place it may take a little longer.
+    const until = performance.now() + (this.started ? (this.laid.has(`${cx},${cz}`) ? 3 : 9) : Infinity);
+    this.started = true;
     const n = Math.ceil(REACH / SIDE);
     const want: [d: number, x: number, z: number][] = [];
     for (let x = cx - n; x <= cx + n; x++) for (let z = cz - n; z <= cz + n; z++) if (far(x, z) < REACH + SIDE / 2 && !this.laid.has(`${x},${z}`)) want.push([far(x, z), x, z]);
     for (const [, x, z] of want.sort((a, b) => a[0] - b[0])) {
-      if (left-- <= 0) return;
       this.laid.set(`${x},${z}`, this.lay(x, z));
+      if (performance.now() > until) return;
     }
   }
 
