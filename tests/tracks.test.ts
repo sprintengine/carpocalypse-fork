@@ -43,6 +43,23 @@ test('both back wheels leave a track, but not through the air, in water or far a
   expect(go(20)).toBe(0);
 });
 
+test('the ground does not turn black where everybody drives', () => {
+  const { go, tracks } = drive();
+  for (let i = 0; i < 20; i++) {
+    go(20);
+    go(-20, -0.5);
+  }
+  const mark = tracks.mesh.geometry.attributes.aMark;
+  // All the pieces that lie on one spot take light away together.
+  let all = 0;
+  for (let k = 0; k < tracks.mesh.geometry.drawRange.count / 6; k++) {
+    const [from, to] = [0, 2].map((j) => tracks.mesh.geometry.attributes.position.getZ(k * 4 + j)).sort((a, b) => a - b);
+    if (tracks.mesh.geometry.attributes.position.getX(k * 4) < 0 && from <= 10.2 && to > 10.2) all += mark.getW(k * 4);
+  }
+  expect(all).toBeGreaterThan(0.5);
+  expect(all).toBeLessThan(1.8);
+});
+
 test('on tar only a slide leaves something', () => {
   const { vehicle, go } = drive('coast');
   expect(go(20)).toBe(0);
@@ -52,10 +69,10 @@ test('on tar only a slide leaves something', () => {
 
 test('new tracks take the room of the oldest', () => {
   const { go, tracks } = drive('canyon', 1);
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 100; i++) {
     go(60);
     go(-120, -0.5);
     go(60);
   }
-  expect(tracks.mesh.geometry.drawRange.count).toBe(3000 * 6);
+  expect(tracks.mesh.geometry.drawRange.count).toBe(8000 * 6);
 });

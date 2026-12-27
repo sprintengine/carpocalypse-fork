@@ -264,7 +264,7 @@ export class Actors {
       this.turn(a, !!this.race.infected?.sick(r), dt);
       this.shade(a, s);
       // In slow motion the wheels are where they are now, and the picture is not.
-      if (!this.kept) this.tracks?.mark(i, a.model.root, eye);
+      if (!this.kept && this.group.visible) this.tracks?.mark(i, a.model.root, eye);
       if (this.few) {
         const far = a.model.root.position.distanceTo(eye);
         for (const k of ['body', 'wheels'] as const) for (const o of a.casters[k]) o.castShadow = far < NEAR[k];

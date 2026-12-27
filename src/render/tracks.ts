@@ -5,11 +5,15 @@ import type { Track } from '../sim/track';
 import { keepWarm } from './warm';
 
 /** How long the tracks stay in seconds, how many pieces there is room for, and how near the camera a vehicle has to be to leave any. */
-const STAYS = [{ lasts: 0, most: 0, near: 0 }, { lasts: 10, most: 3000, near: 70 }, { lasts: 45, most: 20000, near: 200 }];
+const STAYS = [{ lasts: 0, most: 0, near: 0 }, { lasts: 10, most: 8000, near: 70 }, { lasts: 45, most: 20000, near: 200 }];
 /** A piece is this long, in metres. A wheel that bounces leaves no gap up to the second number. */
 const [PIECE, GAP] = [0.9, 2.6];
 /** How far they lie above the ground, and how far a wheel may be from the ground of the map. On a ramp or a wreck there is none to mark. */
 const [LIFT, OFF] = [0.06, 0.5];
+/** Neither end of a piece hangs further down or up than this, so that none covers the side of a ledge. */
+const STEP = 0.8;
+/** The ground remembers in squares of this many metres how often somebody rolled over it. Squares far apart may share one of the `SQUARES`. */
+const [SQUARE, SQUARES] = [0.8, 2 ** 16];
 /** How wide a tyre is. */
 const WIDE: Record<VehicleKind, number> = { bike: 0.2, buggy: 0.42, jeep: 0.4, truck: 0.6, tanker: 0.6 };
 /** What is left of the light of the ground in a track. */
@@ -53,7 +57,9 @@ interface End { x: number; z: number; left: THREE.Vector3; right: THREE.Vector3;
 /** The tracks that tyres leave in the ground, in one draw call. */
 export class Tracks {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private readonly ends = new Map<string, End>();
+  private readonly ends = new Map<number, End>();
+  /** How often each square was rolled over, when that was, and by which wheel. */
+  private readonly worn = { often: new Float32Array(SQUARES), when: new Float32Array(SQUARES), by: new Int32Array(SQUARES).fill(-1) };
   private count = 0;
   private now = 0;
   private readonly how: (typeof STAYS)[number];
@@ -71,7 +77,8 @@ export class Tracks {
     this.mesh = new THREE.Mesh(geo, MARK);
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
-    this.mesh.renderOrder = 1;
+    // Below the boost strips and everything else that lies on the ground.
+    this.mesh.renderOrder = 0.5;
   }
 
   /** Call this once per frame, before the wheels of anybody are marked. */
@@ -90,11 +97,12 @@ export class Tracks {
     const near = !v.inWater && !v.ghost && root.position.distanceToSquared(eye) < this.how.near ** 2;
     v.wheels.forEach((w, i) => {
       if (w.front || (bike && w.local.x < 0)) return;
-      const key = `${id} ${i}`;
-      const end = this.ends.get(key);
+      const key = id * 4 + i;
+      const old = this.ends.get(key);
       if (!near || !w.ground || v.lost & (1 << i)) return;
       const { at } = this;
       at.set(bike ? 0 : w.local.x, w.local.y - w.drop + s.travel - s.wheelR, w.local.z).applyQuaternion(root.quaternion).add(root.position);
+      const end = old && Math.hypot(at.x - old.x, at.z - old.z) < GAP ? old : null;
       const [dx, dz] = end ? [at.x - end.x, at.z - end.z] : [0, 0];
       const far = Math.hypot(dx, dz);
       if (end && far < PIECE) return;
@@ -103,14 +111,28 @@ export class Tracks {
       if (!kind) return;
       const slides = Math.min(1, v.sliding);
       // On tar only a tyre that slides leaves anything.
-      const much = kind === 'tar' ? Math.max(0, slides * 1.4 - 0.3) : 0.6 + 0.4 * slides;
+      const much = (kind === 'tar' ? Math.max(0, slides * 1.4 - 0.3) : 0.6 + 0.4 * slides) / (1 + this.wear(key, at.x, at.z)) ** 2;
       const half = (WIDE[v.kind] / 2) * (1 + slides * 0.35);
       const [nx, nz] = far > 0.01 ? [(-dz / far) * half, (dx / far) * half] : [0, 0];
       const edge = (k: number): THREE.Vector3 => new THREE.Vector3(at.x + nx * k, track.floorAt(at.x + nx * k, at.y + 1, at.z + nz * k) + LIFT, at.z + nz * k);
       const next: End = { x: at.x, z: at.z, left: edge(1), right: edge(-1), along: (end?.along ?? 0) + far, much };
       this.ends.set(key, next);
-      if (end && far < GAP && end.much + much > 0) this.lay(end, next, TINT[kind]);
+      if (!end || end.much + much <= 0) return;
+      // Somebody who goes back has the left side where the right one was.
+      if ((end.left.x - end.right.x) * nx + (end.left.z - end.right.z) * nz < 0) [end.left, end.right] = [end.right, end.left];
+      if ([end.left, end.right, next.left, next.right].every((p) => Math.abs(p.y - at.y) < STEP)) this.lay(end, next, TINT[kind]);
     });
+  }
+
+  /** How often others have been here lately. The more they were, the less is left to press down, or the start would turn black. */
+  private wear(key: number, x: number, z: number): number {
+    const { often, when, by } = this.worn;
+    const k = (Math.imul(Math.floor(x / SQUARE), 73856093) ^ Math.imul(Math.floor(z / SQUARE), 19349663)) & (SQUARES - 1);
+    const was = often[k] * Math.max(0, 1 - (this.now - when[k]) / this.how.lasts);
+    // Two pieces of the same track count once.
+    if (by[k] === key && this.now - when[k] < 0.5) return Math.max(0, was - 1);
+    [often[k], when[k], by[k]] = [was + 1, this.now, key];
+    return was;
   }
 
   private lay(from: End, to: End, tint: readonly number[]): void {
