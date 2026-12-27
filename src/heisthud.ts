@@ -3,7 +3,7 @@ import { $, minutes, row, svg, tell, write } from './arenahud';
 import { portraitOf } from './faces';
 import { Pointers } from './pointers';
 import { livery } from './render/vehicles/livery';
-import { dial } from './screen';
+import { dial, screenNow } from './screen';
 import { HEIST, WORTH, type Heist } from './sim/heist';
 import type { Race, RaceEvent } from './sim/race';
 import { PACE } from './sim/vehicle';
@@ -125,8 +125,10 @@ export class HeistHud {
     const { pos } = me.vehicle;
     const on = game.ended === null && me.finishedAt === null;
     const { p } = game.next;
-    this.pointers.point(0, pos, p, on && drives ? 7 : Infinity, camera);
-    this.pointers.point(1, pos, game.tanker.vehicle.pos, on && !drives ? 4.4 : Infinity, camera);
+    // On an upright screen half of a sign is a larger part of the picture.
+    const edge = Math.min(0.92, 1 - 84 / screenNow.wide);
+    this.pointers.point(0, pos, p, on && drives ? 7 : Infinity, camera, edge);
+    this.pointers.point(1, pos, game.tanker.vehicle.pos, on && !drives ? 4.4 : Infinity, camera, edge);
     // Without this somebody who took a short cut would wonder why the zone stays shut.
     if (drives && game.missed && !this.turned) tell('You missed a checkpoint. Turn round!', false, true, SAYS);
     this.turned = game.missed;
