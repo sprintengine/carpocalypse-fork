@@ -2,10 +2,13 @@ import * as THREE from 'three';
 import { buildCliffs } from '../sim/cliffs';
 import { MAPS, trackOf, type MapId } from '../sim/maps';
 import { buildProps, type Prop } from '../sim/props';
+import type { Race } from '../sim/race';
 import type { Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { Particles } from './fx';
 import { free } from './kit';
+import { CARNIVAL, carnivalGround, carnivalPaint, carnivalPiste, carnivalShade, carnivalSky } from './carnival';
+import { carnivalThings, RIDES, ROOFS } from './carnivalworks';
 import { buildClutter, buildCliffScenery, buildDressing, buildGround, buildScenery, buildSky, buildStrips } from './land';
 import { buildArena } from './arena';
 import { COAST, coastGround, coastLines, coastPiste, coastShade, coastSky } from './coast';
@@ -68,7 +71,9 @@ export interface Stage {
   /** Takes one giant tree out of the jungle, so that it can fall. */
   fell?: (p: Prop) => Felled;
   /** Moves what follows the clock of the race, such as lava that comes and goes. */
-  timed: (time: number, eye: THREE.Vector3) => void;
+  timed: (time: number, eye: THREE.Vector3, race?: Race | null) => void;
+  /** A bumper of the fair has thrown somebody off, and lights up. */
+  bump?: (i: number) => void;
   dispose: () => void;
 }
 
@@ -91,7 +96,9 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   const scrap = track.map.look === 'scrap';
   /** The road along the sea, in a storm. */
   const coast = track.map.look === 'coast';
-  const shade = new Shade(track, cliffs, jungle ? canopy(track, props) : scrap ? scrapShade(track, props) : coast ? coastShade(track) : sand?.roof);
+  /** The fair at night. */
+  const fair = track.map.look === 'carnival';
+  const shade = new Shade(track, cliffs, jungle ? canopy(track, props) : scrap ? scrapShade(track, props) : coast ? coastShade(track) : fair ? carnivalShade(track, ROOFS) : sand?.roof);
   const bed = groundPicture(track);
   /** The red canyon with the hot springs. It looks like the first map, but it is made of ways. */
   const gulch = track.map.arena?.look === 'gulch';
@@ -103,7 +110,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   const frost = track.map.arena?.look === 'ice';
   const yard = track.map.arena?.look === 'yard';
   const scenery = jungle ? buildScenery(props, shade, phone, true, 'damp', jungleGeometry, ['giant', 'clump'])
-    : scrap ? buildScenery(props, shade, phone, true, 'sand', scrapGeometry, OWN) : coast ? buildScenery(props, shade, phone, true, 'wet', coastGeometry, POSTS) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined);
+    : scrap ? buildScenery(props, shade, phone, true, 'sand', scrapGeometry, OWN) : coast ? buildScenery(props, shade, phone, true, 'wet', coastGeometry, POSTS) : fair ? buildScenery(props, shade, phone, true, 'wet', undefined, RIDES) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined);
   const strips = buildStrips(track);
   const fx = new Particles(phone ? 600 : 1600, bed, track.world);
   const group = new THREE.Group();
@@ -119,7 +126,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
     o.matrixAutoUpdate = false;
   });
 
-  function canyon(river = true): { add: THREE.Object3D[]; small: THREE.Object3D[]; water: Stage['water']; around: Stage['around']; sky: THREE.Group; foot: V3 | null; arrive: Stage['arrive']; tick: (t: number, camera: THREE.Camera) => void; fell?: Stage['fell']; timed?: (time: number, eye: THREE.Vector3) => void } {
+  function canyon(river = true): { add: THREE.Object3D[]; small: THREE.Object3D[]; water: Stage['water']; around: Stage['around']; sky: THREE.Group; foot: V3 | null; arrive: Stage['arrive']; tick: (t: number, camera: THREE.Camera) => void; fell?: Stage['fell']; timed?: Stage['timed']; bump?: Stage['bump'] } {
     const sky = buildSky();
     const water = river ? buildWater(track, cliffs, props, shade, bed) : null;
     const dressing = river ? buildDressing(track) : null;
@@ -162,23 +169,24 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
     };
   }
   function wide(): ReturnType<typeof canyon> {
-    const sky = hell ? hellSky() : scrap ? scrapSky() : coast ? coastSky() : sand || yard ? dunesSky() : plain ? buildPlainSky() : buildAlps();
-    const tiles = buildTiles(track, shade, phone ? 150 : grand ? 420 : 260, hell ? hellGround(track) : yard ? yardGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : sand ? dunesGround(track) : scrap ? scrapGround(track) : coast ? coastGround(track, props) : undefined, coast ? sunken : undefined);
+    const sky = hell ? hellSky() : scrap ? scrapSky() : coast ? coastSky() : fair ? carnivalSky() : sand || yard ? dunesSky() : plain ? buildPlainSky() : buildAlps();
+    const rides = fair ? carnivalThings(track, phone) : null;
+    const tiles = buildTiles(track, shade, phone ? 150 : grand ? 420 : 260, hell ? hellGround(track) : yard ? yardGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : sand ? dunesGround(track) : scrap ? scrapGround(track) : coast ? coastGround(track, props) : rides ? carnivalGround(track, rides.pools) : undefined, coast ? sunken : undefined);
     // The ground already knows the shade of the piles, but the piles themselves stand above it.
     const city = scrap ? scrapThings(props, new Shade(track, cliffs), phone) : null;
     const shore = coast ? coastThings(track, props, bed, phone) : null;
     const lava = plain && !hell ? buildLava(track) : null;
     const air = hell ? hellAir(track, phone) : sand ? dunesAir(track, phone) : null;
-    const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : yard ? yardThings(track) : frost ? [frostWater(track)] : sand ? [...sand.add, ...dunesStacks(track, shade, phone), air] : city ? city.add : shore ? [coastLines(track), ...shore.add] : [lava?.mesh];
+    const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : yard ? yardThings(track) : frost ? [frostWater(track)] : sand ? [...sand.add, ...dunesStacks(track, shade, phone), air] : city ? city.add : shore ? [coastLines(track), ...shore.add] : rides ? [carnivalPaint(track), ...rides.add] : [lava?.mesh];
     const reach = phone ? 330 : grand ? 1100 : 620;
     const summit = track.main.samples[0].y;
     return {
-      add: [sky, tiles.group, hell ? hellPiste(track) : plain ? plainPiste(track) : scrap ? scrapPiste(track) : coast ? coastPiste(track) : buildPiste(track), ...more.filter((o) => !!o)], small: air ? [air] : city?.glow ?? shore?.small ?? [], water: null, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
+      add: [sky, tiles.group, hell ? hellPiste(track) : plain ? plainPiste(track) : scrap ? scrapPiste(track) : coast ? coastPiste(track) : fair ? carnivalPiste(track) : buildPiste(track), ...more.filter((o) => !!o)], small: air ? [air] : city?.glow ?? shore?.small ?? rides?.small ?? [], water: null, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
       around: (eye) => {
         sky.position.copy(eye);
         // From the top of the ski mountain people look down on the other mountains. From the bottom they look up at them.
         if (frost) sky.position.y -= 60;
-        else if (!plain && !sand && !scrap && !coast) sky.position.y -= 190 * Math.min(1, eye.y / summit);
+        else if (!plain && !sand && !scrap && !coast && !fair) sky.position.y -= 190 * Math.min(1, eye.y / summit);
         // Only what is near is drawn, because these maps are long.
         for (const m of [...scenery.group.children as THREE.InstancedMesh[], ...city?.piles ?? []]) m.visible = m.boundingSphere!.distanceToPoint(eye) < reach;
       },
@@ -189,12 +197,12 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
         shore?.tick(camera.position);
         tiles.tick(camera.position);
       },
-      timed: shore ? (time, eye) => shore.timed(time, eye, fx) : undefined,
+      timed: shore ? (time, eye) => shore.timed(time, eye, fx) : rides ? (time, eye, race) => rides.timed(time, race ?? null, eye, fx) : undefined, bump: rides?.bump,
     };
   }
   return {
-    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : sand || yard ? SAND : scrap ? SCRAP : coast ? COAST : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
-    small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell,
+    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : sand || yard ? SAND : scrap ? SCRAP : coast ? COAST : fair ? CARNIVAL : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
+    small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell, bump: parts.bump,
     tick: (t, dt, camera) => {
       parts.around(camera.position);
       parts.tick(t, camera);
@@ -202,9 +210,9 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
       scenery.tick(t);
       fx.tick(dt, camera);
     },
-    timed: (time, eye) => {
+    timed: (time, eye, race) => {
       arena?.tick(time);
-      parts.timed?.(time, eye);
+      parts.timed?.(time, eye, race);
     },
     dispose: () => {
       free(group);
