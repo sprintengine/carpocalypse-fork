@@ -4,6 +4,7 @@ import { carnivalLand } from './carnivalland';
 import { beside, HALF, hill, HUB, LAP, onLap, POND, START } from './carnivalroute';
 import { BUMPER, BUMPERS, carnivalWays, CORN, CUT, farOf, MAIN, PLACES, TEETH } from './carnivalways';
 import { carnivalScatter, cheeks, SHAPES, stand } from './carnivaltents';
+import { carnivalWalls } from './carnivalwalls';
 import type { MapData, Net } from './map';
 
 /**
@@ -15,7 +16,7 @@ import type { MapData, Net } from './map';
 /** Dew lies on the road. */
 const GRIP = 0.7;
 /** The merry-go-round is here on the main road, and this big. */
-const FLOOR = { d: 1010, r: 15 };
+export const FLOOR = { d: 1010, r: 15 };
 
 let net: Net | null = null;
 let fair: Fair | null = null;
@@ -67,6 +68,6 @@ export const carnival: MapData = {
   shapes: SHAPES,
   get solids() {
     const { mouth } = carnival.fair!;
-    return (solids ??= [...cheeks({ ...mouth, y: hill(mouth.s) }), ...stand(carnivalLand(...HUB))]);
+    return (solids ??= [...cheeks({ ...mouth, y: hill(mouth.s) }), ...stand(carnivalLand(...HUB)), ...carnivalWalls(FLOOR.d)]);
   },
 };

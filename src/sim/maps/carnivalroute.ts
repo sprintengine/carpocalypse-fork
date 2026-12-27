@@ -10,8 +10,8 @@ import { lerp } from '../noise';
 export const HALF: [x: number, z: number] = [460, 290];
 /** The big wheel stands here, in the middle of the lap. */
 export const HUB: readonly [x: number, z: number] = [20, 30];
-/** The duck pond, which is wider than it is deep. The big wheel ends in it. */
-export const POND = { x: -250, z: 152, r: 24, flat: 1.4 };
+/** The duck pond, which is wider than it is long. It is so shallow that people drive through it, and its water stands `full` metres below its bank. The big wheel ends in it. */
+export const POND = { x: -250, z: 152, r: 24, flat: 1.4, deep: 1.7, full: 0.7 };
 /** How long the lap is, in metres of the race. The drawn line is 2337 metres long. */
 export const LAP = 2400;
 /** Where the start line is. */
