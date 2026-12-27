@@ -4,6 +4,7 @@ import { canyon } from './maps/canyon';
 import { jungle } from './maps/jungle';
 import { snowpark } from './maps/snowpark';
 import { lerp, rng } from './noise';
+import { racing } from './out';
 import type { Moving, Race, Racer } from './race';
 import type { Route, Sample, Track } from './track';
 import { add, dot, len, mul, norm, sub, v3, type V3 } from './vec';
@@ -208,9 +209,9 @@ export class Pickups {
     this.taken = this.places.map(() => ({ at: null, by: -1 }));
   }
 
-  /** There are none on an arena, where nobody leads. */
+  /** There are none on an arena, where nobody leads. A game on a road says for itself whether it has any. */
   static of(R: typeof RAPIER, race: Race): Pickups | null {
-    return race.mode === 'race' ? new Pickups(R, race) : null;
+    return race.mode === 'race' || (!race.contest && race.rules?.pickups) ? new Pickups(R, race) : null;
   }
 
   /** Whether it is there now. */
@@ -221,7 +222,7 @@ export class Pickups {
   }
 
   private fit(r: Racer): boolean {
-    return r.vehicle.crewed && !r.burn && !r.wait && r.finishedAt === null;
+    return r.vehicle.crewed && !r.burn && !r.wait && racing(r);
   }
 
   /** Whether this one could pick it up now. Whoever is in first place gets nothing, so that they do not get away from the others. Nobody can take a disaster who is so close to the front that there is nobody to call it on, or when the race is nearly over. */
@@ -229,7 +230,7 @@ export class Pickups {
     const { standings } = this.race;
     if (!this.fit(r) || (standings[0] === r && standings.length > 1)) return false;
     if (what !== 'doom') return true;
-    const lead = standings.find((o) => o.finishedAt === null);
+    const lead = standings.find(racing);
     return !r.holds && !!lead && lead.progress - r.progress > DOOM.gap && this.left(lead) > LAST + SOON;
   }
 
@@ -262,7 +263,7 @@ export class Pickups {
 
   /** How far somebody still has to go, in metres. */
   private left(r: Racer): number {
-    return this.race.track.distance(this.race.laps) - r.progress;
+    return this.race.goal - r.progress;
   }
 
   /** Somebody asks for it. */

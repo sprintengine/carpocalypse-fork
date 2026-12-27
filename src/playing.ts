@@ -1,6 +1,7 @@
 import type { ArenaHud } from './arenahud';
 import type { FlagHud } from './flaghud';
 import type { InfectedHud } from './infectedhud';
+import type { LastHud } from './lasthud';
 import type { Actors } from './render/actors';
 import type { Stage } from './render/stage';
 import type { Race } from './sim/race';
@@ -12,12 +13,16 @@ export interface Playing {
   actors: Actors;
   /** Which racer this player drives. */
   mine: number;
+  /** Which racer is in the picture. It is another one while this player is out and watches. */
+  eye: number;
   /** Only in capture the flag. */
   teams: FlagHud | null;
   /** Only in infected. */
   plague: InfectedHud | null;
   /** Whichever of the two is on. */
   board: ArenaHud | null;
+  /** Only in Last One Rolling. */
+  last: LastHud | null;
   /** Whether it is the race between bots behind the landing page, where nothing happens to this player. */
   demo: boolean;
 }

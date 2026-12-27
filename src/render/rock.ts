@@ -22,7 +22,9 @@ THREE.ShaderChunk.fog_fragment = /* glsl */ `#ifdef USE_FOG
   gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0.0, 60.0);
   float fogFactor = smoothstep(fogNear, fogFar, vFogDepth) * 0.92;
   float fogSun = pow(max(dot(normalize(vFogDir), ${glsl(SUN_DIR)}), 0.0), 3.0);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, fogColor.r > fogColor.b * 2.0 ? fogColor * 1.8 : vec3(1.0, 0.84, 0.58), fogSun * 0.85), min(1.0, fogFactor * (1.0 + fogSun * 0.7)));
+  // A sky full of lava only gets brighter, and a dark sky full of rain only has a dull glow there.
+  vec3 fogWarm = fogColor.r > fogColor.b * 2.0 ? fogColor * 1.8 : fogColor.g < 0.26 ? vec3(0.43, 0.27, 0.165) : vec3(1.0, 0.84, 0.58);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, fogWarm, fogSun * 0.85), min(1.0, fogFactor * (1.0 + fogSun * 0.7)));
 #endif`;
 
 let tile: THREE.DataTexture | null = null;
@@ -181,6 +183,15 @@ vec3 basalt(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
 }
 `;
 
+/** The same rock at the sea: it is wet, and the sky makes it a little blue. */
+const WET_GLSL = /* glsl */ `${BASALT_GLSL}
+vec3 wet(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
+  vec3 col = basalt(w, n, far, hgt, bend) * vec3(1.45, 1.62, 1.75) + vec3(0.03, 0.04, 0.045);
+  // Weed grows where the waves reach.
+  return mix(col, vec3(0.10, 0.135, 0.075), smoothstep(4.2, 2.6, w.y + (fb(w.xz * 0.5) - 0.5) * 2.0) * 0.6);
+}
+`;
+
 /** The bark of old trees, with moss on top of it, and the stone blocks of a temple with moss in their joints. Both need the code for sandstone. */
 const JUNGLE_GLSL = /* glsl */ `
 vec3 bark(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
@@ -291,10 +302,10 @@ export function shadeWith(s: { fragmentShader: string; uniforms: Record<string, 
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vL.x; reflectedLight.directSpecular *= vL.x; reflectedLight.indirectDiffuse *= vL.y; reflectedLight.indirectSpecular *= vL.y;');
 }
 
-export type Stone = 'sand' | 'snow' | 'basalt' | 'bark' | 'ruin' | 'damp' | 'strata' | 'bone' | 'carved' | 'plank';
-const FACE: Partial<Record<Stone, string>> = { basalt: BASALT_GLSL, bark: JUNGLE_GLSL, ruin: JUNGLE_GLSL, strata: DUNES_GLSL, bone: DUNES_GLSL, carved: DUNES_GLSL, plank: DUNES_GLSL };
+export type Stone = 'sand' | 'snow' | 'basalt' | 'bark' | 'ruin' | 'damp' | 'strata' | 'bone' | 'carved' | 'plank' | 'wet';
+const FACE: Partial<Record<Stone, string>> = { basalt: BASALT_GLSL, wet: WET_GLSL, bark: JUNGLE_GLSL, ruin: JUNGLE_GLSL, strata: DUNES_GLSL, bone: DUNES_GLSL, carved: DUNES_GLSL, plank: DUNES_GLSL };
 export function rockMaterial(size = 1, local = false, kind: Stone = 'sand'): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'wet' ? 0.5 : 0.92 });
   m.customProgramCacheKey = () => `rock${size}${local}${kind}`;
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader

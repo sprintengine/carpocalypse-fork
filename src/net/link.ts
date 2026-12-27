@@ -1,6 +1,7 @@
 import type { Bite } from '../sim/cast';
 import type { Gear } from '../sim/gear';
 import type { MapId, Mode } from '../sim/maps';
+import { racing } from '../sim/out';
 import type { Race, Racer } from '../sim/race';
 import type { Award } from '../sim/style';
 import { PACE, type VehicleKind } from '../sim/vehicle';
@@ -219,7 +220,10 @@ export class Link {
     } else if (m.t === 'rage') {
       this.onRage(m.id, m.at);
     } else if (m.t === 'end') {
+      const { race } = this;
       this.free();
+      // Whoever only watches has nobody to wait for any more. The others drive on alone if they like, as after a race.
+      if (race?.rules && !race.contest && !racing(race.racers[this.you])) race.close();
       this.onEnd();
     } else if (m.t === 'no') {
       this.stop(m.why);
@@ -375,6 +379,7 @@ export class Link {
     const age = Math.min(MAX_AGE * PACE, Math.max(0, race.time - n.time));
     if (n.match) race.flags?.hear(n.match);
     if (n.outbreak) race.infected?.hear(n.outbreak);
+    if (n.said) race.rules?.heed(n.said);
     if (race.calamity) race.calamity.since = n.calamity;
     // Nobody is on a road on an arena.
     const net = race.contest ? undefined : race.track.net;
@@ -395,6 +400,7 @@ export class Link {
       race.pickups?.refill(r, s.moving, i === this.you, n.spell !== this.spell);
       r.place = s.place;
       r.finishedAt = s.finishedAt;
+      r.outAt = s.outAt;
       if (i !== this.you) {
         if (fresh) race.moves.hear(r, s.moving.move, true);
         r.remote = true;
@@ -405,6 +411,8 @@ export class Link {
         // The server drove for a while, so carry on from where it got to.
         this.spell = n.spell;
         r.progress = s.progress;
+        r.falls = s.moving.falls;
+        race.rules?.taken(r);
         // The place on the lap has to match, or the way there would be counted as well.
         jump(r, s);
         r.burn = 0;

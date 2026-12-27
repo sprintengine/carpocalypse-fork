@@ -6,6 +6,7 @@ import type { Gear } from '../sim/gear';
 import type { Outbreak, Patient } from '../sim/infected';
 import type { MapId, Mode } from '../sim/maps';
 import type { PickupNews } from '../sim/pickups';
+import { ROADS } from '../sim/roads';
 import type { Award } from '../sim/style';
 import type { Ballot } from './ballot';
 import type { Face } from './faces';
@@ -94,7 +95,7 @@ export type Tell =
 export const MAX_AGE = 0.5;
 
 const STATE = 38;
-/** The last byte is about refills. The one before it says whether others go through them, and whether they still have their bomb. The three before that one are about the special move: one bit for everybody whom it was used on, and from this bit on how often it was used. */
+/** The last byte is about refills. The one before it says whether others go through them, whether they still have their bomb, and how many accidents they have had. The three before that one are about the special move: one bit for everybody whom it was used on, and from this bit on how often it was used. */
 const USES = 20;
 const EACH = STATE + 9;
 const HEAD = 16;
@@ -106,9 +107,13 @@ const ROUND = 13;
 /** In a race, these come after the vehicles: when each thing on the road was taken and by whom, and the disaster that is on. The last byte says how many things there are. */
 const TAKEN = 5;
 const CALL = 20;
-/** The first byte of the news says what people play. A page's own message starts with 2. */
-/** Nobody plays in the test yard over the network. */
-const PLAY = { race: 1, flags: 3, infected: 4, test: 0 };
+/**
+ * The first byte of the news says what people play. A page's own message starts with 2, and nobody plays in the test yard
+ * over the network. From 5 on they are kept for games that may not be in `Mode` yet, so that no two of them ever get the same.
+ */
+const PLAY: Record<Mode, number> & Record<string, number> = { race: 1, flags: 3, infected: 4, test: 0, hardcore: 5, last: 6, hill: 7, convoy: 8, heist: 9 };
+/** Whether this byte stands for a game on a road with rules of its own. Between the vehicles and the pickups, its news has what the rules say, and one byte for how much that is. */
+const ruled = (play: number): boolean => Object.keys(ROADS).some((mode) => PLAY[mode] === play);
 /** Who has a flag, when nobody carries it. */
 const NOBODY = { home: 255, ground: 254 };
 const WON: (Result | null)[] = [null, 0, 1, 'draw'];
@@ -133,7 +138,7 @@ function putMoving(v: DataView, o: number, r: Racer): void {
   const move = r.whom.reduce((n, id) => n | (1 << id), r.uses << USES);
   v.setUint16(o + 33, move & 0xffff);
   v.setUint8(o + 35, move >> 16);
-  v.setUint8(o + 36, (r.vehicle.ghost ? 1 : 0) | (r.armed ? 2 : 0) | (r.holds ? 4 : 0) | (r.calls ? 8 : 0) | (r.gold > 0 ? 16 : 0));
+  v.setUint8(o + 36, (r.vehicle.ghost ? 1 : 0) | (r.armed ? 2 : 0) | (r.holds ? 4 : 0) | (r.calls ? 8 : 0) | (r.gold > 0 ? 16 : 0) | (r.falls << 5));
   v.setUint8(o + 37, r.seen | (r.fills << 4));
 }
 
@@ -160,6 +165,7 @@ function getMoving(v: DataView, o: number): Moving {
     holds: !!(v.getUint8(o + 36) & 4),
     calls: !!(v.getUint8(o + 36) & 8),
     gold: !!(v.getUint8(o + 36) & 16),
+    falls: v.getUint8(o + 36) >> 5,
   };
 }
 
@@ -197,9 +203,11 @@ export interface News {
   held: number;
   /** When the calamity of this race began, or null while it is still to come. */
   calamity: number | null;
-  racers: { moving: Moving; progress: number; finishedAt: number | null; place: number }[];
+  racers: { moving: Moving; progress: number; finishedAt: number | null; outAt: number | null; place: number }[];
   /** What lies on the road in a race, and the disaster that somebody has called down. */
   pickups?: PickupNews;
+  /** What the rules of a game on a road have to say. */
+  said?: number[];
   /** How a match of capture the flag stands. */
   match?: Match;
   /** How a match of infected stands. */
@@ -248,6 +256,8 @@ function getPatient(v: DataView, o: number): Patient {
 
 /** A time that may still be to come. */
 const maybe = (t: number): number | null => (t < 0 ? null : t);
+/** Nobody has finished and is out as well, so both times share one number: it is below this one for whoever is out, and -1 for whoever is still on the way. */
+const OUT = -2;
 
 function putOutbreak(v: DataView, o: number, b: Outbreak): void {
   v.setUint8(o, b.round);
@@ -286,8 +296,10 @@ function getPickups(v: DataView, o: number): PickupNews {
 /** Everybody's position. Only the first few bytes differ between the people in a room, and `address` fills those in. */
 export function writeNews(race: Race): Uint8Array {
   const { flags, infected, pickups } = race;
+  const said = race.contest ? undefined : race.rules?.said;
+  const things = pickups?.news ?? (said && { taken: [], call: null });
   const end = HEAD + race.racers.length * EACH;
-  const v = new DataView(new ArrayBuffer(end + (flags ? TAIL : infected ? ROUND : pickups ? pickups.places.length * TAKEN + CALL + 1 : 0)));
+  const v = new DataView(new ArrayBuffer(end + (flags ? TAIL : infected ? ROUND : things ? (said ? said.length + 1 : 0) + things.taken.length * TAKEN + CALL + 1 : 0)));
   v.setUint8(0, PLAY[race.mode]);
   v.setFloat32(2, race.time);
   v.setFloat32(12, race.calamity?.since ?? -1);
@@ -298,13 +310,15 @@ export function writeNews(race: Race): Uint8Array {
     else if (infected) putPatient(v, o + STATE, infected.patients[i]);
     else {
       v.setFloat32(o + STATE, r.progress);
-      v.setFloat32(o + STATE + 4, r.finishedAt ?? -1);
+      v.setFloat32(o + STATE + 4, r.finishedAt ?? (r.outAt === null ? -1 : OUT - r.outAt));
     }
     v.setUint8(o + STATE + 8, r.place);
   });
   if (flags) putMatch(v, end, flags.state);
   if (infected) putOutbreak(v, end, infected.state);
-  if (pickups) putPickups(v, end, pickups.news);
+  said?.forEach((n, i) => v.setUint8(end + i, n));
+  if (said) v.setUint8(end + said.length, said.length);
+  if (things) putPickups(v, end + (said ? said.length + 1 : 0), things);
   return new Uint8Array(v.buffer);
 }
 
@@ -322,7 +336,10 @@ export function readNews(b: ArrayBuffer): News {
   const play = b.byteLength && v.getUint8(0);
   const teams = play === PLAY.flags;
   const ill = play === PLAY.infected;
-  const all = b.byteLength - (teams ? TAIL : ill ? ROUND : play === PLAY.race ? v.getUint8(b.byteLength - 1) * TAKEN + CALL + 1 : 0);
+  const own = ruled(play);
+  const things = b.byteLength - (teams ? TAIL : ill ? ROUND : play === PLAY.race || own ? v.getUint8(b.byteLength - 1) * TAKEN + CALL + 1 : 0);
+  const much = own && things > HEAD ? v.getUint8(things - 1) : 0;
+  const all = things - (own ? much + 1 : 0);
   // Nobody is in a message that was cut off, so it fits no race.
   if (all < HEAD) return { spell: 0, time: 0, stamp: 0, held: 0, calamity: null, racers: [] };
   const racers: News['racers'] = [];
@@ -332,13 +349,15 @@ export function readNews(b: ArrayBuffer): News {
     if (teams) lives.push(getLife(v, o + STATE));
     if (ill) patients.push(getPatient(v, o + STATE));
     const arena = teams || ill;
-    racers.push({ moving: getMoving(v, o), progress: arena ? 0 : v.getFloat32(o + STATE), finishedAt: arena ? null : maybe(v.getFloat32(o + STATE + 4)), place: v.getUint8(o + STATE + 8) });
+    const end = arena ? -1 : v.getFloat32(o + STATE + 4);
+    racers.push({ moving: getMoving(v, o), progress: arena ? 0 : v.getFloat32(o + STATE), finishedAt: maybe(end), outAt: end > OUT ? null : OUT - end, place: v.getUint8(o + STATE + 8) });
   }
   const match = teams ? getMatch(v, all, lives) : undefined;
   const outbreak = ill ? getOutbreak(v, all, patients) : undefined;
-  const pickups = play === PLAY.race ? getPickups(v, all) : undefined;
+  const pickups = play === PLAY.race || own ? getPickups(v, things) : undefined;
+  const said = own ? Array.from({ length: much }, (_, i) => v.getUint8(all + i)) : undefined;
   // A match is over for everybody at once.
   const over = match && match.won !== null ? match.overAt : outbreak?.overAt ?? null;
   if (over !== null) for (const r of racers) r.finishedAt = over;
-  return { spell: v.getUint8(1), time: v.getFloat32(2), calamity: maybe(v.getFloat32(12)), stamp: v.getUint32(6), held: v.getUint16(10), racers, pickups, match, outbreak };
+  return { spell: v.getUint8(1), time: v.getFloat32(2), calamity: maybe(v.getFloat32(12)), stamp: v.getUint32(6), held: v.getUint16(10), racers, pickups, said, match, outbreak };
 }

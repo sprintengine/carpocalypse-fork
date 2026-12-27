@@ -4,6 +4,8 @@ import type { Minimap } from './minimap';
 import type { Playing } from './playing';
 import { livery } from './render/models';
 import { dial } from './screen';
+import { hardcoreOf } from './sim/hardcore';
+import type { Racer } from './sim/race';
 import type { Award, Feat } from './sim/style';
 import { PACE } from './sim/vehicle';
 
@@ -37,13 +39,19 @@ export class Hud {
 
   /** Shows how the race goes for this player. Call it once per frame. */
   tick(on: Playing): void {
-    const { race: r, mine, board, teams, plague } = on;
+    const { race: r, mine, eye, board, teams, plague, last } = on;
     const me = r.racers[mine];
-    set('#place', `${me.place}<small>${nth(me.place)}</small>`);
+    // Whoever is out sees how the one in the picture is doing.
+    const shown = r.racers[eye];
+    document.body.classList.toggle('watching', me.outAt !== null);
+    const watched = $('#watched');
+    const name = eye === mine ? '' : this.nameOf(eye);
+    if (watched.textContent !== name) watched.textContent = name;
+    set('#place', `${shown.place}<small>${nth(shown.place)}</small>`);
     const { track } = on.stage;
-    const left = Math.max(0, track.distance(r.laps) - me.progress);
-    set('#lap', !track.round ? `${(left / 1000).toFixed(1)} km` : `${Math.min(r.laps, Math.max(1, Math.floor(me.progress / track.length) + 1))}/${r.laps}`);
-    set('#speed', `${Math.round(Math.abs(me.vehicle.speed) * 3.6 * PACE)}<small> km/h</small>`);
+    const left = Math.max(0, r.goal - shown.progress);
+    set('#lap', last ? (shown.outAt === null ? last.count : '') : !track.round ? `${(left / 1000).toFixed(1)} km` : r.rules?.endless ? `${Math.max(1, Math.floor(shown.progress / track.length) + 1)}` : `${Math.min(r.laps, Math.max(1, Math.floor(shown.progress / track.length) + 1))}/${r.laps}`);
+    set('#speed', `${Math.round(Math.abs(shown.vehicle.speed) * 3.6 * PACE)}<small> km/h</small>`);
     this.fuel(me.fuel.toFixed(3));
     document.body.classList.toggle('gold', me.gold > 0);
     document.body.classList.toggle('armed', r.bombs.ready(me));
@@ -59,10 +67,13 @@ export class Hud {
       else if (this.lastCount < 9) this.sound.go();
       this.lastCount = count;
     }
-    $('#big').classList.toggle('words', !!board?.result);
+    const said = last?.big(on, (n) => `${n}${nth(n)}`) ?? null;
+    $('#big').classList.toggle('words', !!board?.result || (!!last && me.finishedAt !== null));
     const out = r.flags?.lives[mine].out ?? 0;
-    if (plague) set('#big', me.finishedAt === null ? plague.big : plague.result || `${me.place}${nth(me.place)}`);
+    if (said !== null) set('#big', said);
+    else if (plague) set('#big', me.finishedAt === null ? plague.big : plague.result || `${me.place}${nth(me.place)}`);
     else if (teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? teams.result : String(Math.ceil(out / PACE)));
+    else if (me.outAt !== null) set('#big', r.time - me.outAt < 2 * PACE ? 'Out' : '');
     else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
     this.minimap.draw(on);
   }
@@ -72,21 +83,26 @@ export class Hud {
     const list = $('#results ol');
     // This runs in every frame, and new pictures would flicker, so the list stays until something in it changes.
     const { flags, infected } = race;
-    const says = JSON.stringify([seed, mine, race.standings.map((r) => [r.id, r.finishedAt, this.nameOf(r.id), this.faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])], infected?.over, infected?.patients.map((q) => [q.caught, q.stood, Math.floor(q.lasted)])]);
+    const says = JSON.stringify([seed, mine, race.standings.map((r) => [r.id, r.finishedAt, r.outAt, this.nameOf(r.id), this.faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])], infected?.over, infected?.patients.map((q) => [q.caught, q.stood, Math.floor(q.lasted)])]);
     if (says === this.listed) return;
     this.listed = says;
     list.classList.toggle('arena', !!board);
     list.classList.toggle('plague', !!plague);
     if (board) return board.results(list);
     list.innerHTML = '';
+    // Without a finish line, what counts is how long they lasted.
+    const until = race.rules?.endless ? (r: Racer): number | null => r.finishedAt ?? r.outAt : (r: Racer): number | null => r.finishedAt;
+    // Those who are out are in order by how far they got.
+    const lives = hardcoreOf(race);
     for (const r of race.standings) {
+      const at = until(r);
       const li = document.createElement('li');
       li.className = r.id === mine ? 'me' : '';
       const { paint } = livery(r.colour);
       const dot = portraitOf(this.faceOf(r.id)) ?? document.createElement('i');
       if (dot instanceof HTMLImageElement) dot.style.setProperty('--paint', paint);
       else dot.style.background = paint;
-      const cells = [String(r.place), this.nameOf(r.id), r.finishedAt === null ? '' : clock(r.finishedAt / PACE)].map((t) => {
+      const cells = [String(r.place), this.nameOf(r.id), at !== null ? clock(at / PACE) : lives && r.outAt !== null ? `${(Math.max(0, r.progress) / 1000).toFixed(1)} km` : ''].map((t) => {
         const s = document.createElement('span');
         s.textContent = t;
         return s;

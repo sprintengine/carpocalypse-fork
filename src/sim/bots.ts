@@ -18,6 +18,8 @@ const EDGE = 2;
 const LOOK = 5;
 /** They cut a bend from this many radians a metre on, and stay so many metres away from the edge while they do. */
 const CUT = { from: 0.004, full: 0.016, edge: 3.2 };
+/** On a map with lava, whoever may not fall into it once more stays so many metres further from the edge, and takes bends a little slower. */
+const WARY = { edge: 1.4, pace: 0.95 };
 /** How far from the edge a bike wants to be when it comes down from a hop. */
 const LANDING = 3;
 
@@ -81,9 +83,16 @@ export class Bots {
     return Math.atan2(p.tx * q.tz - p.tz * q.tx, p.tx * q.tx + p.tz * q.tz) / (to - from);
   }
 
+  /** Whether the next fall into the lava is one too many for them. */
+  private wary(r: Racer): boolean {
+    return !!this.race.track.map.lava && !!this.race.rules?.wary(r);
+  }
+
   /** The way through the bends: from the outside to the inside and out again, so that it is as wide as the road lets it be. */
   private cuts(r: Racer, target: Sample): number {
     const { track } = this.race;
+    // The inside of a bend is where the lava is near.
+    if (this.wary(r)) return r.lane;
     const speed = Math.max(8, r.vehicle.speed);
     // Where roads part or meet, and beside a post, the inside of the bend is full of things.
     const near = (s: number): boolean => Math.abs(track.apart(r.s, s)) < 70;
@@ -170,13 +179,14 @@ export class Bots {
     return Math.sign((q.z - p.z) * p.tx - (q.x - p.x) * p.tz) * (p.half - 3.5);
   }
 
-  /** Whether somebody is close behind a bot that has boost to spare for a bomb. They do it to people more often than to each other, and the cunning ones do it most. */
-  private chased(r: Racer): boolean {
-    const rest = (28 - 16 * (r.mind?.sly ?? 0.4)) * (this.race.bite === 'easy' ? 2 : 1);
+  /** Whether somebody is close behind a bot that has boost to spare for a bomb. They do it to people more often than to each other, and the cunning ones do it most. Nobody waits for a better moment who has to keep `bars` behind them, or who is about to go out. */
+  private chased(r: Racer, bars: Racer | null): boolean {
+    const now = !!bars || this.race.rules?.marked === r;
+    const rest = now ? 0 : (28 - 16 * (r.mind?.sly ?? 0.4)) * (this.race.bite === 'easy' ? 2 : 1);
     if (!r.armed || r.fuel < 0.4 || r.dropped < rest || !r.bot || r.vehicle.speed < 12) return false;
     const { pos, fwd } = r.vehicle;
     return this.race.racers.some((o) => {
-      if (o === r || (o.bot && (o.id + r.id) % 4) || !o.vehicle.crewed) return false;
+      if (o === r || (bars ? o !== bars : !now && o.bot && (o.id + r.id) % 4) || !o.vehicle.crewed) return false;
       const way = o.vehicle.pos;
       const [dx, dy, dz] = [way.x - pos.x, way.y - pos.y, way.z - pos.z];
       const back = -(dx * fwd.x + dz * fwd.z);
@@ -264,23 +274,31 @@ export class Bots {
     const busy = !r.fury && this.aim(r, r.s + speed * 0.8).vmax * r.skill < speed;
     const ram = hunt && !gap && !busy ? this.hunts.aim(r, hunt) : null;
     // Whoever is out for revenge does not care where the road ends.
-    const brave = ram && r.fury ? 4 : 0;
+    const wary = this.wary(r);
+    const brave = ram && r.fury && !wary ? 4 : 0;
     if (ram) line = ram.lane;
     // Whoever they are after may still be behind them, so they get in the way and let them come.
     const waits = r.fury ? this.hunts.waits(r) : null;
     if (waits && !gap) line = waits.lane;
+    // Somebody behind them must not get past, so they stay right in front of them.
+    const bars = this.race.rules?.bars(r) ?? null;
+    if (bars && !gap && !ram && !busy && bars.route === r.route) line = this.hunts.place(bars);
+    // Whoever is about to go out uses all that they have.
+    const hurry = this.race.rules?.marked === r;
     const free = this.past(r, line + push);
     let want = this.race.calamity?.lane(r, free) ?? free;
     want = this.race.pickups?.lane(r, want) ?? want;
     // In a bend they come out a little beside the lane that they want. That is too close to a boulder, so they aim further.
     if (want !== free) want += (want - across) * 0.5;
-    const lane = clamp(want, Math.min(0, 2.2 - target.half) - brave, Math.max(0, target.half - 2.2) + brave);
+    const edge = 2.2 + (wary ? WARY.edge : 0);
+    const lane = clamp(want, Math.min(0, edge - target.half) - brave, Math.max(0, target.half - edge) + brave);
     let tx = target.x - target.tz * lane - pos.x;
     let tz = target.z + target.tx * lane - pos.z;
     if (ram?.near) {
       // They go straight for them, but most of them stop at the edge.
       const { at } = ram;
-      const out = clamp(ram.lane, EDGE - at.half - brave, at.half - EDGE + brave) - ram.lane;
+      const most = Math.max(0, at.half - EDGE - (wary ? WARY.edge : 0)) + brave;
+      const out = clamp(ram.lane, -most, most) - ram.lane;
       [tx, tz] = [ram.x - at.tz * out - pos.x, ram.z + at.tx * out - pos.z];
     }
     const ahead = tx * v.fwd.x + tz * v.fwd.z;
@@ -299,6 +317,7 @@ export class Bots {
     let limit = Math.min(Math.min(bend.vmax, join) * r.skill * PUSH, this.race.calamity?.most(r) ?? Infinity);
     // The road never asks for less than this, but on ice that is still too much for a hairpin.
     if (bend.vmax < 12) limit *= Math.sqrt(clamp(hold / SLICK, 0.3, 1));
+    if (wary) limit *= WARY.pace;
     // Somebody who is about to hit another one needs no brakes for that, because the other one does the braking.
     if (ram) limit *= r.fury ? 1.15 : this.hunts.gap(r, prey!) > 0 && this.hunts.hold(prey!) < ICE ? 1.12 : 1;
     if (waits) limit = Math.min(limit, waits.most);
@@ -315,8 +334,8 @@ export class Bots {
     const jump = [1, 1.5, 2, 2.5, ...(r.gold ? [3, 3.5, 4] : [])].some((t) => !this.aim(r, r.s + speed * t).solid);
     const clear = !jump && (this.race.calamity?.most(r) ?? Infinity) > speed && join > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9);
     const charge = !!ram?.near && !jump && bend.vmax > speed;
-    c.boost = r.fuel > (v.lit ? 0 : prey ? 0.1 : 0.25) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge) && !waits;
-    c.bomb = this.chased(r);
+    c.boost = r.fuel > (v.lit ? 0 : prey || hurry ? 0.1 : 0.25) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge || (hurry && !jump && bend.vmax * r.skill > speed * 1.1)) && !waits;
+    c.bomb = this.chased(r, bars);
     // A hop goes where the bike is sliding to, and not where it points.
     const hop = { x: vel.x + v.fwd.x * HOP.forward, z: vel.z + v.fwd.z * HOP.forward };
     const far = Math.hypot(hop.x, hop.z) || 1;
@@ -349,7 +368,7 @@ export class Bots {
   /** Bots push when they are behind the people, and ease off when they are far ahead. In an easy race they are slower. */
   help(): void {
     const { racers, bite } = this.race;
-    const lead = racers.reduce((m, r) => (r.bot ? m : Math.max(m, r.progress)), -Infinity);
+    const lead = racers.reduce((m, r) => (r.bot || r.outAt !== null ? m : Math.max(m, r.progress)), -Infinity);
     for (const r of racers) {
       if (!r.bot) {
         r.vehicle.boost = 1;

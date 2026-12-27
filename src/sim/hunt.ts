@@ -1,5 +1,6 @@
 import { Edges } from './edges';
 import { clamp } from './noise';
+import { racing } from './out';
 import type { Race, Racer } from './race';
 import type { Sample } from './track';
 import { OILED } from './vehicle';
@@ -39,6 +40,8 @@ export class Hunts {
 
   /** How much a bot likes to ram, from 0 to 1. Whoever stands in for a person is not out for trouble. */
   temper(r: Racer): number {
+    // Whoever the rules are about to get has nothing to lose.
+    if (this.race.rules?.marked === r) return 1;
     return r.mind?.temper ?? 0.3;
   }
 
@@ -52,7 +55,7 @@ export class Hunts {
 
   /** Whether somebody can be rammed at all. */
   private there(o: Racer): boolean {
-    return o.vehicle.crewed && !o.vehicle.ghost && !o.burn && !o.wait && o.finishedAt === null;
+    return o.vehicle.crewed && !o.vehicle.ghost && !o.burn && !o.wait && racing(o);
   }
 
   of(r: Racer): Hunt | null {
@@ -78,7 +81,7 @@ export class Hunts {
     }
     if (old) return { ...old, side: this.side(r, old.prey) };
     // At the start everybody has enough to do.
-    if (race.time < 4 || v.speed < 12 || !v.grounded || r.finishedAt !== null || race.time < (this.rests[r.id] ?? 0)) return null;
+    if (race.time < 4 || v.speed < 12 || !v.grounded || !racing(r) || race.time < (this.rests[r.id] ?? 0)) return null;
     const temper = this.temper(r);
     const { calm, furious } = NEEDS[race.bite];
     let [best, most]: [Racer | null, number] = [null, calm + (furious - calm) * temper];
@@ -109,9 +112,14 @@ export class Hunts {
     const prey = this.race.racers[r.fury!.at];
     const gap = this.gap(r, prey);
     if (gap > -6 || gap < -WAIT) return null;
-    const p = this.race.track.sampleAt(prey.route, prey.s);
-    const { pos, speed } = prey.vehicle;
-    return { lane: (pos.z - p.z) * p.tx - (pos.x - p.x) * p.tz, most: Math.max(6, speed * 0.6) };
+    return { lane: this.place(prey), most: Math.max(6, prey.vehicle.speed * 0.6) };
+  }
+
+  /** How far to the right of the middle of the road somebody is. */
+  place(o: Racer): number {
+    const p = this.race.track.sampleAt(o.route, o.s);
+    const { pos } = o.vehicle;
+    return (pos.z - p.z) * p.tx - (pos.x - p.x) * p.tz;
   }
 
   private sees(r: Racer, o: Racer, reach: number): boolean {

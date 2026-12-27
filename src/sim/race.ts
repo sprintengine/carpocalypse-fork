@@ -13,6 +13,7 @@ import { Feuds, type Fury } from './feuds';
 import type { Contest } from './contest';
 import { CHARGED, Moves, type Move } from './moves';
 import { Drill } from './drill';
+import { Outs, racing } from './out';
 import { Pickups, type Pickup } from './pickups';
 import { POOL, Practice } from './practice';
 import { Ease, GLIDE, seen } from './glide';
@@ -23,8 +24,11 @@ import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop 
 import { Raiders } from './raiders';
 import { Ragdoll } from './ragdoll';
 import { RIDE } from './ride';
+import { ROADS } from './roads';
+import type { Rules } from './rules';
 import { HEFT, LIGHT } from './weight';
 import { BURST, Style, type Award, type Way } from './style';
+import { Surf } from './surf';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
 import { G_WORLD, GRAVITY, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
@@ -67,8 +71,14 @@ export type RaceEvent =
   | { type: 'rage'; id: number; at: number }
   /** A vent has thrown somebody into the air. */
   | { type: 'vent'; id: number; at: V3 }
+  /** A wave on the road has reached somebody. */
+  | { type: 'wave'; id: number; at: V3 }
   /** On an arena: a vehicle broke or fell into the lava, and somebody has been put somewhere to start again. */
   | { type: 'broke' | 'back'; id: number; at: V3 }
+  /** Somebody is out for good. */
+  | { type: 'out'; id: number; at: V3 }
+  /** In hardcore: an accident cost somebody a spare wheel, and so many are left. */
+  | { type: 'spare'; id: number; left: number; at: V3 }
   /** Something happened to the flag of `team`. `id` is who did it, or -1 when the flag went home by itself. */
   | { type: 'flag'; what: 'taken' | 'dropped' | 'home' | 'scored'; team: 0 | 1; id: number; at: V3 }
   /** In infected: somebody has caught it, from `by` or by themselves when that is -1. */
@@ -109,6 +119,8 @@ export interface Moving {
   calls: boolean;
   /** Their boost is golden. */
   gold: boolean;
+  /** How many accidents they have had, from 0 to 7 and round again. Only hardcore counts them. */
+  falls: number;
 }
 
 /** What has happened in a race so far that the regular messages do not tell. Whoever comes into it later needs this. */
@@ -139,6 +151,10 @@ export interface Racer {
   offTrack: number;
   ragdoll: Ragdoll | null;
   finishedAt: number | null;
+  /** When they were put out for good, or null while they are not. It is not the end of the race for anybody else, so it is never a `finishedAt`. */
+  outAt: number | null;
+  /** They are out, and nothing is left of them on the road any more. */
+  gone: boolean;
   place: number;
   wet: boolean;
   /** How long ago they touched lava, in seconds. It is 0 for everybody else. */
@@ -186,6 +202,8 @@ export interface Racer {
   /** They have picked up a disaster and not called it down yet. For so many more seconds they ask for it. */
   holds: boolean;
   calls: number;
+  /** How many accidents they have had, from 0 to 7 and round again. Only hardcore counts them. */
+  falls: number;
 }
 
 let ready: Promise<void> | null = null;
@@ -220,7 +238,9 @@ export class Race {
   readonly moves: Moves;
   /** The one big thing that happens near the end, on a map that has one. */
   readonly calamity: Calamity | null;
-  /** What lies on the road for anybody to pick up. Only a race has it. */
+  /** The waves and the blowholes of a road along the sea. */
+  readonly surf: Surf | null;
+  /** What lies on the road for anybody to pick up. There is nothing on an arena. */
   readonly pickups: Pickups | null;
   /** How many of the racers are people. They come first, and bots fill the rest. */
   readonly people: number;
@@ -229,10 +249,15 @@ export class Race {
   /** The rules of capture the flag and of infected, when that is what people play. Nobody races then. */
   readonly flags: Flags | null;
   readonly infected: Infected | null;
-  /** Whichever of the two it is. */
   /** Only in the test yard. */
   readonly practice: Practice | null;
+  /** Whichever of the three it is. It is there only on an arena, where there are no roads and no laps. */
   readonly contest: Contest | null;
+  /** The rules of whatever people play, on an arena or on a road. Only a plain race has none. */
+  readonly rules: Rules | null;
+  /** The match is over although some are still on the way, and nothing moves any more. */
+  closed = false;
+  private readonly outs = new Outs(this);
   /** Drives the bots on an arena. */
   private readonly pilot: Raiders | Herd | Drill | null;
 
@@ -299,8 +324,8 @@ export class Race {
       if (arena) vehicle.lavaAt = (x, z) => this.lavaAt(x, z);
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: mode === 'flags' ? PAINT[teamOf(id)] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
-        s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0,
+        s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, outAt: null, gone: false, place: slot + 1,
+        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
@@ -310,11 +335,13 @@ export class Race {
     this.infected = mode === 'infected' ? new Infected(this, this.rand) : null;
     this.practice = mode === 'test' ? new Practice(this) : null;
     this.contest = this.flags ?? this.infected ?? this.practice;
+    this.rules = this.contest ?? ROADS[mode]?.(this, seed) ?? null;
     this.pilot = this.flags ? new Raiders(this, this.flags, this.rand) : this.infected ? new Herd(this, this.infected, this.rand) : this.practice && new Drill(this, this.practice, this.rand);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
     this.bombs = new Bombs(this, this.damage, this.style);
     this.moves = new Moves(RAPIER, this);
     this.calamity = Calamity.of(RAPIER, this, seed);
+    this.surf = track.map.shore ? new Surf(this, track.map.shore, seed) : null;
     this.pickups = Pickups.of(RAPIER, this);
   }
 
@@ -351,7 +378,27 @@ export class Race {
 
   /** Whether `r` may do harm to `o`. Every game mode answers this in its own way. */
   foes(r: Racer, o: Racer): boolean {
-    return r !== o && !this.contest?.friends(r, o);
+    return r !== o && o.outAt === null && !this.rules?.friends(r, o);
+  }
+
+  /** How far people race, in metres from the start line. */
+  get goal(): number {
+    return this.rules?.endless ? Infinity : this.track.distance(this.laps);
+  }
+
+  /** The places will not change any more, also for those who are not at the finish. A plain race never says so. */
+  get settled(): boolean {
+    return this.closed || !!this.rules?.over;
+  }
+
+  /** The rules put somebody out for good. Only whoever judges the race decides that. */
+  putOut(r: Racer): void {
+    if (this.judge && racing(r)) r.outAt = this.time;
+  }
+
+  /** Ends the match with everybody in the order in which they are now, because no person is left in it. */
+  close(): void {
+    this.closed = true;
   }
 
   /** The special move of somebody got somebody else, or the disaster that they called down did. */
@@ -381,7 +428,7 @@ export class Race {
   }
 
   private fell(r: Racer, how: 'lava' | 'thrown', e: RaceEvent): void {
-    if (r.finishedAt === null) this.style.feats[r.id][how]++;
+    if (racing(r)) this.style.feats[r.id][how]++;
     this.events.push(e);
   }
 
@@ -418,7 +465,7 @@ export class Race {
   /** Puts a racer back on the road just behind where they left it, where they have to wait. */
   reset(r: Racer): void {
     if (this.contest) return this.contest.upright(r);
-    if (r.wait) return;
+    if (r.wait || r.outAt !== null) return;
     // Whoever has lain in a wreck until the end has waited already. Pressing the button early does not get round it.
     const { kind } = r.vehicle;
     const left = r.ragdoll ? wrecked(kind) - r.ragdoll.age : 0;
@@ -507,6 +554,8 @@ export class Race {
 
   /** Brings a remote vehicle to where its own computer says it is. `age` is how old that news is, in seconds. */
   follow(r: Racer, m: Moving, age: number, jump = false): void {
+    // Whoever is out does not get back in, and nobody drives a vehicle that is gone.
+    if (r.outAt !== null && (r.gone || !m.thrown)) return;
     const { body } = r.vehicle;
     if (m.thrown && !r.ragdoll) this.throwRider(r);
     if (!m.thrown && r.ragdoll) {
@@ -521,6 +570,7 @@ export class Race {
     // After a reload the page learns from the server that the bomb is gone.
     r.armed = m.armed;
     r.gold = m.gold ? r.gold || 1 : 0;
+    r.falls = m.falls;
     this.moves.hear(r, m.move, jump);
     // Only whoever judges the race says who has one.
     r.calls = m.calls ? Math.max(r.calls, DT * 2) : 0;
@@ -572,7 +622,7 @@ export class Race {
     v.golden = r.gold > 0;
     if (r.remote) v.lit = !!r.controls.boost;
     else {
-      v.lit = !!r.controls.boost && r.fuel > (was ? 0 : BURST.least) && v.crewed && !v.scorched && !r.burn && r.finishedAt === null && this.time >= 0 && !this.contest?.laden(r)
+      v.lit = !!r.controls.boost && r.fuel > (was ? 0 : BURST.least) && v.crewed && !v.scorched && !r.burn && racing(r) && this.time >= 0 && !this.rules?.laden(r)
         && (v.airTime < 0.2 || v.rocket) && v.speed > 0;
       if (v.lit) for (const k of ['fuel', 'gold'] as const) r[k] = Math.max(0, r[k] - DT / v.spec.boost.seconds);
     }
@@ -594,7 +644,7 @@ export class Race {
       r.s = near.p.s;
       r.route = near.route;
       if (Math.floor(r.progress / track.length) > lap) this.bots.pickBranches(r);
-      if (this.judge && r.finishedAt === null && r.progress >= track.distance(this.laps)) r.finishedAt = this.time;
+      if (this.judge && racing(r) && r.progress >= this.goal) r.finishedAt = this.time;
     }
     r.offTrack = near.dist - near.p.half;
 
@@ -624,7 +674,7 @@ export class Race {
   /** Keeps somebody still who may not drive now: before the start, while they are out, and after a reset. */
   private hold(r: Racer, go: boolean): void {
     const v = r.vehicle;
-    if (!go || this.contest?.held(r)) {
+    if (!go || this.rules?.held(r)) {
       r.controls.throttle = 0;
       r.controls.brake = 0;
       r.controls.steer = 0;
@@ -654,7 +704,7 @@ export class Race {
   private knock(r: Racer, pos: V3): void {
     const v = r.vehicle;
     if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact, landing: v.cleanLanding });
-    if ((!this.contest || this.contest.rough) && !r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (this.damage.felt(r) > (v.cleanLanding ? 22 : 15) || (v.up.y < 0 && (v.grounded || v.impact > 1)))) this.throwRider(r);
+    if ((!this.rules || this.rules.rough) && !r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (this.damage.felt(r) > (v.cleanLanding ? 22 : 15) || (v.up.y < 0 && (v.grounded || v.impact > 1)))) this.throwRider(r);
   }
 
   /** Finds out who is in lava or in water. */
@@ -712,8 +762,11 @@ export class Race {
       this.order.sort((a, b) => a.place - b.place);
       return;
     }
+    // Whoever is out comes after everybody else, so they are in nobody's way.
     this.order.sort((a, b) =>
-      a.finishedAt !== null || b.finishedAt !== null
+      a.outAt !== null || b.outAt !== null
+        ? +(a.outAt !== null) - +(b.outAt !== null) || this.rules!.order(a, b)
+        : a.finishedAt !== null || b.finishedAt !== null
         ? (a.finishedAt ?? Infinity) - (b.finishedAt ?? Infinity)
         : b.progress - a.progress,
     );
@@ -721,10 +774,13 @@ export class Race {
   }
 
   step(): void {
+    if (this.closed) return;
     this.time += DT;
     const go = this.time >= 0;
     if (!this.contest) this.bots.help();
+    this.surf?.look();
     for (const r of this.racers) {
+      if (r.gone) continue;
       if (r.ease && !r.ease.step(DT)) r.ease = null;
       if (r.remote) this.catchUp(r);
       else if (r.bot || r.finishedAt !== null) (this.pilot ?? this.bots).drive(r);
@@ -745,9 +801,10 @@ export class Race {
       r.ragdoll?.step(DT);
     }
     this.world.step();
-    for (const r of this.racers) r.vehicle.after(DT);
+    for (const r of this.racers) if (!r.gone) r.vehicle.after(DT);
     this.style.blast();
     for (const r of this.racers) {
+      if (r.gone) continue;
       const { pos } = r.vehicle;
       this.knock(r, pos);
       this.damage.step(r);
@@ -764,7 +821,9 @@ export class Race {
     this.pickups?.step(DT);
     this.moves.step(DT);
     this.calamity?.step(DT);
-    this.contest?.step(DT);
+    this.rules?.step(DT);
+    this.surf?.step(DT);
+    this.outs.step();
     this.rank();
   }
 

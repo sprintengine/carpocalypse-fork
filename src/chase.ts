@@ -36,6 +36,8 @@ export class Chase {
   /** How much of its usual way back the camera has, when a roof or a root is in the way. */
   private near = 1;
   private readonly arm = new THREE.Vector3();
+  /** The next picture is of somebody else. */
+  private cuts = false;
 
   /** `focus` is what the camera looks at, and the light and the shadows need it too. */
   constructor(private readonly camera: THREE.PerspectiveCamera, private readonly focus: THREE.Vector3) {}
@@ -53,6 +55,12 @@ export class Chase {
     this.yaw = Math.atan2(fwd.x, fwd.z);
   }
 
+  /** Goes to another vehicle at once, instead of flying there. */
+  cut(fwd: V3): void {
+    this.turn(fwd);
+    this.cuts = true;
+  }
+
   /** Shakes the picture at least this much. */
   jolt(shake: number): void {
     this.shake = Math.max(this.shake, shake);
@@ -63,12 +71,12 @@ export class Chase {
     // It has to keep up with the race.
     dt *= PACE;
     const { camera, focus } = this;
-    const { race, actors, mine } = on;
+    const { race, actors, eye } = on;
     const { track } = on.stage;
     const portrait = screenNow.wide < screenNow.high;
-    const me = race.racers[mine];
+    const me = race.racers[eye];
     const v = me.vehicle;
-    actors.focus(mine, focus);
+    actors.focus(eye, focus);
     const flying = !!me.ragdoll;
     const lv = v.body.linvel();
     const fast = Math.hypot(lv.x, lv.z);
@@ -97,6 +105,11 @@ export class Chase {
     if (this.was.distanceToSquared(target) > 100) {
       this.was.copy(target);
       this.lookWas.copy(ahead);
+    }
+    if (this.cuts) {
+      for (const p of [this.pos, this.was]) p.copy(target);
+      for (const p of [this.look, this.lookWas]) p.copy(ahead);
+      this.cuts = false;
     }
     this.pos.x = chase(this.pos.x, this.was.x, target.x, k, dt);
     this.pos.z = chase(this.pos.z, this.was.z, target.z, k, dt);

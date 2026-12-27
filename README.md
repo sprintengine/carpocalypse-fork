@@ -8,6 +8,11 @@ In Drowned Jungle the lap splashes through a river and weaves between trunks tha
 road, goes through a temple and over a rope bridge, and leaps off the cliff into a lake. A hollow log and a fallen trunk cut
 corners, for whoever dares.
 
+Storm Coast is one way: seven kilometres down black cliffs at dusk, in a storm, from Lamp Head to a harbour whose lighthouse can
+be seen from far away. High roads of planks run beside the coast road, over wrecked ships and off a broken pier, and three old tunnels cut through the rock.
+Every 32 seconds a wave washes over the low road in two places. The sea draws back first and a wall of foam rises for five
+seconds, so there is time to take the high road, which stays dry. Water shoots up through holes in the rock, and throws whoever is on top.
+
 Play local, alone against bots, or play online. Up to twenty people can race together, and bots fill
 the rest of the grid. Either way it begins with the cards: a game, and one of the maps that suit it. Surprise me leaves both to luck. Everybody can give themselves a name and pick one of twelve pictures, which only their own device remembers.
 
@@ -18,7 +23,7 @@ and people can make up a code, such as SMITH1. Find match takes the whole party 
 say how many people play each game. When there is no such match, it
 opens one and starts in 20 seconds, so nobody waits for a full grid. With Surprise me, a match of any game will do. The open matches are also in a list, to pick one by hand.
 
-When a race is on already, Jump in takes over the vehicle of a bot near the other people. That works until the leader has
+When a race is on already, Jump in takes over the vehicle of a bot near the other people, or the own one again for whoever was in that race before. That works until the leader has
 done 70 percent of the way. Leave match brings the party back to a room of its own, where Start begins a race without
 anybody else. In that room any of them can press the card of the game to pick another one. In capture the flag the people of a party play on the same team, as far as the teams stay equally big.
 
@@ -66,7 +71,7 @@ worn off, or until a river washes it off. When a missile is after you, the scree
 
 In a race, things hang over the road that anybody can pick up, and each goes to only one driver. Whoever is in first place gets none of them, and they look dim to them. The red flash of lightning fills up your special
 move at once, and is back after seven seconds. The violet rock is rarer, and it is a disaster that you can call down on whoever leads: a rockslide in Red
-Canyon, falling trees in Drowned Jungle, an avalanche in Snow Park, and lava rain in The Cauldron. You need somebody at least 55 metres in front of you to
+Canyon and on Storm Coast, falling trees in Drowned Jungle, an avalanche in Snow Park, and lava rain in The Cauldron. You need somebody at least 55 metres in front of you to
 take it, and it looks dim to you until then. The button of the special move calls it down, and your own move keeps
 its charge meanwhile. It lands just ahead of the leader about two and a half seconds later, and is gone before you get there. Rings on the road show where each piece lands,
 and one side of the road always stays free. Whoever is hit loses most of their speed, but no wheels. Bots take both, use them, and sometimes see one coming.
@@ -76,7 +81,7 @@ normal top speed, and the flames behind you are gold too. Take care before a jum
 A small disc hangs over every other vehicle, in the colour that it has in the list. The people from your room have a larger one
 with their picture and their name, which you can also see through hills.
 
-Near the end of every race something big comes down on the road just ahead of the leader. In Red Canyon it is a boulder that rolls
+Near the end of every race something big comes down on the road just ahead of the leader. In Red Canyon and on Storm Coast it is a boulder that rolls
 towards you, in Drowned Jungle a giant tree that falls across the road, in Snow Park an avalanche, and in The Cauldron a lump of
 lava. The ground shakes about four seconds before it gets there. Whoever is hit is wrecked, and whoever sees it can brake or steer
 round it. Each map has three places for it, and every race picks one of them.
@@ -125,6 +130,26 @@ giant one in the middle throws people 20 metres up, and the high road along each
 
 Friends have a ring under them and a round disc over them. Foes have arrows and a triangle.
 
+### Last One Rolling
+
+Twenty start on a map with laps: Red Canyon, The Cauldron or Drowned Jungle. There is no finish. After 30 seconds whoever is last blows up, and then
+somebody goes every 12 seconds, until one is left. That takes four minutes. Being lapped changes nothing, and neither does the lava, except for the time that it costs.
+
+Whoever is last has a bomb with a burning fuse on the roof, which everybody sees, and a red ring on the small map. On their own screen the
+edge glows red, the clock is large, and the beeps get faster and faster. All of that is gone a moment after they pass somebody, so two who are side by side do not make it flicker. What counts is who is
+last when the clock reaches zero, as the server sees it. A bot that is last uses all that it has, and those just ahead of it get in its way, but not in an easy game.
+
+Whoever is out watches the others. Going out within the first two minutes pays only a part of the points. People can jump in until shortly before the first one goes.
+
+### Hardcore
+
+A race on any race map in which everybody has one life to spare. It is the spare wheel with the yellow rim at the back of every vehicle. A wreck, a fall off the bike or
+the lava costs it: the wheel flies off, and from then on the vehicle smokes. The next accident is the end. One accident costs only one life,
+however much happens in it, and for three seconds after a respawn nothing does. Being put back on the road costs none.
+
+The first one over the line wins. When nobody gets there, it is whoever got furthest, and those who are out are in the list by how far they got. They are paid for that part of the way,
+so crashing on purpose earns nothing. Bots that have no spare wheel left keep away from the lava. People can take over a bot, with the lives that it has, until the first one is out. Whoever quits and jumps in again gets their own vehicle back, as it is by then.
+
 ## Play
 
 ```bash
@@ -162,6 +187,14 @@ It shows the address to open. The person who runs it opens that same address too
 code of the party or the address from the address bar. If nobody else can open it, let Node through the firewall of that computer.
 Any laptop is fast enough, and a network cable helps more than a fast computer does. Points and parts are kept separately for each
 address, so the ones from the internet are not there.
+
+### Scrapyard City
+
+Scrapyard City is a map that nobody can pick yet, because it is made for a mode that does not exist so far. It is a one-way road of
+2.3 kilometres through a desert city of scrap: from Rust Row through a giant washer to the cranes, through the Crusher, along Container
+Row and down the last straight to the green light of the evacuation zone. Alleys and high roads run beside the main road all the way,
+and two short cuts lead through the bends. While you work on the game, open it with `/?map=scrapyard` at the end of the address of
+`npm run dev`. Any other map opens the same way. The normal build ignores it.
 
 ### The test yard
 
@@ -217,6 +250,12 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   `src/render/calamity.ts` draws it.
 - `src/sim/flags.ts` holds the rules of capture the flag: flags, health, scores and the end of a match. A map that has an `arena`
   is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
+- `src/sim/rules.ts` is what every game answers that is more than a plain race, and `src/sim/roads.ts` lists those that are played on roads. `out.ts` takes whoever is out off the road,
+  and `src/watch.ts` picks whom they watch.
+- `src/sim/last.ts` holds the rules of Last One Rolling. When the next one goes follows from when the last one did, so the clock needs no messages of its own.
+  `src/alarm.ts` keeps the signs steady and the red light slow, `src/lasthud.ts` shows and plays them, and `src/render/fuse.ts` draws the bomb on the roof.
+- `src/sim/hardcore.ts` holds the rules of Hardcore. The computer of whoever drives counts their accidents, and the server takes the lives for them and tells everybody how many are left.
+  `src/render/vehicles/spare.ts` draws the spare wheels.
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper. `src/render/oil.ts` lays
   the oil over the ground, which stays there for 30 seconds.
 - `src/sim/pickups.ts` holds what people can pick up in a race. It finds the places on every race map by itself. The server decides who gets each thing and when a
@@ -254,3 +293,23 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 `npm test` checks that no vehicle can drive through a tree, a boulder, a sign or another vehicle, and that twenty bots can
 finish a race. It also checks that people in a room can lose their connection, come back and race again.
 `tests/network.ts` is a pretend network with delays and lost packets, for the tests of races between friends.
+
+### Checking the balance
+
+```bash
+npm run balance -- race              # 32 matches on every race map, and as many again with heavy cars
+npm run balance -- last jungle 100   # one map of Last One Rolling
+npm run balance -- hardcore canyon   # one map of Hardcore, with who survives
+npm run balance -- flags ember 200   # one map, with enough matches to change a number for
+```
+
+This plays whole matches between bots, without a screen and faster than real time, and prints a table for each map. It is not part of `npm test`,
+because it takes minutes. Bots drive light cars and people drive heavy ones, so every map is played twice: with bots as they are, and with half of
+the cars as heavy as those of people. Behind each share, the brackets say where the true one probably lies. A match that never ends is named with its seed, and does not count.
+Where there is no room for all bots, as in capture the flag, other ones come to every match. The game itself always brings the same few there.
+
+The same `--seed` always gives the same matches. `--workers`, or `BALANCE_WORKERS`, says how many are played side by side. Otherwise one core stays free.
+Bots are not people, so this finds rules that are broken. It does not prove that a mode is fun.
+
+Every mode has a file in `balance/modes` with the numbers of its own, and `balance/check.ts` says what goes into it. `balance/road.ts` counts
+which roads people take and where they are wrecked, for any mode on a road.

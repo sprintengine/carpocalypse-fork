@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { clamp, lerp } from './noise';
+import { racing } from './out';
 import type { Moving, Race, Racer } from './race';
 import { WATER_Y } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, type V3 } from './vec';
@@ -85,13 +86,13 @@ export class Moves {
 
   private can(r: Racer): boolean {
     const { race } = this;
-    return r.vehicle.crewed && !r.burn && !r.wait && r.finishedAt === null && race.time > 0 && !race.contest?.held(r);
+    return r.vehicle.crewed && !r.burn && !r.wait && racing(r) && race.time > 0 && !race.rules?.held(r);
   }
 
   /** Whether a move may do something to `o`. */
   private open(r: Racer, o: Racer): boolean {
-    const { contest } = this.race;
-    return this.race.foes(r, o) && o.vehicle.crewed && !o.burn && !o.wait && o.finishedAt === null && !contest?.held(o) && !contest?.safe(o);
+    const { rules } = this.race;
+    return this.race.foes(r, o) && o.vehicle.crewed && !o.burn && !o.wait && racing(o) && !rules?.held(o) && !rules?.safe(o);
   }
 
   /** Whom a missile from here would go after. */
@@ -154,9 +155,9 @@ export class Moves {
     } else if (move === 'hop') {
       const now = v.body.linvel();
       v.jet = HOP.seconds;
-      if (!this.race.contest?.laden(r)) this.burst(r, HOP.burst, HOP.top);
+      if (!this.race.rules?.laden(r)) this.burst(r, HOP.burst, HOP.top);
       if (!r.remote) v.body.setLinvel(v3(now.x + v.fwd.x * HOP.forward, Math.max(0, now.y) + HOP.up, now.z + v.fwd.z * HOP.forward), true);
-    } else if (move === 'fire' && !this.race.contest?.laden(r)) {
+    } else if (move === 'fire' && !this.race.rules?.laden(r)) {
       // Whoever carries a flag is not allowed to go faster, but the road burns all the same.
       this.burst(r, FIRE.seconds, FIRE.top);
     }
@@ -277,7 +278,7 @@ export class Moves {
     v.scorched = FIRE.scorch;
     if (time - (this.burntAt[o.id] ?? -9) < FIRE.again) return;
     this.burntAt[o.id] = time;
-    this.race.contest?.bombed(o, FIRE.hurts, owner);
+    this.race.rules?.bombed(o, FIRE.hurts, owner);
   }
 
   /** Puts oil on the tyres of whoever drives through a puddle. */
@@ -352,7 +353,7 @@ export class Moves {
     this.struckAt[o.id] = this.race.time;
     this.race.events.push({ type: 'struck', id: o.id, by: r.id, move: moveOf(r), at: o.vehicle.pos });
     if (pays) this.race.praise(r);
-    if (power) this.race.contest?.bombed(o, power, r);
+    if (power) this.race.rules?.bombed(o, power, r);
     // A missile makes them angry with its blast.
     if (moveOf(r) !== 'missile') this.race.feuds.wrong(o, r, moveOf(r) === 'flip' ? 0.8 : 0.4);
   }
@@ -374,7 +375,7 @@ export class Moves {
     // In an easy game they forget about it most of the time.
     if (bite === 'easy' && (Math.floor(time / 5) + r.id) % 3) return false;
     const { pos, fwd, speed, kind, grounded } = r.vehicle;
-    const mercy = r.fury ? MERCY.fury : lerp(MERCY.plain, MERCY.sly, r.mind?.sly ?? 0.4) * (bite === 'easy' ? 1.5 : 1);
+    const mercy = r.fury || this.race.rules?.marked === r ? MERCY.fury : lerp(MERCY.plain, MERCY.sly, r.mind?.sly ?? 0.4) * (bite === 'easy' ? 1.5 : 1);
     const fair = (o: Racer): boolean => time - (this.struckAt[o.id] ?? -99) > mercy && !this.chased(o);
     if (kind === 'jeep') {
       const o = this.target(r);

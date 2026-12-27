@@ -11,9 +11,9 @@ import type { Gap, Ground, MapData, P, Way } from './map';
  */
 const GROUND = 6;
 /** The ground is drawn in tiles, so both have to be multiples of `COARSE` in `src/render/snow.ts`. */
-const HALF: [number, number] = [230, 400];
+const HALF: [number, number] = [230, 460];
 /** Where the flat ground ends in the north and in the south. */
-const [NORTH, SOUTH] = [-378, 324];
+const [NORTH, SOUTH] = [-434, 324];
 /** Every road runs along X, from here to the same distance on the other side. */
 export const REACH = 198;
 const LONG = REACH * 2;
@@ -65,6 +65,9 @@ export const JUMPS: Jump[] = [
   { name: 'Snowpark steep cut', z: -306, more: {}, gap: { d: 230, length: 18, ramp: 10, rise: 1 }, path: [[0, 0], [125, 53], [170, 48.6], [190, 43.5], [206, 38.1], [214, 35], [230, 28.1], [248, 20.7], [268, 12.5], [288, 5.3], [308, 0]], from: 130, half: 5.5 },
   { name: 'Snowpark kickers', z: -334, more: { kickers: [{ d: 130, rise: 2.3, ramp: 15, land: 22 }, { d: 270, rise: 3, ramp: 15, land: 22 }] } },
   { name: 'Gulch high road', z: -362, more: { kickers: [{ d: 178, rise: 3.2, ramp: 0.5, land: 21 }], strips: ACROSS.map((lane) => ({ d: 120, lane, top: DOUBLE.top })) }, gap: { d: 150, length: 28, ramp: 20, rise: 2.6, deep: 3.5 } },
+  // The ten high roads of Storm Coast end alike. This is the one in the middle between them.
+  { name: 'Storm Coast leap', z: -390, more: {}, gap: { d: 230, length: 29, ramp: 16, rise: 1.6, deep: 0 }, path: [[0, 0], [125, 8], [230, 8], [259, 0.5], [279, 0]], from: 130, half: 5.5 },
+  { name: 'Storm Coast pier', z: -418, more: {}, gap: { d: 150, length: 18, ramp: 16, rise: 2.2, deep: 3.5, sharp: true }, path: [[0, 0], [126, 0], [150, 0.4], [168, 1.1], [188, 1.6], [230, 0]], half: 5.5 },
 ];
 /** The run-up of a jump starts here. */
 export const RUN_UP = -REACH + 8;

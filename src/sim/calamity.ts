@@ -4,7 +4,9 @@ import { cauldron } from './maps/cauldron';
 import { jungle } from './maps/jungle';
 import type { MapData } from './maps/map';
 import { snowpark } from './maps/snowpark';
+import { stormcoast } from './maps/stormcoast';
 import { clamp, lerp, rng, smoothstep } from './noise';
+import { racing } from './out';
 import { buildProps, type Prop } from './props';
 import type { Race, Racer } from './race';
 import type { Route, Sample, Track } from './track';
@@ -34,6 +36,12 @@ const PLACES = new Map<MapData, Place[]>([
   ]],
   [jungle, [{ kind: 'tree', x: 14, z: 185 }, { kind: 'tree', x: 134, z: -177 }, { kind: 'tree', x: -160, z: 158 }]],
   [snowpark, [{ kind: 'avalanche', x: -140, z: 62 }, { kind: 'avalanche', x: 115, z: 150 }, { kind: 'avalanche', x: 195, z: 315 }]],
+  // It comes off the cliffs onto the coast road, where that is wide enough to pass it and no ship, cave or bridge is in its way.
+  [stormcoast, [
+    { kind: 'boulder', x: 239, z: 6, from: -56, run: 40, gone: 26 },
+    { kind: 'boulder', x: -167, z: -218, from: -56, run: 40, gone: 26 },
+    { kind: 'boulder', x: -1221, z: -445, from: -56, run: 40, gone: 26 },
+  ]],
   [cauldron, [{ kind: 'ember', x: -104, z: 309 }, { kind: 'ember', x: 270, z: -246 }, { kind: 'ember', x: -207, z: -267 }]],
 ]);
 
@@ -348,7 +356,7 @@ export class Calamity {
 
   /** The leader is just far enough away to be caught. */
   private due(): boolean {
-    const lead = this.race.standings.find((r) => r.finishedAt === null && this.left(r, this.plan.meets(r.route).s) > 0);
+    const lead = this.race.standings.find((r) => racing(r) && this.left(r, this.plan.meets(r.route).s) > 0);
     if (!lead || lead.ragdoll || lead.burn) return false;
     const { s, t } = this.plan.meets(lead.route);
     return this.left(lead, s) < 420 && this.eta(lead, s) <= t;
@@ -370,7 +378,7 @@ export class Calamity {
     const high = plan.kind === 'boulder' ? 1.2 : 0;
     for (const r of race.racers) {
       // The computer that drives a vehicle decides whether it is hit. The others hear about it with the next message, as with a crash.
-      if (r.remote || r.burn || r.wait || r.finishedAt !== null) continue;
+      if (r.remote || r.burn || r.wait || !racing(r)) continue;
       const v = r.vehicle;
       if (Math.abs(v.pos.x - now.a.x) > 70 || Math.abs(v.pos.z - now.a.z) > 70) continue;
       const wide = v.spec.half.x + (lies || plan.kind === 'boulder' ? 0.35 : 0.1);
