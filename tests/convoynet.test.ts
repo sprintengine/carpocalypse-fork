@@ -249,3 +249,27 @@ test('a room for twenty fills all four teams, and a seat is never taken twice', 
   expect(new Set(room.seats!.map((s) => `${s.side} ${s.kind}`)).size).toBe(7);
   expect(room.seats!.every((s) => s.side < CREWS.length)).toBe(true);
 });
+
+test.each([true, false])('whoever waits at the bottom sees the right places at the end, also when the page is hidden: %s', (hidden) => {
+  const { net, friends: [a, b] } = start();
+  net.run(5);
+  const server = serverOf(net);
+  server.racers[b.you].finishedAt = server.time;
+  net.run(3);
+  // Meanwhile the rest of their team arrives, and it is done first.
+  b.hidden = hidden;
+  net.run(5);
+  home(server, 0, [b.you]);
+  net.run(LAST_CALL + 1);
+  const { table } = rules(server);
+  const done = rules(server).done(0);
+  net.run(6);
+  expect(table[0]).toBe(0);
+  expect(net.rooms.values().next().value!.racing).toBe(false);
+  b.hidden = false;
+  net.run(1);
+  for (const f of [a, b]) {
+    expect(rules(f.race!).table).toEqual(table);
+    expect(rules(f.race!).done(0)).toBeCloseTo(done!, 1);
+  }
+});

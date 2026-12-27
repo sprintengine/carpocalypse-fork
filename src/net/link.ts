@@ -221,6 +221,9 @@ export class Link {
       this.onRage(m.id, m.at);
     } else if (m.t === 'end') {
       const { race } = this;
+      // A page that is hidden takes in no news, but the last one says who was where at the end. After this none will come.
+      if (this.latest) this.news(this.latest);
+      this.latest = null;
       this.free();
       // Whoever only watches has nobody to wait for any more. The others drive on alone if they like, as after a race.
       if (race?.rules && !race.contest && !racing(race.racers[this.you])) race.close();
