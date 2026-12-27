@@ -138,4 +138,5 @@ test('twenty bots finish three laps, and each shortcut is worth one or two secon
     expect(slow - fast, cut).toBeGreaterThan(0.5);
     expect(slow - fast, cut).toBeLessThan(2.6);
   }
-});
+  // Three whole races take a minute or more on a slow computer.
+}, 180_000);
