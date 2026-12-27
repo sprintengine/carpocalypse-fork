@@ -82,6 +82,8 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 /* An upright screen has no room beside the name, so both buttons are above it, side by side. */
 @media (orientation: portrait) {
   .race.watching #speed { display: none; }
+  /* The longest name still has to fit in one line. */
+  #watched { font-size: min(clamp(24px, 5.4vh, 46px), 8vw); }
   body #done:not([hidden]), #rerun { bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(24px, 5.4vh, 46px) + 16px); font-size: min(clamp(22px, 5vh, 42px), 6.6vw); }
   #rerun { left: max(3vw, 22px); translate: none; }
 }
@@ -412,7 +414,9 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 /* A narrow screen has no room for three buttons side by side. */
 @media (orientation: portrait) and (max-width: 560px) { #rest { position: absolute; right: 0; bottom: calc(100% + 2px); } }
 /* On an upright screen the line of the title is too short for a name, so who is watching stands beside the button to watch. */
-@media (orientation: portrait) { .voting.results:not(.settings) #next.waits { right: auto; left: max(3vw, 22px); bottom: calc(max(8vh, env(safe-area-inset-bottom)) + min(clamp(26px, 6.4vh, 56px), 8vw) * 1.78 + 14px); } }
+@media (orientation: portrait) { .voting.results:not(.settings) #next.waits { right: auto; left: max(3vw, 22px); bottom: calc(max(8vh, env(safe-area-inset-bottom)) + min(clamp(26px, 6.4vh, 56px), 8vw) * 1.78 + 14px); font-size: min(clamp(18px, 3.6vh, 32px), 5vw); } }
+/* On its side a long name breaks into two lines before it gets to the title. */
+@media (orientation: landscape) { .voting.results:not(.settings) #next.waits { max-width: 30vw; text-align: right; text-wrap: balance; } }
 /* An upright screen has no room beside the buttons. */
 @media (orientation: portrait) { #results .swap { position: absolute; top: calc(100% + 6px); right: 0; font-size: min(26px, 4.2vw); } }
 /* The seconds that are left are right above the button, so this is above them. */
