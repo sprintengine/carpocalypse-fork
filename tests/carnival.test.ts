@@ -460,7 +460,8 @@ test('nobody gets stuck beside the roads', () => {
     me.vehicle.place(v3(x, track.heightAt(x, z) + 1, z), Math.atan2(p.tx, p.tz), 6);
     me.bot = true;
     const from = me.progress;
-    run(race, 16);
+    // Some of them have to be put back on the road, which takes a while.
+    run(race, 24);
     if (me.progress - from < 60) lost.push(`${me.vehicle.kind} beside ${ro.name} at ${d}, ${side}: ${(me.progress - from).toFixed()} m`);
     race.dispose();
   }

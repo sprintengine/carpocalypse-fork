@@ -385,9 +385,17 @@ export class Calamity {
   /** The leader is just far enough away to be caught. */
   private due(): boolean {
     const lead = this.race.standings.find((r) => racing(r) && this.left(r, this.plan.meets(r.route).s) > 0);
+    // The big wheel takes long to get to the road, and by then somebody else may lead who is faster or takes the short cut before it.
+    if (this.plan.kind === 'wheel') return this.race.standings.slice(0, 3).some((r) => racing(r) && !r.ragdoll && this.nears(r));
     if (!lead || lead.ragdoll || lead.burn) return false;
-    const { s, t } = this.plan.meets(lead.route);
-    return this.left(lead, s) < 420 && this.eta(lead, s) <= t;
+    return this.nears(lead);
+  }
+
+  /** Whether somebody gets to the place just when it comes down there. */
+  private nears(r: Racer): boolean {
+    const { s, t } = this.plan.meets(r.route);
+    const left = this.left(r, s);
+    return left > 0 && left < 420 && this.eta(r, s) <= t;
   }
 
   /** Runs after every physics step. */
