@@ -369,7 +369,7 @@ export class Menu {
       const more = o.people - o.names.length;
       const who = !o.names.length ? (o.people === 1 ? 'One player' : `${o.people} players`) : [...o.names, ...(more ? [`${more} more`] : [])].join(', ');
       b.children[0].textContent = who;
-      b.children[1].textContent = o.voting ? 'Voting for the next game' : `${o.mode === 'race' ? '' : `${WORDS[o.mode].name}, `}${MAPS[o.map].name}${o.racing ? (o.late ? ', racing now' : o.mode === 'last' ? ', under way' : ', nearly over') : ''}`;
+      b.children[1].textContent = o.voting ? 'Voting for the next game' : `${o.mode === 'race' ? '' : `${WORDS[o.mode].name}, `}${MAPS[o.map].name}${o.racing ? (o.late ? ', racing now' : o.mode === 'last' || o.mode === 'hardcore' ? ', under way' : ', nearly over') : ''}`;
       return b;
     });
     for (const b of old.values()) b.remove();

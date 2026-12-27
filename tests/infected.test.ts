@@ -194,7 +194,7 @@ test('bots infect each other, and get through a whole match without getting lost
 });
 
 test('infected is played on the arenas, and never on a race map', () => {
-  expect(modesOf('canyon')).toEqual(['race', 'last']);
+  expect(modesOf('canyon')).toEqual(['race', 'hardcore', 'last']);
   expect(mapsFor('infected').every((id) => !mapsFor('race').includes(id))).toBe(true);
   expect(mapsFor('infected')).toContain(mapAfter('frost', 'infected'));
   expect([modeOn('canyon', 'infected'), modeOn('frost', 'infected'), modeOn('frost', undefined)]).toEqual(['race', 'infected', 'flags']);

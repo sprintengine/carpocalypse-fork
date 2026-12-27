@@ -18,6 +18,8 @@ const EDGE = 2;
 const LOOK = 5;
 /** They cut a bend from this many radians a metre on, and stay so many metres away from the edge while they do. */
 const CUT = { from: 0.004, full: 0.016, edge: 3.2 };
+/** On a map with lava, whoever may not fall into it once more stays so many metres further from the edge, and takes bends a little slower. */
+const WARY = { edge: 1.4, pace: 0.95 };
 /** How far from the edge a bike wants to be when it comes down from a hop. */
 const LANDING = 3;
 
@@ -81,9 +83,16 @@ export class Bots {
     return Math.atan2(p.tx * q.tz - p.tz * q.tx, p.tx * q.tx + p.tz * q.tz) / (to - from);
   }
 
+  /** Whether the next fall into the lava is one too many for them. */
+  private wary(r: Racer): boolean {
+    return !!this.race.track.map.lava && !!this.race.rules?.wary(r);
+  }
+
   /** The way through the bends: from the outside to the inside and out again, so that it is as wide as the road lets it be. */
   private cuts(r: Racer, target: Sample): number {
     const { track } = this.race;
+    // The inside of a bend is where the lava is near.
+    if (this.wary(r)) return r.lane;
     const speed = Math.max(8, r.vehicle.speed);
     // Where roads part or meet, and beside a post, the inside of the bend is full of things.
     const near = (s: number): boolean => Math.abs(track.apart(r.s, s)) < 70;
@@ -265,7 +274,8 @@ export class Bots {
     const busy = !r.fury && this.aim(r, r.s + speed * 0.8).vmax * r.skill < speed;
     const ram = hunt && !gap && !busy ? this.hunts.aim(r, hunt) : null;
     // Whoever is out for revenge does not care where the road ends.
-    const brave = ram && r.fury ? 4 : 0;
+    const wary = this.wary(r);
+    const brave = ram && r.fury && !wary ? 4 : 0;
     if (ram) line = ram.lane;
     // Whoever they are after may still be behind them, so they get in the way and let them come.
     const waits = r.fury ? this.hunts.waits(r) : null;
@@ -280,13 +290,15 @@ export class Bots {
     want = this.race.pickups?.lane(r, want) ?? want;
     // In a bend they come out a little beside the lane that they want. That is too close to a boulder, so they aim further.
     if (want !== free) want += (want - across) * 0.5;
-    const lane = clamp(want, Math.min(0, 2.2 - target.half) - brave, Math.max(0, target.half - 2.2) + brave);
+    const edge = 2.2 + (wary ? WARY.edge : 0);
+    const lane = clamp(want, Math.min(0, edge - target.half) - brave, Math.max(0, target.half - edge) + brave);
     let tx = target.x - target.tz * lane - pos.x;
     let tz = target.z + target.tx * lane - pos.z;
     if (ram?.near) {
       // They go straight for them, but most of them stop at the edge.
       const { at } = ram;
-      const out = clamp(ram.lane, EDGE - at.half - brave, at.half - EDGE + brave) - ram.lane;
+      const most = Math.max(0, at.half - EDGE - (wary ? WARY.edge : 0)) + brave;
+      const out = clamp(ram.lane, -most, most) - ram.lane;
       [tx, tz] = [ram.x - at.tz * out - pos.x, ram.z + at.tx * out - pos.z];
     }
     const ahead = tx * v.fwd.x + tz * v.fwd.z;
@@ -305,6 +317,7 @@ export class Bots {
     let limit = Math.min(Math.min(bend.vmax, join) * r.skill * PUSH, this.race.calamity?.most(r) ?? Infinity);
     // The road never asks for less than this, but on ice that is still too much for a hairpin.
     if (bend.vmax < 12) limit *= Math.sqrt(clamp(hold / SLICK, 0.3, 1));
+    if (wary) limit *= WARY.pace;
     // Somebody who is about to hit another one needs no brakes for that, because the other one does the braking.
     if (ram) limit *= r.fury ? 1.15 : this.hunts.gap(r, prey!) > 0 && this.hunts.hold(prey!) < ICE ? 1.12 : 1;
     if (waits) limit = Math.min(limit, waits.most);

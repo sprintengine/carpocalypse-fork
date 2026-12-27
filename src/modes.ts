@@ -6,5 +6,6 @@ export const WORDS: Record<Mode, { name: string; line: string }> = {
   flags: { name: 'Capture the flag', line: 'Two teams. Bring their flag to your base.' },
   infected: { name: 'Infected', line: 'One of you has it. Do not get touched.' },
   last: { name: 'Last One Rolling', line: 'Whoever is last blows up. Again and again.' },
+  hardcore: { name: 'Hardcore', line: 'One spare wheel. After that you are out.' },
   test: { name: 'Test yard', line: '' },
 };

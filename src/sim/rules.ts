@@ -87,6 +87,11 @@ export abstract class Rules {
     return null;
   }
 
+  /** An accident would cost them so much that a bot keeps away from the lava. */
+  wary(_: Racer): boolean {
+    return false;
+  }
+
   /** What part of the points for their place somebody gets, from 0 to 1. */
   worth(_: Racer): number {
     return 1;
