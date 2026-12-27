@@ -313,5 +313,5 @@ export function blades(count: number, tall: number, wide: number, lean: number, 
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  return g;
+  return weld(g);
 }

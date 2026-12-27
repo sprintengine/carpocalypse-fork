@@ -4,6 +4,7 @@ import type { Track } from '../sim/track';
 import { dome } from './dome';
 import { noiseTile, shadeWith } from './rock';
 import { buildPiste, type TileLook } from './snow';
+import { weld } from './weld';
 
 /**
  * The plain look of a map that has its own kinds of `grounds`: each kind in its colour, simple lava and a dark red sky. It
@@ -93,7 +94,7 @@ export function lavaShape(track: Track): THREE.BufferGeometry | null {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  return geo;
+  return weld(geo);
 }
 
 /** Simple lava that moves slowly. It gives its own light. */

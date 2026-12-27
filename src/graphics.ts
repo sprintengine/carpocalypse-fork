@@ -7,6 +7,7 @@ const COST = ['Costs nothing', 'Costs little', 'Costs some speed', 'Costs a lot'
 const WORDS: Record<Knob, [name: string, choices: string[], cost: 0 | 1 | 2 | 3, about: string]> = {
   scale: ['Resolution', ['Auto', '50%', '75%', '100%', '125%', '150%', '200%'], 3, 'How sharp the picture is. Above 100% it is drawn larger than the screen, which smooths everything'],
   adapt: ['Lower it when slow', SWITCH, 0, 'Makes the picture softer when the game cannot keep up'],
+  fps: ['Frames per second', ['No limit', '30', '60'], 3, 'The most that are drawn. Fewer keep a laptop cool and quiet, and save the battery'],
   smooth: ['Smooth edges', ['Off', '2×', '4×', '8×'], 2, 'Takes the steps out of slanted edges'],
   textures: ['Textures', ['Lowest', 'Low', 'Medium', 'High', 'Ultra'], 1, 'Close-up detail on ground and rock. Ultra takes longer to load'],
   land: ['Plants and stones', ['Few', 'Many', 'Most'], 2, 'How many there are, and how far away they stay. Also dust and sparks'],
@@ -30,7 +31,7 @@ const WORDS: Record<Knob, [name: string, choices: string[], cost: 0 | 1 | 2 | 3,
   grain: ['Film grain', SWITCH, 0, 'Fine noise, as on film'],
 };
 const GROUPS: [name: string, knobs: Knob[]][] = [
-  ['Picture', ['scale', 'adapt', 'smooth']],
+  ['Picture', ['scale', 'adapt', 'fps', 'smooth']],
   ['Detail', ['textures', 'land', 'cars']],
   ['Light and shadow', ['shadows', 'distant', 'soft', 'corners', 'bounce', 'beams']],
   ['Reflections', ['shine', 'paint', 'river', 'puddles']],
