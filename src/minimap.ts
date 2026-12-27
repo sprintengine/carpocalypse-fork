@@ -32,6 +32,19 @@ function warn(pen: CanvasRenderingContext2D, { race, eye, last }: Playing, x: (r
   pen.stroke();
 }
 
+/** Somebody on the map. In a convoy the others are smaller, and teammates have a white edge, so that they stand out without their colour. */
+function spot(pen: CanvasRenderingContext2D, { race, eye, mine }: Playing, r: Racer, x: number, y: number, edge: string): void {
+  const own = r.id === eye;
+  const mate = !own && !!race.crew && race.crew.side[r.id] === race.crew.side[mine];
+  pen.beginPath();
+  pen.arc(x, y, own ? 8.5 : mate ? 7.5 : race.crew ? 4 : 5, 0, 7);
+  pen.fillStyle = livery(r.colour).paint;
+  pen.fill();
+  pen.lineWidth = own ? 3.5 : mate ? 3 : 1.5;
+  pen.strokeStyle = own ? '#1c1c20' : mate ? '#fff' : edge;
+  pen.stroke();
+}
+
 /** The small map in the corner, with the roads and everybody on them. */
 export class Minimap {
   private readonly pen: CanvasRenderingContext2D;
@@ -52,7 +65,7 @@ export class Minimap {
 
   draw(on: Playing): void {
     const { pen } = this;
-    const { race, eye, board } = on;
+    const { race, board } = on;
     if (board) return board.map(pen);
     const { track } = on.stage;
     pen.clearRect(0, 0, 300, 220);
@@ -73,13 +86,7 @@ export class Minimap {
     });
     for (const r of seen(race)) {
       const p = r.vehicle.pos;
-      pen.beginPath();
-      pen.arc(mapX(p.x), mapY(p.z), r.id === eye ? 8.5 : 5, 0, 7);
-      pen.fillStyle = livery(r.colour).paint;
-      pen.fill();
-      pen.lineWidth = r.id === eye ? 3.5 : 1.5;
-      pen.strokeStyle = r.id === eye ? '#1c1c20' : 'rgba(60,20,5,.7)';
-      pen.stroke();
+      spot(pen, on, r, mapX(p.x), mapY(p.z), 'rgba(60,20,5,.7)');
     }
     warn(pen, on, (r) => mapX(r.vehicle.pos.x), (r) => mapY(r.vehicle.pos.z));
   }
@@ -97,7 +104,7 @@ export class Minimap {
 
   /** All the roads of a map that is made of ways, with the lower ones first, so that a bridge covers the road below it. */
   private drawWhole(on: Playing): void {
-    const { stage: { track }, race, eye } = on;
+    const { stage: { track }, race } = on;
     const { pen } = this;
     const { halfX, halfZ } = track.world;
     const k = Math.min(142 / halfX, 102 / halfZ);
@@ -117,21 +124,13 @@ export class Minimap {
         }
       }
     });
-    for (const r of seen(race)) {
-      const own = r.id === eye;
-      pen.beginPath();
-      pen.arc(x(r.vehicle.pos), y(r.vehicle.pos), own ? 8.5 : 5, 0, 7);
-      pen.fillStyle = livery(r.colour).paint;
-      pen.fill();
-      pen.lineWidth = own ? 3.5 : 1.5;
-      pen.strokeStyle = own ? '#1c1c20' : 'rgba(25,8,6,.8)';
-      pen.stroke();
-    }
+    for (const r of seen(race)) spot(pen, on, r, x(r.vehicle.pos), y(r.vehicle.pos), 'rgba(25,8,6,.8)');
     warn(pen, on, (r) => x(r.vehicle.pos), (r) => y(r.vehicle.pos));
   }
 
   /** A long one-way map does not fit on the picture, so this shows the roads ahead, with the finish at the top. */
-  private drawWay({ stage: { track }, race, eye }: Playing): void {
+  private drawWay(on: Playing): void {
+    const { stage: { track }, race, eye } = on;
     const { pen } = this;
     const me = race.racers[eye].vehicle.pos;
     const [k, midX, low] = [0.3, 150, 182];
@@ -157,13 +156,7 @@ export class Minimap {
     for (const r of seen(race)) {
       const p = r.vehicle.pos;
       if (Math.abs(p.z - me.z - 250) > 430) continue;
-      pen.beginPath();
-      pen.arc(x(p), y(p), r.id === eye ? 8.5 : 5, 0, 7);
-      pen.fillStyle = livery(r.colour).paint;
-      pen.fill();
-      pen.lineWidth = r.id === eye ? 3.5 : 1.5;
-      pen.strokeStyle = r.id === eye ? '#1c1c20' : 'rgba(20,40,70,.8)';
-      pen.stroke();
+      spot(pen, on, r, x(p), y(p), 'rgba(20,40,70,.8)');
     }
   }
 }

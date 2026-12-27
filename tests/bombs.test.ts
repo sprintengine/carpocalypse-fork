@@ -57,7 +57,7 @@ test('a wheel that a bomb takes later in the race stays off as well', () => {
   race.dispose();
 });
 
-test.each(['race', 'flags'] as const)('nobody can drop a bomb at the start of a %s, and keeps it for later', (mode) => {
+test.each(['race', 'flags', 'hill'] as const)('nobody can drop a bomb at the start of a %s, and keeps it for later', (mode) => {
   const race = new Race(trackOf(mode === 'race' ? 'canyon' : 'gulch'), [], 5, undefined, undefined, undefined, mode);
   let early = 0;
   while (race.time < BOMB.from - 0.1) {

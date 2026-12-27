@@ -5,17 +5,19 @@ import type { Playing } from './playing';
 import type { PuffLook } from './render/fx';
 import { JETS } from './render/vehicles/bike';
 import { dial, screenNow } from './screen';
+import { TEAMS } from './sim/arena';
 import { SeaSign } from './seasign';
 import { seen } from './sim/glide';
 import { ALL } from './sim/damage';
-import { RULES } from './sim/flags';
 import { hardcoreOf } from './sim/hardcore';
+import { HILL } from './sim/hill';
 import { SICK } from './sim/infected';
 import { FLIP, moveOf, OIL, type Move } from './sim/moves';
 import { clamp } from './sim/noise';
 import type { Theme } from './sim/pickups';
 import type { RaceEvent } from './sim/race';
 import type { Way } from './sim/style';
+import { FIGHT, teamOf } from './sim/teams';
 import { WATER_Y, type Track } from './sim/track';
 import { add, rotate, v3, type V3 } from './sim/vec';
 import { PACE } from './sim/vehicle';
@@ -196,6 +198,18 @@ export class Effects {
     else this.sound.beep(0.3);
   }
 
+  /** The ring belongs to a team now, or it has moved. */
+  private crowned(e: Extract<RaceEvent, { type: 'hill' }>, { stage: { fx }, mine, demo }: Playing): void {
+    if (demo) return;
+    const few = this.phone || this.lean ? 0.5 : 1;
+    const colour = e.team === null ? '#ffd21f' : TEAMS[e.team].colour;
+    for (let i = 0; i < 24 * few; i++) {
+      const a = (i / (24 * few)) * Math.PI * 2;
+      fx.emit(add(e.at, v3(Math.cos(a) * HILL.radius, 0.6, Math.sin(a) * HILL.radius)), v3(0, 7, 0), { kind: 'glow', colour, size: 0.8, life: 0.8, alpha: 1, gravity: 4, spread: 1, grow: -0.4 });
+    }
+    this.sound.hill(e.what === 'moves' ? 'moves' : e.team === teamOf(mine) ? 'ours' : 'theirs');
+  }
+
   /** Somebody has caught it, or a round begins or ends. */
   private spread(e: Extract<RaceEvent, { type: 'caught' | 'round' }>, on: Playing): void {
     const { stage: { fx }, race, mine, plague } = on;
@@ -224,6 +238,7 @@ export class Effects {
     // What lies in the crevasses of an arena in the snow is water.
     if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return this.handle({ ...e, type: 'splash' }, on);
     if (e.type === 'flag') return this.flagged(e, on);
+    if (e.type === 'hill') return this.crowned(e, on);
     if (e.type === 'caught' || e.type === 'round') return this.spread(e, on);
     const { fx, shade, scenery, props } = stage;
     const me = !demo && e.type !== 'fence' && e.id === mine;
@@ -487,8 +502,8 @@ export class Effects {
         const lv = v.body.linvel();
         for (let i = Math.ceil(dt * (lean ? 50 : 110)); i > 0; i--) fx.emit(from, v3(lv.x * 0.75, 0.6, lv.z * 0.75), { kind: 'drop', colour: i % 3 ? '#0b090a' : '#2a1c12', size: 0.26, life: 0.6, alpha: 1, gravity: 12, spread: 1.8, grow: 0 });
       }
-      const life = race.flags?.lives[r.id];
-      if (life && !life.out && life.health <= RULES.smoke && Math.random() < dt * (phone ? 8 : 16) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
+      const life = race.teams?.lives[r.id];
+      if (life && !life.out && life.health <= FIGHT.smoke && Math.random() < dt * (phone ? 8 : 16) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
         // It will not take much more.
         fx.emit(add(pos, rotate(rot, v3(0, v.spec.boxY + 0.4, v.spec.half.z * 0.5))), v3(0, 2.2, 0), { colour: '#2b2726', size: 0.8, life: 1.3, alpha: 0.5, grow: 2 });
       }

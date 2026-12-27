@@ -25,6 +25,9 @@ export const LIVERIES: { paint: string; trim: string; shirt: string; /** What th
   { paint: '#1f8f8a', trim: '#ffffff', shirt: '#ffffff', body: '#1c6a68' }, { paint: '#1d3b8f', trim: '#7fb8e6', shirt: '#7fb8e6', body: '#233f80' },
   { paint: '#b8121e', trim: '#1a1717', shirt: '#1a1717', body: '#7c0f16' }, { paint: '#e0a81c', trim: '#6f747c', shirt: '#6f747c', body: '#a67a18' },
   { paint: '#c41c3a', trim: '#2b1012', shirt: '#d0201a', body: '#26191a' }, { paint: '#4f7d5c', trim: '#f4f1e8', shirt: '#2f74ea', body: '#4a6f55' },
+  // The four teams of a convoy, in the order of `CREWS`. Their bodywork is painted as well, so that people know a teammate from afar.
+  { paint: '#ffd21f', trim: '#26282c', shirt: '#ffd21f', body: '#c79a10' }, { paint: '#ff2e4d', trim: '#ffffff', shirt: '#ff2e4d', body: '#b81f38' },
+  { paint: '#6fe3ff', trim: '#1d3b8f', shirt: '#6fe3ff', body: '#4fb2cc' }, { paint: '#7a2cff', trim: '#ffffff', shirt: '#7a2cff', body: '#4d1fa6' },
 ];
 export const livery = (i: number): (typeof LIVERIES)[number] => LIVERIES[i % LIVERIES.length];
 export type Livery = (typeof LIVERIES)[number];

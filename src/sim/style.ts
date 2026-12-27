@@ -106,7 +106,7 @@ export class Style {
       if (!v.lit || v.impact < 1.5) continue;
       for (const o of racers) {
         const w = o.vehicle;
-        if (o === r || w.impact < 1.5) continue;
+        if (o === r || w.impact < 1.5 || this.race.mates(r, o)) continue;
         const way = sub(w.pos, v.pos);
         const far = len(way);
         if (far > v.spec.half.z + w.spec.half.z + 0.8) continue;
