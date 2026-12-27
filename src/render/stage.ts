@@ -41,11 +41,13 @@ export interface Air {
   bloom: number;
   /** How many times brighter the light around a vehicle is in the garage. */
   garage: number;
+  /** How much light only vehicles get, on a map so dark that nobody could see their paint. */
+  bulbs: number;
   /** How strong the shafts of sunlight are, and how much hot air bends the view. */
   shafts: number;
   heat: number;
 }
-const DAY: Air = { haze: HAZE, fog: [160, 1250], sun: ['#ffd9a0', 4.3], above: '#a9c8f5', below: '#d98a5c', ambient: 1.35, shine: 0.75, bloom: 0.22, garage: 1, shafts: 0.5, heat: 0.15 };
+const DAY: Air = { haze: HAZE, fog: [160, 1250], sun: ['#ffd9a0', 4.3], above: '#a9c8f5', below: '#d98a5c', ambient: 1.35, shine: 0.75, bloom: 0.22, garage: 1, bulbs: 0, shafts: 0.5, heat: 0.15 };
 
 /** Everything that is drawn for one map, apart from the vehicles. */
 export interface Stage {

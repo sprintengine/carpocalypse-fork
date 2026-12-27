@@ -11,7 +11,7 @@ import { LAYER, wetness } from './surface';
 /** A clear night over a fair. The moon gives plenty of blue light, so that everybody can read the road, and the bulbs colour the haze. */
 export const CARNIVAL = {
   haze: '#3d3a78', fog: [70, 900] as [number, number], sun: ['#c4d0ff', 3.3] as [string, number],
-  above: '#7f8fe0', below: '#8a5a9c', ambient: 2.5, shine: 0.95, bloom: 0.25, garage: 1.5, shafts: 0, heat: 0,
+  above: '#7f8fe0', below: '#8a5a9c', ambient: 2.5, shine: 0.95, bloom: 0.25, garage: 1.5, bulbs: 7, shafts: 0, heat: 0,
 };
 /** The bulbs of the whole fair have these colours, one after the other. */
 export const BULB = ['#ff4fa0', '#38e1ee', '#ffd23c'] as const;

@@ -25,6 +25,7 @@ import { Link } from './net/link';
 import { BUILD, isKind } from './net/wire';
 import { BUTTON } from './pad';
 import { PadMenu } from './padmenu';
+import { bulbs } from './render/body';
 import { Actors } from './render/actors';
 import { CalamityModel } from './render/calamity';
 import { PickupModels } from './render/pickups';
@@ -1093,6 +1094,7 @@ function soften(garage: boolean): void {
   const { air } = stage;
   ambient.intensity = air.ambient * (garage ? air.garage : 1);
   scene.environmentIntensity = air.shine * (garage ? air.garage : 1);
+  bulbs.value = garage ? 0 : air.bulbs;
 }
 const paint = (dt = 0): void => {
   const near = menu.group.visible || podium ? camera.position.distanceTo(focus) : 0;
