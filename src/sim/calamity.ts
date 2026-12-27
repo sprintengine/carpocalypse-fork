@@ -506,7 +506,7 @@ export class Calamity {
   private sees(r: Racer): boolean {
     const n = (r.id * 7 + this.salt) % 10;
     // Everybody at the fair hears the big wheel creak, but a few of them do not think that it is meant for them.
-    if (this.plan.kind === 'wheel' && n < 7) return this.age > 0.8 + n * 0.4;
+    if (this.plan.kind === 'wheel') return this.age > (n < 7 ? 0.8 + n * 0.4 : this.plan.meets(r.route).t + 4);
     return this.age > (n < 3 ? 0.8 + n * 0.4 : this.plan.meets(r.route).t + 0.7);
   }
 
@@ -541,16 +541,28 @@ export class Calamity {
     const ahead = (now.x - pos.x) * fwd.x + (now.z - pos.z) * fwd.z;
     if (ahead < -10 || ahead > 80) return lane;
     const { track } = this.race;
-    // They look at where it will be when they meet it.
-    const then = rollAt(this.age + clamp((ahead - 8) / Math.max(4, speed - WHEEL.pace), 0, 4)) ?? now;
-    const place = (q: { x: number; z: number }, far = Math.max(0, ahead)): { there: number; half: number } => {
-      const { p } = track.locateOn(q.x, pos.y, q.z, (r.s + far) % track.length, r.route);
-      return { there: (q.z - p.z) * p.tx - (q.x - p.x) * p.tz, half: p.half };
+    // First they have to get past a bumper that is nearer than the wheel.
+    if (r.route.posts?.some((q) => track.apart(r.s, q.s) > -4 && track.apart(r.s, q.s) < ahead - 12)) return lane;
+    /** How far to the right of the middle of the road something is that many metres further on. */
+    const across = (q: { x: number; z: number }, far: number): { lane: number; half: number } => {
+      const { p } = track.locateOn(q.x, pos.y, q.z, (r.s + Math.max(0, far)) % track.length, r.route);
+      return { lane: (q.z - p.z) * p.tx - (q.x - p.x) * p.tz, half: p.half };
     };
-    const { there, half } = place(then);
-    if (Math.abs(there) > half + 3) return lane;
-    const side = ahead < 16 ? Math.sign(place(pos, 0).there - place(now).there) || 1 : there > 0 ? -1 : 1;
-    return side * Math.max(side * lane, side * there + WHEEL.wide / 2 + spec.half.x + 2.4);
+    // It sways, so what counts is where it will be all the while they are beside it.
+    const closing = Math.max(5, speed - WHEEL.pace);
+    const room = WHEEL.wide / 2 + spec.half.x + 1.3;
+    const need = [room, room];
+    for (let k = -1; k <= 1; k += 0.5) {
+      const t = clamp((ahead + k * 10) / closing, 0, 9);
+      const q = rollAt(this.age + t) ?? now;
+      const { lane: there, half } = across(q, ahead + WHEEL.pace * t);
+      // It is still on its way to the road, or has left it.
+      if (Math.abs(there) > half + 3) return lane;
+      need[0] = Math.max(need[0], room - there);
+      need[1] = Math.max(need[1], room + there);
+    }
+    const right = ahead < 13 ? across(pos, 0).lane > across(now, ahead).lane : need[1] < need[0];
+    return right ? Math.max(lane, need[1]) : Math.min(lane, -need[0]);
   }
 
   /** The most speed that a bot should have now. */

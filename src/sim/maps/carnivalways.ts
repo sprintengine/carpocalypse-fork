@@ -17,7 +17,7 @@ const endOf = (from: Place): number => PLACES[next(from)] || LAP;
 const length = (from: Place): number => endOf(from) - PLACES[from];
 
 /** The bumpers in the main road, as how far along the lap and how far to the right they stand. */
-export const BUMPERS: readonly (readonly [d: number, lane: number])[] = [[1920, 0], [1965, -4.5], [1965, 4.5], [2010, 0]];
+export const BUMPERS: readonly (readonly [d: number, lane: number])[] = [[1905, 0], [1965, -5.5], [1965, 5.5], [2025, 0]];
 export const BUMPER = 1.5;
 /** Where popcorn lies deep on the main road. */
 export const CORN: readonly (readonly [from: number, to: number])[] = [[352, 404], [625, 672], [1385, 1432], [1618, 1668]];
@@ -56,7 +56,7 @@ const strands = (): Strand[] => [
   alley('cheek', 'clown', 1, { kicks: [150], strips: [95, 200] }),
   alley('teacups', 'wheel', 1), alley('swans', 'wheel', -1, { strips: [92, 200] }),
   high('coaster', 'coaster', 1, [[20, 0], [100, 11], [146, 7.5], [192, 11.5], [238, 7.5], [308, 11]], [36, 150, 244]),
-  alley('cannon', 'coaster', -1, { colour: LINES.cut, half: CUT, strips: [120], leap: { d: 158, length: 38, rise: 2.4 } }),
+  alley('cannon', 'coaster', -1, { colour: LINES.cut, half: CUT, strips: [120], leap: { d: 158, length: 38, rise: 2.9 } }),
   alley('dodgems', 'spin', 1), alley('hoopla', 'spin', -1, { strips: [86, 170] }),
   alley('ducks', 'pond', -1), alley('flume', 'pond', 1, { kicks: [160], strips: [90, 210] }),
 ];
@@ -109,7 +109,7 @@ function wayBeside({ name, from, colour, off, up, half = SIDE, deck, leap, kicks
   if (!leap) return way;
   const lip = along(leap.d);
   // The landing is wider than the road, because people come down on it from the side.
-  return { ...way, gap: { d: lip, length: leap.length, ramp: 16, rise: leap.rise, deep: deck ? 0 : 5 }, widths: [[lip + leap.length - 12, half], [lip + leap.length + 4, 8]] };
+  return { ...way, gap: { d: lip, length: leap.length, ramp: 16, rise: leap.rise, deep: deck ? 0 : 4, climb: deck ? undefined : 28 }, widths: [[lip + leap.length - 12, half], [lip + leap.length + 4, 8]] };
 }
 
 function wayAcross({ name, from }: (typeof CUTS)[number]): Way {

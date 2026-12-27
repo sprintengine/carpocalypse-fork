@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { trackOf } from '../src/sim/maps';
+import { carnival } from '../src/sim/maps/carnival';
 import { scrapyard } from '../src/sim/maps/scrapyard';
 import { stormcoast } from '../src/sim/maps/stormcoast';
 import { initPhysics, Race } from '../src/sim/race';
@@ -10,13 +11,14 @@ import { KINDS, leap } from './leap';
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });
 beforeAll(() => initPhysics());
 
-const LEAPS = [['stormcoast', stormcoast], ['scrapyard', scrapyard]] as const;
+const LEAPS = [['stormcoast', stormcoast], ['scrapyard', scrapyard], ['carnival', carnival]] as const;
 const all = LEAPS.flatMap(([id, map]) => map.net!.ways.filter((w) => w.gap).map((w) => [id, w.name] as const));
 
 describe('the leaps', () => {
-  test('are the eleven of the coast and the three of the scrapyard', () => {
+  test('are the eleven of the coast, the three of the scrapyard and the three of the fair', () => {
     expect(all.filter(([id]) => id === 'stormcoast')).toHaveLength(11);
     expect(all.filter(([id]) => id === 'scrapyard')).toHaveLength(3);
+    expect(all.filter(([id]) => id === 'carnival')).toHaveLength(3);
   });
 
   test.each(all)('of %s: whoever drives the %s flat out without a boost lands with room to spare, in every vehicle', (id, name) => {
