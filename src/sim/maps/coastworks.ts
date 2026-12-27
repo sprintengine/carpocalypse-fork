@@ -64,9 +64,14 @@ export function berth(ship: Ship): Berth {
   const long = Math.hypot(b.x - a.x, b.z - a.z);
   const [tx, tz] = [(b.x - a.x) / long, (b.z - a.z) / long];
   const line = (t: number): number => lerp(a.y, b.y, t);
-  // The planks lie on the deck everywhere, also where the road does not climb as evenly as the ship.
+  // The planks lie on the deck everywhere, also where the road does not climb as evenly as the ship, and where it leaves over the bow.
   let low = 0;
-  for (let t = 0; t <= 1; t += 0.05) low = Math.min(low, road(lerp(ship.from, ship.to, t)).y - line(t));
+  const past = ship.nose / long;
+  for (let t = ship.bow < 0 ? -past : 0; t <= (ship.bow > 0 ? 1 + past : 1) + 1e-6; t += 0.05) {
+    const p = road(lerp(ship.from, ship.to, t));
+    const side = (p.z - a.z) * tx - (p.x - a.x) * tz;
+    if (side > ship.left && side < ship.right) low = Math.min(low, p.y - line(t));
+  }
   const [half, mid] = [(ship.right - ship.left) / 2, (ship.right + ship.left) / 2];
   return { ship, long, half, mid, at: (t) => ({ x: a.x + tx * long * t - tz * mid, z: a.z + tz * long * t + tx * mid, y: line(t) + low - STEPDOWN, tx, tz }) };
 }

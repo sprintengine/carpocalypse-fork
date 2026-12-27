@@ -8,6 +8,11 @@ In Drowned Jungle the lap splashes through a river and weaves between trunks tha
 road, goes through a temple and over a rope bridge, and leaps off the cliff into a lake. A hollow log and a fallen trunk cut
 corners, for whoever dares.
 
+Storm Coast is one way: seven kilometres down black cliffs at dusk, in a storm, from Lamp Head to a harbour whose lighthouse can
+be seen from far away. High roads of planks run beside the coast road, over wrecked ships and off a broken pier, and three old tunnels cut through the rock.
+Every 22 seconds a wave washes over the low road in two places. The sea draws back first and a wall of foam rises for five
+seconds, so there is time to take the high road, which stays dry. Water shoots up through holes in the rock, and throws whoever is on top.
+
 Play local, alone against bots, or play online. Up to twenty people can race together, and bots fill
 the rest of the grid. Either way it begins with the cards: a game, and one of the maps that suit it. Surprise me leaves both to luck. Everybody can give themselves a name and pick one of twelve pictures, which only their own device remembers.
 

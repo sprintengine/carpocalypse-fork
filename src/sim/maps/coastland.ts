@@ -25,9 +25,9 @@ function clearOf(): Shape {
   const nearest = nearestOf(points, wide);
   // Most of the land lies far from every road, and is known without a search. These are the squares that do not.
   const near = new Set<number>();
-  const [square, round] = [16, 4];
+  const [square, round] = [10, 5];
   const key = (x: number, z: number): number => Math.floor(x / square) * 1000 + Math.floor(z / square);
-  for (const [x, z] of points) for (let i = -round; i <= round; i++) for (let j = -round; j <= round; j++) near.add(key(x + i * square, z + j * square));
+  for (const [x, z] of points.filter((_, i) => i % 2 === 0)) for (let i = -round; i <= round; i++) for (let j = -round; j <= round; j++) near.add(key(x + i * square, z + j * square));
   return (x, z) => {
     if (!near.has(key(x, z))) return FAR;
     const i = nearest(x, z);
