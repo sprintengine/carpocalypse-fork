@@ -1,6 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { buildCliffs, underCliff } from './cliffs';
 import type { Way } from './maps/map';
+import { nearestOf } from './nearest';
 import { rng } from './noise';
 import type { Track } from './track';
 
@@ -78,12 +79,14 @@ function work(track: Track): Prop[] {
   const r = rng(77);
   const out: Prop[] = [];
   const cliffs = buildCliffs(track);
-  const roads = [track.main, ...track.branches].flatMap((b) => b.samples.map((p) => ({ p, gap: !p.solid })));
+  const roads = [track.main, ...track.branches].flatMap((b) => b.samples);
+  /** Nothing grows under a jump either, or right beside it. */
+  const wide = roads.map((p) => p.half + (p.solid ? 0 : 6));
+  const near = nearestOf(roads.map((p) => [p.x, p.z]), wide);
   const roadDist = (x: number, z: number): number => {
     if (track.net) return track.edgeAt(x, z);
-    let d = Infinity;
-    for (const { p, gap } of roads) d = Math.min(d, Math.hypot(p.x - x, p.z - z) - p.half - (gap ? 6 : 0));
-    return d;
+    const i = near(x, z);
+    return Math.hypot(roads[i].x - x, roads[i].z - z) - wide[i];
   };
   const slope = (x: number, z: number): number =>
     Math.max(

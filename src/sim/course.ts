@@ -250,6 +250,9 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
       const [ahead, behind] = [Math.min(...sharp.map((g) => (g.d >= p.d ? g.d - p.d : 99))), Math.min(...sharp.map((g) => (g.d + g.length <= p.d ? p.d - g.d - g.length : 99)))];
       const rise = after && !free(after) ? (after.y - p.y) / route.step : before && !free(before) ? (p.y - before.y) / route.step : 0;
       each(p, REACH, (k, dx, dz) => {
+        // Most corners have a nearer place on this road already, which is quicker to see without a root.
+        const reach = (r1[k] === r ? e1[k] : e2[k]) + p.half;
+        if (dx * dx + dz * dz > reach * reach * 1.0001) return;
         const along = dx * p.tx + dz * p.tz;
         // The road stops dead at a gap and at a bridge.
         if (along > ahead + 0.9 || along < -behind - 0.9) return;
