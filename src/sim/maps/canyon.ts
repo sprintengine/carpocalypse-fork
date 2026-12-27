@@ -134,9 +134,9 @@ const wave = (s: number, a: number, b: number, amp: number, len: number): number
 export const canyon: MapData = {
   name: 'Red Canyon',
   skulls: 2,
-  also: ['hardcore', 'last', 'heist'],
-  // Once round, but for the first bend and the last one.
-  haul: { start: 60, checkpoints: [350, 700, 1050, 1400, 1650], zone: { s: 1860, radius: 14 } },
+  also: ['hardcore', 'last'],
+  // Nobody is offered a heist here, because it has no side roads for the attackers. The balance check can still play one.
+  haul: { start: 60, checkpoints: [400, 740, 1080, 1420, 1770, 2110], zone: { s: 2460, radius: 14 } },
   line: 'Leap the river, or take the long way round.',
   half: [400, 290],
   main: { points: MAIN, half: 10 },

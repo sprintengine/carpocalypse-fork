@@ -14,6 +14,7 @@ import { portraitOf } from './faces';
 import { write } from './arenahud';
 import { Hud, set } from './hud';
 import { HillHud } from './hillhud';
+import { HeistHud } from './heisthud';
 import { InfectedHud } from './infectedhud';
 import { LastHud } from './lasthud';
 import { Input } from './input';
@@ -64,6 +65,10 @@ import { isMap, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
 import type { Award } from './sim/style';
 import { TEAMS } from './sim/arena';
 import { convoyOf } from './sim/convoy';
+import { heistOf } from './sim/heist';
+import { seatedOf } from './sim/seated';
+import { HaulMarks } from './render/haul';
+import { SlowCamera } from './slow';
 import { gone } from './sim/crew';
 import type { Awake } from './sim/nap';
 import { teamOf } from './sim/teams';
@@ -295,7 +300,7 @@ let pickups: PickupModels | null = null;
 /** What hangs over the other vehicles. */
 let discs: Discs | null = null;
 /** What two teams fight for, and the marks under their vehicles. */
-let banners: FlagModels | HillModels | CrewMarks | null = null;
+let banners: FlagModels | HillModels | CrewMarks | HaulMarks | null = null;
 /** Only in capture the flag. */
 let teams: FlagHud | null = null;
 /** Only in infected. */
@@ -304,6 +309,8 @@ let plague: InfectedHud | null = null;
 let rolling: LastHud | null = null;
 /** Only in Convoy. */
 let crew: ConvoyHud | null = null;
+/** Only in Tanker Heist. */
+let heist: HeistHud | null = null;
 /** The controls of the test yard. */
 let tester: import('./yardhud').YardHud | null = null;
 /** Whichever of them is on, and that of King of the Hill. */
@@ -529,8 +536,10 @@ function clear(): void {
   board?.dispose();
   rolling?.dispose();
   crew?.dispose();
+  heist?.dispose();
+  slowly.stop();
   watch = null;
-  banners = teams = plague = rolling = crew = tester = board = null;
+  banners = teams = plague = rolling = crew = heist = tester = board = null;
   if (podium) {
     scene.remove(podium.group);
     podium.dispose();
@@ -561,7 +570,7 @@ function keptFor(seed: number): Known | undefined {
   return known?.seed === seed ? known : undefined;
 }
 addEventListener('pagehide', () => {
-  if (link?.following && race) sessionStorage.setItem('known', JSON.stringify({ seed: raceSeed, fuel: race.racers[mine].fuel, awake: convoyOf(race)?.nap?.kept } satisfies Known));
+  if (link?.following && race) sessionStorage.setItem('known', JSON.stringify({ seed: raceSeed, fuel: race.racers[mine].fuel, awake: seatedOf(race)?.nap?.kept } satisfies Known));
 });
 const MISSED = 'They are racing. You are in the next one';
 /** What a friend has whom somebody would have to share a vehicle with in a convoy, and what they get instead. They see it wherever there is still time to pick something else. */
@@ -772,10 +781,17 @@ $('#code').addEventListener('click', () => {
 
 const chase = new Chase(camera, focus);
 const effects = new Effects(camera, sound, chase, phone, lean);
+/** Everybody watches the tanker blow up. */
+const slowly = new SlowCamera();
+effects.onBlown = (at) => {
+  slowly.begin(at, camera);
+  actors?.slow(true);
+};
+effects.onRound = () => mark();
 const minimap = new Minimap($('#map'));
 const hud = new Hud(sound, minimap, nameOf, faceOf);
 /** What the screen shows of a race. Call it only while there is one. */
-const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, last: rolling, convoy: crew, demo: !!director });
+const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, last: rolling, convoy: crew, heist, demo: !!director });
 
 let acc = 0;
 let finishAt = 0;
@@ -839,7 +855,13 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     banners = new CrewMarks(race, convoy, actors, mine);
     scene.add(banners.group);
   }
-  convoy?.sit(race.racers[mine], friends && late.includes(mine) ? null : 0, friends && keptFor(friends.seed)?.awake);
+  const game = heistOf(race);
+  if (game) {
+    heist = new HeistHud(race, game, mine, nameOf, faceOf);
+    banners = new HaulMarks(game);
+    scene.add(banners.group);
+  }
+  seatedOf(race)?.sit(race.racers[mine], friends && late.includes(mine) ? null : 0, friends && keptFor(friends.seed)?.awake);
   if (!friends) late = [];
   mark();
   menu.group.visible = false;
@@ -882,7 +904,7 @@ function mark(): void {
   discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
     // The room may have other people in it by now than the grid.
     id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || race!.castOf(r.id).name : null, face: link && portraitOf(faces[r.id])?.src || null,
-    colour: race!.teams ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: race!.crew ? !beside(r.id) : !!race!.teams && teamOf(r.id) !== teamOf(mine), mate: beside(r.id),
+    colour: race!.teams ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: heist ? heist.game.isTanker(r) || heist.game.driver === mine : race!.crew ? !beside(r.id) : !!race!.teams && teamOf(r.id) !== teamOf(mine), mate: beside(r.id),
   })));
   scene.add(discs.group);
 }
@@ -1102,6 +1124,7 @@ function moveCamera(dt: number): void {
   if (!race || !actors) return;
   // There is nobody to look at when everybody is out.
   if (watch && watch.at === null) return;
+  if (slowly.on) return slowly.frame(camera, focus, stage.track, portrait);
   chase.follow(dt, showing(), input.behind && current === 'race');
 }
 
@@ -1215,7 +1238,14 @@ function frame(now: number): void {
   // It goes on while somebody weighs the graphics options by their speed.
   if (((landing && (still || now - touched > ASLEEP)) || waits) && drawn && !(rate.on && settings?.open)) return;
   drawn = landing || waits;
-  clockT += dt;
+  if (slowly.tick(dt) && race && actors) {
+    // Back to their own vehicle, and to what is happening now.
+    actors.slow(false);
+    chase.cut(race.racers[mine].vehicle.fwd);
+  }
+  /** How much of the race people see in this frame. */
+  const seen = dt * slowly.rate;
+  clockT += seen;
 
   menu.group.visible = current === 'menu' && !landing;
   if (actors) actors.group.visible = !menu.group.visible && !podium;
@@ -1248,7 +1278,7 @@ function frame(now: number): void {
     const me = race.racers[mine];
     input.read(dt * PACE, me.controls, Math.abs(me.vehicle.speed));
     tester?.steer(dt * PACE, input);
-    convoyOf(race)?.nap?.tick(input.busy);
+    seatedOf(race)?.nap?.tick(input.busy);
     if (autopilot) me.bot = true;
     while (acc >= DT) {
       race.step();
@@ -1258,7 +1288,7 @@ function frame(now: number): void {
     link?.tick();
     look();
     if (!podium && (!upright || link)) rolling?.tick(dt, { race, mine });
-    actors.draw(acc / DT, dt, camera.position, podium ? undefined : rolling?.alarm);
+    actors.draw(acc / DT, seen, camera.position, podium ? undefined : rolling?.alarm);
     if (!podium && calamity) chase.jolt(calamity.draw(acc / DT, dt, camera.position));
     if (calamity) calamity.group.visible &&= !podium;
     if (!podium && pickups) chase.jolt(pickups.draw(acc / DT, dt, camera.position));
@@ -1272,7 +1302,7 @@ function frame(now: number): void {
     // Behind the podium nobody sees or hears the rest of the race.
     if (!podium) {
       for (const e of race.events) effects.handle(e, showing());
-      if (!waits) effects.trail(dt, showing());
+      if (!waits) effects.trail(seen, showing());
       effects.landings(showing());
     }
     race.events = [];
@@ -1306,6 +1336,7 @@ function frame(now: number): void {
   moveCamera(dt);
   if (current === 'race' && actors) {
     board?.draw(camera);
+    heist?.draw(camera);
     effects.trick(dt, showing(), input.behind);
   }
   view?.();
@@ -1316,7 +1347,7 @@ function frame(now: number): void {
   }
   // The rules move in steps, and the picture shows what lies between the last two of them, as it does for the vehicles.
   stage.timed(race ? race.time - DT * (1 - acc / DT) : 0, camera.position, race);
-  stage.tick(clockT, dt, camera);
+  stage.tick(clockT, seen, camera);
   soften(menu.group.visible || !!podium);
   sun.at(focus);
   probes.look(focus);

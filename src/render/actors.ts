@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { seen } from '../sim/glide';
 import { gearOf, type Outfit } from '../sim/gear';
 import { SICK } from '../sim/infected';
+import { clamp } from '../sim/noise';
 import { PARTS, type Part } from '../sim/ragdoll';
 import type { Race, Racer } from '../sim/race';
-import { PACE, SPECS } from '../sim/vehicle';
+import { PACE, SPECS, type VehicleKind } from '../sim/vehicle';
+import { DT } from '../sim/race';
 import { free } from './kit';
 import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
 import { wheelOf } from './vehicles/parts';
@@ -19,7 +21,12 @@ import { RageBubbles } from './rage';
 import { MoveModels, swing } from './moves';
 import { LooseWheels } from './wheels';
 
+/** Where somebody was after one step of the race. */
+interface Pose { p: THREE.Vector3; q: THREE.Quaternion; limbs: { p: THREE.Vector3; q: THREE.Quaternion }[] | null }
+
 interface Actor {
+  /** What it was built for. Somebody may get another vehicle on the way. */
+  kind: VehicleKind;
   model: VehicleModel;
   /** The shade on the ground below. */
   under: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
@@ -74,7 +81,7 @@ export class Actors {
   /** Only in hardcore. */
   private readonly lives: Hardcore | null;
 
-  constructor(private readonly race: Race, private readonly few = false, wears: (id: number) => Outfit = gearOf) {
+  constructor(private readonly race: Race, private readonly few = false, private readonly wears: (id: number) => Outfit = gearOf) {
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
     this.bombs = new BombModels(race.bombs.list, !few);
     this.moves = new MoveModels(race, few);
@@ -82,29 +89,40 @@ export class Actors {
     this.lives = hardcoreOf(race);
     this.fuse = lastOf(race) && new FuseModel(!few);
     if (this.fuse) this.group.add(this.fuse.group);
-    this.list = race.racers.map((r) => {
-      const model = buildVehicle(r.vehicle.kind, r.colour, wears(r.id), !!this.lives);
-      const under = new THREE.Mesh(flat, underneath.clone());
-      this.group.add(model.root, under);
-      const bike = r.vehicle.kind === 'bike';
-      const seated = bike ? buildSeatedRider(r.colour, model.ill) : null;
-      if (seated) model.tilt.add(seated);
-      const casters: Actor['casters'] = { body: [], wheels: [] };
-      const find = (o: THREE.Object3D, wheel: boolean): void => {
-        const part = wheel || model.wheels.some((w) => w.mount === o);
-        if (o.castShadow) casters[part ? 'wheels' : 'body'].push(o);
-        for (const c of o.children) find(c, part);
-      };
-      if (few) find(model.root, false);
-      const a: Actor = {
-        casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false, blinks: false, flash: true, lost: 0,
-        p0: new THREE.Vector3(), p1: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(),
-      };
-      this.read(r, a);
-      a.p0.copy(a.p1);
-      a.q0.copy(a.q1);
-      return a;
-    });
+    this.list = race.racers.map((r) => this.make(r));
+  }
+
+  private make(r: Racer): Actor {
+    const { kind } = r.vehicle;
+    const model = buildVehicle(kind, r.colour, this.wears(r.id), !!this.lives);
+    const under = new THREE.Mesh(flat, underneath.clone());
+    this.group.add(model.root, under);
+    const seated = kind === 'bike' ? buildSeatedRider(r.colour, model.ill) : null;
+    if (seated) model.tilt.add(seated);
+    const casters: Actor['casters'] = { body: [], wheels: [] };
+    const find = (o: THREE.Object3D, wheel: boolean): void => {
+      const part = wheel || model.wheels.some((w) => w.mount === o);
+      if (o.castShadow) casters[part ? 'wheels' : 'body'].push(o);
+      for (const c of o.children) find(c, part);
+    };
+    if (this.few) find(model.root, false);
+    const a: Actor = {
+      kind, casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false, blinks: false, flash: true, lost: 0,
+      p0: new THREE.Vector3(), p1: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(),
+    };
+    this.read(r, a);
+    a.p0.copy(a.p1);
+    a.q0.copy(a.q1);
+    return a;
+  }
+
+  /** Takes the vehicle of somebody away, because they drive another one now. */
+  private drop(a: Actor): void {
+    for (const c of a.model.crew) c.mesh.geometry = c.whole;
+    const gone = [a.model.root, a.under, ...(a.parts ? PARTS.map((part) => a.parts![part]) : [])];
+    this.group.remove(...gone);
+    for (const o of gone) if (o !== a.under) free(o);
+    a.under.material.dispose();
   }
 
   dispose(): void {
@@ -155,11 +173,63 @@ export class Actors {
 
   /** Call this after every physics step. */
   capture(): void {
-    this.race.racers.forEach((r, i) => this.read(r, this.list[i]));
+    this.race.racers.forEach((r, i) => {
+      if (this.list[i].kind === r.vehicle.kind) return;
+      this.drop(this.list[i]);
+      this.list[i] = this.make(r);
+    });
+    if (this.kept) this.kept.push(this.race.racers.map((r) => this.poseOf(r)));
+    else this.race.racers.forEach((r, i) => this.read(r, this.list[i]));
+  }
+
+  /** What has happened since the picture became slow, step by step, and how much of it people have seen, in seconds of the race. */
+  private kept: Pose[][] | null = null;
+  private seen = 0;
+
+  private poseOf(r: Racer): Pose {
+    const { pos, rot } = seen(r);
+    const p = new THREE.Vector3().copy(pos as THREE.Vector3);
+    const q = new THREE.Quaternion().copy(rot as THREE.Quaternion);
+    const { ragdoll } = r;
+    return { p, q, limbs: ragdoll && PARTS.map((part) => ({ p: new THREE.Vector3().copy(ragdoll.bodies[part].translation() as THREE.Vector3), q: new THREE.Quaternion().copy(ragdoll.bodies[part].rotation() as THREE.Quaternion) })) };
+  }
+
+  /** From now on the picture may go slower than the race, until it goes back to what is happening right then. */
+  slow(on: boolean): void {
+    if (on === !!this.kept) return;
+    this.kept = on ? [this.race.racers.map((r) => this.poseOf(r))] : null;
+    this.seen = 0;
+    // It is a cut, so nobody slides from where they were on the picture.
+    if (!on) for (let i = 0; i < 2; i++) this.capture();
+  }
+
+  /** Shows what happened a while ago. `dt` is how much of the race people see in this frame. It answers how far between two steps that is. */
+  private late(dt: number, kept: Pose[][]): number {
+    this.seen = Math.min(this.seen + dt, (kept.length - 1) * DT);
+    const k = Math.min(kept.length - 1, Math.floor(this.seen / DT));
+    const next = kept[Math.min(kept.length - 1, k + 1)];
+    this.list.forEach((a, i) => {
+      const [was, now] = [kept[k][i], next[i]];
+      a.p0.copy(was.p);
+      a.q0.copy(was.q);
+      // Whoever came back somewhere else in between does not fly there.
+      const jumps = was.p.distanceToSquared(now.p) > 9;
+      a.p1.copy(jumps ? was.p : now.p);
+      a.q1.copy(jumps ? was.q : now.q);
+      if (a.limbs && was.limbs && now.limbs) PARTS.forEach((part, j) => {
+        const l = a.limbs![part];
+        l.p0.copy(was.limbs![j].p);
+        l.q0.copy(was.limbs![j].q);
+        l.p1.copy(now.limbs![j].p);
+        l.q1.copy(now.limbs![j].q);
+      });
+    });
+    return clamp(this.seen / DT - k, 0, 1);
   }
 
   /** Call this once per frame. `t` says how far the frame is between the last two steps, and `alarm` who has the bomb on their roof, where somebody plays with one. */
   draw(t: number, dt: number, eye: THREE.Vector3, alarm?: Alarm): void {
+    if (this.kept) t = this.late(dt * PACE, this.kept);
     this.race.racers.forEach((r, i) => {
       const a = this.list[i];
       const v = r.vehicle;

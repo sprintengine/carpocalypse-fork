@@ -39,7 +39,7 @@ export class Hud {
 
   /** Shows how the race goes for this player. Call it once per frame. */
   tick(on: Playing): void {
-    const { race: r, mine, eye, board, plague, last, convoy } = on;
+    const { race: r, mine, eye, board, plague, last, convoy, heist } = on;
     const me = r.racers[mine];
     // Whoever is out sees how the one in the picture is doing.
     const shown = r.racers[eye];
@@ -63,15 +63,15 @@ export class Hud {
     $('#fuel').classList.toggle('lit', lit);
     // Once they have used it, they know the button.
     if (lit) $('#fuel').classList.add('known');
-    const count = plague ? plague.count : Math.ceil(-r.time / PACE);
+    const count = plague ? plague.count : heist ? heist.count : Math.ceil(-r.time / PACE);
     if (count !== this.lastCount && count <= 3 && count >= 0) {
       if (count) this.sound.beep();
       // Whoever comes later has missed the start.
       else if (this.lastCount < 9) this.sound.go();
       this.lastCount = count;
     }
-    const said = convoy ? convoy.big : last?.big(on, (n) => `${n}${nth(n)}`) ?? null;
-    $('#big').classList.toggle('words', !!board?.result || (!!last && me.finishedAt !== null));
+    const said = convoy ? convoy.big : heist ? heist.big : last?.big(on, (n) => `${n}${nth(n)}`) ?? null;
+    $('#big').classList.toggle('words', !!board?.result || (!!(last ?? heist) && me.finishedAt !== null));
     const out = r.teams?.lives[mine].out ?? 0;
     if (said !== null) set('#big', said);
     else if (plague) set('#big', me.finishedAt === null ? plague.big : plague.result || `${me.place}${nth(me.place)}`);
@@ -82,18 +82,20 @@ export class Hud {
   }
 
   /** Lists who came where. */
-  results({ race, mine, board, plague, convoy }: Playing, seed: number): void {
+  results({ race, mine, board, plague, convoy, heist }: Playing, seed: number): void {
     const list = $('#results ol');
     // This runs in every frame, and new pictures would flicker, so the list stays until something in it changes.
     const { flags, hill, infected } = race;
-    const says = JSON.stringify([seed, mine, race.standings.map((r) => [r.id, r.finishedAt, r.outAt, this.nameOf(r.id), this.faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])], hill && [hill.won, hill.lives.map((l) => [Math.floor(l.held), l.broke])], infected?.over, infected?.patients.map((q) => [q.caught, q.stood, Math.floor(q.lasted)]), convoy?.says]);
+    const says = JSON.stringify([seed, mine, race.standings.map((r) => [r.id, r.finishedAt, r.outAt, this.nameOf(r.id), this.faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])], hill && [hill.won, hill.lives.map((l) => [Math.floor(l.held), l.broke])], infected?.over, infected?.patients.map((q) => [q.caught, q.stood, Math.floor(q.lasted)]), convoy?.says, heist?.says]);
     if (says === this.listed) return;
     this.listed = says;
     list.classList.toggle('arena', !!board);
     list.classList.toggle('plague', !!plague);
     list.classList.toggle('crews', !!convoy);
+    list.classList.toggle('heist', !!heist);
     if (board) return board.results(list);
     if (convoy) return convoy.results(list);
+    if (heist) return heist.results(list);
     list.innerHTML = '';
     // Without a finish line, what counts is how long they lasted.
     const until = race.rules?.endless ? (r: Racer): number | null => r.finishedAt ?? r.outAt : (r: Racer): number | null => r.finishedAt;
