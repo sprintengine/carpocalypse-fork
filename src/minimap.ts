@@ -2,6 +2,7 @@ import type { Playing } from './playing';
 import { livery } from './render/models';
 import type { Race, Racer } from './sim/race';
 import type { Route, Track } from './sim/track';
+import { PACE } from './sim/vehicle';
 
 const mapX = (x: number): number => ((x + 345) / 690) * 284 + 8;
 const mapY = (z: number): number => ((z + 225) / 460) * 200 + 8;
@@ -9,6 +10,27 @@ const POSTS = { none: '#fff', red: '#ff3b30', black: '#23242a', park: '#ff8a1f',
 
 /** Everybody who is on the map, with the people last, so that they are on top. */
 const seen = (race: Race): Racer[] => race.racers.filter((r) => !r.gone).reverse();
+
+/** A red ring that beats around whoever the rules are about to get, and a red dot in it. */
+function warn(pen: CanvasRenderingContext2D, race: Race, x: (r: Racer) => number, y: (r: Racer) => number, own: boolean): void {
+  const r = race.rules?.marked;
+  if (!r) return;
+  const beat = (race.time / PACE * 1.6) % 1;
+  if (!own) {
+    pen.beginPath();
+    pen.arc(x(r), y(r), 8, 0, 7);
+    pen.fillStyle = '#17141a';
+    pen.fill();
+    pen.lineWidth = 4;
+    pen.strokeStyle = '#ff2a12';
+    pen.stroke();
+  }
+  pen.beginPath();
+  pen.arc(x(r), y(r), 11 + beat * 11, 0, 7);
+  pen.lineWidth = 4;
+  pen.strokeStyle = `rgb(255 42 18 / ${(1 - beat).toFixed(2)})`;
+  pen.stroke();
+}
 
 /** The small map in the corner, with the roads and everybody on them. */
 export class Minimap {
@@ -59,6 +81,7 @@ export class Minimap {
       pen.strokeStyle = r.id === eye ? '#1c1c20' : 'rgba(60,20,5,.7)';
       pen.stroke();
     }
+    warn(pen, race, (r) => mapX(r.vehicle.pos.x), (r) => mapY(r.vehicle.pos.z), race.rules?.marked?.id === eye);
   }
 
   private drawRoads(track: Track, draw: (pen: CanvasRenderingContext2D) => void): void {
@@ -103,6 +126,7 @@ export class Minimap {
       pen.strokeStyle = own ? '#1c1c20' : 'rgba(25,8,6,.8)';
       pen.stroke();
     }
+    warn(pen, race, (r) => x(r.vehicle.pos), (r) => y(r.vehicle.pos), race.rules?.marked?.id === eye);
   }
 
   /** A long one-way map does not fit on the picture, so this shows the roads ahead, with the finish at the top. */

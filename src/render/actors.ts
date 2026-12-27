@@ -10,6 +10,8 @@ import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from '.
 import { wheelOf } from './vehicles/parts';
 import { flat, underneath } from './under';
 import { BombModels } from './bombs';
+import { FuseModel } from './fuse';
+import { FUSE, lastOf } from '../sim/last';
 import { RageBubbles } from './rage';
 import { MoveModels, swing } from './moves';
 import { LooseWheels } from './wheels';
@@ -64,12 +66,16 @@ export class Actors {
   private readonly bombs: BombModels;
   readonly rage = new RageBubbles();
   private readonly moves: MoveModels;
+  /** Only in Last One Rolling. */
+  readonly fuse: FuseModel | null;
 
   constructor(private readonly race: Race, private readonly few = false, wears: (id: number) => Outfit = gearOf) {
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
     this.bombs = new BombModels(race.bombs.list, !few);
     this.moves = new MoveModels(race, few);
     this.group.add(this.loose.group, this.bombs.group, this.moves.group, this.rage.group);
+    this.fuse = lastOf(race) && new FuseModel(!few);
+    if (this.fuse) this.group.add(this.fuse.group);
     this.list = race.racers.map((r) => {
       const model = buildVehicle(r.vehicle.kind, r.colour, wears(r.id));
       const under = new THREE.Mesh(flat, underneath.clone());
@@ -102,6 +108,7 @@ export class Actors {
     this.bombs.dispose();
     this.rage.dispose();
     this.moves.dispose();
+    this.fuse?.dispose();
     free(this.group);
     for (const a of this.list) a.under.material.dispose();
   }
@@ -145,8 +152,8 @@ export class Actors {
     this.race.racers.forEach((r, i) => this.read(r, this.list[i]));
   }
 
-  /** Call this once per frame. `t` says how far the frame is between the last two steps. */
-  draw(t: number, dt: number, eye: THREE.Vector3): void {
+  /** Call this once per frame. `t` says how far the frame is between the last two steps, and `beat` how bright the bomb on a roof is, from 0 to 1. */
+  draw(t: number, dt: number, eye: THREE.Vector3, beat = 0): void {
     this.race.racers.forEach((r, i) => {
       const a = this.list[i];
       const v = r.vehicle;
@@ -204,6 +211,9 @@ export class Actors {
     this.bombs.draw();
     this.rage.draw(dt, eye, (id) => this.list[id].model.root.position);
     this.moves.draw(t);
+    const game = lastOf(this.race);
+    const last = game?.marked;
+    if (game) this.fuse!.draw(last ? this.list[last.id].model : null, game.fuse / FUSE.each, beat, eye);
   }
 
   /** Turns somebody green in 0.4 seconds, with a flash at the end of it, or makes them healthy again. */

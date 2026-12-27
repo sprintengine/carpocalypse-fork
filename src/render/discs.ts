@@ -15,6 +15,8 @@ const colour = new THREE.Color();
 const FACE = 128;
 /** Over the roof, in metres. */
 const OVER = 1.1;
+/** How much higher it is over somebody with a bomb on the roof. */
+const BOMB = 1.5;
 
 /**
  * A small disc over every other vehicle. People from the room have a larger one with their picture and their name, and
@@ -152,6 +154,8 @@ export class Discs {
   /** Call this once per frame, after the vehicles. Whoever is out of the match for a moment has no disc. */
   draw(): void {
     const { rules, infected, racers } = this.race;
+    // There is a bomb on that roof. A bot shows nothing but the bomb, and what belongs to a person is above it.
+    const marked = rules?.marked?.id;
     this.shown.forEach((d, i) => {
       const { of } = d;
       const sick = !!infected?.sick(racers[of.id]);
@@ -164,7 +168,7 @@ export class Discs {
       const { root } = this.actors.list[of.id].model;
       const { x, y, z } = root.position;
       const { spec } = racers[of.id].vehicle;
-      this.at.setXYZW(i, x, y + spec.boxY + spec.half.y + OVER, z, rules?.out(racers[of.id]) ? 0 : 1);
+      this.at.setXYZW(i, x, y + spec.boxY + spec.half.y + OVER + (of.id === marked ? BOMB : 0), z, rules?.out(racers[of.id]) || (of.id === marked && of.name === null) ? 0 : 1);
     });
     this.at.needsUpdate = true;
     for (const look of this.looks) look.uniforms.uHigh.value = innerHeight;

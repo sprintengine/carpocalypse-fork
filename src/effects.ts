@@ -19,6 +19,8 @@ import { PACE } from './sim/vehicle';
 
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 
+/** Whoever is blown to pieces blows up a second time so many seconds later. */
+const POP = 0.35;
 /** What the special move of each vehicle looks like on its button. */
 const SIGN: Record<Move, string> = {
   missile: 'M36 12c-7 0-12 3-16 9l-6 1-3 4 6 1 4 4 1 6 4-3 1-6c6-4 9-9 9-16zM16 32l-4 4',
@@ -43,6 +45,8 @@ export class Effects {
   stunts = 0;
   /** Riders who are still in the air. */
   private readonly fallen = new Set<number>();
+  /** Who blows up once more, and when. */
+  private readonly pops: { id: number; at: number }[] = [];
   private lavaHeard = 0;
   private lavaIn = 0;
   /** Whom a missile of this player would go after. It looks for them only a few times a second. */
@@ -75,6 +79,7 @@ export class Effects {
   /** The race is gone, and nobody in it comes down any more. */
   clear(): void {
     this.fallen.clear();
+    this.pops.length = 0;
   }
 
   /** How loud something is from here, from 0 to 1. */
@@ -120,6 +125,43 @@ export class Effects {
     fx.burst(at, 16, 5, 5, { colour: '#3a3230', size: 2.4, life: 1.8, alpha: 0.65, grow: 2.2 });
     this.sound.blast(near);
     if (!demo) this.chase.jolt(0.8 * Math.max(0, 1 - this.camera.position.distanceTo(at as THREE.Vector3) / 40));
+  }
+
+  /** Somebody is out for good, and that is the biggest bang of all: a flash, a ball of fire, a ring of dust along the ground and burning pieces. */
+  private boom(at: V3, me: boolean, near: number, { stage: { fx }, demo }: Playing): void {
+    const few = this.phone || this.lean ? 0.5 : 1;
+    fx.burst(at, 3, 0, 1, { kind: 'glow', colour: '#fffbe8', size: 9, life: 0.25, alpha: 1, grow: 0.8 });
+    fx.burst(at, 30 * few, 11, 11, { kind: 'glow', colour: '#ff6a10', size: 3, life: 0.95, alpha: 1, grow: 0.8 });
+    fx.burst(at, 26 * few, 8, 9, { kind: 'glow', colour: '#ffb52e', size: 2.6, life: 0.75, alpha: 1, grow: 0.8 });
+    fx.burst(at, 14 * few, 4, 7, { kind: 'glow', colour: '#fff0b0', size: 2.4, life: 0.5, alpha: 1, grow: 0.8 });
+    fx.burst(at, 40 * few, 13, 17, { kind: 'glow', colour: '#ffb23a', size: 0.32, life: 1.5, alpha: 1, gravity: 15, grow: -0.5 });
+    fx.burst(at, 26 * few, 10, 15, { kind: 'drop', colour: '#1c1716', size: 0.42, life: 1.8, alpha: 1, gravity: 15, grow: 0 });
+    const ring = Math.round(30 * few);
+    for (let i = 0; i < ring; i++) {
+      const a = (i / ring) * Math.PI * 2;
+      fx.emit(add(at, v3(0, -0.4, 0)), v3(Math.cos(a) * 26, 0.8, Math.sin(a) * 26), { colour: '#e8c39a', size: 1.6, life: 0.9, alpha: 0.6, grow: 2.6, spread: 0.6 });
+    }
+    if (demo) return;
+    this.sound.boom(me ? 1 : near);
+    this.chase.jolt(me ? 1.7 : 1.5 * Math.max(0, 1 - this.camera.position.distanceTo(at as THREE.Vector3) / 75));
+    if (me) $('#flash').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' });
+  }
+
+  /** What is left of them blows up once more while it is still in the air. The smoke only comes then, or it would hide the fire. The bomb that burns on a roof throws sparks. */
+  private burning(dt: number, on: Playing): void {
+    const { race, actors, stage: { fx } } = on;
+    for (const p of [...this.pops]) {
+      if (race.time < p.at) continue;
+      this.pops.splice(this.pops.indexOf(p), 1);
+      if (race.racers[p.id].gone) continue;
+      const at = actors.list[p.id].model.root.position;
+      this.bang(at, 0, on);
+      fx.burst(at, this.phone || this.lean ? 9 : 18, 4, 8, { colour: '#2b2422', size: 3.2, life: 2.8, alpha: 0.7, grow: 2.4 });
+    }
+    const { fuse } = actors;
+    if (!fuse?.group.visible || this.camera.position.distanceToSquared(fuse.tip) > 90 ** 2) return;
+    for (let i = dt * (this.lean ? 25 : 60); i > Math.random(); i--) fx.emit(fuse.tip, v3(0, 2.2, 0), { kind: 'glow', colour: i % 2 < 1 ? '#ffd24a' : '#ff8a1c', size: 0.13, life: 0.45, alpha: 1, gravity: 9, spread: 2.4, grow: -0.5 });
+    if (Math.random() < dt * 14) fx.emit(fuse.tip, v3(0, 1.4, 0), { colour: '#b9b0a8', size: 0.3, life: 0.8, alpha: 0.4, grow: 2 });
   }
 
   /** A flag was taken, dropped, sent home or brought to the other base. */
@@ -231,7 +273,8 @@ export class Effects {
       // The lava makes a noise of its own.
       if (!race.racers[e.id].burn) this.bang(e.at, this.heard(e, on), on);
     } else if (e.type === 'out') {
-      this.bang(e.at, this.heard(e, on), on);
+      this.boom(e.at, me, this.heard(e, on), on);
+      this.pops.push({ id: e.id, at: race.time + POP * PACE });
     } else if (e.type === 'back') {
       if (me) this.chase.turn(race.racers[e.id].vehicle.fwd);
     } else if (e.type === 'vent') {
@@ -365,6 +408,7 @@ export class Effects {
     const { race, mine } = on;
     const { fx, shade, track } = on.stage;
     this.smoke(dt, on);
+    this.burning(dt, on);
     for (const r of race.racers) {
       const v = r.vehicle;
       const { pos, rot } = seen(r);

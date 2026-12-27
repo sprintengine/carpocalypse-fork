@@ -268,6 +268,16 @@ export class Sound {
     this.shot('thump', near, 0.4);
   }
 
+  /** Somebody is blown to pieces. It is deeper and longer than a bomb, and from far away only the rumble is left. */
+  boom(near: number): void {
+    this.lastBlast = performance.now();
+    this.shot('thump', Math.max(0.16, near), 0.3);
+    if (near < 0.05) return;
+    this.shot('crash', near, 0.42);
+    this.shot('crash', near * 0.8, 0.7);
+    this.shot('burn', near * 0.7, 0.55);
+  }
+
   /** Somebody uses the special move of their vehicle. All of it is made of the other recordings, played faster or slower. */
   move(what: Move, near: number): void {
     if (what === 'missile') {
