@@ -132,9 +132,10 @@ export function coastGround(track: Track, props: Prop[]): TileLook {
       .replace('#include <common>', '#include <common>\nattribute vec4 aMask, aKind; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vKind; varying vec3 vW, vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = aKind; vL = aLight; vA = aAcross; vW = position; vN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vKind; varying vec3 vW, vN; uniform float uT;\n${rockGlsl()}${BASALT_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vKind; varying vec3 vW, vN; uniform float uT;\n${rockGlsl(true)}${BASALT_GLSL}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz; vec3 up = normalize(vN);
+        measure(vW, up);
         float far = length(vViewPosition), n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045), steep = 1.0 - up.y;
         float close = 1.0 - smoothstep(60.0, 200.0, far);
         vec4 dGrass = surface(${LAYER.grass}.0, p * 0.17), dRoad = surface(${LAYER.gravel}.0, p * 0.3);
@@ -147,30 +148,31 @@ export function coastGround(track: Track, props: Prop[]): TileLook {
         vec3 col = mix(stony, grass, green);
 
         // Tall black columns on everything steep, a little blue from the sky.
-        float hgt; vec3 bend;
-        vec3 rock = basalt(vW, up, far, hgt, bend) * vec3(1.45,1.62,1.75) + vec3(0.03,0.04,0.045);
+        float hgt = 0.0; vec3 bend = vec3(0.0);
         float r = smoothstep(0.17, 0.33, steep + (n2 - 0.5) * 0.16);
-        col = mix(col, rock, r);
+        if (r + fwidth(r) > 0.0) col = mix(col, basalt(vW, up, far, hgt, bend) * vec3(1.45,1.62,1.75) + vec3(0.03,0.04,0.045), r);
 
         // The waves keep the shore black and shining, and leave a line of weed and foam.
         float shore = smoothstep(3.9, 2.4, vW.y + (n1 - 0.5) * 1.1);
         col = mix(col, mix(vec3(0.115,0.135,0.14), vec3(0.23,0.255,0.25), n2) * (1.0 + dRoad.w * 0.7), shore * (1.0 - r * 0.5));
         col = mix(col, vec3(0.62,0.70,0.70), shore * smoothstep(0.62, 0.72, n1 * 0.5 + n2 * 0.5) * 0.35);
 
-        float wob = (fb(p * 0.07) - 0.5) * 2.2, ruts = 0.0;
-        for (int i = 0; i < 4; i++) { float c = 0.9 + float(i) * 2.15; ruts = max(ruts, 1.0 - smoothstep(0.22, 0.75, abs(abs(vA + wob * 0.4) - c))); }
         float edge = (n1 - 0.5) * 0.40 + (dRoad.x - 0.5) * 0.25;
         float main1 = smoothstep(0.38, 0.56, vKind.x + edge * 0.6), side1 = smoothstep(0.36, 0.60, vKind.y + edge), cut1 = smoothstep(0.36, 0.60, vKind.z + edge);
-        // The coast road is black. The roads beside it are pale gravel, and the short cuts are red earth.
-        vec3 wayM = mix(vec3(0.150,0.172,0.188), vec3(0.235,0.258,0.272), n1 * 0.55 + n2 * 0.45) * (1.0 - ruts * 0.22);
-        vec3 wayS = mix(vec3(0.42,0.46,0.46), vec3(0.62,0.65,0.62), n1 * 0.6 + n2 * 0.4) * (1.0 - ruts * 0.26);
-        vec3 wayC = mix(vec3(0.42,0.25,0.18), vec3(0.62,0.39,0.27), n1 * 0.6 + n2 * 0.4) * (1.0 - ruts * 0.24);
-        float road = max(main1, max(side1, cut1));
-        vec3 way = mix(mix(wayS, wayC, cut1), wayM, main1) * (1.0 + dRoad.w * mix(0.9, 0.45, main1));
-        // Rain stands in the ruts and in the hollows.
-        float pool = smoothstep(0.55, 0.66, fb(p * 0.13 + 4.0) * 0.72 + ruts * 0.12 + n1 * 0.18) * road * smoothstep(0.965, 0.985, up.y);
-        way = mix(way, way * 0.62 + vec3(0.015,0.022,0.028), pool);
-        col = mix(col, way, road);
+        float road = max(main1, max(side1, cut1)), pool = 0.0;
+        if (road > 0.0) {
+          float wob = (fb(p * 0.07, stepFlat() * 0.07) - 0.5) * 2.2, ruts = 0.0;
+          for (int i = 0; i < 4; i++) { float c = 0.9 + float(i) * 2.15; ruts = max(ruts, 1.0 - smoothstep(0.22, 0.75, abs(abs(vA + wob * 0.4) - c))); }
+          // The coast road is black. The roads beside it are pale gravel, and the short cuts are red earth.
+          vec3 wayM = mix(vec3(0.150,0.172,0.188), vec3(0.235,0.258,0.272), n1 * 0.55 + n2 * 0.45) * (1.0 - ruts * 0.22);
+          vec3 wayS = mix(vec3(0.42,0.46,0.46), vec3(0.62,0.65,0.62), n1 * 0.6 + n2 * 0.4) * (1.0 - ruts * 0.26);
+          vec3 wayC = mix(vec3(0.42,0.25,0.18), vec3(0.62,0.39,0.27), n1 * 0.6 + n2 * 0.4) * (1.0 - ruts * 0.24);
+          vec3 way = mix(mix(wayS, wayC, cut1), wayM, main1) * (1.0 + dRoad.w * mix(0.9, 0.45, main1));
+          // Rain stands in the ruts and in the hollows.
+          pool = smoothstep(0.55, 0.66, fb(p * 0.13 + 4.0, stepFlat() * 0.13) * 0.72 + ruts * 0.12 + n1 * 0.18) * road * smoothstep(0.965, 0.985, up.y);
+          way = mix(way, way * 0.62 + vec3(0.015,0.022,0.028), pool);
+          col = mix(col, way, road);
+        }
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
         float gloss = max(max(pool, road * main1 * 0.62), max(shore * 0.55, road * 0.28));`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.62, r), 0.13, gloss * mix(1.0, 0.86, n2));')
