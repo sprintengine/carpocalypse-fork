@@ -26,6 +26,7 @@ import { Link } from './net/link';
 import { BUILD, isKind } from './net/wire';
 import { BUTTON } from './pad';
 import { PadMenu } from './padmenu';
+import { bulbs } from './render/body';
 import { Actors } from './render/actors';
 import { CalamityModel } from './render/calamity';
 import { PickupModels } from './render/pickups';
@@ -1109,6 +1110,7 @@ function soften(garage: boolean): void {
   const { air } = stage;
   ambient.intensity = air.ambient * (garage ? air.garage : 1);
   scene.environmentIntensity = air.shine * (garage ? air.garage : 1);
+  bulbs.value = garage ? 0 : air.bulbs;
 }
 const paint = (dt = 0): void => {
   const near = menu.group.visible || podium ? camera.position.distanceTo(focus) : 0;
@@ -1312,7 +1314,8 @@ function frame(now: number): void {
   if (foot && camera.position.distanceToSquared(foot as THREE.Vector3) < 170 ** 2 && Math.random() < dt * 14) {
     fx.emit(add(foot, v3((Math.random() - 0.5) * 13, 0.4, Math.random() * 3)), v3(0, 1.6, 1.4), { colour: '#f4fcff', size: 4, life: 3, alpha: 0.42, grow: 1.4 });
   }
-  stage.timed(race?.time ?? 0, camera.position);
+  // The rules move in steps, and the picture shows what lies between the last two of them, as it does for the vehicles.
+  stage.timed(race ? race.time - DT * (1 - acc / DT) : 0, camera.position, race);
   stage.tick(clockT, dt, camera);
   soften(menu.group.visible || !!podium);
   sun.at(focus);
