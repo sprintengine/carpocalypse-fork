@@ -41,9 +41,10 @@ function pose(hip: V3, dirs: Record<Part, V3>): Pose {
 }
 
 export const BIKE_POSE = pose(v3(0, 0.72, -0.3), {
-  torso: v3(0, 1, 0.55), head: v3(0, 1, 0.25),
-  armL: v3(0.55, -0.55, 0.75), armR: v3(-0.55, -0.55, 0.75), handL: v3(-0.1, -0.35, 1), handR: v3(0.1, -0.35, 1),
-  thighL: v3(0.35, -0.5, 1), thighR: v3(-0.35, -0.5, 1), shinL: v3(0, -1, -0.45), shinR: v3(0, -1, -0.45),
+  // They sit back, with their hands high on tall bars and their feet far in front.
+  torso: v3(0, 1, 0.1), head: v3(0, 1, 0.1),
+  armL: v3(0.6, -0.1, 0.85), armR: v3(-0.6, -0.1, 0.85), handL: v3(-0.05, 0.85, 0.55), handR: v3(0.05, 0.85, 0.55),
+  thighL: v3(0.32, -0.4, 1), thighR: v3(-0.32, -0.4, 1), shinL: v3(0, -1, 0.5), shinR: v3(0, -1, 0.5),
 });
 export const SEAT_POSE = pose(v3(0, 0, 0), {
   torso: v3(0, 1, -0.12), head: v3(0, 1, 0.05),
