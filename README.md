@@ -39,6 +39,9 @@ come off, and the vehicle is back on the road after a few seconds.
 Everybody draws lots for their place at the start, so you may stand in the front row or in the last one. In Convoy the slow vehicles
 always stand in front, and the lots only say on which side of the road.
 
+A bomb or a missile takes the back wheel off a bike. The rider scrapes along on its tail for ten seconds, at about two thirds of the speed, and
+the next hit throws them off. A crash throws them off at once.
+
 Whoever leaves the road is put back on it, but has to stand there for two seconds. The key that puts you back costs the same.
 Bikes wait only one second, because they come off more often. Until they are up to speed again they blink, and everybody goes through them.
 
@@ -66,13 +69,13 @@ ram with the boost on hits twice as hard. Bots do that too, and they go for peop
 three end up on a podium, beside awards for things like the longest jump.
 
 Everybody has one bomb for the whole race, and in infected one for each round. It costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
-it, which costs them a wheel or throws them off their bike. In a race, in capture the flag and in King of the Hill nobody can drop one in the first 15 seconds, while everybody is still close together. Bots drop them too, mostly in front of people.
+it, which costs them a wheel. In a race, in capture the flag and in King of the Hill nobody can drop one in the first 15 seconds, while everybody is still close together. Bots drop them too, mostly in front of people.
 
 The Juggernaut is the longest vehicle, and slow without its boost. Its back wheels steer as well while it goes slowly, so it gets
 round a tight bend as easily as a jeep. At speed it needs as much room as a truck.
 
 Every vehicle has a special move of its own, in every game. A ring on the screen fills until it is ready again. The Warhound fires a
-missile that turns after whoever is ahead, and a bracket shows who that is. The Goliath swings up its bumper and throws whoever is right
+missile that turns after whoever is ahead, and a bracket shows who that is. A hit costs them a wheel. The Goliath swings up its bumper and throws whoever is right
 in front of it into the air. The jets of the Banshee lift it over other vehicles. The Reaper dashes off and leaves a trail of fire, and
 burning tyres are slow. The Juggernaut opens the valve of its tank, and whoever follows it into the oil slides as on ice until it has
 worn off, or until a river washes it off. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.

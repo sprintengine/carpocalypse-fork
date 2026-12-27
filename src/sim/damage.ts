@@ -6,6 +6,8 @@ import { add, dot, len, mul, rotate, sub, v3, type V3 } from './vec';
 export const wrecked = (kind: VehicleKind): number => (kind === 'bike' ? 1.7 : 2.7) * PACE;
 /** All four wheels are off. */
 export const ALL = 0b1111;
+/** The back wheel of a bike is off. The physics gives a bike two wheels side by side, where the picture has one. */
+export const BACK = 0b1100;
 /** For so many seconds after a wreck or a wait, nothing breaks. */
 const SAFE = 3;
 /** One crash is often several hits in a row, and they take only one wheel. */
@@ -40,7 +42,7 @@ interface State {
 
 /**
  * Decides what a crash breaks. Only the computer that drives a vehicle decides that, and the others copy it, so that
- * everybody sees the same. The bike has a rule of its own, which is in `race.ts`.
+ * everybody sees the same. A crash throws the rider off a bike, by a rule of its own in `race.ts`.
  */
 export class Damage {
   private readonly states: State[] = [];
@@ -57,8 +59,9 @@ export class Damage {
     s.roof = v.crewed && v.up.y < 0.25 ? s.roof + world.timestep : 0;
     s.since += world.timestep;
     // Between two teams, the health of a vehicle says when a wheel comes off.
-    if (r.remote || v.kind === 'bike' || !v.crewed || this.race.teams) return this.note(r, s);
+    if (r.remote || !v.crewed || this.race.teams) return this.note(r, s);
     if (v.lost && s.since > WHEEL_BACK) v.lost = 0;
+    if (v.kind === 'bike') return this.note(r, s);
     // Nobody would dare to touch anybody in infected if that broke their own vehicle. Only a bomb does.
     if (!r.burn && r.finishedAt === null && !s.safe && !this.race.infected && !this.race.rules?.tough(r)) this.crash(r, s);
     this.note(r, s);
@@ -68,6 +71,8 @@ export class Damage {
   private note(r: Racer, s: State): void {
     if (s.lost === r.vehicle.lost) return;
     r.vehicle.wheels.forEach((_, wheel) => {
+      // Two wheels of a bike are one.
+      if (r.vehicle.kind === 'bike' && wheel % 2) return;
       if (r.vehicle.lost & ~s.lost & (1 << wheel)) this.race.events.push({ type: 'wheel', id: r.id, wheel });
     });
     s.lost = r.vehicle.lost;
@@ -139,13 +144,14 @@ export class Damage {
     else v.lost |= 1 << i;
   }
 
-  /** A bomb went off below them. It takes the nearest wheel, or throws the rider off a bike. */
+  /** A bomb went off below them, or a missile hit them. It takes the nearest wheel. On a bike that is always the back one, and the next hit throws the rider off. */
   bombed(r: Racer, at: V3): void {
     const v = r.vehicle;
     if (this.race.teams || this.race.rules?.tough(r) || !v.crewed || r.finishedAt !== null || this.states[r.id]?.safe) return;
-    if (v.kind === 'bike') return this.race.throwRider(r);
     const { x, y, z, w } = v.rot;
-    this.tear(r, this.nearest(r, rotate({ x: -x, y: -y, z: -z, w }, sub(at, v.pos))).i);
+    if (v.kind !== 'bike') this.tear(r, this.nearest(r, rotate({ x: -x, y: -y, z: -z, w }, sub(at, v.pos))).i);
+    else if (v.lost) this.race.throwRider(r);
+    else v.lost = BACK;
     // Bombs go off after the crashes of this step. Without this, the next step would take the wheel for one that has been off for long.
     this.note(r, this.states[r.id]);
   }
