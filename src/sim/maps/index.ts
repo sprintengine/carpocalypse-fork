@@ -31,16 +31,16 @@ export const MAPS = {
 } satisfies Record<string, MapData>;
 
 export type MapId = keyof typeof MAPS;
-/**
- * Nobody can pick these, and the server does not take them either: the test yard, and Scrapyard City, which waits for the
- * game that it is made for. Take a map out of this list to offer it. In development `?map=scrapyard` opens it.
- */
-const HIDDEN: MapId[] = ['scrapyard', 'yard'];
+/** Nobody can pick these, and the server does not take them either. That is only the test yard. Take a map out of this list to offer it. */
+const HIDDEN: MapId[] = ['yard'];
 /** The maps that people can pick. */
 export const MAP_IDS = (Object.keys(MAPS) as MapId[]).filter((id) => !HIDDEN.includes(id));
 export type { Mode } from '../arena';
 /** What people can play on a map. The first one is what it is usually for. */
-export const modesOf = (id: MapId): Mode[] => (MAPS[id] as MapData).arena?.plays ?? ['race', ...((MAPS[id] as MapData).also ?? [])];
+export function modesOf(id: MapId): Mode[] {
+  const { arena, only, also = [] }: MapData = MAPS[id];
+  return arena?.plays ?? (only ? [only] : ['race', ...also]);
+}
 export const mapsFor = (mode: Mode): MapId[] => MAP_IDS.filter((id) => modesOf(id).includes(mode)).sort((a, b) => modesOf(a).indexOf(mode) - modesOf(b).indexOf(mode));
 /** Every game that has a map, in the order in which maps name them. The picker, the search for a match and the vote offer these. */
 export const MODES: readonly Mode[] = [...new Set(MAP_IDS.flatMap(modesOf))];

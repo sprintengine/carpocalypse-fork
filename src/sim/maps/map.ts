@@ -147,6 +147,12 @@ export interface Net {
   finish: number;
 }
 
+/**
+ * Where a tanker heist goes on a map. All of it is in metres along the main road, from where the lap or the road begins, and on a
+ * lap it may go on past the start again. The tanker has to pass the checkpoints in their order before the zone opens.
+ */
+export interface Haul { start: number; checkpoints: number[]; zone: { s: number; /** How far the ground around it is marked. */ radius: number } }
+
 /** How hard a race map is. Three is the hardest. */
 export type Skulls = 1 | 2 | 3;
 
@@ -165,6 +171,10 @@ export interface MapData {
   arena?: Arena;
   /** What else people can play on these roads, besides a plain race. Each of them needs its rules in `ROADS`. */
   also?: Mode[];
+  /** This map is for one game alone. Nobody can race on it. */
+  only?: Mode;
+  /** Where the tanker goes, on a map for the heist. */
+  haul?: Haul;
   /** A look of its own. Without one, a map with ways is a mountain in the snow, or a volcano where it has lava. */
   look?: 'jungle' | 'scrap' | 'coast' | 'carnival';
   /** The kinds of ground that the ways are made of. Only a map with a `net` uses them. */

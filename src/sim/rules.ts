@@ -148,6 +148,46 @@ export abstract class Rules {
     return 0;
   }
 
+  /** When what people play now began, or begins, in seconds of the race. For a moment after that nobody drops a bomb. */
+  get kickoff(): number {
+    return 0;
+  }
+
+  /** They have the weight of the car of a person, whoever drives them, and get out of trouble as a person does. */
+  heavy(_: Racer): boolean {
+    return false;
+  }
+
+  /** Nothing breaks on them, because their health says how they are. */
+  tough(_: Racer): boolean {
+    return false;
+  }
+
+  /** They have to stop where they are. */
+  stops(_: Racer): boolean {
+    return false;
+  }
+
+  /** The same for everybody: bots are as fast as they are, and nobody bears a grudge. In a race they keep up with the people, which is of no use where people do not race. */
+  get even(): boolean {
+    return false;
+  }
+
+  /** How long somebody lies in a wreck, when that is not as in a race. */
+  lies(_: Racer): number | null {
+    return null;
+  }
+
+  /** Somebody has to be put back. It answers whether the rules have done that in their own way. */
+  returns(_: Racer): boolean {
+    return false;
+  }
+
+  /** How many metres along the road somebody may come back from where they were, when that is further than the search for their road looks. */
+  get reach(): number {
+    return 0;
+  }
+
   /** The place that somebody gets points for. */
   paid(r: Racer): number {
     return r.place;

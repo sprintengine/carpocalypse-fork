@@ -1,8 +1,7 @@
 import { CREWS } from './crew';
 import { racing } from './out';
-import { Nap, type Awake } from './nap';
 import type { Race, Racer } from './race';
-import { Rules } from './rules';
+import { Seated } from './seated';
 import { len, sub } from './vec';
 import { isBig, PACE } from './vehicle';
 
@@ -28,12 +27,10 @@ const PAY = { places: [1, 4, 8, 14], least: 0.7, far: 70, half: 0.5 };
  * Convoy: four teams of five race down the mountain. A team is done when all of it is at the bottom, and the first team that
  * is done wins. So what counts is always the last one of each team.
  */
-export class Convoy extends Rules {
+export class Convoy extends Seated {
   /** For how long each of them has been near the last one of their team, and for how long this computer has looked. */
   private readonly near: number[];
   private looked = 0;
-  /** Whether the person at this page still plays, or null where nobody sits. */
-  nap: Nap | null = null;
   /** When the match ended. */
   private endedAt: number | null = null;
   /** How far the last one of each team still had to go when the match ended. From then on nothing changes any more, although everybody drives on. */
@@ -133,18 +130,14 @@ export class Convoy extends Rules {
     this.ends = this.teams.map((_, side) => this.left(side));
   }
 
+  /** Whoever comes back beside a teammate gets this far. */
+  override get reach(): number {
+    return HELP.reach + 60;
+  }
+
   /** Nobody of the first team gets anything from the road, or the others would never catch up. */
   override leads(r: Racer): boolean {
     return this.side(r) === this.side(this.race.standings[0]);
-  }
-
-  /** Somebody at this page drives `r`. `from` is when they came in, or null for whoever is only just coming. */
-  sit(r: Racer, from: number | null = 0, kept?: Awake): void {
-    this.nap = new Nap(this.race, r, from, kept);
-  }
-
-  override still(r: Racer): boolean {
-    return this.nap?.r === r && this.nap.still;
   }
 
   /** The tanker that fills up somebody at the moment, or null. */
@@ -200,8 +193,7 @@ export class Convoy extends Rules {
 
   /** They are paid only for the part of the match that they have driven themselves. */
   override worth(r: Racer): number {
-    const own = this.nap?.r === r ? this.nap.share(r.finishedAt ?? this.endedAt ?? this.race.time) : 1;
-    return own * (PAY.least + (1 - PAY.least) * Math.min(1, this.near[r.id] / Math.max(1, this.looked * PAY.half)));
+    return this.awake(r, r.finishedAt ?? this.endedAt ?? this.race.time) * (PAY.least + (1 - PAY.least) * Math.min(1, this.near[r.id] / Math.max(1, this.looked * PAY.half)));
   }
 }
 

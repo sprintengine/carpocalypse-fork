@@ -3,6 +3,7 @@ import { rng } from '../src/sim/noise';
 import { racing } from '../src/sim/out';
 import { DT, Race } from '../src/sim/race';
 import { PACE, type VehicleKind } from '../src/sim/vehicle';
+import { HEFT } from '../src/sim/weight';
 import { mixed } from './cast';
 import { fatten, heavies, stillHeavy } from './heavy';
 import type { Job } from './jobs';
@@ -36,11 +37,20 @@ export function play(job: Job, cap = CAP): Match {
   const heavy = job.field === 'heavy' ? heavies(race.racers, job.seed) : [];
   fatten(race, heavy);
   const watch = check.watch(race);
+  let vehicles = race.racers.map((r) => r.vehicle);
   const over = (): boolean => (race.rules ? race.rules.over : !race.racers.some(racing));
   while (!over() && race.time < cap * PACE) {
     race.events = [];
     race.step();
-    if (!stillHeavy(race, heavy)) throw new Error('A heavy car has become light');
+    // Some games give people another vehicle on the way, and that one is as heavy as the one before it. There is no heavy bike.
+    const cars = heavy.filter((id) => race.racers[id].vehicle.kind !== 'bike');
+    const other = cars.filter((id) => race.racers[id].vehicle !== vehicles[id]);
+    if (other.length) {
+      fatten(race, other);
+      for (const id of other) race.racers[id].vehicle.weight = HEFT;
+      vehicles = race.racers.map((r) => r.vehicle);
+    }
+    if (!stillHeavy(race, cars)) throw new Error('A heavy car has become light');
     watch.step?.(race.events);
   }
   const ended = over();
@@ -51,7 +61,7 @@ export function play(job: Job, cap = CAP): Match {
     ended,
     // The step that ended it began one step earlier, and the clock starts with the race.
     seconds: Math.max(0, race.time - DT) / PACE,
-    grid: race.racers.map((r) => ({ kind: r.vehicle.kind, heavy: heavy.includes(r.id) })),
+    grid: race.racers.map((r) => ({ kind: check.kind?.(race, r) ?? r.vehicle.kind, heavy: heavy.includes(r.id) })),
     winner: winner?.id ?? null,
     finishes: line ? race.racers.flatMap((r) => (r.finishedAt === null ? [] : [r.finishedAt / PACE])).sort((a, b) => a - b) : [],
     left: ended ? [] : race.racers.filter(racing).map((r) => `${r.vehicle.kind} ${r.id}`),

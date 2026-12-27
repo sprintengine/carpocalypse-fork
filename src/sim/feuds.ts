@@ -40,7 +40,7 @@ export class Feuds {
   /** `by` did something to `r`, which was this bad, from 0 to 1. */
   wrong(r: Racer, by: Racer, bad: number): void {
     const { race } = this;
-    if (!r.bot || r.remote || !r.mind || by === r || r.fury || race.infected || race.rules?.friends(r, by) || race.bite === 'easy' || !race.judge || race.time < 3 || race.time < (this.calm[r.id] ?? 0) || !racing(r) || !racing(by)) return;
+    if (!r.bot || r.remote || !r.mind || by === r || r.fury || race.infected || race.rules?.even || race.rules?.friends(r, by) || race.bite === 'easy' || !race.judge || race.time < 3 || race.time < (this.calm[r.id] ?? 0) || !racing(r) || !racing(by)) return;
     // Whoever jumped in for a bot has nothing to do with its temper, also while the server drives for them.
     if (race.late.has(r.id)) return;
     // The owner of a bomb may be far away by now, or a wreck already.
