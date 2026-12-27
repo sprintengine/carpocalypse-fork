@@ -5,8 +5,8 @@ import { LapLine, read, type Mid, type Table, type XZ } from './lapline';
  * the two: `d` is metres of the lap, and `u` metres of the rails. The lap goes against the clock as seen from above.
  */
 
-/** Half of the size of the land. */
-export const HALF: [x: number, z: number] = [520, 336];
+/** Half of the size of the land. Both are multiples of 5, because the ground is drawn in tiles. */
+export const HALF: [x: number, z: number] = [520, 340];
 /** How long the lap is, in metres of the race. The drawn line is 2289 metres long. */
 export const LAP = 2200;
 /** Where the start line is. */
