@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { screenNow } from './screen';
 import type { Race } from './sim/race';
 
 export const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
@@ -139,10 +140,10 @@ export abstract class ArenaHud {
     if (off) {
       // The score and the map are at the top.
       const over = Math.max(Math.abs(this.at.x) / 0.92, this.at.y / 0.15, -this.at.y / 0.5);
-      arrow.style.rotate = `${Math.atan2(-this.at.y * innerHeight, this.at.x * innerWidth)}rad`;
+      arrow.style.rotate = `${Math.atan2(-this.at.y * screenNow.high, this.at.x * screenNow.wide)}rad`;
       this.at.multiplyScalar(1 / over);
     }
-    e.style.translate = `calc(${((this.at.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px - 50%) calc(${((0.5 - this.at.y * 0.5) * innerHeight).toFixed(1)}px - 50%)`;
+    e.style.translate = `calc(${((this.at.x * 0.5 + 0.5) * screenNow.wide).toFixed(1)}px - 50%) calc(${((0.5 - this.at.y * 0.5) * screenNow.high).toFixed(1)}px - 50%)`;
     return off;
   }
 

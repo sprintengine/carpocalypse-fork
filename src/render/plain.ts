@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { smoothstep } from '../sim/noise';
 import type { Track } from '../sim/track';
+import { dome } from './dome';
 import { noiseTile, shadeWith } from './rock';
 import { buildPiste, type TileLook } from './snow';
 
@@ -124,18 +125,11 @@ export function buildLava(track: Track): { mesh: THREE.Mesh; tick: (t: number) =
 /** A dark red sky that is brightest at the horizon. */
 export function buildPlainSky(): THREE.Group {
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(
-    new THREE.SphereGeometry(1500, 32, 16),
-    new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false,
-      vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: /* glsl */ `
-        varying vec3 vD;
-        void main(){ float h = max(normalize(vD).y, 0.0);
-          gl_FragColor = vec4(mix(vec3(0.42, 0.10, 0.05), vec3(0.07, 0.03, 0.06), smoothstep(0.0, 0.55, h)), 1.0);
-          #include <colorspace_fragment>
-        }`,
-    }),
-  ));
+  g.add(dome(/* glsl */ `
+    varying vec3 vD;
+    void main(){ float h = max(normalize(vD).y, 0.0);
+      gl_FragColor = vec4(mix(vec3(0.42, 0.10, 0.05), vec3(0.07, 0.03, 0.06), smoothstep(0.0, 0.55, h)), 1.0);
+      #include <colorspace_fragment>
+    }`));
   return g;
 }

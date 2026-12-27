@@ -4,6 +4,7 @@ import { noise, rng } from '../sim/noise';
 import { DOWN, TOP_Z } from '../sim/maps/snowpark';
 import { landmarks } from '../sim/props';
 import type { Sample, Track } from '../sim/track';
+import { ORDER } from './dome';
 import { Kit } from './kit';
 import { buildSky } from './land';
 import { rockGlsl, shadeWith, type Shade } from './rock';
@@ -144,6 +145,8 @@ export function buildTiles(track: Track, shade: Shade, reach: number, look?: Til
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.castShadow = step === 1 && reach > 200;
+    mesh.renderOrder = ORDER.ground;
+    mesh.matrixAutoUpdate = false;
     group.add(mesh);
     return mesh;
   };
