@@ -1,7 +1,8 @@
 import { nearestOf } from '../nearest';
 import { clamp, fbm, lerp, smoothstep } from '../noise';
+import { farOf } from './along';
 import { HALF, hill, middles } from './coastroute';
-import { coastWays, farOf } from './coastways';
+import { coastWays } from './coastways';
 
 /** The land is first worked out on squares of this size, in metres. */
 const CELL = 8;

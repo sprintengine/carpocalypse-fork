@@ -1,0 +1,32 @@
+import { racing } from './out';
+import type { Race, Racer } from './race';
+
+/** A bot that is further than `off` metres beside its road, or `below` metres under it, for this many seconds is put back on it. */
+const STRAY = { off: 5, below: 2.5, most: 4 };
+/** A person below a road who pushes against something for this many seconds is put back as well. The road above them would hide from the race that they are off it. */
+const WEDGED = 2.4;
+
+/** Puts back whoever does not find the way to their road again, on a map where things stand beside the roads or people can get below them. */
+export class Strays {
+  /** For how long each bot has been away from the roads, and each person wedged. */
+  private readonly lost: number[];
+
+  /** `stuck` says where else a person cannot get any further, besides below a road. */
+  constructor(private readonly race: Race, private readonly stuck: (r: Racer) => boolean = () => false) {
+    this.lost = race.racers.map(() => 0);
+  }
+
+  /** Bots go straight for the road, also when something stands before it. People find the way round, unless they are wedged. */
+  step(r: Racer, dt: number): void {
+    const { race: { track }, lost } = this;
+    if (r.remote || r.ragdoll || !racing(r)) {
+      lost[r.id] = 0;
+      return;
+    }
+    const { pos, body, grounded } = r.vehicle;
+    const under = pos.y < track.sampleAt(r.route, r.s).y - STRAY.below;
+    const wedged = (): boolean => grounded > 0 && (r.controls.throttle > 0.3 || r.controls.brake > 0.3) && Math.hypot(body.linvel().x, body.linvel().z) < 1 && (under || this.stuck(r));
+    lost[r.id] = (r.bot ? under || r.offTrack > STRAY.off : wedged()) ? lost[r.id] + dt : 0;
+    if (lost[r.id] > (r.bot ? STRAY.most : WEDGED)) this.race.reset(r);
+  }
+}

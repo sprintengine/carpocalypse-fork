@@ -1,6 +1,7 @@
+import { along, block, type Spot } from './along';
 import { beside, hill, onLap } from './carnivalroute';
 import { carnivalLand } from './carnivalland';
-import { carnivalWays, CORN, farOf } from './carnivalways';
+import { carnivalWays, CORN } from './carnivalways';
 
 /**
  * What stands right beside the roads of Night Carnival: the walls of the ghost train, the barrel of the cannon, the posts of
@@ -21,22 +22,8 @@ export const BOOTHS = { road: 'roofs', from: 103, to: 271, long: 10, every: 42, 
 /** A popcorn machine on its side. It lies this far along its heap and to the right of the middle of the road, where there is the most room. */
 export const MACHINE = { along: 0.65, off: 12.9, long: 2.5, wide: 1.5, high: 2.2 };
 
-export interface Spot { x: number; y: number; z: number; tx: number; tz: number }
-/** The place `d` metres along a road that is made of points, as high as the road is there. */
-export function alongWay(name: string): (d: number) => Spot {
-  const { points } = carnivalWays().find((w) => w.name === name)!;
-  const far = farOf(points);
-  const at = (d: number): number[] => {
-    const i = Math.min(points.length - 2, Math.max(0, far.findIndex((f) => f > d) - 1));
-    const t = (d - far[i]) / (far[i + 1] - far[i]);
-    return [0, 1, 2].map((k) => points[i][k] + (points[i + 1][k] - points[i][k]) * t);
-  };
-  return (d) => {
-    const [[x, z, y], [ax, az], [bx, bz]] = [at(d), at(d - 1), at(d + 1)];
-    const l = Math.hypot(bx - ax, bz - az);
-    return { x, y, z, tx: (bx - ax) / l, tz: (bz - az) / l };
-  };
-}
+/** The place `d` metres along one of the roads. */
+export const alongWay = (name: string): ((d: number) => Spot) => along(carnivalWays().find((w) => w.name === name)!.points);
 /** Four posts round the merry-go-round. `d` is where that is on the lap. */
 export const postsAt = (d: number): { x: number; z: number }[] =>
   [-1, 1].flatMap((a) => [-1, 1].map((o) => { const [x, z] = beside(d + a * POSTS.along, o * POSTS.off); return { x, z }; }));
@@ -52,10 +39,6 @@ export function booths(): Spot[] {
   const at = alongWay(BOOTHS.road);
   return Array.from({ length: Math.floor((BOOTHS.to - BOOTHS.from) / BOOTHS.every) + 1 }, (_, i) => { const p = at(BOOTHS.from + i * BOOTHS.every); return { ...p, y: carnivalLand(p.x, p.z) }; });
 }
-
-/** A block. `a` and `b` are its ends, `left` and `right` how far beside them its sides are. */
-const block = (a: Spot, b: Spot, left: number, right: number, low: number, high: number): Float32Array =>
-  new Float32Array([a, b].flatMap((p) => [left, right].flatMap((o) => [low, high].flatMap((y) => [p.x - p.tz * o, p.y + y, p.z + p.tx * o]))));
 
 /** All of these walls. `floor` is where the merry-go-round is on the lap. */
 export function carnivalWalls(floor: number): Float32Array[] {
