@@ -31,7 +31,7 @@ const endOf = (from: Place): number => places()[next(from)] || LAP;
 const length = (from: Place): number => endOf(from) - places()[from];
 
 /** Coal that has fallen off the train lies deep on the main road here, in metres of the lap. */
-export const COAL: readonly (readonly [from: number, to: number])[] = [[312, 366], [1056, 1112], [1530, 1590]];
+export const COAL: readonly (readonly [from: number, to: number])[] = [[312, 366], [540, 590], [1056, 1112], [1530, 1590], [2075, 2160]];
 /** The jumps on the main road. */
 const KICKS = [280, 500, 1016, 1140, 1340, 1450];
 

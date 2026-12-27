@@ -308,7 +308,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/surf.ts` holds the waves of Storm Coast, and `src/sim/fair.ts` the rides of Night Carnival. Both follow from the time of the race, so they need no messages.
   `src/sim/bigwheel.ts` says where the big wheel is so many seconds after it came off.
 - `src/sim/railway.ts` holds the timetable of Runaway Train. Where every car is follows from the seed and the time of the race, and after the crash from when somebody began the last lap, so only that is sent.
-  `trainhit.ts` says what the train does to vehicles, and `trainwise.ts` how bots live with it. `mire.ts` is what coal and popcorn share, and `stray.ts` puts back whoever is wedged below a road.
+  `trainhit.ts` says what the train does to vehicles, and `trainwise.ts` how bots live with it. `mire.ts` is what coal and popcorn share, and `stray.ts` puts back whoever is wedged below a road, and bots that got behind a wall.
 - `src/sim/teams.ts` holds what every game between two teams has in common: health, rams, wrecks, new starts and the end of a match. With friends only the server decides.
   `flags.ts` adds the rules of capture the flag, and `hill.ts` those of King of the Hill. `hills.ts` lists where the ring goes, which follows from the seed and the time, so nobody has to send it.
   `nav.ts` finds the way over an arena. `raiders.ts` drives the bots in capture the flag, and `keepers.ts` those in King of the Hill.

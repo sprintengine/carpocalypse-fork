@@ -595,9 +595,9 @@ export class Race {
     if (lip && track.sampleAt(route, s).solid) s = lip.s - RUN_UP;
     let behind = 6;
     if (track.net) {
-      // The same in metres along the way. A gap without lava in it is short, or has a lake below it, and people just drive on there. But nobody should drop onto a train.
+      // The same in metres along the way. A gap without lava in it is short, or has a lake below it, and people just drive on there. But the leaps of a map with a train are over its rails, or over a hole with a wall.
       const d = track.sampleAt(route, r.s).d - behind;
-      const hole = route.samples.find((q) => !q.solid && q.d > d && q.d < d + RUN_UP && (track.lavaAt(q.x, q.z) > -Infinity || (q.deck && track.map.rail)));
+      const hole = route.samples.find((q) => !q.solid && q.d > d && q.d < d + RUN_UP && (track.lavaAt(q.x, q.z) > -Infinity || track.map.rail));
       if (hole && track.ahead(route, r.s, -behind, r.branchPick).solid) behind += d + RUN_UP - hole.d;
     }
     // Nobody can take a run-up from just before a gap, so whoever burns there goes on behind it.

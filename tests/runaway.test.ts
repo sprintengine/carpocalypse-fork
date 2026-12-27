@@ -442,14 +442,26 @@ test('nobody comes back on the rails, before a crossing that is about to shut, o
   race.dispose();
 });
 
-test('whoever comes to rest just before a bridge has a hole goes back far enough for a run-up', () => {
-  const race = new Race(track, ['truck'], 3, 3, 1);
-  const lip = route('flyover').samples.find((p) => !p.solid)!;
-  const me = put(race, 0, 'flyover', lip.s - 6);
-  me.bot = false;
-  race.time = 30;
-  race.reset(me);
-  expect(hypot(me.vehicle.pos.x - lip.x, me.vehicle.pos.z - lip.z)).toBeGreaterThan(50);
+test('whoever comes to rest just before a leap, or falls into the hole of one, goes back far enough for a run-up', () => {
+  for (const [name, off] of [['flyover', -6], ['wash', -6], ['wash', 1]] as const) {
+    const race = new Race(track, ['truck'], 3, 3, 1);
+    const lip = route(name).samples.find((p) => !p.solid)!;
+    const me = put(race, 0, name, lip.s + off);
+    me.bot = false;
+    race.time = 30;
+    race.reset(me);
+    expect(hypot(me.vehicle.pos.x - lip.x, me.vehicle.pos.z - lip.z), `${name} ${off}`).toBeGreaterThan(50);
+    race.dispose();
+  }
+});
+
+test('a bot that got behind the wall of the mine comes back to the road', () => {
+  const { race, me } = alone('bike', 'mine', 1330, 30, MINE.out + 1);
+  me.bot = true;
+  let least = Infinity;
+  run(race, 12, () => (least = Math.min(least, me.offTrack)));
+  expect(least).toBeLessThan(0);
+  expect(me.s).toBeGreaterThan(1345);
   race.dispose();
 });
 
@@ -498,7 +510,7 @@ describe('bots', () => {
 });
 
 test('coal slows down light vehicles on the main road, and heavy ones plough through it', () => {
-  const [from] = runaway.rail!.coal[2];
+  const [from] = runaway.rail!.coal.find(([c]) => c > net.places.mine)!;
   const speed = (kind: VehicleKind, s: number): [speed: number, coal: number] => {
     const { race, me } = alone(kind, 'main 6', s, 30, 0, 32);
     const all = run(race, 1, () => (me.controls.throttle = 1));
