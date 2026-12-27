@@ -1,6 +1,7 @@
 import { Music } from './music';
 import type { Move } from './sim/moves';
 import type { VehicleKind } from './sim/vehicle';
+import { bell, chuff, whistle } from './steam';
 import { gainOf, keptVolume, type Part } from './volume';
 
 const files = import.meta.glob<string>('./sounds/*.mp3', { eager: true, query: '?url', import: 'default' });
@@ -220,8 +221,27 @@ export class Sound {
     const name = list[Math.floor(Math.random() * list.length)];
     if (!name) return;
     this.lastOf.set(s, name);
+    this.once(this.ready.get(name)!, vol, rate);
+  }
+
+  /** What no recording has is worked out when it is first heard. */
+  private made(name: string, vol: number, rate: number, make: (rate: number) => Float32Array): void {
+    const { ctx } = this;
+    if (ctx?.state !== 'running' || vol < 0.02 || this.playing > 18) return;
+    let b = this.ready.get(name);
+    if (!b) {
+      const wave = make(ctx.sampleRate);
+      b = ctx.createBuffer(1, wave.length, ctx.sampleRate);
+      b.getChannelData(0).set(wave);
+      this.ready.set(name, b);
+    }
+    this.once(b, vol, rate);
+  }
+
+  private once(buffer: AudioBuffer, vol: number, rate: number): void {
+    const ctx = this.ctx!;
     const src = ctx.createBufferSource();
-    src.buffer = this.ready.get(name)!;
+    src.buffer = buffer;
     src.playbackRate.value = rate;
     const g = ctx.createGain();
     g.gain.value = Math.min(1, vol);
@@ -360,6 +380,40 @@ export class Sound {
   /** Tyres dig into popcorn. */
   popcorn(near: number): void {
     this.shot('fence', near * 0.4, 1.9);
+  }
+
+  /** One stroke of a steam engine. A faster engine has a brighter one. */
+  chuff(near: number, pace: number): void {
+    this.made('chuff', near, (0.8 + pace * 0.2) * (0.95 + Math.random() * 0.1), chuff);
+  }
+  /** The wheels of a long train on its rails. */
+  roll(near: number, pace: number): void {
+    this.loop('ground-dirt#train', near * 0.5, 0.42 + pace * 0.12, 350 + near * 1500, 0.15);
+  }
+  /** Its whistle, short or long. */
+  whistle(near: number, long = false): void {
+    this.made(long ? 'whistle-long' : 'whistle', near, 1, (rate) => whistle(rate, long ? 2.9 : 1.15));
+  }
+  /** One stroke of the bell at a crossing. Each crossing has its own note. */
+  ding(near: number, crossing: number): void {
+    this.made('bell', near, crossing ? 0.89 : 1, bell);
+  }
+  /** The train hits somebody. */
+  hit(near: number): void {
+    this.lastCrash = performance.now();
+    this.shot('crash', near, 0.6);
+    this.shot('thump', near, 0.45);
+    this.made('bell', near * 0.25, 0.45, bell);
+  }
+  /** Somebody scrapes along its side. */
+  scrape(near: number): void {
+    this.shot('knock', near * 0.7, 1.15);
+    this.shot('fence', near * 0.35, 1.4);
+  }
+  /** Tyres dig into coal. */
+  coal(near: number): void {
+    this.shot('fence', near * 0.5, 0.95);
+    this.shot('thump', near * 0.5, 0.8);
   }
 
   boost(near: number): void {

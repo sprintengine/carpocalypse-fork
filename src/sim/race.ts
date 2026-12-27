@@ -84,6 +84,9 @@ export type RaceEvent =
   | { type: 'wave'; id: number; at: V3 }
   /** The clown has bitten somebody, a bumper has thrown them off, or they have driven into popcorn. */
   | { type: 'bite' | 'corn'; id: number; at: V3 }
+  /** The train has wrecked somebody, or with `crash` a car that has jumped the rails. Somebody has touched its side, driven into coal, or flown over it while it moved. */
+  | { type: 'train'; id: number; at: V3; crash: boolean }
+  | { type: 'brush' | 'coal' | 'hop'; id: number; at: V3 }
   | { type: 'bump'; id: number; at: V3; /** Its number on the map. */ bumper: number }
   /** On an arena: a vehicle broke or fell into the lava, and somebody has been put somewhere to start again. */
   | { type: 'broke' | 'back'; id: number; at: V3 }
