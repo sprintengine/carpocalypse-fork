@@ -7,8 +7,8 @@ const FAR = 270;
 const NEAR = 55;
 /** The tangent of half the angle of the sun. It is larger than the real one, so that people can see how soft the shadows get. */
 const WIDE = 0.022;
-/** Everything rougher than this counts as matte. */
-const ROUGH = 0.8;
+/** Everything rougher than the second number is matte, and below that it changes over bit by bit, so that a puddle has no hard line around it. */
+const ROUGH = [0.62, 0.77];
 
 /** Reads the depth of a shadow at any place, between its pixels, and says how much of the sun gets past. */
 const SOFT = /* glsl */ `
@@ -97,7 +97,7 @@ function away(): void {
 function matte(): void {
   const put = (from: string, to: string): void => replace('lights_fragment_maps', from, to);
   put('irradiance += getIBLIrradiance( geometryNormal );', 'vec3 around = getIBLIrradiance( geometryNormal );\nirradiance += around;');
-  put('vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', `vec3 iblRadiance = material.roughness > ${ROUGH} ? around * RECIPROCAL_PI : getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );`);
+  put('vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', `float allRound = smoothstep( ${ROUGH[0]}, ${ROUGH[1]}, material.roughness );\nvec3 iblRadiance = around * RECIPROCAL_PI;\nif ( allRound < 1.0 ) iblRadiance = mix( getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ), iblRadiance, allRound );`);
 }
 
 /** The sun and its shadows. Make it before the first material is drawn. */
