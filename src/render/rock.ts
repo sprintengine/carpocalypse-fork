@@ -22,8 +22,8 @@ THREE.ShaderChunk.fog_fragment = /* glsl */ `#ifdef USE_FOG
   gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0.0, 60.0);
   float fogFactor = smoothstep(fogNear, fogFar, vFogDepth) * 0.92;
   float fogSun = pow(max(dot(normalize(vFogDir), ${glsl(SUN_DIR)}), 0.0), 3.0);
-  // A sky full of lava only gets brighter, and a dark sky full of rain only has a dull glow there.
-  vec3 fogWarm = fogColor.r > fogColor.b * 2.0 ? fogColor * 1.8 : fogColor.g < 0.26 ? vec3(0.43, 0.27, 0.165) : vec3(1.0, 0.84, 0.58);
+  // A sky full of lava only gets brighter, and a dark sky full of rain only has a dull glow there. At night the moon makes the haze paler.
+  vec3 fogWarm = fogColor.r > fogColor.b * 2.0 ? fogColor * 1.8 : fogColor.b > fogColor.g * 2.5 ? fogColor * 1.35 : fogColor.g < 0.26 ? vec3(0.43, 0.27, 0.165) : vec3(1.0, 0.84, 0.58);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fogColor, fogWarm, fogSun * 0.85), min(1.0, fogFactor * (1.0 + fogSun * 0.7)));
 #endif`;
 

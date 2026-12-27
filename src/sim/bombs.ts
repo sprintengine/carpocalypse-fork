@@ -100,6 +100,7 @@ export class Bombs {
     const floor = this.race.track.floorAt(b.pos.x, b.pos.y, b.pos.z) + 0.35;
     if (b.pos.y > floor) return;
     b.pos.y = floor;
+    b.pos = this.race.fair?.shove(b.pos) ?? b.pos;
     b.lies = true;
   }
 

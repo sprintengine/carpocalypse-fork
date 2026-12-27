@@ -13,6 +13,11 @@ be seen from far away. High roads of planks run beside the coast road, over wrec
 Every 32 seconds a wave washes over the low road in two places. The sea draws back first and a wall of foam rises for five
 seconds, so there is time to take the high road, which stays dry. Water shoots up through holes in the rock, and throws whoever is on top.
 
+Night Carnival is three laps of a fair at night, round a big wheel. At seven places narrower roads leave the main road, and meet it
+again soon: over the striped roofs of the stalls, up and down a roller coaster, out of a cannon, and through a ghost train. The short cut through the mouth of
+the clown is quick, but he bites every nine seconds. His teeth rattle first, and whoever is under them loses most of their speed. The floor of the merry-go-round
+turns and takes you along, so one side of the road is faster there. The bumpers of the dodgems throw everybody back, and deep popcorn slows down light vehicles while the heavy ones plough through it.
+
 Play local, alone against bots, or play online. Up to twenty people can race together, and bots fill
 the rest of the grid. Either way it begins with the cards: a game, and one of the maps that suit it. Surprise me leaves both to luck. Everybody can give themselves a name and pick one of twelve pictures, which only their own device remembers.
 
@@ -71,7 +76,7 @@ worn off, or until a river washes it off. When a missile is after you, the scree
 
 In a race, things hang over the road that anybody can pick up, and each goes to only one driver. Whoever is in first place gets none of them, and they look dim to them. The red flash of lightning fills up your special
 move at once, and is back after seven seconds. The violet rock is rarer, and it is a disaster that you can call down on whoever leads: a rockslide in Red
-Canyon and on Storm Coast, falling trees in Drowned Jungle, an avalanche in Snow Park, and lava rain in The Cauldron. You need somebody at least 55 metres in front of you to
+Canyon, on Storm Coast and in Night Carnival, falling trees in Drowned Jungle, an avalanche in Snow Park, and lava rain in The Cauldron. You need somebody at least 55 metres in front of you to
 take it, and it looks dim to you until then. The button of the special move calls it down, and your own move keeps
 its charge meanwhile. It lands just ahead of the leader about two and a half seconds later, and is gone before you get there. Rings on the road show where each piece lands,
 and one side of the road always stays free. Whoever is hit loses most of their speed, but no wheels. Bots take both, use them, and sometimes see one coming.
@@ -83,8 +88,8 @@ with their picture and their name, which you can also see through hills.
 
 Near the end of every race something big comes down on the road just ahead of the leader. In Red Canyon and on Storm Coast it is a boulder that rolls
 towards you, in Drowned Jungle a giant tree that falls across the road, in Snow Park an avalanche, and in The Cauldron a lump of
-lava. The ground shakes about four seconds before it gets there. Whoever is hit is wrecked, and whoever sees it can brake or steer
-round it. Each map has three places for it, and every race picks one of them.
+lava. In Night Carnival the big wheel comes off its stand, and rolls down the road ahead of the leader until it sinks into the duck pond. The ground shakes about four seconds before it gets there. Whoever is hit is wrecked, and whoever sees it can brake or steer
+round it. Each of the other maps has three places for it, and every race picks one of them.
 
 The same cast of bots comes to every race, each with a name, a vehicle, a look and a temper of its own. The angrier one is, the
 more rams, chains, blades and horns are bolted on. The furious ones drive in red and black with burning eyes, the calm ones in
@@ -277,6 +282,8 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/calamity.ts` holds the one big thing that happens in each race: where it can come down, when it begins and whom it hits.
   Its movement depends only on the time since it began. So with friends the server sends that one time, and everybody sees the same.
   `src/render/calamity.ts` draws it.
+- `src/sim/surf.ts` holds the waves of Storm Coast, and `src/sim/fair.ts` the rides of Night Carnival. Both follow from the time of the race, so they need no messages.
+  `src/sim/bigwheel.ts` says where the big wheel is so many seconds after it came off.
 - `src/sim/teams.ts` holds what every game between two teams has in common: health, rams, wrecks, new starts and the end of a match. With friends only the server decides.
   `flags.ts` adds the rules of capture the flag, and `hill.ts` those of King of the Hill. `hills.ts` lists where the ring goes, which follows from the seed and the time, so nobody has to send it.
   `nav.ts` finds the way over an arena. `raiders.ts` drives the bots in capture the flag, and `keepers.ts` those in King of the Hill.
