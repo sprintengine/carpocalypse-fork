@@ -118,7 +118,7 @@ function sample(way: Way, s0: number, s1: number, grip: (x: number, z: number) =
     p.vmax = clamp(Math.sqrt((9.5 * grip(p.x, p.z) * (p.grip ?? 1)) / (turn / (b.d - a.d) + 1e-4)), 11, 60);
   });
   const posts = way.posts?.map(({ d, lane, r }) => ({ s: lerp(s0, s1, d / total), lane, r }));
-  return { name: way.name, closed: false, samples, step, s0, s1, next: [], prev: [], posts };
+  return { name: way.name, closed: false, samples, step, s0, s1, next: [], prev: [], posts, start: way.start };
 }
 
 /** The land, which the track owns and this file fills in. */

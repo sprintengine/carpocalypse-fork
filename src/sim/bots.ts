@@ -47,7 +47,7 @@ export class Bots {
       return;
     }
     const { branches } = this.race.track;
-    r.branchPick = branches.map(() => (this.rand() < heavy ? 1 : 0));
+    r.branchPick = branches.map((b) => (!b.start && this.rand() < heavy ? 1 : 0));
     // Nobody can take two branches that lie beside each other.
     branches.forEach((b, i) => branches.slice(0, i).forEach((o, k) => {
       if (r.branchPick[i] && r.branchPick[k] && b.s0 < o.s1 && o.s0 < b.s1) r.branchPick[this.rand() < 0.5 ? i : k] = 0;
@@ -71,7 +71,8 @@ export class Bots {
     for (let i = 0; i < track.branches.length; i++) {
       const b = track.branches[i];
       // At the start of a branch both roads lie on top of each other, so a bot that does not want this one keeps to the other.
-      const on = r.branchPick[i] ? r.route === b || r.route === track.main : r.route === b && r.s > b.s0 + 50;
+      // Nobody picks a road from the start. They are on it or not.
+      const on = b.start ? r.route === b : r.branchPick[i] ? r.route === b || r.route === track.main : r.route === b && r.s > b.s0 + 50;
       if (on && w >= b.s0 && w <= b.s1) return track.sampleAt(b, w);
     }
     return track.sampleAt(track.main, w);
@@ -97,7 +98,7 @@ export class Bots {
     // Where roads part or meet, and beside a post, the inside of the bend is full of things.
     const near = (s: number): boolean => Math.abs(track.apart(r.s, s)) < 70;
     // And while something big comes down, everybody watches that.
-    if (typeof this.race.calamity?.since === 'number' || track.branches.some((b) => near(b.s0) || near(b.s1)) || r.route.posts?.some((q) => near(q.s))) return r.lane;
+    if (typeof this.race.calamity?.since === 'number' || track.branches.some((b) => !b.start && (near(b.s0) || near(b.s1))) || r.route.posts?.some((q) => near(q.s))) return r.lane;
     const amount = (k: number): number => Math.sign(k) * clamp((Math.abs(k) - CUT.from) / (CUT.full - CUT.from), 0, 1);
     const [here, soon] = [amount(this.bends(r, speed * 0.3, speed * 1.1)), amount(this.bends(r, speed * 1.4, speed * 2.4))];
     const room = Math.max(0, target.half - CUT.edge);

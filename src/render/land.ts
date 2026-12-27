@@ -585,32 +585,35 @@ export function fallMaterial(dark = '0.05, 0.42, 0.66', light = '0.28, 0.74, 0.8
 export function buildDressing(track: Track): { group: THREE.Group; foot: V3; tick: (t: number) => void } {
   const group = new THREE.Group();
   const marks = landmarks(track);
-  const k = new Kit();
-  const W = marks.arch.half;
-  for (const x of [-W, W]) {
-    k.box([0.9, 7.2, 0.9], [x, 3.2, 0], '#8a5630', 'matte', [0, 0, 0], 0.1);
-    k.box([1.3, 0.7, 1.3], [x, 0.2, 0], '#6d4124');
-  }
-  const n = 24;
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < 3; j++) {
-      const t0 = (i + 0.5) / n;
-      const x = (t0 * 2 - 1) * W;
-      const y = 6.4 + Math.sin(t0 * Math.PI) * 1.7 + j * 0.72;
-      k.box([(W * 2) / n + 0.02, 0.74, 0.5], [x, y, 0], (i + j) % 2 ? '#e8352c' : '#fbf6ec', 'paint', [0, 0, 0], 0.02);
+  for (const at of marks.arches) {
+    const k = new Kit();
+    const W = at.half;
+    for (const x of [-W, W]) {
+      k.box([0.9, 7.2, 0.9], [x, 3.2, 0], '#8a5630', 'matte', [0, 0, 0], 0.1);
+      k.box([1.3, 0.7, 1.3], [x, 0.2, 0], '#6d4124');
     }
+    const n = 24;
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < 3; j++) {
+        const t0 = (i + 0.5) / n;
+        const x = (t0 * 2 - 1) * W;
+        const y = 6.4 + Math.sin(t0 * Math.PI) * 1.7 + j * 0.72;
+        k.box([(W * 2) / n + 0.02, 0.74, 0.5], [x, y, 0], (i + j) % 2 ? '#e8352c' : '#fbf6ec', 'paint', [0, 0, 0], 0.02);
+      }
+    }
+    const arch = k.build();
+    arch.position.set(at.x, at.y, at.z);
+    arch.rotation.y = at.yaw;
+    group.add(arch);
+    // A chequered line on the ground.
+    const line = new Kit();
+    const tiles = Math.round((W - 1.6) * 2);
+    for (let i = 0; i < tiles; i++) for (let j = 0; j < 2; j++) line.box([1, 0.04, 1], [i - (tiles - 1) / 2, 0, j - 0.5], (i + j) % 2 ? '#2b2a2b' : '#fbf6ec', 'matte', [0, 0, 0], 0.01);
+    const lm = line.build(false);
+    lm.position.copy(arch.position).y += 0.1;
+    lm.rotation.y = arch.rotation.y;
+    group.add(lm);
   }
-  const arch = k.build();
-  arch.position.set(marks.arch.x, marks.arch.y, marks.arch.z);
-  arch.rotation.y = marks.arch.yaw;
-  group.add(arch);
-  // A chequered line on the ground.
-  const line = new Kit();
-  for (let i = 0; i < 20; i++) for (let j = 0; j < 2; j++) line.box([1, 0.04, 1], [i - 9.5, 0, j - 0.5], (i + j) % 2 ? '#2b2a2b' : '#fbf6ec', 'matte', [0, 0, 0], 0.01);
-  const lm = line.build(false);
-  lm.position.copy(arch.position).y += 0.1;
-  lm.rotation.y = arch.rotation.y;
-  group.add(lm);
 
   // Flags mark both sides of a take-off, and arrow boards show where the road splits.
   const flagMat = new THREE.MeshStandardMaterial({ color: '#ffd21f', side: THREE.DoubleSide, roughness: 0.7 });

@@ -68,7 +68,7 @@ describe('the roads', () => {
   test('have no mistakes, and are the ones of the design', () => {
     expect(mistakes(track)).toEqual([]);
     expect(net.finish).toBe(2400);
-    expect(net.ways).toHaveLength(21);
+    expect(net.ways).toHaveLength(22);
     expect(net.ways.every((w) => w.mark === 'none')).toBe(true);
     // At seven places there is more than one way to go on.
     expect(Object.keys(net.places).filter((p) => net.ways.filter((w) => w.from === p).length > 1)).toHaveLength(7);

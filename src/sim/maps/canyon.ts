@@ -1,6 +1,7 @@
 import { fbm, lerp, noise, smoothstep, terrace } from '../noise';
 import { WATER_Y } from '../track';
 import type { MapData, P, Scatter } from './map';
+import { START_ROAD } from './startroad';
 
 const MAIN: P[] = [
   [-156, 195, 8], [0, 214, 8], [143, 208, 9], [260, 169, 13], [318, 96, 20],
@@ -25,6 +26,11 @@ const PILLAR: P[] = [
   [244, -170, 47], [205, -178, 47], [160, -170, 46.5], [110, -153, 46], [72, -140, 46.5], [58, -118, 47.5], [78, -104, 48.5], [116, -108, 49.5],
   [152, -106, 51], [166, -84, 52.5], [146, -66, 54], [106, -72, 55.5], [66, -84, 57], [30, -76, 58.5], [2, -56, 59.5], [-26, -36, 60],
   [-60, -12, 42], [-94, 12, 31], [-130, 35, 20], [-172, 50, 13.5], [-222, 44, 11], [-262, 31, 9.4],
+];
+
+/** The second road from the start runs along the foot of the wall, and joins the first one behind the waves. */
+const START_WAY: P[] = [
+  [-150, 226, 8], [-120, 230, 8], [-80, 236.5, 8], [-40, 242.5, 8.3], [1, 242.5, 8.6], [42, 241, 8.7], [82, 241, 8.8], [122, 232, 9.7], [163, 212.5, 9.7], [200, 194, 10.8],
 ];
 
 const RIVER: [number, number][] = [
@@ -146,9 +152,10 @@ export const canyon: MapData = {
     { name: 'river-jump', points: RIVER_JUMP, half: 8, jump: { at: [4, 136, 0], gap: 36, ramp: 26, rise: 5.2, landRise: 0, land: 34, climb: 24 } },
     { name: 'cliff-drop', points: CLIFF_DROP, half: 10, jump: { at: [-16, -155, 0], gap: 24, ramp: 14, rise: 2.4, landRise: 0.8, land: 36 } },
     { name: 'pillar', points: PILLAR, half: 8, jump: { at: [-26, -36, 0], gap: 42, ramp: 14, rise: 1.6, landRise: 3, land: 40 } },
+    { name: 'start road', points: START_WAY, half: START_ROAD, start: 'right' },
   ],
   river: RIVER,
-  startS: 34,
+  startS: 46,
   land,
   ground: ({ x, z, y, road, river, s, branch }) => {
     const mud = road * smoothstep(1285, 1315, s) * (1 - smoothstep(1410, 1435, s)) * (branch[0] ? 0 : 1);

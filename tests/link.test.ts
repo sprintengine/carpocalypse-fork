@@ -298,11 +298,13 @@ test('after a hold-up the picture of a vehicle glides to its new place, and does
   race.follow(r, news(10), 0);
   expect(gap(body.translation(), { x: x + 10, z })).toBeLessThan(0.01);
   expect(gap(shown(), before)).toBeLessThan(0.01);
-  let old = { ...before };
+  // How far the picture is from the vehicle. The vehicle itself may drive as fast as it likes, over a boost strip for one.
+  const off = (): { x: number; z: number } => ({ x: shown().x - r.vehicle.pos.x, z: shown().z - r.vehicle.pos.z });
+  let old = off();
   for (let i = 0; i < 60; i++) {
     race.step();
-    expect(gap(shown(), old)).toBeLessThan(1);
-    old = { ...shown() };
+    expect(gap(off(), old)).toBeLessThan(0.5);
+    old = off();
   }
   expect(r.ease).toBeNull();
   // Whoever is put back on the road stands still there, and nobody should see them fly to it.

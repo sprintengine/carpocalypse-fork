@@ -20,6 +20,9 @@ export interface Jump {
   climb?: number;
 }
 
+/** Which side of the main road something is on, for whoever drives along it. */
+export type Side = 'left' | 'right';
+
 export interface Road {
   points: P[];
   /** Half of its width. */
@@ -30,6 +33,8 @@ export interface Road {
 export interface Branch extends Road {
   name: string;
   jump?: Jump;
+  /** See `Way`. Such a branch begins beside the start line and not on the main road. */
+  start?: Side;
 }
 
 /** What is known about one corner of the ground when it is painted. */
@@ -130,6 +135,11 @@ export interface Way {
   ground?: string;
   patches?: Patch[];
   strips?: { d: number; lane: number; top: number; heavy?: true }[];
+  /**
+   * This is a second road from the start, on this side of the first way. Half of the racers begin on it, beside the others, and
+   * it meets their road a few hundred metres further on. No road leads to it, so nobody comes here again on a later lap.
+   */
+  start?: Side;
   /** How much bots like this way, compared with the others that leave from the same place. It is 1 when it is left out. */
   pull?: number;
 }

@@ -73,7 +73,10 @@ export class Crew {
   readonly side: number[] = [];
   /** The bot that belongs to the vehicle of every racer. */
   readonly cast: Character[] = [];
-  /** The place on the grid of every racer. Each row has the same vehicle of all four teams, so none of them starts in front. */
+  /**
+   * The place on the grid of every racer. Each row has the same vehicle of all four teams, so none of them starts in front. A team
+   * keeps to one half of the grid, because the halves start on two roads, and its vehicles take turns on the left and on the right there.
+   */
   readonly slot: number[] = [];
 
   /** `sides` are the teams of the people. Without them, everybody goes to the first team where their vehicle is free. */
@@ -85,7 +88,7 @@ export class Crew {
       return all.map(() => left.splice(Math.floor(rand() * left.length), 1)[0]);
     };
     const lanes = drawn(CREWS.map((_, i) => i));
-    const all = ROWS.flatMap((kind, row) => drawn(CAST.filter((c) => c.kind === kind)).map((who, side) => ({ kind, side, who, slot: row * CREWS.length + lanes[(side + row) % CREWS.length] })));
+    const all = ROWS.flatMap((kind, row) => drawn(CAST.filter((c) => c.kind === kind)).map((who, side) => ({ kind, side, who, slot: row * CREWS.length + (lanes[side] ^ (row % 2)) })));
     people.forEach((kind, i) => {
       const own = all.find((s) => s.kind === kind && s.side === sides[i]) ?? all.find((s) => s.kind === kind) ?? all[0];
       this.sit(all.splice(all.indexOf(own), 1)[0]);

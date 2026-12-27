@@ -113,7 +113,7 @@ it('in a race the cars and bikes of people are heavy, and those of bots are not'
 
 it.each([...CARS, 'bike'] as const)('a %s clears every jump on the canyon from a standstill where people are put back', (kind) => {
   const track = trackOf('canyon');
-  for (const { name, samples } of track.branches) for (const lane of [-3, 0, 3]) {
+  for (const { name, samples } of track.branches.filter((b) => !b.start)) for (const lane of [-3, 0, 3]) {
     const gap = samples.findIndex((p) => !p.solid);
     const land = samples.find((p, i) => i > gap && p.solid)!;
     const start = samples.filter((p) => p.d <= samples[gap - 1].d - 60).pop()!;

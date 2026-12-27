@@ -99,10 +99,11 @@ test('the server follows a person, drives for them when they go quiet, and gives
   expect(a.news!.racers[0].progress).toBeGreaterThan(left + 30);
   own.follow(me, a.news!.racers[0].moving, 0, true);
   spell = a.news!.spell;
-  const back = a.news!.racers[0].progress;
   run(3, play);
   expect(a.news!.spell).toBe(1);
-  expect(a.news!.racers[0].progress).toBeGreaterThan(back);
+  // The server goes where they drive again, wherever its own bot had left them.
+  const now = a.news!.racers[0].moving.pos;
+  expect(Math.hypot(now.x - me.vehicle.pos.x, now.z - me.vehicle.pos.z)).toBeLessThan(2.5);
   own.dispose();
   room.close();
 });

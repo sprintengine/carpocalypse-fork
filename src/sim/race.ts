@@ -235,6 +235,9 @@ export const initPhysics = (): Promise<void> => (ready ??= RAPIER.init());
 /** The number of the square of the land that a place is in. A square is 8 metres wide. */
 const squareOf = (x: number, z: number): number => Math.floor(x / 8) * 10_000 + Math.floor(z / 8);
 
+/** How far from the middle people start where there are two roads, in metres. */
+const PAIR = 2.6;
+
 /** How many metres before a leap somebody is put back, so that they are fast enough for it. */
 const RUN_UP = 60;
 
@@ -349,9 +352,13 @@ export class Race {
       const mind = person ? null : this.castOf(id);
       const kind = mind ? mind.kind : people[id];
       const row = Math.floor(slot / 4);
-      const lane = ((slot % 4) - 1.5) * 4;
+      // Four stand side by side, on one wide road or two on each of two roads.
+      const across = (slot % 4) - 1.5;
+      const pair = track.starts.length > 1;
+      const road = pair ? track.starts[across < 0 ? 0 : 1] : track.main;
+      const lane = pair ? (slot % 2 ? 1 : -1) * PAIR : across * 4;
       const s = (track.startS - 5 - row * 7.5 + track.length) % track.length;
-      const p = track.sampleAt(track.main, s);
+      const p = track.sampleAt(road, s);
       // Infected has its own places, which it hands out before every round.
       const spot = arena && startOf(arena, teamOf(id), (id >> 1) % (FIGHT.size * 2));
       const at = spot ? v3(spot.x, track.heightAt(spot.x, spot.z) + 1.1, spot.z) : this.roadPoint(p, lane, 1.1);
@@ -359,8 +366,8 @@ export class Race {
       if (arena) vehicle.lavaAt = (x, z) => this.lavaAt(x, z);
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: teamed(mode) ? PAINT[teamOf(id)] : this.crew ? CREW_PAINT + this.crew.side[id] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
-        s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, outAt: null, gone: false, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
+        s, progress: -5 - row * 7.5, route: arena ? track.main : road, offTrack: 0, ragdoll: null, finishedAt: null, outAt: null, gone: false, place: slot + 1,
+        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: across * 3.6, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
@@ -582,7 +589,7 @@ export class Race {
     const { track } = this;
     let route = r.route;
     let s = r.s - 6;
-    if (!track.net && route !== track.main && s <= route.s0) route = track.main;
+    if (!track.net && route !== track.main && !route.start && s <= route.s0) route = track.main;
     // Whoever comes to rest just before a leap goes back far enough for a run-up, or they would only drop into the gap.
     const lip = track.net ? undefined : route.samples.find((q) => !q.solid && q.s > s && q.s < s + RUN_UP);
     if (lip && track.sampleAt(route, s).solid) s = lip.s - RUN_UP;
