@@ -158,6 +158,19 @@ last when the clock reaches zero, as the server sees it. A bot that is last uses
 
 Whoever is out watches the others. Going out within the first two minutes pays only a part of the points. People can jump in until shortly before the first one goes.
 
+### Tanker Heist
+
+One against nine in Scrapyard City. One of ten drives a tanker full of fuel to the green light at the end of the road, past six checkpoints in their order, and everybody else tries to blow it up
+before that. After three minutes the attackers have won. There are three rounds, each with another driver, and people get the tanker before bots do. Whoever has the most points after that wins.
+
+At the top is the health of the tanker, which everybody sees. A ram costs it health, more from the side and from behind than on its armoured nose, and so do a bomb and the special moves. Leaning on it does nothing. Being put back on the
+road costs it a tenth, whether it fell off, lies on its roof or got nowhere for seven seconds. It smokes from half on and burns from a quarter on, and it blows up in slow motion on every screen while the game goes on.
+
+The driver gets 20 points for each checkpoint and 150 at the end, and has only the boost and the oil. An attacker gets a point for each bit of health that they take, and 50 more for the last hit. Whoever is wrecked is back after three
+seconds on a side road ahead of the tanker. Attackers cannot hurt each other, and nothing to pick up hangs over the road. Some of the bots wait where a side road comes in, and hit the tanker from the side.
+
+People can jump in until halfway through the last round. They take over an attacker and start with no points, but they can still get the tanker in a later round. When the driver leaves, or touches nothing for nine seconds, a bot drives on.
+
 ### Hardcore
 
 A race on any race map in which everybody has one life to spare. It is the spare wheel with the yellow rim at the back of every vehicle. A wreck, a fall off the bike or
@@ -222,10 +235,10 @@ address, so the ones from the internet are not there.
 
 ### Scrapyard City
 
-Scrapyard City is a map that nobody can pick yet, because it is made for a mode that does not exist so far. It is a one-way road of
+Scrapyard City is only for Tanker Heist, so nobody can race there. It is a one-way road of
 2.3 kilometres through a desert city of scrap: from Rust Row through a giant washer to the cranes, through the Crusher, along Container
 Row and down the last straight to the green light of the evacuation zone. Alleys and high roads run beside the main road all the way,
-and two short cuts lead through the bends. While you work on the game, open it with `/?map=scrapyard` at the end of the address of
+and two short cuts lead through the bends. Each of them leaves out a checkpoint, so they are for the attackers. While you work on the game, open it with `/?map=scrapyard` at the end of the address of
 `npm run dev`. Any other map opens the same way. The normal build ignores it.
 
 ### The test yard
@@ -294,6 +307,9 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/convoy.ts` holds the rules of Convoy, and all the numbers of its help. `crew.ts` says who is on which team, in which vehicle and where on the grid, and the server sends that with the start.
   Everything else follows from how far everybody is, so it needs no messages of its own. `rejoin.ts` finds a safe and free place beside a teammate. `src/convoyhud.ts` shows the teammates and the results,
   and `src/render/crew.ts` draws the rings and the hose. `nap.ts` notices that nobody is at the page any more.
+- `src/sim/heist.ts` holds the rules of Tanker Heist, and all its numbers. `haul.ts` knows the way of the tanker and where an attacker can come back, and `ambush.ts` drives the bots. Where the way starts, its checkpoints and the zone
+  stand with the map, under `haul`. The computer of the driver counts how often the tanker was put back, and the server decides everything else. `src/heisthud.ts` shows the health, the points and the results, `src/render/haul.ts` draws
+  the walls of light, and `src/slow.ts` moves the camera for the explosion. `seated.ts` is what it shares with Convoy: a bot that takes over from whoever is not there.
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper. `src/render/oil.ts` lays
   the oil over the ground, which stays there for 30 seconds.
 - `src/sim/pickups.ts` holds what people can pick up in a race. It finds the places on every race map by itself. The server decides who gets each thing and when a
@@ -340,6 +356,7 @@ npm run balance -- race              # 32 matches on every race map, and as many
 npm run balance -- last jungle 100   # one map of Last One Rolling
 npm run balance -- hardcore canyon   # one map of Hardcore, with who survives
 npm run balance -- convoy snowpark   # one map of Convoy, with how far apart a team arrives
+npm run balance -- heist             # Tanker Heist, with how many tankers arrive and what stops the others
 npm run balance -- flags ember 200   # one map, with enough matches to change a number for
 npm run balance -- hill frost        # one arena of King of the Hill, with how often the ring is fought over
 ```
@@ -350,6 +367,7 @@ the cars as heavy as those of people. Behind each share, the brackets say where 
 Where there is no room for all bots, as in a game between two teams, other ones come to every match. The game itself always brings the same few there.
 
 With `CONVOY_HELP=off` before the command, Convoy is played without anything that helps a team. The difference is what the help is worth.
+With `HEIST_HEALTH=700` the tanker of the heist has that much health. `npm run balance -- heist canyon` plays it on the road of Red Canyon, where nobody can pick it, and `HEIST_ROAD=1800` says how much of that road.
 
 The same `--seed` always gives the same matches. `--workers`, or `BALANCE_WORKERS`, says how many are played side by side. Otherwise one core stays free.
 Bots are not people, so this finds rules that are broken. It does not prove that a mode is fun.
