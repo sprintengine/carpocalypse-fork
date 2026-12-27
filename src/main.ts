@@ -62,6 +62,7 @@ import { isMap, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
 import type { Award } from './sim/style';
 import { TEAMS } from './sim/arena';
 import { convoyOf } from './sim/convoy';
+import type { Awake } from './sim/nap';
 import { teamOf } from './sim/teams';
 import { add, v3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
@@ -550,14 +551,14 @@ function outdated(code: string, build: string, anyway = false): boolean {
   location.reload();
   return true;
 }
-/** How much boost was left in this race before the page loaded itself again. The server does not know. */
-function keptFuel(seed: number): number | undefined {
-  const [of, left] = JSON.parse(sessionStorage.getItem('fuel') ?? '[]') as number[];
-  sessionStorage.removeItem('fuel');
-  return of === seed ? left : undefined;
+/** What this page knew before it loaded itself again: how much boost was left, and for how long somebody had driven. The server does not know. */
+interface Known { seed: number; fuel: number; awake?: Awake }
+function keptFor(seed: number): Known | undefined {
+  const known = JSON.parse(sessionStorage.getItem('known') ?? 'null') as Known | null;
+  return known?.seed === seed ? known : undefined;
 }
 addEventListener('pagehide', () => {
-  if (link?.following && race) sessionStorage.setItem('fuel', JSON.stringify([raceSeed, race.racers[mine].fuel]));
+  if (link?.following && race) sessionStorage.setItem('known', JSON.stringify({ seed: raceSeed, fuel: race.racers[mine].fuel, awake: convoyOf(race)?.nap?.kept } satisfies Known));
 });
 const MISSED = 'They are racing. You are in the next one';
 /** What there is to say about the room that somebody is in, when nothing else has happened. */
@@ -620,7 +621,8 @@ function meet(code?: string): void {
       useMap(map, what);
       late = others;
       startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures, chained, sides });
-      race!.racers[you].fuel = keptFuel(seed) ?? fuel;
+      race!.racers[you].fuel = keptFor(seed)?.fuel ?? fuel;
+      sessionStorage.removeItem('known');
     } else {
       // Somebody may have jumped in meanwhile.
       race!.chain(chained);
@@ -831,6 +833,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     banners = new CrewMarks(race, convoy, actors, mine);
     scene.add(banners.group);
   }
+  convoy?.sit(race.racers[mine], friends && late.includes(mine) ? null : 0, friends && keptFor(friends.seed)?.awake);
   if (!friends) late = [];
   mark();
   menu.group.visible = false;
@@ -1233,6 +1236,7 @@ function frame(now: number): void {
     const me = race.racers[mine];
     input.read(dt * PACE, me.controls, Math.abs(me.vehicle.speed));
     tester?.steer(dt * PACE, input);
+    convoyOf(race)?.nap?.tick(input.busy);
     if (autopilot) me.bot = true;
     while (acc >= DT) {
       race.step();

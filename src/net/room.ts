@@ -333,6 +333,8 @@ export class Room {
     Object.assign(p, { id, ready: false, spell: (p.spell + 1) % 256, heardAt: this.now(), stamp: 0, stampAt: this.now(), mine: null });
     while (this.names.length <= id) this.names.push('');
     while (this.faces.length <= id) this.faces.push('');
+    // Whoever comes back to the same vehicle keeps the name that they had there.
+    this.names[id] = '';
     const name = (this.names[id] = this.nameOf(p));
     this.faces[id] = p.face;
     if (id >= this.kinds.length && !this.late.includes(id)) this.late.push(id);
@@ -567,8 +569,8 @@ export class Room {
     // A page can stop for a moment, or the connection.
     if (p.stampAt - p.heardAt > GAP) p.behind = true;
     const { steer, throttle, brake, boost } = m.me.controls;
-    // Behind the finish the vehicle drives itself, and whoever is out drives nothing.
-    if ((steer || throttle || brake || boost) && racing(this.race.racers[p.id])) this.stirred = true;
+    // The gas of a phone is always down, and a bot may be driving there. Behind the finish the vehicle drives itself, and whoever is out drives nothing.
+    if (!m.still && (steer || throttle || brake || boost) && racing(this.race.racers[p.id])) this.stirred = true;
     p.heardAt = p.stampAt;
     // After a hold-up many of these arrive at once. Only the last one counts, or the vehicle would jump back first.
     // But a bomb that one of the others told of must not get lost with it.

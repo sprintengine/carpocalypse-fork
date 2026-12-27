@@ -420,3 +420,37 @@ test('a whole convoy gets to the bottom, and somebody of another team never lies
   const at = game.team(game.table[0]).map((r) => r.finishedAt!);
   expect(Math.max(...at) - Math.min(...at)).toBeLessThan(60);
 });
+
+test('whoever does nothing is driven by a bot and earns nothing, and whoever drives earns everything', () => {
+  const drive = (busy: (t: number) => boolean): Racer => {
+    const me = make(['jeep']);
+    game.sit(me);
+    while (race.time < 60) {
+      game.nap!.tick(busy(race.time));
+      race.step();
+    }
+    return me;
+  };
+  const idle = drive(() => false);
+  expect(idle.bot).toBe(true);
+  expect(idle.progress).toBeGreaterThan(300);
+  expect(game.worth(idle)).toBe(0);
+  // Only one touch, during the countdown, is as good as none.
+  const early = drive((t) => t < 0);
+  expect(game.worth(early)).toBe(0);
+  // On a straight road a phone needs a touch only now and then.
+  const calm = drive((t) => Math.floor(t) % 8 === 0);
+  expect(calm.bot).toBe(false);
+  expect(game.worth(calm)).toBeGreaterThanOrEqual(0.7);
+  const half = drive((t) => t < 30);
+  expect(half.bot).toBe(true);
+  expect(game.worth(half)).toBeGreaterThan(0.3);
+  expect(game.worth(half)).toBeLessThan(0.55);
+  // A page that loads itself again goes on from there, and whoever has only just come starts afresh.
+  const { kept } = game.nap!;
+  game.sit(half, 0, JSON.parse(JSON.stringify(kept)));
+  expect(game.nap!.share(60)).toBeCloseTo(0.5, 1);
+  game.sit(half, null);
+  game.nap!.tick(true);
+  expect(game.nap!.share(race.time + 5)).toBe(1);
+});

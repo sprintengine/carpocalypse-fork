@@ -329,3 +329,45 @@ test('friends without a name keep the one from the room, and nobody else has it'
     expect(new Set(names).size).toBe(names.length);
   }
 });
+
+test('a bot drives on for somebody who puts the phone down with the page open, until they touch it again', () => {
+  const { net, friends: [a, b] } = start();
+  const server = serverOf(net);
+  const me = b.race!.racers[b.you];
+  rules(b.race!).sit(me);
+  let hands = true;
+  b.busy = () => hands;
+  b.thumbs = (r) => void Object.assign(r.controls, { throttle: 0, brake: 0, steer: 0, boost: false });
+  net.run(6);
+  hands = false;
+  roomOf(net)['stirred'] = false;
+  net.run(5);
+  expect(me.bot).toBe(false);
+  const from = me.progress;
+  net.run(14);
+  expect([me.bot, me.remote]).toEqual([true, false]);
+  expect(me.progress).toBeGreaterThan(from + 100);
+  // The others see it drive, and the server still takes it from this page.
+  expect(server.racers[b.you].remote).toBe(true);
+  for (const race of [server, a.race!]) expect(Math.abs(race.racers[b.you].progress - me.progress)).toBeLessThan(12);
+  hands = true;
+  net.run(0.1);
+  expect(me.bot).toBe(false);
+  // The time in which they did nothing does not count.
+  expect(rules(b.race!).worth(me)).toBeLessThan(0.6);
+});
+
+test('pages that nobody touches do not keep a room awake, and are paid nothing', () => {
+  const { net, friends: [a] } = racing([HOME], 'snowpark', undefined, 'convoy');
+  const me = a.race!.racers[a.you];
+  rules(a.race!).sit(me);
+  a.busy = () => false;
+  // The gas of a phone is always down.
+  a.thumbs = (r) => void Object.assign(r.controls, { throttle: 1, brake: 0, steer: 0, boost: false });
+  net.run(1);
+  roomOf(net)['stirred'] = false;
+  net.run(20);
+  expect(me.bot).toBe(true);
+  expect(roomOf(net)['stirred']).toBe(false);
+  expect(rules(a.race!).worth(me)).toBe(0);
+});

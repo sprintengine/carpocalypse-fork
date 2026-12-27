@@ -102,6 +102,11 @@ export abstract class Rules {
     return 1;
   }
 
+  /** The person who drives them has not touched anything for a moment, as far as the game looks at that. */
+  still(_: Racer): boolean {
+    return false;
+  }
+
   /** The number of the team that somebody is on, in a game with more than two sides. */
   side(_: Racer): number | null {
     return null;

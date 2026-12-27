@@ -4,6 +4,7 @@ import type { Room, Send } from '../src/net/room';
 import type { Ask } from '../src/net/wire';
 import type { Bite } from '../src/sim/cast';
 import type { MapId, Mode } from '../src/sim/maps';
+import { convoyOf } from '../src/sim/convoy';
 import { trackOf } from '../src/sim/maps';
 import { rng } from '../src/sim/noise';
 import { DT, Race, type Racer } from '../src/sim/race';
@@ -95,6 +96,8 @@ export class Friend {
   readonly sockets: FakeSocket[] = [];
   /** Drives for them before every step, where a test does not want the bot to do it. */
   thumbs: ((r: Racer) => void) | null = null;
+  /** Whether they touch anything at the moment. Without it nobody looks at that, and with it the page puts a bot there when they do not. */
+  busy: (() => boolean) | null = null;
   private acc = 0;
 
   constructor(readonly net: Network, public quality: Quality, kind: VehicleKind = 'jeep', map: MapId = 'canyon', bots?: Bite, mode?: Mode) {
@@ -130,6 +133,8 @@ export class Friend {
     if (!this.race || this.hidden) return;
     const me = this.race.racers[this.you];
     me.bot = !this.thumbs;
+    const nap = this.busy && convoyOf(this.race)?.nap;
+    if (nap) nap.tick(this.busy!());
     for (this.acc += 0.016 * PACE; this.acc >= DT; this.acc -= DT) {
       this.thumbs?.(me);
       this.race.step();

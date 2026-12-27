@@ -441,6 +441,6 @@ export class Link {
     if (this.spell === null || now - this.sentAt < SEND_EVERY || this.ws?.readyState !== OPEN) return;
     this.sentAt = now;
     for (const b of race.bombs.list) if (!this.bombs.has(b.id)) this.bombs.set(b.id, now >>> 0);
-    this.ws.send(writeMine(race.racers[this.you], this.spell, now, this.delay) as Uint8Array<ArrayBuffer>);
+    this.ws.send(writeMine(race.racers[this.you], this.spell, now, this.delay, race.rules?.still(race.racers[this.you])) as Uint8Array<ArrayBuffer>);
   }
 }

@@ -181,12 +181,15 @@ export interface Mine {
   stamp: number;
   /** How long the message takes to arrive, in milliseconds. */
   delay: number;
+  /** Nobody touches anything there, although the vehicle drives. */
+  still: boolean;
   me: Moving;
 }
 
-export function writeMine(r: Racer, spell: number, stamp: number, delay: number): Uint8Array {
+export function writeMine(r: Racer, spell: number, stamp: number, delay: number, still = false): Uint8Array {
   const v = new DataView(new ArrayBuffer(8 + STATE));
-  v.setUint8(0, 2);
+  // The first byte says that this is such a message, and whether anybody is at the page.
+  v.setUint8(0, still ? 3 : 2);
   v.setUint8(1, spell);
   v.setUint32(2, stamp >>> 0);
   v.setUint16(6, Math.min(65535, Math.max(0, delay)));
@@ -195,9 +198,9 @@ export function writeMine(r: Racer, spell: number, stamp: number, delay: number)
 }
 
 export function readMine(b: Uint8Array): Mine | null {
-  if (b.byteLength !== 8 + STATE || b[0] !== 2) return null;
+  if (b.byteLength !== 8 + STATE || (b[0] !== 2 && b[0] !== 3)) return null;
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  return { spell: v.getUint8(1), stamp: v.getUint32(2), delay: v.getUint16(6), me: getMoving(v, 8) };
+  return { spell: v.getUint8(1), stamp: v.getUint32(2), delay: v.getUint16(6), still: b[0] === 3, me: getMoving(v, 8) };
 }
 
 export interface News {

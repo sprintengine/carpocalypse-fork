@@ -41,6 +41,11 @@ export class Input {
   /** The key that answered, until somebody lets go of it. */
   private answer = '';
   private idle = false;
+  /** Something was pressed since the last frame, and the fingers that are on the screen. */
+  private pressed = false;
+  private readonly fingers = new Set<number>();
+  /** Whether somebody does anything at all in this frame. The gas that a phone holds down by itself does not count. */
+  busy = false;
 
   constructor(pad: HTMLElement) {
     document.body.classList.toggle('easy', this.easy);
@@ -129,6 +134,13 @@ export class Input {
       press();
     };
     addEventListener('blur', lift);
+    addEventListener('blur', () => this.fingers.clear());
+    addEventListener('keydown', () => (this.pressed = true), true);
+    addEventListener('pointerdown', (e) => {
+      this.pressed = true;
+      this.fingers.add(e.pointerId);
+    }, true);
+    for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, (e) => this.fingers.delete(e.pointerId), true);
     this.release = lift;
     // This stops the browser from zooming, scrolling, or going back a page when a thumb slides in from the edge.
     pad.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
@@ -267,15 +279,19 @@ export class Input {
 
   /** `pace` is how fast they are going, in m/s. */
   read(dt: number, out: Controls, pace: number): void {
+    const { pad, bindings: { pad: button } } = this;
+    pad.cross = button;
+    const held = [button.go, button.brake, button.handbrake, button.boost, button.behind].some((b) => pad.value(b) > 0.1);
+    this.busy = this.pressed || this.keys.size > 0 || this.fingers.size > 0 || pad.hits.size > 0 || pad.steer !== 0 || held;
+    this.pressed = false;
     if (this.idle) {
       this.steer = this.throttle = 0;
       this.behind = false;
       Object.assign(out, { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false });
       return;
     }
-    const held = new Set([...this.keys].map((c) => actionOf(this.bindings.keys, c)));
-    const k = (action: Action): boolean => held.has(action);
-    const { pad: button } = this.bindings;
+    const actions = new Set([...this.keys].map((c) => actionOf(this.bindings.keys, c)));
+    const k = (action: Action): boolean => actions.has(action);
     let target = (k('right') ? 1 : 0) - (k('left') ? 1 : 0) || this.steerTouch;
     let brake = k('brake') || this.pedals.has('stop') ? 1 : 0;
     // Whoever plays with a keyboard or a gamepad on their phone has a gas of their own.
@@ -285,8 +301,6 @@ export class Input {
     // The boost of a phone is a pedal above the other one, so the thumb rolls up to it and stays on the gas.
     out.boost = k('boost') || this.pedals.has('boost') || this.twice >= 0 || this.pad.value(button.boost) > 0.5;
     this.behind = k('behind') || this.glance >= 0;
-    const { pad } = this;
-    pad.cross = button;
     target = pad.steer || target;
     throttle = Math.max(throttle, pad.value(button.go));
     brake = Math.max(brake, pad.value(button.brake));
