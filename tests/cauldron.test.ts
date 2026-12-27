@@ -167,6 +167,8 @@ test('friends can race here together, and a fall looks the same to everybody', (
     return Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
   };
   play(62);
+  // Others may knock them into the lava a few times on the way there.
+  for (let i = 0; i < 12 && me.progress <= 1000; i++) play(5);
   expect(me.progress).toBeGreaterThan(1000);
   expect(apart()).toBeLessThan(3);
   [fell, back] = [0, 0];
