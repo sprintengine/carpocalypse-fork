@@ -25,6 +25,8 @@ const sides = (race: Race): number[] => race.racers.map((r) => rules(race).side(
 /** The same people are on the same teams, in the same vehicles, on every screen. */
 const agree = (net: Network, ...friends: Friend[]): void => {
   const server = serverOf(net);
+  // Two teams may be level just now, and the news about that take a moment.
+  for (let i = 0; i < 20 && friends.some(({ race }) => `${rules(race!).table}` !== `${rules(server).table}`); i++) net.run(0.05);
   for (const { race } of friends) {
     expect(sides(race!)).toEqual(sides(server));
     expect(race!.racers.map((r) => r.vehicle.kind)).toEqual(server.racers.map((r) => r.vehicle.kind));

@@ -177,7 +177,7 @@ test('the tanker fills the boost of teammates near it, and of nobody else', () =
   expect(game.fills(r)).toBeNull();
 });
 
-test('whoever is wrecked comes back beside the nearest teammate ahead, and waits half as long', () => {
+test('whoever is wrecked comes back beside the nearest teammate ahead, and waits for a shorter time', () => {
   const r = make();
   const [near, far, foe] = [crew('bike'), crew('truck'), crew('buggy', 2)];
   clear(r, near, far, foe);
@@ -197,7 +197,7 @@ test('whoever is wrecked comes back beside the nearest teammate ahead, and waits
   let from = race.time;
   const beside = wreck(80);
   expect(Math.abs(beside - 380)).toBeLessThan(16);
-  expect(race.time - from).toBeCloseTo(wrecked('jeep') / 2, 1);
+  expect(race.time - from).toBeCloseTo(wrecked('jeep') * HELP.wait, 1);
   expect(len(sub(r.vehicle.pos, near.vehicle.pos))).toBeGreaterThan(3.5);
   run(3);
   // Nobody is near, so it is like in a race.
@@ -206,13 +206,13 @@ test('whoever is wrecked comes back beside the nearest teammate ahead, and waits
   expect(alone).toBeLessThan(330);
   expect(race.time - from).toBeCloseTo(wrecked('jeep'), 1);
   run(3);
-  // Whoever fell off the road has nothing to lie in, so they wait half as long on it.
+  // Whoever fell off the road has nothing to lie in, so they wait for a shorter time on it.
   put(r, 300);
   put(near, 380);
   r.trouble = 9;
   race.reset(r);
   expect(r.progress).toBeGreaterThan(360);
-  expect(r.wait).toBe(waitOf('jeep') / 2);
+  expect(r.wait).toBe(waitOf('jeep') * HELP.wait);
   run(3);
   // And the button takes nobody anywhere.
   put(r, 300);

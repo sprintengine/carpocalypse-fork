@@ -398,6 +398,8 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #picks .gone .face { width: 30px; height: 30px; margin: 0; transform: skewX(8deg); }
 .swap { font-weight: 600; font-size: clamp(16px, 3.4vh, 26px); text-shadow: 0 1px 4px rgb(38 12 4 / .8); }
 .swap:empty { display: none; }
+/* An upright screen has no room beside the buttons. */
+@media (orientation: portrait) { #results .swap { position: absolute; top: calc(100% + 6px); right: 0; font-size: min(26px, 4.2vw); } }
 #garage .swap { position: absolute; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
 #extras { display: grid; justify-items: start; }
 /* Five vehicles, the two words and the yellow button have to fit side by side. */
