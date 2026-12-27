@@ -43,11 +43,11 @@ export class SeaSign {
     this.told.clear();
   }
 
-  tick({ stage, race, mine, eye, demo }: Playing): void {
+  tick({ stage, race, mine, eye, demo, after }: Playing): void {
     const { shore } = stage.track.map;
     if (!shore || demo) return;
     const { time } = race;
-    const say = warning(race, mine);
+    const say = after ? null : warning(race, mine);
     if (say && !this.told.has(say.fork + say.words)) {
       this.told.add(say.fork + say.words);
       this.shout(say.words, true);

@@ -6,7 +6,7 @@ import type { Race, Racer } from '../sim/race';
 import type { Award } from '../sim/style';
 import { PACE, type VehicleKind } from '../sim/vehicle';
 import type { Face } from './faces';
-import { MAX_AGE, readNews, writeMine, type Ask, type News, type Open, type Tell } from './wire';
+import { MAX_AGE, readNews, writeMine, type Ask, type News, type Open, type Tell, type Watching } from './wire';
 
 type Lobby = Extract<Tell, { t: 'room' }>;
 export type No = Extract<Tell, { t: 'no' }>['why'] | 'offline';
@@ -146,6 +146,8 @@ export class Link {
     old?.close();
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => {
+      // Whatever this page has said about watching may have got lost.
+      this.watched = null;
       const token = (this.code && this.at.kept.getItem(`room-${this.code}`)) || undefined;
       this.ask({ t: 'join', code: this.code, match: this.lobby?.match ?? undefined, token, kind: this.kind, map: this.lobby?.map ?? this.map, mode: this.lobby?.mode ?? this.mode, bots: this.lobby?.bots ?? this.bots, name: this.name, gear: this.gear, face: this.face });
     };
@@ -278,6 +280,14 @@ export class Link {
     this.ask({ t: 'ready' });
   }
 
+  /** Whether this player watches the rest of the race. Call it as often as you like, because the server only hears of it when it changes. */
+  watch(how: Watching): void {
+    if (how === this.watched || !this.race || this.ws?.readyState !== OPEN) return;
+    this.watched = how;
+    this.ask({ t: 'watch', how });
+  }
+  private watched: Watching | null = null;
+
   /** Takes the party to an open match, or opens one. With `any` it does not matter what people play there. */
   find(any = false): void {
     this.ask({ t: 'find', any });
@@ -332,6 +342,7 @@ export class Link {
   follow(race: Race, you: number): void {
     // After a short break this page still has the wheel.
     if (race !== this.race) {
+      this.watched = null;
       this.spell = null;
       this.bombs.clear();
     }
