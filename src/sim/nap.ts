@@ -65,6 +65,14 @@ export class Nap {
     r.bot = bot;
   }
 
+  /** Nobody may drive at the moment, so nobody is asleep either. */
+  waits(): void {
+    if (this.asleep) return;
+    const { time } = this.race;
+    if (this.at === null) this.from = time;
+    else [this.driven, this.at] = [this.driven + this.since, time];
+  }
+
   /** Which part of the race they have driven themselves, from 0 to 1, when it ended for them at this time. */
   share(until: number): number {
     const from = this.from ?? until;

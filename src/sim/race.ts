@@ -764,7 +764,7 @@ export class Race {
     }
 
     if (go && !r.remote) {
-      const bot = r.bot && !this.rules?.heavy(r);
+      const bot = r.bot && !this.rules?.patient(r);
       // A bot can also be stuck while it moves, by driving forwards and backwards in the same place.
       if (bot && !r.ragdoll && this.time - Math.max(0, r.farAt) > 9) r.trouble = 99;
       const upsideDown = v.up.y < 0.3 && len(v.body.linvel()) < 4;
@@ -920,6 +920,7 @@ export class Race {
         // A new weight balances the car anew, so this only happens when it changes.
         if (r.vehicle.weight !== weight) r.vehicle.weight = weight;
       }
+      r.vehicle.limit = this.rules?.top(r) ?? 1;
       this.hold(r, go);
       this.park(r);
       this.light(r);

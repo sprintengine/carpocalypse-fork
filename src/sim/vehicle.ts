@@ -254,6 +254,8 @@ export class Vehicle {
   lost = 0;
   /** A bot that is catching up gets a little more than 1, and one that is far ahead gets a little less. */
   boost = 1;
+  /** How fast the rules of the game let it go, with a boost or without, compared with normal. */
+  limit = 1;
   /** Seconds of speed left from a boost strip. */
   nitro = 0;
   /** The top speed that the last strip allows, compared with normal. */
@@ -585,7 +587,7 @@ export class Vehicle {
     }
     // The two kinds do not add up, so nobody flies further than the strips allow.
     const own = this.lit ? this.ownTop * (this.chained ? chainedTop(this.kind) : 1) : 0;
-    const fast = Math.max(own, this.nitro > 0 ? this.nitroTop : 0);
+    const fast = Math.max(own, this.nitro > 0 ? this.nitroTop : 0) * this.limit;
     const shove = BOOST.push * (this.blazing && isDouble(fast) ? DOUBLE.push : 1);
     // The back only lets go while the driver turns hard. Otherwise the vehicle would go on turning after a tap.
     const loose = 1 - (1 - s.tail) * (1 - CALM.hold * rush(pace)) * clamp((Math.abs(this.steerAngle) / maxSteer - 0.35) / 0.5, 0, 1);
@@ -594,7 +596,7 @@ export class Vehicle {
     const slow = lame ? 0 : slowly(pace);
     const front = 0.5 + (s.pull - 0.5) * slow;
     const kicked = 1 - (1 - TIGHT.tail[this.wild]) * slow * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
-    const top = s.vmax * this.boost * (this.chained ? chainedTop(this.kind) : 1) * (1 - this.mud * 0.12) * tyres.top * limp * (this.scorched ? SCORCHED.top : 1);
+    const top = s.vmax * this.limit * this.boost * (this.chained ? chainedTop(this.kind) : 1) * (1 - this.mud * 0.12) * tyres.top * limp * (this.scorched ? SCORCHED.top : 1);
     // The weight of a bike sits above its origin. The others count from the origin, and are tuned to that.
     const heart = ride ? body.worldCom() : pos;
     const high = ride ? Math.min(0.5, RIDER.high * ride.weight) : 0;

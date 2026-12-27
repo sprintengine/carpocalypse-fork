@@ -68,6 +68,7 @@ import { convoyOf } from './sim/convoy';
 import { heistOf } from './sim/heist';
 import { seatedOf } from './sim/seated';
 import { HaulMarks } from './render/haul';
+import { Opening } from './opening';
 import { SlowCamera } from './slow';
 import { gone } from './sim/crew';
 import type { Awake } from './sim/nap';
@@ -601,13 +602,13 @@ function watchers(l: Lobby): string {
 }
 /** For whoever is not in the race that is on. */
 const missed = (l: Lobby): string => `${watchers(l) || 'They are racing'}. ${NEXT}`;
-/** Only the driver of a heist has the tanker, so whoever has picked it gets something else for the other rounds. */
-const attacks = (kind: VehicleKind): string => (kind === 'tanker' ? 'Only one drives the tanker. You attack in the truck' : '');
+/** Whatever people have picked, a heist has only these two. */
+const HEISTS = 'In this game everybody gets a rocket Jeep, and one gets the tanker';
 /** What a friend has whom somebody would have to share a vehicle with in a convoy, and what they get instead. They see it wherever there is still time to pick something else. */
 function swapped(l: Lobby): string {
   // While people vote, nobody knows what comes next.
   if (l.ballot?.chosen === null) return '';
-  if (l.mode === 'heist') return attacks(l.kinds[l.you]);
+  if (l.mode === 'heist') return HEISTS;
   const seat = l.seats?.[l.you];
   if (!seat || seat.kind === l.kinds[l.you]) return '';
   const who = gone(l.seats!, l.kinds, l.you).get(l.kinds[l.you]);
@@ -820,6 +821,11 @@ effects.onBlown = (at) => {
   slowly.begin(at, camera);
   actors?.slow(true);
 };
+/** Before each round of a heist everybody sees the tanker. */
+const opening = new Opening();
+const there = new THREE.Vector3();
+/** Whether this player has asked for less movement. */
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 effects.onRound = () => mark();
 const minimap = new Minimap($('#map'));
 const hud = new Hud(sound, minimap, nameOf, faceOf);
@@ -1029,7 +1035,7 @@ let comingAt = 0;
 let lastLeft = 0;
 /** Tells people in the garage and behind the podium when a friend has their vehicle. They do not see the room, and the start may be only a press away. */
 function warn(): void {
-  const text = link ? (menu.lobby && !menu.lobby.racing ? swapped(menu.lobby) : '') : current === 'menu' && menu.pick.mode === 'heist' ? attacks(menu.kind) : '';
+  const text = link ? (menu.lobby && !menu.lobby.racing ? swapped(menu.lobby) : '') : current === 'menu' && menu.pick.mode === 'heist' ? HEISTS : '';
   for (const q of ['#garage .swap', '#results .swap']) write(q, text);
 }
 /** Says what comes after this race and when, and gets it ready. Call it once per frame. */
@@ -1242,6 +1248,8 @@ function moveCamera(dt: number): void {
   if (watch && watch.at === null) return;
   if (slowly.on) return slowly.frame(camera, focus, stage.track, portrait);
   chase.follow(dt, showing(), input.behind && current === 'race');
+  const game = heist?.game;
+  if (game?.known && race.time < game.from) opening.frame(camera, focus, stage.track, actors.focus(game.driver, there), game.tanker.vehicle.fwd, (game.from - race.time) / PACE, portrait, calm.matches);
 }
 
 /** Dark maps get more light in the garage, so that people see what they pick. */

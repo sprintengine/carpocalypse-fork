@@ -4,14 +4,14 @@ import { light } from './marks';
 
 /** How high the light over a checkpoint is, in metres. */
 const HIGH = 16;
-/** The colour of the next checkpoint, and of the zone. */
-const COLOURS = { next: '#ffc21f', zone: '#3dff7a' };
+/** All of them are green, so that the driver only has to know one thing: go to the green light. */
+const GREEN = '#3dff7a';
 
 /** In a heist: a wall of light across the road at the next checkpoint, and another one around the zone. Everybody sees them, because the attackers want to know where the tanker goes. */
 export class HaulMarks {
   readonly group = new THREE.Group();
   private readonly shape = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, 0.5, 0);
-  private readonly paints = [light(COLOURS.next), light(COLOURS.zone)];
+  private readonly paints = [light(GREEN), light(GREEN)];
   private readonly next: THREE.Mesh;
   private readonly zone: THREE.Mesh;
 

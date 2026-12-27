@@ -42,8 +42,9 @@ export const FIRE = { seconds: 1.3, top: 1.2, gap: 2.4, burns: 5, wide: 1.5, sco
  * The oil of the tanker runs out for `seconds`, and leaves a puddle every `gap` metres that lies there for `lasts` seconds. Whoever
  * touches one, `wide` metres from its middle, has oil on their tyres for `slip` seconds and slides as on ice. Fire and burning tyres set
  * a puddle alight. It then burns for `burns` seconds, and after `spreads` seconds so do all puddles up to `next` metres away.
+ * In a heist, a puddle that is less than `fresh` seconds old also stops a missile.
  */
-export const OIL = { seconds: 1.8, gap: 2.4, lasts: 30, wide: 2.2, slip: 1.7, burns: 6, spreads: 0.06, next: 4.5 };
+export const OIL = { seconds: 1.8, fresh: 1.2, gap: 2.4, lasts: 30, wide: 2.2, slip: 1.7, burns: 6, spreads: 0.06, next: 4.5 };
 /**
  * The bumper of the truck swings up for `seconds`, and throws whoever is up to `far` metres in front of it: `up` and `on` are
  * how fast, in m/s, and `roll` how fast they turn over, in radians a second.
@@ -223,7 +224,7 @@ export class Moves {
     const { racers } = this.race;
     for (const r of racers) {
       r.used += dt;
-      r.charge = Math.min(1, r.charge + (this.race.time > 0 ? dt / MOVES[r.vehicle.kind].again : 0));
+      r.charge = Math.min(1, r.charge + (this.race.time > 0 ? dt / (this.race.rules?.again(r) ?? MOVES[r.vehicle.kind].again) : 0));
       if (r.controls.move && !r.remote && this.ready(r)) this.use(r, this.prey(r).map((o) => o.id));
       // One press is one move.
       r.controls.move = false;
@@ -384,10 +385,17 @@ export class Moves {
     const wall = next.y < floor || this.wall(m.pos, next);
     if (!wall) m.pos = next;
     const hit = racers.find((o) => this.open(racers[m.owner], o) && this.meets(o, m.pos));
-    if (!hit && !wall && m.age < MISSILE.life) return;
+    const caught = !hit && this.caught(m);
+    if (!hit && !wall && m.age < MISSILE.life && !caught) return;
     this.missiles.splice(this.missiles.indexOf(m), 1);
     if (hit) this.strike(racers[m.owner], hit, 0);
-    this.race.bombs.blast(m.pos, racers[m.owner], hit, MISSILE.power, MISSILE.reach, MISSILE.hurts);
+    this.race.bombs.blast(m.pos, racers[m.owner], hit, MISSILE.power, MISSILE.reach, caught ? 0 : MISSILE.hurts);
+  }
+
+  /** Whether a missile has flown into oil that has only just come out of a tanker, in a game in which that stops it. Its blast still shoves, but it hurts nobody. */
+  private caught(m: Missile): boolean {
+    const { rules, racers } = this.race;
+    return !!rules?.oilStops && this.pools.some((p) => p.age < OIL.fresh && Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z) < OIL.wide && Math.abs(p.pos.y - m.pos.y) < 4 && this.race.foes(racers[p.owner], racers[m.owner]));
   }
 
   /** How high the ground is, or whatever lies over it. */

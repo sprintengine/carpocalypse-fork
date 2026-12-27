@@ -59,6 +59,8 @@ export class Effects {
   private readonly fallen = new Set<number>();
   /** Who blows up once more, and when. */
   private readonly pops: { id: number; at: number }[] = [];
+  /** How much of the tanker was left in the last frame, from 0 to 1, or null as long as nobody knows. */
+  private health: number | null = null;
   private lavaHeard = 0;
   private lavaIn = 0;
   /** Whom a missile of this player would go after. It looks for them only a few times a second. */
@@ -85,6 +87,7 @@ export class Effects {
     this.stunts = 0;
     this.prey = null;
     this.doomed = false;
+    this.health = null;
     this.sea.clear();
     this.rides.clear();
     this.show(SIGN[move]);
@@ -272,6 +275,20 @@ export class Effects {
     fx.burst(e.at, 26 * few, 6, 12, { colour: '#1d1817', size: 5, life: 3.6, alpha: 0.8, grow: 2.2 });
     if (e.id !== mine) $('#flash').animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 600, easing: 'ease-out' });
     for (const late of [0.3, 0.75, 1.3]) this.pops.push({ id: e.id, at: race.time + late * PACE });
+  }
+
+  /** Every hit on the tanker is seen and heard, also by whoever is far away from it. */
+  private hurt({ stage: { fx }, race, actors, mine, demo }: Playing): void {
+    const game = heistOf(race);
+    if (!game || demo) return;
+    // What it had lost before somebody came in is no hit.
+    const lost = (this.health ?? game.whole) - game.whole;
+    this.health = game.known ? game.whole : null;
+    if (lost < 0.001) return;
+    const { position: at } = actors.list[game.driver].model.root;
+    fx.burst(add(at, v3(0, 1.4, 0)), this.lean ? 6 : 12, 7, 5, { kind: 'glow', colour: '#fff3c4', size: 1.1, life: 0.35, alpha: 1, grow: 0.6 });
+    this.sound.struck('flip', Math.max(0.5, 1 - this.camera.position.distanceTo(at) / 90));
+    if (game.driver === mine) this.chase.jolt(0.3 + lost * 3);
   }
 
   /** The tanker smokes when half of its health is gone, and burns when only a quarter is left. People see that from far away. */
@@ -472,6 +489,8 @@ export class Effects {
     this.chase.jolt(e.move === 'flip' ? 0.35 : 0.22);
     // Once they have used it, they know the button.
     $('#move').classList.add('known');
+    // Whoever has only dropped oil does not know the rocket yet.
+    if (e.move === 'missile') document.body.classList.add('fired');
   }
 
   /** The smoke behind missiles and over burning oil that are near enough to be seen. */
@@ -494,7 +513,7 @@ export class Effects {
   }
 
   /** The button of the special move, the bracket around whoever a missile would hit, and the warning about one. Call it after the camera has moved. */
-  trick(dt: number, { race, actors, mine, after }: Playing, behind: boolean): void {
+  trick(dt: number, { race, actors, mine, heist, after }: Playing, behind: boolean): void {
     const { camera } = this;
     const { moves, racers } = race;
     const me = racers[mine];
@@ -525,11 +544,14 @@ export class Effects {
       if (seen) aim.style.transform = `translate(${((this.spot.x * 0.5 + 0.5) * screenNow.wide).toFixed(1)}px, ${((0.5 - this.spot.y * 0.5) * screenNow.high).toFixed(1)}px) scale(${size.toFixed(2)})`;
     }
     aim.classList.toggle('on', seen);
+    // In a heist the button asks to be pressed until they have shot once.
+    document.body.classList.toggle('aims', seen);
     let chaser = Infinity;
     for (const m of moves.missiles) if (!after && m.at === mine) chaser = Math.min(chaser, camera.position.distanceTo(m.pos as THREE.Vector3));
     if (this.doomed && chaser > 40) chaser = 40;
     document.body.classList.toggle('hunted', chaser < Infinity);
-    const danger = this.doomed ? DISASTER[race.pickups!.theme] : 'Missile';
+    // The driver of a tanker can do something about it.
+    const danger = this.doomed ? DISASTER[race.pickups!.theme] : !heist ? 'Missile' : ready ? 'Rocket! Drop oil' : me.fuel > 0.15 && chaser > 45 ? 'Rocket! Boost' : 'Rocket!';
     if ($('#hunted').textContent !== danger) $('#hunted').textContent = danger;
     if (chaser === Infinity) this.warnIn = 0;
     else if ((this.warnIn -= dt) <= 0) {
@@ -564,6 +586,7 @@ export class Effects {
     this.sea.tick(on);
     this.rides.tick(dt, on);
     this.burning(dt, on);
+    this.hurt(on);
     this.suffering(dt, on);
     const lives = hardcoreOf(race);
     for (const r of race.racers) {
