@@ -20,7 +20,7 @@ opens one and starts in 20 seconds, so nobody waits for a full grid. With Surpri
 
 When a race is on already, Jump in takes over the vehicle of a bot near the other people, or the own one again for whoever was in that race before. That works until the leader has
 done 70 percent of the way. Leave match brings the party back to a room of its own, where Start begins a race without
-anybody else. In that room any of them can press the card of the game to pick another one. In capture the flag the people of a party play on the same team, as far as the teams stay equally big.
+anybody else. In that room any of them can press the card of the game to pick another one. In a game between two teams the people of a party play on the same one, as far as the teams stay equally big.
 
 A hit on a wheel knocks that wheel off. You can drive on with three, slower and with a pull to that side, and the wheel is back
 after ten seconds. Losing a second wheel, a very big crash or lying on the roof makes a wreck: the driver flies out, all the wheels
@@ -53,7 +53,7 @@ ram with the boost on hits twice as hard. Bots do that too, and they go for peop
 three end up on a podium, beside awards for things like the longest jump.
 
 Everybody has one bomb for the whole race, and in infected one for each round. It costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
-it, which costs them a wheel or throws them off their bike. In a race and in capture the flag nobody can drop one in the first 15 seconds, while everybody is still close together. Bots drop them too, mostly in front of people.
+it, which costs them a wheel or throws them off their bike. In a race, in capture the flag and in King of the Hill nobody can drop one in the first 15 seconds, while everybody is still close together. Bots drop them too, mostly in front of people.
 
 The Juggernaut is the longest vehicle, and slow without its boost. Its back wheels steer as well while it goes slowly, so it gets
 round a tight bend as easily as a jeep. At speed it needs as much room as a truck.
@@ -124,6 +124,18 @@ Geyser Gulch is a long red canyon with a fort at each end, and nothing in it bur
 giant one in the middle throws people 20 metres up, and the high road along each wall has a hole to jump over.
 
 Friends have a ring under them and a round disc over them. Foes have arrows and a triangle.
+
+### King of the Hill
+
+Two teams of five fight over a glowing ring in Ember Pit, Frostbite Lake and Geyser Gulch. A team gets a point for every second in which it is in the ring
+and the other one is not. The first with 90 points wins, or whoever leads after five minutes. When both have as many then, the next point wins, and after one more minute it is a draw.
+
+The ring moves every 40 seconds, and for the last eight an arrow and a second ring, which closes like a clock, show where to. Every place has a twin on the other half of the arena, and
+the ring goes to both, so over a match neither team is nearer. The ring has the colour of whoever holds it, with teeth when that is the other team. While both are in it,
+pieces in both colours chase each other around it and nobody gets anything. Whoever is wrecked, in the air or still safe after a new start does not count.
+
+Health, wrecks and new starts work as in capture the flag. The points that people earn depend on how long they were in the ring and on whom they broke, so standing around earns nothing.
+Two bots of a team hold the ring, two go for whoever comes near it, and one leaves early for the next place. Whatever people do already, the bots leave to them.
 
 ### Last One Rolling
 
@@ -243,8 +255,9 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/calamity.ts` holds the one big thing that happens in each race: where it can come down, when it begins and whom it hits.
   Its movement depends only on the time since it began. So with friends the server sends that one time, and everybody sees the same.
   `src/render/calamity.ts` draws it.
-- `src/sim/flags.ts` holds the rules of capture the flag: flags, health, scores and the end of a match. A map that has an `arena`
-  is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
+- `src/sim/teams.ts` holds what every game between two teams has in common: health, rams, wrecks, new starts and the end of a match. With friends only the server decides.
+  `flags.ts` adds the rules of capture the flag, and `hill.ts` those of King of the Hill. `hills.ts` lists where the ring goes, which follows from the seed and the time, so nobody has to send it.
+  `nav.ts` finds the way over an arena. `raiders.ts` drives the bots in capture the flag, and `keepers.ts` those in King of the Hill.
 - `src/sim/rules.ts` is what every game answers that is more than a plain race, and `src/sim/roads.ts` lists those that are played on roads. `out.ts` takes whoever is out off the road,
   and `src/watch.ts` picks whom they watch.
 - `src/sim/last.ts` holds the rules of Last One Rolling. When the next one goes follows from when the last one did, so the clock needs no messages of its own.
@@ -255,8 +268,9 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   the oil over the ground, which stays there for 30 seconds.
 - `src/sim/pickups.ts` holds what people can pick up in a race. It finds the places on every race map by itself. The server decides who gets each thing and when a
   disaster begins, and everybody works out from that where the pieces land. `src/render/pickups.ts` draws it.
-- `src/render/flags.ts` draws the flags and the marks under the vehicles, and `src/flaghud.ts` everything that lies over the picture.
-- `src/infectedhud.ts` does the same for infected. What the two have in common, such as the small map and the arrows, is in `src/arenahud.ts`.
+- `src/render/flags.ts` draws the flags, `src/render/hill.ts` the ring, and `src/render/marks.ts` the marks under the vehicles. `src/flaghud.ts` and `src/hillhud.ts` show everything that
+  lies over the picture, and `src/teamhud.ts` is what they share.
+- `src/infectedhud.ts` does the same for infected. What all of them have in common, such as the small map and the arrows, is in `src/arenahud.ts`.
   Whoever is infected turns green in the shader of the paint, in `src/render/body.ts`.
 - `src/net/faces.ts` names the pictures that people can pick, and `src/faces.ts` draws them.
 - `src/hud.ts` shows the place, the lap, the speed and the countdown, and afterwards the results.
@@ -296,12 +310,13 @@ npm run balance -- race              # 32 matches on every race map, and as many
 npm run balance -- last jungle 100   # one map of Last One Rolling
 npm run balance -- hardcore canyon   # one map of Hardcore, with who survives
 npm run balance -- flags ember 200   # one map, with enough matches to change a number for
+npm run balance -- hill frost        # one arena of King of the Hill, with how often the ring is fought over
 ```
 
 This plays whole matches between bots, without a screen and faster than real time, and prints a table for each map. It is not part of `npm test`,
 because it takes minutes. Bots drive light cars and people drive heavy ones, so every map is played twice: with bots as they are, and with half of
 the cars as heavy as those of people. Behind each share, the brackets say where the true one probably lies. A match that never ends is named with its seed, and does not count.
-Where there is no room for all bots, as in capture the flag, other ones come to every match. The game itself always brings the same few there.
+Where there is no room for all bots, as in a game between two teams, other ones come to every match. The game itself always brings the same few there.
 
 The same `--seed` always gives the same matches. `--workers`, or `BALANCE_WORKERS`, says how many are played side by side. Otherwise one core stays free.
 Bots are not people, so this finds rules that are broken. It does not prove that a mode is fun.
