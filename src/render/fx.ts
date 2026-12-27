@@ -26,6 +26,8 @@ export interface PuffLook {
 interface Puff {
   p: THREE.Vector3; v: THREE.Vector3; age: number; life: number; size: number; grow: number; alpha: number; gravity: number;
   colour: THREE.Color; kind: number; seed: number; sun: number; far: number;
+  /** How much of its life is over, from 0 to 1. */
+  t: number;
 }
 
 /** Dust, mud, spray, foam and sparks, in one draw call. */
@@ -115,8 +117,11 @@ export class Particles {
   emit(p: V3, v: V3, o: PuffLook): void {
     if (this.list.length >= this.limit) {
       // Make room by dropping the one that has faded the most.
-      let old = 0;
-      for (let i = 1; i < this.list.length; i++) if (this.list[i].age / this.list[i].life > this.list[old].age / this.list[old].life) old = i;
+      let [old, most] = [0, this.list[0].t];
+      for (let i = 1; i < this.list.length; i++) {
+        const { t } = this.list[i];
+        if (t > most) [old, most] = [i, t];
+      }
       this.list[old] = this.list[this.list.length - 1];
       this.list.pop();
     }
@@ -128,7 +133,7 @@ export class Particles {
       p: new THREE.Vector3(p.x + j() * 0.2, p.y + (flat ? 0 : Math.random() * 0.15), p.z + j() * 0.2),
       v: new THREE.Vector3(v.x + j(), flat ? 0 : v.y + j() * 0.5, v.z + j()),
       age: 0, life: (o.life ?? 1) * (0.7 + Math.random() * 0.6), size: o.size * (0.7 + Math.random() * 0.6), grow: o.grow ?? 1.5,
-      alpha: o.alpha ?? 0.5, gravity: o.gravity ?? 0, colour, kind: KIND[o.kind ?? 'dust'], seed: Math.random(), sun: o.sun ?? 1, far: 0,
+      alpha: o.alpha ?? 0.5, gravity: o.gravity ?? 0, colour, kind: KIND[o.kind ?? 'dust'], seed: Math.random(), sun: o.sun ?? 1, far: 0, t: 0,
     });
   }
 
@@ -144,6 +149,7 @@ export class Particles {
     const c = camera.position;
     this.list = this.list.filter((q) => (q.age += dt) < q.life);
     for (const q of this.list) {
+      q.t = q.age / q.life;
       q.v.y -= q.gravity * dt;
       q.v.multiplyScalar(1 - Math.min(1, dt * (q.gravity ? 0.4 : 1.8)));
       q.p.addScaledVector(q.v, dt);
@@ -153,7 +159,7 @@ export class Particles {
     // Draw the far ones first, so that they blend properly.
     this.list.sort((a, b) => b.far - a.far);
     this.list.forEach((q, i) => {
-      const t = q.age / q.life;
+      const { t } = q;
       this.pos.setXYZW(i, q.p.x, q.p.y, q.p.z, q.size * (1 + q.grow * (q.kind === 0 ? Math.sqrt(t) : t)));
       this.col.setXYZW(i, q.colour.r, q.colour.g, q.colour.b, q.alpha * Math.min(1, t * 8) * (q.kind === 1 ? Math.min(1, (1 - t) * 3) : 1 - t));
       this.more.setXYZW(i, q.kind, q.seed, q.sun, t);
