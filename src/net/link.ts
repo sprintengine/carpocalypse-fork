@@ -424,6 +424,8 @@ export class Link {
         race.follow(r, s.moving, 0, true);
       }
     });
+    // The race may be closed after this, and then no step puts them in order.
+    race.line();
     // After a bot has driven for them, the server knows whether any gold is left. A page that has just come has not taken anything.
     if (n.pickups) race.pickups?.hear(n.pickups, fresh, !first && (same || race.racers[this.you].gold > 0));
   }
