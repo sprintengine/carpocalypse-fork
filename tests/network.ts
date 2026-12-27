@@ -83,6 +83,7 @@ export class Friend {
   ended = 0;
   starts = 0;
   no = '';
+  awards = 0;
   readonly link: Link;
   /** Nothing gets through, and nobody is told. */
   dead = false;
@@ -115,6 +116,7 @@ export class Friend {
       // Their thumbs drive as well as a bot.
       this.race.racers[you].bot = true;
     };
+    this.link.onAwards = () => this.awards++;
     this.link.onEnd = () => this.ended++;
     this.link.onNo = (why) => (this.no = why);
   }

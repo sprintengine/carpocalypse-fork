@@ -652,7 +652,8 @@ export class Room {
 
   /** Every screen shows the same awards, so they come from here. */
   private praise(): void {
-    const done = this.players.filter((p) => p.id >= 0 && !racing(this.race!.racers[p.id]));
+    // At the end of a convoy the losers may still be on the road, and they see the results as well.
+    const done = this.players.filter((p) => p.id >= 0 && this.through(p));
     if (!done.length) return;
     const { awards } = this.race!;
     for (const p of done) this.tell(p, { t: 'awards', awards });

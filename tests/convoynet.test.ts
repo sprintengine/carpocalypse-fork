@@ -273,3 +273,16 @@ test.each([true, false])('whoever waits at the bottom sees the right places at t
     expect(rules(f.race!).done(0)).toBeCloseTo(done!, 1);
   }
 });
+
+test('at the end everybody gets the awards, also whoever is still on the road', () => {
+  const { net, friends: [a, b] } = start();
+  net.run(5);
+  const server = serverOf(net);
+  server.racers[a.you].finishedAt = server.time;
+  home(server, 2);
+  net.run(LAST_CALL - 1);
+  expect([a.awards, b.awards]).toEqual([0, 0]);
+  net.run(3.5);
+  expect(server.racers[b.you].finishedAt).toBeNull();
+  expect(Math.min(a.awards, b.awards)).toBeGreaterThan(0);
+});
