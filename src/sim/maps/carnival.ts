@@ -50,6 +50,7 @@ function rides(): Fair {
       const [bumperX, bumperZ] = beside(d, lane);
       return { x: bumperX, z: bumperZ, r: BUMPER };
     }),
+    pond: POND,
     corn: CORN,
     roofs: [{ x: floor.x, z: floor.z, r: FLOOR.r }, ...roofs()],
   };
