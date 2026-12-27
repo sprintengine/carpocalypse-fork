@@ -24,6 +24,12 @@ function inside(b: Block, x: number, z: number): boolean {
 
 export type Field = Float32Array;
 
+/**
+ * Both halves of an arena are the same after half a turn, so whatever is as good in two directions has to be decided the
+ * same way round in both. This is -1 on one half and 1 on the other. Without it, one team gets the worse ways.
+ */
+const half = (x: number, z: number): 1 | -1 => (x < 0 || (x === 0 && z < 0) ? -1 : 1);
+
 /** Which way to go on an arena. It knows the ground and nothing that changes with time, so all races on the arena share it. */
 export class Nav {
   private readonly w: number;
@@ -124,9 +130,12 @@ export class Nav {
     return [((c % this.w) + 0.5 - this.w / 2) * CELL, (Math.floor(c / this.w) + 0.5 - this.h / 2) * CELL];
   }
 
+  /** The square that a place lies in. On the line between two of them it is the one further from the middle of the arena along X, and its twin on the other half. */
   private cell(x: number, z: number): number {
-    const i = clamp(Math.floor(x / CELL + this.w / 2), 0, this.w - 1);
-    return clamp(Math.floor(z / CELL + this.h / 2), 0, this.h - 1) * this.w + i;
+    const s = half(x, z);
+    const i = clamp(Math.floor((x * s) / CELL + this.w / 2), 0, this.w - 1);
+    const c = clamp(Math.floor((z * s) / CELL + this.h / 2), 0, this.h - 1) * this.w + i;
+    return s > 0 ? c : this.w * this.h - 1 - c;
   }
 
   /** Works out how far every square is from the nearest one that is closed, in two sweeps. */
@@ -169,10 +178,11 @@ export class Nav {
     if (this.sound[at] >= want) return [x, z];
     let [best, least] = [at, Infinity];
     const [i, j] = [at % this.w, Math.floor(at / this.w)];
+    const s = half(x, z);
     for (let r = 1; r < Math.max(this.w, this.h) && r * CELL < least + CELL; r++) {
       for (let b = -r; b <= r; b++) {
         for (let a = -r; a <= r; a += Math.abs(b) === r ? 1 : 2 * r) {
-          const [u, v] = [i + a, j + b];
+          const [u, v] = [i + a * s, j + b * s];
           if (u < 0 || v < 0 || u >= this.w || v >= this.h || this.sound[v * this.w + u] < want) continue;
           const [p, q] = this.middle(v * this.w + u);
           const far = Math.hypot(p - x, q - z);
@@ -192,7 +202,8 @@ export class Nav {
   }
 
   private about(x: number, z: number, dry: boolean): { key: string; make: () => Field } {
-    const [p, q] = this.nearest(Math.round(x / NEAR) * NEAR, Math.round(z / NEAR) * NEAR);
+    const s = half(x, z);
+    const [p, q] = this.nearest(s * Math.round((s * x) / NEAR) * NEAR, s * Math.round((s * z) / NEAR) * NEAR);
     // Where nothing floods, there is only one way.
     dry &&= this.arena.floods.length > 0;
     return { key: `${this.cell(p, q)},${dry}`, make: () => this.field(p, q, -1, dry) };
@@ -245,8 +256,9 @@ export class Nav {
             if (!cost[e] || (only >= 0 && gate[e] >= 0 && gate[e] !== only) || (dry && kinds[e] === flood)) continue;
             // Nobody cuts the corner of a wall.
             if (p && q && (!cost[j * w + u] || !cost[v * w + i])) continue;
-            const far = out[c] + cost[e] * (p && q ? 1.414 : 1);
-            if (far > out[e] - 1e-3) continue;
+            // It counts as exactly as the numbers are kept, or the order of the squares would show in the result.
+            const far = Math.fround(out[c] + cost[e] * (p && q ? 1.414 : 1));
+            if (far >= out[e]) continue;
             out[e] = far;
             (lists[Math.floor(far * 2)] ??= []).push(e);
           }
@@ -263,9 +275,10 @@ export class Nav {
     if (way[c] === Infinity) {
       const [i, j] = [c % w, Math.floor(c / w)];
       let least = Infinity;
+      const s = half(x, z);
       for (let q = -4; q <= 4; q++) {
         for (let p = -4; p <= 4; p++) {
-          const [u, v] = [i + p, j + q];
+          const [u, v] = [i + p * s, j + q * s];
           if (u < 0 || v < 0 || u >= w || v >= h || way[v * w + u] === Infinity || Math.hypot(p, q) >= least) continue;
           least = Math.hypot(p, q);
           c = v * w + u;
@@ -277,8 +290,10 @@ export class Nav {
     for (let far = 0; far < metres;) {
       const [i, j] = [c % w, Math.floor(c / w)];
       let [best, drop, long] = [c, 0, 0];
-      for (let q = -1; q <= 1; q++) {
-        for (let p = -1; p <= 1; p++) {
+      const s = c * 2 < w * h ? 1 : -1;
+      for (let b = -1; b <= 1; b++) {
+        for (let a = -1; a <= 1; a++) {
+          const [p, q] = [a * s, b * s];
           const [u, v] = [i + p, j + q];
           if (u < 0 || v < 0 || u >= w || v >= h) continue;
           const e = v * w + u;

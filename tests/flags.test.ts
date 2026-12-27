@@ -124,8 +124,9 @@ test('a ram costs the one who is hit more than the one who hits, and friends cos
   const crash = (a: number, b: number, speed = 22, kinds?: VehicleKind[]): [number, number] => {
     const { race, flags, put, run } = match(kinds);
     flags.lives.forEach((l) => (l.safe = 0));
-    // In front of the blue fort there is room.
-    const s = [...Array(400)].map((_, i) => ({ x: -200 + (i % 20) * 10, z: -150 + Math.floor(i / 20) * 10 })).find((p) => Array.from({ length: 11 }, (_, k) => flags.nav.roomAt(p.x + k * 3, p.z)).every((n) => n > 8) && flags.nav.clear(p.x, p.z, p.x + 30, p.z, 6, true))!;
+    // In front of the blue fort there is room. Nobody drives here, so uphill they would lose their speed before they hit.
+    const uphill = (p: { x: number; z: number }): boolean => race.track.heightAt(p.x + 16, p.z) > race.track.heightAt(p.x, p.z);
+    const s = [...Array(400)].map((_, i) => ({ x: -200 + (i % 20) * 10, z: -150 + Math.floor(i / 20) * 10 })).find((p) => !uphill(p) && Array.from({ length: 11 }, (_, k) => flags.nav.roomAt(p.x + k * 3, p.z)).every((n) => n > 8) && flags.nav.clear(p.x, p.z, p.x + 30, p.z, 6, true))!;
     put(b, s.x + 16, s.z, 0);
     put(a, s.x, s.z, Math.PI / 2, speed);
     run(24 / speed);
