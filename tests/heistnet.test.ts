@@ -255,3 +255,48 @@ test('the rocket of a friend takes the same health from the tanker on every scre
   agree(net, ...friends);
   expect(rules(driver.race!).points[other.you]).toBeGreaterThanOrEqual(HEIST.rocket);
 });
+
+test('oil that stops a rocket on the screen of a driver far away also stops it on the server', () => {
+  const far = { delay: 70, jitter: 0, loss: 0 };
+  const { net, friends } = racing([far, far], 'scrapyard', undefined, 'heist');
+  net.run(8);
+  const [driver] = friends.filter(drives);
+  const [other] = friends.filter((f) => !drives(f));
+  const server = serverOf(net);
+  const game = rules(server);
+  // How often a rocket has hit on the server, and on the screen of the driver.
+  let [hits, struck] = [0, 0];
+  game.watch = (hit) => void (hit.what === 'rocket' && hit.by!.id === other.you && hits++);
+  const { moves } = driver.race!;
+  const strike = moves['strike'].bind(moves);
+  moves['strike'] = (...hit) => (hit[0].id === other.you && struck++, strike(...hit));
+  for (const r of server.racers) if (!r.remote) r.charge = -Infinity;
+  /** The driver lets the oil out once the rocket is so many metres away on their own screen. */
+  const shoot = (oil: number): number[] => {
+    const { p } = game.road.on(200);
+    for (const [f, back] of [[driver, 0], [other, 45]] as const) {
+      const r = f.race!.racers[f.you];
+      f.race!.put(r, { x: p.x - p.tx * back, y: p.y + 1.1, z: p.z - p.tz * back }, Math.atan2(p.tx, p.tz));
+      Object.assign(r, { s: p.s - back, progress: p.s - back - f.race!.track.startS });
+    }
+    [hits, struck] = [0, 0];
+    let shot = false;
+    const aims = net.now + 1800;
+    other.thumbs = (r) => {
+      Object.assign(r.controls, { throttle: 0.6, brake: 0, steer: 0, boost: false, move: false });
+      if (shot || net.now < aims) return;
+      r.charge = 1;
+      r.controls.move = shot = true;
+    };
+    driver.thumbs = (r) => {
+      const comes = moves.missiles.some((m) => m.at === r.id && gap(m.pos, r.vehicle.pos) < oil);
+      Object.assign(r.controls, { throttle: 0.6, brake: 0, steer: 0, boost: false, move: comes });
+      if (!comes) r.charge = 1;
+    };
+    net.run(4.5);
+    return [struck, hits];
+  };
+  expect(shoot(0)).toEqual([1, 1]);
+  // It has hit on the server before that hears of the oil.
+  expect(shoot(8)).toEqual([0, 0]);
+});

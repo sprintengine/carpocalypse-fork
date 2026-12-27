@@ -33,6 +33,8 @@ export const HEIST = {
   bomb: 50,
   /** How many seconds a rocket of a Jeep takes to be ready again. In a race that is much longer, but here it is what they have come for. */
   reload: 8 * PACE,
+  /** On the screen of a driver somewhere else a rocket comes later than on the server, and their oil takes a moment to get there. So it only counts when no oil has come from them for so long after it hit. */
+  late: 0.25 * PACE,
   /** How long an attacker is away after a wreck. A person comes back so far behind the tanker, because rockets fly forward. A bot lies in wait so far ahead of it. */
   wait: 3 * PACE,
   behind: 35,
@@ -102,6 +104,8 @@ export class Heist extends Seated {
   private readonly drove = new Set<number>();
   private readonly rand: () => number;
   private readonly hitAt: number[];
+  /** Rockets that have hit the tanker of a driver somewhere else, and do not count yet. */
+  private readonly due: { at: number; n: number; by: Racer }[] = [];
   /** How often the tanker had been put back when somebody last looked. */
   private counted = 0;
   /** Where the tanker last was that is far enough from here, and since when. */
@@ -338,6 +342,7 @@ export class Heist extends Seated {
     }
     this.counted = this.tanker.falls;
     this.hitAt.fill(-9);
+    this.due.length = 0;
     this.spot = { at: v3(), since: this.from };
     // Nothing of the last round lies around any more. There are no bombs yet while the match is being made.
     race.bombs?.list.splice(0);
@@ -413,6 +418,7 @@ export class Heist extends Seated {
     const falls = (t.falls - this.counted) & COUNT;
     this.counted = t.falls;
     if (falls && falls <= MOST) this.take(HEIST.health * HEIST.reset * falls, { by: null, what: 'road', from: null });
+    this.settle();
     this.rams();
     if (this.how !== null) return;
     const { checkpoints, zone } = road.haul;
@@ -422,6 +428,15 @@ export class Heist extends Seated {
       this.points[this.driver] += WORTH.way / checkpoints.length;
     }
     if (time > this.from + HEIST.limit) this.end('late');
+  }
+
+  /** Counts the rockets for which no oil has come in time. */
+  private settle(): void {
+    const { time } = this.race;
+    while (this.due.length && time > this.due[0].at + HEIST.late) {
+      const { at, n, by } = this.due.shift()!;
+      if (this.tanker.used > time - at) this.take(n, { by, what: 'rocket', from: null });
+    }
   }
 
   private rams(): void {
@@ -448,7 +463,9 @@ export class Heist extends Seated {
   override bombed(r: Racer, near: number, owner: Racer, what: Blow): void {
     const { race } = this;
     if (!race.judge || !near || !this.isTanker(r) || owner === r || this.ended !== null || race.time < this.from) return;
-    if (what === 'missile') this.take(HEIST.rocket * Math.min(1, near / MISSILE.hurts), { by: owner, what: 'rocket', from: null });
+    const rocket = HEIST.rocket * Math.min(1, near / MISSILE.hurts);
+    if (what === 'missile' && r.remote) this.due.push({ at: race.time, n: rocket, by: owner });
+    else if (what === 'missile') this.take(rocket, { by: owner, what: 'rocket', from: null });
     else this.take(HEIST.bomb * near, { by: owner, what: 'bomb', from: null });
   }
 
