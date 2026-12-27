@@ -3,7 +3,7 @@ import { clamp, smoothstep } from '../sim/noise';
 import { DOOM, PICKUP, pieceAt, type Pickup, type Pickups, type Strike, type Theme } from '../sim/pickups';
 import { DT, type Race } from '../sim/race';
 import { add, v3, type V3 } from '../sim/vec';
-import { molten, stone, type Noises } from './calamity';
+import { molten, rubble, type Noises } from './calamity';
 import type { Particles } from './fx';
 import { boulderGeometry, noiseTile } from './rock';
 import { keepWarm } from './warm';
@@ -109,8 +109,7 @@ interface Shown { group: THREE.Group; icon: THREE.Group; beam: THREE.ShaderMater
 /** So many pieces can come down at once, where the road has several ways. */
 const MOST = 32;
 /** What flies off a piece in the air, and from the road where it lands. */
-const DUST: Record<Theme, { trail: string[]; cloud: string; bits: string; glows: boolean }> = {
-  rocks: { trail: ['#d98f5e', '#b8764c'], cloud: '#e3a06c', bits: '#9a4f2c', glows: false },
+const DUST: Record<Exclude<Theme, 'rocks'>, { trail: string[]; cloud: string; bits: string; glows: boolean }> = {
   logs: { trail: ['#5f9a34', '#8ab84a'], cloud: '#a08a68', bits: '#5d3419', glows: false },
   snow: { trail: ['#f3f8ff', '#c6d6ee'], cloud: '#f3f8ff', bits: '#ffffff', glows: false },
   lava: { trail: ['#ff6a14', '#ffb63a'], cloud: '#54433c', bits: '#ff8a22', glows: true },
@@ -152,7 +151,7 @@ export class PickupModels {
   constructor(private readonly race: Race, private readonly pickups: Pickups, private readonly mine: number, private readonly fx: Particles, private readonly lean: boolean, private readonly noises: Noises | null) {
     this.shown = pickups.places.map((p) => this.build(p.what, p));
     const { theme } = pickups;
-    this.stuff = theme === 'rocks' ? stone() : theme === 'lava' ? molten(this.heat)
+    this.stuff = theme === 'rocks' ? rubble(race.track).rock() : theme === 'lava' ? molten(this.heat)
       : new THREE.MeshStandardMaterial(theme === 'snow' ? { color: '#dce8fa', roughness: 0.9, vertexColors: true, emissive: '#7f9fd0', emissiveIntensity: 0.12 } : { roughness: 0.95, vertexColors: true });
     const size = { rocks: 1.85, logs: 1, snow: 2.15, lava: 1.6 }[theme];
     const shapes = theme === 'logs' ? [log()] : [0, 1, 2].map((i) => boulderGeometry(i + 1, lean).scale(size, size, size));
@@ -264,7 +263,7 @@ export class PickupModels {
     }
     const t = time - s.since;
     const { theme } = this.pickups;
-    const look = DUST[theme];
+    const look = theme === 'rocks' ? { ...rubble(this.race.track), glows: false } : DUST[theme];
     const few = this.lean ? 0.4 : 1;
     const { fx } = this;
     let [shake, near, n] = [0, 0, 0];

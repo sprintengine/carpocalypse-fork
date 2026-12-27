@@ -71,7 +71,7 @@ worn off, or until a river washes it off. When a missile is after you, the scree
 
 In a race, things hang over the road that anybody can pick up, and each goes to only one driver. Whoever is in first place gets none of them, and they look dim to them. The red flash of lightning fills up your special
 move at once, and is back after seven seconds. The violet rock is rarer, and it is a disaster that you can call down on whoever leads: a rockslide in Red
-Canyon, falling trees in Drowned Jungle, an avalanche in Snow Park, and lava rain in The Cauldron. You need somebody at least 55 metres in front of you to
+Canyon and on Storm Coast, falling trees in Drowned Jungle, an avalanche in Snow Park, and lava rain in The Cauldron. You need somebody at least 55 metres in front of you to
 take it, and it looks dim to you until then. The button of the special move calls it down, and your own move keeps
 its charge meanwhile. It lands just ahead of the leader about two and a half seconds later, and is gone before you get there. Rings on the road show where each piece lands,
 and one side of the road always stays free. Whoever is hit loses most of their speed, but no wheels. Bots take both, use them, and sometimes see one coming.
@@ -81,7 +81,7 @@ normal top speed, and the flames behind you are gold too. Take care before a jum
 A small disc hangs over every other vehicle, in the colour that it has in the list. The people from your room have a larger one
 with their picture and their name, which you can also see through hills.
 
-Near the end of every race something big comes down on the road just ahead of the leader. In Red Canyon it is a boulder that rolls
+Near the end of every race something big comes down on the road just ahead of the leader. In Red Canyon and on Storm Coast it is a boulder that rolls
 towards you, in Drowned Jungle a giant tree that falls across the road, in Snow Park an avalanche, and in The Cauldron a lump of
 lava. The ground shakes about four seconds before it gets there. Whoever is hit is wrecked, and whoever sees it can brake or steer
 round it. Each map has three places for it, and every race picks one of them.

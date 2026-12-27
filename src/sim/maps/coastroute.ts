@@ -6,7 +6,7 @@ import { clamp, lerp } from '../noise';
  */
 
 /** Half of the size of the land. */
-export const HALF: [x: number, z: number] = [1810, 604];
+export const HALF: [x: number, z: number] = [1810, 605];
 /** Pairs of a distance and a value. In between, the value changes smoothly. */
 export type Table = readonly (readonly [d: number, value: number])[];
 
