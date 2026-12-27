@@ -23,8 +23,8 @@ export const allPlaces = (): Record<string, number> => ({ ...PLACES, end: longOf
 
 /** The stretches on which waves come over the coast road, and the dry road beside each of them. */
 export const WAVES: { from: number; to: number; fork: Place; dry: string }[] = [
-  { from: 4430, to: 4790, fork: 'causeway', dry: 'dry road 1' },
-  { from: 6430, to: 6790, fork: 'low', dry: 'dry road 2' },
+  { from: 4470, to: 4750, fork: 'causeway', dry: 'dry road 1' },
+  { from: 6470, to: 6750, fork: 'low', dry: 'dry road 2' },
 ];
 /** The blowholes, which are in the middle of a side road. */
 export const HOLES = [3585, 3675, 6985, 7075].map((d) => ({ d, off: 22 }));
@@ -125,7 +125,8 @@ function wayBeside({ name, from, off, up, half = SIDE, pull = 1, deck }: Strand)
   // On the outside of a bend a road is longer than the coast road beside it.
   const far = farOf(points);
   const [begins, lip] = deck.map((d) => far[Math.round((d / long) * n)]);
-  const gap = 32;
+  // People who drive on without a boost have to get over it, and a tanker comes with 27 metres a second.
+  const gap = 27;
   // The landing is wider than the road, because people come down on it from the side.
   return { ...way, deck: [begins, lip], rails: false, gap: { d: lip, length: gap, ramp: 16, rise: 1.6, deep: 0 }, widths: [[lip + gap - 12, half], [lip + gap + 4, 8]] };
 }
@@ -148,10 +149,10 @@ function wayAcross({ name, from, pier }: (typeof CUTS)[number]): Way {
   const points = flat.map(([x, z], i): P => {
     const f = far[i] / long;
     const arch = pier ? 4 * smoothstep(0.16, 0.34, f) * (1 - smoothstep(0.62, 0.8, f)) : 0;
-    return [x, z, lerp(hill(a + far[i]), hill(b - long + far[i]), smoothstep(0.25, 0.75, f)) + arch];
+    return [x, z, lerp(hill(a + far[i]), hill(b - long + far[i]), pier ? smoothstep(0.08, 0.42, f) : smoothstep(0.25, 0.75, f)) + arch];
   });
   const way: Way = { name, mark: MARK, colour: LINES.cut, from, to, half: CUT, bank: 3.5, pull: 0.55, points };
-  return pier ? { ...way, deck: [long * 0.2, long * 0.78], rails: false, gap: { d: long * 0.5, length: 26, ramp: 14, rise: 1.6, deep: 0 } } : way;
+  return pier ? { ...way, deck: [long * 0.2, long * 0.78], rails: false, gap: { d: long * 0.5 + 4, length: 16, ramp: 16, rise: 2.2, deep: 0 } } : way;
 }
 
 let made: Way[] | null = null;
