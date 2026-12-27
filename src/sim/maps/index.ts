@@ -7,6 +7,7 @@ import { ember } from './ember';
 import { frost } from './frost';
 import { gulch } from './gulch';
 import { jungle } from './jungle';
+import { scrapyard } from './scrapyard';
 import { snowpark } from './snowpark';
 import type { MapData } from './map';
 import { yard } from './yard';
@@ -21,12 +22,18 @@ export const MAPS = {
   frost,
   gulch,
   dunes,
+  scrapyard,
   yard,
 } satisfies Record<string, MapData>;
 
 export type MapId = keyof typeof MAPS;
-/** The maps that people can pick. The test yard is not one of them, and the server does not take it either. */
-export const MAP_IDS = (Object.keys(MAPS) as MapId[]).filter((id) => id !== 'yard');
+/**
+ * Nobody can pick these, and the server does not take them either: the test yard, and Scrapyard City, which waits for the
+ * game that it is made for. Take a map out of this list to offer it. In development `?map=scrapyard` opens it.
+ */
+const HIDDEN: MapId[] = ['scrapyard', 'yard'];
+/** The maps that people can pick. */
+export const MAP_IDS = (Object.keys(MAPS) as MapId[]).filter((id) => !HIDDEN.includes(id));
 export type { Mode } from '../arena';
 /** What people can play on a map. The first one is what it is usually for. */
 export const modesOf = (id: MapId): Mode[] => (MAPS[id] as MapData).arena?.plays ?? ['race', ...((MAPS[id] as MapData).also ?? [])];

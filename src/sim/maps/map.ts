@@ -164,7 +164,7 @@ export interface MapData {
   /** What else people can play on these roads, besides a plain race. Each of them needs its rules in `ROADS`. */
   also?: Mode[];
   /** A look of its own. Without one, a map with ways is a mountain in the snow, or a volcano where it has lava. */
-  look?: 'jungle';
+  look?: 'jungle' | 'scrap';
   /** The kinds of ground that the ways are made of. Only a map with a `net` uses them. */
   grounds?: Record<string, Ground>;
   /**
