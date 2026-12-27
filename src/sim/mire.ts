@@ -5,12 +5,12 @@ import type { VehicleKind } from './vehicle';
 /** Whatever lies deep on a road slows people down towards `pace`. Heavy vehicles plough through it, and that is what keeps such a map fair for them. */
 export const MIRE = { pace: 19, drag: 2.3 };
 
-/** Popcorn on the main roads of a map with a `net`. Every computer slows down all vehicles in it by itself. */
+/** Popcorn or coal on the main roads of a map with a `net`. Every computer slows down all vehicles in it by itself. */
 export class Mire {
   private readonly deep: boolean[];
 
   /** `lies` is where it is, in metres of the lap, and `depth` how much of it each vehicle feels. */
-  constructor(private readonly race: Race, private readonly lies: readonly (readonly [from: number, to: number])[], private readonly depth: Record<VehicleKind, number>, private readonly type: 'corn') {
+  constructor(private readonly race: Race, private readonly lies: readonly (readonly [from: number, to: number])[], private readonly depth: Record<VehicleKind, number>, private readonly type: 'corn' | 'coal') {
     this.deep = race.racers.map(() => false);
   }
 

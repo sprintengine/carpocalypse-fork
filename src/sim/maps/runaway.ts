@@ -1,8 +1,10 @@
 import type { Rail } from '../railway';
+import type { Roof } from '../roofs';
 import type { MapData, Net } from './map';
 import { byRails, crossings, HALF, LAP, START } from './runawayroute';
 import { runawayLand } from './runawayland';
 import { COAL, MAIN, places, runawayWays, YARD } from './runawayways';
+import { runawayRoofs, runawayScatter, runawaySolids } from './runawayworks';
 
 /**
  * Three laps of a red canyon with a railway in it. A long freight train crosses the main road twice in every lap. People race it
@@ -11,6 +13,8 @@ import { COAL, MAIN, places, runawayWays, YARD } from './runawayways';
 
 let net: Net | null = null;
 let rail: Rail | null = null;
+let roofs: Roof[] | null = null;
+let solids: Float32Array[] | null = null;
 
 export const runaway: MapData = {
   name: 'Runaway Train',
@@ -25,6 +29,9 @@ export const runaway: MapData = {
   get rail() {
     return (rail ??= { crossings: [crossings().east, crossings().west].map(({ d, u }) => ({ s: d, u })), coal: COAL });
   },
+  get roofs() {
+    return (roofs ??= runawayRoofs());
+  },
   main: { points: [], half: MAIN },
   branches: [],
   river: [],
@@ -35,5 +42,8 @@ export const runaway: MapData = {
   surface: () => 'dirt',
   grip: () => 0.78,
   strips: [],
-  scatter: () => {},
+  scatter: runawayScatter,
+  get solids() {
+    return (solids ??= runawaySolids());
+  },
 };

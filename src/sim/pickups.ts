@@ -7,6 +7,7 @@ import { jungle } from './maps/jungle';
 import { snowpark } from './maps/snowpark';
 import { lerp, rng } from './noise';
 import { racing } from './out';
+import { railClear } from './railway';
 import { roofed } from './roofs';
 import type { Moving, Race, Racer } from './race';
 import type { Route, Sample, Track } from './track';
@@ -135,6 +136,7 @@ export function placesOf(track: Track): Place[] {
         const lane = (n % 2 ? 1 : -1) * Math.min(p.half * 0.5, p.half - 2.4);
         const [x, z] = [p.x - p.tz * lane, p.z + p.tx * lane];
         if (track.map.fair && (onWheel(x, z, 4) || !fairClear(track.map.fair, x, z))) continue;
+        if (track.map.rail && !railClear(x, z)) continue;
         out.push({ what, route, s: p.s, lane, x, y: track.roadY(p, x, z), z });
         return;
       }
