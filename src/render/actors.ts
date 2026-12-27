@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { seen } from '../sim/glide';
 import { gearOf, type Outfit } from '../sim/gear';
+import { heistOf, type Heist } from '../sim/heist';
 import { SICK } from '../sim/infected';
 import { clamp } from '../sim/noise';
 import { PARTS, type Part } from '../sim/ragdoll';
@@ -80,6 +81,7 @@ export class Actors {
   readonly fuse: FuseModel | null;
   /** Only in hardcore. */
   private readonly lives: Hardcore | null;
+  private readonly heist: Heist | null;
 
   constructor(private readonly race: Race, private readonly few = false, private readonly wears: (id: number) => Outfit = gearOf) {
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
@@ -87,6 +89,7 @@ export class Actors {
     this.moves = new MoveModels(race, few);
     this.group.add(this.loose.group, this.bombs.group, this.moves.group, this.rage.group);
     this.lives = hardcoreOf(race);
+    this.heist = heistOf(race);
     this.fuse = lastOf(race) && new FuseModel(!few);
     if (this.fuse) this.group.add(this.fuse.group);
     this.list = race.racers.map((r) => this.make(r));
@@ -237,6 +240,7 @@ export class Actors {
     // With friends, the news from the server can change a vehicle after the last step.
     this.renew();
     if (this.kept) t = this.late(dt * PACE, this.kept);
+    const counts = !!this.heist && this.race.time < this.heist.from;
     this.race.racers.forEach((r, i) => {
       const a = this.list[i];
       const v = r.vehicle;
@@ -246,8 +250,8 @@ export class Actors {
         return;
       }
       const s = SPECS[v.kind];
-      // Whoever others can go through blinks.
-      if (v.ghost || a.blinks) a.model.root.visible = !v.ghost || (this.race.time * 2.5) % 1 < 0.7;
+      // Whoever others can go through blinks. While everybody waits for a round of a heist, that says nothing.
+      if (v.ghost || a.blinks) a.model.root.visible = !v.ghost || counts || (this.race.time * 2.5) % 1 < 0.7;
       a.blinks = v.ghost;
       a.model.root.position.lerpVectors(a.p0, a.p1, t);
       a.model.root.quaternion.slerpQuaternions(a.q0, a.q1, t);
