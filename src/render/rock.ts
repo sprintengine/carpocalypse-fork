@@ -79,29 +79,57 @@ export function noiseTile(): THREE.DataTexture {
   return tile;
 }
 
-/** Sandstone: rounded blocks in warm layers, with deep joints between them and pale, sunny tops. */
-export const rockGlsl = (): string => /* glsl */ `
+/**
+ * Sandstone: rounded blocks in warm layers, with deep joints between them and pale, sunny tops.
+ *
+ * On the ground, rock only shows where it is steep, and working it out everywhere is most of what the ground costs. So a
+ * ground can ask for it inside of an `if`. A picture cannot be read there in the usual way, because the graphics card
+ * compares neighbouring pixels to see how small it gets. `some` makes the code take that from `stepX` and `stepY` instead,
+ * which `measure` has to set before the `if`. The noise is read at the size that follows from it, which costs no more than
+ * the usual way. The close-up textures look flat and blurred like that, and to read them well costs twice as much there.
+ */
+export const rockGlsl = (some = false): string => /* glsl */ `
 ${surfaceGlsl()}
 uniform sampler2D uTile;
+vec3 stepX = vec3(0.0), stepY = vec3(0.0);
+float steady = 1.0;
+// How far a place moves from one pixel to the next, seen from above, from the side and in height only.
+mat2 stepFlat(){ return mat2(stepX.xz, stepY.xz); }
+mat2 stepWall(float side){ return mat2(mix(stepX.xy, stepX.zy, side), mix(stepY.xy, stepY.zy, side)); }
+mat2 stepUp(float k){ return mat2(stepX.y * k, 0.0, stepY.y * k, 0.0); }
+mat2 wider(mat2 d, vec2 k){ return mat2(d[0] * k, d[1] * k); }
+vec4 tile(vec2 p, mat2 d){ return ${some ? 'textureLod(uTile, p, 8.0 + 0.5 * log2(max(dot(d[0], d[0]), dot(d[1], d[1]))))' : 'texture2D(uTile, p)'}; }
 float fb(vec2 p){ return texture2D(uTile, p / 32.0).r; }
 float vn(vec2 p){ return texture2D(uTile, p / 64.0).b; }
 vec2 stones(vec2 p){ return texture2D(uTile, p / 16.0).ga; }
+float fb(vec2 p, mat2 d){ return tile(p / 32.0, d / 32.0).r; }
+float vn(vec2 p, mat2 d){ return tile(p / 64.0, d / 64.0).b; }
+vec2 stones(vec2 p, mat2 d){ return tile(p / 16.0, d / 16.0).ga; }
+// Most walls face one way or the other, so one side view is enough. The other is mixed in with a little noise.
+float sideOf(vec3 w, vec3 n){ return step(0.5 + (tile(w.xz * 0.02, stepFlat() * 0.02).b - 0.5) * 0.16, abs(n.x) / (abs(n.x) + abs(n.z) + 0.001)); }
+// Where one view of the stone ends and the next begins, two pixels side by side show places that are far apart. Between
+// those the height of the stone would take a sudden step, as if a deep crack was there.
+void measure(vec3 w, vec3 n){
+  stepX = dFdx(w); stepY = dFdy(w);
+  steady = 1.0 - min(1.0, fwidth(sideOf(w, n)) + fwidth(step(abs(n.x), abs(n.z))) + fwidth(step(0.65, n.y)));
+}
 vec3 rockColour(vec3 w, vec3 n, out float hgt){
-  // Most walls face one way or the other, so one side view is enough. The other is mixed in with a little noise.
-  float side = step(0.5 + (texture2D(uTile, w.xz * 0.02).b - 0.5) * 0.16, abs(n.x) / (abs(n.x) + abs(n.z) + 0.001));
+  float side = sideOf(w, n);
   vec2 wall = mix(w.xy, w.zy, side);
+  mat2 dFlat = stepFlat(), dWall = stepWall(side);
   float up = smoothstep(0.45, 0.85, n.y);
-  float warp = (fb(w.xz * 0.05) - 0.5) * 7.0;
+  float warp = (fb(w.xz * 0.05, dFlat * 0.05) - 0.5) * 7.0;
   float y = w.y + warp;
-  float bands = vn(vec2(y * 0.36, 3.7));
-  float thin = vn(vec2(y * 1.25, 19.1));
+  float bands = vn(vec2(y * 0.36, 3.7), stepUp(0.36));
+  float thin = vn(vec2(y * 1.25, 19.1), stepUp(1.25));
   // Tall, uneven joints. They come and go, so that broad smooth faces are left between them.
-  float bend = fb(wall * 0.22) * 1.6;
-  vec2 c = stones(mix(vec2(wall.x * 0.11, y * 0.075), w.xz * 0.12, step(0.65, n.y)) + vec2(bend, 0.0));
-  float some = smoothstep(0.42, 0.62, fb(wall * vec2(0.13, 0.2) + 5.0));
+  float bend = fb(wall * 0.22, dWall * 0.22) * 1.6;
+  float lies = step(0.65, n.y);
+  vec2 c = stones(mix(vec2(wall.x * 0.11, y * 0.075), w.xz * 0.12, lies) + vec2(bend, 0.0), lies > 0.5 ? dFlat * 0.12 : wider(dWall, vec2(0.11, 0.075)));
+  float some = smoothstep(0.42, 0.62, fb(wall * vec2(0.13, 0.2) + 5.0, wider(dWall, vec2(0.13, 0.2))));
   float joint = (1.0 - smoothstep(0.01, 0.10, c.x)) * some;
-  float seam = (1.0 - smoothstep(0.0, 0.1, abs(thin - 0.5))) * (1.0 - up) * smoothstep(0.35, 0.65, vn(w.xz * 0.21 + 3.0));
-  float grain = fb(wall * 0.9);
+  float seam = (1.0 - smoothstep(0.0, 0.1, abs(thin - 0.5))) * (1.0 - up) * smoothstep(0.35, 0.65, vn(w.xz * 0.21 + 3.0, dFlat * 0.21));
+  float grain = fb(wall * 0.9, dWall * 0.9);
   vec3 col = mix(vec3(0.74,0.26,0.10), vec3(0.97,0.50,0.22), smoothstep(0.2, 0.8, bands * 0.65 + grain * 0.35));
   col = mix(col, vec3(0.86,0.36,0.20), (thin - 0.5) * 0.5 + 0.1);
   col *= 0.93 + 0.14 * c.y;
@@ -113,9 +141,10 @@ vec3 rockColour(vec3 w, vec3 n, out float hgt){
 }
 // The rough face of the stone, up close. It darkens and lightens the colour, and bend tilts the light in the world.
 vec3 rockFace(vec3 col, vec3 w, vec3 n, float far, out vec3 bend){
-  float side = step(0.5 + (texture2D(uTile, w.xz * 0.02).b - 0.5) * 0.16, abs(n.x) / (abs(n.x) + abs(n.z) + 0.001));
+  float side = sideOf(w, n);
   float flat1 = step(0.72, n.y);
-  vec4 d = surface(${LAYER.rock}.0, mix(mix(w.xy, w.zy, side), w.xz, flat1) * 0.21);
+  vec2 at = mix(mix(w.xy, w.zy, side), w.xz, flat1) * 0.21;
+  vec4 d = ${some ? `surface(${LAYER.rock}.0, at, (flat1 > 0.5 ? stepFlat() : stepWall(side)) * 0.21)` : `surface(${LAYER.rock}.0, at)`};
   float near = 1.0 - smoothstep(90.0, 260.0, far);
   bend = mix(mix(vec3(d.y, d.z, 0.0), vec3(0.0, d.z, d.y), side), vec3(d.y, 0.0, d.z), flat1) * near;
   return col * (1.0 + d.w * mix(0.35, 0.85, near));
@@ -125,7 +154,7 @@ vec3 dent(vec3 pos, vec3 n, float hgt, float amount){
   vec3 sx = dFdx(pos), sy = dFdy(pos);
   vec3 r1 = cross(sy, n), r2 = cross(n, sx);
   float det = dot(sx, r1);
-  amount *= 1.0 - smoothstep(60.0, 190.0, length(pos));
+  amount *= steady * (1.0 - smoothstep(60.0, 190.0, length(pos)));
   vec3 g = sign(det) * (dFdx(hgt) * r1 + dFdy(hgt) * r2) * amount;
   // A surface seen exactly from its edge has no slope to measure.
   return abs(det) > 1e-12 ? normalize(abs(det) * n - g) : n;
@@ -135,14 +164,15 @@ vec3 dent(vec3 pos, vec3 n, float hgt, float amount){
 /** Black volcanic rock in tall, broken columns. It needs the code for sandstone as well. */
 export const BASALT_GLSL = /* glsl */ `
 vec3 basalt(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
-  float side = step(0.5 + (texture2D(uTile, w.xz * 0.02).b - 0.5) * 0.16, abs(n.x) / (abs(n.x) + abs(n.z) + 0.001));
+  float side = sideOf(w, n);
   vec2 wall = mix(w.xy, w.zy, side);
+  mat2 dWall = stepWall(side);
   float top = smoothstep(0.6, 0.85, n.y);
-  float wave = fb(wall * vec2(0.2, 0.06)) * 2.2;
-  vec2 tall = stones(vec2(wall.x * 0.34 + wave, wall.y * 0.085 + wave * 0.2)), flat1 = stones(w.xz * 0.30 + wave * 0.3);
+  float wave = fb(wall * vec2(0.2, 0.06), wider(dWall, vec2(0.2, 0.06))) * 2.2;
+  vec2 tall = stones(vec2(wall.x * 0.34 + wave, wall.y * 0.085 + wave * 0.2), wider(dWall, vec2(0.34, 0.085))), flat1 = stones(w.xz * 0.30 + wave * 0.3, stepFlat() * 0.30);
   vec2 c = mix(tall, flat1, step(0.5, top));
   float joint = 1.0 - smoothstep(0.01, 0.13, c.x);
-  float grain = fb(wall * 0.9);
+  float grain = fb(wall * 0.9, dWall * 0.9);
   vec3 col = mix(vec3(0.075,0.066,0.068), vec3(0.21,0.18,0.172), c.y * 0.55 + grain * 0.45);
   col *= 1.0 - joint * 0.62;
   hgt = -joint * 0.35 + c.y * 0.5 + smoothstep(0.0, 0.4, c.x) * 0.22 + grain * 0.3;
@@ -193,10 +223,11 @@ export const DUNES_GLSL = /* glsl */ `
 vec3 strata(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   float side = step(abs(n.x), abs(n.z)), top = smoothstep(0.55, 0.85, n.y);
   vec2 wall = mix(w.zy, w.xy, side);
-  float y = w.y + (fb(w.xz * 0.05) - 0.5) * 6.0, grain = fb(wall * 0.9);
-  float thick = vn(vec2(y * 0.27, 3.7)), thin = vn(vec2(y * 1.15, 19.1)), run = fb(vec2(wall.x * 0.55, wall.y * 0.045 + 7.0));
-  float some = smoothstep(0.44, 0.60, fb(wall * vec2(0.12, 0.05) + 5.0));
-  float joint = (1.0 - smoothstep(0.01, 0.09, stones(vec2(wall.x * 0.13 + fb(wall * 0.2) * 1.4, y * 0.045)).x)) * some * (1.0 - top);
+  mat2 dWall = stepWall(1.0 - side);
+  float y = w.y + (fb(w.xz * 0.05, stepFlat() * 0.05) - 0.5) * 6.0, grain = fb(wall * 0.9, dWall * 0.9);
+  float thick = vn(vec2(y * 0.27, 3.7), stepUp(0.27)), thin = vn(vec2(y * 1.15, 19.1), stepUp(1.15)), run = fb(vec2(wall.x * 0.55, wall.y * 0.045 + 7.0), wider(dWall, vec2(0.55, 0.045)));
+  float some = smoothstep(0.44, 0.60, fb(wall * vec2(0.12, 0.05) + 5.0, wider(dWall, vec2(0.12, 0.05))));
+  float joint = (1.0 - smoothstep(0.01, 0.09, stones(vec2(wall.x * 0.13 + fb(wall * 0.2, dWall * 0.2) * 1.4, y * 0.045), wider(dWall, vec2(0.13, 0.045))).x)) * some * (1.0 - top);
   vec3 col = mix(vec3(0.70,0.42,0.25), vec3(0.95,0.71,0.45), smoothstep(0.2, 0.8, thick * 0.75 + grain * 0.25));
   col = mix(col, vec3(1.0,0.87,0.67), smoothstep(0.62, 0.72, thin) * 0.55);
   col = mix(col, vec3(0.58,0.29,0.19), smoothstep(0.36, 0.26, thin) * 0.6);
