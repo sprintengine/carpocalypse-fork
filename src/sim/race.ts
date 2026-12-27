@@ -31,6 +31,7 @@ import type { Rules } from './rules';
 import { HEFT, LIGHT } from './weight';
 import { BURST, Style, type Award, type Way } from './style';
 import { FIGHT, PAINT, startOf, teamed, teamOf, type Teams } from './teams';
+import { Surf } from './surf';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
 import { G_WORLD, GRAVITY, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
@@ -73,6 +74,8 @@ export type RaceEvent =
   | { type: 'rage'; id: number; at: number }
   /** A vent has thrown somebody into the air. */
   | { type: 'vent'; id: number; at: V3 }
+  /** A wave on the road has reached somebody. */
+  | { type: 'wave'; id: number; at: V3 }
   /** On an arena: a vehicle broke or fell into the lava, and somebody has been put somewhere to start again. */
   | { type: 'broke' | 'back'; id: number; at: V3 }
   /** Somebody is out for good. */
@@ -240,6 +243,8 @@ export class Race {
   readonly moves: Moves;
   /** The one big thing that happens near the end, on a map that has one. */
   readonly calamity: Calamity | null;
+  /** The waves and the blowholes of a road along the sea. */
+  readonly surf: Surf | null;
   /** What lies on the road for anybody to pick up. There is nothing on an arena. */
   readonly pickups: Pickups | null;
   /** How many of the racers are people. They come first, and bots fill the rest. */
@@ -346,6 +351,7 @@ export class Race {
     this.bombs = new Bombs(this, this.damage, this.style);
     this.moves = new Moves(RAPIER, this);
     this.calamity = Calamity.of(RAPIER, this, seed);
+    this.surf = track.map.shore ? new Surf(this, track.map.shore, seed) : null;
     this.pickups = Pickups.of(RAPIER, this);
   }
 
@@ -782,6 +788,7 @@ export class Race {
     this.time += DT;
     const go = this.time >= 0;
     if (!this.contest) this.bots.help();
+    this.surf?.look();
     for (const r of this.racers) {
       if (r.gone) continue;
       if (r.ease && !r.ease.step(DT)) r.ease = null;
@@ -825,6 +832,7 @@ export class Race {
     this.moves.step(DT);
     this.calamity?.step(DT);
     this.rules?.step(DT);
+    this.surf?.step(DT);
     this.outs.step();
     this.rank();
   }

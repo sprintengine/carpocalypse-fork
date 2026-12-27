@@ -9,6 +9,7 @@ import { gulch } from './gulch';
 import { jungle } from './jungle';
 import { scrapyard } from './scrapyard';
 import { snowpark } from './snowpark';
+import { stormcoast } from './stormcoast';
 import type { MapData } from './map';
 import { yard } from './yard';
 
@@ -18,6 +19,7 @@ export const MAPS = {
   snowpark,
   cauldron,
   jungle,
+  stormcoast,
   ember,
   frost,
   gulch,

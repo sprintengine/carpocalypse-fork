@@ -174,7 +174,8 @@ function wayBeside({ name, from, to, off, up, deck }: Beside): Way {
   // On the outside of a bend a road is longer than the main one beside it.
   const { far } = lineOf(points.map(([x, z]): XZ => [x, z]));
   const [begins, lip] = deck.map((d) => far[round((d / long) * n)]);
-  const length = 32;
+  // People who drive on without a boost have to get over it, also in a tanker.
+  const length = 24;
   // The landing is wider than the road, because people come down on it from the side.
   return { ...way, deck: [begins, lip], rails: false, gap: { d: lip, length, ramp: 16, rise: 1.6, deep: 0 }, widths: [[lip + length - 12, SIDE], [lip + length + 4, 8]] };
 }

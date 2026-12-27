@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Avalanche, Boulder, Ember, Tree } from '../sim/calamity';
 import { clamp, lerp, rng, smoothstep } from '../sim/noise';
 import { DT, type Race } from '../sim/race';
+import type { Track } from '../sim/track';
 import { add, v3, type V3 } from '../sim/vec';
 import type { Particles } from './fx';
 import { free } from './kit';
@@ -90,7 +91,8 @@ export class CalamityModel {
 
   private boulder(plan: Boulder): Show {
     const { track } = this.race;
-    const rock = this.solid(boulderGeometry(2, false).scale(plan.r, plan.r, plan.r), stone());
+    const { trail, cloud, bits, stones } = rubble(track);
+    const rock = this.solid(boulderGeometry(2, false).scale(plan.r, plan.r, plan.r), rubble(track).rock());
     this.group.add(rock);
     const at = new THREE.Vector3().copy(plan.at(0)!.a as THREE.Vector3);
     const [old, axis, turn] = [at.clone(), new THREE.Vector3(), new THREE.Quaternion()];
@@ -114,21 +116,21 @@ export class CalamityModel {
           const low = at.y - ground < plan.r + 0.6;
           const foot = v3(at.x, ground + 0.4, at.z);
           const speed = far / Math.max(dt, 1e-3);
-          if (t < 1.2) for (let i = times(26 * few, dt); i > 0; i--) fx.emit(add(foot, v3(any(4), 0, any(4))), v3(any(2), 1, any(2)), { colour: '#d98f5e', size: 2, life: 1.3, alpha: 0.5, grow: 2 });
+          if (t < 1.2) for (let i = times(26 * few, dt); i > 0; i--) fx.emit(add(foot, v3(any(4), 0, any(4))), v3(any(2), 1, any(2)), { colour: trail[0], size: 2, life: 1.3, alpha: 0.5, grow: 2 });
           // Stones come loose and run ahead of it.
-          for (let i = times((t < 1.2 ? 30 : 16) * few, dt); i > 0; i--) fx.emit(add(foot, v3(any(4), 0.5, any(4))), v3(any(5), 4, any(5)), { kind: 'drop', colour: random() < 0.5 ? '#8c4526' : '#b8683c', size: 0.35, life: 1.2, alpha: 1, gravity: 13, grow: 0 });
-          if (low && speed > 4) for (let i = times(speed * 5.5 * few, dt); i > 0; i--) fx.emit(add(foot, v3(any(3), 0.3, any(3))), v3(any(3), 1.6 + random() * 2.5, any(3)), { colour: random() < 0.6 ? '#e3a06c' : '#c97f52', size: 2.6, life: 1.9, alpha: 0.62, grow: 2 });
+          for (let i = times((t < 1.2 ? 30 : 16) * few, dt); i > 0; i--) fx.emit(add(foot, v3(any(4), 0.5, any(4))), v3(any(5), 4, any(5)), { kind: 'drop', colour: stones[random() < 0.5 ? 0 : 1], size: 0.35, life: 1.2, alpha: 1, gravity: 13, grow: 0 });
+          if (low && speed > 4) for (let i = times(speed * 5.5 * few, dt); i > 0; i--) fx.emit(add(foot, v3(any(3), 0.3, any(3))), v3(any(3), 1.6 + random() * 2.5, any(3)), { colour: random() < 0.6 ? cloud : trail[1], size: 2.6, life: 1.9, alpha: 0.62, grow: 2 });
           // It comes down hard after a fall.
           if (low && fallen < -9 && high > fallen + 6 && t - bumped > 0.35) {
             bumped = t;
-            fx.burst(foot, Math.round(26 * few), 9, 4, { colour: '#e3a06c', size: 3.4, life: 2, alpha: 0.7, grow: 2 });
-            fx.burst(foot, Math.round(22 * few), 9, 8, { kind: 'drop', colour: '#9a4f2c', size: 0.42, life: 1.5, alpha: 1, gravity: 13, grow: 0 });
+            fx.burst(foot, Math.round(26 * few), 9, 4, { colour: cloud, size: 3.4, life: 2, alpha: 0.7, grow: 2 });
+            fx.burst(foot, Math.round(22 * few), 9, 8, { kind: 'drop', colour: bits, size: 0.42, life: 1.5, alpha: 1, gravity: 13, grow: 0 });
             this.noises?.blast(this.near(at));
           }
           fallen = high;
         } else if (t >= 0 && was < plan.breaks) {
-          for (const [n, colour] of [[34, '#e3a06c'], [22, '#b8764c']] as const) fx.burst(at, Math.round(n * few), 9, 6, { colour, size: 4.2, life: 2.2, alpha: 0.75, grow: 1.8 });
-          fx.burst(at, Math.round(60 * few), 10, 10, { kind: 'drop', colour: '#9a4f2c', size: 0.6, life: 1.8, alpha: 1, gravity: 13, grow: 0 });
+          for (const [n, colour] of [[34, cloud], [22, trail[1]]] as const) fx.burst(at, Math.round(n * few), 9, 6, { colour, size: 4.2, life: 2.2, alpha: 0.75, grow: 1.8 });
+          fx.burst(at, Math.round(60 * few), 10, 10, { kind: 'drop', colour: bits, size: 0.6, life: 1.8, alpha: 1, gravity: 13, grow: 0 });
           this.noises?.blast(this.near(at));
         }
         rock.visible = t < plan.breaks;
@@ -365,8 +367,12 @@ export class CalamityModel {
 
 const lerped = (a: V3, b: V3, t: number): V3 => v3(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t));
 
-let sandstone: THREE.Material | null = null;
-export const stone = (): THREE.Material => (sandstone ??= rockMaterial(1, true));
+/** What falls down where there is no wood, snow or lava, and the dust of it. The cliffs of the coast are black. */
+interface Rubble { rock: () => THREE.Material; trail: [string, string]; cloud: string; bits: string; stones: [string, string] }
+let [sandstone, black]: (THREE.Material | null)[] = [null, null];
+const SAND: Rubble = { rock: () => (sandstone ??= rockMaterial(1, true)), trail: ['#d98f5e', '#b8764c'], cloud: '#e3a06c', bits: '#9a4f2c', stones: ['#8c4526', '#b8683c'] };
+const BLACK: Rubble = { rock: () => (black ??= rockMaterial(1, true, 'wet')), trail: ['#8f9a9c', '#6f7b7e'], cloud: '#8f9a9c', bits: '#39444a', stones: ['#2c353a', '#4b575c'] };
+export const rubble = (track: Track): Rubble => (track.map.look === 'coast' ? BLACK : SAND);
 
 /** Black rock with fire in its cracks. */
 export function molten(heat: THREE.IUniform<number>): THREE.MeshStandardMaterial {
