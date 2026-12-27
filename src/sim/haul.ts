@@ -25,6 +25,8 @@ const NEAR = 45;
 const AHEAD = 25;
 /** When there is no room before the zone, they come back behind it: on a lap up to so many metres from it, and elsewhere up to so many metres before the road ends. */
 const BEYOND = 60;
+/** Nobody comes back closer than this to where the main road begins. */
+const FIRST = 6;
 const LAST = 12;
 /** A crossing is no closer than this to either end of its side road, because all roads lie on top of each other there. */
 const ENDS = 75;
@@ -113,6 +115,17 @@ export class Hauling {
     const side = rand() < 0.5 ? -1 : 1;
     const edge = [0, 8, -8, 16, -16].flatMap((more) => this.edges(at + more, side)).find((q) => q.p.solid && good(q));
     return edge ?? this.anywhere(at, lead, side, good);
+  }
+
+  /** Where somebody can come back on the main road at a distance, or else the nearest free place before that. They have room for a run-up before any gap. */
+  after(at: number, free: (s: Spot) => boolean): Spot {
+    const good = (q: Spot): boolean => [0, RUN_UP / 2, RUN_UP].every((d) => this.on(q.p.s + d).p.solid) && free(q);
+    for (let s = at; s > FIRST; s -= 8) {
+      const q = this.on(s);
+      const found = [0, 5, -5].map((lane) => ({ ...q, lane })).find(good);
+      if (found) return found;
+    }
+    return this.on(Math.max(FIRST, at));
   }
 
   /** Near the end of the road there may be nothing free where they should come back. Then it is the nearest free place to that, or else the furthest one ahead of the tanker. */

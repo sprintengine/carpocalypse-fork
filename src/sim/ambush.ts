@@ -3,7 +3,7 @@ import type { Crossing } from './haul';
 import type { Heist } from './heist';
 import { clamp, rng } from './noise';
 import type { Race, Racer } from './race';
-import { sub } from './vec';
+import { dot, len, sub } from './vec';
 
 /** How somebody waits beside a crossing: in seconds, when they leave before the right moment, and how much a bot is off. In metres, where they go straight for the tanker, and where they use their boost. */
 const CROSS = { early: 0.15, off: 0.7, aim: 38, boost: 45 };
@@ -13,6 +13,8 @@ const LEAD = 60;
 const LEVEL = 12;
 /** Whoever is this far behind it takes a short cut. */
 const LOST = 160;
+/** A rocket that is behind the tanker by no more than so many metres flies into its oil. A bot is slow to think of that, in this many seconds. */
+const OILS = { near: 34, slow: 0.35 };
 /** A tanker that has stood still for `after` seconds backs off for `long`. */
 const BACK = { after: 0.8, long: 1.3 };
 
@@ -24,6 +26,8 @@ export class Ambush {
   /** How long the tanker has stood still, and how long it still backs off. */
   private stuck = 0;
   private backs = 0;
+  /** For how long a rocket has been after the tanker. */
+  private chased = 0;
 
   constructor(private readonly race: Race, private readonly heist: Heist, private readonly bots: Bots, seed: number) {
     this.rand = rng(seed + 1974);
@@ -52,10 +56,21 @@ export class Ambush {
       if (plan) return this.wait(r, t, plan, track.sampleAt(r.route, r.s).d);
       if (gap < -LEAD) return this.linger(r, -gap - LEAD);
     } else this.plans[r.id] = null;
-    // They have only this one thing in mind.
-    r.fury = { at: t.id, left: 9 };
-    this.bots.drive(r);
+    this.raging(r, () => this.bots.drive(r));
+  }
+
+  /** They have only the tanker in mind while they do this. */
+  private raging(r: Racer, act: () => void): void {
+    r.fury = { at: this.heist.driver, left: 9 };
+    act();
     r.fury = null;
+  }
+
+  /** Whether they have a clean line to the tanker for a rocket, and nobody else has just hit it. */
+  private shoots(r: Racer): boolean {
+    let on = false;
+    this.raging(r, () => (on = this.race.moves.wise(r, () => false, this.heist.tanker)));
+    return on;
   }
 
   /** The tanker keeps to the main road, where the checkpoints are, and backs away from whatever it is stuck on. */
@@ -64,10 +79,23 @@ export class Ambush {
     const { straight } = this.heist.road;
     if (t.branchPick.some((pick, i) => pick !== straight[i])) t.branchPick = [...straight];
     this.bots.drive(t);
+    this.oils(t);
     const stands = time > this.heist.from + 2 && !t.wait && Math.abs(t.vehicle.speed) < 1.5;
     this.stuck = stands ? this.stuck + world.timestep : 0;
     if (this.stuck > BACK.after) [this.stuck, this.backs] = [0, BACK.long];
     if ((this.backs -= world.timestep) > 0) Object.assign(t.controls, { throttle: 0, brake: 1, steer: -Math.sign(t.controls.steer), boost: false });
+  }
+
+  /** It keeps the oil for a rocket right behind it. */
+  private oils(t: Racer): void {
+    const { moves, world } = this.race;
+    const { pos, fwd } = t.vehicle;
+    const near = moves.missiles.some((m) => {
+      const way = sub(m.pos, pos);
+      return m.at === t.id && len(way) < OILS.near && dot(way, fwd) < 0;
+    });
+    this.chased = near ? this.chased + world.timestep : 0;
+    t.controls.move = this.chased > OILS.slow;
   }
 
   /** From the main road, the next short cut brings them back to the tanker. */
@@ -125,7 +153,7 @@ export class Ambush {
     }
     if (v.grounded && left > 30) c.throttle = 1;
     if (left < CROSS.boost && r.fuel > 0.1 && v.speed > 14) c.boost = true;
-    c.move = v.kind === 'truck' && far < 7;
+    c.move = this.shoots(r);
   }
 
   /** They have nothing to wait beside, so they let the tanker come. */

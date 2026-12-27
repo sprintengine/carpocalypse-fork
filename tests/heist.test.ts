@@ -1,10 +1,11 @@
 import { afterEach, beforeAll, expect, test } from 'vitest';
-import { newsOf, opens } from '../src/heisthud';
+import { endOf, newsOf, opens } from '../src/heisthud';
 import { HEIST, heistOf, RAM, WORTH, type Heist, type Hit } from '../src/sim/heist';
 import { trackOf } from '../src/sim/maps';
 import { DT, initPhysics, Race, waitOf, type RaceEvent, type Racer } from '../src/sim/race';
-import { add, len, mul, sub, v3 } from '../src/sim/vec';
-import type { VehicleKind } from '../src/sim/vehicle';
+import { add, dot, len, mul, sub, v3 } from '../src/sim/vec';
+import { MISSILE, MOVES } from '../src/sim/moves';
+import { SPECS, type VehicleKind } from '../src/sim/vehicle';
 
 beforeAll(initPhysics);
 let race: Race;
@@ -29,8 +30,12 @@ const run = (seconds: number, until: () => boolean = () => false): RaceEvent[] =
 };
 /** The round is on, and everybody but these is out of the way, where nothing touches them. */
 const clear = (...but: Racer[]): void => {
-  race.time = Math.max(race.time, 0);
-  for (const r of race.racers) if (!but.includes(r)) r.vehicle.body.setEnabled(false);
+  race.time = Math.max(race.time, game.from);
+  for (const r of race.racers) if (!but.includes(r)) {
+    r.vehicle.body.setEnabled(false);
+    // Nor do they shoot from there.
+    r.charge = -Infinity;
+  }
 };
 /** Puts somebody on the main road at this place, going this fast. */
 const put = (r: Racer, s: number, speed = 0, lane = 0): void => {
@@ -58,6 +63,8 @@ test('one tanker with a heavy weight starts against nine others, none of whom ha
   make(['tanker', 'bike']);
   expect(race.racers).toHaveLength(HEIST.size);
   expect(race.racers.filter((r) => r.vehicle.kind === 'tanker')).toEqual([game.tanker]);
+  // Whatever they have picked, everybody else has the rockets.
+  expect(others().every((r) => r.vehicle.kind === 'jeep')).toBe(true);
   expect(race.racers.map((r) => game.heavy(r))).toEqual(race.racers.map((r) => r === game.tanker));
   // The tanker has a clear start.
   for (const r of others()) expect(len(sub(r.vehicle.pos, game.tanker.vehicle.pos))).toBeGreaterThan(35);
@@ -65,12 +72,11 @@ test('one tanker with a heavy weight starts against nine others, none of whom ha
 
 test.each([[1], [2], [3], [5]])('with %i people, each round has another driver, and people drive before bots do', (n) => {
   make(Array.from({ length: n }, (_, i) => (['jeep', 'bike', 'truck', 'buggy'] as const)[i % 4]), n);
-  const own = race.racers.map((r) => game.own[r.id]);
   const drivers = [game.driver];
   for (let i = 1; i < HEIST.rounds; i++) {
     next();
     drivers.push(game.driver);
-    expect(race.racers.map((r) => r.vehicle.kind)).toEqual(own.map((kind, id) => (id === game.driver ? 'tanker' : kind)));
+    expect(race.racers.map((r) => r.vehicle.kind)).toEqual(race.racers.map((r) => (r.id === game.driver ? 'tanker' : 'jeep')));
     expect(game.whole).toBe(1);
   }
   expect(new Set(drivers).size).toBe(HEIST.rounds);
@@ -117,11 +123,11 @@ test('after three minutes the attackers have won the round', () => {
 
 /** Drives into the tanker from one side, this much faster than it. */
 const ram = (from: 'side' | 'front' | 'behind', speed: number): Hit[] => {
-  make(['jeep', 'truck']);
+  make(['jeep', 'jeep']);
   const hits: Hit[] = [];
   game.watch = (hit) => hits.push(hit);
   const t = game.tanker;
-  const r = others().find((o) => o.vehicle.kind === 'truck')!;
+  const [r] = others();
   clear(t, r);
   for (const o of [t, r]) {
     o.bot = false;
@@ -160,13 +166,13 @@ test('a bomb below the tanker takes fifty, and the last hit brings more points a
   const [a, b] = others();
   clear(game.tanker);
   run(0.1);
-  game.bombed(game.tanker, 1, a);
+  game.bombed(game.tanker, 1, a, 'bomb');
   expect(game.health).toBe(HEIST.health - HEIST.bomb);
   // Nobody hurts themselves for points, and nobody gets more than there is left.
-  game.bombed(game.tanker, 1, game.tanker);
+  game.bombed(game.tanker, 1, game.tanker, 'bomb');
   expect(game.health).toBe(HEIST.health - HEIST.bomb);
   game.health = 20;
-  game.bombed(game.tanker, 1, b);
+  game.bombed(game.tanker, 1, b, 'bomb');
   expect(game.how).toBe('blown');
   expect([a, b].map((r) => game.points[r.id])).toEqual([HEIST.bomb, 20 + WORTH.last]);
   const events = run(0.1);
@@ -195,7 +201,7 @@ test('being put back on the road costs the tanker a tenth of its health, also wh
   expect(game.health).toBeCloseTo(HEIST.health * (1 - 2 * HEIST.reset), 5);
 });
 
-test('a wrecked attacker is back after three seconds, ahead of the tanker and out of its way', () => {
+test('a wrecked bot is back after three seconds, ahead of the tanker and out of its way', () => {
   for (const seed of [1, 2, 3, 4]) {
     make(['jeep'], seed);
     const t = game.tanker;
@@ -219,7 +225,7 @@ test('a wrecked attacker is back after three seconds, ahead of the tanker and ou
   }
 });
 
-test('near the end of the road a wrecked attacker is still ahead of the tanker, and never in its way', () => {
+test('near the end of the road a wrecked bot is still ahead of the tanker, and never in its way', () => {
   make([], 6);
   const t = game.tanker;
   clear(t);
@@ -239,10 +245,146 @@ test('near the end of the road a wrecked attacker is still ahead of the tanker, 
   }
 });
 
+/** Both of them drive, and nobody else is there. The tanker is `far` metres ahead. */
+const chase = (far: number): { t: Racer; r: Racer } => {
+  make(['jeep', 'jeep']);
+  const [t, r] = [game.tanker, others().find((o) => !o.bot)!];
+  clear(t, r);
+  for (const o of [t, r]) o.bot = false;
+  put(t, 200, 20);
+  put(r, 200 - far, 20);
+  run(0.1);
+  for (const o of [t, r]) Object.assign(o.controls, { throttle: 1, brake: 0, steer: 0, boost: false });
+  r.charge = t.charge = 1;
+  return { t, r };
+};
+
+test('people start behind the tanker, and come back behind it, with the tanker in front of them', () => {
+  for (const seed of [1, 2, 3]) {
+    make(['jeep', 'bike', 'truck', 'buggy'], seed);
+    const t = game.tanker;
+    const people = others().filter((r) => !r.bot);
+    const back = (r: Racer): number => t.progress - r.progress;
+    for (const r of people) {
+      expect(back(r)).toBeGreaterThan(30);
+      expect(back(r)).toBeLessThan(70);
+    }
+    const [r] = people;
+    clear(t, r);
+    t.remote = true;
+    put(t, 700);
+    put(r, 760);
+    run(0.2);
+    race.throwRider(r);
+    run(HEIST.wait + 1, () => r.vehicle.crewed && !r.wait);
+    expect(back(r)).toBeGreaterThan(20);
+    // A rocket reaches it from there.
+    expect(back(r)).toBeLessThan(MISSILE.far);
+    expect(dot(r.vehicle.fwd, sub(t.vehicle.pos, r.vehicle.pos))).toBeGreaterThan(0);
+  }
+});
+
+test('a rocket takes a lot of health from the tanker, and flies past every other Jeep on its way', () => {
+  const { t, r } = chase(40);
+  const mate = others().find((o) => o !== r)!;
+  mate.vehicle.body.setEnabled(true);
+  put(mate, 180, 20);
+  mate.bot = false;
+  const hits: Hit[] = [];
+  game.watch = (hit) => hits.push(hit);
+  expect(race.moves.target(r)).toBe(t);
+  const was = { ...mate.vehicle.body.linvel() };
+  r.controls.move = true;
+  const seen = run(2, () => hits.length > 0);
+  expect(hits).toMatchObject([{ n: HEIST.rocket, by: r, what: 'rocket' }]);
+  expect(game.points[r.id]).toBe(HEIST.rocket);
+  expect(seen.filter((e) => e.type === 'struck').map((e) => e.id)).toEqual([t.id]);
+  expect(mate.vehicle.body.linvel().y).toBeLessThan(was.y + 2);
+  expect(mate.vehicle.lost).toBe(0);
+});
+
+test('the rocket is ready again sooner than in a race, and only here', () => {
+  const { r } = chase(150);
+  r.controls.move = true;
+  run(0.1);
+  expect(r.charge).toBeLessThan(0.1);
+  run(HEIST.reload + 0.2);
+  expect(r.charge).toBe(1);
+  expect(HEIST.reload).toBeLessThan(MOVES.jeep.again);
+  const plain = new Race(trackOf('canyon'), ['jeep'], 1);
+  plain.time = 1;
+  plain.racers[0].charge = 0;
+  for (let t = 0; t < HEIST.reload; t += DT) plain.step();
+  expect(plain.racers[0].charge).toBeCloseTo(HEIST.reload / MOVES.jeep.again, 1);
+  plain.dispose();
+});
+
+test('oil that the driver lets out while a rocket comes stops it, and too early or without any it hits', () => {
+  const shot = (oil: number | null): number => {
+    const { t, r } = chase(45);
+    r.controls.move = true;
+    for (let time = 0; time < 2.5; time += DT) {
+      if (oil !== null && time >= oil && time < oil + DT) t.controls.move = true;
+      race.step();
+    }
+    return HEIST.health - game.health;
+  };
+  expect(shot(null)).toBe(HEIST.rocket);
+  expect(shot(0.3)).toBe(0);
+  // At the last moment it blows up close behind the tanker, and that costs nothing either.
+  expect(shot(1.3)).toBe(0);
+});
+
+test('the tanker is slower than in a race, whoever drives it, a boost still helps, and a Jeep is faster', () => {
+  const top = (who: 't' | 'r', boost: boolean): number => {
+    const pair = chase(60);
+    const o = pair[who];
+    o.fuel = 1;
+    // It goes straight on for a while from there.
+    put(o, 100, 24);
+    let most = 0;
+    for (let time = 0; time < 4; time += DT) {
+      Object.assign(o.controls, { throttle: 1, boost });
+      race.step();
+      most = Math.max(most, o.vehicle.speed);
+    }
+    return most;
+  };
+  const [plain, fast] = [top('t', false), top('t', true)];
+  expect(plain).toBeLessThan(SPECS.tanker.vmax * 0.9);
+  expect(fast).toBeGreaterThan(plain * 1.12);
+  expect(top('r', false)).toBeGreaterThan(plain * 1.15);
+});
+
+test('once a round is over it is known who drives next, and it stays so unless they leave', () => {
+  make(['jeep', 'jeep', 'jeep']);
+  expect(game.next).toBe(-1);
+  game['end']('late');
+  const { next: named } = game;
+  expect(named).not.toBe(game.driver);
+  expect(race.racers[named].bot).toBe(false);
+  run(1);
+  expect(game.next).toBe(named);
+  // A bot has taken over from them, and the third one is still there.
+  race.racers[named].bot = true;
+  run(0.1);
+  const other = game.next;
+  expect([named, game.driver]).not.toContain(other);
+  expect(race.racers[other].bot).toBe(false);
+  run(HEIST.rest, () => game.round === 2);
+  expect(game.driver).toBe(other);
+  next();
+  game['end']('late');
+  // There is nobody after the last one.
+  expect([game.round, game.next]).toEqual([3, -1]);
+});
+
 test('a driver who touches nothing pays nothing until the bot takes over, and pays for standing still once they have', () => {
   const idle = (touch: number): { health: number; bot: boolean } => {
     make(['jeep']);
     game.sit(game.tanker);
+    // Reading what to do is not sleeping.
+    run(game.from - race.time - 0.05);
     clear(game.tanker);
     Object.assign(game.tanker, { bot: false });
     for (let time = 0; time < HEIST.still.seconds + 1.2; time += DT) {
@@ -274,7 +416,7 @@ test('whoever plays alone is told before the first round who drives, and only th
   race.judge = false;
   expect(opens(race, game)).toBe(false);
   race.judge = true;
-  run(-race.time + 0.1);
+  run(game.from - race.time + 0.1);
   expect(opens(race, game)).toBe(false);
 });
 
@@ -311,14 +453,28 @@ test('whoever has the most points wins', () => {
   expect(b.place).toBe(1);
 });
 
+test('after a round everybody reads who has won, why, and who drives next', () => {
+  const called = (id: number): string => ['Ada', 'Ben', 'Cleo'][id];
+  const end = (mine: number, how: Heist['how'], last: number, next: number): string[] => {
+    const { won, good, why, next: then } = endOf(mine, { driver: 0, how, last, next }, called);
+    return [won, String(good), why, then];
+  };
+  expect(end(1, 'blown', 2, 1)).toEqual(['The attackers win!', 'true', 'Cleo blew it up', 'Next: you drive the tanker!']);
+  expect(end(0, 'blown', 2, 1)).toEqual(['The attackers win!', 'false', 'Cleo blew it up', 'Next: Ben drives the tanker']);
+  expect(end(2, 'home', 1, 1)).toEqual(['The tanker wins!', 'false', 'Ada got to the green light', 'Next: Ben drives the tanker']);
+  expect(end(0, 'home', 1, -1).slice(0, 3)).toEqual(['The tanker wins!', 'true', 'You got to the green light']);
+  expect(end(2, 'late', 1, 1)[2]).toMatch(/too slow/);
+});
+
 test('everybody reads in plain words which side they are on, and how the round ended', () => {
   const called = (id: number): string => ['Ada', 'Ben', 'Cleo'][id];
-  const said = (mine: number, e: Parameters<typeof newsOf>[0], how: Heist['how'] = null, last = -1): string | undefined => newsOf(e, mine, { driver: 0, how, last, missed: false }, called, 6)?.text;
+  const said = (mine: number, e: Parameters<typeof newsOf>[0], how: Heist['how'] = null, last = -1): string | undefined => newsOf(e, mine, { driver: 0, how, last, passed: 2 }, called, 6)?.text;
   const e = { id: 0, at: v3() };
   expect(said(0, { type: 'round', what: 'begins', ...e })).toMatch(/You drive the tanker/);
-  expect(said(1, { type: 'round', what: 'begins', ...e })).toMatch(/Ada drives the tanker/);
+  expect(said(1, { type: 'round', what: 'begins', ...e })).toMatch(/Blow up the tanker/);
   expect(said(1, { type: 'tanker', what: 'blown', ...e }, 'blown', 1)).toMatch(/You blew it up/);
   expect(said(2, { type: 'tanker', what: 'blown', ...e }, 'blown', 1)).toMatch(/Ben blew it up/);
-  expect(said(1, { type: 'tanker', what: 'home', ...e }, 'home')).toMatch(/Ada got away/);
+  expect(said(1, { type: 'tanker', what: 'home', ...e }, 'home')).toMatch(/got away/);
+  expect(said(0, { type: 'tanker', what: 'passed', ...e })).toMatch(/5 green lights/);
   expect(said(1, { type: 'round', what: 'ends', ...e }, 'late')).toMatch(/Out of time/);
 });

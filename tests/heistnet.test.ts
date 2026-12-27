@@ -104,8 +104,14 @@ test('whoever comes late attacks, starts with no points, and can still drive the
   const late = new Friend(net, WIFI, 'bike', 'scrapyard', undefined, 'heist');
   late.link.open(friends[0].link.lobby!.code);
   net.run(1);
+  // The tanker has been hit already, and that is no news for whoever comes in: until they know about it, their page must not take it for a whole one.
+  game.health = 300;
+  const before: number[] = [];
   late.link.jump();
-  net.run(1);
+  net.run(1, () => late.race && !rules(late.race).known && before.push(rules(late.race).whole));
+  expect(before.length).toBeGreaterThan(0);
+  expect(rules(late.race!).known).toBe(true);
+  expect(rules(late.race!).whole).toBeLessThan(0.5);
   expect(late.race).not.toBeNull();
   expect(late.you).not.toBe(game.driver);
   expect(game.points[late.you]).toBeLessThan(40);
@@ -169,7 +175,7 @@ test('nobody gets the tanker while they are away, but they do when they are back
 
 test('the driver whose tanker is put back pays for it once, on every screen', () => {
   const { net, friends } = start(2);
-  net.run(4);
+  net.run(8);
   const [driver] = friends.filter(drives);
   const game = rules(serverOf(net));
   const roads: number[] = [];
@@ -214,4 +220,83 @@ test('strangers can come into an open match until shortly before the end of its 
   expect(room['joinable']).toBe(true);
   serverOf(net).time = game.from + HEIST.limit * 0.9;
   expect(room['joinable']).toBe(false);
+});
+
+test('the rocket of a friend takes the same health from the tanker on every screen', () => {
+  const { net, friends } = start(2);
+  net.run(8);
+  const [driver] = friends.filter(drives);
+  const [other] = friends.filter((f) => !drives(f));
+  const server = serverOf(net);
+  const game = rules(server);
+  const hits: number[] = [];
+  game.watch = (hit) => void (hit.what === 'rocket' && hit.by!.id === other.you && hits.push(hit.n));
+  // Nobody else shoots, and both of them stand on the road, one behind the other.
+  for (const r of server.racers) if (!r.remote) r.charge = -Infinity;
+  const { p } = game.road.on(400);
+  for (const [f, back] of [[driver, 0], [other, 40]] as const) {
+    const r = f.race!.racers[f.you];
+    f.race!.put(r, { x: p.x - p.tx * back, y: p.y + 1.1, z: p.z - p.tz * back }, Math.atan2(p.tx, p.tz));
+    Object.assign(r, { s: p.s - back, progress: p.s - back - f.race!.track.startS });
+  }
+  // Neither of them does anything but this.
+  driver.thumbs = (r) => Object.assign(r.controls, { throttle: 0, brake: 0, steer: 0, boost: false, move: false });
+  let shot = false;
+  other.thumbs = (r) => {
+    driver.thumbs!(r);
+    if (shot || net.now < aims) return;
+    r.charge = 1;
+    r.controls.move = shot = true;
+  };
+  // The bot may have shot a moment ago, and nobody believes in two so soon after each other.
+  const aims = net.now + 1800;
+  net.run(4);
+  expect(hits).toEqual([HEIST.rocket]);
+  agree(net, ...friends);
+  expect(rules(driver.race!).points[other.you]).toBeGreaterThanOrEqual(HEIST.rocket);
+});
+
+test('oil that stops a rocket on the screen of a driver far away also stops it on the server', () => {
+  const far = { delay: 70, jitter: 0, loss: 0 };
+  const { net, friends } = racing([far, far], 'scrapyard', undefined, 'heist');
+  net.run(8);
+  const [driver] = friends.filter(drives);
+  const [other] = friends.filter((f) => !drives(f));
+  const server = serverOf(net);
+  const game = rules(server);
+  // How often a rocket has hit on the server, and on the screen of the driver.
+  let [hits, struck] = [0, 0];
+  game.watch = (hit) => void (hit.what === 'rocket' && hit.by!.id === other.you && hits++);
+  const { moves } = driver.race!;
+  const strike = moves['strike'].bind(moves);
+  moves['strike'] = (...hit) => (hit[0].id === other.you && struck++, strike(...hit));
+  for (const r of server.racers) if (!r.remote) r.charge = -Infinity;
+  /** The driver lets the oil out once the rocket is so many metres away on their own screen. */
+  const shoot = (oil: number): number[] => {
+    const { p } = game.road.on(200);
+    for (const [f, back] of [[driver, 0], [other, 45]] as const) {
+      const r = f.race!.racers[f.you];
+      f.race!.put(r, { x: p.x - p.tx * back, y: p.y + 1.1, z: p.z - p.tz * back }, Math.atan2(p.tx, p.tz));
+      Object.assign(r, { s: p.s - back, progress: p.s - back - f.race!.track.startS });
+    }
+    [hits, struck] = [0, 0];
+    let shot = false;
+    const aims = net.now + 1800;
+    other.thumbs = (r) => {
+      Object.assign(r.controls, { throttle: 0.6, brake: 0, steer: 0, boost: false, move: false });
+      if (shot || net.now < aims) return;
+      r.charge = 1;
+      r.controls.move = shot = true;
+    };
+    driver.thumbs = (r) => {
+      const comes = moves.missiles.some((m) => m.at === r.id && gap(m.pos, r.vehicle.pos) < oil);
+      Object.assign(r.controls, { throttle: 0.6, brake: 0, steer: 0, boost: false, move: comes });
+      if (!comes) r.charge = 1;
+    };
+    net.run(4.5);
+    return [struck, hits];
+  };
+  expect(shoot(0)).toEqual([1, 1]);
+  // It has hit on the server before that hears of the oil.
+  expect(shoot(8)).toEqual([0, 0]);
 });
