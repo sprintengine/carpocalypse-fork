@@ -722,9 +722,10 @@ body:not(.race) #yard, .settings #yard { display: none; }
 .heist #told { display: block; position: absolute; left: 4vw; right: 4vw; top: calc(max(10px, env(safe-area-inset-top)) + clamp(76px, 19vh, 150px)); text-align: center; font-size: clamp(20px, 4.6vh, 40px); text-shadow: 0 2px 0 rgb(30 10 5 / .7), 0 0 14px rgb(30 10 5 / .8); opacity: 0; }
 .heist #told.loud { font-size: clamp(22px, min(7.6vh, 4.6vw), 66px); }
 .heist #told.order { font-size: clamp(28px, min(11.5vh, 6vw), 100px); line-height: 1; white-space: pre-line; color: #fff; text-shadow: 0 0 .12em #17131c, 0 .06em 0 #17131c, 0 0 .5em rgb(30 10 5 / .8); }
-.heist #wow { top: 34%; }
+/* The signs of the tanker and of the next light are mostly at the height of the horizon, so praise stands above them. */
+.heist #wow { top: 24%; }
 .heist #big { top: 43%; }
-/* The rocket button draws attention to itself while the tanker is in range, until they have used it once. For the driver the oil does when a rocket comes. */
+/* The rocket button draws attention to itself while the tanker is in range, until they have shot once. For the driver the oil does when a rocket comes. */
 .heist.aims:not(.fired) :is(#move, .trick) svg, .heist.hauls.hunted.primed :is(#move, .trick) svg { animation: press .5s ease-in-out infinite alternate; }
 @keyframes press { from { scale: 1; filter: drop-shadow(0 0 0 #ffe23a); } to { scale: 1.45; filter: drop-shadow(0 0 12px #ffe23a); } }
 .heist #flash { display: block; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(#fff6d8, #ff8a1c); opacity: 0; }
@@ -733,7 +734,8 @@ body:not(.race) #yard, .settings #yard { display: none; }
 /* Right above the tanker its sign has a point that shows which one it is. */
 .heist #tags > :nth-child(2):not(.off)::after { content: ""; border: clamp(8px, 1.9vh, 14px) solid transparent; border-top-color: #ff7a2a; border-bottom-width: 0; filter: drop-shadow(0 0 2px #17131c); }
 .heist #tags > :nth-child(2) svg { width: clamp(44px, 10vh, 76px); }
-.heist #tags > :last-child b { font-size: clamp(34px, 9.5vh, 72px); line-height: 1; color: #ffe23a; text-shadow: 0 0 5px #17131c, 0 3px 0 #17131c; opacity: 0; }
+.heist #tags > :last-child b { position: relative; font-size: clamp(34px, 9.5vh, 72px); line-height: 1; color: #ffe23a; text-shadow: 0 0 5px #17131c, 0 3px 0 #17131c; opacity: 0; }
+.heist:not(.hauls) #tags > :last-child b { top: calc(-.5em - clamp(34px, 8.4vh, 56px)); }
 .heist #tags > div { font-size: clamp(16px, 3.2vh, 24px); }
 .heist #tags > div svg { width: clamp(34px, 7.4vh, 58px); overflow: visible; }
 .heist #tally:not([hidden]) { display: grid; gap: .25em; position: absolute; left: 50%; translate: -50%; top: calc(max(8px, env(safe-area-inset-top)) + clamp(17px, 4vh, 32px) * 2 + 18px); width: min(17em, 78vw); margin: 0; padding: .5em .7em .55em; list-style: none; background: rgb(24 14 18 / .78); font-size: clamp(17px, 4.6vh, 32px); line-height: 1.15; }

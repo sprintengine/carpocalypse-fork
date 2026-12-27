@@ -22,6 +22,8 @@ const ICON = {
 export const HURT = { smokes: 0.5, burns: 0.25 };
 /** How long big words stay, in milliseconds: the order before a round until the camera is back at the own vehicle, and how a round ended until the table comes, which says it as well. */
 const SAYS = { order: (HEIST.ready / PACE - 1.2) * 1000, end: 1900 };
+/** How long the order stays for whoever comes in during a round, in milliseconds. */
+const LATE = 2600;
 /** The table comes so many seconds after the end of a round, because first they see the explosion. */
 const TABLE = 1.7 * PACE;
 /** How many lines the table between two rounds has at most, besides the one of this player. */
@@ -77,6 +79,8 @@ export class HeistHud {
   /** The number over the tanker, and until when it stays there. */
   private lost = 0;
   private lostTill = 0;
+  /** Until when the order is on the screen. */
+  private orderTill = 0;
   private readonly touch = document.body.classList.contains('touch');
   private turned = false;
   /** When this player could last drive off. */
@@ -144,8 +148,11 @@ export class HeistHud {
     const { race, game, mine, drives } = this;
     const me = race.racers[mine];
     // Not before the race moves: it waits while a phone is upright, and nobody would see the words by then.
-    if (!this.greeted && race.time > this.made) {
-      if (opens(race, game)) this.happened({ type: 'round', what: 'begins', id: game.driver, at: game.tanker.vehicle.pos });
+    if (!this.greeted && game.known && race.time > this.made) {
+      const begins = { type: 'round', what: 'begins', id: game.driver, at: game.tanker.vehicle.pos } as const;
+      if (opens(race, game)) this.happened(begins);
+      // Nobody else tells whoever comes in while a round is on what to do.
+      else if (!race.judge && race.time > game.from + 1 && game.ended === null) this.order(newsOf(begins, mine, game, this.nameOf, this.stops.length)!, LATE);
       this.greeted = true;
     }
     document.body.classList.toggle('hauls', drives);
@@ -187,11 +194,12 @@ export class HeistHud {
     // On a phone that lies on its side, the pedals are at both ends.
     const edge = Math.min(0.92, 1 - (this.touch && !upright ? 330 : 84) / screenNow.wide);
     const { pos: at } = game.tanker.vehicle;
-    const early = this.opens;
+    // Its sign would run through the big words, so it waits until they are gone.
+    const early = this.opens || now < this.orderTill;
     this.pointers.point(0, pos, p, on && drives && !early ? 7 : Infinity, camera, edge);
-    // While everybody looks at the tanker, it needs no sign.
     this.pointers.point(1, pos, at, on && !drives && !early ? 4.4 : Infinity, camera, edge);
-    this.pointers.point(2, at, at, now < this.lostTill ? (drives ? 3.6 : 3) : Infinity, camera, edge);
+    // The number stands above the sign of the tanker. The driver has no such sign, so it is on the tanker itself, away from the one of the next light.
+    this.pointers.point(2, at, at, now < this.lostTill ? (drives ? 1.6 : 4.4) : Infinity, camera, edge);
     // Without this somebody who took a short cut would wonder why the zone stays shut.
     if (drives && game.missed && !this.turned) tell('You missed a green light. Turn round!', false, true, 5200);
     this.turned = game.missed;
@@ -203,8 +211,14 @@ export class HeistHud {
     const news = newsOf(e, this.mine, this.game, this.nameOf, this.stops.length);
     if (!news) return;
     const order = e.type === 'round' && e.what === 'begins';
-    tell(news.text, news.good, news.loud, order ? SAYS.order : news.loud ? SAYS.end : 2600);
-    $('#told').classList.toggle('order', order);
+    if (order) this.order(news, SAYS.order);
+    else tell(news.text, news.good, news.loud, news.loud ? SAYS.end : 2600);
+  }
+
+  private order({ text, good }: News, stays: number): void {
+    tell(text, good, true, stays);
+    $('#told').classList.add('order');
+    this.orderTill = performance.now() + stays;
   }
 
   private line(id: number, place: number): HTMLElement {
