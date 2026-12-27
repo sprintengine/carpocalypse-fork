@@ -144,7 +144,7 @@ export class Bombs {
       const { body } = v;
       body.setLinvel(add(body.linvel(), v3((way.x / flat) * PUSH.away * k, PUSH.up * k, (way.z / flat) * PUSH.away * k)), true);
       body.setAngvel(add(body.angvel(), mul(v.fwd, (r.id % 2 ? 1 : -1) * 1.6 * k)), true);
-      // Whoever it hit loses a wheel, or their rider. The others near it are only pushed.
+      // Whoever it hit loses a wheel. The others near it are only pushed.
       if (r === by) this.damage.bombed(r, at);
     }
   }
