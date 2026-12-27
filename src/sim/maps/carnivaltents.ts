@@ -3,7 +3,7 @@ import { nearestOf } from '../nearest';
 import { rng } from '../noise';
 import type { PropShape } from '../props';
 import { carnivalLand } from './carnivalland';
-import { beside, HALF, HUB, onLap, POND, START } from './carnivalroute';
+import { beside, HALF, HUB, onLap, POND } from './carnivalroute';
 import { carnivalWays } from './carnivalways';
 import type { Scatter } from './map';
 
@@ -53,13 +53,12 @@ function place(): Tent[] {
     if (p) rolls.push(p);
   }
   const out: Tent[] = [];
-  // Two rows of stalls beside the straight at the start.
-  for (let s = 40; s < 190; s += 15) for (const side of [-1, 1]) {
+  // Two rows of stalls beside the straight at the start, so close to each other that nobody gets caught between two of them.
+  for (let s = 42; s < 190; s += 12) for (const side of [-1, 1]) {
     const [x, z] = beside(s, side * 18);
     const { tx, tz } = onLap(s);
-    // The arch over the start line stands between two of them.
-    if (Math.abs(s - START) < 7 || free(x, z) < ROOM + STALL.wide / 2) continue;
-    out.push({ x, z, r: hypot(STALL.long, STALL.wide) / 2, kind: 'stall', turn: Math.atan2(tx * side, tz * side), long: STALL.long, wide: STALL.wide, cloth: CLOTH[Math.floor(s / 15 + (side > 0 ? 1 : 0)) % 4], stripes: 7 });
+    if (free(x, z) < ROOM + STALL.wide / 2) continue;
+    out.push({ x, z, r: hypot(STALL.long, STALL.wide) / 2, kind: 'stall', turn: Math.atan2(tx * side, tz * side), long: STALL.long, wide: STALL.wide, cloth: CLOTH[Math.floor(s / 12 + (side > 0 ? 1 : 0)) % 4], stripes: 7 });
   }
   const r = rng(11);
   for (let i = 0, tents = 0; i < 3000 && tents < 62; i++) {

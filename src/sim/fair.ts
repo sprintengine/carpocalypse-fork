@@ -23,7 +23,7 @@ export const FLOOR = { turn: -0.75, take: 1.5 };
 export const BUMP = { push: 6, up: 1.5, round: 0.35, high: 1.65 };
 /** Popcorn slows people down towards `pace`. Heavy vehicles plough through it, and that is what keeps this map fair for them. */
 export const CORN = { pace: 19, drag: 2.3 };
-export const DEEP: Record<VehicleKind, number> = { jeep: 1.2, buggy: 0.9, bike: 1.1, truck: 0.1, tanker: 0.1 };
+export const DEEP: Record<VehicleKind, number> = { jeep: 1.2, buggy: 0.9, bike: 1.2, truck: 0.1, tanker: 0.1 };
 
 /** 0 while the mouth is open, 1 while the teeth rattle, and 2 while they are down. `since` is the seconds since they came down, and negative before that. It follows from the time of the race alone. */
 export function biteAt(time: number): { state: 0 | 1 | 2; since: number } {
