@@ -384,9 +384,10 @@ export class Race {
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
     this.bombs = new Bombs(this, this.damage, this.style);
     this.moves = new Moves(RAPIER, this);
+    // The calamity of a map with a train is that train.
+    this.railway = track.map.rail ? new Railway(this, track.map.rail, seed) : null;
     this.calamity = Calamity.of(RAPIER, this, seed);
     this.surf = track.map.shore ? new Surf(this, track.map.shore, seed) : null;
-    this.railway = track.map.rail ? new Railway(this, track.map.rail, seed) : null;
     this.fair = track.map.fair ? new Rides(this, track.map.fair, seed) : null;
     this.pickups = Pickups.of(RAPIER, this);
   }
@@ -594,9 +595,9 @@ export class Race {
     if (lip && track.sampleAt(route, s).solid) s = lip.s - RUN_UP;
     let behind = 6;
     if (track.net) {
-      // The same in metres along the way. A gap without lava in it is short, or has a lake below it, and people just drive on there.
+      // The same in metres along the way. A gap without lava in it is short, or has a lake below it, and people just drive on there. But nobody should drop onto a train.
       const d = track.sampleAt(route, r.s).d - behind;
-      const hole = route.samples.find((q) => !q.solid && q.d > d && q.d < d + RUN_UP && track.lavaAt(q.x, q.z) > -Infinity);
+      const hole = route.samples.find((q) => !q.solid && q.d > d && q.d < d + RUN_UP && (track.lavaAt(q.x, q.z) > -Infinity || (q.deck && track.map.rail)));
       if (hole && track.ahead(route, r.s, -behind, r.branchPick).solid) behind += d + RUN_UP - hole.d;
     }
     // Nobody can take a run-up from just before a gap, so whoever burns there goes on behind it.
@@ -613,13 +614,17 @@ export class Race {
     }
     // Nobody comes back where something is about to come down on them.
     const from = track.net ? r.s - 6 : p.s;
-    const free = (at: V3): boolean => this.calamity?.safe(at, r.wait) !== false && this.fair?.safe(at) !== false;
-    for (let back = 4; back < 170 && !free(this.roadPoint(p, 0, 1.2)); back += 4) {
+    for (let back = 4; back < 170 && !this.safe(this.roadPoint(p, 0, 1.2), r.wait); back += 4) {
       const q = track.net ? track.ahead(route, from, 6 - behind - back, r.branchPick) : track.sampleAt(route, from - back);
       // The run-up to a leap has to stay long enough.
       if (q.solid && (track.net || track.sampleAt(route, q.s + RUN_UP).solid)) p = q;
     }
     return { route, p };
+  }
+
+  /** Whether nothing big moves or stands where somebody would come back now, who then has to wait for so many seconds. */
+  safe(at: V3, wait: number): boolean {
+    return this.calamity?.safe(at, wait) !== false && this.fair?.safe(at) !== false && this.railway?.safe(at, wait) !== false;
   }
 
   /** Looks for a lane with nobody in it. A narrow road has fewer of them. */

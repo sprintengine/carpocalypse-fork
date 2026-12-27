@@ -1,7 +1,8 @@
 import { clamp, fbm, lerp, smoothstep } from '../noise';
+import { farOf } from './along';
 import { byRails, HALF, RAIL_Y } from './runawayroute';
-import { MINE } from './runawayscene';
-import { farOf, runawayWays } from './runawayways';
+import { runawayWays } from './runawayways';
+import { MINE, mineEnds } from './runawayworks';
 
 const CELL = 32;
 /** `deep` is how much of the ridge over the mine there is. */
@@ -12,11 +13,12 @@ let spots: Map<number, Spot[]> | null = null;
 /** The points of all roads by squares. A bridge says nothing about how high the ground is. */
 function roads(): Map<number, Spot[]> {
   const map = new Map<number, Spot[]>();
+  const [from, to] = mineEnds();
   for (const w of runawayWays()) {
     const far = w.name === MINE.road ? farOf(w.points) : null;
     for (const [i, [x, z, y]] of w.points.entries()) {
       const k = key(Math.floor(x / CELL), Math.floor(z / CELL));
-      const deep = far ? smoothstep(MINE.from - 1, MINE.from + 5, far[i]) * smoothstep(MINE.to + 1, MINE.to - 5, far[i]) : 0;
+      const deep = far ? smoothstep(from + 2, from + 8, far[i]) * smoothstep(to - 2, to - 8, far[i]) : 0;
       const spot: Spot = [x, z, w.half, w.deck ? null : y, deep];
       const list = map.get(k);
       if (list) list.push(spot);

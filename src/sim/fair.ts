@@ -1,6 +1,7 @@
+import { Mire } from './mire';
 import { clamp, rng } from './noise';
-import { racing } from './out';
 import type { Race, Racer } from './race';
+import { Strays } from './stray';
 import { v3, type V3 } from './vec';
 import type { VehicleKind } from './vehicle';
 
@@ -14,8 +15,6 @@ export interface Fair {
   bumpers: { x: number; z: number; r: number }[];
   /** Where popcorn lies deep on the main roads, in metres of the lap. */
   corn: readonly (readonly [from: number, to: number])[];
-  /** Roofs over the roads that are only drawn, as circles close together: the tunnel, the cannon, the head of the clown and the merry-go-round. */
-  roofs: { x: number; z: number; r: number }[];
 }
 
 /** The clown bites every so many seconds. His teeth are down for `shut`, and they rattle for `warn` before. Whoever is under them keeps this share of their speed. */
@@ -24,9 +23,8 @@ export const BITE = { every: 9, warn: 1.6, shut: 2.4, keep: 0.3, again: 2.6 };
 export const FLOOR = { turn: -0.75, take: 1.5 };
 /** How fast a bumper pushes a jeep away, and how much of the speed that they lose they get back along its edge. Whoever is higher than `high` above the road flies over it. */
 export const BUMP = { push: 6, up: 1.5, round: 0.35, high: 1.65 };
-/** Popcorn slows people down towards `pace`. Heavy vehicles plough through it, and that is what keeps this map fair for them. */
-export const CORN = { pace: 19, drag: 2.3 };
-export const DEEP: Record<VehicleKind, number> = { jeep: 1.2, buggy: 0.9, bike: 1.2, truck: 0.1, tanker: 0.1 };
+/** How deep each vehicle sinks into the popcorn. */
+export const CORN: Record<VehicleKind, number> = { jeep: 1.2, buggy: 0.9, bike: 1.2, truck: 0.1, tanker: 0.1 };
 
 /** 0 while the mouth is open, 1 while the teeth rattle, and 2 while they are down. `since` is the seconds since they came down, and negative before that. It follows from the time of the race alone. */
 export function biteAt(time: number): { state: 0 | 1 | 2; since: number } {
@@ -42,10 +40,6 @@ const JAW = { deep: 2.6, wide: 1.5 };
 const CLEAR = { before: 13, behind: 5 };
 /** Bots look at the clown from this far away, and one in so many of them never learns. */
 const WISE = { far: 70, never: 0.2 };
-/** Tents and stalls stand between the lawns and the roads. A bot that is further than `off` metres beside its road, or `below` metres under it, for this many seconds is put back on it. */
-const STRAY = { off: 5, below: 2.5, most: 4 };
-/** A person under the striped roofs or the coaster who pushes against something for this many seconds is put back as well. The road above them would hide from the race that they are off it. */
-const WEDGED = 2.4;
 const { hypot } = Math;
 
 /** Where a place is, seen from the teeth: how far behind them as the road goes, and how far to its right. */
@@ -58,8 +52,6 @@ export function fairClear(f: Fair, x: number, z: number): boolean {
   if (Math.abs(side) < f.mouth.half + JAW.wide && along > -CLEAR.before && along < CLEAR.behind) return false;
   return f.bumpers.every((b) => hypot(b.x - x, b.z - z) > b.r + 3);
 }
-/** Whether a roof hides the sky here, so that nothing can fall down on the road. */
-export const roofed = (f: Fair, x: number, z: number): boolean => f.roofs.some((o) => hypot(o.x - x, o.z - z) < o.r);
 
 /**
  * The rides in one race. Every computer lets them push all vehicles, as it does with waves, because everything about them
@@ -68,9 +60,9 @@ export const roofed = (f: Fair, x: number, z: number): boolean => f.roofs.some((
 export class Rides {
   private readonly bitten: number[];
   private readonly bumped: number[];
-  private readonly deep: boolean[];
-  /** For how long each bot has been away from the roads, and each person wedged below one. */
-  private readonly stray: number[];
+  private readonly corn: Mire;
+  /** Tents and stalls stand between the lawns and the roads, and people can get below the striped roofs and the coaster. */
+  private readonly strays: Strays;
   /** The bots that never learn when the clown bites. */
   private readonly never: boolean[];
 
@@ -79,8 +71,8 @@ export class Rides {
     const rand = rng(seed * 6271 + 9);
     this.bitten = race.racers.map(() => -BITE.again);
     this.bumped = race.racers.map(() => -1);
-    this.deep = race.racers.map(() => false);
-    this.stray = race.racers.map(() => 0);
+    this.corn = new Mire(race, fair.corn, CORN, 'corn');
+    this.strays = new Strays(race);
     this.never = race.racers.map(() => rand() < WISE.never);
   }
 
@@ -105,25 +97,11 @@ export class Rides {
     if (this.race.time <= 0) return;
     for (const r of this.race.racers) if (r.outAt === null && !r.wait) {
       this.bite(r);
-      this.wade(r, dt);
+      this.corn.step(r, dt);
       this.turn(r, dt);
       this.bump(r, dt);
-      this.fetch(r, dt);
+      this.strays.step(r, dt);
     }
-  }
-
-  /** Bots go straight for the road, also when a row of stalls stands before it. People find the way round, unless they are wedged. */
-  private fetch(r: Racer, dt: number): void {
-    const { race: { track }, stray } = this;
-    if (r.remote || r.ragdoll || !racing(r)) {
-      stray[r.id] = 0;
-      return;
-    }
-    const { pos, body, grounded } = r.vehicle;
-    const under = pos.y < track.sampleAt(r.route, r.s).y - STRAY.below;
-    const wedged = (): boolean => under && grounded > 0 && (r.controls.throttle > 0.3 || r.controls.brake > 0.3) && hypot(body.linvel().x, body.linvel().z) < 1;
-    stray[r.id] = (r.bot ? under || r.offTrack > STRAY.off : wedged()) ? stray[r.id] + dt : 0;
-    if (stray[r.id] > (r.bot ? STRAY.most : WEDGED)) this.race.reset(r);
   }
 
   /** Whoever is under the teeth is chewed for a moment, and spat out forwards. */
@@ -137,20 +115,6 @@ export class Rides {
     const { x, z } = body.linvel();
     body.setLinvel(v3(x * BITE.keep, 3, z * BITE.keep), true);
     race.events.push({ type: 'bite', id: r.id, at: pos });
-  }
-
-  private wade(r: Racer, dt: number): void {
-    const { vehicle: v, route, s } = r;
-    // Popcorn lies on the main roads only, and a road beside them has the same metres of the lap.
-    const deep = !!v.grounded && route.name.startsWith('main') && r.offTrack < 0 && this.fair.corn.some(([from, to]) => s > from && s < to);
-    if (deep) {
-      const { x, y, z } = v.body.linvel();
-      const pace = hypot(x, z);
-      const k = 1 - (Math.max(0, pace - CORN.pace) / (pace || 1)) * CORN.drag * DEEP[v.kind] * dt;
-      v.body.setLinvel(v3(x * k, y, z * k), true);
-      if (!this.deep[r.id] && !r.ragdoll) this.race.events.push({ type: 'corn', id: r.id, at: v.pos });
-    }
-    this.deep[r.id] = deep;
   }
 
   /** The floor carries along whoever stands on it. */

@@ -40,7 +40,7 @@ export function landing(race: Race, r: Racer, own: Sample, there: { route: Route
     if (!p.solid || track.apart(own.s, p.s) <= 0) return null;
     const at = race.freeLane(r, route, p);
     const free = race.racers.every((o) => o === r || len(sub(o.vehicle.pos, at)) > ROOM);
-    if (free && track.lavaAt(at.x, at.z) < at.y - 1 && race.calamity?.safe(at, r.wait) !== false && !drowns(race, p, at, r.wait)) return { route, p, at };
+    if (free && track.lavaAt(at.x, at.z) < at.y - 1 && race.safe(at, r.wait) && !drowns(race, p, at, r.wait)) return { route, p, at };
     // Further back on the same road. Close to a gap that would eat up the run-up, so they go to their own place there.
     const back = track.sampleAt(route, p.s - (STEP * (route.s1 - route.s0)) / track.lengthOf(route));
     if (back === p || back.s < route.s0 + 1 || route.samples.some((q) => !q.solid && q.s > back.s && q.d - back.d < 70)) return null;

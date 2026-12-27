@@ -1,6 +1,12 @@
-import { onLap, onRails, RAIL_Y, crossings } from './maps/runawayroute';
+import { byRails, crossings, onLap, onRails, RAIL_Y } from './maps/runawayroute';
+import { Mire } from './mire';
 import { lerp, rng, smoothstep } from './noise';
-import type { Race } from './race';
+import type { Race, Racer } from './race';
+import { Strays } from './stray';
+import { TrainHits } from './trainhit';
+import { TrainWise } from './trainwise';
+import type { V3 } from './vec';
+import type { VehicleKind } from './vehicle';
 
 /** The railway of a map. Only one with a `net` can have it. */
 export interface Rail {
@@ -12,9 +18,9 @@ export interface Rail {
 
 /**
  * A long freight train that never stops. It runs over the land, on through the mountain and back again: `loop` metres in all.
- * It is `pace` m/s fast at the start of a race, and `more` faster after each second. A car is `long` metres long and takes `apart` with its coupling.
+ * It is `pace` m/s fast at the start of a race, and `more` faster after each second, up to `top`. No race that anybody has seen takes that long. A car is `long` metres long and takes `apart` with its coupling.
  */
-export const TRAIN = { pace: 19, more: 0.042, loop: 1260, cars: 16, long: 12.4, apart: 13.4, wide: 3.2, high: 4.3 };
+export const TRAIN = { pace: 19, more: 0.042, top: 40, loop: 1260, cars: 16, long: 12.4, apart: 13.4, wide: 3.2, high: 4.3 };
 /** The bells ring at a crossing for so many seconds before the train is there. */
 export const BELL = 6;
 /**
@@ -28,6 +34,9 @@ export const NOTICE = 8;
 /** One car of the train: the middle of its floor, the way that it points, how fast it moves, and how far it leans over, from 0 to 1. Number 0 is the engine. */
 export interface Car { k: number; x: number; y: number; z: number; tx: number; tz: number; vx: number; vz: number; off: boolean; tip: number }
 
+/** From this time of the race on it does not get any faster. */
+const FLAT = (TRAIN.top - TRAIN.pace) / TRAIN.more;
+
 /** How far somebody has gone who brakes evenly from `v` to a stop over `d` metres. */
 const braked = (v: number, d: number, t: number): number => (t >= (2 * d) / v ? d : v * t - (v * v * t * t) / (4 * d));
 
@@ -40,10 +49,11 @@ export class Timetable {
 
   /** How far it has run in all. */
   private run(t: number): number {
-    return this.first + TRAIN.pace * t + (TRAIN.more * t * t) / 2;
+    const u = Math.min(t, FLAT);
+    return this.first + TRAIN.pace * u + (TRAIN.more * u * u) / 2 + TRAIN.top * (t - u);
   }
   pace(t: number): number {
-    return TRAIN.pace + TRAIN.more * t;
+    return Math.min(TRAIN.top, TRAIN.pace + TRAIN.more * t);
   }
   /** How far along the rails its front is. Beyond the end of them it is in the mountain. */
   front(t: number): number {
@@ -58,7 +68,10 @@ export class Timetable {
   until(t: number, u: number): number {
     const run = this.run(t);
     const v = this.pace(t);
-    return (Math.sqrt(v * v + 2 * TRAIN.more * (u + Math.ceil((run - u) / TRAIN.loop) * TRAIN.loop - run)) - v) / TRAIN.more;
+    const left = u + Math.ceil((run - u) / TRAIN.loop) * TRAIN.loop - run;
+    const speeds = Math.max(0, FLAT - t);
+    const far = this.run(t + speeds) - run;
+    return left > far ? speeds + (left - far) / TRAIN.top : (Math.sqrt(v * v + 2 * TRAIN.more * left) - v) / TRAIN.more;
   }
   /** When it jumps the rails, if somebody began the last lap at `since`. */
   jumps(since: number): number {
@@ -119,20 +132,50 @@ function slide(s: number, k: number, done: number): { x: number; z: number; tx: 
   return { x: a[0], z: a[1], tx: (b[0] - a[0]) / l, tz: (b[1] - a[1]) / l };
 }
 
+/** How near to the rails, and to a car that comes to lie on the road, nothing may lie, in metres. */
+const CLEAR = { rails: TRAIN.wide / 2 + 4, cars: 11 };
+let resting: Car[] | null = null;
+/** Whether the train leaves a place alone, on the rails and also when it jumps them, so that something may lie there. */
+export function railClear(x: number, z: number): boolean {
+  resting ??= new Timetable(1).cars(1000, 900).filter((c) => c.off);
+  return Math.abs(byRails(x, z)[1]) > CLEAR.rails && resting.every((c) => Math.hypot(c.x - x, c.z - z) > CLEAR.cars);
+}
+
+/** How deep each vehicle sinks into the coal. This is what balances them on this map. */
+export const COAL: Record<VehicleKind, number> = { jeep: 1.7, bike: 1.5, buggy: 1, tanker: 0.1, truck: 0 };
+/** Nobody is put back so close to a crossing, in metres along the rails and beside them, when the train is less than `soon` seconds away. */
+const SAFE = { along: 45, beside: 30, soon: 6, train: 20 };
+/** Nobody is put back so close to a car that slides or lies on the road, nor where one will be in the next seconds after they can drive again. */
+const [NEAR, SLIDES] = [15, 2.5];
+/** The first cars need this many seconds to get out of the way of whoever wants to go over the first crossing. */
+const GONE = 9;
+
 /** The train in one race. */
 export class Railway {
   readonly times: Timetable;
   /** All cars as they are now. */
   cars: Car[] = [];
+  private readonly hits: TrainHits;
+  private readonly wise: TrainWise;
+  private readonly coal: Mire;
+  private readonly strays: Strays;
+  /** When the last lap began, and when the train then jumps the rails. */
+  private due: [since: number, jumps: number] | null = null;
 
   constructor(private readonly race: Race, readonly rail: Rail, seed: number) {
     this.times = new Timetable(seed);
+    this.hits = new TrainHits(race);
+    this.wise = new TrainWise(race, this);
+    this.coal = new Mire(race, rail.coal, COAL, 'coal');
+    this.strays = new Strays(race, ({ vehicle: { pos } }) => this.cars.some((c) => Math.hypot(c.vx, c.vz) < 1 && Math.hypot(c.x - pos.x, c.z - pos.z) < NEAR));
   }
 
   /** When the train jumps the rails, or null as long as nobody has begun the last lap. */
   get jumps(): number | null {
     const since = this.race.calamity?.since ?? null;
-    return since === null ? null : this.times.jumps(since);
+    if (since === null) return null;
+    if (this.due?.[0] !== since) this.due = [since, this.times.jumps(since)];
+    return this.due[1];
   }
   /** Whether the bells of a crossing ring. Where the train has crashed they go on, and at the other crossing no train comes any more. */
   rings(crossing: number): boolean {
@@ -141,9 +184,48 @@ export class Railway {
     if (this.jumps !== null && time > this.jumps) return crossing === 0;
     return this.times.over(time, u, 3) || this.times.until(time, u) < BELL;
   }
+  /** Whether the train is on a crossing at a time of the race, or nearer to it than `spare` metres. */
+  shut(time: number, crossing: number, spare: number): boolean {
+    if (this.jumps !== null && time > this.jumps) return crossing === 0 && time < this.jumps + GONE;
+    return this.times.over(time, this.rail.crossings[crossing].u, spare);
+  }
 
   /** Runs after every physics step. */
-  step(_dt: number): void {
-    this.cars = this.times.cars(this.race.time, this.jumps);
+  step(dt: number): void {
+    const { time, racers } = this.race;
+    this.cars = this.times.cars(time, this.jumps);
+    if (time <= 0) return;
+    for (const r of racers) if (r.outAt === null && !r.wait) {
+      this.coal.step(r, dt);
+      this.strays.step(r, dt);
+      if (r.bot) this.wise.think(r);
+    }
+    this.hits.step(this.cars);
+  }
+
+  /** Nobody comes back to the race on the rails, right before a crossing that is about to shut, or among the cars that jumped off. */
+  safe(at: V3, wait: number): boolean {
+    const { race: { time }, times, jumps } = this;
+    const [u, side] = byRails(at.x, at.z);
+    // The bridges lie above it all, and the dips below.
+    const level = Math.abs(at.y - RAIL_Y) < 4;
+    if (level && Math.abs(side) < CLEAR.rails) return false;
+    if (level && Math.abs(side) < SAFE.beside && this.rail.crossings.some((c) => Math.abs(u - c.u) < SAFE.along)) {
+      for (let t = 0; t <= SAFE.soon; t += 1) if ((jumps === null || time + wait + t < jumps) && times.over(time + wait + t, u, SAFE.train)) return false;
+    }
+    if (jumps === null || time + wait + SLIDES < jumps) return true;
+    for (let t = 0; t <= wait + SLIDES; t += 0.25) {
+      if (times.cars(time + t, jumps).some((c) => Math.abs(c.y - at.y) < 6 && Math.hypot(c.x - at.x, c.z - at.z) < NEAR)) return false;
+    }
+    return true;
+  }
+
+  /** The most speed that a bot should have now. */
+  most(r: Racer): number {
+    return this.wise.most(r);
+  }
+  /** The place across the road that a bot takes instead of the one that it wants. */
+  lane(r: Racer, lane: number): number {
+    return this.wise.lane(r, lane);
   }
 }

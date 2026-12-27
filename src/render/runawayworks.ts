@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { buildings, inMine, MINE } from '../sim/maps/runawayscene';
+import { buildings, inMine, THICK } from '../sim/maps/runawayscene';
+import { MINE, mineEnds } from '../sim/maps/runawayworks';
 import { lerp, noise, rng, smoothstep } from '../sim/noise';
 import type { Race } from '../sim/race';
 import type { Track } from '../sim/track';
@@ -18,14 +19,16 @@ const { abs, max, min, PI } = Math;
 
 /** Where neither the sun nor much of the sky gets to: the mine and the two tunnels. */
 export function runawayShade(track: Track): { sun: Float32Array; sky: Float32Array } {
-  const [a, b] = [roofShade(track, [{ route: MINE.road, from: MINE.from + 1, to: MINE.to - 1, sky: 0.34 }]), tunnelShade(track)];
+  const [from, to] = mineEnds();
+  const [a, b] = [roofShade(track, [{ route: MINE.road, from: from + 1, to: to - 1, sky: 0.34 }]), tunnelShade(track)];
   return { sun: a.sun.map((v, i) => min(v, b.sun[i])), sky: a.sky.map((v, i) => min(v, b.sky[i])) };
 }
 
 /** The mine: rough rock between frames of old timber, lamps that hang from the beams, and the ridge above it. */
 function mine(track: Track, k: Cloth, lights: { x: number; y: number; z: number; size: number; colour: string; much?: number }[], phone: boolean): THREE.Mesh {
   const at = inMine();
-  const { half, high, thick, from, to } = MINE;
+  const { half, high } = MINE;
+  const [from, to] = mineEnds();
   const lamps = mineLamps();
   for (const { d, side } of lamps) {
     const p = at(d);
@@ -59,7 +62,7 @@ function mine(track: Track, k: Cloth, lights: { x: number; y: number; z: number;
   // The rock itself.
   const rows = Math.round((to - from) / (phone ? 6 : 3.4));
   const inside: [number, number][] = [[-half, -0.8], [-half - 0.25, 1.6], [-half - 0.1, 3.9], [-half + 0.45, 5.8], [-half + 2, high + 0.25], [0, high + 0.5], [half - 2, high + 0.25], [half - 0.45, 5.8], [half + 0.1, 3.9], [half + 0.25, 1.6], [half, -0.8]];
-  const outside: [number, number][] = [[-14, -0.5], [-10.5, 4], [-half - 3, high + 0.6], [-half - 0.8, high + thick + 0.4], [-3, high + thick + 1.2], [0, high + thick + 1.6], [3, high + thick + 1.2], [half + 0.8, high + thick + 0.4], [half + 3, high + 0.6], [10.5, 4], [14, -0.5]];
+  const outside: [number, number][] = [[-14, -0.5], [-10.5, 4], [-half - 3, high + 0.6], [-half - 0.8, high + THICK + 0.4], [-3, high + THICK + 1.2], [0, high + THICK + 1.6], [3, high + THICK + 1.2], [half + 0.8, high + THICK + 0.4], [half + 3, high + 0.6], [10.5, 4], [14, -0.5]];
   const cols = inside.length - 1;
   const spot = (i: number): Where => at(from + ((to - from) * i) / rows);
   const wall = (i: number, j: number): XYZ => {
@@ -102,7 +105,7 @@ function mine(track: Track, k: Cloth, lights: { x: number; y: number; z: number;
 
 /** The tower of timber over the shaft, with its two wheels. It is so tall that everybody sees from the road where the mine is. */
 function headframe(k: Cloth): void {
-  const p = inMine()(MINE.from + 34);
+  const p = inMine()(mineEnds()[0] + 34);
   const [low, top] = [4.5, 27];
   k.within(onto(p), (c) => {
     const leg = (y: number, sx: number, sz: number): XYZ => { const t = (y - low) / (top - low); return [sx * lerp(5.6, 2.1, t), y, sz * lerp(5.2, 2.1, t)]; };

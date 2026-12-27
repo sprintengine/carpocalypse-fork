@@ -224,7 +224,7 @@ function mouth(track: Track, end: 'west' | 'east', k: Cloth, phone: boolean): TH
 
 /** Poles with two arms, and wires that hang between them. */
 function wires(track: Track, k: Cloth, phone: boolean): THREE.LineSegments {
-  const list = poles((x, z) => track.edgeAt(x, z));
+  const list = poles();
   const tops = list.map(({ u, x, z }) => ({ u, p: { x, z, y: track.heightAt(x, z), tx: onRails(u).tx, tz: onRails(u).tz } }));
   const pos: number[] = [];
   const steps = phone ? 6 : 10;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { crossings, byRails, RAIL_Y } from '../sim/maps/runawayroute';
-import { MINE } from '../sim/maps/runawayscene';
 import { UNDER } from '../sim/maps/runawayways';
+import { MINE, mineEnds } from '../sim/maps/runawayworks';
 import { smoothstep } from '../sim/noise';
 import type { Route, Track } from '../sim/track';
 import { dome } from './dome';
@@ -13,7 +13,7 @@ import { LAYER } from './surface';
 /** High noon in a red canyon. The air is clear and hot, and the ground throws its own colour back up. */
 export const RUNAWAY = {
   haze: '#a6d9dd', fog: [220, 1500] as [number, number], sun: ['#fff0d2', 4.9] as [string, number],
-  above: '#b4c4e0', below: '#e08a5c', ambient: 1.4, shine: 0.5, bloom: 0.2, garage: 1, bulbs: 0, shafts: 0.25, heat: 0.3,
+  above: '#b4c4e0', below: '#e08a5c', ambient: 1.4, shine: 0.5, bloom: 0.14, garage: 1, bulbs: 0, shafts: 0.25, heat: 0.3,
 };
 /** How high the sun stands: twice as high as a shadow is long. */
 export const NOON = 1.95;
@@ -74,9 +74,12 @@ export function runawaySky(): THREE.Group {
 /** Roads that are narrow and a little darker than the others. */
 const isCut = (r: Route): boolean => r.name === 'mine' || r.name === 'slot canyon';
 /** How far apart the lamps in the mine are, and how high above the road. */
-export const LAMPS = { every: 26, up: 4.6, side: 5.2 };
+export const LAMPS = { every: 26, up: 4.5, side: 4.9 };
 /** Where the lamps in the mine hang, in metres along its road. */
-export const mineLamps = (): { d: number; side: number }[] => Array.from({ length: Math.floor((MINE.to - MINE.from - 8) / LAMPS.every) + 1 }, (_, i) => ({ d: MINE.from + 4 + i * LAMPS.every, side: i % 2 ? 1 : -1 }));
+export function mineLamps(): { d: number; side: number }[] {
+  const [from, to] = mineEnds();
+  return Array.from({ length: Math.floor((to - from - 8) / LAMPS.every) + 1 }, (_, i) => ({ d: from + 4 + i * LAMPS.every, side: i % 2 ? 1 : -1 }));
+}
 
 /** For every corner of the land: how far it is from the main road, from the roads beside it, from the short cuts, and from the rails. */
 function edges(track: Track): Float32Array {

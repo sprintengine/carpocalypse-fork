@@ -5,12 +5,14 @@ import { carnival } from './maps/carnival';
 import { cauldron } from './maps/cauldron';
 import { jungle } from './maps/jungle';
 import type { MapData } from './maps/map';
+import { runaway } from './maps/runaway';
 import { snowpark } from './maps/snowpark';
 import { stormcoast } from './maps/stormcoast';
 import { clamp, lerp, rng, smoothstep } from './noise';
 import { racing } from './out';
 import { buildProps, type Prop } from './props';
 import type { Race, Racer } from './race';
+import { TRAIN } from './railway';
 import type { Route, Sample, Track } from './track';
 import { add, dot, fromUp, len, mul, norm, sub, v3, type V3 } from './vec';
 import { G_WORLD, GRAVITY } from './vehicle';
@@ -29,7 +31,9 @@ type Place =
   /** The lump of lava lands here. */
   | { kind: 'ember'; x: number; z: number }
   /** The big wheel rolls down the road. Where it goes is in `bigwheel.ts`. */
-  | { kind: 'wheel' };
+  | { kind: 'wheel' }
+  /** The train jumps the rails. All about it is in `railway.ts`. */
+  | { kind: 'train' };
 
 /** Each race on a map has its calamity at one of these places. A map that is not here has none. */
 const PLACES = new Map<MapData, Place[]>([
@@ -47,6 +51,7 @@ const PLACES = new Map<MapData, Place[]>([
     { kind: 'boulder', x: -1221, z: -445, from: -56, run: 40, gone: 26 },
   ]],
   [carnival, [{ kind: 'wheel' }]],
+  [runaway, [{ kind: 'train' }]],
   [cauldron, [{ kind: 'ember', x: -104, z: 309 }, { kind: 'ember', x: 270, z: -246 }, { kind: 'ember', x: -207, z: -267 }]],
 ]);
 
@@ -70,6 +75,9 @@ export type Avalanche = Plan & { kind: 'avalanche'; way: V3; wide: number; /** H
 export type Ember = Plan & { kind: 'ember'; from: V3; to: V3; r: number; leaves: number; hit: number; cools: number };
 /** The big wheel. `at` gives the line through it at the height of a car, which is much shorter than the wheel is high. */
 export type Wheel = Plan & { kind: 'wheel'; /** When it gets to the road. */ joins: number };
+
+/** The train of the map. It begins with the last lap, and the train jumps the rails the next time that it gets to the first crossing. `railway.ts` decides whom it hits. */
+export type Derailing = Plan & { kind: 'train' };
 
 /** Something counts as fast from this speed on, in metres per second. Whoever drives slower into a tree that lies there only stops. */
 const FAST = 8;
@@ -315,7 +323,29 @@ function wheel(track: Track): Wheel {
   };
 }
 
-const BUILD = { boulder, tree, avalanche, ember, wheel };
+/** For so long after it jumped the rails, people have enough to look at. */
+const SETTLES = 12;
+/** The train is there all the time, and only leaves the rails. When it does follows from when somebody began the last lap. */
+function train(race: Race): Derailing {
+  const from = (): number => race.calamity?.since ?? race.time;
+  const { times, rail } = race.railway!;
+  return {
+    kind: 'train',
+    at: (t) => {
+      const jumps = times.jumps(from());
+      if (from() + t < jumps) return null;
+      const c = times.cars(from() + t, jumps)[0];
+      const [half, y] = [TRAIN.long / 2 - TRAIN.wide / 2, c.y + TRAIN.high / 2];
+      return { a: v3(c.x - c.tx * half, y, c.z - c.tz * half), b: v3(c.x + c.tx * half, y, c.z + c.tz * half), r: TRAIN.wide / 2 };
+    },
+    meets: () => ({ s: rail.crossings[0].s, t: times.jumps(from()) - from() }),
+    get end() {
+      return times.jumps(from()) - from() + SETTLES;
+    },
+  };
+}
+
+const BUILD = { boulder, tree, avalanche, ember, wheel, train: (_: Track, __: Place, race: Race) => train(race) };
 
 /** The point of a body that is nearest to a place. */
 function nearest({ a, b }: Body, p: V3): V3 {
@@ -325,7 +355,7 @@ function nearest({ a, b }: Body, p: V3): V3 {
 }
 
 export class Calamity {
-  readonly plan: Boulder | Tree | Avalanche | Ember | Wheel;
+  readonly plan: Boulder | Tree | Avalanche | Ember | Wheel | Derailing;
   /** When it began, in the time of the race. With friends the server says it. */
   since: number | null = null;
   /** Everybody that this computer has seen being hit. */
@@ -339,7 +369,7 @@ export class Calamity {
     // It has random numbers of its own, so that the bots of a race stay as they are.
     const r = rng(seed ^ 0x2b7e15);
     const place = places[Math.floor(r() * places.length)];
-    this.plan = (BUILD[place.kind] as (track: Track, at: Place) => Calamity['plan'])(race.track, place);
+    this.plan = (BUILD[place.kind] as (track: Track, at: Place, race: Race) => Calamity['plan'])(race.track, place, race);
     this.salt = Math.floor(r() * 1000);
   }
 
@@ -384,6 +414,8 @@ export class Calamity {
 
   /** The leader is just far enough away to be caught. */
   private due(): boolean {
+    // The train has a timetable, and does not wait for anybody.
+    if (this.plan.kind === 'train') return this.race.racers.some((r) => racing(r) && r.progress >= (this.race.laps - 1) * this.race.track.length);
     const lead = this.race.standings.find((r) => racing(r) && this.left(r, this.plan.meets(r.route).s) > 0);
     // The big wheel takes long to get to the road, and by then somebody else may lead who is faster or takes the short cut before it.
     if (this.plan.kind === 'wheel') return this.race.standings.slice(0, 3).some((r) => racing(r) && !r.ragdoll && this.nears(r));
@@ -402,9 +434,12 @@ export class Calamity {
   step(dt: number): void {
     const { race, plan } = this;
     if (this.since === null) {
-      if (race.judge && race.time > 0 && this.due()) this.since = race.time;
+      // The message to the others has room for so many digits only, and everybody has to get the same train from it.
+      if (race.judge && race.time > 0 && this.due()) this.since = Math.fround(race.time);
       return;
     }
+    // The railway has moved its cars and hit people already.
+    if (plan.kind === 'train') return;
     const t = this.age;
     const [was, now] = [plan.at(t - dt), plan.at(t)];
     this.close(now, t);
