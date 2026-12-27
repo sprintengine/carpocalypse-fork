@@ -8,6 +8,7 @@ import { dial, screenNow } from './screen';
 import { seen } from './sim/glide';
 import { ALL } from './sim/damage';
 import { RULES } from './sim/flags';
+import { hardcoreOf } from './sim/hardcore';
 import { SICK } from './sim/infected';
 import { FLIP, moveOf, OIL, type Move } from './sim/moves';
 import { clamp } from './sim/noise';
@@ -149,6 +150,17 @@ export class Effects {
     if (me) $('#flash').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' });
   }
 
+  /** An accident has cost somebody their spare wheel. It flies off, and they cannot miss that it does. */
+  private shed(e: Extract<RaceEvent, { type: 'spare' }>, me: boolean, on: Playing): void {
+    const { stage: { fx }, actors } = on;
+    actors.shed(e.id);
+    fx.burst(e.at, this.lean ? 8 : 18, 6, 7, { kind: 'glow', colour: '#ffc81f', size: 0.3, life: 0.8, alpha: 1, gravity: 12, grow: 0 });
+    if (!me) return;
+    this.chase.jolt(0.6);
+    this.sound.beep(0.6);
+    this.shout('Last life!', true);
+  }
+
   /** What is left of them blows up once more while it is still in the air. The smoke only comes then, or it would hide the fire. The bomb that burns on a roof throws sparks. */
   private burning(dt: number, on: Playing): void {
     const { race, actors, stage: { fx } } = on;
@@ -277,6 +289,8 @@ export class Effects {
     } else if (e.type === 'out') {
       this.boom(e.at, me, this.heard(e, on), on);
       this.pops.push({ id: e.id, at: race.time + POP * PACE });
+    } else if (e.type === 'spare') {
+      this.shed(e, me, on);
     } else if (e.type === 'back') {
       if (me) this.chase.turn(race.racers[e.id].vehicle.fwd);
     } else if (e.type === 'vent') {
@@ -411,6 +425,7 @@ export class Effects {
     const { fx, shade, track } = on.stage;
     this.smoke(dt, on);
     this.burning(dt, on);
+    const lives = hardcoreOf(race);
     for (const r of race.racers) {
       const v = r.vehicle;
       const { pos, rot } = seen(r);
@@ -462,6 +477,12 @@ export class Effects {
       if (life && !life.out && life.health <= RULES.smoke && Math.random() < dt * (phone ? 8 : 16) && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
         // It will not take much more.
         fx.emit(add(pos, rotate(rot, v3(0, v.spec.boxY + 0.4, v.spec.half.z * 0.5))), v3(0, 2.2, 0), { colour: '#2b2726', size: 0.8, life: 1.3, alpha: 0.5, grow: 2 });
+      }
+      if (lives?.last(r) && v.crewed && !r.burn && camera.position.distanceToSquared(pos as THREE.Vector3) < 110 ** 2) {
+        // The next accident is the last one. The smoke comes from the engine and goes along with them for a while, because puffs near the camera fade.
+        const lv = v.body.linvel();
+        const from = add(pos, rotate(rot, v3(0, v.spec.boxY + v.spec.half.y, v.spec.half.z * 0.55)));
+        for (let i = dt * (phone || lean ? 14 : 24); i > Math.random(); i--) fx.emit(from, v3(lv.x * 0.86, Math.max(0, lv.y) + 3, lv.z * 0.86), { colour: Math.random() < 0.6 ? '#14100f' : '#3a3330', size: 0.75, life: 1, alpha: 1, grow: 1.8, spread: 0.5 });
       }
       if (race.infected?.sick(r) && !race.infected.out(r) && Math.random() < dt * (phone ? 5 : 12) && camera.position.distanceToSquared(pos as THREE.Vector3) < 110 ** 2) {
         fx.emit(add(pos, rotate(rot, v3(0, v.spec.boxY, -v.spec.half.z))), v3(-v.fwd.x * 2, 1.6, -v.fwd.z * 2), TOXIC);

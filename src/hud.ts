@@ -4,6 +4,7 @@ import type { Minimap } from './minimap';
 import type { Playing } from './playing';
 import { livery } from './render/models';
 import { dial } from './screen';
+import { hardcoreOf } from './sim/hardcore';
 import type { Racer } from './sim/race';
 import type { Award, Feat } from './sim/style';
 import { PACE } from './sim/vehicle';
@@ -91,6 +92,8 @@ export class Hud {
     list.innerHTML = '';
     // Without a finish line, what counts is how long they lasted.
     const until = race.rules?.endless ? (r: Racer): number | null => r.finishedAt ?? r.outAt : (r: Racer): number | null => r.finishedAt;
+    // Those who are out are in order by how far they got.
+    const lives = hardcoreOf(race);
     for (const r of race.standings) {
       const at = until(r);
       const li = document.createElement('li');
@@ -99,7 +102,7 @@ export class Hud {
       const dot = portraitOf(this.faceOf(r.id)) ?? document.createElement('i');
       if (dot instanceof HTMLImageElement) dot.style.setProperty('--paint', paint);
       else dot.style.background = paint;
-      const cells = [String(r.place), this.nameOf(r.id), at === null ? '' : clock(at / PACE)].map((t) => {
+      const cells = [String(r.place), this.nameOf(r.id), at !== null ? clock(at / PACE) : lives && r.outAt !== null ? `${(Math.max(0, r.progress) / 1000).toFixed(1)} km` : ''].map((t) => {
         const s = document.createElement('span');
         s.textContent = t;
         return s;

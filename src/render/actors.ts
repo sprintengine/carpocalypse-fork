@@ -8,9 +8,11 @@ import { PACE, SPECS } from '../sim/vehicle';
 import { free } from './kit';
 import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
 import { wheelOf } from './vehicles/parts';
+import { spareRadius } from './vehicles/spare';
 import { flat, underneath } from './under';
 import { BombModels } from './bombs';
 import { FuseModel } from './fuse';
+import { hardcoreOf, type Hardcore } from '../sim/hardcore';
 import { FUSE, lastOf } from '../sim/last';
 import { RageBubbles } from './rage';
 import { MoveModels, swing } from './moves';
@@ -68,16 +70,19 @@ export class Actors {
   private readonly moves: MoveModels;
   /** Only in Last One Rolling. */
   readonly fuse: FuseModel | null;
+  /** Only in hardcore. */
+  private readonly lives: Hardcore | null;
 
   constructor(private readonly race: Race, private readonly few = false, wears: (id: number) => Outfit = gearOf) {
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
     this.bombs = new BombModels(race.bombs.list, !few);
     this.moves = new MoveModels(race, few);
     this.group.add(this.loose.group, this.bombs.group, this.moves.group, this.rage.group);
+    this.lives = hardcoreOf(race);
     this.fuse = lastOf(race) && new FuseModel(!few);
     if (this.fuse) this.group.add(this.fuse.group);
     this.list = race.racers.map((r) => {
-      const model = buildVehicle(r.vehicle.kind, r.colour, wears(r.id));
+      const model = buildVehicle(r.vehicle.kind, r.colour, wears(r.id), !!this.lives);
       const under = new THREE.Mesh(flat, underneath.clone());
       this.group.add(model.root, under);
       const bike = r.vehicle.kind === 'bike';
@@ -196,6 +201,7 @@ export class Actors {
         else if (!bike) w.mount.rotation.y = v.feel?.name === 'look' ? -v.steerAngle * 0.7 : v.hindAngle;
       });
       if (a.lost !== v.lost) this.unscrew(a, v);
+      if (a.model.spare) a.model.spare.visible = !!this.lives!.spares(r);
       if (a.seated) a.seated.visible = !r.ragdoll;
       if (a.parts) {
         for (const part of PARTS) {
@@ -264,6 +270,15 @@ export class Actors {
         wheel.visible = !(v.lost & bit);
       }
     });
+  }
+
+  /** Somebody has lost their spare wheel, which rolls away behind them. */
+  shed(id: number): void {
+    const { root, spare } = this.list[id].model;
+    const v = this.race.racers[id].vehicle;
+    if (!spare) return;
+    root.updateMatrixWorld(true);
+    this.loose.add(spare, spareRadius(v.kind), v.expected, new THREE.Vector3(0, 0, -1).applyQuaternion(root.quaternion).setY(0));
   }
 
   /** Lays the shade on the ground, or a green light under somebody infected. It fades as the vehicle leaves the ground or rolls over. */

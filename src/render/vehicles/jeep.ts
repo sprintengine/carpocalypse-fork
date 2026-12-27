@@ -3,8 +3,8 @@ import { Kit, mat, type XYZ } from '../kit';
 import { bodyOf, markOf, type Livery } from './livery';
 import { addWheel, axles, chain, DARK, hazard, holed, IRON, lamp, mesh, onSide, PIPE, seatedDriver, seats, skull, spike } from './parts';
 
-/** A short, upright jeep in a cage, with mesh for windows, tusks, and a skull on its spare wheel. */
-export function jeep(look: Livery, k = new Kit(true), bare = false): Kit {
+/** A short, upright jeep in a cage, with mesh for windows, tusks, and a skull on its spare wheel. It is `empty` there when the spare wheel is one that can be lost. */
+export function jeep(look: Livery, k = new Kit(true), bare = false, empty = false): Kit {
   const mark = markOf(look);
   const BODY = bodyOf(look);
   axles(k, 'jeep', 0.36);
@@ -116,12 +116,15 @@ export function jeep(look: Livery, k = new Kit(true), bare = false): Kit {
   k.box([0.02, 0.16, 0.02], [0, -0.08, 2.1], '#8b8580', 'metal', [0, 0, 0], 0);
   k.add(new THREE.TorusGeometry(0.05, 0.018, 5, 10, Math.PI * 1.5), '#8b8580', 'metal', mat([0, -0.2, 2.1], [0, 0, -2.4]));
 
-  // The back: the spare wheel fills most of it, and a skull is bolted to its hub.
+  // The back.
   k.sheet([-0.82, 0.86, -1.66], [0.82, 0.86, -1.66], [0.84, 0.46, -1.68], [-0.84, 0.46, -1.68], BODY, 'iron');
   k.sheet([-0.84, 0.46, -1.68], [0.84, 0.46, -1.68], [0.78, 0.18, -1.66], [-0.78, 0.18, -1.66], IRON, 'iron');
-  addWheel(k, 'jeep', mat([0, 0.76, -1.88], [0, Math.PI / 2, 0]).scale(new THREE.Vector3(0.74, 0.96, 0.96)));
-  k.cyl(0.27, 0.06, [0, 0.76, -2.03], '#3a3431', 'iron', [Math.PI / 2, 0, 0], 16);
-  skull(k, [0, 0.79, -2.05], 0.42, -1);
+  // The spare wheel fills most of it, and a skull is bolted to its hub.
+  if (!empty) {
+    addWheel(k, 'jeep', mat([0, 0.76, -1.88], [0, Math.PI / 2, 0]).scale(new THREE.Vector3(0.74, 0.96, 0.96)));
+    k.cyl(0.27, 0.06, [0, 0.76, -2.03], '#3a3431', 'iron', [Math.PI / 2, 0, 0], 16);
+    skull(k, [0, 0.79, -2.05], 0.42, -1);
+  }
   k.plate([1.6, 0.24, 0.14], [0, 0.06, -1.78], IRON, 'iron');
   // The racer's colour, where the others can see it from behind.
   for (const x of [-1, 1]) hazard(k, mat([x * 0.63, 0.34, -1.71], [0, Math.PI, 0]), 0.4, 0.26, mark, 2, x);
