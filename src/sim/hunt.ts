@@ -83,7 +83,7 @@ export class Hunts {
     }
     if (old) return { ...old, side: this.side(r, old.prey) };
     // At the start everybody has enough to do.
-    if (race.time < 4 || v.speed < 12 || !v.grounded || !racing(r) || race.time < (this.rests[r.id] ?? 0)) return null;
+    if (race.time < 4 || v.speed < 12 || !v.grounded || !racing(r) || race.there(r) || race.time < (this.rests[r.id] ?? 0)) return null;
     const temper = this.temper(r);
     const { calm, furious } = NEEDS[race.bite];
     let [best, most]: [Racer | null, number] = [null, calm + (furious - calm) * temper];

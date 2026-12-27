@@ -10,7 +10,7 @@ import { teamed, teamOf } from '../sim/teams';
 import { PACE, type VehicleKind } from '../sim/vehicle';
 import { choicesAfter, winner, type Ballot, type Choice } from './ballot';
 import { isFace, type Face } from './faces';
-import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Open, type Tell } from './wire';
+import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Open, type Tell, type Watching } from './wire';
 
 /** The way back to one browser. The room does not know what kind of connection it is. */
 export type Send = (data: string | Uint8Array) => void;
@@ -25,6 +25,8 @@ export interface Player {
   face: Face | '';
   /** They have picked their vehicle for the next race. */
   ready: boolean;
+  /** Whether they watch the others after their own race. The room waits for them then. */
+  watch: Watching;
   /** Which choice of the ballot they want, or -1. */
   vote: number;
   send: Send | null;
@@ -59,6 +61,12 @@ const EMPTY = 15 * 60_000;
 const BEAT = 2000;
 /** How long the race waits for somebody whose connection was lost. */
 const GRACE = 20_000;
+/** How long the race goes on after the last person is through, for those who watch the bots. */
+const WATCHED = 120_000;
+/** Until then whoever has just got the results can still press Watch. */
+const CHOOSE = 10_000;
+/** A page that nobody sees sends nothing, and after this long the room does not wait for it. */
+const AWAY = 8000;
 /** How long everybody has to pick a vehicle. */
 const PICK = 20_000;
 /** How long the results stay up before the next race starts by itself. */
@@ -96,6 +104,8 @@ export class Room {
   private overAt = Infinity;
   /** The end of a race in which nobody has finished. */
   private latest = Infinity;
+  /** Since when no person drives any more. */
+  private doneAt: number | null = null;
   /** When the next race starts: a while after somebody has pressed Start, or after the end of the last race. */
   private goAt: number | null = null;
   /** Whether anybody has done anything since the last race ended, and how many races in a row went by without that. */
@@ -189,12 +199,14 @@ export class Room {
     const gears = this.players.map((p) => p.gear);
     const faces = this.players.map((p) => p.face);
     const ready = this.players.map((p) => p.ready);
+    const watching = this.players.map((p) => p.watch === 'watch');
     const { left, racing } = this;
     const match = this.open ? this.code : null;
     const ballot = this.ballot && { ...this.ballot, votes: this.players.map((p) => p.vote) };
     const late = (this.toldLate = this.joinable);
     const spare = this.spare.map((r) => r.id);
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && this.returns(p, spare), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, left, map: this.map, mode: this.mode, bots: this.bots, ballot, seats: this.mode === 'convoy' ? seats(this.players) : null, build: BUILD }));
+    // While people vote, nobody knows whether the next game is a convoy as well.
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && this.returns(p, spare), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, watching, left, map: this.map, mode: this.mode, bots: this.bots, ballot, seats: this.mode === 'convoy' && (this.race || this.ballot?.chosen !== null) ? seats(this.players) : null, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
@@ -202,7 +214,7 @@ export class Room {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), party, kind, name: '', gear: {}, face: '', ready: false, vote: -1, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null };
+      p = { token: fresh(), party, kind, name: '', gear: {}, face: '', ready: false, watch: 'no', vote: -1, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null };
       this.players.push(p);
       this.stirred = true;
       this.hold();
@@ -406,6 +418,8 @@ export class Room {
     // Something may still arrive from a connection that has been replaced.
     if (!p || (from && p.send !== from)) return;
     if (data instanceof Uint8Array) return this.note(p, data);
+    // A page says this by itself when its player is out, so it does not show that anybody is there.
+    if (data.t === 'watch') return this.look(p, data.how);
     this.stirred = true;
     if (data.t === 'kind' && isKind(data.kind)) {
       p.kind = data.kind;
@@ -439,6 +453,7 @@ export class Room {
       // Whoever has finished or is out can be ready before the others are there.
       if (this.race ? !this.through(p) : this.goAt === null) return;
       p.ready = true;
+      p.watch = 'no';
       this.tellRoom();
     } else if (data.t === 'jump') {
       this.jump(p);
@@ -460,6 +475,29 @@ export class Room {
   private through(p: Player): boolean {
     const r = this.race?.racers[p.id];
     return !r || (this.race!.rules?.through(r) ?? !racing(r));
+  }
+
+  private look(p: Player, how: Watching): void {
+    if (!this.race || p.id < 0) return;
+    const was = p.watch;
+    p.watch = how === 'watch' || how === 'may' ? how : 'no';
+    if ((was === 'watch') !== (p.watch === 'watch')) this.tellRoom();
+  }
+
+  /**
+   * When the race ends, now that no person drives any more. `here` are those who were in it. It goes on for whoever watches the bots, but not when
+   * none of them is left on the road, and not when all the others want the next one. Somebody who waits in the room can want that too, but nobody
+   * has to wait until they do.
+   */
+  private ending(here: Player[], now: number, since: number): number {
+    const there = this.players.filter((p) => p.send && (p.id < 0 || now - p.stampAt < AWAY));
+    const [stay, others] = [there.filter((p) => p.watch === 'watch'), there.filter((p) => p.watch !== 'watch')];
+    if (stay.length && this.race!.going) {
+      const enough = others.some((p) => p.ready) && others.every((p) => p.ready || p.id < 0);
+      return enough ? now : Math.min(this.latest, since + WATCHED);
+    }
+    if (this.race!.going && now - since < CHOOSE && others.some((p) => p.watch === 'may')) return since + CHOOSE;
+    return Math.min(this.overAt, now + (here.every((p) => p.ready) ? 0 : 5000));
   }
 
   private vote(p: Player, n: number): void {
@@ -505,7 +543,8 @@ export class Room {
     this.closeVote();
     this.busy = false;
     this.goAt = null;
-    for (const p of this.players) p.ready = false;
+    for (const p of this.players) Object.assign(p, { ready: false, watch: 'no' });
+    this.doneAt = null;
     this.seed = (Math.random() * 1e9) | 0;
     const grid = this.grid();
     const crew = this.mode === 'convoy' ? seats(grid) : null;
@@ -554,6 +593,7 @@ export class Room {
     if (p.id < 0) return;
     this.takeWheel(p);
     p.id = -1;
+    p.watch = 'no';
   }
 
   private steer(r: Racer): void {
@@ -656,10 +696,11 @@ export class Room {
       if (quiet > GONE && quiet - (now - was) <= GONE) this.takeWheel(p);
     }
 
-    // The room is free for the next race soon after the last person finishes or is out, or a while after the first one finishes.
+    // The room is free for the next race soon after the last person finishes or is out, or a while after the first one finishes. Whoever watches the bots gets some more time.
     const here = this.players.filter((p) => p.id >= 0 && (p.send || now - p.lostAt < GRACE));
+    this.doneAt = here.every((p) => this.through(p)) ? this.doneAt ?? now : null;
     if (!here.length) this.overAt = now;
-    else if (here.every((p) => this.through(p))) this.overAt = Math.min(this.overAt, now + (here.every((p) => p.ready) ? 0 : 5000));
+    else if (this.doneAt !== null) this.overAt = this.ending(here, now, this.doneAt);
     else if (here.some((p) => race.racers[p.id].finishedAt !== null && this.through(p))) this.overAt = Math.min(this.overAt, now + 120_000);
     if (now >= this.overAt) this.end();
     else if (this.toldLate && this.steps % AWARDS_EVERY === 0 && !this.joinable) this.tellRoom();
@@ -685,6 +726,7 @@ export class Room {
     for (const p of this.players) {
       if (p.id >= 0) this.tell(p, { t: 'end' });
       p.id = -1;
+      p.watch = 'no';
     }
     this.close();
     // A race that broke right at its start has no vote of its own yet.

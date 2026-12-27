@@ -24,7 +24,7 @@ import { WORDS } from './modes';
 import { RACES } from './music';
 import { choicesAfter, type Choice } from './net/ballot';
 import { Link } from './net/link';
-import { BUILD, isKind } from './net/wire';
+import { BUILD, isKind, type Watching } from './net/wire';
 import { BUTTON } from './pad';
 import { PadMenu } from './padmenu';
 import { bulbs } from './render/body';
@@ -315,10 +315,16 @@ let heist: HeistHud | null = null;
 let tester: import('./yardhud').YardHud | null = null;
 /** Whichever of them is on, and that of King of the Hill. */
 let board: ArenaHud | null = null;
-/** Whom this player looks at once they are out. */
+/** Whom this player looks at once they are out, or while they watch the rest of a race. */
 let watch: Watch | null = null;
 /** Whether this player has been out for a second. Whoever still drives in their mind presses all kinds of things in that moment. */
-const settledIn = (): boolean => race!.time - (race!.racers[mine].outAt ?? (race!.crew ? race!.racers[mine].finishedAt : null) ?? Infinity) > PACE;
+const settledIn = (): boolean => paid || race!.time - (race!.racers[mine].outAt ?? (race!.crew ? race!.racers[mine].finishedAt : null) ?? Infinity) > PACE;
+/** They have had their points and seen the results. After that they can still watch the rest of the race. */
+let paid = false;
+/** They are out and want the next race. */
+let hurried = false;
+/** Since when they have watched a race in which nobody is on the way any more, in seconds of the race. */
+let emptyAt = 0;
 let resultsAt = 0;
 /** The map of the latest race, and what people played there. */
 let raced: Choice = { map: stage.id, mode: playing };
@@ -332,6 +338,8 @@ let rest = 0;
 const REST = 30;
 /** The vote is over when this many seconds are left, so that there is time to build the map. */
 const BUILDS = 10;
+/** Whoever comes back from watching has at least so many seconds to look at the results and to vote. */
+const BACK = 15;
 /** Whether the link to the room is broken at the moment. */
 let lost = false;
 let podium: Podium | null = null;
@@ -349,7 +357,8 @@ const RESTS = { after: 3000, fps: 30 };
 const resting = (now: number): boolean => now - touched > RESTS.after && !(rate.on && settings?.open) && (current !== 'race' || !(document.hasFocus() || input.pad.on));
 /** After this long, the race behind the landing page waits until somebody comes back. */
 const ASLEEP = 60000;
-function mode(m: 'menu' | 'race' | 'results'): void {
+/** `again` is for results that people have seen already, so they find everything as they left it. */
+function mode(m: 'menu' | 'race' | 'results', again = false): void {
   // The podium is a show, so it gets all of its pictures.
   touched = performance.now() + (m === 'results' ? CHEERS : 0);
   document.body.classList.remove('loading', 'menu', 'race', 'results');
@@ -357,11 +366,14 @@ function mode(m: 'menu' | 'race' | 'results'): void {
   current = m;
   if (m === 'results') {
     resultsAt = performance.now();
-    rest = REST;
-    [offers, wish, sure] = [choicesAfter(raced), -1, false];
+    if (again) rest = Math.max(rest, BACK);
+    else {
+      rest = REST;
+      [offers, wish, sure] = [choicesAfter(raced), -1, false];
+    }
     // During the race it had to wait. The points have been paid by now.
     if (link && menu.lobby) outdated(menu.lobby.code, menu.lobby.build);
-    celebrate();
+    celebrate(again);
   }
   input.release();
 }
@@ -505,11 +517,8 @@ function beware(heard: boolean): void {
   calamity = new CalamityModel(race!, stage, lean, heard ? sound : null);
   scene.add(calamity.group);
 }
-/** Takes the race off the track. */
-function clear(): void {
-  sound.drive(null);
-  sound.lava(0);
-  effects.clear();
+/** Takes away what `beware` has put there. */
+function unload(): void {
   if (calamity) {
     scene.remove(calamity.group);
     calamity.dispose();
@@ -520,6 +529,13 @@ function clear(): void {
     pickups.dispose();
   }
   pickups = null;
+}
+/** Takes the race off the track. */
+function clear(): void {
+  sound.drive(null);
+  sound.lava(0);
+  effects.clear();
+  unload();
   if (actors) {
     scene.remove(actors.group);
     actors.dispose();
@@ -540,14 +556,19 @@ function clear(): void {
   slowly.stop();
   watch = null;
   banners = teams = plague = rolling = crew = heist = tester = board = null;
-  if (podium) {
-    scene.remove(podium.group);
-    podium.dispose();
-  }
-  podium = given = null;
+  strike();
+  given = null;
   race?.dispose();
   stage.scenery.restore();
   race = actors = director = null;
+}
+
+/** Takes the podium away. */
+function strike(): void {
+  if (!podium) return;
+  scene.remove(podium.group);
+  podium.dispose();
+  podium = null;
 }
 
 /**
@@ -572,9 +593,21 @@ function keptFor(seed: number): Known | undefined {
 addEventListener('pagehide', () => {
   if (link?.following && race) sessionStorage.setItem('known', JSON.stringify({ seed: raceSeed, fuel: race.racers[mine].fuel, awake: seatedOf(race)?.nap?.kept } satisfies Known));
 });
-const MISSED = 'They are racing. You are in the next one';
+const NEXT = 'You are in the next one';
+/** Who else of the room watches the rest of the race, or nothing. A server from before does not say so. */
+function watchers(l: Lobby): string {
+  const all = l.kinds.flatMap((_, i) => (i !== l.you && l.watching?.[i] ? [l.names[i] || characterOf(i).name] : []));
+  return all.length > 1 ? `${all.length} are watching` : all.length ? `${all[0]} is watching` : '';
+}
+/** For whoever is not in the race that is on. */
+const missed = (l: Lobby): string => `${watchers(l) || 'They are racing'}. ${NEXT}`;
+/** Only the driver of a heist has the tanker, so whoever has picked it gets something else for the other rounds. */
+const attacks = (kind: VehicleKind): string => (kind === 'tanker' ? 'Only one drives the tanker. You attack in the truck' : '');
 /** What a friend has whom somebody would have to share a vehicle with in a convoy, and what they get instead. They see it wherever there is still time to pick something else. */
 function swapped(l: Lobby): string {
+  // While people vote, nobody knows what comes next.
+  if (l.ballot?.chosen === null) return '';
+  if (l.mode === 'heist') return attacks(l.kinds[l.you]);
   const seat = l.seats?.[l.you];
   if (!seat || seat.kind === l.kinds[l.you]) return '';
   const who = gone(l.seats!, l.kinds, l.you).get(l.kinds[l.you]);
@@ -583,7 +616,7 @@ function swapped(l: Lobby): string {
 /** What there is to say about the room that somebody is in, when nothing else has happened. */
 function about(l: Lobby): string {
   if (l.busy) return 'The server is busy. The race starts as soon as another one ends';
-  if (l.racing) return l.late ? 'They are racing. Jump in, or wait for the next one' : MISSED;
+  if (l.racing) return l.late ? 'They are racing. Jump in, or wait for the next one' : missed(l);
   const other = swapped(l);
   if (other) return other;
   if (l.match === null) return l.kinds.length > 1 ? '' : 'Send friends this code, or find a match';
@@ -791,7 +824,7 @@ effects.onRound = () => mark();
 const minimap = new Minimap($('#map'));
 const hud = new Hud(sound, minimap, nameOf, faceOf);
 /** What the screen shows of a race. Call it only while there is one. */
-const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, last: rolling, convoy: crew, heist, demo: !!director });
+const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, last: rolling, convoy: crew, heist, demo: !!director, after: paid });
 
 let acc = 0;
 let finishAt = 0;
@@ -867,7 +900,8 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   menu.group.visible = false;
   hud.begin();
   acc = 0;
-  finishAt = 0;
+  finishAt = emptyAt = 0;
+  paid = hurried = false;
   actors.draw(1, 0, camera.position);
   actors.focus(mine, focus);
   chase.begin(race.racers[mine].vehicle.fwd);
@@ -980,8 +1014,7 @@ function moveOn(then: () => void = () => {}): void {
   busily(next.map, () => {
     playing = modeOn(next.map, next.mode);
     if (stage.id !== next.map && podium) {
-      scene.remove(podium.group);
-      podium.dispose();
+      strike();
       rebuild(next.map);
       celebrate(true);
     }
@@ -996,7 +1029,7 @@ let comingAt = 0;
 let lastLeft = 0;
 /** Tells people in the garage and behind the podium when a friend has their vehicle. They do not see the room, and the start may be only a press away. */
 function warn(): void {
-  const text = link && menu.lobby && nextGame()?.mode === 'convoy' ? swapped(menu.lobby) : '';
+  const text = link ? (menu.lobby && !menu.lobby.racing ? swapped(menu.lobby) : '') : current === 'menu' && menu.pick.mode === 'heist' ? attacks(menu.kind) : '';
   for (const q of ['#garage .swap', '#results .swap']) write(q, text);
 }
 /** Says what comes after this race and when, and gets it ready. Call it once per frame. */
@@ -1005,14 +1038,18 @@ function upcoming(now: number, dt: number): void {
   if (done && !link && !settings?.open && !document.body.classList.contains('busy')) rest -= dt;
   const left = link ? menu.left : done ? Math.max(0, rest) : null;
   const next = nextGame();
+  // The room waits for them, so the others want to know why nothing happens.
+  const watched = done && link?.following && menu.lobby?.racing ? watchers(menu.lobby) : '';
   const name = next && `${next.mode === raced.mode ? '' : `${WORDS[next.mode].name}, `}${MAPS[next.map].name}`;
-  const text = left !== null ? `${name ?? 'Next game'} in ${Math.ceil(left)}` : !done ? '' : link && menu.lobby?.racing && !link.following ? MISSED : name ? `${name} is next` : '';
+  const text = left !== null ? `${name ?? 'Next game'} in ${Math.ceil(left)}` : !done ? '' : link && menu.lobby?.racing && !link.following ? missed(menu.lobby) : watched ? watched : name ? `${name} is next` : '';
   set('#next', !(link && lost) ? text : done ? 'Reconnecting…' : '');
+  $('#next').classList.toggle('waits', !!watched);
   if (left !== null && Math.ceil(left) !== lastLeft) {
     lastLeft = Math.ceil(left);
     if (lastLeft > 0 && lastLeft <= 3) sound.beep(0.35);
   }
   if (!done) return;
+  $('#rest').hidden = !lively();
   const again = $<HTMLButtonElement>('#again');
   again.disabled = !!link && !!menu.lobby?.ready[menu.lobby.you];
   set('#again', again.disabled ? 'Ready' : 'Start now');
@@ -1033,6 +1070,9 @@ input.onReset = () => {
 
 /** Gives out the points for the race on the screen. */
 function pay(): void {
+  // Whoever watches the rest of the race has them already.
+  if (paid) return;
+  paid = true;
   const me = race!.racers[mine];
   won = earned(race!.rules?.paid(me) ?? me.place, effects.stunts, race!.track.map.skulls, race!.rules?.worth(me));
   garage.earn(won, raceSeed);
@@ -1044,7 +1084,72 @@ function celebrate(standing = false): void {
   podium = new Podium(race!, menu, camera, stage.fx, wears, standing);
   podium.onLand = (place) => sound.land(place === 1 ? 14 : 9, 1);
   scene.add(podium.group);
-  $('#dip').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
+  dip();
+}
+const dip = (): void => void $('#dip').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
+
+/** Whether there is anybody on the way whom this player can go and watch. When all the others in the room want the next race, it would end at once. */
+function lively(): boolean {
+  if (!race?.going || (link && !link.following)) return false;
+  const l = link && menu.lobby;
+  const others = l ? l.ready.filter((_, i) => i !== l.you && !l.watching?.[i]) : [];
+  return !others.length || !others.every((ready) => ready);
+}
+/** Leaves the podium for the race, which has gone on meanwhile. */
+function goWatch(): void {
+  busily(raced.map, () => {
+    if (!race || !actors || !lively()) return;
+    strike();
+    if (stage.id !== raced.map) {
+      // The next map was up already, and what comes down on the road or lies on it belongs to the old one.
+      playing = raced.mode;
+      rebuild(raced.map);
+      unload();
+      beware(true);
+    }
+    // Nobody has looked behind the podium at which fences broke meanwhile.
+    for (const i of race.broken) stage.scenery.hide(i);
+    mode('race');
+    camera.clearViewOffset();
+    emptyAt = 0;
+    watch = begin();
+    cut(watch.tick(race));
+    if (watch.at !== null) actors.focus(watch.at, focus);
+    stage.arrive(focus);
+    dip();
+  });
+}
+/** Shows the results, whether this player has watched the others or not. */
+function finish(): void {
+  const again = paid;
+  pay();
+  watch = null;
+  mode('results', again);
+}
+/** Whether the results come up now by themselves. */
+function due(): boolean {
+  if (paid) {
+    // They watch the rest. That is over when nobody is left on the road, or when the room has ended the race.
+    if (race!.closed || (link && !link.following)) return true;
+    if (race!.going) emptyAt = 0;
+    else emptyAt ||= race!.time;
+    return !!emptyAt && race!.time - emptyAt > 2 * PACE;
+  }
+  if (through(race!, mine, !link || link.following)) finishAt ||= race!.time;
+  return !!finishAt && (race!.closed || race!.time - finishAt > 4 * PACE);
+}
+/** What the room hears about this player: whether they watch, or could still do so. */
+function watchful(): Watching {
+  const me = race!.racers[mine];
+  if (hurried || !through(race!, mine, false)) return 'no';
+  if (current === 'race') return watch && (paid || me.outAt !== null) ? 'watch' : 'may';
+  return lively() && !menu.lobby?.ready[menu.lobby.you] ? 'may' : 'no';
+}
+
+/** Somebody to watch. In a convoy the own team comes first. */
+function begin(): Watch {
+  const convoy = convoyOf(race!);
+  return convoy ? Watch.team(convoy, convoy.side(race!.racers[mine])) : new Watch();
 }
 
 /** Moves the camera to whoever this player watches. */
@@ -1053,25 +1158,26 @@ const cut = (to: boolean): void => {
 };
 /** For so long somebody who has just gone out still sees their own wreck, in seconds of the race. */
 const SEES = 1.8 * PACE;
-/** Shows the others to a player who is out. Call it once per frame of a race. */
+/** Shows the others to a player who is through. Call it once per frame of a race. */
 function look(): void {
   const me = race!.racers[mine];
   // First they see what became of themselves.
   const convoy = convoyOf(race!);
   // At the bottom of a convoy there is nothing left to do, and what counts now is the last one of the team.
   const left = me.outAt ?? (convoy ? me.finishedAt : null);
-  const on = current === 'race' && left !== null && (!!watch || me.gone || race!.time - left > SEES);
+  const on = current === 'race' && (!!watch || (left !== null && (me.gone || race!.time - left > SEES)));
   if (on) {
     if (!watch) {
-      const mates = convoy?.team(convoy.side(me));
-      watch = mates ? new Watch(() => mates.some(racing) ? convoy!.last(convoy!.side(me)) : undefined, (r) => racing(r) && mates.includes(r)) : new Watch();
+      watch = begin();
       // The pedals go away under their thumbs.
       input.release();
     }
     cut(watch.tick(race!));
   }
   // With friends in the room, the next race starts when they are done.
-  $('#rerun').hidden = !on || !!convoy || !settledIn() || (!!link?.following && (menu.lobby?.kinds.length ?? 1) > 1);
+  $('#rerun').hidden = !on || me.outAt === null || !settledIn() || (!!link?.following && (menu.lobby?.kinds.length ?? 1) > 1);
+  // A convoy has no results before it is decided.
+  $('#done').hidden = !on || (!paid && me.outAt === null) || !settledIn();
 }
 /** Whether a press is for whoever watches. They may have meant something else, or still have wanted to drive. */
 const watching = (e?: Event): boolean =>
@@ -1080,24 +1186,34 @@ const watching = (e?: Event): boolean =>
 function another(e?: Event): void {
   if (watching(e)) cut(watch!.next(race!));
 }
-/** Presses the button to race again, for a key or a gamepad. */
-function rerun(e?: Event): void {
-  if (watching(e)) $('#rerun').click();
+/** Presses one of the two buttons, for a key or a gamepad. */
+function press(q: '#rerun' | '#done', e?: Event): void {
+  if (watching(e) && !$(q).hidden) $(q).click();
 }
 addEventListener('pointerdown', another);
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.code === 'Escape') return;
-  if (e.code === 'Enter' && !$('#rerun').hidden) rerun(e);
+  if (e.code === 'Enter' && !$('#rerun').hidden) press('#rerun', e);
+  else if ((e.code === 'Enter' || e.code === 'Backspace') && !$('#done').hidden) press('#done', e);
   else another(e);
 });
 $('#rerun').addEventListener('click', () => {
   if (current !== 'race' || !race || !settledIn()) return;
   sound.start();
   // The room ends the race when everybody in it is ready, and starts the next one.
+  hurried = true;
   if (link) return readyUp(link);
   pay();
   startRace(menu.kind);
 });
+$('#done').addEventListener('click', () => {
+  if (current !== 'race' || !race || !watch || !settledIn()) return;
+  sound.start();
+  // Nobody else is in a race alone, so for whoever is out it ends here.
+  if (!link && race.racers[mine].outAt !== null) race.close();
+  finish();
+});
+onPress('#rest', goWatch);
 
 /** Lets whoever has the camera move it: the menu, the race behind the landing page, the podium or the race itself. */
 function moveCamera(dt: number): void {
@@ -1227,7 +1343,8 @@ function frame(now: number): void {
   // Chrome lets a gamepad start the sound. Other browsers wait for a tap or a key.
   if (input.pad.hits.size) sound.start();
   // The two buttons that open something do so here as well.
-  if (input.pad.hits.has(BUTTON.A) && !$('#rerun').hidden) rerun();
+  if (input.pad.hits.has(BUTTON.A) && !$('#rerun').hidden) press('#rerun');
+  else if (input.pad.hits.has(BUTTON.B) && !$('#done').hidden) press('#done');
   else if ([...input.pad.hits].some(isButton)) another();
   padMenu.tick(current, now);
   keepAwake((input.pad.on || (phone && !!link)) && !document.hidden);
@@ -1279,13 +1396,15 @@ function frame(now: number): void {
     input.read(dt * PACE, me.controls, Math.abs(me.vehicle.speed));
     tester?.steer(dt * PACE, input);
     seatedOf(race)?.nap?.tick(input.busy);
-    if (autopilot) me.bot = true;
+    // A convoy may be decided while they are still on the way. Once they have their results, a bot takes them down.
+    if (autopilot || (paid && race.crew)) me.bot = true;
     while (acc >= DT) {
       race.step();
       actors.capture();
       acc -= DT;
     }
     link?.tick();
+    link?.watch(watchful());
     look();
     if (!podium && (!upright || link)) rolling?.tick(dt, { race, mine });
     actors.draw(acc / DT, seen, camera.position, podium ? undefined : rolling?.alarm);
@@ -1315,19 +1434,14 @@ function frame(now: number): void {
       sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);
     sound.lava(current === 'race' && !upright && !waits ? effects.lavaNear(dt, stage.track) : 0);
-    // Whoever is out watches until the match is over. Without a room that runs it, it is over at once.
-    if (through(race, mine, !!link?.following)) {
-      finishAt ||= race.time;
-      if (race.closed || race.time - finishAt > 4 * PACE) {
-        // No person is in it any more, so nobody waits for the bots.
-        if (me.outAt !== null && !link?.following) race.close();
-        if (current === 'race') {
-          pay();
-          mode('results');
-        }
-        hud.results(showing(), raceSeed);
-        hud.praise(showing(), won, given);
-      }
+    if (current === 'race' && due()) {
+      // They were still in it when the room ended the race, and now no person is, so nobody waits for the bots.
+      if (me.outAt !== null && link && !link.following) race.close();
+      finish();
+    }
+    if (current === 'results') {
+      hud.results(showing(), raceSeed);
+      hud.praise(showing(), won, given);
     }
   }
   if (current !== 'menu') upcoming(now, dt);

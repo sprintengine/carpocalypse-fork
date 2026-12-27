@@ -373,3 +373,17 @@ test('pages that nobody touches do not keep a room awake, and are paid nothing',
   expect(roomOf(net)['stirred']).toBe(false);
   expect(rules(a.race!).worth(me)).toBe(0);
 });
+
+test('while people vote after a convoy nobody hears of teams, because the next game may be another one', () => {
+  const { net, friends: [a, b] } = start();
+  net.run(3);
+  const server = serverOf(net);
+  for (const r of server.racers) r.finishedAt = server.time;
+  net.run(6);
+  expect(b.link.lobby).toMatchObject({ racing: false, mode: 'convoy', ballot: { chosen: null }, seats: null });
+  // The first choice is the same game again. Then they still have ten seconds to pick something else.
+  for (const f of [a, b]) f.link.vote(0);
+  net.run(3.5);
+  expect(b.link.lobby).toMatchObject({ mode: 'convoy', ballot: { chosen: 0 }, seats: [{ side: 0 }, { side: 0 }] });
+  expect(b.link.lobby!.left).toBeGreaterThan(9000);
+});
