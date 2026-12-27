@@ -11,6 +11,8 @@ export const CHOICES = {
   scale: [0, 50, 75, 100, 125, 150, 200],
   /** Whether the picture gets softer when the machine cannot keep up. */
   adapt: [0, 1],
+  /** The most pictures per second. 0 is as many as the screen can show. */
+  fps: [0, 30, 60],
   /** How many times the edges of things are sampled. */
   smooth: [0, 2, 4, 8],
   textures: [0, 1, 2, 3, 4],
@@ -52,20 +54,22 @@ export const KNOBS = Object.keys(CHOICES) as Knob[];
 export type Look = Record<Knob, number>;
 
 const LOW: Look = {
-  scale: 0, adapt: 1, smooth: 0, textures: 0, land: 0, cars: 0, shadows: 1, distant: 0, soft: 0, shine: 0, paint: 0, river: 0, puddles: 0,
+  scale: 0, adapt: 1, fps: 60, smooth: 0, textures: 0, land: 0, cars: 0, shadows: 1, distant: 0, soft: 0, shine: 0, paint: 0, river: 0, puddles: 0,
   corners: 0, bounce: 0, glow: 0, beams: 0, flare: 0, streaks: 0, heat: 0, blur: 0, sharpen: 0, grain: 0,
 };
 const MEDIUM: Look = { ...LOW, smooth: 4, textures: 1, cars: 1, shadows: 2, shine: 1 };
 const HIGH: Look = { ...MEDIUM, textures: 2, land: 1, cars: 2, shadows: 3, shine: 2, paint: 1, river: 1, corners: 1, glow: 1 };
 const ULTRA: Look = { ...HIGH, textures: 3, land: 2, cars: 3, shadows: 4, shine: 3, puddles: 1, corners: 2, beams: 1, streaks: 1, heat: 1, blur: 1, sharpen: 1, grain: 1 };
-export const LOOKS: Record<Level, Look> = { low: LOW, medium: MEDIUM, high: HIGH, ultra: ULTRA, extreme: { ...ULTRA, smooth: 8, textures: 4, distant: 1, soft: 1, bounce: 1, beams: 2 } };
+export const LOOKS: Record<Level, Look> = { low: LOW, medium: MEDIUM, high: HIGH, ultra: ULTRA, extreme: { ...ULTRA, fps: 0, smooth: 8, textures: 4, distant: 1, soft: 1, bounce: 1, beams: 2 } };
 
 /**
  * How sharp each setting is by itself: the most pixels per point of the screen, and the most pixels to start with, because a
- * laptop has many more of them than a phone, but not a much faster graphics chip.
+ * laptop has many more of them than a phone, but not a much faster graphics chip. It never goes above `most` pixels, also on a
+ * machine that could, because that makes a laptop hot and hardly anybody sees it.
  */
-export const SHARP: Record<Level, { ratio: number; pixels: number }> = {
-  low: { ratio: 1, pixels: 2.2e6 }, medium: { ratio: 1.6, pixels: 2.2e6 }, high: { ratio: 2, pixels: Infinity }, ultra: { ratio: 2, pixels: Infinity }, extreme: { ratio: 2, pixels: Infinity },
+export const SHARP: Record<Level, { ratio: number; pixels: number; most: number }> = {
+  low: { ratio: 1, pixels: 2.2e6, most: 2.2e6 }, medium: { ratio: 1.6, pixels: 2.2e6, most: 3e6 }, high: { ratio: 2, pixels: Infinity, most: 4.5e6 }, ultra: { ratio: 2, pixels: Infinity, most: 5.5e6 },
+  extreme: { ratio: 2, pixels: Infinity, most: Infinity },
 };
 /** The side of the close-up pictures of the ground, how sharp they stay at a distance, and whether a second layer hides the repeats. */
 export const TEXTURES = [
@@ -80,7 +84,7 @@ export const PROBES = [{ count: 2, steps: 6 }, { count: 6, steps: 12 }, { count:
 const FILM: Knob[] = ['puddles', 'corners', 'bounce', 'glow', 'beams', 'flare', 'streaks', 'heat', 'blur', 'sharpen', 'grain'];
 export const needsFilm = (look: Look): boolean => FILM.some((k) => look[k] > 0);
 /** Whether a change shows at once. `film` is whether film.ts is loaded. Nearly everything else is built for one look. */
-export const isLive = (k: Knob, film: boolean): boolean => k === 'scale' || k === 'adapt' || (film && (k === 'smooth' || FILM.includes(k)));
+export const isLive = (k: Knob, film: boolean): boolean => k === 'scale' || k === 'adapt' || k === 'fps' || (film && (k === 'smooth' || FILM.includes(k)));
 /** Whether the game has to load again to get from one look to another. */
 export const reloads = (from: Look, to: Look, film: boolean): boolean =>
   (!film && needsFilm(to)) || KNOBS.some((k) => (!film && k === 'smooth' ? !from[k] !== !to[k] : from[k] !== to[k] && !isLive(k, film)));
@@ -112,6 +116,9 @@ export const unchange = (): void => localStorage.removeItem('graphics-own');
 const isLevel = (s: string | null): s is Level => LEVELS.includes(s as Level);
 /** The most pixels per point of the screen for a look. */
 export const mostFor = (level: Level, look: Look, dpr: number): number => (look.scale ? (dpr * look.scale) / 100 : Math.min(dpr, SHARP[level].ratio));
+/** The same in a window of this size. One pixel for each point of the screen is never too many. */
+export const mostIn = (level: Level, look: Look, dpr: number, wide: number, high: number): number =>
+  look.scale ? mostFor(level, look, dpr) : Math.min(mostFor(level, look, dpr), Math.max(1, Math.sqrt(SHARP[level].most / Math.max(1, wide * high))));
 
 /** What the player chose, or null when the game may choose. */
 export const chosen = (): Level | null => {
@@ -120,8 +127,11 @@ export const chosen = (): Level | null => {
 };
 /** What the game picked earlier, after it saw how fast this machine is. */
 const found = (): Level | null => {
-  const s = localStorage.getItem('graphics-auto');
-  return isLevel(s) ? s : null;
+  const s = localStorage.getItem('graphics-pick');
+  if (isLevel(s)) return s;
+  // An older version moved up to settings that kept the graphics card busy nearly all the time. Where it moved down still counts.
+  const old = localStorage.getItem('graphics-auto');
+  return old === 'low' || old === 'medium' ? old : null;
 };
 /**
  * What the game picks for this device by itself. Every device starts on medium, and the judge below moves a fast one up for
@@ -136,7 +146,7 @@ export function choose(level: Level | null): void {
   else localStorage.removeItem('graphics');
 }
 /** Remembers what suits this machine, for the next visit. */
-export const suggest = (level: Level): void => localStorage.setItem('graphics-auto', level);
+export const suggest = (level: Level): void => localStorage.setItem('graphics-pick', level);
 
 /** The softest picture that the game goes down to. */
 export const SOFTEST = 0.75;
@@ -174,13 +184,13 @@ export class Budget {
 
 /** How many times longer a picture takes on these than on medium, with as many pixels. */
 const HARDER = { high: 2.2, ultra: 6.6 };
-/** A picture may take 16 milliseconds, and a busy moment in a race needs some of those. */
-const ROOM = 12;
-/** The best setting for a graphics card that needs `ms` for each million pixels on medium, on a screen of `full` million pixels. */
-export function suits(ms: number, full: number): Level {
+/** A picture may take 16 milliseconds. A graphics card that works for half of them stays cool, and has some left for a busy moment. */
+const ROOM = 8;
+/** The best setting for a graphics card that needs `ms` for each million pixels on medium, when the game fills a screen of this size. */
+export function suits(ms: number, dpr: number, wide: number, high: number): Level {
   if (!(ms > 0)) return 'medium';
-  if (ms * full * HARDER.ultra < ROOM) return 'ultra';
-  return ms * full * HARDER.high < ROOM ? 'high' : 'medium';
+  const fits = (level: 'high' | 'ultra'): boolean => (ms * wide * high * mostIn(level, LOOKS[level], dpr, wide, high) ** 2) / 1e6 * HARDER[level] < ROOM;
+  return fits('ultra') ? 'ultra' : fits('high') ? 'high' : 'medium';
 }
 
 /** Measures how long the graphics card works on a picture on medium, and moves this machine up when that is hardly anything. */
@@ -204,7 +214,7 @@ export class Judge {
     this.timer = this.running ? this.timer : null;
   }
 
-  /** Call these two around the drawing of a picture. `ratio` is how sharp it is, and `best` how sharp the better settings are. */
+  /** Call these two around the drawing of a picture. `ratio` is how sharp it is. */
   start(): void {
     const { gl, timer } = this;
     if (!timer || this.query || ++this.frame % 20) return;
@@ -213,7 +223,7 @@ export class Judge {
     this.running = true;
   }
 
-  stop(ratio: number, best: number): void {
+  stop(ratio: number): void {
     const { gl, timer, query } = this;
     if (!timer || !query) return;
     if (this.running) {
@@ -230,7 +240,7 @@ export class Judge {
     const typical = this.times.sort((a, b) => a - b)[30];
     this.timer = null;
     // The window may be small now and fill the screen on the next visit.
-    const level = suits(typical, (screen.width * screen.height * best ** 2) / 1e6);
+    const level = suits(typical, devicePixelRatio, screen.width, screen.height);
     if (level !== 'medium') suggest(level);
   }
 }

@@ -6,6 +6,7 @@ import { lavaShape } from './plain';
 import { BASALT_GLSL, noiseTile, rockGlsl, rockMaterial, type Shade, shadeWith, withLight } from './rock';
 import { buildPiste, type TileLook } from './snow';
 import { LAYER, surfaces, wetness } from './surface';
+import { weld } from './weld';
 
 /** The look of a volcano: crusted lava, black basalt, a wet dark road and a sky full of amber smoke. */
 export const HELL = {
@@ -133,15 +134,29 @@ export function hellGround(track: Track): TileLook {
       .replace('#include <common>', '#include <common>\nattribute vec4 aMask, aKind; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vMask, vKind; varying vec3 vW, vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vKind = aKind; vL = aLight; vA = aAcross; vW = position; vN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask, vKind; varying vec3 vW, vN; uniform float uT; uniform sampler2D uEdge;\n${rockGlsl()}${BASALT_GLSL}${HEAT_GLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask, vKind; varying vec3 vW, vN; uniform float uT; uniform sampler2D uEdge;\n${rockGlsl(true)}${BASALT_GLSL}${HEAT_GLSL}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz;
         vec3 up = normalize(vN);
+        measure(vW, up);
         float far = length(vViewPosition);
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045);
-        float hgt; vec3 bend;
-        vec3 col = basalt(vW, up, far, hgt, bend);
         float steep = smoothstep(0.2, 0.36, 1.0 - up.y + (n2 - 0.5) * 0.12);
+        float off = (texture2D(uEdge, p / vec2(${(halfX * 2).toFixed(1)}, ${(halfZ * 2).toFixed(1)}) + 0.5).r * 2.0 - 1.0) * ${NEAR.toFixed(1)};
+        float rim = off + (n1 - 0.5) * 1.3 + (n2 - 0.5) * 0.5;
+        float road = ${open ? '(1.0 - smoothstep(-3.5, 2.5, rim + (big - 0.5) * 6.0)) * 0.85' : '1.0 - smoothstep(0.0, 0.35, rim)'};
+
+        float ash = vKind.x, crust = vKind.y, glass = vKind.z;
+        // The edges of one ground reach into the next in tongues, so that a change can be seen coming.
+        ash = smoothstep(0.38, 0.62, ash + (n1 - 0.5) * 0.7 + (n2 - 0.5) * 0.2);
+        crust = smoothstep(0.38, 0.62, crust + (n1 - 0.5) * 0.7);
+        glass = smoothstep(0.42, 0.58, glass + (n1 - 0.5) * 0.5);
+
+        // Each kind of ground is only worked out where something of it shows, because most of them hide each other.
+        float loose = (1.0 - steep) * ${open ? 'smoothstep(0.30, 0.46, n1 * 0.5 + big * 0.6)' : 'smoothstep(0.42, 0.6, n1 * 0.5 + big * 0.6)'};
+        float hgt = 0.0; vec3 bend = vec3(0.0), col = vec3(0.0);
+        float bare = (1.0 - road) * (1.0 - loose);
+        if (bare + fwidth(bare) > 0.0) col = basalt(vW, up, far, hgt, bend);
 
         // Loose cinders lie on the flat parts of the land, with a little ash blown over them.
         vec4 dGrit = surface(${LAYER.gravel}.0, p * 0.26), dAsh = surface(${LAYER.sand}.0, p * 0.17);
@@ -149,55 +164,58 @@ export function hellGround(track: Track): TileLook {
         ${open ? /* glsl */ `
         // Dust has blown over open ground, so that hills, waves and hollows can be read from far away.
         cinder = mix(vec3(0.27,0.205,0.165), vec3(0.45,0.355,0.285), clamp(n1 * 0.45 + big * 0.35 + (vW.y - 13.0) * 0.07, 0.0, 1.0)) * (1.0 + dAsh.w * 0.6 + dGrit.w * 0.4);
-        col = mix(col * 1.5, cinder, (1.0 - steep) * smoothstep(0.30, 0.46, n1 * 0.5 + big * 0.6));` : 'col = mix(col, cinder, (1.0 - steep) * smoothstep(0.42, 0.6, n1 * 0.5 + big * 0.6));'}
+        col *= 1.5;` : ''}
+        col = mix(col, cinder, loose);
 
-        float off = (texture2D(uEdge, p / vec2(${(halfX * 2).toFixed(1)}, ${(halfZ * 2).toFixed(1)}) + 0.5).r * 2.0 - 1.0) * ${NEAR.toFixed(1)};
-        float rim = off + (n1 - 0.5) * 1.3 + (n2 - 0.5) * 0.5;
-        float road = ${open ? '(1.0 - smoothstep(-3.5, 2.5, rim + (big - 0.5) * 6.0)) * 0.85' : '1.0 - smoothstep(0.0, 0.35, rim)'};
-        float ash = vKind.x, crust = vKind.y, glass = vKind.z;
-        // The edges of one ground reach into the next in tongues, so that a change can be seen coming.
-        ash = smoothstep(0.38, 0.62, ash + (n1 - 0.5) * 0.7 + (n2 - 0.5) * 0.2);
-        crust = smoothstep(0.38, 0.62, crust + (n1 - 0.5) * 0.7);
-        glass = smoothstep(0.42, 0.58, glass + (n1 - 0.5) * 0.5);
+        float wet = 0.0;
+        if (road > 0.0) {
+          mat2 flat2 = stepFlat();
+          // Hard black rock, worn smooth and wet, with rubber on the racing lines.
+          float wob = (fb(p * 0.05, flat2 * 0.05) - 0.5) * 3.0, lines = 0.0;
+          for (int i = 0; i < 3; i++) { float c = 1.2 + float(i) * 2.7; lines = max(lines, 1.0 - smoothstep(0.12, 0.34, abs(abs(vA + wob) - c))); }
+          lines *= smoothstep(0.35, 0.6, fb(p * 0.09 + 9.0, flat2 * 0.09));
+          wet = smoothstep(0.34, 0.58, fb(p * 0.10 + 3.0, flat2 * 0.10) + (n2 - 0.5) * 0.12 - (dGrit.x - 0.4) * 0.16);
+          vec3 slab = mix(vec3(0.105,0.100,0.104), vec3(0.185,0.174,0.176), big * 0.6 + n1 * 0.4) * (1.0 + dGrit.w * 0.45);
+          slab *= 1.0 - lines * 0.55;
+          slab *= 1.0 - wet * 0.42;
 
-        // Hard black rock, worn smooth and wet, with rubber on the racing lines.
-        float wob = (fb(p * 0.05) - 0.5) * 3.0, lines = 0.0;
-        for (int i = 0; i < 3; i++) { float c = 1.2 + float(i) * 2.7; lines = max(lines, 1.0 - smoothstep(0.12, 0.34, abs(abs(vA + wob) - c))); }
-        lines *= smoothstep(0.35, 0.6, fb(p * 0.09 + 9.0));
-        float wet = smoothstep(0.34, 0.58, fb(p * 0.10 + 3.0) + (n2 - 0.5) * 0.12 - (dGrit.x - 0.4) * 0.16);
-        vec3 slab = mix(vec3(0.105,0.100,0.104), vec3(0.185,0.174,0.176), big * 0.6 + n1 * 0.4) * (1.0 + dGrit.w * 0.45);
-        slab *= 1.0 - lines * 0.55;
-        slab *= 1.0 - wet * 0.42;
-
-        vec3 dusty = mix(vec3(0.36,0.33,0.31), vec3(0.54,0.49,0.45), n1 * 0.5 + big * 0.5) * (1.0 + dAsh.w * 0.75) * (1.0 - lines * 0.18);
-        vec3 plate = vec3(0.17,0.12,0.105) * (1.0 + dGrit.w * 0.9);
-        vec3 black = mix(vec3(0.10,0.075,0.13), vec3(0.17,0.12,0.22), n1);
-        // Tyres and wind have cleared some of the ash, down to the dark stone.
-        ash *= (0.30 + 0.70 * smoothstep(0.36, 0.54, fb(p * 0.085 + 5.0) + (n2 - 0.5) * 0.14)) * (1.0 - lines * 0.55);
-        vec3 way = mix(slab, dusty, ash);
-        // Rolling ground is banded, so that people see the humps before they feel them.
-        way = mix(way, slab * vec3(1.9, 1.35, 1.0), smoothstep(0.3, 0.7, vMask.x + (n1 - 0.5) * 0.6) * 0.8);
-        way = mix(way, plate, crust);
-        way = mix(way, black, glass);
-        col = mix(col, way, road);
+          vec3 dusty = mix(vec3(0.36,0.33,0.31), vec3(0.54,0.49,0.45), n1 * 0.5 + big * 0.5) * (1.0 + dAsh.w * 0.75) * (1.0 - lines * 0.18);
+          vec3 plate = vec3(0.17,0.12,0.105) * (1.0 + dGrit.w * 0.9);
+          vec3 black = mix(vec3(0.10,0.075,0.13), vec3(0.17,0.12,0.22), n1);
+          // Tyres and wind have cleared some of the ash, down to the dark stone.
+          ash *= (0.30 + 0.70 * smoothstep(0.36, 0.54, fb(p * 0.085 + 5.0, flat2 * 0.085) + (n2 - 0.5) * 0.14)) * (1.0 - lines * 0.55);
+          vec3 way = mix(slab, dusty, ash);
+          // Rolling ground is banded, so that people see the humps before they feel them.
+          way = mix(way, slab * vec3(1.9, 1.35, 1.0), smoothstep(0.3, 0.7, vMask.x + (n1 - 0.5) * 0.6) * 0.8);
+          way = mix(way, plate, crust);
+          way = mix(way, black, glass);
+          col = mix(col, way, road);
+        }
         // A pale worn line along both edges. People steer by it, also on a small screen.
         float edge = ${open ? '0.0' : '1.0'} * smoothstep(-1.15, -1.0, off + (n2 - 0.5) * 0.2) * (1.0 - smoothstep(-0.55, -0.4, off + (n2 - 0.5) * 0.2));
         col = mix(col, vec3(0.86,0.72,0.52), edge * (0.45 + 0.5 * smoothstep(0.3, 0.5, n2)));
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
 
         // Thin cracks glow through the crust. The lava itself has far more light than this.
-        vec2 q = p * 0.42 + (vec2(fb(p * 0.5), fb(p * 0.5 + 11.0)) - 0.5) * 1.6;
-        float split = (1.0 - smoothstep(0.015, 0.13, stones(q).x)) * (0.45 + 0.55 * smoothstep(0.35, 0.65, fb(p * 0.25 + uT * 0.05)));
-        vec3 fire = heat(split * 0.86) * step(0.02, split) * crust * road;
+        vec3 fire = vec3(0.0);
+        if (crust * road > 0.0) {
+          mat2 half2 = stepFlat() * 0.5;
+          vec2 q = p * 0.42 + (vec2(fb(p * 0.5, half2), fb(p * 0.5 + 11.0, half2)) - 0.5) * 1.6;
+          float split = (1.0 - smoothstep(0.015, 0.13, stones(q, stepFlat() * 0.42).x)) * (0.45 + 0.55 * smoothstep(0.35, 0.65, fb(p * 0.25 + uT * 0.05, stepFlat() * 0.25)));
+          fire = heat(split * 0.86) * step(0.02, split) * crust * road;
+        }
 
         // Lava runs down the cliffs in a few places.
         // The noise is read from above, so on a wall it makes streaks that go straight down.
-        vec2 q2 = p + (vec2(fb(vec2(vW.y * 0.35, p.x * 0.1)), fb(vec2(vW.y * 0.35 + 5.0, p.y * 0.1))) - 0.5) * 2.4;
-        float some = smoothstep(0.56, 0.68, vn(p * 0.045 + 7.0)) * smoothstep(0.02, 0.3, vKind.w);
-        float spread = 0.07 + 0.12 * vKind.w * vKind.w;
-        float run = (1.0 - smoothstep(spread * 0.3, spread, abs(vn(q2 * 0.21) - 0.5))) * some * smoothstep(0.12, 0.5, 1.0 - up.y) * (1.0 - road);
-        float flow = fb(vec2((q2.x + q2.y) * 0.8, vW.y * 0.45 + uT * 0.7));
-        fire += heat(run * clamp(0.20 + 1.0 * (flow - 0.10), 0.0, 0.78)) * smoothstep(0.02, 0.25, run);
+        float some = smoothstep(0.56, 0.68, vn(p * 0.045 + 7.0)) * smoothstep(0.02, 0.3, vKind.w) * smoothstep(0.12, 0.5, 1.0 - up.y) * (1.0 - road);
+        if (some > 0.0) {
+          vec3 dx = stepX, dy = stepY;
+          vec2 q2 = p + (vec2(fb(vec2(vW.y * 0.35, p.x * 0.1), mat2(dx.yx * vec2(0.35, 0.1), dy.yx * vec2(0.35, 0.1))), fb(vec2(vW.y * 0.35 + 5.0, p.y * 0.1), mat2(dx.yz * vec2(0.35, 0.1), dy.yz * vec2(0.35, 0.1)))) - 0.5) * 2.4;
+          float spread = 0.07 + 0.12 * vKind.w * vKind.w;
+          float run = (1.0 - smoothstep(spread * 0.3, spread, abs(vn(q2 * 0.21, mat2(dx.xz, dy.xz) * 0.21 + mat2(vec2(dx.y), vec2(dy.y)) * 0.08) - 0.5))) * some;
+          float flow = fb(vec2((q2.x + q2.y) * 0.8, vW.y * 0.45 + uT * 0.7), mat2((dx.x + dx.z) * 0.8, dx.y * 0.45, (dy.x + dy.z) * 0.8, dy.y * 0.45));
+          fire += heat(run * clamp(0.20 + 1.0 * (flow - 0.10), 0.0, 0.78)) * smoothstep(0.02, 0.25, run);
+        }
 
         // Everything close to the lava catches its light from below.
         float low = vKind.w * vKind.w;
@@ -542,7 +560,7 @@ export function columns(track: Track, shade: Shade, phone: boolean): THREE.Insta
   const geo = new THREE.CylinderGeometry(0.86, 1, 1, 6, 1).toNonIndexed();
   geo.computeVertexNormals();
   geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(0.62), 3));
-  const mesh = new THREE.InstancedMesh(withLight(geo, lit), rockMaterial(1, false, 'basalt'), found.length);
+  const mesh = new THREE.InstancedMesh(withLight(weld(geo), lit), rockMaterial(1, false, 'basalt'), found.length);
   found.forEach((m, i) => mesh.setMatrixAt(i, m));
   mesh.computeBoundingSphere();
   mesh.receiveShadow = true;

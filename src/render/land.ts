@@ -44,31 +44,34 @@ export function buildGround(track: Track, shade: Shade, soil = SOIL): THREE.Grou
       .replace('#include <common>', '#include <common>\nattribute vec4 aMask; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vMask; varying vec3 vW; varying vec3 vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vL = aLight; vA = aAcross; vW = position; vN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask; varying vec3 vW; varying vec3 vN;\nfloat h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n${rockGlsl()}`)
+      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask; varying vec3 vW; varying vec3 vN;\nfloat h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n${rockGlsl(true)}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz;
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045);
         vec3 sand = mix(vec3(0.80,0.31,0.11), vec3(0.96,0.52,0.22), n1*0.6 + big*0.5);
         vec3 grass = mix(vec3(${soil.grass[0]}), vec3(${soil.grass[1]}), n2*0.55 + big*0.5);
+        // Bare rock on anything steep.
+        vec3 up = normalize(vN);
+        measure(vW, up);
+        float r = smoothstep(0.2, 0.34, 1.0 - up.y + (n2 - 0.5) * 0.12);
+        float shore = vMask.w * (1.0 - r);
+        float mud = smoothstep(0.35, 0.65, vMask.y + (n1 - 0.5) * 0.35);
+
         // The close-up textures. Where two kinds of ground meet, the higher parts of one stick out through the other.
         vec4 dGrass = surface(${LAYER.grass}.0, p * 0.42), dSand = surface(${LAYER.sand}.0, p * 0.17), dRoad = surface(${LAYER.gravel}.0, p * 0.3);
         float g = smoothstep(0.46, 0.58, vMask.z + (n1 - 0.5) * 0.55 + (n2 - 0.5) * 0.25 + (dGrass.x - 0.5) * 0.22);
+        float road = smoothstep(0.4, 0.56, vMask.x + (n1 - 0.5) * 0.4 + (dRoad.x - 0.5) * 0.25);
         sand *= 1.0 + dSand.w * 0.85;
         grass *= 1.0 + dGrass.w * 1.1;
         vec3 col = mix(sand, grass, g * 0.93);
 
-        // Bare rock on anything steep.
-        float steep = 1.0 - normalize(vN).y;
-        float hgt;
-        vec3 bend;
-        vec3 rock = rockFace(rockColour(vW, normalize(vN), hgt), vW, normalize(vN), length(vViewPosition), bend);
-        float r = smoothstep(0.2, 0.34, steep + (n2 - 0.5) * 0.12);
-        rock *= vec3(${soil.stone});
-        ${soil.moss ? `rock = mix(rock, grass * 0.85, ${soil.moss.toFixed(2)} * smoothstep(0.45, 0.62, fb(vec2(p.x + p.y, vW.y * 0.4) * 0.3) * 0.6 + n2 * 0.25 + normalize(vN).y * 0.35));` : ''}
+        float hgt = 0.0;
+        vec3 bend = vec3(0.0), rock = vec3(0.0);
+        if (r + fwidth(r) > 0.0) rock = rockFace(rockColour(vW, up, hgt), vW, up, length(vViewPosition), bend) * vec3(${soil.stone});
+        ${soil.moss ? `rock = mix(rock, grass * 0.85, ${soil.moss.toFixed(2)} * smoothstep(0.45, 0.62, fb(vec2(p.x + p.y, vW.y * 0.4) * 0.3) * 0.6 + n2 * 0.25 + up.y * 0.35));` : ''}
         col = mix(col, rock, r);
 
         // Packed dirt road, with two darker worn lines and loose edges.
-        float road = smoothstep(0.4, 0.56, vMask.x + (n1 - 0.5) * 0.4 + (dRoad.x - 0.5) * 0.25);
         vec3 dirt = mix(vec3(${soil.dirt[0]}), vec3(${soil.dirt[1]}), n1 * 0.7 + n2 * 0.3);
         dirt *= 1.0 + dRoad.w * 0.95;
         // Worn wheel lines, which wander a little, and a ridge of loose dirt between them.
@@ -83,7 +86,6 @@ export function buildGround(track: Track, shade: Shade, soil = SOIL): THREE.Grou
         float st = step(0.86, h21(cell + 3.3)) * (1.0 - smoothstep(0.12, 0.2, length(fract(sc) - o)));
         col = mix(col, dirt, road * (1.0 - r * 0.6));
         col = mix(col, mix(vec3(0.62,0.30,0.16), vec3(0.98,0.70,0.46), h21(cell)), st * (1.0 - r) * (1.0 - g) * 0.85);
-        float mud = smoothstep(0.35, 0.65, vMask.y + (n1 - 0.5) * 0.35);
         vec3 mudc = mix(vec3(${soil.mud[0]}), vec3(${soil.mud[1]}), n2) * (1.0 - ruts * 0.35) * (1.0 + dRoad.w * 0.9);
         // Water fills the low parts of the mud, and stones stick out at its edge. The mud around it is dark and wet.
         float pool = fb(p * 0.16 + 4.0) - (dRoad.x - 0.4) * 0.05 + ${soil.wet.toFixed(3)} * (0.35 + ruts);
@@ -93,7 +95,6 @@ export function buildGround(track: Track, shade: Shade, soil = SOIL): THREE.Grou
         col = mix(col, vec3(${soil.pool}), puddle);
 
         // Wet sand beside the river, and a pale river bed below it.
-        float shore = vMask.w * (1.0 - r);
         col = mix(col, vec3(${soil.shore}) * (1.0 + dSand.w * 0.8), shore * 0.85);
         float damp = shore * (1.0 - smoothstep(0.1, 0.65, vW.y - ${WATER_Y.toFixed(2)} + (n1 - 0.5) * 0.5));
         col *= 1.0 - damp * 0.32;
@@ -185,6 +186,8 @@ function ring(parts: THREE.BufferGeometry[], mat: THREE.Material): THREE.Group {
 /** Clouds made of white lumps. */
 function buildClouds(r: () => number): THREE.Group {
   const puffs: THREE.BufferGeometry[] = [];
+  // The triangles of a lump share their corners, so that it is round and costs a sixth of the work.
+  const ball = mergeVertices(new THREE.IcosahedronGeometry(1, 3).deleteAttribute('uv').deleteAttribute('normal'));
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2 + r() * 0.2;
     const d = 850 + r() * 350;
@@ -198,7 +201,7 @@ function buildClouds(r: () => number): THREE.Group {
       const up = row ? 0 : (1 + Math.floor((k - 5) / 2)) / 4;
       const t = row ? (k / 4) * 1.7 - 0.85 + (r() - 0.5) * 0.2 : w.t + (r() - 0.5) * 0.5 * (1.2 - up);
       const s = size * (row ? 0.95 - Math.abs(t) * 0.5 : (1 - up * 0.42) * (0.72 + r() * 0.3));
-      const g = new THREE.IcosahedronGeometry(1, 3).scale(s * 1.15, s * 0.85, s);
+      const g = ball.clone().scale(s * 1.15, s * 0.85, s);
       const p = g.attributes.position;
       const lift = up * size * 1.45 * w.high;
       for (let v = 0; v < p.count; v++) {
