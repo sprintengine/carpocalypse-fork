@@ -108,7 +108,9 @@ export class Damage {
   felt(r: Racer): number {
     const v = r.vehicle;
     if (v.impact < 1.5 || v.cleanLanding) return v.impact;
-    return v.impact * (this.rammer(r)?.part ?? 1);
+    const hit = this.rammer(r);
+    // Bumping into a teammate breaks nothing.
+    return hit && this.race.mates(hit.by, r) ? 0 : v.impact * (hit?.part ?? 1);
   }
 
   private crash(r: Racer, s: State): void {

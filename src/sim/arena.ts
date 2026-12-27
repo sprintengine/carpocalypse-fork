@@ -20,7 +20,7 @@ export interface Ramp { x: number; z: number; yaw: number; long: number; half: n
 export const TEAMS = [{ name: 'Blue', colour: '#2478ff' }, { name: 'Purple', colour: '#b13cff' }] as const;
 
 /** What people can play. A map with an arena names its games in `plays`, and every other map is for racing and for what it names in `also`. `test` is only for the test yard. A game comes into this list together with its rules, and not before. */
-export type Mode = 'race' | 'flags' | 'hill' | 'infected' | 'last' | 'hardcore' | 'test';
+export type Mode = 'race' | 'flags' | 'hill' | 'infected' | 'last' | 'hardcore' | 'convoy' | 'test';
 
 /** An open field on which people play against each other. Where two teams do, everything is the same after half a turn around the middle, so neither side is better. */
 export interface Arena {

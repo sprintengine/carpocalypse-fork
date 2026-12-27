@@ -11,6 +11,8 @@ import { addDeckColliders } from './course';
 import { ALL, Damage, wrecked } from './damage';
 import { Feuds, type Fury } from './feuds';
 import type { Contest } from './contest';
+import { HELP } from './convoy';
+import { Crew, CREW_PAINT } from './crew';
 import { CHARGED, Moves, type Move } from './moves';
 import { Drill } from './drill';
 import { Outs, racing } from './out';
@@ -24,6 +26,7 @@ import { HEALTHY, Infected, OUTBREAK } from './infected';
 import { Keepers } from './keepers';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
 import { Raiders } from './raiders';
+import { landing } from './rejoin';
 import { Ragdoll } from './ragdoll';
 import { RIDE } from './ride';
 import { ROADS } from './roads';
@@ -263,6 +266,8 @@ export class Race {
   readonly contest: Contest | null;
   /** The rules of whatever people play, on an arena or on a road. Only a plain race has none. */
   readonly rules: Rules | null;
+  /** Who is on which of the four teams of a convoy. */
+  readonly crew: Crew | null;
   /** The match is over although some are still on the way, and nothing moves any more. */
   closed = false;
   private readonly outs = new Outs(this);
@@ -280,6 +285,8 @@ export class Race {
     /** How hard the bots play. */
     readonly bite: Bite = 'carnage',
     readonly mode: Mode = track.map.arena?.plays[0] ?? 'race',
+    /** In a convoy, the team of each person. */
+    sides?: readonly number[],
   ) {
     count ??= teamed(mode) ? Math.max(FIGHT.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : mode === 'test' ? 1 + POOL : RACERS;
     this.people = people.length;
@@ -311,15 +318,16 @@ export class Race {
       for (const q of squares) this.fences.set(q, [...(this.fences.get(q) ?? []), i]);
     });
 
+    this.crew = mode === 'convoy' ? new Crew(people, seed, sides) : null;
     // People start in the middle of the grid, so there is somebody to chase and somebody behind.
     const slots = Array.from({ length: count }, (_, i) => i);
     const mid = Math.floor(count * 0.6);
     // The same bots come to every race, so they draw lots for their places.
     for (let id = 0; id < count; id++) {
       const person = id < people.length;
-      const slot = person ? slots.splice(Math.min(mid - id, slots.length - 1), 1)[0] : slots.splice(Math.floor(this.rand() * slots.length), 1)[0];
+      const slot = this.crew ? this.crew.slot[id] : person ? slots.splice(Math.min(mid - id, slots.length - 1), 1)[0] : slots.splice(Math.floor(this.rand() * slots.length), 1)[0];
       const { arena } = track.map;
-      const mind = person ? null : characterOf(id);
+      const mind = person ? null : this.castOf(id);
       const kind = mind ? mind.kind : people[id];
       const row = Math.floor(slot / 4);
       const lane = ((slot % 4) - 1.5) * 4;
@@ -331,7 +339,7 @@ export class Race {
       const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, spot ? spot.yaw : Math.atan2(p.tx, p.tz));
       if (arena) vehicle.lavaAt = (x, z) => this.lavaAt(x, z);
       this.racers.push({
-        id, bot: !person, remote: false, behind: null, ease: null, colour: teamed(mode) ? PAINT[teamOf(id)] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
+        id, bot: !person, remote: false, behind: null, ease: null, colour: teamed(mode) ? PAINT[teamOf(id)] : this.crew ? CREW_PAINT + this.crew.side[id] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, outAt: null, gone: false, place: slot + 1,
         wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
       });
@@ -353,6 +361,11 @@ export class Race {
     this.calamity = Calamity.of(RAPIER, this, seed);
     this.surf = track.map.shore ? new Surf(this, track.map.shore, seed) : null;
     this.pickups = Pickups.of(RAPIER, this);
+  }
+
+  /** The bot that belongs to the vehicle of a racer, also while a person drives it. */
+  castOf(id: number): Character {
+    return this.crew?.cast[id] ?? characterOf(id);
   }
 
   /** Puts chains on the tyres of these racers, and takes them off everybody else. */
@@ -389,6 +402,11 @@ export class Race {
   /** Whether `r` may do harm to `o`. Every game mode answers this in its own way. */
   foes(r: Racer, o: Racer): boolean {
     return r !== o && o.outAt === null && !this.rules?.friends(r, o);
+  }
+
+  /** Whether nothing that `r` does hurts `o`, because they are on the same team of a game on a road. */
+  mates(r: Racer, o: Racer): boolean {
+    return !this.contest && !!this.rules?.harmless(r, o);
   }
 
   /** How far people race, in metres from the start line. */
@@ -476,14 +494,19 @@ export class Race {
   reset(r: Racer): void {
     if (this.contest) return this.contest.upright(r);
     if (r.wait || r.outAt !== null) return;
+    // Help is for accidents. Whoever only presses the button, or drives into the sea, gets none.
+    const help = r.ragdoll || r.burn || r.trouble > 1.2 ? this.rules?.beside(r) : null;
     // Whoever has lain in a wreck until the end has waited already. Pressing the button early does not get round it.
     const { kind } = r.vehicle;
     const left = r.ragdoll ? wrecked(kind) - r.ragdoll.age : 0;
-    r.wait = left < 0 ? 0 : Math.max(waitOf(kind), left);
+    r.wait = left < 0 ? 0 : Math.max(waitOf(kind) * (help?.wait ?? 1), left);
     r.ragdoll?.remove();
     r.ragdoll = null;
-    const { route, p } = this.spotFor(r);
-    const at = this.freeLane(r, route, p);
+    const own = this.spotFor(r);
+    const beside = help && landing(this, r, own.p, this.spotFor({ ...help.mate, burn: 0, wait: r.wait }));
+    const { route, p } = beside ?? own;
+    const at = beside?.at ?? this.freeLane(r, route, p);
+    if (beside) this.moveOn(r, route, p);
     this.style.moved(r);
     r.vehicle.place(at, Math.atan2(p.tx, p.tz), 0);
     r.ease = null;
@@ -493,6 +516,13 @@ export class Race {
     r.offTrack = 0;
     r.far = -Infinity;
     this.events.push({ type: 'reset', id: r.id });
+  }
+
+  /** Somebody goes on at another place of the road, further than they could have driven since the last step. */
+  private moveOn(r: Racer, route: Route, p: Sample): void {
+    r.progress += this.track.apart(r.s, p.s);
+    r.s = p.s;
+    r.route = route;
   }
 
   /** Lets everybody go through somebody who has just been put back. */
@@ -512,7 +542,7 @@ export class Race {
   }
 
   /** The place on the road where somebody goes on after a reset, and the road that it is on. */
-  private spotFor(r: Racer): { route: Route; p: Sample } {
+  private spotFor(r: Pick<Racer, 'route' | 's' | 'branchPick' | 'burn' | 'wait'>): { route: Route; p: Sample } {
     const { track } = this;
     let route = r.route;
     let s = r.s - 6;
@@ -550,7 +580,7 @@ export class Race {
   }
 
   /** Looks for a lane with nobody in it. A narrow road has fewer of them. */
-  private freeLane(r: Racer, route: Route, p: Sample): V3 {
+  freeLane(r: Racer, route: Route, p: Sample): V3 {
     let at = this.roadPoint(p, 0, 1.2);
     for (const lane of [0, 4, -4, 6.5, -6.5, 2, -2]) {
       if (Math.abs(lane) > p.half - 1.4) continue;
@@ -602,6 +632,11 @@ export class Race {
       body.setAngvel(m.ang, true);
       r.behind = null;
       this.style.moved(r);
+      // They came back beside a teammate, which is further away than the search for their road looks.
+      if (this.crew && m.ghost && len(pos) > 20) {
+        const near = this.track.locateOn(m.pos.x, m.pos.y, m.pos.z, r.s, r.route, undefined, HELP.reach + 60);
+        if (near.dist < near.p.half) this.moveOn(r, near.route, near.p);
+      }
       return;
     }
     // The speed changes at once, and the distance is made up over the next few steps, so that nothing jumps.
@@ -654,7 +689,7 @@ export class Race {
       r.s = near.p.s;
       r.route = near.route;
       if (Math.floor(r.progress / track.length) > lap) this.bots.pickBranches(r);
-      if (this.judge && racing(r) && r.progress >= this.goal) r.finishedAt = this.time;
+      if (this.judge && racing(r) && r.progress >= this.goal && !this.settled) r.finishedAt = this.time;
     }
     r.offTrack = near.dist - near.p.half;
 
@@ -699,12 +734,17 @@ export class Race {
     }
   }
 
+  /** As how many-th somebody came to the finish. In a convoy that is not their place. */
+  private arrived(r: Racer): number {
+    return this.crew ? this.racers.filter((o) => o.finishedAt !== null && (o.finishedAt < r.finishedAt! || (o.finishedAt === r.finishedAt && o.id <= r.id))).length : r.place;
+  }
+
   /** Whoever has finished rolls on slowly, and stops where the road ends. */
   private park(r: Racer): void {
     const { track } = this;
     const v = r.vehicle;
     if (r.finishedAt !== null && !r.remote) r.controls.throttle *= 0.55;
-    if (!this.contest && !track.round && r.finishedAt !== null && !r.remote && r.s > track.length - 14 - r.place * 7) {
+    if (!this.contest && !track.round && r.finishedAt !== null && !r.remote && r.s > track.length - 14 - this.arrived(r) * 7) {
       // The road ends behind the finish, so they stop there, one behind the other.
       Object.assign(r.controls, { throttle: 0, brake: v.speed > 1.5 ? 1 : 0, handbrake: true });
     }
@@ -773,7 +813,7 @@ export class Race {
       return;
     }
     // Whoever is out comes after everybody else, so they are in nobody's way.
-    this.order.sort((a, b) =>
+    if (!this.rules?.arrange(this.order)) this.order.sort((a, b) =>
       a.outAt !== null || b.outAt !== null
         ? +(a.outAt !== null) - +(b.outAt !== null) || this.rules!.order(a, b)
         : a.finishedAt !== null || b.finishedAt !== null
