@@ -170,13 +170,14 @@ export class Bots {
     return Math.sign((q.z - p.z) * p.tx - (q.x - p.x) * p.tz) * (p.half - 3.5);
   }
 
-  /** Whether somebody is close behind a bot that has boost to spare for a bomb. They do it to people more often than to each other, and the cunning ones do it most. */
-  private chased(r: Racer): boolean {
-    const rest = (28 - 16 * (r.mind?.sly ?? 0.4)) * (this.race.bite === 'easy' ? 2 : 1);
+  /** Whether somebody is close behind a bot that has boost to spare for a bomb. They do it to people more often than to each other, and the cunning ones do it most. Nobody waits for a better moment who has to keep `bars` behind them, or who is about to go out. */
+  private chased(r: Racer, bars: Racer | null): boolean {
+    const now = !!bars || this.race.rules?.marked === r;
+    const rest = now ? 0 : (28 - 16 * (r.mind?.sly ?? 0.4)) * (this.race.bite === 'easy' ? 2 : 1);
     if (!r.armed || r.fuel < 0.4 || r.dropped < rest || !r.bot || r.vehicle.speed < 12) return false;
     const { pos, fwd } = r.vehicle;
     return this.race.racers.some((o) => {
-      if (o === r || (o.bot && (o.id + r.id) % 4) || !o.vehicle.crewed) return false;
+      if (o === r || (bars ? o !== bars : !now && o.bot && (o.id + r.id) % 4) || !o.vehicle.crewed) return false;
       const way = o.vehicle.pos;
       const [dx, dy, dz] = [way.x - pos.x, way.y - pos.y, way.z - pos.z];
       const back = -(dx * fwd.x + dz * fwd.z);
@@ -269,6 +270,11 @@ export class Bots {
     // Whoever they are after may still be behind them, so they get in the way and let them come.
     const waits = r.fury ? this.hunts.waits(r) : null;
     if (waits && !gap) line = waits.lane;
+    // Somebody behind them must not get past, so they stay right in front of them.
+    const bars = this.race.rules?.bars(r) ?? null;
+    if (bars && !gap && !ram && !busy && bars.route === r.route) line = this.hunts.place(bars);
+    // Whoever is about to go out uses all that they have.
+    const hurry = this.race.rules?.marked === r;
     const free = this.past(r, line + push);
     let want = this.race.calamity?.lane(r, free) ?? free;
     want = this.race.pickups?.lane(r, want) ?? want;
@@ -315,8 +321,8 @@ export class Bots {
     const jump = [1, 1.5, 2, 2.5, ...(r.gold ? [3, 3.5, 4] : [])].some((t) => !this.aim(r, r.s + speed * t).solid);
     const clear = !jump && (this.race.calamity?.most(r) ?? Infinity) > speed && join > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9);
     const charge = !!ram?.near && !jump && bend.vmax > speed;
-    c.boost = r.fuel > (v.lit ? 0 : prey ? 0.1 : 0.25) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge) && !waits;
-    c.bomb = this.chased(r);
+    c.boost = r.fuel > (v.lit ? 0 : prey || hurry ? 0.1 : 0.25) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge || (hurry && !jump && bend.vmax * r.skill > speed * 1.1)) && !waits;
+    c.bomb = this.chased(r, bars);
     // A hop goes where the bike is sliding to, and not where it points.
     const hop = { x: vel.x + v.fwd.x * HOP.forward, z: vel.z + v.fwd.z * HOP.forward };
     const far = Math.hypot(hop.x, hop.z) || 1;

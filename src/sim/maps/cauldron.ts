@@ -271,6 +271,7 @@ function scatter({ r, slope, roadDist, add }: Scatter): void {
 export const cauldron: MapData = {
   name: 'The Cauldron',
   skulls: 2,
+  also: ['last'],
   line: 'Laps around the top of a volcano. Mind the middle.',
   half: HALF,
   net: { loop: true, ways, places, finish: L },

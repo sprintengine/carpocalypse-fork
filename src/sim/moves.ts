@@ -375,7 +375,7 @@ export class Moves {
     // In an easy game they forget about it most of the time.
     if (bite === 'easy' && (Math.floor(time / 5) + r.id) % 3) return false;
     const { pos, fwd, speed, kind, grounded } = r.vehicle;
-    const mercy = r.fury ? MERCY.fury : lerp(MERCY.plain, MERCY.sly, r.mind?.sly ?? 0.4) * (bite === 'easy' ? 1.5 : 1);
+    const mercy = r.fury || this.race.rules?.marked === r ? MERCY.fury : lerp(MERCY.plain, MERCY.sly, r.mind?.sly ?? 0.4) * (bite === 'easy' ? 1.5 : 1);
     const fair = (o: Racer): boolean => time - (this.struckAt[o.id] ?? -99) > mercy && !this.chased(o);
     if (kind === 'jeep') {
       const o = this.target(r);

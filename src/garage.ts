@@ -14,10 +14,10 @@ const STUNT = { each: 3, most: 30 };
 /** How many times the points a race on a harder map pays. */
 const TIMES: Record<Skulls, number> = { 1: 1, 2: 1.5, 3: 2 };
 
-/** The points for a race. Everybody who gets to the finish earns some. Capture the flag has no skulls and pays them once. */
-export function earned(place: number, stunts: number, skulls: Skulls = 1): number {
+/** The points for a race. Everybody who gets to the finish earns some. Capture the flag has no skulls and pays them once. `part` is less than 1 for whoever went out early. */
+export function earned(place: number, stunts: number, skulls: Skulls = 1, part = 1): number {
   const base = place < 4 ? [100, 85, 75][place - 1] : Math.max(10, 74 - (place - 3) * 4);
-  return Math.round((base + Math.min(STUNT.most, stunts * STUNT.each)) * TIMES[skulls]);
+  return Math.round((base + Math.min(STUNT.most, stunts * STUNT.each)) * TIMES[skulls] * part);
 }
 
 interface Kept {

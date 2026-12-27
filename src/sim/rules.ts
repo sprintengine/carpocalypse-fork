@@ -77,6 +77,21 @@ export abstract class Rules {
     return b.outAt! - a.outAt! || b.progress - a.progress;
   }
 
+  /** Whoever the rules are about to get, or null. Everybody sees who that is, and a bot does all it can to get out of it. */
+  get marked(): Racer | null {
+    return null;
+  }
+
+  /** Whom a bot keeps from getting past, because that is good for it, or null. */
+  bars(_: Racer): Racer | null {
+    return null;
+  }
+
+  /** What part of the points for their place somebody gets, from 0 to 1. */
+  worth(_: Racer): number {
+    return 1;
+  }
+
   /** What the server tells about this game beyond `finishedAt` and `outAt`: up to 255 bytes, which `heed` gets on every other computer. */
   get said(): number[] {
     return [];

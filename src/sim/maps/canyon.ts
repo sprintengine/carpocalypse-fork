@@ -134,6 +134,7 @@ const wave = (s: number, a: number, b: number, amp: number, len: number): number
 export const canyon: MapData = {
   name: 'Red Canyon',
   skulls: 2,
+  also: ['last'],
   line: 'Leap the river, or take the long way round.',
   half: [400, 290],
   main: { points: MAIN, half: 10 },
