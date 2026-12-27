@@ -725,7 +725,7 @@ body:not(.race) #yard, .settings #yard { display: none; }
 .heist #wow { top: 34%; }
 .heist #big { top: 43%; }
 /* The rocket button draws attention to itself while the tanker is in range, until they have used it once. For the driver the oil does when a rocket comes. */
-.heist.aims :is(#move, .trick):not(.known) svg, .heist.hauls.hunted.primed :is(#move, .trick) svg { animation: press .5s ease-in-out infinite alternate; }
+.heist.aims:not(.fired) :is(#move, .trick) svg, .heist.hauls.hunted.primed :is(#move, .trick) svg { animation: press .5s ease-in-out infinite alternate; }
 @keyframes press { from { scale: 1; filter: drop-shadow(0 0 0 #ffe23a); } to { scale: 1.45; filter: drop-shadow(0 0 12px #ffe23a); } }
 .heist #flash { display: block; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(#fff6d8, #ff8a1c); opacity: 0; }
 .heist #tags path, .heist #tags :is(rect, circle) { fill: #22e35a; stroke: #17131c; stroke-width: 3; stroke-linejoin: round; }

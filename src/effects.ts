@@ -488,7 +488,9 @@ export class Effects {
     if (!me) return;
     this.chase.jolt(e.move === 'flip' ? 0.35 : 0.22);
     // Once they have used it, they know the button.
-    for (const e of document.querySelectorAll('#move, .trick')) e.classList.add('known');
+    $('#move').classList.add('known');
+    // Whoever has only dropped oil does not know the rocket yet.
+    if (e.move === 'missile') document.body.classList.add('fired');
   }
 
   /** The smoke behind missiles and over burning oil that are near enough to be seen. */
@@ -542,7 +544,7 @@ export class Effects {
       if (seen) aim.style.transform = `translate(${((this.spot.x * 0.5 + 0.5) * screenNow.wide).toFixed(1)}px, ${((0.5 - this.spot.y * 0.5) * screenNow.high).toFixed(1)}px) scale(${size.toFixed(2)})`;
     }
     aim.classList.toggle('on', seen);
-    // In a heist the button asks to be pressed until they have done so once.
+    // In a heist the button asks to be pressed until they have shot once.
     document.body.classList.toggle('aims', seen);
     let chaser = Infinity;
     for (const m of moves.missiles) if (!after && m.at === mine) chaser = Math.min(chaser, camera.position.distanceTo(m.pos as THREE.Vector3));
