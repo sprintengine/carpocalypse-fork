@@ -3,7 +3,7 @@ import { earned } from '../src/garage';
 import { bodyOf, livery } from '../src/render/vehicles/livery';
 import { Watch, through } from '../src/watch';
 import { convoyOf, HELP, LAST_CALL, type Convoy } from '../src/sim/convoy';
-import { CREW, CREW_PAINT, CREWS, seats } from '../src/sim/crew';
+import { CREW, CREW_PAINT, CREWS, gone, seats } from '../src/sim/crew';
 import { wrecked } from '../src/sim/damage';
 import { mapsFor, trackOf, type MapId } from '../src/sim/maps';
 import { racing } from '../src/sim/out';
@@ -453,4 +453,11 @@ test('whoever does nothing is driven by a bot and earns nothing, and whoever dri
   game.sit(half, null);
   game.nap!.tick(true);
   expect(game.nap!.share(race.time + 5)).toBe(1);
+});
+
+test('a vehicle is gone for whoever comes after a friend who has it, and for nobody else', () => {
+  const people = [{ party: 'A', kind: 'jeep' }, { party: 'A', kind: 'jeep' }, { party: 'B', kind: 'jeep' }, { party: 'A', kind: 'bike' }] as const;
+  const [all, wishes] = [seats(people), people.map((p) => p.kind)];
+  expect(all[1].kind).not.toBe('jeep');
+  expect([0, 1, 2, 3].map((you) => [...gone(all, wishes, you)])).toEqual([[], [['jeep', 0]], [], [['jeep', 0]]]);
 });

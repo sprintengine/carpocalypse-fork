@@ -11,6 +11,7 @@ import { Effects } from './effects';
 import { ConvoyHud } from './convoyhud';
 import { FlagHud } from './flaghud';
 import { portraitOf } from './faces';
+import { write } from './arenahud';
 import { Hud, set } from './hud';
 import { HillHud } from './hillhud';
 import { InfectedHud } from './infectedhud';
@@ -62,6 +63,7 @@ import { isMap, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
 import type { Award } from './sim/style';
 import { TEAMS } from './sim/arena';
 import { convoyOf } from './sim/convoy';
+import { gone } from './sim/crew';
 import type { Awake } from './sim/nap';
 import { teamOf } from './sim/teams';
 import { add, v3 } from './sim/vec';
@@ -561,16 +563,19 @@ addEventListener('pagehide', () => {
   if (link?.following && race) sessionStorage.setItem('known', JSON.stringify({ seed: raceSeed, fuel: race.racers[mine].fuel, awake: convoyOf(race)?.nap?.kept } satisfies Known));
 });
 const MISSED = 'They are racing. You are in the next one';
+/** What a friend has whom somebody would have to share a vehicle with in a convoy, and what they get instead. They see it wherever there is still time to pick something else. */
+function swapped(l: Lobby): string {
+  const seat = l.seats?.[l.you];
+  if (!seat || seat.kind === l.kinds[l.you]) return '';
+  const who = gone(l.seats!, l.kinds, l.you).get(l.kinds[l.you]);
+  return who === undefined ? `You get the ${seat.kind}` : `${l.names[who] || characterOf(who).name} has the ${l.kinds[l.you]}. You get the ${seat.kind}`;
+}
 /** What there is to say about the room that somebody is in, when nothing else has happened. */
 function about(l: Lobby): string {
   if (l.busy) return 'The server is busy. The race starts as soon as another one ends';
   if (l.racing) return l.late ? 'They are racing. Jump in, or wait for the next one' : MISSED;
-  const seat = l.seats?.[l.you];
-  if (seat && seat.kind !== l.kinds[l.you]) {
-    // They see it here, and also what they get, while there is still time to pick something else.
-    const who = l.seats!.findIndex((s) => s.side === seat.side && s.kind === l.kinds[l.you]);
-    return `${nameOf(who)} has the ${l.kinds[l.you]}. You get the ${seat.kind}`;
-  }
+  const other = swapped(l);
+  if (other) return other;
   if (l.match === null) return l.kinds.length > 1 ? '' : 'Send friends this code, or find a match';
   const others = l.mates.filter((m) => !m).length;
   return others ? '' : 'Bots fill the empty places';
@@ -966,6 +971,11 @@ const CHEERS = 7000;
 let coming: MapId | null = null;
 let comingAt = 0;
 let lastLeft = 0;
+/** Tells people in the garage and behind the podium when a friend has their vehicle. They do not see the room, and the start may be only a press away. */
+function warn(): void {
+  const text = link && menu.lobby && nextGame()?.mode === 'convoy' ? swapped(menu.lobby) : '';
+  for (const q of ['#garage .swap', '#results .swap']) write(q, text);
+}
 /** Says what comes after this race and when, and gets it ready. Call it once per frame. */
 function upcoming(now: number, dt: number): void {
   const done = current === 'results';
@@ -1289,6 +1299,7 @@ function frame(now: number): void {
     }
   }
   if (current !== 'menu') upcoming(now, dt);
+  if (current !== 'race') warn();
   cards.show(voteNow());
   moveCamera(dt);
   if (current === 'race' && actors) {

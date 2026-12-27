@@ -393,6 +393,12 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #picks button:hover, #picks [aria-pressed="true"] { filter: none; }
 #picks [aria-pressed="true"] { box-shadow: 0 0 0 3px #ffd21f; }
 #picks { align-items: end; }
+/* A friend has this one already. Their picture is on it, and it stays dark. */
+#picks .gone, #picks .gone:is(:hover, [aria-pressed="true"]) { display: flex; align-items: end; justify-content: end; padding: 3px; filter: none; background-color: rgb(24 14 18 / .72); background-blend-mode: multiply; }
+#picks .gone .face { width: 30px; height: 30px; margin: 0; transform: skewX(8deg); }
+.swap { font-weight: 600; font-size: clamp(16px, 3.4vh, 26px); text-shadow: 0 1px 4px rgb(38 12 4 / .8); }
+.swap:empty { display: none; }
+#garage .swap { position: absolute; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
 #extras { display: grid; justify-items: start; }
 /* Five vehicles, the two words and the yellow button have to fit side by side. */
 @media (max-width: 1100px) and (orientation: landscape) { #picks { gap: 6px; } #picks [data-kind] { width: 7vw; min-width: 44px; } }
