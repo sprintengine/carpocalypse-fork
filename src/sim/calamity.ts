@@ -36,11 +36,11 @@ const PLACES = new Map<MapData, Place[]>([
   ]],
   [jungle, [{ kind: 'tree', x: 14, z: 185 }, { kind: 'tree', x: 134, z: -177 }, { kind: 'tree', x: -160, z: 158 }]],
   [snowpark, [{ kind: 'avalanche', x: -140, z: 62 }, { kind: 'avalanche', x: 115, z: 150 }, { kind: 'avalanche', x: 195, z: 315 }]],
-  // It comes off the cliffs onto the coast road, where that is wide enough to pass it and nobody lands from a high road.
+  // It comes off the cliffs onto the coast road, where that is wide enough to pass it and no ship, cave or bridge is in its way.
   [stormcoast, [
     { kind: 'boulder', x: 239, z: 6, from: -56, run: 40, gone: 26 },
     { kind: 'boulder', x: -246, z: -233, from: -56, run: 40, gone: 26 },
-    { kind: 'boulder', x: -1475, z: -490, from: -56, run: 40, gone: 26 },
+    { kind: 'boulder', x: -1221, z: -445, from: -56, run: 40, gone: 26 },
   ]],
   [cauldron, [{ kind: 'ember', x: -104, z: 309 }, { kind: 'ember', x: 270, z: -246 }, { kind: 'ember', x: -207, z: -267 }]],
 ]);
