@@ -39,7 +39,7 @@ export class Hud {
 
   /** Shows how the race goes for this player. Call it once per frame. */
   tick(on: Playing): void {
-    const { race: r, mine, eye, board, teams, plague, last } = on;
+    const { race: r, mine, eye, board, plague, last } = on;
     const me = r.racers[mine];
     // Whoever is out sees how the one in the picture is doing.
     const shown = r.racers[eye];
@@ -69,10 +69,10 @@ export class Hud {
     }
     const said = last?.big(on, (n) => `${n}${nth(n)}`) ?? null;
     $('#big').classList.toggle('words', !!board?.result || (!!last && me.finishedAt !== null));
-    const out = r.flags?.lives[mine].out ?? 0;
+    const out = r.teams?.lives[mine].out ?? 0;
     if (said !== null) set('#big', said);
     else if (plague) set('#big', me.finishedAt === null ? plague.big : plague.result || `${me.place}${nth(me.place)}`);
-    else if (teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? teams.result : String(Math.ceil(out / PACE)));
+    else if (board && r.teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? board.result : String(Math.ceil(out / PACE)));
     else if (me.outAt !== null) set('#big', r.time - me.outAt < 2 * PACE ? 'Out' : '');
     else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
     this.minimap.draw(on);
@@ -82,8 +82,8 @@ export class Hud {
   results({ race, mine, board, plague }: Playing, seed: number): void {
     const list = $('#results ol');
     // This runs in every frame, and new pictures would flicker, so the list stays until something in it changes.
-    const { flags, infected } = race;
-    const says = JSON.stringify([seed, mine, race.standings.map((r) => [r.id, r.finishedAt, r.outAt, this.nameOf(r.id), this.faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])], infected?.over, infected?.patients.map((q) => [q.caught, q.stood, Math.floor(q.lasted)])]);
+    const { flags, hill, infected } = race;
+    const says = JSON.stringify([seed, mine, race.standings.map((r) => [r.id, r.finishedAt, r.outAt, this.nameOf(r.id), this.faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])], hill && [hill.won, hill.lives.map((l) => [Math.floor(l.held), l.broke])], infected?.over, infected?.patients.map((q) => [q.caught, q.stood, Math.floor(q.lasted)])]);
     if (says === this.listed) return;
     this.listed = says;
     list.classList.toggle('arena', !!board);

@@ -19,7 +19,7 @@ export interface Playing {
   teams: FlagHud | null;
   /** Only in infected. */
   plague: InfectedHud | null;
-  /** Whichever of the two is on. */
+  /** What lies over the picture in any game on an arena. */
   board: ArenaHud | null;
   /** Only in Last One Rolling. */
   last: LastHud | null;

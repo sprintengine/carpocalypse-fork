@@ -11,6 +11,7 @@ import { Effects } from './effects';
 import { FlagHud } from './flaghud';
 import { portraitOf } from './faces';
 import { Hud, set } from './hud';
+import { HillHud } from './hillhud';
 import { InfectedHud } from './infectedhud';
 import { LastHud } from './lasthud';
 import { Input } from './input';
@@ -29,6 +30,7 @@ import { PickupModels } from './render/pickups';
 import { Director } from './render/director';
 import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
+import { HillModels } from './render/hill';
 import { detail, lacquer } from './render/kit';
 import { autoFor, Budget, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, mostIn, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
 import { Mirror } from './render/mirror';
@@ -57,7 +59,7 @@ import { lastOf } from './sim/last';
 import { isMap, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
 import type { Award } from './sim/style';
 import { TEAMS } from './sim/arena';
-import { teamOf } from './sim/flags';
+import { teamOf } from './sim/teams';
 import { add, v3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
 
@@ -281,8 +283,9 @@ let calamity: CalamityModel | null = null;
 let pickups: PickupModels | null = null;
 /** What hangs over the other vehicles. */
 let discs: Discs | null = null;
+/** What two teams fight for, and the marks under their vehicles. */
+let banners: FlagModels | HillModels | null = null;
 /** Only in capture the flag. */
-let banners: FlagModels | null = null;
 let teams: FlagHud | null = null;
 /** Only in infected. */
 let plague: InfectedHud | null = null;
@@ -290,7 +293,7 @@ let plague: InfectedHud | null = null;
 let rolling: LastHud | null = null;
 /** The controls of the test yard. */
 let tester: import('./yardhud').YardHud | null = null;
-/** Whichever of the two is on. */
+/** Whichever of them is on, and that of King of the Hill. */
 let board: ArenaHud | null = null;
 /** Whom this player looks at once they are out. */
 let watch: Watch | null = null;
@@ -798,6 +801,10 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     banners = new FlagModels(race, actors, mine);
     scene.add(banners.group);
     board = teams = new FlagHud(race, mine, nameOf, faceOf);
+  } else if (race.hill) {
+    banners = new HillModels(race, actors, mine);
+    scene.add(banners.group);
+    board = new HillHud(race, mine, nameOf, faceOf);
   } else if (race.infected) board = plague = new InfectedHud(race, mine, nameOf, faceOf);
   else if (race.practice) board = tester = new yard!.YardHud(race, actors, scene, swap, () => (garage.chain(), swap(race!.racers[0].vehicle.kind)), chase);
   const fuse = lastOf(race);
@@ -842,7 +849,7 @@ function mark(): void {
   discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
     // The room may have other people in it by now than the grid.
     id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || spare(r.id) : null, face: link && portraitOf(faces[r.id])?.src || null,
-    colour: race!.flags ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: !!race!.flags && teamOf(r.id) !== teamOf(mine),
+    colour: race!.teams ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: !!race!.teams && teamOf(r.id) !== teamOf(mine),
   })));
   scene.add(discs.group);
 }
