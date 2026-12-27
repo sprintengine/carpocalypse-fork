@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, expect, test } from 'vitest';
-import { newsOf } from '../src/heisthud';
+import { newsOf, opens } from '../src/heisthud';
 import { HEIST, heistOf, RAM, WORTH, type Heist, type Hit } from '../src/sim/heist';
 import { trackOf } from '../src/sim/maps';
 import { DT, initPhysics, Race, waitOf, type RaceEvent, type Racer } from '../src/sim/race';
@@ -217,6 +217,17 @@ test('a wrecked attacker is back after three seconds, ahead of the tanker and ou
     const way = Array.from({ length: 120 }, (_, i) => game.road.on(700 + i * 3).p);
     expect(Math.min(...way.map((p) => Math.hypot(p.x - r.vehicle.pos.x, p.z - r.vehicle.pos.z)))).toBeGreaterThan(5);
   }
+});
+
+test('whoever plays alone is told before the first round who drives, and only then', () => {
+  make();
+  expect(opens(race, game)).toBe(true);
+  // With friends, the news from the server say it.
+  race.judge = false;
+  expect(opens(race, game)).toBe(false);
+  race.judge = true;
+  run(-race.time + 0.1);
+  expect(opens(race, game)).toBe(false);
 });
 
 test('bots play it: the tanker passes checkpoints, and it is hit from more than one direction', () => {

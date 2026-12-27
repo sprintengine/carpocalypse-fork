@@ -39,6 +39,9 @@ export function newsOf(e: Happened, mine: number, game: Pick<Heist, 'driver' | '
   return { text: game.last < 0 ? 'The tanker blew up' : `${nameOf(game.last)} blew it up`, good: true, loud: true };
 }
 
+/** Whether this page has to say itself that the first round begins. Alone there is no news about it, because everybody is there from the start. */
+export const opens = (race: Pick<Race, 'judge' | 'time'>, game: Pick<Heist, 'round' | 'from'>): boolean => race.judge && game.round === 1 && race.time < game.from;
+
 /** What people see of a heist: the health of the tanker, the clock, the way to go, and the points. */
 export class HeistHud {
   private readonly pointers = new Pointers([ICON.goal, ICON.tanker]);
@@ -49,10 +52,14 @@ export class HeistHud {
   private turned = false;
   /** When this player could last drive off. */
   private leftAt = -Infinity;
+  /** Whether they have been told about the first round, and what time it was in the race when this was made. */
+  private greeted = false;
+  private readonly made: number;
   /** What the table between two rounds says. */
   private listed = '';
 
   constructor(private readonly race: Race, readonly game: Heist, private readonly mine: number, private readonly nameOf: (id: number) => string, private readonly faceOf: (id: number) => string) {
+    this.made = race.time;
     document.body.classList.add('heist');
     $('#haul').innerHTML = `<b></b>${ICON.tanker}<div><i></i><p></p></div><time></time>`;
     this.bar = dial('--health', '#haul i');
@@ -101,6 +108,11 @@ export class HeistHud {
   draw(camera: THREE.PerspectiveCamera): void {
     const { race, game, mine, drives } = this;
     const me = race.racers[mine];
+    // Not before the race moves: it waits while a phone is upright, and nobody would see the words by then.
+    if (!this.greeted && race.time > this.made) {
+      if (opens(race, game)) this.happened({ type: 'round', what: 'begins', id: game.driver, at: game.tanker.vehicle.pos });
+      this.greeted = true;
+    }
     document.body.classList.toggle('hauls', drives);
     write('#haul b', `${game.round}/${HEIST.rounds}`);
     const left = Math.ceil(game.left / PACE);
