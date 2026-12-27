@@ -23,6 +23,7 @@ let solids: Float32Array[] | null = null;
 export const stormcoast: MapData = {
   name: 'Storm Coast',
   skulls: 3,
+  also: ['hardcore'],
   line: 'Down the cliffs, and mind the waves.',
   half: HALF,
   look: 'coast',
