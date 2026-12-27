@@ -409,6 +409,12 @@ export function buildClutter(track: Track, amount: number, reach: number, lush =
   const r = rng(321);
   const group = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+  // The last ones grow out of the ground, so that nobody sees them appear. Where few are drawn, all of a patch that is drawn anyway stay.
+  const near = reach < 100;
+  if (!near) mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed *= 1.0 - smoothstep(${(reach * 0.75).toFixed(1)}, ${reach.toFixed(1)}, distance(instanceMatrix[3].xz, cameraPosition.xz));`);
+  };
+  if (!near) mat.customProgramCacheKey = () => `clutter ${reach}`;
   const paint = (g: THREE.BufferGeometry, low: string, high: string, h: number): THREE.BufferGeometry => {
     const p = g.attributes.position;
     const c = new THREE.Color();
