@@ -1043,6 +1043,7 @@ function upcoming(now: number, dt: number): void {
   const name = next && `${next.mode === raced.mode ? '' : `${WORDS[next.mode].name}, `}${MAPS[next.map].name}`;
   const text = left !== null ? `${name ?? 'Next game'} in ${Math.ceil(left)}` : !done ? '' : link && menu.lobby?.racing && !link.following ? missed(menu.lobby) : watched ? watched : name ? `${name} is next` : '';
   set('#next', !(link && lost) ? text : done ? 'Reconnecting…' : '');
+  $('#next').classList.toggle('waits', !!watched);
   if (left !== null && Math.ceil(left) !== lastLeft) {
     lastLeft = Math.ceil(left);
     if (lastLeft > 0 && lastLeft <= 3) sound.beep(0.35);

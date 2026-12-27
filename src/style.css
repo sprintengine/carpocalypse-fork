@@ -411,8 +411,8 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #rest { padding: 0 .3em; }
 /* A narrow screen has no room for three buttons side by side. */
 @media (orientation: portrait) and (max-width: 560px) { #rest { position: absolute; right: 0; bottom: calc(100% + 2px); } }
-/* While people vote, the line of its title also says who is watching, and a long name gives way to the title there. */
-@media (orientation: portrait) { .voting.results:not(.settings) #vote:not(.over) + #next { max-width: 39vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } }
+/* On an upright screen the line of the title is too short for a name, so who is watching stands beside the button to watch. */
+@media (orientation: portrait) { .voting.results:not(.settings) #next.waits { right: auto; left: max(3vw, 22px); bottom: calc(max(8vh, env(safe-area-inset-bottom)) + min(clamp(26px, 6.4vh, 56px), 8vw) * 1.78 + 14px); } }
 /* An upright screen has no room beside the buttons. */
 @media (orientation: portrait) { #results .swap { position: absolute; top: calc(100% + 6px); right: 0; font-size: min(26px, 4.2vw); } }
 /* The seconds that are left are right above the button, so this is above them. */
@@ -602,6 +602,7 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
   .results:not(.arena) #choices .card { width: calc(50vw - max(3vw, 22px) - clamp(6px, .9vw, 14px) / 2); }
   .results:not(.arena) #vote h2, .voting.results:not(.settings, .arena) #next { font-size: min(clamp(18px, 3.6vh, 32px), 6vw); }
   #results nav { white-space: nowrap; }
+  #rest, #other { font-size: min(clamp(18px, 3.8vh, 32px), 6vw); }
   #results nav .go { font-size: min(clamp(26px, 6.4vh, 56px), 8vw); }
   .menu #vote { bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
   #choices { grid-template-columns: repeat(2, auto); }
