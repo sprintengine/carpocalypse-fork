@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { Avalanche, Boulder, Ember, Tree } from '../sim/calamity';
 import { clamp, lerp, rng, smoothstep } from '../sim/noise';
+import { rollAt, WHEEL } from '../sim/bigwheel';
+import { POND } from '../sim/maps/carnivalroute';
 import { DT, type Race } from '../sim/race';
 import type { Track } from '../sim/track';
 import { add, v3, type V3 } from '../sim/vec';
@@ -46,7 +48,7 @@ export class CalamityModel {
 
   constructor(private readonly race: Race, private readonly stage: Stage, private readonly lean: boolean, private readonly noises: Noises | null) {
     const { plan } = race.calamity!;
-    this.show = plan.kind === 'boulder' ? this.boulder(plan) : plan.kind === 'tree' ? this.tree(plan) : plan.kind === 'avalanche' ? this.avalanche(plan) : plan.kind === 'ember' ? this.ember(plan) : { draw: () => ({ at: v3(), force: 0 }) };
+    this.show = plan.kind === 'boulder' ? this.boulder(plan) : plan.kind === 'tree' ? this.tree(plan) : plan.kind === 'avalanche' ? this.avalanche(plan) : plan.kind === 'ember' ? this.ember(plan) : this.wheel(plan.end);
     // Every shader gets ready during the countdown, so that nothing jerks when it begins.
     this.group.traverse((o) => (o.frustumCulled = false));
   }
@@ -282,6 +284,50 @@ export class CalamityModel {
           for (let i = times(130 * few, dt); i > 0; i--) fx.emit(add(place(far + 1.5, any(1)), v3(0, 0.8, 0)), v3(go.x * 1.25 + any(3), 5 + random() * 5, go.z * 1.25 + any(3)), { kind: 'drop', colour: '#ffffff', size: 0.42, life: 1.1, alpha: 1, gravity: 13, grow: 0 });
         }
         return { at: mid, force: on ? 0.4 + 0.6 * clamp(speed / 22, 0, 1) : 0 };
+      },
+    };
+  }
+
+  /** The noise and the dust of the big wheel. The stage moves the wheel itself, because it turns there from the start of the race. */
+  private wheel(end: number): Show {
+    const { track } = this.race;
+    const lands = end - WHEEL.sinks;
+    const at = v3();
+    return {
+      draw: (m) => {
+        const { t, dt, fx, few } = m;
+        const p = rollAt(Math.max(0, t));
+        if (t < 0 || !p) return { at, force: 0 };
+        Object.assign(at, { x: p.x, y: track.heightAt(p.x, p.z), z: p.z });
+        const [cx, cz] = [cos(p.way), sin(p.way)];
+        const axle = add(at, v3(0, WHEEL.r, 0));
+        // Its bolts burst one after the other.
+        for (const [i, when] of [0.15, 0.9, 1.6].entries()) if (passed(m, when)) {
+          this.noises?.crack(clamp(this.near(at) + 0.25, 0, 1));
+          for (const s of [-1, 1]) fx.burst(add(axle, v3(-cz * 3 * s, 0, cx * 3 * s)), Math.round((16 + i * 10) * few), 7, 6, { kind: 'glow', colour: '#ffc04a', size: 0.7, life: 1.3, alpha: 1, gravity: 12, grow: -0.3 });
+        }
+        if (passed(m, WHEEL.creak)) this.noises?.blast(this.near(at) * 0.8 + 0.15);
+        if (t < WHEEL.creak) return { at, force: 0.35 };
+        if (t < lands) {
+          const v = 15;
+          for (let i = times(46 * few, dt); i > 0; i--) fx.emit(add(at, v3(any(1.4) - cx * 2, 0.4, any(1.4) - cz * 2)), v3(-cx * v * 0.15 + any(4), 1.5 + random() * 2.5, -cz * v * 0.15 + any(4)), { colour: random() < 0.5 ? '#9a8fd0' : '#c9b6e8', size: 2.4, life: 1.4, alpha: 0.5, grow: 2.2 });
+          for (let i = times(70 * few, dt); i > 0; i--) fx.emit(add(at, v3(any(1), 0.3, any(1))), v3(cx * v * 0.4 - cz * any(8), 3 + random() * 6, cz * v * 0.4 + cx * any(8)), { kind: 'glow', colour: ['#ff4fa0', '#38e1ee', '#ffd23c'][Math.floor(random() * 3)], size: 0.42, life: 0.9, alpha: 1, gravity: 12, grow: -0.3 });
+          return { at, force: 0.75 };
+        }
+        // It falls over into the pond, and all of the water goes up.
+        const pond = v3(POND.x, track.heightAt(POND.x, POND.z) + 1, POND.z);
+        if (passed(m, lands + 0.1)) this.noises?.crack(this.near(at));
+        if (passed(m, end - 0.25)) {
+          this.noises?.splash(1);
+          this.noises?.blast(this.near(at) * 0.9 + 0.1);
+          for (let i = Math.round(90 * few); i > 0; i--) {
+            const [a, q] = [random() * 2 * PI, 6 + random() * 15];
+            const up = 9 + random() * 13;
+            fx.emit(add(pond, v3(cos(a) * q, 0, sin(a) * q * 0.75)), v3(cos(a) * 7, up, sin(a) * 7), { kind: 'drop', colour: i % 2 ? '#bfe9ff' : '#7fc4ff', size: 0.6, life: 2.4, alpha: 1, gravity: 12, grow: 0 });
+            if (i % 2) fx.emit(add(pond, v3(cos(a) * q, 0, sin(a) * q * 0.75)), v3(cos(a) * 5, up * 0.7, sin(a) * 5), { colour: '#cfe4ff', size: 4.4, life: 1.9, alpha: 0.7, gravity: 7, grow: 1.5 });
+          }
+        }
+        return { at: pond, force: t > end - 0.3 ? 1.6 : 0.4 };
       },
     };
   }

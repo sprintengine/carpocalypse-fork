@@ -343,6 +343,25 @@ export class Sound {
     this.shot('knock', near * 0.8, 0.4);
   }
 
+  /** Big teeth rattle against each other. */
+  rattle(near: number): void {
+    this.shot('knock', near * 0.45, 1.5 + Math.random() * 0.3);
+  }
+  /** They snap shut. */
+  snap(near: number): void {
+    this.shot('knock', near, 0.6);
+    this.shot('thump', near * 0.8, 0.75);
+  }
+  /** A bumper throws somebody off: a deep thump and a high note that belong together. */
+  boing(near: number): void {
+    this.shot('thump', near, 1.35);
+    this.shot('beep', near * 0.55, 1.7);
+  }
+  /** Tyres dig into popcorn. */
+  popcorn(near: number): void {
+    this.shot('fence', near * 0.4, 1.9);
+  }
+
   boost(near: number): void {
     this.shot('boost', near * 0.6);
   }
