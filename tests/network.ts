@@ -83,6 +83,8 @@ export class Friend {
   ended = 0;
   starts = 0;
   no = '';
+  /** The names of the people, as this page knows them. */
+  called: string[] = [];
   awards = 0;
   readonly link: Link;
   /** Nothing gets through, and nobody is told. */
@@ -103,8 +105,9 @@ export class Friend {
       dial: () => new FakeSocket(this) as unknown as WebSocket,
       kept: { getItem: (k) => this.kept.get(k) ?? null, setItem: (k, v) => void this.kept.set(k, v), removeItem: (k) => void this.kept.delete(k) },
     }, '', {}, bots, undefined, mode);
-    this.link.onStart = (seed, kinds, you, id, _names, _gears, bots, _late, _faces, _fuel, plays, chained, sides) => {
+    this.link.onStart = (seed, kinds, you, id, names, _gears, bots, _late, _faces, _fuel, plays, chained, sides) => {
       this.starts++;
+      this.called = names;
       if (!this.race || this.seed !== seed) {
         this.race?.dispose();
         this.race = new Race(trackOf(id), kinds, seed, undefined, undefined, bots, plays, sides);
@@ -116,6 +119,7 @@ export class Friend {
       // Their thumbs drive as well as a bot.
       this.race.racers[you].bot = true;
     };
+    this.link.onLate = (id, name) => (this.called[id] = name);
     this.link.onAwards = () => this.awards++;
     this.link.onEnd = () => this.ended++;
     this.link.onNo = (why) => (this.no = why);

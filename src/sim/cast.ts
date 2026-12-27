@@ -41,5 +41,14 @@ export const CAST: Character[] = ([
 
 export const characterOf = (id: number): Character => CAST[id % CAST.length];
 
+/**
+ * What everybody on a grid is called. `cast` are the names of the bots that belong there, and `called` those of the people. When a person
+ * has the name of a bot, the bot gets the name of one that has made room for a person, so no two of them are ever called the same.
+ */
+export function namesOf(cast: readonly string[], called: readonly string[]): string[] {
+  const free = cast.filter((name, id) => called[id] && !called.includes(name));
+  return cast.map((name, id) => called[id] || (called.includes(name) ? free.shift() ?? name : name));
+}
+
 export type Mood = 'calm' | 'cross' | 'furious';
 export const moodOf = ({ temper }: Character): Mood => (temper < 0.35 ? 'calm' : temper < 0.75 ? 'cross' : 'furious');

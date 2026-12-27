@@ -3,6 +3,7 @@ import type { Room } from '../src/net/room';
 import type { Tell } from '../src/net/wire';
 import { convoyOf, HELP, LAST_CALL, type Convoy } from '../src/sim/convoy';
 import { CREWS } from '../src/sim/crew';
+import { characterOf, namesOf } from '../src/sim/cast';
 import { initPhysics, type Race } from '../src/sim/race';
 import { KINDS, type VehicleKind } from '../src/sim/vehicle';
 import { through } from '../src/watch';
@@ -310,4 +311,21 @@ test('a late friend gets on the team of the others, also when a stranger has lef
   net.run(1);
   expect(c.race).not.toBeNull();
   expect(side(c)).toBe(side(a));
+});
+
+test('friends without a name keep the one from the room, and nobody else has it', () => {
+  const { net, friends } = start(3);
+  const seen = friends.map((f) => characterOf(f.link.lobby!.you).name);
+  const late = new Friend(net, HOME, 'tanker', 'snowpark', undefined, 'convoy');
+  late.link.open(friends[0].link.lobby!.code);
+  net.run(1);
+  seen.push(characterOf(late.link.lobby!.you).name);
+  late.link.jump();
+  net.run(1);
+  const all = [...friends, late];
+  for (const f of all) {
+    const names = namesOf(f.race!.racers.map((r) => f.race!.castOf(r.id).name), f.called);
+    expect(all.map((g) => names[g.you])).toEqual(seen);
+    expect(new Set(names).size).toBe(names.length);
+  }
 });

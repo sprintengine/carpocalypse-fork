@@ -1,6 +1,6 @@
 import { racing } from '../sim/out';
 import { DT, Race, type Racer } from '../sim/race';
-import { isBite, type Bite } from '../sim/cast';
+import { CAST, isBite, type Bite } from '../sim/cast';
 import { seats } from '../sim/crew';
 import { gearFrom, type Gear } from '../sim/gear';
 import { OUTBREAK } from '../sim/infected';
@@ -333,15 +333,22 @@ export class Room {
     Object.assign(p, { id, ready: false, spell: (p.spell + 1) % 256, heardAt: this.now(), stamp: 0, stampAt: this.now(), mine: null });
     while (this.names.length <= id) this.names.push('');
     while (this.faces.length <= id) this.faces.push('');
-    this.names[id] = p.name;
+    const name = (this.names[id] = this.nameOf(p));
     this.faces[id] = p.face;
     if (id >= this.kinds.length && !this.late.includes(id)) this.late.push(id);
     race.late.add(id);
     // They bring their own chains, or none.
     race.racers[id].vehicle.chains = !!p.gear.tyres;
     this.begin(p);
-    for (const q of this.players) if (q !== p && q.id >= 0) this.tell(q, { t: 'late', id, name: p.name, face: p.face, chains: !!p.gear.tyres });
+    for (const q of this.players) if (q !== p && q.id >= 0) this.tell(q, { t: 'late', id, name, face: p.face, chains: !!p.gear.tyres });
     this.tellRoom();
+  }
+
+  /** Their name in the race. In a convoy the numbers on the grid say nothing about who that is, so whoever has no name keeps the one that friends have seen in the room, or gets one that nobody has. */
+  private nameOf(p: Player): string {
+    if (p.name || this.mode !== 'convoy') return p.name;
+    const { name } = CAST[this.players.indexOf(p) % CAST.length];
+    return this.names.includes(name) ? CAST.find((c) => !this.names.includes(c.name))!.name : name;
   }
 
   /** In a convoy: a bot on the team of their friends, or else on the one with the fewest people. If they can, they get the vehicle that they have picked. */
@@ -498,7 +505,8 @@ export class Room {
     const crew = this.mode === 'convoy' ? seats(grid) : null;
     this.sides = crew?.map((s) => s.side) ?? [];
     this.kinds = crew?.map((s) => s.kind) ?? grid.map((p) => p.kind);
-    this.names = grid.map((p) => p.name);
+    this.names = [];
+    for (const p of grid) this.names.push(this.nameOf(p));
     this.faces = grid.map((p) => p.face);
     this.gears = grid.map((p) => p.gear);
     this.late = [];

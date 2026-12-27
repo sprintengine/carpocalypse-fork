@@ -51,7 +51,7 @@ import { VoteCards, type Vote } from './vote';
 import { screenNow } from './screen';
 import { Settings } from './settings';
 import { through, Watch } from './watch';
-import { CAST, characterOf, isBite, type Bite } from './sim/cast';
+import { CAST, characterOf, isBite, namesOf, type Bite } from './sim/cast';
 import { moveOf } from './sim/moves';
 import { CHAINED, gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
@@ -84,7 +84,9 @@ const wears = (id: number): Outfit => {
   const { tyres: _, ...parts } = worn[id] ?? gearOf(outfitOf(id));
   return race?.racers[id]?.vehicle.chains ? { ...parts, tyres: CHAINED } : parts;
 };
-const spare = (id: number): string => (current !== 'menu' && race ? race.castOf(id) : characterOf(id)).name;
+/** The names of everybody in a convoy, where a person can have the name of a bot from the room. */
+let billed: string[] = [];
+const spare = (id: number): string => (current !== 'menu' && race?.crew && billed[id]) || (current !== 'menu' && race ? race.castOf(id) : characterOf(id)).name;
 /** Bots share the other names with people who have not given one. Only you are called You then. */
 const nameOf = (id: number): string =>
   (id === mine ? plate.name || 'You' : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || spare(id);
@@ -858,6 +860,7 @@ function swap(kind: VehicleKind): void {
 /** Hangs the discs over the other vehicles, once at the start and again when somebody takes over a bot. */
 function mark(): void {
   if (!race || !actors) return;
+  billed = race.crew ? namesOf(race.racers.map((r) => race!.castOf(r.id).name), called) : [];
   // Whoever has jumped in drives as a person now, and not as the bot whose vehicle they took.
   for (const id of late) race.racers[id].bot = false;
   const old = discs;
