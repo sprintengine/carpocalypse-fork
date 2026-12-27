@@ -664,3 +664,4 @@ body:not(.race) #yard, .settings #yard { display: none; }
 #results .crews .me { font-size: 1em; }
 @media (orientation: portrait), (max-width: 620px) { .convoy #crew { top: max(calc(24px + 20vw), 24vh); } }
 @media (max-height: 420px) { .convoy #crew { font-size: 17px; gap: 5px; } .convoy #awards p:nth-child(n + 5) { display: none; } }
+@media (max-width: 720px) and (orientation: landscape) { .convoy #crew { left: 45%; } }
