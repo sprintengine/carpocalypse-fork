@@ -241,6 +241,8 @@ export function suits(seen: Seen, now: Level, dpr: number, wide: number, high: n
   let best = 0;
   // A machine that is slow on medium draws fewer pixels there, so only real trouble moves it down to low.
   for (let i = 1; i < AUTO.length; i++) if (takes(i) < (i === at ? TIME.stays : TIME.room) || (i === 1 && at > 0 && (seen.medium ?? 0) < NEVER)) best = i;
+  // Low says little about the others, because a slow processor may be what put it there.
+  if (!at) best = Math.min(best, 1);
   const next = AUTO[at + 1];
   return best === at && next && !seen[next] && takes(at + 1) < TIME.tries ? next : AUTO[best];
 }
@@ -353,7 +355,7 @@ export class Judge {
   /** Looks again and again whether the graphics card has reached the end of this picture. */
   private mark(): void {
     const { gl } = this;
-    // Until now only the processor has been busy with it, and that is about the same on every setting.
+    // Until now mostly the processor has been busy with it, and that is about the same on every setting.
     const began = performance.now();
     const end = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (!end) return;
@@ -364,7 +366,8 @@ export class Judge {
       if (this.marks && ms < 60 && gl.getSyncParameter(end, gl.SYNC_STATUS) !== gl.SIGNALED) return port2.postMessage(0);
       gl.deleteSync(end);
       port1.close();
-      if (this.marks) this.note(ms);
+      // A fast one is done at once, and some clocks only count whole milliseconds.
+      if (this.marks) this.note(Math.max(0.5, ms));
     };
     port2.postMessage(0);
   }
@@ -374,6 +377,6 @@ export class Judge {
     if (this.times.length < 40) return;
     const typical = this.times.sort((a, b) => a - b)[30];
     this.end();
-    learn(this.level, typical, (innerWidth * innerHeight) / (screen.width * screen.height));
+    learn(this.level, typical, (outerWidth * outerHeight) / (screen.width * screen.height));
   }
 }

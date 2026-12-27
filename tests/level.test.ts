@@ -49,7 +49,7 @@ test('what a machine showed counts for more than a guess, and it does not go up 
   expect(suits({ high: 3, ultra: 5.3 }, 'high', ...full)).toBe('high');
   // Only a machine that had trouble goes down to low.
   expect(suits({ medium: 30 }, 'medium', ...full)).toBe('medium');
-  expect([suits({ low: 9 }, 'low', ...full), suits({ low: 3 }, 'low', ...full)]).toEqual(['low', 'medium']);
+  expect([suits({ low: 9 }, 'low', ...full), suits({ low: 3 }, 'low', ...full), suits({ low: 0.1 }, 'low', ...full)]).toEqual(['low', 'medium', 'medium']);
 });
 
 test('a setting that was too much gets another chance after two weeks', () => {
@@ -75,7 +75,7 @@ function card(ms: number): WebGL2RenderingContext {
   } as unknown as WebGL2RenderingContext;
 }
 test('the judge learns on every visit, but never on a phone or against a choice', () => {
-  for (const [name, value] of Object.entries({ devicePixelRatio: 1, screen: { width: 1920, height: 1080 }, innerWidth: 1920, innerHeight: 1080 })) vi.stubGlobal(name, value);
+  for (const [name, value] of Object.entries({ devicePixelRatio: 1, screen: { width: 1920, height: 1080 }, innerWidth: 1920, innerHeight: 1080, outerWidth: 1920, outerHeight: 1080 })) vi.stubGlobal(name, value);
   const visit = (ms: number, phone = false): string => {
     const judge = new Judge(card(ms * 2.0736), levelFor(), phone);
     for (let i = 0; i < 2000; i++) {
@@ -88,13 +88,14 @@ test('the judge learns on every visit, but never on a phone or against a choice'
   expect([visit(3), visit(3), visit(9), visit(3)]).toEqual(['high', 'ultra', 'high', 'high']);
   // A small window says nothing bad about a full screen.
   vi.stubGlobal('innerWidth', 960);
+  vi.stubGlobal('outerWidth', 960);
   expect(visit(9)).toBe('high');
   choose('medium');
   expect(visit(0.1)).toBe('high');
 });
 
 test('whoever plays every week still gets another chance', () => {
-  for (const [name, value] of Object.entries({ devicePixelRatio: 1, screen: { width: 1920, height: 1080 }, innerWidth: 1920, innerHeight: 1080 })) vi.stubGlobal(name, value);
+  for (const [name, value] of Object.entries({ devicePixelRatio: 1, screen: { width: 1920, height: 1080 }, innerWidth: 1920, innerHeight: 1080, outerWidth: 1920, outerHeight: 1080 })) vi.stubGlobal(name, value);
   vi.useFakeTimers();
   tooMuch('medium');
   expect(autoFor()).toBe('low');
@@ -108,7 +109,7 @@ test('whoever plays every week still gets another chance', () => {
     return autoFor();
   });
   vi.useRealTimers();
-  expect(picks).toEqual(['low', 'ultra', 'ultra']);
+  expect(picks).toEqual(['low', 'medium', 'ultra']);
 });
 
 test('the sharpness that worked is kept for each setting', () => {
