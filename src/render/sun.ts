@@ -7,6 +7,8 @@ const FAR = 270;
 const NEAR = 55;
 /** The tangent of half the angle of the sun. It is larger than the real one, so that people can see how soft the shadows get. */
 const WIDE = 0.022;
+/** Everything rougher than this counts as matte. */
+const ROUGH = 0.8;
 
 /** Reads the depth of a shadow at any place, between its pixels, and says how much of the sun gets past. */
 const SOFT = /* glsl */ `
@@ -75,6 +77,29 @@ function patch(distant: boolean, soft: boolean): void {
 `);
 }
 
+/** Changes a piece of the code that all materials share. */
+function replace(name: 'lights_fragment_begin' | 'lights_fragment_maps', from: string, to: string): void {
+  const { ShaderChunk: chunk } = THREE;
+  if (!chunk[name].includes(from)) throw new Error(`three.js has changed its ${name}`);
+  chunk[name] = chunk[name].replace(from, to);
+}
+
+/** What faces away from the sun is dark in any case, so nobody has to look for a shadow on it. */
+function away(): void {
+  const lit = '( directLight.visible && receiveShadow ', look = ') ? getShadow( directionalShadowMap[ i ]';
+  replace('lights_fragment_begin', lit + look, `${lit}&& max( dot( geometryNormal, directLight.direction ), dot( geometryClearcoatNormal, directLight.direction ) ) > 0.0 ${look}`);
+}
+
+/**
+ * A rough surface mirrors the sky so blurred that it is the light from all around, which every surface looks up anyway. So
+ * land, rocks and plants need one look at the picture of the sky instead of two.
+ */
+function matte(): void {
+  const put = (from: string, to: string): void => replace('lights_fragment_maps', from, to);
+  put('irradiance += getIBLIrradiance( geometryNormal );', 'vec3 around = getIBLIrradiance( geometryNormal );\nirradiance += around;');
+  put('vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', `vec3 iblRadiance = material.roughness > ${ROUGH} ? around * RECIPROCAL_PI : getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );`);
+}
+
 /** The sun and its shadows. Make it before the first material is drawn. */
 export class Sun {
   readonly light = new THREE.DirectionalLight();
@@ -91,6 +116,9 @@ export class Sun {
     // Only this kind lets the shaders read how deep a shadow is.
     renderer.shadowMap.type = soft ? THREE.BasicShadowMap : THREE.PCFShadowMap;
     patch(distant, soft);
+    matte();
+    // The soft shadows compare neighbouring pixels, so they have to be worked out everywhere.
+    if (!distant && !soft) away();
     this.reach(this.light, size, distant ? Math.min(span, NEAR) : span, 170, 320, soft);
     this.light.shadow.bias = -0.0006;
     this.light.shadow.normalBias = 0.06;
