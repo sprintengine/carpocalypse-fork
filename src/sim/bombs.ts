@@ -122,7 +122,7 @@ export class Bombs {
     this.push(b.pos, owner, by, 1, BOMB.reach, 1);
   }
 
-  /** Something else blows up that belongs to `owner`, and leaves them alone. `by` is whoever it hit, and `power` how strong it is compared with a bomb. `hurts` is the same for what it costs their health. */
+  /** A missile blows up that belongs to `owner`, and leaves them alone. `by` is whoever it hit, and `power` how strong it is compared with a bomb. `hurts` is the same for what it costs their health. */
   blast(at: V3, owner: Racer, by: Racer | undefined, power: number, reach: number, hurts: number): void {
     this.race.events.push({ type: 'blast', id: owner.id, at });
     this.push(at, owner, by, power, reach, hurts, owner);
@@ -135,7 +135,7 @@ export class Bombs {
       const way = sub(v.pos, at);
       const near = 1 - len(way) / reach;
       if (near <= 0) continue;
-      this.race.rules?.bombed(r, (r === by ? 1 : near) * hurts, owner);
+      this.race.rules?.bombed(r, (r === by ? 1 : near) * hurts, owner, spared ? 'missile' : 'bomb');
       if (r.remote || r.burn || r.wait) continue;
       this.race.feuds.wrong(r, owner, r === by ? 1 : near * 0.6);
       const flat = Math.hypot(way.x, way.z) || 1;

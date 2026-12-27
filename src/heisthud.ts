@@ -136,7 +136,7 @@ export class HeistHud {
     camera.updateMatrixWorld();
     const { pos } = me.vehicle;
     const on = game.ended === null && me.finishedAt === null;
-    const { p } = game.next;
+    const { p } = game.goal;
     // On an upright screen half of a sign is a larger part of the picture.
     const edge = Math.min(0.92, 1 - 84 / screenNow.wide);
     this.pointers.point(0, pos, p, on && drives ? 7 : Infinity, camera, edge);

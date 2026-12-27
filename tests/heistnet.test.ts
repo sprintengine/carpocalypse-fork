@@ -169,7 +169,7 @@ test('nobody gets the tanker while they are away, but they do when they are back
 
 test('the driver whose tanker is put back pays for it once, on every screen', () => {
   const { net, friends } = start(2);
-  net.run(4);
+  net.run(8);
   const [driver] = friends.filter(drives);
   const game = rules(serverOf(net));
   const roads: number[] = [];
@@ -214,4 +214,38 @@ test('strangers can come into an open match until shortly before the end of its 
   expect(room['joinable']).toBe(true);
   serverOf(net).time = game.from + HEIST.limit * 0.9;
   expect(room['joinable']).toBe(false);
+});
+
+test('the rocket of a friend takes the same health from the tanker on every screen', () => {
+  const { net, friends } = start(2);
+  net.run(8);
+  const [driver] = friends.filter(drives);
+  const [other] = friends.filter((f) => !drives(f));
+  const server = serverOf(net);
+  const game = rules(server);
+  const hits: number[] = [];
+  game.watch = (hit) => void (hit.what === 'rocket' && hit.by!.id === other.you && hits.push(hit.n));
+  // Nobody else shoots, and both of them stand on the road, one behind the other.
+  for (const r of server.racers) if (!r.remote) r.charge = -Infinity;
+  const { p } = game.road.on(400);
+  for (const [f, back] of [[driver, 0], [other, 40]] as const) {
+    const r = f.race!.racers[f.you];
+    f.race!.put(r, { x: p.x - p.tx * back, y: p.y + 1.1, z: p.z - p.tz * back }, Math.atan2(p.tx, p.tz));
+    Object.assign(r, { s: p.s - back, progress: p.s - back - f.race!.track.startS });
+  }
+  // Neither of them does anything but this.
+  driver.thumbs = (r) => Object.assign(r.controls, { throttle: 0, brake: 0, steer: 0, boost: false, move: false });
+  let shot = false;
+  other.thumbs = (r) => {
+    driver.thumbs!(r);
+    if (shot || net.now < aims) return;
+    r.charge = 1;
+    r.controls.move = shot = true;
+  };
+  // The bot may have shot a moment ago, and nobody believes in two so soon after each other.
+  const aims = net.now + 1800;
+  net.run(4);
+  expect(hits).toEqual([HEIST.rocket]);
+  agree(net, ...friends);
+  expect(rules(driver.race!).points[other.you]).toBeGreaterThanOrEqual(HEIST.rocket);
 });
