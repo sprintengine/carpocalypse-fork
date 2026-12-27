@@ -21,6 +21,11 @@ const RUN_UP = 62;
 const CLEAR = 4;
 /** They come back on a side road when there is one this near to where they should, in metres along the road. */
 const NEAR = 45;
+/** Whoever comes back is at least this far ahead of the tanker. */
+const AHEAD = 25;
+/** When there is no room before the zone, they come back behind it: on a lap up to so many metres from it, and elsewhere up to so many metres before the road ends. */
+const BEYOND = 60;
+const LAST = 12;
 /** A crossing is no closer than this to either end of its side road, because all roads lie on top of each other there. */
 const ENDS = 75;
 /** A place counts as passed this many metres behind it, and this many beside the road. */
@@ -85,17 +90,39 @@ export class Hauling {
     return along >= 0 && along < PAST.behind && Math.abs(dz * p.tx - dx * p.tz) < p.half + PAST.beside && Math.abs(y - p.y) < PAST.high;
   }
 
-  /** Where somebody can come back about `at` metres along the road: on a side road that is free, or else at the edge of the main one. */
-  landing(at: number, rand: () => number, free: (s: Spot) => boolean): Spot {
+  /** How far along the road a place is, when it is less than half a lap from `near`. */
+  private along(near: number, q: Spot): number {
+    return near + this.track.apart(this.on(near).p.s, q.p.s);
+  }
+
+  /** The two edges of the main road at a distance. */
+  private edges(at: number, side = 1): Spot[] {
+    const q = this.on(at);
+    return [side, -side].map((k) => ({ ...q, lane: k * (q.p.half - 1.4) }));
+  }
+
+  /**
+   * Where somebody can come back about `at` metres along the road: on a side road that is free, or else at the edge of the
+   * main one. It is always ahead of `lead`, which is where the tanker is when they drive off.
+   */
+  landing(at: number, lead: number, rand: () => number, free: (s: Spot) => boolean): Spot {
+    const good = (q: Spot): boolean => this.along(at, q) > lead + AHEAD && free(q);
     const main = this.on(at);
-    const near = this.beside.filter((q) => Math.abs(this.track.apart(main.p.s, q.p.s)) < NEAR && free(q));
+    const near = this.beside.filter((q) => Math.abs(this.track.apart(main.p.s, q.p.s)) < NEAR && good(q));
     if (near.length) return near[Math.floor(rand() * near.length)];
     const side = rand() < 0.5 ? -1 : 1;
-    const edges = [0, 8, -8, 16, -16].flatMap((more) => [side, -side].map((k): Spot => {
-      const q = this.on(at + more);
-      return { ...q, lane: k * (q.p.half - 1.4) };
-    }));
-    return edges.find((q) => q.p.solid && free(q)) ?? edges[0];
+    const edge = [0, 8, -8, 16, -16].flatMap((more) => this.edges(at + more, side)).find((q) => q.p.solid && good(q));
+    return edge ?? this.anywhere(at, lead, side, good);
+  }
+
+  /** Near the end of the road there may be nothing free where they should come back. Then it is the nearest free place to that, or else the furthest one ahead of the tanker. */
+  private anywhere(at: number, lead: number, side: number, good: (s: Spot) => boolean): Spot {
+    const end = this.track.round ? this.haul.zone.s + BEYOND : this.track.length - LAST;
+    const all = this.beside.filter((q) => this.along(at, q) < end);
+    for (let s = end; s > lead; s -= 8) all.push(...this.edges(s, side).filter((q) => q.p.solid));
+    const far = (q: Spot): number => Math.abs(this.along(at, q) - at);
+    const best = all.filter(good).sort((a, b) => far(a) - far(b));
+    return best[0] ?? this.edges(end, side)[0];
   }
 
   private toMain(p: Sample): { p: Sample; far: number } {

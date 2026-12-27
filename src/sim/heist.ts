@@ -30,7 +30,7 @@ export const HEIST = {
   /** How long an attacker is away after a wreck, and how far ahead of the tanker they come back. */
   wait: 3 * PACE,
   ahead: 150,
-  /** Nobody comes back closer to the zone than this. */
+  /** Nobody comes back closer to the zone than this, as long as there is room before it. */
   short: 40,
   /** Everybody begins with so much boost, and an attacker who comes back has at least `again`. */
   fuel: 0.6,
@@ -224,17 +224,18 @@ export class Heist extends Seated {
     const wait = Math.max(0, HEIST.wait - (r.ragdoll?.age ?? 0));
     const t = this.tanker;
     // It drives on while they wait.
-    const at = this.road.metres(t) + HEIST.ahead + Math.max(0, t.vehicle.speed) * wait + (this.rand() - 0.3) * 30;
-    this.place(r, this.landing(r, Math.min(at, this.road.haul.zone.s - HEIST.short)));
+    const lead = this.road.metres(t) + Math.max(0, t.vehicle.speed) * wait;
+    const at = lead + HEIST.ahead + (this.rand() - 0.3) * 30;
+    this.place(r, this.landing(r, Math.min(at, this.road.haul.zone.s - HEIST.short), lead));
     r.wait = wait;
     r.fuel = Math.max(r.fuel, HEIST.again);
     r.armed = true;
     return true;
   }
 
-  private landing(r: Racer, at: number): Spot {
+  private landing(r: Racer, at: number, lead: number): Spot {
     const { racers } = this.race;
-    return this.road.landing(at, this.rand, (q) => {
+    return this.road.landing(at, lead, this.rand, (q) => {
       const { x, z } = this.point(q);
       return racers.every((o) => o === r || Math.hypot(o.vehicle.pos.x - x, o.vehicle.pos.z - z) > (this.isTanker(o) ? 40 : 7));
     });
@@ -283,7 +284,7 @@ export class Heist extends Seated {
     // With so many people that there is no more room behind it, the side roads just get fuller.
     rest.forEach((r, i) => this.place(r, i < LINE.behind
       ? { ...this.road.on(start - LINE.gap), lane: (i - (LINE.behind - 1) / 2) * LINE.wide }
-      : this.landing(r, start + LINE.from + ((i - LINE.behind) % 6) * LINE.every + this.rand() * 20)));
+      : this.landing(r, start + LINE.from + ((i - LINE.behind) % 6) * LINE.every + this.rand() * 20, start)));
   }
 
   /** Everybody gets the vehicle that they need in this round, whole and with everything in it. */

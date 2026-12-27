@@ -219,6 +219,26 @@ test('a wrecked attacker is back after three seconds, ahead of the tanker and ou
   }
 });
 
+test('near the end of the road a wrecked attacker is still ahead of the tanker, and never in its way', () => {
+  make([], 6);
+  const t = game.tanker;
+  clear(t);
+  const { zone, checkpoints } = game.road.haul;
+  for (let at = checkpoints.at(-1)! - 60; at < zone.s - 4; at += 12) for (const speed of [0, 30]) {
+    put(t, at, speed);
+    // With nine of them on the way, not everybody gets the best place.
+    for (const r of others()) {
+      race.reset(r);
+      const [lead, far] = [r.progress - t.progress, len(sub(r.vehicle.pos, t.vehicle.pos))];
+      expect(lead, `tanker at ${at}`).toBeGreaterThan(at < zone.s - 40 ? 25 : 12);
+      expect(far, `tanker at ${at}`).toBeGreaterThan(at < zone.s - 40 ? 40 : 12);
+      const { p } = game.road.on(r.progress + race.track.startS);
+      expect(Math.hypot(p.x - r.vehicle.pos.x, p.z - r.vehicle.pos.z)).toBeGreaterThan(3);
+      r.wait = 0;
+    }
+  }
+});
+
 test('whoever plays alone is told before the first round who drives, and only then', () => {
   make();
   expect(opens(race, game)).toBe(true);
