@@ -43,28 +43,39 @@ test('both back wheels leave a track, but not through the air, in water or far a
   expect(go(20)).toBe(0);
 });
 
-test('the ground does not turn black where everybody drives', () => {
-  const { go, tracks } = drive();
-  for (let i = 0; i < 20; i++) {
-    go(20);
-    go(-20, -0.5);
+test('the ground neither turns black nor clean where everybody drives', () => {
+  const { go, tracks } = drive('canyon', 1);
+  const { position, aMark } = tracks.mesh.geometry.attributes;
+  /** How much light all the pieces on one spot take away together. */
+  const dark = (): number => {
+    const now = tracks.mesh.material.uniforms.uNow.value;
+    let all = 0;
+    for (let k = 0; k < tracks.mesh.geometry.drawRange.count / 6; k++) {
+      const [from, to] = [position.getZ(k * 4), position.getZ(k * 4 + 2)].sort((a, b) => a - b);
+      if (position.getX(k * 4) < 0 && from <= 10.2 && to > 10.2 && now - aMark.getZ(k * 4) < 8) all += aMark.getW(k * 4);
+    }
+    return all;
+  };
+  // All tracks share one clock, and this sets it.
+  go(1);
+  for (const minutes of [0.1, 0.5, 1]) {
+    while (tracks.mesh.material.uniforms.uNow.value < minutes * 60) {
+      go(20);
+      go(-20, -0.5);
+    }
+    expect(dark(), `${minutes}`).toBeGreaterThan(0.4);
+    expect(dark(), `${minutes}`).toBeLessThan(2.5);
   }
-  const mark = tracks.mesh.geometry.attributes.aMark;
-  // All the pieces that lie on one spot take light away together.
-  let all = 0;
-  for (let k = 0; k < tracks.mesh.geometry.drawRange.count / 6; k++) {
-    const [from, to] = [0, 2].map((j) => tracks.mesh.geometry.attributes.position.getZ(k * 4 + j)).sort((a, b) => a - b);
-    if (tracks.mesh.geometry.attributes.position.getX(k * 4) < 0 && from <= 10.2 && to > 10.2) all += mark.getW(k * 4);
-  }
-  expect(all).toBeGreaterThan(0.5);
-  expect(all).toBeLessThan(1.8);
 });
 
 test('on tar only a slide leaves something', () => {
-  const { vehicle, go } = drive('coast');
+  const { vehicle, go, tracks } = drive('coast');
   expect(go(20)).toBe(0);
+  // Whoever only rolled there takes nothing away from the skid.
+  go(-20, -0.5);
   vehicle.sliding = 1;
   expect(go(20)).toBeGreaterThan(30);
+  expect(tracks.mesh.geometry.attributes.aMark.getW(40)).toBeCloseTo(1.1);
 });
 
 test('new tracks take the room of the oldest', () => {

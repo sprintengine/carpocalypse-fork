@@ -12,8 +12,8 @@ const [PIECE, GAP] = [0.9, 2.6];
 const [LIFT, OFF] = [0.06, 0.5];
 /** Neither end of a piece hangs further down or up than this, so that none covers the side of a ledge. */
 const STEP = 0.8;
-/** The ground remembers in squares of this many metres how often somebody rolled over it. Squares far apart may share one of the `SQUARES`. */
-const [SQUARE, SQUARES] = [0.8, 2 ** 16];
+/** The ground remembers in squares of this many metres how dark it is, and none gets darker than `MOST`, where 1 is a skid. There is room for `SQUARES` of them. */
+const [SQUARE, SQUARES, MOST] = [0.8, 2 ** 16, 1.4];
 /** How wide a tyre is. */
 const WIDE: Record<VehicleKind, number> = { bike: 0.2, buggy: 0.42, jeep: 0.4, truck: 0.6, tanker: 0.6 };
 /** What is left of the light of the ground in a track. */
@@ -58,8 +58,8 @@ interface End { x: number; z: number; left: THREE.Vector3; right: THREE.Vector3;
 export class Tracks {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly ends = new Map<number, End>();
-  /** How often each square was rolled over, when that was, and by which wheel. */
-  private readonly worn = { often: new Float32Array(SQUARES), when: new Float32Array(SQUARES), by: new Int32Array(SQUARES).fill(-1) };
+  /** Which square it is, how dark it was and when, and which wheel came last and how much it added. */
+  private readonly worn = { square: new Int32Array(SQUARES), dark: new Float32Array(SQUARES), when: new Float32Array(SQUARES), by: new Int32Array(SQUARES).fill(-1), added: new Float32Array(SQUARES) };
   private count = 0;
   private now = 0;
   private readonly how: (typeof STAYS)[number];
@@ -111,7 +111,7 @@ export class Tracks {
       if (!kind) return;
       const slides = Math.min(1, v.sliding);
       // On tar only a tyre that slides leaves anything.
-      const much = (kind === 'tar' ? Math.max(0, slides * 1.4 - 0.3) : 0.6 + 0.4 * slides) / (1 + this.wear(key, at.x, at.z)) ** 2;
+      const much = this.wear(key, at.x, at.z, kind === 'tar' ? Math.max(0, slides * 1.4 - 0.3) : 0.6 + 0.4 * slides);
       const half = (WIDE[v.kind] / 2) * (1 + slides * 0.35);
       const [nx, nz] = far > 0.01 ? [(-dz / far) * half, (dx / far) * half] : [0, 0];
       const edge = (k: number): THREE.Vector3 => new THREE.Vector3(at.x + nx * k, track.floorAt(at.x + nx * k, at.y + 1, at.z + nz * k) + LIFT, at.z + nz * k);
@@ -124,15 +124,20 @@ export class Tracks {
     });
   }
 
-  /** How often others have been here lately. The more they were, the less is left to press down, or the start would turn black. */
-  private wear(key: number, x: number, z: number): number {
-    const { often, when, by } = this.worn;
-    const k = (Math.imul(Math.floor(x / SQUARE), 73856093) ^ Math.imul(Math.floor(z / SQUARE), 19349663)) & (SQUARES - 1);
-    const was = often[k] * Math.max(0, 1 - (this.now - when[k]) / this.how.lasts);
+  /** How much of a mark there is still room for. Without this, the start of a race would turn black. */
+  private wear(key: number, x: number, z: number, much: number): number {
+    if (!much) return 0;
+    const { square, dark, when, by, added } = this.worn;
+    const [a, b] = [Math.floor(x / SQUARE), Math.floor(z / SQUARE)];
+    const id = (a << 16) ^ (b & 0xffff);
+    const k = (Math.imul(a, 73856093) ^ Math.imul(b, 19349663)) & (SQUARES - 1);
+    const same = by[k] >= 0 && square[k] === id;
     // Two pieces of the same track count once.
-    if (by[k] === key && this.now - when[k] < 0.5) return Math.max(0, was - 1);
-    [often[k], when[k], by[k]] = [was + 1, this.now, key];
-    return was;
+    if (same && by[k] === key && this.now - when[k] < 0.5) return Math.min(much, added[k]);
+    const was = same ? dark[k] * Math.max(0, 1 - (this.now - when[k]) / this.how.lasts) : 0;
+    const adds = Math.min(much, Math.max(0, MOST - was));
+    [square[k], dark[k], when[k], by[k], added[k]] = [id, was + adds, this.now, key, adds];
+    return adds;
   }
 
   private lay(from: End, to: End, tint: readonly number[]): void {
