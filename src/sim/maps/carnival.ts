@@ -4,7 +4,7 @@ import { carnivalLand } from './carnivalland';
 import { beside, HALF, hill, HUB, LAP, onLap, POND, START } from './carnivalroute';
 import { BUMPER, BUMPERS, carnivalWays, CORN, CUT, farOf, MAIN, PLACES, TEETH } from './carnivalways';
 import { carnivalScatter, cheeks, SHAPES, stand } from './carnivaltents';
-import { carnivalWalls } from './carnivalwalls';
+import { alongWay, BARREL, carnivalWalls, TUNNEL } from './carnivalwalls';
 import type { MapData, Net } from './map';
 
 /**
@@ -22,6 +22,19 @@ let net: Net | null = null;
 let fair: Fair | null = null;
 let solids: Float32Array[] | null = null;
 
+/** The head of the clown goes from his lips to here, in metres along the road and seen from his teeth. */
+const HEAD = [-4.4, 26];
+
+/** Circles along everything that has a roof. */
+function roofs(): Fair['roofs'] {
+  const covers = [{ ...TUNNEL, r: TUNNEL.out }, BARREL, { road: 'mouth', from: TEETH + HEAD[0], to: TEETH + HEAD[1], r: 7 }];
+  return covers.flatMap(({ road, from, to, r }) => {
+    const at = alongWay(road);
+    const n = Math.ceil((to - from) / 4);
+    return Array.from({ length: n + 1 }, (_, i) => { const { x, z } = at(from + ((to - from) * i) / n); return { x, z, r }; });
+  });
+}
+
 function rides(): Fair {
   const { points, from, to } = carnivalWays().find((w) => w.name === 'mouth')!;
   const far = farOf(points);
@@ -38,6 +51,7 @@ function rides(): Fair {
       return { x: bumperX, z: bumperZ, r: BUMPER };
     }),
     corn: CORN,
+    roofs: [{ x: floor.x, z: floor.z, r: FLOOR.r }, ...roofs()],
   };
 }
 

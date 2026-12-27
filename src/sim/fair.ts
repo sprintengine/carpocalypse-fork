@@ -14,6 +14,8 @@ export interface Fair {
   bumpers: { x: number; z: number; r: number }[];
   /** Where popcorn lies deep on the main roads, in metres of the lap. */
   corn: readonly (readonly [from: number, to: number])[];
+  /** Roofs over the roads that are only drawn, as circles close together: the tunnel, the cannon, the head of the clown and the merry-go-round. */
+  roofs: { x: number; z: number; r: number }[];
 }
 
 /** The clown bites every so many seconds. His teeth are down for `shut`, and they rattle for `warn` before. Whoever is under them keeps this share of their speed. */
@@ -42,6 +44,8 @@ const CLEAR = { before: 13, behind: 5 };
 const WISE = { far: 70, never: 0.2 };
 /** Tents and stalls stand between the lawns and the roads. A bot that is further than `off` metres beside its road, or `below` metres under it, for this many seconds is put back on it. */
 const STRAY = { off: 5, below: 2.5, most: 4 };
+/** A person under the striped roofs or the coaster who pushes against something for this many seconds is put back as well. The road above them would hide from the race that they are off it. */
+const WEDGED = 2.4;
 const { hypot } = Math;
 
 /** Where a place is, seen from the teeth: how far behind them as the road goes, and how far to its right. */
@@ -54,6 +58,8 @@ export function fairClear(f: Fair, x: number, z: number): boolean {
   if (Math.abs(side) < f.mouth.half + JAW.wide && along > -CLEAR.before && along < CLEAR.behind) return false;
   return f.bumpers.every((b) => hypot(b.x - x, b.z - z) > b.r + 3);
 }
+/** Whether a roof hides the sky here, so that nothing can fall down on the road. */
+export const roofed = (f: Fair, x: number, z: number): boolean => f.roofs.some((o) => hypot(o.x - x, o.z - z) < o.r);
 
 /**
  * The rides in one race. Every computer lets them push all vehicles, as it does with waves, because everything about them
@@ -63,7 +69,7 @@ export class Rides {
   private readonly bitten: number[];
   private readonly bumped: number[];
   private readonly deep: boolean[];
-  /** For how long each bot has been away from the roads. */
+  /** For how long each bot has been away from the roads, and each person wedged below one. */
   private readonly stray: number[];
   /** The bots that never learn when the clown bites. */
   private readonly never: boolean[];
@@ -106,12 +112,18 @@ export class Rides {
     }
   }
 
-  /** Bots go straight for the road, also when a row of stalls stands before it. People find the way round. */
+  /** Bots go straight for the road, also when a row of stalls stands before it. People find the way round, unless they are wedged. */
   private fetch(r: Racer, dt: number): void {
     const { race: { track }, stray } = this;
-    const away = r.bot && !r.remote && !r.ragdoll && racing(r) && (r.offTrack > STRAY.off || r.vehicle.pos.y < track.sampleAt(r.route, r.s).y - STRAY.below);
-    stray[r.id] = away ? stray[r.id] + dt : 0;
-    if (stray[r.id] > STRAY.most) this.race.reset(r);
+    if (r.remote || r.ragdoll || !racing(r)) {
+      stray[r.id] = 0;
+      return;
+    }
+    const { pos, body, grounded } = r.vehicle;
+    const under = pos.y < track.sampleAt(r.route, r.s).y - STRAY.below;
+    const wedged = (): boolean => under && grounded > 0 && (r.controls.throttle > 0.3 || r.controls.brake > 0.3) && hypot(body.linvel().x, body.linvel().z) < 1;
+    stray[r.id] = (r.bot ? under || r.offTrack > STRAY.off : wedged()) ? stray[r.id] + dt : 0;
+    if (stray[r.id] > (r.bot ? STRAY.most : WEDGED)) this.race.reset(r);
   }
 
   /** Whoever is under the teeth is chewed for a moment, and spat out forwards. */

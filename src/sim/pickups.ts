@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { onWheel } from './bigwheel';
 import { buildBoosts } from './boosts';
-import { fairClear } from './fair';
+import { fairClear, roofed } from './fair';
 import { canyon } from './maps/canyon';
 import { jungle } from './maps/jungle';
 import { snowpark } from './maps/snowpark';
@@ -353,7 +353,8 @@ export class Pickups {
 
   /** Whether there is a roof or a bridge over a place. */
   private covered(at: V3): boolean {
-    return !!this.race.world.castRay(new this.R.Ray(add(at, v3(0, 2.2, 0)), v3(0, 1, 0)), 22, true, undefined, (0x0008 << 16) | (G_WORLD >>> 16));
+    const { fair } = this.race.track.map;
+    return (!!fair && roofed(fair, at.x, at.z)) || !!this.race.world.castRay(new this.R.Ray(add(at, v3(0, 2.2, 0)), v3(0, 1, 0)), 22, true, undefined, (0x0008 << 16) | (G_WORLD >>> 16));
   }
 
   /** How long ago the call was. */

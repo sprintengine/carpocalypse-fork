@@ -1,5 +1,6 @@
 import type { Sound } from './audio';
 import type { Playing } from './playing';
+import { WHEEL } from './sim/bigwheel';
 import { biteAt } from './sim/fair';
 import { clamp } from './sim/noise';
 import type { Race } from './sim/race';
@@ -48,8 +49,11 @@ export class FairSign {
     const { calamity } = race;
     if (calamity?.plan.kind === 'wheel' && calamity.since !== null && !this.wheel) {
       this.wheel = true;
-      if (race.racers[mine].finishedAt === null) this.shout(WORDS.wheel, true);
-      this.sound.beep(0.4);
+      // Whoever joins later sees for themselves where it is.
+      if (calamity.age < WHEEL.creak + 1) {
+        if (race.racers[mine].finishedAt === null) this.shout(WORDS.wheel, true);
+        this.sound.beep(0.4);
+      }
     }
     // Whoever is near hears his teeth rattle and snap shut.
     const { pos } = race.racers[eye].vehicle;

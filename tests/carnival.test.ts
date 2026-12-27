@@ -2,7 +2,8 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { RACES } from '../src/music';
 import { onWheel, rollAt, WHEEL, wheelTimes } from '../src/sim/bigwheel';
-import { BITE, biteAt, BUMP, CORN, fairClear, FLOOR, turnAt, type Fair } from '../src/sim/fair';
+import { FairSign, WORDS } from '../src/fairsign';
+import { BITE, biteAt, BUMP, CORN, fairClear, roofed, FLOOR, turnAt, type Fair } from '../src/sim/fair';
 import { mapsFor, trackOf } from '../src/sim/maps';
 import { carnival } from '../src/sim/maps/carnival';
 import { carnivalTents, ROOM } from '../src/sim/maps/carnivaltents';
@@ -496,4 +497,51 @@ test('maps without a fair have none of this', () => {
   const race = new Race(trackOf('snowpark'), [], 1);
   expect(race.fair).toBeNull();
   race.dispose();
+});
+
+test('nothing falls through a roof that is only drawn', () => {
+  for (const [name, d] of [['ghost train', 100], ['cannon', 140], ['mouth', 130]] as const) {
+    const p = route(name).samples.find((q) => q.d >= d)!;
+    expect(roofed(fair, p.x, p.z), name).toBe(true);
+    const { race } = alone('jeep', name, p.s, 30);
+    const covered = (at: V3): boolean => (race.pickups as unknown as { covered(at: V3): boolean }).covered(at);
+    expect(covered(v3(p.x, p.y, p.z)), name).toBe(true);
+    race.dispose();
+  }
+  // The sky is open over the main road, also beside the clown.
+  for (const d of [250, 700, 1300, 1700, 2200]) {
+    const p = track.sampleAt(track.routes.find((q) => q.name.startsWith('main') && d >= q.s0 && d <= q.s1)!, d);
+    expect(roofed(fair, p.x, p.z), `${d}`).toBe(false);
+  }
+});
+
+test('a person who is wedged under the striped roofs is put back', () => {
+  const p = route('roofs').samples.find((q) => q.d >= 185)!;
+  const { race, me } = alone('tanker', 'roofs', p.s, 30);
+  const y = track.heightAt(p.x, p.z) + 1.2;
+  const resets: RaceEvent[] = [];
+  for (let i = 0; i < 60 * 4 && !resets.length; i++) {
+    // Something holds them there, whatever they do.
+    me.vehicle.body.setTranslation(v3(p.x, Math.min(me.vehicle.pos.y, y), p.z), true);
+    me.vehicle.body.setLinvel(v3(0, 0, 0), true);
+    me.controls.throttle = 1;
+    race.step();
+    resets.push(...race.events.filter((e) => e.type === 'reset'));
+    race.events = [];
+  }
+  expect(resets.length).toBe(1);
+  expect(me.vehicle.pos.y).toBeGreaterThan(y + 1);
+  race.dispose();
+});
+
+test('only those who are there when the wheel comes off are warned about it', () => {
+  for (const [age, warned] of [[0.5, true], [20, false]] as const) {
+    const { race } = alone('jeep', 'main 1', 100, 200);
+    race.calamity!.since = race.time - age;
+    const shout = vi.fn();
+    const sound = { beep: vi.fn(), rattle: vi.fn(), snap: vi.fn() };
+    new FairSign(sound as never, shout).tick(1 / 60, { stage: { track }, race, mine: 0, eye: 0, demo: false } as never);
+    expect(shout.mock.calls.some(([words]) => words === WORDS.wheel), `${age} s`).toBe(warned);
+    race.dispose();
+  }
 });
