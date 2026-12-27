@@ -8,6 +8,8 @@ if (typeof window !== 'undefined') {
   const read = () => Object.assign(screenNow, { wide: innerWidth, high: innerHeight });
   read();
   addEventListener('resize', read);
+  // Some phones say that they were turned while they still give the old size. The page itself has the new one by then.
+  new ResizeObserver(read).observe(document.documentElement);
 }
 
 /**
