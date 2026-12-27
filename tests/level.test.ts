@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { autoFor, Budget, change, changes, changesFrom, CHOICES, choose, isLive, keepPixels, keptPixels, KNOBS, levelFor, LEVELS, lookFor, LOOKS, mostFor, mostIn, needsFilm, ratioFor, reloads, SHARP, suggest, suits, unchange } from '../src/render/level';
+import { autoFor, Budget, change, changes, changesFrom, CHOICES, choose, isLive, Judge, keepPixels, keptPixels, KNOBS, levelFor, LEVELS, lookFor, LOOKS, mostFor, mostIn, needsFilm, ratioFor, reloads, seenHere, SHARP, suggest, suits, tooMuch, unchange, VIEWS } from '../src/render/level';
 
 beforeEach(() => {
   const kept = new Map<string, string>();
@@ -26,14 +26,67 @@ test('a laptop starts softer than a phone, and high and ultra stay as sharp as t
   for (const level of ['high', 'ultra'] as const) expect(ratioFor(SHARP[level].pixels, 1710, 896, 2)).toBe(2);
 });
 
-test('only a fast graphics card moves up from medium', () => {
-  expect(suits(0.4, 1, 1920, 1080)).toBe('ultra');
-  expect(suits(1.5, 1, 1920, 1080)).toBe('high');
-  expect(suits(6, 1, 1920, 1080)).toBe('medium');
+test('a machine moves up as far as it has time to spare', () => {
+  const full = [1, 1920, 1080] as const;
+  expect(suits({ medium: 0.8 }, 'medium', ...full)).toBe('ultra');
+  expect(suits({ medium: 1.8 }, 'medium', ...full)).toBe('high');
+  // This one may slow itself down because it has little to do, so it gets to try.
+  expect(suits({ medium: 3 }, 'medium', ...full)).toBe('high');
+  expect(suits({ medium: 6 }, 'medium', ...full)).toBe('medium');
   // A sharp screen gets fewer pixels than it has, and a large ordinary one gets them all.
-  expect(suits(0.78, 2, 1920, 1080)).toBe('high');
-  expect(suits(0.78, 1, 3840, 2160)).toBe('medium');
-  for (const broken of [0, -1, NaN]) expect(suits(broken, 1, 1920, 1080)).toBe('medium');
+  expect(suits({ medium: 1.5 }, 'medium', 2, 1920, 1080)).toBe('high');
+  expect(suits({ medium: 1.5 }, 'medium', 1, 3840, 2160)).toBe('medium');
+  expect(suits({}, 'medium', ...full)).toBe('medium');
+});
+
+test('what a machine showed counts for more than a guess, and it does not go up and down', () => {
+  const full = [1, 1920, 1080] as const;
+  expect(suits({ medium: 3, high: 3 }, 'high', ...full)).toBe('ultra');
+  expect(suits({ medium: 3, high: 3, ultra: 7 }, 'ultra', ...full)).toBe('high');
+  expect(suits({ medium: 3, high: 3, ultra: 7 }, 'high', ...full)).toBe('high');
+  // 11 milliseconds are fine for a machine that is there already, but not enough to come back.
+  expect(suits({ high: 3, ultra: 5.3 }, 'ultra', ...full)).toBe('ultra');
+  expect(suits({ high: 3, ultra: 5.3 }, 'high', ...full)).toBe('high');
+  // Only a machine that had trouble goes down to low.
+  expect(suits({ medium: 30 }, 'medium', ...full)).toBe('medium');
+});
+
+test('a setting that was too much gets another chance after two weeks', () => {
+  vi.stubGlobal('devicePixelRatio', 1);
+  vi.stubGlobal('screen', { width: 1920, height: 1080 });
+  tooMuch('high');
+  expect([autoFor(), Object.keys(seenHere())]).toEqual(['medium', ['high']]);
+  tooMuch('medium');
+  expect([autoFor(), Object.keys(seenHere())]).toEqual(['low', ['medium', 'high']]);
+  expect(seenHere(Date.now() + 15 * 864e5)).toEqual({});
+  for (const broken of ['', '{', 'null', '7', '{"at":1}', '{"at":1,"ms":{"high":"2"}}']) {
+    localStorage.setItem('graphics-seen', broken);
+    expect(seenHere(2)).toEqual({});
+  }
+});
+
+/** A graphics card that needs this many milliseconds for every picture. */
+function card(ms: number): WebGL2RenderingContext {
+  let asked = 0;
+  return {
+    getExtension: () => ({ TIME_ELAPSED_EXT: 1, GPU_DISJOINT_EXT: 2 }), canvas: { addEventListener: () => {} }, createQuery: () => ({}), deleteQuery: () => {}, beginQuery: () => asked++, endQuery: () => {}, getParameter: () => false,
+    getQueryParameter: (_: unknown, what: number) => (what === 3 ? true : ms * 1e6), QUERY_RESULT_AVAILABLE: 3, QUERY_RESULT: 4,
+  } as unknown as WebGL2RenderingContext;
+}
+test('the judge learns on every visit, but never on a phone or against a choice', () => {
+  for (const [name, value] of Object.entries({ devicePixelRatio: 1, screen: { width: 1920, height: 1080 }, innerWidth: 1000, innerHeight: 1000 })) vi.stubGlobal(name, value);
+  const visit = (ms: number, phone = false): string => {
+    const judge = new Judge(card(ms), levelFor(), phone);
+    for (let i = 0; i < 2000; i++) {
+      judge.start();
+      judge.stop(1);
+    }
+    return autoFor();
+  };
+  expect(visit(0.5, true)).toBe('medium');
+  expect([visit(3), visit(3), visit(9), visit(3)]).toEqual(['high', 'ultra', 'high', 'high']);
+  choose('medium');
+  expect(visit(0.1)).toBe('high');
 });
 
 test('the sharpness that worked is kept for each setting', () => {
@@ -133,9 +186,14 @@ test('what was too much in a big window is not forgotten in a small one', () => 
   expect(b.pixels).toBe(Infinity);
 });
 
+test('better settings never show less of the distance', () => {
+  for (const k of Object.keys(VIEWS[0]) as (keyof (typeof VIEWS)[0])[]) VIEWS.slice(1).forEach((v, i) => expect(v[k], k).toBeGreaterThanOrEqual(VIEWS[i][k]));
+  expect(LEVELS.map((l) => LOOKS[l].view)).toEqual([0, 1, 2, 3, 3]);
+});
+
 test('only extreme has what needs the fastest graphics cards', () => {
   for (const level of ['low', 'medium', 'high', 'ultra'] as const) {
-    expect(LOOKS[level]).toMatchObject({ relief: 0, fine: 0, distant: 0, soft: 0, fps: 60 });
+    expect(LOOKS[level]).toMatchObject({ relief: 0, fine: 0, distant: level === 'ultra' ? 1 : 0, soft: 0, fps: 60 });
     expect([LOOKS[level].land > 2, LOOKS[level].shadows > 4]).toEqual([false, false]);
   }
   expect(LOOKS.extreme).toMatchObject({ relief: 1, fine: 2, land: 3, shadows: 5 });

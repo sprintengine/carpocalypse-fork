@@ -37,7 +37,7 @@ import { FlagModels } from './render/flags';
 import { HillModels } from './render/hill';
 import { CrewMarks } from './render/crew';
 import { detail, lacquer } from './render/kit';
-import { autoFor, Budget, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, mostIn, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
+import { autoFor, Budget, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, levelFor, lookFor, type Look, mostFor, mostIn, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, TEXTURES, tooMuch, VIEWS } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
 import { Probes } from './render/probes';
@@ -222,14 +222,15 @@ function prepare(what: THREE.Object3D): void {
   blank.dispose();
 }
 function setStage(id: MapId): Stage {
-  const s = buildStage(id, lean, gfx.land > 1, gfx.land > 2);
+  const s = buildStage(id, lean, gfx.land > 1, gfx.land > 2, VIEWS[gfx.view]);
   // While the pictures for the mirror images are taken, the land itself is lit by the sky alone.
   const env = new THREE.Scene();
   env.add(s.sky);
   lightUp(env);
   const { air } = s;
   scene.environmentIntensity = air.shine;
-  Object.assign(scene.fog as THREE.Fog, { color: new THREE.Color(air.haze), near: air.fog[0], far: air.fog[1] });
+  const { clear } = VIEWS[gfx.view];
+  Object.assign(scene.fog as THREE.Fog, { color: new THREE.Color(air.haze), near: air.fog[0] * clear, far: air.fog[1] * clear });
   sun.light.color.set(air.sun[0]);
   sun.light.intensity = air.sun[1];
   ambient.color.set(air.above);
@@ -1386,7 +1387,7 @@ function frame(now: number): void {
     } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen() && !Object.keys(changes()).length) {
       // Even a soft picture is too much for this machine, so the next visit starts one setting lower.
       judge.end();
-      suggest(LEVELS[LEVELS.indexOf(level) - 1]);
+      tooMuch(level);
       slow = 0;
     } else if (quick > 900 && ratio < sharpest()) {
       ratio = Math.min(sharpest(), ratio * 1.1);

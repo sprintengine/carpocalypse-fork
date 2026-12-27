@@ -99,7 +99,7 @@ export interface TileLook { mat: THREE.Material; name: string; size: number; dat
  * The ground of a big map, in tiles. Those that `hidden` says yes to are left out. Every tile has a coarse version, and the tiles near the camera get a fine one while
  * the camera moves along. So a long map costs no more to draw than a small one.
  */
-export function buildTiles(track: Track, shade: Shade, reach: number, look?: TileLook, hidden?: (track: Track, x: number, z: number, high: number) => boolean): { group: THREE.Group; tick: (eye: THREE.Vector3, all?: boolean) => void } {
+export function buildTiles(track: Track, shade: Shade, reach: number, casts: boolean, look?: TileLook, hidden?: (track: Track, x: number, z: number, high: number) => boolean): { group: THREE.Group; tick: (eye: THREE.Vector3, all?: boolean) => void } {
   const { nx, nz, cell, halfX, halfZ } = track.world;
   const mat = look?.mat ?? groundMaterial();
   const group = new THREE.Group();
@@ -150,7 +150,7 @@ export function buildTiles(track: Track, shade: Shade, reach: number, look?: Til
   const show = (geo: THREE.BufferGeometry, fine: boolean): THREE.Mesh => {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
-    mesh.castShadow = fine && reach > 200;
+    mesh.castShadow = fine && casts;
     mesh.renderOrder = ORDER.ground;
     mesh.matrixAutoUpdate = false;
     group.add(mesh);
