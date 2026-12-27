@@ -15,7 +15,7 @@ export interface Boost {
   tz: number;
   /** The top speed on it, compared with normal. It is lower where a jump lands just before a bend. */
   top: number;
-  /** Only the heavy cars of people feel it. */
+  /** Only the heavy cars and bikes of people feel it. */
   heavy?: true;
 }
 
