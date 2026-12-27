@@ -815,12 +815,12 @@ export class Race {
     }
   }
 
-  /** Puts everybody in order. Somebody else may decide the places, and then only the list has to follow. */
   /** Puts everybody in the order of their places, for whoever hears those from the server. */
   line(): void {
     this.order.sort((a, b) => a.place - b.place);
   }
 
+  /** Puts everybody in order. Somebody else may decide the places, and then only the list has to follow. */
   private rank(): void {
     if (!this.judge || this.contest) return this.line();
     // Whoever is out comes after everybody else, so they are in nobody's way.
