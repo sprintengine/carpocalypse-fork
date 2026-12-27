@@ -4,7 +4,7 @@ import { racing } from './out';
 import type { Moving, Race, Racer } from './race';
 import { WATER_Y } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, type V3 } from './vec';
-import { chainedTop, G_WORLD, type VehicleKind } from './vehicle';
+import { chainedTop, FLAT, fireproof, G_WORLD, type VehicleKind } from './vehicle';
 
 export type Move = 'missile' | 'hop' | 'fire' | 'flip' | 'oil';
 /** The special move of each vehicle, and how many seconds of the race it takes to be ready again. */
@@ -34,14 +34,17 @@ export const MISSILE = { near: 7, far: 80, cone: 0.3, wide: 2, tall: 16, pace: 4
 export const HOP = { up: 6.4, forward: 4, seconds: 0.55, burst: 2.6, top: 1.14 };
 /**
  * The dash of the car, with a burst for `seconds` up to `top` times its speed. It leaves a flame on the road every `gap` metres,
- * and each burns for `burns` seconds. Whoever touches one, `wide` metres from its middle, is slowed by scorched tyres for `scorch` seconds.
+ * and each burns for `burns` seconds. The tyres of whoever touches one, `wide` metres from its middle, burn for `scorch` seconds, which
+ * slows them down. After `pops` seconds they pop, unless water has put them out by then.
  */
-export const FIRE = { seconds: 1.3, top: 1.2, gap: 2.4, burns: 5, wide: 1.5, scorch: 1.4, hurts: 0.12, again: 0.4 };
+export const FIRE = { seconds: 1.3, top: 1.2, gap: 2.4, burns: 5, wide: 1.5, scorch: 3, pops: 1.5, hurts: 0.12, again: 0.4 };
 /**
  * The oil of the tanker runs out for `seconds`, and leaves a puddle every `gap` metres that lies there for `lasts` seconds. Whoever
- * touches one, `wide` metres from its middle, has oil on their tyres for `slip` seconds and slides as on ice.
+ * touches one, `wide` metres from its middle, has oil on their tyres for `slip` seconds and slides as on ice. Fire and burning tyres set
+ * a puddle alight. It then burns for `burns` seconds, and after `spreads` seconds so do all puddles up to `next` metres away.
+ * In a heist, a puddle that is less than `fresh` seconds old also stops a missile.
  */
-export const OIL = { seconds: 1.8, gap: 2.4, lasts: 30, wide: 2.2, slip: 1.7 };
+export const OIL = { seconds: 1.8, fresh: 1.2, gap: 2.4, lasts: 30, wide: 2.2, slip: 1.7, burns: 6, spreads: 0.06, next: 4.5 };
 /**
  * The bumper of the truck swings up for `seconds`, and throws whoever is up to `far` metres in front of it: `up` and `on` are
  * how fast, in m/s, and `roll` how fast they turn over, in radians a second.
@@ -60,7 +63,7 @@ const CUNNING = 0.4;
 
 export interface Missile { id: number; owner: number; pos: V3; vel: V3; age: number; /** Whom it is after, or null when it only flies ahead. */ at: number | null }
 /** Something that somebody has left on the road, and at what time of the race. */
-export interface Spot { id: number; owner: number; pos: V3; born: number; age: number }
+export interface Spot { id: number; owner: number; pos: V3; born: number; age: number; /** For a puddle that burns: at what time it caught fire, and whose fire that was. */ lit?: { at: number; by: number } }
 
 /**
  * The special moves. As with bombs, every computer sees all of them happen, but each one only moves the vehicles that it
@@ -73,6 +76,12 @@ export class Moves {
   /** When each racer was last hit by a move. */
   private readonly struckAt: number[] = [];
   private readonly burntAt: number[] = [];
+  /** When each racer last touched a fire. */
+  private readonly searedAt: number[] = [];
+  /** For how many seconds the tyres of each racer have been burning. */
+  private readonly heat: number[] = [];
+  /** Whose tyres were flat a step ago. */
+  private readonly popped: boolean[] = [];
   /** Where each car left its last flame, and each tanker its last puddle. */
   private readonly trail = new Map<number, V3>();
   private count = 0;
@@ -168,7 +177,7 @@ export class Moves {
 
   private burst(r: Racer, seconds: number, top: number): void {
     const v = r.vehicle;
-    if (v.chains) top *= chainedTop(v.spec);
+    if (v.chained) top *= chainedTop(v.kind);
     v.nitroTop = v.nitro ? Math.max(v.nitroTop, top) : top;
     v.nitro = Math.max(v.nitro, seconds);
   }
@@ -215,7 +224,7 @@ export class Moves {
     const { racers } = this.race;
     for (const r of racers) {
       r.used += dt;
-      r.charge = Math.min(1, r.charge + (this.race.time > 0 ? dt / MOVES[r.vehicle.kind].again : 0));
+      r.charge = Math.min(1, r.charge + (this.race.time > 0 ? dt / (this.race.rules?.again(r) ?? MOVES[r.vehicle.kind].again) : 0));
       if (r.controls.move && !r.remote && this.ready(r)) this.use(r, this.prey(r).map((o) => o.id));
       // One press is one move.
       r.controls.move = false;
@@ -230,8 +239,45 @@ export class Moves {
       f.age = this.race.time - f.born;
       if (f.age > most) list.splice(list.indexOf(f), 1);
     }
-    if (this.flames.length) for (const r of racers) this.scorch(r);
-    if (this.pools.length) for (const r of racers) this.grease(r);
+    this.kindle();
+    for (const r of racers) {
+      if (this.flames.length || this.pools.length) this.scorch(r);
+      if (this.pools.length) this.grease(r);
+      this.singe(r, dt);
+    }
+  }
+
+  /** Sets the oil alight that touches a flame, burning tyres or other burning oil. */
+  private kindle(): void {
+    const dark = this.pools.filter((p) => !p.lit);
+    if (!dark.length) return;
+    const { time, racers } = this.race;
+    const near = (p: Spot, at: V3, far: number): boolean => Math.hypot(p.pos.x - at.x, p.pos.z - at.z) < far && Math.abs(p.pos.y - at.y) < 2.5;
+    const hot = this.pools.filter((p) => p.lit && time - p.lit.at > OIL.spreads);
+    const torches = racers.filter((r) => r.vehicle.scorched && r.vehicle.grounded);
+    for (const p of dark) {
+      const by = this.flames.find((f) => near(p, f.pos, OIL.wide + FIRE.wide / 2))?.owner
+        ?? hot.find((q) => near(p, q.pos, OIL.next))?.lit!.by
+        ?? torches.find((r) => near(p, r.vehicle.pos, OIL.wide + r.vehicle.spec.half.x))?.vehicle.burntBy;
+      if (by === undefined) continue;
+      p.lit = { at: time, by };
+      this.race.events.push({ type: 'lit', id: by, at: p.pos });
+      // It is gone once it has burnt, or when the ground would have soaked it up.
+      p.born = Math.min(p.born, time + OIL.burns - OIL.lasts);
+    }
+  }
+
+  /** Pops the tyres that have burnt for too long, and tells everybody on this computer about it. */
+  private singe(r: Racer, dt: number): void {
+    const v = r.vehicle;
+    // New tyres that catch fire at once last as long as the first ones.
+    this.heat[r.id] = v.scorched && !v.flat ? (this.heat[r.id] ?? 0) + dt : 0;
+    // Only the computer that drives a vehicle decides this, and the others copy it.
+    if (!r.remote && v.crewed && !v.flat && this.heat[r.id] > FIRE.pops && !this.race.rules?.tough(r)) v.flat = FLAT.seconds;
+    if (v.flat && !this.popped[r.id]) this.race.events.push({ type: 'pop', id: r.id, at: v.pos });
+    this.popped[r.id] = !!v.flat;
+    if (v.doused) this.race.events.push({ type: 'doused', id: r.id, at: v.pos });
+    v.doused = false;
   }
 
   private swing(r: Racer): void {
@@ -263,7 +309,7 @@ export class Moves {
     const back = add(v.pos, rotate(v.rot, v3(0, 0, -v.spec.half.z)));
     const last = this.trail.get(r.id);
     // Whoever is put back on the road in the middle of it stands still there, and it is over.
-    if (!v.crewed || !v.grounded || v.inWater || v.inLava || Math.hypot(v.expected.x, v.expected.z) < 1 || (last && Math.hypot(last.x - back.x, last.z - back.z) < gap)) return;
+    if (!v.crewed || !v.grounded || v.damp || v.inLava || Math.hypot(v.expected.x, v.expected.z) < 1 || (last && Math.hypot(last.x - back.x, last.z - back.z) < gap)) return;
     back.y = track.floorAt(back.x, back.y, back.z);
     this.trail.set(r.id, back);
     list.push({ id: this.count++, owner: r.id, pos: back, born: this.race.time, age: 0 });
@@ -272,12 +318,19 @@ export class Moves {
   private scorch(o: Racer): void {
     const v = o.vehicle;
     const { time, racers } = this.race;
-    if (!v.grounded || v.scorched > FIRE.scorch - 0.1) return;
-    const f = this.touches(o, this.flames, FIRE.wide);
+    if (!v.grounded || v.damp || fireproof(v.kind) || v.scorched > FIRE.scorch - 0.1) return;
+    const f = this.touches(o, this.flames, FIRE.wide) ?? this.touches(o, this.pools.filter((p) => p.lit), OIL.wide);
     if (!f) return;
-    const owner = racers[f.owner];
-    if (!v.scorched) this.trap(owner, o);
-    v.scorched = FIRE.scorch;
+    const owner = racers[f.lit?.by ?? f.owner];
+    if (time - (this.searedAt[o.id] ?? -9) > FIRE.scorch) this.trap(owner, o);
+    this.searedAt[o.id] = time;
+    // Their own computer says whether their tyres burn. Otherwise oil that they set alight would burn for some and not for others.
+    if (!o.remote) {
+      // The fire burns the oil off the tyres.
+      v.oiled = 0;
+      v.scorched = FIRE.scorch;
+      v.burntBy = owner.id;
+    }
     if (time - (this.burntAt[o.id] ?? -9) < FIRE.again) return;
     this.burntAt[o.id] = time;
     this.race.rules?.bombed(o, FIRE.hurts, owner);
@@ -286,17 +339,17 @@ export class Moves {
   /** Puts oil on the tyres of whoever drives through a puddle. */
   private grease(o: Racer): void {
     const v = o.vehicle;
-    if (!v.grounded || v.inWater || v.oiled > OIL.slip - 0.1) return;
-    const p = this.touches(o, this.pools, OIL.wide);
+    if (!v.grounded || v.damp || v.oiled > OIL.slip - 0.1) return;
+    const p = this.touches(o, this.pools.filter((q) => !q.lit), OIL.wide);
     if (!p) return;
     if (!v.oiled) this.trap(this.race.racers[p.owner], o);
     v.oiled = OIL.slip;
   }
 
-  /** What a foe of theirs has left on the road, right below them. */
+  /** What a foe of theirs has left on the road, or set alight there, right below them. */
   private touches(o: Racer, list: Spot[], wide: number): Spot | undefined {
     const { pos, spec } = o.vehicle;
-    return list.find((q) => Math.hypot(q.pos.x - pos.x, q.pos.z - pos.z) < wide + spec.half.x && Math.abs(q.pos.y - pos.y) < 2.5 && this.open(this.race.racers[q.owner], o));
+    return list.find((q) => Math.hypot(q.pos.x - pos.x, q.pos.z - pos.z) < wide + spec.half.x && Math.abs(q.pos.y - pos.y) < 2.5 && this.open(this.race.racers[q.lit?.by ?? q.owner], o));
   }
 
   /** Driving along a trail is one hit after the other, but it counts once for each of them, and pays once for all. */
@@ -332,10 +385,17 @@ export class Moves {
     const wall = next.y < floor || this.wall(m.pos, next);
     if (!wall) m.pos = next;
     const hit = racers.find((o) => this.open(racers[m.owner], o) && this.meets(o, m.pos));
-    if (!hit && !wall && m.age < MISSILE.life) return;
+    const caught = !hit && this.caught(m);
+    if (!hit && !wall && m.age < MISSILE.life && !caught) return;
     this.missiles.splice(this.missiles.indexOf(m), 1);
     if (hit) this.strike(racers[m.owner], hit, 0);
-    this.race.bombs.blast(m.pos, racers[m.owner], hit, MISSILE.power, MISSILE.reach, MISSILE.hurts);
+    this.race.bombs.blast(m.pos, racers[m.owner], hit, MISSILE.power, MISSILE.reach, caught ? 0 : MISSILE.hurts);
+  }
+
+  /** Whether a missile has flown into oil that has only just come out of a tanker, in a game in which that stops it. Its blast still shoves, but it hurts nobody. */
+  private caught(m: Missile): boolean {
+    const { rules, racers } = this.race;
+    return !!rules?.oilStops && this.pools.some((p) => p.age < OIL.fresh && Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z) < OIL.wide && Math.abs(p.pos.y - m.pos.y) < 4 && this.race.foes(racers[p.owner], racers[m.owner]));
   }
 
   /** How high the ground is, or whatever lies over it. */

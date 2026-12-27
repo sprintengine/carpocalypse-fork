@@ -338,6 +338,12 @@ export class Sound {
     this.shot('splash', near * 0.7);
   }
 
+  /** The fire has popped somebody's tyres. */
+  pop(near: number): void {
+    this.shot('thump', near, 1.5);
+    this.shot('knock', near * 0.7, 0.8);
+  }
+
   private lastBurn = 0;
   /** Somebody has fallen into the lava. */
   burn(near: number): void {

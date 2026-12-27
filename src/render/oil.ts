@@ -59,6 +59,8 @@ export class Oil {
   private readonly spot = new THREE.BufferAttribute(new Float32Array(MOST * CORNERS * 2), 2).setUsage(THREE.DynamicDrawUsage);
   /** The newest puddle that is laid already, and how many there have been. New ones take the room of the oldest. */
   private last = -1;
+  /** Where the puddles lie that may still catch fire, by their number. */
+  private readonly slots = new Map<number, number>();
   private count = 0;
 
   constructor(private readonly race: Race) {
@@ -88,15 +90,20 @@ export class Oil {
   draw(): void {
     const { pools } = this.race.moves;
     this.mesh.visible = pools.length > 0;
-    if (!pools.length) return;
+    if (!pools.length) return this.slots.clear();
     POOL.uniforms.uNow.value = this.race.time;
-    for (const p of pools) if (p.id > this.last) this.lay(p);
+    for (const p of pools) {
+      if (p.id > this.last) this.lay(p);
+      if (p.lit && this.slots.has(p.id)) this.shorten(p);
+    }
     this.mesh.geometry.setDrawRange(0, Math.min(this.count, MOST) * CELLS * CELLS * 6);
   }
 
   private lay(p: Spot): void {
     const { track } = this.race;
-    const from = (this.count++ % MOST) * CORNERS;
+    const slot = this.count++ % MOST;
+    const from = slot * CORNERS;
+    this.slots.set(p.id, slot);
     this.last = p.id;
     for (let k = from; k < from + CORNERS; k++) {
       const [dx, dz] = [this.mesh.geometry.attributes.uv.getX(k) * SIZE / 2, this.mesh.geometry.attributes.uv.getY(k) * SIZE / 2];
@@ -109,5 +116,14 @@ export class Oil {
       a.addUpdateRange(from * a.itemSize, CORNERS * a.itemSize);
       a.needsUpdate = true;
     }
+  }
+
+  /** Oil that burns is gone sooner. The race has moved the time at which it was spilt, so that it fits. */
+  private shorten(p: Spot): void {
+    const from = this.slots.get(p.id)! * CORNERS;
+    this.slots.delete(p.id);
+    for (let k = from; k < from + CORNERS; k++) this.spot.setY(k, p.born);
+    this.spot.addUpdateRange(from * 2, CORNERS * 2);
+    this.spot.needsUpdate = true;
   }
 }

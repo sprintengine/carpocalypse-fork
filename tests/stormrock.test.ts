@@ -54,12 +54,13 @@ test('a tanker between a high road and the cliff gets away again', () => {
     go(3.5, { throttle: 1, brake: 0, steer: 0 });
     const at = { ...me.vehicle.pos };
     const far = (): number => Math.hypot(me.vehicle.pos.x - at.x, me.vehicle.pos.z - at.z);
-    // Back, and when that does not help forwards and back again with the wheels turned.
-    if (me.vehicle.speed < 3) for (const steer of [0, 0.6, -0.6]) {
+    if (me.vehicle.speed >= 3) go(1, { throttle: 1, brake: 0, steer: 0 });
+    // Back, and when that does not help forwards and back again with the wheels turned. Some still roll and then stop at the cliff.
+    if (far() <= 3) for (const steer of [0, 0.6, -0.6]) {
       go(2.2, { throttle: 0, brake: 1, steer });
       if (far() > 4) break;
       go(1, { throttle: 1, brake: 0, steer: -steer });
-    } else go(1, { throttle: 1, brake: 0, steer: 0 });
+    }
     expect(far(), `${d} m along, ${lane} m beside it, ${turn} ${way}`).toBeGreaterThan(3);
     race.dispose();
   }

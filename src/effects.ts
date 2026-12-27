@@ -60,6 +60,8 @@ export class Effects {
   private readonly fallen = new Set<number>();
   /** Who blows up once more, and when. */
   private readonly pops: { id: number; at: number }[] = [];
+  /** How much of the tanker was left in the last frame, from 0 to 1, or null as long as nobody knows. */
+  private health: number | null = null;
   private lavaHeard = 0;
   private lavaIn = 0;
   /** Whom a missile of this player would go after. It looks for them only a few times a second. */
@@ -88,6 +90,7 @@ export class Effects {
     this.stunts = 0;
     this.prey = null;
     this.doomed = false;
+    this.health = null;
     this.sea.clear();
     this.rides.clear();
     this.rails.clear();
@@ -279,6 +282,20 @@ export class Effects {
     for (const late of [0.3, 0.75, 1.3]) this.pops.push({ id: e.id, at: race.time + late * PACE });
   }
 
+  /** Every hit on the tanker is seen and heard, also by whoever is far away from it. */
+  private hurt({ stage: { fx }, race, actors, mine, demo }: Playing): void {
+    const game = heistOf(race);
+    if (!game || demo) return;
+    // What it had lost before somebody came in is no hit.
+    const lost = (this.health ?? game.whole) - game.whole;
+    this.health = game.known ? game.whole : null;
+    if (lost < 0.001) return;
+    const { position: at } = actors.list[game.driver].model.root;
+    fx.burst(add(at, v3(0, 1.4, 0)), this.lean ? 6 : 12, 7, 5, { kind: 'glow', colour: '#fff3c4', size: 1.1, life: 0.35, alpha: 1, grow: 0.6 });
+    this.sound.struck('flip', Math.max(0.5, 1 - this.camera.position.distanceTo(at) / 90));
+    if (game.driver === mine) this.chase.jolt(0.3 + lost * 3);
+  }
+
   /** The tanker smokes when half of its health is gone, and burns when only a quarter is left. People see that from far away. */
   private suffering(dt: number, { stage: { fx }, race, actors, mine }: Playing): void {
     const game = heistOf(race);
@@ -300,7 +317,7 @@ export class Effects {
   /** The clown has bitten somebody, a bumper has thrown somebody off, or somebody drives into popcorn. */
   private ridden(e: Extract<RaceEvent, { type: 'bite' | 'bump' | 'corn' }>, on: Playing): void {
     const { fx } = on.stage;
-    const me = !on.demo && e.id === on.mine;
+    const me = !on.demo && !on.after && e.id === on.mine;
     const near = this.heard(e, on);
     const few = this.phone || this.lean ? 0.5 : 1;
     if (e.type === 'bump') on.stage.bump?.(e.bumper);
@@ -342,7 +359,9 @@ export class Effects {
 
   /** Shows and plays something that happened in the race. */
   handle(e: RaceEvent, on: Playing): void {
-    const { stage, race, actors, mine, demo } = on;
+    const { stage, race, actors, demo } = on;
+    // Whoever watches the rest does not drive any more, so what happens to their vehicle is only one more thing on the road.
+    const mine = on.after ? -1 : on.mine;
     // What lies in the crevasses of an arena in the snow is water.
     if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return this.handle({ ...e, type: 'splash' }, on);
     if (e.type === 'flag') return this.flagged(e, on);
@@ -392,8 +411,11 @@ export class Effects {
       if (e.move === 'flip') {
         fx.burst(e.at, 14, 6, 5, { kind: 'glow', colour: '#ffcf5a', size: 0.17, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
         fx.burst(e.at, 12, 5, 3, { colour: '#c9a27c', size: 1.5, life: 1, alpha: 0.55, grow: 2 });
-      } else if (e.move === 'fire') fx.burst(e.at, 14, 3, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.6, life: 0.45, alpha: 1, grow: -0.6 });
-      else if (e.move === 'oil') {
+      } else if (e.move === 'fire') {
+        fx.burst(e.at, 14, 3, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.6, life: 0.45, alpha: 1, grow: -0.6 });
+        // There is time to look for water before they pop.
+        if (me && !demo) this.shout('Tyres on fire!', true);
+      } else if (e.move === 'oil') {
         fx.burst(e.at, 12, 4, 3, { kind: 'drop', colour: '#0b090a', size: 0.2, life: 0.8, alpha: 1, gravity: 12, grow: 0 });
         // Otherwise nobody would know why the wheel does nothing any more.
         if (me && !demo) this.shout('Oil!', true);
@@ -451,6 +473,19 @@ export class Effects {
     } else if (e.type === 'reset') {
       // In front of the tanker is far away from where they were.
       if (me && on.heist && !on.heist.game.isTanker(race.racers[mine])) this.chase.cut(race.racers[mine].vehicle.fwd);
+    } else if (e.type === 'pop') {
+      fx.burst(e.at, this.lean ? 8 : 18, 6, 4, { kind: 'drop', colour: '#17130f', size: 0.24, life: 0.9, alpha: 1, gravity: 12, grow: 0 });
+      fx.burst(e.at, 8, 4, 2, { colour: '#3a3330', size: 1.2, life: 1, alpha: 0.6, grow: 2 });
+      this.sound.pop(this.heard(e, on));
+      if (me) this.chase.jolt(0.5);
+      if (me && !demo) this.shout('Tyres popped!', true);
+    } else if (e.type === 'doused') {
+      fx.burst(e.at, this.lean ? 8 : 18, 3, 4, { colour: '#f0fbff', size: 1.4, life: 1.2, alpha: 0.7, grow: 2.2 });
+      this.sound.burn(this.heard(e, on) * 0.4);
+      if (me && !demo) this.shout('Fire out!');
+    } else if (e.type === 'lit') {
+      fx.burst(add(e.at, v3(0, 0.4, 0)), this.lean ? 2 : 5, 2, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.8, life: 0.5, alpha: 1, grow: -0.6 });
+      this.sound.burn(this.heard(e, on) * 0.7);
     } else if (e.type === 'fence') {
       scenery.hide(e.prop);
       const p = props[e.prop];
@@ -481,10 +516,16 @@ export class Effects {
     this.chase.jolt(e.move === 'flip' ? 0.35 : 0.22);
     // Once they have used it, they know the button.
     $('#move').classList.add('known');
+    // Whoever has only dropped oil does not know the rocket yet.
+    if (e.move === 'missile') document.body.classList.add('fired');
   }
 
-  /** The smoke behind missiles that are near enough to be seen. */
+  /** The smoke behind missiles and over burning oil that are near enough to be seen. */
   private smoke(dt: number, { stage: { fx }, race }: Playing): void {
+    for (const p of race.moves.pools) {
+      if (!p.lit || Math.random() > dt * (this.lean ? 1.2 : 3) || this.camera.position.distanceToSquared(p.pos as THREE.Vector3) > 140 ** 2) continue;
+      fx.emit(add(p.pos, v3((Math.random() - 0.5) * 3, 1.4, (Math.random() - 0.5) * 3)), v3(0, 3.2, 0), { colour: '#1b1716', size: 1.5, life: 1.9, alpha: 0.5, grow: 2.4 });
+    }
     for (const m of race.moves.missiles) {
       if (this.camera.position.distanceToSquared(m.pos as THREE.Vector3) > 140 ** 2) continue;
       // It flies a metre or more in a frame, so the smoke is spread along the way.
@@ -499,7 +540,7 @@ export class Effects {
   }
 
   /** The button of the special move, the bracket around whoever a missile would hit, and the warning about one. Call it after the camera has moved. */
-  trick(dt: number, { race, actors, mine }: Playing, behind: boolean): void {
+  trick(dt: number, { race, actors, mine, heist, after }: Playing, behind: boolean): void {
     const { camera } = this;
     const { moves, racers } = race;
     const me = racers[mine];
@@ -513,8 +554,8 @@ export class Effects {
     document.body.classList.toggle('primed', ready || doom);
     if ((this.preyIn -= dt) <= 0) {
       this.preyIn = 0.1;
-      this.doomed = !!race.pickups?.threatens(me);
-      this.prey = ready && !doom && moveOf(me) === 'missile' && !behind ? moves.target(me)?.id ?? null : null;
+      this.doomed = !after && !!race.pickups?.threatens(me);
+      this.prey = !after && ready && !doom && moveOf(me) === 'missile' && !behind ? moves.target(me)?.id ?? null : null;
     }
     const aim = $('#aim');
     let seen = this.prey !== null && ready;
@@ -530,11 +571,14 @@ export class Effects {
       if (seen) aim.style.transform = `translate(${((this.spot.x * 0.5 + 0.5) * screenNow.wide).toFixed(1)}px, ${((0.5 - this.spot.y * 0.5) * screenNow.high).toFixed(1)}px) scale(${size.toFixed(2)})`;
     }
     aim.classList.toggle('on', seen);
+    // In a heist the button asks to be pressed until they have shot once.
+    document.body.classList.toggle('aims', seen);
     let chaser = Infinity;
-    for (const m of moves.missiles) if (m.at === mine) chaser = Math.min(chaser, camera.position.distanceTo(m.pos as THREE.Vector3));
+    for (const m of moves.missiles) if (!after && m.at === mine) chaser = Math.min(chaser, camera.position.distanceTo(m.pos as THREE.Vector3));
     if (this.doomed && chaser > 40) chaser = 40;
     document.body.classList.toggle('hunted', chaser < Infinity);
-    const danger = this.doomed ? DISASTER[race.pickups!.theme] : 'Missile';
+    // The driver of a tanker can do something about it.
+    const danger = this.doomed ? DISASTER[race.pickups!.theme] : !heist ? 'Missile' : ready ? 'Rocket! Drop oil' : me.fuel > 0.15 && chaser > 45 ? 'Rocket! Boost' : 'Rocket!';
     if ($('#hunted').textContent !== danger) $('#hunted').textContent = danger;
     if (chaser === Infinity) this.warnIn = 0;
     else if ((this.warnIn -= dt) <= 0) {
@@ -570,6 +614,7 @@ export class Effects {
     this.rides.tick(dt, on);
     this.rails.tick(dt, on);
     this.burning(dt, on);
+    this.hurt(on);
     this.suffering(dt, on);
     const lives = hardcoreOf(race);
     for (const r of race.racers) {

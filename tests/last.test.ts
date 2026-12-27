@@ -32,9 +32,11 @@ const to = (time: number): void => {
 const left = (): Racer[] => race.racers.filter(racing);
 /** Whoever has come least far, who need not be the one with the last place in this very step. */
 const least = (): Racer => left().reduce((a, r) => (r.progress < a.progress ? r : a));
-/** Everybody stands still where they are, so that only what the test does to their progress counts. */
+/** Everybody stands still on their road, so that nobody is put back and only what the test does to their progress counts. */
 const calm = (): void => race.racers.forEach((r) => {
   r.bot = false;
+  const { x, y, z } = race.track.sampleAt(r.route, r.s);
+  r.vehicle.place({ x, y: y + 1, z }, 0, 0);
   r.vehicle.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
   r.vehicle.body.setEnabled(false);
 });
@@ -53,10 +55,10 @@ test('whoever is last goes after 30 seconds, then one every 12, and the one who 
     race.events = [];
     race.step();
     for (const e of race.events) if (e.type === 'out') {
-      // They may have been passed in this very step.
+      // They may have been passed in this very step. The road is measured in pieces of two metres, so two of them can be level before it.
       const r = race.racers[e.id];
       expect(left().every((o) => o.progress >= r.progress - 1)).toBe(true);
-      expect(Math.abs(doomed.progress - r.progress)).toBeLessThan(1);
+      expect(Math.abs(doomed.progress - r.progress)).toBeLessThanOrEqual(2);
       gone.push(e.id);
       at.push(race.time / PACE);
     }

@@ -3,7 +3,7 @@ import { clamp } from './noise';
 import { racing } from './out';
 import type { Race, Racer } from './race';
 import type { Sample } from './track';
-import { OILED } from './vehicle';
+import { holdOf } from './vehicle';
 
 /** Whom a bot is after, and which way it wants to push them: 1 is to the right of the road, and -1 to the left. */
 export interface Hunt { prey: Racer; side: 1 | -1; until: number }
@@ -50,7 +50,7 @@ export class Hunts {
     const { x, y, z } = r.vehicle.pos;
     const { track } = this.race;
     const ground = track.tyresAt(x, y, z).grip * (track.map.grip?.(x, z) ?? 1);
-    return r.vehicle.oiled ? Math.min(ground, OILED) : ground;
+    return holdOf(ground, r.vehicle);
   }
 
   /** Whether somebody can be rammed at all. */
@@ -83,7 +83,7 @@ export class Hunts {
     }
     if (old) return { ...old, side: this.side(r, old.prey) };
     // At the start everybody has enough to do.
-    if (race.time < 4 || v.speed < 12 || !v.grounded || !racing(r) || race.time < (this.rests[r.id] ?? 0)) return null;
+    if (race.time < 4 || v.speed < 12 || !v.grounded || !racing(r) || race.there(r) || race.time < (this.rests[r.id] ?? 0)) return null;
     const temper = this.temper(r);
     const { calm, furious } = NEEDS[race.bite];
     let [best, most]: [Racer | null, number] = [null, calm + (furious - calm) * temper];

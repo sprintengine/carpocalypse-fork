@@ -11,6 +11,8 @@ export interface Fair {
   mouth: { road: string; x: number; z: number; tx: number; tz: number; s: number; half: number };
   /** The merry-go-round: a floor in the main road that turns. */
   floor: { x: number; z: number; r: number };
+  /** Shallow water that people drive through: `flat` says how much shorter than wide it is. */
+  pond: { x: number; z: number; r: number; flat: number };
   /** Bumpers as on a pinball table. */
   bumpers: { x: number; z: number; r: number }[];
   /** Where popcorn lies deep on the main roads, in metres of the lap. */
@@ -98,6 +100,7 @@ export class Rides {
     for (const r of this.race.racers) if (r.outAt === null && !r.wait) {
       this.bite(r);
       this.corn.step(r, dt);
+      this.soak(r);
       this.turn(r, dt);
       this.bump(r, dt);
       this.strays.step(r, dt);
@@ -115,6 +118,12 @@ export class Rides {
     const { x, z } = body.linvel();
     body.setLinvel(v3(x * BITE.keep, 3, z * BITE.keep), true);
     race.events.push({ type: 'bite', id: r.id, at: pos });
+  }
+
+  /** The pond puts out burning tyres and washes the oil off them, like a river. */
+  private soak({ vehicle: v }: Racer): void {
+    const { x, z, r, flat } = this.fair.pond;
+    if (v.grounded && hypot(v.pos.x - x, (v.pos.z - z) * flat) < r - 3) v.douse();
   }
 
   /** The floor carries along whoever stands on it. */

@@ -1,4 +1,4 @@
-import { change, CHOICES, chosen, changes, lookFor, needsFilm, unchange, type Knob, type Level, type Look } from './render/level';
+import { change, CHOICES, chosen, changes, LEVELS, lookFor, needsFilm, startFrom, type Knob, type Level, type Look } from './render/level';
 import type { Rate } from './rate';
 
 const SWITCH = ['Off', 'On'];
@@ -11,7 +11,9 @@ const WORDS: Record<Knob, [name: string, choices: string[], cost: 0 | 1 | 2 | 3,
   smooth: ['Smooth edges', ['Off', '2×', '4×', '8×'], 2, 'Takes the steps out of slanted edges'],
   textures: ['Textures', ['Lowest', 'Low', 'Medium', 'High', 'Ultra'], 1, 'Close-up detail on ground and rock. Ultra takes longer to load'],
   relief: ['Deep ground and rock', SWITCH, 3, 'Stones, ripples and cracks stand out, and cast small shadows'],
-  land: ['Plants and stones', ['Few', 'Many', 'Most', 'Lush'], 2, 'How many there are, and how far away they stay. Also dust and sparks. Lush has thick grass, and every stone casts a shadow'],
+  view: ['View distance', ['Near', 'Medium', 'Far', 'Farthest'], 1, 'How far away plants, buildings and the fine ground still show, and how clear the air is'],
+  land: ['Plants and stones', ['Few', 'Many', 'Most', 'Lush'], 2, 'How many there are. Also dust and sparks. Lush has thick grass, and every stone casts a shadow'],
+  tracks: ['Tyre tracks', ['Off', 'Short', 'Long'], 1, 'Tyres mark sand, mud, snow and grass, and leave skid marks on tar. Short fades after 10 seconds'],
   cars: ['Vehicle detail', ['Low', 'Medium', 'High', 'Ultra'], 1, 'How round the wheels are, and how far away bolts stay'],
   shadows: ['Shadows', ['Off', 'Low', 'Medium', 'High', 'Ultra', 'Extreme'], 2, 'How sharp the shadows are, and how far they reach'],
   distant: ['Far shadows', SWITCH, 2, 'Shadows out to 270 metres, and sharper ones nearby'],
@@ -34,7 +36,7 @@ const WORDS: Record<Knob, [name: string, choices: string[], cost: 0 | 1 | 2 | 3,
 };
 const GROUPS: [name: string, knobs: Knob[]][] = [
   ['Picture', ['scale', 'adapt', 'fps', 'smooth']],
-  ['Detail', ['textures', 'relief', 'land', 'cars']],
+  ['Detail', ['view', 'textures', 'relief', 'land', 'tracks', 'cars']],
   ['Light and shadow', ['shadows', 'distant', 'soft', 'corners', 'bounce', 'beams', 'fine']],
   ['Reflections', ['shine', 'paint', 'river', 'puddles']],
   ['Camera', ['glow', 'flare', 'streaks', 'heat', 'blur', 'sharpen', 'grain']],
@@ -44,16 +46,30 @@ const GROUPS: [name: string, knobs: Knob[]][] = [
 export class Graphics {
   private readonly rows = new Map<Knob, HTMLElement>();
   private readonly about = document.querySelector<HTMLElement>('#about-option')!;
-  private readonly plain = document.querySelector<HTMLElement>('#plain')!;
+  private readonly starts = new Map<Level, HTMLElement>();
 
-  /** `auto` is what the game picks by itself, and `onChange` runs after every change. */
-  constructor(private readonly auto: Level, rate: Rate, private readonly onChange: () => void) {
+  /** `auto` is what the game picks by itself, `names` are the words for the presets, and `onChange` runs after every change. */
+  constructor(private readonly auto: Level, names: Record<Level, string>, rate: Rate, private readonly onChange: () => void) {
     const list = document.querySelector('#options')!;
-    const row = (name: string, about: string, press: () => void): HTMLElement => {
+    const from = document.querySelector('#from')!;
+    for (const level of LEVELS) {
+      const b = document.createElement('button');
+      b.textContent = names[level];
+      b.addEventListener('click', () => {
+        startFrom(level);
+        this.about.textContent = `Every option is now as on ${names[level]}. Change any of them`;
+        this.onChange();
+      });
+      from.append(b);
+      this.starts.set(level, b);
+    }
+    const row = (name: string, about: string, press: (way: number) => void): HTMLElement => {
       const b = document.createElement('button');
       b.append(name, document.createElement('kbd'));
       for (const type of ['focus', 'mark', 'pointerenter', 'click']) b.addEventListener(type, () => (this.about.textContent = about));
-      b.addEventListener('click', press);
+      b.addEventListener('click', () => press(1));
+      // Left and right on a gamepad.
+      b.addEventListener('turn', (e) => press((e as CustomEvent<number>).detail));
       list.append(b);
       return b;
     };
@@ -67,13 +83,9 @@ export class Graphics {
       list.append(head);
       for (const knob of knobs) {
         const [title, , cost, about] = WORDS[knob];
-        this.rows.set(knob, row(title, `${about}. ${COST[cost]}.`, () => this.next(knob)));
+        this.rows.set(knob, row(title, `${about}. ${COST[cost]}.`, (way) => this.next(knob, way)));
       }
     }
-    this.plain.addEventListener('click', () => {
-      unchange();
-      this.onChange();
-    });
     this.write();
   }
 
@@ -86,11 +98,11 @@ export class Graphics {
     return lookFor(this.level);
   }
 
-  private next(knob: Knob): void {
+  private next(knob: Knob, way: number): void {
     const { look } = this;
     // Without the camera effects the browser smooths the edges, and it only knows on and off.
     const all: readonly number[] = knob === 'smooth' && !needsFilm(look) ? [0, 4] : CHOICES[knob];
-    change(this.level, knob, all[(all.indexOf(look[knob]) + 1) % all.length]);
+    change(this.level, knob, all[(all.indexOf(look[knob]) + way + all.length) % all.length]);
     this.onChange();
   }
 
@@ -100,7 +112,7 @@ export class Graphics {
       put(b, knob === 'smooth' && !needsFilm(look) ? SWITCH[Number(look.smooth > 0)] : WORDS[knob][1][(CHOICES[knob] as readonly number[]).indexOf(look[knob])]);
       b.classList.toggle('own', knob in own);
     }
-    this.plain.hidden = !Object.keys(own).length;
+    for (const [level, b] of this.starts) b.ariaPressed = String(level === this.level && !Object.keys(own).length);
   }
 }
 

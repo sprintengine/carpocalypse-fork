@@ -20,6 +20,11 @@ export interface Jump {
   land: number;
   /** How long the slope is that leads out of the gap up to the landing, in m. Without it there is a wall, and whoever falls short is stuck. */
   climb?: number;
+  /**
+   * How far below the lip the ground in the gap begins, in m. From there it falls evenly to the landing, or to the
+   * foot of the `climb`, so whoever is slow comes down on a slope and not on the bottom of a pit.
+   */
+  slope?: number;
 }
 
 /** Which side of the main road something is on, for whoever drives along it. */
@@ -95,7 +100,7 @@ export interface Ground {
 export interface Patch { ground: string; from: number; to: number; fade?: number }
 
 /** A hole in the road that has to be jumped. `d` is where the lip is. The land is at least `deep` metres down, 12 when left out. */
-export interface Gap { d: number; length: number; ramp: number; rise: number; deep?: number; /** How long the slope up to the landing is, in m. There is a wall without it. */ climb?: number; /** The ground ends right at the lip and the landing, as on the canyon. Without it, both reach some metres into the gap. */ sharp?: true }
+export interface Gap { d: number; length: number; ramp: number; rise: number; deep?: number; /** How long the slope up to the landing is, in m. There is a wall without it. */ climb?: number; /** How far below the lip the ground in it begins, in m. It falls evenly from there to the landing, so whoever is slow comes down on a slope. It is for a landing that is lower than the lip. */ slope?: number; /** The ground ends right at the lip and the landing, as on the canyon. Without it, both reach some metres into the gap. */ sharp?: true }
 
 /** A stretch where the ground falls away, `deep` metres down, on both sides or on one of them. */
 export interface Ledge { from: number; to: number; side?: 'left' | 'right'; deep?: number }
@@ -133,6 +138,8 @@ export interface Way {
   widths?: [d: number, half: number][];
   /** How many metres the ground needs to go from the road to the land beside it. It is 5.5 when it is left out. */
   bank?: number;
+  /** It is only a worn track on the land, which stays as high as `land` says. Every other road is level from side to side, and the land gives way to it. */
+  worn?: true;
   /** What it is made of, from the `grounds` of the map. It is the first of them when it is left out. */
   ground?: string;
   patches?: Patch[];

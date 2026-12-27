@@ -12,7 +12,7 @@ import { CREW_PAINT, gone } from './sim/crew';
 import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
 import { MAPS, type MapId, type Mode } from './sim/maps';
 import type { Track } from './sim/track';
-import { chainedTop, CHAINS, KINDS, SPECS, type VehicleKind } from './sim/vehicle';
+import { alwaysChained, chainedTop, CHAINS, KINDS, SPECS, type VehicleKind } from './sim/vehicle';
 
 export type Lobby = Extract<Tell, { t: 'room' }>;
 export type Screen = 'home' | 'pick' | 'garage' | 'room';
@@ -21,14 +21,14 @@ const ABOUT: Record<VehicleKind, { name: string; line: string; far: number; top:
   jeep: { name: 'Warhound', line: 'An armoured jeep. Does everything well, and shrugs off a bump.', far: 7.4, top: 1.9 },
   bike: { name: 'Banshee', line: 'A motorbike with teeth. The fastest of all, until something hits you.', far: 5.2, top: 1.7 },
   buggy: { name: 'Reaper', line: 'A stripped muscle car. Quick, light and happy in the air.', far: 7.2, top: 1.6 },
-  truck: { name: 'Goliath', line: 'A truck behind a plough. Slow to start. Everybody else moves over.', far: 9.6, top: 2.5 },
+  truck: { name: 'Goliath', line: 'A truck behind a plough. Slow to start, but its chains hold on oil.', far: 9.6, top: 2.5 },
   tanker: { name: 'Juggernaut', line: 'A war rig full of oil. Hard to stop, and nobody wants to be behind it.', far: 12.6, top: 2.9 },
 };
 /** The special move of each vehicle, in a few words. */
 const DOES: Record<VehicleKind, [name: string, what: string]> = {
   jeep: ['Missile', 'chases whoever is ahead'],
   bike: ['Jets', 'hop over whatever is in the way'],
-  buggy: ['Fire trail', 'dash off and burn whoever follows'],
+  buggy: ['Fire trail', 'pops the tyres of whoever follows'],
   truck: ['Bumper', 'throws cars into the air'],
   tanker: ['Oil slick', 'everybody behind you slides'],
 };
@@ -39,12 +39,12 @@ const CALLED: Record<PartName, string> = {
 /** How each vehicle compares with the others, from a tenth to a full bar. The scale leaves room for what chains on the tyres change. */
 function bars(kind: VehicleKind, chains: boolean): number[] {
   const all: [of: (k: VehicleKind) => number, chained: (k: VehicleKind) => number][] = [
-    [(k) => SPECS[k].vmax, (k) => SPECS[k].vmax * chainedTop(SPECS[k])],
+    [(k) => SPECS[k].vmax, (k) => SPECS[k].vmax * chainedTop(k)],
     [(k) => SPECS[k].grip, (k) => SPECS[k].grip * (1 + CHAINS.more)],
     [(k) => Math.log(SPECS[k].mass), (k) => Math.log(SPECS[k].mass)],
   ];
   return all.map(([of, chained]) => {
-    const each = KINDS.flatMap((k) => [of(k), chained(k)]);
+    const each = KINDS.flatMap((k) => (alwaysChained(k) ? [of(k)] : [of(k), chained(k)]));
     const [low, high] = [Math.min(...each), Math.max(...each)];
     return 10 + (90 * ((chains ? chained : of)(kind) - low)) / (high - low);
   });
@@ -399,16 +399,20 @@ export class Menu {
   /** Writes everything that does not change from frame to frame. */
   private write(): void {
     const about = ABOUT[this.kind];
+    const always = alwaysChained(this.kind);
     const chained = !!this.garage.kept.worn.tyres;
     $('#about h2').textContent = about.name;
     $('#about p').textContent = about.line;
     const name = document.createElement('b');
     [name.textContent] = DOES[this.kind];
     $('#does').replaceChildren(name, ` ${DOES[this.kind][1]}`);
-    document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${bars(this.kind, chained)[i]}%`));
-    $('#chains').ariaPressed = String(chained);
-    // In a convoy, whoever came first keeps their vehicle, so the others see their picture on it.
-    const theirs = this.lobby?.seats && gone(this.lobby.seats, this.lobby.kinds, this.lobby.you);
+    document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${bars(this.kind, chained && !always)[i]}%`));
+    const chains = $<HTMLButtonElement>('#chains');
+    chains.ariaPressed = String(chained || always);
+    chains.disabled = always;
+    chains.ariaLabel = always ? 'Tyre chains: this one always has them' : 'Tyre chains: more grip, also on oil, but a lower top speed';
+    // In a convoy, whoever came first keeps their vehicle, so the others see their picture on it. During a race nobody knows yet whether the next one is a convoy.
+    const theirs = this.lobby?.seats && !this.lobby.racing ? gone(this.lobby.seats, this.lobby.kinds, this.lobby.you) : null;
     for (const b of document.querySelectorAll<HTMLElement>('#picks [data-kind]')) {
       const kind = b.dataset.kind as VehicleKind;
       const who = theirs?.get(kind);

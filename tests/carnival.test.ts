@@ -509,14 +509,14 @@ test('a person who is wedged under the striped roofs is put back', () => {
   race.dispose();
 });
 
-test('only those who are there when the wheel comes off are warned about it', () => {
-  for (const [age, warned] of [[0.5, true], [20, false]] as const) {
+test('only those who are there when the wheel comes off are warned about it, and nobody who only watches the rest of the race', () => {
+  for (const [age, after, warned] of [[0.5, false, true], [20, false, false], [0.5, true, false]] as const) {
     const { race } = alone('jeep', 'main 1', 100, 200);
     race.calamity!.since = race.time - age;
     const shout = vi.fn();
     const sound = { beep: vi.fn(), rattle: vi.fn(), snap: vi.fn() };
-    new FairSign(sound as never, shout).tick(1 / 60, { stage: { track }, race, mine: 0, eye: 0, demo: false } as never);
-    expect(shout.mock.calls.some(([words]) => words === WORDS.wheel), `${age} s`).toBe(warned);
+    new FairSign(sound as never, shout).tick(1 / 60, { stage: { track }, race, mine: 0, eye: 0, demo: false, after } as never);
+    expect(shout.mock.calls.some(([words]) => words === WORDS.wheel), `${age} s, ${after}`).toBe(warned);
     race.dispose();
   }
 });

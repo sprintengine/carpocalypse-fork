@@ -37,11 +37,11 @@ export class FairSign {
     this.was = 0;
   }
 
-  tick(dt: number, { stage, race, mine, eye, demo }: Playing): void {
+  tick(dt: number, { stage, race, mine, eye, demo, after }: Playing): void {
     const { fair } = stage.track.map;
     if (!fair || demo || race.time <= 0) return;
     const { time } = race;
-    if (mind(race, mine) && time - this.toldAt > 7) {
+    if (!after && mind(race, mine) && time - this.toldAt > 7) {
       this.toldAt = time;
       this.shout(WORDS.teeth, true);
       this.sound.beep(0.4);
@@ -51,7 +51,7 @@ export class FairSign {
       this.wheel = true;
       // Whoever joins later sees for themselves where it is.
       if (calamity.age < WHEEL.creak + 1) {
-        if (race.racers[mine].finishedAt === null) this.shout(WORDS.wheel, true);
+        if (!after && race.racers[mine].finishedAt === null) this.shout(WORDS.wheel, true);
         this.sound.beep(0.4);
       }
     }

@@ -56,8 +56,8 @@ against it ends it. A tyre that brakes or pulls has less left for turning, and w
 spins round. The buggy pulls mostly with its back wheels. They are heavy, too: the body leans and dives, the nose takes a moment to
 come round, and they come down from a jump sooner. The bots drive in a simpler way.
 
-Tyre chains are a free choice in the garage, for every vehicle. They grip better everywhere, and most of all in mud, snow and on ice,
-but the top speed is 12 percent lower, or 8 percent for the Juggernaut, also with your own boost. Everybody sees who has them on. Oil on the tyres makes them useless for as long as it lasts. Bots drive without, and whoever jumps into a race brings their own.
+Tyre chains are a free choice in the garage, for every vehicle but the Goliath. They grip better everywhere, and most of all in mud, snow and on ice,
+but the top speed is 12 percent lower, or 8 percent for the Juggernaut, also with your own boost. Everybody sees who has them on. They also cut through oil, which then costs less than half of the grip that it costs others. The Goliath always has them. It is built for them, so there they only help against oil. Other bots drive without, and whoever jumps into a race brings their own.
 
 A bike has the same kind of tyres. In slow bends it goes where its front wheel points. From about
 50 km/h on, the back comes out in a bend and stays out for as long as you steer. When you let go, the bike goes off to where it points. The handbrake throws the back out at any speed. The brake puts the weight on the
@@ -74,16 +74,17 @@ ram with the boost on hits twice as hard. Bots do that too, and they go for peop
 three end up on a podium, beside awards for things like the longest jump.
 
 Everybody has one bomb for the whole race, and in infected one for each round. It costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
-it, which costs them a wheel. In a race, in capture the flag and in King of the Hill nobody can drop one in the first 15 seconds, while everybody is still close together. Bots drop them too, mostly in front of people.
+it, which costs them a wheel. In every game but infected nobody can drop one in the first 15 seconds, while everybody is still close together. In a heist that is so after the start of every round. Bots drop them too, mostly in front of people.
 
 The Juggernaut is the longest vehicle, and slow without its boost. Its back wheels steer as well while it goes slowly, so it gets
 round a tight bend as easily as a jeep. At speed it needs as much room as a truck.
 
 Every vehicle has a special move of its own, in every game. A ring on the screen fills until it is ready again. The Warhound fires a
 missile that turns after whoever is ahead, and a bracket shows who that is. A hit costs them a wheel. The Goliath swings up its bumper and throws whoever is right
-in front of it into the air. The jets of the Banshee lift it over other vehicles. The Reaper dashes off and leaves a trail of fire, and
-burning tyres are slow. The Juggernaut opens the valve of its tank, and whoever follows it into the oil slides as on ice until it has
-worn off, or until a river washes it off. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
+in front of it into the air. The jets of the Banshee lift it over other vehicles. The Reaper dashes off and leaves a trail of fire. It sets your
+tyres alight, which is slow, and after a second and a half they pop. Flat tyres hold badly for six seconds. No fire does anything to the wheels of a Reaper. The Juggernaut opens the valve of its tank, and whoever follows it into the oil slides as on ice until it has
+worn off, or until a river washes it off. Fire and burning tyres set oil alight, and then the whole trail burns for six seconds. Water puts burning tyres out,
+and whoever gets there in time keeps them. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
 
 In a race, things hang over the road that anybody can pick up, and each goes to only one driver. Whoever is in first place gets none of them, and they look dim to them. The red flash of lightning fills up your special
 move at once, and is back after seven seconds. The violet rock is rarer, and it is a disaster that you can call down on whoever leads: a rockslide in Red
@@ -123,10 +124,14 @@ are slower, ram only when it is too good a chance to miss, and never want reveng
 Under the maps you pick how hard the bots play: Easy or Carnage. A party can change it between two races.
 
 After a race the results stay up for 30 seconds, and everybody in the room votes for what comes next. There are four cards to
-vote for, each a game on a map that suits it: the same game on its next map, two other games, and the same game on one more map. Everybody sees who
+vote for, each a game on a map that suits it: the same game on its next map, two other games, and the same game on one more map. A game with only one or two maps has three other games beside it, and one with a single map comes again on that. Everybody sees who
 wants what, and can change their mind. The vote ends ten seconds before the next race, or three seconds after the last of them has voted, and
 then there are only ten seconds to go. A draw is settled by lot. When nobody votes, the same game goes on with its next map. It all starts sooner when everybody presses Start now.
 Somebody who races alone picks from the same cards.
+
+As long as anybody is still on the way, bot or person, the results have a button to watch the rest of the race. The picture starts with whoever leads, and a tap or a key goes on to the next one.
+Results goes back at any time, and once nobody drives any more they come back by themselves. The points and the vote stay as they were. Alone, the time to the next race stands still meanwhile. With friends the race goes on for
+whoever watches, until everybody has arrived, but for at most two minutes after the last person was through. The others see who is watching, and when all of them press Start now it ends at once.
 
 Whoever is still driving can vote once they are through. In a party anybody can also pick something else by hand, which ends the vote. In an open match only
 the vote decides. A room where nobody touches anything for two whole races waits for a vote or for somebody to press the button.
@@ -168,18 +173,23 @@ Whoever is last has a bomb with a burning fuse on the roof, which everybody sees
 edge glows red, the clock is large, and the beeps get faster and faster. All of that is gone a moment after they pass somebody, so two who are side by side do not make it flicker. What counts is who is
 last when the clock reaches zero, as the server sees it. A bot that is last uses all that it has, and those just ahead of it get in its way, but not in an easy game.
 
-Whoever is out watches the others. Going out within the first two minutes pays only a part of the points. People can jump in until shortly before the first one goes.
+Whoever is out watches the others, also when they play alone, and can go to the results or race again at any time. Going out within the first two minutes pays only a part of the points. People can jump in until shortly before the first one goes.
 
 ### Tanker Heist
 
-One against nine in Scrapyard City. One of ten drives a tanker full of fuel to the green light at the end of the road, past six checkpoints in their order, and everybody else tries to blow it up
+One against nine in Scrapyard City. One of ten drives a tanker full of fuel to the green light at the end of the road, past six other green lights in their order, and everybody else tries to blow it up
 before that. After three minutes the attackers have won. There are three rounds, each with another driver, and people get the tanker before bots do. Whoever has the most points after that wins.
 
-At the top is the health of the tanker, which everybody sees. A ram costs it health, more from the side and from behind than on its armoured nose, and so do a bomb and the special moves. Leaning on it does nothing. Being put back on the
-road costs it a tenth, whether it fell off, lies on its roof or got nowhere for seven seconds. It smokes from half on and burns from a quarter on, and it blows up in slow motion on every screen while the game goes on.
+All attackers drive the jeep with the rockets, whatever they have picked, in their own colours and clothes. In the next game they have their own vehicle back. Their rockets fly at the tanker only, take 45 of its 660 health,
+and are ready again after 8 seconds instead of the 16 of a race. The tanker is 15% slower than elsewhere, also with its boost, so every jeep can catch it.
 
-The driver gets 20 points for each checkpoint and 150 at the end, and has only the boost and the oil. An attacker gets a point for each bit of health that they take, and 50 more for the last hit. Whoever is wrecked is back after three
-seconds on a side road ahead of the tanker. Attackers cannot hurt each other, and nothing to pick up hangs over the road. Some of the bots wait where a side road comes in, and hit the tanker from the side.
+Before each round the camera shows the tanker and flies back to the own vehicle, while one order in big words says what to do. A sign above the tanker is seen through everything, and it is the largest mark on the small map. The driver sees
+an arrow to the next green light instead. At the top is the health of the tanker, which everybody sees. A ram costs it health too, more from the side and from behind than on its armoured nose, and so does a bomb. Leaning on it does nothing. Being put back on the
+road costs it a tenth, whether it fell off, lies on its roof or got nowhere for seven seconds. It smokes from half on and burns from a quarter on, and it blows up in slow motion on every screen while the game goes on.
+After each round a table says who has won and why, and who drives the tanker next.
+
+The driver has only the boost and the oil. A warning tells of each rocket that comes. Oil that was dropped just before stops it, and the boost gets away from one that comes from far. The driver gets 20 points for each checkpoint and 150 at the end. An attacker gets a point for each bit of health that they take, and 50 more for the last hit.
+People start behind the tanker, and whoever is wrecked is back there after three seconds, because rockets fly forward. Bots come back on a side road ahead of it. Some of them wait where a side road comes in, and hit the tanker from the side. Attackers cannot hurt each other, and nothing to pick up hangs over the road.
 
 People can jump in until halfway through the last round. They take over an attacker and start with no points, but they can still get the tanker in a later round. When the driver leaves, or touches nothing for nine seconds, a bot drives on.
 
@@ -190,7 +200,7 @@ the lava costs it: the wheel flies off, and from then on the vehicle smokes. The
 however much happens in it, and for three seconds after a respawn nothing does. Being put back on the road costs none.
 
 The first one over the line wins. When nobody gets there, it is whoever got furthest, and those who are out are in the list by how far they got. They are paid for that part of the way,
-so crashing on purpose earns nothing. Bots that have no spare wheel left keep away from the lava. People can take over a bot, with the lives that it has, until the first one is out. Whoever quits and jumps in again gets their own vehicle back, as it is by then.
+so crashing on purpose earns nothing. Whoever is out can watch the others here as well. Bots that have no spare wheel left keep away from the lava. People can take over a bot, with the lives that it has, until the first one is out. Whoever quits and jumps in again gets their own vehicle back, as it is by then.
 
 ### Convoy
 
@@ -199,7 +209,7 @@ that is done wins. So what counts is always the last one of a team, and the plac
 
 Three things help a team that stays together. The tanker fills the boost of every teammate near it, through a hose that everybody sees. Whoever is wrecked close behind a teammate
 comes back beside them, in two thirds of the time. And teammates cannot hurt each other. At the top are the four teammates, with how far ahead or behind they are and a line under the last one. Rings on
-the road and dots on the small map show where they are. Whoever is at the bottom watches the last one of their team.
+the road and dots on the small map show where they are. Whoever is at the bottom watches the last one of their team, and can go on to anybody else who is still on the way. After the match is over the others still come down, for whoever watches, but nothing about the result changes any more.
 
 Friends who come together are on one team, and more than five fill the next one. When two want the same vehicle, whoever came first keeps it, and the other one sees before the start what they get instead, and in the garage the picture of that friend is on it.
 Bots take the other places. When somebody leaves, a bot drives on for them, and they come back to the same team and vehicle. A bot also takes over when nobody has touched anything for nine seconds, and hands back at the first touch.
@@ -284,12 +294,12 @@ The settings hold your name, the volume of the music and of everything else, the
 everything in this table except the settings themselves. A race alone waits while they are open. A race with friends goes on.
 During a race they also have a button to leave it, and a bot then drives on for you.
 
-Graphics has five presets and Auto, which never picks Extreme by itself. Extreme is meant for cards like an RTX 3070 or 3080: it adds real depth to ground and rock, thick grass, shadows of 8192 pixels, and light that is worked out for every pixel. Under All graphics
-options every part of the picture can be changed by itself, on top of the preset. Most effects change at once. Textures, plants, vehicles,
+Graphics has five presets and Auto, which never picks Extreme by itself. Auto starts on Medium. On a computer it measures in the first race of every visit how long the graphics card works on a picture. For the next visit it picks the best preset that needs at most about 10 of the 16 milliseconds, and tries a better one when that might fit. Phones stay on Medium, or go down to Low when they cannot keep up. View distance sets how far away plants, buildings, and fine ground show, and how clear the air is. Extreme is meant for cards like an RTX 3070 or 3080: it adds real depth to ground and rock, thick grass, shadows of 8192 pixels, and light that is worked out for every pixel. Custom, next to them, opens a page
+where every part of the picture can be picked by itself, starting from any preset. It keeps your choices when you try a preset and come back. Most effects change at once. View distance, textures, plants, tyre tracks, vehicles,
 the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. The game draws at most about 60 pictures per second, which keeps a laptop cool, and Frames per second changes that. Extreme has no limit. In menus that nobody touches, and beside another window, 30 are enough, and the landing page stands still after a minute. Show FPS, also on the first page of the settings, puts the frames per second on the screen, and how many milliseconds the graphics card needs for each where the browser tells. At 60 per second it has 16. In a race with friends it shows, in place of their size, the ping (how long a message takes to the server and back), and the longest wait for news from the server in the last ten seconds.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
-D-pad moves around, A says yes and B goes back. On the cards, in a room and on the results the stick picks what A presses, and Menu always means the yellow button. LB and RB change the map on the cards. X changes your vehicle there and opens the parts in the garage, Y puts the tyre chains on or takes them off in the garage, and View turns
+D-pad moves around, A says yes and B goes back. While you watch others, B goes to the results, and A to the next one or, where there is a button for it, to the next race. On a keyboard Backspace goes to the results, Enter presses the yellow button and any other key goes to the next one. On the cards, in a room and on the results the stick picks what A presses, and Menu always means the yellow button. LB and RB change the map on the cards. X changes your vehicle there and opens the parts in the garage, Y puts the tyre chains on or takes them off in the garage, and View turns
 the sound off. On a PlayStation pad these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.
@@ -313,7 +323,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   `flags.ts` adds the rules of capture the flag, and `hill.ts` those of King of the Hill. `hills.ts` lists where the ring goes, which follows from the seed and the time, so nobody has to send it.
   `nav.ts` finds the way over an arena. `raiders.ts` drives the bots in capture the flag, and `keepers.ts` those in King of the Hill.
 - `src/sim/rules.ts` is what every game answers that is more than a plain race, and `src/sim/roads.ts` lists those that are played on roads. `out.ts` takes whoever is out off the road,
-  and `src/watch.ts` picks whom they watch.
+  and `src/watch.ts` picks whom they watch, also after their own race. `src/net/room.ts` decides how long a race goes on for that.
 - `src/sim/last.ts` holds the rules of Last One Rolling. When the next one goes follows from when the last one did, so the clock needs no messages of its own.
   `src/alarm.ts` keeps the signs steady and the red light slow, `src/lasthud.ts` shows and plays them, and `src/render/fuse.ts` draws the bomb on the roof.
 - `src/sim/hardcore.ts` holds the rules of Hardcore. The computer of whoever drives counts their accidents, and the server takes the lives for them and tells everybody how many are left.
@@ -322,7 +332,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   Everything else follows from how far everybody is, so it needs no messages of its own. `rejoin.ts` finds a safe and free place beside a teammate. `src/convoyhud.ts` shows the teammates and the results,
   and `src/render/crew.ts` draws the rings and the hose. `nap.ts` notices that nobody is at the page any more.
 - `src/sim/heist.ts` holds the rules of Tanker Heist, and all its numbers. `haul.ts` knows the way of the tanker and where an attacker can come back, and `ambush.ts` drives the bots. Where the way starts, its checkpoints and the zone
-  stand with the map, under `haul`. The computer of the driver counts how often the tanker was put back, and the server decides everything else. `src/heisthud.ts` shows the health, the points and the results, `src/render/haul.ts` draws
+  stand with the map, under `haul`. The computer of the driver counts how often the tanker was put back, and the server decides everything else. `src/heisthud.ts` shows the health, the points and the results, `src/opening.ts` shows the tanker before each round, `src/render/haul.ts` draws
   the walls of light, and `src/slow.ts` moves the camera for the explosion. `seated.ts` is what it shares with Convoy: a bot that takes over from whoever is not there.
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper. `src/render/oil.ts` lays
   the oil over the ground, which stays there for 30 seconds.

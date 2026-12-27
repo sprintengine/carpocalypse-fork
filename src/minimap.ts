@@ -34,8 +34,8 @@ function warn(pen: CanvasRenderingContext2D, { race, eye, last }: Playing, x: (r
   pen.stroke();
 }
 
-/** In a heist: the zone, the checkpoints that are left, and the tanker, larger than everybody else. */
-function haul(pen: CanvasRenderingContext2D, { race, eye }: Playing, x: (p: { x: number; z: number }) => number, y: (p: { x: number; z: number }) => number): void {
+/** In a heist: the zone, the checkpoints that are left, and the tanker, which nobody can miss: it is by far the largest, and a ring beats around it. */
+function haul(pen: CanvasRenderingContext2D, { race }: Playing, x: (p: { x: number; z: number }) => number, y: (p: { x: number; z: number }) => number): void {
   const game = heistOf(race);
   if (!game) return;
   const { checkpoints, zone } = game.road.haul;
@@ -48,17 +48,30 @@ function haul(pen: CanvasRenderingContext2D, { race, eye }: Playing, x: (p: { x:
     pen.strokeStyle = edge;
     pen.stroke();
   };
-  checkpoints.forEach((s, i) => i >= game.passed && dot(game.road.on(s).p, i === game.passed ? 7 : 4, '#ffc21f', '#17141a'));
+  checkpoints.forEach((s, i) => i >= game.passed && dot(game.road.on(s).p, i === game.passed ? 8 : 3, '#22e35a', '#17141a'));
   dot(game.road.on(zone.s).p, 10, '#22e35a', '#fff');
-  dot(game.tanker.vehicle.pos, game.driver === eye ? 9 : 10, '#ff5a1c', '#fff');
+  const { pos } = game.tanker.vehicle;
+  const beat = ((race.time / PACE) * 1.1) % 1;
+  pen.beginPath();
+  pen.arc(x(pos), y(pos), 13 + beat * 13, 0, 7);
+  pen.lineWidth = 4;
+  pen.strokeStyle = `rgb(255 90 28 / ${(1 - beat).toFixed(2)})`;
+  pen.stroke();
+  dot(pos, 12, '#ff5a1c', '#fff');
+  // The tanker from the side, as on its sign: the tank, the cab and the wheels.
+  pen.fillStyle = '#fff';
+  pen.fillRect(x(pos) - 7, y(pos) - 4, 8, 6);
+  pen.fillRect(x(pos) + 2, y(pos) - 2, 5, 4);
+  for (const at of [-5, -1, 4]) pen.fillRect(x(pos) + at, y(pos) + 3, 3, 3);
 }
 
 /** Somebody on the map. In a convoy the others are smaller, and teammates have a white edge, so that they stand out without their colour. */
-function spot(pen: CanvasRenderingContext2D, { race, eye, mine }: Playing, r: Racer, x: number, y: number, edge: string): void {
+function spot(pen: CanvasRenderingContext2D, on: Playing, r: Racer, x: number, y: number, edge: string): void {
+  const { race, eye, mine } = on;
   const own = r.id === eye;
   const mate = !own && !!race.crew && race.crew.side[r.id] === race.crew.side[mine];
   pen.beginPath();
-  pen.arc(x, y, own ? 8.5 : mate ? 7.5 : race.crew ? 4 : 5, 0, 7);
+  pen.arc(x, y, own ? 8.5 : mate ? 7.5 : race.crew || on.heist ? 4 : 5, 0, 7);
   pen.fillStyle = livery(r.colour).paint;
   pen.fill();
   pen.lineWidth = own ? 3.5 : mate ? 3 : 1.5;

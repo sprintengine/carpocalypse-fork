@@ -1,6 +1,9 @@
 import { racing } from './out';
 import type { Race, Racer } from './race';
 
+/** What has hit somebody: a bomb, the blast of a missile, or any other special move. */
+export type Blow = 'bomb' | 'missile' | 'move';
+
 /**
  * What a game answers that is more than a plain race. An arena has its own kind of this, which is `Contest`. A game on a
  * road, which `roads.ts` lists, extends this one and says only where it differs from a race. Whoever has `race.judge`
@@ -48,7 +51,7 @@ export abstract class Rules {
   }
 
   /** A bomb went off. `near` runs from 0 at the edge of the blast to 1 in its middle, and it is 1 for whoever drove over it. */
-  bombed(_r: Racer, _near: number, _owner: Racer): void {
+  bombed(_r: Racer, _near: number, _owner: Racer, _what: Blow = 'move'): void {
     // The blast itself is the same in every game.
   }
 
@@ -153,8 +156,28 @@ export abstract class Rules {
     return 0;
   }
 
-  /** They have the weight of the car of a person, whoever drives them, and get out of trouble as a person does. */
+  /** They have the weight of the car of a person, whoever drives them. */
   heavy(_: Racer): boolean {
+    return false;
+  }
+
+  /** The rules see for themselves when a bot in this vehicle is stuck. Otherwise it is put back as soon as it gets nowhere for a moment. */
+  patient(_: Racer): boolean {
+    return false;
+  }
+
+  /** The top speed that somebody has here, also with a boost, compared with normal. */
+  top(_: Racer): number {
+    return 1;
+  }
+
+  /** How many seconds the special move of somebody takes to be ready again, when that is not as in a race. */
+  again(_: Racer): number | null {
+    return null;
+  }
+
+  /** A missile that flies into the oil just behind a tanker blows up there. */
+  get oilStops(): boolean {
     return false;
   }
 

@@ -40,7 +40,7 @@ import { Railway } from './railway';
 import { Surf } from './surf';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
-import { G_WORLD, GRAVITY, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
+import { FLAT, G_WORLD, GRAVITY, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
 
 export const DT = 1 / 60;
 export const RACERS = 20;
@@ -74,6 +74,10 @@ export type RaceEvent =
   /** Somebody has called down a disaster, which begins near `at`, and a piece of it has hit somebody. */
   | { type: 'strike'; id: number; at: V3 }
   | { type: 'crushed'; id: number; by: number; at: V3 }
+  /** The fire has popped somebody's tyres, or water has put it out. */
+  | { type: 'pop' | 'doused'; id: number; at: V3 }
+  /** A puddle of oil has caught fire. `id` is whose fire that was. */
+  | { type: 'lit'; id: number; at: V3 }
   /** Somebody drove boldly, and got some boost for it. */
   | { type: 'style'; id: number; way: Way }
   /** A bot has lost its temper, and is after somebody. */
@@ -123,6 +127,10 @@ export interface Moving {
   thrown: boolean;
   /** The wheels that are off, with one bit for each. */
   lost: number;
+  /** The fire has popped their tyres. */
+  flat: boolean;
+  /** Whose fire burns on their tyres, or null. */
+  burntBy: number | null;
   /** They have only just dropped a bomb. */
   bomb: boolean;
   /** They have just been put back on the road, and others go through them. */
@@ -448,6 +456,21 @@ export class Race {
     return this.closed || !!this.rules?.over;
   }
 
+  /** They are at the finish. After the end of a convoy nobody gets a time there any more, but the others still come down. */
+  there(r: Racer): boolean {
+    return r.finishedAt !== null || (r.outAt === null && r.progress >= this.goal && this.settled);
+  }
+
+  /** Somebody still drives them towards the finish, also when that changes nothing any more. An arena has no finish. */
+  drives(r: Racer): boolean {
+    return !this.closed && !this.contest && racing(r) && !this.there(r);
+  }
+
+  /** There is still something to watch. */
+  get going(): boolean {
+    return this.racers.some((r) => this.drives(r));
+  }
+
   /** The rules put somebody out for good. Only whoever judges the race decides that. */
   putOut(r: Racer): void {
     if (this.judge && racing(r)) r.outAt = this.time;
@@ -652,6 +675,11 @@ export class Race {
       r.vehicle.crewed = true;
     }
     r.vehicle.lost = m.lost;
+    // Only their own computer knows whether the fire was put out in time. The next message comes long before this is over.
+    r.vehicle.flat = m.flat ? Math.max(r.vehicle.flat, FLAT.told) : 0;
+    const fire = m.burntBy !== null && m.burntBy < this.racers.length;
+    r.vehicle.scorched = fire ? Math.max(r.vehicle.scorched, FLAT.told) : 0;
+    if (fire) Object.assign(r.vehicle, { burntBy: m.burntBy, oiled: 0 });
     if (m.ghost && !r.vehicle.ghost) this.haunt(r);
     r.vehicle.ghost = m.ghost;
     if (m.bomb && r.dropped > TOLD * 2) this.bombs.drop(r);
@@ -748,7 +776,7 @@ export class Race {
     }
 
     if (go && !r.remote) {
-      const bot = r.bot && !this.rules?.heavy(r);
+      const bot = r.bot && !this.rules?.patient(r);
       // A bot can also be stuck while it moves, by driving forwards and backwards in the same place.
       if (bot && !r.ragdoll && this.time - Math.max(0, r.farAt) > 9) r.trouble = 99;
       const upsideDown = v.up.y < 0.3 && len(v.body.linvel()) < 4;
@@ -760,7 +788,7 @@ export class Race {
       const stuck = this.time > 2 && (bot ? Math.abs(v.speed) < 1.5 : r.offTrack > 1 && trying && len(v.body.linvel()) < 1);
       r.trouble = upsideDown || lost || stuck || r.trouble > 9 ? r.trouble + DT : bot && r.trouble > 1.1 && r.trouble < 2.3 ? r.trouble + DT : 0;
       // Whoever has stopped behind the finish may stay there, and the lava has a time of its own.
-      if ((!track.round && r.finishedAt !== null) || r.burn || r.wait) r.trouble = 0;
+      if ((!track.round && this.there(r)) || r.burn || r.wait) r.trouble = 0;
       if (r.burn > BURN) this.reset(r);
       else if (r.ragdoll ? r.ragdoll.age > (this.rules?.lies(r) ?? wrecked(v.kind) * (this.rules?.beside(r)?.wait ?? 1)) : r.trouble > (fallen ? 1.3 : bot ? 3.2 : 2.4)) this.reset(r);
     }
@@ -786,16 +814,23 @@ export class Race {
 
   /** As how many-th somebody came to the finish. In a convoy that is not their place. */
   private arrived(r: Racer): number {
-    return this.crew ? this.racers.filter((o) => o.finishedAt !== null && (o.finishedAt < r.finishedAt! || (o.finishedAt === r.finishedAt && o.id <= r.id))).length : r.place;
+    if (!this.crew) return r.place;
+    // Whoever comes after the end has no time, but then the one who got further was there first.
+    const at = (o: Racer): number => o.finishedAt ?? Infinity;
+    return this.racers.filter((o) => o === r || (this.there(o) && (at(o) - at(r) || r.progress - o.progress || o.id - r.id) < 0)).length;
   }
 
   /** Whoever has finished rolls on slowly, and stops where the road ends. */
   private park(r: Racer): void {
     const { track } = this;
     const v = r.vehicle;
-    if (r.finishedAt !== null && !r.remote) r.controls.throttle *= 0.55;
+    const there = this.there(r);
+    if (there && !r.remote) {
+      r.controls.throttle *= 0.55;
+      r.controls.boost = false;
+    }
     if (!r.remote && this.rules?.stops(r)) Object.assign(r.controls, { throttle: 0, brake: v.speed > 1.5 ? 1 : 0, handbrake: true, boost: false });
-    if (!this.contest && !track.round && r.finishedAt !== null && !r.remote && r.s > track.length - 14 - this.arrived(r) * 7) {
+    if (!this.contest && !track.round && there && !r.remote && r.s > track.length - 14 - this.arrived(r) * 7) {
       // The road ends behind the finish, so they stop there, one behind the other.
       Object.assign(r.controls, { throttle: 0, brake: v.speed > 1.5 ? 1 : 0, handbrake: true });
     }
@@ -897,6 +932,7 @@ export class Race {
         // A new weight balances the car anew, so this only happens when it changes.
         if (r.vehicle.weight !== weight) r.vehicle.weight = weight;
       }
+      r.vehicle.limit = this.rules?.top(r) ?? 1;
       this.hold(r, go);
       this.park(r);
       this.light(r);

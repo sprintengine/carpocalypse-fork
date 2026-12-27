@@ -34,6 +34,9 @@ export function clean(name: unknown): string {
   return [...kept].slice(0, LONGEST).join('').trim();
 }
 
+/** Whoever is through may `watch` the others. They `may` still do so while their results have a button for it. */
+export type Watching = 'no' | 'may' | 'watch';
+
 /** What a browser asks for. */
 export type Ask =
   /** `code` names a party. `match` is the open match that the party was in, for when the server has forgotten it. */
@@ -51,6 +54,8 @@ export type Ask =
   /** Starts the countdown, in which everybody picks a vehicle. */
   | { t: 'go' }
   | { t: 'ready' }
+  /** Whether they watch the rest of the race, now that they are through. */
+  | { t: 'watch'; how: Watching }
   /** Back from the race with this seed to the room. */
   | { t: 'back'; seed?: number }
   /** Takes the whole party to an open match of the game that their room is set to, or opens one for others to find. With `any`, every game will do. */
@@ -73,7 +78,7 @@ export const BUILD = __BUILD__;
 /** What the server says. A name is empty for people who have not given one. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
 export type Tell =
   /** `code` is the one of your own party. `match` is set in an open match, where `mates` says who belongs to your party. `late` says whether you can still jump into the race, and `busy` that the server has too many races on to start this one. */
-  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; ready: boolean[]; left: number | null; map: MapId; mode: Mode; bots: Bite; /** What people can vote for next. It is null in a room without a race yet. */ ballot: Ballot | null; /** In a convoy: the team of everybody and the vehicle that they get, which is another one when a friend has theirs. */ seats: Seat[] | null; /** The version of the game that the server runs. */ build: string }
+  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; ready: boolean[]; /** Who watches the rest of the race. */ watching: boolean[]; left: number | null; map: MapId; mode: Mode; bots: Bite; /** What people can vote for next. It is null in a room without a race yet. */ ballot: Ballot | null; /** In a convoy: the team of everybody and the vehicle that they get, which is another one when a friend has theirs. */ seats: Seat[] | null; /** The version of the game that the server runs. */ build: string }
   /** The people are the first on the grid. `late` are the others who have taken over a bot since then. */
   | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; you: number; map: MapId; mode: Mode; bots: Bite; late: number[]; /** Who has chains on the tyres now. */ chained: number[]; /** How much boost there is in the vehicle that they get. */ fuel: number; /** In a convoy, the team of each of the people. */ sides: number[] }
   /** How things stand, for whoever has just come into the race or has not listened for a while. */
@@ -97,8 +102,8 @@ export type Tell =
 /** The most, in seconds, that somebody is moved ahead to make up for the age of their message. */
 export const MAX_AGE = 0.5;
 
-const STATE = 38;
-/** The last byte is about refills. The one before it says whether others go through them, whether they still have their bomb, and how many accidents they have had. The three before that one are about the special move: one bit for everybody whom it was used on, and from this bit on how often it was used. */
+const STATE = 39;
+/** The last byte says whether the tyres are flat, whether they burn, and whose fire that is. The one before it is about refills. The one before that says whether others go through them, whether they still have their bomb, and how many accidents they have had. The three before that one are about the special move: one bit for everybody whom it was used on, and from this bit on how often it was used. */
 const USES = 20;
 const EACH = STATE + 9;
 const HEAD = 16;
@@ -145,6 +150,7 @@ function putMoving(v: DataView, o: number, r: Racer): void {
   v.setUint8(o + 35, move >> 16);
   v.setUint8(o + 36, (r.vehicle.ghost ? 1 : 0) | (r.armed ? 2 : 0) | (r.holds ? 4 : 0) | (r.calls ? 8 : 0) | (r.gold > 0 ? 16 : 0) | (r.falls << 5));
   v.setUint8(o + 37, r.seen | (r.fills << 4));
+  v.setUint8(o + 38, (r.vehicle.flat ? 1 : 0) | (r.vehicle.scorched ? 2 : 0) | (r.vehicle.burntBy << 2));
 }
 
 function getMoving(v: DataView, o: number): Moving {
@@ -162,6 +168,8 @@ function getMoving(v: DataView, o: number): Moving {
     controls: { steer: v.getInt8(o + 26) / 127, throttle: v.getUint8(o + 27) / 255, brake: v.getUint8(o + 28) / 255, handbrake: !!(f & 1), boost: !!(f & 4) },
     thrown: !!(f & 2),
     lost: (f >> 3) & 15,
+    flat: !!(v.getUint8(o + 38) & 1),
+    burntBy: v.getUint8(o + 38) & 2 ? v.getUint8(o + 38) >> 2 : null,
     bomb: !!(f & 128),
     ghost: !!(v.getUint8(o + 36) & 1),
     armed: !!(v.getUint8(o + 36) & 2),
