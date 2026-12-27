@@ -164,20 +164,18 @@ so crashing on purpose earns nothing. Bots that have no spare wheel left keep aw
 
 ### Convoy
 
-Nobody can pick it yet. It is offered once its last faults are fixed.
-
 Four teams of five race down Snow Park or Storm Coast, each with a tanker, a truck, a jeep, a buggy and a bike. A team is done when all five are at the bottom, and the first team
 that is done wins. So what counts is always the last one of a team, and the place on the screen is the place of the team. Twelve seconds after the first team is done the match is over.
 
 Three things help a team that stays together. The tanker fills the boost of every teammate near it, through a hose that everybody sees. Whoever is wrecked close behind a teammate
-comes back beside them, in half the time. And teammates cannot hurt each other. At the top are the four teammates, with how far ahead or behind they are and a line under the last one. Rings on
+comes back beside them, in two thirds of the time. And teammates cannot hurt each other. At the top are the four teammates, with how far ahead or behind they are and a line under the last one. Rings on
 the road and dots on the small map show where they are. Whoever is at the bottom watches the last one of their team.
 
-Friends who come together are on one team, and more than five fill the next one. When two want the same vehicle, whoever came first keeps it, and the other one sees in the room what they get instead.
-Bots take the other places. When somebody leaves, a bot drives on for them, and they come back to the same team and vehicle.
+Friends who come together are on one team, and more than five fill the next one. When two want the same vehicle, whoever came first keeps it, and the other one sees before the start what they get instead, and in the garage the picture of that friend is on it.
+Bots take the other places. When somebody leaves, a bot drives on for them, and they come back to the same team and vehicle. A bot also takes over when nobody has touched anything for nine seconds, and hands back at the first touch.
 
 Nobody on the leading team gets anything from the pickups. A disaster goes to whoever is in front of the best other team. All five get points for the place of their team, and the full points
-only when they spent half of the match near the last one of it.
+only when they spent half of the match near the last one of it. The time in which a bot drove for somebody pays nothing.
 
 ## Play
 
@@ -288,7 +286,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   `src/render/vehicles/spare.ts` draws the spare wheels.
 - `src/sim/convoy.ts` holds the rules of Convoy, and all the numbers of its help. `crew.ts` says who is on which team, in which vehicle and where on the grid, and the server sends that with the start.
   Everything else follows from how far everybody is, so it needs no messages of its own. `rejoin.ts` finds a safe and free place beside a teammate. `src/convoyhud.ts` shows the teammates and the results,
-  and `src/render/crew.ts` draws the rings and the hose.
+  and `src/render/crew.ts` draws the rings and the hose. `nap.ts` notices that nobody is at the page any more.
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper. `src/render/oil.ts` lays
   the oil over the ground, which stays there for 30 seconds.
 - `src/sim/pickups.ts` holds what people can pick up in a race. It finds the places on every race map by itself. The server decides who gets each thing and when a
