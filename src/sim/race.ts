@@ -498,8 +498,9 @@ export class Race {
     const help = r.ragdoll || r.burn || r.trouble > 1.2 ? this.rules?.beside(r) : null;
     // Whoever has lain in a wreck until the end has waited already. Pressing the button early does not get round it.
     const { kind } = r.vehicle;
-    const left = r.ragdoll ? wrecked(kind) - r.ragdoll.age : 0;
-    r.wait = left < 0 ? 0 : Math.max(waitOf(kind) * (help?.wait ?? 1), left);
+    const part = help?.wait ?? 1;
+    const left = r.ragdoll ? wrecked(kind) * part - r.ragdoll.age : 0;
+    r.wait = left < 0 ? 0 : Math.max(waitOf(kind) * part, left);
     r.ragdoll?.remove();
     r.ragdoll = null;
     const own = this.spotFor(r);
@@ -712,7 +713,7 @@ export class Race {
       // Whoever has stopped behind the finish may stay there, and the lava has a time of its own.
       if ((!track.round && r.finishedAt !== null) || r.burn || r.wait) r.trouble = 0;
       if (r.burn > BURN) this.reset(r);
-      else if (r.ragdoll ? r.ragdoll.age > wrecked(v.kind) : r.trouble > (fallen ? 1.3 : r.bot ? 3.2 : 2.4)) this.reset(r);
+      else if (r.ragdoll ? r.ragdoll.age > wrecked(v.kind) * (this.rules?.beside(r)?.wait ?? 1) : r.trouble > (fallen ? 1.3 : r.bot ? 3.2 : 2.4)) this.reset(r);
     }
   }
 

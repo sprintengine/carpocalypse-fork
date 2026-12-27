@@ -7,11 +7,11 @@ import { isBig, PACE } from './vehicle';
 
 /**
  * What makes people work together. The tanker fills the boost of every teammate within `far` metres by `fill` a second.
- * Whoever was wrecked comes back beside the nearest teammate who is at most `reach` metres ahead, and waits only this
- * part of the usual time. Somebody who drives on gets further than `reach` in the time that a wreck costs, so nobody crashes
+ * Whoever was wrecked comes back beside the nearest teammate who is at most `reach` metres ahead, and lies and waits only
+ * for this part of the usual time. Somebody who drives on gets further than `reach` in the time that a wreck costs, so nobody crashes
  * to get ahead. With `on` false there is none of it, which only the balance check does.
  */
-export const HELP = { on: true, fill: 0.07 / PACE, far: 26, reach: 140, wait: 0.5 };
+export const HELP = { on: true, fill: 0.07 / PACE, far: 26, reach: 100, wait: 0.5 };
 /** The match goes on for so long after the first team is done, for whoever is nearly there. The others cannot win any more. */
 export const LAST_CALL = 12 * PACE;
 /** A quick bot that is more than `from` metres ahead of the last one of its team drives slower, by up to `most` when it is `full` metres ahead. */
