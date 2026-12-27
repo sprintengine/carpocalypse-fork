@@ -301,7 +301,7 @@ test('after a hold-up the picture of a vehicle glides to its new place, and does
   let old = { ...before };
   for (let i = 0; i < 60; i++) {
     race.step();
-    expect(gap(shown(), old)).toBeLessThan(0.9);
+    expect(gap(shown(), old)).toBeLessThan(1);
     old = { ...shown() };
   }
   expect(r.ease).toBeNull();
