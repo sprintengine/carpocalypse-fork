@@ -83,7 +83,7 @@ export class Settings {
       b.textContent = TEXT[level][0];
       b.addEventListener('click', () => {
         if (b.ariaPressed !== 'true') {
-          if (level === 'custom') custom();
+          if (level === 'custom') custom(chosen() ?? auto);
           else preset(level === 'auto' ? null : level);
           changed();
         }
@@ -113,6 +113,7 @@ export class Settings {
       this.input.tell(null);
       this.panel.classList.toggle('finer', on);
       this.panel.scrollTop = 0;
+      (on ? this.panel.querySelector<HTMLElement>('#coarser') : buttons.at(-1)![1])!.focus();
     };
     const fps = this.panel.querySelector<HTMLElement>('#fps')!;
     const told = (): void => void (fps.ariaPressed = String(rate.on));

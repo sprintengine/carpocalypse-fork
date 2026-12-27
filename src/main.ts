@@ -37,7 +37,7 @@ import { FlagModels } from './render/flags';
 import { HillModels } from './render/hill';
 import { CrewMarks } from './render/crew';
 import { detail, lacquer } from './render/kit';
-import { autoFor, Budget, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, levelFor, lookFor, type Look, mostFor, mostIn, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, TEXTURES, tooMuch, VIEWS } from './render/level';
+import { autoFor, Budget, chosen, isCustom, isLive, Judge, keepPixels, keptPixels, KNOBS, levelFor, lookFor, type Look, mostFor, mostIn, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, TEXTURES, tooMuch, VIEWS } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
 import { Probes } from './render/probes';
@@ -1383,7 +1383,7 @@ function frame(now: number): void {
       slow = quick = 0;
       sharpen = true;
       if (strict && !gfx.scale) keepPixels(level, budget.pixels);
-    } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen() && !Object.keys(changes()).length) {
+    } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen() && !isCustom()) {
       // Even a soft picture is too much for this machine, so the next visit starts one setting lower.
       judge.end();
       tooMuch(level);
@@ -1431,8 +1431,8 @@ settings = new Settings(autoFor(), input, sound, rate, !!film);
 settings.onLook = (now: Look) => {
   for (const k of KNOBS) if (isLive(k, !!film)) gfx[k] = now[k];
   film?.set(gfx);
-  // From now on the picture says nothing about how fast this machine is on medium.
-  if (Object.keys(changes()).length) judge.end();
+  // From now on the picture says nothing about how fast this machine is on the setting that it began with.
+  if (chosen() || isCustom()) judge.end();
   budget = budgetNow();
   allowed = 0;
   slow = quick = 0;

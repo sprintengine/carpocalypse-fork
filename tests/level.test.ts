@@ -142,7 +142,7 @@ test('a change stays on top of the setting, until it is changed back', () => {
 
 test('custom starts as what is on the screen, and comes back after a preset', () => {
   suggest('high');
-  custom();
+  custom(levelFor());
   expect([isCustom(), levelFor(), lookFor(levelFor())]).toEqual([true, 'high', LOOKS.high]);
   change('high', 'grain', 1);
   change('high', 'grain', 0);
@@ -153,13 +153,19 @@ test('custom starts as what is on the screen, and comes back after a preset', ()
   preset(null);
   expect([isCustom(), levelFor()]).toEqual([false, 'high']);
   suggest('low');
-  custom();
+  custom(levelFor());
   expect(lookFor(levelFor())).toEqual({ ...LOOKS.high, view: 0 });
   startFrom('low');
   expect([isCustom(), lookFor(levelFor())]).toEqual([true, LOOKS.low]);
+  // Whoever had changes from an older version, and takes them back, keeps the setting that they are on.
+  localStorage.removeItem('graphics');
+  change('low', 'grain', 1);
+  change('low', 'grain', 0);
+  suggest('ultra');
+  expect(levelFor()).toBe('low');
   for (const broken of ['{', '7', 'null', '{"level":"best","own":3}']) {
     localStorage.setItem('graphics-custom', broken);
-    custom();
+    custom(levelFor());
     expect(lookFor(levelFor())).toEqual(LOOKS.low);
   }
 });

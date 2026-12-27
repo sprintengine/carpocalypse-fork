@@ -62,11 +62,13 @@ export class Graphics {
       from.append(b);
       this.starts.set(level, b);
     }
-    const row = (name: string, about: string, press: () => void): HTMLElement => {
+    const row = (name: string, about: string, press: (way: number) => void): HTMLElement => {
       const b = document.createElement('button');
       b.append(name, document.createElement('kbd'));
       for (const type of ['focus', 'mark', 'pointerenter', 'click']) b.addEventListener(type, () => (this.about.textContent = about));
-      b.addEventListener('click', press);
+      b.addEventListener('click', () => press(1));
+      // Left and right on a gamepad.
+      b.addEventListener('turn', (e) => press((e as CustomEvent<number>).detail));
       list.append(b);
       return b;
     };
@@ -80,7 +82,7 @@ export class Graphics {
       list.append(head);
       for (const knob of knobs) {
         const [title, , cost, about] = WORDS[knob];
-        this.rows.set(knob, row(title, `${about}. ${COST[cost]}.`, () => this.next(knob)));
+        this.rows.set(knob, row(title, `${about}. ${COST[cost]}.`, (way) => this.next(knob, way)));
       }
     }
     this.write();
@@ -95,11 +97,11 @@ export class Graphics {
     return lookFor(this.level);
   }
 
-  private next(knob: Knob): void {
+  private next(knob: Knob, way: number): void {
     const { look } = this;
     // Without the camera effects the browser smooths the edges, and it only knows on and off.
     const all: readonly number[] = knob === 'smooth' && !needsFilm(look) ? [0, 4] : CHOICES[knob];
-    change(this.level, knob, all[(all.indexOf(look[knob]) + 1) % all.length]);
+    change(this.level, knob, all[(all.indexOf(look[knob]) + way + all.length) % all.length]);
     this.onChange();
   }
 

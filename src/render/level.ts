@@ -137,7 +137,7 @@ export const isCustom = (): boolean => localStorage.getItem('graphics-own') !== 
 export function change(level: Level, knob: Knob, to: number): void {
   const all = { ...changes(), [knob]: to };
   if (to === LOOKS[level][knob]) delete all[knob];
-  localStorage.setItem('graphics-own', JSON.stringify(all));
+  startFrom(level, all);
 }
 /** Leaves the choices of the player, and keeps them for later. */
 export function preset(level: Level | null): void {
@@ -145,15 +145,15 @@ export function preset(level: Level | null): void {
   localStorage.removeItem('graphics-own');
   choose(level);
 }
-/** Goes back to those choices. The first time, they are what is on the screen. */
-export function custom(): void {
+/** Goes back to those choices. The first time, they are what is on the screen: `now`, and not what the game has just picked for the next visit. */
+export function custom(now: Level): void {
   let kept: { level?: unknown; own?: unknown } | null = null;
   try {
     kept = JSON.parse(localStorage.getItem('graphics-custom') ?? 'null');
   } catch {
     // Broken ones are as good as none.
   }
-  const level = isLevel(kept?.level) ? kept.level : levelFor();
+  const level = isLevel(kept?.level) ? kept.level : now;
   startFrom(level, changesFrom(JSON.stringify(kept?.own ?? {})));
 }
 /** Sets every option to what one of the settings has. */
@@ -318,7 +318,7 @@ export class Judge {
   constructor(private readonly gl: WebGL2RenderingContext, private readonly level: Level, phone: boolean) {
     // It never judges against the choice of the player, nor a picture that the player has made harder or easier to draw.
     // Phones and tablets stay where they are, because they would get hot.
-    if (phone || chosen() || level === 'extreme' || Object.keys(changes()).length) return;
+    if (phone || chosen() || level === 'extreme' || isCustom()) return;
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     this.marks = !this.timer;
     // The browser takes the graphics card away now and then, and the question goes with it.
