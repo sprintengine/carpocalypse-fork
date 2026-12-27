@@ -191,7 +191,8 @@ export class Room {
     const match = this.open ? this.code : null;
     const ballot = this.ballot && { ...this.ballot, votes: this.players.map((p) => p.vote) };
     const late = (this.toldLate = this.joinable);
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late, busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, left, map: this.map, mode: this.mode, bots: this.bots, ballot, build: BUILD }));
+    const spare = this.spare.map((r) => r.id);
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && this.returns(p, spare), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, left, map: this.map, mode: this.mode, bots: this.bots, ballot, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
@@ -263,6 +264,24 @@ export class Room {
     return this.race?.racers.filter((r) => racing(r) && !taken.includes(r.id)) ?? [];
   }
 
+  /** Whoever has been in this race gets the same racer again or none, or it would pay to quit and come back as somebody better. `spare` are the bots. */
+  private returns(p: Player, spare: number[]): boolean {
+    const id = this.had.get(p.token);
+    return p.id >= 0 || id === undefined || spare.includes(id);
+  }
+
+  /** The bots that somebody can choose from. The ones that others may come back to are the last to go. */
+  private offers(p: Player): Racer[] {
+    const { spare, race } = this;
+    const own = spare.filter((r) => r.id === this.had.get(p.token));
+    if (own.length) return own;
+    const here = new Set(this.players.map((q) => this.had.get(q.token)));
+    const free = spare.filter((r) => !here.has(r.id));
+    // Whoever leaves the room and comes in again is a stranger to it. Where people can be out for good, strangers first get the racers that others have left behind.
+    const left = race!.rules && !race!.contest ? free.filter((r) => [...this.had.values()].includes(r.id)) : [];
+    return [left, free, spare].find((all) => all.length)!;
+  }
+
   /** Whether it is still worth jumping into the race. A match on an arena has no laps, and can turn until shortly before its end. */
   private get joinable(): boolean {
     const { race } = this;
@@ -276,15 +295,16 @@ export class Room {
 
   /** Puts somebody into the race that is on, in the vehicle of a bot near the other people. */
   private jump(p: Player): void {
-    if (p.id >= 0 || !this.joinable) return this.tellRoom();
+    if (p.id >= 0 || !this.joinable || !this.returns(p, this.spare.map((r) => r.id))) return this.tellRoom();
     const race = this.race!;
     const people = this.players.filter((q) => q.id >= 0).map((q) => race.racers[q.id]).filter((r) => r.outAt === null);
     const on = (r: Racer): number => people.filter((q) => teamOf(q.id) === teamOf(r.id)).length;
-    const bots = this.spare;
+    const bots = this.offers(p);
     const at = people.length ? people.reduce((n, r) => n + r.progress, 0) / people.length : bots.map((r) => r.progress).sort((a, b) => a - b)[bots.length >> 1];
     // The team with fewer people gets them. In infected they start out healthy if they can.
     const far = race.flags ? on : race.infected ? (r: Racer): number => Number(race.infected!.sick(r)) : (r: Racer): number => Math.abs(r.progress - at);
     const { id } = bots.reduce((a, b) => (far(b) < far(a) ? b : a));
+    this.had.set(p.token, id);
     Object.assign(p, { id, ready: false, spell: (p.spell + 1) % 256, heardAt: this.now(), stamp: 0, stampAt: this.now(), mine: null });
     while (this.names.length <= id) this.names.push('');
     while (this.faces.length <= id) this.faces.push('');
@@ -320,6 +340,8 @@ export class Room {
   private faces: (Face | '')[] = [];
   private gears: Gear[] = [];
   private late: number[] = [];
+  /** Which racer each of them has had in this race, by token. */
+  private readonly had = new Map<string, number>();
 
   /** The connection has gone. They keep their place for a while, in case it comes back. */
   lost(token: string, send: Send): void {
@@ -444,6 +466,7 @@ export class Room {
     this.faces = grid.map((p) => p.face);
     this.gears = grid.map((p) => p.gear);
     this.late = [];
+    this.had.clear();
     this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode);
     this.openVote();
     this.race.chain(grid.flatMap((p, id) => (p.gear.tyres ? [id] : [])));
@@ -454,6 +477,7 @@ export class Room {
     grid.forEach((p, id) => {
       // Something from the race before may still be on its way, and a new spell keeps it from counting in this one.
       Object.assign(p, { id, spell: (p.spell + 1) % 256, heardAt: this.last, stamp: 0, stampAt: this.last, mine: null });
+      this.had.set(p.token, id);
       this.race!.racers[id].remote = true;
       this.begin(p);
     });

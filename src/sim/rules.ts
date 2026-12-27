@@ -72,6 +72,11 @@ export abstract class Rules {
     return !this.race.racers.some((r) => r.outAt !== null);
   }
 
+  /** From now on this computer drives them. It may take them over in the middle of an accident that another one has seen begin. */
+  taken(_: Racer): void {
+    // Only a game that counts accidents has to know.
+  }
+
   /** The order of two who are out: it is negative when `a` comes before `b`. Whoever lasted longer does. */
   order(a: Racer, b: Racer): number {
     return b.outAt! - a.outAt! || b.progress - a.progress;

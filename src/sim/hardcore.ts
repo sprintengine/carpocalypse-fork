@@ -6,6 +6,8 @@ import { Rules } from './rules';
 export const SPARES = 1;
 /** For so many seconds after somebody can drive again, an accident costs nothing. Nothing breaks on a car for as long either. */
 const GRACE = 3;
+/** Whoever takes over a vehicle that lies in a wreck or in the lava sees that begin again within this time. It is over long before the start of a race is. */
+const TAKEN = 0.5;
 /** The count of accidents goes from 0 to this and round again, so that it fits into every message. */
 const ROUND = 7;
 /** A page tells of no more new accidents than this at once. Anything more means that its count is behind that of the server. */
@@ -64,6 +66,11 @@ export class Hardcore extends Rules {
     if (hurt && !this.down[id] && !r.remote && !this.grace[id] && !r.vehicle.ghost) r.falls = (r.falls + 1) & ROUND;
     this.down[id] = hurt;
     this.grace[id] = hurt || r.wait ? GRACE : Math.max(0, this.grace[id] - dt);
+  }
+
+  /** Whoever drove until now has counted the accident that they may be in. */
+  override taken(r: Racer): void {
+    this.grace[r.id] = Math.max(this.grace[r.id], TAKEN);
   }
 
   private take(r: Racer, lives: number): void {

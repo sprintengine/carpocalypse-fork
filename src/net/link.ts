@@ -412,6 +412,7 @@ export class Link {
         this.spell = n.spell;
         r.progress = s.progress;
         r.falls = s.moving.falls;
+        race.rules?.taken(r);
         // The place on the lap has to match, or the way there would be counted as well.
         jump(r, s);
         r.burn = 0;

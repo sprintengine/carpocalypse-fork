@@ -113,6 +113,127 @@ test('a bot that stands in for somebody can lose their wheel, and they come back
   agree(net, a, b);
 });
 
+/** Puts a vehicle into the lava nearest to it. */
+const sink = (race: Race, id: number): void => {
+  const { vehicle } = race.racers[id];
+  const from = vehicle.pos;
+  for (let d = 6; d < 150; d += 2) {
+    for (let a = 0; a < 6.28; a += 0.2) {
+      const [x, z] = [from.x + Math.cos(a) * d, from.z + Math.sin(a) * d];
+      if (race.lavaAt(x, z) > race.track.heightAt(x, z) + 0.6) return vehicle.place({ x, y: race.lavaAt(x, z) + 0.3, z }, 0, 0);
+    }
+  }
+  throw new Error('There is no lava near them');
+};
+const hurt = { wreck: (race: Race, id: number): void => race.throwRider(race.racers[id]), lava: sink };
+const down = (race: Race, id: number): boolean => !!race.racers[id].ragdoll || race.racers[id].burn > 0;
+/** Waits until nothing of theirs is broken or blinks, so that the next accident surely counts. */
+const ready = (net: Network, race: Race, id: number): void => {
+  for (let i = 0; i < 40 && (down(race, id) || race.racers[id].vehicle.ghost || race.racers[id].wait); i++) net.run(0.25);
+  net.run(3.2);
+};
+
+for (const [what, map] of [['wreck', 'canyon'], ['lava', 'cauldron']] as const) {
+  // The page may come back at any moment of the accident.
+  test.each([0.2, 0.7, 1.2])(`loading the page again in the middle of it does not count it twice: ${what}, after %s s`, (after) => {
+    const { net, friends: [a, b] } = racing([HOME, WIFI], map, undefined, 'hardcore');
+    net.run(2);
+    const server = serverOf(net);
+    hurt[what](b.race!, 1);
+    net.run(after);
+    expect(lives(server)[1]).toBe(0);
+    const { falls } = server.racers[1];
+    b.race = null;
+    b.cut();
+    net.run(1.4);
+    expect(b.race).not.toBeNull();
+    expect([server.racers[1].falls, server.racers[1].outAt]).toEqual([falls, null]);
+    agree(net, a, b);
+  });
+
+  test.each([0.1, 0.6])(`a hidden page that comes back in the middle of it does not count it twice: ${what}, after %s s`, (after) => {
+    const { net, friends: [a, b] } = racing([HOME, WIFI], map, undefined, 'hardcore');
+    net.run(2);
+    b.hidden = true;
+    net.run(5);
+    const server = serverOf(net);
+    expect(server.racers[1].remote).toBe(false);
+    if (lives(server)[1]) hurt[what](server, 1);
+    net.run(after);
+    expect(lives(server)[1]).toBe(0);
+    const { falls } = server.racers[1];
+    b.hidden = false;
+    net.run(1.2);
+    expect([server.racers[1].falls, server.racers[1].outAt]).toEqual([falls, null]);
+    agree(net, a, b);
+  });
+
+  test(`whoever takes over a bot in the middle of it does not count it twice: ${what}`, () => {
+    const { net, friends: [a] } = racing([HOME, WIFI], map, undefined, 'hardcore');
+    const c = new Friend(net, HOME, 'bike');
+    c.link.open(a.link.lobby!.code);
+    net.run(2);
+    const server = serverOf(net);
+    for (const r of server.racers.slice(2)) hurt[what](server, r.id);
+    net.run(0.2);
+    c.link.jump();
+    net.run(0.1);
+    expect(c.race).not.toBeNull();
+    const { falls } = server.racers[c.you];
+    expect([falls, down(server, c.you)]).toEqual([1, true]);
+    net.run(1.2);
+    expect([server.racers[c.you].falls, lives(server)[c.you], server.racers[c.you].outAt]).toEqual([1, 0, null]);
+  });
+}
+
+test('an accident after the takeover still counts', () => {
+  const { net, friends: [, b] } = start();
+  net.run(2);
+  b.race = null;
+  b.cut();
+  net.run(1);
+  const server = serverOf(net);
+  ready(net, b.race!, 1);
+  const { falls } = server.racers[1];
+  wreck(b);
+  net.run(0.5);
+  expect(server.racers[1].falls).toBe(falls + 1);
+});
+
+test('whoever quits and jumps in again gets the same racer and the same lives', () => {
+  const { net, friends: [, b] } = start();
+  net.run(2);
+  const server = serverOf(net);
+  wreck(b);
+  net.run(1);
+  expect(lives(server)[1]).toBe(0);
+  b.link.back();
+  b.race = null;
+  net.run(0.5);
+  expect(b.link.lobby!.late).toBe(true);
+  b.link.jump();
+  net.run(0.5);
+  expect(b.you).toBe(1);
+  expect([lives(b.race!)[1], server.racers[1].outAt]).toEqual([0, null]);
+});
+
+test('whoever leaves the room and comes back as a stranger finds the racer that they left', () => {
+  const { net, friends: [a, b] } = start();
+  net.run(2);
+  const server = serverOf(net);
+  wreck(b);
+  net.run(1);
+  const { code } = a.link.lobby!;
+  b.link.leave();
+  b.race = null;
+  const c = new Friend(net, HOME, 'bike');
+  c.link.open(code);
+  net.run(0.5);
+  c.link.jump();
+  net.run(0.5);
+  expect([c.you, lives(c.race!)[1], server.racers[1].outAt]).toEqual([1, 0, null]);
+});
+
 test('the match ends soon after the last person is out, and the places go by how far they got', () => {
   const { net, friends: [a, b] } = start();
   net.run(3);

@@ -18,7 +18,7 @@ and people can make up a code, such as SMITH1. Find match takes the whole party 
 say how many people play each game. When there is no such match, it
 opens one and starts in 20 seconds, so nobody waits for a full grid. With Surprise me, a match of any game will do. The open matches are also in a list, to pick one by hand.
 
-When a race is on already, Jump in takes over the vehicle of a bot near the other people. That works until the leader has
+When a race is on already, Jump in takes over the vehicle of a bot near the other people, or the own one again for whoever was in that race before. That works until the leader has
 done 70 percent of the way. Leave match brings the party back to a room of its own, where Start begins a race without
 anybody else. In that room any of them can press the card of the game to pick another one. In capture the flag the people of a party play on the same team, as far as the teams stay equally big.
 
@@ -143,7 +143,7 @@ the lava costs it: the wheel flies off, and from then on the vehicle smokes. The
 however much happens in it, and for three seconds after a respawn nothing does. Being put back on the road costs none.
 
 The first one over the line wins. When nobody gets there, it is whoever got furthest, and those who are out are in the list by how far they got. They are paid for that part of the way,
-so crashing on purpose earns nothing. Bots that have no spare wheel left keep away from the lava. People can take over a bot, with the lives that it has, until the first one is out.
+so crashing on purpose earns nothing. Bots that have no spare wheel left keep away from the lava. People can take over a bot, with the lives that it has, until the first one is out. Whoever quits and jumps in again gets their own vehicle back, as it is by then.
 
 ## Play
 
