@@ -5,6 +5,7 @@ import type { Playing } from './playing';
 import type { PuffLook } from './render/fx';
 import { JETS } from './render/vehicles/bike';
 import { dial, screenNow } from './screen';
+import { SeaSign } from './seasign';
 import { seen } from './sim/glide';
 import { ALL } from './sim/damage';
 import { RULES } from './sim/flags';
@@ -55,16 +56,20 @@ export class Effects {
   private warnIn = 0;
   private warnedTill = 0;
   private readonly spot = new THREE.Vector3();
+  private readonly sea: SeaSign;
   private readonly charge = dial('--charge', ':is(#move, .trick) .wait');
 
   /** A phone gets fewer puffs, and so does any device on the lowest settings, which are `lean`. */
-  constructor(private readonly camera: THREE.PerspectiveCamera, private readonly sound: Sound, private readonly chase: Chase, private readonly phone: boolean, private readonly lean: boolean) {}
+  constructor(private readonly camera: THREE.PerspectiveCamera, private readonly sound: Sound, private readonly chase: Chase, private readonly phone: boolean, private readonly lean: boolean) {
+    this.sea = new SeaSign(sound, (words, warning) => this.shout(words, warning));
+  }
 
   /** Gets ready for a race in which this player has this special move. */
   begin(move: Move): void {
     this.stunts = 0;
     this.prey = null;
     this.doomed = false;
+    this.sea.clear();
     this.show(SIGN[move]);
   }
 
@@ -77,6 +82,7 @@ export class Effects {
   /** The race is gone, and nobody in it comes down any more. */
   clear(): void {
     this.fallen.clear();
+    this.sea.clear();
   }
 
   /** How loud something is from here, from 0 to 1. */
@@ -236,7 +242,14 @@ export class Effects {
       this.bang(e.at, this.heard(e, on), on);
     } else if (e.type === 'back') {
       if (me) this.chase.turn(race.racers[e.id].vehicle.fwd);
+    } else if (e.type === 'wave') {
+      const n = this.phone ? 14 : 34;
+      fx.burst(e.at, n, 6, 6, { kind: 'drop', colour: '#eef7f8', size: 0.2, life: 1, alpha: 0.95, gravity: 12, grow: 0 });
+      fx.burst(e.at, n * 0.4, 5, 4, { colour: '#e4eef0', size: 1.7, life: 0.9, alpha: 0.7, gravity: 6, grow: 1.8 });
+      this.sound.splash(this.heard(e, on));
+      if (me) this.chase.jolt(0.45);
     } else if (e.type === 'vent') {
+      if (stage.track.map.shore) this.sound.splash(this.heard(e, on));
       this.sound.boost(this.heard(e, on) * 0.6);
       if (me) this.chase.jolt(0.4);
     } else if (e.type === 'rage') {
@@ -367,6 +380,7 @@ export class Effects {
     const { race, mine } = on;
     const { fx, shade, track } = on.stage;
     this.smoke(dt, on);
+    this.sea.tick(on);
     for (const r of race.racers) {
       const v = r.vehicle;
       const { pos, rot } = seen(r);
@@ -445,8 +459,9 @@ export class Effects {
       const rate = (r.id === mine ? 60 : 34) * (0.35 + speed / 32 + v.sliding);
       if (Math.random() > rate * dt) continue;
       const sun = shade.sun(p.x, p.y + 0.8, p.z);
-      if (v.inWater) {
-        p.y = WATER_Y + 0.1;
+      const wave = SeaSign.wet(on, r.id);
+      if (v.inWater || wave) {
+        p.y = wave ? pos.y : WATER_Y + 0.1;
         // Water is thrown out to both sides, with mist behind and a trail of foam left on the surface.
         for (const s of [-1, 1]) {
           const wide = speed * (0.12 + Math.random() * 0.22) * s;
@@ -456,7 +471,7 @@ export class Effects {
           fx.emit(from, out, { kind: 'drop', colour: '#8fdcf0', size: 0.09, life: 0.8, alpha: 0.9, gravity: 12, spread: 1.6, grow: 0, sun });
           fx.emit(from, out, { colour: '#f0fbff', size: 0.8, life: 0.7, alpha: 0.75, gravity: 7, grow: 1.6, sun });
         }
-        if (Math.random() < 0.4) fx.emit(v3(p.x, WATER_Y + 0.03, p.z), v3(0, 0, 0), { kind: 'foam', colour: '#f2fcff', size: 1.5, life: 2.4, alpha: 0.85, grow: 1.2, sun });
+        if (!wave && Math.random() < 0.4) fx.emit(v3(p.x, WATER_Y + 0.03, p.z), v3(0, 0, 0), { kind: 'foam', colour: '#f2fcff', size: 1.5, life: 2.4, alpha: 0.85, grow: 1.2, sun });
       } else if (v.mud > 0.4) {
         const up = v3(back.x, 3.4 + speed * 0.08, back.z);
         for (let i = 0; i < 2; i++) fx.emit(p, up, { kind: 'drop', colour: i ? '#5d3419' : '#7a4825', size: 0.15, life: 0.8, alpha: 1, gravity: 13, spread: 1.5, grow: 0, sun });
@@ -464,6 +479,10 @@ export class Effects {
       } else if (track.grounds.length) {
         const { dust, colour } = track.groundOn(pos.x, pos.y, pos.z) ?? { colour: '#8a7a70' };
         fx.emit(p, back, { colour: dust ?? colour, size: 0.9 + v.sliding * 0.6, life: 1.2, alpha: 0.36, grow: 2.6, sun });
+      } else if (track.map.look === 'coast') {
+        // Everything is wet, so the wheels throw up mist and drops instead of dust.
+        fx.emit(p, back, { colour: '#c3d0d3', size: 0.8 + v.sliding * 0.6, life: 0.7, alpha: 0.24, grow: 2.4, sun });
+        if (Math.random() < 0.6) fx.emit(p, v3(back.x, 2.2 + speed * 0.08, back.z), { kind: 'drop', colour: '#dbe7ea', size: 0.09, life: 0.6, alpha: 0.8, gravity: 12, spread: 1.4, grow: 0, sun });
       } else if (track.map.net && !['sand', 'gulch', 'scrap'].includes(track.map.arena?.look ?? track.map.look ?? '')) {
         // Snow flies up in a white cloud with lumps in it, and slush in brown drops.
         const soft = 1 - Math.min(1, v.mud * 2.4);
