@@ -29,6 +29,7 @@ export const RACES = {
   cauldron: ['digital-necrosis', 'chugging-syncopated-riffs'],
   jungle: ['chugging-syncopated-riffs', 'dusty-recklessness', 'pressurized-frame'],
   stormcoast: ['frantic-descent', 'digital-necrosis', 'pressurized-frame'],
+  carnival: ['glitch-avalanche-2', 'sinister-slide', 'frantic-descent-two'],
   frost: ['glitch-avalanche', 'frantic-descent'],
   gulch: ['chugging-syncopated-riffs', 'dusty-recklessness', 'pressurized-frame'],
   dunes: ['dusty-recklessness', 'chugging-syncopated-riffs'],

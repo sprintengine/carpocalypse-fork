@@ -1,0 +1,65 @@
+import type { Fair } from '../fair';
+import { smoothstep } from '../noise';
+import { carnivalLand } from './carnivalland';
+import { beside, HALF, LAP, onLap, POND, START } from './carnivalroute';
+import { BUMPER, BUMPERS, carnivalWays, CORN, CUT, farOf, MAIN, PLACES, TEETH } from './carnivalways';
+import type { MapData, Net } from './map';
+
+/**
+ * Three laps of a fair at night. The main road curls round the big wheel, and at seven places narrower roads leave it: over a
+ * roller coaster, through the mouth of a clown, out of a cannon. They run beside it and soon meet it again. In the last lap the
+ * wheel comes off and rolls down the road.
+ */
+
+/** Dew lies on the road. */
+const GRIP = 0.7;
+/** The merry-go-round is here on the main road, and this big. */
+const FLOOR = { d: 1010, r: 15 };
+
+let net: Net | null = null;
+let fair: Fair | null = null;
+
+function rides(): Fair {
+  const { points, from, to } = carnivalWays().find((w) => w.name === 'mouth')!;
+  const far = farOf(points);
+  const i = far.findIndex((d) => d >= TEETH);
+  const [[x, z], [ax, az], [bx, bz]] = [points[i], points[i - 1], points[i + 1]];
+  const l = Math.hypot(bx - ax, bz - az);
+  const places: Record<string, number> = PLACES;
+  const floor = onLap(FLOOR.d);
+  return {
+    mouth: { road: 'mouth', x, z, tx: (bx - ax) / l, tz: (bz - az) / l, half: CUT, s: places[from] + (places[to] - places[from]) * (far[i] / far[far.length - 1]) },
+    floor: { x: floor.x, z: floor.z, r: FLOOR.r },
+    bumpers: BUMPERS.map(([d, lane]) => {
+      const [bumperX, bumperZ] = beside(d, lane);
+      return { x: bumperX, z: bumperZ, r: BUMPER };
+    }),
+    corn: CORN,
+  };
+}
+
+export const carnival: MapData = {
+  name: 'Night Carnival',
+  skulls: 2,
+  also: ['hardcore'],
+  line: 'Three laps of the fair. The clown bites.',
+  half: HALF,
+  look: 'carnival',
+  get net() {
+    return (net ??= { loop: true, ways: carnivalWays(), places: PLACES, finish: LAP });
+  },
+  get fair() {
+    return (fair ??= rides());
+  },
+  main: { points: [], half: MAIN },
+  branches: [],
+  river: [],
+  startS: START,
+  land: carnivalLand,
+  // Grass grows beside the roads, and the bank of the pond is wet.
+  ground: ({ x, z, road }) => [0, 1 - road, 1 - smoothstep(POND.r, POND.r + 5, Math.hypot(x - POND.x, (z - POND.z) * POND.flat))],
+  surface: () => 'dirt',
+  grip: () => GRIP,
+  strips: [],
+  scatter: () => {},
+};
