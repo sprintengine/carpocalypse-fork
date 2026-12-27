@@ -333,8 +333,8 @@ function train(race: Race): Derailing {
     kind: 'train',
     at: (t) => {
       const jumps = times.jumps(from());
-      if (from() + t < jumps) return null;
-      const c = times.cars(from() + t, jumps)[0];
+      if (t < jumps - from()) return null;
+      const c = times.cars(Math.max(jumps, from() + t), jumps)[0];
       const [half, y] = [TRAIN.long / 2 - TRAIN.wide / 2, c.y + TRAIN.high / 2];
       return { a: v3(c.x - c.tx * half, y, c.z - c.tz * half), b: v3(c.x + c.tx * half, y, c.z + c.tz * half), r: TRAIN.wide / 2 };
     },

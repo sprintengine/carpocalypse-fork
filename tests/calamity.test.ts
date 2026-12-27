@@ -40,7 +40,7 @@ test.each(maps)('it happens once near the end on %s, nobody is put back in front
   race.dispose();
 });
 
-test('the seed picks the place, except for the big wheel, which only stands in one, and capture the flag has nothing of the kind', () => {
+test('the seed picks the place, except for the big wheel and the train, which have only one, and capture the flag has nothing of the kind', () => {
   for (const map of maps) {
     const places = SEEDS.map((seed) => {
       const race = new Race(trackOf(map), [], seed);
@@ -48,7 +48,7 @@ test('the seed picks the place, except for the big wheel, which only stands in o
       race.dispose();
       return Math.round(s);
     });
-    expect(new Set(places).size, map).toBe(map === 'carnival' ? 1 : 3);
+    expect(new Set(places).size, map).toBe(['carnival', 'runaway'].includes(map) ? 1 : 3);
   }
   const race = new Race(trackOf(mapsFor('flags')[0]), [], 1);
   expect(race.calamity).toBeNull();
@@ -88,8 +88,8 @@ function meets(map: MapId, seed: number, careful: boolean): boolean {
 }
 
 test.each(maps)('a leader who drives on flat out can be hit on %s, and one who looks up in time is not', (map) => {
-  // The big wheel is thin and stays on the main road, which has roads beside it. `carnival.test.ts` puts people in its way.
-  if (map !== 'carnival') expect(SEEDS.filter((seed) => meets(map, seed, false)).length).toBeGreaterThan(0);
+  // The big wheel is thin and stays on the main road, which has roads beside it, and so does the train. Their own tests put people in their way.
+  if (map !== 'carnival' && map !== 'runaway') expect(SEEDS.filter((seed) => meets(map, seed, false)).length).toBeGreaterThan(0);
   expect(SEEDS.filter((seed) => meets(map, seed, true))).toEqual([]);
 });
 
