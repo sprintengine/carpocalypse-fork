@@ -1,5 +1,5 @@
-import * as THREE from 'three';
-import { screenNow } from './screen';
+import type * as THREE from 'three';
+import { Pointers } from './pointers';
 import type { Race } from './sim/race';
 
 export const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
@@ -53,27 +53,34 @@ export function arrow(pen: CanvasRenderingContext2D, x: number, y: number, fwd: 
   pen.restore();
 }
 
+/** Says something in the middle of the screen for a few seconds. `loud` is for what this player should not miss. */
+export function tell(text: string, good: boolean, loud = false, stays = 3200): void {
+  const e = $('#told');
+  e.textContent = text;
+  e.className = `${good ? 'good' : 'bad'}${loud ? ' loud' : ''}`;
+  e.getAnimations().forEach((a) => a.cancel());
+  e.animate([{ opacity: 0, translate: '0 -8px' }, { opacity: 1, translate: '0 0', offset: 0.06 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: stays });
+}
+
 /** What every game on an arena shows on top of the picture: a small map, arrows to what matters, and news. */
 export abstract class ArenaHud {
-  protected readonly points: { e: HTMLElement; arrow: HTMLElement; far: HTMLElement }[];
+  private readonly pointers: Pointers;
   private readonly field: HTMLCanvasElement;
-  private readonly at = new THREE.Vector3();
 
   /** `kind` is the class of the page meanwhile, and there is an arrow for each of the `icons`. */
   constructor(protected readonly race: Race, protected readonly mine: number, protected readonly nameOf: (id: number) => string, private readonly kind: string, icons: string[]) {
     document.body.classList.add('arena', kind);
-    this.points = icons.map((icon) => {
-      const e = document.createElement('div');
-      e.innerHTML = `<i></i>${icon}<span></span>`;
-      return { e, arrow: e.children[0] as HTMLElement, far: e.children[2] as HTMLElement };
-    });
-    $('#tags').replaceChildren(...this.points.map((p) => p.e));
+    this.pointers = new Pointers(icons);
     this.field = this.paint();
+  }
+
+  protected get points(): Pointers['all'] {
+    return this.pointers.all;
   }
 
   dispose(): void {
     document.body.classList.remove('arena', this.kind);
-    $('#tags').replaceChildren();
+    this.pointers.dispose();
     $('#told').textContent = '';
   }
 
@@ -129,36 +136,10 @@ export abstract class ArenaHud {
 
   /** Points at something: from right above it, or from the edge of the screen when it is out of sight. Says whether it is. */
   protected point(i: number, to: { x: number; y?: number; z: number }, lift: number, camera: THREE.PerspectiveCamera, y = to.y ?? 0): boolean {
-    const { e, arrow, far } = this.points[i];
-    e.hidden = lift === Infinity;
-    if (e.hidden) return false;
-    const me = this.race.racers[this.mine].vehicle.pos;
-    const metres = Math.hypot(to.x - me.x, to.z - me.z);
-    set(far, metres > 25 ? `${Math.round(metres / 5) * 5} m` : '');
-    this.at.set(to.x, y + lift, to.z).applyMatrix4(camera.matrixWorldInverse);
-    const behind = this.at.z > -1;
-    if (behind) this.at.z = -1;
-    this.at.applyMatrix4(camera.projectionMatrix);
-    if (behind) this.at.y = Math.min(this.at.y, -1);
-    const { edge } = this;
-    const off = behind || Math.abs(this.at.x) > edge + 0.04 || this.at.y > 0.8 || this.at.y < -0.8;
-    e.classList.toggle('off', off);
-    if (off) {
-      // The score and the map are at the top.
-      const over = Math.max(Math.abs(this.at.x) / edge, this.at.y / 0.15, -this.at.y / 0.5);
-      arrow.style.rotate = `${Math.atan2(-this.at.y * screenNow.high, this.at.x * screenNow.wide)}rad`;
-      this.at.multiplyScalar(1 / over);
-    }
-    e.style.translate = `calc(${((this.at.x * 0.5 + 0.5) * screenNow.wide).toFixed(1)}px - 50%) calc(${((0.5 - this.at.y * 0.5) * screenNow.high).toFixed(1)}px - 50%)`;
-    return off;
+    return this.pointers.point(i, this.race.racers[this.mine].vehicle.pos, to, lift, camera, this.edge, y);
   }
 
-  /** Says something in the middle of the screen for a few seconds. `loud` is for what this player should not miss. */
-  tell(text: string, good: boolean, loud = false, stays = 3200): void {
-    const e = $('#told');
-    e.textContent = text;
-    e.className = `${good ? 'good' : 'bad'}${loud ? ' loud' : ''}`;
-    e.getAnimations().forEach((a) => a.cancel());
-    e.animate([{ opacity: 0, translate: '0 -8px' }, { opacity: 1, translate: '0 0', offset: 0.06 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: stays });
+  tell(text: string, good: boolean, loud = false, stays?: number): void {
+    tell(text, good, loud, stays);
   }
 }

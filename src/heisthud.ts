@@ -1,0 +1,192 @@
+import type * as THREE from 'three';
+import { $, minutes, row, svg, tell, write } from './arenahud';
+import { portraitOf } from './faces';
+import { Pointers } from './pointers';
+import { livery } from './render/vehicles/livery';
+import { dial, screenNow } from './screen';
+import { HEIST, WORTH, type Heist } from './sim/heist';
+import type { Race, RaceEvent } from './sim/race';
+import { PACE } from './sim/vehicle';
+
+const TANKER = '<rect x="2" y="9" width="28" height="19" rx="9" /><path d="M3 28h42V22l-5-8h-7v14z" /><circle cx="10" cy="34" r="6" /><circle cx="22" cy="34" r="6" /><circle cx="39" cy="34" r="6" />';
+const ICON = {
+  tanker: svg(TANKER),
+  /** The way to go: a sign that points down at the place. */
+  goal: svg('<path d="M24 44L8 24h9V5h14v19h9z" />'),
+};
+/** The health is a warning below the first number, and an alarm below the second. The tanker smokes and burns at the same ones. */
+export const HURT = { smokes: 0.5, burns: 0.25 };
+/** The big words at the start of a round stay for so many milliseconds. */
+const SAYS = 5200;
+/** How many lines the table between two rounds has at most, besides the one of this player. */
+const TOP = 4;
+
+type Happened = Extract<RaceEvent, { type: 'tanker' | 'round' }>;
+/** What to say in the middle of the screen. */
+export interface News { text: string; good: boolean; loud: boolean }
+
+/** What to say to `mine` about something that happened. It is null when the arrow and the bar say enough. */
+export function newsOf(e: Happened, mine: number, game: Pick<Heist, 'driver' | 'how' | 'last' | 'missed'>, nameOf: (id: number) => string, checkpoints: number): News | null {
+  const drives = game.driver === mine;
+  if (e.type === 'round') {
+    if (e.what === 'begins') return drives ? { text: 'You drive the tanker. Get to the green light!', good: true, loud: true } : { text: `${nameOf(game.driver)} drives the tanker. Blow it up!`, good: false, loud: true };
+    return game.how === 'late' ? { text: drives ? 'Out of time' : 'Out of time. The tanker is stopped', good: !drives, loud: true } : null;
+  }
+  if (e.what === 'passed') return drives ? { text: `Checkpoint +${Math.round(WORTH.way / checkpoints)}`, good: true, loud: false } : null;
+  if (e.what === 'home') return drives ? { text: `You made it! +${WORTH.home}`, good: true, loud: true } : { text: `${nameOf(game.driver)} got away`, good: false, loud: true };
+  if (drives) return { text: 'Your tanker blew up', good: false, loud: true };
+  if (game.last === mine) return { text: `You blew it up! +${WORTH.last}`, good: true, loud: true };
+  return { text: game.last < 0 ? 'The tanker blew up' : `${nameOf(game.last)} blew it up`, good: true, loud: true };
+}
+
+/** Whether this page has to say itself that the first round begins. Alone there is no news about it, because everybody is there from the start. */
+export const opens = (race: Pick<Race, 'judge' | 'time'>, game: Pick<Heist, 'round' | 'from'>): boolean => race.judge && game.round === 1 && race.time < game.from;
+
+/** What people see of a heist: the health of the tanker, the clock, the way to go, and the points. */
+export class HeistHud {
+  private readonly pointers = new Pointers([ICON.goal, ICON.tanker]);
+  private readonly bar: (to: string) => void;
+  private readonly stops: HTMLElement[];
+  private shown = 0;
+  private wasLeft = 1;
+  private turned = false;
+  /** When this player could last drive off. */
+  private leftAt = -Infinity;
+  /** Whether they have been told about the first round, and what time it was in the race when this was made. */
+  private greeted = false;
+  private readonly made: number;
+  /** What the table between two rounds says. */
+  private listed = '';
+
+  constructor(private readonly race: Race, readonly game: Heist, private readonly mine: number, private readonly nameOf: (id: number) => string, private readonly faceOf: (id: number) => string) {
+    this.made = race.time;
+    document.body.classList.add('heist');
+    $('#haul').innerHTML = `<b></b>${ICON.tanker}<div><i></i><p></p></div><time></time>`;
+    this.bar = dial('--health', '#haul i');
+    this.stops = game.road.haul.checkpoints.map(() => document.createElement('s'));
+    $('#haul p').replaceChildren(...this.stops, document.createElement('u'));
+    $('#tally').replaceChildren();
+    $('#tally').hidden = true;
+  }
+
+  dispose(): void {
+    document.body.classList.remove('heist', 'hauls');
+    this.pointers.dispose();
+    $('#tally').replaceChildren();
+    $('#told').textContent = '';
+  }
+
+  private get drives(): boolean {
+    return this.game.driver === this.mine;
+  }
+
+  /** How many seconds are left until everybody may drive off. */
+  get count(): number {
+    return Math.ceil(Math.max(0, this.game.from - this.race.time) / PACE);
+  }
+
+  /** What stands in the middle of the screen: a count, or who won. */
+  get big(): string {
+    const { race, mine, count } = this;
+    const me = race.racers[mine];
+    if (me.finishedAt !== null) return this.result;
+    if (count) {
+      this.leftAt = race.time;
+      return count <= 3 ? String(count) : '';
+    }
+    if (race.time - this.leftAt < 0.9 * PACE) return 'Go!';
+    const down = this.drives ? me.wait : me.wait || (me.ragdoll ? HEIST.wait - me.ragdoll.age : 0);
+    return down > 0 && this.game.ended === null ? String(Math.ceil(down / PACE)) : '';
+  }
+
+  get result(): string {
+    const { place } = this.race.racers[this.mine];
+    return place === 1 ? 'You win' : `${place}${['', 'st', 'nd', 'rd'][place] ?? 'th'}`;
+  }
+
+  /** Call this once per frame, after the camera has moved. */
+  draw(camera: THREE.PerspectiveCamera): void {
+    const { race, game, mine, drives } = this;
+    const me = race.racers[mine];
+    // Not before the race moves: it waits while a phone is upright, and nobody would see the words by then.
+    if (!this.greeted && race.time > this.made) {
+      if (opens(race, game)) this.happened({ type: 'round', what: 'begins', id: game.driver, at: game.tanker.vehicle.pos });
+      this.greeted = true;
+    }
+    document.body.classList.toggle('hauls', drives);
+    write('#haul b', `${game.round}/${HEIST.rounds}`);
+    const left = Math.ceil(game.left / PACE);
+    write('#haul time', minutes(left));
+    const { whole } = game;
+    this.bar(whole.toFixed(3));
+    const haul = $('#haul');
+    haul.classList.toggle('late', left <= 20 && game.ended === null);
+    haul.classList.toggle('smokes', whole <= HURT.smokes);
+    haul.classList.toggle('burns', whole <= HURT.burns);
+    if (whole < this.wasLeft - 0.01) haul.animate([{ filter: 'brightness(1.9)' }, { filter: 'none' }], { duration: 260 });
+    this.wasLeft = whole;
+    this.stops.forEach((e, i) => e.classList.toggle('done', i < game.passed));
+
+    const points = Math.round(game.points[mine]);
+    write('#earned b', String(points));
+    write('#state', drives ? 'You drive the tanker' : 'Stop the tanker');
+    if (points > this.shown) $('#earned b').animate([{ scale: 1.5, color: '#ffd21f' }, { scale: 1, color: '#fff' }], { duration: 600, easing: 'ease-out' });
+    this.shown = points;
+
+    camera.updateMatrixWorld();
+    const { pos } = me.vehicle;
+    const on = game.ended === null && me.finishedAt === null;
+    const { p } = game.next;
+    // On an upright screen half of a sign is a larger part of the picture.
+    const edge = Math.min(0.92, 1 - 84 / screenNow.wide);
+    this.pointers.point(0, pos, p, on && drives ? 7 : Infinity, camera, edge);
+    this.pointers.point(1, pos, game.tanker.vehicle.pos, on && !drives ? 4.4 : Infinity, camera, edge);
+    // Without this somebody who took a short cut would wonder why the zone stays shut.
+    if (drives && game.missed && !this.turned) tell('You missed a checkpoint. Turn round!', false, true, SAYS);
+    this.turned = game.missed;
+    this.tally();
+  }
+
+  /** Something happened: says so. */
+  happened(e: Happened): void {
+    const news = newsOf(e, this.mine, this.game, this.nameOf, this.stops.length);
+    if (news) tell(news.text, news.good, news.loud, e.type === 'round' && e.what === 'begins' ? SAYS : 4000);
+  }
+
+  private line(id: number, place: number): HTMLElement {
+    const r = this.race.racers[id];
+    const { paint } = livery(r.colour);
+    const dot = portraitOf(this.faceOf(id)) ?? document.createElement('i');
+    if (dot instanceof HTMLImageElement) dot.style.setProperty('--paint', paint);
+    else dot.style.background = paint;
+    return row(id === this.mine ? 'me' : '', String(place), dot, this.nameOf(id), String(Math.round(this.game.points[id])));
+  }
+
+  /** The best ones so far, while everybody rests between two rounds. */
+  private tally(): void {
+    const { race, game, mine } = this;
+    const e = $('#tally');
+    // First they see the explosion.
+    const on = game.ended !== null && race.time > game.ended + 1.4 * PACE && race.racers[mine].finishedAt === null;
+    e.hidden = !on;
+    if (!on) return;
+    const all = race.standings.map((r, i) => ({ id: r.id, place: i + 1 }));
+    const top = all.filter((r) => r.place <= TOP || r.id === mine);
+    const says = JSON.stringify([game.round, top.map((r) => [r, Math.round(game.points[r.id])])]);
+    if (says === this.listed) return;
+    this.listed = says;
+    e.replaceChildren(row('what', game.round < HEIST.rounds ? `After round ${game.round} of ${HEIST.rounds}` : 'After the last round'), ...top.map((r) => this.line(r.id, r.place)));
+  }
+
+  /** What the list on the results depends on. */
+  get says(): unknown {
+    return this.game.points.map(Math.round);
+  }
+
+  /** Fills the list on the screen after a match. */
+  results(list: HTMLElement): void {
+    const all = this.race.standings;
+    list.replaceChildren(row('won', all[0].id === this.mine ? 'You win' : `${this.nameOf(all[0].id)} wins`), ...all.map((r, i) => this.line(r.id, i + 1)));
+  }
+}
+

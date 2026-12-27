@@ -12,7 +12,7 @@ import { ALL, Damage, wrecked } from './damage';
 import { Rides } from './fair';
 import { Feuds, type Fury } from './feuds';
 import type { Contest } from './contest';
-import { HELP } from './convoy';
+import { Ambush } from './ambush';
 import { Crew, CREW_PAINT } from './crew';
 import { CHARGED, Moves, type Move } from './moves';
 import { Drill } from './drill';
@@ -23,6 +23,7 @@ import { Ease, GLIDE, seen } from './glide';
 import { Flags } from './flags';
 import { Herd } from './herd';
 import { Hill } from './hill';
+import { HEIST, heistOf } from './heist';
 import { HEALTHY, Infected, OUTBREAK } from './infected';
 import { Keepers } from './keepers';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
@@ -97,6 +98,8 @@ export type RaceEvent =
   | { type: 'caught'; id: number; by: number; at: V3 }
   /** In infected: a round begins with `id` infected, or it is over. Then `id` is the last one who caught it, or -1 when somebody is still healthy. */
   | { type: 'round'; what: 'begins' | 'ends'; id: number; at: V3 }
+  /** In a heist: the tanker has passed the next checkpoint, has reached the zone, or has blown up. `id` is its driver. */
+  | { type: 'tanker'; what: 'passed' | 'home' | 'blown'; id: number; at: V3 }
   | { type: 'fence'; prop: number; vel: V3 };
 
 /**
@@ -279,6 +282,8 @@ export class Race {
   private readonly outs = new Outs(this);
   /** Drives the bots on an arena. */
   private readonly pilot: Raiders | Keepers | Herd | Drill | null;
+  /** Drives them in a heist. */
+  private readonly ambush: Ambush | null;
 
   constructor(
     readonly track: Track,
@@ -294,7 +299,7 @@ export class Race {
     /** In a convoy, the team of each person. */
     sides?: readonly number[],
   ) {
-    count ??= teamed(mode) ? Math.max(FIGHT.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : mode === 'test' ? 1 + POOL : RACERS;
+    count ??= teamed(mode) ? Math.max(FIGHT.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : mode === 'heist' ? Math.max(HEIST.size, people.length) : mode === 'test' ? 1 + POOL : RACERS;
     this.people = people.length;
     this.rand = rng(seed);
     this.bots = new Bots(this, this.rand);
@@ -361,6 +366,8 @@ export class Race {
     this.contest = this.teams ?? this.infected ?? this.practice;
     this.rules = this.contest ?? ROADS[mode]?.(this, seed) ?? null;
     this.pilot = this.flags ? new Raiders(this, this.flags, this.rand) : this.hill ? new Keepers(this, this.hill, this.rand) : this.infected ? new Herd(this, this.infected, this.rand) : this.practice && new Drill(this, this.practice, this.rand);
+    const heist = heistOf(this);
+    this.ambush = heist && new Ambush(this, heist, this.bots, seed);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
     this.bombs = new Bombs(this, this.damage, this.style);
     this.moves = new Moves(RAPIER, this);
@@ -494,13 +501,26 @@ export class Race {
     this.style.moved(r);
     r.vehicle.place(at, yaw, 0);
     this.pilot?.moved(r);
+    this.ambush?.moved(r);
     this.events.push({ type: 'reset', id: r.id });
+  }
+
+  /** Gives somebody another kind of vehicle, in the same place. Whoever keeps a vehicle in mind has to look whether it is still the same one. */
+  recast(r: Racer, kind: VehicleKind): void {
+    const old = r.vehicle;
+    if (old.kind === kind) return;
+    r.ragdoll?.remove();
+    r.ragdoll = null;
+    r.vehicle = new Vehicle(RAPIER, this.world, this.track, kind, old.pos, Math.atan2(old.fwd.x, old.fwd.z));
+    r.vehicle.chains = old.chains;
+    // Nobody may ask the old one where it is after this.
+    this.world.removeRigidBody(old.body);
   }
 
   /** Puts a racer back on the road just behind where they left it, where they have to wait. */
   reset(r: Racer): void {
     if (this.contest) return this.contest.upright(r);
-    if (r.wait || r.outAt !== null) return;
+    if (r.wait || r.outAt !== null || this.rules?.returns(r)) return;
     // Help is for accidents. Whoever only presses the button, or drives into the sea, gets none.
     const help = r.ragdoll || r.burn || r.trouble > 1.2 ? this.rules?.beside(r) : null;
     // Whoever has lain in a wreck until the end has waited already. Pressing the button early does not get round it.
@@ -641,9 +661,10 @@ export class Race {
       body.setAngvel(m.ang, true);
       r.behind = null;
       this.style.moved(r);
-      // They came back beside a teammate, which is further away than the search for their road looks.
-      if (this.crew && m.ghost && len(pos) > 20) {
-        const near = this.track.locateOn(m.pos.x, m.pos.y, m.pos.z, r.s, r.route, undefined, HELP.reach + 60);
+      // They came back beside a teammate, or in front of the tanker. That is further away than the search for their road looks.
+      const reach = this.rules?.reach;
+      if (reach && m.ghost && len(pos) > 20) {
+        const near = this.track.locateOn(m.pos.x, m.pos.y, m.pos.z, r.s, r.route, undefined, reach);
         if (near.dist < near.p.half) this.moveOn(r, near.route, near.p);
       }
       return;
@@ -708,20 +729,21 @@ export class Race {
     }
 
     if (go && !r.remote) {
+      const bot = r.bot && !this.rules?.heavy(r);
       // A bot can also be stuck while it moves, by driving forwards and backwards in the same place.
-      if (r.bot && !r.ragdoll && this.time - Math.max(0, r.farAt) > 9) r.trouble = 99;
+      if (bot && !r.ragdoll && this.time - Math.max(0, r.farAt) > 9) r.trouble = 99;
       const upsideDown = v.up.y < 0.3 && len(v.body.linvel()) < 4;
       // A map with ways has a drop beside most splits. Nobody drives out of it, so they are put back sooner.
       const fallen = !!track.net && r.offTrack > -1 && pos.y < near.p.y - 5.5;
       const lost = r.offTrack > 26 || fallen || pos.y < near.p.y - 14;
       // A person counts as stuck only beside the road, with a pedal down and nothing happening.
       const trying = r.controls.throttle > 0.3 || r.controls.brake > 0.3;
-      const stuck = this.time > 2 && (r.bot ? Math.abs(v.speed) < 1.5 : r.offTrack > 1 && trying && len(v.body.linvel()) < 1);
-      r.trouble = upsideDown || lost || stuck || r.trouble > 9 ? r.trouble + DT : r.bot && r.trouble > 1.1 && r.trouble < 2.3 ? r.trouble + DT : 0;
+      const stuck = this.time > 2 && (bot ? Math.abs(v.speed) < 1.5 : r.offTrack > 1 && trying && len(v.body.linvel()) < 1);
+      r.trouble = upsideDown || lost || stuck || r.trouble > 9 ? r.trouble + DT : bot && r.trouble > 1.1 && r.trouble < 2.3 ? r.trouble + DT : 0;
       // Whoever has stopped behind the finish may stay there, and the lava has a time of its own.
       if ((!track.round && r.finishedAt !== null) || r.burn || r.wait) r.trouble = 0;
       if (r.burn > BURN) this.reset(r);
-      else if (r.ragdoll ? r.ragdoll.age > wrecked(v.kind) * (this.rules?.beside(r)?.wait ?? 1) : r.trouble > (fallen ? 1.3 : r.bot ? 3.2 : 2.4)) this.reset(r);
+      else if (r.ragdoll ? r.ragdoll.age > (this.rules?.lies(r) ?? wrecked(v.kind) * (this.rules?.beside(r)?.wait ?? 1)) : r.trouble > (fallen ? 1.3 : bot ? 3.2 : 2.4)) this.reset(r);
     }
   }
 
@@ -753,6 +775,7 @@ export class Race {
     const { track } = this;
     const v = r.vehicle;
     if (r.finishedAt !== null && !r.remote) r.controls.throttle *= 0.55;
+    if (!r.remote && this.rules?.stops(r)) Object.assign(r.controls, { throttle: 0, brake: v.speed > 1.5 ? 1 : 0, handbrake: true, boost: false });
     if (!this.contest && !track.round && r.finishedAt !== null && !r.remote && r.s > track.length - 14 - this.arrived(r) * 7) {
       // The road ends behind the finish, so they stop there, one behind the other.
       Object.assign(r.controls, { throttle: 0, brake: v.speed > 1.5 ? 1 : 0, handbrake: true });
@@ -844,10 +867,10 @@ export class Race {
       if (r.gone) continue;
       if (r.ease && !r.ease.step(DT)) r.ease = null;
       if (r.remote) this.catchUp(r);
-      else if (r.bot || r.finishedAt !== null) (this.pilot ?? this.bots).drive(r);
+      else if (r.bot || r.finishedAt !== null) (this.pilot ?? this.ambush ?? this.bots).drive(r);
       // Bots cannot catch a slide yet. In the test yard the player picks how it drives.
       if (!this.practice) {
-        const own = !r.bot && r.finishedAt === null;
+        const own = (!r.bot && r.finishedAt === null) || !!this.rules?.heavy(r);
         const bike = r.vehicle.kind === 'bike';
         r.vehicle.pro = own && !bike;
         r.vehicle.ride = own && bike ? RIDE : null;

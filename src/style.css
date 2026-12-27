@@ -618,10 +618,10 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 #fuse .lit { fill: #ffe14a; stroke: #ff8a1c; stroke-width: 1.5; }
 .doomed #fuse { font-size: min(25vh, var(--room)); color: #ff2a12; scale: calc(1 + .1 * var(--beat, 0)); text-shadow: 0 0 .06em #fff, 0 0 .06em #fff, 0 0 .06em #fff, 0 .04em .12em rgb(40 0 0 / .8); }
 .doomed #fuse circle { fill: color-mix(in srgb, #ff2a12 calc(var(--beat, 0) * 100%), #17141a); }
-body:is(.last, .convoy).touch #speed { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
+body:is(.last, .convoy, .heist).touch #speed { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
 /* The name of whoever they watch stands there. */
-body:is(.last, .convoy).touch.watching #speed { display: none; }
-body:is(.last, .convoy).easy #pad .wheel { bottom: calc(max(10px, env(safe-area-inset-bottom)) + clamp(30px, 8vh, 56px) + 8px); }
+body:is(.last, .convoy, .heist).touch.watching #speed { display: none; }
+body:is(.last, .convoy, .heist).easy #pad .wheel { bottom: calc(max(10px, env(safe-area-inset-bottom)) + clamp(30px, 8vh, 56px) + 8px); }
 
 /* The test yard. */
 #yard { position: fixed; z-index: 4; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); display: grid; gap: 6px; font-size: clamp(13px, 2.4vh, 19px); pointer-events: none; }
@@ -673,3 +673,54 @@ body:not(.race) #yard, .settings #yard { display: none; }
 @media (orientation: portrait), (max-width: 620px) { .convoy #crew { top: max(calc(24px + 20vw), 24vh); } }
 @media (max-height: 420px) { .convoy #crew { font-size: 17px; gap: 5px; } .convoy #awards p:nth-child(n + 5) { display: none; } }
 @media (max-width: 720px) and (orientation: landscape) { .convoy #crew { left: 45%; } }
+
+/* Tanker Heist: the health of the tanker is the largest thing at the top, with the checkpoints below it. */
+#haul, #tally { display: none; }
+.heist :is(#place, #lap) { display: none; }
+.heist #tags { display: block; }
+.heist #haul { display: grid; grid-template-columns: auto auto clamp(150px, 26vw, 380px) auto; align-items: center; gap: 0 clamp(6px, 1vw, 14px); position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; translate: -50%; padding: .2em .55em .15em; background: rgb(24 14 18 / .66); font-size: clamp(17px, 4vh, 32px); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 rgb(30 10 5 / .6); }
+#haul b { opacity: .85; }
+#haul svg { width: 1.9em; overflow: visible; }
+#haul :is(path, rect, circle) { fill: #ff7a2a; stroke: #17131c; stroke-width: 2; stroke-linejoin: round; }
+#haul i { display: block; height: .82em; border-radius: .2em; background: linear-gradient(var(--now, #4fd96c), var(--now, #4fd96c)) 0 0 / calc(var(--health, 1) * 100%) 100% no-repeat, rgb(10 6 8 / .85); box-shadow: 0 0 0 2px rgb(255 255 255 / .75); }
+#haul.smokes { --now: #ffb21f; }
+#haul.burns { --now: #ff3a1c; }
+#haul p { display: flex; justify-content: space-between; align-items: center; gap: .3em; margin: .28em 0 0; }
+#haul s { flex: 1; height: .2em; border-radius: .1em; background: rgb(255 255 255 / .3); }
+#haul s.done { background: #ffc21f; }
+#haul u { flex: 1; height: .2em; border-radius: .1em; background: #22e35a; }
+#haul.late time { color: #ffd21f; }
+.heist #earned { display: grid; position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(22px, env(safe-area-inset-left)); justify-items: start; text-shadow: 0 3px 0 rgb(60 20 5 / .55), 0 0 22px rgb(60 20 5 / .35); }
+.heist #state { background: #ff4a2a; color: #fff; }
+.heist.hauls #state { background: #22e35a; color: #04260d; }
+.heist #told { display: block; position: absolute; left: 4vw; right: 4vw; top: calc(max(10px, env(safe-area-inset-top)) + clamp(76px, 19vh, 150px)); text-align: center; font-size: clamp(20px, 4.6vh, 40px); text-shadow: 0 2px 0 rgb(30 10 5 / .7), 0 0 14px rgb(30 10 5 / .8); opacity: 0; }
+.heist #told.loud { font-size: clamp(22px, min(7.6vh, 4.6vw), 66px); }
+.heist #wow { top: 34%; }
+.heist #flash { display: block; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(#fff6d8, #ff8a1c); opacity: 0; }
+.heist #tags path, .heist #tags :is(rect, circle) { fill: #ffc21f; stroke: #17131c; stroke-width: 3; stroke-linejoin: round; }
+.heist #tags > :last-child :is(path, rect, circle) { fill: #ff7a2a; }
+.heist #tags > div { font-size: clamp(16px, 3.2vh, 24px); }
+.heist #tags > div svg { width: clamp(34px, 7.4vh, 58px); overflow: visible; }
+.heist #tally:not([hidden]) { display: grid; gap: .25em; position: absolute; left: 50%; translate: -50%; top: 42vh; width: min(17em, 78vw); margin: 0; padding: .5em .7em .55em; list-style: none; background: rgb(24 14 18 / .78); font-size: clamp(17px, 4.6vh, 32px); line-height: 1.15; }
+#tally li { display: grid; grid-template-columns: 1.2em 1em 1fr auto; gap: .5em; align-items: center; font-variant-numeric: tabular-nums; }
+#tally li i { width: 1em; height: 1em; border-radius: 50%; }
+#tally li .face { width: 1.2em; height: 1.2em; margin: 0 -.1em; box-shadow: 0 0 0 2px var(--paint); }
+#tally li span:nth-child(3) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#tally .what { grid-template-columns: 1fr; color: #ffd21f; }
+#tally .me { color: #ffd21f; }
+#results ol.heist { grid-template-rows: auto; align-content: start; grid-auto-rows: auto; gap: .3em; font-size: clamp(14px, 3.7vh, 30px); }
+#results .heist .won { display: block; font-size: 2em; line-height: 1.05; color: #ffd21f; }
+#results .heist .me { font-size: 1em; }
+@media (orientation: portrait) {
+  .heist #haul { left: 50%; translate: -50%; top: calc(max(14px, env(safe-area-inset-top)) + max(20vw, 84px) + 30px); grid-template-columns: auto auto 40vw auto; }
+  .heist #told { top: calc(max(14px, env(safe-area-inset-top)) + max(20vw, 84px) + 108px); font-size: clamp(18px, 5.4vw, 40px); }
+  .heist #told.loud { font-size: clamp(20px, 6.6vw, 66px); }
+}
+@media (max-width: 960px) and (orientation: landscape) { .heist #haul { left: 48%; grid-template-columns: auto auto 22vw auto; } }
+/* The big words stand in the middle, and give way to the left when they are so long that they would touch the small map. */
+@media (orientation: landscape) {
+  .heist #told { --map: calc(max(112px, env(safe-area-inset-right) + 104px) + min(24vw, 230px) + 12px); display: flex; left: 4vw; right: var(--map); }
+  .touch.heist #told { --map: calc(max(112px, env(safe-area-inset-right) + 104px) + min(20vw, 150px) + 12px); }
+  .heist #told::before { content: ''; flex: 1 9999999 calc(var(--map) - 4vw); }
+  .heist #told::after { content: ''; flex: 1 1 0; }
+}

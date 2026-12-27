@@ -45,8 +45,8 @@ export class Bombs {
 
   /** Whether the start is over. In infected everybody begins in a place of their own, and in the test yard there is no start. */
   private get open(): boolean {
-    const { mode, time } = this.race;
-    return time > (mode === 'infected' || mode === 'test' ? 0 : BOMB.from);
+    const { mode, time, rules } = this.race;
+    return time - (rules?.kickoff ?? 0) > (mode === 'infected' || mode === 'test' ? 0 : BOMB.from);
   }
 
   /** Whether somebody could drop one now. */

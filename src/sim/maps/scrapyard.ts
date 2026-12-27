@@ -215,6 +215,8 @@ export const scrapyard: MapData = {
   main: { points: [], half: MAIN },
   branches: [],
   river: [],
+  only: 'heist',
+  haul: { start: TANKER_START, checkpoints: CHECKPOINTS, zone: ZONE },
   startS: 60,
   // The heaps of scrap are high only away from every road, so between two roads people see each other.
   land: (x, z) => FLOOR - 0.5 + smoothstep(3, 24, clear(x, z)) * (9 + 5 * fbm(x * 0.02, z * 0.02)),

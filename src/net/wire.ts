@@ -116,7 +116,7 @@ const CALL = 20;
  * The first byte of the news says what people play. A page's own message starts with 2, and nobody plays in the test yard
  * over the network. From 5 on they are kept for games that may not be in `Mode` yet, so that no two of them ever get the same.
  */
-const PLAY: Record<Mode, number> & Record<string, number> = { race: 1, flags: 3, infected: 4, test: 0, hardcore: 5, last: 6, hill: 7, convoy: 8, heist: 9 };
+export const PLAY: Record<Mode, number> & Record<string, number> = { race: 1, flags: 3, infected: 4, test: 0, hardcore: 5, last: 6, hill: 7, convoy: 8, heist: 9 };
 /** Whether this byte stands for a game on a road with rules of its own. Between the vehicles and the pickups, its news has what the rules say, and one byte for how much that is. */
 const ruled = (play: number): boolean => Object.keys(ROADS).some((mode) => PLAY[mode] === play);
 /** Who has a flag, when nobody carries it. */

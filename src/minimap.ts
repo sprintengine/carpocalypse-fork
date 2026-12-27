@@ -1,5 +1,6 @@
 import type { Playing } from './playing';
 import { livery } from './render/models';
+import { heistOf } from './sim/heist';
 import type { Race, Racer } from './sim/race';
 import type { Route, Track } from './sim/track';
 import { PACE } from './sim/vehicle';
@@ -30,6 +31,25 @@ function warn(pen: CanvasRenderingContext2D, { race, eye, last }: Playing, x: (r
   pen.lineWidth = 4;
   pen.strokeStyle = `rgb(255 42 18 / ${(1 - beat).toFixed(2)})`;
   pen.stroke();
+}
+
+/** In a heist: the zone, the checkpoints that are left, and the tanker, larger than everybody else. */
+function haul(pen: CanvasRenderingContext2D, { race, eye }: Playing, x: (p: { x: number; z: number }) => number, y: (p: { x: number; z: number }) => number): void {
+  const game = heistOf(race);
+  if (!game) return;
+  const { checkpoints, zone } = game.road.haul;
+  const dot = (p: { x: number; z: number }, size: number, paint: string, edge: string): void => {
+    pen.beginPath();
+    pen.arc(x(p), y(p), size, 0, 7);
+    pen.fillStyle = paint;
+    pen.fill();
+    pen.lineWidth = 3;
+    pen.strokeStyle = edge;
+    pen.stroke();
+  };
+  checkpoints.forEach((s, i) => i >= game.passed && dot(game.road.on(s).p, i === game.passed ? 7 : 4, '#ffc21f', '#17141a'));
+  dot(game.road.on(zone.s).p, 10, '#22e35a', '#fff');
+  dot(game.tanker.vehicle.pos, game.driver === eye ? 9 : 10, '#ff5a1c', '#fff');
 }
 
 /** Somebody on the map. In a convoy the others are smaller, and teammates have a white edge, so that they stand out without their colour. */
@@ -89,6 +109,7 @@ export class Minimap {
       spot(pen, on, r, mapX(p.x), mapY(p.z), 'rgba(60,20,5,.7)');
     }
     warn(pen, on, (r) => mapX(r.vehicle.pos.x), (r) => mapY(r.vehicle.pos.z));
+    haul(pen, on, (p) => mapX(p.x), (p) => mapY(p.z));
   }
 
   private drawRoads(track: Track, draw: (pen: CanvasRenderingContext2D) => void): void {
@@ -126,6 +147,7 @@ export class Minimap {
     });
     for (const r of seen(race)) spot(pen, on, r, x(r.vehicle.pos), y(r.vehicle.pos), 'rgba(25,8,6,.8)');
     warn(pen, on, (r) => x(r.vehicle.pos), (r) => y(r.vehicle.pos));
+    haul(pen, on, x, y);
   }
 
   /** A long one-way map does not fit on the picture, so this shows the roads ahead, with the finish at the top. */

@@ -73,6 +73,8 @@ export class Hunts {
       const prey = race.racers[r.fury.at];
       return this.sees(r, prey, REACH.fury) ? { prey, side: this.side(r, prey), until: Infinity } : null;
     }
+    // Whoever everybody is after has no time for anybody.
+    if (race.rules?.tough(r)) return null;
     // The grudge is over, and so is the hunt that came with it.
     if (old?.until === Infinity) old.until = 0;
     if (old && (race.time > old.until || !this.sees(r, old.prey, 60))) {
