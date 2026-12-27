@@ -53,10 +53,10 @@ test('whoever is last goes after 30 seconds, then one every 12, and the one who 
     race.events = [];
     race.step();
     for (const e of race.events) if (e.type === 'out') {
-      // They may have been passed in this very step.
+      // They may have been passed in this very step. The road is measured in pieces of two metres, so two of them can be level before it.
       const r = race.racers[e.id];
       expect(left().every((o) => o.progress >= r.progress - 1)).toBe(true);
-      expect(Math.abs(doomed.progress - r.progress)).toBeLessThan(1);
+      expect(Math.abs(doomed.progress - r.progress)).toBeLessThanOrEqual(2);
       gone.push(e.id);
       at.push(race.time / PACE);
     }
