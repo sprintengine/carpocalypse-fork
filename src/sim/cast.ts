@@ -22,7 +22,7 @@ export interface Character {
 /** The liveries of the bots come after those of people and of the two teams. */
 const PAINT = 22;
 /**
- * Everybody who fills an empty place. The angry ones drive in red and black, the calm ones in blue and green, and the others
+ * Everybody who fills an empty place. The angry ones drive in red and black, Crow all in black, the calm ones in blue and green, and the others
  * in yellow, gold and grey. Two who follow each other are on the two teams of an arena, so they have the same kind of vehicle
  * and about the same temper.
  */
@@ -30,7 +30,7 @@ export const CAST: Character[] = ([
   ['Ziggy', 'buggy', 0.45, 0.6], ['Dusty', 'buggy', 0.5, 0.4],
   ['Rusty', 'jeep', 0.9, 0.3], ['Skids', 'jeep', 0.85, 0.6],
   ['Big Al', 'truck', 1, 0.2], ['Tank', 'truck', 1, 0.4],
-  ['Roxy', 'bike', 0.55, 0.9], ['Nacho', 'bike', 0.5, 0.8],
+  ['Roxy', 'bike', 0.7, 0.9], ['Crow', 'bike', 0.95, 0.8],
   ['Marge', 'jeep', 0.15, 0.3], ['Biscuit', 'jeep', 0.1, 0.4],
   ['Turbo Tina', 'buggy', 0.8, 0.8], ['Bonk', 'buggy', 0.9, 0.3],
   ['Wobble', 'truck', 0.2, 0.2], ['Mudge', 'truck', 0.5, 0.5],

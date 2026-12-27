@@ -19,7 +19,7 @@ const WORN: Outfit[] = [
   { front: 'bar', sides: 'chains' }, { front: 'wedge', sides: 'plates', top: 'flag' },
   { front: 'wedge', sides: 'chains', top: 'spikes', trophy: 'skull', fury: true }, { front: 'bar', sides: 'saws', top: 'claws', trophy: 'skull', fury: true },
   { front: 'plough', sides: 'chains', top: 'spikes', trophy: 'skull', fury: true }, { front: 'plough', sides: 'chains', top: 'claws', trophy: 'horns', fury: true },
-  { front: 'wedge', sides: 'chains', top: 'flag' }, { front: 'bar', sides: 'plates', top: 'spikes' },
+  { front: 'wedge', sides: 'chains', top: 'flag' }, { front: 'wedge', sides: 'chains', top: 'spikes', trophy: 'horns', fury: true },
   { front: 'bar' }, { top: 'flag' },
   { front: 'wedge', sides: 'saws', top: 'spikes', trophy: 'horns', fury: true }, { front: 'plough', sides: 'chains', top: 'spikes', trophy: 'horns', fury: true },
   { front: 'bar', top: 'flag' }, { front: 'plough', sides: 'plates' },
