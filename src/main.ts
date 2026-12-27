@@ -54,7 +54,7 @@ import { VoteCards, type Vote } from './vote';
 import { screenNow } from './screen';
 import { Settings } from './settings';
 import { through, Watch } from './watch';
-import { CAST, characterOf, isBite, namesOf, type Bite } from './sim/cast';
+import { CAST, characterOf, isBite, moodOf, namesOf, type Bite } from './sim/cast';
 import { moveOf } from './sim/moves';
 import { CHAINED, gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
@@ -943,7 +943,8 @@ function mark(): void {
   const beside = (id: number): boolean => !!race!.crew && race!.crew.side[id] === race!.crew.side[mine];
   discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
     // The room may have other people in it by now than the grid.
-    id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || race!.castOf(r.id).name : null, face: link && portraitOf(faces[r.id])?.src || null,
+    id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || race!.castOf(r.id).name : null,
+    bot: { name: called[r.id] || billed[r.id] || race!.castOf(r.id).name, hot: moodOf(race!.castOf(r.id)) === 'furious' }, face: link && portraitOf(faces[r.id])?.src || null,
     colour: race!.teams ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: heist ? heist.game.isTanker(r) || heist.game.driver === mine : race!.crew ? !beside(r.id) : !!race!.teams && teamOf(r.id) !== teamOf(mine), mate: beside(r.id),
   })));
   scene.add(discs.group);
@@ -1422,7 +1423,7 @@ function frame(now: number): void {
     if (pickups) pickups.group.visible = !podium;
     // A race that waits is quiet.
     if (waits || podium) sound.quake(0);
-    discs?.draw(rolling ? rolling.alarm.shown : race.rules?.marked);
+    discs?.draw(camera.position, rolling ? rolling.alarm.shown : race.rules?.marked);
     if (discs) discs.group.visible = !podium;
     banners?.draw(dt);
     if (banners) banners.group.visible = !podium;

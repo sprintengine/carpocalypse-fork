@@ -101,7 +101,7 @@ round it. Each of the other maps has three places for it, and every race picks o
 
 The same cast of bots comes to every race, each with a name, a vehicle, a look and a temper of its own. The angrier one is, the
 more rams, chains, blades and horns are bolted on. The furious ones drive in red and black with burning eyes, the calm ones in
-blue and green, and the rest in yellow, gold and grey. The parts themselves change nothing about how a vehicle drives. You buy the same parts for yourself with the points that every finished race earns: more for a better place, and a little for
+blue and green, and the rest in yellow, gold and grey. The five that are closest have their name above them, in red for the furious ones. Crow, on a black bike with horns, is one to look out for. The parts themselves change nothing about how a vehicle drives. You buy the same parts for yourself with the points that every finished race earns: more for a better place, and a little for
 each stunt. The skulls beside the name of a race map say how hard it is. Two skulls pay 1.5 times the points, and three pay
 twice as much. Parts in the garage fit all five vehicles, and friends see them in a race. Points and parts stay in the browser
 that earned them.
