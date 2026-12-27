@@ -105,10 +105,11 @@ let budget = budgetNow();
 /** How soft it may get. Somebody who asked for few pixels gets even fewer when the machine is slow. */
 const softest = (): number => (gfx.scale ? Math.min(SOFTEST, mostFor(level, gfx, devicePixelRatio) * 0.6) : SOFTEST);
 const fitting = (): number => ratioFor(budget.pixels, innerWidth, innerHeight, mostFor(level, gfx, devicePixelRatio), softest());
-const sharpest = (): number => mostIn(level, gfx, devicePixelRatio, innerWidth, innerHeight);
-let ratio = Math.min(sharpest(), fitting());
 /** The sharpest picture that this machine has not failed to keep up with in this window. */
-let best = sharpest();
+let best = mostFor(level, gfx, devicePixelRatio);
+/** The same, but no more pixels than a window of this size needs. */
+const sharpest = (): number => Math.min(best, mostIn(level, gfx, devicePixelRatio, innerWidth, innerHeight));
+let ratio = Math.min(sharpest(), fitting());
 let raised = false;
 /** Whether this machine is fast enough for the mirror image in a river. It gets a second chance, and no more. */
 let mirrors = true;
@@ -127,14 +128,14 @@ function resize(): void {
 const pixels = (): number => innerWidth * innerHeight * ratio ** 2;
 /** The size of the window that `best` is about, and how sharp the screen allowed it to be. */
 let area = innerWidth * innerHeight;
-let allowed = mostFor(level, gfx, devicePixelRatio);
+let allowed = best;
 /** Another size of the window needs another sharpness, or a window that grows would draw far more pixels than the machine can. */
 function refit(): void {
   const most = mostFor(level, gfx, devicePixelRatio);
   const now = innerWidth * innerHeight;
   // A phone that is turned round or hides its address bar still has about the same window.
-  if (most !== allowed || Math.abs(now / area - 1) > 0.25) [best, allowed, area, raised] = [sharpest(), most, now, false];
-  ratio = Math.min(best, fitting());
+  if (most !== allowed || Math.abs(now / area - 1) > 0.25) [best, allowed, area, raised] = [most, most, now, false];
+  ratio = Math.min(sharpest(), fitting());
   resize();
 }
 addEventListener('resize', refit);
@@ -306,9 +307,9 @@ let view: (() => void) | null = null;
 /** When somebody last did anything, or the screen last changed. */
 let touched = performance.now();
 for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchmove']) addEventListener(type, () => (touched = Math.max(touched, performance.now())), { capture: true, passive: true });
-/** Fewer pictures are enough while nobody plays: in a menu that nobody touches, or in a race that goes on beside another window. */
+/** Fewer pictures are enough while nobody plays: in a menu that nobody touches, or in a race that goes on beside another window. Whoever weighs the graphics options by their speed still needs them all. */
 const RESTS = { after: 3000, fps: 30 };
-const resting = (now: number): boolean => now - touched > RESTS.after && (current !== 'race' || !(document.hasFocus() || input.pad.on));
+const resting = (now: number): boolean => now - touched > RESTS.after && !(rate.on && settings?.open) && (current !== 'race' || !(document.hasFocus() || input.pad.on));
 /** After this long, the race behind the landing page waits until somebody comes back. */
 const ASLEEP = 60000;
 function mode(m: 'menu' | 'race' | 'results'): void {
@@ -1188,7 +1189,7 @@ function frame(now: number): void {
   if (sharpen) resize();
   sharpen = false;
   paint(dt);
-  judge.stop(ratio, Math.min(devicePixelRatio, SHARP.high.ratio));
+  judge.stop(ratio);
   rate.tick(real, renderer.domElement, link?.quality ?? null);
 
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
@@ -1219,8 +1220,8 @@ function frame(now: number): void {
       judge.end();
       suggest(LEVELS[LEVELS.indexOf(level) - 1]);
       slow = 0;
-    } else if (quick > 900 && ratio < best) {
-      ratio = Math.min(best, ratio * 1.1);
+    } else if (quick > 900 && ratio < sharpest()) {
+      ratio = Math.min(sharpest(), ratio * 1.1);
       budget.climb(pixels());
       raised = true;
       quick = 0;

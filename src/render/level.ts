@@ -129,8 +129,9 @@ export const chosen = (): Level | null => {
 const found = (): Level | null => {
   const s = localStorage.getItem('graphics-pick');
   if (isLevel(s)) return s;
-  // An older version picked settings that kept the graphics card busy nearly all the time. Only what was too slow still counts.
-  return localStorage.getItem('graphics-auto') === 'low' ? 'low' : null;
+  // An older version moved up to settings that kept the graphics card busy nearly all the time. Where it moved down still counts.
+  const old = localStorage.getItem('graphics-auto');
+  return old === 'low' || old === 'medium' ? old : null;
 };
 /**
  * What the game picks for this device by itself. Every device starts on medium, and the judge below moves a fast one up for
@@ -185,10 +186,10 @@ export class Budget {
 const HARDER = { high: 2.2, ultra: 6.6 };
 /** A picture may take 16 milliseconds. A graphics card that works for half of them stays cool, and has some left for a busy moment. */
 const ROOM = 8;
-/** The best setting for a graphics card that needs `ms` for each million pixels on medium, on a screen of `full` million pixels. */
-export function suits(ms: number, full: number): Level {
+/** The best setting for a graphics card that needs `ms` for each million pixels on medium, when the game fills a screen of this size. */
+export function suits(ms: number, dpr: number, wide: number, high: number): Level {
   if (!(ms > 0)) return 'medium';
-  const fits = (level: 'high' | 'ultra'): boolean => ms * Math.min(full, SHARP[level].most / 1e6) * HARDER[level] < ROOM;
+  const fits = (level: 'high' | 'ultra'): boolean => (ms * wide * high * mostIn(level, LOOKS[level], dpr, wide, high) ** 2) / 1e6 * HARDER[level] < ROOM;
   return fits('ultra') ? 'ultra' : fits('high') ? 'high' : 'medium';
 }
 
@@ -213,7 +214,7 @@ export class Judge {
     this.timer = this.running ? this.timer : null;
   }
 
-  /** Call these two around the drawing of a picture. `ratio` is how sharp it is, and `best` how sharp the better settings are. */
+  /** Call these two around the drawing of a picture. `ratio` is how sharp it is. */
   start(): void {
     const { gl, timer } = this;
     if (!timer || this.query || ++this.frame % 20) return;
@@ -222,7 +223,7 @@ export class Judge {
     this.running = true;
   }
 
-  stop(ratio: number, best: number): void {
+  stop(ratio: number): void {
     const { gl, timer, query } = this;
     if (!timer || !query) return;
     if (this.running) {
@@ -239,7 +240,7 @@ export class Judge {
     const typical = this.times.sort((a, b) => a - b)[30];
     this.timer = null;
     // The window may be small now and fill the screen on the next visit.
-    const level = suits(typical, (screen.width * screen.height * best ** 2) / 1e6);
+    const level = suits(typical, devicePixelRatio, screen.width, screen.height);
     if (level !== 'medium') suggest(level);
   }
 }

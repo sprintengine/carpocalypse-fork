@@ -27,12 +27,13 @@ test('a laptop starts softer than a phone, and high and ultra stay as sharp as t
 });
 
 test('only a fast graphics card moves up from medium', () => {
-  // A full HD screen has about two million pixels.
-  expect(suits(0.4, 2.07)).toBe('ultra');
-  expect(suits(1.5, 2.07)).toBe('high');
-  expect(suits(6, 2.07)).toBe('medium');
-  expect(suits(1.5, 8.3)).toBe('medium');
-  for (const broken of [0, -1, NaN]) expect(suits(broken, 2.07)).toBe('medium');
+  expect(suits(0.4, 1, 1920, 1080)).toBe('ultra');
+  expect(suits(1.5, 1, 1920, 1080)).toBe('high');
+  expect(suits(6, 1, 1920, 1080)).toBe('medium');
+  // A sharp screen gets fewer pixels than it has, and a large ordinary one gets them all.
+  expect(suits(0.78, 2, 1920, 1080)).toBe('high');
+  expect(suits(0.78, 1, 3840, 2160)).toBe('medium');
+  for (const broken of [0, -1, NaN]) expect(suits(broken, 1, 1920, 1080)).toBe('medium');
 });
 
 test('the sharpness that worked is kept for each setting', () => {
@@ -101,8 +102,10 @@ test('a sharp laptop does not draw more pixels than anybody sees', () => {
 test('what an older version picked only counts when it was too slow', () => {
   localStorage.setItem('graphics-auto', 'ultra');
   expect(autoFor()).toBe('medium');
-  localStorage.setItem('graphics-auto', 'low');
-  expect(autoFor()).toBe('low');
+  for (const slow of ['low', 'medium'] as const) {
+    localStorage.setItem('graphics-auto', slow);
+    expect([autoFor(), localStorage.getItem('graphics-pick')]).toEqual([slow, null]);
+  }
   suggest('high');
   expect(autoFor()).toBe('high');
 });

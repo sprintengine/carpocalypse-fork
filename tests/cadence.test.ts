@@ -13,6 +13,8 @@ function run(screen: number, most: number, step = (i: number): number => (i * 10
 test('a fast screen gets no more pictures than it needs, and all of them stay equally long', () => {
   expect(run(60, 60)).toEqual([60, 1, 1]);
   expect(run(75, 60)).toEqual([75, 1, 1]);
+  expect(run(90, 60)).toEqual([90, 1, 1]);
+  expect(run(100, 60)).toEqual([50, 2, 2]);
   expect(run(120, 60)).toEqual([60, 2, 2]);
   expect(run(144, 60)).toEqual([72, 2, 2]);
   expect(run(240, 60)).toEqual([60, 4, 4]);
@@ -31,4 +33,15 @@ test('a browser that rounds its clock changes nothing', () => {
 
 test('a machine that cannot keep up is not held back further', () => {
   expect(run(40, 60)).toEqual([40, 1, 1]);
+});
+
+test('a picture that misses one step of a fast screen does not miss another one', () => {
+  const c = new Cadence();
+  const step = 1000 / 120;
+  let [now, pictures] = [0, 0];
+  for (; now < 500; now += step) c.due(now, 60);
+  // Each picture now takes longer than one step, so the screen calls again after two.
+  const from = now;
+  while (now < from + 1000) now += c.due(now, 60) ? (pictures++, step * 2) : step;
+  expect(pictures).toBeGreaterThanOrEqual(59);
 });
