@@ -3,6 +3,7 @@ import { clamp, fbm, lerp, noise, smoothstep, terrace } from '../noise';
 import type { Sample } from '../track';
 import { curve } from '../track';
 import type { MapData, P, Scatter, Way } from './map';
+import { START_ROAD, startRoad } from './startroad';
 
 /**
  * A lap through a flooded jungle: a river, trunks in the road, a cliff road up to a temple, a rope bridge, and a leap off the
@@ -319,6 +320,12 @@ const [CLUMPS_A, CLUMPS_B] = [[{ d: at(136, 159), lane: -1, r: 4 }, { d: at(200,
 /** The width of the road, from one place on the lap to another. */
 const widths = (from: number, to: number): [number, number][] => Array.from({ length: Math.ceil((to - from) / 4) + 1 }, (_, i): [number, number] => [i * 4, wide(min(from + i * 4, L))]);
 const lap = (name: string, a: string, b: string, from: number, to: number, more: Partial<Way>): Way => ({ name, mark: 'none', from: a, to: b, half: 8, points: along(from, to), widths: widths(from, to), ...more });
+/**
+ * The second road from the start goes through the trees on the inside, and through the river. Behind it the two roads are one,
+ * and it keeps to the left there, clear of the trunks, until the fork.
+ */
+const ASIDE = 9;
+const START_WAY = startRoad(FORK, onLine, table([[0, -29], [at(96, 160), -29], [at(180, 162), -ASIDE], [at(225, 152), -ASIDE], [FORK - 4, 0]]), high);
 const ways: Way[] = [
   lap('the giants', 'start', 'fork', 0, FORK, { posts: CLUMPS_A, patches: [{ ground: 'mud', from: at(100, 160), to: at(245, 143) }] }),
   lap('cliff road', 'fork', 'top', FORK, LOG_END, {}),
@@ -338,6 +345,7 @@ const ways: Way[] = [
     widths: [[0, 8], [18, 4], [40, 2.6], [TRUNK.to, 2.6], [TRUNK.to + 20, 3.2], [long2 - 30, 3.2], [long2, 9]], deck: [TRUNK.from, TRUNK.to], patches: [{ ground: 'wood', from: TRUNK.from, to: TRUNK.to, fade: 4 }, { ground: 'moss', from: TRUNK.to + 60, to: long2 - 30 }],
   },
   lap('fast bends', 'join', 'start', TRUNK_END, L, {}),
+  { name: 'start road', mark: 'none', colour: '#d9c7a0', from: 'clearing', to: 'fork', half: START_ROAD, points: START_WAY, start: 'left', posts: [{ d: at(200, 160), lane: 1 + ASIDE, r: 4.5 }], patches: [{ ground: 'mud', from: at(100, 160), to: at(245, 143) }] },
 ];
 
 /** The trees stand well apart, so that light comes through between them. */
@@ -438,7 +446,7 @@ export const jungle: MapData = {
   look: 'jungle',
   net: {
     loop: true, ways, finish: L,
-    places: { start: 0, fork: FORK, top: LOG_END, split: SPLIT, join: TRUNK_END },
+    places: { start: 0, fork: FORK, top: LOG_END, split: SPLIT, join: TRUNK_END, clearing: 0 },
   },
   grounds: {
     clay: { grip: 1, colour: '#9a5a35', dust: '#b98a66' },

@@ -50,6 +50,8 @@ export class Film {
   private look!: Look;
   /** How the sunlight in the air is drawn, which is not always what the player picked. */
   private beams = 0;
+  private wide = 1;
+  private high = 1;
 
   /** `sun` has the pictures of the shadows, which show where its light passes through the air. */
   constructor(private readonly renderer: THREE.WebGLRenderer, look: Look, private readonly light: Sun) {
@@ -117,20 +119,20 @@ export class Film {
           #endif
           #ifdef BOUNCE
           // Light that has hit something nearby goes on from there and takes its colour along. Each step looks further away.
-          float around = min(7.0 * uProj[1][1] * 0.5 / away, 0.35);
+          float around = min(FAR_LIGHT * uProj[1][1] * 0.5 / away, 0.35);
           if (around > uPx.y * 3.0) {
             vec3 sum = vec3(0.0);
-            for (int i = 0; i < 16; i++) {
-              float a = (float(i) + 0.5) / 16.0, turn = (a * 5.0 + dice) * 6.2831853;
+            for (int i = 0; i < BOUNCE; i++) {
+              float a = (float(i) + 0.5) / float(BOUNCE), turn = (a * 5.0 + dice) * 6.2831853;
               vec2 at = mid + vec2(cos(turn) * uProj[0][0] / uProj[1][1], sin(turn)) * a * around;
               if (any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0)))) continue;
               vec3 v = place(at) - p;
               float d = length(v);
-              sum += min(texture2D(uShot, at).rgb, 2.5) * max(dot(v, n) / (d + 0.05) - 0.08, 0.0) * smoothstep(7.0, 1.0, d);
+              sum += min(texture2D(uShot, at).rgb, 2.5) * max(dot(v, n) / (d + 0.05) - 0.08, 0.0) * smoothstep(FAR_LIGHT, 1.0, d);
             }
             // How much of it this surface throws back is not known, so its own colour has to say that.
             vec3 own = here.rgb / (max(here.r, max(here.g, here.b)) + 0.12);
-            light += sum / 16.0 * own * 1.6;
+            light += sum / float(BOUNCE) * own * 1.6;
           }
           #endif
           #ifdef PUDDLES
@@ -143,7 +145,7 @@ export class Film {
             vec3 rough = vec3(grain(gl_FragCoord.xy + 7.0), grain(gl_FragCoord.yx + 31.0), grain(gl_FragCoord.xy + 59.0)) - 0.5;
             vec3 ray = reflect(look, normalize(m + rough * (0.05 + 0.13 * (1.0 - wet))));
             float t = 0.25 * (0.6 + dice), was = 0.0;
-            for (int i = 0; i < 34; i++) {
+            for (int i = 0; i < PUDDLES; i++) {
               vec3 q = p + ray * t;
               vec4 c = uProj * vec4(q, 1.0);
               vec2 at = c.xy / c.w * 0.5 + 0.5;
@@ -164,7 +166,7 @@ export class Film {
                 break;
               }
               was = t;
-              t *= 1.2;
+              t *= PUDDLE_STEP;
             }
           }
           #endif
@@ -175,9 +177,9 @@ export class Film {
           vec3 end = place(vUv);
           float whole = length(end), far = min(whole, REACH), sum = 0.0;
           vec3 way = end / whole;
-          for (int i = 0; i < 28; i++) sum += sunny(way * far * (float(i) + dice) / 28.0);
+          for (int i = 0; i < BEAM_STEPS; i++) sum += sunny(way * far * (float(i) + dice) / float(BEAM_STEPS));
           float toward = max(dot(way, uSunAt), 0.0);
-          sum /= 28.0;
+          sum /= float(BEAM_STEPS);
           // Where nothing casts a shadow there is no beam to see, only haze, and too much of that would wash out the land.
           sum *= mix(0.4, 1.0, min(1.0, 4.0 * sum * (1.0 - sum) + 2.0 * (1.0 - sum)));
           light += uShaft * uSun.z * sum * (1.0 - exp(-far * 0.006)) * (0.03 + 0.32 * toward * toward + 0.75 * pow(toward, 10.0));
@@ -336,9 +338,11 @@ export class Film {
     // Without shadows there is nothing to measure the light with.
     this.beams = light.light.castShadow ? look.beams : Math.min(1, look.beams);
     const on = (names: Record<string, number>): Record<string, number> => Object.fromEntries(Object.entries(names).filter(([, v]) => v));
+    // The last step works out more rays for each pixel, and not only more pixels.
+    const rays = look.fine === 2 ? 2.5 : 1;
     trace.defines = {
-      ...on({ TAPS: [0, 9, 18][look.corners], PUDDLES: look.puddles, BOUNCE: look.bounce, SOFT: Number(this.renderer.shadowMap.type === THREE.BasicShadowMap), DISTANT: Number(!!light.far) }),
-      BEAMS: this.beams, REACH: light.far ? '170.0' : '70.0',
+      ...on({ TAPS: Math.round([0, 9, 18][look.corners] * rays), PUDDLES: look.puddles && (rays > 1 ? 66 : 34), BOUNCE: Math.round(look.bounce * 16 * rays), SOFT: Number(this.renderer.shadowMap.type === THREE.BasicShadowMap), DISTANT: Number(!!light.far) }),
+      BEAMS: this.beams, BEAM_STEPS: Math.round(28 * rays), PUDDLE_STEP: rays > 1 ? '1.1' : '1.2', FAR_LIGHT: rays > 1 ? '10.0' : '7.0', REACH: light.far ? '170.0' : '70.0',
     };
     mix.defines = on({ HEAT: look.heat, BLUR: look.blur, STREAKS: look.streaks });
     print.defines = { ...on({ SHARPEN: look.sharpen, FLARE: look.flare }), GRAIN: look.grain ? '0.022' : '0.006' };
@@ -347,15 +351,17 @@ export class Film {
       shot.samples = look.smooth;
       shot.dispose();
     }
-    this.fresh = true;
+    this.setSize(this.wide, this.high);
   }
 
   setSize(w: number, h: number): void {
+    [this.wide, this.high] = [w, h];
+    const part = this.look.fine ? 1 : 2;
     this.shot.setSize(w, h);
     this.mixed.setSize(w, h);
     this.bloom.setSize(w, h);
-    this.glance.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
-    this.soft.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
+    this.glance.setSize(Math.ceil(w / part), Math.ceil(h / part));
+    this.soft.setSize(Math.ceil(w / part), Math.ceil(h / part));
     (this.trace.uniforms.uPx.value as THREE.Vector2).set(1 / w, 1 / h);
     this.fresh = true;
   }

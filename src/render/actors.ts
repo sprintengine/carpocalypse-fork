@@ -19,7 +19,7 @@ import { hardcoreOf, type Hardcore } from '../sim/hardcore';
 import type { Alarm } from '../alarm';
 import { FUSE, lastOf } from '../sim/last';
 import { RageBubbles } from './rage';
-import { MoveModels, swing } from './moves';
+import { MoveModels, swing, type Torch } from './moves';
 import { LooseWheels } from './wheels';
 
 /** Where somebody was after one step of the race. */
@@ -276,6 +276,8 @@ export class Actors {
         const y = s.wheelY + s.travel - 12 / 105 - drop;
         w.mount.position.y += (y - w.mount.position.y) * Math.min(1, dt * 25);
         w.spin.rotation.x = sim[0].spin;
+        // A flat tyre is only as high as its rim. A copy of the wheel that flies off keeps that shape.
+        w.spin.scale.set(1, v.round, v.round);
         // The front wheel of a bot's bike, which always slides, points down the road, whichever way the rest of it points.
         const slide = v.speed > 3 ? v.askew : 0;
         if (sim[0].front) w.mount.rotation.y = bike && !v.ride ? THREE.MathUtils.clamp(v.steerAngle * (slide ? 0.3 : 0.8) - slide, -0.8, 0.8) : v.shown;
@@ -298,10 +300,25 @@ export class Actors {
     this.loose.tick(dt * PACE);
     this.bombs.draw();
     this.rage.draw(dt, eye, (id) => this.list[id].model.root.position);
-    this.moves.draw(t);
+    this.moves.draw(t, this.torches());
     const game = lastOf(this.race);
     const last = alarm ? alarm.shown : game?.marked;
     if (game) this.fuse!.draw(last ? this.list[last.id].model : null, game.fuse / FUSE.each, alarm?.beat ?? 0, eye);
+  }
+
+  /** Where the tyres burn, with a number that stays the same for each of them. */
+  private torches(): Torch[] {
+    return this.race.racers.flatMap((r) => {
+      const { vehicle: v } = r;
+      const { model } = this.list[r.id];
+      if (!v.scorched || !v.crewed || r.gone) return [];
+      model.root.updateMatrixWorld(true);
+      return model.wheels.filter((w) => w.spin.visible).flatMap((w, k) => [0, 1].map((back) => {
+        // One tongue stands on the outside of the wheel, and the other one trails behind it.
+        const at = w.mount.localToWorld(new THREE.Vector3(Math.sign(w.mount.position.x) * 0.3, 0, back ? -v.spec.wheelR * 0.9 : 0.1));
+        return { x: at.x, y: at.y - v.spec.wheelR * 0.7, z: at.z, seed: r.id * 5.3 + k * 1.7 + back * 0.6, left: Math.min(1, v.scorched * 2) * (0.9 + v.spec.wheelR * 0.6) };
+      }));
+    });
   }
 
   /** Turns somebody green in 0.4 seconds, with a flash at the end of it, or makes them healthy again. */

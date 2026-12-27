@@ -43,7 +43,7 @@
           <p id="does"></p>
           <div class="bars">Speed<u></u>Grip<u></u>Weight<u></u></div>
         </div>
-        <div id="picks"><div id="extras"><button id="shop">Parts</button><button id="chains" aria-label="Tyre chains: more grip, lower top speed">Tyre chains</button></div></div>
+        <div id="picks"><div id="extras"><button id="shop">Parts</button><button id="chains" aria-label="Tyre chains: more grip, also on oil, but a lower top speed">Tyre chains</button></div></div>
         <div id="fit">
           <p id="points"></p>
           <div id="parts"></div>
@@ -164,7 +164,7 @@
         <label>Sounds <input data-part="sounds" type="range" /></label>
         <div class="levels" role="group" aria-label="Graphics"><span>Graphics</span></div>
         <p role="status"></p>
-        <button id="finer">All graphics options</button>
+        <div id="more"><button id="fps">Show FPS</button></div>
         <button id="gas" hidden>Automatic gas</button>
         <div id="controls"></div>
         <button id="usual">Default controls</button>
@@ -174,11 +174,11 @@
       <div id="graphics" role="group" aria-label="Graphics options">
         <header>
           <button id="coarser" aria-label="Back">←</button>
-          <h2>Graphics</h2>
-          <button id="plain">Undo all changes</button>
-          <p id="about-option">Every option can be changed by itself. Yellow ones are your own</p>
+          <h2>Custom graphics</h2>
+          <p id="about-option">Pick every option yourself. Yellow ones are not as in the preset that you started from</p>
           <p role="status"></p>
         </header>
+        <div id="from" class="levels" role="group" aria-label="Start from"><span>Start from</span></div>
         <div id="options"></div>
       </div>
     </section>

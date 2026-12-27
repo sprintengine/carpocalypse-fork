@@ -33,13 +33,13 @@ import { Ragdoll } from './ragdoll';
 import { RIDE } from './ride';
 import { ROADS } from './roads';
 import type { Rules } from './rules';
-import { HEFT, LIGHT } from './weight';
+import { HEFT, LIGHT, SADDLE } from './weight';
 import { BURST, Style, type Award, type Way } from './style';
 import { FIGHT, PAINT, startOf, teamed, teamOf, type Teams } from './teams';
 import { Surf } from './surf';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
-import { G_WORLD, GRAVITY, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
+import { FLAT, G_WORLD, GRAVITY, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
 
 export const DT = 1 / 60;
 export const RACERS = 20;
@@ -73,6 +73,10 @@ export type RaceEvent =
   /** Somebody has called down a disaster, which begins near `at`, and a piece of it has hit somebody. */
   | { type: 'strike'; id: number; at: V3 }
   | { type: 'crushed'; id: number; by: number; at: V3 }
+  /** The fire has popped somebody's tyres, or water has put it out. */
+  | { type: 'pop' | 'doused'; id: number; at: V3 }
+  /** A puddle of oil has caught fire. `id` is whose fire that was. */
+  | { type: 'lit'; id: number; at: V3 }
   /** Somebody drove boldly, and got some boost for it. */
   | { type: 'style'; id: number; way: Way }
   /** A bot has lost its temper, and is after somebody. */
@@ -119,6 +123,10 @@ export interface Moving {
   thrown: boolean;
   /** The wheels that are off, with one bit for each. */
   lost: number;
+  /** The fire has popped their tyres. */
+  flat: boolean;
+  /** Whose fire burns on their tyres, or null. */
+  burntBy: number | null;
   /** They have only just dropped a bomb. */
   bomb: boolean;
   /** They have just been put back on the road, and others go through them. */
@@ -227,6 +235,9 @@ export const initPhysics = (): Promise<void> => (ready ??= RAPIER.init());
 /** The number of the square of the land that a place is in. A square is 8 metres wide. */
 const squareOf = (x: number, z: number): number => Math.floor(x / 8) * 10_000 + Math.floor(z / 8);
 
+/** How far from the middle people start where there are two roads, in metres. */
+const PAIR = 2.6;
+
 /** How many metres before a leap somebody is put back, so that they are fast enough for it. */
 const RUN_UP = 60;
 
@@ -330,20 +341,24 @@ export class Race {
     });
 
     this.crew = mode === 'convoy' ? new Crew(people, seed, sides) : null;
-    // People start in the middle of the grid, so there is somebody to chase and somebody behind.
+    // Everybody draws lots for their place, so anybody can start in front or at the back. The lots of people come from dice of
+    // their own, so that a race is otherwise the same for a seed, however many people are in it.
     const slots = Array.from({ length: count }, (_, i) => i);
-    const mid = Math.floor(count * 0.6);
-    // The same bots come to every race, so they draw lots for their places.
+    const lots = rng(seed * 17 + 5);
     for (let id = 0; id < count; id++) {
       const person = id < people.length;
-      const slot = this.crew ? this.crew.slot[id] : person ? slots.splice(Math.min(mid - id, slots.length - 1), 1)[0] : slots.splice(Math.floor(this.rand() * slots.length), 1)[0];
+      const slot = this.crew ? this.crew.slot[id] : slots.splice(Math.floor((person ? lots : this.rand)() * slots.length), 1)[0];
       const { arena } = track.map;
       const mind = person ? null : this.castOf(id);
       const kind = mind ? mind.kind : people[id];
       const row = Math.floor(slot / 4);
-      const lane = ((slot % 4) - 1.5) * 4;
+      // Four stand side by side, on one wide road or two on each of two roads.
+      const across = (slot % 4) - 1.5;
+      const pair = track.starts.length > 1;
+      const road = pair ? track.starts[across < 0 ? 0 : 1] : track.main;
+      const lane = pair ? (slot % 2 ? 1 : -1) * PAIR : across * 4;
       const s = (track.startS - 5 - row * 7.5 + track.length) % track.length;
-      const p = track.sampleAt(track.main, s);
+      const p = track.sampleAt(road, s);
       // Infected has its own places, which it hands out before every round.
       const spot = arena && startOf(arena, teamOf(id), (id >> 1) % (FIGHT.size * 2));
       const at = spot ? v3(spot.x, track.heightAt(spot.x, spot.z) + 1.1, spot.z) : this.roadPoint(p, lane, 1.1);
@@ -351,8 +366,8 @@ export class Race {
       if (arena) vehicle.lavaAt = (x, z) => this.lavaAt(x, z);
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: teamed(mode) ? PAINT[teamOf(id)] : this.crew ? CREW_PAINT + this.crew.side[id] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
-        s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, outAt: null, gone: false, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
+        s, progress: -5 - row * 7.5, route: arena ? track.main : road, offTrack: 0, ragdoll: null, finishedAt: null, outAt: null, gone: false, place: slot + 1,
+        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: across * 3.6, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
@@ -589,7 +604,7 @@ export class Race {
     const { track } = this;
     let route = r.route;
     let s = r.s - 6;
-    if (!track.net && route !== track.main && s <= route.s0) route = track.main;
+    if (!track.net && route !== track.main && !route.start && s <= route.s0) route = track.main;
     // Whoever comes to rest just before a leap goes back far enough for a run-up, or they would only drop into the gap.
     const lip = track.net ? undefined : route.samples.find((q) => !q.solid && q.s > s && q.s < s + RUN_UP);
     if (lip && track.sampleAt(route, s).solid) s = lip.s - RUN_UP;
@@ -648,6 +663,11 @@ export class Race {
       r.vehicle.crewed = true;
     }
     r.vehicle.lost = m.lost;
+    // Only their own computer knows whether the fire was put out in time. The next message comes long before this is over.
+    r.vehicle.flat = m.flat ? Math.max(r.vehicle.flat, FLAT.told) : 0;
+    const fire = m.burntBy !== null && m.burntBy < this.racers.length;
+    r.vehicle.scorched = fire ? Math.max(r.vehicle.scorched, FLAT.told) : 0;
+    if (fire) Object.assign(r.vehicle, { burntBy: m.burntBy, oiled: 0 });
     if (m.ghost && !r.vehicle.ghost) this.haunt(r);
     r.vehicle.ghost = m.ghost;
     if (m.bomb && r.dropped > TOLD * 2) this.bombs.drop(r);
@@ -830,9 +850,9 @@ export class Race {
       if (v.nitro < BOOST.seconds / 2) this.events.push({ type: 'boost', id: r.id });
       v.nitro = BOOST.seconds;
       v.double = isDouble(strip.top) ? BOOST.seconds : 0;
-      // A bike is light and fast already, so it gets less. Otherwise it flies past the landings.
+      // A bike is light and fast already, so it gets less. Otherwise it flies past the landings. A heavy one needs all of a double strip.
       const top = isDouble(strip.top) && v.kind !== 'bike' && v.weight.fall <= 1 ? DOUBLE.light : strip.top;
-      v.nitroTop = 1 + (top - 1) * (v.kind === 'bike' ? BOOST.bike : 1);
+      v.nitroTop = 1 + (top - 1) * (v.kind === 'bike' && !(v.double && v.weight.fall > 1) ? BOOST.bike : 1);
     }
   }
 
@@ -896,7 +916,7 @@ export class Race {
         const bike = r.vehicle.kind === 'bike';
         r.vehicle.pro = own && !bike;
         r.vehicle.ride = own && bike ? RIDE : null;
-        const weight = r.vehicle.pro ? HEFT : LIGHT;
+        const weight = r.vehicle.pro ? HEFT : r.vehicle.ride ? SADDLE : LIGHT;
         // A new weight balances the car anew, so this only happens when it changes.
         if (r.vehicle.weight !== weight) r.vehicle.weight = weight;
       }

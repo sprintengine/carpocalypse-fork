@@ -15,6 +15,10 @@ pays twice as much.
 - `loop: true` makes it a lap, and `finish` is then the length of the lap. Every way round has to go through the place at 0,
   and a lap needs at least two ways after each other.
 - The start line needs 42 metres of road behind it, on the first way.
+- A race map has two roads from the start, and half of the racers begin on each. The second one is a way with `start: 'left'` or
+  `'right'`, the side of the first way on which it lies. It comes from a place of its own at 0, to which no way leads, and it is the last way
+  in the list. Let it meet the first one 200 to 500 metres after the start line. `startRoad` in `startroad.ts` draws one beside another road.
+  Both should take about equally long, so give the quicker one a few more bends or the slower one a boost strip. `tests/starts.test.ts` checks the rest.
 - `curve` makes a smooth road out of a few points, and `stretch` cuts a part out of one. Both are in `../track`.
 - Two ways may also touch, side by side on the same level, so that people can bump each other and swap. Their middles then lie
   as far apart as their half widths together. Let them touch about as far along the one as along the other, so that nobody
@@ -32,7 +36,7 @@ pays twice as much.
 | Ledge | `ledge`, `ledges` | On one side or on both. |
 | Narrow road | `widths` | |
 | Ground | `ground`, `patches` | The kinds are in `grounds` of the map: grip, top speed, bumps, colour. They fade into each other. |
-| Boost strip | `strips` | With `heavy`, only the cars of people feel it. They fall faster than bots and bikes, which would fly too far. With `top: DOUBLE.top` it is an orange double strip, for a jump that heavy cars only just make. Bots and bikes get a normal push from it. |
+| Boost strip | `strips` | With `heavy`, only people feel it. Their cars and bikes fall faster than those of bots, which would fly too far. With `top: DOUBLE.top` it is an orange double strip, for a jump that heavy cars only just make. Bots get a normal push from it. |
 | Trees in the road | `posts` | Bots pass them on either side. The map puts the trees there itself, in `scatter`. |
 | Lava right beside the road | `bank` | A small number gives a steep edge. |
 

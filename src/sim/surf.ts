@@ -159,6 +159,7 @@ export class Surf {
     }
     if (!wet[r.id]) race.events.push({ type: 'wave', id: r.id, at: v.pos });
     wet[r.id] = true;
+    v.douse();
     const light = LIGHT[v.kind];
     const now = v.body.linvel();
     const pace = Math.hypot(now.x, now.z);

@@ -291,18 +291,20 @@ test('after a hold-up the picture of a vehicle glides to its new place, and does
   const r = race.racers[0];
   const { body } = r.vehicle;
   const shown = (): { x: number; y: number; z: number } => seen(r).pos;
-  const still = { controls: { ...r.controls }, thrown: false, lost: r.vehicle.lost, bomb: false, ghost: false, armed: true, move: { uses: r.uses, whom: [], seen: 0 }, fills: 0, gold: false, holds: false, calls: false, falls: 0 };
+  const still = { controls: { ...r.controls }, thrown: false, lost: r.vehicle.lost, flat: false, burntBy: null, bomb: false, ghost: false, armed: true, move: { uses: r.uses, whom: [], seen: 0 }, fills: 0, gold: false, holds: false, calls: false, falls: 0 };
   const { x, y, z } = body.translation();
   const news = (far: number, vel = { x: 12, y: 0, z: 0 }) => ({ ...still, pos: { x: x + far, y, z }, rot: { ...body.rotation() }, vel, ang: { x: 0, y: 0, z: 0 } });
   const before = { ...shown() };
   race.follow(r, news(10), 0);
   expect(gap(body.translation(), { x: x + 10, z })).toBeLessThan(0.01);
   expect(gap(shown(), before)).toBeLessThan(0.01);
-  let old = { ...before };
+  // How far the picture is from the vehicle. The vehicle itself may drive as fast as it likes, over a boost strip for one.
+  const off = (): { x: number; z: number } => ({ x: shown().x - r.vehicle.pos.x, z: shown().z - r.vehicle.pos.z });
+  let old = off();
   for (let i = 0; i < 60; i++) {
     race.step();
-    expect(gap(shown(), old)).toBeLessThan(0.9);
-    old = { ...shown() };
+    expect(gap(off(), old)).toBeLessThan(0.5);
+    old = off();
   }
   expect(r.ease).toBeNull();
   // Whoever is put back on the road stands still there, and nobody should see them fly to it.

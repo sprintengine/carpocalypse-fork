@@ -65,6 +65,8 @@ function meets(map: MapId, seed: number, careful: boolean): boolean {
   // A bot is at the wheel. Whoever is careful looks up early, and the others do not see it coming.
   Object.assign(c, { salt: careful ? 0 : 7 });
   r.bot = true;
+  // They keep to the left, whichever place they drew at the start.
+  r.lane = -5.4;
   const { s, t } = c.plan.meets(track.main);
   const { a, b } = c.plan.at(t)!;
   const mid = mul(add(a, b), 0.5);

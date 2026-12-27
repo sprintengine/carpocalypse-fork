@@ -5,7 +5,7 @@ import { DOOM, PICKUP, pieceAt, type Pickup } from '../src/sim/pickups';
 import { type Moving, DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import { RIDE } from '../src/sim/ride';
 import { len, sub } from '../src/sim/vec';
-import { HEFT } from '../src/sim/weight';
+import { HEFT, SADDLE } from '../src/sim/weight';
 import { HOME, MOBILE, racing, WIFI } from './network';
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -20,6 +20,8 @@ function put(race: Race, r: Racer, s: number, lane = 0, speed = 0): void {
   const p = track.sampleAt(route, s);
   r.vehicle.place(race['roadPoint'](p, lane, 1), Math.atan2(p.tx, p.tz), speed);
   Object.assign(r, { s: p.s, route, progress: p.s - track.startS, wait: 0, burn: 0 });
+  // Where they drew their places at the start says nothing any more.
+  race['order'].sort((a, b) => b.progress - a.progress);
 }
 /** A race that is under way. Everybody except the first few has finished and stands out of the way. */
 function begun(map: MapId = 'canyon', people = 2): Race {
@@ -580,7 +582,7 @@ test.each(KINDS)('a golden boost makes a %s of a person faster than a normal one
     const race = new Race(trackOf('yard'), [kind], 5, undefined, undefined, undefined, 'test');
     const [a] = race.racers;
     const v = a.vehicle;
-    if (kind === 'bike') v.ride = RIDE;
+    if (kind === 'bike') Object.assign(v, { ride: RIDE, weight: SADDLE });
     else Object.assign(v, { pro: true, weight: HEFT });
     v.place({ x: -200, y: race.track.heightAt(-200, -8) + 1, z: -8 }, Math.PI / 2, v.spec.vmax * 0.9);
     let best = 0;

@@ -36,6 +36,13 @@ A hit on a wheel knocks that wheel off. You can drive on with three, slower and 
 after ten seconds. Losing a second wheel, a very big crash or lying on the roof makes a wreck: the driver flies out, all the wheels
 come off, and the vehicle is back on the road after a few seconds.
 
+On every race map two roads lead from the start, with half of the vehicles on each. They meet 250 to 450 metres further on, when everybody is up to speed.
+On a lap nobody comes back to the second one. Everybody draws lots for their place, so you may stand on either road, in the front row or in the last one.
+In Convoy the slow vehicles always stand in front, and a whole team starts on one road.
+
+A bomb or a missile takes the back wheel off a bike. The rider scrapes along on its tail for ten seconds, at about two thirds of the speed, and
+the next hit throws them off. A crash throws them off at once.
+
 Whoever leaves the road is put back on it, but has to stand there for two seconds. The key that puts you back costs the same.
 Bikes wait only one second, because they come off more often. Until they are up to speed again they blink, and everybody goes through them.
 
@@ -45,12 +52,12 @@ against it ends it. A tyre that brakes or pulls has less left for turning, and w
 spins round. The buggy pulls mostly with its back wheels. They are heavy, too: the body leans and dives, the nose takes a moment to
 come round, and they come down from a jump sooner. The bots drive in a simpler way.
 
-Tyre chains are a free choice in the garage, for every vehicle. They grip better everywhere, and most of all in mud, snow and on ice,
-but the top speed is 12 percent lower, or 8 percent for the Juggernaut, also with your own boost. Everybody sees who has them on. Oil on the tyres makes them useless for as long as it lasts. Bots drive without, and whoever jumps into a race brings their own.
+Tyre chains are a free choice in the garage, for every vehicle but the Goliath. They grip better everywhere, and most of all in mud, snow and on ice,
+but the top speed is 12 percent lower, or 8 percent for the Juggernaut, also with your own boost. Everybody sees who has them on. They also cut through oil, which then costs less than half of the grip that it costs others. The Goliath always has them. It is built for them, so there they only help against oil. Other bots drive without, and whoever jumps into a race brings their own.
 
 A bike has the same kind of tyres. In slow bends it goes where its front wheel points. From about
 50 km/h on, the back comes out in a bend and stays out for as long as you steer. When you let go, the bike goes off to where it points. The handbrake throws the back out at any speed. The brake puts the weight on the
-front wheel, so the bike turns in more sharply. Whoever brakes lets go of the gas and the boost, even with those keys still down.
+front wheel, so the bike turns in more sharply. Whoever brakes lets go of the gas and the boost, even with those keys still down. It comes down from a jump as soon as the cars do.
 
 A slide round a bend that ends cleanly fills up some of your boost, and one that goes too far spins you round.
 In the air, gas lifts the nose and the brake drops it. Land in line with the ground for a short burst of speed,
@@ -63,16 +70,17 @@ ram with the boost on hits twice as hard. Bots do that too, and they go for peop
 three end up on a podium, beside awards for things like the longest jump.
 
 Everybody has one bomb for the whole race, and in infected one for each round. It costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
-it, which costs them a wheel or throws them off their bike. In every game but infected nobody can drop one in the first 15 seconds, while everybody is still close together. In a heist that is so after the start of every round. Bots drop them too, mostly in front of people.
+it, which costs them a wheel. In every game but infected nobody can drop one in the first 15 seconds, while everybody is still close together. In a heist that is so after the start of every round. Bots drop them too, mostly in front of people.
 
 The Juggernaut is the longest vehicle, and slow without its boost. Its back wheels steer as well while it goes slowly, so it gets
 round a tight bend as easily as a jeep. At speed it needs as much room as a truck.
 
 Every vehicle has a special move of its own, in every game. A ring on the screen fills until it is ready again. The Warhound fires a
-missile that turns after whoever is ahead, and a bracket shows who that is. The Goliath swings up its bumper and throws whoever is right
-in front of it into the air. The jets of the Banshee lift it over other vehicles. The Reaper dashes off and leaves a trail of fire, and
-burning tyres are slow. The Juggernaut opens the valve of its tank, and whoever follows it into the oil slides as on ice until it has
-worn off, or until a river washes it off. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
+missile that turns after whoever is ahead, and a bracket shows who that is. A hit costs them a wheel. The Goliath swings up its bumper and throws whoever is right
+in front of it into the air. The jets of the Banshee lift it over other vehicles. The Reaper dashes off and leaves a trail of fire. It sets your
+tyres alight, which is slow, and after a second and a half they pop. Flat tyres hold badly for six seconds. No fire does anything to the wheels of a Reaper. The Juggernaut opens the valve of its tank, and whoever follows it into the oil slides as on ice until it has
+worn off, or until a river washes it off. Fire and burning tyres set oil alight, and then the whole trail burns for six seconds. Water puts burning tyres out,
+and whoever gets there in time keeps them. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
 
 In a race, things hang over the road that anybody can pick up, and each goes to only one driver. Whoever is in first place gets none of them, and they look dim to them. The red flash of lightning fills up your special
 move at once, and is back after seven seconds. The violet rock is rarer, and it is a disaster that you can call down on whoever leads: a rockslide in Red
@@ -281,9 +289,9 @@ The settings hold your name, the volume of the music and of everything else, the
 everything in this table except the settings themselves. A race alone waits while they are open. A race with friends goes on.
 During a race they also have a button to leave it, and a bot then drives on for you.
 
-Graphics has five presets and Auto, which never picks Extreme by itself. Extreme is meant for cards like an RTX 3080. Under All graphics
-options every part of the picture can be changed by itself, on top of the preset. Most effects change at once. Textures, plants, vehicles,
-the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. The game draws at most about 60 pictures per second, which keeps a laptop cool, and Frames per second changes that. Extreme has no limit. In menus that nobody touches, and beside another window, 30 are enough, and the landing page stands still after a minute. Show speed puts the pictures per second on the screen. In a race with friends it shows, in place of their size, the ping (how long a message takes to the server and back), and the longest wait for news from the server in the last ten seconds.
+Graphics has five presets and Auto, which never picks Extreme by itself. Auto starts on Medium. On a computer it measures in the first race of every visit how long the graphics card works on a picture. For the next visit it picks the best preset that needs at most about 10 of the 16 milliseconds, and tries a better one when that might fit. Phones stay on Medium, or go down to Low when they cannot keep up. View distance sets how far away plants, buildings, and fine ground show, and how clear the air is. Extreme is meant for cards like an RTX 3070 or 3080: it adds real depth to ground and rock, thick grass, shadows of 8192 pixels, and light that is worked out for every pixel. Custom, next to them, opens a page
+where every part of the picture can be picked by itself, starting from any preset. It keeps your choices when you try a preset and come back. Most effects change at once. View distance, textures, plants, vehicles,
+the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. The game draws at most about 60 pictures per second, which keeps a laptop cool, and Frames per second changes that. Extreme has no limit. In menus that nobody touches, and beside another window, 30 are enough, and the landing page stands still after a minute. Show FPS, also on the first page of the settings, puts the frames per second on the screen, and how many milliseconds the graphics card needs for each where the browser tells. At 60 per second it has 16. In a race with friends it shows, in place of their size, the ping (how long a message takes to the server and back), and the longest wait for news from the server in the last ten seconds.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
 D-pad moves around, A says yes and B goes back. While you watch others, B goes to the results, and A to the next one or, where there is a button for it, to the next race. On a keyboard Backspace goes to the results, Enter presses the yellow button and any other key goes to the next one. On the cards, in a room and on the results the stick picks what A presses, and Menu always means the yellow button. LB and RB change the map on the cards. X changes your vehicle there and opens the parts in the garage, Y puts the tyre chains on or takes them off in the garage, and View turns

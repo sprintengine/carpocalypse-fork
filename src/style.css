@@ -131,9 +131,9 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 .levels button { padding: 0 .4em; border-bottom: 3px solid transparent; opacity: .75; }
 .levels [aria-pressed="true"] { opacity: 1; border-color: #ffd21f; }
 #settings p { padding-left: 5.5em; font-weight: 600; font-size: .8em; opacity: .85; }
-#gas { justify-self: start; padding: 0; }
-#gas::after { content: "Off"; margin-left: .6em; opacity: .7; }
-#gas[aria-pressed="true"]::after { content: "On"; }
+#gas, #fps { justify-self: start; padding: 0; }
+#gas::after, #fps::after { content: "Off"; margin-left: .6em; opacity: .7; }
+#gas[aria-pressed="true"]::after, #fps[aria-pressed="true"]::after { content: "On"; }
 @media (orientation: landscape) {
   .touch #settings > div:not(#graphics) { grid-template-rows: repeat(6, auto) 1fr auto; }
   .touch :is(#close, #quit), .touch.touch #usual:not([hidden]) { grid-row: 8; }
@@ -153,7 +153,8 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #quit { display: none; grid-row: 7; grid-column: 1; justify-self: end; margin-top: clamp(6px, 2.4vh, 24px); padding: 0 .4em; }
 .race #quit { display: block; }
 @media (orientation: portrait) { .driven #controls, .driven #usual:not([hidden]) { grid-column: 1; grid-row: auto; } #close, #quit { grid-row: auto; } #quit { justify-self: start; } }
-#finer { justify-self: start; margin-left: 4em; padding: 0 .4em; border-bottom: 3px solid rgb(255 255 255 / .45); }
+/* This is about the graphics, so it stands below the words for those. */
+#more { display: flex; flex-wrap: wrap; column-gap: 1.2em; padding-left: 4em; }
 /* All the graphics options are on one side, so that people see what they change. */
 #settings.finer { background: none; scroll-padding-top: 11em; }
 #settings.finer > div:not(#graphics) { display: none; }
@@ -165,8 +166,8 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #about-option { min-height: 3.75em; }
 #graphics [role="status"] { color: #ffd21f; }
 #coarser { padding: 0 .4em; font-size: 1.4em; }
-#plain { font-size: .85em; text-decoration: underline; }
-#plain[hidden] { display: none; }
+#from { margin-top: .5em; font-size: .9em; }
+#from span { width: 100%; font-size: .95em; opacity: .7; }
 #options h3 { margin: .7em 0 .1em; font-size: .85em; opacity: .7; }
 #options button { display: flex; align-items: center; gap: .6em; width: 100%; padding: 0 .3em; }
 #options kbd { min-width: 3.4em; margin-left: auto; padding: 0 .5em; border-radius: .25em; font: inherit; font-size: .9em; line-height: 1.5; text-align: center; background: rgb(255 255 255 / .16); }

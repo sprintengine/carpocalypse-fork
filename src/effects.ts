@@ -382,8 +382,11 @@ export class Effects {
       if (e.move === 'flip') {
         fx.burst(e.at, 14, 6, 5, { kind: 'glow', colour: '#ffcf5a', size: 0.17, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
         fx.burst(e.at, 12, 5, 3, { colour: '#c9a27c', size: 1.5, life: 1, alpha: 0.55, grow: 2 });
-      } else if (e.move === 'fire') fx.burst(e.at, 14, 3, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.6, life: 0.45, alpha: 1, grow: -0.6 });
-      else if (e.move === 'oil') {
+      } else if (e.move === 'fire') {
+        fx.burst(e.at, 14, 3, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.6, life: 0.45, alpha: 1, grow: -0.6 });
+        // There is time to look for water before they pop.
+        if (me && !demo) this.shout('Tyres on fire!', true);
+      } else if (e.move === 'oil') {
         fx.burst(e.at, 12, 4, 3, { kind: 'drop', colour: '#0b090a', size: 0.2, life: 0.8, alpha: 1, gravity: 12, grow: 0 });
         // Otherwise nobody would know why the wheel does nothing any more.
         if (me && !demo) this.shout('Oil!', true);
@@ -441,6 +444,19 @@ export class Effects {
     } else if (e.type === 'reset') {
       // In front of the tanker is far away from where they were.
       if (me && on.heist && !on.heist.game.isTanker(race.racers[mine])) this.chase.cut(race.racers[mine].vehicle.fwd);
+    } else if (e.type === 'pop') {
+      fx.burst(e.at, this.lean ? 8 : 18, 6, 4, { kind: 'drop', colour: '#17130f', size: 0.24, life: 0.9, alpha: 1, gravity: 12, grow: 0 });
+      fx.burst(e.at, 8, 4, 2, { colour: '#3a3330', size: 1.2, life: 1, alpha: 0.6, grow: 2 });
+      this.sound.pop(this.heard(e, on));
+      if (me) this.chase.jolt(0.5);
+      if (me && !demo) this.shout('Tyres popped!', true);
+    } else if (e.type === 'doused') {
+      fx.burst(e.at, this.lean ? 8 : 18, 3, 4, { colour: '#f0fbff', size: 1.4, life: 1.2, alpha: 0.7, grow: 2.2 });
+      this.sound.burn(this.heard(e, on) * 0.4);
+      if (me && !demo) this.shout('Fire out!');
+    } else if (e.type === 'lit') {
+      fx.burst(add(e.at, v3(0, 0.4, 0)), this.lean ? 2 : 5, 2, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.8, life: 0.5, alpha: 1, grow: -0.6 });
+      this.sound.burn(this.heard(e, on) * 0.7);
     } else if (e.type === 'fence') {
       scenery.hide(e.prop);
       const p = props[e.prop];
@@ -473,8 +489,12 @@ export class Effects {
     for (const e of document.querySelectorAll('#move, .trick')) e.classList.add('known');
   }
 
-  /** The smoke behind missiles that are near enough to be seen. */
+  /** The smoke behind missiles and over burning oil that are near enough to be seen. */
   private smoke(dt: number, { stage: { fx }, race }: Playing): void {
+    for (const p of race.moves.pools) {
+      if (!p.lit || Math.random() > dt * (this.lean ? 1.2 : 3) || this.camera.position.distanceToSquared(p.pos as THREE.Vector3) > 140 ** 2) continue;
+      fx.emit(add(p.pos, v3((Math.random() - 0.5) * 3, 1.4, (Math.random() - 0.5) * 3)), v3(0, 3.2, 0), { colour: '#1b1716', size: 1.5, life: 1.9, alpha: 0.5, grow: 2.4 });
+    }
     for (const m of race.moves.missiles) {
       if (this.camera.position.distanceToSquared(m.pos as THREE.Vector3) > 140 ** 2) continue;
       // It flies a metre or more in a frame, so the smoke is spread along the way.

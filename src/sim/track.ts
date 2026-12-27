@@ -1,5 +1,5 @@
 import { buildNet, type Deck } from './course';
-import type { Ground, Jump, MapData, Net, P, Surface } from './maps/map';
+import type { Ground, Jump, MapData, Net, P, Side, Surface } from './maps/map';
 import { nearestOf } from './nearest';
 import { clamp, lerp, noise, smoothstep } from './noise';
 
@@ -62,6 +62,8 @@ export interface Route {
   end?: number;
   /** What stands in this road. */
   posts?: Post[];
+  /** On which side of the main road it lies, when it is a second road from the start. */
+  start?: Side;
 }
 
 /** Something in the road that everybody has to go round, as a position on the lap, a place across the road and a radius. */
@@ -233,6 +235,8 @@ export class Track {
   readonly round: boolean;
   /** The main road and all the others. */
   readonly routes: Route[];
+  /** The roads on which people start, from left to right. Most maps for a race have two. */
+  readonly starts: Route[];
   readonly decks: Deck[] = [];
   /** On a map with ways: how far each grid corner is from the edge of the nearest road, up to 24 metres. */
   private readonly edges: Float32Array | null = null;
@@ -256,6 +260,7 @@ export class Track {
       [this.main, ...this.branches] = routes;
       this.decks = decks;
       this.edges = edges;
+      this.starts = this.startRoads();
       this.length = map.net.loop ? map.net.finish : Math.max(...routes.map((r) => r.s1));
       if (map.grounds) [this.grips, this.tops] = this.hold(Object.values(map.grounds));
       return;
@@ -263,7 +268,7 @@ export class Track {
     this.main = buildRoute('main', map.main.points, true, map.main.half);
     this.length = this.main.samples.length * this.main.step;
     if (map.bumps) for (const p of this.main.samples) p.y += map.bumps(p.s);
-    this.branches = map.branches.map((b) => buildRoute(b.name, b.points, false, b.half, b.jump));
+    this.branches = map.branches.map((b) => ({ ...buildRoute(b.name, b.points, false, b.half, b.jump), start: b.start }));
     for (const b of this.branches) {
       const first = b.samples[0];
       const last = b.samples[b.samples.length - 1];
@@ -272,7 +277,13 @@ export class Track {
       for (const p of b.samples) p.s = lerp(b.s0, b.s1, p.d / last.d);
     }
     this.routes = [this.main, ...this.branches];
+    this.starts = this.startRoads();
     this.buildTerrain();
+  }
+
+  private startRoads(): Route[] {
+    const on = (side: Side): Route[] => this.branches.filter((b) => b.start === side);
+    return [...on('left'), this.main, ...on('right')];
   }
 
   /** How far people race, from the start line to the finish. */

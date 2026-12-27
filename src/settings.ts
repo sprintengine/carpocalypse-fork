@@ -3,16 +3,17 @@ import { ACTIONS, bind, buttonName, isKey, keyNames, USUAL, type Action, type Bi
 import type { Input } from './input';
 import { Graphics } from './graphics';
 import type { Rate } from './rate';
-import { changes, choose, chosen, LEVELS, reloads, unchange, type Level, type Look } from './render/level';
+import { changes, chosen, custom, isCustom, LEVELS, preset, reloads, type Level, type Look } from './render/level';
 import { keepVolume, type Part } from './volume';
 
-const TEXT: Record<Level | 'auto', [name: string, about: string]> = {
+const TEXT: Record<Level | 'auto' | 'custom', [name: string, about: string]> = {
   auto: ['Auto', 'Picks what suits this device'],
   low: ['Low', 'For old phones'],
   medium: ['Medium', 'For laptops, tablets and phones'],
   high: ['High', 'For desktop computers'],
   ultra: ['Ultra', 'For fast graphics cards'],
   extreme: ['Extreme', 'For the fastest graphics cards'],
+  custom: ['Custom', 'You pick every option'],
 };
 const DOES: Record<Action, string> = {
   go: 'Go', brake: 'Brake', left: 'Left', right: 'Right', handbrake: 'Handbrake', boost: 'Boost', bomb: 'Drop a bomb', move: 'Special move', behind: 'Look behind', reset: 'Back to the road',
@@ -77,28 +78,31 @@ export class Settings {
   private graphics(auto: Level, rate: Rate, film: boolean): void {
     const list = this.panel.querySelector('.levels')!;
     const [about, again] = this.panel.querySelectorAll<HTMLElement>('[role="status"]');
-    const buttons = (['auto', ...LEVELS] as const).map((level) => {
+    const buttons = (['auto', ...LEVELS, 'custom'] as const).map((level) => {
       const b = document.createElement('button');
       b.textContent = TEXT[level][0];
       b.addEventListener('click', () => {
-        if (b.ariaPressed === 'true' && !Object.keys(changes()).length) return;
-        choose(level === 'auto' ? null : level);
-        unchange();
-        changed();
+        if (b.ariaPressed !== 'true') {
+          if (level === 'custom') custom(chosen() ?? auto);
+          else preset(level === 'auto' ? null : level);
+          changed();
+        }
+        if (level === 'custom') finer(true);
       });
       list.append(b);
       return [level, b] as const;
     });
-    const all = new Graphics(auto, rate, () => changed());
+    const all = new Graphics(auto, Object.fromEntries(LEVELS.map((l) => [l, TEXT[l][0]])) as Record<Level, string>, rate, () => changed());
     const began = all.look;
     const write = (): void => {
       this.late = reloads(began, all.look, film);
-      const now = chosen() ?? 'auto';
+      const now = isCustom() ? 'custom' : chosen() ?? 'auto';
       const own = Object.keys(changes()).length;
+      const from = TEXT[chosen() ?? auto][0];
       for (const [level, b] of buttons) b.ariaPressed = String(level === now);
       const landing = document.body.matches('.menu[data-screen="home"]');
       again.textContent = this.late ? (landing ? 'Loads again when you are done' : 'Some of it changes when you are back at the start screen') : '';
-      about.textContent = [again.textContent || (now === 'auto' ? `${TEXT.auto[1]}: ${TEXT[auto][0].toLowerCase()}` : TEXT[now][1]), ...(own ? [`${own} ${own === 1 ? 'change' : 'changes'} of your own`] : [])].join(', ');
+      about.textContent = again.textContent || (now === 'auto' ? `${TEXT.auto[1]}: ${TEXT[auto][0].toLowerCase()}` : now !== 'custom' ? TEXT[now][1] : own ? `${from} with ${own} ${own === 1 ? 'change' : 'changes'} of your own` : `${TEXT.custom[1]}, starting from ${from}`);
       all.write();
     };
     const changed = (): void => {
@@ -109,8 +113,13 @@ export class Settings {
       this.input.tell(null);
       this.panel.classList.toggle('finer', on);
       this.panel.scrollTop = 0;
+      (on ? this.panel.querySelector<HTMLElement>('#coarser') : buttons.at(-1)![1])!.focus();
     };
-    this.panel.querySelector('#finer')!.addEventListener('click', () => finer(true));
+    const fps = this.panel.querySelector<HTMLElement>('#fps')!;
+    const told = (): void => void (fps.ariaPressed = String(rate.on));
+    fps.addEventListener('click', () => (rate.on = !rate.on));
+    rate.told.push(told);
+    told();
     this.panel.querySelector('#coarser')!.addEventListener('click', () => finer(false));
     write();
   }

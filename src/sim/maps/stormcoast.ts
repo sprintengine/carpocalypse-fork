@@ -1,7 +1,7 @@
 import type { Shore } from '../surf';
 import { coastLand } from './coastland';
 import { beside, HALF, onCoast } from './coastroute';
-import { allPlaces, coastWays, FINISH, HOLES, MAIN, WAVES } from './coastways';
+import { allPlaces, coastWays, FINISH, HEAD, HOLES, MAIN, WAVES } from './coastways';
 import { bank, SHAPES, wild, works } from './coastworks';
 import type { MapData, Net } from './map';
 
@@ -28,7 +28,7 @@ export const stormcoast: MapData = {
   half: HALF,
   look: 'coast',
   get net() {
-    return (net ??= { ways: coastWays(), places: allPlaces(), finish: FINISH });
+    return (net ??= { ways: coastWays(), places: { ...allPlaces(), [HEAD]: 0 }, finish: FINISH });
   },
   get shore() {
     return (shore ??= {

@@ -7,7 +7,7 @@ import { v3 } from '../src/sim/vec';
 import { G_WORLD, GRAVITY, Vehicle, type Controls, type VehicleKind } from '../src/sim/vehicle';
 import { isDouble } from '../src/sim/boosts';
 import { trackOf } from '../src/sim/maps';
-import { HEFT, LIGHT, PARTS, weigh, type Part, type Weight } from '../src/sim/weight';
+import { HEFT, LIGHT, PARTS, SADDLE, weigh, type Part, type Weight } from '../src/sim/weight';
 
 beforeAll(initPhysics);
 const CARS = ['jeep', 'buggy', 'truck', 'tanker'] as const;
@@ -104,16 +104,16 @@ it.each(CARS)('a %s reverses quickly and straight', (kind) => {
   expect(Math.abs(v.body.angvel().y)).toBeLessThan(0.05);
 });
 
-it('in a race the cars of people are heavy, and bots and bikes are not', () => {
+it('in a race the cars and bikes of people are heavy, and those of bots are not', () => {
   const race = new Race(trackOf('canyon'), ['truck', 'bike'], 1, 9, 1);
   race.step();
-  for (const { bot, vehicle: v } of race.racers) expect(v.weight, `${v.kind}, bot: ${bot}`).toBe(!bot && v.kind !== 'bike' ? HEFT : LIGHT);
+  for (const { bot, vehicle: v } of race.racers) expect(v.weight, `${v.kind}, bot: ${bot}`).toBe(bot ? LIGHT : v.kind === 'bike' ? SADDLE : HEFT);
   race.dispose();
 });
 
-it.each(CARS)('a %s clears every jump on the canyon from a standstill where people are put back', (kind) => {
+it.each([...CARS, 'bike'] as const)('a %s clears every jump on the canyon from a standstill where people are put back', (kind) => {
   const track = trackOf('canyon');
-  for (const { name, samples } of track.branches) for (const lane of [-3, 0, 3]) {
+  for (const { name, samples } of track.branches.filter((b) => !b.start)) for (const lane of [-3, 0, 3]) {
     const gap = samples.findIndex((p) => !p.solid);
     const land = samples.find((p, i) => i > gap && p.solid)!;
     const start = samples.filter((p) => p.d <= samples[gap - 1].d - 60).pop()!;
@@ -158,7 +158,7 @@ it.each(CARS)('a %s that comes down in the river on the canyon drives out of it'
   race.dispose();
 });
 
-it.each(CARS.flatMap((kind) => ['the big jump', 'before the breach'].map((name) => [kind, name] as const)))('a %s with chains clears the gap of the cauldron on %s in every lane', (kind, name) => {
+it.each([...CARS, 'bike' as const].flatMap((kind) => ['the big jump', 'before the breach'].map((name) => [kind, name] as const)))('a %s with chains clears the gap of the cauldron on %s in every lane', (kind, name) => {
   const track = trackOf('cauldron');
   const route = [track.main, ...track.branches].find((b) => b.name === name)!;
   const gap = route.samples.findIndex((p) => !p.solid);
@@ -181,9 +181,9 @@ it.each(CARS.flatMap((kind) => ['the big jump', 'before the breach'].map((name) 
   }
 });
 
-it('only the heavy cars of people feel the strips before the river on the canyon', () => {
+it('only the heavy cars and bikes of people feel the strips before the river on the canyon', () => {
   const track = trackOf('canyon');
-  for (const [kind, bot] of [['jeep', false], ['jeep', true], ['bike', false]] as const) {
+  for (const [kind, bot] of [['jeep', false], ['jeep', true], ['bike', false], ['bike', true]] as const) {
     const race = new Race(track, [kind], 1, 9, 1);
     while (race.time < 0.1) race.step();
     const [r] = race.racers;
@@ -195,7 +195,7 @@ it('only the heavy cars of people feel the strips before the river on the canyon
       race.step();
       burst = Math.max(burst, r.vehicle.nitro);
     }
-    expect(burst > 0, `${kind}, bot: ${bot}`).toBe(kind === 'jeep' && !bot);
+    expect(burst > 0, `${kind}, bot: ${bot}`).toBe(!bot);
     race.dispose();
   }
 });
@@ -226,7 +226,7 @@ it('burns gold after a double strip and blue after a normal one, in every vehicl
   for (const kind of [...CARS, 'bike'] as const) for (const bot of [false, true]) for (const double of [false, true]) {
     const race = new Race(trackOf('yard'), [kind], 1, undefined, undefined, undefined, 'test');
     const v = race.racers[0].vehicle;
-    if (kind === 'bike') v.ride = bot ? null : RIDE;
+    if (kind === 'bike') Object.assign(v, { ride: bot ? null : RIDE, weight: bot ? LIGHT : SADDLE });
     else Object.assign(v, { pro: !bot, weight: bot ? LIGHT : HEFT });
     const b = race.boosts.find((q) => !q.heavy && isDouble(q.top) === double)!;
     v.place(v3(b.x - b.tx * 4, b.y + 0.9, b.z - b.tz * 4), Math.atan2(b.tx, b.tz), 24);
@@ -242,4 +242,55 @@ it('burns gold after a double strip and blue after a normal one, in every vehicl
     expect(v.boosting).toBe(false);
     race.dispose();
   }
+});
+
+it('a bike stays in the air for no longer than a jeep over the same jump', () => {
+  const track = trackOf('canyon');
+  const [route] = track.branches;
+  const lip = route.samples[route.samples.findIndex((p) => !p.solid) - 1];
+  const start = route.samples.filter((p) => p.d <= lip.d - 60).pop()!;
+  const air = (kind: VehicleKind): number => {
+    const race = new Race(track, [kind], 1, 9, 1);
+    while (race.time < 0.1) race.step();
+    const { vehicle: v, controls } = Object.assign(race.racers[0], { s: start.s, route });
+    v.place(v3(start.x, start.y + 1, start.z), Math.atan2(start.tx, start.tz), 22);
+    let [now, most] = [0, 0];
+    for (let i = 0; i < 400; i++) {
+      follow(v, controls, route.samples, 0);
+      race.step();
+      now = v.grounded ? 0 : now + DT;
+      most = Math.max(most, now);
+    }
+    race.dispose();
+    return most;
+  };
+  const [jeep, bike] = [air('jeep'), air('bike')];
+  expect(jeep).toBeGreaterThan(1);
+  expect(bike).toBeLessThan(jeep * 1.1);
+});
+
+it('the hop of a heavy bike is as high as that of a light one, and over sooner', () => {
+  const hop = (bot: boolean): { high: number; air: number } => {
+    const race = new Race(trackOf('yard'), ['bike'], 1, undefined, undefined, undefined, 'test');
+    const [r] = race.racers;
+    const v = r.vehicle;
+    Object.assign(v, { ride: bot ? null : RIDE, weight: bot ? LIGHT : SADDLE });
+    v.place(v3(-200, race.track.heightAt(-200, -8) + 1, -8), Math.PI / 2, 15);
+    for (let i = 0; i < 40; i++) race.step();
+    r.charge = 1;
+    r.controls.move = true;
+    const from = v.pos.y;
+    let [high, air] = [0, 0];
+    for (let i = 0; i < 150; i++) {
+      race.step();
+      high = Math.max(high, v.pos.y - from);
+      air += v.grounded ? 0 : DT;
+    }
+    race.dispose();
+    return { high, air };
+  };
+  const [light, heavy] = [hop(true), hop(false)];
+  expect(light.high).toBeGreaterThan(2);
+  expect(Math.abs(heavy.high - light.high), `${heavy.high} and ${light.high}`).toBeLessThan(0.4);
+  expect(heavy.air).toBeLessThan(light.air * 0.87);
 });

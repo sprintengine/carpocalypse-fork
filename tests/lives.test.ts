@@ -194,6 +194,9 @@ test('an accident after the takeover still counts', () => {
   net.run(1);
   const server = serverOf(net);
   ready(net, b.race!, 1);
+  // They may have come off in the crowd at the start.
+  for (let i = 0; i < 80 && !(b.race!.racers[1].vehicle.crewed && server.racers[1].vehicle.crewed); i++) net.run(0.1);
+  settle(net);
   const { falls } = server.racers[1];
   wreck(b);
   net.run(0.5);

@@ -19,12 +19,14 @@ import { dunesAir, dunesGround, dunesSky, dunesStacks, dunesThings, SAND } from 
 import { FROST, frostGround, frostWater } from './frost';
 import { canopy, type Felled, JUNGLE, jungleGeometry, jungleSky, jungleSoil, jungleThings, MURKY, UNDERGROWTH } from './jungle';
 import { buildLava, buildPlainSky, PLAIN_HAZE, plainGround, plainPiste } from './plain';
+import type { View } from './level';
 import { HAZE, Shade } from './rock';
 import { scrapGeometry } from './scrap';
 import { SCRAP, scrapGround, scrapPiste, scrapSky } from './scrapland';
 import { OWN, scrapShade, scrapThings } from './scrapyard';
 import { buildAlps, buildPiste, buildTiles } from './snow';
 import { yardGround, yardThings } from './yard';
+import { Turf } from './turf';
 import { buildWater, groundGlsl, groundPicture } from './water';
 
 /** The light and the haze of a map. */
@@ -86,8 +88,8 @@ const sunken = (track: Track, x: number, z: number, high: number): boolean =>
 /** What cannot be seen from far away. */
 const SMALL = ['bush', 'cactus', 'fence'];
 
-/** `phone` leaves things out, and `grand` shows more of them and further away. */
-export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
+/** `phone` leaves things out, `grand` shows more of them, `lush` covers the land in grass, and `view` says how far away they stay. */
+export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: boolean, view: View): Stage {
   const track = trackOf(id);
   const props = buildProps(track);
   const cliffs = buildCliffs(track);
@@ -128,19 +130,20 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
     o.matrixAutoUpdate = false;
   });
 
-  function canyon(river = true): { add: THREE.Object3D[]; small: THREE.Object3D[]; water: Stage['water']; around: Stage['around']; sky: THREE.Group; foot: V3 | null; arrive: Stage['arrive']; tick: (t: number, camera: THREE.Camera) => void; fell?: Stage['fell']; timed?: Stage['timed']; bump?: Stage['bump'] } {
+  function canyon(river = true): { add: THREE.Object3D[]; small: THREE.Object3D[]; water: Stage['water']; around: Stage['around']; sky: THREE.Group; foot: V3 | null; arrive: Stage['arrive']; tick: (t: number, camera: THREE.Camera) => void; fell?: Stage['fell']; timed?: Stage['timed']; bump?: Stage['bump']; turf?: Turf | null } {
     const sky = buildSky();
     const water = river ? buildWater(track, cliffs, props, shade, bed) : null;
     const dressing = river ? buildDressing(track) : null;
-    const clutter = buildClutter(track, phone ? 5000 : grand ? 26000 : 14000, phone ? 60 : grand ? 240 : 170);
+    const clutter = buildClutter(track, phone ? 5000 : grand ? 26000 : 14000, view.small, lush);
+    const turf = lush ? new Turf(track, shade, '#4f8a16', '#c3e04a') : null;
     const ground = buildGround(track, shade);
     if (phone) for (const m of ground.children) m.castShadow = false;
     return {
-      add: [sky, ground, buildCliffScenery(cliffs, shade, phone), ...(water && dressing ? [water.mesh, dressing.group] : []), clutter.group], small: [clutter.group], water, sky, foot: dressing?.foot ?? null, arrive: () => {},
+      add: [sky, ground, buildCliffScenery(cliffs, shade, phone), ...(water && dressing ? [water.mesh, dressing.group] : []), clutter.group, ...(turf ? [turf.group] : [])], small: [clutter.group, ...(turf ? [turf.group] : [])], turf, water, sky, foot: dressing?.foot ?? null, arrive: () => {},
       around: (eye) => {
         sky.position.set(eye.x * 0.8, 0, eye.z * 0.8);
-        // Far away, the plants are only a few pixels high, and a phone has better things to draw.
-        if (phone) for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(eye) < (SMALL.includes(m.name) ? 70 : 230);
+        // Far away, the plants are only a few pixels high, and there are better things to draw.
+        for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(eye) < (SMALL.includes(m.name) ? view.bushes : view.things);
       },
       tick: (t, camera) => {
         water?.tick(t);
@@ -148,39 +151,40 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
         // The hot springs follow the same clock as the lava.
         hellTick(t);
         clutter.tick(camera.position);
+        turf?.tick(camera.position, t);
       },
     };
   }
   function forest(): ReturnType<typeof canyon> {
     const sky = jungleSky();
     const things = jungleThings(track, props, shade, phone);
+    const turf = lush ? new Turf(track, shade, '#16380c', '#6f9c34') : null;
     const water = buildWater(track, cliffs, props, shade, bed, MURKY, things.foot);
     const ground = buildGround(track, shade, jungleSoil(track));
     if (phone) for (const m of ground.children) m.castShadow = false;
-    const reach = phone ? 70 : grand ? 260 : 150;
     return {
-      add: [sky, ground, water.mesh, buildPiste(track, undefined, undefined, undefined, false), ...things.add], small: things.glow, water, sky, foot: things.foot, fell: things.fell, arrive: () => {},
+      add: [sky, ground, water.mesh, buildPiste(track, undefined, undefined, undefined, false), ...things.add, ...(turf ? [turf.group] : [])], small: [...things.glow, ...(turf ? [turf.group] : [])], turf, water, sky, foot: things.foot, fell: things.fell, arrive: () => {},
       around: (eye) => {
         sky.position.copy(eye);
-        for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(eye) < (UNDERGROWTH.includes(m.name) ? reach : 330);
+        for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(eye) < (UNDERGROWTH.includes(m.name) ? view.under : view.trees);
       },
-      tick: (t) => {
+      tick: (t, camera) => {
         water.tick(t);
         things.tick(t);
+        turf?.tick(camera.position, t);
       },
     };
   }
   function wide(): ReturnType<typeof canyon> {
     const sky = hell ? hellSky() : scrap ? scrapSky() : coast ? coastSky() : fair ? carnivalSky() : sand || yard ? dunesSky() : plain ? buildPlainSky() : buildAlps();
     const rides = fair ? carnivalThings(track, phone) : null;
-    const tiles = buildTiles(track, shade, phone ? 150 : grand ? 420 : 260, hell ? hellGround(track) : yard ? yardGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : sand ? dunesGround(track) : scrap ? scrapGround(track) : coast ? coastGround(track, props) : rides ? carnivalGround(track, rides.pools) : undefined, coast ? sunken : undefined);
+    const tiles = buildTiles(track, shade, view.ground, !phone, hell ? hellGround(track) : yard ? yardGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : sand ? dunesGround(track) : scrap ? scrapGround(track) : coast ? coastGround(track, props) : rides ? carnivalGround(track, rides.pools) : undefined, coast ? sunken : undefined);
     // The ground already knows the shade of the piles, but the piles themselves stand above it.
     const city = scrap ? scrapThings(props, new Shade(track, cliffs), phone) : null;
     const shore = coast ? coastThings(track, props, bed, phone) : null;
     const lava = plain && !hell ? buildLava(track) : null;
     const air = hell ? hellAir(track, phone) : sand ? dunesAir(track, phone) : null;
     const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : yard ? yardThings(track) : frost ? [frostWater(track)] : sand ? [...sand.add, ...dunesStacks(track, shade, phone), air] : city ? city.add : shore ? [coastLines(track), ...shore.add] : rides ? [carnivalPaint(track), ...rides.add] : [lava?.mesh];
-    const reach = phone ? 330 : grand ? 1100 : 620;
     const summit = track.main.samples[0].y;
     return {
       add: [sky, tiles.group, hell ? hellPiste(track) : plain ? plainPiste(track) : scrap ? scrapPiste(track) : coast ? coastPiste(track) : fair ? carnivalPiste(track) : buildPiste(track), ...more.filter((o) => !!o)], small: air ? [air] : city?.glow ?? shore?.small ?? rides?.small ?? [], water: null, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
@@ -190,7 +194,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
         if (frost) sky.position.y -= 60;
         else if (!plain && !sand && !scrap && !coast && !fair) sky.position.y -= 190 * Math.min(1, eye.y / summit);
         // Only what is near is drawn, because these maps are long.
-        for (const m of [...scenery.group.children as THREE.InstancedMesh[], ...city?.piles ?? []]) m.visible = m.boundingSphere!.distanceToPoint(eye) < reach;
+        for (const m of [...scenery.group.children as THREE.InstancedMesh[], ...city?.piles ?? []]) m.visible = m.boundingSphere!.distanceToPoint(eye) < view.wide;
       },
       tick: (t, camera) => {
         lava?.tick(t);
@@ -202,8 +206,12 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
       timed: shore ? (time, eye) => shore.timed(time, eye, fx) : rides ? (time, eye, race) => rides.timed(time, race ?? null, eye, fx) : undefined, bump: rides?.bump,
     };
   }
+  const air: Air = { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : sand || yard ? SAND : scrap ? SCRAP : coast ? COAST : fair ? CARNIVAL : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) };
+  // The forest ends at rings of trees, and the haze hides where they stand.
+  const clear = jungle ? Math.min(1.2, view.clear) : view.clear;
+  air.fog = [air.fog[0] * clear, air.fog[1] * clear];
   return {
-    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : sand || yard ? SAND : scrap ? SCRAP : coast ? COAST : fair ? CARNIVAL : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
+    id, track, props, shade, fx, group, scenery, sky: parts.sky, air, foot: parts.foot, arrive: parts.arrive, around: parts.around,
     small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell, bump: parts.bump,
     tick: (t, dt, camera) => {
       parts.around(camera.position);
@@ -218,6 +226,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
     },
     dispose: () => {
       free(group);
+      parts.turf?.dispose();
       bed.dispose();
     },
   };
