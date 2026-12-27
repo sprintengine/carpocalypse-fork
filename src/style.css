@@ -224,6 +224,13 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #results { background: linear-gradient(90deg, rgb(70 24 6 / .72), rgb(70 24 6 / 0) 75%); pointer-events: auto; }
 #results ol { position: absolute; top: 5vh; bottom: 5vh; left: max(5vw, calc(3vw + 58px), 76px, calc(env(safe-area-inset-left) + 60px)); width: min(420px, 42vw); padding: 0; list-style: none; display: grid; grid-template-rows: repeat(20, 1fr); font-size: clamp(12px, 2.9vh, 24px); }
 @media (orientation: portrait) { #results ol { bottom: calc(8vh + 92px); width: min(420px, 60vw); } }
+/* The cards of the vote stand to the right of the list and never on it, so on a small screen both are narrower. The arenas have lists of their own. */
+@media (orientation: landscape) {
+  body { --one: min(13vw, 210px); }
+  .results #choices .card { width: var(--one); }
+  .voting #results ol:not(.arena) { right: calc(4 * var(--one) + 3 * clamp(6px, .9vw, 14px) + max(3vw, 22px, env(safe-area-inset-right)) + 14px); width: auto; max-width: min(420px, 42vw); }
+  .voting #results ol:not(.arena) span:nth-child(3) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
 #results li { display: grid; grid-template-columns: 2em 1em 1fr auto; gap: .6em; align-items: center; font-variant-numeric: tabular-nums; }
 #results li i { width: 1em; height: 1em; border-radius: 50%; }
 /* A picture takes the place of the dot, with the colour of the vehicle around it. */
@@ -551,6 +558,13 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
   #bots { bottom: calc(max(5vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
   body { --cards: calc(var(--card) * 2 + clamp(6px, .9vw, 14px)); }
   #game { bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
+  /* There the list is above the cards, which take the whole width. The lists of the arenas are too long for that. */
+  .voting.results:not(.arena) { --card: clamp(52px, 10vh, 110px); }
+  .voting #results ol:not(.arena) { bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + var(--cards) + clamp(18px, 3.6vh, 32px) + 24px); width: auto; right: 112px; max-width: 60vw; font-size: clamp(11px, 1.8vh, 22px); }
+  .results:not(.arena) #choices .card { width: calc(50vw - max(3vw, 22px) - clamp(6px, .9vw, 14px) / 2); }
+  .results:not(.arena) #vote h2, .voting.results:not(.settings, .arena) #next { font-size: min(clamp(18px, 3.6vh, 32px), 6vw); }
+  #results nav { white-space: nowrap; }
+  #results nav .go { font-size: min(clamp(26px, 6.4vh, 56px), 8vw); }
   .menu #vote { bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
   #choices { grid-template-columns: repeat(2, auto); }
   #code { top: 9vh; }
@@ -563,6 +577,34 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
   .bars { gap: .3em .9em; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } #near::after { animation: none !important; } }
+
+/* Last One Rolling. The clock is small until it is about this player. Then it is large and red, and the edge of the screen beats with it. */
+#fuse, #edge { display: none; }
+.last #edge, .last #flash { display: block; position: absolute; inset: 0; pointer-events: none; }
+.last #edge { opacity: 0; will-change: opacity; box-shadow: inset 0 0 0 1.2vh #ff1c08, inset 0 0 16vh 2vh rgb(255 20 0 / .85); }
+.last #flash { background: radial-gradient(#fff6d8, #ff8a1c); }
+.last #fuse { display: flex; position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; translate: -50%; align-items: center; gap: .12em; font-size: clamp(30px, 7.5vh, 60px); line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 3px 0 rgb(60 20 5 / .55), 0 0 22px rgb(60 20 5 / .35); transform-origin: 50% 0; }
+.last #wow { top: 27%; }
+.last.doomed #wow { top: 34%; }
+/* So large is it at most, or it would touch the map. */
+.last #fuse { --room: calc((26vw - max(112px, env(safe-area-inset-right) + 104px) - 8px) * .79); }
+.last.touch #fuse { --room: calc((30vw - max(112px, env(safe-area-inset-right) + 104px) - 8px) * .79); }
+/* A narrow window has no room beside the map, so the clock stands below it. */
+@media (orientation: portrait), (max-width: 620px) {
+  .last #fuse, .last.touch #fuse { --room: 21vw; top: max(calc(24px + 20vw), 24vh); }
+  .last.doomed #wow { top: 46%; }
+}
+.last #fuse[hidden] { display: none; }
+#fuse svg { width: 1.05em; overflow: visible; filter: drop-shadow(0 2px 0 rgb(60 20 5 / .5)); }
+#fuse circle { fill: #17141a; stroke: #fff; stroke-width: 3; }
+#fuse path { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; }
+#fuse .lit { fill: #ffe14a; stroke: #ff8a1c; stroke-width: 1.5; }
+.doomed #fuse { font-size: min(25vh, var(--room)); color: #ff2a12; scale: calc(1 + .1 * var(--beat, 0)); text-shadow: 0 0 .06em #fff, 0 0 .06em #fff, 0 0 .06em #fff, 0 .04em .12em rgb(40 0 0 / .8); }
+.doomed #fuse circle { fill: color-mix(in srgb, #ff2a12 calc(var(--beat, 0) * 100%), #17141a); }
+.last.touch #speed { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
+/* The name of whoever they watch stands there. */
+.last.touch.watching #speed { display: none; }
+.last.easy #pad .wheel { bottom: calc(max(10px, env(safe-area-inset-bottom)) + clamp(30px, 8vh, 56px) + 8px); }
 
 /* The test yard. */
 #yard { position: fixed; z-index: 4; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); display: grid; gap: 6px; font-size: clamp(13px, 2.4vh, 19px); pointer-events: none; }

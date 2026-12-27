@@ -4,6 +4,7 @@ import type { Arena, Block } from '../sim/arena';
 import { aboard, COLOSSUS, dunesAt, NEEDLES, PILLARS, rib, SHIP, spine, TEMPLE, TITAN } from '../sim/maps/dunes';
 import { clamp, lerp, noise, rng, smoothstep } from '../sim/noise';
 import type { Track } from '../sim/track';
+import { dome } from './dome';
 import { clock } from './hell';
 import { lit, skin, solid, stem } from './jungle';
 import { cliffGeometry, DUNES_GLSL, noiseTile, rockGlsl, rockMaterial, type Shade, shadeWith, SUN_DIR, withLight } from './rock';
@@ -47,12 +48,13 @@ export function dunesGround(track: Track): TileLook {
       .replace('#include <common>', '#include <common>\nattribute vec4 aMask, aKind; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vMask, vKind; varying vec3 vW, vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vKind = aKind; vL = aLight; vA = aAcross; vW = position; vN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask, vKind; varying vec3 vW, vN; uniform float uT;\n${rockGlsl()}${DUNES_GLSL}
+      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask, vKind; varying vec3 vW, vN; uniform float uT;\n${rockGlsl(true)}${DUNES_GLSL}
         const vec2 WIND = vec2(${n(WIND[0])}, ${n(WIND[1])});
         // How a row of ripples slopes along the wind. They are steeper on one side, and fade out where they get smaller than a pixel.
         float ripple(float at){ float a = at * 6.2831853; return cos(a + 0.55 * sin(a)) * (1.0 - smoothstep(0.22, 0.55, fwidth(at))); }`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz; vec3 up = normalize(vN);
+        measure(vW, up);
         float far = length(vViewPosition);
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045), steep = 1.0 - up.y;
         vec4 dSand = surface(${LAYER.sand}.0, p * 0.21);
@@ -75,12 +77,15 @@ export function dunesGround(track: Track): TileLook {
 
         // The bed of the river is clay that has dried into plates, with sand in some of the cracks.
         float bed = smoothstep(0.30, 0.62, vKind.x + (n1 - 0.5) * 0.35) * smoothstep(0.30, 0.18, steep);
-        vec2 plates = stones(p * 0.36 + (n1 - 0.5) * 0.7), bits = stones(p * 0.95 + 5.0);
-        float gap = 1.0 - smoothstep(0.015, 0.085, plates.x), hair = (1.0 - smoothstep(0.0, 0.07, bits.x)) * (1.0 - smoothstep(30.0, 80.0, far));
-        vec3 clay = mix(vec3(0.60,0.43,0.33), vec3(0.80,0.64,0.51), plates.y * 0.55 + n1 * 0.45) * (1.0 + smoothstep(0.22, 0.08, plates.x) * 0.16);
-        clay = mix(clay, vec3(0.29,0.17,0.13), max(gap, hair * 0.45) * smoothstep(0.62, 0.45, fb(p * 0.10 + 8.0)));
-        clay *= 1.0 - ruts * worn * 0.10;
-        col = mix(col, clay, bed);
+        vec2 plates = vec2(0.0), bits = vec2(0.0);
+        if (bed + fwidth(bed) > 0.0) {
+          plates = stones(p * 0.36 + (n1 - 0.5) * 0.7, stepFlat() * 0.36); bits = stones(p * 0.95 + 5.0, stepFlat() * 0.95);
+          float gap = 1.0 - smoothstep(0.015, 0.085, plates.x), hair = (1.0 - smoothstep(0.0, 0.07, bits.x)) * (1.0 - smoothstep(30.0, 80.0, far));
+          vec3 clay = mix(vec3(0.60,0.43,0.33), vec3(0.80,0.64,0.51), plates.y * 0.55 + n1 * 0.45) * (1.0 + smoothstep(0.22, 0.08, plates.x) * 0.16);
+          clay = mix(clay, vec3(0.29,0.17,0.13), max(gap, hair * 0.45) * smoothstep(0.62, 0.45, fb(p * 0.10 + 8.0, stepFlat() * 0.10)));
+          clay *= 1.0 - ruts * worn * 0.10;
+          col = mix(col, clay, bed);
+        }
 
         // The temple has a floor of worn slabs, with rings around its middle. The wind has covered some of it.
         vec2 t = mat2(${n(cos(TEMPLE.way))}, ${n(sin(TEMPLE.way))}, ${n(-sin(TEMPLE.way))}, ${n(cos(TEMPLE.way))}) * (p - vec2(${n(TEMPLE.x)}, ${n(TEMPLE.z)}));
@@ -95,9 +100,9 @@ export function dunesGround(track: Track): TileLook {
         col = mix(col, floor1 * (1.0 - ruts * worn * 0.12), paved);
 
         // Sandstone in layers wherever it is steep.
-        float hgt; vec3 bend;
-        vec3 wall1 = strata(vW, up, far, hgt, bend);
+        float hgt = 0.0; vec3 bend = vec3(0.0), wall1 = vec3(0.0);
         float r = smoothstep(0.26, 0.40, steep + (n2 - 0.5) * 0.12);
+        if (r + fwidth(r) > 0.0) wall1 = strata(vW, up, far, hgt, bend);
         col = mix(col, wall1 * mix(vec3(1.0), vec3(0.80,0.76,0.92), lee * 0.6), r);
 
         // The wind drives thin sheets of sand along the ground.
@@ -129,42 +134,38 @@ export function dunesGround(track: Track): TileLook {
 /** A golden sky with a big sun in the haze, thin clouds, and three rows of far-off table mountains. */
 export function dunesSky(): THREE.Group {
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } },
-    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile;
-      // How high the mountains of one row reach. Each has a flat top, a step on the way up, and a long slope of rubble at its foot.
-      float table(float a, float seed, float high){
-        float b = textureLod(uTile, vec2(a, seed), 3.0).r, rough = textureLod(uTile, vec2(a * 7.0, seed + 0.3), 1.0).r - 0.5;
-        b += rough * 0.03;
-        return high * (0.14 + smoothstep(0.34, 0.53, b) * 0.30 + smoothstep(0.522, 0.536, b) * 0.36 + smoothstep(0.580, 0.592, b) * 0.20 + rough * 0.06);
+  g.add(dome(/* glsl */ `varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile;
+    // How high the mountains of one row reach. Each has a flat top, a step on the way up, and a long slope of rubble at its foot.
+    float table(float a, float seed, float high){
+      float b = textureLod(uTile, vec2(a, seed), 3.0).r, rough = textureLod(uTile, vec2(a * 7.0, seed + 0.3), 1.0).r - 0.5;
+      b += rough * 0.03;
+      return high * (0.14 + smoothstep(0.34, 0.53, b) * 0.30 + smoothstep(0.522, 0.536, b) * 0.36 + smoothstep(0.580, 0.592, b) * 0.20 + rough * 0.06);
+    }
+    void main(){
+      vec3 d = normalize(vD); float h = max(d.y, 0.0), s = max(dot(d, uSun), 0.0);
+      float a = atan(d.z, d.x) / 6.2831853, tall = d.y / max(length(d.xz), 0.001);
+      float low = pow(max(dot(normalize(d.xz + 1e-5), normalize(uSun.xz)), 0.0), 2.0);
+      vec3 haze = mix(vec3(0.90,0.76,0.72), vec3(1.0,0.86,0.62), low);
+      vec3 c = mix(haze, vec3(0.62,0.70,0.84), smoothstep(0.02, 0.34, h));
+      c = mix(c, vec3(0.27,0.46,0.78), smoothstep(0.22, 0.85, h));
+      // Long thin clouds that the wind has pulled apart.
+      vec2 q = d.xz / (h + 0.16) * 0.10; q = vec2(dot(q, vec2(0.86, -0.51)) * 0.35, dot(q, vec2(0.51, 0.86)));
+      float veil = texture2D(uTile, q + (texture2D(uTile, q * 0.7).r - 0.5) * 0.10).r * 0.6 + texture2D(uTile, q * vec2(2.3, 3.7) + 0.4).r * 0.4;
+      c = mix(c, mix(vec3(1.0,0.90,0.82), vec3(1.0,0.92,0.72), low), smoothstep(0.46, 0.74, veil) * 0.62 * smoothstep(0.03, 0.22, h));
+      c += vec3(1.0,0.74,0.38) * (pow(s, 6.0) * 0.26 + pow(s, 48.0) * 0.45) + vec3(1.0,0.93,0.74) * smoothstep(0.9968, 0.9980, s) * 2.2;
+      for (int i = 0; i < 3; i++) {
+        float k = float(i), top = table(a, 0.17 + k * 0.29, 0.31 - k * 0.055);
+        float on = 1.0 - smoothstep(top - 0.0015, top + 0.0015, tall);
+        float layer = texture2D(uTile, vec2(a * 3.0, (tall - top * 0.25) * 1.7 + k * 0.3)).b, fold = texture2D(uTile, vec2(a * 17.0 + tall * 0.2, tall * 0.35 + k * 0.4)).r;
+        vec3 rock = mix(vec3(0.54,0.38,0.42), vec3(0.82,0.58,0.46), smoothstep(0.25, 0.75, layer * 0.35 + fold * 0.65));
+        // Dust lies between the rows, and is thickest at their feet.
+        rock = mix(rock, haze, min(1.0, 0.68 - k * 0.14 + 0.30 * smoothstep(0.17, 0.0, tall)));
+        c = mix(c, rock, on);
       }
-      void main(){
-        vec3 d = normalize(vD); float h = max(d.y, 0.0), s = max(dot(d, uSun), 0.0);
-        float a = atan(d.z, d.x) / 6.2831853, tall = d.y / max(length(d.xz), 0.001);
-        float low = pow(max(dot(normalize(d.xz + 1e-5), normalize(uSun.xz)), 0.0), 2.0);
-        vec3 haze = mix(vec3(0.90,0.76,0.72), vec3(1.0,0.86,0.62), low);
-        vec3 c = mix(haze, vec3(0.62,0.70,0.84), smoothstep(0.02, 0.34, h));
-        c = mix(c, vec3(0.27,0.46,0.78), smoothstep(0.22, 0.85, h));
-        // Long thin clouds that the wind has pulled apart.
-        vec2 q = d.xz / (h + 0.16) * 0.10; q = vec2(dot(q, vec2(0.86, -0.51)) * 0.35, dot(q, vec2(0.51, 0.86)));
-        float veil = texture2D(uTile, q + (texture2D(uTile, q * 0.7).r - 0.5) * 0.10).r * 0.6 + texture2D(uTile, q * vec2(2.3, 3.7) + 0.4).r * 0.4;
-        c = mix(c, mix(vec3(1.0,0.90,0.82), vec3(1.0,0.92,0.72), low), smoothstep(0.46, 0.74, veil) * 0.62 * smoothstep(0.03, 0.22, h));
-        c += vec3(1.0,0.74,0.38) * (pow(s, 6.0) * 0.26 + pow(s, 48.0) * 0.45) + vec3(1.0,0.93,0.74) * smoothstep(0.9968, 0.9980, s) * 2.2;
-        for (int i = 0; i < 3; i++) {
-          float k = float(i), top = table(a, 0.17 + k * 0.29, 0.31 - k * 0.055);
-          float on = 1.0 - smoothstep(top - 0.0015, top + 0.0015, tall);
-          float layer = texture2D(uTile, vec2(a * 3.0, (tall - top * 0.25) * 1.7 + k * 0.3)).b, fold = texture2D(uTile, vec2(a * 17.0 + tall * 0.2, tall * 0.35 + k * 0.4)).r;
-          vec3 rock = mix(vec3(0.54,0.38,0.42), vec3(0.82,0.58,0.46), smoothstep(0.25, 0.75, layer * 0.35 + fold * 0.65));
-          // Dust lies between the rows, and is thickest at their feet.
-          rock = mix(rock, haze, min(1.0, 0.68 - k * 0.14 + 0.30 * smoothstep(0.17, 0.0, tall)));
-          c = mix(c, rock, on);
-        }
-        c = mix(c, vec3(0.86,0.68,0.50), smoothstep(0.0, -0.05, d.y));
-        gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  })));
+      c = mix(c, vec3(0.86,0.68,0.50), smoothstep(0.0, -0.05, d.y));
+      gl_FragColor = vec4(c, 1.0);
+      #include <colorspace_fragment>
+    }`, { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } }));
   return g;
 }
 

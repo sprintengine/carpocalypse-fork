@@ -26,9 +26,10 @@ export function frostGround(track: Track): TileLook {
       .replace('#include <common>', '#include <common>\nattribute vec4 aMask, aKind; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vMask, vKind; varying vec3 vW, vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vKind = aKind; vL = aLight; vA = aAcross; vW = position; vN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask, vKind; varying vec3 vW, vN;\n${rockGlsl()}`)
+      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask, vKind; varying vec3 vW, vN;\n${rockGlsl(true)}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz; vec3 up = normalize(vN);
+        measure(vW, up);
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045), steep = 1.0 - up.y;
         vec4 dSnow = surface(${LAYER.sand}.0, p * 0.13);
         vec3 white = (1.0 + dSnow.w * 0.3) * mix(vec3(0.62,0.73,0.87), vec3(0.86,0.90,0.95), n1 * 0.5 + big * 0.5);
@@ -43,10 +44,9 @@ export function frostGround(track: Track): TileLook {
         vec3 col = mix(white, rolled, worn);
 
         // Grey rock with snow on its ledges. Close to the glacier and in the crevasse it is blue ice instead.
-        float hgt; vec3 bend;
-        vec3 red = rockFace(rockColour(vW, up, hgt), vW, up, length(vViewPosition), bend);
-        float tone = smoothstep(0.2, 0.7, dot(red, vec3(0.4, 0.4, 0.2)));
+        float hgt = 0.0, tone = 0.0; vec3 bend = vec3(0.0);
         float r = smoothstep(0.26, 0.40, steep + (n2 - 0.5) * 0.14);
+        if (r + fwidth(r) > 0.0) tone = smoothstep(0.2, 0.7, dot(rockFace(rockColour(vW, up, hgt), vW, up, length(vViewPosition), bend), vec3(0.4, 0.4, 0.2)));
         float deep = smoothstep(12.6, 11.6, vW.y);
         float blue = max(smoothstep(-0.2, 0.3, vKind.y), deep);
         float layers = fb(vec2(vW.y * 2.4 + n1 * 2.0, (p.x + p.y) * 0.05));
@@ -56,13 +56,16 @@ export function frostGround(track: Track): TileLook {
 
         // The lake is clear and dark, with white cracks deep inside it and a little snow that the wind has left.
         float lake = smoothstep(0.35, 0.65, vKind.x + (n1 - 0.5) * 0.35);
-        vec2 crack = stones(p * 0.30 + (n1 - 0.5) * 0.8), fine = stones(p * 1.1 + 5.0);
-        vec3 clear = mix(vec3(0.05,0.33,0.50), vec3(0.20,0.62,0.76), n1 * 0.6 + big * 0.4);
-        clear = mix(vec3(0.82,0.95,1.0), clear, smoothstep(0.0, 0.07, crack.x));
-        clear = mix(clear * 1.25, clear, smoothstep(0.0, 0.05, fine.x));
-        float drift = smoothstep(0.56, 0.70, fb(p * vec2(0.10, 0.22) + 3.0));
-        clear = mix(clear, white, drift * 0.8);
-        col = mix(col, clear, lake);
+        float drift = 0.0;
+        if (lake > 0.0) {
+          vec2 crack = stones(p * 0.30 + (n1 - 0.5) * 0.8, stepFlat() * 0.30), fine = stones(p * 1.1 + 5.0, stepFlat() * 1.1);
+          vec3 clear = mix(vec3(0.05,0.33,0.50), vec3(0.20,0.62,0.76), n1 * 0.6 + big * 0.4);
+          clear = mix(vec3(0.82,0.95,1.0), clear, smoothstep(0.0, 0.07, crack.x));
+          clear = mix(clear * 1.25, clear, smoothstep(0.0, 0.05, fine.x));
+          drift = smoothstep(0.56, 0.70, fb(p * vec2(0.10, 0.22) + 3.0, wider(stepFlat(), vec2(0.10, 0.22))));
+          clear = mix(clear, white, drift * 0.8);
+          col = mix(col, clear, lake);
+        }
 
         // Arrows of paint in a chute point downhill.
         float chute = smoothstep(0.3, 0.7, vKind.y) * (1.0 - smoothstep(6.0, 9.0, abs(vKind.z)));

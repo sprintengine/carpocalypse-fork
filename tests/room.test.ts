@@ -279,6 +279,37 @@ test('the server drives with chains for whoever has them on, and whoever jumps i
   room.close();
 });
 
+test('whoever quits gets the same racer back or none, and nobody else is given it while there are others', () => {
+  const { room, people: [a, b], run } = meet(['jeep', 'truck']);
+  begin(room, [a, b]);
+  const { race } = room as unknown as { race: Race };
+  const late = (p: { told: Tell[] }): boolean => (p.told.filter((m) => m.t === 'room').at(-1) as Extract<Tell, { t: 'room' }>).late;
+  const starts = (p: { told: Tell[] }): number[] => p.told.flatMap((m) => (m.t === 'start' ? [m.you] : []));
+  run(1);
+  room.hear(b.token, { t: 'back' });
+  // Somebody new jumps in, and the racer nearest to the others would be the one that is still wanted.
+  race.racers[1].progress = race.racers[0].progress;
+  const told: Tell[] = [];
+  const c = room.join((d) => void (typeof d === 'string' && told.push(JSON.parse(d) as Tell)), 'jeep', undefined, () => 'new')!;
+  room.hear(c, { t: 'jump' });
+  expect(starts({ told })[0]).toBeGreaterThan(1);
+  expect(late(b)).toBe(true);
+  room.hear(b.token, { t: 'jump' });
+  expect(starts(b)).toEqual([1, 1]);
+  // Once theirs has finished there is nothing to come back to, but somebody new still can.
+  room.hear(b.token, { t: 'back' });
+  race.racers[1].finishedAt = 5;
+  room.hear(b.token, { t: 'jump' });
+  expect(starts(b)).toEqual([1, 1]);
+  expect(late(b)).toBe(false);
+  expect(late(a)).toBe(true);
+  // In the next race they are free again.
+  room.end();
+  begin(room, [a, b, { token: c }]);
+  expect(starts(b)).toHaveLength(3);
+  room.close();
+});
+
 test('a room that nobody was in when its race could not start says nothing about that later', () => {
   let now = 1000;
   let free = false;

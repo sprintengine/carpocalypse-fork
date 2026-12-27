@@ -2,6 +2,7 @@ import '@fontsource/barlow-condensed/latin-600-italic.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import * as THREE from 'three';
 import { Sound } from './audio';
+import { Cadence } from './cadence';
 import { Chase } from './chase';
 import { earned, Garage } from './garage';
 import type { ArenaHud } from './arenahud';
@@ -11,6 +12,7 @@ import { FlagHud } from './flaghud';
 import { portraitOf } from './faces';
 import { Hud, set } from './hud';
 import { InfectedHud } from './infectedhud';
+import { LastHud } from './lasthud';
 import { Input } from './input';
 import { Menu, type Lobby, type Screen } from './menu';
 import { Minimap } from './minimap';
@@ -28,7 +30,7 @@ import { Director } from './render/director';
 import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
 import { detail, lacquer } from './render/kit';
-import { autoFor, Budget, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
+import { autoFor, Budget, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, mostIn, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
 import { Probes } from './render/probes';
@@ -42,6 +44,7 @@ import { Podium } from './podium';
 import { Rate } from './rate';
 import { Nameplate } from './nameplate';
 import { VoteCards, type Vote } from './vote';
+import { screenNow } from './screen';
 import { Settings } from './settings';
 import { through, Watch } from './watch';
 import { characterOf, isBite, type Bite } from './sim/cast';
@@ -50,6 +53,7 @@ import { CHAINED, gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
 import { DT, initPhysics, Race } from './sim/race';
 import { racing } from './sim/out';
+import { lastOf } from './sim/last';
 import { isMap, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
 import type { Award } from './sim/style';
 import { TEAMS } from './sim/arena';
@@ -107,9 +111,11 @@ let budget = budgetNow();
 /** How soft it may get. Somebody who asked for few pixels gets even fewer when the machine is slow. */
 const softest = (): number => (gfx.scale ? Math.min(SOFTEST, mostFor(level, gfx, devicePixelRatio) * 0.6) : SOFTEST);
 const fitting = (): number => ratioFor(budget.pixels, innerWidth, innerHeight, mostFor(level, gfx, devicePixelRatio), softest());
-let ratio = fitting();
 /** The sharpest picture that this machine has not failed to keep up with in this window. */
 let best = mostFor(level, gfx, devicePixelRatio);
+/** The same, but no more pixels than a window of this size needs. */
+const sharpest = (): number => Math.min(best, mostIn(level, gfx, devicePixelRatio, innerWidth, innerHeight));
+let ratio = Math.min(sharpest(), fitting());
 let raised = false;
 /** Whether this machine is fast enough for the mirror image in a river. It gets a second chance, and no more. */
 let mirrors = true;
@@ -135,7 +141,7 @@ function refit(): void {
   const now = innerWidth * innerHeight;
   // A phone that is turned round or hides its address bar still has about the same window.
   if (most !== allowed || Math.abs(now / area - 1) > 0.25) [best, allowed, area, raised] = [most, most, now, false];
-  ratio = Math.min(best, fitting());
+  ratio = Math.min(sharpest(), fitting());
   resize();
 }
 addEventListener('resize', refit);
@@ -280,15 +286,16 @@ let banners: FlagModels | null = null;
 let teams: FlagHud | null = null;
 /** Only in infected. */
 let plague: InfectedHud | null = null;
+/** Only in Last One Rolling. */
+let rolling: LastHud | null = null;
 /** The controls of the test yard. */
 let tester: import('./yardhud').YardHud | null = null;
 /** Whichever of the two is on. */
 let board: ArenaHud | null = null;
 /** Whom this player looks at once they are out. */
 let watch: Watch | null = null;
-/** When they began to watch. Whoever still drives in their mind presses all kinds of things in that moment. */
-let watchedAt = 0;
-const settledIn = (): boolean => performance.now() - watchedAt > 1000;
+/** Whether this player has been out for a second. Whoever still drives in their mind presses all kinds of things in that moment. */
+const settledIn = (): boolean => race!.time - (race!.racers[mine].outAt ?? Infinity) > PACE;
 let resultsAt = 0;
 /** The map of the latest race, and what people played there. */
 let raced: Choice = { map: stage.id, mode: playing };
@@ -311,7 +318,17 @@ let current: 'menu' | 'race' | 'results' = 'menu';
 let autopilot = false;
 /** A test can take over the camera with this. */
 let view: (() => void) | null = null;
+/** When somebody last did anything, or the screen last changed. */
+let touched = performance.now();
+for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchmove']) addEventListener(type, () => (touched = Math.max(touched, performance.now())), { capture: true, passive: true });
+/** Fewer pictures are enough while nobody plays: in a menu that nobody touches, or in a race that goes on beside another window. Whoever weighs the graphics options by their speed still needs them all. */
+const RESTS = { after: 3000, fps: 30 };
+const resting = (now: number): boolean => now - touched > RESTS.after && !(rate.on && settings?.open) && (current !== 'race' || !(document.hasFocus() || input.pad.on));
+/** After this long, the race behind the landing page waits until somebody comes back. */
+const ASLEEP = 60000;
 function mode(m: 'menu' | 'race' | 'results'): void {
+  // The podium is a show, so it gets all of its pictures.
+  touched = performance.now() + (m === 'results' ? CHEERS : 0);
   document.body.classList.remove('loading', 'menu', 'race', 'results');
   document.body.classList.add(m);
   current = m;
@@ -494,8 +511,9 @@ function clear(): void {
     banners.dispose();
   }
   board?.dispose();
+  rolling?.dispose();
   watch = null;
-  banners = teams = plague = tester = board = null;
+  banners = teams = plague = rolling = tester = board = null;
   if (podium) {
     scene.remove(podium.group);
     podium.dispose();
@@ -730,7 +748,7 @@ const effects = new Effects(camera, sound, chase, phone, lean);
 const minimap = new Minimap($('#map'));
 const hud = new Hud(sound, minimap, nameOf, faceOf);
 /** What the screen shows of a race. Call it only while there is one. */
-const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, demo: !!director });
+const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, last: rolling, demo: !!director });
 
 let acc = 0;
 let finishAt = 0;
@@ -782,6 +800,8 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     board = teams = new FlagHud(race, mine, nameOf, faceOf);
   } else if (race.infected) board = plague = new InfectedHud(race, mine, nameOf, faceOf);
   else if (race.practice) board = tester = new yard!.YardHud(race, actors, scene, swap, () => (garage.chain(), swap(race!.racers[0].vehicle.kind)), chase);
+  const fuse = lastOf(race);
+  if (fuse) rolling = new LastHud(fuse, sound);
   if (!friends) late = [];
   mark();
   menu.group.visible = false;
@@ -946,7 +966,8 @@ input.onReset = () => {
 
 /** Gives out the points for the race on the screen. */
 function pay(): void {
-  won = earned(race!.racers[mine].place, effects.stunts, race!.track.map.skulls);
+  const me = race!.racers[mine];
+  won = earned(me.place, effects.stunts, race!.track.map.skulls, race!.rules?.worth(me));
   garage.earn(won, raceSeed);
 }
 
@@ -963,20 +984,23 @@ function celebrate(standing = false): void {
 const cut = (to: boolean): void => {
   if (to) chase.cut(race!.racers[watch!.at!].vehicle.fwd);
 };
+/** For so long somebody who has just gone out still sees their own wreck, in seconds of the race. */
+const SEES = 1.8 * PACE;
 /** Shows the others to a player who is out. Call it once per frame of a race. */
 function look(): void {
-  const on = current === 'race' && race!.racers[mine].outAt !== null;
+  const me = race!.racers[mine];
+  // First they see what became of themselves.
+  const on = current === 'race' && me.outAt !== null && (!!watch || me.gone || race!.time - me.outAt > SEES);
   if (on) {
     if (!watch) {
       watch = new Watch();
-      watchedAt = performance.now();
       // The pedals go away under their thumbs.
       input.release();
     }
     cut(watch.tick(race!));
   }
   // With friends in the room, the next race starts when they are done.
-  $('#rerun').hidden = !on || (!!link?.following && (menu.lobby?.kinds.length ?? 1) > 1);
+  $('#rerun').hidden = !on || !settledIn() || (!!link?.following && (menu.lobby?.kinds.length ?? 1) > 1);
 }
 /** Whether a press is for whoever watches. They may have meant something else, or still have wanted to drive. */
 const watching = (e?: Event): boolean =>
@@ -1006,7 +1030,7 @@ $('#rerun').addEventListener('click', () => {
 
 /** Lets whoever has the camera move it: the menu, the race behind the landing page, the podium or the race itself. */
 function moveCamera(dt: number): void {
-  const portrait = innerWidth < innerHeight;
+  const portrait = screenNow.wide < screenNow.high;
   if (current === 'menu') {
     if (!inFront()) {
       menu.frame(dt);
@@ -1015,8 +1039,8 @@ function moveCamera(dt: number): void {
       director.frame(camera, dt * PACE);
       focus.copy(director.focus);
       // The title is on the left, so the vehicles are a little to the right.
-      if (portrait) camera.setViewOffset(innerWidth, innerHeight, 0, -innerHeight * 0.1, innerWidth, innerHeight);
-      else camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.17, 0, innerWidth, innerHeight);
+      if (portrait) camera.setViewOffset(screenNow.wide, screenNow.high, 0, -screenNow.high * 0.1, screenNow.wide, screenNow.high);
+      else camera.setViewOffset(screenNow.wide, screenNow.high, -screenNow.wide * 0.17, 0, screenNow.wide, screenNow.high);
     }
     camera.updateProjectionMatrix();
     return;
@@ -1115,13 +1139,18 @@ function portrait(): string {
   return small.toDataURL('image/jpeg', 0.85);
 }
 
+const cadence = new Cadence();
 function frame(now: number): void {
   requestAnimationFrame(frame);
+  const rests = resting(now);
+  // Behind the loading screen everything goes as fast as it can.
+  if (!cadence.due(now, rests ? RESTS.fps : gfx.fps) && !covered) return;
   chore();
   const real = (now - last) / 1000;
   const dt = Math.min(0.1, real);
   last = now;
   input.poll(now);
+  if (input.pad.hits.size || input.pad.step.x || input.pad.step.y) touched = Math.max(touched, now);
   // Chrome lets a gamepad start the sound. Other browsers wait for a tap or a key.
   if (input.pad.hits.size) sound.start();
   // The two buttons that open something do so here as well.
@@ -1134,14 +1163,14 @@ function frame(now: number): void {
   // A race alone waits while the settings are open, and its picture stands still behind them.
   const waits = current === 'race' && !link && !!settings?.open;
   // It goes on while somebody weighs the graphics options by their speed.
-  if (((landing && still) || waits) && drawn && !(rate.on && settings?.open)) return;
+  if (((landing && (still || now - touched > ASLEEP)) || waits) && drawn && !(rate.on && settings?.open)) return;
   drawn = landing || waits;
   clockT += dt;
 
   menu.group.visible = current === 'menu' && !landing;
   if (actors) actors.group.visible = !menu.group.visible && !podium;
   if (current === 'menu' && race && actors) {
-    if (landing && !(phone && innerWidth < innerHeight)) {
+    if (landing && !(phone && screenNow.wide < screenNow.high)) {
       acc += dt * PACE;
       while (acc >= DT) {
         race.step();
@@ -1164,7 +1193,7 @@ function frame(now: number): void {
     }
   } else if (race && actors) {
     // The race waits while a phone is upright, unless there are friends in it.
-    const upright = phone && innerWidth < innerHeight;
+    const upright = phone && screenNow.wide < screenNow.high;
     if (!(upright || waits) || link) acc += dt * PACE;
     const me = race.racers[mine];
     input.read(dt * PACE, me.controls, Math.abs(me.vehicle.speed));
@@ -1177,14 +1206,15 @@ function frame(now: number): void {
     }
     link?.tick();
     look();
-    actors.draw(acc / DT, dt, camera.position);
+    if (!podium && (!upright || link)) rolling?.tick(dt, { race, mine });
+    actors.draw(acc / DT, dt, camera.position, podium ? undefined : rolling?.alarm);
     if (!podium && calamity) chase.jolt(calamity.draw(acc / DT, dt, camera.position));
     if (calamity) calamity.group.visible &&= !podium;
     if (!podium && pickups) chase.jolt(pickups.draw(acc / DT, dt, camera.position));
     if (pickups) pickups.group.visible = !podium;
     // A race that waits is quiet.
     if (waits || podium) sound.quake(0);
-    discs?.draw();
+    discs?.draw(rolling ? rolling.alarm.shown : race.rules?.marked);
     if (discs) discs.group.visible = !podium;
     banners?.draw(dt);
     if (banners) banners.group.visible = !podium;
@@ -1242,15 +1272,18 @@ function frame(now: number): void {
   if (sharpen) resize();
   sharpen = false;
   paint(dt);
-  judge.stop(ratio, Math.min(devicePixelRatio, SHARP.high.ratio));
+  judge.stop(ratio);
   rate.tick(real, renderer.domElement, link?.quality ?? null);
 
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
   if (busy) busy--;
   else if (gfx.adapt && real < 0.25) {
     // This adds up when more than one frame in 4 is slow, or one in 17 on the settings that have to run smoothly.
-    slow = real > 1 / 45 ? slow + WEIGHT : Math.max(0, slow - 1);
-    quick = real < 1 / 55 ? quick + 1 : 0;
+    // A picture that stays for longer on purpose is not a slow one.
+    const stays = cadence.stays / 1000;
+    slow = real > Math.max(1 / 45, stays * 1.35) ? slow + WEIGHT : Math.max(0, slow - 1);
+    // While it rests, a machine does not show what it can do.
+    quick = !rests && real < Math.max(1 / 55, stays * 1.1) ? quick + 1 : 0;
     if (slow > LIMIT && landing && ratio <= softest()) still = true;
     if (slow > LIMIT && mirror?.on) {
       // The mirror image in the river goes first, because a sharp picture matters more.
@@ -1270,8 +1303,8 @@ function frame(now: number): void {
       judge.end();
       suggest(LEVELS[LEVELS.indexOf(level) - 1]);
       slow = 0;
-    } else if (quick > 900 && ratio < best) {
-      ratio = Math.min(best, ratio * 1.1);
+    } else if (quick > 900 && ratio < sharpest()) {
+      ratio = Math.min(sharpest(), ratio * 1.1);
       budget.climb(pixels());
       raised = true;
       quick = 0;

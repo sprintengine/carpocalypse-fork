@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import { portraitOf } from './faces';
 import { $, ArenaHud, arrow, icon, minutes, row, set, svg, write } from './arenahud';
 import { livery } from './render/models';
+import { dial } from './screen';
 import { TEAMS } from './sim/arena';
 import { RULES, teamOf, type Life, type Team } from './sim/flags';
 import type { Race, RaceEvent } from './sim/race';
@@ -19,6 +20,7 @@ const ICON = {
 /** What people see during a match, on top of the picture: the score, the flags and their own health. */
 export class FlagHud extends ArenaHud {
   private readonly team: Team;
+  private readonly health = dial('--health', '#health i');
 
   constructor(race: Race, mine: number, nameOf: (id: number) => string, private readonly faceOf: (id: number) => string) {
     super(race, mine, nameOf, 'teams', [ICON.flag, ICON.flag, ICON.home]);
@@ -79,7 +81,7 @@ export class FlagHud extends ArenaHud {
       e.classList.toggle('away', !f.home);
     });
     const { health } = flags.lives[mine];
-    document.body.style.setProperty('--health', String(Math.max(0, health) / RULES.health));
+    this.health(String(Math.max(0, health) / RULES.health));
     $('#health').classList.toggle('weak', health <= RULES.weak);
     camera.updateMatrixWorld();
     flags.flags.forEach((f, i) => this.point(i, f.pos, f.by === mine ? Infinity : 5.6, camera));

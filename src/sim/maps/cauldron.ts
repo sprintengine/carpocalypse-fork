@@ -1,4 +1,5 @@
 import { DOUBLE } from '../boosts';
+import { nearestOf } from '../nearest';
 import { clamp, fbm, lerp, noise, smoothstep } from '../noise';
 import { curve } from '../track';
 import type { MapData, P, Scatter, Way } from './map';
@@ -227,12 +228,9 @@ const EDGES = Array.from({ length: L }, (_, i): [outer: number, inner: number] =
 });
 
 /** The nearest place on the middle line. */
+const middle = nearestOf(LINE.filter((_, i) => i % 8 === 0));
 function nearest(x: number, z: number): { s: number; off: number } {
-  let [best, least] = [0, Infinity];
-  for (let i = 0; i < L; i += 8) {
-    const d = (LINE[i][0] - x) ** 2 + (LINE[i][1] - z) ** 2;
-    if (d < least) [best, least] = [i, d];
-  }
+  const best = middle(x, z) * 8;
   const p = onLine(best);
   const s = wrap(best + clamp((x - p.x) * p.tx + (z - p.z) * p.tz, -5, 5));
   const q = onLine(s);
@@ -271,6 +269,7 @@ function scatter({ r, slope, roadDist, add }: Scatter): void {
 export const cauldron: MapData = {
   name: 'The Cauldron',
   skulls: 2,
+  also: ['hardcore', 'last'],
   line: 'Laps around the top of a volcano. Mind the middle.',
   half: HALF,
   net: { loop: true, ways, places, finish: L },

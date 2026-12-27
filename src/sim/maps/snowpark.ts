@@ -1,4 +1,5 @@
 import { clamp, fbm, lerp, noise, smoothstep } from '../noise';
+import { nearestOf } from '../nearest';
 import type { MapData, Net, P, Scatter, Way } from './map';
 
 /**
@@ -292,17 +293,16 @@ function build(): Net {
 const net = build();
 
 /** How deep the drop between the roads is here, just after a split, and whether it is a lake. */
-const SPLITS = STOPS.filter((s, i) => s.kind === 'meet' && i < STOPS.length - 1);
+const SPLITS = STOPS.filter((s, i) => s.kind === 'meet' && i < STOPS.length - 1).map((s) => {
+  const line = Array.from({ length: 51 }, (_, i) => mid(s.d + i * 3));
+  return { ...s, middle: mid(s.d + 80), line, near: nearestOf(line.map((m) => [m.x, m.z])) };
+});
 function drop(x: number, z: number): { deep: number; lake: boolean } {
   for (let i = 0; i < SPLITS.length; i++) {
-    const c = mid(SPLITS[i].d + 80);
-    if (Math.hypot(c.x - x, c.z - z) > 110) continue;
-    let [best, bd] = [mid(SPLITS[i].d), Infinity];
-    for (let d = 0; d <= 150; d += 3) {
-      const m = mid(SPLITS[i].d + d);
-      const q = Math.hypot(m.x - x, m.z - z);
-      if (q < bd) [best, bd] = [m, q];
-    }
+    const { middle: c, line, near } = SPLITS[i];
+    if (Math.abs(c.x - x) > 110 || Math.hypot(c.x - x, c.z - z) > 110) continue;
+    const best = line[near(x, z)];
+    const bd = Math.hypot(best.x - x, best.z - z);
     const far = best.d - SPLITS[i].d;
     const edge = Math.min(Math.abs(OFFSET(best.d)) - 9 - bd, SPLITS[i].park ? bd - 9 : Infinity) - 2 + noise(x * 0.11, z * 0.11);
     return { deep: 12 * smoothstep(0, 4.5, edge) * (1 - smoothstep(118, 146, far)) * smoothstep(0, 20, far), lake: i % 2 === 1 };
@@ -314,22 +314,27 @@ function drop(x: number, z: number): { deep: number; lake: boolean } {
 const ROUGH = 8;
 const COLS = Math.ceil((HALF_X * 2) / ROUGH) + 2;
 const ROWS = Math.ceil((HALF_Z * 2) / ROUGH) + 2;
-const { face, wild } = ((): { face: Float32Array; wild: Float32Array } => {
-  const [out, wild] = [new Float32Array(COLS * ROWS), new Float32Array(COLS * ROWS)];
-  const few = mids.filter((_, i) => i % 3 === 0).map((m) => ({ ...m, wide: Math.abs(OFFSET(m.d)) + 9 }));
+let mountain: { face: Float32Array; wild: Float32Array } | null = null;
+/** It takes a while, so nobody waits for it who is on another map. */
+function raise(): { face: Float32Array; wild: Float32Array } {
+  const [face, wild] = [new Float32Array(COLS * ROWS), new Float32Array(COLS * ROWS)];
   const legs = HAIRPINS.length + 1;
+  const few = Array.from({ length: legs }, (_, k) => {
+    const leg = mids.filter((m, i) => i % 3 === 0 && m.leg === k);
+    const wide = leg.map((m) => Math.abs(OFFSET(m.d)) + 9);
+    return { leg, wide, find: nearestOf(leg.map((m) => [m.x, m.z]), wide, 0) };
+  });
   for (let i = 0; i < COLS; i++) {
     for (let j = 0; j < ROWS; j++) {
       const [x, z] = [i * ROUGH - HALF_X, j * ROUGH - HALF_Z];
-      const near: ({ d: number; m: Mid } | null)[] = Array(legs).fill(null);
-      for (const m of few) {
-        const d = Math.max(0, Math.hypot(m.x - x, m.z - z) - m.wide);
-        const old = near[m.leg];
-        if (!old || d < old.d) near[m.leg] = { d, m };
-      }
+      const near = few.map(({ leg, wide, find }) => {
+        const i = find(x, z);
+        const m = leg[i];
+        return { d: Math.max(0, Math.hypot(m.x - x, m.z - z) - wide[i]), m };
+      });
       let at = 0;
-      for (let k = 1; k < legs; k++) if (near[k]!.d < near[at]!.d) at = k;
-      const one = near[at]!;
+      for (let k = 1; k < legs; k++) if (near[k].d < near[at].d) at = k;
+      const one = near[at];
       // The other stretch is the one on the far side of this place.
       const side = (k: number): number => {
         const o = near[k]?.m;
@@ -339,25 +344,26 @@ const { face, wild } = ((): { face: Float32Array; wild: Float32Array } => {
       };
       const options = [at - 1, at + 1].filter((k) => k >= 0 && k < legs);
       const other = options.reduce((a, b) => (side(b) < side(a) ? b : a));
-      const two = near[other]!;
+      const two = near[other];
       const [up, low] = other < at ? [two, one] : [one, two];
       const t = up.d / (up.d + low.d + 1e-3);
       // Most of the height is lost close to the upper road, which makes a cliff there.
       const between = lerp(up.m.y, low.m.y, smoothstep(-0.08, 0.42, t) * 0.88 + t * 0.12);
       const outside = one.m.y - 64 * smoothstep(-5, 34, one.d);
       const open = smoothstep(-0.35, 0.35, side(other));
-      out[i * ROWS + j] = lerp(between, outside, open);
+      face[i * ROWS + j] = lerp(between, outside, open);
       // On the side of the valley no snow bank may hide the drop from the road.
       wild[i * ROWS + j] = Math.max(0.1, up === one || open > 0.5 ? smoothstep(6, 34, one.d) : 1);
     }
   }
-  return { face: out, wild };
-})();
+  return { face, wild };
+}
 
 function land(x: number, z: number): number {
   const [u, v] = [(x + HALF_X) / ROUGH, (z + HALF_Z) / ROUGH];
   const [i, j] = [Math.min(COLS - 2, Math.floor(u)), Math.min(ROWS - 2, Math.floor(v))];
   const k = i * ROWS + j;
+  const { face, wild } = (mountain ??= raise());
   const read = (a: Float32Array): number => lerp(lerp(a[k], a[k + 1], v - j), lerp(a[k + ROWS], a[k + ROWS + 1], v - j), u - i);
   const rough = read(face);
   let y = rough + fbm(x * 0.03 + 7, z * 0.03, 3) * 5 * read(wild) + noise(x * 0.09, z * 0.09) * 0.5;
@@ -410,6 +416,7 @@ function scatter({ track, r, roadDist, slope: steep, add, put }: Scatter): void 
 export const snowpark: MapData = {
   name: 'Snow Park',
   skulls: 3,
+  also: ['hardcore'],
   line: 'Straight down. Mind the edge.',
   half: [HALF_X, HALF_Z],
   net,
