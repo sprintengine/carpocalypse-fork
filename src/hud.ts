@@ -43,7 +43,7 @@ export class Hud {
     const me = r.racers[mine];
     // Whoever is out sees how the one in the picture is doing.
     const shown = r.racers[eye];
-    document.body.classList.toggle('watching', me.outAt !== null || (!!convoy && eye !== mine));
+    document.body.classList.toggle('watching', on.after || me.outAt !== null || eye !== mine);
     const watched = $('#watched');
     const name = eye === mine ? '' : this.nameOf(eye);
     if (watched.textContent !== name) watched.textContent = name;
@@ -73,7 +73,9 @@ export class Hud {
     const said = convoy ? convoy.big : heist ? heist.big : last?.big(on, (n) => `${n}${nth(n)}`) ?? null;
     $('#big').classList.toggle('words', !!board?.result || (!!(last ?? heist) && me.finishedAt !== null));
     const out = r.teams?.lives[mine].out ?? 0;
-    if (said !== null) set('#big', said);
+    // The place is on the results.
+    if (on.after) set('#big', '');
+    else if (said !== null) set('#big', said);
     else if (plague) set('#big', me.finishedAt === null ? plague.big : plague.result || `${me.place}${nth(me.place)}`);
     else if (board && r.teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? board.result : String(Math.ceil(out / PACE)));
     else if (me.outAt !== null) set('#big', r.time - me.outAt < 2 * PACE ? 'Out' : '');

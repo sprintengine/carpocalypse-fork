@@ -407,8 +407,8 @@ export class Menu {
     $('#does').replaceChildren(name, ` ${DOES[this.kind][1]}`);
     document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${bars(this.kind, chained)[i]}%`));
     $('#chains').ariaPressed = String(chained);
-    // In a convoy, whoever came first keeps their vehicle, so the others see their picture on it.
-    const theirs = this.lobby?.seats && gone(this.lobby.seats, this.lobby.kinds, this.lobby.you);
+    // In a convoy, whoever came first keeps their vehicle, so the others see their picture on it. During a race nobody knows yet whether the next one is a convoy.
+    const theirs = this.lobby?.seats && !this.lobby.racing ? gone(this.lobby.seats, this.lobby.kinds, this.lobby.you) : null;
     for (const b of document.querySelectorAll<HTMLElement>('#picks [data-kind]')) {
       const kind = b.dataset.kind as VehicleKind;
       const who = theirs?.get(kind);

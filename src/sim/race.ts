@@ -433,6 +433,21 @@ export class Race {
     return this.closed || !!this.rules?.over;
   }
 
+  /** They are at the finish. After the end of a convoy nobody gets a time there any more, but the others still come down. */
+  there(r: Racer): boolean {
+    return r.finishedAt !== null || (r.outAt === null && r.progress >= this.goal && this.settled);
+  }
+
+  /** Somebody still drives them towards the finish, also when that changes nothing any more. An arena has no finish. */
+  drives(r: Racer): boolean {
+    return !this.closed && !this.contest && racing(r) && !this.there(r);
+  }
+
+  /** There is still something to watch. */
+  get going(): boolean {
+    return this.racers.some((r) => this.drives(r));
+  }
+
   /** The rules put somebody out for good. Only whoever judges the race decides that. */
   putOut(r: Racer): void {
     if (this.judge && racing(r)) r.outAt = this.time;
@@ -741,7 +756,7 @@ export class Race {
       const stuck = this.time > 2 && (bot ? Math.abs(v.speed) < 1.5 : r.offTrack > 1 && trying && len(v.body.linvel()) < 1);
       r.trouble = upsideDown || lost || stuck || r.trouble > 9 ? r.trouble + DT : bot && r.trouble > 1.1 && r.trouble < 2.3 ? r.trouble + DT : 0;
       // Whoever has stopped behind the finish may stay there, and the lava has a time of its own.
-      if ((!track.round && r.finishedAt !== null) || r.burn || r.wait) r.trouble = 0;
+      if ((!track.round && this.there(r)) || r.burn || r.wait) r.trouble = 0;
       if (r.burn > BURN) this.reset(r);
       else if (r.ragdoll ? r.ragdoll.age > (this.rules?.lies(r) ?? wrecked(v.kind) * (this.rules?.beside(r)?.wait ?? 1)) : r.trouble > (fallen ? 1.3 : bot ? 3.2 : 2.4)) this.reset(r);
     }
@@ -767,16 +782,23 @@ export class Race {
 
   /** As how many-th somebody came to the finish. In a convoy that is not their place. */
   private arrived(r: Racer): number {
-    return this.crew ? this.racers.filter((o) => o.finishedAt !== null && (o.finishedAt < r.finishedAt! || (o.finishedAt === r.finishedAt && o.id <= r.id))).length : r.place;
+    if (!this.crew) return r.place;
+    // Whoever comes after the end has no time, but then the one who got further was there first.
+    const at = (o: Racer): number => o.finishedAt ?? Infinity;
+    return this.racers.filter((o) => o === r || (this.there(o) && (at(o) - at(r) || r.progress - o.progress || o.id - r.id) < 0)).length;
   }
 
   /** Whoever has finished rolls on slowly, and stops where the road ends. */
   private park(r: Racer): void {
     const { track } = this;
     const v = r.vehicle;
-    if (r.finishedAt !== null && !r.remote) r.controls.throttle *= 0.55;
+    const there = this.there(r);
+    if (there && !r.remote) {
+      r.controls.throttle *= 0.55;
+      r.controls.boost = false;
+    }
     if (!r.remote && this.rules?.stops(r)) Object.assign(r.controls, { throttle: 0, brake: v.speed > 1.5 ? 1 : 0, handbrake: true, boost: false });
-    if (!this.contest && !track.round && r.finishedAt !== null && !r.remote && r.s > track.length - 14 - this.arrived(r) * 7) {
+    if (!this.contest && !track.round && there && !r.remote && r.s > track.length - 14 - this.arrived(r) * 7) {
       // The road ends behind the finish, so they stop there, one behind the other.
       Object.assign(r.controls, { throttle: 0, brake: v.speed > 1.5 ? 1 : 0, handbrake: true });
     }

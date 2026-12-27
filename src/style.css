@@ -74,7 +74,9 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 .race.watching :is(#pad, #fuel, #bomb, #move) { display: none; }
 #watched { position: absolute; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom)); text-align: center; font-size: clamp(24px, 5.4vh, 46px); text-shadow: 0 3px 0 rgb(60 20 5 / .55), 0 0 22px rgb(60 20 5 / .35); }
 #rerun { position: absolute; left: 50%; bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(24px, 5.4vh, 46px) + 16px); translate: -50%; pointer-events: auto; }
-#rerun[hidden] { display: none; }
+:is(#rerun, #done, #rest)[hidden] { display: none; }
+/* It is where the yellow button of the results is, in the corner that nothing else needs then. */
+#done { position: absolute; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); font-size: clamp(22px, 5vh, 42px); pointer-events: auto; }
 #mute { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 44px; height: 44px; font-size: 26px; text-shadow: 0 2px 0 rgb(60 20 5 / .5); }
 #mute.off { opacity: .4; text-decoration: line-through; }
 .loading #mute { display: none; }
@@ -344,8 +346,8 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #results .plague .what span:nth-child(2) path { fill: #39ff14; stroke: #39ff14; stroke-width: 2; }
 #results .plague .won { font-size: 2.3em; }
 #results nav, #room nav { display: flex; align-items: center; gap: clamp(18px, 3vw, 44px); }
-#other, #aside { min-height: 44px; font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
-#other:hover, #aside:hover { color: #ffd21f; }
+#rest, #other, #aside { min-height: 44px; font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
+#rest:hover, #other:hover, #aside:hover { color: #ffd21f; }
 #other[hidden], #aside[hidden], #side[hidden] { display: none; }
 /* What comes after this race stays in sight on the results, over the settings, and for whoever is still driving. */
 #next { display: none; position: fixed; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); font-size: clamp(24px, 6vh, 52px); font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px rgb(0 0 0 / .9); pointer-events: none; }
@@ -400,7 +402,10 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 .swap:empty { display: none; }
 /* An upright screen has no room beside the buttons. */
 @media (orientation: portrait) { #results .swap { position: absolute; top: calc(100% + 6px); right: 0; font-size: min(26px, 4.2vw); } }
-#garage .swap { position: absolute; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
+/* The seconds that are left are right above the button, so this is above them. */
+#garage .swap { position: absolute; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + min(17vh, 13vw) * .8 + 18px); max-width: 46vw; text-align: right; text-wrap: balance; }
+/* The list ends not far from the buttons, so there it breaks into several lines. */
+@media (orientation: landscape) { #results .swap { max-width: 17vw; text-align: right; text-wrap: balance; } }
 #extras { display: grid; justify-items: start; }
 /* Five vehicles, the two words and the yellow button have to fit side by side. */
 @media (max-width: 1100px) and (orientation: landscape) { #picks { gap: 6px; } #picks [data-kind] { width: 7vw; min-width: 44px; } }
@@ -520,12 +525,13 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 [data-screen="home"] #time { display: none; }
 #time.hot { color: #ff5a26; }
 /* While a gamepad is in use, the screens show its buttons, and a phone hides the ones on the glass. */
-[data-pad] { --yes: "A"; --swap: "X"; --name: "Y"; --left: "LB"; --right: "RB"; }
-[data-pad="sony"] { --yes: "✕"; --swap: "□"; --name: "△"; --left: "L1"; --right: "R1"; }
-[data-pad="nintendo"] { --yes: "B"; --swap: "Y"; --name: "X"; --left: "L"; --right: "R"; }
+[data-pad] { --yes: "A"; --no: "B"; --swap: "X"; --name: "Y"; --left: "LB"; --right: "RB"; }
+[data-pad="sony"] { --yes: "✕"; --no: "○"; --swap: "□"; --name: "△"; --left: "L1"; --right: "R1"; }
+[data-pad="nintendo"] { --yes: "B"; --no: "A"; --swap: "Y"; --name: "X"; --left: "L"; --right: "R"; }
 .race.touch[data-pad] #pad { display: none; }
-[data-pad] :is(#race, #start, #onward, #again, #rerun)::after, [data-pad] #swap::before, [data-pad] #shop::before, [data-pad] #chains::before, [data-pad] #other::before, [data-pad] #goal::after { display: inline-block; min-width: 1.5em; padding: 0 .35em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; }
-[data-pad] :is(#race, #start, #onward, #again, #rerun)::after { content: var(--yes); margin-left: .5em; vertical-align: .12em; background: #2a1206; color: #ffd21f; }
+[data-pad] :is(#race, #start, #onward, #again, #rerun, #done)::after, [data-pad] #swap::before, [data-pad] #shop::before, [data-pad] #chains::before, [data-pad] #other::before, [data-pad] #goal::after { display: inline-block; min-width: 1.5em; padding: 0 .35em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; }
+[data-pad] :is(#race, #start, #onward, #again, #rerun, #done)::after { content: var(--yes); margin-left: .5em; vertical-align: .12em; background: #2a1206; color: #ffd21f; }
+[data-pad] #done::after { content: var(--no); }
 [data-pad] #swap::before, [data-pad] #shop::before, [data-pad] #chains::before, [data-pad] #other::before { background: rgb(34 12 5 / .75); color: #fff; }
 /* These two change the map from anywhere on the screen. */
 [data-pad] #goal::after { content: var(--left) " " var(--right); margin-left: .8em; background: rgb(34 12 5 / .9); color: #fff; }

@@ -60,7 +60,7 @@ export class Damage {
     if (r.remote || v.kind === 'bike' || !v.crewed || this.race.teams) return this.note(r, s);
     if (v.lost && s.since > WHEEL_BACK) v.lost = 0;
     // Nobody would dare to touch anybody in infected if that broke their own vehicle. Only a bomb does.
-    if (!r.burn && r.finishedAt === null && !s.safe && !this.race.infected && !this.race.rules?.tough(r)) this.crash(r, s);
+    if (!r.burn && !this.race.there(r) && !s.safe && !this.race.infected && !this.race.rules?.tough(r)) this.crash(r, s);
     this.note(r, s);
   }
 

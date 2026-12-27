@@ -29,6 +29,8 @@ export interface Playing {
   convoy: ConvoyHud | null;
   /** Only in Tanker Heist. */
   heist: HeistHud | null;
+  /** This player has seen the results already, and only watches the rest. */
+  after: boolean;
   /** Whether it is the race between bots behind the landing page, where nothing happens to this player. */
   demo: boolean;
 }

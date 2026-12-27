@@ -60,7 +60,7 @@ export class ConvoyHud {
     const shown = race.racers[eye];
     const last = game.last(this.side);
     for (const { r, e, far } of this.mates) {
-      const home = r.finishedAt !== null;
+      const home = race.there(r);
       const gap = r.progress - race.racers[this.mine].progress;
       set(far, home ? '' : String(Math.abs(Math.round(gap / STEP) * STEP)));
       e.className = [home ? 'home' : gap < 0 ? 'behind' : 'ahead', racing(r) && (!r.vehicle.crewed || r.burn || r.wait) ? 'down' : '', r === last && !home ? 'last' : '', game.fills(r) ? 'fed' : '', r === shown ? 'seen' : ''].filter(Boolean).join(' ');
