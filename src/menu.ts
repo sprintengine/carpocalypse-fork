@@ -245,6 +245,8 @@ export class Menu {
   choose(kind: VehicleKind, way = Math.sign(KINDS.indexOf(kind) - KINDS.indexOf(this.kind))): void {
     if (kind === this.kind) return;
     this.kind = kind;
+    // Nobody should buy a chopper that they no longer see.
+    if (this.garage.shown.frame !== this.garage.kept.worn.frame) this.garage.trying = null;
     this.park(way);
     this.write();
     this.onKind(kind);

@@ -372,7 +372,7 @@ export class Actors {
       const bit = 1 << (v.kind === 'bike' ? k * 2 : k);
       const away = new THREE.Vector3(v.kind === 'bike' ? 0 : Math.sign(w.mount.position.x), 0, 0).applyQuaternion(a.model.root.quaternion).setY(0);
       for (const wheel of w.twin ? [w.spin, w.twin] : [w.spin]) {
-        if (fresh & bit) this.loose.add(wheel, wheelOf(v.kind), v.expected, away);
+        if (fresh & bit) this.loose.add(wheel, wheelOf(v.kind) / (w.turns ?? 1), v.expected, away);
         wheel.visible = !(v.lost & bit);
       }
     });

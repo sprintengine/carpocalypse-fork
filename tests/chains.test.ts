@@ -161,7 +161,7 @@ describe('chains on the tyres', () => {
     g.onWear = (gear) => told.push(gear);
     g.chain();
     expect(g.shown).toEqual({ tyres: 'chained' });
-    expect(keptFrom(kept.get('garage')!).worn).toEqual({ tyres: 'chained' });
+    expect(keptFrom(kept.get('wallet')!).worn).toEqual({ tyres: 'chained' });
     expect(g.kept.dollars).toBe(0);
     g.chain();
     expect(told).toEqual([{ tyres: 'chained' }, {}]);

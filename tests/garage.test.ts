@@ -5,8 +5,8 @@ import { mapsFor, MAPS } from '../src/sim/maps';
 import type { MapData } from '../src/sim/maps/map';
 
 const shelf = (): Pick<Storage, 'getItem' | 'setItem'> => {
-  let kept: string | null = null;
-  return { getItem: () => kept, setItem: (_, v) => void (kept = v) };
+  const kept = new Map<string, string>();
+  return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };
 };
 
 test('a better place always earns more, and stunts add a little', () => {
@@ -77,6 +77,9 @@ test('points from before become dollars, once, and buy as much as they did', () 
   expect(g.kept).toEqual({ dollars: PRICE.plough, owned: ['bar'], worn: { front: 'bar' }, paid: 3 });
   g.earn(300, 4);
   expect([g.kept.dollars, new Garage(store).kept.dollars]).toEqual([1650, 1650]);
+  // A page from before, still open in another tab, writes down its own points.
+  store.setItem('garage', '{"points":100,"owned":[],"worn":{},"paid":5}');
+  expect(g.kept).toMatchObject({ dollars: 1650, owned: ['bar'] });
 });
 
 test('the chopper costs ten thousand dollars, and brings the black one with it', () => {

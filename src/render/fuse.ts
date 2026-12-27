@@ -66,7 +66,7 @@ export class FuseModel {
     const known = this.roofs.get(model);
     if (known !== undefined) return known;
     model.root.updateMatrixWorld(true);
-    const from = new THREE.Vector3(0, 6, -0.2).applyMatrix4(model.root.matrixWorld);
+    const from = new THREE.Vector3(0, 6, model.seat - 0.2).applyMatrix4(model.root.matrixWorld);
     const down = new THREE.Vector3(0, -1, 0).transformDirection(model.root.matrixWorld);
     const [hit] = new THREE.Raycaster(from, down).intersectObject(model.tilt, true);
     const high = hit ? 6 - hit.distance : 1;
@@ -84,6 +84,7 @@ export class FuseModel {
     const size = THREE.MathUtils.clamp(root.position.distanceTo(eye) * SIZE.far, 1, SIZE.most) * (1 + 0.12 * beat);
     group.position.copy(root.position).addScaledVector(this.up, this.roof(model) + SIZE.ball * 0.85 * size);
     group.quaternion.copy(root.quaternion);
+    group.translateZ(model.seat);
     group.scale.setScalar(size);
     this.skin.emissiveIntensity = beat * 1.6;
     // The cord gets shorter as it burns.

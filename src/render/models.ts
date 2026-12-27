@@ -50,6 +50,8 @@ export interface VehicleModel {
   /** How green it is. */
   ill: Ill;
   fork: THREE.Group | null;
+  /** How far the driver sits from the middle, where that is far enough to matter for what is above them. */
+  seat: number;
   /** The bar in front of a truck that swings up around its hinge. */
   bumper: THREE.Group | null;
   /** The spare wheel that is worth a life, in a game that has them. */
@@ -178,7 +180,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear
   tilt.traverse((o) => {
     if (o instanceof THREE.Mesh && o.userData.empty !== undefined) crew.push({ mesh: o, whole: o.geometry, empty: emptied(o.geometry, o.userData.empty as number) });
   });
-  return { root, tilt, wheels, fork, bumper: bar, dirt, ill, spare, crew };
+  return { root, tilt, wheels, fork, seat: frame ? -0.5 : 0, bumper: bar, dirt, ill, spare, crew };
 }
 
 /** One part without a vehicle, for its picture. */

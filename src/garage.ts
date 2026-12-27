@@ -25,6 +25,8 @@ export function earned(place: number, stunts: number, skulls: Skulls = 1, part =
 
 /** People used to earn points. Each of them became this many dollars, and so did the prices. */
 const POINT = 3;
+/** Points were under `garage`. A page that is still open from back then goes on writing there, and must not wipe the money. */
+const KEY = 'wallet';
 
 interface Kept {
   dollars: number;
@@ -66,11 +68,11 @@ export class Garage {
 
   /** This always reads the store, because the game may be open in two tabs. */
   get kept(): Kept {
-    return keptFrom(this.store.getItem('garage'));
+    return keptFrom(this.store.getItem(KEY) ?? this.store.getItem('garage'));
   }
 
   private keep(k: Kept): void {
-    this.store.setItem('garage', JSON.stringify(k));
+    this.store.setItem(KEY, JSON.stringify(k));
   }
 
   /** What the vehicle in the garage looks like right now. */
