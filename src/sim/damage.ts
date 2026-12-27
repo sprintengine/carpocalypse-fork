@@ -139,7 +139,7 @@ export class Damage {
     else v.lost |= 1 << i;
   }
 
-  /** A bomb went off below them. It takes the nearest wheel, or throws the rider off a bike. */
+  /** A bomb went off below them, or a missile hit them. It takes the nearest wheel, or throws the rider off a bike. */
   bombed(r: Racer, at: V3): void {
     const v = r.vehicle;
     if (this.race.teams || this.race.rules?.tough(r) || !v.crewed || r.finishedAt !== null || this.states[r.id]?.safe) return;

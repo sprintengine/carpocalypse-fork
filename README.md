@@ -69,7 +69,7 @@ The Juggernaut is the longest vehicle, and slow without its boost. Its back whee
 round a tight bend as easily as a jeep. At speed it needs as much room as a truck.
 
 Every vehicle has a special move of its own, in every game. A ring on the screen fills until it is ready again. The Warhound fires a
-missile that turns after whoever is ahead, and a bracket shows who that is. The Goliath swings up its bumper and throws whoever is right
+missile that turns after whoever is ahead, and a bracket shows who that is. A hit costs them a wheel or throws them off their bike. The Goliath swings up its bumper and throws whoever is right
 in front of it into the air. The jets of the Banshee lift it over other vehicles. The Reaper dashes off and leaves a trail of fire, and
 burning tyres are slow. The Juggernaut opens the valve of its tank, and whoever follows it into the oil slides as on ice until it has
 worn off, or until a river washes it off. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
