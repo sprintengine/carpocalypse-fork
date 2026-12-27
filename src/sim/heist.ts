@@ -21,9 +21,9 @@ export const HEIST = {
   /** How long everybody drives on after a round. They read meanwhile who has won, and who drives next. */
   rest: 6 * PACE,
   /** The top speed of the tanker, compared with a race, so that every Jeep can catch it. */
-  pace: 0.88,
+  pace: 0.85,
   /** What the tanker can take. This is the number that decides who wins, so tune it first, with `npm run balance -- heist`. */
-  health: 525,
+  health: 660,
   /** The part of its health that it costs to be put back on the road. */
   reset: 0.1,
   /** The tanker is put back when it has not got `metres` away for so many seconds. */

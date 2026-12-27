@@ -164,14 +164,19 @@ Whoever is out watches the others, also when they play alone, and can go to the 
 
 ### Tanker Heist
 
-One against nine in Scrapyard City. One of ten drives a tanker full of fuel to the green light at the end of the road, past six checkpoints in their order, and everybody else tries to blow it up
-before that. After three minutes the attackers have won. There are three rounds, each with another driver, and people get the tanker before bots do. Whoever has picked the Juggernaut attacks in the truck. Whoever has the most points after that wins.
+One against nine in Scrapyard City. One of ten drives a tanker full of fuel to the green light at the end of the road, past six other green lights in their order, and everybody else tries to blow it up
+before that. After three minutes the attackers have won. There are three rounds, each with another driver, and people get the tanker before bots do. Whoever has the most points after that wins.
 
-At the top is the health of the tanker, which everybody sees. A ram costs it health, more from the side and from behind than on its armoured nose, and so do a bomb and the special moves. Leaning on it does nothing. Being put back on the
+All attackers drive the jeep with the rockets, whatever they have picked, in their own colours and clothes. In the next game they have their own vehicle back. Their rockets fly at the tanker only, take 45 of its 660 health,
+and are ready again after 8 seconds instead of the 16 of a race. The tanker is 15% slower than elsewhere, also with its boost, so every jeep can catch it.
+
+Before each round the camera shows the tanker and flies back to the own vehicle, while one order in big words says what to do. A sign above the tanker is seen through everything, and it is the largest mark on the small map. The driver sees
+an arrow to the next green light instead. At the top is the health of the tanker, which everybody sees. A ram costs it health too, more from the side and from behind than on its armoured nose, and so does a bomb. Leaning on it does nothing. Being put back on the
 road costs it a tenth, whether it fell off, lies on its roof or got nowhere for seven seconds. It smokes from half on and burns from a quarter on, and it blows up in slow motion on every screen while the game goes on.
+After each round a table says who has won and why, and who drives the tanker next.
 
-The driver gets 20 points for each checkpoint and 150 at the end, and has only the boost and the oil. An attacker gets a point for each bit of health that they take, and 50 more for the last hit. Whoever is wrecked is back after three
-seconds on a side road ahead of the tanker. Attackers cannot hurt each other, and nothing to pick up hangs over the road. Some of the bots wait where a side road comes in, and hit the tanker from the side.
+The driver has only the boost and the oil. A warning tells of each rocket that comes. Oil that was dropped just before stops it, and the boost gets away from one that comes from far. The driver gets 20 points for each checkpoint and 150 at the end. An attacker gets a point for each bit of health that they take, and 50 more for the last hit.
+People start behind the tanker, and whoever is wrecked is back there after three seconds, because rockets fly forward. Bots come back on a side road ahead of it. Some of them wait where a side road comes in, and hit the tanker from the side. Attackers cannot hurt each other, and nothing to pick up hangs over the road.
 
 People can jump in until halfway through the last round. They take over an attacker and start with no points, but they can still get the tanker in a later round. When the driver leaves, or touches nothing for nine seconds, a bot drives on.
 
@@ -312,7 +317,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   Everything else follows from how far everybody is, so it needs no messages of its own. `rejoin.ts` finds a safe and free place beside a teammate. `src/convoyhud.ts` shows the teammates and the results,
   and `src/render/crew.ts` draws the rings and the hose. `nap.ts` notices that nobody is at the page any more.
 - `src/sim/heist.ts` holds the rules of Tanker Heist, and all its numbers. `haul.ts` knows the way of the tanker and where an attacker can come back, and `ambush.ts` drives the bots. Where the way starts, its checkpoints and the zone
-  stand with the map, under `haul`. The computer of the driver counts how often the tanker was put back, and the server decides everything else. `src/heisthud.ts` shows the health, the points and the results, `src/render/haul.ts` draws
+  stand with the map, under `haul`. The computer of the driver counts how often the tanker was put back, and the server decides everything else. `src/heisthud.ts` shows the health, the points and the results, `src/opening.ts` shows the tanker before each round, `src/render/haul.ts` draws
   the walls of light, and `src/slow.ts` moves the camera for the explosion. `seated.ts` is what it shares with Convoy: a bot that takes over from whoever is not there.
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper. `src/render/oil.ts` lays
   the oil over the ground, which stays there for 30 seconds.
