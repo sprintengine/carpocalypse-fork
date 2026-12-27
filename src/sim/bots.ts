@@ -1,6 +1,6 @@
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
-import type { Sample } from './track';
+import type { Post, Sample } from './track';
 import { TOP } from './cast';
 import { Hunts, ICE } from './hunt';
 import { HOP, OIL } from './moves';
@@ -145,12 +145,27 @@ export class Bots {
         if (gap < -post.r - 4 || gap > 80) continue;
         const [p, { pos, spec }] = [this.aim(r, r.s), r.vehicle];
         const own = (pos.z - p.z) * p.tx - (pos.x - p.x) * p.tz - post.lane;
+        const row = route.posts!.filter((q) => Math.abs(q.s - post.s) < 1);
+        if (row.length > 1) return this.between(row, own + post.lane, spec.wheelX, p.half);
         const lap = Math.floor(r.progress / track.length);
         const side = gap < 30 || Math.abs(own) > 2 ? Math.sign(own) || 1 : (r.id + lap + Math.round(post.s)) % 2 ? 1 : -1;
         return post.lane + side * Math.max((lane - post.lane) * side, post.r + spec.wheelX + 2);
       }
     }
     return lane;
+  }
+
+  /** The way through several posts that stand side by side: the free place that is nearest to where they are. */
+  private between(row: Post[], own: number, wheelX: number, half: number): number {
+    const tight = (lane: number): number => Math.min(half - 1.2 - wheelX - Math.abs(lane), ...row.map((q) => Math.abs(lane - q.lane) - q.r - wheelX));
+    let [best, least] = [0, Infinity];
+    for (let lane = -half; lane <= half; lane += 0.5) {
+      // Less than this much room is worth a longer way.
+      const cost = Math.abs(lane - own) * 0.3 + Math.max(0, 1.4 - tight(lane)) * 8;
+      if (cost < least) [best, least] = [lane, cost];
+    }
+    // In a bend they come out a little beside the lane that they want, so they aim further.
+    return best + (best - own) * 0.5;
   }
 
   /** The speed at which a bot can still make the turn where a branch leaves the main road or meets it again. The road itself knows only its own bends. */

@@ -49,6 +49,13 @@ them. `../surf.ts` has the times and how hard the water pushes. All of it follow
 nothing is sent over the network. Whoever falls into the sea of such a map is back on the road at once.
 `stormcoast.ts` has all of this.
 
+## The rides of a fair
+
+`fair` gives a road map a `mouth` that bites on one of its roads, a `floor` in the main road that turns, `bumpers`, and stretches of the main
+roads where popcorn lies deep. The main roads are those whose names begin with `main`. `../fair.ts` has the times and how much each of them does. As with the waves, nothing is sent over the network.
+The bumpers are also `posts` of their way, so that bots pass them, and `scatter` puts something solid there.
+`carnival.ts` has all of this, and `carnivaltents.ts` lists what stands on its lawns.
+
 ## Solid things of its own
 
 `solids` are pieces that belong to one place, such as the walls and the roof of a tunnel. `shapes` describes a kind of thing

@@ -1,4 +1,4 @@
-import { clamp, lerp, smoothstep } from './noise';
+import { clamp, lerp } from './noise';
 import { beside, HUB, onLap, POND } from './maps/carnivalroute';
 
 /**
@@ -7,8 +7,8 @@ import { beside, HUB, onLap, POND } from './maps/carnivalroute';
  * both sides, leaves it at `leaves` and ends in the pond. `r` is its size and `wide` how thick it is.
  */
 export const WHEEL = { r: 19, wide: 2.2, creak: 2.2, rush: 26, joins: 1965, leaves: 2322, pace: 11, sway: 3.8, sinks: 2 };
-/** It sways to the other side after this many metres. The last bumper stands in the middle of the road where it is furthest to the right for the first time, so it passes that. */
-const SWING = 45;
+/** It is furthest to the right for the first time after so many metres, because the last bumper stands in the middle of the road there. From then on it needs so many from the middle to one side. */
+const SWING = { first: 60, then: 45 };
 /** How fast it gets going, slows down for the road, and comes to rest in the pond, in m/s². */
 const GAIN = { start: 10, road: 8, pond: 4 };
 /** Every corner of its way is rounded off over so many metres to both sides. */
@@ -48,7 +48,10 @@ function plan(): Course {
   const join = onLap(WHEEL.joins);
   const leave = onLap(WHEEL.leaves);
   const road: XZ[] = [];
-  for (let d = WHEEL.joins; d <= WHEEL.leaves; d++) road.push(beside(d, Math.sin(((d - WHEEL.joins) / SWING) * (Math.PI / 2) * lerp(1, 1.06, smoothstep(0, 200, d - WHEEL.joins - SWING))) * WHEEL.sway));
+  for (let d = 0; d <= WHEEL.leaves - WHEEL.joins; d++) {
+    const turns = d < SWING.first ? d / SWING.first : 1 + (d - SWING.first) / SWING.then;
+    road.push(beside(WHEEL.joins + d, Math.sin(turns * (Math.PI / 2)) * WHEEL.sway));
+  }
   const end = road[road.length - 1];
   // It swings from the middle of the fair into the way of the road, and out of it to the pond.
   const raw = metres([
