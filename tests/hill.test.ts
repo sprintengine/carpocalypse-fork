@@ -299,7 +299,7 @@ test('bots play a match to its end on every arena, and nobody has to help them',
 });
 
 /** A hall on a clock that the test moves. */
-function hall() {
+function hall(mode: 'hill' | 'flags' = 'hill') {
   let now = 1000;
   const h = new Hall(() => now, { races: 20 });
   const run = (seconds: number): void => {
@@ -311,7 +311,7 @@ function hall() {
   const come = (code?: string) => {
     const told: Tell[] = [];
     const send: Send = (d) => void (typeof d === 'string' && told.push(JSON.parse(d) as Tell));
-    h.join(send, { t: 'join', kind: 'jeep', code, map: 'ember', mode: 'hill' }, 'home');
+    h.join(send, { t: 'join', kind: 'jeep', code, map: 'ember', mode }, 'home');
     const last = <T extends Tell['t']>(t: T) => told.filter((m): m is Extract<Tell, { t: T }> => m.t === t).at(-1)!;
     return { last, ask: (ask: Exclude<Ask, { t: 'join' }>) => h.hear(send, ask) };
   };
@@ -347,6 +347,61 @@ test('a party stays on one side, and whoever comes late or quits leaves the team
   race.hill!.score[0] = HILL.goal - HILL.nearly + 1;
   run(2);
   expect(last.last('room').late).toBe(false);
+});
+
+test.each(['hill', 'flags'] as const)('whoever comes back to a match of %s gets their own racer only while that keeps the teams even', (mode) => {
+  const { h, run, come } = hall(mode);
+  const four = ['PARTYA', 'PARTYB', 'PARTYC', 'PARTYD'].map((code) => come(code));
+  for (const p of four) p.ask({ t: 'find' });
+  for (const p of four) p.ask({ t: 'ready' });
+  run(8);
+  const you = (p: (typeof four)[number]): number => p.last('start').you;
+  const room = [...h.rooms.values()].find((r) => r['race'])!;
+  const people = (): number[] => [0, 1].map((t) => room['players'].filter((q) => q.id >= 0 && teamOf(q.id) === t).length);
+  const quit = four.filter((p) => teamOf(you(p)) === 0);
+  const own = quit.map(you);
+  const jump = (p: (typeof four)[number]): void => {
+    p.ask({ t: 'jump' });
+    run(0.2);
+  };
+  // Alone, they get their own back.
+  quit[0].ask({ t: 'back' });
+  jump(quit[0]);
+  expect([you(quit[0]), people()]).toEqual([own[0], [2, 2]]);
+  // While both are away two strangers take the places on their team.
+  quit.forEach((p) => p.ask({ t: 'back' }));
+  for (const code of ['PARTYE', 'PARTYF']) {
+    const p = come(code);
+    p.ask({ t: 'find' });
+    run(0.2);
+    jump(p);
+  }
+  expect(people()).toEqual([2, 2]);
+  quit.forEach(jump);
+  expect(people()).toEqual([3, 3]);
+  expect(quit.map((p) => teamOf(you(p))).sort()).toEqual([0, 1]);
+});
+
+test.each(['hill', 'flags'] as const)('a stranger is not paid for what the bot did before them in a match of %s, and whoever comes back keeps theirs', (mode) => {
+  const { h, run, come } = hall(mode);
+  const first = come('PARTYA');
+  first.ask({ t: 'find' });
+  first.ask({ t: 'ready' });
+  run(8);
+  const race = [...h.rooms.values()].find((r) => r['race'])!['race']!;
+  const did = mode === 'hill' ? { broke: 3, held: 30 } : { broke: 3, scored: 2, sent: 1 };
+  for (const l of race.teams!.lives) Object.assign(l, did);
+  const { you } = first.last('start');
+  first.ask({ t: 'back' });
+  first.ask({ t: 'jump' });
+  expect(first.last('start').you).toBe(you);
+  expect(race.teams!.lives[you]).toMatchObject(did);
+  const late = come('PARTYB');
+  late.ask({ t: 'find' });
+  late.ask({ t: 'jump' });
+  const r = race.racers[late.last('start').you];
+  expect(race.teams!.lives[r.id]).toMatchObject(mode === 'hill' ? { broke: 0, held: 0 } : { broke: 0, scored: 0, sent: 0 });
+  if (race.hill) expect(race.hill.worth(r)).toBe(0);
 });
 
 test('friends in a room see the match that the server sees, also after they come back', () => {

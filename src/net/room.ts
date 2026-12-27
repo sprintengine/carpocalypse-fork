@@ -265,15 +265,20 @@ export class Room {
     return this.race?.racers.filter((r) => racing(r) && !taken.includes(r.id)) ?? [];
   }
 
-  /** Whoever has been in this race gets the same racer again or none, or it would pay to quit and come back as somebody better. `spare` are the bots. */
+  /**
+   * Whoever has been in this race gets the same racer again or none, or it would pay to quit and come back as somebody better. `spare` are the bots.
+   * Between two teams they can get another one, because that one starts from nothing.
+   */
   private returns(p: Player, spare: number[]): boolean {
     const id = this.had.get(p.token);
+    if (this.race?.teams) return true;
     return p.id >= 0 || id === undefined || spare.includes(id);
   }
 
   /** The bots that somebody can choose from. The ones that others may come back to are the last to go. */
   private offers(p: Player): Racer[] {
-    const { spare, race } = this;
+    const { race } = this;
+    const spare = race!.teams ? this.evens(p) : this.spare;
     const own = spare.filter((r) => r.id === this.had.get(p.token));
     if (own.length) return own;
     const here = new Set(this.players.map((q) => this.had.get(q.token)));
@@ -281,6 +286,16 @@ export class Room {
     // Whoever leaves the room and comes in again is a stranger to it. Where people can be out for good, strangers first get the racers that others have left behind.
     const left = race!.rules && !race!.contest ? free.filter((r) => [...this.had.values()].includes(r.id)) : [];
     return [left, free, spare].find((all) => all.length)!;
+  }
+
+  /** In a match between two teams: the bots that somebody can have without making the teams uneven. Their own racer is one of them while its team has at most one person more than the other then. */
+  private evens(p: Player): Racer[] {
+    const { spare } = this;
+    const people = [0, 0];
+    for (const q of this.players) if (q.id >= 0) people[teamOf(q.id)]++;
+    const more = (r: Racer): number => people[teamOf(r.id)] - people[1 - teamOf(r.id)];
+    const fair = spare.filter((r) => more(r) <= (r.id === this.had.get(p.token) ? 0 : -1));
+    return fair.length ? fair : spare;
   }
 
   /** Whether it is still worth jumping into the race. A match on an arena has no laps, and can turn until shortly before its end. */
@@ -305,6 +320,8 @@ export class Room {
     // The team with fewer people gets them. In infected they start out healthy if they can.
     const far = race.teams ? on : race.infected ? (r: Racer): number => Number(race.infected!.sick(r)) : (r: Racer): number => Math.abs(r.progress - at);
     const { id } = race.crew ? this.seatFor(p, bots) : bots.reduce((a, b) => (far(b) < far(a) ? b : a));
+    // What a bot has done so far is not theirs, or they would be paid for it.
+    if (this.had.get(p.token) !== id) race.teams?.anew(id);
     this.had.set(p.token, id);
     Object.assign(p, { id, ready: false, spell: (p.spell + 1) % 256, heardAt: this.now(), stamp: 0, stampAt: this.now(), mine: null });
     while (this.names.length <= id) this.names.push('');

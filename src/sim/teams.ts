@@ -69,12 +69,17 @@ export abstract class Teams<L extends Health = Health> extends Contest {
   private readonly hitAt: Float32Array;
 
   /** `own` makes what the game counts for each of them besides their health. `length` is how long a match takes, and how much longer it goes on when it is level then. */
-  constructor(race: Race, own: () => Omit<L, keyof Health>, private readonly length: { limit: number; extra: number }) {
+  constructor(race: Race, private readonly own: () => Omit<L, keyof Health>, private readonly length: { limit: number; extra: number }) {
     super(race);
     const { racers } = race;
     this.lives = racers.map(() => ({ ...whole(), broke: 0, ...own() }) as L);
     this.outs = racers.map(() => false);
     this.hitAt = new Float32Array(racers.length ** 2).fill(-9);
+  }
+
+  /** Somebody new drives this one from now on, so what it has done for its team so far does not count any more. */
+  anew(id: number): void {
+    Object.assign(this.lives[id], { broke: 0 }, this.own());
   }
 
   /** What the game itself decides in a step, once everybody has been hurt who has to be. */
