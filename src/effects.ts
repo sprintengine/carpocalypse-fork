@@ -5,12 +5,14 @@ import type { Playing } from './playing';
 import type { PuffLook } from './render/fx';
 import { JETS } from './render/vehicles/bike';
 import { dial, screenNow } from './screen';
+import { FairSign, WORDS as FAIR } from './fairsign';
 import { SeaSign } from './seasign';
 import { seen } from './sim/glide';
 import { ALL } from './sim/damage';
 import { RULES } from './sim/flags';
 import { hardcoreOf } from './sim/hardcore';
 import { SICK } from './sim/infected';
+import { POND } from './sim/maps/carnivalroute';
 import { FLIP, moveOf, OIL, type Move } from './sim/moves';
 import { clamp } from './sim/noise';
 import type { Theme } from './sim/pickups';
@@ -62,11 +64,13 @@ export class Effects {
   private warnedTill = 0;
   private readonly spot = new THREE.Vector3();
   private readonly sea: SeaSign;
+  private readonly rides: FairSign;
   private readonly charge = dial('--charge', ':is(#move, .trick) .wait');
 
   /** A phone gets fewer puffs, and so does any device on the lowest settings, which are `lean`. */
   constructor(private readonly camera: THREE.PerspectiveCamera, private readonly sound: Sound, private readonly chase: Chase, private readonly phone: boolean, private readonly lean: boolean) {
     this.sea = new SeaSign(sound, (words, warning) => this.shout(words, warning));
+    this.rides = new FairSign(sound, (words, warning) => this.shout(words, warning));
   }
 
   /** Gets ready for a race in which this player has this special move. */
@@ -75,6 +79,7 @@ export class Effects {
     this.prey = null;
     this.doomed = false;
     this.sea.clear();
+    this.rides.clear();
     this.show(SIGN[move]);
   }
 
@@ -88,6 +93,7 @@ export class Effects {
   clear(): void {
     this.fallen.clear();
     this.sea.clear();
+    this.rides.clear();
     this.pops.length = 0;
   }
 
@@ -218,6 +224,28 @@ export class Effects {
     }
   }
 
+  /** The clown has bitten somebody, a bumper has thrown somebody off, or somebody drives into popcorn. */
+  private ridden(e: Extract<RaceEvent, { type: 'bite' | 'bump' | 'corn' }>, on: Playing): void {
+    const { fx } = on.stage;
+    const me = !on.demo && e.id === on.mine;
+    const near = this.heard(e, on);
+    const few = this.phone || this.lean ? 0.5 : 1;
+    if (e.type === 'bump') on.stage.bump?.(e.bumper);
+    if (this.camera.position.distanceToSquared(e.at as THREE.Vector3) < 130 ** 2) {
+      if (e.type === 'bite') {
+        fx.burst(e.at, 14 * few, 5, 5, { kind: 'glow', colour: '#fff3c4', size: 0.25, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
+        fx.burst(e.at, 10 * few, 4, 4, { colour: '#ff9ab0', size: 1.3, life: 0.8, alpha: 0.5, grow: 2 });
+      } else if (e.type === 'bump') for (const colour of ['#ff4fa0', '#38e1ee', '#ffd23c']) fx.burst(e.at, 6 * few, 7, 5, { kind: 'glow', colour, size: 0.35, life: 0.6, alpha: 1, gravity: 9, grow: -0.3 });
+      else fx.burst(e.at, 26 * few, 6, 6, { kind: 'drop', colour: '#ffefc0', size: 0.26, life: 1.2, alpha: 1, gravity: 11, grow: 0 });
+    }
+    if (e.type === 'bite') this.sound.snap(near);
+    else if (e.type === 'bump') this.sound.boing(near);
+    else this.sound.popcorn(near);
+    if (!me) return;
+    this.chase.jolt(e.type === 'bite' ? 0.7 : e.type === 'bump' ? 0.4 : 0.15);
+    this.shout(FAIR[e.type]);
+  }
+
   /** Shows and plays something that happened in the race. */
   handle(e: RaceEvent, on: Playing): void {
     const { stage, race, actors, mine, demo } = on;
@@ -225,6 +253,7 @@ export class Effects {
     if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return this.handle({ ...e, type: 'splash' }, on);
     if (e.type === 'flag') return this.flagged(e, on);
     if (e.type === 'caught' || e.type === 'round') return this.spread(e, on);
+    if (e.type === 'bite' || e.type === 'bump' || e.type === 'corn') return this.ridden(e, on);
     const { fx, shade, scenery, props } = stage;
     const me = !demo && e.type !== 'fence' && e.id === mine;
     if (e.type === 'impact') {
@@ -438,6 +467,7 @@ export class Effects {
     const { fx, shade, track } = on.stage;
     this.smoke(dt, on);
     this.sea.tick(on);
+    this.rides.tick(dt, on);
     this.burning(dt, on);
     const lives = hardcoreOf(race);
     for (const r of race.racers) {
@@ -544,6 +574,22 @@ export class Effects {
       } else if (track.grounds.length) {
         const { dust, colour } = track.groundOn(pos.x, pos.y, pos.z) ?? { colour: '#8a7a70' };
         fx.emit(p, back, { colour: dust ?? colour, size: 0.9 + v.sliding * 0.6, life: 1.2, alpha: 0.36, grow: 2.6, sun });
+      } else if (track.map.look === 'carnival') {
+        // The pond is so shallow that nobody floats in it, but the water flies.
+        const wet = Math.hypot(pos.x - POND.x, (pos.z - POND.z) * POND.flat) < POND.r - 3 && track.floorAt(p.x, p.y + 1, p.z) > p.y - 1.2;
+        const corn = !wet && r.route.name.startsWith('main') && r.offTrack < 0 && track.map.fair!.corn.some(([from, to]) => r.s > from && r.s < to);
+        if (wet) {
+          for (const s of [-1, 1]) {
+            const wide = speed * (0.12 + Math.random() * 0.2) * s;
+            const out = v3(v.fwd.x * speed * 0.25 + v.fwd.z * wide, 2 + speed * 0.15 * Math.random(), v.fwd.z * speed * 0.25 - v.fwd.x * wide);
+            fx.emit(add(p, v3(0, 0.7, 0)), out, { kind: 'drop', colour: s > 0 ? '#bfe9ff' : '#6fb8ff', size: 0.15, life: 0.8, alpha: 0.95, gravity: 12, spread: 1.2, grow: 0, sun });
+            fx.emit(add(p, v3(0, 0.7, 0)), out, { colour: '#a9c8f5', size: 0.8, life: 0.7, alpha: 0.5, gravity: 7, grow: 1.6, sun });
+          }
+        } else if (corn) for (let i = 0; i < 3; i++) fx.emit(p, v3(back.x + (Math.random() - 0.5) * 5, 2.6 + speed * 0.13 * Math.random(), back.z + (Math.random() - 0.5) * 5), { kind: 'drop', colour: ['#fff6da', '#ffe9a8', '#ffdc78'][i], size: 0.2, life: 1, alpha: 1, gravity: 11, spread: 1.6, grow: 0, sun: 1 });
+        else {
+          // The dust of the fair takes the colour of its lamps.
+          fx.emit(p, back, { colour: r.offTrack > 0 ? '#5d7f98' : '#9a8fd0', size: 0.8 + v.sliding * 0.6, life: 1, alpha: 0.26, grow: 2.4, sun });
+        }
       } else if (track.map.look === 'coast') {
         // Everything is wet, so the wheels throw up mist and drops instead of dust.
         fx.emit(p, back, { colour: '#c3d0d3', size: 0.8 + v.sliding * 0.6, life: 0.7, alpha: 0.24, grow: 2.4, sun });
