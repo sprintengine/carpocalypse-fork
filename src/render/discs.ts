@@ -5,10 +5,10 @@ import type { Race, Racer } from '../sim/race';
 import type { Actors } from './actors';
 
 /** Somebody who gets a disc over their vehicle. Only real people have a name, and a ring around the disc. */
-export interface Marked { id: number; colour: string; name: string | null; /** The address of their picture. */ face: string | null; foe: boolean }
+export interface Marked { id: number; colour: string; name: string | null; /** The address of their picture. */ face: string | null; foe: boolean; /** They are on the same team of a convoy, so they are easier to see, and through hills too. */ mate?: boolean }
 
 /** How big things are: in metres when they are near, but at least and at most this many pixels from the middle to the edge. */
-const SIZE = { person: [0.95, 12, 21], bot: [0.3, 3.5, 8], name: [0.62, 10, 16] } as const;
+const SIZE = { person: [0.95, 12, 21], bot: [0.3, 3.5, 8], mate: [0.55, 7, 12], name: [0.62, 10, 16] } as const;
 /** A name is drawn this big, in pixels of the picture that holds all the names. */
 const ROW = { wide: 512, high: 64 };
 const colour = new THREE.Color();
@@ -80,13 +80,13 @@ export class Discs {
     shape.setAttribute('aAt', this.at);
     const paint = (this.paint = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3));
     const size = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-    // For a person the row of the picture plus 1, or 0 for a bot. Then whether it is a foe, and the row of the name or -1.
+    // For a person the row of the picture plus 1, or 0 for a bot, or -1 for one on the own team. Then whether it is a foe, and the row of the name or -1.
     const kind = (this.kind = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3));
     this.shown.forEach(({ of, label }, i) => {
       // A name is white.
       colour.set(label ? '#fff' : of.colour).toArray(paint.array, i * 3);
-      size.set(SIZE[label ? 'name' : of.name === null ? 'bot' : 'person'], i * 3);
-      kind.setXYZ(i, people.indexOf(of) + 1, of.foe ? 1 : 0, label ? people.indexOf(of) : -1);
+      size.set(SIZE[label ? 'name' : of.name !== null ? 'person' : of.mate ? 'mate' : 'bot'], i * 3);
+      kind.setXYZ(i, people.indexOf(of) + 1 || (of.mate ? -1 : 0), of.foe ? 1 : 0, label ? people.indexOf(of) : -1);
     });
     shape.setAttribute('aPaint', paint);
     shape.setAttribute('aSize', size);
@@ -109,8 +109,8 @@ export class Discs {
           vec2 q = position.xy * vec2(label ? ${(ROW.wide / ROW.high).toFixed(1)} : 1.0, 1.0) * r;
           // A name stands on its disc.
           if (label) q.y += r + clamp(${SIZE.person[0]} * metre, ${SIZE.person[1].toFixed(1)}, ${SIZE.person[2].toFixed(1)}) * 1.1;
-          vFade = uFade * (aKind.x > 0.5 ? 1.0 : 1.0 - smoothstep(110.0, 170.0, far));
-          bool drawn = aAt.w > 0.5 && vFade > 0.0 && (uFade == 1.0 || aKind.x > 0.5);
+          vFade = uFade * (abs(aKind.x) > 0.5 ? 1.0 : 1.0 - smoothstep(110.0, 170.0, far));
+          bool drawn = aAt.w > 0.5 && vFade > 0.0 && (uFade == 1.0 || abs(aKind.x) > 0.5);
           vAt = position.xy; vPaint = aPaint; vKind = aKind; vPixel = 1.0 / r;
           gl_Position = projectionMatrix * eye;
           gl_Position.xy += q * 2.0 / uHigh * vec2(projectionMatrix[0][0] / projectionMatrix[1][1], 1.0) * gl_Position.w;

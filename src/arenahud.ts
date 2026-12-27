@@ -122,6 +122,11 @@ export abstract class ArenaHud {
     return { x: (p) => left + width / 2 + (p.x / halfX) * (width / 2), y: (p) => top + height / 2 + (p.z / halfX) * (width / 2) };
   }
 
+  /** How far to the side an arrow can go, where 1 is the edge of the screen. */
+  protected get edge(): number {
+    return 0.92;
+  }
+
   /** Points at something: from right above it, or from the edge of the screen when it is out of sight. Says whether it is. */
   protected point(i: number, to: { x: number; y?: number; z: number }, lift: number, camera: THREE.PerspectiveCamera, y = to.y ?? 0): boolean {
     const { e, arrow, far } = this.points[i];
@@ -135,11 +140,12 @@ export abstract class ArenaHud {
     if (behind) this.at.z = -1;
     this.at.applyMatrix4(camera.projectionMatrix);
     if (behind) this.at.y = Math.min(this.at.y, -1);
-    const off = behind || Math.abs(this.at.x) > 0.96 || this.at.y > 0.8 || this.at.y < -0.8;
+    const { edge } = this;
+    const off = behind || Math.abs(this.at.x) > edge + 0.04 || this.at.y > 0.8 || this.at.y < -0.8;
     e.classList.toggle('off', off);
     if (off) {
       // The score and the map are at the top.
-      const over = Math.max(Math.abs(this.at.x) / 0.92, this.at.y / 0.15, -this.at.y / 0.5);
+      const over = Math.max(Math.abs(this.at.x) / edge, this.at.y / 0.15, -this.at.y / 0.5);
       arrow.style.rotate = `${Math.atan2(-this.at.y * screenNow.high, this.at.x * screenNow.wide)}rad`;
       this.at.multiplyScalar(1 / over);
     }

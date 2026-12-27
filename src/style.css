@@ -256,6 +256,15 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #sides .away svg { animation: away .7s steps(2, jump-none) infinite; }
 @keyframes away { from { opacity: .25; } to { opacity: 1; } }
 :is(#sides, #tags, #results .what) path { fill: var(--team, #fff); stroke: #fff; stroke-width: 3.5; stroke-linejoin: round; }
+/* King of the Hill: the bar behind a score fills up to the goal, and the crown beside it lights up while that team has the ring. */
+.king #sides div { background: linear-gradient(color-mix(in srgb, var(--team) 75%, transparent), color-mix(in srgb, var(--team) 75%, transparent)) 0 0 / calc(var(--part, 0) * 100%) 100% no-repeat, rgb(24 14 18 / .72); }
+.king #sides div:first-child { background-position: 100% 0; }
+.king #sides div.mine { outline: 2px solid #fff; }
+.king #sides svg { opacity: .3; }
+.king #sides .holds svg { opacity: 1; animation: crown .5s ease-in-out infinite alternate; }
+.king #sides .holds path { fill: #ffd21f; }
+@keyframes crown { to { scale: 1.25; } }
+.king #tags > .soon { scale: .8; }
 #clock { font-size: clamp(28px, 6vh, 52px); line-height: 1.1; font-variant-numeric: tabular-nums; }
 #clock.late { color: #ffd21f; }
 .teams #health { display: flex; align-items: center; gap: 10px; position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(22px, env(safe-area-inset-left)); }
@@ -270,7 +279,7 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #tags > div i { display: none; position: absolute; left: 50%; top: 40%; width: 0; height: 0; }
 #tags > .off i { display: block; }
 /* The way home stays clear of the way to the flag. */
-.teams #tags > .off:last-child { margin-top: -9vh; }
+.teams #tags > .off:is(.home, .soon) { margin-top: -9vh; }
 #tags > div i::before { content: ""; position: absolute; left: clamp(20px, 4.2vh, 36px); top: -10px; border: 10px solid transparent; border-left: 14px solid #fff; border-right: 0; }
 .arena #told { display: block; position: absolute; left: 0; right: 0; top: calc(max(10px, env(safe-area-inset-top)) + clamp(76px, 15vh, 120px)); text-align: center; font-size: clamp(20px, 4.6vh, 40px); text-shadow: 0 2px 0 rgb(30 10 5 / .7), 0 0 14px rgb(30 10 5 / .8); opacity: 0; }
 #told.loud { font-size: clamp(20px, min(6.8vh, 4.2vw), 66px); }
@@ -280,12 +289,12 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #told.bad { color: #ffb0a0; }
 #big.words { font-size: min(24vh, 15vw); }
 .arena.touch #speed { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
-#results ol.arena { width: 15.5em; grid-template-rows: auto; align-content: start; grid-auto-rows: auto; gap: .32em 0; font-size: clamp(13px, 3.4vh, 28px); }
-#results .arena li { grid-template-columns: 1em 1fr repeat(3, 2.2em); text-align: right; }
+#results ol.arena { width: calc(8.9em + var(--cells, 3) * 2.2em); grid-template-rows: auto; align-content: start; grid-auto-rows: auto; gap: .32em 0; font-size: clamp(13px, 3.4vh, 28px); }
+#results .arena li { grid-template-columns: 1em 1fr repeat(var(--cells, 3), 2.2em); text-align: right; }
 #results .arena li:not(.what) > span:nth-child(2) { text-align: left; }
 #results .arena .me { font-size: 1em; }
 #results .arena .won { display: block; text-align: left; font-size: 2.6em; line-height: 1; color: #ffd21f; }
-#results .arena .what { grid-template-columns: 1fr repeat(3, 2.2em); }
+#results .arena .what { grid-template-columns: 1fr repeat(var(--cells, 3), 2.2em); }
 #results .what::before { content: ""; }
 #results .what svg { width: 1.3em; }
 #results .arena .team { grid-template-columns: auto 1fr; justify-content: start; margin-top: .35em; padding-left: .4em; border-left: .4em solid var(--team); font-size: 1.35em; }
@@ -601,10 +610,10 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 #fuse .lit { fill: #ffe14a; stroke: #ff8a1c; stroke-width: 1.5; }
 .doomed #fuse { font-size: min(25vh, var(--room)); color: #ff2a12; scale: calc(1 + .1 * var(--beat, 0)); text-shadow: 0 0 .06em #fff, 0 0 .06em #fff, 0 0 .06em #fff, 0 .04em .12em rgb(40 0 0 / .8); }
 .doomed #fuse circle { fill: color-mix(in srgb, #ff2a12 calc(var(--beat, 0) * 100%), #17141a); }
-.last.touch #speed { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
+body:is(.last, .convoy).touch #speed { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
 /* The name of whoever they watch stands there. */
-.last.touch.watching #speed { display: none; }
-.last.easy #pad .wheel { bottom: calc(max(10px, env(safe-area-inset-bottom)) + clamp(30px, 8vh, 56px) + 8px); }
+body:is(.last, .convoy).touch.watching #speed { display: none; }
+body:is(.last, .convoy).easy #pad .wheel { bottom: calc(max(10px, env(safe-area-inset-bottom)) + clamp(30px, 8vh, 56px) + 8px); }
 
 /* The test yard. */
 #yard { position: fixed; z-index: 4; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); display: grid; gap: 6px; font-size: clamp(13px, 2.4vh, 19px); pointer-events: none; }
@@ -619,3 +628,40 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 #yard .more { justify-self: start; }
 body:not(.race) #yard, .settings #yard { display: none; }
 #yard .apart { margin-left: 14px; }
+
+/* Convoy: how far away each teammate is. The slow ones come first, and the last one of the team has a bright edge, because the team is as far as that one. */
+#crew { display: none; }
+.convoy #crew { display: flex; position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; translate: -50%; gap: clamp(6px, .9vw, 14px); font-size: clamp(20px, 4.4vh, 34px); line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 rgb(30 10 5 / .6); }
+#crew div { position: relative; display: grid; justify-items: center; align-content: start; gap: .12em; width: 3em; padding: .2em 0 .22em; background: rgb(24 14 18 / .62); border-bottom: .16em solid transparent; }
+#crew svg { width: 1.7em; overflow: visible; }
+#crew svg path, #crew svg rect, #crew svg circle { fill: var(--team); stroke: #17131c; stroke-width: 2; stroke-linejoin: round; }
+#crew svg + b + svg { display: none; }
+#crew .home svg + b { display: none; }
+#crew .home svg + b + svg { display: block; width: 1.05em; }
+#crew .home svg:last-child path { fill: none; stroke: #fff; stroke-width: 3.5; }
+/* The point says whether they are ahead or behind. */
+#crew b::before { content: ""; display: inline-block; margin-right: .18em; border: .26em solid transparent; border-top-width: 0; border-bottom: .42em solid #fff; vertical-align: .1em; }
+#crew .behind b::before { rotate: 180deg; }
+#crew .home b::before { content: none; }
+#crew .last { border-bottom-color: #fff; }
+#crew .down svg:first-child { animation: away .5s steps(2, jump-none) infinite; }
+#crew .fed { background: rgb(20 90 130 / .85); box-shadow: 0 0 .5em #38b6ff; }
+#crew .seen { outline: 2px solid #fff; }
+.convoy #place { padding-left: .16em; border-left: .13em solid var(--team); }
+.convoy #wow { top: 27%; }
+/* The tanker fills the boost up: light runs along the bar, and on a phone round the button. */
+.filling #fuel, .filling #pad .boost { box-shadow: 0 0 0 3px #7fe3ff, 0 0 20px #38b6ff; }
+.filling #fuel i, .filling #pad .boost i { background-image: repeating-linear-gradient(100deg, rgb(255 255 255 / .75) 0 8px, transparent 8px 28px); background-size: 200% 100%; animation: fed .7s linear infinite; }
+@keyframes fed { from { background-position: 0 0; } to { background-position: 28px 0; } }
+#results ol.crews { grid-template-rows: none; grid-auto-rows: min-content; align-content: start; gap: .35em; font-size: clamp(14px, 3.8vh, 32px); }
+#results .crews li { grid-template-columns: 1.7em 1fr auto; padding-left: 1.6em; }
+#results .crews li svg { width: 1.5em; vertical-align: middle; fill: none; }
+#results .crews li svg :is(path, rect, circle) { fill: #fff; }
+#results .crews li.me svg :is(path, rect, circle) { fill: #ffd21f; }
+#results .crews .face { margin: 0; box-shadow: none; }
+#results .crews .team { grid-template-columns: 1.1em 1fr auto; padding: .1em .5em .1em .4em; border-left: .45em solid var(--team); background: rgb(24 14 18 / .45); font-size: 1.35em; }
+#results .crews .team.mine { background: color-mix(in srgb, var(--team) 38%, rgb(24 14 18 / .7)); }
+#results .crews .me { font-size: 1em; }
+@media (orientation: portrait), (max-width: 620px) { .convoy #crew { top: max(calc(24px + 20vw), 24vh); } }
+@media (max-height: 420px) { .convoy #crew { font-size: 17px; gap: 5px; } .convoy #awards p:nth-child(n + 5) { display: none; } }
+@media (max-width: 720px) and (orientation: landscape) { .convoy #crew { left: 45%; } }

@@ -48,7 +48,7 @@ export class Link {
   lobby: Lobby | null = null;
   onRoom: (l: Lobby) => void = () => {};
   /** `late` are the people who have taken over a bot since the start. */
-  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], faces: string[], fuel: number, mode: Mode, chained: number[]) => void = () => {};
+  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], faces: string[], fuel: number, mode: Mode, chained: number[], sides: number[]) => void = () => {};
   /** These fences are down. */
   onFences: (broken: number[]) => void = () => {};
   onAwards: (awards: Award[]) => void = () => {};
@@ -200,7 +200,7 @@ export class Link {
       this.seed = m.seed;
       // They went back while the connection was down, so the server has not heard of it.
       if (m.seed === this.left) return this.ask({ t: 'back', seed: m.seed });
-      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late, m.faces, m.fuel, m.mode, m.chained);
+      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late, m.faces, m.fuel, m.mode, m.chained, m.sides);
     } else if (m.t === 'now') {
       if (!this.race) return;
       // This already counts the bombs of all the messages before it.
@@ -378,6 +378,7 @@ export class Link {
     // the usual delay makes everybody speed up and slow down with each message.
     const age = Math.min(MAX_AGE * PACE, Math.max(0, race.time - n.time));
     if (n.match) race.flags?.hear(n.match);
+    if (n.hold) race.hill?.hear(n.hold);
     if (n.outbreak) race.infected?.hear(n.outbreak);
     if (n.said) race.rules?.heed(n.said);
     if (race.calamity) race.calamity.since = n.calamity;

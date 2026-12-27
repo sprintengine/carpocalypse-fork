@@ -102,6 +102,52 @@ export abstract class Rules {
     return 1;
   }
 
+  /** The number of the team that somebody is on, in a game with more than two sides. */
+  side(_: Racer): number | null {
+    return null;
+  }
+
+  /** Nothing that `a` does hurts `b`: no ram, no bomb and no disaster. */
+  harmless(_a: Racer, _b: Racer): boolean {
+    return false;
+  }
+
+  /** They have nothing to do in this game any more. */
+  through(r: Racer): boolean {
+    return !racing(r);
+  }
+
+  /** Puts everybody in order, if this game does not go by who is ahead. It answers whether it has done that. */
+  arrange(_order: Racer[]): boolean {
+    return false;
+  }
+
+  /** They are in front, and get nothing from the road. */
+  leads(r: Racer): boolean {
+    const { standings } = this.race;
+    return standings[0] === r && standings.length > 1;
+  }
+
+  /** Beside whom somebody comes back who was wrecked, and what part of the usual time they wait. */
+  beside(_: Racer): { mate: Racer; wait: number } | null {
+    return null;
+  }
+
+  /** How fast a bot drives here, compared with a race. */
+  pace(_: Racer): number {
+    return 1;
+  }
+
+  /** How much more than in a race a bot likes to ram somebody. A good reason counts for about half a point. */
+  prize(_: Racer): number {
+    return 0;
+  }
+
+  /** The place that somebody gets points for. */
+  paid(r: Racer): number {
+    return r.place;
+  }
+
   /** What the server tells about this game beyond `finishedAt` and `outAt`: up to 255 bytes, which `heed` gets on every other computer. */
   get said(): number[] {
     return [];

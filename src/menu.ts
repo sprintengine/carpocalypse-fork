@@ -8,6 +8,7 @@ import { PRICE, type Garage } from './garage';
 import { WORDS } from './modes';
 import { Pick } from './pick';
 import { screenNow } from './screen';
+import { CREW_PAINT } from './sim/crew';
 import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
 import { MAPS, type MapId, type Mode } from './sim/maps';
 import type { Track } from './sim/track';
@@ -63,7 +64,9 @@ function spotOn(track: Track): { x: number; y: number; z: number; tx: number; tz
 
 interface Parked {
   kind: VehicleKind;
-  colour: number;
+  /** Who they are in the room, and their paint. */
+  id: number;
+  paint: number;
   gear: string;
   model: VehicleModel;
   /** Where it rolls to, across the road and along it. */
@@ -249,7 +252,12 @@ export class Menu {
   }
 
   private get colour(): number {
-    return this.lobby?.you ?? 0;
+    return this.lobby ? this.paintOf(this.lobby, this.lobby.you) : 0;
+  }
+
+  /** The paint of somebody in the room, as a number in the list of liveries. In a convoy it is that of their team. */
+  private paintOf(l: Lobby, id: number): number {
+    return l.seats ? CREW_PAINT + l.seats[id].side : id;
   }
 
   build(kind: VehicleKind, colour: number, gear?: Gear): VehicleModel {
@@ -295,11 +303,11 @@ export class Menu {
   }
 
   setLobby(l: Lobby | null): void {
-    const before = this.lobby;
+    const before = this.colour;
     this.lobby = l;
     this.endsAt = l?.left == null ? null : performance.now() + l.left;
     if (l) {
-      const repaint = before?.you !== l.you && this.screen === 'garage';
+      const repaint = before !== this.colour && this.screen === 'garage';
       this.lineUp(l);
       if (repaint) this.park(0);
     } else {
@@ -321,20 +329,22 @@ export class Menu {
     this.grid = order.map((id, i) => {
       const row = Math.floor(i / ROW);
       const n = Math.min(ROW, order.length - row * ROW);
-      const kind = l.kinds[id];
+      // In a convoy a friend may have the vehicle that they wanted, so this is the one that they get.
+      const kind = l.seats?.[id].kind ?? l.kinds[id];
+      const paint = this.paintOf(l, id);
       const lane = (n / 2 - 0.5 - (i % ROW)) * (row ? 4.3 : 3.9) + (row % 2 ? 1.6 : 0);
       const along = -row * 6;
       const gear = JSON.stringify(l.gears[id]);
-      const was = old.find((p) => p.colour === id);
+      const was = old.find((p) => p.id === id);
       const name = was?.name ?? document.createElement('span');
-      if (was && was.kind === kind && was.gear === gear) return Object.assign(was, { lane, along });
-      const model = this.build(kind, id, l.gears[id]);
+      if (was && was.kind === kind && was.gear === gear && was.paint === paint) return Object.assign(was, { lane, along });
+      const model = this.build(kind, paint, l.gears[id]);
       if (was) this.drop(was.model);
       this.group.add(model.root);
-      return { kind, colour: id, gear, model, lane, along, atLane: was?.atLane ?? lane, atAlong: was?.atAlong ?? along - 14, name };
+      return { kind, id, paint, gear, model, lane, along, atLane: was?.atLane ?? lane, atAlong: was?.atAlong ?? along - 14, name };
     });
     for (const p of old) {
-      if (this.grid.some((q) => q.colour === p.colour)) continue;
+      if (this.grid.some((q) => q.id === p.id)) continue;
       this.drop(p.model);
       p.name.remove();
     }
@@ -436,19 +446,19 @@ export class Menu {
     const rest = this.grid.slice(ROW).map((p) => {
       const li = document.createElement('li');
       const dot = document.createElement('i');
-      dot.style.background = livery(p.colour).paint;
-      li.classList.toggle('wait', picking && !l.ready[p.colour]);
-      li.classList.toggle('mate', l.match !== null && l.mates[p.colour]);
-      li.append(dot, ...[portraitOf(this.faceOf(p.colour))].filter((f) => f !== null), this.nameOf(p.colour));
+      dot.style.background = livery(p.paint).paint;
+      li.classList.toggle('wait', picking && !l.ready[p.id]);
+      li.classList.toggle('mate', l.match !== null && l.mates[p.id]);
+      li.append(dot, ...[portraitOf(this.faceOf(p.id))].filter((f) => f !== null), this.nameOf(p.id));
       return li;
     });
     $('#others').replaceChildren(...rest);
     $('#others').classList.toggle('crowd', rest.length > 8);
     $('#names').replaceChildren(...this.grid.slice(0, ROW).map((p) => {
-      const waits = picking && !l.ready[p.colour];
-      const me = p.colour === l.you;
-      p.name.replaceChildren(...[portraitOf(this.faceOf(p.colour))].filter((f) => f !== null), `${this.nameOf(p.colour)}${waits && !me ? '…' : ''}`);
-      p.name.className = [me ? 'me' : l.match !== null && l.mates[p.colour] ? 'mate' : '', waits && !me ? 'wait' : ''].join(' ');
+      const waits = picking && !l.ready[p.id];
+      const me = p.id === l.you;
+      p.name.replaceChildren(...[portraitOf(this.faceOf(p.id))].filter((f) => f !== null), `${this.nameOf(p.id)}${waits && !me ? '…' : ''}`);
+      p.name.className = [me ? 'me' : l.match !== null && l.mates[p.id] ? 'mate' : '', waits && !me ? 'wait' : ''].join(' ');
       return p.name;
     }));
   }
@@ -459,7 +469,7 @@ export class Menu {
   }
 
   private hits(e: PointerEvent): boolean {
-    const mine = this.grid.find((p) => p.colour === this.lobby?.you);
+    const mine = this.grid.find((p) => p.id === this.lobby?.you);
     if (!mine) return false;
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), this.camera);

@@ -382,6 +382,18 @@ export class Sound {
     this.shot('yell', near * 0.8, 0.72);
   }
 
+  /** The ring in King of the Hill is ours or theirs now, or it has moved. Ours goes up, theirs goes down, and the move is a deep gong. */
+  hill(what: 'ours' | 'theirs' | 'moves'): void {
+    if (what === 'moves') {
+      this.shot('go', 0.55, 0.62);
+      this.shot('thump', 0.7, 0.5);
+    } else if (what === 'ours') this.shot('go', 0.5, 1.25);
+    else {
+      this.shot('beep', 0.5, 0.6);
+      this.shot('knock', 0.4, 0.6);
+    }
+  }
+
   beep(vol = 0.5): void {
     this.shot('beep', vol, 1);
   }

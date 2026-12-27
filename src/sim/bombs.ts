@@ -88,7 +88,7 @@ export class Bombs {
     for (const b of [...this.list]) {
       b.age += dt;
       if (!b.lies) this.fall(b, dt);
-      const by = b.age > BOMB.safe ? racers.find((r) => r.outAt === null && this.touches(r, b)) : undefined;
+      const by = b.age > BOMB.safe ? racers.find((r) => r.outAt === null && !this.race.mates(racers[b.owner], r) && this.touches(r, b)) : undefined;
       if (by || b.age > BOMB.fuse) this.blow(b, by);
       else if (b.pos.y < this.race.lavaAt(b.pos.x, b.pos.z)) this.list.splice(this.list.indexOf(b), 1);
     }
@@ -130,7 +130,7 @@ export class Bombs {
 
   private push(at: V3, owner: Racer, by: Racer | undefined, power: number, reach: number, hurts: number, spared?: Racer): void {
     for (const r of this.race.racers) {
-      if (r === spared || r.outAt !== null) continue;
+      if (r === spared || r.outAt !== null || this.race.mates(owner, r)) continue;
       const v = r.vehicle;
       const way = sub(v.pos, at);
       const near = 1 - len(way) / reach;

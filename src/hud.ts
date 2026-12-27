@@ -39,15 +39,18 @@ export class Hud {
 
   /** Shows how the race goes for this player. Call it once per frame. */
   tick(on: Playing): void {
-    const { race: r, mine, eye, board, teams, plague, last } = on;
+    const { race: r, mine, eye, board, plague, last, convoy } = on;
     const me = r.racers[mine];
     // Whoever is out sees how the one in the picture is doing.
     const shown = r.racers[eye];
-    document.body.classList.toggle('watching', me.outAt !== null);
+    document.body.classList.toggle('watching', me.outAt !== null || (!!convoy && eye !== mine));
     const watched = $('#watched');
     const name = eye === mine ? '' : this.nameOf(eye);
     if (watched.textContent !== name) watched.textContent = name;
-    set('#place', `${shown.place}<small>${nth(shown.place)}</small>`);
+    convoy?.tick(on);
+    const place = convoy?.at ?? shown.place;
+    // The four teams of a convoy start side by side.
+    set('#place', convoy && r.time < 0 ? '' : `${place}<small>${nth(place)}</small>`);
     const { track } = on.stage;
     const left = Math.max(0, r.goal - shown.progress);
     set('#lap', last ? (shown.outAt === null ? last.count : '') : !track.round ? `${(left / 1000).toFixed(1)} km` : r.rules?.endless ? `${Math.max(1, Math.floor(shown.progress / track.length) + 1)}` : `${Math.min(r.laps, Math.max(1, Math.floor(shown.progress / track.length) + 1))}/${r.laps}`);
@@ -67,28 +70,30 @@ export class Hud {
       else if (this.lastCount < 9) this.sound.go();
       this.lastCount = count;
     }
-    const said = last?.big(on, (n) => `${n}${nth(n)}`) ?? null;
+    const said = convoy ? convoy.big : last?.big(on, (n) => `${n}${nth(n)}`) ?? null;
     $('#big').classList.toggle('words', !!board?.result || (!!last && me.finishedAt !== null));
-    const out = r.flags?.lives[mine].out ?? 0;
+    const out = r.teams?.lives[mine].out ?? 0;
     if (said !== null) set('#big', said);
     else if (plague) set('#big', me.finishedAt === null ? plague.big : plague.result || `${me.place}${nth(me.place)}`);
-    else if (teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? teams.result : String(Math.ceil(out / PACE)));
+    else if (board && r.teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? board.result : String(Math.ceil(out / PACE)));
     else if (me.outAt !== null) set('#big', r.time - me.outAt < 2 * PACE ? 'Out' : '');
     else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
     this.minimap.draw(on);
   }
 
   /** Lists who came where. */
-  results({ race, mine, board, plague }: Playing, seed: number): void {
+  results({ race, mine, board, plague, convoy }: Playing, seed: number): void {
     const list = $('#results ol');
     // This runs in every frame, and new pictures would flicker, so the list stays until something in it changes.
-    const { flags, infected } = race;
-    const says = JSON.stringify([seed, mine, race.standings.map((r) => [r.id, r.finishedAt, r.outAt, this.nameOf(r.id), this.faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])], infected?.over, infected?.patients.map((q) => [q.caught, q.stood, Math.floor(q.lasted)])]);
+    const { flags, hill, infected } = race;
+    const says = JSON.stringify([seed, mine, race.standings.map((r) => [r.id, r.finishedAt, r.outAt, this.nameOf(r.id), this.faceOf(r.id)]), flags && [flags.won, flags.score, flags.lives.map((l) => [l.scored, l.sent, l.broke])], hill && [hill.won, hill.lives.map((l) => [Math.floor(l.held), l.broke])], infected?.over, infected?.patients.map((q) => [q.caught, q.stood, Math.floor(q.lasted)]), convoy?.says]);
     if (says === this.listed) return;
     this.listed = says;
     list.classList.toggle('arena', !!board);
     list.classList.toggle('plague', !!plague);
+    list.classList.toggle('crews', !!convoy);
     if (board) return board.results(list);
+    if (convoy) return convoy.results(list);
     list.innerHTML = '';
     // Without a finish line, what counts is how long they lasted.
     const until = race.rules?.endless ? (r: Racer): number | null => r.finishedAt ?? r.outAt : (r: Racer): number | null => r.finishedAt;

@@ -230,8 +230,8 @@ export class Pickups {
 
   /** Whether this one could pick it up now. Whoever is in first place gets nothing, so that they do not get away from the others. Nobody can take a disaster who is so close to the front that there is nobody to call it on, or when the race is nearly over. */
   mayTake(r: Racer, what: Pickup): boolean {
-    const { standings } = this.race;
-    if (!this.fit(r) || (standings[0] === r && standings.length > 1)) return false;
+    const { standings, rules } = this.race;
+    if (!this.fit(r) || (rules ? rules.leads(r) : standings[0] === r && standings.length > 1)) return false;
     if (what !== 'doom') return true;
     const lead = standings.find(racing);
     return !r.holds && !!lead && lead.progress - r.progress > DOOM.gap && this.left(lead) > LAST + SOON;
@@ -239,7 +239,7 @@ export class Pickups {
 
   /** Whom a disaster would be for: whoever leads, or the next one when that one is down already. */
   target(r: Racer): Racer | null {
-    const o = this.race.standings.find((q) => this.fit(q));
+    const o = this.race.standings.find((q) => this.fit(q) && !this.race.mates(r, q));
     return o && o !== r && o.progress - r.progress > DOOM.gap ? o : null;
   }
 
@@ -434,7 +434,7 @@ export class Pickups {
       if (!at || at.y > q.to.y + 9) return;
       for (const r of race.racers) {
         // Whoever called it drives through what is left of it.
-        if (r.id === s.by || s.hits.has(r.id) || !this.fit(r)) continue;
+        if (r.id === s.by || race.mates(race.racers[s.by], r) || s.hits.has(r.id) || !this.fit(r)) continue;
         const v = r.vehicle;
         if (Math.abs(v.pos.x - at.x) > 9 || Math.abs(v.pos.z - at.z) > 9) continue;
         // The blow of the landing reaches a little further than the thing itself.
@@ -471,7 +471,7 @@ export class Pickups {
   /** Whether it comes down in front of somebody, so that they should be warned. */
   threatens(r: Racer): boolean {
     const { strike } = this;
-    if (!strike || r.id === strike.by || strike.hits.has(r.id) || !this.fit(r)) return false;
+    if (!strike || r.id === strike.by || this.race.mates(this.race.racers[strike.by], r) || strike.hits.has(r.id) || !this.fit(r)) return false;
     const { pos, fwd } = r.vehicle;
     return strike.pieces.some((q) => {
       if (this.age > q.hit + DOOM.lies) return false;

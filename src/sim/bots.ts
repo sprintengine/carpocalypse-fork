@@ -201,7 +201,7 @@ export class Bots {
     if (!r.armed || r.fuel < 0.4 || r.dropped < rest || !r.bot || r.vehicle.speed < 12) return false;
     const { pos, fwd } = r.vehicle;
     return this.race.racers.some((o) => {
-      if (o === r || (bars ? o !== bars : !now && o.bot && (o.id + r.id) % 4) || !o.vehicle.crewed) return false;
+      if (!this.race.foes(r, o) || (bars ? o !== bars : !now && o.bot && (o.id + r.id) % 4) || !o.vehicle.crewed) return false;
       const way = o.vehicle.pos;
       const [dx, dy, dz] = [way.x - pos.x, way.y - pos.y, way.z - pos.z];
       const back = -(dx * fwd.x + dz * fwd.z);
@@ -392,7 +392,7 @@ export class Bots {
       }
       const pull = lead === -Infinity ? 0 : clamp((r.progress - lead) / 260, -0.1, 0.16);
       // In an easy race nobody catches up by magic.
-      r.vehicle.boost = (bite === 'easy' ? Math.min(1, 1 - pull) : 1 - pull) * TOP[bite] * (r.fury ? FURY.pace + clamp(this.race.track.apart(r.s, racers[r.fury.at].s) / 400, 0, FURY.chase) : 1);
+      r.vehicle.boost = (bite === 'easy' ? Math.min(1, 1 - pull) : 1 - pull) * TOP[bite] * (this.race.rules?.pace(r) ?? 1) * (r.fury ? FURY.pace + clamp(this.race.track.apart(r.s, racers[r.fury.at].s) / 400, 0, FURY.chase) : 1);
     }
   }
 }

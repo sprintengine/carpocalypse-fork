@@ -8,9 +8,11 @@ import { earned, Garage } from './garage';
 import type { ArenaHud } from './arenahud';
 import { isButton } from './bindings';
 import { Effects } from './effects';
+import { ConvoyHud } from './convoyhud';
 import { FlagHud } from './flaghud';
 import { portraitOf } from './faces';
 import { Hud, set } from './hud';
+import { HillHud } from './hillhud';
 import { InfectedHud } from './infectedhud';
 import { LastHud } from './lasthud';
 import { Input } from './input';
@@ -29,6 +31,8 @@ import { PickupModels } from './render/pickups';
 import { Director } from './render/director';
 import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
+import { HillModels } from './render/hill';
+import { CrewMarks } from './render/crew';
 import { detail, lacquer } from './render/kit';
 import { autoFor, Budget, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, mostIn, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
 import { Mirror } from './render/mirror';
@@ -47,7 +51,7 @@ import { VoteCards, type Vote } from './vote';
 import { screenNow } from './screen';
 import { Settings } from './settings';
 import { through, Watch } from './watch';
-import { characterOf, isBite, type Bite } from './sim/cast';
+import { CAST, characterOf, isBite, type Bite } from './sim/cast';
 import { moveOf } from './sim/moves';
 import { CHAINED, gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
@@ -57,7 +61,8 @@ import { lastOf } from './sim/last';
 import { isMap, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
 import type { Award } from './sim/style';
 import { TEAMS } from './sim/arena';
-import { teamOf } from './sim/flags';
+import { convoyOf } from './sim/convoy';
+import { teamOf } from './sim/teams';
 import { add, v3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
 
@@ -72,12 +77,14 @@ let faces: string[] = [];
 let late: number[] = [];
 /** What the people on this grid wear. The bots have their own. */
 let worn: Gear[] = [];
+/** The bot whose vehicle this is, as a number in the cast. */
+const outfitOf = (id: number): number => (race?.crew ? CAST.indexOf(race.castOf(id)) : id);
 /** Whoever jumped in has the parts of the vehicle that they took, but their own chains. */
 const wears = (id: number): Outfit => {
-  const { tyres: _, ...parts } = worn[id] ?? gearOf(id);
+  const { tyres: _, ...parts } = worn[id] ?? gearOf(outfitOf(id));
   return race?.racers[id]?.vehicle.chains ? { ...parts, tyres: CHAINED } : parts;
 };
-const spare = (id: number): string => characterOf(id).name;
+const spare = (id: number): string => (current !== 'menu' && race ? race.castOf(id) : characterOf(id)).name;
 /** Bots share the other names with people who have not given one. Only you are called You then. */
 const nameOf = (id: number): string =>
   (id === mine ? plate.name || 'You' : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || spare(id);
@@ -281,21 +288,24 @@ let calamity: CalamityModel | null = null;
 let pickups: PickupModels | null = null;
 /** What hangs over the other vehicles. */
 let discs: Discs | null = null;
+/** What two teams fight for, and the marks under their vehicles. */
+let banners: FlagModels | HillModels | CrewMarks | null = null;
 /** Only in capture the flag. */
-let banners: FlagModels | null = null;
 let teams: FlagHud | null = null;
 /** Only in infected. */
 let plague: InfectedHud | null = null;
 /** Only in Last One Rolling. */
 let rolling: LastHud | null = null;
+/** Only in Convoy. */
+let crew: ConvoyHud | null = null;
 /** The controls of the test yard. */
 let tester: import('./yardhud').YardHud | null = null;
-/** Whichever of the two is on. */
+/** Whichever of them is on, and that of King of the Hill. */
 let board: ArenaHud | null = null;
 /** Whom this player looks at once they are out. */
 let watch: Watch | null = null;
 /** Whether this player has been out for a second. Whoever still drives in their mind presses all kinds of things in that moment. */
-const settledIn = (): boolean => race!.time - (race!.racers[mine].outAt ?? Infinity) > PACE;
+const settledIn = (): boolean => race!.time - (race!.racers[mine].outAt ?? (race!.crew ? race!.racers[mine].finishedAt : null) ?? Infinity) > PACE;
 let resultsAt = 0;
 /** The map of the latest race, and what people played there. */
 let raced: Choice = { map: stage.id, mode: playing };
@@ -512,8 +522,9 @@ function clear(): void {
   }
   board?.dispose();
   rolling?.dispose();
+  crew?.dispose();
   watch = null;
-  banners = teams = plague = rolling = tester = board = null;
+  banners = teams = plague = rolling = crew = tester = board = null;
   if (podium) {
     scene.remove(podium.group);
     podium.dispose();
@@ -551,6 +562,12 @@ const MISSED = 'They are racing. You are in the next one';
 function about(l: Lobby): string {
   if (l.busy) return 'The server is busy. The race starts as soon as another one ends';
   if (l.racing) return l.late ? 'They are racing. Jump in, or wait for the next one' : MISSED;
+  const seat = l.seats?.[l.you];
+  if (seat && seat.kind !== l.kinds[l.you]) {
+    // They see it here, and also what they get, while there is still time to pick something else.
+    const who = l.seats!.findIndex((s) => s.side === seat.side && s.kind === l.kinds[l.you]);
+    return `${nameOf(who)} has the ${l.kinds[l.you]}. You get the ${seat.kind}`;
+  }
   if (l.match === null) return l.kinds.length > 1 ? '' : 'Send friends this code, or find a match';
   const others = l.mates.filter((m) => !m).length;
   return others ? '' : 'Bots fill the empty places';
@@ -590,17 +607,17 @@ function meet(code?: string): void {
     menu.setLobby(l);
     if (current === 'menu' && (fresh || screen !== menu.screen)) menu.show(screen);
   };
-  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, chained) => {
+  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, chained, sides) => {
     const other = !race || director || raceSeed !== seed;
     // Somebody may have got to the finish so late that they have not seen the results yet.
-    if (other && race && current === 'race' && !racing(race.racers[mine])) pay();
+    if (other && race && current === 'race' && (race.settled || !racing(race.racers[mine]))) pay();
     // While they drove on alone the server may have got a new version, and this page could not follow its races.
     if (menu.lobby && outdated(menu.lobby.code, menu.lobby.build, true)) return;
     // After a lost connection the same race is still on the screen.
     if (other) {
       useMap(map, what);
       late = others;
-      startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures, chained });
+      startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures, chained, sides });
       race!.racers[you].fuel = keptFuel(seed) ?? fuel;
     } else {
       // Somebody may have jumped in meanwhile.
@@ -677,7 +694,7 @@ $('#quit').addEventListener('click', () => {
   if (yard) return home();
   $('#close').click();
   // Whoever has finished already, or is out, gets the points, as if the results had come up.
-  if (race && !racing(race.racers[mine])) pay();
+  if (race && (race.settled || !racing(race.racers[mine]))) pay();
   clear();
   menu.settle((at) => stage.arrive(at));
   // The server may have gone in the meantime.
@@ -748,7 +765,7 @@ const effects = new Effects(camera, sound, chase, phone, lean);
 const minimap = new Minimap($('#map'));
 const hud = new Hud(sound, minimap, nameOf, faceOf);
 /** What the screen shows of a race. Call it only while there is one. */
-const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, last: rolling, demo: !!director });
+const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, last: rolling, convoy: crew, demo: !!director });
 
 let acc = 0;
 let finishAt = 0;
@@ -774,7 +791,7 @@ function sideways(): void {
 // Tapping the message turns the page on a phone that has its rotation locked.
 $('#turn').addEventListener('click', sideways);
 
-function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite; faces: string[]; chained: number[] }): void {
+function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite; faces: string[]; chained: number[]; sides: number[] }): void {
   sound.start();
   called = friends?.names ?? [];
   faces = friends?.faces ?? [];
@@ -789,7 +806,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   camera.clearViewOffset();
   raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
   mine = friends?.you ?? 0;
-  race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing);
+  race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides);
   race.chain(friends?.chained ?? (worn[0].tyres ? [0] : []));
   actors = new Actors(race, lean, wears);
   scene.add(actors.group);
@@ -798,10 +815,20 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     banners = new FlagModels(race, actors, mine);
     scene.add(banners.group);
     board = teams = new FlagHud(race, mine, nameOf, faceOf);
+  } else if (race.hill) {
+    banners = new HillModels(race, actors, mine);
+    scene.add(banners.group);
+    board = new HillHud(race, mine, nameOf, faceOf);
   } else if (race.infected) board = plague = new InfectedHud(race, mine, nameOf, faceOf);
   else if (race.practice) board = tester = new yard!.YardHud(race, actors, scene, swap, () => (garage.chain(), swap(race!.racers[0].vehicle.kind)), chase);
   const fuse = lastOf(race);
   if (fuse) rolling = new LastHud(fuse, sound);
+  const convoy = convoyOf(race);
+  if (convoy) {
+    crew = new ConvoyHud(race, convoy, mine, nameOf, faceOf);
+    banners = new CrewMarks(race, convoy, actors, mine);
+    scene.add(banners.group);
+  }
   if (!friends) late = [];
   mark();
   menu.group.visible = false;
@@ -839,10 +866,11 @@ function mark(): void {
     // It goes once the new ones have been drawn. Otherwise their shader would have to be made again.
     setTimeout(() => old.dispose(), 1000);
   }
+  const beside = (id: number): boolean => !!race!.crew && race!.crew.side[id] === race!.crew.side[mine];
   discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
     // The room may have other people in it by now than the grid.
-    id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || spare(r.id) : null, face: link && portraitOf(faces[r.id])?.src || null,
-    colour: race!.flags ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: !!race!.flags && teamOf(r.id) !== teamOf(mine),
+    id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || race!.castOf(r.id).name : null, face: link && portraitOf(faces[r.id])?.src || null,
+    colour: race!.teams ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: race!.crew ? !beside(r.id) : !!race!.teams && teamOf(r.id) !== teamOf(mine), mate: beside(r.id),
   })));
   scene.add(discs.group);
 }
@@ -967,7 +995,7 @@ input.onReset = () => {
 /** Gives out the points for the race on the screen. */
 function pay(): void {
   const me = race!.racers[mine];
-  won = earned(me.place, effects.stunts, race!.track.map.skulls, race!.rules?.worth(me));
+  won = earned(race!.rules?.paid(me) ?? me.place, effects.stunts, race!.track.map.skulls, race!.rules?.worth(me));
   garage.earn(won, raceSeed);
 }
 
@@ -990,17 +1018,21 @@ const SEES = 1.8 * PACE;
 function look(): void {
   const me = race!.racers[mine];
   // First they see what became of themselves.
-  const on = current === 'race' && me.outAt !== null && (!!watch || me.gone || race!.time - me.outAt > SEES);
+  const convoy = convoyOf(race!);
+  // At the bottom of a convoy there is nothing left to do, and what counts now is the last one of the team.
+  const left = me.outAt ?? (convoy ? me.finishedAt : null);
+  const on = current === 'race' && left !== null && (!!watch || me.gone || race!.time - left > SEES);
   if (on) {
     if (!watch) {
-      watch = new Watch();
+      const mates = convoy?.team(convoy.side(me));
+      watch = mates ? new Watch(() => mates.some(racing) ? convoy!.last(convoy!.side(me)) : undefined, (r) => racing(r) && mates.includes(r)) : new Watch();
       // The pedals go away under their thumbs.
       input.release();
     }
     cut(watch.tick(race!));
   }
   // With friends in the room, the next race starts when they are done.
-  $('#rerun').hidden = !on || !settledIn() || (!!link?.following && (menu.lobby?.kinds.length ?? 1) > 1);
+  $('#rerun').hidden = !on || !!convoy || !settledIn() || (!!link?.following && (menu.lobby?.kinds.length ?? 1) > 1);
 }
 /** Whether a press is for whoever watches. They may have meant something else, or still have wanted to drive. */
 const watching = (e?: Event): boolean =>
