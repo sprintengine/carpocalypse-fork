@@ -212,7 +212,7 @@ export function hellGround(track: Track): TileLook {
           vec3 dx = stepX, dy = stepY;
           vec2 q2 = p + (vec2(fb(vec2(vW.y * 0.35, p.x * 0.1), mat2(dx.yx * vec2(0.35, 0.1), dy.yx * vec2(0.35, 0.1))), fb(vec2(vW.y * 0.35 + 5.0, p.y * 0.1), mat2(dx.yz * vec2(0.35, 0.1), dy.yz * vec2(0.35, 0.1)))) - 0.5) * 2.4;
           float spread = 0.07 + 0.12 * vKind.w * vKind.w;
-          float run = (1.0 - smoothstep(spread * 0.3, spread, abs(vn(q2 * 0.21, stepFlat() * 0.21) - 0.5))) * some;
+          float run = (1.0 - smoothstep(spread * 0.3, spread, abs(vn(q2 * 0.21, mat2(dx.xz, dy.xz) * 0.21 + mat2(vec2(dx.y), vec2(dy.y)) * 0.08) - 0.5))) * some;
           float flow = fb(vec2((q2.x + q2.y) * 0.8, vW.y * 0.45 + uT * 0.7), mat2((dx.x + dx.z) * 0.8, dx.y * 0.45, (dy.x + dy.z) * 0.8, dy.y * 0.45));
           fire += heat(run * clamp(0.20 + 1.0 * (flow - 0.10), 0.0, 0.78)) * smoothstep(0.02, 0.25, run);
         }

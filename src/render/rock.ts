@@ -96,9 +96,10 @@ float steady = 1.0;
 // How far a place moves from one pixel to the next, seen from above, from the side and in height only.
 mat2 stepFlat(){ return mat2(stepX.xz, stepY.xz); }
 mat2 stepWall(float side){ return mat2(mix(stepX.xy, stepX.zy, side), mix(stepY.xy, stepY.zy, side)); }
-mat2 stepUp(float k){ return mat2(stepX.y * k, 0.0, stepY.y * k, 0.0); }
+// Noise bends the layers of a rock, so they also change from side to side.
+mat2 stepUp(float k){ return mat2(stepX.y, length(stepX.xz) * 0.35, stepY.y, length(stepY.xz) * 0.35) * k; }
 mat2 wider(mat2 d, vec2 k){ return mat2(d[0] * k, d[1] * k); }
-vec4 tile(vec2 p, mat2 d){ return ${some ? 'textureLod(uTile, p, 8.0 + 0.5 * log2(max(dot(d[0], d[0]), dot(d[1], d[1]))))' : 'texture2D(uTile, p)'}; }
+vec4 tile(vec2 p, mat2 d){ return ${some ? 'textureLod(uTile, p, 8.0 + 0.5 * log2(max(1e-9, max(dot(d[0], d[0]), dot(d[1], d[1])))))' : 'texture2D(uTile, p)'}; }
 float fb(vec2 p){ return texture2D(uTile, p / 32.0).r; }
 float vn(vec2 p){ return texture2D(uTile, p / 64.0).b; }
 vec2 stones(vec2 p){ return texture2D(uTile, p / 16.0).ga; }
@@ -169,7 +170,7 @@ vec3 basalt(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   mat2 dWall = stepWall(side);
   float top = smoothstep(0.6, 0.85, n.y);
   float wave = fb(wall * vec2(0.2, 0.06), wider(dWall, vec2(0.2, 0.06))) * 2.2;
-  vec2 tall = stones(vec2(wall.x * 0.34 + wave, wall.y * 0.085 + wave * 0.2), wider(dWall, vec2(0.34, 0.085))), flat1 = stones(w.xz * 0.30 + wave * 0.3, stepFlat() * 0.30);
+  vec2 tall = stones(vec2(wall.x * 0.34 + wave, wall.y * 0.085 + wave * 0.2), wider(dWall, vec2(0.38, 0.10))), flat1 = stones(w.xz * 0.30 + wave * 0.3, stepFlat() * 0.35);
   vec2 c = mix(tall, flat1, step(0.5, top));
   float joint = 1.0 - smoothstep(0.01, 0.13, c.x);
   float grain = fb(wall * 0.9, dWall * 0.9);
