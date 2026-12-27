@@ -36,7 +36,7 @@ export function carnivalLand(x: number, z: number): number {
     all += w;
   }
   const lawn = lerp(all ? sum / all : 10, 11, smoothstep(30, 60, edge)) - 0.35 + smoothstep(1.5, 9, edge) * (1.1 + fbm(x * 0.03, z * 0.03));
-  const rim = smoothstep(26, 60, edge) * smoothstep(190, 300, Math.max(Math.abs(z) * 1.2, Math.abs(x) * 0.76)) * 26;
+  const rim = smoothstep(36, 60, edge) * smoothstep(190, 300, Math.max(Math.abs(z) * 1.2, Math.abs(x) * 0.76)) * 26;
   const pond = smoothstep(POND.r, POND.r - 9, Math.hypot(x - POND.x, (z - POND.z) * POND.flat)) * 9;
   return lawn + rim * (0.8 + fbm(x * 0.02, z * 0.02) * 0.5) - pond;
 }

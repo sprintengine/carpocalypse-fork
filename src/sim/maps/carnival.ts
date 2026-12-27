@@ -1,8 +1,9 @@
 import type { Fair } from '../fair';
 import { smoothstep } from '../noise';
 import { carnivalLand } from './carnivalland';
-import { beside, HALF, LAP, onLap, POND, START } from './carnivalroute';
+import { beside, HALF, hill, HUB, LAP, onLap, POND, START } from './carnivalroute';
 import { BUMPER, BUMPERS, carnivalWays, CORN, CUT, farOf, MAIN, PLACES, TEETH } from './carnivalways';
+import { carnivalScatter, cheeks, SHAPES, stand } from './carnivaltents';
 import type { MapData, Net } from './map';
 
 /**
@@ -18,6 +19,7 @@ const FLOOR = { d: 1010, r: 15 };
 
 let net: Net | null = null;
 let fair: Fair | null = null;
+let solids: Float32Array[] | null = null;
 
 function rides(): Fair {
   const { points, from, to } = carnivalWays().find((w) => w.name === 'mouth')!;
@@ -61,5 +63,10 @@ export const carnival: MapData = {
   surface: () => 'dirt',
   grip: () => GRIP,
   strips: [],
-  scatter: () => {},
+  scatter: carnivalScatter,
+  shapes: SHAPES,
+  get solids() {
+    const { mouth } = carnival.fair!;
+    return (solids ??= [...cheeks({ ...mouth, y: hill(mouth.s) }), ...stand(carnivalLand(...HUB))]);
+  },
 };
