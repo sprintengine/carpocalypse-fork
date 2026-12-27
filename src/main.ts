@@ -2,6 +2,7 @@ import '@fontsource/barlow-condensed/latin-600-italic.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import * as THREE from 'three';
 import { Sound } from './audio';
+import { Cadence } from './cadence';
 import { Chase } from './chase';
 import { earned, Garage } from './garage';
 import type { ArenaHud } from './arenahud';
@@ -26,7 +27,7 @@ import { Director } from './render/director';
 import { Discs } from './render/discs';
 import { FlagModels } from './render/flags';
 import { detail, lacquer } from './render/kit';
-import { autoFor, Budget, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
+import { autoFor, Budget, changes, chosen, isLive, Judge, keepPixels, keptPixels, KNOBS, LEVELS, levelFor, lookFor, type Look, mostFor, mostIn, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, suggest, TEXTURES } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
 import { Probes } from './render/probes';
@@ -104,9 +105,10 @@ let budget = budgetNow();
 /** How soft it may get. Somebody who asked for few pixels gets even fewer when the machine is slow. */
 const softest = (): number => (gfx.scale ? Math.min(SOFTEST, mostFor(level, gfx, devicePixelRatio) * 0.6) : SOFTEST);
 const fitting = (): number => ratioFor(budget.pixels, innerWidth, innerHeight, mostFor(level, gfx, devicePixelRatio), softest());
-let ratio = fitting();
+const sharpest = (): number => mostIn(level, gfx, devicePixelRatio, innerWidth, innerHeight);
+let ratio = Math.min(sharpest(), fitting());
 /** The sharpest picture that this machine has not failed to keep up with in this window. */
-let best = mostFor(level, gfx, devicePixelRatio);
+let best = sharpest();
 let raised = false;
 /** Whether this machine is fast enough for the mirror image in a river. It gets a second chance, and no more. */
 let mirrors = true;
@@ -125,13 +127,13 @@ function resize(): void {
 const pixels = (): number => innerWidth * innerHeight * ratio ** 2;
 /** The size of the window that `best` is about, and how sharp the screen allowed it to be. */
 let area = innerWidth * innerHeight;
-let allowed = best;
+let allowed = mostFor(level, gfx, devicePixelRatio);
 /** Another size of the window needs another sharpness, or a window that grows would draw far more pixels than the machine can. */
 function refit(): void {
   const most = mostFor(level, gfx, devicePixelRatio);
   const now = innerWidth * innerHeight;
   // A phone that is turned round or hides its address bar still has about the same window.
-  if (most !== allowed || Math.abs(now / area - 1) > 0.25) [best, allowed, area, raised] = [most, most, now, false];
+  if (most !== allowed || Math.abs(now / area - 1) > 0.25) [best, allowed, area, raised] = [sharpest(), most, now, false];
   ratio = Math.min(best, fitting());
   resize();
 }
@@ -301,7 +303,17 @@ let current: 'menu' | 'race' | 'results' = 'menu';
 let autopilot = false;
 /** A test can take over the camera with this. */
 let view: (() => void) | null = null;
+/** When somebody last did anything, or the screen last changed. */
+let touched = performance.now();
+for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchmove']) addEventListener(type, () => (touched = Math.max(touched, performance.now())), { capture: true, passive: true });
+/** Fewer pictures are enough while nobody plays: in a menu that nobody touches, or in a race that goes on beside another window. */
+const RESTS = { after: 3000, fps: 30 };
+const resting = (now: number): boolean => now - touched > RESTS.after && (current !== 'race' || !(document.hasFocus() || input.pad.on));
+/** After this long, the race behind the landing page waits until somebody comes back. */
+const ASLEEP = 60000;
 function mode(m: 'menu' | 'race' | 'results'): void {
+  // The podium is a show, so it gets all of its pictures.
+  touched = performance.now() + (m === 'results' ? CHEERS : 0);
   document.body.classList.remove('loading', 'menu', 'race', 'results');
   document.body.classList.add(m);
   current = m;
@@ -1053,13 +1065,18 @@ function portrait(): string {
   return small.toDataURL('image/jpeg', 0.85);
 }
 
+const cadence = new Cadence();
 function frame(now: number): void {
   requestAnimationFrame(frame);
+  const rests = resting(now);
+  // Behind the loading screen everything goes as fast as it can.
+  if (!cadence.due(now, rests ? RESTS.fps : gfx.fps) && !covered) return;
   chore();
   const real = (now - last) / 1000;
   const dt = Math.min(0.1, real);
   last = now;
   input.poll(now);
+  if (input.pad.hits.size || input.pad.step.x || input.pad.step.y) touched = Math.max(touched, now);
   // Chrome lets a gamepad start the sound. Other browsers wait for a tap or a key.
   if (input.pad.hits.size) sound.start();
   padMenu.tick(current, now);
@@ -1069,7 +1086,7 @@ function frame(now: number): void {
   // A race alone waits while the settings are open, and its picture stands still behind them.
   const waits = current === 'race' && !link && !!settings?.open;
   // It goes on while somebody weighs the graphics options by their speed.
-  if (((landing && still) || waits) && drawn && !(rate.on && settings?.open)) return;
+  if (((landing && (still || now - touched > ASLEEP)) || waits) && drawn && !(rate.on && settings?.open)) return;
   drawn = landing || waits;
   clockT += dt;
 
@@ -1178,8 +1195,11 @@ function frame(now: number): void {
   if (busy) busy--;
   else if (gfx.adapt && real < 0.25) {
     // This adds up when more than one frame in 4 is slow, or one in 17 on the settings that have to run smoothly.
-    slow = real > 1 / 45 ? slow + WEIGHT : Math.max(0, slow - 1);
-    quick = real < 1 / 55 ? quick + 1 : 0;
+    // A picture that stays for longer on purpose is not a slow one.
+    const stays = cadence.stays / 1000;
+    slow = real > Math.max(1 / 45, stays * 1.35) ? slow + WEIGHT : Math.max(0, slow - 1);
+    // While it rests, a machine does not show what it can do.
+    quick = !rests && real < Math.max(1 / 55, stays * 1.1) ? quick + 1 : 0;
     if (slow > LIMIT && landing && ratio <= softest()) still = true;
     if (slow > LIMIT && mirror?.on) {
       // The mirror image in the river goes first, because a sharp picture matters more.

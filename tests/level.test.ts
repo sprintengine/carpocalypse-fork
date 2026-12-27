@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { autoFor, Budget, change, changes, changesFrom, CHOICES, choose, isLive, keepPixels, keptPixels, KNOBS, levelFor, LEVELS, lookFor, LOOKS, mostFor, needsFilm, ratioFor, reloads, SHARP, suggest, suits, unchange } from '../src/render/level';
+import { autoFor, Budget, change, changes, changesFrom, CHOICES, choose, isLive, keepPixels, keptPixels, KNOBS, levelFor, LEVELS, lookFor, LOOKS, mostFor, mostIn, needsFilm, ratioFor, reloads, SHARP, suggest, suits, unchange } from '../src/render/level';
 
 beforeEach(() => {
   const kept = new Map<string, string>();
@@ -85,6 +85,26 @@ test('a chosen resolution counts in pixels of the screen', () => {
   expect(mostFor('high', LOOKS.high, 3)).toBe(2);
   expect(mostFor('high', { ...LOOKS.high, scale: 150 }, 1)).toBe(1.5);
   expect(mostFor('medium', { ...LOOKS.medium, scale: 50 }, 3)).toBe(1.5);
+});
+
+test('a sharp laptop does not draw more pixels than anybody sees', () => {
+  const pixels = (level: 'medium' | 'high' | 'extreme', wide: number, high: number, dpr: number, look = LOOKS[level]): number => (wide * high * mostIn(level, look, dpr, wide, high) ** 2) / 1e6;
+  expect(pixels('medium', 1728, 1117, 2)).toBeCloseTo(3);
+  expect(pixels('high', 1728, 1117, 2)).toBeCloseTo(4.5);
+  // An ordinary screen and a phone keep all of theirs, and so does whoever asks for them.
+  expect(mostIn('high', LOOKS.high, 1, 3840, 2160)).toBe(1);
+  expect(mostIn('medium', LOOKS.medium, 3, 844, 390)).toBe(1.6);
+  expect(mostIn('high', { ...LOOKS.high, scale: 100 }, 2, 1728, 1117)).toBe(2);
+  expect(mostIn('extreme', LOOKS.extreme, 2, 1728, 1117)).toBe(2);
+});
+
+test('what an older version picked only counts when it was too slow', () => {
+  localStorage.setItem('graphics-auto', 'ultra');
+  expect(autoFor()).toBe('medium');
+  localStorage.setItem('graphics-auto', 'low');
+  expect(autoFor()).toBe('low');
+  suggest('high');
+  expect(autoFor()).toBe('high');
 });
 
 test('a slow moment in a small window does not make a big one soft for good', () => {
