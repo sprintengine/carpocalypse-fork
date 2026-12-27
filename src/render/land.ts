@@ -300,20 +300,22 @@ export function buildSky(mesa = true): THREE.Group {
   return g;
 }
 
+/** How far a batch reaches, how many shapes a map with `few` of them has, and which kinds throw no shadow. */
+interface Batching { patch?: number; shapes?: number; flat?: string[] }
+
 /** All the scenery, drawn in batches. Each batch covers one patch of land, so anything out of view is skipped. */
-export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = false, rock: Stone = few ? 'snow' : 'sand', make = plantGeometry, skip: string[] = []): { group: THREE.Group; hide: (index: number) => void; restore: () => void; tick: (t: number) => void } {
+export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = false, rock: Stone = few ? 'snow' : 'sand', make: (kind: PropKind, variant: number, phone: boolean) => THREE.BufferGeometry = plantGeometry, skip: string[] = [], { patch = light ? 200 : 160, shapes = 2, flat = [] }: Batching = {}): { group: THREE.Group; hide: (index: number) => void; restore: () => void; tick: (t: number) => void } {
   const group = new THREE.Group();
   const wind = { value: 0 };
   const mat = plantMaterial(wind);
   const stone = rockMaterial(1, false, rock);
-  const patch = light ? 200 : 160;
   const where = new Map<number, { mesh: THREE.InstancedMesh; slot: number }>();
   const batches = new Map<string, number[]>();
   props.forEach((p, i) => {
     if (skip.includes(p.kind)) return;
     // Phones draw fewer kinds of tree and bush, in bigger batches.
     const v = p.kind === 'fence' ? 0 : light && p.kind !== 'rock' ? (p.variant === 4 ? 4 : 2 + (p.variant % 2)) : p.variant;
-    const key = `${p.kind}|${few ? (p.kind.startsWith('post-') ? 0 : v % 2) : v}|${Math.floor(p.x / patch)}|${Math.floor(p.z / patch)}`;
+    const key = `${p.kind}|${few ? (p.kind.startsWith('post-') ? 0 : v % shapes) : v}|${Math.floor(p.x / patch)}|${Math.floor(p.z / patch)}`;
     batches.get(key)?.push(i) ?? batches.set(key, [i]);
   });
   const geos = new Map<string, THREE.BufferGeometry>();
@@ -333,7 +335,7 @@ export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = 
       mesh.setMatrixAt(slot, m);
       where.set(i, { mesh, slot });
     });
-    mesh.castShadow = true;
+    mesh.castShadow = !flat.includes(kind);
     mesh.receiveShadow = true;
     mesh.computeBoundingSphere();
     group.add(mesh);

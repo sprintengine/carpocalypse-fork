@@ -138,7 +138,7 @@ export function plain(g: THREE.BufferGeometry, leaf = 0): THREE.BufferGeometry {
   return g;
 }
 
-export interface Crown { balls: { at: Pt; r: number }[]; mid: Pt; tall: number; dark: string; light: string; count: number; size: number; flat: number; seed: number }
+export interface Crown { balls: { at: Pt; r: number }[]; mid: Pt; tall: number; dark: string; light: string; count: number; size: number; flat: number; seed: number; /** Fewer corners, for a phone with a lot of plants. */ lean?: boolean }
 
 /** A crown made of leafy balls. Each has a dark middle, so that no sky shows through it, and sprigs all over the outside. */
 export function crown(out: THREE.BufferGeometry[], o: Crown): void {
@@ -148,7 +148,7 @@ export function crown(out: THREE.BufferGeometry[], o: Crown): void {
   const leaves = new Leaves();
   const mid = new THREE.Vector3(...o.mid);
   for (const b of o.balls) {
-    inner.add(new THREE.IcosahedronGeometry(b.r * 0.74, 1).scale(1, o.flat, 1).translate(...b.at), dark.clone().multiplyScalar(0.62));
+    inner.add(new THREE.IcosahedronGeometry(b.r * 0.74, o.lean ? 0 : 1).scale(1, o.flat, 1).translate(...b.at), dark.clone().multiplyScalar(0.62));
     for (let i = 0; i < o.count; i++) {
       const y = 1 - (2 * (i + 0.5)) / o.count;
       const a = i * 2.39996 + r() * 0.8;
@@ -170,9 +170,9 @@ export function crown(out: THREE.BufferGeometry[], o: Crown): void {
 }
 
 /** A stem with ribs down its length and a round end. */
-function ribbed(pts: Pt[], radius: number, dark: string, light: string, phone: boolean): THREE.BufferGeometry {
+function ribbed(pts: Pt[], radius: number, dark: string, light: string, phone: boolean, lean = false): THREE.BufferGeometry {
   const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
-  const [rows, cols] = phone ? [10, 14] : [14, 20];
+  const [rows, cols] = lean ? [7, 7] : phone ? [10, 14] : [14, 20];
   const g = new THREE.TubeGeometry(curve, rows, 1, cols);
   const p = g.attributes.position;
   const col: number[] = [];
@@ -198,7 +198,7 @@ function ribbed(pts: Pt[], radius: number, dark: string, light: string, phone: b
   return plain(g);
 }
 
-export function plantGeometry(kind: PropKind, variant: number, phone: boolean): THREE.BufferGeometry {
+export function plantGeometry(kind: PropKind, variant: number, phone: boolean, lean = false): THREE.BufferGeometry {
   const out: THREE.BufferGeometry[] = [];
   const k = new Kit();
   const r = rng(variant * 31 + kind.length);
@@ -261,7 +261,7 @@ export function plantGeometry(kind: PropKind, variant: number, phone: boolean): 
       const a = (i / 3) * Math.PI * 2 + r();
       balls.push({ at: [Math.cos(a) * 0.6, 0.32 + r() * 0.2, Math.sin(a) * 0.6], r: 0.5 + r() * 0.2 });
     }
-    crown(out, { balls, mid: [0, 0.1, 0], tall: 1.3, dark, light, count: Math.round(20 * some), size: 0.62 * big, flat: 0.9, seed: variant + 40 });
+    crown(out, { balls, mid: [0, 0.1, 0], tall: 1.3, dark, light, count: Math.round(20 * (lean ? 0.35 : some)), size: 0.62 * (lean ? 1.5 : big), flat: 0.9, seed: variant + 40, lean });
     if (variant >= 4) {
       // Flowers sit on the outside of the leaves.
       for (let i = 0; i < 16; i++) {
@@ -274,10 +274,10 @@ export function plantGeometry(kind: PropKind, variant: number, phone: boolean): 
     }
   } else if (kind === 'cactus') {
     const [dark, light] = ['#2f6f2c', '#86c24c'];
-    out.push(ribbed([[0, -0.2, 0], [0, 1.2, 0], [0, 2.75, 0]], 0.36, dark, light, phone));
-    out.push(ribbed([[0.1, 1.0, 0], [0.55, 0.98, 0], [0.8, 1.25, 0], [0.84, 2.05, 0]], 0.21, dark, light, phone));
-    if (variant % 2) out.push(ribbed([[-0.1, 1.35, 0], [-0.5, 1.33, 0], [-0.73, 1.6, 0], [-0.77, 2.4, 0]], 0.2, dark, light, phone));
-    if (variant % 3 === 0) for (const [x, y] of [[0, 2.8], [0.84, 2.1]]) k.ball(0.11, [x, y, 0], '#ff5fa0');
+    out.push(ribbed([[0, -0.2, 0], [0, 1.2, 0], [0, 2.75, 0]], 0.36, dark, light, phone, lean));
+    out.push(ribbed([[0.1, 1.0, 0], [0.55, 0.98, 0], [0.8, 1.25, 0], [0.84, 2.05, 0]], 0.21, dark, light, phone, lean));
+    if (variant % 2) out.push(ribbed([[-0.1, 1.35, 0], [-0.5, 1.33, 0], [-0.73, 1.6, 0], [-0.77, 2.4, 0]], 0.2, dark, light, phone, lean));
+    if (variant % 3 === 0) for (const [x, y] of [[0, 2.8], [0.84, 2.1]]) lean ? k.add(new THREE.OctahedronGeometry(0.13).translate(x, y, 0), '#ff5fa0') : k.ball(0.11, [x, y, 0], '#ff5fa0');
   } else if (kind === 'fence') {
     k.box([0.2, 1.35, 0.2], [0, 0.55, 0], '#7d4d2a', 'matte', [0, 0, 0], 0.02);
     for (const y of [0.55, 1.0]) k.box([0.09, 0.16, 4.1], [0, y, 0], '#96603a', 'matte', [0, 0, 0], 0.02);
