@@ -3,6 +3,7 @@ import { CRUSHER, FLOOR, onMain, ZONE } from '../sim/maps/scrapyard';
 import { PRESS } from '../sim/maps/scraps';
 import { smoothstep } from '../sim/noise';
 import type { Track } from '../sim/track';
+import { dome } from './dome';
 import { noiseTile, rockGlsl, shadeWith, SUN_DIR } from './rock';
 import { buildPiste, type TileLook } from './snow';
 import { LAYER } from './surface';
@@ -180,10 +181,7 @@ export function scrapPiste(track: Track): THREE.Group {
 /** A low sun in orange haze, and the rest of the city all round: black heaps, towers of containers and cranes. */
 export function scrapSky(): THREE.Group {
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } },
-    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile;
+  g.add(dome(/* glsl */ `varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile;
       float dice(float i, float seed){ return fract(sin(i * 127.1 + seed * 311.7) * 43758.5453); }
       // How high the city is in one direction: a long heap, with towers of boxes on it, and here and there a crane.
       float city(float a, float tall, float seed, float high){
@@ -215,7 +213,6 @@ export function scrapSky(): THREE.Group {
         c = mix(c, vec3(0.80,0.50,0.30), smoothstep(0.0, -0.05, d.y));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
-      }`,
-  })));
+      }`, { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } }));
   return g;
 }

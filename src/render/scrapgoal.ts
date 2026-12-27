@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clear, onMain, ZONE } from '../sim/maps/scrapyard';
 import { PORTAL, SHELTER } from '../sim/maps/scraps';
 import type { Prop } from '../sim/props';
 import { mat, type XYZ } from './kit';
 import { bar, made } from './scrap';
 import { GREEN } from './scrapland';
+import { join } from './weld';
 
 /** Where the lamps beside the last straight begin, and how far they are apart, in metres along the main road. */
 const LAMPS = { from: 2130, every: 20 };
@@ -71,8 +71,12 @@ export function buildGoal(props: Prop[], floor: number, material: THREE.Material
   beam.position.set(zone.x, floor, zone.z);
   beam.renderOrder = 3;
 
-  const iron = new THREE.Mesh(mergeGeometries(solid), material);
+  const iron = new THREE.Mesh(join(solid), material);
   iron.castShadow = iron.receiveShadow = true;
-  const lamps = new THREE.Mesh(mergeGeometries(light), new THREE.MeshBasicMaterial({ color: GREEN, toneMapped: false }));
+  const lamps = new THREE.Mesh(join(light), new THREE.MeshBasicMaterial({ color: GREEN, toneMapped: false }));
+  for (const mesh of [iron, inside, lamps, beam]) {
+    mesh.updateMatrix();
+    mesh.matrixAutoUpdate = false;
+  }
   return { add: [iron, inside, lamps, beam], glow: [beam], tick: (t) => ((beam.material as THREE.ShaderMaterial).uniforms.uT.value = t) };
 }

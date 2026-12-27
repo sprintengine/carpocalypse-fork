@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BOX, CAR, FOOT, isPile, PILES } from '../sim/maps/scraps';
 import { noise, rng } from '../sim/noise';
 import type { Prop, PropKind } from '../sim/props';
 import { Kit, mat, type XYZ } from './kit';
 import { plain } from './plants';
 import { rockGlsl, type Shade, shadeWith } from './rock';
+import { join } from './weld';
 
 /** What a corner of a shape is made of. Paint takes the colour of its own copy, and rubber and glass do not rust. */
 export const SKIN = { black: -1, bare: 0, paint: 1, ribs: 2, stripes: 3 } as const;
@@ -105,7 +105,7 @@ export function car(phone: boolean): THREE.BufferGeometry {
   for (const x of [-1, 1]) out.push(slab([0.05, h * 0.26, l * 0.42], [x * w * 0.43, h * 0.86, -0.18], 'black', '#0d0d10'));
   for (const z of [-1.32, 1.35]) out.push(slab([w * 1.05, h * 0.62, 0.74], [0, h * 0.24, z], 'black', '#141315'));
   if (!phone) for (const z of [-1, 1]) out.push(slab([w * 0.92, 0.15, 0.12], [0, h * 0.32, z * (l / 2 + 0.02)], 'bare', '#8b8a86'));
-  return mergeGeometries(out);
+  return join(out);
 }
 /** The car on top of a pile, which nothing has pressed flat yet, so that people see what the pile is made of. */
 function wreck(phone: boolean): THREE.BufferGeometry {
@@ -137,7 +137,7 @@ function wreck(phone: boolean): THREE.BufferGeometry {
     const wheel = new THREE.CylinderGeometry(0.33, 0.33, 0.2, phone ? 7 : 12).rotateZ(Math.PI / 2).translate(x * w * 0.93, 0.26, z * l);
     out.push(made(wheel, 'black', '#171618'));
   }
-  return mergeGeometries(out);
+  return join(out);
 }
 const container = (): THREE.BufferGeometry => slab([BOX.wide * 2, BOX.high, BOX.long * 2], [0, BOX.high / 2, 0], 'ribs');
 
@@ -155,12 +155,14 @@ function batches(shape: THREE.BufferGeometry, material: THREE.Material, copies: 
   return [...parts.values()].map((list) => {
     const g = new THREE.BufferGeometry();
     for (const [name, a] of Object.entries(shape.attributes)) g.setAttribute(name, a);
+    g.setIndex(shape.index);
     g.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(({ tint }) => tint.toArray())), 3));
     g.setAttribute('aLight', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((c) => c.light)), 2));
     const mesh = new THREE.InstancedMesh(g, material, list.length);
     list.forEach((c, i) => mesh.setMatrixAt(i, c.m));
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.computeBoundingSphere();
+    mesh.matrixAutoUpdate = false;
     return mesh;
   });
 }
@@ -212,7 +214,7 @@ export function scrapGeometry(kind: PropKind, _: number, phone: boolean): THREE.
       if (!phone) for (const y of [0.4, 0.8]) k.cyl(0.445, 0.06, [x, y, z], '#3a2a20', 'matte', [0, 0, 0], round);
     }
   }
-  return mergeGeometries(k.build().children.map((m) => plain((m as THREE.Mesh).geometry)));
+  return join(k.build().children.map((m) => plain((m as THREE.Mesh).geometry)));
 }
 /** A bar between two points. */
 export function bar(a: XYZ, b: XYZ, wide: number, colour: string): THREE.BufferGeometry {
