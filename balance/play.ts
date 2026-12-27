@@ -42,7 +42,7 @@ export function play(job: Job, cap = CAP): Match {
   while (!over() && race.time < cap * PACE) {
     race.events = [];
     race.step();
-    // Some games give people another vehicle on the way, and that one is as heavy as the one before it. There is no heavy bike.
+    // Some games give people another vehicle on the way, and that one is as heavy as the one before it. Bots do not ride a heavy bike.
     const cars = heavy.filter((id) => race.racers[id].vehicle.kind !== 'bike');
     const other = cars.filter((id) => race.racers[id].vehicle !== vehicles[id]);
     if (other.length) {

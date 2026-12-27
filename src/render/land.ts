@@ -405,10 +405,16 @@ function pebbleShape(): THREE.BufferGeometry {
 }
 
 /** Grass tufts, flowers and pebbles. They are too small to matter to a wheel, so they are only for show. */
-export function buildClutter(track: Track, amount: number, reach: number): { group: THREE.Group; tick: (eye: THREE.Vector3) => void } {
+export function buildClutter(track: Track, amount: number, reach: number, lush = false): { group: THREE.Group; tick: (eye: THREE.Vector3) => void } {
   const r = rng(321);
   const group = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+  // The last ones grow out of the ground, so that nobody sees them appear. Where few are drawn, all of a patch that is drawn anyway stay.
+  const near = reach < 100;
+  if (!near) mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed *= 1.0 - smoothstep(${(reach * 0.75).toFixed(1)}, ${reach.toFixed(1)}, distance(instanceMatrix[3].xz, cameraPosition.xz));`);
+  };
+  if (!near) mat.customProgramCacheKey = () => `clutter ${reach}`;
   const paint = (g: THREE.BufferGeometry, low: string, high: string, h: number): THREE.BufferGeometry => {
     const p = g.attributes.position;
     const c = new THREE.Color();
@@ -453,17 +459,29 @@ export function buildClutter(track: Track, amount: number, reach: number): { gro
     const s = green ? 0.8 + r() * 0.9 : 0.5 + r() * 1.3;
     put(green ? 'grass' : 'stone', x, z, s);
   }
+  // Grit on the sand beside the roads.
+  for (let i = 0; i < (lush ? 60000 : 0); i++) {
+    const { samples } = track.routes[Math.floor(r() * track.routes.length)];
+    const q = samples[Math.floor(r() * samples.length)];
+    const side = (r() < 0.5 ? -1 : 1) * (q.half - 1 + r() * r() * 30);
+    const [x, z] = [q.x - q.tz * side + (r() - 0.5) * 3, q.z + q.tx * side + (r() - 0.5) * 3];
+    if (Math.abs(x) > track.world.halfX - 4 || Math.abs(z) > track.world.halfZ - 4 || track.maskAt(x, z, 0) > 0.4 || track.maskAt(x, z, 2) > 0.5) continue;
+    const y = track.heightAt(x, z);
+    if (y > WATER_Y + 0.2 && Math.abs(track.heightAt(x + 1.5, z) - y) < 1.4 && Math.abs(track.heightAt(x, z + 1.5) - y) < 1.4) put('stone', x, z, 0.1 + r() * 0.24);
+  }
+  const patch = lush ? 50 : 100;
   for (const [geo, list] of [[tuft, spots.grass], [spikes, spots.spikes], [pebble, spots.stone]] as const) {
     // Split into patches, so that the ones behind the camera cost nothing.
     const patches = new Map<string, THREE.Matrix4[]>();
     for (const m of list) {
-      const key = `${Math.floor(m.elements[12] / 100)},${Math.floor(m.elements[14] / 100)}`;
+      const key = `${Math.floor(m.elements[12] / patch)},${Math.floor(m.elements[14] / patch)}`;
       patches.get(key)?.push(m) ?? patches.set(key, [m]);
     }
     for (const ms of patches.values()) {
       const mesh = new THREE.InstancedMesh(geo, mat, ms.length);
       ms.forEach((m, i) => mesh.setMatrixAt(i, m));
       mesh.receiveShadow = true;
+      mesh.castShadow = lush;
       mesh.computeBoundingSphere();
       group.add(mesh);
     }
@@ -567,32 +585,35 @@ export function fallMaterial(dark = '0.05, 0.42, 0.66', light = '0.28, 0.74, 0.8
 export function buildDressing(track: Track): { group: THREE.Group; foot: V3; tick: (t: number) => void } {
   const group = new THREE.Group();
   const marks = landmarks(track);
-  const k = new Kit();
-  const W = marks.arch.half;
-  for (const x of [-W, W]) {
-    k.box([0.9, 7.2, 0.9], [x, 3.2, 0], '#8a5630', 'matte', [0, 0, 0], 0.1);
-    k.box([1.3, 0.7, 1.3], [x, 0.2, 0], '#6d4124');
-  }
-  const n = 24;
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < 3; j++) {
-      const t0 = (i + 0.5) / n;
-      const x = (t0 * 2 - 1) * W;
-      const y = 6.4 + Math.sin(t0 * Math.PI) * 1.7 + j * 0.72;
-      k.box([(W * 2) / n + 0.02, 0.74, 0.5], [x, y, 0], (i + j) % 2 ? '#e8352c' : '#fbf6ec', 'paint', [0, 0, 0], 0.02);
+  for (const at of marks.arches) {
+    const k = new Kit();
+    const W = at.half;
+    for (const x of [-W, W]) {
+      k.box([0.9, 7.2, 0.9], [x, 3.2, 0], '#8a5630', 'matte', [0, 0, 0], 0.1);
+      k.box([1.3, 0.7, 1.3], [x, 0.2, 0], '#6d4124');
     }
+    const n = 24;
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < 3; j++) {
+        const t0 = (i + 0.5) / n;
+        const x = (t0 * 2 - 1) * W;
+        const y = 6.4 + Math.sin(t0 * Math.PI) * 1.7 + j * 0.72;
+        k.box([(W * 2) / n + 0.02, 0.74, 0.5], [x, y, 0], (i + j) % 2 ? '#e8352c' : '#fbf6ec', 'paint', [0, 0, 0], 0.02);
+      }
+    }
+    const arch = k.build();
+    arch.position.set(at.x, at.y, at.z);
+    arch.rotation.y = at.yaw;
+    group.add(arch);
+    // A chequered line on the ground.
+    const line = new Kit();
+    const tiles = Math.round((W - 1.6) * 2);
+    for (let i = 0; i < tiles; i++) for (let j = 0; j < 2; j++) line.box([1, 0.04, 1], [i - (tiles - 1) / 2, 0, j - 0.5], (i + j) % 2 ? '#2b2a2b' : '#fbf6ec', 'matte', [0, 0, 0], 0.01);
+    const lm = line.build(false);
+    lm.position.copy(arch.position).y += 0.1;
+    lm.rotation.y = arch.rotation.y;
+    group.add(lm);
   }
-  const arch = k.build();
-  arch.position.set(marks.arch.x, marks.arch.y, marks.arch.z);
-  arch.rotation.y = marks.arch.yaw;
-  group.add(arch);
-  // A chequered line on the ground.
-  const line = new Kit();
-  for (let i = 0; i < 20; i++) for (let j = 0; j < 2; j++) line.box([1, 0.04, 1], [i - 9.5, 0, j - 0.5], (i + j) % 2 ? '#2b2a2b' : '#fbf6ec', 'matte', [0, 0, 0], 0.01);
-  const lm = line.build(false);
-  lm.position.copy(arch.position).y += 0.1;
-  lm.rotation.y = arch.rotation.y;
-  group.add(lm);
 
   // Flags mark both sides of a take-off, and arrow boards show where the road splits.
   const flagMat = new THREE.MeshStandardMaterial({ color: '#ffd21f', side: THREE.DoubleSide, roughness: 0.7 });

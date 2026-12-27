@@ -16,11 +16,15 @@ export const CHOICES = {
   /** How many times the edges of things are sampled. */
   smooth: [0, 2, 4, 8],
   textures: [0, 1, 2, 3, 4],
-  /** How many plants, stones and sparks there are, and how far away they stay. */
-  land: [0, 1, 2],
+  /** Stones and ripples in the ground stand out, hide what is behind them, and cast small shadows. */
+  relief: [0, 1],
+  /** How far people see: where plants, things and the fine ground end, and how clear the air is. */
+  view: [0, 1, 2, 3],
+  /** How many plants, stones and sparks there are. */
+  land: [0, 1, 2, 3],
   /** How round and detailed vehicles are. */
   cars: [0, 1, 2, 3],
-  shadows: [0, 1, 2, 3, 4],
+  shadows: [0, 1, 2, 3, 4, 5],
   /** A second picture of the shadows, for everything further away. */
   distant: [0, 1],
   /** Shadows get softer away from what casts them. */
@@ -33,6 +37,8 @@ export const CHOICES = {
   river: [0, 1],
   /** Wet ground mirrors what stands around it. */
   puddles: [0, 1],
+  /** How finely shade, bounced light, beams and puddles are worked out: for a quarter of the pixels, for all of them, or for all with more rays. */
+  fine: [0, 1, 2],
   /** Shade in corners and under things. */
   corners: [0, 1, 2],
   /** Bright ground and lava light up what is beside them. */
@@ -54,13 +60,13 @@ export const KNOBS = Object.keys(CHOICES) as Knob[];
 export type Look = Record<Knob, number>;
 
 const LOW: Look = {
-  scale: 0, adapt: 1, fps: 60, smooth: 0, textures: 0, land: 0, cars: 0, shadows: 1, distant: 0, soft: 0, shine: 0, paint: 0, river: 0, puddles: 0,
-  corners: 0, bounce: 0, glow: 0, beams: 0, flare: 0, streaks: 0, heat: 0, blur: 0, sharpen: 0, grain: 0,
+  scale: 0, adapt: 1, fps: 60, smooth: 0, textures: 0, relief: 0, view: 0, land: 0, cars: 0, shadows: 1, distant: 0, soft: 0, shine: 0, paint: 0, river: 0, puddles: 0,
+  fine: 0, corners: 0, bounce: 0, glow: 0, beams: 0, flare: 0, streaks: 0, heat: 0, blur: 0, sharpen: 0, grain: 0,
 };
-const MEDIUM: Look = { ...LOW, smooth: 4, textures: 1, cars: 1, shadows: 2, shine: 1 };
-const HIGH: Look = { ...MEDIUM, textures: 2, land: 1, cars: 2, shadows: 3, shine: 2, paint: 1, river: 1, corners: 1, glow: 1 };
-const ULTRA: Look = { ...HIGH, textures: 3, land: 2, cars: 3, shadows: 4, shine: 3, puddles: 1, corners: 2, beams: 1, streaks: 1, heat: 1, blur: 1, sharpen: 1, grain: 1 };
-export const LOOKS: Record<Level, Look> = { low: LOW, medium: MEDIUM, high: HIGH, ultra: ULTRA, extreme: { ...ULTRA, fps: 0, smooth: 8, textures: 4, distant: 1, soft: 1, bounce: 1, beams: 2 } };
+const MEDIUM: Look = { ...LOW, smooth: 4, view: 1, textures: 1, cars: 1, shadows: 2, shine: 1 };
+const HIGH: Look = { ...MEDIUM, textures: 2, view: 2, land: 1, cars: 2, shadows: 3, shine: 2, paint: 1, river: 1, corners: 1, glow: 1 };
+const ULTRA: Look = { ...HIGH, textures: 3, view: 3, land: 2, cars: 3, shadows: 4, distant: 1, shine: 3, puddles: 1, corners: 2, beams: 1, streaks: 1, heat: 1, blur: 1, sharpen: 1, grain: 1 };
+export const LOOKS: Record<Level, Look> = { low: LOW, medium: MEDIUM, high: HIGH, ultra: ULTRA, extreme: { ...ULTRA, fps: 0, smooth: 8, textures: 4, relief: 1, land: 3, shadows: 5, soft: 1, fine: 2, bounce: 1, beams: 2 } };
 
 /**
  * How sharp each setting is by itself: the most pixels per point of the screen, and the most pixels to start with, because a
@@ -75,8 +81,30 @@ export const SHARP: Record<Level, { ratio: number; pixels: number; most: number 
 export const TEXTURES = [
   { size: 128, sharp: 2, fine: false }, { size: 256, sharp: 4, fine: false }, { size: 512, sharp: 8, fine: true }, { size: 1024, sharp: 16, fine: true }, { size: 2048, sharp: 16, fine: true },
 ];
+/** How far people see, in metres. */
+export interface View {
+  /** Grass and pebbles, and the bushes of the first map. */
+  small: number;
+  bushes: number;
+  /** What grows between the trees of the jungle, and the trees themselves. */
+  under: number;
+  trees: number;
+  /** Everything that stands on the first map, and on the long ones. */
+  things: number;
+  wide: number;
+  /** The fine version of the ground on the long maps. */
+  ground: number;
+  /** How many times further away the haze is. */
+  clear: number;
+}
+export const VIEWS: readonly View[] = [
+  { small: 60, bushes: 70, under: 70, trees: 330, things: 230, wide: 330, ground: 150, clear: 1 },
+  { small: 150, bushes: 130, under: 110, trees: 420, things: 330, wide: 620, ground: 190, clear: 1.25 },
+  { small: 260, bushes: 420, under: 240, trees: 650, things: 1000, wide: 1100, ground: 300, clear: 1.45 },
+  { small: 380, bushes: Infinity, under: 420, trees: 650, things: Infinity, wide: Infinity, ground: 480, clear: 1.75 },
+];
 /** The side of the picture of the shadows, and how many metres they reach. */
-export const SHADOWS = [{ size: 0, span: 30 }, { size: 512, span: 30 }, { size: 1024, span: 42 }, { size: 2048, span: 62 }, { size: 4096, span: 80 }];
+export const SHADOWS = [{ size: 0, span: 30 }, { size: 512, span: 30 }, { size: 1024, span: 42 }, { size: 2048, span: 62 }, { size: 4096, span: 80 }, { size: 8192, span: 80 }];
 /** How many pictures of the land shiny things can mirror, and in how many steps they change into each other. */
 export const PROBES = [{ count: 2, steps: 6 }, { count: 6, steps: 12 }, { count: 12, steps: 60 }, { count: 20, steps: 90 }];
 
@@ -84,7 +112,7 @@ export const PROBES = [{ count: 2, steps: 6 }, { count: 6, steps: 12 }, { count:
 const FILM: Knob[] = ['puddles', 'corners', 'bounce', 'glow', 'beams', 'flare', 'streaks', 'heat', 'blur', 'sharpen', 'grain'];
 export const needsFilm = (look: Look): boolean => FILM.some((k) => look[k] > 0);
 /** Whether a change shows at once. `film` is whether film.ts is loaded. Nearly everything else is built for one look. */
-export const isLive = (k: Knob, film: boolean): boolean => k === 'scale' || k === 'adapt' || k === 'fps' || (film && (k === 'smooth' || FILM.includes(k)));
+export const isLive = (k: Knob, film: boolean): boolean => k === 'scale' || k === 'adapt' || k === 'fps' || (film && (k === 'smooth' || k === 'fine' || FILM.includes(k)));
 /** Whether the game has to load again to get from one look to another. */
 export const reloads = (from: Look, to: Look, film: boolean): boolean =>
   (!film && needsFilm(to)) || KNOBS.some((k) => (!film && k === 'smooth' ? !from[k] !== !to[k] : from[k] !== to[k] && !isLive(k, film)));
@@ -103,17 +131,38 @@ export function changesFrom(kept: string | null): Partial<Look> {
 export const changes = (): Partial<Look> => changesFrom(localStorage.getItem('graphics-own'));
 /** Everything about the picture, for one of the settings and what the player changed about it. */
 export const lookFor = (level: Level): Look => ({ ...LOOKS[level], ...changes() });
+/** Whether the player picks every option. They may still have changed none of those that a setting gave them to begin with. */
+export const isCustom = (): boolean => localStorage.getItem('graphics-own') !== null;
 /** Remembers one change. A change back to what the setting has anyway is forgotten. */
 export function change(level: Level, knob: Knob, to: number): void {
   const all = { ...changes(), [knob]: to };
   if (to === LOOKS[level][knob]) delete all[knob];
-  if (Object.keys(all).length) localStorage.setItem('graphics-own', JSON.stringify(all));
-  else localStorage.removeItem('graphics-own');
+  startFrom(level, all);
 }
-/** Goes back to the setting as it is. */
-export const unchange = (): void => localStorage.removeItem('graphics-own');
+/** Leaves the choices of the player, and keeps them for later. */
+export function preset(level: Level | null): void {
+  if (isCustom()) localStorage.setItem('graphics-custom', JSON.stringify({ level: levelFor(), own: changes() }));
+  localStorage.removeItem('graphics-own');
+  choose(level);
+}
+/** Goes back to those choices. The first time, they are what is on the screen: `now`, and not what the game has just picked for the next visit. */
+export function custom(now: Level): void {
+  let kept: { level?: unknown; own?: unknown } | null = null;
+  try {
+    kept = JSON.parse(localStorage.getItem('graphics-custom') ?? 'null');
+  } catch {
+    // Broken ones are as good as none.
+  }
+  const level = isLevel(kept?.level) ? kept.level : now;
+  startFrom(level, changesFrom(JSON.stringify(kept?.own ?? {})));
+}
+/** Sets every option to what one of the settings has. */
+export function startFrom(level: Level, own: Partial<Look> = {}): void {
+  localStorage.setItem('graphics-own', JSON.stringify(own));
+  choose(level);
+}
 
-const isLevel = (s: string | null): s is Level => LEVELS.includes(s as Level);
+const isLevel = (s: unknown): s is Level => LEVELS.includes(s as Level);
 /** The most pixels per point of the screen for a look. */
 export const mostFor = (level: Level, look: Look, dpr: number): number => (look.scale ? (dpr * look.scale) / 100 : Math.min(dpr, SHARP[level].ratio));
 /** The same in a window of this size. One pixel for each point of the screen is never too many. */
@@ -134,7 +183,7 @@ const found = (): Level | null => {
   return old === 'low' || old === 'medium' ? old : null;
 };
 /**
- * What the game picks for this device by itself. Every device starts on medium, and the judge below moves a fast one up for
+ * What the game picks for this device by itself. Every device starts on medium, and the judge below moves it up or down for
  * its next visit.
  */
 export const autoFor = (): Level => found() ?? 'medium';
@@ -182,65 +231,173 @@ export class Budget {
   }
 }
 
-/** How many times longer a picture takes on these than on medium, with as many pixels. */
-const HARDER = { high: 2.2, ultra: 6.6 };
-/** A picture may take 16 milliseconds. A graphics card that works for half of them stays cool, and has some left for a busy moment. */
-const ROOM = 8;
-/** The best setting for a graphics card that needs `ms` for each million pixels on medium, when the game fills a screen of this size. */
-export function suits(ms: number, dpr: number, wide: number, high: number): Level {
-  if (!(ms > 0)) return 'medium';
-  const fits = (level: 'high' | 'ultra'): boolean => (ms * wide * high * mostIn(level, LOOKS[level], dpr, wide, high) ** 2) / 1e6 * HARDER[level] < ROOM;
-  return fits('ultra') ? 'ultra' : fits('high') ? 'high' : 'medium';
+/** The settings that the game picks by itself. */
+const AUTO = ['low', 'medium', 'high', 'ultra'] as const;
+type Auto = (typeof AUTO)[number];
+/** How many milliseconds the graphics card of this machine needs for each million pixels, on the settings that it has shown. */
+export type Seen = Partial<Record<Auto, number>>;
+/** How long a picture takes on each of them, next to medium with as many pixels. This is only a guess, until the machine shows it. */
+const HARDER: Record<Auto, number> = { low: 0.8, medium: 1, high: 2.2, ultra: 4 };
+/**
+ * At 60 pictures per second there are 16 milliseconds for each. A graphics card that works for less than `room` of them does
+ * not get hot, and has some left for a busy moment. It stays on a setting up to `stays`, or it would go up and down all the time.
+ * Most of them slow down when there is little to do, so what they need for a harder picture is less than it seems. That is why
+ * the next setting gets a try as long as it could work at all.
+ */
+const TIME = { room: 10, stays: 12, tries: 16 };
+/** Stands for a setting that was too slow, whatever the reason was. */
+const NEVER = 1e4;
+
+/** The best setting for a machine that is on `now`, when the game fills a screen of this size. */
+export function suits(seen: Seen, now: Level, dpr: number, wide: number, high: number): Auto {
+  const at = AUTO.indexOf(now as Auto);
+  if (at < 0) return 'medium';
+  /** How long a picture takes. What nobody has seen follows from the nearest setting below, or else above. */
+  const takes = (i: number): number => {
+    const level = AUTO[i];
+    const known = [...AUTO.slice(0, i + 1).reverse(), ...AUTO.slice(i + 1)].find((l) => seen[l]);
+    if (!known) return Infinity;
+    return (seen[known]! * HARDER[level]) / HARDER[known] * ((wide * high * mostIn(level, LOOKS[level], dpr, wide, high) ** 2) / 1e6);
+  };
+  let best = 0;
+  // A machine that is slow on medium draws fewer pixels there, so only real trouble moves it down to low.
+  for (let i = 1; i < AUTO.length; i++) if (takes(i) < (i === at ? TIME.stays : TIME.room) || (i === 1 && at > 0 && (seen.medium ?? 0) < NEVER)) best = i;
+  // Low says little about the others, because a slow processor may be what put it there.
+  if (!at) best = Math.min(best, 1);
+  const next = AUTO[at + 1];
+  return best === at && next && !seen[next] && takes(at + 1) < TIME.tries ? next : AUTO[best];
 }
 
-/** Measures how long the graphics card works on a picture on medium, and moves this machine up when that is hardly anything. */
+type Kept = Partial<Record<Auto, { ms: number; at: number }>>;
+function keptTimes(now: number): Kept {
+  let all: Partial<Record<Auto, { ms?: unknown; at?: unknown } | null>>;
+  try {
+    all = JSON.parse(localStorage.getItem('graphics-seen') ?? '') ?? {};
+  } catch {
+    return {};
+  }
+  const here = AUTO.indexOf(autoFor() as Auto);
+  return Object.fromEntries(AUTO.flatMap((l, i) => {
+    const { ms, at } = all[l] ?? {};
+    // After two weeks, whatever was too much gets another chance.
+    return typeof ms === 'number' && ms > 0 && typeof at === 'number' && (i <= here || now - at < 14 * 864e5) ? [[l, { ms, at }]] : [];
+  }));
+}
+/** What this machine has shown so far. */
+export const seenHere = (now = Date.now()): Seen => Object.fromEntries(Object.entries(keptTimes(now)).map(([l, k]) => [l, k.ms]));
+/** Remembers what a machine showed on a setting, and picks what suits it for the next visit. `part` is how much of the screen the game filled. */
+function learn(level: Level, ms: number, part = 1): void {
+  if (!(AUTO as readonly Level[]).includes(level) || !(ms > 0)) return;
+  const at = Date.now();
+  const kept = keptTimes(at);
+  const was = kept[level as Auto]?.ms ?? NEVER;
+  // One map is harder than another, and what was too slow once may have had another reason.
+  kept[level as Auto] = { ms: was < NEVER && ms < NEVER ? (was + ms) / 2 : ms, at };
+  // The window may be small now and fill the screen on the next visit.
+  const next = suits(Object.fromEntries(Object.entries(kept).map(([l, k]) => [l, k.ms])), level, devicePixelRatio, screen.width, screen.height);
+  // Shadows cost the same in a small window, so each of its pixels seems to take longer than on the full screen. That is no reason to go down.
+  if (part < 0.6 && LEVELS.indexOf(next) <= LEVELS.indexOf(level)) return;
+  localStorage.setItem('graphics-seen', JSON.stringify(kept));
+  suggest(next);
+}
+/** Even a soft picture is too much for this machine, so the next visit starts one setting lower. */
+export const tooMuch = (level: Level): void => learn(level, NEVER);
+
+/** Measures how long the graphics card works on a picture, and picks the setting that suits this machine. */
 export class Judge {
-  private timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+  private timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null = null;
   private query: WebGLQuery | null = null;
   private running = false;
-  private readonly times: number[] = [];
+  /** Some browsers do not tell how long the graphics card works. There, a mark at the end of a picture shows when it is done. */
+  private marks = false;
+  private times: number[] = [];
   private frame = 0;
   /** How many million pixels the measured picture has. */
   private drawn = 1;
 
-  constructor(private readonly gl: WebGL2RenderingContext, level: Level, phone: boolean) {
-    // It only judges once, and never against the choice of the player. Phones and tablets would get hot.
-    // Nor does it judge a picture that the player has made harder or easier to draw.
-    this.timer = level === 'medium' && !phone && !chosen() && !found() && !Object.keys(changes()).length ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
+  constructor(private readonly gl: WebGL2RenderingContext, private readonly level: Level, phone: boolean) {
+    // It never judges against the choice of the player, nor a picture that the player has made harder or easier to draw.
+    // Phones and tablets stay where they are, because they would get hot.
+    if (phone || chosen() || level === 'extreme' || isCustom()) return;
+    this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    this.marks = !this.timer;
+    // The browser takes the graphics card away now and then, and the question goes with it.
+    gl.canvas.addEventListener('webglcontextlost', () => {
+      this.query = null;
+      this.running = false;
+      this.end();
+    });
   }
 
-  /** Stops for good, because this machine has trouble already. */
+  /** Whether it is waiting for an answer. */
+  get measuring(): boolean {
+    return this.query !== null;
+  }
+
+  /** Stops until the next visit. */
   end(): void {
-    this.timer = this.running ? this.timer : null;
+    if (this.running) return;
+    this.timer = null;
+    this.marks = false;
+    // Nobody waits for the last answer any more.
+    if (this.query) this.gl.deleteQuery(this.query);
+    this.query = null;
   }
 
   /** Call these two around the drawing of a picture. `ratio` is how sharp it is. */
   start(): void {
     const { gl, timer } = this;
-    if (!timer || this.query || ++this.frame % 20) return;
-    this.query = gl.createQuery();
-    gl.beginQuery(timer.TIME_ELAPSED_EXT, this.query!);
+    if ((!timer && !this.marks) || this.query || ++this.frame % 21) return;
+    if (timer) {
+      this.query = gl.createQuery();
+      if (!this.query) return;
+      gl.beginQuery(timer.TIME_ELAPSED_EXT, this.query);
+    }
     this.running = true;
   }
 
   stop(ratio: number): void {
     const { gl, timer, query } = this;
-    if (!timer || !query) return;
     if (this.running) {
-      gl.endQuery(timer.TIME_ELAPSED_EXT);
-      this.drawn = (innerWidth * innerHeight * ratio ** 2) / 1e6;
       this.running = false;
+      this.drawn = (innerWidth * innerHeight * ratio ** 2) / 1e6;
+      if (timer) gl.endQuery(timer.TIME_ELAPSED_EXT);
+      else this.mark();
       return;
     }
-    if (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) return;
-    if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) this.times.push(gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6 / this.drawn);
+    if (!timer || !query || !gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) return;
+    const fine = !gl.getParameter(timer.GPU_DISJOINT_EXT);
+    const ms = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
     gl.deleteQuery(query);
     this.query = null;
+    if (fine) this.note(ms);
+  }
+
+  /** Looks again and again whether the graphics card has reached the end of this picture. */
+  private mark(): void {
+    const { gl } = this;
+    // Until now mostly the processor has been busy with it, and that is about the same on every setting.
+    const began = performance.now();
+    const end = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!end) return;
+    gl.flush();
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      const ms = performance.now() - began;
+      if (this.marks && ms < 60 && gl.getSyncParameter(end, gl.SYNC_STATUS) !== gl.SIGNALED) return port2.postMessage(0);
+      gl.deleteSync(end);
+      port1.close();
+      // A fast one is done at once, and some clocks only count whole milliseconds.
+      if (this.marks) this.note(Math.max(0.5, ms));
+    };
+    port2.postMessage(0);
+  }
+
+  private note(ms: number): void {
+    this.times.push(ms / this.drawn);
     if (this.times.length < 40) return;
     const typical = this.times.sort((a, b) => a - b)[30];
-    this.timer = null;
-    // The window may be small now and fill the screen on the next visit.
-    const level = suits(typical, devicePixelRatio, screen.width, screen.height);
-    if (level !== 'medium') suggest(level);
+    this.end();
+    learn(this.level, typical, (outerWidth * outerHeight) / (screen.width * screen.height));
   }
 }

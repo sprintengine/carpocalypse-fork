@@ -4,6 +4,7 @@ import { BUTTON } from '../src/pad';
 import { readMine, writeMine } from '../src/net/wire';
 import { BOMB } from '../src/sim/bombs';
 import { trackOf } from '../src/sim/maps';
+import { ALL, BACK, WHEEL_BACK } from '../src/sim/damage';
 import { DT, initPhysics, Race, type RaceEvent } from '../src/sim/race';
 import { add, v3 } from '../src/sim/vec';
 import type { VehicleKind } from '../src/sim/vehicle';
@@ -44,6 +45,27 @@ test.each(['jeep', 'bike', 'truck'] as const)('a %s that drives over a bomb is t
   expect(seen.some((e) => (e.type === 'wheel' || e.type === 'thrown') && e.id === b.id)).toBe(true);
   expect(seen.some((e) => (e.type === 'wheel' || e.type === 'thrown') && e.id === a.id)).toBe(false);
   expect(race.bombs.list).toHaveLength(0);
+  race.dispose();
+});
+
+test('a bomb takes the back wheel off a bike, which is slow until it is back, and a second hit throws the rider', () => {
+  const { race, a, b, seen, run } = pair('bike');
+  a.fuel = 0.5;
+  a.controls.bomb = true;
+  run(3);
+  expect(seen.filter((e) => e.type === 'wheel')).toEqual([{ type: 'wheel', id: b.id, wheel: 2 }]);
+  expect(seen.some((e) => e.type === 'thrown')).toBe(false);
+  expect(b.vehicle.lost).toBe(BACK);
+  // Nobody steers, so they roll out before they meet a wall.
+  b.controls.throttle = 0;
+  run(WHEEL_BACK);
+  expect(b.vehicle.lost).toBe(0);
+  for (const lost of [BACK, ALL]) {
+    race.bombs.blast(b.vehicle.pos, a, b, 1, BOMB.reach, 1);
+    run(DT);
+    expect(b.vehicle.lost).toBe(lost);
+  }
+  expect(seen).toContainEqual({ type: 'thrown', id: b.id });
   race.dispose();
 });
 

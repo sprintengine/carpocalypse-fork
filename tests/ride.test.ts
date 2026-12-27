@@ -7,9 +7,12 @@ import { RIDE, RIDES, type Ride } from '../src/sim/ride';
 import type { Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
 import { G_WORLD, GRAVITY, Vehicle, type Controls } from '../src/sim/vehicle';
+import { SADDLE } from '../src/sim/weight';
 
 beforeAll(initPhysics);
 const OTHERS = [RIDES.drifty, RIDES.smooth, RIDES.quick, RIDES.heavy];
+/** The road of the yard with the steepest hill, which takes a heavy bike a while. */
+const STEEP = JUMPS.find((j) => j.name === 'Snowpark steep cut')!.z;
 const GAS = { throttle: 1 };
 const LEFT = { steer: -1 };
 /** Degrees count to the left. `most` and `least` are how far the back came out, `out` and `rate` are the mean of the last quarter of a second, and `turned` is how far the way that it goes came round. */
@@ -23,6 +26,7 @@ function field(fast: number, { ride = {}, grip = 1, mud = 0 }: { ride?: Partial<
   const flat = { map: { arena: {} }, lavaAt: () => -99, heightAt: () => 10, deckAt: () => null, maskAt: (_x: number, _z: number, i: number) => (i ? mud : 1), tyresAt: () => ({ grip, top: 1 }) };
   const v = new Vehicle(RAPIER, world, flat as unknown as Track, 'bike', v3(0, 11, 0), 0);
   v.ride = { ...RIDES.dirt, ...ride };
+  v.weight = SADDLE;
   let wheel = 0;
   const go = (seconds: number, c: Partial<Controls>): Seen => {
     const outs: number[] = [];
@@ -236,6 +240,7 @@ describe('riding a bike', () => {
       const race = new Race(trackOf('yard'), ['bike'], 5, undefined, undefined, undefined, 'test');
       const { vehicle, controls } = race.racers[0];
       vehicle.ride = ride;
+      vehicle.weight = SADDLE;
       race.put(race.racers[0], v3(RUN_UP, race.track.heightAt(RUN_UP, z) + 1.1, z), Math.PI / 2);
       let up = 1;
       for (let i = 0; i < 9 * 60; i++) {
@@ -246,7 +251,7 @@ describe('riding a bike', () => {
         up = Math.min(up, vehicle.up.y);
       }
       expect(vehicle.crewed).toBe(true);
-      expect(vehicle.pos.x, `${z}`).toBeGreaterThan(z === 96 ? -145 : -60);
+      expect(vehicle.pos.x, `${z}`).toBeGreaterThan(z === 96 ? -145 : z === STEEP ? -120 : -60);
       expect(up, `${z}`).toBeGreaterThan(0.6);
     }
   });

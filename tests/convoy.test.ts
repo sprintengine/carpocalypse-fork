@@ -156,9 +156,10 @@ test('the tanker fills the boost of teammates near it, and of nobody else', () =
   clear(r, tanker, other);
   while (race.time < 1) race.step();
   const gain = (who: Racer, metres: number): number => {
-    put(tanker, 300);
-    put(who, 300 + metres, 0, 3);
+    put(tanker, 520);
+    put(who, 520 + metres, 0, 3);
     Object.assign(who, { fuel: 0.2, bot: false });
+    who.controls.boost = false;
     run(1);
     return who.fuel - 0.2;
   };
@@ -231,11 +232,12 @@ test.each(['snowpark', 'stormcoast'] as const)('coming back beside a teammate is
   clear(r, mate);
   while (race.time < 1) race.step();
   const { track } = race;
+  const roads = track.routes.filter((q) => !q.start);
   let helped = 0;
   for (let i = 0; i < 260; i++) {
     // Another moment for the sea each time.
     race.time = 20 + i * 1.7;
-    const route = track.routes[i % track.routes.length];
+    const route = roads[i % roads.length];
     const p = route.samples[Math.floor(((i * 37) % 101) / 101 * (route.samples.length - 1))];
     if (p.s - track.startS < 150 || track.length - p.s < 60) continue;
     mate.vehicle.place(v3(p.x, track.roadY(p, p.x, p.z) + 1.1, p.z), Math.atan2(p.tx, p.tz), 0);

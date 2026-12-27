@@ -114,15 +114,15 @@ export function placesOf(track: Track): Place[] {
     for (let d = -20; d <= 30; d += 5) if (!at(d)?.solid) return false;
     if (Math.abs(track.apart(track.startS, p.s)) < 80 || (!track.round && track.length - p.s < 80)) return false;
     if (route.posts?.some((q) => Math.abs(track.apart(q.s, p.s)) < 30)) return false;
-    if (!track.net && track.branches.some((b) => [b.s0, b.s1].some((s) => Math.abs(track.apart(s, p.s)) < 45))) return false;
+    if (!track.net && track.branches.some((b) => !b.start && [b.s0, b.s1].some((s) => Math.abs(track.apart(s, p.s)) < 45))) return false;
     // Those that are there already lie beside the middle of the road, and so will this one.
     return boosts.every((b) => Math.hypot(b.x - p.x, b.z - p.z) > 35) && out.every((b) => Math.hypot(b.x - p.x, b.z - p.z) > 42);
   };
   const lay = (what: Pickup, s: number, n: number): void => {
     // Near the end of a one-way map nobody could use a disaster any more.
     const last = track.length - (what === 'doom' && !track.round ? LAST + SOON + 160 : 0);
-    const on = track.net ? track.routes.filter((r) => s >= r.s0 && s <= r.s1) : [track.main];
-    // Where the road splits they lie on one of the ways, and not always on the same one.
+    const on = track.net ? track.routes.filter((r) => !r.start && s >= r.s0 && s <= r.s1) : [track.main];
+    // Where the road splits they lie on one of the ways, and not always on the same one. Nobody comes back to a road from the start.
     for (let k = 0; k < on.length; k++) {
       const route = on[(n + k) % on.length];
       const mid = route.samples.reduce((a, p, i) => (Math.abs(p.s - s) < Math.abs(route.samples[a].s - s) ? i : a), 0);

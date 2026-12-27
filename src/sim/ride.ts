@@ -164,9 +164,9 @@ export const sliding = (ride: Ride, swing: number): number => clamp((Math.abs(sw
 /** How far the bike is upright, from 0 in any real bend to 1. */
 const straightened = (lean: number): number => 1 - clamp(Math.abs(lean) / 0.3, 0, 1);
 
-/** How well the back tyre holds compared with the front one. A wheel that spins digs itself loose ground, whatever the tyre and however hard it is pressed down. */
-export const rear = (ride: Ride, swing: number, gas: number, lean: number): number =>
-  lerp(RIDER.rear[0] * lerp(1, RIDER.dig, gas * straightened(lean)), RIDER.rear[1] / Math.max(1, ride.grip * (0.7 + 0.3 * ride.weight)), sliding(ride, swing) * gas);
+/** How well the back tyre holds compared with the front one, and `grip` times as well straight on with gas. A wheel that spins digs itself loose ground, whatever the tyre and however hard it is pressed down. */
+export const rear = (ride: Ride, swing: number, gas: number, lean: number, grip: number): number =>
+  lerp(RIDER.rear[0] * lerp(1, RIDER.dig * grip, gas * straightened(lean)), RIDER.rear[1] / Math.max(1, ride.grip * (0.7 + 0.3 * ride.weight)), sliding(ride, swing) * gas);
 
 /** How much of its pull the engine gives, compared with that of a bot, when the back wheel turns at `rim` m/s. */
 export function geared(ride: Ride, { lean, swing, askew }: Riding, rim: number, pace: number, top: number): number {

@@ -30,7 +30,9 @@ const ROUTE: Part[] = [
 /** How steep the road is on the straights and in the hairpins. */
 const [STEEP, EASY] = [0.19, 0.105];
 /** The road goes on this far before the first split and behind the finish. */
-const [BEFORE, BEHIND] = [120, 170];
+const [BEFORE, BEHIND] = [340, 170];
+/** Two roads lead from the start, each this far from the middle, and are one road from `joined` on. */
+const START = { apart: 17, parts: -165, joined: -25 };
 const GAP = 2;
 
 interface Mid { x: number; z: number; y: number; tx: number; tz: number; d: number; leg: number }
@@ -90,7 +92,8 @@ const { mids, stops: STOPS, hairpins: HAIRPINS, length: L } = draw();
 const even = (n: number): number => Math.ceil(n / 20) * 20;
 const [HALF_X, HALF_Z] = [even(Math.max(...mids.map((m) => m.x)) + 150), even(Math.max(...mids.map((m) => m.z)) + 150)];
 /** How far down the mountain a place is, from 0 at the top to 1 at the bottom. */
-export const [TOP_Z, DOWN] = [mids[0].z, 1 / (mids[mids.length - 1].z - mids[0].z)];
+const HIGHEST = mids[(BEFORE - 120) / GAP];
+export const [TOP_Z, DOWN] = [HIGHEST.z, 1 / (mids[mids.length - 1].z - HIGHEST.z)];
 const down = (z: number): number => clamp((z - TOP_Z) * DOWN, 0, 1);
 
 function mid(d: number): Mid {
@@ -103,6 +106,7 @@ function mid(d: number): Mid {
 /** How far black is to the right of the middle. Red is just as far to the left. They change sides at every stop. */
 const OFFSET = ((): ((d: number) => number) => {
   const raw = (d: number): number => {
+    if (d < 0) return START.apart * (1 - smoothstep(START.parts, START.joined, d));
     for (let i = 0; i < STOPS.length - 1; i++) {
       const far = STOPS[i + 1].d - STOPS[i].d;
       const t = d - STOPS[i].d;
@@ -213,7 +217,11 @@ function build(): Net {
   const finish = BEFORE + L;
   places.end = finish + BEHIND;
   const straight = (a: number, b: number): P[] => Array.from({ length: Math.round((b - a) / 5) + 1 }, (_, i) => mid(a + i * 5)).map((m) => [m.x, m.z, m.y]);
-  ways.push({ name: 'start', mark: 'none', from: 'top', to: 'm0', half: 11, points: straight(-BEFORE, 0) });
+  places.top2 = 0;
+  const first = (side: Side): P[] => Array.from({ length: BEFORE / 4 + 1 }, (_, i) => at(side, i * 4 - BEFORE));
+  // They get wider where they meet, so that nobody is squeezed out.
+  const widths: Way['widths'] = [[0, 8], [BEFORE + START.parts, 8], [BEFORE + START.joined, 11]];
+  ways.push({ name: 'start', mark: 'none', from: 'top', to: 'm0', half: 8, widths, points: first('red') });
 
   const cuts = CUTS.map((c, i) => {
     const h = HAIRPINS[c.hairpin];
@@ -286,6 +294,7 @@ function build(): Net {
     way.strips = way.kickers.length ? [{ d: 38, lane: 0, top: 1.12 }] : [];
     ways.push(way);
   });
+  ways.push({ name: 'start road', mark: 'none', from: 'top2', to: 'm0', half: 8, widths, points: first('black'), start: 'right' });
   ways.push({ name: 'finish', mark: 'none', from: `m${STOPS.length - 1}`, to: 'end', half: 14, points: straight(L, L + BEHIND) });
   return { ways, places, finish };
 }

@@ -5,7 +5,7 @@ import { HEFT } from '../src/sim/weight';
 
 /**
  * Which bots drive the cars that people drive: half of each kind. Two bots with numbers that follow each other have the same
- * kind and are on the two teams of an arena, so both of them do or neither does. Nobody rides a heavy bike, because there is none.
+ * kind and are on the two teams of an arena, so both of them do or neither does. None of them rides a heavy bike, because bots cannot ride as people do.
  */
 export function heavies(racers: readonly Pick<Racer, 'id' | 'vehicle'>[], seed: number): number[] {
   const rand = rng(seed ^ 0x51ab3);

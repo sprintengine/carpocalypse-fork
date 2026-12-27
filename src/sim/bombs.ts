@@ -139,13 +139,13 @@ export class Bombs {
       if (r.remote || r.burn || r.wait) continue;
       this.race.feuds.wrong(r, owner, r === by ? 1 : near * 0.6);
       const flat = Math.hypot(way.x, way.z) || 1;
-      // A bike flies further than a truck, but a rider can hold on through a smaller blast.
+      // A bike flies further than a truck, but a smaller blast throws it less.
       const k = Math.min(1, near * 1.5) * clamp((1400 / v.spec.mass) ** 0.4, 0.75, power < 1 ? 1 : 1.4) * power;
       const { body } = v;
       body.setLinvel(add(body.linvel(), v3((way.x / flat) * PUSH.away * k, PUSH.up * k, (way.z / flat) * PUSH.away * k)), true);
       body.setAngvel(add(body.angvel(), mul(v.fwd, (r.id % 2 ? 1 : -1) * 1.6 * k)), true);
-      // Only a bomb right below throws a rider off. Anything weaker leaves them a chance to stay on.
-      if (r === by && (power === 1 || v.kind !== 'bike')) this.damage.bombed(r, at);
+      // Whoever it hit loses a wheel. The others near it are only pushed.
+      if (r === by) this.damage.bombed(r, at);
     }
   }
 }
