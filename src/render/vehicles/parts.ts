@@ -65,8 +65,8 @@ export function addChains(k: Kit, kind: VehicleKind): Kit {
   return k.add(mergeGeometries(links), '#b5afa6', 'metal');
 }
 
-/** A fat tyre with deep, chunky tread that wraps over its shoulders, on a rim with bolts. */
-export function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4()): Kit {
+/** A fat tyre with deep, chunky tread that wraps over its shoulders, on a rim with bolts. `steel` is another colour for the rim and the spokes of a bike. */
+export function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4(), steel?: string): Kit {
   const R = wheelOf(kind);
   const moto = kind === 'bike';
   const W = TYRE_W[kind];
@@ -90,15 +90,15 @@ export function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4()): K
     }
   }
   if (moto) {
-    put(new THREE.TorusGeometry(R * 0.73, 0.028, sides(6), sides(24)), RIM, 'iron', mat([0, 0, 0], [0, Math.PI / 2, 0]));
-    for (let i = 0; i < 12; i++) for (const x of [-0.035, 0.035]) put(new THREE.BoxGeometry(0.009, R * 1.44, 0.009), '#8b8580', 'metal', mat([x, 0, 0], [((i + (x > 0 ? 0.5 : 0)) / 12) * Math.PI, 0, 0]));
+    put(new THREE.TorusGeometry(R * 0.73, 0.028, sides(6), sides(24)), steel ?? RIM, steel ? 'metal' : 'iron', mat([0, 0, 0], [0, Math.PI / 2, 0]));
+    for (let i = 0; i < 12; i++) for (const x of [-0.035, 0.035]) put(new THREE.BoxGeometry(0.009, R * 1.44, 0.009), steel ?? '#8b8580', 'metal', mat([x, 0, 0], [((i + (x > 0 ? 0.5 : 0)) / 12) * Math.PI, 0, 0]));
     // A brake disc with holes.
-    put(new THREE.CylinderGeometry(R * 0.36, R * 0.36, 0.012, sides(18)), '#8b8580', 'metal', mat([0.085, 0, 0], across));
+    put(new THREE.CylinderGeometry(R * 0.36, R * 0.36, 0.012, sides(18)), steel ?? '#8b8580', 'metal', mat([0.085, 0, 0], across));
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       put(new THREE.CylinderGeometry(R * 0.035, R * 0.035, 0.014, 5), '#0b0b0b', 'matte', mat([0.086, Math.cos(a) * R * 0.29, Math.sin(a) * R * 0.29], across));
     }
-    put(new THREE.CylinderGeometry(0.055, 0.055, 0.24, 8), RIM, 'iron', mat([0, 0, 0], across));
+    put(new THREE.CylinderGeometry(0.055, 0.055, 0.24, 8), steel ?? RIM, 'iron', mat([0, 0, 0], across));
     return k;
   }
   put(new THREE.CylinderGeometry(R * 0.56, R * 0.56, W * 0.5, sides(18)), '#1d1c1c', 'matte', mat([0, 0, 0], across));
@@ -324,9 +324,9 @@ export function chain(k: Kit, a: XYZ, b: XYZ, sag: number, size = 0.032, colour 
 }
 
 /** A silencer or heat shield with rows of holes. */
-export function holed(k: Kit, at: XYZ, r: number, long: number, rot: XYZ, rows = 3): void {
+export function holed(k: Kit, at: XYZ, r: number, long: number, rot: XYZ, rows = 3, colour = '#7a6f66'): void {
   const m = mat(at, rot);
-  k.add(new THREE.CylinderGeometry(r, r, long, sides(12)), '#7a6f66', 'iron', m);
+  k.add(new THREE.CylinderGeometry(r, r, long, sides(12)), colour, 'iron', m);
   const n = Math.max(3, Math.round(long / (r * 0.75)));
   const round = rows * 3;
   for (let i = 0; i < n; i++) for (let j = 0; j < round; j++) {

@@ -13,7 +13,7 @@ import { KINDS } from '../src/sim/vehicle';
 vi.setConfig({ testTimeout: 60_000 });
 beforeAll(initPhysics);
 
-const parts = (id: number): number => PLACES.filter((p) => gearOf(id)[p]).length;
+const parts = (id: number): number => PLACES.filter((p) => p !== 'frame' && gearOf(id)[p]).length;
 /** Red, green and blue of a paint, from 0 to 255. */
 const rgb = (id: number): number[] => [1, 3, 5].map((i) => parseInt(LIVERIES[characterOf(id).colour].paint.slice(i, i + 2), 16));
 

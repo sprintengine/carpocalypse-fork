@@ -6,7 +6,7 @@ import { SICK } from '../sim/infected';
 import { clamp } from '../sim/noise';
 import { PARTS, type Part } from '../sim/ragdoll';
 import type { Race, Racer } from '../sim/race';
-import { PACE, SPECS, type VehicleKind } from '../sim/vehicle';
+import { PACE, type Spec, type VehicleKind } from '../sim/vehicle';
 import { DT } from '../sim/race';
 import { free } from './kit';
 import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
@@ -61,8 +61,8 @@ const NEAR = { body: 30, wheels: 14 };
  * rider takes back.
  */
 const LEAN = { most: [0.1], force: [26, 16], level: 0.7, quick: [8, 12], rider: [0.35, 0.35], deep: 0.5, less: 0.15, hop: 0.2 };
-/** How high the seat of the bike is, in metres above its middle. */
-const HIPS = 0.72;
+/** How high the seat of the bike is, and that of the chopper, in metres above its middle. */
+const HIPS = [0.72, 0.42];
 const GREEN = new THREE.Color(SICK);
 const side = new THREE.Vector3();
 /** Leans something to the side around a point that is `y` metres above its middle. */
@@ -104,7 +104,7 @@ export class Actors {
     const model = buildVehicle(kind, r.colour, this.wears(r.id), !!this.lives);
     const under = new THREE.Mesh(flat, underneath.clone());
     this.group.add(model.root, under);
-    const seated = kind === 'bike' ? buildSeatedRider(r.colour, model.ill) : null;
+    const seated = kind === 'bike' ? buildSeatedRider(r.colour, r.vehicle.chopper, model.ill) : null;
     if (seated) model.tilt.add(seated);
     const casters: Actor['casters'] = { body: [], wheels: [] };
     const find = (o: THREE.Object3D, wheel: boolean): void => {
@@ -254,7 +254,7 @@ export class Actors {
         if (a.parts) for (const part of PARTS) a.parts[part].visible = false;
         return;
       }
-      const s = SPECS[v.kind];
+      const s = v.spec;
       // Whoever others can go through blinks. While everybody waits for a round of a heist, that says nothing.
       if (v.ghost || a.blinks) a.model.root.visible = !v.ghost || counts || (this.race.time * 2.5) % 1 < 0.7;
       a.blinks = v.ghost;
@@ -282,12 +282,12 @@ export class Actors {
         const drop = sim.reduce((n, x) => n + x.drop, 0) / sim.length;
         const y = s.wheelY + s.travel - 12 / 105 - drop;
         w.mount.position.y += (y - w.mount.position.y) * Math.min(1, dt * 25);
-        w.spin.rotation.x = sim[0].spin;
+        w.spin.rotation.x = sim[0].spin * (w.turns ?? 1);
         // A flat tyre is only as high as its rim. A copy of the wheel that flies off keeps that shape.
         w.spin.scale.set(1, v.round, v.round);
         // The front wheel of a bot's bike, which always slides, points down the road, whichever way the rest of it points.
         const slide = v.speed > 3 ? v.askew : 0;
-        if (sim[0].front) w.mount.rotation.y = bike && !v.ride ? THREE.MathUtils.clamp(v.steerAngle * (slide ? 0.3 : 0.8) - slide, -0.8, 0.8) : v.shown;
+        if (sim[0].front) (w.steer ?? w.mount).rotation.y = bike && !v.ride ? THREE.MathUtils.clamp(v.steerAngle * (slide ? 0.3 : 0.8) - slide, -0.8, 0.8) : v.shown;
         // Here all four wheels seem to steer.
         else if (!bike) w.mount.rotation.y = v.feel?.name === 'look' ? -v.steerAngle * 0.7 : v.hindAngle;
       });
@@ -359,7 +359,7 @@ export class Actors {
     const { tilt, wheels } = a.model;
     pivot(tilt, a.lean, (wheels[0].mount.position.y + wheels[1].mount.position.y) / 2 - v.spec.wheelR);
     // The rider leans less than the bike does.
-    if (a.seated) pivot(a.seated, -a.lean * LEAN.rider[own], HIPS);
+    if (a.seated) pivot(a.seated, -a.lean * LEAN.rider[own], HIPS[Number(v.chopper)]);
   }
 
   /** Lets the wheels go that have just come off, and hides them on the vehicle. */
@@ -388,7 +388,7 @@ export class Actors {
   }
 
   /** Lays the shade on the ground, or a green light under somebody infected. It fades as the vehicle leaves the ground or rolls over. */
-  private shade(a: Actor, s: (typeof SPECS)[keyof typeof SPECS]): void {
+  private shade(a: Actor, s: Spec): void {
     const { position: p, quaternion: q } = a.model.root;
     // It may be on a bridge.
     const heightAt = (x: number, z: number): number => this.race.track.floorAt(x, p.y, z);

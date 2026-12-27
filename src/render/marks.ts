@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { TEAMS } from '../sim/arena';
 import type { Race } from '../sim/race';
 import { teamOf } from '../sim/teams';
-import { SPECS } from '../sim/vehicle';
 import type { Actors } from './actors';
 
 /** A light that stands on the ground and fades towards the top. */
@@ -39,7 +38,7 @@ export class Marks {
     const paints = TEAMS.map((t) => new THREE.MeshBasicMaterial({ color: t.colour, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
     this.gone = [...shapes, ...paints];
     this.marks = race.racers.map((r) => {
-      const s = SPECS[r.vehicle.kind];
+      const s = r.vehicle.spec;
       const mark = new THREE.Mesh(shapes[teamOf(r.id) === teamOf(mine) ? 0 : 1], paints[teamOf(r.id)]);
       mark.scale.setScalar(Math.max(2, s.half.z + 0.9));
       // Your own vehicle needs no mark.
