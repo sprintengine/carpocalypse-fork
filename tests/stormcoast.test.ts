@@ -58,7 +58,7 @@ describe('the roads', () => {
     expect(net.ways).toHaveLength(47);
     expect(net.ways.filter((w) => w.gap)).toHaveLength(11);
     expect(stormcoast.skulls).toBe(3);
-    expect(stormcoast.grip!(0, 0)).toBe(0.65);
+    expect(stormcoast.grip!(0, 0)).toBe(0.55);
     // The middle point of some roads, how long they are, and where their bridges begin and end.
     const drawn: [name: string, half: number, long: number, mid: [number, number, number], deck?: [number, number]][] = [
       ['main 1', 9, 330, [-686.5, 164.4, 141]], ['main 5', 9, 480, [424.1, 524.4, 102]], ['main 9', 9, 460, [1733.8, 250.9, 34.9]],

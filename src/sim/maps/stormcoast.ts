@@ -12,7 +12,7 @@ import type { MapData, Net } from './map';
  */
 
 /** The road is wet, and lies between snow and ice. On a drier one bikes win more than half of the races. */
-const GRIP = 0.65;
+const GRIP = 0.55;
 /** The waves on the second stretch come this many seconds before those on the first one, so that nobody meets both or neither by driving at the usual pace. */
 const AHEAD = 14;
 

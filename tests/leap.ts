@@ -33,7 +33,7 @@ export function hold({ vehicle: v, controls }: Racer, route: Route, flat: (d: nu
   const angle = Math.atan2(z * v.fwd.x - x * v.fwd.z, x * v.fwd.x + z * v.fwd.z);
   const now = v.body.linvel();
   const slip = Math.atan2(now.z * v.fwd.x - now.x * v.fwd.z, Math.max(6, v.speed));
-  const slow = v.speed > Math.min(ahead(v.speed * 0.5).vmax, ahead(v.speed).vmax + 4) && !flat(d);
+  const slow = v.speed > Math.min(ahead(v.speed * 0.5).vmax * 0.92, ahead(v.speed).vmax + 3) && !flat(d);
   // Nobody steers in the air.
   Object.assign(controls, { boost: false, handbrake: false, steer: v.grounded ? Math.max(-1, Math.min(1, (angle + slip * 0.4) * 2)) : 0, throttle: v.grounded && !slow ? 1 : 0, brake: slow ? 0.4 : 0 });
   return d;
