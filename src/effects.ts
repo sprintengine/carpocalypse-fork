@@ -59,8 +59,8 @@ export class Effects {
   private readonly fallen = new Set<number>();
   /** Who blows up once more, and when. */
   private readonly pops: { id: number; at: number }[] = [];
-  /** How much of the tanker was left in the last frame, from 0 to 1. */
-  private health = 1;
+  /** How much of the tanker was left in the last frame, from 0 to 1, or null as long as nobody knows. */
+  private health: number | null = null;
   private lavaHeard = 0;
   private lavaIn = 0;
   /** Whom a missile of this player would go after. It looks for them only a few times a second. */
@@ -87,6 +87,7 @@ export class Effects {
     this.stunts = 0;
     this.prey = null;
     this.doomed = false;
+    this.health = null;
     this.sea.clear();
     this.rides.clear();
     this.show(SIGN[move]);
@@ -280,8 +281,9 @@ export class Effects {
   private hurt({ stage: { fx }, race, actors, mine, demo }: Playing): void {
     const game = heistOf(race);
     if (!game || demo) return;
-    const lost = this.health - game.whole;
-    this.health = game.whole;
+    // What it had lost before somebody came in is no hit.
+    const lost = (this.health ?? game.whole) - game.whole;
+    this.health = game.known ? game.whole : null;
     if (lost < 0.001) return;
     const { position: at } = actors.list[game.driver].model.root;
     fx.burst(add(at, v3(0, 1.4, 0)), this.lean ? 6 : 12, 7, 5, { kind: 'glow', colour: '#fff3c4', size: 1.1, life: 0.35, alpha: 1, grow: 0.6 });

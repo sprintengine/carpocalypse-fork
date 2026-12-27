@@ -1249,7 +1249,7 @@ function moveCamera(dt: number): void {
   if (slowly.on) return slowly.frame(camera, focus, stage.track, portrait);
   chase.follow(dt, showing(), input.behind && current === 'race');
   const game = heist?.game;
-  if (game && race.time < game.from) opening.frame(camera, focus, stage.track, actors.focus(game.driver, there), game.tanker.vehicle.fwd, (game.from - race.time) / PACE, portrait, calm.matches);
+  if (game?.known && race.time < game.from) opening.frame(camera, focus, stage.track, actors.focus(game.driver, there), game.tanker.vehicle.fwd, (game.from - race.time) / PACE, portrait, calm.matches);
 }
 
 /** Dark maps get more light in the garage, so that people see what they pick. */

@@ -104,8 +104,14 @@ test('whoever comes late attacks, starts with no points, and can still drive the
   const late = new Friend(net, WIFI, 'bike', 'scrapyard', undefined, 'heist');
   late.link.open(friends[0].link.lobby!.code);
   net.run(1);
+  // The tanker has been hit already, and that is no news for whoever comes in: until they know about it, their page must not take it for a whole one.
+  game.health = 300;
+  const before: number[] = [];
   late.link.jump();
-  net.run(1);
+  net.run(1, () => late.race && !rules(late.race).known && before.push(rules(late.race).whole));
+  expect(before.length).toBeGreaterThan(0);
+  expect(rules(late.race!).known).toBe(true);
+  expect(rules(late.race!).whole).toBeLessThan(0.5);
   expect(late.race).not.toBeNull();
   expect(late.you).not.toBe(game.driver);
   expect(game.points[late.you]).toBeLessThan(40);

@@ -162,6 +162,11 @@ export class Heist extends Seated {
     return at !== undefined && this.ended === null && this.road.metres(this.tanker) > at + 30;
   }
 
+  /** Whether this computer knows how the match stands. A page that has just come in only guesses until the first news. */
+  get known(): boolean {
+    return this.race.judge || this.heard;
+  }
+
   // What the race asks.
 
   override friends(a: Racer, b: Racer): boolean {
@@ -501,7 +506,7 @@ export class Heist extends Seated {
   private tell(): void {
     const { race, told: was } = this;
     // A page that has just come in may be in another round by now, and only the server knows.
-    if (!race.judge && !this.heard) return;
+    if (!this.known) return;
     const now = this.now();
     if (now.round === was.round && now.ended === was.ended && now.passed === was.passed) return;
     this.told = now;

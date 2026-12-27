@@ -72,7 +72,8 @@ export class HeistHud {
   private readonly trail: (to: string) => void;
   private readonly stops: HTMLElement[];
   private shown = 0;
-  private wasLeft = 1;
+  /** Null until this page knows how the match stands. What the tanker had lost before that is no hit. */
+  private wasLeft: number | null = null;
   /** The number over the tanker, and until when it stays there. */
   private lost = 0;
   private lostTill = 0;
@@ -157,7 +158,7 @@ export class HeistHud {
     haul.classList.toggle('smokes', whole <= HURT.smokes);
     haul.classList.toggle('burns', whole <= HURT.burns);
     const now = performance.now();
-    if (whole < this.wasLeft - 0.001) {
+    if (this.wasLeft !== null && whole < this.wasLeft - 0.001) {
       haul.animate([{ filter: 'brightness(2.2)', scale: 1.14 }, { filter: 'none', scale: 1 }], { duration: 340, easing: 'ease-out' });
       this.lost = (now < this.lostTill ? this.lost : 0) + (this.wasLeft - whole) * HEIST.health;
       this.lostTill = now + NUMBER;
@@ -166,7 +167,7 @@ export class HeistHud {
       number.getAnimations().forEach((a) => a.cancel());
       number.animate([{ opacity: 1, scale: 1.7, translate: '0 0' }, { opacity: 1, scale: 1, translate: '0 0', offset: 0.18 }, { opacity: 1, offset: 0.65 }, { opacity: 0, translate: '0 -60%' }], { duration: NUMBER });
     }
-    this.wasLeft = whole;
+    this.wasLeft = game.known ? whole : null;
     // What has just gone stays white for a moment.
     this.trail((whole + (this.lost / HEIST.health) * clamp((this.lostTill - now) / (NUMBER / 2), 0, 1)).toFixed(3));
     this.stops.forEach((e, i) => e.classList.toggle('done', i < game.passed));
