@@ -104,12 +104,16 @@ function sample(way: Way, s0: number, s1: number, grip: (x: number, z: number) =
       else if (before < 0 && -before < k.land) p.y += k.rise * 0.8 * (1 + before / k.land) ** 2;
     }
   }
-  for (const { d, length, ramp, rise } of gapsOf(way)) {
+  for (const { d, length, ramp, rise, slope } of gapsOf(way)) {
     for (const p of samples) {
       const before = d - p.d;
       if (before >= 0 && before < ramp) p.y += rise * (1 - before / ramp) ** 1.6;
       else if (before < 0 && -before < length) p.solid = false;
     }
+    if (slope === undefined) continue;
+    const lip = samples[samples.findIndex((p) => p.d > d) - 1];
+    const land = samples.find((p) => p.d >= d + length)!;
+    for (const p of samples) if (!p.solid && p.d > lip.d && p.d < land.d) p.y = lerp(lip.y - slope, land.y, (p.d - lip.d) / (land.d - lip.d));
   }
   for (const [from, to] of decksOf(way)) for (const p of samples) if (p.d >= from && p.d <= to) p.deck = true;
   samples.forEach((p, i) => {
@@ -225,6 +229,7 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
     const { samples } = route;
     const [ledges, gaps] = [ledgesOf(ways[r]), gapsOf(ways[r])];
     const sharp = gaps.filter((g) => g.sharp);
+    const end = samples[samples.length - 1].d;
     samples.forEach((p, i) => {
       const [before, after] = [samples[i - 1], samples[i + 1]];
       const free = (q: Sample | undefined): boolean => !!q && (!q.solid || !!q.deck);
@@ -235,7 +240,9 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
         return;
       }
       const thin = ledges.find((l) => p.d >= l.from && p.d <= l.to);
-      if (!p.solid || thin) {
+      // The ground in this gap is laid as a road is.
+      const slope = !p.solid && gaps.some((g) => g.slope !== undefined && p.d > g.d && p.d < g.d + g.length);
+      if ((!p.solid && !slope) || thin) {
         const deep = p.solid ? thin!.deep ?? 13 : deepAt(gaps, p.d);
         const only = p.solid ? { left: -1, right: 1, both: 0 }[thin!.side ?? 'both'] : 0;
         each(p, REACH, (k, dx, dz) => {
@@ -245,10 +252,11 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
           if (drop > 0) cap[k] = Math.min(cap[k], p.y - drop);
         });
       }
-      if (!p.solid) return;
+      if (!p.solid && !slope) return;
       // How far it is from here to the edge of a sharp gap, forwards and backwards.
       const [ahead, behind] = [Math.min(...sharp.map((g) => (g.d >= p.d ? g.d - p.d : 99))), Math.min(...sharp.map((g) => (g.d + g.length <= p.d ? p.d - g.d - g.length : 99)))];
-      const rise = after && !free(after) ? (after.y - p.y) / route.step : before && !free(before) ? (p.y - before.y) / route.step : 0;
+      const same = (q: Sample | undefined): q is Sample => !!q && q.solid === p.solid && !q.deck;
+      const rise = same(after) ? (after.y - p.y) / route.step : same(before) ? (p.y - before.y) / route.step : 0;
       each(p, REACH, (k, dx, dz) => {
         // Most corners have a nearer place on this road already, which is quicker to see without a root.
         const reach = (r1[k] === r ? e1[k] : e2[k]) + p.half;
@@ -256,11 +264,13 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
         const along = dx * p.tx + dz * p.tz;
         // The road stops dead at a gap and at a bridge.
         if (along > ahead + 0.9 || along < -behind - 0.9) return;
-        if ((free(after) && along > 0.9) || (free(before) && along < -0.9)) return;
+        if (!slope && ((free(after) && along > 0.9) || (free(before) && along < -0.9))) return;
         // So does the end of a road, where the next one takes over.
         if ((!after && along > 1.5) || (!before && along < -1.5)) return;
         const e = Math.hypot(dx, dz) - p.half;
-        const y = p.y + clamp(along, -1.5, 1.5) * rise;
+        // Past the end of a road its slope goes on. A level end would be a step in the road that comes next.
+        const past = along > end - p.d || along < -p.d ? 14 : 1.5;
+        const y = p.y + clamp(along, -past, past) * rise;
         const wide = thin ? 1.6 : ways[r].bank ?? 5.5;
         const side = dx * -p.tz + dz * p.tx;
         if (r1[k] === r) {
@@ -284,7 +294,7 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
         const w1 = 1 / (Math.max(0, e1[k]) + 0.6) ** 4;
         const w2 = r2[k] >= 0 ? 1 / (Math.max(0, e2[k]) + 0.6) ** 4 : 0;
         const roadY = (y1[k] * w1 + y2[k] * w2) / (w1 + w2) + noise(x * 0.22, z * 0.22) * 0.05;
-        y = lerp(y, roadY, 1 - smoothstep(0.5, bank1[k], e1[k]));
+        if (!ways[r1[k]].worn) y = lerp(y, roadY, 1 - smoothstep(0.5, bank1[k], e1[k]));
         road = 1 - smoothstep(-1, 1.4, e1[k]);
         for (let g = 0; g < kinds; g++) {
           const [a, b] = [routes[r1[k]].samples[i1[k]].mix![g], w2 ? routes[r2[k]].samples[i2[k]].mix![g] : 0];

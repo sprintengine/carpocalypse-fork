@@ -32,9 +32,11 @@ const to = (time: number): void => {
 const left = (): Racer[] => race.racers.filter(racing);
 /** Whoever has come least far, who need not be the one with the last place in this very step. */
 const least = (): Racer => left().reduce((a, r) => (r.progress < a.progress ? r : a));
-/** Everybody stands still where they are, so that only what the test does to their progress counts. */
+/** Everybody stands still on their road, so that nobody is put back and only what the test does to their progress counts. */
 const calm = (): void => race.racers.forEach((r) => {
   r.bot = false;
+  const { x, y, z } = race.track.sampleAt(r.route, r.s);
+  r.vehicle.place({ x, y: y + 1, z }, 0, 0);
   r.vehicle.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
   r.vehicle.body.setEnabled(false);
 });
