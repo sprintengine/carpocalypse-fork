@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BIKE_POSE, PARTS, type Part } from '../sim/ragdoll';
-import { SPECS, type VehicleKind } from '../sim/vehicle';
+import { alwaysChained, SPECS, type VehicleKind } from '../sim/vehicle';
 import { soil, type Dirt, type Ill } from './body';
 import { emptied, Kit } from './kit';
 import { bike, bikeFront } from './vehicles/bike';
@@ -59,6 +59,7 @@ export interface VehicleModel {
 
 /** The chains on the tyres are part of the wheels, so the body is the same with and without them. With `lives` there is a spare wheel at the back that can be lost. */
 export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear }: Outfit = {}, lives = false): VehicleModel {
+  const chained = !!tyres || alwaysChained(kind);
   const look = livery(colour);
   const worn = `${colour % LIVERIES.length}-${Object.values(gear).join('-')}`;
   // Only the jeep always has one, so it is the only one that looks different without it.
@@ -91,7 +92,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear
   for (const [x, z] of spots) {
     const mount = new THREE.Group();
     mount.position.set(x, s.wheelY, z);
-    const spin = wheelModel(kind, !!tyres);
+    const spin = wheelModel(kind, chained);
     // A bike has room for a blade on both sides of its wheels.
     for (const side of x ? [Math.sign(x)] : [1, -1]) blades(spin, side);
     rolling.add(spin);
@@ -120,7 +121,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear
       w.spin.position.z = pair[0] - s.rear;
       const hub = new THREE.Group();
       hub.position.z = pair[1] - pair[0];
-      const twin = wheelModel(kind, !!tyres);
+      const twin = wheelModel(kind, chained);
       blades(twin, Math.sign(w.mount.position.x));
       // It turns with the other one, because the two share one matrix.
       twin.matrixAutoUpdate = false;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FIRE, type Missile, type Moves, type Spot } from '../sim/moves';
+import { FIRE, OIL, type Missile, type Moves } from '../sim/moves';
 import { DT, type Race } from '../sim/race';
 import { Kit, mat } from './kit';
 import type { VehicleModel } from './models';
@@ -36,7 +36,13 @@ function missile(): THREE.Group {
 }
 
 /** So many flames can burn at once, and each has so many tongues: on phones and elsewhere. */
-const [MOST, TONGUES] = [[60, 2], [150, 4]];
+const [MOST, TONGUES] = [[70, 2], [190, 4]];
+/** The tongues of a flame stand this far from its middle, in metres: on the road and on burning oil. */
+const APART = [0.65, 1.5];
+/** So many tongues can burn on tyres: on phones and elsewhere. */
+const TYRES = [24, 96];
+/** A tongue on a burning tyre. `seed` makes it flicker in its own way, and `left` is how much of the fire is left. Above 1 it is taller. */
+export interface Torch { x: number; y: number; z: number; seed: number; left: number }
 
 /** The time in the fire. */
 const clock = { value: 0 };
@@ -47,9 +53,9 @@ const burning = (place: string, colour: string): THREE.ShaderMaterial => new THR
   blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   uniforms: { uTile: { value: noiseTile() }, uTime: clock },
   vertexShader: /* glsl */ `
-    attribute vec4 iAt; varying vec2 vU; varying vec3 vP; varying float vLeft, vSeed;
+    attribute vec4 iAt; attribute float iSeed; varying vec2 vU; varying vec3 vP; varying float vLeft, vSeed;
     void main(){
-      vU = uv * 2.0 - 1.0; vLeft = iAt.w; vSeed = iAt.x * 0.37 + iAt.z * 0.73;
+      vU = uv * 2.0 - 1.0; vLeft = iAt.w; vSeed = iSeed;
       ${place}
       vP = at;
       gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
@@ -76,7 +82,7 @@ const GLOW = burning(/* glsl */ `
 const FLAME = burning(/* glsl */ `
         // It turns to the camera, but always stands up straight.
         vec3 side = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]));
-        float grow = 0.75 + 0.5 * fract(iAt.x * 3.7 + iAt.z * 1.9);
+        float grow = 0.75 + 0.5 * fract(iSeed * 7.3);
         vec3 at = iAt.xyz + side * position.x * 1.15 * grow + vec3(0.0, (position.y * 1.5 * grow - 0.1) * (0.35 + 0.65 * iAt.w), 0.0);`, /* glsl */ `
         float y = vU.y * 0.5 + 0.5, seed = fract(vSeed) * 9.0;
         float n = texture2D(uTile, vec2(vU.x * 0.06 + seed, y * 0.09 - uTime * 0.16 + seed)).r;
@@ -92,6 +98,17 @@ const FLAME = burning(/* glsl */ `
         c = mix(c, vec3(1.0, 0.7, 0.16), smoothstep(0.7, 1.15, heat)) * a;`);
 keepWarm([GLOW, FLAME], new THREE.PlaneGeometry().deleteAttribute('normal'));
 
+/** Where each light is, how much of it is left, and what makes it flicker. */
+interface Lights { at: THREE.InstancedBufferAttribute; seed: THREE.InstancedBufferAttribute }
+const lights = (n: number): Lights => {
+  const [at, seed] = [4, 1].map((size) => new THREE.InstancedBufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage));
+  return { at, seed };
+};
+const light = ({ at, seed }: Lights, i: number, x: number, y: number, z: number, left: number, flicker: number): void => {
+  at.setXYZW(i, x, y, z, left);
+  seed.setX(i, flicker);
+};
+
 /** The missiles in the air, and the fire and the oil on the road. */
 export class MoveModels {
   readonly group = new THREE.Group();
@@ -102,17 +119,19 @@ export class MoveModels {
   private readonly most: number;
   private readonly tongues: number;
   /** Where each flame is and how much of it is left, once for the glow on the ground and once for every tongue. */
-  private readonly glow: THREE.InstancedBufferAttribute;
-  private readonly fire: THREE.InstancedBufferAttribute;
+  private readonly glow: Lights;
+  private readonly fire: Lights;
+  private readonly tyres: number;
   private readonly oil: Oil;
   private readonly meshes: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>[];
 
-  constructor(race: Race, few: boolean) {
+  constructor(private readonly race: Race, few: boolean) {
     this.moves = race.moves;
     this.oil = new Oil(race);
     [this.most, this.tongues] = few ? [MOST[0], TONGUES[0]] : [MOST[1], TONGUES[1]];
-    this.glow = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 4), 4).setUsage(THREE.DynamicDrawUsage);
-    this.fire = new THREE.InstancedBufferAttribute(new Float32Array(this.most * this.tongues * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    this.tyres = TYRES[few ? 0 : 1];
+    this.glow = lights(this.most);
+    this.fire = lights(this.most * this.tongues + this.tyres);
     this.meshes = [
       this.layer(this.glow, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), GLOW),
       this.layer(this.fire, new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), FLAME),
@@ -121,24 +140,26 @@ export class MoveModels {
   }
 
   /** One draw call for all flames. */
-  private layer(at: THREE.InstancedBufferAttribute, quad: THREE.PlaneGeometry, look: THREE.ShaderMaterial): THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> {
+  private layer({ at, seed }: Lights, quad: THREE.PlaneGeometry, look: THREE.ShaderMaterial): THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> {
     const geo = new THREE.InstancedBufferGeometry();
     geo.index = quad.index;
     geo.setAttribute('position', quad.attributes.position);
     geo.setAttribute('uv', quad.attributes.uv);
     geo.setAttribute('iAt', at);
+    geo.setAttribute('iSeed', seed);
     geo.instanceCount = 0;
     const mesh = new THREE.Mesh(geo, look);
     mesh.frustumCulled = false;
-    mesh.renderOrder = 2;
+    // Oil lies below it, also oil that burns.
+    mesh.renderOrder = 3;
     mesh.visible = false;
     return mesh;
   }
 
   /** Call this once per frame. `t` says how far the frame is between the last two steps. */
-  draw(t: number): void {
+  draw(t: number, torches: readonly Torch[]): void {
     this.fly(this.moves.missiles, (t - 1) * DT);
-    this.burn(this.moves.flames);
+    this.burn(torches.slice(0, this.tyres));
     this.oil.draw();
   }
 
@@ -162,23 +183,30 @@ export class MoveModels {
     }
   }
 
-  private burn(list: readonly Spot[]): void {
-    const shown = list.slice(-this.most);
-    this.meshes[0].visible = this.meshes[1].visible = shown.length > 0;
-    if (!shown.length) return;
+  private burn(torches: readonly Torch[]): void {
+    const { flames, pools } = this.moves;
+    const oil = pools.filter((p) => p.lit);
+    const shown = [...flames, ...oil].slice(-this.most);
+    this.meshes[0].visible = shown.length > 0;
+    this.meshes[1].visible = shown.length + torches.length > 0;
+    if (!this.meshes[1].visible) return;
     clock.value = (performance.now() / 1000) % 1000;
     shown.forEach((f, i) => {
       // They flare up at once, and the last second and a half they die down.
-      const left = Math.min(1, f.age * 6, (FIRE.burns - f.age) / 1.5);
-      this.glow.setXYZW(i, f.pos.x, f.pos.y + 0.08, f.pos.z, left);
+      const left = f.lit ? Math.min(1, (this.race.time - f.lit.at) * 6, (OIL.lasts - f.age) / 1.5) : Math.min(1, f.age * 6, (FIRE.burns - f.age) / 1.5);
+      light(this.glow, i, f.pos.x, f.pos.y + 0.08, f.pos.z, left, f.pos.x * 0.37 + f.pos.z * 0.73);
       for (let k = 0; k < this.tongues; k++) {
         const a = f.id * 2.4 + (k * Math.PI * 2) / this.tongues;
-        this.fire.setXYZW(i * this.tongues + k, f.pos.x + Math.cos(a) * 0.65, f.pos.y, f.pos.z + Math.sin(a) * 0.65, left);
+        const far = APART[f.lit ? 1 : 0];
+        const [x, z] = [f.pos.x + Math.cos(a) * far, f.pos.z + Math.sin(a) * far];
+        light(this.fire, i * this.tongues + k, x, f.pos.y, z, left, x * 0.37 + z * 0.73);
       }
     });
-    this.glow.needsUpdate = this.fire.needsUpdate = true;
+    const first = shown.length * this.tongues;
+    torches.forEach((q, i) => light(this.fire, first + i, q.x, q.y, q.z, q.left, q.seed));
+    for (const l of [this.glow, this.fire]) l.at.needsUpdate = l.seed.needsUpdate = true;
     this.meshes[0].geometry.instanceCount = shown.length;
-    this.meshes[1].geometry.instanceCount = shown.length * this.tongues;
+    this.meshes[1].geometry.instanceCount = first + torches.length;
   }
 
   dispose(): void {

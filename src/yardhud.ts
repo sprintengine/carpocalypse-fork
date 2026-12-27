@@ -14,7 +14,7 @@ import type { Mood, Practice } from './sim/practice';
 import type { Race } from './sim/race';
 import { v3, type V3 } from './sim/vec';
 import { PARTS, weigh, type Part } from './sim/weight';
-import { KINDS, PACE, type VehicleKind } from './sim/vehicle';
+import { alwaysChained, KINDS, PACE, type VehicleKind } from './sim/vehicle';
 
 const VEHICLES: Record<VehicleKind, string> = { jeep: 'Jeep', bike: 'Bike', buggy: 'Buggy', truck: 'Truck', tanker: 'Tanker' };
 const FOES: Record<Mood, string> = { attacks: 'Attacker', chases: 'Chaser', flees: 'Runner', parked: 'Parked car' };
@@ -163,7 +163,8 @@ export class YardHud extends ArenaHud {
   /** Chains on the tyres. They go on in the garage too, and the vehicle is built anew, so that they show on the wheels. */
   private chain(run: () => void): void {
     const b = this.button('M', 'KeyM', 'Chains', run);
-    b.ariaPressed = String(this.game.me.vehicle.chains);
+    b.ariaPressed = String(this.game.me.vehicle.chained);
+    b.disabled = alwaysChained(this.game.me.vehicle.kind);
     b.classList.add('apart');
     this.bar.firstElementChild!.append(b);
   }

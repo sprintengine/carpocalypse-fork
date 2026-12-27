@@ -6,9 +6,12 @@ import { FIELDS, REACH } from '../src/sim/maps/yard';
 import { initPhysics, Race } from '../src/sim/race';
 import { RIDE } from '../src/sim/ride';
 import { v3 } from '../src/sim/vec';
-import { CHAINS, chained, chainedTop, KINDS, SPECS, type VehicleKind } from '../src/sim/vehicle';
+import { alwaysChained, CHAINS, chained, chainedTop, KINDS, SPECS, type VehicleKind } from '../src/sim/vehicle';
 
 beforeAll(initPhysics);
+
+/** Those whose drivers can choose. */
+const FREE = KINDS.filter((k) => !alwaysChained(k));
 
 /** Drives on one of the grounds of the yard, or on the dirt beside it, and says how fast it is and how far it turned. */
 function drive(kind: VehicleKind, ground: string | null, chains: boolean, steer: number, seconds: number, fast: number, oiled = 0): { speed: number; turned: number; up: number } {
@@ -48,22 +51,37 @@ describe('chains on the tyres', () => {
     expect(chained(0.76)).toBeLessThan(chained(1));
   });
 
-  it.each(KINDS)('bring a %s round a bend in mud more tightly, and it stays on its wheels', (kind) => {
+  it.each(FREE)('bring a %s round a bend in mud more tightly, and it stays on its wheels', (kind) => {
     const [bare, on] = [false, true].map((c) => drive(kind, 'mud', c, -1, 1.2, 18));
     expect(on.turned).toBeGreaterThan(bare.turned * 1.08);
     expect(on.up).toBeGreaterThan(0.85);
   });
 
-  it('do not help on tyres with oil on them', () => {
-    const oil = (chains: boolean): number => drive('jeep', 'mud', chains, -1, 1.2, 18, 3).turned;
-    expect(oil(true)).toBeLessThan(oil(false) * 1.1);
+  it('cut through oil, but not as if it were not there', () => {
+    const turned = (chains: boolean, oiled: number): number => drive('jeep', null, chains, -1, 1.2, 18, oiled).turned;
+    expect(turned(true, 3)).toBeGreaterThan(turned(false, 3) * 1.4);
+    expect(turned(true, 3)).toBeLessThan(turned(true, 0) * 0.95);
+  });
+
+  it('are always on a truck, and cost it nothing', () => {
+    expect(chainedTop('truck')).toBe(1);
+    const turned = (chains: boolean, oiled: number): number => drive('truck', null, chains, -1, 1.2, 18, oiled).turned;
+    expect(turned(false, 0)).toBeCloseTo(turned(true, 0));
+    expect(turned(false, 3)).toBeGreaterThan(drive('tanker', null, false, -1, 1.2, 18, 3).turned * 1.3);
+  });
+
+  it('do not go along to another vehicle that never asked for them', () => {
+    const race = new Race(trackOf('yard'), ['truck'], 5, undefined, undefined, undefined, 'test');
+    race.recast(race.racers[0], 'jeep');
+    expect(race.racers[0].vehicle.chained).toBe(false);
+    race.dispose();
   });
 
   it.each(KINDS)('do not tip a %s over on dry dirt', (kind) => {
     for (const fast of [12, 20, 28]) expect(drive(kind, null, true, -1, 1.2, fast).up, `at ${fast}`).toBeGreaterThan(0.6);
   });
 
-  it.each(KINDS)('cost a %s speed with a boost of its own as well, but not on a strip', (kind) => {
+  it.each(FREE)('cost a %s speed with a boost of its own as well, but not on a strip', (kind) => {
     const fastest = (chains: boolean, set: (r: Race['racers'][number]) => void): number => {
       const race = new Race(trackOf('yard'), [kind], 5, undefined, undefined, undefined, 'test');
       const [r] = race.racers;
@@ -87,7 +105,7 @@ describe('chains on the tyres', () => {
     expect(Math.abs(strip[1] - strip[0])).toBeLessThan(1.5);
   });
 
-  it.each(KINDS)('cost a %s its top speed', (kind) => {
+  it.each(FREE)('cost a %s its top speed', (kind) => {
     const top = (chains: boolean): number => {
       const race = new Race(trackOf('canyon'), [kind], 5, 1, 1);
       const { vehicle, controls } = race.racers[0];
@@ -106,7 +124,7 @@ describe('chains on the tyres', () => {
     };
     const [bare, on] = [top(false), top(true)];
     expect(on).toBeLessThan(bare - 1);
-    expect(on).toBeLessThan(SPECS[kind].vmax * (chainedTop(SPECS[kind]) + 0.02));
+    expect(on).toBeLessThan(SPECS[kind].vmax * (chainedTop(kind) + 0.02));
   });
 
   // A strip still throws everybody as far, so that nobody with chains falls into a gap.

@@ -72,22 +72,37 @@ export interface Controls {
 export const GRAVITY = 12;
 /** Going backwards: how hard it pulls away, in m/s², and how fast it gets, in m/s. */
 const REVERSE = { push: 10, top: 17 };
-/** How hard the jets of a bike push it up, in m/s², and what scorched tyres are left with: the top speed and the grip, compared with normal. */
+/** How hard the jets of a bike push it up, in m/s², and what burning tyres are left with: the top speed and the grip, compared with normal. */
 const JET = 8;
-const SCORCHED = { top: 0.74, grip: 0.8 };
+const SCORCHED = { top: 0.8, grip: 0.8 };
+/**
+ * Tyres that the fire has popped. They hold badly and are a little slower, and new ones are on after `seconds`. The vehicle sinks
+ * until the wheels are only `rim` times as high, and `sink` and `rise` say how quickly that comes and goes, in shares a second.
+ * When another computer says so, that counts for `told` seconds, or until its next message.
+ */
+export const FLAT = { seconds: 6, told: 1, grip: 0.55, top: 0.88, rim: 0.86, sink: 2, rise: 0.4 };
 /**
  * Chains on the tyres. They bite a little better everywhere, by `more`, and make up for `lack` of the grip that mud, snow or ice takes
  * away. The mud itself stays the same: it slows people down as much as before. `top` is the top speed that is left, also with a boost of their own. Only a strip on the
- * road throws them as far as everybody else, because a jump may follow it. They are no help while there is
- * oil on the tyres. Nobody loses so much that they cannot go `least` m/s, or a tanker would fall short of the river jump.
+ * road throws them as far as everybody else, because a jump may follow it. They cut through oil, so that tyres with oil on
+ * them still hold `oiled` times as well as on dry ground. Nobody loses so much that they cannot go `least` m/s, or a tanker would fall short of the river jump.
  */
-export const CHAINS = { more: 0.15, lack: 0.6, top: 0.88, least: 27.3 };
+export const CHAINS = { more: 0.15, lack: 0.6, top: 0.88, least: 27.3, oiled: 0.75 };
+/** The truck never drives without chains. How it drives everywhere else has them in it already, so they only change what oil does to it. */
+export const alwaysChained = (kind: VehicleKind): boolean => kind === 'truck';
+/** The dash of the car sets its own wheels on fire all the time, so no fire does anything to them. */
+export const fireproof = (kind: VehicleKind): boolean => kind === 'buggy';
 /** The top speed that chains leave a vehicle, compared with normal. */
-export const chainedTop = ({ vmax }: Spec): number => Math.max(CHAINS.top, Math.min(1, CHAINS.least / vmax));
+export const chainedTop = (kind: VehicleKind): number => (alwaysChained(kind) ? 1 : Math.max(CHAINS.top, Math.min(1, CHAINS.least / SPECS[kind].vmax)));
 /** The grip with chains on the tyres, for ground that leaves this much without them. */
 export const chained = (grip: number): number => grip * (1 + CHAINS.more) + Math.max(0, 1 - grip) * CHAINS.lack;
 /** How well tyres with oil on them hold, compared with dry ground. It is a little worse than on ice. */
 export const OILED = 0.3;
+/** How well tyres hold on ground that leaves them `ground`, with whatever is on them. */
+export function holdOf(ground: number, v: { oiled: number; flat: number; chained: boolean }): number {
+  const wet = v.oiled ? Math.min(ground, v.chained ? CHAINS.oiled : OILED) : ground;
+  return v.flat ? wet * FLAT.grip : wet;
+}
 /** Collision groups: the world, the vehicles, and the thrown riders. Riders pass through vehicles. */
 export const G_WORLD = (0x0001 << 16) | 0xffff;
 export const G_VEHICLE = (0x0002 << 16) | 0x0013;
@@ -226,8 +241,12 @@ export class Vehicle {
   lavaAt: (x: number, z: number) => number = (x, z) => this.track.lavaAt(x, z);
   /** False once the driver has been thrown out. */
   crewed = true;
-  /** There are chains on its tyres. */
+  /** Its driver has picked chains for the tyres. */
   chains = false;
+  /** There are chains on its tyres. */
+  get chained(): boolean {
+    return this.chains || alwaysChained(this.kind);
+  }
   /** The wheels that have come off, with one bit for each. */
   lost = 0;
   /** A bot that is catching up gets a little more than 1, and one that is far ahead gets a little less. */
@@ -240,8 +259,14 @@ export class Vehicle {
   double = 0;
   /** Seconds that the jets of a bike still push. */
   jet = 0;
-  /** Seconds that the tyres are still scorched from driving through fire. */
+  /** Seconds that the tyres still burn from driving through fire. */
   scorched = 0;
+  /** Seconds that the tyres are still flat, because the fire has popped them. */
+  flat = 0;
+  /** Water has just put out the fire on the tyres. The special moves take this back once they have told everybody. */
+  doused = false;
+  /** How high the wheels are, compared with normal. */
+  round = 1;
   /** Seconds that there is still oil on the tyres. */
   oiled = 0;
   /** The boost that the driver earned is on. */
@@ -417,7 +442,8 @@ export class Vehicle {
     this.expected = this.body.linvel();
     this.steerAngle = this.hindAngle = 0;
     this.airTime = 0;
-    this.nitro = this.double = this.jet = this.scorched = this.oiled = 0;
+    this.nitro = this.double = this.jet = this.scorched = this.oiled = this.flat = 0;
+    this.round = 1;
     [this.slid, this.headed] = [0, null];
     [this.bending, this.went, this.lately] = [0, null, 0];
     this.wind(speed);
@@ -426,6 +452,12 @@ export class Vehicle {
     this.impact = 0;
     this.crewed = true;
     this.lost = 0;
+  }
+
+  /** Water washes the oil off the tyres, and puts out any fire. */
+  douse(): void {
+    if (this.scorched) this.doused = true;
+    this.oiled = this.scorched = 0;
   }
 
   /** For `pro`: sets all wheels turning at this speed, with no foot on a pedal. */
@@ -496,13 +528,13 @@ export class Vehicle {
     this.mud = deck ? 0 : this.track.maskAt(pos.x, pos.z, 1);
     const tyres = this.track.tyresAt(pos.x, pos.y, pos.z);
     const ground = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
-    // The river washes the oil off, and puts out any fire.
-    if (this.inWater) this.oiled = this.scorched = 0;
-    const hold = this.oiled ? Math.min(ground, OILED) : ground;
+    if (this.inWater) this.douse();
+    const firm = holdOf(ground, { oiled: this.oiled, flat: 0, chained: this.chained });
+    const hold = holdOf(ground, this);
     const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);
     const wide = 1 - WIDE.gas * (feel ? feel.wide : bike ? BIKE.wide : 1) * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
-    const bare = (1 - this.mud * 0.14 - (this.inWater ? 0.12 : 0)) * hold;
-    const gripMul = (this.chains && !this.oiled ? chained(bare) : bare) * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
+    const bare = (1 - this.mud * 0.14 - (this.inWater ? 0.12 : 0)) * firm;
+    const gripMul = (this.chained && !alwaysChained(this.kind) && !this.oiled ? chained(bare) : bare) * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
 
     const slip = slipOn(hold, this.mud, pro && !this.oiled ? this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip : undefined);
     let riding: Riding | null = null;
@@ -534,12 +566,14 @@ export class Vehicle {
     this.double = Math.max(0, this.double - dt);
     this.scorched = Math.max(0, this.scorched - dt);
     this.oiled = Math.max(0, this.oiled - dt);
+    this.flat = Math.max(0, this.flat - dt);
+    this.round = this.flat ? Math.max(FLAT.rim, this.round - FLAT.sink * dt) : Math.min(1, this.round + FLAT.rise * dt);
     if (this.jet) {
       this.jet = Math.max(0, this.jet - dt);
       body.applyImpulse(v3(0, s.mass * JET * dt, 0), true);
     }
     // The two kinds do not add up, so nobody flies further than the strips allow.
-    const own = this.lit ? this.ownTop * (this.chains ? chainedTop(s) : 1) : 0;
+    const own = this.lit ? this.ownTop * (this.chained ? chainedTop(this.kind) : 1) : 0;
     const fast = Math.max(own, this.nitro > 0 ? this.nitroTop : 0);
     const shove = BOOST.push * (this.blazing && isDouble(fast) ? DOUBLE.push : 1);
     // The back only lets go while the driver turns hard. Otherwise the vehicle would go on turning after a tap.
@@ -549,7 +583,7 @@ export class Vehicle {
     const slow = lame ? 0 : slowly(pace);
     const front = 0.5 + (s.pull - 0.5) * slow;
     const kicked = 1 - (1 - TIGHT.tail[this.wild]) * slow * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
-    const top = s.vmax * this.boost * (this.chains ? chainedTop(s) : 1) * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1) * (this.scorched ? SCORCHED.top : 1);
+    const top = s.vmax * this.boost * (this.chained ? chainedTop(this.kind) : 1) * (1 - this.mud * 0.12) * tyres.top * (lame ? LAME.top : 1) * (this.scorched ? SCORCHED.top : 1) * (this.flat ? FLAT.top : 1);
     // The weight of a bike sits above its origin. The others count from the origin, and are tuned to that.
     const heart = ride ? body.worldCom() : pos;
     const high = ride ? Math.min(0.5, RIDER.high * ride.weight) : 0;
@@ -567,7 +601,7 @@ export class Vehicle {
         w.ground = false;
         continue;
       }
-      const full = s.travel + s.wheelR * (gone ? LAME.stump : 1);
+      const full = s.travel + s.wheelR * (gone ? LAME.stump : this.round);
       const mount = add(pos, rotate(q, v3(w.local.x, w.local.y + s.travel - sag, w.local.z)));
       const hit = this.world.castRayAndGetNormal(
         new R.Ray(mount, mul(up, -1)), full, true, undefined, G_WHEEL_RAY, undefined, body,
@@ -579,7 +613,7 @@ export class Vehicle {
         continue;
       }
       const dist = hit.timeOfImpact;
-      w.drop = Math.max(0, dist - s.wheelR);
+      w.drop = Math.max(0, dist - s.wheelR * (gone ? 1 : this.round));
       w.ground = true;
       this.grounded++;
       const n = hit.normal;
@@ -774,7 +808,7 @@ export class Vehicle {
     if (!this.lit) return;
     const now = body.linvel();
     const along = dot(now, fwd);
-    const push = ROCKET.push * clamp((this.spec.vmax * this.ownTop * (this.chains ? chainedTop(this.spec) : 1) - along) / 4, 0, 1);
+    const push = ROCKET.push * clamp((this.spec.vmax * this.ownTop * (this.chained ? chainedTop(this.kind) : 1) - along) / 4, 0, 1);
     const high = clamp((pos.y - this.track.heightAt(pos.x, pos.z) - ROCKET.ceiling + 10) / 10, 0, 1);
     const flat = norm(v3(fwd.x, 0, fwd.z));
     // What goes past the nose sideways turns into the way that it points, or it would fly on as before.
@@ -818,7 +852,7 @@ export class Vehicle {
   /** A short burst of speed. One from a strip that is still on is better, so it stays. */
   private burst(why: 'landing', seconds: number, top: number): void {
     this.won = why;
-    if (this.chains) top *= chainedTop(this.spec);
+    if (this.chained) top *= chainedTop(this.kind);
     if (this.nitro > 0 && this.nitroTop > top) return;
     this.nitro = Math.max(this.nitro, seconds);
     this.nitroTop = top;
