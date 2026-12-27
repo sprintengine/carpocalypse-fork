@@ -142,7 +142,7 @@ function sand(N: number): Layer {
 let made: THREE.DataArrayTexture | null = null;
 
 /** Phones get smaller pictures. Set this before the first material is drawn. */
-export const quality = { size: 512, sharp: 8, fine: true, film: false };
+export const quality = { size: 512, sharp: 8, fine: true, film: false, relief: false };
 /** Leaves a hint in the alpha of the ground about how wet it is, which the passes in film.ts read. */
 export const wetness = (s: { fragmentShader: string }, wet: string): void => {
   if (quality.film) s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.a = 1.0 - clamp(${wet}, 0.0, 1.0);`);
@@ -185,11 +185,51 @@ export function surfaces(): THREE.DataArrayTexture {
 }
 
 /**
+ * Follows the view down into the ground until it meets a stone, so that near ones hide what lies behind them. From there it
+ * goes on towards the sun, to see whether another stone is in the way. `slant` is how far the view moves to the side for each
+ * step down, and how much of all this there is, which is less far away. `measure` sets it for a ground, and `rockFace` for a wall.
+ */
+const deepGlsl = (sun: THREE.Vector3): string => /* glsl */ `
+const float DEPTH = 0.045;
+vec3 slant = vec3(0.0);
+// The same towards the sun, and whether it shines on this side at all.
+vec3 sunward = vec3(${(sun.x / sun.y).toFixed(3)}, ${(sun.z / sun.y).toFixed(3)}, 1.0);
+vec4 deep(float layer, vec2 p, vec2 dx, vec2 dy){
+  float deepest = DEPTH * slant.z, steps = mix(10.0, 28.0, min(1.0, length(slant.xy) * 0.3)) * (0.4 + 0.6 * slant.z);
+  float each = 1.0 / steps, down = 0.0, was = 0.0, high = 1.0, before = 1.0;
+  vec2 way = slant.xy * deepest;
+  for (int i = 0; i < 30; i++) {
+    before = high;
+    high = textureGrad(uSurface, vec3(p - way * down, layer), dx, dy).x - (1.0 - down);
+    if (high >= 0.0 || down >= 1.0) break;
+    was = down;
+    down = min(1.0, down + each);
+  }
+  // The view met the ground between the last two steps.
+  if (high >= 0.0 && down > 0.0) down = mix(was, down, clamp(-before / max(high - before, 1e-4), 0.0, 1.0));
+  vec2 at = p - way * down;
+  float shade = 0.0, top = 1.0 - down;
+  for (int i = 1; i <= 8; i++) {
+    float up = float(i) / 8.0 * 0.5;
+    shade = max(shade, (textureGrad(uSurface, vec3(at + sunward.xy * deepest * up, layer), dx, dy).x - top - up - 0.03) * (1.0 - float(i) / 10.0));
+  }
+  vec4 all = surfaceOf(textureGrad(uSurface, vec3(at, layer), dx, dy), ${quality.fine ? 'textureGrad(uSurface, vec3(TURNED * at + 0.37, layer), TURNED * dx, TURNED * dy)' : 'vec4(0.0)'});
+  // Right in front of the eye, the picture alone would look blurred, so a smaller copy adds the grit.
+  float close = slant.z * slant.z;
+  vec4 grit = textureGrad(uSurface, vec3(at * 4.7 + 0.21, layer), dx * 4.7, dy * 4.7) * 2.0 - 1.0;
+  all.yz += grit.yz * 0.55 * close;
+  all.w = clamp(all.w + grit.w * 0.4 * close - min(shade * 5.0, 0.5) * slant.z * sunward.z, -0.62, 0.8);
+  return all;
+}
+`;
+
+/**
  * `surface` reads a layer at a place in metres. It gives the height, the slope along both directions, and the tone, which
  * is 0 on average. A second, bigger and turned copy hides the repeats, and phones do without it. Inside of an `if` it has
  * to be told how far the place moves from one pixel to the next, to the side and up, because it cannot measure that there.
  */
-export const surfaceGlsl = (): string => /* glsl */ `
+/** With `sun`, near things get the depth of `deep`. */
+export const surfaceGlsl = (sun?: THREE.Vector3): string => /* glsl */ `
 uniform sampler2DArray uSurface;
 const mat2 TURNED = mat2(0.274, 0.167, -0.167, 0.274);
 vec4 surfaceOf(vec4 a, vec4 b){
@@ -202,8 +242,11 @@ vec4 surfaceOf(vec4 a, vec4 b){
   a.w = clamp(a.w, -0.6, 0.8);
   return a;
 }
+${quality.relief && sun ? deepGlsl(sun) : ''}
+vec4 surface(float layer, vec2 p, mat2 d);
 vec4 surface(float layer, vec2 p){
-  return surfaceOf(texture(uSurface, vec3(p, layer)), ${quality.fine ? 'texture(uSurface, vec3(TURNED * p + 0.37, layer))' : 'vec4(0.0)'});
+  ${quality.relief && sun ? `mat2 d = mat2(dFdx(p), dFdy(p));
+  return slant.z > 0.0 ? deep(layer, p, d[0], d[1]) : surface(layer, p, d);` : `return surfaceOf(texture(uSurface, vec3(p, layer)), ${quality.fine ? 'texture(uSurface, vec3(TURNED * p + 0.37, layer))' : 'vec4(0.0)'});`}
 }
 vec4 surface(float layer, vec2 p, mat2 d){
   return surfaceOf(textureGrad(uSurface, vec3(p, layer), d[0], d[1]), ${quality.fine ? 'textureGrad(uSurface, vec3(TURNED * p + 0.37, layer), TURNED * d[0], TURNED * d[1])' : 'vec4(0.0)'});

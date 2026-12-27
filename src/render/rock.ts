@@ -5,7 +5,7 @@ import { CLIFF_SIDES, cliffLayers, layerPoint, underCliff, type Cliff } from '..
 import { noise, rng } from '../sim/noise';
 import { rockPoints } from '../sim/props';
 import type { Track, World } from '../sim/track';
-import { LAYER, surfaceGlsl, surfaces } from './surface';
+import { LAYER, quality, surfaceGlsl, surfaces } from './surface';
 
 export const SUN_DIR = new THREE.Vector3(-0.62, 0.52, 0.46).normalize();
 export const HAZE = new THREE.Color('#b4d6ea');
@@ -91,7 +91,7 @@ export function noiseTile(): THREE.DataTexture {
  * the usual way. The close-up textures look flat and blurred like that, and to read them well costs twice as much there.
  */
 export const rockGlsl = (some = false): string => /* glsl */ `
-${surfaceGlsl()}
+${surfaceGlsl(SUN_DIR)}
 uniform sampler2D uTile;
 vec3 stepX = vec3(0.0), stepY = vec3(0.0);
 float steady = 1.0;
@@ -114,6 +114,12 @@ float sideOf(vec3 w, vec3 n){ return step(0.5 + (tile(w.xz * 0.02, stepFlat() * 
 // those the height of the stone would take a sudden step, as if a deep crack was there.
 void measure(vec3 w, vec3 n){
   stepX = dFdx(w); stepY = dFdy(w);
+  ${some && quality.relief ? `{
+    vec3 e = cameraPosition - w;
+    float away = length(e), over = dot(e, n);
+    // Seen along the ground there is no end to how far the view goes, and steep land has rock on it.
+    if (over > 0.0) slant = vec3(e.xz / max(over, away * 0.16), (1.0 - smoothstep(22.0, 60.0, away)) * smoothstep(0.7, 0.85, n.y));
+  }` : ''}
   steady = 1.0 - min(1.0, fwidth(sideOf(w, n)) + fwidth(step(abs(n.x), abs(n.z))) + fwidth(step(0.65, n.y)));
 }
 vec3 rockColour(vec3 w, vec3 n, out float hgt){
@@ -147,7 +153,20 @@ vec3 rockFace(vec3 col, vec3 w, vec3 n, float far, out vec3 bend){
   float side = sideOf(w, n);
   float flat1 = step(0.72, n.y);
   vec2 at = mix(mix(w.xy, w.zy, side), w.xz, flat1) * 0.21;
-  vec4 d = ${some ? `surface(${LAYER.rock}.0, at, (flat1 > 0.5 ? stepFlat() : stepWall(side)) * 0.21)` : `surface(${LAYER.rock}.0, at)`};
+  ${quality.relief ? /* glsl */ `
+  vec4 d;
+  {
+    // The way out of the stone is one of the three directions, whichever it faces the most.
+    vec3 e = cameraPosition - w, to = ${glsl(SUN_DIR)};
+    vec3 view = mix(mix(e.xyz, e.zyx, side), e.xzy, flat1), light = mix(mix(to.xyz, to.zyx, side), to.xzy, flat1);
+    float outward = sign(mix(mix(n.z, n.x, side), n.y, flat1)), away = length(e), over = view.z * outward, toSun = light.z * outward;
+    vec3 ground = slant, sky = sunward;
+    slant = vec3(view.xy / max(over, away * 0.2), step(0.0, over) * (1.0 - smoothstep(22.0, 70.0, away)));
+    sunward = vec3(light.xy / max(toSun, 0.25), step(0.05, toSun));
+    mat2 k = ${some ? '(flat1 > 0.5 ? stepFlat() : stepWall(side)) * 0.21' : 'mat2(dFdx(at), dFdy(at))'};
+    d = slant.z > 0.0 ? deep(${LAYER.rock}.0, at, k[0], k[1]) : surface(${LAYER.rock}.0, at, k);
+    slant = ground; sunward = sky;
+  }` : some ? `vec4 d = surface(${LAYER.rock}.0, at, (flat1 > 0.5 ? stepFlat() : stepWall(side)) * 0.21);` : `vec4 d = surface(${LAYER.rock}.0, at);`}
   float near = 1.0 - smoothstep(90.0, 260.0, far);
   bend = mix(mix(vec3(d.y, d.z, 0.0), vec3(0.0, d.z, d.y), side), vec3(d.y, 0.0, d.z), flat1) * near;
   return col * (1.0 + d.w * mix(0.35, 0.85, near));

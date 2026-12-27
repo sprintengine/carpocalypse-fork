@@ -110,6 +110,11 @@ export class Settings {
       this.panel.classList.toggle('finer', on);
       this.panel.scrollTop = 0;
     };
+    const fps = this.panel.querySelector<HTMLElement>('#fps')!;
+    const told = (): void => void (fps.ariaPressed = String(rate.on));
+    fps.addEventListener('click', () => (rate.on = !rate.on));
+    rate.told.push(told);
+    told();
     this.panel.querySelector('#finer')!.addEventListener('click', () => finer(true));
     this.panel.querySelector('#coarser')!.addEventListener('click', () => finer(false));
     write();

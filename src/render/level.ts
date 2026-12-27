@@ -16,11 +16,13 @@ export const CHOICES = {
   /** How many times the edges of things are sampled. */
   smooth: [0, 2, 4, 8],
   textures: [0, 1, 2, 3, 4],
+  /** Stones and ripples in the ground stand out, hide what is behind them, and cast small shadows. */
+  relief: [0, 1],
   /** How many plants, stones and sparks there are, and how far away they stay. */
-  land: [0, 1, 2],
+  land: [0, 1, 2, 3],
   /** How round and detailed vehicles are. */
   cars: [0, 1, 2, 3],
-  shadows: [0, 1, 2, 3, 4],
+  shadows: [0, 1, 2, 3, 4, 5],
   /** A second picture of the shadows, for everything further away. */
   distant: [0, 1],
   /** Shadows get softer away from what casts them. */
@@ -33,6 +35,8 @@ export const CHOICES = {
   river: [0, 1],
   /** Wet ground mirrors what stands around it. */
   puddles: [0, 1],
+  /** How finely shade, bounced light, beams and puddles are worked out: for a quarter of the pixels, for all of them, or for all with more rays. */
+  fine: [0, 1, 2],
   /** Shade in corners and under things. */
   corners: [0, 1, 2],
   /** Bright ground and lava light up what is beside them. */
@@ -54,13 +58,13 @@ export const KNOBS = Object.keys(CHOICES) as Knob[];
 export type Look = Record<Knob, number>;
 
 const LOW: Look = {
-  scale: 0, adapt: 1, fps: 60, smooth: 0, textures: 0, land: 0, cars: 0, shadows: 1, distant: 0, soft: 0, shine: 0, paint: 0, river: 0, puddles: 0,
-  corners: 0, bounce: 0, glow: 0, beams: 0, flare: 0, streaks: 0, heat: 0, blur: 0, sharpen: 0, grain: 0,
+  scale: 0, adapt: 1, fps: 60, smooth: 0, textures: 0, relief: 0, land: 0, cars: 0, shadows: 1, distant: 0, soft: 0, shine: 0, paint: 0, river: 0, puddles: 0,
+  fine: 0, corners: 0, bounce: 0, glow: 0, beams: 0, flare: 0, streaks: 0, heat: 0, blur: 0, sharpen: 0, grain: 0,
 };
 const MEDIUM: Look = { ...LOW, smooth: 4, textures: 1, cars: 1, shadows: 2, shine: 1 };
 const HIGH: Look = { ...MEDIUM, textures: 2, land: 1, cars: 2, shadows: 3, shine: 2, paint: 1, river: 1, corners: 1, glow: 1 };
 const ULTRA: Look = { ...HIGH, textures: 3, land: 2, cars: 3, shadows: 4, shine: 3, puddles: 1, corners: 2, beams: 1, streaks: 1, heat: 1, blur: 1, sharpen: 1, grain: 1 };
-export const LOOKS: Record<Level, Look> = { low: LOW, medium: MEDIUM, high: HIGH, ultra: ULTRA, extreme: { ...ULTRA, fps: 0, smooth: 8, textures: 4, distant: 1, soft: 1, bounce: 1, beams: 2 } };
+export const LOOKS: Record<Level, Look> = { low: LOW, medium: MEDIUM, high: HIGH, ultra: ULTRA, extreme: { ...ULTRA, fps: 0, smooth: 8, textures: 4, relief: 1, land: 3, shadows: 5, distant: 1, soft: 1, fine: 2, bounce: 1, beams: 2 } };
 
 /**
  * How sharp each setting is by itself: the most pixels per point of the screen, and the most pixels to start with, because a
@@ -76,7 +80,7 @@ export const TEXTURES = [
   { size: 128, sharp: 2, fine: false }, { size: 256, sharp: 4, fine: false }, { size: 512, sharp: 8, fine: true }, { size: 1024, sharp: 16, fine: true }, { size: 2048, sharp: 16, fine: true },
 ];
 /** The side of the picture of the shadows, and how many metres they reach. */
-export const SHADOWS = [{ size: 0, span: 30 }, { size: 512, span: 30 }, { size: 1024, span: 42 }, { size: 2048, span: 62 }, { size: 4096, span: 80 }];
+export const SHADOWS = [{ size: 0, span: 30 }, { size: 512, span: 30 }, { size: 1024, span: 42 }, { size: 2048, span: 62 }, { size: 4096, span: 80 }, { size: 8192, span: 110 }];
 /** How many pictures of the land shiny things can mirror, and in how many steps they change into each other. */
 export const PROBES = [{ count: 2, steps: 6 }, { count: 6, steps: 12 }, { count: 12, steps: 60 }, { count: 20, steps: 90 }];
 
@@ -84,7 +88,7 @@ export const PROBES = [{ count: 2, steps: 6 }, { count: 6, steps: 12 }, { count:
 const FILM: Knob[] = ['puddles', 'corners', 'bounce', 'glow', 'beams', 'flare', 'streaks', 'heat', 'blur', 'sharpen', 'grain'];
 export const needsFilm = (look: Look): boolean => FILM.some((k) => look[k] > 0);
 /** Whether a change shows at once. `film` is whether film.ts is loaded. Nearly everything else is built for one look. */
-export const isLive = (k: Knob, film: boolean): boolean => k === 'scale' || k === 'adapt' || k === 'fps' || (film && (k === 'smooth' || FILM.includes(k)));
+export const isLive = (k: Knob, film: boolean): boolean => k === 'scale' || k === 'adapt' || k === 'fps' || (film && (k === 'smooth' || k === 'fine' || FILM.includes(k)));
 /** Whether the game has to load again to get from one look to another. */
 export const reloads = (from: Look, to: Look, film: boolean): boolean =>
   (!film && needsFilm(to)) || KNOBS.some((k) => (!film && k === 'smooth' ? !from[k] !== !to[k] : from[k] !== to[k] && !isLive(k, film)));
@@ -207,6 +211,11 @@ export class Judge {
     // It only judges once, and never against the choice of the player. Phones and tablets would get hot.
     // Nor does it judge a picture that the player has made harder or easier to draw.
     this.timer = level === 'medium' && !phone && !chosen() && !found() && !Object.keys(changes()).length ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
+  }
+
+  /** Whether it is waiting for an answer. */
+  get measuring(): boolean {
+    return this.query !== null;
   }
 
   /** Stops for good, because this machine has trouble already. */
