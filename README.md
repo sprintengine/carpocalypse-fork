@@ -162,6 +162,21 @@ however much happens in it, and for three seconds after a respawn nothing does. 
 The first one over the line wins. When nobody gets there, it is whoever got furthest, and those who are out are in the list by how far they got. They are paid for that part of the way,
 so crashing on purpose earns nothing. Bots that have no spare wheel left keep away from the lava. People can take over a bot, with the lives that it has, until the first one is out. Whoever quits and jumps in again gets their own vehicle back, as it is by then.
 
+### Convoy
+
+Four teams of five race down Snow Park or Storm Coast, each with a tanker, a truck, a jeep, a buggy and a bike. A team is done when all five are at the bottom, and the first team
+that is done wins. So what counts is always the last one of a team, and the place on the screen is the place of the team. Twelve seconds after the first team is done the match is over.
+
+Three things help a team that stays together. The tanker fills the boost of every teammate near it, through a hose that everybody sees. Whoever is wrecked close behind a teammate
+comes back beside them, in half the time. And teammates cannot hurt each other. At the top are the four teammates, with how far ahead or behind they are and a line under the last one. Rings on
+the road and dots on the small map show where they are. Whoever is at the bottom watches the last one of their team.
+
+Friends who come together are on one team, and more than five fill the next one. When two want the same vehicle, whoever came first keeps it, and the other one sees in the room what they get instead.
+Bots take the other places. When somebody leaves, a bot drives on for them, and they come back to the same team and vehicle.
+
+Nobody on the leading team gets anything from the pickups. A disaster goes to whoever is in front of the best other team. All five get points for the place of their team, and the full points
+only when they spent half of the match near the last one of it.
+
 ## Play
 
 ```bash
@@ -269,6 +284,9 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   `src/alarm.ts` keeps the signs steady and the red light slow, `src/lasthud.ts` shows and plays them, and `src/render/fuse.ts` draws the bomb on the roof.
 - `src/sim/hardcore.ts` holds the rules of Hardcore. The computer of whoever drives counts their accidents, and the server takes the lives for them and tells everybody how many are left.
   `src/render/vehicles/spare.ts` draws the spare wheels.
+- `src/sim/convoy.ts` holds the rules of Convoy, and all the numbers of its help. `crew.ts` says who is on which team, in which vehicle and where on the grid, and the server sends that with the start.
+  Everything else follows from how far everybody is, so it needs no messages of its own. `rejoin.ts` finds a safe and free place beside a teammate. `src/convoyhud.ts` shows the teammates and the results,
+  and `src/render/crew.ts` draws the rings and the hose.
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper. `src/render/oil.ts` lays
   the oil over the ground, which stays there for 30 seconds.
 - `src/sim/pickups.ts` holds what people can pick up in a race. It finds the places on every race map by itself. The server decides who gets each thing and when a
@@ -314,6 +332,7 @@ finish a race. It also checks that people in a room can lose their connection, c
 npm run balance -- race              # 32 matches on every race map, and as many again with heavy cars
 npm run balance -- last jungle 100   # one map of Last One Rolling
 npm run balance -- hardcore canyon   # one map of Hardcore, with who survives
+npm run balance -- convoy snowpark   # one map of Convoy, with how far apart a team arrives
 npm run balance -- flags ember 200   # one map, with enough matches to change a number for
 npm run balance -- hill frost        # one arena of King of the Hill, with how often the ring is fought over
 ```
@@ -322,6 +341,8 @@ This plays whole matches between bots, without a screen and faster than real tim
 because it takes minutes. Bots drive light cars and people drive heavy ones, so every map is played twice: with bots as they are, and with half of
 the cars as heavy as those of people. Behind each share, the brackets say where the true one probably lies. A match that never ends is named with its seed, and does not count.
 Where there is no room for all bots, as in a game between two teams, other ones come to every match. The game itself always brings the same few there.
+
+With `CONVOY_HELP=off` before the command, Convoy is played without anything that helps a team. The difference is what the help is worth.
 
 The same `--seed` always gives the same matches. `--workers`, or `BALANCE_WORKERS`, says how many are played side by side. Otherwise one core stays free.
 Bots are not people, so this finds rules that are broken. It does not prove that a mode is fun.
