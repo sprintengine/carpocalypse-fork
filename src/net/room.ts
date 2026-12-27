@@ -283,6 +283,13 @@ export class Room {
     if (own.length) return own;
     const here = new Set(this.players.map((q) => this.had.get(q.token)));
     const free = spare.filter((r) => !here.has(r.id));
+    if (race!.crew) {
+      // Friends are on one team, whatever strangers have left behind on another.
+      const { side } = race!.crew;
+      const theirs = this.players.filter((q) => q !== p && q.party === p.party && this.had.has(q.token)).map((q) => side[this.had.get(q.token)!]);
+      const beside = free.filter((r) => theirs.includes(side[r.id]));
+      if (beside.length) return beside;
+    }
     // Whoever leaves the room and comes in again is a stranger to it. Where people can be out for good, strangers first get the racers that others have left behind.
     const left = race!.rules && !race!.contest ? free.filter((r) => [...this.had.values()].includes(r.id)) : [];
     return [left, free, spare].find((all) => all.length)!;

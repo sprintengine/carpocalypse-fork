@@ -286,3 +286,28 @@ test('at the end everybody gets the awards, also whoever is still on the road', 
   expect(server.racers[b.you].finishedAt).toBeNull();
   expect(Math.min(a.awards, b.awards)).toBeGreaterThan(0);
 });
+
+test('a late friend gets on the team of the others, also when a stranger has left a vehicle on another one', () => {
+  const net = new Network();
+  const [a, b, c] = (['jeep', 'truck', 'bike'] as const).map((kind) => new Friend(net, HOME, kind, 'snowpark', undefined, 'convoy'));
+  for (const f of [a, b]) f.link.open();
+  net.run(1);
+  for (const f of [a, b]) {
+    f.link.find();
+    net.run(1);
+  }
+  for (const f of [a, b]) f.link.ready();
+  net.run(6);
+  const server = [...net.rooms.values()].find((r) => r.racing)!['race']!;
+  const side = (f: Friend): number => rules(server).side(server.racers[f.you]);
+  expect(side(a)).not.toBe(side(b));
+  const { code } = a.link.lobby!;
+  b.link.leave();
+  net.run(1);
+  c.link.open(code);
+  net.run(1);
+  c.link.jump();
+  net.run(1);
+  expect(c.race).not.toBeNull();
+  expect(side(c)).toBe(side(a));
+});
