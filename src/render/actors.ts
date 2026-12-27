@@ -13,6 +13,7 @@ import { flat, underneath } from './under';
 import { BombModels } from './bombs';
 import { FuseModel } from './fuse';
 import { hardcoreOf, type Hardcore } from '../sim/hardcore';
+import type { Alarm } from '../alarm';
 import { FUSE, lastOf } from '../sim/last';
 import { RageBubbles } from './rage';
 import { MoveModels, swing } from './moves';
@@ -157,8 +158,8 @@ export class Actors {
     this.race.racers.forEach((r, i) => this.read(r, this.list[i]));
   }
 
-  /** Call this once per frame. `t` says how far the frame is between the last two steps, and `beat` how bright the bomb on a roof is, from 0 to 1. */
-  draw(t: number, dt: number, eye: THREE.Vector3, beat = 0): void {
+  /** Call this once per frame. `t` says how far the frame is between the last two steps, and `alarm` who has the bomb on their roof, where somebody plays with one. */
+  draw(t: number, dt: number, eye: THREE.Vector3, alarm?: Alarm): void {
     this.race.racers.forEach((r, i) => {
       const a = this.list[i];
       const v = r.vehicle;
@@ -218,8 +219,8 @@ export class Actors {
     this.rage.draw(dt, eye, (id) => this.list[id].model.root.position);
     this.moves.draw(t);
     const game = lastOf(this.race);
-    const last = game?.marked;
-    if (game) this.fuse!.draw(last ? this.list[last.id].model : null, game.fuse / FUSE.each, beat, eye);
+    const last = alarm ? alarm.shown : game?.marked;
+    if (game) this.fuse!.draw(last ? this.list[last.id].model : null, game.fuse / FUSE.each, alarm?.beat ?? 0, eye);
   }
 
   /** Turns somebody green in 0.4 seconds, with a flash at the end of it, or makes them healthy again. */

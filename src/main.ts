@@ -291,9 +291,8 @@ let tester: import('./yardhud').YardHud | null = null;
 let board: ArenaHud | null = null;
 /** Whom this player looks at once they are out. */
 let watch: Watch | null = null;
-/** When they began to watch. Whoever still drives in their mind presses all kinds of things in that moment. */
-let watchedAt = 0;
-const settledIn = (): boolean => performance.now() - watchedAt > 1000;
+/** Whether this player has been out for a second. Whoever still drives in their mind presses all kinds of things in that moment. */
+const settledIn = (): boolean => race!.time - (race!.racers[mine].outAt ?? Infinity) > PACE;
 let resultsAt = 0;
 /** The map of the latest race, and what people played there. */
 let raced: Choice = { map: stage.id, mode: playing };
@@ -982,14 +981,13 @@ function look(): void {
   if (on) {
     if (!watch) {
       watch = new Watch();
-      watchedAt = performance.now();
       // The pedals go away under their thumbs.
       input.release();
     }
     cut(watch.tick(race!));
   }
   // With friends in the room, the next race starts when they are done.
-  $('#rerun').hidden = !on || (!!link?.following && (menu.lobby?.kinds.length ?? 1) > 1);
+  $('#rerun').hidden = !on || !settledIn() || (!!link?.following && (menu.lobby?.kinds.length ?? 1) > 1);
 }
 /** Whether a press is for whoever watches. They may have meant something else, or still have wanted to drive. */
 const watching = (e?: Event): boolean =>
@@ -1190,15 +1188,15 @@ function frame(now: number): void {
     }
     link?.tick();
     look();
-    if (!podium) rolling?.tick(dt, { race, mine });
-    actors.draw(acc / DT, dt, camera.position, rolling?.beat);
+    if (!podium && (!upright || link)) rolling?.tick(dt, { race, mine });
+    actors.draw(acc / DT, dt, camera.position, podium ? undefined : rolling?.alarm);
     if (!podium && calamity) chase.jolt(calamity.draw(acc / DT, dt, camera.position));
     if (calamity) calamity.group.visible &&= !podium;
     if (!podium && pickups) chase.jolt(pickups.draw(acc / DT, dt, camera.position));
     if (pickups) pickups.group.visible = !podium;
     // A race that waits is quiet.
     if (waits || podium) sound.quake(0);
-    discs?.draw();
+    discs?.draw(rolling ? rolling.alarm.shown : race.rules?.marked);
     if (discs) discs.group.visible = !podium;
     banners?.draw(dt);
     if (banners) banners.group.visible = !podium;

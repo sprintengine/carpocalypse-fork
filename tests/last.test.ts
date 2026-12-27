@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, test } from 'vitest';
 import { earned } from '../src/garage';
-import { beatOf } from '../src/lasthud';
+import { Alarm, beatOf } from '../src/alarm';
 import { address, readNews, writeNews } from '../src/net/wire';
 import { MAPS, mapsFor, trackOf, type MapId } from '../src/sim/maps';
 import { FUSE, lastOf, type Last } from '../src/sim/last';
@@ -232,4 +232,99 @@ test('the beeps get faster all the way to the end', () => {
   expect([...beats].sort((a, b) => b - a)).toEqual(beats);
   expect(beatOf(3)).toBeLessThan(beatOf(9) / 2);
   expect(beatOf(0)).toBeGreaterThan(0.1);
+});
+
+test('when two are level at zero, the one with the bomb goes', () => {
+  for (const wears of [0, 1]) {
+    const game = make(FUSE.first - 1);
+    calm();
+    for (const r of race.racers) r.progress = 900;
+    const [slow, fast] = [race.racers[wears], race.racers[1 - wears]];
+    [slow.progress, fast.progress] = [500, 501];
+    to(FUSE.first - DT);
+    expect(game.marked).toBe(slow);
+    fast.progress = 500;
+    let wearer = game.marked;
+    while (left().length === 20) {
+      wearer = game.marked;
+      race.step();
+    }
+    expect(wearer).toBe(slow);
+    expect([slow.outAt === null, fast.outAt]).toEqual([false, null]);
+    end();
+  }
+});
+
+/** What a player sees of the alarm for so many seconds, while `before` decides in every frame what goes on. */
+const watch = (alarm: Alarm, seconds: number, before: (frame: number) => void): { beeps: number; on: boolean[]; edge: number[]; shown: (Racer | null)[] } => {
+  const seen = { beeps: 0, on: [] as boolean[], edge: [] as number[], shown: [] as (Racer | null)[] };
+  for (let i = 0; i < seconds * 60; i++) {
+    before(i);
+    if (alarm.tick(1 / 60, race.racers[0])) seen.beeps++;
+    seen.on.push(alarm.mine);
+    seen.edge.push(alarm.edge);
+    seen.shown.push(alarm.shown);
+  }
+  return seen;
+};
+/** Gives the last place to one of two, without a step of the race. */
+const lastIs = (r: Racer): void => {
+  const at = race.racers.find((o) => o.place === 20)!;
+  [r.place, at.place] = [at.place, r.place];
+};
+
+test('two who change places many times a second see one steady alarm each, and the bomb does not jump', () => {
+  const game = make(FUSE.first - 12);
+  const [me, other] = race.racers;
+  lastIs(other);
+  const alarm = new Alarm(game);
+  expect(watch(alarm, 0.5, () => {}).on).not.toContain(true);
+  // Fifteen changes a second, with the clock at 12, where there is a beep every second.
+  const seen = watch(alarm, 3, (i) => lastIs(i % 8 < 4 ? me : other));
+  expect(seen.on).not.toContain(false);
+  expect(seen.beeps).toBeLessThanOrEqual(4);
+  expect(new Set(seen.shown)).toEqual(new Set([me]));
+  // Once they are past for good, it goes off after a moment.
+  const after = watch(alarm, 1, () => lastIs(other));
+  const off = after.on.indexOf(false) / 60;
+  expect(off).toBeGreaterThan(0.25);
+  expect(off).toBeLessThan(0.4);
+  expect([after.shown.at(-1), after.edge.at(-1)]).toEqual([other, 0]);
+});
+
+test('the edge of the screen never flashes more than three times a second, whatever the two of them do', () => {
+  const game = make(FUSE.first - 12);
+  const [me, other] = race.racers;
+  for (const still of [12, 8, 5.5, 4, 2, 0.5]) {
+    race.time = FUSE.first - still * PACE;
+    for (const every of [2, 5, 11, 20, 23, 26, 30, 45]) {
+      const { edge } = watch(new Alarm(game), 6, (i) => lastIs(Math.floor(i / every) % 2 ? me : other));
+      for (let i = 1; i < edge.length; i++) expect(Math.abs(edge[i] - edge[i - 1])).toBeLessThan(0.07);
+      // A flash goes up and down again by a tenth or more.
+      let [turns, way, top] = [0, 1, 0];
+      for (const e of edge) {
+        if ((e - top) * way > 0) top = e;
+        else if (Math.abs(e - top) >= 0.1) [turns, way, top] = [turns + 1, -way, e];
+      }
+      expect(turns / 2 / 6).toBeLessThanOrEqual(3);
+    }
+  }
+});
+
+test('the alarm goes silent when the server does, and comes back with the next news', () => {
+  const game = make(FUSE.first - 1);
+  const [me] = race.racers;
+  race.judge = false;
+  to(FUSE.first + DT);
+  lastIs(me);
+  const alarm = new Alarm(game);
+  expect(game.fuse).toBe(0);
+  expect(watch(alarm, 0.9, () => {}).on).not.toContain(false);
+  watch(alarm, 0.5, () => {});
+  const { beeps, on, edge } = watch(alarm, 60, () => {});
+  expect([beeps, on.includes(true), Math.max(...edge)]).toEqual([0, false, 0]);
+  // Somebody else has gone, and this player is still last.
+  race.standings[4].outAt = race.time;
+  const back = watch(alarm, 1, () => {});
+  expect([back.on.includes(false), back.beeps > 0]).toEqual([false, true]);
 });

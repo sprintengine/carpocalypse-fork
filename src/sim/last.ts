@@ -42,8 +42,8 @@ export class Last extends Rules {
   step(): void {
     const { race } = this;
     if (race.judge && race.time >= this.due) {
-      const last = race.racers.filter(racing).reduce<Racer | null>((a, r) => (a && a.progress <= r.progress ? a : r), null);
-      // The places are of the step before this one, so what counts is how far they are now.
+      // The places are of the step before this one, so what counts is how far they are now. When two are level to the hair, the one with the bomb goes.
+      const last = race.racers.filter(racing).reduce<Racer | null>((a, r) => (!a || r.progress < a.progress || (r.progress === a.progress && r.place > a.place) ? r : a), null);
       if (last && this.left > 1) race.putOut(last);
     }
     const [winner, other] = race.racers.filter(racing);

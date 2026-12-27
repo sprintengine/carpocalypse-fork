@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { screenNow } from '../screen';
 import { SICK } from '../sim/infected';
-import type { Race } from '../sim/race';
+import type { Race, Racer } from '../sim/race';
 import type { Actors } from './actors';
 
 /** Somebody who gets a disc over their vehicle. Only real people have a name, and a ring around the disc. */
@@ -152,11 +152,11 @@ export class Discs {
     }
   }
 
-  /** Call this once per frame, after the vehicles. Whoever is out of the match for a moment has no disc. */
-  draw(): void {
+  /** Call this once per frame, after the vehicles. Whoever is out of the match for a moment has no disc, and `bomb` is whoever has one on their roof. */
+  draw(bomb: Racer | null = null): void {
     const { rules, infected, racers } = this.race;
     // There is a bomb on that roof. A bot shows nothing but the bomb, and what belongs to a person is above it.
-    const marked = rules?.marked?.id;
+    const marked = bomb?.id;
     this.shown.forEach((d, i) => {
       const { of } = d;
       const sick = !!infected?.sick(racers[of.id]);

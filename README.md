@@ -131,7 +131,7 @@ Twenty start on a map with laps: Red Canyon, The Cauldron or Drowned Jungle. The
 somebody goes every 12 seconds, until one is left. That takes four minutes. Being lapped changes nothing, and neither does the lava, except for the time that it costs.
 
 Whoever is last has a bomb with a burning fuse on the roof, which everybody sees, and a red ring on the small map. On their own screen the
-edge glows red, the clock is large, and the beeps get faster and faster. All of that is gone as soon as they pass somebody. What counts is who is
+edge glows red, the clock is large, and the beeps get faster and faster. All of that is gone a moment after they pass somebody, so two who are side by side do not make it flicker. What counts is who is
 last when the clock reaches zero, as the server sees it. A bot that is last uses all that it has, and those just ahead of it get in its way, but not in an easy game.
 
 Whoever is out watches the others. Going out within the first two minutes pays only a part of the points. People can jump in until shortly before the first one goes.
@@ -248,7 +248,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/rules.ts` is what every game answers that is more than a plain race, and `src/sim/roads.ts` lists those that are played on roads. `out.ts` takes whoever is out off the road,
   and `src/watch.ts` picks whom they watch.
 - `src/sim/last.ts` holds the rules of Last One Rolling. When the next one goes follows from when the last one did, so the clock needs no messages of its own.
-  `src/lasthud.ts` shows and plays it, and `src/render/fuse.ts` draws the bomb on the roof.
+  `src/alarm.ts` keeps the signs steady and the red light slow, `src/lasthud.ts` shows and plays them, and `src/render/fuse.ts` draws the bomb on the roof.
 - `src/sim/hardcore.ts` holds the rules of Hardcore. The computer of whoever drives counts their accidents, and the server takes the lives for them and tells everybody how many are left.
   `src/render/vehicles/spare.ts` draws the spare wheels.
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper. `src/render/oil.ts` lays
