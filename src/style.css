@@ -224,6 +224,13 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #results { background: linear-gradient(90deg, rgb(70 24 6 / .72), rgb(70 24 6 / 0) 75%); pointer-events: auto; }
 #results ol { position: absolute; top: 5vh; bottom: 5vh; left: max(5vw, calc(3vw + 58px), 76px, calc(env(safe-area-inset-left) + 60px)); width: min(420px, 42vw); padding: 0; list-style: none; display: grid; grid-template-rows: repeat(20, 1fr); font-size: clamp(12px, 2.9vh, 24px); }
 @media (orientation: portrait) { #results ol { bottom: calc(8vh + 92px); width: min(420px, 60vw); } }
+/* The cards of the vote stand to the right of the list and never on it, so on a small screen both are narrower. The arenas have lists of their own. */
+@media (orientation: landscape) {
+  body { --one: min(13vw, 210px); }
+  .results #choices .card { width: var(--one); }
+  .voting #results ol:not(.arena) { right: calc(4 * var(--one) + 3 * clamp(6px, .9vw, 14px) + max(3vw, 22px, env(safe-area-inset-right)) + 14px); width: auto; max-width: min(420px, 42vw); }
+  .voting #results ol:not(.arena) span:nth-child(3) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
 #results li { display: grid; grid-template-columns: 2em 1em 1fr auto; gap: .6em; align-items: center; font-variant-numeric: tabular-nums; }
 #results li i { width: 1em; height: 1em; border-radius: 50%; }
 /* A picture takes the place of the dot, with the colour of the vehicle around it. */
@@ -551,6 +558,13 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
   #bots { bottom: calc(max(5vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
   body { --cards: calc(var(--card) * 2 + clamp(6px, .9vw, 14px)); }
   #game { bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
+  /* There the list is above the cards, which take the whole width. The lists of the arenas are too long for that. */
+  .voting.results:not(.arena) { --card: clamp(52px, 10vh, 110px); }
+  .voting #results ol:not(.arena) { bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + var(--cards) + clamp(18px, 3.6vh, 32px) + 24px); width: auto; right: 112px; max-width: 60vw; font-size: clamp(11px, 1.8vh, 22px); }
+  .results:not(.arena) #choices .card { width: calc(50vw - max(3vw, 22px) - clamp(6px, .9vw, 14px) / 2); }
+  .results:not(.arena) #vote h2, .voting.results:not(.settings, .arena) #next { font-size: min(clamp(18px, 3.6vh, 32px), 6vw); }
+  #results nav { white-space: nowrap; }
+  #results nav .go { font-size: min(clamp(26px, 6.4vh, 56px), 8vw); }
   .menu #vote { bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
   #choices { grid-template-columns: repeat(2, auto); }
   #code { top: 9vh; }
