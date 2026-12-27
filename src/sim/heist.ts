@@ -347,7 +347,9 @@ export class Heist extends Seated {
   private hurry(t: Racer): void {
     const { race, spot } = this;
     const { pos } = t.vehicle;
-    if (this.ended !== null || race.time < this.from || t.wait || t.ragdoll || len(sub(pos, spot.at)) > HEIST.still.metres) this.spot = { at: { ...pos }, since: race.time };
+    // Whoever is not there does not pay for standing still. A bot soon takes over from them.
+    const nobody = !t.bot && this.nap?.r === t && !this.nap.touched(this.from);
+    if (nobody || this.ended !== null || race.time < this.from || t.wait || t.ragdoll || len(sub(pos, spot.at)) > HEIST.still.metres) this.spot = { at: { ...pos }, since: race.time };
     else if (race.time > spot.since + HEIST.still.seconds) race.reset(t);
   }
 

@@ -39,6 +39,11 @@ export class Nap {
     return this.since > NAP;
   }
 
+  /** Whether they have touched anything since this time of the race. */
+  touched(since: number): boolean {
+    return this.at !== null && this.at >= since;
+  }
+
   /** Nobody is touching anything at the moment. On a phone the gas is always down, so the pedals do not tell. */
   get still(): boolean {
     return this.at === null || this.since > BUSY;

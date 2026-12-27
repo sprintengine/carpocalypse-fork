@@ -239,6 +239,34 @@ test('near the end of the road a wrecked attacker is still ahead of the tanker, 
   }
 });
 
+test('a driver who touches nothing pays nothing until the bot takes over, and pays for standing still once they have', () => {
+  const idle = (touch: number): { health: number; bot: boolean } => {
+    make(['jeep']);
+    game.sit(game.tanker);
+    clear(game.tanker);
+    Object.assign(game.tanker, { bot: false });
+    for (let time = 0; time < HEIST.still.seconds + 1.2; time += DT) {
+      game.nap!.tick(touch >= 0 && time >= touch && time < touch + 0.1);
+      if (!game.tanker.bot) Object.assign(game.tanker.controls, { throttle: 0, brake: 0, steer: 0, boost: false });
+      race.step();
+    }
+    return { health: game.health, bot: game.tanker.bot };
+  };
+  expect(idle(-1)).toEqual({ health: HEIST.health, bot: false });
+  expect(idle(0).health).toBeCloseTo(HEIST.health * (1 - HEIST.reset), 5);
+  // The bot gets its time as well, and drives off.
+  make(['jeep']);
+  game.sit(game.tanker);
+  const nap = game.nap!;
+  clear(game.tanker);
+  game.tanker.bot = false;
+  for (let time = 0; time < 20; time += DT) {
+    nap.tick(false);
+    race.step();
+  }
+  expect([game.tanker.bot, game.health]).toEqual([true, HEIST.health]);
+});
+
 test('whoever plays alone is told before the first round who drives, and only then', () => {
   make();
   expect(opens(race, game)).toBe(true);
