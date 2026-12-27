@@ -60,6 +60,7 @@ export class PadMenu {
         slider.valueAsNumber += pad.step.x * 5;
         slider.dispatchEvent(new Event('input'));
       }
+      else if (pad.step.x && this.panel?.matches('#options button')) this.panel.dispatchEvent(new CustomEvent('turn', { detail: pad.step.x }));
       else if (pad.step.x || pad.step.y) this.mark(this.beside(pad.step.x, pad.step.y));
     } else if (hit(BUTTON.Y) && where === 'room') this.plate.show(true);
     else if (where === 'race' ? hit(BUTTON.MENU) : hit(BUTTON.Y) && (where === 'home' || where === 'results')) $('#gear').click();

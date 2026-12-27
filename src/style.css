@@ -141,9 +141,8 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #quit { display: none; grid-row: 7; grid-column: 1; justify-self: end; margin-top: clamp(6px, 2.4vh, 24px); padding: 0 .4em; }
 .race #quit { display: block; }
 @media (orientation: portrait) { .driven #controls, .driven #usual:not([hidden]) { grid-column: 1; grid-row: auto; } #close, #quit { grid-row: auto; } #quit { justify-self: start; } }
-/* Both are about the graphics, so they stand below the words for those. */
+/* This is about the graphics, so it stands below the words for those. */
 #more { display: flex; flex-wrap: wrap; column-gap: 1.2em; padding-left: 4em; }
-#finer { padding: 0 .4em; border-bottom: 3px solid rgb(255 255 255 / .45); }
 /* All the graphics options are on one side, so that people see what they change. */
 #settings.finer { background: none; scroll-padding-top: 11em; }
 #settings.finer > div:not(#graphics) { display: none; }
@@ -155,8 +154,8 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #about-option { min-height: 3.75em; }
 #graphics [role="status"] { color: #ffd21f; }
 #coarser { padding: 0 .4em; font-size: 1.4em; }
-#plain { font-size: .85em; text-decoration: underline; }
-#plain[hidden] { display: none; }
+#from { margin-top: .5em; font-size: .9em; }
+#from span { width: 100%; font-size: .95em; opacity: .7; }
 #options h3 { margin: .7em 0 .1em; font-size: .85em; opacity: .7; }
 #options button { display: flex; align-items: center; gap: .6em; width: 100%; padding: 0 .3em; }
 #options kbd { min-width: 3.4em; margin-left: auto; padding: 0 .5em; border-radius: .25em; font: inherit; font-size: .9em; line-height: 1.5; text-align: center; background: rgb(255 255 255 / .16); }

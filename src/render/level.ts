@@ -131,17 +131,38 @@ export function changesFrom(kept: string | null): Partial<Look> {
 export const changes = (): Partial<Look> => changesFrom(localStorage.getItem('graphics-own'));
 /** Everything about the picture, for one of the settings and what the player changed about it. */
 export const lookFor = (level: Level): Look => ({ ...LOOKS[level], ...changes() });
+/** Whether the player picks every option. They may still have changed none of those that a setting gave them to begin with. */
+export const isCustom = (): boolean => localStorage.getItem('graphics-own') !== null;
 /** Remembers one change. A change back to what the setting has anyway is forgotten. */
 export function change(level: Level, knob: Knob, to: number): void {
   const all = { ...changes(), [knob]: to };
   if (to === LOOKS[level][knob]) delete all[knob];
-  if (Object.keys(all).length) localStorage.setItem('graphics-own', JSON.stringify(all));
-  else localStorage.removeItem('graphics-own');
+  startFrom(level, all);
 }
-/** Goes back to the setting as it is. */
-export const unchange = (): void => localStorage.removeItem('graphics-own');
+/** Leaves the choices of the player, and keeps them for later. */
+export function preset(level: Level | null): void {
+  if (isCustom()) localStorage.setItem('graphics-custom', JSON.stringify({ level: levelFor(), own: changes() }));
+  localStorage.removeItem('graphics-own');
+  choose(level);
+}
+/** Goes back to those choices. The first time, they are what is on the screen: `now`, and not what the game has just picked for the next visit. */
+export function custom(now: Level): void {
+  let kept: { level?: unknown; own?: unknown } | null = null;
+  try {
+    kept = JSON.parse(localStorage.getItem('graphics-custom') ?? 'null');
+  } catch {
+    // Broken ones are as good as none.
+  }
+  const level = isLevel(kept?.level) ? kept.level : now;
+  startFrom(level, changesFrom(JSON.stringify(kept?.own ?? {})));
+}
+/** Sets every option to what one of the settings has. */
+export function startFrom(level: Level, own: Partial<Look> = {}): void {
+  localStorage.setItem('graphics-own', JSON.stringify(own));
+  choose(level);
+}
 
-const isLevel = (s: string | null): s is Level => LEVELS.includes(s as Level);
+const isLevel = (s: unknown): s is Level => LEVELS.includes(s as Level);
 /** The most pixels per point of the screen for a look. */
 export const mostFor = (level: Level, look: Look, dpr: number): number => (look.scale ? (dpr * look.scale) / 100 : Math.min(dpr, SHARP[level].ratio));
 /** The same in a window of this size. One pixel for each point of the screen is never too many. */
@@ -297,7 +318,7 @@ export class Judge {
   constructor(private readonly gl: WebGL2RenderingContext, private readonly level: Level, phone: boolean) {
     // It never judges against the choice of the player, nor a picture that the player has made harder or easier to draw.
     // Phones and tablets stay where they are, because they would get hot.
-    if (phone || chosen() || level === 'extreme' || Object.keys(changes()).length) return;
+    if (phone || chosen() || level === 'extreme' || isCustom()) return;
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     this.marks = !this.timer;
     // The browser takes the graphics card away now and then, and the question goes with it.

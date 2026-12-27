@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { autoFor, Budget, change, changes, changesFrom, CHOICES, choose, isLive, Judge, keepPixels, keptPixels, KNOBS, levelFor, LEVELS, lookFor, LOOKS, mostFor, mostIn, needsFilm, ratioFor, reloads, seenHere, SHARP, suggest, suits, tooMuch, unchange, VIEWS } from '../src/render/level';
+import { autoFor, Budget, change, changes, changesFrom, CHOICES, choose, custom, isCustom, isLive, Judge, keepPixels, keptPixels, KNOBS, levelFor, LEVELS, lookFor, LOOKS, mostFor, mostIn, needsFilm, preset, ratioFor, reloads, seenHere, SHARP, suggest, startFrom, suits, tooMuch, VIEWS } from '../src/render/level';
 
 beforeEach(() => {
   const kept = new Map<string, string>();
@@ -136,8 +136,38 @@ test('a change stays on top of the setting, until it is changed back', () => {
   expect(lookFor('ultra')).toEqual({ ...LOOKS.ultra, streaks: 0, smooth: 8 });
   change('ultra', 'streaks', 1);
   expect(changes()).toEqual({ smooth: 8 });
-  unchange();
+  startFrom('ultra');
   expect(lookFor('ultra')).toEqual(LOOKS.ultra);
+});
+
+test('custom starts as what is on the screen, and comes back after a preset', () => {
+  suggest('high');
+  custom(levelFor());
+  expect([isCustom(), levelFor(), lookFor(levelFor())]).toEqual([true, 'high', LOOKS.high]);
+  change('high', 'grain', 1);
+  change('high', 'grain', 0);
+  expect(isCustom()).toBe(true);
+  change('high', 'view', 0);
+  preset('ultra');
+  expect([isCustom(), lookFor(levelFor())]).toEqual([false, LOOKS.ultra]);
+  preset(null);
+  expect([isCustom(), levelFor()]).toEqual([false, 'high']);
+  suggest('low');
+  custom(levelFor());
+  expect(lookFor(levelFor())).toEqual({ ...LOOKS.high, view: 0 });
+  startFrom('low');
+  expect([isCustom(), lookFor(levelFor())]).toEqual([true, LOOKS.low]);
+  // Whoever had changes from an older version, and takes them back, keeps the setting that they are on.
+  localStorage.removeItem('graphics');
+  change('low', 'grain', 1);
+  change('low', 'grain', 0);
+  suggest('ultra');
+  expect(levelFor()).toBe('low');
+  for (const broken of ['{', '7', 'null', '{"level":"best","own":3}']) {
+    localStorage.setItem('graphics-custom', broken);
+    custom(levelFor());
+    expect(lookFor(levelFor())).toEqual(LOOKS.low);
+  }
 });
 
 test('broken changes are left out', () => {
