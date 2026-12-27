@@ -99,9 +99,9 @@ export interface View {
 }
 export const VIEWS: readonly View[] = [
   { small: 60, bushes: 70, under: 70, trees: 330, things: 230, wide: 330, ground: 150, clear: 1 },
-  { small: 100, bushes: 130, under: 110, trees: 420, things: 330, wide: 620, ground: 190, clear: 1.25 },
-  { small: 220, bushes: 420, under: 240, trees: 650, things: 1000, wide: 1100, ground: 300, clear: 1.45 },
-  { small: 340, bushes: Infinity, under: 420, trees: Infinity, things: Infinity, wide: Infinity, ground: 480, clear: 1.75 },
+  { small: 150, bushes: 130, under: 110, trees: 420, things: 330, wide: 620, ground: 190, clear: 1.25 },
+  { small: 260, bushes: 420, under: 240, trees: 650, things: 1000, wide: 1100, ground: 300, clear: 1.45 },
+  { small: 380, bushes: Infinity, under: 420, trees: 650, things: Infinity, wide: Infinity, ground: 480, clear: 1.75 },
 ];
 /** The side of the picture of the shadows, and how many metres they reach. */
 export const SHADOWS = [{ size: 0, span: 30 }, { size: 512, span: 30 }, { size: 1024, span: 42 }, { size: 2048, span: 62 }, { size: 4096, span: 80 }, { size: 8192, span: 80 }];
@@ -239,33 +239,43 @@ export function suits(seen: Seen, now: Level, dpr: number, wide: number, high: n
     return (seen[known]! * HARDER[level]) / HARDER[known] * ((wide * high * mostIn(level, LOOKS[level], dpr, wide, high) ** 2) / 1e6);
   };
   let best = 0;
-  // A machine that is slow on medium draws fewer pixels there, so only the game itself moves it down to low.
-  for (let i = 1; i < AUTO.length; i++) if (takes(i) < (i === at ? TIME.stays : TIME.room) || (i === 1 && (seen.medium ?? 0) < NEVER)) best = i;
+  // A machine that is slow on medium draws fewer pixels there, so only real trouble moves it down to low.
+  for (let i = 1; i < AUTO.length; i++) if (takes(i) < (i === at ? TIME.stays : TIME.room) || (i === 1 && at > 0 && (seen.medium ?? 0) < NEVER)) best = i;
   const next = AUTO[at + 1];
   return best === at && next && !seen[next] && takes(at + 1) < TIME.tries ? next : AUTO[best];
 }
 
-/** What this machine has shown so far. After two weeks, whatever was too much gets another chance. */
-export function seenHere(now = Date.now()): Seen {
+type Kept = Partial<Record<Auto, { ms: number; at: number }>>;
+function keptTimes(now: number): Kept {
+  let all: Partial<Record<Auto, { ms?: unknown; at?: unknown } | null>>;
   try {
-    const { at, ms } = JSON.parse(localStorage.getItem('graphics-seen') ?? '') as { at: number; ms: Record<string, unknown> };
-    const above = AUTO.indexOf(autoFor() as Auto) + 1;
-    const old = !(now - at < 14 * 864e5);
-    return Object.fromEntries(AUTO.filter((l, i) => typeof ms[l] === 'number' && ms[l] > 0 && !(old && i >= above)).map((l) => [l, ms[l]]));
+    all = JSON.parse(localStorage.getItem('graphics-seen') ?? '') ?? {};
   } catch {
     return {};
   }
+  const here = AUTO.indexOf(autoFor() as Auto);
+  return Object.fromEntries(AUTO.flatMap((l, i) => {
+    const { ms, at } = all[l] ?? {};
+    // After two weeks, whatever was too much gets another chance.
+    return typeof ms === 'number' && ms > 0 && typeof at === 'number' && (i <= here || now - at < 14 * 864e5) ? [[l, { ms, at }]] : [];
+  }));
 }
-/** Remembers what a machine showed on a setting, and picks what suits it for the next visit. */
-function learn(level: Level, ms: number): void {
+/** What this machine has shown so far. */
+export const seenHere = (now = Date.now()): Seen => Object.fromEntries(Object.entries(keptTimes(now)).map(([l, k]) => [l, k.ms]));
+/** Remembers what a machine showed on a setting, and picks what suits it for the next visit. `part` is how much of the screen the game filled. */
+function learn(level: Level, ms: number, part = 1): void {
   if (!(AUTO as readonly Level[]).includes(level) || !(ms > 0)) return;
-  const seen = seenHere();
-  const was = seen[level as Auto];
+  const at = Date.now();
+  const kept = keptTimes(at);
+  const was = kept[level as Auto]?.ms ?? NEVER;
   // One map is harder than another, and what was too slow once may have had another reason.
-  seen[level as Auto] = was && was < NEVER && ms < NEVER ? (was + ms) / 2 : ms;
-  localStorage.setItem('graphics-seen', JSON.stringify({ at: Date.now(), ms: seen }));
+  kept[level as Auto] = { ms: was < NEVER && ms < NEVER ? (was + ms) / 2 : ms, at };
   // The window may be small now and fill the screen on the next visit.
-  suggest(suits(seen, level, devicePixelRatio, screen.width, screen.height));
+  const next = suits(Object.fromEntries(Object.entries(kept).map(([l, k]) => [l, k.ms])), level, devicePixelRatio, screen.width, screen.height);
+  // Shadows cost the same in a small window, so each of its pixels seems to take longer than on the full screen. That is no reason to go down.
+  if (part < 0.6 && LEVELS.indexOf(next) <= LEVELS.indexOf(level)) return;
+  localStorage.setItem('graphics-seen', JSON.stringify(kept));
+  suggest(next);
 }
 /** Even a soft picture is too much for this machine, so the next visit starts one setting lower. */
 export const tooMuch = (level: Level): void => learn(level, NEVER);
@@ -277,7 +287,6 @@ export class Judge {
   private running = false;
   /** Some browsers do not tell how long the graphics card works. There, a mark at the end of a picture shows when it is done. */
   private marks = false;
-  private began = 0;
   private times: number[] = [];
   private frame = 0;
   /** How many million pixels the measured picture has. */
@@ -315,12 +324,13 @@ export class Judge {
   /** Call these two around the drawing of a picture. `ratio` is how sharp it is. */
   start(): void {
     const { gl, timer } = this;
-    if ((!timer && !this.marks) || this.query || ++this.frame % 20) return;
+    if ((!timer && !this.marks) || this.query || ++this.frame % 21) return;
+    if (timer) {
+      this.query = gl.createQuery();
+      if (!this.query) return;
+      gl.beginQuery(timer.TIME_ELAPSED_EXT, this.query);
+    }
     this.running = true;
-    this.began = performance.now();
-    if (!timer) return;
-    this.query = gl.createQuery();
-    gl.beginQuery(timer.TIME_ELAPSED_EXT, this.query!);
   }
 
   stop(ratio: number): void {
@@ -342,7 +352,9 @@ export class Judge {
 
   /** Looks again and again whether the graphics card has reached the end of this picture. */
   private mark(): void {
-    const { gl, began } = this;
+    const { gl } = this;
+    // Until now only the processor has been busy with it, and that is about the same on every setting.
+    const began = performance.now();
     const end = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (!end) return;
     gl.flush();
@@ -362,6 +374,6 @@ export class Judge {
     if (this.times.length < 40) return;
     const typical = this.times.sort((a, b) => a - b)[30];
     this.end();
-    learn(this.level, typical);
+    learn(this.level, typical, (innerWidth * innerHeight) / (screen.width * screen.height));
   }
 }

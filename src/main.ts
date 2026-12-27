@@ -229,8 +229,7 @@ function setStage(id: MapId): Stage {
   lightUp(env);
   const { air } = s;
   scene.environmentIntensity = air.shine;
-  const { clear } = VIEWS[gfx.view];
-  Object.assign(scene.fog as THREE.Fog, { color: new THREE.Color(air.haze), near: air.fog[0] * clear, far: air.fog[1] * clear });
+  Object.assign(scene.fog as THREE.Fog, { color: new THREE.Color(air.haze), near: air.fog[0], far: air.fog[1] });
   sun.light.color.set(air.sun[0]);
   sun.light.intensity = air.sun[1];
   ambient.color.set(air.above);

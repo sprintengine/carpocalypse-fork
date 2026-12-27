@@ -49,6 +49,7 @@ test('what a machine showed counts for more than a guess, and it does not go up 
   expect(suits({ high: 3, ultra: 5.3 }, 'high', ...full)).toBe('high');
   // Only a machine that had trouble goes down to low.
   expect(suits({ medium: 30 }, 'medium', ...full)).toBe('medium');
+  expect([suits({ low: 9 }, 'low', ...full), suits({ low: 3 }, 'low', ...full)]).toEqual(['low', 'medium']);
 });
 
 test('a setting that was too much gets another chance after two weeks', () => {
@@ -59,7 +60,7 @@ test('a setting that was too much gets another chance after two weeks', () => {
   tooMuch('medium');
   expect([autoFor(), Object.keys(seenHere())]).toEqual(['low', ['medium', 'high']]);
   expect(seenHere(Date.now() + 15 * 864e5)).toEqual({});
-  for (const broken of ['', '{', 'null', '7', '{"at":1}', '{"at":1,"ms":{"high":"2"}}']) {
+  for (const broken of ['', '{', 'null', '7', '{"at":1}', '{"high":7}', '{"high":{"ms":"2","at":1}}']) {
     localStorage.setItem('graphics-seen', broken);
     expect(seenHere(2)).toEqual({});
   }
@@ -74,9 +75,9 @@ function card(ms: number): WebGL2RenderingContext {
   } as unknown as WebGL2RenderingContext;
 }
 test('the judge learns on every visit, but never on a phone or against a choice', () => {
-  for (const [name, value] of Object.entries({ devicePixelRatio: 1, screen: { width: 1920, height: 1080 }, innerWidth: 1000, innerHeight: 1000 })) vi.stubGlobal(name, value);
+  for (const [name, value] of Object.entries({ devicePixelRatio: 1, screen: { width: 1920, height: 1080 }, innerWidth: 1920, innerHeight: 1080 })) vi.stubGlobal(name, value);
   const visit = (ms: number, phone = false): string => {
-    const judge = new Judge(card(ms), levelFor(), phone);
+    const judge = new Judge(card(ms * 2.0736), levelFor(), phone);
     for (let i = 0; i < 2000; i++) {
       judge.start();
       judge.stop(1);
@@ -85,8 +86,29 @@ test('the judge learns on every visit, but never on a phone or against a choice'
   };
   expect(visit(0.5, true)).toBe('medium');
   expect([visit(3), visit(3), visit(9), visit(3)]).toEqual(['high', 'ultra', 'high', 'high']);
+  // A small window says nothing bad about a full screen.
+  vi.stubGlobal('innerWidth', 960);
+  expect(visit(9)).toBe('high');
   choose('medium');
   expect(visit(0.1)).toBe('high');
+});
+
+test('whoever plays every week still gets another chance', () => {
+  for (const [name, value] of Object.entries({ devicePixelRatio: 1, screen: { width: 1920, height: 1080 }, innerWidth: 1920, innerHeight: 1080 })) vi.stubGlobal(name, value);
+  vi.useFakeTimers();
+  tooMuch('medium');
+  expect(autoFor()).toBe('low');
+  const picks = [1, 2, 3].map(() => {
+    vi.advanceTimersByTime(7 * 864e5);
+    const judge = new Judge(card(1), levelFor(), false);
+    for (let i = 0; i < 2000; i++) {
+      judge.start();
+      judge.stop(1);
+    }
+    return autoFor();
+  });
+  vi.useRealTimers();
+  expect(picks).toEqual(['low', 'ultra', 'ultra']);
 });
 
 test('the sharpness that worked is kept for each setting', () => {

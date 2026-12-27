@@ -206,8 +206,12 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
       timed: shore ? (time, eye) => shore.timed(time, eye, fx) : rides ? (time, eye, race) => rides.timed(time, race ?? null, eye, fx) : undefined, bump: rides?.bump,
     };
   }
+  const air: Air = { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : sand || yard ? SAND : scrap ? SCRAP : coast ? COAST : fair ? CARNIVAL : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) };
+  // The forest ends at rings of trees, and the haze hides where they stand.
+  const clear = jungle ? Math.min(1.2, view.clear) : view.clear;
+  air.fog = [air.fog[0] * clear, air.fog[1] * clear];
   return {
-    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : sand || yard ? SAND : scrap ? SCRAP : coast ? COAST : fair ? CARNIVAL : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
+    id, track, props, shade, fx, group, scenery, sky: parts.sky, air, foot: parts.foot, arrive: parts.arrive, around: parts.around,
     small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell, bump: parts.bump,
     tick: (t, dt, camera) => {
       parts.around(camera.position);
