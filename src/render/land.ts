@@ -405,7 +405,7 @@ function pebbleShape(): THREE.BufferGeometry {
 }
 
 /** Grass tufts, flowers and pebbles. They are too small to matter to a wheel, so they are only for show. */
-export function buildClutter(track: Track, amount: number, reach: number): { group: THREE.Group; tick: (eye: THREE.Vector3) => void } {
+export function buildClutter(track: Track, amount: number, reach: number, lush = false): { group: THREE.Group; tick: (eye: THREE.Vector3) => void } {
   const r = rng(321);
   const group = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
@@ -453,17 +453,29 @@ export function buildClutter(track: Track, amount: number, reach: number): { gro
     const s = green ? 0.8 + r() * 0.9 : 0.5 + r() * 1.3;
     put(green ? 'grass' : 'stone', x, z, s);
   }
+  // Grit on the sand beside the roads.
+  for (let i = 0; i < (lush ? 60000 : 0); i++) {
+    const { samples } = track.routes[Math.floor(r() * track.routes.length)];
+    const q = samples[Math.floor(r() * samples.length)];
+    const side = (r() < 0.5 ? -1 : 1) * (q.half - 1 + r() * r() * 30);
+    const [x, z] = [q.x - q.tz * side + (r() - 0.5) * 3, q.z + q.tx * side + (r() - 0.5) * 3];
+    if (Math.abs(x) > track.world.halfX - 4 || Math.abs(z) > track.world.halfZ - 4 || track.maskAt(x, z, 0) > 0.4 || track.maskAt(x, z, 2) > 0.5) continue;
+    const y = track.heightAt(x, z);
+    if (y > WATER_Y + 0.2 && Math.abs(track.heightAt(x + 1.5, z) - y) < 1.4 && Math.abs(track.heightAt(x, z + 1.5) - y) < 1.4) put('stone', x, z, 0.1 + r() * 0.24);
+  }
+  const patch = lush ? 50 : 100;
   for (const [geo, list] of [[tuft, spots.grass], [spikes, spots.spikes], [pebble, spots.stone]] as const) {
     // Split into patches, so that the ones behind the camera cost nothing.
     const patches = new Map<string, THREE.Matrix4[]>();
     for (const m of list) {
-      const key = `${Math.floor(m.elements[12] / 100)},${Math.floor(m.elements[14] / 100)}`;
+      const key = `${Math.floor(m.elements[12] / patch)},${Math.floor(m.elements[14] / patch)}`;
       patches.get(key)?.push(m) ?? patches.set(key, [m]);
     }
     for (const ms of patches.values()) {
       const mesh = new THREE.InstancedMesh(geo, mat, ms.length);
       ms.forEach((m, i) => mesh.setMatrixAt(i, m));
       mesh.receiveShadow = true;
+      mesh.castShadow = lush;
       mesh.computeBoundingSphere();
       group.add(mesh);
     }

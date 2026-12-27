@@ -178,7 +178,7 @@ $('#mute').addEventListener('click', () => {
 // Phones stop the sound during a call, so later ones bring it back.
 for (const type of ['click', 'keydown', 'pointerup']) addEventListener(type, () => sound.start());
 
-Object.assign(quality, TEXTURES[gfx.textures], { film: filmed });
+Object.assign(quality, TEXTURES[gfx.textures], { film: filmed, relief: !!gfx.relief });
 detail(gfx.cars as 0 | 1 | 2 | 3);
 
 await initPhysics();
@@ -222,7 +222,7 @@ function prepare(what: THREE.Object3D): void {
   blank.dispose();
 }
 function setStage(id: MapId): Stage {
-  const s = buildStage(id, lean, gfx.land === 2);
+  const s = buildStage(id, lean, gfx.land > 1, gfx.land > 2);
   // While the pictures for the mirror images are taken, the land itself is lit by the sky alone.
   const env = new THREE.Scene();
   env.add(s.sky);
@@ -1177,7 +1177,7 @@ function chore(): void {
   chores = probes.next();
 }
 let busy = 0;
-const rate = new Rate();
+const rate = new Rate(renderer.getContext() as WebGL2RenderingContext);
 /** Whether the next picture gets another sharpness. */
 let sharpen = false;
 const judge = new Judge(renderer.getContext() as WebGL2RenderingContext, level, phone);
@@ -1352,6 +1352,7 @@ function frame(now: number): void {
   sun.at(focus);
   probes.look(focus);
   if (current === 'race' && !busy) judge.start();
+  rate.start(judge.measuring);
   // A new size wipes the screen, so it has to come just before the picture is drawn, and not after.
   if (sharpen) resize();
   sharpen = false;

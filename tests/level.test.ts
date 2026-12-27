@@ -132,3 +132,13 @@ test('what was too much in a big window is not forgotten in a small one', () => 
   b.climb(5.2e6);
   expect(b.pixels).toBe(Infinity);
 });
+
+test('only extreme has what needs the fastest graphics cards', () => {
+  for (const level of ['low', 'medium', 'high', 'ultra'] as const) {
+    expect(LOOKS[level]).toMatchObject({ relief: 0, fine: 0, distant: 0, soft: 0, fps: 60 });
+    expect([LOOKS[level].land > 2, LOOKS[level].shadows > 4]).toEqual([false, false]);
+  }
+  expect(LOOKS.extreme).toMatchObject({ relief: 1, fine: 2, land: 3, shadows: 5 });
+  // How finely the light is worked out changes nothing where none of it is drawn.
+  expect([needsFilm({ ...LOOKS.medium, fine: 2 }), isLive('fine', true), isLive('relief', true)]).toEqual([false, true, false]);
+});
