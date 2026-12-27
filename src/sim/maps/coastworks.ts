@@ -1,0 +1,199 @@
+import { clamp, lerp } from '../noise';
+import { rockPoints, type PropShape } from '../props';
+import { lie } from './coastland';
+import { beside, HALF, hill, onCoast, STEP } from './coastroute';
+import { coastWays, farOf, FINISH, MAIN, PLACES } from './coastways';
+import type { Scatter } from './map';
+
+/**
+ * What people have left on Storm Coast, and what the sea has: tunnels, wrecks, the harbour and the rocks. The picture is drawn from the
+ * same numbers, so that everything is solid where it looks solid. All of it stays clear of the roads, because whoever is
+ * pushed off a road must be able to drive back.
+ */
+
+/** A place on a road, its height, and the way that the road goes there. */
+export interface Frame { x: number; y: number; z: number; tx: number; tz: number }
+/** Finds a place by its distance along one of the roads. */
+export function along(name: string): (d: number) => Frame {
+  const { points } = coastWays().find((w) => w.name === name)!;
+  const far = farOf(points);
+  return (d) => {
+    let i = 1;
+    while (i < points.length - 1 && far[i] < d) i++;
+    const [a, b] = [points[i - 1], points[i]];
+    const long = far[i] - far[i - 1];
+    const t = (d - far[i - 1]) / long;
+    return { x: lerp(a[0], b[0], t), z: lerp(a[1], b[1], t), y: lerp(a[2], b[2], t), tx: (b[0] - a[0]) / long, tz: (b[1] - a[1]) / long };
+  };
+}
+/** The place `right` metres to the right and `up` metres above. */
+export const from = (p: Frame, right: number, up: number): [number, number, number] => [p.x - p.tz * right, p.y + up, p.z + p.tx * right];
+const hull = (points: number[][]): Float32Array => new Float32Array(points.flat());
+
+/** The tunnels: the road that leads through each of them, and where it begins and ends. There is room enough for its rock between the roads only here. */
+export const CAVES = [{ way: 'cave 1', from: 104, to: 284 }, { way: 'cave 2', from: 122, to: 286 }, { way: 'cave 3', from: 100, to: 280 }];
+/** The outline of a tunnel, from the foot of its wall to the middle of its roof: how far to the side, and how high above the road. The rock around it is thick. */
+export const VAULT = { inside: [[7.3, -1.6], [7.3, 4.6], [5.2, 7.6], [0, 8.6]], outside: [[13.4, -3], [11.4, 6.5], [7.6, 10.6], [0, 12.4]] } as const;
+/** The rock of a tunnel is as long as this in one piece, in metres. */
+export const PIECE = 6;
+
+/**
+ * A wreck under a high road, which drives along its deck. Its middle lies along the road between two distances, and its bow
+ * reaches `nose` metres further, forwards or backwards. The road bends away there, so nobody drives through the bow.
+ */
+export interface Ship { way: string; from: number; to: number; bow: 1 | -1; nose: number; left: number; right: number; deep: number; colour: string; band: string; /** On which side the house stands, and from where to where along the hull. */ house: { side: 1 | -1; from: number; to: number; floors: number }; crane?: number }
+/** To the side of the coast road a hull reaches just past the planks, so that there are five metres between them. */
+const EDGE = 5.9;
+export const SHIPS: Ship[] = [
+  { way: 'wreck', from: 106, to: 142, bow: -1, nose: 13, left: -11, right: EDGE, deep: 9, colour: '#2c4a50', band: '#8d9a94', house: { side: -1, from: 0.55, to: 0.8, floors: 1 } },
+  { way: 'wreck', from: 184, to: 220, bow: -1, nose: 13, left: -11, right: EDGE, deep: 9, colour: '#5a4326', band: '#a8895a', house: { side: -1, from: 0.5, to: 0.78, floors: 1 } },
+  { way: 'wreck', from: 274, to: 368, bow: -1, nose: 27, left: -15.5, right: EDGE, deep: 9.5, colour: '#7c2b20', band: '#2a2422', house: { side: -1, from: 0.68, to: 0.93, floors: 3 }, crane: 0.34 },
+  { way: 'pier', from: 247, to: 300, bow: 1, nose: 14, left: -6.2, right: 14, deep: 18.5, colour: '#5b4a3c', band: '#20292c', house: { side: 1, from: 0.12, to: 0.42, floors: 3 } },
+  { way: 'last ship', from: 86, to: 226, bow: 1, nose: 34, left: -15.5, right: EDGE, deep: 9.5, colour: '#27404f', band: '#8a2f22', house: { side: -1, from: 0.06, to: 0.24, floors: 4 }, crane: 0.55 },
+];
+/** The house of a ship stays this far from the middle of the road on its deck. */
+const HOUSE = 7.4;
+/** The deck of a ship lies this much below the planks of the road. */
+const STEPDOWN = 0.32;
+
+/** A ship on its place: from the middle of its stern to its bow, with its deck. */
+export interface Berth { ship: Ship; /** The middle of the hull, `t` from 0 at one end of the road on it to 1 at the other. */ at: (t: number) => Frame; long: number; /** Half of its width, and how far to the right of the road its middle lies. */ half: number; mid: number }
+export function berth(ship: Ship): Berth {
+  const road = along(ship.way);
+  const [a, b] = [road(ship.from), road(ship.to)];
+  const long = Math.hypot(b.x - a.x, b.z - a.z);
+  const [tx, tz] = [(b.x - a.x) / long, (b.z - a.z) / long];
+  const line = (t: number): number => lerp(a.y, b.y, t);
+  // The planks lie on the deck everywhere, also where the road does not climb as evenly as the ship.
+  let low = 0;
+  for (let t = 0; t <= 1; t += 0.05) low = Math.min(low, road(lerp(ship.from, ship.to, t)).y - line(t));
+  const [half, mid] = [(ship.right - ship.left) / 2, (ship.right + ship.left) / 2];
+  return { ship, long, half, mid, at: (t) => ({ x: a.x + tx * long * t - tz * mid, z: a.z + tz * long * t + tx * mid, y: line(t) + low - STEPDOWN, tx, tz }) };
+}
+/** How wide a hull is at a distance from where its bow begins, from 1 to 0, at the deck and at the keel. */
+export const bowAt = (f: number, keel: number): number => Math.max(0.02, 1 - clamp(f + keel * 0.16 * f, 0, 1) ** (2.1 - keel * 0.7));
+
+/** The parts of a ship that are solid: its hull, its bow and the house on its deck. */
+function solidShip(s: Ship): Float32Array[] {
+  const { at, long, half, mid } = berth(s);
+  const [end, tip] = s.bow > 0 ? [1, 1 + s.nose / long] : [0, -s.nose / long];
+  const ring = (t: number, wide: number, keel: number): number[][] => [-1, 1].flatMap((side) => [from(at(t), side * half * wide, 0), from(at(t), side * half * keel, -s.deep)]);
+  const out = [hull([...ring(0, 1, 0.86), ...ring(1, 1, 0.86)])];
+  for (let i = 0; i < 4; i++) out.push(hull([i, i + 1].flatMap((k) => ring(lerp(end, tip, k / 4), bowAt(k / 4, 0), bowAt(k / 4, 1) * 0.86))));
+  const { side, from: a, to: b, floors } = s.house;
+  const [near, far] = houseOf(s);
+  out.push(hull([a, b].flatMap((t) => [near, far].flatMap((x) => [0, floors * 2.9].map((y) => from(at(t), side * x - mid, y))))));
+  return out;
+}
+/** From where to where the house on a ship reaches, to its own side of the road. */
+export const houseOf = (s: Ship): [near: number, far: number] => [HOUSE, Math.abs(s.house.side > 0 ? s.right : s.left) - 0.9];
+
+/** The lighthouse stands on a rock in front of the harbour, and its light can be seen from the whole north coast. */
+export const LIGHTHOUSE = { d: 7290, off: 27, rock: 8.5, foot: 5.5, wide: 4.2, narrow: 2.7, high: 41 };
+/** The gate over the finish line. */
+export const GATE = { d: FINISH, half: MAIN + 2.4, high: 9.2, thick: 0.55 };
+/** The boat shed behind the end of the road: how far behind it, half of its width, how high it is, and half of its depth. */
+export const SHED = { behind: 15, half: 17, high: 13, thick: 6 };
+/** The houses at the harbour, on the land side of the road: how far along it, and their colours. */
+export const HOUSES = [7206, 7228, 7251, 7273, 7296, 7319, 7342].map((d, i) => ({ d, off: -21.5 - (i % 3) * 0.8, long: 6.6 + (i % 2) * 1.2, deep: 4.4, high: 6 + ((i * 5) % 4) * 0.9, colour: ['#7a2b22', '#c9c4b4', '#2f5d62', '#b98a3a', '#394a5c', '#c9c4b4', '#6d3324'][i] }));
+
+const box = (p: Frame, x: number, z: number, low: number, high: number): Float32Array =>
+  hull([-z, z].flatMap((l) => [-x, x].flatMap((r) => [low, high].map((y) => from({ ...p, x: p.x + p.tx * l, z: p.z + p.tz * l }, r, y)))));
+/** The coast road at a distance along it, `off` metres to the right of its middle. */
+export function spot(d: number, off: number): Frame {
+  const [x, z] = beside(d, off);
+  const { tx, tz } = onCoast(d);
+  return { x, z, y: hill(d), tx, tz };
+}
+/** The middle of the boat shed. */
+export function shedAt(): Frame {
+  const p = onCoast(Infinity);
+  return { x: p.x + p.tx * SHED.behind, z: p.z + p.tz * SHED.behind, y: hill(Infinity), tx: p.tx, tz: p.tz };
+}
+const tower = (p: Frame, low: number, wide: number, high: number, narrow: number): Float32Array =>
+  hull(Array.from({ length: 10 }, (_, i) => (i / 5) * Math.PI).flatMap((a) => [[wide, low], [narrow, high]].map(([r, y]) => [p.x + Math.cos(a) * r, p.y + y, p.z + Math.sin(a) * r])));
+
+/** Everything solid that belongs to one place. */
+export function works(): Float32Array[] {
+  const out: Float32Array[] = [];
+  for (const c of CAVES) {
+    const road = along(c.way);
+    const { inside, outside } = VAULT;
+    for (let d = c.from; d < c.to - 0.1; d += PIECE) for (const side of [-1, 1]) for (let i = 1; i < inside.length; i++) {
+      // Each side is a row of blocks between the two outlines. Together they are an arch, which no single block could be.
+      out.push(hull([d, d + PIECE].flatMap((q) => [inside, outside].flatMap((l) => [l[i - 1], l[i]].map(([x, y]) => from(road(q), side * x, y))))));
+    }
+  }
+  out.push(...SHIPS.flatMap(solidShip));
+  const light = spot(LIGHTHOUSE.d, LIGHTHOUSE.off);
+  out.push(tower(light, -6, LIGHTHOUSE.rock, 1.4, LIGHTHOUSE.foot), tower(light, 0, LIGHTHOUSE.wide, LIGHTHOUSE.high, LIGHTHOUSE.narrow));
+  for (const side of [-1, 1]) out.push(box(spot(GATE.d, side * GATE.half), GATE.thick, GATE.thick, -2, GATE.high));
+  out.push(box(shedAt(), SHED.half, SHED.thick, -3, SHED.high));
+  for (const h of HOUSES) out.push(box(spot(h.d, h.off), h.deep, h.long, -3, h.high));
+  return out;
+}
+
+/** A tall rock in the sea has the corners of a boulder, pulled upwards. */
+export const STACK = 2.3;
+export const stackPoints = (variant: number): Float32Array => rockPoints(variant).map((v, i) => (i % 3 === 1 ? v * STACK : v));
+export const SHAPES: Record<string, PropShape> = {
+  stack: { solid: 'hulls', parts: (v) => [stackPoints(v)] },
+  // Thin posts with a lamp or a reflector. Nobody should be stopped by one.
+  marker: { solid: 'no' },
+  lamp: { solid: 'no' },
+};
+
+/** Places the rocks, and the posts that show the edge of the road in the dusk. */
+export function wild({ track, r, add, put, slope }: Scatter): void {
+  const { clear, off } = lie();
+  const taken: { x: number; z: number; r: number }[] = [];
+  const keep = (x: number, z: number, room: number): void => void taken.push({ x, z, r: room });
+  const free = (x: number, z: number, room: number): boolean => taken.every((q) => (q.x - x) ** 2 + (q.z - z) ** 2 > (q.r + room) ** 2);
+  for (const s of SHIPS) {
+    const b = berth(s);
+    for (let m = -s.nose; m <= b.long + s.nose; m += 8) { const p = b.at(m / b.long); keep(p.x, p.z, b.half + 2); }
+  }
+  for (const c of CAVES) { const road = along(c.way); for (let d = c.from - 4; d <= c.to + 4; d += 6) { const p = road(d); keep(p.x, p.z, 13.5); } }
+  // The broken pier stands in the water. Whoever falls short should land in the sea and not on a rock.
+  const pier = along('pier');
+  for (let d = 90; d < 340; d += 8) { const p = pier(d); keep(p.x, p.z, 9); }
+  const light = spot(LIGHTHOUSE.d, LIGHTHOUSE.off);
+  keep(light.x, light.z, LIGHTHOUSE.rock + 2);
+  for (const h of HOUSES) { const p = spot(h.d, h.off); keep(p.x, p.z, h.long + 3); }
+  const shed = shedAt();
+  for (const side of [-12, 0, 12]) keep(...(([x, , z]): [number, number] => [x, z])(from(shed, side, 0)), 10);
+
+  const inside = (x: number, z: number, room: number): boolean => Math.abs(x) < HALF[0] - room && Math.abs(z) < HALF[1] - room;
+  /** Tries a place beside the coast road. The rock has to stay `gap` metres away from every road, with all of it. */
+  const rock = (kind: string, d: number, o: number, scale: number, gap: number, low: number, high: number, sink: number): boolean => {
+    const [x, z] = beside(d, o);
+    const wide = scale * 1.25;
+    const y = track.heightAt(x, z);
+    if (!inside(x, z, wide + 2) || clear(x, z) < gap + wide || y < low || y > high || !free(x, z, wide * 0.6)) return false;
+    add(kind, x, z, scale, scale * sink);
+    keep(x, z, wide * 0.6);
+    return true;
+  };
+  const end = PLACES.quay + 130;
+  // Tall rocks stand in the sea, most of them in front of the headlands.
+  for (let i = 0; i < 260; i++) {
+    const d = r() * end;
+    const wild = Math.abs(onCoast(d + 60).tz * onCoast(d - 60).tx - onCoast(d + 60).tx * onCoast(d - 60).tz);
+    if (r() < 0.2 + wild) rock('stack', d, 46 + r() * r() * 150, 3.5 + r() * r() * 9, 14, -9, 0.4, 0.55);
+  }
+  // Boulders lie where the waves break, and under the cliffs on the other side.
+  for (let i = 0; i < 1500; i++) rock('rock', r() * end, 17 + r() * 22, 0.9 + r() * r() * 3, 4.5, -9, 2.6, 0.3);
+  for (let i = 0; i < 900; i++) {
+    const [d, o] = [r() * end, 15 + r() * 45];
+    const [x, z] = beside(d, -o);
+    if (slope(x, z) > 0.25) rock('rock', d, -o, 0.8 + r() * r() * 2.6, 5, 2.4, 200, 0.4);
+  }
+  // The posts stand on both sides of the coast road, wherever no other road leaves it. A lamp takes the place of some of them, on the side of the land.
+  for (let d = 24, n = 0; d < end; d += 15, n++) for (const side of [-1, 1]) {
+    const p = onCoast(Math.round(d / STEP) * STEP);
+    const o = side * (MAIN + 1.3);
+    const [x, z] = [p.x - p.tz * o, p.z + p.tx * o];
+    if (clear(x, z) < 0.9 || off(x, z) * side < 0) continue;
+    put(n % 4 === 0 && side < 0 ? 'lamp' : 'marker', x, z, Math.atan2(p.tx, p.tz) + (side > 0 ? Math.PI : 0));
+  }
+}
