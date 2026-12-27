@@ -62,6 +62,11 @@ export function seats(people: readonly { party: string; kind: VehicleKind }[]): 
   return out;
 }
 
+/** Whose vehicle somebody cannot have, because a friend who came before them has it: the vehicle, and the number of that friend. */
+export function gone(seats: readonly Seat[], wishes: readonly VehicleKind[], you: number): Map<VehicleKind, number> {
+  return new Map(seats.flatMap((s, id): [VehicleKind, number][] => (id < you && s.side === seats[you].side && s.kind === wishes[id] ? [[s.kind, id]] : [])));
+}
+
 /** Who is on which team in one match, who drives what there while no person does, and where they start. Every computer works out the same. */
 export class Crew {
   /** The team of every racer. */

@@ -10,6 +10,8 @@ export type Dirt = { value: number };
 export type Ill = { value: number };
 /** Nobody ever changes this one. */
 const WELL: Ill = { value: 0 };
+/** How much the bulbs of a dark map light up vehicles, and nothing else. All vehicles share it, and on most maps it is 0. */
+export const bulbs = { value: 0 };
 
 /** What a hard life does to armour: bare steel and rust along the edges of every sheet, rusty patches, and rivets. */
 const SCARS = /* glsl */ `
@@ -47,6 +49,19 @@ const GLOW = /* glsl */ `#include <emissivemap_fragment>
           float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0);
           totalEmissiveRadiance += ${GREEN} * ill * (tone * 0.35 + rim * 0.4 + max(uSick - 1.0, 0.0) * 1.5);`;
 
+/**
+ * Light from all around for vehicles alone, so that people can tell their colours apart at night. It is nearly white, because
+ * paint has to keep its own colour. What is grey or white shows well enough,
+ * and mud and rust are not worth a look, so they get less. The edges catch the pink bulbs on one side and the blue ones on the other.
+ */
+const lit = (paint: boolean): string => /* glsl */ `
+          vec3 upward = inverseTransformDirection(normal, viewMatrix);
+          float pale = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+          irradiance += uBulbs * (1.0 - 0.7 * smoothstep(0.06, 0.3, pale)) * (1.0 - 0.65 * ${paint ? 'max(grit, rust)' : 'grit'}) * mix(vec3(1.0, 0.82, 0.86), vec3(0.92, 0.95, 1.0), upward.y * 0.5 + 0.5);
+          float brink = 1.0 - saturate(dot(normal, geometryViewDir));
+          totalEmissiveRadiance += uBulbs * 0.05 * brink * brink * brink * mix(vec3(1.0, 0.12, 0.42), vec3(0.06, 0.72, 0.9), smoothstep(-0.5, 0.5, normal.x));
+          #include <lights_fragment_end>`;
+
 /** Paint, rubber and metal that pick up dust and mud, with a few chips and some shade underneath. */
 function worn(base: THREE.MeshStandardMaterial, paint: boolean, dirt: Dirt, wheel: boolean, ill: Ill): THREE.MeshStandardMaterial {
   const m = base.clone();
@@ -57,12 +72,14 @@ function worn(base: THREE.MeshStandardMaterial, paint: boolean, dirt: Dirt, whee
     s.uniforms.uTile = { value: noiseTile() };
     s.uniforms.uGrime = dirt;
     s.uniforms.uSick = ill;
+    s.uniforms.uBulbs = bulbs;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vO; varying vec3 vOn;\nattribute float aShine; varying float vShine; attribute vec4 aEdge; varying vec4 vEdge;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vO = position; vOn = normal; vShine = aShine; vEdge = aEdge * ${FAR.toFixed(2)};`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vO; varying vec3 vOn; varying float vShine; varying vec4 vEdge; uniform sampler2D uTile; uniform float uGrime, uSick;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vO; varying vec3 vOn; varying float vShine; varying vec4 vEdge; uniform sampler2D uTile; uniform float uGrime, uSick, uBulbs;')
+      .replace('#include <lights_fragment_end>', lit(paint))
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         vec2 gp = vec2(vO.z + vO.x * 0.83, vO.y - vO.x * 0.41);
         float g1 = texture2D(uTile, gp * 0.075).r, g2 = texture2D(uTile, gp * 0.31 + 0.37).r;

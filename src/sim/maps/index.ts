@@ -1,6 +1,7 @@
 import type { Mode } from '../arena';
 import { Track } from '../track';
 import { canyon } from './canyon';
+import { carnival } from './carnival';
 import { cauldron } from './cauldron';
 import { dunes } from './dunes';
 import { ember } from './ember';
@@ -20,6 +21,7 @@ export const MAPS = {
   cauldron,
   jungle,
   stormcoast,
+  carnival,
   ember,
   frost,
   gulch,

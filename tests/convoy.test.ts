@@ -3,7 +3,7 @@ import { earned } from '../src/garage';
 import { bodyOf, livery } from '../src/render/vehicles/livery';
 import { Watch, through } from '../src/watch';
 import { convoyOf, HELP, LAST_CALL, type Convoy } from '../src/sim/convoy';
-import { CREW, CREW_PAINT, CREWS, seats } from '../src/sim/crew';
+import { CREW, CREW_PAINT, CREWS, gone, seats } from '../src/sim/crew';
 import { wrecked } from '../src/sim/damage';
 import { mapsFor, trackOf, type MapId } from '../src/sim/maps';
 import { racing } from '../src/sim/out';
@@ -11,10 +11,8 @@ import { DT, initPhysics, Race, waitOf, type RaceEvent, type Racer } from '../sr
 import { waveAt } from '../src/sim/surf';
 import { add, len, sub, v3 } from '../src/sim/vec';
 import { KINDS, SPECS, type VehicleKind } from '../src/sim/vehicle';
-import { offerConvoy } from './convoymaps';
 
 beforeAll(initPhysics);
-offerConvoy();
 let race: Race;
 let game: Convoy;
 let on = false;
@@ -177,7 +175,7 @@ test('the tanker fills the boost of teammates near it, and of nobody else', () =
   expect(game.fills(r)).toBeNull();
 });
 
-test('whoever is wrecked comes back beside the nearest teammate ahead, and waits half as long', () => {
+test('whoever is wrecked comes back beside the nearest teammate ahead, and waits for a shorter time', () => {
   const r = make();
   const [near, far, foe] = [crew('bike'), crew('truck'), crew('buggy', 2)];
   clear(r, near, far, foe);
@@ -197,7 +195,7 @@ test('whoever is wrecked comes back beside the nearest teammate ahead, and waits
   let from = race.time;
   const beside = wreck(80);
   expect(Math.abs(beside - 380)).toBeLessThan(16);
-  expect(race.time - from).toBeCloseTo(wrecked('jeep') / 2, 1);
+  expect(race.time - from).toBeCloseTo(wrecked('jeep') * HELP.wait, 1);
   expect(len(sub(r.vehicle.pos, near.vehicle.pos))).toBeGreaterThan(3.5);
   run(3);
   // Nobody is near, so it is like in a race.
@@ -206,13 +204,13 @@ test('whoever is wrecked comes back beside the nearest teammate ahead, and waits
   expect(alone).toBeLessThan(330);
   expect(race.time - from).toBeCloseTo(wrecked('jeep'), 1);
   run(3);
-  // Whoever fell off the road has nothing to lie in, so they wait half as long on it.
+  // Whoever fell off the road has nothing to lie in, so they wait for a shorter time on it.
   put(r, 300);
   put(near, 380);
   r.trouble = 9;
   race.reset(r);
   expect(r.progress).toBeGreaterThan(360);
-  expect(r.wait).toBe(waitOf('jeep') / 2);
+  expect(r.wait).toBe(waitOf('jeep') * HELP.wait);
   run(3);
   // And the button takes nobody anywhere.
   put(r, 300);
@@ -419,4 +417,45 @@ test('a whole convoy gets to the bottom, and somebody of another team never lies
   // The first one was not long before the last one.
   const at = game.team(game.table[0]).map((r) => r.finishedAt!);
   expect(Math.max(...at) - Math.min(...at)).toBeLessThan(60);
+});
+
+test('whoever does nothing is driven by a bot and earns nothing, and whoever drives earns everything', () => {
+  const drive = (busy: (t: number) => boolean): Racer => {
+    const me = make(['jeep']);
+    game.sit(me);
+    while (race.time < 60) {
+      game.nap!.tick(busy(race.time));
+      race.step();
+    }
+    return me;
+  };
+  const idle = drive(() => false);
+  expect(idle.bot).toBe(true);
+  expect(idle.progress).toBeGreaterThan(300);
+  expect(game.worth(idle)).toBe(0);
+  // Only one touch, during the countdown, is as good as none.
+  const early = drive((t) => t < 0);
+  expect(game.worth(early)).toBe(0);
+  // On a straight road a phone needs a touch only now and then.
+  const calm = drive((t) => Math.floor(t) % 8 === 0);
+  expect(calm.bot).toBe(false);
+  expect(game.worth(calm)).toBeGreaterThanOrEqual(0.7);
+  const half = drive((t) => t < 30);
+  expect(half.bot).toBe(true);
+  expect(game.worth(half)).toBeGreaterThan(0.3);
+  expect(game.worth(half)).toBeLessThan(0.55);
+  // A page that loads itself again goes on from there, and whoever has only just come starts afresh.
+  const { kept } = game.nap!;
+  game.sit(half, 0, JSON.parse(JSON.stringify(kept)));
+  expect(game.nap!.share(60)).toBeCloseTo(0.5, 1);
+  game.sit(half, null);
+  game.nap!.tick(true);
+  expect(game.nap!.share(race.time + 5)).toBe(1);
+});
+
+test('a vehicle is gone for whoever comes after a friend who has it, and for nobody else', () => {
+  const people = [{ party: 'A', kind: 'jeep' }, { party: 'A', kind: 'jeep' }, { party: 'B', kind: 'jeep' }, { party: 'A', kind: 'bike' }] as const;
+  const [all, wishes] = [seats(people), people.map((p) => p.kind)];
+  expect(all[1].kind).not.toBe('jeep');
+  expect([0, 1, 2, 3].map((you) => [...gone(all, wishes, you)])).toEqual([[], [['jeep', 0]], [], [['jeep', 0]]]);
 });

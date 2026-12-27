@@ -11,6 +11,7 @@ import { Effects } from './effects';
 import { ConvoyHud } from './convoyhud';
 import { FlagHud } from './flaghud';
 import { portraitOf } from './faces';
+import { write } from './arenahud';
 import { Hud, set } from './hud';
 import { HillHud } from './hillhud';
 import { InfectedHud } from './infectedhud';
@@ -25,6 +26,7 @@ import { Link } from './net/link';
 import { BUILD, isKind } from './net/wire';
 import { BUTTON } from './pad';
 import { PadMenu } from './padmenu';
+import { bulbs } from './render/body';
 import { Actors } from './render/actors';
 import { CalamityModel } from './render/calamity';
 import { PickupModels } from './render/pickups';
@@ -51,7 +53,7 @@ import { VoteCards, type Vote } from './vote';
 import { screenNow } from './screen';
 import { Settings } from './settings';
 import { through, Watch } from './watch';
-import { CAST, characterOf, isBite, type Bite } from './sim/cast';
+import { CAST, characterOf, isBite, namesOf, type Bite } from './sim/cast';
 import { moveOf } from './sim/moves';
 import { CHAINED, gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
@@ -62,6 +64,8 @@ import { isMap, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
 import type { Award } from './sim/style';
 import { TEAMS } from './sim/arena';
 import { convoyOf } from './sim/convoy';
+import { gone } from './sim/crew';
+import type { Awake } from './sim/nap';
 import { teamOf } from './sim/teams';
 import { add, v3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
@@ -84,7 +88,9 @@ const wears = (id: number): Outfit => {
   const { tyres: _, ...parts } = worn[id] ?? gearOf(outfitOf(id));
   return race?.racers[id]?.vehicle.chains ? { ...parts, tyres: CHAINED } : parts;
 };
-const spare = (id: number): string => (current !== 'menu' && race ? race.castOf(id) : characterOf(id)).name;
+/** The names of everybody in a convoy, where a person can have the name of a bot from the room. */
+let billed: string[] = [];
+const spare = (id: number): string => (current !== 'menu' && race?.crew && billed[id]) || (current !== 'menu' && race ? race.castOf(id) : characterOf(id)).name;
 /** Bots share the other names with people who have not given one. Only you are called You then. */
 const nameOf = (id: number): string =>
   (id === mine ? plate.name || 'You' : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || spare(id);
@@ -548,26 +554,29 @@ function outdated(code: string, build: string, anyway = false): boolean {
   location.reload();
   return true;
 }
-/** How much boost was left in this race before the page loaded itself again. The server does not know. */
-function keptFuel(seed: number): number | undefined {
-  const [of, left] = JSON.parse(sessionStorage.getItem('fuel') ?? '[]') as number[];
-  sessionStorage.removeItem('fuel');
-  return of === seed ? left : undefined;
+/** What this page knew before it loaded itself again: how much boost was left, and for how long somebody had driven. The server does not know. */
+interface Known { seed: number; fuel: number; awake?: Awake }
+function keptFor(seed: number): Known | undefined {
+  const known = JSON.parse(sessionStorage.getItem('known') ?? 'null') as Known | null;
+  return known?.seed === seed ? known : undefined;
 }
 addEventListener('pagehide', () => {
-  if (link?.following && race) sessionStorage.setItem('fuel', JSON.stringify([raceSeed, race.racers[mine].fuel]));
+  if (link?.following && race) sessionStorage.setItem('known', JSON.stringify({ seed: raceSeed, fuel: race.racers[mine].fuel, awake: convoyOf(race)?.nap?.kept } satisfies Known));
 });
 const MISSED = 'They are racing. You are in the next one';
+/** What a friend has whom somebody would have to share a vehicle with in a convoy, and what they get instead. They see it wherever there is still time to pick something else. */
+function swapped(l: Lobby): string {
+  const seat = l.seats?.[l.you];
+  if (!seat || seat.kind === l.kinds[l.you]) return '';
+  const who = gone(l.seats!, l.kinds, l.you).get(l.kinds[l.you]);
+  return who === undefined ? `You get the ${seat.kind}` : `${l.names[who] || characterOf(who).name} has the ${l.kinds[l.you]}. You get the ${seat.kind}`;
+}
 /** What there is to say about the room that somebody is in, when nothing else has happened. */
 function about(l: Lobby): string {
   if (l.busy) return 'The server is busy. The race starts as soon as another one ends';
   if (l.racing) return l.late ? 'They are racing. Jump in, or wait for the next one' : MISSED;
-  const seat = l.seats?.[l.you];
-  if (seat && seat.kind !== l.kinds[l.you]) {
-    // They see it here, and also what they get, while there is still time to pick something else.
-    const who = l.seats!.findIndex((s) => s.side === seat.side && s.kind === l.kinds[l.you]);
-    return `${nameOf(who)} has the ${l.kinds[l.you]}. You get the ${seat.kind}`;
-  }
+  const other = swapped(l);
+  if (other) return other;
   if (l.match === null) return l.kinds.length > 1 ? '' : 'Send friends this code, or find a match';
   const others = l.mates.filter((m) => !m).length;
   return others ? '' : 'Bots fill the empty places';
@@ -618,7 +627,8 @@ function meet(code?: string): void {
       useMap(map, what);
       late = others;
       startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures, chained, sides });
-      race!.racers[you].fuel = keptFuel(seed) ?? fuel;
+      race!.racers[you].fuel = keptFor(seed)?.fuel ?? fuel;
+      sessionStorage.removeItem('known');
     } else {
       // Somebody may have jumped in meanwhile.
       race!.chain(chained);
@@ -829,6 +839,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     banners = new CrewMarks(race, convoy, actors, mine);
     scene.add(banners.group);
   }
+  convoy?.sit(race.racers[mine], friends && late.includes(mine) ? null : 0, friends && keptFor(friends.seed)?.awake);
   if (!friends) late = [];
   mark();
   menu.group.visible = false;
@@ -858,6 +869,7 @@ function swap(kind: VehicleKind): void {
 /** Hangs the discs over the other vehicles, once at the start and again when somebody takes over a bot. */
 function mark(): void {
   if (!race || !actors) return;
+  billed = race.crew ? namesOf(race.racers.map((r) => race!.castOf(r.id).name), called) : [];
   // Whoever has jumped in drives as a person now, and not as the bot whose vehicle they took.
   for (const id of late) race.racers[id].bot = false;
   const old = discs;
@@ -960,6 +972,11 @@ const CHEERS = 7000;
 let coming: MapId | null = null;
 let comingAt = 0;
 let lastLeft = 0;
+/** Tells people in the garage and behind the podium when a friend has their vehicle. They do not see the room, and the start may be only a press away. */
+function warn(): void {
+  const text = link && menu.lobby && nextGame()?.mode === 'convoy' ? swapped(menu.lobby) : '';
+  for (const q of ['#garage .swap', '#results .swap']) write(q, text);
+}
 /** Says what comes after this race and when, and gets it ready. Call it once per frame. */
 function upcoming(now: number, dt: number): void {
   const done = current === 'results';
@@ -1093,6 +1110,7 @@ function soften(garage: boolean): void {
   const { air } = stage;
   ambient.intensity = air.ambient * (garage ? air.garage : 1);
   scene.environmentIntensity = air.shine * (garage ? air.garage : 1);
+  bulbs.value = garage ? 0 : air.bulbs;
 }
 const paint = (dt = 0): void => {
   const near = menu.group.visible || podium ? camera.position.distanceTo(focus) : 0;
@@ -1230,6 +1248,7 @@ function frame(now: number): void {
     const me = race.racers[mine];
     input.read(dt * PACE, me.controls, Math.abs(me.vehicle.speed));
     tester?.steer(dt * PACE, input);
+    convoyOf(race)?.nap?.tick(input.busy);
     if (autopilot) me.bot = true;
     while (acc >= DT) {
       race.step();
@@ -1282,6 +1301,7 @@ function frame(now: number): void {
     }
   }
   if (current !== 'menu') upcoming(now, dt);
+  if (current !== 'race') warn();
   cards.show(voteNow());
   moveCamera(dt);
   if (current === 'race' && actors) {
@@ -1294,7 +1314,8 @@ function frame(now: number): void {
   if (foot && camera.position.distanceToSquared(foot as THREE.Vector3) < 170 ** 2 && Math.random() < dt * 14) {
     fx.emit(add(foot, v3((Math.random() - 0.5) * 13, 0.4, Math.random() * 3)), v3(0, 1.6, 1.4), { colour: '#f4fcff', size: 4, life: 3, alpha: 0.42, grow: 1.4 });
   }
-  stage.timed(race?.time ?? 0, camera.position);
+  // The rules move in steps, and the picture shows what lies between the last two of them, as it does for the vehicles.
+  stage.timed(race ? race.time - DT * (1 - acc / DT) : 0, camera.position, race);
   stage.tick(clockT, dt, camera);
   soften(menu.group.visible || !!podium);
   sun.at(focus);

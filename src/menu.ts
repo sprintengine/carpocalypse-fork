@@ -8,7 +8,7 @@ import { PRICE, type Garage } from './garage';
 import { WORDS } from './modes';
 import { Pick } from './pick';
 import { screenNow } from './screen';
-import { CREW_PAINT } from './sim/crew';
+import { CREW_PAINT, gone } from './sim/crew';
 import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
 import { MAPS, type MapId, type Mode } from './sim/maps';
 import type { Track } from './sim/track';
@@ -407,7 +407,16 @@ export class Menu {
     $('#does').replaceChildren(name, ` ${DOES[this.kind][1]}`);
     document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${bars(this.kind, chained)[i]}%`));
     $('#chains').ariaPressed = String(chained);
-    for (const b of document.querySelectorAll<HTMLElement>('#picks [data-kind]')) b.ariaPressed = String(b.dataset.kind === this.kind);
+    // In a convoy, whoever came first keeps their vehicle, so the others see their picture on it.
+    const theirs = this.lobby?.seats && gone(this.lobby.seats, this.lobby.kinds, this.lobby.you);
+    for (const b of document.querySelectorAll<HTMLElement>('#picks [data-kind]')) {
+      const kind = b.dataset.kind as VehicleKind;
+      const who = theirs?.get(kind);
+      b.ariaPressed = String(kind === this.kind);
+      b.classList.toggle('gone', who !== undefined);
+      b.ariaLabel = who === undefined ? ABOUT[kind].name : `${ABOUT[kind].name}, taken by ${this.nameOf(who)}`;
+      b.replaceChildren(...[who === undefined ? null : portraitOf(this.faceOf(who))].filter((f) => f !== null));
+    }
     const { trying, kept } = this.garage;
     $('#points').textContent = `${kept.points} points`;
     const worn = Object.values(this.garage.shown) as PartName[];

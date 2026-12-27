@@ -1,6 +1,6 @@
 import { racing } from '../sim/out';
 import { DT, Race, type Racer } from '../sim/race';
-import { isBite, type Bite } from '../sim/cast';
+import { CAST, isBite, type Bite } from '../sim/cast';
 import { seats } from '../sim/crew';
 import { gearFrom, type Gear } from '../sim/gear';
 import { OUTBREAK } from '../sim/infected';
@@ -283,6 +283,13 @@ export class Room {
     if (own.length) return own;
     const here = new Set(this.players.map((q) => this.had.get(q.token)));
     const free = spare.filter((r) => !here.has(r.id));
+    if (race!.crew) {
+      // Friends are on one team, whatever strangers have left behind on another.
+      const { side } = race!.crew;
+      const theirs = this.players.filter((q) => q !== p && q.party === p.party && this.had.has(q.token)).map((q) => side[this.had.get(q.token)!]);
+      const beside = free.filter((r) => theirs.includes(side[r.id]));
+      if (beside.length) return beside;
+    }
     // Whoever leaves the room and comes in again is a stranger to it. Where people can be out for good, strangers first get the racers that others have left behind.
     const left = race!.rules && !race!.contest ? free.filter((r) => [...this.had.values()].includes(r.id)) : [];
     return [left, free, spare].find((all) => all.length)!;
@@ -326,15 +333,24 @@ export class Room {
     Object.assign(p, { id, ready: false, spell: (p.spell + 1) % 256, heardAt: this.now(), stamp: 0, stampAt: this.now(), mine: null });
     while (this.names.length <= id) this.names.push('');
     while (this.faces.length <= id) this.faces.push('');
-    this.names[id] = p.name;
+    // Whoever comes back to the same vehicle keeps the name that they had there.
+    this.names[id] = '';
+    const name = (this.names[id] = this.nameOf(p));
     this.faces[id] = p.face;
     if (id >= this.kinds.length && !this.late.includes(id)) this.late.push(id);
     race.late.add(id);
     // They bring their own chains, or none.
     race.racers[id].vehicle.chains = !!p.gear.tyres;
     this.begin(p);
-    for (const q of this.players) if (q !== p && q.id >= 0) this.tell(q, { t: 'late', id, name: p.name, face: p.face, chains: !!p.gear.tyres });
+    for (const q of this.players) if (q !== p && q.id >= 0) this.tell(q, { t: 'late', id, name, face: p.face, chains: !!p.gear.tyres });
     this.tellRoom();
+  }
+
+  /** Their name in the race. In a convoy the numbers on the grid say nothing about who that is, so whoever has no name keeps the one that friends have seen in the room, or gets one that nobody has. */
+  private nameOf(p: Player): string {
+    if (p.name || this.mode !== 'convoy') return p.name;
+    const { name } = CAST[this.players.indexOf(p) % CAST.length];
+    return this.names.includes(name) ? CAST.find((c) => !this.names.includes(c.name))!.name : name;
   }
 
   /** In a convoy: a bot on the team of their friends, or else on the one with the fewest people. If they can, they get the vehicle that they have picked. */
@@ -491,7 +507,8 @@ export class Room {
     const crew = this.mode === 'convoy' ? seats(grid) : null;
     this.sides = crew?.map((s) => s.side) ?? [];
     this.kinds = crew?.map((s) => s.kind) ?? grid.map((p) => p.kind);
-    this.names = grid.map((p) => p.name);
+    this.names = [];
+    for (const p of grid) this.names.push(this.nameOf(p));
     this.faces = grid.map((p) => p.face);
     this.gears = grid.map((p) => p.gear);
     this.late = [];
@@ -552,8 +569,8 @@ export class Room {
     // A page can stop for a moment, or the connection.
     if (p.stampAt - p.heardAt > GAP) p.behind = true;
     const { steer, throttle, brake, boost } = m.me.controls;
-    // Behind the finish the vehicle drives itself, and whoever is out drives nothing.
-    if ((steer || throttle || brake || boost) && racing(this.race.racers[p.id])) this.stirred = true;
+    // The gas of a phone is always down, and a bot may be driving there. Behind the finish the vehicle drives itself, and whoever is out drives nothing.
+    if (!m.still && (steer || throttle || brake || boost) && racing(this.race.racers[p.id])) this.stirred = true;
     p.heardAt = p.stampAt;
     // After a hold-up many of these arrive at once. Only the last one counts, or the vehicle would jump back first.
     // But a bomb that one of the others told of must not get lost with it.
@@ -652,7 +669,8 @@ export class Room {
 
   /** Every screen shows the same awards, so they come from here. */
   private praise(): void {
-    const done = this.players.filter((p) => p.id >= 0 && !racing(this.race!.racers[p.id]));
+    // At the end of a convoy the losers may still be on the road, and they see the results as well.
+    const done = this.players.filter((p) => p.id >= 0 && this.through(p));
     if (!done.length) return;
     const { awards } = this.race!;
     for (const p of done) this.tell(p, { t: 'awards', awards });

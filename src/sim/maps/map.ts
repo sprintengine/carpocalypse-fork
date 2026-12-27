@@ -1,5 +1,6 @@
 import type { Arena, Mode } from '../arena';
 import type { Cliff } from '../cliffs';
+import type { Fair } from '../fair';
 import type { PropKind, PropShape } from '../props';
 import type { Shore } from '../surf';
 import type { Track } from '../track';
@@ -165,7 +166,7 @@ export interface MapData {
   /** What else people can play on these roads, besides a plain race. Each of them needs its rules in `ROADS`. */
   also?: Mode[];
   /** A look of its own. Without one, a map with ways is a mountain in the snow, or a volcano where it has lava. */
-  look?: 'jungle' | 'scrap' | 'coast';
+  look?: 'jungle' | 'scrap' | 'coast' | 'carnival';
   /** The kinds of ground that the ways are made of. Only a map with a `net` uses them. */
   grounds?: Record<string, Ground>;
   /**
@@ -175,6 +176,8 @@ export interface MapData {
   lava?: (x: number, z: number) => number;
   /** Waves that wash over the road, and blowholes. Only a map with a `net` can have them. The sea gives back whoever falls into it at once. */
   shore?: Shore;
+  /** A clown that bites, a floor that turns, bumpers and popcorn. */
+  fair?: Fair;
   /** How well tyres hold, from 0 to 1. It is 1 everywhere when it is left out. */
   grip?: (x: number, z: number) => number;
   /** The lap. It is a closed loop, and its first point is where lap position 0 is. */
