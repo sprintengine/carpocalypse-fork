@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, expect, test } from 'vitest';
-import { newsOf, opens } from '../src/heisthud';
+import { endOf, newsOf, opens } from '../src/heisthud';
 import { HEIST, heistOf, RAM, WORTH, type Heist, type Hit } from '../src/sim/heist';
 import { trackOf } from '../src/sim/maps';
 import { DT, initPhysics, Race, waitOf, type RaceEvent, type Racer } from '../src/sim/race';
@@ -451,14 +451,28 @@ test('whoever has the most points wins', () => {
   expect(b.place).toBe(1);
 });
 
+test('after a round everybody reads who has won, why, and who drives next', () => {
+  const called = (id: number): string => ['Ada', 'Ben', 'Cleo'][id];
+  const end = (mine: number, how: Heist['how'], last: number, next: number): string[] => {
+    const { won, good, why, next: then } = endOf(mine, { driver: 0, how, last, next }, called);
+    return [won, String(good), why, then];
+  };
+  expect(end(1, 'blown', 2, 1)).toEqual(['The attackers win!', 'true', 'Cleo blew it up', 'Next: you drive the tanker!']);
+  expect(end(0, 'blown', 2, 1)).toEqual(['The attackers win!', 'false', 'Cleo blew it up', 'Next: Ben drives the tanker']);
+  expect(end(2, 'home', 1, 1)).toEqual(['The tanker wins!', 'false', 'Ada got to the green light', 'Next: Ben drives the tanker']);
+  expect(end(0, 'home', 1, -1).slice(0, 3)).toEqual(['The tanker wins!', 'true', 'You got to the green light']);
+  expect(end(2, 'late', 1, 1)[2]).toMatch(/too slow/);
+});
+
 test('everybody reads in plain words which side they are on, and how the round ended', () => {
   const called = (id: number): string => ['Ada', 'Ben', 'Cleo'][id];
-  const said = (mine: number, e: Parameters<typeof newsOf>[0], how: Heist['how'] = null, last = -1): string | undefined => newsOf(e, mine, { driver: 0, how, last, missed: false }, called, 6)?.text;
+  const said = (mine: number, e: Parameters<typeof newsOf>[0], how: Heist['how'] = null, last = -1): string | undefined => newsOf(e, mine, { driver: 0, how, last, passed: 2 }, called, 6)?.text;
   const e = { id: 0, at: v3() };
   expect(said(0, { type: 'round', what: 'begins', ...e })).toMatch(/You drive the tanker/);
-  expect(said(1, { type: 'round', what: 'begins', ...e })).toMatch(/Ada drives the tanker/);
+  expect(said(1, { type: 'round', what: 'begins', ...e })).toMatch(/Blow up the tanker/);
   expect(said(1, { type: 'tanker', what: 'blown', ...e }, 'blown', 1)).toMatch(/You blew it up/);
   expect(said(2, { type: 'tanker', what: 'blown', ...e }, 'blown', 1)).toMatch(/Ben blew it up/);
-  expect(said(1, { type: 'tanker', what: 'home', ...e }, 'home')).toMatch(/Ada got away/);
+  expect(said(1, { type: 'tanker', what: 'home', ...e }, 'home')).toMatch(/got away/);
+  expect(said(0, { type: 'tanker', what: 'passed', ...e })).toMatch(/5 green lights/);
   expect(said(1, { type: 'round', what: 'ends', ...e }, 'late')).toMatch(/Out of time/);
 });

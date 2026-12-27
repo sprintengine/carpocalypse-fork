@@ -59,6 +59,8 @@ export class Effects {
   private readonly fallen = new Set<number>();
   /** Who blows up once more, and when. */
   private readonly pops: { id: number; at: number }[] = [];
+  /** How much of the tanker was left in the last frame, from 0 to 1. */
+  private health = 1;
   private lavaHeard = 0;
   private lavaIn = 0;
   /** Whom a missile of this player would go after. It looks for them only a few times a second. */
@@ -274,6 +276,19 @@ export class Effects {
     for (const late of [0.3, 0.75, 1.3]) this.pops.push({ id: e.id, at: race.time + late * PACE });
   }
 
+  /** Every hit on the tanker is seen and heard, also by whoever is far away from it. */
+  private hurt({ stage: { fx }, race, actors, mine, demo }: Playing): void {
+    const game = heistOf(race);
+    if (!game || demo) return;
+    const lost = this.health - game.whole;
+    this.health = game.whole;
+    if (lost < 0.001) return;
+    const { position: at } = actors.list[game.driver].model.root;
+    fx.burst(add(at, v3(0, 1.4, 0)), this.lean ? 6 : 12, 7, 5, { kind: 'glow', colour: '#fff3c4', size: 1.1, life: 0.35, alpha: 1, grow: 0.6 });
+    this.sound.struck('flip', Math.max(0.5, 1 - this.camera.position.distanceTo(at) / 90));
+    if (game.driver === mine) this.chase.jolt(0.3 + lost * 3);
+  }
+
   /** The tanker smokes when half of its health is gone, and burns when only a quarter is left. People see that from far away. */
   private suffering(dt: number, { stage: { fx }, race, actors, mine }: Playing): void {
     const game = heistOf(race);
@@ -453,7 +468,7 @@ export class Effects {
     if (!me) return;
     this.chase.jolt(e.move === 'flip' ? 0.35 : 0.22);
     // Once they have used it, they know the button.
-    $('#move').classList.add('known');
+    for (const e of document.querySelectorAll('#move, .trick')) e.classList.add('known');
   }
 
   /** The smoke behind missiles that are near enough to be seen. */
@@ -472,7 +487,7 @@ export class Effects {
   }
 
   /** The button of the special move, the bracket around whoever a missile would hit, and the warning about one. Call it after the camera has moved. */
-  trick(dt: number, { race, actors, mine }: Playing, behind: boolean): void {
+  trick(dt: number, { race, actors, mine, heist }: Playing, behind: boolean): void {
     const { camera } = this;
     const { moves, racers } = race;
     const me = racers[mine];
@@ -503,11 +518,14 @@ export class Effects {
       if (seen) aim.style.transform = `translate(${((this.spot.x * 0.5 + 0.5) * screenNow.wide).toFixed(1)}px, ${((0.5 - this.spot.y * 0.5) * screenNow.high).toFixed(1)}px) scale(${size.toFixed(2)})`;
     }
     aim.classList.toggle('on', seen);
+    // In a heist the button asks to be pressed until they have done so once.
+    document.body.classList.toggle('aims', seen);
     let chaser = Infinity;
     for (const m of moves.missiles) if (m.at === mine) chaser = Math.min(chaser, camera.position.distanceTo(m.pos as THREE.Vector3));
     if (this.doomed && chaser > 40) chaser = 40;
     document.body.classList.toggle('hunted', chaser < Infinity);
-    const danger = this.doomed ? DISASTER[race.pickups!.theme] : 'Missile';
+    // The driver of a tanker can do something about it.
+    const danger = this.doomed ? DISASTER[race.pickups!.theme] : !heist ? 'Missile' : ready ? 'Rocket! Drop oil' : me.fuel > 0.15 && chaser > 45 ? 'Rocket! Boost' : 'Rocket!';
     if ($('#hunted').textContent !== danger) $('#hunted').textContent = danger;
     if (chaser === Infinity) this.warnIn = 0;
     else if ((this.warnIn -= dt) <= 0) {
@@ -542,6 +560,7 @@ export class Effects {
     this.sea.tick(on);
     this.rides.tick(dt, on);
     this.burning(dt, on);
+    this.hurt(on);
     this.suffering(dt, on);
     const lives = hardcoreOf(race);
     for (const r of race.racers) {

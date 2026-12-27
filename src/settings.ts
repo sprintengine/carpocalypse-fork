@@ -176,7 +176,7 @@ export class Settings {
     this.input.bindings = to;
     localStorage.setItem('controls', JSON.stringify(to));
     // The boost, the bomb or the special move may have moved, so the race says again which key it is.
-    for (const q of ['#fuel', '#bomb', '#move']) document.querySelector(q)!.classList.remove('known');
+    for (const q of ['#fuel', '#bomb', '#move', '.trick']) document.querySelector(q)!.classList.remove('known');
     this.write();
   }
 
