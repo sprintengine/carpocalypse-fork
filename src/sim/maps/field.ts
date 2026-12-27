@@ -65,21 +65,22 @@ export class Yard {
 
 /** Round hills, as x, z, radius and height. */
 export type Hill = readonly [x: number, z: number, radius: number, height: number];
-/** Ramps that stand on their own, as x, z, the way they throw people, length, half width and height. */
-export type Kick = readonly [x: number, z: number, way: number, long: number, half: number, height: number];
+/** Ramps that stand on their own, as x, z, the way they throw people, length, half width, height, and how long the slope behind the lip is, 16 when left out. */
+export type Kick = readonly [x: number, z: number, way: number, long: number, half: number, height: number, back?: number];
 
 const smooth = (a: number, b: number, v: number): number => {
   const t = max(0, min(1, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
 export const hillsAt = (hills: readonly Hill[], x: number, z: number): number => hills.reduce((y, [a, b, r, h]) => y + h * (1 - smooth(0, 1, hypot(x - a, z - b) / r)), 0);
-/** The height of the highest ramp here. Behind the lip a ramp slopes down, so that nobody gets stuck against it. */
+/** The height of the highest ramp here. Behind the lip a ramp slopes down, and gets flatter towards its foot, so that whoever comes from the other side drives over it. */
 export function kicksAt(kicks: readonly Kick[], x: number, z: number): number {
   let y = 0;
-  for (const [a, b, way, long, half, h] of kicks) {
+  for (const [a, b, way, long, half, h, back = 16] of kicks) {
     const [along, side] = [(x - a) * cos(way) - (z - b) * sin(way), abs((x - a) * sin(way) + (z - b) * cos(way))];
-    if (along < 0 || along > long + 7) continue;
-    const up = along < long ? (along / long) ** 1.6 : 1 - smooth(0, 7, along - long);
+    if (along < 0 || along > long + back) continue;
+    // The lip goes on for a metre, or the ground, which has a corner every two metres, would cut it off.
+    const up = along < long ? (along / long) ** 1.6 : (1 - max(0, along - long - 1) / (back - 1)) ** 2;
     y = max(y, h * up * (1 - smooth(half, half + 3, side)));
   }
   return y;

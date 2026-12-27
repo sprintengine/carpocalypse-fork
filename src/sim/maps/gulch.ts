@@ -22,15 +22,18 @@ const { hypot, sin, cos, abs, sign, min, max, PI } = Math;
 const middle = (x: number): number => -16 * sin((x / LONG) * PI);
 const [BX, BZ] = [-206, middle(-206)];
 
-/** The high road: how high it lies, between where it climbs on each side, and how wide it is. `gap` is half of the hole in its middle, with a ramp of that length and height on both sides. */
-const HIGH = { up: 9, from: 118, to: 182, half: 10, gap: 12, ramp: 20, rise: 2.6 };
+/**
+ * The high road: how high it lies, between where it climbs on each side, and how wide it is. `side` is how wide the slope down to the floor is,
+ * which people can drive up. `gap` is half of the hole in its middle, with a ramp of that length and height on both sides.
+ */
+const HIGH = { up: 9, from: 118, to: 190, half: 10, side: 21, gap: 12, ramp: 20, rise: 2.6 };
 /** The middle of the high road, seen from the middle of the canyon. */
 const ledge = (x: number): number => 118 - 24 * smoothstep(HIGH.from, HIGH.to, abs(x));
 /** How far a place is from the middle of the high road on its side. It is positive towards the middle of the canyon. */
 const offLedge = (x: number, z: number): number => ledge(x) - abs(z - middle(x));
 
-/** The flat rock: its middle, the way that people leap off it, half of its length and width, how high it is, and its run-up. */
-export const ANVIL = { x: -80, z: 49, way: 0.4445, long: 14, half: 9.5, high: 7.5, climb: 46, track: 7, lip: 1.5 };
+/** The flat rock: its middle, the way that people leap off it, half of its length and width, how high it is, its run-up, and how wide the slopes beside it are. */
+export const ANVIL = { x: -80, z: 49, way: 0.4445, long: 14, half: 9.5, high: 7.5, climb: 46, track: 7, lip: 1.5, skirt: 15 };
 /** A place seen from the rock: along the way that people leap, and across it. */
 const onAnvil = (x: number, z: number): [along: number, across: number] => {
   const [dx, dz] = [x - ANVIL.x, z - ANVIL.z];
@@ -39,8 +42,8 @@ const onAnvil = (x: number, z: number): [along: number, across: number] => {
 
 /** Ramps of packed earth. The first one leads over the back wall of the fort, and the next two throw people past the giant geyser. */
 const KICKS: Kick[] = [
-  [-254, BZ, 0, 13, 6.5, 4.4], [-54, -15, 0, 16, 6.5, 4.6], [15, 56, PI / 2, 16, 6.5, 4.6],
-  [-158, 44, 0.25, 16, 6, 3.6], [-134, -42, -0.2, 16, 6, 3.6], [-112, 94, 0.05, 17, 6, 3.8], [-92, -84, 0.15, 16, 5.5, 3.4], [-226, -40, 0.2, 15, 6, 3.4],
+  [-254, BZ, 0, 13, 6.5, 4.4, 7], [-54, -15, 0, 16, 6.5, 4.6], [15, 56, PI / 2, 16, 6.5, 4.6],
+  [-158, 44, 0.25, 16, 6, 3.6], [-134, -42, -0.2, 16, 6, 3.6], [-112, 94, 0.05, 17, 6, 3.8], [-94, -76, 0, 16, 5.5, 3.6], [-226, -40, 0.2, 15, 6, 3.4],
 ];
 const HILLS: Hill[] = [[-122, 10, 16, 3.6], [-44, 90, 15, 3.4], [-36, -84, 14, 3], [-206, 66, 17, 4.2], [-160, -76, 15, 3.4], [-88, -30, 12, 2.4]];
 /** Fields of waves, as x, z, radius, height, distance between two of them, and their direction. */
@@ -64,22 +67,28 @@ function rim(x: number, z: number): number {
 }
 const rough = (x: number, z: number): number => (noise(x, z) + noise(-x, -z)) / 2;
 
+/** A slope from 1 down to 0 between two places, which gets flatter towards its foot, so that nobody hits it with the nose. */
+const foot = (from: number, to: number, v: number): number => (1 - max(0, min(1, (v - from) / (to - from)))) ** 2;
+
 /** How high the flat rock and its run-up stand here above the floor. */
 function anvil(x: number, z: number): number {
-  const { long, half, high, climb, track, lip } = ANVIL;
+  const { long, half, high, climb, track, lip, skirt } = ANVIL;
   const [a, b] = onAnvil(x, z);
-  if (a < -long - climb || a > long + 4 || abs(b) > half + 5) return 0;
-  const run = high * smoothstep(track + 3.5, track, abs(b)) * max(0, min(1, (a + long + climb) / climb));
-  const top = smoothstep(half + 3, half, abs(b)) * smoothstep(-long - 3, -long, a) * (high + lip * max(0, (a + 2) / (long + 2)) ** 1.7);
+  if (a < -long - climb || a > long + 4 || abs(b) > half + skirt) return 0;
+  const run = high * foot(track, track + skirt, abs(b)) * max(0, min(1, (a + long + climb) / climb));
+  // On the side of the geyser it is steep, because people are lifted onto it there.
+  const top = (b < 0 ? smoothstep(half + 3, half, -b) : foot(half, half + skirt, b)) * smoothstep(-long - 3, -long, a) * (high + lip * max(0, (a + 2) / (long + 2)) ** 1.7);
   return max(run, top) * smoothstep(long + 3, long, a);
 }
 
 /** How high the high road lies above the floor, as if there were no hole in it. */
-const course = (x: number): number => HIGH.up * (1 - max(0, min(1, (abs(x) - HIGH.from) / (HIGH.to - HIGH.from)))) + HIGH.rise * (1 - max(0, min(1, (abs(x) - HIGH.gap) / HIGH.ramp))) ** 1.6;
+const course = (x: number): number => HIGH.up * smoothstep(HIGH.to, HIGH.from, abs(x)) + HIGH.rise * (1 - max(0, min(1, (abs(x) - HIGH.gap) / HIGH.ramp))) ** 1.6;
 /** The high road, with its hole. */
 function shelf(x: number, z: number): number {
   const up = course(x) * smoothstep(8, 4, rim(x, z)) * smoothstep(HIGH.gap - 3, HIGH.gap, abs(x));
-  return up * smoothstep(HIGH.half + 5, HIGH.half + 1.5, offLedge(x, z));
+  // Beside the hole the slope is as steep as the hole itself.
+  const side = lerp(4, HIGH.side, smoothstep(HIGH.gap, HIGH.gap + 28, abs(x)));
+  return up * smoothstep(HIGH.half + side, HIGH.half, offLedge(x, z));
 }
 
 /** How green the bottom of the canyon is, from 0 to 1. */
@@ -100,7 +109,8 @@ function land(x: number, z: number): number {
   let y = GROUND + wild * (1.5 * rough(x * 0.024, z * 0.024) + 0.4 * sin(x * 0.13) * sin(z * 0.13) + max(hillsAt(HILLS, x, z) + hillsAt(HILLS, -x, -z), waves));
   // The giant geyser has built itself a low cone.
   y += 1.3 * (1 - smoothstep(GIANT.radius + 1, 24, hypot(x, z)));
-  y = max(y, kicks ? GROUND + kicks : 0, high || rock ? GROUND + max(high, rock) : 0);
+  // Their feet lie on the land as it is there, or there would be a step all around them.
+  for (const up of [kicks, max(high, rock)]) y = max(y, lerp(y, GROUND + up, smoothstep(0, 1, up)));
   // The bank in front of the walls is there to ride on, but not beside the high road, which reaches the wall.
   // Nor is it in the hole of that road, where people would sit on it out of reach.
   const bank = smoothstep(-20, 0, rim(x, z)) ** 2 * 7 * (1 - smoothstep(28, 16, abs(x)) * smoothstep(HIGH.half + 8, HIGH.half, offLedge(x, z)));
@@ -166,7 +176,7 @@ const turned = (p: [number, number][]): [number, number][] => p.map(([x, z]): [n
 function road(name: string, half: number, mark: Way['mark'], points: [number, number][], more: (p: P[]) => Partial<Way> = () => ({})): Way {
   const first: P[] = ([[BX, BZ], [BX + 34, BZ], ...points, [-BX - 34, -BZ], [-BX, -BZ]] as [number, number][]).map(([x, z]) => [x, z, 0]);
   const line = curve(first).map(([x, z]): P => [x, z, land(x, z)]);
-  return { name, half, mark, from: 'blue', to: 'purple', points: line, bank: 4, widths: [[0, 8], [62, 8], [80, half]], ...more(line) };
+  return { name, half, mark, from: 'blue', to: 'purple', points: line, bank: 4, worn: true, widths: [[0, 8], [62, 8], [80, half]], ...more(line) };
 }
 /** How far along a road the place nearest to here is. */
 function along(p: P[], x: number, z: number): number {

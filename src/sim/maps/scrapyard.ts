@@ -113,7 +113,7 @@ function high(name: string, from: string, to: string, side: 1 | -1): Beside {
   const long = longOf(from, to);
   return {
     name, from, to, off: [[0, 0], [LEAD, side * HIGH], [long - 100, side * HIGH], [long - 8, 0], [long, 0]],
-    up: [[28, 0], [95, 7], [long - 68, 7], [long - 38, 0]], deck: [70, long - 68],
+    up: [[40, 0], [103, 7], [long - 68, 7], [long - 38, 0]], deck: [70, long - 68],
   };
 }
 /** An alley that dips onto the main road halfway, and leaves it again on the same side. */
