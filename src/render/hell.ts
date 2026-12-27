@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { rng } from '../sim/noise';
 import type { Sample, Track } from '../sim/track';
+import { dome } from './dome';
 import { lavaShape } from './plain';
 import { BASALT_GLSL, noiseTile, rockGlsl, rockMaterial, type Shade, shadeWith, withLight } from './rock';
 import { buildPiste, type TileLook } from './snow';
@@ -275,28 +276,24 @@ export function hellSky(): THREE.Group {
   const g = new THREE.Group();
   const cloud = /* glsl */ `
     float puff(vec2 p){ return texture2D(uTile, p).r * 0.55 + texture2D(uTile, p * 2.3 + 0.3).r * 0.28 + texture2D(uTile, p * 5.1 + 0.7).r * 0.17; }`;
-  g.add(new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { uT: clock, uTile: { value: noiseTile() } },
-    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `varying vec3 vD; uniform float uT; uniform sampler2D uTile;${cloud}
-      void main(){
-        vec3 d = normalize(vD); float up = max(d.y, 0.0);
-        // The smoke lies on a flat ceiling, so it gets smaller towards the horizon.
-        vec2 p = d.xz / (up + 0.30) * 0.085 + uT * vec2(0.0007, 0.0004);
-        vec2 bend = vec2(puff(p * 0.7 + 0.2), puff(p * 0.7 + 0.6)) - 0.5;
-        float a = puff(p + bend * 0.05), b = puff(p * 1.9 + bend * 0.08 + 0.4 - uT * 0.0008);
-        float thick = smoothstep(0.30, 0.56, a * 0.6 + b * 0.4);
-        float rim = smoothstep(0.30, 0.46, a) * (1.0 - smoothstep(0.46, 0.60, a));
-        vec3 glow = mix(vec3(0.95, 0.42, 0.035), vec3(0.50, 0.17, 0.015), smoothstep(0.05, 0.5, up));
-        vec3 smoke = mix(vec3(0.17, 0.072, 0.022), vec3(0.030, 0.017, 0.012), smoothstep(0.05, 0.5, up));
-        vec3 c = mix(glow, smoke, thick) + vec3(0.40, 0.14, 0.012) * rim * b;
-        c = mix(vec3(0.50, 0.19, 0.030), c, smoothstep(0.02, 0.2, up));
-        c = mix(vec3(0.145, 0.031, 0.005), c, smoothstep(-0.05, 0.03, d.y));
-        gl_FragColor = vec4(c, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  })));
+  g.add(dome(/* glsl */ `varying vec3 vD; uniform float uT; uniform sampler2D uTile;${cloud}
+    void main(){
+      vec3 d = normalize(vD); float up = max(d.y, 0.0);
+      // The smoke lies on a flat ceiling, so it gets smaller towards the horizon.
+      vec2 p = d.xz / (up + 0.30) * 0.085 + uT * vec2(0.0007, 0.0004);
+      vec2 bend = vec2(puff(p * 0.7 + 0.2), puff(p * 0.7 + 0.6)) - 0.5;
+      float a = puff(p + bend * 0.05), b = puff(p * 1.9 + bend * 0.08 + 0.4 - uT * 0.0008);
+      float thick = smoothstep(0.30, 0.56, a * 0.6 + b * 0.4);
+      float rim = smoothstep(0.30, 0.46, a) * (1.0 - smoothstep(0.46, 0.60, a));
+      vec3 glow = mix(vec3(0.95, 0.42, 0.035), vec3(0.50, 0.17, 0.015), smoothstep(0.05, 0.5, up));
+      vec3 smoke = mix(vec3(0.17, 0.072, 0.022), vec3(0.030, 0.017, 0.012), smoothstep(0.05, 0.5, up));
+      vec3 c = mix(glow, smoke, thick) + vec3(0.40, 0.14, 0.012) * rim * b;
+      c = mix(vec3(0.50, 0.19, 0.030), c, smoothstep(0.02, 0.2, up));
+      c = mix(vec3(0.145, 0.031, 0.005), c, smoothstep(-0.05, 0.03, d.y));
+      gl_FragColor = vec4(c, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`, { uT: clock, uTile: { value: noiseTile() } }));
   // The mountains: a wall all around, which the shader cuts off along a jagged line and paints as columns of rock.
   for (const [R, high, dark, seed] of [[1300, 330, 0.35, 0.13], [980, 210, 1, 0.57]] as const) {
     const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, high + 260, 48, 1, true).translate(0, (high - 260) / 2, 0), new THREE.ShaderMaterial({

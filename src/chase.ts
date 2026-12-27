@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { Playing } from './playing';
 import { SOLID } from './render/director';
+import { screenNow } from './screen';
 import { clamp } from './sim/noise';
 import { WATER_Y } from './sim/track';
 import type { V3 } from './sim/vec';
@@ -64,7 +65,7 @@ export class Chase {
     const { camera, focus } = this;
     const { race, actors, mine } = on;
     const { track } = on.stage;
-    const portrait = innerWidth < innerHeight;
+    const portrait = screenNow.wide < screenNow.high;
     const me = race.racers[mine];
     const v = me.vehicle;
     actors.focus(mine, focus);
