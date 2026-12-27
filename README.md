@@ -53,7 +53,7 @@ but the top speed is 12 percent lower, or 8 percent for the Juggernaut, also wit
 
 A bike has the same kind of tyres. In slow bends it goes where its front wheel points. From about
 50 km/h on, the back comes out in a bend and stays out for as long as you steer. When you let go, the bike goes off to where it points. The handbrake throws the back out at any speed. The brake puts the weight on the
-front wheel, so the bike turns in more sharply. Whoever brakes lets go of the gas and the boost, even with those keys still down.
+front wheel, so the bike turns in more sharply. Whoever brakes lets go of the gas and the boost, even with those keys still down. It comes down from a jump as soon as the cars do.
 
 A slide round a bend that ends cleanly fills up some of your boost, and one that goes too far spins you round.
 In the air, gas lifts the nose and the brake drops it. Land in line with the ground for a short burst of speed,

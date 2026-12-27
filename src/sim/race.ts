@@ -33,7 +33,7 @@ import { Ragdoll } from './ragdoll';
 import { RIDE } from './ride';
 import { ROADS } from './roads';
 import type { Rules } from './rules';
-import { HEFT, LIGHT } from './weight';
+import { HEFT, LIGHT, SADDLE } from './weight';
 import { BURST, Style, type Award, type Way } from './style';
 import { FIGHT, PAINT, startOf, teamed, teamOf, type Teams } from './teams';
 import { Surf } from './surf';
@@ -821,9 +821,9 @@ export class Race {
       if (v.nitro < BOOST.seconds / 2) this.events.push({ type: 'boost', id: r.id });
       v.nitro = BOOST.seconds;
       v.double = isDouble(strip.top) ? BOOST.seconds : 0;
-      // A bike is light and fast already, so it gets less. Otherwise it flies past the landings.
+      // A bike is light and fast already, so it gets less. Otherwise it flies past the landings. A heavy one needs all of a double strip.
       const top = isDouble(strip.top) && v.kind !== 'bike' && v.weight.fall <= 1 ? DOUBLE.light : strip.top;
-      v.nitroTop = 1 + (top - 1) * (v.kind === 'bike' ? BOOST.bike : 1);
+      v.nitroTop = 1 + (top - 1) * (v.kind === 'bike' && !(v.double && v.weight.fall > 1) ? BOOST.bike : 1);
     }
   }
 
@@ -887,7 +887,7 @@ export class Race {
         const bike = r.vehicle.kind === 'bike';
         r.vehicle.pro = own && !bike;
         r.vehicle.ride = own && bike ? RIDE : null;
-        const weight = r.vehicle.pro ? HEFT : LIGHT;
+        const weight = r.vehicle.pro ? HEFT : r.vehicle.ride ? SADDLE : LIGHT;
         // A new weight balances the car anew, so this only happens when it changes.
         if (r.vehicle.weight !== weight) r.vehicle.weight = weight;
       }

@@ -153,7 +153,8 @@ test.each(['leaves', 'falls asleep', 'hides the page'])('a bot drives on for som
 
 test('whoever comes back beside a teammate is in the same place on every screen, with the same way behind them', () => {
   const { net, friends: [a, b] } = start();
-  net.run(12);
+  // Early on somebody is still behind them.
+  net.run(8);
   const server = serverOf(net);
   const game = rules(b.race!);
   const me = b.race!.racers[b.you];

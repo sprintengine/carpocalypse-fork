@@ -13,7 +13,7 @@ import { FIELDS, REACH, SURFACES, WIDE } from './sim/maps/yard';
 import type { Mood, Practice } from './sim/practice';
 import type { Race } from './sim/race';
 import { v3, type V3 } from './sim/vec';
-import { PARTS, weigh, type Part } from './sim/weight';
+import { PARTS, SADDLE, weigh, type Part } from './sim/weight';
 import { alwaysChained, KINDS, PACE, type VehicleKind } from './sim/vehicle';
 
 const VEHICLES: Record<VehicleKind, string> = { jeep: 'Jeep', bike: 'Bike', buggy: 'Buggy', truck: 'Truck', tanker: 'Tanker' };
@@ -156,6 +156,7 @@ export class YardHud extends ArenaHud {
     const choose = (): void => {
       for (const [name, b] of buttons) b.ariaPressed = String(name === riding);
       vehicle.ride = RIDES[riding];
+      vehicle.weight = SADDLE;
     };
     choose();
   }
