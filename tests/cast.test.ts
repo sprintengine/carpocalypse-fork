@@ -34,6 +34,21 @@ test('the same bots come to every race, and only their places on the grid change
   for (const kind of KINDS) expect(CAST.filter((c) => c.kind === kind)).toHaveLength(RACERS / KINDS.length);
 });
 
+test('people start anywhere from the front to the back, and every computer works out the same place', () => {
+  const places = (seed: number): number[] => {
+    const r = new Race(trackOf('canyon'), ['truck', 'jeep'], seed);
+    const out = r.racers.map((o) => o.place);
+    r.dispose();
+    return out;
+  };
+  const all = Array.from({ length: 40 }, (_, seed) => places(seed + 1));
+  for (const one of all) expect([...one].sort((a, b) => a - b)).toEqual(Array.from({ length: RACERS }, (_, i) => i + 1));
+  for (const id of [0, 1]) for (const [from, to] of [[1, 5], [6, 10], [11, 15], [16, 20]]) {
+    expect(all.filter((p) => p[id] >= from && p[id] <= to).length, `person ${id}, places ${from} to ${to}`).toBeGreaterThan(3);
+  }
+  expect(places(7)).toEqual(places(7));
+});
+
 test('the angrier a bot is, the more it wears, and its paint says so too', () => {
   expect(CAST.every((c) => LIVERIES[c.colour])).toBe(true);
   CAST.forEach((c, id) => {

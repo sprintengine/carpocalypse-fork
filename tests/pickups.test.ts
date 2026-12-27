@@ -20,6 +20,8 @@ function put(race: Race, r: Racer, s: number, lane = 0, speed = 0): void {
   const p = track.sampleAt(route, s);
   r.vehicle.place(race['roadPoint'](p, lane, 1), Math.atan2(p.tx, p.tz), speed);
   Object.assign(r, { s: p.s, route, progress: p.s - track.startS, wait: 0, burn: 0 });
+  // Where they drew their places at the start says nothing any more.
+  race['order'].sort((a, b) => b.progress - a.progress);
 }
 /** A race that is under way. Everybody except the first few has finished and stands out of the way. */
 function begun(map: MapId = 'canyon', people = 2): Race {
