@@ -281,7 +281,7 @@ export function ghosts(track: Track, { k, lights, glows, pools }: Gather, mat: T
 /** One horse of the merry-go-round, with its golden pole. It looks along +Z. */
 function horse(phone: boolean): THREE.BufferGeometry {
   const k = new Cloth();
-  const d = phone ? 1 : 2;
+  const d = 1;
   k.ball([0.5, 0.56, 1.15], [0, 0, 0], '#ffffff', one(0.4), d).ball([0.32, 0.72, 0.42], [0, 0.72, 0.98], '#ffffff', one(0.4), 1, new THREE.Euler(0.5, 0, 0)).ball([0.24, 0.27, 0.55], [0, 1.28, 1.38], '#ffffff', one(0.4), 1, new THREE.Euler(0.45, 0, 0));
   for (const s of [-1, 1]) {
     k.rod(0.13, [s * 0.27, -0.3, 0.8], [s * 0.3, -0.75, 1.35], '#ffffff', one(0.4), 5, 0.1).rod(0.1, [s * 0.3, -0.75, 1.35], [s * 0.3, -1.2, 1.05], '#ffffff', one(0.4), 5, 0.12);

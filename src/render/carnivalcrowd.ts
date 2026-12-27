@@ -203,7 +203,7 @@ export function crowd(track: Track, { k, lights, glows, pools }: Gather, mat: TH
   // Dark trees stand on the hills and between the tents, where nobody can get to.
   const spots: { x: number; z: number; s: number; tall: boolean }[] = [];
   const { halfX, halfZ } = track.world;
-  for (let i = 0; i < 6000 && spots.length < (phone ? 130 : 330); i++) {
+  for (let i = 0; i < 6000 && spots.length < (phone ? 130 : 260); i++) {
     const [x, z] = [(r() * 2 - 1) * (halfX - 8), (r() * 2 - 1) * (halfZ - 8)];
     if (noise(x * 0.018 + 9, z * 0.018) < 0.44 || free(x, z) < 30 || hypot(x - HUB[0], z - HUB[1]) < 46 || hypot(x - POND.x, z - POND.z) < POND.r + 9) continue;
     const s = 0.9 + r() * 0.9;
@@ -212,7 +212,7 @@ export function crowd(track: Track, { k, lights, glows, pools }: Gather, mat: TH
   }
   for (const tall of [false, true]) {
     const some = spots.filter((s) => s.tall === tall);
-    if (some.length) add.push(copies(tree(tall, phone), mat, some.map((s, i) => ({ m: spun(s.x, ground(s.x, s.z), s.z, i * 1.7, [s.s, s.s * (0.9 + (i % 4) * 0.08), s.s]), one: ['#1f4a5c', '#284a72', '#2b5a58', '#3a4180'][i % 4] })), !phone));
+    if (some.length) add.push(copies(tree(tall, phone), mat, some.map((s, i) => ({ m: spun(s.x, ground(s.x, s.z), s.z, i * 1.7, [s.s, s.s * (0.9 + (i % 4) * 0.08), s.s]), one: ['#1f4a5c', '#284a72', '#2b5a58', '#3a4180'][i % 4] })), false));
   }
   // Every fifth tree has lamps in its crown.
   spots.forEach((s, i) => { if (i % 5 || s.tall) return; for (let n = 0; n < (phone ? 7 : 14); n++) { const [a, h] = [n * 2.4, n / 14]; lights.push({ x: s.x + cos(a) * 2.9 * s.s * sqrt(1 - (h * 2 - 1) ** 2 * 0.7), y: ground(s.x, s.z) + (2.8 + h * 4.4) * s.s, z: s.z + sin(a) * 2.9 * s.s * sqrt(1 - (h * 2 - 1) ** 2 * 0.7), k: n, size: 1, colour: i % 3 }); } });

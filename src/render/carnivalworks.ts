@@ -57,13 +57,13 @@ export function carnivalThings(track: Track, phone: boolean): Works {
   g.pools.push({ x: hx, z: hz, r: 46, colour: '#ff7ac0', much: 1 }, { x: hx, z: hz, r: 18, colour: '#ffd27a', much: 0.6 });
   // What stands still is a few big pieces, so that the camera only draws the near ones.
   const still1 = parts(g.k, mat);
-  const small = [bulbs(g.lights, phone), shines(g.glows), lamps.mesh, ...face.small];
+  const small = [bulbs(g.lights, phone), shines(g.glows), lamps.mesh, ...face.small, ...corn];
   const lip = routeOf(track, BARREL.road);
   const inside = new Set<number>();
   let last = 0;
   return {
     pools: g.pools, small, bump: pins.hit,
-    add: [...still1, ...train.add, round.ground, ...round.add, ...pins.add, ...corn, ...all.add, ...face.add, wheel.stand, wheel.group, ...small],
+    add: [...still1, ...train.add, round.ground, ...round.add, ...pins.add, ...all.add, ...face.add, wheel.stand, wheel.group, ...small],
     timed: (time, race, eye, fx) => {
       const dt = Math.min(0.1, Math.max(0, time - last));
       last = time;
