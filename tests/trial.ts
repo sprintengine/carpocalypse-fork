@@ -1,11 +1,13 @@
+import { PLAY } from '../src/net/wire';
 import { MAPS, type Mode } from '../src/sim/maps';
 import type { MapData } from '../src/sim/maps/map';
 import type { Race } from '../src/sim/race';
 import { ROADS } from '../src/sim/roads';
 import { Rules } from '../src/sim/rules';
 
-/** A game on a road that exists only in tests. It stands in the place of one that has a byte for the network already. */
-export const TRIAL = 'heist' as Mode;
+/** A game on a road that exists only in tests, with a byte for the network that no game has. */
+export const TRIAL = 'trial' as Mode;
+PLAY[TRIAL] = 99;
 
 /** Nobody goes out in it but those whom the test names. */
 export class Trial extends Rules {
