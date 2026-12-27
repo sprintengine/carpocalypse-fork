@@ -163,8 +163,10 @@ let skylight: THREE.WebGLRenderTarget | THREE.WebGLCubeRenderTarget | null = nul
 let mirror: Mirror | null = null;
 /** The test yard opens with `?yard`, but never in the build that goes live. */
 const yard = import.meta.env.MODE !== 'production' && new URLSearchParams(location.search).has('yard') ? await import('./yardhud') : null;
+/** `?map=` opens any map, also one that is not offered yet, but never in the build that goes live. */
+const trial = import.meta.env.MODE !== 'production' ? new URLSearchParams(location.search).get('map') : null;
 /** The map that is on the screen. */
-let stage = setStage(yard ? 'yard' : isMap(keptMap) ? keptMap : 'canyon');
+let stage = setStage(yard ? 'yard' : trial && Object.hasOwn(MAPS, trial) ? (trial as MapId) : isMap(keptMap) ? keptMap : 'canyon');
 /** What people play on it. Some maps are for more than one thing. */
 let playing: Mode = modeOn(stage.id, localStorage.getItem('mode'));
 const blank = new THREE.WebGLCubeRenderTarget(1, { type: THREE.HalfFloatType });

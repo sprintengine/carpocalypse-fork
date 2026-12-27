@@ -158,6 +158,14 @@ code of the party or the address from the address bar. If nobody else can open i
 Any laptop is fast enough, and a network cable helps more than a fast computer does. Points and parts are kept separately for each
 address, so the ones from the internet are not there.
 
+### Scrapyard City
+
+Scrapyard City is a map that nobody can pick yet, because it is made for a mode that does not exist so far. It is a one-way road of
+2.3 kilometres through a desert city of scrap: from Rust Row through a giant washer to the cranes, through the Crusher, along Container
+Row and down the last straight to the green light of the evacuation zone. Alleys and high roads run beside the main road all the way,
+and two short cuts lead through the bends. While you work on the game, open it with `/?map=scrapyard` at the end of the address of
+`npm run dev`. Any other map opens the same way. The normal build ignores it.
+
 ### The test yard
 
 There is a test yard for trying out how things drive. It has every kind of ground, every jump and every size of ramp that

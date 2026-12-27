@@ -162,7 +162,7 @@ export interface MapData {
   /** Two teams play capture the flag here, and nobody races. The roads of `net` then only shape the land. */
   arena?: Arena;
   /** A look of its own. Without one, a map with ways is a mountain in the snow, or a volcano where it has lava. */
-  look?: 'jungle';
+  look?: 'jungle' | 'scrap';
   /** The kinds of ground that the ways are made of. Only a map with a `net` uses them. */
   grounds?: Record<string, Ground>;
   /**
