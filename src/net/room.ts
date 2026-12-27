@@ -2,9 +2,9 @@ import { racing } from '../sim/out';
 import { DT, Race, type Racer } from '../sim/race';
 import { isBite, type Bite } from '../sim/cast';
 import { gearFrom, type Gear } from '../sim/gear';
-import { teamOf } from '../sim/flags';
 import { OUTBREAK } from '../sim/infected';
 import { isMap, mapAfter, modeOn, trackOf, type MapId, type Mode } from '../sim/maps';
+import { teamed, teamOf } from '../sim/teams';
 import { PACE, type VehicleKind } from '../sim/vehicle';
 import { choicesAfter, winner, type Ballot, type Choice } from './ballot';
 import { isFace, type Face } from './faces';
@@ -286,7 +286,7 @@ export class Room {
   private get joinable(): boolean {
     const { race } = this;
     if (!race || !this.spare.length || this.overAt !== this.latest) return false;
-    if (race.flags) return race.flags.left > LAST;
+    if (race.teams) return race.teams.left > LAST && race.teams.open;
     // There is always one more round of infected to come, except in the last one.
     if (race.infected) return race.infected.round < OUTBREAK.rounds || (race.infected.ended === null && race.infected.left > LAST);
     if (race.rules && !race.rules.open) return false;
@@ -302,7 +302,7 @@ export class Room {
     const bots = this.offers(p);
     const at = people.length ? people.reduce((n, r) => n + r.progress, 0) / people.length : bots.map((r) => r.progress).sort((a, b) => a - b)[bots.length >> 1];
     // The team with fewer people gets them. In infected they start out healthy if they can.
-    const far = race.flags ? on : race.infected ? (r: Racer): number => Number(race.infected!.sick(r)) : (r: Racer): number => Math.abs(r.progress - at);
+    const far = race.teams ? on : race.infected ? (r: Racer): number => Number(race.infected!.sick(r)) : (r: Racer): number => Math.abs(r.progress - at);
     const { id } = bots.reduce((a, b) => (far(b) < far(a) ? b : a));
     this.had.set(p.token, id);
     Object.assign(p, { id, ready: false, spell: (p.spell + 1) % 256, heardAt: this.now(), stamp: 0, stampAt: this.now(), mine: null });
@@ -326,7 +326,7 @@ export class Room {
   private grid(): Player[] {
     const parties = new Map<string, Player[]>();
     for (const p of this.players) parties.set(p.party, [...(parties.get(p.party) ?? []), p]);
-    if (parties.size < 2 || this.mode !== 'flags') return [...this.players];
+    if (parties.size < 2 || !teamed(this.mode)) return [...this.players];
     let [a, b]: Player[][] = [[], []];
     for (const all of [...parties.values()].sort((p, q) => q.length - p.length)) (a.length <= b.length ? a : b).push(...all);
     if (a.length < b.length) [a, b] = [b, a];

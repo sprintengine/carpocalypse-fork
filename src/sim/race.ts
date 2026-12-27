@@ -17,9 +17,11 @@ import { Outs, racing } from './out';
 import { Pickups, type Pickup } from './pickups';
 import { POOL, Practice } from './practice';
 import { Ease, GLIDE, seen } from './glide';
-import { Flags, RULES } from './flags';
+import { Flags } from './flags';
 import { Herd } from './herd';
+import { Hill } from './hill';
 import { HEALTHY, Infected, OUTBREAK } from './infected';
+import { Keepers } from './keepers';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
 import { Raiders } from './raiders';
 import { Ragdoll } from './ragdoll';
@@ -28,7 +30,7 @@ import { ROADS } from './roads';
 import type { Rules } from './rules';
 import { HEFT, LIGHT } from './weight';
 import { BURST, Style, type Award, type Way } from './style';
-import { PAINT, startOf, teamOf } from './teams';
+import { FIGHT, PAINT, startOf, teamed, teamOf, type Teams } from './teams';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
 import { G_WORLD, GRAVITY, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
@@ -79,6 +81,8 @@ export type RaceEvent =
   | { type: 'spare'; id: number; left: number; at: V3 }
   /** Something happened to the flag of `team`. `id` is who did it, or -1 when the flag went home by itself. */
   | { type: 'flag'; what: 'taken' | 'dropped' | 'home' | 'scored'; team: 0 | 1; id: number; at: V3 }
+  /** The hill moves to its next place, or belongs to `team` now. Nobody in particular did it, so `id` is -1. */
+  | { type: 'hill'; what: 'moves' | 'taken'; team: 0 | 1 | null; id: -1; at: V3 }
   /** In infected: somebody has caught it, from `by` or by themselves when that is -1. */
   | { type: 'caught'; id: number; by: number; at: V3 }
   /** In infected: a round begins with `id` infected, or it is over. Then `id` is the last one who caught it, or -1 when somebody is still healthy. */
@@ -242,12 +246,15 @@ export class Race {
   readonly people: number;
   /** People who have taken over a bot since the start. */
   readonly late = new Set<number>();
-  /** The rules of capture the flag and of infected, when that is what people play. Nobody races then. */
+  /** The rules of the games on an arena, when that is what people play. Nobody races then. */
   readonly flags: Flags | null;
+  readonly hill: Hill | null;
   readonly infected: Infected | null;
   /** Only in the test yard. */
   readonly practice: Practice | null;
-  /** Whichever of the three it is. It is there only on an arena, where there are no roads and no laps. */
+  /** The one of them in which two teams play against each other. */
+  readonly teams: Teams | null;
+  /** Whichever of them all it is. It is there only on an arena, where there are no roads and no laps. */
   readonly contest: Contest | null;
   /** The rules of whatever people play, on an arena or on a road. Only a plain race has none. */
   readonly rules: Rules | null;
@@ -255,7 +262,7 @@ export class Race {
   closed = false;
   private readonly outs = new Outs(this);
   /** Drives the bots on an arena. */
-  private readonly pilot: Raiders | Herd | Drill | null;
+  private readonly pilot: Raiders | Keepers | Herd | Drill | null;
 
   constructor(
     readonly track: Track,
@@ -269,7 +276,7 @@ export class Race {
     readonly bite: Bite = 'carnage',
     readonly mode: Mode = track.map.arena?.plays[0] ?? 'race',
   ) {
-    count ??= mode === 'flags' ? Math.max(RULES.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : mode === 'test' ? 1 + POOL : RACERS;
+    count ??= teamed(mode) ? Math.max(FIGHT.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : mode === 'test' ? 1 + POOL : RACERS;
     this.people = people.length;
     this.rand = rng(seed);
     this.bots = new Bots(this, this.rand);
@@ -314,12 +321,12 @@ export class Race {
       const s = (track.startS - 5 - row * 7.5 + track.length) % track.length;
       const p = track.sampleAt(track.main, s);
       // Infected has its own places, which it hands out before every round.
-      const spot = arena && startOf(arena, teamOf(id), (id >> 1) % (RULES.size * 2));
+      const spot = arena && startOf(arena, teamOf(id), (id >> 1) % (FIGHT.size * 2));
       const at = spot ? v3(spot.x, track.heightAt(spot.x, spot.z) + 1.1, spot.z) : this.roadPoint(p, lane, 1.1);
       const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, spot ? spot.yaw : Math.atan2(p.tx, p.tz));
       if (arena) vehicle.lavaAt = (x, z) => this.lavaAt(x, z);
       this.racers.push({
-        id, bot: !person, remote: false, behind: null, ease: null, colour: mode === 'flags' ? PAINT[teamOf(id)] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
+        id, bot: !person, remote: false, behind: null, ease: null, colour: teamed(mode) ? PAINT[teamOf(id)] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, outAt: null, gone: false, place: slot + 1,
         wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
       });
@@ -328,11 +335,13 @@ export class Race {
     this.style = new Style(this);
     this.feuds = new Feuds(this, seed);
     this.flags = mode === 'flags' ? new Flags(this) : null;
+    this.hill = mode === 'hill' ? new Hill(this, seed) : null;
+    this.teams = this.flags ?? this.hill;
     this.infected = mode === 'infected' ? new Infected(this, this.rand) : null;
     this.practice = mode === 'test' ? new Practice(this) : null;
-    this.contest = this.flags ?? this.infected ?? this.practice;
+    this.contest = this.teams ?? this.infected ?? this.practice;
     this.rules = this.contest ?? ROADS[mode]?.(this, seed) ?? null;
-    this.pilot = this.flags ? new Raiders(this, this.flags, this.rand) : this.infected ? new Herd(this, this.infected, this.rand) : this.practice && new Drill(this, this.practice, this.rand);
+    this.pilot = this.flags ? new Raiders(this, this.flags, this.rand) : this.hill ? new Keepers(this, this.hill, this.rand) : this.infected ? new Herd(this, this.infected, this.rand) : this.practice && new Drill(this, this.practice, this.rand);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
     this.bombs = new Bombs(this, this.damage, this.style);
     this.moves = new Moves(RAPIER, this);

@@ -378,6 +378,7 @@ export class Link {
     // the usual delay makes everybody speed up and slow down with each message.
     const age = Math.min(MAX_AGE * PACE, Math.max(0, race.time - n.time));
     if (n.match) race.flags?.hear(n.match);
+    if (n.hold) race.hill?.hear(n.hold);
     if (n.outbreak) race.infected?.hear(n.outbreak);
     if (n.said) race.rules?.heed(n.said);
     if (race.calamity) race.calamity.since = n.calamity;

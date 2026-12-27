@@ -56,8 +56,8 @@ export class Damage {
     s.safe = r.ragdoll || r.wait ? SAFE : time > 0 ? Math.max(0, s.safe - world.timestep) : s.safe;
     s.roof = v.crewed && v.up.y < 0.25 ? s.roof + world.timestep : 0;
     s.since += world.timestep;
-    // In capture the flag, the health of a vehicle says when a wheel comes off.
-    if (r.remote || v.kind === 'bike' || !v.crewed || this.race.flags) return this.note(r, s);
+    // Between two teams, the health of a vehicle says when a wheel comes off.
+    if (r.remote || v.kind === 'bike' || !v.crewed || this.race.teams) return this.note(r, s);
     if (v.lost && s.since > WHEEL_BACK) v.lost = 0;
     // Nobody would dare to touch anybody in infected if that broke their own vehicle. Only a bomb does.
     if (!r.burn && r.finishedAt === null && !s.safe && !this.race.infected) this.crash(r, s);
@@ -140,7 +140,7 @@ export class Damage {
   /** A bomb went off below them. It takes the nearest wheel, or throws the rider off a bike. */
   bombed(r: Racer, at: V3): void {
     const v = r.vehicle;
-    if (this.race.flags || !v.crewed || r.finishedAt !== null || this.states[r.id]?.safe) return;
+    if (this.race.teams || !v.crewed || r.finishedAt !== null || this.states[r.id]?.safe) return;
     if (v.kind === 'bike') return this.race.throwRider(r);
     const { x, y, z, w } = v.rot;
     this.tear(r, this.nearest(r, rotate({ x: -x, y: -y, z: -z, w }, sub(at, v.pos))).i);

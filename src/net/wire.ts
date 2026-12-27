@@ -1,13 +1,15 @@
 import { RACERS, type Moving, type Race, type Racer, type Underway } from '../sim/race';
 import { TOLD } from '../sim/bombs';
-import type { Life, Match, Result } from '../sim/flags';
+import type { Life, Match } from '../sim/flags';
 import type { Bite } from '../sim/cast';
 import type { Gear } from '../sim/gear';
+import type { Hold, Holder } from '../sim/hill';
 import type { Outbreak, Patient } from '../sim/infected';
 import type { MapId, Mode } from '../sim/maps';
 import type { PickupNews } from '../sim/pickups';
 import { ROADS } from '../sim/roads';
 import type { Award } from '../sim/style';
+import type { Result } from '../sim/teams';
 import type { Ballot } from './ballot';
 import type { Face } from './faces';
 import { KINDS, type VehicleKind } from '../sim/vehicle';
@@ -102,6 +104,8 @@ const HEAD = 16;
 /** In capture the flag, this comes after the vehicles: how the match stands, and where the two flags are. */
 const LYING = 8;
 const TAIL = 7 + 2 * LYING;
+/** In King of the Hill, this comes there instead: who has won and who is in the ring, the two scores, and when it ended. */
+const RING = 13;
 /** In infected, this comes there instead: the round, and when it began and ended. */
 const ROUND = 13;
 /** In a race, these come after the vehicles: when each thing on the road was taken and by whom, and the disaster that is on. The last byte says how many things there are. */
@@ -210,6 +214,8 @@ export interface News {
   said?: number[];
   /** How a match of capture the flag stands. */
   match?: Match;
+  /** How a match of King of the Hill stands. */
+  hold?: Hold;
   /** How a match of infected stands. */
   outbreak?: Outbreak;
 }
@@ -242,6 +248,26 @@ function getMatch(v: DataView, o: number, lives: Life[]): Match {
     return { home: who === NOBODY.home, by: who < lives.length ? who : null, loose: v.getUint8(q + 1) / 4, pos: { x, y, z } };
   });
   return { won: WON[v.getUint8(o)] ?? null, score: [v.getUint8(o + 1), v.getUint8(o + 2)], overAt: v.getFloat32(o + 3), flags, lives };
+}
+
+/** In King of the Hill these do. */
+function putHolder(v: DataView, o: number, l: Holder): void {
+  [Math.ceil(l.health), Math.ceil(l.out * 4), Math.ceil(l.safe * 4), l.broke].forEach((n, i) => v.setUint8(o + i, Math.max(0, Math.min(255, n))));
+  v.setFloat32(o + 4, l.held);
+}
+function getHolder(v: DataView, o: number): Holder {
+  const [health, out, safe, broke] = [0, 1, 2, 3].map((i) => v.getUint8(o + i));
+  return { health, out: out / 4, safe: safe / 4, broke, held: v.getFloat32(o + 4) };
+}
+
+function putHold(v: DataView, o: number, m: Hold): void {
+  v.setUint8(o, WON.indexOf(m.won) | (m.inside[0] ? 4 : 0) | (m.inside[1] ? 8 : 0));
+  [...m.score, m.overAt].forEach((n, i) => v.setFloat32(o + 1 + i * 4, n));
+}
+function getHold(v: DataView, o: number, lives: Holder[]): Hold {
+  const who = v.getUint8(o);
+  const [a, b, overAt] = [1, 5, 9].map((i) => v.getFloat32(o + i));
+  return { won: WON[who & 3], inside: [!!(who & 4), !!(who & 8)], score: [a, b], overAt, lives };
 }
 
 /** These take the same bytes. Two bits are enough for the rounds that somebody stood, and the times are in fiftieths of a second. */
@@ -295,11 +321,11 @@ function getPickups(v: DataView, o: number): PickupNews {
 
 /** Everybody's position. Only the first few bytes differ between the people in a room, and `address` fills those in. */
 export function writeNews(race: Race): Uint8Array {
-  const { flags, infected, pickups } = race;
+  const { flags, hill, infected, pickups } = race;
   const said = race.contest ? undefined : race.rules?.said;
   const things = pickups?.news ?? (said && { taken: [], call: null });
   const end = HEAD + race.racers.length * EACH;
-  const v = new DataView(new ArrayBuffer(end + (flags ? TAIL : infected ? ROUND : things ? (said ? said.length + 1 : 0) + things.taken.length * TAKEN + CALL + 1 : 0)));
+  const v = new DataView(new ArrayBuffer(end + (flags ? TAIL : hill ? RING : infected ? ROUND : things ? (said ? said.length + 1 : 0) + things.taken.length * TAKEN + CALL + 1 : 0)));
   v.setUint8(0, PLAY[race.mode]);
   v.setFloat32(2, race.time);
   v.setFloat32(12, race.calamity?.since ?? -1);
@@ -307,6 +333,7 @@ export function writeNews(race: Race): Uint8Array {
     const o = HEAD + i * EACH;
     putMoving(v, o, r);
     if (flags) putLife(v, o + STATE, flags.lives[i]);
+    else if (hill) putHolder(v, o + STATE, hill.lives[i]);
     else if (infected) putPatient(v, o + STATE, infected.patients[i]);
     else {
       v.setFloat32(o + STATE, r.progress);
@@ -315,6 +342,7 @@ export function writeNews(race: Race): Uint8Array {
     v.setUint8(o + STATE + 8, r.place);
   });
   if (flags) putMatch(v, end, flags.state);
+  if (hill) putHold(v, end, hill.state);
   if (infected) putOutbreak(v, end, infected.state);
   said?.forEach((n, i) => v.setUint8(end + i, n));
   if (said) v.setUint8(end + said.length, said.length);
@@ -335,29 +363,34 @@ export function readNews(b: ArrayBuffer): News {
   const v = new DataView(b);
   const play = b.byteLength && v.getUint8(0);
   const teams = play === PLAY.flags;
+  const king = play === PLAY.hill;
   const ill = play === PLAY.infected;
   const own = ruled(play);
-  const things = b.byteLength - (teams ? TAIL : ill ? ROUND : play === PLAY.race || own ? v.getUint8(b.byteLength - 1) * TAKEN + CALL + 1 : 0);
+  const things = b.byteLength - (teams ? TAIL : king ? RING : ill ? ROUND : play === PLAY.race || own ? v.getUint8(b.byteLength - 1) * TAKEN + CALL + 1 : 0);
   const much = own && things > HEAD ? v.getUint8(things - 1) : 0;
   const all = things - (own ? much + 1 : 0);
   // Nobody is in a message that was cut off, so it fits no race.
   if (all < HEAD) return { spell: 0, time: 0, stamp: 0, held: 0, calamity: null, racers: [] };
   const racers: News['racers'] = [];
   const lives: Life[] = [];
+  const holders: Holder[] = [];
   const patients: Patient[] = [];
   for (let o = HEAD; o + EACH <= all; o += EACH) {
     if (teams) lives.push(getLife(v, o + STATE));
+    if (king) holders.push(getHolder(v, o + STATE));
     if (ill) patients.push(getPatient(v, o + STATE));
-    const arena = teams || ill;
+    const arena = teams || king || ill;
     const end = arena ? -1 : v.getFloat32(o + STATE + 4);
     racers.push({ moving: getMoving(v, o), progress: arena ? 0 : v.getFloat32(o + STATE), finishedAt: maybe(end), outAt: end > OUT ? null : OUT - end, place: v.getUint8(o + STATE + 8) });
   }
   const match = teams ? getMatch(v, all, lives) : undefined;
+  const hold = king ? getHold(v, all, holders) : undefined;
   const outbreak = ill ? getOutbreak(v, all, patients) : undefined;
   const pickups = play === PLAY.race || own ? getPickups(v, things) : undefined;
   const said = own ? Array.from({ length: much }, (_, i) => v.getUint8(all + i)) : undefined;
   // A match is over for everybody at once.
-  const over = match && match.won !== null ? match.overAt : outbreak?.overAt ?? null;
+  const both = match ?? hold;
+  const over = both && both.won !== null ? both.overAt : outbreak?.overAt ?? null;
   if (over !== null) for (const r of racers) r.finishedAt = over;
-  return { spell: v.getUint8(1), time: v.getFloat32(2), calamity: maybe(v.getFloat32(12)), stamp: v.getUint32(6), held: v.getUint16(10), racers, pickups, said, match, outbreak };
+  return { spell: v.getUint8(1), time: v.getFloat32(2), calamity: maybe(v.getFloat32(12)), stamp: v.getUint32(6), held: v.getUint16(10), racers, pickups, said, match, hold, outbreak };
 }

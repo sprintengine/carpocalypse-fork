@@ -14,7 +14,7 @@ export const teamOf = (id: number): Team => (id % 2) as Team;
 /** The paint of each team, as a number in the list of liveries. */
 export const PAINT = [20, 21] as const;
 /** Whether two teams play against each other in a game. */
-export const teamed = (mode: Mode): boolean => mode === 'flags';
+export const teamed = (mode: Mode): boolean => mode === 'flags' || mode === 'hill';
 
 /** What every game between two teams has in common. Times are in seconds of the race, so a second on the clock counts for more than one. */
 export const FIGHT = {
@@ -55,7 +55,7 @@ export function startOf(arena: Arena, team: Team, i: number): { x: number; z: nu
 
 /**
  * Two teams that wreck each other: health, rams, bombs, and the start at the own base after a while. What they fight for is in
- * `flags.ts`. Whoever has `race.judge` decides, and every other computer hears about it. What moves a vehicle,
+ * `flags.ts` and `hill.ts`. Whoever has `race.judge` decides, and every other computer hears about it. What moves a vehicle,
  * such as a vent, happens on the computer that drives it.
  */
 export abstract class Teams<L extends Health = Health> extends Contest {
