@@ -7,6 +7,7 @@ import { livery, buildSeatedRider, buildPart, buildVehicle, type VehicleModel } 
 import { PRICE, type Garage } from './garage';
 import { WORDS } from './modes';
 import { Pick } from './pick';
+import { screenNow } from './screen';
 import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
 import { MAPS, type MapId, type Mode } from './sim/maps';
 import type { Track } from './sim/track';
@@ -468,7 +469,7 @@ export class Menu {
   /** Call this once per frame, except on the landing page, where the race behind it has the camera. */
   frame(dt: number): void {
     const now = performance.now();
-    const portrait = innerWidth < innerHeight;
+    const portrait = screenNow.wide < screenNow.high;
     this.count(now);
     for (const s of this.shown) s.model.root.visible = this.screen === 'garage';
     for (const p of this.grid) p.model.root.visible = this.screen === 'room';
@@ -503,14 +504,14 @@ export class Menu {
     camera.lookAt(spot.x, spot.y + 1.9, spot.z);
     camera.fov = 44;
     // The list of names is on the left, so a big group moves over.
-    camera.setViewOffset(innerWidth, innerHeight, this.grid.length > ROW && !portrait ? -innerWidth * 0.07 : 0, 0, innerWidth, innerHeight);
+    camera.setViewOffset(screenNow.wide, screenNow.high, this.grid.length > ROW && !portrait ? -screenNow.wide * 0.07 : 0, 0, screenNow.wide, screenNow.high);
     this.focus.set(spot.x, spot.y, spot.z);
     camera.updateMatrixWorld();
     for (const p of this.grid.slice(0, ROW)) {
       this.at.copy(p.model.root.position);
       this.at.y += ABOUT[p.kind].top;
       this.at.project(camera);
-      p.name.style.translate = `calc(${((this.at.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px - 50%) calc(${((0.5 - this.at.y * 0.5) * innerHeight).toFixed(1)}px - 100%)`;
+      p.name.style.translate = `calc(${((this.at.x * 0.5 + 0.5) * screenNow.wide).toFixed(1)}px - 50%) calc(${((0.5 - this.at.y * 0.5) * screenNow.high).toFixed(1)}px - 100%)`;
     }
   }
 

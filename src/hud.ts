@@ -3,6 +3,7 @@ import { portraitOf } from './faces';
 import type { Minimap } from './minimap';
 import type { Playing } from './playing';
 import { livery } from './render/models';
+import { dial } from './screen';
 import type { Racer } from './sim/race';
 import type { Award, Feat } from './sim/style';
 import { PACE } from './sim/vehicle';
@@ -24,6 +25,7 @@ const DID: Record<Feat, (n: number, icy: boolean) => string> = {
 /** What lies over the picture in every race: the place, the lap, the speed and the countdown. After it, the results. */
 export class Hud {
   private lastCount = 9;
+  private readonly fuel = dial('--fuel', '#fuel i, #pad .boost i');
   /** What the list on the results says. */
   private listed = '';
 
@@ -49,7 +51,7 @@ export class Hud {
     const left = Math.max(0, r.goal - shown.progress);
     set('#lap', last ? (shown.outAt === null ? last.count : '') : !track.round ? `${(left / 1000).toFixed(1)} km` : r.rules?.endless ? `${Math.max(1, Math.floor(shown.progress / track.length) + 1)}` : `${Math.min(r.laps, Math.max(1, Math.floor(shown.progress / track.length) + 1))}/${r.laps}`);
     set('#speed', `${Math.round(Math.abs(shown.vehicle.speed) * 3.6 * PACE)}<small> km/h</small>`);
-    document.body.style.setProperty('--fuel', me.fuel.toFixed(3));
+    this.fuel(me.fuel.toFixed(3));
     document.body.classList.toggle('gold', me.gold > 0);
     document.body.classList.toggle('armed', r.bombs.ready(me));
     document.body.classList.toggle('bombless', !me.armed);

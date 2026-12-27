@@ -1,3 +1,4 @@
+import { nearestOf } from '../nearest';
 import { clamp, fbm, lerp, noise, smoothstep, terrace } from '../noise';
 import type { Sample } from '../track';
 import { curve } from '../track';
@@ -51,12 +52,9 @@ function onLine(s: number): { x: number; z: number; tx: number; tz: number } {
   const l = hypot(q[0] - p[0], q[1] - p[1]);
   return { x: lerp(a[0], b[0], f), z: lerp(a[1], b[1], f), tx: (q[0] - p[0]) / l, tz: (q[1] - p[1]) / l };
 }
+const middle = nearestOf(LINE.filter((_, i) => i % 6 === 0));
 function nearest(x: number, z: number): { s: number; off: number } {
-  let [best, least] = [0, Infinity];
-  for (let i = 0; i < L; i += 6) {
-    const d = (LINE[i][0] - x) ** 2 + (LINE[i][1] - z) ** 2;
-    if (d < least) [best, least] = [i, d];
-  }
+  const best = middle(x, z) * 6;
   const p = onLine(best);
   const s = wrap(best + clamp((x - p.x) * p.tx + (z - p.z) * p.tz, -4, 4));
   const q = onLine(s);
@@ -240,14 +238,13 @@ const clump = (): Float32Array[] => [
 const GORGE = curve([[-70, -252, 0], [-69, -162, 0], [-50, -90, 0], [0, -20, 0], [62, 22, 0]]);
 const RIVER = curve([[62, 22, 0], [70, 85, 0], [58, 165, 0], [48, 252, 0]]);
 const OUTLET = curve([[-312, -100, 0], [-332, -84, 0], [-352, -78, 0]]);
+const finders = new Map<P[], (x: number, z: number) => number>();
 /** The point of a line that is nearest to a place, and how far away it is. */
 function close(line: P[], x: number, z: number): [index: number, far: number] {
-  let [best, least] = [0, Infinity];
-  for (let i = 0; i < line.length; i++) {
-    const d = (line[i][0] - x) ** 2 + (line[i][1] - z) ** 2;
-    if (d < least) [best, least] = [i, d];
-  }
-  return [best, Math.sqrt(least)];
+  let find = finders.get(line);
+  if (!find) finders.set(line, (find = nearestOf(line)));
+  const i = find(x, z);
+  return [i, Math.sqrt((line[i][0] - x) ** 2 + (line[i][1] - z) ** 2)];
 }
 const off = (line: P[], x: number, z: number): number => close(line, x, z)[1];
 const few = (line: P[]): P[] => line.filter((_, i) => i % 2 === 0);

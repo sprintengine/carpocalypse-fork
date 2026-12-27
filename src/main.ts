@@ -43,6 +43,7 @@ import { Podium } from './podium';
 import { Rate } from './rate';
 import { Nameplate } from './nameplate';
 import { VoteCards, type Vote } from './vote';
+import { screenNow } from './screen';
 import { Settings } from './settings';
 import { through, Watch } from './watch';
 import { characterOf, isBite, type Bite } from './sim/cast';
@@ -1018,7 +1019,7 @@ $('#rerun').addEventListener('click', () => {
 
 /** Lets whoever has the camera move it: the menu, the race behind the landing page, the podium or the race itself. */
 function moveCamera(dt: number): void {
-  const portrait = innerWidth < innerHeight;
+  const portrait = screenNow.wide < screenNow.high;
   if (current === 'menu') {
     if (!inFront()) {
       menu.frame(dt);
@@ -1027,8 +1028,8 @@ function moveCamera(dt: number): void {
       director.frame(camera, dt * PACE);
       focus.copy(director.focus);
       // The title is on the left, so the vehicles are a little to the right.
-      if (portrait) camera.setViewOffset(innerWidth, innerHeight, 0, -innerHeight * 0.1, innerWidth, innerHeight);
-      else camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.17, 0, innerWidth, innerHeight);
+      if (portrait) camera.setViewOffset(screenNow.wide, screenNow.high, 0, -screenNow.high * 0.1, screenNow.wide, screenNow.high);
+      else camera.setViewOffset(screenNow.wide, screenNow.high, -screenNow.wide * 0.17, 0, screenNow.wide, screenNow.high);
     }
     camera.updateProjectionMatrix();
     return;
@@ -1153,7 +1154,7 @@ function frame(now: number): void {
   menu.group.visible = current === 'menu' && !landing;
   if (actors) actors.group.visible = !menu.group.visible && !podium;
   if (current === 'menu' && race && actors) {
-    if (landing && !(phone && innerWidth < innerHeight)) {
+    if (landing && !(phone && screenNow.wide < screenNow.high)) {
       acc += dt * PACE;
       while (acc >= DT) {
         race.step();
@@ -1176,7 +1177,7 @@ function frame(now: number): void {
     }
   } else if (race && actors) {
     // The race waits while a phone is upright, unless there are friends in it.
-    const upright = phone && innerWidth < innerHeight;
+    const upright = phone && screenNow.wide < screenNow.high;
     if (!(upright || waits) || link) acc += dt * PACE;
     const me = race.racers[mine];
     input.read(dt * PACE, me.controls, Math.abs(me.vehicle.speed));
