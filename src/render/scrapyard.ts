@@ -9,7 +9,7 @@ import { buildGoal } from './scrapgoal';
 import { buildLandmarks } from './scrapmarks';
 
 /** What is drawn here. The usual batches draw the rest, because those things have to vanish when somebody hits them. */
-export const OWN = [...Object.keys(PILES), 'washer', 'press', 'tank', 'crane', 'portal', 'shelter'];
+export const OWN = [...Object.keys(PILES), 'washer', 'press', 'exit', 'tank', 'crane', 'portal', 'shelter'];
 
 /** How much of the sun gets past the piles, for each corner of the ground. The live shadows cover only what is near, and people see the long ones from far away. */
 export function scrapShade(track: Track, props: Prop[]): { sun: Float32Array; sky: Float32Array } {

@@ -77,11 +77,12 @@ function read(table: Table, d: number): number {
 /** Where roads split and join, in metres along the main road. The short cuts lead from `washer` to `cranes`, and from there to `bumper`. */
 const PLACES: Record<string, number> = { gate: 0, rust: 110, washer: 430, bend: 750, cranes: 1070, crusher: 1420, bumper: 1783, row: 2055, last: 2280, end: MIDDLE.long };
 /**
- * The Crusher: here the main road gets as narrow as 11 metres. `from` and `to` are where its walls stand.
- * `gate` is where its frame stands. That is in front of them, because the second short cut leaves the main road slowly between them.
+ * The Crusher: here the main road gets as narrow as 11 metres. `from` and `to` are where the walls on both sides of it begin
+ * and end, and `gate` and `exit` are the middles of the two frames, which stand right in front of the walls and right behind them.
+ * This is the only stretch with room for it: the short cut has left by then, and the alleys have crossed and are as far away as they get.
  */
-export const CRUSHER = { gate: 1160, from: 1185, to: 1225, half: 5.5 };
-const WIDTHS: Table = [[1150, MAIN], [CRUSHER.from, CRUSHER.half], [CRUSHER.to, CRUSHER.half], [1260, MAIN]];
+export const CRUSHER = { gate: 1283, from: 1288, to: 1319, exit: 1324, half: 5.5 };
+const WIDTHS: Table = [[1258, MAIN], [1280, CRUSHER.half], [1326, CRUSHER.half], [1350, MAIN]];
 
 /** For the heist: where the tanker waits before it leaves, in metres along the main road. */
 export const TANKER_START = 66;
@@ -97,7 +98,7 @@ export const ZONE = { s: 2290, radius: 16 };
 interface Beside { name: string; from: string; to: string; off: Table; up?: Table; /** The stretch that is a bridge, up to a leap. */ deck?: [number, number] }
 const longOf = (from: string, to: string): number => PLACES[to] - PLACES[from];
 
-/** Two alleys that begin on opposite sides, and each cross the main road once on their way. */
+/** Two alleys that begin on opposite sides, and each cross the main road once on their way. `later` moves the crossing on from the middle. */
 function braid(name: string, from: string, to: string, later = 0): Beside[] {
   const long = longOf(from, to);
   const mid = long / 2 + later;
@@ -127,7 +128,7 @@ function alley(name: string, from: string, to: string, side: 1 | -1): Beside {
 }
 const BESIDES: Beside[] = [
   ...braid('braid 1', 'rust', 'washer'), high('high 1', 'washer', 'bend', 1), dip('alley 1', 'washer', 'bend', -1), ...braid('braid 2', 'bend', 'cranes', 20),
-  ...braid('braid 3', 'cranes', 'crusher'), dip('alley 2', 'crusher', 'bumper', 1), high('high 2', 'crusher', 'bumper', -1),
+  ...braid('braid 3', 'cranes', 'crusher', -30), dip('alley 2', 'crusher', 'bumper', 1), high('high 2', 'crusher', 'bumper', -1),
   ...braid('braid 4', 'bumper', 'row'), high('high 3', 'row', 'last', -1), alley('alley 3', 'row', 'last', 1),
 ];
 /** The short cuts. They save about 300 metres each. */

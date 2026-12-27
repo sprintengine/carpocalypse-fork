@@ -42,6 +42,8 @@ function kinds(track: Track): Float32Array {
 export function scrapGround(track: Track): TileLook {
   const goal = onMain(ZONE.s);
   const gate = onMain(CRUSHER.gate);
+  // How far behind the middle of the first frame the second one ends.
+  const ends = CRUSHER.exit + PRESS.half - CRUSHER.gate;
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   mat.customProgramCacheKey = () => 'scrapland';
   mat.onBeforeCompile = (s) => {
@@ -107,12 +109,12 @@ export function scrapGround(track: Track): TileLook {
         lean *= 1.0 - road;
         heap *= 1.0 - road;
 
-        // Steel plates lie on the floor of the Crusher, with a warning at both ends.
+        // Steel plates lie on the floor of the Crusher from one frame to the other, with a warning at both ends.
         vec2 g = p - vec2(${n(gate.x)}, ${n(gate.z)}), fwd = vec2(${n(gate.tx)}, ${n(gate.tz)});
         g = vec2(dot(g, vec2(-fwd.y, fwd.x)), dot(g, fwd));
-        float inside = step(abs(g.x), ${n(PRESS.from)}) * step(abs(g.y), ${n(PRESS.half + 1.2)});
+        float inside = step(vA, ${n(PRESS.from)}) * step(${n(-PRESS.half - 1.2)}, g.y) * step(g.y, ${n(ends + 1.2)}) * step(abs(g.x), 12.0);
         vec3 steel = mix(vec3(0.34,0.31,0.29), vec3(0.50,0.46,0.42), n2) * (1.0 - 0.45 * step(0.96, max(fract(g.x / 3.45), fract(g.y / 2.6))));
-        steel = mix(steel, mix(vec3(0.10,0.09,0.09), vec3(0.95,0.68,0.12), step(0.5, fract((g.x + g.y) * 0.5))), step(${n(PRESS.half - 0.4)}, abs(g.y)));
+        steel = mix(steel, mix(vec3(0.10,0.09,0.09), vec3(0.95,0.68,0.12), step(0.5, fract((g.x + g.y) * 0.5))), max(step(g.y, ${n(-PRESS.half + 0.4)}), step(${n(ends - 0.4)}, g.y)));
         col = mix(col, steel * (0.8 + 0.4 * n1), inside * 0.9);
 
         // Green rings on the ground say where the way ends, and arrows lead into them.

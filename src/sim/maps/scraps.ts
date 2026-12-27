@@ -15,12 +15,18 @@ const WHOLE = 0.6;
 export const BOX = { long: 6, wide: 1.3, high: 2.7 };
 /** Whatever stands on a heap reaches this far into it, so that none of it hangs in the air on the lower side. */
 export const FOOT = 1.6;
-/** The giant washer that stands round the road in the first bend: its hole, its edge, how high its middle is, and half of its thickness. */
-export const WASHER = { hole: 17, edge: 22, up: 8, half: 0.9 };
+/** A slanted guard in front of something solid: how far it reaches towards those who come, how far from the middle of the road its tip is, and its height. */
+interface Guard { long: number; tip: number; high: number }
+/** The giant washer that stands round the road in the first bend: its hole, its edge, how high its middle is, half of its thickness, and where its feet stand. */
+export const WASHER = { hole: 17, edge: 22, up: 8, half: 0.9, from: 14.9, to: 20.5, guard: { long: 12, tip: 21.5, high: 4 } };
 /**
- * The frame at the way into the Crusher: from and to where its legs reach beside the middle of the road, how high the lowest part above the road is, and how
- * long and high the slanted guards in front of its legs are. Whoever misses the way through slides along them and does not get stuck. */
-export const PRESS = { from: 10.6, to: 12.8, half: 5, clear: 9.5, top: 17, guard: { long: 6, high: 2.2 } };
+ * The frames at both ends of the Crusher: from and to where their legs reach beside the middle of the road, half of their depth, and
+ * how high the lowest part above the road is. The tips of the guards are farther out than the road is wide in front of them, so
+ * whoever misses the way through meets a slanted side and slides along it into the Crusher. Those at the exit are for whoever comes back.
+ */
+export const PRESS = { from: 6.4, to: 10.6, half: 5, clear: 9.5, top: 17, guard: { long: 17, tip: 13.6, high: 3.6 } };
+/** Its legs stand farther back than the walls in front of them, because the road begins to bend here and nobody should hit a corner. */
+export const EXIT = { ...PRESS, from: 7.4, to: 9.8, guard: { long: 9, tip: 10.2, high: 3.6 } };
 /** The water tower: how far its legs are from its middle, and how high the tank is. */
 export const TANK = { legs: 3.4, up: 13, r: 4.6, high: 6.5 };
 
@@ -32,16 +38,24 @@ const { hypot, atan2, cos, sin, PI, round } = Math;
 
 const block = (x: number, z: number, low: number, high: number, cx = 0, cz = 0): Float32Array =>
   new Float32Array([-x, x].flatMap((a) => [low, high].flatMap((y) => [-z, z].flatMap((c) => [cx + a, y, cz + c]))));
-/** The outline of a guard, seen from above: a triangle that gets wider up to the leg. */
-export const guardOf = (side: number): [x: number, z: number][] => [[side * PRESS.from, -PRESS.half], [side * PRESS.to, -PRESS.half], [side * PRESS.to, -PRESS.half - PRESS.guard.long]];
+/**
+ * The upper corners of a guard: a triangle that leads from its tip to the inner side of a leg. The tip lies in the ground and
+ * the guard rises from there, because an upright edge would stop whoever hits it with the middle of the car.
+ */
+export const guardOf = ({ from, to, half, guard }: { from: number; to: number; half: number; guard: Guard }, side: number): [x: number, y: number, z: number][] =>
+  [[side * from, guard.high, -half], [side * to, guard.high, -half], [side * guard.tip, -0.6, -half - guard.long]];
+const guards = (on: Parameters<typeof guardOf>[0]): Float32Array[] =>
+  [-1, 1].map((side) => new Float32Array(guardOf(on, side).flatMap(([x, y, z]) => [x, -FOOT, z, x, y, z])));
+const frame = (on: typeof PRESS): Float32Array[] =>
+  [...[-1, 1].map((side) => block((on.to - on.from) / 2, on.half, -FOOT, on.top, (side * (on.from + on.to)) / 2)), ...guards(on)];
 /** A few pieces of a ring that stands upright across the road. */
 const ring = (): Float32Array[] => Array.from({ length: 16 }, (_, i) => {
   const corners = [i, i + 1].flatMap((k) => [WASHER.hole, WASHER.edge].map((r) => [cos((k / 8) * PI) * r, WASHER.up + sin((k / 8) * PI) * r]));
   return new Float32Array(corners.flatMap(([x, y]) => [-WASHER.half, WASHER.half].flatMap((z) => [x, y, z])));
 });
 
-/** How many cars or containers lie on top of each other in each kind of pile. */
-export const PILES = { 'cars-3': 3, 'cars-5': 5, 'cars-8': 8, 'box-1': 1, 'box-2': 2, 'box-3': 3 } as const;
+/** How many cars or containers lie on top of each other in each kind of pile. The walls of the Crusher are made of the last three. */
+export const PILES = { 'cars-3': 3, 'cars-5': 5, 'cars-8': 8, 'wall-8': 8, 'wall-10': 10, 'wall-12': 12, 'box-1': 1, 'box-2': 2, 'box-3': 3 } as const;
 export type Pile = keyof typeof PILES;
 export const isPile = (kind: string): kind is Pile => kind in PILES;
 const sizeOf = (kind: Pile): typeof CAR => (kind.startsWith('box') ? BOX : CAR);
@@ -55,11 +69,9 @@ export const SCRAPS: Record<string, PropShape> = {
   tyre: { solid: 'breaks' },
   tyres: { solid: 'breaks' },
   drums: { solid: 'breaks' },
-  washer: { solid: 'hulls', parts: ring },
-  press: { solid: 'hulls', parts: () => [-1, 1].flatMap((side) => [
-    block((PRESS.to - PRESS.from) / 2, PRESS.half, -FOOT, PRESS.top, (side * (PRESS.from + PRESS.to)) / 2),
-    new Float32Array(guardOf(side).flatMap(([x, z]) => [x, -FOOT, z, x, PRESS.guard.high, z])),
-  ]) },
+  washer: { solid: 'hulls', parts: () => [...ring(), ...guards(WASHER)] },
+  press: { solid: 'hulls', parts: () => frame(PRESS) },
+  exit: { solid: 'hulls', parts: () => frame(EXIT) },
   tank: { solid: 'hulls', parts: () => [-1, 1].flatMap((x) => [-1, 1].map((z) => block(0.35, 0.35, -FOOT, TANK.up, x * TANK.legs, z * TANK.legs))) },
   portal: { solid: 'hulls', parts: () => [-1, 1].map((side) => block(PORTAL.thick, PORTAL.thick, -FOOT, PORTAL.high, side * PORTAL.half)) },
   shelter: { solid: 'hulls', parts: () => [block(SHELTER.half, SHELTER.thick, -FOOT, SHELTER.high)] },
@@ -72,7 +84,7 @@ export interface Roads {
   clear: (x: number, z: number) => number;
   onMain: (d: number) => { x: number; z: number; tx: number; tz: number };
   places: Record<string, number>;
-  crusher: { gate: number; from: number; to: number; half: number };
+  crusher: { gate: number; from: number; to: number; exit: number; half: number };
   zone: number;
 }
 
@@ -85,7 +97,7 @@ function mixOf(s: number, across: boolean, { places: p, crusher }: Roads): { oft
   if (s < p.rust) return { often: 0.95, low: ['box-2', 'box-1', 'box-2'], high: ['box-2', 'cars-8'] };
   if (s < p.washer) return { often: 0.92, low: ['cars-5', 'cars-8', 'cars-3', 'cars-8', 'box-1'], high: ['cars-8', 'box-1'] };
   if (s < p.cranes - 90) return { often: 0.8, low: ['box-1', 'cars-5', 'cars-8', 'box-2', 'cars-3'], high: ['box-1', 'box-2'] };
-  if (s < crusher.from - 40) return { often: 0.85, low: ['box-1', 'box-2', 'cars-5'], high: ['box-2', 'box-1'] };
+  if (s < crusher.from - 110) return { often: 0.85, low: ['box-1', 'box-2', 'cars-5'], high: ['box-2', 'box-1'] };
   if (s < p.crusher) return { often: 0.95, low: ['cars-8', 'cars-5', 'cars-8'], high: ['cars-8'] };
   if (s < p.bumper) return { often: 0.8, low: ['cars-5', 'cars-8', 'box-1', 'cars-3'], high: ['cars-8', 'box-1'] };
   // Container Row is a street between walls of containers.
@@ -128,12 +140,20 @@ export function scraps({ track, r, put }: Scatter, roads: Roads): void {
     take(x, z, room);
   };
   for (const [d, side] of CRANES) landmark('crane', d, side, 4);
-  const bend = onMain(places.bend);
-  put('washer', bend.x, bend.z, atan2(bend.tx, bend.tz));
-  for (const side of [-1, 1]) take(bend.x - bend.tz * side * 17.5, bend.z + bend.tx * side * 17.5, 4);
-  const gate = onMain(crusher.gate);
-  put('press', gate.x, gate.z, atan2(gate.tx, gate.tz));
-  for (const side of [-1, 1]) for (const d of [-3, 0, 3]) take(gate.x + gate.tx * d - gate.tz * side * 11.7, gate.z + gate.tz * d + gate.tx * side * 11.7, 1.6);
+  /** Puts something across the road, and keeps the place of its legs and its guards free of anything else. */
+  const across = (kind: string, d: number, on: typeof PRESS | typeof WASHER, back = false): void => {
+    const { x, z, tx, tz } = onMain(d);
+    const [fx, fz] = back ? [-tx, -tz] : [tx, tz];
+    put(kind, x, z, atan2(fx, fz));
+    const mid = (on.from + on.to) / 2;
+    for (const side of [-1, 1]) for (let q = on.half; q > -on.half - on.guard.long; q -= 2) {
+      const out = side * (q > -on.half ? mid : mid + ((on.guard.tip - mid) * (-on.half - q)) / on.guard.long);
+      take(x + fx * q - fz * out, z + fz * q + fx * out, 2.4);
+    }
+  };
+  across('washer', places.bend, WASHER);
+  across('press', crusher.gate, PRESS);
+  across('exit', crusher.exit, EXIT, true);
   const [goal, end] = [onMain(zone), onMain(places.end)];
   put('portal', goal.x, goal.z, atan2(goal.tx, goal.tz));
   for (const side of [-1, 1]) take(goal.x - goal.tz * side * PORTAL.half, goal.z + goal.tx * side * PORTAL.half, 1.5);
@@ -142,25 +162,25 @@ export function scraps({ track, r, put }: Scatter, roads: Roads): void {
   landmark('tank', places.crusher + 172, -48, 6);
   landmark('tank', places.washer - 40, 46, 6);
 
-  // The walls of the Crusher, which close in on the road. The road gets narrow here, so its edge is measured anew.
-  // A short cut runs close by, and those who take it need as much room as everywhere else.
-  const near = track.routes.flatMap((w) => w.samples.map((p) => ({ x: p.x, z: p.z, half: p.half + (w.name.startsWith('main') ? 0 : 4) })))
-    .filter((p) => hypot(p.x - gate.x, p.z - gate.z) < 130);
-  const edge = (x: number, z: number): number => Math.min(...near.map((p) => hypot(p.x - x, p.z - z) - p.half));
-  for (const w of track.routes) for (const p of w.samples) {
-    if (!w.name.startsWith('main') || p.s < crusher.from - 34 || p.s > crusher.to + 20) continue;
-    const tall = p.s > crusher.from - 14 && p.s < crusher.from + 24;
-    for (const side of [-1, 1]) pile(tall ? 'cars-8' : 'cars-5', p, side, 1.9, 0.6, 0, edge);
+  // The walls of the Crusher stand on both sides, two rows deep, from one frame to the other. Their front lies a little behind
+  // that of the frames, and there is no gap between two piles, so that whoever scrapes along them is not held by a corner.
+  const count = round((crusher.to - crusher.from) / (CAR.long * 2));
+  for (let i = 0; i < count; i++) for (const side of [-1, 1]) for (const row of [0, 1]) {
+    const p = onMain(crusher.from + ((i + 0.5) * (crusher.to - crusher.from)) / count);
+    const out = side * (PRESS.from + 0.15 + CAR.wide + row * CAR.wide * 2.05);
+    const [x, z] = [p.x - p.tz * out, p.z + p.tx * out];
+    put(row ? (r() < 0.5 ? 'wall-12' : 'wall-10') : r() < 0.5 ? 'wall-10' : 'wall-8', x, z, atan2(p.tx, p.tz) + (r() < 0.5 ? PI : 0));
+    take(x, z, CAR.long);
   }
 
   // Two rows on the outside of all roads: one at the foot of the heaps, and one on their slopes. Closer to the road,
   // whoever is pushed off it gets stuck between them, and the heist gets too hard for the tanker.
   for (const w of track.routes) {
-    const across = w.name.startsWith('cut');
+    const cut = w.name.startsWith('cut');
     for (const [away, often] of [[10, 1], [19, 0.62]] as const) for (const side of [-1, 1]) {
       for (let d = 2; d < w.samples.length * w.step;) {
         const p = w.samples[Math.min(w.samples.length - 1, round(d / w.step))];
-        const mix = mixOf(p.s, across, roads);
+        const mix = mixOf(p.s, cut, roads);
         const list = away < 15 ? mix.low : mix.high;
         const kind = list[Math.floor(r() * list.length)];
         const stands = r() < mix.often * often && pile(kind, p, side, away + r() * 0.8, away - 1.6 - sizeOf(kind).wide, (r() - 0.5) * (away < 15 ? 0.06 : 0.3));

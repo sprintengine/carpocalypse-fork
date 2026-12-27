@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FOOT, guardOf, PRESS, TANK, WASHER } from '../sim/maps/scraps';
+import { EXIT, FOOT, guardOf, PRESS, TANK, WASHER } from '../sim/maps/scraps';
 import type { Prop } from '../sim/props';
-import { mat } from './kit';
+import { mat, type XYZ } from './kit';
 import { bar, car, made } from './scrap';
 
 const { PI, sin } = Math;
@@ -41,15 +41,31 @@ function arm(phone: boolean): THREE.BufferGeometry {
   return mergeGeometries(out);
 }
 
+/** The slanted guards on both sides of the road. */
+function guards(on: typeof PRESS | typeof WASHER): THREE.BufferGeometry[] {
+  return [-1, 1].map((side) => {
+    const [a, b, c] = guardOf(on, side);
+    const low = ([x, , z]: XYZ): XYZ => [x, -FOOT, z];
+    const pos: number[] = [];
+    // Two upright sides, of which one looks at the road, and a lid. The third side is against the leg.
+    for (const [p, q] of side > 0 ? [[c, a], [b, c]] : [[a, c], [c, b]]) pos.push(...low(p), ...low(q), ...q, ...low(p), ...q, ...p);
+    for (const p of side > 0 ? [a, b, c] : [a, c, b]) pos.push(...p);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    return made(g, 'stripes');
+  });
+}
 /** The giant washer: worn steel, with a sharp edge that the sun catches. */
 function washer(phone: boolean): THREE.BufferGeometry {
   const { hole, edge, up, half } = WASHER;
   const shape = [[hole, -half], [edge - 0.35, -half], [edge, -half + 0.35], [edge, half - 0.35], [edge - 0.35, half], [hole, half], [hole, -half]];
-  return made(new THREE.LatheGeometry(shape.map(([x, y]) => new THREE.Vector2(x, y)), phone ? 36 : 64).toNonIndexed().rotateX(PI / 2).translate(0, up, 0), 'bare', '#b4aea6');
+  const steel = made(new THREE.LatheGeometry(shape.map(([x, y]) => new THREE.Vector2(x, y)), phone ? 36 : 64).toNonIndexed().rotateX(PI / 2).translate(0, up, 0), 'bare', '#b4aea6');
+  return mergeGeometries([steel, ...guards(WASHER)]);
 }
-/** The frame of the Crusher, with the pipes that push its plate down. The plate itself moves. */
-function press(): THREE.BufferGeometry {
-  const { from, to, half, top } = PRESS;
+/** A frame of the Crusher, with the pipes that push its plate down. The plate itself moves. */
+function press(on: typeof PRESS): THREE.BufferGeometry {
+  const { from, to, half, top } = on;
   const out = [made(new THREE.BoxGeometry(to * 2 + 1.6, 3.2, half * 2 + 1).translate(0, top - 0.4, 0), 'paint', '#b0541f')];
   const mid = (from + to) / 2;
   for (const side of [-1, 1]) {
@@ -57,24 +73,12 @@ function press(): THREE.BufferGeometry {
     // The stripes say from far away how wide the way through is.
     for (const z of [-1, 1]) out.push(made(new THREE.BoxGeometry(to - from + 0.12, 7.5, 0.3).translate(side * mid, 4.3, z * half), 'stripes'));
   }
-  for (const side of [-1, 1]) {
-    const { high } = PRESS.guard;
-    const [a, b, c] = guardOf(side);
-    // The slanted face looks at the road, and the lid closes it. The third side is out of sight.
-    const [p, q] = side > 0 ? [c, a] : [a, c];
-    const face = [[p, -FOOT], [q, -FOOT], [q, high], [p, -FOOT], [q, high], [p, high]] as const;
-    const lid = (side > 0 ? [a, b, c] : [a, c, b]).map((o) => [o, high] as const);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([...face, ...lid].flatMap(([[x, z], y]) => [x, y, z]), 3));
-    g.computeVertexNormals();
-    out.push(made(g, 'stripes'));
-  }
-  return mergeGeometries(out);
+  return mergeGeometries([...out, ...guards(on)]);
 }
 function plate(): THREE.BufferGeometry {
   const { from, half } = PRESS;
   const out = [made(new THREE.BoxGeometry(from * 2 - 0.4, 1.5, half * 2 - 0.6).translate(0, 0.95, 0), 'paint', '#6f6a66'), made(new THREE.BoxGeometry(from * 2 - 0.2, 0.9, half * 2 - 0.4).translate(0, 0.45, 0), 'stripes')];
-  for (const x of [-5, 5]) out.push(made(new THREE.CylinderGeometry(0.75, 0.75, 7, 12).translate(x, 5, 0), 'bare', '#b9b4ac'));
+  for (const x of [-3.4, 3.4]) out.push(made(new THREE.CylinderGeometry(0.75, 0.75, 7, 12).translate(x, 5, 0), 'bare', '#b9b4ac'));
   return mergeGeometries(out);
 }
 /** The water tower, whose paint is nearly gone. */
@@ -95,7 +99,7 @@ function tank(phone: boolean): THREE.BufferGeometry {
   return mergeGeometries(out);
 }
 
-/** What stands only once or a few times, and moves: the arms of the cranes and the plate of the Crusher. */
+/** What stands only once or a few times, and moves: the arms of the cranes and the plates of the Crusher. */
 export function buildLandmarks(props: Prop[], floor: number, material: THREE.Material, phone: boolean): { add: THREE.Object3D[]; tick: (t: number) => void } {
   const of = (kind: string): Prop[] => props.filter((p) => p.kind === kind);
   const add: THREE.Object3D[] = [];
@@ -110,8 +114,8 @@ export function buildLandmarks(props: Prop[], floor: number, material: THREE.Mat
   for (const p of of('washer')) single(washer(phone), p);
   const tower = tank(phone);
   for (const p of of('tank')) single(tower, p);
-  const plates = of('press').map((p) => {
-    single(press(), p);
+  const plates = [...of('press'), ...of('exit')].map((p) => {
+    single(press(p.kind === 'exit' ? EXIT : PRESS), p);
     return single(plate(), p);
   });
   const [up, arms] = [mast(phone), arm(phone)];
@@ -125,9 +129,12 @@ export function buildLandmarks(props: Prop[], floor: number, material: THREE.Mat
     tick: (t) => {
       for (const { mesh, yaw, i } of cranes) mesh.rotation.y = yaw + sin(t * 0.22 + i * 2.1) * 0.34 + sin(t * 0.09 + i) * 0.1;
       // It drops fast, stays for a moment, and rises slowly. It never comes lower than the way through is high.
-      const round = (t * 0.22) % 1;
-      const down = round < 0.08 ? (round / 0.08) ** 2 : round < 0.25 ? 1 : 1 - (round - 0.25) / 0.75;
-      for (const m of plates) m.position.y = floor + PRESS.clear + (1 - down) * 3;
+      // The two plates take turns.
+      plates.forEach((m, i) => {
+        const round = (t * 0.22 + i / 2) % 1;
+        const down = round < 0.08 ? (round / 0.08) ** 2 : round < 0.25 ? 1 : 1 - (round - 0.25) / 0.75;
+        m.position.y = floor + PRESS.clear + (1 - down) * 3;
+      });
     },
   };
 }
