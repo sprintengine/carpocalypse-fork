@@ -521,7 +521,7 @@ export class Vehicle {
         lean: this.lean, swing: this.swing, askew: -Math.atan2(across, ahead), way: Math.atan2(across + turning * s.front, ahead),
         extra: turning - this.bending, pace: Math.max(0, this.speed), back: this.speed < -1, hold: most, peak: slip.peak,
         // The rider stands more upright than the slope, by the 0.6 further down.
-        slope: this.grounded ? (left.y * 1.6 * GRAVITY) / most : 0,
+        slope: this.grounded ? (left.y * 1.6 * gravity) / most : 0,
       };
       this.steerAngle += clamp(bars(ride, riding) - this.steerAngle, -RIDER.arms * dt, RIDER.arms * dt);
     }
@@ -538,7 +538,7 @@ export class Vehicle {
     this.oiled = Math.max(0, this.oiled - dt);
     if (this.jet) {
       this.jet = Math.max(0, this.jet - dt);
-      body.applyImpulse(v3(0, s.mass * JET * dt, 0), true);
+      body.applyImpulse(v3(0, s.mass * JET * weight.fall * dt, 0), true);
     }
     // The two kinds do not add up, so nobody flies further than the strips allow.
     const own = this.lit ? this.ownTop * (this.chains ? chainedTop(s) : 1) : 0;
@@ -603,7 +603,7 @@ export class Vehicle {
       w.spin += ((pro ? this.rims[i] : vf) / s.wheelR) * dt;
       if (pro) {
         const share = load / (perWheel * gravity);
-        const most = ((s.grip * (ride ? ride.grip * RIDER.hold : PRO.grip * weight.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? 1 : ride ? rear(ride, this.swing, this.pushing(ride, ctl), this.lean) : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
+        const most = ((s.grip * (ride ? ride.grip * RIDER.hold : PRO.grip * weight.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? 1 : ride ? rear(ride, this.swing, this.pushing(ride, ctl), this.lean, weight.grip) : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
         Object.assign(turning[i], { along: vf, across: vs, most });
         touching.push({ i, f, side, at: add(contact, mul(up, ride ? -dot(arm, up) - high : -dot(arm, up) * weight.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7) * perWheel });
         this.sliding = Math.max(this.sliding, clamp((Math.hypot(vs, this.rims[i] - vf) - 2) / 7, 0, 1));

@@ -56,6 +56,8 @@ test('a bomb takes the back wheel off a bike, which is slow until it is back, an
   expect(seen.filter((e) => e.type === 'wheel')).toEqual([{ type: 'wheel', id: b.id, wheel: 2 }]);
   expect(seen.some((e) => e.type === 'thrown')).toBe(false);
   expect(b.vehicle.lost).toBe(BACK);
+  // Nobody steers, so they roll out before they meet a wall.
+  b.controls.throttle = 0;
   run(WHEEL_BACK);
   expect(b.vehicle.lost).toBe(0);
   for (const lost of [BACK, ALL]) {

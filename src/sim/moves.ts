@@ -154,9 +154,11 @@ export class Moves {
       this.missiles.push({ id: this.count++, owner: r.id, pos, vel: mul(flat, Math.max(MISSILE.pace, v.speed + MISSILE.faster)), age: 0, at: whom[0] ?? null });
     } else if (move === 'hop') {
       const now = v.body.linvel();
-      v.jet = HOP.seconds;
+      // What falls faster jumps harder and for a shorter time, so that it gets just as high.
+      const quick = Math.sqrt(v.weight.fall);
+      v.jet = HOP.seconds / quick;
       if (!this.race.rules?.laden(r)) this.burst(r, HOP.burst, HOP.top);
-      if (!r.remote) v.body.setLinvel(v3(now.x + v.fwd.x * HOP.forward, Math.max(0, now.y) + HOP.up, now.z + v.fwd.z * HOP.forward), true);
+      if (!r.remote) v.body.setLinvel(v3(now.x + v.fwd.x * HOP.forward, Math.max(0, now.y) + HOP.up * quick, now.z + v.fwd.z * HOP.forward), true);
     } else if (move === 'fire' && !this.race.rules?.laden(r)) {
       // Whoever carries a flag is not allowed to go faster, but the road burns all the same.
       this.burst(r, FIRE.seconds, FIRE.top);
