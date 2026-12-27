@@ -17,7 +17,7 @@ const POOL = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40,
   // The colour is already multiplied with how solid it is.
   blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-  uniforms: { uNow: { value: 0 } },
+  uniforms: { uNow: { value: 0 }, uSky: { value: new THREE.Color() } },
   vertexShader: /* glsl */ `
     attribute vec2 aSpot; uniform float uNow; varying vec2 vU; varying vec3 vP; varying float vLeft, vSeed;
     void main(){
@@ -28,7 +28,7 @@ const POOL = new THREE.ShaderMaterial({
       gl_Position = vLeft > 0.0 ? projectionMatrix * viewMatrix * vec4(position, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
     }`,
   fragmentShader: /* glsl */ `
-    varying vec2 vU; varying vec3 vP; varying float vLeft, vSeed;
+    varying vec2 vU; varying vec3 vP; varying float vLeft, vSeed; uniform vec3 uSky;
     void main(){
       vec2 q = vP.xz;
       float a1 = atan(vU.y, vU.x);
@@ -42,7 +42,7 @@ const POOL = new THREE.ShaderMaterial({
       float sky = 0.03 + 0.75 * pow(1.0 - clamp(eye.y, 0.0, 1.0), 4.0);
       // A thin film shows all colours, here and there.
       vec3 film = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + swell * 1.3 + bent.y * 0.12));
-      vec3 c = vec3(0.004, 0.003, 0.005) + vec3(0.55, 0.62, 0.7) * sky * smoothstep(0.45, 1.0, swell) + film * 0.035 * smoothstep(0.2, 0.6, swell) * smoothstep(1.0, 0.6, swell);
+      vec3 c = vec3(0.004, 0.003, 0.005) + uSky * sky * smoothstep(0.45, 1.0, swell) + film * 0.035 * smoothstep(0.2, 0.6, swell) * smoothstep(1.0, 0.6, swell);
       c *= a;
       if (a < 0.01) discard;
       gl_FragColor = vec4(c, a * 0.88);
@@ -75,6 +75,9 @@ export class Oil {
     geo.setAttribute('aSpot', this.spot);
     geo.setIndex(index);
     geo.setDrawRange(0, 0);
+    // Under a sky at night there is little that it could mirror.
+    if (race.track.map.look === 'carnival') POOL.uniforms.uSky.value.setRGB(0.15, 0.13, 0.34);
+    else POOL.uniforms.uSky.value.setRGB(0.55, 0.62, 0.7);
     this.mesh = new THREE.Mesh(geo, POOL);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;
