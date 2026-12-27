@@ -171,13 +171,18 @@ export class Actors {
     a.thrown = !!r.ragdoll;
   }
 
-  /** Call this after every physics step. */
-  capture(): void {
+  /** Gives everybody a new model who drives something else than before. */
+  private renew(): void {
     this.race.racers.forEach((r, i) => {
       if (this.list[i].kind === r.vehicle.kind) return;
       this.drop(this.list[i]);
       this.list[i] = this.make(r);
     });
+  }
+
+  /** Call this after every physics step. */
+  capture(): void {
+    this.renew();
     if (this.kept) this.kept.push(this.race.racers.map((r) => this.poseOf(r)));
     else this.race.racers.forEach((r, i) => this.read(r, this.list[i]));
   }
@@ -229,6 +234,8 @@ export class Actors {
 
   /** Call this once per frame. `t` says how far the frame is between the last two steps, and `alarm` who has the bomb on their roof, where somebody plays with one. */
   draw(t: number, dt: number, eye: THREE.Vector3, alarm?: Alarm): void {
+    // With friends, the news from the server can change a vehicle after the last step.
+    this.renew();
     if (this.kept) t = this.late(dt * PACE, this.kept);
     this.race.racers.forEach((r, i) => {
       const a = this.list[i];
