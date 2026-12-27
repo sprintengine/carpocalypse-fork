@@ -8,6 +8,7 @@ import { ember } from './ember';
 import { frost } from './frost';
 import { gulch } from './gulch';
 import { jungle } from './jungle';
+import { runaway } from './runaway';
 import { scrapyard } from './scrapyard';
 import { snowpark } from './snowpark';
 import { stormcoast } from './stormcoast';
@@ -22,6 +23,7 @@ export const MAPS = {
   jungle,
   stormcoast,
   carnival,
+  runaway,
   ember,
   frost,
   gulch,

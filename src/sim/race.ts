@@ -36,6 +36,7 @@ import type { Rules } from './rules';
 import { HEFT, LIGHT, SADDLE } from './weight';
 import { BURST, Style, type Award, type Way } from './style';
 import { FIGHT, PAINT, startOf, teamed, teamOf, type Teams } from './teams';
+import { Railway } from './railway';
 import { Surf } from './surf';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
@@ -260,6 +261,8 @@ export class Race {
   readonly surf: Surf | null;
   /** The rides of a fair that stand in the road. */
   readonly fair: Rides | null;
+  /** The train that crosses the roads. */
+  readonly railway: Railway | null;
   /** What lies on the road for anybody to pick up. There is nothing on an arena. */
   readonly pickups: Pickups | null;
   /** How many of the racers are people. They come first, and bots fill the rest. */
@@ -380,6 +383,7 @@ export class Race {
     this.moves = new Moves(RAPIER, this);
     this.calamity = Calamity.of(RAPIER, this, seed);
     this.surf = track.map.shore ? new Surf(this, track.map.shore, seed) : null;
+    this.railway = track.map.rail ? new Railway(this, track.map.rail, seed) : null;
     this.fair = track.map.fair ? new Rides(this, track.map.fair, seed) : null;
     this.pickups = Pickups.of(RAPIER, this);
   }
@@ -915,6 +919,7 @@ export class Race {
     this.rules?.step(DT);
     this.surf?.step(DT);
     this.fair?.step(DT);
+    this.railway?.step(DT);
     this.outs.step();
     this.rank();
   }
