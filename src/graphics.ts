@@ -1,4 +1,4 @@
-import { change, CHOICES, chosen, changes, lookFor, needsFilm, unchange, type Knob, type Level, type Look } from './render/level';
+import { change, CHOICES, chosen, changes, LEVELS, lookFor, needsFilm, startFrom, type Knob, type Level, type Look } from './render/level';
 import type { Rate } from './rate';
 
 const SWITCH = ['Off', 'On'];
@@ -45,11 +45,23 @@ const GROUPS: [name: string, knobs: Knob[]][] = [
 export class Graphics {
   private readonly rows = new Map<Knob, HTMLElement>();
   private readonly about = document.querySelector<HTMLElement>('#about-option')!;
-  private readonly plain = document.querySelector<HTMLElement>('#plain')!;
+  private readonly starts = new Map<Level, HTMLElement>();
 
-  /** `auto` is what the game picks by itself, and `onChange` runs after every change. */
-  constructor(private readonly auto: Level, rate: Rate, private readonly onChange: () => void) {
+  /** `auto` is what the game picks by itself, `names` are the words for the presets, and `onChange` runs after every change. */
+  constructor(private readonly auto: Level, names: Record<Level, string>, rate: Rate, private readonly onChange: () => void) {
     const list = document.querySelector('#options')!;
+    const from = document.querySelector('#from')!;
+    for (const level of LEVELS) {
+      const b = document.createElement('button');
+      b.textContent = names[level];
+      b.addEventListener('click', () => {
+        startFrom(level);
+        this.about.textContent = `Every option is now as on ${names[level]}. Change any of them`;
+        this.onChange();
+      });
+      from.append(b);
+      this.starts.set(level, b);
+    }
     const row = (name: string, about: string, press: () => void): HTMLElement => {
       const b = document.createElement('button');
       b.append(name, document.createElement('kbd'));
@@ -71,10 +83,6 @@ export class Graphics {
         this.rows.set(knob, row(title, `${about}. ${COST[cost]}.`, () => this.next(knob)));
       }
     }
-    this.plain.addEventListener('click', () => {
-      unchange();
-      this.onChange();
-    });
     this.write();
   }
 
@@ -101,7 +109,7 @@ export class Graphics {
       put(b, knob === 'smooth' && !needsFilm(look) ? SWITCH[Number(look.smooth > 0)] : WORDS[knob][1][(CHOICES[knob] as readonly number[]).indexOf(look[knob])]);
       b.classList.toggle('own', knob in own);
     }
-    this.plain.hidden = !Object.keys(own).length;
+    for (const [level, b] of this.starts) b.ariaPressed = String(level === this.level && !Object.keys(own).length);
   }
 }
 
