@@ -36,6 +36,9 @@ A hit on a wheel knocks that wheel off. You can drive on with three, slower and 
 after ten seconds. Losing a second wheel, a very big crash or lying on the roof makes a wreck: the driver flies out, all the wheels
 come off, and the vehicle is back on the road after a few seconds.
 
+A bomb or a missile takes the back wheel off a bike. The rider scrapes along on its tail for ten seconds, at about two thirds of the speed, and
+the next hit throws them off. A crash throws them off at once.
+
 Whoever leaves the road is put back on it, but has to stand there for two seconds. The key that puts you back costs the same.
 Bikes wait only one second, because they come off more often. Until they are up to speed again they blink, and everybody goes through them.
 
@@ -63,13 +66,13 @@ ram with the boost on hits twice as hard. Bots do that too, and they go for peop
 three end up on a podium, beside awards for things like the longest jump.
 
 Everybody has one bomb for the whole race, and in infected one for each round. It costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
-it, which costs them a wheel or throws them off their bike. In a race, in capture the flag and in King of the Hill nobody can drop one in the first 15 seconds, while everybody is still close together. Bots drop them too, mostly in front of people.
+it, which costs them a wheel. In a race, in capture the flag and in King of the Hill nobody can drop one in the first 15 seconds, while everybody is still close together. Bots drop them too, mostly in front of people.
 
 The Juggernaut is the longest vehicle, and slow without its boost. Its back wheels steer as well while it goes slowly, so it gets
 round a tight bend as easily as a jeep. At speed it needs as much room as a truck.
 
 Every vehicle has a special move of its own, in every game. A ring on the screen fills until it is ready again. The Warhound fires a
-missile that turns after whoever is ahead, and a bracket shows who that is. The Goliath swings up its bumper and throws whoever is right
+missile that turns after whoever is ahead, and a bracket shows who that is. A hit costs them a wheel. The Goliath swings up its bumper and throws whoever is right
 in front of it into the air. The jets of the Banshee lift it over other vehicles. The Reaper dashes off and leaves a trail of fire, and
 burning tyres are slow. The Juggernaut opens the valve of its tank, and whoever follows it into the oil slides as on ice until it has
 worn off, or until a river washes it off. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
@@ -272,9 +275,9 @@ The settings hold your name, the volume of the music and of everything else, the
 everything in this table except the settings themselves. A race alone waits while they are open. A race with friends goes on.
 During a race they also have a button to leave it, and a bot then drives on for you.
 
-Graphics has five presets and Auto, which never picks Extreme by itself. Extreme is meant for cards like an RTX 3080. Under All graphics
+Graphics has five presets and Auto, which never picks Extreme by itself. Extreme is meant for cards like an RTX 3070 or 3080: it adds real depth to ground and rock, thick grass, shadows of 8192 pixels, and light that is worked out for every pixel. Under All graphics
 options every part of the picture can be changed by itself, on top of the preset. Most effects change at once. Textures, plants, vehicles,
-the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. The game draws at most about 60 pictures per second, which keeps a laptop cool, and Frames per second changes that. Extreme has no limit. In menus that nobody touches, and beside another window, 30 are enough, and the landing page stands still after a minute. Show speed puts the pictures per second on the screen. In a race with friends it shows, in place of their size, the ping (how long a message takes to the server and back), and the longest wait for news from the server in the last ten seconds.
+the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. The game draws at most about 60 pictures per second, which keeps a laptop cool, and Frames per second changes that. Extreme has no limit. In menus that nobody touches, and beside another window, 30 are enough, and the landing page stands still after a minute. Show FPS, also on the first page of the settings, puts the frames per second on the screen, and how many milliseconds the graphics card needs for each where the browser tells. At 60 per second it has 16. In a race with friends it shows, in place of their size, the ping (how long a message takes to the server and back), and the longest wait for news from the server in the last ten seconds.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
 D-pad moves around, A says yes and B goes back. On the cards, in a room and on the results the stick picks what A presses, and Menu always means the yellow button. LB and RB change the map on the cards. X changes your vehicle there and opens the parts in the garage, Y puts the tyre chains on or takes them off in the garage, and View turns

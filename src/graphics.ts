@@ -10,11 +10,13 @@ const WORDS: Record<Knob, [name: string, choices: string[], cost: 0 | 1 | 2 | 3,
   fps: ['Frames per second', ['No limit', '30', '60'], 3, 'The most that are drawn. Fewer keep a laptop cool and quiet, and save the battery'],
   smooth: ['Smooth edges', ['Off', '2×', '4×', '8×'], 2, 'Takes the steps out of slanted edges'],
   textures: ['Textures', ['Lowest', 'Low', 'Medium', 'High', 'Ultra'], 1, 'Close-up detail on ground and rock. Ultra takes longer to load'],
-  land: ['Plants and stones', ['Few', 'Many', 'Most'], 2, 'How many there are, and how far away they stay. Also dust and sparks'],
+  relief: ['Deep ground and rock', SWITCH, 3, 'Stones, ripples and cracks stand out, and cast small shadows'],
+  land: ['Plants and stones', ['Few', 'Many', 'Most', 'Lush'], 2, 'How many there are, and how far away they stay. Also dust and sparks. Lush has thick grass, and every stone casts a shadow'],
   cars: ['Vehicle detail', ['Low', 'Medium', 'High', 'Ultra'], 1, 'How round the wheels are, and how far away bolts stay'],
-  shadows: ['Shadows', ['Off', 'Low', 'Medium', 'High', 'Ultra'], 2, 'How sharp the shadows are, and how far they reach'],
+  shadows: ['Shadows', ['Off', 'Low', 'Medium', 'High', 'Ultra', 'Extreme'], 2, 'How sharp the shadows are, and how far they reach'],
   distant: ['Far shadows', SWITCH, 2, 'Shadows out to 270 metres, and sharper ones nearby'],
   soft: ['Soft shadows', SWITCH, 3, 'Sharp where a shadow begins, and softer further away, as in real sunlight'],
+  fine: ['Light quality', ['Medium', 'High', 'Extreme'], 3, 'How finely shade, bounced light, beams and puddles are worked out'],
   corners: ['Shade in corners', ['Off', 'On', 'Fine'], 2, 'Darkens corners and the ground under things'],
   bounce: ['Bounced light', SWITCH, 2, 'Lava and sunny ground light up what is beside them'],
   beams: ['Light beams', ['Off', 'Simple', 'Full'], 2, 'Sunlight in dusty air. Full follows every shadow, and needs shadows'],
@@ -32,8 +34,8 @@ const WORDS: Record<Knob, [name: string, choices: string[], cost: 0 | 1 | 2 | 3,
 };
 const GROUPS: [name: string, knobs: Knob[]][] = [
   ['Picture', ['scale', 'adapt', 'fps', 'smooth']],
-  ['Detail', ['textures', 'land', 'cars']],
-  ['Light and shadow', ['shadows', 'distant', 'soft', 'corners', 'bounce', 'beams']],
+  ['Detail', ['textures', 'relief', 'land', 'cars']],
+  ['Light and shadow', ['shadows', 'distant', 'soft', 'corners', 'bounce', 'beams', 'fine']],
   ['Reflections', ['shine', 'paint', 'river', 'puddles']],
   ['Camera', ['glow', 'flare', 'streaks', 'heat', 'blur', 'sharpen', 'grain']],
 ];
@@ -55,11 +57,9 @@ export class Graphics {
       list.append(b);
       return b;
     };
-    const speed = row('Show speed', 'Shows the pictures per second, so that you can see what each option costs', () => {
-      rate.on = !rate.on;
-      told();
-    });
+    const speed = row('Show FPS', 'Shows the frames per second, and how many milliseconds the graphics card (GPU) needs for each. At 60 FPS it has 16', () => void (rate.on = !rate.on));
     const told = (): void => put(speed, SWITCH[Number(rate.on)]);
+    rate.told.push(told);
     told();
     for (const [name, knobs] of GROUPS) {
       const head = document.createElement('h3');
