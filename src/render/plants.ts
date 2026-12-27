@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rng } from '../sim/noise';
 import type { PropKind } from '../sim/props';
 import { Kit } from './kit';
 import { shadeWith, SUN_DIR } from './rock';
+import { join, weld } from './weld';
 
 const SIZE = 256;
 
@@ -126,7 +126,7 @@ export class Leaves {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.setAttribute('aLeaf', new THREE.Float32BufferAttribute(new Float32Array(this.pos.length / 3).fill(1), 1));
-    return g;
+    return weld(g);
   }
 }
 
@@ -195,7 +195,7 @@ function ribbed(pts: Pt[], radius: number, dark: string, light: string, phone: b
   g.deleteAttribute('uv');
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.computeVertexNormals();
-  return plain(g.toNonIndexed());
+  return plain(g);
 }
 
 export function plantGeometry(kind: PropKind, variant: number, phone: boolean): THREE.BufferGeometry {
@@ -283,7 +283,7 @@ export function plantGeometry(kind: PropKind, variant: number, phone: boolean): 
     for (const y of [0.55, 1.0]) k.box([0.09, 0.16, 4.1], [0, y, 0], '#96603a', 'matte', [0, 0, 0], 0.02);
   }
   for (const m of k.build().children) out.push(plain((m as THREE.Mesh).geometry));
-  return mergeGeometries(out);
+  return join(out);
 }
 
 /** Narrow, bent blades that grow from one point. Their normals point up, so they are lit like the ground around them. */

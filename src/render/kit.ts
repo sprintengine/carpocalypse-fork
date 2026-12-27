@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { join, weld } from './weld';
 
 /** `iron` is rough, rusty armour. `metal` is clean and bright. */
 export type Finish = 'paint' | 'metal' | 'iron' | 'glass' | 'matte' | 'glow';
@@ -53,8 +53,11 @@ export class Kit {
   }
 
   add(geo: THREE.BufferGeometry, colour: THREE.ColorRepresentation, finish: Finish = 'matte', m?: THREE.Matrix4, edges?: Uint8Array): this {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone();
-    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+    // A shape without normals gets flat sides, and those cannot share corners.
+    const flat = geo.index && !geo.attributes.normal ? geo.toNonIndexed() : geo;
+    // A clone of a cylinder or a ring would first make another one of the usual size.
+    const g = new THREE.BufferGeometry().setIndex(flat.index);
+    for (const name of ['position', 'normal']) if (flat.attributes[name]) g.setAttribute(name, flat.attributes[name].clone());
     if (!g.attributes.normal) g.computeVertexNormals();
     if (m) g.applyMatrix4(m);
     const c = new THREE.Color(colour);
@@ -68,7 +71,7 @@ export class Kit {
       g.setAttribute('aEdge', new THREE.BufferAttribute(edges ?? new Uint8Array(n * 4).fill(255), 4, true));
     }
     if (this.splits) g.computeBoundingSphere();
-    (this.splits && batch !== 'glow' && g.boundingSphere!.radius < SMALL ? this.small : this.geos)[batch].push(g);
+    (this.splits && batch !== 'glow' && g.boundingSphere!.radius < SMALL ? this.small : this.geos)[batch].push(weld(g));
     return this;
   }
 
@@ -172,9 +175,9 @@ export class Kit {
       const all = this[name];
       for (const f of Object.keys(all) as Batch[]) {
         if (!all[f].length) continue;
-        const mesh = new THREE.Mesh(mergeGeometries(all[f]), FINISH[f]);
+        const mesh = new THREE.Mesh(join(all[f]), FINISH[f]);
         const { rest } = this;
-        if (rest && rest[name][f] < all[f].length) mesh.userData.empty = all[f].slice(0, rest[name][f]).reduce((n, g) => n + g.attributes.position.count, 0);
+        if (rest && rest[name][f] < all[f].length) mesh.userData.empty = all[f].slice(0, rest[name][f]).reduce((n, g) => n + g.index!.count, 0);
         mesh.castShadow = shade && f !== 'glow';
         mesh.receiveShadow = f !== 'glow';
         to.add(mesh);
@@ -201,6 +204,7 @@ export function emptied(whole: THREE.BufferGeometry, count: number): THREE.Buffe
   if (!g) {
     without.set(whole, (g = new THREE.BufferGeometry()));
     for (const [name, a] of Object.entries(whole.attributes)) g.setAttribute(name, a);
+    g.setIndex(whole.index);
     whole.computeBoundingSphere();
     g.boundingSphere = whole.boundingSphere;
     g.setDrawRange(0, count);

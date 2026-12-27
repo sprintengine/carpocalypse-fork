@@ -3,6 +3,7 @@ import { portraitOf } from './faces';
 import type { Menu } from './menu';
 import type { Particles } from './render/fx';
 import type { VehicleModel } from './render/models';
+import { screenNow } from './screen';
 import type { Gear } from './sim/gear';
 import type { Race } from './sim/race';
 import { SPECS } from './sim/vehicle';
@@ -73,13 +74,13 @@ export class Podium {
     const { camera, menu } = this;
     const { spot } = menu;
     const yaw = Math.atan2(spot.tx, spot.tz);
-    const portrait = innerWidth < innerHeight;
+    const portrait = screenNow.wide < screenNow.high;
     const far = Math.max(24, 27 / camera.aspect);
     camera.position.set(spot.x + Math.sin(yaw + 0.1) * far, this.ground + 3.6, spot.z + Math.cos(yaw + 0.1) * far);
     camera.lookAt(spot.x, this.ground + 2, spot.z);
     camera.fov = 40;
     // The list is on the left, the awards are above, and the vote is below.
-    camera.setViewOffset(innerWidth, innerHeight, portrait ? 0 : -innerWidth * 0.155, innerHeight * (portrait ? -0.1 : 0.05), innerWidth, innerHeight);
+    camera.setViewOffset(screenNow.wide, screenNow.high, portrait ? 0 : -screenNow.wide * 0.155, screenNow.high * (portrait ? -0.1 : 0.05), screenNow.wide, screenNow.high);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 
@@ -114,7 +115,7 @@ export class Podium {
       }
       w.name.hidden = !w.down;
       const at = root.position.clone().setY(root.position.y + s.half.y + s.boxY + 0.9).project(camera);
-      w.name.style.translate = `calc(${((at.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px - 50%) calc(${((0.5 - at.y * 0.5) * innerHeight).toFixed(1)}px - 100%)`;
+      w.name.style.translate = `calc(${((at.x * 0.5 + 0.5) * screenNow.wide).toFixed(1)}px - 50%) calc(${((0.5 - at.y * 0.5) * screenNow.high).toFixed(1)}px - 100%)`;
     });
     this.standing = false;
   }

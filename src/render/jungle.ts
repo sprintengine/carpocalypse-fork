@@ -5,12 +5,14 @@ import { clamp, lerp, noise, rng, smoothstep } from '../sim/noise';
 import type { Prop, PropKind } from '../sim/props';
 import { type Track, WATER_Y } from '../sim/track';
 import type { V3 } from '../sim/vec';
+import { dome } from './dome';
 import { clock, GLOWING, upright, UPRIGHT } from './hell';
 import { Kit } from './kit';
 import { fallMaterial, type Soil } from './land';
 import { crown, Leaves, plain, plantMaterial } from './plants';
 import { noiseTile, rockMaterial, type Shade, type Stone, SUN_DIR, withLight } from './rock';
 import type { Tint } from './water';
+import { join } from './weld';
 
 /** The look of a flooded jungle late in the afternoon: warm light between giant trees, wet red mud and green water. */
 export const JUNGLE = {
@@ -156,7 +158,7 @@ function canopyGeometry(variant: number, phone: boolean): THREE.BufferGeometry {
     vine(leaves, r, [cos(a) * far, 48, sin(a) * far], 8 + r() * 12, phone ? 2.6 : 1.9);
   }
   out.push(leaves.build());
-  return mergeGeometries(out);
+  return join(out);
 }
 
 /** One long leaf, folded along its middle, that rises and then bends down. */
@@ -249,7 +251,7 @@ export function jungleGeometry(kind: PropKind, variant: number, phone: boolean):
     out.push(leaves.build());
   }
   for (const m of k.build().children) out.push(plain((m as THREE.Mesh).geometry));
-  return mergeGeometries(out);
+  return join(out);
 }
 
 export const lit = (kind: Stone): THREE.MeshStandardMaterial => {
@@ -589,21 +591,16 @@ function beams(track: Track, shade: Shade, foot: V3, phone: boolean): THREE.Obje
 /** A hazy golden sky behind two rows of far-off treetops. */
 export function jungleSky(): THREE.Group {
   const g = new THREE.Group();
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } },
-    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile;
-      void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.0);
-        vec3 c = mix(vec3(0.66,0.66,0.54), vec3(0.36,0.54,0.60), smoothstep(0.02, 0.75, h));
-        float cloud = texture2D(uTile, d.xz / (h + 0.2) * 0.09).r * 0.65 + texture2D(uTile, d.xz / (h + 0.2) * 0.31).r * 0.35;
-        c = mix(c, vec3(0.90,0.86,0.76), smoothstep(0.48, 0.72, cloud) * 0.6);
-        float s = max(dot(d, uSun), 0.0);
-        c += vec3(1.0,0.76,0.36) * (pow(s, 5.0) * 0.30 + pow(s, 60.0) * 0.7);
-        gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  }));
-  g.add(sky);
+  g.add(dome(/* glsl */ `varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile;
+    void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.0);
+      vec3 c = mix(vec3(0.66,0.66,0.54), vec3(0.36,0.54,0.60), smoothstep(0.02, 0.75, h));
+      float cloud = texture2D(uTile, d.xz / (h + 0.2) * 0.09).r * 0.65 + texture2D(uTile, d.xz / (h + 0.2) * 0.31).r * 0.35;
+      c = mix(c, vec3(0.90,0.86,0.76), smoothstep(0.48, 0.72, cloud) * 0.6);
+      float s = max(dot(d, uSun), 0.0);
+      c += vec3(1.0,0.76,0.36) * (pow(s, 5.0) * 0.30 + pow(s, 60.0) * 0.7);
+      gl_FragColor = vec4(c, 1.0);
+      #include <colorspace_fragment>
+    }`, { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } }));
   for (const [far, tall, colour, seed] of [[900, 150, '#94a294', 3], [640, 90, '#6f8670', 8]] as const) {
     const n = 480;
     const rows = [0, 1].map((up) => Array.from({ length: n }, (_, i): Pt => {

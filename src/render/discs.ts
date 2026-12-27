@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { screenNow } from '../screen';
 import { SICK } from '../sim/infected';
 import type { Race } from '../sim/race';
 import type { Actors } from './actors';
@@ -167,7 +168,7 @@ export class Discs {
       this.at.setXYZW(i, x, y + spec.boxY + spec.half.y + OVER, z, rules?.out(racers[of.id]) ? 0 : 1);
     });
     this.at.needsUpdate = true;
-    for (const look of this.looks) look.uniforms.uHigh.value = innerHeight;
+    for (const look of this.looks) look.uniforms.uHigh.value = screenNow.high;
   }
 
   dispose(): void {

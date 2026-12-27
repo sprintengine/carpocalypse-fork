@@ -1,5 +1,6 @@
 import { buildNet, type Deck } from './course';
 import type { Ground, Jump, MapData, Net, P, Surface } from './maps/map';
+import { nearestOf } from './nearest';
 import { clamp, lerp, noise, smoothstep } from './noise';
 
 /**
@@ -340,39 +341,53 @@ export class Track {
     const routes = [this.main, ...this.branches];
     // Buckets of road samples, so that each grid corner looks only at the road near it.
     const B = 32;
-    const buckets = new Map<string, { r: number; p: Sample }[]>();
+    const buckets = new Map<number, { r: number; p: Sample }[]>();
+    const keyOf = (i: number, j: number): number => i * 4096 + j;
     routes.forEach((route, r) => {
       for (const p of route.samples) {
-        const key = `${Math.floor(p.x / B)},${Math.floor(p.z / B)}`;
+        const key = keyOf(Math.floor(p.x / B), Math.floor(p.z / B));
         let list = buckets.get(key);
         if (!list) buckets.set(key, (list = []));
         list.push({ r, p });
       }
     });
+    /** What is in a bucket and in the eight around it. */
+    const around = new Map<number, { r: number; p: Sample }[]>();
+    const gather = (bx: number, bz: number): { r: number; p: Sample }[] => {
+      const all: { r: number; p: Sample }[] = [];
+      for (let i = bx - 1; i <= bx + 1; i++) for (let j = bz - 1; j <= bz + 1; j++) all.push(...(buckets.get(keyOf(i, j)) ?? []));
+      around.set(keyOf(bx, bz), all);
+      return all;
+    };
+    const stream = this.river.length ? nearestOf(this.river.map((p) => [p.x, p.z])) : null;
+    const least = new Float64Array(routes.length);
+    const nearest: (Sample | null)[] = routes.map(() => null);
     for (let ix = 0; ix <= NX; ix++) {
       for (let iz = 0; iz <= NZ; iz++) {
         const x = ix * CELL - halfX;
         const z = iz * CELL - halfZ;
         const k = ix * (NZ + 1) + iz;
         let river = Infinity;
-        for (const p of this.river) river = Math.min(river, (p.x - x) ** 2 + (p.z - z) ** 2);
+        if (stream) {
+          const p = this.river[stream(x, z)];
+          river = (p.x - x) ** 2 + (p.z - z) ** 2;
+        }
         river = Math.sqrt(river) + noise(x * 0.07, z * 0.07) * 2.5;
         let y = this.map.land(x, z, river);
         const riverT = smoothstep(9, 23, river);
         y = lerp(BED + noise(x * 0.15, z * 0.15) * 0.3, y, riverT);
 
-        const near: ({ d: number; p: Sample } | null)[] = routes.map(() => null);
+        least.fill(Infinity);
+        nearest.fill(null);
         const bx = Math.floor(x / B);
         const bz = Math.floor(z / B);
-        for (let i = bx - 1; i <= bx + 1; i++) {
-          for (let j = bz - 1; j <= bz + 1; j++) {
-            for (const e of buckets.get(`${i},${j}`) ?? []) {
-              const d = Math.hypot(e.p.x - x, e.p.z - z);
-              const cur = near[e.r];
-              if (!cur || d < cur.d) near[e.r] = { d, p: e.p };
-            }
-          }
+        for (const { r, p } of around.get(keyOf(bx, bz)) ?? gather(bx, bz)) {
+          const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+          if (d >= least[r]) continue;
+          least[r] = d;
+          nearest[r] = p;
         }
+        const near = nearest.map((p) => p && { d: Math.hypot(p.x - x, p.z - z), p });
         for (const e of near) {
           if (e && !e.p.solid) y = lerp(e.p.climb ? e.p.y : Math.min(y, e.p.y), y, smoothstep(e.p.half + 2, e.p.half + 9, e.d));
         }

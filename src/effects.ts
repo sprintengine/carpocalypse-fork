@@ -4,6 +4,7 @@ import type { Chase } from './chase';
 import type { Playing } from './playing';
 import type { PuffLook } from './render/fx';
 import { JETS } from './render/vehicles/bike';
+import { dial, screenNow } from './screen';
 import { seen } from './sim/glide';
 import { ALL } from './sim/damage';
 import { RULES } from './sim/flags';
@@ -54,6 +55,7 @@ export class Effects {
   private warnIn = 0;
   private warnedTill = 0;
   private readonly spot = new THREE.Vector3();
+  private readonly charge = dial('--charge', ':is(#move, .trick) .wait');
 
   /** A phone gets fewer puffs, and so does any device on the lowest settings, which are `lean`. */
   constructor(private readonly camera: THREE.PerspectiveCamera, private readonly sound: Sound, private readonly chase: Chase, private readonly phone: boolean, private readonly lean: boolean) {}
@@ -308,7 +310,7 @@ export class Effects {
     this.show(doom ? DOOMED : SIGN[moveOf(me)]);
     document.body.classList.toggle('holds', me.holds);
     document.body.classList.toggle('doom', doom);
-    document.body.style.setProperty('--charge', (doom ? 1 : me.charge).toFixed(2));
+    this.charge((doom ? 1 : me.charge).toFixed(2));
     document.body.classList.toggle('primed', ready || doom);
     if ((this.preyIn -= dt) <= 0) {
       this.preyIn = 0.1;
@@ -325,8 +327,8 @@ export class Effects {
       this.spot.project(camera);
       seen = this.spot.z < 1;
       // As large as the vehicle looks, within reason.
-      const size = clamp((innerHeight * 2.1) / far, 40, 170) / 60;
-      if (seen) aim.style.transform = `translate(${((this.spot.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((0.5 - this.spot.y * 0.5) * innerHeight).toFixed(1)}px) scale(${size.toFixed(2)})`;
+      const size = clamp((screenNow.high * 2.1) / far, 40, 170) / 60;
+      if (seen) aim.style.transform = `translate(${((this.spot.x * 0.5 + 0.5) * screenNow.wide).toFixed(1)}px, ${((0.5 - this.spot.y * 0.5) * screenNow.high).toFixed(1)}px) scale(${size.toFixed(2)})`;
     }
     aim.classList.toggle('on', seen);
     let chaser = Infinity;

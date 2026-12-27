@@ -103,6 +103,12 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   if (arena) group.add(arena.group);
   const parts = jungle ? forest() : gulch ? canyon(false) : long ? wide() : canyon();
   group.add(...parts.add);
+  // What is drawn in batches stands still, so nobody has to work out where it is in every frame.
+  group.traverse((o) => {
+    if (!(o instanceof THREE.InstancedMesh)) return;
+    o.updateMatrix();
+    o.matrixAutoUpdate = false;
+  });
 
   function canyon(river = true): { add: THREE.Object3D[]; small: THREE.Object3D[]; water: Stage['water']; around: Stage['around']; sky: THREE.Group; foot: V3 | null; arrive: Stage['arrive']; tick: (t: number, camera: THREE.Camera) => void; fell?: Stage['fell'] } {
     const sky = buildSky();
