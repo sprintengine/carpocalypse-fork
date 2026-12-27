@@ -77,6 +77,14 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 :is(#rerun, #done, #rest)[hidden] { display: none; }
 /* It is where the yellow button of the results is, in the corner that nothing else needs then. */
 #done { position: absolute; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); font-size: clamp(22px, 5vh, 42px); pointer-events: auto; }
+/* Without a touch screen the speed stands in that corner. */
+body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(44px, 10vh, 88px) + 4px); }
+/* An upright screen has no room beside the name, so both buttons are above it, side by side. */
+@media (orientation: portrait) {
+  .race.watching #speed { display: none; }
+  body #done:not([hidden]), #rerun { bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(24px, 5.4vh, 46px) + 16px); font-size: min(clamp(22px, 5vh, 42px), 6.6vw); }
+  #rerun { left: max(3vw, 22px); translate: none; }
+}
 #mute { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 44px; height: 44px; font-size: 26px; text-shadow: 0 2px 0 rgb(60 20 5 / .5); }
 #mute.off { opacity: .4; text-decoration: line-through; }
 .loading #mute { display: none; }
@@ -400,10 +408,17 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #picks .gone .face { width: 30px; height: 30px; margin: 0; transform: skewX(8deg); }
 .swap { font-weight: 600; font-size: clamp(16px, 3.4vh, 26px); text-shadow: 0 1px 4px rgb(38 12 4 / .8); }
 .swap:empty { display: none; }
+#rest { padding: 0 .3em; }
+/* A narrow screen has no room for three buttons side by side. */
+@media (orientation: portrait) and (max-width: 560px) { #rest { position: absolute; right: 0; bottom: calc(100% + 2px); } }
+/* While people vote, the line of its title also says who is watching, and a long name gives way to the title there. */
+@media (orientation: portrait) { .voting.results:not(.settings) #vote:not(.over) + #next { max-width: 39vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } }
 /* An upright screen has no room beside the buttons. */
 @media (orientation: portrait) { #results .swap { position: absolute; top: calc(100% + 6px); right: 0; font-size: min(26px, 4.2vw); } }
 /* The seconds that are left are right above the button, so this is above them. */
 #garage .swap { position: absolute; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + min(17vh, 13vw) * .8 + 18px); max-width: 46vw; text-align: right; text-wrap: balance; }
+/* On an upright screen it goes above the vehicles, which are where it would be. */
+@media (orientation: portrait) { #garage .swap { left: var(--edge); max-width: none; bottom: calc(var(--low) + min(16vh, 80px) + 158px); font-size: min(26px, 4.2vw); } }
 /* The list ends not far from the buttons, so there it breaks into several lines. */
 @media (orientation: landscape) { #results .swap { max-width: 17vw; text-align: right; text-wrap: balance; } }
 #extras { display: grid; justify-items: start; }
