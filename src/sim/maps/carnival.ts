@@ -2,7 +2,7 @@ import type { Fair } from '../fair';
 import { smoothstep } from '../noise';
 import { carnivalLand } from './carnivalland';
 import { beside, HALF, hill, HUB, LAP, onLap, POND, START } from './carnivalroute';
-import { BUMPER, BUMPERS, carnivalWays, CORN, CUT, farOf, MAIN, PLACES, TEETH } from './carnivalways';
+import { BUMPER, BUMPERS, carnivalWays, CORN, CUT, farOf, MAIN, PLACES, TEETH, YARD } from './carnivalways';
 import { carnivalScatter, cheeks, SHAPES, stand } from './carnivaltents';
 import { alongWay, BARREL, carnivalWalls, TUNNEL } from './carnivalwalls';
 import type { MapData, Net } from './map';
@@ -63,7 +63,7 @@ export const carnival: MapData = {
   half: HALF,
   look: 'carnival',
   get net() {
-    return (net ??= { loop: true, ways: carnivalWays(), places: PLACES, finish: LAP });
+    return (net ??= { loop: true, ways: carnivalWays(), places: { ...PLACES, [YARD]: 0 }, finish: LAP });
   },
   get fair() {
     return (fair ??= rides());

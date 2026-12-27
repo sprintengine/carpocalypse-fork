@@ -1,6 +1,7 @@
 import { lerp, smoothstep } from '../noise';
 import { beside, hill, LAP, onLap, read, STEP, type Table } from './carnivalroute';
 import type { P, Way } from './map';
+import { START_ROAD, startRoad } from './startroad';
 
 /** Half of the width of the main road, of the roads beside it, of the ones on stilts, and of the short cuts. */
 export const [MAIN, SIDE, HIGH, CUT] = [9, 4.5, 5.2, 5];
@@ -131,6 +132,14 @@ function wayAcross({ name, from }: (typeof CUTS)[number]): Way {
   };
 }
 
+/** Where the second road from the start begins. It runs behind the stalls and beside the alley, and meets the others before the clown. */
+export const YARD = 'yard';
+const startWay = (): Way => ({
+  name: 'start road', mark: MARK, colour: LINES.side, from: YARD, to: 'clown', half: START_ROAD, bank: 3.5, start: 'right',
+  points: startRoad(PLACES.clown, onLap, (d) => read([[0, 43], [180, 43], [265, 52], [350, 43], [420, 43], [552, 0], [560, 0]], d), hill),
+  kickers: [{ d: 385, ...KICK }],
+});
+
 let made: Way[] | null = null;
 /** All roads of the map. They are worked out when somebody first needs them, not while the game loads. */
-export const carnivalWays = (): Way[] => (made ??= [...mainWays(), ...strands().map(wayBeside), ...CUTS.map(wayAcross)]);
+export const carnivalWays = (): Way[] => (made ??= [...mainWays(), ...strands().map(wayBeside), ...CUTS.map(wayAcross), startWay()]);

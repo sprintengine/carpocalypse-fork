@@ -111,13 +111,16 @@ export interface Landmark { x: number; y: number; z: number; yaw: number }
 export interface Gate extends Landmark { half: number; mark: Way['mark']; colour?: string }
 
 /** The built things beside the track. The picture and the colliders both read their places from here. */
-export function landmarks(track: Track): { arch: Landmark & { half: number }; signs: Landmark[]; poles: Landmark[]; gates: Gate[] } {
-  const p = track.sampleAt(track.main, track.startS);
-  const arch = { x: p.x, y: track.heightAt(p.x, p.z), z: p.z, yaw: Math.atan2(p.tx, p.tz), half: p.half + 1.6 };
+export function landmarks(track: Track): { arches: (Landmark & { half: number })[]; signs: Landmark[]; poles: Landmark[]; gates: Gate[] } {
+  // One stands over each road on which people start.
+  const arches = track.starts.map((road) => {
+    const p = track.sampleAt(road, track.startS);
+    return { x: p.x, y: track.heightAt(p.x, p.z), z: p.z, yaw: Math.atan2(p.tx, p.tz), half: p.half + 1.6 };
+  });
   const signs: Landmark[] = [];
   const poles: Landmark[] = [];
-  if (track.net) return { arch, signs, poles, gates: gates(track) };
-  for (const b of track.branches) {
+  if (track.net) return { arches, signs, poles, gates: gates(track) };
+  for (const b of track.branches.filter((q) => !q.start)) {
     const lip = b.samples.findIndex((q) => !q.solid) - 1;
     // A branch without a jump needs no flags.
     for (const i of lip < 0 ? [] : [lip, lip - 6]) {
@@ -138,7 +141,7 @@ export function landmarks(track: Track): { arch: Landmark & { half: number }; si
       break;
     }
   }
-  return { arch, signs, poles, gates: [] };
+  return { arches, signs, poles, gates: [] };
 }
 
 function gates(track: Track): Gate[] {
@@ -158,10 +161,10 @@ function gates(track: Track): Gate[] {
 
 /** The flags beside a jump are left out, because a thin cane should not stop a truck. */
 export function addLandmarkColliders(R: typeof RAPIER, world: RAPIER.World, track: Track, groups: number): void {
-  const { arch: first, signs, gates: over } = landmarks(track);
+  const { arches, signs, gates: over } = landmarks(track);
   const turn = (a: number): { x: number; y: number; z: number; w: number } => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
   // Nothing starts or ends on the roads of an arena.
-  for (const arch of track.map.arena ? [] : [first, ...over]) for (const side of [-1, 1]) {
+  for (const arch of track.map.arena ? [] : [...arches, ...over]) for (const side of [-1, 1]) {
     world.createCollider(R.ColliderDesc.cuboid(0.45, 3.6, 0.45)
       .setTranslation(arch.x + Math.cos(arch.yaw) * arch.half * side, arch.y + 3.2, arch.z - Math.sin(arch.yaw) * arch.half * side)
       .setRotation(turn(arch.yaw)).setCollisionGroups(groups));

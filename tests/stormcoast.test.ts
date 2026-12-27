@@ -55,7 +55,7 @@ describe('the roads', () => {
 
   test('are the ones of the design', () => {
     expect(net.finish).toBe(7215);
-    expect(net.ways).toHaveLength(47);
+    expect(net.ways).toHaveLength(48);
     expect(net.ways.filter((w) => w.gap)).toHaveLength(11);
     expect(stormcoast.skulls).toBe(3);
     expect(stormcoast.grip!(0, 0)).toBe(0.55);

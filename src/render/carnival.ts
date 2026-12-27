@@ -231,8 +231,10 @@ export function carnivalPaint(track: Track): THREE.Mesh {
     for (const k of way.kickers ?? []) lay(r, k.d - 11, k.d, placeOn(r, k.d).half, 'ramp');
     if (way.gap && !way.deck) lay(r, way.gap.d - 10, way.gap.d - 0.3, way.half - 0.3, 'fly');
   });
-  const home = routeOf(track, 'main 1');
-  lay(home, track.startS - 2, track.startS + 2, placeOn(home, track.startS).half, 'start');
+  for (const road of track.starts) {
+    const { d, half } = track.sampleAt(road, track.startS);
+    lay(road, d - 2, d + 2, half, 'start');
+  }
   const spin = routeOf(track, 'main 7');
   lay(spin, BUMPERS[0][0] - 1850 - 12, BUMPERS[BUMPERS.length - 1][0] - 1850 + 12, 8.6, 'dodgem');
   const ghost = routeOf(track, 'ghost train');

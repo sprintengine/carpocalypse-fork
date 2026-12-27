@@ -80,8 +80,9 @@ describe('if you can see it, you can hit it', () => {
 
   test.each(KINDS)('a %s cannot drive through the arch or the signs', (kind) => {
     const race = new Race(track, [], 1, 1, 0);
-    const { arch, signs } = landmarks(track);
-    for (const side of [-1, 1]) {
+    const { arches, signs } = landmarks(track);
+    expect(arches).toHaveLength(2);
+    for (const arch of arches) for (const side of [-1, 1]) {
       expect(ram(race, kind, arch.x + Math.cos(arch.yaw) * arch.half * side, arch.z - Math.sin(arch.yaw) * arch.half * side, arch.yaw)).toBeLessThan(0.4);
     }
     for (const s of signs) expect(ram(race, kind, s.x, s.z, s.yaw)).toBeLessThan(0.4);

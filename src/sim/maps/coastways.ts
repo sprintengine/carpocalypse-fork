@@ -1,6 +1,7 @@
 import { lerp, smoothstep } from '../noise';
 import { beside, hill, longOf, onCoast, read, STEP, type Table } from './coastroute';
 import type { P, Way } from './map';
+import { START_ROAD, startRoad } from './startroad';
 
 /** Half of the width of the coast road, of the roads beside it, and of the short cuts and the dry roads. */
 export const [MAIN, SIDE, CUT] = [9, 4.5, 5];
@@ -20,6 +21,14 @@ export type Place = keyof typeof PLACES;
 const NAMES = Object.keys(PLACES) as Place[];
 /** The end of the road lies behind the finish, so that whoever has finished can roll on. */
 export const allPlaces = (): Record<string, number> => ({ ...PLACES, end: longOf() });
+/** Where the second road from the start begins, on the side of the cliffs, and how it comes down to the coast road before the first fork. */
+export const HEAD = 'head';
+const startWay = (): Way => ({
+  name: 'start road', mark: MARK, colour: LINES.side, from: HEAD, to: 'lamp', half: START_ROAD, bank: 3.5, start: 'left',
+  points: startRoad(PLACES.lamp, onCoast, (d) => read([[0, -25], [200, -25], [322, 0], [330, 0]], d), hill),
+  // It is a little longer than the coast road, and has no wide side to pass on.
+  strips: [95, 170].flatMap((d) => [-2.6, 2.6].map((lane) => ({ d, lane, top: 1.3 }))),
+});
 
 /** The stretches on which waves come over the coast road, and the dry road beside each of them. */
 export const WAVES: { from: number; to: number; fork: Place; dry: string }[] = [
@@ -157,4 +166,4 @@ function wayAcross({ name, from, pier }: (typeof CUTS)[number]): Way {
 
 let made: Way[] | null = null;
 /** All roads of the map. They are worked out when somebody first needs them, not while the game loads. */
-export const coastWays = (): Way[] => (made ??= [...mainWays(), ...strands().map(wayBeside), ...CUTS.map(wayAcross)]);
+export const coastWays = (): Way[] => (made ??= [...mainWays(), ...strands().map(wayBeside), ...CUTS.map(wayAcross), startWay()]);

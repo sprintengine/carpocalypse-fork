@@ -3,6 +3,7 @@ import { nearestOf } from '../nearest';
 import { clamp, fbm, lerp, noise, smoothstep } from '../noise';
 import { curve } from '../track';
 import type { MapData, P, Scatter, Way } from './map';
+import { START_ROAD, startRoad } from './startroad';
 
 /**
  * A lap around the top of a volcano, with the lava always on the left and the crater wall on the right. The road splits five
@@ -99,7 +100,7 @@ interface Split {
 const SPLITS: Split[] = [
   {
     name: 'hangman fork', from: 0.055, to: 0.198, kind: 'apart', ground: 'ash',
-    rim: { patches: [['humps', 0.32, 0.62]], hops: [0.82], strips: [0.2, 0.7] }, ledge: { hops: [0.5], strips: [0.7] },
+    rim: { patches: [['humps', 0.32, 0.62]], hops: [0.7], strips: [0.2, 0.58] }, ledge: { hops: [0.5], strips: [0.7] },
     cut: { name: 'the rib', reach: 28, half: 4.5, pull: 0.6 },
   },
   {
@@ -218,13 +219,34 @@ SPLITS.forEach((split, i) => {
   });
 });
 
+/** The second road from the start runs along the wall of the crater, above the first fork, and comes down where that ends. */
+const OUTER = { off: 41, up: 6 };
+const first = SPLITS[0].to * L - start;
+const beyond = (d: number): number => 1 - smoothstep(first - 125, first - 8, d);
+/** It lies away from the lava and has no fork, so it bends more, or it would be the quicker one. */
+const outerOff = (d: number): number => OUTER.off * beyond(d) + 2.5 * Math.sin((d - 70) * Math.PI * 2 / 120) * smoothstep(70, 100, d) * (1 - smoothstep(280, 340, d));
+/** It is as high as the rim road wherever the two are close to each other. */
+function outerUp(d: number): number {
+  const { from, to } = SPLITS[0];
+  const [off, up] = lane(SPLITS[0], 'rim', clamp((start / L + d / L - from) / (to - from), 0, 1));
+  return top(start + d) + lerp(up, OUTER.up, smoothstep(15, 27, outerOff(d) - off));
+}
+places.wall = 0;
+ways.push({
+  name: 'start road', mark: 'none', colour: '#ffb52e', from: 'wall', to: 'meet 1', half: START_ROAD, bank: 3, ground: 'ash', start: 'right',
+  points: startRoad(first, (d) => onLine(start + d), outerOff, outerUp),
+});
+
 /** For each metre of the lap: the off of the outer and the inner edge of the roads, without the shortcuts. */
 const EDGES = Array.from({ length: L }, (_, i): [outer: number, inner: number] => {
   const split = SPLITS.find((q) => i >= q.from * L && i <= q.to * L);
-  if (!split) return [SHARED, -SHARED];
+  const d = wrap(i - start);
+  // The wall stands behind the second road from the start as well.
+  const wall = d < first ? OUTER.off * beyond(d) + START_ROAD : 0;
+  if (!split) return [Math.max(SHARED, wall), -SHARED];
   const u = (i / L - split.from) / (split.to - split.from);
   const [a, b] = [lane(split, 'rim', u)[0], lane(split, 'ledge', u)[0]];
-  return [Math.max(a, b) + ROAD, Math.min(a, b) - ROAD];
+  return [Math.max(a + ROAD, b + ROAD, wall), Math.min(a, b) - ROAD];
 });
 
 /** The nearest place on the middle line. */

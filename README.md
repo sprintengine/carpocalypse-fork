@@ -36,8 +36,9 @@ A hit on a wheel knocks that wheel off. You can drive on with three, slower and 
 after ten seconds. Losing a second wheel, a very big crash or lying on the roof makes a wreck: the driver flies out, all the wheels
 come off, and the vehicle is back on the road after a few seconds.
 
-Everybody draws lots for their place at the start, so you may stand in the front row or in the last one. In Convoy the slow vehicles
-always stand in front, and the lots only say on which side of the road.
+On every race map two roads lead from the start, with half of the vehicles on each. They meet 250 to 450 metres further on, when everybody is up to speed.
+On a lap nobody comes back to the second one. Everybody draws lots for their place, so you may stand on either road, in the front row or in the last one.
+In Convoy the slow vehicles always stand in front, and a whole team starts on one road.
 
 A bomb or a missile takes the back wheel off a bike. The rider scrapes along on its tail for ten seconds, at about two thirds of the speed, and
 the next hit throws them off. A crash throws them off at once.
