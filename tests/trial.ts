@@ -5,7 +5,7 @@ import { ROADS } from '../src/sim/roads';
 import { Rules } from '../src/sim/rules';
 
 /** A game on a road that exists only in tests. It stands in the place of one that has a byte for the network already. */
-export const TRIAL = 'hardcore' as Mode;
+export const TRIAL = 'convoy' as Mode;
 
 /** Nobody goes out in it but those whom the test names. */
 export class Trial extends Rules {

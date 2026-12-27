@@ -72,9 +72,34 @@ export abstract class Rules {
     return !this.race.racers.some((r) => r.outAt !== null);
   }
 
+  /** From now on this computer drives them. It may take them over in the middle of an accident that another one has seen begin. */
+  taken(_: Racer): void {
+    // Only a game that counts accidents has to know.
+  }
+
   /** The order of two who are out: it is negative when `a` comes before `b`. Whoever lasted longer does. */
   order(a: Racer, b: Racer): number {
     return b.outAt! - a.outAt! || b.progress - a.progress;
+  }
+
+  /** Whoever the rules are about to get, or null. Everybody sees who that is, and a bot does all it can to get out of it. */
+  get marked(): Racer | null {
+    return null;
+  }
+
+  /** Whom a bot keeps from getting past, because that is good for it, or null. */
+  bars(_: Racer): Racer | null {
+    return null;
+  }
+
+  /** An accident would cost them so much that a bot keeps away from the lava. */
+  wary(_: Racer): boolean {
+    return false;
+  }
+
+  /** What part of the points for their place somebody gets, from 0 to 1. */
+  worth(_: Racer): number {
+    return 1;
   }
 
   /** What the server tells about this game beyond `finishedAt` and `outAt`: up to 255 bytes, which `heed` gets on every other computer. */

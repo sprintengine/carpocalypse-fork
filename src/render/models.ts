@@ -10,6 +10,7 @@ import { PARTS_OF, PLACES, type Outfit, type PartName } from '../sim/gear';
 import { dress, dressFork, saw } from './vehicles/gear';
 import { LIVERIES, livery } from './vehicles/livery';
 import { addChains, addWheel, drawPart, partMatrix, TANDEM, wheelOf } from './vehicles/parts';
+import { hang, spareMount, spareWheel } from './vehicles/spare';
 import { tanker } from './vehicles/tanker';
 import { bumper, HINGE, truck } from './vehicles/truck';
 
@@ -50,22 +51,32 @@ export interface VehicleModel {
   fork: THREE.Group | null;
   /** The bar in front of a truck that swings up around its hinge. */
   bumper: THREE.Group | null;
+  /** The spare wheel that is worth a life, in a game that has them. */
+  spare: THREE.Group | null;
   /** The meshes that the driver is a part of, with the whole shape and the one without them. */
   crew: { mesh: THREE.Mesh; whole: THREE.BufferGeometry; empty: THREE.BufferGeometry }[];
 }
 
-/** The chains on the tyres are part of the wheels, so the body is the same with and without them. */
-export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear }: Outfit = {}): VehicleModel {
+/** The chains on the tyres are part of the wheels, so the body is the same with and without them. With `lives` there is a spare wheel at the back that can be lost. */
+export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear }: Outfit = {}, lives = false): VehicleModel {
   const look = livery(colour);
   const worn = `${colour % LIVERIES.length}-${Object.values(gear).join('-')}`;
+  // Only the jeep always has one, so it is the only one that looks different without it.
+  const body = `${kind}-${worn}${lives && kind === 'jeep' ? '-empty' : ''}`;
   const root = new THREE.Group();
   const dirt = { value: 0.15 };
   const ill = { value: 0 };
   const tilt = new THREE.Group();
   root.add(tilt);
   const make = { jeep, buggy: car, truck, tanker, bike }[kind];
-  tilt.add(cached(`${kind}-${worn}`, () => make(look, dress(new Kit(true), kind, gear, look), !!gear.front).build()));
-  if (Object.keys(gear).length) remember(`${kind}-${worn}`);
+  tilt.add(cached(body, () => make(look, dress(new Kit(true), kind, gear, look), !!gear.front, lives).build()));
+  if (Object.keys(gear).length) remember(body);
+  let spare: THREE.Group | null = null;
+  if (lives) {
+    spare = cached(`spare-${kind}`, () => spareWheel(kind).build());
+    spare.applyMatrix4(hang(kind));
+    tilt.add(cached(`mount-${kind}`, () => spareMount(kind).build()), spare);
+  }
   const wheels: VehicleModel['wheels'] = [];
   const s = SPECS[kind];
   const spots: [number, number][] = kind === 'bike'
@@ -126,7 +137,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear
   tilt.traverse((o) => {
     if (o instanceof THREE.Mesh && o.userData.empty !== undefined) crew.push({ mesh: o, whole: o.geometry, empty: emptied(o.geometry, o.userData.empty as number) });
   });
-  return { root, tilt, wheels, fork, bumper: bar, dirt, ill, crew };
+  return { root, tilt, wheels, fork, bumper: bar, dirt, ill, spare, crew };
 }
 
 /** One part without a vehicle, for its picture. */

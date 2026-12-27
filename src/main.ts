@@ -12,6 +12,7 @@ import { FlagHud } from './flaghud';
 import { portraitOf } from './faces';
 import { Hud, set } from './hud';
 import { InfectedHud } from './infectedhud';
+import { LastHud } from './lasthud';
 import { Input } from './input';
 import { Menu, type Lobby, type Screen } from './menu';
 import { Minimap } from './minimap';
@@ -52,6 +53,7 @@ import { CHAINED, gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
 import { DT, initPhysics, Race } from './sim/race';
 import { racing } from './sim/out';
+import { lastOf } from './sim/last';
 import { isMap, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
 import type { Award } from './sim/style';
 import { TEAMS } from './sim/arena';
@@ -284,15 +286,16 @@ let banners: FlagModels | null = null;
 let teams: FlagHud | null = null;
 /** Only in infected. */
 let plague: InfectedHud | null = null;
+/** Only in Last One Rolling. */
+let rolling: LastHud | null = null;
 /** The controls of the test yard. */
 let tester: import('./yardhud').YardHud | null = null;
 /** Whichever of the two is on. */
 let board: ArenaHud | null = null;
 /** Whom this player looks at once they are out. */
 let watch: Watch | null = null;
-/** When they began to watch. Whoever still drives in their mind presses all kinds of things in that moment. */
-let watchedAt = 0;
-const settledIn = (): boolean => performance.now() - watchedAt > 1000;
+/** Whether this player has been out for a second. Whoever still drives in their mind presses all kinds of things in that moment. */
+const settledIn = (): boolean => race!.time - (race!.racers[mine].outAt ?? Infinity) > PACE;
 let resultsAt = 0;
 /** The map of the latest race, and what people played there. */
 let raced: Choice = { map: stage.id, mode: playing };
@@ -508,8 +511,9 @@ function clear(): void {
     banners.dispose();
   }
   board?.dispose();
+  rolling?.dispose();
   watch = null;
-  banners = teams = plague = tester = board = null;
+  banners = teams = plague = rolling = tester = board = null;
   if (podium) {
     scene.remove(podium.group);
     podium.dispose();
@@ -744,7 +748,7 @@ const effects = new Effects(camera, sound, chase, phone, lean);
 const minimap = new Minimap($('#map'));
 const hud = new Hud(sound, minimap, nameOf, faceOf);
 /** What the screen shows of a race. Call it only while there is one. */
-const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, demo: !!director });
+const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, last: rolling, demo: !!director });
 
 let acc = 0;
 let finishAt = 0;
@@ -796,6 +800,8 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     board = teams = new FlagHud(race, mine, nameOf, faceOf);
   } else if (race.infected) board = plague = new InfectedHud(race, mine, nameOf, faceOf);
   else if (race.practice) board = tester = new yard!.YardHud(race, actors, scene, swap, () => (garage.chain(), swap(race!.racers[0].vehicle.kind)), chase);
+  const fuse = lastOf(race);
+  if (fuse) rolling = new LastHud(fuse, sound);
   if (!friends) late = [];
   mark();
   menu.group.visible = false;
@@ -960,7 +966,8 @@ input.onReset = () => {
 
 /** Gives out the points for the race on the screen. */
 function pay(): void {
-  won = earned(race!.racers[mine].place, effects.stunts, race!.track.map.skulls);
+  const me = race!.racers[mine];
+  won = earned(me.place, effects.stunts, race!.track.map.skulls, race!.rules?.worth(me));
   garage.earn(won, raceSeed);
 }
 
@@ -977,20 +984,23 @@ function celebrate(standing = false): void {
 const cut = (to: boolean): void => {
   if (to) chase.cut(race!.racers[watch!.at!].vehicle.fwd);
 };
+/** For so long somebody who has just gone out still sees their own wreck, in seconds of the race. */
+const SEES = 1.8 * PACE;
 /** Shows the others to a player who is out. Call it once per frame of a race. */
 function look(): void {
-  const on = current === 'race' && race!.racers[mine].outAt !== null;
+  const me = race!.racers[mine];
+  // First they see what became of themselves.
+  const on = current === 'race' && me.outAt !== null && (!!watch || me.gone || race!.time - me.outAt > SEES);
   if (on) {
     if (!watch) {
       watch = new Watch();
-      watchedAt = performance.now();
       // The pedals go away under their thumbs.
       input.release();
     }
     cut(watch.tick(race!));
   }
   // With friends in the room, the next race starts when they are done.
-  $('#rerun').hidden = !on || (!!link?.following && (menu.lobby?.kinds.length ?? 1) > 1);
+  $('#rerun').hidden = !on || !settledIn() || (!!link?.following && (menu.lobby?.kinds.length ?? 1) > 1);
 }
 /** Whether a press is for whoever watches. They may have meant something else, or still have wanted to drive. */
 const watching = (e?: Event): boolean =>
@@ -1196,14 +1206,15 @@ function frame(now: number): void {
     }
     link?.tick();
     look();
-    actors.draw(acc / DT, dt, camera.position);
+    if (!podium && (!upright || link)) rolling?.tick(dt, { race, mine });
+    actors.draw(acc / DT, dt, camera.position, podium ? undefined : rolling?.alarm);
     if (!podium && calamity) chase.jolt(calamity.draw(acc / DT, dt, camera.position));
     if (calamity) calamity.group.visible &&= !podium;
     if (!podium && pickups) chase.jolt(pickups.draw(acc / DT, dt, camera.position));
     if (pickups) pickups.group.visible = !podium;
     // A race that waits is quiet.
     if (waits || podium) sound.quake(0);
-    discs?.draw();
+    discs?.draw(rolling ? rolling.alarm.shown : race.rules?.marked);
     if (discs) discs.group.visible = !podium;
     banners?.draw(dt);
     if (banners) banners.group.visible = !podium;

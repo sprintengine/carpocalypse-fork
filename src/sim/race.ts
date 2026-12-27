@@ -77,6 +77,8 @@ export type RaceEvent =
   | { type: 'broke' | 'back'; id: number; at: V3 }
   /** Somebody is out for good. */
   | { type: 'out'; id: number; at: V3 }
+  /** In hardcore: an accident cost somebody a spare wheel, and so many are left. */
+  | { type: 'spare'; id: number; left: number; at: V3 }
   /** Something happened to the flag of `team`. `id` is who did it, or -1 when the flag went home by itself. */
   | { type: 'flag'; what: 'taken' | 'dropped' | 'home' | 'scored'; team: 0 | 1; id: number; at: V3 }
   /** In infected: somebody has caught it, from `by` or by themselves when that is -1. */
@@ -117,6 +119,8 @@ export interface Moving {
   calls: boolean;
   /** Their boost is golden. */
   gold: boolean;
+  /** How many accidents they have had, from 0 to 7 and round again. Only hardcore counts them. */
+  falls: number;
 }
 
 /** What has happened in a race so far that the regular messages do not tell. Whoever comes into it later needs this. */
@@ -198,6 +202,8 @@ export interface Racer {
   /** They have picked up a disaster and not called it down yet. For so many more seconds they ask for it. */
   holds: boolean;
   calls: number;
+  /** How many accidents they have had, from 0 to 7 and round again. Only hardcore counts them. */
+  falls: number;
 }
 
 let ready: Promise<void> | null = null;
@@ -319,7 +325,7 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: mode === 'flags' ? PAINT[teamOf(id)] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: track.main, offTrack: 0, ragdoll: null, finishedAt: null, outAt: null, gone: false, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0,
+        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: lane * 0.9, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
@@ -564,6 +570,7 @@ export class Race {
     // After a reload the page learns from the server that the bomb is gone.
     r.armed = m.armed;
     r.gold = m.gold ? r.gold || 1 : 0;
+    r.falls = m.falls;
     this.moves.hear(r, m.move, jump);
     // Only whoever judges the race says who has one.
     r.calls = m.calls ? Math.max(r.calls, DT * 2) : 0;
