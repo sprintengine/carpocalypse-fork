@@ -468,6 +468,17 @@ test('nobody gets stuck beside the roads', () => {
   expect(lost).toEqual([]);
 });
 
+test('a bot that ends up behind the stalls is soon back on the road', () => {
+  for (const [i, s] of [60, 110, 160].entries()) for (const side of [-1, 1]) {
+    const { race, me } = alone(KINDS[i], 'main 1', s, 30, side * 25);
+    me.vehicle.place(v3(me.vehicle.pos.x, track.heightAt(me.vehicle.pos.x, me.vehicle.pos.z) + 1, me.vehicle.pos.z), Math.atan2(pointAt(route('main 1'), s).tx, pointAt(route('main 1'), s).tz), 6);
+    me.bot = true;
+    run(race, 8);
+    expect(me.offTrack, `${s}, ${side}`).toBeLessThan(0);
+    race.dispose();
+  }
+});
+
 test('twenty bots reach the finish, and the first of them takes three and a half to five minutes', () => {
   const race = new Race(track, [], 5);
   while (race.time < 420 && race.racers.some((r) => r.finishedAt === null)) {

@@ -1,4 +1,5 @@
 import { clamp, rng } from './noise';
+import { racing } from './out';
 import type { Race, Racer } from './race';
 import { v3, type V3 } from './vec';
 import type { VehicleKind } from './vehicle';
@@ -39,6 +40,8 @@ const JAW = { deep: 2.6, wide: 1.5 };
 const CLEAR = { before: 13, behind: 5 };
 /** Bots look at the clown from this far away, and one in so many of them never learns. */
 const WISE = { far: 70, never: 0.2 };
+/** Tents and stalls stand between the lawns and the roads. A bot that is further than `off` metres beside its road, or `below` metres under it, for this many seconds is put back on it. */
+const STRAY = { off: 5, below: 2.5, most: 4 };
 const { hypot } = Math;
 
 /** Where a place is, seen from the teeth: how far behind them as the road goes, and how far to its right. */
@@ -60,6 +63,8 @@ export class Rides {
   private readonly bitten: number[];
   private readonly bumped: number[];
   private readonly deep: boolean[];
+  /** For how long each bot has been away from the roads. */
+  private readonly stray: number[];
   /** The bots that never learn when the clown bites. */
   private readonly never: boolean[];
 
@@ -69,6 +74,7 @@ export class Rides {
     this.bitten = race.racers.map(() => -BITE.again);
     this.bumped = race.racers.map(() => -1);
     this.deep = race.racers.map(() => false);
+    this.stray = race.racers.map(() => 0);
     this.never = race.racers.map(() => rand() < WISE.never);
   }
 
@@ -96,7 +102,16 @@ export class Rides {
       this.wade(r, dt);
       this.turn(r, dt);
       this.bump(r, dt);
+      this.fetch(r, dt);
     }
+  }
+
+  /** Bots go straight for the road, also when a row of stalls stands before it. People find the way round. */
+  private fetch(r: Racer, dt: number): void {
+    const { race: { track }, stray } = this;
+    const away = r.bot && !r.remote && !r.ragdoll && racing(r) && (r.offTrack > STRAY.off || r.vehicle.pos.y < track.sampleAt(r.route, r.s).y - STRAY.below);
+    stray[r.id] = away ? stray[r.id] + dt : 0;
+    if (stray[r.id] > STRAY.most) this.race.reset(r);
   }
 
   /** Whoever is under the teeth is chewed for a moment, and spat out forwards. */
