@@ -125,6 +125,8 @@ export interface Moving {
   lost: number;
   /** The fire has popped their tyres. */
   flat: boolean;
+  /** Whose fire burns on their tyres, or null. */
+  burntBy: number | null;
   /** They have only just dropped a bomb. */
   bomb: boolean;
   /** They have just been put back on the road, and others go through them. */
@@ -641,6 +643,9 @@ export class Race {
     r.vehicle.lost = m.lost;
     // Only their own computer knows whether the fire was put out in time. The next message comes long before this is over.
     r.vehicle.flat = m.flat ? Math.max(r.vehicle.flat, FLAT.told) : 0;
+    const fire = m.burntBy !== null && m.burntBy < this.racers.length;
+    r.vehicle.scorched = fire ? Math.max(r.vehicle.scorched, FLAT.told) : 0;
+    if (fire) Object.assign(r.vehicle, { burntBy: m.burntBy, oiled: 0 });
     if (m.ghost && !r.vehicle.ghost) this.haunt(r);
     r.vehicle.ghost = m.ghost;
     if (m.bomb && r.dropped > TOLD * 2) this.bombs.drop(r);

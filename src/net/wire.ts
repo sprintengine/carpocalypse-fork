@@ -98,7 +98,7 @@ export type Tell =
 export const MAX_AGE = 0.5;
 
 const STATE = 39;
-/** The last byte says whether the tyres are flat. The one before it is about refills. The one before that says whether others go through them, whether they still have their bomb, and how many accidents they have had. The three before that one are about the special move: one bit for everybody whom it was used on, and from this bit on how often it was used. */
+/** The last byte says whether the tyres are flat, whether they burn, and whose fire that is. The one before it is about refills. The one before that says whether others go through them, whether they still have their bomb, and how many accidents they have had. The three before that one are about the special move: one bit for everybody whom it was used on, and from this bit on how often it was used. */
 const USES = 20;
 const EACH = STATE + 9;
 const HEAD = 16;
@@ -145,7 +145,7 @@ function putMoving(v: DataView, o: number, r: Racer): void {
   v.setUint8(o + 35, move >> 16);
   v.setUint8(o + 36, (r.vehicle.ghost ? 1 : 0) | (r.armed ? 2 : 0) | (r.holds ? 4 : 0) | (r.calls ? 8 : 0) | (r.gold > 0 ? 16 : 0) | (r.falls << 5));
   v.setUint8(o + 37, r.seen | (r.fills << 4));
-  v.setUint8(o + 38, r.vehicle.flat ? 1 : 0);
+  v.setUint8(o + 38, (r.vehicle.flat ? 1 : 0) | (r.vehicle.scorched ? 2 : 0) | (r.vehicle.burntBy << 2));
 }
 
 function getMoving(v: DataView, o: number): Moving {
@@ -163,7 +163,8 @@ function getMoving(v: DataView, o: number): Moving {
     controls: { steer: v.getInt8(o + 26) / 127, throttle: v.getUint8(o + 27) / 255, brake: v.getUint8(o + 28) / 255, handbrake: !!(f & 1), boost: !!(f & 4) },
     thrown: !!(f & 2),
     lost: (f >> 3) & 15,
-    flat: v.getUint8(o + 38) === 1,
+    flat: !!(v.getUint8(o + 38) & 1),
+    burntBy: v.getUint8(o + 38) & 2 ? v.getUint8(o + 38) >> 2 : null,
     bomb: !!(f & 128),
     ghost: !!(v.getUint8(o + 36) & 1),
     armed: !!(v.getUint8(o + 36) & 2),

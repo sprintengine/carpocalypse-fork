@@ -75,8 +75,9 @@ export class Moves {
   /** When each racer was last hit by a move. */
   private readonly struckAt: number[] = [];
   private readonly burntAt: number[] = [];
-  /** Whose fire is on the tyres of each racer, and for how many seconds it has been there. */
-  private readonly burntBy: number[] = [];
+  /** When each racer last touched a fire. */
+  private readonly searedAt: number[] = [];
+  /** For how many seconds the tyres of each racer have been burning. */
   private readonly heat: number[] = [];
   /** Whose tyres were flat a step ago. */
   private readonly popped: boolean[] = [];
@@ -254,7 +255,7 @@ export class Moves {
     for (const p of dark) {
       const by = this.flames.find((f) => near(p, f.pos, OIL.wide + FIRE.wide / 2))?.owner
         ?? hot.find((q) => near(p, q.pos, OIL.next))?.lit!.by
-        ?? this.burntBy[torches.find((r) => near(p, r.vehicle.pos, OIL.wide + r.vehicle.spec.half.x))?.id ?? -1];
+        ?? torches.find((r) => near(p, r.vehicle.pos, OIL.wide + r.vehicle.spec.half.x))?.vehicle.burntBy;
       if (by === undefined) continue;
       p.lit = { at: time, by };
       this.race.events.push({ type: 'lit', id: by, at: p.pos });
@@ -266,7 +267,8 @@ export class Moves {
   /** Pops the tyres that have burnt for too long, and tells everybody on this computer about it. */
   private singe(r: Racer, dt: number): void {
     const v = r.vehicle;
-    this.heat[r.id] = v.scorched ? (this.heat[r.id] ?? 0) + dt : 0;
+    // New tyres that catch fire at once last as long as the first ones.
+    this.heat[r.id] = v.scorched && !v.flat ? (this.heat[r.id] ?? 0) + dt : 0;
     // Only the computer that drives a vehicle decides this, and the others copy it.
     if (!r.remote && v.crewed && !v.flat && this.heat[r.id] > FIRE.pops && !this.race.rules?.tough(r)) v.flat = FLAT.seconds;
     if (v.flat && !this.popped[r.id]) this.race.events.push({ type: 'pop', id: r.id, at: v.pos });
@@ -304,7 +306,7 @@ export class Moves {
     const back = add(v.pos, rotate(v.rot, v3(0, 0, -v.spec.half.z)));
     const last = this.trail.get(r.id);
     // Whoever is put back on the road in the middle of it stands still there, and it is over.
-    if (!v.crewed || !v.grounded || v.inWater || v.inLava || Math.hypot(v.expected.x, v.expected.z) < 1 || (last && Math.hypot(last.x - back.x, last.z - back.z) < gap)) return;
+    if (!v.crewed || !v.grounded || v.damp || v.inLava || Math.hypot(v.expected.x, v.expected.z) < 1 || (last && Math.hypot(last.x - back.x, last.z - back.z) < gap)) return;
     back.y = track.floorAt(back.x, back.y, back.z);
     this.trail.set(r.id, back);
     list.push({ id: this.count++, owner: r.id, pos: back, born: this.race.time, age: 0 });
@@ -313,15 +315,19 @@ export class Moves {
   private scorch(o: Racer): void {
     const v = o.vehicle;
     const { time, racers } = this.race;
-    if (!v.grounded || v.inWater || fireproof(v.kind) || v.scorched > FIRE.scorch - 0.1) return;
+    if (!v.grounded || v.damp || fireproof(v.kind) || v.scorched > FIRE.scorch - 0.1) return;
     const f = this.touches(o, this.flames, FIRE.wide) ?? this.touches(o, this.pools.filter((p) => p.lit), OIL.wide);
     if (!f) return;
     const owner = racers[f.lit?.by ?? f.owner];
-    this.burntBy[o.id] = owner.id;
-    // The fire burns the oil off the tyres.
-    v.oiled = 0;
-    if (!v.scorched) this.trap(owner, o);
-    v.scorched = FIRE.scorch;
+    if (time - (this.searedAt[o.id] ?? -9) > FIRE.scorch) this.trap(owner, o);
+    this.searedAt[o.id] = time;
+    // Their own computer says whether their tyres burn. Otherwise oil that they set alight would burn for some and not for others.
+    if (!o.remote) {
+      // The fire burns the oil off the tyres.
+      v.oiled = 0;
+      v.scorched = FIRE.scorch;
+      v.burntBy = owner.id;
+    }
     if (time - (this.burntAt[o.id] ?? -9) < FIRE.again) return;
     this.burntAt[o.id] = time;
     this.race.rules?.bombed(o, FIRE.hurts, owner);
@@ -330,7 +336,7 @@ export class Moves {
   /** Puts oil on the tyres of whoever drives through a puddle. */
   private grease(o: Racer): void {
     const v = o.vehicle;
-    if (!v.grounded || v.inWater || v.oiled > OIL.slip - 0.1) return;
+    if (!v.grounded || v.damp || v.oiled > OIL.slip - 0.1) return;
     const p = this.touches(o, this.pools.filter((q) => !q.lit), OIL.wide);
     if (!p) return;
     if (!v.oiled) this.trap(this.race.racers[p.owner], o);

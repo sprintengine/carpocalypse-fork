@@ -186,7 +186,8 @@ export class MoveModels {
   private burn(torches: readonly Torch[]): void {
     const { flames, pools } = this.moves;
     const oil = pools.filter((p) => p.lit);
-    const shown = [...flames, ...oil].slice(-this.most);
+    // What does not fit is oil, because it burns in long trails that still show without a part of them.
+    const shown = [...oil, ...flames].slice(-this.most);
     this.meshes[0].visible = shown.length > 0;
     this.meshes[1].visible = shown.length + torches.length > 0;
     if (!this.meshes[1].visible) return;

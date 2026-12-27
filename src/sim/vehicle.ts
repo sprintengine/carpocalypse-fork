@@ -75,10 +75,12 @@ const REVERSE = { push: 10, top: 17 };
 /** How hard the jets of a bike push it up, in m/s², and what burning tyres are left with: the top speed and the grip, compared with normal. */
 const JET = 8;
 const SCORCHED = { top: 0.8, grip: 0.8 };
+/** How long tyres stay wet after water, in seconds. */
+const DAMP = 0.25;
 /**
  * Tyres that the fire has popped. They hold badly and are a little slower, and new ones are on after `seconds`. The vehicle sinks
  * until the wheels are only `rim` times as high, and `sink` and `rise` say how quickly that comes and goes, in shares a second.
- * When another computer says so, that counts for `told` seconds, or until its next message.
+ * When another computer says that tyres are flat or burn, that counts for `told` seconds, or until its next message.
  */
 export const FLAT = { seconds: 6, told: 1, grip: 0.55, top: 0.88, rim: 0.86, sink: 2, rise: 0.4 };
 /**
@@ -262,6 +264,10 @@ export class Vehicle {
   jet = 0;
   /** Seconds that the tyres still burn from driving through fire. */
   scorched = 0;
+  /** Whose fire that is, as the number of a racer. */
+  burntBy = 0;
+  /** Seconds that the tyres are still too wet to catch fire or to pick up oil. */
+  damp = 0;
   /** Seconds that the tyres are still flat, because the fire has popped them. */
   flat = 0;
   /** Water has just put out the fire on the tyres. The special moves take this back once they have told everybody. */
@@ -443,7 +449,7 @@ export class Vehicle {
     this.expected = this.body.linvel();
     this.steerAngle = this.hindAngle = 0;
     this.airTime = 0;
-    this.nitro = this.double = this.jet = this.scorched = this.oiled = this.flat = 0;
+    this.nitro = this.double = this.jet = this.scorched = this.oiled = this.flat = this.damp = 0;
     this.round = 1;
     [this.slid, this.headed] = [0, null];
     [this.bending, this.went, this.lately] = [0, null, 0];
@@ -458,6 +464,7 @@ export class Vehicle {
   /** Water washes the oil off the tyres, and puts out any fire. */
   douse(): void {
     if (this.scorched) this.doused = true;
+    this.damp = DAMP;
     this.oiled = this.scorched = 0;
   }
 
@@ -530,12 +537,13 @@ export class Vehicle {
     const tyres = this.track.tyresAt(pos.x, pos.y, pos.z);
     const ground = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
     if (this.inWater) this.douse();
-    const firm = holdOf(ground, { oiled: this.oiled, flat: 0, chained: this.chained });
     const hold = holdOf(ground, this);
     const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);
     const wide = 1 - WIDE.gas * (feel ? feel.wide : bike ? BIKE.wide : 1) * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
-    const bare = (1 - this.mud * 0.14 - (this.inWater ? 0.12 : 0)) * firm;
-    const gripMul = (this.chained && !alwaysChained(this.kind) && !this.oiled ? chained(bare) : bare) * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
+    const soft = 1 - this.mud * 0.14 - (this.inWater ? 0.12 : 0);
+    const dry = this.chained && !alwaysChained(this.kind) ? chained(soft * ground) : soft * ground;
+    const bare = !this.oiled ? dry : this.chained ? Math.min(dry, CHAINS.oiled) : soft * Math.min(ground, OILED);
+    const gripMul = bare * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
 
     const slip = slipOn(hold, this.mud, pro && !this.oiled ? this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip : undefined);
     let riding: Riding | null = null;
@@ -562,13 +570,14 @@ export class Vehicle {
     const k = perWheel * 105;
     const damp = weight.damp.map((d) => perWheel * 2 * d * Math.sqrt(105));
     const lame = this.crewed && !!this.lost;
-    const limp = lame ? (bike ? LAME.tail : LAME.top) : 1;
+    const limp = (lame ? (bike ? LAME.tail : LAME.top) : 1) * (this.flat ? FLAT.top : 1);
     const sag = gravity / 105;
     this.nitro = Math.max(0, this.nitro - dt);
     this.double = Math.max(0, this.double - dt);
     this.scorched = Math.max(0, this.scorched - dt);
     this.oiled = Math.max(0, this.oiled - dt);
     this.flat = Math.max(0, this.flat - dt);
+    this.damp = Math.max(0, this.damp - dt);
     this.round = this.flat ? Math.max(FLAT.rim, this.round - FLAT.sink * dt) : Math.min(1, this.round + FLAT.rise * dt);
     if (this.jet) {
       this.jet = Math.max(0, this.jet - dt);
@@ -585,7 +594,7 @@ export class Vehicle {
     const slow = lame ? 0 : slowly(pace);
     const front = 0.5 + (s.pull - 0.5) * slow;
     const kicked = 1 - (1 - TIGHT.tail[this.wild]) * slow * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
-    const top = s.vmax * this.boost * (this.chained ? chainedTop(this.kind) : 1) * (1 - this.mud * 0.12) * tyres.top * limp * (this.scorched ? SCORCHED.top : 1) * (this.flat ? FLAT.top : 1);
+    const top = s.vmax * this.boost * (this.chained ? chainedTop(this.kind) : 1) * (1 - this.mud * 0.12) * tyres.top * limp * (this.scorched ? SCORCHED.top : 1);
     // The weight of a bike sits above its origin. The others count from the origin, and are tuned to that.
     const heart = ride ? body.worldCom() : pos;
     const high = ride ? Math.min(0.5, RIDER.high * ride.weight) : 0;

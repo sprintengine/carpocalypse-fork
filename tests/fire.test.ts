@@ -161,7 +161,7 @@ test('others see the flat tyres that the own computer of somebody reports, and o
   // It burns there only, so nothing pops.
   there.spill('flames', 0, 20);
   there.run(FIRE.pops + 0.5, tell);
-  expect(copy.vehicle.flat).toBe(0);
+  expect([copy.vehicle.flat, copy.vehicle.scorched]).toEqual([0, 0]);
   mine.vehicle.flat = FLAT.seconds;
   there.run(1, tell);
   expect(copy.vehicle.flat).toBeGreaterThan(0);
@@ -170,4 +170,62 @@ test('others see the flat tyres that the own computer of somebody reports, and o
   there.run(DT, tell);
   expect(copy.vehicle.flat).toBe(0);
   for (const { race } of [here, there]) race.dispose();
+});
+
+test('oil that somebody sets alight with burning tyres burns for everybody, also where they seem to have missed the fire', () => {
+  const [here, there] = [stand(['buggy', 'jeep', 'tanker']), stand(['buggy', 'jeep', 'tanker'])];
+  const [mine, copy] = [here.race.racers[1], there.race.racers[1]];
+  copy.remote = true;
+  here.spill('flames', 0, 20);
+  here.run(0.2);
+  const oil = there.spill('pools', 2, 20);
+  there.run(0.2, () => there.race.follow(copy, readMine(writeMine(mine, 1, 1, 0))!.me, 0));
+  expect(copy.vehicle.scorched).toBeGreaterThan(0);
+  expect(oil.lit?.by).toBe(0);
+  for (const { race } of [here, there]) race.dispose();
+});
+
+test('a flame in the duck pond does not light the tyres again and again', () => {
+  const race = new Race(trackOf('carnival'), ['buggy', 'jeep'], 5, 3, 2);
+  while (race.time < 1) race.step();
+  const { x, z } = race.track.map.fair!.pond;
+  const v = race.racers[1].vehicle;
+  v.place(v3(x, race.track.heightAt(x, z) + SPECS.jeep.wheelR + 0.6, z), 0, 0);
+  for (let i = 0; i < 30; i++) race.step();
+  v.scorched = 1;
+  race.moves.flames.push({ id: 1e6, owner: 0, pos: v3(v.pos.x, race.track.heightAt(v.pos.x, v.pos.z), v.pos.z), born: race.time, age: 0 });
+  race.events = [];
+  for (let i = 0; i < 60; i++) race.step();
+  expect(race.events.filter((e) => e.type === 'doused')).toHaveLength(1);
+  expect(v.scorched).toBe(0);
+  race.dispose();
+});
+
+test('new tyres that catch fire at once do not pop at once', () => {
+  const { race, run, count } = stand(['buggy', 'jeep']);
+  const v = race.racers[1].vehicle;
+  run(FIRE.pops + FLAT.seconds + 1, () => (v.scorched = FIRE.scorch));
+  expect(count('pop', 1)).toBe(1);
+  run(1, () => (v.scorched = FIRE.scorch));
+  expect(count('pop', 1)).toBe(2);
+  race.dispose();
+});
+
+test('flat tyres are slower with a boost as well', () => {
+  const fastest = (flat: number): number => {
+    const race = new Race(trackOf('yard'), ['jeep'], 5, undefined, undefined, undefined, 'test');
+    const v = race.racers[0].vehicle;
+    v.pro = true;
+    v.place(v3(-150, race.track.heightAt(-150, 0) + 1.1, 0), Math.PI / 2, 24);
+    let most = 0;
+    for (let i = 0; i < 120; i++) {
+      Object.assign(v, { nitro: 1, nitroTop: 1.2, flat });
+      race.racers[0].controls.throttle = 1;
+      race.step();
+      most = Math.max(most, v.speed);
+    }
+    race.dispose();
+    return most;
+  };
+  expect(fastest(3)).toBeLessThan(fastest(0) - 2);
 });

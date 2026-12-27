@@ -61,6 +61,8 @@ describe('chains on the tyres', () => {
     const turned = (chains: boolean, oiled: number): number => drive('jeep', null, chains, -1, 1.2, 18, oiled).turned;
     expect(turned(true, 3)).toBeGreaterThan(turned(false, 3) * 1.4);
     expect(turned(true, 3)).toBeLessThan(turned(true, 0) * 0.95);
+    // In mud they still do what they are for.
+    expect(drive('jeep', 'mud', true, -1, 1.2, 18, 3).turned).toBeGreaterThan(drive('jeep', 'mud', false, -1, 1.2, 18, 3).turned * 1.3);
   });
 
   it('are always on a truck, and cost it nothing', () => {
