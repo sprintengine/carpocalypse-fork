@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { turnAt } from '../sim/fair';
-import { alongWay, BARREL, BOOTHS, booths, MACHINE, machines, POSTS, postsAt, TUNNEL } from '../sim/maps/carnivalwalls';
+import { alongWay, BARREL, BOOTHS, booths, isDoor, MACHINE, machines, POSTS, postsAt, TUNNEL } from '../sim/maps/carnivalwalls';
 import { clamp, lerp, noise, rng } from '../sim/noise';
 import type { Sample, Track } from '../sim/track';
 import { placeOn, type Pool, routeOf } from './carnival';
@@ -62,12 +62,11 @@ export function coaster(track: Track, { k, lights, glows }: Gather, phone: boole
 export function roofs(track: Track, { k, lights, pools }: Gather): void {
   const deck = track.decks.find((d) => d.samples.some((p) => routeOf(track, 'roofs').samples.includes(p)))!;
   const paint = ['#d8283f', '#1f9fc4', '#7a3bd0', '#f08a1c'];
-  booths().forEach((p, i, all) => {
+  booths().forEach((p, i) => {
     const { long, half, high, nose } = BOOTHS;
     k.within(onto(p), (q) => {
-      // Both ends of the row are pointed, and striped as a warning.
-      const end = i === 0 ? -1 : i === all.length - 1 ? 1 : 0;
-      if (end) for (let n = 0; n < 6; n++) for (const s of [-1, 1]) {
+      // Both ends are pointed, and striped as a warning.
+      for (const end of [-1, 1]) for (let n = 0; n < 6; n++) for (const s of [-1, 1]) {
         const at = (t: number, y: number): THREE.Vector3 => new THREE.Vector3(s * half * (1 - t), y, end * (long / 2 + nose * t));
         const g = new THREE.BufferGeometry().setFromPoints([at(n / 6, -0.6), at(n / 6, high), at((n + 1) / 6, high), at((n + 1) / 6, -0.6)]);
         g.setIndex(end * s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
@@ -178,14 +177,23 @@ export function ghosts(track: Track, { k, lights, glows, pools }: Gather, mat: T
   const [inside, outside] = [arch(half, top - 0.5), arch(out + 0.05, top)];
   const shell = (line: [number, number][], colours: [string, string], glow: number, flip: boolean): void => {
     const [a, b] = colours.map((c) => new THREE.Color(c));
-    k.add(sheet(n, line.length - 1, (i, j) => off(place(i), line[j][0], line[j][1]), (i, j) => { const c = (i + j) % 2 ? a : b; return [c.r, c.g, c.b]; }, flip), '#ffffff', glow);
+    const [across, last] = [line.length - 1, n - 1];
+    const g = sheet(n, across, (i, j) => off(place(i), line[j][0], line[j][1]), (i, j) => { const c = (i + j) % 2 ? a : b; return [c.r, c.g, c.b]; }, flip);
+    // The lowest part of the wall is missing where there is a door. Each square is six numbers of the index.
+    g.setIndex(Array.from(g.index!.array).filter((_, q) => {
+      const [i, j] = [Math.floor(q / 6 / across), Math.floor(q / 6) % across];
+      return i > last || !isDoor(i, n) || (j > 0 && j < across - 1);
+    }));
+    k.add(g, '#ffffff', glow);
   };
   shell(inside, ['#33205c', '#271547'], 0.42, true);
   shell(outside, ['#4a2a86', '#3a2170'], 0.16, false);
   for (let i = 0; i <= n; i++) {
     const p = place(i);
     // Ribs like those of a huge skeleton hold the roof.
-    const line = arch(half - 0.12, top - 0.62).map(([x, y]) => new THREE.Vector3(...off(p, x, y)));
+    // A rib between two doors ends above them, because nothing solid stands there.
+    const hangs = i > 0 && isDoor(i, n) && isDoor(i - 1, n);
+    const line = arch(half - 0.12, top - 0.62).slice(hangs ? 1 : 0, hangs ? -1 : undefined).map(([x, y]) => new THREE.Vector3(...off(p, x, y)));
     k.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), phone ? 14 : 22, 0.2, 5), '#d9f5e2', i % 2 ? 0.28 : 0.42);
     const s = i % 2 ? 1 : -1;
     const [x, y, z] = off(p, s * (half - 0.55), 4.6);
@@ -195,6 +203,13 @@ export function ghosts(track: Track, { k, lights, glows, pools }: Gather, mat: T
     pools.push({ x: p.x - p.tz * s * 3, z: p.z + p.tx * s * 3, r: 10, colour: '#58ff8c', much: 1.25 });
     // Shields hang in a row over the road, and light up green.
     if (i > 0 && i < n && i % 3 === 0) k.within(onto(p, p.y + top - 2.9), (q) => q.turned([[0.01, -0.75], [0.75, -0.45], [0.9, 0.1], [0.55, 0.65], [0, 0.8]], 8, '#ff8a2a', '#ff6a1f', 0.95).rod(0.08, [0, 0.7, 0], [0, 1.9, 0], '#3a7a3a', 0.4, 4));
+  }
+  // A beam over every door, and a post on both sides of it.
+  const mid = (half + out) / 2;
+  for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
+    const [p, q] = [place(i), place(i + 1)];
+    if (isDoor(i, n)) k.rod(0.5, off(p, s * mid, top * 0.42), off(q, s * mid, top * 0.42), '#7a4fd0', 0.4, 6);
+    if (i > 0 && isDoor(i, n) !== isDoor(i - 1, n)) k.rod(0.46, off(p, s * mid, -1), off(p, s * mid, top * 0.42), '#7a4fd0', 0.4, 6);
   }
   // Both ends have a front with teeth above the road, eyes that glow, and a sign of bones.
   for (const [i, turn] of [[0, 0], [n, PI]] as const) {
