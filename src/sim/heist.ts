@@ -447,7 +447,7 @@ export class Heist extends Seated {
 
   override bombed(r: Racer, near: number, owner: Racer, what: Blow): void {
     const { race } = this;
-    if (!race.judge || !this.isTanker(r) || owner === r || this.ended !== null || race.time < this.from) return;
+    if (!race.judge || !near || !this.isTanker(r) || owner === r || this.ended !== null || race.time < this.from) return;
     if (what === 'missile') this.take(HEIST.rocket * Math.min(1, near / MISSILE.hurts), { by: owner, what: 'rocket', from: null });
     else this.take(HEIST.bomb * near, { by: owner, what: 'bomb', from: null });
   }

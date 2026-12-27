@@ -385,13 +385,14 @@ export class Moves {
     const wall = next.y < floor || this.wall(m.pos, next);
     if (!wall) m.pos = next;
     const hit = racers.find((o) => this.open(racers[m.owner], o) && this.meets(o, m.pos));
-    if (!hit && !wall && m.age < MISSILE.life && !this.caught(m)) return;
+    const caught = !hit && this.caught(m);
+    if (!hit && !wall && m.age < MISSILE.life && !caught) return;
     this.missiles.splice(this.missiles.indexOf(m), 1);
     if (hit) this.strike(racers[m.owner], hit, 0);
-    this.race.bombs.blast(m.pos, racers[m.owner], hit, MISSILE.power, MISSILE.reach, MISSILE.hurts);
+    this.race.bombs.blast(m.pos, racers[m.owner], hit, MISSILE.power, MISSILE.reach, caught ? 0 : MISSILE.hurts);
   }
 
-  /** Whether a missile has flown into oil that has only just come out of a tanker, in a game in which that stops it. */
+  /** Whether a missile has flown into oil that has only just come out of a tanker, in a game in which that stops it. Its blast still shoves, but it hurts nobody. */
   private caught(m: Missile): boolean {
     const { rules, racers } = this.race;
     return !!rules?.oilStops && this.pools.some((p) => p.age < OIL.fresh && Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z) < OIL.wide && Math.abs(p.pos.y - m.pos.y) < 4 && this.race.foes(racers[p.owner], racers[m.owner]));

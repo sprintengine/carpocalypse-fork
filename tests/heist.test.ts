@@ -331,6 +331,8 @@ test('oil that the driver lets out while a rocket comes stops it, and too early 
   };
   expect(shot(null)).toBe(HEIST.rocket);
   expect(shot(0.3)).toBe(0);
+  // At the last moment it blows up close behind the tanker, and that costs nothing either.
+  expect(shot(1.3)).toBe(0);
 });
 
 test('the tanker is slower than in a race, whoever drives it, a boost still helps, and a Jeep is faster', () => {
