@@ -717,3 +717,10 @@ body:not(.race) #yard, .settings #yard { display: none; }
   .heist #told.loud { font-size: clamp(20px, 6.6vw, 66px); }
 }
 @media (max-width: 960px) and (orientation: landscape) { .heist #haul { left: 48%; grid-template-columns: auto auto 22vw auto; } }
+/* The big words stand in the middle, and give way to the left when they are so long that they would touch the small map. */
+@media (orientation: landscape) {
+  .heist #told { --map: calc(max(112px, env(safe-area-inset-right) + 104px) + min(24vw, 230px) + 12px); display: flex; left: 4vw; right: var(--map); }
+  .touch.heist #told { --map: calc(max(112px, env(safe-area-inset-right) + 104px) + min(20vw, 150px) + 12px); }
+  .heist #told::before { content: ''; flex: 1 9999999 calc(var(--map) - 4vw); }
+  .heist #told::after { content: ''; flex: 1 1 0; }
+}
