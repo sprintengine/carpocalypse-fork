@@ -3,18 +3,14 @@ import { turnAt } from '../sim/fair';
 import { alongWay, BARREL, BOOTHS, booths, isDoor, MACHINE, machines, POSTS, postsAt, TUNNEL } from '../sim/maps/carnivalwalls';
 import { clamp, lerp, noise, rng } from '../sim/noise';
 import type { Sample, Track } from '../sim/track';
-import { placeOn, type Pool, routeOf } from './carnival';
+import type { Pool } from './carnival';
 import { type Bulb, Cloth, copies, joined, one, raceTime, shines, swag, two } from './carnivalkit';
 import { sheet, still } from './coastkit';
 import type { XYZ } from './kit';
+import { off, onto, placeOn, routeOf, type Where } from './roadside';
 import { noiseTile } from './rock';
 
 const { abs, sin, cos, atan2, PI, max, sqrt } = Math;
-type Where = { x: number; y: number; z: number; tx: number; tz: number };
-/** A place in the space of a road: X is to its left, and Z goes along it. */
-const onto = (p: Where, y = p.y): THREE.Matrix4 => new THREE.Matrix4().makeRotationY(atan2(p.tx, p.tz)).setPosition(p.x, y, p.z);
-/** A place `right` metres beside a point of a road and `up` metres above it. */
-const off = (p: Where, right: number, up: number): XYZ => [p.x - p.tz * right, p.y + up, p.z + p.tx * right];
 export interface Gather { k: Cloth; lights: Bulb[]; glows: { x: number; y: number; z: number; size: number; colour: string; much?: number }[]; pools: Pool[] }
 
 /** White timber with crosses under the coaster, bulbs along its sides, and golden arches over its crests. */

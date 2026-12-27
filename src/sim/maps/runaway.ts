@@ -3,8 +3,9 @@ import type { Roof } from '../roofs';
 import type { MapData, Net } from './map';
 import { byRails, crossings, HALF, LAP, START } from './runawayroute';
 import { runawayLand } from './runawayland';
+import { builtWalls, POLES, runawayProps } from './runawayscene';
 import { COAL, MAIN, places, runawayWays, YARD } from './runawayways';
-import { runawayRoofs, runawayScatter, runawaySolids } from './runawayworks';
+import { runawayRoofs, runawaySolids } from './runawayworks';
 
 /**
  * Three laps of a red canyon with a railway in it. A long freight train crosses the main road twice in every lap. People race it
@@ -42,8 +43,9 @@ export const runaway: MapData = {
   surface: () => 'dirt',
   grip: () => 0.78,
   strips: [],
-  scatter: runawayScatter,
+  scatter: runawayProps,
+  shapes: { pole: { solid: 'trunk', radius: POLES.r, half: POLES.high / 2, lift: POLES.high / 2 } },
   get solids() {
-    return (solids ??= runawaySolids());
+    return (solids ??= [...runawaySolids(), ...builtWalls()]);
   },
 };

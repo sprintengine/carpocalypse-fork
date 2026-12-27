@@ -7,8 +7,9 @@ import type { Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { Particles } from './fx';
 import { free } from './kit';
-import { CARNIVAL, carnivalGround, carnivalPaint, carnivalPiste, carnivalShade, carnivalSky } from './carnival';
+import { CARNIVAL, carnivalGround, carnivalPaint, carnivalPiste, carnivalSky } from './carnival';
 import { carnivalThings, RIDES, ROOFS } from './carnivalworks';
+import { plantGeometry } from './plants';
 import { buildClutter, buildCliffScenery, buildDressing, buildGround, buildScenery, buildSky, buildStrips } from './land';
 import { buildArena } from './arena';
 import { COAST, coastGround, coastLines, coastPiste, coastShade, coastSky } from './coast';
@@ -19,7 +20,10 @@ import { dunesAir, dunesGround, dunesSky, dunesStacks, dunesThings, SAND } from 
 import { FROST, frostGround, frostWater } from './frost';
 import { canopy, type Felled, JUNGLE, jungleGeometry, jungleSky, jungleSoil, jungleThings, MURKY, UNDERGROWTH } from './jungle';
 import { buildLava, buildPlainSky, PLAIN_HAZE, plainGround, plainPiste } from './plain';
-import { HAZE, Shade } from './rock';
+import { roofShade } from './roadside';
+import { HAZE, raise, Shade } from './rock';
+import { NOON, RUNAWAY, runawayGround, runawayPaint, runawayPiste, runawaySky } from './runaway';
+import { runawayShade, runawayThings } from './runawayworks';
 import { scrapGeometry } from './scrap';
 import { SCRAP, scrapGround, scrapPiste, scrapSky } from './scrapland';
 import { OWN, scrapShade, scrapThings } from './scrapyard';
@@ -90,6 +94,9 @@ const SMALL = ['bush', 'cactus', 'fence'];
 /** `phone` leaves things out, `grand` shows more of them and further away, and `lush` covers the land in grass. */
 export function buildStage(id: MapId, phone: boolean, grand: boolean, lush = false): Stage {
   const track = trackOf(id);
+  /** The red canyon with the railway. */
+  const rails = track.map.look === 'runaway';
+  raise(rails ? NOON : undefined);
   const props = buildProps(track);
   const cliffs = buildCliffs(track);
   const jungle = track.map.look === 'jungle';
@@ -101,7 +108,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush = fal
   const coast = track.map.look === 'coast';
   /** The fair at night. */
   const fair = track.map.look === 'carnival';
-  const shade = new Shade(track, cliffs, jungle ? canopy(track, props) : scrap ? scrapShade(track, props) : coast ? coastShade(track) : fair ? carnivalShade(track, ROOFS) : sand?.roof);
+  const shade = new Shade(track, cliffs, jungle ? canopy(track, props) : scrap ? scrapShade(track, props) : coast ? coastShade(track) : fair ? roofShade(track, ROOFS) : rails ? runawayShade(track) : sand?.roof);
   const bed = groundPicture(track);
   /** The red canyon with the hot springs. It looks like the first map, but it is made of ways. */
   const gulch = track.map.arena?.look === 'gulch';
@@ -113,7 +120,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush = fal
   const frost = track.map.arena?.look === 'ice';
   const yard = track.map.arena?.look === 'yard';
   const scenery = jungle ? buildScenery(props, shade, phone, true, 'damp', jungleGeometry, ['giant', 'clump'])
-    : scrap ? buildScenery(props, shade, phone, true, 'sand', scrapGeometry, OWN) : coast ? buildScenery(props, shade, phone, true, 'wet', coastGeometry, POSTS) : fair ? buildScenery(props, shade, phone, true, 'wet', undefined, RIDES) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined);
+    : scrap ? buildScenery(props, shade, phone, true, 'sand', scrapGeometry, OWN) : coast ? buildScenery(props, shade, phone, true, 'wet', coastGeometry, POSTS) : fair ? buildScenery(props, shade, phone, true, 'wet', undefined, RIDES) : rails ? buildScenery(props, shade, phone, true, 'mesa', (kind, v) => plantGeometry(kind, v, phone, phone), ['pole'], phone ? { patch: 350, shapes: 1, flat: ['bush'] } : {}) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined);
   const strips = buildStrips(track);
   const fx = new Particles(phone ? 600 : 1600, bed, track.world);
   const group = new THREE.Group();
@@ -176,26 +183,27 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush = fal
     };
   }
   function wide(): ReturnType<typeof canyon> {
-    const sky = hell ? hellSky() : scrap ? scrapSky() : coast ? coastSky() : fair ? carnivalSky() : sand || yard ? dunesSky() : plain ? buildPlainSky() : buildAlps();
+    const sky = hell ? hellSky() : scrap ? scrapSky() : coast ? coastSky() : fair ? carnivalSky() : rails ? runawaySky() : sand || yard ? dunesSky() : plain ? buildPlainSky() : buildAlps();
     const rides = fair ? carnivalThings(track, phone) : null;
-    const tiles = buildTiles(track, shade, phone ? 150 : grand ? 420 : 260, hell ? hellGround(track) : yard ? yardGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : sand ? dunesGround(track) : scrap ? scrapGround(track) : coast ? coastGround(track, props) : rides ? carnivalGround(track, rides.pools) : undefined, coast ? sunken : undefined);
+    const tiles = buildTiles(track, shade, phone ? 150 : grand ? 420 : 260, hell ? hellGround(track) : yard ? yardGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : sand ? dunesGround(track) : scrap ? scrapGround(track) : coast ? coastGround(track, props) : rides ? carnivalGround(track, rides.pools) : rails ? runawayGround(track) : undefined, coast ? sunken : undefined);
     // The ground already knows the shade of the piles, but the piles themselves stand above it.
     const city = scrap ? scrapThings(props, new Shade(track, cliffs), phone) : null;
     const shore = coast ? coastThings(track, props, bed, phone) : null;
+    const line = rails ? runawayThings(track, phone) : null;
     const lava = plain && !hell ? buildLava(track) : null;
     const air = hell ? hellAir(track, phone) : sand ? dunesAir(track, phone) : null;
-    const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : yard ? yardThings(track) : frost ? [frostWater(track)] : sand ? [...sand.add, ...dunesStacks(track, shade, phone), air] : city ? city.add : shore ? [coastLines(track), ...shore.add] : rides ? [carnivalPaint(track), ...rides.add] : [lava?.mesh];
+    const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : yard ? yardThings(track) : frost ? [frostWater(track)] : sand ? [...sand.add, ...dunesStacks(track, shade, phone), air] : city ? city.add : shore ? [coastLines(track), ...shore.add] : rides ? [carnivalPaint(track), ...rides.add] : line ? [runawayPaint(track), ...line.add] : [lava?.mesh];
     const reach = phone ? 330 : grand ? 1100 : 620;
     const summit = track.main.samples[0].y;
     return {
-      add: [sky, tiles.group, hell ? hellPiste(track) : plain ? plainPiste(track) : scrap ? scrapPiste(track) : coast ? coastPiste(track) : fair ? carnivalPiste(track) : buildPiste(track), ...more.filter((o) => !!o)], small: air ? [air] : city?.glow ?? shore?.small ?? rides?.small ?? [], water: null, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
+      add: [sky, tiles.group, hell ? hellPiste(track) : plain ? plainPiste(track) : scrap ? scrapPiste(track) : coast ? coastPiste(track) : fair ? carnivalPiste(track) : rails ? runawayPiste(track) : buildPiste(track), ...more.filter((o) => !!o)], small: air ? [air] : city?.glow ?? shore?.small ?? rides?.small ?? line?.small ?? [], water: null, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),
       around: (eye) => {
         sky.position.copy(eye);
         // From the top of the ski mountain people look down on the other mountains. From the bottom they look up at them.
         if (frost) sky.position.y -= 60;
-        else if (!plain && !sand && !scrap && !coast && !fair) sky.position.y -= 190 * Math.min(1, eye.y / summit);
+        else if (!plain && !sand && !scrap && !coast && !fair && !rails) sky.position.y -= 190 * Math.min(1, eye.y / summit);
         // Only what is near is drawn, because these maps are long.
-        for (const m of [...scenery.group.children as THREE.InstancedMesh[], ...city?.piles ?? []]) m.visible = m.boundingSphere!.distanceToPoint(eye) < reach;
+        for (const m of [...scenery.group.children as THREE.InstancedMesh[], ...city?.piles ?? [], ...line?.near ?? []]) m.visible = m.boundingSphere!.distanceToPoint(eye) < reach;
       },
       tick: (t, camera) => {
         lava?.tick(t);
@@ -204,11 +212,11 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush = fal
         shore?.tick(camera.position);
         tiles.tick(camera.position);
       },
-      timed: shore ? (time, eye) => shore.timed(time, eye, fx) : rides ? (time, eye, race) => rides.timed(time, race ?? null, eye, fx) : undefined, bump: rides?.bump,
+      timed: shore ? (time, eye) => shore.timed(time, eye, fx) : rides ? (time, eye, race) => rides.timed(time, race ?? null, eye, fx) : line ? (time, eye, race) => line.timed(time, race ?? null, eye, fx) : undefined, bump: rides?.bump,
     };
   }
   return {
-    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : sand || yard ? SAND : scrap ? SCRAP : coast ? COAST : fair ? CARNIVAL : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
+    id, track, props, shade, fx, group, scenery, sky: parts.sky, air: { ...DAY, ...(jungle ? JUNGLE : hell ? HELL : frost ? FROST : sand || yard ? SAND : scrap ? SCRAP : coast ? COAST : fair ? CARNIVAL : rails ? RUNAWAY : plain ? { haze: PLAIN_HAZE } : long ? { shine: 0.45, heat: 0 } : {}) }, foot: parts.foot, arrive: parts.arrive, around: parts.around,
     small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell, bump: parts.bump,
     tick: (t, dt, camera) => {
       parts.around(camera.position);

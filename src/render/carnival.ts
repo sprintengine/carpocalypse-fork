@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { BUMPERS } from '../sim/maps/carnivalways';
 import { beside, HUB, onLap, POND } from '../sim/maps/carnivalroute';
-import type { Route, Sample, Track } from '../sim/track';
+import type { Route, Track } from '../sim/track';
 import { dome } from './dome';
 import { clock } from './hell';
+import { around, deckMaterial, isMain, lipOf, paintMaterial, placeOn, roadEdges, roadPaint, routeOf } from './roadside';
 import { noiseTile, rockGlsl, shadeWith, SUN_DIR } from './rock';
 import { buildPiste, type TileLook } from './snow';
 import { LAYER, wetness } from './surface';
@@ -59,41 +60,13 @@ export function carnivalSky(): THREE.Group {
 
 /** The red road into the mouth of the clown, the dark one of the ghost train, or any other. */
 export const isCut = (r: Route): boolean => r.name === 'mouth' || r.name === 'ghost train';
-export const isMain = (r: Route): boolean => r.name.startsWith('main');
-export const routeOf = (track: Track, name: string): Route => track.routes.find((r) => r.name === name)!;
-/** The place this many metres along a road. */
-export const placeOn = (r: Route, d: number): Sample => r.samples[Math.max(0, Math.min(r.samples.length - 1, Math.round(d / r.step)))];
 
 /** A pool of light on the ground, in one colour. It is painted into the land, because real lamps would cost far too much. */
 export interface Pool { x: number; z: number; r: number; colour: string; much: number }
 
-/** Calls `f` for every corner of the land in a square around a place. */
-function around(track: Track, x: number, z: number, r: number, f: (k: number, dx: number, dz: number) => void): void {
-  const { nx, nz, cell, halfX, halfZ } = track.world;
-  for (let ix = Math.max(0, Math.ceil((x - r + halfX) / cell)); ix <= Math.min(nx, (x + r + halfX) / cell); ix++) {
-    for (let iz = Math.max(0, Math.ceil((z - r + halfZ) / cell)); iz <= Math.min(nz, (z + r + halfZ) / cell); iz++) f(ix * (nz + 1) + iz, ix * cell - halfX - x, iz * cell - halfZ - z);
-  }
-}
-
-/** Beyond this many metres nobody asks how far a road is. */
-const REACH = 9;
 /** For every corner of the land: how far it is from the edge of the main road, of the roads beside it, of the short cuts, and of the paths for people on foot. Between the corners that gives lines as sharp as the picture. */
 function edges(track: Track): Float32Array {
-  const out = new Float32Array(track.heights.length * 4).fill(REACH);
-  const put = (channel: number, x: number, z: number, half: number, ok?: (dx: number, dz: number) => boolean): void =>
-    around(track, x, z, half + REACH, (k, dx, dz) => {
-      const e = Math.hypot(dx, dz) - half;
-      if (e < out[k * 4 + channel] && (!ok || ok(dx, dz))) out[k * 4 + channel] = e;
-    });
-  for (const r of track.routes) {
-    const channel = isMain(r) ? 0 : isCut(r) ? 2 : 1;
-    const on = (p?: Sample): boolean => !p || (p.solid && !p.deck);
-    r.samples.forEach((p, i) => {
-      if (!on(p)) return;
-      const [from, to] = [on(r.samples[i - 1]) ? -99 : -0.6, on(r.samples[i + 1]) ? 99 : 0.6];
-      put(channel, p.x, p.z, p.half, from > -9 || to < 9 ? (dx, dz) => { const a = dx * p.tx + dz * p.tz; return a > from && a < to; } : undefined);
-    });
-  }
+  const { out, put } = roadEdges(track, (r) => (isMain(r) ? 0 : isCut(r) ? 2 : 1));
   // Paths lead from the big wheel to the rides.
   put(3, HUB[0], HUB[1], 40);
   for (const [d, half] of [[330, 3], [1010, 3], [1420, 3], [1960, 3]]) {
@@ -190,32 +163,10 @@ export function carnivalGround(track: Track, pools: Pool[]): TileLook {
 
 /** What is painted on a road. The shader draws each of them. */
 const PAINT = { dash: 0, ramp: 1, start: 2, dodgem: 3, rails: 4, bite: 5, fly: 6 } as const;
-type Paint = keyof typeof PAINT;
 
 /** Everything that is painted on the roads. These are strips of their own, because the corners of the ground are too far apart for a sharp line. */
 export function carnivalPaint(track: Track): THREE.Mesh {
-  const [pos, how, idx]: number[][] = [[], [], []];
-  /** Paints `from` to `to` metres of a road, and `wide` metres to both sides of `lane`. */
-  const lay = (r: Route, from: number, to: number, wide: number, kind: Paint, lane = 0): void => {
-    const across = Math.max(1, Math.ceil(wide * 2 / 2.2));
-    const along = Math.max(1, Math.ceil((to - from) / 1.6));
-    const first = pos.length / 3;
-    for (let i = 0; i <= along; i++) {
-      const d = from + ((to - from) * i) / along;
-      const k = Math.min(r.samples.length - 2, Math.max(0, Math.floor(d / r.step)));
-      const [a, b, t] = [r.samples[k], r.samples[k + 1], d / r.step - k];
-      const [x, z, tx, tz] = (['x', 'z', 'tx', 'tz'] as const).map((n) => a[n] + (b[n] - a[n]) * t);
-      for (let j = 0; j <= across; j++) {
-        const u = -wide + (wide * 2 * j) / across;
-        const [px, pz] = [x - tz * (lane + u), z + tx * (lane + u)];
-        pos.push(px, track.heightAt(px, pz) + 0.045, pz);
-        how.push(u, d - from, PAINT[kind], to - from);
-        if (i === along || j === across) continue;
-        const q = first + i * (across + 1) + j;
-        idx.push(q, q + 1, q + across + 1, q + across + 1, q + 1, q + across + 2);
-      }
-    }
-  };
+  const { lay, mesh } = roadPaint(track);
   const { net, map: { fair } } = track;
   track.routes.forEach((r, n) => {
     const way = net!.ways[n];
@@ -226,37 +177,25 @@ export function carnivalPaint(track: Track): THREE.Mesh {
         const p = placeOn(r, d);
         return (way.kickers ?? []).some((k) => d > k.d - 14 && d < k.d + 2) || (!!fair && (Math.hypot(p.x - fair.floor.x, p.z - fair.floor.z) < fair.floor.r + 1 || fair.corn.some(([a, b]) => p.s > a - 3 && p.s < b + 3)));
       };
-      for (let d = 2; d < long - 4; d += 11) if (!near(d) && !near(d + 4)) lay(r, d, d + 4, 0.17, 'dash');
+      for (let d = 2; d < long - 4; d += 11) if (!near(d) && !near(d + 4)) lay(r, d, d + 4, 0.17, PAINT.dash);
     }
-    for (const k of way.kickers ?? []) lay(r, k.d - 11, k.d, placeOn(r, k.d).half, 'ramp');
-    if (way.gap && !way.deck) lay(r, way.gap.d - 10, way.gap.d - 0.3, way.half - 0.3, 'fly');
+    for (const k of way.kickers ?? []) lay(r, k.d - 11, k.d, placeOn(r, k.d).half, PAINT.ramp);
+    if (way.gap && !way.deck) lay(r, way.gap.d - 10, way.gap.d - 0.3, way.half - 0.3, PAINT.fly);
   });
   for (const road of track.starts) {
     const { d, half } = track.sampleAt(road, track.startS);
-    lay(road, d - 2, d + 2, half, 'start');
+    lay(road, d - 2, d + 2, half, PAINT.start);
   }
   const spin = routeOf(track, 'main 7');
-  lay(spin, BUMPERS[0][0] - 1850 - 12, BUMPERS[BUMPERS.length - 1][0] - 1850 + 12, 8.6, 'dodgem');
+  lay(spin, BUMPERS[0][0] - 1850 - 12, BUMPERS[BUMPERS.length - 1][0] - 1850 + 12, 8.6, PAINT.dodgem);
   const ghost = routeOf(track, 'ghost train');
-  for (const lane of [-1.35, 1.35]) lay(ghost, 18, (ghost.samples.length - 1) * ghost.step - 18, 0.13, 'rails', lane);
+  for (const lane of [-1.35, 1.35]) lay(ghost, 18, (ghost.samples.length - 1) * ghost.step - 18, 0.13, PAINT.rails, lane);
   if (fair) {
     const mouth = routeOf(track, 'mouth');
     const at = mouth.samples.reduce((best, p) => (Math.hypot(p.x - fair.mouth.x, p.z - fair.mouth.z) < Math.hypot(best.x - fair.mouth.x, best.z - fair.mouth.z) ? p : best));
-    lay(mouth, at.d - 4, at.d + 4, 4.8, 'bite');
+    lay(mouth, at.d - 4, at.d + 4, 4.8, PAINT.bite);
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  geo.setAttribute('aPaint', new THREE.Float32BufferAttribute(how, 4));
-  geo.setIndex(idx);
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.55, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -14 });
-  mat.customProgramCacheKey = () => 'carnivalpaint';
-  mat.onBeforeCompile = (s) => {
-    s.uniforms.uTile = { value: noiseTile() };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aPaint; varying vec4 vP; varying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = aPaint; vW = position;');
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vP; varying vec3 vW; uniform sampler2D uTile;')
-      .replace('#include <color_fragment>', /* glsl */ `
+  const mat = paintMaterial('carnivalpaint', /* glsl */ `
         // vP: how far to the right, how far along, what it is, and how long it is.
         int kind = int(vP.z + 0.5); float u = vP.x, v = vP.y, pu = fwidth(u) + 1e-3, pv = fwidth(v) + 1e-3, a = 1.0, glow = 0.10;
         float worn = 0.82 + 0.18 * smoothstep(0.34, 0.52, texture2D(uTile, vW.xz * 0.055).r);
@@ -282,28 +221,13 @@ export function carnivalPaint(track: Track): THREE.Mesh {
           float w = fract((v - abs(u) * 0.55) / 3.2);
           c = mix(RED, CREAM, smoothstep(0.55 - pv * 0.3, 0.55, w) * (1.0 - smoothstep(0.92, 0.92 + pv * 0.3, w))); glow = 0.45;
         }
-        diffuseColor = vec4(pow(c, vec3(2.0)), a * (kind == 0 ? worn : mix(worn, 1.0, 0.5)));`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * glow;');
-  };
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.receiveShadow = true;
-  mesh.matrixAutoUpdate = false;
-  return mesh;
+        diffuseColor = vec4(pow(c, vec3(2.0)), a * (kind == 0 ? worn : mix(worn, 1.0, 0.5)));`);
+  return mesh(mat);
 }
 
 /** The two high roads: the roller coaster with its golden rails, and the striped roofs of the stalls. Both have arrows before the leap. */
 export function carnivalPiste(track: Track): THREE.Group {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide });
-  // Only the bottom casts the shadow, and it is the front of its triangles. With both sides the road would lie in its own.
-  mat.shadowSide = THREE.FrontSide;
-  mat.customProgramCacheKey = () => 'carnivaldeck';
-  mat.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aDeck; varying vec4 vDeck;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDeck = aDeck;');
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vDeck;')
-      .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+  const mat = deckMaterial('carnivaldeck', /* glsl */ `
         float glow = 0.30, metal = 0.0;
         if (vDeck.y > 0.5) {
           // vDeck: how far to the right, where the edge is, how far it still is to the leap, and how far along. The coaster counts from -1000.
@@ -329,34 +253,9 @@ export function carnivalPiste(track: Track): THREE.Group {
           float w = fract((vDeck.z + abs(u) * 0.55) / 4.0), arrow = step(1.0, vDeck.z) * step(vDeck.z, 17.0) * step(0.6, inside);
           c = mix(c, mix(vec3(0.93,0.12,0.16), vec3(1.0,0.95,0.83), step(0.5, w)), arrow); glow = mix(glow, 0.40, arrow);
           diffuseColor.rgb = pow(c, vec3(2.0));
-        }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.28, metal);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * glow;');
-  };
-  const [lips, ride] = [new Map<Sample, number>(), new Set(routeOf(track, 'coaster').samples)];
-  for (const r of track.routes) {
-    let lip = Infinity;
-    for (let i = r.samples.length - 1; i >= 0; i--) {
-      const p = r.samples[i];
-      if (!p.solid) lip = p.d;
-      else lips.set(p, lip - p.d);
-    }
-  }
-  return buildPiste(track, { side: '#fff1d2', cap: '#ffcf3a', rail: '#c8202c', road: '#d23c1e', under: '#5a3a63', leg: '#e9e4f2', post: '#7a3bd0' }, undefined, { mat, kinds: (p) => [Math.min(999, lips.get(p) ?? 999), ride.has(p) ? p.d - 2000 : p.d] });
-}
-
-/** Whether a place is under a roof, where neither the moon nor much of the sky gets to. */
-export function carnivalShade(track: Track, roofs: { route: string; from: number; to: number; sky: number }[]): { sun: Float32Array; sky: Float32Array } {
-  const [sun, sky] = [new Float32Array(track.heights.length).fill(1), new Float32Array(track.heights.length).fill(1)];
-  for (const { route, from, to, sky: open } of roofs) for (const p of routeOf(track, route).samples) {
-    if (p.d < from || p.d > to) continue;
-    around(track, p.x, p.z, p.half + 2.5, (k, dx, dz) => {
-      if (Math.hypot(dx, dz) > p.half + 2.5) return;
-      sun[k] = 0;
-      sky[k] = Math.min(sky[k], open);
-    });
-  }
-  return { sun, sky };
+        }`);
+  const [lip, ride] = [lipOf(track), new Set(routeOf(track, 'coaster').samples)];
+  return buildPiste(track, { side: '#fff1d2', cap: '#ffcf3a', rail: '#c8202c', road: '#d23c1e', under: '#5a3a63', leg: '#e9e4f2', post: '#7a3bd0' }, undefined, { mat, kinds: (p) => [lip(p), ride.has(p) ? p.d - 2000 : p.d] });
 }
 
 /** A place beside the lap, on the ground. */
