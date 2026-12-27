@@ -1,12 +1,9 @@
 import type * as THREE from 'three';
-import { portraitOf } from './faces';
-import { $, ArenaHud, arrow, icon, minutes, row, set, svg, write } from './arenahud';
-import { livery } from './render/models';
-import { dial } from './screen';
+import { icon, set, svg } from './arenahud';
 import { TEAMS } from './sim/arena';
-import { RULES, teamOf, type Life, type Team } from './sim/flags';
-import type { Race, RaceEvent } from './sim/race';
+import type { Race, Racer, RaceEvent } from './sim/race';
 import { PACE } from './sim/vehicle';
+import { TeamHud } from './teamhud';
 
 const FLAG = '<path d="M13 44V5h25l-7 9 7 9H16" />';
 const ICON = {
@@ -17,37 +14,22 @@ const ICON = {
   broke: svg('<path d="M24 3l5 12 12-6-6 12 11 5-12 4 4 12-11-7-7 10-2-13-14 2 10-9L4 15l13 1z" />'),
 };
 
-/** What people see during a match, on top of the picture: the score, the flags and their own health. */
-export class FlagHud extends ArenaHud {
-  private readonly team: Team;
-  private readonly health = dial('--health', '#health i');
-
-  constructor(race: Race, mine: number, nameOf: (id: number) => string, private readonly faceOf: (id: number) => string) {
-    super(race, mine, nameOf, 'teams', [ICON.flag, ICON.flag, ICON.home]);
-    this.team = teamOf(mine);
-    $('#sides').querySelectorAll<HTMLElement>('div').forEach((e, i) => {
-      e.style.setProperty('--team', TEAMS[i].colour);
-      e.classList.toggle('mine', i === this.team);
-    });
+/** What people see in capture the flag, on top of the picture: the score, the flags and their own health. */
+export class FlagHud extends TeamHud {
+  constructor(race: Race, mine: number, nameOf: (id: number) => string, faceOf: (id: number) => string) {
+    super(race, mine, nameOf, faceOf, [ICON.flag, ICON.flag, ICON.home], ICON.flag);
     this.points.forEach(({ e }, i) => e.style.setProperty('--team', TEAMS[i < 2 ? i : this.team].colour));
+    this.points[2].e.className = 'home';
   }
 
-  /** The small map shows the bases, the flags and the own team. Where the others are is for people to find out. */
+  protected scoreOf(team: number): number {
+    return this.race.flags!.score[team];
+  }
+
+  /** The small map shows the bases, the flags and the own team. */
   map(pen: CanvasRenderingContext2D): void {
-    const { race, mine } = this;
-    const flags = race.flags!;
-    const { x, y } = this.land(pen);
-    flags.arena.bases.forEach((b, i) => {
-      pen.beginPath();
-      pen.arc(x(b), y(b), 14, 0, 7);
-      pen.lineWidth = 4;
-      pen.strokeStyle = TEAMS[i].colour;
-      pen.stroke();
-    });
-    for (const r of [...race.racers].reverse()) {
-      if (teamOf(r.id) !== this.team || flags.out(r)) continue;
-      arrow(pen, x(r.vehicle.pos), y(r.vehicle.pos), r.vehicle.fwd, r.id === mine, r.id === mine ? '#fff' : TEAMS[this.team].colour);
-    }
+    const flags = this.race.flags!;
+    const { x, y } = this.plan(pen);
     for (const f of flags.flags) {
       pen.save();
       pen.translate(x(f.pos) - 6, y(f.pos) - 21);
@@ -67,22 +49,16 @@ export class FlagHud extends ArenaHud {
   }
 
   /** Call this once per frame, after the camera has moved. */
-  draw(camera: THREE.PerspectiveCamera): void {
+  override draw(camera: THREE.PerspectiveCamera): void {
+    super.draw(camera);
     const { race, mine } = this;
     const flags = race.flags!;
     const me = race.racers[mine];
-    const left = Math.ceil(flags.left / PACE);
-    write('#clock', minutes(left));
-    $('#clock').classList.toggle('late', flags.late || left <= 30);
-    $('#sides').querySelectorAll<HTMLElement>('div').forEach((e, i) => {
+    this.sides.forEach((e, i) => {
       const f = flags.flags[i];
-      set(e.children[0], String(flags.score[i]));
       set(e.children[1], f.by !== null ? this.nameOf(f.by) : f.home ? '' : `${Math.ceil(f.loose / PACE)}`);
       e.classList.toggle('away', !f.home);
     });
-    const { health } = flags.lives[mine];
-    this.health(String(Math.max(0, health) / RULES.health));
-    $('#health').classList.toggle('weak', health <= RULES.weak);
     camera.updateMatrixWorld();
     flags.flags.forEach((f, i) => this.point(i, f.pos, f.by === mine ? Infinity : 5.6, camera));
     // Whoever has the flag of the others wants to know the way home, also when their own flag is somewhere else.
@@ -104,30 +80,12 @@ export class FlagHud extends ArenaHud {
     return { text: say[e.what], good: own === (e.what === 'dropped' || e.what === 'home') };
   }
 
-  get result(): string {
-    const { won } = this.race.flags!;
-    return won === null ? '' : won === 'draw' ? 'Draw' : won === this.team ? 'You win' : 'You lose';
+  protected heads(): HTMLElement[] {
+    return [icon(ICON.flag, 'Flags scored'), icon(ICON.sent, 'Flags sent home'), icon(ICON.broke, 'Vehicles broken')];
   }
 
-  /** Fills the list on the screen after a match: the winners, the score, and what everybody did. */
-  results(list: HTMLElement): void {
-    const { won, score, lives } = this.race.flags!;
-    const rows: HTMLElement[] = [];
-    const add = (kind: string, ...cells: (string | HTMLElement)[]): void => void rows.push(row(kind, ...cells));
-    add('won', won === null ? '' : won === 'draw' ? 'Draw' : `${TEAMS[won].name} wins`);
-    add('what', icon(ICON.flag, 'Flags scored'), icon(ICON.sent, 'Flags sent home'), icon(ICON.broke, 'Vehicles broken'));
-    for (const team of won === 1 ? [1, 0] : [0, 1]) {
-      add('team', TEAMS[team].name, String(score[team]));
-      rows.at(-1)!.style.setProperty('--team', TEAMS[team].colour);
-      for (const r of this.race.standings) {
-        if (teamOf(r.id) !== team) continue;
-        const dot = portraitOf(this.faceOf(r.id)) ?? document.createElement('i');
-        if (dot instanceof HTMLImageElement) dot.style.setProperty('--paint', TEAMS[team].colour);
-        else dot.style.background = livery(r.colour).paint;
-        const l: Life = lives[r.id];
-        add(r.id === this.mine ? 'me' : '', dot, this.nameOf(r.id), String(l.scored), String(l.sent), String(l.broke));
-      }
-    }
-    list.replaceChildren(...rows);
+  protected cells(r: Racer): string[] {
+    const l = this.race.flags!.lives[r.id];
+    return [String(l.scored), String(l.sent), String(l.broke)];
   }
 }

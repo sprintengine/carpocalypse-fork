@@ -95,7 +95,7 @@ export class Hunts {
       if (far > reach || (far > 12 && o.vehicle.speed > v.speed + 3 && r.fuel < 0.3)) continue;
       const peril = this.edges.at(o.route, o.s + o.vehicle.speed);
       const bend = race.track.sampleAt(o.route, o.s + 20).vmax < 35 ? 1 : 0;
-      const worth = WORTH.near * (1 - far / reach) + WORTH.peril * Math.max(...peril) + WORTH.ice * +slick + WORTH.bend * bend + WORTH.person * +!o.bot;
+      const worth = WORTH.near * (1 - far / reach) + WORTH.peril * Math.max(...peril) + WORTH.ice * +slick + WORTH.bend * bend + WORTH.person * +!o.bot + (race.rules?.prize(o) ?? 0);
       if (worth <= most || race.racers.filter((q) => q !== r && q.bot && !q.remote && this.hunts[q.id]?.prey === o).length >= CROWD[race.bite]) continue;
       [best, most] = [o, worth];
     }
@@ -123,7 +123,7 @@ export class Hunts {
   }
 
   private sees(r: Racer, o: Racer, reach: number): boolean {
-    if (o === r || !this.there(o)) return false;
+    if (!this.race.foes(r, o) || !this.there(o)) return false;
     const gap = this.gap(r, o);
     const { pos } = r.vehicle;
     const q = o.vehicle.pos;

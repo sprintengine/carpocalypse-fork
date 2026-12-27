@@ -1,10 +1,11 @@
 import { racing } from '../sim/out';
 import { DT, Race, type Racer } from '../sim/race';
 import { isBite, type Bite } from '../sim/cast';
+import { seats } from '../sim/crew';
 import { gearFrom, type Gear } from '../sim/gear';
-import { teamOf } from '../sim/flags';
 import { OUTBREAK } from '../sim/infected';
 import { isMap, mapAfter, modeOn, trackOf, type MapId, type Mode } from '../sim/maps';
+import { teamed, teamOf } from '../sim/teams';
 import { PACE, type VehicleKind } from '../sim/vehicle';
 import { choicesAfter, winner, type Ballot, type Choice } from './ballot';
 import { isFace, type Face } from './faces';
@@ -192,7 +193,7 @@ export class Room {
     const ballot = this.ballot && { ...this.ballot, votes: this.players.map((p) => p.vote) };
     const late = (this.toldLate = this.joinable);
     const spare = this.spare.map((r) => r.id);
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && this.returns(p, spare), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, left, map: this.map, mode: this.mode, bots: this.bots, ballot, build: BUILD }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && this.returns(p, spare), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, left, map: this.map, mode: this.mode, bots: this.bots, ballot, seats: this.mode === 'convoy' ? seats(this.players) : null, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
@@ -254,7 +255,7 @@ export class Room {
   }
 
   private begin(p: Player): void {
-    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, mode: this.mode, bots: this.bots, late: this.late, chained: this.race!.chained, fuel: this.race!.racers[p.id].fuel });
+    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, mode: this.mode, bots: this.bots, late: this.late, chained: this.race!.chained, fuel: this.race!.racers[p.id].fuel, sides: this.sides });
     p.behind = true;
   }
 
@@ -264,15 +265,20 @@ export class Room {
     return this.race?.racers.filter((r) => racing(r) && !taken.includes(r.id)) ?? [];
   }
 
-  /** Whoever has been in this race gets the same racer again or none, or it would pay to quit and come back as somebody better. `spare` are the bots. */
+  /**
+   * Whoever has been in this race gets the same racer again or none, or it would pay to quit and come back as somebody better. `spare` are the bots.
+   * Between two teams they can get another one, because that one starts from nothing.
+   */
   private returns(p: Player, spare: number[]): boolean {
     const id = this.had.get(p.token);
+    if (this.race?.teams) return true;
     return p.id >= 0 || id === undefined || spare.includes(id);
   }
 
   /** The bots that somebody can choose from. The ones that others may come back to are the last to go. */
   private offers(p: Player): Racer[] {
-    const { spare, race } = this;
+    const { race } = this;
+    const spare = race!.teams ? this.evens(p) : this.spare;
     const own = spare.filter((r) => r.id === this.had.get(p.token));
     if (own.length) return own;
     const here = new Set(this.players.map((q) => this.had.get(q.token)));
@@ -282,11 +288,21 @@ export class Room {
     return [left, free, spare].find((all) => all.length)!;
   }
 
+  /** In a match between two teams: the bots that somebody can have without making the teams uneven. Their own racer is one of them while its team has at most one person more than the other then. */
+  private evens(p: Player): Racer[] {
+    const { spare } = this;
+    const people = [0, 0];
+    for (const q of this.players) if (q.id >= 0) people[teamOf(q.id)]++;
+    const more = (r: Racer): number => people[teamOf(r.id)] - people[1 - teamOf(r.id)];
+    const fair = spare.filter((r) => more(r) <= (r.id === this.had.get(p.token) ? 0 : -1));
+    return fair.length ? fair : spare;
+  }
+
   /** Whether it is still worth jumping into the race. A match on an arena has no laps, and can turn until shortly before its end. */
   private get joinable(): boolean {
     const { race } = this;
     if (!race || !this.spare.length || this.overAt !== this.latest) return false;
-    if (race.flags) return race.flags.left > LAST;
+    if (race.teams) return race.teams.left > LAST && race.teams.open;
     // There is always one more round of infected to come, except in the last one.
     if (race.infected) return race.infected.round < OUTBREAK.rounds || (race.infected.ended === null && race.infected.left > LAST);
     if (race.rules && !race.rules.open) return false;
@@ -302,8 +318,10 @@ export class Room {
     const bots = this.offers(p);
     const at = people.length ? people.reduce((n, r) => n + r.progress, 0) / people.length : bots.map((r) => r.progress).sort((a, b) => a - b)[bots.length >> 1];
     // The team with fewer people gets them. In infected they start out healthy if they can.
-    const far = race.flags ? on : race.infected ? (r: Racer): number => Number(race.infected!.sick(r)) : (r: Racer): number => Math.abs(r.progress - at);
-    const { id } = bots.reduce((a, b) => (far(b) < far(a) ? b : a));
+    const far = race.teams ? on : race.infected ? (r: Racer): number => Number(race.infected!.sick(r)) : (r: Racer): number => Math.abs(r.progress - at);
+    const { id } = race.crew ? this.seatFor(p, bots) : bots.reduce((a, b) => (far(b) < far(a) ? b : a));
+    // What a bot has done so far is not theirs, or they would be paid for it.
+    if (this.had.get(p.token) !== id) race.teams?.anew(id);
     this.had.set(p.token, id);
     Object.assign(p, { id, ready: false, spell: (p.spell + 1) % 256, heardAt: this.now(), stamp: 0, stampAt: this.now(), mine: null });
     while (this.names.length <= id) this.names.push('');
@@ -319,6 +337,14 @@ export class Room {
     this.tellRoom();
   }
 
+  /** In a convoy: a bot on the team of their friends, or else on the one with the fewest people. If they can, they get the vehicle that they have picked. */
+  private seatFor(p: Player, bots: Racer[]): Racer {
+    const { side } = this.race!.crew!;
+    const here = this.players.filter((q) => q.id >= 0);
+    const worth = (r: Racer): number => here.reduce((n, q) => n + (side[q.id] !== side[r.id] ? 0 : q.party === p.party ? 100 : -2), Number(r.vehicle.kind === p.kind));
+    return bots.reduce((a, b) => (worth(b) > worth(a) ? b : a));
+  }
+
   /**
    * The order on the grid. In a match between teams every other racer is on the same team, so the people of a party get
    * places that keep them together, as far as the teams stay equally big.
@@ -326,7 +352,7 @@ export class Room {
   private grid(): Player[] {
     const parties = new Map<string, Player[]>();
     for (const p of this.players) parties.set(p.party, [...(parties.get(p.party) ?? []), p]);
-    if (parties.size < 2 || this.mode !== 'flags') return [...this.players];
+    if (parties.size < 2 || !teamed(this.mode)) return [...this.players];
     let [a, b]: Player[][] = [[], []];
     for (const all of [...parties.values()].sort((p, q) => q.length - p.length)) (a.length <= b.length ? a : b).push(...all);
     if (a.length < b.length) [a, b] = [b, a];
@@ -336,6 +362,8 @@ export class Room {
 
   /** Who is on the grid of this race. */
   private kinds: VehicleKind[] = [];
+  /** The team of each of them in a convoy. */
+  private sides: number[] = [];
   private names: string[] = [];
   private faces: (Face | '')[] = [];
   private gears: Gear[] = [];
@@ -389,8 +417,7 @@ export class Room {
       this.tellRoom();
     } else if (data.t === 'ready') {
       // Whoever has finished or is out can be ready before the others are there.
-      const r = this.race?.racers[p.id];
-      if (this.race ? r && racing(r) : this.goAt === null) return;
+      if (this.race ? !this.through(p) : this.goAt === null) return;
       p.ready = true;
       this.tellRoom();
     } else if (data.t === 'jump') {
@@ -412,7 +439,7 @@ export class Room {
   /** They have nothing to do in this race any more, so they can vote. */
   private through(p: Player): boolean {
     const r = this.race?.racers[p.id];
-    return !r || !racing(r);
+    return !r || (this.race!.rules?.through(r) ?? !racing(r));
   }
 
   private vote(p: Player, n: number): void {
@@ -461,13 +488,15 @@ export class Room {
     for (const p of this.players) p.ready = false;
     this.seed = (Math.random() * 1e9) | 0;
     const grid = this.grid();
-    this.kinds = grid.map((p) => p.kind);
+    const crew = this.mode === 'convoy' ? seats(grid) : null;
+    this.sides = crew?.map((s) => s.side) ?? [];
+    this.kinds = crew?.map((s) => s.kind) ?? grid.map((p) => p.kind);
     this.names = grid.map((p) => p.name);
     this.faces = grid.map((p) => p.face);
     this.gears = grid.map((p) => p.gear);
     this.late = [];
     this.had.clear();
-    this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode);
+    this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode, this.sides);
     this.openVote();
     this.race.chain(grid.flatMap((p, id) => (p.gear.tyres ? [id] : [])));
     this.last = this.now();
@@ -609,8 +638,8 @@ export class Room {
     // The room is free for the next race soon after the last person finishes or is out, or a while after the first one finishes.
     const here = this.players.filter((p) => p.id >= 0 && (p.send || now - p.lostAt < GRACE));
     if (!here.length) this.overAt = now;
-    else if (!here.some((p) => racing(race.racers[p.id]))) this.overAt = Math.min(this.overAt, now + (here.every((p) => p.ready) ? 0 : 5000));
-    else if (here.some((p) => race.racers[p.id].finishedAt !== null)) this.overAt = Math.min(this.overAt, now + 120_000);
+    else if (here.every((p) => this.through(p))) this.overAt = Math.min(this.overAt, now + (here.every((p) => p.ready) ? 0 : 5000));
+    else if (here.some((p) => race.racers[p.id].finishedAt !== null && this.through(p))) this.overAt = Math.min(this.overAt, now + 120_000);
     if (now >= this.overAt) this.end();
     else if (this.toldLate && this.steps % AWARDS_EVERY === 0 && !this.joinable) this.tellRoom();
   }

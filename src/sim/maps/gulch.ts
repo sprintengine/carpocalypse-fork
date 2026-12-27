@@ -142,7 +142,7 @@ yard.close(rim);
 
 const LINE = -ledge(0);
 const arena: Arena = {
-  plays: ['flags', 'infected'],
+  plays: ['flags', 'hill', 'infected'],
   look: 'gulch',
   bases: [{ x: BX, z: BZ, yaw: PI / 2, radius: 28 }, { x: -BX, z: -BZ, yaw: -PI / 2, radius: 28 }],
   kind,
