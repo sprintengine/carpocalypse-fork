@@ -104,3 +104,5 @@ export const wheelTimes = (): { joins: number; ends: number } => {
   const { joins, far } = course();
   return { joins, ends: WHEEL.creak + (far.length - 1) * TICK + WHEEL.sinks };
 };
+/** Whether a place is so near to the line that the wheel rolls along. */
+export const onWheel = (x: number, z: number, near: number): boolean => course().line.some((p) => Math.hypot(p[0] - x, p[1] - z) < near);

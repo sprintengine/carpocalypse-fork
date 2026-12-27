@@ -1,5 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { rollAt, WHEEL, wheelTimes } from './bigwheel';
 import { canyon } from './maps/canyon';
+import { carnival } from './maps/carnival';
 import { cauldron } from './maps/cauldron';
 import { jungle } from './maps/jungle';
 import type { MapData } from './maps/map';
@@ -25,7 +27,9 @@ type Place =
   /** It comes down the slope and crosses every road there. */
   | { kind: 'avalanche'; x: number; z: number }
   /** The lump of lava lands here. */
-  | { kind: 'ember'; x: number; z: number };
+  | { kind: 'ember'; x: number; z: number }
+  /** The big wheel rolls down the road. Where it goes is in `bigwheel.ts`. */
+  | { kind: 'wheel' };
 
 /** Each race on a map has its calamity at one of these places. A map that is not here has none. */
 const PLACES = new Map<MapData, Place[]>([
@@ -42,6 +46,7 @@ const PLACES = new Map<MapData, Place[]>([
     { kind: 'boulder', x: -167, z: -218, from: -56, run: 40, gone: 26 },
     { kind: 'boulder', x: -1221, z: -445, from: -56, run: 40, gone: 26 },
   ]],
+  [carnival, [{ kind: 'wheel' }]],
   [cauldron, [{ kind: 'ember', x: -104, z: 309 }, { kind: 'ember', x: 270, z: -246 }, { kind: 'ember', x: -207, z: -267 }]],
 ]);
 
@@ -63,9 +68,13 @@ export type Boulder = Plan & { kind: 'boulder'; r: number; /** When it breaks up
 export type Tree = Plan & { kind: 'tree'; prop: Prop; hit: number; /** The way that it falls. */ way: V3; angle: (t: number) => number; sunk: (t: number) => number };
 export type Avalanche = Plan & { kind: 'avalanche'; way: V3; wide: number; /** How far it has come, and the height of the snow below it. */ from: V3; far: (t: number) => number; long: number };
 export type Ember = Plan & { kind: 'ember'; from: V3; to: V3; r: number; leaves: number; hit: number; cools: number };
+/** The big wheel. `at` gives the line through it at the height of a car, which is much shorter than the wheel is high. */
+export type Wheel = Plan & { kind: 'wheel'; /** When it gets to the road. */ joins: number };
 
 /** Something counts as fast from this speed on, in metres per second. Whoever drives slower into a tree that lies there only stops. */
 const FAST = 8;
+/** How fast the big wheel pushes aside whoever only touches it. */
+const BRUSH = 4;
 /** How long after somebody is put back on the road nothing may hit them there. */
 const CLEAR = 2.5;
 const RIGHT = (p: Sample): V3 => v3(-p.tz, 0, p.tx);
@@ -287,7 +296,26 @@ function ember(track: Track, at: Place & { kind: 'ember' }): Ember {
   };
 }
 
-const BUILD = { boulder, tree, avalanche, ember };
+/** Whoever leads gets to the road this long after the wheel, so that it rolls ahead of them. */
+const LATE = 2.5;
+/** How far it reaches forwards and backwards at a height above the ground. */
+const reachAt = (high: number): number => Math.sqrt(Math.max(0, WHEEL.r ** 2 - (WHEEL.r - high) ** 2));
+function wheel(track: Track): Wheel {
+  const { joins, ends } = wheelTimes();
+  return {
+    kind: 'wheel', joins, end: ends,
+    at: (t) => {
+      const p = rollAt(t);
+      if (!p || p.sunk) return null;
+      const high = 1.6;
+      const [mid, half] = [v3(p.x, track.heightAt(p.x, p.z) + high, p.z), v3(Math.cos(p.way) * reachAt(high), 0, Math.sin(p.way) * reachAt(high))];
+      return { a: sub(mid, half), b: add(mid, half), r: WHEEL.wide / 2 };
+    },
+    meets: () => ({ s: WHEEL.joins, t: joins + LATE }),
+  };
+}
+
+const BUILD = { boulder, tree, avalanche, ember, wheel };
 
 /** The point of a body that is nearest to a place. */
 function nearest({ a, b }: Body, p: V3): V3 {
@@ -297,7 +325,7 @@ function nearest({ a, b }: Body, p: V3): V3 {
 }
 
 export class Calamity {
-  readonly plan: Boulder | Tree | Avalanche | Ember;
+  readonly plan: Boulder | Tree | Avalanche | Ember | Wheel;
   /** When it began, in the time of the race. With friends the server says it. */
   since: number | null = null;
   /** Everybody that this computer has seen being hit. */
@@ -373,6 +401,7 @@ export class Calamity {
     const [was, now] = [plan.at(t - dt), plan.at(t)];
     this.close(now, t);
     if (!now || t < 0) return;
+    if (plan.kind === 'wheel') return this.roll(now, was ?? now, dt);
     const lies = plan.kind === 'tree' && t > plan.hit + 0.2;
     // A boulder curves away from the road, so it meets a roof before it meets a wheel.
     const high = plan.kind === 'boulder' ? 1.2 : 0;
@@ -391,6 +420,30 @@ export class Calamity {
       const speed = dot(sub(v.body.linvel(), flow), mul(out, -1));
       if (lies && (r.ragdoll || speed < FAST)) continue;
       this.hit(r, flow, out, at);
+    }
+  }
+
+  /** The big wheel is thin, so people can be right beside it. It wrecks whoever drives into it, and brushes aside whoever only touches it. */
+  private roll(now: Body, was: Body, dt: number): void {
+    const mid = mul(add(now.a, now.b), 0.5);
+    const way = norm(v3(now.b.x - now.a.x, 0, now.b.z - now.a.z));
+    const flow = mul(sub(now.a, was.a), 1 / dt);
+    for (const r of this.race.racers) {
+      if (r.remote || r.burn || r.wait || !racing(r)) continue;
+      const { pos, fwd, body, spec } = r.vehicle;
+      // Whoever jumps may meet it further up, where it is longer.
+      const reach = reachAt(clamp(pos.y - mid.y + 1.6, 0.8, WHEEL.r));
+      const spots = [0, 1, -1].map((k) => sub(add(pos, mul(fwd, k * (spec.half.z - spec.half.x))), mid)).map((q) => ({ along: dot(q, way), side: q.z * way.x - q.x * way.z }));
+      const spot = spots.find((q) => Math.abs(q.along) < reach + spec.half.x && Math.abs(q.side) < now.r + spec.half.x);
+      if (!spot || Math.abs(pos.y - mid.y) > WHEEL.r) continue;
+      const to = Math.sign(spots[0].side) || 1;
+      const out = v3(-way.z * to, 0, way.x * to);
+      const vel = body.linvel();
+      const rel = sub(vel, flow);
+      // They meet its rim at one of its ends, or its flat side.
+      const [ahead, aside] = [Math.abs(spot.side) < now.r + spec.half.x * 0.5 ? -dot(rel, way) * Math.sign(spot.along) : 0, -dot(rel, out)];
+      if (!r.ragdoll && Math.max(ahead, aside) > FAST) this.hit(r, flow, out, add(mid, mul(way, clamp(spot.along, -reach, reach))));
+      else body.setLinvel(add(vel, mul(out, Math.max(0, aside + BRUSH))), true);
     }
   }
 
@@ -452,12 +505,15 @@ export class Calamity {
   /** Whether a bot has seen it. Some look up in time, and the others only once it is down. */
   private sees(r: Racer): boolean {
     const n = (r.id * 7 + this.salt) % 10;
+    // Everybody at the fair hears the big wheel creak, but a few of them do not think that it is meant for them.
+    if (this.plan.kind === 'wheel' && n < 7) return this.age > 0.8 + n * 0.4;
     return this.age > (n < 3 ? 0.8 + n * 0.4 : this.plan.meets(r.route).t + 0.7);
   }
 
   /** The place across the road that a bot takes, instead of the one that it wants. */
   lane(r: Racer, lane: number): number {
     const { plan, race: { track } } = this;
+    if (plan.kind === 'wheel') return this.aside(r, lane);
     if (this.since === null || r.finishedAt !== null || (plan.kind !== 'boulder' && plan.kind !== 'ember') || !this.sees(r)) return lane;
     const { pos, fwd, speed, spec } = r.vehicle;
     if (plan.kind === 'ember' && this.age < plan.hit) return lane;
@@ -475,6 +531,26 @@ export class Calamity {
     const here = (pos.z - p.z) * p.tx - (pos.x - p.x) * p.tz;
     const side = (plan.kind === 'boulder' ? there > 0 : here < there) ? -1 : 1;
     return side * Math.max(side * lane, side * there + room);
+  }
+
+  /** They pass the big wheel on the side where the road has more room, and stay on that side while they are next to it. */
+  private aside(r: Racer, lane: number): number {
+    const now = rollAt(this.age);
+    if (!now || now.sunk || r.finishedAt !== null || r.route.samples[0].half < 7 || !this.sees(r)) return lane;
+    const { pos, fwd, speed, spec } = r.vehicle;
+    const ahead = (now.x - pos.x) * fwd.x + (now.z - pos.z) * fwd.z;
+    if (ahead < -10 || ahead > 80) return lane;
+    const { track } = this.race;
+    // They look at where it will be when they meet it.
+    const then = rollAt(this.age + clamp((ahead - 8) / Math.max(4, speed - WHEEL.pace), 0, 4)) ?? now;
+    const place = (q: { x: number; z: number }, far = Math.max(0, ahead)): { there: number; half: number } => {
+      const { p } = track.locateOn(q.x, pos.y, q.z, (r.s + far) % track.length, r.route);
+      return { there: (q.z - p.z) * p.tx - (q.x - p.x) * p.tz, half: p.half };
+    };
+    const { there, half } = place(then);
+    if (Math.abs(there) > half + 3) return lane;
+    const side = ahead < 16 ? Math.sign(place(pos, 0).there - place(now).there) || 1 : there > 0 ? -1 : 1;
+    return side * Math.max(side * lane, side * there + WHEEL.wide / 2 + spec.half.x + 2.4);
   }
 
   /** The most speed that a bot should have now. */

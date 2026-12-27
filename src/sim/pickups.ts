@@ -1,5 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { onWheel } from './bigwheel';
 import { buildBoosts } from './boosts';
+import { fairClear } from './fair';
 import { canyon } from './maps/canyon';
 import { jungle } from './maps/jungle';
 import { snowpark } from './maps/snowpark';
@@ -131,6 +133,7 @@ export function placesOf(track: Track): Place[] {
         const p = route.samples[i];
         const lane = (n % 2 ? 1 : -1) * Math.min(p.half * 0.5, p.half - 2.4);
         const [x, z] = [p.x - p.tz * lane, p.z + p.tx * lane];
+        if (track.map.fair && (onWheel(x, z, 4) || !fairClear(track.map.fair, x, z))) continue;
         out.push({ what, route, s: p.s, lane, x, y: track.roadY(p, x, z), z });
         return;
       }

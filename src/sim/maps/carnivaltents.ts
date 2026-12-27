@@ -81,12 +81,15 @@ export const SHAPES: Record<string, PropShape> = {
     solid: 'hulls',
     parts: () => [hull([...Array.from({ length: 14 }, (_, i) => (i / 14) * Math.PI * 2).flatMap((a) => [-0.3, TENT.wall].map((y) => [Math.cos(a), y, Math.sin(a)])), [0, TENT.top, 0]])],
   },
+  // The race throws people off it before they touch it. This is for whatever flies about, and for whoever lands on it.
+  bumper: { solid: 'trunk', radius: 1, half: 0.75, lift: 0.35 },
   stall: {
     solid: 'hulls',
     parts: () => [hull([-1, 1].flatMap((l) => [-1, 1].flatMap((w) => [-1.5, w < 0 ? STALL.back : STALL.front].map((y) => [(w * STALL.wide) / 2, y, (l * STALL.long) / 2]))))],
   },
 };
-export function carnivalScatter({ put }: Scatter): void {
+export function carnivalScatter({ put, track }: Scatter): void {
+  for (const b of track.map.fair!.bumpers) put('bumper', b.x, b.z, 0, b.r);
   for (const { kind, x, z, turn, r } of carnivalTents()) put(kind, x, z, turn, kind === 'tent' ? r : 1);
 }
 

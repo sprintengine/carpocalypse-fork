@@ -46,7 +46,7 @@ export class CalamityModel {
 
   constructor(private readonly race: Race, private readonly stage: Stage, private readonly lean: boolean, private readonly noises: Noises | null) {
     const { plan } = race.calamity!;
-    this.show = plan.kind === 'boulder' ? this.boulder(plan) : plan.kind === 'tree' ? this.tree(plan) : plan.kind === 'avalanche' ? this.avalanche(plan) : this.ember(plan);
+    this.show = plan.kind === 'boulder' ? this.boulder(plan) : plan.kind === 'tree' ? this.tree(plan) : plan.kind === 'avalanche' ? this.avalanche(plan) : plan.kind === 'ember' ? this.ember(plan) : { draw: () => ({ at: v3(), force: 0 }) };
     // Every shader gets ready during the countdown, so that nothing jerks when it begins.
     this.group.traverse((o) => (o.frustumCulled = false));
   }
