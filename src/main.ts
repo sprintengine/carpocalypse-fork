@@ -1106,8 +1106,9 @@ function goWatch(): void {
       rebuild(raced.map);
       unload();
       beware(true);
-      for (const i of race.broken) stage.scenery.hide(i);
     }
+    // Nobody has looked behind the podium at which fences broke meanwhile.
+    for (const i of race.broken) stage.scenery.hide(i);
     mode('race');
     camera.clearViewOffset();
     emptyAt = 0;
