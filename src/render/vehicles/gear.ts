@@ -253,11 +253,11 @@ function dressBike(k: Kit, gear: Outfit, mark: string): Kit {
       for (const z of [-0.25, 0.1]) tooth(k, [x * 0.2, 0.1, z], 0.3, [0.3, 0, x * -1.3]);
     }
   }
-  if (gear.top === 'flag') flag(k, [0, 0.3, -1.02], 1.7, mark);
+  if (gear.top === 'flag') flag(k, [0, 0.68, -1.0], 1.35, mark);
   else if (gear.top) {
-    // Along the back mudguard.
+    // Along the tail, where the bike has nothing but a small light.
     for (let i = 0; i < 3; i++) {
-      const [y, z] = [0.42 - i * i * 0.05, -0.8 - i * 0.17];
+      const [y, z] = [0.68 + i * 0.03, -0.76 - i * 0.18];
       for (const x of [-1, 1]) {
         if (gear.top === 'spikes') tooth(k, [x * 0.09, y, z], 0.2, [-0.4, 0, x * -0.6]);
         else horn(k, [[x * 0.08, y, z], [x * 0.18, y + 0.16, z - 0.04], [x * 0.2, y + 0.24, z - 0.2]], 0.045, '#4a3d33');
@@ -272,13 +272,13 @@ export function dressFork(k: Kit, gear: Gear, look: Livery): Kit {
   const mark = markOf(look);
   if (gear.front === 'bar') {
     // A square shield round the lamp.
-    for (const y of [0.74, 1.12]) k.plate([0.6, 0.12, 0.05], [0, y, -0.18], BODY, 'iron', [-0.1, 0, 0]);
+    for (const y of [0.74, 1.12]) k.plate([0.6, 0.12, 0.05], [0, y, -0.1], BODY, 'iron', [-0.1, 0, 0]);
     for (const x of [-1, 1]) {
-      k.plate([0.13, 0.46, 0.05], [x * 0.25, 0.93, -0.19], mark, 'paint', [-0.1, 0, 0]);
-      tooth(k, [x * 0.25, 1.16, -0.2], 0.22, [0.2, 0, x * -0.2]);
-      tooth(k, [x * 0.28, 0.93, -0.16], 0.2, [Math.PI / 2, 0, x * -0.3]);
+      k.plate([0.13, 0.46, 0.05], [x * 0.25, 0.93, -0.11], mark, 'paint', [-0.1, 0, 0]);
+      tooth(k, [x * 0.25, 1.16, -0.12], 0.22, [0.2, 0, x * -0.2]);
+      tooth(k, [x * 0.28, 0.93, -0.08], 0.2, [Math.PI / 2, 0, x * -0.3]);
     }
-    tooth(k, [0, 1.16, -0.2], 0.26, [0.2, 0, 0]);
+    tooth(k, [0, 1.16, -0.12], 0.26, [0.2, 0, 0]);
   } else if (gear.front === 'wedge') {
     for (const x of [-1, 1]) {
       k.plate([0.36, 0.34, 0.035], [x * 0.16, 0.6, 0.02], BODY, 'iron', [-0.25, x * 0.7, 0]);
@@ -290,8 +290,8 @@ export function dressFork(k: Kit, gear: Gear, look: Livery): Kit {
     hazard(k, mat([0, 0.64, 0.09], [-0.35, 0, 0]), 0.64, 0.28, mark, 3);
     for (const x of [-0.3, -0.1, 0.1, 0.3]) tooth(k, [x, 0.8, 0.0], 0.17, [0.3, 0, x * -0.6]);
   }
-  if (gear.trophy === 'skull') skull(k, [0, 1.0, -0.1], 0.4, 1, BONE);
-  if (gear.trophy === 'horns') bull(k, [0, 1.12, -0.26], 0.4);
+  if (gear.trophy === 'skull') skull(k, [0, 1.0, 0.02], 0.4, 1, BONE);
+  if (gear.trophy === 'horns') bull(k, [0, 1.12, -0.14], 0.26);
   return k;
 }
 
