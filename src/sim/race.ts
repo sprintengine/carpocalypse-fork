@@ -39,7 +39,7 @@ import { FIGHT, PAINT, startOf, teamed, teamOf, type Teams } from './teams';
 import { Surf } from './surf';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
-import { G_WORLD, GRAVITY, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
+import { FLAT, G_WORLD, GRAVITY, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
 
 export const DT = 1 / 60;
 export const RACERS = 20;
@@ -73,6 +73,10 @@ export type RaceEvent =
   /** Somebody has called down a disaster, which begins near `at`, and a piece of it has hit somebody. */
   | { type: 'strike'; id: number; at: V3 }
   | { type: 'crushed'; id: number; by: number; at: V3 }
+  /** The fire has popped somebody's tyres, or water has put it out. */
+  | { type: 'pop' | 'doused'; id: number; at: V3 }
+  /** A puddle of oil has caught fire. `id` is whose fire that was. */
+  | { type: 'lit'; id: number; at: V3 }
   /** Somebody drove boldly, and got some boost for it. */
   | { type: 'style'; id: number; way: Way }
   /** A bot has lost its temper, and is after somebody. */
@@ -119,6 +123,10 @@ export interface Moving {
   thrown: boolean;
   /** The wheels that are off, with one bit for each. */
   lost: number;
+  /** The fire has popped their tyres. */
+  flat: boolean;
+  /** Whose fire burns on their tyres, or null. */
+  burntBy: number | null;
   /** They have only just dropped a bomb. */
   bomb: boolean;
   /** They have just been put back on the road, and others go through them. */
@@ -640,6 +648,11 @@ export class Race {
       r.vehicle.crewed = true;
     }
     r.vehicle.lost = m.lost;
+    // Only their own computer knows whether the fire was put out in time. The next message comes long before this is over.
+    r.vehicle.flat = m.flat ? Math.max(r.vehicle.flat, FLAT.told) : 0;
+    const fire = m.burntBy !== null && m.burntBy < this.racers.length;
+    r.vehicle.scorched = fire ? Math.max(r.vehicle.scorched, FLAT.told) : 0;
+    if (fire) Object.assign(r.vehicle, { burntBy: m.burntBy, oiled: 0 });
     if (m.ghost && !r.vehicle.ghost) this.haunt(r);
     r.vehicle.ghost = m.ghost;
     if (m.bomb && r.dropped > TOLD * 2) this.bombs.drop(r);
