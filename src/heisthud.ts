@@ -164,7 +164,7 @@ export class HeistHud {
       const number = this.pointers.all[2].e.querySelector('b')!;
       set(number, `-${Math.round(this.lost)}`);
       number.getAnimations().forEach((a) => a.cancel());
-      number.animate([{ scale: 1.7, translate: '0 0' }, { scale: 1, translate: '0 0', offset: 0.18 }, { opacity: 1, offset: 0.65 }, { opacity: 0, translate: '0 -60%' }], { duration: NUMBER });
+      number.animate([{ opacity: 1, scale: 1.7, translate: '0 0' }, { opacity: 1, scale: 1, translate: '0 0', offset: 0.18 }, { opacity: 1, offset: 0.65 }, { opacity: 0, translate: '0 -60%' }], { duration: NUMBER });
     }
     this.wasLeft = whole;
     // What has just gone stays white for a moment.
