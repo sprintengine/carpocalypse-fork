@@ -22,6 +22,8 @@ export const CHOICES = {
   view: [0, 1, 2, 3],
   /** How many plants, stones and sparks there are. */
   land: [0, 1, 2, 3],
+  /** Tyres leave tracks in the ground: for a few seconds near the camera, or for most of a minute. */
+  tracks: [0, 1, 2],
   /** How round and detailed vehicles are. */
   cars: [0, 1, 2, 3],
   shadows: [0, 1, 2, 3, 4, 5],
@@ -60,11 +62,11 @@ export const KNOBS = Object.keys(CHOICES) as Knob[];
 export type Look = Record<Knob, number>;
 
 const LOW: Look = {
-  scale: 0, adapt: 1, fps: 60, smooth: 0, textures: 0, relief: 0, view: 0, land: 0, cars: 0, shadows: 1, distant: 0, soft: 0, shine: 0, paint: 0, river: 0, puddles: 0,
+  scale: 0, adapt: 1, fps: 60, smooth: 0, textures: 0, relief: 0, view: 0, land: 0, tracks: 0, cars: 0, shadows: 1, distant: 0, soft: 0, shine: 0, paint: 0, river: 0, puddles: 0,
   fine: 0, corners: 0, bounce: 0, glow: 0, beams: 0, flare: 0, streaks: 0, heat: 0, blur: 0, sharpen: 0, grain: 0,
 };
-const MEDIUM: Look = { ...LOW, smooth: 4, view: 1, textures: 1, cars: 1, shadows: 2, shine: 1 };
-const HIGH: Look = { ...MEDIUM, textures: 2, view: 2, land: 1, cars: 2, shadows: 3, shine: 2, paint: 1, river: 1, corners: 1, glow: 1 };
+const MEDIUM: Look = { ...LOW, smooth: 4, view: 1, textures: 1, tracks: 1, cars: 1, shadows: 2, shine: 1 };
+const HIGH: Look = { ...MEDIUM, textures: 2, view: 2, land: 1, tracks: 2, cars: 2, shadows: 3, shine: 2, paint: 1, river: 1, corners: 1, glow: 1 };
 const ULTRA: Look = { ...HIGH, textures: 3, view: 3, land: 2, cars: 3, shadows: 4, distant: 1, shine: 3, puddles: 1, corners: 2, beams: 1, streaks: 1, heat: 1, blur: 1, sharpen: 1, grain: 1 };
 export const LOOKS: Record<Level, Look> = { low: LOW, medium: MEDIUM, high: HIGH, ultra: ULTRA, extreme: { ...ULTRA, fps: 0, smooth: 8, textures: 4, relief: 1, land: 3, shadows: 5, soft: 1, fine: 2, bounce: 1, beams: 2 } };
 
