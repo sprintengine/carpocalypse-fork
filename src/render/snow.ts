@@ -96,10 +96,10 @@ const BLOCK = 4;
 export interface TileLook { mat: THREE.Material; name: string; size: number; data: Float32Array; masks?: Float32Array; own?: THREE.Texture[] }
 
 /**
- * The ground of a big map, in tiles. Every tile has a coarse version, and the tiles near the camera get a fine one while
+ * The ground of a big map, in tiles. Those that `hidden` says yes to are left out. Every tile has a coarse version, and the tiles near the camera get a fine one while
  * the camera moves along. So a long map costs no more to draw than a small one.
  */
-export function buildTiles(track: Track, shade: Shade, reach: number, look?: TileLook): { group: THREE.Group; tick: (eye: THREE.Vector3, all?: boolean) => void } {
+export function buildTiles(track: Track, shade: Shade, reach: number, look?: TileLook, hidden?: (track: Track, x: number, z: number, high: number) => boolean): { group: THREE.Group; tick: (eye: THREE.Vector3, all?: boolean) => void } {
   const { nx, nz, cell, halfX, halfZ } = track.world;
   const mat = look?.mat ?? groundMaterial();
   const group = new THREE.Group();
@@ -156,13 +156,21 @@ export function buildTiles(track: Track, shade: Shade, reach: number, look?: Til
     group.add(mesh);
     return mesh;
   };
+  /** Whether nobody can ever see a tile. */
+  const under = (cx: number, cz: number): boolean => {
+    if (!hidden) return false;
+    let high = -Infinity;
+    for (let ix = cx; ix <= Math.min(nx, cx + TILE); ix++) for (let iz = cz; iz <= Math.min(nz, cz + TILE); iz++) high = Math.max(high, at(ix, iz));
+    return hidden(track, (cx + TILE / 2) * cell - halfX, (cz + TILE / 2) * cell - halfZ, high);
+  };
   /** `index` lists the corners of all the coarse tiles of a block, and those of this one start at `from`. */
   interface Tile { cx: number; cz: number; x: number; z: number; index: THREE.BufferAttribute; from: number; corners: THREE.TypedArray; fine: THREE.Mesh | null }
   const tiles: Tile[] = [];
   for (let bx = 0; bx < nx; bx += TILE * BLOCK) {
     for (let bz = 0; bz < nz; bz += TILE * BLOCK) {
       const spots: [number, number][] = [];
-      for (let cx = bx; cx < Math.min(nx, bx + TILE * BLOCK); cx += TILE) for (let cz = bz; cz < Math.min(nz, bz + TILE * BLOCK); cz += TILE) spots.push([cx, cz]);
+      for (let cx = bx; cx < Math.min(nx, bx + TILE * BLOCK); cx += TILE) for (let cz = bz; cz < Math.min(nz, bz + TILE * BLOCK); cz += TILE) if (!under(cx, cz)) spots.push([cx, cz]);
+      if (!spots.length) continue;
       const parts = spots.map(([cx, cz]) => make(cx, cz, COARSE));
       const block = mergeGeometries(parts);
       const index = block.index!;

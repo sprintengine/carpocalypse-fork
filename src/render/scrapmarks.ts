@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { EXIT, FOOT, guardOf, PRESS, TANK, WASHER } from '../sim/maps/scraps';
 import type { Prop } from '../sim/props';
 import { mat, type XYZ } from './kit';
 import { bar, car, made } from './scrap';
+import { join } from './weld';
 
 const { PI, sin } = Math;
 
@@ -20,7 +20,7 @@ function mast(phone: boolean): THREE.BufferGeometry {
     const [a, b] = i % 2 ? [-w, w] : [w, -w];
     for (const s of [-w, w]) out.push(bar([a, y, s], [b, y + step, s], 0.17, colour), bar([s, y, a], [s, y + step, b], 0.17, colour));
   }
-  return mergeGeometries(out);
+  return join(out);
 }
 /** The arm of a crane along Z, with its cabin, its counterweight, and a car that hangs below its magnet. */
 function arm(phone: boolean): THREE.BufferGeometry {
@@ -38,7 +38,7 @@ function arm(phone: boolean): THREE.BufferGeometry {
   out.push(bar([0, load + 2, z], [0, up, z], 0.14, '#1c1a1a'));
   out.push(made(new THREE.CylinderGeometry(0.5, 1.7, 0.9, phone ? 10 : 18).translate(0, load + 1.6, z), 'bare', '#33302f'), made(new THREE.CylinderGeometry(1.75, 1.75, 0.35, phone ? 10 : 18).translate(0, load + 1.05, z), 'stripes'));
   out.push(car(phone).applyMatrix4(mat([0.1, load + 0.35, z], [0.10, 0.5, 0.14])));
-  return mergeGeometries(out);
+  return join(out);
 }
 
 /** The slanted guards on both sides of the road. */
@@ -61,7 +61,7 @@ function washer(phone: boolean): THREE.BufferGeometry {
   const { hole, edge, up, half } = WASHER;
   const shape = [[hole, -half], [edge - 0.35, -half], [edge, -half + 0.35], [edge, half - 0.35], [edge - 0.35, half], [hole, half], [hole, -half]];
   const steel = made(new THREE.LatheGeometry(shape.map(([x, y]) => new THREE.Vector2(x, y)), phone ? 36 : 64).toNonIndexed().rotateX(PI / 2).translate(0, up, 0), 'bare', '#b4aea6');
-  return mergeGeometries([steel, ...guards(WASHER)]);
+  return join([steel, ...guards(WASHER)]);
 }
 /** A frame of the Crusher, with the pipes that push its plate down. The plate itself moves. */
 function press(on: typeof PRESS): THREE.BufferGeometry {
@@ -73,13 +73,13 @@ function press(on: typeof PRESS): THREE.BufferGeometry {
     // The stripes say from far away how wide the way through is.
     for (const z of [-1, 1]) out.push(made(new THREE.BoxGeometry(to - from + 0.12, 7.5, 0.3).translate(side * mid, 4.3, z * half), 'stripes'));
   }
-  return mergeGeometries([...out, ...guards(on)]);
+  return join([...out, ...guards(on)]);
 }
 function plate(): THREE.BufferGeometry {
   const { from, half } = PRESS;
   const out = [made(new THREE.BoxGeometry(from * 2 - 0.4, 1.5, half * 2 - 0.6).translate(0, 0.95, 0), 'paint', '#6f6a66'), made(new THREE.BoxGeometry(from * 2 - 0.2, 0.9, half * 2 - 0.4).translate(0, 0.45, 0), 'stripes')];
   for (const x of [-3.4, 3.4]) out.push(made(new THREE.CylinderGeometry(0.75, 0.75, 7, 12).translate(x, 5, 0), 'bare', '#b9b4ac'));
-  return mergeGeometries(out);
+  return join(out);
 }
 /** The water tower, whose paint is nearly gone. */
 function tank(phone: boolean): THREE.BufferGeometry {
@@ -96,7 +96,7 @@ function tank(phone: boolean): THREE.BufferGeometry {
   out.push(made(new THREE.CylinderGeometry(r, r, high, n).translate(0, up + high / 2 + 0.15, 0), 'paint', '#3f8f8a'));
   out.push(made(new THREE.CylinderGeometry(r + 0.05, r + 0.05, 1.3, n, 1, true).translate(0, up + high * 0.55, 0), 'paint', '#e2c98e'));
   out.push(made(new THREE.ConeGeometry(r + 0.5, 2.6, n).translate(0, up + high + 1.4, 0), 'paint', '#a04a20'));
-  return mergeGeometries(out);
+  return join(out);
 }
 
 /** What stands only once or a few times, and moves: the arms of the cranes and the plates of the Crusher. */
@@ -124,6 +124,12 @@ export function buildLandmarks(props: Prop[], floor: number, material: THREE.Mat
     for (const shape of [up, arms]) single(shape, { ...p, y: floor });
     return { mesh: add[add.length - 1], yaw: p.yaw, i };
   });
+  // Only these move. Nobody has to work out again and again where the rest is.
+  const moving = new Set<THREE.Object3D>([...plates, ...cranes.map((c) => c.mesh)]);
+  for (const mesh of add) if (!moving.has(mesh)) {
+    mesh.updateMatrix();
+    mesh.matrixAutoUpdate = false;
+  }
   return {
     add,
     tick: (t) => {

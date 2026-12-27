@@ -3,6 +3,7 @@ import { CRUSHER, FLOOR, onMain, ZONE } from '../sim/maps/scrapyard';
 import { PRESS } from '../sim/maps/scraps';
 import { smoothstep } from '../sim/noise';
 import type { Track } from '../sim/track';
+import { dome } from './dome';
 import { noiseTile, rockGlsl, shadeWith, SUN_DIR } from './rock';
 import { buildPiste, type TileLook } from './snow';
 import { LAYER } from './surface';
@@ -51,7 +52,7 @@ export function scrapGround(track: Track): TileLook {
       .replace('#include <common>', '#include <common>\nattribute vec4 aMask, aKind; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vMask, vKind; varying vec3 vW, vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vKind = aKind; vL = aLight; vA = aAcross; vW = position; vN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask, vKind; varying vec3 vW, vN;\n${rockGlsl()}
+      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask, vKind; varying vec3 vW, vN;\n${rockGlsl(true)}
         // The faded paint of whatever lies on the heaps. Most of it is rust.
         vec3 junk(float id){
           vec3 c = mix(vec3(0.40,0.19,0.11), vec3(0.72,0.34,0.15), fract(id * 7.31));
@@ -62,11 +63,11 @@ export function scrapGround(track: Track): TileLook {
         }
         vec2 spin(vec2 v, float a){ return vec2(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a)); }
         // One layer of sheets, about as big as size. Each covers what is below it, and throws a shadow on that.
-        void sheet(vec2 p, float turn, vec2 size, float seed, inout vec3 col, inout vec2 lean){
+        void sheet(vec2 p, float soft, float turn, vec2 size, float seed, inout vec3 col, inout vec2 lean){
           vec2 q = spin(p, turn) / size, i = floor(q);
           vec3 dice = fract(sin(vec3(dot(i, vec2(127.1, 311.7)), dot(i, vec2(269.5, 183.3)), dot(i, vec2(419.2, 371.9))) + seed) * 43758.5453);
           vec2 at = spin((q - i - 0.5) * size, (dice.x - 0.5) * 1.3), e = size * (0.24 + 0.2 * dice.yz) - abs(at);
-          float in1 = min(e.x, e.y), soft = fwidth(p.x) + fwidth(p.y) + 0.02, on = smoothstep(0.0, soft, in1) * step(0.22, fract(dice.x * 9.1));
+          float in1 = min(e.x, e.y), on = smoothstep(0.0, soft, in1) * step(0.22, fract(dice.x * 9.1));
           col *= 1.0 - 0.55 * smoothstep(-0.30, 0.0, in1) * step(0.22, fract(dice.x * 9.1));
           // Its rim is bent up a little, and catches the light.
           col = mix(col, junk(fract(dice.z * 5.3 + dice.y)) * (1.0 + 0.35 * smoothstep(0.16, 0.05, in1)), on);
@@ -74,24 +75,28 @@ export function scrapGround(track: Track): TileLook {
         }`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz; vec3 up = normalize(vN);
+        measure(vW, up);
         float far = length(vViewPosition), n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045), close = 1.0 - smoothstep(60.0, 190.0, far);
         vec4 dSand = surface(${LAYER.sand}.0, p * 0.19), dRoad = surface(${LAYER.gravel}.0, p * 0.3);
         vec3 col = mix(vec3(0.68,0.38,0.19), vec3(0.88,0.56,0.29), n1 * 0.5 + big * 0.6) * (1.0 + dSand.w * 0.55);
 
         // Sheets of metal lie on top of each other, each tilted its own way. Sand has blown over some of them.
         float heap = smoothstep(0.5, 1.7, vKind.w + (n1 - 0.5) * 2.0) * smoothstep(0.68, 0.52, fb(p * 0.09 + 3.0) * 0.6 + n1 * 0.4 - (1.0 - up.y) * 0.25);
-        vec3 metal = mix(vec3(0.17,0.10,0.075), vec3(0.34,0.18,0.10), n2);
         vec2 lean = vec2(0.0);
         // Slopes are longer than they look from above.
         vec2 q = p + up.xz * -vW.y * 0.9;
-        sheet(q, 0.4, vec2(1.3, 1.9), 3.0, metal, lean);
-        sheet(q, 2.2, vec2(2.3, 1.5), 17.0, metal, lean);
-        sheet(q, 1.2, vec2(2.0, 3.1), 41.0, metal, lean);
-        sheet(q, 2.8, vec2(4.4, 3.0), 73.0, metal, lean);
-        metal *= 0.72 + 0.55 * n2;
-        metal = mix(metal, vec3(0.44,0.24,0.14), 0.12 + 0.35 * smoothstep(80.0, 300.0, far));
-        col = mix(col, metal, heap);
-        lean *= heap;
+        float soft1 = fwidth(q.x) + fwidth(q.y) + 0.02;
+        if (heap > 0.0) {
+          vec3 metal = mix(vec3(0.17,0.10,0.075), vec3(0.34,0.18,0.10), n2);
+          sheet(q, soft1, 0.4, vec2(1.3, 1.9), 3.0, metal, lean);
+          sheet(q, soft1, 2.2, vec2(2.3, 1.5), 17.0, metal, lean);
+          sheet(q, soft1, 1.2, vec2(2.0, 3.1), 41.0, metal, lean);
+          sheet(q, soft1, 2.8, vec2(4.4, 3.0), 73.0, metal, lean);
+          metal *= 0.72 + 0.55 * n2;
+          metal = mix(metal, vec3(0.44,0.24,0.14), 0.12 + 0.35 * smoothstep(80.0, 300.0, far));
+          col = mix(col, metal, heap);
+          lean *= heap;
+        }
 
         // The main road is pale and wide. Those beside it are dark with oil, and the short cuts are red with rust.
         float wob = (fb(p * 0.07) - 0.5) * 2.6, ruts = 0.0;
@@ -180,10 +185,7 @@ export function scrapPiste(track: Track): THREE.Group {
 /** A low sun in orange haze, and the rest of the city all round: black heaps, towers of containers and cranes. */
 export function scrapSky(): THREE.Group {
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } },
-    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile;
+  g.add(dome(/* glsl */ `varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile;
       float dice(float i, float seed){ return fract(sin(i * 127.1 + seed * 311.7) * 43758.5453); }
       // How high the city is in one direction: a long heap, with towers of boxes on it, and here and there a crane.
       float city(float a, float tall, float seed, float high){
@@ -215,7 +217,6 @@ export function scrapSky(): THREE.Group {
         c = mix(c, vec3(0.80,0.50,0.30), smoothstep(0.0, -0.05, d.y));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
-      }`,
-  })));
+      }`, { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } }));
   return g;
 }

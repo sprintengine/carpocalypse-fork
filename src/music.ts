@@ -28,6 +28,7 @@ export const RACES = {
   snowpark: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2', 'frantic-descent-two'],
   cauldron: ['digital-necrosis', 'chugging-syncopated-riffs'],
   jungle: ['chugging-syncopated-riffs', 'dusty-recklessness', 'pressurized-frame'],
+  stormcoast: ['frantic-descent', 'digital-necrosis', 'pressurized-frame'],
   frost: ['glitch-avalanche', 'frantic-descent'],
   gulch: ['chugging-syncopated-riffs', 'dusty-recklessness', 'pressurized-frame'],
   dunes: ['dusty-recklessness', 'chugging-syncopated-riffs'],
