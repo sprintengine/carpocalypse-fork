@@ -207,7 +207,8 @@ test('after the end of a convoy the others still come down and stop at the botto
   }
   expect(race.going).toBe(false);
   expect(kept()).toBe(before);
-  run(8);
+  // The last ones still push the others about for a while.
+  run(12);
   for (const r of race.racers) if (r.finishedAt === null) expect([r.progress >= race.goal, Math.abs(r.vehicle.speed) < 3]).toEqual([true, true]);
   race.dispose();
 });

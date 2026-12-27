@@ -31,12 +31,13 @@ pays twice as much.
 | --- | --- | --- |
 | Bridge | `deck`, `decks`, `rails` | Needed wherever a road crosses 5 metres or more above another one. End it only where the two roads and their banks are clear of each other. |
 | Crossing on the level | nothing | Give both roads the same height there. |
-| Jump over a gap | `gap`, `gaps` | It may lie on a bridge. The landing may be lower than the lip. With `climb`, the last metres of the ground in it rise to the landing, so that whoever falls short can drive out. |
+| Jump over a gap | `gap`, `gaps` | It may lie on a bridge. The landing may be lower than the lip. With `climb`, the last metres of the ground in it rise to the landing, so that whoever falls short can drive out. With `slope`, all of the ground in it falls evenly from just below the lip to a lower landing. |
 | Small jump | `kickers` | |
 | Ledge | `ledge`, `ledges` | On one side or on both. |
 | Narrow road | `widths` | |
 | Ground | `ground`, `patches` | The kinds are in `grounds` of the map: grip, top speed, bumps, colour. They fade into each other. |
 | Boost strip | `strips` | With `heavy`, only people feel it. Their cars and bikes fall faster than those of bots, which would fly too far. With `top: DOUBLE.top` it is an orange double strip, for a jump that heavy cars only just make. Bots get a normal push from it. |
+| Worn track | `worn` | The road lies on the land as it is, also across a slope. The land gives way to every other road. |
 | Trees in the road | `posts` | Bots pass them on either side. The map puts the trees there itself, in `scatter`. |
 | Lava right beside the road | `bank` | A small number gives a steep edge. |
 
@@ -66,6 +67,21 @@ The bumpers are also `posts` of their way, so that bots pass them, and `scatter`
 that stands in many places, and a kind that is `hulls` may have several pieces. Each piece is a list of corners, and the shape
 around them is solid. Draw them from the same numbers, so that everything is solid where it looks solid. The camera comes
 nearer when one of the `solids` is in its way. `jungle.ts` has all of this.
+
+## Roads that do no harm
+
+A car is hurt when its speed changes suddenly, so what counts is how suddenly the ground turns upwards. The top of a hill does
+no harm, but its foot can. The kick grows with the square of the speed.
+
+- Let the slope change by at most 0.03 to 0.05 for each metre where people drive 40 m/s and more, and by at most 0.08 at 25 m/s. A slope from
+  level to 1 in 4 then needs about 6 metres of rounding, and more on a fast road. `tests/smooth.test.ts` fails above 0.11.
+- A landing should fall away in the direction of the flight. A level one after a deep drop breaks wheels.
+- Think of whoever is slow as well. At 20 m/s people fall short of most jumps, and a level pit with a wall behind it wrecks them. Give a gap with a low
+  landing a `slope`, or a `climb` out of it. Lava and deep water are fine, because they put people back.
+- Two roads that overlap need the same height, also where a shortcut has only just left. Let it rise or fall only when it is clear of the
+  other one, and begin and end a bridge only there. The deck digs a trench into whatever lies under it.
+- Bumps that repeat need length: 0.7 metres high every 17 metres is a lot of fun, and 0.85 every 15 breaks wheels at full speed.
+- Do not end a fast road at a right angle to another one, with a wall across from it.
 
 ## How far vehicles jump
 

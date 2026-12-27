@@ -26,9 +26,9 @@ const DUNES: Dune[] = [
 ];
 /** Dunes that the wind blows on from all sides. */
 const HILLS: Hill[] = [[-112, 66, 34, 6.4], [-146, -22, 17, 3.4], [66, -106, 19, 3.8], [148, 56, 16, 3.2], [82, -14, 15, 2.8], [-46, -70, 16, 3]];
-/** Ramps of packed sand and stone: two pairs over the river bed, and others that stand on their own. The two of a pair stand beside each other, so that nobody lands on the end of the other one. */
+/** Ramps of packed sand and stone: two pairs over the river bed, and others that stand on their own. The two of a pair stand beside each other, so that nobody lands on the end of the other one. Those have a short slope behind the lip, because the river bed is there. */
 const KICKS: Kick[] = [
-  [-22, 44.5, -PI / 2, 15, 6.5, 3], [4, 105.5, PI / 2, 15, 6.5, 3], [43, 40, -PI / 2 + 0.1, 14, 6, 2.8], [66, 98, PI / 2 + 0.1, 14, 6, 2.8],
+  [-22, 44.5, -PI / 2, 15, 6.5, 3, 7], [4, 105.5, PI / 2, 15, 6.5, 3, 7], [43, 40, -PI / 2 + 0.1, 14, 6, 2.8, 7], [66, 98, PI / 2 + 0.1, 14, 6, 2.8, 7],
   [-60, -26, 2.2, 15, 6, 3.4], [112, -26, 1.3, 15, 6, 3.2], [-132, -38, 1.85, 14, 6, 3], [40, -70, -0.5, 14, 6, 3],
 ];
 /** The middle of the dry river, and how wide and how deep its bed is. */
@@ -106,7 +106,9 @@ function land(x: number, z: number): number {
   let y = GROUND + wild * (1.5 * noise(x * 0.024, z * 0.024) + 0.4 * sin(x * 0.13 + sin(z * 0.05) * 2) * sin(z * 0.11));
   y += wild * low * max(hillsAt(HILLS, x, z), ...DUNES.map((d) => dune(x, z, d)));
   y = lerp(y, GROUND - BED.deep, river(x, z));
-  y = max(y, GROUND + kicksAt(KICKS, x, z) - (kicksAt(KICKS, x, z) ? 0 : 99));
+  // The foot of a ramp goes over into the sand, so there is no step where it begins.
+  const kick = kicksAt(KICKS, x, z);
+  y = max(y, lerp(y, GROUND + kick, smoothstep(0, 1, kick)));
   // The sand has blown up against the cliffs, and people can ride along it, but not where the tracks begin.
   const calm = smoothstep(12, 30, min(hypot(x + 162, z), hypot(x - 160, z)));
   return y + smoothstep(-24, 0, rim(x, z)) ** 2 * 7 * calm + smoothstep(0, 9, rim(x, z)) * (22 + 10 * fbm(x * 0.035, z * 0.035));

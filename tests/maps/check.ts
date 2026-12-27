@@ -5,6 +5,7 @@ export function mistakes(track: Track): string[] {
   const out: string[] = [];
   const net = track.net!;
   const { routes } = track;
+  const worn = new Set(net.ways.filter((w) => w.worn).map((w) => w.name));
   const { halfX, halfZ } = track.world;
   const first = (r: Route): Sample => r.samples[0];
   const last = (r: Route): Sample => r.samples[r.samples.length - 1];
@@ -34,8 +35,8 @@ export function mistakes(track: Track): string[] {
       for (const lane of [-0.8, 0, 0.8]) {
         const [x, z] = [p.x - p.tz * p.half * lane, p.z + p.tx * p.half * lane];
         if (track.lavaAt(x, z) > p.y - 0.8) say(r, p, 'lava lies on the road');
-        // The slope across a road is small, so a big difference is the bank of another road, or the end of a bridge.
-        if (!p.deck && Math.abs(track.heightAt(x, z) - p.y) > 1.5) say(r, p, 'the ground is not as high as the road');
+        // A worn track may run along the side of a hill. The slope across every other road is small, so a big difference is the bank of another road, or the end of a bridge.
+        if (!p.deck && !worn.has(r.name) && Math.abs(track.heightAt(x, z) - p.y) > 1.5) say(r, p, 'the ground is not as high as the road');
       }
       const q = r.samples[i + 1];
       if (q?.solid && !p.deck && !q.deck && Math.abs(q.y - p.y) / r.step > 0.6) say(r, p, 'it is too steep');
