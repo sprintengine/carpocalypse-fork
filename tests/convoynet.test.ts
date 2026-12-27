@@ -6,10 +6,12 @@ import { CREWS } from '../src/sim/crew';
 import { initPhysics, type Race } from '../src/sim/race';
 import { KINDS, type VehicleKind } from '../src/sim/vehicle';
 import { through } from '../src/watch';
+import { offerConvoy } from './convoymaps';
 import { Friend, gap, HOME, MOBILE, Network, place, racing, WIFI } from './network';
 
 vi.setConfig({ testTimeout: 180_000 });
 beforeAll(async () => {
+  offerConvoy();
   vi.spyOn(Math, 'random').mockReturnValue(0.42);
   await initPhysics();
 });

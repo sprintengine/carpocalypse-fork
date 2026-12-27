@@ -416,7 +416,7 @@ function scatter({ track, r, roadDist, slope: steep, add, put }: Scatter): void 
 export const snowpark: MapData = {
   name: 'Snow Park',
   skulls: 3,
-  also: ['hardcore', 'convoy'],
+  also: ['hardcore'],
   line: 'Straight down. Mind the edge.',
   half: [HALF_X, HALF_Z],
   net,

@@ -11,8 +11,10 @@ import { DT, initPhysics, Race, waitOf, type RaceEvent, type Racer } from '../sr
 import { waveAt } from '../src/sim/surf';
 import { add, len, sub, v3 } from '../src/sim/vec';
 import { KINDS, SPECS, type VehicleKind } from '../src/sim/vehicle';
+import { offerConvoy } from './convoymaps';
 
 beforeAll(initPhysics);
+offerConvoy();
 let race: Race;
 let game: Convoy;
 let on = false;

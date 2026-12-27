@@ -164,6 +164,8 @@ so crashing on purpose earns nothing. Bots that have no spare wheel left keep aw
 
 ### Convoy
 
+Nobody can pick it yet. It is offered once its last faults are fixed.
+
 Four teams of five race down Snow Park or Storm Coast, each with a tanker, a truck, a jeep, a buggy and a bike. A team is done when all five are at the bottom, and the first team
 that is done wins. So what counts is always the last one of a team, and the place on the screen is the place of the team. Twelve seconds after the first team is done the match is over.
 
