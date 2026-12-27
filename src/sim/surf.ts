@@ -26,9 +26,10 @@ export interface Shore { beaches: Beach[]; holes: Blowhole[] }
 
 /**
  * A wave comes every so many seconds. For `warn` seconds people can see it come, and then the water is on the road for
- * `lasts`. It slows them down to `pace`, and pushes them towards the land.
+ * `lasts`. It slows them down to `pace`, and pushes them towards the land. Its crest is `high`, and then the water stands
+ * `deep` above the sea. A bit less than half of those who drive on at the usual pace get wet.
  */
-export const WAVE = { every: 22, warn: 5, lasts: 5, pace: 8, push: 5, sweep: 0.7, leaves: 0.9 };
+export const WAVE = { every: 32, warn: 5, lasts: 5, pace: 8, push: 5, sweep: 0.7, leaves: 1.3, high: 6.2, deep: 1.75 };
 /** How far to the right of the middle of the road the front of the water is when it has drawn back, and when it has come up to the land. */
 const [OUT, UP] = [44, -11];
 /** The water on the road reaches up to here above the sea. Whoever is higher stays dry. */
@@ -62,6 +63,25 @@ export function frontAt(b: Beach, since: number): number {
   return lerp(UP, b.shore, clamp((since - WAVE.lasts + WAVE.leaves) / WAVE.leaves, 0, 1));
 }
 
+/**
+ * How high the crest of a wave is above the sea, and how high the water stands behind its front. The picture is drawn from
+ * this, and the water pushes only where it stands, so what people see is what they feel.
+ */
+export function shapeAt(since: number): { crest: number; level: number } {
+  if (since <= -WAVE.warn || since >= WAVE.lasts) return { crest: 0, level: 0 };
+  // The front runs back over the road first. Then the water gets lower, beside it.
+  const [back, dry] = [WAVE.lasts - WAVE.leaves, WAVE.lasts - WAVE.leaves * 0.3];
+  const rise = 0.55 * smoothstep(-WAVE.warn + 0.3, -WAVE.warn / 2, since) + 0.45 * smoothstep(-WAVE.warn / 2, -0.7, since);
+  return {
+    crest: WAVE.high * rise * lerp(0.13, 1, 1 - smoothstep(0.2, 1.5, since)) * (1 - smoothstep(back, dry, since)),
+    level: WAVE.deep * smoothstep(-0.7, 0, since) * (1 - smoothstep(dry, WAVE.lasts, since)),
+  };
+}
+/** The water rises to its full height this far behind its front. */
+export const LIP = 0.8;
+/** How high the water stands above the sea at a place beside the road, without the crest. */
+export const levelAt = (b: Beach, since: number, side: number): number => shapeAt(since).level * smoothstep(0, LIP, side - frontAt(b, since));
+
 /** Where a place is on a beach: how far along it, and how far to the right of the middle of the road. */
 export function onBeach(b: Beach, x: number, z: number): [along: number, side: number] {
   const [dx, dz] = [x - b.x, z - b.z];
@@ -72,7 +92,13 @@ export function washed(b: Beach, time: number, x: number, y: number, z: number):
   const { state, since } = waveAt(b, time);
   if (state !== 2 || y > WATER_Y + DEEP) return false;
   const [along, side] = onBeach(b, x, z);
-  return along > 0 && along < b.long && side > frontAt(b, since) && side < b.shore + 10;
+  return along > 0 && along < b.long && side > frontAt(b, since) + LIP * 0.7 && side < b.shore + 10;
+}
+
+/** Whether a wave would be on the beach together with somebody who is at `s` metres of the race now and drives on at this pace. */
+export function catches(b: Beach, time: number, s: number, pace: number): boolean {
+  for (let at = Math.max(s, b.from); at < b.to; at += 10) if (waveAt(b, time + (at - s) / pace).state === 2) return true;
+  return false;
 }
 
 /** 0 while a blowhole is quiet, 1 while it bubbles, and 2 while it blows. */
@@ -107,10 +133,7 @@ export class Surf {
       for (const r of racers) {
         if (!r.bot || r.remote || this.looked[r.id] === b.fork || r.s < fork - LOOK.before || r.s > fork) continue;
         this.looked[r.id] = b.fork;
-        const pace = Math.max(18, r.vehicle.speed);
-        let wet = false;
-        for (let s = b.from; s < b.to; s += 20) wet ||= waveAt(b, time + (s - r.s) / pace).state === 2;
-        const dry = this.rand() < (wet ? LOOK.wet : LOOK.calm);
+        const dry = this.rand() < (catches(b, time, r.s, Math.max(18, r.vehicle.speed)) ? LOOK.wet : LOOK.calm);
         r.branchPick[i] = out.findIndex((w) => (w.name === b.dry) === dry);
       }
     }

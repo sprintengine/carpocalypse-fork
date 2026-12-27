@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep } from '../sim/noise';
-import { frontAt, HOLE, holeAt, WAVE, waveAt, type Beach, type Shore } from '../sim/surf';
+import { frontAt, HOLE, holeAt, LIP, shapeAt, waveAt, type Beach, type Shore } from '../sim/surf';
 import { WATER_Y, type Track } from '../sim/track';
 import { v3 } from '../sim/vec';
 import type { Particles } from './fx';
@@ -110,23 +110,25 @@ function openSea(track: Track, ground: THREE.Texture, beaches: Beach[], fronts: 
   return mesh;
 }
 
-/** How a wave stands at a moment: how high its crest is above the water around it, how high the water stands on the road, and how much of it is torn to foam. */
-function shapeOf(since: number): { crest: number; level: number; white: number } {
-  const rise = smoothstep(-WAVE.warn + 0.6, -0.9, since);
-  const falls = 1 - smoothstep(0.1, 1.1, since);
-  const leaves = 1 - smoothstep(WAVE.lasts - 1.6, WAVE.lasts, since);
-  return { crest: 3.7 * rise * lerp(0.26, 1, falls) * leaves, level: lerp(0, 1.75, smoothstep(-0.7, 0.45, since)) * leaves, white: smoothstep(-2.4, -0.2, since) };
-}
+/** The strips of a wave: from where to where they go, and how many rows they have on a computer and on a phone. */
+const STRIPS = [[-1, 0, 3, 2], [0, 0.5, 14, 9], [0.5, 1, 9, 6], [1, 1.5, 8, 5], [2, 3, 5, 3]];
 
-/** One wave on its stretch of road. It is a sheet of water whose corners the graphics card moves, and it is only drawn while there is something to see. */
-function breaker(b: Beach, ground: THREE.Texture, track: Track, phone: boolean): { mesh: THREE.Mesh; set: (front: number, since: number) => void } {
+/**
+ * One wave on its stretch of road. It is a sheet of water whose corners the graphics card moves, and it is only drawn while
+ * there is something to see. From the land to the sea it has a flat tongue of foam that runs ahead, a hollow face with a
+ * lip that curls over, a long back, and spray that the wind tears off the crest.
+ */
+function breaker(b: Beach, ground: THREE.Texture, track: Track, phone: boolean): { mesh: THREE.Mesh; set: (since: number) => void } {
   const long = b.long + TAPER * 2;
-  const [cols, rows] = [Math.round(long / (phone ? 7 : 4)), phone ? 16 : 24];
+  const cols = Math.round(long / (phone ? 6 : 3.2));
   const [pos, idx]: number[][] = [[], []];
-  for (let i = 0; i <= cols; i++) for (let j = 0; j <= rows; j++) {
-    // Along the road, and from the front of the water back out to the sea, with most rows at the front.
-    pos.push((i / cols) * long - TAPER, 0, (j / rows) ** 2.2);
-    if (i < cols && j < rows) { const k = i * (rows + 1) + j; idx.push(k, k + rows + 1, k + 1, k + 1, k + rows + 1, k + rows + 2); }
+  for (const [from, to, fine, few] of STRIPS) {
+    const rows = phone ? few : fine;
+    const first = pos.length / 3;
+    for (let i = 0; i <= cols; i++) for (let j = 0; j <= rows; j++) {
+      pos.push((i / cols) * long - TAPER, 0, lerp(from, to, j / rows));
+      if (i < cols && j < rows) { const k = first + i * (rows + 1) + j; idx.push(k, k + rows + 1, k + 1, k + 1, k + rows + 1, k + rows + 2); }
+    }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -135,68 +137,107 @@ function breaker(b: Beach, ground: THREE.Texture, track: Track, phone: boolean):
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(b.x + b.tx * mid - b.tz * 20, 4, b.z + b.tz * mid + b.tx * 20), long / 2 + 45);
   const uniforms = {
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: clock, uTile: { value: noiseTile() }, uSun: { value: SUN_DIR }, uGround: { value: ground },
-    /** Where the front is, its height, how high the water stands behind it, and how white it is. */
+    /** Where the front is, how high the crest is, how high the water stands behind it, and the time since it came to the road. */
     uWave: { value: new THREE.Vector4() },
   };
   const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     fog: true, transparent: true, side: THREE.DoubleSide, uniforms,
     vertexShader: /* glsl */ `
-      varying vec3 vW; varying vec4 vS; uniform float uT; uniform vec4 uWave; uniform sampler2D uTile;
+      varying vec3 vW, vN; varying vec4 vS; varying float vWay; uniform float uT; uniform vec4 uWave; uniform sampler2D uTile;
       #include <fog_pars_vertex>
       ${groundGlsl(track.world)}
-      void main(){
-        float a = position.x, ends = smoothstep(${f1(-TAPER)}, 3.0, a) * (1.0 - smoothstep(${f1(b.long - 3)}, ${f1(b.long + TAPER)}, a));
-        // The front is not a straight line: some parts of it run ahead.
-        float ragged = (textureLod(uTile, vec2(a * 0.011, uT * 0.010), 0.0).r - 0.5) * 5.0 + (textureLod(uTile, vec2(a * 0.05, 0.3 + uT * 0.02), 0.0).r - 0.5) * 2.2;
-        float front = mix(${f1(b.shore + 6)}, uWave.x + max(ragged, -1.4), ends);
-        float q = position.z * (${f1(b.shore + 52)} - front), side = front + q;
+      float soft(vec2 p){ return textureLod(uTile, p, 1.0).r; }
+      vec2 bend(vec2 a, vec2 b, vec2 c, vec2 d, float t){ float u = 1.0 - t; return u * u * u * a + 3.0 * u * u * t * b + 3.0 * u * t * t * c + t * t * t * d; }
+      // Where a point of the sheet is. rel gets how high it is, as a part of the crest, and way how far it is along the sheet.
+      vec3 at(float a, float s, out float rel, out float way){
+        float ends = smoothstep(${f1(-TAPER)}, 3.0, a) * (1.0 - smoothstep(${f1(b.long - 3)}, ${f1(b.long + TAPER)}, a));
+        // Some parts of the front run ahead. On the road it is nearly straight, because there it counts where it is.
+        float ragged = (soft(vec2(a * 0.011, uT * 0.010)) - 0.5) * 5.0 + (soft(vec2(a * 0.05, 0.3 + uT * 0.02)) - 0.5) * 2.4;
+        ragged *= mix(1.0, 0.16, smoothstep(-1.4, -0.1, uWave.w));
+        float front = mix(${f1(b.shore + 6)}, uWave.x + ragged, ends);
+        // The crest is not equally high everywhere, and it breaks at one place after the other.
+        float lump = soft(vec2(a * 0.014, 0.7 + uT * 0.006)), tall = uWave.y * ends * (0.62 + 0.80 * lump);
+        float over = smoothstep(-2.6, -0.5, uWave.w + (soft(vec2(a * 0.021, 0.15)) - 0.5) * 3.0) * (1.0 - smoothstep(0.2, 0.9, uWave.w));
+        float size = 0.45 + tall * 0.10;
+        vec2 lip = vec2(3.5 - 3.2 * over, 1.0 - 0.14 * over);
+        vec2 q = bend(vec2(0.0), vec2(3.3, 0.02), vec2(4.6 - over, 1.10), lip, clamp(s * 2.0, 0.0, 1.0));
+        if (s > 0.5) q = bend(lip, lip + vec2(1.0, 0.24), vec2(7.0, 1.04), vec2(13.0, 0.34), min(s * 2.0 - 1.0, 1.0));
+        q.x *= size;
+        float span = ${f1(b.shore + 52)} - front;
+        if (s > 1.0) { float t = min(s * 2.0 - 2.0, 1.0); q = vec2(mix(13.0 * size, span, t), 0.34 * exp(-t * 4.0)); }
+        // The wind tears spray off the lip and carries it up and back.
+        if (s > 1.9) { float t = s - 2.0; q = lip * vec2(size, 1.0) + vec2(5.5 * size * t, 0.02 + (0.55 + 0.4 * lump) * t * (1.35 - t)); }
+        if (s < 0.0) q = vec2(s * (3.0 + 5.0 * lump), 0.0);
+        float side = front + q.x;
         vec2 p = vec2(${f1(b.x)}, ${f1(b.z)}) + a * vec2(${f1(b.tx)}, ${f1(b.tz)}) + side * vec2(${f1(-b.tz)}, ${f1(b.tx)});
-        float tall = uWave.y * ends * (0.80 + 0.45 * textureLod(uTile, vec2(a * 0.018, 0.7 + uT * 0.012), 0.0).r);
-        // A steep face, a crest that leans over it, and a long back.
-        float crest = tall * (q < 2.6 ? pow(q / 2.6, 0.55) : exp(-(q - 2.6) / 7.5));
-        float stands = uWave.z * ends * smoothstep(0.0, 1.6, q) * (1.0 - smoothstep(${f1(b.shore - 2)}, ${f1(b.shore + 24)}, side));
-        float chop = (textureLod(uTile, p * 0.035 + uT * vec2(0.05, 0.03), 0.0).r - 0.5) * (0.35 + tall * 0.25) * smoothstep(0.0, 2.0, q);
-        float y = ${f1(WATER_Y)} + crest + stands + chop - 0.22 * smoothstep(${f1(b.shore + 30)}, ${f1(b.shore + 52)}, side);
-        y = mix(min(y, max(groundAt(p), ${f1(WATER_Y - 3)}) - 0.05), y, smoothstep(0.0, 0.7, q));
-        vW = vec3(p.x, y, p.y); vS = vec4(a, q, ends, crest / max(uWave.y, 0.2));
+        float stands = uWave.z * ends * smoothstep(0.0, ${f1(LIP)}, q.x) * (1.0 - smoothstep(${f1(b.shore - 2)}, ${f1(b.shore + 24)}, side));
+        float chop = s > 1.9 ? 0.0 : (soft(p * 0.035 + uT * vec2(0.05, 0.03)) - 0.5) * (0.35 + tall * 0.14) * smoothstep(0.0, 2.0, q.x);
+        float land = groundAt(p), y = ${f1(WATER_Y)} + tall * q.y + stands + chop - 0.22 * smoothstep(${f1(b.shore + 30)}, ${f1(b.shore + 52)}, side);
+        // Its foot stands on the ground, also where the sea has drawn back.
+        y = s < 0.0 ? max(land, ${f1(WATER_Y - 3)}) + 0.07 : mix(min(y, land - 0.05), y, smoothstep(0.0, 0.05, s));
+        rel = q.y; way = q.x * 0.8 + q.y * tall * 1.1;
+        return vec3(p.x, y, p.y);
+      }
+      void main(){
+        float a = position.x, s = position.z, rel, way, no;
+        vW = at(a, s, rel, way);
+        // Its slope, from two points beside it.
+        float e = s > 0.52 || s < 0.0 ? 0.02 : -0.02;
+        vec3 n = cross(at(a, s + e, no, no) - vW, at(a + 1.5, s, no, no) - vW) * sign(e);
+        vN = n / max(length(n), 1e-5); vWay = way;
+        vS = vec4(a, s, smoothstep(${f1(-TAPER)}, 3.0, a) * (1.0 - smoothstep(${f1(b.long - 3)}, ${f1(b.long + TAPER)}, a)), rel);
         vec4 mvPosition = viewMatrix * vec4(vW, 1.0); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vW; varying vec4 vS; uniform vec4 uWave;
+      varying vec3 vW, vN; varying vec4 vS; varying float vWay; uniform vec4 uWave;
       #include <common>
       #include <fog_pars_fragment>
       ${LIGHT}
       void main(){
-        vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); if (n.y < 0.0) n = -n;
-        vec3 v = normalize(cameraPosition - vW);
-        // The pattern runs up the face and then along with the water. Height counts as way too, or it would stretch on the steep face.
-        float way = vS.y + vW.y * 1.1;
-        vec2 p = vec2(vS.x, way - uT * 4.2 * uWave.w), g = vW.xz;
-        float a = texture2D(uTile, p * 0.05).r, fine = texture2D(uTile, p * 0.19 + 0.2).r;
-        n = normalize(n + vec3(a - 0.5, (fine - 0.5) * 0.5, fine - 0.5) * 0.9);
-        // The wall is dark at its foot. Light shines through where it gets thin below the crest.
-        float up = smoothstep(0.12, 1.0, vS.w) * smoothstep(0.2, 2.6, uWave.y), face = smoothstep(3.6, 2.2, vS.y);
-        vec3 col = mix(vec3(0.010,0.052,0.062), vec3(0.050,0.250,0.225), up * up * (0.35 + 0.65 * face));
-        vec3 r = reflect(-v, n); r.y = abs(r.y);
-        col = mix(col, mirrored(r), 0.03 + 0.55 * pow(1.0 - max(dot(n, v), 0.0), 4.0));
-        float bubbles = 1.0 - mix(lace(p * 2.5), lace(g * 3.7 + 5.0), 0.45) * 1.45;
-        // Foam lies thick at the foot and on the crest, runs down the face in tongues, and stays in long streaks behind the wave.
-        float tongue = texture2D(uTile, vec2(vS.x * 0.055, vS.y * 0.05 + uT * 0.05)).r;
-        float foot = smoothstep(1.5 + tongue, 0.15, vS.y), top = smoothstep(0.98 - tongue * 0.42 * (0.4 + uWave.w), 1.0, vS.w) * smoothstep(7.0, 3.0, vS.y);
-        float streak = smoothstep(0.46, 0.66, texture2D(uTile, vec2(vS.x * 0.13, vS.y * 0.030 - uT * 0.03)).r);
-        float much = clamp(max(max(foot, top) * (0.55 + 0.45 * uWave.w), (0.16 + 0.42 * streak) * uWave.w * exp(-vS.y * 0.022)), 0.0, 1.0);
-        float foam = smoothstep(1.0 - much, 1.34 - much, bubbles + 0.20);
-        // On the road it is thinner, and full of small holes.
-        foam *= mix(0.35 + 0.65 * smoothstep(0.36, 0.60, texture2D(uTile, g * 0.42).r), 1.0, max(face * up, foot));
-        // Lumps with shade below them make it stand up like a wall.
-        float lump = clamp(0.10 + vS.w * 0.42 + (a - 0.42) * 1.5 + (fine - 0.5) * 1.3, 0.0, 1.0);
-        vec3 white = mix(vec3(0.20,0.295,0.315), vec3(0.66,0.73,0.73), lump);
-        white += vec3(0.22,0.10,0.02) * max(dot(n, uSun), 0.0);
-        col = mix(col, white, foam * 0.94);
-        float torn = smoothstep(0.0, 1.1, vS.y + (bubbles - 0.45) * 1.8);
-        float back = 1.0 - smoothstep(0.86, 1.0, vS.y / 60.0);
-        gl_FragColor = vec4(col, torn * mix(0.90, 1.0, foam) * back * smoothstep(0.0, 0.12, vS.z));
+        float s = vS.y, big = smoothstep(0.4, 3.0, uWave.y), broken = smoothstep(-0.7, 0.3, uWave.w);
+        vec3 v = normalize(cameraPosition - vW), n = normalize(vN); if (dot(n, v) < 0.0) n = -n;
+        vec2 g = vW.xz;
+        if (s > 1.95) {
+          // Spray in long torn hairs.
+          float t = s - 2.0, hair = texture2D(uTile, vec2(vS.x * 0.10 + t * 0.10, t * 0.09 - uT * 0.42)).r, dots = texture2D(uTile, vec2(vS.x * 0.42 + t * 0.3, t * 0.30 - uT * 0.9)).r;
+          float a = smoothstep(0.42 + t * 0.22, 0.72 + t * 0.2, hair * 0.65 + dots * 0.40) * (1.0 - t) * smoothstep(0.0, 0.05, t) * big * vS.z;
+          gl_FragColor = vec4(vec3(0.56,0.64,0.65), a * 0.8 * (1.0 - smoothstep(0.6, 1.3, uWave.w)));
+        } else if (s < -0.001) {
+          // A thin tongue of foam runs ahead of it over the ground.
+          float web = 1.0 - mix(lace(g * 2.6 + uT * 0.2), lace(g * 5.0), 0.4) * 1.45;
+          float a = smoothstep(0.55 - (1.0 + s) * 0.55, 0.95 - (1.0 + s) * 0.5, web + 0.12) * (1.0 + s) * big;
+          gl_FragColor = vec4(vec3(0.50,0.58,0.59), a * 0.85 * vS.z);
+        } else {
+          // The water is drawn up the face in long threads, and runs on with the wave behind it.
+          vec2 p = vec2(vS.x, vWay - uT * 4.6);
+          float a = texture2D(uTile, p * 0.05).r, fine = texture2D(uTile, p * 0.19 + 0.2).r, thread = texture2D(uTile, vec2(vS.x * 0.16, vWay * 0.022 - uT * 0.09)).r;
+          float face = 1.0 - smoothstep(0.46, 0.54, s), up = clamp(vS.w, 0.0, 1.1) * big;
+          n = normalize(n + vec3(a - 0.5, (fine - 0.5) * 0.4, fine - 0.5) * 0.6 + (thread - 0.5) * 0.5 * vec3(${f1(b.tx)}, 0.0, ${f1(b.tz)}) * face);
+          // Nearly black at its foot. The last light shines through where it gets thin below the lip.
+          vec3 col = mix(vec3(0.006,0.028,0.034), vec3(0.012,0.066,0.072), smoothstep(0.0, 0.5, up));
+          float thin = smoothstep(0.42, 0.98, up) * mix(0.25, 1.0, face);
+          col = mix(col, vec3(0.022,0.190,0.170), thin * (0.35 + 0.85 * thread));
+          vec3 r = reflect(-v, n); r.y = abs(r.y);
+          col = mix(col, mirrored(r), (0.03 + 0.50 * pow(1.0 - max(dot(n, v), 0.0), 4.0)) * mix(1.0, 0.45, face * big));
+          float web = 1.0 - mix(lace(p * 2.5), lace(g * 3.7 + 5.0), 0.45) * 1.45;
+          float foot = smoothstep(0.10 + a * 0.16, 0.01, s) + smoothstep(1.1, 0.1, vWay) * (1.0 - big), tear = (thread - 0.45) * 0.30 + (a - 0.45) * 0.24;
+          // Foam lies along the lip and runs down the face in torn strings. When it breaks, all of it turns white.
+          float crest = smoothstep(0.42 - tear, 0.50 - tear * 0.4, s) * smoothstep(0.86, 0.60, s) * big;
+          float strings = smoothstep(0.55, 0.72, thread) * face * smoothstep(0.1, 0.5, s) * 0.55 * big;
+          float streak = smoothstep(0.46, 0.66, texture2D(uTile, vec2(vS.x * 0.13, vWay * 0.030 - uT * 0.03)).r) * (1.0 - face);
+          float much = max(max(foot, crest), max(strings, (0.16 + 0.42 * streak) * mix(0.45, 1.0, broken) * exp(-vWay * 0.020)));
+          much = clamp(max(much, broken * smoothstep(0.25, 1.6, uWave.y) * smoothstep(1.05, 0.5, s) * mix(0.42, 1.0, smoothstep(0.05, 0.42, s + tear * 0.6)) * (0.56 + 0.6 * a)), 0.0, 1.0);
+          float foam = smoothstep(1.0 - much, 1.34 - much, web + 0.20);
+          // On the road it is thinner, and full of small holes.
+          foam *= mix(0.35 + 0.65 * smoothstep(0.36, 0.60, texture2D(uTile, g * 0.42).r), 1.0, max(big, min(foot, 1.0)));
+          // Lumps with shade below them, and dark below the lip.
+          float lump = clamp(0.08 + up * 0.40 + (a - 0.42) * 1.5 + (fine - 0.5) * 1.3, 0.0, 1.0);
+          vec3 white = mix(vec3(0.17,0.25,0.275), vec3(0.64,0.71,0.71), lump) + vec3(0.22,0.10,0.02) * max(dot(n, uSun), 0.0);
+          col = mix(col, white, foam * 0.94);
+          float torn = smoothstep(0.0, 0.6, vWay + (web - 0.45) * 0.9), back = 1.0 - smoothstep(1.40, 1.5, s);
+          gl_FragColor = vec4(col, torn * mix(0.92, 1.0, max(foam, big)) * back * smoothstep(0.0, 0.12, vS.z));
+        }
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -206,10 +247,10 @@ function breaker(b: Beach, ground: THREE.Texture, track: Track, phone: boolean):
   mesh.renderOrder = 1.6;
   return {
     mesh,
-    set: (front, since) => {
-      const { crest, level, white } = shapeOf(since);
+    set: (since) => {
+      const { crest, level } = shapeAt(since);
       mesh.visible = crest > 0.02 || level > 0.02;
-      uniforms.uWave.value.set(front, crest, level, white);
+      uniforms.uWave.value.set(frontAt(b, since), crest, level, since);
     },
   };
 }
@@ -344,7 +385,7 @@ export function coastSea(track: Track, ground: THREE.Texture, phone: boolean, r:
         const { state, since } = waveAt(b, time);
         const front = state ? frontAt(b, since) : b.shore;
         fronts[i].x = front;
-        waves[i].set(front, state ? since : -99);
+        waves[i].set(state ? since : -99);
         const mid = v3(b.x + b.tx * b.long / 2, 0, b.z + b.tz * b.long / 2);
         if (!state || since < -2 || since > 1.6 || Math.hypot(eye.x - mid.x, eye.z - mid.z) > b.long / 2 + 120) return;
         // Spray flies off the crest, and up from the road where the wave falls onto it.
@@ -352,7 +393,7 @@ export function coastSea(track: Track, ground: THREE.Texture, phone: boolean, r:
         for (let n = Math.floor(dt * (phone ? 90 : 260) * (since > -0.3 ? 1.6 : 0.7) + Math.random()); n > 0; n--) {
           const a = clamp(near + (Math.random() - 0.35) * 150, 0, b.long);
           const side = front + 1 + Math.random() * 2.5;
-          const y = WATER_Y + shapeOf(since).crest * (0.6 + Math.random() * 0.4) + (since > 0 ? 1 : 0);
+          const y = WATER_Y + shapeAt(since).crest * (0.6 + Math.random() * 0.5) + (since > 0 ? 1 : 0);
           const on = 4 + Math.random() * 7;
           const at = v3(b.x + b.tx * a - b.tz * side, y, b.z + b.tz * a + b.tx * side);
           const go = v3(b.tz * on, 2.5 + Math.random() * 5, -b.tx * on);

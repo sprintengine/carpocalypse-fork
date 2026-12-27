@@ -7,10 +7,12 @@ import { beside, onCoast } from '../src/sim/maps/coastroute';
 import { stormcoast } from '../src/sim/maps/stormcoast';
 import { buildProps, shapeOf } from '../src/sim/props';
 import { initPhysics, Race } from '../src/sim/race';
-import { frontAt, HOLE, holeAt, onBeach, WAVE, waveAt, washed, type Beach } from '../src/sim/surf';
+import { frontAt, HOLE, holeAt, levelAt, LIP, onBeach, shapeAt, WAVE, waveAt, washed, type Beach } from '../src/sim/surf';
 import { WATER_Y, type Route, type Sample, type Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
 import type { VehicleKind } from '../src/sim/vehicle';
+import { warning, WORDS } from '../src/seasign';
+import { hold, KINDS, start } from './leap';
 import { mistakes } from './maps/check';
 
 // Physics takes a while on a busy machine.
@@ -63,7 +65,7 @@ describe('the roads', () => {
       ['main 12', 9, 590, [643.8, -29.7, 3.2]], ['main 16', 9, 480, [-479, -494.1, 6.7]], ['main 19', 9, 172, [-1659.3, -522.8, 3.2]],
       ['lamp road', 4.5, 380, [-376.4, 314.4, 134.9], [73, 311]], ['cape out', 4.5, 409, [1493.5, 545.3, 60.1], [74, 338]],
       ['dry road 1', 5, 600, [639.2, -3.5, 11.2], [80, 531]], ['wreck', 4.5, 491, [26.3, -3.4, 17.5], [77, 423]],
-      ['dry road 2', 5, 602, [-972.1, -374.7, 11.2], [81, 532]], ['cave 1', 5, 392, [457.5, 465.3, 99.2]], ['pier', 5, 434, [98.9, -10.2, 13], [87, 339]],
+      ['dry road 2', 5, 602, [-972.1, -374.7, 11.2], [81, 532]], ['cave 1', 5, 392, [457.5, 465.3, 99.2]], ['pier', 5, 434, [98.9, -10.2, 13.6], [87, 339]],
     ];
     for (const [name, half, long, mid, deck] of drawn) {
       const w = net.ways.find((q) => q.name === name)!;
@@ -102,6 +104,30 @@ describe('the roads', () => {
 });
 
 describe('the scenery', () => {
+  test('is in the way of no boulder, and neither is a bridge', () => {
+    // Nothing but the roads and what is solid is in this world.
+    const world = new RAPIER.World(v3());
+    for (const h of stormcoast.solids!) world.createCollider(RAPIER.ColliderDesc.convexHull(h)!);
+    world.step();
+    const places = new Set<number>();
+    // These seeds pick the three places.
+    for (const seed of [1, 4, 8]) {
+      const race = new Race(track, [], seed);
+      const { plan } = race.calamity!;
+      if (plan.kind !== 'boulder') throw new Error('no boulder');
+      places.add(Math.round(plan.meets(track.main).s));
+      for (let t = 0; t < plan.breaks; t += 0.05) {
+        const { a, r } = plan.at(t)!;
+        const { point, isInside } = world.projectPoint(new RAPIER.Vector3(a.x, a.y, a.z), true)!;
+        expect(isInside ? 0 : Math.hypot(point.x - a.x, point.y - a.y, point.z - a.z) - r, `a hull, seed ${seed}`).toBeGreaterThan(4);
+        for (const d of track.decks) for (const p of d.samples) expect(Math.hypot(p.x - a.x, p.z - a.z) - p.half - r, `a bridge, seed ${seed}`).toBeGreaterThan(4);
+      }
+      race.dispose();
+    }
+    expect(places.size).toBe(3);
+    world.free();
+  });
+
   test('stands on no road, and nothing hangs low over one', () => {
     const race = new Race(track, [], 1, 1, 0);
     race.step();
@@ -148,11 +174,11 @@ describe('the scenery', () => {
 });
 
 describe('the waves', () => {
-  test('come every 22 seconds to both beaches, 9 seconds apart, and can be seen for 5 seconds before', () => {
-    expect(beaches.map((b) => [b.from, b.to])).toEqual([[4430, 4790], [6430, 6790]]);
+  test('come every 32 seconds to both beaches, 14 seconds apart, and can be seen for 5 seconds before', () => {
+    expect(beaches.map((b) => [b.from, b.to])).toEqual([[4470, 4750], [6470, 6750]]);
     beaches.forEach((b, i) => {
-      expect(b.ahead).toBe(i * 9);
-      const states = Array.from({ length: 220 }, (_, k) => waveAt(b, 200 + k * 0.1).state);
+      expect(b.ahead).toBe(i * 14);
+      const states = Array.from({ length: WAVE.every * 10 }, (_, k) => waveAt(b, 200 + k * 0.1).state);
       expect(states.filter((s) => s === 1).length).toBeCloseTo(50, -1);
       expect(states.filter((s) => s === 2).length).toBeCloseTo(50, -1);
       // The sea draws back first. Then it stands on the whole road.
@@ -239,6 +265,56 @@ describe('the waves', () => {
     expect(dry(when(b, WAVE.lasts + 0.5 - 8))).toBeLessThan(0.45);
   });
 
+  test('catch a bit less than half of the people who stay on the low road, and seldom twice', () => {
+    const all: number[][] = [];
+    for (const kind of KINDS) {
+      // They drive over the dry road once. Then it is easy to say what a wave would have done at any other time.
+      const drives = beaches.map((b) => {
+        const race = new Race(track, [kind], 3, 1, 1);
+        const low = route(b.fork === 'causeway' ? 'main 12' : 'main 17');
+        const me = start(race, low, 0, 26);
+        const line: { t: number; x: number; y: number; z: number }[] = [];
+        while (race.time < 60 && hold(me, low, () => false) < low.samples.at(-1)!.d - 20) {
+          race.surf!.step = () => {};
+          race.step();
+          line.push({ t: race.time, ...me.vehicle.pos });
+        }
+        race.dispose();
+        return line;
+      });
+      // This is how long they need from one fork to the other at the usual pace.
+      const way = (net.places[beaches[1].fork] - net.places[beaches[0].fork]) / 29;
+      all.push(Array.from({ length: 64 }, (_, i) => {
+        const wet = beaches.map((b, k) => drives[k].some(({ t, x, y, z }) => washed(b, 5 * WAVE.every + (i / 64) * WAVE.every + k * way + t, x, y, z)));
+        return Number(wet[0]) + 2 * Number(wet[1]);
+      }));
+    }
+    const share = (f: (v: number) => boolean): number => all.flat().filter(f).length / all.flat().length;
+    for (const [i, kind] of KINDS.entries()) for (const bit of [1, 2]) {
+      const wet = all[i].filter((v) => v & bit).length / 64;
+      expect(wet, kind).toBeGreaterThan(0.33);
+      expect(wet, kind).toBeLessThan(0.5);
+    }
+    // The two beaches are out of step: whoever keeps going gets wet at one of them or at none.
+    expect(share((v) => v === 3)).toBeLessThan(0.05);
+    expect(share((v) => v === 0)).toBeGreaterThan(0.15);
+  });
+
+  test('push only where the drawn water stands on the road, up to the last moment', () => {
+    for (const b of beaches) for (let since = -WAVE.warn - 1; since < WAVE.lasts + 1; since += 1 / 30) for (let side = -b.half; side <= b.half; side += 0.5) {
+      const along = b.long / 2;
+      const [x, z] = [b.x + b.tx * along - b.tz * side, b.z + b.tz * along + b.tx * side];
+      const time = when(b, since);
+      const road = 3.2 - WATER_Y;
+      const drawn = levelAt(b, waveAt(b, time).since, side) - road;
+      if (washed(b, time, x, 3.8, z)) expect(drawn, `${since.toFixed(2)} s at ${side} m`).toBeGreaterThan(0.1);
+      // The other way round there may be only a thin film of water, or the thin edge of the front.
+      else if (side > frontAt(b, since) + LIP) expect(drawn, `${since.toFixed(2)} s at ${side} m`).toBeLessThan(0.35);
+    }
+    expect(shapeAt(-WAVE.warn - 1)).toEqual({ crest: 0, level: 0 });
+    expect(shapeAt(WAVE.lasts)).toEqual({ crest: 0, level: 0 });
+  });
+
   test('and the blowholes are the same on two machines, also for a racer whom another one drives', () => {
     const [b] = beaches;
     const [here, there] = [0, 1].map(() => alone('jeep', 'main 12', 300, when(b, 0.8), 2, 22));
@@ -248,6 +324,70 @@ describe('the waves', () => {
     expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeLessThan(0.5);
     for (const race of [here, there]) expect(race.events.filter((e) => e.type === 'wave')).toHaveLength(1);
     for (const race of [here, there]) race.dispose();
+  });
+});
+
+describe('the sign', () => {
+  /** What somebody hears while they drive towards a beach at this pace. A wave comes when they have been on the way for `at` seconds. */
+  const hears = (b: Beach, pace: number, at: number, from = 230): { said: string[]; left: number[]; wet: boolean; close: boolean } => {
+    const race = new Race(track, ['jeep'], 3, 1, 1);
+    const me = race.racers[0];
+    me.vehicle.speed = pace;
+    const [said, left]: [string[], number[]] = [[], []];
+    let [wet, close] = [false, false];
+    const begins = when(b, 0) - at;
+    for (let t = 0; t < 60; t += 0.1) {
+      me.s = net.places[b.fork] - from + pace * t;
+      me.route = track.main;
+      race.time = begins + t;
+      const say = warning(race, 0);
+      if (say?.fork === b.fork && !said.includes(say.words)) {
+        said.push(say.words);
+        left.push((net.places[b.fork] - me.s) / pace);
+      }
+      if (me.s < b.from || me.s > b.to) continue;
+      wet ||= waveAt(b, race.time).state === 2;
+      close ||= [-0.4, 0.4].some((d) => waveAt(b, race.time + d).state === 2);
+    }
+    race.dispose();
+    return { said, left, wet, close };
+  };
+
+  test('tells people to leave only when a wave would catch them, and early enough to choose', () => {
+    let [caught, spared] = [0, 0];
+    for (const b of beaches) for (const pace of [20, 28, 36]) for (let at = 0; at < WAVE.every; at += 1) {
+      const { said, left, wet, close } = hears(b, pace, at);
+      // Whoever misses the water by a hair may be warned or not.
+      if (close && !wet) continue;
+      const why = `${pace} m/s, water after ${at} s`;
+      if (wet) {
+        caught++;
+        expect(said[0], why).toBe(WORDS.fork);
+        // Four seconds are plenty to read four words and to steer.
+        expect(left[0], why).toBeGreaterThan(4);
+      } else {
+        spared++;
+        expect(said, why).toEqual([]);
+      }
+    }
+    expect(Math.min(caught, spared)).toBeGreaterThan(40);
+  });
+
+  test('has other words for those who are past the fork, and none for those on the dry road', () => {
+    const [b] = beaches;
+    // They come out of nowhere behind the fork, so nobody could tell them before.
+    const { said } = hears(b, 28, 6, -60);
+    expect(said).toEqual([WORDS.road]);
+    const race = new Race(track, ['jeep'], 3, 1, 1);
+    const [me] = race.racers;
+    me.vehicle.speed = 28;
+    me.s = b.from - 60;
+    race.time = when(b, -3);
+    me.route = route('main 12');
+    expect(warning(race, 0)?.words).toBe(WORDS.road);
+    me.route = route(b.dry);
+    expect(warning(race, 0)).toBeNull();
+    race.dispose();
   });
 });
 
