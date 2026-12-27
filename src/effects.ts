@@ -295,7 +295,7 @@ export class Effects {
   /** The clown has bitten somebody, a bumper has thrown somebody off, or somebody drives into popcorn. */
   private ridden(e: Extract<RaceEvent, { type: 'bite' | 'bump' | 'corn' }>, on: Playing): void {
     const { fx } = on.stage;
-    const me = !on.demo && e.id === on.mine;
+    const me = !on.demo && !on.after && e.id === on.mine;
     const near = this.heard(e, on);
     const few = this.phone || this.lean ? 0.5 : 1;
     if (e.type === 'bump') on.stage.bump?.(e.bumper);
@@ -316,7 +316,9 @@ export class Effects {
 
   /** Shows and plays something that happened in the race. */
   handle(e: RaceEvent, on: Playing): void {
-    const { stage, race, actors, mine, demo } = on;
+    const { stage, race, actors, demo } = on;
+    // Whoever watches the rest does not drive any more, so what happens to their vehicle is only one more thing on the road.
+    const mine = on.after ? -1 : on.mine;
     // What lies in the crevasses of an arena in the snow is water.
     if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return this.handle({ ...e, type: 'splash' }, on);
     if (e.type === 'flag') return this.flagged(e, on);
@@ -472,7 +474,7 @@ export class Effects {
   }
 
   /** The button of the special move, the bracket around whoever a missile would hit, and the warning about one. Call it after the camera has moved. */
-  trick(dt: number, { race, actors, mine }: Playing, behind: boolean): void {
+  trick(dt: number, { race, actors, mine, after }: Playing, behind: boolean): void {
     const { camera } = this;
     const { moves, racers } = race;
     const me = racers[mine];
@@ -486,8 +488,8 @@ export class Effects {
     document.body.classList.toggle('primed', ready || doom);
     if ((this.preyIn -= dt) <= 0) {
       this.preyIn = 0.1;
-      this.doomed = !!race.pickups?.threatens(me);
-      this.prey = ready && !doom && moveOf(me) === 'missile' && !behind ? moves.target(me)?.id ?? null : null;
+      this.doomed = !after && !!race.pickups?.threatens(me);
+      this.prey = !after && ready && !doom && moveOf(me) === 'missile' && !behind ? moves.target(me)?.id ?? null : null;
     }
     const aim = $('#aim');
     let seen = this.prey !== null && ready;
@@ -504,7 +506,7 @@ export class Effects {
     }
     aim.classList.toggle('on', seen);
     let chaser = Infinity;
-    for (const m of moves.missiles) if (m.at === mine) chaser = Math.min(chaser, camera.position.distanceTo(m.pos as THREE.Vector3));
+    for (const m of moves.missiles) if (!after && m.at === mine) chaser = Math.min(chaser, camera.position.distanceTo(m.pos as THREE.Vector3));
     if (this.doomed && chaser > 40) chaser = 40;
     document.body.classList.toggle('hunted', chaser < Infinity);
     const danger = this.doomed ? DISASTER[race.pickups!.theme] : 'Missile';
