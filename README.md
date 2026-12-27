@@ -136,6 +136,15 @@ last when the clock reaches zero, as the server sees it. A bot that is last uses
 
 Whoever is out watches the others. Going out within the first two minutes pays only a part of the points. People can jump in until shortly before the first one goes.
 
+### Hardcore
+
+A race on any race map in which everybody has one life to spare. It is the spare wheel with the yellow rim at the back of every vehicle. A wreck, a fall off the bike or
+the lava costs it: the wheel flies off, and from then on the vehicle smokes. The next accident is the end. One accident costs only one life,
+however much happens in it, and for three seconds after a respawn nothing does. Being put back on the road costs none.
+
+The first one over the line wins. When nobody gets there, it is whoever got furthest, and those who are out are in the list by how far they got. They are paid for that part of the way,
+so crashing on purpose earns nothing. Bots that have no spare wheel left keep away from the lava. People can take over a bot, with the lives that it has, until the first one is out.
+
 ## Play
 
 ```bash
@@ -240,6 +249,8 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   and `src/watch.ts` picks whom they watch.
 - `src/sim/last.ts` holds the rules of Last One Rolling. When the next one goes follows from when the last one did, so the clock needs no messages of its own.
   `src/lasthud.ts` shows and plays it, and `src/render/fuse.ts` draws the bomb on the roof.
+- `src/sim/hardcore.ts` holds the rules of Hardcore. The computer of whoever drives counts their accidents, and the server takes the lives for them and tells everybody how many are left.
+  `src/render/vehicles/spare.ts` draws the spare wheels.
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper. `src/render/oil.ts` lays
   the oil over the ground, which stays there for 30 seconds.
 - `src/sim/pickups.ts` holds what people can pick up in a race. It finds the places on every race map by itself. The server decides who gets each thing and when a
@@ -283,6 +294,7 @@ finish a race. It also checks that people in a room can lose their connection, c
 ```bash
 npm run balance -- race              # 32 matches on every race map, and as many again with heavy cars
 npm run balance -- last jungle 100   # one map of Last One Rolling
+npm run balance -- hardcore canyon   # one map of Hardcore, with who survives
 npm run balance -- flags ember 200   # one map, with enough matches to change a number for
 ```
 
