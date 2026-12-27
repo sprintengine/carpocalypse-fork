@@ -39,7 +39,7 @@ const PLACES = new Map<MapData, Place[]>([
   // It comes off the cliffs onto the coast road, where that is wide enough to pass it and no ship, cave or bridge is in its way.
   [stormcoast, [
     { kind: 'boulder', x: 239, z: 6, from: -56, run: 40, gone: 26 },
-    { kind: 'boulder', x: -246, z: -233, from: -56, run: 40, gone: 26 },
+    { kind: 'boulder', x: -167, z: -218, from: -56, run: 40, gone: 26 },
     { kind: 'boulder', x: -1221, z: -445, from: -56, run: 40, gone: 26 },
   ]],
   [cauldron, [{ kind: 'ember', x: -104, z: 309 }, { kind: 'ember', x: 270, z: -246 }, { kind: 'ember', x: -207, z: -267 }]],
