@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { RACES } from '../src/music';
-import { isMap, MAP_IDS, mapAfter, mapsFor, trackOf } from '../src/sim/maps';
+import { isMap, mapAfter, mapsFor, modeOn, MODES, modesOf, trackOf } from '../src/sim/maps';
 import { CHECKPOINTS, clear, CRUSHER, FLOOR, onMain, scrapyard, TANKER_START, ZONE } from '../src/sim/maps/scrapyard';
 import { buildProps, shapeOf } from '../src/sim/props';
 import { initPhysics, Race } from '../src/sim/race';
@@ -203,12 +203,14 @@ test('the places for the heist lie on the main road in their order, and each sho
   }
 });
 
-test('nobody is offered the map yet, and no race moves on to it', () => {
-  expect(MAP_IDS).not.toContain('scrapyard');
-  expect(isMap('scrapyard')).toBe(false);
-  for (const mode of ['race', 'flags', 'infected'] as const) {
-    expect(mapsFor(mode)).not.toContain('scrapyard');
-    expect(mapsFor(mode).map((id) => mapAfter(id, mode))).not.toContain('scrapyard');
+test('the map is offered for the heist only, and no other game moves on to it', () => {
+  expect(isMap('scrapyard')).toBe(true);
+  expect(modesOf('scrapyard')).toEqual(['heist']);
+  // Whoever asks for something else there gets the heist.
+  expect(modeOn('scrapyard', 'race')).toBe('heist');
+  for (const mode of MODES) {
+    if (mode === 'heist') expect(mapsFor(mode)).toEqual(['scrapyard']);
+    else expect(mapsFor(mode).flatMap((id) => [id, mapAfter(id, mode)])).not.toContain('scrapyard');
   }
   expect(RACES.scrapyard.length).toBeGreaterThan(1);
 });

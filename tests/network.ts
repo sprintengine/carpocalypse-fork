@@ -4,7 +4,7 @@ import type { Room, Send } from '../src/net/room';
 import type { Ask } from '../src/net/wire';
 import type { Bite } from '../src/sim/cast';
 import type { MapId, Mode } from '../src/sim/maps';
-import { convoyOf } from '../src/sim/convoy';
+import { seatedOf } from '../src/sim/seated';
 import { trackOf } from '../src/sim/maps';
 import { rng } from '../src/sim/noise';
 import { DT, Race, type Racer } from '../src/sim/race';
@@ -133,7 +133,7 @@ export class Friend {
     if (!this.race || this.hidden) return;
     const me = this.race.racers[this.you];
     me.bot = !this.thumbs;
-    const nap = this.busy && convoyOf(this.race)?.nap;
+    const nap = this.busy && seatedOf(this.race)?.nap;
     if (nap) nap.tick(this.busy!());
     for (this.acc += 0.016 * PACE; this.acc >= DT; this.acc -= DT) {
       this.thumbs?.(me);

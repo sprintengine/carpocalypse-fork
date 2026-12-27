@@ -3,6 +3,7 @@ import { DT, Race, type Racer } from '../sim/race';
 import { CAST, isBite, type Bite } from '../sim/cast';
 import { seats } from '../sim/crew';
 import { gearFrom, type Gear } from '../sim/gear';
+import { heistOf } from '../sim/heist';
 import { OUTBREAK } from '../sim/infected';
 import { isMap, mapAfter, modeOn, trackOf, type MapId, type Mode } from '../sim/maps';
 import { teamed, teamOf } from '../sim/teams';
@@ -290,6 +291,9 @@ export class Room {
       const beside = free.filter((r) => theirs.includes(side[r.id]));
       if (beside.length) return beside;
     }
+    const game = heistOf(race!);
+    // Nobody gets a tanker that somebody else has already brought into trouble, as long as there is anything else.
+    if (game) return [free, spare].map((all) => all.filter((r) => !game.isTanker(r))).find((all) => all.length) ?? spare;
     // Whoever leaves the room and comes in again is a stranger to it. Where people can be out for good, strangers first get the racers that others have left behind.
     const left = race!.rules && !race!.contest ? free.filter((r) => [...this.had.values()].includes(r.id)) : [];
     return [left, free, spare].find((all) => all.length)!;
@@ -328,7 +332,7 @@ export class Room {
     const far = race.teams ? on : race.infected ? (r: Racer): number => Number(race.infected!.sick(r)) : (r: Racer): number => Math.abs(r.progress - at);
     const { id } = race.crew ? this.seatFor(p, bots) : bots.reduce((a, b) => (far(b) < far(a) ? b : a));
     // What a bot has done so far is not theirs, or they would be paid for it.
-    if (this.had.get(p.token) !== id) race.teams?.anew(id);
+    if (this.had.get(p.token) !== id) (race.teams ?? heistOf(race))?.anew(id);
     this.had.set(p.token, id);
     Object.assign(p, { id, ready: false, spell: (p.spell + 1) % 256, heardAt: this.now(), stamp: 0, stampAt: this.now(), mine: null });
     while (this.names.length <= id) this.names.push('');
