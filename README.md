@@ -125,6 +125,17 @@ giant one in the middle throws people 20 metres up, and the high road along each
 
 Friends have a ring under them and a round disc over them. Foes have arrows and a triangle.
 
+### Last One Rolling
+
+Twenty start on a map with laps: Red Canyon, The Cauldron or Drowned Jungle. There is no finish. After 30 seconds whoever is last blows up, and then
+somebody goes every 12 seconds, until one is left. That takes four minutes. Being lapped changes nothing, and neither does the lava, except for the time that it costs.
+
+Whoever is last has a bomb with a burning fuse on the roof, which everybody sees, and a red ring on the small map. On their own screen the
+edge glows red, the clock is large, and the beeps get faster and faster. All of that is gone as soon as they pass somebody. What counts is who is
+last when the clock reaches zero, as the server sees it. A bot that is last uses all that it has, and those just ahead of it get in its way, but not in an easy game.
+
+Whoever is out watches the others. Going out within the first two minutes pays only a part of the points. People can jump in until shortly before the first one goes.
+
 ## Play
 
 ```bash
@@ -217,6 +228,10 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   `src/render/calamity.ts` draws it.
 - `src/sim/flags.ts` holds the rules of capture the flag: flags, health, scores and the end of a match. A map that has an `arena`
   is played that way. `nav.ts` finds the way over such a map, `raiders.ts` drives the bots there, and with friends only the server decides.
+- `src/sim/rules.ts` is what every game answers that is more than a plain race, and `src/sim/roads.ts` lists those that are played on roads. `out.ts` takes whoever is out off the road,
+  and `src/watch.ts` picks whom they watch.
+- `src/sim/last.ts` holds the rules of Last One Rolling. When the next one goes follows from when the last one did, so the clock needs no messages of its own.
+  `src/lasthud.ts` shows and plays it, and `src/render/fuse.ts` draws the bomb on the roof.
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper. `src/render/oil.ts` lays
   the oil over the ground, which stays there for 30 seconds.
 - `src/sim/pickups.ts` holds what people can pick up in a race. It finds the places on every race map by itself. The server decides who gets each thing and when a
@@ -259,6 +274,7 @@ finish a race. It also checks that people in a room can lose their connection, c
 
 ```bash
 npm run balance -- race              # 32 matches on every race map, and as many again with heavy cars
+npm run balance -- last jungle 100   # one map of Last One Rolling
 npm run balance -- flags ember 200   # one map, with enough matches to change a number for
 ```
 
