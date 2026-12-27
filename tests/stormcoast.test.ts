@@ -150,7 +150,7 @@ describe('the scenery', () => {
     expect(solid.length).toBeGreaterThan(50);
     for (const p of solid) for (const r of track.routes) for (const q of r.samples) {
       if (!q.solid || Math.abs(q.x - p.x) > 20) continue;
-      expect(Math.hypot(q.x - p.x, q.z - p.z) - q.half, `${p.kind} at ${p.x.toFixed()}, ${p.z.toFixed()}, beside ${r.name}`).toBeGreaterThan(5);
+      expect(Math.hypot(q.x - p.x, q.z - p.z) - q.half, `${p.kind} at ${p.x.toFixed()}, ${p.z.toFixed()}, beside ${r.name}`).toBeGreaterThan(['ledge', 'hut'].includes(p.kind) ? 7 : 5);
     }
   });
 

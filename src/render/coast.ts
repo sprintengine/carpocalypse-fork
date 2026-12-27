@@ -143,6 +143,10 @@ export function coastGround(track: Track, props: Prop[]): TileLook {
         vec3 grass = mix(vec3(0.17,0.225,0.175), vec3(0.36,0.375,0.235), n2 * 0.4 + big * 0.55) * (1.0 + dGrass.w * 0.62);
         // Brown heather grows in patches.
         grass = mix(grass, vec3(0.29,0.215,0.195) * (0.8 + 0.5 * n2), smoothstep(0.52, 0.66, fb(p * 0.09 + 11.0)) * 0.6);
+        // Yellow grass on the dry humps, and moss that is nearly bright where the wet gathers.
+        float humps = smoothstep(0.52, 0.68, n1 * 0.55 + big * 0.5), moss = smoothstep(0.47, 0.36, big * 0.6 + n2 * 0.4);
+        grass = mix(grass, vec3(0.40,0.345,0.19) * (0.75 + 0.5 * n2), humps * 0.62);
+        grass = mix(grass, vec3(0.16,0.30,0.12) * (0.8 + 0.6 * n2), moss * 0.8);
         vec3 stony = mix(vec3(0.25,0.27,0.27), vec3(0.40,0.41,0.39), n1) * (1.0 + dRoad.w * 0.8);
         float green = smoothstep(0.46, 0.66, big * 0.7 + n1 * 0.45 - steep * 0.6) * smoothstep(0.42, 0.62, vL.y) * smoothstep(3.4, 6.0, vW.y + n1 * 2.0);
         vec3 col = mix(stony, grass, green);

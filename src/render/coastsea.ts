@@ -256,9 +256,9 @@ function breaker(b: Beach, ground: THREE.Texture, track: Track, phone: boolean):
 }
 
 /** The blowholes: a wet black hole with a ring around it that everybody can see, water that boils in it, and then the column. */
-function blowholes(track: Track, shore: Shore): { add: THREE.Object3D[]; states: THREE.Vector4[] } {
+function blowholes(track: Track, shore: Shore, phone: boolean): { add: THREE.Object3D[]; states: THREE.Vector4[] } {
   const states = shore.holes.map(() => new THREE.Vector4());
-  const list = shore.holes.map((h) => ({ x: h.x, y: track.heightAt(h.x, h.z), z: h.z, size: 22 }));
+  const list = shore.holes.map((h) => ({ x: h.x, y: track.heightAt(h.x, h.z), z: h.z }));
   const uniforms = { uT: clock, uTile: { value: noiseTile() }, uHole: { value: states } };
   const [pos, uv, idx]: number[][] = [[], [], []];
   list.forEach((h, k) => {
@@ -307,26 +307,55 @@ function blowholes(track: Track, shore: Shore): { add: THREE.Object3D[]; states:
       }`,
   }));
   pool.renderOrder = 1.55;
-  const jets = upright(list, () => 0);
-  jets.setAttribute('aSeed', new THREE.InstancedBufferAttribute(Float32Array.from(list, (_, i) => i), 1));
-  const column = new THREE.Mesh(jets, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms, vertexShader: UPRIGHT(0.72),
-    fragmentShader: /* glsl */ `varying vec2 vU; varying float vS, vFar; uniform float uT; uniform sampler2D uTile; uniform vec4 uHole[${list.length}];
+  // The column is round: three torn coats of water, one in the other, so that it looks the same from every side.
+  const coats = new THREE.InstancedBufferGeometry();
+  const [round, rows] = phone ? [12, 9] : [20, 16];
+  const [cp, ci]: number[][] = [[], []];
+  for (let c = 0; c < 3; c++) for (let j = 0; j <= rows; j++) for (let i = 0; i <= round; i++) {
+    const k = cp.length / 3;
+    cp.push(i / round, j / rows, c);
+    if (i < round && j < rows) ci.push(k, k + 1, k + round + 1, k + 1, k + round + 2, k + round + 1);
+  }
+  coats.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3));
+  coats.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((h, i) => [h.x, h.y, h.z, i])), 4));
+  coats.setIndex(ci);
+  coats.instanceCount = list.length;
+  const column = new THREE.Mesh(coats, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms,
+    vertexShader: /* glsl */ `attribute vec4 aAt; varying vec3 vP, vN, vV; varying vec2 vHole; uniform float uT; uniform sampler2D uTile; uniform vec4 uHole[${list.length}];
+      vec3 at(float turn, float y, float coat, float since){
+        // It shoots up at once, stands for a moment, and falls back as rain. The outer coats are lower and wider.
+        float tall = 17.0 * min(1.0, since * 3.4) * (1.0 - 0.3 * smoothstep(1.0, 2.0, since)) * (1.0 - coat * 0.16);
+        float a = turn * 6.28318;
+        vec2 way = vec2(cos(a), sin(a));
+        // The noise is read along a circle, so that it closes behind.
+        float n = textureLod(uTile, way * 0.055 + vec2(aAt.w * 0.37 + coat * 0.21, y * 0.16 - since * 0.34), 1.0).r - 0.5;
+        float fine = textureLod(uTile, way * 0.16 + vec2(coat * 0.4, y * 0.55 - since * 0.9), 0.0).r - 0.5;
+        // Wide at the foot, narrow in the middle, and a plume at the top that the wind takes along.
+        float wide = (1.25 + 1.9 * exp(-y * 8.0) + 2.3 * smoothstep(0.3, 1.0, y) * smoothstep(0.1, 0.8, since)) * (0.72 + coat * 0.32);
+        wide *= max(0.1, 1.0 + n * 1.6 + fine * 0.45) * (1.0 - smoothstep(0.86, 1.0, y) * 0.8);
+        vec2 wind = vec2(0.87, -0.5) * y * y * (0.8 + since * 1.6);
+        return vec3(way.x * wide + wind.x, y * tall + n * 2.6 * y, way.y * wide + wind.y);
+      }
       void main(){
-        vec4 hole = uHole[int(vS + 0.5)];
-        // It shoots up at once, stands for a moment, and falls back as rain.
-        float since = hole.z, up = min(1.0, since * 3.4) * (1.0 - 0.25 * smoothstep(1.0, 2.0, since)), gone = smoothstep(2.3, 1.1, since) * step(0.0, since);
-        float y = vU.y / max(up, 0.02), x = (vU.x - 0.5) * 2.0;
-        float a = texture2D(uTile, vec2(x * 0.11 + vS * 0.3, y * 0.10 - since * 0.42)).r, b = texture2D(uTile, vec2(x * 0.31 - vS * 0.2, y * 0.26 - since * 0.75)).r;
-        // Wide at the foot, narrow in the middle, and a plume at the top.
-        float wide = 0.34 + 0.40 * exp(-y * 7.0) + 0.42 * smoothstep(0.35, 1.0, y) * smoothstep(0.1, 0.8, since);
-        float body = 1.0 - abs(x) / wide + (a - 0.5) * 1.7 + (b - 0.5) * 1.1 - smoothstep(0.78, 1.0, y) * 1.2;
-        float f = smoothstep(0.05, 0.75, body) * step(y, 1.0) * gone * step(0.001, hole.y + step(since, 2.3));
-        // Small spouts jump up while it boils.
-        float spit = smoothstep(0.16, 0.0, vU.y + (a - 0.5) * 0.14) * smoothstep(0.30, 0.05, abs(x + (b - 0.5) * 0.3)) * hole.x * (0.6 + 0.4 * sin(uT * 17.0 + vS * 3.0));
-        f = max(f, spit * 0.9);
-        vec3 c = mix(vec3(0.40,0.52,0.54), vec3(0.93,0.97,0.96), smoothstep(0.1, 0.9, body * 0.6 + b * 0.5 + (0.5 - vU.x) * 0.2));
-        gl_FragColor = vec4(c, f * 0.95 * exp(-vFar * 0.0009));
+        vec4 hole = uHole[int(aAt.w + 0.5)]; float since = hole.z;
+        vec3 p = at(position.x, position.y, position.z, since);
+        vN = cross(at(position.x, position.y + 0.04, position.z, since) - p, at(position.x + 0.04, position.y, position.z, since) - p);
+        vP = position; vHole = vec2(since, smoothstep(2.3, 1.2, since) * step(0.0, since));
+        vec3 w = p + aAt.xyz; vV = cameraPosition - w;
+        gl_Position = vHole.y > 0.0 ? projectionMatrix * viewMatrix * vec4(w, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `varying vec3 vP, vN, vV; varying vec2 vHole; uniform sampler2D uTile;
+      void main(){
+        float since = vHole.x, y = vP.y, a = vP.x * 6.28318, far = length(vV);
+        vec2 way = vec2(cos(a), sin(a));
+        float hair = texture2D(uTile, way * 0.14 + vec2(vP.z * 0.3, y * 0.42 - since * 0.62)).r, drops = texture2D(uTile, way * 0.42 + vec2(vP.z * 0.5, y * 1.5 - since * 1.5)).r;
+        float face = abs(dot(normalize(vN + 1e-5), vV / far));
+        // Holes tear it open, more of them towards the top and in the outer coats. Its outline is soft.
+        float body = hair * 0.62 + drops * 0.52 + 0.17 - vP.z * 0.105 - smoothstep(0.35, 1.0, y) * 0.20 - (1.0 - vHole.y) * 0.4;
+        float f = smoothstep(0.40, 0.60, body) * smoothstep(0.12, 0.72, face) * smoothstep(1.0, 0.82, y) * vHole.y;
+        vec3 c = mix(vec3(0.24,0.36,0.39), vec3(0.88,0.93,0.92), smoothstep(0.36, 0.72, hair * 0.7 + drops * 0.35 + (face - 0.5) * 0.12));
+        gl_FragColor = vec4(c, f * 0.86 * exp(-far * 0.0009));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -372,7 +401,7 @@ export function coastSea(track: Track, ground: THREE.Texture, phone: boolean, r:
   const { beaches, holes } = shore!;
   const fronts = beaches.map((b) => new THREE.Vector4(b.shore, b.long, b.shore, 0));
   const waves = beaches.map((b) => breaker(b, ground, track, phone));
-  const jets = blowholes(track, shore!);
+  const jets = blowholes(track, shore!, phone);
   const mist = spray(track, phone, r);
   let last = 0;
   return {

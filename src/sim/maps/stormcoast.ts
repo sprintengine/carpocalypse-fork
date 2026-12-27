@@ -2,7 +2,7 @@ import type { Shore } from '../surf';
 import { coastLand } from './coastland';
 import { beside, HALF, onCoast } from './coastroute';
 import { allPlaces, coastWays, FINISH, HOLES, MAIN, WAVES } from './coastways';
-import { SHAPES, wild, works } from './coastworks';
+import { bank, SHAPES, wild, works } from './coastworks';
 import type { MapData, Net } from './map';
 
 /**
@@ -14,7 +14,7 @@ import type { MapData, Net } from './map';
 /** The road is wet, and lies between snow and ice. On a drier one bikes win more than half of the races. */
 const GRIP = 0.65;
 /** The waves on the second stretch come this many seconds before those on the first one, so that nobody meets both or neither by driving at the usual pace. */
-const AHEAD = 9;
+const AHEAD = 14;
 
 let net: Net | null = null;
 let shore: Shore | null = null;
@@ -46,7 +46,7 @@ export const stormcoast: MapData = {
   branches: [],
   river: [],
   startS: 62,
-  land: coastLand,
+  land: (x, z) => Math.max(coastLand(x, z), bank(x, z)),
   ground: () => [0, 0, 0],
   surface: () => 'mud',
   grip: () => GRIP,

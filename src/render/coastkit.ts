@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { HUT } from '../sim/maps/coastworks';
+import { noise } from '../sim/noise';
 import type { Prop } from '../sim/props';
 import { clock } from './hell';
 import { mat, type XYZ } from './kit';
@@ -85,19 +87,62 @@ function lamp(): THREE.BufferGeometry {
   return join(new Pieces().rod(0.13, [0, -0.5, 0], [0, 5.6, 0], '#20272a', 0, 6, 0.08).rod(0.06, [0, 5.3, 0], [-2.3, 5.75, 0], '#20272a', 0, 5)
     .box([0.62, 0.14, 0.44], [-2.35, 5.72, 0], '#161b1d').box([0.5, 0.26, 0.34], [-2.35, 5.52, 0], '#ffc14d', 5).list);
 }
-/** All posts and lamps beside the road, in batches that lie near each other. */
-export function posts(props: Prop[], material: THREE.Material): THREE.InstancedMesh[] {
-  const shapes = { marker: marker(), lamp: lamp() };
+/** A hut of tarred boards with a lit window and a crooked chimney. */
+function hut(): THREE.BufferGeometry {
+  const { wide: w, long: l, high: h, foot } = HUT;
+  const k = new Pieces().box([w * 2, h, l * 2], [0, h / 2, 0], '#4a3a30').box([w * 2 + 0.3, foot, l * 2 + 0.3], [0, 0.15 - foot / 2, 0], '#5d625f').roof(w * 2 + 1.1, 1.7, l * 2 + 0.9, [0, h, 0], '#7a3a2c');
+  // Boards on the corners and around the windows are paler, and one patch of the wall is new.
+  for (const x of [-w, w]) for (const z of [-l, l]) k.box([0.2, h, 0.2], [x, h / 2, z], '#b9ad95');
+  for (const x of [-w, w]) k.box([0.12, 1.15, 1.35], [x, 1.55, -1], '#cfc4ab').box([0.16, 0.85, 1.05], [x, 1.55, -1], '#ffc561', 2.4).box([0.12, 1.9, 0.95], [x, 0.98, 1.2], '#2d5358');
+  for (const z of [-l, l]) k.box([1.2, 0.9, 0.14], [0.2, 1.6, z], '#ffc561', 1.8).box([1.5, 0.12, 0.2], [0.2, 1.1, z], '#cfc4ab');
+  return join(k.box([1.6, 0.8, 0.1], [-0.9, 0.7, l + 0.03], '#8a7a62').box([0.6, 1.7, 0.6], [w * 0.45, h + 1.25, -l * 0.5], '#6b6f6c').list);
+}
+/** A cushion of leaves or twigs with a rough outline. */
+function tuft(size: XYZ, at: XYZ, seed: number, colour: string, k: Pieces): void {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    const f = 0.8 + 0.5 * noise(x * 2.1 + seed, z * 2.1 + y * 1.6 + seed);
+    p.setXYZ(i, x * f * size[0] + at[0], y * f * size[1] + at[1], z * f * size[2] + at[2]);
+  }
+  g.computeVertexNormals();
+  k.add(g, colour);
+}
+/** A thorn tree that the wind has pressed over towards its Z, with all of its leaves on that side. */
+function thorn(phone: boolean): THREE.BufferGeometry {
+  const k = new Pieces();
+  const seg = phone ? 4 : 6;
+  k.rod(0.19, [0, -0.6, 0], [0.05, 1.1, 0.45], '#4a4038', 0, seg, 0.15).rod(0.15, [0.05, 1.1, 0.45], [-0.05, 2.0, 1.5], '#4a4038', 0, seg, 0.1).rod(0.1, [-0.05, 2.0, 1.5], [0.1, 2.4, 2.9], '#4a4038', 0, seg, 0.04);
+  k.rod(0.09, [0.05, 1.2, 0.5], [0.85, 2.0, 1.6], '#4a4038', 0, 4, 0.03).rod(0.08, [0, 1.6, 1], [-0.8, 2.3, 2.1], '#4a4038', 0, 4, 0.03);
+  tuft([0.95, 0.42, 1.35], [0.05, 2.5, 2.3], 1, '#4d5a35', k);
+  tuft([0.7, 0.34, 1.0], [0.85, 2.15, 1.9], 4, '#5d6a3b', k);
+  if (!phone) tuft([0.65, 0.32, 1.0], [-0.8, 2.4, 2.3], 7, '#44502f', k);
+  return join(k.list);
+}
+/** Low scrub, partly in flower. */
+function scrub(phone: boolean): THREE.BufferGeometry {
+  const k = new Pieces();
+  tuft([0.75, 0.5, 1.0], [0, 0.25, 0.2], 11, '#5a6338', k);
+  tuft([0.55, 0.36, 0.8], [0.7, 0.18, 0.5], 14, '#7a4a5e', k);
+  if (!phone) tuft([0.5, 0.32, 0.7], [-0.65, 0.16, 0.6], 17, '#8a7433', k);
+  return join(k.list);
+}
+/** What `posts` draws. Nothing else has to. */
+export const POSTS = ['marker', 'lamp', 'hut', 'thorn', 'scrub'];
+/** All posts and lamps beside the road, and the huts and trees on the side of the land, in batches that lie near each other. */
+export function posts(props: Prop[], material: THREE.Material, phone: boolean): THREE.InstancedMesh[] {
+  const shapes: Record<string, THREE.BufferGeometry> = { marker: marker(), lamp: lamp(), hut: hut(), thorn: thorn(phone), scrub: scrub(phone) };
   const batches = new Map<string, Prop[]>();
   for (const p of props) {
     if (!(p.kind in shapes)) continue;
     const key = `${p.kind}|${Math.floor(p.x / 260)}|${Math.floor(p.z / 260)}`;
     batches.get(key)?.push(p) ?? batches.set(key, [p]);
   }
-  const [m, q, up, one] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 1, 1)];
+  const [m, q, up] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(0, 1, 0)];
   return [...batches].map(([key, list]) => {
-    const mesh = new THREE.InstancedMesh(shapes[key.split('|')[0] as keyof typeof shapes], material, list.length);
-    list.forEach((p, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), one)));
+    const mesh = new THREE.InstancedMesh(shapes[key.split('|')[0]], material, list.length);
+    list.forEach((p, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), new THREE.Vector3(p.scale, p.scale, p.scale))));
     mesh.computeBoundingSphere();
     return still(mesh);
   });

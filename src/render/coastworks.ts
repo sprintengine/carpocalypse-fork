@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { along, BEACON, CAVES, from, GATE, HOUSES, LIGHTHOUSE, PIECE, SHED, shedAt, spot, STACK, standing, VAULT, type Frame } from '../sim/maps/coastworks';
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
+import { along, BEACON, CAVES, from, funnel, GATE, HOUSES, LIGHTHOUSE, PIECE, SHED, shedAt, slabPoints, SLABS, spot, STACK, standing, VAULT, type Frame } from '../sim/maps/coastworks';
 import { lerp, noise, rng, smoothstep } from '../sim/noise';
 import type { Prop } from '../sim/props';
 import { type Track, WATER_Y } from '../sim/track';
@@ -9,6 +10,7 @@ import { coastSea } from './coastsea';
 import { ships } from './coastships';
 import type { Particles } from './fx';
 import { clock } from './hell';
+import { plantGeometry } from './plants';
 import type { XYZ } from './kit';
 import { boulderGeometry, noiseTile, rockMaterial } from './rock';
 import { join } from './weld';
@@ -79,6 +81,24 @@ function caves(phone: boolean, lamps: Light[], pieces: Pieces[]): THREE.Mesh[] {
     for (let k = 0; k < light.length; k += 2) light[k] = 0;
     const parts = [hall, lit(sheet(rows, cols - 1, rock), () => 1, cols)];
     for (const end of [0, 1]) parts.push(lit(sheet(1, cols - 1, (k, j) => (k ? rock(end * rows, j) : wall(end * rows, j)), undefined, end === 1), () => 0.9, cols));
+    // The rock before the mouths, from its face over its top to the back.
+    for (const end of [0, 1] as const) for (const side of [-1, 1]) {
+      const [mouth, back, tip] = funnel(c, end, side).map(({ p, x, y }): XYZ => from(p, x, y));
+      const [rows, up] = phone ? [6, 3] : [11, 5];
+      const across = side * (end ? 1 : -1);
+      const { tx, tz } = funnel(c, end, side)[0].p;
+      const wing = sheet(rows, up + 4, (i, j) => {
+        const t = i / rows;
+        const [a, b] = [mouth, back].map((q): XYZ => [lerp(q[0], tip[0], t), lerp(q[1], tip[1], t), lerp(q[2], tip[2], t)]);
+        const f = max(0, j - up) / 4;
+        // It is rough on the side away from the road only, because there is where the solid rock is.
+        const out = j < up ? 0.15 + 0.9 * max(0, noise(i * 0.8 + c.to + side * 9, j * 0.9)) * (i % rows ? 1 : 0.2) : 0.3;
+        const rise = j < up ? 0 : 0.1 + 2.6 * max(0, noise(i * 0.75 + side * 5, j * 0.5 + c.from) + 0.25);
+        const y = j < up ? lerp(a[1] - 9, a[1], j / up) : a[1] + rise - f * f * f * 9;
+        return [lerp(a[0], b[0], f) - tz * side * out, y, lerp(a[2], b[2], f) + tx * side * out];
+      }, undefined, across > 0);
+      parts.push(lit(wing, () => 0.95, up + 5));
+    }
     const mesh = new THREE.Mesh(join(parts), mat);
     mesh.castShadow = mesh.receiveShadow = true;
 
@@ -335,6 +355,20 @@ export function stackGeometry(variant: number, light: boolean): THREE.BufferGeom
   return boulderGeometry(variant, light).scale(1, STACK, 1);
 }
 
+/** What the land of the coast has of its own: ledges of the slabs that are solid, rocks in the sea, and fences like everywhere. */
+export function coastGeometry(kind: string, variant: number, light: boolean): THREE.BufferGeometry {
+  if (kind === 'fence') return plantGeometry(kind, variant, light);
+  if (kind === 'stack') return stackGeometry(variant, light);
+  // Sharp edges, because this rock has only just broken. It is exactly what is solid.
+  return join(SLABS.map((_, i) => {
+    const pts = slabPoints(variant, i);
+    const g = new ConvexGeometry(Array.from({ length: pts.length / 3 }, (_, k) => new THREE.Vector3().fromArray(pts, k * 3))).deleteAttribute('uv');
+    const y = g.attributes.position;
+    g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: y.count * 3 }, (_, k) => 0.8 + 0.35 * max(0, min(1, y.getY(Math.floor(k / 3)) - SLABS[i].at[1] + 0.4))), 3));
+    return g;
+  }));
+}
+
 /** Everything of the coast that is not land, road or sky. */
 export function coastThings(track: Track, props: Prop[], ground: THREE.Texture, phone: boolean): { add: THREE.Object3D[]; small: THREE.Object3D[]; tick: (eye: THREE.Vector3) => void; timed: (time: number, eye: THREE.Vector3, fx: Particles) => void } {
   const r = rng(77);
@@ -349,7 +383,7 @@ export function coastThings(track: Track, props: Prop[], ground: THREE.Texture, 
   const sea = coastSea(track, ground, phone, r);
   const wet = rain(phone, r);
   const shine = halos(lamps);
-  const poles = posts(props, glow);
+  const poles = posts(props, glow, phone);
   const land = beyond(track);
   const roofs = CAVES.map((c) => { const road = along(c.way); return Array.from({ length: 12 }, (_, i) => road(lerp(c.from, c.to, i / 11))); });
   let [under, last] = [0, 0];

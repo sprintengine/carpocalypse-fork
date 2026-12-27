@@ -10,7 +10,7 @@ corners, for whoever dares.
 
 Storm Coast is one way: seven kilometres down black cliffs at dusk, in a storm, from Lamp Head to a harbour whose lighthouse can
 be seen from far away. High roads of planks run beside the coast road, over wrecked ships and off a broken pier, and three old tunnels cut through the rock.
-Every 22 seconds a wave washes over the low road in two places. The sea draws back first and a wall of foam rises for five
+Every 32 seconds a wave washes over the low road in two places. The sea draws back first and a wall of foam rises for five
 seconds, so there is time to take the high road, which stays dry. Water shoots up through holes in the rock, and throws whoever is on top.
 
 Play local, alone against bots, or play online. Up to twenty people can race together, and bots fill

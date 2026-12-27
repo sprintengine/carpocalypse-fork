@@ -325,7 +325,7 @@ export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = 
     const gk = `${kind}|${v}`;
     if (!geos.has(gk)) geos.set(gk, kind === 'rock' ? boulderGeometry(Number(v), light) : make(kind as PropKind, Number(v), light));
     const lit = list.flatMap((i) => [shade.sun(props[i].x, props[i].y + 1.5, props[i].z), shade.sky(props[i].x, props[i].y + 1, props[i].z)]);
-    const mesh = new THREE.InstancedMesh(withLight(geos.get(gk)!, lit), kind === 'rock' || kind === 'stack' ? stone : mat, list.length);
+    const mesh = new THREE.InstancedMesh(withLight(geos.get(gk)!, lit), ['rock', 'stack', 'ledge'].includes(kind) ? stone : mat, list.length);
     mesh.name = kind;
     list.forEach((i, slot) => {
       const p = props[i];

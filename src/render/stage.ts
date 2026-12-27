@@ -9,7 +9,8 @@ import { free } from './kit';
 import { buildClutter, buildCliffScenery, buildDressing, buildGround, buildScenery, buildSky, buildStrips } from './land';
 import { buildArena } from './arena';
 import { COAST, coastGround, coastLines, coastPiste, coastShade, coastSky } from './coast';
-import { coastThings, stackGeometry } from './coastworks';
+import { POSTS } from './coastkit';
+import { coastGeometry, coastThings } from './coastworks';
 import { columns, HELL, hazards, hellAir, hellGround, hellLava, hellPiste, hellSky, hellTick } from './hell';
 import { dunesAir, dunesGround, dunesSky, dunesStacks, dunesThings, SAND } from './dunes';
 import { FROST, frostGround, frostWater } from './frost';
@@ -102,7 +103,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean): Stage {
   const frost = track.map.arena?.look === 'ice';
   const yard = track.map.arena?.look === 'yard';
   const scenery = jungle ? buildScenery(props, shade, phone, true, 'damp', jungleGeometry, ['giant', 'clump'])
-    : scrap ? buildScenery(props, shade, phone, true, 'sand', scrapGeometry, OWN) : coast ? buildScenery(props, shade, phone, true, 'wet', (_, v, light) => stackGeometry(v, light), ['marker', 'lamp']) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined);
+    : scrap ? buildScenery(props, shade, phone, true, 'sand', scrapGeometry, OWN) : coast ? buildScenery(props, shade, phone, true, 'wet', coastGeometry, POSTS) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined);
   const strips = buildStrips(track);
   const fx = new Particles(phone ? 600 : 1600, bed, track.world);
   const group = new THREE.Group();
