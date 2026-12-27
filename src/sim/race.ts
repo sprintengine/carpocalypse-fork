@@ -338,13 +338,13 @@ export class Race {
     });
 
     this.crew = mode === 'convoy' ? new Crew(people, seed, sides) : null;
-    // People start in the middle of the grid, so there is somebody to chase and somebody behind.
+    // Everybody draws lots for their place, so anybody can start in front or at the back. The lots of people come from dice of
+    // their own, so that a race is otherwise the same for a seed, however many people are in it.
     const slots = Array.from({ length: count }, (_, i) => i);
-    const mid = Math.floor(count * 0.6);
-    // The same bots come to every race, so they draw lots for their places.
+    const lots = rng(seed * 17 + 5);
     for (let id = 0; id < count; id++) {
       const person = id < people.length;
-      const slot = this.crew ? this.crew.slot[id] : person ? slots.splice(Math.min(mid - id, slots.length - 1), 1)[0] : slots.splice(Math.floor(this.rand() * slots.length), 1)[0];
+      const slot = this.crew ? this.crew.slot[id] : slots.splice(Math.floor((person ? lots : this.rand)() * slots.length), 1)[0];
       const { arena } = track.map;
       const mind = person ? null : this.castOf(id);
       const kind = mind ? mind.kind : people[id];

@@ -36,6 +36,9 @@ A hit on a wheel knocks that wheel off. You can drive on with three, slower and 
 after ten seconds. Losing a second wheel, a very big crash or lying on the roof makes a wreck: the driver flies out, all the wheels
 come off, and the vehicle is back on the road after a few seconds.
 
+Everybody draws lots for their place at the start, so you may stand in the front row or in the last one. In Convoy the slow vehicles
+always stand in front, and the lots only say on which side of the road.
+
 A bomb or a missile takes the back wheel off a bike. The rider scrapes along on its tail for ten seconds, at about two thirds of the speed, and
 the next hit throws them off. A crash throws them off at once.
 

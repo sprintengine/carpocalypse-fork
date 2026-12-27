@@ -104,7 +104,7 @@ test('nobody can hit whoever is out, or be angry with them, and their wreck sets
   race.step();
   expect(race.bombs.list.some((q) => q.id === 99)).toBe(true);
   expect(b.vehicle.body.linvel().y).toBeLessThan(still + 2);
-  const bot = race.racers[4];
+  const bot = race.racers.find((r) => r.bot && !r.fury)!;
   for (let i = 0; i < 200; i++) race.feuds.wrong(bot, b, 1);
   expect(bot.fury).toBeNull();
   // A disaster is never for them either.
