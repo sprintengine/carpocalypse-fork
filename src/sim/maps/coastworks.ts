@@ -1,6 +1,6 @@
 import { clamp, lerp } from '../noise';
 import { rockPoints, type PropShape } from '../props';
-import { lie } from './coastland';
+import { coastLand, lie } from './coastland';
 import { beside, HALF, hill, onCoast, STEP } from './coastroute';
 import { coastWays, farOf, FINISH, MAIN, PLACES } from './coastways';
 import type { Scatter } from './map';
@@ -45,11 +45,11 @@ export interface Ship { way: string; from: number; to: number; bow: 1 | -1; nose
 /** To the side of the coast road a hull reaches just past the planks, so that there are five metres between them. */
 const EDGE = 5.9;
 export const SHIPS: Ship[] = [
-  { way: 'wreck', from: 106, to: 142, bow: -1, nose: 13, left: -11, right: EDGE, deep: 9, colour: '#2c4a50', band: '#8d9a94', house: { side: -1, from: 0.55, to: 0.8, floors: 1 } },
+  { way: 'wreck', from: 112, to: 148, bow: -1, nose: 13, left: -11, right: EDGE, deep: 9, colour: '#2c4a50', band: '#8d9a94', house: { side: -1, from: 0.55, to: 0.8, floors: 1 } },
   { way: 'wreck', from: 184, to: 220, bow: -1, nose: 13, left: -11, right: EDGE, deep: 9, colour: '#5a4326', band: '#a8895a', house: { side: -1, from: 0.5, to: 0.78, floors: 1 } },
   { way: 'wreck', from: 274, to: 368, bow: -1, nose: 27, left: -15.5, right: EDGE, deep: 9.5, colour: '#7c2b20', band: '#2a2422', house: { side: -1, from: 0.68, to: 0.93, floors: 3 }, crane: 0.34 },
   { way: 'pier', from: 247, to: 300, bow: 1, nose: 14, left: -6.2, right: 14, deep: 18.5, colour: '#5b4a3c', band: '#20292c', house: { side: 1, from: 0.12, to: 0.42, floors: 3 } },
-  { way: 'last ship', from: 86, to: 226, bow: 1, nose: 34, left: -15.5, right: EDGE, deep: 9.5, colour: '#27404f', band: '#8a2f22', house: { side: -1, from: 0.06, to: 0.24, floors: 4 }, crane: 0.55 },
+  { way: 'last ship', from: 96, to: 226, bow: 1, nose: 34, left: -15.5, right: EDGE, deep: 9.5, colour: '#27404f', band: '#8a2f22', house: { side: -1, from: 0.06, to: 0.24, floors: 4 }, crane: 0.55 },
 ];
 /** The house of a ship stays this far from the middle of the road on its deck. */
 const HOUSE = 7.4;
@@ -90,6 +90,8 @@ export const houseOf = (s: Ship): [near: number, far: number] => [HOUSE, Math.ab
 
 /** The lighthouse stands on a rock in front of the harbour, and its light can be seen from the whole north coast. */
 export const LIGHTHOUSE = { d: 7290, off: 27, rock: 8.5, foot: 5.5, wide: 4.2, narrow: 2.7, high: 41 };
+/** The old beacon on the hill above Lamp Head. */
+export const BEACON = { d: 548, off: -34, wide: 1.7, narrow: 1.2, high: 13 };
 /** The gate over the finish line. */
 export const GATE = { d: FINISH, half: MAIN + 2.4, high: 9.2, thick: 0.55 };
 /** The boat shed behind the end of the road: how far behind it, half of its width, how high it is, and half of its depth. */
@@ -104,6 +106,11 @@ export function spot(d: number, off: number): Frame {
   const [x, z] = beside(d, off);
   const { tx, tz } = onCoast(d);
   return { x, z, y: hill(d), tx, tz };
+}
+/** The same on the ground there, for what stands away from the road. */
+export function standing(d: number, off: number): Frame {
+  const p = spot(d, off);
+  return { ...p, y: coastLand(p.x, p.z) };
 }
 /** The middle of the boat shed. */
 export function shedAt(): Frame {
@@ -127,6 +134,7 @@ export function works(): Float32Array[] {
   out.push(...SHIPS.flatMap(solidShip));
   const light = spot(LIGHTHOUSE.d, LIGHTHOUSE.off);
   out.push(tower(light, -6, LIGHTHOUSE.rock, 1.4, LIGHTHOUSE.foot), tower(light, 0, LIGHTHOUSE.wide, LIGHTHOUSE.high, LIGHTHOUSE.narrow));
+  out.push(tower(standing(BEACON.d, BEACON.off), -2, BEACON.wide, BEACON.high, BEACON.narrow));
   for (const side of [-1, 1]) out.push(box(spot(GATE.d, side * GATE.half), GATE.thick, GATE.thick, -2, GATE.high));
   out.push(box(shedAt(), SHED.half, SHED.thick, -3, SHED.high));
   for (const h of HOUSES) out.push(box(spot(h.d, h.off), h.deep, h.long, -3, h.high));
@@ -159,6 +167,8 @@ export function wild({ track, r, add, put, slope }: Scatter): void {
   for (let d = 90; d < 340; d += 8) { const p = pier(d); keep(p.x, p.z, 9); }
   const light = spot(LIGHTHOUSE.d, LIGHTHOUSE.off);
   keep(light.x, light.z, LIGHTHOUSE.rock + 2);
+  const hut = spot(BEACON.d, BEACON.off);
+  keep(hut.x, hut.z, 3);
   for (const h of HOUSES) { const p = spot(h.d, h.off); keep(p.x, p.z, h.long + 3); }
   const shed = shedAt();
   for (const side of [-12, 0, 12]) keep(...(([x, , z]): [number, number] => [x, z])(from(shed, side, 0)), 10);

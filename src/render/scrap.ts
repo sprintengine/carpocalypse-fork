@@ -15,9 +15,9 @@ export type Skin = keyof typeof SKIN;
  * Everything in the city is made of this: painted metal that rusts. It draws what would cost too many corners, which is
  * the ribs and the doors of the containers, the warning stripes, and where the rust has run down.
  */
-export function scrapMaterial(): THREE.MeshStandardMaterial {
+export function scrapMaterial(dirt = 'vec3(0.62, 0.35, 0.16)'): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 });
-  m.customProgramCacheKey = () => 'scrap';
+  m.customProgramCacheKey = () => `scrap${dirt}`;
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aSkin; varying float vSkin; varying vec3 vP, vW, vN, vTint; varying vec2 vL;\n#ifdef USE_INSTANCING\nattribute vec2 aLight; attribute vec3 aTint;\n#endif')
@@ -54,8 +54,8 @@ export function scrapMaterial(): THREE.MeshStandardMaterial {
         float rust = smoothstep(0.50, 0.66, big * 0.55 + fine * 0.2 + run * 0.32 - 0.02 + (1.0 - painted) * 0.10) * step(-0.5, vSkin);
         vec3 red = mix(vec3(0.10, 0.026, 0.010), vec3(0.42, 0.125, 0.030), fine * 0.6 + big * 0.5);
         diffuseColor.rgb = mix(diffuseColor.rgb * (0.80 + 0.4 * fine), red, rust * 0.88);
-        // Sand lies on everything flat.
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.35, 0.16), top * smoothstep(0.34, 0.62, fb(vW.xz * 0.5)) * 0.62);
+        // Sand, or whatever else there is, lies on everything flat.
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${dirt}, top * smoothstep(0.34, 0.62, fb(vW.xz * 0.5)) * 0.62);
         hgt += fine * 0.012;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.52, 0.95, max(rust, top * 0.8));')
       .replace('#include <normal_fragment_maps>', 'normal = dent(-vViewPosition, normal, hgt, 0.9);');

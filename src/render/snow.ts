@@ -93,10 +93,10 @@ export const COARSE = 5;
 export interface TileLook { mat: THREE.Material; name: string; size: number; data: Float32Array; masks?: Float32Array; own?: THREE.Texture[] }
 
 /**
- * The ground of a big map, in tiles. Every tile has a coarse version, and the tiles near the camera get a fine one while
+ * The ground of a big map, in tiles. Those that `hidden` says yes to are left out. Every tile has a coarse version, and the tiles near the camera get a fine one while
  * the camera moves along. So a long map costs no more to draw than a small one.
  */
-export function buildTiles(track: Track, shade: Shade, reach: number, look?: TileLook): { group: THREE.Group; tick: (eye: THREE.Vector3, all?: boolean) => void } {
+export function buildTiles(track: Track, shade: Shade, reach: number, look?: TileLook, hidden?: (track: Track, x: number, z: number, high: number) => boolean): { group: THREE.Group; tick: (eye: THREE.Vector3, all?: boolean) => void } {
   const { nx, nz, cell, halfX, halfZ } = track.world;
   const mat = look?.mat ?? groundMaterial();
   const group = new THREE.Group();
@@ -153,7 +153,13 @@ export function buildTiles(track: Track, shade: Shade, reach: number, look?: Til
   const tiles: { cx: number; cz: number; x: number; z: number; coarse: THREE.Mesh; fine: THREE.Mesh | null }[] = [];
   for (let cx = 0; cx < nx; cx += TILE) {
     for (let cz = 0; cz < nz; cz += TILE) {
-      tiles.push({ cx, cz, x: (cx + TILE / 2) * cell - halfX, z: (cz + TILE / 2) * cell - halfZ, coarse: make(cx, cz, COARSE), fine: null });
+      const [x, z] = [(cx + TILE / 2) * cell - halfX, (cz + TILE / 2) * cell - halfZ];
+      if (hidden) {
+        let high = -Infinity;
+        for (let ix = cx; ix <= Math.min(nx, cx + TILE); ix++) for (let iz = cz; iz <= Math.min(nz, cz + TILE); iz++) high = Math.max(high, at(ix, iz));
+        if (hidden(track, x, z, high)) continue;
+      }
+      tiles.push({ cx, cz, x, z, coarse: make(cx, cz, COARSE), fine: null });
     }
   }
   const half = (TILE * cell) / 2;
