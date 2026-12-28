@@ -610,7 +610,7 @@ function swapped(l: Lobby): string {
   const seat = l.seats?.[l.you];
   if (!seat || seat.kind === l.kinds[l.you]) return '';
   const who = gone(l.seats!, l.kinds, l.you).get(l.kinds[l.you]);
-  return who === undefined ? ROOM.youGet(seat.kind) : ROOM.friendHas(l.names[who] || characterOf(who).name, l.kinds[l.you], seat.kind);
+  return who === undefined ? ROOM.youGet(TEXT.vehicles[seat.kind].name) : ROOM.friendHas(l.names[who] || characterOf(who).name, TEXT.vehicles[l.kinds[l.you]].name, TEXT.vehicles[seat.kind].name);
 }
 /** What there is to say about the room that somebody is in, when nothing else has happened. */
 function about(l: Lobby): string {

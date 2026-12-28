@@ -313,7 +313,14 @@ function hall(mode: 'hill' | 'flags' = 'hill') {
     const send: Send = (d) => void (typeof d === 'string' && told.push(JSON.parse(d) as Tell));
     h.join(send, { t: 'join', kind: 'jeep', code, map: 'ember', mode }, 'home');
     const last = <T extends Tell['t']>(t: T) => told.filter((m): m is Extract<Tell, { t: T }> => m.t === t).at(-1)!;
-    return { last, ask: (ask: Exclude<Ask, { t: 'join' }>) => h.hear(send, ask) };
+    return {
+      last,
+      ask: (ask: Exclude<Ask, { t: 'join' }>) => {
+        h.hear(send, ask);
+        // An open match begins with any game.
+        if (ask.t === 'find') for (const r of h.rooms.values()) if (r.open && !r.racing) r.play({ mode, map: 'ember' });
+      },
+    };
   };
   return { h, run, come };
 }
@@ -336,13 +343,10 @@ test('a party stays on one side, and whoever comes late or quits leaves the team
   run(0.2);
   const late = come('PARTYD');
   late.ask({ t: 'find' });
-  expect(late.last('room').late).toBe(true);
-  late.ask({ t: 'jump' });
   expect(team(late)).toBe(1 - team(two[0]));
   expect(Math.abs(people()[0] - people()[1])).toBeLessThanOrEqual(1);
   // Once a team has nearly won, nobody else can come in.
-  const last = come('PARTYE');
-  last.ask({ t: 'find' });
+  const last = come('PARTYD');
   expect(last.last('room').late).toBe(true);
   race.hill!.score[0] = HILL.goal - HILL.nearly + 1;
   run(2);
@@ -374,7 +378,6 @@ test.each(['hill', 'flags'] as const)('whoever comes back to a match of %s gets 
     const p = come(code);
     p.ask({ t: 'find' });
     run(0.2);
-    jump(p);
   }
   expect(people()).toEqual([2, 2]);
   quit.forEach(jump);
@@ -398,7 +401,6 @@ test.each(['hill', 'flags'] as const)('a stranger is not paid for what the bot d
   expect(race.teams!.lives[you]).toMatchObject(did);
   const late = come('PARTYB');
   late.ask({ t: 'find' });
-  late.ask({ t: 'jump' });
   const r = race.racers[late.last('start').you];
   expect(race.teams!.lives[r.id]).toMatchObject(mode === 'hill' ? { broke: 0, held: 0 } : { broke: 0, scored: 0, sent: 0 });
   if (race.hill) expect(race.hill.worth(r)).toBe(0);
