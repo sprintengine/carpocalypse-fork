@@ -354,6 +354,9 @@ function nearest({ a, b }: Body, p: V3): V3 {
   return l ? add(a, mul(line, clamp(dot(sub(p, a), line) / l, 0, 1))) : a;
 }
 
+/** So many seconds before the train jumps the rails, nothing else big may begin. */
+const EARLY = 12;
+
 export class Calamity {
   readonly plan: Boulder | Tree | Avalanche | Ember | Wheel | Derailing;
   /** When it began, in the time of the race. With friends the server says it. */
@@ -392,6 +395,9 @@ export class Calamity {
 
   /** Whether it is still to come, and somebody who leads is not far from it any more. */
   looms(lead: Racer): boolean {
+    // The train takes its time after the last lap has begun, and until shortly before it comes nothing is in the way.
+    const { railway, time } = this.race;
+    if (railway && (railway.jumps === null || time < railway.jumps - EARLY)) return false;
     if (this.since !== null) return this.age < this.plan.end;
     const left = this.left(lead, this.plan.meets(lead.route).s);
     return left > 0 && left < 500;

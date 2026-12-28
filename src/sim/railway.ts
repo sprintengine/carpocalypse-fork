@@ -147,6 +147,8 @@ export const COAL: Record<VehicleKind, number> = { jeep: 1.7, bike: 1.8, buggy: 
 const SAFE = { along: 45, beside: 30, soon: 6, train: 20 };
 /** Nobody is put back so close to a car that slides or lies on the road, nor where one will be in the next seconds after they can drive again. */
 const [NEAR, SLIDES] = [15, 2.5];
+/** Bots slower than this beside their road are behind a wall of the mine or of a bridge, in m/s. */
+const CREEP = 6;
 /** The first cars need this many seconds to get out of the way of whoever wants to go over the first crossing. */
 const GONE = 9;
 
@@ -167,7 +169,7 @@ export class Railway {
     this.hits = new TrainHits(race);
     this.wise = new TrainWise(race, this);
     this.coal = new Mire(race, rail.coal, COAL, 'coal');
-    this.strays = new Strays(race, ({ vehicle: { pos } }) => this.cars.some((c) => Math.hypot(c.vx, c.vz) < 1 && Math.hypot(c.x - pos.x, c.z - pos.z) < NEAR));
+    this.strays = new Strays(race, ({ vehicle: { pos } }) => this.cars.some((c) => Math.hypot(c.vx, c.vz) < 1 && Math.hypot(c.x - pos.x, c.z - pos.z) < NEAR), CREEP);
   }
 
   /** When the train jumps the rails, or null as long as nobody has begun the last lap. */

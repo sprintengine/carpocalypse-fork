@@ -247,12 +247,17 @@ describe('the timetable', () => {
     me.wait = 99;
     race.step();
     expect([race.calamity!.since, race.railway!.jumps]).toEqual([null, null]);
+    expect(race.calamity!.looms(me)).toBe(false);
     expect(race.calamity!.plan.kind).toBe('train');
     me.progress += 40;
     race.step();
     const { since } = race.calamity!;
     expect(since).toBeCloseTo(race.time, 1);
     expect(race.railway!.jumps! - since!).toBeGreaterThan(NOTICE - 0.01);
+    // Nobody has to wait with a disaster of their own until the train is nearly there.
+    const [now, jumps] = [race.time, race.railway!.jumps!];
+    expect([jumps - 13, jumps - 11, jumps + 5].map((time) => { race.time = time; return race.calamity!.looms(me); })).toEqual([false, true, true]);
+    race.time = now;
     // Whoever comes later hears the same number, and works out the same crash.
     const late = new Race(track, ['jeep'], 7, laps, 2);
     late.judge = false;

@@ -44,6 +44,13 @@ export function railBridges(): { name: string; from: number; to: number }[] {
   });
 }
 
+/** Whether a post stands on the end of such a bridge, on one side of the rails. The planks of a crossing can begin right there, and then none stands in the way. */
+export function hasPost(u: number, side: number): boolean {
+  const p = onRails(u);
+  const [x, z] = [p.x - p.tz * side * 3, p.z + p.tx * side * 3];
+  return runawayWays().every((w) => w.points.every(([a, b, y]) => y < RAIL_Y - 2 || y > RAIL_Y + 3 || Math.hypot(a - x, b - z) > w.half + 3));
+}
+
 /** The walls of boards, as the places along the edge of the road where their pieces begin and end. */
 export function guards(): Spot[][] {
   const wall = (w: Way, from: number, to: number): Spot[] => {
@@ -73,6 +80,11 @@ export function runawaySolids(): Float32Array[] {
   for (const { from: a, to: b } of railBridges()) {
     const pieces = Math.ceil((b - a) / 6);
     for (let i = 0; i < pieces; i++) out.push(block(rail(a + ((b - a) * i) / pieces), rail(a + ((b - a) * (i + 1)) / pieces), -TRESTLE.half, TRESTLE.half, -TRESTLE.thick, -0.05));
+    // The feet of stone on both ends, and the posts on them.
+    for (const u of [a, b]) {
+      out.push(block(rail(u - 1.2), rail(u + 1.2), -3.3, 3.3, -9, -1.3));
+      for (const side of [-1, 1]) if (hasPost(u, side)) out.push(block(rail(u - 1.2), rail(u + 1.2), side * 2.55, side * 3.45, -1.45, 1.2));
+    }
   }
   return out;
 }

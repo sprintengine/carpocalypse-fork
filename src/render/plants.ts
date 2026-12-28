@@ -73,6 +73,8 @@ export function plantMaterial(wind: THREE.IUniform<number>): THREE.MeshStandardM
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, map: sprigs(), alphaTest: 0.5, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
     s.uniforms.uT = wind;
+    // The sun stands higher on some maps, and all of them share this shader.
+    s.uniforms.uSun = { value: SUN_DIR };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aLight; attribute float aLeaf; varying vec2 vL; varying float vLeaf; uniform float uT;')
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
@@ -81,7 +83,7 @@ export function plantMaterial(wind: THREE.IUniform<number>): THREE.MeshStandardM
         transformed.xz += (vec2(sin(uT * 1.3 + sway), cos(uT * 1.1 + sway)) * 0.012 * position.y
           + vec2(sin(uT * 3.7 + position.y * 3.0 + position.x * 5.0), cos(uT * 3.1 + position.z * 5.0)) * 0.03) * aLeaf;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vL; varying float vLeaf;')
+      .replace('#include <common>', '#include <common>\nvarying vec2 vL; varying float vLeaf; uniform vec3 uSun;')
       // Small far-off leaves would wear away to nothing, so they get a little fatter instead.
       .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
         vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))) * vec2(${SIZE * 2}.0, ${SIZE}.0);
@@ -89,7 +91,7 @@ export function plantMaterial(wind: THREE.IUniform<number>): THREE.MeshStandardM
       // Leaves are lit as part of the whole crown, whichever way each one is turned.
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
       .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
-        vec3 toSun = normalize((viewMatrix * vec4(${SUN_DIR.toArray().map((v) => v.toFixed(4)).join(', ')}, 0.0)).xyz);
+        vec3 toSun = normalize((viewMatrix * vec4(uSun, 0.0)).xyz);
         reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.95, 0.5) * vLeaf * pow(max(dot(normalize(vViewPosition), -toSun), 0.0), 3.0) * 0.9;`);
     shadeWith(s);
   };

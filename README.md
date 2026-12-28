@@ -101,7 +101,7 @@ with their picture and their name, which you can also see through hills.
 Near the end of every race something big comes down on the road just ahead of the leader. In Red Canyon and on Storm Coast it is a boulder that rolls
 towards you, in Drowned Jungle a giant tree that falls across the road, in Snow Park an avalanche, and in The Cauldron a lump of
 lava. In Night Carnival the big wheel comes off its stand, and rolls down the road ahead of the leader until it sinks into the duck pond. In Runaway Train it is the train: the next time that it gets to the
-east crossing after somebody began the last lap, it jumps the rails, and three of its cars slide onto the road and stay there. The ground shakes about four seconds before it gets there. Whoever is hit is wrecked, and whoever sees it can brake or steer
+east crossing after somebody began the last lap, it jumps the rails, and three of its cars slide onto the road and stay there. The ground shakes about four seconds before it gets there, and a train blows its whistle instead. Whoever is hit is wrecked, and whoever sees it can brake or steer
 round it. The fair and the train have only one place for it. Each of the other maps has three, and every race picks one of them.
 
 The same cast of bots comes to every race, each with a name, a vehicle, a look and a temper of its own. The angrier one is, the

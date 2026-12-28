@@ -3,9 +3,8 @@ import type { Race, Racer } from './race';
 
 /**
  * A bot that is further than `off` metres beside its road, or `below` metres under it, for this many seconds is put back on it.
- * One that creeps along beside it, slower than `creep` m/s, is on the wrong side of a wall.
  */
-const STRAY = { off: 5, below: 2.5, most: 4, creep: 6 };
+const STRAY = { off: 5, below: 2.5, most: 4 };
 /** A person below a road who pushes against something for this many seconds is put back as well. The road above them would hide from the race that they are off it. */
 const WEDGED = 2.4;
 
@@ -14,8 +13,11 @@ export class Strays {
   /** For how long each bot has been away from the roads, and each person wedged. */
   private readonly lost: number[];
 
-  /** `stuck` says where else a person cannot get any further, besides below a road. */
-  constructor(private readonly race: Race, private readonly stuck: (r: Racer) => boolean = () => false) {
+  /**
+   * `stuck` says where else a person cannot get any further, besides below a road. On a map with walls beside its roads, a bot that
+   * creeps along next to its road, slower than `creep` m/s, is on the wrong side of one.
+   */
+  constructor(private readonly race: Race, private readonly stuck: (r: Racer) => boolean = () => false, private readonly creep = 0) {
     this.lost = race.racers.map(() => 0);
   }
 
@@ -30,7 +32,7 @@ export class Strays {
     const under = pos.y < track.sampleAt(r.route, r.s).y - STRAY.below;
     const pace = Math.hypot(body.linvel().x, body.linvel().z);
     const wedged = (): boolean => grounded > 0 && (r.controls.throttle > 0.3 || r.controls.brake > 0.3) && pace < 1 && (under || this.stuck(r));
-    lost[r.id] = (r.bot ? under || r.offTrack > (pace < STRAY.creep ? 0.5 : STRAY.off) : wedged()) ? lost[r.id] + dt : 0;
+    lost[r.id] = (r.bot ? under || r.offTrack > (pace < this.creep ? 0.5 : STRAY.off) : wedged()) ? lost[r.id] + dt : 0;
     if (lost[r.id] > (r.bot ? STRAY.most : WEDGED)) this.race.reset(r);
   }
 }

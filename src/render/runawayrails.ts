@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { byRails, crossings, onRails, railLength, RAIL_Y } from '../sim/maps/runawayroute';
 import { MOUTHS, POLES, poles, SIGNAL, signals } from '../sim/maps/runawayscene';
-import { railBridges, TRESTLE } from '../sim/maps/runawayworks';
+import { hasPost, railBridges, TRESTLE } from '../sim/maps/runawayworks';
 import { lerp, noise, smoothstep } from '../sim/noise';
 import type { Track } from '../sim/track';
 import { copies, type Cloth, joined, Cloth as Shapes } from './carnivalkit';
@@ -110,7 +110,7 @@ function bridge([from, to]: [number, number], track: Track, k: Cloth): void {
       const rows = Math.max(1, Math.round(high / 1.1));
       for (let j = 0; j < rows; j++) q.box([6.6 + (rows - j) * 0.12, high / rows - 0.05, 2.4 + (rows - j) * 0.1], [0, low + (high * (j + 0.5)) / rows, 0], j % 2 ? TONE.stone : TONE.stone2);
       q.box([7, 0.35, 2.7], [0, -1.5, 0], '#d9a77c');
-      for (const x of [-3, 3]) q.box([0.9, 2.5, 2.5], [x, -0.2, s * 0.3], TONE.stone).box([1.2, 0.3, 2.8], [x, 1.1, s * 0.3], '#d9a77c');
+      for (const x of [-3, 3]) if (hasPost(u, x / 3)) q.box([0.9, 2.5, 2.5], [x, -0.2, s * 0.3], TONE.stone).box([1.2, 0.3, 2.8], [x, 1.1, s * 0.3], '#d9a77c');
     });
   }
   k.within(onTrack(mid), (q) => { for (const s of [-1, 1]) q.box([0.06, 1.1, 7.6], [s * 2.44, -0.45, 0], TONE.yellow, 0.08).box([0.08, 0.62, 7.2], [s * 2.45, -0.45, 0], TONE.black); });
