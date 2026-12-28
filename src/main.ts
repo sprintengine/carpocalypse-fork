@@ -1367,7 +1367,7 @@ function frame(now: number): void {
   const waits = current === 'race' && !link && !!settings?.open;
   // It goes on while somebody weighs the graphics options by their speed.
   if (((landing && (still || now - touched > ASLEEP)) || waits) && drawn && !(rate.on && settings?.open)) return;
-  drawn = landing || waits;
+  drawn = (landing || waits) && !film?.settling;
   if (slowly.tick(dt) && race && actors) {
     // Back to their own vehicle, and to what is happening now.
     actors.slow(false);

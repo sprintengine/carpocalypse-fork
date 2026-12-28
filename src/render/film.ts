@@ -81,6 +81,8 @@ export class Film {
   private readonly lens = [new THREE.Matrix4(), new THREE.Matrix4()];
   private clock = 0;
   private frames = 0;
+  /** How many of them are put together so far. */
+  private together = 0;
   private fresh = true;
 
   private look!: Look;
@@ -471,6 +473,8 @@ export class Film {
     for (const m of [trace, mix, print, finish]) m.needsUpdate = true;
     if (look.filter === SMAA && !this.smaa) void import('three/examples/jsm/postprocessing/SMAAPass.js').then(({ SMAAPass: Pass }) => {
       this.smaa = new Pass();
+      // Or the edges of every frame before would stay in it.
+      this.smaa.clear = true;
       this.smaa.setSize(this.wide, this.high);
     });
     if (shot.samples !== look.smooth) {
@@ -571,6 +575,7 @@ export class Film {
     mix.uniforms.uShutter.value = dt > 0 ? Math.min(1, (0.006 * look.streaks) / dt) : 0;
     this.draw(mix, this.mixed);
     if (look.filter === TAA) {
+      this.together = this.fresh ? 1 : this.together + 1;
       this.settle.uniforms.uFresh.value = Number(this.fresh);
       this.settle.uniforms.uPast.value = past[0].texture;
       this.draw(this.settle, past[1]);
@@ -595,6 +600,12 @@ export class Film {
       this.draw(this.finish, null);
     }
     renderer.autoClear = autoClear;
+  }
+
+  /** Whether the next picture of the same thing would look better, which matters when nothing moves. */
+  get settling(): boolean {
+    const { filter } = this.look;
+    return filter === TAA ? this.together < 24 : filter === SMAA && !this.smaa;
   }
 
   /** Forgets the picture before, for when the camera jumps. */
