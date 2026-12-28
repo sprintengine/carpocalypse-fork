@@ -6,6 +6,7 @@ import { HILL, points, type Hill } from './sim/hill';
 import type { Race, Racer } from './sim/race';
 import type { V3 } from './sim/vec';
 import { TeamHud } from './teamhud';
+import { TEXT } from './text';
 
 const CROWN = 'M6 39V13l10 10 8-15 8 15 10-10v26z';
 const ICON = {
@@ -85,7 +86,7 @@ export class HillHud extends TeamHud {
   }
 
   protected heads(): HTMLElement[] {
-    return [icon(ICON.crown, 'Seconds in the ring'), icon(ICON.broke, 'Vehicles broken')];
+    return [icon(ICON.crown, TEXT.hill.held), icon(ICON.broke, TEXT.broken)];
   }
 
   protected cells(r: Racer): string[] {

@@ -7,6 +7,7 @@ import { CREWS } from './sim/crew';
 import { racing } from './sim/out';
 import type { Race, Racer } from './sim/race';
 import { KINDS, PACE, type VehicleKind } from './sim/vehicle';
+import { TEXT } from './text';
 
 /** Each vehicle from the side, so that people know which teammate a number belongs to. */
 const SHAPE: Record<VehicleKind, string> = {
@@ -21,7 +22,7 @@ const HOME = svg('<path d="M12 45V4M12 6h26v20H12M12 6h9v7h9V6M30 13h8v7h-8v6M21
 /** Distances go in steps of so many metres, or the numbers would never stand still. */
 const STEP = 5;
 
-const nth = (n: number): string => ['', 'st', 'nd', 'rd', 'th'][n];
+const { ending: nth } = TEXT.race;
 const clock = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 
 /** What people see of Convoy: how far away each teammate is, who of them is filled up, and how the teams did. */
@@ -85,7 +86,7 @@ export class ConvoyHud {
     const rows: HTMLElement[] = [];
     this.game.table.forEach((side, i) => {
       const done = this.game.done(side);
-      const head = row(`team${side === this.side ? ' mine' : ''}`, String(i + 1), CREWS[side].name, done === null ? `${Math.max(1, Math.round(this.game.left(side)))} m left` : clock(done / PACE));
+      const head = row(`team${side === this.side ? ' mine' : ''}`, String(i + 1), TEXT.crews[side], done === null ? TEXT.convoy.left(Math.max(1, Math.round(this.game.left(side)))) : clock(done / PACE));
       head.style.setProperty('--team', CREWS[side].colour);
       rows.push(head);
       if (side !== this.side) return;

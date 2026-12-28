@@ -1,6 +1,7 @@
 import { clamp, fbm, lerp, noise, smoothstep } from '../noise';
 import { nearestOf } from '../nearest';
 import type { MapData, Net, P, Scatter, Way } from './map';
+import { TEXT } from '../../text';
 
 /**
  * A ski mountain, raced from the top to the lodge. Two roads, red and black, zigzag down a steep face, side by side. `d` is
@@ -450,10 +451,9 @@ function scatter({ track, r, roadDist, slope: steep, add, put }: Scatter): void 
 }
 
 export const snowpark: MapData = {
-  name: 'Snow Park',
+  ...TEXT.maps.snowpark,
   skulls: 3,
   also: ['hardcore', 'convoy'],
-  line: 'Straight down. Mind the edge.',
   half: [HALF_X, HALF_Z],
   net,
   main: { points: [], half: 9 },

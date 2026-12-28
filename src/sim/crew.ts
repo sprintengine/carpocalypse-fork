@@ -5,13 +5,13 @@ import type { VehicleKind } from './vehicle';
 
 /**
  * The four teams of Convoy and of Tanker Heist. People who see few colours have to tell them apart too, so two are light and two are dark, and
- * they stay far apart for all three kinds of colour blindness.
+ * they stay far apart for all three kinds of colour blindness. `TEXT.crews` names them.
  */
 export const CREWS = [
-  { name: 'Yellow', colour: '#ffd21f' },
-  { name: 'Red', colour: '#ff2e4d' },
-  { name: 'Sky', colour: '#6fe3ff' },
-  { name: 'Violet', colour: '#7a2cff' },
+  { colour: '#ffd21f' },
+  { colour: '#ff2e4d' },
+  { colour: '#6fe3ff' },
+  { colour: '#7a2cff' },
 ] as const;
 /** Whether four teams play against each other in a game. */
 export const crewed = (mode: Mode): boolean => mode === 'convoy' || mode === 'heist';

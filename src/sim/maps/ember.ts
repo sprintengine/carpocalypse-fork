@@ -3,6 +3,7 @@ import { fbm, lerp, noise, smoothstep } from '../noise';
 import { curve } from '../track';
 import { away, both, hillsAt, kicksAt, twice, Yard } from './field';
 import type { MapData, P, Scatter, Way } from './map';
+import { TEXT } from '../../text';
 
 /**
  * An arena inside a volcano, for capture the flag. A river of lava cuts it in two, and the bases lie in opposite corners.
@@ -186,8 +187,7 @@ function scatter({ r, slope, add, put: place }: Scatter): void {
 }
 
 export const ember: MapData = {
-  name: 'Ember Pit',
-  line: 'Two teams, two flags. Bring theirs home.',
+  ...TEXT.maps.ember,
   half: HALF,
   arena,
   net: { ways: [bridge, jump(-1), jump(1), cave(-1), cave(1)], places: { blue: 0, purple: 520 }, finish: 500 },

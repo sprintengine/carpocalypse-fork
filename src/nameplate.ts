@@ -1,6 +1,7 @@
 import { faceUrl, keptFace, portraitOf } from './faces';
 import { FACES, type Face } from './net/faces';
 import { clean, CODE, LONGEST } from './net/wire';
+import { TEXT } from './text';
 
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 
@@ -26,7 +27,7 @@ export class Nameplate {
       const b = document.createElement('button');
       b.type = 'button';
       b.dataset.face = face;
-      b.ariaLabel = face;
+      b.ariaLabel = TEXT.faces[face];
       b.style.backgroundImage = `url("${faceUrl(face)}")`;
       b.addEventListener('click', () => this.wear(face));
       $('#faces').append(b);
@@ -54,7 +55,7 @@ export class Nameplate {
   }
 
   private write(): void {
-    for (const b of this.buttons) b.replaceChildren(portraitOf(this.face)!, this.name || 'Your name');
+    for (const b of this.buttons) b.replaceChildren(portraitOf(this.face)!, this.name || TEXT.badge.name);
     for (const b of document.querySelectorAll<HTMLElement>('#faces button')) b.ariaPressed = String(b.dataset.face === this.face);
   }
 
@@ -80,7 +81,7 @@ export class Nameplate {
   done(): void {
     const { code, typed } = this;
     if (code && typed && !CODE.test(typed)) {
-      this.wrong.textContent = 'A code has 3 to 12 letters or numbers';
+      this.wrong.textContent = TEXT.badge.badCode;
       return;
     }
     this.close();
@@ -90,9 +91,9 @@ export class Nameplate {
   /** With a gamepad the letters come from there, so the keyboard of a phone stays away. */
   show(pad = false, code = false): void {
     this.code = code;
-    const label = code ? 'Code of the party' : 'Your name';
+    const label = code ? TEXT.badge.code : TEXT.badge.name;
     $('#badge').ariaLabel = $('#badge label').textContent = label;
-    this.box.placeholder = code ? 'From a friend' : 'Optional';
+    this.box.placeholder = code ? TEXT.badge.fromFriend : TEXT.badge.optional;
     this.box.maxLength = code ? 12 : LONGEST;
     this.box.autocapitalize = code ? 'characters' : 'words';
     this.box.setAttribute('autocomplete', code ? 'off' : 'nickname');

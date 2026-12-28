@@ -1,4 +1,5 @@
 import type { VehicleKind } from './vehicle';
+import { TEXT } from '../text';
 
 /** How hard the bots play. People pick it, as they pick a map. */
 export type Bite = 'easy' | 'carnage';
@@ -24,20 +25,20 @@ const PAINT = 22;
 /**
  * Everybody who fills an empty place. The angry ones drive in red and black, Crow all in black, and Crow and Roxy ride a chopper, the calm ones in blue and green, and the others
  * in yellow, gold and grey. Two who follow each other are on the two teams of an arena, so they have the same kind of vehicle
- * and about the same temper.
+ * and about the same temper. `TEXT.bots` has their names.
  */
 export const CAST: Character[] = ([
-  ['Ziggy', 'buggy', 0.45, 0.6], ['Dusty', 'buggy', 0.5, 0.4],
-  ['Rusty', 'jeep', 0.9, 0.3], ['Skids', 'jeep', 0.85, 0.6],
-  ['Big Al', 'truck', 1, 0.2], ['Tank', 'truck', 1, 0.4],
-  ['Roxy', 'bike', 0.8, 0.9], ['Crow', 'bike', 0.95, 0.8],
-  ['Marge', 'jeep', 0.15, 0.3], ['Biscuit', 'jeep', 0.1, 0.4],
-  ['Turbo Tina', 'buggy', 0.8, 0.8], ['Bonk', 'buggy', 0.9, 0.3],
-  ['Wobble', 'truck', 0.2, 0.2], ['Mudge', 'truck', 0.5, 0.5],
-  ['Sprocket', 'bike', 0.2, 0.5], ['Pickles', 'bike', 0.1, 0.7],
-  ['Granny', 'tanker', 0.95, 0.9], ['Clutch', 'tanker', 0.4, 0.5],
-  ['Pepper', 'tanker', 0.85, 0.9], ['Spud', 'tanker', 0.1, 0.1],
-] as const).map(([name, kind, temper, sly], i) => ({ name, kind, temper, sly, colour: PAINT + i }));
+  ['ziggy', 'buggy', 0.45, 0.6], ['dusty', 'buggy', 0.5, 0.4],
+  ['rusty', 'jeep', 0.9, 0.3], ['skids', 'jeep', 0.85, 0.6],
+  ['bigAl', 'truck', 1, 0.2], ['tank', 'truck', 1, 0.4],
+  ['roxy', 'bike', 0.8, 0.9], ['crow', 'bike', 0.95, 0.8],
+  ['marge', 'jeep', 0.15, 0.3], ['biscuit', 'jeep', 0.1, 0.4],
+  ['turboTina', 'buggy', 0.8, 0.8], ['bonk', 'buggy', 0.9, 0.3],
+  ['wobble', 'truck', 0.2, 0.2], ['mudge', 'truck', 0.5, 0.5],
+  ['sprocket', 'bike', 0.2, 0.5], ['pickles', 'bike', 0.1, 0.7],
+  ['granny', 'tanker', 0.95, 0.9], ['clutch', 'tanker', 0.4, 0.5],
+  ['pepper', 'tanker', 0.85, 0.9], ['spud', 'tanker', 0.1, 0.1],
+] as const).map(([who, kind, temper, sly], i) => ({ name: TEXT.bots[who], kind, temper, sly, colour: PAINT + i }));
 
 export const characterOf = (id: number): Character => CAST[id % CAST.length];
 

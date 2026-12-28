@@ -4,10 +4,10 @@ import { WHEEL } from './sim/bigwheel';
 import { biteAt } from './sim/fair';
 import { clamp } from './sim/noise';
 import type { Race } from './sim/race';
+import { TEXT } from './text';
 
 /** From when on people are told about the teeth, in seconds before they get there. */
 const EARLY = 3.4;
-export const WORDS = { teeth: 'Mind the teeth!', bite: 'Chomp!', bump: 'Boing!', corn: 'Popcorn!', wheel: 'The big wheel is coming loose!' };
 
 /** Whether this racer drives towards the clown and would get there with his teeth down or about to come down. */
 export function mind(race: Race, id: number): boolean {
@@ -43,7 +43,7 @@ export class FairSign {
     const { time } = race;
     if (!after && mind(race, mine) && time - this.toldAt > 7) {
       this.toldAt = time;
-      this.shout(WORDS.teeth, true);
+      this.shout(TEXT.signs.carnival.teeth, true);
       this.sound.beep(0.4);
     }
     const { calamity } = race;
@@ -51,7 +51,7 @@ export class FairSign {
       this.wheel = true;
       // Whoever joins later sees for themselves where it is.
       if (calamity.age < WHEEL.creak + 1) {
-        if (!after && race.racers[mine].finishedAt === null) this.shout(WORDS.wheel, true);
+        if (!after && race.racers[mine].finishedAt === null) this.shout(TEXT.signs.carnival.wheel, true);
         this.sound.beep(0.4);
       }
     }

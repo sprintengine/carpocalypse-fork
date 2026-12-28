@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { RACES } from '../src/music';
 import { onWheel, rollAt, WHEEL, wheelTimes } from '../src/sim/bigwheel';
-import { FairSign, WORDS } from '../src/fairsign';
+import { FairSign } from '../src/fairsign';
 import { BITE, biteAt, BUMP, fairClear, FLOOR, turnAt, type Fair } from '../src/sim/fair';
 import { mapsFor, trackOf } from '../src/sim/maps';
 import { carnival } from '../src/sim/maps/carnival';
@@ -18,6 +18,7 @@ import type { VehicleKind } from '../src/sim/vehicle';
 import { on, pointAt, run } from './alone';
 import { hold, KINDS } from './leap';
 import { mistakes } from './maps/check';
+import { TEXT } from '../src/text';
 
 // Physics takes a while on a busy machine.
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });
@@ -516,7 +517,7 @@ test('only those who are there when the wheel comes off are warned about it, and
     const shout = vi.fn();
     const sound = { beep: vi.fn(), rattle: vi.fn(), snap: vi.fn() };
     new FairSign(sound as never, shout).tick(1 / 60, { stage: { track }, race, mine: 0, eye: 0, demo: false, after } as never);
-    expect(shout.mock.calls.some(([words]) => words === WORDS.wheel), `${age} s, ${after}`).toBe(warned);
+    expect(shout.mock.calls.some(([words]) => words === TEXT.signs.carnival.wheel), `${age} s, ${after}`).toBe(warned);
     race.dispose();
   }
 });

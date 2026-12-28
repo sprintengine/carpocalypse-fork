@@ -7,6 +7,9 @@ import { TEAMS } from './sim/arena';
 import type { Race, Racer } from './sim/race';
 import { FIGHT, teamOf, type Team, type Teams } from './sim/teams';
 import { PACE } from './sim/vehicle';
+import { TEXT } from './text';
+
+const { race: WORDS } = TEXT;
 
 /** What people see in every game between two teams: both scores, the clock, their own health, and their team on the small map. */
 export abstract class TeamHud extends ArenaHud {
@@ -73,7 +76,7 @@ export abstract class TeamHud extends ArenaHud {
 
   get result(): string {
     const { won } = this.game;
-    return won === null ? '' : won === 'draw' ? 'Draw' : won === this.team ? 'You win' : 'You lose';
+    return won === null ? '' : won === 'draw' ? WORDS.draw : won === this.team ? WORDS.youWin : WORDS.youLose;
   }
 
   /** Fills the list on the screen after a match: the winners, the score, and what everybody did. */
@@ -83,10 +86,10 @@ export abstract class TeamHud extends ArenaHud {
     list.style.setProperty('--cells', String(heads.length));
     const rows: HTMLElement[] = [];
     const add = (kind: string, ...cells: (string | HTMLElement)[]): void => void rows.push(row(kind, ...cells));
-    add('won', won === null ? '' : won === 'draw' ? 'Draw' : `${TEAMS[won].name} wins`);
+    add('won', won === null ? '' : won === 'draw' ? WORDS.draw : WORDS.wins(TEXT.teams[won]));
     add('what', ...heads);
     for (const team of won === 1 ? [1, 0] : [0, 1]) {
-      add('team', TEAMS[team].name, String(this.scoreOf(team)));
+      add('team', TEXT.teams[team], String(this.scoreOf(team)));
       rows.at(-1)!.style.setProperty('--team', TEAMS[team].colour);
       for (const r of this.race.standings) {
         if (teamOf(r.id) !== team) continue;
