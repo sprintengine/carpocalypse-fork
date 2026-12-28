@@ -31,6 +31,8 @@ export function dusty({ both = false, rough = 0.78, metal = 0, dust = 0 } = {}):
         vec4 stands = vec4(position, 1.0);
         #ifdef USE_INSTANCING
           stands = instanceMatrix * stands;
+        #elif defined(USE_SKINNING)
+          stands = boneMatX * stands;
         #endif
         vNight = abs(stands.z) < 30.0 ? smoothstep(-2.0, 15.0, max(${west.toFixed(2)} - stands.x, stands.x - ${east.toFixed(2)})) : 0.0;`);
     s.fragmentShader = s.fragmentShader

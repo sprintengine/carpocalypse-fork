@@ -1,4 +1,4 @@
-import { byRails, crossings, onLap, onRails, RAIL_Y } from './maps/runawayroute';
+import { byRails, crossings, hill, onLap, onRails, RAIL_Y } from './maps/runawayroute';
 import { Mire } from './mire';
 import { lerp, rng, smoothstep } from './noise';
 import type { Race, Racer } from './race';
@@ -99,21 +99,21 @@ export class Timetable {
 
   /** `age` is the seconds since the front was at the crossing, and `v` how fast it was. */
   private crashed(age: number, v: number): Car[] {
-    const { u } = crossings().east;
+    const { d, u } = crossings().east;
     return Array.from({ length: TRAIN.cars }, (_, k): Car => {
       const from = -k * TRAIN.apart - TRAIN.long / 2;
       const off = k < DERAIL.cars;
       const all = (off ? DERAIL.far - k * DERAIL.apart : -DERAIL.stop - (k - DERAIL.cars) * TRAIN.apart - TRAIN.long / 2) - from;
-      const at = (seconds: number): { x: number; z: number; tx: number; tz: number; done: number } => {
+      const at = (seconds: number): { x: number; z: number; tx: number; tz: number; done: number; s: number } => {
         const s = braked(v, all, seconds);
         const done = off ? smoothstep(0.25, 1, s / all) : 0;
-        return { ...(off ? slide(from + s, k, done) : onRails(u + from + s)), done };
+        return { ...(off ? slide(from + s, k, done) : onRails(u + from + s)), done, s: from + s };
       };
       const [p, q] = [at(age), at(age + 0.05)];
       const turn = (k % 2 ? 1 : -1) * DERAIL.turn * p.done;
       const [c, s] = [Math.cos(turn), Math.sin(turn)];
-      // Off the rails it lies as deep as the road, which is level there.
-      return { k, x: p.x, y: RAIL_Y, z: p.z, tx: p.tx * c - p.tz * s, tz: p.tz * c + p.tx * s, vx: (q.x - p.x) / 0.05, vz: (q.z - p.z) / 0.05, off, tip: p.done };
+      // Off the rails it lies as high as the road, which goes uphill where the engine stops.
+      return { k, x: p.x, y: off ? hill(d + Math.max(0, p.s)) : RAIL_Y, z: p.z, tx: p.tx * c - p.tz * s, tz: p.tz * c + p.tx * s, vx: (q.x - p.x) / 0.05, vz: (q.z - p.z) / 0.05, off, tip: p.done };
     });
   }
 }

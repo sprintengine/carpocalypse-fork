@@ -8,6 +8,7 @@ import { Cloth, joined, one } from './carnivalkit';
 import { sheet as coloured } from './coastkit';
 import type { Particles } from './fx';
 import { dusty, TONE } from './runawaykit';
+import { join } from './weld';
 
 const { PI, sin, cos, abs, random } = Math;
 /** What follows the engine. The last one is where the crew sleeps. */
@@ -205,41 +206,59 @@ function pose(c: Car, track: Track, m: THREE.Matrix4): THREE.Matrix4 {
   turned.makeRotationX(-Math.atan2(front - back, 10) * c.tip);
   m.multiply(turned).multiply(turned.makeRotationZ(roll));
   // It lies on the wheels of one side, a little dug in.
-  return m.setPosition(c.x, c.y + (Math.max((front + back) / 2, at(0)) - c.y) * smoothstep(0, 0.2, c.tip) + abs(sin(roll)) * 1.15 - c.tip * 0.22, c.z);
+  return m.setPosition(c.x, c.y + abs(sin(roll)) * 1.15 - c.tip * 0.22, c.z);
 }
 const turned = new THREE.Matrix4();
 
-/** The whole train: one instanced mesh for each kind of car, and the wheels and the rods of the engine. */
+/** One thing of the train that moves as a whole: its shape, and the colour of whatever is white on it. */
+interface Part { shape: THREE.BufferGeometry; paint?: string }
+
+/** The whole train in two draw calls: the engine with its wheels and rods, and everything behind it. Each part hangs on a bone of its own. */
 export class TrainModel {
-  readonly add: THREE.InstancedMesh[] = [];
-  private readonly kinds = new Map<Kind, THREE.InstancedMesh>();
-  private readonly wheels: THREE.InstancedMesh;
-  private readonly rods: THREE.InstancedMesh;
+  readonly add: THREE.SkinnedMesh[];
+  /** The engine, its six big wheels, and its two rods. */
+  private readonly engine: THREE.SkinnedMesh;
+  /** The car with number 1 hangs on the first bone. */
+  private readonly freight: THREE.SkinnedMesh;
   /** Where the engine is, for everybody who has to know how far away it is. */
   readonly at = new THREE.Vector3(0, -999, 0);
-  private readonly m = new THREE.Matrix4();
-  private readonly n = new THREE.Matrix4();
   private last = -1;
   private crash = 0;
 
   constructor(private readonly track: Track, private readonly phone: boolean) {
     const [cars, metal] = [dusty({ both: true, rough: 0.72, dust: 0.5 }), dusty({ both: true, rough: 0.36, metal: 0.25, dust: 0.22 })];
-    for (const m of [cars, metal]) m.shadowSide = THREE.DoubleSide;
-    const shapes: Record<Kind, () => THREE.BufferGeometry> = { engine: () => engine(phone), coal: () => coal(phone), box, tank: () => tank(phone), flat: () => flat(phone), caboose };
-    for (const kind of new Set(ORDER_OF)) this.kinds.set(kind, this.make(shapes[kind](), kind === 'engine' ? metal : cars, ORDER_OF.filter((k) => k === kind).length));
-    this.wheels = this.make(driver(phone), metal, 6);
-    this.rods = this.make(rod(), metal, 2);
+    const shapes = { engine: engine(phone), coal: coal(phone), box: box(), tank: tank(phone), flat: flat(phone), caboose: caboose() };
+    const [wheel, bar] = [driver(phone), rod()];
+    this.engine = this.make([shapes.engine, ...Array<THREE.BufferGeometry>(6).fill(wheel), bar, bar].map((shape) => ({ shape })), metal);
+    this.freight = this.make(Array.from({ length: TRAIN.cars - 1 }, (_, i) => {
+      const k = i + 1;
+      return { shape: shapes[kindOf(k)], paint: kindOf(k) === 'coal' ? ['#7b3f2c', '#4d5a61', '#8a6a3c'][k % 3] : PAINT[(k * 3) % PAINT.length] };
+    }), cars);
+    this.add = [this.engine, this.freight];
   }
 
-  private make(geo: THREE.BufferGeometry, mat: THREE.Material, n: number): THREE.InstancedMesh {
-    for (const name of ['aOne', 'aTwo']) geo.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3));
-    const mesh = new THREE.InstancedMesh(geo, mat, n);
+  private make(parts: Part[], mat: THREE.Material): THREE.SkinnedMesh {
+    mat.shadowSide = THREE.DoubleSide;
+    const geo = join(parts.map(({ shape, paint }, bone) => {
+      const g = shape.clone();
+      const n = g.attributes.position.count;
+      const [skin, colour] = [g.attributes.aSkin, g.attributes.color];
+      const c = new THREE.Color(paint ?? '#ffffff');
+      // Whatever has the colour of its own car is marked, and gets it here.
+      for (let i = 0; i < n; i++) if (skin.getX(i) > one() / 2) {
+        skin.setX(i, skin.getX(i) - one());
+        colour.setXYZ(i, colour.getX(i) * c.r, colour.getY(i) * c.g, colour.getZ(i) * c.b);
+      }
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(n * 4).map((_, i) => (i % 4 ? 0 : bone)), 4));
+      return g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(n * 4).map((_, i) => (i % 4 ? 0 : 1)), 4));
+    }));
+    const mesh = new THREE.SkinnedMesh(geo, mat);
+    const bones = parts.map(() => new THREE.Bone());
+    mesh.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
-    // The cars are all over the land, so the batch as a whole says little about what can be seen.
+    // The cars are all over the land, so the train as a whole says little about what can be seen.
     mesh.frustumCulled = false;
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.add.push(mesh);
     return mesh;
   }
 
@@ -253,25 +272,14 @@ export class TrainModel {
     const dt = this.last < 0 || time < this.last || time - this.last > 0.25 ? 0 : time - this.last;
     const was = this.last;
     this.last = time;
-    const count = new Map<Kind, number>();
-    let head: Car | null = null;
-    for (const c of cars) {
-      const kind = kindOf(c.k);
-      const i = count.get(kind) ?? 0;
-      count.set(kind, i + 1);
-      this.kinds.get(kind)!.setMatrixAt(i, pose(c, this.track, this.m));
-      if (c.k === 0) head = c;
-    }
-    const near = (kind: Kind): boolean => cars.some((c) => kindOf(c.k) === kind && (c.x - eye.x) ** 2 + (c.z - eye.z) ** 2 < 130 ** 2);
-    for (const [kind, mesh] of this.kinds) {
-      mesh.count = count.get(kind) ?? 0;
-      mesh.instanceMatrix.needsUpdate = true;
-      // Shadows are only drawn near the camera, so a train that is far away needs none.
-      mesh.castShadow = near(kind);
-    }
-    this.wheels.castShadow = this.rods.castShadow = near('engine');
-    this.paint(cars);
-    this.wheels.count = this.rods.count = 0;
+    // What is in the mountain has no size.
+    for (const m of this.add) for (const b of m.skeleton.bones) b.matrixWorld.makeScale(0, 0, 0);
+    const [head] = cars[0]?.k === 0 ? cars : [null];
+    for (const c of cars) if (c.k) pose(c, this.track, this.freight.skeleton.bones[c.k - 1].matrixWorld);
+    // Shadows are only drawn near the camera, so a train that is far away needs none.
+    const near = (c: Car): boolean => (c.x - eye.x) ** 2 + (c.z - eye.z) ** 2 < 130 ** 2;
+    this.engine.castShadow = !!head && near(head);
+    this.freight.castShadow = cars.some((c) => c.k > 0 && near(c));
     if (!head) {
       this.at.set(0, -999, 0);
     } else {
@@ -282,41 +290,23 @@ export class TrainModel {
     if (dt > 0) this.sparks(cars, time, was, jumps, dt, fx, eye);
   }
 
-  private readonly shown = new Map<Kind, string>();
-  /** Gives every car its colour. While some of them are in the mountain, the others move up in the batch. */
-  private paint(cars: Car[]): void {
-    const by = new Map<Kind, number[]>();
-    for (const c of cars) by.set(kindOf(c.k), [...by.get(kindOf(c.k)) ?? [], c.k]);
-    const colour = new THREE.Color();
-    for (const [kind, list] of by) {
-      const key = list.join();
-      if (this.shown.get(kind) === key) continue;
-      this.shown.set(kind, key);
-      const tint = this.kinds.get(kind)!.geometry.attributes.aOne as THREE.InstancedBufferAttribute;
-      list.forEach((k, i) => tint.setXYZ(i, ...(colour.set(kind === 'coal' ? ['#7b3f2c', '#4d5a61', '#8a6a3c'][k % 3] : PAINT[(k * 3) % PAINT.length]).toArray() as [number, number, number])));
-      tint.needsUpdate = true;
-    }
-  }
-
   /** The big wheels turn as far as the engine goes, and the rods go round with their pins. */
   private running(head: Car, time: number): void {
     const far = TRAIN.pace * time + (TRAIN.more * time * time) / 2;
     const turn = far / WHEEL.r;
-    pose(head, this.track, this.m);
+    const [body, ...rest] = this.engine.skeleton.bones.map((b) => b.matrixWorld);
+    pose(head, this.track, body);
     for (const s of [0, 1]) {
       const side = s ? 1 : -1;
       // The two sides are a quarter of a turn apart.
       const a = turn + (s * PI) / 2;
       WHEEL.at.forEach((z, i) => {
-        this.n.makeRotationX(a);
-        if (!s) this.n.multiply(turned.makeRotationY(PI));
-        this.wheels.setMatrixAt(s * 3 + i, this.n.setPosition(side * WHEEL.side, WHEEL.r, z).premultiply(this.m));
+        const m = rest[s * 3 + i].makeRotationX(a);
+        if (!s) m.multiply(turned.makeRotationY(PI));
+        m.setPosition(side * WHEEL.side, WHEEL.r, z).premultiply(body);
       });
-      this.rods.setMatrixAt(s, this.n.makeTranslation(side * (WHEEL.side + 0.27), WHEEL.r + cos(a) * WHEEL.pin, WHEEL.at[1] + sin(a) * WHEEL.pin).premultiply(this.m));
+      rest[6 + s].makeTranslation(side * (WHEEL.side + 0.27), WHEEL.r + cos(a) * WHEEL.pin, WHEEL.at[1] + sin(a) * WHEEL.pin).premultiply(body);
     }
-    this.wheels.count = 6;
-    this.rods.count = 2;
-    this.wheels.instanceMatrix.needsUpdate = this.rods.instanceMatrix.needsUpdate = true;
   }
 
   private puff = 0;
