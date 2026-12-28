@@ -172,30 +172,35 @@ Whoever is out watches the others, also when they play alone, and can go to the 
 
 ### Tanker Heist
 
-Two teams of five in Scrapyard City, Blue and Red. One team brings a tanker full of fuel to the green light at the end of the road, past six other green lights in their order, and the other team tries to blow it up
-before that. After three minutes the attackers have won. Then the teams swap. After four rounds the team that has won more of them wins. If that is equal, the team whose tankers got further in all wins, and then the one whose tankers had more health left.
+Four teams of five in Scrapyard City, with the colours and the names of Convoy. Each team has a tanker full of fuel, and all four drive to the green light at the end of the road at the same time, past six other green lights in their order.
+The first tanker there wins the round for its team, and the round is over. If all four have blown up, or after three minutes, the one that got furthest has won. After three rounds the team that has won most of them wins.
+If that is equal, it is the team whose tankers got further in all, and then the one with more points.
 
-One of the team drives the tanker, another one each time. People get it before bots do, and nobody gets it twice before every person on their team has had it. All the others drive the jeep with the rockets, whatever they have picked. In the next game they have their own vehicle back.
-Friends who come together are on the same team where that leaves both teams even. With more than ten people the teams are larger.
+One of each team drives its tanker, another one in every round. People get it before bots do, and nobody gets it twice before every person on their team has had it. All the others drive the jeep with the rockets, whatever they have picked. In the next game they have their own vehicle back.
+Friends who come together are on one team, up to five of them, and strangers are spread out. The four tankers start side by side, each with its jeeps in a row behind it, and in each round a team stands one lane further.
 
-Whoever is behind the tanker of their own team pushes it. It gets up to 15% faster, also uphill, and two push more than one. From the side it is less. Its own team never damages it, turns it or gets under it, and arrows at its back show where to push.
-A rocket hits the first vehicle in its way, so whoever drives behind the tanker also catches the rockets for it. Teammates cannot hurt each other, and the oil of the tanker does nothing to its own team. The two teams can wreck each other.
-Whoever protects the tanker is back right behind it three seconds after a wreck. Attackers come back further behind it, and some of the bots ahead of it.
+The jeeps do two things: they protect their own tanker, and they blow up the others. Whoever is behind the tanker of their own team pushes it. It gets up to 15% faster, also uphill, and two push more than one. From the side it is less. Its own team never damages it, turns it or gets under it, and arrows at its back show where to push.
+A rocket hits the first vehicle in its way, so whoever drives behind the tanker also catches the rockets for it. Teammates cannot hurt each other, and the oil of a tanker does nothing to its own team. The teams can wreck each other.
+An enemy never helps a tanker. Whoever presses against one does not make it faster, and it loses health all the time.
+A tanker that drives into an enemy jeep wrecks it at once. Two tankers that ram each other both lose health.
 
-Rockets take 45 of the 230 health of the tanker, and are ready again after 6 seconds instead of the 16 of a race. The rocket of an attacker goes for the tanker, unless somebody who protects it is much nearer. The other team's go for the nearest attacker. The tanker is 20% slower than elsewhere, also with its boost, so every jeep can catch it.
-A ram costs it health too, more from the side and from behind than on its armoured nose, and so does a bomb. Leaning on it does nothing. Being put back on the road costs it a tenth, whether it fell off, lies on its roof or got nowhere for seven seconds.
-It smokes from half on and burns from a quarter on, and it blows up in slow motion on every screen while the game goes on. The driver has only the boost and the oil. A warning tells of each rocket that comes. Oil that was dropped just before stops it, and the boost gets away from one that comes from far.
+Whoever wrecks is back three seconds later, right behind their own tanker. Once that is gone they come back near the leading one, and some of the bots come back ahead of it. A tanker that has blown up is out for the round, and its driver goes on in a jeep.
 
-All vehicles have the colour of their team. Teammates have a round disc above them and a white edge on the small map, and the others have a triangle. Before each round the camera shows the tanker and flies back to the own vehicle, while one order in big words says what to do.
-The rounds that each team has won are always at the top, beside the health of the tanker. The attackers see a sign above the tanker through everything, and so does its own team when they are far from it. The driver sees an arrow to the next green light instead.
-After each round a table says which team has won and why, how it stands, and what this player does next.
+A tanker has 560 health. A rocket takes 45 of it, and is ready again after 6 seconds instead of the 16 of a race. It goes for a tanker, unless somebody else is much nearer. The tankers are 20% slower than elsewhere, also with the boost, so every jeep can catch them.
+A ram costs health too, more from the side and from behind than on the armoured nose, and so does a bomb. Being put back on the road costs a tenth, whether the tanker fell off, lies on its roof or got nowhere for seven seconds.
+It smokes from half on and burns from a quarter on. When it blows up, its own team sees that in slow motion while the game goes on, and so does a jeep right beside it, once in a round. The driver has only the boost and the oil. A warning tells of each rocket that comes. Oil that was dropped just before stops it, and the boost gets away from one that comes from far.
 
-People also have points, which only count for the order within their team: for damage, the last hit, the way, pushing, rockets that they caught, and attackers or escorts that they wrecked.
+All vehicles have the colour of their team. Teammates have a round disc above them and a white edge on the small map, and the others have a triangle. Before each round the camera shows the own tanker and flies back to the own vehicle, while one order in big words says what to do.
+At the top there is a bar for each tanker with its health, in the order in which they lead, and below it a light for each round that its team has won. On the small map all of them are large.
+Jeeps see a sign with a tanker over their own one when it is far away, and a target with the distance over the others. The driver also sees an arrow to the next green light.
+After each round a table says which team has won and why, how it stands, and who drives next.
 
-Two bots drive right behind the tanker and push it. When a person drives into one of the two places, that bot makes room. The others ram attackers and fire at them. The bots that attack try to get behind the tanker or beside it. Some of them go for the ones who protect it, and some wait where a side road comes in.
-Nothing to pick up hangs over the road.
+People also have points, which decide only when all else is equal: for damage, the last hit, the way, pushing, rockets that they caught, and enemies that they wrecked.
 
-People can jump in until halfway through the last round. They take over a bot of the smaller team and start with no points, and they can still get the tanker in a later round. When the driver leaves, or touches nothing for nine seconds, a bot drives on.
+In every team about two bots stay behind their tanker and push it, and the others attack. Three stay while it leads, and one while it is far behind. When a person drives into one of the places behind it, that bot makes room.
+Those who attack go for the tanker that leads or is near, but not all for the same one. They fire when nobody is in the way, ram it from the side or from behind, back off and come again. Nothing to pick up hangs over the road.
+
+People can jump in until halfway through the last round. They take over a bot, on the team of their friends if there is room and on the one with the fewest people otherwise, and start with no points. They never take a tanker that is on its way, but they can still get one in a later round. When a driver leaves, or touches nothing for nine seconds, a bot drives on.
 
 ### Hardcore
 
@@ -264,7 +269,7 @@ address, so the ones from the internet are not there.
 Scrapyard City is only for Tanker Heist, so nobody can race there. It is a one-way road of
 2.3 kilometres through a desert city of scrap: from Rust Row through a giant washer to the cranes, through the Crusher, along Container
 Row and down the last straight to the green light of the evacuation zone. Alleys and high roads run beside the main road all the way,
-and two short cuts lead through the bends. Each of them leaves out a checkpoint, so they are for the attackers. While you work on the game, open it with `/?map=scrapyard` at the end of the address of
+and two short cuts lead through the bends. Each of them leaves out a checkpoint, so they are for the jeeps. While you work on the game, open it with `/?map=scrapyard` at the end of the address of
 `npm run dev`. Any other map opens the same way. The normal build ignores it.
 
 ### The test yard
@@ -333,8 +338,8 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/convoy.ts` holds the rules of Convoy, and all the numbers of its help. `crew.ts` says who is on which team, in which vehicle and where on the grid, and the server sends that with the start.
   Everything else follows from how far everybody is, so it needs no messages of its own. `rejoin.ts` finds a safe and free place beside a teammate. `src/convoyhud.ts` shows the teammates and the results,
   and `src/render/crew.ts` draws the rings and the hose. `nap.ts` notices that nobody is at the page any more.
-- `src/sim/heist.ts` holds the rules of Tanker Heist, and all its numbers. `haul.ts` knows the way of the tanker and where an attacker can come back, `ambush.ts` drives the bots that attack, and `escorts.ts` those that protect the tanker. `shove.ts` lets a team push its own tanker without hurting it. Where the way starts, its checkpoints and the zone
-  stand with the map, under `haul`. The computer of the driver counts how often the tanker was put back, and the server decides everything else. `src/heisthud.ts` shows the health, the score and the results, `src/opening.ts` shows the tanker before each round, `src/render/haul.ts` draws
+- `src/sim/heist.ts` holds the rules of Tanker Heist, and all its numbers. `tank.ts` is what it knows about each of the four tankers. `haul.ts` knows their way and where a jeep can come back, `ambush.ts` decides which bots attack and drives them, and `escorts.ts` drives those that protect their tanker. `shove.ts` lets a team push its own tanker without hurting it, and keeps everybody else from helping it. `crew.ts` makes the teams, as in Convoy. Where the way starts, its checkpoints and the zone
+  stand with the map, under `haul`. The computer of the driver counts how often the tanker was put back, and the server decides everything else. `src/heisthud.ts` shows the bars, the signs, the words and the results, `src/opening.ts` shows the own tanker before each round, `src/render/haul.ts` draws
   the walls of light and the arrows at the back of the tanker, and `src/slow.ts` moves the camera for the explosion. `seated.ts` is what it shares with Convoy: a bot that takes over from whoever is not there.
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper. `src/render/oil.ts` lays
   the oil over the ground, which stays there for 30 seconds.
@@ -382,7 +387,7 @@ npm run balance -- race              # 32 matches on every race map, and as many
 npm run balance -- last jungle 100   # one map of Last One Rolling
 npm run balance -- hardcore canyon   # one map of Hardcore, with who survives
 npm run balance -- convoy snowpark   # one map of Convoy, with how far apart a team arrives
-npm run balance -- heist             # Tanker Heist, with how many tankers arrive and what stops the others
+npm run balance -- heist             # Tanker Heist, with who wins, how many tankers arrive and what stops the others
 npm run balance -- flags ember 200   # one map, with enough matches to change a number for
 npm run balance -- hill frost        # one arena of King of the Hill, with how often the ring is fought over
 ```
@@ -393,7 +398,7 @@ the cars as heavy as those of people. Behind each share, the brackets say where 
 Where there is no room for all bots, as in a game between two teams, other ones come to every match. The game itself always brings the same few there.
 
 With `CONVOY_HELP=off` before the command, Convoy is played without anything that helps a team. The difference is what the help is worth.
-With `HEIST_HEALTH=300` the tanker of the heist has that much health, and with `HEIST_GUARDS=off` the bots of its own team only drive along. `npm run balance -- heist canyon` plays it on the road of Red Canyon, where nobody can pick it, and `HEIST_ROAD=1800` says how much of that road.
+With `HEIST_HEALTH=300` the tankers of the heist have that much health, and with `HEIST_GUARDS=off` no bot stays with its own tanker. `npm run balance -- heist canyon` plays it on the road of Red Canyon, where nobody can pick it, and `HEIST_ROAD=1800` says how much of that road.
 
 The same `--seed` always gives the same matches. `--workers`, or `BALANCE_WORKERS`, says how many are played side by side. Otherwise one core stays free.
 Bots are not people, so this finds rules that are broken. It does not prove that a mode is fun.

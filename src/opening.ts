@@ -5,12 +5,12 @@ import type { V3 } from './sim/vec';
 
 /** The camera gets back to the own vehicle so many seconds before a round begins, and it takes so long to fly there. */
 const BACK = { by: 1.4, takes: 1.5 };
-/** Where it stands before that: so many metres ahead of the tanker and beside it, how high, and how fast it goes round, in radians a second. */
-const STANDS = { ahead: 9, aside: 6, high: 3.6, turn: 0.13 };
+/** Where it stands before that: so many metres ahead of the tanker and a little beside it, because the tankers of the others stand right next to it, how high, and how fast it goes round, in radians a second. */
+const STANDS = { ahead: 11.5, aside: 1, high: 4, turn: 0.05 };
 /** It flies in an arc that is so much higher in the middle, for each metre of the way and at most. */
 const ARC = { each: 0.2, most: 45 };
 
-/** Before each round of a heist everybody sees what it is about: first the camera stands in front of the tanker, and then it flies back to their own vehicle. */
+/** Before each round of a heist everybody sees what it is about: first the camera stands in front of the tanker of their team, and then it flies back to their own vehicle. */
 export class Opening {
   private readonly at = new THREE.Vector3();
   private readonly look = new THREE.Matrix4();

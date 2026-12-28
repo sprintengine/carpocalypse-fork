@@ -1,8 +1,8 @@
 import type { Playing } from './playing';
 import { livery } from './render/models';
-import { heistOf, SIDES } from './sim/heist';
+import { CREWS } from './sim/crew';
+import { heistOf } from './sim/heist';
 import type { Race, Racer } from './sim/race';
-import { teamOf } from './sim/teams';
 import type { Route, Track } from './sim/track';
 import { PACE } from './sim/vehicle';
 
@@ -34,8 +34,8 @@ function warn(pen: CanvasRenderingContext2D, { race, eye, last }: Playing, x: (r
   pen.stroke();
 }
 
-/** In a heist: the zone, the checkpoints that are left, and the tanker, which nobody can miss: it is by far the largest, and a ring beats around it. */
-function haul(pen: CanvasRenderingContext2D, { race }: Playing, x: (p: { x: number; z: number }) => number, y: (p: { x: number; z: number }) => number): void {
+/** In a heist: the zone, the checkpoints that are left, and the four tankers, which nobody can miss: they are by far the largest, and a ring beats around the own one. */
+function haul(pen: CanvasRenderingContext2D, { race, mine }: Playing, x: (p: { x: number; z: number }) => number, y: (p: { x: number; z: number }) => number): void {
   const game = heistOf(race);
   if (!game) return;
   const { checkpoints, zone } = game.road.haul;
@@ -48,33 +48,40 @@ function haul(pen: CanvasRenderingContext2D, { race }: Playing, x: (p: { x: numb
     pen.strokeStyle = edge;
     pen.stroke();
   };
-  checkpoints.forEach((s, i) => i >= game.passed && dot(game.road.on(s).p, i === game.passed ? 8 : 3, '#22e35a', '#17141a'));
+  const own = game.own(race.racers[mine]);
+  const { passed } = own.fate === null ? own : game.lead;
+  checkpoints.forEach((s, i) => i >= passed && dot(game.road.on(s).p, i === passed ? 8 : 3, '#22e35a', '#17141a'));
   dot(game.road.on(zone.s).p, 10, '#22e35a', '#fff');
-  const { pos } = game.tanker.vehicle;
-  const { colour } = SIDES[game.hauls];
-  const beat = ((race.time / PACE) * 1.1) % 1;
-  pen.beginPath();
-  pen.arc(x(pos), y(pos), 13 + beat * 13, 0, 7);
-  pen.lineWidth = 4;
-  pen.globalAlpha = 1 - beat;
-  pen.strokeStyle = colour;
-  pen.stroke();
-  pen.globalAlpha = 1;
-  dot(pos, 12, colour, '#fff');
-  // The tanker from the side, as on its sign: the tank, the cab and the wheels.
-  pen.fillStyle = '#17141a';
-  pen.fillRect(x(pos) - 7, y(pos) - 4, 8, 6);
-  pen.fillRect(x(pos) + 2, y(pos) - 2, 5, 4);
-  for (const at of [-5, -1, 4]) pen.fillRect(x(pos) + at, y(pos) + 3, 3, 3);
+  // The own one is on top, and those that are gone are not there any more.
+  for (const t of game.ranks.filter((t) => t.fate !== 'blown').sort((a, b) => +(a === own) - +(b === own))) {
+    const { pos } = game.at(t).vehicle;
+    const { colour } = CREWS[t.team];
+    if (t === own) {
+      const beat = ((race.time / PACE) * 1.1) % 1;
+      pen.beginPath();
+      pen.arc(x(pos), y(pos), 13 + beat * 13, 0, 7);
+      pen.lineWidth = 4;
+      pen.globalAlpha = 1 - beat;
+      pen.strokeStyle = colour;
+      pen.stroke();
+      pen.globalAlpha = 1;
+    }
+    dot(pos, 12, colour, t === own ? '#fff' : '#17141a');
+    // The tanker from the side, as on its sign: the tank, the cab and the wheels.
+    pen.fillStyle = '#17141a';
+    pen.fillRect(x(pos) - 7, y(pos) - 4, 8, 6);
+    pen.fillRect(x(pos) + 2, y(pos) - 2, 5, 4);
+    for (const at of [-5, -1, 4]) pen.fillRect(x(pos) + at, y(pos) + 3, 3, 3);
+  }
 }
 
 /** Somebody on the map. In a game of teams the others are smaller, and teammates have a white edge, so that they stand out without their colour. */
 function spot(pen: CanvasRenderingContext2D, on: Playing, r: Racer, x: number, y: number, edge: string): void {
   const { race, eye, mine } = on;
   const own = r.id === eye;
-  const mate = !own && (on.heist ? teamOf(r.id) === teamOf(mine) : !!race.crew && race.crew.side[r.id] === race.crew.side[mine]);
+  const mate = !own && !!race.crew && race.crew.side[r.id] === race.crew.side[mine];
   pen.beginPath();
-  pen.arc(x, y, own ? 8.5 : mate ? 7.5 : race.crew || on.heist ? 4 : 5, 0, 7);
+  pen.arc(x, y, own ? 8.5 : mate ? 7.5 : race.crew ? 4 : 5, 0, 7);
   pen.fillStyle = livery(r.colour).paint;
   pen.fill();
   pen.lineWidth = own ? 3.5 : mate ? 3 : 1.5;
