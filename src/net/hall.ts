@@ -98,7 +98,7 @@ export class Hall {
     this.move(people, room, to);
     if (ask.t === 'apart') return;
     // Everybody can take over a bot at once. Otherwise the empty places go to bots, so there is no need to wait until more people come.
-    if (to.racing) for (const p of people.filter((p) => p.send)) to.hear(p.token, { t: 'jump' });
+    if (to.racing) for (const p of people.filter((p) => p.send)) this.safely(to, () => to.hear(p.token, { t: 'jump' }));
     else to.hear(token, { t: 'go' });
   }
 
