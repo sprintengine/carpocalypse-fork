@@ -10,7 +10,7 @@ import { teamed, teamOf } from '../sim/teams';
 import { PACE, type VehicleKind } from '../sim/vehicle';
 import { choicesAfter, winner, type Ballot, type Choice } from './ballot';
 import { isFace, type Face } from './faces';
-import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Open, type Tell, type Watching } from './wire';
+import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Tell, type Watching } from './wire';
 
 /** The way back to one browser. The room does not know what kind of connection it is. */
 export type Send = (data: string | Uint8Array) => void;
@@ -169,11 +169,28 @@ export class Room {
     return all.some((p) => p.id >= 0 && (p.send || this.now() - p.lostAt < GRACE)) ? null : all;
   }
 
-  /** What others see of this match. It is null while nobody is there. */
-  about(): Open | null {
-    if (!this.open || !this.players.some((p) => p.send)) return null;
-    const names = this.players.map((p) => p.name).filter(Boolean).slice(0, 3);
-    return { match: this.code, map: this.map, mode: this.mode, people: this.size, names, racing: this.racing, late: this.joinable, voting: !this.race && this.ballot?.chosen === null, left: this.left };
+  /** Whether somebody is here right now. */
+  get alive(): boolean {
+    return this.players.some((p) => p.send);
+  }
+
+  /** The people here vote for the next game, and it starts by itself. */
+  get voting(): boolean {
+    return !this.race && this.ballot?.chosen === null && this.goAt !== null;
+  }
+
+  /** Whether all of these people can play here at once, or in the next race if none is on. */
+  admits(people: Player[]): boolean {
+    if (this.size + people.length > PEOPLE) return false;
+    if (!this.race) return true;
+    const spare = this.spare.map((r) => r.id);
+    return this.joinable && spare.length >= people.length && people.every((p) => this.returns(p, spare));
+  }
+
+  /** The parties here, each with its people, or null while one of them cannot go. */
+  get parties(): Player[][] | null {
+    const all = [...new Set(this.players.map((p) => p.party))].map((party) => this.free(party));
+    return all.some((p) => !p) ? null : (all as Player[][]);
   }
 
   private get left(): number | null {
@@ -259,7 +276,9 @@ export class Room {
 
   /** Somebody has just come, and should have time to pick a vehicle. */
   private hold(): void {
-    if (this.open && this.goAt !== null) this.goAt = Math.max(this.goAt, Math.min(this.holdTo, this.now() + ARRIVE));
+    // While people vote, that needs time as well.
+    const ms = this.voting ? BUILDS + ARRIVE : ARRIVE;
+    if (this.open && this.goAt !== null) this.goAt = Math.max(this.goAt, Math.min(this.holdTo, this.now() + ms));
   }
 
   private count(ms: number): void {

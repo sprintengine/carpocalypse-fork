@@ -58,18 +58,13 @@ export type Ask =
   | { t: 'watch'; how: Watching }
   /** Back from the race with this seed to the room. */
   | { t: 'back'; seed?: number }
-  /** Takes the whole party to an open match of the game that their room is set to, or opens one for others to find. With `any`, every game will do. */
-  | { t: 'find'; any?: boolean }
-  /** Takes the whole party to this open match. */
-  | { t: 'enter'; match: string }
+  /** Takes the whole party to an open match, and into the race there, or opens one for others to find. */
+  | { t: 'find' }
   /** Takes the whole party out of an open match, back to a room of its own. */
   | { t: 'apart' }
   /** Takes over the vehicle of a bot in the race that is on. */
   | { t: 'jump' }
   | { t: 'leave' };
-
-/** An open match, as people see it who could join it. */
-export interface Open { match: string; map: MapId; mode: Mode; people: number; /** The names of a few of them. */ names: string[]; racing: boolean; /** People can still jump into the race. */ late: boolean; /** The people there still vote for the next game, so nobody knows what it is. */ voting: boolean; left: number | null }
 
 declare const __BUILD__: string;
 /** Names this version of the game. The build fills it in. */
@@ -85,10 +80,10 @@ export type Tell =
   | ({ t: 'now'; /** The newest message of theirs that this counts. */ stamp: number } & Underway)
   /** Somebody has taken over this bot. */
   | { t: 'late'; id: number; name: string; face: Face | ''; chains: boolean }
-  /** The open matches, and how many people are online. */
-  | { t: 'open'; list: Open[]; online: number }
-  /** The party could not go to that match, and stays where it is. */
-  | { t: 'sorry'; why: 'gone' | 'full' | 'racing' }
+  /** How many people are in open matches, for everybody who is not. */
+  | { t: 'playing'; people: number }
+  /** The party could not go to a match, and stays where it is. */
+  | { t: 'sorry'; why: 'full' | 'racing' }
   /** Who did what best so far, for everybody who has finished. */
   | { t: 'awards'; awards: Award[] }
   /** The bot `id` has lost its temper, and is after `at`. */

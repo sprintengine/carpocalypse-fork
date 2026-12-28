@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Open, Tell } from './net/wire';
+import type { Tell } from './net/wire';
 import { portraitOf } from './faces';
 import { free } from './render/kit';
 import { flat, underneath } from './render/under';
@@ -9,7 +9,7 @@ import { Pick } from './pick';
 import { screenNow } from './screen';
 import { CREW_PAINT, gone } from './sim/crew';
 import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
-import { MAPS, type MapId, type Mode } from './sim/maps';
+import type { MapId, Mode } from './sim/maps';
 import type { Track } from './sim/track';
 import { alwaysChained, chainedTop, CHAINS, KINDS, specOf, SPECS, type VehicleKind } from './sim/vehicle';
 import { TEXT } from './text';
@@ -80,8 +80,6 @@ export class Menu {
   kind: VehicleKind;
   lobby: Lobby | null = null;
   readonly pick = new Pick();
-  /** They came from the room of their party to pick another game, and go back there. */
-  changing = false;
   onKind: (kind: VehicleKind) => void = () => {};
   spot: { x: number; y: number; z: number; tx: number; tz: number };
   private readonly shown: { kind: VehicleKind; model: VehicleModel; from: number; at: number; leaving: boolean }[] = [];
@@ -363,30 +361,9 @@ export class Menu {
     return performance.now() - this.turnedAt < 600;
   }
 
-  onEnter: (match: string) => void = () => {};
-  /** Shows the matches that the party could go to. A button stays the same one, so that it keeps the focus. */
-  setOpen(list: Open[], online: number): void {
-    this.pick.count(list);
-    const old = new Map([...document.querySelectorAll<HTMLElement>('#open button')].map((b) => [b.dataset.match, b]));
-    const all = list.map((o) => {
-      let b = old.get(o.match);
-      old.delete(o.match);
-      if (!b) {
-        b = document.createElement('button');
-        b.dataset.match = o.match;
-        b.append(...['b', 'span'].map((t) => document.createElement(t)));
-        b.addEventListener('click', () => this.onEnter(o.match));
-        $('#open').append(b);
-      }
-      const more = o.people - o.names.length;
-      const who = !o.names.length ? ROOM.players(o.people) : [...o.names, ...(more ? [ROOM.more(more)] : [])].join(', ');
-      b.children[0].textContent = who;
-      b.children[1].textContent = o.voting ? ROOM.voting : ROOM.match(o.mode === 'race' ? null : TEXT.games[o.mode].name, MAPS[o.map].name) + (!o.racing ? '' : o.late ? ROOM.canJoin : ['last', 'hardcore', 'heist'].includes(o.mode) ? ROOM.underWay : ROOM.nearlyOver);
-      return b;
-    });
-    for (const b of old.values()) b.remove();
-    all.forEach((b, i) => $('#open').children[i] !== b && $('#open').insertBefore(b, $('#open').children[i]));
-    $('#online').textContent = `${list.length ? '' : ROOM.noMatches}${ROOM.online(online)}`;
+  /** Says how many people a party would meet in the open matches. */
+  setPlaying(people: number): void {
+    $('#online').textContent = people ? ROOM.online(people) : '';
   }
 
   nameOf: (id: number) => string = String;
@@ -450,8 +427,7 @@ export class Menu {
     $('#deal p').textContent = trying ? `${TEXT.parts[trying]} ${cash(PRICE[trying])}` : GARAGE.tryOn;
     const l = this.lobby;
     $('#race').textContent = l ? GARAGE.ready : this.pick.mode === 'race' ? GARAGE.race : GARAGE.play;
-    $('#onward').textContent = !l ? TEXT.pick.next : this.changing ? TEXT.pick.done : TEXT.pick.findMatch;
-    $('#friends').hidden = !l || this.changing;
+    $('#onward').textContent = l ? TEXT.pick.done : TEXT.pick.next;
     if (!l) return;
     const picking = l.left !== null;
     $('#code').textContent = l.code;

@@ -485,7 +485,6 @@ function home(): void {
   link?.leave();
   link = null;
   busyWith(false);
-  menu.changing = false;
   menu.pick.tame(bite);
   mine = 0;
   say('');
@@ -623,10 +622,11 @@ function about(l: Lobby): string {
   const others = l.mates.filter((m) => !m).length;
   return others ? '' : ROOM.botsFill;
 }
-/** Goes online: into the party with this code, or into a new one. */
-function meet(code?: string): void {
+/** Goes online: into the party with this code, or into a new one. With `seeking` that one goes straight on to an open match. */
+function meet(code?: string, seeking = false): void {
   // The server may have to wake up first.
-  say(ROOM.connecting);
+  say(seeking ? ROOM.seeking : ROOM.connecting);
+  busyWith(seeking);
   link?.leave();
   link = new Link(menu.kind, menu.pick.marked, undefined, plate.name, garage.kept.worn, bite, plate.face, menu.pick.mode);
   lost = false;
@@ -635,16 +635,23 @@ function meet(code?: string): void {
     say(ROOM.reconnecting);
   };
   link.onRoom = (l) => {
-    if (outdated(l.code, l.build)) return;
+    if (outdated(l.code, l.build)) {
+      if (seeking) sessionStorage.setItem('seeking', '1');
+      return;
+    }
     lost = false;
+    if (seeking && l.match === null) return link!.find();
+    seeking = false;
     history.replaceState(history.state, '', `?game=${l.code}`);
     // After a race the time runs by itself, and people stay where they are.
     // While people vote in the room, they stay there.
     const picking = l.ballot?.chosen !== null && l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
     // The party has gone to another room, or the page has only just come.
     const fresh = !menu.lobby || menu.lobby.match !== l.match;
-    // Whoever has come alone picks a game first. When somebody has pressed Start, everybody picks a vehicle.
-    const screen = picking ? 'garage' : fresh ? (menu.lobby || code ? 'room' : 'pick') : l.racing && menu.screen === 'pick' ? 'room' : menu.screen;
+    // When two matches become one, nobody has to leave the garage for that.
+    const stays = !!menu.lobby && menu.lobby.match !== null && l.match !== null && menu.screen === 'garage';
+    // When somebody has pressed Start, everybody picks a vehicle.
+    const screen = picking ? 'garage' : fresh && !stays ? 'room' : l.racing && menu.screen === 'pick' ? 'room' : menu.screen;
     // The next race may be on another map than the one that is on. Nobody knows which one before the vote is over, and on the cards people may still change their mind.
     if (current === 'menu' && !l.racing && screen !== 'pick' && l.ballot?.chosen !== null) useMap(l.map, l.mode);
     busyWith(false);
@@ -656,7 +663,7 @@ function meet(code?: string): void {
     // The cards have nothing to do with the code of the party.
     say(current === 'menu' && screen !== 'pick' ? about(l) : '');
     menu.setLobby(l);
-    if (current === 'menu' && (fresh || screen !== menu.screen)) menu.show(screen);
+    if (current === 'menu' && ((fresh && !stays) || screen !== menu.screen)) menu.show(screen);
   };
   link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, chained, sides) => {
     const other = !race || director || raceSeed !== seed;
@@ -692,10 +699,15 @@ function meet(code?: string): void {
     if (!late.includes(id) && id >= race.people) late.push(id);
     mark();
   };
-  link.onOpen = (list, online) => menu.setOpen(list, online);
+  link.onPlaying = (people) => menu.setPlaying(people);
   link.onSorry = (why) => {
     busyWith(false);
-    say(why === 'gone' ? ROOM.matchEnded : why === 'full' ? ROOM.matchFull : ROOM.partyRacing);
+    // Without a match, their own party is still there.
+    if (seeking && link?.lobby) {
+      seeking = false;
+      link.onRoom(link.lobby);
+    }
+    say(why === 'full' ? ROOM.serverFull : ROOM.partyRacing);
   };
   link.onAwards = (awards) => (given = awards);
   link.onRage = (id, at) => race?.racers[id] && effects.handle({ type: 'rage', id, at }, showing());
@@ -720,8 +732,8 @@ $('#play').addEventListener('click', () => {
   // They did not want to wait for the lobby any longer.
   link?.leave();
   link = null;
+  busyWith(false);
   say('');
-  menu.changing = false;
   menu.show('pick');
 });
 $('#race').addEventListener('click', (e) => {
@@ -735,7 +747,7 @@ $('#race').addEventListener('click', (e) => {
 $('#back').addEventListener('click', () => {
   if (current === 'menu' && menu.fitting) menu.fit(false);
   else if (current === 'menu' && menu.screen === 'garage') menu.show(link ? 'room' : 'pick');
-  else if (current === 'menu' && menu.screen === 'pick' && link && menu.changing) {
+  else if (current === 'menu' && menu.screen === 'pick' && link) {
     menu.pick.any = false;
     onward('room');
   }
@@ -761,6 +773,10 @@ $('#meet').addEventListener('click', () => {
   sound.start();
   meet();
 });
+$('#find').addEventListener('click', () => {
+  sound.start();
+  meet(undefined, true);
+});
 $('#start').addEventListener('click', () => {
   sound.start();
   const l = menu.lobby;
@@ -771,19 +787,11 @@ $('#start').addEventListener('click', () => {
 });
 $('#onward').addEventListener('click', () => {
   sound.start();
-  if (!link || menu.changing) {
-    onward(link ? 'room' : 'garage');
-    // Whoever picks by hand ends the vote, also with the game that was lit up already.
-    if (menu.lobby?.ballot?.chosen === null) link?.pickMap(menu.pick.marked, menu.pick.mode);
-    return;
-  }
-  // The match may be on a map that has to be built.
-  busyWith(true);
-  link.find(menu.pick.any);
+  onward(link ? 'room' : 'garage');
+  // Whoever picks by hand ends the vote, also with the game that was lit up already.
+  if (menu.lobby?.ballot?.chosen === null) link?.pickMap(menu.pick.marked, menu.pick.mode);
 });
-$('#friends').addEventListener('click', () => onward('room'));
 for (const q of ['#game', '#instead']) $(q).addEventListener('click', () => {
-  menu.changing = true;
   // They may have left something to luck before they came into this room.
   menu.pick.any = false;
   menu.pick.mark(menu.pick.marked, menu.pick.mode);
@@ -798,13 +806,12 @@ cards.onVote = (n) => {
 $('#aside').addEventListener('click', () => {
   sound.start();
   if (menu.turned) return;
-  if (menu.lobby?.match !== null) link?.apart();
-  else link?.find();
+  const l = menu.lobby;
+  if (l && l.match !== null) return l.mates.filter(Boolean).length > 1 ? link?.apart() : home();
+  // The match may be on a map that has to be built.
+  busyWith(true);
+  link?.find();
 });
-menu.onEnter = (match) => {
-  sound.start();
-  link?.enter(match);
-};
 plate.onCode = (code) => meet(code);
 $('#code').addEventListener('click', () => {
   // Browsers offer these only on secure pages. The address bar has the same link.
@@ -1555,7 +1562,9 @@ if (invited === null && !yard) {
   document.body.classList.add('loading');
 }
 requestAnimationFrame(frame);
-if (invited !== null) meet(invited || undefined);
+// Whoever looked for a match when a newer version came goes on looking.
+if (invited !== null) meet(invited || undefined, !!sessionStorage.getItem('seeking'));
+sessionStorage.removeItem('seeking');
 sound.preload();
 settings = new Settings(autoFor(), input, sound, rate, !!film);
 /** Shows at once what can be changed without loading the game again. */

@@ -22,19 +22,19 @@ Runaway Train is three laps of a red canyon at noon, with a railway across it. A
 You can race the train to the crossing, leap over it from a bridge of planks, or dive below it on a road that is always free. Its front wrecks everybody, and its side wrecks whoever drives into it fast. Whoever only touches it is pushed
 away, and nobody stays on its roof. The bells ring for six seconds before it is there. The mine is a short cut, the rim road has the longest leap, and the coal that fell off the train slows down light vehicles while the heavy ones plough through it.
 
-Play local, alone against bots, or play online. Up to twenty people can race together, and bots fill
-the rest of the grid. Either way it begins with the cards: a game, and one of the maps that suit it. Surprise me leaves both to luck. Everybody can give themselves a name and pick one of twelve pictures, which only their own device remembers.
+Find match goes straight into a match with whoever else is online. Play with friends opens a room of your own with a code. Play offline is alone against bots. Up to twenty people can race together, and bots fill
+the rest of the grid. Offline and with friends you pick the game on cards, and one of the maps that suit it. Surprise me leaves both to luck. Everybody can give themselves a name and pick one of twelve pictures, which only their own device remembers.
 
 ### Parties and matches
 
-Everybody who goes online starts in a party of their own, which has a code. Friends come into it with that code or with a link,
-and people can make up a code, such as SMITH1. Find match takes the whole party to an open match of the game that they picked, and the cards
-say how many people play each game. When there is no such match, it
-opens one and starts in 20 seconds, so nobody waits for a full grid. With Surprise me, a match of any game will do. The open matches are also in a list, to pick one by hand.
+Everybody who goes online is in a party of their own, which has a code. Friends come into it with that code or with a link,
+and people can make up a code, such as SMITH1. Find match takes the whole party to an open match, and nobody picks what it plays. If a race is on there, they take over
+the vehicles of bots in it at once. When there is no match, or nobody can join its race any more, a new one begins with any game and starts in 20 seconds, so nobody waits for a full grid. After each race
+everybody votes for the next game. Two small matches become one while people vote in both.
 
-When a race is on already, Jump in takes over the vehicle of a bot near the other people, or the own one again for whoever was in that race before. That works until the leader has
-done 70 percent of the way. Leave match brings the party back to a room of its own, where Start begins a race without
-anybody else. In that room any of them can press the card of the game to pick another one. In a game between two teams the people of a party play on the same one, as far as the teams stay equally big.
+When friends with your code are in a race already, Jump in takes over the vehicle of a bot near the other people, or the own one again for whoever was in that race before. That works until the leader has
+done 70 percent of the way. Leave match brings the party back to a room of its own, and somebody alone to the landing page. In that room Start begins a race without
+anybody else, and any of them can press the card of the game to pick another one. In a game between two teams the people of a party play on the same one, as far as the teams stay equally big.
 
 A hit on a wheel knocks that wheel off. You can drive on with three, slower and with a pull to that side, and the wheel is back
 after ten seconds. Losing a second wheel, a very big crash or lying on the roof makes a wreck: the driver flies out, all the wheels
@@ -268,7 +268,7 @@ npm install      # needs the internet, once
 npm run host
 ```
 
-It shows the address to open. The person who runs it opens that same address too, presses Play online, and gives the others the
+It shows the address to open. The person who runs it opens that same address too, presses Play with friends, and gives the others the
 code of the party or the address from the address bar. If nobody else can open it, let Node through the firewall of that computer.
 Any laptop is fast enough, and a network cable helps more than a fast computer does. Points and parts are kept separately for each
 address, so the ones from the internet are not there.

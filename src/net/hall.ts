@@ -1,8 +1,8 @@
 import { isBite, type Bite } from '../sim/cast';
 import { isMap, type MapId, type Mode } from '../sim/maps';
 import { anything } from './ballot';
-import { Room, type Send } from './room';
-import { CODE, isKind, LETTERS, MATCH, PEOPLE, type Ask, type Open, type Tell } from './wire';
+import { Room, type Player, type Send } from './room';
+import { CODE, isKind, LETTERS, MATCH, PEOPLE, type Ask, type Tell } from './wire';
 
 type Join = Extract<Ask, { t: 'join' }>;
 
@@ -12,11 +12,9 @@ export interface Limits {
 }
 /** What one address may have. A whole family can sit behind it, and so can a school. It never gets more than this part of the races. */
 const PER_ADDRESS = { rooms: 60, races: 6, part: 0.6 };
-/** People hear about this many open matches at most. */
-const SHOWN = 10;
 /** Rooms without a race cost nearly nothing, but somebody could still open them without end. */
 const ROOMS = 500;
-/** How often people hear about the open matches when something has changed, in milliseconds. */
+/** How often the hall looks at the open matches, in milliseconds. */
 const BOARD = 500;
 
 /** What a new room plays. */
@@ -24,14 +22,14 @@ interface What { map: MapId; bots: Bite; /** The room looks whether people can p
 const USUAL: What = { map: 'canyon', bots: 'carnage' };
 
 /** Where somebody's connection is. */
-interface Seat { room: Room; token: string; /** Their address. */ from: string; /** What they were last told about the open matches. */ board: string }
+interface Seat { room: Room; token: string; /** Their address. */ from: string; /** How many people were in open matches when they last heard of it. */ playing: number }
 
 const letters = (): string => Array.from(crypto.getRandomValues(new Uint32Array(6)), (n) => LETTERS[n % LETTERS.length]).join('');
 const secret = (): string => Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) => n.toString(16).padStart(2, '0')).join('');
 
 /**
  * Everybody who is online. People come with a party, which has a code and starts in a room of its own. The party can race
- * there, or go to an open match, where it meets other parties. It always moves as a whole, so a code leads to the people
+ * there, or go to an open match, where it meets other parties and the game changes after each race. It always moves as a whole, so a code leads to the people
  * who have it, wherever they are. Like the rooms, this has no server code.
  */
 export class Hall {
@@ -55,7 +53,7 @@ export class Hall {
     const room = this.where(party) ?? this.back(ask.match, what, from) ?? this.open(party, what, from);
     const token = room?.join(send, ask.kind, ask.token, secret, ask.name, ask.gear, party, ask.face);
     if (!room || !token) return 'full';
-    this.seats.set(send, { room, token, from, board: '' });
+    this.seats.set(send, { room, token, from, playing: -1 });
     return null;
   }
 
@@ -77,55 +75,67 @@ export class Hall {
     if (!seat) return;
     const { room, token } = seat;
     if (data instanceof Uint8Array) return this.safely(room, () => room.hear(token, data, send));
-    if (data.t === 'find' || data.t === 'enter' || data.t === 'apart') return this.travel(send, seat, data);
+    if (data.t === 'find' || data.t === 'apart') return this.travel(send, seat, data);
     this.safely(room, () => room.hear(token, data, send));
     if (data.t !== 'leave') return;
     this.seats.delete(send);
     if (!room.size) this.shut(room);
   }
 
-  private travel(send: Send, { room, token, from }: Seat, ask: Extract<Ask, { t: 'find' | 'enter' | 'apart' }>): void {
+  private travel(send: Send, { room, token, from }: Seat, ask: Extract<Ask, { t: 'find' | 'apart' }>): void {
     const party = room.partyOf(token);
     if (!party || room.open !== (ask.t === 'apart')) return;
-    const sorry = (why: 'gone' | 'full' | 'racing'): void => send(JSON.stringify({ t: 'sorry', why } satisfies Tell));
+    const sorry = (why: 'full' | 'racing'): void => send(JSON.stringify({ t: 'sorry', why } satisfies Tell));
     const people = room.free(party);
     if (!people) return sorry('racing');
-    let to: Room | null | undefined;
-    if (ask.t === 'apart') to = this.open(party, USUAL, from);
-    else if (ask.t === 'enter') {
-      to = this.rooms.get(ask.match);
-      if (!to?.open) return sorry('gone');
-      if (to.size + people.length > PEOPLE) return sorry('full');
-    } else to = this.best(room, people.length, ask.any === true) ?? this.open(`*${letters()}`, USUAL, from);
+    const to = ask.t === 'apart' ? this.open(party, USUAL, from) : this.best(people) ?? this.open(`*${letters()}`, USUAL, from);
     if (!to) return sorry('full');
     if (!to.size) {
       to.like(room);
-      if (ask.t === 'find' && ask.any === true) to.play(anything());
+      // Nobody picks what an open match plays. It begins with anything, and after that people vote.
+      if (ask.t === 'find') to.play(anything());
     }
-    room.release(people);
+    this.move(people, room, to);
+    if (ask.t === 'apart') return;
+    // Everybody can take over a bot at once. Otherwise the empty places go to bots, so there is no need to wait until more people come.
+    if (to.racing) for (const p of people.filter((p) => p.send)) this.safely(to, () => to.hear(p.token, { t: 'jump' }));
+    else to.hear(token, { t: 'go' });
+  }
+
+  private move(people: Player[], from: Room, to: Room): void {
+    from.release(people);
     to.take(people);
     for (const p of people) {
       const seat = p.send && this.seats.get(p.send);
-      if (seat) Object.assign(seat, { room: to, board: '' });
+      if (seat) Object.assign(seat, { room: to, playing: -1 });
     }
-    // The empty places go to bots, so there is no need to wait until more people come.
-    if (ask.t === 'find') to.hear(token, { t: 'go' });
-    if (!room.size) this.shut(room);
+    if (!from.size) this.shut(from);
   }
 
   /**
-   * The open match that suits a party best. It has to play what they picked, unless they take anything, so one that still votes will not do. One that has not
-   * started goes first, then the one with the most people, and then the one on the map that they picked.
-   * A race that is nearly over does not count, because a new match starts sooner than the next race there.
+   * The open match that suits a party best. One that has not started goes first, and then the one with the most people. A race
+   * that they cannot join any more does not count, because a new match starts sooner than the next race there.
    */
-  private best(from: Room, people: number, any: boolean): Room | undefined {
-    const worth = (o: Open): number => (o.racing ? 0 : 50) + o.people + (o.map === from.map ? 0.5 : 0);
-    const all = this.matches().filter((o) => (any || (o.mode === from.mode && !o.voting)) && o.people + people <= PEOPLE && (o.late || !o.racing)).sort((a, b) => worth(b) - worth(a));
-    return all[0] && this.rooms.get(all[0].match);
+  private best(people: Player[]): Room | undefined {
+    const worth = (r: Room): number => (r.racing ? 0 : 50) + r.size;
+    return this.matches().filter((r) => r.admits(people)).sort((a, b) => worth(b) - worth(a))[0];
   }
 
-  private matches(): Open[] {
-    return [...this.rooms.values()].flatMap((r) => r.about() ?? []);
+  private matches(): Room[] {
+    return [...this.rooms.values()].filter((r) => r.open && r.alive);
+  }
+
+  /** Brings two small matches together while people vote in both. Otherwise a few people who came at different times might never meet. */
+  private gather(): void {
+    const near = this.matches().filter((r) => r.voting).sort((a, b) => a.size - b.size);
+    for (const from of near) {
+      const parties = from.parties;
+      const to = near.filter((r) => r !== from && r.size + from.size <= PEOPLE).at(-1);
+      if (!parties || !to) continue;
+      for (const people of parties) this.move(people, from, to);
+      // The others can follow the next time that the hall looks.
+      return;
+    }
   }
 
   lost(send: Send): void {
@@ -193,21 +203,17 @@ export class Hall {
     const now = this.now();
     if (now - this.boardAt < BOARD) return;
     this.boardAt = now;
-    this.post(now);
+    this.gather();
+    this.post();
   }
 
-  /** Tells everybody who is not in a match which ones there are. */
-  private post(now: number): void {
-    // Those that have not started come first, and then those that people can still jump into.
-    const rank = (o: Open): number => (o.racing ? (o.late ? 1 : 2) : 0);
-    const list = this.matches().filter((o) => o.people < PEOPLE).sort((a, b) => rank(a) - rank(b)).slice(0, SHOWN);
-    const online = this.seats.size;
-    // The time that is left changes all the time, but the moment at which it runs out does not.
-    const board = JSON.stringify([online, list.map((o) => ({ ...o, left: o.left === null ? null : Math.round((now + o.left) / 1000) }))]);
-    const said = JSON.stringify({ t: 'open', list, online } satisfies Tell);
+  /** Tells everybody who is not in a match how many people are. */
+  private post(): void {
+    const people = this.matches().reduce((n, r) => n + r.size, 0);
+    const said = JSON.stringify({ t: 'playing', people } satisfies Tell);
     for (const [send, seat] of this.seats) {
-      if (seat.room.open || seat.board === board) continue;
-      seat.board = board;
+      if (seat.room.open || seat.playing === people) continue;
+      seat.playing = people;
       send(said);
     }
   }
