@@ -19,6 +19,10 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 .menu #menu, .race #hud, .results #results { display: block; }
 .race.touch #pad { display: block; }
 #place, #speed, #big, #lap { text-shadow: 0 3px 0 rgb(60 20 5 / .55), 0 0 22px rgb(60 20 5 / .35); }
+/* An outline keeps them readable on clouds, snow and lava. */
+#place, #speed, #lap, #tags { -webkit-text-stroke: .09em rgb(34 12 5 / .8); paint-order: stroke fill; }
+#place small, #speed small { -webkit-text-stroke-width: .16em; opacity: 1; }
+#tags { -webkit-text-stroke-width: 3px; }
 #place { position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(22px, env(safe-area-inset-left)); font-size: clamp(54px, 13vh, 110px); line-height: .85; letter-spacing: -.04em; }
 #place small { font-size: .36em; letter-spacing: 0; opacity: .85; }
 #lap { position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + clamp(54px, 13vh, 110px)); left: max(24px, env(safe-area-inset-left)); font-size: clamp(20px, 4vh, 32px); }
@@ -326,7 +330,7 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #health.weak i { background-image: linear-gradient(#ff5a3c, #ff5a3c); }
 #tags > * { position: absolute; left: 0; top: 0; white-space: nowrap; }
 #tags [hidden] { display: none; }
-#tags > div { display: grid; justify-items: center; font-size: clamp(13px, 2.2vh, 18px); text-shadow: 0 1px 3px #000; }
+#tags > div { display: grid; justify-items: center; font-size: clamp(15px, 2.6vh, 21px); text-shadow: 0 1px 3px #000; }
 #tags > div svg { width: clamp(26px, 5vh, 42px); filter: drop-shadow(0 1px 3px rgb(0 0 0 / .8)); }
 #tags > div i { display: none; position: absolute; left: 50%; top: 40%; width: 0; height: 0; }
 #tags > .off i { display: block; }
@@ -751,7 +755,8 @@ body:not(.race) #yard, .settings #yard { display: none; }
 /* Convoy: how far away each teammate is. The slow ones come first, and the last one of the team has a bright edge, because the team is as far as that one. */
 #crew { display: none; }
 .convoy #crew { display: flex; position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; translate: -50%; gap: clamp(6px, .9vw, 14px); font-size: clamp(20px, 4.4vh, 34px); line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 rgb(30 10 5 / .6); }
-#crew div { position: relative; display: grid; justify-items: center; align-content: start; gap: .12em; width: 3em; padding: .2em 0 .22em; background: rgb(24 14 18 / .62); border-bottom: .16em solid transparent; }
+#crew div { position: relative; display: grid; justify-items: center; align-content: start; gap: .12em; width: 3.5em; padding: .2em 0 .22em; background: rgb(24 14 18 / .62); border-bottom: .16em solid transparent; }
+#crew b { font-size: .85em; }
 #crew svg { width: 1.7em; overflow: visible; }
 #crew svg path, #crew svg rect, #crew svg circle { fill: var(--team); stroke: #17131c; stroke-width: 2; stroke-linejoin: round; }
 #crew svg + b + svg { display: none; }
