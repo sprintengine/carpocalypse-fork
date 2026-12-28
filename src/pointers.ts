@@ -8,7 +8,7 @@ const set = (e: Element, text: string): void => {
 
 /** Signs on the picture that point at something: from right above it, or from the edge of the screen when it is out of sight. */
 export class Pointers {
-  readonly all: { e: HTMLElement; arrow: HTMLElement; far: HTMLElement }[];
+  readonly all: { e: HTMLElement; arrow: HTMLElement; far: HTMLElement; /** Where it is on the screen, in pixels from the left and from the top. */ x: number; y: number }[];
   private readonly at = new THREE.Vector3();
 
   /** There is one for each of the `icons`. */
@@ -16,7 +16,7 @@ export class Pointers {
     this.all = icons.map((icon) => {
       const e = document.createElement('div');
       e.innerHTML = `<i></i>${icon}<span></span>`;
-      return { e, arrow: e.children[0] as HTMLElement, far: e.children[2] as HTMLElement };
+      return { e, arrow: e.children[0] as HTMLElement, far: e.children[2] as HTMLElement, x: 0, y: 0 };
     });
     document.querySelector('#tags')!.replaceChildren(...this.all.map((p) => p.e));
   }
@@ -45,7 +45,9 @@ export class Pointers {
       arrow.style.rotate = `${Math.atan2(-this.at.y * screenNow.high, this.at.x * screenNow.wide)}rad`;
       this.at.multiplyScalar(1 / over);
     }
-    e.style.translate = `calc(${((this.at.x * 0.5 + 0.5) * screenNow.wide).toFixed(1)}px - 50%) calc(${((0.5 - this.at.y * 0.5) * screenNow.high).toFixed(1)}px - 50%)`;
+    this.all[i].x = (this.at.x * 0.5 + 0.5) * screenNow.wide;
+    this.all[i].y = (0.5 - this.at.y * 0.5) * screenNow.high;
+    e.style.translate = `calc(${this.all[i].x.toFixed(1)}px - 50%) calc(${this.all[i].y.toFixed(1)}px - 50%)`;
     return off;
   }
 }

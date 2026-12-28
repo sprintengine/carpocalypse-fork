@@ -604,7 +604,7 @@ function watchers(l: Lobby): string {
 /** For whoever is not in the race that is on. */
 const missed = (l: Lobby): string => `${watchers(l) || 'They are racing'}. ${NEXT}`;
 /** Whatever people have picked, a heist has only these two. */
-const HEISTS = 'In this game everybody gets a rocket Jeep, and one gets the tanker';
+const HEISTS = 'In this game everybody gets a rocket Jeep, and in each round one of your team drives its tanker';
 /** What a friend has whom somebody would have to share a vehicle with in a convoy, and what they get instead. They see it wherever there is still time to pick something else. */
 function swapped(l: Lobby): string {
   // While people vote, nobody knows what comes next.
@@ -822,13 +822,13 @@ function widen(): void {
 }
 widen();
 const effects = new Effects(camera, sound, chase, phone, lean);
-/** Everybody watches the tanker blow up. */
+/** Whoever has lost their tanker watches it blow up, and so does whoever is right beside another one. */
 const slowly = new SlowCamera();
 effects.onBlown = (at) => {
   slowly.begin(at, camera);
   actors?.slow(true);
 };
-/** Before each round of a heist everybody sees the tanker. */
+/** Before each round of a heist everybody sees the tanker of their team. */
 const opening = new Opening();
 const there = new THREE.Vector3();
 /** Whether this player has asked for less movement. */
@@ -904,7 +904,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   const game = heistOf(race);
   if (game) {
     heist = new HeistHud(race, game, mine, nameOf, faceOf);
-    banners = new HaulMarks(game);
+    banners = new HaulMarks(game, actors, mine, game.side(race.racers[mine]));
     scene.add(banners.group);
   }
   seatedOf(race)?.sit(race.racers[mine], friends && late.includes(mine) ? null : 0, friends && keptFor(friends.seed)?.awake);
@@ -951,8 +951,9 @@ function mark(): void {
   discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
     // The room may have other people in it by now than the grid.
     id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || race!.castOf(r.id).name : null,
-    bot: { name: called[r.id] || billed[r.id] || race!.castOf(r.id).name, hot: moodOf(race!.castOf(r.id)) === 'furious' }, face: link && portraitOf(faces[r.id])?.src || null,
-    colour: race!.teams ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: heist ? heist.game.isTanker(r) || heist.game.driver === mine : race!.crew ? !beside(r.id) : !!race!.teams && teamOf(r.id) !== teamOf(mine), mate: beside(r.id),
+    // In a heist red is a team, and only the names of teammates matter: the words on the screen use them.
+    bot: heist && !beside(r.id) ? undefined : { name: called[r.id] || billed[r.id] || race!.castOf(r.id).name, hot: !heist && moodOf(race!.castOf(r.id)) === 'furious' }, face: link && portraitOf(faces[r.id])?.src || null,
+    colour: race!.teams ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: race!.crew ? !beside(r.id) : !!race!.teams && teamOf(r.id) !== teamOf(mine), mate: beside(r.id), big: !!heist,
   })));
   scene.add(discs.group);
 }
@@ -1257,7 +1258,8 @@ function moveCamera(dt: number): void {
   if (slowly.on) return slowly.frame(camera, focus, stage.track, portrait);
   chase.follow(dt, showing(), input.behind && current === 'race');
   const game = heist?.game;
-  if (game?.known && race.time < game.from) opening.frame(camera, focus, stage.track, actors.focus(game.driver, there), game.tanker.vehicle.fwd, (game.from - race.time) / PACE, portrait, calm.matches);
+  const own = game?.at(game.own(race.racers[mine]));
+  if (own && game!.known && race.time < game!.from) opening.frame(camera, focus, stage.track, actors.focus(own.id, there), own.vehicle.fwd, (game!.from - race.time) / PACE, portrait, calm.matches);
 }
 
 /** Dark maps get more light in the garage, so that people see what they pick. */

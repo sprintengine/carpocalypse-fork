@@ -1,9 +1,10 @@
+import type { Mode } from './arena';
 import { CAST, type Character } from './cast';
 import { rng } from './noise';
 import type { VehicleKind } from './vehicle';
 
 /**
- * The four teams of Convoy. People who see few colours have to tell them apart too, so two are light and two are dark, and
+ * The four teams of Convoy and of Tanker Heist. People who see few colours have to tell them apart too, so two are light and two are dark, and
  * they stay far apart for all three kinds of colour blindness.
  */
 export const CREWS = [
@@ -12,9 +13,11 @@ export const CREWS = [
   { name: 'Sky', colour: '#6fe3ff' },
   { name: 'Violet', colour: '#7a2cff' },
 ] as const;
+/** Whether four teams play against each other in a game. */
+export const crewed = (mode: Mode): boolean => mode === 'convoy' || mode === 'heist';
 /** The number of the first of their paints in the list of liveries. The paints of people, arenas and bots come before them. */
 export const CREW_PAINT = 42;
-/** Every team has one of each, and they start in these rows. The slow ones are in front, so that the quick ones do not lose them at once. */
+/** Every team has one of each, and they start in these rows. The slow ones are in front, so that the quick ones do not lose them at once. In a heist everybody gets another vehicle for the match, and only the driver behind the wheel comes from here. */
 const ROWS: readonly VehicleKind[] = ['tanker', 'truck', 'jeep', 'buggy', 'bike'];
 export const CREW = ROWS.length;
 

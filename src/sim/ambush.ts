@@ -1,8 +1,11 @@
 import type { Bots } from './bots';
+import { Escorts, GUARDS } from './escorts';
 import type { Crossing } from './haul';
 import type { Heist } from './heist';
 import { clamp, rng } from './noise';
 import type { Race, Racer } from './race';
+import { besides, touches } from './shove';
+import type { Tank } from './tank';
 import { dot, len, sub } from './vec';
 
 /** How somebody waits beside a crossing: in seconds, when they leave before the right moment, and how much a bot is off. In metres, where they go straight for the tanker, and where they use their boost. */
@@ -18,84 +21,175 @@ const OILS = { near: 34, slow: 0.35 };
 /** A tanker that has stood still for `after` seconds backs off for `long`. */
 const BACK = { after: 0.8, long: 1.3 };
 
-/** Drives the bots of a heist: the tanker down the main road, and the others against it from behind, from in front and from the side. */
+/** The bots look so often who stays with their tanker and who attacks, in seconds. */
+const SORTS = 0.4;
+/** So many stay with it: usually, when it leads, and when it is more than `far` metres behind the first one. */
+const STAY = { usual: 2, first: 3, late: 1, far: 70 };
+/** Whom an attacker goes for: the nearest tanker, where the leading one counts as so many metres nearer, the one that they are after already as `keeps`, and one that a teammate is after as `mates` further. */
+const PICK = { first: 60, keeps: 35, mates: 45 };
+/** Whoever has leaned on a tanker for `lean` seconds backs off, until there are `room` metres for a run-up or `long` seconds are over. They boost into it from `run` metres away. */
+const OFF = { lean: 0.3, room: 17, long: 3.2, run: 26 };
+
+/** Drives the bots of a heist: each tanker down the main road, some of its team with it as `Escorts` says, and the others against the tankers of the other teams, from behind, from in front and from the side. */
 export class Ambush {
   private readonly rand: () => number;
-  /** Where each of them waits for the tanker, and how many seconds too early or too late they come. */
+  /** Where each of them waits for a tanker, and how many seconds too early or too late they come. */
   private readonly plans: ({ x: Crossing; slack: number } | null)[] = [];
-  /** How long the tanker has stood still, and how long it still backs off. */
-  private stuck = 0;
-  private backs = 0;
-  /** For how long a rocket has been after the tanker. */
-  private chased = 0;
+  /** How long a tanker has stood still, how long it still backs off, and for how long a rocket has been after it. */
+  private readonly stuck: { still: number; backs: number; chased: number }[];
+  /** The tanker that each attacker is after, for how long they have leaned on it, and for how long they still back off. */
+  private readonly prey: (Tank | null)[] = [];
+  private readonly leans: number[];
+  private readonly offs: number[];
+  private readonly escorts: readonly Escorts[];
+  private sortedAt = -9;
 
   constructor(private readonly race: Race, private readonly heist: Heist, private readonly bots: Bots, seed: number) {
     this.rand = rng(seed + 1974);
+    this.escorts = heist.tanks.map((t) => new Escorts(race, heist, t, bots, (r, at) => this.fires(r, at)));
+    this.stuck = heist.tanks.map(() => ({ still: 0, backs: 0, chased: 0 }));
+    this.leans = race.racers.map(() => 0);
+    this.offs = race.racers.map(() => 0);
     for (const r of race.racers) this.moved(r);
+  }
+
+  /** The bots of one team that stay with their tanker, sorted by what they do there. */
+  with(t: Tank): Escorts {
+    return this.escorts[t.team];
+  }
+
+  /** The tanker that a bot is after, or null for whoever stays with their own. */
+  after(r: Racer): Tank | null {
+    return this.prey[r.id] ?? null;
   }
 
   /** Somebody goes on from another place. */
   moved(r: Racer): void {
     this.plans[r.id] = null;
     const { net } = this.race.track;
-    if (this.heist.isTanker(r)) [this.stuck, this.backs] = [0, 0];
+    [this.leans[r.id], this.offs[r.id]] = [0, 0];
+    if (this.heist.isTanker(r)) Object.assign(this.stuck[this.heist.side(r)], { still: 0, backs: 0 });
     if (net) r.branchPick = Object.keys(net.places).map((name) => Math.floor(this.rand() * net.ways.filter((w) => w.from === name).length));
     else this.bots.pickBranches(r);
   }
 
   drive(r: Racer): void {
-    if (this.heist.isTanker(r)) return this.haul(r);
+    const { heist, race } = this;
+    if (heist.isTanker(r)) return this.haul(r);
     // Nobody is after a wreck.
-    if (this.heist.ended !== null) return this.bots.drive(r);
-    const { track } = this.race;
-    const t = this.heist.tanker;
+    if (!GUARDS.on || heist.ended !== null || !heist.left.length) return this.along(r);
+    if (Math.abs(race.time - this.sortedAt) > SORTS) this.sort();
+    const t = this.prey[r.id];
+    if (t && t.fate === null) return this.attack(r, heist.at(t));
+    if (heist.own(r).fate !== null) return this.along(r);
+    this.straight(r);
+    this.with(heist.own(r)).drive(r);
+  }
+
+  private along(r: Racer): void {
+    this.straight(r);
+    this.bots.drive(r);
+  }
+
+  private straight(r: Racer): void {
+    const { straight } = this.heist.road;
+    if (r.branchPick.some((pick, i) => pick !== straight[i])) r.branchPick = [...straight];
+  }
+
+  /** Every team shares out its bots anew: some stay with the tanker, the more the better it does, and the others each go for one of another team. */
+  private sort(): void {
+    const { race, heist, prey } = this;
+    this.sortedAt = race.time;
+    const { lead } = heist;
+    for (const own of heist.tanks) {
+      const t = heist.at(own);
+      const all = race.racers.filter((r) => r.bot && !heist.isTanker(r) && heist.own(r) === own);
+      const stay = own.fate !== null ? 0 : own === lead ? STAY.first : heist.far(lead) - heist.far(own) > STAY.far ? STAY.late : STAY.usual;
+      // The nearest ones stay, and whoever does so already before anybody else.
+      const far = (r: Racer): number => Math.abs(r.progress - t.progress) + (prey[r.id] ? 30 : 0) + (r.vehicle.crewed ? 0 : 40);
+      all.sort((a, b) => far(a) - far(b));
+      const near = all.slice(0, stay);
+      for (const r of near) prey[r.id] = null;
+      const taken: Tank[] = [];
+      const others = heist.left.filter((o) => o !== own);
+      for (const r of all.slice(stay)) {
+        const gap = (o: Tank): number => Math.abs(heist.at(o).progress - r.progress) - (o === lead ? PICK.first : 0) - (prey[r.id] === o ? PICK.keeps : 0) + PICK.mates * taken.filter((q) => q === o).length;
+        const best = others.length ? others.reduce((a, b) => (gap(b) < gap(a) ? b : a)) : null;
+        prey[r.id] = best;
+        if (best) taken.push(best);
+      }
+      if (own.fate === null) this.with(own).sort(near.filter((r) => this.with(own).there(r)));
+    }
+  }
+
+  /** Goes for a tanker of another team. Whoever has hit it backs off and comes again, because leaning on it brings little. */
+  private attack(r: Racer, t: Racer): void {
+    const { track, world } = this.race;
+    const { id, vehicle: v, controls: c } = r;
     const gap = t.progress - r.progress;
     if (gap > LOST) this.shorten(r);
     if (gap < LEVEL) {
       const plan = this.plan(r);
       if (plan) return this.wait(r, t, plan, track.sampleAt(r.route, r.s).d);
       if (gap < -LEAD) return this.linger(r, -gap - LEAD);
-    } else this.plans[r.id] = null;
-    this.raging(r, () => this.bots.drive(r));
+    } else this.plans[id] = null;
+    this.leans[id] = touches(t, r) ? this.leans[id] + world.timestep : 0;
+    if (this.leans[id] > OFF.lean) [this.leans[id], this.offs[id]] = [0, OFF.long];
+    if (this.offs[id] > 0) this.back(r, t);
+    else {
+      this.raging(r, t, () => this.bots.drive(r));
+      if (gap > 0 && gap < OFF.run && v.grounded && v.speed > 12 && r.fuel > 0.08 && Math.abs(c.steer) < 0.4) Object.assign(c, { throttle: 1, brake: 0, boost: true });
+    }
+    c.move = this.fires(r, this.race.moves.target(r));
   }
 
-  /** They have only the tanker in mind while they do this. */
-  private raging(r: Racer, act: () => void): void {
-    r.fury = { at: this.heist.driver, left: 9 };
+  /** Lets go of a tanker and falls back beside its way, until there is room for a run-up. */
+  private back(r: Racer, t: Racer): void {
+    const { vehicle: v, controls: c } = r;
+    const q = besides(t, r);
+    this.offs[r.id] = -q.ahead > OFF.room ? 0 : this.offs[r.id] - this.race.world.timestep;
+    this.bots.drive(r);
+    const slower = t.vehicle.speed - (Math.abs(q.ahead) < 6 ? 7 : 5);
+    Object.assign(c, { throttle: v.speed < slower ? 0.7 : 0, brake: v.speed > slower + 1 ? 0.7 : 0, boost: false, bomb: false });
+    if (q.aside < 0.8 && q.ahead > -8 && v.speed > 5) c.steer = clamp(c.steer + (Math.sign(q.across) || 1) * 0.35, -1, 1);
+  }
+
+  /** They have only this one in mind while they do this. */
+  private raging(r: Racer, at: Racer, act: () => void): void {
+    r.fury = { at: at.id, left: 9 };
     act();
     r.fury = null;
   }
 
-  /** Whether they have a clean line to the tanker for a rocket, and nobody else has just hit it. */
-  private shoots(r: Racer): boolean {
+  /** Whether they have a clean line to somebody for a rocket, and nobody else has just hit them. */
+  private fires(r: Racer, at: Racer | null): boolean {
     let on = false;
-    this.raging(r, () => (on = this.race.moves.wise(r, () => false, this.heist.tanker)));
+    if (at) this.raging(r, at, () => (on = this.race.moves.wise(r, () => false, at)));
     return on;
   }
 
-  /** The tanker keeps to the main road, where the checkpoints are, and backs away from whatever it is stuck on. */
+  /** A tanker keeps to the main road, where the checkpoints are, and backs away from whatever it is stuck on. */
   private haul(t: Racer): void {
     const { time, world } = this.race;
-    const { straight } = this.heist.road;
-    if (t.branchPick.some((pick, i) => pick !== straight[i])) t.branchPick = [...straight];
-    this.bots.drive(t);
-    this.oils(t);
+    const own = this.stuck[this.heist.side(t)];
+    this.along(t);
+    this.oils(t, own);
     const stands = time > this.heist.from + 2 && !t.wait && Math.abs(t.vehicle.speed) < 1.5;
-    this.stuck = stands ? this.stuck + world.timestep : 0;
-    if (this.stuck > BACK.after) [this.stuck, this.backs] = [0, BACK.long];
-    if ((this.backs -= world.timestep) > 0) Object.assign(t.controls, { throttle: 0, brake: 1, steer: -Math.sign(t.controls.steer), boost: false });
+    own.still = stands ? own.still + world.timestep : 0;
+    if (own.still > BACK.after) Object.assign(own, { still: 0, backs: BACK.long });
+    if ((own.backs -= world.timestep) > 0) Object.assign(t.controls, { throttle: 0, brake: 1, steer: -Math.sign(t.controls.steer), boost: false });
   }
 
   /** It keeps the oil for a rocket right behind it. */
-  private oils(t: Racer): void {
+  private oils(t: Racer, own: { chased: number }): void {
     const { moves, world } = this.race;
     const { pos, fwd } = t.vehicle;
     const near = moves.missiles.some((m) => {
       const way = sub(m.pos, pos);
       return m.at === t.id && len(way) < OILS.near && dot(way, fwd) < 0;
     });
-    this.chased = near ? this.chased + world.timestep : 0;
-    t.controls.move = this.chased > OILS.slow;
+    own.chased = near ? own.chased + world.timestep : 0;
+    t.controls.move = own.chased > OILS.slow;
   }
 
   /** From the main road, the next short cut brings them back to the tanker. */
@@ -153,7 +247,7 @@ export class Ambush {
     }
     if (v.grounded && left > 30) c.throttle = 1;
     if (left < CROSS.boost && r.fuel > 0.1 && v.speed > 14) c.boost = true;
-    c.move = this.shoots(r);
+    c.move = this.fires(r, race.moves.target(r));
   }
 
   /** They have nothing to wait beside, so they let the tanker come. */

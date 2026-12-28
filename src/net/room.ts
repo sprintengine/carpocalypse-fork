@@ -1,7 +1,7 @@
 import { racing } from '../sim/out';
 import { DT, Race, type Racer } from '../sim/race';
 import { CAST, isBite, type Bite } from '../sim/cast';
-import { seats } from '../sim/crew';
+import { crewed, seats } from '../sim/crew';
 import { gearFrom, type Gear } from '../sim/gear';
 import { heistOf } from '../sim/heist';
 import { OUTBREAK } from '../sim/infected';
@@ -205,8 +205,8 @@ export class Room {
     const ballot = this.ballot && { ...this.ballot, votes: this.players.map((p) => p.vote) };
     const late = (this.toldLate = this.joinable);
     const spare = this.spare.map((r) => r.id);
-    // While people vote, nobody knows whether the next game is a convoy as well.
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && this.returns(p, spare), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, watching, left, map: this.map, mode: this.mode, bots: this.bots, ballot, seats: this.mode === 'convoy' && (this.race || this.ballot?.chosen !== null) ? seats(this.players) : null, build: BUILD }));
+    // While people vote, nobody knows whether the next game has four teams as well.
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && this.returns(p, spare), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, watching, left, map: this.map, mode: this.mode, bots: this.bots, ballot, seats: crewed(this.mode) && (this.race || this.ballot?.chosen !== null) ? seats(this.players) : null, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
@@ -300,12 +300,13 @@ export class Room {
       // Friends are on one team, whatever strangers have left behind on another.
       const { side } = race!.crew;
       const theirs = this.players.filter((q) => q !== p && q.party === p.party && this.had.has(q.token)).map((q) => side[this.had.get(q.token)!]);
-      const beside = free.filter((r) => theirs.includes(side[r.id]));
+      const game = heistOf(race!);
+      // Nobody gets a tanker that somebody else has already brought into trouble, as long as there is anything else.
+      const easy = (r: Racer): boolean => !game?.isTanker(r);
+      const beside = free.filter((r) => theirs.includes(side[r.id]) && easy(r));
       if (beside.length) return beside;
+      if (game) return [free, spare].map((all) => all.filter(easy)).find((all) => all.length) ?? spare;
     }
-    const game = heistOf(race!);
-    // Nobody gets a tanker that somebody else has already brought into trouble, as long as there is anything else.
-    if (game) return [free, spare].map((all) => all.filter((r) => !game.isTanker(r))).find((all) => all.length) ?? spare;
     // Whoever leaves the room and comes in again is a stranger to it. Where people can be out for good, strangers first get the racers that others have left behind.
     const left = race!.rules && !race!.contest ? free.filter((r) => [...this.had.values()].includes(r.id)) : [];
     return [left, free, spare].find((all) => all.length)!;
@@ -362,14 +363,14 @@ export class Room {
     this.tellRoom();
   }
 
-  /** Their name in the race. In a convoy the numbers on the grid say nothing about who that is, so whoever has no name keeps the one that friends have seen in the room, or gets one that nobody has. */
+  /** Their name in the race. In a game of four teams the numbers on the grid say nothing about who that is, so whoever has no name keeps the one that friends have seen in the room, or gets one that nobody has. */
   private nameOf(p: Player): string {
-    if (p.name || this.mode !== 'convoy') return p.name;
+    if (p.name || !crewed(this.mode)) return p.name;
     const { name } = CAST[this.players.indexOf(p) % CAST.length];
     return this.names.includes(name) ? CAST.find((c) => !this.names.includes(c.name))!.name : name;
   }
 
-  /** In a convoy: a bot on the team of their friends, or else on the one with the fewest people. If they can, they get the vehicle that they have picked. */
+  /** In a game of four teams: a bot on the team of their friends, or else on the one with the fewest people. If they can, they get the vehicle that they have picked. */
   private seatFor(p: Player, bots: Racer[]): Racer {
     const { side } = this.race!.crew!;
     const here = this.players.filter((q) => q.id >= 0);
@@ -394,7 +395,7 @@ export class Room {
 
   /** Who is on the grid of this race. */
   private kinds: VehicleKind[] = [];
-  /** The team of each of them in a convoy. */
+  /** The team of each of them in a game of four teams. */
   private sides: number[] = [];
   private names: string[] = [];
   private faces: (Face | '')[] = [];
@@ -547,7 +548,7 @@ export class Room {
     this.doneAt = null;
     this.seed = (Math.random() * 1e9) | 0;
     const grid = this.grid();
-    const crew = this.mode === 'convoy' ? seats(grid) : null;
+    const crew = crewed(this.mode) ? seats(grid) : null;
     this.sides = crew?.map((s) => s.side) ?? [];
     this.kinds = crew?.map((s) => s.kind) ?? grid.map((p) => p.kind);
     this.names = [];

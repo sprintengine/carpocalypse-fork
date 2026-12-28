@@ -260,7 +260,7 @@ export class Menu {
     return this.lobby ? this.paintOf(this.lobby, this.lobby.you) : 0;
   }
 
-  /** The paint of somebody in the room, as a number in the list of liveries. In a convoy it is that of their team. */
+  /** The paint of somebody in the room, as a number in the list of liveries. In a game of four teams it is that of their team. */
   private paintOf(l: Lobby, id: number): number {
     return l.seats ? CREW_PAINT + l.seats[id].side : id;
   }
@@ -335,7 +335,7 @@ export class Menu {
       const row = Math.floor(i / ROW);
       const n = Math.min(ROW, order.length - row * ROW);
       // In a convoy a friend may have the vehicle that they wanted, so this is the one that they get.
-      const kind = l.seats?.[id].kind ?? l.kinds[id];
+      const kind = (l.mode === 'convoy' && l.seats?.[id].kind) || l.kinds[id];
       const paint = this.paintOf(l, id);
       const lane = (n / 2 - 0.5 - (i % ROW)) * (row ? 4.3 : 3.9) + (row % 2 ? 1.6 : 0);
       const along = -row * 6;
@@ -417,7 +417,7 @@ export class Menu {
     chains.disabled = always;
     chains.ariaLabel = always ? 'Tyre chains: this one always has them' : 'Tyre chains: more grip, also on oil, but a lower top speed';
     // In a convoy, whoever came first keeps their vehicle, so the others see their picture on it. During a race nobody knows yet whether the next one is a convoy.
-    const theirs = this.lobby?.seats && !this.lobby.racing ? gone(this.lobby.seats, this.lobby.kinds, this.lobby.you) : null;
+    const theirs = this.lobby?.seats && this.lobby.mode === 'convoy' && !this.lobby.racing ? gone(this.lobby.seats, this.lobby.kinds, this.lobby.you) : null;
     for (const b of document.querySelectorAll<HTMLElement>('#picks [data-kind]')) {
       const kind = b.dataset.kind as VehicleKind;
       const who = theirs?.get(kind);

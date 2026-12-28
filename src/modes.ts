@@ -9,6 +9,6 @@ export const WORDS: Record<Mode, { name: string; line: string }> = {
   last: { name: 'Last One Rolling', line: 'Whoever is last blows up. Again and again.' },
   hardcore: { name: 'Hardcore', line: 'One spare wheel. After that you are out.' },
   convoy: { name: 'Convoy', line: 'Four teams of five. All five have to get there.' },
-  heist: { name: 'Tanker Heist', line: 'One drives a tanker. Nine Jeeps with rockets hunt it.' },
+  heist: { name: 'Tanker Heist', line: 'Four teams, four tankers. Get yours home first.' },
   test: { name: 'Test yard', line: '' },
 };

@@ -13,7 +13,7 @@ import { Rides } from './fair';
 import { Feuds, type Fury } from './feuds';
 import type { Contest } from './contest';
 import { Ambush } from './ambush';
-import { Crew, CREW_PAINT } from './crew';
+import { Crew, CREW_PAINT, crewed } from './crew';
 import { CHARGED, Moves, type Move } from './moves';
 import { Drill } from './drill';
 import { Outs, racing } from './out';
@@ -24,7 +24,7 @@ import { Flags } from './flags';
 import { gearOf, type Gear, type Outfit } from './gear';
 import { Herd } from './herd';
 import { Hill } from './hill';
-import { HEIST, heistOf } from './heist';
+import { heistOf } from './heist';
 import { HEALTHY, Infected, OUTBREAK } from './infected';
 import { Keepers } from './keepers';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
@@ -107,8 +107,10 @@ export type RaceEvent =
   | { type: 'caught'; id: number; by: number; at: V3 }
   /** In infected: a round begins with `id` infected, or it is over. Then `id` is the last one who caught it, or -1 when somebody is still healthy. */
   | { type: 'round'; what: 'begins' | 'ends'; id: number; at: V3 }
-  /** In a heist: the tanker has passed the next checkpoint, has reached the zone, or has blown up. `id` is its driver. */
-  | { type: 'tanker'; what: 'passed' | 'home' | 'blown'; id: number; at: V3 }
+  /** In a heist: a tanker has passed the next checkpoint, has reached the zone, or has blown up. `id` is its driver. Or `id` has caught a rocket for it. */
+  | { type: 'tanker'; what: 'passed' | 'home' | 'blown' | 'saved'; id: number; at: V3 }
+  /** In a heist: somebody begins to push the tanker of their team. */
+  | { type: 'push'; id: number; at: V3 }
   | { type: 'fence'; prop: number; vel: V3 };
 
 /**
@@ -293,7 +295,7 @@ export class Race {
   readonly contest: Contest | null;
   /** The rules of whatever people play, on an arena or on a road. Only a plain race has none. */
   readonly rules: Rules | null;
-  /** Who is on which of the four teams of a convoy. */
+  /** Who is on which of four teams, in a convoy and in a heist. */
   readonly crew: Crew | null;
   /** The match is over although some are still on the way, and nothing moves any more. */
   closed = false;
@@ -314,12 +316,12 @@ export class Race {
     /** How hard the bots play. */
     readonly bite: Bite = 'carnage',
     readonly mode: Mode = track.map.arena?.plays[0] ?? 'race',
-    /** In a convoy, the team of each person. */
+    /** In a game of four teams, the team of each person. */
     sides?: readonly number[],
     /** What each person wears. A chopper is another vehicle than the bike, so every computer has to know about it. */
     gears: readonly Gear[] = [],
   ) {
-    count ??= teamed(mode) ? Math.max(FIGHT.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : mode === 'heist' ? Math.max(HEIST.size, people.length) : mode === 'test' ? 1 + POOL : RACERS;
+    count ??= teamed(mode) ? Math.max(FIGHT.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : mode === 'test' ? 1 + POOL : RACERS;
     this.people = people.length;
     this.rand = rng(seed);
     this.bots = new Bots(this, this.rand);
@@ -349,7 +351,7 @@ export class Race {
       for (const q of squares) this.fences.set(q, [...(this.fences.get(q) ?? []), i]);
     });
 
-    this.crew = mode === 'convoy' ? new Crew(people, seed, sides) : null;
+    this.crew = crewed(mode) ? new Crew(people, seed, sides) : null;
     // Everybody draws lots for their place, so anybody can start in front or at the back. The lots of people come from dice of
     // their own, so that a race is otherwise the same for a seed, however many people are in it.
     const slots = Array.from({ length: count }, (_, i) => i);
@@ -820,7 +822,7 @@ export class Race {
     }
   }
 
-  /** As how many-th somebody came to the finish. In a convoy that is not their place. */
+  /** As how many-th somebody came to the finish. In a game of four teams that is not their place. */
   private arrived(r: Racer): number {
     if (!this.crew) return r.place;
     // Whoever comes after the end has no time, but then the one who got further was there first.

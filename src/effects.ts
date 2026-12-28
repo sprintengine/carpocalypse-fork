@@ -21,7 +21,7 @@ import { POND } from './sim/maps/carnivalroute';
 import { FLIP, moveOf, OIL, type Move } from './sim/moves';
 import { clamp } from './sim/noise';
 import type { Theme } from './sim/pickups';
-import type { RaceEvent } from './sim/race';
+import type { RaceEvent, Racer } from './sim/race';
 import type { Way } from './sim/style';
 import { FIGHT, teamOf } from './sim/teams';
 import { WATER_Y, type Track } from './sim/track';
@@ -49,10 +49,12 @@ const PRAISE: Record<Exclude<Way, 'move'>, string> = { air: 'Big air', slide: 'N
 
 /** What trails behind whoever is infected. */
 const TOXIC: PuffLook = { colour: '#5cff3a', size: 0.7, life: 1.1, alpha: 0.3, grow: 2.2 };
+/** In a heist somebody is right beside a tanker within so many metres, and hears the hits on it within so many. */
+const [BESIDE, HEARD] = [40, 110];
 
 /** What a race looks and sounds like beyond the vehicles themselves: dust, sparks, crashes, warnings and praise. */
 export class Effects {
-  /** In a heist: a new round begins, and the tanker has blown up at a place. */
+  /** In a heist: a new round begins, and a tanker that this player should watch has blown up at a place. */
   onRound: () => void = () => {};
   onBlown: (at: V3) => void = () => {};
   /** The stunts of this player in this race. */
@@ -61,8 +63,10 @@ export class Effects {
   private readonly fallen = new Set<number>();
   /** Who blows up once more, and when. */
   private readonly pops: { id: number; at: number }[] = [];
-  /** How much of the tanker was left in the last frame, from 0 to 1, or null as long as nobody knows. */
-  private health: number | null = null;
+  /** How much of the tanker of each team was left in the last frame, from 0 to 1, as far as anybody knows. */
+  private health: (number | undefined)[] = [];
+  /** The last round in which the picture stopped for the tanker of another team. */
+  private stopped = 0;
   private lavaHeard = 0;
   private lavaIn = 0;
   /** Whom a missile of this player would go after. It looks for them only a few times a second. */
@@ -91,7 +95,8 @@ export class Effects {
     this.stunts = 0;
     this.prey = null;
     this.doomed = false;
-    this.health = null;
+    this.health = [];
+    this.stopped = 0;
     this.sea.clear();
     this.rides.clear();
     this.rails.clear();
@@ -252,61 +257,91 @@ export class Effects {
     }
   }
 
-  /** In a heist: the tanker has passed a checkpoint, is home or has blown up, or a round begins or ends. */
-  private hauled(e: Extract<RaceEvent, { type: 'tanker' | 'round' }>, on: Playing): void {
+  /** In a heist: a tanker has passed a checkpoint, is home or has blown up, somebody pushes it or has caught a rocket for it, or a round begins or ends. */
+  private hauled(e: Extract<RaceEvent, { type: 'tanker' | 'round' | 'push' }>, on: Playing): void {
     const { stage: { fx }, race, mine, heist } = on;
     heist?.happened(e);
-    if (e.type === 'round') {
+    if (e.type === 'push') {
+      const near = this.heard(e, on);
+      if (near) fx.burst(e.at, this.phone ? 4 : 8, 4, 4, { kind: 'glow', colour: '#ffd21f', size: 0.4, life: 0.5, alpha: 1, gravity: 9, grow: 0 });
+      if (e.id === mine) this.chase.jolt(0.2);
+    } else if (e.type === 'round') {
       if (e.what === 'ends') return;
       // Everybody stands somewhere else now, some of them in another vehicle.
       this.chase.cut(race.racers[mine].vehicle.fwd);
       this.onRound();
-    } else if (e.what === 'passed') e.id === mine ? this.sound.boost(1) : this.sound.beep(0.25);
+    } else if (e.what === 'saved') {
+      // The hit itself looks and sounds like any other.
+      if (e.id === mine) this.sound.go();
+    } else if (e.what === 'passed') {
+      // Four of them pass one, so only the own team hears it.
+      if (e.id === mine) this.sound.boost(1);
+      else if (heist?.game.friends(race.racers[mine], race.racers[e.id])) this.sound.beep(0.25);
+    }
     else if (e.what === 'home') {
       this.sound.go();
       for (const colour of ['#3dff7a', '#ffffff', '#ffd21f']) fx.burst(e.at, this.phone ? 12 : 24, 7, 13, { kind: 'drop', colour, size: 0.32, life: 2.6, alpha: 1, gravity: 7, grow: 0, spread: 2 });
     } else this.grand(e, on);
   }
 
-  /** The tanker blows up, with all that is in it. Nothing in the game is bigger, and everybody sees it, wherever they are. */
+  /**
+   * A tanker blows up, with all that is in it. Nothing in the game is bigger. The picture only stops for those who lose it, and once in a round for whoever is
+   * right beside another one, or it would do so four times. Whoever still drives a tanker has to see the road.
+   */
   private grand(e: Extract<RaceEvent, { type: 'tanker' }>, on: Playing): void {
     const { stage: { fx }, race, mine } = on;
     const few = this.phone || this.lean ? 0.5 : 1;
-    this.onBlown(e.at);
-    this.boom(e.at, e.id === mine, 0.9, on);
+    const game = on.heist?.game;
+    const me = race.racers[mine];
+    const own = !!game?.friends(me, race.racers[e.id]);
+    const near = Math.hypot(e.at.x - me.vehicle.pos.x, e.at.z - me.vehicle.pos.z) < BESIDE;
+    const looks = !on.demo && !on.after && (own || (near && !game?.isTanker(me) && this.stopped !== game?.round));
+    if (looks) {
+      if (!own) this.stopped = game!.round;
+      this.onBlown(e.at);
+    }
+    this.boom(e.at, e.id === mine, own || near ? 0.9 : 0.5, on);
     fx.burst(e.at, 4, 0, 2, { kind: 'glow', colour: '#fff8dc', size: 17, life: 0.35, alpha: 1, grow: 1 });
     fx.burst(e.at, 34 * few, 15, 13, { kind: 'glow', colour: '#ff5a0c', size: 5, life: 1.3, alpha: 1, grow: 0.9 });
     fx.burst(e.at, 26 * few, 7, 19, { kind: 'glow', colour: '#ffa526', size: 4.2, life: 1.15, alpha: 1, grow: 0.8 });
     fx.burst(e.at, 44 * few, 21, 22, { kind: 'glow', colour: '#ffc04a', size: 0.45, life: 2, alpha: 1, gravity: 13, grow: -0.4 });
     fx.burst(e.at, 26 * few, 6, 12, { colour: '#1d1817', size: 5, life: 3.6, alpha: 0.8, grow: 2.2 });
-    if (e.id !== mine) $('#flash').animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 600, easing: 'ease-out' });
+    if (looks && e.id !== mine) $('#flash').animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 600, easing: 'ease-out' });
     for (const late of [0.3, 0.75, 1.3]) this.pops.push({ id: e.id, at: race.time + late * PACE });
   }
 
-  /** Every hit on the tanker is seen and heard, also by whoever is far away from it. */
+  /** Every hit on a tanker is seen and heard by whoever is near, and by its own team wherever they are. */
   private hurt({ stage: { fx }, race, actors, mine, demo }: Playing): void {
     const game = heistOf(race);
     if (!game || demo) return;
-    // What it had lost before somebody came in is no hit.
-    const lost = (this.health ?? game.whole) - game.whole;
-    this.health = game.known ? game.whole : null;
-    if (lost < 0.001) return;
-    const { position: at } = actors.list[game.driver].model.root;
-    fx.burst(add(at, v3(0, 1.4, 0)), this.lean ? 6 : 12, 7, 5, { kind: 'glow', colour: '#fff3c4', size: 1.1, life: 0.35, alpha: 1, grow: 0.6 });
-    this.sound.struck('flip', Math.max(0.5, 1 - this.camera.position.distanceTo(at) / 90));
-    if (game.driver === mine) this.chase.jolt(0.3 + lost * 3);
+    for (const t of game.tanks) {
+      const whole = game.whole(t);
+      // What it had lost before somebody came in is no hit.
+      const lost = (this.health[t.team] ?? whole) - whole;
+      this.health[t.team] = game.known ? whole : undefined;
+      if (lost < 0.001) continue;
+      const { position: at } = actors.list[t.driver].model.root;
+      const far = this.camera.position.distanceTo(at);
+      if (far > HEARD && game.own(race.racers[mine]) !== t) continue;
+      // Pressing takes a little all the time. That only makes sparks.
+      const hit = lost > 0.01;
+      fx.burst(add(at, v3(0, 1.4, 0)), hit ? (this.lean ? 6 : 12) : 2, 7, 5, { kind: 'glow', colour: '#fff3c4', size: hit ? 1.1 : 0.5, life: 0.35, alpha: 1, grow: 0.6 });
+      if (hit) this.sound.struck('flip', Math.max(0.35, 1 - far / 90));
+      if (hit && t.driver === mine) this.chase.jolt(0.3 + lost * 3);
+    }
   }
 
-  /** The tanker smokes when half of its health is gone, and burns when only a quarter is left. People see that from far away. */
-  private suffering(dt: number, { stage: { fx }, race, actors, mine }: Playing): void {
-    const game = heistOf(race);
-    if (!game || game.whole > HURT.smokes || game.how === 'home') return;
-    const { tanker, whole } = game;
+  /** A tanker smokes when half of its health is gone, and burns when only a quarter is left. People see that from far away. */
+  private suffering(dt: number, on: Playing): void {
+    const game = heistOf(on.race);
+    if (game) for (const t of game.tanks) if (game.whole(t) <= HURT.smokes && t.fate !== 'home' && !t.jeep) this.smoulder(dt, on, game.at(t), game.whole(t) <= HURT.burns);
+  }
+
+  private smoulder(dt: number, { stage: { fx }, actors, mine }: Playing, tanker: Racer, burns: boolean): void {
     const v = tanker.vehicle;
     const { position: pos, quaternion: rot } = actors.list[tanker.id].model.root;
     if (this.camera.position.distanceToSquared(pos) > 260 ** 2) return;
     const lv = v.body.linvel();
-    const burns = whole <= HURT.burns;
     const few = this.phone || this.lean ? 0.55 : 1;
     const from = (up: number): V3 => add(pos, rotate(rot, v3((Math.random() - 0.5) * 1.4, v.spec.boxY + v.spec.half.y + up, (Math.random() - 0.75) * v.spec.half.z * 1.3)));
     // The smoke starts above the flames, so that they stay in sight, and whoever drives the tanker has to see the road through it.
@@ -368,7 +403,7 @@ export class Effects {
     if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return this.handle({ ...e, type: 'splash' }, on);
     if (e.type === 'flag') return this.flagged(e, on);
     if (e.type === 'hill') return this.crowned(e, on);
-    if (e.type === 'tanker' || (e.type === 'round' && on.heist)) return this.hauled(e, on);
+    if (e.type === 'tanker' || e.type === 'push' || (e.type === 'round' && on.heist)) return this.hauled(e, on);
     if (e.type === 'caught' || e.type === 'round') return this.spread(e, on);
     if (e.type === 'bite' || e.type === 'bump' || e.type === 'corn') return this.ridden(e, on);
     if (e.type === 'train' || e.type === 'brush' || e.type === 'coal' || e.type === 'hop') return this.railed(e, on);
@@ -557,7 +592,9 @@ export class Effects {
     if ((this.preyIn -= dt) <= 0) {
       this.preyIn = 0.1;
       this.doomed = !after && !!race.pickups?.threatens(me);
-      this.prey = !after && ready && !doom && moveOf(me) === 'missile' && !behind ? moves.target(me)?.id ?? null : null;
+      // Between two rounds of a heist there is nothing to hit, and the table is in the middle.
+      const rests = !!heist && heist.game.ended !== null;
+      this.prey = !after && !rests && ready && !doom && moveOf(me) === 'missile' && !behind ? moves.target(me)?.id ?? null : null;
     }
     const aim = $('#aim');
     let seen = this.prey !== null && ready;
@@ -580,7 +617,7 @@ export class Effects {
     if (this.doomed && chaser > 40) chaser = 40;
     document.body.classList.toggle('hunted', chaser < Infinity);
     // The driver of a tanker can do something about it.
-    const danger = this.doomed ? DISASTER[race.pickups!.theme] : !heist ? 'Missile' : ready ? 'Rocket! Drop oil' : me.fuel > 0.15 && chaser > 45 ? 'Rocket! Boost' : 'Rocket!';
+    const danger = this.doomed ? DISASTER[race.pickups!.theme] : !heist ? 'Missile' : ready && heist.game.isTanker(me) ? 'Rocket! Drop oil' : me.fuel > 0.15 && chaser > 45 ? 'Rocket! Boost' : 'Rocket!';
     if ($('#hunted').textContent !== danger) $('#hunted').textContent = danger;
     if (chaser === Infinity) this.warnIn = 0;
     else if ((this.warnIn -= dt) <= 0) {
