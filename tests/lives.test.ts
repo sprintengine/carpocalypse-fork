@@ -51,6 +51,8 @@ test('the second wreck puts them out on every screen, and the others go on', () 
   net.run(1);
   for (const race of [server, a.race!, b.race!]) expect(race.racers[1].outAt).not.toBeNull();
   expect(roomOf(net).racing).toBe(true);
+  // The room looks once a second whether somebody can still jump in, and the news of it has to travel.
+  net.run(0.3);
   expect(a.link.lobby!.late).toBe(false);
 });
 
