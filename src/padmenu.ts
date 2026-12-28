@@ -3,7 +3,7 @@ import type { Nameplate } from './nameplate';
 import { BUTTON, type Pad } from './pad';
 
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
-const HOME = ['#play', '#meet', '#call'];
+const HOME = ['#find', '#meet', '#play', '#call'];
 /** The buttons that the stick goes to on each screen. */
 const BUTTONS: Record<string, string> = {
   '#settings': '#settings button, #settings input',
