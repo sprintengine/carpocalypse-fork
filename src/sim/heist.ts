@@ -193,9 +193,10 @@ export class Heist extends Seated {
     return this.road.haul.zone.s - this.road.haul.start;
   }
 
-  /** How far a tanker is from where it started, or how far it got, in metres. */
+  /** How far a tanker is from where it started, or how far it got, in metres. Past a checkpoint that it has missed nothing counts, or a short cut would win the round. */
   far(t: Tank): number {
-    return t.fate ? t.metres : clamp(this.road.metres(this.at(t)) - this.road.haul.start, 0, this.long);
+    const { start, checkpoints, zone } = this.road.haul;
+    return t.fate ? t.metres : clamp(this.road.metres(this.at(t)) - start, 0, (checkpoints[t.passed] ?? zone.s) - start);
   }
 
   /** The tankers from the first to the last. One that has blown up counts as far as it got, because it can still win that way. */

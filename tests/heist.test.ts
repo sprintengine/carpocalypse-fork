@@ -157,6 +157,23 @@ test('the first tanker at the zone wins the round, but only after all the checkp
   expect(game.points[t.driver]).toBeCloseTo(WORTH.way + WORTH.home, 5);
 });
 
+test('a tanker that left out a checkpoint on a short cut got no further than that, so it neither leads nor wins', () => {
+  make();
+  clear(...game.tanks.map((t) => game.at(t)));
+  const [cheat, fair] = game.tanks;
+  const { checkpoints, start } = game.road.haul;
+  for (const t of [cheat, fair]) pass(t, 1);
+  put(game.at(cheat), checkpoints[2] + 60);
+  put(game.at(fair), checkpoints[1] - 10);
+  race.step();
+  pass(fair, 1);
+  put(game.at(fair), checkpoints[1] + 40);
+  race.step();
+  expect([game.missed(cheat), game.far(cheat), game.lead]).toEqual([true, checkpoints[1] - start, fair]);
+  for (const t of game.tanks) game['blow'](t);
+  expect([game.why, game.took]).toEqual(['gone', fair.team]);
+});
+
 test('without any tanker at the zone the one that got furthest wins, also when it has blown up', () => {
   make();
   clear(...game.tanks.map((t) => game.at(t)));
