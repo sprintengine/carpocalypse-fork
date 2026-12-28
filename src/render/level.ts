@@ -15,7 +15,13 @@ export const CHOICES = {
   fps: [0, 30, 60],
   /** How many times the edges of things are sampled. */
   smooth: [0, 2, 4, 8],
+  /** What smooths the finished picture: FXAA, SMAA, or TAA, which puts many frames together. */
+  filter: [0, 1, 2, 3],
+  /** How wide the camera sees, in degrees more than usual. */
+  wide: [-8, 0, 8, 16, 24],
   textures: [0, 1, 2, 3, 4],
+  /** How many times the ground is sampled where it is seen at a flat angle. */
+  sharp: [1, 2, 4, 8, 16],
   /** Stones and ripples in the ground stand out, hide what is behind them, and cast small shadows. */
   relief: [0, 1],
   /** How far people see: where plants, things and the fine ground end, and how clear the air is. */
@@ -42,32 +48,49 @@ export const CHOICES = {
   /** How finely shade, bounced light, beams and puddles are worked out: for a quarter of the pixels, for all of them, or for all with more rays. */
   fine: [0, 1, 2],
   /** Shade in corners and under things. */
-  corners: [0, 1, 2],
+  corners: [0, 1, 2, 3],
+  /** How dark that shade gets, and how far it reaches. 1 is the usual strength here and in everything below that has one. */
+  dark: [0.5, 1, 1.5],
+  around: [0.5, 1, 2],
   /** Bright ground and lava light up what is beside them. */
-  bounce: [0, 1],
-  glow: [0, 1],
+  bounce: [0, 0.5, 1, 2],
   /** Sunlight that shows in the dust: past the edges of the picture, or measured through the shadows. */
   beams: [0, 1, 2],
-  flare: [0, 1],
+  rays: [0.5, 1, 2],
+  glow: [0, 0.5, 1, 2],
+  flare: [0, 0.5, 1, 2],
   /** The land streaks past at speed. */
-  streaks: [0, 1],
-  heat: [0, 1],
-  /** What is behind a vehicle in the garage is out of focus. */
-  blur: [0, 1],
-  sharpen: [0, 1],
-  grain: [0, 1],
+  streaks: [0, 0.5, 1, 2],
+  heat: [0, 0.5, 1, 2],
+  /** What is out of focus: nothing, what is behind a vehicle in the garage, or also what is far away on the road, a little or a lot. */
+  blur: [0, 1, 2, 3],
+  /** Coloured edges, as from a cheap lens. */
+  fringe: [0, 0.5, 1, 2],
+  /** Darker corners of the picture. */
+  vignette: [0, 0.5, 1, 2],
+  sharpen: [0, 0.5, 1, 2],
+  grain: [0, 0.5, 1, 2],
+  /** How a bright light fits on the screen: the usual way, ACES, AgX or Reinhard. */
+  curve: [0, 1, 2, 3],
+  /** 0 is the usual in all of these. */
+  bright: [-2, -1, 0, 1, 2],
+  contrast: [-2, -1, 0, 1, 2],
+  colours: [-2, -1, 0, 1, 2],
+  /** Natural, warm, cool, as in the cinema, or black and white. */
+  mood: [0, 1, 2, 3, 4],
 } as const satisfies Record<string, readonly number[]>;
 export type Knob = keyof typeof CHOICES;
 export const KNOBS = Object.keys(CHOICES) as Knob[];
 export type Look = Record<Knob, number>;
 
 const LOW: Look = {
-  scale: 0, adapt: 1, fps: 60, smooth: 0, textures: 0, relief: 0, view: 0, land: 0, tracks: 0, cars: 0, shadows: 1, distant: 0, soft: 0, shine: 0, paint: 0, river: 0, puddles: 0,
-  fine: 0, corners: 0, bounce: 0, glow: 0, beams: 0, flare: 0, streaks: 0, heat: 0, blur: 0, sharpen: 0, grain: 0,
+  scale: 0, adapt: 1, fps: 60, smooth: 0, filter: 0, wide: 0, textures: 0, sharp: 2, relief: 0, view: 0, land: 0, tracks: 0, cars: 0, shadows: 1, distant: 0, soft: 0, shine: 0, paint: 0, river: 0, puddles: 0,
+  fine: 0, corners: 0, dark: 1, around: 1, bounce: 0, beams: 0, rays: 1, glow: 0, flare: 0, streaks: 0, heat: 0, blur: 0, fringe: 0, vignette: 0, sharpen: 0, grain: 0,
+  curve: 0, bright: 0, contrast: 0, colours: 0, mood: 0,
 };
-const MEDIUM: Look = { ...LOW, smooth: 4, view: 1, textures: 1, tracks: 1, cars: 1, shadows: 2, shine: 1 };
-const HIGH: Look = { ...MEDIUM, textures: 2, view: 2, land: 1, tracks: 2, cars: 2, shadows: 3, shine: 2, paint: 1, river: 1, corners: 1, glow: 1 };
-const ULTRA: Look = { ...HIGH, textures: 3, view: 3, land: 2, cars: 3, shadows: 4, distant: 1, shine: 3, puddles: 1, corners: 2, beams: 1, streaks: 1, heat: 1, blur: 1, sharpen: 1, grain: 1 };
+const MEDIUM: Look = { ...LOW, smooth: 4, view: 1, textures: 1, sharp: 4, tracks: 1, cars: 1, shadows: 2, shine: 1 };
+const HIGH: Look = { ...MEDIUM, textures: 2, sharp: 8, view: 2, land: 1, tracks: 2, cars: 2, shadows: 3, shine: 2, paint: 1, river: 1, corners: 1, glow: 1, vignette: 1 };
+const ULTRA: Look = { ...HIGH, textures: 3, sharp: 16, view: 3, land: 2, cars: 3, shadows: 4, distant: 1, shine: 3, puddles: 1, corners: 2, beams: 1, streaks: 1, heat: 1, blur: 1, sharpen: 1, grain: 1 };
 export const LOOKS: Record<Level, Look> = { low: LOW, medium: MEDIUM, high: HIGH, ultra: ULTRA, extreme: { ...ULTRA, fps: 0, smooth: 8, textures: 4, relief: 1, land: 3, shadows: 5, soft: 1, fine: 2, bounce: 1, beams: 2 } };
 
 /**
@@ -79,9 +102,9 @@ export const SHARP: Record<Level, { ratio: number; pixels: number; most: number 
   low: { ratio: 1, pixels: 2.2e6, most: 2.2e6 }, medium: { ratio: 1.6, pixels: 2.2e6, most: 3e6 }, high: { ratio: 2, pixels: Infinity, most: 4.5e6 }, ultra: { ratio: 2, pixels: Infinity, most: 5.5e6 },
   extreme: { ratio: 2, pixels: Infinity, most: Infinity },
 };
-/** The side of the close-up pictures of the ground, how sharp they stay at a distance, and whether a second layer hides the repeats. */
+/** The side of the close-up pictures of the ground, and whether a second layer hides the repeats. */
 export const TEXTURES = [
-  { size: 128, sharp: 2, fine: false }, { size: 256, sharp: 4, fine: false }, { size: 512, sharp: 8, fine: true }, { size: 1024, sharp: 16, fine: true }, { size: 2048, sharp: 16, fine: true },
+  { size: 128, fine: false }, { size: 256, fine: false }, { size: 512, fine: true }, { size: 1024, fine: true }, { size: 2048, fine: true },
 ];
 /** How far people see, in metres. */
 export interface View {
@@ -111,10 +134,12 @@ export const SHADOWS = [{ size: 0, span: 30 }, { size: 512, span: 30 }, { size: 
 export const PROBES = [{ count: 2, steps: 6 }, { count: 6, steps: 12 }, { count: 12, steps: 60 }, { count: 20, steps: 90 }];
 
 /** What film.ts draws over the picture. These change at once while it is loaded. */
-const FILM: Knob[] = ['puddles', 'corners', 'bounce', 'glow', 'beams', 'flare', 'streaks', 'heat', 'blur', 'sharpen', 'grain'];
-export const needsFilm = (look: Look): boolean => FILM.some((k) => look[k] > 0);
+const FILM: Knob[] = ['filter', 'puddles', 'corners', 'bounce', 'beams', 'glow', 'flare', 'streaks', 'heat', 'blur', 'fringe', 'vignette', 'sharpen', 'grain', 'curve', 'bright', 'contrast', 'colours', 'mood'];
+/** These only say how the others look, so they change nothing by themselves. */
+const HOW: Knob[] = ['fine', 'dark', 'around', 'rays'];
+export const needsFilm = (look: Look): boolean => FILM.some((k) => look[k] !== 0);
 /** Whether a change shows at once. `film` is whether film.ts is loaded. Nearly everything else is built for one look. */
-export const isLive = (k: Knob, film: boolean): boolean => k === 'scale' || k === 'adapt' || k === 'fps' || (film && (k === 'smooth' || k === 'fine' || FILM.includes(k)));
+export const isLive = (k: Knob, film: boolean): boolean => k === 'scale' || k === 'adapt' || k === 'fps' || k === 'wide' || HOW.includes(k) || (film && (k === 'smooth' || FILM.includes(k)));
 /** Whether the game has to load again to get from one look to another. */
 export const reloads = (from: Look, to: Look, film: boolean): boolean =>
   (!film && needsFilm(to)) || KNOBS.some((k) => (!film && k === 'smooth' ? !from[k] !== !to[k] : from[k] !== to[k] && !isLive(k, film)));

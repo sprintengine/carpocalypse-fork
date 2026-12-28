@@ -36,6 +36,8 @@ export class Chase {
   /** How much of its usual way back the camera has, when a roof or a root is in the way. */
   private near = 1;
   private readonly arm = new THREE.Vector3();
+  /** How many degrees wider the player wants to see. */
+  wide = 0;
   /** The next picture is of somebody else. */
   private cuts = false;
 
@@ -141,7 +143,7 @@ export class Chase {
     camera.position.x += (Math.random() - 0.5) * this.shake;
     camera.position.y += (Math.random() - 0.5) * this.shake;
     camera.lookAt(this.gaze);
-    const fov = (portrait ? 74 : 60) + Math.min(16, fast * 0.42) + (v.boosting ? 13 : 0);
+    const fov = (portrait ? 74 : 60) + this.wide + Math.min(16, fast * 0.42) + (v.boosting ? 13 : 0);
     camera.fov += (fov - camera.fov) * Math.min(1, dt * 4);
     camera.updateProjectionMatrix();
   }

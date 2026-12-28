@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { screenNow } from '../screen';
+import { PINNED } from './dome';
 import { SICK } from '../sim/infected';
 import type { Race, Racer } from '../sim/race';
 import type { Actors } from './actors';
@@ -100,7 +101,7 @@ export class Discs {
     shape.setAttribute('aKind', kind);
     // First what is behind a hill, and then the rest over it.
     this.looks = [true, false].map((hidden) => new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, depthTest: !hidden,
+      ...PINNED, depthWrite: false, depthTest: !hidden,
       uniforms: { uNames: { value: this.names }, uFaces: { value: this.faces }, uRows: { value: Math.max(1, people.length) }, uNamed: { value: Math.max(1, named.length) }, uHigh: { value: innerHeight }, uFade: { value: hidden ? 0.4 : 1 } },
       vertexShader: `
         attribute vec4 aAt; attribute vec3 aPaint, aSize, aKind;

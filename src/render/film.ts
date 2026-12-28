@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+import type { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { SUN_DIR } from './rock';
 import type { Look } from './level';
 import type { Air } from './stage';
@@ -13,6 +15,16 @@ import type { Sun } from './sun';
  * MOVING marks vehicles, because the motion of the camera says nothing about how fast those go past.
  */
 const MOVING = 4;
+/** What smooths the edges of the finished picture. The last one puts many frames together. */
+const [FXAA, SMAA, TAA] = [1, 2, 3];
+/** Where in a pixel each frame looks, when the frames are put together. */
+const SPOTS = Array.from({ length: 8 }, (_, i) => [2, 3].map((base) => {
+  let [at, part] = [0, 1];
+  for (let n = i + 1; n > 0; n = Math.floor(n / base)) at += (part /= base) * (n % base);
+  return at - 0.5;
+}));
+/** How a bright light fits on the screen. */
+const CURVES = ['Neutral', 'ACESFilmic', 'AgX', 'Reinhard'];
 const PLAIN = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 /** Turns the depth of a pixel into its place, as seen from the camera. */
 const PLACE = /* glsl */ `
@@ -23,7 +35,18 @@ const PLACE = /* glsl */ `
     vec4 p = uBack * vec4(vec3(uv, texture2D(uDepth, uv).r) * 2.0 - 1.0, 1.0);
     return p.xyz / p.w;
   }
-  float grain(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+  // Another dice in every frame, when the frames are put together afterwards.
+  uniform float uRoll;
+  float grain(vec2 p){ return fract(52.9829189 * fract(dot(p + uRoll, vec2(0.06711056, 0.00583715)))); }
+`;
+
+/** Fine noise that changes in every frame. A little of it also hides the steps between the shades of a smooth sky. */
+const NOISE = /* glsl */ `
+  float noise(float t){
+    vec3 k = fract(vec3(gl_FragCoord.xyx + fract(t * 7.13) * 311.0) * 0.1031);
+    k += dot(k, k.yzx + 33.33);
+    return fract((k.x + k.y) * k.z) - 0.5;
+  }
 `;
 
 export class Film {
@@ -32,19 +55,34 @@ export class Film {
   private readonly glance: THREE.WebGLRenderTarget;
   private readonly soft: THREE.WebGLRenderTarget;
   private readonly mixed: THREE.WebGLRenderTarget;
+  /** The frames before, put together. The newest one is first. */
+  private readonly past: THREE.WebGLRenderTarget[];
+  /** The finished picture, when its edges still have to be smoothed. */
+  private readonly graded: THREE.WebGLRenderTarget;
+  private readonly edged: THREE.WebGLRenderTarget;
   private readonly bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.22, 0.5, 0.92);
   private readonly quad = new FullScreenQuad();
   private readonly trace: THREE.ShaderMaterial;
   private readonly smooth: THREE.ShaderMaterial;
   private readonly mix: THREE.ShaderMaterial;
+  private readonly settle: THREE.ShaderMaterial;
+  private readonly copy: THREE.ShaderMaterial;
   private readonly print: THREE.ShaderMaterial;
+  private readonly fxaa: THREE.ShaderMaterial;
+  /** This one is loaded when somebody picks it. */
+  private smaa: SMAAPass | null = null;
+  private readonly finish: THREE.ShaderMaterial;
   private readonly before = new THREE.Matrix4();
   private readonly now = new THREE.Matrix4();
   private readonly sun = new THREE.Vector3();
   private readonly eye = new THREE.Vector3();
   private readonly place = new THREE.Vector3();
   private readonly was = new THREE.Color();
+  private readonly lens = [new THREE.Matrix4(), new THREE.Matrix4()];
   private clock = 0;
+  private frames = 0;
+  /** How many of them are put together so far. */
+  private together = 0;
   private fresh = true;
 
   private look!: Look;
@@ -57,8 +95,8 @@ export class Film {
   constructor(private readonly renderer: THREE.WebGLRenderer, look: Look, private readonly light: Sun) {
     const plain = { type: THREE.HalfFloatType, depthBuffer: false };
     this.shot = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: look.smooth, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
-    [this.glance, this.soft, this.mixed] = [0, 0, 0].map(() => new THREE.WebGLRenderTarget(1, 1, plain));
-    const shared = { uDepth: { value: this.shot.depthTexture }, uBack: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Matrix4() }, uPx: { value: new THREE.Vector2() } };
+    [this.glance, this.soft, this.mixed, this.graded, this.edged, ...this.past] = Array.from({ length: 7 }, () => new THREE.WebGLRenderTarget(1, 1, plain));
+    const shared = { uDepth: { value: this.shot.depthTexture }, uBack: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Matrix4() }, uPx: { value: new THREE.Vector2() }, uRoll: { value: 0 } };
     const make = (uniforms: Record<string, THREE.IUniform>, fragmentShader: string): THREE.ShaderMaterial =>
       new THREE.ShaderMaterial({ uniforms: { ...shared, ...uniforms }, vertexShader: PLAIN, fragmentShader, depthTest: false, depthWrite: false });
 
@@ -103,7 +141,7 @@ export class Film {
           float away = -p.z;
           vec3 n = facing(mid, p, uPx);
           #ifdef TAPS
-          const float R = 1.3;
+          const float R = SHADE_REACH;
           float reach = min(R * uProj[1][1] * 0.5 / away, 0.22);
           if (away < 160.0 && reach > uPx.y * 2.0) {
             float sum = 0.0;
@@ -113,7 +151,7 @@ export class Film {
               float d = length(v);
               sum += max(dot(v, n) / (d + 0.02) - 0.10 - 0.02 * away / (1.0 + d * 20.0), 0.0) * smoothstep(R, R * 0.25, d);
             }
-            open = 1.0 - min(sum * 4.0 / float(TAPS), 0.82);
+            open = 1.0 - min(sum * 4.0 * SHADE / float(TAPS), 0.82);
             open = mix(open, 1.0, smoothstep(90.0, 160.0, away));
           }
           #endif
@@ -132,7 +170,7 @@ export class Film {
             }
             // How much of it this surface throws back is not known, so its own colour has to say that.
             vec3 own = here.rgb / (max(here.r, max(here.g, here.b)) + 0.12);
-            light += sum / float(BOUNCE) * own * 1.6;
+            light += sum / float(BOUNCE) * own * 1.6 * BOUNCED;
           }
           #endif
           #ifdef PUDDLES
@@ -182,7 +220,7 @@ export class Film {
           sum /= float(BEAM_STEPS);
           // Where nothing casts a shadow there is no beam to see, only haze, and too much of that would wash out the land.
           sum *= mix(0.4, 1.0, min(1.0, 4.0 * sum * (1.0 - sum) + 2.0 * (1.0 - sum)));
-          light += uShaft * uSun.z * sum * (1.0 - exp(-far * 0.006)) * (0.03 + 0.32 * toward * toward + 0.75 * pow(toward, 10.0));
+          light += BEAM * uShaft * uSun.z * sum * (1.0 - exp(-far * 0.006)) * (0.03 + 0.32 * toward * toward + 0.75 * pow(toward, 10.0));
         }
         #elif BEAMS == 1
         // The sun shines past the edges of things, through dust in the air.
@@ -193,7 +231,7 @@ export class Film {
             vec2 at = vUv + step1 * (float(i) + dice);
             if (all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0)))) sum += step(0.99999, texture2D(uDepth, at).r) * (1.0 - float(i) / 26.0);
           }
-          light += uShaft * uSun.z * sum / 20.0 * exp(-length((uSun.xy - vUv) * vec2(uPx.y / uPx.x, 1.0)) * 2.2);
+          light += BEAM * uShaft * uSun.z * sum / 20.0 * exp(-length((uSun.xy - vUv) * vec2(uPx.y / uPx.x, 1.0)) * 2.2);
         }
         #endif
         gl_FragColor = vec4(light, open);
@@ -215,8 +253,8 @@ export class Film {
         gl_FragColor = sum / all;
       }`);
 
-    this.mix = make({ uShot: { value: this.shot.texture }, uGlance: { value: this.glance.texture }, uBefore: { value: new THREE.Matrix4() }, uFocus: { value: 0 }, uHeat: { value: 0 }, uT: { value: 0 }, uShutter: { value: 0 } }, /* glsl */ `
-      varying vec2 vUv; uniform sampler2D uShot, uGlance; uniform mat4 uBefore; uniform float uFocus, uHeat, uT, uShutter; ${PLACE}
+    this.mix = make({ uShot: { value: this.shot.texture }, uGlance: { value: this.glance.texture }, uBefore: { value: new THREE.Matrix4() }, uShift: { value: new THREE.Vector2() }, uFocus: { value: 0 }, uHeat: { value: 0 }, uT: { value: 0 }, uShutter: { value: 0 } }, /* glsl */ `
+      varying vec2 vUv; uniform sampler2D uShot, uGlance; uniform mat4 uBefore; uniform vec2 uShift; uniform float uFocus, uHeat, uT, uShutter; ${PLACE}
       vec3 lit(vec2 uv){
         vec4 c = texture2D(uShot, uv), g = texture2D(uGlance, uv);
         // Corners get darker, but lamps and lava do not.
@@ -230,59 +268,125 @@ export class Film {
         if (uHeat > 0.0) {
           float much = uHeat * smoothstep(40.0, 260.0, -p.z);
           vec2 wave = vec2(sin(uv.y * 190.0 - uT * 5.0 + sin(uv.x * 60.0 + uT * 1.7) * 2.0), sin(uv.x * 150.0 + uT * 3.1 + sin(uv.y * 90.0 - uT * 2.3) * 2.0));
-          uv += wave * much * 0.0011;
+          uv += wave * much * 0.0011 * HEAT;
         }
         #endif
         vec3 c = lit(uv);
         float dice = grain(gl_FragCoord.xy);
         float kind = texture2D(uShot, uv).a;
-        if (uFocus > 0.0) {
-          #ifdef BLUR
-          // In the garage, what is far behind the vehicle is out of focus.
-          float wide = smoothstep(uFocus * 1.35, uFocus * 5.0, -p.z) * 0.0085;
-          if (wide > 0.0004) {
-            float all = 1.0;
-            for (int i = 0; i < 28; i++) {
-              float a = sqrt((float(i) + 0.5) / 28.0), turn = float(i) * 2.39996 + dice * 6.28;
-              vec2 at = uv + vec2(cos(turn) * uPx.x / uPx.y, sin(turn)) * a * wide;
-              float w = step(uFocus * 1.3, -place(at).z);
-              vec3 s = lit(at);
-              // Bright spots stay bright and turn into discs.
-              w *= 1.0 + min(max(s.r, max(s.g, s.b)), 6.0);
-              c += s * w; all += w;
-            }
-            c /= all;
+        #ifdef STREAKS
+        // The land streaks past while the shutter is open.
+        vec4 was = uBefore * vec4(p, 1.0);
+        vec2 move = (uv - uShift - (was.xy / was.w * 0.5 + 0.5)) * uShutter;
+        float far = length(move);
+        move *= min(1.0, 0.035 * max(1.0, STREAKS) / max(far, 1e-5));
+        if (uFocus > 0.0 || kind > 1.5) far = 0.0;
+        #else
+        const float far = 0.0;
+        #endif
+        #ifdef BLUR
+        // In the garage, what is far behind the vehicle is out of focus. On the road that is the distance, if anything.
+        float sharp = uFocus > 0.0 ? uFocus * 1.3 : 45.0;
+        float wide = uFocus > 0.0 ? smoothstep(uFocus * 1.35, uFocus * 5.0, -p.z) * 0.0085 : smoothstep(60.0, 420.0, -p.z) * ROAD_BLUR;
+        if (wide > max(0.0004, far * 0.5)) {
+          float all = 1.0;
+          for (int i = 0; i < 28; i++) {
+            float a = sqrt((float(i) + 0.5) / 28.0), turn = float(i) * 2.39996 + dice * 6.28;
+            vec2 at = uv + vec2(cos(turn) * uPx.x / uPx.y, sin(turn)) * a * wide;
+            float w = step(sharp, -place(at).z);
+            vec3 s = lit(at);
+            // Bright spots stay bright and turn into discs.
+            w *= 1.0 + min(max(s.r, max(s.g, s.b)), 6.0);
+            c += s * w; all += w;
           }
-          #endif
-        } else if (kind < 1.5) {
-          #ifdef STREAKS
-          // The land streaks past while the shutter is open.
-          vec4 was = uBefore * vec4(p, 1.0);
-          vec2 move = (uv - (was.xy / was.w * 0.5 + 0.5)) * uShutter;
-          float far = length(move);
-          move *= min(1.0, 0.035 / max(far, 1e-5));
-          if (far > uPx.y) {
-            float all = 1.0;
-            for (int i = 0; i < 9; i++) {
-              vec2 at = uv + move * ((float(i) + dice) / 9.0 - 0.5);
-              float w = 1.0 - step(1.5, texture2D(uShot, at).a);
-              c += lit(at) * w; all += w;
-            }
-            c /= all;
-          }
-          #endif
+          c /= all;
         }
+        #else
+        const float wide = 0.0;
+        #endif
+        #ifdef STREAKS
+        if (far > uPx.y && wide <= max(0.0004, far * 0.5)) {
+          float all = 1.0;
+          for (int i = 0; i < 9; i++) {
+            vec2 at = uv + move * ((float(i) + dice) / 9.0 - 0.5);
+            float w = 1.0 - step(1.5, texture2D(uShot, at).a);
+            c += lit(at) * w; all += w;
+          }
+          c /= all;
+        }
+        #endif
         gl_FragColor = vec4(c, 1.0);
       }`);
 
-    this.print = make({ uIn: { value: this.mixed.texture }, uT: { value: 0 }, uSun: { value: new THREE.Vector3() }, uFlare: { value: new THREE.Color() } }, /* glsl */ `
-      varying vec2 vUv; uniform sampler2D uIn; uniform float uT; uniform vec3 uSun, uFlare; ${PLACE}
+    this.settle = make({ uIn: { value: this.mixed.texture }, uShot: { value: this.shot.texture }, uPast: { value: null }, uBefore: this.mix.uniforms.uBefore, uShift: this.mix.uniforms.uShift, uFresh: { value: 1 } }, /* glsl */ `
+      varying vec2 vUv; uniform sampler2D uIn, uShot, uPast; uniform mat4 uBefore; uniform vec2 uShift; uniform float uFresh; ${PLACE}
+      // Bright spots would win over everything around them, so they are squeezed first. Light and colour are kept apart.
+      vec3 squeeze(vec3 c){ c /= 1.0 + max(c.r, max(c.g, c.b)); return vec3(dot(c, vec3(0.25, 0.5, 0.25)), c.r - c.b, c.g - (c.r + c.b) * 0.5); }
+      vec3 loosen(vec3 c){ float s = c.x - c.z * 0.5; c = vec3(s + c.y * 0.5, c.x + c.z * 0.5, s - c.y * 0.5); return max(c / max(1.0 - max(c.r, max(c.g, c.b)), 0.004), 0.0); }
+      // Reads the frames before between their pixels, without making them softer every time.
+      vec3 past(vec2 uv){
+        vec2 p = uv / uPx, mid = floor(p - 0.5) + 0.5, f = p - mid;
+        vec2 a = f * (-0.5 + f * (1.0 - 0.5 * f)), b = 1.0 + f * f * (-2.5 + 1.5 * f), c = f * (0.5 + f * (2.0 - 1.5 * f)), d = f * f * (-0.5 + 0.5 * f);
+        vec2 e = b + c, l = (mid - 1.0) * uPx, m = (mid + c / e) * uPx, r = (mid + 2.0) * uPx;
+        vec4 s = vec4(texture2D(uPast, m).rgb, 1.0) * e.x * e.y + vec4(texture2D(uPast, vec2(l.x, m.y)).rgb, 1.0) * a.x * e.y + vec4(texture2D(uPast, vec2(r.x, m.y)).rgb, 1.0) * d.x * e.y
+          + vec4(texture2D(uPast, vec2(m.x, l.y)).rgb, 1.0) * e.x * a.y + vec4(texture2D(uPast, vec2(m.x, r.y)).rgb, 1.0) * e.x * d.y;
+        return max(s.rgb / s.a, 0.0);
+      }
       void main(){
-        vec3 c = texture2D(uIn, vUv).rgb;
+        // This frame looks at another spot of every pixel than the one before. What lies nearest says how this place has moved.
+        vec3 sum = vec3(0.0), mean = vec3(0.0), square = vec3(0.0);
+        vec2 off = uShift / uPx, front = vUv;
+        float all = 0.0, near = 2.0;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          vec2 o = vec2(float(x), float(y)), at = vUv + o * uPx;
+          vec3 c = squeeze(texture2D(uIn, at).rgb);
+          float w = exp(-2.3 * dot(o - off, o - off)), z = texture2D(uDepth, at).r;
+          sum += c * w; all += w; mean += c; square += c * c;
+          if (z < near) { near = z; front = at; }
+        }
+        vec3 now = sum / all;
+        mean /= 9.0;
+        vec3 wide = sqrt(max(square / 9.0 - mean * mean, 0.0)) * 1.1 + 0.002;
+        vec4 was = uBefore * vec4(place(front), 1.0);
+        vec2 move = front - uShift - (was.xy / was.w * 0.5 + 0.5);
+        // Nobody knows how a vehicle moves, but the camera follows the one that people look at.
+        // Names go along with it, and have to stay easy to read.
+        float kind = max(texture2D(uShot, front).a, texture2D(uShot, vUv).a);
+        float moving = kind < 1.5 ? 0.0 : kind < 2.5 ? 0.6 : 0.3;
+        if (moving > 0.0) move = vec2(0.0);
+        vec2 from = vUv - move;
+        float fresh = max(uFresh, step(0.5, max(abs(from.x - 0.5), abs(from.y - 0.5))));
+        if (fresh < 0.5) {
+          vec3 old = squeeze(past(from));
+          // What does not fit in with this frame is something else that was here before, and would leave a ghost.
+          vec3 way = old - mean, over = abs(way) / wide;
+          old = mean + way / max(1.0, max(over.x, max(over.y, over.z)));
+          now = mix(old, now, max(moving, min(0.07 + length(move / uPx) * 0.004, 0.3)));
+        }
+        gl_FragColor = vec4(loosen(now), 1.0);
+      }`);
+    this.copy = make({ uIn: { value: null } }, 'varying vec2 vUv; uniform sampler2D uIn; void main(){ gl_FragColor = texture2D(uIn, vUv); }');
+
+    this.print = make({ uIn: { value: this.mixed.texture }, uT: { value: 0 }, uSun: { value: new THREE.Vector3() }, uFlare: { value: new THREE.Color() }, toneMappingExposure: { value: 1 } }, /* glsl */ `
+      varying vec2 vUv; uniform sampler2D uIn; uniform float uT; uniform vec3 uSun, uFlare; ${PLACE}
+      #include <tonemapping_pars_fragment>
+      ${NOISE}
+      vec3 see(vec2 uv){
+        #ifdef FRINGE
+        // A cheap lens bends each colour a little differently, and most of all near the edges.
+        vec2 q = uv - 0.5;
+        q *= dot(q, q) * FRINGE * 0.011;
+        return vec3(texture2D(uIn, uv - q).r, texture2D(uIn, uv).g, texture2D(uIn, uv + q).b);
+        #else
+        return texture2D(uIn, uv).rgb;
+        #endif
+      }
+      void main(){
+        vec3 c = see(vUv);
         #ifdef SHARPEN
         // Bring out fine detail, without a bright line along the edges.
-        vec3 round1 = (texture2D(uIn, vUv + vec2(uPx.x, 0.0)).rgb + texture2D(uIn, vUv - vec2(uPx.x, 0.0)).rgb + texture2D(uIn, vUv + vec2(0.0, uPx.y)).rgb + texture2D(uIn, vUv - vec2(0.0, uPx.y)).rgb) * 0.25;
-        c = max(c + clamp((c - round1) * 0.45, -0.12 * c, 0.12 * c + 0.01), 0.0);
+        vec3 round1 = (see(vUv + vec2(uPx.x, 0.0)) + see(vUv - vec2(uPx.x, 0.0)) + see(vUv + vec2(0.0, uPx.y)) + see(vUv - vec2(0.0, uPx.y))) * 0.25;
+        c = max(c + clamp((c - round1) * 0.45 * SHARPEN, -0.12 * SHARPEN * c, 0.12 * SHARPEN * c + 0.01), 0.0);
         #endif
         #ifdef FLARE
         if (uSun.z > 0.0) {
@@ -304,49 +408,75 @@ export class Film {
             }
             vec2 off = me - from;
             sum += vec3(0.6, 0.75, 1.0) * exp(-abs(off.y) * 130.0) * exp(-abs(off.x) * 3.0) * 1.6;
-            c += sum * uFlare * uSun.z * seen * 0.05;
+            c += sum * uFlare * uSun.z * seen * 0.05 * FLARE;
           }
         }
         #endif
         // More contrast around the middle, a little less colour in the dark, and darker corners.
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        c = mix(vec3(l), c, mix(0.86, 1.04, smoothstep(0.0, 0.25, l)));
+        c = mix(vec3(l), c, mix(0.86, 1.04, smoothstep(0.0, 0.25, l)) * COLOURS);
         // Real leaves are far less green than people paint them.
         float leaf = clamp((c.g - max(c.r, c.b)) / max(c.g, 0.01) * 1.8, 0.0, 1.0);
         // Whoever is infected glows in a green that no leaf has.
         leaf *= 1.0 - smoothstep(0.1, 0.3, c.g) * (1.0 - smoothstep(0.12, 0.3, c.r / max(c.g, 0.01)));
         c = mix(c, l * vec3(0.98, 1.06, 0.52), leaf * 0.5);
-        c *= pow(max(l, 1e-4) / 0.2, 0.10);
+        c = max(c, 0.0) * pow(max(l, 1e-4) / 0.2, CONTRAST) * BRIGHT;
+        #if MOOD == 1
+        c *= vec3(1.10, 1.0, 0.84);
+        #elif MOOD == 2
+        c *= vec3(0.88, 1.0, 1.14);
+        #elif MOOD == 3
+        // As in the cinema: cold shadows and warm light.
+        c *= mix(vec3(0.80, 1.02, 1.20), vec3(1.12, 1.0, 0.84), smoothstep(0.02, 0.6, l));
+        #elif MOOD == 4
+        c = vec3(dot(c, vec3(0.30, 0.59, 0.11)));
+        #endif
         vec2 q = vUv - 0.5;
-        c *= 1.0 - dot(q, q) * 0.42;
-        gl_FragColor = vec4(c, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-        vec3 k = fract(vec3(gl_FragCoord.xyx + fract(uT * 7.13) * 311.0) * 0.1031);
-        k += dot(k, k.yzx + 33.33);
-        float dice = fract((k.x + k.y) * k.z) - 0.5;
-        gl_FragColor.rgb += dice * GRAIN;
+        c *= max(0.0, 1.0 - dot(q, q) * 0.42 * VIGNETTE);
+        gl_FragColor = sRGBTransferOETF(vec4(CURVE(c), 1.0));
+        #ifdef GRAIN
+        gl_FragColor.rgb += noise(uT) * GRAIN;
+        #endif
       }`);
-    this.print.toneMapped = true;
+    this.print.toneMapped = false;
+    this.fxaa = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: this.graded.texture }, resolution: { value: new THREE.Vector2() } }, vertexShader: FXAAShader.vertexShader, fragmentShader: FXAAShader.fragmentShader, depthTest: false, depthWrite: false });
+    this.finish = make({ uIn: { value: null }, uT: this.print.uniforms.uT }, `varying vec2 vUv; uniform sampler2D uIn; uniform float uT; ${NOISE} void main(){ gl_FragColor = vec4(texture2D(uIn, vUv).rgb + noise(uT) * GRAIN, 1.0); }`);
     this.set(look);
   }
 
   /** Takes over what the player has just changed. */
   set(look: Look): void {
     this.look = { ...look };
-    const { trace, mix, print, shot, light } = this;
+    const { trace, mix, print, finish, shot, light } = this;
     // Without shadows there is nothing to measure the light with.
     this.beams = light.light.castShadow ? look.beams : Math.min(1, look.beams);
     const on = (names: Record<string, number>): Record<string, number> => Object.fromEntries(Object.entries(names).filter(([, v]) => v));
+    const real = (v: number): string => v.toFixed(4);
+    /** The strength of everything that is on. */
+    const some = (names: Record<string, number>): Record<string, string> => Object.fromEntries(Object.entries(names).filter(([, v]) => v).map(([k, v]) => [k, real(v)]));
     // The last step works out more rays for each pixel, and not only more pixels.
     const rays = look.fine === 2 ? 2.5 : 1;
     trace.defines = {
-      ...on({ TAPS: Math.round([0, 9, 18][look.corners] * rays), PUDDLES: look.puddles && (rays > 1 ? 66 : 34), BOUNCE: Math.round(look.bounce * 16 * rays), SOFT: Number(this.renderer.shadowMap.type === THREE.BasicShadowMap), DISTANT: Number(!!light.far) }),
+      ...on({ TAPS: Math.round([0, 9, 18, 32][look.corners] * rays), PUDDLES: look.puddles && (rays > 1 ? 66 : 34), BOUNCE: look.bounce && Math.round(16 * rays), SOFT: Number(this.renderer.shadowMap.type === THREE.BasicShadowMap), DISTANT: Number(!!light.far) }),
       BEAMS: this.beams, BEAM_STEPS: Math.round(28 * rays), PUDDLE_STEP: rays > 1 ? '1.1' : '1.2', FAR_LIGHT: rays > 1 ? '10.0' : '7.0', REACH: light.far ? '170.0' : '70.0',
+      SHADE: real(look.dark), SHADE_REACH: real(1.3 * look.around), BOUNCED: real(look.bounce), BEAM: real(look.rays),
     };
-    mix.defines = on({ HEAT: look.heat, BLUR: look.blur, STREAKS: look.streaks });
-    print.defines = { ...on({ SHARPEN: look.sharpen, FLARE: look.flare }), GRAIN: look.grain ? '0.022' : '0.006' };
-    for (const m of [trace, mix, print]) m.needsUpdate = true;
+    mix.defines = { ...some({ HEAT: look.heat, BLUR: look.blur, STREAKS: look.streaks }), ROAD_BLUR: ['0.0', '0.0', '0.0022', '0.0045'][look.blur] };
+    const later = look.filter === FXAA || look.filter === SMAA;
+    // The noise comes last, or it would look like edges.
+    const GRAIN = real(Math.max(0.006, look.grain * 0.022));
+    print.defines = {
+      ...some({ SHARPEN: look.sharpen, FLARE: look.flare, FRINGE: look.fringe }), ...(later ? {} : { GRAIN }), VIGNETTE: real(look.vignette), CURVE: `${CURVES[look.curve]}ToneMapping`,
+      BRIGHT: real(2 ** (look.bright * 0.3)), CONTRAST: real(0.1 + look.contrast * 0.12), COLOURS: real(1 + look.colours * 0.22), MOOD: look.mood,
+    };
+    finish.defines = { GRAIN };
+    for (const m of [trace, mix, print, finish]) m.needsUpdate = true;
+    if (look.filter === SMAA && !this.smaa) void import('three/examples/jsm/postprocessing/SMAAPass.js').then(({ SMAAPass: Pass }) => {
+      this.smaa = new Pass();
+      // Or the edges of every frame before would stay in it.
+      this.smaa.clear = true;
+      this.smaa.setSize(this.wide, this.high);
+    });
     if (shot.samples !== look.smooth) {
       shot.samples = look.smooth;
       shot.dispose();
@@ -360,6 +490,12 @@ export class Film {
     this.shot.setSize(w, h);
     this.mixed.setSize(w, h);
     this.bloom.setSize(w, h);
+    // What nobody uses takes no memory.
+    const { filter } = this.look;
+    for (const t of this.past) t.setSize(filter === TAA ? w : 1, filter === TAA ? h : 1);
+    for (const t of [this.graded, this.edged]) t.setSize(filter === FXAA || filter === SMAA ? w : 1, filter === FXAA || filter === SMAA ? h : 1);
+    (this.fxaa.uniforms.resolution.value as THREE.Vector2).set(1 / w, 1 / h);
+    this.smaa?.setSize(filter === SMAA ? w : 1, filter === SMAA ? h : 1);
     this.glance.setSize(Math.ceil(w / part), Math.ceil(h / part));
     this.soft.setSize(Math.ceil(w / part), Math.ceil(h / part));
     (this.trace.uniforms.uPx.value as THREE.Vector2).set(1 / w, 1 / h);
@@ -370,6 +506,20 @@ export class Film {
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, air: Air, dt: number, focus: number): void {
     const { renderer, trace, smooth, mix, print, look, beams, light } = this;
     this.clock += dt;
+    const { lens, past } = this;
+    const [plain, back] = [lens[0].copy(camera.projectionMatrix), lens[1].copy(camera.projectionMatrixInverse)];
+    const shift = mix.uniforms.uShift.value as THREE.Vector2;
+    shift.set(0, 0);
+    trace.uniforms.uRoll.value = 0;
+    if (look.filter === TAA) {
+      // Every frame looks at another spot of each pixel, and together they see all of it.
+      const [x, y] = SPOTS[++this.frames % SPOTS.length];
+      shift.set(x / this.wide, y / this.high);
+      camera.projectionMatrix.elements[8] -= shift.x * 2;
+      camera.projectionMatrix.elements[9] -= shift.y * 2;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      trace.uniforms.uRoll.value = (this.frames % 32) * 5.588238;
+    }
     renderer.setRenderTarget(this.shot);
     renderer.render(scene, camera);
     const { autoClear } = renderer;
@@ -413,22 +563,49 @@ export class Film {
     // Nothing streaks when the camera jumps to another place.
     if (this.place.distanceToSquared(camera.position) > 64) this.fresh = true;
     this.place.copy(camera.position);
-    this.now.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    camera.projectionMatrix.copy(plain);
+    camera.projectionMatrixInverse.copy(back);
+    this.now.multiplyMatrices(plain, camera.matrixWorldInverse);
     (mix.uniforms.uBefore.value as THREE.Matrix4).multiplyMatrices(this.fresh ? this.now : this.before, camera.matrixWorld);
     this.before.copy(this.now);
     mix.uniforms.uFocus.value = focus;
     mix.uniforms.uHeat.value = air.heat;
     mix.uniforms.uT.value = this.clock;
     // The shutter is open for as long at any frame rate.
-    mix.uniforms.uShutter.value = dt > 0 ? Math.min(1, 0.006 / dt) : 0;
-    this.fresh = false;
+    mix.uniforms.uShutter.value = dt > 0 ? Math.min(1, (0.006 * look.streaks) / dt) : 0;
     this.draw(mix, this.mixed);
+    if (look.filter === TAA) {
+      this.together = this.fresh ? 1 : this.together + 1;
+      this.settle.uniforms.uFresh.value = Number(this.fresh);
+      this.settle.uniforms.uPast.value = past[0].texture;
+      this.draw(this.settle, past[1]);
+      past.reverse();
+      // The glow would be put together as well, and get brighter in every frame.
+      this.copy.uniforms.uIn.value = past[0].texture;
+      this.draw(this.copy, this.mixed);
+    }
+    this.fresh = false;
 
-    this.bloom.strength = air.bloom;
+    this.bloom.strength = air.bloom * look.glow;
     if (look.glow) this.bloom.render(renderer, this.mixed, this.mixed, dt, false);
     print.uniforms.uT.value = this.clock;
-    this.draw(print, null);
+    print.uniforms.toneMappingExposure.value = renderer.toneMappingExposure;
+    const late = look.filter === FXAA || (look.filter === SMAA && this.smaa);
+    if (!late && look.filter !== SMAA) this.draw(print, null);
+    else {
+      this.draw(print, this.graded);
+      if (look.filter === FXAA) this.draw(this.fxaa, this.edged);
+      else this.smaa?.render(renderer, this.edged, this.graded, dt, false);
+      this.finish.uniforms.uIn.value = (late ? this.edged : this.graded).texture;
+      this.draw(this.finish, null);
+    }
     renderer.autoClear = autoClear;
+  }
+
+  /** Whether the next picture of the same thing would look better, which matters when nothing moves. */
+  get settling(): boolean {
+    const { filter } = this.look;
+    return filter === TAA ? this.together < 24 : filter === SMAA && !this.smaa;
   }
 
   /** Forgets the picture before, for when the camera jumps. */

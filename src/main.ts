@@ -177,7 +177,7 @@ $('#mute').addEventListener('click', () => {
 // Phones stop the sound during a call, so later ones bring it back.
 for (const type of ['click', 'keydown', 'pointerup']) addEventListener(type, () => sound.start());
 
-Object.assign(quality, TEXTURES[gfx.textures], { film: filmed, relief: !!gfx.relief });
+Object.assign(quality, TEXTURES[gfx.textures], { sharp: gfx.sharp, film: filmed, relief: !!gfx.relief });
 detail(gfx.cars as 0 | 1 | 2 | 3);
 
 await initPhysics();
@@ -812,6 +812,12 @@ $('#code').addEventListener('click', () => {
 });
 
 const chase = new Chase(camera, focus);
+/** Takes over how wide the player wants to see, also in a race that waits behind the settings. */
+function widen(): void {
+  if (current === 'race') camera.fov += gfx.wide - chase.wide;
+  chase.wide = gfx.wide;
+}
+widen();
 const effects = new Effects(camera, sound, chase, phone, lean);
 /** Everybody watches the tanker blow up. */
 const slowly = new SlowCamera();
@@ -1361,7 +1367,7 @@ function frame(now: number): void {
   const waits = current === 'race' && !link && !!settings?.open;
   // It goes on while somebody weighs the graphics options by their speed.
   if (((landing && (still || now - touched > ASLEEP)) || waits) && drawn && !(rate.on && settings?.open)) return;
-  drawn = landing || waits;
+  drawn = (landing || waits) && !film?.settling;
   if (slowly.tick(dt) && race && actors) {
     // Back to their own vehicle, and to what is happening now.
     actors.slow(false);
@@ -1553,6 +1559,7 @@ settings = new Settings(autoFor(), input, sound, rate, !!film);
 settings.onLook = (now: Look) => {
   for (const k of KNOBS) if (isLive(k, !!film)) gfx[k] = now[k];
   film?.set(gfx);
+  widen();
   // From now on the picture says nothing about how fast this machine is on the setting that it began with.
   if (chosen() || isCustom()) judge.end();
   budget = budgetNow();
