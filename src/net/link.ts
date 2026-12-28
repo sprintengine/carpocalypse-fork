@@ -6,7 +6,7 @@ import type { Race, Racer } from '../sim/race';
 import type { Award } from '../sim/style';
 import { PACE, type VehicleKind } from '../sim/vehicle';
 import type { Face } from './faces';
-import { MAX_AGE, readNews, writeMine, type Ask, type News, type Open, type Tell, type Watching } from './wire';
+import { MAX_AGE, readNews, writeMine, type Ask, type News, type Tell, type Watching } from './wire';
 
 type Lobby = Extract<Tell, { t: 'room' }>;
 export type No = Extract<Tell, { t: 'no' }>['why'] | 'offline';
@@ -56,8 +56,8 @@ export class Link {
   onRage: (id: number, at: number) => void = () => {};
   /** Somebody has taken over a bot. */
   onLate: (id: number, name: string, face: string, chains: boolean) => void = () => {};
-  /** The open matches that the party could go to, and how many people are online. */
-  onOpen: (list: Open[], online: number) => void = () => {};
+  /** How many people are in open matches. */
+  onPlaying: (people: number) => void = () => {};
   /** The party could not go to the match that it wanted. */
   onSorry: (why: 'gone' | 'full' | 'racing') => void = () => {};
   /** The server has stopped running this race. */
@@ -213,8 +213,8 @@ export class Link {
       this.onFences(m.broken);
     } else if (m.t === 'late') {
       this.onLate(m.id, m.name, m.face, m.chains);
-    } else if (m.t === 'open') {
-      this.onOpen(m.list, m.online);
+    } else if (m.t === 'playing') {
+      this.onPlaying(m.people);
     } else if (m.t === 'sorry') {
       this.onSorry(m.why);
     } else if (m.t === 'awards') {
@@ -288,13 +288,9 @@ export class Link {
   }
   private watched: Watching | null = null;
 
-  /** Takes the party to an open match, or opens one. With `any` it does not matter what people play there. */
-  find(any = false): void {
-    this.ask({ t: 'find', any });
-  }
-
-  enter(match: string): void {
-    this.ask({ t: 'enter', match });
+  /** Takes the party to an open match, or opens one. */
+  find(): void {
+    this.ask({ t: 'find' });
   }
 
   /** Takes the party out of the match, back to a room of its own. */

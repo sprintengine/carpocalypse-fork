@@ -97,6 +97,8 @@ test('strangers in an open match play against each other, and each party stays t
     f.link.find();
     net.run(1);
   }
+  // An open match begins with any game.
+  [...net.rooms.values()].find((r) => r.open)!.play({ mode: 'convoy', map: 'snowpark' });
   for (const f of all) f.link.ready();
   net.run(1.5);
   const server = serverOf(net);
@@ -299,6 +301,8 @@ test('a late friend gets on the team of the others, also when a stranger has lef
     f.link.find();
     net.run(1);
   }
+  // An open match begins with any game.
+  [...net.rooms.values()].find((r) => r.open)!.play({ mode: 'convoy', map: 'snowpark' });
   for (const f of [a, b]) f.link.ready();
   net.run(6);
   const server = [...net.rooms.values()].find((r) => r.racing)!['race']!;

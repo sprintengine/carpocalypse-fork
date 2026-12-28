@@ -10,7 +10,7 @@ import { teamed, teamOf } from '../sim/teams';
 import { PACE, type VehicleKind } from '../sim/vehicle';
 import { choicesAfter, winner, type Ballot, type Choice } from './ballot';
 import { isFace, type Face } from './faces';
-import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Open, type Tell, type Watching } from './wire';
+import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Tell, type Watching } from './wire';
 
 /** The way back to one browser. The room does not know what kind of connection it is. */
 export type Send = (data: string | Uint8Array) => void;
@@ -169,11 +169,25 @@ export class Room {
     return all.some((p) => p.id >= 0 && (p.send || this.now() - p.lostAt < GRACE)) ? null : all;
   }
 
-  /** What others see of this match. It is null while nobody is there. */
-  about(): Open | null {
-    if (!this.open || !this.players.some((p) => p.send)) return null;
-    const names = this.players.map((p) => p.name).filter(Boolean).slice(0, 3);
-    return { match: this.code, map: this.map, mode: this.mode, people: this.size, names, racing: this.racing, late: this.joinable, voting: !this.race && this.ballot?.chosen === null, left: this.left };
+  /** Whether somebody is here right now. */
+  get alive(): boolean {
+    return this.players.some((p) => p.send);
+  }
+
+  /** The people here vote for the next game, and it starts by itself. */
+  get voting(): boolean {
+    return !this.race && this.ballot?.chosen === null && this.goAt !== null;
+  }
+
+  /** The next game is still far enough away for more people to come. */
+  get gathering(): boolean {
+    return !this.race && this.goAt !== null && this.goAt - this.now() > BUILDS;
+  }
+
+  /** The parties here, each with its people, or null while one of them cannot go. */
+  get parties(): Player[][] | null {
+    const all = [...new Set(this.players.map((p) => p.party))].map((party) => this.free(party));
+    return all.some((p) => !p) ? null : (all as Player[][]);
   }
 
   private get left(): number | null {
@@ -323,7 +337,7 @@ export class Room {
   }
 
   /** Whether it is still worth jumping into the race. A match on an arena has no laps, and can turn until shortly before its end. */
-  private get joinable(): boolean {
+  get joinable(): boolean {
     const { race } = this;
     if (!race || !this.spare.length || this.overAt !== this.latest) return false;
     if (race.teams) return race.teams.left > LAST && race.teams.open;

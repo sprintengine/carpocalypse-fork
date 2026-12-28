@@ -139,7 +139,7 @@ test('parties find each other over real connections, and the server says so', as
   c.ws.send(join({ name: 'Dad' }));
   await c.next('room');
   c.ws.send('{"t":"find"}');
-  await vi.waitFor(() => expect(a.told.filter((m) => m.t === 'open').at(-1)).toMatchObject({ online: 3, list: [{ people: 1, names: ['Dad'], racing: false }] }));
+  await vi.waitFor(() => expect(a.told.filter((m) => m.t === 'playing').at(-1)).toEqual({ t: 'playing', people: 1 }));
   b.ws.send('{"t":"find"}');
   await vi.waitFor(() => expect(last(a)).toMatchObject({ code: 'MUM', kinds: { length: 3 }, mates: [false, true, true] }));
   expect(last(c)).toMatchObject({ match: last(a).match, mates: [true, false, false] });
