@@ -138,13 +138,16 @@ let raised = false;
 let mirrors = true;
 let tried = false;
 let drawn = false;
+/** Nobody sees more pixels than those of a 4K screen. */
+const LARGEST = 3840 * 2160;
 function resize(): void {
   drawn = false;
   const w = innerWidth;
   const h = innerHeight;
-  renderer.setPixelRatio(ratio);
+  // A soft picture is made larger here, which looks better than what the browser does with it.
+  renderer.setPixelRatio(film && gfx.upscale ? Math.max(ratio, Math.min(devicePixelRatio, 2, Math.sqrt(LARGEST / (w * h)))) : ratio);
   renderer.setSize(w, h, false);
-  film?.setSize(renderer.domElement.width, renderer.domElement.height);
+  film?.setSize(Math.floor(w * ratio), Math.floor(h * ratio), renderer.domElement);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
@@ -177,7 +180,7 @@ $('#mute').addEventListener('click', () => {
 // Phones stop the sound during a call, so later ones bring it back.
 for (const type of ['click', 'keydown', 'pointerup']) addEventListener(type, () => sound.start());
 
-Object.assign(quality, TEXTURES[gfx.textures], { film: filmed, relief: !!gfx.relief });
+Object.assign(quality, TEXTURES[gfx.textures], { sharp: gfx.sharp, leaves: gfx.leaves, fire: gfx.fire, film: filmed, relief: gfx.relief });
 detail(gfx.cars as 0 | 1 | 2 | 3);
 
 await initPhysics();
@@ -812,6 +815,12 @@ $('#code').addEventListener('click', () => {
 });
 
 const chase = new Chase(camera, focus);
+/** Takes over how wide the player wants to see, also in a race that waits behind the settings. */
+function widen(): void {
+  if (current === 'race') camera.fov += gfx.wide - chase.wide;
+  chase.wide = gfx.wide;
+}
+widen();
 const effects = new Effects(camera, sound, chase, phone, lean);
 /** Whoever has lost their tanker watches it blow up, and so does whoever is right beside another one. */
 const slowly = new SlowCamera();
@@ -1262,8 +1271,8 @@ function soften(garage: boolean): void {
 }
 const paint = (dt = 0): void => {
   const near = menu.group.visible || podium ? camera.position.distanceTo(focus) : 0;
-  mirror?.draw(renderer, scene, camera);
-  if (film) film.render(scene, camera, stage.air, dt, near);
+  mirror?.draw(renderer, scene, camera, film?.size ?? renderer.domElement);
+  if (film) film.render(scene, camera, stage.air, dt, near, stage.fx.lamps);
   else renderer.render(scene, camera);
 };
 
@@ -1363,7 +1372,7 @@ function frame(now: number): void {
   const waits = current === 'race' && !link && !!settings?.open;
   // It goes on while somebody weighs the graphics options by their speed.
   if (((landing && (still || now - touched > ASLEEP)) || waits) && drawn && !(rate.on && settings?.open)) return;
-  drawn = landing || waits;
+  drawn = (landing || waits) && !film?.settling;
   if (slowly.tick(dt) && race && actors) {
     // Back to their own vehicle, and to what is happening now.
     actors.slow(false);
@@ -1482,7 +1491,7 @@ function frame(now: number): void {
   sharpen = false;
   paint(dt);
   judge.stop(ratio);
-  rate.tick(real, renderer.domElement, link?.quality ?? null);
+  rate.tick(real, film?.size ?? renderer.domElement, link?.quality ?? null);
 
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
   if (busy) busy--;
@@ -1555,6 +1564,8 @@ settings = new Settings(autoFor(), input, sound, rate, !!film);
 settings.onLook = (now: Look) => {
   for (const k of KNOBS) if (isLive(k, !!film)) gfx[k] = now[k];
   film?.set(gfx);
+  quality.fire = gfx.fire;
+  widen();
   // From now on the picture says nothing about how fast this machine is on the setting that it began with.
   if (chosen() || isCustom()) judge.end();
   budget = budgetNow();

@@ -28,7 +28,7 @@ test('a laptop starts softer than a phone, and high and ultra stay as sharp as t
 
 test('a machine moves up as far as it has time to spare', () => {
   const full = [1, 1920, 1080] as const;
-  expect(suits({ medium: 0.8 }, 'medium', ...full)).toBe('ultra');
+  expect(suits({ medium: 0.5 }, 'medium', ...full)).toBe('ultra');
   expect(suits({ medium: 1.8 }, 'medium', ...full)).toBe('high');
   // This one may slow itself down because it has little to do, so it gets to try.
   expect(suits({ medium: 3 }, 'medium', ...full)).toBe('high');
@@ -41,7 +41,7 @@ test('a machine moves up as far as it has time to spare', () => {
 
 test('what a machine showed counts for more than a guess, and it does not go up and down', () => {
   const full = [1, 1920, 1080] as const;
-  expect(suits({ medium: 3, high: 3 }, 'high', ...full)).toBe('ultra');
+  expect(suits({ medium: 3, high: 1.6 }, 'high', ...full)).toBe('ultra');
   expect(suits({ medium: 3, high: 3, ultra: 7 }, 'ultra', ...full)).toBe('high');
   expect(suits({ medium: 3, high: 3, ultra: 7 }, 'high', ...full)).toBe('high');
   // 11 milliseconds are fine for a machine that is there already, but not enough to come back.
@@ -61,7 +61,7 @@ test('a setting that was too much gets another chance after two weeks', () => {
   expect([autoFor(), Object.keys(seenHere())]).toEqual(['low', ['medium', 'high']]);
   expect(seenHere(Date.now() + 15 * 864e5)).toEqual({});
   for (const broken of ['', '{', 'null', '7', '{"at":1}', '{"high":7}', '{"high":{"ms":"2","at":1}}']) {
-    localStorage.setItem('graphics-seen', broken);
+    localStorage.setItem('graphics-times', broken);
     expect(seenHere(2)).toEqual({});
   }
 });
@@ -85,7 +85,7 @@ test('the judge learns on every visit, but never on a phone or against a choice'
     return autoFor();
   };
   expect(visit(0.5, true)).toBe('medium');
-  expect([visit(3), visit(3), visit(9), visit(3)]).toEqual(['high', 'ultra', 'high', 'high']);
+  expect([visit(3), visit(1.6), visit(9), visit(3)]).toEqual(['high', 'ultra', 'high', 'high']);
   // A small window says nothing bad about a full screen.
   vi.stubGlobal('innerWidth', 960);
   vi.stubGlobal('outerWidth', 960);
@@ -173,6 +173,8 @@ test('custom starts as what is on the screen, and comes back after a preset', ()
 test('broken changes are left out', () => {
   for (const kept of [null, '', '{oops', 'null', '7', '[]', '{"smooth":3}', '{"smooth":"4"}', '{"other":1}']) expect(changesFrom(kept)).toEqual({});
   expect(changesFrom('{"smooth":2,"glow":9}')).toEqual({ smooth: 2 });
+  // Strengths have steps in between, and colours go both ways.
+  expect(changesFrom('{"glow":0.5,"bright":-2,"contrast":-3}')).toEqual({ glow: 0.5, bright: -2 });
 });
 
 test('only what the land is built from makes the game load again', () => {
@@ -186,6 +188,17 @@ test('only what the land is built from makes the game load again', () => {
   // The browser smooths edges there, and it only knows on and off.
   expect([8, 0].map((smooth) => reloads(medium, { ...medium, smooth }, false))).toEqual([false, true]);
   expect([isLive('smooth', true), isLive('smooth', false)]).toEqual([true, false]);
+  // The camera sees wider at once on every setting. What only says how strong an effect is needs nothing by itself.
+  expect(reloads(medium, { ...medium, wide: 16, dark: 1.5, rays: 2 }, false)).toBe(false);
+  expect(reloads(high, { ...high, filter: 3, vignette: 2, bright: -1, mood: 4 }, true)).toBe(false);
+});
+
+test('every preset has plain colours', () => {
+  for (const level of LEVELS) {
+    expect(LOOKS[level]).toMatchObject({ wide: 0, dark: 1, around: 1, rays: 1, curve: 0, bright: 0, contrast: 0, colours: 0, mood: 0, fringe: 0 });
+  }
+  // Darker colours need the camera effects as much as brighter ones.
+  expect([needsFilm(LOOKS.medium), needsFilm({ ...LOOKS.medium, bright: -1 })]).toEqual([false, true]);
 });
 
 test('a chosen resolution counts in pixels of the screen', () => {
@@ -210,8 +223,15 @@ test('what an older version picked only counts when it was too slow', () => {
   expect(autoFor()).toBe('medium');
   for (const slow of ['low', 'medium'] as const) {
     localStorage.setItem('graphics-auto', slow);
-    expect([autoFor(), localStorage.getItem('graphics-pick')]).toEqual([slow, null]);
+    expect([autoFor(), localStorage.getItem('graphics-suits')]).toEqual([slow, null]);
   }
+  // Ultra has become harder, so whoever got it from the game begins below it. What the player chose stays.
+  localStorage.setItem('graphics-pick', 'ultra');
+  localStorage.setItem('graphics-seen', JSON.stringify({ medium: { ms: 1, at: Date.now() }, ultra: { ms: 2, at: Date.now() } }));
+  expect([autoFor(), seenHere()]).toEqual(['high', { medium: 1, ultra: 4 }]);
+  choose('ultra');
+  expect(levelFor()).toBe('ultra');
+  choose(null);
   suggest('high');
   expect(autoFor()).toBe('high');
 });
@@ -244,12 +264,10 @@ test('better settings never show less of the distance', () => {
   expect(LEVELS.map((l) => LOOKS[l].view)).toEqual([0, 1, 2, 3, 3]);
 });
 
-test('only extreme has what needs the fastest graphics cards', () => {
-  for (const level of ['low', 'medium', 'high', 'ultra'] as const) {
-    expect(LOOKS[level]).toMatchObject({ relief: 0, fine: 0, distant: level === 'ultra' ? 1 : 0, soft: 0, fps: 60 });
-    expect([LOOKS[level].land > 2, LOOKS[level].shadows > 4]).toEqual([false, false]);
-  }
-  expect(LOOKS.extreme).toMatchObject({ relief: 1, fine: 2, land: 3, shadows: 5 });
+test('only ultra and extreme have what needs a fast graphics card', () => {
+  for (const level of ['low', 'medium', 'high'] as const) expect(LOOKS[level]).toMatchObject({ relief: 0, fine: 0, distant: 0, soft: 0, bounce: 0, fps: 60 });
+  expect(LOOKS.ultra).toMatchObject({ relief: 0.5, fine: 1, distant: 1, soft: 1, bounce: 1, beams: 2, land: 2, shadows: 4, fps: 60 });
+  expect(LOOKS.extreme).toMatchObject({ relief: 1, fine: 2, land: 3, shadows: 5, corners: 3 });
   // How finely the light is worked out changes nothing where none of it is drawn.
   expect([needsFilm({ ...LOOKS.medium, fine: 2 }), isLive('fine', true), isLive('relief', true)]).toEqual([false, true, false]);
 });

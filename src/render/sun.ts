@@ -84,10 +84,11 @@ function replace(name: 'lights_fragment_begin' | 'lights_fragment_maps', from: s
   chunk[name] = chunk[name].replace(from, to);
 }
 
-/** What faces away from the sun is dark in any case, so nobody has to look for a shadow on it. */
+/** What faces away from the sun is dark in any case, so nobody has to look for a shadow on it, unless the light comes THROUGH. */
 function away(): void {
   const lit = '( directLight.visible && receiveShadow ', look = ') ? getShadow( directionalShadowMap[ i ]';
-  replace('lights_fragment_begin', lit + look, `${lit}&& max( dot( geometryNormal, directLight.direction ), dot( geometryClearcoatNormal, directLight.direction ) ) > 0.0 ${look}`);
+  replace('lights_fragment_begin', lit + look, `${lit}&& ( THROUGH || max( dot( geometryNormal, directLight.direction ), dot( geometryClearcoatNormal, directLight.direction ) ) > 0.0 ) ${look}`);
+  THREE.ShaderChunk.lights_fragment_begin = `#ifndef THROUGH\n#define THROUGH false\n#endif\n${THREE.ShaderChunk.lights_fragment_begin}`;
 }
 
 /**

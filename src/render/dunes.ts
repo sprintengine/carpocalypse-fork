@@ -830,7 +830,7 @@ export function dunesAir(track: Track, phone: boolean): THREE.Group {
   }));
   grains.renderOrder = 4;
   const size = new THREE.Vector2();
-  grains.onBeforeRender = (renderer) => void ((grains.material as THREE.ShaderMaterial).uniforms.uTall.value = renderer.getDrawingBufferSize(size).y);
+  grains.onBeforeRender = (renderer) => void ((grains.material as THREE.ShaderMaterial).uniforms.uTall.value = (renderer.getRenderTarget() ?? renderer.getDrawingBufferSize(size)).height);
   for (const o of [veil, grains]) {
     o.frustumCulled = false;
     group.add(o);

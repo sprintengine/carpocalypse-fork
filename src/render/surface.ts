@@ -142,7 +142,7 @@ function sand(N: number): Layer {
 let made: THREE.DataArrayTexture | null = null;
 
 /** Phones get smaller pictures. Set this before the first material is drawn. */
-export const quality = { size: 512, sharp: 8, fine: true, film: false, relief: false };
+export const quality = { size: 512, sharp: 8, fine: true, film: false, relief: 0, fire: 0, leaves: 1 };
 /** Leaves a hint in the alpha of the ground about how wet it is, which the passes in film.ts read. */
 export const wetness = (s: { fragmentShader: string }, wet: string): void => {
   if (quality.film) s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.a = 1.0 - clamp(${wet}, 0.0, 1.0);`);
@@ -188,19 +188,23 @@ export function surfaces(): THREE.DataArrayTexture {
  * Follows the view down into the ground until it meets a stone, so that near ones hide what lies behind them. From there it
  * goes on towards the sun, to see whether another stone is in the way. `slant` is how far the view moves to the side for each
  * step down, and how much of all this there is, which is less far away. `measure` sets it for a ground, and `rockFace` for a wall.
+ * With half of the relief it takes fewer steps, and looks at each of them only once instead of up to 16 times.
  */
-const deepGlsl = (sun: THREE.Vector3): string => /* glsl */ `
+const deepGlsl = (sun: THREE.Vector3, full = quality.relief >= 1): string => /* glsl */ `
+#define LOOK(at) ${full ? 'textureGrad(uSurface, vec3(at, layer), dx, dy).x' : 'textureLod(uSurface, vec3(at, layer), lod).x'}
 const float DEPTH = 0.045;
+#define SUN_STEPS ${full ? 8 : 5}
 vec3 slant = vec3(0.0);
 // The same towards the sun, and whether it shines on this side at all.
 vec3 sunward = vec3(${(sun.x / sun.y).toFixed(3)}, ${(sun.z / sun.y).toFixed(3)}, 1.0);
 vec4 deep(float layer, vec2 p, vec2 dx, vec2 dy){
-  float deepest = DEPTH * slant.z, steps = mix(10.0, 28.0, min(1.0, length(slant.xy) * 0.3)) * (0.4 + 0.6 * slant.z);
+  float deepest = DEPTH * slant.z, steps = mix(${full ? '10.0, 28.0' : '7.0, 16.0'}, min(1.0, length(slant.xy) * 0.3)) * (0.4 + 0.6 * slant.z);
+  ${full ? '' : `float lod = max(0.0, log2(${quality.size}.0) + 0.25 * log2(max(dot(dx, dx) * dot(dy, dy), 1e-20)));`}
   float each = 1.0 / steps, down = 0.0, was = 0.0, high = 1.0, before = 1.0;
   vec2 way = slant.xy * deepest;
-  for (int i = 0; i < 30; i++) {
+  for (int i = 0; i < ${full ? 30 : 17}; i++) {
     before = high;
-    high = textureGrad(uSurface, vec3(p - way * down, layer), dx, dy).x - (1.0 - down);
+    high = LOOK(p - way * down) - (1.0 - down);
     if (high >= 0.0 || down >= 1.0) break;
     was = down;
     down = min(1.0, down + each);
@@ -209,9 +213,9 @@ vec4 deep(float layer, vec2 p, vec2 dx, vec2 dy){
   if (high >= 0.0 && down > 0.0) down = mix(was, down, clamp(-before / max(high - before, 1e-4), 0.0, 1.0));
   vec2 at = p - way * down;
   float shade = 0.0, top = 1.0 - down;
-  for (int i = 1; i <= 8; i++) {
-    float up = float(i) / 8.0 * 0.5;
-    shade = max(shade, (textureGrad(uSurface, vec3(at + sunward.xy * deepest * up, layer), dx, dy).x - top - up - 0.03) * (1.0 - float(i) / 10.0));
+  for (int i = 1; i <= SUN_STEPS; i++) {
+    float up = float(i) / float(SUN_STEPS) * 0.5;
+    shade = max(shade, (LOOK(at + sunward.xy * deepest * up) - top - up - 0.03) * (1.0 - up * 1.6));
   }
   vec4 all = surfaceOf(textureGrad(uSurface, vec3(at, layer), dx, dy), ${quality.fine ? 'textureGrad(uSurface, vec3(TURNED * at + 0.37, layer), TURNED * dx, TURNED * dy)' : 'vec4(0.0)'});
   // Right in front of the eye, the picture alone would look blurred, so a smaller copy adds the grit.

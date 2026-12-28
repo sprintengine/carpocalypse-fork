@@ -97,7 +97,7 @@ export function noiseTile(): THREE.DataTexture {
  * the usual way. The close-up textures look flat and blurred like that, and to read them well costs twice as much there.
  * `relief` gives near stone real depth. It needs to know where the camera is, so the place has to be the one in the world.
  */
-export const rockGlsl = (some = false, relief = quality.relief): string => /* glsl */ `
+export const rockGlsl = (some = false, relief = quality.relief > 0): string => /* glsl */ `
 ${surfaceGlsl(relief ? SUN_DIR : undefined)}
 uniform sampler2D uTile;
 vec3 stepX = vec3(0.0), stepY = vec3(0.0);
@@ -125,7 +125,7 @@ void measure(vec3 w, vec3 n){
     vec3 e = cameraPosition - w;
     float away = length(e), over = dot(e, n);
     // Seen along the ground there is no end to how far the view goes, and steep land has rock on it.
-    if (over > 0.0) slant = vec3(e.xz / max(over, away * 0.16), (1.0 - smoothstep(22.0, 60.0, away)) * smoothstep(0.7, 0.85, n.y));
+    if (over > 0.0) slant = vec3(e.xz / max(over, away * 0.16), (1.0 - smoothstep(${quality.relief < 1 ? '10.0, 34.0' : '22.0, 60.0'}, away)) * smoothstep(0.7, 0.85, n.y));
   }` : ''}
   steady = 1.0 - min(1.0, fwidth(sideOf(w, n)) + fwidth(step(abs(n.x), abs(n.z))) + fwidth(step(0.65, n.y)));
 }
@@ -168,7 +168,7 @@ vec3 rockFace(vec3 col, vec3 w, vec3 n, float far, out vec3 bend){
     vec3 view = mix(mix(e.xyz, e.zyx, side), e.xzy, flat1), light = mix(mix(to.xyz, to.zyx, side), to.xzy, flat1);
     float outward = sign(mix(mix(n.z, n.x, side), n.y, flat1)), away = length(e), over = view.z * outward, toSun = light.z * outward;
     vec3 ground = slant, sky = sunward;
-    slant = vec3(view.xy / max(over, away * 0.2), step(0.0, over) * (1.0 - smoothstep(22.0, 70.0, away)));
+    slant = vec3(view.xy / max(over, away * 0.2), step(0.0, over) * (1.0 - smoothstep(${quality.relief < 1 ? '10.0, 38.0' : '22.0, 70.0'}, away)));
     sunward = vec3(light.xy / max(toSun, 0.25), step(0.05, toSun));
     mat2 k = ${some ? '(flat1 > 0.5 ? stepFlat() : stepWall(side)) * 0.21' : 'mat2(dFdx(at), dFdy(at))'};
     d = slant.z > 0.0 ? deep(${LAYER.rock}.0, at, k[0], k[1]) : surface(${LAYER.rock}.0, at, k);
@@ -371,7 +371,7 @@ export function rockMaterial(size = 1, local = false, kind: Stone = 'sand'): THR
         ${local ? '' : 'wp = modelMatrix * wp;'}
         vW = wp.xyz * ${size.toFixed(3)}; vN = wn;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n${rockGlsl(false, quality.relief && size === 1 && !local)}${FACE[kind] ?? ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n${rockGlsl(false, quality.relief > 0 && size === 1 && !local)}${FACE[kind] ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\nfloat hgt; vec3 bend; vec3 wn = normalize(vN); vec3 stone = ${FACE[kind] ? `${kind}(vW, wn, length(vViewPosition), hgt, bend)` : 'rockFace(rockColour(vW, wn, hgt), vW, wn, length(vViewPosition), bend)'};${kind === 'snow' ? /* glsl */ `
         // Grey stone, with snow on top for as long as the ground is white.
         stone = mix(vec3(0.26,0.24,0.25), vec3(0.70,0.64,0.60), smoothstep(0.2, 0.7, dot(stone, vec3(0.4, 0.4, 0.2))));

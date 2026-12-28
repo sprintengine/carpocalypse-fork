@@ -458,7 +458,7 @@ export function hellAir(track: Track, phone: boolean): THREE.Group {
   }));
   ember.renderOrder = 4;
   const size = new THREE.Vector2();
-  ember.onBeforeRender = (renderer) => void ((ember.material as THREE.ShaderMaterial).uniforms.uTall.value = renderer.getDrawingBufferSize(size).y);
+  ember.onBeforeRender = (renderer) => void ((ember.material as THREE.ShaderMaterial).uniforms.uTall.value = (renderer.getRenderTarget() ?? renderer.getDrawingBufferSize(size)).height);
   for (const o of [fire, smoke, ember]) {
     o.frustumCulled = false;
     group.add(o);
