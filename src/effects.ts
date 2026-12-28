@@ -4,6 +4,7 @@ import type { Chase } from './chase';
 import type { Playing } from './playing';
 import type { PuffLook } from './render/fx';
 import { JETS } from './render/vehicles/bike';
+import { PIPES } from './render/vehicles/chopper';
 import { dial, screenNow } from './screen';
 import { FairSign, WORDS as FAIR } from './fairsign';
 import { TrainSign, WORDS as TRAIN } from './trainsign';
@@ -639,8 +640,9 @@ export class Effects {
         // Two flames point down from the jets.
         const lv = v.body.linvel();
         const down = v3(lv.x * PACE, lv.y * PACE - 9, lv.z * PACE);
+        const jets = v.chopper ? PIPES : JETS;
         for (let i = Math.ceil(dt * (lean ? 110 : 220)); i > 0; i--) {
-          const from = add(pos, rotate(rot, v3(i % 2 ? JETS.x : -JETS.x, JETS.y - Math.random() * 0.3, JETS.z)));
+          const from = add(pos, rotate(rot, v3(i % 2 ? jets.x : -jets.x, jets.y - Math.random() * 0.3, jets.z)));
           fx.emit(from, down, { kind: 'glow', colour: i % 4 < 2 ? '#ff7a1c' : '#ffc04a', size: 0.5, life: 0.2, alpha: 1, spread: 0.5, grow: -0.6 });
           fx.emit(from, down, { kind: 'glow', colour: '#fff6d8', size: 0.26, life: 0.12, alpha: 1, spread: 0.2, grow: -0.5 });
         }

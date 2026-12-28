@@ -2,14 +2,17 @@
 
 Every recording here was released under CC0, so anybody may use it without credit. They were cut and evened out for the game.
 
-- engine-jeep: https://freesound.org/people/craigsmith/sounds/438105/
-- engine-bike: https://freesound.org/people/allencote/sounds/81068/
-- engine-buggy: https://freesound.org/people/soundjoao/sounds/325810/
-- engine-truck: https://freesound.org/people/DAVESTALKER/sounds/443319/
+- engine-jeep-low, engine-jeep-high: https://freesound.org/people/romanholtwick/sounds/391671/
+- engine-buggy-low, engine-buggy-high: https://freesound.org/people/myeclecticself/sounds/585215/
+- engine-bike-low, engine-bike-high: https://freesound.org/people/valeriocn/sounds/869327/
+- engine-truck-low: https://freesound.org/people/kyles/sounds/637916/
+- engine-truck-high: https://freesound.org/people/monosfera/sounds/572294/
+- engine-tanker-low: https://freesound.org/people/Therancher01/sounds/610771/
+- engine-tanker-high: https://freesound.org/people/greatmganga/sounds/329800/
 - ground-dirt: https://freesound.org/people/OBXJohn/sounds/251662/
 - ground-snow: https://freesound.org/people/dunebuggy/sounds/71099/
 - ground-ice: https://freesound.org/people/TRP/sounds/570990/
-- ground-mud: https://freesound.org/people/billox30/sounds/167927/
+- squelch: https://freesound.org/people/billox30/sounds/167927/
 - skid: https://freesound.org/people/craigsmith/sounds/675282/
 - wind: https://freesound.org/people/dhallcomposer/sounds/697217/
 - crash-1: https://freesound.org/people/magnuswaker/sounds/592388/
@@ -28,8 +31,14 @@ Every recording here was released under CC0, so anybody may use it without credi
 - beep, go: https://freesound.org/people/ElevatorFan2020/sounds/881249/
 - knock-2 to knock-5, fence-2, fence-3: https://opengameart.org/content/100-cc0-metal-and-wood-sfx
 
-The engines were made heavier by adding the same recording an octave lower and a little distortion. Two sounds are mixed from
-the recordings above:
+Every engine has one loop at low revs and one that pulls hard. The note was held at one pitch, the bass was raised, and a little
+distortion was added, which also lets small speakers play something of it.
 
-- lava: ground-mud and wind played slowly, ground-snow for the hiss, and crackling made in code
+These are mixed from several recordings:
+
+- blast: https://freesound.org/people/Dasgoat/sounds/361592/ and https://freesound.org/people/qubodup/sounds/741174/
+- boom: https://freesound.org/people/SamsterBirdies/sounds/760509/, https://freesound.org/people/Robo9418/sounds/841831/ and https://freesound.org/people/NomisBright/sounds/854416/
+- ground-mud: hundreds of short bits of https://freesound.org/people/Alex_hears_things/sounds/376809/, https://freesound.org/people/walthamstow_walker/sounds/543775/ and https://freesound.org/people/Ultra-Edward/sounds/840086/,
+  over the rumble of https://freesound.org/people/jusebago/sounds/515042/ and the spray of https://freesound.org/people/craigsmith/sounds/438057/
+- lava: squelch and wind played slowly, ground-snow for the hiss, and crackling made in code
 - burn: splash, thump and boost played slowly, and ground-snow for the hiss

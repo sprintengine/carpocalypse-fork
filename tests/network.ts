@@ -3,6 +3,7 @@ import { Hall, isJoin } from '../src/net/hall';
 import type { Room, Send } from '../src/net/room';
 import type { Ask } from '../src/net/wire';
 import type { Bite } from '../src/sim/cast';
+import type { Gear } from '../src/sim/gear';
 import type { MapId, Mode } from '../src/sim/maps';
 import { seatedOf } from '../src/sim/seated';
 import { trackOf } from '../src/sim/maps';
@@ -58,10 +59,10 @@ export class Network {
 }
 
 /** Friends who have met in one room and are racing. The first one opened it. */
-export function racing(qualities: Quality[], map: MapId = 'canyon', bots?: Bite, mode?: Mode): { net: Network; friends: Friend[] } {
+export function racing(qualities: Quality[], map: MapId = 'canyon', bots?: Bite, mode?: Mode, riders: [VehicleKind, Gear][] = []): { net: Network; friends: Friend[] } {
   const net = new Network();
   const kinds: VehicleKind[] = ['jeep', 'bike', 'truck', 'buggy'];
-  const friends = qualities.map((q, i) => new Friend(net, q, kinds[i % 4], map, bots, mode));
+  const friends = qualities.map((q, i) => new Friend(net, q, riders[i]?.[0] ?? kinds[i % 4], map, bots, mode, riders[i]?.[1]));
   friends[0].link.open();
   net.run(1);
   for (const f of friends.slice(1)) f.link.open(friends[0].link.lobby!.code);
@@ -100,20 +101,20 @@ export class Friend {
   busy: (() => boolean) | null = null;
   private acc = 0;
 
-  constructor(readonly net: Network, public quality: Quality, kind: VehicleKind = 'jeep', map: MapId = 'canyon', bots?: Bite, mode?: Mode) {
+  constructor(readonly net: Network, public quality: Quality, kind: VehicleKind = 'jeep', map: MapId = 'canyon', bots?: Bite, mode?: Mode, gear: Gear = {}) {
     net.friends.push(this);
     this.link = new Link(kind, map, {
       now: () => net.now,
       after: (ms, run) => net.later(ms, run),
       dial: () => new FakeSocket(this) as unknown as WebSocket,
       kept: { getItem: (k) => this.kept.get(k) ?? null, setItem: (k, v) => void this.kept.set(k, v), removeItem: (k) => void this.kept.delete(k) },
-    }, '', {}, bots, undefined, mode);
-    this.link.onStart = (seed, kinds, you, id, names, _gears, bots, _late, _faces, _fuel, plays, chained, sides) => {
+    }, '', gear, bots, undefined, mode);
+    this.link.onStart = (seed, kinds, you, id, names, gears, bots, _late, _faces, _fuel, plays, chained, sides) => {
       this.starts++;
       this.called = names;
       if (!this.race || this.seed !== seed) {
         this.race?.dispose();
-        this.race = new Race(trackOf(id), kinds, seed, undefined, undefined, bots, plays, sides);
+        this.race = new Race(trackOf(id), kinds, seed, undefined, undefined, bots, plays, sides, gears);
       }
       this.race.chain(chained);
       this.seed = seed;

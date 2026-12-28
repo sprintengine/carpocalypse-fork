@@ -1,13 +1,14 @@
 import * as THREE from 'three';
-import { BIKE_POSE, PARTS, type Part } from '../sim/ragdoll';
-import { alwaysChained, SPECS, type VehicleKind } from '../sim/vehicle';
+import { BIKE_POSE, CHOPPER_POSE, PARTS, type Part } from '../sim/ragdoll';
+import { alwaysChained, specOf, type VehicleKind } from '../sim/vehicle';
 import { soil, type Dirt, type Ill } from './body';
 import { emptied, Kit } from './kit';
 import { bike, bikeFront } from './vehicles/bike';
+import { BACK, BLACK, chopper, chopperFront, FRONT, RAKE, SHIFT } from './vehicles/chopper';
 import { car } from './vehicles/car';
 import { jeep } from './vehicles/jeep';
 import { PARTS_OF, PLACES, type Outfit, type PartName } from '../sim/gear';
-import { dress, dressFork, saw } from './vehicles/gear';
+import { dress, dressChopper, dressChopperFork, dressFork, saw } from './vehicles/gear';
 import { LIVERIES, livery } from './vehicles/livery';
 import { addChains, addWheel, drawPart, partMatrix, TANDEM, wheelOf } from './vehicles/parts';
 import { hang, spareMount, spareWheel } from './vehicles/spare';
@@ -34,8 +35,8 @@ function remember(key: string): void {
   if (dressed.length > KEEP) cache.delete(dressed.shift()!);
 }
 
-const wheelModel = (kind: VehicleKind, chained: boolean): THREE.Group => cached(`wheel-${kind}${chained ? '-chained' : ''}`, () => {
-  const k = addWheel(new Kit(true), kind);
+const wheelModel = (kind: VehicleKind, chained: boolean, black = false): THREE.Group => cached(`wheel-${kind}${chained ? '-chained' : ''}${black ? '-black' : ''}`, () => {
+  const k = addWheel(new Kit(true), kind, undefined, black ? BLACK : undefined);
   return (chained ? addChains(k, kind) : k).build();
 });
 
@@ -43,12 +44,14 @@ export interface VehicleModel {
   root: THREE.Group;
   /** The bike body leans inside the root. Everything else stays level with it. */
   tilt: THREE.Group;
-  wheels: { mount: THREE.Group; spin: THREE.Group; twin?: THREE.Group }[];
+  wheels: { mount: THREE.Group; spin: THREE.Group; twin?: THREE.Group; /** What turns with the handlebars, where that is not the mount. */ steer?: THREE.Group; /** How often it turns while a wheel of the physics turns once. */ turns?: number; /** What the wheel hangs in, where that is not the mount. */ holds?: THREE.Group }[];
   /** 0 is clean and 1 is caked in mud. */
   dirt: Dirt;
   /** How green it is. */
   ill: Ill;
   fork: THREE.Group | null;
+  /** How far the driver sits from the middle, where that is far enough to matter for what is above them. */
+  seat: number;
   /** The bar in front of a truck that swings up around its hinge. */
   bumper: THREE.Group | null;
   /** The spare wheel that is worth a life, in a game that has them. */
@@ -69,17 +72,21 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear
   const ill = { value: 0 };
   const tilt = new THREE.Group();
   root.add(tilt);
+  const frame = kind === 'bike' ? gear.frame : undefined;
   const make = { jeep, buggy: car, truck, tanker, bike }[kind];
-  tilt.add(cached(body, () => make(look, dress(new Kit(true), kind, gear, look), !!gear.front, lives).build()));
+  const whole = cached(body, () => (frame ? chopper(look, frame === 'black', dressChopper(new Kit(true), gear, look)) : make(look, dress(new Kit(true), kind, gear, look), !!gear.front, lives)).build());
+  if (frame) whole.position.z = SHIFT;
+  tilt.add(whole);
   if (Object.keys(gear).length) remember(body);
   let spare: THREE.Group | null = null;
   if (lives) {
-    spare = cached(`spare-${kind}`, () => spareWheel(kind).build());
-    spare.applyMatrix4(hang(kind));
-    tilt.add(cached(`mount-${kind}`, () => spareMount(kind).build()), spare);
+    const holder = frame ? 'chopper' : kind;
+    spare = cached(`spare-${holder}`, () => spareWheel(holder).build());
+    spare.applyMatrix4(hang(holder));
+    tilt.add(cached(`mount-${holder}`, () => spareMount(holder).build()), spare);
   }
   const wheels: VehicleModel['wheels'] = [];
-  const s = SPECS[kind];
+  const s = specOf(kind, !!frame);
   const spots: [number, number][] = kind === 'bike'
     ? [[0, s.front], [0, s.rear]]
     : [[s.wheelX, s.front], [-s.wheelX, s.front], [s.wheelX, s.rear], [-s.wheelX, s.rear]];
@@ -89,9 +96,44 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear
   const blades = (spin: THREE.Group, side: number): void => {
     if (gear.sides === 'saws') spin.add(cached(`saw-${kind}-${side}`, () => saw(new Kit(true), kind, side).build()));
   };
+  /** One wheel of the chopper. Both are larger than those of the physics, so they sit higher. The front one turns round the long fork, which leans back. */
+  const ridden = (mount: THREE.Group, front: boolean): VehicleModel['wheels'][number] => {
+    const { r, wide } = front ? FRONT : BACK;
+    const part = r / s.wheelR;
+    const tyre = wheelModel(kind, chained, frame === 'black');
+    tyre.scale.set(wide, part, part);
+    const spin = new THREE.Group().add(tyre);
+    if (gear.sides === 'saws') for (const side of [1, -1]) {
+      const blade = cached(`saw-${kind}-${side}`, () => saw(new Kit(true), kind, side).build());
+      blade.position.x = side * (front ? 0.08 : 0.17);
+      spin.add(blade);
+    }
+    spin.position.y = r - s.wheelR;
+    rolling.add(spin);
+    tilt.add(mount);
+    const turns = 1 / part;
+    if (!front) return { mount, spin, turns };
+    fork = mount;
+    const leant = new THREE.Group();
+    const steer = new THREE.Group();
+    const level = new THREE.Group();
+    leant.rotation.x = RAKE;
+    level.rotation.x = -RAKE;
+    mount.add(leant.add(steer.add(level)));
+    leant.position.y = spin.position.y;
+    spin.position.y = 0;
+    const bars = cached(`fork-${worn}`, () => chopperFront(look, frame === 'black', dressChopperFork(new Kit(true), gear, look)).build());
+    soil(bars, dirt, false, ill);
+    level.add(bars);
+    return { mount, spin, steer, turns, holds: level };
+  };
   for (const [x, z] of spots) {
     const mount = new THREE.Group();
     mount.position.set(x, s.wheelY, z);
+    if (frame) {
+      wheels.push(ridden(mount, z > 0));
+      continue;
+    }
     const spin = wheelModel(kind, chained);
     // A bike has room for a blade on both sides of its wheels.
     for (const side of x ? [Math.sign(x)] : [1, -1]) blades(spin, side);
@@ -132,18 +174,19 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear
     });
   }
   soil(rolling, dirt, true, ill);
-  for (const w of wheels) w.mount.add(w.spin);
+  for (const w of wheels) (w.holds ?? w.mount).add(w.spin);
   if (pair) rolling.children.slice().forEach((hub, i) => wheels[i + 2].mount.add(hub));
   const crew: VehicleModel['crew'] = [];
   tilt.traverse((o) => {
     if (o instanceof THREE.Mesh && o.userData.empty !== undefined) crew.push({ mesh: o, whole: o.geometry, empty: emptied(o.geometry, o.userData.empty as number) });
   });
-  return { root, tilt, wheels, fork, bumper: bar, dirt, ill, spare, crew };
+  return { root, tilt, wheels, fork, seat: frame ? -0.5 : 0, bumper: bar, dirt, ill, spare, crew };
 }
 
 /** One part without a vehicle, for its picture. */
 export function buildPart(part: PartName): THREE.Group {
   const place = PLACES.find((p) => (PARTS_OF[p] as readonly string[]).includes(part))!;
+  if (part === 'chopper' || part === 'black') return buildVehicle('bike', 0, { frame: part }).root;
   return (part === 'saws' ? saw(new Kit(), 'jeep', 1) : dress(new Kit(), 'jeep', { [place]: part }, livery(0))).build();
 }
 
@@ -170,10 +213,10 @@ export function buildRider(colour: number, ill?: Ill): Record<Part, THREE.Group>
 }
 
 /** The whole rider in one piece, for when they are on the bike. It costs two draw calls instead of twenty. */
-export function buildSeatedRider(colour: number, ill?: Ill): THREE.Group {
-  return dusty(cached(`seated-${colour % LIVERIES.length}`, () => {
+export function buildSeatedRider(colour: number, chopper = false, ill?: Ill): THREE.Group {
+  return dusty(cached(`seated-${colour % LIVERIES.length}${chopper ? '-low' : ''}`, () => {
     const k = new Kit(true);
-    for (const part of PARTS) drawPart(k, part, partMatrix(BIKE_POSE, part), livery(colour));
+    for (const part of PARTS) drawPart(k, part, partMatrix(chopper ? CHOPPER_POSE : BIKE_POSE, part), livery(colour));
     return k.build();
   }), ill);
 }

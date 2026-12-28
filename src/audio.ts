@@ -22,17 +22,20 @@ export interface Driving {
 }
 
 /** Each of these has a few versions, so that nothing sounds the same twice in a row. */
-const SHOTS = { crash: 4, knock: 5, fence: 3, yell: 4, thump: 1, splash: 1, burn: 1, boost: 1, beep: 1, go: 1 };
+const SHOTS = { crash: 4, knock: 5, fence: 3, yell: 4, thump: 1, blast: 1, boom: 1, splash: 1, burn: 1, boost: 1, beep: 1, go: 1 };
 type Shot = keyof typeof SHOTS;
 const versions = (s: Shot): string[] => (SHOTS[s] === 1 ? [s] : Array.from({ length: SHOTS[s] }, (_, i) => `${s}-${i + 1}`));
 
-/** The recording of each engine, how fast it plays when it idles and at full revs, and how loud it is. The tanker is a slower truck. */
-const ENGINES: Record<VehicleKind, { file: string; idle: number; full: number; vol: number }> = {
-  jeep: { file: 'engine-jeep', idle: 0.85, full: 2.1, vol: 0.5 },
-  bike: { file: 'engine-bike', idle: 0.95, full: 2.3, vol: 0.34 },
-  buggy: { file: 'engine-buggy', idle: 0.8, full: 2, vol: 0.5 },
-  truck: { file: 'engine-truck', idle: 0.75, full: 1.7, vol: 0.45 },
-  tanker: { file: 'engine-truck', idle: 0.56, full: 1.35, vol: 0.55 },
+/**
+ * Every engine has two recordings, one at low revs and one that pulls hard. They blend into each other as the revs climb, because
+ * one recording that only plays faster and faster gets thin. `pitch` is how fast both play, and `vol` is how loud they are.
+ */
+const ENGINES: Record<VehicleKind, { pitch: number; vol: number }> = {
+  jeep: { pitch: 0.95, vol: 0.76 },
+  bike: { pitch: 1, vol: 0.72 },
+  buggy: { pitch: 1.12, vol: 0.76 },
+  truck: { pitch: 1, vol: 0.78 },
+  tanker: { pitch: 0.8, vol: 0.82 },
 };
 
 interface Loop { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode }
@@ -67,8 +70,8 @@ export class Sound {
   /** Fetches what every race needs. Browsers allow this before the first tap. */
   preload(): void {
     for (const s of Object.keys(SHOTS) as Shot[]) for (const v of versions(s)) void this.fetch(v);
-    for (const n of ['ground-dirt', 'ground-mud', 'skid', 'wind']) void this.fetch(n);
-    for (const { file } of Object.values(ENGINES)) void this.fetch(file);
+    for (const n of ['ground-dirt', 'ground-mud', 'squelch', 'skid', 'wind']) void this.fetch(n);
+    for (const kind of Object.keys(ENGINES)) for (const revs of ['low', 'high']) void this.fetch(`engine-${kind}-${revs}`);
   }
 
   private fetch(name: string): Promise<ArrayBuffer | null> {
@@ -148,10 +151,27 @@ export class Sound {
     const edge = Math.floor(b.sampleRate * 0.06);
     const cut = all.subarray(edge, all.length - edge);
     const n = Math.min(cut.length >> 2, Math.floor(b.sampleRate * 0.4));
-    const out = this.ctx!.createBuffer(1, cut.length - n, b.sampleRate);
+    // An engine has to go round in step with its own beat, or the note drops out at the join. So it looks for the length that fits best.
+    let long = cut.length - n;
+    let fit = 0;
+    for (let l = long; l > cut.length - n - edge; l--) {
+      let [both, one, two] = [0, 0, 0];
+      for (let i = 0; i < n; i += 16) {
+        both += cut[i] * cut[l + i];
+        one += cut[i] ** 2;
+        two += cut[l + i] ** 2;
+      }
+      const f = both / Math.sqrt(one * two || 1);
+      if (f > fit) [fit, long] = [f, l];
+    }
+    const out = this.ctx!.createBuffer(1, long, b.sampleRate);
     const d = out.getChannelData(0);
-    d.set(cut.subarray(0, d.length));
-    for (let i = 0; i < n; i++) d[i] = cut[i] * Math.sqrt(i / n) + cut[d.length + i] * Math.sqrt(1 - i / n);
+    d.set(cut.subarray(0, long));
+    for (let i = 0; i < n; i++) {
+      const t = i / n;
+      // The better the two ends fit, the more they add up, and this keeps the join as loud as the rest.
+      d[i] = (cut[i] * Math.sqrt(t) + cut[long + i] * Math.sqrt(1 - t)) / Math.sqrt(1 + 2 * fit * Math.sqrt(t * (1 - t)));
+    }
     return out;
   }
 
@@ -185,7 +205,7 @@ export class Sound {
   /** The engine, the tyres, the brakes and the wind. Without `d`, all of them fade out. */
   drive(d: Driving | null, dt = 0): void {
     if (!this.ctx) return;
-    for (const { file } of Object.values(ENGINES)) if (file !== (d && ENGINES[d.kind].file)) this.loop(file, 0, 1);
+    for (const kind of Object.keys(ENGINES)) if (kind !== d?.kind) for (const revs of ['low', 'high']) this.loop(`engine-${kind}-${revs}`, 0, 1);
     const speed = Math.abs(d?.speed ?? 0);
     const fast = Math.min(1, speed / 34);
     if (d) {
@@ -196,13 +216,18 @@ export class Sound {
       const pull = d.grounded ? 0.12 + (v - gear) * 0.55 + gear * 0.075 : 0.55 + d.throttle * 0.45;
       const want = Math.min(1, speed < 1 ? d.throttle * 0.7 : pull * (0.65 + d.throttle * 0.35));
       this.rev += (want - this.rev) * Math.min(1, dt * (want > this.rev ? 9 : 6));
-      this.loop(e.file, e.vol * (0.55 + d.throttle * 0.45), e.idle + (e.full - e.idle) * this.rev, 900 + this.rev * 3000 + d.throttle * 5000);
+      const vol = e.vol * (0.55 + d.throttle * 0.45);
+      const bright = 900 + this.rev * 3000 + d.throttle * 5000;
+      const high = Math.min(1, Math.max(0, (this.rev - 0.18) / 0.4));
+      this.loop(`engine-${d.kind}-low`, vol * Math.sqrt(1 - high), (0.88 + this.rev * 0.75) * e.pitch, bright);
+      this.loop(`engine-${d.kind}-high`, vol * Math.sqrt(high), (0.62 + this.rev * 0.55) * e.pitch, bright);
     }
     const on = d?.grounded ? d.surface : null;
-    // Water has no recording of its own while driving. Mud that is played faster is close to it.
     const wet = on === 'mud' || on === 'water';
     this.loop('ground-dirt', on === 'dirt' ? fast * 0.55 : 0, 0.75 + fast * 0.6);
-    this.loop('ground-mud', wet ? Math.min(1, speed / 9) * 0.7 : 0, on === 'water' ? 1.7 : 1 + fast * 0.5);
+    this.loop('ground-mud', on === 'mud' ? Math.min(1, speed / 9) * 0.75 : 0, 0.8 + fast * 0.35, 1800 + fast * 6000);
+    // Water has no recording of its own while driving. Squelching that is played faster is close to it.
+    this.loop('squelch', on === 'water' ? Math.min(1, speed / 9) * 0.7 : 0, 1.7);
     this.loop('ground-snow', on === 'snow' ? Math.min(1, speed / 14) * 0.6 : 0, 0.85 + fast * 0.6);
     this.loop('ground-ice', on === 'ice' ? Math.min(1, speed / 14) * 0.45 : 0, 0.8 + fast * 0.5);
     const skid = d?.grounded && !wet && on !== 'ice' ? Math.min(1, Math.max(d.sliding, d.speed > 4 ? d.brake : 0) * (speed / 12)) : 0;
@@ -279,23 +304,18 @@ export class Sound {
   }
 
   private lastBlast = 0;
-  /** A bomb goes off: a crash and a thump that both play slowly, so that they are deep. */
+  /** A bomb goes off. */
   blast(near: number): void {
     const now = performance.now();
     if (near < 0.03 || now - this.lastBlast < 150) return;
     this.lastBlast = now;
-    this.shot('crash', near, 0.55);
-    this.shot('thump', near, 0.4);
+    this.shot('blast', near);
   }
 
   /** Somebody is blown to pieces. It is deeper and longer than a bomb, and from far away only the rumble is left. */
   boom(near: number): void {
     this.lastBlast = performance.now();
-    this.shot('thump', Math.max(0.16, near), 0.3);
-    if (near < 0.05) return;
-    this.shot('crash', near, 0.42);
-    this.shot('crash', near * 0.8, 0.7);
-    this.shot('burn', near * 0.7, 0.55);
+    this.shot('boom', Math.max(0.16, near), near < 0.05 ? 0.7 : undefined);
   }
 
   /** Somebody uses the special move of their vehicle. All of it is made of the other recordings, played faster or slower. */
@@ -358,9 +378,9 @@ export class Sound {
     this.loop('lava', near * 0.42, 1, 600 + near * near * 9000, 0.3);
   }
 
-  /** The ground shakes: a recording of mud that plays so slowly that only a deep rumble is left. */
+  /** The ground shakes: a recording of squelching that plays so slowly that only a deep rumble is left. */
   quake(near: number): void {
-    this.loop('ground-mud#quake', near * 1.5, 0.42, 260 + near * 500, 0.12);
+    this.loop('squelch#quake', near * 1.5, 0.42, 260 + near * 500, 0.12);
   }
 
   /** Wood or ice breaks. */

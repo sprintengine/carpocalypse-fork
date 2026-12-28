@@ -7,7 +7,7 @@ const HOME = ['#play', '#meet', '#call'];
 /** The buttons that the stick goes to on each screen. */
 const BUTTONS: Record<string, string> = {
   '#settings': '#settings button, #settings input',
-  '#fit': '#fit button',
+  '#fit': '#fit button:not([hidden])',
   '#pick': '#pick button',
   '#room': '#room button, #vote button',
   '#results': '#vote button, #results button',

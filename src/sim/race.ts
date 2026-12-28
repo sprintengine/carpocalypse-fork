@@ -4,7 +4,7 @@ import { addBlockColliders, floodAt, type Mode } from './arena';
 import { Bombs, TOLD, type Bomb } from './bombs';
 import { Bots } from './bots';
 import { Calamity } from './calamity';
-import { characterOf, type Bite, type Character } from './cast';
+import { CAST, characterOf, type Bite, type Character } from './cast';
 import { BOOST, buildBoosts, DOUBLE, isDouble, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
 import { addDeckColliders } from './course';
@@ -21,6 +21,7 @@ import { Pickups, type Pickup } from './pickups';
 import { POOL, Practice } from './practice';
 import { Ease, GLIDE, seen } from './glide';
 import { Flags } from './flags';
+import { gearOf, type Gear, type Outfit } from './gear';
 import { Herd } from './herd';
 import { Hill } from './hill';
 import { HEIST, heistOf } from './heist';
@@ -315,6 +316,8 @@ export class Race {
     readonly mode: Mode = track.map.arena?.plays[0] ?? 'race',
     /** In a convoy, the team of each person. */
     sides?: readonly number[],
+    /** What each person wears. A chopper is another vehicle than the bike, so every computer has to know about it. */
+    gears: readonly Gear[] = [],
   ) {
     count ??= teamed(mode) ? Math.max(FIGHT.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : mode === 'heist' ? Math.max(HEIST.size, people.length) : mode === 'test' ? 1 + POOL : RACERS;
     this.people = people.length;
@@ -368,7 +371,7 @@ export class Race {
       // Infected has its own places, which it hands out before every round.
       const spot = arena && startOf(arena, teamOf(id), (id >> 1) % (FIGHT.size * 2));
       const at = spot ? v3(spot.x, track.heightAt(spot.x, spot.z) + 1.1, spot.z) : this.roadPoint(p, lane, 1.1);
-      const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, spot ? spot.yaw : Math.atan2(p.tx, p.tz));
+      const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, spot ? spot.yaw : Math.atan2(p.tx, p.tz), !!(person ? gears[id] : this.outfitOf(id))?.frame);
       if (arena) vehicle.lavaAt = (x, z) => this.lavaAt(x, z);
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: teamed(mode) ? PAINT[teamOf(id)] : this.crew ? CREW_PAINT + this.crew.side[id] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
@@ -403,6 +406,11 @@ export class Race {
   /** The bot that belongs to the vehicle of a racer, also while a person drives it. */
   castOf(id: number): Character {
     return this.crew?.cast[id] ?? characterOf(id);
+  }
+
+  /** What the bot wears that belongs to the vehicle of a racer. */
+  outfitOf(id: number): Outfit {
+    return gearOf(this.crew ? CAST.indexOf(this.castOf(id)) : id);
   }
 
   /** Puts chains on the tyres of these racers, and takes them off everybody else. */
@@ -523,7 +531,7 @@ export class Race {
     // They keep going at the speed the vehicle had, and pop up a bit, because that is funnier.
     const way = bike ? v.fwd : norm(v3(v.fwd.x, 0, v.fwd.z));
     const vel = add(mul(way, Math.min(30, Math.max(6, r.best))), v3(0, bike ? 5.5 : 7.5, 0));
-    r.ragdoll = new Ragdoll(RAPIER, this.world, add(seen(r).pos, v3(0, over ? 0.9 : 0.15, 0)), rot, vel, this.time * 60 + r.id, v.kind);
+    r.ragdoll = new Ragdoll(RAPIER, this.world, add(seen(r).pos, v3(0, over ? 0.9 : 0.15, 0)), rot, vel, this.time * 60 + r.id, v.kind, v.chopper);
     v.crewed = false;
     v.lost = ALL;
     this.fell(r, 'thrown', { type: 'thrown', id: r.id });
@@ -549,7 +557,7 @@ export class Race {
     if (old.kind === kind) return;
     r.ragdoll?.remove();
     r.ragdoll = null;
-    r.vehicle = new Vehicle(RAPIER, this.world, this.track, kind, old.pos, Math.atan2(old.fwd.x, old.fwd.z));
+    r.vehicle = new Vehicle(RAPIER, this.world, this.track, kind, old.pos, Math.atan2(old.fwd.x, old.fwd.z), old.chopper);
     r.vehicle.chains = old.chains;
     // Nobody may ask the old one where it is after this.
     this.world.removeRigidBody(old.body);

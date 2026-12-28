@@ -18,7 +18,7 @@ export const LIVERIES: { paint: string; trim: string; shirt: string; /** What th
   { paint: '#f2c21a', trim: '#26282c', shirt: '#6f747c', body: '#b08f1e' }, { paint: '#c99a2e', trim: '#26282c', shirt: '#3a3634', body: '#8a6a22' },
   { paint: '#a3160f', trim: '#141212', shirt: '#141212', body: '#7a1410' }, { paint: '#d0201a', trim: '#141212', shirt: '#2a0d0b', body: '#2a2222' },
   { paint: '#e01c12', trim: '#1a1717', shirt: '#e01c12', body: '#241d1d' }, { paint: '#7d0f0c', trim: '#141212', shirt: '#141212', body: '#6e0f0c' },
-  { paint: '#e8d9a0', trim: '#c99a2e', shirt: '#c99a2e', body: '#b5a878' }, { paint: '#8f98a3', trim: '#f2c21a', shirt: '#f2c21a', body: '#7f868e' },
+  { paint: '#e0142a', trim: '#141212', shirt: '#141212', body: '#9c0f1c' }, { paint: '#1f1d21', trim: '#8b8580', shirt: '#1f1d21', body: '#1a191c' },
   { paint: '#2f74ea', trim: '#ffffff', shirt: '#9cc4f5', body: '#2a559f' }, { paint: '#7fb8e6', trim: '#1d3b8f', shirt: '#1d3b8f', body: '#5c8fb8' },
   { paint: '#e8321e', trim: '#141212', shirt: '#141212', body: '#8f1a12' }, { paint: '#ff3a1c', trim: '#241816', shirt: '#7d0f0c', body: '#231c1b' },
   { paint: '#0f6b3a', trim: '#f4f1e8', shirt: '#c8dccb', body: '#1d5a38' }, { paint: '#6f747c', trim: '#f2c21a', shirt: '#26282c', body: '#55595f' },

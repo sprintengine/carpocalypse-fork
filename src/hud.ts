@@ -1,5 +1,6 @@
 import type { Sound } from './audio';
 import { portraitOf } from './faces';
+import { cash } from './garage';
 import type { Minimap } from './minimap';
 import type { Playing } from './playing';
 import { livery } from './render/models';
@@ -126,7 +127,7 @@ export class Hud {
     const icy = race.track.map.arena?.look === 'ice';
     const pay = document.createElement('p');
     pay.className = 'me';
-    pay.textContent = `You earned ${won} points`;
+    pay.textContent = `You earned ${cash(won)}`;
     $('#awards').replaceChildren(pay, ...(given ?? (race.judge ? race.awards : [])).map((a) => {
       const p = document.createElement('p');
       p.className = a.id === mine ? 'me' : '';

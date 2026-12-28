@@ -68,8 +68,13 @@ test('whoever is out leaves a wreck for a few seconds and then nothing, and noth
   expect([r.gone, r.vehicle.crewed, r.vehicle.speed]).toEqual([true, false, 0]);
   expect(Math.abs(r.progress - progress)).toBeLessThan(5);
   expect(race.events.filter((e) => e.type === 'out')).toHaveLength(1);
-  // The others have not noticed.
-  expect(race.racers.filter((o) => o !== r && o.vehicle.speed > 8).length).toBeGreaterThan(12);
+  // The others have not noticed. Some of them brake for a bend at any one moment, so it watches for two seconds.
+  const quick = new Set<number>();
+  for (let t = 0; t < 2; t += DT) {
+    race.step();
+    for (const o of race.racers) if (o !== r && o.vehicle.speed > 8) quick.add(o.id);
+  }
+  expect(quick.size).toBeGreaterThan(12);
 });
 
 test('somebody who goes out in the lava or as a wreck already is gone just the same', () => {
