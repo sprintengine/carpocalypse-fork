@@ -31,7 +31,7 @@ export const HEIST = {
   /** The top speed of the tanker, compared with a race, so that every Jeep can catch it. */
   pace: 0.8,
   /** What the tanker can take. This is the number that decides who wins, so tune it first, with `npm run balance -- heist`. */
-  health: 240,
+  health: 230,
   /** The part of its health that it costs to be put back on the road. */
   reset: 0.1,
   /** The tanker is put back when it has not got `metres` away for so many seconds. */

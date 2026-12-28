@@ -5,7 +5,7 @@ import type { Race, Racer } from '../sim/race';
 import type { Actors } from './actors';
 
 /** Somebody who gets a disc over their vehicle. Only real people have a name, and a ring around the disc. */
-export interface Marked { id: number; colour: string; name: string | null; /** The address of their picture. */ face: string | null; foe: boolean; /** They are on the same team of a convoy, so they are easier to see, and through hills too. */ mate?: boolean }
+export interface Marked { id: number; colour: string; name: string | null; /** The address of their picture. */ face: string | null; foe: boolean; /** They are on the same team of a convoy, so they are easier to see, and through hills too. */ mate?: boolean; /** Their disc is as big as the one of a teammate. */ big?: boolean }
 
 /** How big things are: in metres when they are near, but at least and at most this many pixels from the middle to the edge. */
 const SIZE = { person: [0.95, 12, 21], bot: [0.3, 3.5, 8], mate: [0.55, 7, 12], name: [0.62, 10, 16] } as const;
@@ -85,7 +85,7 @@ export class Discs {
     this.shown.forEach(({ of, label }, i) => {
       // A name is white.
       colour.set(label ? '#fff' : of.colour).toArray(paint.array, i * 3);
-      size.set(SIZE[label ? 'name' : of.name !== null ? 'person' : of.mate ? 'mate' : 'bot'], i * 3);
+      size.set(SIZE[label ? 'name' : of.name !== null ? 'person' : of.mate || of.big ? 'mate' : 'bot'], i * 3);
       kind.setXYZ(i, people.indexOf(of) + 1 || (of.mate ? -1 : 0), of.foe ? 1 : 0, label ? people.indexOf(of) : -1);
     });
     shape.setAttribute('aPaint', paint);

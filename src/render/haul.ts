@@ -13,9 +13,9 @@ const GREEN = '#3dff7a';
 /** The arrows at the back of the tanker: how wide and how high they are, in metres. */
 const ARROWS = { wide: 1.9, high: 1.7 };
 
-/** Three arrows that run upwards, which is forward for whoever is behind them. They are faint until somebody pushes, and then they are bright and quick. */
+/** Three arrows that run upwards, which is forward for whoever is behind them. Whoever pushes is right in front of them, so they show through that Jeep. They are faint until somebody pushes, and then they are bright and quick. */
 const arrows = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  transparent: true, depthWrite: false, depthTest: false,
   uniforms: { uColour: { value: new THREE.Color() }, uRun: { value: 0 }, uPush: { value: 0 } },
   vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
@@ -42,6 +42,9 @@ export class HaulMarks {
 
   constructor(private readonly game: Heist, private readonly actors: Actors, private readonly mine: number) {
     this.back = new THREE.Mesh(new THREE.PlaneGeometry(ARROWS.wide, ARROWS.high), arrows());
+    // The plane looks backwards, and is not there from any other side.
+    this.back.geometry.rotateY(Math.PI);
+    this.back.renderOrder = 15;
     this.next = new THREE.Mesh(this.shape, this.paints[0]);
     this.zone = new THREE.Mesh(this.shape, this.paints[1]);
     const { zone } = game.road.haul;
@@ -74,7 +77,7 @@ export class HaulMarks {
     const { position, quaternion } = this.actors.list[game.driver].model.root;
     const s = SPECS.tanker;
     back.quaternion.copy(quaternion);
-    back.position.set(0, s.boxY + 0.25, -s.half.z - 0.12).applyQuaternion(quaternion).add(position);
+    back.position.set(0, s.boxY + s.half.y * 0.75, -s.half.z - 0.12).applyQuaternion(quaternion).add(position);
     const { uColour, uRun, uPush } = back.material.uniforms;
     (uColour.value as THREE.Color).set(SIDES[game.hauls].colour);
     uPush.value = pushed;

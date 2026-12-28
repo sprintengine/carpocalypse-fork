@@ -535,7 +535,9 @@ export class Effects {
     if ((this.preyIn -= dt) <= 0) {
       this.preyIn = 0.1;
       this.doomed = !after && !!race.pickups?.threatens(me);
-      this.prey = !after && ready && !doom && moveOf(me) === 'missile' && !behind ? moves.target(me)?.id ?? null : null;
+      // Between two rounds of a heist there is nothing to hit, and the table is in the middle.
+      const rests = !!heist && heist.game.ended !== null;
+      this.prey = !after && !rests && ready && !doom && moveOf(me) === 'missile' && !behind ? moves.target(me)?.id ?? null : null;
     }
     const aim = $('#aim');
     let seen = this.prey !== null && ready;

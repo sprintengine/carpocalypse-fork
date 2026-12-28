@@ -944,7 +944,7 @@ function mark(): void {
   discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
     // The room may have other people in it by now than the grid.
     id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || race!.castOf(r.id).name : null, face: link && portraitOf(faces[r.id])?.src || null,
-    colour: race!.teams ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: race!.crew || heist ? !beside(r.id) : !!race!.teams && teamOf(r.id) !== teamOf(mine), mate: beside(r.id),
+    colour: race!.teams ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: race!.crew || heist ? !beside(r.id) : !!race!.teams && teamOf(r.id) !== teamOf(mine), mate: beside(r.id), big: !!heist,
   })));
   scene.add(discs.group);
 }

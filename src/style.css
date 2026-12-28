@@ -766,12 +766,14 @@ body:not(.race) #yard, .settings #yard { display: none; }
 #results .heist .team.mine { background: color-mix(in srgb, var(--team) 38%, rgb(24 14 18 / .7)); }
 @media (orientation: portrait) {
   .heist #haul { left: 50%; translate: -50%; top: calc(max(14px, env(safe-area-inset-top)) + max(20vw, 84px) + 46px); grid-template-columns: auto 46vw auto; }
-  .heist #tally:not([hidden]) { top: calc(max(14px, env(safe-area-inset-top)) + max(20vw, 84px) + 124px); background: rgb(24 14 18 / .9); }
+  .heist #tally:not([hidden]) { top: calc(max(14px, env(safe-area-inset-top)) + max(20vw, 84px) + 124px); background: rgb(24 14 18 / .9); font-size: clamp(14px, 4.3vw, 30px); }
   .heist #told { top: calc(max(14px, env(safe-area-inset-top)) + max(20vw, 84px) + 126px); font-size: clamp(18px, 5.4vw, 40px); }
   .heist #told.loud { font-size: clamp(20px, 6.6vw, 66px); }
   .heist #told.order { font-size: clamp(28px, 10vw, 100px); }
   .heist #wow { top: 34%; }
 }
+/* On the smallest phones the table has to stay clear of the small map. */
+@media (max-width: 720px) and (orientation: landscape) { .heist #tally:not([hidden]) { left: 48%; width: 250px; padding-inline: .4em; font-size: 15px; } }
 @media (max-width: 960px) and (orientation: landscape) { .heist #haul { left: 48%; grid-template-columns: auto 24vw auto; } }
 /* The big words stand in the middle, and give way to the left when they are so long that they would touch the small map. */
 @media (orientation: landscape) {
