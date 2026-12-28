@@ -1,3 +1,4 @@
+import { CREW_PAINT, CREWS } from './crew';
 import { CHARGED, MISSILE } from './moves';
 import { ARMOUR } from './damage';
 import { Hauling, type Spot } from './haul';
@@ -6,14 +7,21 @@ import { racing } from './out';
 import type { Race, Racer } from './race';
 import type { Blow } from './rules';
 import { Seated } from './seated';
+import { bump, helps, hold, PUSH, shove } from './shove';
+import { teamOf, type Result, type Team } from './teams';
 import { dot, len, mul, sub, v3 } from './vec';
 import { PACE } from './vehicle';
 
+/**
+ * The two teams, which are the same as `teamOf` says. The colours are two of a convoy, because people who see few colours can tell those
+ * apart, and because the whole bodywork has them. `paint` is a number in the list of liveries.
+ */
+export const SIDES = [{ name: 'Blue', colour: CREWS[2].colour, paint: CREW_PAINT + 2 }, { name: 'Red', colour: CREWS[1].colour, paint: CREW_PAINT + 1 }] as const;
+
 /** The rules. Times are in seconds of the race, and distances in metres. */
 export const HEIST = {
-  /** How many take part at least, with the tanker. Bots fill up. */
-  size: 10,
-  rounds: 3,
+  /** The teams take turns with the tanker, so each has it twice. */
+  rounds: 4,
   /** After so long the attackers have won the round. */
   limit: 180 * PACE,
   /** Before every round everybody stands in their place for so long. First they see the tanker, and then they get back to their own vehicle. */
@@ -21,9 +29,9 @@ export const HEIST = {
   /** How long everybody drives on after a round. They read meanwhile who has won, and who drives next. */
   rest: 6 * PACE,
   /** The top speed of the tanker, compared with a race, so that every Jeep can catch it. */
-  pace: 0.85,
+  pace: 0.8,
   /** What the tanker can take. This is the number that decides who wins, so tune it first, with `npm run balance -- heist`. */
-  health: 660,
+  health: 240,
   /** The part of its health that it costs to be put back on the road. */
   reset: 0.1,
   /** The tanker is put back when it has not got `metres` away for so many seconds. */
@@ -32,13 +40,22 @@ export const HEIST = {
   rocket: 45,
   bomb: 50,
   /** How many seconds a rocket of a Jeep takes to be ready again. In a race that is much longer, but here it is what they have come for. */
-  reload: 8 * PACE,
+  reload: 6 * PACE,
   /** On the screen of a driver somewhere else a rocket comes later than on the server, and their oil takes a moment to get there. So it only counts when no oil has come from them for so long after it hit. */
   late: 0.25 * PACE,
-  /** How long an attacker is away after a wreck. A person comes back so far behind the tanker, because rockets fly forward. A bot lies in wait so far ahead of it. */
+  /** How long somebody is away after a wreck. An attacker comes back so far behind the tanker, because rockets fly forward, and some of the bots lie in wait so far ahead of it. */
   wait: 3 * PACE,
   behind: 35,
   ahead: 150,
+  lurk: 0.6,
+  /** Whoever guards the tanker comes back so far behind it, already as fast as it is. */
+  beside: 13,
+  /** The tanker looks so many metres nearer to a rocket than it is. So an attacker shoots at it, unless one of those who guard it is much nearer. */
+  first: 25,
+  /** Whoever is hit by a rocket this close to their tanker has caught it for the tanker, in metres. */
+  shield: 18,
+  /** A wreck counts for whoever hit them within so many seconds before it. */
+  blame: 3 * PACE,
   /** Nobody comes back closer to the zone than this, as long as there is room before it. */
   short: 40,
   /** Everybody begins with so much boost, and an attacker who comes back has at least `again`. */
@@ -51,8 +68,14 @@ export const HEIST = {
  * in a row, and only the first within `again` counts.
  */
 export const RAM = { least: 4, each: 1.9, once: 3.2, again: 0.7 * PACE };
-/** What people get: the driver for the whole way, a part of it at each checkpoint, and for reaching the zone. An attacker gets the damage that they do, and more for the last hit. */
-export const WORTH = { way: 120, home: 150, last: 50 };
+/**
+ * What people get for the table, which does not decide who wins: the driver for the whole way, a part of it at each checkpoint, and for reaching
+ * the zone. An attacker gets the damage that they do, and more for the last hit. Those who guard the tanker get so much for each second that they
+ * push with all they have, and for a rocket that they catch. A foe who is wrecked counts for everybody.
+ */
+export const WORTH = { way: 120, home: 100, last: 50, push: 2, catch: 25, wreck: 20 };
+/** Where those who guard the tanker start: two right behind it, two beside it, and the others in rows behind. Each is so many metres ahead of its middle, and to the right of it. */
+const GUARD: readonly (readonly [ahead: number, across: number])[] = [[-7.5, -1.5], [-7.5, 1.5], [3, -5], [3, 5], [-13, 0], [-13, -4], [-13, 4], [-19, -2], [-19, 2]];
 /**
  * Where the attackers start. All people are behind the tanker, where they see it from the first moment on, and there are at least
  * `behind` attackers there: `across` of them side by side, the first ones `gap` metres behind it and the others in rows after them.
@@ -64,8 +87,8 @@ const TOSS = { up: 9, roll: 1.6 };
 /** The count of resets goes from 0 to this and round again, as in hardcore, and a page tells of no more than so many new ones at once. */
 const [COUNT, MOST] = [7, 3];
 
-/** How much the server says before the points: a byte for each small thing, four for each time and for who has driven, and two for the health. */
-const HEAD = 20;
+/** How much the server says before the points: a byte for each small thing, four for each time and for who has driven, and two for the health. Then the three numbers of each team. */
+const HEAD = 30;
 
 /** How a round ended: the tanker got home, it blew up, or the time was up. */
 export type How = 'home' | 'blown' | 'late';
@@ -73,9 +96,13 @@ const HOWS: (How | null)[] = [null, 'home', 'blown', 'late'];
 /** One time that the tanker lost health, for whoever counts that. `by` is null when it was put back on the road. */
 export interface Hit { n: number; by: Racer | null; what: 'rocket' | 'ram' | 'bomb' | 'road'; from: 'front' | 'side' | 'behind' | null }
 
+/** How a team is doing: the rounds that it has won, how far its tankers got in all, in metres, and how much health they had left then. */
+export interface Tally { won: number; metres: number; health: number }
+
 /**
- * Tanker Heist: one of them drives a tanker to the zone at the end of the road, and all the others try to blow it up before
- * that, in Jeeps with rockets. After three rounds, each with another driver, whoever has the most points wins.
+ * Tanker Heist: one team brings a tanker to the zone at the end of the road, and the other one tries to blow it up before that.
+ * All the others drive Jeeps with rockets. After each of the four rounds the teams swap. Whoever has won more rounds
+ * wins, which is the same as having brought more tankers home. If that is equal, the team whose tankers got further does.
  *
  * Whoever drives the tanker knows best when it was put back on the road, so their computer counts that in `falls`. All the
  * rest is up to whoever judges the match, who sends it in `said`.
@@ -95,6 +122,10 @@ export class Heist extends Seated {
   /** Who hit it last, or -1. */
   last = -1;
   readonly points: number[];
+  readonly tally: readonly [Tally, Tally] = [{ won: 0, metres: 0, health: 0 }, { won: 0, metres: 0, health: 0 }];
+  /** How much the tanker is pushed by its own team, from 0 to 1, and who does. Every computer sees that for itself. */
+  push = 0;
+  pushers: readonly Racer[] = [];
   readonly road: Hauling;
   /** Told about everything that costs the tanker health. */
   watch: ((hit: Hit) => void) | null = null;
@@ -104,6 +135,9 @@ export class Heist extends Seated {
   private readonly drove = new Set<number>();
   private readonly rand: () => number;
   private readonly hitAt: number[];
+  /** Who hit each of them last, and when, and who was a wreck a step ago. */
+  private readonly blame: ({ by: Racer; at: number } | null)[];
+  private readonly down: boolean[];
   /** Rockets that have hit the tanker of a driver somewhere else, and do not count yet. */
   private readonly due: { at: number; n: number; by: Racer }[] = [];
   /** How often the tanker had been put back when somebody last looked. */
@@ -120,6 +154,8 @@ export class Heist extends Seated {
     this.road = Hauling.of(race.track);
     this.points = race.racers.map(() => 0);
     this.hitAt = race.racers.map(() => -9);
+    this.blame = race.racers.map(() => null);
+    this.down = race.racers.map(() => false);
     this.begin(race.time + HEIST.ready);
     // Everybody is there from the start.
     race.events = [];
@@ -136,6 +172,37 @@ export class Heist extends Seated {
 
   isTanker(r: Racer): boolean {
     return r.id === this.driver;
+  }
+
+  /** The team that has the tanker in this round. */
+  get hauls(): Team {
+    return teamOf(this.driver);
+  }
+
+  /** They are on the team of the tanker, and do not drive it. */
+  guards(r: Racer): boolean {
+    return !this.isTanker(r) && teamOf(r.id) === this.hauls;
+  }
+
+  attacks(r: Racer): boolean {
+    return teamOf(r.id) !== this.hauls;
+  }
+
+  /** Which team has won the round that is over. */
+  get took(): Team | null {
+    return this.how === null ? null : this.how === 'home' ? this.hauls : ((1 - this.hauls) as Team);
+  }
+
+  /** Which team is ahead: by rounds, then by how far its tankers got, and then by how whole they were. */
+  get ahead(): Result {
+    const [a, b] = this.tally;
+    const more = a.won - b.won || a.metres - b.metres || a.health - b.health;
+    return more > 0 ? 0 : more < 0 ? 1 : 'draw';
+  }
+
+  /** Who has won the match, or null until its last round is over. */
+  get won(): Result | null {
+    return this.round >= HEIST.rounds && this.ended !== null ? this.ahead : null;
   }
 
   /** How much of the health is left, from 0 to 1. */
@@ -174,10 +241,10 @@ export class Heist extends Seated {
   // What the race asks.
 
   override friends(a: Racer, b: Racer): boolean {
-    return !this.isTanker(a) && !this.isTanker(b);
+    return teamOf(a.id) === teamOf(b.id);
   }
 
-  /** The rockets and bombs of the attackers go through each other's vehicles, and their rams break nothing. */
+  /** Rockets and bombs go through the vehicles of teammates, and their rams break nothing. */
   override harmless(a: Racer, b: Racer): boolean {
     return a !== b && this.friends(a, b);
   }
@@ -203,7 +270,11 @@ export class Heist extends Seated {
   }
 
   override top(r: Racer): number {
-    return this.isTanker(r) ? HEIST.pace : 1;
+    return this.isTanker(r) ? HEIST.pace * (1 + (r.vehicle.boosting ? PUSH.lit : PUSH.top) * this.push) : 1;
+  }
+
+  override nearer(r: Racer, o: Racer): number {
+    return this.isTanker(o) && this.attacks(r) ? HEIST.first : 0;
   }
 
   override again(r: Racer): number | null {
@@ -250,11 +321,14 @@ export class Heist extends Seated {
   }
 
   override arrange(order: Racer[]): boolean {
-    order.sort((a, b) => this.points[b.id] - this.points[a.id] || a.id - b.id);
+    // The team wins, so all of it comes first. Until then nobody sees any places.
+    const { won } = this;
+    const worth = (r: Racer): number => (won !== null && won === teamOf(r.id) ? 1e6 : 0) + this.points[r.id];
+    order.sort((a, b) => worth(b) - worth(a) || a.id - b.id);
     return true;
   }
 
-  /** The tanker goes on where it was, as in a race, and pays for it. People come back behind it, and bots in front of it. */
+  /** The tanker goes on where it was, as in a race, and pays for it. Its own team comes back right behind it. Attackers come back further behind it, and some of the bots ahead of it. */
   override returns(r: Racer): boolean {
     if (this.race.time < this.from || this.stops(r)) return true;
     if (this.isTanker(r)) {
@@ -266,7 +340,11 @@ export class Heist extends Seated {
     // It drives on while they wait.
     const lead = this.road.metres(t) + Math.max(0, t.vehicle.speed) * wait;
     const at = lead + HEIST.ahead + (this.rand() - 0.3) * 30;
-    this.place(r, r.bot ? this.landing(r, Math.min(at, this.road.haul.zone.s - HEIST.short), lead) : this.road.after(lead - HEIST.behind, this.free(r)));
+    if (this.guards(r)) {
+      // Whoever has waited already drives on at once, or the tanker would be gone before they are up to speed.
+      const q = this.road.after(lead - HEIST.beside, this.free(r, 5.5));
+      this.place(r, q, wait ? 0 : Math.max(0, t.vehicle.speed));
+    } else this.place(r, r.bot && this.rand() < HEIST.lurk ? this.landing(r, Math.min(at, this.road.haul.zone.s - HEIST.short), lead) : this.road.after(lead - HEIST.behind, this.free(r)));
     r.wait = wait;
     r.fuel = Math.max(r.fuel, HEIST.again);
     r.armed = true;
@@ -289,11 +367,13 @@ export class Heist extends Seated {
     return { x: p.x - p.tz * lane, z: p.z + p.tx * lane };
   }
 
-  /** Puts somebody down on a road, from where they go on. */
-  private place(r: Racer, q: Spot): void {
+  /** Puts somebody down on a road, from where they go on with this speed. */
+  private place(r: Racer, q: Spot, speed = 0): void {
     const { race, road } = this;
     const { x, z } = this.point(q);
-    race.put(r, v3(x, race.track.roadY(q.p, x, z) + 1.1, z), Math.atan2(q.p.tx, q.p.tz));
+    const [at, yaw] = [v3(x, race.track.roadY(q.p, x, z) + 1.1, z), Math.atan2(q.p.tx, q.p.tz)];
+    race.put(r, at, yaw);
+    if (speed) r.vehicle.place(at, yaw, speed);
     // Behind the end of a lap everybody goes on counting, so it is the tanker that says how far along they are.
     const near = this.isTanker(r) ? this.road.haul.start : road.metres(this.tanker);
     const progress = near + race.track.apart(race.track.placeOf(near - race.track.startS), q.p.s) - race.track.startS;
@@ -303,9 +383,9 @@ export class Heist extends Seated {
 
   // The rounds.
 
-  /** People come before bots, and nobody has to twice while somebody else has not. */
+  /** Finds the driver of the next round, on the team whose turn it is. People come before bots, and nobody has to twice while somebody else on their team has not. */
   private pick(): void {
-    const fresh = this.race.racers.filter((r) => !this.drove.has(r.id));
+    const fresh = this.race.racers.filter((r) => teamOf(r.id) === this.round % 2 && !this.drove.has(r.id));
     const people = fresh.filter((r) => !r.bot);
     const from = people.length ? people : fresh;
     // Whoever has been named keeps it, unless they have left, or somebody has come for whom a bot has to stand back.
@@ -320,8 +400,14 @@ export class Heist extends Seated {
     this.equip();
     const { start } = this.road.haul;
     this.place(this.tanker, this.road.on(start));
+    // The people on its team are right behind it, where they can push at once.
+    const crew = racers.filter((r) => this.guards(r)).sort((a, b) => +a.bot - +b.bot);
+    crew.forEach((r, i) => {
+      const [ahead, lane] = GUARD[i % GUARD.length];
+      this.place(r, { ...this.road.on(start + ahead), lane });
+    });
     // The bots that begin behind the tanker do not begin there every time.
-    const rest = racers.filter((r) => !this.isTanker(r));
+    const rest = racers.filter((r) => this.attacks(r));
     for (let i = rest.length - 1; i > 0; i--) {
       const k = Math.floor(this.rand() * (i + 1));
       [rest[i], rest[k]] = [rest[k], rest[i]];
@@ -338,10 +424,14 @@ export class Heist extends Seated {
     const { race } = this;
     for (const r of race.racers) {
       race.recast(r, this.isTanker(r) ? 'tanker' : 'jeep');
+      r.vehicle.part = this.isTanker(r) ? 'guarded' : this.guards(r) ? 'guard' : null;
       Object.assign(r, { fuel: HEIST.fuel, gold: 0, charge: CHARGED, armed: !this.isTanker(r), fury: null });
     }
     this.counted = this.tanker.falls;
     this.hitAt.fill(-9);
+    this.blame.fill(null);
+    this.down.fill(false);
+    [this.push, this.pushers] = [0, []];
     this.due.length = 0;
     this.spot = { at: v3(), since: this.from };
     // Nothing of the last round lies around any more. There are no bombs yet while the match is being made.
@@ -350,6 +440,11 @@ export class Heist extends Seated {
 
   private end(how: How): void {
     Object.assign(this, { how, ended: this.race.time });
+    this.tally[this.took!].won++;
+    const own = this.tally[this.hauls];
+    // Whole numbers, so that every computer comes to the same end.
+    own.metres += Math.round(this.way * (this.road.haul.zone.s - this.road.haul.start));
+    own.health += Math.ceil(this.health);
     if (this.round < HEIST.rounds) this.pick();
     if (how === 'home') this.points[this.driver] += WORTH.home;
     if (how !== 'blown') return;
@@ -373,6 +468,7 @@ export class Heist extends Seated {
     const { time } = race;
     this.together();
     if (!this.over) {
+      this.shoves();
       if (!this.tanker.remote) this.hurry(this.tanker);
       if (race.judge) this.decide();
     }
@@ -392,6 +488,26 @@ export class Heist extends Seated {
       const laps = Math.round((r.progress - this.tanker.progress) / track.length);
       if (laps) r.progress -= laps * track.length;
     }
+  }
+
+  /** Lets its own team push the tanker, and keeps them out of it. */
+  private shoves(): void {
+    const { race, tanker: t } = this;
+    const dt = race.world.timestep;
+    const on = race.time > this.from && this.ended === null;
+    const crew = race.racers.filter((r) => this.guards(r));
+    const by = on ? crew.map((r) => ({ r, much: helps(t, r) })).filter((q) => q.much > 0) : [];
+    for (const { r } of by) if (!this.pushers.includes(r)) race.events.push({ type: 'push', id: r.id, at: r.vehicle.pos });
+    this.pushers = by.map((q) => q.r);
+    const much = Math.min(1, by.reduce((n, q) => n + q.much, 0));
+    this.push += (much - this.push) * Math.min(1, PUSH.quick * dt);
+    if (this.push < 0.01) this.push = 0;
+    if (!t.remote) shove(t, this.push, t.vehicle.spec.vmax * this.top(t), dt);
+    for (const r of crew) if (!r.remote) {
+      bump(t, r);
+      if (on) hold(t, r, dt);
+    }
+    if (race.judge) for (const { r, much } of by) this.points[r.id] += (WORTH.push * much * dt) / PACE;
   }
 
   /** Puts the tanker back that gets nowhere. */
@@ -420,6 +536,7 @@ export class Heist extends Seated {
     if (falls && falls <= MOST) this.take(HEIST.health * HEIST.reset * falls, { by: null, what: 'road', from: null });
     this.settle();
     this.rams();
+    this.wrecks();
     if (this.how !== null) return;
     const { checkpoints, zone } = road.haul;
     if (road.passes(checkpoints[this.passed] ?? zone.s, t.vehicle.pos)) {
@@ -445,7 +562,7 @@ export class Heist extends Seated {
     const v = t.vehicle;
     for (const r of race.racers) {
       const w = r.vehicle;
-      if (r === t || !w.crewed || w.ghost || this.how !== null || race.time - this.hitAt[r.id] < RAM.again) continue;
+      if (!this.attacks(r) || !w.crewed || w.ghost || this.how !== null || race.time - this.hitAt[r.id] < RAM.again) continue;
       // Whoever comes down from a jump has not hit anybody.
       if (![v, w].some((q) => q.impact >= 1.5 && !q.cleanLanding)) continue;
       const way = sub(w.pos, v.pos);
@@ -460,12 +577,38 @@ export class Heist extends Seated {
     }
   }
 
+  /** Finds out who has wrecked whom. */
+  private wrecks(): void {
+    const { race, blame, down } = this;
+    for (const r of race.racers) {
+      const v = r.vehicle;
+      if (v.crewed && v.impact > 2.5 && !v.cleanLanding) {
+        const by = race.damage.rammer(r)?.by;
+        if (by && race.foes(by, r)) blame[r.id] = { by, at: race.time };
+      }
+      const [was, hit] = [down[r.id], blame[r.id]];
+      down[r.id] = !v.crewed;
+      if (v.crewed || was || this.isTanker(r) || !hit || race.time - hit.at > HEIST.blame) continue;
+      this.points[hit.by.id] += WORTH.wreck;
+      blame[r.id] = null;
+    }
+  }
+
   override bombed(r: Racer, near: number, owner: Racer, what: Blow): void {
     const { race } = this;
-    if (!race.judge || !near || !this.isTanker(r) || owner === r || this.ended !== null || race.time < this.from) return;
-    const rocket = HEIST.rocket * Math.min(1, near / MISSILE.hurts);
-    if (what === 'missile' && r.remote) this.due.push({ at: race.time, n: rocket, by: owner });
-    else if (what === 'missile') this.take(rocket, { by: owner, what: 'rocket', from: null });
+    if (!near || !race.foes(owner, r) || this.ended !== null || race.time < this.from) return;
+    // Its blast only shoves. What counts is whom it hits, so whoever is in its way has saved the tanker.
+    const hit = what === 'missile' && near === MISSILE.hurts;
+    if (this.guards(r) && hit && len(sub(r.vehicle.pos, this.tanker.vehicle.pos)) < HEIST.shield) {
+      race.events.push({ type: 'tanker', what: 'saved', id: r.id, at: r.vehicle.pos });
+      if (race.judge) this.points[r.id] += WORTH.catch;
+    }
+    if (!race.judge) return;
+    this.blame[r.id] = { by: owner, at: race.time };
+    if (!this.isTanker(r)) return;
+    if (what === 'missile' && !hit) return;
+    if (hit && r.remote) this.due.push({ at: race.time, n: HEIST.rocket, by: owner });
+    else if (hit) this.take(HEIST.rocket, { by: owner, what: 'rocket', from: null });
     else this.take(HEIST.bomb * near, { by: owner, what: 'bomb', from: null });
   }
 
@@ -493,6 +636,11 @@ export class Heist extends Seated {
     v.setUint16(13, Math.ceil(this.health));
     v.setUint32(15, [...this.drove].reduce((n, id) => n | (1 << id), 0));
     v.setInt8(19, this.next);
+    this.tally.forEach((t, i) => {
+      v.setUint8(20 + i * 5, t.won);
+      v.setUint16(21 + i * 5, t.metres);
+      v.setUint16(23 + i * 5, t.health);
+    });
     this.points.forEach((n, i) => v.setUint16(HEAD + i * 2, Math.round(n)));
     return [...new Uint8Array(v.buffer)];
   }
@@ -504,6 +652,7 @@ export class Heist extends Seated {
     const fresh = round !== this.round || driver !== this.driver;
     const ended = v.getFloat32(9);
     Object.assign(this, { round, driver, how: HOWS[v.getUint8(2)] ?? null, passed: v.getUint8(3), last: v.getInt8(4), from: v.getFloat32(5), ended: ended < 0 ? null : ended, health: v.getUint16(13), next: v.getInt8(19) });
+    this.tally.forEach((t, i) => Object.assign(t, { won: v.getUint8(20 + i * 5), metres: v.getUint16(21 + i * 5), health: v.getUint16(23 + i * 5) }));
     this.points.forEach((_, i) => (this.points[i] = v.getUint16(HEAD + i * 2)));
     this.drove.clear();
     for (const r of this.race.racers) if (v.getUint32(15) & (1 << r.id)) this.drove.add(r.id);

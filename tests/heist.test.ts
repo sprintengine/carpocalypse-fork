@@ -1,10 +1,12 @@
 import { afterEach, beforeAll, expect, test } from 'vitest';
 import { endOf, newsOf, opens } from '../src/heisthud';
-import { HEIST, heistOf, RAM, WORTH, type Heist, type Hit } from '../src/sim/heist';
+import { HEIST, heistOf, RAM, SIDES, WORTH, type Heist, type Hit } from '../src/sim/heist';
 import { trackOf } from '../src/sim/maps';
 import { DT, initPhysics, Race, waitOf, type RaceEvent, type Racer } from '../src/sim/race';
 import { add, dot, len, mul, sub, v3 } from '../src/sim/vec';
 import { MISSILE, MOVES } from '../src/sim/moves';
+import { besides } from '../src/sim/shove';
+import { FIGHT, teamOf } from '../src/sim/teams';
 import { SPECS, type VehicleKind } from '../src/sim/vehicle';
 
 beforeAll(initPhysics);
@@ -45,6 +47,8 @@ const put = (r: Racer, s: number, speed = 0, lane = 0): void => {
   Object.assign(r, { route: race.track.main, s: p.s, progress: p.s - race.track.startS });
 };
 const others = (): Racer[] => race.racers.filter((r) => !game.isTanker(r));
+const foes = (): Racer[] => race.racers.filter((r) => game.attacks(r));
+const guards = (): Racer[] => race.racers.filter((r) => game.guards(r));
 /** Ends this round and goes on to the next one. */
 const next = (): void => {
   const { round } = game;
@@ -59,18 +63,34 @@ const pass = (n: number): void => {
   }
 };
 
-test('one tanker with a heavy weight starts against nine others, none of whom has one', () => {
+test('two teams of five: one tanker with a heavy weight and four who guard it, against five others', () => {
   make(['tanker', 'bike']);
-  expect(race.racers).toHaveLength(HEIST.size);
+  expect(race.racers).toHaveLength(FIGHT.size * 2);
+  expect([guards().length, foes().length]).toEqual([4, 5]);
   expect(race.racers.filter((r) => r.vehicle.kind === 'tanker')).toEqual([game.tanker]);
   // Whatever they have picked, everybody else has the rockets.
   expect(others().every((r) => r.vehicle.kind === 'jeep')).toBe(true);
   expect(race.racers.map((r) => game.heavy(r))).toEqual(race.racers.map((r) => r === game.tanker));
-  // The tanker has a clear start.
-  for (const r of others()) expect(len(sub(r.vehicle.pos, game.tanker.vehicle.pos))).toBeGreaterThan(35);
+  // The tanker has a clear start, and its own team is around it.
+  for (const r of foes()) expect(len(sub(r.vehicle.pos, game.tanker.vehicle.pos))).toBeGreaterThan(35);
+  for (const r of guards()) expect(len(sub(r.vehicle.pos, game.tanker.vehicle.pos))).toBeLessThan(15);
+  // Two of them stand right behind it, side by side.
+  run(0.1);
+  expect(guards().map((r) => besides(game.tanker, r)).filter((q) => q.ahead < 0 && q.aside < 0 && q.along < 3)).toHaveLength(2);
+  // Everybody on a team has its colour.
+  for (const r of race.racers) expect(r.colour).toBe(SIDES[teamOf(r.id)].paint);
 });
 
-test.each([[1], [2], [3], [5]])('with %i people, each round has another driver, and people drive before bots do', (n) => {
+test('seven people make teams of four and three, and thirteen make two of seven', () => {
+  const size = (n: number): number[] => {
+    make(Array.from({ length: n }, () => 'jeep' as const));
+    return [0, 1].map((team) => race.racers.filter((r) => teamOf(r.id) === team).length).concat(race.racers.filter((r) => !r.bot && !teamOf(r.id)).length);
+  };
+  expect(size(7)).toEqual([5, 5, 4]);
+  expect(size(13)).toEqual([7, 7, 7]);
+});
+
+test.each([[1], [2], [3], [5], [8]])('with %i people, the teams swap sides after each round, and people drive before bots do', (n) => {
   make(Array.from({ length: n }, (_, i) => (['jeep', 'bike', 'truck', 'buggy'] as const)[i % 4]), n);
   const drivers = [game.driver];
   for (let i = 1; i < HEIST.rounds; i++) {
@@ -79,9 +99,14 @@ test.each([[1], [2], [3], [5]])('with %i people, each round has another driver, 
     expect(race.racers.map((r) => r.vehicle.kind)).toEqual(race.racers.map((r) => (r.id === game.driver ? 'tanker' : 'jeep')));
     expect(game.whole).toBe(1);
   }
+  expect(drivers.map(teamOf)).toEqual([0, 1, 0, 1]);
   expect(new Set(drivers).size).toBe(HEIST.rounds);
-  expect(drivers.slice(0, n).every((id) => id < n)).toBe(true);
-  expect(drivers.slice(n).every((id) => id >= n)).toBe(true);
+  for (const team of [0, 1]) {
+    const people = race.racers.filter((r) => !r.bot && teamOf(r.id) === team).length;
+    expect(drivers.filter((id) => teamOf(id) === team && id < n)).toHaveLength(Math.min(2, people));
+  }
+  // Whoever plays alone drives first, then attacks, and then guards the one who drives.
+  if (n === 1) expect(drivers[0]).toBe(0);
   next();
   run(HEIST.rest + 1);
   expect(race.racers.every((r) => r.finishedAt !== null)).toBe(true);
@@ -127,7 +152,7 @@ const ram = (from: 'side' | 'front' | 'behind', speed: number): Hit[] => {
   const hits: Hit[] = [];
   game.watch = (hit) => hits.push(hit);
   const t = game.tanker;
-  const [r] = others();
+  const [r] = foes();
   clear(t, r);
   for (const o of [t, r]) {
     o.bot = false;
@@ -163,13 +188,14 @@ test('leaning on the tanker does nothing', () => {
 
 test('a bomb below the tanker takes fifty, and the last hit brings more points and ends the round', () => {
   make();
-  const [a, b] = others();
+  const [a, b] = foes();
   clear(game.tanker);
   run(0.1);
   game.bombed(game.tanker, 1, a, 'bomb');
   expect(game.health).toBe(HEIST.health - HEIST.bomb);
   // Nobody hurts themselves for points, and nobody gets more than there is left.
   game.bombed(game.tanker, 1, game.tanker, 'bomb');
+  game.bombed(game.tanker, 1, guards()[0], 'bomb');
   expect(game.health).toBe(HEIST.health - HEIST.bomb);
   game.health = 20;
   game.bombed(game.tanker, 1, b, 'bomb');
@@ -201,11 +227,12 @@ test('being put back on the road costs the tanker a tenth of its health, also wh
   expect(game.health).toBeCloseTo(HEIST.health * (1 - 2 * HEIST.reset), 5);
 });
 
-test('a wrecked bot is back after three seconds, ahead of the tanker and out of its way', () => {
-  for (const seed of [1, 2, 3, 4]) {
+test('a wrecked attacker is back after three seconds: a bot ahead of the tanker or behind it, and never in its way', () => {
+  const seen = { ahead: 0, behind: 0 };
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
     make(['jeep'], seed);
     const t = game.tanker;
-    const r = others()[0];
+    const r = foes()[0];
     clear(t, r);
     t.remote = true;
     put(t, 700);
@@ -217,12 +244,42 @@ test('a wrecked bot is back after three seconds, ahead of the tanker and out of 
     run(HEIST.wait, () => r.vehicle.crewed && !r.wait);
     expect(r.vehicle.crewed && !r.wait).toBe(true);
     const ahead = r.progress - t.progress;
+    if (ahead < 0) {
+      seen.behind++;
+      expect(ahead).toBeLessThan(-25);
+      continue;
+    }
+    seen.ahead++;
     expect(ahead).toBeGreaterThan(80);
     expect(ahead).toBeLessThan(240);
     // The tanker comes along the middle of the main road.
     const way = Array.from({ length: 120 }, (_, i) => game.road.on(700 + i * 3).p);
     expect(Math.min(...way.map((p) => Math.hypot(p.x - r.vehicle.pos.x, p.z - r.vehicle.pos.z)))).toBeGreaterThan(5);
   }
+  expect(Math.min(seen.ahead, seen.behind)).toBeGreaterThan(0);
+});
+
+test('whoever guards the tanker is back right behind it after three seconds, and as fast as it is', () => {
+  make(['jeep', 'jeep', 'jeep']);
+  const t = game.tanker;
+  const r = guards()[0];
+  clear(t, r);
+  put(t, 300, 22);
+  put(r, 280, 22);
+  run(0.2);
+  race.throwRider(r);
+  let gone = 0;
+  run(HEIST.wait + 1, () => {
+    gone += DT;
+    return r.vehicle.crewed;
+  });
+  expect(gone).toBeGreaterThan(HEIST.wait - 0.3);
+  expect(gone).toBeLessThan(HEIST.wait + 0.3);
+  expect(r.wait).toBe(0);
+  run(0.1);
+  expect(t.progress - r.progress).toBeGreaterThan(5);
+  expect(t.progress - r.progress).toBeLessThan(25);
+  expect(r.vehicle.speed).toBeGreaterThan(t.vehicle.speed * 0.8);
 });
 
 test('near the end of the road a wrecked bot is still ahead of the tanker, and never in its way', () => {
@@ -232,9 +289,12 @@ test('near the end of the road a wrecked bot is still ahead of the tanker, and n
   const { zone, checkpoints } = game.road.haul;
   for (let at = checkpoints.at(-1)! - 60; at < zone.s - 4; at += 12) for (const speed of [0, 30]) {
     put(t, at, speed);
-    // With nine of them on the way, not everybody gets the best place.
-    for (const r of others()) {
-      race.reset(r);
+    // With all of them on the way, not everybody gets the best place.
+    for (const r of foes()) {
+      do {
+        r.wait = 0;
+        race.reset(r);
+      } while (r.progress < t.progress);
       const [lead, far] = [r.progress - t.progress, len(sub(r.vehicle.pos, t.vehicle.pos))];
       expect(lead, `tanker at ${at}`).toBeGreaterThan(at < zone.s - 40 ? 25 : 12);
       expect(far, `tanker at ${at}`).toBeGreaterThan(at < zone.s - 40 ? 40 : 12);
@@ -248,7 +308,7 @@ test('near the end of the road a wrecked bot is still ahead of the tanker, and n
 /** Both of them drive, and nobody else is there. The tanker is `far` metres ahead. */
 const chase = (far: number): { t: Racer; r: Racer } => {
   make(['jeep', 'jeep']);
-  const [t, r] = [game.tanker, others().find((o) => !o.bot)!];
+  const [t, r] = [game.tanker, foes().find((o) => !o.bot)!];
   clear(t, r);
   for (const o of [t, r]) o.bot = false;
   put(t, 200, 20);
@@ -259,11 +319,11 @@ const chase = (far: number): { t: Racer; r: Racer } => {
   return { t, r };
 };
 
-test('people start behind the tanker, and come back behind it, with the tanker in front of them', () => {
+test('people who attack start behind the tanker, and come back behind it, with the tanker in front of them', () => {
   for (const seed of [1, 2, 3]) {
     make(['jeep', 'bike', 'truck', 'buggy'], seed);
     const t = game.tanker;
-    const people = others().filter((r) => !r.bot);
+    const people = foes().filter((r) => !r.bot);
     const back = (r: Racer): number => t.progress - r.progress;
     for (const r of people) {
       expect(back(r)).toBeGreaterThan(30);
@@ -284,9 +344,9 @@ test('people start behind the tanker, and come back behind it, with the tanker i
   }
 });
 
-test('a rocket takes a lot of health from the tanker, and flies past every other Jeep on its way', () => {
+test('a rocket takes a lot of health from the tanker, and flies past every other attacker on its way', () => {
   const { t, r } = chase(40);
-  const mate = others().find((o) => o !== r)!;
+  const mate = foes().find((o) => o !== r)!;
   mate.vehicle.body.setEnabled(true);
   put(mate, 180, 20);
   mate.bot = false;
@@ -357,15 +417,16 @@ test('the tanker is slower than in a race, whoever drives it, a boost still help
 });
 
 test('once a round is over it is known who drives next, and it stays so unless they leave', () => {
-  make(['jeep', 'jeep', 'jeep']);
+  make(Array.from({ length: 6 }, () => 'jeep' as const));
   expect(game.next).toBe(-1);
   game['end']('late');
   const { next: named } = game;
   expect(named).not.toBe(game.driver);
   expect(race.racers[named].bot).toBe(false);
+  expect(teamOf(named)).toBe(1);
   run(1);
   expect(game.next).toBe(named);
-  // A bot has taken over from them, and the third one is still there.
+  // A bot has taken over from them, and others of the team are still there.
   race.racers[named].bot = true;
   run(0.1);
   const other = game.next;
@@ -374,9 +435,10 @@ test('once a round is over it is known who drives next, and it stays so unless t
   run(HEIST.rest, () => game.round === 2);
   expect(game.driver).toBe(other);
   next();
+  next();
   game['end']('late');
   // There is nobody after the last one.
-  expect([game.round, game.next]).toEqual([3, -1]);
+  expect([game.round, game.next]).toEqual([4, -1]);
 });
 
 test('a driver who touches nothing pays nothing until the bot takes over, and pays for standing still once they have', () => {
@@ -425,9 +487,10 @@ test('bots play it: the tanker passes checkpoints, and it is hit from more than 
   const hits: Hit[] = [];
   game.watch = (hit) => hits.push(hit);
   let most = 0;
-  run(60, () => {
+  // Two rounds, so that both teams attack once.
+  run(300, () => {
     most = Math.max(most, game.passed);
-    return game.ended !== null;
+    return game.round === 2 && game.ended !== null;
   });
   expect(most).toBeGreaterThan(1);
   expect(new Set(hits.filter((h) => h.what === 'ram').map((h) => h.from)).size).toBeGreaterThan(1);
@@ -436,21 +499,202 @@ test('bots play it: the tanker passes checkpoints, and it is hit from more than 
 
 test('whoever takes over from a bot starts with no points', () => {
   make();
-  const [a] = others();
+  const [a] = foes();
   game.points[a.id] = 90;
   game.anew(a.id);
   expect(game.points[a.id]).toBe(0);
 });
 
-test('whoever has the most points wins', () => {
+/** Ends all four rounds: `how` each of them went, and how far the tanker was then, in metres from where it started. */
+const match = (...rounds: [how: 'home' | 'blown' | 'late', metres?: number, health?: number][]): void => {
   make();
-  const [a, b] = others();
-  Object.assign(game.points, { [a.id]: 30, [b.id]: 80 });
-  game.round = HEIST.rounds;
-  game['end']('late');
+  rounds.forEach(([how, metres = 300, health = 100], i) => {
+    clear();
+    put(game.tanker, game.road.haul.start + metres);
+    game.health = health;
+    game['end'](how);
+    if (i < HEIST.rounds - 1) next();
+  });
+};
+
+test('the team that brings more tankers home wins, whoever has the most points', () => {
+  match(['home'], ['blown'], ['blown'], ['late']);
+  expect(game.tally.map((t) => t.won)).toEqual([3, 1]);
+  expect(game.won).toBe(0);
+  const [a, b] = [0, 1].map((team) => race.racers.filter((r) => teamOf(r.id) === team));
+  game.points.fill(0);
+  Object.assign(game.points, { [a[2].id]: 30, [b[1].id]: 80 });
   run(HEIST.rest + 0.5);
-  expect(race.standings.slice(0, 2)).toEqual([b, a]);
-  expect(b.place).toBe(1);
+  expect(race.standings.slice(0, 5).map((r) => teamOf(r.id))).toEqual([0, 0, 0, 0, 0]);
+  expect(race.standings[0]).toBe(a[2]);
+  expect(race.standings[5]).toBe(b[1]);
+});
+
+test('with as many rounds each, the team whose tankers got further wins, and then the one with more health left', () => {
+  match(['home'], ['home'], ['blown', 400], ['blown', 900]);
+  expect(game.tally.map((t) => t.won)).toEqual([2, 2]);
+  expect(game.won).toBe(1);
+  match(['home', 0, 90], ['home', 0, 40], ['home', 0, 10], ['home', 0, 50]);
+  expect(game.tally.map((t) => t.metres)[0]).toBe(game.tally[1].metres);
+  expect(game.won).toBe(0);
+  match(['home', 0, 90], ['home', 0, 90], ['home', 0, 10], ['home', 0, 10]);
+  expect(game.won).toBe('draw');
+});
+
+/** Puts `n` of its own team behind the tanker or beside it, and lets everybody drive on for a while. It answers how fast the tanker gets, and what it did meanwhile. */
+const pushed = (n: number, from: 'behind' | 'side' = 'behind', faster = 0): { top: number; tilt: number; high: number; turn: number; t: Racer; by: Racer[] } => {
+  make(Array.from({ length: 10 }, () => 'jeep' as const));
+  const t = game.tanker;
+  const by = guards().slice(0, n);
+  clear(t, ...by);
+  for (const o of [t, ...by]) o.bot = false;
+  put(t, 90, 22);
+  by.forEach((r, i) => (from === 'side' ? put(r, 90, 22, i ? -2.25 : 2.25) : put(r, 90 - 5.6 - faster * 0.3, 22 + faster, n > 1 ? (i ? -1.3 : 1.3) : 0)));
+  for (const o of by) o.vehicle.ghost = false;
+  const out = { top: 0, tilt: 1, high: 0, turn: 0, t, by };
+  const { p } = game.road.on(90);
+  const above = t.vehicle.pos.y - p.y;
+  for (let time = 0; time < 4; time += DT) {
+    for (const o of [t, ...by]) Object.assign(o.controls, { throttle: 1, brake: 0, steer: 0, boost: false });
+    race.step();
+    const v = t.vehicle;
+    out.top = Math.max(out.top, v.speed);
+    out.tilt = Math.min(out.tilt, v.up.y);
+    out.high = Math.max(out.high, v.pos.y - race.track.heightAt(v.pos.x, v.pos.z) - above);
+    out.turn = Math.max(out.turn, Math.abs(v.fwd.x * p.tz - v.fwd.z * p.tx));
+  }
+  return out;
+};
+
+test('whoever pushes the tanker of their team from behind makes it faster, two of them more, and from the side it helps less', () => {
+  const [alone, one, two, side] = [pushed(0).top, pushed(1).top, pushed(2).top, pushed(1, 'side').top];
+  expect(one).toBeGreaterThan(alone * 1.05);
+  expect(two).toBeGreaterThan(one * 1.02);
+  // There is a limit, however many of them push.
+  for (const n of [2, 4]) expect(pushed(n).top).toBeLessThan(alone * 1.17);
+  expect(side).toBeGreaterThan(alone);
+  expect(side).toBeLessThan(one);
+});
+
+test('a hard push neither lifts nor turns the tanker, costs nobody anything, and brings points', () => {
+  for (const n of [1, 2]) {
+    const { t, by, tilt, high, turn } = pushed(n, 'behind', 14);
+    expect(tilt).toBeGreaterThan(0.98);
+    expect(high).toBeLessThan(0.5);
+    expect(turn).toBeLessThan(0.05);
+    expect([game.health, t.vehicle.crewed, t.vehicle.lost]).toEqual([HEIST.health, true, 0]);
+    for (const r of by) {
+      expect([r.vehicle.crewed, r.vehicle.lost]).toEqual([true, 0]);
+      expect(game.points[r.id]).toBeGreaterThan(1);
+      // It stays behind the tanker, and not in it.
+      expect(besides(t, r).along).toBeGreaterThan(-0.4);
+      expect(t.progress - r.progress).toBeLessThan(9);
+    }
+  }
+});
+
+test('an attacker behind the tanker does not help it', () => {
+  const { t, r } = chase(6);
+  run(1);
+  expect(t.progress - r.progress).toBeLessThan(12);
+  expect([game.push, game.pushers.length]).toEqual([0, 0]);
+});
+
+/** An attacker `far` metres behind the tanker, and one of its own team in between. */
+const shield = (far = 40): { t: Racer; r: Racer; mate: Racer } => {
+  const { t, r } = chase(far);
+  const mate = guards()[0];
+  mate.bot = false;
+  mate.vehicle.body.setEnabled(true);
+  put(t, 200, 20);
+  put(mate, 200 - 5.6, 20);
+  mate.vehicle.ghost = false;
+  // It takes a moment until nothing is safe any more.
+  mate.charge = -Infinity;
+  Object.assign(mate.controls, { throttle: 1, brake: 0, steer: 0, boost: false });
+  return { t, r, mate };
+};
+
+test('whoever drives right behind the tanker catches the rocket for it, and gets points for that', () => {
+  const { t, r, mate } = shield();
+  // The attacker still aims at the tanker, because the other one is not much nearer.
+  expect(race.moves.target(r)).toBe(t);
+  r.controls.move = true;
+  const seen = run(2, () => !race.moves.missiles.length && r.used < 5 && r.used > 0.1);
+  expect(seen.filter((e) => e.type === 'struck').map((e) => e.id)).toEqual([mate.id]);
+  expect(seen.some((e) => e.type === 'tanker' && e.what === 'saved' && e.id === mate.id)).toBe(true);
+  expect(game.health).toBe(HEIST.health);
+  expect(game.points[mate.id]).toBeGreaterThanOrEqual(WORTH.catch);
+  expect(game.points[r.id]).toBe(0);
+});
+
+test('a rocket goes for one of those who guard the tanker when they are much nearer', () => {
+  const { t, r, mate } = shield(70);
+  put(mate, 150, 20);
+  mate.vehicle.ghost = false;
+  expect(race.moves.target(r)).toBe(mate);
+  // Whoever guards the tanker never aims at it, and neither do two on one team aim at each other.
+  expect(race.moves.target(mate)).toBeNull();
+  put(r, 175, 20);
+  expect(race.moves.target(mate)).toBe(r);
+  expect(race.foes(mate, t)).toBe(false);
+});
+
+test('nobody on a team can hurt a teammate: not with a rocket, a bomb, a ram or the oil', () => {
+  const { t, mate } = shield();
+  run(3.5);
+  // The oil of the tanker is right below them.
+  t.charge = 1;
+  t.controls.move = true;
+  run(1.5);
+  expect(race.moves.pools.length).toBeGreaterThan(3);
+  expect(mate.vehicle.oiled).toBe(0);
+  const others = guards().filter((o) => o !== mate);
+  const [a] = others;
+  a.vehicle.body.setEnabled(true);
+  a.bot = false;
+  put(a, mate.progress + race.track.startS - 12, 30);
+  a.vehicle.ghost = false;
+  a.charge = 1;
+  a.controls.move = true;
+  race.bombs.blast(mate.vehicle.pos, a, undefined, 1, 8, 1);
+  run(1.5);
+  expect([mate, a].map((r) => [r.vehicle.crewed, r.vehicle.lost])).toEqual([[true, 0], [true, 0]]);
+  expect(game.health).toBe(HEIST.health);
+});
+
+test('the two teams can wreck each other, and whoever does it gets points', () => {
+  const { r, mate } = shield();
+  run(3.5);
+  for (const [by, prey] of [[r, mate], [mate, r]]) {
+    const was = game.points[by.id];
+    race.bombs.blast(prey.vehicle.pos, by, prey, 0.65, 6, 0.45);
+    expect(prey.vehicle.lost).not.toBe(0);
+    // One more takes the second wheel. It is another corner.
+    race.throwRider(prey);
+    run(0.1);
+    expect(game.points[by.id]).toBeGreaterThanOrEqual(was + WORTH.wreck);
+  }
+});
+
+test('two bots drive right behind the tanker and push it, and one of them makes room for a person', () => {
+  make([], 4);
+  const { escorts } = race['ambush']!;
+  const behind = (): Racer[] => guards().filter((r) => escorts.placeOf(r) >= 0);
+  run(game.from - race.time + 4);
+  let much = 0;
+  run(20, () => (much += +(game.pushers.length > 0) * DT) < 0);
+  expect(much).toBeGreaterThan(8);
+  expect(behind()).toHaveLength(2);
+  // A person drives into one of the two places.
+  const [a, b] = behind();
+  const me = guards().find((r) => r !== a && r !== b)!;
+  me.bot = false;
+  const at = besides(game.tanker, a);
+  me.vehicle.place(add(a.vehicle.pos, mul(at.fwd, -1)), Math.atan2(at.fwd.x, at.fwd.z), game.tanker.vehicle.speed);
+  run(0.1);
+  expect(behind()).toContain(me);
+  expect(behind()).toHaveLength(2);
 });
 
 test('after a round everybody reads who has won, why, and who drives next', () => {

@@ -114,7 +114,7 @@ export class Moves {
       const ahead = way.x * fwd.x + way.z * fwd.z;
       const side = Math.abs(way.x * -fwd.z + way.z * fwd.x);
       if (ahead < MISSILE.near || ahead > MISSILE.far || side > MISSILE.wide + ahead * MISSILE.cone || Math.abs(way.y) > MISSILE.tall) continue;
-      const far = ahead + side * 4;
+      const far = ahead + side * 4 - (this.race.rules?.nearer(r, o) ?? 0);
       if (far < least && this.sees(pos, o.vehicle.pos)) [best, least] = [o, far];
     }
     return best;

@@ -1,4 +1,5 @@
 import type { Bots } from './bots';
+import { Escorts } from './escorts';
 import type { Crossing } from './haul';
 import type { Heist } from './heist';
 import { clamp, rng } from './noise';
@@ -18,7 +19,10 @@ const OILS = { near: 34, slow: 0.35 };
 /** A tanker that has stood still for `after` seconds backs off for `long`. */
 const BACK = { after: 0.8, long: 1.3 };
 
-/** Drives the bots of a heist: the tanker down the main road, and the others against it from behind, from in front and from the side. */
+/** Whoever comes from behind goes for those who push the tanker, unless they are nearer to it than so many metres. Every second one does, and the others only when somebody is in their way. */
+const PICK = { near: 11, way: 26 };
+
+/** Drives the bots of a heist: the tanker down the main road, its own team as `Escorts` says, and the others against it from behind, from in front and from the side. */
 export class Ambush {
   private readonly rand: () => number;
   /** Where each of them waits for the tanker, and how many seconds too early or too late they come. */
@@ -28,9 +32,11 @@ export class Ambush {
   private backs = 0;
   /** For how long a rocket has been after the tanker. */
   private chased = 0;
+  readonly escorts: Escorts;
 
   constructor(private readonly race: Race, private readonly heist: Heist, private readonly bots: Bots, seed: number) {
     this.rand = rng(seed + 1974);
+    this.escorts = new Escorts(race, heist, bots, (r, at) => this.fires(r, at));
     for (const r of race.racers) this.moved(r);
   }
 
@@ -45,6 +51,7 @@ export class Ambush {
 
   drive(r: Racer): void {
     if (this.heist.isTanker(r)) return this.haul(r);
+    if (this.heist.guards(r)) return this.escorts.drive(r);
     // Nobody is after a wreck.
     if (this.heist.ended !== null) return this.bots.drive(r);
     const { track } = this.race;
@@ -56,20 +63,36 @@ export class Ambush {
       if (plan) return this.wait(r, t, plan, track.sampleAt(r.route, r.s).d);
       if (gap < -LEAD) return this.linger(r, -gap - LEAD);
     } else this.plans[r.id] = null;
-    this.raging(r, () => this.bots.drive(r));
+    this.raging(r, this.prey(r, gap), () => this.bots.drive(r));
+    r.controls.move = this.fires(r, this.race.moves.target(r));
   }
 
-  /** They have only the tanker in mind while they do this. */
-  private raging(r: Racer, act: () => void): void {
-    r.fury = { at: this.heist.driver, left: 9 };
+  /** Whom an attacker goes for: the tanker, or one of those who keep them from it. */
+  private prey(r: Racer, gap: number): Racer {
+    const { heist, race } = this;
+    const t = heist.tanker;
+    if (gap < PICK.near) return t;
+    let [best, most]: [Racer, number] = [t, (r.id >> 1) % 2 ? Infinity : PICK.way];
+    for (const o of race.racers) {
+      if (!heist.guards(o) || !o.vehicle.crewed || o.vehicle.ghost || o.wait) continue;
+      const far = o.progress - r.progress;
+      // Whoever is beside the tanker or ahead of it is in nobody's way.
+      if (far > -4 && far < most && o.progress < t.progress - 3) [best, most] = [o, far];
+    }
+    return best;
+  }
+
+  /** They have only this one in mind while they do this. */
+  private raging(r: Racer, at: Racer, act: () => void): void {
+    r.fury = { at: at.id, left: 9 };
     act();
     r.fury = null;
   }
 
-  /** Whether they have a clean line to the tanker for a rocket, and nobody else has just hit it. */
-  private shoots(r: Racer): boolean {
+  /** Whether they have a clean line to somebody for a rocket, and nobody else has just hit them. */
+  private fires(r: Racer, at: Racer | null): boolean {
     let on = false;
-    this.raging(r, () => (on = this.race.moves.wise(r, () => false, this.heist.tanker)));
+    if (at) this.raging(r, at, () => (on = this.race.moves.wise(r, () => false, at)));
     return on;
   }
 
@@ -153,7 +176,7 @@ export class Ambush {
     }
     if (v.grounded && left > 30) c.throttle = 1;
     if (left < CROSS.boost && r.fuel > 0.1 && v.speed > 14) c.boost = true;
-    c.move = this.shoots(r);
+    c.move = this.fires(r, race.moves.target(r));
   }
 
   /** They have nothing to wait beside, so they let the tanker come. */

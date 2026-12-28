@@ -13,8 +13,8 @@ export type Result = Team | 'draw';
 export const teamOf = (id: number): Team => (id % 2) as Team;
 /** The paint of each team, as a number in the list of liveries. */
 export const PAINT = [20, 21] as const;
-/** Whether two teams play against each other in a game. */
-export const teamed = (mode: Mode): boolean => mode === 'flags' || mode === 'hill';
+/** Whether two teams play against each other in a game. The heist is one of them, although it is on a road. */
+export const teamed = (mode: Mode): boolean => mode === 'flags' || mode === 'hill' || mode === 'heist';
 
 /** What every game between two teams has in common. Times are in seconds of the race, so a second on the clock counts for more than one. */
 export const FIGHT = {

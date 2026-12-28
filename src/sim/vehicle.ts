@@ -107,9 +107,17 @@ export function holdOf(ground: number, v: { oiled: number; flat: number; chained
 }
 /** Collision groups: the world, the vehicles, and the thrown riders. Riders pass through vehicles. */
 export const G_WORLD = (0x0001 << 16) | 0xffff;
-export const G_VEHICLE = (0x0002 << 16) | 0x0013;
+export const G_VEHICLE = (0x0002 << 16) | 0x03d3;
 /** The space around the wheels. It is solid to other vehicles only, so it never catches on the ground. */
-const G_WHEELS = (0x0010 << 16) | 0x0012;
+const G_WHEELS = (0x0010 << 16) | 0x03d2;
+/**
+ * A vehicle and those who guard it go through each other as far as the physics engine knows, and are solid to everybody else.
+ * What keeps them apart is up to the rules of the game. Each has the groups of the body and of the wheels.
+ */
+const APART = {
+  guarded: { shell: (0x0040 << 16) | 0x0153, skirt: (0x0100 << 16) | 0x0152 },
+  guard: { shell: (0x0080 << 16) | 0x0293, skirt: (0x0200 << 16) | 0x0292 },
+};
 /** Somebody who has just been put back on the road. They stand on the ground, and everybody else goes through them. */
 const G_GHOST = (0x0020 << 16) | 0x0001;
 export const G_RAGDOLL = (0x0004 << 16) | 0x0001;
@@ -342,10 +350,25 @@ export class Vehicle {
   set ghost(on: boolean) {
     if (on === this.faint) return;
     this.faint = on;
-    this.shell.setCollisionGroups(on ? G_GHOST : G_VEHICLE);
-    this.skirt?.setCollisionGroups(on ? 0 : G_WHEELS);
+    this.sort();
   }
   private faint = false;
+  /** Whether it is guarded by others or guards somebody, which `APART` explains. */
+  get part(): keyof typeof APART | null {
+    return this.plays;
+  }
+  set part(part: keyof typeof APART | null) {
+    if (part === this.plays) return;
+    this.plays = part;
+    this.sort();
+  }
+  private plays: keyof typeof APART | null = null;
+
+  private sort(): void {
+    const own = this.plays ? APART[this.plays] : { shell: G_VEHICLE, skirt: G_WHEELS };
+    this.shell.setCollisionGroups(this.faint ? G_GHOST : own.shell);
+    this.skirt?.setCollisionGroups(this.faint ? 0 : own.skirt);
+  }
   /** For `pro`: how fast the rim of each wheel goes, in m/s, and how far the feet are on the pedals. */
   private readonly rims = [0, 0, 0, 0];
   private gas = 0;

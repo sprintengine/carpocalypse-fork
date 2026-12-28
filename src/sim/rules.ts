@@ -176,6 +176,11 @@ export abstract class Rules {
     return null;
   }
 
+  /** How many metres nearer than it is somebody looks to a missile of `r`, in a game in which some are worth more than others. */
+  nearer(_r: Racer, _o: Racer): number {
+    return 0;
+  }
+
   /** A missile that flies into the oil just behind a tanker blows up there. */
   get oilStops(): boolean {
     return false;

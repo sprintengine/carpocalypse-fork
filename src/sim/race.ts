@@ -23,7 +23,7 @@ import { Ease, GLIDE, seen } from './glide';
 import { Flags } from './flags';
 import { Herd } from './herd';
 import { Hill } from './hill';
-import { HEIST, heistOf } from './heist';
+import { heistOf, SIDES } from './heist';
 import { HEALTHY, Infected, OUTBREAK } from './infected';
 import { Keepers } from './keepers';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
@@ -102,8 +102,10 @@ export type RaceEvent =
   | { type: 'caught'; id: number; by: number; at: V3 }
   /** In infected: a round begins with `id` infected, or it is over. Then `id` is the last one who caught it, or -1 when somebody is still healthy. */
   | { type: 'round'; what: 'begins' | 'ends'; id: number; at: V3 }
-  /** In a heist: the tanker has passed the next checkpoint, has reached the zone, or has blown up. `id` is its driver. */
-  | { type: 'tanker'; what: 'passed' | 'home' | 'blown'; id: number; at: V3 }
+  /** In a heist: the tanker has passed the next checkpoint, has reached the zone, or has blown up. `id` is its driver. Or `id` has caught a rocket for it. */
+  | { type: 'tanker'; what: 'passed' | 'home' | 'blown' | 'saved'; id: number; at: V3 }
+  /** In a heist: somebody begins to push the tanker of their team. */
+  | { type: 'push'; id: number; at: V3 }
   | { type: 'fence'; prop: number; vel: V3 };
 
 /**
@@ -310,7 +312,7 @@ export class Race {
     /** In a convoy, the team of each person. */
     sides?: readonly number[],
   ) {
-    count ??= teamed(mode) ? Math.max(FIGHT.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : mode === 'heist' ? Math.max(HEIST.size, people.length) : mode === 'test' ? 1 + POOL : RACERS;
+    count ??= teamed(mode) ? Math.max(FIGHT.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : mode === 'test' ? 1 + POOL : RACERS;
     this.people = people.length;
     this.rand = rng(seed);
     this.bots = new Bots(this, this.rand);
@@ -365,7 +367,7 @@ export class Race {
       const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, spot ? spot.yaw : Math.atan2(p.tx, p.tz));
       if (arena) vehicle.lavaAt = (x, z) => this.lavaAt(x, z);
       this.racers.push({
-        id, bot: !person, remote: false, behind: null, ease: null, colour: teamed(mode) ? PAINT[teamOf(id)] : this.crew ? CREW_PAINT + this.crew.side[id] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
+        id, bot: !person, remote: false, behind: null, ease: null, colour: mode === 'heist' ? SIDES[teamOf(id)].paint : teamed(mode) ? PAINT[teamOf(id)] : this.crew ? CREW_PAINT + this.crew.side[id] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: arena ? track.main : road, offTrack: 0, ragdoll: null, finishedAt: null, outAt: null, gone: false, place: slot + 1,
         wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: across * 3.6, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
       });
