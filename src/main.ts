@@ -942,7 +942,8 @@ function mark(): void {
   discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
     // The room may have other people in it by now than the grid.
     id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || race!.castOf(r.id).name : null,
-    bot: { name: called[r.id] || billed[r.id] || race!.castOf(r.id).name, hot: moodOf(race!.castOf(r.id)) === 'furious' }, face: link && portraitOf(faces[r.id])?.src || null,
+    // In a heist red is a team, and only the names of teammates matter: the words on the screen use them.
+    bot: heist && !beside(r.id) ? undefined : { name: called[r.id] || billed[r.id] || race!.castOf(r.id).name, hot: !heist && moodOf(race!.castOf(r.id)) === 'furious' }, face: link && portraitOf(faces[r.id])?.src || null,
     colour: race!.teams ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: race!.crew ? !beside(r.id) : !!race!.teams && teamOf(r.id) !== teamOf(mine), mate: beside(r.id), big: !!heist,
   })));
   scene.add(discs.group);

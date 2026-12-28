@@ -740,7 +740,7 @@ body:not(.race) #yard, .settings #yard { display: none; }
 .chip.mine { box-shadow: 0 0 0 2.5px #fff; }
 .heist #told { display: block; position: absolute; left: 4vw; right: 4vw; top: calc(max(10px, env(safe-area-inset-top)) + clamp(76px, 19vh, 150px)); text-align: center; font-size: clamp(20px, 4.6vh, 40px); text-shadow: 0 2px 0 rgb(30 10 5 / .7), 0 0 14px rgb(30 10 5 / .8); opacity: 0; }
 .heist #told.loud { font-size: clamp(22px, min(7.6vh, 4.6vw), 66px); }
-.heist #told.order { font-size: clamp(28px, min(11.5vh, 6vw), 100px); line-height: 1; white-space: pre-line; color: #fff; text-shadow: 0 0 .12em #17131c, 0 .06em 0 #17131c, 0 0 .5em rgb(30 10 5 / .8); }
+.heist #told.order { font-size: clamp(24px, min(11.5vh, 5.1vw), 100px); line-height: 1; white-space: pre-line; color: #fff; text-shadow: 0 0 .12em #17131c, 0 .06em 0 #17131c, 0 0 .5em rgb(30 10 5 / .8); }
 /* The signs of the tanker and of the next light are mostly at the height of the horizon, so praise stands above them. */
 .heist #wow { top: 24%; }
 .heist #big { top: 43%; }
