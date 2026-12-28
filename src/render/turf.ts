@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rng } from '../sim/noise';
 import { WATER_Y, type Track } from '../sim/track';
-import { blades } from './plants';
+import { blades, grassy } from './plants';
 import type { Shade } from './rock';
 
 /** The side of a square of grass in metres, how many tufts it has at most, and how far away the last of them stand. */
@@ -24,6 +24,7 @@ export class Turf {
   constructor(private readonly track: Track, private readonly shade: Shade, low: string, high: string) {
     this.geo = blades(9, 0.5, 0.03, 0.8, low, high, 12);
     this.mat.onBeforeCompile = (s) => {
+      grassy(s);
       s.uniforms.uT = this.time;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
         vec2 root = instanceMatrix[3].xz;

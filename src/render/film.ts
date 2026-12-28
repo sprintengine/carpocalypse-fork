@@ -5,6 +5,7 @@ import type { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { SUN_DIR } from './rock';
 import type { Look } from './level';
+import { LAMPS, type Lamps } from './fx';
 import type { Air } from './stage';
 import type { Sun } from './sun';
 
@@ -49,6 +50,49 @@ const NOISE = /* glsl */ `
   }
 `;
 
+/**
+ * Makes a small picture larger without making it soft: it finds which way every edge goes, and blends along it. This is the first
+ * version of FidelityFX Super Resolution (EASU). Copyright (c) 2021 Advanced Micro Devices, Inc., MIT license.
+ */
+const LARGER = /* glsl */ `
+  float bright(vec3 c){ return c.g + 0.5 * (c.r + c.b); }
+  void slope(inout vec2 dir, inout float len, float w, float a, float b, float c, float d, float e){
+    vec2 way = vec2(d - b, e - a);
+    vec2 most = max(max(abs(vec2(d, e) - c), abs(c - vec2(b, a))), 1e-5), l = clamp(abs(way) / most, 0.0, 1.0);
+    dir += way * w;
+    len += dot(l, l) * w;
+  }
+  void tap(inout vec4 sum, vec2 off, vec2 dir, vec2 len, float lobe, float ends, vec3 c){
+    vec2 v = vec2(dot(off, dir), dot(off, vec2(-dir.y, dir.x))) * len;
+    float d = min(dot(v, v), ends), b = 0.4 * d - 1.0, a = lobe * d - 1.0;
+    sum += vec4(c, 1.0) * (1.5625 * b * b - 0.5625) * a * a;
+  }
+  vec3 larger(sampler2D map, vec2 uv, vec2 px){
+    vec2 p = uv / px - 0.5, at = floor(p);
+    p -= at;
+    #define SPOT(x, y) texture2D(map, (at + vec2(x, y) + 0.5) * px).rgb
+    vec3 b = SPOT(0.0, -1.0), c = SPOT(1.0, -1.0), e = SPOT(-1.0, 0.0), f = SPOT(0.0, 0.0), g = SPOT(1.0, 0.0), h = SPOT(2.0, 0.0);
+    vec3 i = SPOT(-1.0, 1.0), j = SPOT(0.0, 1.0), k = SPOT(1.0, 1.0), l = SPOT(2.0, 1.0), n = SPOT(0.0, 2.0), o = SPOT(1.0, 2.0);
+    float lb = bright(b), lc = bright(c), le = bright(e), lf = bright(f), lg = bright(g), lh = bright(h), li = bright(i), lj = bright(j), lk = bright(k), ll = bright(l), ln = bright(n), lo = bright(o);
+    vec2 dir = vec2(0.0);
+    float len = 0.0;
+    slope(dir, len, (1.0 - p.x) * (1.0 - p.y), lb, le, lf, lg, lj);
+    slope(dir, len, p.x * (1.0 - p.y), lc, lf, lg, lh, lk);
+    slope(dir, len, (1.0 - p.x) * p.y, lf, li, lj, lk, ln);
+    slope(dir, len, p.x * p.y, lg, lj, lk, ll, lo);
+    dir = dot(dir, dir) < 1.0 / 32768.0 ? vec2(1.0, 0.0) : normalize(dir);
+    len *= 0.5;
+    len *= len;
+    vec2 far = vec2(1.0 + (1.0 / max(abs(dir.x), abs(dir.y)) - 1.0) * len, 1.0 - 0.5 * len);
+    float lobe = 0.5 - 0.29 * len, ends = 1.0 / lobe;
+    vec4 sum = vec4(0.0);
+    #define TAP(x, y, c) tap(sum, vec2(x, y) - p, dir, far, lobe, ends, c);
+    TAP(0.0, -1.0, b) TAP(1.0, -1.0, c) TAP(-1.0, 0.0, e) TAP(0.0, 0.0, f) TAP(1.0, 0.0, g) TAP(2.0, 0.0, h)
+    TAP(-1.0, 1.0, i) TAP(0.0, 1.0, j) TAP(1.0, 1.0, k) TAP(2.0, 1.0, l) TAP(0.0, 2.0, n) TAP(1.0, 2.0, o)
+    return clamp(sum.rgb / sum.a, min(min(f, g), min(j, k)), max(max(f, g), max(j, k)));
+  }
+`;
+
 export class Film {
   private readonly shot: THREE.WebGLRenderTarget;
   /** Light that comes from other parts of the picture, and in the alpha how open each corner is to the sky. */
@@ -78,6 +122,7 @@ export class Film {
   private readonly eye = new THREE.Vector3();
   private readonly place = new THREE.Vector3();
   private readonly was = new THREE.Color();
+  private readonly lamps = Array.from({ length: LAMPS }, () => new THREE.Vector4());
   private readonly lens = [new THREE.Matrix4(), new THREE.Matrix4()];
   private clock = 0;
   private frames = 0;
@@ -90,6 +135,8 @@ export class Film {
   private beams = 0;
   private wide = 1;
   private high = 1;
+  /** Whether the screen has more pixels than the picture. */
+  private small = false;
 
   /** `sun` has the pictures of the shadows, which show where its light passes through the air. */
   constructor(private readonly renderer: THREE.WebGLRenderer, look: Look, private readonly light: Sun) {
@@ -100,8 +147,11 @@ export class Film {
     const make = (uniforms: Record<string, THREE.IUniform>, fragmentShader: string): THREE.ShaderMaterial =>
       new THREE.ShaderMaterial({ uniforms: { ...shared, ...uniforms }, vertexShader: PLAIN, fragmentShader, depthTest: false, depthWrite: false });
 
-    this.trace = make({ uShot: { value: this.shot.texture }, uSun: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uShaft: { value: new THREE.Color() }, uSunAt: { value: new THREE.Vector3() }, uNear: { value: null }, uFar: { value: null }, uNearAt: { value: new THREE.Matrix4() }, uFarAt: { value: new THREE.Matrix4() } }, /* glsl */ `
+    this.trace = make({ uShot: { value: this.shot.texture }, uSun: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uShaft: { value: new THREE.Color() }, uSunAt: { value: new THREE.Vector3() }, uNear: { value: null }, uFar: { value: null }, uLamps: { value: null }, uTints: { value: null }, uNearAt: { value: new THREE.Matrix4() }, uFarAt: { value: new THREE.Matrix4() } }, /* glsl */ `
       varying vec2 vUv; uniform sampler2D uShot; uniform vec3 uSun, uUp, uShaft; ${PLACE}
+      #ifdef LAMPS
+      uniform vec4 uLamps[LAMPS]; uniform vec3 uTints[LAMPS];
+      #endif
       vec3 facing(vec2 uv, vec3 p, vec2 d){
         // On each side, the neighbour that lies closest in depth belongs to the same surface.
         vec3 l = p - place(uv - vec2(d.x, 0.0)), r = place(uv + vec2(d.x, 0.0)) - p, b = p - place(uv - vec2(0.0, d.y)), t = place(uv + vec2(0.0, d.y)) - p;
@@ -155,6 +205,18 @@ export class Film {
             open = mix(open, 1.0, smoothstep(90.0, 160.0, away));
           }
           #endif
+          // How much of the light a surface throws back is not known, so its own colour has to say that.
+          vec3 own = here.rgb / (max(here.r, max(here.g, here.b)) + 0.12);
+          #ifdef LAMPS
+          // Explosions and flames light up whatever is turned towards them.
+          vec3 lit = here.rgb / (max(here.r, max(here.g, here.b)) + 0.45);
+          for (int i = 0; i < LAMPS; i++) {
+            if (uLamps[i].w <= 0.0) break;
+            vec3 to = uLamps[i].xyz - p;
+            float d = dot(to, to);
+            light += lit * uTints[i] * uLamps[i].w * (0.15 + 0.85 * max(dot(n, to) / sqrt(d + 0.01), 0.0)) / (2.0 + d);
+          }
+          #endif
           #ifdef BOUNCE
           // Light that has hit something nearby goes on from there and takes its colour along. Each step looks further away.
           float around = min(FAR_LIGHT * uProj[1][1] * 0.5 / away, 0.35);
@@ -168,8 +230,6 @@ export class Film {
               float d = length(v);
               sum += min(texture2D(uShot, at).rgb, 2.5) * max(dot(v, n) / (d + 0.05) - 0.08, 0.0) * smoothstep(FAR_LIGHT, 1.0, d);
             }
-            // How much of it this surface throws back is not known, so its own colour has to say that.
-            vec3 own = here.rgb / (max(here.r, max(here.g, here.b)) + 0.12);
             light += sum / float(BOUNCE) * own * 1.6 * BOUNCED;
           }
           #endif
@@ -440,7 +500,15 @@ export class Film {
       }`);
     this.print.toneMapped = false;
     this.fxaa = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: this.graded.texture }, resolution: { value: new THREE.Vector2() } }, vertexShader: FXAAShader.vertexShader, fragmentShader: FXAAShader.fragmentShader, depthTest: false, depthWrite: false });
-    this.finish = make({ uIn: { value: null }, uT: this.print.uniforms.uT }, `varying vec2 vUv; uniform sampler2D uIn; uniform float uT; ${NOISE} void main(){ gl_FragColor = vec4(texture2D(uIn, vUv).rgb + noise(uT) * GRAIN, 1.0); }`);
+    this.finish = make({ uIn: { value: null }, uT: this.print.uniforms.uT }, `
+      varying vec2 vUv; uniform sampler2D uIn; uniform vec2 uPx; uniform float uT; ${NOISE}
+      #ifdef SMALL
+      ${LARGER}
+      #define READ larger(uIn, vUv, uPx)
+      #else
+      #define READ texture2D(uIn, vUv).rgb
+      #endif
+      void main(){ gl_FragColor = vec4(READ + noise(uT) * GRAIN, 1.0); }`);
     this.set(look);
   }
 
@@ -457,19 +525,18 @@ export class Film {
     // The last step works out more rays for each pixel, and not only more pixels.
     const rays = look.fine === 2 ? 2.5 : 1;
     trace.defines = {
-      ...on({ TAPS: Math.round([0, 9, 18, 32][look.corners] * rays), PUDDLES: look.puddles && (rays > 1 ? 66 : 34), BOUNCE: look.bounce && Math.round(16 * rays), SOFT: Number(this.renderer.shadowMap.type === THREE.BasicShadowMap), DISTANT: Number(!!light.far) }),
+      ...on({ TAPS: Math.round([0, 9, 18, 32][look.corners] * rays), PUDDLES: look.puddles && (rays > 1 ? 66 : 34), BOUNCE: look.bounce && Math.round(16 * rays), SOFT: Number(this.renderer.shadowMap.type === THREE.BasicShadowMap), DISTANT: Number(!!light.far), LAMPS: look.fire && LAMPS }),
       BEAMS: this.beams, BEAM_STEPS: Math.round(28 * rays), PUDDLE_STEP: rays > 1 ? '1.1' : '1.2', FAR_LIGHT: rays > 1 ? '10.0' : '7.0', REACH: light.far ? '170.0' : '70.0',
       SHADE: real(look.dark), SHADE_REACH: real(1.3 * look.around), BOUNCED: real(look.bounce), BEAM: real(look.rays),
     };
     mix.defines = { ...some({ HEAT: look.heat, BLUR: look.blur, STREAKS: look.streaks }), ROAD_BLUR: ['0.0', '0.0', '0.0022', '0.0045'][look.blur] };
-    const later = look.filter === FXAA || look.filter === SMAA;
     // The noise comes last, or it would look like edges.
     const GRAIN = real(Math.max(0.006, look.grain * 0.022));
     print.defines = {
-      ...some({ SHARPEN: look.sharpen, FLARE: look.flare, FRINGE: look.fringe }), ...(later ? {} : { GRAIN }), VIGNETTE: real(look.vignette), CURVE: `${CURVES[look.curve]}ToneMapping`,
+      ...some({ SHARPEN: look.sharpen, FLARE: look.flare, FRINGE: look.fringe }), ...(this.later ? {} : { GRAIN }), VIGNETTE: real(look.vignette), CURVE: `${CURVES[look.curve]}ToneMapping`,
       BRIGHT: real(2 ** (look.bright * 0.3)), CONTRAST: real(0.1 + look.contrast * 0.12), COLOURS: real(1 + look.colours * 0.22), MOOD: look.mood,
     };
-    finish.defines = { GRAIN };
+    finish.defines = { GRAIN, ...(this.small ? { SMALL: 1 } : {}) };
     for (const m of [trace, mix, print, finish]) m.needsUpdate = true;
     if (look.filter === SMAA && !this.smaa) void import('three/examples/jsm/postprocessing/SMAAPass.js').then(({ SMAAPass: Pass }) => {
       this.smaa = new Pass();
@@ -481,19 +548,40 @@ export class Film {
       shot.samples = look.smooth;
       shot.dispose();
     }
-    this.setSize(this.wide, this.high);
+    this.fit();
   }
 
-  setSize(w: number, h: number): void {
+  /** Whether something still happens to the picture after its colours are done. */
+  private get later(): boolean {
+    return this.small || this.look.filter === FXAA || this.look.filter === SMAA;
+  }
+
+  /** The size of the picture, and of the screen that it is for. */
+  setSize(w: number, h: number, screen: { width: number; height: number }): void {
     [this.wide, this.high] = [w, h];
+    const small = !!this.look.upscale && screen.width > w * 1.01;
+    if (small === this.small) return this.fit();
+    this.small = small;
+    this.set(this.look);
+  }
+
+  get size(): { width: number; height: number } {
+    return { width: this.wide, height: this.high };
+  }
+
+  private fit(): void {
+    const { wide: w, high: h } = this;
     const part = this.look.fine ? 1 : 2;
     this.shot.setSize(w, h);
     this.mixed.setSize(w, h);
     this.bloom.setSize(w, h);
     // What nobody uses takes no memory.
     const { filter } = this.look;
+    const { later } = this;
     for (const t of this.past) t.setSize(filter === TAA ? w : 1, filter === TAA ? h : 1);
-    for (const t of [this.graded, this.edged]) t.setSize(filter === FXAA || filter === SMAA ? w : 1, filter === FXAA || filter === SMAA ? h : 1);
+    this.graded.setSize(later ? w : 1, later ? h : 1);
+    const edged = filter === FXAA || filter === SMAA;
+    this.edged.setSize(edged ? w : 1, edged ? h : 1);
     (this.fxaa.uniforms.resolution.value as THREE.Vector2).set(1 / w, 1 / h);
     this.smaa?.setSize(filter === SMAA ? w : 1, filter === SMAA ? h : 1);
     this.glance.setSize(Math.ceil(w / part), Math.ceil(h / part));
@@ -503,7 +591,7 @@ export class Film {
   }
 
   /** `focus` is how far away the sharp part of the picture is in the garage, and 0 on the road. */
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, air: Air, dt: number, focus: number): void {
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, air: Air, dt: number, focus: number, lamps: Lamps): void {
     const { renderer, trace, smooth, mix, print, look, beams, light } = this;
     this.clock += dt;
     const { lens, past } = this;
@@ -542,7 +630,16 @@ export class Film {
         (trace.uniforms[at].value as THREE.Matrix4).multiplyMatrices(from.shadow.matrix, camera.matrixWorld);
       }
     }
-    if (look.corners || look.bounce || look.puddles || beams) {
+    if (look.fire) {
+      trace.uniforms.uLamps.value = this.lamps;
+      trace.uniforms.uTints.value = lamps.tints;
+      for (const [i, at] of this.lamps.entries()) {
+        const { x, y, z, w } = lamps.at[i];
+        this.eye.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+        at.set(this.eye.x, this.eye.y, this.eye.z, w * look.fire);
+      }
+    }
+    if (look.corners || look.bounce || look.puddles || beams || (look.fire && lamps.at[0].w > 0)) {
       this.draw(trace, this.glance);
       for (const [from, to, x, y] of [[this.glance, this.soft, 1, 0], [this.soft, this.glance, 0, 1]] as const) {
         smooth.uniforms.uIn.value = from.texture;
@@ -590,13 +687,13 @@ export class Film {
     if (look.glow) this.bloom.render(renderer, this.mixed, this.mixed, dt, false);
     print.uniforms.uT.value = this.clock;
     print.uniforms.toneMappingExposure.value = renderer.toneMappingExposure;
-    const late = look.filter === FXAA || (look.filter === SMAA && this.smaa);
-    if (!late && look.filter !== SMAA) this.draw(print, null);
+    if (!this.later) this.draw(print, null);
     else {
+      const edged = look.filter === FXAA || (look.filter === SMAA && this.smaa);
       this.draw(print, this.graded);
       if (look.filter === FXAA) this.draw(this.fxaa, this.edged);
-      else this.smaa?.render(renderer, this.edged, this.graded, dt, false);
-      this.finish.uniforms.uIn.value = (late ? this.edged : this.graded).texture;
+      else if (edged) this.smaa!.render(renderer, this.edged, this.graded, dt, false);
+      this.finish.uniforms.uIn.value = (edged ? this.edged : this.graded).texture;
       this.draw(this.finish, null);
     }
     renderer.autoClear = autoClear;

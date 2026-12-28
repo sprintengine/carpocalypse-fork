@@ -3,6 +3,7 @@ import { rng } from '../sim/noise';
 import type { PropKind } from '../sim/props';
 import { Kit } from './kit';
 import { shadeWith, SUN_DIR } from './rock';
+import { quality } from './surface';
 import { join, weld } from './weld';
 
 const SIZE = 256;
@@ -68,6 +69,18 @@ function sprigs(): THREE.DataTexture {
   return (leaves = t);
 }
 
+/** Grass glows when the sun is behind it, unless it stands in a shadow. Whatever is not green stays dark. */
+export function grassy(s: THREE.WebGLProgramParametersWithUniforms): void {
+  if (!quality.film || !quality.leaves) return;
+  s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+    #if NUM_DIR_LIGHTS > 0
+    {
+      float through = pow(max(dot(normalize(vViewPosition), -directLight.direction), 0.0), 3.0) * 0.8 + max(dot(-geometryNormal, directLight.direction), 0.0) * 0.3;
+      reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.95, 0.5) * directLight.color * RECIPROCAL_PI * through * smoothstep(0.0, 0.08, diffuseColor.g - diffuseColor.r) * ${quality.leaves.toFixed(2)};
+    }
+    #endif`);
+}
+
 /** Leaves, wood and cactus skin. Leaves sway, and glow when the sun is behind them. */
 export function plantMaterial(wind: THREE.IUniform<number>): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, map: sprigs(), alphaTest: 0.5, side: THREE.DoubleSide });
@@ -92,7 +105,7 @@ export function plantMaterial(wind: THREE.IUniform<number>): THREE.MeshStandardM
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
       .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
         vec3 toSun = normalize((viewMatrix * vec4(uSun, 0.0)).xyz);
-        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.95, 0.5) * vLeaf * pow(max(dot(normalize(vViewPosition), -toSun), 0.0), 3.0) * 0.9;`);
+        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.95, 0.5) * vLeaf * pow(max(dot(normalize(vViewPosition), -toSun), 0.0), 3.0) * ${(0.9 * quality.leaves).toFixed(3)};`);
     shadeWith(s);
   };
   return m;

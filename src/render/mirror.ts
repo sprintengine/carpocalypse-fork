@@ -38,13 +38,14 @@ export class Mirror {
     });
   }
 
-  draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
+  /** `size` is that of the picture that the river is in. */
+  draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, size: { width: number; height: number }): void {
     camera.updateMatrixWorld();
     // It stays on a little longer, so that it does not flicker at the edge of a hill.
     this.seen = this.on && camera.position.y > WATER_Y + 0.1 ? (this.visible(camera) ? 20 : this.seen - 1) : 0;
     this.uniforms.uMirrorOn.value = this.seen > 0 ? 1 : 0;
     if (this.seen <= 0) return;
-    renderer.getDrawingBufferSize(this.size).multiplyScalar(0.5).floor();
+    this.size.set(size.width, size.height).multiplyScalar(0.5).floor();
     if (this.target.width !== this.size.x || this.target.height !== this.size.y) this.target.setSize(this.size.x, this.size.y);
 
     // The eye goes below the water. A mirrored eye would turn every shape inside out, so its picture is turned upside down as well.

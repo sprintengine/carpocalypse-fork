@@ -2,9 +2,15 @@ import * as THREE from 'three';
 import { WATER_Y, type World } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { noiseTile, SUN_DIR } from './rock';
+import { quality } from './surface';
 import { groundGlsl } from './water';
 
 const MAX = 1600;
+/** How many fires light up what is around them at once, and how many metres apart they count as two. */
+export const LAMPS = 6;
+const APART = 7;
+/** Where the brightest fires are, with their strength in the last number, and their colours. The first ones are the brightest. */
+export interface Lamps { at: THREE.Vector4[]; tints: THREE.Vector3[] }
 
 /** Dust is a lumpy, sunlit cloud. A drop is stretched along its path. Foam lies flat on the water. A glow is a soft bright spot. */
 export type PuffKind = 'dust' | 'drop' | 'foam' | 'glow';
@@ -34,6 +40,7 @@ interface Puff {
 export class Particles {
   readonly mesh: THREE.Mesh;
   private list: Puff[] = [];
+  readonly lamps: Lamps = { at: Array.from({ length: LAMPS }, () => new THREE.Vector4()), tints: Array.from({ length: LAMPS }, () => new THREE.Vector3()) };
   private readonly pos = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4);
   private readonly col = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4);
   /** The kind, the seed, the sun, and the age from 0 to 1. */
@@ -145,6 +152,34 @@ export class Particles {
     }
   }
 
+  /** Everything that glows is light for the land around it. What glows close together is one lamp. */
+  private glow(eye: THREE.Vector3): void {
+    const { lamps } = this;
+    const found = new Map<string, { x: number; y: number; z: number; r: number; g: number; b: number; much: number }>();
+    for (const q of this.list) {
+      if (q.kind !== KIND.glow) continue;
+      const { p, colour } = q;
+      const much = (q.size * (1 + q.grow * q.t)) ** 2 * q.alpha * (1 - q.t);
+      const key = `${Math.round(p.x / APART)},${Math.round(p.y / APART)},${Math.round(p.z / APART)}`;
+      let one = found.get(key);
+      if (!one) found.set(key, (one = { x: 0, y: 0, z: 0, r: 0, g: 0, b: 0, much: 0 }));
+      one.x += p.x * much; one.y += p.y * much; one.z += p.z * much;
+      one.r += colour.r * much; one.g += colour.g * much; one.b += colour.b * much;
+      one.much += much;
+    }
+    const best = [...found.values()].filter((o) => o.much > 0.05).map((o) => ({ o, near: o.much / (400 + (o.x / o.much - eye.x) ** 2 + (o.z / o.much - eye.z) ** 2) })).sort((a, b) => b.near - a.near);
+    for (let i = 0; i < LAMPS; i++) {
+      const o = best[i]?.o;
+      if (!o) {
+        lamps.at[i].w = 0;
+        continue;
+      }
+      // A hundred sparks are not a hundred times as bright as one, or an explosion would turn everything white.
+      lamps.at[i].set(o.x / o.much, o.y / o.much, o.z / o.much, Math.min(26, 0.9 * o.much ** 0.55));
+      lamps.tints[i].set(o.r / o.much, o.g / o.much, o.b / o.much);
+    }
+  }
+
   tick(dt: number, camera: THREE.Camera): void {
     const c = camera.position;
     this.list = this.list.filter((q) => (q.age += dt) < q.life);
@@ -156,6 +191,7 @@ export class Particles {
       // Foam lies under everything else, so it is drawn first.
       q.far = q.p.distanceToSquared(c) + (q.kind === 2 ? 1e7 : 0);
     }
+    if (quality.fire) this.glow(c);
     // Draw the far ones first, so that they blend properly.
     this.list.sort((a, b) => b.far - a.far);
     this.list.forEach((q, i) => {

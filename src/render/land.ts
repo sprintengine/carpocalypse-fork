@@ -8,7 +8,7 @@ import { WATER_Y, type Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { dome, ORDER } from './dome';
 import { Kit } from './kit';
-import { blades, plantGeometry, plantMaterial } from './plants';
+import { blades, grassy, plantGeometry, plantMaterial } from './plants';
 import { LAYER, quality, wetness } from './surface';
 import { boulderGeometry, cliffGeometry, noiseTile, rockGlsl, rockMaterial, Shade, shadeWith, type Stone, SUN_DIR, withLight } from './rock';
 
@@ -413,10 +413,11 @@ export function buildClutter(track: Track, amount: number, reach: number, lush =
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
   // The last ones grow out of the ground, so that nobody sees them appear. Where few are drawn, all of a patch that is drawn anyway stay.
   const near = reach < 100;
-  if (!near) mat.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed *= 1.0 - smoothstep(${(reach * 0.75).toFixed(1)}, ${reach.toFixed(1)}, distance(instanceMatrix[3].xz, cameraPosition.xz));`);
+  mat.onBeforeCompile = (s) => {
+    grassy(s);
+    if (!near) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed *= 1.0 - smoothstep(${(reach * 0.75).toFixed(1)}, ${reach.toFixed(1)}, distance(instanceMatrix[3].xz, cameraPosition.xz));`);
   };
-  if (!near) mat.customProgramCacheKey = () => `clutter ${reach}`;
+  mat.customProgramCacheKey = () => `clutter ${near ? 0 : reach}`;
   const paint = (g: THREE.BufferGeometry, low: string, high: string, h: number): THREE.BufferGeometry => {
     const p = g.attributes.position;
     const c = new THREE.Color();
