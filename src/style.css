@@ -23,10 +23,10 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #place, #speed, #big, #lap { text-shadow: 0 3px 0 rgb(60 20 5 / .55), 0 0 22px rgb(60 20 5 / .35); }
 /* An outline keeps them readable on clouds, snow and lava. */
 #place, #speed, #lap, #tags, #sides time { -webkit-text-stroke: .09em rgb(34 12 5 / .8); paint-order: stroke fill; }
-#place small, #speed small { -webkit-text-stroke-width: .16em; opacity: 1; }
+#place small, #speed small { -webkit-text-stroke-width: .16em; }
 #tags { -webkit-text-stroke-width: 3px; }
 #place { position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(22px, env(safe-area-inset-left)); font-size: clamp(54px, 13vh, 110px); line-height: .85; letter-spacing: -.04em; }
-#place small { font-size: .36em; letter-spacing: 0; opacity: .85; }
+#place small { font-size: .36em; letter-spacing: 0; }
 #lap { position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + clamp(54px, 13vh, 110px)); left: max(24px, env(safe-area-inset-left)); font-size: clamp(20px, 4vh, 32px); }
 #spare { position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + clamp(54px, 13vh, 110px) + clamp(20px, 4vh, 32px) * 1.35); left: max(24px, env(safe-area-inset-left)); display: flex; align-items: center; gap: .4em; padding: .15em .6em .2em .35em; font-size: clamp(14px, 2.6vh, 21px); background: var(--glass); }
 #spare[hidden] { display: none; }
@@ -34,7 +34,7 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #spare.none { background: rgb(190 30 10 / .9); }
 #spare.none svg { opacity: .5; }
 #speed { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); font-size: clamp(44px, 10vh, 88px); line-height: .9; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-#speed small { font-size: .3em; letter-spacing: 0; opacity: .85; }
+#speed small { font-size: .3em; letter-spacing: 0; }
 .touch #speed { top: max(14px, env(safe-area-inset-top)); bottom: auto; right: auto; left: 50%; transform: translateX(-50%); font-size: clamp(30px, 8vh, 56px); }
 /* The boost that somebody has earned. On a phone the pedal shows it. */
 #fuel { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(44px, 10vh, 88px) + 6px); width: clamp(130px, 17vw, 230px); height: clamp(12px, 2vh, 18px); border-radius: 9px; background: rgb(42 20 8 / .75); }
@@ -605,15 +605,16 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 #code b { font-size: var(--big); line-height: .95; letter-spacing: .04em; color: var(--yellow); }
 #code:is(:hover, .at, :focus-visible) b { color: inherit; }
 #code small { font-size: 1em; font-weight: 600; }
-#room .note { left: 50%; translate: -50%; top: calc(6.4vh + min(11.5vh, 11vw) + 2 * clamp(13px, 2.8vh, 22px)); width: max-content; max-width: 60vw; padding: .1em .7em .16em; text-align: center; background: var(--glass); }
+#room .note { left: 50%; translate: -50%; top: calc(6.4vh + min(11.5vh, 11vw) + 2 * clamp(13px, 2.8vh, 22px)); width: max-content; max-width: 42vw; padding: .1em .7em .16em; text-align: center; background: var(--glass); }
 #room .note:empty { display: none; }
+@media (max-height: 420px) { #room .note { font-size: 14px; } }
 #names span { position: absolute; left: 0; top: 0; padding: .02em .5em .1em; white-space: nowrap; font-size: clamp(15px, 3.2vh, 27px); background: var(--glass); }
 #names .wait, #others .wait { opacity: .65; }
 #names .me { color: #ffd21f; }
 /* The people of your own party in a match with others. */
 :is(#names, #others) .mate { color: #7fd4ff; }
 /* The way into another party. */
-#side { position: absolute; right: var(--edge-right); top: 25vh; width: min(27vw, 340px); display: grid; justify-items: end; gap: .25em; text-align: right; font-size: clamp(15px, 3.1vh, 25px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
+#side { position: absolute; right: var(--edge-right); top: 25vh; width: min(27vw, 340px); display: grid; justify-content: end; justify-items: end; gap: .25em; text-align: right; font-size: clamp(15px, 3.1vh, 25px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
 #with { font-size: 1.05em; text-shadow: none; }
 #online:not(:empty) { padding: .1em .6em .16em; font-weight: 600; font-size: .85em; text-shadow: none; background: var(--glass); }
 [data-pad] :is(#room, #pick, #results) .at { outline: 3px solid #fff; outline-offset: 4px; }
@@ -695,6 +696,8 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
   #choices { grid-template-columns: repeat(2, auto); }
   #code { top: 9vh; }
   #room .note { top: calc(12.8vh + 11vw + 2 * clamp(13px, 2.8vh, 22px)); max-width: 94vw; font-size: min(26px, 4.4vw); }
+  #home nav .plate { font-size: min(clamp(19px, 4.2vh, 36px), 7vw); }
+  #swap { bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + clamp(80px, 22vh, 170px) + 16px); }
   #room nav { gap: 10px; }
   #room nav .go { font-size: min(clamp(26px, 6.4vh, 56px), 9vw); }
   #aside, #with { font-size: min(clamp(17px, 3.4vh, 28px), 5vw); }
@@ -753,6 +756,8 @@ body:not(.race) #yard, .settings #yard { display: none; }
 /* Convoy: how far away each teammate is. The slow ones come first, and the last one of the team has a bright edge, because the team is as far as that one. */
 #crew { display: none; }
 .convoy #crew { display: flex; position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; translate: -50%; gap: clamp(6px, .9vw, 14px); font-size: clamp(20px, 4.4vh, 34px); line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 rgb(30 10 5 / .6); }
+/* On a narrow window they get smaller, so that they stay clear of the map. */
+@media (orientation: landscape) { .convoy #crew { font-size: max(17px, min(clamp(20px, 4.4vh, 34px), (50vw - 352px) / 7.45)); } }
 #crew div { position: relative; display: grid; justify-items: center; align-content: start; gap: .12em; width: 3.5em; padding: .2em 0 .22em; background: rgb(24 14 18 / .62); border-bottom: .16em solid transparent; }
 #crew b { font-size: .85em; white-space: nowrap; }
 #crew svg { width: 1.7em; overflow: visible; }
