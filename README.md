@@ -101,10 +101,14 @@ round it. Each of the other maps has three places for it, and every race picks o
 
 The same cast of bots comes to every race, each with a name, a vehicle, a look and a temper of its own. The angrier one is, the
 more rams, chains, blades and horns are bolted on. The furious ones drive in red and black with burning eyes, the calm ones in
-blue and green, and the rest in yellow, gold and grey. The five that are closest have their name above them, in red for the furious ones. Crow, on a black bike with horns, is one to look out for. The parts themselves change nothing about how a vehicle drives. You buy the same parts for yourself with the points that every finished race earns: more for a better place, and a little for
-each stunt. The skulls beside the name of a race map say how hard it is. Two skulls pay 1.5 times the points, and three pay
-twice as much. Parts in the garage fit all five vehicles, and friends see them in a race. Points and parts stay in the browser
-that earned them.
+blue and green, and the rest in yellow, gold and grey. The five that are closest have their name above them, in red for the furious ones. Look out for
+Crow, all in black, and Roxy, in red: both ride a chopper with horns, chains and a skull. The parts themselves change nothing about how a vehicle drives.
+
+You buy the same parts for yourself with the dollars that every finished race earns: $300 for the first place, less for the others, and a little for
+each stunt. The skulls beside the name of a race map say how hard it is. Two skulls pay 1.5 times the money, and three pay
+twice as much. Parts in the garage fit all five vehicles, and friends see them in a race. The one thing that fits only the bike is the chopper, for $10,000.
+It comes with chrome and all in black, and you can switch between the two and the bike as you like. It is half as long again as the bike and has its own shape in a crash, but
+it is as fast, as heavy and as good in a bend. Money and parts stay in the browser that earned them.
 
 The front of every vehicle is armoured. Whoever rams with the nose feels less than half of the crash, and whoever is hit on the
 side or from behind feels a third more.
@@ -125,7 +129,7 @@ then there are only ten seconds to go. A draw is settled by lot. When nobody vot
 Somebody who races alone picks from the same cards.
 
 As long as anybody is still on the way, bot or person, the results have a button to watch the rest of the race. The picture starts with whoever leads, and a tap or a key goes on to the next one.
-Results goes back at any time, and once nobody drives any more they come back by themselves. The points and the vote stay as they were. Alone, the time to the next race stands still meanwhile. With friends the race goes on for
+Results goes back at any time, and once nobody drives any more they come back by themselves. The money and the vote stay as they were. Alone, the time to the next race stands still meanwhile. With friends the race goes on for
 whoever watches, until everybody has arrived, but for at most two minutes after the last person was through. The others see who is watching, and when all of them press Start now it ends at once.
 
 Whoever is still driving can vote once they are through. In a party anybody can also pick something else by hand, which ends the vote. In an open match only
@@ -156,7 +160,7 @@ The ring moves every 40 seconds, and for the last eight an arrow and a second ri
 the ring goes to both, so over a match neither team is nearer. The ring has the colour of whoever holds it, with teeth when that is the other team. While both are in it,
 pieces in both colours chase each other around it and nobody gets anything. Whoever is wrecked, in the air or still safe after a new start does not count.
 
-Health, wrecks and new starts work as in capture the flag. The points that people earn depend on how long they were in the ring and on whom they broke, so standing around earns nothing.
+Health, wrecks and new starts work as in capture the flag. The dollars that people earn depend on how long they were in the ring and on whom they broke, so standing around earns nothing.
 Two bots of a team hold the ring, two go for whoever comes near it, and one leaves early for the next place. Whatever people do already, the bots leave to them.
 
 ### Last One Rolling
@@ -168,7 +172,7 @@ Whoever is last has a bomb with a burning fuse on the roof, which everybody sees
 edge glows red, the clock is large, and the beeps get faster and faster. All of that is gone a moment after they pass somebody, so two who are side by side do not make it flicker. What counts is who is
 last when the clock reaches zero, as the server sees it. A bot that is last uses all that it has, and those just ahead of it get in its way, but not in an easy game.
 
-Whoever is out watches the others, also when they play alone, and can go to the results or race again at any time. Going out within the first two minutes pays only a part of the points. People can jump in until shortly before the first one goes.
+Whoever is out watches the others, also when they play alone, and can go to the results or race again at any time. Going out within the first two minutes pays only a part of the money. People can jump in until shortly before the first one goes.
 
 ### Tanker Heist
 

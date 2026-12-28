@@ -54,7 +54,7 @@ import { VoteCards, type Vote } from './vote';
 import { screenNow } from './screen';
 import { Settings } from './settings';
 import { through, Watch } from './watch';
-import { CAST, characterOf, isBite, moodOf, namesOf, type Bite } from './sim/cast';
+import { characterOf, isBite, moodOf, namesOf, type Bite } from './sim/cast';
 import { moveOf } from './sim/moves';
 import { CHAINED, gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
@@ -87,11 +87,9 @@ let faces: string[] = [];
 let late: number[] = [];
 /** What the people on this grid wear. The bots have their own. */
 let worn: Gear[] = [];
-/** The bot whose vehicle this is, as a number in the cast. */
-const outfitOf = (id: number): number => (race?.crew ? CAST.indexOf(race.castOf(id)) : id);
 /** Whoever jumped in has the parts of the vehicle that they took, but their own chains. */
 const wears = (id: number): Outfit => {
-  const { tyres: _, ...parts } = worn[id] ?? gearOf(outfitOf(id));
+  const { tyres: _, ...parts } = worn[id] ?? race?.outfitOf(id) ?? gearOf(id);
   return race?.racers[id]?.vehicle.chains ? { ...parts, tyres: CHAINED } : parts;
 };
 /** The names of everybody in a convoy, where a person can have the name of a bot from the room. */
@@ -871,7 +869,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   camera.clearViewOffset();
   raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
   mine = friends?.you ?? 0;
-  race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides);
+  race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn);
   race.chain(friends?.chained ?? (worn[0].tyres ? [0] : []));
   actors = new Actors(race, lean, wears, gfx.tracks);
   scene.add(actors.group);

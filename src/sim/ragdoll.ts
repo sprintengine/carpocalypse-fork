@@ -45,6 +45,12 @@ export const BIKE_POSE = pose(v3(0, 0.72, -0.3), {
   armL: v3(0.55, -0.55, 0.75), armR: v3(-0.55, -0.55, 0.75), handL: v3(-0.1, -0.35, 1), handR: v3(0.1, -0.35, 1),
   thighL: v3(0.35, -0.5, 1), thighR: v3(-0.35, -0.5, 1), shinL: v3(0, -1, -0.45), shinR: v3(0, -1, -0.45),
 });
+/** On the chopper they sit low and far back, with their arms up and their feet out in front. */
+export const CHOPPER_POSE = pose(v3(0, 0.42, -0.71), {
+  torso: v3(0, 1, 0.02), head: v3(0, 1, 0.14),
+  armL: v3(0.46, 0.13, 0.87), armR: v3(-0.46, 0.13, 0.87), handL: v3(0.1, 0.7, 0.69), handR: v3(-0.1, 0.7, 0.69),
+  thighL: v3(0.34, 0.08, 1), thighR: v3(-0.34, 0.08, 1), shinL: v3(0.05, -0.75, 0.75), shinR: v3(-0.05, -0.75, 0.75),
+});
 export const SEAT_POSE = pose(v3(0, 0, 0), {
   torso: v3(0, 1, -0.12), head: v3(0, 1, 0.05),
   armL: v3(0.25, -0.7, 0.6), armR: v3(-0.25, -0.7, 0.6), handL: v3(-0.3, 0.25, 1), handR: v3(0.3, 0.25, 1),
@@ -58,9 +64,9 @@ export class Ragdoll {
   readonly bodies = {} as Record<Part, RAPIER.RigidBody>;
   age = 0;
 
-  constructor(R: typeof RAPIER, private readonly world: RAPIER.World, pos: V3, rot: Q4, vel: V3, seed: number, kind: VehicleKind = 'bike') {
+  constructor(R: typeof RAPIER, private readonly world: RAPIER.World, pos: V3, rot: Q4, vel: V3, seed: number, kind: VehicleKind = 'bike', chopper = false) {
     const seat = kind === 'bike' ? v3() : SEATS[kind];
-    const sitting = kind === 'bike' ? BIKE_POSE : SEAT_POSE;
+    const sitting = kind !== 'bike' ? SEAT_POSE : chopper ? CHOPPER_POSE : BIKE_POSE;
     const wob = (n: number): number => Math.sin(seed * 12.9898 + n * 78.233) * 3.5;
     PARTS.forEach((part, i) => {
       const s = PART_SIZE[part];

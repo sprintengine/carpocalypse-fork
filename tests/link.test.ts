@@ -54,6 +54,8 @@ test('a phone that was asleep comes back to the race and to the room', () => {
   b.hidden = b.dead = false;
   b.link.wake();
   net.run(5);
+  // Whoever is put back on the road at this very moment is there a little later on the other screen.
+  if (b.race!.racers[1].wait) net.run(0.5);
   expect(gap(place(b, 1), place(a, 1))).toBeLessThan(5);
   for (const f of [a, b]) f.link.back();
   net.run(2);

@@ -4,7 +4,7 @@ import { portraitOf } from './faces';
 import { free } from './render/kit';
 import { flat, underneath } from './render/under';
 import { livery, buildSeatedRider, buildPart, buildVehicle, type VehicleModel } from './render/models';
-import { PRICE, type Garage } from './garage';
+import { cash, PRICE, type Garage } from './garage';
 import { WORDS } from './modes';
 import { Pick } from './pick';
 import { screenNow } from './screen';
@@ -12,7 +12,7 @@ import { CREW_PAINT, gone } from './sim/crew';
 import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
 import { MAPS, type MapId, type Mode } from './sim/maps';
 import type { Track } from './sim/track';
-import { alwaysChained, chainedTop, CHAINS, KINDS, SPECS, type VehicleKind } from './sim/vehicle';
+import { alwaysChained, chainedTop, CHAINS, KINDS, specOf, SPECS, type VehicleKind } from './sim/vehicle';
 
 export type Lobby = Extract<Tell, { t: 'room' }>;
 export type Screen = 'home' | 'pick' | 'garage' | 'room';
@@ -24,6 +24,9 @@ const ABOUT: Record<VehicleKind, { name: string; line: string; far: number; top:
   truck: { name: 'Goliath', line: 'A truck behind a plough. Slow to start, but its chains hold on oil.', far: 9.6, top: 2.5 },
   tanker: { name: 'Juggernaut', line: 'A war rig full of oil. Hard to stop, and nobody wants to be behind it.', far: 12.6, top: 2.9 },
 };
+/** The chopper stands in for the bike, and only looks different. */
+const CHOPPER = { name: 'Chopper', line: 'Long, low and loud. It goes just like the Banshee.', far: 6.6, top: 1.7 };
+const aboutOf = (kind: VehicleKind, gear: Gear = {}): typeof CHOPPER => (kind === 'bike' && gear.frame ? CHOPPER : ABOUT[kind]);
 /** The special move of each vehicle, in a few words. */
 const DOES: Record<VehicleKind, [name: string, what: string]> = {
   jeep: ['Missile', 'chases whoever is ahead'],
@@ -33,7 +36,7 @@ const DOES: Record<VehicleKind, [name: string, what: string]> = {
   tanker: ['Oil slick', 'everybody behind you slides'],
 };
 const CALLED: Record<PartName, string> = {
-  bar: 'Ram bar', wedge: 'Wedge', plough: 'Plough', plates: 'Scrap plates', chains: 'Chains', saws: 'Saw blades',
+  bar: 'Ram bar', wedge: 'Wedge', plough: 'Plough', plates: 'Scrap plates', chains: 'Chains', saws: 'Saw blades', chopper: 'Chopper', black: 'Black chopper',
   flag: 'Torn flag', spikes: 'Spikes', claws: 'Claws', horns: 'Horns', skull: 'Skull',
 };
 /** How each vehicle compares with the others, from a tenth to a full bar. The scale leaves room for what chains on the tyres change. */
@@ -242,6 +245,8 @@ export class Menu {
   choose(kind: VehicleKind, way = Math.sign(KINDS.indexOf(kind) - KINDS.indexOf(this.kind))): void {
     if (kind === this.kind) return;
     this.kind = kind;
+    // Nobody should buy a chopper that they no longer see.
+    if (this.garage.shown.frame !== this.garage.kept.worn.frame) this.garage.trying = null;
     this.park(way);
     this.write();
     this.onKind(kind);
@@ -262,8 +267,8 @@ export class Menu {
 
   build(kind: VehicleKind, colour: number, gear?: Gear): VehicleModel {
     const model = buildVehicle(kind, colour, gear);
-    if (kind === 'bike') model.tilt.add(buildSeatedRider(colour));
-    const s = SPECS[kind];
+    if (kind === 'bike') model.tilt.add(buildSeatedRider(colour, !!gear?.frame));
+    const s = specOf(kind, !!gear?.frame);
     const dark = new THREE.Mesh(flat, underneath);
     dark.scale.set((s.wheelX + s.wheelR) * 2.5, 1, (s.front + s.wheelR) * 2.6);
     dark.position.y = s.wheelY - s.wheelR + 0.02;
@@ -398,7 +403,7 @@ export class Menu {
 
   /** Writes everything that does not change from frame to frame. */
   private write(): void {
-    const about = ABOUT[this.kind];
+    const about = aboutOf(this.kind, this.garage.shown);
     const always = alwaysChained(this.kind);
     const chained = !!this.garage.kept.worn.tyres;
     $('#about h2').textContent = about.name;
@@ -422,19 +427,20 @@ export class Menu {
       b.replaceChildren(...[who === undefined ? null : portraitOf(this.faceOf(who))].filter((f) => f !== null));
     }
     const { trying, kept } = this.garage;
-    $('#points').textContent = `${kept.points} points`;
+    $('#money').textContent = cash(kept.dollars);
     const worn = Object.values(this.garage.shown) as PartName[];
     for (const b of document.querySelectorAll<HTMLElement>('#parts button')) {
       const part = b.dataset.part as PartName;
-      b.textContent = kept.owned.includes(part) ? '' : String(PRICE[part]);
+      b.hidden = this.kind !== 'bike' && (PARTS_OF.frame as readonly string[]).includes(part);
+      b.textContent = kept.owned.includes(part) ? '' : cash(PRICE[part]);
       b.ariaLabel = [CALLED[part], b.textContent].filter(Boolean).join(', ');
       b.ariaPressed = String(worn.includes(part));
     }
     const buy = $<HTMLButtonElement>('#buy');
     buy.hidden = !trying;
-    const short = trying ? PRICE[trying] - kept.points : 0;
+    const short = trying ? PRICE[trying] - kept.dollars : 0;
     buy.disabled = short > 0;
-    buy.textContent = short > 0 ? `${short} more points` : 'Buy';
+    buy.textContent = short > 0 ? `${cash(short)} more` : 'Buy';
     const l = this.lobby;
     $('#race').textContent = l ? 'Ready' : this.pick.mode === 'race' ? 'Race' : 'Play';
     $('#onward').textContent = !l ? 'Next' : this.changing ? 'Done' : 'Find match';
@@ -498,7 +504,7 @@ export class Menu {
     for (const p of this.grid) p.model.root.visible = this.screen === 'room';
     if (this.screen === 'garage') {
       this.spin += dt * 0.35;
-      this.far += (ABOUT[this.kind].far * (portrait ? 1.5 : 1) - this.far) * Math.min(1, dt * 7);
+      this.far += (aboutOf(this.kind, this.garage.shown).far * (portrait ? 1.5 : 1) - this.far) * Math.min(1, dt * 7);
       for (const s of [...this.shown]) {
         const t = ease((now - s.at) / 450);
         const away = s.from * (s.leaving ? t : 1 - t) * 11;
