@@ -14,7 +14,7 @@ const MAIN: P[] = [
 ];
 const RIVER_JUMP: P[] = [
   [-100, 203, 8], [-40, 186, 9], [2, 140, 10], [34, 90, 9], [84, 66, 7], [130, 54, 4], [172, 52, 1.3], [226, 78, 8],
-  [292, 128, 17],
+  [262, 101, 13.2], [290, 109, 16.7], [313, 104, 19],
 ];
 const CLIFF_DROP: P[] = [
   [115, -200, 46], [45, -174, 45], [-12, -156, 44], [-70, -144, 32], [-140, -132, 27], [-200, -138, 25],
@@ -147,11 +147,11 @@ export const canyon: MapData = {
   half: [400, 290],
   main: { points: MAIN, half: 10 },
   // Rolling bumps on the low road, and three jumps along the plateau and the forest.
-  bumps: (s) => wave(s, 196, 292, 0.9, 24) + wave(s, 984, 1020, 2.6, 36) + wave(s, 1220, 1256, 2.3, 36) + wave(s, 1292, 1346, 0.45, 18),
+  bumps: (s) => wave(s, 196, 292, 0.7, 24) + wave(s, 976, 1028, 2.6, 52) + wave(s, 1212, 1262, 2.3, 50) + wave(s, 1292, 1346, 0.45, 18),
   branches: [
-    { name: 'river-jump', points: RIVER_JUMP, half: 8, jump: { at: [4, 136, 0], gap: 36, ramp: 26, rise: 5.2, landRise: 0, land: 34, climb: 24 } },
-    { name: 'cliff-drop', points: CLIFF_DROP, half: 10, jump: { at: [-16, -155, 0], gap: 24, ramp: 14, rise: 2.4, landRise: 0.8, land: 36 } },
-    { name: 'pillar', points: PILLAR, half: 8, jump: { at: [-26, -36, 0], gap: 42, ramp: 14, rise: 1.6, landRise: 3, land: 40 } },
+    { name: 'river-jump', points: RIVER_JUMP, half: 8, jump: { at: [4, 136, 0], gap: 36, ramp: 26, rise: 5.2, landRise: 0, land: 34, climb: 24, slope: 8 } },
+    { name: 'cliff-drop', points: CLIFF_DROP, half: 10, jump: { at: [-16, -155, 0], gap: 24, ramp: 14, rise: 2.4, landRise: 0.8, land: 36, slope: 2.5 } },
+    { name: 'pillar', points: PILLAR, half: 8, jump: { at: [-26, -36, 0], gap: 42, ramp: 14, rise: 1.6, landRise: 3, land: 40, slope: 3 } },
     { name: 'start road', points: START_WAY, half: START_ROAD, start: 'right' },
   ],
   river: RIVER,

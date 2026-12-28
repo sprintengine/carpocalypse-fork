@@ -1,9 +1,10 @@
-/** What is bolted to a vehicle, one thing for each place. Only the chains on the tyres change how it drives. */
+/** What is bolted to a vehicle, one thing for each place. The `frame` is another bike, with chrome or all in black, and nobody sees it on anything else. Of the rest, only the chains on the tyres change how it drives. */
 export const PARTS_OF = {
   front: ['bar', 'wedge', 'plough'],
   sides: ['plates', 'chains', 'saws'],
   top: ['flag', 'spikes', 'claws'],
   trophy: ['horns', 'skull'],
+  frame: ['chopper', 'black'],
 } as const;
 export type Place = keyof typeof PARTS_OF;
 /** The chains on the tyres are free, so they are not one of the parts that people buy. */
@@ -19,7 +20,7 @@ const WORN: Outfit[] = [
   { front: 'bar', sides: 'chains' }, { front: 'wedge', sides: 'plates', top: 'flag' },
   { front: 'wedge', sides: 'chains', top: 'spikes', trophy: 'skull', fury: true }, { front: 'bar', sides: 'saws', top: 'claws', trophy: 'skull', fury: true },
   { front: 'plough', sides: 'chains', top: 'spikes', trophy: 'skull', fury: true }, { front: 'plough', sides: 'chains', top: 'claws', trophy: 'horns', fury: true },
-  { front: 'wedge', sides: 'chains', top: 'flag' }, { front: 'bar', sides: 'plates', top: 'spikes' },
+  { front: 'plough', sides: 'chains', top: 'claws', trophy: 'horns', frame: 'chopper', fury: true }, { front: 'wedge', sides: 'chains', top: 'spikes', trophy: 'horns', frame: 'black', fury: true },
   { front: 'bar' }, { top: 'flag' },
   { front: 'wedge', sides: 'saws', top: 'spikes', trophy: 'horns', fury: true }, { front: 'plough', sides: 'chains', top: 'spikes', trophy: 'horns', fury: true },
   { front: 'bar', top: 'flag' }, { front: 'plough', sides: 'plates' },

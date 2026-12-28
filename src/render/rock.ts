@@ -8,6 +8,12 @@ import type { Track, World } from '../sim/track';
 import { LAYER, quality, surfaceGlsl, surfaces } from './surface';
 
 export const SUN_DIR = new THREE.Vector3(-0.62, 0.52, 0.46).normalize();
+/** Puts the sun this high for the next map, as the height over the length of its shadows. It always shines from the same side. Call it before anything of the map is built. */
+export function raise(up = AFTERNOON): void {
+  const flat = Math.hypot(SUN_DIR.x, SUN_DIR.z);
+  SUN_DIR.set(SUN_DIR.x / flat, up, SUN_DIR.z / flat).normalize();
+}
+const AFTERNOON = 0.52 / Math.hypot(0.62, 0.46);
 export const HAZE = new THREE.Color('#b4d6ea');
 const glsl = (v: THREE.Vector3): string => `vec3(${v.x.toFixed(4)}, ${v.y.toFixed(4)}, ${v.z.toFixed(4)})`;
 
@@ -314,6 +320,28 @@ vec3 plank(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
 }
 `;
 
+/** The mesas along the railway: level bands of deep red, orange and cream, with dark stains running down over them. It needs the code for sandstone as well. */
+export const MESA_GLSL = /* glsl */ `
+vec3 mesa(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
+  float side = step(abs(n.x), abs(n.z)), top = smoothstep(0.62, 0.86, n.y);
+  vec2 wall = mix(w.zy, w.xy, side);
+  mat2 dWall = stepWall(1.0 - side);
+  float y = w.y + (fb(w.xz * 0.045, stepFlat() * 0.045) - 0.5) * 4.5, grain = fb(wall * 0.9, dWall * 0.9);
+  float thick = vn(vec2(y * 0.42, 3.7), stepUp(0.42)), thin = vn(vec2(y * 1.6, 19.1), stepUp(1.6)), run = fb(vec2(wall.x * 0.62, wall.y * 0.05 + 7.0), wider(dWall, vec2(0.62, 0.05)));
+  float some = smoothstep(0.42, 0.58, fb(wall * vec2(0.12, 0.05) + 5.0, wider(dWall, vec2(0.12, 0.05))));
+  float joint = (1.0 - smoothstep(0.01, 0.10, stones(vec2(wall.x * 0.15 + fb(wall * 0.2, dWall * 0.2) * 1.4, y * 0.05), wider(dWall, vec2(0.15, 0.05))).x)) * some * (1.0 - top);
+  vec3 col = mix(vec3(0.60,0.17,0.10), vec3(0.93,0.42,0.17), smoothstep(0.30, 0.62, thick * 0.8 + grain * 0.2));
+  col = mix(col, vec3(1.0,0.79,0.55), smoothstep(0.60, 0.67, thick) * 0.78);
+  col = mix(col, vec3(1.0,0.72,0.46), smoothstep(0.64, 0.72, thin) * 0.55);
+  col = mix(col, vec3(0.43,0.12,0.10), smoothstep(0.34, 0.27, thin) * 0.55);
+  col *= mix(vec3(1.0), vec3(0.62,0.50,0.52), smoothstep(0.52, 0.72, run) * (1.0 - top) * 0.8);
+  col = mix(col, vec3(0.97,0.55,0.27) * (0.9 + 0.2 * grain), top * 0.85);
+  col *= mix(vec3(1.0), vec3(0.42,0.30,0.34), joint * 0.8);
+  hgt = thick * 0.8 + smoothstep(0.3, 0.7, thin) * 0.5 + grain * 0.3 - joint * 0.5;
+  return rockFace(col, w, n, far, bend);
+}
+`;
+
 /** Adds the baked shade: `vL.x` is how much sun arrives, and `vL.y` is how open the sky is. */
 export function shadeWith(s: { fragmentShader: string; uniforms: Record<string, THREE.IUniform> }): void {
   s.uniforms.uTile = { value: noiseTile() };
@@ -322,8 +350,8 @@ export function shadeWith(s: { fragmentShader: string; uniforms: Record<string, 
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vL.x; reflectedLight.directSpecular *= vL.x; reflectedLight.indirectDiffuse *= vL.y; reflectedLight.indirectSpecular *= vL.y;');
 }
 
-export type Stone = 'sand' | 'snow' | 'basalt' | 'bark' | 'ruin' | 'damp' | 'strata' | 'bone' | 'carved' | 'plank' | 'wet';
-const FACE: Partial<Record<Stone, string>> = { basalt: BASALT_GLSL, wet: WET_GLSL, bark: JUNGLE_GLSL, ruin: JUNGLE_GLSL, strata: DUNES_GLSL, bone: DUNES_GLSL, carved: DUNES_GLSL, plank: DUNES_GLSL };
+export type Stone = 'sand' | 'snow' | 'basalt' | 'bark' | 'ruin' | 'damp' | 'strata' | 'bone' | 'carved' | 'plank' | 'wet' | 'mesa';
+const FACE: Partial<Record<Stone, string>> = { basalt: BASALT_GLSL, wet: WET_GLSL, bark: JUNGLE_GLSL, ruin: JUNGLE_GLSL, strata: DUNES_GLSL, bone: DUNES_GLSL, carved: DUNES_GLSL, plank: DUNES_GLSL, mesa: MESA_GLSL };
 export function rockMaterial(size = 1, local = false, kind: Stone = 'sand'): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'wet' ? 0.5 : 0.92 });
   m.customProgramCacheKey = () => `rock${size}${local}${kind}`;

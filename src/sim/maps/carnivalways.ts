@@ -1,4 +1,5 @@
 import { lerp, smoothstep } from '../noise';
+import { farOf } from './along';
 import { beside, hill, LAP, onLap, read, STEP, type Table } from './carnivalroute';
 import type { P, Way } from './map';
 import { START_ROAD, startRoad } from './startroad';
@@ -56,7 +57,7 @@ const strands = (): Strand[] => [
   high('roofs', 'stalls', -1, [[26, 0], [96, 5]], [60, 200]), alley('alley', 'stalls', 1, { strips: [100, 230] }),
   alley('cheek', 'clown', 1, { kicks: [150], strips: [95, 200] }),
   alley('teacups', 'wheel', 1), alley('swans', 'wheel', -1, { strips: [92, 200] }),
-  high('coaster', 'coaster', 1, [[20, 0], [100, 11], [146, 7.5], [192, 11.5], [238, 7.5], [308, 11]], [36, 150, 244]),
+  high('coaster', 'coaster', 1, [[34, 0], [106, 11], [146, 7.5], [192, 11.5], [238, 7.5], [308, 11]], [36, 150, 244]),
   alley('cannon', 'coaster', -1, { colour: LINES.cut, half: CUT, strips: [120], leap: { d: 158, length: 38, rise: 2.9 } }),
   alley('dodgems', 'spin', 1), alley('hoopla', 'spin', -1, { strips: [86, 170] }),
   alley('ducks', 'pond', -1), alley('flume', 'pond', 1, { kicks: [160], strips: [90, 210] }),
@@ -65,12 +66,6 @@ const strands = (): Strand[] => [
 const CUTS: { name: string; from: Place }[] = [{ name: 'mouth', from: 'clown' }, { name: 'ghost train', from: 'ghost' }];
 /** How far along the short cut the teeth of the clown are, in metres. */
 export const TEETH = 118;
-
-/** How far along a row of points each of them is. */
-export function farOf(points: readonly P[]): number[] {
-  let d = 0;
-  return points.map(([x, z], i) => (d += i ? Math.hypot(x - points[i - 1][0], z - points[i - 1][1]) : 0));
-}
 
 function mainWays(): Way[] {
   return NAMES.map((from, i) => {

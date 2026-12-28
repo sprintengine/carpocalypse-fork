@@ -55,6 +55,13 @@ export const SPECS: Record<VehicleKind, Spec> = {
   tanker: { mass: 3500, half: v3(1.12, 0.95, 3.2), boxY: 0.9, wheelR: 0.78, wheelX: 1.25, front: 2.25, rear: -2, wheelY: -0.42, travel: 0.55, accel: 9.8, vmax: 29.7, grip: 1.42, tail: 0.66, steer: 0.55, hind: 0.5, pull: 0.3, boost: { seconds: 6, top: 1.2 } },
 };
 
+/**
+ * The chopper that people can buy instead of the bike. It has the same engine, weight and tyres, and only its shape is different: it is
+ * half as long again, and its wheels are further apart.
+ */
+export const CHOPPER: Spec = { ...SPECS.bike, half: v3(0.26, 0.42, 1.2), front: 1.21, rear: -1.21 };
+export const specOf = (kind: VehicleKind, chopper = false): Spec => (chopper && kind === 'bike' ? CHOPPER : SPECS[kind]);
+
 export interface Controls {
   throttle: number;
   brake: number;
@@ -227,7 +234,10 @@ export interface Wheel {
 }
 
 export class Vehicle {
-  readonly spec: Spec;
+  /** The numbers of its kind, or those of the chopper. */
+  get spec(): Spec {
+    return specOf(this.kind, this.chopper);
+  }
   readonly body: RAPIER.RigidBody;
   readonly wheels: Wheel[] = [];
   steerAngle = 0;
@@ -383,8 +393,10 @@ export class Vehicle {
     readonly kind: VehicleKind,
     pos: V3,
     yaw: number,
+    /** Its driver has the chopper. It counts only while they are on a bike, but they keep it for when they are on one again. */
+    readonly chopper = false,
   ) {
-    const s = (this.spec = SPECS[kind]);
+    const s = this.spec;
     this.body = world.createRigidBody(
       R.RigidBodyDesc.dynamic()
         .setTranslation(pos.x, pos.y, pos.z)
@@ -429,8 +441,8 @@ export class Vehicle {
       mass,
       // A truck and a tanker are tall, so their weight sits lower. Otherwise they roll over in every fast bend.
       v3(0, { bike: 0, jeep: -0.12, buggy: -0.12, truck: -0.4, tanker: -0.75 }[this.kind], 0),
-      // Most of the oil lies near the middle, or the tanker would hardly turn at all.
-      v3(m * (h * h + l * l) * 1.3, m * (w * w + l * l) * (this.kind === 'tanker' ? 0.8 : 1.15) * this.weighs.inertia, m * (w * w + h * h) * 1.9),
+      // Most of the oil lies near the middle, or the tanker would hardly turn at all. The chopper turns as easily as the shorter bike.
+      v3(m * (h * h + l * l) * 1.3, m * (w * w + l * l) * (this.spec === CHOPPER ? 0.5 : this.kind === 'tanker' ? 0.8 : 1.15) * this.weighs.inertia, m * (w * w + h * h) * 1.9),
       { x: 0, y: 0, z: 0, w: 1 },
     ];
   }

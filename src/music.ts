@@ -25,6 +25,7 @@ export type Track = keyof typeof TRACKS;
  */
 export const RACES = {
   canyon: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs'],
+  runaway: ['pressurized-frame', 'chugging-syncopated-riffs', 'dusty-recklessness'],
   snowpark: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2', 'frantic-descent-two'],
   cauldron: ['digital-necrosis', 'chugging-syncopated-riffs'],
   jungle: ['chugging-syncopated-riffs', 'dusty-recklessness', 'pressurized-frame'],

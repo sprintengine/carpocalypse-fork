@@ -1,27 +1,35 @@
 import { CHAINED, gearFrom, PARTS_OF, PLACES, type Gear, type PartName, type Place } from './sim/gear';
 import type { Skulls } from './sim/maps/map';
 
-/** What each part costs. The first is about one good race, and the last about five. */
+/** What each part costs, in dollars. The first is about one good race, and the last about five. The chopper is something to save up for, and whoever buys one of the two gets both. */
 export const PRICE: Record<PartName, number> = {
-  bar: 100, wedge: 250, plough: 450,
-  plates: 150, chains: 200, saws: 500,
-  flag: 100, spikes: 200, claws: 300,
-  horns: 250, skull: 400,
+  bar: 300, wedge: 750, plough: 1350,
+  plates: 450, chains: 600, saws: 1500,
+  flag: 300, spikes: 600, claws: 900,
+  horns: 750, skull: 1200,
+  chopper: 10_000, black: 10_000,
 };
+/** An amount as people read it. */
+export const cash = (n: number): string => `$${n.toLocaleString('en-US')}`;
 /** What each of their stunts in a race is worth, and the most that all of them add up to. */
-const STUNT = { each: 3, most: 30 };
+const STUNT = { each: 9, most: 90 };
 
-/** How many times the points a race on a harder map pays. */
+/** How many times the money a race on a harder map pays. */
 const TIMES: Record<Skulls, number> = { 1: 1, 2: 1.5, 3: 2 };
 
-/** The points for a race. Everybody who gets to the finish earns some. Capture the flag has no skulls and pays them once. `part` is less than 1 for whoever went out early. */
+/** The dollars for a race. Everybody who gets to the finish earns some. Capture the flag has no skulls and pays them once. `part` is less than 1 for whoever went out early. */
 export function earned(place: number, stunts: number, skulls: Skulls = 1, part = 1): number {
-  const base = place < 4 ? [100, 85, 75][place - 1] : Math.max(10, 74 - (place - 3) * 4);
+  const base = place < 4 ? [300, 255, 225][place - 1] : Math.max(30, 222 - (place - 3) * 12);
   return Math.round((base + Math.min(STUNT.most, stunts * STUNT.each)) * TIMES[skulls] * part);
 }
 
+/** People used to earn points. Each of them became this many dollars, and so did the prices. */
+const POINT = 3;
+/** Points were under `garage`. A page that is still open from back then goes on writing there, and must not wipe the money. */
+const KEY = 'wallet';
+
 interface Kept {
-  points: number;
+  dollars: number;
   owned: PartName[];
   worn: Gear;
   /** The race that they were paid for last. */
@@ -29,9 +37,10 @@ interface Kept {
 }
 const placeOf = (part: PartName): Place => PLACES.find((p) => (PARTS_OF[p] as readonly string[]).includes(part))!;
 
-function parsed(text: string | null): Partial<Record<keyof Kept, unknown>> | null {
+type Stored = Partial<Record<keyof Kept | 'points', unknown>> | null;
+function parsed(text: string | null): Stored {
   try {
-    return JSON.parse(text ?? '') as Partial<Record<keyof Kept, unknown>> | null;
+    return JSON.parse(text ?? '') as Stored;
   } catch {
     // They have not earned anything yet.
     return null;
@@ -44,11 +53,12 @@ export function keptFrom(text: string | null): Kept {
   const list = Array.isArray(x?.owned) ? (x.owned as unknown[]) : [];
   const owned = (Object.keys(PRICE) as PartName[]).filter((p) => list.includes(p));
   const worn = Object.fromEntries(Object.entries(gearFrom(x?.worn)).filter(([, p]) => p === CHAINED || owned.includes(p))) as Gear;
-  const points = Number.isSafeInteger(x?.points) && (x!.points as number) > 0 ? (x!.points as number) : 0;
-  return { points, owned, worn, paid: Number(x?.paid) || 0 };
+  const whole = (n: unknown): number => (Number.isSafeInteger(n) && (n as number) > 0 ? (n as number) : 0);
+  const dollars = x?.dollars === undefined ? whole(x?.points) * POINT : whole(x.dollars);
+  return { dollars, owned, worn, paid: Number(x?.paid) || 0 };
 }
 
-/** The points and the parts that somebody has. They stay on this device, and fit every vehicle. */
+/** The money and the parts that somebody has. They stay on this device, and the parts fit every vehicle, but for the chopper. */
 export class Garage {
   /** What they are trying on without owning it. */
   trying: PartName | null = null;
@@ -58,11 +68,11 @@ export class Garage {
 
   /** This always reads the store, because the game may be open in two tabs. */
   get kept(): Kept {
-    return keptFrom(this.store.getItem('garage'));
+    return keptFrom(this.store.getItem(KEY) ?? this.store.getItem('garage'));
   }
 
   private keep(k: Kept): void {
-    this.store.setItem('garage', JSON.stringify(k));
+    this.store.setItem(KEY, JSON.stringify(k));
   }
 
   /** What the vehicle in the garage looks like right now. */
@@ -72,9 +82,9 @@ export class Garage {
   }
 
   /** Pays for a race, but only once, because the end of a race with friends comes back when the page loads again. */
-  earn(points: number, race: number): void {
+  earn(dollars: number, race: number): void {
     const k = this.kept;
-    if (k.paid !== race) this.keep({ ...k, points: k.points + points, paid: race });
+    if (k.paid !== race) this.keep({ ...k, dollars: k.dollars + dollars, paid: race });
   }
 
   /** Puts on what they own or takes it off again, and tries on what they do not own. */
@@ -107,10 +117,11 @@ export class Garage {
   buy(): boolean {
     const part = this.trying;
     const k = this.kept;
-    if (!part || k.points < PRICE[part]) return false;
+    if (!part || k.dollars < PRICE[part]) return false;
     this.trying = null;
     const worn = { ...k.worn, [placeOf(part)]: part } as Gear;
-    this.keep({ ...k, points: k.points - PRICE[part], owned: k.owned.includes(part) ? k.owned : [...k.owned, part], worn });
+    const got: readonly PartName[] = placeOf(part) === 'frame' ? PARTS_OF.frame : [part];
+    this.keep({ ...k, dollars: k.dollars - PRICE[part], owned: [...new Set([...k.owned, ...got])], worn });
     this.onWear(worn);
     return true;
   }

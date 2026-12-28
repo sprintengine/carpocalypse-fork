@@ -4,7 +4,7 @@ import { addBlockColliders, floodAt, type Mode } from './arena';
 import { Bombs, TOLD, type Bomb } from './bombs';
 import { Bots } from './bots';
 import { Calamity } from './calamity';
-import { characterOf, type Bite, type Character } from './cast';
+import { CAST, characterOf, type Bite, type Character } from './cast';
 import { BOOST, buildBoosts, DOUBLE, isDouble, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
 import { addDeckColliders } from './course';
@@ -21,6 +21,7 @@ import { Pickups, type Pickup } from './pickups';
 import { POOL, Practice } from './practice';
 import { Ease, GLIDE, seen } from './glide';
 import { Flags } from './flags';
+import { gearOf, type Gear, type Outfit } from './gear';
 import { Herd } from './herd';
 import { Hill } from './hill';
 import { heistOf } from './heist';
@@ -36,6 +37,7 @@ import type { Rules } from './rules';
 import { HEFT, LIGHT, SADDLE } from './weight';
 import { BURST, Style, type Award, type Way } from './style';
 import { FIGHT, PAINT, startOf, teamed, teamOf, type Teams } from './teams';
+import { Railway } from './railway';
 import { Surf } from './surf';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
@@ -87,6 +89,9 @@ export type RaceEvent =
   | { type: 'wave'; id: number; at: V3 }
   /** The clown has bitten somebody, a bumper has thrown them off, or they have driven into popcorn. */
   | { type: 'bite' | 'corn'; id: number; at: V3 }
+  /** The train has wrecked somebody, or with `crash` a car that has jumped the rails. Somebody has touched its side, driven into coal, or flown over it while it moved. */
+  | { type: 'train'; id: number; at: V3; crash: boolean }
+  | { type: 'brush' | 'coal' | 'hop'; id: number; at: V3 }
   | { type: 'bump'; id: number; at: V3; /** Its number on the map. */ bumper: number }
   /** On an arena: a vehicle broke or fell into the lava, and somebody has been put somewhere to start again. */
   | { type: 'broke' | 'back'; id: number; at: V3 }
@@ -270,6 +275,8 @@ export class Race {
   readonly surf: Surf | null;
   /** The rides of a fair that stand in the road. */
   readonly fair: Rides | null;
+  /** The train that crosses the roads. */
+  readonly railway: Railway | null;
   /** What lies on the road for anybody to pick up. There is nothing on an arena. */
   readonly pickups: Pickups | null;
   /** How many of the racers are people. They come first, and bots fill the rest. */
@@ -311,6 +318,8 @@ export class Race {
     readonly mode: Mode = track.map.arena?.plays[0] ?? 'race',
     /** In a game of four teams, the team of each person. */
     sides?: readonly number[],
+    /** What each person wears. A chopper is another vehicle than the bike, so every computer has to know about it. */
+    gears: readonly Gear[] = [],
   ) {
     count ??= teamed(mode) ? Math.max(FIGHT.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : mode === 'test' ? 1 + POOL : RACERS;
     this.people = people.length;
@@ -364,7 +373,7 @@ export class Race {
       // Infected has its own places, which it hands out before every round.
       const spot = arena && startOf(arena, teamOf(id), (id >> 1) % (FIGHT.size * 2));
       const at = spot ? v3(spot.x, track.heightAt(spot.x, spot.z) + 1.1, spot.z) : this.roadPoint(p, lane, 1.1);
-      const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, spot ? spot.yaw : Math.atan2(p.tx, p.tz));
+      const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, spot ? spot.yaw : Math.atan2(p.tx, p.tz), !!(person ? gears[id] : this.outfitOf(id))?.frame);
       if (arena) vehicle.lavaAt = (x, z) => this.lavaAt(x, z);
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: teamed(mode) ? PAINT[teamOf(id)] : this.crew ? CREW_PAINT + this.crew.side[id] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
@@ -388,6 +397,8 @@ export class Race {
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
     this.bombs = new Bombs(this, this.damage, this.style);
     this.moves = new Moves(RAPIER, this);
+    // The calamity of a map with a train is that train.
+    this.railway = track.map.rail ? new Railway(this, track.map.rail, seed) : null;
     this.calamity = Calamity.of(RAPIER, this, seed);
     this.surf = track.map.shore ? new Surf(this, track.map.shore, seed) : null;
     this.fair = track.map.fair ? new Rides(this, track.map.fair, seed) : null;
@@ -397,6 +408,11 @@ export class Race {
   /** The bot that belongs to the vehicle of a racer, also while a person drives it. */
   castOf(id: number): Character {
     return this.crew?.cast[id] ?? characterOf(id);
+  }
+
+  /** What the bot wears that belongs to the vehicle of a racer. */
+  outfitOf(id: number): Outfit {
+    return gearOf(this.crew ? CAST.indexOf(this.castOf(id)) : id);
   }
 
   /** Puts chains on the tyres of these racers, and takes them off everybody else. */
@@ -517,7 +533,7 @@ export class Race {
     // They keep going at the speed the vehicle had, and pop up a bit, because that is funnier.
     const way = bike ? v.fwd : norm(v3(v.fwd.x, 0, v.fwd.z));
     const vel = add(mul(way, Math.min(30, Math.max(6, r.best))), v3(0, bike ? 5.5 : 7.5, 0));
-    r.ragdoll = new Ragdoll(RAPIER, this.world, add(seen(r).pos, v3(0, over ? 0.9 : 0.15, 0)), rot, vel, this.time * 60 + r.id, v.kind);
+    r.ragdoll = new Ragdoll(RAPIER, this.world, add(seen(r).pos, v3(0, over ? 0.9 : 0.15, 0)), rot, vel, this.time * 60 + r.id, v.kind, v.chopper);
     v.crewed = false;
     v.lost = ALL;
     this.fell(r, 'thrown', { type: 'thrown', id: r.id });
@@ -543,7 +559,7 @@ export class Race {
     if (old.kind === kind) return;
     r.ragdoll?.remove();
     r.ragdoll = null;
-    r.vehicle = new Vehicle(RAPIER, this.world, this.track, kind, old.pos, Math.atan2(old.fwd.x, old.fwd.z));
+    r.vehicle = new Vehicle(RAPIER, this.world, this.track, kind, old.pos, Math.atan2(old.fwd.x, old.fwd.z), old.chopper);
     r.vehicle.chains = old.chains;
     // Nobody may ask the old one where it is after this.
     this.world.removeRigidBody(old.body);
@@ -612,9 +628,9 @@ export class Race {
     if (lip && track.sampleAt(route, s).solid) s = lip.s - RUN_UP;
     let behind = 6;
     if (track.net) {
-      // The same in metres along the way. A gap without lava in it is short, or has a lake below it, and people just drive on there.
+      // The same in metres along the way. A gap without lava in it is short, or has a lake below it, and people just drive on there. But the leaps of a map with a train are over its rails, or over a hole with a wall.
       const d = track.sampleAt(route, r.s).d - behind;
-      const hole = route.samples.find((q) => !q.solid && q.d > d && q.d < d + RUN_UP && track.lavaAt(q.x, q.z) > -Infinity);
+      const hole = route.samples.find((q) => !q.solid && q.d > d && q.d < d + RUN_UP && (track.lavaAt(q.x, q.z) > -Infinity || track.map.rail));
       if (hole && track.ahead(route, r.s, -behind, r.branchPick).solid) behind += d + RUN_UP - hole.d;
     }
     // Nobody can take a run-up from just before a gap, so whoever burns there goes on behind it.
@@ -631,13 +647,17 @@ export class Race {
     }
     // Nobody comes back where something is about to come down on them.
     const from = track.net ? r.s - 6 : p.s;
-    const free = (at: V3): boolean => this.calamity?.safe(at, r.wait) !== false && this.fair?.safe(at) !== false;
-    for (let back = 4; back < 170 && !free(this.roadPoint(p, 0, 1.2)); back += 4) {
+    for (let back = 4; back < 170 && !this.safe(this.roadPoint(p, 0, 1.2), r.wait); back += 4) {
       const q = track.net ? track.ahead(route, from, 6 - behind - back, r.branchPick) : track.sampleAt(route, from - back);
       // The run-up to a leap has to stay long enough.
       if (q.solid && (track.net || track.sampleAt(route, q.s + RUN_UP).solid)) p = q;
     }
     return { route, p };
+  }
+
+  /** Whether nothing big moves or stands where somebody would come back now, who then has to wait for so many seconds. */
+  safe(at: V3, wait: number): boolean {
+    return this.calamity?.safe(at, wait) !== false && this.fair?.safe(at) !== false && this.railway?.safe(at, wait) !== false;
   }
 
   /** Looks for a lane with nobody in it. A narrow road has fewer of them. */
@@ -953,6 +973,7 @@ export class Race {
     this.rules?.step(DT);
     this.surf?.step(DT);
     this.fair?.step(DT);
+    this.railway?.step(DT);
     this.outs.step();
     this.rank();
   }

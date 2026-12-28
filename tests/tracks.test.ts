@@ -8,7 +8,7 @@ import { Tracks } from '../src/render/tracks';
 function drive(look = 'canyon', level = 2) {
   const s = SPECS.jeep;
   const wheels = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, z]) => ({ local: { x, y: s.wheelY, z }, front: z > 0, drop: s.travel, ground: true }));
-  const vehicle = { kind: 'jeep', wheels, sliding: 0, lost: 0, inWater: false, ghost: false };
+  const vehicle = { kind: 'jeep', spec: s, wheels, sliding: 0, lost: 0, inWater: false, ghost: false };
   const track = { map: { look }, floorAt: () => 0, deckAt: () => null, surfaceAt: () => 'dirt', maskAt: (_x: number, _z: number, channel: number) => Number(channel === 0) };
   const tracks = new Tracks({ racers: [{ vehicle }], track } as unknown as Race, level);
   const root = new THREE.Object3D();

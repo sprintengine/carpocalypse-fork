@@ -438,9 +438,14 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #fit { display: none; position: absolute; left: var(--edge); top: 17vh; }
 .fitting #fit { display: block; }
 .fitting :is(#about, #picks) { display: none; }
-#points { margin-bottom: .5em; font-size: clamp(20px, 5vh, 40px); color: #ffd21f; }
+#money { margin-bottom: .5em; font-size: clamp(20px, 5vh, 40px); color: #ffd21f; }
 #parts { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); gap: clamp(6px, 1.6vh, 14px); justify-content: start; }
 #parts button { display: flex; align-items: end; justify-content: end; width: min(10vw, 120px); height: min(15vh, 80px); min-width: 64px; min-height: 44px; padding: 2px 8px; background: center / cover; transform: skewX(-8deg); font-size: clamp(15px, 2.8vh, 22px); text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+#parts [data-part="chopper"] { grid-area: 1 / 5; }
+#parts [data-part="black"] { grid-area: 2 / 5; }
+#parts [hidden] { display: none; }
+/* All five columns have to fit on a narrow screen. */
+@media (orientation: portrait) and (max-width: 560px) { #parts { gap: 6px; } #parts button { width: 15.6vw; min-width: 0; padding: 2px 5px; } }
 #parts [aria-pressed="true"] { box-shadow: 0 0 0 3px #ffd21f; }
 #buy { margin-top: clamp(8px, 2.4vh, 22px); font-size: clamp(20px, 4.8vh, 42px); }
 /* A picture with a name on it: a game, a map or something to vote for. */

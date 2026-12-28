@@ -18,6 +18,10 @@ again soon: over the striped roofs of the stalls, up and down a roller coaster, 
 the clown is quick, but he bites every nine seconds. His teeth rattle first, and whoever is under them loses most of their speed. The floor of the merry-go-round
 turns and takes you along, so one side of the road is faster there. The bumpers of the dodgems throw everybody back, and deep popcorn slows down light vehicles while the heavy ones plough through it.
 
+Runaway Train is three laps of a red canyon at noon, with a railway across it. A freight train of sixteen cars never stops, and gets a little faster all the time. The main road crosses the rails twice in every lap.
+You can race the train to the crossing, leap over it from a bridge of planks, or dive below it on a road that is always free. Its front wrecks everybody, and its side wrecks whoever drives into it fast. Whoever only touches it is pushed
+away, and nobody stays on its roof. The bells ring for six seconds before it is there. The mine is a short cut, the rim road has the longest leap, and the coal that fell off the train slows down light vehicles while the heavy ones plough through it.
+
 Play local, alone against bots, or play online. Up to twenty people can race together, and bots fill
 the rest of the grid. Either way it begins with the cards: a game, and one of the maps that suit it. Surprise me leaves both to luck. Everybody can give themselves a name and pick one of twelve pictures, which only their own device remembers.
 
@@ -84,7 +88,7 @@ and whoever gets there in time keeps them. When a missile is after you, the scre
 
 In a race, things hang over the road that anybody can pick up, and each goes to only one driver. Whoever is in first place gets none of them, and they look dim to them. The red flash of lightning fills up your special
 move at once, and is back after seven seconds. The violet rock is rarer, and it is a disaster that you can call down on whoever leads: a rockslide in Red
-Canyon, on Storm Coast and in Night Carnival, falling trees in Drowned Jungle, an avalanche in Snow Park, and lava rain in The Cauldron. You need somebody at least 55 metres in front of you to
+Canyon, on Storm Coast, in Night Carnival and in Runaway Train, falling trees in Drowned Jungle, an avalanche in Snow Park, and lava rain in The Cauldron. You need somebody at least 55 metres in front of you to
 take it, and it looks dim to you until then. The button of the special move calls it down, and your own move keeps
 its charge meanwhile. It lands just ahead of the leader about two and a half seconds later, and is gone before you get there. Rings on the road show where each piece lands,
 and one side of the road always stays free. Whoever is hit loses most of their speed, but no wheels. Bots take both, use them, and sometimes see one coming.
@@ -96,15 +100,20 @@ with their picture and their name, which you can also see through hills.
 
 Near the end of every race something big comes down on the road just ahead of the leader. In Red Canyon and on Storm Coast it is a boulder that rolls
 towards you, in Drowned Jungle a giant tree that falls across the road, in Snow Park an avalanche, and in The Cauldron a lump of
-lava. In Night Carnival the big wheel comes off its stand, and rolls down the road ahead of the leader until it sinks into the duck pond. The ground shakes about four seconds before it gets there. Whoever is hit is wrecked, and whoever sees it can brake or steer
-round it. Each of the other maps has three places for it, and every race picks one of them.
+lava. In Night Carnival the big wheel comes off its stand, and rolls down the road ahead of the leader until it sinks into the duck pond. In Runaway Train it is the train: the next time that it gets to the
+east crossing after somebody began the last lap, it jumps the rails, and three of its cars slide onto the road and stay there. The ground shakes about four seconds before it gets there, and a train blows its whistle instead. Whoever is hit is wrecked, and whoever sees it can brake or steer
+round it. The fair and the train have only one place for it. Each of the other maps has three, and every race picks one of them.
 
 The same cast of bots comes to every race, each with a name, a vehicle, a look and a temper of its own. The angrier one is, the
 more rams, chains, blades and horns are bolted on. The furious ones drive in red and black with burning eyes, the calm ones in
-blue and green, and the rest in yellow, gold and grey. The parts themselves change nothing about how a vehicle drives. You buy the same parts for yourself with the points that every finished race earns: more for a better place, and a little for
-each stunt. The skulls beside the name of a race map say how hard it is. Two skulls pay 1.5 times the points, and three pay
-twice as much. Parts in the garage fit all five vehicles, and friends see them in a race. Points and parts stay in the browser
-that earned them.
+blue and green, and the rest in yellow, gold and grey. The five that are closest have their name above them, in red for the furious ones. Look out for
+Crow, all in black, and Roxy, in red: both ride a chopper with horns, chains and a skull. The parts themselves change nothing about how a vehicle drives.
+
+You buy the same parts for yourself with the dollars that every finished race earns: $300 for the first place, less for the others, and a little for
+each stunt. The skulls beside the name of a race map say how hard it is. Two skulls pay 1.5 times the money, and three pay
+twice as much. Parts in the garage fit all five vehicles, and friends see them in a race. The one thing that fits only the bike is the chopper, for $10,000.
+It comes with chrome and all in black, and you can switch between the two and the bike as you like. It is half as long again as the bike and has its own shape in a crash, but
+it is as fast, as heavy and as good in a bend. Money and parts stay in the browser that earned them.
 
 The front of every vehicle is armoured. Whoever rams with the nose feels less than half of the crash, and whoever is hit on the
 side or from behind feels a third more.
@@ -125,7 +134,7 @@ then there are only ten seconds to go. A draw is settled by lot. When nobody vot
 Somebody who races alone picks from the same cards.
 
 As long as anybody is still on the way, bot or person, the results have a button to watch the rest of the race. The picture starts with whoever leads, and a tap or a key goes on to the next one.
-Results goes back at any time, and once nobody drives any more they come back by themselves. The points and the vote stay as they were. Alone, the time to the next race stands still meanwhile. With friends the race goes on for
+Results goes back at any time, and once nobody drives any more they come back by themselves. The money and the vote stay as they were. Alone, the time to the next race stands still meanwhile. With friends the race goes on for
 whoever watches, until everybody has arrived, but for at most two minutes after the last person was through. The others see who is watching, and when all of them press Start now it ends at once.
 
 Whoever is still driving can vote once they are through. In a party anybody can also pick something else by hand, which ends the vote. In an open match only
@@ -156,7 +165,7 @@ The ring moves every 40 seconds, and for the last eight an arrow and a second ri
 the ring goes to both, so over a match neither team is nearer. The ring has the colour of whoever holds it, with teeth when that is the other team. While both are in it,
 pieces in both colours chase each other around it and nobody gets anything. Whoever is wrecked, in the air or still safe after a new start does not count.
 
-Health, wrecks and new starts work as in capture the flag. The points that people earn depend on how long they were in the ring and on whom they broke, so standing around earns nothing.
+Health, wrecks and new starts work as in capture the flag. The dollars that people earn depend on how long they were in the ring and on whom they broke, so standing around earns nothing.
 Two bots of a team hold the ring, two go for whoever comes near it, and one leaves early for the next place. Whatever people do already, the bots leave to them.
 
 ### Last One Rolling
@@ -168,7 +177,7 @@ Whoever is last has a bomb with a burning fuse on the roof, which everybody sees
 edge glows red, the clock is large, and the beeps get faster and faster. All of that is gone a moment after they pass somebody, so two who are side by side do not make it flicker. What counts is who is
 last when the clock reaches zero, as the server sees it. A bot that is last uses all that it has, and those just ahead of it get in its way, but not in an easy game.
 
-Whoever is out watches the others, also when they play alone, and can go to the results or race again at any time. Going out within the first two minutes pays only a part of the points. People can jump in until shortly before the first one goes.
+Whoever is out watches the others, also when they play alone, and can go to the results or race again at any time. Going out within the first two minutes pays only a part of the money. People can jump in until shortly before the first one goes.
 
 ### Tanker Heist
 
@@ -326,6 +335,8 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   `src/render/calamity.ts` draws it.
 - `src/sim/surf.ts` holds the waves of Storm Coast, and `src/sim/fair.ts` the rides of Night Carnival. Both follow from the time of the race, so they need no messages.
   `src/sim/bigwheel.ts` says where the big wheel is so many seconds after it came off.
+- `src/sim/railway.ts` holds the timetable of Runaway Train. Where every car is follows from the seed and the time of the race, and after the crash from when somebody began the last lap, so only that is sent.
+  `trainhit.ts` says what the train does to vehicles, and `trainwise.ts` how bots live with it. `mire.ts` is what coal and popcorn share, and `stray.ts` puts back whoever is wedged below a road, and bots that got behind a wall.
 - `src/sim/teams.ts` holds what every game between two teams has in common: health, rams, wrecks, new starts and the end of a match. With friends only the server decides.
   `flags.ts` adds the rules of capture the flag, and `hill.ts` those of King of the Hill. `hills.ts` lists where the ring goes, which follows from the seed and the time, so nobody has to send it.
   `nav.ts` finds the way over an arena. `raiders.ts` drives the bots in capture the flag, and `keepers.ts` those in King of the Hill.

@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import type { Convoy } from '../sim/convoy';
 import { CREWS } from '../sim/crew';
 import type { Race, Racer } from '../sim/race';
-import { SPECS } from '../sim/vehicle';
 import type { Actors } from './actors';
 
 /** How high the hose rises between the two, and how thick it is, in metres. */
@@ -60,7 +59,7 @@ export class CrewMarks {
     });
     this.rings = crew.map((r) => {
       const ring = new THREE.Mesh(this.shape, this.paint);
-      ring.scale.setScalar(Math.max(2, SPECS[r.vehicle.kind].half.z + 0.9));
+      ring.scale.setScalar(Math.max(2, r.vehicle.spec.half.z + 0.9));
       ring.visible = r.id !== mine;
       const hose = new THREE.Mesh(this.tube, this.flow);
       hose.frustumCulled = hose.visible = false;

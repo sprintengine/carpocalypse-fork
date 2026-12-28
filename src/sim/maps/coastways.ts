@@ -1,4 +1,5 @@
 import { lerp, smoothstep } from '../noise';
+import { farOf } from './along';
 import { beside, hill, longOf, onCoast, read, STEP, type Table } from './coastroute';
 import type { P, Way } from './map';
 import { START_ROAD, startRoad } from './startroad';
@@ -66,7 +67,7 @@ function high(name: string, from: Place, side: 1 | -1, pull?: number): Strand {
   const long = length(from);
   return {
     name, from, pull, off: [[0, 0], [LEAD, side * HIGH], [long - 100, side * HIGH], [long - 8, 0], [long, 0]],
-    up: [[28, 0], [98, 7], [long - 68, 7], [long - 38, 0]], deck: [70, long - 68],
+    up: [[40, 0], [106, 7], [long - 68, 7], [long - 38, 0]], deck: [70, long - 68],
   };
 }
 function alley(name: string, from: Place, side: 1 | -1, w = BESIDE): Strand {
@@ -97,12 +98,6 @@ const strands = (): Strand[] => [
 const CUTS: { name: string; from: Place; pier?: true }[] = [
   { name: 'cave 1', from: 'smugglers' }, { name: 'cave 2', from: 'salt' }, { name: 'pier', from: 'wreck', pier: true }, { name: 'cave 3', from: 'drowned' },
 ];
-
-/** How far along a row of points each of them is. */
-export function farOf(points: readonly P[]): number[] {
-  let d = 0;
-  return points.map(([x, z], i) => (d += i ? Math.hypot(x - points[i - 1][0], z - points[i - 1][1]) : 0));
-}
 
 function mainWays(): Way[] {
   const places = Object.entries(allPlaces());
@@ -157,11 +152,11 @@ function wayAcross({ name, from, pier }: (typeof CUTS)[number]): Way {
   const long = far[n];
   const points = flat.map(([x, z], i): P => {
     const f = far[i] / long;
-    const arch = pier ? 4 * smoothstep(0.16, 0.34, f) * (1 - smoothstep(0.62, 0.8, f)) : 0;
-    return [x, z, lerp(hill(a + far[i]), hill(b - long + far[i]), pier ? smoothstep(0.08, 0.42, f) : smoothstep(0.25, 0.75, f)) + arch];
+    const arch = pier ? 4 * smoothstep(0.22, 0.4, f) * (1 - smoothstep(0.57, 0.72, f)) : 0;
+    return [x, z, lerp(hill(a + far[i]), hill(b - long + far[i]), pier ? smoothstep(0.22, 0.48, f) : smoothstep(0.25, 0.75, f)) + arch];
   });
   const way: Way = { name, mark: MARK, colour: LINES.cut, from, to, half: CUT, bank: 3.5, pull: 0.55, points };
-  return pier ? { ...way, deck: [long * 0.2, long * 0.78], rails: false, gap: { d: long * 0.5 + 4, length: 16, ramp: 16, rise: 2.2, deep: 0 } } : way;
+  return pier ? { ...way, deck: [long * 0.27, long * 0.7], rails: false, gap: { d: long * 0.5 + 4, length: 16, ramp: 16, rise: 2.2, deep: 0 } } : way;
 }
 
 let made: Way[] | null = null;

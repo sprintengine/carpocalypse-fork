@@ -167,6 +167,31 @@ function plunge(from: P, h0: number, to: P, h1: number, way: 1 | -1, r: number):
   });
 }
 
+/** How far from the middle of its road a shortcut begins and ends its own drop, and over which share of that drop its slope changes. */
+const [LEAVES, JOINS, EASE] = [1, 4, 0.27];
+/**
+ * Two roads that overlap need nearly one height, or there is a step between them. So a shortcut is as high as its road where it leaves
+ * and joins it, and has the same slope there. All of its own drop is between.
+ */
+function settle(pts: P[], above: P[], below: P[]): P[] {
+  const nearest = (p: P, road: P[]): P => road.reduce((a, b) => (flat(a, p) < flat(b, p) ? a : b));
+  const clear = (road: P[], far: number) => (p: P): boolean => flat(p, nearest(p, road)) > far;
+  const [a, b] = [pts.findIndex(clear(above, LEAVES)), pts.length - 1 - [...pts].reverse().findIndex(clear(below, JOINS))];
+  const high = pts.map((p, i) => (i <= a ? nearest(p, above)[2] : i >= b ? nearest(p, below)[2] : 0));
+  const [s0, s1, n] = [high[a] - high[a - 1], high[b + 1] - high[b], b - a];
+  return pts.map(([x, z], i): P => {
+    const t = (i - a) / n;
+    if (t <= 0 || t >= 1) return [x, z, high[i]];
+    // It takes over the slope of the road at both ends, and has one slope in the middle.
+    // The share of the way that has the slope of the road above, of the drop, and of the road below.
+    const [q0, q1] = [Math.min(t, EASE), Math.max(0, t - 1 + EASE)];
+    const first = q0 - (q0 * q0) / (2 * EASE);
+    const last = (q1 * q1) / (2 * EASE);
+    const drop = (high[b] - high[a] - (n * EASE * (s0 + s1)) / 2) / (1 - EASE);
+    return [x, z, high[a] + n * (s0 * first + s1 * last) + drop * (t - first - last)];
+  });
+}
+
 /** How much a way bends between two distances along it. */
 function bend(pts: P[], d0: number, d1: number): number {
   let [d, sum] = [0, 0];
@@ -195,7 +220,7 @@ function kickers(pts: P[], every: number, first: number, rise: number, clear: nu
       const b = bend(pts, d - 25, d + land);
       if (b < least && !blocked(pointAt(pts, d))) [best, least] = [d, b];
     }
-    if (best > 0 && (!out.length || best - out[out.length - 1].d > every * 0.6)) out.push({ d: best, rise, ramp: 15, land: 22 });
+    if (best > 0 && (!out.length || best - out[out.length - 1].d > every * 0.6)) out.push({ d: best, rise, ramp: 24, land: 22 });
   }
   return out;
 }
@@ -234,7 +259,9 @@ function build(): Net {
     };
     places[`a${i}`] = BEFORE + d0;
     places[`b${i}`] = BEFORE + d1;
-    return { ...c, side, d0, d1, points: plunge(at(side, d0), heading(d0), at(side, d1), heading(d1), h.way, 25) };
+    const points = plunge(at(side, d0), heading(d0), at(side, d1), heading(d1), h.way, 25);
+    const beside = (from: number): P[] => Array.from({ length: 41 }, (_, k) => at(side, from + k * 1.5));
+    return { ...c, side, d0, d1, points: settle(points, beside(d0), beside(d1 - 60)) };
   });
   const nodes: P[] = [...STOPS.map((s) => at('red', s.d)), ...cuts.flatMap((c) => [c.points[0], c.points[c.points.length - 1]])];
   const crossed = (p: P): boolean => nodes.some((n) => flat(n, p) < 38) || STOPS.some((s) => s.kind === 'bridge' && flat(at('red', s.d), p) < 105);
@@ -259,7 +286,7 @@ function build(): Net {
         });
       }
       // Black has the big ramps. Red has smaller ones, rolling bumps and more boost strips.
-      way.kickers = kickers(points, side === 'black' ? 105 : 150, 62, side === 'black' ? 2.3 : 1.5, 55, 72, crossed);
+      way.kickers = kickers(points, side === 'black' ? 105 : 150, 62, side === 'black' ? 2.1 : 1.4, 55, 72, crossed);
       way.strips = [];
       const busy = (d: number, before: number, after: number): boolean => !!way.kickers?.some((q) => d > q.d - before && d < q.d + after) || (!!way.deck && d > way.deck[0] - 12 && d < way.deck[1] + 12);
       for (let d = 30; d < total - 60; d += 10) {
@@ -269,8 +296,8 @@ function build(): Net {
       }
       if (side === 'red') {
         for (let d = 45, last = -999; d < total - 110; d += 10) {
-          if (d - last < 260 || [0, 22, 44, 66].some((q) => busy(d + q, 34, 40) || crossed(pointAt(points, d + q))) || bend(points, d, d + 80) > 0.3) continue;
-          points = roll(points, d, d + 60, 0.85, 15);
+          if (d - last < 260 || [0, 22, 44, 66].some((q) => busy(d + q, 37, 40) || crossed(pointAt(points, d + q))) || bend(points, d, d + 80) > 0.3) continue;
+          points = roll(points, d, d + 68, 0.7, 17);
           last = d;
         }
         way.points = points;
@@ -283,14 +310,14 @@ function build(): Net {
     const way: Way = { name: `cut ${i}`, mark: 'cut', from: `a${i}`, to: `b${i}`, half: 5.5, points: c.points, pull: 0.55 };
     if (c.kind === 'leap') way.gap = { d: total * 0.5 - 8, length: 15, ramp: 10, rise: 1 };
     if (c.kind === 'chute') way.ledge = [total * 0.3, total * 0.7];
-    if (c.kind === 'bumps') way.points = roll(c.points, total * 0.3, total * 0.7, 0.9, 13);
+    if (c.kind === 'bumps') way.points = roll(c.points, total * 0.3, total * 0.7, 0.6, 13);
     ways.push(way);
   });
   STOPS.forEach((s, i) => {
     if (!s.park) return;
     const points = straight(s.d, STOPS[i + 1].d);
     const way: Way = { name: `park ${i}`, mark: 'park', from: `m${i}`, to: `m${i + 1}`, half: 9, points };
-    way.kickers = kickers(points, 62, 70, 3, 60, 50, () => false);
+    way.kickers = kickers(points, 62, 70, 2.6, 60, 50, () => false);
     way.strips = way.kickers.length ? [{ d: 38, lane: 0, top: 1.12 }] : [];
     ways.push(way);
   });

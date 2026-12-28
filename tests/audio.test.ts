@@ -55,3 +55,19 @@ test('a recording that did not arrive is fetched again by itself a while later',
   expect(fetched).toHaveBeenCalledTimes(first * 2);
   vi.useRealTimers();
 });
+
+test('a recording that goes round is joined in step with its own beat', () => {
+  const rate = 8000;
+  // A note of 50 Hz whose length is not a whole number of waves, so that a plain join would be out of step.
+  const all = Float32Array.from({ length: rate * 2 + 77 }, (_, i) => Math.sin((i / rate) * 50 * Math.PI * 2));
+  const sound = new Sound();
+  const buffer = (length: number): unknown => {
+    const d = new Float32Array(length);
+    return { sampleRate: rate, length, getChannelData: () => d };
+  };
+  Object.assign(sound, { ctx: { createBuffer: (_: number, length: number) => buffer(length) } });
+  const out = sound['seamless']({ sampleRate: rate, getChannelData: () => all } as unknown as AudioBuffer).getChannelData(0);
+  const loud = (from: number): number => Math.sqrt(Array.from({ length: 160 }, (_, i) => out[(from + i) % out.length] ** 2).reduce((a, b) => a + b) / 160);
+  for (let from = 0; from < out.length; from += 160) expect(loud(from)).toBeCloseTo(Math.SQRT1_2, 1);
+  expect(Math.abs(out[0] - out[out.length - 1])).toBeLessThan(0.06);
+});

@@ -10,21 +10,24 @@ const RIM = '#ffc81f';
  * Where the spare wheel is, always at the back, where the camera of its owner and whoever follows see it: how large it is,
  * its middle, how far it leans back, and the bars that hold it. The bars stay when the wheel is gone.
  */
-const FIT: Record<VehicleKind, { r: number; at: XYZ; lean: number; bars: XYZ[][] }> = {
+const FIT: Record<VehicleKind | 'chopper', { r: number; at: XYZ; lean: number; bars: XYZ[][] }> = {
   jeep: { r: 0.53, at: [0, 0.76, -1.88], lean: 0, bars: [[[0, 0.76, -1.64], [0, 0.76, -1.8]]] },
   buggy: { r: 0.46, at: [0, 1.04, -1.62], lean: 0.7, bars: [[[-0.3, 0.8, -1.5], [0, 0.92, -1.54], [0.3, 0.8, -1.5]]] },
   truck: { r: 0.6, at: [0, 1.3, -2.84], lean: 0.12, bars: [[[-0.3, 1.0, -2.6], [0, 1.3, -2.66], [0.3, 1.0, -2.6]]] },
   tanker: { r: 0.6, at: [0, 1.72, -3.56], lean: 0.12, bars: [[[-0.24, 1.6, -3.1], [0, 1.72, -3.4], [0.24, 1.6, -3.1]]] },
   bike: { r: 0.33, at: [0, 0.86, -1.24], lean: 0.25, bars: [[[-0.1, 0.56, -0.7], [-0.08, 0.7, -1.06], [0, 0.86, -1.14]], [[0.1, 0.56, -0.7], [0.08, 0.7, -1.06], [0, 0.86, -1.14]]] },
+  // Behind the backrest, which holds it.
+  chopper: { r: 0.33, at: [0, 0.62, -1.62], lean: 0.12, bars: [[[-0.18, 0.56, -1.3], [0, 0.62, -1.52], [0.18, 0.56, -1.3]]] },
 };
 
+type Holder = keyof typeof FIT;
 export const spareRadius = (kind: VehicleKind): number => FIT[kind].r;
 
 /** The wheel by itself, with its axle along the X axis like every other wheel, so that it can roll away. */
-export function spareWheel(kind: VehicleKind, k = new Kit(true)): Kit {
+export function spareWheel(kind: Holder, k = new Kit(true)): Kit {
   const { r } = FIT[kind];
   // All of them are car wheels, because one that is thin and has spokes is hard to see from the back.
-  const from = kind === 'bike' ? 'jeep' : kind;
+  const from = kind === 'bike' || kind === 'chopper' ? 'jeep' : kind;
   const part = r / wheelOf(from);
   addWheel(k, from, new THREE.Matrix4().makeScale(part * 0.72, part, part));
   const across: XYZ = [0, 0, Math.PI / 2];
@@ -40,10 +43,10 @@ export function spareWheel(kind: VehicleKind, k = new Kit(true)): Kit {
 }
 
 /** What holds it. */
-export function spareMount(kind: VehicleKind, k = new Kit(true)): Kit {
-  for (const bar of FIT[kind].bars) k.tube(bar, kind === 'bike' ? 0.025 : 0.05, PIPE, 'iron', 0.05);
+export function spareMount(kind: Holder, k = new Kit(true)): Kit {
+  for (const bar of FIT[kind].bars) k.tube(bar, kind === 'bike' || kind === 'chopper' ? 0.025 : 0.05, PIPE, 'iron', 0.05);
   return k;
 }
 
 /** Turns a wheel so that it hangs on the back of the vehicle. */
-export const hang = (kind: VehicleKind): THREE.Matrix4 => mat(FIT[kind].at, [FIT[kind].lean, Math.PI / 2, 0]);
+export const hang = (kind: Holder): THREE.Matrix4 => mat(FIT[kind].at, [FIT[kind].lean, Math.PI / 2, 0]);

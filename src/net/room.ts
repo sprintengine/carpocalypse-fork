@@ -557,7 +557,7 @@ export class Room {
     this.gears = grid.map((p) => p.gear);
     this.late = [];
     this.had.clear();
-    this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode, this.sides);
+    this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode, this.sides, this.gears);
     this.openVote();
     this.race.chain(grid.flatMap((p, id) => (p.gear.tyres ? [id] : [])));
     this.last = this.now();

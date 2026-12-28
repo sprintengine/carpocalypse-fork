@@ -4,16 +4,20 @@ import { SICK } from '../sim/infected';
 import type { Race, Racer } from '../sim/race';
 import type { Actors } from './actors';
 
-/** Somebody who gets a disc over their vehicle. Only real people have a name, and a ring around the disc. */
-export interface Marked { id: number; colour: string; name: string | null; /** The address of their picture. */ face: string | null; foe: boolean; /** They are on the same team of a convoy, so they are easier to see, and through hills too. */ mate?: boolean; /** Their disc is as big as the one of a teammate. */ big?: boolean }
+/** Somebody who gets a disc over their vehicle. Only real people have a `name`, and a ring around the disc. */
+export interface Marked { id: number; colour: string; name: string | null; /** What a bot is called, and whether it is one of the furious ones. */ bot?: { name: string; hot: boolean }; /** The address of their picture. */ face: string | null; foe: boolean; /** They are on the same team of a convoy, so they are easier to see, and through hills too. */ mate?: boolean; /** Their disc is as big as the one of a teammate. */ big?: boolean }
 
 /** How big things are: in metres when they are near, but at least and at most this many pixels from the middle to the edge. */
-const SIZE = { person: [0.95, 12, 21], bot: [0.3, 3.5, 8], mate: [0.55, 7, 12], name: [0.62, 10, 16] } as const;
+const SIZE = { person: [0.95, 12, 21], bot: [0.3, 3.5, 8], mate: [0.55, 7, 12], name: [0.62, 10, 16], botName: [0.4, 9, 13] } as const;
 /** A name is drawn this big, in pixels of the picture that holds all the names. */
 const ROW = { wide: 512, high: 64 };
 const colour = new THREE.Color();
 /** The pixels of one picture. */
 const FACE = 128;
+/** So many bots show their names, and only this close to the camera, in metres. More would hide the road. */
+const KNOWN = { most: 5, near: 45 };
+/** The names of the furious ones are red. */
+const HOT = '#ff5a45';
 /** Over the roof, in metres. */
 const OVER = 1.1;
 /** How much higher it is over somebody with a bomb on the roof. */
@@ -21,7 +25,7 @@ const BOMB = 1.5;
 
 /**
  * A small disc over every other vehicle. People from the room have a larger one with their picture and their name, and
- * those also show through hills, only fainter. Whoever is infected has a green triangle. Everything is drawn in one go: a square for each disc and for each name.
+ * those also show through hills, only fainter. The bots that are closest have a smaller name. Whoever is infected has a green triangle. Everything is drawn in one go: a square for each disc and for each name.
  */
 export class Discs {
   readonly group = new THREE.Group();
@@ -33,14 +37,17 @@ export class Discs {
   private readonly shape = new THREE.InstancedBufferGeometry();
   private readonly looks: THREE.ShaderMaterial[];
   private readonly shown: { of: Marked; label: boolean; sick: boolean }[];
+  /** How far away the names of the bots are, by the number of the bot. */
+  private readonly far = new Map<number, number>();
 
   constructor(private readonly race: Race, private readonly actors: Actors, all: Marked[]) {
     const people = all.filter((m) => m.name !== null);
-    this.shown = [...all.map((of) => ({ of, label: false, sick: false })), ...people.map((of) => ({ of, label: true, sick: false }))];
+    const named = [...people, ...all.filter((m) => m.name === null && m.bot)];
+    this.shown = [...all.map((of) => ({ of, label: false, sick: false })), ...named.map((of) => ({ of, label: true, sick: false }))];
     const n = this.shown.length;
     const canvas = document.createElement('canvas');
     canvas.width = ROW.wide;
-    canvas.height = ROW.high * Math.max(1, people.length);
+    canvas.height = ROW.high * Math.max(1, named.length);
     const pen = canvas.getContext('2d')!;
     pen.font = `italic 800 46px ${getComputedStyle(document.body).fontFamily}`;
     pen.textAlign = 'center';
@@ -49,9 +56,10 @@ export class Discs {
     pen.lineWidth = 9;
     pen.strokeStyle = '#17131c';
     pen.fillStyle = '#fff';
-    people.forEach((m, i) => {
-      pen.strokeText(m.name!, ROW.wide / 2, ROW.high * (i + 0.5), ROW.wide - 20);
-      pen.fillText(m.name!, ROW.wide / 2, ROW.high * (i + 0.5), ROW.wide - 20);
+    named.forEach((m, i) => {
+      const name = m.name ?? m.bot!.name;
+      pen.strokeText(name, ROW.wide / 2, ROW.high * (i + 0.5), ROW.wide - 20);
+      pen.fillText(name, ROW.wide / 2, ROW.high * (i + 0.5), ROW.wide - 20);
     });
     this.names = new THREE.CanvasTexture(canvas);
     this.names.colorSpace = THREE.SRGBColorSpace;
@@ -83,10 +91,9 @@ export class Discs {
     // For a person the row of the picture plus 1, or 0 for a bot, or -1 for one on the own team. Then whether it is a foe, and the row of the name or -1.
     const kind = (this.kind = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3));
     this.shown.forEach(({ of, label }, i) => {
-      // A name is white.
-      colour.set(label ? '#fff' : of.colour).toArray(paint.array, i * 3);
-      size.set(SIZE[label ? 'name' : of.name !== null ? 'person' : of.mate || of.big ? 'mate' : 'bot'], i * 3);
-      kind.setXYZ(i, people.indexOf(of) + 1 || (of.mate ? -1 : 0), of.foe ? 1 : 0, label ? people.indexOf(of) : -1);
+      colour.set(label ? Discs.ink(of) : of.colour).toArray(paint.array, i * 3);
+      size.set(SIZE[label ? (of.name !== null ? 'name' : 'botName') : of.name !== null ? 'person' : of.mate || of.big ? 'mate' : 'bot'], i * 3);
+      kind.setXYZ(i, people.indexOf(of) + 1 || (of.mate ? -1 : 0), of.foe ? 1 : 0, label ? named.indexOf(of) : -1);
     });
     shape.setAttribute('aPaint', paint);
     shape.setAttribute('aSize', size);
@@ -94,7 +101,7 @@ export class Discs {
     // First what is behind a hill, and then the rest over it.
     this.looks = [true, false].map((hidden) => new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: !hidden,
-      uniforms: { uNames: { value: this.names }, uFaces: { value: this.faces }, uRows: { value: Math.max(1, people.length) }, uHigh: { value: innerHeight }, uFade: { value: hidden ? 0.4 : 1 } },
+      uniforms: { uNames: { value: this.names }, uFaces: { value: this.faces }, uRows: { value: Math.max(1, people.length) }, uNamed: { value: Math.max(1, named.length) }, uHigh: { value: innerHeight }, uFade: { value: hidden ? 0.4 : 1 } },
       vertexShader: `
         attribute vec4 aAt; attribute vec3 aPaint, aSize, aKind;
         uniform float uHigh, uFade;
@@ -108,7 +115,7 @@ export class Discs {
           bool label = aKind.z >= 0.0;
           vec2 q = position.xy * vec2(label ? ${(ROW.wide / ROW.high).toFixed(1)} : 1.0, 1.0) * r;
           // A name stands on its disc.
-          if (label) q.y += r + clamp(${SIZE.person[0]} * metre, ${SIZE.person[1].toFixed(1)}, ${SIZE.person[2].toFixed(1)}) * 1.1;
+          if (label) q.y += r + (aKind.x > 0.5 ? clamp(${SIZE.person[0]} * metre, ${SIZE.person[1].toFixed(1)}, ${SIZE.person[2].toFixed(1)}) : clamp(${SIZE.bot[0]} * metre, ${SIZE.bot[1].toFixed(1)}, ${SIZE.bot[2].toFixed(1)})) * 1.1;
           vFade = uFade * (abs(aKind.x) > 0.5 ? 1.0 : 1.0 - smoothstep(110.0, 170.0, far));
           bool drawn = aAt.w > 0.5 && vFade > 0.0 && (uFade == 1.0 || abs(aKind.x) > 0.5);
           vAt = position.xy; vPaint = aPaint; vKind = aKind; vPixel = 1.0 / r;
@@ -117,11 +124,11 @@ export class Discs {
           if (!drawn) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         }`,
       fragmentShader: `
-        uniform sampler2D uNames, uFaces; uniform float uRows;
+        uniform sampler2D uNames, uFaces; uniform float uRows, uNamed;
         varying vec2 vAt; varying vec3 vPaint, vKind; varying float vFade, vPixel;
         void main() {
           vec4 c;
-          if (vKind.z >= 0.0) c = texture2D(uNames, vec2(vAt.x * 0.5 + 0.5, 1.0 - (vKind.z + 0.5 - vAt.y * 0.5) / uRows)) * vec4(vPaint, 1.0);
+          if (vKind.z >= 0.0) c = texture2D(uNames, vec2(vAt.x * 0.5 + 0.5, 1.0 - (vKind.z + 0.5 - vAt.y * 0.5) / uNamed)) * vec4(vPaint, 1.0);
           else if (vKind.x > 0.5) {
             // The picture has a ring in the colour of the vehicle. Under a foe the ring has a point.
             bool foe = vKind.y > 0.5;
@@ -152,24 +159,32 @@ export class Discs {
     }
   }
 
+  /** The colour of a name. */
+  private static ink(of: Marked): string {
+    return of.name === null && of.bot?.hot ? HOT : '#fff';
+  }
+
   /** Call this once per frame, after the vehicles. Whoever is out of the match for a moment has no disc, and `bomb` is whoever has one on their roof. */
-  draw(bomb: Racer | null = null): void {
+  draw(eye: THREE.Vector3, bomb: Racer | null = null): void {
     const { rules, infected, racers } = this.race;
     // There is a bomb on that roof. A bot shows nothing but the bomb, and what belongs to a person is above it.
     const marked = bomb?.id;
+    this.far.clear();
+    for (const { of, label } of this.shown) if (label && of.name === null) this.far.set(of.id, this.actors.list[of.id].model.root.position.distanceTo(eye));
+    const last = Math.min(KNOWN.near, [...this.far.values()].sort((a, b) => a - b)[KNOWN.most - 1] ?? Infinity);
     this.shown.forEach((d, i) => {
       const { of } = d;
       const sick = !!infected?.sick(racers[of.id]);
       if (sick !== d.sick) {
         d.sick = sick;
-        colour.set(sick ? SICK : d.label ? '#fff' : of.colour).toArray(this.paint.array, i * 3);
+        colour.set(sick ? SICK : d.label ? Discs.ink(of) : of.colour).toArray(this.paint.array, i * 3);
         this.kind.setY(i, sick || of.foe ? 1 : 0);
         this.paint.needsUpdate = this.kind.needsUpdate = true;
       }
       const { root } = this.actors.list[of.id].model;
       const { x, y, z } = root.position;
       const { spec } = racers[of.id].vehicle;
-      this.at.setXYZW(i, x, y + spec.boxY + spec.half.y + OVER + (of.id === marked ? BOMB : 0), z, rules?.out(racers[of.id]) || (of.id === marked && of.name === null) ? 0 : 1);
+      this.at.setXYZW(i, x, y + spec.boxY + spec.half.y + OVER + (of.id === marked ? BOMB : 0), z, rules?.out(racers[of.id]) || (of.id === marked && of.name === null) || (d.label && (this.far.get(of.id) ?? 0) > last) ? 0 : 1);
     });
     this.at.needsUpdate = true;
     for (const look of this.looks) look.uniforms.uHigh.value = screenNow.high;

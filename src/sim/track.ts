@@ -37,7 +37,7 @@ export interface Sample {
   half: number;
   /** False in the gap of a jump, where there is no road. */
   solid: boolean;
-  /** In the gap of a jump: the ground slopes up to the landing here, so `y` is its height. */
+  /** In the gap of a jump: the ground slopes to the landing here, so `y` is its height. */
   climb?: boolean;
   /** The fastest speed that a bot should carry here. */
   vmax: number;
@@ -170,14 +170,16 @@ function buildRoute(name: string, pts: P[], closed: boolean, half: number, jump?
       const after = p.d - lip - jump.gap;
       if (before >= 0 && before < jump.ramp) p.y = Math.max(p.y, lipY) + jump.rise * Math.pow(1 - before / jump.ramp, 1.7);
       else if (before < 0 && after < 0) p.solid = false;
-      else if (after >= 0 && after < jump.land) p.y += jump.landRise * (1 - after / jump.land);
+      else if (after >= 0 && after < jump.land) p.y += jump.landRise * (1 - after / jump.land) ** 2;
     }
     // Inside the gap, `y` is the highest that the ground may be, so that no ledge sticks out under the jump.
     const landing = samples.find((p) => p.solid && p.d > lip)!.y;
     for (const p of samples) if (!p.solid) {
       const left = lip + jump.gap - p.d;
-      p.climb = !!jump.climb && left < jump.climb;
-      p.y = p.climb ? lerp(landing, BED, left / jump.climb!) : landing - 3.5;
+      const [climb, top] = [jump.climb ?? 0, jump.slope === undefined ? null : lipY + jump.rise - jump.slope];
+      p.climb = left < climb || top !== null;
+      if (left < climb) p.y = lerp(landing, BED, left / climb);
+      else p.y = top === null ? landing - 3.5 : lerp(climb ? BED : landing, top, (left - climb) / (jump.gap - climb));
     }
   }
   // The speed that each bend allows, then a backward pass so that bots brake in time.
@@ -352,27 +354,34 @@ export class Track {
     const routes = [this.main, ...this.branches];
     // Buckets of road samples, so that each grid corner looks only at the road near it.
     const B = 32;
-    const buckets = new Map<number, { r: number; p: Sample }[]>();
+    const buckets = new Map<number, { r: number; p: Sample; rise: number }[]>();
     const keyOf = (i: number, j: number): number => i * 4096 + j;
-    routes.forEach((route, r) => {
-      for (const p of route.samples) {
+    routes.forEach(({ samples, step, closed }, r) => {
+      samples.forEach((p, i) => {
+        // How steep the road is here. The slope ends at a lip and at a landing.
+        const beside = (j: number): Sample => {
+          const q = closed ? samples[(j + samples.length) % samples.length] : samples[j];
+          return q && q.solid === p.solid && q.climb === p.climb ? q : p;
+        };
+        const [a, b] = [beside(i - 1), beside(i + 1)];
+        const rise = (b.y - a.y) / (step * (Number(a !== p) + Number(b !== p)) || 1);
         const key = keyOf(Math.floor(p.x / B), Math.floor(p.z / B));
         let list = buckets.get(key);
         if (!list) buckets.set(key, (list = []));
-        list.push({ r, p });
-      }
+        list.push({ r, p, rise });
+      });
     });
     /** What is in a bucket and in the eight around it. */
-    const around = new Map<number, { r: number; p: Sample }[]>();
-    const gather = (bx: number, bz: number): { r: number; p: Sample }[] => {
-      const all: { r: number; p: Sample }[] = [];
+    const around = new Map<number, { r: number; p: Sample; rise: number }[]>();
+    const gather = (bx: number, bz: number): { r: number; p: Sample; rise: number }[] => {
+      const all: { r: number; p: Sample; rise: number }[] = [];
       for (let i = bx - 1; i <= bx + 1; i++) for (let j = bz - 1; j <= bz + 1; j++) all.push(...(buckets.get(keyOf(i, j)) ?? []));
       around.set(keyOf(bx, bz), all);
       return all;
     };
     const stream = this.river.length ? nearestOf(this.river.map((p) => [p.x, p.z])) : null;
     const least = new Float64Array(routes.length);
-    const nearest: (Sample | null)[] = routes.map(() => null);
+    const nearest: ({ p: Sample; rise: number } | null)[] = routes.map(() => null);
     for (let ix = 0; ix <= NX; ix++) {
       for (let iz = 0; iz <= NZ; iz++) {
         const x = ix * CELL - halfX;
@@ -392,15 +401,22 @@ export class Track {
         nearest.fill(null);
         const bx = Math.floor(x / B);
         const bz = Math.floor(z / B);
-        for (const { r, p } of around.get(keyOf(bx, bz)) ?? gather(bx, bz)) {
+        for (const entry of around.get(keyOf(bx, bz)) ?? gather(bx, bz)) {
+          const { r, p } = entry;
           const d = (p.x - x) ** 2 + (p.z - z) ** 2;
           if (d >= least[r]) continue;
           least[r] = d;
-          nearest[r] = p;
+          nearest[r] = entry;
         }
-        const near = nearest.map((p) => p && { d: Math.hypot(p.x - x, p.z - z), p });
+        const near = nearest.map((n) => {
+          if (!n) return null;
+          const { p } = n;
+          // The height between two samples follows the slope of the road.
+          const along = (x - p.x) * p.tx + (z - p.z) * p.tz;
+          return { d: Math.hypot(p.x - x, p.z - z), p, along, y: p.y + clamp(along, -1.6, 1.6) * n.rise };
+        });
         for (const e of near) {
-          if (e && !e.p.solid) y = lerp(e.p.climb ? e.p.y : Math.min(y, e.p.y), y, smoothstep(e.p.half + 2, e.p.half + 9, e.d));
+          if (e && !e.p.solid) y = lerp(e.p.climb ? e.y : Math.min(y, e.p.y), y, smoothstep(e.p.half + 2, e.p.half + 9, e.d));
         }
         const close = near.reduce((a, b) => (b && b.p.solid && (!a || b.d < a.d) ? b : a), null);
         if (close) this.across[k] = clamp(Math.abs((x - close.p.x) * -close.p.tz + (z - close.p.z) * close.p.tx), 0, 30);
@@ -409,12 +425,10 @@ export class Track {
         let edge = Infinity;
         for (const e of near) {
           if (!e || !e.p.solid) continue;
-          // The height between two samples follows the slope of the road.
-          const along = (x - e.p.x) * e.p.tx + (z - e.p.z) * e.p.tz;
-          if (Math.abs(along) > 1.6 && e.d < 12 && this.isEnd(e.p)) continue;
+          if (Math.abs(e.along) > 1.6 && e.d < 12 && this.isEnd(e.p)) continue;
           const w = 1 / (e.d ** 4 + 1);
           sumW += w;
-          sumY += w * e.p.y;
+          sumY += w * e.y;
           edge = Math.min(edge, e.d - e.p.half);
         }
         let road = 0;

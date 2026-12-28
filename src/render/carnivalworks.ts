@@ -4,15 +4,15 @@ import type { Race } from '../sim/race';
 import type { Track } from '../sim/track';
 import { BARREL, TUNNEL } from '../sim/maps/carnivalwalls';
 import { FLOOR } from '../sim/maps/carnival';
-import { type Pool, roadPools, routeOf } from './carnival';
+import { type Pool, roadPools } from './carnival';
 import { clown } from './carnivalclown';
 import { crowd, kerbs } from './carnivalcrowd';
-import { bulbs, Cloth, fairMaterial, raceTime, shines } from './carnivalkit';
+import { blocks, bulbs, Cloth, fairMaterial, raceTime, shines } from './carnivalkit';
 import { bumpers, cannon, coaster, type Gather, ghosts, merry, popcorn, roofs } from './carnivalrides';
 import { BigWheel } from './carnivalwheel';
-import { still } from './coastkit';
 import type { Particles } from './fx';
 import { livery } from './models';
+import { routeOf } from './roadside';
 
 const { PI } = Math;
 /** What `buildScenery` leaves to this file. */
@@ -56,7 +56,7 @@ export function carnivalThings(track: Track, phone: boolean): Works {
   const [hx, hz] = [wheel.stand.position.x, wheel.stand.position.z];
   g.pools.push({ x: hx, z: hz, r: 46, colour: '#ff7ac0', much: 1 }, { x: hx, z: hz, r: 18, colour: '#ffd27a', much: 0.6 });
   // What stands still is a few big pieces, so that the camera only draws the near ones.
-  const still1 = parts(g.k, mat);
+  const still1 = blocks(g.k, mat);
   const small = [bulbs(g.lights, phone), shines(g.glows), lamps.mesh, ...face.small, ...corn];
   const lip = routeOf(track, BARREL.road);
   const inside = new Set<number>();
@@ -143,19 +143,6 @@ function beams(most: number): { mesh: THREE.InstancedMesh; draw: (race: Race | n
       mesh.instanceColor!.needsUpdate = true;
     },
   };
-}
-
-/** Cuts all still things into blocks of the map, and each block is one draw call. */
-function parts(k: Cloth, mat: THREE.Material): THREE.Mesh[] {
-  const out = new Map<string, Cloth>();
-  for (const g of k.list) {
-    g.computeBoundingBox();
-    const c = g.boundingBox!.getCenter(new THREE.Vector3());
-    const key = `${Math.floor(c.x / 230)}|${Math.floor(c.z / 230)}`;
-    if (!out.has(key)) out.set(key, new Cloth());
-    out.get(key)!.list.push(g);
-  }
-  return [...out.values()].map((c) => still(c.build(mat)));
 }
 
 /** A flash, a ball of pink and white smoke, and paper in all colours. */

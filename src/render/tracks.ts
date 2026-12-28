@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Race } from '../sim/race';
-import { SPECS, type VehicleKind } from '../sim/vehicle';
+import type { VehicleKind } from '../sim/vehicle';
 import type { Track } from '../sim/track';
 import { keepWarm } from './warm';
 
@@ -16,6 +16,8 @@ const STEP = 0.8;
 const [SQUARE, SQUARES, MOST] = [0.8, 2 ** 16, 1.4];
 /** How wide a tyre is. */
 const WIDE: Record<VehicleKind, number> = { bike: 0.2, buggy: 0.42, jeep: 0.4, truck: 0.6, tanker: 0.6 };
+/** The same for the back tyre of a chopper. */
+const FAT = 0.38;
 /** What is left of the light of the ground in a track. */
 const TINT = { dirt: [0.52, 0.46, 0.42], mud: [0.46, 0.41, 0.38], grass: [0.5, 0.42, 0.34], snow: [0.5, 0.62, 0.8], ice: [0.8, 0.87, 0.93], tar: [0.22, 0.22, 0.23] } as const;
 
@@ -91,7 +93,7 @@ export class Tracks {
   mark(id: number, root: THREE.Object3D, eye: THREE.Vector3): void {
     const v = this.race.racers[id].vehicle;
     const { track } = this.race;
-    const s = SPECS[v.kind];
+    const s = v.spec;
     const bike = v.kind === 'bike';
     // The front wheels roll where the back ones do, near enough.
     const near = !v.inWater && !v.ghost && root.position.distanceToSquared(eye) < this.how.near ** 2;
@@ -112,7 +114,7 @@ export class Tracks {
       const slides = Math.min(1, v.sliding);
       // On tar only a tyre that slides leaves anything.
       const much = this.wear(key, at.x, at.z, kind === 'tar' ? Math.max(0, slides * 1.4 - 0.3) : 0.6 + 0.4 * slides);
-      const half = (WIDE[v.kind] / 2) * (1 + slides * 0.35);
+      const half = ((bike && v.chopper ? FAT : WIDE[v.kind]) / 2) * (1 + slides * 0.35);
       const [nx, nz] = far > 0.01 ? [(-dz / far) * half, (dx / far) * half] : [0, 0];
       const edge = (k: number): THREE.Vector3 => new THREE.Vector3(at.x + nx * k, track.floorAt(at.x + nx * k, at.y + 1, at.z + nz * k) + LIFT, at.z + nz * k);
       const next: End = { x: at.x, z: at.z, left: edge(1), right: edge(-1), along: (end?.along ?? 0) + far, much };

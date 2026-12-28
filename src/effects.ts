@@ -4,8 +4,10 @@ import type { Chase } from './chase';
 import type { Playing } from './playing';
 import type { PuffLook } from './render/fx';
 import { JETS } from './render/vehicles/bike';
+import { PIPES } from './render/vehicles/chopper';
 import { dial, screenNow } from './screen';
 import { FairSign, WORDS as FAIR } from './fairsign';
+import { TrainSign, WORDS as TRAIN } from './trainsign';
 import { TEAMS } from './sim/arena';
 import { HURT } from './heisthud';
 import { SeaSign } from './seasign';
@@ -78,12 +80,14 @@ export class Effects {
   private readonly spot = new THREE.Vector3();
   private readonly sea: SeaSign;
   private readonly rides: FairSign;
+  private readonly rails: TrainSign;
   private readonly charge = dial('--charge', ':is(#move, .trick) .wait');
 
   /** A phone gets fewer puffs, and so does any device on the lowest settings, which are `lean`. */
   constructor(private readonly camera: THREE.PerspectiveCamera, private readonly sound: Sound, private readonly chase: Chase, private readonly phone: boolean, private readonly lean: boolean) {
     this.sea = new SeaSign(sound, (words, warning) => this.shout(words, warning));
     this.rides = new FairSign(sound, (words, warning) => this.shout(words, warning));
+    this.rails = new TrainSign(sound, (words, warning) => this.shout(words, warning));
   }
 
   /** Gets ready for a race in which this player has this special move. */
@@ -95,6 +99,7 @@ export class Effects {
     this.stopped = 0;
     this.sea.clear();
     this.rides.clear();
+    this.rails.clear();
     this.show(SIGN[move]);
   }
 
@@ -109,6 +114,7 @@ export class Effects {
     this.fallen.clear();
     this.sea.clear();
     this.rides.clear();
+    this.rails.clear();
     this.pops.length = 0;
   }
 
@@ -366,6 +372,28 @@ export class Effects {
     this.shout(FAIR[e.type]);
   }
 
+  /** Somebody has met the train or its coal, or has leapt over it. */
+  private railed(e: Extract<RaceEvent, { type: 'train' | 'brush' | 'coal' | 'hop' }>, on: Playing): void {
+    const { fx } = on.stage;
+    const me = !on.demo && e.id === on.mine;
+    const near = this.heard(e, on);
+    const few = this.phone || this.lean ? 0.5 : 1;
+    if (this.camera.position.distanceToSquared(e.at as THREE.Vector3) < 150 ** 2) {
+      if (e.type === 'train') {
+        fx.burst(e.at, 40 * few, 13, 10, { kind: 'glow', colour: '#ffc04a', size: 0.42, life: 0.9, alpha: 1, gravity: 12, grow: -0.3 });
+        fx.burst(e.at, 16 * few, 8, 5, { colour: '#e8b487', size: 2, life: 1.1, alpha: 0.55, grow: 2.4 });
+      } else if (e.type === 'brush') fx.burst(e.at, 18 * few, 7, 4, { kind: 'glow', colour: '#ffcf5a', size: 0.24, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
+      else if (e.type === 'coal') fx.burst(e.at, 24 * few, 6, 5, { kind: 'drop', colour: '#1b191d', size: 0.3, life: 1.1, alpha: 1, gravity: 12, grow: 0 });
+    }
+    if (e.type === 'train') this.sound.hit(near);
+    else if (e.type === 'brush') this.sound.scrape(near);
+    else if (e.type === 'coal') this.sound.coal(near);
+    if (!me) return;
+    if (e.type !== 'hop') this.chase.jolt({ train: 1, brush: 0.4, coal: 0.2 }[e.type]);
+    // 'Train!' was often the last thing that they read, so the news has to be as loud as that.
+    if (e.type !== 'brush') this.shout(TRAIN[e.type], e.type === 'train');
+  }
+
   /** Shows and plays something that happened in the race. */
   handle(e: RaceEvent, on: Playing): void {
     const { stage, race, actors, demo } = on;
@@ -378,6 +406,7 @@ export class Effects {
     if (e.type === 'tanker' || e.type === 'push' || (e.type === 'round' && on.heist)) return this.hauled(e, on);
     if (e.type === 'caught' || e.type === 'round') return this.spread(e, on);
     if (e.type === 'bite' || e.type === 'bump' || e.type === 'corn') return this.ridden(e, on);
+    if (e.type === 'train' || e.type === 'brush' || e.type === 'coal' || e.type === 'hop') return this.railed(e, on);
     const { fx, shade, scenery, props } = stage;
     const me = !demo && e.type !== 'fence' && e.id === mine;
     if (e.type === 'impact') {
@@ -622,6 +651,7 @@ export class Effects {
     this.smoke(dt, on);
     this.sea.tick(on);
     this.rides.tick(dt, on);
+    this.rails.tick(dt, on);
     this.burning(dt, on);
     this.hurt(on);
     this.suffering(dt, on);
@@ -647,8 +677,9 @@ export class Effects {
         // Two flames point down from the jets.
         const lv = v.body.linvel();
         const down = v3(lv.x * PACE, lv.y * PACE - 9, lv.z * PACE);
+        const jets = v.chopper ? PIPES : JETS;
         for (let i = Math.ceil(dt * (lean ? 110 : 220)); i > 0; i--) {
-          const from = add(pos, rotate(rot, v3(i % 2 ? JETS.x : -JETS.x, JETS.y - Math.random() * 0.3, JETS.z)));
+          const from = add(pos, rotate(rot, v3(i % 2 ? jets.x : -jets.x, jets.y - Math.random() * 0.3, jets.z)));
           fx.emit(from, down, { kind: 'glow', colour: i % 4 < 2 ? '#ff7a1c' : '#ffc04a', size: 0.5, life: 0.2, alpha: 1, spread: 0.5, grow: -0.6 });
           fx.emit(from, down, { kind: 'glow', colour: '#fff6d8', size: 0.26, life: 0.12, alpha: 1, spread: 0.2, grow: -0.5 });
         }
@@ -746,11 +777,15 @@ export class Effects {
           // The dust of the fair takes the colour of its lamps.
           fx.emit(p, back, { colour: r.offTrack > 0 ? '#5d7f98' : '#9a8fd0', size: 0.8 + v.sliding * 0.6, life: 1, alpha: 0.26, grow: 2.4, sun });
         }
+      } else if (track.map.rail?.coal.some(([from, to]) => r.s > from && r.s < to) && r.route.name.startsWith('main') && r.offTrack < 1) {
+        // Lumps of coal fly from the tyres, and black dust hangs behind them.
+        for (let i = 0; i < 2; i++) fx.emit(p, v3(back.x + (Math.random() - 0.5) * 6, 2.8 + speed * 0.13 * Math.random(), back.z + (Math.random() - 0.5) * 6), { kind: 'drop', colour: i ? '#17151a' : '#3a363d', size: 0.12 + Math.random() * 0.16, life: 0.9, alpha: 1, gravity: 12, spread: 1.6, grow: 0, sun });
+        fx.emit(p, back, { colour: '#39343a', size: 1 + v.sliding * 0.5, life: 1, alpha: 0.4, grow: 2.6, sun });
       } else if (track.map.look === 'coast') {
         // Everything is wet, so the wheels throw up mist and drops instead of dust.
         fx.emit(p, back, { colour: '#c3d0d3', size: 0.8 + v.sliding * 0.6, life: 0.7, alpha: 0.24, grow: 2.4, sun });
         if (Math.random() < 0.6) fx.emit(p, v3(back.x, 2.2 + speed * 0.08, back.z), { kind: 'drop', colour: '#dbe7ea', size: 0.09, life: 0.6, alpha: 0.8, gravity: 12, spread: 1.4, grow: 0, sun });
-      } else if (track.map.net && !['sand', 'gulch', 'scrap'].includes(track.map.arena?.look ?? track.map.look ?? '')) {
+      } else if (track.map.net && !['sand', 'gulch', 'scrap', 'runaway'].includes(track.map.arena?.look ?? track.map.look ?? '')) {
         // Snow flies up in a white cloud with lumps in it, and slush in brown drops.
         const soft = 1 - Math.min(1, v.mud * 2.4);
         const icy = track.surfaceAt(pos.x, pos.y, pos.z) === 'ice';
