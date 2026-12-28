@@ -59,7 +59,7 @@ export class Link {
   /** How many people are in open matches. */
   onPlaying: (people: number) => void = () => {};
   /** The party could not go to the match that it wanted. */
-  onSorry: (why: 'gone' | 'full' | 'racing') => void = () => {};
+  onSorry: (why: 'full' | 'racing') => void = () => {};
   /** The server has stopped running this race. */
   onEnd: () => void = () => {};
   onNo: (why: No) => void = () => {};

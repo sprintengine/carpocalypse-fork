@@ -179,9 +179,12 @@ export class Room {
     return !this.race && this.ballot?.chosen === null && this.goAt !== null;
   }
 
-  /** The next game is still far enough away for more people to come. */
-  get gathering(): boolean {
-    return !this.race && this.goAt !== null && this.goAt - this.now() > BUILDS;
+  /** Whether all of these people can play here at once, or in the next race if none is on. */
+  admits(people: Player[]): boolean {
+    if (this.size + people.length > PEOPLE) return false;
+    if (!this.race) return true;
+    const spare = this.spare.map((r) => r.id);
+    return this.joinable && spare.length >= people.length && people.every((p) => this.returns(p, spare));
   }
 
   /** The parties here, each with its people, or null while one of them cannot go. */
@@ -273,7 +276,9 @@ export class Room {
 
   /** Somebody has just come, and should have time to pick a vehicle. */
   private hold(): void {
-    if (this.open && this.goAt !== null) this.goAt = Math.max(this.goAt, Math.min(this.holdTo, this.now() + ARRIVE));
+    // While people vote, that needs time as well.
+    const ms = this.voting ? BUILDS + ARRIVE : ARRIVE;
+    if (this.open && this.goAt !== null) this.goAt = Math.max(this.goAt, Math.min(this.holdTo, this.now() + ms));
   }
 
   private count(ms: number): void {
@@ -337,7 +342,7 @@ export class Room {
   }
 
   /** Whether it is still worth jumping into the race. A match on an arena has no laps, and can turn until shortly before its end. */
-  get joinable(): boolean {
+  private get joinable(): boolean {
     const { race } = this;
     if (!race || !this.spare.length || this.overAt !== this.latest) return false;
     if (race.teams) return race.teams.left > LAST && race.teams.open;

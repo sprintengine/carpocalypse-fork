@@ -88,7 +88,7 @@ export class Hall {
     const sorry = (why: 'full' | 'racing'): void => send(JSON.stringify({ t: 'sorry', why } satisfies Tell));
     const people = room.free(party);
     if (!people) return sorry('racing');
-    const to = ask.t === 'apart' ? this.open(party, USUAL, from) : this.best(people.length) ?? this.open(`*${letters()}`, USUAL, from);
+    const to = ask.t === 'apart' ? this.open(party, USUAL, from) : this.best(people) ?? this.open(`*${letters()}`, USUAL, from);
     if (!to) return sorry('full');
     if (!to.size) {
       to.like(room);
@@ -98,7 +98,7 @@ export class Hall {
     this.move(people, room, to);
     if (ask.t === 'apart') return;
     // Everybody can take over a bot at once. Otherwise the empty places go to bots, so there is no need to wait until more people come.
-    if (to.racing) for (const p of people) to.hear(p.token, { t: 'jump' });
+    if (to.racing) for (const p of people.filter((p) => p.send)) to.hear(p.token, { t: 'jump' });
     else to.hear(token, { t: 'go' });
   }
 
@@ -114,21 +114,21 @@ export class Hall {
 
   /**
    * The open match that suits a party best. One that has not started goes first, and then the one with the most people. A race
-   * that nobody can join any more does not count, because a new match starts sooner than the next race there.
+   * that they cannot join any more does not count, because a new match starts sooner than the next race there.
    */
-  private best(people: number): Room | undefined {
+  private best(people: Player[]): Room | undefined {
     const worth = (r: Room): number => (r.racing ? 0 : 50) + r.size;
-    return this.matches().filter((r) => r.size + people <= PEOPLE && (r.joinable || !r.racing)).sort((a, b) => worth(b) - worth(a))[0];
+    return this.matches().filter((r) => r.admits(people)).sort((a, b) => worth(b) - worth(a))[0];
   }
 
   private matches(): Room[] {
     return [...this.rooms.values()].filter((r) => r.open && r.alive);
   }
 
-  /** Brings two small matches together while the people of the smaller one vote. Otherwise a few people who came at different times might never meet. */
+  /** Brings two small matches together while people vote in both. Otherwise a few people who came at different times might never meet. */
   private gather(): void {
-    const near = this.matches().filter((r) => r.gathering).sort((a, b) => a.size - b.size);
-    for (const from of near.filter((r) => r.voting)) {
+    const near = this.matches().filter((r) => r.voting).sort((a, b) => a.size - b.size);
+    for (const from of near) {
       const parties = from.parties;
       const to = near.filter((r) => r !== from && r.size + from.size <= PEOPLE).at(-1);
       if (!parties || !to) continue;

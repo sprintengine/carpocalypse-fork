@@ -637,7 +637,10 @@ function meet(code?: string, seeking = false): void {
     say('Reconnecting…');
   };
   link.onRoom = (l) => {
-    if (outdated(l.code, l.build)) return;
+    if (outdated(l.code, l.build)) {
+      if (seeking) sessionStorage.setItem('seeking', '1');
+      return;
+    }
     lost = false;
     if (seeking && l.match === null) return link!.find();
     seeking = false;
@@ -647,8 +650,10 @@ function meet(code?: string, seeking = false): void {
     const picking = l.ballot?.chosen !== null && l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
     // The party has gone to another room, or the page has only just come.
     const fresh = !menu.lobby || menu.lobby.match !== l.match;
+    // When two matches become one, nobody has to leave the garage for that.
+    const stays = !!menu.lobby && menu.lobby.match !== null && l.match !== null && menu.screen === 'garage';
     // When somebody has pressed Start, everybody picks a vehicle.
-    const screen = picking ? 'garage' : fresh ? 'room' : l.racing && menu.screen === 'pick' ? 'room' : menu.screen;
+    const screen = picking ? 'garage' : fresh && !stays ? 'room' : l.racing && menu.screen === 'pick' ? 'room' : menu.screen;
     // The next race may be on another map than the one that is on. Nobody knows which one before the vote is over, and on the cards people may still change their mind.
     if (current === 'menu' && !l.racing && screen !== 'pick' && l.ballot?.chosen !== null) useMap(l.map, l.mode);
     busyWith(false);
@@ -660,7 +665,7 @@ function meet(code?: string, seeking = false): void {
     // The cards have nothing to do with the code of the party.
     say(current === 'menu' && screen !== 'pick' ? about(l) : '');
     menu.setLobby(l);
-    if (current === 'menu' && (fresh || screen !== menu.screen)) menu.show(screen);
+    if (current === 'menu' && ((fresh && !stays) || screen !== menu.screen)) menu.show(screen);
   };
   link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, chained, sides) => {
     const other = !race || director || raceSeed !== seed;
@@ -729,6 +734,7 @@ $('#play').addEventListener('click', () => {
   // They did not want to wait for the lobby any longer.
   link?.leave();
   link = null;
+  busyWith(false);
   say('');
   menu.show('pick');
 });
@@ -1558,7 +1564,9 @@ if (invited === null && !yard) {
   document.body.classList.add('loading');
 }
 requestAnimationFrame(frame);
-if (invited !== null) meet(invited || undefined);
+// Whoever looked for a match when a newer version came goes on looking.
+if (invited !== null) meet(invited || undefined, !!sessionStorage.getItem('seeking'));
+sessionStorage.removeItem('seeking');
 sound.preload();
 settings = new Settings(autoFor(), input, sound, rate, !!film);
 /** Shows at once what can be changed without loading the game again. */

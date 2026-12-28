@@ -2,7 +2,7 @@
 
 Cloudflare serves the page and the sounds. The game server from the `Dockerfile` runs beside it as a
 [Container](https://developers.cloudflare.com/containers/), which stops 15 minutes after the last person has left and
-starts again when somebody presses Play online.
+starts again when somebody goes online.
 
 The game is on <https://carpocalypse.gamedog.dev>. To put a copy on your own account, change `routes` in `wrangler.jsonc` to your own domain,
 or take it out.
@@ -16,7 +16,7 @@ or take it out.
    command empty, and the deploy command at `npx wrangler deploy`.
 4. Press **Save and Deploy**. When it has finished, the game is on `https://carpocalypse.<your name>.workers.dev`.
 
-The page works at once. Play online can take a few more minutes the first time, while Cloudflare prepares the server.
+The page works at once. Playing online can take a few more minutes the first time, while Cloudflare prepares the server.
 
 From then on every change to `main` goes online by itself. That restarts the server. A race that is on goes on for each person
 alone, and everybody meets in the same party and match again afterwards.

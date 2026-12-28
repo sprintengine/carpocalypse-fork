@@ -30,7 +30,7 @@ the rest of the grid. Offline and with friends you pick the game on cards, and o
 Everybody who goes online is in a party of their own, which has a code. Friends come into it with that code or with a link,
 and people can make up a code, such as SMITH1. Find match takes the whole party to an open match, and nobody picks what it plays. If a race is on there, they take over
 the vehicles of bots in it at once. When there is no match, or nobody can join its race any more, a new one begins with any game and starts in 20 seconds, so nobody waits for a full grid. After each race
-everybody votes for the next game. Two small matches become one while the people of the smaller one vote.
+everybody votes for the next game. Two small matches become one while people vote in both.
 
 When friends with your code are in a race already, Jump in takes over the vehicle of a bot near the other people, or the own one again for whoever was in that race before. That works until the leader has
 done 70 percent of the way. Leave match brings the party back to a room of its own, and somebody alone to the landing page. In that room Start begins a race without

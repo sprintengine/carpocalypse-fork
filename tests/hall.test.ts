@@ -131,9 +131,31 @@ test('two small matches become one while people vote, and every party stays toge
   expect(h.rooms.size).toBe(1);
   expect(a.room()).toMatchObject({ match: b.room().match, racing: false, kinds: { length: 3 }, mates: [false, false, true] });
   expect(b.room().mates).toEqual([true, true, false]);
-  expect(a.room().left).toBeGreaterThan(10_000);
+  // Those who came last have time to vote as well.
+  expect(a.room().left).toBeGreaterThan(18_000);
   a.ask({ t: 'vote', n: 1 });
   expect(b.room().ballot!.votes).toEqual([-1, -1, 1]);
+});
+
+test('a party only goes to a race in which each of them gets a vehicle, and whoever has lost the connection gets none', () => {
+  const { h, come, run } = hall();
+  const a = come();
+  a.ask({ t: 'find' });
+  a.ask({ t: 'ready' });
+  run(2);
+  const race = h.rooms.get(a.room().match!)!['race']!;
+  const [b, c] = [come('MUM'), come('MUM')];
+  h.lost(c.send);
+  // One bot is left, and they are two.
+  for (const r of race.racers.slice(2)) r.finishedAt = 1;
+  b.ask({ t: 'find' });
+  expect(b.room()).toMatchObject({ racing: false, kinds: { length: 2 } });
+  for (const r of race.racers.slice(2)) r.finishedAt = null;
+  b.ask({ t: 'apart' });
+  b.ask({ t: 'find' });
+  expect(b.room()).toMatchObject({ match: a.room().match, racing: true });
+  expect(b.last('start')).toBeDefined();
+  expect(race.late.size).toBe(1);
 });
 
 test('a new match begins with any game, on a map that fits it', () => {
