@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { buildings, inMine, THICK } from '../sim/maps/runawayscene';
-import { MINE, mineEnds } from '../sim/maps/runawayworks';
+import { GUARD, guards, MINE, mineEnds } from '../sim/maps/runawayworks';
 import { lerp, noise, rng, smoothstep } from '../sim/noise';
+import { buildProps } from '../sim/props';
 import type { Race } from '../sim/race';
 import type { Track } from '../sim/track';
 import { blocks, Cloth, copies, joined, shines } from './carnivalkit';
 import { sheet, still } from './coastkit';
 import type { Particles } from './fx';
 import type { XYZ } from './kit';
-import { isMain, off, onto, placeOn, roofShade, routeOf, type Where } from './roadside';
+import { isMain, off, onto, placeOn, roofShade, type Where } from './roadside';
 import { boulderGeometry, rockMaterial } from './rock';
 import { LAMPS, mineLamps } from './runaway';
 import { dusty, TONE } from './runawaykit';
@@ -216,19 +217,29 @@ function trestles(track: Track, k: Cloth): void {
   }
 }
 
-/** Boards with arrows on the outside of a bend, where people would leave the road. */
-function boards(track: Track, k: Cloth): void {
-  const r = routeOf(track, 'rim road');
-  for (let d = 84; d <= 148; d += 9) {
-    const p = placeOn(r, d);
-    const [x, , z] = off(p, p.half + 2.6, 0);
-    k.within(new THREE.Matrix4().makeRotationY(Math.atan2(p.tx, p.tz) + 0.55).setPosition(x, track.heightAt(x, z), z), (c) => {
-      for (const s of [-1, 1]) c.box([0.14, 2.2, 0.14], [s * 0.8, 0.5, 0.1], TONE.dark);
-      c.box([2.5, 1.35, 0.1], [0, 1.75, 0], TONE.yellow, 0.12);
-      // The arrow points to the left of whoever comes.
-      for (const o of [-0.5, 0.35]) for (const s of [-1, 1]) c.box([0.85, 0.24, 0.04], [o + 0.05, 1.75 + s * 0.25, -0.07], '#1d1b1e', 0, [0, 0, s * -0.75]);
+/** High walls of boards on the outside of the bends, with posts behind them, and arrows that point the way on. */
+function walls(k: Cloth): void {
+  const { high, thick } = GUARD;
+  const low = -0.9;
+  for (const line of guards()) line.slice(1).forEach((b, i) => {
+    const a = line[i];
+    const along = new THREE.Vector3(b.x - a.x, b.y - a.y, b.z - a.z);
+    const long = along.length();
+    along.divideScalar(long);
+    const left = new THREE.Vector3(0, 1, 0).cross(along).normalize();
+    const m = new THREE.Matrix4().makeBasis(left, along.clone().cross(left), along).setPosition((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    k.within(m, (c) => {
+      const rows = 5;
+      const each = (high - 0.12 - low) / rows;
+      for (let j = 0; j < rows; j++) c.box([thick * 0.55, each - 0.05, long + 0.06], [-thick * 0.32, low + each * (j + 0.5), 0], [TONE.wood, TONE.pale, '#7d5536', '#96694a'][(i * 3 + j * 5) % 4]);
+      c.box([thick + 0.12, 0.14, long + 0.1], [-thick / 2, high - 0.05, 0], TONE.dark);
+      for (const z of [-long / 2, 0]) c.box([thick * 0.5, high - low - 0.1, 0.32], [-thick * 0.8, (high + low) / 2, z], TONE.dark);
+      // Every second piece has an arrow. The first piece still comes from further out.
+      if (!i || i % 2) return;
+      c.box([0.1, 1.3, 4.6], [0, 1.45, 0], TONE.yellow, 0.12);
+      for (const z of [-1.35, 0, 1.35]) for (const s of [-1, 1]) c.box([0.05, 0.24, 0.98], [0.06, 1.45 + s * 0.27, z], '#1d1b1e', 0, [s * 0.72, 0, 0]);
     });
-  }
+  });
 }
 
 /** Lumps of coal on the road. The black dust below them is part of the ground. */
@@ -276,17 +287,19 @@ export function runawayThings(track: Track, phone: boolean): Works {
   headframe(k);
   yard(track, k);
   trestles(track, k);
-  boards(track, k);
+  walls(k);
   const black = dusty({ both: true, rough: 0.42 });
   const coal = lumps(track, black, phone);
   const train = new TrainModel(track, phone);
   const glow = shines(lights);
+  // Where the signals are in the list of everything that somebody can drive into.
+  const posts = buildProps(track).flatMap((p, i) => (p.kind === 'signal' ? [i] : []));
   return {
-    add: [...line.add, rock, ...blocks(k, mat, phone ? 400 : 230), ...coal, ...train.add, glow],
+    add: [...line.add, rock, ...blocks(k, mat, phone ? 530 : 230), ...coal, ...train.add, glow],
     small: [...line.small, glow, ...train.add], near: coal,
     timed: (time, race, eye, fx) => {
       train.draw(time, race, fx, eye);
-      line.ring(!!race?.railway?.rings(0), !!race?.railway?.rings(1), time);
+      line.ring(!!race?.railway?.rings(0), !!race?.railway?.rings(1), time, (i) => !race?.broken.has(posts[i]));
     },
   };
 }

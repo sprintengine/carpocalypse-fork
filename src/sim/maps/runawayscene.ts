@@ -62,7 +62,7 @@ export function poles(): { u: number; x: number; z: number }[] {
   return (standing = out);
 }
 
-/** The posts with lamps before the rails. They stand so near to the road that nobody bumps into them: they are only drawn. These numbers say how far before them, how far to each side of the middle of the road, and how much larger than the real thing. Another pair stands `early` metres before the rails, where people still can choose another road. */
+/** The posts with lamps before the rails. They stand so near to the road that they break like a fence. These numbers say how far before them, how far to each side of the middle of the road, and how much larger than the real thing. Another pair stands `early` metres before the rails, where people still can choose another road. */
 export const SIGNAL = { before: 14.5, off: 10.9, early: 176, size: 1.15 };
 /** All of them. `crossing` is the number of the rails that they warn of. */
 export function signals(): { x: number; z: number; yaw: number; crossing: number }[] {
@@ -74,9 +74,10 @@ export function signals(): { x: number; z: number; yaw: number; crossing: number
   })));
 }
 
-/** The poles, and then everything that grows and lies there. Nothing of that is where people have built. */
+/** The poles and the signals, and then everything that grows and lies there. Nothing of that is where people have built. */
 export function runawayProps(s: Scatter): void {
   const { put, add } = s;
   for (const p of poles()) put('pole', p.x, p.z, Math.atan2(onRails(p.u).tx, onRails(p.u).tz));
+  for (const { x, z, yaw } of signals()) put('signal', x, z, yaw);
   runawayScatter({ ...s, add: (kind, x, z, ...more) => { if (buildings().every((b) => Math.hypot(b.x - x, b.z - z) > 10)) add(kind, x, z, ...more); } });
 }

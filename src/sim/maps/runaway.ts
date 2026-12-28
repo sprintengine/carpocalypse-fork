@@ -44,7 +44,7 @@ export const runaway: MapData = {
   grip: () => 0.78,
   strips: [],
   scatter: runawayProps,
-  shapes: { pole: { solid: 'trunk', radius: POLES.r, half: POLES.high / 2, lift: POLES.high / 2 } },
+  shapes: { pole: { solid: 'trunk', radius: POLES.r, half: POLES.high / 2, lift: POLES.high / 2 }, signal: { solid: 'breaks' } },
   get solids() {
     return (solids ??= [...runawaySolids(), ...builtWalls()]);
   },

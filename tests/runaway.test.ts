@@ -8,7 +8,7 @@ import { byRails, crossings, onRails, RAIL_Y } from '../src/sim/maps/runawayrout
 import { MINE, mineEnds, railBridges, ROOM } from '../src/sim/maps/runawayworks';
 import { MIRE } from '../src/sim/mire';
 import { placesOf } from '../src/sim/pickups';
-import { buildProps } from '../src/sim/props';
+import { buildProps, shapeOf } from '../src/sim/props';
 import { initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import { DERAIL, NOTICE, railClear, Timetable, TRAIN, type Car } from '../src/sim/railway';
 import { roofed } from '../src/sim/roofs';
@@ -132,7 +132,11 @@ describe('the scenery', () => {
     const roads = track.routes.flatMap((r) => r.samples);
     const all = buildProps(track);
     for (const kind of ['rock', 'cactus', 'bush']) expect(all.filter((p) => p.kind === kind).length, kind).toBeGreaterThan(100);
-    for (const p of all) if (p.kind !== 'bush') {
+    // The signals stand next to the road and break. Nobody can drive on the road and touch one.
+    const breaks = all.filter((p) => shapeOf(track, p.kind).solid === 'breaks');
+    expect(breaks.map((p) => p.kind)).toEqual(Array(8).fill('signal'));
+    for (const p of breaks) for (const q of roads) if (Math.abs(q.x - p.x) < 20) expect(hypot(q.x - p.x, q.z - p.z) - q.half).toBeGreaterThan(1.5);
+    for (const p of all) if (p.kind !== 'bush' && !breaks.includes(p)) {
       for (const q of roads) if (Math.abs(q.x - p.x) < 20) expect(hypot(q.x - p.x, q.z - p.z) - q.half).toBeGreaterThan(ROOM);
       expect(Math.abs(byRails(p.x, p.z)[1])).toBeGreaterThan(ROOM);
     }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { byRails, crossings, onRails, railLength, RAIL_Y } from '../sim/maps/runawayroute';
 import { MOUTHS, POLES, poles, SIGNAL, signals } from '../sim/maps/runawayscene';
+import { railBridges, TRESTLE } from '../sim/maps/runawayworks';
 import { lerp, noise, smoothstep } from '../sim/noise';
 import type { Track } from '../sim/track';
 import { copies, type Cloth, joined, Cloth as Shapes } from './carnivalkit';
@@ -8,26 +9,13 @@ import { sheet, still } from './coastkit';
 import { ORDER } from './dome';
 import type { XYZ } from './kit';
 import { isMain, off } from './roadside';
-import { join } from './weld';
 import { rockMaterial } from './rock';
 import { onTrack, railAt, TONE } from './runawaykit';
+import { join } from './weld';
 
 const { PI, sin, cos, abs, max, min } = Math;
 /** Half of the way from one rail to the other. */
 export const GAUGE = 0.82;
-
-/** Where the ground is too low for the rails, because a road dives below them. */
-export function spans(track: Track): [from: number, to: number][] {
-  const out: [number, number][] = [];
-  for (let u = MOUTHS.west; u < MOUTHS.east; u++) {
-    const p = onRails(u);
-    if (track.heightAt(p.x, p.z) > RAIL_Y - 0.55) continue;
-    const last = out[out.length - 1];
-    if (last && u - last[1] < 6) last[1] = u;
-    else out.push([u, u]);
-  }
-  return out.filter(([a, b]) => b - a > 12).map(([a, b]) => [a - 3, b + 3]);
-}
 
 /** Two shining rails from one end of the land to the other. */
 function rails(): THREE.Mesh {
@@ -66,7 +54,7 @@ function sleepers(track: Track, mat: THREE.Material, phone: boolean): THREE.Inst
     const wild = (k: number): number => noise(i * 7.31 + k * 50, k * 9.7);
     list.push({ u, one: ['#6d4a31', '#7d583b', '#5c3e2b', '#86664a'][i * 7 % 4], m: onTrack(u).multiply(new THREE.Matrix4().makeRotationY(wild(1) * 0.04).setPosition(wild(2) * 0.09, -0.225 + wild(3) * 0.02, 0)) });
   }
-  const piece = 150;
+  const piece = phone ? 1200 : 150;
   return Array.from({ length: Math.ceil(railLength() / piece) }, (_, k) => {
     const mesh = copies(shape, mat, list.filter((q) => Math.floor(q.u / piece) === k), false);
     mesh.renderOrder = ORDER.ground;
@@ -105,8 +93,8 @@ function bridge([from, to]: [number, number], track: Track, k: Cloth): void {
     const long = b - a + 0.04;
     k.within(onTrack((a + b) / 2), (q) => {
       for (const s of [-1, 1]) {
-        q.box([0.12, 2.1, long], [s * 2.35, -0.35, 0], TONE.steel);
-        q.box([0.5, 0.13, long], [s * 2.35, 0.75, 0], '#7698a4').box([0.5, 0.13, long], [s * 2.35, -1.4, 0], '#4c6b78');
+        q.box([0.12, 2.1, long], [s * (TRESTLE.half - 0.05), -0.35, 0], TONE.steel);
+        q.box([0.5, 0.13, long], [s * (TRESTLE.half - 0.05), 0.75, 0], '#7698a4').box([0.5, 0.13, long], [s * (TRESTLE.half - 0.05), -1.4, 0], '#4c6b78');
         // Ribs, with a slanted brace in every second field.
         q.box([0.34, 2.05, 0.14], [s * 2.48, -0.33, -long / 2], '#4c6b78');
       }
@@ -251,48 +239,63 @@ function wires(track: Track, k: Cloth, phone: boolean): THREE.LineSegments {
 }
 
 /** A post with crossed white boards, two lamps and a bell. Its front looks along -Z. */
-function signal(k: Cloth, lamps: XYZ[], m: THREE.Matrix4): void {
-  k.within(m, (q) => {
-    q.rod(0.13, [0, -0.8, 0], [0, 5.5, 0], TONE.white, 0, 8);
-    for (const y of [0.35, 1.05]) q.rod(0.145, [0, y, 0], [0, y + 0.35, 0], TONE.red, 0, 8);
-    q.box([0.9, 0.45, 0.9], [0, 0, 0], TONE.stone);
-    for (const s of [-1, 1]) {
-      q.box([3, 0.44, 0.07], [0, 4.5, -0.2 - (s > 0 ? 0.05 : 0)], TONE.red, 0, [0, 0, s * 0.72]);
-      q.box([2.88, 0.31, 0.08], [0, 4.5, -0.21 - (s > 0 ? 0.05 : 0)], '#fffaf0', 0.12, [0, 0, s * 0.72]);
-      q.add(new THREE.CylinderGeometry(0.47, 0.47, 0.08, 16).rotateX(PI / 2), TONE.black, 0, new THREE.Matrix4().makeTranslation(s * 0.72, 2.95, -0.2));
-      q.add(new THREE.CylinderGeometry(0.29, 0.29, 0.1, 12).rotateX(PI / 2), '#5e0f0a', 0, new THREE.Matrix4().makeTranslation(s * 0.72, 2.95, -0.24));
-    }
-    q.box([1.5, 0.12, 0.12], [0, 2.95, 0], TONE.iron);
-    q.turned([[0.02, 0.36], [0.2, 0.3], [0.27, 0.1], [0.36, 0]], 10, TONE.brass, TONE.brass, 0.1, false, 1, new THREE.Matrix4().makeTranslation(0, 5.55, 0));
-  });
-  for (const s of [-1, 1]) lamps.push(new THREE.Vector3(s * 0.72, 2.95, -0.34).applyMatrix4(m).toArray());
+function signal(): THREE.BufferGeometry {
+  const q = new Shapes();
+  q.rod(0.13, [0, -0.8, 0], [0, 5.5, 0], TONE.white, 0, 8);
+  for (const y of [0.35, 1.05]) q.rod(0.145, [0, y, 0], [0, y + 0.35, 0], TONE.red, 0, 8);
+  q.box([0.9, 0.45, 0.9], [0, 0, 0], TONE.stone);
+  for (const s of [-1, 1]) {
+    q.box([3, 0.44, 0.07], [0, 4.5, -0.2 - (s > 0 ? 0.05 : 0)], TONE.red, 0, [0, 0, s * 0.72]);
+    q.box([2.88, 0.31, 0.08], [0, 4.5, -0.21 - (s > 0 ? 0.05 : 0)], '#fffaf0', 0.12, [0, 0, s * 0.72]);
+    q.add(new THREE.CylinderGeometry(0.47, 0.47, 0.08, 16).rotateX(PI / 2), TONE.black, 0, new THREE.Matrix4().makeTranslation(s * 0.72, 2.95, -0.2));
+    q.add(new THREE.CylinderGeometry(0.29, 0.29, 0.1, 12).rotateX(PI / 2), '#5e0f0a', 0, new THREE.Matrix4().makeTranslation(s * 0.72, 2.95, -0.24));
+  }
+  q.box([1.5, 0.12, 0.12], [0, 2.95, 0], TONE.iron);
+  q.turned([[0.02, 0.36], [0.2, 0.3], [0.27, 0.1], [0.36, 0]], 10, TONE.brass, TONE.brass, 0.1, false, 1, new THREE.Matrix4().makeTranslation(0, 5.55, 0));
+  return joined(q);
 }
 
-export interface Railroad { add: THREE.Object3D[]; small: THREE.Object3D[]; /** Whether the bells of each crossing ring now. */ ring: (east: boolean, west: boolean, time: number) => void }
+export interface Railroad { add: THREE.Object3D[]; small: THREE.Object3D[]; /** Whether the bells of each crossing ring now, and which signals still stand. */ ring: (east: boolean, west: boolean, time: number, stands: (signal: number) => boolean) => void }
 
 /** Everything of the railway that stands still, and the lamps at its crossings. `k` collects what can be drawn together with other things. */
 export function railroad(track: Track, k: Cloth, mat: THREE.Material, phone: boolean): Railroad {
   planks(track, k);
-  for (const s of spans(track)) bridge(s, track, k);
+  for (const { from, to } of railBridges()) bridge([from, to], track, k);
   const ends = (['west', 'east'] as const).flatMap((e) => mouth(track, e, k, phone));
   const line = wires(track, k, phone);
   const lamps: XYZ[] = [];
   const which: number[] = [];
-  for (const { x, z, yaw, crossing } of signals()) {
-    signal(k, lamps, new THREE.Matrix4().makeRotationY(yaw).scale(new THREE.Vector3(SIGNAL.size, SIGNAL.size, SIGNAL.size)).setPosition(x, track.heightAt(x, z), z));
+  const posts = copies(signal(), mat, signals().map(({ x, z, yaw, crossing }) => {
+    const m = new THREE.Matrix4().makeRotationY(yaw).scale(new THREE.Vector3(SIGNAL.size, SIGNAL.size, SIGNAL.size)).setPosition(x, track.heightAt(x, z), z);
+    for (const s of [-1, 1]) lamps.push(new THREE.Vector3(s * 0.72, 2.95, -0.34).applyMatrix4(m).toArray());
     which.push(crossing, crossing);
-  }
+    return { m };
+  }), !phone);
+  const [all, none] = [Array.from({ length: posts.count }, (_, i) => { const m = new THREE.Matrix4(); posts.getMatrixAt(i, m); return m; }), new THREE.Matrix4().makeScale(0, 0, 0)];
   const blink = blinkers(lamps, which);
-  return { add: [rails(), ...sleepers(track, mat, phone), ...ends, line, blink.mesh], small: [blink.mesh], ring: blink.ring };
+  const shown = all.map(() => true);
+  return {
+    add: [rails(), ...sleepers(track, mat, phone), ...ends, line, posts, blink.mesh], small: [blink.mesh],
+    ring: (east, west, time, stands) => {
+      for (const i of all.keys()) if (shown[i] !== stands(i)) {
+        shown[i] = !shown[i];
+        posts.setMatrixAt(i, shown[i] ? all[i] : none);
+        posts.instanceMatrix.needsUpdate = true;
+        blink.break(i, !shown[i]);
+      }
+      blink.ring(east, west, time);
+    },
+  };
 }
 
 /** Red lamps that light up in turn. Far away they stay a few pixels wide, because they are there to be seen from afar. */
-function blinkers(list: XYZ[], which: number[]): { mesh: THREE.Mesh; ring: Railroad['ring'] } {
+function blinkers(list: XYZ[], which: number[]): { mesh: THREE.Mesh; ring: (east: boolean, west: boolean, time: number) => void; break: (signal: number, broken: boolean) => void } {
   const quad = new THREE.PlaneGeometry(2, 2);
   const geo = new THREE.InstancedBufferGeometry();
   geo.index = quad.index;
   geo.setAttribute('position', quad.attributes.position);
-  geo.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((p, i) => [...p, which[i] * 2 + (i % 2)])), 4));
+  const at = new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((p, i) => [...p, which[i] * 2 + (i % 2)])), 4);
+  geo.setAttribute('aAt', at);
   geo.instanceCount = list.length;
   const uniforms = { uOn: { value: new THREE.Vector4() } };
   const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
@@ -315,6 +318,11 @@ function blinkers(list: XYZ[], which: number[]): { mesh: THREE.Mesh; ring: Railr
   mesh.renderOrder = 4;
   return {
     mesh,
+    // The lamps of a broken signal are deep below the ground.
+    break: (i, broken) => {
+      for (const k of [i * 2, i * 2 + 1]) at.setY(k, list[k][1] - (broken ? 999 : 0));
+      at.needsUpdate = true;
+    },
     ring: (east, west, time) => {
       // Each lamp fades in and out quickly, as a bulb does.
       const beat = (t: number): number => smoothstep(0, 0.14, t % 1) * smoothstep(0.62, 0.48, t % 1);

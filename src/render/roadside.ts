@@ -102,7 +102,7 @@ export function roadPaint(track: Track): { lay: (r: Route, from: number, to: num
 
 /** The material for these strips. `colour` sets `diffuseColor` from `vP`, and `glow`, which is how much the paint shines by itself. */
 export function paintMaterial(name: string, colour: string): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.55, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -14 });
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.55, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -14 });
   mat.customProgramCacheKey = () => name;
   mat.onBeforeCompile = (s) => {
     s.uniforms.uTile = { value: noiseTile() };

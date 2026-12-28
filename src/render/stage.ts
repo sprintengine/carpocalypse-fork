@@ -121,7 +121,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   const frost = track.map.arena?.look === 'ice';
   const yard = track.map.arena?.look === 'yard';
   const scenery = jungle ? buildScenery(props, shade, phone, true, 'damp', jungleGeometry, ['giant', 'clump'])
-    : scrap ? buildScenery(props, shade, phone, true, 'sand', scrapGeometry, OWN) : coast ? buildScenery(props, shade, phone, true, 'wet', coastGeometry, POSTS) : fair ? buildScenery(props, shade, phone, true, 'wet', undefined, RIDES) : rails ? buildScenery(props, shade, phone, true, 'mesa', (kind, v) => plantGeometry(kind, v, phone, phone), ['pole'], phone ? { patch: 350, shapes: 1, flat: ['bush'] } : {}) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined);
+    : scrap ? buildScenery(props, shade, phone, true, 'sand', scrapGeometry, OWN) : coast ? buildScenery(props, shade, phone, true, 'wet', coastGeometry, POSTS) : fair ? buildScenery(props, shade, phone, true, 'wet', undefined, RIDES) : rails ? buildScenery(props, shade, phone, true, 'mesa', (kind, v) => plantGeometry(kind, v, phone, phone), ['pole', 'signal'], phone ? { patch: 350, shapes: 1, flat: ['bush'] } : {}) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined);
   const strips = buildStrips(track);
   const fx = new Particles(phone ? 600 : 1600, bed, track.world);
   const group = new THREE.Group();
