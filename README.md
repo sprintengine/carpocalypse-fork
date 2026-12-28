@@ -299,13 +299,13 @@ On the bike the yard offers the ways to ride from `src/sim/ride.ts`. The game it
 | | Keyboard | Gamepad | Phone |
 | --- | --- | --- | --- |
 | Go and brake | Up and Down, or W and S | Triggers | The gas is always down. The brake is on the left |
-| Steer | Left and Right, or A and D | Left stick or D-pad | Press anywhere without a button and swipe left or right |
-| Handbrake | Space | A | The red lever above the brake |
-| Your own boost, while held | Shift | RB | Tap twice beside the buttons and hold, or the blue pedal on the right |
-| Drop a bomb | E | LB | The bomb beside the boost |
+| Steer | Left and Right, or A and D | Left stick, or D-pad left and right | Press anywhere without a button and swipe left or right |
+| Handbrake | Space | B | The red lever above the brake |
+| Your own boost, while held | Shift | LB | Tap twice beside the buttons and hold, or the blue pedal on the right |
+| Drop a bomb | E | A | The bomb beside the boost |
 | Special move | Q | X | The ring with a picture, above the boost |
-| Look behind, while held | C | B | Only without the automatic gas |
-| Back to the road | R | Y | ↺ |
+| Look behind, while held | C | Y | Only without the automatic gas |
+| Back to the road | R | D-pad down | ↺ |
 | Settings | Escape | Menu, or Y outside a race | The button beside ♪ |
 
 On a phone, steer with the right thumb while the left one brakes, and with the left thumb while the right one boosts or attacks. Automatic gas in the settings can be turned off. Then there is a pedal for
@@ -321,7 +321,7 @@ the shadows and some reflections make the game load again when you are done, or 
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
 D-pad moves around, A says yes and B goes back. While you watch others, B goes to the results, and A to the next one or, where there is a button for it, to the next race. On a keyboard Backspace goes to the results, Enter presses the yellow button and any other key goes to the next one. On the cards, in a room and on the results the stick picks what A presses, and Menu always means the yellow button. LB and RB change the map on the cards. X changes your vehicle there and opens the parts in the garage, Y puts the tyre chains on or takes them off in the garage, and View turns
-the sound off. On a PlayStation pad these are ✕, ○, L1, R1, □ and Create, and △ goes back to the road. On a phone the pedals go away until you touch the screen.
+the sound off. On a PlayStation pad A, B, X and Y are ✕, ○, □ and △, LB and RB are L1 and R1, LT and RT are L2 and R2, View is Create, and Menu is Options. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.
 

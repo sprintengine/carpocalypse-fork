@@ -1369,7 +1369,10 @@ function frame(now: number): void {
   if (input.pad.hits.has(BUTTON.A) && !$('#rerun').hidden) press('#rerun');
   else if (input.pad.hits.has(BUTTON.B) && !$('#done').hidden) press('#done');
   else if ([...input.pad.hits].some(isButton)) another();
+  const was = current;
   padMenu.tick(current, now);
+  // The press that starts a race must not drop a bomb in it.
+  if (current === 'race' && was !== 'race') input.pad.hits.clear();
   keepAwake((input.pad.on || (phone && !!link)) && !document.hidden);
   sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id], link && raceSeed);
   const landing = inFront();

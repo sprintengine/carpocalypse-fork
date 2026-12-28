@@ -148,5 +148,5 @@ test('whoever uses the key of the bomb for something else keeps their controls',
   expect(keys).toEqual({ ...old, bomb: 'KeyQ', move: 'KeyF' });
   const { bomb: __, move: __m, ...buttons } = { ...USUAL.pad, handbrake: BUTTON.X, boost: BUTTON.LB };
   const { pad } = bindingsFrom(JSON.stringify({ pad: buttons }));
-  expect(pad).toEqual({ ...buttons, bomb: BUTTON.A, move: BUTTON.RB });
+  expect(pad).toEqual({ ...buttons, bomb: BUTTON.A, move: BUTTON.B });
 });
