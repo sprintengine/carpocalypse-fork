@@ -273,6 +273,9 @@ code of the party or the address from the address bar. If nobody else can open i
 Any laptop is fast enough, and a network cable helps more than a fast computer does. Points and parts are kept separately for each
 address, so the ones from the internet are not there.
 
+The server sends everybody's place up to 60 times a second, as often as it works out the race. When a network cannot take that, whoever
+is on it gets 30 or 15. Sixteen people on one weak Wi-Fi can get there.
+
 ### Scrapyard City
 
 Scrapyard City is only for Tanker Heist, so nobody can race there. It is a one-way road of
