@@ -242,3 +242,58 @@ test.each(['cauldron', 'jungle', 'snowpark'] as const)('everybody gets to the fi
   expect(race.racers.filter((r) => r.finishedAt === null)).toHaveLength(0);
   race.dispose();
 });
+
+test('in carnage a bot waits for nobody, and in an easy race it waits for people', () => {
+  const pace = (bite: Bite): number => {
+    const race = begun(bite);
+    const r = race.racers[idOf('Marge')];
+    r.progress = race.racers[0].progress + 200;
+    race.step();
+    const { boost } = r.vehicle;
+    race.dispose();
+    return boost;
+  };
+  expect(pace('carnage')).toBe(1);
+  expect(pace('easy')).toBeLessThan(0.8);
+});
+
+test('alone on the road a bot is faster in carnage, also without the slower car of an easy race', () => {
+  const lap = (bite: Bite): number => {
+    const race = new Race(trackOf('jungle'), ['jeep'], 1, 1, 1, bite);
+    const [r] = race.racers;
+    r.bot = true;
+    r.skill = 1;
+    Object.defineProperty(r.vehicle, 'boost', { get: () => 1, set: () => {} });
+    while (race.time < 200 && r.finishedAt === null) {
+      race.step();
+      race.events = [];
+    }
+    race.dispose();
+    return race.time;
+  };
+  expect(lap('carnage')).toBeLessThan(lap('easy') * 0.98);
+});
+
+test('bots keep their special moves for people and for a few rivals, but not for whoever made them furious', () => {
+  const race = begun();
+  const rusty = race.racers[idOf('Rusty')];
+  // Somebody `o` drives 25 m ahead of a jeep that has its missile ready.
+  const fires = (o: Racer): boolean => {
+    alone(race, rusty, o);
+    put(race, rusty, 322, 0, 20);
+    put(race, o, 347, 0, 20);
+    rusty.charge = 1;
+    for (let i = 0; i < 10; i++) {
+      race.time += DT;
+      if (race.moves.wise(rusty, () => true, rusty.fury ? race.racers[rusty.fury.at] : null)) return true;
+    }
+    return false;
+  };
+  const at = (off: number): Racer => race.racers.find((o) => o.bot && o !== rusty && (o.id + rusty.id) % 4 === off)!;
+  expect(fires(race.racers[0])).toBe(true);
+  expect(fires(at(0))).toBe(true);
+  expect(fires(at(1))).toBe(false);
+  rusty.fury = { at: at(1).id, left: 9 };
+  expect(fires(at(1))).toBe(true);
+  race.dispose();
+});

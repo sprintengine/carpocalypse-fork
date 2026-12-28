@@ -52,6 +52,8 @@ export const OIL = { seconds: 1.8, fresh: 1.2, gap: 2.4, lasts: 30, wide: 2.2, s
 export const FLIP = { seconds: 0.15, far: 5, wide: 0.9, tall: 2.4, up: 10.5, on: 3, roll: 2.4, power: 0.3 };
 /** A bot leaves people alone who were hit less than so many seconds ago, so that nobody is hit by one after the other. A cunning one waits for less time, and a furious one for hardly any. */
 const MERCY = { plain: 22, sly: 13, fury: 4 };
+/** One of so many bots is a rival, on whom another bot spends its special move in a race. */
+const RIVALS = 4;
 /**
  * What another computer may say. No vehicle has its move back `SOON` seconds after the last one, however unevenly the messages arrive, unless it has picked up a refill.
  * Its driver may have seen somebody in a slightly different place, but nobody is `REACH` metres from the bumper that threw them.
@@ -438,7 +440,9 @@ export class Moves {
     if (bite === 'easy' && (Math.floor(time / 5) + r.id) % 3) return false;
     const { pos, fwd, speed, kind, grounded } = r.vehicle;
     const mercy = r.fury || this.race.rules?.marked === r ? MERCY.fury : lerp(MERCY.plain, MERCY.sly, r.mind?.sly ?? 0.4) * (bite === 'easy' ? 1.5 : 1);
-    const fair = (o: Racer): boolean => time - (this.struckAt[o.id] ?? -99) > mercy && !this.chased(o);
+    // In a race the bots would only hold each other up, so they keep it for people, for whoever made them furious, and for a few rivals among themselves.
+    const rival = (o: Racer): boolean => bite === 'easy' || !!this.race.rules || !o.bot || r.fury?.at === o.id || (o.id + r.id) % RIVALS === 0;
+    const fair = (o: Racer): boolean => rival(o) && time - (this.struckAt[o.id] ?? -99) > mercy && !this.chased(o);
     if (kind === 'jeep') {
       const o = this.target(r);
       // Whoever is furious keeps it for the one who made them so.
@@ -464,8 +468,8 @@ export class Moves {
       return (trap || near(4, 16, 3)) && clear(speed * 2.4, true);
     }
     // Oil is best with a few of them behind, and one is enough.
-    if (kind === 'tanker') return near(-40, -7, 5);
+    if (kind === 'tanker') return near(-40, -7, 5, rival);
     // The dash is also a way to hit somebody harder.
-    return (near(-28, -5, 4) || near(5, 22, 2, (o) => o === prey)) && clear(speed * 2.8);
+    return (near(-28, -5, 4, rival) || near(5, 22, 2, (o) => o === prey)) && clear(speed * 2.8);
   }
 }

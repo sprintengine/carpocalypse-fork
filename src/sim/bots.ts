@@ -1,13 +1,22 @@
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
 import type { Post, Sample } from './track';
-import { TOP } from './cast';
+import { TOP, type Bite } from './cast';
 import { Hunts, ICE } from './hunt';
 import { FIRE, HOP, OIL } from './moves';
 import { easing, fireproof, GRAVITY, isBig, pedalsFor } from './vehicle';
 
-/** How fast bots take bends, compared with what the road says. */
+/** How fast bots land behind a crest, compared with what the road says. */
 const PUSH = 1.05;
+/**
+ * How well they drive. `bends` is how fast they take bends, compared with what the road says, and faster than in carnage they come off more than they win.
+ * `keep` is how much of their boost they save, and `room` how fast the road ahead has to be before they use it, compared with their top speed.
+ * `waits` is how much slower they get at most when they are ahead of all people.
+ */
+const DRIVE: Record<Bite, { bends: number; keep: number; room: number; waits: number }> = {
+  easy: { bends: 1.05, keep: 0.25, room: 1, waits: 0.16 },
+  carnage: { bends: 1.2, keep: 0.05, room: 0.8, waits: 0 },
+};
 /** How much faster anger makes them, and how much more than that when they are far behind. */
 const FURY = { pace: 1.12, chase: 0.18 };
 /** Below this much grip they keep to their lane in bends, and lift off when they slide towards the edge. */
@@ -229,6 +238,7 @@ export class Bots {
     const bike = v.kind === 'bike';
     const speed = Math.max(0, v.speed);
     const hold = this.hunts.hold(r);
+    const drive = DRIVE[this.race.bite];
     this.missed(r);
     const look = 7 + speed * 0.55;
     const target = this.aim(r, r.s + look);
@@ -334,7 +344,7 @@ export class Bots {
     const join = this.join(r);
     // The road knows how fast its bends are with tyres that all hold equally well, and the back ones hold less.
     const danger = Math.min(this.race.calamity?.most(r) ?? Infinity, this.race.fair?.most(r) ?? Infinity, this.race.railway?.most(r) ?? Infinity);
-    let limit = Math.min(Math.min(bend.vmax, join) * r.skill * PUSH, danger);
+    let limit = Math.min(Math.min(bend.vmax, join) * r.skill * drive.bends, danger);
     // The road never asks for less than this, but on ice that is still too much for a hairpin.
     if (bend.vmax < 12) limit *= Math.sqrt(clamp(hold / SLICK, 0.3, 1));
     if (wary) limit *= WARY.pace;
@@ -352,9 +362,9 @@ export class Bots {
     // They blast into somebody, and otherwise use it wherever the road stays fast for a moment.
     // Whoever has too much speed flies past the landing of a jump.
     const jump = [1, 1.5, 2, 2.5, ...(r.gold ? [3, 3.5, 4] : [])].some((t) => !this.aim(r, r.s + speed * t).solid);
-    const clear = !jump && danger > speed && join > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9);
+    const clear = !jump && danger > speed && join > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9) * drive.room;
     const charge = !!ram?.near && !jump && bend.vmax > speed;
-    c.boost = r.fuel > (v.lit ? 0 : prey || hurry ? 0.1 : 0.25) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge || (hurry && !jump && bend.vmax * r.skill > speed * 1.1)) && !waits;
+    c.boost = r.fuel > (v.lit ? 0 : prey || hurry ? Math.min(0.1, drive.keep) : drive.keep) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge || (hurry && !jump && bend.vmax * r.skill > speed * 1.1)) && !waits;
     c.bomb = this.chased(r, bars);
     // A hop goes where the bike is sliding to, and not where it points.
     const hop = { x: vel.x + v.fwd.x * HOP.forward, z: vel.z + v.fwd.z * HOP.forward };
@@ -385,7 +395,7 @@ export class Bots {
     }
   }
 
-  /** Bots push when they are behind the people, and ease off when they are far ahead. In an easy race they are slower. */
+  /** Bots push when they are behind the people. In an easy race they are slower, and ease off when they are far ahead. */
   help(): void {
     const { racers, bite, rules } = this.race;
     const lead = rules?.even ? -Infinity : racers.reduce((m, r) => (r.bot || r.outAt !== null ? m : Math.max(m, r.progress)), -Infinity);
@@ -394,7 +404,7 @@ export class Bots {
         r.vehicle.boost = 1;
         continue;
       }
-      const pull = lead === -Infinity ? 0 : clamp((r.progress - lead) / 260, -0.1, 0.16);
+      const pull = lead === -Infinity ? 0 : clamp((r.progress - lead) / 260, -0.1, DRIVE[bite].waits);
       // In an easy race nobody catches up by magic.
       r.vehicle.boost = (bite === 'easy' ? Math.min(1, 1 - pull) : 1 - pull) * TOP[bite] * (rules?.pace(r) ?? 1) * (r.fury ? FURY.pace + clamp(this.race.track.apart(r.s, racers[r.fury.at].s) / 400, 0, FURY.chase) : 1);
     }
