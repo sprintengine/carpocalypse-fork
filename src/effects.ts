@@ -354,7 +354,8 @@ export class Effects {
     else if (e.type === 'coal') this.sound.coal(near);
     if (!me) return;
     if (e.type !== 'hop') this.chase.jolt({ train: 1, brush: 0.4, coal: 0.2 }[e.type]);
-    if (e.type !== 'brush') this.shout(TRAIN[e.type]);
+    // 'Train!' was often the last thing that they read, so the news has to be as loud as that.
+    if (e.type !== 'brush') this.shout(TRAIN[e.type], e.type === 'train');
   }
 
   /** Shows and plays something that happened in the race. */
