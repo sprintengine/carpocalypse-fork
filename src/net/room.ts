@@ -10,6 +10,7 @@ import { teamed, teamOf } from '../sim/teams';
 import { PACE, type VehicleKind } from '../sim/vehicle';
 import { choicesAfter, winner, type Ballot, type Choice } from './ballot';
 import { isFace, type Face } from './faces';
+import { Pace } from './pace';
 import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Tell, type Watching } from './wire';
 
 /** The way back to one browser. The room does not know what kind of connection it is. */
@@ -46,6 +47,10 @@ export interface Player {
   bombed: boolean;
   /** How far this clock is ahead of theirs, counting the usual delay, in milliseconds. */
   ahead: number | null;
+  /** When their last message counted, for keeping up with that clock. */
+  movedAt: number;
+  /** How often they hear where everybody is. */
+  pace: Pace;
 }
 
 /** How long the server waits before it steers for somebody who has gone quiet. */
@@ -86,9 +91,8 @@ const LAST = 45 * PACE;
 const RETRY = 3000;
 /** After this many races in which nobody touched anything, the room waits for a press, because each race costs the server work. */
 const ASLEEP = 2;
-/** In steps of the race, of which there are 84 in a second. */
-const NEWS_EVERY = 4;
-const AWARDS_EVERY = 84;
+/** In steps of the race, of which there are 60 in a second. */
+const AWARDS_EVERY = 60;
 
 /**
  * A room holds one party with its code, or it is an open match where several parties play together. It runs the whole race, with the bots, and decides the places.
@@ -231,7 +235,7 @@ export class Room {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), party, kind, name: '', gear: {}, face: '', ready: false, watch: 'no', vote: -1, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null };
+      p = { token: fresh(), party, kind, name: '', gear: {}, face: '', ready: false, watch: 'no', vote: -1, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null, movedAt: 0, pace: new Pace() };
       this.players.push(p);
       this.stirred = true;
       this.hold();
@@ -245,6 +249,7 @@ export class Room {
     if (p.send && p.send !== send) this.tell(p, { t: 'no', why: 'moved' });
     p.send = send;
     p.ahead = null;
+    p.pace = new Pace();
     this.emptyAt = Infinity;
     this.tellRoom();
     if (this.race && p.id >= 0) {
@@ -629,6 +634,7 @@ export class Room {
     if (!m || !this.race || p.id < 0) return;
     p.stamp = m.stamp;
     p.stampAt = this.now();
+    p.pace.hear(m.delay, p.stampAt);
     if (m.spell !== p.spell) return;
     // A page can stop for a moment, or the connection.
     if (p.stampAt - p.heardAt > GAP) p.behind = true;
@@ -655,7 +661,9 @@ export class Room {
     const ahead = p.stampAt - m.stamp;
     if (p.ahead === null || Math.abs(ahead - p.ahead) > 1000) p.ahead = ahead;
     const late = ahead - p.ahead;
-    p.ahead += late * 0.05;
+    // This takes about a second, however often they send. A hold-up counts for little.
+    p.ahead += late * Math.min(0.05, (p.stampAt - p.movedAt) / 1000);
+    p.movedAt = p.stampAt;
     // The wreck of whoever is out stays with the server, but they still want to know how things stand.
     if (r.outAt === null) {
       r.bot = false;
@@ -698,6 +706,7 @@ export class Room {
     this.last = now;
     const { race } = this;
     for (const p of this.players) if (p.mine && p.id >= 0) this.move(p, p.mine);
+    const { steps } = this;
     while (this.acc >= DT) {
       this.acc -= DT;
       race.step();
@@ -705,9 +714,10 @@ export class Room {
       for (const e of race.events) if (e.type === 'broke' || e.type === 'back' || e.type === 'out') for (const p of this.players) if (p.id === e.id) this.takeWheel(p);
       for (const e of race.events) if (e.type === 'rage') for (const p of this.players) if (p.id >= 0) this.tell(p, { t: 'rage', id: e.id, at: e.at });
       race.events = [];
-      if (++this.steps % NEWS_EVERY === 0) this.news();
+      this.steps++;
       if (this.steps % AWARDS_EVERY === 0) this.praise();
     }
+    this.news(steps);
     for (const p of this.players) {
       if (p.id < 0) continue;
       const r = race.racers[p.id];
@@ -726,10 +736,13 @@ export class Room {
     else if (this.toldLate && this.steps % AWARDS_EVERY === 0 && !this.joinable) this.tellRoom();
   }
 
-  private news(): void {
+  /** `before` is the number of steps when this last looked. After a pause many of them come at once, and only the last one is news. */
+  private news(before: number): void {
+    const to = this.players.filter((p) => p.send && p.id >= 0 && Math.floor(this.steps / p.pace.every) > Math.floor(before / p.pace.every));
+    if (!to.length) return;
     const all = writeNews(this.race!);
     const now = this.now();
-    for (const p of this.players) if (p.send && p.id >= 0) p.send(address(all, p.spell, p.stamp, now - p.stampAt));
+    for (const p of to) p.send!(address(all, p.spell, p.stamp, now - p.stampAt));
   }
 
   /** Every screen shows the same awards, so they come from here. */

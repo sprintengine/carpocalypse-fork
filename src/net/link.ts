@@ -12,7 +12,12 @@ type Lobby = Extract<Tell, { t: 'room' }>;
 export type No = Extract<Tell, { t: 'no' }>['why'] | 'offline';
 
 const OPEN = 1;
+/** This page answers each news with where it is, so it sends as often as the server does. Without news it still sends this often, in milliseconds. */
 const SEND_EVERY = 45;
+/** A fast screen draws more often than the server can use. */
+const SEND_LEAST = 12;
+/** How long the delay and the clock of the race take to follow the news, in milliseconds. */
+const SETTLE = { delay: 650, clock: 1300 };
 /** After this long without news, the bots drive themselves here until the server is back. */
 const SILENCE = 1200;
 /** News that is older than this when a frame gets to it was left over from before the page slept. */
@@ -78,6 +83,8 @@ export class Link {
   private spell: number | null = null;
   private delay = 60;
   private sentAt = 0;
+  /** News has come since this page last sent anything. */
+  private answer = false;
   private newsAt = 0;
   /** How long a message takes to the server and back, in milliseconds, and the longest waits for news of the last seconds. */
   private trip: number | null = null;
@@ -375,15 +382,18 @@ export class Link {
     const { race } = this;
     if (!race || n.racers.length !== race.racers.length) return;
     const now = this.newsAt;
+    // However often news comes, everything settles equally fast.
+    const since = Math.min(66, now - this.toldAt);
     if (n.stamp) {
       const trip = (now >>> 0) - n.stamp - n.held;
       if (trip >= 0 && trip < 3000) {
-        this.delay += (trip / 2 - this.delay) * 0.1;
-        this.trip = this.trip === null ? trip : this.trip + (trip - this.trip) * 0.1;
+        const part = since / SETTLE.delay;
+        this.delay += (trip / 2 - this.delay) * part;
+        this.trip = this.trip === null ? trip : this.trip + (trip - this.trip) * part;
       }
     }
     const off = n.time + (this.delay / 1000) * PACE - race.time;
-    race.time += Math.abs(off) > 0.3 * PACE ? off : off * 0.05;
+    race.time += Math.abs(off) > 0.3 * PACE ? off : off * (since / SETTLE.clock);
     // Messages do not arrive evenly, so the age comes from the time that the server wrote on this one. Guessing it from
     // the usual delay makes everybody speed up and slow down with each message.
     const age = Math.min(MAX_AGE * PACE, Math.max(0, race.time - n.time));
@@ -444,11 +454,13 @@ export class Link {
     const now = this.at.now();
     const { latest } = this;
     this.latest = null;
+    if (latest) this.answer = true;
     this.lookedAt = now;
     if (latest && now - this.newsAt < OLD) this.news(latest);
     if (now - this.newsAt > SILENCE) this.release(race);
-    if (this.spell === null || now - this.sentAt < SEND_EVERY || this.ws?.readyState !== OPEN) return;
+    if (this.spell === null || now - this.sentAt < (this.answer ? SEND_LEAST : SEND_EVERY) || this.ws?.readyState !== OPEN) return;
     this.sentAt = now;
+    this.answer = false;
     for (const b of race.bombs.list) if (!this.bombs.has(b.id)) this.bombs.set(b.id, now >>> 0);
     this.ws.send(writeMine(race.racers[this.you], this.spell, now, this.delay, race.rules?.still(race.racers[this.you])) as Uint8Array<ArrayBuffer>);
   }

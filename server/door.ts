@@ -16,9 +16,9 @@ const SOCKETS = 400;
 const SHY = 15_000;
 /** A page that somebody left open in a room would keep the server awake, and that can cost money. */
 const IDLE = 30 * 60_000;
-/** Messages per second. A browser sends 22 while it races. The bucket holds a few seconds of that, for after a hold-up. */
-const RATE = 40;
-const BUCKET = 300;
+/** Messages per second. A browser sends up to 60 while it races. The bucket holds a few seconds of that, for after a hold-up. */
+const RATE = 100;
+const BUCKET = 600;
 
 /** Lets people in from the internet. */
 export class Door {
