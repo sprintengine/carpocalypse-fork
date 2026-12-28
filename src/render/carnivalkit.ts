@@ -118,6 +118,19 @@ export function copies(geo: THREE.BufferGeometry, mat: THREE.Material, list: { m
 }
 export const joined = (k: Pieces): THREE.BufferGeometry => join(k.list);
 
+/** Cuts all still things into blocks of the map, and each block is one draw call. */
+export function blocks(k: Cloth, mat: THREE.Material, wide = 230): THREE.Mesh[] {
+  const out = new Map<string, Cloth>();
+  for (const g of k.list) {
+    g.computeBoundingBox();
+    const c = g.boundingBox!.getCenter(new THREE.Vector3());
+    const key = `${Math.floor(c.x / wide)}|${Math.floor(c.z / wide)}`;
+    if (!out.has(key)) out.set(key, new Cloth());
+    out.get(key)!.list.push(g);
+  }
+  return [...out.values()].map((c) => still(c.build(mat)));
+}
+
 /** A bulb: where it is, its number on its string, how big it is, and its colour as a number in `BULB`, or a colour of its own. */
 export interface Bulb { x: number; y: number; z: number; k: number; size?: number; colour?: number | string }
 /** The time of the race, for whatever everybody has to see at the same moment. */

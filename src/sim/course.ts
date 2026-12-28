@@ -29,7 +29,8 @@ function deepAt(gaps: Gap[], d: number): number {
 const decksOf = (w: Way): [number, number][] => [...(w.deck ? [w.deck] : []), ...(w.decks ?? [])];
 const ledgesOf = (w: Way): Ledge[] => [...(w.ledge ? [{ from: w.ledge[0], to: w.ledge[1] }] : []), ...(w.ledges ?? [])];
 
-function widthAt(way: Way, d: number): number {
+/** Half of the width of a road at a distance along it. */
+export function widthAt(way: Way, d: number): number {
   const list = way.widths;
   if (!list?.length) return way.half;
   const i = list.findIndex((q) => q[0] > d);

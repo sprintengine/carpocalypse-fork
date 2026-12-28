@@ -305,6 +305,7 @@ export class Bots {
     const hurry = this.race.rules?.marked === r;
     const free = this.past(r, line + push);
     let want = this.race.calamity?.lane(r, free) ?? free;
+    want = this.race.railway?.lane(r, want) ?? want;
     want = this.race.pickups?.lane(r, want) ?? want;
     // In a bend they come out a little beside the lane that they want. That is too close to a boulder, so they aim further.
     if (want !== free) want += (want - across) * 0.5;
@@ -332,7 +333,7 @@ export class Bots {
     const hot = !!this.race.track.map.lava;
     const join = this.join(r);
     // The road knows how fast its bends are with tyres that all hold equally well, and the back ones hold less.
-    const danger = Math.min(this.race.calamity?.most(r) ?? Infinity, this.race.fair?.most(r) ?? Infinity);
+    const danger = Math.min(this.race.calamity?.most(r) ?? Infinity, this.race.fair?.most(r) ?? Infinity, this.race.railway?.most(r) ?? Infinity);
     let limit = Math.min(Math.min(bend.vmax, join) * r.skill * PUSH, danger);
     // The road never asks for less than this, but on ice that is still too much for a hairpin.
     if (bend.vmax < 12) limit *= Math.sqrt(clamp(hold / SLICK, 0.3, 1));

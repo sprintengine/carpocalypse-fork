@@ -1,5 +1,6 @@
 import type { Playing } from './playing';
 import { livery } from './render/models';
+import { onRails, railLength } from './sim/maps/runawayroute';
 import { heistOf } from './sim/heist';
 import type { Race, Racer } from './sim/race';
 import type { Route, Track } from './sim/track';
@@ -148,6 +149,7 @@ export class Minimap {
       const high = (r: Route): number => (r.samples.some((p) => p.deck) ? 1 : 0);
       const order = track.routes.map((r, i) => ({ r, way: track.net!.ways[i] })).sort((a, b) => high(a.r) - high(b.r));
       pen.lineJoin = pen.lineCap = 'round';
+      if (track.map.rail) this.line(pen, 0, railLength(), 2, 'rgba(25,8,6,.75)', x, y);
       for (const { r, way } of order) {
         for (const [w, own] of [[7, false], [4, true]] as const) {
           pen.beginPath();
@@ -158,9 +160,38 @@ export class Minimap {
         }
       }
     });
+    if (race.railway) {
+      // The train is red with a dark edge, and its engine is the thick end.
+      const cars = race.railway.cars.filter((c) => Math.abs(c.x) < halfX);
+      for (const [w, paint] of [[7, '#2a0906'], [4, '#ff2a12']] as const) {
+        pen.lineCap = 'round';
+        pen.lineWidth = w;
+        pen.strokeStyle = paint;
+        pen.beginPath();
+        for (const c of cars) for (const s of [-5, 5]) {
+          const [a, b] = [x({ x: c.x + c.tx * s }), y({ z: c.z + c.tz * s })];
+          s < 0 ? pen.moveTo(a, b) : pen.lineTo(a, b);
+        }
+        pen.stroke();
+        if (cars[0]?.k !== 0) continue;
+        pen.beginPath();
+        pen.arc(x(cars[0]), y(cars[0]), w * 0.85, 0, 7);
+        pen.fillStyle = paint;
+        pen.fill();
+      }
+    }
     for (const r of seen(race)) spot(pen, on, r, x(r.vehicle.pos), y(r.vehicle.pos), 'rgba(25,8,6,.8)');
     warn(pen, on, (r) => x(r.vehicle.pos), (r) => y(r.vehicle.pos));
     haul(pen, on, x, y);
+  }
+
+  /** The rails from one place on them to another. */
+  private line(pen: CanvasRenderingContext2D, from: number, to: number, w: number, paint: string, x: (p: { x: number }) => number, y: (p: { z: number }) => number): void {
+    pen.beginPath();
+    for (let u = from; u <= to; u += 10) pen.lineTo(x(onRails(u)), y(onRails(u)));
+    pen.lineWidth = w;
+    pen.strokeStyle = paint;
+    pen.stroke();
   }
 
   /** A long one-way map does not fit on the picture, so this shows the roads ahead, with the finish at the top. */

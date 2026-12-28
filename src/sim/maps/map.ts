@@ -2,6 +2,8 @@ import type { Arena, Mode } from '../arena';
 import type { Cliff } from '../cliffs';
 import type { Fair } from '../fair';
 import type { PropKind, PropShape } from '../props';
+import type { Rail } from '../railway';
+import type { Roof } from '../roofs';
 import type { Shore } from '../surf';
 import type { Track } from '../track';
 
@@ -193,7 +195,7 @@ export interface MapData {
   /** Where the tanker goes, on a map for the heist. */
   haul?: Haul;
   /** A look of its own. Without one, a map with ways is a mountain in the snow, or a volcano where it has lava. */
-  look?: 'jungle' | 'scrap' | 'coast' | 'carnival';
+  look?: 'jungle' | 'scrap' | 'coast' | 'carnival' | 'runaway';
   /** The kinds of ground that the ways are made of. Only a map with a `net` uses them. */
   grounds?: Record<string, Ground>;
   /**
@@ -205,6 +207,10 @@ export interface MapData {
   shore?: Shore;
   /** A clown that bites, a floor that turns, bumpers and popcorn. */
   fair?: Fair;
+  /** A train that crosses the roads. */
+  rail?: Rail;
+  /** Roofs over the roads that are only drawn, as circles close together. Nothing falls down on the road there. */
+  roofs?: Roof[];
   /** How well tyres hold, from 0 to 1. It is 1 everywhere when it is left out. */
   grip?: (x: number, z: number) => number;
   /** The lap. It is a closed loop, and its first point is where lap position 0 is. */

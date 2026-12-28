@@ -1,12 +1,14 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { onWheel } from './bigwheel';
 import { buildBoosts } from './boosts';
-import { fairClear, roofed } from './fair';
+import { fairClear } from './fair';
 import { canyon } from './maps/canyon';
 import { jungle } from './maps/jungle';
 import { snowpark } from './maps/snowpark';
 import { lerp, rng } from './noise';
 import { racing } from './out';
+import { railClear } from './railway';
+import { roofed } from './roofs';
 import type { Moving, Race, Racer } from './race';
 import type { Route, Sample, Track } from './track';
 import { add, dot, len, mul, norm, sub, v3, type V3 } from './vec';
@@ -134,6 +136,7 @@ export function placesOf(track: Track): Place[] {
         const lane = (n % 2 ? 1 : -1) * Math.min(p.half * 0.5, p.half - 2.4);
         const [x, z] = [p.x - p.tz * lane, p.z + p.tx * lane];
         if (track.map.fair && (onWheel(x, z, 4) || !fairClear(track.map.fair, x, z))) continue;
+        if (track.map.rail && !railClear(x, z)) continue;
         out.push({ what, route, s: p.s, lane, x, y: track.roadY(p, x, z), z });
         return;
       }
@@ -353,8 +356,7 @@ export class Pickups {
 
   /** Whether there is a roof or a bridge over a place. */
   private covered(at: V3): boolean {
-    const { fair } = this.race.track.map;
-    return (!!fair && roofed(fair, at.x, at.z)) || !!this.race.world.castRay(new this.R.Ray(add(at, v3(0, 2.2, 0)), v3(0, 1, 0)), 22, true, undefined, (0x0008 << 16) | (G_WORLD >>> 16));
+    return roofed(this.race.track.map, at.x, at.z) || !!this.race.world.castRay(new this.R.Ray(add(at, v3(0, 2.2, 0)), v3(0, 1, 0)), 22, true, undefined, (0x0008 << 16) | (G_WORLD >>> 16));
   }
 
   /** How long ago the call was. */

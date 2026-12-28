@@ -48,7 +48,7 @@ export class CalamityModel {
 
   constructor(private readonly race: Race, private readonly stage: Stage, private readonly lean: boolean, private readonly noises: Noises | null) {
     const { plan } = race.calamity!;
-    this.show = plan.kind === 'boulder' ? this.boulder(plan) : plan.kind === 'tree' ? this.tree(plan) : plan.kind === 'avalanche' ? this.avalanche(plan) : plan.kind === 'ember' ? this.ember(plan) : this.wheel(plan.end);
+    this.show = plan.kind === 'boulder' ? this.boulder(plan) : plan.kind === 'tree' ? this.tree(plan) : plan.kind === 'avalanche' ? this.avalanche(plan) : plan.kind === 'ember' ? this.ember(plan) : plan.kind === 'wheel' ? this.wheel(plan.end) : this.train();
     // Every shader gets ready during the countdown, so that nothing jerks when it begins.
     this.group.traverse((o) => (o.frustumCulled = false));
   }
@@ -284,6 +284,33 @@ export class CalamityModel {
           for (let i = times(130 * few, dt); i > 0; i--) fx.emit(add(place(far + 1.5, any(1)), v3(0, 0.8, 0)), v3(go.x * 1.25 + any(3), 5 + random() * 5, go.z * 1.25 + any(3)), { kind: 'drop', colour: '#ffffff', size: 0.42, life: 1.1, alpha: 1, gravity: 13, grow: 0 });
         }
         return { at: mid, force: on ? 0.4 + 0.6 * clamp(speed / 22, 0, 1) : 0 };
+      },
+    };
+  }
+
+  /** The noise of a train that jumps the rails. The stage draws it with all of its dust and fire, because it is there from the start of the race. */
+  private train(): Show {
+    const { calamity } = this.race;
+    const railway = this.race.railway!;
+    // The first car hits the road, and the others run into it one after the other.
+    const bangs = [0.1, 0.75, 1.5, 2.3, 3.4];
+    return {
+      draw: (m) => {
+        const from = railway.jumps;
+        const at = v3();
+        if (from === null) return { at, force: 0 };
+        const age = calamity!.since! + m.t - from;
+        const head = railway.times.cars(from + Math.max(0, age), from)[0];
+        if (!head || age < 0) return { at, force: 0 };
+        Object.assign(at, { x: head.x, y: head.y, z: head.z });
+        const was = age - (m.t - m.was);
+        bangs.forEach((when, i) => {
+          if (was >= when || age < when || age - was > 0.5) return;
+          const near = this.near(at) * (1 - i * 0.12) + 0.12;
+          if (i % 2) this.noises?.crack(near);
+          else this.noises?.blast(near);
+        });
+        return { at, force: clamp(1 - age / 6, 0, 1) };
       },
     };
   }

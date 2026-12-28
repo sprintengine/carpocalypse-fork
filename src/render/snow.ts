@@ -106,7 +106,8 @@ export function buildTiles(track: Track, shade: Shade, reach: number, casts: boo
   group.userData.own = look?.own;
   const at = (ix: number, iz: number): number => track.heights[Math.min(nx, Math.max(0, ix)) * (nz + 1) + Math.min(nz, Math.max(0, iz))];
   const make = (cx: number, cz: number, step: number): THREE.BufferGeometry => {
-    const [w, h] = [Math.min(TILE, nx - cx) / step, Math.min(TILE, nz - cz) / step];
+    // The land may end within a square of the coarse version, which is narrower then.
+    const [w, h] = [Math.ceil(Math.min(TILE, nx - cx) / step), Math.ceil(Math.min(TILE, nz - cz) / step)];
     const skirt = step > 1 ? 1 : 0;
     const [cols, rows] = [w + 1 + skirt * 2, h + 1 + skirt * 2];
     const n = cols * rows;
@@ -118,7 +119,7 @@ export function buildTiles(track: Track, shade: Shade, reach: number, casts: boo
       for (let b = 0; b < rows; b++) {
         const i = a * rows + b;
         const [ia, ib] = [Math.min(w, Math.max(0, a - skirt)), Math.min(h, Math.max(0, b - skirt))];
-        const [ix, iz] = [cx + ia * step, cz + ib * step];
+        const [ix, iz] = [Math.min(nx, cx + ia * step), Math.min(nz, cz + ib * step)];
         // The coarse version hangs down at its edges, which hides the cracks between tiles.
         const low = skirt && (a === 0 || b === 0 || a === cols - 1 || b === rows - 1) ? 7 : 0;
         const [x, y, z] = [ix * cell - halfX, at(ix, iz), iz * cell - halfZ];

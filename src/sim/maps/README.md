@@ -61,6 +61,15 @@ roads where popcorn lies deep. The main roads are those whose names begin with `
 The bumpers are also `posts` of their way, so that bots pass them, and `scatter` puts something solid there.
 `carnival.ts` has all of this, and `carnivaltents.ts` lists what stands on its lawns.
 
+## A train
+
+`rail` gives a road map a railway: where its main road crosses the rails, and the stretches where coal lies deep. The rails themselves, and the train on them, are in `runawayroute.ts` and `../railway.ts`.
+A crossing has to be level. With a bridge over it and a dip below it between the same two places, nobody has to wait. `runaway.ts` has all of this.
+
+## Roofs
+
+`roofs` are circles close together along everything above a road that is only drawn, such as a tunnel. Nothing falls down on the road there. A roof that is one of the `solids` needs none.
+
 ## Solid things of its own
 
 `solids` are pieces that belong to one place, such as the walls and the roof of a tunnel. `shapes` describes a kind of thing

@@ -1421,6 +1421,7 @@ function frame(now: number): void {
     if (pickups) pickups.group.visible = !podium;
     // A race that waits is quiet.
     if (waits || podium) sound.quake(0);
+    if (waits || podium || (upright && !link)) sound.roll(0, 1);
     discs?.draw(camera.position, rolling ? rolling.alarm.shown : race.rules?.marked);
     if (discs) discs.group.visible = !podium;
     banners?.draw(dt);

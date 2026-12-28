@@ -11,9 +11,9 @@ import type { Gap, Ground, MapData, P, Way } from './map';
  */
 const GROUND = 6;
 /** The ground is drawn in tiles, so both have to be multiples of `COARSE` in `src/render/snow.ts`. */
-const HALF: [number, number] = [230, 580];
+const HALF: [number, number] = [230, 700];
 /** Where the flat ground ends in the north and in the south. */
-const [NORTH, SOUTH] = [-546, 324];
+const [NORTH, SOUTH] = [-630, 324];
 /** Every road runs along X, from here to the same distance on the other side. */
 export const REACH = 198;
 const LONG = REACH * 2;
@@ -73,6 +73,10 @@ export const JUMPS: Jump[] = [
   { name: 'Carnival cannon', z: -502, more: { strips: [{ d: 112, lane: 0, top: 1.36 }] }, gap: { d: 150, length: 38, ramp: 16, rise: 2.9, deep: 3.5, climb: 28 }, half: 5.5 },
   // The three high roads of Scrapyard City end alike.
   { name: 'Scrapyard high road', z: -530, more: {}, gap: { d: 230, length: 26, ramp: 16, rise: 1.6, deep: 0 }, path: [[0, 0], [125, 6.9], [230, 6.9], [256, 0.7], [276, 0]], from: 130, half: 5.5 },
+  // Runaway Train. Its two bridges over the rails end alike. People land much lower than they left on all of them but the first.
+  { name: 'Runaway Train wash', z: -558, more: { strips: [{ d: 104, lane: 0, top: 1.36 }] }, gap: { d: 150, length: 22, ramp: 16, rise: 2.2, deep: 3.5, climb: 24, sharp: true }, half: 5.5 },
+  { name: 'Runaway Train bridge', z: -586, more: { deck: [212, 266], strips: [{ d: 180, lane: 0, top: 1.16 }] }, gap: { d: 230, length: 24, ramp: 16, rise: 2, deep: 0 }, path: [[0, 0], [125, 7.5], [230, 7.5], [254, 5.9], [320, 5.9], [380, 0]], from: 130, half: 5.5 },
+  { name: 'Runaway Train rim road', z: -614, more: { deck: [212, 276], strips: [{ d: 180, lane: 0, top: 1.36 }] }, gap: { d: 230, length: 35, ramp: 16, rise: 2.4, deep: 3.5 }, path: [[0, 0], [125, 9], [230, 9], [265, 5], [285, 3], [320, 0]], from: 130, half: 5.5 },
 ];
 /** The run-up of a jump starts here. */
 export const RUN_UP = -REACH + 8;

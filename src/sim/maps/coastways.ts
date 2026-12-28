@@ -1,4 +1,5 @@
 import { lerp, smoothstep } from '../noise';
+import { farOf } from './along';
 import { beside, hill, longOf, onCoast, read, STEP, type Table } from './coastroute';
 import type { P, Way } from './map';
 import { START_ROAD, startRoad } from './startroad';
@@ -97,12 +98,6 @@ const strands = (): Strand[] => [
 const CUTS: { name: string; from: Place; pier?: true }[] = [
   { name: 'cave 1', from: 'smugglers' }, { name: 'cave 2', from: 'salt' }, { name: 'pier', from: 'wreck', pier: true }, { name: 'cave 3', from: 'drowned' },
 ];
-
-/** How far along a row of points each of them is. */
-export function farOf(points: readonly P[]): number[] {
-  let d = 0;
-  return points.map(([x, z], i) => (d += i ? Math.hypot(x - points[i - 1][0], z - points[i - 1][1]) : 0));
-}
 
 function mainWays(): Way[] {
   const places = Object.entries(allPlaces());

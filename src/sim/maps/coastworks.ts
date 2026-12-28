@@ -1,8 +1,9 @@
 import { clamp, lerp } from '../noise';
 import { rockPoints, type PropShape } from '../props';
+import { farOf } from './along';
 import { coastLand, lie } from './coastland';
 import { beside, HALF, hill, onCoast, STEP } from './coastroute';
-import { coastWays, CUT, farOf, FINISH, MAIN, PLACES } from './coastways';
+import { coastWays, CUT, FINISH, MAIN, PLACES } from './coastways';
 import type { Scatter } from './map';
 
 /**

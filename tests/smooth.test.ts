@@ -25,7 +25,7 @@ function worst(track: Track, { name, samples }: Route): { turn: number; where: s
   return out;
 }
 
-test.each(['canyon', 'cauldron', 'snowpark', 'stormcoast', 'carnival', 'jungle', 'scrapyard', 'gulch', 'frost', 'ember'] as const)('no road of %s has a sudden step in it', (id) => {
+test.each(['canyon', 'cauldron', 'snowpark', 'stormcoast', 'carnival', 'runaway', 'jungle', 'scrapyard', 'gulch', 'frost', 'ember'] as const)('no road of %s has a sudden step in it', (id) => {
   const track = trackOf(id);
   for (const route of track.routes) {
     const { turn, where } = worst(track, route);

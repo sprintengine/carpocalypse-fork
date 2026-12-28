@@ -3,16 +3,19 @@ import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { RACES } from '../src/music';
 import { onWheel, rollAt, WHEEL, wheelTimes } from '../src/sim/bigwheel';
 import { FairSign, WORDS } from '../src/fairsign';
-import { BITE, biteAt, BUMP, CORN, fairClear, roofed, FLOOR, turnAt, type Fair } from '../src/sim/fair';
+import { BITE, biteAt, BUMP, fairClear, FLOOR, turnAt, type Fair } from '../src/sim/fair';
 import { mapsFor, trackOf } from '../src/sim/maps';
 import { carnival } from '../src/sim/maps/carnival';
 import { carnivalTents, ROOM } from '../src/sim/maps/carnivaltents';
 import { HUB, POND } from '../src/sim/maps/carnivalroute';
+import { MIRE } from '../src/sim/mire';
 import { placesOf } from '../src/sim/pickups';
-import { initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
-import type { Route, Sample, Track } from '../src/sim/track';
+import { initPhysics, Race, type RaceEvent } from '../src/sim/race';
+import { roofed } from '../src/sim/roofs';
+import type { Track } from '../src/sim/track';
 import { len, sub, v3, type V3 } from '../src/sim/vec';
 import type { VehicleKind } from '../src/sim/vehicle';
+import { on, pointAt, run } from './alone';
 import { hold, KINDS } from './leap';
 import { mistakes } from './maps/check';
 
@@ -28,41 +31,13 @@ beforeAll(async () => {
 });
 const net = carnival.net!;
 const { hypot } = Math;
-const route = (name: string): Route => track.routes.find((r) => r.name === name)!;
-/** The point of a road that is nearest to a place on the lap. */
-const pointAt = (ro: Route, s: number): Sample => ro.samples.reduce((a, p) => (Math.abs(p.s - s) < Math.abs(a.s - s) ? p : a));
+const { route, put, alone } = on(trackOf('carnival'));
 /** A moment in the second minute at which the teeth have been down for so many seconds. It is negative while they are still up. */
 const teeth = (since: number): number => {
   let t = 60;
   while (biteAt(t).state !== 2 || biteAt(t).since > 0.02) t += 0.01;
   return t + since;
 };
-function put(race: Race, id: number, name: string, s: number, lane = 0, speed = 0): Racer {
-  const r = race.racers[id];
-  const ro = route(name);
-  const p = pointAt(ro, s);
-  r.vehicle.place(v3(p.x - p.tz * lane, p.y + 0.9, p.z + p.tx * lane), Math.atan2(p.tx, p.tz), speed);
-  Object.assign(r, { route: ro, s: p.s, progress: p.s - track.startS, far: -Infinity, farAt: race.time });
-  return r;
-}
-/** Somebody alone on a road, with nobody at the wheel. */
-function alone(kind: VehicleKind, name: string, s: number, time: number, lane = 0, speed = 0): { race: Race; me: Racer } {
-  const race = new Race(track, [kind], 3, 1, 1);
-  race.time = time;
-  race.racers[0].bot = false;
-  return { race, me: put(race, 0, name, s, lane, speed) };
-}
-/** Lets a race go on, and returns what has happened in it. */
-function run(race: Race, seconds: number, each: () => void = () => {}): RaceEvent[] {
-  const all: RaceEvent[] = [];
-  for (let i = 0; i < seconds * 60; i++) {
-    each();
-    race.step();
-    all.push(...race.events);
-    race.events = [];
-  }
-  return all;
-}
 
 describe('the roads', () => {
   test('have no mistakes, and are the ones of the design', () => {
@@ -272,7 +247,7 @@ describe('the rides', () => {
     const lost = (kind: VehicleKind): number => speed(kind, from - 70).speed - speed(kind, from + 2).speed;
     expect(speed('jeep', from + 2).corn).toBe(1);
     expect(speed('jeep', from - 70).corn).toBe(0);
-    expect(speed('jeep', from + 2).speed).toBeLessThan(CORN.pace + 6);
+    expect(speed('jeep', from + 2).speed).toBeLessThan(MIRE.pace + 6);
     expect(lost('jeep')).toBeGreaterThan(lost('truck') + 5);
     expect(Math.abs(lost('tanker'))).toBeLessThan(3);
   });
@@ -502,7 +477,7 @@ test('maps without a fair have none of this', () => {
 test('nothing falls through a roof that is only drawn', () => {
   for (const [name, d] of [['ghost train', 100], ['cannon', 140], ['mouth', 130]] as const) {
     const p = route(name).samples.find((q) => q.d >= d)!;
-    expect(roofed(fair, p.x, p.z), name).toBe(true);
+    expect(roofed(carnival, p.x, p.z), name).toBe(true);
     const { race } = alone('jeep', name, p.s, 30);
     const covered = (at: V3): boolean => (race.pickups as unknown as { covered(at: V3): boolean }).covered(at);
     expect(covered(v3(p.x, p.y, p.z)), name).toBe(true);
@@ -511,7 +486,7 @@ test('nothing falls through a roof that is only drawn', () => {
   // The sky is open over the main road, also beside the clown.
   for (const d of [250, 700, 1300, 1700, 2200]) {
     const p = track.sampleAt(track.routes.find((q) => q.name.startsWith('main') && d >= q.s0 && d <= q.s1)!, d);
-    expect(roofed(fair, p.x, p.z), `${d}`).toBe(false);
+    expect(roofed(carnival, p.x, p.z), `${d}`).toBe(false);
   }
 });
 
