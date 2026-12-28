@@ -1,7 +1,8 @@
 import type { Playing } from './playing';
 import { livery } from './render/models';
-import { heistOf } from './sim/heist';
+import { heistOf, SIDES } from './sim/heist';
 import type { Race, Racer } from './sim/race';
+import { teamOf } from './sim/teams';
 import type { Route, Track } from './sim/track';
 import { PACE } from './sim/vehicle';
 
@@ -50,25 +51,28 @@ function haul(pen: CanvasRenderingContext2D, { race }: Playing, x: (p: { x: numb
   checkpoints.forEach((s, i) => i >= game.passed && dot(game.road.on(s).p, i === game.passed ? 8 : 3, '#22e35a', '#17141a'));
   dot(game.road.on(zone.s).p, 10, '#22e35a', '#fff');
   const { pos } = game.tanker.vehicle;
+  const { colour } = SIDES[game.hauls];
   const beat = ((race.time / PACE) * 1.1) % 1;
   pen.beginPath();
   pen.arc(x(pos), y(pos), 13 + beat * 13, 0, 7);
   pen.lineWidth = 4;
-  pen.strokeStyle = `rgb(255 90 28 / ${(1 - beat).toFixed(2)})`;
+  pen.globalAlpha = 1 - beat;
+  pen.strokeStyle = colour;
   pen.stroke();
-  dot(pos, 12, '#ff5a1c', '#fff');
+  pen.globalAlpha = 1;
+  dot(pos, 12, colour, '#fff');
   // The tanker from the side, as on its sign: the tank, the cab and the wheels.
-  pen.fillStyle = '#fff';
+  pen.fillStyle = '#17141a';
   pen.fillRect(x(pos) - 7, y(pos) - 4, 8, 6);
   pen.fillRect(x(pos) + 2, y(pos) - 2, 5, 4);
   for (const at of [-5, -1, 4]) pen.fillRect(x(pos) + at, y(pos) + 3, 3, 3);
 }
 
-/** Somebody on the map. In a convoy the others are smaller, and teammates have a white edge, so that they stand out without their colour. */
+/** Somebody on the map. In a game of teams the others are smaller, and teammates have a white edge, so that they stand out without their colour. */
 function spot(pen: CanvasRenderingContext2D, on: Playing, r: Racer, x: number, y: number, edge: string): void {
   const { race, eye, mine } = on;
   const own = r.id === eye;
-  const mate = !own && !!race.crew && race.crew.side[r.id] === race.crew.side[mine];
+  const mate = !own && (on.heist ? teamOf(r.id) === teamOf(mine) : !!race.crew && race.crew.side[r.id] === race.crew.side[mine]);
   pen.beginPath();
   pen.arc(x, y, own ? 8.5 : mate ? 7.5 : race.crew || on.heist ? 4 : 5, 0, 7);
   pen.fillStyle = livery(r.colour).paint;

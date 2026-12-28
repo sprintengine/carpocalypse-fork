@@ -246,15 +246,22 @@ export class Effects {
     }
   }
 
-  /** In a heist: the tanker has passed a checkpoint, is home or has blown up, or a round begins or ends. */
-  private hauled(e: Extract<RaceEvent, { type: 'tanker' | 'round' }>, on: Playing): void {
+  /** In a heist: the tanker has passed a checkpoint, is home or has blown up, somebody pushes it or has caught a rocket for it, or a round begins or ends. */
+  private hauled(e: Extract<RaceEvent, { type: 'tanker' | 'round' | 'push' }>, on: Playing): void {
     const { stage: { fx }, race, mine, heist } = on;
     heist?.happened(e);
-    if (e.type === 'round') {
+    if (e.type === 'push') {
+      const near = this.heard(e, on);
+      if (near) fx.burst(e.at, this.phone ? 4 : 8, 4, 4, { kind: 'glow', colour: '#ffd21f', size: 0.4, life: 0.5, alpha: 1, gravity: 9, grow: 0 });
+      if (e.id === mine) this.chase.jolt(0.2);
+    } else if (e.type === 'round') {
       if (e.what === 'ends') return;
       // Everybody stands somewhere else now, some of them in another vehicle.
       this.chase.cut(race.racers[mine].vehicle.fwd);
       this.onRound();
+    } else if (e.what === 'saved') {
+      // The hit itself looks and sounds like any other.
+      if (e.id === mine) this.sound.go();
     } else if (e.what === 'passed') e.id === mine ? this.sound.boost(1) : this.sound.beep(0.25);
     else if (e.what === 'home') {
       this.sound.go();
@@ -340,7 +347,7 @@ export class Effects {
     if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return this.handle({ ...e, type: 'splash' }, on);
     if (e.type === 'flag') return this.flagged(e, on);
     if (e.type === 'hill') return this.crowned(e, on);
-    if (e.type === 'tanker' || (e.type === 'round' && on.heist)) return this.hauled(e, on);
+    if (e.type === 'tanker' || e.type === 'push' || (e.type === 'round' && on.heist)) return this.hauled(e, on);
     if (e.type === 'caught' || e.type === 'round') return this.spread(e, on);
     if (e.type === 'bite' || e.type === 'bump' || e.type === 'corn') return this.ridden(e, on);
     const { fx, shade, scenery, props } = stage;
@@ -551,7 +558,7 @@ export class Effects {
     if (this.doomed && chaser > 40) chaser = 40;
     document.body.classList.toggle('hunted', chaser < Infinity);
     // The driver of a tanker can do something about it.
-    const danger = this.doomed ? DISASTER[race.pickups!.theme] : !heist ? 'Missile' : ready ? 'Rocket! Drop oil' : me.fuel > 0.15 && chaser > 45 ? 'Rocket! Boost' : 'Rocket!';
+    const danger = this.doomed ? DISASTER[race.pickups!.theme] : !heist ? 'Missile' : ready && heist.game.driver === mine ? 'Rocket! Drop oil' : me.fuel > 0.15 && chaser > 45 ? 'Rocket! Boost' : 'Rocket!';
     if ($('#hunted').textContent !== danger) $('#hunted').textContent = danger;
     if (chaser === Infinity) this.warnIn = 0;
     else if ((this.warnIn -= dt) <= 0) {

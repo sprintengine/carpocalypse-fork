@@ -603,7 +603,7 @@ function watchers(l: Lobby): string {
 /** For whoever is not in the race that is on. */
 const missed = (l: Lobby): string => `${watchers(l) || 'They are racing'}. ${NEXT}`;
 /** Whatever people have picked, a heist has only these two. */
-const HEISTS = 'In this game everybody gets a rocket Jeep, and one gets the tanker';
+const HEISTS = 'In this game everybody gets a rocket Jeep, and one in each round gets the tanker';
 /** What a friend has whom somebody would have to share a vehicle with in a convoy, and what they get instead. They see it wherever there is still time to pick something else. */
 function swapped(l: Lobby): string {
   // While people vote, nobody knows what comes next.
@@ -897,7 +897,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   const game = heistOf(race);
   if (game) {
     heist = new HeistHud(race, game, mine, nameOf, faceOf);
-    banners = new HaulMarks(game);
+    banners = new HaulMarks(game, actors, mine);
     scene.add(banners.group);
   }
   seatedOf(race)?.sit(race.racers[mine], friends && late.includes(mine) ? null : 0, friends && keptFor(friends.seed)?.awake);
@@ -940,11 +940,11 @@ function mark(): void {
     // It goes once the new ones have been drawn. Otherwise their shader would have to be made again.
     setTimeout(() => old.dispose(), 1000);
   }
-  const beside = (id: number): boolean => !!race!.crew && race!.crew.side[id] === race!.crew.side[mine];
+  const beside = (id: number): boolean => (heist ? teamOf(id) === teamOf(mine) : !!race!.crew && race!.crew.side[id] === race!.crew.side[mine]);
   discs = new Discs(race, actors, race.racers.filter((r) => r.id !== mine).map((r) => ({
     // The room may have other people in it by now than the grid.
     id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || race!.castOf(r.id).name : null, face: link && portraitOf(faces[r.id])?.src || null,
-    colour: race!.teams ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: heist ? heist.game.isTanker(r) || heist.game.driver === mine : race!.crew ? !beside(r.id) : !!race!.teams && teamOf(r.id) !== teamOf(mine), mate: beside(r.id),
+    colour: race!.teams ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: race!.crew || heist ? !beside(r.id) : !!race!.teams && teamOf(r.id) !== teamOf(mine), mate: beside(r.id),
   })));
   scene.add(discs.group);
 }
