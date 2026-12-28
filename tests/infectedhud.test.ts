@@ -16,24 +16,24 @@ const caught = (id: number, by: number, ...sick: number[]) => newsOf({ type: 'ca
 const round = (what: 'begins' | 'ends', id: number, ...sick: number[]) => newsOf({ type: 'round', what, id, at }, 0, game(...sick), nameOf);
 
 test('people hear in big letters what happens to them, and the rest is only in the list', () => {
-  expect(caught(0, 1, 0, 1)).toMatchObject({ text: 'Sam got you! Now hunt the others', good: false, loud: true });
-  expect(caught(0, -1, 0, 1)?.text).toBe('The lava got you! Now hunt the others');
-  expect(caught(1, 0, 0, 1)).toMatchObject({ text: 'You infected Sam +25', good: true, loud: true });
+  expect(caught(0, 1, 0, 1)).toMatchObject({ text: 'Sam got you! Now infect the others', good: false, loud: true });
+  expect(caught(0, -1, 0, 1)?.text).toBe('The lava got you! Now infect the others');
+  expect(caught(1, 0, 0, 1)).toMatchObject({ text: 'You infected Sam. +25 points', good: true, loud: true });
   expect(caught(2, 1, 1, 2)).toBeNull();
 });
 
 test('when only one is left everybody hears it, and nobody is sent hunting when there is nobody to hunt', () => {
-  expect(caught(3, 1, 1, 2, 3)).toMatchObject({ text: 'Last one standing', good: true, loud: true });
-  expect(caught(2, 1, 0, 1, 2)?.text).toBe('Only Dusty is left');
+  expect(caught(3, 1, 1, 2, 3)).toMatchObject({ text: 'You are the last healthy player', good: true, loud: true });
+  expect(caught(2, 1, 0, 1, 2)?.text).toBe('Only Dusty is still healthy');
   expect(caught(0, 1, 0, 1, 2, 3)?.text).toBe('Sam got you!');
 });
 
 test('a round says who begins it and how it ended', () => {
-  expect(round('begins', 0, 0)?.text).toBe('You are infected first. Catch them!');
-  expect(round('begins', 1, 1)?.text).toBe('Sam is infected first. Keep away!');
-  expect(round('ends', 3, 0, 1, 2, 3)?.text).toBe('Everybody is infected');
-  expect(round('ends', -1, 0, 1)).toMatchObject({ text: '2 survived', good: false });
-  expect(round('ends', -1, 1, 2)).toMatchObject({ text: 'You survived +20', good: true });
+  expect(round('begins', 0, 0)?.text).toBe('You are infected. Touch the others!');
+  expect(round('begins', 1, 1)?.text).toBe('Sam is infected. Stay away!');
+  expect(round('ends', 3, 0, 1, 2, 3)?.text).toBe('Everyone is infected');
+  expect(round('ends', -1, 0, 1)).toMatchObject({ text: '2 players survived', good: false });
+  expect(round('ends', -1, 1, 2)).toMatchObject({ text: 'You survived! +20 points', good: true });
 });
 
 test('the arrow points at the nearest one and does not jump between two who are as near', () => {

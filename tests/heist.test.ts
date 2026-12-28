@@ -808,16 +808,16 @@ test('after a round everybody reads which team has won, why, and who drives next
     const { won, good, why: how, next: then } = endOf(mine, match({ next }, { next: next < 0 ? -1 : 3 }, { why, took }), called);
     return [won, String(good), how, then];
   };
-  expect(end(0, 'home', 0)).toEqual(['Your team wins the round!', 'true', 'You were first at the green light', 'Next: Cleo drives your tanker']);
-  expect(end(3, 'home', 0)).toEqual(['Yellow wins the round!', 'false', 'Ada was first at the green light', 'Next: you drive the tanker!']);
-  expect(end(1, 'gone', 1)).toEqual(['Your team wins the round!', 'true', 'All four blew up. Yours got furthest', 'Next: Dan drives your tanker']);
-  expect(end(0, 'late', 1, -1)).toEqual(['Red wins the round!', 'false', "Out of time. Red's got furthest", 'That was the last round']);
+  expect(end(0, 'home', 0)).toEqual(['Your team wins the round!', 'true', 'You reached the finish first', 'Next: Cleo drives your tanker']);
+  expect(end(3, 'home', 0)).toEqual(['Yellow wins the round!', 'false', 'Ada reached the finish first', 'Next: you drive the tanker!']);
+  expect(end(1, 'gone', 1)).toEqual(['Your team wins the round!', 'true', 'All four tankers blew up. Your tanker got furthest', 'Next: Dan drives your tanker']);
+  expect(end(0, 'late', 1, -1)).toEqual(['Red wins the round!', 'false', 'Out of time. The Red tanker got furthest', 'That was the last round']);
 });
 
 test('a tie is explained, and a clear score is not', () => {
   const tally = [{ won: 1, metres: 900 }, { won: 1, metres: 800 }, { won: 1, metres: 700 }, { won: 0, metres: 990 }];
-  expect(tieOf([0, 1, 2, 3], tally)).toBe('1 : 1, but Yellow got further');
-  expect(tieOf([1, 0, 2, 3], [tally[1], tally[1], tally[2], tally[3]])).toBe('1 : 1, but Red has more points');
+  expect(tieOf([0, 1, 2, 3], tally)).toBe('Rounds are tied 1 : 1. Yellow wins because its tankers got further');
+  expect(tieOf([1, 0, 2, 3], [tally[1], tally[1], tally[2], tally[3]])).toBe('Rounds are tied 1 : 1. Red wins with more points');
   expect(tieOf([0, 1, 2, 3], [{ won: 2, metres: 5 }, ...tally.slice(1)])).toBe('');
 });
 
@@ -825,25 +825,25 @@ test('everybody reads in plain words what they have to do, and what has become o
   const said = (mine: number, e: Parameters<typeof newsOf>[0], game = match()): string | undefined => newsOf(e, mine, game, called, 6)?.text;
   const [yellow, red] = [0, 1].map((id) => ({ id, at: v3() }));
   const begins = { type: 'round', what: 'begins', ...yellow } as const;
-  expect(said(0, begins)).toBe('You drive the tanker!\nFirst to the green light wins');
+  expect(said(0, begins)).toBe('You drive the tanker!\nFirst to the finish wins');
   expect(said(1, begins)).toMatch(/You drive/);
   expect(said(2, begins)).toBe('Protect your tanker!\nBlow up the others');
   const blown = { type: 'tanker', what: 'blown', ...red } as const;
   const lost = match({}, { fate: 'blown', last: 2 });
-  expect(said(2, blown, lost)).toBe("You blew up Red's tanker!");
-  expect(said(0, blown, lost)).toBe("Red's tanker is gone!");
-  expect(said(3, blown, lost)).toBe('Your tanker is gone!');
+  expect(said(2, blown, lost)).toBe('You blew up the Red tanker!');
+  expect(said(0, blown, lost)).toBe('The Red tanker blew up!');
+  expect(said(3, blown, lost)).toBe('Your tanker blew up!');
   // Without a tanker there is only one thing left to do, also for its driver once they have a Jeep.
   expect([jobOf(3, lost), jobOf(1, match({}, { fate: 'blown', jeep: true }))]).toEqual(['hunts', 'hunts']);
-  expect([0, 2, 3].map((id) => said(id, { type: 'tanker', what: 'home', ...yellow }))).toEqual(['You made it!', 'Your tanker made it!', "Yellow's tanker made it!"]);
-  expect(said(0, { type: 'tanker', what: 'passed', ...yellow })).toMatch(/5 green lights/);
+  expect([0, 2, 3].map((id) => said(id, { type: 'tanker', what: 'home', ...yellow }))).toEqual(['You reached the finish!', 'Your tanker reached the finish!', 'The Yellow tanker reached the finish!']);
+  expect(said(0, { type: 'tanker', what: 'passed', ...yellow })).toMatch(/4 checkpoints/);
   expect(said(2, { type: 'round', what: 'ends', ...yellow }, match({}, {}, { why: 'late', took: 0 }))).toMatch(/Out of time/);
 });
 
 test('whoever pushes or catches a rocket hears of it, and so does their own driver, but nobody else', () => {
   const said = (mine: number, e: { type: 'push' } | { type: 'tanker'; what: 'saved' }): string | undefined => newsOf({ ...e, id: 2, at: v3() }, mine, match(), called, 6)?.text;
-  expect([0, 1, 2, 4].map((id) => said(id, { type: 'push' }))).toEqual(['Your team pushes you!', undefined, 'Push!', undefined]);
-  expect([0, 1, 2, 4].map((id) => said(id, { type: 'tanker', what: 'saved' }))).toEqual(['Cleo caught a rocket for you', undefined, 'You caught a rocket!', undefined]);
+  expect([0, 1, 2, 4].map((id) => said(id, { type: 'push' }))).toEqual(['Your team is pushing you!', undefined, 'You are pushing your tanker!', undefined]);
+  expect([0, 1, 2, 4].map((id) => said(id, { type: 'tanker', what: 'saved' }))).toEqual(['Cleo blocked a rocket for you', undefined, 'You blocked a rocket!', undefined]);
 });
 
 test('whoever plays alone is told before the first round what to do, and only then', () => {
