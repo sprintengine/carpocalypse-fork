@@ -1,18 +1,17 @@
-import { card, choiceCard, mapCard, piece } from './card';
+import { card, choiceCard, mapCard } from './card';
 import { anything, type Choice } from './net/ballot';
-import type { Open } from './net/wire';
 import { BITES, type Bite } from './sim/cast';
 import { mapsFor, MODES, MAP_IDS, modeOn, type MapId, type Mode } from './sim/maps';
 import { TEXT } from './text';
 
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 
-/** The screen on which people pick a game and a map, before they race alone, look for a match or play with friends. */
+/** The screen on which people pick a game and a map, before they race alone or in the room of their party. */
 export class Pick {
   /** The map and the game that are lit up. The map may not be built yet. */
   marked: MapId = 'canyon';
   mode: Mode = 'race';
-  /** They leave the choice to luck. In the search for a match that means every game. */
+  /** They leave the choice to luck. */
   any = false;
   onPick: (id: MapId, mode: Mode) => void = () => {};
   onBots: (bite: Bite) => void = () => {};
@@ -34,7 +33,7 @@ export class Pick {
     for (const mode of MODES) {
       const map = mapsFor(mode).find((id) => !seen.has(id)) ?? mapsFor(mode)[0];
       seen.add(map);
-      const b = card(map, TEXT.games[mode].name, piece('span', ''));
+      const b = card(map, TEXT.games[mode].name);
       b.dataset.mode = mode;
       b.addEventListener('click', () => this.pick(this.mode === mode ? this.marked : this.last[mode] ?? map, mode));
       $('#modes').append(b);
@@ -86,15 +85,6 @@ export class Pick {
   /** Lights up how hard the bots play. */
   tame(bite: Bite): void {
     for (const b of document.querySelectorAll<HTMLElement>('#bots button')) b.ariaPressed = String(b.dataset.bots === bite);
-  }
-
-  /** Says how many people play each game in the open matches. */
-  count(list: Open[]): void {
-    for (const b of document.querySelectorAll<HTMLElement>('#modes button')) {
-      const n = list.reduce((sum, o) => sum + (o.mode === b.dataset.mode && !o.voting ? o.people : 0), 0);
-      const [, says] = b.children;
-      if (says) says.textContent = n ? TEXT.pick.playing(n) : '';
-    }
   }
 
   private write(): void {

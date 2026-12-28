@@ -19,8 +19,9 @@ export const TEXT = {
     title: 'Carpocalypse',
     loading: 'Loading…',
     // The landing page
-    play: 'Play local',
-    meet: 'Play online',
+    find: 'Find match',
+    meet: 'Play with friends',
+    play: 'Play offline',
     /** On an iPhone, which shows the whole screen only from the home screen. */
     whole: 'For full screen, tap Share, then Add to Home Screen',
     // The cards
@@ -28,7 +29,6 @@ export const TEXT = {
     games: 'Games',
     maps: 'Maps',
     bots: 'Bots',
-    friends: 'Play with friends',
     // The garage
     speed: 'Speed',
     grip: 'Grip',
@@ -39,7 +39,6 @@ export const TEXT = {
     // The room
     shareCode: 'Share your party code',
     enterCode: 'Enter a code',
-    openMatches: 'Open matches',
     otherGame: 'Pick another game',
     swap: 'Change vehicle',
     // In a race
@@ -124,12 +123,10 @@ export const TEXT = {
     /** The card that leaves the game and the map to luck. */
     any: 'Surprise me',
     anyLine: 'You get a random game on a random map.',
-    playing: (people: number) => `${people} playing`,
     /** How hard the bots play. */
     bots: { easy: 'Easy', carnage: 'Carnage' },
     next: 'Next',
     done: 'Done',
-    findMatch: 'Find match',
   },
 
   /** `move` is the special move of a vehicle, and `does` follows it on the same line. */
@@ -178,18 +175,10 @@ export const TEXT = {
     racing: 'Racing',
     findMatch: 'Find match',
     leaveMatch: 'Leave match',
-    // The list of open matches
-    players: (n: number) => (n === 1 ? 'One player' : `${n} players`),
-    more: (n: number) => `${n} more`,
-    voting: 'Voting for the next game',
-    /** Where a match is played. A plain race does not say its game. */
+    /** What comes after this race, and where. The same game again does not say its name. */
     match: (game: string | null, map: string) => `${game === null ? '' : `${game}, `}${map}`,
-    /** What comes after it, once that match has begun. */
-    canJoin: ', racing now',
-    underWay: ', under way',
-    nearlyOver: ', nearly over',
-    noMatches: 'None yet. ',
-    online: (people: number) => (people > 1 ? `${people} people online` : 'Nobody else is online'),
+    /** How many people are in open matches. */
+    online: (people: number) => (people === 1 ? 'One player is in a match now' : `${people} players are in matches now`),
     // What stands above the vehicles
     alone: 'Send this code to your friends, or find a match',
     botsFill: 'Bots take the empty places',
@@ -207,10 +196,10 @@ export const TEXT = {
     linkCopied: 'Link copied',
     // The connection
     connecting: 'Connecting…',
+    seeking: 'Finding a match…',
     reconnecting: 'Reconnecting…',
     newVersion: 'Updating the game…',
-    matchEnded: 'That match has ended',
-    matchFull: 'That match is full',
+    serverFull: 'The server is full. Try again in a minute',
     partyRacing: 'Someone in your party is still racing',
     partyEnded: 'That party has ended',
     partyFull: 'That party is full',

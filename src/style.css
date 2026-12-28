@@ -436,8 +436,8 @@ h1, h2, #code { font-weight: 800; text-transform: uppercase; letter-spacing: -.0
 h1 { position: absolute; left: calc(var(--edge) - 1vw); top: 9vh; width: min(150vh, 62vw); font-size: 6vw; transform: rotate(-3deg); transform-origin: 0 50%; }
 h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1.6vh rgb(38 12 4 / .55)); }
 #home nav { position: absolute; left: var(--edge); bottom: var(--low); display: flex; align-items: center; gap: clamp(18px, 3vw, 44px); }
-#meet { padding: .3em 0; border: 0; border-bottom: 3px solid transparent; font: inherit; font-size: clamp(20px, 4.6vh, 40px); text-transform: uppercase; }
-#meet:hover { color: #ffd21f; }
+#home nav button:not(.go) { padding: .3em 0; border: 0; border-bottom: 3px solid transparent; font: inherit; font-size: clamp(20px, 4.6vh, 40px); text-transform: uppercase; }
+#home nav button:not(.go):hover { color: #ffd21f; }
 .note { position: absolute; font-weight: 600; font-size: clamp(16px, 3.4vh, 26px); text-shadow: 0 1px 4px rgb(38 12 4 / .8); }
 #whole { position: absolute; right: var(--edge); bottom: max(14px, env(safe-area-inset-bottom)); font-size: 15px; opacity: .85; }
 #home .note { left: var(--edge); bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
@@ -559,9 +559,6 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #bots [aria-pressed="true"] { opacity: 1; color: #ffd21f; border-color: #ffd21f; }
 #bots [data-bots="carnage"][aria-pressed="true"] { color: #ff5a36; border-color: #ff5a36; }
 #pick nav { position: absolute; right: var(--edge-right); bottom: max(5vh, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: clamp(16px, 2.6vw, 40px); }
-#friends { min-height: 44px; font-size: clamp(18px, 3.8vh, 32px); }
-#friends:hover { color: #ffd21f; }
-#friends[hidden] { display: none; }
 #pick .note { right: var(--edge-right); bottom: calc(max(5vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9); }
 /* What the room plays. It is a button that leads back to the cards. */
 #game { position: absolute; left: var(--edge); bottom: var(--low); padding: 0; text-align: left; }
@@ -610,16 +607,11 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 #names .me { color: #ffd21f; }
 /* The people of your own party in a match with others. */
 :is(#names, #others) .mate { color: #7fd4ff; }
-/* The matches that a party could go to. */
+/* The way into another party. */
 #side { position: absolute; right: var(--edge-right); top: 25vh; width: min(27vw, 340px); display: grid; justify-items: end; gap: .25em; text-align: right; font-size: clamp(15px, 3.1vh, 25px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
-#side h2 { font-size: 1.25em; line-height: 1; }
 #with { min-height: 44px; padding: 0; font-size: 1.15em; text-shadow: inherit; border-bottom: 3px solid rgb(255 255 255 / .45); margin-bottom: .5em; }
-#open { display: grid; gap: .3em; width: 100%; max-height: 32vh; overflow: hidden auto; touch-action: pan-y; }
-#open button { display: grid; min-height: 44px; padding: .2em .8em .25em; text-align: right; text-shadow: none; background: rgb(34 12 5 / .8); }
-#open button > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#open b { color: #ffd21f; }
-#open span, #online { font-weight: 600; font-size: .85em; }
-:is(#with, #open button):hover { color: #ffd21f; }
+#online { font-weight: 600; font-size: .85em; }
+#with:hover { color: #ffd21f; }
 [data-pad] :is(#room, #pick, #results) .at { outline: 3px solid #fff; outline-offset: 4px; }
 [data-pad] :is(#start, #onward, #again):not(.at)::after { display: none; }
 #others { position: absolute; left: var(--edge); top: calc(max(3.5vh, 14px) + 62px); display: grid; gap: .3em; padding: 0; list-style: none; font-size: clamp(14px, 2.9vh, 24px); text-shadow: 0 1px 4px rgb(0 0 0 / .9); }
@@ -658,9 +650,7 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
   #others { row-gap: .1em; }
   /* The cards in the room are so low there that the pictures would cover the names on them. */
   .menu #choices .face { display: none; }
-  /* The button to find a match is right below the list of the open ones. */
   #side { top: 17vh; }
-  #open { max-height: 25vh; }
 }
 @media (max-height: 380px) { #others { row-gap: 0; font-size: 12px; } }
 @media (max-height: 350px) and (orientation: landscape) { #others, #others.crowd { grid-template-rows: repeat(6, auto); grid-auto-flow: column; column-gap: 1em; } }
