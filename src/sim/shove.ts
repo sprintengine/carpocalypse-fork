@@ -1,6 +1,6 @@
 import { clamp } from './noise';
 import type { Racer } from './race';
-import { add, dot, mul, norm, sub, v3, type V3 } from './vec';
+import { add, dot, len, mul, norm, sub, v3, type V3 } from './vec';
 
 /**
  * What it helps to push the tanker of the own team. The physics engine would not do for that: with friends the two vehicles are
@@ -104,4 +104,40 @@ export function bump(t: Racer, r: Racer): number {
   const want = Math.min(OUT.most, deep * OUT.each);
   if (away < want) body.setLinvel(add(body.linvel(), mul(out, want - away)), true);
   return Math.max(0, -away);
+}
+
+/** Whoever is this close to the tanker of another team presses against it, in metres. Another computer sees them a little beside where they are. */
+const TOUCH = 0.35;
+/** Whoever bounces against its back is not there all the time, so they count as pressing from behind up to this far away. */
+const BOUNCE = 1;
+/** A tanker that comes at somebody of another team faster than this, in m/s, wrecks them. */
+const CRUSH = 7;
+/** What pressing against the tanker of another team does to its speed: it loses `drag` m/s² down to `least` of its top speed, and below that it can still gain `free` of what it would alone. */
+const HELD = { drag: 1.2, least: 0.75, free: 0.35 };
+
+/** Whether somebody touches a tanker. */
+export function touches(t: Racer, r: Racer, room = TOUCH): boolean {
+  const [v, w] = [t.vehicle, r.vehicle];
+  if (!w.crewed || r.wait || w.ghost || v.ghost || !v.crewed || t.wait || len(sub(v.pos, w.pos)) > 9) return false;
+  const { along, aside, high } = besides(t, r);
+  return along < room && aside < TOUCH && Math.abs(high) < 2.2;
+}
+
+/**
+ * Whoever leans on the tanker of another team from behind would push it, so this takes back what they add and a little more, on the computer that drives it.
+ * `was` is how fast it went a step ago. From the front they only stand in its way, and that is what the physics engine is good at.
+ */
+export function resist(t: Racer, foes: readonly Racer[], was: number, top: number, dt: number): void {
+  const v = t.vehicle;
+  if (v.speed < 1 || !v.crewed || !foes.some((r) => touches(t, r, BOUNCE) && besides(t, r).ahead < v.spec.half.z * 0.5)) return;
+  const most = Math.max(was - HELD.drag * dt, Math.min(was + v.spec.accel * HELD.free * dt, top * HELD.least));
+  if (v.speed > most) v.body.setLinvel(add(v.body.linvel(), mul(v.fwd, most - v.speed)), true);
+}
+
+/** Whether a tanker of another team has just driven into somebody with its nose or its flank, so hard that nothing is left of them. Whoever drives into it themselves is not run over. */
+export function crushes(t: Racer, r: Racer): boolean {
+  const [v, w] = [t.vehicle, r.vehicle];
+  if (w.impact < 1.5 || w.cleanLanding || !touches(t, r)) return false;
+  const way = flat(sub(w.pos, v.pos));
+  return dot(v.expected, way) - Math.max(0, dot(w.expected, way)) > CRUSH && dot(way, flat(v.fwd)) > 0;
 }

@@ -1,10 +1,11 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import type { Room } from '../src/net/room';
-import { HEIST, heistOf, WORTH, type Heist } from '../src/sim/heist';
+import { HEIST, heistOf, WORTH, type Heist, type Why } from '../src/sim/heist';
 import { initPhysics, type Race, type Racer } from '../src/sim/race';
 import { besides } from '../src/sim/shove';
-import { teamOf } from '../src/sim/teams';
+import type { Tank } from '../src/sim/tank';
 import { SPECS } from '../src/sim/vehicle';
+import { writeNews } from '../src/net/wire';
 import { Friend, gap, HOME, MOBILE, Network, place, racing, WIFI } from './network';
 
 vi.setConfig({ testTimeout: 180_000 });
@@ -19,8 +20,8 @@ const start = (n = 2) => racing([HOME, WIFI, MOBILE].slice(0, n), 'scrapyard', u
 const rules = (race: Race): Heist => heistOf(race)!;
 /** What everybody has to see alike. */
 const seen = (race: Race): unknown => {
-  const { round, driver, how, passed, points, health, tally, won } = rules(race);
-  return { round, driver, how, passed, tally, won, health: Math.ceil(health), points: points.map(Math.round), kinds: race.racers.map((r) => r.vehicle.kind) };
+  const { round, why, took, points, tally, tanks } = rules(race);
+  return { round, why, took, tally, tanks: tanks.map(({ driver, fate, jeep, passed, health, metres }) => ({ driver, fate, jeep, passed, health: Math.ceil(health), metres })), points: points.map(Math.round), kinds: race.racers.map((r) => r.vehicle.kind) };
 };
 const agree = (net: Network, ...friends: Friend[]): void => {
   const server = serverOf(net);
@@ -32,21 +33,23 @@ const near = (net: Network, ...friends: Friend[]): void => {
   const server = serverOf(net);
   for (const f of friends) for (const o of friends) expect(gap(place(f, o.you), server.racers[o.you].vehicle.pos)).toBeLessThan(8);
 };
-const drives = (f: Friend): boolean => rules(f.race!).driver === f.you;
+/** The tanker of the team of a friend, as the server sees it. */
+const own = (net: Network, f: Friend): Tank => rules(serverOf(net)).own(serverOf(net).racers[f.you]);
+const drives = (f: Friend): boolean => rules(f.race!).isTanker(f.race!.racers[f.you]);
 const until = (net: Network, seconds: number, done: () => boolean): void => {
   for (let i = 0; i < seconds * 5 && !done(); i++) net.run(0.2);
   expect(done()).toBe(true);
 };
 /** The server ends this round, and everybody gets to the next one. */
-const next = (net: Network, how: 'late' | 'blown' | 'home' = 'late'): void => {
+const next = (net: Network, why: Why = 'late'): void => {
   const game = rules(serverOf(net));
   const { round } = game;
-  if (game.ended === null) game['end'](how);
+  if (game.ended === null) game['end'](why);
   until(net, HEIST.rest + 3, () => game.round > round);
   net.run(1);
 };
 
-/** Takes the bots of the server off the road, so that nobody but the friends is near the tanker. */
+/** Takes the bots of the server off the road, so that nobody but the friends is near a tanker. */
 const aside = (net: Network): void => {
   const server = serverOf(net);
   const game = rules(server);
@@ -57,7 +60,7 @@ const aside = (net: Network): void => {
   });
   // What they have fired already flies on for a moment, and does not count.
   net.run(2.5);
-  game.health = HEIST.health;
+  for (const t of game.tanks) t.health = HEIST.health;
 };
 /** Puts friends on the road, each so many metres behind the first one and to the right of it, and this fast. */
 const line = (net: Network, at: number, speed: number, ...friends: (readonly [f: Friend, back: number, lane?: number])[]): void => {
@@ -69,44 +72,93 @@ const line = (net: Network, at: number, speed: number, ...friends: (readonly [f:
     r.vehicle.place(place, Math.atan2(p.tx, p.tz), speed);
     Object.assign(r, { s: p.s - back, progress: p.s - back - f.race!.track.startS });
   }
+  // On the server they get there one after the other, and may touch on the way.
+  net.run(0.3);
+  for (const t of rules(serverOf(net)).tanks) t.health = HEIST.health;
 };
 const straight = (r: Racer): unknown => Object.assign(r.controls, { throttle: 1, brake: 0, steer: 0, boost: false, move: false });
 
-test('four rounds have the same tanker, health, points and vehicles on every screen, and people drive it', () => {
+/** Friends of one party and strangers in the same match: `parties` says for each of them which one they belong to. */
+const match = (...parties: number[]): { net: Network; friends: Friend[] } => {
+  const { net, friends } = racing(parties.map((_, i) => [HOME, WIFI, MOBILE][i % 3]), 'scrapyard', undefined, 'heist');
+  const room = roomOf(net);
+  // They have come in whatever order their connections allowed.
+  for (const p of room['players']) p.party = `PARTY${parties[friends.findIndex((f) => f.you === p.id)]}`;
+  // It has the same seed as the match before, by which a page would know that it can keep that one.
+  for (const f of friends) f.race = null;
+  room['start']();
+  net.run(1);
+  return { net, friends };
+};
+
+test('three rounds have the same tankers, health, points and vehicles on every screen, and friends of one team take turns with their tanker', () => {
   const { net, friends } = start(3);
+  const teams = friends.map((f) => own(net, f));
+  expect(new Set(teams).size).toBe(1);
   const drove: number[] = [];
   for (let round = 1; round <= HEIST.rounds; round++) {
     net.run(9);
     agree(net, ...friends);
     near(net, ...friends);
     expect(rules(serverOf(net)).round).toBe(round);
-    drove.push(rules(serverOf(net)).driver);
-    if (round < HEIST.rounds) next(net, round === 1 ? 'blown' : 'home');
+    drove.push(teams[0].driver);
+    if (round < HEIST.rounds) next(net, round === 1 ? 'gone' : 'home');
   }
-  // The teams take turns, and all three people drive before a bot does.
-  expect(drove.map(teamOf)).toEqual([0, 1, 0, 1]);
-  expect(drove.slice(0, 3).sort()).toEqual(friends.map((f) => f.you).sort());
+  expect(drove.sort()).toEqual(friends.map((f) => f.you).sort());
+});
+
+test('a tanker blows up: its driver, who is somewhere else, comes back in a Jeep on every screen and drives it themselves', () => {
+  const { net, friends } = match(1, 2);
+  net.run(9);
+  const server = serverOf(net);
+  const game = rules(server);
+  const [f, other] = friends;
+  const t = own(net, f);
+  expect(own(net, other)).not.toBe(t);
+  game['due'].push({ tank: t, at: 0, n: HEIST.health, by: server.racers[other.you] });
+  net.run(1);
+  expect(f.race!.racers[f.you].vehicle.crewed).toBe(false);
+  net.run(HEIST.wait / 1.4 + 1.5);
+  for (const race of [server, f.race!, other.race!]) {
+    const r = race.racers[f.you];
+    expect([r.vehicle.kind, r.vehicle.crewed, rules(race).isTanker(r)]).toEqual(['jeep', true, false]);
+  }
+  expect(server.racers[f.you].remote).toBe(true);
+  expect(game.ended).toBeNull();
+  agree(net, ...friends);
+  near(net, ...friends);
+  next(net);
+  agree(net, ...friends);
+  near(net, ...friends);
+});
+
+test('the news of twenty vehicles fits, and it is not much longer than that of a convoy', () => {
+  const { net } = start(1);
+  net.run(1);
+  const heist = serverOf(net).rules!.said.length;
+  expect(heist).toBeLessThan(256);
+  expect(writeNews(serverOf(net)).byteLength).toBeLessThan(1200);
 });
 
 test('when the driver leaves, a bot drives the tanker on, and nobody else gets it', () => {
   const { net, friends } = start(2);
   net.run(6);
   const server = serverOf(net);
-  const game = rules(server);
   const [driver] = friends.filter(drives);
   const [other] = friends.filter((f) => !drives(f));
   expect(server.racers[driver.you].remote).toBe(true);
+  const t = own(net, driver);
   const from = server.racers[driver.you].progress;
   driver.link.back();
   net.run(8);
-  expect([game.round, game.driver, server.racers[game.driver].remote]).toEqual([1, driver.you, false]);
-  expect(server.racers[game.driver].progress).toBeGreaterThan(from + 40);
+  expect([rules(server).round, t.driver, server.racers[t.driver].remote]).toEqual([1, driver.you, false]);
+  expect(server.racers[driver.you].progress).toBeGreaterThan(from + 40);
   agree(net, other);
   // They can come back to it.
   driver.race = null;
   driver.link.jump();
   net.run(2);
-  expect(driver.you).toBe(game.driver);
+  expect(driver.you).toBe(t.driver);
   agree(net, driver, other);
 });
 
@@ -126,63 +178,56 @@ test('a bot drives the tanker on while its driver has no connection, and they ge
   near(net, ...friends);
 });
 
-test('whoever comes late fills the smaller team, starts with no points, and can still drive the tanker', () => {
-  const { net, friends } = start(1);
+test('whoever comes late is on the team of their friends, a stranger on one without people, and neither gets a tanker that is on its way', () => {
+  const { net, friends: [first] } = start(1);
   net.run(12);
   const server = serverOf(net);
   const game = rules(server);
-  for (const r of server.racers) if (r.id !== game.driver) game.points[r.id] = 40;
-  const late = new Friend(net, WIFI, 'bike', 'scrapyard', undefined, 'heist');
-  late.link.open(friends[0].link.lobby!.code);
-  net.run(1);
-  // The tanker has been hit already, and that is no news for whoever comes in: until they know about it, their page must not take it for a whole one.
-  game.health = 90;
+  for (const r of server.racers) if (r.id !== first.you) game.points[r.id] = 400;
+  // A tanker has been hit already, and that is no news for whoever comes in: until they know about it, their page must not take it for a whole one.
+  const t = own(net, first);
+  t.health = 90;
+  const come = (link: string): Friend => {
+    const late = new Friend(net, WIFI, 'bike', 'scrapyard', undefined, 'heist');
+    late.link.open(link);
+    net.run(1);
+    return late;
+  };
+  const friend = come(first.link.lobby!.code);
   const before: number[] = [];
-  late.link.jump();
-  net.run(1, () => late.race && !rules(late.race).known && before.push(rules(late.race).whole));
+  friend.link.jump();
+  net.run(1, () => friend.race && !rules(friend.race).known && before.push(1));
   expect(before.length).toBeGreaterThan(0);
-  expect(rules(late.race!).known).toBe(true);
-  expect(rules(late.race!).whole).toBeLessThan(0.5);
-  expect(late.race).not.toBeNull();
-  expect(late.you).not.toBe(game.driver);
-  expect(teamOf(late.you)).toBe(1);
-  expect(game.points[late.you]).toBeLessThan(40);
-  agree(net, ...friends, late);
+  expect(rules(friend.race!).known).toBe(true);
+  expect(rules(friend.race!).tanks[t.team].health).toBeLessThanOrEqual(90);
+  expect(own(net, friend)).toBe(t);
+  expect(friend.you).not.toBe(t.driver);
+  expect(game.points[friend.you]).toBeLessThan(400);
+  const stranger = come(first.link.lobby!.code);
+  roomOf(net)['players'][2].party = 'OTHER';
+  stranger.link.jump();
+  net.run(1);
+  expect(own(net, stranger)).not.toBe(t);
+  expect(own(net, stranger).driver).not.toBe(stranger.you);
+  agree(net, first, friend, stranger);
   next(net);
-  expect(game.driver).toBe(late.you);
-  agree(net, ...friends, late);
-});
-
-test('somebody who comes while a bot drives does not get the tanker, also when others have left theirs behind', () => {
-  const { net, friends } = start(2);
-  net.run(4);
-  const game = rules(serverOf(net));
-  const [driver] = friends.filter(drives);
-  const [other] = friends.filter((f) => !drives(f));
-  driver.link.leave();
-  net.run(1);
-  const late = new Friend(net, HOME, 'jeep', 'scrapyard', undefined, 'heist');
-  late.link.open(other.link.lobby!.code);
-  net.run(1);
-  late.link.jump();
-  net.run(1);
-  expect(late.race).not.toBeNull();
-  expect(late.you).not.toBe(game.driver);
-  agree(net, other, late);
+  // They are the only people on their teams who have not driven yet.
+  expect([t.driver, own(net, stranger).driver]).toEqual([friend.you, stranger.you]);
+  agree(net, first, friend, stranger);
 });
 
 test('a page that was hidden while a round changed is in the right vehicle afterwards', () => {
   const { net, friends } = start(2);
   net.run(5);
   const [away] = friends.filter((f) => !drives(f));
-  rules(serverOf(net))['end']('blown');
+  rules(serverOf(net))['end']('gone');
   net.run(HEIST.rest - 0.5);
   away.hidden = true;
   next(net);
   net.run(3);
   away.hidden = false;
   net.run(3);
-  expect(rules(serverOf(net)).driver).toBe(away.you);
+  expect(own(net, away).driver).toBe(away.you);
   expect(away.race!.racers[away.you].vehicle.kind).toBe('tanker');
   expect(serverOf(net).racers[away.you].remote).toBe(true);
   agree(net, ...friends);
@@ -196,15 +241,12 @@ test('nobody gets the tanker while they are away, but they do when they are back
   away.hidden = true;
   net.run(2);
   next(net);
-  const game = rules(serverOf(net));
-  expect(friends.map((f) => f.you)).not.toContain(game.driver);
+  // Everybody else on their team who is a person has driven, so a bot does.
+  expect(friends.map((f) => f.you)).not.toContain(own(net, away).driver);
   away.hidden = false;
   net.run(3);
   next(net);
-  // The other team is next, and then they are.
-  expect(teamOf(game.driver)).not.toBe(teamOf(away.you));
-  next(net);
-  expect(game.driver).toBe(away.you);
+  expect(own(net, away).driver).toBe(away.you);
   agree(net, ...friends);
 });
 
@@ -214,38 +256,41 @@ test('the driver whose tanker is put back pays for it once, on every screen', ()
   const [driver] = friends.filter(drives);
   const game = rules(serverOf(net));
   const roads: number[] = [];
-  game.watch = (hit) => void (hit.what === 'road' && roads.push(hit.n));
+  game.watch = (hit) => void (hit.what === 'road' && hit.team === own(net, driver).team && roads.push(hit.n));
   driver.race!.reset(driver.race!.racers[driver.you]);
   net.run(1);
   expect(roads).toEqual([HEIST.health * HEIST.reset]);
   agree(net, ...friends);
 });
 
-test.each([false, true])('at the end everybody has the same table, also when two have as many points, and the page is hidden: %s', (hidden) => {
-  const { net, friends: [a, b] } = start(2);
+test.each([false, true])('at the end everybody has the same table, and the page is hidden: %s', (hidden) => {
+  const { net, friends: [a, b] } = match(1, 2);
   net.run(3);
-  for (let i = 1; i < HEIST.rounds; i++) next(net, 'home');
-  const server = serverOf(net);
-  const game = rules(server);
+  const game = rules(serverOf(net));
+  const [first, second] = [own(net, a), own(net, b)];
+  for (let i = 1; i < HEIST.rounds; i++) {
+    game['home'](i === 1 ? first : second);
+    next(net);
+  }
   game.points.fill(0);
   game.points[a.you] = game.points[b.you] = 77;
   b.hidden = hidden;
-  game['end']('blown');
+  game['home'](second);
   const points = game.points.map(Math.round);
   until(net, HEIST.rest + 10, () => !roomOf(net).racing);
   b.hidden = false;
   net.run(1);
   for (const { race } of [a, b]) {
     expect(rules(race!).points).toEqual(points);
-    expect(rules(race!).how).toBe('blown');
+    expect(rules(race!).table).toEqual(game.table);
     expect(race!.standings.map((r) => r.id)).toEqual(a.race!.standings.map((r) => r.id));
     expect(race!.racers.every((r) => r.finishedAt !== null)).toBe(true);
   }
-  // Three tankers have come home, two of them those of the first team.
-  expect(game.won).toBe(0);
-  const [first, second] = a.you < b.you ? [a, b] : [b, a];
-  expect(first.race!.racers[first.you].place).toBe(1);
-  expect(second.race!.racers[second.you].place).toBe(6);
+  // The second one has come home twice.
+  expect(game.table.slice(0, 2)).toEqual([second.team, first.team]);
+  expect(b.race!.racers[b.you].place).toBeLessThanOrEqual(5);
+  expect(a.race!.racers[a.you].place).toBeGreaterThan(5);
+  expect(a.race!.racers[a.you].place).toBeLessThanOrEqual(10);
 });
 
 test('strangers can come into an open match until shortly before the end of its last round', () => {
@@ -260,11 +305,23 @@ test('strangers can come into an open match until shortly before the end of its 
   expect(room['joinable']).toBe(false);
 });
 
-test('the rocket of a friend takes the same health from the tanker on every screen', () => {
-  const { net, friends } = start(2);
+/** Goes on to a round in which one of `these` drives the tanker of their team again, and a bot that of everybody else, because those have driven already. */
+const again = (net: Network, ...these: Friend[]): void => {
+  for (const f of these) rules(serverOf(net))['drove'].delete(f.you);
+  next(net);
+};
+/** Somebody who drives a tanker, and somebody on another team in a Jeep. */
+const pair = (far?: typeof HOME): { net: Network; driver: Friend; foe: Friend; friends: Friend[] } => {
+  const { net, friends } = match(1, 2);
+  if (far) for (const f of friends) f.quality = far;
+  const [driver, foe] = friends;
+  again(net, driver);
   net.run(8);
-  const [driver] = friends.filter(drives);
-  const [other] = friends.filter((f) => !drives(f));
+  return { net, driver, foe, friends };
+};
+
+test('the rocket of a friend takes the same health from the tanker on every screen', () => {
+  const { net, driver, foe: other, friends } = pair();
   const server = serverOf(net);
   const game = rules(server);
   const hits: number[] = [];
@@ -295,11 +352,7 @@ test('the rocket of a friend takes the same health from the tanker on every scre
 });
 
 test('oil that stops a rocket on the screen of a driver far away also stops it on the server', () => {
-  const far = { delay: 70, jitter: 0, loss: 0 };
-  const { net, friends } = racing([far, far], 'scrapyard', undefined, 'heist');
-  net.run(8);
-  const [driver] = friends.filter(drives);
-  const [other] = friends.filter((f) => !drives(f));
+  const { net, driver, foe: other } = pair({ delay: 70, jitter: 0, loss: 0 });
   const server = serverOf(net);
   const game = rules(server);
   // How often a rocket has hit on the server, and on the screen of the driver.
@@ -339,14 +392,14 @@ test('oil that stops a rocket on the screen of a driver far away also stops it o
   expect(shoot(8)).toEqual([0, 0]);
 });
 
-/** Three friends, of whom one drives the tanker, one is on their team, and one attacks. */
+/** Three people: two on one team, of whom one drives the tanker, and one on another team, who has a Jeep. */
 const three = (): { net: Network; driver: Friend; guard: Friend; foe: Friend } => {
-  const { net, friends } = start(3);
+  const { net, friends } = match(1, 1, 2);
+  again(net, ...friends.slice(0, 2));
   net.run(8);
-  const game = rules(serverOf(net));
-  const [driver] = friends.filter(drives);
-  const [foe] = friends.filter((f) => game.attacks(serverOf(net).racers[f.you]));
-  const [guard] = friends.filter((f) => f !== driver && f !== foe);
+  const [driver] = friends.slice(0, 2).filter(drives);
+  const [guard] = friends.slice(0, 2).filter((f) => f !== driver);
+  const foe = friends[2];
   aside(net);
   return { net, driver, guard, foe };
 };
@@ -365,7 +418,7 @@ test('a friend far away who pushes the tanker makes it faster on every screen, a
     net.run(1);
     net.run(2, () => {
       out.top = Math.max(out.top, t.speed);
-      out.push = Math.max(out.push, rules(driver.race!).push);
+      out.push = Math.max(out.push, rules(driver.race!).own(driver.race!.racers[driver.you]).push);
       out.tilt = Math.min(out.tilt, t.up.y);
     });
     return out;
@@ -387,7 +440,7 @@ test('a friend far away who pushes the tanker makes it faster on every screen, a
     // On every screen they are one behind the other, and not one inside the other.
     expect(besides(t, r).along, `on the screen of ${f.you}`).toBeGreaterThan(-1.2);
   }
-  expect(game.health).toBe(HEIST.health);
+  expect(own(net, driver).health).toBe(HEIST.health);
 });
 
 test('a friend right behind the tanker catches a rocket for it, on every screen', () => {
@@ -409,7 +462,7 @@ test('a friend right behind the tanker catches a rocket for it, on every screen'
   net.run(4);
   // They have aimed at the tanker.
   expect(saved).toEqual([driver.you]);
-  expect(game.health).toBe(HEIST.health);
+  expect(own(net, driver).health).toBe(HEIST.health);
   expect(game.points[guard.you]).toBeGreaterThanOrEqual(was + WORTH.catch);
   agree(net, driver, guard, foe);
 });
@@ -431,31 +484,29 @@ test('the rocket of a friend goes through a teammate far away and does them no h
   net.run(3);
   const t = driver.race!.racers[driver.you].vehicle;
   expect(shot).toBe(true);
-  expect([t.crewed, t.lost, rules(serverOf(net)).health]).toEqual([true, 0, HEIST.health]);
+  expect([t.crewed, t.lost, own(net, driver).health]).toEqual([true, 0, HEIST.health]);
 });
 
-test('friends of one party are shared out over both teams, and a party among strangers stays together', () => {
-  const { net, friends } = start(3);
-  expect(friends.map((f) => teamOf(f.you)).sort()).toEqual([0, 0, 1]);
-  const room = roomOf(net);
-  const [a, b, c] = room['players'];
-  c.party = 'OTHER';
-  expect(room['grid']().map((p) => p.party)).toEqual([a.party, 'OTHER', b.party]);
+test('friends of one party are on one team, also five of them, and strangers are spread out', () => {
+  const { net, friends } = match(1, 1, 1, 1, 1, 2, 3);
+  const teams = friends.map((f) => own(net, f).team);
+  expect(new Set(teams.slice(0, 5)).size).toBe(1);
+  expect(new Set(teams).size).toBe(3);
+  agree(net, ...friends);
 });
 
-test('when a person leaves in the middle of a round, their team goes on with a bot, and whoever comes next takes that place', () => {
+test('when a person leaves in the middle of a round, their team goes on with a bot, and whoever comes next can take that place', () => {
   const { net, driver, guard, foe } = three();
-  const game = rules(serverOf(net));
+  const t = own(net, driver);
   guard.link.leave();
   net.run(1);
   expect(serverOf(net).racers[guard.you].remote).toBe(false);
-  expect(game.guards(serverOf(net).racers[guard.you])).toBe(true);
-  // One more on each team now, so both are open to whoever comes, but the tanker is not.
+  expect(own(net, guard)).toBe(t);
   const late = new Friend(net, HOME, 'jeep', 'scrapyard', undefined, 'heist');
   late.link.open(foe.link.lobby!.code);
   net.run(1);
   late.link.jump();
   net.run(2);
-  expect(late.you).not.toBe(game.driver);
+  expect(rules(serverOf(net)).tanks.map((q) => q.driver)).not.toContain(late.you);
   agree(net, driver, foe, late);
 });

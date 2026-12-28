@@ -1,11 +1,12 @@
 import type { Bots } from './bots';
 import type { Heist } from './heist';
+import type { Tank } from './tank';
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
 import { besides } from './shove';
 import { dot, sub, type V3 } from './vec';
 
-/** Without this, those who guard the tanker only drive along the same road. The balance check turns it off to find out what they are good for. */
+/** Without this, the bots only drive along the same road as the tanker of their team. The balance check turns it off to find out what they are good for. */
 export const GUARDS = { on: true };
 /** The two places behind the tanker: how far to the right of its middle each of them is, in metres. Together they are as wide as it is. */
 const PLACES = [-1.25, 1.25];
@@ -21,52 +22,49 @@ const LOOK = { behind: 45, ahead: 95, reach: 90 };
 const LEAD = { least: 14, most: 30 };
 
 /**
- * Drives the bots that guard the tanker of their team. Two drive side by side right behind it, push it, and are in the way of
- * whatever is meant for its back. The others go for the attackers around it. When one is wrecked, or a person takes a place, they sort themselves anew.
+ * Drives the bots of one team that stay with their tanker. Two drive side by side right behind it, push it, and are in the way of
+ * whatever is meant for its back. Any others go for the attackers around it. When one is wrecked, or a person takes a place, they sort themselves anew.
  */
 export class Escorts {
   /** Who has each of the two places. */
   private places: (Racer | null)[] = [null, null];
   /** Whom each of the others is after. */
   private readonly prey: (Racer | null)[] = [];
-  private sortedAt = -1;
 
-  constructor(private readonly race: Race, private readonly heist: Heist, private readonly bots: Bots, private readonly fires: (r: Racer, at: Racer | null) => boolean) {}
+  constructor(private readonly race: Race, private readonly heist: Heist, private readonly tank: Tank, private readonly bots: Bots, private readonly fires: (r: Racer, at: Racer | null) => boolean) {}
+
+  private get tanker(): Racer {
+    return this.heist.at(this.tank);
+  }
 
   /** The place that somebody has, or -1. */
   placeOf(r: Racer): number {
     return this.places.indexOf(r);
   }
 
+  /** Drives one of the bots that stay. `sort` has to know who they are first. */
   drive(r: Racer): void {
-    const { heist, race, bots } = this;
-    const { straight } = heist.road;
-    if (r.branchPick.some((pick, i) => pick !== straight[i])) r.branchPick = [...straight];
-    if (!GUARDS.on || heist.ended !== null) return bots.drive(r);
-    if (race.time !== this.sortedAt) this.sort();
     const place = this.placeOf(r);
     if (place >= 0) this.push(r, PLACES[place]);
     else this.roam(r);
-    r.controls.move = this.fires(r, race.moves.target(r));
+    r.controls.move = this.fires(r, this.race.moves.target(r));
   }
 
-  private there(r: Racer): boolean {
+  there(r: Racer): boolean {
     return r.vehicle.crewed && !r.wait && !r.burn;
   }
 
   /** How far somebody is from the place behind the tanker. */
   private away(r: Racer, place: number): number {
-    const q = besides(this.heist.tanker, r);
-    const back = this.heist.tanker.vehicle.spec.half.z + r.vehicle.spec.half.z;
+    const q = besides(this.tanker, r);
+    const back = this.tanker.vehicle.spec.half.z + r.vehicle.spec.half.z;
     return Math.hypot(q.ahead + back, q.across - PLACES[place]);
   }
 
-  /** Hands out the two places, and an attacker to everybody else. */
-  private sort(): void {
-    const { race, heist } = this;
-    const t = heist.tanker;
-    this.sortedAt = race.time;
-    const crew = race.racers.filter((r) => heist.guards(r) && this.there(r));
+  /** Hands out the two places among the people of the team and the bots that stay, `free`, and an attacker to everybody else. */
+  sort(free: readonly Racer[]): void {
+    const { race, heist, tanker: t } = this;
+    const crew = race.racers.filter((r) => r !== t && heist.friends(r, t) && this.there(r));
     const now: (Racer | null)[] = [null, null];
     for (const r of crew) {
       if (r.bot) continue;
@@ -76,7 +74,6 @@ export class Escorts {
       if (!now[side]) now[side] = r;
       else now[1 - side] ??= r;
     }
-    const free = crew.filter((r) => r.bot);
     // Whoever has a place already keeps it, or they would swap all the time.
     this.places.forEach((r, i) => {
       if (r && !now[i] && free.includes(r) && this.away(r, i) < LOST) now[i] = r;
@@ -87,7 +84,7 @@ export class Escorts {
       now[i] = left.length ? left.reduce((a, b) => (this.away(b, i) < this.away(a, i) ? b : a)) : null;
     });
     this.places = now;
-    const foes = race.racers.filter((o) => heist.attacks(o) && this.there(o) && !o.vehicle.ghost && this.near(o));
+    const foes = race.racers.filter((o) => !heist.friends(o, t) && !heist.isTanker(o) && this.there(o) && !o.vehicle.ghost && this.near(o));
     const after = new Set<Racer>();
     for (const r of free) {
       if (now.includes(r)) continue;
@@ -104,13 +101,13 @@ export class Escorts {
   }
 
   private near(o: Racer): boolean {
-    const gap = o.progress - this.heist.tanker.progress;
+    const gap = o.progress - this.tanker.progress;
     return gap > -LOOK.behind && gap < LOOK.ahead;
   }
 
   /** Drives up to the back of the tanker, and leans on it with all it has. */
   private push(r: Racer, side: number): void {
-    const { heist: { tanker: t }, bots } = this;
+    const { tanker: t, bots } = this;
     const { vehicle: v, controls: c } = r;
     const w = t.vehicle;
     const q = besides(t, r);
@@ -141,7 +138,7 @@ export class Escorts {
 
   /** Goes for an attacker, or drives ahead of the tanker until there is one. */
   private roam(r: Racer): void {
-    const { bots, heist: { tanker: t }, race } = this;
+    const { bots, tanker: t, race } = this;
     const { vehicle: v, controls: c } = r;
     const prey = this.prey[r.id] ?? null;
     if (prey) r.fury = { at: prey.id, left: 9 };
