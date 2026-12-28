@@ -310,7 +310,8 @@ function keptTimes(now: number): Kept {
   try {
     const old = localStorage.getItem('graphics-times') === null;
     all = JSON.parse(localStorage.getItem(old ? 'graphics-seen' : 'graphics-times') ?? '') ?? {};
-    if (old) delete all.ultra;
+    // Ultra asks for about twice as much since then.
+    if (old && typeof all.ultra?.ms === 'number') all.ultra.ms *= 2;
   } catch {
     return {};
   }

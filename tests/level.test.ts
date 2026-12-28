@@ -228,7 +228,7 @@ test('what an older version picked only counts when it was too slow', () => {
   // Ultra has become harder, so whoever got it from the game begins below it. What the player chose stays.
   localStorage.setItem('graphics-pick', 'ultra');
   localStorage.setItem('graphics-seen', JSON.stringify({ medium: { ms: 1, at: Date.now() }, ultra: { ms: 2, at: Date.now() } }));
-  expect([autoFor(), seenHere()]).toEqual(['high', { medium: 1 }]);
+  expect([autoFor(), seenHere()]).toEqual(['high', { medium: 1, ultra: 4 }]);
   choose('ultra');
   expect(levelFor()).toBe('ultra');
   choose(null);

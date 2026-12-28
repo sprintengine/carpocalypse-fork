@@ -138,12 +138,14 @@ let raised = false;
 let mirrors = true;
 let tried = false;
 let drawn = false;
+/** Nobody sees more pixels than those of a 4K screen. */
+const LARGEST = 3840 * 2160;
 function resize(): void {
   drawn = false;
   const w = innerWidth;
   const h = innerHeight;
   // A soft picture is made larger here, which looks better than what the browser does with it.
-  renderer.setPixelRatio(film && gfx.upscale ? Math.max(ratio, Math.min(devicePixelRatio, SHARP[level].ratio)) : ratio);
+  renderer.setPixelRatio(film && gfx.upscale ? Math.max(ratio, Math.min(devicePixelRatio, 2, Math.sqrt(LARGEST / (w * h)))) : ratio);
   renderer.setSize(w, h, false);
   film?.setSize(Math.floor(w * ratio), Math.floor(h * ratio), renderer.domElement);
   camera.aspect = w / h;

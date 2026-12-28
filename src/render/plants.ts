@@ -72,7 +72,7 @@ function sprigs(): THREE.DataTexture {
 /** Grass glows when the sun is behind it, unless it stands in a shadow. Whatever is not green stays dark. */
 export function grassy(s: THREE.WebGLProgramParametersWithUniforms): void {
   if (!quality.film || !quality.leaves) return;
-  s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+  s.fragmentShader = `#define THROUGH true\n${s.fragmentShader}`.replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
     #if NUM_DIR_LIGHTS > 0
     {
       float through = pow(max(dot(normalize(vViewPosition), -directLight.direction), 0.0), 3.0) * 0.8 + max(dot(-geometryNormal, directLight.direction), 0.0) * 0.3;
