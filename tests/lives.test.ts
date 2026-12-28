@@ -141,6 +141,8 @@ for (const [what, map] of [['wreck', 'canyon'], ['lava', 'cauldron']] as const) 
     const server = serverOf(net);
     hurt[what](b.race!, 1);
     net.run(after);
+    // A lost packet can hold up the message about it.
+    for (let i = 0; i < 10 && lives(server)[1]; i++) net.run(0.05);
     expect(lives(server)[1]).toBe(0);
     const { falls } = server.racers[1];
     b.race = null;
