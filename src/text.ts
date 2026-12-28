@@ -17,6 +17,7 @@ export const TEXT = {
   /** Words that never change while the game runs. `index.html` names each of them. */
   page: {
     title: 'Carpocalypse',
+    loading: 'Loading…',
     // The landing page
     find: 'Find match',
     meet: 'Play with friends',
@@ -34,6 +35,7 @@ export const TEXT = {
     weight: 'Weight',
     parts: 'Parts',
     chains: 'Tyre chains',
+    chainsDo: 'More grip, lower speed',
     // The room
     shareCode: 'Share your party code',
     enterCode: 'Enter a code',
@@ -56,6 +58,10 @@ export const TEXT = {
     // The settings
     back: 'Back',
     settings: 'Settings',
+    close: 'Close',
+    you: 'You',
+    controls: 'Controls',
+    controlsHint: 'Pick one to change it',
     music: 'Music',
     sounds: 'Sounds',
     graphics: 'Graphics',
@@ -145,6 +151,14 @@ export const TEXT = {
     /** In a convoy a friend was quicker to pick this vehicle. */
     taken: (vehicle: string, by: string) => `${vehicle}, taken by ${by}`,
     buy: 'Buy',
+    /** How much money this player has. */
+    money: (money: string) => `You have ${money}`,
+    /** On a part that this player owns, and on one that is on the vehicle. */
+    owned: 'Yours',
+    worn: 'On',
+    /** Where on the vehicle a part goes: the heads of the columns. */
+    places: { front: 'Front', sides: 'Sides', top: 'Top', trophy: 'Trophy', frame: 'Bike' },
+    tryOn: 'Pick a part to try it on',
     /** How much money is missing for a part. */
     short: (money: string) => `Need ${money} more`,
     race: 'Race',
@@ -225,6 +239,12 @@ export const TEXT = {
     youLose: 'You lose',
     draw: 'Draw',
     wins: (who: string) => `${who} wins`,
+    lap: (lap: number, laps: number) => `Lap ${lap}/${laps}`,
+    /** Hardcore: how many spare wheels are left. */
+    spares: (n: number) => (n === 1 ? '1 spare wheel' : n ? `${n} spare wheels` : 'No spare wheel'),
+    watching: (who: string) => `Watching ${who}`,
+    watchNext: 'Press any key for the next driver',
+    watchNextTouch: 'Tap for the next driver',
     toGo: (km: string) => `${km} km`,
     speed: 'km/h',
     metres: (m: number) => `${m} m`,

@@ -46,7 +46,11 @@ export class Graphics {
       const b = document.createElement('button');
       b.append(name, document.createElement('kbd'));
       for (const type of ['focus', 'mark', 'pointerenter', 'click']) b.addEventListener(type, () => (this.about.textContent = about));
-      b.addEventListener('click', () => press(1));
+      // The left half of the value goes back, and everything else goes on.
+      b.addEventListener('click', (e) => {
+        const { left, width } = b.lastElementChild!.getBoundingClientRect();
+        press(e.detail && e.clientX > left && e.clientX < left + width / 2 ? -1 : 1);
+      });
       // Left and right on a gamepad.
       b.addEventListener('turn', (e) => press((e as CustomEvent<number>).detail));
       list.append(b);

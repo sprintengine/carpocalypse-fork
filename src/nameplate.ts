@@ -40,6 +40,7 @@ export class Nameplate {
     $('#badge').addEventListener('click', (e) => {
       if (e.target === e.currentTarget) this.close();
     });
+    $('#badge .shut').addEventListener('click', () => this.close());
     this.box.addEventListener('input', () => (this.wrong.textContent = ''));
     $('#badge').addEventListener('keydown', (e) => {
       if (e.code !== 'Escape') return;

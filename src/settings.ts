@@ -32,7 +32,7 @@ export class Settings {
     this.controls();
     this.gas();
     this.gear.addEventListener('click', () => this.show(true));
-    this.panel.querySelector('#close')!.addEventListener('click', () => this.show(false));
+    for (const b of this.panel.querySelectorAll('#close, [data-shut]')) b.addEventListener('click', () => this.show(false));
     // Somebody who drags a slider may let go of it outside, which must not close anything.
     let down: EventTarget | null = null;
     this.panel.addEventListener('pointerdown', (e) => (down = e.target));
@@ -117,9 +117,13 @@ export class Settings {
 
   private fader(slider: HTMLInputElement, part: Part): void {
     slider.valueAsNumber = this.sound.volume[part];
+    const says = slider.nextElementSibling!;
+    const write = (): void => void (says.textContent = `${Math.round(slider.valueAsNumber)}%`);
+    write();
     slider.addEventListener('input', () => {
       this.sound.setVolume(part, slider.valueAsNumber);
       keepVolume(part, slider.valueAsNumber);
+      write();
       // Whoever moves this wants to hear it.
       if (this.sound.muted) document.querySelector<HTMLElement>('#mute')!.click();
       // Nothing else may be making a sound at the moment.

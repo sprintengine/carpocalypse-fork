@@ -11,6 +11,12 @@ export const write = (q: string, text: string): void => set($(q), text);
 /** Seconds as minutes and seconds. */
 export const minutes = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
+/** The time of a race. The tenths are rounded first, or 59.96 seconds would read as 60.0. */
+export const clock = (t: number): string => {
+  const tenths = Math.round(t * 10);
+  return `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`;
+};
+
 /** A line of the list on the screen after a match. */
 export function row(kind: string, ...cells: (string | HTMLElement)[]): HTMLElement {
   const li = document.createElement('li');
@@ -30,6 +36,16 @@ export function icon(html: string, label: string): HTMLElement {
   s.role = 'img';
   s.ariaLabel = s.title = label;
   return s;
+}
+
+/** Says in words what each of those pictures means. */
+export function legend(heads: HTMLElement[]): HTMLElement {
+  return row('legend', ...heads.map((h) => {
+    const s = document.createElement('span');
+    s.innerHTML = h.innerHTML;
+    s.append(h.title);
+    return s;
+  }));
 }
 
 /** Somebody on the small map: an arrow for this player, and a dot for everybody else. */

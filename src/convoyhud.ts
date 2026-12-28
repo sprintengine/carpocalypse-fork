@@ -1,4 +1,4 @@
-import { $, row, set, svg } from './arenahud';
+import { $, clock, row, set, svg } from './arenahud';
 import { portraitOf } from './faces';
 import { dial } from './screen';
 import type { Playing } from './playing';
@@ -23,7 +23,6 @@ const HOME = svg('<path d="M12 45V4M12 6h26v20H12M12 6h9v7h9V6M30 13h8v7h-8v6M21
 const STEP = 5;
 
 const { ending: nth } = TEXT.race;
-const clock = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 
 /** What people see of Convoy: how far away each teammate is, who of them is filled up, and how the teams did. */
 export class ConvoyHud {
