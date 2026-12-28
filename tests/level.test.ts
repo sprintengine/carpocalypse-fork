@@ -173,6 +173,8 @@ test('custom starts as what is on the screen, and comes back after a preset', ()
 test('broken changes are left out', () => {
   for (const kept of [null, '', '{oops', 'null', '7', '[]', '{"smooth":3}', '{"smooth":"4"}', '{"other":1}']) expect(changesFrom(kept)).toEqual({});
   expect(changesFrom('{"smooth":2,"glow":9}')).toEqual({ smooth: 2 });
+  // Strengths have steps in between, and colours go both ways.
+  expect(changesFrom('{"glow":0.5,"bright":-2,"contrast":-3}')).toEqual({ glow: 0.5, bright: -2 });
 });
 
 test('only what the land is built from makes the game load again', () => {
@@ -186,6 +188,17 @@ test('only what the land is built from makes the game load again', () => {
   // The browser smooths edges there, and it only knows on and off.
   expect([8, 0].map((smooth) => reloads(medium, { ...medium, smooth }, false))).toEqual([false, true]);
   expect([isLive('smooth', true), isLive('smooth', false)]).toEqual([true, false]);
+  // The camera sees wider at once on every setting. What only says how strong an effect is needs nothing by itself.
+  expect(reloads(medium, { ...medium, wide: 16, dark: 1.5, rays: 2 }, false)).toBe(false);
+  expect(reloads(high, { ...high, filter: 3, vignette: 2, bright: -1, mood: 4 }, true)).toBe(false);
+});
+
+test('every preset has plain colours', () => {
+  for (const level of LEVELS) {
+    expect(LOOKS[level]).toMatchObject({ wide: 0, dark: 1, around: 1, rays: 1, curve: 0, bright: 0, contrast: 0, colours: 0, mood: 0, fringe: 0 });
+  }
+  // Darker colours need the camera effects as much as brighter ones.
+  expect([needsFilm(LOOKS.medium), needsFilm({ ...LOOKS.medium, bright: -1 })]).toEqual([false, true]);
 });
 
 test('a chosen resolution counts in pixels of the screen', () => {

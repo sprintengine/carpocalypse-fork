@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PINNED } from './dome';
 import { keepWarm } from './warm';
 
 /** For how long the bubble is there, in seconds, and how quickly it pops up and goes away. */
@@ -75,7 +76,7 @@ function picture(): THREE.CanvasTexture {
 }
 
 /** Every bubble has its own copy, because each of them trembles and fades by itself. */
-const bubble = new THREE.SpriteMaterial({ map: picture(), transparent: true, depthWrite: false, fog: false, toneMapped: false });
+const bubble = new THREE.SpriteMaterial({ map: picture(), ...PINNED, depthWrite: false, fog: false, toneMapped: false });
 keepWarm([bubble]);
 
 /** Shows above a bot that it has just lost its temper. */

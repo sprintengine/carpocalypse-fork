@@ -2,14 +2,20 @@ import { change, CHOICES, chosen, changes, LEVELS, lookFor, needsFilm, startFrom
 import type { Rate } from './rate';
 
 const SWITCH = ['Off', 'On'];
+const STRENGTH = ['Off', 'Light', 'Normal', 'Strong'];
+const AMOUNT = STRENGTH.slice(1);
+const STEPS = ['Lowest', 'Lower', 'Normal', 'Higher', 'Highest'];
 const COST = ['Costs nothing', 'Costs little', 'Costs some speed', 'Costs a lot'];
 /** The words for every option: its name, its choices, how much it slows the game down, and what it does. */
 const WORDS: Record<Knob, [name: string, choices: string[], cost: 0 | 1 | 2 | 3, about: string]> = {
   scale: ['Resolution', ['Auto', '50%', '75%', '100%', '125%', '150%', '200%'], 3, 'How sharp the picture is. Above 100% it is drawn larger than the screen, which smooths everything'],
   adapt: ['Lower it when slow', SWITCH, 0, 'Makes the picture softer when the game cannot keep up'],
   fps: ['Frames per second', ['No limit', '30', '60'], 3, 'The most that are drawn. Fewer keep a laptop cool and quiet, and save the battery'],
-  smooth: ['Smooth edges', ['Off', '2×', '4×', '8×'], 2, 'Takes the steps out of slanted edges'],
+  smooth: ['Anti-aliasing (MSAA)', ['Off', '2×', '4×', '8×'], 2, 'Takes the steps out of the edges of things, and keeps them sharp'],
+  filter: ['Anti-aliasing filter', ['Off', 'FXAA', 'SMAA', 'TAA'], 1, 'Smooths the finished picture. FXAA is soft and quick, and SMAA is sharper. TAA puts many frames together, which also calms ground that glitters, but fast things can leave a faint trail'],
+  wide: ['Field of view', ['Narrow', 'Normal', 'Wide', 'Wider', 'Widest'], 1, 'How much the camera sees to the sides. Wider feels faster'],
   textures: ['Textures', ['Lowest', 'Low', 'Medium', 'High', 'Ultra'], 1, 'Close-up detail on ground and rock. Ultra takes longer to load'],
+  sharp: ['Anisotropic filtering', ['Off', '2×', '4×', '8×', '16×'], 1, 'Keeps the road and the ground sharp further ahead'],
   relief: ['Deep ground and rock', SWITCH, 3, 'Stones, ripples and cracks stand out, and cast small shadows'],
   view: ['View distance', ['Near', 'Medium', 'Far', 'Farthest'], 1, 'How far away plants, buildings and the fine ground still show, and how clear the air is'],
   land: ['Plants and stones', ['Few', 'Many', 'Most', 'Lush'], 2, 'How many there are. Also dust and sparks. Lush has thick grass, and every stone casts a shadow'],
@@ -19,27 +25,39 @@ const WORDS: Record<Knob, [name: string, choices: string[], cost: 0 | 1 | 2 | 3,
   distant: ['Far shadows', SWITCH, 2, 'Shadows out to 270 metres, and sharper ones nearby'],
   soft: ['Soft shadows', SWITCH, 3, 'Sharp where a shadow begins, and softer further away, as in real sunlight'],
   fine: ['Light quality', ['Medium', 'High', 'Extreme'], 3, 'How finely shade, bounced light, beams and puddles are worked out'],
-  corners: ['Shade in corners', ['Off', 'On', 'Fine'], 2, 'Darkens corners and the ground under things'],
-  bounce: ['Bounced light', SWITCH, 2, 'Lava and sunny ground light up what is beside them'],
+  corners: ['Ambient occlusion', ['Off', 'Low', 'Medium', 'High'], 2, 'Shade in corners and on the ground under things'],
+  dark: ['Occlusion strength', AMOUNT, 0, 'How dark that shade in corners gets'],
+  around: ['Occlusion reach', ['Short', 'Normal', 'Long'], 0, 'How far that shade spreads from a corner'],
+  bounce: ['Bounced light', STRENGTH, 2, 'Lava and sunny ground light up what is beside them'],
   beams: ['Light beams', ['Off', 'Simple', 'Full'], 2, 'Sunlight in dusty air. Full follows every shadow, and needs shadows'],
+  rays: ['Beam strength', AMOUNT, 0, 'How bright the light beams are'],
   shine: ['Reflections on vehicles', ['Low', 'Medium', 'High', 'Ultra'], 1, 'How closely the land in the paint matches the place'],
   paint: ['Glossy paint', SWITCH, 1, 'A coat of clear lacquer'],
   river: ['Reflections in rivers', SWITCH, 3, 'Rivers mirror the land and the vehicles'],
   puddles: ['Reflections in puddles', SWITCH, 2, 'Wet ground mirrors what stands around it'],
-  glow: ['Glow', SWITCH, 1, 'Light spills over from lava, flames and the sun'],
-  flare: ['Lens flare', SWITCH, 1, 'Spots of light when you look towards the sun'],
-  streaks: ['Motion blur', SWITCH, 1, 'The land streaks past at speed. Turn it off if it makes you feel sick'],
-  heat: ['Hot air', SWITCH, 0, 'The view shimmers over lava and hot sand'],
-  blur: ['Garage background blur', SWITCH, 1, 'Only the vehicle is in focus'],
-  sharpen: ['Sharpen', SWITCH, 0, 'Brings out fine detail'],
-  grain: ['Film grain', SWITCH, 0, 'Fine noise, as on film'],
+  glow: ['Bloom', STRENGTH, 1, 'Light spills over from lava, flames and the sun'],
+  flare: ['Lens flare', STRENGTH, 1, 'Spots of light when you look towards the sun'],
+  streaks: ['Motion blur', STRENGTH, 1, 'The land streaks past at speed. Turn it off if it makes you feel sick'],
+  heat: ['Hot air', STRENGTH, 0, 'The view shimmers over lava and hot sand'],
+  blur: ['Depth of field', ['Off', 'Garage', 'Light', 'Strong'], 1, 'In the garage only the vehicle is in focus. Light and Strong also blur what is far away in a race'],
+  fringe: ['Chromatic aberration', STRENGTH, 0, 'Coloured edges near the sides of the picture, as from a cheap lens. Turn it off for a sharper picture'],
+  vignette: ['Vignette', STRENGTH, 0, 'Darker corners, which draw the eye to the middle'],
+  sharpen: ['Sharpen', STRENGTH, 0, 'Brings out fine detail'],
+  grain: ['Film grain', STRENGTH, 0, 'Fine noise, as on film'],
+  curve: ['Tone mapping', ['Neutral', 'ACES', 'AgX', 'Reinhard'], 0, 'How very bright light fits on the screen. ACES has the contrast of film, AgX fades softly to white, and Reinhard is flat and gentle'],
+  bright: ['Brightness', STEPS, 0, 'How bright the whole picture is'],
+  contrast: ['Contrast', STEPS, 0, 'How far apart light and dark are'],
+  colours: ['Colour strength', STEPS, 0, 'How strong the colours are'],
+  mood: ['Colour style', ['Natural', 'Warm', 'Cool', 'Cinema', 'Black and white'], 0, 'Tints the whole picture. Cinema has cold shadows and warm light'],
 };
 const GROUPS: [name: string, knobs: Knob[]][] = [
-  ['Picture', ['scale', 'adapt', 'fps', 'smooth']],
-  ['Detail', ['view', 'textures', 'relief', 'land', 'tracks', 'cars']],
-  ['Light and shadow', ['shadows', 'distant', 'soft', 'corners', 'bounce', 'beams', 'fine']],
+  ['Picture', ['scale', 'adapt', 'fps', 'wide']],
+  ['Anti-aliasing', ['smooth', 'filter']],
+  ['Detail', ['view', 'textures', 'sharp', 'relief', 'land', 'tracks', 'cars']],
+  ['Light and shadow', ['shadows', 'distant', 'soft', 'corners', 'dark', 'around', 'bounce', 'beams', 'rays', 'fine']],
   ['Reflections', ['shine', 'paint', 'river', 'puddles']],
-  ['Camera', ['glow', 'flare', 'streaks', 'heat', 'blur', 'sharpen', 'grain']],
+  ['Camera', ['glow', 'flare', 'streaks', 'blur', 'fringe', 'vignette', 'heat', 'sharpen', 'grain']],
+  ['Colour', ['bright', 'contrast', 'colours', 'mood', 'curve']],
 ];
 
 /** The page of the settings with a button for every single thing about the picture. */
