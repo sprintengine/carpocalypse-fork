@@ -2,6 +2,7 @@ import { clamp, fbm, lerp, smoothstep } from '../noise';
 import { curve } from '../track';
 import type { MapData, P, Way } from './map';
 import { SCRAPS, scraps } from './scraps';
+import { TEXT } from '../../text';
 
 /**
  * A desert city built out of scrap, for a chase. One wide road leads from a gate to a place that is safe, in the shape of an S.
@@ -206,9 +207,8 @@ export function clear(x: number, z: number): number {
 }
 
 export const scrapyard: MapData = {
-  name: 'Scrapyard City',
+  ...TEXT.maps.scrapyard,
   skulls: 2,
-  line: 'A desert city built out of scrap.',
   half: HALF,
   look: 'scrap',
   net: { ways, places: PLACES, finish: ZONE.s },

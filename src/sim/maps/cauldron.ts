@@ -4,6 +4,7 @@ import { clamp, fbm, lerp, noise, smoothstep } from '../noise';
 import { curve } from '../track';
 import type { MapData, P, Scatter, Way } from './map';
 import { START_ROAD, startRoad } from './startroad';
+import { TEXT } from '../../text';
 
 /**
  * A lap around the top of a volcano, with the lava always on the left and the crater wall on the right. The road splits five
@@ -289,10 +290,9 @@ function scatter({ r, slope, roadDist, add }: Scatter): void {
 }
 
 export const cauldron: MapData = {
-  name: 'The Cauldron',
+  ...TEXT.maps.cauldron,
   skulls: 2,
   also: ['hardcore', 'last'],
-  line: 'Laps around the top of a volcano. Mind the middle.',
   half: HALF,
   net: { loop: true, ways, places, finish: L },
   grounds: {

@@ -3,12 +3,12 @@ import type { Playing } from './playing';
 import { clamp, smoothstep } from './sim/noise';
 import type { Race } from './sim/race';
 import { catches, frontAt, onBeach, WAVE, waveAt, washed } from './sim/surf';
+import { TEXT } from './text';
 
 /** From when on people are told before a fork, in seconds, and when it is too late for them to choose. */
 const [EARLY, LATE] = [8, 1.2];
 /** Whoever stands or crawls is expected to pick up speed again, in metres per second. */
 const CRAWL = 16;
-export const WORDS = { fork: 'Wave! Take the high road', road: 'Wave coming! Hold on' };
 
 /**
  * What this racer should hear about the waves now, and of which beach. It speaks only of a wave that would catch them at the
@@ -22,10 +22,10 @@ export function warning(race: Race, id: number): { fork: string; words: string }
   for (const b of shore.beaches) {
     const left = (net.places[b.fork] - me.s) / pace;
     if (left > EARLY || me.s > b.to || !catches(b, race.time, me.s, pace)) continue;
-    if (left > LATE) return { fork: b.fork, words: WORDS.fork };
+    if (left > LATE) return { fork: b.fork, words: TEXT.signs.coast.fork };
     // Whoever is up on the dry road does not have to know, and nobody else before they can see it.
     const low = left > 0 || me.route.name.startsWith('main');
-    if (low && waveAt(b, race.time).state === 1) return { fork: b.fork, words: WORDS.road };
+    if (low && waveAt(b, race.time).state === 1) return { fork: b.fork, words: TEXT.signs.coast.road };
   }
   return null;
 }

@@ -11,9 +11,10 @@ import { frontAt, HOLE, holeAt, levelAt, LIP, onBeach, shapeAt, WAVE, waveAt, wa
 import { WATER_Y, type Route, type Sample, type Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
 import type { VehicleKind } from '../src/sim/vehicle';
-import { warning, WORDS } from '../src/seasign';
+import { warning } from '../src/seasign';
 import { hold, KINDS, start } from './leap';
 import { mistakes } from './maps/check';
+import { TEXT } from '../src/text';
 
 // Physics takes a while on a busy machine.
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });
@@ -362,7 +363,7 @@ describe('the sign', () => {
       const why = `${pace} m/s, water after ${at} s`;
       if (wet) {
         caught++;
-        expect(said[0], why).toBe(WORDS.fork);
+        expect(said[0], why).toBe(TEXT.signs.coast.fork);
         // Four seconds are plenty to read four words and to steer.
         expect(left[0], why).toBeGreaterThan(4);
       } else {
@@ -377,14 +378,14 @@ describe('the sign', () => {
     const [b] = beaches;
     // They come out of nowhere behind the fork, so nobody could tell them before.
     const { said } = hears(b, 28, 6, -60);
-    expect(said).toEqual([WORDS.road]);
+    expect(said).toEqual([TEXT.signs.coast.road]);
     const race = new Race(track, ['jeep'], 3, 1, 1);
     const [me] = race.racers;
     me.vehicle.speed = 28;
     me.s = b.from - 60;
     race.time = when(b, -3);
     me.route = route('main 12');
-    expect(warning(race, 0)?.words).toBe(WORDS.road);
+    expect(warning(race, 0)?.words).toBe(TEXT.signs.coast.road);
     me.route = route(b.dry);
     expect(warning(race, 0)).toBeNull();
     race.dispose();

@@ -5,11 +5,13 @@ import { livery } from './render/vehicles/livery';
 import { OUTBREAK, pointsOf, SICK, WORTH, type Infected } from './sim/infected';
 import type { Race, RaceEvent, Racer } from './sim/race';
 import { PACE } from './sim/vehicle';
+import { TEXT } from './text';
 
 const knobs = Array.from({ length: 8 }, (_, i) => {
   const [x, y] = [Math.cos((i / 8) * Math.PI * 2), Math.sin((i / 8) * Math.PI * 2)].map((v) => 24 + v * 17);
   return `M24 24L${x.toFixed(1)} ${y.toFixed(1)}M${(x + 3).toFixed(1)} ${y.toFixed(1)}a3 3 0 1 0-6 0a3 3 0 1 0 6 0z`;
 }).join('');
+const { infected: WORDS } = TEXT;
 const ICON = {
   /** A germ. */
   sick: svg(`<path d="${knobs}M36 24a12 12 0 1 0-24 0a12 12 0 1 0 24 0z" />`),
@@ -30,18 +32,18 @@ type Happened = Extract<RaceEvent, { type: 'caught' | 'round' }>;
 export interface News { text: string; good: boolean; loud: boolean }
 
 /** What to say to `mine` about something that happened, or null when a line in the list is enough. */
-export function newsOf(e: Happened, mine: number, game: Pick<Infected, 'patients' | 'healthy'>, nameOf: (id: number) => string, pit = 'lava'): News | null {
+export function newsOf(e: Happened, mine: number, game: Pick<Infected, 'patients' | 'healthy'>, nameOf: (id: number) => string, pit = WORDS.theLava): News | null {
   const { patients, healthy } = game;
   const well = !patients[mine].sick;
   if (e.type === 'round') {
-    if (e.what === 'begins') return e.id === mine ? { text: 'You are infected first. Catch them!', good: true, loud: true } : { text: `${nameOf(e.id)} is infected first. Keep away!`, good: false, loud: false };
-    if (!healthy) return { text: 'Everybody is infected', good: !well, loud: true };
-    return { text: well ? `You survived +${WORTH.stood}` : `${healthy} survived`, good: well, loud: true };
+    if (e.what === 'begins') return e.id === mine ? { text: WORDS.youFirst, good: true, loud: true } : { text: WORDS.first(nameOf(e.id)), good: false, loud: false };
+    if (!healthy) return { text: WORDS.everybody, good: !well, loud: true };
+    return { text: well ? WORDS.youSurvived(WORTH.stood) : WORDS.survived(healthy), good: well, loud: true };
   }
-  if (e.id === mine) return { text: `${e.by < 0 ? `The ${pit}` : nameOf(e.by)} got you!${healthy ? ' Now hunt the others' : ''}`, good: false, loud: true };
-  if (well && healthy === 1) return { text: 'Last one standing', good: true, loud: true };
-  if (e.by === mine) return { text: `You infected ${nameOf(e.id)} +${WORTH.caught}`, good: true, loud: true };
-  return healthy === 1 ? { text: `Only ${nameOf(patients.findIndex((p) => !p.sick))} is left`, good: !well, loud: false } : null;
+  if (e.id === mine) return { text: WORDS.caught(e.by < 0 ? pit : nameOf(e.by)) + (healthy ? WORDS.huntOthers : ''), good: false, loud: true };
+  if (well && healthy === 1) return { text: WORDS.youAreLast, good: true, loud: true };
+  if (e.by === mine) return { text: WORDS.youInfected(nameOf(e.id), WORTH.caught), good: true, loud: true };
+  return healthy === 1 ? { text: WORDS.oneLeft(nameOf(patients.findIndex((p) => !p.sick))), good: !well, loud: false } : null;
 }
 
 /** The nearest one who is infected, or who is healthy. It stays with `was` until somebody else is clearly nearer, so that an arrow does not jump about. */
@@ -97,7 +99,7 @@ export class InfectedHud extends ArenaHud {
       this.leftAt = race.time;
       return count <= 3 ? String(count) : '';
     }
-    return race.time - this.leftAt < 0.9 * PACE ? 'Go!' : '';
+    return race.time - this.leftAt < 0.9 * PACE ? TEXT.race.go : '';
   }
 
   /** The small map shows everybody. */
@@ -116,12 +118,12 @@ export class InfectedHud extends ArenaHud {
     const me = race.racers[mine];
     const sick = game.sick(me);
     const left = Math.ceil(game.left / PACE);
-    write('#round', `Round ${game.round}/${OUTBREAK.rounds}`);
+    write('#round', WORDS.round(game.round, OUTBREAK.rounds));
     write('#until', minutes(left));
     $('#until').classList.toggle('late', left <= 15 && game.ended === null);
     write('#healthy b', String(game.healthy));
     document.body.classList.toggle('sick', sick);
-    write('#state', sick ? 'Infected' : 'Healthy');
+    write('#state', sick ? WORDS.infected : WORDS.healthy);
     const points = pointsOf(game.patients[mine]);
     write('#earned b', String(points));
     if (points > this.shown + 1) $('#earned b').animate([{ scale: 1.5, color: '#ffd21f' }, { scale: 1, color: '#fff' }], { duration: 700, easing: 'ease-out' });
@@ -157,11 +159,11 @@ export class InfectedHud extends ArenaHud {
   /** Something happened: says so, and adds it to the list of who infected whom. */
   happened(e: Happened): void {
     const ice = this.game.arena.look === 'ice';
-    const news = newsOf(e, this.mine, this.game, this.nameOf, ice ? 'lake' : 'lava');
+    const news = newsOf(e, this.mine, this.game, this.nameOf, ice ? WORDS.theLake : WORDS.theLava);
     if (news) this.tell(news.text, news.good, news.loud, e.type === 'round' && e.what === 'begins' ? 4500 : undefined);
     if (e.type === 'round') return;
     if (e.id === this.mine) $('#flash').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' });
-    const li = row(e.id === this.mine || e.by === this.mine ? 'me' : '', e.by < 0 ? (ice ? 'Lake' : 'Lava') : this.nameOf(e.by), icon(ICON.sick, 'infected'), this.nameOf(e.id));
+    const li = row(e.id === this.mine || e.by === this.mine ? 'me' : '', e.by < 0 ? (ice ? WORDS.lake : WORDS.lava) : this.nameOf(e.by), icon(ICON.sick, WORDS.didInfect), this.nameOf(e.id));
     const feed = $('#feed');
     feed.append(li);
     while (feed.children.length > FEED.most) feed.firstElementChild!.remove();
@@ -169,7 +171,7 @@ export class InfectedHud extends ArenaHud {
   }
 
   get result(): string {
-    return this.game.over && this.race.racers[this.mine].place === 1 ? 'You win' : '';
+    return this.game.over && this.race.racers[this.mine].place === 1 ? TEXT.race.youWin : '';
   }
 
   /** Fills the list on the screen after a match: everybody with their points, and where those come from. */
@@ -177,8 +179,8 @@ export class InfectedHud extends ArenaHud {
     const { race, mine, game } = this;
     const all = race.standings;
     const rows = [
-      row('won', all[0].id === mine ? 'You win' : `${this.nameOf(all[0].id)} wins`),
-      row('what', icon(ICON.points, 'Points'), icon(ICON.sick, 'People infected'), icon(ICON.lasted, 'Seconds healthy'), icon(ICON.stood, 'Rounds survived')),
+      row('won', all[0].id === mine ? TEXT.race.youWin : TEXT.race.wins(this.nameOf(all[0].id))),
+      row('what', icon(ICON.points, WORDS.points), icon(ICON.sick, WORDS.people), icon(ICON.lasted, WORDS.seconds), icon(ICON.stood, WORDS.rounds)),
     ];
     for (const r of all) {
       const p = game.patients[r.id];

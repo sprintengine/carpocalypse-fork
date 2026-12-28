@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { screenNow } from './screen';
 import type { V3 } from './sim/vec';
+import { TEXT } from './text';
 
 const set = (e: Element, text: string): void => {
   if (e.textContent !== text) e.textContent = text;
@@ -31,7 +32,7 @@ export class Pointers {
     e.hidden = lift === Infinity;
     if (e.hidden) return false;
     const metres = Math.hypot(to.x - me.x, to.z - me.z);
-    set(far, metres > 25 ? `${Math.round(metres / 5) * 5} m` : '');
+    set(far, metres > 25 ? TEXT.race.metres(Math.round(metres / 5) * 5) : '');
     this.at.set(to.x, y + lift, to.z).applyMatrix4(camera.matrixWorldInverse);
     const behind = this.at.z > -1;
     if (behind) this.at.z = -1;

@@ -4,6 +4,7 @@ import { fbm, lerp, noise, smoothstep } from '../noise';
 import { curve } from '../track';
 import { both, hillsAt, kicksAt, twice, Yard, type Hill, type Kick } from './field';
 import type { MapData, P, Scatter, Way } from './map';
+import { TEXT } from '../../text';
 
 /**
  * A long red canyon with a fort at each end, for capture the flag. Nothing here burns or drowns anybody, so people can jump
@@ -216,8 +217,7 @@ function scatter({ r, slope, add, put }: Scatter): void {
 }
 
 export const gulch: MapData = {
-  name: 'Geyser Gulch',
-  line: 'Two forts, big jumps, and geysers that throw you sky high.',
+  ...TEXT.maps.gulch,
   half: HALF,
   arena,
   net: { ways: [floor(-1), floor(1), above(-1), above(1)], places: { blue: 0, purple: 520 }, finish: 500 },

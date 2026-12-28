@@ -3,6 +3,7 @@ import { fbm, lerp, noise, smoothstep } from '../noise';
 import { curve } from '../track';
 import { away, hillsAt, kicksAt, Yard, type Hill, type Kick } from './field';
 import type { MapData, P, Scatter, Way } from './map';
+import { TEXT } from '../../text';
 
 /**
  * A bowl of sand between cliffs, made for infected. Nobody owns a side here, so the two halves differ. Each part has a
@@ -234,8 +235,7 @@ function scatter({ r, slope, add, put }: Scatter): void {
 }
 
 export const dunes: MapData = {
-  name: 'Titan Dunes',
-  line: 'Old bones, deep sand, and one of you is infected.',
+  ...TEXT.maps.dunes,
   half: HALF,
   arena,
   net: {

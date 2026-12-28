@@ -1,10 +1,10 @@
 import { convoyOf, HELP } from '../../src/sim/convoy';
-import { CREWS } from '../../src/sim/crew';
 import { MAPS } from '../../src/sim/maps';
 import { PACE, type VehicleKind } from '../../src/sim/vehicle';
 import type { Check } from '../check';
 import { Roads, Wrecks, type Places, type Taken } from '../road';
 import { mean, percent, share, spread } from '../stats';
+import { TEXT } from '../../src/text';
 
 /** `CONVOY_HELP=off` plays it without anything that helps a team, to see what the help is worth. */
 const helped = (): boolean => process.env.CONVOY_HELP !== 'off';
@@ -83,7 +83,7 @@ export const convoy: Check<Match> = {
     const rate = (f: (m: Match) => number): string => mean(all.map(f)).toFixed(1);
     return [
       { name: 'help', value: helped() ? 'on' : 'OFF' },
-      ...CREWS.map((c, side) => ({ name: `team ${c.name}`, value: `${share(all.filter((m) => m.won === side).length, all.length)} of the wins`, aim: `${percent(AIM.wins[0])} to ${percent(AIM.wins[1])}` })),
+      ...TEXT.crews.map((name, side) => ({ name: `team ${name}`, value: `${share(all.filter((m) => m.won === side).length, all.length)} of the wins`, aim: `${percent(AIM.wins[0])} to ${percent(AIM.wins[1])}` })),
       { name: 'first team is done', value: `${spread(all.map((m) => m.first), clock)}, in time ${share(all.filter((m) => within(m.first, [AIM.length[0], m.limit])).length, all.length)}`, aim: `${clock(AIM.length[0])} to ${clock(all[0].limit)}` },
       { name: 'its last one comes', value: `${spread(all.map((m) => m.apart), (s) => `${s.toFixed()} s`)} after its first, in time ${share(all.filter((m) => m.apart < AIM.apart).length, all.length)}`, aim: `less than ${AIM.apart} s` },
       { name: 'its last one is a', value: kinds.map((k) => `${k} ${percent(all.filter((m) => m.last === k).length / all.length)}`).join(', ') },

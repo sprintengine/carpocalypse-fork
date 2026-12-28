@@ -10,7 +10,9 @@ import { HEIST, type Heist, type Tally } from './sim/heist';
 import type { Race, RaceEvent } from './sim/race';
 import type { Tank } from './sim/tank';
 import { PACE } from './sim/vehicle';
+import { TEXT } from './text';
 
+const { heist: WORDS } = TEXT;
 const TANKER = '<rect x="2" y="9" width="28" height="19" rx="9" /><path d="M3 28h42V22l-5-8h-7v14z" /><circle cx="10" cy="34" r="6" /><circle cx="22" cy="34" r="6" /><circle cx="39" cy="34" r="6" />';
 const ICON = {
   /** The own tanker is a tanker, and those of the others are targets, so that nobody mixes them up. */
@@ -50,12 +52,6 @@ type Happened = Extract<RaceEvent, { type: 'tanker' | 'round' | 'push' }>;
 export interface News { text: string; good: boolean; loud: boolean }
 /** What somebody does: drive the tanker of their team, protect it, or only attack the others once it is gone. */
 export type Job = 'drives' | 'guards' | 'hunts';
-/** What each of them has to do, in big words before the round, and in a few on the sign that stays. */
-export const ORDERS: Record<Job, { order: string; sign: string }> = {
-  drives: { order: 'You drive the tanker!\nFirst to the green light wins', sign: 'First to the green light!' },
-  guards: { order: 'Protect your tanker!\nBlow up the others', sign: 'Protect yours, blow up the others' },
-  hunts: { order: 'Blow up the others!', sign: 'Blow up the others' },
-};
 /** What the words need to know about a match. */
 export interface Told {
   tanks: readonly Pick<Tank, 'driver' | 'next' | 'jeep' | 'fate' | 'last' | 'passed'>[];
@@ -68,26 +64,26 @@ export const jobOf = (id: number, { tanks, side }: Told): Job => {
   const { driver, jeep, fate } = tanks[side(id)];
   return driver === id && !jeep ? 'drives' : fate === 'blown' ? 'hunts' : 'guards';
 };
-const teamName = (team: number): string => CREWS[team].name;
+const teamName = (team: number): string => TEXT.crews[team];
 
 /** What to say to `mine` about something that happened. It is null when the marks and the bars say enough. */
 export function newsOf(e: Happened, mine: number, game: Told, nameOf: (id: number) => string, checkpoints: number): News | null {
   const [team, own] = [game.side(e.id), game.side(mine)];
   const ours = team === own;
   const drives = jobOf(mine, game) === 'drives';
-  if (e.type === 'push') return e.id === mine ? { text: 'Push!', good: true, loud: false } : drives && ours ? { text: 'Your team pushes you!', good: true, loud: false } : null;
+  if (e.type === 'push') return e.id === mine ? { text: WORDS.push, good: true, loud: false } : drives && ours ? { text: WORDS.pushed, good: true, loud: false } : null;
   if (e.type === 'round') {
-    if (e.what === 'begins') return { text: ORDERS[jobOf(mine, game)].order, good: true, loud: true };
-    return game.why === 'late' ? { text: 'Out of time!', good: game.took === own, loud: true } : null;
+    if (e.what === 'begins') return { text: WORDS.orders[jobOf(mine, game)].order, good: true, loud: true };
+    return game.why === 'late' ? { text: WORDS.outOfTime, good: game.took === own, loud: true } : null;
   }
-  if (e.what === 'saved') return e.id === mine ? { text: 'You caught a rocket!', good: true, loud: false } : drives && ours ? { text: `${nameOf(e.id)} caught a rocket for you`, good: true, loud: false } : null;
+  if (e.what === 'saved') return e.id === mine ? { text: WORDS.youCaught, good: true, loud: false } : drives && ours ? { text: WORDS.caughtFor(nameOf(e.id)), good: true, loud: false } : null;
   if (e.what === 'passed') {
     const left = checkpoints - game.tanks[team].passed + 1;
-    return e.id === mine ? { text: left > 1 ? `${left} green lights to go` : 'The last green light!', good: true, loud: false } : null;
+    return e.id === mine ? { text: WORDS.lightsLeft(left), good: true, loud: false } : null;
   }
-  if (e.what === 'home') return { text: e.id === mine ? 'You made it!' : ours ? 'Your tanker made it!' : `${teamName(team)}'s tanker made it!`, good: ours, loud: true };
-  if (ours) return { text: 'Your tanker is gone!', good: false, loud: true };
-  return { text: game.tanks[team].last === mine ? `You blew up ${teamName(team)}'s tanker!` : `${teamName(team)}'s tanker is gone!`, good: true, loud: true };
+  if (e.what === 'home') return { text: e.id === mine ? WORDS.youMadeIt : ours ? WORDS.yoursMadeIt : WORDS.madeIt(teamName(team)), good: ours, loud: true };
+  if (ours) return { text: WORDS.yoursGone, good: false, loud: true };
+  return { text: game.tanks[team].last === mine ? WORDS.youBlewUp(teamName(team)) : WORDS.gone(teamName(team)), good: true, loud: true };
 }
 
 /** What the table says after a round: which team has won it, why, and what this player does next. */
@@ -97,12 +93,12 @@ export function endOf(mine: number, game: Told, nameOf: (id: number) => string):
   const good = took === side(mine);
   const { driver } = tanks[took];
   const { next } = tanks[side(mine)];
-  const furthest = good ? 'Yours got furthest' : `${teamName(took)}'s got furthest`;
+  const furthest = good ? WORDS.yoursFurthest : WORDS.furthest(teamName(took));
   return {
-    won: good ? 'Your team wins the round!' : `${teamName(took)} wins the round!`,
+    won: good ? WORDS.yourTeamWinsRound : WORDS.winsRound(teamName(took)),
     good,
-    why: game.why === 'home' ? `${driver === mine ? 'You were' : `${nameOf(driver)} was`} first at the green light` : game.why === 'late' ? `Out of time. ${furthest}` : `All four blew up. ${furthest}`,
-    next: next < 0 ? 'That was the last round' : next === mine ? 'Next: you drive the tanker!' : `Next: ${nameOf(next)} drives your tanker`,
+    why: game.why === 'home' ? (driver === mine ? WORDS.youFirst : WORDS.first(nameOf(driver))) : game.why === 'late' ? WORDS.late(furthest) : WORDS.allGone(furthest),
+    next: next < 0 ? WORDS.lastRound : next === mine ? WORDS.youNext : WORDS.next(nameOf(next)),
   };
 }
 
@@ -110,7 +106,7 @@ export function endOf(mine: number, game: Told, nameOf: (id: number) => string):
 export function tieOf(table: readonly number[], tally: readonly Tally[]): string {
   const [a, b] = table.map((team) => tally[team]);
   if (a.won !== b.won) return '';
-  return `${a.won} : ${b.won}, but ${teamName(table[0])} ${a.metres !== b.metres ? 'got further' : 'has more points'}`;
+  return (a.metres !== b.metres ? WORDS.tieFurther : WORDS.tiePoints)(a.won, b.won, teamName(table[0]));
 }
 
 /** Whether this page has to say itself that the first round begins. Alone there is no news about it, because everybody is there from the start. */
@@ -169,12 +165,12 @@ export class HeistHud {
     });
     document.body.classList.add('heist');
     document.body.style.setProperty('--own', CREWS[this.own].colour);
-    this.bars = CREWS.map(({ name, colour }, team) => {
+    this.bars = CREWS.map(({ colour }, team) => {
       const e = document.createElement('div');
       e.className = team === this.own ? 'mine' : '';
       e.style.setProperty('--team', colour);
       e.innerHTML = '<b></b><p><em></em><i></i><span></span></p><u></u>';
-      set(e.querySelector('span')!, team === this.own ? 'You' : name);
+      set(e.querySelector('span')!, team === this.own ? TEXT.you : teamName(team));
       // One light for each round.
       const won = e.querySelector('u')!;
       won.append(...Array.from({ length: HEIST.rounds }, () => document.createElement('s')));
@@ -221,14 +217,14 @@ export class HeistHud {
       this.leftAt = race.time;
       return count <= 3 ? String(count) : '';
     }
-    if (race.time - this.leftAt < 0.9 * PACE) return 'Go!';
+    if (race.time - this.leftAt < 0.9 * PACE) return TEXT.race.go;
     const down = me.wait || (me.ragdoll ? HEIST.wait - me.ragdoll.age : 0);
     return down > 0 && this.game.ended === null ? String(Math.ceil(down / PACE)) : '';
   }
 
   get result(): string {
     const [first] = this.game.table;
-    return !this.game.done ? '' : first === this.own ? 'You win' : `${teamName(first)} wins`;
+    return !this.game.done ? '' : first === this.own ? TEXT.race.youWin : TEXT.race.wins(teamName(first));
   }
 
   /** Call this once per frame, after the camera has moved. */
@@ -245,7 +241,7 @@ export class HeistHud {
       this.greeted = true;
     }
     document.body.classList.toggle('hauls', drives);
-    write('#state', game.ended === null ? ORDERS[job].sign : '');
+    write('#state', game.ended === null ? WORDS.orders[job].sign : '');
     const left = Math.ceil(game.rest / PACE);
     write('#haul time', minutes(left));
     $('#haul').classList.toggle('late', left <= 20 && game.ended === null);
@@ -254,7 +250,7 @@ export class HeistHud {
     this.point(camera, now);
     // Without this somebody who took a short cut would wonder why the zone stays shut.
     const missed = drives && game.missed(game.tanks[this.own]);
-    if (missed && !this.turned) this.say({ text: 'You missed a green light. Turn round!', good: false, loud: true }, 5200);
+    if (missed && !this.turned) this.say({ text: WORDS.missed, good: false, loud: true }, 5200);
     this.turned = missed;
     this.trouble(now);
     this.tally();
@@ -339,12 +335,12 @@ export class HeistHud {
     const drives = this.job === 'drives';
     if (on && game.whole(t) <= HURT.burns && this.burnt !== game.round) {
       this.burnt = game.round;
-      this.say({ text: drives ? 'You are burning!' : 'Your tanker is burning!', good: false, loud: true });
+      this.say({ text: drives ? WORDS.youBurn : WORDS.yoursBurns, good: false, loud: true });
     }
     if (!on || game.lead !== t) this.leads = null;
     else if (this.leads === null) this.leads = now;
     else if (this.leads !== Infinity && now > this.leads + LEADS.holds) {
-      if (now > this.ledAt + LEADS.again) this.say({ text: drives ? 'You lead!' : 'Your tanker leads!', good: true, loud: false });
+      if (now > this.ledAt + LEADS.again) this.say({ text: drives ? WORDS.youLead : WORDS.yoursLeads, good: true, loud: false });
       this.ledAt = now;
       this.leads = Infinity;
     }
@@ -397,7 +393,7 @@ export class HeistHud {
       const e = document.createElement('span');
       e.className = `chip${team === this.own ? ' mine' : ''}`;
       e.style.setProperty('--team', CREWS[team].colour);
-      e.textContent = `${teamName(team)} ${tally[team].won}`;
+      e.textContent = WORDS.chip(teamName(team), tally[team].won);
       return e;
     });
   }
@@ -411,11 +407,11 @@ export class HeistHud {
     if (!on) return;
     const { won, good, why, next } = endOf(mine, this.told, this.nameOf);
     // After the last round the match is what counts.
-    const then = !game.done ? next : tieOf(game.table, game.tally) || (game.table[0] === this.own ? 'Your team wins the match!' : `${teamName(game.table[0])} wins the match!`);
+    const then = !game.done ? next : tieOf(game.table, game.tally) || (game.table[0] === this.own ? WORDS.yourTeamWins : WORDS.winsMatch(teamName(game.table[0])));
     const says = JSON.stringify([game.round, won, why, then, game.table]);
     if (says === this.listed) return;
     this.listed = says;
-    e.replaceChildren(row(`what ${good ? 'good' : 'bad'}`, won), row('why', why), row('heads', 'Rounds won'), row('score', ...this.chips()), row('next', then));
+    e.replaceChildren(row(`what ${good ? 'good' : 'bad'}`, won), row('why', why), row('heads', WORDS.roundsWon), row('score', ...this.chips()), row('next', then));
   }
 
   /** What the list on the results depends on. */
@@ -430,7 +426,7 @@ export class HeistHud {
     const rows = tie ? [row('why', tie)] : [];
     table.forEach((team, i) => {
       const { won } = tally[team];
-      const head = row(`team${team === this.own ? ' mine' : ''}`, String(i + 1), teamName(team), won === 1 ? '1 round' : `${won} rounds`);
+      const head = row(`team${team === this.own ? ' mine' : ''}`, String(i + 1), teamName(team), WORDS.rounds(won));
       head.style.setProperty('--team', CREWS[team].colour);
       rows.push(head);
       if (team === this.own) rows.push(...this.race.standings.filter((r) => this.game.side(r) === team).map((r) => this.line(r.id)));

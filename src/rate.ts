@@ -1,3 +1,5 @@
+import { TEXT } from './text';
+
 const KEY = 'graphics-rate';
 
 /** Asks the graphics card how long it works on a picture. Not every browser tells. */
@@ -86,7 +88,7 @@ export class Rate {
     if (this.time < 0.5) return;
     const { ms } = this.watch;
     // The slowest picture says more about how smooth it feels than the average does.
-    this.box.textContent = `${Math.round(this.count / this.time)} FPS · slowest ${Math.round(this.worst * 1000)} ms · ${ms === null ? '' : `GPU ${ms.toFixed(ms < 10 ? 1 : 0)} ms · `}${net ? `ping ${net.ping} · gap ${net.gap} ms` : `${width} × ${height}`}`;
+    this.box.textContent = TEXT.rate.line(Math.round(this.count / this.time), Math.round(this.worst * 1000), ms === null ? '' : TEXT.rate.gpu(ms.toFixed(ms < 10 ? 1 : 0)), net ? TEXT.rate.net(net.ping, net.gap) : TEXT.rate.size(width, height));
     this.count = this.time = this.worst = 0;
   }
 }

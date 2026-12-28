@@ -16,8 +16,8 @@ export interface Vent { x: number; z: number; radius: number; /** How fast it th
 /** A ramp on open ground, from its foot. `yaw` turns from +X towards -Z, as the roads of a map do. */
 export interface Ramp { x: number; z: number; yaw: number; long: number; half: number }
 
-/** The colours of the two teams. */
-export const TEAMS = [{ name: 'Blue', colour: '#2478ff' }, { name: 'Purple', colour: '#b13cff' }] as const;
+/** The colours of the two teams. `TEXT.teams` names them. */
+export const TEAMS = [{ colour: '#2478ff' }, { colour: '#b13cff' }] as const;
 
 /** What people can play. A map with an arena names its games in `plays`, and every other map is for racing and for what it names in `also`. `test` is only for the test yard. A game comes into this list together with its rules, and not before. */
 export type Mode = 'race' | 'flags' | 'hill' | 'infected' | 'last' | 'hardcore' | 'convoy' | 'heist' | 'test';
