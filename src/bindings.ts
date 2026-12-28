@@ -10,8 +10,12 @@ export interface Bindings { keys: Of<string>; pad: Of<number> }
 
 export const USUAL: Bindings = {
   keys: { go: 'KeyW', brake: 'KeyS', left: 'KeyA', right: 'KeyD', handbrake: 'Space', boost: 'Shift', bomb: 'KeyE', move: 'KeyQ', behind: 'KeyC', reset: 'KeyR' },
-  pad: { go: BUTTON.RT, brake: BUTTON.LT, left: BUTTON.LEFT, right: BUTTON.RIGHT, handbrake: BUTTON.A, boost: BUTTON.RB, bomb: BUTTON.LB, move: BUTTON.X, behind: BUTTON.B, reset: BUTTON.Y },
+  pad: { go: BUTTON.RT, brake: BUTTON.LT, left: BUTTON.LEFT, right: BUTTON.RIGHT, handbrake: BUTTON.B, boost: BUTTON.LB, bomb: BUTTON.A, move: BUTTON.X, behind: BUTTON.Y, reset: BUTTON.DOWN },
 };
+/** The buttons of a gamepad before December 28, 2026. The boost was beside the gas then, so one finger had to do both. */
+const BEFORE: Of<number> = { ...USUAL.pad, handbrake: BUTTON.A, boost: BUTTON.RB, bomb: BUTTON.LB, behind: BUTTON.B, reset: BUTTON.Y };
+/** What the browser keeps says which buttons were the usual ones when it was written. */
+const SINCE = 2;
 /** The actions that came later than the others. */
 const NEW: Action[] = ['bomb', 'move'];
 /** The arrows drive as well, unless somebody has given one of them to an action. */
@@ -35,11 +39,13 @@ export function bind<T>(all: Of<T>, action: Action, to: T): Of<T> {
   return { ...all, ...(other && { [other]: all[action] }), [action]: to };
 }
 
+/** What the browser is to keep. */
+export const kept = (all: Bindings): string => JSON.stringify({ ...all, since: SINCE });
 /** What the browser has kept. A set in which something is broken, or is there twice, counts as if nobody had changed it. */
-export function bindingsFrom(kept: string | null): Bindings {
-  let all: Partial<Record<keyof Bindings, unknown>> | null = null;
+export function bindingsFrom(text: string | null): Bindings {
+  let all: Partial<Record<keyof Bindings | 'since', unknown>> | null = null;
   try {
-    all = JSON.parse(kept ?? 'null');
+    all = JSON.parse(text ?? 'null');
   } catch {
     // Somebody or something has damaged it.
   }
@@ -54,7 +60,10 @@ export function bindingsFrom(kept: string | null): Bindings {
     const values = Object.values(full);
     return values.every(good) && new Set(values).size === values.length ? (full as Of<T>) : { ...usual };
   };
-  return { keys: mend(all?.keys, USUAL.keys, ['KeyE', 'KeyQ', 'KeyF', 'KeyX', 'KeyV', 'KeyZ'], isKey), pad: mend(all?.pad, USUAL.pad, Object.values(BUTTON).filter(isButton), isButton) };
+  const pad = (all?.pad ?? {}) as Partial<Of<number>>;
+  // Whoever only changed keys has the old buttons in there as well, without ever having picked them.
+  const old = all?.since !== SINCE && ACTIONS.every((a) => pad[a] === undefined || pad[a] === BEFORE[a]);
+  return { keys: mend(all?.keys, USUAL.keys, ['KeyE', 'KeyQ', 'KeyF', 'KeyX', 'KeyV', 'KeyZ'], isKey), pad: mend(old ? null : pad, USUAL.pad, Object.values(BUTTON).filter(isButton), isButton) };
 }
 
 const SIGNS: Record<string, string> = {

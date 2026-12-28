@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ACTIONS, actionOf, bind, bindingsFrom, buttonName, isButton, isKey, keyNames, USUAL } from '../src/bindings';
+import { ACTIONS, actionOf, bind, bindingsFrom, buttonName, isButton, isKey, kept, keyNames, USUAL } from '../src/bindings';
 import { BUTTON, Pad } from '../src/pad';
 import { gainOf, USUAL as VOLUME, volumeFrom } from '../src/volume';
 
@@ -26,7 +26,7 @@ test('a key that is in use changes places, so every action keeps one', () => {
   expect(new Set(Object.values(now)).size).toBe(ACTIONS.length);
   expect(bind(keys, 'go', 'KeyW')).toEqual(keys);
   const buttons = bind(pad, 'handbrake', BUTTON.RT);
-  expect([buttons.handbrake, buttons.go]).toEqual([BUTTON.RT, BUTTON.A]);
+  expect([buttons.handbrake, buttons.go]).toEqual([BUTTON.RT, BUTTON.B]);
 });
 
 test('an arrow can get a job of its own', () => {
@@ -54,6 +54,24 @@ test('broken controls fall back to the usual ones', () => {
   }
   // The other half is still good, and so are actions that an older version did not know.
   expect(bindingsFrom('{"keys":{"go":"KeyI"},"pad":{"go":99}}')).toEqual({ keys: { ...keys, go: 'KeyI' }, pad });
+});
+
+test('the usual buttons can all be reached with the gas down', () => {
+  const names = (make: 'xbox' | 'sony'): string[] => ACTIONS.map((a) => buttonName(pad[a], make));
+  expect(ACTIONS.join(' ')).toBe('go brake left right handbrake boost bomb move behind reset');
+  expect(names('sony')).toEqual(['R2', 'L2', '←', '→', '○', 'L1', '✕', '□', '△', '↓']);
+  expect(names('xbox')).toEqual(['RT', 'LT', '←', '→', 'B', 'LB', 'A', 'X', 'Y', '↓']);
+});
+
+test('whoever never picked a button gets the new ones, and everybody else keeps their own', () => {
+  const { bomb: _, move: _m, ...first } = { ...pad, handbrake: BUTTON.A, boost: BUTTON.RB, behind: BUTTON.B, reset: BUTTON.Y };
+  const old = { ...first, bomb: BUTTON.LB, move: BUTTON.X };
+  const mine = bind(keys, 'go', 'KeyI');
+  for (const set of [first, old]) expect(bindingsFrom(JSON.stringify({ keys: mine, pad: set }))).toEqual({ keys: mine, pad });
+  const own = bind(old, 'boost', BUTTON.X);
+  expect(bindingsFrom(JSON.stringify({ keys, pad: own })).pad).toEqual(own);
+  // Somebody may want the old ones back.
+  expect(bindingsFrom(kept({ keys, pad: old })).pad).toEqual(old);
 });
 
 test('buttons have the names that are on the gamepad', () => {

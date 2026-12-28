@@ -1,5 +1,5 @@
 import type { Sound } from './audio';
-import { ACTIONS, bind, buttonName, isKey, keyNames, USUAL, type Action, type Bindings } from './bindings';
+import { ACTIONS, bind, buttonName, isKey, kept, keyNames, USUAL, type Action, type Bindings } from './bindings';
 import type { Input } from './input';
 import { Graphics } from './graphics';
 import type { Rate } from './rate';
@@ -178,7 +178,7 @@ export class Settings {
 
   private change(to: Bindings): void {
     this.input.bindings = to;
-    localStorage.setItem('controls', JSON.stringify(to));
+    localStorage.setItem('controls', kept(to));
     // The boost, the bomb or the special move may have moved, so the race says again which key it is.
     for (const q of ['#fuel', '#bomb', '#move']) document.querySelector(q)!.classList.remove('known');
     this.write();
