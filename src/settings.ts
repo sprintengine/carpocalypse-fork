@@ -4,20 +4,11 @@ import type { Input } from './input';
 import { Graphics } from './graphics';
 import type { Rate } from './rate';
 import { changes, chosen, custom, isCustom, LEVELS, preset, reloads, type Level, type Look } from './render/level';
+import { TEXT } from './text';
 import { keepVolume, type Part } from './volume';
 
-const TEXT: Record<Level | 'auto' | 'custom', [name: string, about: string]> = {
-  auto: ['Auto', 'Picks what suits this device'],
-  low: ['Low', 'For old phones'],
-  medium: ['Medium', 'For laptops, tablets and phones'],
-  high: ['High', 'For desktop computers'],
-  ultra: ['Ultra', 'For fast graphics cards'],
-  extreme: ['Extreme', 'For the fastest graphics cards'],
-  custom: ['Custom', 'You pick every option'],
-};
-const DOES: Record<Action, string> = {
-  go: 'Go', brake: 'Brake', left: 'Left', right: 'Right', handbrake: 'Handbrake', boost: 'Boost', bomb: 'Drop a bomb', move: 'Special move', behind: 'Look behind', reset: 'Back to the road',
-};
+const { settings: WORDS } = TEXT;
+const { levels: LEVEL } = WORDS;
 type Layout = ReadonlyMap<string, string>;
 
 /** The settings: the name, the volume, the graphics and the controls. */
@@ -80,7 +71,7 @@ export class Settings {
     const [about, again] = this.panel.querySelectorAll<HTMLElement>('[role="status"]');
     const buttons = (['auto', ...LEVELS, 'custom'] as const).map((level) => {
       const b = document.createElement('button');
-      b.textContent = TEXT[level][0];
+      b.textContent = LEVEL[level].name;
       b.addEventListener('click', () => {
         if (b.ariaPressed !== 'true') {
           if (level === 'custom') custom(chosen() ?? auto);
@@ -92,17 +83,17 @@ export class Settings {
       list.append(b);
       return [level, b] as const;
     });
-    const all = new Graphics(auto, Object.fromEntries(LEVELS.map((l) => [l, TEXT[l][0]])) as Record<Level, string>, rate, () => changed());
+    const all = new Graphics(auto, Object.fromEntries(LEVELS.map((l) => [l, LEVEL[l].name])) as Record<Level, string>, rate, () => changed());
     const began = all.look;
     const write = (): void => {
       this.late = reloads(began, all.look, film);
       const now = isCustom() ? 'custom' : chosen() ?? 'auto';
       const own = Object.keys(changes()).length;
-      const from = TEXT[chosen() ?? auto][0];
+      const from = LEVEL[chosen() ?? auto].name;
       for (const [level, b] of buttons) b.ariaPressed = String(level === now);
       const landing = document.body.matches('.menu[data-screen="home"]');
-      again.textContent = this.late ? (landing ? 'Loads again when you are done' : 'Some of it changes when you are back at the start screen') : '';
-      about.textContent = again.textContent || (now === 'auto' ? `${TEXT.auto[1]}: ${TEXT[auto][0].toLowerCase()}` : now !== 'custom' ? TEXT[now][1] : own ? `${from} with ${own} ${own === 1 ? 'change' : 'changes'} of your own` : `${TEXT.custom[1]}, starting from ${from}`);
+      again.textContent = this.late ? (landing ? WORDS.loadsAgain : WORDS.changesLater) : '';
+      about.textContent = again.textContent || (now === 'auto' ? WORDS.autoNow(LEVEL.auto.about, LEVEL[auto].name) : now !== 'custom' ? LEVEL[now].about : own ? WORDS.changed(from, own) : WORDS.startingFrom(LEVEL.custom.about, from));
       all.write();
     };
     const changed = (): void => {
@@ -195,10 +186,10 @@ export class Settings {
     this.panel.classList.toggle('driven', typed || !!make);
     for (const [action, b] of this.rows) {
       const asks = action === this.asking;
-      const signs = asks ? [`Press a ${typed && make ? 'key or button' : make ? 'button' : 'key'}`]
+      const signs = asks ? [typed && make ? WORDS.pressEither : make ? WORDS.pressButton : WORDS.pressKey]
         : [...(typed ? keyNames(keys, action, this.layout) : []), ...(make ? [buttonName(pad[action], make)] : [])];
       b.classList.toggle('asks', asks);
-      b.replaceChildren(DOES[action], ...signs.map((sign, i) => {
+      b.replaceChildren(WORDS.controls[action], ...signs.map((sign, i) => {
         const e = document.createElement('kbd');
         e.textContent = sign;
         // The gamepad has round buttons.

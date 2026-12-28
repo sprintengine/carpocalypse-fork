@@ -3,6 +3,7 @@ import { fbm, lerp, noise, smoothstep } from '../noise';
 import { curve } from '../track';
 import { away, both, hillsAt, kicksAt, twice, Yard, type Hill, type Kick } from './field';
 import type { MapData, P, Scatter, Way } from './map';
+import { TEXT } from '../../text';
 
 /**
  * A valley in the ice, for capture the flag. The forts stand on hills at both ends. Between them lies a frozen lake, where
@@ -191,8 +192,7 @@ function scatter({ r, slope, add, put }: Scatter): void {
 }
 
 export const frost: MapData = {
-  name: 'Frostbite Lake',
-  line: 'Thin ice, fast chutes, two flags.',
+  ...TEXT.maps.frost,
   half: HALF,
   arena,
   net: { ways: [crossing, jump(-1), jump(1), chute(-1), chute(1)], places: { blue: 0, purple: 520 }, finish: 500 },

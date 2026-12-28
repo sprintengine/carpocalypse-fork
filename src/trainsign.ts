@@ -4,8 +4,7 @@ import { onRails } from './sim/maps/runawayroute';
 import { clamp } from './sim/noise';
 import type { Race } from './sim/race';
 import { TRAIN } from './sim/railway';
-
-export const WORDS = { warn: 'Train!', train: 'Hit by the train!', hop: 'Over the train!', coal: 'Coal!', loose: 'The train is out of control!' };
+import { TEXT } from './text';
 
 /** From when on people are told about a train, in seconds before they are at the rails. */
 const EARLY = 5;
@@ -51,7 +50,7 @@ export class TrainSign {
     if (time <= 0 || time <= was) return;
     if (onTime(race, mine) && time - this.toldAt > 9) {
       this.toldAt = time;
-      this.shout(WORDS.warn, true);
+      this.shout(TEXT.signs.train.warn, true);
       this.sound.beep(0.4);
     }
     const { pos } = race.racers[eye].vehicle;
@@ -61,7 +60,7 @@ export class TrainSign {
       this.loose = true;
       // Whoever joins later sees for themselves how it goes.
       if (calamity.age < 3) {
-        if (race.racers[mine].finishedAt === null) this.shout(WORDS.loose, true);
+        if (race.racers[mine].finishedAt === null) this.shout(TEXT.signs.train.loose, true);
         this.sound.whistle(0.4, true);
       }
     }

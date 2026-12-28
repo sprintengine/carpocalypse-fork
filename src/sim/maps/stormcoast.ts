@@ -4,6 +4,7 @@ import { beside, HALF, onCoast } from './coastroute';
 import { allPlaces, coastWays, FINISH, HEAD, HOLES, MAIN, WAVES } from './coastways';
 import { bank, SHAPES, wild, works } from './coastworks';
 import type { MapData, Net } from './map';
+import { TEXT } from '../../text';
 
 /**
  * A race down a coast at dusk, in a storm: seven kilometres from the cliffs to a harbour, one way, with the sea always on the
@@ -21,10 +22,9 @@ let shore: Shore | null = null;
 let solids: Float32Array[] | null = null;
 
 export const stormcoast: MapData = {
-  name: 'Storm Coast',
+  ...TEXT.maps.stormcoast,
   skulls: 3,
   also: ['hardcore', 'convoy'],
-  line: 'Down the cliffs, and mind the waves.',
   half: HALF,
   look: 'coast',
   get net() {

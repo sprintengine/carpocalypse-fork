@@ -12,32 +12,23 @@ import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
 import type { MapId, Mode } from './sim/maps';
 import type { Track } from './sim/track';
 import { alwaysChained, chainedTop, CHAINS, KINDS, specOf, SPECS, type VehicleKind } from './sim/vehicle';
+import { TEXT } from './text';
 
 export type Lobby = Extract<Tell, { t: 'room' }>;
 export type Screen = 'home' | 'pick' | 'garage' | 'room';
 
-const ABOUT: Record<VehicleKind, { name: string; line: string; far: number; top: number }> = {
-  jeep: { name: 'Warhound', line: 'An armoured jeep. Does everything well, and shrugs off a bump.', far: 7.4, top: 1.9 },
-  bike: { name: 'Banshee', line: 'A motorbike with teeth. The fastest of all, until something hits you.', far: 5.2, top: 1.7 },
-  buggy: { name: 'Reaper', line: 'A stripped muscle car. Quick, light and happy in the air.', far: 7.2, top: 1.6 },
-  truck: { name: 'Goliath', line: 'A truck behind a plough. Slow to start, but its chains hold on oil.', far: 9.6, top: 2.5 },
-  tanker: { name: 'Juggernaut', line: 'A war rig full of oil. Hard to stop, and nobody wants to be behind it.', far: 12.6, top: 2.9 },
+const { room: ROOM, garage: GARAGE } = TEXT;
+interface About { name: string; line: string; far: number; top: number }
+const ABOUT: Record<VehicleKind, About> = {
+  jeep: { ...TEXT.vehicles.jeep, far: 7.4, top: 1.9 },
+  bike: { ...TEXT.vehicles.bike, far: 5.2, top: 1.7 },
+  buggy: { ...TEXT.vehicles.buggy, far: 7.2, top: 1.6 },
+  truck: { ...TEXT.vehicles.truck, far: 9.6, top: 2.5 },
+  tanker: { ...TEXT.vehicles.tanker, far: 12.6, top: 2.9 },
 };
 /** The chopper stands in for the bike, and only looks different. */
-const CHOPPER = { name: 'Chopper', line: 'Long, low and loud. It goes just like the Banshee.', far: 6.6, top: 1.7 };
-const aboutOf = (kind: VehicleKind, gear: Gear = {}): typeof CHOPPER => (kind === 'bike' && gear.frame ? CHOPPER : ABOUT[kind]);
-/** The special move of each vehicle, in a few words. */
-const DOES: Record<VehicleKind, [name: string, what: string]> = {
-  jeep: ['Missile', 'chases whoever is ahead'],
-  bike: ['Jets', 'hop over whatever is in the way'],
-  buggy: ['Fire trail', 'pops the tyres of whoever follows'],
-  truck: ['Bumper', 'throws cars into the air'],
-  tanker: ['Oil slick', 'everybody behind you slides'],
-};
-const CALLED: Record<PartName, string> = {
-  bar: 'Ram bar', wedge: 'Wedge', plough: 'Plough', plates: 'Scrap plates', chains: 'Chains', saws: 'Saw blades', chopper: 'Chopper', black: 'Black chopper',
-  flag: 'Torn flag', spikes: 'Spikes', claws: 'Claws', horns: 'Horns', skull: 'Skull',
-};
+const CHOPPER = { ...TEXT.chopper, far: 6.6, top: 1.7 };
+const aboutOf = (kind: VehicleKind, gear: Gear = {}): About => (kind === 'bike' && gear.frame ? CHOPPER : ABOUT[kind]);
 /** How each vehicle compares with the others, from a tenth to a full bar. The scale leaves room for what chains on the tyres change. */
 function bars(kind: VehicleKind, chains: boolean): number[] {
   const all: [of: (k: VehicleKind) => number, chained: (k: VehicleKind) => number][] = [
@@ -365,7 +356,7 @@ export class Menu {
 
   /** Says how many people a party would meet in the open matches. */
   setPlaying(people: number): void {
-    $('#online').textContent = people ? `${people === 1 ? 'One player is' : `${people} players are`} in matches now` : '';
+    $('#online').textContent = people ? ROOM.online(people) : '';
   }
 
   nameOf: (id: number) => string = String;
@@ -385,13 +376,13 @@ export class Menu {
     $('#about h2').textContent = about.name;
     $('#about p').textContent = about.line;
     const name = document.createElement('b');
-    [name.textContent] = DOES[this.kind];
-    $('#does').replaceChildren(name, ` ${DOES[this.kind][1]}`);
+    name.textContent = TEXT.vehicles[this.kind].move;
+    $('#does').replaceChildren(name, ` ${TEXT.vehicles[this.kind].does}`);
     document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${bars(this.kind, chained && !always)[i]}%`));
     const chains = $<HTMLButtonElement>('#chains');
     chains.ariaPressed = String(chained || always);
     chains.disabled = always;
-    chains.ariaLabel = always ? 'Tyre chains: this one always has them' : 'Tyre chains: more grip, also on oil, but a lower top speed';
+    chains.ariaLabel = always ? GARAGE.alwaysChains : GARAGE.chains;
     // In a convoy, whoever came first keeps their vehicle, so the others see their picture on it. During a race nobody knows yet whether the next one is a convoy.
     const theirs = this.lobby?.seats && this.lobby.mode === 'convoy' && !this.lobby.racing ? gone(this.lobby.seats, this.lobby.kinds, this.lobby.you) : null;
     for (const b of document.querySelectorAll<HTMLElement>('#picks [data-kind]')) {
@@ -399,7 +390,7 @@ export class Menu {
       const who = theirs?.get(kind);
       b.ariaPressed = String(kind === this.kind);
       b.classList.toggle('gone', who !== undefined);
-      b.ariaLabel = who === undefined ? ABOUT[kind].name : `${ABOUT[kind].name}, taken by ${this.nameOf(who)}`;
+      b.ariaLabel = who === undefined ? ABOUT[kind].name : GARAGE.taken(ABOUT[kind].name, this.nameOf(who));
       b.replaceChildren(...[who === undefined ? null : portraitOf(this.faceOf(who))].filter((f) => f !== null));
     }
     const { trying, kept } = this.garage;
@@ -409,27 +400,27 @@ export class Menu {
       const part = b.dataset.part as PartName;
       b.hidden = this.kind !== 'bike' && (PARTS_OF.frame as readonly string[]).includes(part);
       b.textContent = kept.owned.includes(part) ? '' : cash(PRICE[part]);
-      b.ariaLabel = [CALLED[part], b.textContent].filter(Boolean).join(', ');
+      b.ariaLabel = [TEXT.parts[part], b.textContent].filter(Boolean).join(', ');
       b.ariaPressed = String(worn.includes(part));
     }
     const buy = $<HTMLButtonElement>('#buy');
     buy.hidden = !trying;
     const short = trying ? PRICE[trying] - kept.dollars : 0;
     buy.disabled = short > 0;
-    buy.textContent = short > 0 ? `${cash(short)} more` : 'Buy';
+    buy.textContent = short > 0 ? GARAGE.short(cash(short)) : GARAGE.buy;
     const l = this.lobby;
-    $('#race').textContent = l ? 'Ready' : this.pick.mode === 'race' ? 'Race' : 'Play';
-    $('#onward').textContent = l ? 'Done' : 'Next';
+    $('#race').textContent = l ? GARAGE.ready : this.pick.mode === 'race' ? GARAGE.race : GARAGE.play;
+    $('#onward').textContent = l ? TEXT.pick.done : TEXT.pick.next;
     if (!l) return;
     const picking = l.left !== null;
     $('#code').textContent = l.code;
     const start = $<HTMLButtonElement>('#start');
     const meant = start.textContent;
     start.disabled = l.racing && !l.late;
-    start.textContent = l.racing ? (l.late ? 'Jump in' : 'Racing') : picking ? 'Ready' : 'Start';
+    start.textContent = l.racing ? (l.late ? ROOM.jumpIn : ROOM.racing) : picking ? ROOM.ready : ROOM.start;
     start.hidden = picking && l.ready[l.you];
     const aside = $('#aside');
-    const other = l.match !== null ? 'Leave match' : 'Find match';
+    const other = l.match !== null ? ROOM.leaveMatch : ROOM.findMatch;
     if (aside.textContent !== other || start.textContent !== meant) this.turnedAt = performance.now();
     aside.textContent = other;
     aside.hidden = l.match === null && l.racing;

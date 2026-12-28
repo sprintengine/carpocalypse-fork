@@ -1,4 +1,5 @@
 import { BUTTON, type Make } from './pad';
+import { TEXT } from './text';
 
 /** Everything that somebody can do in a race, in the order of the settings. */
 export const ACTIONS = ['go', 'brake', 'left', 'right', 'handbrake', 'boost', 'bomb', 'move', 'behind', 'reset'] as const;
@@ -57,12 +58,12 @@ export function bindingsFrom(kept: string | null): Bindings {
 }
 
 const SIGNS: Record<string, string> = {
-  ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', PageUp: 'Page up', PageDown: 'Page down', Minus: '-', Equal: '=', BracketLeft: '[',
+  ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', PageUp: TEXT.settings.keys.pageUp, PageDown: TEXT.settings.keys.pageDown, Minus: '-', Equal: '=', BracketLeft: '[',
   BracketRight: ']', Backslash: '\\', IntlBackslash: '<', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/',
 };
 /** What is printed on a key. `layout` knows the letters of a keyboard that is not an English one, in browsers that tell. */
 export const keyName = (key: string, layout?: ReadonlyMap<string, string>): string =>
-  layout?.get(key)?.toUpperCase() ?? SIGNS[key] ?? key.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
+  layout?.get(key)?.toUpperCase() ?? SIGNS[key] ?? key.replace(/^(Key|Digit)/, '').replace(/^Numpad(.*)/, (_, k: string) => TEXT.settings.keys.numpad(k));
 /** Every key that does something: its own one, and the arrow that does the same. */
 export function keyNames(keys: Of<string>, action: Action, layout?: ReadonlyMap<string, string>): string[] {
   const arrow = Object.keys(ARROWS).find((k) => k !== keys[action] && actionOf(keys, k) === action);

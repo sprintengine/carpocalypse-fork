@@ -113,4 +113,4 @@ less speed. Leave a quarter of the distance spare, because few people arrive fla
 The tests run it on every map that has both ways and lava. A map with `grounds` is drawn in a plain look until it gets its own.
 
 The cards on which people pick and vote show `src/assets/maps/<id>.webp`, 512 by 288 pixels, taken in the game from behind and above some vehicles.
-The name goes over the lower left corner. Without the file the card is plain. A new game also needs its words in `src/modes.ts`.
+The name goes over the lower left corner. Without the file the card is plain. A new game and a new map also need their words in `src/text.ts`.

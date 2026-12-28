@@ -7,21 +7,18 @@ import { livery } from './render/models';
 import { dial } from './screen';
 import { hardcoreOf } from './sim/hardcore';
 import type { Racer } from './sim/race';
-import type { Award, Feat } from './sim/style';
+import type { Award } from './sim/style';
 import { PACE } from './sim/vehicle';
+import { TEXT } from './text';
 
+const { race: WORDS, results: AFTER } = TEXT;
+const { ending: nth } = WORDS;
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
-const nth = (n: number): string => (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
 const clock = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 /** Puts something on the page, but only when it is not there already. */
 export const set = (q: string, html: string): void => {
   const e = $(q);
   if (e.innerHTML !== html) e.innerHTML = html;
-};
-const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
-const DID: Record<Feat, (n: number, icy: boolean) => string> = {
-  air: (n) => `flew ${n} m`, slide: (n) => `slid ${n} m`, ram: (n) => `rammed people ${times(n)}`, bomb: (n) => `bombed people ${times(n)}`, move: (n) => `got people with a special move ${times(n)}`,
-  lava: (n, icy) => `fell into the ${icy ? 'water' : 'lava'} ${times(n)}`, thrown: (n) => `flew out of the seat ${times(n)}`,
 };
 
 /** What lies over the picture in every race: the place, the lap, the speed and the countdown. After it, the results. */
@@ -54,8 +51,8 @@ export class Hud {
     set('#place', convoy && r.time < 0 ? '' : `${place}<small>${nth(place)}</small>`);
     const { track } = on.stage;
     const left = Math.max(0, r.goal - shown.progress);
-    set('#lap', last ? (shown.outAt === null ? last.count : '') : !track.round ? `${(left / 1000).toFixed(1)} km` : r.rules?.endless ? `${Math.max(1, Math.floor(shown.progress / track.length) + 1)}` : `${Math.min(r.laps, Math.max(1, Math.floor(shown.progress / track.length) + 1))}/${r.laps}`);
-    set('#speed', `${Math.round(Math.abs(shown.vehicle.speed) * 3.6 * PACE)}<small> km/h</small>`);
+    set('#lap', last ? (shown.outAt === null ? last.count : '') : !track.round ? WORDS.toGo((left / 1000).toFixed(1)) : r.rules?.endless ? `${Math.max(1, Math.floor(shown.progress / track.length) + 1)}` : `${Math.min(r.laps, Math.max(1, Math.floor(shown.progress / track.length) + 1))}/${r.laps}`);
+    set('#speed', `${Math.round(Math.abs(shown.vehicle.speed) * 3.6 * PACE)}<small> ${WORDS.speed}</small>`);
     this.fuel(me.fuel.toFixed(3));
     document.body.classList.toggle('gold', me.gold > 0);
     document.body.classList.toggle('armed', r.bombs.ready(me));
@@ -79,8 +76,8 @@ export class Hud {
     else if (said !== null) set('#big', said);
     else if (plague) set('#big', me.finishedAt === null ? plague.big : plague.result || `${me.place}${nth(me.place)}`);
     else if (board && r.teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? board.result : String(Math.ceil(out / PACE)));
-    else if (me.outAt !== null) set('#big', r.time - me.outAt < 2 * PACE ? 'Out' : '');
-    else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? 'Go!' : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
+    else if (me.outAt !== null) set('#big', r.time - me.outAt < 2 * PACE ? WORDS.out : '');
+    else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? WORDS.go : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
     this.minimap.draw(on);
   }
 
@@ -112,7 +109,7 @@ export class Hud {
       const dot = portraitOf(this.faceOf(r.id)) ?? document.createElement('i');
       if (dot instanceof HTMLImageElement) dot.style.setProperty('--paint', paint);
       else dot.style.background = paint;
-      const cells = [String(r.place), this.nameOf(r.id), at !== null ? clock(at / PACE) : lives && r.outAt !== null ? `${(Math.max(0, r.progress) / 1000).toFixed(1)} km` : ''].map((t) => {
+      const cells = [String(r.place), this.nameOf(r.id), at !== null ? clock(at / PACE) : lives && r.outAt !== null ? WORDS.toGo((Math.max(0, r.progress) / 1000).toFixed(1)) : ''].map((t) => {
         const s = document.createElement('span');
         s.textContent = t;
         return s;
@@ -127,11 +124,11 @@ export class Hud {
     const icy = race.track.map.arena?.look === 'ice';
     const pay = document.createElement('p');
     pay.className = 'me';
-    pay.textContent = `You earned ${cash(won)}`;
+    pay.textContent = AFTER.earned(cash(won));
     $('#awards').replaceChildren(pay, ...(given ?? (race.judge ? race.awards : [])).map((a) => {
       const p = document.createElement('p');
       p.className = a.id === mine ? 'me' : '';
-      p.textContent = `${this.nameOf(a.id)} ${DID[a.feat](a.n, icy)}`;
+      p.textContent = `${this.nameOf(a.id)} ${AFTER.did[a.feat === 'lava' && icy ? 'water' : a.feat](a.n)}`;
       return p;
     }));
   }

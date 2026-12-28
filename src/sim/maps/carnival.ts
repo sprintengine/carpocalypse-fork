@@ -8,6 +8,7 @@ import { BUMPER, BUMPERS, carnivalWays, CORN, CUT, MAIN, PLACES, TEETH, YARD } f
 import { carnivalScatter, cheeks, SHAPES, stand } from './carnivaltents';
 import { alongWay, BARREL, carnivalWalls, TUNNEL } from './carnivalwalls';
 import type { MapData, Net } from './map';
+import { TEXT } from '../../text';
 
 /**
  * Three laps of a fair at night. The main road curls round the big wheel, and at seven places narrower roads leave it: over a
@@ -56,10 +57,9 @@ function rides(): Fair {
 }
 
 export const carnival: MapData = {
-  name: 'Night Carnival',
+  ...TEXT.maps.carnival,
   skulls: 2,
   also: ['hardcore'],
-  line: 'Three laps of the fair. The clown bites.',
   half: HALF,
   look: 'carnival',
   get net() {

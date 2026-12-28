@@ -4,6 +4,7 @@ import type { Sound } from './audio';
 import type { Playing } from './playing';
 import { FUSE, type Last } from './sim/last';
 import { PACE } from './sim/vehicle';
+import { TEXT } from './text';
 
 /** The same bomb as on the button, with a fuse that burns. */
 const BOMB = svg('<circle cx="21" cy="29" r="14" /><path d="M30 18l5-5c3-3 6-1 8 2" /><path class="lit" d="M43 5l2 7 6-3-4 6 6 4-7 1 1 7-5-5-5 4 2-7-6-2 6-3-2-6 5 3z" />');
@@ -49,12 +50,12 @@ export class LastHud {
   /** What stands in the middle of the screen once this player is through, or null as long as they are not. */
   big({ race, mine }: Pick<Playing, 'race' | 'mine'>, placed: (place: number) => string): string | null {
     const me = race.racers[mine];
-    if (me.finishedAt !== null) return 'You win';
+    if (me.finishedAt !== null) return TEXT.race.youWin;
     return me.outAt === null ? null : race.time - me.outAt < 2 * PACE ? placed(me.place) : '';
   }
 
   /** How many are left, to stand below the place. */
   get count(): string {
-    return this.game.over ? '' : `of ${this.game.left}`;
+    return this.game.over ? '' : TEXT.last.left(this.game.left);
   }
 }

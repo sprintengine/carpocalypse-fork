@@ -6,6 +6,7 @@ import { runawayLand } from './runawayland';
 import { builtWalls, POLES, runawayProps } from './runawayscene';
 import { COAL, MAIN, places, runawayWays, YARD } from './runawayways';
 import { runawayRoofs, runawaySolids } from './runawayworks';
+import { TEXT } from '../../text';
 
 /**
  * Three laps of a red canyon with a railway in it. A long freight train crosses the main road twice in every lap. People race it
@@ -18,10 +19,9 @@ let roofs: Roof[] | null = null;
 let solids: Float32Array[] | null = null;
 
 export const runaway: MapData = {
-  name: 'Runaway Train',
+  ...TEXT.maps.runaway,
   skulls: 2,
   also: ['hardcore'],
-  line: 'Beat the train, leap over it, or dive below it.',
   half: HALF,
   look: 'runaway',
   get net() {

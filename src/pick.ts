@@ -1,11 +1,10 @@
 import { card, choiceCard, mapCard } from './card';
-import { WORDS } from './modes';
 import { anything, type Choice } from './net/ballot';
 import { BITES, type Bite } from './sim/cast';
 import { mapsFor, MODES, MAP_IDS, modeOn, type MapId, type Mode } from './sim/maps';
+import { TEXT } from './text';
 
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
-const BOTS: Record<Bite, string> = { easy: 'Easy', carnage: 'Carnage' };
 
 /** The screen on which people pick a game and a map, before they race alone or in the room of their party. */
 export class Pick {
@@ -22,7 +21,7 @@ export class Pick {
   private readonly last: Partial<Record<Mode, MapId>> = {};
 
   constructor() {
-    const any = card(null, 'Surprise me');
+    const any = card(null, TEXT.pick.any);
     any.dataset.mode = 'any';
     any.addEventListener('click', () => {
       this.any = true;
@@ -30,7 +29,7 @@ export class Pick {
     });
     $('#modes').append(any);
     for (const mode of MODES) {
-      const b = card(mapsFor(mode)[0], WORDS[mode].name);
+      const b = card(mapsFor(mode)[0], TEXT.games[mode].name);
       b.dataset.mode = mode;
       b.addEventListener('click', () => this.pick(this.mode === mode ? this.marked : this.last[mode] ?? mapsFor(mode)[0], mode));
       $('#modes').append(b);
@@ -44,7 +43,7 @@ export class Pick {
     for (const bite of BITES) {
       const b = document.createElement('button');
       b.dataset.bots = bite;
-      b.textContent = BOTS[bite];
+      b.textContent = TEXT.pick.bots[bite];
       b.addEventListener('click', () => this.onBots(bite));
       $('#bots').append(b);
     }
@@ -98,7 +97,7 @@ export class Pick {
     }
     for (const b of document.querySelectorAll<HTMLElement>('#modes button')) on(b, b.dataset.mode === (this.any ? 'any' : this.mode));
     $('#maps').classList.toggle('luck', this.any);
-    $('#goal').textContent = this.any ? 'Any game, on any map.' : WORDS[this.mode].line;
+    $('#goal').textContent = this.any ? TEXT.pick.anyLine : TEXT.games[this.mode].line;
     const now: Choice = { mode: this.mode, map: this.marked };
     const game = $('#game');
     const shown = JSON.stringify(now);

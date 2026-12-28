@@ -4,8 +4,10 @@ import { TEAMS } from './sim/arena';
 import type { Race, Racer, RaceEvent } from './sim/race';
 import { PACE } from './sim/vehicle';
 import { TeamHud } from './teamhud';
+import { TEXT } from './text';
 
 const FLAG = '<path d="M13 44V5h25l-7 9 7 9H16" />';
+const { flags: WORDS } = TEXT;
 const ICON = {
   flag: svg(FLAG),
   home: svg('<path d="M6 25L24 8l18 17v17H6z" />'),
@@ -69,19 +71,19 @@ export class FlagHud extends TeamHud {
   news(e: Extract<RaceEvent, { type: 'flag' }>): { text: string; good: boolean } {
     const own = e.team === this.team;
     const me = e.id === this.mine;
-    const who = me ? 'You' : e.id < 0 ? '' : this.nameOf(e.id);
-    const flag = own ? 'your flag' : `the ${TEAMS[e.team].name.toLowerCase()} flag`;
+    const who = me ? TEXT.you : e.id < 0 ? '' : this.nameOf(e.id);
+    const flag = own ? WORDS.yourFlag : WORDS.theirFlag(TEXT.teams[e.team]);
     const say = {
-      taken: me ? 'You have the flag. Bring it home' : `${who} took ${flag}`,
-      dropped: `${who} dropped ${flag}`,
-      home: who ? `${who} sent ${flag} home` : `${flag[0].toUpperCase()}${flag.slice(1)} is home again`,
-      scored: me ? 'You scored' : `${who} scored for ${TEAMS[1 - e.team].name}`,
+      taken: me ? WORDS.youHave : WORDS.took(who, flag),
+      dropped: WORDS.dropped(who, flag),
+      home: who ? WORDS.sentHome(who, flag) : WORDS.isHome(flag),
+      scored: me ? WORDS.youScored : WORDS.scored(who, TEXT.teams[1 - e.team]),
     };
     return { text: say[e.what], good: own === (e.what === 'dropped' || e.what === 'home') };
   }
 
   protected heads(): HTMLElement[] {
-    return [icon(ICON.flag, 'Flags scored'), icon(ICON.sent, 'Flags sent home'), icon(ICON.broke, 'Vehicles broken')];
+    return [icon(ICON.flag, WORDS.scores), icon(ICON.sent, WORDS.sent), icon(ICON.broke, TEXT.broken)];
   }
 
   protected cells(r: Racer): string[] {

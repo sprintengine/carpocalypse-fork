@@ -20,7 +20,6 @@ import { LastHud } from './lasthud';
 import { Input } from './input';
 import { Menu, type Lobby, type Screen } from './menu';
 import { Minimap } from './minimap';
-import { WORDS } from './modes';
 import { RACES } from './music';
 import { choicesAfter, type Choice } from './net/ballot';
 import { Link } from './net/link';
@@ -50,6 +49,7 @@ import type { Playing } from './playing';
 import { Podium } from './podium';
 import { Rate } from './rate';
 import { Nameplate } from './nameplate';
+import { TEXT } from './text';
 import { VoteCards, type Vote } from './vote';
 import { screenNow } from './screen';
 import { Settings } from './settings';
@@ -87,6 +87,7 @@ let faces: string[] = [];
 let late: number[] = [];
 /** What the people on this grid wear. The bots have their own. */
 let worn: Gear[] = [];
+const { room: ROOM, results: AFTER } = TEXT;
 /** Whoever jumped in has the parts of the vehicle that they took, but their own chains. */
 const wears = (id: number): Outfit => {
   const { tyres: _, ...parts } = worn[id] ?? race?.outfitOf(id) ?? gearOf(id);
@@ -97,7 +98,7 @@ let billed: string[] = [];
 const spare = (id: number): string => (current !== 'menu' && race?.crew && billed[id]) || (current !== 'menu' && race ? race.castOf(id) : characterOf(id)).name;
 /** Bots share the other names with people who have not given one. Only you are called You then. */
 const nameOf = (id: number): string =>
-  (id === mine ? plate.name || 'You' : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || spare(id);
+  (id === mine ? plate.name || TEXT.you : '') || (current === 'menu' ? menu.lobby?.names : called)?.[id] || spare(id);
 const faceOf = (id: number): string => (id === mine ? plate.face : (current === 'menu' ? menu.lobby?.faces : faces)?.[id] ?? '');
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const input = new Input($('#pad'));
@@ -580,7 +581,7 @@ function outdated(code: string, build: string, anyway = false): boolean {
   if (!build || build === BUILD || (current === 'race' && !anyway) || history.state === build || sessionStorage.getItem('build') === build) return false;
   // A browser that keeps nothing still knows this one after it has loaded the page again.
   sessionStorage.setItem('build', build);
-  say('Getting the new version…');
+  say(ROOM.newVersion);
   history.replaceState(build, '', `?game=${code}`);
   location.reload();
   return true;
@@ -594,47 +595,44 @@ function keptFor(seed: number): Known | undefined {
 addEventListener('pagehide', () => {
   if (link?.following && race) sessionStorage.setItem('known', JSON.stringify({ seed: raceSeed, fuel: race.racers[mine].fuel, awake: seatedOf(race)?.nap?.kept } satisfies Known));
 });
-const NEXT = 'You are in the next one';
 /** Who else of the room watches the rest of the race, or nothing. A server from before does not say so. */
 function watchers(l: Lobby): string {
   const all = l.kinds.flatMap((_, i) => (i !== l.you && l.watching?.[i] ? [l.names[i] || characterOf(i).name] : []));
-  return all.length > 1 ? `${all.length} are watching` : all.length ? `${all[0]} is watching` : '';
+  return all.length ? ROOM.watching(all) : '';
 }
 /** For whoever is not in the race that is on. */
-const missed = (l: Lobby): string => `${watchers(l) || 'They are racing'}. ${NEXT}`;
-/** Whatever people have picked, a heist has only these two. */
-const HEISTS = 'In this game everybody gets a rocket Jeep, and in each round one of your team drives its tanker';
+const missed = (l: Lobby): string => ROOM.missed(watchers(l) || ROOM.theyRace);
 /** What a friend has whom somebody would have to share a vehicle with in a convoy, and what they get instead. They see it wherever there is still time to pick something else. */
 function swapped(l: Lobby): string {
   // While people vote, nobody knows what comes next.
   if (l.ballot?.chosen === null) return '';
-  if (l.mode === 'heist') return HEISTS;
+  if (l.mode === 'heist') return ROOM.heistVehicles;
   const seat = l.seats?.[l.you];
   if (!seat || seat.kind === l.kinds[l.you]) return '';
   const who = gone(l.seats!, l.kinds, l.you).get(l.kinds[l.you]);
-  return who === undefined ? `You get the ${seat.kind}` : `${l.names[who] || characterOf(who).name} has the ${l.kinds[l.you]}. You get the ${seat.kind}`;
+  return who === undefined ? ROOM.youGet(seat.kind) : ROOM.friendHas(l.names[who] || characterOf(who).name, l.kinds[l.you], seat.kind);
 }
 /** What there is to say about the room that somebody is in, when nothing else has happened. */
 function about(l: Lobby): string {
-  if (l.busy) return 'The server is busy. The race starts as soon as another one ends';
-  if (l.racing) return l.late ? 'They are racing. Jump in, or wait for the next one' : missed(l);
+  if (l.busy) return ROOM.serverBusy;
+  if (l.racing) return l.late ? ROOM.canJumpIn : missed(l);
   const other = swapped(l);
   if (other) return other;
-  if (l.match === null) return l.kinds.length > 1 ? '' : 'Send friends this code, or find a match';
+  if (l.match === null) return l.kinds.length > 1 ? '' : ROOM.alone;
   const others = l.mates.filter((m) => !m).length;
-  return others ? '' : 'Bots fill the empty places';
+  return others ? '' : ROOM.botsFill;
 }
 /** Goes online: into the party with this code, or into a new one. With `seeking` that one goes straight on to an open match. */
 function meet(code?: string, seeking = false): void {
   // The server may have to wake up first.
-  say(seeking ? 'Finding a match…' : 'Getting your game…');
+  say(seeking ? ROOM.seeking : ROOM.connecting);
   busyWith(seeking);
   link?.leave();
   link = new Link(menu.kind, menu.pick.marked, undefined, plate.name, garage.kept.worn, bite, plate.face, menu.pick.mode);
   lost = false;
   link.onLost = () => {
     lost = true;
-    say('Reconnecting…');
+    say(ROOM.reconnecting);
   };
   link.onRoom = (l) => {
     if (outdated(l.code, l.build)) {
@@ -709,7 +707,7 @@ function meet(code?: string, seeking = false): void {
       seeking = false;
       link.onRoom(link.lobby);
     }
-    say(why === 'full' ? 'The server is full. Try again in a moment' : 'Somebody in your party is still racing');
+    say(why === 'full' ? ROOM.serverFull : ROOM.partyRacing);
   };
   link.onAwards = (awards) => (given = awards);
   link.onRage = (id, at) => race?.racers[id] && effects.handle({ type: 'rage', id, at }, showing());
@@ -718,7 +716,7 @@ function meet(code?: string, seeking = false): void {
     menu.setLobby(null);
     history.replaceState(history.state, '', location.pathname);
     if (current !== 'race') home();
-    say(why === 'gone' ? 'That party has ended' : why === 'full' ? 'That party is full' : why === 'moved' ? 'The game is open in another tab' : 'The game server is not answering');
+    say(why === 'gone' ? ROOM.partyEnded : why === 'full' ? ROOM.partyFull : why === 'moved' ? ROOM.otherTab : ROOM.noServer);
   };
   link.open(code);
 }
@@ -818,7 +816,7 @@ plate.onCode = (code) => meet(code);
 $('#code').addEventListener('click', () => {
   // Browsers offer these only on secure pages. The address bar has the same link.
   if (phone && navigator.share) void navigator.share({ url: location.href }).catch(() => {});
-  else void navigator.clipboard?.writeText(location.href).then(() => say('Link copied'));
+  else void navigator.clipboard?.writeText(location.href).then(() => say(ROOM.linkCopied));
 });
 
 const chase = new Chase(camera, focus);
@@ -1051,7 +1049,7 @@ let comingAt = 0;
 let lastLeft = 0;
 /** Tells people in the garage and behind the podium when a friend has their vehicle. They do not see the room, and the start may be only a press away. */
 function warn(): void {
-  const text = link ? (menu.lobby && !menu.lobby.racing ? swapped(menu.lobby) : '') : current === 'menu' && menu.pick.mode === 'heist' ? HEISTS : '';
+  const text = link ? (menu.lobby && !menu.lobby.racing ? swapped(menu.lobby) : '') : current === 'menu' && menu.pick.mode === 'heist' ? ROOM.heistVehicles : '';
   for (const q of ['#garage .swap', '#results .swap']) write(q, text);
 }
 /** Says what comes after this race and when, and gets it ready. Call it once per frame. */
@@ -1062,9 +1060,9 @@ function upcoming(now: number, dt: number): void {
   const next = nextGame();
   // The room waits for them, so the others want to know why nothing happens.
   const watched = done && link?.following && menu.lobby?.racing ? watchers(menu.lobby) : '';
-  const name = next && `${next.mode === raced.mode ? '' : `${WORDS[next.mode].name}, `}${MAPS[next.map].name}`;
-  const text = left !== null ? `${name ?? 'Next game'} in ${Math.ceil(left)}` : !done ? '' : link && menu.lobby?.racing && !link.following ? missed(menu.lobby) : watched ? watched : name ? `${name} is next` : '';
-  set('#next', !(link && lost) ? text : done ? 'Reconnecting…' : '');
+  const name = next && ROOM.match(next.mode === raced.mode ? null : TEXT.games[next.mode].name, MAPS[next.map].name);
+  const text = left !== null ? AFTER.nextIn(name ?? AFTER.nextGame, Math.ceil(left)) : !done ? '' : link && menu.lobby?.racing && !link.following ? missed(menu.lobby) : watched ? watched : name ? AFTER.isNext(name) : '';
+  set('#next', !(link && lost) ? text : done ? ROOM.reconnecting : '');
   $('#next').classList.toggle('waits', !!watched);
   if (left !== null && Math.ceil(left) !== lastLeft) {
     lastLeft = Math.ceil(left);
@@ -1074,8 +1072,8 @@ function upcoming(now: number, dt: number): void {
   $('#rest').hidden = !lively();
   const again = $<HTMLButtonElement>('#again');
   again.disabled = !!link && !!menu.lobby?.ready[menu.lobby.you];
-  set('#again', again.disabled ? 'Ready' : 'Start now');
-  set('#other', link ? 'Change vehicle' : 'Race again');
+  set('#again', again.disabled ? AFTER.ready : AFTER.startNow);
+  set('#other', link ? AFTER.changeVehicle : AFTER.raceAgain);
   const id = next?.map ?? null;
   if (id !== coming) [coming, comingAt] = [id, now];
   const soon = left !== null && left < 10;

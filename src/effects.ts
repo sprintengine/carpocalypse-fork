@@ -6,8 +6,9 @@ import type { PuffLook } from './render/fx';
 import { JETS } from './render/vehicles/bike';
 import { PIPES } from './render/vehicles/chopper';
 import { dial, screenNow } from './screen';
-import { FairSign, WORDS as FAIR } from './fairsign';
-import { TrainSign, WORDS as TRAIN } from './trainsign';
+import { FairSign } from './fairsign';
+import { TEXT } from './text';
+import { TrainSign } from './trainsign';
 import { TEAMS } from './sim/arena';
 import { HURT } from './heisthud';
 import { SeaSign } from './seasign';
@@ -20,7 +21,6 @@ import { SICK } from './sim/infected';
 import { POND } from './sim/maps/carnivalroute';
 import { FLIP, moveOf, OIL, type Move } from './sim/moves';
 import { clamp } from './sim/noise';
-import type { Theme } from './sim/pickups';
 import type { RaceEvent, Racer } from './sim/race';
 import type { Way } from './sim/style';
 import { FIGHT, teamOf } from './sim/teams';
@@ -28,6 +28,7 @@ import { WATER_Y, type Track } from './sim/track';
 import { add, rotate, v3, type V3 } from './sim/vec';
 import { PACE } from './sim/vehicle';
 
+const { race: WORDS } = TEXT;
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 
 /** Whoever is blown to pieces blows up a second time so many seconds later. */
@@ -42,10 +43,6 @@ const SIGN: Record<Move, string> = {
 };
 /** The same for a disaster: a burning rock. */
 const DOOMED = 'M29 19a10 10 0 1 1-12 14 10 10 0 0 1 12-14zM19 18l9-10M27 16l9-8M32 22l7-6';
-/** What people call the disaster of each map. */
-const DISASTER: Record<Theme, string> = { rocks: 'Rockslide', logs: 'Falling trees', snow: 'Avalanche', lava: 'Lava rain' };
-const HIT: Record<Move, string> = { missile: 'Direct hit', flip: 'Up you go', fire: 'Hot wheels', oil: 'Slippery', hop: '' };
-const PRAISE: Record<Exclude<Way, 'move'>, string> = { air: 'Big air', slide: 'Nice slide', pass: 'Close one', ram: 'Smash', bomb: 'Boom', strike: 'Bullseye', exit: 'Clean exit', landing: 'Clean landing' };
 
 /** What trails behind whoever is infected. */
 const TOXIC: PuffLook = { colour: '#5cff3a', size: 0.7, life: 1.1, alpha: 0.3, grow: 2.2 };
@@ -191,7 +188,7 @@ export class Effects {
     if (!me) return;
     this.chase.jolt(0.6);
     this.sound.beep(0.6);
-    this.shout('Last life!', true);
+    this.shout(WORDS.lastLife, true);
   }
 
   /** What is left of them blows up once more while it is still in the air. The smoke only comes then, or it would hide the fire. The bomb that burns on a roof throws sparks. */
@@ -369,7 +366,7 @@ export class Effects {
     else this.sound.popcorn(near);
     if (!me) return;
     this.chase.jolt(e.type === 'bite' ? 0.7 : e.type === 'bump' ? 0.4 : 0.15);
-    this.shout(FAIR[e.type]);
+    this.shout(TEXT.signs.carnival[e.type]);
   }
 
   /** Somebody has met the train or its coal, or has leapt over it. */
@@ -391,7 +388,7 @@ export class Effects {
     if (!me) return;
     if (e.type !== 'hop') this.chase.jolt({ train: 1, brush: 0.4, coal: 0.2 }[e.type]);
     // 'Train!' was often the last thing that they read, so the news has to be as loud as that.
-    if (e.type !== 'brush') this.shout(TRAIN[e.type], e.type === 'train');
+    if (e.type !== 'brush') this.shout(TEXT.signs.train[e.type], e.type === 'train');
   }
 
   /** Shows and plays something that happened in the race. */
@@ -451,11 +448,11 @@ export class Effects {
       } else if (e.move === 'fire') {
         fx.burst(e.at, 14, 3, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.6, life: 0.45, alpha: 1, grow: -0.6 });
         // There is time to look for water before they pop.
-        if (me && !demo) this.shout('Tyres on fire!', true);
+        if (me && !demo) this.shout(WORDS.tyresBurn, true);
       } else if (e.move === 'oil') {
         fx.burst(e.at, 12, 4, 3, { kind: 'drop', colour: '#0b090a', size: 0.2, life: 0.8, alpha: 1, gravity: 12, grow: 0 });
         // Otherwise nobody would know why the wheel does nothing any more.
-        if (me && !demo) this.shout('Oil!', true);
+        if (me && !demo) this.shout(WORDS.oil, true);
       }
       if (me || (!demo && e.by === mine)) this.chase.jolt(e.move === 'fire' || e.move === 'oil' ? 0.25 : me ? 0.7 : 0.4);
     } else if (e.type === 'pickup') {
@@ -464,12 +461,12 @@ export class Effects {
       this.sound.boost(this.heard(e, on) * 0.5);
       if (me) {
         this.sound.go();
-        this.shout(e.what === 'doom' ? `${DISASTER[race.pickups!.theme]} ready` : e.what === 'gold' ? 'Golden boost' : 'Special move ready');
+        this.shout(e.what === 'doom' ? WORDS.disasterReady(WORDS.disaster[race.pickups!.theme]) : e.what === 'gold' ? WORDS.goldenBoost : WORDS.moveReady);
       }
     } else if (e.type === 'strike') {
       if (me) {
         this.sound.blast(0.6);
-        this.shout(`${DISASTER[race.pickups!.theme]}!`);
+        this.shout(WORDS.disasterStarts(WORDS.disaster[race.pickups!.theme]));
       }
     } else if (e.type === 'crushed') {
       this.sound.crash(16, this.heard(e, on));
@@ -497,7 +494,7 @@ export class Effects {
     } else if (e.type === 'rage') {
       actors.rage.show(e.id);
       // Whoever it is about hears of it, because the bot may be behind them.
-      if (!demo && e.at === mine) this.shout(`${race.racers[e.id].mind?.name ?? 'Somebody'} wants revenge!`, true);
+      if (!demo && e.at === mine) this.shout(WORDS.revenge(race.racers[e.id].mind?.name ?? TEXT.somebody), true);
     } else if (e.type === 'thrown') {
       this.sound.yell(this.heard(e, on));
       this.fallen.add(e.id);
@@ -515,11 +512,11 @@ export class Effects {
       fx.burst(e.at, 8, 4, 2, { colour: '#3a3330', size: 1.2, life: 1, alpha: 0.6, grow: 2 });
       this.sound.pop(this.heard(e, on));
       if (me) this.chase.jolt(0.5);
-      if (me && !demo) this.shout('Tyres popped!', true);
+      if (me && !demo) this.shout(WORDS.tyresPopped, true);
     } else if (e.type === 'doused') {
       fx.burst(e.at, this.lean ? 8 : 18, 3, 4, { colour: '#f0fbff', size: 1.4, life: 1.2, alpha: 0.7, grow: 2.2 });
       this.sound.burn(this.heard(e, on) * 0.4);
-      if (me && !demo) this.shout('Fire out!');
+      if (me && !demo) this.shout(WORDS.fireOut);
     } else if (e.type === 'lit') {
       fx.burst(add(e.at, v3(0, 0.4, 0)), this.lean ? 2 : 5, 2, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.8, life: 0.5, alpha: 1, grow: -0.6 });
       this.sound.burn(this.heard(e, on) * 0.7);
@@ -617,7 +614,7 @@ export class Effects {
     if (this.doomed && chaser > 40) chaser = 40;
     document.body.classList.toggle('hunted', chaser < Infinity);
     // The driver of a tanker can do something about it.
-    const danger = this.doomed ? DISASTER[race.pickups!.theme] : !heist ? 'Missile' : ready && heist.game.isTanker(me) ? 'Rocket! Drop oil' : me.fuel > 0.15 && chaser > 45 ? 'Rocket! Boost' : 'Rocket!';
+    const danger = this.doomed ? WORDS.disaster[race.pickups!.theme] : !heist ? WORDS.missile : ready && heist.game.isTanker(me) ? TEXT.heist.rocketOil : me.fuel > 0.15 && chaser > 45 ? TEXT.heist.rocketBoost : TEXT.heist.rocket;
     if ($('#hunted').textContent !== danger) $('#hunted').textContent = danger;
     if (chaser === Infinity) this.warnIn = 0;
     else if ((this.warnIn -= dt) <= 0) {
@@ -629,7 +626,7 @@ export class Effects {
 
   /** Says what the boost was for. */
   private wow(way: Way, { race, mine }: Playing): void {
-    this.shout(way === 'move' ? HIT[moveOf(race.racers[mine])] : PRAISE[way]);
+    this.shout(way === 'move' ? WORDS.hit[moveOf(race.racers[mine])] : WORDS.praise[way]);
   }
 
   /** Puts a word on the screen for a moment. A warning is red and stays for longer, and no praise takes its place. */

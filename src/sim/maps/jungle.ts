@@ -4,6 +4,7 @@ import type { Sample } from '../track';
 import { curve } from '../track';
 import type { MapData, P, Scatter, Way } from './map';
 import { START_ROAD, startRoad } from './startroad';
+import { TEXT } from '../../text';
 
 /**
  * A lap through a flooded jungle: a river, trunks in the road, a cliff road up to a temple, a rope bridge, and a leap off the
@@ -438,10 +439,9 @@ const WRECKS: [kind: string, s: number, side: 1 | -1][] = [
 ];
 
 export const jungle: MapData = {
-  name: 'Drowned Jungle',
+  ...TEXT.maps.jungle,
   skulls: 1,
   also: ['hardcore', 'last'],
-  line: 'Between giant trees, up a cliff, and off it.',
   half: HALF,
   look: 'jungle',
   net: {

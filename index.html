@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="/app.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
-    <title>Carpocalypse</title>
+    <title>{{page.title}}</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏁</text></svg>" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -16,21 +16,21 @@
     <canvas id="view"></canvas>
     <section id="menu">
       <div id="home">
-        <h1><img src="/src/assets/logo.webp" width="1400" height="290" alt="Carpocalypse" fetchpriority="high" /></h1>
+        <h1><img src="/src/assets/logo.webp" width="1400" height="290" alt="{{page.title}}" fetchpriority="high" /></h1>
         <p class="note" role="status"></p>
         <nav>
-          <button id="find" class="go">Find match</button>
-          <button id="meet">Play with friends</button>
-          <button id="play">Play offline</button>
+          <button id="find" class="go">{{page.find}}</button>
+          <button id="meet">{{page.meet}}</button>
+          <button id="play">{{page.play}}</button>
         </nav>
-        <p id="whole" hidden>For full screen, tap Share, then Add to Home Screen</p>
+        <p id="whole" hidden>{{page.whole}}</p>
       </div>
       <div id="pick">
-        <h2>Pick a game</h2>
-        <div id="modes" role="group" aria-label="Games"></div>
+        <h2>{{page.pick}}</h2>
+        <div id="modes" role="group" aria-label="{{page.games}}"></div>
         <p id="goal"></p>
-        <div id="maps" role="group" aria-label="Maps"></div>
-        <div id="bots" role="group" aria-label="Bots"><span>Bots</span></div>
+        <div id="maps" role="group" aria-label="{{page.maps}}"></div>
+        <div id="bots" role="group" aria-label="{{page.bots}}"><span>{{page.bots}}</span></div>
         <p class="note" role="status"></p>
         <nav>
           <button id="onward" class="go"></button>
@@ -41,31 +41,31 @@
           <h2></h2>
           <p></p>
           <p id="does"></p>
-          <div class="bars">Speed<u></u>Grip<u></u>Weight<u></u></div>
+          <div class="bars">{{page.speed}}<u></u>{{page.grip}}<u></u>{{page.weight}}<u></u></div>
         </div>
-        <div id="picks"><div id="extras"><button id="shop">Parts</button><button id="chains" aria-label="Tyre chains: more grip, also on oil, but a lower top speed">Tyre chains</button></div></div>
+        <div id="picks"><div id="extras"><button id="shop">{{page.parts}}</button><button id="chains" aria-label="{{garage.chains}}">{{page.chains}}</button></div></div>
         <div id="fit">
           <p id="money"></p>
           <div id="parts"></div>
           <button id="buy" class="go"></button>
         </div>
         <p class="swap" role="status"></p>
-        <button id="race" class="go">Race</button>
+        <button id="race" class="go">{{garage.race}}</button>
       </div>
       <div id="room">
-        <button id="code" aria-label="Share the code of your party"></button>
+        <button id="code" aria-label="{{page.shareCode}}"></button>
         <p class="note" role="status"></p>
         <ol id="others"></ol>
         <div id="names"></div>
         <div id="side">
-          <button id="with">Enter a code</button>
+          <button id="with">{{page.enterCode}}</button>
           <p id="online"></p>
         </div>
-        <button id="game" aria-label="Pick another game"></button>
-        <p id="swap">Change vehicle</p>
+        <button id="game" aria-label="{{page.otherGame}}"></button>
+        <p id="swap">{{page.swap}}</p>
         <nav>
           <button id="aside"></button>
-          <button id="start" class="go">Start</button>
+          <button id="start" class="go">{{room.start}}</button>
         </nav>
       </div>
       <div id="time" role="timer"></div>
@@ -88,7 +88,7 @@
       <div id="outbreak">
         <span id="round"></span>
         <time id="until"></time>
-        <span id="healthy" role="group" aria-label="Still healthy"></span>
+        <span id="healthy" role="group" aria-label="{{page.healthy}}"></span>
       </div>
       <div id="earned"><b></b><span id="state"></span></div>
       <ol id="feed"></ol>
@@ -101,21 +101,21 @@
       <ol id="tally" hidden></ol>
       <p id="told" role="status"></p>
       <div id="aim"></div>
-      <div id="hunted" role="alert">Missile</div>
+      <div id="hunted" role="alert">{{race.missile}}</div>
       <div id="wow"></div>
       <div id="big"></div>
       <p id="watched"></p>
-      <button id="rerun" class="go" hidden>Race again</button>
-      <button id="done" class="go" hidden>Results</button>
+      <button id="rerun" class="go" hidden>{{page.raceAgain}}</button>
+      <button id="done" class="go" hidden>{{page.results}}</button>
       <p class="note" role="status"></p>
     </section>
     <section id="pad">
-      <button class="reset" data-reset aria-label="Back to the road">↺</button>
-      <button class="behind" data-behind aria-label="Look behind">
+      <button class="reset" data-reset aria-label="{{page.reset}}">↺</button>
+      <button class="behind" data-behind aria-label="{{page.behind}}">
         <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 40V20a10 10 0 0 1 20 0v14M26 27l8 8 8-8" /></svg>
       </button>
-      <button class="lob" data-bomb aria-label="Drop a bomb"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="21" cy="29" r="14" /><path d="M30 18l5-5c3-3 6-1 8 2" /></svg></button>
-      <button class="trick" data-move aria-label="Special move"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="wait" cx="24" cy="24" r="21" pathLength="100" /><path /></svg></button>
+      <button class="lob" data-bomb aria-label="{{page.bomb}}"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="21" cy="29" r="14" /><path d="M30 18l5-5c3-3 6-1 8 2" /></svg></button>
+      <button class="trick" data-move aria-label="{{page.move}}"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="wait" cx="24" cy="24" r="21" pathLength="100" /><path /></svg></button>
       <div class="pedal brake" data-pedal="stop"></div>
       <div class="pedal boost" data-pedal="boost"><i></i></div>
       <div class="pedal gas" data-pedal="go"></div>
@@ -136,63 +136,63 @@
       <div id="awards"></div>
       <nav>
         <p class="swap" role="status"></p>
-        <button id="rest" hidden>Watch</button>
+        <button id="rest" hidden>{{page.watch}}</button>
         <button id="other"></button>
         <button id="again" class="go"></button>
       </nav>
     </section>
-    <div id="vote" role="group" aria-label="Vote for the next game">
-      <h2>Vote for the next game</h2>
+    <div id="vote" role="group" aria-label="{{page.vote}}">
+      <h2>{{page.vote}}</h2>
       <div id="choices"></div>
-      <button id="instead">Something else</button>
+      <button id="instead">{{page.somethingElse}}</button>
     </div>
     <p id="next" role="timer"></p>
     <section id="turn">
       <svg viewBox="-60 -60 120 120" aria-hidden="true"><rect x="-26" y="-48" width="52" height="96" rx="9" /><path d="M-7 39H7" /></svg>
-      <p>Turn your phone sideways</p>
+      <p>{{page.turn}}</p>
     </section>
     <div id="dip"></div>
     <div id="wait"><i></i></div>
-    <button id="back" aria-label="Back">←</button>
-    <button id="gear" aria-label="Settings"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14h20M38 14h4M6 34h4M22 34h20" /><circle cx="32" cy="14" r="5.5" /><circle cx="16" cy="34" r="5.5" /></svg></button>
-    <section id="settings" tabindex="-1" role="dialog" aria-label="Settings">
+    <button id="back" aria-label="{{page.back}}">←</button>
+    <button id="gear" aria-label="{{page.settings}}"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14h20M38 14h4M6 34h4M22 34h20" /><circle cx="32" cy="14" r="5.5" /><circle cx="16" cy="34" r="5.5" /></svg></button>
+    <section id="settings" tabindex="-1" role="dialog" aria-label="{{page.settings}}">
       <div>
         <button id="who" aria-haspopup="dialog"></button>
-        <label>Music <input data-part="music" type="range" /></label>
-        <label>Sounds <input data-part="sounds" type="range" /></label>
-        <div class="levels" role="group" aria-label="Graphics"><span>Graphics</span></div>
+        <label>{{page.music}} <input data-part="music" type="range" /></label>
+        <label>{{page.sounds}} <input data-part="sounds" type="range" /></label>
+        <div class="levels" role="group" aria-label="{{page.graphics}}"><span>{{page.graphics}}</span></div>
         <p role="status"></p>
-        <div id="more"><button id="fps">Show FPS</button></div>
-        <button id="gas" hidden>Automatic gas</button>
+        <div id="more"><button id="fps" data-on="{{page.on}}" data-off="{{page.off}}">{{page.showFps}}</button></div>
+        <button id="gas" data-on="{{page.on}}" data-off="{{page.off}}" hidden>{{page.autoGas}}</button>
         <div id="controls"></div>
-        <button id="usual">Default controls</button>
-        <button id="close" class="go">Done</button>
-        <button id="quit">Leave the race</button>
+        <button id="usual">{{page.usualControls}}</button>
+        <button id="close" class="go">{{page.done}}</button>
+        <button id="quit">{{page.quit}}</button>
       </div>
-      <div id="graphics" role="group" aria-label="Graphics options">
+      <div id="graphics" role="group" aria-label="{{page.options}}">
         <header>
-          <button id="coarser" aria-label="Back">←</button>
-          <h2>Custom graphics</h2>
-          <p id="about-option">Pick every option yourself. Yellow ones are not as in the preset that you started from</p>
+          <button id="coarser" aria-label="{{page.back}}">←</button>
+          <h2>{{page.customGraphics}}</h2>
+          <p id="about-option">{{page.aboutCustom}}</p>
           <p role="status"></p>
         </header>
-        <div id="from" class="levels" role="group" aria-label="Start from"><span>Start from</span></div>
+        <div id="from" class="levels" role="group" aria-label="{{page.startFrom}}"><span>{{page.startFrom}}</span></div>
         <div id="options"></div>
       </div>
     </section>
     <button id="call" aria-haspopup="dialog"></button>
-    <section id="badge" role="dialog" aria-label="Your name and picture">
+    <section id="badge" role="dialog" aria-label="{{page.nameAndPicture}}">
       <form>
-        <label for="name">Your name</label>
-        <input id="name" placeholder="Optional" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" spellcheck="false" />
-        <div id="faces" role="group" aria-label="Your picture"></div>
-        <p>Up and down change the letter. Right adds one.</p>
+        <label for="name">{{page.yourName}}</label>
+        <input id="name" placeholder="{{page.optional}}" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" spellcheck="false" />
+        <div id="faces" role="group" aria-label="{{page.yourPicture}}"></div>
+        <p>{{page.letters}}</p>
         <p id="wrong" role="alert"></p>
-        <button class="go">Done</button>
+        <button class="go">{{page.done}}</button>
       </form>
     </section>
     <p id="rate" hidden></p>
-    <button id="mute" aria-label="Sound">♪</button>
+    <button id="mute" aria-label="{{page.sound}}">♪</button>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
