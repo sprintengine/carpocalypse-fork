@@ -430,7 +430,7 @@ export class Menu {
     $('#onward').textContent = l ? TEXT.pick.done : TEXT.pick.next;
     if (!l) return;
     const picking = l.left !== null;
-    $('#code').textContent = l.code;
+    $('#code b').textContent = l.code;
     const start = $<HTMLButtonElement>('#start');
     const meant = start.textContent;
     start.disabled = l.racing && !l.late;

@@ -20,8 +20,8 @@
         <p class="note" role="status"></p>
         <nav>
           <button id="find" class="go">{{page.find}}</button>
-          <button id="meet">{{page.meet}}</button>
-          <button id="play">{{page.play}}</button>
+          <button id="meet" class="plate">{{page.meet}}</button>
+          <button id="play" class="plate">{{page.play}}</button>
         </nav>
         <p id="loads">{{page.loading}}</p>
         <p id="whole" hidden>{{page.whole}}</p>
@@ -55,18 +55,18 @@
         <button id="race" class="go">{{garage.race}}</button>
       </div>
       <div id="room">
-        <button id="code" aria-label="{{page.shareCode}}"></button>
+        <button id="code" class="plate" aria-label="{{page.shareCode}}"><small>{{page.code}}</small><b></b><small>{{page.shareLink}}</small></button>
         <p class="note" role="status"></p>
         <ol id="others"></ol>
         <div id="names"></div>
         <div id="side">
-          <button id="with">{{page.enterCode}}</button>
+          <button id="with" class="plate">{{page.enterCode}}</button>
           <p id="online"></p>
         </div>
-        <button id="game" aria-label="{{page.otherGame}}"></button>
-        <p id="swap">{{page.swap}}</p>
+        <button id="game" data-do="{{page.change}}" aria-label="{{page.otherGame}}"></button>
+        <p id="swap" class="plate">{{page.swap}}</p>
         <nav>
-          <button id="aside"></button>
+          <button id="aside" class="plate"></button>
           <button id="start" class="go">{{room.start}}</button>
         </nav>
       </div>

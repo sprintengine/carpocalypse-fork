@@ -20,7 +20,7 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 .race.touch #pad { display: block; }
 #place, #speed, #big, #lap { text-shadow: 0 3px 0 rgb(60 20 5 / .55), 0 0 22px rgb(60 20 5 / .35); }
 /* An outline keeps them readable on clouds, snow and lava. */
-#place, #speed, #lap, #tags { -webkit-text-stroke: .09em rgb(34 12 5 / .8); paint-order: stroke fill; }
+#place, #speed, #lap, #tags, #sides time { -webkit-text-stroke: .09em rgb(34 12 5 / .8); paint-order: stroke fill; }
 #place small, #speed small { -webkit-text-stroke-width: .16em; opacity: 1; }
 #tags { -webkit-text-stroke-width: 3px; }
 #place { position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(22px, env(safe-area-inset-left)); font-size: clamp(54px, 13vh, 110px); line-height: .85; letter-spacing: -.04em; }
@@ -406,8 +406,6 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #results nav, #room nav { display: flex; align-items: center; gap: clamp(18px, 3vw, 44px); }
 #results nav { gap: clamp(8px, 1.2vw, 18px); }
 #rest, #other, #aside { min-height: 44px; font-size: clamp(17px, 3.4vh, 28px); }
-#aside { text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
-#aside:hover { color: #ffd21f; }
 #other[hidden], #aside[hidden], #side[hidden] { display: none; }
 /* What comes after this race stays in sight on the results, over the settings, and for whoever is still driving. */
 #next { display: none; position: fixed; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); font-size: clamp(24px, 6vh, 52px); font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px rgb(0 0 0 / .9); pointer-events: none; }
@@ -435,9 +433,8 @@ h1, h2, #code { font-weight: 800; text-transform: uppercase; letter-spacing: -.0
 #home { background: linear-gradient(80deg, rgb(38 12 4 / .86), rgb(38 12 4 / .5) 32%, transparent 58%); }
 h1 { position: absolute; left: calc(var(--edge) - 1vw); top: 9vh; width: min(150vh, 62vw); font-size: 6vw; transform: rotate(-3deg); transform-origin: 0 50%; }
 h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1.6vh rgb(38 12 4 / .55)); }
-#home nav { position: absolute; left: var(--edge); bottom: var(--low); display: flex; align-items: center; gap: clamp(18px, 3vw, 44px); }
-#home nav button:not(.go) { padding: .3em 0; border: 0; border-bottom: 3px solid transparent; font: inherit; font-size: clamp(20px, 4.6vh, 40px); text-transform: uppercase; }
-#home nav button:not(.go):hover { color: #ffd21f; }
+#home nav { position: absolute; left: var(--edge); bottom: var(--low); display: flex; align-items: center; gap: clamp(8px, 1.2vw, 18px); }
+#home nav .plate { font-size: clamp(19px, 4.2vh, 36px); line-height: 1.1; text-transform: uppercase; }
 .note { position: absolute; font-weight: 600; font-size: clamp(16px, 3.4vh, 26px); text-shadow: 0 1px 4px rgb(38 12 4 / .8); }
 #whole { position: absolute; right: var(--edge); bottom: max(14px, env(safe-area-inset-bottom)); font-size: 15px; opacity: .85; }
 #home .note { left: var(--edge); bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
@@ -566,6 +563,8 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #game:not(:disabled) .card { box-shadow: 0 0 0 2px rgb(255 255 255 / .7); }
 #game:not(:disabled):hover .card { box-shadow: 0 0 0 3px #ffd21f; }
 #game:disabled { cursor: default; }
+#game:not(:disabled)::after { content: attr(data-do); position: absolute; top: 0; right: 0; padding: .15em .6em .2em; font-size: clamp(14px, 2.6vh, 22px); background: var(--glass); }
+#game:not(:disabled):hover::after { background: var(--yellow); color: var(--dark); }
 /* The vote is on the results, and in the room for whoever has gone back there. */
 body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 #vote { display: none; position: fixed; right: max(3vw, 22px, env(safe-area-inset-right)); }
@@ -600,18 +599,21 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 .menu #choices { grid-template-columns: repeat(2, auto); }
 .settings #vote, .naming #vote { visibility: hidden; }
 #room { background: linear-gradient(rgb(34 12 5 / .7), transparent 34%, transparent 60%, rgb(34 12 5 / .82)); }
-#code { position: absolute; top: 4vh; left: 50%; translate: -50%; padding: 0 .2em; font-size: min(17vh, 13vw); letter-spacing: .02em; color: #ffd21f; }
-#room .note { left: 0; right: 0; top: calc(4vh + min(17vh, 13vw)); text-align: center; }
-#names span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: clamp(17px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
+#code { --big: min(11.5vh, 11vw); position: absolute; top: 2.6vh; left: 50%; translate: -50%; display: grid; justify-items: center; padding: .7vh 1.4em .9vh; font-size: clamp(12px, 2.5vh, 20px); line-height: 1.1; text-transform: none; letter-spacing: 0; }
+#code b { font-size: var(--big); line-height: .95; letter-spacing: .04em; color: var(--yellow); }
+#code:hover b { color: inherit; }
+#code small { font-size: 1em; font-weight: 600; }
+#room .note { left: 50%; translate: -50%; top: calc(6.4vh + min(11.5vh, 11vw) + 2 * clamp(13px, 2.8vh, 22px)); max-width: 60vw; padding: .1em .7em .16em; text-align: center; background: var(--glass); }
+#room .note:empty { display: none; }
+#names span { position: absolute; left: 0; top: 0; padding: .02em .5em .1em; white-space: nowrap; font-size: clamp(15px, 3.2vh, 27px); background: var(--glass); }
 #names .wait, #others .wait { opacity: .65; }
 #names .me { color: #ffd21f; }
 /* The people of your own party in a match with others. */
 :is(#names, #others) .mate { color: #7fd4ff; }
 /* The way into another party. */
 #side { position: absolute; right: var(--edge-right); top: 25vh; width: min(27vw, 340px); display: grid; justify-items: end; gap: .25em; text-align: right; font-size: clamp(15px, 3.1vh, 25px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
-#with { min-height: 44px; padding: 0; font-size: 1.15em; text-shadow: inherit; border-bottom: 3px solid rgb(255 255 255 / .45); margin-bottom: .5em; }
-#online { font-weight: 600; font-size: .85em; }
-#with:hover { color: #ffd21f; }
+#with { font-size: 1.05em; text-shadow: none; }
+#online:not(:empty) { padding: .1em .6em .16em; font-weight: 600; font-size: .85em; text-shadow: none; background: var(--glass); }
 [data-pad] :is(#room, #pick, #results) .at { outline: 3px solid #fff; outline-offset: 4px; }
 [data-pad] :is(#start, #onward, #again):not(.at)::after { display: none; }
 #others { position: absolute; left: var(--edge); top: calc(max(3.5vh, 14px) + 62px); display: grid; gap: .3em; padding: 0; list-style: none; font-size: clamp(14px, 2.9vh, 24px); text-shadow: 0 1px 4px rgb(0 0 0 / .9); }
@@ -690,7 +692,7 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
   .menu #vote { bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
   #choices { grid-template-columns: repeat(2, auto); }
   #code { top: 9vh; }
-  #room .note { top: calc(9vh + 14vw); }
+  #room .note { top: calc(12.8vh + 11vw + 2 * clamp(13px, 2.8vh, 22px)); max-width: 90vw; }
   #others { top: calc(9vh + 20vw); }
 }
 @media (orientation: portrait) and (max-height: 720px) {

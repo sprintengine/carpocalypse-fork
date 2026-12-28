@@ -38,8 +38,11 @@ export const TEXT = {
     chainsDo: 'More grip, lower speed',
     // The room
     shareCode: 'Share your party code',
+    code: 'Party code',
+    shareLink: 'Press to share the link',
     enterCode: 'Enter a code',
     otherGame: 'Pick another game',
+    change: 'Change',
     swap: 'Change vehicle',
     // In a race
     healthy: 'Players still healthy',
