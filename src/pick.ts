@@ -36,7 +36,7 @@ export class Pick {
       seen.add(map);
       const b = card(map, TEXT.games[mode].name, piece('span', ''));
       b.dataset.mode = mode;
-      b.addEventListener('click', () => this.pick(this.mode === mode ? this.marked : this.last[mode] ?? mapsFor(mode)[0], mode));
+      b.addEventListener('click', () => this.pick(this.mode === mode ? this.marked : this.last[mode] ?? map, mode));
       $('#modes').append(b);
     }
     for (const id of MAP_IDS) {
