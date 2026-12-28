@@ -291,7 +291,7 @@ export class Room {
   /** The bots that somebody can choose from. The ones that others may come back to are the last to go. */
   private offers(p: Player): Racer[] {
     const { race } = this;
-    const spare = race!.teams ? this.evens(p) : this.spare;
+    const spare = teamed(this.mode) ? this.evens(p) : this.spare;
     const own = spare.filter((r) => r.id === this.had.get(p.token));
     if (own.length) return own;
     const here = new Set(this.players.map((q) => this.had.get(q.token)));
@@ -321,6 +321,11 @@ export class Room {
     return fair.length ? fair : spare;
   }
 
+  /** Whether somebody of their party is on the same one of two teams. */
+  private friendly(p: Player, r: Racer): boolean {
+    return this.players.some((q) => q !== p && q.party === p.party && q.id >= 0 && teamOf(q.id) === teamOf(r.id));
+  }
+
   /** Whether it is still worth jumping into the race. A match on an arena has no laps, and can turn until shortly before its end. */
   private get joinable(): boolean {
     const { race } = this;
@@ -341,7 +346,7 @@ export class Room {
     const bots = this.offers(p);
     const at = people.length ? people.reduce((n, r) => n + r.progress, 0) / people.length : bots.map((r) => r.progress).sort((a, b) => a - b)[bots.length >> 1];
     // The team with fewer people gets them. In infected they start out healthy if they can.
-    const far = race.teams ? on : race.infected ? (r: Racer): number => Number(race.infected!.sick(r)) : (r: Racer): number => Math.abs(r.progress - at);
+    const far = race.teams ? on : heistOf(race) ? (r: Racer): number => on(r) - (this.friendly(p, r) ? 0.5 : 0) : race.infected ? (r: Racer): number => Number(race.infected!.sick(r)) : (r: Racer): number => Math.abs(r.progress - at);
     const { id } = race.crew ? this.seatFor(p, bots) : bots.reduce((a, b) => (far(b) < far(a) ? b : a));
     // What a bot has done so far is not theirs, or they would be paid for it.
     if (this.had.get(p.token) !== id) (race.teams ?? heistOf(race))?.anew(id);
