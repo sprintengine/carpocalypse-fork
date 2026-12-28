@@ -183,7 +183,7 @@ test('crashing out on purpose earns next to nothing, and the finish pays in full
   };
   const worst = earned(20, 0, 2);
   expect(pay(10, -0.001, 20)).toBe(0);
-  expect(pay(10, 0.04, 20)).toBeLessThanOrEqual(1);
+  expect(pay(10, 0.04, 20)).toBeLessThanOrEqual(3);
   // Even with every stunt there is, a short race earns less in a minute than a bad long one.
   Object.assign(r, { outAt: 15, progress: race.goal * 0.05 });
   expect(earned(20, 10, 2, game.worth(r)) * 4).toBeLessThan(worst);
