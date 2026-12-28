@@ -29,8 +29,12 @@ export class Pick {
       this.write();
     });
     $('#modes').append(any);
+    // Each game shows a map that no other card has, as long as there are enough of them.
+    const seen = new Set<MapId>();
     for (const mode of MODES) {
-      const b = card(mapsFor(mode)[0], TEXT.games[mode].name, piece('span', ''));
+      const map = mapsFor(mode).find((id) => !seen.has(id)) ?? mapsFor(mode)[0];
+      seen.add(map);
+      const b = card(map, TEXT.games[mode].name, piece('span', ''));
       b.dataset.mode = mode;
       b.addEventListener('click', () => this.pick(this.mode === mode ? this.marked : this.last[mode] ?? mapsFor(mode)[0], mode));
       $('#modes').append(b);

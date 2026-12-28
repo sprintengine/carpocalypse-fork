@@ -102,14 +102,21 @@ export class Menu {
       b.addEventListener('click', () => this.choose(k));
       $('#picks').insertBefore(b, $('#extras'));
     }
-    for (const part of PLACES.flatMap((p) => PARTS_OF[p] as readonly PartName[])) {
-      const b = document.createElement('button');
-      b.dataset.part = part;
-      b.addEventListener('click', () => {
-        garage.tap(part);
-        this.dressed();
-      });
-      $('#parts').append(b);
+    for (const place of PLACES) {
+      const head = document.createElement('h3');
+      head.textContent = GARAGE.places[place];
+      head.dataset.place = place;
+      $('#parts').append(head);
+      for (const part of PARTS_OF[place]) {
+        const b = document.createElement('button');
+        b.dataset.part = part;
+        b.dataset.place = place;
+        b.addEventListener('click', () => {
+          garage.tap(part);
+          this.dressed();
+        });
+        $('#parts').append(b);
+      }
     }
     $('#chains').addEventListener('click', () => {
       garage.chain();
@@ -417,20 +424,30 @@ export class Menu {
       b.replaceChildren(...[who === undefined ? null : portraitOf(this.faceOf(who))].filter((f) => f !== null));
     }
     const { trying, kept } = this.garage;
-    $('#money').textContent = cash(kept.dollars);
+    $('#money').textContent = GARAGE.money(cash(kept.dollars));
+    $('#shop small').textContent = GARAGE.money(cash(kept.dollars));
     const worn = Object.values(this.garage.shown) as PartName[];
+    $('#parts h3[data-place="frame"]').hidden = this.kind !== 'bike';
     for (const b of document.querySelectorAll<HTMLElement>('#parts button')) {
       const part = b.dataset.part as PartName;
+      const on = worn.includes(part);
       b.hidden = this.kind !== 'bike' && (PARTS_OF.frame as readonly string[]).includes(part);
-      b.textContent = kept.owned.includes(part) ? '' : cash(PRICE[part]);
-      b.ariaLabel = [TEXT.parts[part], b.textContent].filter(Boolean).join(', ');
-      b.ariaPressed = String(worn.includes(part));
+      const says = !kept.owned.includes(part) ? cash(PRICE[part]) : on ? GARAGE.worn : GARAGE.owned;
+      b.replaceChildren(...[TEXT.parts[part], says].map((t) => {
+        const s = document.createElement('span');
+        s.textContent = t;
+        return s;
+      }));
+      b.classList.toggle('mine', kept.owned.includes(part));
+      b.ariaLabel = `${TEXT.parts[part]}, ${says}`;
+      b.ariaPressed = String(on);
     }
     const buy = $<HTMLButtonElement>('#buy');
     buy.hidden = !trying;
     const short = trying ? PRICE[trying] - kept.dollars : 0;
     buy.disabled = short > 0;
     buy.textContent = short > 0 ? GARAGE.short(cash(short)) : GARAGE.buy;
+    $('#deal p').textContent = trying ? `${TEXT.parts[trying]} ${cash(PRICE[trying])}` : GARAGE.tryOn;
     const l = this.lobby;
     $('#race').textContent = l ? GARAGE.ready : this.pick.mode === 'race' ? GARAGE.race : GARAGE.play;
     $('#onward').textContent = !l ? TEXT.pick.next : this.changing ? TEXT.pick.done : TEXT.pick.findMatch;

@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { $, ArenaHud, arrow, icon, minutes, row, svg, write } from './arenahud';
+import { $, ArenaHud, arrow, icon, legend, minutes, row, svg, write } from './arenahud';
 import { portraitOf } from './faces';
 import { livery } from './render/vehicles/livery';
 import { OUTBREAK, pointsOf, SICK, WORTH, type Infected } from './sim/infected';
@@ -178,9 +178,10 @@ export class InfectedHud extends ArenaHud {
   results(list: HTMLElement): void {
     const { race, mine, game } = this;
     const all = race.standings;
+    const heads = [icon(ICON.points, WORDS.points), icon(ICON.sick, WORDS.people), icon(ICON.lasted, WORDS.seconds), icon(ICON.stood, WORDS.rounds)];
     const rows = [
       row('won', all[0].id === mine ? TEXT.race.youWin : TEXT.race.wins(this.nameOf(all[0].id))),
-      row('what', icon(ICON.points, WORDS.points), icon(ICON.sick, WORDS.people), icon(ICON.lasted, WORDS.seconds), icon(ICON.stood, WORDS.rounds)),
+      row('what', ...heads),
     ];
     for (const r of all) {
       const p = game.patients[r.id];
@@ -189,6 +190,7 @@ export class InfectedHud extends ArenaHud {
       else dot.style.background = livery(r.colour).paint;
       rows.push(row(r.id === mine ? 'me' : '', String(r.place), dot, this.nameOf(r.id), String(pointsOf(p)), String(p.caught), String(Math.floor(p.lasted / PACE)), String(p.stood)));
     }
+    rows.push(legend(heads));
     list.replaceChildren(...rows);
   }
 }

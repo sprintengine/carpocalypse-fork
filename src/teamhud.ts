@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { $, ArenaHud, arrow, minutes, row, set, write } from './arenahud';
+import { $, ArenaHud, arrow, legend, minutes, row, set, write } from './arenahud';
 import { portraitOf } from './faces';
 import { livery } from './render/models';
 import { dial } from './screen';
@@ -99,6 +99,7 @@ export abstract class TeamHud extends ArenaHud {
         add(r.id === this.mine ? 'me' : '', dot, this.nameOf(r.id), ...this.cells(r));
       }
     }
+    rows.push(legend(heads));
     list.replaceChildren(...rows);
   }
 }

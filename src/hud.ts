@@ -1,3 +1,4 @@
+import { clock } from './arenahud';
 import type { Sound } from './audio';
 import { portraitOf } from './faces';
 import { cash } from './garage';
@@ -14,12 +15,14 @@ import { TEXT } from './text';
 const { race: WORDS, results: AFTER } = TEXT;
 const { ending: nth } = WORDS;
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
-const clock = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 /** Puts something on the page, but only when it is not there already. */
 export const set = (q: string, html: string): void => {
   const e = $(q);
   if (e.innerHTML !== html) e.innerHTML = html;
 };
+
+/** The spare wheel of Hardcore. */
+const SPARE = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17" /><circle cx="24" cy="24" r="7" /><path d="M24 17V7M24 41V31M17 24H7M41 24H31" /></svg>';
 
 /** What lies over the picture in every race: the place, the lap, the speed and the countdown. After it, the results. */
 export class Hud {
@@ -42,16 +45,25 @@ export class Hud {
     // Whoever is out sees how the one in the picture is doing.
     const shown = r.racers[eye];
     document.body.classList.toggle('watching', on.after || me.outAt !== null || eye !== mine);
-    const watched = $('#watched');
-    const name = eye === mine ? '' : this.nameOf(eye);
-    if (watched.textContent !== name) watched.textContent = name;
+    const watched = $('#watched b');
+    const name = eye === mine ? '' : WORDS.watching(this.nameOf(eye));
+    if (watched.textContent !== name) {
+      watched.textContent = name;
+      $('#watched small').textContent = name && (document.body.classList.contains('touch') ? WORDS.watchNextTouch : WORDS.watchNext);
+    }
+    const spares = hardcoreOf(r)?.spares(shown) ?? null;
+    $('#spare').hidden = spares === null || shown.outAt !== null;
+    if (spares !== null) {
+      $('#spare').classList.toggle('none', !spares);
+      set('#spare', `${SPARE}<b>${WORDS.spares(spares)}</b>`);
+    }
     convoy?.tick(on);
     const place = convoy?.at ?? shown.place;
     // The four teams of a convoy start side by side.
     set('#place', convoy && r.time < 0 ? '' : `${place}<small>${nth(place)}</small>`);
     const { track } = on.stage;
     const left = Math.max(0, r.goal - shown.progress);
-    set('#lap', last ? (shown.outAt === null ? last.count : '') : !track.round ? WORDS.toGo((left / 1000).toFixed(1)) : r.rules?.endless ? `${Math.max(1, Math.floor(shown.progress / track.length) + 1)}` : `${Math.min(r.laps, Math.max(1, Math.floor(shown.progress / track.length) + 1))}/${r.laps}`);
+    set('#lap', last ? (shown.outAt === null ? last.count : '') : !track.round ? WORDS.toGo((left / 1000).toFixed(1)) : r.rules?.endless ? `${Math.max(1, Math.floor(shown.progress / track.length) + 1)}` : WORDS.lap(Math.min(r.laps, Math.max(1, Math.floor(shown.progress / track.length) + 1)), r.laps));
     set('#speed', `${Math.round(Math.abs(shown.vehicle.speed) * 3.6 * PACE)}<small> ${WORDS.speed}</small>`);
     this.fuel(me.fuel.toFixed(3));
     document.body.classList.toggle('gold', me.gold > 0);
@@ -123,12 +135,14 @@ export class Hud {
   praise({ race, mine }: Playing, won: number, given: Award[] | null): void {
     const icy = race.track.map.arena?.look === 'ice';
     const pay = document.createElement('p');
-    pay.className = 'me';
+    pay.className = 'pay';
     pay.textContent = AFTER.earned(cash(won));
     $('#awards').replaceChildren(pay, ...(given ?? (race.judge ? race.awards : [])).map((a) => {
       const p = document.createElement('p');
       p.className = a.id === mine ? 'me' : '';
-      p.textContent = `${this.nameOf(a.id)} ${AFTER.did[a.feat === 'lava' && icy ? 'water' : a.feat](a.n)}`;
+      const who = document.createElement('b');
+      who.textContent = this.nameOf(a.id);
+      p.append(who, ` ${AFTER.did[a.feat === 'lava' && icy ? 'water' : a.feat](a.n)}`);
       return p;
     }));
   }

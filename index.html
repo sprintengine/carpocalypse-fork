@@ -22,6 +22,7 @@
           <button id="play" class="go">{{page.play}}</button>
           <button id="meet">{{page.meet}}</button>
         </nav>
+        <p id="loads">{{page.loading}}</p>
         <p id="whole" hidden>{{page.whole}}</p>
       </div>
       <div id="pick">
@@ -43,11 +44,12 @@
           <p id="does"></p>
           <div class="bars">{{page.speed}}<u></u>{{page.grip}}<u></u>{{page.weight}}<u></u></div>
         </div>
-        <div id="picks"><div id="extras"><button id="shop">{{page.parts}}</button><button id="chains" aria-label="{{garage.chains}}">{{page.chains}}</button></div></div>
+        <div id="picks"><div id="extras"><button id="shop" class="plate"><b>{{page.parts}}</b><small></small></button><button id="chains" class="plate" aria-label="{{garage.chains}}" data-on="{{page.on}}" data-off="{{page.off}}"><b>{{page.chains}}</b><small>{{page.chainsDo}}</small></button></div></div>
         <div id="fit">
+          <h2>{{page.parts}}</h2>
           <p id="money"></p>
           <div id="parts"></div>
-          <button id="buy" class="go"></button>
+          <div id="deal"><p></p><button id="buy" class="go"></button></div>
         </div>
         <p class="swap" role="status"></p>
         <button id="race" class="go">{{garage.race}}</button>
@@ -75,6 +77,7 @@
     <section id="hud" aria-live="off">
       <div id="place"></div>
       <div id="lap"></div>
+      <div id="spare" hidden></div>
       <canvas id="map" width="300" height="220"></canvas>
       <div id="speed"></div>
       <div id="fuel"><b></b><i></i></div>
@@ -106,7 +109,7 @@
       <div id="hunted" role="alert">{{race.missile}}</div>
       <div id="wow"></div>
       <div id="big"></div>
-      <p id="watched"></p>
+      <p id="watched"><b></b><small></small></p>
       <button id="rerun" class="go" hidden>{{page.raceAgain}}</button>
       <button id="done" class="go" hidden>{{page.results}}</button>
       <p class="note" role="status"></p>
@@ -138,8 +141,8 @@
       <div id="awards"></div>
       <nav>
         <p class="swap" role="status"></p>
-        <button id="rest" hidden>{{page.watch}}</button>
-        <button id="other"></button>
+        <button id="rest" class="plate" hidden>{{page.watch}}</button>
+        <button id="other" class="plate"></button>
         <button id="again" class="go"></button>
       </nav>
     </section>
@@ -150,6 +153,7 @@
     </div>
     <p id="next" role="timer"></p>
     <section id="turn">
+      <img src="/src/assets/logo.webp" width="1400" height="290" alt="" />
       <svg viewBox="-60 -60 120 120" aria-hidden="true"><rect x="-26" y="-48" width="52" height="96" rx="9" /><path d="M-7 39H7" /></svg>
       <p>{{page.turn}}</p>
     </section>
@@ -158,18 +162,36 @@
     <button id="back" aria-label="{{page.back}}">←</button>
     <button id="gear" aria-label="{{page.settings}}"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14h20M38 14h4M6 34h4M22 34h20" /><circle cx="32" cy="14" r="5.5" /><circle cx="16" cy="34" r="5.5" /></svg></button>
     <section id="settings" tabindex="-1" role="dialog" aria-label="{{page.settings}}">
-      <div>
-        <button id="who" aria-haspopup="dialog"></button>
-        <label>{{page.music}} <input data-part="music" type="range" /></label>
-        <label>{{page.sounds}} <input data-part="sounds" type="range" /></label>
-        <div class="levels" role="group" aria-label="{{page.graphics}}"><span>{{page.graphics}}</span></div>
-        <p role="status"></p>
-        <div id="more"><button id="fps" data-on="{{page.on}}" data-off="{{page.off}}">{{page.showFps}}</button></div>
-        <button id="gas" data-on="{{page.on}}" data-off="{{page.off}}" hidden>{{page.autoGas}}</button>
-        <div id="controls"></div>
-        <button id="usual">{{page.usualControls}}</button>
-        <button id="close" class="go">{{page.done}}</button>
-        <button id="quit">{{page.quit}}</button>
+      <div id="general">
+        <header>
+          <h2>{{page.settings}}</h2>
+          <button class="shut" data-shut aria-label="{{page.close}}"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 12 36 36M36 12 12 36" /></svg></button>
+        </header>
+        <div id="groups">
+          <div>
+            <h3>{{page.you}}</h3>
+            <button id="who" aria-haspopup="dialog"></button>
+            <h3>{{page.sound}}</h3>
+            <label>{{page.music}} <input data-part="music" type="range" /><output></output></label>
+            <label>{{page.sounds}} <input data-part="sounds" type="range" /><output></output></label>
+          </div>
+          <div>
+            <h3>{{page.graphics}}</h3>
+            <div class="levels" role="group" aria-label="{{page.graphics}}"></div>
+            <p role="status"></p>
+            <button id="fps" class="switch" data-on="{{page.on}}" data-off="{{page.off}}">{{page.showFps}}</button>
+            <button id="gas" class="switch" data-on="{{page.on}}" data-off="{{page.off}}" hidden>{{page.autoGas}}</button>
+          </div>
+          <div id="keys">
+            <h3>{{page.controls}} <span>{{page.controlsHint}}</span></h3>
+            <div id="controls"></div>
+            <button id="usual">{{page.usualControls}}</button>
+          </div>
+        </div>
+        <footer>
+          <button id="quit" class="plate">{{page.quit}}</button>
+          <button id="close" class="go">{{page.done}}</button>
+        </footer>
       </div>
       <div id="graphics" role="group" aria-label="{{page.options}}">
         <header>
@@ -185,7 +207,10 @@
     <button id="call" aria-haspopup="dialog"></button>
     <section id="badge" role="dialog" aria-label="{{page.nameAndPicture}}">
       <form>
-        <label for="name">{{page.yourName}}</label>
+        <header>
+          <label for="name">{{page.yourName}}</label>
+          <button type="button" class="shut" aria-label="{{page.close}}"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 12 36 36M36 12 12 36" /></svg></button>
+        </header>
         <input id="name" placeholder="{{page.optional}}" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" spellcheck="false" />
         <div id="faces" role="group" aria-label="{{page.yourPicture}}"></div>
         <p>{{page.letters}}</p>
@@ -194,7 +219,7 @@
       </form>
     </section>
     <p id="rate" hidden></p>
-    <button id="mute" aria-label="{{page.sound}}">♪</button>
+    <button id="mute" aria-label="{{page.sound}}"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="full" d="M6 18h8L25 9v30L14 30H6Z" /><path class="waves" d="M32 18a8 8 0 0 1 0 12M36 11a17 17 0 0 1 0 26" /><path class="cross" d="M32 18 43 30M43 18 32 30" /></svg></button>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
