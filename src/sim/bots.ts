@@ -283,13 +283,20 @@ export class Bots {
     // Half of them see a trail of oil or fire in time. The puddles overlap, so only the one that is most in the way counts.
     let dodge = 0;
     const { pools, flames } = this.race.moves;
-    for (const p of fireproof(v.kind) ? pools : [...pools, ...flames]) {
-      if (p.lit && fireproof(v.kind)) continue;
+    for (const p of fireproof(v) ? pools : [...pools, ...flames]) {
+      if (p.lit && fireproof(v)) continue;
       const [dx, dz] = [p.pos.x - pos.x, p.pos.z - pos.z];
       const ahead = dx * v.fwd.x + dz * v.fwd.z;
       const side = dx * -v.fwd.z + dz * v.fwd.x;
       const near = (flames.includes(p) ? FIRE.wide : OIL.wide) + v.spec.half.x + 0.4 - Math.abs(side);
       if ((r.id + p.owner) % 2 && ahead > 0 && ahead < 8 + speed && near > Math.abs(dodge) && Math.abs(p.pos.y - pos.y) < 4) dodge = side > 0 ? -near : near;
+    }
+    // Barrels roll towards whoever comes from behind, so they look further ahead for those.
+    for (const b of this.race.moves.barrels) {
+      const [dx, dz] = [b.pos.x - pos.x, b.pos.z - pos.z];
+      const ahead = dx * v.fwd.x + dz * v.fwd.z;
+      const side = dx * -v.fwd.z + dz * v.fwd.x;
+      if ((r.id + b.owner) % 2 && ahead > 0 && ahead < 8 + speed && Math.abs(side) < 2.4 && Math.abs(b.pos.y - pos.y) < 4) push += (side > 0 ? -1 : 1) * (2.4 - Math.abs(side)) * 1.4;
     }
     push += dodge * 1.4;
     // Bots go for about two thirds of the strips, and for different ones on each lap. They land in the middle of the road.
@@ -381,7 +388,7 @@ export class Bots {
     const jump = [1, 1.5, 2, 2.5, ...(r.gold ? [3, 3.5, 4] : [])].some((t) => !this.aim(r, r.s + speed * t).solid);
     const clear = !jump && danger > speed && join > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9) * drive.room;
     const charge = !!ram?.near && !jump && bend.vmax > speed;
-    c.boost = r.fuel > (v.lit ? 0 : prey || hurry ? Math.min(0.1, drive.keep) : drive.keep) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge || (hurry && !jump && bend.vmax * r.skill > speed * 1.1)) && !waits;
+    c.boost = r.fuel > (v.lit ? v.dregs : prey || hurry ? Math.min(0.1, drive.keep) : drive.keep) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge || (hurry && !jump && bend.vmax * r.skill > speed * 1.1)) && !waits;
     c.bomb = this.chased(r, bars);
     // A hop goes where the bike is sliding to, and not where it points.
     const hop = { x: vel.x + v.fwd.x * HOP.forward, z: vel.z + v.fwd.z * HOP.forward };

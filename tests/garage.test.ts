@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { cash, earned, Garage, keptFrom, PRICE } from '../src/garage';
+import { cash, COST, earned, Garage, keptFrom, PRICE, slotsOf } from '../src/garage';
+import { ADDONS_OF, SLOTS } from '../src/sim/addons';
 import { gearFrom, PARTS_OF, type PartName } from '../src/sim/gear';
 import { mapsFor, MAPS } from '../src/sim/maps';
 import type { MapData } from '../src/sim/maps/map';
@@ -47,7 +48,7 @@ test('people try a part on, buy it once they can, and take it off again', () => 
   g.earn(900, 1);
   expect(g.kept.dollars).toBe(900);
   expect(g.buy()).toBe(true);
-  expect(g.kept).toEqual({ dollars: 150, owned: ['wedge'], worn: { front: 'wedge' }, paid: 1 });
+  expect(g.kept).toEqual({ dollars: 150, owned: ['wedge'], worn: { front: 'wedge' }, bought: [], fits: {}, paid: 1 });
   // Another part in the same place is only tried on, and nobody sees it in a race.
   g.tap('plough');
   expect([g.shown, g.kept.worn, told.length]).toEqual([{ front: 'plough' }, { front: 'wedge' }, 1]);
@@ -60,7 +61,7 @@ test('people try a part on, buy it once they can, and take it off again', () => 
 
 test('broken garages fall back, and nobody wears what they do not own', () => {
   for (const text of [null, '', '{oops', 'null', '7', '[]', '{"points":-5,"owned":7,"worn":3}', '{"points":1.5,"owned":["tank"]}', '{"dollars":-3,"points":40}']) {
-    expect(keptFrom(text)).toEqual({ dollars: 0, owned: [], worn: {}, paid: 0 });
+    expect(keptFrom(text)).toEqual({ dollars: 0, owned: [], worn: {}, bought: [], fits: {}, paid: 0 });
   }
   expect(keptFrom('{"points":9,"owned":["bar"],"worn":{"front":"bar","top":"flag"}}').worn).toEqual({ front: 'bar' });
 });
@@ -74,7 +75,7 @@ test('points from before become dollars, once, and buy as much as they did', () 
   const store = shelf();
   store.setItem('garage', '{"points":450,"owned":["bar"],"worn":{"front":"bar"},"paid":3}');
   const g = new Garage(store);
-  expect(g.kept).toEqual({ dollars: PRICE.plough, owned: ['bar'], worn: { front: 'bar' }, paid: 3 });
+  expect(g.kept).toEqual({ dollars: PRICE.plough, owned: ['bar'], worn: { front: 'bar' }, bought: [], fits: {}, paid: 3 });
   g.earn(300, 4);
   expect([g.kept.dollars, new Garage(store).kept.dollars]).toEqual([1650, 1650]);
   // A page from before, still open in another tab, writes down its own points.
@@ -95,4 +96,50 @@ test('the chopper costs ten thousand dollars, and brings the black one with it',
   g.tap('chopper');
   expect(g.kept.worn).toEqual({});
   expect(cash(10_000)).toBe('$10,000');
+});
+
+test('every slot has an add-on that is free, and the others cost less than the best parts', () => {
+  expect(Object.keys(COST).sort()).toEqual(Object.values(ADDONS_OF).flat().sort());
+  for (const s of SLOTS) expect(ADDONS_OF[s].filter((a) => !COST[a]).length, s).toBe(s === 'move' ? 0 : 1);
+  expect(Math.max(...Object.values(COST))).toBeLessThan(PRICE.saws);
+});
+
+test('each vehicle keeps its own add-ons, and going over to another one tells the others', () => {
+  const store = shelf();
+  const g = new Garage(store);
+  const told: unknown[] = [];
+  g.onWear = (gear) => told.push(gear);
+  g.mount('engine', 'charger');
+  g.enter('bike');
+  g.enter('buggy');
+  g.mount('body', 'ram');
+  g.enter('jeep');
+  expect(told).toEqual([{ engine: 'charger' }, {}, { body: 'ram' }, { engine: 'charger' }]);
+  expect(new Garage(store).kept.fits).toEqual({ jeep: { engine: 'charger' }, buggy: { body: 'ram' } });
+});
+
+test('people try an add-on, buy it once for all vehicles, and the other special move for one of them', () => {
+  const g = new Garage(shelf());
+  g.mount('engine', 'tank');
+  expect([g.shown, g.gear, g.pay()]).toEqual([{ engine: 'tank' }, {}, false]);
+  g.earn(COST.tank + COST.other, 1);
+  expect(g.pay()).toBe(true);
+  expect([g.gear, g.testing]).toEqual([{ engine: 'tank' }, null]);
+  g.mount('move', 'other');
+  expect(g.pay()).toBe(true);
+  expect(g.kept).toMatchObject({ dollars: 0, bought: ['tank', 'other-jeep'] });
+  g.enter('truck');
+  expect([g.has('tank'), g.has('other')]).toEqual([true, false]);
+  // It has chains already, so there is nothing to fit.
+  g.mount('tyres', 'chained');
+  expect([g.gear, slotsOf('truck').includes('tyres')]).toEqual([{}, false]);
+});
+
+test('chains from before there were other add-ons stay on, and nobody fits what they do not own', () => {
+  const chains = { tyres: 'chained' };
+  expect(keptFrom('{"dollars":9,"owned":[],"worn":{"tyres":"chained"}}').fits).toEqual({ jeep: chains, bike: chains, buggy: chains, tanker: chains });
+  expect(keptFrom('{"worn":{"tyres":"chained"},"fits":{}}').fits).toEqual({});
+  expect(keptFrom('{"bought":["solid","other-bike","rocket"],"fits":{"jeep":{"tyres":"solid","engine":"tank","move":"other"},"bike":{"move":"other"},"plane":{"body":"ram"}}}')).toMatchObject({
+    bought: ['solid', 'other-bike'], fits: { jeep: { tyres: 'solid' }, bike: { move: 'other' } },
+  });
 });

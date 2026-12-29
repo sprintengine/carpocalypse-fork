@@ -23,7 +23,7 @@ export const wheelOf = (kind: VehicleKind): number => (isBig(kind) ? BIG_WHEEL :
 export const TANDEM: Partial<Record<VehicleKind, [number, number]>> = { truck: [-0.86, -2.22], tanker: [-1.24, -2.7] };
 
 /** How wide the tyres are, in metres. */
-const TYRE_W: Record<VehicleKind, number> = { jeep: 0.44, bike: 0.24, buggy: 0.48, truck: 0.66, tanker: 0.66 };
+export const TYRE_W: Record<VehicleKind, number> = { jeep: 0.44, bike: 0.24, buggy: 0.48, truck: 0.66, tanker: 0.66 };
 
 /** Snow chains round a tyre from `addWheel`: a loop on each side wall, and one long chain that zigzags between them over the tread. */
 export function addChains(k: Kit, kind: VehicleKind): Kit {

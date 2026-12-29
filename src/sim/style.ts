@@ -1,3 +1,4 @@
+import { DAREDEVIL, RAM_PLATE, tossedOf } from './addons';
 import { racing } from './out';
 import type { Race, Racer } from './race';
 import { EXIT } from './vehicle';
@@ -14,6 +15,8 @@ export const BURST = {
 };
 /** How much of a full boost each thing earns: per second in the air, per metre of a slide, and at once for the others. A clean end of a slide earns what it is worth, which the vehicle knows. */
 const PAY = { air: 0.12, airMost: 0.3, slide: 0.006, slideMost: 0.25, pass: 0.1, ram: 0.2, bomb: 0.1, move: 0.1, strike: 0.1, landing: 0.03 };
+/** What pays more with the engine of a daredevil. */
+const BOLD: readonly Way[] = ['air', 'slide', 'pass', 'exit', 'landing'];
 /** Shorter ones happen all the time, and they earn nothing. Seconds in the air, and metres of a slide. */
 const LEAST = { air: 0.9, slide: 15 };
 /** The back slips out in every hard bend. That earns nothing until the nose points further away from the way they go than the steering alone can turn it, as a sine. */
@@ -77,6 +80,10 @@ export class Style {
   private pay(r: Racer, way: Way, much: number): void {
     // Everybody's own computer keeps count of their boost.
     if (r.remote) return;
+    const { fit, heat } = r.vehicle;
+    // An engine that ran without any boost has to cool down first.
+    if (heat) much = 0;
+    if (fit.engine === 'daredevil' && BOLD.includes(way)) much *= DAREDEVIL.pays;
     r.fuel = Math.min(1, r.fuel + much);
     this.race.events.push({ type: 'style', id: r.id, way });
   }
@@ -97,13 +104,14 @@ export class Style {
 
   /**
    * Runs right after the physics, while everybody still knows how fast they were before a collision. Whoever is rammed by
-   * somebody with the boost on is thrown away twice as hard, and the one who did it hardly slows down.
+   * somebody with the boost on is thrown away twice as hard, and the one who did it hardly slows down. A plate on the nose makes any ram harder.
    */
   blast(): void {
     const { racers } = this.race;
     for (const r of racers) {
       const v = r.vehicle;
-      if (!v.lit || v.impact < 1.5) continue;
+      const hits = (v.lit ? BLAST.times : 1) * (v.fit.body === 'ram' ? RAM_PLATE.hits : 1);
+      if (hits === 1 || v.impact < 1.5) continue;
       for (const o of racers) {
         const w = o.vehicle;
         if (o === r || w.impact < 1.5 || this.race.mates(r, o)) continue;
@@ -113,9 +121,10 @@ export class Style {
         const dir = mul(way, 1 / far);
         if (dot(sub(v.expected, w.expected), dir) < 3 || dot(v.expected, dir) < -dot(w.expected, dir)) continue;
         const now = w.body.linvel();
-        const more = Math.min(BLAST.most, Math.max(0, dot(sub(now, w.expected), dir)) * (BLAST.times - 1));
+        const more = Math.min(BLAST.most, Math.max(0, dot(sub(now, w.expected), dir)) * (hits - 1)) * tossedOf(w.fit);
         w.body.setLinvel(add(now, add(mul(dir, more), { x: 0, y: more * BLAST.lift, z: 0 })), true);
         w.impact += more;
+        if (!v.lit) continue;
         const mine = v.body.linvel();
         v.body.setLinvel(add(mine, mul(sub(v.expected, mine), 0.6)), true);
       }
@@ -130,7 +139,7 @@ export class Style {
       if (time <= 0 || !racing(r)) continue;
       const v = r.vehicle;
       const d = this.doing[r.id];
-      if (r.bot && !r.remote) r.fuel = Math.min(1, r.fuel + dt / TRICKLE);
+      if (r.bot && !r.remote && !v.heat) r.fuel = Math.min(1, r.fuel + dt / TRICKLE);
       const well = v.crewed && !r.burn && v.up.y > 0.6;
       if (v.impact > 2.2) d.hitAt = time;
       this.fly(r, d, at[r.id], well);

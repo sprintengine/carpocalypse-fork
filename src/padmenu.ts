@@ -8,6 +8,7 @@ const HOME = ['#find', '#meet', '#play', '#call'];
 const BUTTONS: Record<string, string> = {
   '#settings': '#settings button, #settings input',
   '#fit': '#fit button:not([hidden])',
+  '#rig': '#offers button, #pay:not([hidden])',
   '#pick': '#pick button',
   '#room': '#room button, #vote button',
   '#results': '#vote button, #results button',
@@ -40,7 +41,7 @@ export class PadMenu {
     const yes = hit(BUTTON.A, BUTTON.MENU);
     const no = hit(BUTTON.B);
     const open = pad.on && document.body.classList.contains('settings');
-    const area = open ? '#settings' : pad.on && where === 'garage' && menu.fitting ? '#fit' : pad.on && ['pick', 'room', 'results'].includes(where) ? `#${where}` : '';
+    const area = open ? '#settings' : pad.on && where === 'garage' && menu.fitting ? (menu.rigging ? '#rig' : '#fit') : pad.on && ['pick', 'room', 'results'].includes(where) ? `#${where}` : '';
     if (!area || !this.panel?.getClientRects().length || !this.panel.matches(BUTTONS[area]) || (this.panel as HTMLButtonElement).disabled) this.mark(area ? open ? [...document.querySelectorAll<HTMLElement>('#settings input, #options button')].find((b) => b.offsetParent) ?? null : this.first(area) : null);
     if (!pad.on) {
       // Somebody has gone over to the keyboard.
@@ -68,13 +69,18 @@ export class PadMenu {
       if (yes) this.open();
       else this.at = Math.min(HOME.length - 1, Math.max(0, this.at + (pad.step.x || pad.step.y)));
     } else if (where === 'garage' && menu.fitting) {
+      const way = Number(hit(BUTTON.RB)) - Number(hit(BUTTON.LB));
       if (hit(BUTTON.MENU)) $('#race').click();
-      else if (hit(BUTTON.A)) this.panel?.click();
+      else if (way && menu.rigging) {
+        menu.workshop.turn(way);
+        this.mark(this.first('#rig'));
+      } else if (hit(BUTTON.A)) this.panel?.click();
+      else if (hit(BUTTON.X) && menu.rigging) $('#pay').click();
       else if (no) $('#back').click();
-      else if (pad.step.x || pad.step.y) this.mark(this.beside(pad.step.x, pad.step.y, '#fit'));
+      else if (pad.step.x || pad.step.y) this.mark(this.beside(pad.step.x, pad.step.y, area));
     } else if (where === 'garage') {
       if (hit(BUTTON.X)) $('#shop').click();
-      if (hit(BUTTON.Y)) $('#chains').click();
+      if (hit(BUTTON.Y)) $('#setup').click();
       if (pad.step.x) menu.next(pad.step.x);
       if (yes && (settled || !menu.lobby)) $('#race').click();
       else if (no) $('#back').click();
@@ -135,6 +141,7 @@ export class PadMenu {
   /** Where the stick begins on a screen. */
   private first(area: string): HTMLElement {
     if (area === '#fit') return $('#parts button');
+    if (area === '#rig') return $('#offers [aria-pressed="true"]');
     if (area === '#pick') return $('#modes [aria-pressed="true"]');
     // On the results the vote comes first, because nothing is lost with a press too many there.
     const vote = document.querySelector<HTMLElement>('.voting #vote:not(.over) #choices button');

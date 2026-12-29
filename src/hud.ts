@@ -27,6 +27,7 @@ const SPARE = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="2
 /** What lies over the picture in every race: the place, the lap, the speed and the countdown. After it, the results. */
 export class Hud {
   private lastCount = 9;
+  private readonly heat = dial('--heat', '#fuel');
   private readonly fuel = dial('--fuel', '#fuel i, #pad .boost i');
   /** What the list on the results says. */
   private listed = '';
@@ -69,6 +70,11 @@ export class Hud {
     document.body.classList.toggle('gold', me.gold > 0);
     document.body.classList.toggle('armed', r.bombs.ready(me));
     document.body.classList.toggle('bombless', !me.armed);
+    document.body.classList.toggle('stocked', me.armed && me.spare);
+    const { heat, stalled } = me.vehicle;
+    document.body.classList.toggle('redhot', heat > 0);
+    document.body.classList.toggle('stalled', stalled > 0);
+    this.heat(heat.toFixed(2));
     const { lit } = me.vehicle;
     $('#fuel').classList.toggle('lit', lit);
     // Once they have used it, they know the button.

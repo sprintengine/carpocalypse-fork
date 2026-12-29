@@ -1,3 +1,4 @@
+import { bombsOf, tossedOf } from './addons';
 import type { Damage } from './damage';
 import { clamp } from './noise';
 import { racing } from './out';
@@ -54,10 +55,18 @@ export class Bombs {
     return r.armed && r.fuel >= BOMB.cost && r.dropped > BOMB.again && r.vehicle.crewed && !r.burn && !r.wait && racing(r) && this.open;
   }
 
+  /** Gives somebody all the bombs that their vehicle carries. */
+  arm(r: Racer): void {
+    const n = bombsOf(r.vehicle.fit);
+    r.armed = n > 0;
+    r.spare = n > 1;
+  }
+
   drop(r: Racer): void {
     const v = r.vehicle;
     r.dropped = 0;
-    r.armed = false;
+    r.armed = r.spare;
+    r.spare = false;
     const pos = add(v.pos, rotate(v.rot, v3(0, 0.1, -v.spec.half.z - 0.7)));
     this.list.push({ id: this.count++, owner: r.id, pos, vel: mul(v.body.linvel(), 0.25), age: 0, lies: false });
     this.race.events.push({ type: 'drop', id: r.id, at: pos });
@@ -122,13 +131,13 @@ export class Bombs {
     this.push(b.pos, owner, by, 1, BOMB.reach, 1);
   }
 
-  /** A missile blows up that belongs to `owner`, and leaves them alone. `by` is whoever it hit, and `power` how strong it is compared with a bomb. `hurts` is the same for what it costs their health. */
-  blast(at: V3, owner: Racer, by: Racer | undefined, power: number, reach: number, hurts: number): void {
+  /** A missile blows up that belongs to `owner`, and leaves them alone. `by` is whoever it hit, and `power` how strong it is compared with a bomb. `hurts` is the same for what it costs their health. Without `tears` it takes no wheel. */
+  blast(at: V3, owner: Racer, by: Racer | undefined, power: number, reach: number, hurts: number, tears = true): void {
     this.race.events.push({ type: 'blast', id: owner.id, at });
-    this.push(at, owner, by, power, reach, hurts, owner);
+    this.push(at, owner, by, power, reach, hurts, owner, tears);
   }
 
-  private push(at: V3, owner: Racer, by: Racer | undefined, power: number, reach: number, hurts: number, spared?: Racer): void {
+  private push(at: V3, owner: Racer, by: Racer | undefined, power: number, reach: number, hurts: number, spared?: Racer, tears = true): void {
     for (const r of this.race.racers) {
       if (r === spared || r.outAt !== null || this.race.mates(owner, r)) continue;
       const v = r.vehicle;
@@ -140,12 +149,12 @@ export class Bombs {
       this.race.feuds.wrong(r, owner, r === by ? 1 : near * 0.6);
       const flat = Math.hypot(way.x, way.z) || 1;
       // A bike flies further than a truck, but a smaller blast throws it less.
-      const k = Math.min(1, near * 1.5) * clamp((1400 / v.spec.mass) ** 0.4, 0.75, power < 1 ? 1 : 1.4) * power;
+      const k = Math.min(1, near * 1.5) * clamp((1400 / v.spec.mass) ** 0.4, 0.75, power < 1 ? 1 : 1.4) * power * tossedOf(v.fit);
       const { body } = v;
       body.setLinvel(add(body.linvel(), v3((way.x / flat) * PUSH.away * k, PUSH.up * k, (way.z / flat) * PUSH.away * k)), true);
       body.setAngvel(add(body.angvel(), mul(v.fwd, (r.id % 2 ? 1 : -1) * 1.6 * k)), true);
       // Whoever it hit loses a wheel. The others near it are only pushed.
-      if (r === by) this.damage.bombed(r, at);
+      if (r === by && tears) this.damage.bombed(r, at);
     }
   }
 }

@@ -320,11 +320,18 @@ export class Sound {
 
   /** Somebody uses the special move of their vehicle. All of it is made of the other recordings, played faster or slower. */
   move(what: Move, near: number): void {
-    if (what === 'missile') {
+    if (what === 'missile' || what === 'rockets') {
       this.shot('boost', near * 0.8, 0.62);
       this.shot('thump', near * 0.7, 0.8);
     } else if (what === 'hop') this.shot('boost', near * 0.7, 1.5);
-    else if (what === 'fire') {
+    else if (what === 'glide') this.shot('boost', near * 0.8, 1.1);
+    else if (what === 'slam') {
+      this.shot('thump', near, 0.45);
+      this.shot('boom', near * 0.35, 1.5);
+    } else if (what === 'barrels') {
+      this.shot('knock', near * 0.8, 0.8);
+      this.shot('burn', near * 0.5, 1.1);
+    } else if (what === 'fire' || what === 'ring') {
       this.shot('burn', near * 0.6, 1.25);
       this.shot('boost', near * 0.6, 0.85);
     } else if (what === 'oil') {
@@ -338,11 +345,17 @@ export class Sound {
 
   /** A move has got somebody. The missile makes the noise of its blast. */
   struck(what: Move, near: number): void {
-    if (what === 'flip') {
+    if (what === 'flip' || what === 'slam') {
       this.shot('crash', near * 0.9, 0.8);
       this.shot('thump', near, 0.55);
-    } else if (what === 'fire') this.shot('burn', near * 0.6, 1.5);
+    } else if (what === 'fire' || what === 'ring') this.shot('burn', near * 0.6, 1.5);
     else if (what === 'oil') this.shot('splash', near * 0.6, 0.7);
+  }
+
+  /** Something is bolted to the vehicle in the garage, or comes off again. */
+  fit(on: boolean): void {
+    this.shot('knock', on ? 0.5 : 0.3, on ? 1.15 : 0.85);
+    if (on) this.shot('thump', 0.3, 1.5);
   }
 
   fence(near: number): void {

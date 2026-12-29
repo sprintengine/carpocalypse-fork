@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { RAM_PLATE, SOFT, SOLID, WINGS, type Fit } from './addons';
 import { BOOST, DOUBLE, GOLD, isDouble } from './boosts';
 import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
@@ -96,11 +97,13 @@ export const FLAT = { seconds: 6, told: 1, grip: 0.55, top: 0.88, rim: 0.86, sin
  * road throws them as far as everybody else, because a jump may follow it. They cut through oil, so that tyres with oil on
  * them still hold `oiled` times as well as on dry ground. Nobody loses so much that they cannot go `least` m/s, or a tanker would fall short of the river jump.
  */
-export const CHAINS = { more: 0.15, lack: 0.6, top: 0.88, least: 27.3, oiled: 0.75 };
+export const CHAINS = { more: 0.09, lack: 0.6, top: 0.88, least: 27.3, oiled: 0.75 };
 /** The truck never drives without chains. How it drives everywhere else has them in it already, so they only change what oil does to it. */
 export const alwaysChained = (kind: VehicleKind): boolean => kind === 'truck';
-/** The dash of the car sets its own wheels on fire all the time, so no fire does anything to them. */
-export const fireproof = (kind: VehicleKind): boolean => kind === 'buggy';
+/** The dash of the car sets its own wheels on fire all the time, so no fire does anything to them. Solid tyres do not burn either. */
+export const fireproof = ({ kind, tyres }: Pick<Vehicle, 'kind' | 'tyres'>): boolean => kind === 'buggy' || tyres === 'solid';
+/** Two small rockets leave whoever they hit slower, for `seconds`. `top` is the top speed that is left. */
+export const DAZED = { seconds: 2.5, top: 0.7 };
 /** The top speed that chains leave a vehicle, compared with normal. */
 export const chainedTop = (kind: VehicleKind): number => (alwaysChained(kind) ? 1 : Math.max(CHAINS.top, Math.min(1, CHAINS.least / SPECS[kind].vmax)));
 /** The grip with chains on the tyres, for ground that leaves this much without them. */
@@ -259,12 +262,26 @@ export class Vehicle {
   lavaAt: (x: number, z: number) => number = (x, z) => this.track.lavaAt(x, z);
   /** False once the driver has been thrown out. */
   crewed = true;
-  /** Its driver has picked chains for the tyres. */
-  chains = false;
+  /** The add-ons that its driver has picked. */
+  fit: Fit = {};
+  /** What is on the tyres, as far as the driver of this vehicle can choose. */
+  get tyres(): Fit['tyres'] {
+    return alwaysChained(this.kind) ? undefined : this.fit.tyres;
+  }
   /** There are chains on its tyres. */
   get chained(): boolean {
-    return this.chains || alwaysChained(this.kind);
+    return this.tyres === 'chained' || alwaysChained(this.kind);
   }
+  /** How hot the engine is from boosting without any boost left, from 0 to 1. Only an engine that can do that gets hot. */
+  heat = 0;
+  /** Seconds that the engine is still off, because it got too hot. */
+  stalled = 0;
+  /** How little boost has to be left for a bot to go on with it. Whoever can boost without any stops before the engine gets too hot. */
+  get dregs(): number {
+    return this.fit.engine === 'redline' && this.heat < 0.65 ? -1 : 0;
+  }
+  /** Seconds that it is still slower, because small rockets have hit it. */
+  dazed = 0;
   /** The wheels that have come off, with one bit for each. */
   lost = 0;
   /** A bot that is catching up gets a little more than 1, and one that is far ahead gets a little less. */
@@ -480,7 +497,7 @@ export class Vehicle {
     this.expected = this.body.linvel();
     this.steerAngle = this.hindAngle = 0;
     this.airTime = 0;
-    this.nitro = this.double = this.jet = this.scorched = this.oiled = this.flat = this.damp = 0;
+    this.nitro = this.double = this.jet = this.scorched = this.oiled = this.flat = this.damp = this.heat = this.stalled = this.dazed = 0;
     this.round = 1;
     [this.slid, this.headed] = [0, null];
     [this.bending, this.went, this.lately] = [0, null, 0];
@@ -565,14 +582,18 @@ export class Vehicle {
     const deck = this.track.deckAt(pos.x, pos.y, pos.z) !== null;
     const road = deck ? 1 : this.track.maskAt(pos.x, pos.z, 0);
     this.mud = deck ? 0 : this.track.maskAt(pos.x, pos.z, 1);
-    const tyres = this.track.tyresAt(pos.x, pos.y, pos.z);
-    const ground = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * tyres.grip;
+    const under = this.track.tyresAt(pos.x, pos.y, pos.z);
+    const ground = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * under.grip;
     if (this.inWater) this.douse();
     const hold = holdOf(ground, this);
     const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);
     const wide = 1 - WIDE.gas * (feel ? feel.wide : bike ? BIKE.wide : 1) * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
     const soft = 1 - this.mud * 0.14 - (this.inWater ? 0.12 : 0);
-    const dry = this.chained && !alwaysChained(this.kind) ? chained(soft * ground) : soft * ground;
+    const { tyres: shoes } = this;
+    /** How slippery it is for soft tyres, from 0 for dry ground to 1. */
+    const slick = clamp((1 - soft * ground) / SOFT.from, 0, 1);
+    const dry = (shoes === 'chained' ? chained(soft * ground) : soft * ground) * (shoes === 'solid' ? SOLID.grip : shoes === 'soft' ? 1 - SOFT.lack * slick : 1);
+    const strong = s.accel * (this.fit.body === 'ram' ? RAM_PLATE.pull : 1) * (shoes === 'soft' ? lerp(SOFT.pull, 1, slick) : 1);
     const bare = !this.oiled ? dry : this.chained ? Math.min(dry, CHAINS.oiled) : soft * Math.min(ground, OILED);
     const gripMul = bare * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
 
@@ -601,7 +622,7 @@ export class Vehicle {
     const k = perWheel * 105;
     const damp = weight.damp.map((d) => perWheel * 2 * d * Math.sqrt(105));
     const lame = this.crewed && !!this.lost;
-    const limp = (lame ? (bike ? LAME.tail : LAME.top) : 1) * (this.flat ? FLAT.top : 1);
+    const limp = (lame ? (bike ? LAME.tail : LAME.top) : 1) * (this.flat ? FLAT.top : 1) * (this.dazed ? DAZED.top : 1);
     const sag = gravity / 105;
     this.nitro = Math.max(0, this.nitro - dt);
     this.double = Math.max(0, this.double - dt);
@@ -609,6 +630,7 @@ export class Vehicle {
     this.oiled = Math.max(0, this.oiled - dt);
     this.flat = Math.max(0, this.flat - dt);
     this.damp = Math.max(0, this.damp - dt);
+    this.dazed = Math.max(0, this.dazed - dt);
     this.round = this.flat ? Math.max(FLAT.rim, this.round - FLAT.sink * dt) : Math.min(1, this.round + FLAT.rise * dt);
     if (this.jet) {
       this.jet = Math.max(0, this.jet - dt);
@@ -625,7 +647,7 @@ export class Vehicle {
     const slow = lame ? 0 : slowly(pace);
     const front = 0.5 + (s.pull - 0.5) * slow;
     const kicked = 1 - (1 - TIGHT.tail[this.wild]) * slow * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
-    const top = s.vmax * this.limit * this.boost * (this.chained ? chainedTop(this.kind) : 1) * (1 - this.mud * 0.12) * tyres.top * limp * (this.scorched ? SCORCHED.top : 1);
+    const top = s.vmax * this.limit * this.boost * (this.chained ? chainedTop(this.kind) : 1) * (1 - this.mud * 0.12) * under.top * limp * (this.scorched ? SCORCHED.top : 1);
     // The weight of a bike sits above its origin. The others count from the origin, and are tuned to that.
     const heart = ride ? body.worldCom() : pos;
     const high = ride ? Math.min(0.5, RIDER.high * ride.weight) : 0;
@@ -690,7 +712,7 @@ export class Vehicle {
       let drive = 0;
       const share = 2 * (w.front ? front : 1 - front);
       if (ctl.throttle > 0 && !gone) {
-        drive = share * spin * ctl.throttle * s.accel * this.boost * Math.max(0, 1 - Math.max(0, vf / top) ** 3);
+        drive = share * spin * ctl.throttle * strong * this.boost * Math.max(0, 1 - Math.max(0, vf / top) ** 3);
       }
       if (fast && vf > 0 && !gone) drive += share * shove * clamp((s.vmax * fast * limp - vf) / 4, 0, 1);
       if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 : ctl.brake * REVERSE.push * Math.max(0, 1 + vf / REVERSE.top);
@@ -725,7 +747,7 @@ export class Vehicle {
       // Without gas they pull the clutch once the engine drags at a tyre that slides, or it would take what holds the bend.
       const slips = (rim: number): number => (ride && !back ? 1 - clamp((along - rim) / over / slip.peak * 2, 0, 1) : 1);
       const pull = (rim: number): number => (ride && riding ? geared(ride, riding, rim, pace, top) : Math.max(0, 1 - Math.max(0, rim / top) ** 3));
-      const engine = (rim: number): number => s.mass * ((back ? -this.stop * REVERSE.push * Math.max(0, 1 + rim / REVERSE.top) : this.gas * (lame ? PRO.lame : 1) * (1 - PRO.both * this.stop) * s.accel * weight.power * pull(rim) - (1 - this.gas) ** 3 * PRO.engine * weight.engine * clamp(rim / 3, -1, 1))
+      const engine = (rim: number): number => s.mass * ((back ? -this.stop * REVERSE.push * Math.max(0, 1 + rim / REVERSE.top) : this.gas * (lame ? PRO.lame : 1) * (1 - PRO.both * this.stop) * strong * weight.power * pull(rim) - (1 - this.gas) ** 3 * PRO.engine * weight.engine * clamp(rim / 3, -1, 1))
         // The boost lets go on the brakes, or it would push against them.
         + (fast && !back ? shove * (1 - this.stop) * clamp((s.vmax * fast * limp - rim) / 4, 0, 1) : 0));
       const drive = (rim: number): number => { const f = engine(rim); return f * (f > 0 ? eased(rim) : slips(rim)); };
@@ -744,7 +766,10 @@ export class Vehicle {
       }
     }
 
-    if (this.rocket && this.crewed && !this.grounded && this.airTime > 0.12) this.fly(dt, ctl, pos);
+    if (this.crewed && !this.grounded && this.airTime > 0.12) {
+      if (this.rocket) this.fly(dt, ctl, pos);
+      else if (this.fit.body === 'wings') this.glide(dt, ctl);
+    }
 
     this.thump = 0;
     this.won = null;
@@ -842,6 +867,21 @@ export class Vehicle {
     return drop(rise) + c.throttle * TILT.gas - c.brake * TILT.brake;
   }
 
+  /** Wings let the driver steer in the air: the nose turns, and the way that the vehicle flies comes round to it. */
+  private glide(dt: number, c: Controls): void {
+    const { body, fwd } = this;
+    const ang = body.angvel();
+    body.setAngvel(v3(ang.x, ang.y + (-c.steer * WINGS.turn - ang.y) * Math.min(1, dt * WINGS.answer), ang.z), true);
+    const now = body.linvel();
+    const flat = norm(v3(fwd.x, 0, fwd.z));
+    const pace = Math.hypot(now.x, now.z);
+    const along = dot(now, flat);
+    if (pace < 1 || along < pace * 0.5 || !c.steer) return;
+    // It turns without getting faster or slower.
+    const way = norm(add(v3(now.x / pace, 0, now.z / pace), mul(flat, WINGS.follow * dt)));
+    body.setLinvel(v3(way.x * pace, now.y, way.z * pace), true);
+  }
+
   /** Steers in the air, and flies with the boost on. */
   private fly(dt: number, c: Controls, pos: V3): void {
     const { body, fwd } = this;
@@ -885,9 +925,10 @@ export class Vehicle {
   /** The wheels touch the ground again, which has this normal. How well they match it decides what the landing is worth. */
   private touchDown(normal: V3): void {
     const off = Math.abs(Math.asin(clamp(dot(this.fwd, normal), -1, 1)));
-    if (off < TILT.clean) return this.burst('landing', TILT.seconds, TILT.top);
+    const easy = this.fit.body === 'wings' ? WINGS.clean : 1;
+    if (off < TILT.clean * easy) return this.burst('landing', TILT.seconds, TILT.top);
     const v = this.body.linvel();
-    const keep = 1 - TILT.cost * clamp((off - TILT.rough) / (TILT.worst - TILT.rough), 0, 1);
+    const keep = 1 - TILT.cost * clamp((off - TILT.rough * easy) / (TILT.worst - TILT.rough), 0, 1);
     this.body.setLinvel(v3(v.x * keep, v.y, v.z * keep), true);
   }
 

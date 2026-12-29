@@ -55,8 +55,9 @@ import { screenNow } from './screen';
 import { Settings } from './settings';
 import { through, Watch } from './watch';
 import { characterOf, isBite, moodOf, namesOf, type Bite } from './sim/cast';
+import type { Fit } from './sim/addons';
 import { moveOf } from './sim/moves';
-import { CHAINED, gearOf, type Gear, type Outfit } from './sim/gear';
+import { gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
 import { DT, initPhysics, Race } from './sim/race';
 import { racing } from './sim/out';
@@ -90,10 +91,10 @@ let late: number[] = [];
 /** What the people on this grid wear. The bots have their own. */
 let worn: Gear[] = [];
 const { room: ROOM, results: AFTER } = TEXT;
-/** Whoever jumped in has the parts of the vehicle that they took, but their own chains. */
+/** Whoever jumped in has the parts of the vehicle that they took, but their own add-ons. */
 const wears = (id: number): Outfit => {
-  const { tyres: _, ...parts } = worn[id] ?? race?.outfitOf(id) ?? gearOf(id);
-  return race?.racers[id]?.vehicle.chains ? { ...parts, tyres: CHAINED } : parts;
+  const parts = worn[id] ?? race?.outfitOf(id) ?? gearOf(id);
+  return { ...parts, tyres: undefined, engine: undefined, body: undefined, move: undefined, ...race?.racers[id]?.vehicle.fit };
 };
 /** The names of everybody in a convoy, where a person can have the name of a bot from the room. */
 let billed: string[] = [];
@@ -374,7 +375,8 @@ function mode(m: 'menu' | 'race' | 'results', again = false): void {
 const kept = localStorage.getItem('kind');
 const garage = new Garage();
 const menu = new Menu(stage.track, camera, renderer.domElement, isKind(kept) ? kept : 'jeep', garage);
-garage.onWear = (gear) => link?.wear(gear);
+menu.workshop.onFit = (on) => sound.fit(on);
+garage.onWear = (gear) => link?.wear(gear, garage.kept.fits);
 menu.nameOf = nameOf;
 menu.faceOf = faceOf;
 scene.add(menu.group);
@@ -618,7 +620,7 @@ function meet(code?: string, seeking = false): void {
   say(seeking ? ROOM.seeking : ROOM.connecting);
   busyWith(seeking);
   link?.leave();
-  link = new Link(menu.kind, menu.pick.marked, undefined, plate.name, garage.kept.worn, bite, plate.face, menu.pick.mode);
+  link = new Link(menu.kind, menu.pick.marked, undefined, plate.name, garage.gear, bite, plate.face, menu.pick.mode, garage.kept.fits);
   lost = false;
   link.onLost = () => {
     lost = true;
@@ -655,7 +657,7 @@ function meet(code?: string, seeking = false): void {
     menu.setLobby(l);
     if (current === 'menu' && ((fresh && !stays) || screen !== menu.screen)) menu.show(screen);
   };
-  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, chained, sides) => {
+  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, fits, sides) => {
     const other = !race || director || raceSeed !== seed;
     // Somebody may have got to the finish so late that they have not seen the results yet.
     if (other && race && current === 'race' && (race.settled || !racing(race.racers[mine]))) pay();
@@ -665,12 +667,12 @@ function meet(code?: string, seeking = false): void {
     if (other) {
       useMap(map, what);
       late = others;
-      startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures, chained, sides });
+      startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures, fits, sides });
       race!.racers[you].fuel = keptFor(seed)?.fuel ?? fuel;
       sessionStorage.removeItem('known');
     } else {
       // Somebody may have jumped in meanwhile.
-      race!.chain(chained);
+      fits.forEach((fit, id) => race!.equip(id, fit, true));
       [called, late, faces] = [names, others, pictures];
       mark();
     }
@@ -681,9 +683,9 @@ function meet(code?: string, seeking = false): void {
     if (race?.track !== stage.track) return;
     for (const i of broken) stage.scenery.hide(i);
   };
-  link.onLate = (id, name, face, chains) => {
+  link.onLate = (id, name, face, fit) => {
     if (!race || director) return;
-    race.racers[id].vehicle.chains = chains;
+    race.equip(id, fit, true);
     called[id] = name;
     faces[id] = face;
     if (!late.includes(id) && id >= race.people) late.push(id);
@@ -858,11 +860,11 @@ function sideways(): void {
 // Tapping the message turns the page on a phone that has its rotation locked.
 $('#turn').addEventListener('click', sideways);
 
-function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite; faces: string[]; chained: number[]; sides: number[] }): void {
+function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite; faces: string[]; fits: Fit[]; sides: number[] }): void {
   sound.start();
   called = friends?.names ?? [];
   faces = friends?.faces ?? [];
-  worn = friends?.gears ?? [garage.kept.worn];
+  worn = friends?.gears ?? [garage.gear];
   won = 0;
   raced = { map: stage.id, mode: playing };
   menu.pick.mark(stage.id, playing);
@@ -874,7 +876,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
   mine = friends?.you ?? 0;
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn);
-  race.chain(friends?.chained ?? (worn[0].tyres ? [0] : []));
+  friends?.fits.forEach((fit, id) => race!.equip(id, fit, true));
   actors = new Actors(race, lean, wears, gfx.tracks);
   scene.add(actors.group);
   beware(true);
@@ -887,7 +889,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     scene.add(banners.group);
     board = new HillHud(race, mine, nameOf, faceOf);
   } else if (race.infected) board = plague = new InfectedHud(race, mine, nameOf, faceOf);
-  else if (race.practice) board = tester = new yard!.YardHud(race, actors, scene, swap, () => (garage.chain(), swap(race!.racers[0].vehicle.kind)), chase);
+  else if (race.practice) board = tester = new yard!.YardHud(race, actors, scene, swap, () => (garage.enter(race!.racers[0].vehicle.kind), garage.mount('tyres', garage.gear.tyres === 'chained' ? null : 'chained'), swap(race!.racers[0].vehicle.kind)), chase);
   const fuse = lastOf(race);
   if (fuse) rolling = new LastHud(fuse, sound);
   const convoy = convoyOf(race);
@@ -921,6 +923,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
 /** Another vehicle takes the place of this one in the test yard. The foes stay. */
 function swap(kind: VehicleKind): void {
   const kept = race!.practice!.keep();
+  garage.enter(kind);
   startRace(kind);
   race!.practice!.restore(kept);
   actors!.capture();

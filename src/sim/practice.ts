@@ -71,7 +71,7 @@ export class Practice extends Contest {
     me.charge = Math.min(1, me.charge + dt / REFILL.charge);
     for (const r of race.racers) {
       if (this.out(r)) continue;
-      r.armed = true;
+      if (!r.armed) race.bombs.arm(r);
       if (this.moods[r.id] === 'attacks') {
         r.fuel = Math.min(1, r.fuel + dt / REFILL.foe);
         r.charge = Math.min(1, r.charge + dt / REFILL.foe);

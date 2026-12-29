@@ -12,6 +12,7 @@ import { TrainSign } from './trainsign';
 import { TEAMS } from './sim/arena';
 import { HURT } from './heisthud';
 import { SeaSign } from './seasign';
+import { SIGN } from './signs';
 import { seen } from './sim/glide';
 import { ALL } from './sim/damage';
 import { hardcoreOf } from './sim/hardcore';
@@ -19,7 +20,7 @@ import { heistOf } from './sim/heist';
 import { HILL } from './sim/hill';
 import { SICK } from './sim/infected';
 import { POND } from './sim/maps/carnivalroute';
-import { FLIP, moveOf, OIL, type Move } from './sim/moves';
+import { aims, FLIP, moveOf, OIL, SLAM, type Move } from './sim/moves';
 import { clamp } from './sim/noise';
 import type { RaceEvent, Racer } from './sim/race';
 import type { Way } from './sim/style';
@@ -33,14 +34,9 @@ const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!
 
 /** Whoever is blown to pieces blows up a second time so many seconds later. */
 const POP = 0.35;
-/** What the special move of each vehicle looks like on its button. */
-const SIGN: Record<Move, string> = {
-  missile: 'M36 12c-7 0-12 3-16 9l-6 1-3 4 6 1 4 4 1 6 4-3 1-6c6-4 9-9 9-16zM16 32l-4 4',
-  hop: 'M24 10l10 12h-6v7h-8v-7h-6zM19 33v4M24 33v5M29 33v4',
-  fire: 'M25 9c2 6 9 10 9 18a10 10 0 0 1-20 0c0-4 2-7 4-9 1 3 2 4 4 4 1-4 0-8 3-13z',
-  flip: 'M12 36h24v-4H12zM18 28V19h-6l12-10 12 10h-6v9z',
-  oil: 'M24 8c5 8 8 12 8 16a8 8 0 0 1-16 0c0-4 3-8 8-16zM11 38c4-3 22-3 26 0',
-};
+/** What burns the tyres of others, and what blows up when it hits them and makes the noise of its blast. */
+const BURNS: readonly Move[] = ['fire', 'ring'];
+
 /** The same for a disaster: a burning rock. */
 const DOOMED = 'M29 19a10 10 0 1 1-12 14 10 10 0 0 1 12-14zM19 18l9-10M27 16l9-8M32 22l7-6';
 
@@ -442,10 +438,10 @@ export class Effects {
       this.moved(e, me, on);
     } else if (e.type === 'struck') {
       this.sound.struck(e.move, this.heard(e, on));
-      if (e.move === 'flip') {
+      if (e.move === 'flip' || e.move === 'slam') {
         fx.burst(e.at, 14, 6, 5, { kind: 'glow', colour: '#ffcf5a', size: 0.17, life: 0.6, alpha: 1, gravity: 12, grow: 0 });
         fx.burst(e.at, 12, 5, 3, { colour: '#c9a27c', size: 1.5, life: 1, alpha: 0.55, grow: 2 });
-      } else if (e.move === 'fire') {
+      } else if (BURNS.includes(e.move)) {
         fx.burst(e.at, 14, 3, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.6, life: 0.45, alpha: 1, grow: -0.6 });
         // There is time to look for water before they pop.
         if (me && !demo) this.shout(WORDS.tyresBurn, true);
@@ -454,7 +450,7 @@ export class Effects {
         // Otherwise nobody would know why the wheel does nothing any more.
         if (me && !demo) this.shout(WORDS.oil, true);
       }
-      if (me || (!demo && e.by === mine)) this.chase.jolt(e.move === 'fire' || e.move === 'oil' ? 0.25 : me ? 0.7 : 0.4);
+      if (me || (!demo && e.by === mine)) this.chase.jolt(BURNS.includes(e.move) || e.move === 'oil' ? 0.25 : me ? 0.7 : 0.4);
     } else if (e.type === 'pickup') {
       const colour = { doom: '#a02bff', charge: '#ff2a1a', gold: '#ffb31a' }[e.what];
       fx.burst(e.at, this.lean ? 10 : 24, 6, 5, { kind: 'glow', colour, size: 0.5, life: 0.6, alpha: 1, grow: -0.4 });
@@ -513,6 +509,10 @@ export class Effects {
       this.sound.pop(this.heard(e, on));
       if (me) this.chase.jolt(0.5);
       if (me && !demo) this.shout(WORDS.tyresPopped, true);
+    } else if (e.type === 'stall') {
+      fx.burst(add(e.at, v3(0, 0.8, 0)), this.lean ? 8 : 18, 2, 4, { colour: '#4a4340', size: 1.3, life: 1.5, alpha: 0.7, grow: 2.2 });
+      this.sound.pop(this.heard(e, on));
+      if (me && !demo) this.shout(WORDS.stalled, true);
     } else if (e.type === 'doused') {
       fx.burst(e.at, this.lean ? 8 : 18, 3, 4, { colour: '#f0fbff', size: 1.4, life: 1.2, alpha: 0.7, grow: 2.2 });
       this.sound.burn(this.heard(e, on) * 0.4);
@@ -534,7 +534,7 @@ export class Effects {
     const { fx } = on.stage;
     const v = race.racers[e.id].vehicle;
     this.sound.move(e.move, this.heard(e, on));
-    if (e.move === 'missile') {
+    if (e.move === 'missile' || e.move === 'rockets') {
       // Smoke comes out of the back of the tube.
       const tail = add(e.at, rotate(v.rot, v3(0, 1.7, -1.1)));
       const out = v3(-v.fwd.x * 7, 0.8, -v.fwd.z * 7);
@@ -543,15 +543,26 @@ export class Effects {
     } else if (e.move === 'flip') {
       const nose = add(e.at, rotate(v.rot, v3(0, -0.7, v.spec.half.z + FLIP.far / 3)));
       fx.burst(nose, this.lean ? 8 : 18, 6, 4, { colour: '#c9a27c', size: 1.3, life: 0.8, alpha: 0.5, grow: 2.2 });
-    } else if (e.move === 'hop') {
+    } else if (e.move === 'slam') {
+      // Dust runs outwards along the ground, as far as the push goes.
+      const foot = v3(e.at.x, e.at.y - 0.8, e.at.z);
+      const n = this.lean ? 14 : 34;
+      for (let i = 0; i < n; i++) {
+        const [s, c] = [Math.sin((i / n) * Math.PI * 2), Math.cos((i / n) * Math.PI * 2)];
+        fx.emit(add(foot, v3(s * 2, 0, c * 2)), v3(s * SLAM.reach * 1.7, 1, c * SLAM.reach * 1.7), { colour: '#d9b48c', size: 1.3, life: 0.75, alpha: 0.6, grow: 2.4, spread: 0.6 });
+      }
+      fx.burst(foot, this.lean ? 6 : 14, 7, 5, { kind: 'drop', colour: '#6b4a30', size: 0.2, life: 0.8, alpha: 1, gravity: 13, grow: 0 });
+    } else if (e.move === 'ring') {
+      fx.burst(e.at, this.lean ? 10 : 24, 7, 3, { kind: 'glow', colour: '#ff8a1c', size: 0.8, life: 0.4, alpha: 1, grow: -0.6 });
+    } else if (e.move === 'hop' || e.move === 'glide') {
       fx.burst(add(e.at, v3(0, -0.6, 0)), this.lean ? 8 : 16, 6, 1.2, { colour: '#d8cfc6', size: 1, life: 0.8, alpha: 0.5, grow: 2.4 });
     }
     if (!me) return;
-    this.chase.jolt(e.move === 'flip' ? 0.35 : 0.22);
+    this.chase.jolt(e.move === 'slam' ? 0.55 : e.move === 'flip' ? 0.35 : 0.22);
     // Once they have used it, they know the button.
     $('#move').classList.add('known');
     // Whoever has only dropped oil does not know the rocket yet.
-    if (e.move === 'missile') document.body.classList.add('fired');
+    if (e.move === 'missile' || e.move === 'rockets') document.body.classList.add('fired');
   }
 
   /** The smoke behind missiles and over burning oil that are near enough to be seen. */
@@ -591,7 +602,7 @@ export class Effects {
       this.doomed = !after && !!race.pickups?.threatens(me);
       // Between two rounds of a heist there is nothing to hit, and the table is in the middle.
       const rests = !!heist && heist.game.ended !== null;
-      this.prey = !after && !rests && ready && !doom && moveOf(me) === 'missile' && !behind ? moves.target(me)?.id ?? null : null;
+      this.prey = !after && !rests && ready && !doom && aims(me) && !behind ? moves.target(me)?.id ?? null : null;
     }
     const aim = $('#aim');
     let seen = this.prey !== null && ready;

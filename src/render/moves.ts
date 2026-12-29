@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { FIRE, OIL, type Missile, type Moves } from '../sim/moves';
+import { seen } from '../sim/glide';
+import { BARRELS, FIRE, OIL, RING, type Missile, type Moves } from '../sim/moves';
 import { DT, type Race } from '../sim/race';
 import { Kit, mat } from './kit';
 import type { VehicleModel } from './models';
@@ -22,6 +23,15 @@ export function swing(model: VehicleModel, used: number): void {
   model.tilt.position.set(0, SWING.y - (SWING.y * c - SWING.z * s), SWING.z - (SWING.y * s + SWING.z * c));
 }
 
+/** The truck slams the ground: all of it drops at once and comes back up on its springs, for `seconds`. The nose goes down by `nose` radians. */
+const STOMP = { seconds: 0.55, down: 0.26, nose: 0.07 };
+export function stomp(model: VehicleModel, used: number): void {
+  const t = Math.min(1, used / STOMP.seconds);
+  const down = (1 - t) ** 2 * Math.cos(t * 7);
+  model.tilt.position.set(0, -STOMP.down * down, 0);
+  model.tilt.rotation.x = STOMP.nose * down;
+}
+
 /** A steel tube with an orange nose and four fins. It points along z. */
 function missile(): THREE.Group {
   const k = new Kit();
@@ -35,6 +45,52 @@ function missile(): THREE.Group {
   return k.build();
 }
 
+/** A red barrel with two hoops, on its side. */
+function barrel(): THREE.Group {
+  const k = new Kit();
+  const lie: [number, number, number] = [0, 0, Math.PI / 2];
+  k.cyl(BARRELS.high * 0.9, 1.25, [0, 0, 0], '#c22a17', 'paint', lie, 18);
+  for (const x of [-0.6, -0.2, 0.2, 0.6]) k.cyl(BARRELS.high * 0.95, 0.07, [x, 0, 0], '#8b8580', 'metal', lie, 18);
+  for (let i = 0; i < 3; i++) k.box([0.34, 0.16, 0.16], [0, Math.cos(i * 2.1) * BARRELS.high * 0.86, Math.sin(i * 2.1) * BARRELS.high * 0.86], '#ffd21f', 'glow', [-i * 2.1, 0, 0], 0);
+  return k.build();
+}
+
+/** Copies of one shape for things that come and go. */
+class Pool {
+  private readonly spare: THREE.Group[] = [];
+  private readonly shown = new Map<number, THREE.Group>();
+
+  constructor(private readonly group: THREE.Group, private readonly shape: THREE.Group) {}
+
+  /** Puts one copy in the place of each thing in the list. */
+  show<T extends { id: number }>(list: readonly T[], place: (model: THREE.Group, of: T) => void): void {
+    for (const [id, model] of this.shown) {
+      if (list.some((m) => m.id === id)) continue;
+      model.visible = false;
+      this.spare.push(model);
+      this.shown.delete(id);
+    }
+    for (const m of list) {
+      let model = this.shown.get(m.id);
+      if (!model) {
+        this.shown.set(m.id, (model = this.spare.pop() ?? this.shape.clone()));
+        model.visible = true;
+        this.group.add(model);
+      }
+      place(model, m);
+    }
+  }
+
+  dispose(): void {
+    // The copies go with the group, but the first shape may never have been in it.
+    this.shape.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+  }
+}
+
+/** The fire around a car: so many tongues, on phones and elsewhere, and so many cars can have it at once. */
+const [AROUND, CARS] = [[12, 22], 4];
+/** So many barrels show their flame. */
+const MANY = 12;
 /** So many flames can burn at once, and each has so many tongues: on phones and elsewhere. */
 const [MOST, TONGUES] = [[70, 2], [190, 4]];
 /** The tongues of a flame stand this far from its middle, in metres: on the road and on burning oil. */
@@ -109,13 +165,13 @@ const light = ({ at, seed }: Lights, i: number, x: number, y: number, z: number,
   seed.setX(i, flicker);
 };
 
-/** The missiles in the air, and the fire and the oil on the road. */
+/** The missiles in the air, the barrels, and the fire and the oil on the road. */
 export class MoveModels {
   readonly group = new THREE.Group();
   private readonly moves: Moves;
-  private readonly shape = missile();
-  private readonly spare: THREE.Group[] = [];
-  private readonly shown = new Map<number, THREE.Group>();
+  private readonly rockets = new Pool(this.group, missile());
+  private readonly barrels = new Pool(this.group, barrel());
+  private readonly around: number;
   private readonly most: number;
   private readonly tongues: number;
   /** Where each flame is and how much of it is left, once for the glow on the ground and once for every tongue. */
@@ -130,8 +186,9 @@ export class MoveModels {
     this.oil = new Oil(race);
     [this.most, this.tongues] = few ? [MOST[0], TONGUES[0]] : [MOST[1], TONGUES[1]];
     this.tyres = TYRES[few ? 0 : 1];
+    this.around = AROUND[few ? 0 : 1];
     this.glow = lights(this.most);
-    this.fire = lights(this.most * this.tongues + this.tyres);
+    this.fire = lights(this.most * this.tongues + this.tyres + this.around * CARS + MANY);
     this.meshes = [
       this.layer(this.glow, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), GLOW),
       this.layer(this.fire, new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), FLAME),
@@ -158,29 +215,38 @@ export class MoveModels {
 
   /** Call this once per frame. `t` says how far the frame is between the last two steps. */
   draw(t: number, torches: readonly Torch[]): void {
-    this.fly(this.moves.missiles, (t - 1) * DT);
-    this.burn(torches.slice(0, this.tyres));
+    const late = (t - 1) * DT;
+    this.fly(this.moves.missiles, late);
+    this.barrels.show(this.moves.barrels, (model, { pos, vel, age }) => {
+      model.position.set(pos.x + vel.x * late, pos.y + vel.y * late, pos.z + vel.z * late);
+      model.rotation.set((age * Math.hypot(vel.x, vel.z)) / BARRELS.high, Math.atan2(vel.x, vel.z), 0, 'YXZ');
+    });
+    this.burn([...torches.slice(0, this.tyres), ...this.rings(), ...this.moves.barrels.slice(-MANY).map(({ id, pos, vel }): Torch => ({ x: pos.x + vel.x * late, y: pos.y, z: pos.z + vel.z * late, seed: id * 1.7, left: 1 }))]);
     this.oil.draw();
   }
 
   private fly(list: readonly Missile[], late: number): void {
-    for (const [id, model] of this.shown) {
-      if (list.some((m) => m.id === id)) continue;
-      model.visible = false;
-      this.spare.push(model);
-      this.shown.delete(id);
-    }
-    for (const m of list) {
-      let model = this.shown.get(m.id);
-      if (!model) {
-        this.shown.set(m.id, (model = this.spare.pop() ?? this.shape.clone()));
-        model.visible = true;
-        this.group.add(model);
-      }
-      const { pos, vel } = m;
+    this.rockets.show(list, (model, { pos, vel, age, small }) => {
       model.position.set(pos.x + vel.x * late, pos.y + vel.y * late, pos.z + vel.z * late);
-      model.rotation.set(-Math.atan2(vel.y, Math.hypot(vel.x, vel.z)), Math.atan2(vel.x, vel.z), m.age * 7, 'YXZ');
-    }
+      model.rotation.set(-Math.atan2(vel.y, Math.hypot(vel.x, vel.z)), Math.atan2(vel.x, vel.z), age * 7, 'YXZ');
+      model.scale.setScalar(small ? 0.7 : 1);
+    });
+  }
+
+  /** The tongues of the fire around cars. They go round slowly, and flare up and die down. */
+  private rings(): Torch[] {
+    const { racers } = this.race;
+    return racers.filter((r) => this.moves.ringed(r)).slice(0, CARS).flatMap((r) => {
+      const { pos } = seen(r);
+      const { half, boxY } = r.vehicle.spec;
+      const left = Math.min(1.25, r.used * 8, (RING.seconds - r.used) * 2.5);
+      const way = Math.atan2(r.vehicle.fwd.x, r.vehicle.fwd.z);
+      return Array.from({ length: this.around }, (_, i): Torch => {
+        const a = (i / this.around) * Math.PI * 2 + r.used * 1.6;
+        const [x, z] = [Math.sin(a) * (half.x + RING.reach * 0.55), Math.cos(a) * (half.z + RING.reach * 0.45)];
+        return { x: pos.x + x * Math.cos(way) + z * Math.sin(way), y: pos.y + boxY - half.y - 0.5, z: pos.z + z * Math.cos(way) - x * Math.sin(way), seed: i * 1.31 + r.id, left };
+      });
+    });
   }
 
   private burn(torches: readonly Torch[]): void {
@@ -211,8 +277,8 @@ export class MoveModels {
   }
 
   dispose(): void {
-    // The shapes go with the group that this is in, but the missile that the others are copies of may never have been in it.
-    this.shape.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    this.rockets.dispose();
+    this.barrels.dispose();
     for (const m of this.meshes) m.geometry.dispose();
     this.oil.mesh.geometry.dispose();
   }
