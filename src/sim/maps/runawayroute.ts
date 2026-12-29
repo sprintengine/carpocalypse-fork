@@ -27,7 +27,7 @@ const CORNERS: readonly Bend[] = [
   // Four hairpins up the cliff.
   [-40, -165, 18], [-77, -165, 18], [-77, -120, 18], [-114, -120, 18], [-114, -165, 18], [-150, -165, 18],
   // Down from the mesa, and over the rails right behind a double bend.
-  [-150, -122, 16], [-210, -60, 23], [-184, -36, 20],
+  [-150, -122, 16], [-213, -58, 19], [-184, -36, 19],
   [-184, 120, 20], [-302, 120, 20], [-302, 190, 20],
 ];
 const line = new LapLine(CORNERS, LAP, true);
