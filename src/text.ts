@@ -61,7 +61,7 @@ export const TEXT = {
     back: 'Back',
     settings: 'Settings',
     close: 'Close',
-    you: 'You',
+    general: 'General',
     controls: 'Controls',
     controlsHint: 'Pick one to change it',
     music: 'Music',
@@ -83,8 +83,8 @@ export const TEXT = {
     yourName: 'Your name',
     optional: 'Optional',
     yourPicture: 'Your picture',
-    /** For gamepads, which spell the name with the stick. */
-    letters: 'Press up or down to change the letter. Press right to add one.',
+    /** The keys on the screen, on which gamepads spell a name. */
+    letters: 'Letters',
     sound: 'Sound',
   },
 
@@ -261,6 +261,25 @@ export const TEXT = {
     code: 'Party code',
     fromFriend: 'From a friend',
     badCode: 'Use 3 to 12 letters or numbers',
+  },
+
+  /** What the buttons of a gamepad do. It stands at the bottom of every menu, behind the sign of the button. */
+  tips: {
+    pick: 'Select',
+    back: 'Back',
+    change: 'Change',
+    cancel: 'Cancel',
+    tab: 'Tab',
+    section: 'Section',
+    options: 'Options',
+    vehicle: 'Vehicle',
+    tryOn: 'Try on',
+    slot: 'Slot',
+    map: 'Map',
+    picture: 'Picture',
+    erase: 'Delete',
+    /** On the widest key. */
+    space: 'Space',
   },
 
   /** The pictures that people can pick for themselves, for people who cannot see them. */

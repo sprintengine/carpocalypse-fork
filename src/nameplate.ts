@@ -73,6 +73,14 @@ export class Nameplate {
     if (!this.code) this.wear(FACES[(FACES.indexOf(this.face) + way + FACES.length) % FACES.length]);
   }
 
+  /** Puts one more sign behind the others, for a gamepad. Without one it takes the last one away. */
+  type(sign: string | null): void {
+    const { box } = this;
+    if (sign === null) box.value = [...box.value].slice(0, -1).join('');
+    else if (box.value.length < box.maxLength) box.value += sign;
+    box.dispatchEvent(new Event('input'));
+  }
+
   /** What the code can be made of so far. */
   get typed(): string {
     return this.box.value.toUpperCase().replace(/[^A-Z0-9]/g, '');

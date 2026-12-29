@@ -15,6 +15,9 @@ type Layout = ReadonlyMap<string, string>;
 export class Settings {
   private readonly panel = document.querySelector<HTMLElement>('#settings')!;
   private readonly gear = document.querySelector<HTMLElement>('#gear')!;
+  private readonly tabs = [...document.querySelectorAll<HTMLElement>('#tabs button')];
+  /** The look that a gamepad has gone past or stopped at, until it stays there for a moment. */
+  private waits = 0;
   private readonly rows = new Map<Action, HTMLElement>();
   /** The action that gets the next key or button. */
   private asking: Action | null = null;
@@ -31,6 +34,8 @@ export class Settings {
     for (const slider of this.panel.querySelectorAll<HTMLInputElement>('[data-part]')) this.fader(slider, slider.dataset.part as Part);
     this.controls();
     this.gas();
+    for (const t of this.tabs) t.addEventListener('click', () => this.turn(t.dataset.tab!));
+    this.turn('basics');
     this.gear.addEventListener('click', () => this.show(true));
     for (const b of this.panel.querySelectorAll('#close, [data-shut]')) b.addEventListener('click', () => this.show(false));
     // Somebody who drags a slider may let go of it outside, which must not close anything.
@@ -51,6 +56,17 @@ export class Settings {
     return document.body.classList.contains('settings');
   }
 
+  /** Opens one of the pages: the name and the sound, the graphics, or the controls. */
+  private turn(to: string): void {
+    this.input.tell(null);
+    for (const t of this.tabs) {
+      const on = t.dataset.tab === to;
+      t.ariaSelected = String(on);
+      this.panel.querySelector(`#${t.dataset.tab}`)!.classList.toggle('open', on);
+    }
+    this.panel.querySelector('#groups')!.scrollTop = 0;
+  }
+
   private show(on: boolean): void {
     this.input.tell(null);
     this.input.rest(on);
@@ -67,15 +83,20 @@ export class Settings {
   }
 
   private graphics(auto: Level, rate: Rate, film: boolean): void {
-    const list = this.panel.querySelector('.levels')!;
+    const list = this.panel.querySelector('#levels')!;
     const [about, again] = this.panel.querySelectorAll<HTMLElement>('[role="status"]');
-    const buttons = (['auto', ...LEVELS, 'custom'] as const).map((level) => {
+    const CHOICES = ['auto', ...LEVELS, 'custom'] as const;
+    const pick = (level: (typeof CHOICES)[number]): void => {
+      if (level === 'custom') custom(chosen() ?? auto);
+      else preset(level === 'auto' ? null : level);
+    };
+    const buttons = CHOICES.map((level) => {
       const b = document.createElement('button');
       b.textContent = LEVEL[level].name;
+      if (level === 'custom') b.className = 'more';
       b.addEventListener('click', () => {
         if (b.ariaPressed !== 'true') {
-          if (level === 'custom') custom(chosen() ?? auto);
-          else preset(level === 'auto' ? null : level);
+          pick(level);
           changed();
         }
         if (level === 'custom') finer(true);
@@ -100,6 +121,17 @@ export class Settings {
       write();
       this.onLook(all.look);
     };
+    // Left and right on a gamepad. The picture only changes once they stop, because some of these take a moment to get ready.
+    list.addEventListener('turn', (e) => {
+      const at = buttons.findIndex(([, b]) => b.ariaPressed === 'true');
+      const next = buttons[at + (e as CustomEvent<number>).detail];
+      if (!next) return;
+      pick(next[0]);
+      write();
+      clearTimeout(this.waits);
+      this.waits = window.setTimeout(() => this.onLook(all.look), 400);
+    });
+    list.addEventListener('more', () => isCustom() && finer(true));
     const finer = (on: boolean): void => {
       this.input.tell(null);
       this.panel.classList.toggle('finer', on);
@@ -188,6 +220,8 @@ export class Settings {
   private write(): void {
     const { typed, make, bindings: { keys, pad } } = this.input;
     this.panel.classList.toggle('driven', typed || !!make);
+    // The gamepad of a phone has gone away, and its page with it.
+    if (!typed && !make && this.tabs.some((t) => t.dataset.tab === 'keys' && t.ariaSelected === 'true')) this.turn('basics');
     for (const [action, b] of this.rows) {
       const asks = action === this.asking;
       const signs = asks ? [typed && make ? WORDS.pressEither : make ? WORDS.pressButton : WORDS.pressKey]
