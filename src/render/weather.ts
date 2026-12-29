@@ -5,8 +5,10 @@ import type { Air } from './stage';
 
 /** The box around the camera that is full of drops, in metres. Whatever leaves it on one side comes back on the other. */
 const BOX = new THREE.Vector3(44, 26, 44);
-/** How many there are, on a good graphics card and on a phone. How fast they fall, how the wind drives them, how wide and long each is, and how much of the view is left when it comes down in full.
- * Players feel sick when big drops rush past, so each one is about as thin as a pixel and mostly see-through. */
+/**
+ * How many there are, on a good graphics card and on a phone. How fast they fall, how the wind drives them, how wide and long each is, and how much of the view is left when it comes down in full.
+ * Players feel sick when big drops rush past, so each one is about as thin as a pixel and mostly see-through.
+ */
 const LOOKS = {
   rain: { many: [5200, 1700], fall: [3, -22, 1.5], wide: 0.0011, long: 0.5, alpha: 0.26, colour: '#dbe8f2', haze: '#7e8c98', far: 0.42, sun: 0.22, light: 0.86 },
   snow: { many: [6000, 2000], fall: [2.6, -3.2, 1.2], wide: 0.0021, long: 0.0021, alpha: 0.5, colour: '#ffffff', haze: '#c3ced9', far: 0.3, sun: 0.35, light: 0.95 },

@@ -89,7 +89,6 @@ export type RaceEvent =
   | { type: 'style'; id: number; way: Way }
   /** A bot has lost its temper, and is after somebody. */
   | { type: 'rage'; id: number; at: number }
-  /** It begins to rain or to snow. Nobody in particular did it, so `id` is -1. */
   /** Somebody has a new add-on from the pit lane. */
   | { type: 'pit'; id: number; on: Spare }
   /** Somebody has a price on their head now, or `id` has wrecked the one who had it and gets the money. */
