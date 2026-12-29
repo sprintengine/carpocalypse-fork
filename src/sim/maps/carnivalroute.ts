@@ -67,7 +67,7 @@ const HILLS: Table = [
   // Two humps, the second one higher because the road goes through below it, and the loop back.
   [570, HOP], [593, 21.5], [616, 16], [641, 23], [672, 15.5], [800, 16], [884, HOP],
   // Up to the top of the tower and round it, down to the dodgems.
-  [970, HOP], [1046, 30], [1318, 11.5], [1362, LOW],
+  [970, HOP], [1036, 30], [1318, 11.5], [1362, LOW],
   // Up again, the leap, and down from its landing.
   [1634, LOW], [1664, 20], [1690, 27], [1714, 29], [1760, 29], [1822, 28.5], [1842, 23.5], [1884, 15.5], [1922, 14], [1956, HOP], [2018, HOP],
   // The last hill, and the drop through the pond.

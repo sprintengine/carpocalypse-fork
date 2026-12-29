@@ -3,7 +3,7 @@ import { smoothstep } from '../noise';
 import type { Roof } from '../roofs';
 import { circles, farOf } from './along';
 import { carnivalLand } from './carnivalland';
-import { beside, HALF, hill, HUB, LAP, onLap, POND, START } from './carnivalroute';
+import { beside, HALF, HUB, LAP, LOW, onLap, POND, START } from './carnivalroute';
 import { BUMPER, BUMPERS, carnivalWays, CORN, CUT, MAIN, PLACES, TEETH, YARD } from './carnivalways';
 import { carnivalScatter, cheeks, SHAPES, stand } from './carnivaltents';
 import { alongWay, BARREL, carnivalWalls, TUNNEL } from './carnivalwalls';
@@ -86,6 +86,6 @@ export const carnival: MapData = {
   shapes: SHAPES,
   get solids() {
     const { mouth } = carnival.fair!;
-    return (solids ??= [...cheeks({ ...mouth, y: hill(mouth.s) }), ...stand(carnivalLand(...HUB)), ...carnivalWalls(FLOOR.d)]);
+    return (solids ??= [...cheeks({ ...mouth, y: LOW }), ...stand(carnivalLand(...HUB)), ...carnivalWalls(FLOOR.d)]);
   },
 };

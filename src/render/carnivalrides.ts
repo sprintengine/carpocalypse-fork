@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { turnAt } from '../sim/fair';
-import { alongWay, BARREL, BOOTHS, booths, isDoor, MACHINE, machines, POSTS, postsAt, TUNNEL } from '../sim/maps/carnivalwalls';
+import { alongWay, BARREL, BOARDS, BOOTHS, booths, isDoor, MACHINE, machines, POSTS, postsAt, TUNNEL } from '../sim/maps/carnivalwalls';
 import { clamp, lerp, noise, rng } from '../sim/noise';
 import type { Deck } from '../sim/course';
 import type { Sample, Track } from '../sim/track';
@@ -243,6 +243,15 @@ export function ghosts(track: Track, { k, lights, glows, pools }: Gather, mat: T
     glows.push({ x: c.x, y: c.y, z: c.z, size: 24, colour: '#58ff8c', much: 0.24 });
     const d = new THREE.Vector3(0, 0, -7).applyMatrix4(m);
     pools.push({ x: d.x, z: d.z, r: 20, colour: '#58ff8c', much: 0.95 });
+  }
+  // Striped boards lead in whoever comes from the side.
+  const [away, close] = [from - BOARDS.before, from].map((d): Where => { const p = at(d); return { ...p, y: track.heightAt(p.x, p.z) }; });
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
+    const board = (t: number, up: number): THREE.Vector3 => new THREE.Vector3(...off(away, s * BOARDS.off, up)).lerp(new THREE.Vector3(...off(close, s * half, up)), t);
+    const g = new THREE.BufferGeometry().setFromPoints([board(i / 6, -1), board((i + 1) / 6, -1), board((i + 1) / 6, BOARDS.high), board(i / 6, BOARDS.high)]);
+    g.setIndex(s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
+    g.computeVertexNormals();
+    k.add(g, i % 2 ? '#d9f5e2' : '#7a4fd0', 0.6);
   }
   // A skeleton sits on the front and waves.
   const bone = (q: Cloth, a: XYZ, b: XYZ, r = 0.17): void => void q.rod(r, a, b, '#f4fff0', 0.6, 5).ball(r * 1.6, a, '#f4fff0', 0.6, 1).ball(r * 1.6, b, '#f4fff0', 0.6, 1);

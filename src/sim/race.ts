@@ -846,7 +846,9 @@ export class Race {
       const upsideDown = v.up.y < 0.3 && len(v.body.linvel()) < 4;
       // A map with ways has a drop beside most splits. Nobody drives out of it, so they are put back sooner.
       const fallen = !!track.net && r.offTrack > -1 && pos.y < near.p.y - 5.5;
-      const lost = r.offTrack > Math.max(26, track.net?.catches ?? 0) || fallen || pos.y < near.p.y - 14;
+      // Where a road below may catch them, they have to land first.
+      const falls = track.net?.catches !== undefined && !v.grounded;
+      const lost = r.offTrack > Math.max(26, track.net?.catches ?? 0) || (!falls && (fallen || pos.y < near.p.y - 14));
       // A person counts as stuck only beside the road, with a pedal down and nothing happening.
       const trying = r.controls.throttle > 0.3 || r.controls.brake > 0.3;
       const stuck = this.time > 2 && (bot ? Math.abs(v.speed) < 1.5 : r.offTrack > 1 && trying && len(v.body.linvel()) < 1);

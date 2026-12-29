@@ -11,6 +11,8 @@ import { carnivalWays, CORN } from './carnivalways';
 
 /** The ghost train goes through a tunnel from here to there along its road. Its walls stand between `half` and `out` metres from the middle of the road, and are `high` metres high. */
 export const TUNNEL = { road: 'ghost train', from: 150, to: 214, half: 6.7, out: 7.5, high: 9, piece: 8 };
+/** Before it two boards lead people in who come from the side. They begin so many metres before it, and so far from the middle of the road. */
+export const BOARDS = { before: 13, off: 11.5, thick: 0.5, high: 2.6 };
 /** Two of every three pieces of its walls are open doors, so that whoever gets lost beside it can drive in. */
 export const isDoor = (i: number, n: number): boolean => i > 0 && i < n - 1 && i % 3 !== 0;
 /** The barrel of the cannon, along its road up to the leap. Its middle is `lift` above the road. */
@@ -50,6 +52,11 @@ export function carnivalWalls(floor: number): Float32Array[] {
     for (let i = 0; i < n; i++) if (!open?.(i, n)) for (const side of [-1, 1]) out.push(block(at(from + ((to - from) * i) / n), at(from + ((to - from) * (i + 1)) / n), side * half, side * (half + thick), -2, high));
   };
   pieces(alongWay(TUNNEL.road), TUNNEL.from, TUNNEL.to, TUNNEL.piece, TUNNEL.half, TUNNEL.out - TUNNEL.half, TUNNEL.high, isDoor);
+  const [far, near] = [TUNNEL.from - BOARDS.before, TUNNEL.from].map(alongWay(TUNNEL.road));
+  for (const side of [-1, 1]) {
+    const at = (p: Spot, off: number): number[] => [-1.5, BOARDS.high].flatMap((up) => [p.x - p.tz * off * side, p.y + up, p.z + p.tx * off * side]);
+    out.push(new Float32Array([...at(far, BOARDS.off), ...at(far, BOARDS.off + BOARDS.thick), ...at(near, TUNNEL.half), ...at(near, TUNNEL.half + BOARDS.thick)]));
+  }
   pieces(alongWay(BARREL.road), BARREL.from, BARREL.to, 12, Math.sqrt(BARREL.r ** 2 - BARREL.lift ** 2), 1.3, 7);
   for (const p of booths()) {
     const at = (k: number): Spot => ({ ...p, x: p.x + p.tx * k, z: p.z + p.tz * k });

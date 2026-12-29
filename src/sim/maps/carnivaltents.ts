@@ -34,7 +34,7 @@ export const CORNERS: readonly (readonly [x: number, z: number, r: number])[] = 
 /** Rows of stalls, each from one place to another one. They stand wherever a way across the lawns would be much shorter than the road. */
 export const ROWS: readonly (readonly [ax: number, az: number, bx: number, bz: number])[] = [
   // Between the rows of teacups, and between them and the foot of the tower.
-  [102, 63, 132, 63], [58, 52, 77, 52], [58, 14, 120, 14], [106, 20, 106, 39],
+  [100, 64, 130, 64], [58, 52, 77, 52], [58, 14, 120, 14], [106, 20, 106, 39],
   // Between the big wheel and the hill behind it.
   [-84, -30, -84, 58],
   // In both hairpins below the leap, and between them and the last hill.
