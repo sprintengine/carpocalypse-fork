@@ -8,9 +8,9 @@ const RECKLESS = 5;
 /** Somebody needs this much room between the train and themselves, in metres of the rails, to choose the crossing, and to drive over it. */
 const SPARE = { choose: 12, cross: 5 };
 /** They stop so many metres before the rails, and look at how fast they have to go from `far` metres on. A tanker takes `long` metres to get over them. */
-const STOP = { before: 13, far: 110, long: 26 };
+const STOP = { before: 17, far: 110, long: 26 };
 /** After the crash they are careful from `before` metres before the crossing on. For the first `slides` seconds the cars still slide, and they go `slow`. Then they weave between them. */
-const CRASH = { before: 70, slides: 9, slow: 9, weave: 15 };
+const CRASH = { before: 95, slides: 9, slow: 9, weave: 15 };
 /** They see a car that lies on the road from so far away, and leave so much room to the edge of the road when they pass it, in metres. */
 const PASS = { far: 40, edge: 3.4 };
 
@@ -69,9 +69,11 @@ export class TrainWise {
     if (gap < 0 || gap > STOP.far) return Infinity;
     const v = Math.max(8, r.vehicle.speed);
     const shut = (t: number): boolean => railway.shut(time + t, f.crossing, SPARE.cross);
-    if (![0, 0.5, 1].some((k) => shut((gap + k * STOP.long) / v))) return Infinity;
+    // From the moment that their front gets there until all of them is over it.
+    const blocked = (t: number): boolean => [0, 0.5, 1].some((k) => shut(t + (k * STOP.long) / v));
     let t = gap / v;
-    while (t < 16 && shut(t)) t += 0.1;
+    if (!blocked(t)) return Infinity;
+    while (t < 16 && blocked(t)) t += 0.1;
     return Math.max(1, gap / t);
   }
 

@@ -62,7 +62,7 @@ export function poles(): { u: number; x: number; z: number }[] {
 }
 
 /** The posts with lamps before the rails. They stand so near to the road that they break like a fence. These numbers say how far before them, how far to each side of the middle of the road, and how much larger than the real thing. Another pair stands `early` metres before the roads split, where people still can choose another one. */
-export const SIGNAL = { before: 14.5, off: 9, early: 6, size: 1.15 };
+export const SIGNAL = { before: 14.5, off: 9.6, early: 6, size: 1.15 };
 /** All of them. `crossing` is the number of the rails that they warn of. */
 export function signals(): { x: number; z: number; yaw: number; crossing: number }[] {
   const { east, west } = crossings();
