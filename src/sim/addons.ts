@@ -14,14 +14,21 @@ export const ADDONS_OF = {
 export type Slot = keyof typeof ADDONS_OF;
 export const SLOTS = Object.keys(ADDONS_OF) as Slot[];
 export type Addon = (typeof ADDONS_OF)[Slot][number];
-/** What is fitted to one vehicle. */
-export type Fit = { [S in Slot]?: (typeof ADDONS_OF)[S][number] };
+/** The slots that the pit lane can change. The special move of a vehicle stays the same for a whole race. */
+export const PIT_SLOTS = ['tyres', 'engine', 'body'] as const;
+/** What somebody can bring along as a spare. */
+export type Spare = (typeof ADDONS_OF)[(typeof PIT_SLOTS)[number]][number];
+export const SPARES: readonly Spare[] = PIT_SLOTS.flatMap((s) => [...ADDONS_OF[s]] as Spare[]);
+/** What is fitted to one vehicle, and the spare for the pit lane. */
+export type Fit = { [S in Slot]?: (typeof ADDONS_OF)[S][number] } & { pit?: Spare };
 export const slotOf = (a: Addon): Slot => SLOTS.find((s) => (ADDONS_OF[s] as readonly string[]).includes(a))!;
 
 /** Keeps only the add-ons that exist, whatever somebody sent or stored. */
 export function fitFrom(x: unknown): Fit {
   const all = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
-  return Object.fromEntries(SLOTS.flatMap((s) => ((ADDONS_OF[s] as readonly unknown[]).includes(all[s]) ? [[s, all[s]]] : []))) as Fit;
+  const fit = Object.fromEntries(SLOTS.flatMap((s) => ((ADDONS_OF[s] as readonly unknown[]).includes(all[s]) ? [[s, all[s]]] : []))) as Fit;
+  const pit = SPARES.find((a) => a === all.pit);
+  return pit && fit[slotOf(pit)] !== pit ? { ...fit, pit } : fit;
 }
 
 /** Tyres without air: they hold `grip` times as well, no fire does anything to them, and a crash has to be `tough` times as hard to take a wheel off or to throw a rider. */

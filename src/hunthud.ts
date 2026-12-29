@@ -20,6 +20,9 @@ const SIGN = { lift: 4.2, near: 9, far: 260 };
 /** For so many seconds after the start the rival is announced. */
 const SAID = 3 * PACE;
 
+/** The pit lane is announced so many metres before it. */
+const AHEAD = 420;
+
 /** Shows this player their rival, who has a price on their head, and what the weather will do. */
 export class HuntHud {
   readonly rival: number | null;
@@ -43,7 +46,7 @@ export class HuntHud {
   dispose(): void {
     this.pointers.dispose();
     document.body.classList.remove('hunt');
-    $('#rival').hidden = $('#wanted').hidden = $('#sky').hidden = true;
+    $('#rival').hidden = $('#wanted').hidden = $('#sky').hidden = $('#pit').hidden = true;
   }
 
   /** Call this once per frame, after the camera has moved. `shout` puts words in the middle of the screen. */
@@ -71,6 +74,7 @@ export class HuntHud {
       write('#sky small', name[weather.what]);
       write('#sky b', weather.since !== null ? slippery : race.track.round && race.laps > 1 ? lastLap : later);
     }
+    this.pit(race, me, shown);
     $('#wanted').hidden = wanted === null || !shown;
     $('#wanted').classList.toggle('me', wanted === mine);
     if (wanted !== null) {
@@ -79,6 +83,18 @@ export class HuntHud {
     }
     this.sign(0, rival === wanted ? null : rival, '', race, actors, camera, shown);
     this.sign(1, wanted, cash(price), race, actors, camera, shown);
+  }
+
+  /** Tells whoever has a spare on which side of the road the pit lane is, a while before they get there. */
+  private pit({ pits, track }: Race, me: Race['racers'][number], shown: boolean): void {
+    const { pit } = me.vehicle.fit;
+    const ways = shown && pit && pits ? pits.lanes.filter(({ samples: q }) => track.apart(me.s, q[0].s) < AHEAD && track.apart(me.s, q[q.length - 1].s) > 0) : [];
+    const next = ways.find((l) => l.route === me.route) ?? ways[0];
+    $('#pit').hidden = !next;
+    if (!next) return;
+    const { name, left, right, fitting } = TEXT.pit;
+    write('#pit small', name);
+    write('#pit b', (pits!.busy(me) ? fitting : next.lane > 0 ? right : left)(TEXT.addons[pit!].name));
   }
 
   private sign(i: number, id: number | null, words: string, race: Race, actors: Playing['actors'], camera: THREE.PerspectiveCamera, shown: boolean): void {

@@ -3,6 +3,7 @@ import { DT, Race, type Racer } from '../sim/race';
 import { CAST, isBite, type Bite } from '../sim/cast';
 import { crewed, seats } from '../sim/crew';
 import { fitFrom } from '../sim/addons';
+import { swapped } from '../sim/pit';
 import { gearFrom, looksOf, type Gear } from '../sim/gear';
 import { heistOf } from '../sim/heist';
 import { OUTBREAK } from '../sim/infected';
@@ -492,6 +493,13 @@ export class Room {
       p.ready = true;
       p.watch = 'no';
       this.tellRoom();
+    } else if (data.t === 'pit') {
+      const fit = this.race?.pits && this.race.racers[p.id]?.vehicle.fit;
+      // The server may have been at the wheel for a moment, and then it is on already.
+      if (!fit) return;
+      if (fit.pit !== data.on) return this.tell(p, { t: 'fit', id: p.id, fit });
+      this.race!.equip(p.id, swapped(fit), true);
+      this.refit(p.id);
     } else if (data.t === 'jump') {
       this.jump(p);
     } else if (data.t === 'back' || data.t === 'leave') {
@@ -506,6 +514,11 @@ export class Room {
       }
       this.tellRoom();
     }
+  }
+
+  /** Tells everybody what is fitted to somebody now. Whoever said so themselves hears it as well, which changes nothing. */
+  private refit(id: number): void {
+    for (const q of this.players) if (q.id >= 0) this.tell(q, { t: 'fit', id, fit: this.race!.racers[id].vehicle.fit });
   }
 
   /** They have nothing to do in this race any more, so they can vote. */
@@ -724,6 +737,7 @@ export class Room {
       // On an arena the server decides when somebody is out and where they start again, and it puts everybody somewhere else for each round of infected, so it takes the wheel for that moment.
       for (const e of race.events) if (e.type === 'broke' || e.type === 'back' || e.type === 'out') for (const p of this.players) if (p.id === e.id) this.takeWheel(p);
       for (const e of race.events) if (e.type === 'rage') for (const p of this.players) if (p.id >= 0) this.tell(p, { t: 'rage', id: e.id, at: e.at });
+      for (const e of race.events) if (e.type === 'pit') this.refit(e.id);
       race.events = [];
       this.steps++;
       if (this.steps % AWARDS_EVERY === 0) this.praise();

@@ -2,7 +2,7 @@ import { RACERS, type Moving, type Race, type Racer, type Underway } from '../si
 import { TOLD } from '../sim/bombs';
 import type { Hunted } from '../sim/bounty';
 import type { Life, Match } from '../sim/flags';
-import type { Fit, Fits } from '../sim/addons';
+import type { Fit, Fits, Spare } from '../sim/addons';
 import type { Bite } from '../sim/cast';
 import type { Seat } from '../sim/crew';
 import type { Gear } from '../sim/gear';
@@ -67,6 +67,8 @@ export type Ask =
   | { t: 'apart' }
   /** Takes over the vehicle of a bot in the race that is on. */
   | { t: 'jump' }
+  /** The pit lane has given them this spare. */
+  | { t: 'pit'; on: Spare }
   | { t: 'leave' };
 
 declare const __BUILD__: string;
@@ -83,6 +85,8 @@ export type Tell =
   | ({ t: 'now'; /** The newest message of theirs that this counts. */ stamp: number } & Underway)
   /** Somebody has taken over this bot. */
   | { t: 'late'; id: number; name: string; face: Face | ''; fit: Fit }
+  /** The pit lane has changed what is fitted to a vehicle. */
+  | { t: 'fit'; id: number; fit: Fit }
   /** How many people are in open matches, for everybody who is not. */
   | { t: 'playing'; people: number }
   /** The party could not go to a match, and stays where it is. */
