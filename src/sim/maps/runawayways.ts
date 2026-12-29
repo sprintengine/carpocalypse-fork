@@ -52,7 +52,7 @@ const LANES: Lane[] = [
   // Along the edge of the mesa, above the river.
   { name: 'rim road', from: 'cliff', colour: LINES.high, half: EDGE, off: [40, 40], bends: [[-40, -211, 15], [-75, -211, 15], [-95, -186, 15], [-115, -211, 15], [-150, -211, 15]], high: [[78, 32], [-30, 50]] },
   // One huge leap off the edge of the mesa, over the train.
-  { name: 'big drop', from: 'top', colour: LINES.high, half: HIGH, bends: [[-150, 120, 34]], high: [[40, 52], [98, 53], [152, 36.5], [215, 25], [234, RAIL_Y]], leap: { d: 98, length: 54, rise: 2.4, ramp: 18, wide: 150 }, strips: [50, 236], top: 1.24 },
+  { name: 'big drop', from: 'top', colour: LINES.high, half: HIGH, bends: [[-150, 120, 28]], high: [[40, 52], [98, 53], [149, 36.6], [190, 28.6], [216, 25], [240, RAIL_Y]], leap: { d: 98, length: 51, rise: 1.5, ramp: 18, wide: 150 }, strips: [50], top: 1.24 },
 ];
 
 function mainWays(): Way[] {
