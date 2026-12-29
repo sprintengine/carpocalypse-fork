@@ -129,6 +129,8 @@ const HAULS = [0x0040, 0x0080, 0x0100, 0x0200] as const;
 const G_GHOST = (0x0020 << 16) | 0x0001;
 export const G_RAGDOLL = (0x0004 << 16) | 0x0001;
 const G_WHEEL_RAY = (0x0008 << 16) | 0x0003;
+/** How deep under the ground a wheel still finds it, in metres. */
+const SUNK = 0.8;
 
 /**
  * How the back slides out in a bend. The nose turns up to `quick` times as fast as the tyres can turn the way that the
@@ -669,16 +671,19 @@ export class Vehicle {
       }
       const full = s.travel + s.wheelR * (gone ? LAME.stump : this.round);
       const mount = add(pos, rotate(q, v3(w.local.x, w.local.y + s.travel - sag, w.local.z)));
-      const hit = this.world.castRayAndGetNormal(
-        new R.Ray(mount, mul(up, -1)), full, true, undefined, G_WHEEL_RAY, undefined, body,
+      const below = (from: V3, far: number): ReturnType<RAPIER.World['castRayAndGetNormal']> => this.world.castRayAndGetNormal(
+        new R.Ray(from, mul(up, -1)), far, true, undefined, G_WHEEL_RAY, undefined, body,
       );
+      // A whole wheel can be under the ground when the body leans on its edge. It pushes up as hard as it can then, or the vehicle would stay like that.
+      const under = below(mount, full);
+      const hit = under ?? (!bike && up.y > 0.3 ? below(add(mount, mul(up, SUNK)), SUNK) : null);
       w.ground = false;
       if (!hit || dot(hit.normal, up) < 0.2) {
         w.drop += (s.travel - w.drop) * Math.min(1, dt * 10);
         w.spin += ((pro ? this.rims[i] : this.speed) / s.wheelR) * dt;
         continue;
       }
-      const dist = hit.timeOfImpact;
+      const dist = under ? under.timeOfImpact : 0;
       w.drop = Math.max(0, dist - s.wheelR * (gone ? 1 : this.round));
       w.ground = true;
       this.grounded++;
