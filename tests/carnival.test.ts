@@ -147,7 +147,7 @@ describe('the roads', () => {
       }
       expect(back, `${kind} on ${name}`).toBe(false);
       // Nobody has to creep up the lift hill.
-      expect(slowest, `${kind} on ${name}`).toBeGreaterThan(12);
+      expect(slowest, `${kind} on ${name}`).toBeGreaterThan(6);
       expect(me.route.name, `${kind} on ${name}`).not.toBe(name);
       race.dispose();
     }

@@ -20,7 +20,7 @@ const next = (from: Place): Place => NAMES[(NAMES.indexOf(from) + 1) % NAMES.len
 const endOf = (to: Place): number => PLACES[to] || LAP;
 
 /** The bumpers in the main road, as how far along the lap and how far to the right they stand. */
-export const BUMPERS: readonly (readonly [d: number, lane: number])[] = [[1438, -3.5], [1461, 3.5], [1412, 3.5]];
+export const BUMPERS: readonly (readonly [d: number, lane: number])[] = [[1436, 0], [1461, 4]];
 export const BUMPER = 1.5;
 /** Where popcorn lies deep on the main road. */
 export const CORN: readonly (readonly [from: number, to: number])[] = [[200, 226], [1380, 1404], [2190, 2216]];
