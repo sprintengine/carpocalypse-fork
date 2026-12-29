@@ -106,7 +106,7 @@ export const LOOKS: Record<Level, Look> = { low: LOW, medium: MEDIUM, high: HIGH
  */
 export const SHARP: Record<Level, { ratio: number; pixels: number; most: number }> = {
   low: { ratio: 1, pixels: 2.2e6, most: 2.2e6 }, medium: { ratio: 1.6, pixels: 2.2e6, most: 3e6 }, high: { ratio: 2, pixels: Infinity, most: 4.5e6 }, ultra: { ratio: 2, pixels: Infinity, most: 5.5e6 },
-  extreme: { ratio: 2, pixels: Infinity, most: Infinity },
+  extreme: { ratio: 2, pixels: 5.5e6, most: Infinity },
 };
 /** The side of the close-up pictures of the ground, and whether a second layer hides the repeats. */
 export const TEXTURES = [
@@ -235,6 +235,13 @@ export const suggest = (level: Level): void => localStorage.setItem('graphics-su
 
 /** The softest picture that the game goes down to. */
 export const SOFTEST = 0.75;
+/**
+ * How much the picture has to shrink when a frame takes `real` seconds. A little is enough for a machine that is nearly fast
+ * enough, but one that shows five pictures per second would need a minute to get there in small steps.
+ */
+export const softer = (real: number): number => Math.min(0.85, Math.max(0.6, Math.sqrt(1 / 40 / real)));
+/** How much a slow frame counts. One that takes a fifth of a second is as bad as five that take a twenty-fifth. */
+export const heavy = (real: number): number => Math.max(1, Math.min(10, real * 25));
 /** How many pixels per point of the screen fit in a number of pixels. */
 export const ratioFor = (pixels: number, wide: number, high: number, most: number, least = SOFTEST): number =>
   Math.min(most, Math.max(least, Math.sqrt(pixels / Math.max(1, wide * high))));

@@ -3,6 +3,7 @@ import { PIT, type PitLane } from '../sim/pit';
 import type { Track } from '../sim/track';
 import { TEXT } from '../text';
 import { free, Kit } from './kit';
+import { keepWarm } from './warm';
 
 const [ORANGE, DARK, PALE] = ['#ff7a14', '#26221f', '#fff3df'];
 /** The lamps over the lane: orange as a rule, and green while this player gets their spare. */
@@ -69,6 +70,10 @@ function signPicture(): THREE.CanvasTexture {
   return t;
 }
 
+const painted = (map: THREE.Texture): THREE.Material => new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.7, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.22 });
+const empty = new THREE.Texture();
+keepWarm([painted(empty), new THREE.MeshBasicMaterial({ map: empty })]);
+
 /** The pit lanes of a race: a painted lane at the edge of the road, and a sign with lamps over the place where the spare goes on. Nothing of it is solid. */
 export class PitModel {
   readonly group = new THREE.Group();
@@ -78,7 +83,7 @@ export class PitModel {
 
   constructor(track: Track, lanes: readonly PitLane[]) {
     const [floor, words] = this.pictures;
-    const paint = new THREE.MeshStandardMaterial({ map: floor, transparent: true, depthWrite: false, roughness: 0.7, emissive: '#ffffff', emissiveMap: floor, emissiveIntensity: 0.22 });
+    const paint = painted(floor);
     const board = new THREE.MeshBasicMaterial({ map: words });
     this.made = [paint, board, this.lamp];
     for (const lane of lanes) {

@@ -32,6 +32,16 @@ export class Turf {
         transformed *= smoothstep(${REACH.toFixed(1)}, ${(REACH * 0.6).toFixed(1)}, distance(root, cameraPosition.xz));
         transformed.xz += vec2(sin(uT * 1.9 + root.x * 0.35 + root.y * 0.2), cos(uT * 1.5 + root.y * 0.4)) * 0.16 * position.y * position.y;`);
     };
+    this.group.add(this.sample());
+  }
+
+  /** One that nobody sees, so that the shader for all of them is made while the game loads. */
+  private sample(): THREE.InstancedMesh {
+    const mesh = new THREE.InstancedMesh(this.geo, this.mat, 1);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
+    mesh.receiveShadow = mesh.castShadow = true;
+    mesh.visible = false;
+    return mesh;
   }
 
   tick(eye: THREE.Vector3, t: number): void {
