@@ -92,6 +92,8 @@ no harm, but its foot can. The kick grows with the square of the speed.
 - Two roads that overlap need the same height, also where a shortcut has only just left. Let it rise or fall only when it is clear of the
   other one, and begin and end a bridge only there. The deck digs a trench into whatever lies under it.
 - Bumps that repeat need length: 0.7 metres high every 17 metres is a lot of fun, and 0.85 every 15 breaks wheels at full speed.
+- A ramp on open ground needs even land from 15 metres before it to 40 metres behind its lip, without a road that crosses it, a hill, another ramp, a rock or a tree.
+  `clear` in `field.ts` tells which trees would stand in its way.
 - Do not end a fast road at a right angle to another one, with a wall across from it.
 
 ## How far vehicles jump

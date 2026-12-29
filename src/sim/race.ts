@@ -364,8 +364,9 @@ export class Race {
     // After every step the engine looks through all solid things for pieces of torn soft bodies. There are none here.
     this.world.mapNewSoftBodies = () => {};
     const { halfX, halfZ, nx, nz } = track.world;
+    // Without the flag a fast vehicle whose belly touches the ground catches on the edges between the triangles, as if it hit a wall, also where the ground is smooth.
     this.world.createCollider(
-      RAPIER.ColliderDesc.heightfield(nz, nx, track.heights, v3(halfX * 2, 1, halfZ * 2))
+      RAPIER.ColliderDesc.heightfield(nz, nx, track.heights, v3(halfX * 2, 1, halfZ * 2), RAPIER.HeightFieldFlags.FIX_INTERNAL_EDGES)
         .setFriction(0.5)
         .setCollisionGroups(G_WORLD),
     );
