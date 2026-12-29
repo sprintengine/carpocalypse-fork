@@ -527,6 +527,17 @@ test('nobody is stranded who falls off a road: they are on one again soon, by th
   expect(slow / falls).toBeLessThan(0.05);
 });
 
+test('whoever falls short of a leap comes back far enough before it to get over it', () => {
+  for (const { name, gap } of net.ways.filter((w) => w.gap)) for (const past of [-4, 2, 8]) {
+    const race = alone('buggy', name, gap!.d + past, 30);
+    const { p } = race['spotFor'](race.racers[0]);
+    // Whoever was most of the way over may also go on behind it.
+    if (past < 3) expect(p.d, name).toBeLessThan(gap!.d - 50);
+    else expect(p.d < gap!.d - 50 || p.d > gap!.d + gap!.length, name).toBe(true);
+    race.dispose();
+  }
+});
+
 test('twenty bots reach the harbour, and the first of them takes three and a half minutes to four minutes and forty seconds', () => {
   const race = new Race(track, [], 5);
   while (race.time < 400 && race.racers.some((r) => r.finishedAt === null)) {
