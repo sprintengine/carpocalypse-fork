@@ -186,7 +186,7 @@ function lighthouse(phone: boolean, glow: THREE.Material): THREE.Object3D[] {
         float edge = abs(dot(normalize(vN), normalize(cameraPosition - vW)));
         // Rain drifts through the light.
         float mist = 0.65 + 0.7 * texture2D(uTile, vW.xz * 0.010 + vec2(vW.y * 0.02, uT * 0.02)).r;
-        float a = pow(edge, 1.7) * pow(1.0 - vD, 1.8) * 0.17 * mist;
+        float a = pow(edge, 1.7) * pow(max(1.0 - vD, 0.0), 1.8) * 0.17 * mist;
         gl_FragColor = vec4(vec3(1.0, 0.70, 0.30) * a, 1.0);
         #include <colorspace_fragment>
       }`,

@@ -38,8 +38,10 @@ const light = (fragment: string): THREE.ShaderMaterial => new THREE.ShaderMateri
 /** The beam that stands on the road, with lines that run up through it. */
 const BEAM = light(/* glsl */ `
       float line = 0.65 + 0.35 * sin(vU.y * 60.0 - uT * 9.0);
-      float a = pow(1.0 - vU.y, 1.3) * 0.85 * line * uLevel;
-      vec3 c = mix(uColour, vec3(1.0), 0.25 * pow(1.0 - vU.y, 5.0));`);
+      // At its upper edge a pixel can lie just past the end, and the power of a number below zero would leave a black line there.
+      float low = max(1.0 - vU.y, 0.0);
+      float a = pow(low, 1.3) * 0.85 * line * uLevel;
+      vec3 c = mix(uColour, vec3(1.0), 0.25 * pow(low, 5.0));`);
 /** The ring on the road below it. What is away leaves a faint one, which fills up until it is back. */
 const RING = light(/* glsl */ `
       float d = length(vU - 0.5) * 2.0;

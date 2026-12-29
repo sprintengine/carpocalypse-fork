@@ -63,7 +63,7 @@ export function buildGoal(props: Prop[], floor: number, material: THREE.Material
       void main(){
         // It is thick in its middle, and fades out at its edges, at the top, and right in front of the camera.
         float edge = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
-        float a = edge * pow(1.0 - vU.y, 1.5) * (0.80 + 0.20 * sin(uT * 2.2)) * smoothstep(14.0, 60.0, length(vV));
+        float a = edge * pow(max(1.0 - vU.y, 0.0), 1.5) * (0.80 + 0.20 * sin(uT * 2.2)) * smoothstep(14.0, 60.0, length(vV));
         gl_FragColor = vec4(vec3(0.05, 1.0, 0.36) * a * 0.55, 1.0);
       }`,
   }));
