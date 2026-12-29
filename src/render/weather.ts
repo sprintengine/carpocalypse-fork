@@ -5,11 +5,18 @@ import type { Air } from './stage';
 
 /** The box around the camera that is full of drops, in metres. Whatever leaves it on one side comes back on the other. */
 const BOX = new THREE.Vector3(44, 26, 44);
-/** How many there are, on a good graphics card and on a phone. How fast they fall, how the wind drives them, how wide and long each is, and how much of the view is left when it comes down in full. */
+/** How many there are, on a good graphics card and on a phone. How fast they fall, how the wind drives them, how wide and long each is, and how much of the view is left when it comes down in full.
+ * Players feel sick when big drops rush past, so each one is about as thin as a pixel and mostly see-through. */
 const LOOKS = {
-  rain: { many: [5200, 1700], fall: [5, -26, 2.5], wide: 0.016, long: 0.95, alpha: 0.42, colour: '#dbe8f2', haze: '#7e8c98', far: 0.42, sun: 0.22, light: 0.86 },
-  snow: { many: [6000, 2000], fall: [4.5, -4.2, 2], wide: 0.055, long: 0.055, alpha: 0.85, colour: '#ffffff', haze: '#c3ced9', far: 0.3, sun: 0.35, light: 0.95 },
+  rain: { many: [5200, 1700], fall: [3, -22, 1.5], wide: 0.0011, long: 0.5, alpha: 0.26, colour: '#dbe8f2', haze: '#7e8c98', far: 0.42, sun: 0.22, light: 0.86 },
+  snow: { many: [6000, 2000], fall: [2.6, -3.2, 1.2], wide: 0.0021, long: 0.0021, alpha: 0.5, colour: '#ffffff', haze: '#c3ced9', far: 0.3, sun: 0.35, light: 0.95 },
 } as const;
+/**
+ * What keeps the view calm. Nothing is drawn nearer to the camera than `near` metres, and it is there in full from `full` metres on.
+ * The drops go along with the camera for `carried` of its way, so they do not stream so hard towards whoever drives fast.
+ * In the middle of the screen, where the road is, only `middle` of them is left.
+ */
+const CALM = { near: 5, full: 11, carried: { rain: 0.5, snow: 0.8 }, middle: 0.35 };
 
 /** Rain or snow around the camera, and grey clouds in front of the sky. */
 export class WeatherModel {
@@ -18,13 +25,14 @@ export class WeatherModel {
   private readonly drops: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private readonly clouds: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private readonly before = new THREE.Vector3();
+  private readonly went = new THREE.Vector3();
   private readonly haze: THREE.Color;
   private readonly gone = new THREE.Vector3();
   private much = 0;
   /** How much gets past the roof over the camera, from 0 to 1. */
   private open = 1;
 
-  constructor(what: Sky, air: Air, lean: boolean) {
+  constructor(private readonly what: Sky, air: Air, lean: boolean) {
     const look = (this.look = LOOKS[what]);
     // At night, and over a volcano, the clouds are as dark as everything else.
     const { r, g, b } = new THREE.Color(air.haze);
@@ -51,13 +59,15 @@ export class WeatherModel {
           at = mod(at - uEye + BOX * 0.5, BOX) - BOX * 0.5;
           float far = length(at);
           vec3 side = normalize(cross(uWay, at) + vec3(1e-4));
-          float wide = ${look.wide.toFixed(3)} * (0.3 + far * 0.09);
+          // It is equally thin on the screen, however far away it is.
+          float wide = ${look.wide.toFixed(4)} * far;
           vec3 p = at + side * position.x * wide + ${what === 'snow' ? 'normalize(cross(side, at)) * (position.y * 2.0 - 1.0) * wide' : `uWay * (position.y - 0.5) * ${look.long.toFixed(2)}`};
           vAt = vec2(position.x, position.y * 2.0 - 1.0);
           // Nothing pops up at the edge of the box, or hangs right in front of the eye.
           vec3 edge = abs(at) / (BOX * 0.5);
-          vA = step(aSeed.w, uMuch) * (1.0 - smoothstep(0.75, 1.0, max(edge.x, max(edge.y, edge.z)))) * smoothstep(1.2, 3.5, far);
+          vA = step(aSeed.w, uMuch) * (1.0 - smoothstep(0.75, 1.0, max(edge.x, max(edge.y, edge.z)))) * smoothstep(${CALM.near.toFixed(1)}, ${CALM.full.toFixed(1)}, far);
           gl_Position = projectionMatrix * viewMatrix * vec4(p + uEye, 1.0);
+          vA *= mix(${CALM.middle.toFixed(2)}, 1.0, smoothstep(0.15, 0.85, length(gl_Position.xy / max(gl_Position.w, 0.01))));
         }`,
       fragmentShader: `
         uniform vec3 uColour; varying float vA; varying vec2 vAt;
@@ -106,8 +116,10 @@ export class WeatherModel {
     const { uEye, uWay, uMuch, uTime } = this.drops.material.uniforms;
     // Drops lean towards whoever drives into them.
     const way = uWay.value as THREE.Vector3;
-    const pace = this.before.distanceTo(eye) < 8 && dt > 0 ? 0.45 / dt : 0;
-    way.set(x - (eye.x - this.before.x) * pace, y - (eye.y - this.before.y) * pace, z - (eye.z - this.before.z) * pace).normalize();
+    const went = this.before.distanceTo(eye) < 8 ? this.went.copy(eye).sub(this.before) : this.went.set(0, 0, 0);
+    this.gone.addScaledVector(went, CALM.carried[this.what]);
+    const pace = dt > 0 ? (1 - CALM.carried[this.what]) / dt : 0;
+    way.set(x - went.x * pace, y - went.y * pace, z - went.z * pace).normalize();
     this.before.copy(eye);
     (uEye.value as THREE.Vector3).copy(eye);
     uMuch.value = much * this.open;

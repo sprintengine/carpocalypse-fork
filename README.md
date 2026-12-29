@@ -174,7 +174,7 @@ the vote decides. A room where nobody touches anything for two whole races waits
 
 ### Changing weather
 
-In about half of all races, the road does not stay dry. Rain comes with the last lap, and on Snow Park it starts to snow near the finish. The game does not announce it, because it is meant to be a surprise. The road then holds about a quarter less. Chains make up for much of that, and soft tyres lose their extra pull. Under a roof the road stays dry. Storm Coast is wet enough as it is.
+In about one race in five on Drowned Jungle, Runaway Train and Snow Park, the road does not stay dry. Rain comes with the last lap, and on Snow Park it starts to snow near the finish. There is never bad weather in two races in a row. The game does not announce it, because it is meant to be a surprise. The road then holds about a quarter less. Chains make up for much of that, and soft tyres lose their extra pull. Under a roof the road stays dry. A map gets this with its `weather` line, and the other maps have none. Rain and snow are thin, see-through and calm, and even more so in the middle of the screen, because big drops that rush past make people feel sick (`CALM` in `src/render/weather.ts`).
 
 ### The pit lane
 

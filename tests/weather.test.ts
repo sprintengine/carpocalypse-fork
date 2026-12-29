@@ -1,7 +1,7 @@
 import { beforeAll, expect, test } from 'vitest';
 import { mapsFor, trackOf, type MapId, type Mode } from '../src/sim/maps';
 import { DT, initPhysics, Race } from '../src/sim/race';
-import { WEATHER } from '../src/sim/weather';
+import { newSeed, WEATHER } from '../src/sim/weather';
 
 beforeAll(initPhysics);
 
@@ -15,9 +15,9 @@ const find = (map: MapId, turns = true): Race => {
   }
 };
 
-test('about half of the races stay as they are, and the seed alone decides it', () => {
-  const all = Array.from({ length: 30 }, (_, seed) => {
-    const [a, b] = [race('canyon', seed, 'race', 2), race('canyon', seed, 'race', 2)];
+test('about one race in five gets bad weather, and the seed alone decides it', () => {
+  const all = Array.from({ length: 60 }, (_, seed) => {
+    const [a, b] = [race('runaway', seed, 'race', 2), race('runaway', seed, 'race', 2)];
     const turns = !!a.weather;
     expect(!!b.weather).toBe(turns);
     a.dispose();
@@ -25,8 +25,24 @@ test('about half of the races stay as they are, and the seed alone decides it', 
     return turns;
   });
   const n = all.filter(Boolean).length;
-  expect(n).toBeGreaterThan(7);
-  expect(n).toBeLessThan(23);
+  expect(n).toBeGreaterThan(5);
+  expect(n).toBeLessThan(20);
+});
+
+test('after a race with bad weather the next one stays dry', () => {
+  for (let i = 0; i < 40; i++) {
+    const r = race('runaway', newSeed(true), 'race', 2);
+    expect(r.weather).toBeNull();
+    r.dispose();
+  }
+});
+
+test.each(['canyon', 'carnival', 'cauldron'] as const)('%s always stays dry', (map) => {
+  for (let seed = 0; seed < 25; seed++) {
+    const r = race(map, seed, 'race', 2);
+    expect(r.weather).toBeNull();
+    r.dispose();
+  }
 });
 
 test.each(['flags', 'infected', 'convoy', 'heist', 'last'] as const)('the weather never turns in %s', (mode) => {
@@ -38,7 +54,7 @@ test.each(['flags', 'infected', 'convoy', 'heist', 'last'] as const)('the weathe
 });
 
 test('it begins with the last lap of the leader, and the road slowly gets slippery', () => {
-  const r = find('canyon');
+  const r = find('runaway');
   const [a] = r.racers;
   r.step();
   expect(r.weather!.since).toBeNull();
@@ -59,7 +75,7 @@ test('it begins with the last lap of the leader, and the road slowly gets slippe
 });
 
 test('whoever comes into the race after that finds it in full', () => {
-  const r = find('canyon');
+  const r = find('runaway');
   r.racers[0].progress = r.goal - 200;
   r.step();
   expect(r.weather!.much).toBe(1);
@@ -79,7 +95,7 @@ test('on a road without laps it comes near the finish', () => {
 });
 
 test('chains make up for some of it, so that bots with chains go faster in the rain', () => {
-  const r = find('canyon');
+  const r = find('runaway');
   r.racers[0].progress = r.goal - 200;
   r.step();
   r.equip(1, { tyres: 'chained' });
@@ -103,7 +119,7 @@ test('the road stays dry in the temple of the jungle', () => {
 });
 
 test('bots know that the road is slippery', () => {
-  const r = find('canyon');
+  const r = find('runaway');
   r.racers[0].progress = r.goal - 200;
   const hunts = (r as unknown as { bots: { hunts: { hold(q: unknown): number } } }).bots.hunts;
   const before = hunts.hold(r.racers[1]);

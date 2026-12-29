@@ -780,8 +780,8 @@ export class Effects {
         if (!wave && Math.random() < 0.4) fx.emit(v3(p.x, WATER_Y + 0.03, p.z), v3(0, 0, 0), { kind: 'foam', colour: '#f2fcff', size: 1.5, life: 2.4, alpha: 0.85, grow: 1.2, sun });
       } else if (race.weather?.what === 'rain' && race.weather.much > 0.6 && v.sky < 1 && v.mud < 0.4) {
         // Spray hangs behind everybody on a wet road.
-        fx.emit(p, v3(back.x * 1.6, 1.6 + speed * 0.05, back.z * 1.6), { colour: '#c9d6de', size: 0.7 + v.sliding * 0.5, life: 0.8, alpha: 0.42, gravity: 3, grow: 2.4, sun });
-        for (let i = 0; i < 2; i++) fx.emit(p, v3(back.x, 2.2 + speed * 0.07, back.z), { kind: 'drop', colour: '#dcebf5', size: 0.09, life: 0.6, alpha: 0.8, gravity: 13, spread: 1.6, grow: 0, sun });
+        fx.emit(p, v3(back.x * 1.6, 1.6 + speed * 0.05, back.z * 1.6), { colour: '#c9d6de', size: 0.5 + v.sliding * 0.4, life: 0.6, alpha: 0.2, gravity: 3, grow: 1.8, sun });
+        fx.emit(p, v3(back.x, 1.6 + speed * 0.04, back.z), { kind: 'drop', colour: '#dcebf5', size: 0.05, life: 0.5, alpha: 0.5, gravity: 13, spread: 1.6, grow: 0, sun });
       } else if (v.mud > 0.4) {
         const up = v3(back.x, 3.4 + speed * 0.08, back.z);
         for (let i = 0; i < 2; i++) fx.emit(p, up, { kind: 'drop', colour: i ? '#5d3419' : '#7a4825', size: 0.15, life: 0.8, alpha: 1, gravity: 13, spread: 1.5, grow: 0, sun });

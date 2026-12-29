@@ -44,9 +44,9 @@ export function hold({ vehicle: v, controls }: Racer, route: Route, flat: (d: nu
 /** All holes in a road that people fly over. */
 export const holes = ({ gap, gaps = [] }: Way): Gap[] => [...(gap ? [gap] : []), ...gaps];
 
-/** Lets the weather of a map be there in full from now on, whatever the seed says. */
+/** Lets the weather of a map, or rain where it has none, be there in full from now on, whatever the seed says. */
 export function pour(race: Race): void {
-  const weather = Object.assign(Object.create(Weather.prototype), { race, what: race.track.map.weather, at: 0, since: -99 }) as Weather;
+  const weather = Object.assign(Object.create(Weather.prototype), { race, what: race.track.map.weather ?? 'rain', at: 0, since: -99 }) as Weather;
   Object.assign(race, { weather });
 }
 
