@@ -128,15 +128,18 @@ export function runawayGround(track: Track): TileLook {
         measure(vW, up);
         float far = length(vViewPosition), n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045);
         float close = 1.0 - smoothstep(60.0, 220.0, far);
-        vec4 dSand = surface(${LAYER.sand}.0, p * 0.17), dRoad = surface(${LAYER.gravel}.0, p * 0.3);
+        // How soft a line has to be, so that it does not flicker far away.
+        float soft = clamp(max(length(stepX.xz), length(stepY.xz)) * 0.7, 0.12, 2.5);
+        float r = smoothstep(0.17, 0.30, 1.0 - up.y + (n2 - 0.5) * 0.10), coal = smoothstep(0.18, 0.62, vLay.y + (n1 - 0.5) * 0.7 + (n2 - 0.5) * 0.5);
+        // How high the stones stick out moves the edge of a road by 0.25 metres at the most, and that of the rails by 0.45.
+        float from = min(vEdge.x, min(vEdge.y, vEdge.z)) + (n1 - 0.5) * 1.5 + (n2 - 0.5) * 0.7;
+        vec4 dSand = surface(${LAYER.sand}.0, p * 0.17, r > 0.0 || from + 0.25 > -soft), dRoad = surface(${LAYER.gravel}.0, p * 0.3, from < 2.85 || coal > 0.0 || vEdge.w < 4.6);
         vec3 col = mix(vec3(0.76,0.25,0.11), vec3(0.95,0.47,0.20), n1 * 0.45 + big * 0.65) * (1.0 + dSand.w * 0.8);
         // Dry washes leave pale tongues of sand between the stones.
         col = mix(col, vec3(1.0,0.66,0.38) * (1.0 + dSand.w * 0.6), smoothstep(0.54, 0.64, fb(p * vec2(0.09, 0.05) + 3.0)) * 0.55);
         // Bare rock on anything steep.
-        float hgt = 0.0, r = smoothstep(0.17, 0.30, 1.0 - up.y + (n2 - 0.5) * 0.10); vec3 bend = vec3(0.0);
+        float hgt = 0.0; vec3 bend = vec3(0.0);
         if (r + fwidth(r) > 0.0) col = mix(col, mesa(vW, up, far, hgt, bend), r);
-        // How soft a line has to be, so that it does not flicker far away.
-        float soft = clamp(max(length(stepX.xz), length(stepY.xz)) * 0.7, 0.12, 2.5);
         float wob = (n1 - 0.5) * 1.5 + (n2 - 0.5) * 0.7 + (dRoad.x - 0.5) * 0.5;
         float edge = min(vEdge.x, min(vEdge.y, vEdge.z)) + wob, road = smoothstep(soft, -soft, edge);
         float main1 = smoothstep(0.5, -0.5, vEdge.x + wob), cut1 = smoothstep(0.5, -0.5, vEdge.z + wob) * (1.0 - main1);
@@ -174,7 +177,6 @@ export function runawayGround(track: Track): TileLook {
         vec4 dStone = bed > 0.0 ? surface(${LAYER.gravel}.0, p * 0.62) : dRoad;
         col = mix(col, mix(vec3(0.40,0.33,0.31), vec3(0.66,0.57,0.52), n2) * (1.0 + dStone.w * 1.5) * mix(1.0, 0.72, smoothstep(1.5, 0.4, vEdge.w)), bed);
         // Coal dust.
-        float coal = smoothstep(0.18, 0.62, vLay.y + (n1 - 0.5) * 0.7 + (n2 - 0.5) * 0.5);
         col = mix(col, mix(vec3(0.115,0.105,0.115), vec3(0.24,0.21,0.21), n2) * (1.0 + dRoad.w * 1.1), coal * 0.90);
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.75));`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.62, coal);')

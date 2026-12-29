@@ -232,7 +232,10 @@ vec4 deep(float layer, vec2 p, vec2 dx, vec2 dy){
  * is 0 on average. A second, bigger and turned copy hides the repeats, and phones do without it. Inside of an `if` it has
  * to be told how far the place moves from one pixel to the next, to the side and up, because it cannot measure that there.
  */
-/** With `sun`, near things get the depth of `deep`. */
+/**
+ * With `sun`, near things get the depth of `deep`. That is by far the most work of all, so a ground with several layers says
+ * with `seen` which of them can show at this place. The others stay flat below what covers them.
+ */
 export const surfaceGlsl = (sun?: THREE.Vector3): string => /* glsl */ `
 uniform sampler2DArray uSurface;
 const mat2 TURNED = mat2(0.274, 0.167, -0.167, 0.274);
@@ -247,11 +250,14 @@ vec4 surfaceOf(vec4 a, vec4 b){
   return a;
 }
 ${sun ? deepGlsl(sun) : ''}
-vec4 surface(float layer, vec2 p, mat2 d);
-vec4 surface(float layer, vec2 p){
-  ${sun ? `mat2 d = mat2(dFdx(p), dFdy(p));
-  return slant.z > 0.0 ? deep(layer, p, d[0], d[1]) : surface(layer, p, d);` : `return surfaceOf(texture(uSurface, vec3(p, layer)), ${quality.fine ? 'texture(uSurface, vec3(TURNED * p + 0.37, layer))' : 'vec4(0.0)'});`}
+vec4 surface(float layer, vec2 p, bool seen){
+  // Most of the land is too far away for any depth, and this is much the cheapest way to read a picture.
+  vec4 even = surfaceOf(texture(uSurface, vec3(p, layer)), ${quality.fine ? 'texture(uSurface, vec3(TURNED * p + 0.37, layer))' : 'vec4(0.0)'});
+  ${sun ? `vec2 dx = dFdx(p), dy = dFdy(p);
+  if (seen && slant.z > 0.0) return deep(layer, p, dx, dy);` : ''}
+  return even;
 }
+vec4 surface(float layer, vec2 p){ return surface(layer, p, true); }
 vec4 surface(float layer, vec2 p, mat2 d){
   return surfaceOf(textureGrad(uSurface, vec3(p, layer), d[0], d[1]), ${quality.fine ? 'textureGrad(uSurface, vec3(TURNED * p + 0.37, layer), TURNED * d[0], TURNED * d[1])' : 'vec4(0.0)'});
 }
