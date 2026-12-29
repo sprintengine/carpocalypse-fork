@@ -40,6 +40,8 @@ interface Made {
   todo: GroundKind[];
   drawn: Set<GroundKind>;
   sent: Set<GroundKind>;
+  /** What the map on the screen shows. */
+  wanted: GroundKind[];
   /** The pictures that the graphics card has made room for. */
   there: Set<THREE.Texture>;
   waits: { kinds: GroundKind[]; ready: () => void }[];
@@ -57,13 +59,13 @@ function begin(): Made {
   hue.anisotropy = Math.max(1, quality.sharp / 4);
   const there = new Set<THREE.Texture>();
   for (const t of [form, hue]) t.onUpdate = () => void there.add(t);
-  return { form, hue, todo: [...GROUNDS], drawn: new Set(), sent: new Set(), there, waits: [] };
+  return { form, hue, todo: [...GROUNDS], drawn: new Set(), sent: new Set(), wanted: [], there, waits: [] };
 }
 
-/** Sends every ground that is new to the graphics card. What has room there already only gets the new ones. */
+/** Sends what the map shows and the graphics card does not have yet. What has room there already only gets the new ones. */
 function send(m: Made): void {
-  for (const kind of m.drawn) {
-    if (m.sent.has(kind)) continue;
+  for (const kind of m.wanted) {
+    if (!m.drawn.has(kind) || m.sent.has(kind)) continue;
     m.sent.add(kind);
     for (const t of [m.form, m.hue]) {
       if (m.there.has(t)) t.addLayerUpdate(LAYER[kind]);
@@ -91,6 +93,9 @@ export function drawSurfaces(map: MapId): Promise<void> | null {
   const first = !made;
   const m = surfaces();
   const kinds = SHOWN[map];
+  m.wanted = kinds;
+  // What is there already does not wait for the rest.
+  if (m.there.size) send(m);
   if (kinds.every((kind) => m.drawn.has(kind))) {
     send(m);
     return null;
@@ -119,9 +124,9 @@ function work(m: Made): void {
     }
     m.drawn.add(kind);
     const over = m.waits.filter(({ kinds }) => kinds.every((k) => m.drawn.has(k)));
-    if (!over.length) return;
+    // The first time, everything goes there at once.
+    if (over.length || m.there.size) send(m);
     m.waits = m.waits.filter((w) => !over.includes(w));
-    send(m);
     for (const { ready } of over) ready();
   };
   const next = (): void => {

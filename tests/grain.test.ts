@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { drawGrain, GROUNDS, HUE_RANGE } from '../src/render/grain';
-import { drawSurfaces, quality, resendSurfaces, surfaces } from '../src/render/surface';
+import { drawSurfaces, LAYER, quality, resendSurfaces, surfaces } from '../src/render/surface';
 
 describe('the close-up textures', () => {
   it.each(GROUNDS)('%s is as light as the colour of the map on average, and repeats without a seam', (kind) => {
@@ -34,12 +34,14 @@ describe('getting them on the screen', () => {
     await drawSurfaces('frost');
     const { form, sent, drawn, there } = surfaces();
     expect(drawn.size).toBe(GROUNDS.length);
-    expect([...sent].length).toBeGreaterThan(0);
+    expect([...sent].sort()).toEqual(['earth', 'rock', 'snow']);
     // As if the graphics card had it, and lost it again.
     for (const t of [form, surfaces().hue]) there.add(t);
     const before = form.version;
     expect(drawSurfaces('frost')).toBeNull();
-    expect(form.version === before || form.layerUpdates.size > 0).toBe(true);
+    expect(form.version).toBe(before);
+    expect(drawSurfaces('dunes')).toBeNull();
+    expect([...form.layerUpdates]).toEqual([LAYER.sand]);
     resendSurfaces();
     expect(form.layerUpdates.size).toBe(0);
     expect(there.size).toBe(0);
