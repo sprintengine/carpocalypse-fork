@@ -41,4 +41,4 @@ export class Quick {
 }
 
 /** How long a bot takes for a piece of road, about. */
-const seconds = (road: Sample[]): number => road.reduce((t, p, i) => (i ? t + Math.max(0, p.d - road[i - 1].d) / Math.min(PACE.top, p.vmax * PACE.bends) : 0), 0);
+const seconds = (road: Sample[]): number => road.reduce((t, p, i) => (i ? t + Math.max(0, p.d - road[i - 1].d) / Math.min(PACE.top * (p.top ?? 1), p.vmax * PACE.bends * Math.sqrt(p.grip ?? 1)) : 0), 0);

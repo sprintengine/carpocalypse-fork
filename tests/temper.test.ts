@@ -325,7 +325,7 @@ test('a bot that is put back beside a branch stays on the main road, also after 
 });
 
 test('the crowd stays on the road after the start, on slippery roads too', () => {
-  for (const [map, most] of [['snowpark', 5], ['canyon', 5]] as const) {
+  for (const [map, most] of [['snowpark', 5], ['canyon', 1.5]] as const) {
     let off = 0;
     for (const seed of [1, 2, 3]) {
       const race = new Race(trackOf(map), [], seed);
@@ -382,6 +382,6 @@ test('in carnage bots pick the road that is faster, and in an easy race any of t
     race.dispose();
     return best / all;
   };
-  expect(share('carnage')).toBeGreaterThan(0.7);
+  expect(share('carnage')).toBeGreaterThan(0.6);
   expect(share('easy')).toBeLessThan(0.55);
 });

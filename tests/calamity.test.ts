@@ -78,6 +78,13 @@ function meets(map: MapId, seed: number, careful: boolean): boolean {
   const p = track.net ? track.ahead(there, s, -230, []) : track.sampleAt(track.main, s - 230);
   const route = track.routes.find((q) => q.samples.includes(p))!;
   [r.s, r.route] = [p.s, route];
+  // They take the roads that lead there.
+  const lead = (q: Route | undefined): boolean => !!q && (q === there || !!q.next?.some((n) => track.net!.places[track.net!.ways.find((w) => w.name === n.name)!.from] < s && lead(n)));
+  if (track.net) r.branchPick = r.branchPick.map((k, i) => {
+    const at = track.routes.find((q) => q.end === i && q.next?.length);
+    const n = at?.next!.findIndex(lead) ?? -1;
+    return n < 0 ? k : n;
+  });
   r.vehicle.place(race['roadPoint'](p, 0, 1), Math.atan2(p.tx, p.tz), 20);
   for (let k = 0; k < 60 * 25; k++) {
     race.step();

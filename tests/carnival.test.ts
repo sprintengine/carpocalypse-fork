@@ -606,15 +606,15 @@ describe('the big wheel', () => {
   });
 
   test('is passed by most bots, on the side where there is more room', () => {
-    /** How many of 25 bots it hits. */
+    /** How many of 30 bots it hits. */
     const hits = (careful: boolean): number => {
       let n = 0;
-      for (const kind of KINDS) for (const late of [1, 3, 5, 7, 9]) {
+      for (const kind of KINDS) for (const late of [1, 2.5, 4, 5.5, 7, 8.5]) {
         const race = new Race(track, [kind], 3, 3, 1);
         const [me] = race.racers;
         race.time = 200;
         me.bot = true;
-        put(race, 0, mainAt(WHEEL.joins - 80), WHEEL.joins - 80, (late % 3) * 3 - 3, 22);
+        put(race, 0, mainAt(WHEEL.joins - 80), WHEEL.joins - 80, (Math.round(late) % 3) * 3 - 3, 22);
         me.progress += 2 * track.length;
         // They stay on the main road.
         me.branchPick = me.branchPick.map(() => 0);
@@ -644,8 +644,8 @@ test('nobody gets stuck beside the roads', () => {
     me.vehicle.place(v3(x, track.heightAt(x, z) + 1, z), Math.atan2(p.tx, p.tz), 6);
     me.bot = true;
     const from = me.progress;
-    // Some of them have to be put back on the road, which takes a while.
-    run(race, 24);
+    // Some of them have to be put back on the road, or wait until the clown opens his mouth, which takes a while.
+    run(race, 45);
     if (me.progress - from < 60) lost.push(`${me.vehicle.kind} beside ${ro.name} at ${d}, ${side}: ${(me.progress - from).toFixed()} m`);
     race.dispose();
   }

@@ -21,7 +21,7 @@ const DRIVE: Record<Bite, { bends: number; keep: number; room: number; waits: nu
 };
 /** How much faster anger makes them, and how much more than that when they are far behind. */
 const FURY = { pace: 1.12, chase: 0.18 };
-/** Below this much grip they keep to their lane in bends, and lift off when they slide towards the edge. */
+/** Below this much grip they lift off when they slide towards the edge. */
 const SLICK = 0.95;
 /** Whoever rams somebody stays this far from the edge of the road, in metres. */
 const EDGE = 2;
@@ -31,8 +31,8 @@ const CATCH = { hold: 6, late: 0.25, room: 1.2 };
 const LOOK = 5;
 /** With less grip than this they stay in their lane instead of cutting bends. The wet roads of the coast still hold well enough. */
 const GLAZE = 0.45;
-/** How much of a gain counts when they choose between roads, in seconds, and for how many metres from the start the crowd takes any road, because all of them do not fit into the fastest one. */
-const CHOICE = { gain: 1.5, crowd: 900 };
+/** How much of a gain counts when they choose between roads, in seconds, how often they still take a road that is much slower, compared with the fastest, so that none of them is ever empty, and for how many metres from the start the crowd takes any road, because all of them do not fit into the fastest one. */
+const CHOICE = { gain: 1.5, least: 0.3, crowd: 900 };
 /** How hard they count on braking before a bend, in m/s² on dry ground, how long they need to begin, in seconds, and how many seconds ahead they look. */
 const BRAKES = { hold: 6, late: 0.35, ahead: 3 };
 /** For so many seconds after the start they take bends with this much of the speed that the road says while somebody is so near, in metres. */
@@ -61,7 +61,7 @@ export class Bots {
     const heavy = isBig(r.vehicle.kind) ? 0.3 : 0.55;
     // Everybody takes a shortcut now and then, but in carnage they know which ones are worth it.
     const quick = Quick.of(this.race.track);
-    const worth = (loses: number, s: number): number => (this.race.bite === 'easy' || (s < CHOICE.crowd && this.race.time < CALM) ? 1 : Math.exp(-loses / CHOICE.gain));
+    const worth = (loses: number, s: number): number => (this.race.bite === 'easy' || (s < CHOICE.crowd && this.race.time < CALM) ? 1 : Math.max(CHOICE.least, Math.exp(-loses / CHOICE.gain)));
     const { net } = this.race.track;
     if (net) {
       // For every place, the number of the road to take from there.
@@ -357,7 +357,8 @@ export class Bots {
     if (this.race.pickups?.wise(r)) this.race.pickups.call(r);
     // Go for whoever they are after, instead of the empty road.
     // In a tight bend everybody has enough to do, unless it is a matter of honour.
-    const busy = !r.fury && this.aim(r, r.s + speed * 0.8).vmax * r.skill < speed;
+    const later = this.aim(r, r.s + speed * 0.8).vmax;
+    const busy = !r.fury && later * r.skill < speed;
     const ram = hunt && !slips && !gap && !busy && pit === null ? this.hunts.aim(r, hunt) : null;
     // Whoever is out for revenge does not care where the road ends.
     const wary = this.wary(r);
@@ -429,12 +430,13 @@ export class Bots {
     // Whoever has too much speed flies past the landing of a jump.
     const jump = [1, 1.5, 2, 2.5, ...(r.gold ? [3, 3.5, 4] : [])].some((t) => !this.aim(r, r.s + speed * t).solid);
     // Nobody blasts towards a bend that they have to brake for.
-    const soon = Math.min(limit, this.aim(r, r.s + speed * 0.8).vmax * wet * r.skill * bends);
-    const clear = !jump && danger > speed && join * wet > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * wet * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9) * drive.room;
+    const soon = Math.min(limit, later * wet * r.skill * bends);
+    const clear = !jump && danger > speed && join * wet > v.spec.vmax && later * wet * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9) * drive.room;
     const charge = !!ram?.near && !jump && bend.vmax * wet > speed;
     c.boost = r.fuel > (v.lit ? v.dregs : prey || hurry ? Math.min(0.1, drive.keep) : drive.keep) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge || (hurry && !jump && bend.vmax * wet * r.skill > speed * 1.1)) && !waits && !slips && speed < soon && pit === null;
     // In the crowd at the start every hit takes several others along.
-    const calm = this.race.time < this.hunts.calm(r) * (1 + ((r.id * 7) % 20) / 10);
+    // Whoever is about to go out cannot wait, nor can those who keep somebody behind them or are out for revenge.
+    const calm = !bars && !hurry && !r.fury && this.race.time < this.hunts.calm(r) * (1 + ((r.id * 7) % 20) / 20);
     c.bomb = !calm && this.chased(r, bars);
     // A hop goes where the bike is sliding to, and not where it points.
     const hop = { x: vel.x + v.fwd.x * HOP.forward, z: vel.z + v.fwd.z * HOP.forward };
