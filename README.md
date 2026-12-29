@@ -174,7 +174,7 @@ the vote decides. A room where nobody touches anything for two whole races waits
 
 ### Changing weather
 
-In about half of all races, the road does not stay dry. Rain comes with the last lap, and on Snow Park it starts to snow near the finish. A sign under the lap says so from the start. The road then holds about a quarter less. Chains make up for much of that, and soft tyres lose their extra pull. Under a roof the road stays dry. Storm Coast is wet enough as it is.
+In about half of all races, the road does not stay dry. Rain comes with the last lap, and on Snow Park it starts to snow near the finish. A sign under the lap says so from the start. The road then holds about a quarter less. Chains make up for much of that, and soft tyres lose their extra pull. Under a roof the road stays dry. Storm Coast is a little wet from the start, and its tarmac holds a tenth less than dry ground.
 
 ### The pit lane
 
