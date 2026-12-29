@@ -354,3 +354,28 @@ test('a vehicle that lands while its picture glides does not drop at the end', (
   do last = ease.pose(landed, flat).pos.y; while (ease.step(DT));
   expect(last).toBeLessThan(0.7);
 });
+
+test('a swap in the pit lane is not lost while the connection is down, and nobody swaps back', () => {
+  const { net, friends: [a, b] } = racing([HOME, WIFI], 'canyon', undefined, undefined, [['jeep', {}], ['jeep', { tyres: 'soft', pit: 'chained' }]]);
+  const server = [...net.rooms.values()][0]['race']!;
+  const tyres = (): unknown[] => [server, a.race!, b.race!].map((r) => r.racers[1].vehicle.fit.tyres);
+  net.run(3);
+  expect(tyres()).toEqual(['soft', 'soft', 'soft']);
+  b.cut();
+  b.race!.equip(1, { tyres: 'chained', pit: 'soft' }, true);
+  b.link.pit('chained');
+  net.run(4);
+  expect(b.sockets).toHaveLength(2);
+  expect(tyres()).toEqual(['chained', 'chained', 'chained']);
+  // The same news once more changes nothing.
+  b.link.pit('chained');
+  net.run(1);
+  expect(tyres()).toEqual(['chained', 'chained', 'chained']);
+  // The server swaps it back while it is at the wheel, and a new connection does not undo that.
+  server.equip(1, { tyres: 'soft', pit: 'chained' }, true);
+  b.cut();
+  net.run(4);
+  expect(b.sockets).toHaveLength(3);
+  expect(server.racers[1].vehicle.fit.tyres).toBe('soft');
+  expect(b.race!.racers[1].vehicle.fit.tyres).toBe('soft');
+});

@@ -281,6 +281,29 @@ test('the server drives with chains for whoever has them on, and whoever jumps i
   room.close();
 });
 
+test('the others hear what the pit lane has fitted, and it only works with a spare', () => {
+  const { room, people: [a, b], run } = meet(['jeep', 'jeep']);
+  room.hear(b.token, { t: 'gear', gear: { engine: 'tank', pit: 'ram' } });
+  begin(room, [a, b]);
+  const { race } = room as unknown as { race: Race };
+  const heard = (): Tell[] => a.told.filter((m) => m.t === 'fit');
+  room.hear(a.token, { t: 'pit', on: 'ram' });
+  expect(b.told.filter((m) => m.t === 'fit')).toEqual([]);
+  expect(race.racers[0].vehicle.fit.body).toBeUndefined();
+  a.told.length = 0;
+  room.hear(b.token, { t: 'pit', on: 'ram' });
+  expect(heard()).toEqual([{ t: 'fit', id: 1, fit: { engine: 'tank', body: 'ram' } }]);
+  expect(race.racers[1].vehicle.fit.body).toBe('ram');
+  // The same news again does not swap it back.
+  room.hear(b.token, { t: 'pit', on: 'ram' });
+  expect(heard()).toHaveLength(1);
+  // A bot has been there too.
+  race.events.push({ type: 'pit', id: 9, on: 'chained' });
+  run(0.1);
+  expect(heard().at(-1)).toMatchObject({ id: 9 });
+  room.close();
+});
+
 test('whoever takes over another vehicle gets the add-ons that they have for that one', () => {
   const { room, people: [a, b], run } = meet(['jeep', 'jeep']);
   begin(room, [a, b]);

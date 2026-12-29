@@ -63,7 +63,7 @@ export interface VehicleModel {
 }
 
 /** The tyres are part of the wheels, so the body is the same with all of them. With `lives` there is a spare wheel at the back that can be lost. */
-export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _, ...gear }: Outfit = {}, lives = false): VehicleModel {
+export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _, pit: __, ...gear }: Outfit = {}, lives = false): VehicleModel {
   const rubber = alwaysChained(kind) ? 'chained' : tyres;
   const look = livery(colour);
   const worn = `${colour % LIVERIES.length}-${Object.values(gear).filter(Boolean).join('-')}`;

@@ -1,4 +1,4 @@
-import { ADDONS_OF, fitFrom, slotOf, SLOTS, type Addon, type Fit, type Fits, type Slot } from './sim/addons';
+import { ADDONS_OF, fitFrom, slotOf, SLOTS, SPARES, type Addon, type Fit, type Fits, type Slot, type Spare } from './sim/addons';
 import { gearFrom, PARTS_OF, PLACES, type Gear, type Looks, type PartName, type Place } from './sim/gear';
 import type { Skulls } from './sim/maps/map';
 import { alwaysChained, KINDS, type VehicleKind } from './sim/vehicle';
@@ -24,6 +24,9 @@ export const wareOf = (a: Addon, kind: VehicleKind): Ware => (a === 'other' ? `o
 const WARES: readonly Ware[] = [...Object.values(ADDONS_OF).flat().filter((a) => a !== 'other'), ...KINDS.map((k): Ware => `other-${k}`)];
 /** The slots of a vehicle that something can go into. */
 export const slotsOf = (kind: VehicleKind): Slot[] => SLOTS.filter((s) => s !== 'tyres' || !alwaysChained(kind));
+/** What can go into a vehicle: something for each slot, and a spare for the pit lane. */
+export type Berth = Slot | 'pit';
+export const berthsOf = (kind: VehicleKind): Berth[] => [...slotsOf(kind), 'pit'];
 /** An amount as people read it. */
 export const cash = (n: number): string => `$${n.toLocaleString('en-US')}`;
 /** What each of their stunts in a race is worth, and the most that all of them add up to. */
@@ -81,7 +84,7 @@ export function keptFrom(text: string | null): Kept {
   const stored = (x?.fits && typeof x.fits === 'object' ? x.fits : {}) as Record<string, unknown>;
   const fits: Fits = {};
   for (const kind of KINDS) {
-    const fit = Object.fromEntries(Object.entries(old ? { tyres: 'chained' } : fitFrom(stored[kind])).filter(([s, a]) => slotsOf(kind).includes(s as Slot) && has(bought, a as Addon, kind))) as Fit;
+    const fit = Object.fromEntries(Object.entries(old ? { tyres: 'chained' } : fitFrom(stored[kind])).filter(([s, a]) => slotsOf(kind).includes(s === 'pit' ? slotOf(a as Addon) : s as Slot) && has(bought, a as Addon, kind))) as Fit;
     if (Object.keys(fit).length) fits[kind] = fit;
   }
   const whole = (n: unknown): number => (Number.isSafeInteger(n) && (n as number) > 0 ? (n as number) : 0);
@@ -160,17 +163,25 @@ export class Garage {
     this.onWear(this.gear);
   }
 
-  private setUp(k: Kept, slot: Slot, a: Addon | null): void {
+  /** What they could bring as a spare: everything of theirs that is not fitted. */
+  get spares(): Spare[] {
+    const { gear } = this;
+    return SPARES.filter((a) => slotsOf(this.kind).includes(slotOf(a)) && this.has(a) && gear[slotOf(a)] !== a);
+  }
+
+  private setUp(k: Kept, slot: Berth, a: Addon | null): void {
     const fit = { ...k.fits[this.kind], [slot]: a } as Fit;
     if (!a) delete fit[slot];
+    // The spare is on the vehicle now, so there is none any more.
+    if (slot !== 'pit' && a && fit.pit === a) delete fit.pit;
     this.testing = null;
     this.keep({ ...k, fits: { ...k.fits, [this.kind]: fit } });
     this.onWear(this.gear);
   }
 
   /** Fits an add-on, or nothing with null. What they do not own is only tried on. */
-  mount(slot: Slot, a: Addon | null): void {
-    if (!slotsOf(this.kind).includes(slot)) return;
+  mount(slot: Berth, a: Addon | null): void {
+    if (slot === 'pit' ? a && !this.spares.includes(a as Spare) : !slotsOf(this.kind).includes(slot)) return;
     if (a && !this.has(a)) this.testing = a;
     else this.setUp(this.kept, slot, a);
   }
