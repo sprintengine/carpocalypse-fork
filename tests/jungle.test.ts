@@ -108,8 +108,8 @@ test.each(BACK.map((root, i) => [i, root] as const))('root %i behind the great t
 
 test('twenty bots finish three laps, and each shortcut is worth one or two seconds', () => {
   const times: Record<string, number[]> = {};
-  // Within a single race a pile-up on one of the roads can change its usual time by a second, so this looks at three of them.
-  for (const seed of [1, 2, 3]) {
+  // Within a single race a pile-up on one of the roads can change its usual time by a second, so this looks at five of them. With three, one bad start on the cliff road was enough.
+  for (const seed of [1, 2, 3, 4, 5]) {
     // In carnage they push each other off all the time, which says nothing about the roads.
     const race = new Race(track, [], seed, undefined, undefined, 'easy');
     const at = race.racers.map(() => ({ name: '', since: 0 }));
@@ -138,5 +138,5 @@ test('twenty bots finish three laps, and each shortcut is worth one or two secon
     expect(slow - fast, cut).toBeGreaterThan(0.5);
     expect(slow - fast, cut).toBeLessThan(2.6);
   }
-  // Three whole races take a minute or more on a slow computer.
-}, 180_000);
+  // Five whole races take two minutes or more on a slow computer.
+}, 300_000);
