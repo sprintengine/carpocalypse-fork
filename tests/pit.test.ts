@@ -34,8 +34,9 @@ function through(fit: Fit, { map = 'canyon' as MapId, from = -0.3, beside = 0, m
     race.events = [];
   }
   const now = r.vehicle.fit;
+  const bombs = [r.armed, r.spare];
   race.dispose();
-  return { slowest, on, now };
+  return { slowest, on, now, bombs };
 }
 
 test.each(mapsFor('race'))('%s has a pit lane on a straight and wide road', (map) => {
@@ -98,4 +99,10 @@ test('the garage keeps a spare for each vehicle, and only what they own and have
   garage.mount('pit', 'charger');
   garage.mount('pit', null);
   expect(garage.gear.pit).toBeUndefined();
+});
+
+test('the bomb rack brings its second bomb along, and without the repair kit there is a bomb again', () => {
+  expect(through({ pit: 'rack' }).bombs).toEqual([true, true]);
+  expect(through({ body: 'jack' }).bombs).toEqual([false, false]);
+  expect(through({ body: 'jack', pit: 'ram' }).bombs).toEqual([true, false]);
 });

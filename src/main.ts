@@ -1493,6 +1493,7 @@ function frame(now: number): void {
     if (discs) discs.group.visible = !podium;
     banners?.draw(dt);
     if (banners) banners.group.visible = !podium;
+    if (pits) pits.group.visible = !podium;
     // Behind the podium nobody sees or hears the rest of the race.
     if (!podium) {
       for (const e of race.events) effects.handle(e, showing());
@@ -1500,7 +1501,7 @@ function frame(now: number): void {
       effects.landings(showing());
     }
     // The server hears of it, and tells the others.
-    if (link && race.events.some((e) => e.type === 'pit' && e.id === mine)) link.pit();
+    if (link) for (const e of race.events) if (e.type === 'pit' && e.id === mine) link.pit(e.on);
     pits?.tick(!!race.pits?.busy(me), race.time);
     race.events = [];
     if (!podium) hud.tick(showing());

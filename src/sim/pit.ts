@@ -154,7 +154,11 @@ export class Pits {
       if (at < PIT.fits || !v.fit.pit) continue;
       visit.done = true;
       const { pit } = v.fit;
+      const { body } = v.fit;
       race.equip(r.id, swapped(v.fit), true);
+      // The rack comes with one more bomb, and whoever gives the repair kit back gets the usual one.
+      if (pit === 'rack' && r.armed) r.spare = true;
+      else if (pit === 'rack' || (body === 'jack' && v.fit.body !== 'jack')) r.armed = true;
       race.events.push({ type: 'pit', id: r.id, on: pit });
     }
   }
@@ -163,7 +167,11 @@ export class Pits {
   lane(r: Racer): number | null {
     if (r.vehicle.fit.pit !== 'chained' || !this.race.weather?.since) return null;
     const { track } = this.race;
-    const next = this.lanes.find(({ route, samples }) => r.route === route && track.apart(r.s, samples[0].s) < EARLY && track.apart(r.s, samples[samples.length - 1].s) > 0);
-    return next?.lane ?? null;
+    const ways = r.route.next ?? [];
+    const next = this.lanes.find(({ route, samples }) => (r.route === route || ways.includes(route)) && track.apart(r.s, samples[0].s) < EARLY && track.apart(r.s, samples[samples.length - 1].s) > 0);
+    if (!next) return null;
+    // Where the road splits before the lane, they take the way that leads there.
+    if (next.route !== r.route) r.branchPick[r.route.end!] = ways.indexOf(next.route);
+    return next.lane;
   }
 }

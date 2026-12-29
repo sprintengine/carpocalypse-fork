@@ -1,5 +1,6 @@
 import type { Bite } from '../sim/cast';
-import type { Fit, Fits } from '../sim/addons';
+import type { Fit, Fits, Spare } from '../sim/addons';
+import { swapped } from '../sim/pit';
 import type { Gear } from '../sim/gear';
 import type { MapId, Mode } from '../sim/maps';
 import { racing } from '../sim/out';
@@ -207,7 +208,14 @@ export class Link {
       this.at.kept.setItem(`room-${m.code}`, m.token);
       this.onRoom(m);
     } else if (m.t === 'start') {
+      if (this.seed !== m.seed) this.pitted = null;
       this.seed = m.seed;
+      const own = m.fits[m.you];
+      if (this.pitted && own?.pit === this.pitted) {
+        // The connection was down when they were in the pit lane, so the server has not heard of it.
+        m.fits[m.you] = swapped(own);
+        this.ask({ t: 'pit', on: this.pitted });
+      }
       // They went back while the connection was down, so the server has not heard of it.
       if (m.seed === this.left) return this.ask({ t: 'back', seed: m.seed });
       this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late, m.faces, m.fuel, m.mode, m.fits, m.sides);
@@ -249,9 +257,12 @@ export class Link {
     if (this.ws?.readyState === OPEN) this.ws.send(JSON.stringify(m));
   }
 
-  /** Says that this player has been through the pit lane. */
-  pit(): void {
-    this.ask({ t: 'pit' });
+  /** What the pit lane has fitted for this player last, in this race. */
+  private pitted: Spare | null = null;
+  /** Says that this player has been through the pit lane, and what they have got there. */
+  pit(on: Spare): void {
+    this.pitted = on;
+    this.ask({ t: 'pit', on });
   }
 
   pick(kind: VehicleKind): void {
@@ -323,6 +334,7 @@ export class Link {
   back(): void {
     this.race = null;
     this.left = this.seed;
+    this.pitted = null;
     this.ask({ t: 'back', seed: this.seed ?? undefined });
   }
 

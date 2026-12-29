@@ -287,13 +287,13 @@ test('the others hear what the pit lane has fitted, and it only works with a spa
   begin(room, [a, b]);
   const { race } = room as unknown as { race: Race };
   const heard = (): Tell[] => a.told.filter((m) => m.t === 'fit');
-  room.hear(a.token, { t: 'pit' });
+  room.hear(a.token, { t: 'pit', on: 'ram' });
   expect([...heard(), ...b.told.filter((m) => m.t === 'fit')]).toEqual([]);
-  room.hear(b.token, { t: 'pit' });
+  room.hear(b.token, { t: 'pit', on: 'ram' });
   expect(heard()).toEqual([{ t: 'fit', id: 1, fit: { engine: 'tank', body: 'ram' } }]);
   expect(race.racers[1].vehicle.fit.body).toBe('ram');
-  // The slot was empty before, so there is nothing to swap back.
-  room.hear(b.token, { t: 'pit' });
+  // The same news again does not swap it back.
+  room.hear(b.token, { t: 'pit', on: 'ram' });
   expect(heard()).toHaveLength(1);
   // A bot has been there too.
   race.events.push({ type: 'pit', id: 9, on: 'chained' });

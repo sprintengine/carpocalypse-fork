@@ -190,7 +190,14 @@ export class Actors {
       // Another tyre or a plate on the nose shows as well, but not while somebody is out of their seat.
       if (old.kind === r.vehicle.kind && (old.fitted === fittedTo(r) || r.ragdoll || old.thrown)) return;
       this.drop(old);
-      this.list[i] = this.make(r);
+      const a = (this.list[i] = this.make(r));
+      if (old.kind !== r.vehicle.kind) return;
+      // It is still the same vehicle, so it stays dirty, and a wheel that is off does not come off again.
+      a.model.dirt.value = old.model.dirt.value;
+      a.lost = old.lost;
+      a.model.wheels.forEach((w, k) => {
+        for (const wheel of w.twin ? [w.spin, w.twin] : [w.spin]) wheel.visible = !(a.lost & (1 << (a.kind === 'bike' ? k * 2 : k)));
+      });
     });
   }
 

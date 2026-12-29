@@ -495,7 +495,8 @@ export class Room {
       this.tellRoom();
     } else if (data.t === 'pit') {
       const fit = this.race?.pits && this.race.racers[p.id]?.vehicle.fit;
-      if (!fit?.pit) return;
+      // The server may have been at the wheel for a moment, and then it is on already.
+      if (!fit?.pit || fit.pit !== data.on) return;
       this.race!.equip(p.id, swapped(fit), true);
       this.refit(p.id);
     } else if (data.t === 'jump') {
@@ -514,9 +515,9 @@ export class Room {
     }
   }
 
-  /** Tells the others what is fitted to somebody now. */
+  /** Tells everybody what is fitted to somebody now. Whoever said so themselves hears it as well, which changes nothing. */
   private refit(id: number): void {
-    for (const q of this.players) if (q.id >= 0 && q.id !== id) this.tell(q, { t: 'fit', id, fit: this.race!.racers[id].vehicle.fit });
+    for (const q of this.players) if (q.id >= 0) this.tell(q, { t: 'fit', id, fit: this.race!.racers[id].vehicle.fit });
   }
 
   /** They have nothing to do in this race any more, so they can vote. */
