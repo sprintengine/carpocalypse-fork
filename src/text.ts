@@ -397,14 +397,6 @@ export const TEXT = {
     rounds: 'Rounds survived',
   },
 
-  /** What comes down late in some races: on the sign from the start on, while it comes down, and in big words when it begins. */
-  weather: {
-    name: { rain: 'Rain', snow: 'Snow' },
-    lastLap: 'on the last lap',
-    later: 'near the finish',
-    slippery: 'Slippery road',
-    now: { rain: 'Rain! The road gets slippery', snow: 'Snow! The road gets slippery' },
-  },
   pit: {
     name: 'Pit lane',
     /** On the sign over the lane. */

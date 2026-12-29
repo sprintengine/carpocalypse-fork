@@ -18,7 +18,8 @@ const MISSED = 250;
 
 /**
  * The weather of a race. Every computer works it out by itself, from the seed and from how far the leader is, so nobody has
- * to be told. They may begin a moment apart, which makes no difference while the ground slowly gets wet.
+ * to be told. Two computers may begin a moment apart, which makes no difference while the ground slowly gets wet.
+ * No words or signs announce it, because it is meant to surprise the players.
  */
 export class Weather {
   /** When it began, or null while it is still dry. */
@@ -51,7 +52,6 @@ export class Weather {
       const lead = Math.max(...race.racers.map((r) => r.progress));
       if (lead < this.at) return;
       this.since = lead > this.at + MISSED ? race.time - WEATHER.comes : race.time;
-      if (lead <= this.at + MISSED) race.events.push({ type: 'weather', id: -1, what: this.what });
     }
     const { grip } = this;
     for (const { vehicle: v } of race.racers) v.sky = this.covered(v.pos.x, v.pos.z) ? 1 : grip;

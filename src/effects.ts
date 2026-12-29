@@ -114,7 +114,7 @@ export class Effects {
 
   /** How loud something is from here, from 0 to 1. */
   private heard(e: RaceEvent, { actors, demo }: Playing): number {
-    if (demo || e.type === 'reset' || e.type === 'fence' || e.type === 'flag' || e.type === 'round' || e.type === 'weather') return 0;
+    if (demo || e.type === 'reset' || e.type === 'fence' || e.type === 'flag' || e.type === 'round') return 0;
     const d = actors.list[e.id].model.root.position.distanceTo(this.camera.position);
     // Things sound much quieter further away.
     return Math.max(0, 1 - d / 70) ** 2;
@@ -396,10 +396,6 @@ export class Effects {
     // What lies in the crevasses of an arena in the snow is water.
     if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return this.handle({ ...e, type: 'splash' }, on);
     if (e.type === 'flag') return this.flagged(e, on);
-    if (e.type === 'weather') {
-      if (!demo) this.shout(TEXT.weather.now[e.what], true);
-      return;
-    }
     if (e.type === 'pit') {
       if (!demo && e.id === mine) {
         this.shout(TEXT.pit.fitted(TEXT.addons[e.on].name));

@@ -46,9 +46,9 @@ test('it begins with the last lap of the leader, and the road slowly gets slippe
   r.step();
   expect(r.weather!.since).toBeNull();
   a.progress = r.goal - r.track.length + 5;
-  r.events = [];
   r.step();
-  expect(r.events.filter((e) => e.type === 'weather')).toEqual([{ type: 'weather', id: -1, what: 'rain' }]);
+  expect(r.weather!.what).toBe('rain');
+  expect(r.weather!.since).not.toBeNull();
   expect(r.weather!.much).toBeLessThan(0.02);
   for (let t = 0; t < WEATHER.comes / 2; t += DT) r.step();
   expect(a.vehicle.sky).toBeGreaterThan(WEATHER.grip.rain);
@@ -58,13 +58,11 @@ test('it begins with the last lap of the leader, and the road slowly gets slippe
   r.dispose();
 });
 
-test('whoever comes into the race after that finds it in full, and hears nothing', () => {
+test('whoever comes into the race after that finds it in full', () => {
   const r = find('canyon');
   r.racers[0].progress = r.goal - 200;
-  r.events = [];
   r.step();
   expect(r.weather!.much).toBe(1);
-  expect(r.events.some((e) => e.type === 'weather')).toBe(false);
   r.dispose();
 });
 

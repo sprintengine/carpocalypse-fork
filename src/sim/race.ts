@@ -4,7 +4,7 @@ import { lerp, rng } from './noise';
 import { addBlockColliders, floodAt, type Mode } from './arena';
 import { Bombs, TOLD, type Bomb } from './bombs';
 import { Bounty } from './bounty';
-import { Weather, type Sky } from './weather';
+import { Weather } from './weather';
 import { Bots } from './bots';
 import { Calamity } from './calamity';
 import { CAST, characterOf, type Bite, type Character } from './cast';
@@ -90,7 +90,6 @@ export type RaceEvent =
   /** A bot has lost its temper, and is after somebody. */
   | { type: 'rage'; id: number; at: number }
   /** It begins to rain or to snow. Nobody in particular did it, so `id` is -1. */
-  | { type: 'weather'; id: -1; what: Sky }
   /** Somebody has a new add-on from the pit lane. */
   | { type: 'pit'; id: number; on: Spare }
   /** Somebody has a price on their head now, or `id` has wrecked the one who had it and gets the money. */
