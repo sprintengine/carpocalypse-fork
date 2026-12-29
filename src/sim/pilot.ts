@@ -333,7 +333,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     if (Math.abs(angle) > 1.3 && speed > 8) c.brake = 0.7;
     const straight = Math.abs(angle) < 0.2 && most > v.spec.vmax;
     const far = Math.hypot(tx, tz);
-    c.boost = v.grounded > 1 && r.fuel > (v.lit ? 0 : 0.25) && straight && (mind.jump || (mind.prey ? far > 6 : far > 24 && nav.roomAt(pos.x, pos.z) > 6));
+    c.boost = v.grounded > 1 && r.fuel > (v.lit ? v.dregs : 0.25) && straight && (mind.jump || (mind.prey ? far > 6 : far > 24 && nav.roomAt(pos.x, pos.z) > 6));
     c.bomb = this.bombs(r);
     c.move = race.moves.wise(r, (metres) => Math.abs(angle) < 0.2 && nav.clear(pos.x, pos.z, pos.x + v.fwd.x * metres, pos.z + v.fwd.z * metres, 4), mind.prey);
     if (!v.grounded) Object.assign(c, { throttle: 0.5, brake: 0, steer: 0, boost: false });

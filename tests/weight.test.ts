@@ -166,7 +166,7 @@ it.each([...CARS, 'bike' as const].flatMap((kind) => ['the big jump', 'before th
   const start = route.samples.filter((p) => p.d <= route.samples[gap - 1].d - 60).pop()!;
   for (const lane of [-4, -2.5, 0, 2.5, 4]) {
     const race = new Race(track, [kind], 1, 9, 1);
-    race.chain([0]);
+    race.equip(0, { tyres: 'chained' });
     while (race.time < 0.1) race.step();
     const { vehicle: v, controls } = Object.assign(race.racers[0], { s: start.s, route });
     v.place(v3(start.x - start.tz * lane, start.y + 1, start.z + start.tx * lane), Math.atan2(start.tx, start.tz), 25);

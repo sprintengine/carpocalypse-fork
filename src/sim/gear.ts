@@ -1,4 +1,6 @@
-/** What is bolted to a vehicle, one thing for each place. The `frame` is another bike, with chrome or all in black, and nobody sees it on anything else. Of the rest, only the chains on the tyres change how it drives. */
+import { fitFrom, type Fit } from './addons';
+
+/** What is bolted to a vehicle for its looks, one thing for each place. The `frame` is another bike, with chrome or all in black, and nobody sees it on anything else. What changes how it drives is in `addons.ts`. */
 export const PARTS_OF = {
   front: ['bar', 'wedge', 'plough'],
   sides: ['plates', 'chains', 'saws'],
@@ -7,9 +9,9 @@ export const PARTS_OF = {
   frame: ['chopper', 'black'],
 } as const;
 export type Place = keyof typeof PARTS_OF;
-/** The chains on the tyres are free, so they are not one of the parts that people buy. */
-export const CHAINED = 'chained';
-export type Gear = { [P in Place]?: (typeof PARTS_OF)[P][number] } & { tyres?: typeof CHAINED };
+export type Looks = { [P in Place]?: (typeof PARTS_OF)[P][number] };
+/** Everything that somebody has put on their vehicle: the parts and the add-ons. */
+export type Gear = Looks & Fit;
 /** What a vehicle wears: the parts, and even more chains and spikes on the angriest bots. */
 export type Outfit = Gear & { fury?: boolean };
 export type PartName = (typeof PARTS_OF)[Place][number];
@@ -34,5 +36,5 @@ export const gearOf = (id: number): Outfit => WORN[id % WORN.length];
 export function gearFrom(x: unknown): Gear {
   const all = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
   const parts = PLACES.flatMap((p) => ((PARTS_OF[p] as readonly unknown[]).includes(all[p]) ? [[p, all[p]]] : []));
-  return Object.fromEntries([...parts, ...(all.tyres === CHAINED ? [['tyres', CHAINED]] : [])]) as Gear;
+  return { ...Object.fromEntries(parts), ...fitFrom(x) } as Gear;
 }

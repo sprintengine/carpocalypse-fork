@@ -1,0 +1,70 @@
+import type { Character } from './cast';
+import type { VehicleKind } from './vehicle';
+
+/** What can be fitted to a vehicle, one thing for each slot. Each makes one thing better and another one worse, so none of them is better than an empty slot everywhere. `move` is the other special move of a vehicle. */
+export const ADDONS_OF = {
+  tyres: ['chained', 'solid', 'soft'],
+  engine: ['charger', 'tank', 'daredevil', 'redline'],
+  body: ['ram', 'rack', 'wings', 'magnet', 'jack'],
+  move: ['other'],
+} as const;
+export type Slot = keyof typeof ADDONS_OF;
+export const SLOTS = Object.keys(ADDONS_OF) as Slot[];
+export type Addon = (typeof ADDONS_OF)[Slot][number];
+/** What is fitted to one vehicle. */
+export type Fit = { [S in Slot]?: (typeof ADDONS_OF)[S][number] };
+export const slotOf = (a: Addon): Slot => SLOTS.find((s) => (ADDONS_OF[s] as readonly string[]).includes(a))!;
+
+/** Keeps only the add-ons that exist, whatever somebody sent or stored. */
+export function fitFrom(x: unknown): Fit {
+  const all = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  return Object.fromEntries(SLOTS.flatMap((s) => ((ADDONS_OF[s] as readonly unknown[]).includes(all[s]) ? [[s, all[s]]] : []))) as Fit;
+}
+
+/** Tyres without air: they hold `grip` times as well, no fire does anything to them, and a crash has to be `tough` times as hard to take a wheel off or to throw a rider. */
+export const SOLID = { grip: 0.9, tough: 1.6, rider: 1.2 };
+/** Soft tyres: on dry ground the engine pulls `pull` times as hard. On slippery ground they lose up to `lack` of their grip, and in full once the ground takes away `from` of it. */
+export const SOFT = { pull: 1.12, lack: 0.25, from: 0.3 };
+/** The special move is back in `again` times the time, and a full boost lasts `boost` times as long. */
+export const CHARGER = { again: 0.7, boost: 2 / 3 };
+export const TANK = { again: 1.4, boost: 1.4 };
+/** Whatever takes some courage fills `pays` times as much boost. A wreck empties it. */
+export const DAREDEVIL = { pays: 1.5 };
+/**
+ * The boost goes on when there is none left. The engine is too hot after `lasts` seconds of that and cuts out for `out` seconds.
+ * It cools down in `cools` seconds, and earns no boost until then.
+ */
+export const REDLINE = { lasts: 1.5, out: 3, cools: 5 };
+/** The plate on the nose: rams hit `hits` times as hard, and the engine pulls `pull` times as hard. */
+export const RAM_PLATE = { hits: 1.3, pull: 0.9 };
+/** So many bombs instead of one. Hits from the side and from behind hurt `weak` times as much. */
+export const RACK = { bombs: 2, weak: 1.3 };
+/** The nose turns in the air by up to `turn` radians a second, and the way that it flies follows. Landings may be `clean` times as far off. Every hit throws them `tossed` times as far. */
+export const WINGS = { turn: 1.1, answer: 5, follow: 1.4, clean: 1.6, tossed: 1.35 };
+/** Things on the road come from `reach` times as far, and missiles find them from `seen` times as far away. */
+export const MAGNET = { reach: 2, seen: 1.5 };
+/** A lost wheel is back after `back` times the time, and so are flat tyres. There is no bomb. */
+export const JACK = { back: 0.4 };
+
+/** The engine takes this much of the usual time for the special move, and this much longer for a boost. */
+export const againOf = ({ engine }: Fit): number => (engine === 'charger' ? CHARGER.again : engine === 'tank' ? TANK.again : 1);
+export const lastsOf = ({ engine }: Fit): number => (engine === 'charger' ? CHARGER.boost : engine === 'tank' ? TANK.boost : 1);
+export const tossedOf = ({ body }: Fit): number => (body === 'wings' ? WINGS.tossed : 1);
+/** How many bombs somebody has at the start of a round. */
+export const bombsOf = ({ body }: Fit): number => (body === 'rack' ? RACK.bombs : body === 'jack' ? 0 : 1);
+export const weakOf = ({ body }: Fit): number => (body === 'rack' ? RACK.weak : 1);
+
+/**
+ * What a bot drives with. The furious ones pick what hits people, the calm ones what gets them round in one piece, and the cunning
+ * ones what brings back their tricks. Two of the same kind and temper still differ, because the number of the bot decides between two choices.
+ */
+export function fitOf({ temper, sly }: Pick<Character, 'temper' | 'sly'>, kind: VehicleKind, id: number): Fit {
+  const odd = id % 2 === 1;
+  const tyres = kind === 'truck' ? undefined : temper < 0.35 ? (odd ? 'chained' : 'solid') : temper > 0.75 ? (odd ? 'solid' : undefined) : 'soft';
+  const engine = sly >= 0.6 ? 'charger' : temper < 0.35 ? 'tank' : temper > 0.75 ? (odd ? 'redline' : 'charger') : 'daredevil';
+  const body = temper > 0.75 ? (sly >= 0.6 ? 'rack' : 'ram') : temper < 0.35 ? (odd ? 'magnet' : 'jack') : odd ? 'magnet' : 'wings';
+  // Slam, ring and glide keep others away or get out of trouble. The rockets and the barrels attack.
+  const attacks = kind === 'jeep' || kind === 'tanker';
+  const other = temper < 0.35 ? !attacks : temper > 0.75 ? attacks && odd : odd;
+  return { ...(tyres && { tyres }), engine, body, ...(other && { move: 'other' as const }) };
+}

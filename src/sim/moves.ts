@@ -1,12 +1,13 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { againOf, JACK, MAGNET, tossedOf } from './addons';
 import { clamp, lerp } from './noise';
 import { racing } from './out';
 import type { Moving, Race, Racer } from './race';
 import { WATER_Y } from './track';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, type V3 } from './vec';
-import { chainedTop, FLAT, fireproof, G_WORLD, type VehicleKind } from './vehicle';
+import { chainedTop, DAZED, FLAT, fireproof, G_WORLD, GRAVITY, type VehicleKind } from './vehicle';
 
-export type Move = 'missile' | 'hop' | 'fire' | 'flip' | 'oil';
+export type Move = 'missile' | 'hop' | 'fire' | 'flip' | 'oil' | 'rockets' | 'glide' | 'ring' | 'slam' | 'barrels';
 /** The special move of each vehicle, and how many seconds of the race it takes to be ready again. */
 export const MOVES: Record<VehicleKind, { move: Move; again: number }> = {
   jeep: { move: 'missile', again: 16 },
@@ -15,9 +16,22 @@ export const MOVES: Record<VehicleKind, { move: Move; again: number }> = {
   truck: { move: 'flip', again: 10 },
   tanker: { move: 'oil', again: 17 },
 };
-export const moveOf = (r: Racer): Move => MOVES[r.vehicle.kind].move;
+/** The other special move of each vehicle, which people can fit instead. */
+export const OTHERS: Record<VehicleKind, { move: Move; again: number }> = {
+  jeep: { move: 'rockets', again: 14 },
+  bike: { move: 'glide', again: 12 },
+  buggy: { move: 'ring', again: 13 },
+  truck: { move: 'slam', again: 11 },
+  tanker: { move: 'barrels', again: 17 },
+};
+const using = ({ vehicle: { kind, fit } }: Racer): { move: Move; again: number } => (fit.move ? OTHERS : MOVES)[kind];
+export const moveOf = (r: Racer): Move => using(r).move;
+/** Their move goes after somebody, and a bracket shows whom. */
+export const aims = (r: Racer): boolean => moveOf(r) === 'missile' || moveOf(r) === 'rockets';
+/** How many seconds their move takes to be ready again, with what is fitted to their vehicle. */
+export const waits = (r: Racer): number => using(r).again * againOf(r.vehicle.fit);
 /** Whether their move leaves something on the road for others to drive through. */
-const lays = (r: Racer): boolean => moveOf(r) === 'fire' || moveOf(r) === 'oil';
+const lays = (r: Racer): boolean => ['fire', 'oil', 'ring', 'barrels'].includes(moveOf(r));
 /** How ready everybody is at the start, so that the first bend is not all fireworks. */
 export const CHARGED = 0.4;
 
@@ -50,6 +64,19 @@ export const OIL = { seconds: 1.8, fresh: 1.2, gap: 2.4, lasts: 30, wide: 2.2, s
  * how fast, in m/s, and `roll` how fast they turn over, in radians a second.
  */
 export const FLIP = { seconds: 0.15, far: 5, wide: 0.9, tall: 2.4, up: 10.5, on: 3, roll: 2.4, power: 0.3 };
+/** Two small rockets, `apart` metres to each side. They go after two vehicles, or both after the same one, and leave them slower for a while. No wheel comes off. */
+export const ROCKETS = { apart: 0.7, power: 0.35, hurts: 0.24, reach: 4 };
+/** A long jump of the bike, on jets that hold it up for much longer. */
+export const GLIDE = { up: 6.6, forward: 3, seconds: 1.5, burst: 3.2, top: 1.12 };
+/** The car burns all around for `seconds`. The tyres of whoever gets nearer than `reach` metres to its side catch fire. It drives as fast as before. */
+export const RING = { seconds: 3, reach: 2.6 };
+/** The truck slams the ground, and everybody up to `reach` metres from its middle is pushed away by `push` m/s. */
+export const SLAM = { reach: 10, push: 9.5, up: 2.2, turn: 1.6, power: 0.24, tall: 3 };
+/**
+ * The tanker lets `count` burning barrels roll off its back, one every `every` seconds, `apart` metres beside each other. They roll after it at `keep` times its speed,
+ * and slow down by `drag` of that each second. One that is hit blows up like a weak bomb, and costs a wheel. They burn out after `lasts` seconds.
+ */
+export const BARRELS = { count: 3, every: 0.3, apart: 2.4, keep: 0.42, drag: 0.12, lasts: 6, safe: 0.25, high: 0.5, power: 0.75, hurts: 0.7, reach: 6 };
 /** A bot leaves people alone who were hit less than so many seconds ago, so that nobody is hit by one after the other. A cunning one waits for less time, and a furious one for hardly any. */
 const MERCY = { plain: 22, sly: 13, fury: 4 };
 /** One of so many bots is a rival, on whom another bot spends its special move in a race. */
@@ -63,7 +90,8 @@ const REACH = 40;
 /** Bikes that are this cunning jump over bombs, fire and oil. */
 const CUNNING = 0.4;
 
-export interface Missile { id: number; owner: number; pos: V3; vel: V3; age: number; /** Whom it is after, or null when it only flies ahead. */ at: number | null }
+export interface Missile { id: number; owner: number; pos: V3; vel: V3; age: number; /** Whom it is after, or null when it only flies ahead. */ at: number | null; /** It is one of two small ones. */ small?: boolean }
+export interface Barrel { id: number; owner: number; pos: V3; vel: V3; age: number }
 /** Something that somebody has left on the road, and at what time of the race. */
 export interface Spot { id: number; owner: number; pos: V3; born: number; age: number; /** For a puddle that burns: at what time it caught fire, and whose fire that was. */ lit?: { at: number; by: number } }
 
@@ -75,6 +103,9 @@ export class Moves {
   readonly missiles: Missile[] = [];
   readonly flames: Spot[] = [];
   readonly pools: Spot[] = [];
+  readonly barrels: Barrel[] = [];
+  /** How many barrels of this move each tanker has let go. */
+  private readonly rolled = new Map<number, number>();
   /** When each racer was last hit by a move. */
   private readonly struckAt: number[] = [];
   private readonly burntAt: number[] = [];
@@ -92,7 +123,7 @@ export class Moves {
 
   /** Whether a move could be used now. */
   ready(r: Racer): boolean {
-    return r.charge >= 1 && this.can(r) && (moveOf(r) !== 'hop' || r.vehicle.airTime < 0.25);
+    return r.charge >= 1 && this.can(r) && (r.vehicle.kind !== 'bike' || r.vehicle.airTime < 0.25);
   }
 
   private can(r: Racer): boolean {
@@ -106,16 +137,16 @@ export class Moves {
     return this.race.foes(r, o) && o.vehicle.crewed && !o.burn && !o.wait && racing(o) && !rules?.held(o) && !rules?.safe(o);
   }
 
-  /** Whom a missile from here would go after. */
-  target(r: Racer): Racer | null {
+  /** Whom a missile from here would go after. With `but` it looks for another one. */
+  target(r: Racer, but?: Racer): Racer | null {
     const { pos, fwd } = r.vehicle;
     let [best, least]: [Racer | null, number] = [null, Infinity];
     for (const o of this.race.racers) {
-      if (!this.open(r, o)) continue;
+      if (o === but || !this.open(r, o)) continue;
       const way = sub(o.vehicle.pos, pos);
       const ahead = way.x * fwd.x + way.z * fwd.z;
       const side = Math.abs(way.x * -fwd.z + way.z * fwd.x);
-      if (ahead < MISSILE.near || ahead > MISSILE.far || side > MISSILE.wide + ahead * MISSILE.cone || Math.abs(way.y) > MISSILE.tall) continue;
+      if (ahead < MISSILE.near || ahead > MISSILE.far * (o.vehicle.fit.body === 'magnet' ? MAGNET.seen : 1) || side > MISSILE.wide + ahead * MISSILE.cone || Math.abs(way.y) > MISSILE.tall) continue;
       const far = ahead + side * 4 - (this.race.rules?.nearer(r, o) ?? 0);
       if (far < least && this.sees(pos, o.vehicle.pos)) [best, least] = [o, far];
     }
@@ -144,10 +175,21 @@ export class Moves {
     return at.z > spec.half.z * 0.5 && at.z - deep < spec.half.z + FLIP.far - 2 && Math.abs(at.x) < spec.half.x + FLIP.wide + w.spec.half.x && Math.abs(at.y) < FLIP.tall && this.sees(pos, w.pos);
   }
 
+  /** Whether the slam of a truck reaches somebody. */
+  private beside(r: Racer, o: Racer): boolean {
+    const [a, b] = [r.vehicle.pos, o.vehicle.pos];
+    return Math.hypot(a.x - b.x, a.z - b.z) < SLAM.reach && Math.abs(a.y - b.y) < SLAM.tall && this.sees(a, b);
+  }
+
   /** Whom the move would hit or go after if it were used now. */
   prey(r: Racer): Racer[] {
     const move = moveOf(r);
     if (move === 'missile') return [this.target(r)].filter((o) => o !== null);
+    if (move === 'rockets') {
+      const first = this.target(r);
+      return [first, first && this.target(r, first)].filter((o) => o !== null);
+    }
+    if (move === 'slam') return this.race.racers.filter((o) => this.open(r, o) && this.beside(r, o));
     return move === 'flip' ? this.race.racers.filter((o) => this.open(r, o) && this.reaches(r, o)) : [];
   }
 
@@ -163,18 +205,31 @@ export class Moves {
       if (this.wall(from, pos)) pos = from;
       const flat = norm(v3(v.fwd.x, 0, v.fwd.z));
       this.missiles.push({ id: this.count++, owner: r.id, pos, vel: mul(flat, Math.max(MISSILE.pace, v.speed + MISSILE.faster)), age: 0, at: whom[0] ?? null });
-    } else if (move === 'hop') {
+    } else if (move === 'rockets') {
+      const flat = norm(v3(v.fwd.x, 0, v.fwd.z));
+      for (const side of [1, -1]) {
+        const from = add(v.pos, rotate(v.rot, v3(0, 1.1, 0)));
+        let pos = add(v.pos, rotate(v.rot, v3(side * ROCKETS.apart, 1.1, v.spec.half.z + 0.4)));
+        if (this.wall(from, pos)) pos = from;
+        this.missiles.push({ id: this.count++, owner: r.id, pos, vel: mul(flat, Math.max(MISSILE.pace, v.speed + MISSILE.faster)), age: 0, at: (side > 0 ? whom[0] : whom[1] ?? whom[0]) ?? null, small: true });
+      }
+    } else if (move === 'barrels') this.rolled.set(r.id, 0);
+    else if (move === 'hop' || move === 'glide') {
+      const jump = move === 'hop' ? HOP : GLIDE;
       const now = v.body.linvel();
       // What falls faster jumps harder and for a shorter time, so that it gets just as high.
       const quick = Math.sqrt(v.weight.fall);
-      v.jet = HOP.seconds / quick;
-      if (!this.race.rules?.laden(r)) this.burst(r, HOP.burst, HOP.top);
-      if (!r.remote) v.body.setLinvel(v3(now.x + v.fwd.x * HOP.forward, Math.max(0, now.y) + HOP.up * quick, now.z + v.fwd.z * HOP.forward), true);
+      v.jet = jump.seconds / quick;
+      if (!this.race.rules?.laden(r)) this.burst(r, jump.burst, jump.top);
+      if (!r.remote) v.body.setLinvel(v3(now.x + v.fwd.x * jump.forward, Math.max(0, now.y) + jump.up * quick, now.z + v.fwd.z * jump.forward), true);
     } else if (move === 'fire' && !this.race.rules?.laden(r)) {
       // Whoever carries a flag is not allowed to go faster, but the road burns all the same.
       this.burst(r, FIRE.seconds, FIRE.top);
     }
-    for (const id of whom) if (move === 'flip') this.flip(r, this.race.racers[id]);
+    for (const id of whom) {
+      if (move === 'flip') this.flip(r, this.race.racers[id]);
+      if (move === 'slam') this.shove(r, this.race.racers[id]);
+    }
   }
 
   private burst(r: Racer, seconds: number, top: number): void {
@@ -187,7 +242,7 @@ export class Moves {
   /** Whether to believe another computer that the move of `r` was for `o`. */
   private may(r: Racer, o: Racer): boolean {
     // Who is a friend changes while people infect each other, and the news of that may come first.
-    return (!!this.race.infected || this.race.foes(r, o)) && (moveOf(r) !== 'flip' || len(sub(o.vehicle.pos, r.vehicle.pos)) < REACH);
+    return (!!this.race.infected || this.race.foes(r, o)) && (r.vehicle.kind !== 'truck' || len(sub(o.vehicle.pos, r.vehicle.pos)) < REACH);
   }
 
   /** Another computer says how often somebody has used their move, and on whom the last time. `seen` is how many refills they had heard of then. With `old` that is no news. */
@@ -226,7 +281,7 @@ export class Moves {
     const { racers } = this.race;
     for (const r of racers) {
       r.used += dt;
-      r.charge = Math.min(1, r.charge + (this.race.time > 0 ? dt / (this.race.rules?.again(r) ?? MOVES[r.vehicle.kind].again) : 0));
+      r.charge = Math.min(1, r.charge + (this.race.time > 0 ? dt / (this.race.rules?.again(r) ?? waits(r)) : 0));
       if (r.controls.move && !r.remote && this.ready(r)) this.use(r, this.prey(r).map((o) => o.id));
       // One press is one move.
       r.controls.move = false;
@@ -234,8 +289,10 @@ export class Moves {
       if (move === 'flip' && !r.remote && r.used < FLIP.seconds) this.swing(r);
       if (move === 'fire' && r.used < FIRE.seconds) this.lay(r, this.flames, FIRE.gap);
       if (move === 'oil' && r.used < OIL.seconds) this.lay(r, this.pools, OIL.gap);
+      if (move === 'barrels') this.unload(r);
     }
     for (const m of [...this.missiles]) this.fly(m, dt);
+    for (const b of [...this.barrels]) this.roll(b, dt);
     for (const [list, most] of [[this.flames, FIRE.burns], [this.pools, OIL.lasts]] as const) for (const f of [...list]) {
       // A page that slept makes up for the time that it missed without any steps, and this must not lie there for longer than for everybody else.
       f.age = this.race.time - f.born;
@@ -243,10 +300,65 @@ export class Moves {
     }
     this.kindle();
     for (const r of racers) {
-      if (this.flames.length || this.pools.length) this.scorch(r);
+      this.scorch(r);
       if (this.pools.length) this.grease(r);
       this.singe(r, dt);
     }
+  }
+
+  /** Whether a car burns all around at the moment. */
+  ringed(r: Racer): boolean {
+    return moveOf(r) === 'ring' && r.uses > 0 && r.used < RING.seconds && r.vehicle.crewed && !r.vehicle.damp && !r.burn && !r.wait;
+  }
+
+  /** Lets the next barrel go. */
+  private unload(r: Racer): void {
+    const n = this.rolled.get(r.id) ?? BARRELS.count;
+    const v = r.vehicle;
+    if (n >= BARRELS.count || r.used < n * BARRELS.every) return;
+    this.rolled.set(r.id, v.crewed ? n + 1 : BARRELS.count);
+    if (!v.crewed) return;
+    const flat = norm(v3(v.fwd.x, 0, v.fwd.z));
+    const pos = add(v.pos, rotate(v.rot, v3((n - (BARRELS.count - 1) / 2) * BARRELS.apart, 0.4, -v.spec.half.z - 0.8)));
+    this.barrels.push({ id: this.count++, owner: r.id, pos, vel: mul(flat, Math.max(4, v.speed * BARRELS.keep)), age: 0 });
+  }
+
+  private roll(b: Barrel, dt: number): void {
+    const { racers, track } = this.race;
+    b.age += dt;
+    const keep = 1 - BARRELS.drag * dt;
+    b.vel = v3(b.vel.x * keep, b.vel.y - GRAVITY * dt, b.vel.z * keep);
+    let next = add(b.pos, mul(b.vel, dt));
+    // It stops at whatever is in its way.
+    if (this.wall(b.pos, v3(next.x, b.pos.y, next.z))) {
+      next = v3(b.pos.x, next.y, b.pos.z);
+      b.vel = v3(0, b.vel.y, 0);
+    }
+    const floor = track.floorAt(next.x, next.y, next.z) + BARRELS.high;
+    if (next.y < floor) {
+      next.y = floor;
+      b.vel.y = Math.max(0, b.vel.y);
+    }
+    b.pos = next;
+    const hit = b.age > BARRELS.safe ? racers.find((o) => this.open(racers[b.owner], o) && this.meets(o, b.pos)) : undefined;
+    const drowned = next.y < this.race.lavaAt(next.x, next.z);
+    if (!hit && !drowned && b.age < BARRELS.lasts) return;
+    this.barrels.splice(this.barrels.indexOf(b), 1);
+    if (drowned) return;
+    if (hit) this.strike(racers[b.owner], hit, 0);
+    this.race.bombs.blast(b.pos, racers[b.owner], hit, BARRELS.power, BARRELS.reach, BARRELS.hurts);
+  }
+
+  /** The slam of `r` pushes somebody away. */
+  private shove(r: Racer, o: Racer): void {
+    this.strike(r, o, SLAM.power);
+    if (o.remote || o.burn || o.wait) return;
+    const v = o.vehicle;
+    const k = clamp((1400 / v.spec.mass) ** 0.25, 0.85, 1.15) * tossedOf(v.fit);
+    const way = sub(v.pos, r.vehicle.pos);
+    const flat = Math.hypot(way.x, way.z) || 1;
+    v.body.setLinvel(add(v.body.linvel(), v3((way.x / flat) * SLAM.push * k, SLAM.up * k, (way.z / flat) * SLAM.push * k)), true);
+    v.body.setAngvel(add(v.body.angvel(), v3(0, (o.id % 2 ? 1 : -1) * SLAM.turn * k, 0)), true);
   }
 
   /** Sets the oil alight that touches a flame, burning tyres or other burning oil. */
@@ -260,6 +372,7 @@ export class Moves {
     for (const p of dark) {
       const by = this.flames.find((f) => near(p, f.pos, OIL.wide + FIRE.wide / 2))?.owner
         ?? hot.find((q) => near(p, q.pos, OIL.next))?.lit!.by
+        ?? racers.find((r) => this.ringed(r) && near(p, r.vehicle.pos, OIL.wide + RING.reach + r.vehicle.spec.half.x))?.id
         ?? torches.find((r) => near(p, r.vehicle.pos, OIL.wide + r.vehicle.spec.half.x))?.vehicle.burntBy;
       if (by === undefined) continue;
       p.lit = { at: time, by };
@@ -275,7 +388,7 @@ export class Moves {
     // New tyres that catch fire at once last as long as the first ones.
     this.heat[r.id] = v.scorched && !v.flat ? (this.heat[r.id] ?? 0) + dt : 0;
     // Only the computer that drives a vehicle decides this, and the others copy it.
-    if (!r.remote && v.crewed && !v.flat && this.heat[r.id] > FIRE.pops && !this.race.rules?.tough(r)) v.flat = FLAT.seconds;
+    if (!r.remote && v.crewed && !v.flat && this.heat[r.id] > FIRE.pops && !this.race.rules?.tough(r)) v.flat = FLAT.seconds * (v.fit.body === 'jack' ? JACK.back : 1);
     if (v.flat && !this.popped[r.id]) this.race.events.push({ type: 'pop', id: r.id, at: v.pos });
     this.popped[r.id] = !!v.flat;
     if (v.doused) this.race.events.push({ type: 'doused', id: r.id, at: v.pos });
@@ -294,7 +407,7 @@ export class Moves {
     this.strike(r, o, FLIP.power);
     if (o.remote || o.burn || o.wait) return;
     const v = o.vehicle;
-    const k = clamp((1400 / v.spec.mass) ** 0.25, 0.85, 1.15);
+    const k = clamp((1400 / v.spec.mass) ** 0.25, 0.85, 1.15) * tossedOf(v.fit);
     const now = v.body.linvel();
     const way = r.vehicle.fwd;
     // What falls faster is thrown harder, so that it gets just as high.
@@ -320,10 +433,10 @@ export class Moves {
   private scorch(o: Racer): void {
     const v = o.vehicle;
     const { time, racers } = this.race;
-    if (!v.grounded || v.damp || fireproof(v.kind) || v.scorched > FIRE.scorch - 0.1) return;
+    if (!v.grounded || v.damp || fireproof(v) || v.scorched > FIRE.scorch - 0.1) return;
     const f = this.touches(o, this.flames, FIRE.wide) ?? this.touches(o, this.pools.filter((p) => p.lit), OIL.wide);
-    if (!f) return;
-    const owner = racers[f.lit?.by ?? f.owner];
+    const owner = f ? racers[f.lit?.by ?? f.owner] : racers.find((r) => this.ringed(r) && this.open(r, o) && this.warms(r, o));
+    if (!owner) return;
     if (time - (this.searedAt[o.id] ?? -9) > FIRE.scorch) this.trap(owner, o);
     this.searedAt[o.id] = time;
     // Their own computer says whether their tyres burn. Otherwise oil that they set alight would burn for some and not for others.
@@ -336,6 +449,12 @@ export class Moves {
     if (time - (this.burntAt[o.id] ?? -9) < FIRE.again) return;
     this.burntAt[o.id] = time;
     this.race.rules?.bombed(o, FIRE.hurts, owner);
+  }
+
+  /** Whether the fire around a car reaches somebody. */
+  private warms(r: Racer, o: Racer): boolean {
+    const [a, b] = [r.vehicle.pos, o.vehicle.pos];
+    return Math.hypot(a.x - b.x, a.z - b.z) < RING.reach + r.vehicle.spec.half.x + o.vehicle.spec.half.x && Math.abs(a.y - b.y) < 2.5;
   }
 
   /** Puts oil on the tyres of whoever drives through a puddle. */
@@ -391,7 +510,10 @@ export class Moves {
     if (!hit && !wall && m.age < MISSILE.life && !caught) return;
     this.missiles.splice(this.missiles.indexOf(m), 1);
     if (hit) this.strike(racers[m.owner], hit, 0);
-    this.race.bombs.blast(m.pos, racers[m.owner], hit, MISSILE.power, MISSILE.reach, caught ? 0 : MISSILE.hurts);
+    if (m.small) {
+      if (hit) hit.vehicle.dazed = DAZED.seconds;
+      this.race.bombs.blast(m.pos, racers[m.owner], hit, ROCKETS.power, ROCKETS.reach, ROCKETS.hurts, false);
+    } else this.race.bombs.blast(m.pos, racers[m.owner], hit, MISSILE.power, MISSILE.reach, caught ? 0 : MISSILE.hurts);
   }
 
   /** Whether a missile has flown into oil that has only just come out of a tanker, in a game in which that stops it. Its blast still shoves, but it hurts nobody. */
@@ -419,7 +541,7 @@ export class Moves {
     if (pays) this.race.praise(r);
     if (power) this.race.rules?.bombed(o, power, r);
     // A missile makes them angry with its blast.
-    if (moveOf(r) !== 'missile') this.race.feuds.wrong(o, r, moveOf(r) === 'flip' ? 0.8 : 0.4);
+    if (!aims(r) && moveOf(r) !== 'barrels') this.race.feuds.wrong(o, r, moveOf(r) === 'flip' ? 0.8 : 0.4);
   }
 
   /** Whether a missile is after somebody. */
@@ -439,6 +561,7 @@ export class Moves {
     // In an easy game they forget about it most of the time.
     if (bite === 'easy' && (Math.floor(time / 5) + r.id) % 3) return false;
     const { pos, fwd, speed, kind, grounded } = r.vehicle;
+    const move = moveOf(r);
     const mercy = r.fury || this.race.rules?.marked === r ? MERCY.fury : lerp(MERCY.plain, MERCY.sly, r.mind?.sly ?? 0.4) * (bite === 'easy' ? 1.5 : 1);
     // In a race the bots would only hold each other up, so they keep it for people, for whoever made them furious, and for a few rivals among themselves.
     const rival = (o: Racer): boolean => bite === 'easy' || !!this.race.rules || !o.bot || r.fury?.at === o.id || (o.id + r.id) % RIVALS === 0;
@@ -447,6 +570,11 @@ export class Moves {
       const o = this.target(r);
       // Whoever is furious keeps it for the one who made them so.
       return !!o && fair(o) && (!r.fury || o === prey) && len(sub(o.vehicle.pos, pos)) > 12;
+    }
+    // The slam is for getting rid of somebody beside or behind them, or for two at once.
+    if (move === 'slam') {
+      const near = this.prey(r).filter(fair);
+      return near.length > 1 || near.some((o) => o === prey || len(sub(o.vehicle.pos, pos)) < 6.5);
     }
     if (kind === 'truck') return this.prey(r).some((o) => fair(o) && (!r.fury || o === prey));
     if (!grounded || speed < 14) return false;
@@ -464,9 +592,11 @@ export class Moves {
         return ahead > speed * 0.2 && ahead < speed * 0.6 && Math.abs(way.x * -fwd.z + way.z * fwd.x) < 1.6 && Math.abs(way.y) < 3;
       });
       // A hop is worth more than a missile in the back, even just before a bend.
-      if (this.missiles.some((m) => m.at === r.id && len(sub(m.pos, pos)) < 30)) return clear((speed + HOP.forward) * 1.7, true);
-      return (trap || near(4, 16, 3)) && clear(speed * 2.4, true);
+      if (this.missiles.some((m) => m.at === r.id && len(sub(m.pos, pos)) < 30)) return clear((speed + HOP.forward) * (move === 'glide' ? 3 : 1.7), true);
+      return (trap || near(4, move === 'glide' ? 34 : 16, 3)) && clear(speed * (move === 'glide' ? 3.6 : 2.4), true);
     }
+    if (move === 'barrels') return near(-32, -9, 4, (o) => rival(o) && fair(o));
+    if (move === 'ring') return near(-6, 6, 5, (o) => rival(o) && fair(o) && !fireproof(o.vehicle));
     // Oil is best with a few of them behind, and one is enough.
     if (kind === 'tanker') return near(-40, -7, 5, rival);
     // The dash is also a way to hit somebody harder.

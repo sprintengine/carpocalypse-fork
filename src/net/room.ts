@@ -292,7 +292,7 @@ export class Room {
   }
 
   private begin(p: Player): void {
-    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, mode: this.mode, bots: this.bots, late: this.late, chained: this.race!.chained, fuel: this.race!.racers[p.id].fuel, sides: this.sides });
+    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, mode: this.mode, bots: this.bots, late: this.late, fits: this.race!.fits, fuel: this.race!.racers[p.id].fuel, sides: this.sides });
     p.behind = true;
   }
 
@@ -381,9 +381,9 @@ export class Room {
     if (id >= this.kinds.length && !this.late.includes(id)) this.late.push(id);
     race.late.add(id);
     // They bring their own chains, or none.
-    race.racers[id].vehicle.chains = !!p.gear.tyres;
+    race.equip(id, p.gear, true);
     this.begin(p);
-    for (const q of this.players) if (q !== p && q.id >= 0) this.tell(q, { t: 'late', id, name, face: p.face, chains: !!p.gear.tyres });
+    for (const q of this.players) if (q !== p && q.id >= 0) this.tell(q, { t: 'late', id, name, face: p.face, fit: race.racers[id].vehicle.fit });
     this.tellRoom();
   }
 
@@ -583,7 +583,6 @@ export class Room {
     this.had.clear();
     this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode, this.sides, this.gears);
     this.openVote();
-    this.race.chain(grid.flatMap((p, id) => (p.gear.tyres ? [id] : [])));
     this.last = this.now();
     this.acc = this.steps = 0;
     this.overAt = this.latest = this.last + 12 * 60_000;

@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { MAGNET } from './addons';
 import { onWheel } from './bigwheel';
 import { buildBoosts } from './boosts';
 import { fairClear } from './fair';
@@ -391,7 +392,7 @@ export class Pickups {
         if (Math.abs(pos.x - q.x) > 6 || Math.abs(pos.z - q.z) > 6 || Math.abs(pos.y - q.y) > REACH.high) continue;
         const [dx, dz] = [q.x - pos.x, q.z - pos.z];
         const [along, side] = [Math.abs(dx * fwd.x + dz * fwd.z), Math.abs(dx * -fwd.z + dz * fwd.x)];
-        if (along > spec.half.z + 0.5 || side > spec.half.x + REACH.wide || !this.mayTake(r, q.what)) continue;
+        if (along > spec.half.z + 0.5 || side > spec.half.x + REACH.wide * (r.vehicle.fit.body === 'magnet' ? MAGNET.reach : 1) || !this.mayTake(r, q.what)) continue;
         const far = Math.hypot(dx, dz);
         if (far < least) [who, least] = [r, far];
       }

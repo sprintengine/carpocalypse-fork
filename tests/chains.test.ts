@@ -17,7 +17,7 @@ const FREE = KINDS.filter((k) => !alwaysChained(k));
 function drive(kind: VehicleKind, ground: string | null, chains: boolean, steer: number, seconds: number, fast: number, oiled = 0): { speed: number; turned: number; up: number } {
   const race = new Race(trackOf('yard'), [kind], 5, undefined, undefined, undefined, 'test');
   const [r] = race.racers;
-  race.chain(chains ? [0] : []);
+  race.equip(0, chains ? { tyres: 'chained' } : {});
   if (kind === 'bike') r.vehicle.ride = RIDE;
   else r.vehicle.pro = true;
   const f = FIELDS.find((q) => q.ground === (ground ?? 'mud'))!;
@@ -87,7 +87,7 @@ describe('chains on the tyres', () => {
     const fastest = (chains: boolean, set: (r: Race['racers'][number]) => void): number => {
       const race = new Race(trackOf('yard'), [kind], 5, undefined, undefined, undefined, 'test');
       const [r] = race.racers;
-      race.chain(chains ? [0] : []);
+      race.equip(0, chains ? { tyres: 'chained' } : {});
       if (kind === 'bike') r.vehicle.ride = RIDE;
       else r.vehicle.pro = true;
       r.vehicle.place(v3(-150, race.track.heightAt(-150, 0) + 1.1, 0), Math.PI / 2, 24);
@@ -111,7 +111,7 @@ describe('chains on the tyres', () => {
     const top = (chains: boolean): number => {
       const race = new Race(trackOf('canyon'), [kind], 5, 1, 1);
       const { vehicle, controls } = race.racers[0];
-      race.chain(chains ? [0] : []);
+      race.equip(0, chains ? { tyres: 'chained' } : {});
       // Straight down the first road, from close to its top speed.
       const p = race.track.sampleAt(race.track.main, race.track.startS);
       vehicle.place(v3(p.x, p.y + 1.1, p.z), Math.atan2(p.tx, p.tz), vehicle.spec.vmax * 0.8);
@@ -135,7 +135,7 @@ describe('chains on the tyres', () => {
       // The driver of a bot, in a vehicle that drives as those of people do.
       const race = new Race(trackOf(map), [kind], 5, 1, 1);
       const [r] = race.racers;
-      race.chain(chains ? [0] : []);
+      race.equip(0, chains ? { tyres: 'chained' } : {});
       const { bots } = race as unknown as { bots: { drive: (q: typeof r) => void } };
       let reset = 0;
       for (let i = 0; i < 200 * 60 && r.finishedAt === null; i++) {

@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import { fitOf, lastsOf, REDLINE, SOLID, type Fit } from './addons';
 import { lerp, rng } from './noise';
 import { addBlockColliders, floodAt, type Mode } from './arena';
 import { Bombs, TOLD, type Bomb } from './bombs';
@@ -77,6 +78,8 @@ export type RaceEvent =
   | { type: 'crushed'; id: number; by: number; at: V3 }
   /** The fire has popped somebody's tyres, or water has put it out. */
   | { type: 'pop' | 'doused'; id: number; at: V3 }
+  /** The engine of somebody has cut out, because they kept their foot on the boost after it was empty. */
+  | { type: 'stall'; id: number; at: V3 }
   /** A puddle of oil has caught fire. `id` is whose fire that was. */
   | { type: 'lit'; id: number; at: V3 }
   /** Somebody drove boldly, and got some boost for it. */
@@ -138,8 +141,9 @@ export interface Moving {
   bomb: boolean;
   /** They have just been put back on the road, and others go through them. */
   ghost: boolean;
-  /** They still have their bomb. */
+  /** They still have their bomb, and one more. */
   armed: boolean;
+  spare: boolean;
   /** How often they have used their special move, from 0 to 15 and round again, on whom the last time, and how many refills they had heard of by then. */
   move: { uses: number; whom: number[]; seen: number };
   /** How many refills they have picked up, from 0 to 15 and round again. The server decides that. */
@@ -195,8 +199,9 @@ export interface Racer {
   wait: number;
   /** For how long they have been able to drive again since a reset, while others still go through them. */
   back: number;
-  /** They still have the one bomb that everybody gets for the round. */
+  /** They still have a bomb for this round, and `spare` that it is not the last one. */
   armed: boolean;
+  spare: boolean;
   /** Who drives while no person does. Whoever stands in for a person is nobody in particular. */
   mind: Character | null;
   /** Whom a bot is after, whatever it costs. */
@@ -383,7 +388,7 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: teamed(mode) ? PAINT[teamOf(id)] : this.crew ? CREW_PAINT + this.crew.side[id] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: arena ? track.main : road, offTrack: 0, ragdoll: null, finishedAt: null, outAt: null, gone: false, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: across * 3.6, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
+        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, spare: false, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: across * 3.6, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
@@ -401,6 +406,7 @@ export class Race {
     this.ambush = heist && new Ambush(this, heist, this.bots, seed);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
     this.bombs = new Bombs(this, this.damage, this.style);
+    this.racers.forEach((r, id) => this.equip(id, r.mind ? fitOf(r.mind, r.vehicle.kind, CAST.indexOf(r.mind)) : gears[id]));
     this.moves = new Moves(RAPIER, this);
     // The calamity of a map with a train is that train.
     this.railway = track.map.rail ? new Railway(this, track.map.rail, seed) : null;
@@ -420,14 +426,19 @@ export class Race {
     return gearOf(this.crew ? CAST.indexOf(this.castOf(id)) : id);
   }
 
-  /** Puts chains on the tyres of these racers, and takes them off everybody else. */
-  chain(ids: number[]): void {
-    for (const r of this.racers) r.vehicle.chains = ids.includes(r.id);
+  /** Fits these add-ons to the vehicle of somebody. With `late` they take over a race that is on, and get no new bombs for it. In a heist everybody drives the same jeep. */
+  equip(id: number, { tyres, engine, body, move }: Fit = {}, late = false): void {
+    if (this.mode === 'heist') return;
+    const r = this.racers[id];
+    r.vehicle.fit = { tyres, engine, body, move };
+    if (!late) this.bombs.arm(r);
+    else if (body !== 'rack') r.spare = false;
+    if (body === 'jack') r.armed = false;
   }
 
-  /** Who has chains on the tyres. */
-  get chained(): number[] {
-    return this.racers.filter((r) => r.vehicle.chains).map((r) => r.id);
+  /** What is fitted to everybody. */
+  get fits(): Fit[] {
+    return this.racers.map((r) => r.vehicle.fit);
   }
 
   /** Every fence stands again. */
@@ -540,6 +551,7 @@ export class Race {
     const vel = add(mul(way, Math.min(30, Math.max(6, r.best))), v3(0, bike ? 5.5 : 7.5, 0));
     r.ragdoll = new Ragdoll(RAPIER, this.world, add(seen(r).pos, v3(0, over ? 0.9 : 0.15, 0)), rot, vel, this.time * 60 + r.id, v.kind, v.chopper);
     v.crewed = false;
+    if (v.fit.engine === 'daredevil' && !r.remote) r.fuel = 0;
     v.lost = ALL;
     this.fell(r, 'thrown', { type: 'thrown', id: r.id });
   }
@@ -565,7 +577,7 @@ export class Race {
     r.ragdoll?.remove();
     r.ragdoll = null;
     r.vehicle = new Vehicle(RAPIER, this.world, this.track, kind, old.pos, Math.atan2(old.fwd.x, old.fwd.z), old.chopper);
-    r.vehicle.chains = old.chains;
+    r.vehicle.fit = old.fit;
     // Nobody may ask the old one where it is after this.
     this.world.removeRigidBody(old.body);
   }
@@ -702,6 +714,7 @@ export class Race {
     if (m.bomb && r.dropped > TOLD * 2) this.bombs.drop(r);
     // After a reload the page learns from the server that the bomb is gone.
     r.armed = m.armed;
+    r.spare = m.spare;
     r.gold = m.gold ? r.gold || 1 : 0;
     r.falls = m.falls;
     this.moves.hear(r, m.move, jump);
@@ -761,9 +774,18 @@ export class Race {
     v.golden = r.gold > 0;
     if (r.remote) v.lit = !!r.controls.boost;
     else {
-      v.lit = !!r.controls.boost && r.fuel > (was ? 0 : BURST.least) && v.crewed && !v.scorched && !r.burn && racing(r) && this.time >= 0 && !this.rules?.laden(r)
+      const over = v.fit.engine === 'redline' && was && !v.stalled;
+      v.lit = !!r.controls.boost && (r.fuel > (was ? 0 : BURST.least) || over) && v.crewed && !v.scorched && !r.burn && racing(r) && this.time >= 0 && !this.rules?.laden(r)
         && (v.airTime < 0.2 || v.rocket) && v.speed > 0;
-      if (v.lit) for (const k of ['fuel', 'gold'] as const) r[k] = Math.max(0, r[k] - DT / v.spec.boost.seconds);
+      if (v.lit && !r.fuel) v.heat += DT / REDLINE.lasts;
+      else v.heat = Math.max(0, v.heat - DT / REDLINE.cools);
+      if (v.heat >= 1) {
+        v.lit = false;
+        v.heat = 0.99;
+        v.stalled = REDLINE.out;
+        this.events.push({ type: 'stall', id: r.id, at: v.pos });
+      }
+      if (v.lit) for (const k of ['fuel', 'gold'] as const) r[k] = Math.max(0, r[k] - DT / (v.spec.boost.seconds * lastsOf(v.fit)));
     }
     if (!v.lit) return;
     if (this.time - r.litAt > 0.5) this.events.push({ type: 'boost', id: r.id });
@@ -819,6 +841,11 @@ export class Race {
       r.controls.brake = 0;
       r.controls.steer = 0;
     }
+    if (v.stalled) {
+      v.stalled = Math.max(0, v.stalled - DT);
+      r.controls.throttle = 0;
+      r.controls.boost = false;
+    }
     if (r.remote) r.wait = 0;
     if (r.wait) {
       r.wait = Math.max(0, r.wait - DT);
@@ -857,7 +884,7 @@ export class Race {
   private knock(r: Racer, pos: V3): void {
     const v = r.vehicle;
     if (v.impact > 2.2) this.events.push({ type: 'impact', id: r.id, at: pos, force: v.impact, landing: v.cleanLanding });
-    if ((!this.rules || this.rules.rough) && !r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (this.damage.felt(r) > (v.cleanLanding ? 22 : 15) || (v.up.y < 0 && (v.grounded || v.impact > 1)))) this.throwRider(r);
+    if ((!this.rules || this.rules.rough) && !r.remote && v.crewed && !r.burn && v.kind === 'bike' && this.time > 1 && (this.damage.felt(r) > (v.cleanLanding ? 22 : 15) * (v.tyres === 'solid' ? SOLID.rider : 1) || (v.up.y < 0 && (v.grounded || v.impact > 1)))) this.throwRider(r);
   }
 
   /** Finds out who is in lava or in water. */
