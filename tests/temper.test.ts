@@ -274,7 +274,7 @@ test('alone on the road a bot is faster in carnage, also without the slower car 
   expect(lap('carnage')).toBeLessThan(lap('easy') * 0.98);
 });
 
-test('bots keep their special moves for people and for a few rivals, but not for whoever made them furious', () => {
+test('bots keep their special moves for people and for a few rivals, and for whoever made them furious', () => {
   const race = begun();
   const rusty = race.racers[idOf('Rusty')];
   // Somebody `o` drives 25 m ahead of a jeep that has its missile ready.
@@ -282,6 +282,8 @@ test('bots keep their special moves for people and for a few rivals, but not for
     alone(race, rusty, o);
     put(race, rusty, 322, 0, 20);
     put(race, o, 347, 0, 20);
+    // The nose only turns with the next step.
+    race.step();
     rusty.charge = 1;
     for (let i = 0; i < 10; i++) {
       race.time += DT;

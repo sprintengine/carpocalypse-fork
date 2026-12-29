@@ -470,6 +470,6 @@ export class Moves {
     // Oil is best with a few of them behind, and one is enough.
     if (kind === 'tanker') return near(-40, -7, 5, rival);
     // The dash is also a way to hit somebody harder.
-    return (near(-28, -5, 4, rival) || near(5, 22, 2, (o) => o === prey)) && clear(speed * 2.8);
+    return (near(-28, -5, 4, rival) || near(5, 22, 2, (o) => o === prey && rival(o))) && clear(speed * 2.8);
   }
 }

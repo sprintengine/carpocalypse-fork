@@ -32,6 +32,9 @@ const WARY = { edge: 1.4, pace: 0.95 };
 /** How far from the edge a bike wants to be when it comes down from a hop. */
 const LANDING = 3;
 
+/** So many metres before and behind something that stands or moves on the road, they drive as in an easy race. */
+const CAREFUL = 200;
+
 /** Drives everybody who has no person at the wheel. */
 export class Bots {
   /** How fast each bot may go over the crest that it has seen. */
@@ -63,12 +66,12 @@ export class Bots {
     }));
   }
 
-  /** Whoever was pushed past the branch that they wanted stays on the main road. They would drive across the land to it otherwise. */
+  /** Whoever was pushed past the branch that they wanted stays on the main road, and so does whoever is put back beside it. They would drive across the land to it otherwise. */
   private missed(r: Racer): void {
     const { track } = this.race;
     if (track.net || r.route !== track.main) return;
     track.branches.forEach((b, i) => {
-      if (r.s > b.s0 + 70 && r.s < b.s1) r.branchPick[i] = 0;
+      if (r.s > b.s0 + (r.wait ? 30 : 70) && r.s < b.s1) r.branchPick[i] = 0;
     });
   }
 
@@ -232,13 +235,19 @@ export class Bots {
     return Math.atan2(floor(pace * t + 2) - floor(pace * t - 2), 4);
   }
 
+  /** Whether something on the road or above it needs time to get round. A heist lives from tankers that others can catch, so nobody hurries there either. */
+  private careful(r: Racer): boolean {
+    const { calamity, pickups, rules, track } = this.race;
+    const near = (s: number): boolean => Math.abs(track.apart(r.s, s)) < CAREFUL;
+    return !!rules?.even || !!pickups?.threatens(r) || !!r.route.posts?.some((q) => near(q.s)) || (typeof calamity?.since === 'number' && calamity.age < calamity.plan.end && near(calamity.plan.meets(r.route).s));
+  }
+
   drive(r: Racer): void {
     const v = r.vehicle;
     const pos = v.pos;
     const bike = v.kind === 'bike';
     const speed = Math.max(0, v.speed);
     const hold = this.hunts.hold(r);
-    const drive = DRIVE[this.race.bite];
     this.missed(r);
     const look = 7 + speed * 0.55;
     const target = this.aim(r, r.s + look);
@@ -344,6 +353,7 @@ export class Bots {
     const join = this.join(r);
     // The road knows how fast its bends are with tyres that all hold equally well, and the back ones hold less.
     const danger = Math.min(this.race.calamity?.most(r) ?? Infinity, this.race.fair?.most(r) ?? Infinity, this.race.railway?.most(r) ?? Infinity);
+    const drive = DRIVE[danger < Infinity || this.careful(r) ? 'easy' : this.race.bite];
     let limit = Math.min(Math.min(bend.vmax, join) * r.skill * drive.bends, danger);
     // The road never asks for less than this, but on ice that is still too much for a hairpin.
     if (bend.vmax < 12) limit *= Math.sqrt(clamp(hold / SLICK, 0.3, 1));
