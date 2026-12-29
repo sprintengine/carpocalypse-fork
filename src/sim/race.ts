@@ -394,6 +394,8 @@ export class Race {
     for (const r of this.racers) this.bots.pickBranches(r);
     this.style = new Style(this);
     this.feuds = new Feuds(this, seed);
+    // Infected hands bombs out as it starts.
+    this.bombs = new Bombs(this, this.damage, this.style);
     this.flags = mode === 'flags' ? new Flags(this) : null;
     this.hill = mode === 'hill' ? new Hill(this, seed) : null;
     this.teams = this.flags ?? this.hill;
@@ -405,7 +407,6 @@ export class Race {
     const heist = heistOf(this);
     this.ambush = heist && new Ambush(this, heist, this.bots, seed);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
-    this.bombs = new Bombs(this, this.damage, this.style);
     this.racers.forEach((r, id) => this.equip(id, r.mind ? fitOf(r.mind, r.vehicle.kind, CAST.indexOf(r.mind)) : gears[id]));
     this.moves = new Moves(RAPIER, this);
     // The calamity of a map with a train is that train.
