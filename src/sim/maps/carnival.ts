@@ -11,15 +11,15 @@ import type { MapData, Net } from './map';
 import { TEXT } from '../../text';
 
 /**
- * Three laps of a fair at night. The main road curls round the big wheel, and at seven places narrower roads leave it: over a
- * roller coaster, through the mouth of a clown, out of a cannon. They run beside it and soon meet it again. In the last lap the
- * wheel comes off and rolls down the road.
+ * Three laps of a fair at night. The road winds between the stalls, up onto a hill and round the big wheel, and at six places
+ * other roads leave it: through the mouth of a clown, along the side of the hill, over a roller coaster, down a helter-skelter,
+ * over planks from tent to tent, out of a cannon. They soon meet it again. In the last lap the wheel comes off and rolls down the road.
  */
 
-/** Dew lies on the road. */
-const GRIP = 0.7;
+/** The tar holds as well as dry dirt, because the roads wind so much. */
+const GRIP = 1;
 /** The merry-go-round is here on the main road, and this big. */
-export const FLOOR = { d: 1010, r: 15 };
+export const FLOOR = { d: 1375, r: 15 };
 
 let net: Net | null = null;
 let fair: Fair | null = null;

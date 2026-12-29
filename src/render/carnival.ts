@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUMPERS } from '../sim/maps/carnivalways';
+import { BUMPERS, PLACES } from '../sim/maps/carnivalways';
 import { beside, HUB, onLap, POND } from '../sim/maps/carnivalroute';
 import type { Route, Track } from '../sim/track';
 import { dome } from './dome';
@@ -69,7 +69,7 @@ function edges(track: Track): Float32Array {
   const { out, put } = roadEdges(track, (r) => (isMain(r) ? 0 : isCut(r) ? 2 : 1));
   // Paths lead from the big wheel to the rides.
   put(3, HUB[0], HUB[1], 40);
-  for (const [d, half] of [[330, 3], [1010, 3], [1420, 3], [1960, 3]]) {
+  for (const [d, half] of [[60, 3], [1375, 3], [1568, 3], [1876, 3]]) {
     const p = onLap(d);
     const [mx, mz] = [(HUB[0] + p.x) / 2 + 12, (HUB[1] + p.z) / 2 - 12];
     for (let i = 0; i <= 90; i++) {
@@ -187,7 +187,7 @@ export function carnivalPaint(track: Track): THREE.Mesh {
     lay(road, d - 2, d + 2, half, PAINT.start);
   }
   const spin = routeOf(track, 'main 7');
-  lay(spin, BUMPERS[0][0] - 1850 - 12, BUMPERS[BUMPERS.length - 1][0] - 1850 + 12, 8.6, PAINT.dodgem);
+  lay(spin, BUMPERS[0][0] - PLACES.spin - 12, BUMPERS[BUMPERS.length - 1][0] - PLACES.spin + 12, 8.6, PAINT.dodgem);
   const ghost = routeOf(track, 'ghost train');
   for (const lane of [-1.35, 1.35]) lay(ghost, 18, (ghost.samples.length - 1) * ghost.step - 18, 0.13, PAINT.rails, lane);
   if (fair) {

@@ -16,10 +16,10 @@ const LEAPS = [['stormcoast', stormcoast], ['scrapyard', scrapyard], ['carnival'
 const all = LEAPS.flatMap(([id, map]) => map.net!.ways.filter((w) => w.gap).map((w) => [id, w.name] as const));
 
 describe('the leaps', () => {
-  test('are the eleven of the coast, the three of the scrapyard, the three of the fair and the four of the canyon with the train', () => {
+  test('are the eleven of the coast, the three of the scrapyard, the two of the fair and the four of the canyon with the train', () => {
     expect(all.filter(([id]) => id === 'stormcoast')).toHaveLength(11);
     expect(all.filter(([id]) => id === 'scrapyard')).toHaveLength(3);
-    expect(all.filter(([id]) => id === 'carnival')).toHaveLength(3);
+    expect(all.filter(([id]) => id === 'carnival')).toHaveLength(2);
     expect(all.filter(([id]) => id === 'runaway')).toHaveLength(4);
   });
 
