@@ -2,8 +2,8 @@ import { clamp, lerp } from '../noise';
 import { rockPoints, type PropShape } from '../props';
 import { farOf } from './along';
 import { coastLand, lie } from './coastland';
-import { beside, HALF, hill, onCoast } from './coastroute';
-import { coastWays, CUT, FINISH, MAIN, PLACES } from './coastways';
+import { beside, HALF, hill, onCoast, read } from './coastroute';
+import { coastWays, CUT, FINISH, PLACES, WIDTHS } from './coastways';
 import type { Route, Sample } from '../track';
 import type { Scatter } from './map';
 
@@ -166,7 +166,7 @@ export const LIGHTHOUSE = { d: 5048, off: 27, rock: 8.5, foot: 5.5, wide: 4.2, n
 /** The old beacon on the hill above Lamp Head. */
 export const BEACON = { d: 300, off: 28, wide: 1.7, narrow: 1.2, high: 13 };
 /** The gate over the finish line. */
-export const GATE = { d: FINISH, half: MAIN + 2.4, high: 9.2, thick: 0.55 };
+export const GATE = { d: FINISH, half: read(WIDTHS, FINISH) + 2.6, high: 9.2, thick: 0.55 };
 /** The boat shed behind the end of the road: how far behind it, half of its width, how high it is, and half of its depth. */
 export const SHED = { behind: 15, half: 17, high: 13, thick: 6 };
 /** The houses at the harbour, on the land side of the road: how far along it, and their colours. */

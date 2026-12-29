@@ -527,6 +527,39 @@ test('nobody is stranded who falls off a road: they are on one again soon, by th
   expect(slow / falls).toBeLessThan(0.05);
 });
 
+test('nobody gains by dropping from one leg of the stairs to the next, and the narrow hairpins are no such thing', () => {
+  const cut = (from: number, to: number, kind: VehicleKind): void => {
+    const race = alone(kind, 'main 1', 20, 60);
+    const [r] = race.racers;
+    const [a, b] = [onCoast(from), onCoast(to)];
+    const [tx, tz] = [b.x - a.x, b.z - a.z].map((q) => q / Math.hypot(b.x - a.x, b.z - a.z));
+    r.vehicle.place(v3(a.x, track.heightAt(a.x, a.z) + 0.9, a.z), Math.atan2(tx, tz), 22);
+    const at = track.locateOn(a.x, track.heightAt(a.x, a.z), a.z, from, route('main 1'), undefined, 1e6);
+    Object.assign(r, { route: at.route, s: at.p.s, progress: at.p.s - track.startS });
+    const begins = r.progress;
+    let back = false;
+    for (let i = 0; i < 60 * 9 && !back; i++) {
+      const { pos, fwd } = r.vehicle;
+      const [x, z] = [b.x - pos.x, b.z - pos.z];
+      r.controls.throttle = 1;
+      r.controls.steer = Math.max(-1, Math.min(1, (fwd.x * z - fwd.z * x) / Math.hypot(x, z) * 3));
+      race.step();
+      back = race.events.some((e) => e.type === 'reset');
+    }
+    expect(back, `${kind} from ${from} to ${to}`).toBe(true);
+    expect(r.progress - begins, `${kind} from ${from} to ${to}`).toBeLessThan(45);
+    race.dispose();
+  };
+  for (const kind of ['bike', 'jeep'] as const) for (const [from, to] of [[670, 850], [685, 850], [2020, 2184], [2045, 2184]]) cut(from, to, kind);
+  // Bots take the narrow ones and the wide ones, and are put back for neither.
+  const race = new Race(track, [], 4);
+  const skips = vi.spyOn(race as unknown as { skips: (r: unknown, ds: number) => boolean }, 'skips');
+  while (race.time < 90) race.step();
+  expect(race.racers.filter((r) => r.progress > 1000).length).toBeGreaterThan(10);
+  expect(skips.mock.results.filter((q) => q.value).length).toBeLessThan(8);
+  race.dispose();
+});
+
 test('whoever falls short of a leap comes back far enough before it to get over it', () => {
   for (const { name, gap } of net.ways.filter((w) => w.gap)) for (const past of [-4, 2, 8]) {
     const race = alone('buggy', name, gap!.d + past, 30);

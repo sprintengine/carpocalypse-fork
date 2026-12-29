@@ -29,6 +29,7 @@ export const stormcoast: MapData = {
   also: ['hardcore', 'convoy'],
   half: HALF,
   look: 'coast',
+  folds: true,
   get net() {
     return (net ??= { ways: coastWays(), places: { ...allPlaces(), [HEAD]: 0 }, finish: FINISH });
   },

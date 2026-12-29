@@ -265,6 +265,8 @@ const squareOf = (x: number, z: number): number => Math.floor(x / 8) * 10_000 + 
 /** How far from the middle people start where there are two roads, in metres. */
 const PAIR = 2.6;
 
+/** On a map whose roads lie in legs one below the other, nobody may leave out more than this many metres of them at once. The inside of a hairpin is shorter than that. Smaller steps than `step` do not count, because a narrow hairpin has fewer metres than the lap has beside it. `calm` is after how many seconds without such a jump it is forgotten. */
+const SKIP = { most: 60, step: 9, calm: 2 };
 /** How many metres before a leap somebody is put back, so that they are fast enough for it. */
 const RUN_UP = 60;
 
@@ -301,6 +303,8 @@ export class Race {
   readonly surf: Surf | null;
   /** The rides of a fair that stand in the road. */
   readonly fair: Rides | null;
+  /** Where somebody was when they began to leave out a part of the road, and when they last did, and how much in all. */
+  private readonly left = new Map<number, { s: number; route: Route; progress: number; at: number; sum: number }>();
   /** The train that crosses the roads. */
   readonly railway: Railway | null;
   /** What lies on the road for anybody to pick up. There is nothing on an arena. */
@@ -817,6 +821,20 @@ export class Race {
     r.litAt = this.time;
   }
 
+  /** Puts back whoever has left out a good part of the road, to where they left it. `ds` is how far they come along it in this step. */
+  private skips(r: Racer, ds: number): boolean {
+    if (Math.abs(ds) <= SKIP.step) return false;
+    let from = this.left.get(r.id);
+    if (!from || Math.abs(this.time - from.at) > SKIP.calm) this.left.set(r.id, (from = { s: r.s, route: r.route, progress: r.progress, at: 0, sum: 0 }));
+    from.at = this.time;
+    from.sum += ds;
+    if (from.sum < SKIP.most) return false;
+    this.left.delete(r.id);
+    Object.assign(r, { s: from.s, route: from.route, progress: from.progress });
+    this.reset(r);
+    return true;
+  }
+
   /** Finds out how far somebody has come along the road, and puts them back on it when they are lost or stuck. */
   private follows(r: Racer, go: boolean): void {
     const { track } = this;
@@ -825,6 +843,7 @@ export class Race {
     const near = track.net ? track.locateOn(pos.x, pos.y, pos.z, r.s, r.route, this.wants(r)) : track.locate(pos.x, pos.y, pos.z, r.s);
     if (!r.ragdoll && !r.burn) {
       const ds = track.apart(r.s, near.p.s);
+      if (track.map.folds && go && !r.remote && this.skips(r, ds)) return;
       const lap = Math.floor(r.progress / track.length);
       r.progress += ds;
       r.s = near.p.s;

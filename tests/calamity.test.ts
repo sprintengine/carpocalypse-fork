@@ -48,6 +48,8 @@ test('the seed picks the place, except for the big wheel and the train, which ha
       race.dispose();
       return Math.round(s);
     });
+    // On the way down each of them is in the second half.
+    if (!trackOf(map).round) expect(Math.min(...places), map).toBeGreaterThan(trackOf(map).distance(1) / 2);
     expect(new Set(places).size, map).toBe(['carnival', 'runaway'].includes(map) ? 1 : 3);
   }
   const race = new Race(trackOf(mapsFor('flags')[0]), [], 1);

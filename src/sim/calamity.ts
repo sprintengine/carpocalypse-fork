@@ -46,7 +46,7 @@ const PLACES = new Map<MapData, Place[]>([
   [snowpark, [{ kind: 'avalanche', x: -31, z: 77 }, { kind: 'avalanche', x: 224, z: 165 }, { kind: 'avalanche', x: 304, z: 330 }]],
   // It comes off the cliffs onto the coast road, where that is wide enough to pass it and no ship, cave or bridge is in its way.
   [stormcoast, [
-    { kind: 'boulder', x: 791, z: 286, from: -56, run: 40, gone: 26 },
+    { kind: 'boulder', x: 402, z: -192, from: -56, run: 40, gone: 26 },
     { kind: 'boulder', x: -55, z: -176, from: -56, run: 40, gone: 26 },
     { kind: 'boulder', x: 869, z: -31, from: -44, run: 40, gone: 26 },
   ]],
