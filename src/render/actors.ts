@@ -19,7 +19,7 @@ import { hardcoreOf, type Hardcore } from '../sim/hardcore';
 import type { Alarm } from '../alarm';
 import { FUSE, lastOf } from '../sim/last';
 import { RageBubbles } from './rage';
-import { MoveModels, swing, type Torch } from './moves';
+import { MoveModels, stomp, swing, type Torch } from './moves';
 import { Tracks } from './tracks';
 import { LooseWheels } from './wheels';
 
@@ -276,7 +276,7 @@ export class Actors {
       if (bike) {
         this.tip(a, r, dt);
       }
-      if (a.model.bumper) swing(a.model, r.used);
+      if (a.model.bumper) (v.fit.move ? stomp : swing)(a.model, r.used);
       a.model.wheels.forEach((w, k) => {
         const sim = bike ? [v.wheels[k * 2], v.wheels[k * 2 + 1]] : [v.wheels[k]];
         const drop = sim.reduce((n, x) => n + x.drop, 0) / sim.length;

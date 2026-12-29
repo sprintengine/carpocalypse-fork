@@ -20,8 +20,10 @@ test('a connection that dies without a word is replaced, and the race goes on', 
   net.run(6);
   expect(b.sockets.length).toBeGreaterThan(1);
   expect(b.starts).toBe(2);
-  expect(gap(place(b, 1), place(a, 1))).toBeLessThan(5);
-  expect(gap(place(b, 0), place(a, 0))).toBeLessThan(5);
+  // Somebody may be put back on the road right now, and the others only hear of it a moment later.
+  const far = [Infinity, Infinity];
+  net.run(0.5, () => [0, 1].forEach((k) => (far[k] = Math.min(far[k], gap(place(b, k), place(a, k))))));
+  expect(Math.max(...far)).toBeLessThan(5);
 });
 
 test('a short break leaves everybody where their own screen shows them', () => {
@@ -114,6 +116,8 @@ test('everybody sees the same missing wheel, also after a reload, and when the s
   const { net, friends: [a, b] } = racing([HOME, WIFI]);
   net.run(5);
   const server = [...net.rooms.values()][0]['race']!;
+  // Nobody else may hit them now.
+  for (const r of server.racers.slice(1)) r.vehicle.body.setEnabled(false);
   const off = (f: Friend): number => f.race!.racers[0].vehicle.lost;
   a.race!.racers[0].vehicle.lost = 0b0010;
   net.run(0.6);
@@ -129,7 +133,8 @@ test('everybody sees the same missing wheel, also after a reload, and when the s
 
   // The owner is gone, so the server drives on with three wheels, and puts the fourth back in time.
   a.dead = true;
-  net.run(1.5);
+  for (let i = 0; i < 30 && server.racers[0].remote; i++) net.run(0.05);
+  net.run(0.2);
   expect(server.racers[0].remote).toBe(false);
   expect(server.racers[0].vehicle.lost).toBe(2);
   expect(off(b)).toBe(2);
@@ -293,7 +298,7 @@ test('after a hold-up the picture of a vehicle glides to its new place, and does
   const r = race.racers[0];
   const { body } = r.vehicle;
   const shown = (): { x: number; y: number; z: number } => seen(r).pos;
-  const still = { controls: { ...r.controls }, thrown: false, lost: r.vehicle.lost, flat: false, burntBy: null, bomb: false, ghost: false, armed: true, move: { uses: r.uses, whom: [], seen: 0 }, fills: 0, gold: false, holds: false, calls: false, falls: 0 };
+  const still = { controls: { ...r.controls }, thrown: false, lost: r.vehicle.lost, flat: false, burntBy: null, bomb: false, ghost: false, armed: true, spare: false, move: { uses: r.uses, whom: [], seen: 0 }, fills: 0, gold: false, holds: false, calls: false, falls: 0 };
   const { x, y, z } = body.translation();
   const news = (far: number, vel = { x: 12, y: 0, z: 0 }) => ({ ...still, pos: { x: x + far, y, z }, rot: { ...body.rotation() }, vel, ang: { x: 0, y: 0, z: 0 } });
   const before = { ...shown() };

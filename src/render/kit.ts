@@ -52,6 +52,15 @@ export class Kit {
     this.rest = { geos: count(this.geos), small: count(this.small) };
   }
 
+  private base: THREE.Matrix4 | null = null;
+  /** Whatever `build` adds goes to another place, and has another size there. */
+  placed(m: THREE.Matrix4, build: () => void): this {
+    this.base = m;
+    build();
+    this.base = null;
+    return this;
+  }
+
   add(geo: THREE.BufferGeometry, colour: THREE.ColorRepresentation, finish: Finish = 'matte', m?: THREE.Matrix4, edges?: Uint8Array): this {
     // A shape without normals gets flat sides, and those cannot share corners.
     const flat = geo.index && !geo.attributes.normal ? geo.toNonIndexed() : geo;
@@ -60,6 +69,7 @@ export class Kit {
     for (const name of ['position', 'normal']) if (flat.attributes[name]) g.setAttribute(name, flat.attributes[name].clone());
     if (!g.attributes.normal) g.computeVertexNormals();
     if (m) g.applyMatrix4(m);
+    if (this.base) g.applyMatrix4(this.base);
     const batch: Batch = finish === 'glow' || (finish === 'matte' && !this.splits) ? finish : 'paint';
     if (edges && batch === 'paint') g.setAttribute('aEdge', new THREE.BufferAttribute(edges, 4, true));
     // The rest is the same for every corner of the shape, so it does not have to be compared.

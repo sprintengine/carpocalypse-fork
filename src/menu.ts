@@ -3,7 +3,7 @@ import type { Tell } from './net/wire';
 import { portraitOf } from './faces';
 import { free } from './render/kit';
 import { flat, underneath } from './render/under';
-import { livery, buildSeatedRider, buildPart, buildVehicle, type VehicleModel } from './render/models';
+import { livery, buildAddon, buildSeatedRider, buildPart, buildVehicle, type VehicleModel } from './render/models';
 import { cash, PRICE, type Garage } from './garage';
 import { Pick } from './pick';
 import { screenNow } from './screen';
@@ -11,8 +11,10 @@ import { CREW_PAINT, gone } from './sim/crew';
 import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
 import type { MapId, Mode } from './sim/maps';
 import type { Track } from './sim/track';
-import { alwaysChained, chainedTop, CHAINS, KINDS, specOf, SPECS, type VehicleKind } from './sim/vehicle';
+import { KINDS, specOf, SPECS, type VehicleKind } from './sim/vehicle';
+import { stats, weight } from './stats';
 import { TEXT } from './text';
+import { Workshop } from './workshop';
 
 export type Lobby = Extract<Tell, { t: 'room' }>;
 export type Screen = 'home' | 'pick' | 'garage' | 'room';
@@ -29,20 +31,6 @@ const ABOUT: Record<VehicleKind, About> = {
 /** The chopper stands in for the bike, and only looks different. */
 const CHOPPER = { ...TEXT.chopper, far: 6.6, top: 1.7 };
 const aboutOf = (kind: VehicleKind, gear: Gear = {}): About => (kind === 'bike' && gear.frame ? CHOPPER : ABOUT[kind]);
-/** How each vehicle compares with the others, from a tenth to a full bar. The scale leaves room for what chains on the tyres change. */
-function bars(kind: VehicleKind, chains: boolean): number[] {
-  const all: [of: (k: VehicleKind) => number, chained: (k: VehicleKind) => number][] = [
-    [(k) => SPECS[k].vmax, (k) => SPECS[k].vmax * chainedTop(k)],
-    [(k) => SPECS[k].grip, (k) => SPECS[k].grip * (1 + CHAINS.more)],
-    [(k) => Math.log(SPECS[k].mass), (k) => Math.log(SPECS[k].mass)],
-  ];
-  return all.map(([of, chained]) => {
-    const each = KINDS.flatMap((k) => (alwaysChained(k) ? [of(k)] : [of(k), chained(k)]));
-    const [low, high] = [Math.min(...each), Math.max(...each)];
-    return 10 + (90 * ((chains ? chained : of)(kind) - low)) / (high - low);
-  });
-}
-
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const ease = (t: number): number => 1 - (1 - Math.min(1, t)) ** 3;
 const ROW = 4;
@@ -80,6 +68,7 @@ export class Menu {
   kind: VehicleKind;
   lobby: Lobby | null = null;
   readonly pick = new Pick();
+  readonly workshop: Workshop;
   onKind: (kind: VehicleKind) => void = () => {};
   spot: { x: number; y: number; z: number; tx: number; tz: number };
   private readonly shown: { kind: VehicleKind; model: VehicleModel; from: number; at: number; leaving: boolean }[] = [];
@@ -90,7 +79,8 @@ export class Menu {
   private readonly at = new THREE.Vector3();
 
   constructor(private track: Track, private readonly camera: THREE.PerspectiveCamera, view: HTMLElement, kind: VehicleKind, private readonly garage: Garage) {
-    this.kind = kind;
+    this.kind = garage.kind = kind;
+    this.workshop = new Workshop(garage);
     this.spot = spotOn(track);
     this.far = ABOUT[kind].far;
     for (const k of KINDS) {
@@ -116,11 +106,9 @@ export class Menu {
         $('#parts').append(b);
       }
     }
-    $('#chains').addEventListener('click', () => {
-      garage.chain();
-      this.dressed();
-    });
+    this.workshop.onChange = () => this.dressed();
     $('#shop').addEventListener('click', () => this.fit(true));
+    $('#setup').addEventListener('click', () => this.fit(true, true));
     $('#buy').addEventListener('click', () => {
       if (garage.buy()) this.dressed();
     });
@@ -142,15 +130,22 @@ export class Menu {
     this.write();
   }
 
-  /** Whether the parts are open, which cover the left side of the garage. */
+  /** Whether the parts or the add-ons are open, which cover the left side of the garage. */
   get fitting(): boolean {
     return document.body.classList.contains('fitting');
   }
 
-  fit(on: boolean): void {
+  /** Whether that is the add-ons. */
+  get rigging(): boolean {
+    return document.body.classList.contains('rigging');
+  }
+
+  /** Opens the parts, or with `rig` the add-ons, and closes them again. */
+  fit(on: boolean, rig = false): void {
     document.body.classList.toggle('fitting', on);
-    const tried = this.garage.trying;
-    this.garage.trying = null;
+    document.body.classList.toggle('rigging', on && rig);
+    const tried = this.garage.trying ?? this.garage.testing;
+    this.garage.trying = this.garage.testing = null;
     if (tried) this.dressed();
     else this.write();
   }
@@ -195,11 +190,12 @@ export class Menu {
     return true;
   }
 
-  /** Takes a small picture of one part, once all the vehicles have theirs. */
+  /** Takes a small picture of one add-on or one part, once all the vehicles have theirs. */
   private sketch(take: () => string): boolean {
+    const addon = this.workshop.blank;
     const b = document.querySelector<HTMLElement>('#parts button:not([style])');
-    if (!b) return false;
-    const model = buildPart(b.dataset.part as PartName);
+    if (!addon && !b) return false;
+    const model = addon ? buildAddon(addon) : buildPart(b!.dataset.part as PartName);
     const others = this.group.children.filter((o) => o.visible);
     for (const o of others) o.visible = false;
     const [hidden, focus] = [!this.group.visible, this.focus.clone()];
@@ -212,7 +208,9 @@ export class Menu {
     model.position.set(spot.x, spot.y + 1, spot.z).sub(box.getCenter(new THREE.Vector3()));
     this.group.add(model);
     this.aim(Math.max(size.y * 1.9, Math.hypot(size.x, size.z) * 1.35), 0);
-    b.style.backgroundImage = `url(${take()})`;
+    const url = take();
+    if (addon) this.workshop.hang(addon, url);
+    else b!.style.backgroundImage = `url(${url})`;
     this.group.remove(model);
     free(model);
     for (const o of others) o.visible = true;
@@ -222,8 +220,8 @@ export class Menu {
   }
 
   show(screen: Screen): void {
-    document.body.classList.remove('fitting');
-    this.garage.trying = null;
+    document.body.classList.remove('fitting', 'rigging');
+    this.garage.trying = this.garage.testing = null;
     this.screen = screen;
     this.since = performance.now();
     document.body.dataset.screen = screen;
@@ -242,6 +240,7 @@ export class Menu {
     this.kind = kind;
     // Nobody should buy a chopper that they no longer see.
     if (this.garage.shown.frame !== this.garage.kept.worn.frame) this.garage.trying = null;
+    this.garage.enter(kind);
     this.park(way);
     this.write();
     this.onKind(kind);
@@ -378,18 +377,16 @@ export class Menu {
   /** Writes everything that does not change from frame to frame. */
   private write(): void {
     const about = aboutOf(this.kind, this.garage.shown);
-    const always = alwaysChained(this.kind);
-    const chained = !!this.garage.kept.worn.tyres;
     $('#about h2').textContent = about.name;
     $('#about p').textContent = about.line;
     const name = document.createElement('b');
-    name.textContent = TEXT.vehicles[this.kind].move;
-    $('#does').replaceChildren(name, ` ${TEXT.vehicles[this.kind].does}`);
-    document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${bars(this.kind, chained && !always)[i]}%`));
-    const chains = $<HTMLButtonElement>('#chains');
-    chains.ariaPressed = String(chained || always);
-    chains.disabled = always;
-    chains.ariaLabel = always ? GARAGE.alwaysChains : GARAGE.chains;
+    const { gear } = this.garage;
+    const { move, does } = (gear.move ? TEXT.others : TEXT.vehicles)[this.kind];
+    name.textContent = move;
+    $('#does').replaceChildren(name, ` ${does}`);
+    const { speed, grip } = stats(this.kind, gear);
+    document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${[speed, grip, weight(this.kind)][i]}%`));
+    this.workshop.write(this.lobby?.mode ?? this.pick.mode);
     // In a convoy, whoever came first keeps their vehicle, so the others see their picture on it. During a race nobody knows yet whether the next one is a convoy.
     const theirs = this.lobby?.seats && this.lobby.mode === 'convoy' && !this.lobby.racing ? gone(this.lobby.seats, this.lobby.kinds, this.lobby.you) : null;
     for (const b of document.querySelectorAll<HTMLElement>('#picks [data-kind]')) {
@@ -486,8 +483,12 @@ export class Menu {
     for (const s of this.shown) s.model.root.visible = this.screen === 'garage';
     for (const p of this.grid) p.model.root.visible = this.screen === 'room';
     if (this.screen === 'garage') {
-      this.spin += dt * 0.35;
-      this.far += (aboutOf(this.kind, this.garage.shown).far * (portrait ? 1.5 : 1) - this.far) * Math.min(1, dt * 7);
+      if (this.rigging) {
+        // It turns to show the slot that is open, and then sways a little.
+        const off = this.workshop.way + Math.sin(now / 1900) * 0.16 - 0.75 - this.spin;
+        this.spin += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 4);
+      } else this.spin += dt * 0.35;
+      this.far += (aboutOf(this.kind, this.garage.shown).far * (portrait ? 1.5 : this.rigging ? 1.3 : 1) - this.far) * Math.min(1, dt * 7);
       for (const s of [...this.shown]) {
         const t = ease((now - s.at) / 450);
         const away = s.from * (s.leaving ? t : 1 - t) * 11;
@@ -497,7 +498,7 @@ export class Menu {
           this.shown.splice(this.shown.indexOf(s), 1);
         }
       }
-      this.aim(this.far, portrait ? 0 : 0.2, portrait ? 0.12 : 0.02);
+      this.aim(this.far, portrait ? 0 : this.rigging ? 0.27 : 0.2, portrait ? (this.rigging ? 0.27 : 0.12) : 0.02);
       return;
     }
     const { spot, camera } = this;

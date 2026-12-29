@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { VehicleKind } from '../../sim/vehicle';
 import type { Gear, Outfit } from '../../sim/gear';
 import { Kit, mat, sides, type XYZ } from '../kit';
+import { fitOut, ramPlate } from './addons';
 import { BACK as REAR } from './chopper';
 import { markOf, type Livery } from './livery';
 import { BODY, chain, hazard, IRON, onSide, PIPE, skull, spike, wheelOf } from './parts';
@@ -206,9 +207,11 @@ function bull(k: Kit, [x, y, z]: XYZ, size: number): void {
 /** Puts the gear on a car. This comes before the car itself, because whatever comes last flies out with the driver. */
 export function dress(k: Kit, kind: VehicleKind, gear: Outfit, look: Livery): Kit {
   const mark = markOf(look);
+  fitOut(k, kind, gear, mark);
   if (kind === 'bike') return dressBike(k, gear, mark);
   const fit = FIT[kind];
-  if (gear.front) front(k, gear.front, fit.front, mark);
+  if (gear.body === 'ram') ramPlate(k, fit.front, mark);
+  else if (gear.front) front(k, gear.front, fit.front, mark);
   if (gear.sides) flanks(k, gear.sides, fit, mark);
   if (gear.top) roof(k, gear.top, fit, mark);
   if (gear.fury) rage(k, fit);
@@ -271,7 +274,8 @@ function dressBike(k: Kit, gear: Outfit, mark: string): Kit {
 /** What turns with the handlebars of a bike. The middle of the front wheel is at zero. */
 export function dressFork(k: Kit, gear: Gear, look: Livery): Kit {
   const mark = markOf(look);
-  if (gear.front === 'bar') {
+  if (gear.body === 'ram') ramPlate(k, { y: 0.72, z: -0.02, w: 0.3, h: 0.3 }, mark);
+  else if (gear.front === 'bar') {
     // A square shield round the lamp.
     for (const y of [0.74, 1.12]) k.plate([0.6, 0.12, 0.05], [0, y, -0.1], BODY, 'iron', [-0.1, 0, 0]);
     for (const x of [-1, 1]) {
@@ -299,6 +303,7 @@ export function dressFork(k: Kit, gear: Gear, look: Livery): Kit {
 /** The same for the chopper. What fits on its long mudguard and between its pipes is another set, and nothing on it is small. */
 export function dressChopper(k: Kit, gear: Outfit, look: Livery): Kit {
   const mark = markOf(look);
+  fitOut(k, 'chopper', gear, mark);
   for (const x of [-1, 1]) {
     if (gear.sides === 'plates') {
       k.plate([0.03, 0.34, 0.6], [x * 0.3, 0.16, 0.12], BODY, 'iron', [0.1, 0, x * -0.1]);
@@ -326,7 +331,8 @@ export function dressChopper(k: Kit, gear: Outfit, look: Livery): Kit {
 /** What turns with its handlebars. The middle of the front wheel is at zero. */
 export function dressChopperFork(k: Kit, gear: Outfit, look: Livery): Kit {
   const mark = markOf(look);
-  if (gear.front === 'bar') {
+  if (gear.body === 'ram') ramPlate(k, { y: 0.74, z: -0.5, w: 0.3, h: 0.3 }, mark);
+  else if (gear.front === 'bar') {
     for (const y of [0.76, 1.16]) k.plate([0.6, 0.1, 0.05], [0, y, -0.66], BODY, 'iron', [-0.1, 0, 0]);
     for (const x of [-1, 1]) {
       k.plate([0.13, 0.46, 0.05], [x * 0.25, 0.96, -0.67], mark, 'paint', [-0.1, 0, 0]);

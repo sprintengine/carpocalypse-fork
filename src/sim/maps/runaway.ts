@@ -21,6 +21,7 @@ let solids: Float32Array[] | null = null;
 export const runaway: MapData = {
   ...TEXT.maps.runaway,
   skulls: 2,
+  weather: 'rain',
   also: ['hardcore'],
   half: HALF,
   look: 'runaway',

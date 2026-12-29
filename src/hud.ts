@@ -27,6 +27,7 @@ const SPARE = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="2
 /** What lies over the picture in every race: the place, the lap, the speed and the countdown. After it, the results. */
 export class Hud {
   private lastCount = 9;
+  private readonly heat = dial('--heat', '#fuel');
   private readonly fuel = dial('--fuel', '#fuel i, #pad .boost i');
   /** What the list on the results says. */
   private listed = '';
@@ -69,6 +70,11 @@ export class Hud {
     document.body.classList.toggle('gold', me.gold > 0);
     document.body.classList.toggle('armed', r.bombs.ready(me));
     document.body.classList.toggle('bombless', !me.armed);
+    document.body.classList.toggle('stocked', me.armed && me.spare);
+    const { heat, stalled } = me.vehicle;
+    document.body.classList.toggle('redhot', heat > 0);
+    document.body.classList.toggle('stalled', stalled > 0);
+    this.heat(heat.toFixed(2));
     const { lit } = me.vehicle;
     $('#fuel').classList.toggle('lit', lit);
     // Once they have used it, they know the button.
@@ -131,13 +137,19 @@ export class Hud {
     }
   }
 
-  /** Says what this player earned, and what people did best. */
-  praise({ race, mine }: Playing, won: number, given: Award[] | null): void {
+  /** Says what this player earned, what some of it was `extra` for, and what people did best. */
+  praise({ race, mine }: Playing, won: number, extra: string[], given: Award[] | null): void {
     const icy = race.track.map.arena?.look === 'ice';
     const pay = document.createElement('p');
     pay.className = 'pay';
     pay.textContent = AFTER.earned(cash(won));
-    $('#awards').replaceChildren(pay, ...(given ?? (race.judge ? race.awards : [])).map((a) => {
+    const more = extra.map((words) => {
+      const p = document.createElement('p');
+      p.className = 'me';
+      p.textContent = words;
+      return p;
+    });
+    $('#awards').replaceChildren(pay, ...more, ...(given ?? (race.judge ? race.awards : [])).map((a) => {
       const p = document.createElement('p');
       p.className = a.id === mine ? 'me' : '';
       const who = document.createElement('b');

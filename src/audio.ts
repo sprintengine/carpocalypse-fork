@@ -183,7 +183,7 @@ export class Sound {
     if (!l) {
       if (vol < 0.001) return;
       // The same recording can go round twice, with a second name behind the #.
-      const b = this.buffer(name.split('#')[0]);
+      const b = name === 'rain' ? this.shower : this.buffer(name.split('#')[0]);
       if (!b) return;
       const src = ctx.createBufferSource();
       src.buffer = this.seamless(b);
@@ -320,11 +320,18 @@ export class Sound {
 
   /** Somebody uses the special move of their vehicle. All of it is made of the other recordings, played faster or slower. */
   move(what: Move, near: number): void {
-    if (what === 'missile') {
+    if (what === 'missile' || what === 'rockets') {
       this.shot('boost', near * 0.8, 0.62);
       this.shot('thump', near * 0.7, 0.8);
     } else if (what === 'hop') this.shot('boost', near * 0.7, 1.5);
-    else if (what === 'fire') {
+    else if (what === 'glide') this.shot('boost', near * 0.8, 1.1);
+    else if (what === 'slam') {
+      this.shot('thump', near, 0.45);
+      this.shot('boom', near * 0.35, 1.5);
+    } else if (what === 'barrels') {
+      this.shot('knock', near * 0.8, 0.8);
+      this.shot('burn', near * 0.5, 1.1);
+    } else if (what === 'fire' || what === 'ring') {
       this.shot('burn', near * 0.6, 1.25);
       this.shot('boost', near * 0.6, 0.85);
     } else if (what === 'oil') {
@@ -338,11 +345,17 @@ export class Sound {
 
   /** A move has got somebody. The missile makes the noise of its blast. */
   struck(what: Move, near: number): void {
-    if (what === 'flip') {
+    if (what === 'flip' || what === 'slam') {
       this.shot('crash', near * 0.9, 0.8);
       this.shot('thump', near, 0.55);
-    } else if (what === 'fire') this.shot('burn', near * 0.6, 1.5);
+    } else if (what === 'fire' || what === 'ring') this.shot('burn', near * 0.6, 1.5);
     else if (what === 'oil') this.shot('splash', near * 0.6, 0.7);
+  }
+
+  /** Something is bolted to the vehicle in the garage, or comes off again. */
+  fit(on: boolean): void {
+    this.shot('knock', on ? 0.5 : 0.3, on ? 1.15 : 0.85);
+    if (on) this.shot('thump', 0.3, 1.5);
   }
 
   fence(near: number): void {
@@ -376,6 +389,24 @@ export class Sound {
   /** The rumble and the crackle of lava. `near` runs from 0 far away to 1 right above it. */
   lava(near: number): void {
     this.loop('lava', near * 0.42, 1, 600 + near * near * 9000, 0.3);
+  }
+
+  /** Rain: noise without its lowest and highest notes, with single drops in it. */
+  private get shower(): AudioBuffer {
+    const ctx = this.ctx!;
+    const b = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+    let [low, soft, drop] = [0, 0, 0];
+    b.getChannelData(0).forEach((_, i, wave) => {
+      const noise = Math.random() * 2 - 1;
+      soft += (noise - soft) * 0.42;
+      low += (soft - low) * 0.04;
+      drop = Math.random() < 0.0016 ? 0.5 + Math.random() * 0.5 : drop * 0.992;
+      wave[i] = (soft - low) * (0.34 + drop * 0.5);
+    });
+    return b;
+  }
+  rain(near: number): void {
+    this.loop('rain', near * 0.4, 1, 1200 + near * 7000, 0.4);
   }
 
   /** The ground shakes: a recording of squelching that plays so slowly that only a deep rumble is left. */

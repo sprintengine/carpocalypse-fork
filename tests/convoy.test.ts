@@ -44,9 +44,9 @@ const put = (r: Racer, metres: number, speed = 0, lane = 0): void => {
   r.vehicle.place(v3(x, track.roadY(p, x, z) + 1.1, z), Math.atan2(p.tx, p.tz), speed);
   Object.assign(r, { route, s: p.s, progress: p.s - track.startS });
 };
-/** Everybody stands far apart from the others, high up, where nothing touches them. */
+/** Everybody else is out of the way, and does not stamp the ground next to those who are left. */
 const clear = (...but: Racer[]): void => {
-  for (const r of race.racers) if (!but.includes(r)) r.vehicle.body.setEnabled(false);
+  for (const r of race.racers) if (!but.includes(r)) (r.vehicle.body.setEnabled(false), race.equip(r.id, {}));
 };
 const crew = (kind: VehicleKind, side = 0): Racer => game.team(side).find((r) => r.vehicle.kind === kind)!;
 const crews = (): VehicleKind[][] => CREWS.map((_, side) => game.team(side).map((r) => r.vehicle.kind).sort());

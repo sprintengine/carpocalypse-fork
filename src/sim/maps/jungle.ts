@@ -441,6 +441,8 @@ const WRECKS: [kind: string, s: number, side: 1 | -1][] = [
 export const jungle: MapData = {
   ...TEXT.maps.jungle,
   skulls: 1,
+  weather: 'rain',
+  roofs: Array.from({ length: Math.ceil((HALL.to - HALL.from) / 3) + 1 }, (_, i) => frameAt(HALL.way, min(HALL.from + i * 3, HALL.to))).map(({ x, z }) => ({ x, z, r: HALL.wall + 1 })),
   also: ['hardcore', 'last'],
   half: HALF,
   look: 'jungle',

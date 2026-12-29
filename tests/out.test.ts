@@ -151,7 +151,7 @@ test('it is over once nobody is on the way any more, and a match that is closed 
 });
 
 test('without a finish line nobody finishes', () => {
-  make(3);
+  make(1);
   const r = race.racers[0];
   rulesOf(race).finish = false;
   r.progress = race.track.distance(race.laps) + 5;

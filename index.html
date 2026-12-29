@@ -44,12 +44,20 @@
           <p id="does"></p>
           <div class="bars">{{page.speed}}<u></u>{{page.grip}}<u></u>{{page.weight}}<u></u></div>
         </div>
-        <div id="picks"><div id="extras"><button id="shop" class="plate"><b>{{page.parts}}</b><small></small></button><button id="chains" class="plate" aria-label="{{garage.chains}}" data-on="{{page.on}}" data-off="{{page.off}}"><b>{{page.chains}}</b><small>{{page.chainsDo}}</small></button></div></div>
+        <div id="picks"><div id="extras"><button id="shop" class="plate"><b>{{page.parts}}</b><small></small></button><button id="setup" class="plate"><b>{{page.addons}}</b><span></span></button></div></div>
         <div id="fit">
           <h2>{{page.parts}}</h2>
           <p id="money"></p>
           <div id="parts"></div>
           <div id="deal"><p></p><button id="buy" class="go"></button></div>
+        </div>
+        <div id="rig">
+          <h2>{{page.addons}}<small></small></h2>
+          <p class="cash"></p>
+          <div id="slots" role="tablist"></div>
+          <div id="offers"></div>
+          <div id="tells"><h3></h3><p class="gain"></p><p class="cost"></p><p class="idle"></p><button id="pay" class="go"></button></div>
+          <div id="meters"></div>
         </div>
         <p class="swap" role="status"></p>
         <button id="race" class="go">{{garage.race}}</button>
@@ -76,6 +84,11 @@
       <div id="place"></div>
       <div id="lap"></div>
       <div id="spare" hidden></div>
+      <div id="hunted-by">
+        <p id="rival" hidden><i></i><small>{{hunt.rival}}</small><b></b><span></span></p>
+        <p id="sky" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 29a8 8 0 0 1 0-16 11 11 0 0 1 21-1 8.5 8.5 0 0 1 0 17z" /><path d="M16 35l-2 7M25 35l-2 7M34 35l-2 7" /></svg><small></small><b></b></p>
+        <p id="wanted" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="14" /><path d="M24 4v12M24 32v12M4 24h12M32 24h12" /></svg><small>{{hunt.wanted}}</small><b></b><span></span></p>
+      </div>
       <canvas id="map" width="300" height="220"></canvas>
       <div id="speed"></div>
       <div id="fuel"><b></b><i></i></div>
