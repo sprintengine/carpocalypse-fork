@@ -1,28 +1,40 @@
 import { clamp, lerp } from '../noise';
 
 /**
- * The road along Storm Coast. Everything on that map is measured along it: a side road is only a list of how far beside it
- * and how far above it is, and the land rises on its left and drops to the sea on its right.
+ * The road along Storm Coast, as a smooth line through corners. Everything on that map is measured along it. It winds down the
+ * cliffs, turns round the end of the land, and goes back low above the sea, which is always on its right.
  */
 
 /** Half of the size of the land. */
-export const HALF: [x: number, z: number] = [1810, 605];
-/** Pairs of a distance and a value. In between, the value changes smoothly. */
+export const HALF: [x: number, z: number] = [980, 360];
+/** Pairs of a distance and a value. In between, the value changes evenly. */
 export type Table = readonly (readonly [d: number, value: number])[];
 
-/** A straight of so many metres, or a bend of a radius through a number of degrees. Right is positive. */
-type Part = readonly [length: number] | readonly [radius: number, turn: number];
-const ROUTE: readonly Part[] = [
-  // Lamp Head and the first headland.
-  [215], [150, 50], [95], [125, -104], [90], [125, 104], [70], [150, -50], [40], [150, 62], [95], [105, -124], [100],
-  // Gull Cove and the Long Fall.
-  [115, 118], [70], [170, -72], [60], [230, 34], [120], [260, -36], [130],
-  // Cape Fury, where the road turns round the end of the land, and the headland behind it.
-  [185, -164], [110], [150, 76], [80], [110, -122], [80], [170, 58],
-  // The Causeway and Wreck Bay.
-  [470], [150, -56], [75], [105, 122], [75], [150, -66], [150], [140, 66], [80], [105, -120], [90], [150, 54],
-  // The Low Road and the harbour.
-  [1010],
+/** A corner of a road, and the radius of the bend that goes round it. */
+export type Corner = readonly [x: number, z: number, r: number];
+const ROUTE: readonly Corner[] = [
+  // Lamp Head.
+  [-700, 60, 0], [-500, 60, 50], [-450, 172, 38], [-340, 185, 34], [-300, 98, 28],
+  // The upper stairs.
+  [-75, 98, 21], [-75, 142, 21], [-225, 142, 21], [-225, 186, 21],
+  // The Needles.
+  [-55, 186, 28], [-34, 134, 28], [32, 131, 28], [60, 186, 28], [128, 192, 28], [154, 137, 28], [218, 135, 28], [245, 190, 32],
+  // Gull Cove, and the lower stairs behind it.
+  [530, 196, 28], [552, 130, 26], [618, 130, 26], [640, 200, 26], [775, 200, 21], [775, 243, 21], [640, 243, 21], [640, 286, 21],
+  // Cape Fury.
+  [885, 286, 45], [885, 185, 28], [805, 140, 28], [815, 40, 32], [872, -25, 32], [858, -128, 30], [785, -145, 26], [765, -235, 26],
+  // The Long Fall.
+  [460, -245, 28], [442, -192, 26], [378, -192, 26], [355, -250, 28],
+  // The Causeway.
+  [300, -238, 34], [240, -266, 34], [180, -238, 34], [120, -266, 34],
+  // Wreck Bay.
+  [45, -250, 30], [15, -178, 28], [-125, -174, 28], [-155, -250, 28],
+  // The last point.
+  [-240, -275, 22], [-252, -216, 22], [-318, -216, 22], [-338, -262, 28],
+  // The Low Road.
+  [-395, -250, 34], [-455, -278, 34], [-515, -250, 34], [-575, -278, 34],
+  // The harbour.
+  [-645, -262, 28], [-658, -206, 25], [-725, -204, 25], [-745, -265, 28], [-930, -272, 0],
 ];
 
 /** The distance between two points of the road. */
@@ -30,35 +42,66 @@ export const STEP = 2.5;
 /** A place on the road and the way that it goes there. Its right is at [-tz, tx]. */
 export interface Mid { x: number; z: number; tx: number; tz: number; d: number }
 
-const { abs, cos, sin, min, max, PI } = Math;
+/** Turns corners into a line with a point about every `step` metres. Each corner becomes a part of a circle, and no bend begins all at once. */
+export function rounded(corners: readonly Corner[], step = STEP): [x: number, z: number][] {
+  const line: [number, number][] = [];
+  corners.forEach(([x, z, r], i) => {
+    const [a, b] = [corners[i - 1], corners[i + 1]];
+    if (!a || !b) return void line.push([x, z]);
+    const [la, lb] = [Math.hypot(a[0] - x, a[1] - z), Math.hypot(b[0] - x, b[1] - z)];
+    const [ux, uz, vx, vz] = [(a[0] - x) / la, (a[1] - z) / la, (b[0] - x) / lb, (b[1] - z) / lb];
+    const half = Math.acos(clamp(ux * vx + uz * vz, -1, 1)) / 2;
+    if (half > 1.56) return void line.push([x, z]);
+    const [reach, deep] = [r / Math.tan(half), r / Math.sin(half)];
+    const [mx, mz] = [ux + vx, uz + vz];
+    const m = Math.hypot(mx, mz);
+    const [cx, cz] = [x + (mx / m) * deep, z + (mz / m) * deep];
+    const from = Math.atan2(z + uz * reach - cz, x + ux * reach - cx);
+    const to = Math.atan2(z + vz * reach - cz, x + vx * reach - cx);
+    const turn = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+    const n = Math.max(2, Math.ceil((Math.abs(turn) * r) / 2));
+    for (let k = 0; k <= n; k++) line.push([cx + Math.cos(from + (turn * k) / n) * r, cz + Math.sin(from + (turn * k) / n) * r]);
+  });
+  let out = even(line, step);
+  const wide = Math.round(EASE / step);
+  for (let pass = 0; pass < 2; pass++) {
+    const raw = out;
+    out = raw.map((p, i) => {
+      const k = Math.min(wide, i, raw.length - 1 - i);
+      let [x, z] = [0, 0];
+      for (let j = i - k; j <= i + k; j++) {
+        x += raw[j][0];
+        z += raw[j][1];
+      }
+      return k ? [x / (2 * k + 1), z / (2 * k + 1)] : p;
+    });
+  }
+  return even(out, step);
+}
+/** How many metres a bend needs to begin, about. */
+const EASE = 7.5;
+
+/** The same line with points that are all equally far apart, as near to `step` metres as its length allows. */
+function even(line: readonly (readonly [number, number])[], step: number): [number, number][] {
+  const far = [0];
+  for (let i = 1; i < line.length; i++) far.push(far[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+  const n = Math.round(far[far.length - 1] / step);
+  let j = 1;
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const d = (i / n) * far[far.length - 1];
+    while (j < line.length - 1 && far[j] < d) j++;
+    const [a, b, t] = [line[j - 1], line[j], (d - far[j - 1]) / (far[j] - far[j - 1] || 1)];
+    return [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+  });
+}
 
 function draw(): Mid[] {
-  const bends = ROUTE.flatMap(([long, turn]) => {
-    if (turn === undefined) return Array.from({ length: Math.ceil(long / STEP) }, () => 0);
-    const angle = (turn * PI) / 180;
-    const n = Math.round((long * abs(angle)) / STEP);
-    return Array.from({ length: n }, () => angle / n);
+  const line = rounded(ROUTE);
+  return line.map(([x, z], i) => {
+    const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return { x, z, tx: (b[0] - a[0]) / l, tz: (b[1] - a[1]) / l, d: i * STEP };
   });
-  // No bend begins all at once.
-  const soft = bends.map((_, i) => {
-    let [sum, all] = [0, 0];
-    for (let k = -12; k <= 12; k++) {
-      sum += (bends[i + k] ?? 0) * (13 - abs(k));
-      all += 13 - abs(k);
-    }
-    return sum / all;
-  });
-  let [x, z, a] = [0, 0, 0];
-  const line = soft.map((bend, i): Mid => {
-    const m = { x, z, tx: cos(a), tz: sin(a), d: i * STEP };
-    a += bend;
-    x += cos(a) * STEP;
-    z += sin(a) * STEP;
-    return m;
-  });
-  const middle = (list: number[]): number => (min(...list) + max(...list)) / 2;
-  const [cx, cz] = [middle(line.map((m) => m.x)), middle(line.map((m) => m.z))];
-  return line.map((m) => ({ ...m, x: m.x - cx, z: m.z - cz }));
 }
 
 let drawn: Mid[] | null = null;
@@ -85,14 +128,18 @@ export function read(table: Table, d: number): number {
   if (i === 0) return table[0][1];
   if (i < 0) return table[table.length - 1][1];
   const [a, b] = [table[i - 1], table[i]];
-  const t = (d - a[0]) / (b[0] - a[0]);
-  // Without any sudden change in the bend, so that people can hold a side road flat out.
-  return lerp(a[1], b[1], t * t * t * (t * (t * 6 - 15) + 10));
+  return lerp(a[1], b[1], (d - a[0]) / (b[0] - a[0]));
 }
 
-/** How high the road lies: from the cliffs down to the sea, which stands at 2 metres. */
+/** How high the road lies: from the cliffs down to the sea, which stands at 2 metres. The two steep places are where people come down after a big jump. */
 const HILLS: Table = [
-  [0, 142], [150, 141], [740, 124], [1320, 112], [1800, 92], [2200, 80], [2610, 55], [3460, 32], [4280, 6],
-  [4410, 3.2], [4880, 3.2], [5500, 14], [6200, 6], [6400, 3.2],
+  [0, 142], [470, 141], [560, 138], [1030, 96], [1173, 90], [1293, 92], [1401, 86], [1530, 88], [1636, 88], [1714, 65], [1750, 64], [1970, 63],
+  [2370, 28], [2450, 27], [2725, 31], [3070, 36], [3220, 35], [3259, 35], [3339, 13], [3420, 10], [3575, 3.4], [3600, 3.2], [3900, 3.2], [4023, 6], [4175, 7], [4315, 11], [4345, 11], [4433, 3.2],
 ];
-export const hill = (d: number): number => read(HILLS, d);
+/** Every change of the slope takes this many metres to both sides. */
+const ROUND = 24;
+export function hill(d: number): number {
+  let sum = 0;
+  for (let k = -6; k <= 6; k++) sum += read(HILLS, d + (k / 6) * ROUND);
+  return sum / 13;
+}

@@ -16,8 +16,8 @@ const LEAPS = [['stormcoast', stormcoast], ['scrapyard', scrapyard], ['carnival'
 const all = LEAPS.flatMap(([id, map]) => map.net!.ways.filter((w) => w.gap).map((w) => [id, w.name] as const));
 
 describe('the leaps', () => {
-  test('are the eleven of the coast, the three of the scrapyard, the two of the fair and the four of the canyon with the train', () => {
-    expect(all.filter(([id]) => id === 'stormcoast')).toHaveLength(11);
+  test('are the six of the coast, the three of the scrapyard, the two of the fair and the four of the canyon with the train', () => {
+    expect(all.filter(([id]) => id === 'stormcoast')).toHaveLength(6);
     expect(all.filter(([id]) => id === 'scrapyard')).toHaveLength(3);
     expect(all.filter(([id]) => id === 'carnival')).toHaveLength(2);
     expect(all.filter(([id]) => id === 'runaway')).toHaveLength(4);
@@ -29,6 +29,10 @@ describe('the leaps', () => {
       expect(back, `${kind} at ${fast.toFixed()} m/s`).toBe(false);
       expect(spare, `${kind} at ${fast.toFixed()} m/s`).toBeGreaterThan(2);
     }
+  });
+
+  test.each(['main 8', 'main 16'])('of the coast road over the coves (%s) leave four metres to spare, also for the heavy ones', (name) => {
+    for (const kind of KINDS) expect(leap(trackOf('stormcoast'), name, kind).spare, kind).toBeGreaterThan(4);
   });
 
   test.each(all)('of %s: bots land on the road behind the %s', (id, name) => {

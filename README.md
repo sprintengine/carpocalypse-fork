@@ -8,10 +8,11 @@ In Drowned Jungle the lap splashes through a river and weaves between trunks tha
 road, goes through a temple and over a rope bridge, and leaps off the cliff into a lake. A hollow log and a fallen trunk cut
 corners, for whoever dares.
 
-Storm Coast is one way: seven kilometres down black cliffs at dusk, in a storm, from Lamp Head to a harbour whose lighthouse can
-be seen from far away. High roads of planks run beside the coast road, over wrecked ships and off a broken pier, and three old tunnels cut through the rock.
+Storm Coast is one way: five kilometres down black cliffs at dusk, in a storm, from Lamp Head to a harbour whose lighthouse can
+be seen from far away. The road drops down the cliffs in hairpins, one above the other, and leaps over two coves. Everywhere there is a second way that is
+shorter but narrower: steep cuts through the hairpins, paths on top of the cliffs with the sea on both sides, two old tunnels, a broken pier and the deck of a wrecked ship.
 Every 32 seconds a wave washes over the low road in two places. The sea draws back first and a wall of foam rises for five
-seconds, so there is time to take the high road, which stays dry. Water shoots up through holes in the rock, and throws whoever is on top.
+seconds, so there is time to take the road of planks above it, which stays dry. Water shoots up through holes in the rock, and throws whoever is on top.
 
 Night Carnival is three laps of a fair at night, and most of the road is a roller coaster. A chain pulls you up the lift hill, 34 metres above the fair, and the first drop goes straight down
 into two humps. The track leans into its bends, winds one and a half times round the helter-skelter, leaps over a gap of 18 metres, and ends with a last hill and a splash in the duck pond. Whoever stays on it is quick. Where the track
