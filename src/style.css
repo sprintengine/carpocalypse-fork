@@ -42,11 +42,14 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #hunted-by i { width: 1.2em; height: 1.2em; margin: 0 .35em; box-shadow: 0 0 0 2px #fff; }
 #hunted-by small { grid-column: 2; font-size: .72em; font-weight: 600; opacity: .8; }
 #hunted-by b { grid-area: 2 / 2; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pit b { max-width: none; }
 #hunted-by span { grid-area: 1 / 3 / 3; font-size: 1.25em; font-weight: 800; }
 #rival span { color: #5fd0ff; }
 #rival.ahead span { color: #ff8a70; }
 #hunted-by #sky { border-color: #c9d6de; }
 #sky svg { fill: none; stroke: #e6eef3; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+#hunted-by #pit { border-color: #ff8a1f; }
+#pit svg { fill: none; stroke: #ff8a1f; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
 #sky.now svg { stroke: #5fd0ff; }
 #hunted-by #wanted { border-color: #ffd21f; }
 #wanted span { color: #ffd21f; }
@@ -566,7 +569,7 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 .pic { display: grid; place-items: center; background: center / cover; }
 .pic.drawn { background: radial-gradient(circle at 50% 35%, #7a3a1a, #3a1709); }
 .pic svg { width: 66%; fill: none; stroke: #fff; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
-#slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(5px, .7vw, 10px); }
+#slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: clamp(5px, .7vw, 10px); }
 #slots button { display: flex; align-items: center; gap: .5em; min-width: 0; height: clamp(46px, 9.4vh, 74px); padding: 0 .5em 0 .4em; font-size: clamp(13px, 2.3vh, 19px); text-align: left; border-radius: 8px; background: rgb(255 255 255 / .08); border-bottom: 4px solid transparent; transition: background .15s, border-color .15s; }
 #slots button:not(:disabled):hover { background: rgb(255 255 255 / .2); }
 #slots [aria-selected="true"] { background: rgb(255 255 255 / .17); border-color: var(--yellow); }
@@ -575,8 +578,12 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #slots .full .pic { box-shadow: 0 0 0 2px var(--yellow); }
 #slots .words { display: grid; min-width: 0; line-height: 1.05; }
 #slots small { font-size: .82em; font-weight: 600; opacity: .75; }
-#slots b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#slots b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 #offers { display: flex; gap: clamp(6px, .8vw, 12px); }
+#offers.many { display: grid; grid-template-columns: repeat(7, 1fr); }
+#offers.many .offer { height: clamp(74px, 13vh, 112px); font-size: clamp(12px, 1.9vh, 16px); }
+#offers.many .offer b { min-height: 0; padding-bottom: .5em; }
+#offers.many .foot { display: none; }
 .offer { flex: 1 1 0; max-width: 176px; min-width: 0; display: grid; grid-template-rows: 1fr auto auto; height: clamp(96px, 23vh, 190px); padding: 0; overflow: hidden; border-radius: 10px; font-size: clamp(13px, 2.3vh, 19px); line-height: 1.05; text-align: left; background: rgb(44 19 9 / .95); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14), 0 6px 18px rgb(0 0 0 / .35); transition: translate .16s, box-shadow .16s; }
 .offer .pic { min-height: 0; background-position: center; }
 .offer .pic svg { width: min(58%, 13vh); }
@@ -611,15 +618,27 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #meters [data-way="up"] i { background: #58e04b; }
 #meters [data-way="down"] i { background: #ff4b33; }
 @media (max-height: 420px) and (orientation: landscape) { #rig { top: 10px; gap: 6px; } #rig h2 { min-height: 44px; line-height: 44px; } .offer { height: 88px; } #tells { min-height: 0; height: 84px; padding: 7px 12px; } #tells h3 { font-size: 1.1em; } #meters { gap: .3em .7em; } }
+/* On a low screen the spares are one row to swipe through, and what to do with them stands beside the name. */
+@media (max-height: 420px) and (orientation: landscape) {
+  #offers.many { display: flex; gap: 6px; margin: -4px; padding: 4px; overflow-x: auto; scrollbar-width: none; }
+  #offers.many .offer { flex: 0 0 82px; height: 84px; }
+  #offers[data-what^="pit"] ~ #tells { grid-template-columns: auto 1fr; column-gap: 1em; }
+  #offers[data-what^="pit"] ~ #tells :is(.gain, .cost) { grid-column: 1 / 3; }
+  #offers[data-what^="pit"] ~ #tells .idle { grid-area: 1 / 2; align-self: center; font-size: .82em; }
+}
 /* On an upright screen the vehicle is below. */
 @media (orientation: portrait) {
   .rigging #garage { background: linear-gradient(rgb(26 9 4 / .94), rgb(26 9 4 / .82) 50%, transparent 66%); }
   #rig { right: var(--edge); width: auto; }
   #rig .cash { right: 40px; }
-  #slots button { flex-direction: column; justify-content: center; gap: .2em; height: 84px; padding: 4px; text-align: center; }
+  #slots button { flex-direction: column; justify-content: center; gap: .2em; height: 100px; padding: 4px; text-align: center; }
   #slots .pic { width: 34px; }
   #offers { display: grid; grid-template-columns: repeat(3, 1fr); }
   .offer { height: 108px; max-width: none; }
+  #offers.many { grid-template-columns: repeat(4, 1fr); }
+  #offers.many ~ #meters { display: none; }
+  #rig h2 { font-size: 32px; white-space: nowrap; }
+  #rig h2 small { display: none; }
   .offer b { min-height: 0; }
   .offer .pic svg { width: 40px; }
 }

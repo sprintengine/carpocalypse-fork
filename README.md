@@ -172,6 +172,10 @@ the vote decides. A room where nobody touches anything for two whole races waits
 
 In about half of all races, the road does not stay dry. Rain comes with the last lap, and on Snow Park it starts to snow near the finish. A sign under the lap says so from the start. The road then holds about a quarter less. Chains make up for much of that, and soft tyres lose their extra pull. Under a roof the road stays dry. Storm Coast is wet enough as it is.
 
+### The pit lane
+
+Every race map has a pit lane: a marked strip along the edge of a straight, with a sign over it. In the garage people can pick a spare, which is any tyre, engine or body add-on that they own. Whoever drives through the lane from its start is held at 79 km/h, and the spare goes on. What it replaces is the new spare. For everybody without a spare the lane is just road. A sign under the lap says on which side the lane comes. When it is about to rain, bots with soft tyres fetch chains there. The game finds a place for the lane by itself, so a new map needs nothing for it (`pitsOf` in `src/sim/pit.ts`).
+
 ### Bounties and rivals
 
 These are in Race, Hardcore and Last One Rolling, where everyone drives for themselves.

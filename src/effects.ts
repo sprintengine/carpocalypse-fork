@@ -400,6 +400,13 @@ export class Effects {
       if (!demo) this.shout(TEXT.weather.now[e.what], true);
       return;
     }
+    if (e.type === 'pit') {
+      if (!demo && e.id === mine) {
+        this.shout(TEXT.pit.fitted(TEXT.addons[e.on].name));
+        this.sound.fit(true);
+      }
+      return;
+    }
     if (e.type === 'hill') return this.crowned(e, on);
     if (e.type === 'tanker' || e.type === 'push' || (e.type === 'round' && on.heist)) return this.hauled(e, on);
     if (e.type === 'caught' || e.type === 'round') return this.spread(e, on);

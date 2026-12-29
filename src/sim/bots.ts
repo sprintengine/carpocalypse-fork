@@ -4,6 +4,7 @@ import type { Post, Sample } from './track';
 import { TOP, type Bite } from './cast';
 import { Hunts, ICE } from './hunt';
 import { FIRE, HOP, OIL } from './moves';
+import { PIT } from './pit';
 import { easing, fireproof, GRAVITY, isBig, pedalsFor } from './vehicle';
 
 /** How fast bots land behind a crest, compared with what the road says. */
@@ -319,11 +320,12 @@ export class Bots {
     // Whoever is after somebody lets them hang there.
     const wish = prey ? null : this.race.pickups?.wish(r, lap) ?? null;
     if (wish !== null && !gap) line = wish;
+    const pit = gap ? null : this.race.pits?.lane(r) ?? null;
     if (this.race.pickups?.wise(r)) this.race.pickups.call(r);
     // Go for whoever they are after, instead of the empty road.
     // In a tight bend everybody has enough to do, unless it is a matter of honour.
     const busy = !r.fury && this.aim(r, r.s + speed * 0.8).vmax * r.skill < speed;
-    const ram = hunt && !gap && !busy ? this.hunts.aim(r, hunt) : null;
+    const ram = hunt && !gap && !busy && pit === null ? this.hunts.aim(r, hunt) : null;
     // Whoever is out for revenge does not care where the road ends.
     const wary = this.wary(r);
     const brave = ram && r.fury && !wary ? 4 : 0;
@@ -334,6 +336,7 @@ export class Bots {
     // Somebody behind them must not get past, so they stay right in front of them.
     const bars = this.race.rules?.bars(r) ?? null;
     if (bars && !gap && !ram && !busy && bars.route === r.route) line = this.hunts.place(bars);
+    if (pit !== null) line = pit;
     // Whoever is about to go out uses all that they have.
     const hurry = this.race.rules?.marked === r;
     const free = this.past(r, line + push);
@@ -377,6 +380,7 @@ export class Bots {
     // Somebody who is about to hit another one needs no brakes for that, because the other one does the braking.
     if (ram) limit *= r.fury ? 1.15 : this.hunts.gap(r, prey!) > 0 && this.hunts.hold(prey!) < ICE ? 1.12 : 1;
     if (waits) limit = Math.min(limit, waits.most);
+    if (this.race.pits?.busy(r)) limit = Math.min(limit, PIT.top);
     if (crest !== null) limit = Math.min(limit, crest);
     // Whoever is about to slide off the road lifts off in time.
     const off = across + (vel.z * now.tx - vel.x * now.tz) * 0.6;
@@ -390,7 +394,7 @@ export class Bots {
     const jump = [1, 1.5, 2, 2.5, ...(r.gold ? [3, 3.5, 4] : [])].some((t) => !this.aim(r, r.s + speed * t).solid);
     const clear = !jump && danger > speed && join * wet > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * wet * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9) * drive.room;
     const charge = !!ram?.near && !jump && bend.vmax * wet > speed;
-    c.boost = r.fuel > (v.lit ? v.dregs : prey || hurry ? Math.min(0.1, drive.keep) : drive.keep) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge || (hurry && !jump && bend.vmax * wet * r.skill > speed * 1.1)) && !waits;
+    c.boost = r.fuel > (v.lit ? v.dregs : prey || hurry ? Math.min(0.1, drive.keep) : drive.keep) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge || (hurry && !jump && bend.vmax * wet * r.skill > speed * 1.1)) && !waits && pit === null;
     c.bomb = this.chased(r, bars);
     // A hop goes where the bike is sliding to, and not where it points.
     const hop = { x: vel.x + v.fwd.x * HOP.forward, z: vel.z + v.fwd.z * HOP.forward };

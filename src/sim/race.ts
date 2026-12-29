@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { fitOf, lastsOf, REDLINE, SOLID, type Fit } from './addons';
+import { fitOf, lastsOf, REDLINE, SOLID, type Fit, type Spare } from './addons';
 import { lerp, rng } from './noise';
 import { addBlockColliders, floodAt, type Mode } from './arena';
 import { Bombs, TOLD, type Bomb } from './bombs';
@@ -21,6 +21,7 @@ import { CHARGED, Moves, type Move } from './moves';
 import { Drill } from './drill';
 import { Outs, racing } from './out';
 import { Pickups, type Pickup } from './pickups';
+import { Pits } from './pit';
 import { POOL, Practice } from './practice';
 import { Ease, GLIDE, seen } from './glide';
 import { Flags } from './flags';
@@ -90,6 +91,8 @@ export type RaceEvent =
   | { type: 'rage'; id: number; at: number }
   /** It begins to rain or to snow. Nobody in particular did it, so `id` is -1. */
   | { type: 'weather'; id: -1; what: Sky }
+  /** Somebody has a new add-on from the pit lane. */
+  | { type: 'pit'; id: number; on: Spare }
   /** Somebody has a price on their head now, or `id` has wrecked the one who had it and gets the money. */
   | { type: 'wanted'; id: number; dollars: number }
   | { type: 'bounty'; id: number; whom: number; dollars: number }
@@ -289,6 +292,8 @@ export class Race {
   readonly bounty: Bounty | null;
   /** What comes down late in this race, or null when it stays as it is. */
   readonly weather: Weather | null;
+  /** The pit lane, in a race on a map that has room for one. */
+  readonly pits: Pits | null;
   readonly moves: Moves;
   /** The one big thing that happens near the end, on a map that has one. */
   readonly calamity: Calamity | null;
@@ -417,10 +422,11 @@ export class Race {
     this.rules = this.contest ?? ROADS[mode]?.(this, seed) ?? null;
     this.pilot = this.flags ? new Raiders(this, this.flags, this.rand) : this.hill ? new Keepers(this, this.hill, this.rand) : this.infected ? new Herd(this, this.infected, this.rand) : this.practice && new Drill(this, this.practice, this.rand);
     this.weather = Weather.of(this, seed);
+    this.pits = Pits.of(this);
     const heist = heistOf(this);
     this.ambush = heist && new Ambush(this, heist, this.bots, seed);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
-    this.racers.forEach((r, id) => this.equip(id, r.mind ? fitOf(r.mind, r.vehicle.kind, CAST.indexOf(r.mind)) : gears[id]));
+    this.racers.forEach((r, id) => this.equip(id, r.mind ? this.packed(fitOf(r.mind, r.vehicle.kind, CAST.indexOf(r.mind))) : gears[id]));
     this.moves = new Moves(RAPIER, this);
     // The calamity of a map with a train is that train.
     this.railway = track.map.rail ? new Railway(this, track.map.rail, seed) : null;
@@ -428,6 +434,11 @@ export class Race {
     this.surf = track.map.shore ? new Surf(this, track.map.shore, seed) : null;
     this.fair = track.map.fair ? new Rides(this, track.map.fair, seed) : null;
     this.pickups = Pickups.of(RAPIER, this);
+  }
+
+  /** Where the weather turns, the bots on soft tyres bring chains along. */
+  private packed(fit: Fit): Fit {
+    return this.weather && this.pits && fit.tyres === 'soft' ? { ...fit, pit: 'chained' } : fit;
   }
 
   /** The bot that belongs to the vehicle of a racer, also while a person drives it. */
@@ -441,10 +452,10 @@ export class Race {
   }
 
   /** Fits these add-ons to the vehicle of somebody. With `late` they take over a race that is on, and get no new bombs for it. In a heist everybody drives the same jeep. */
-  equip(id: number, { tyres, engine, body, move }: Fit = {}, late = false): void {
+  equip(id: number, { tyres, engine, body, move, pit }: Fit = {}, late = false): void {
     if (this.mode === 'heist') return;
     const r = this.racers[id];
-    r.vehicle.fit = { tyres, engine, body, move };
+    r.vehicle.fit = { tyres, engine, body, move, pit };
     if (!late) this.bombs.arm(r);
     else if (body !== 'rack') r.spare = false;
     if (body === 'jack') r.armed = false;
@@ -976,6 +987,7 @@ export class Race {
     if (!this.contest) this.bots.help();
     this.surf?.look();
     this.weather?.step();
+    this.pits?.step();
     for (const r of this.racers) {
       if (r.gone) continue;
       if (r.ease && !r.ease.step(DT)) r.ease = null;

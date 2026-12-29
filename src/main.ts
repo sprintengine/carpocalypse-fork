@@ -16,6 +16,7 @@ import { Hud, set } from './hud';
 import { HillHud } from './hillhud';
 import { HeistHud } from './heisthud';
 import { HuntHud } from './hunthud';
+import { PitModel } from './render/pit';
 import { WeatherModel } from './render/weather';
 import { InfectedHud } from './infectedhud';
 import { LastHud } from './lasthud';
@@ -305,6 +306,7 @@ let plague: InfectedHud | null = null;
 let rolling: LastHud | null = null;
 /** What comes down late in this race. */
 let weather: WeatherModel | null = null;
+let pits: PitModel | null = null;
 const dimmed = {} as Air;
 /** Only where everybody drives for themselves. */
 let hunt: HuntHud | null = null;
@@ -553,6 +555,11 @@ function clear(): void {
   board?.dispose();
   rolling?.dispose();
   hunt?.dispose();
+  if (pits) {
+    scene.remove(pits.group);
+    pits.dispose();
+    pits = null;
+  }
   if (weather) {
     scene.remove(weather.group);
     weather.dispose();
@@ -913,6 +920,10 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   if (race.weather) {
     weather = new WeatherModel(race.weather.what, stage.air, lean);
     scene.add(weather.group);
+  }
+  if (race.pits) {
+    pits = new PitModel(race.track, race.pits.lanes);
+    scene.add(pits.group);
   }
   if (race.bounty) hunt = new HuntHud(race, mine, raceSeed, nameOf, faceOf);
   const convoy = convoyOf(race);
@@ -1488,6 +1499,9 @@ function frame(now: number): void {
       if (!waits) effects.trail(seen, showing());
       effects.landings(showing());
     }
+    // The server hears of it, and tells the others.
+    if (link && race.events.some((e) => e.type === 'pit' && e.id === mine)) link.pit();
+    pits?.tick(!!race.pits?.busy(me), race.time);
     race.events = [];
     if (!podium) hud.tick(showing());
     if (!podium) hunt?.tick(showing(), camera, (words) => effects.shout(words));

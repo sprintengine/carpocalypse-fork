@@ -1,8 +1,9 @@
-import { cash, COST, slotsOf, type Garage } from './garage';
+import { berthsOf, cash, COST, type Berth, type Garage } from './garage';
 import { SIGN } from './signs';
-import { ADDONS_OF, againOf, SLOTS, slotOf, type Addon, type Slot } from './sim/addons';
+import { ADDONS_OF, againOf, SLOTS, slotOf, type Addon } from './sim/addons';
 import type { Mode } from './sim/maps';
 import { MOVES, OTHERS } from './sim/moves';
+import { swapped } from './sim/pit';
 import type { VehicleKind } from './sim/vehicle';
 import { STATS, stats } from './stats';
 import { TEXT } from './text';
@@ -30,12 +31,15 @@ function sign(path: string): SVGSVGElement {
 const [EMPTY, LOCK] = ['M24 10a14 14 0 1 0 .01 0zM14 34L34 14', 'M15 22h18v16H15zM18 22v-6a6 6 0 0 1 12 0v6'];
 /** Nothing hangs over the road in these. */
 const ARENAS: readonly Mode[] = ['flags', 'hill', 'infected'];
+/** Only these have a pit lane. */
+const RACES: readonly Mode[] = ['race', 'hardcore'];
+const BERTHS: readonly Berth[] = [...SLOTS, 'pit'];
 /** From which side the vehicle shows what is in each slot, in radians from its nose. */
-const LOOK: Record<Slot, number> = { tyres: 1.15, engine: 0.5, body: 2.45, move: 0.7 };
+const LOOK: Record<Berth, number> = { tyres: 1.15, engine: 0.5, body: 2.45, move: 0.7, pit: 1.9 };
 
 /** The screen in the garage where people fit add-ons to one vehicle. */
 export class Workshop {
-  slot: Slot = 'tyres';
+  slot: Berth = 'tyres';
   /** Something else is fitted, tried on or bought, and the vehicle has to show it. */
   onChange: () => void = () => {};
   /** They have pressed one of them. It is false when it was taken off. */
@@ -44,7 +48,7 @@ export class Workshop {
   private readonly pictures = new Map<Addon, string>();
 
   constructor(private readonly garage: Garage) {
-    for (const slot of SLOTS) {
+    for (const slot of BERTHS) {
       const b = bit('button') as HTMLButtonElement;
       b.dataset.slot = slot;
       b.role = 'tab';
@@ -65,7 +69,7 @@ export class Workshop {
   }
 
   /** Shows what goes into another slot. Whatever they were trying on in the last one goes away. */
-  open(slot: Slot): void {
+  open(slot: Berth): void {
     this.slot = slot;
     const tried = this.garage.testing;
     this.garage.testing = null;
@@ -75,7 +79,7 @@ export class Workshop {
 
   /** The slot beside this one, for a gamepad. */
   turn(way: number): void {
-    const all = slotsOf(this.garage.kind);
+    const all = berthsOf(this.garage.kind);
     this.open(all[(all.indexOf(this.slot) + way + all.length) % all.length]);
   }
 
@@ -96,7 +100,7 @@ export class Workshop {
   }
 
   /** The picture of what is in a slot. */
-  private face(slot: Slot, a: Addon | null, kind: VehicleKind): HTMLElement {
+  private face(slot: Berth, a: Addon | null, kind: VehicleKind): HTMLElement {
     const e = bit('span', 'pic');
     const url = a && this.pictures.get(a);
     if (slot === 'move') e.append(sign(SIGN[(a ? OTHERS : MOVES)[kind].move]));
@@ -106,13 +110,13 @@ export class Workshop {
     return e;
   }
 
-  private name(slot: Slot, a: Addon | null, kind: VehicleKind): string {
+  private name(slot: Berth, a: Addon | null, kind: VehicleKind): string {
     if (slot === 'move') return (a ? OTHER : USUAL)[kind].move;
     return a ? ABOUT[a as keyof typeof ABOUT].name : WORDS.bare[slot];
   }
 
   /** What it does, and what it costs them on the road. */
-  private does(slot: Slot, a: Addon | null, kind: VehicleKind): [string, string] {
+  private does(slot: Berth, a: Addon | null, kind: VehicleKind): [string, string] {
     if (slot === 'move') {
       const { does } = (a ? OTHER : USUAL)[kind];
       const again = (a ? OTHERS : MOVES)[kind].again * againOf(this.garage.shown);
@@ -129,13 +133,13 @@ export class Workshop {
     const { garage } = this;
     const { kind, shown, gear } = garage;
     const { dollars } = garage.kept;
-    const all = slotsOf(kind);
+    const all = berthsOf(kind);
     if (!all.includes(this.slot)) this.slot = 'engine';
     const { slot } = this;
     $('#rig h2 small').textContent = USUAL[kind].name;
     $('#rig .cash').textContent = cash(dollars);
     for (const b of document.querySelectorAll<HTMLButtonElement>('#slots button')) {
-      const s = b.dataset.slot as Slot;
+      const s = b.dataset.slot as Berth;
       const built = !all.includes(s);
       const a = built ? 'chained' : gear[s] ?? null;
       const words = bit('span', 'words');
@@ -148,9 +152,11 @@ export class Workshop {
     const at = shown[slot] ?? null;
     // The buttons stay the same ones, so that a gamepad does not lose its place.
     const offers = $('#offers');
-    const list: (Addon | null)[] = [null, ...ADDONS_OF[slot]];
-    if (offers.dataset.slot !== slot) {
-      offers.dataset.slot = slot;
+    const list: (Addon | null)[] = [null, ...(slot === 'pit' ? garage.spares : ADDONS_OF[slot])];
+    const what = [slot, ...(slot === 'pit' ? list : [])].join();
+    if (offers.dataset.what !== what) {
+      offers.dataset.what = what;
+      offers.classList.toggle('many', list.length > 6);
       offers.replaceChildren(...list.map((a) => {
         const b = bit('button', 'offer');
         b.addEventListener('click', () => {
@@ -181,7 +187,7 @@ export class Workshop {
     $('#tells .gain').textContent = gain;
     $('#tells .cost').textContent = cost;
     $('#tells').dataset.what = !at || slot === 'move' ? 'usual' : 'addon';
-    $('#tells .idle').textContent = mode === 'heist' ? WORDS.noHeist : at === 'magnet' && ARENAS.includes(mode) ? WORDS.noPickups : '';
+    $('#tells .idle').textContent = mode === 'heist' ? WORDS.noHeist : slot === 'pit' ? (RACES.includes(mode) ? WORDS.pitHow : WORDS.noPit) : at === 'magnet' && ARENAS.includes(mode) ? WORDS.noPickups : '';
     const { testing } = garage;
     const pay = $<HTMLButtonElement>('#pay');
     const short = testing ? COST[testing] - dollars : 0;
@@ -189,7 +195,7 @@ export class Workshop {
     pay.disabled = short > 0;
     pay.textContent = !testing ? '' : short > 0 ? TEXT.garage.short(cash(short)) : WORDS.buy(cash(COST[testing]));
     // The bars show the vehicle without add-ons, and beside that what all of them together change.
-    const [bare, now] = [stats(kind), stats(kind, shown)];
+    const [bare, now] = [stats(kind), stats(kind, slot === 'pit' ? swapped(shown) : shown)];
     for (const u of document.querySelectorAll<HTMLElement>('#meters u')) {
       const s = u.dataset.stat as keyof typeof now;
       const more = now[s] - bare[s];
@@ -205,7 +211,7 @@ export class Workshop {
       e.classList.toggle('full', !!a);
       return e;
     }));
-    $('#setup').ariaLabel = [TEXT.page.addons, ...all.map((s) => this.name(s, gear[s] ?? null, kind))].join(', ');
+    $('#setup').ariaLabel = [TEXT.page.addons, ...all.filter((s) => s !== 'pit' || gear.pit).map((s) => this.name(s, gear[s] ?? null, kind))].join(', ');
   }
   private mode: Mode = 'race';
 }

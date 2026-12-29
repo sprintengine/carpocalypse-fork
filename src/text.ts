@@ -172,10 +172,10 @@ export const TEXT = {
   },
   /** The screen for the add-ons. */
   rig: {
-    slots: { tyres: 'Tyres', engine: 'Engine', body: 'Body', move: 'Special move' },
+    slots: { tyres: 'Tyres', engine: 'Engine', body: 'Body', move: 'Special move', pit: 'Spare' },
     /** What is there without an add-on. */
-    bare: { tyres: 'Normal tyres', engine: 'Normal engine', body: 'Nothing' },
-    bareSays: { tyres: 'Good grip and good speed', engine: 'The usual boost and special move', body: 'No extra weight' },
+    bare: { tyres: 'Normal tyres', engine: 'Normal engine', body: 'Nothing', pit: 'None' },
+    bareSays: { tyres: 'Good grip and good speed', engine: 'The usual boost and special move', body: 'No extra weight', pit: 'You drive the whole race with what is fitted now' },
     fitted: 'Fitted',
     yours: 'Yours',
     free: 'Free',
@@ -185,6 +185,9 @@ export const TEXT = {
     buy: (price: string) => `Buy for ${price}`,
     seconds: (n: number) => `Ready every ${n} seconds`,
     noPickups: 'This game has no pickups, so it does nothing here',
+    /** Under the spare for the pit lane. */
+    pitHow: 'Drive through the pit lane to swap it in during the race',
+    noPit: 'Only races have a pit lane',
     noHeist: 'Tanker Heist does not use add-ons',
     meters: { speed: 'Speed', pull: 'Acceleration', grip: 'Grip', boost: 'Boost', move: 'Special move', tough: 'Strength' },
     more: 'better',
@@ -380,6 +383,15 @@ export const TEXT = {
     later: 'near the finish',
     slippery: 'Slippery road',
     now: { rain: 'Rain! The road gets slippery', snow: 'Snow! The road gets slippery' },
+  },
+  pit: {
+    name: 'Pit lane',
+    /** On the sign over the lane. */
+    sign: 'PIT',
+    left: (what: string) => `Left for ${what}`,
+    right: (what: string) => `Right for ${what}`,
+    fitting: (what: string) => `Fitting ${what}`,
+    fitted: (what: string) => `${what} fitted`,
   },
   /** The rival of this player, and the price on the head of whoever has wrecked the most others. */
   hunt: {

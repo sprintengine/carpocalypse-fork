@@ -221,6 +221,8 @@ export class Link {
       this.onFences(m.broken);
     } else if (m.t === 'late') {
       this.onLate(m.id, m.name, m.face, m.fit);
+    } else if (m.t === 'fit') {
+      this.race?.equip(m.id, m.fit, true);
     } else if (m.t === 'playing') {
       this.onPlaying(m.people);
     } else if (m.t === 'sorry') {
@@ -245,6 +247,11 @@ export class Link {
 
   private ask(m: Ask): void {
     if (this.ws?.readyState === OPEN) this.ws.send(JSON.stringify(m));
+  }
+
+  /** Says that this player has been through the pit lane. */
+  pit(): void {
+    this.ask({ t: 'pit' });
   }
 
   pick(kind: VehicleKind): void {
