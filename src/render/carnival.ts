@@ -275,9 +275,12 @@ export function carnivalPiste(track: Track): THREE.Group {
   const ride = track.routes.filter(isMain).flatMap((r) => r.samples);
   const [main, cloth] = [new Set(ride), new Set(routeOf(track, BOOTHS.road).samples)];
   const high = ride.filter((p) => p.deck);
+  // The first metres rest on the ground, and lie a little above it so that no grass shows through.
+  const ends = new Set(track.decks.flatMap(({ samples }) => [...samples.slice(0, 5), ...samples.slice(-5)]).filter((p) => track.heightAt(p.x, p.z) > p.y - 0.8));
   // Where a ramp still lies in the coaster, only the coaster is seen.
   const near = new Map<Sample, Sample[]>();
   const sink = (p: Sample, x: number, z: number): number => {
+    if (ends.has(p)) return -0.07;
     if (main.has(p)) return 0;
     if (!near.has(p)) near.set(p, high.filter((q) => abs(q.x - p.x) < 16 && abs(q.z - p.z) < 16 && abs(q.y - p.y) < 1.2));
     return near.get(p)!.some((q) => abs((x - q.x) * q.tx + (z - q.z) * q.tz) < 1.2 && abs((z - q.z) * q.tx - (x - q.x) * q.tz) < q.half + 0.65) ? 0.16 : 0;
