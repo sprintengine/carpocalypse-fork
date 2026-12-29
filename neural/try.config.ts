@@ -26,4 +26,4 @@ const trial: Plugin = {
 };
 
 // The nets keep their names, so that only they change when the bots have learned more.
-export default mergeConfig(game, { base: './', plugins: [trial], build: { outDir: 'dist-try', assetsInlineLimit: 0, rolldownOptions: { output: { assetFileNames: (a) => (a.names[0]?.endsWith('.bin') ? 'brains/[name][extname]' : 'assets/[name]-[hash][extname]') } } } });
+export default mergeConfig(game, { base: './', plugins: [trial], build: { outDir: 'dist-try', assetsInlineLimit: 0, rolldownOptions: { output: { assetFileNames: (a: { names: string[] }) => (a.names[0]?.endsWith('.bin') ? 'brains/[name][extname]' : 'assets/[name]-[hash][extname]') } } } });
