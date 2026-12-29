@@ -75,6 +75,8 @@ test('whoever comes late or loads the page again has the right clock at once', (
 test('a connection that is gone while the clock runs out changes nothing for the others, and the page catches up', () => {
   const { net, friends: [a, b] } = start();
   to(net, FUSE.first - 2);
+  // Two bots go out. If it were both of the people, the match would be over.
+  for (const id of [18, 19]) serverOf(net).racers[id].progress = -9000;
   b.dead = true;
   to(net, FUSE.first + FUSE.each + 1);
   // On its own the page puts nobody out.
