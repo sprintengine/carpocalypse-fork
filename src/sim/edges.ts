@@ -48,7 +48,10 @@ export class Edges {
 
   private look(p: Sample, side: 1 | -1): number {
     const { track } = this;
-    if (p.deck) return track.decks.find((d) => d.samples.includes(p))?.rails === false ? 1 : 0;
+    if (p.deck) {
+      const rails = track.decks.find((d) => d.samples.includes(p))?.rails ?? true;
+      return rails === true || rails === (side < 0 ? 'left' : 'right') ? 0 : 1;
+    }
     let worst = 0;
     for (const far of LOOK) {
       const lane = (p.half + far) * side;

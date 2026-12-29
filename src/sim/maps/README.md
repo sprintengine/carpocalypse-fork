@@ -29,7 +29,7 @@ pays twice as much.
 
 | | Field | Notes |
 | --- | --- | --- |
-| Bridge | `deck`, `decks`, `rails` | Needed wherever a road crosses 5 metres or more above another one. End it only where the two roads and their banks are clear of each other. |
+| Bridge | `deck`, `decks`, `rails` | `rails` may also name the one side that has a rail. Needed wherever a road crosses 5 metres or more above another one. End it only where the two roads and their banks are clear of each other. |
 | Crossing on the level | nothing | Give both roads the same height there. |
 | Jump over a gap | `gap`, `gaps` | It may lie on a bridge. The landing may be lower than the lip. With `climb`, the last metres of the ground in it rise to the landing, so that whoever falls short can drive out. With `slope`, all of the ground in it falls evenly from just below the lip to a lower landing. |
 | Small jump | `kickers` | |
