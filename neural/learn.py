@@ -1,0 +1,130 @@
+"""Teaches the driver by trial and error (PPO). It starts the gyms, and saves what was learned so that it can go on after a stop."""
+import argparse, json, os, struct, subprocess, time
+import numpy as np, jax, jax.numpy as jnp
+
+p = argparse.ArgumentParser()
+p.add_argument('--gym', required=True); p.add_argument('--keep', required=True)
+p.add_argument('--map', default='canyon'); p.add_argument('--kind', default='buggy')
+p.add_argument('--gyms', type=int, default=4); p.add_argument('--races', type=int, default=4); p.add_argument('--each', type=int, default=8)
+p.add_argument('--long', type=int, default=128); p.add_argument('--rounds', type=int, default=10**9)
+p.add_argument('--rate', type=float, default=3e-4); p.add_argument('--gamma', type=float, default=0.993)
+p.add_argument('--steps', type=float, default=3e7, help='the rate falls to a tenth over so many decisions')
+a = p.parse_args()
+SEES, DOES, LAM, CLIP, EPOCHS, BATCH = 91, 5, 0.95, 0.2, 4, 2048
+N, T = a.races * a.each, a.long
+os.makedirs(a.keep, exist_ok=True)
+rng = np.random.default_rng(int(time.time()))
+
+def layer(n, m, gain):
+    q, _ = np.linalg.qr(rng.normal(size=(max(n, m), max(n, m))))
+    return {'w': jnp.asarray(q[:m, :n] * gain, jnp.float32), 'b': jnp.zeros(m, jnp.float32)}
+def mlp(sizes, last): return [layer(n, m, last if i == len(sizes) - 2 else 1.4) for i, (n, m) in enumerate(zip(sizes, sizes[1:]))]
+def run(net, x):
+    for l in net[:-1]: x = jnp.tanh(x @ l['w'].T + l['b'])
+    return x @ net[-1]['w'].T + net[-1]['b']
+
+zeros = lambda t: jax.tree.map(jnp.zeros_like, t)
+params = {'pi': mlp([SEES, 128, 128, DOES], 0.01), 'v': mlp([SEES, 192, 192, 1], 1.0), 'spread': jnp.full(2, -0.5)}
+state = {'params': params, 'm': zeros(params), 'u': zeros(params), 't': 0, 'mean': np.zeros(SEES), 'var': np.ones(SEES), 'count': 1e-4, 'made': 0, 'hours': 0.0, 'round': 0}
+SAVE = f'{a.keep}/state.npz'
+if os.path.exists(SAVE):
+    leaves, tree = jax.tree.flatten(state)
+    f = np.load(SAVE); state = jax.tree.unflatten(tree, [f[f'a{i}'] for i in range(len(leaves))])
+    state = {k: (v.item() if k in ('t', 'count', 'made', 'hours', 'round') else v) for k, v in state.items()}
+    print('goes on from round', state['round'], flush=True)
+
+def brain():
+    pi = state['params']['pi']
+    return {'mean': state['mean'].tolist(), 'std': np.sqrt(state['var'] + 1e-6).tolist(), 'spread': np.exp(np.asarray(state['params']['spread'])).tolist(),
+            'layers': [{'w': np.asarray(l['w']).ravel().tolist(), 'b': np.asarray(l['b']).tolist()} for l in pi]}
+def swap(path, write):
+    write(path + '.new'); os.replace(path + '.new', path)
+def dump(path): swap(path, lambda q: open(q, 'w').write(json.dumps({**brain(), 'made': state['made'], 'hours': state['hours'], 'round': state['round']})))
+def save():
+    def w(q):
+        with open(q, 'wb') as f: np.savez(f, **{f'a{i}': np.asarray(x) for i, x in enumerate(jax.tree.leaves(state))})
+    swap(SAVE, w); dump(f'{a.keep}/brain.json')
+
+def loss(params, x, act, odd, adv, ret, ent):
+    out = run(params['pi'], x)
+    ls = jnp.clip(params['spread'], -2.5, 0.3)
+    e = (act[:, :2] - out[:, :2]) / jnp.exp(ls)
+    new = (-e * e / 2 - ls - 0.9189385332).sum(1)
+    lp, ln = jax.nn.log_sigmoid(out[:, 2:]), jax.nn.log_sigmoid(-out[:, 2:])
+    new += jnp.where(act[:, 2:] > 0.5, lp, ln).sum(1)
+    ratio = jnp.exp(new - odd)
+    gain = jnp.minimum(ratio * adv, jnp.clip(ratio, 1 - CLIP, 1 + CLIP) * adv).mean()
+    on = jax.nn.sigmoid(out[:, 2:])
+    many = ls.sum() - (on * lp + (1 - on) * ln).sum(1).mean()
+    v = run(params['v'], x)[:, 0]
+    # The wheel cannot turn further than all the way, so there is no use in asking for much more.
+    far = (jnp.maximum(jnp.abs(out[:, :2]) - 1.2, 0) ** 2).mean()
+    return -gain - ent * many + 0.5 * jnp.square(v - ret).mean() + 0.05 * far, (odd - new).mean()
+
+@jax.jit
+def epoch(params, m, u, t, data, order, rate, ent):
+    def one(c, idx):
+        params, m, u, t = c
+        x, act, odd, adv, ret = [d[idx] for d in data]
+        adv = (adv - adv.mean()) / (adv.std() + 1e-8)
+        g, kl = jax.grad(loss, has_aux=True)(params, x, act, odd, adv, ret, ent)
+        norm = jnp.sqrt(sum(jnp.square(q).sum() for q in jax.tree.leaves(g)))
+        g = jax.tree.map(lambda q: q * jnp.minimum(1, 0.5 / (norm + 1e-8)), g)
+        t = t + 1
+        m = jax.tree.map(lambda a, b: 0.9 * a + 0.1 * b, m, g)
+        u = jax.tree.map(lambda a, b: 0.999 * a + 0.001 * b * b, u, g)
+        params = jax.tree.map(lambda q, a, b: q - rate * (a / (1 - 0.9 ** t)) / (jnp.sqrt(b / (1 - 0.999 ** t)) + 1e-5), params, m, u)
+        return (params, m, u, t), kl
+    (params, m, u, t), kl = jax.lax.scan(one, (params, m, u, t), order)
+    return params, m, u, kl[-1]
+value = jax.jit(lambda p, x: run(p, x)[..., 0])
+norm = lambda x: np.clip((x - state['mean']) / np.sqrt(state['var'] + 1e-6), -6, 6).astype(np.float32)
+
+gyms = [subprocess.Popen(['node', a.gym, str(state['round'] * 10 + i + 1), str(a.races), str(a.each), str(T), a.map, a.kind], stdin=subprocess.PIPE, stdout=subprocess.PIPE) for i in range(a.gyms)]
+def take(g, *shape): 
+    size = int(np.prod(shape)) * 4
+    b = g.stdout.read(size)
+    if len(b) < size: raise SystemExit('a gym has stopped')
+    return np.frombuffer(b, np.float32).reshape(shape)
+
+last = time.time(); log = open(f'{a.keep}/log.jsonl', 'a')
+dump(f'{a.keep}/history-{state["round"]:05d}.json')
+for _ in range(a.rounds):
+    msg = json.dumps(brain()).encode()
+    for g in gyms: g.stdin.write(struct.pack('<I', len(msg)) + msg); g.stdin.flush()
+    got = [[take(g, N, T + 1, SEES), take(g, N, T, DOES), take(g, N, T), take(g, N, T), take(g, N, T), take(g, 3)] for g in gyms]
+    mid = time.time()
+    see, act, odd, pay, end = [np.concatenate([g[k] for g in got]) for k in range(5)]
+    sums = sum(g[5] for g in got)
+    x = norm(see)
+    v = np.asarray(value(state['params']['v'], x))
+    adv = np.zeros_like(pay); run_ = np.zeros(len(pay))
+    for t in range(T - 1, -1, -1):
+        on = 1 - end[:, t]
+        run_ = pay[:, t] + a.gamma * v[:, t + 1] * on - v[:, t] + a.gamma * LAM * on * run_
+        adv[:, t] = run_
+    ret = adv + v[:, :-1]
+    flat = lambda q: jnp.asarray(q.reshape(-1, *q.shape[2:]))
+    data = [flat(x[:, :-1]), flat(act), flat(odd), flat(adv), flat(ret)]
+    n = adv.size; part = min(1.0, state['made'] / a.steps)
+    for _e in range(EPOCHS):
+        order = rng.permutation(n)[: n // BATCH * BATCH].reshape(-1, BATCH)
+        p_, m_, u_, kl = epoch(state['params'], state['m'], state['u'], state['t'], data, order, a.rate * (1 - 0.9 * part), 0.004 * (1 - part))
+        state.update(params=p_, m=m_, u=u_, t=state['t'] + len(order))
+        if kl > 0.03: break
+    # What it sees is measured anew after the round, so that a round uses one measure throughout.
+    s = see[:, :-1].reshape(-1, SEES).astype(np.float64); c, k = state['count'], len(s)
+    d = s.mean(0) - state['mean']; tot = c + k
+    state['var'] = (state['var'] * c + s.var(0) * k + d * d * c * k / tot) / tot
+    state['mean'] = state['mean'] + d * k / tot; state['count'] = min(tot, 5e6)
+    state['made'] += n; state['round'] += 1
+    now = time.time(); state['hours'] += (now - last) / 3600
+    row = {'round': state['round'], 'made': state['made'], 'hours': round(state['hours'], 4), 'pace': round(float(sums[0] / sums[1]), 2), 'falls_per_km': round(float(sums[2] / max(1, sums[0]) * 1000), 2),
+           'driven_h': round(float(sums[1] / 3600), 3), 'kl': round(float(kl), 4), 'spread': np.exp(np.asarray(state['params']['spread'])).round(2).tolist(), 'fits': round(float(1 - np.var(ret - v[:, :-1]) / np.var(ret)), 2), 'sim_s': round(mid - last, 2), 'learn_s': round(now - mid, 2)}
+    last = now
+    log.write(json.dumps(row) + '\n'); log.flush()
+    if state['round'] % 10 == 0: print(json.dumps(row), flush=True)
+    r = state['round']
+    if r in (5, 10, 20, 30, 40, 60, 80, 100, 130, 160, 200, 250) or r % 100 == 0: dump(f'{a.keep}/history-{r:05d}.json')
+    if r % 40 == 0: save()
+save()

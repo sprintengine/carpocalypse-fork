@@ -11,5 +11,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src", "server", "tests", "balance"]
+  "include": ["src", "server", "tests", "balance", "neural"]
 }
