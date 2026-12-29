@@ -182,7 +182,7 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #badge.code #faces { display: none; }
 /* With a gamepad people spell on these. */
 #letters { display: none; gap: 4px; margin-top: .3em; font-size: clamp(16px, 3.3vh, 24px); }
-[data-pad] #letters { display: grid; }
+.spelling #letters { display: grid; }
 #letters div { display: grid; grid-template-columns: repeat(10, clamp(30px, 6vh, 44px)); gap: 4px; }
 #letters button { height: clamp(28px, 6vh, 44px); padding: 0; font-style: normal; background: rgb(255 255 255 / .12); }
 #letters .space { grid-column: span 3; }
@@ -790,6 +790,7 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 [data-pad] #setup::before { content: var(--name); margin-right: .5em; }
 #swap::before, [data-pad] :is(#shop, #other)::before { content: var(--swap); margin-right: .5em; }
 [data-pad][data-screen="room"] #call::before { content: var(--name); display: inline-block; min-width: 1.5em; margin-right: .5em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; background: rgb(34 12 5 / .75); }
+[data-pad].results #gear { --menu: var(--name); }
 [data-pad] #gear::before { content: var(--menu); position: absolute; top: 100%; left: 10px; width: 24px; border-radius: 1em; font-size: 14px; line-height: 24px; text-align: center; background: rgb(34 12 5 / .75); color: #fff; }
 #home .at, #garage .at, #call.at { outline: 3px solid #ffd21f; outline-offset: 6px; }
 :is(#gear, #mute).at { background: #fff; }
@@ -819,10 +820,10 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 @media (max-height: 420px) and (orientation: landscape) { [data-pad] #modes .card { height: 48px; } [data-pad] #modes [data-mode="any"]::after { font-size: 24px; } [data-pad] #maps .card { height: 50px; } [data-pad][data-screen="pick"] #pick { padding-bottom: calc(40px + clamp(26px, 6.4vh, 56px) * 1.9); } }
 /* There the letters go beside the pictures. */
 @media (max-height: 620px) and (orientation: landscape) {
-  [data-pad] #badge form { grid-template-columns: auto auto; gap: .3em 1.4em; align-items: start; }
-  [data-pad] #badge header { grid-column: 1 / -1; }
-  [data-pad] #letters { grid-area: 2 / 2 / span 4; margin: 0; }
-  [data-pad] #badge .go { grid-column: 2; }
+  #badge.spelling form { grid-template-columns: auto auto; gap: .3em 1.4em; align-items: start; }
+  #badge.spelling header { grid-column: 1 / -1; }
+  .spelling #letters { grid-area: 2 / 2 / span 4; margin: 0; }
+  #badge.spelling .go { grid-column: 2; }
 }
 [data-pad]:not(.race) #whole { display: none; }
 [data-pad] #general { height: min(680px, 100dvh - clamp(14px, 2.3vh, 20px) * 2 - 16px); margin-top: 8px; }

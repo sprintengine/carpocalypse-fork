@@ -108,6 +108,8 @@ export class Nameplate {
     this.box.setAttribute('autocomplete', code ? 'off' : 'nickname');
     this.wrong.textContent = '';
     $('#badge').classList.toggle('code', code);
+    // The letters stay when somebody taps one of them, which puts the gamepad away.
+    $('#badge').classList.toggle('spelling', pad);
     document.body.classList.add('naming');
     this.from = document.activeElement;
     this.box.value = code ? '' : this.name;

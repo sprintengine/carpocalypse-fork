@@ -58,6 +58,8 @@ export class PadMenu {
     else delete document.body.dataset.pad;
     const open = document.body.classList.contains('settings');
     const area = !pad.on ? '' : plate.open ? '#badge' : open ? '#settings' : where === 'race' ? '' : where === 'garage' && menu.fitting ? (menu.rigging ? '#rig' : '#fit') : `#${where}`;
+    // The vote comes up a moment after the results, and the stick begins there.
+    if (where === 'results' && !open && now - this.since < 700) this.area = '';
     this.settle(area);
     this.tell(this.tips(area));
     if (!pad.on) {
@@ -76,6 +78,7 @@ export class PadMenu {
     };
     if (hit(BUTTON.VIEW)) $('#mute').click();
     if (area === '#badge') {
+      $('#badge').classList.add('spelling');
       if (start) plate.done();
       else if (no) plate.close();
       else if (hit(BUTTON.X)) plate.type(null);
@@ -105,13 +108,20 @@ export class PadMenu {
       else if (start || (yes && (vehicle || this.panel?.id === 'race'))) (settled || !menu.lobby) && $('#race').click();
       else if (yes) this.press();
       else if (no) $('#back').click();
+      else if (vehicle && x) {
+        // Sideways goes round and round through the vehicles, and nothing else changes them.
+        menu.next(x);
+        this.mark(this.first(area));
+      } else if (vehicle && y) this.mark($('#shop'));
       else if (x || y) {
+        const before = this.panel;
         move();
-        // Whichever vehicle the stick stops at is the one that they drive.
-        if (this.panel?.dataset.kind) this.panel.click();
+        if (this.panel?.dataset.kind || (y && this.panel === before)) this.mark(this.first(area));
       }
     } else if (where === 'pick') {
       menu.pick.turn(way);
+      // Otherwise the next press would pick the old map again.
+      if (way && this.panel?.closest('#maps')) this.mark(all('#maps [aria-pressed="true"]')[0]);
       if (start) $('#onward').click();
       else if (yes && settled) this.choose();
       else if (no) $('#back').click();
