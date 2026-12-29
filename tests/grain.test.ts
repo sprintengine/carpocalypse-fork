@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { drawGrain, GROUNDS, HUE_RANGE } from '../src/render/grain';
 import { drawSurfaces, LAYER, quality, resendSurfaces, surfaces } from '../src/render/surface';
 
@@ -29,18 +29,49 @@ describe('the close-up textures', () => {
 });
 
 describe('getting them on the screen', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it.each([['fails', true], ['never answers', false]])('begins anyway when a worker %s, and gives its ground to another one', async (_, tells) => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    const fresh = await import('../src/render/surface');
+    Object.assign(fresh.quality, { size: 64 });
+    let made = 0;
+    vi.stubGlobal('navigator', { hardwareConcurrency: 4 });
+    vi.stubGlobal('Worker', class {
+      private readonly good = made++ > 0;
+      onmessage: ((e: unknown) => void) | null = null;
+      onerror: (() => void) | null = null;
+      postMessage({ kind, size }: { kind: (typeof GROUNDS)[number]; size: number }): void {
+        if (this.good) setTimeout(() => this.onmessage?.({ data: { kind, ...drawGrain(kind, size) } }), 100);
+        else if (tells) setTimeout(() => this.onerror?.(), 10);
+      }
+      terminate(): void {}
+    });
+    let ready = false;
+    void fresh.drawSurfaces('canyon')!.then(() => (ready = true));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(ready).toBe(true);
+    expect([...fresh.surfaces().sent].sort()).toEqual(['earth', 'grass', 'rock', 'sand']);
+  });
+
   it('draws them on the page where there are no workers, and sends the others only to a map that shows them', async () => {
     Object.assign(quality, { size: 64 });
     await drawSurfaces('frost');
     const { form, sent, drawn, there } = surfaces();
-    await vi.waitFor(() => expect(drawn.size).toBe(GROUNDS.length));
+    expect([...drawn].sort()).toEqual(['earth', 'rock', 'snow']);
     expect([...sent].sort()).toEqual(['earth', 'rock', 'snow']);
     // As if the graphics card had it, and lost it again.
     for (const t of [form, surfaces().hue]) there.add(t);
     const before = form.version;
     expect(drawSurfaces('frost')).toBeNull();
     expect(form.version).toBe(before);
-    expect(drawSurfaces('dunes')).toBeNull();
+    await drawSurfaces('dunes');
+    expect(drawn.has('grass')).toBe(false);
     expect([...form.layerUpdates]).toEqual([LAYER.sand]);
     resendSurfaces();
     expect(form.layerUpdates.size).toBe(0);

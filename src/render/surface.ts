@@ -44,7 +44,7 @@ interface Made {
   wanted: GroundKind[];
   /** The pictures that the graphics card has made room for. */
   there: Set<THREE.Texture>;
-  /** How many workers have not failed. */
+  /** How many workers are drawing. */
   workers: number;
   waits: { kinds: GroundKind[]; ready: () => void }[];
 }
@@ -110,72 +110,78 @@ export function drawSurfaces(map: MapId): Promise<void> | null {
     const cores = Math.min(most, Math.max(1, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1));
     for (let i = 0; i < cores; i++) work(m);
   }
+  alone(m);
   return done;
 }
 
-/** How long one ground may take, in milliseconds. The slowest of them needs about two seconds at the largest size. */
-const PATIENCE = 20_000;
-/** One worker, which takes the next ground whenever it is done with one. Where there are no workers, the page draws them itself. */
-function work(m: Made): void {
+/** Without a picture the ground stays flat and grey, which is better than a game that never begins. */
+function put(m: Made, kind: GroundKind, g: Grain | null): void {
   const N = quality.size;
+  if (g) {
+    (m.form.image.data as Uint8Array).set(g.form, LAYER[kind] * N * N * 4);
+    if (coloured()) (m.hue.image.data as Uint8Array).set(g.hue, LAYER[kind] * N * N);
+  }
+  m.drawn.add(kind);
+  const over = m.waits.filter(({ kinds }) => kinds.every((k) => m.drawn.has(k)));
+  if (!over.length) return;
+  m.waits = m.waits.filter((w) => !over.includes(w));
+  // All at once, because the smaller copies of every ground are made again each time.
+  send(m);
+  for (const { ready } of over) ready();
+}
+
+/** Where no worker is left, the page draws what a map waits for, with a pause after each. The rest can wait until a map shows it. */
+function alone(m: Made): void {
+  const kind = m.workers ? undefined : m.todo.find((k) => m.waits.some(({ kinds }) => kinds.includes(k)));
+  if (!kind) return;
+  m.todo.splice(m.todo.indexOf(kind), 1);
+  let g: Grain | null = null;
+  try {
+    g = drawGrain(kind, quality.size);
+  } catch (e) {
+    console.error(e);
+  }
+  put(m, kind, g);
+  setTimeout(alone, 0, m);
+}
+
+/** After twice this many milliseconds without an answer a worker counts as dead. The slowest ground needs about two seconds at the largest size. */
+const PATIENCE = 12_000;
+/** One worker, which takes the next ground whenever it is done with one. */
+function work(m: Made): void {
+  let worker: Worker;
+  try {
+    worker = new Worker(new URL('./grainworker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    return;
+  }
+  m.workers++;
   let now: GroundKind | undefined;
-  let worker: Worker | null = null;
-  /** Without a picture the ground stays flat and grey, which is better than a game that never begins. */
-  const put = (kind: GroundKind, g: Grain | null): void => {
-    if (g) {
-      (m.form.image.data as Uint8Array).set(g.form, LAYER[kind] * N * N * 4);
-      if (coloured()) (m.hue.image.data as Uint8Array).set(g.hue, LAYER[kind] * N * N);
-    }
-    m.drawn.add(kind);
-    const over = m.waits.filter(({ kinds }) => kinds.every((k) => m.drawn.has(k)));
-    if (!over.length) return;
-    m.waits = m.waits.filter((w) => !over.includes(w));
-    // All at once, because the smaller copies of every ground are made again each time.
-    send(m);
-    for (const { ready } of over) ready();
-  };
   let late = 0;
+  const end = (): void => {
+    clearTimeout(late);
+    worker.onmessage = worker.onerror = null;
+    worker.terminate();
+    m.workers--;
+    // What it did not finish goes to another one.
+    if (now) m.todo.unshift(now);
+    alone(m);
+  };
   const next = (): void => {
     clearTimeout(late);
     now = m.todo.shift();
-    if (!now) return worker!.terminate();
-    worker!.postMessage({ kind: now, size: N });
-    // A browser that runs out of memory may stop a worker without a word.
-    late = Number(setTimeout(alone, PATIENCE));
+    if (!now) return end();
+    worker.postMessage({ kind: now, size: quality.size });
+    // A browser that runs out of memory may stop a worker without a word. After a computer has slept every clock has run out,
+    // so an answer that is there already gets its turn first.
+    late = Number(setTimeout(() => (late = Number(setTimeout(end, PATIENCE))), PATIENCE));
   };
-  /** The page draws what this worker did not. The other workers take the rest, and without any the page goes on, with a pause after each. */
-  const alone = (): void => {
-    clearTimeout(late);
-    if (worker) {
-      worker.onmessage = worker.onerror = null;
-      worker.terminate();
-      m.workers--;
-      worker = null;
-    }
-    if (!now) return;
-    let g: Grain | null = null;
-    try {
-      g = drawGrain(now, N);
-    } catch (e) {
-      console.error(e);
-    }
-    put(now, g);
-    now = m.workers ? undefined : m.todo.shift();
-    if (now) setTimeout(alone);
-  };
-  try {
-    worker = new Worker(new URL('./grainworker.ts', import.meta.url), { type: 'module' });
-    m.workers++;
-    worker.onmessage = ({ data }: MessageEvent<Grain & { kind: GroundKind }>) => {
-      put(data.kind, data);
-      next();
-    };
-    worker.onerror = alone;
+  worker.onmessage = ({ data }: MessageEvent<Grain & { kind: GroundKind }>) => {
+    put(m, data.kind, data);
     next();
-  } catch {
-    now ??= m.todo.shift();
-    alone();
-  }
+  };
+  worker.onerror = end;
+  next();
 }
 
 /**
