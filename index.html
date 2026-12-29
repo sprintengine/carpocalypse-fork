@@ -177,25 +177,27 @@
       <div id="general">
         <header>
           <h2>{{page.settings}}</h2>
+          <div id="tabs" role="tablist">
+            <button role="tab" data-tab="basics" aria-controls="basics">{{page.general}}</button>
+            <button role="tab" data-tab="looks" aria-controls="looks">{{page.graphics}}</button>
+            <button role="tab" data-tab="keys" aria-controls="keys">{{page.controls}}</button>
+          </div>
           <button class="shut" data-shut aria-label="{{page.close}}"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 12 36 36M36 12 12 36" /></svg></button>
         </header>
         <div id="groups">
-          <div>
-            <h3>{{page.you}}</h3>
+          <div id="basics" role="tabpanel" aria-label="{{page.general}}">
             <button id="who" aria-haspopup="dialog"></button>
-            <h3>{{page.sound}}</h3>
             <label>{{page.music}} <input data-part="music" type="range" /><output></output></label>
             <label>{{page.sounds}} <input data-part="sounds" type="range" /><output></output></label>
-          </div>
-          <div>
-            <h3>{{page.graphics}}</h3>
-            <div class="levels" role="group" aria-label="{{page.graphics}}"></div>
-            <p role="status"></p>
-            <button id="fps" class="switch" data-on="{{page.on}}" data-off="{{page.off}}">{{page.showFps}}</button>
             <button id="gas" class="switch" data-on="{{page.on}}" data-off="{{page.off}}" hidden>{{page.autoGas}}</button>
           </div>
-          <div id="keys">
-            <h3>{{page.controls}} <span>{{page.controlsHint}}</span></h3>
+          <div id="looks" role="tabpanel" aria-label="{{page.graphics}}">
+            <div id="levels" class="levels" role="group" aria-label="{{page.graphics}}"></div>
+            <p role="status"></p>
+            <button id="fps" class="switch" data-on="{{page.on}}" data-off="{{page.off}}">{{page.showFps}}</button>
+          </div>
+          <div id="keys" role="tabpanel" aria-label="{{page.controls}}">
+            <p>{{page.controlsHint}}</p>
             <div id="controls"></div>
             <button id="usual">{{page.usualControls}}</button>
           </div>
@@ -225,11 +227,12 @@
         </header>
         <input id="name" placeholder="{{page.optional}}" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" spellcheck="false" />
         <div id="faces" role="group" aria-label="{{page.yourPicture}}"></div>
-        <p>{{page.letters}}</p>
+        <div id="letters" role="group" aria-label="{{page.letters}}"></div>
         <p id="wrong" role="alert"></p>
         <button class="go">{{page.done}}</button>
       </form>
     </section>
+    <div id="tips" aria-hidden="true"></div>
     <p id="rate" hidden></p>
     <button id="mute" aria-label="{{page.sound}}"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="full" d="M6 18h8L25 9v30L14 30H6Z" /><path class="waves" d="M32 18a8 8 0 0 1 0 12M36 11a17 17 0 0 1 0 26" /><path class="cross" d="M32 18 43 30M43 18 32 30" /></svg></button>
     <script type="module" src="/src/main.ts"></script>
