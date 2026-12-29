@@ -63,7 +63,7 @@ export const HOP = 13.6;
 /** How high the road lies. */
 const HILLS: Table = [
   // The lift hill, its top, and the first drop.
-  [0, LOW], [282, LOW], [312, 16], [372, 37], [396, 42], [451, 41.5], [467, 37.5], [501, HOP],
+  [0, LOW], [282, LOW], [312, 16], [372, 37], [396, 42], [460, 41.4], [474, 37.5], [506, HOP],
   // Two humps, the second one higher because the road goes through below it, and the loop back.
   [570, HOP], [593, 21.5], [616, 16], [641, 23], [672, 15.5], [800, 16], [884, HOP],
   // Up to the top of the tower and round it, down to the dodgems.

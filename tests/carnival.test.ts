@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { RACES } from '../src/music';
 import { onWheel, rollAt, WHEEL, wheelTimes } from '../src/sim/bigwheel';
+import { Edges } from '../src/sim/edges';
 import { FairSign } from '../src/fairsign';
 import { BITE, biteAt, BUMP, fairClear, FLOOR, turnAt, type Fair } from '../src/sim/fair';
 import { mapsFor, trackOf } from '../src/sim/maps';
@@ -182,6 +183,77 @@ describe('the roads', () => {
       if (near && !back) on++;
     }
     expect(on).toBeGreaterThan(7);
+  });
+
+  test('give nobody an advantage who falls off on purpose, neither from the lift hill nor from the humps', () => {
+    /** Drives off the road, or stays on it, and says how many seconds it takes to be 200 metres further on, and where they were put back. */
+    const goes = (kind: VehicleKind, name: string, s: number, side: number, angle: number): { time: number; back: number[] } => {
+      const { race, me } = alone(kind, name, s, 30, 0, 20);
+      const p = pointAt(route(name), s);
+      const lane = side * (p.half - 2);
+      me.vehicle.place(v3(p.x - p.tz * lane, track.roadY(p, p.x - p.tz * lane, p.z + p.tx * lane) + 0.9, p.z + p.tx * lane), Math.atan2(p.tx, p.tz) - side * angle, 20);
+      const [from, back]: [number, number[]] = [me.progress, []];
+      let time = 0;
+      while (time < 45 && me.progress < from + 200) {
+        if (angle && time < 1.2) Object.assign(me.controls, { throttle: 1, steer: 0 });
+        else (race as unknown as { bots: { drive: (r: unknown) => void } }).bots.drive(me);
+        if (run(race, 1 / 60).some((e) => e.type === 'reset')) back.push(me.s);
+        time += 1 / 60;
+      }
+      race.dispose();
+      return { time, back };
+    };
+    for (const kind of ['jeep', 'bike'] as const) for (const [name, from, to, side] of [['main 2', 333, 381, -1], ['main 3', 598, 616, 1]] as const) for (let s = from; s <= to; s += name === 'main 2' ? 8 : 6) {
+      const stays = Math.min(...[-1, 1].map((q) => goes(kind, name, s, q, 0).time));
+      for (const angle of [0.6, 1.2]) {
+        const { time, back } = goes(kind, name, s, side, angle);
+        expect(time, `${kind} at ${s}`).toBeGreaterThan(stays - 0.2);
+        // On the lift hill they come back on the hill, and not behind its top.
+        if (name === 'main 2' && back.length) expect(back[0], `${kind} at ${s}`).toBeLessThan(s + 60);
+      }
+    }
+  });
+
+  test('know which coil of the spiral somebody is on, also where the middle of the lower one is nearer', () => {
+    for (const d of track.decks) for (const p of d.samples) for (const part of [-0.9, -0.45, 0, 0.45, 0.9]) {
+      const [x, z] = [p.x - p.tz * part * p.half, p.z + p.tx * part * p.half];
+      const y = track.roadY(p, x, z);
+      expect(y - track.floorAt(x, y + 1, z), `${p.s.toFixed()} ${part}`).toBeLessThan(1.5);
+    }
+  });
+
+  test('put back whoever stops before a leap so far behind that they clear it, and soon whoever falls short', () => {
+    for (const name of ['main 6', 'cannon']) for (const kind of KINDS) {
+      const lip = route(name).samples.find((p) => !p.solid)!;
+      const { race, me } = alone(kind, name, route(name).samples.find((p) => p.d > lip.d - 12)!.s, 30);
+      race.reset(me);
+      me.bot = true;
+      const seen = run(race, 14);
+      expect(seen.filter((e) => e.type === 'reset'), `${kind} on ${name}`).toHaveLength(1);
+      expect(me.progress + track.startS, `${kind} on ${name}`).toBeGreaterThan(lip.s + 20);
+      race.dispose();
+    }
+    const lip = route('main 6').samples.find((p) => !p.solid)!;
+    for (const kind of KINDS) {
+      const { race, me } = alone(kind, 'main 6', lip.s - 4, 30, 0, 14);
+      let when = 0;
+      while (!when && race.time < 45) if (run(race, 0.1, () => (me.controls.throttle = 1)).some((e) => e.type === 'reset')) when = race.time - 30;
+      expect(when, kind).toBeGreaterThan(0);
+      expect(when, kind).toBeLessThan(5);
+      race.dispose();
+    }
+  });
+
+  test('bots know that nobody can be pushed over a rail', () => {
+    const edges = Edges.of(track);
+    for (const r of track.routes) for (const p of r.samples) {
+      if (!p.deck || !p.guard) continue;
+      const [left, right] = edges.at(r, p.s);
+      if (p.guard !== 'right') expect(left, `${r.name} at ${p.d.toFixed()}`).toBe(0);
+      if (p.guard !== 'left') expect(right, `${r.name} at ${p.d.toFixed()}`).toBe(0);
+    }
+    // On the lift hill there is none on the right.
+    expect(edges.at(route('main 2'), 370)[1]).toBe(1);
   });
 
   test('put back a person who pushes against something and gets nowhere, however much they shake', () => {

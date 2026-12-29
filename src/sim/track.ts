@@ -17,6 +17,8 @@ const CELL = 2;
 const FALL = 130;
 /** Nobody lands on the last samples of a road before it climbs onto a bridge, because they would come to that from the side. */
 const RUNUP = 14;
+/** Two parts of one bridge at the same place are different coils when one is so many metres higher. */
+const COIL = 4;
 
 /** The size of the land, which lies around the middle of the world. */
 export interface World {
@@ -518,7 +520,7 @@ export class Track {
     return p.tilt ? p.tilt * clamp((z - p.z) * p.tx - (x - p.x) * p.tz, -p.half - 0.6, p.half + 0.6) : 0;
   }
 
-  /** The nearest sample of that bridge. Where bridges cross above each other, it is the highest one that is not overhead. */
+  /** The nearest sample of that bridge. Where bridges cross above each other, or one lies in coils, it is on the highest one that is not overhead. */
   private deckOn(x: number, y: number, z: number): Sample | null {
     let top: Sample | null = null;
     for (const d of this.decks) {
@@ -526,7 +528,16 @@ export class Track {
       let [best, bd] = [d.samples[0], Infinity];
       for (const p of d.samples) {
         const q = (p.x - x) ** 2 + (p.z - z) ** 2;
-        if (q < bd && (!d.coils || y > p.y + Track.lean(p, x, z) - 2.5)) [best, bd] = [p, q];
+        if (!d.coils) {
+          if (q < bd) [best, bd] = [p, q];
+          continue;
+        }
+        if (y <= p.y + Track.lean(p, x, z) - 2.5) continue;
+        // Of two coils that lie over this place the higher one counts, also when the middle of the lower one is nearer.
+        const over = q < (p.half + 1.5) ** 2;
+        const higher = over && p.y > best.y + COIL;
+        const lower = bd < (best.half + 1.5) ** 2 && p.y < best.y - COIL;
+        if (higher || (q < bd && !lower)) [best, bd] = [p, q];
       }
       if (bd < (best.half + 1.5) ** 2 && y > best.y + Track.lean(best, x, z) - 2.5 && (!top || best.y > top.y)) top = best;
     }

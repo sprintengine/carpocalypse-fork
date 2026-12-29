@@ -49,6 +49,7 @@ export class Edges {
   private look(p: Sample, side: 1 | -1): number {
     const { track } = this;
     if (p.deck) {
+      if (p.guard === 'both' || p.guard === (side < 0 ? 'left' : 'right')) return 0;
       const rails = track.decks.find((d) => d.samples.includes(p))?.rails ?? true;
       return rails === true || rails === (side < 0 ? 'left' : 'right') ? 0 : 1;
     }

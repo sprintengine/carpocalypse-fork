@@ -64,6 +64,8 @@ export const carnival: MapData = {
   also: ['hardcore'],
   half: HALF,
   look: 'carnival',
+  // The coaster goes over itself and over other roads.
+  folds: true,
   get net() {
     return (net ??= { loop: true, ways: carnivalWays(), places: { ...PLACES, [YARD]: 0 }, finish: LAP, catches: 38 });
   },

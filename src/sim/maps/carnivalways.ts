@@ -33,7 +33,7 @@ export const LEAP = { d: 1822, length: 18, ramp: 16, rise: 1.8 };
 /** Where the coaster has a rail, because the outside of a fast bend is no fair place for a drop. */
 const GUARDS: readonly { from: number; to: number; side: Side }[] = [
   // Along the bends.
-  { from: 415, to: 470, side: 'right' }, { from: 668, to: 901, side: 'left' }, { from: 969, to: 1012, side: 'left' }, { from: 1040, to: 1325, side: 'right' }, { from: 1684, to: 1808, side: 'right' }, { from: 1880, to: 1974, side: 'right' },
+  { from: 415, to: 492, side: 'right' }, { from: 668, to: 901, side: 'left' }, { from: 969, to: 1012, side: 'left' }, { from: 1040, to: 1325, side: 'right' }, { from: 1684, to: 1808, side: 'right' }, { from: 1880, to: 1974, side: 'right' },
   // Where roads leave and join, and people push each other.
   { from: 302, to: 332, side: 'left' }, { from: 542, to: 576, side: 'right' }, { from: 566, to: 588, side: 'left' }, { from: 952, to: 1032, side: 'left' }, { from: 1652, to: 1808, side: 'left' }, { from: 1882, to: 1944, side: 'left' },
   // The helter-skelter, whose tilt pulls slow ones inwards.
@@ -42,7 +42,7 @@ const GUARDS: readonly { from: number; to: number; side: Side }[] = [
 /** How far the coaster tilts in its bends: at most so many degrees, in a bend of this radius in metres or a tighter one. */
 const ROLL = { most: 22, r: 38 };
 /** Stretches where it tilts, and how much of it. The helter-skelter is slower. */
-const ROLLS: readonly (readonly [from: number, to: number, part: number])[] = [[400, 485, 0.9], [655, 898, 1], [966, 1040, 0.9], [1040, 1328, 0.75], [1715, 1808, 1], [1872, 1952, 1]];
+const ROLLS: readonly (readonly [from: number, to: number, part: number])[] = [[400, 485, 0.4], [655, 898, 1], [966, 1040, 0.9], [1040, 1328, 0.75], [1715, 1808, 1], [1872, 1952, 1]];
 
 const LINES = { side: '#2fd6e0', high: '#ffd23c', cut: '#ff4fa0' };
 /** Every road has the mark `none`. An arch over a side road would have a foot in the main road. */
