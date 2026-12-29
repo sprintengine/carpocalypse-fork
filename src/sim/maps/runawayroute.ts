@@ -10,7 +10,7 @@ import { type Bend, LapLine, type Mid, type Table, type XZ } from './lapline';
 /** Half of the size of the land. Both are multiples of 5, because the ground is drawn in tiles. */
 export const HALF: [x: number, z: number] = [400, 290];
 /** How long the lap is, in metres of the race. The drawn line is as long. */
-export const LAP = 2227.5;
+export const LAP = 2285;
 /** Where the start line is. */
 export const START = 45;
 
@@ -19,15 +19,15 @@ const CORNERS: readonly Bend[] = [
   // The start and a double bend, and then the leap over the gorge.
   [-275, 190], [-165, 190, 22], [-165, 138, 22],
   // Round to the rails, beside the train, and over the rails right behind a bend.
-  [150, 138, 18], [150, 102, 17.5], [95, 102, 18], [95, 62, 18], [119, 62, 18], [139, 23, 20], [211, 20, 18], [235, -45, 70],
+  [150, 138, 18], [150, 102, 17.5], [95, 102, 18], [95, 62, 18], [117, 62, 18], [135, 23, 20], [205, 20, 200], [268, 14, 18], [290, -45, 70],
   // The slot canyon with its double bends.
-  [235, -184, 20], [195, -184, 18], [180, -157, 18], [140, -157, 18], [125, -184, 18], [50, -184, 20],
+  [290, -184, 22], [240, -184, 23], [217, -157, 23], [172, -157, 23], [149, -184, 23], [50, -184, 20],
   // Down to the river, round a hairpin below the high bridge of the train, and up on the other side.
   [50, -62, 25], [28, -30, 25], [28, 32, 22], [-20, 32, 22], [-20, -30, 25], [-40, -62, 25],
   // Four hairpins up the cliff.
   [-40, -165, 18], [-77, -165, 18], [-77, -120, 18], [-114, -120, 18], [-114, -165, 18], [-150, -165, 18],
   // Down from the mesa, and over the rails right behind a double bend.
-  [-150, -116, 18], [-219, -116, 18], [-219, -40, 18], [-182, -40, 18],
+  [-150, -118, 24], [-208, -62, 17], [-182, -36, 18],
   [-182, 120, 20], [-302, 120, 20], [-302, 190, 20],
 ];
 const line = new LapLine(CORNERS, LAP, true);
@@ -37,11 +37,11 @@ export const onLap = (d: number): Mid => line.at(d);
 export const beside = (d: number, off: number): XZ => line.beside(d, off);
 
 /** Where roads split and join, in metres of the lap. The two crossings on the level lie between `train` and `gulch`, and between `top` and `home`. */
-export const PLACES = { gate: 0, leap: 247.5, race: 415, train: 540, gulch: 835, bridge: 1190, cliff: 1447.5, top: 1712.5, home: 2060 };
+export const PLACES = { gate: 0, leap: 247.5, race: 415, train: 537.5, gulch: 892.5, bridge: 1295, cliff: 1555, top: 1817.5, home: 2117.5 };
 export type Place = keyof typeof PLACES;
 
 /** How high the rails lie, and the land round them. The main road meets them at this height. The mesa is the highest place, and the road beside the river the lowest one. */
-export const [RAIL_Y, MESA, LOW] = [24, 56, 7];
+export const [RAIL_Y, MESA, LOW] = [24, 52, 7];
 /** The rails swing this far to both sides, and once in so many metres. */
 export const SWAY = { wide: 9, long: 95 };
 interface Rails { line: Mid[]; long: number }
@@ -122,16 +122,16 @@ export function climb(table: Table, d: number, holes: readonly Hole[] = []): num
 }
 
 /** The leap over the gorge. */
-export const GORGE: Hole = { d: 282, length: 50 };
+export const GORGE: Hole = { d: 285, length: 45 };
 /** The steps on the way down from the mesa. */
-export const STEPS: readonly Hole[] = [{ d: 1745, length: 9 }, { d: 1802, length: 9 }];
+export const STEPS: readonly Hole[] = [{ d: 1842, length: 8 }, { d: 1868, length: 8 }];
 
 /** How high the road lies. The far side of each hole is lower. */
 const HILLS: Table = [
-  [0, RAIL_Y], [282, RAIL_Y], [332, 22.5], [374, 18], [405, 18.5], [470, 26.5], [550, 26.5], [615, RAIL_Y], [845, RAIL_Y],
+  [0, RAIL_Y], [285, RAIL_Y], [330, 21.5], [372, 17.5], [405, 18], [470, 26], [545, 26], [625, RAIL_Y], [900, RAIL_Y],
   // The slot canyon is higher, and behind it the road goes down to the river and up onto the mesa in one go.
-  [953, 34], [1060, 34], [1165, RAIL_Y], [1217, RAIL_Y], [1298, LOW], [1334, LOW], [1445, 22], [1700, MESA],
-  [1730, MESA], [1745, 54.5], [1754, 50], [1784, 46], [1802, 43.5], [1811, 39], [1888, RAIL_Y], [LAP, RAIL_Y],
+  [1005, 33], [1130, 33], [1240, RAIL_Y], [1322, RAIL_Y], [1405, LOW], [1441, LOW], [1552, 22], [1806, MESA],
+  [1828, MESA], [1842, 50.5], [1850, 46], [1868, 43], [1876, 38.5], [1954, RAIL_Y], [LAP, RAIL_Y],
 ];
 /** How high the road lies. It is level where it crosses the rails. */
 export const hill = (d: number): number => climb(HILLS, d, [GORGE, ...STEPS]);
