@@ -57,11 +57,12 @@ export function dunesGround(track: Track): TileLook {
         measure(vW, up);
         float far = length(vViewPosition);
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045), steep = 1.0 - up.y;
-        vec4 dSand = surface(${LAYER.sand}.0, p * 0.21);
+        vec3 hSand;
+        vec4 dSand = surface(${LAYER.sand}.0, p * 0.21, true, hSand);
         // Small ripples and wide ones, which bend a little and are missing here and there.
         float bent = (fb(p * 0.16) - 0.5) * 7.0 + (n1 - 0.5) * 1.6;
         float small1 = ripple(dot(p, WIND) * 1.25 + bent) * smoothstep(0.34, 0.56, fb(p * 0.11 + 3.0)), wide = ripple(dot(p, WIND + vec2(0.12, 0.2)) * 0.22 + bent * 0.35);
-        vec3 col = mix(vec3(0.83,0.60,0.36), vec3(0.95,0.74,0.47), clamp(n1 * 0.35 + big * 0.65 + (vW.y - 13.0) * 0.05, 0.0, 1.0)) * (1.0 + dSand.w * 0.22);
+        vec3 col = mix(vec3(0.83,0.60,0.36), vec3(0.95,0.74,0.47), clamp(n1 * 0.35 + big * 0.65 + (vW.y - 13.0) * 0.05, 0.0, 1.0)) * (1.0 + dSand.w * 0.22) * hSand;
         // The sides that look away from the sun are blue and violet, and the crests are bright, so that dunes can be read from far away.
         float sun = dot(normalize(up * vec3(1.7, 1.0, 1.7)), vec3(${SUN_DIR.toArray().map(n).join()}));
         float lee = smoothstep(0.50, 0.12, sun), crest = smoothstep(0.22, 0.75, vKind.w);

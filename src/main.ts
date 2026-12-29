@@ -46,7 +46,7 @@ import { Probes } from './render/probes';
 import { HAZE } from './render/rock';
 import { buildStage, type Air, type Stage } from './render/stage';
 import { Sun } from './render/sun';
-import { quality } from './render/surface';
+import { drawSurfaces, quality, surfaces } from './render/surface';
 import { warm } from './render/warm';
 import type { Playing } from './playing';
 import { Podium } from './podium';
@@ -188,13 +188,15 @@ $('#mute').addEventListener('click', () => {
 for (const type of ['click', 'keydown', 'pointerup']) addEventListener(type, () => sound.start());
 
 Object.assign(quality, TEXTURES[gfx.textures], { sharp: gfx.sharp, leaves: gfx.leaves, fire: gfx.fire, film: filmed, relief: gfx.relief });
+// Other cores of the processor draw the ground while everything else is built.
+const keptMap = localStorage.getItem('map');
+const ground = drawSurfaces(isMap(keptMap) ? keptMap : 'canyon');
 detail(gfx.cars as 0 | 1 | 2 | 3);
 
 await physics;
 /** What the camera looks at, which is also where the light and the shadows are at their best. */
 const focus = new THREE.Vector3();
 const pmrem = new THREE.PMREMGenerator(renderer);
-const keptMap = localStorage.getItem('map');
 /** What shiny things on this map mirror. */
 let probes: Probes;
 /** What the land mirrors in those pictures. */
@@ -1620,6 +1622,9 @@ if (yard) startRace(menu.kind);
 else home();
 // That took the loading screen away, but nothing can be drawn or picked before the shaders and the first mirror image are there.
 document.body.classList.add('loading');
+// Sending the ground to the graphics card takes a moment too, which belongs behind the loading screen.
+await ground;
+for (const picture of [surfaces().form, surfaces().hue]) renderer.initTexture(picture);
 // Most graphics cards can get many shaders ready at once, but only when they are all asked for in advance. That is now, when
 // the land and the race are both there.
 if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([null, blank].map((target) => {

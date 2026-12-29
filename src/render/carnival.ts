@@ -126,14 +126,15 @@ export function carnivalGround(track: Track, pools: Pool[]): TileLook {
         float wob = (n2 - 0.5) * 0.16 * close;
         float path = smoothstep(soft + 0.3, -soft, vEdge.w + (n2 - 0.5) * 1.1);
         float edge = min(vEdge.x, min(vEdge.y, vEdge.z)) + wob, road = smoothstep(soft, -soft, edge), kerb = smoothstep(soft, -soft, edge - 0.85);
-        vec4 dGrass = surface(${LAYER.grass}.0, p * 0.17, road < 1.0), dRoad = surface(${LAYER.gravel}.0, p * 0.3, kerb + path > 0.0);
-        vec3 col = mix(vec3(0.135,0.265,0.300), vec3(0.235,0.405,0.360), n2 * 0.45 + big * 0.55) * (1.0 + dGrass.w * 0.55);
+        vec3 hGrass, hRoad;
+        vec4 dGrass = surface(${LAYER.grass}.0, p * 0.17, road < 1.0, hGrass), dRoad = surface(${LAYER.tar}.0, p * 0.3, kerb + path > 0.0, hRoad);
+        vec3 col = mix(vec3(0.135,0.265,0.300), vec3(0.235,0.405,0.360), n2 * 0.45 + big * 0.55) * (1.0 + dGrass.w * 0.55) * hGrass;
         // The lawns are mown in wide stripes, and the hills round the fair are wild and violet.
         col *= 0.94 + 0.12 * smoothstep(0.45, 0.55, abs(fract((p.x + p.y * 0.35) / 14.0) - 0.5) * 2.0) * close;
         col = mix(col, vec3(0.185,0.165,0.36) * (0.75 + 0.6 * n1), smoothstep(15.0, 24.0, vW.y + (big - 0.5) * 6.0) * 0.85);
         // Mud and reeds round the pond.
         col = mix(col, mix(vec3(0.15,0.15,0.20), vec3(0.24,0.23,0.26), n2), vLamp.w * smoothstep(0.02, 0.16, steep + vLamp.w * 0.05));
-        col = mix(col, mix(vec3(0.33,0.30,0.44), vec3(0.46,0.42,0.55), n1 * 0.6 + n2 * 0.4) * (1.0 + dRoad.w * 0.8), path * 0.92);
+        col = mix(col, mix(vec3(0.33,0.30,0.44), vec3(0.46,0.42,0.55), n1 * 0.6 + n2 * 0.4) * (1.0 + dRoad.w * 0.8) * hRoad, path * 0.92);
         float main1 = smoothstep(soft, -soft, vEdge.x), cut1 = smoothstep(soft, -soft, vEdge.z);
         // A dark line of dirt on the outside makes the kerb stand out from the lawn.
         col *= 1.0 - 0.45 * smoothstep(2.2, 0.8, edge) * (1.0 - road);
@@ -146,7 +147,7 @@ export function carnivalGround(track: Track, pools: Pool[]): TileLook {
           vec3 wayM = mix(vec3(0.335,0.340,0.455), vec3(0.420,0.425,0.545), n1 * 0.55 + n2 * 0.45);
           vec3 wayS = mix(vec3(0.440,0.420,0.610), vec3(0.560,0.530,0.730), n1 * 0.55 + n2 * 0.45);
           vec3 wayC = p.x > 0.0 ? mix(vec3(0.62,0.15,0.22), vec3(0.78,0.23,0.30), n1) : mix(vec3(0.30,0.18,0.42), vec3(0.42,0.26,0.56), n1);
-          vec3 way = mix(mix(wayS, wayC, cut1), wayM, main1) * (1.0 - ruts * 0.13) * (1.0 + dRoad.w * 0.42);
+          vec3 way = mix(mix(wayS, wayC, cut1), wayM, main1) * (1.0 - ruts * 0.13) * (1.0 + dRoad.w * 0.42) * hRoad;
           col = mix(col, way, road);
         }
         diffuseColor.rgb = pow(max(col, 0.0), vec3(2.0));

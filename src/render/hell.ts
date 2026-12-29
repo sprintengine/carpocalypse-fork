@@ -159,11 +159,12 @@ export function hellGround(track: Track): TileLook {
         if (bare + fwidth(bare) > 0.0) col = basalt(vW, up, far, hgt, bend);
 
         // Loose cinders lie on the flat parts of the land, with a little ash blown over them.
-        vec4 dGrit = surface(${LAYER.gravel}.0, p * 0.26, steep < 1.0 || road > 0.0), dAsh = surface(${LAYER.sand}.0, p * 0.17, ${open ? 'loose > 0.0 || ' : ''}road * ash > 0.0);
-        vec3 cinder = mix(vec3(0.085,0.072,0.072), vec3(0.18,0.15,0.14), n1 * 0.6 + big * 0.5) * (1.0 + dGrit.w * 1.1);
+        vec3 hGrit, hAsh;
+        vec4 dGrit = surface(${LAYER.gravel}.0, p * 0.26, steep < 1.0 || road > 0.0, hGrit), dAsh = surface(${LAYER.sand}.0, p * 0.17, ${open ? 'loose > 0.0 || ' : ''}road * ash > 0.0, hAsh);
+        vec3 cinder = mix(vec3(0.085,0.072,0.072), vec3(0.18,0.15,0.14), n1 * 0.6 + big * 0.5) * (1.0 + dGrit.w * 1.1) * hGrit;
         ${open ? /* glsl */ `
         // Dust has blown over open ground, so that hills, waves and hollows can be read from far away.
-        cinder = mix(vec3(0.27,0.205,0.165), vec3(0.45,0.355,0.285), clamp(n1 * 0.45 + big * 0.35 + (vW.y - 13.0) * 0.07, 0.0, 1.0)) * (1.0 + dAsh.w * 0.6 + dGrit.w * 0.4);
+        cinder = mix(vec3(0.27,0.205,0.165), vec3(0.45,0.355,0.285), clamp(n1 * 0.45 + big * 0.35 + (vW.y - 13.0) * 0.07, 0.0, 1.0)) * (1.0 + dAsh.w * 0.6 + dGrit.w * 0.4) * hAsh;
         col *= 1.5;` : ''}
         col = mix(col, cinder, loose);
 
@@ -175,12 +176,12 @@ export function hellGround(track: Track): TileLook {
           for (int i = 0; i < 3; i++) { float c = 1.2 + float(i) * 2.7; lines = max(lines, 1.0 - smoothstep(0.12, 0.34, abs(abs(vA + wob) - c))); }
           lines *= smoothstep(0.35, 0.6, fb(p * 0.09 + 9.0, flat2 * 0.09));
           wet = smoothstep(0.34, 0.58, fb(p * 0.10 + 3.0, flat2 * 0.10) + (n2 - 0.5) * 0.12 - (dGrit.x - 0.4) * 0.16);
-          vec3 slab = mix(vec3(0.105,0.100,0.104), vec3(0.185,0.174,0.176), big * 0.6 + n1 * 0.4) * (1.0 + dGrit.w * 0.45);
+          vec3 slab = mix(vec3(0.105,0.100,0.104), vec3(0.185,0.174,0.176), big * 0.6 + n1 * 0.4) * (1.0 + dGrit.w * 0.45) * hGrit;
           slab *= 1.0 - lines * 0.55;
           slab *= 1.0 - wet * 0.42;
 
-          vec3 dusty = mix(vec3(0.36,0.33,0.31), vec3(0.54,0.49,0.45), n1 * 0.5 + big * 0.5) * (1.0 + dAsh.w * 0.75) * (1.0 - lines * 0.18);
-          vec3 plate = vec3(0.17,0.12,0.105) * (1.0 + dGrit.w * 0.9);
+          vec3 dusty = mix(vec3(0.36,0.33,0.31), vec3(0.54,0.49,0.45), n1 * 0.5 + big * 0.5) * (1.0 + dAsh.w * 0.75) * hAsh * (1.0 - lines * 0.18);
+          vec3 plate = vec3(0.17,0.12,0.105) * (1.0 + dGrit.w * 0.9) * hGrit;
           vec3 black = mix(vec3(0.10,0.075,0.13), vec3(0.17,0.12,0.22), n1);
           // Tyres and wind have cleared some of the ash, down to the dark stone.
           ash *= (0.30 + 0.70 * smoothstep(0.36, 0.54, fb(p * 0.085 + 5.0, flat2 * 0.085) + (n2 - 0.5) * 0.14)) * (1.0 - lines * 0.55);
@@ -601,7 +602,8 @@ export function hellPiste(track: Track): THREE.Group {
         }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.07, slick);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += fire;');
-    s.uniforms.uSurface = { value: surfaces() };
+    s.uniforms.uSurface = { value: surfaces().form };
+    s.uniforms.uHue = { value: surfaces().hue };
     wetness(s, 'slick');
   };
   const planks = { side: '#3b2a24', cap: '#e0a030', rail: '#4a3630', road: '#5a504b', under: '#241a18', leg: '#2e2320', post: '#2c2220' };

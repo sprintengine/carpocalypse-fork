@@ -34,8 +34,9 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         float ice = smoothstep(2150.0, 2500.0, v) * (1.0 - smoothstep(3500.0, 3800.0, v));
         // Wind leaves ripples in the snow, and the slush is full of grit.
         float road = smoothstep(0.35, 0.6, vMask.x + (n1 - 0.5) * 0.3), melt = smoothstep(3500.0, 3950.0, v + (n1 - 0.5) * 500.0);
-        vec4 dSnow = surface(${LAYER.sand}.0, p * 0.13, road * melt < 1.0), dRoad = surface(${LAYER.gravel}.0, p * 0.3, road * melt > 0.0);
-        vec3 white = (1.0 + dSnow.w * 0.3) * mix(vec3(0.66,0.76,0.88), vec3(0.84,0.88,0.93), n1 * 0.6 + big * 0.5);
+        vec3 hSnow, hRoad;
+        vec4 dSnow = surface(${LAYER.snow}.0, p * 0.13, road * melt < 1.0, hSnow), dRoad = surface(${LAYER.gravel}.0, p * 0.3, road * melt > 0.0, hRoad);
+        vec3 white = (1.0 + dSnow.w * 0.3) * hSnow * mix(vec3(0.66,0.76,0.88), vec3(0.84,0.88,0.93), n1 * 0.6 + big * 0.5);
         vec3 grass = mix(vec3(0.24,0.44,0.09), vec3(0.52,0.67,0.16), n2 * 0.5 + big * 0.5);
         vec3 earth = mix(vec3(0.40,0.27,0.17), vec3(0.55,0.40,0.26), n1);
         vec3 bare = mix(earth, grass, smoothstep(0.3, 0.6, vMask.z + (n1 - 0.5) * 0.5));
@@ -62,7 +63,7 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         rolled = mix(rolled, mix(vec3(0.20,0.56,0.78), vec3(0.45,0.78,0.90), n2), sheet * 0.85);
         vec3 slush = mix(vec3(0.44,0.35,0.28), vec3(0.72,0.68,0.66), smoothstep(0.35, 0.7, n1 * 0.6 + n2 * 0.4));
         vec3 mud = mix(vec3(0.27,0.16,0.09), vec3(0.50,0.33,0.20), n2);
-        vec3 wetRoad = mix(slush, mud, smoothstep(3900.0, 4500.0, v)) * (1.0 - ruts * 0.3) * (1.0 + dRoad.w * 0.8);
+        vec3 wetRoad = mix(slush, mud, smoothstep(3900.0, 4500.0, v)) * (1.0 - ruts * 0.3) * (1.0 + dRoad.w * 0.8) * hRoad;
         vec3 way = mix(rolled, wetRoad, melt);
         col = mix(col, way, road * (1.0 - r * 0.5));
         float puddle = road * melt * smoothstep(0.58, 0.66, fb(p * 0.16 + 4.0));

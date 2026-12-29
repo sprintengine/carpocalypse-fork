@@ -167,7 +167,7 @@ function roofs(arena: Arena): THREE.Mesh | null {
   geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.92 });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uT: clock, uTile: { value: noiseTile() }, uSurface: { value: surfaces() } });
+    Object.assign(s.uniforms, { uT: clock, uTile: { value: noiseTile() }, uSurface: { value: surfaces().form }, uHue: { value: surfaces().hue } });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vW, vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vN = normal;');

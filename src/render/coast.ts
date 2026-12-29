@@ -142,16 +142,17 @@ export function coastGround(track: Track, props: Prop[]): TileLook {
         float shore = smoothstep(3.9, 2.4, vW.y + (n1 - 0.5) * 1.1);
         // How high the stones stick out moves the edge of a road by 0.125 at the most.
         bool open = max(vKind.x, max(vKind.y, vKind.z)) + (n1 - 0.5) * 0.40 < 0.75;
-        vec4 dGrass = surface(${LAYER.grass}.0, p * 0.17, green > 0.0 && open), dRoad = surface(${LAYER.gravel}.0, p * 0.3, green < 1.0 || shore > 0.0 || max(vKind.x, max(vKind.y, vKind.z)) + (n1 - 0.5) * 0.40 > 0.20);
+        vec3 hGrass, hRoad;
+        vec4 dGrass = surface(${LAYER.grass}.0, p * 0.17, green > 0.0 && open, hGrass), dRoad = surface(${LAYER.gravel}.0, p * 0.3, green < 1.0 || shore > 0.0 || max(vKind.x, max(vKind.y, vKind.z)) + (n1 - 0.5) * 0.40 > 0.20, hRoad);
         // Short grass that the salt and the wind have left, with bare stony ground in it.
-        vec3 grass = mix(vec3(0.17,0.225,0.175), vec3(0.36,0.375,0.235), n2 * 0.4 + big * 0.55) * (1.0 + dGrass.w * 0.62);
+        vec3 grass = mix(vec3(0.17,0.225,0.175), vec3(0.36,0.375,0.235), n2 * 0.4 + big * 0.55) * (1.0 + dGrass.w * 0.62) * hGrass;
         // Brown heather grows in patches.
         grass = mix(grass, vec3(0.29,0.215,0.195) * (0.8 + 0.5 * n2), smoothstep(0.52, 0.66, fb(p * 0.09 + 11.0)) * 0.6);
         // Yellow grass on the dry humps, and moss that is nearly bright where the wet gathers.
         float humps = smoothstep(0.52, 0.68, n1 * 0.55 + big * 0.5), moss = smoothstep(0.47, 0.36, big * 0.6 + n2 * 0.4);
         grass = mix(grass, vec3(0.40,0.345,0.19) * (0.75 + 0.5 * n2), humps * 0.62);
         grass = mix(grass, vec3(0.16,0.30,0.12) * (0.8 + 0.6 * n2), moss * 0.8);
-        vec3 stony = mix(vec3(0.25,0.27,0.27), vec3(0.40,0.41,0.39), n1) * (1.0 + dRoad.w * 0.8);
+        vec3 stony = mix(vec3(0.25,0.27,0.27), vec3(0.40,0.41,0.39), n1) * (1.0 + dRoad.w * 0.8) * hRoad;
         vec3 col = mix(stony, grass, green);
 
         // Tall black columns on everything steep, a little blue from the sky.
@@ -160,7 +161,7 @@ export function coastGround(track: Track, props: Prop[]): TileLook {
         if (r + fwidth(r) > 0.0) col = mix(col, basalt(vW, up, far, hgt, bend) * vec3(1.45,1.62,1.75) + vec3(0.03,0.04,0.045), r);
 
         // The waves keep the shore black and shining, and leave a line of weed and foam.
-        col = mix(col, mix(vec3(0.115,0.135,0.14), vec3(0.23,0.255,0.25), n2) * (1.0 + dRoad.w * 0.7), shore * (1.0 - r * 0.5));
+        col = mix(col, mix(vec3(0.115,0.135,0.14), vec3(0.23,0.255,0.25), n2) * (1.0 + dRoad.w * 0.7) * hRoad, shore * (1.0 - r * 0.5));
         col = mix(col, vec3(0.62,0.70,0.70), shore * smoothstep(0.62, 0.72, n1 * 0.5 + n2 * 0.5) * 0.35);
 
         float edge = (n1 - 0.5) * 0.40 + (dRoad.x - 0.5) * 0.25;
@@ -173,7 +174,7 @@ export function coastGround(track: Track, props: Prop[]): TileLook {
           vec3 wayM = mix(vec3(0.150,0.172,0.188), vec3(0.235,0.258,0.272), n1 * 0.55 + n2 * 0.45) * (1.0 - ruts * 0.22);
           vec3 wayS = mix(vec3(0.42,0.46,0.46), vec3(0.62,0.65,0.62), n1 * 0.6 + n2 * 0.4) * (1.0 - ruts * 0.26);
           vec3 wayC = mix(vec3(0.42,0.25,0.18), vec3(0.62,0.39,0.27), n1 * 0.6 + n2 * 0.4) * (1.0 - ruts * 0.24);
-          vec3 way = mix(mix(wayS, wayC, cut1), wayM, main1) * (1.0 + dRoad.w * mix(0.9, 0.45, main1));
+          vec3 way = mix(mix(wayS, wayC, cut1), wayM, main1) * (1.0 + dRoad.w * mix(0.9, 0.45, main1)) * hRoad;
           // Rain stands in the ruts and in the hollows.
           pool = smoothstep(0.55, 0.66, fb(p * 0.13 + 4.0, stepFlat() * 0.13) * 0.72 + ruts * 0.12 + n1 * 0.18) * road * smoothstep(0.965, 0.985, up.y);
           way = mix(way, way * 0.62 + vec3(0.015,0.022,0.028), pool);
