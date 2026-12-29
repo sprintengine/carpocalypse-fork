@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Sound } from './audio';
 import type { Chase } from './chase';
+import { cash } from './garage';
 import type { Playing } from './playing';
 import type { PuffLook } from './render/fx';
 import { JETS } from './render/vehicles/bike';
@@ -491,6 +492,14 @@ export class Effects {
       actors.rage.show(e.id);
       // Whoever it is about hears of it, because the bot may be behind them.
       if (!demo && e.at === mine) this.shout(WORDS.revenge(race.racers[e.id].mind?.name ?? TEXT.somebody), true);
+    } else if (e.type === 'wanted') {
+      if (me && !demo) this.shout(TEXT.hunt.youWanted(cash(e.dollars)), true);
+    } else if (e.type === 'bounty') {
+      fx.burst(race.racers[e.whom].vehicle.pos, this.lean ? 10 : 26, 6, 6, { kind: 'glow', colour: '#ffd21f', size: 0.3, life: 1, alpha: 1, gravity: 10, grow: 0 });
+      if (me) {
+        this.sound.go();
+        this.shout(TEXT.hunt.got(cash(e.dollars)));
+      }
     } else if (e.type === 'thrown') {
       this.sound.yell(this.heard(e, on));
       this.fallen.add(e.id);
@@ -641,7 +650,7 @@ export class Effects {
   }
 
   /** Puts a word on the screen for a moment. A warning is red and stays for longer, and no praise takes its place. */
-  private shout(words: string, warning = false): void {
+  shout(words: string, warning = false): void {
     const e = $('#wow');
     if (!warning && performance.now() < this.warnedTill) return;
     if (warning) this.warnedTill = performance.now() + 1800;

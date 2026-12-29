@@ -462,6 +462,7 @@ export class Pickups {
   private hit(r: Racer, by: Racer, at: V3): void {
     this.race.events.push({ type: 'crushed', id: r.id, by: by.id, at });
     this.race.praise(by, 'strike');
+    this.race.bounty?.wrong(r, by);
     if (r.remote) return;
     this.race.feuds.wrong(r, by, 0.5);
     const { body, pos, spec } = r.vehicle;

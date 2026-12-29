@@ -2,6 +2,7 @@ import type { ArenaHud } from './arenahud';
 import type { ConvoyHud } from './convoyhud';
 import type { FlagHud } from './flaghud';
 import type { HeistHud } from './heisthud';
+import type { HuntHud } from './hunthud';
 import type { InfectedHud } from './infectedhud';
 import type { LastHud } from './lasthud';
 import type { Actors } from './render/actors';
@@ -29,6 +30,8 @@ export interface Playing {
   convoy: ConvoyHud | null;
   /** Only in Tanker Heist. */
   heist: HeistHud | null;
+  /** Only where everybody drives for themselves: the rival of this player, and who has a price on their head. */
+  hunt: HuntHud | null;
   /** This player has seen the results already, and only watches the rest. */
   after: boolean;
   /** Whether it is the race between bots behind the landing page, where nothing happens to this player. */

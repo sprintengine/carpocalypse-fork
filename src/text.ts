@@ -373,6 +373,19 @@ export const TEXT = {
     rounds: 'Rounds survived',
   },
 
+  /** The rival of this player, and the price on the head of whoever has wrecked the most others. */
+  hunt: {
+    rival: 'Rival',
+    wanted: 'Wanted',
+    /** On the sign with the price, when it is this player. */
+    onYou: 'You',
+    beat: (who: string, money: string) => `Beat ${who} for ${money}`,
+    youWanted: (money: string) => `You are wanted for ${money}!`,
+    got: (money: string) => `Bounty: ${money}`,
+    // On the results
+    beaten: (money: string, who: string) => `${money} for beating ${who}`,
+    bounties: (money: string) => `${money} in bounties`,
+  },
   last: { left: (n: number) => `of ${n}` },
 
   convoy: { left: (metres: number) => `${metres} m left` },
