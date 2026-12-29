@@ -129,8 +129,8 @@ scene.add(ambient);
 if (gfx.paint) lacquer();
 /** What a camera adds to the picture, such as glow. It costs too much for a phone, so phones do not even load it. */
 const film = filmed ? await import('./render/film').then(({ Film }) => new Film(renderer, gfx, sun)) : null;
-/** How many pixels this machine can draw in time, as far as anybody knows. Somebody who asked for a number of pixels gets those. */
-const budgetNow = (): Budget => new Budget(gfx.scale ? Infinity : keptPixels(level) ?? SHARP[level].pixels);
+/** How many pixels this machine can draw in time, as far as anybody knows. Somebody who asked for a number of pixels gets those, and nothing could raise a careful guess for somebody who wants it to stay the same. */
+const budgetNow = (): Budget => new Budget(gfx.scale || !gfx.adapt ? Infinity : keptPixels(level) ?? SHARP[level].pixels);
 let budget = budgetNow();
 /** How soft it may get. Somebody who asked for few pixels gets even fewer when the machine is slow. */
 const softest = (): number => (gfx.scale ? Math.min(SOFTEST, mostFor(level, gfx, devicePixelRatio) * 0.6) : SOFTEST);
@@ -1328,6 +1328,8 @@ let slow = 0;
 let quick = 0;
 /** How many frames in a row took longer than a quarter of a second. */
 let crawls = 0;
+/** How many quick frames it takes to try a sharper picture. After a standstill these are fewer, because that is often over at once. */
+let patience = 900;
 let clockT = 0;
 
 /** Small jobs that can wait until the game is on the screen: one of them every few frames. Behind the loading screen it is one after the other. */
@@ -1565,16 +1567,16 @@ function frame(now: number): void {
 
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
   // One long frame says nothing, because the page may have been in the background. Two in a row do.
-  crawls = real < 0.25 ? 0 : crawls + 1;
+  crawls = real < 0.25 || document.hidden ? 0 : crawls + 1;
   if (busy) {
     busy--;
     // On a slow machine such a job takes long, and one after the other would leave nothing for the game.
     rested = Math.max(rested, now + Math.min(3000, real * 1000 * 6));
   } else if (gfx.adapt && (real < 0.25 || crawls > 1)) {
     // This adds up when more than one frame in 4 is slow, or one in 17 on the settings that have to run smoothly.
-    // A picture that stays for longer on purpose is not a slow one.
+    // A picture that stays for longer on purpose is not a slow one. How slow it is only matters while a softer picture can help.
     const stays = cadence.stays / 1000;
-    slow = real > Math.max(1 / 45, stays * 1.35) ? slow + WEIGHT * heavy(real) : Math.max(0, slow - 1);
+    slow = real > Math.max(1 / 45, stays * 1.35) ? slow + WEIGHT * (ratio > softest() ? heavy(real) : 1) : Math.max(0, slow - 1);
     // While it rests, a machine does not show what it can do.
     quick = !rests && real < Math.max(1 / 55, stays * 1.1) ? quick + 1 : 0;
     if (slow > LIMIT && landing && ratio <= softest()) still = true;
@@ -1584,30 +1586,33 @@ function frame(now: number): void {
       slow = quick = 0;
     } else if (slow > LIMIT && ratio > softest()) {
       const from = pixels();
-      ratio = Math.max(softest(), ratio * softer(real));
+      const by = softer(real);
+      // A step up that was too much sets a limit, but a short standstill says nothing about that.
+      if (raised) best = Math.max(softest(), ratio * 0.85);
+      ratio = Math.max(softest(), ratio * by);
+      patience = by < 0.85 ? 200 : 900;
       budget.drop(from, pixels());
-      if (raised) best = ratio;
       raised = false;
       slow = quick = 0;
       sharpen = true;
-      if (!gfx.scale && !isCustom()) keepPixels(level, budget.pixels);
+      if (strict && !gfx.scale) keepPixels(level, budget.pixels);
     } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen() && !isCustom()) {
       // Even a soft picture is too much for this machine, so the next visit starts one setting lower.
       judge.end();
       tooMuch(level);
       slow = 0;
-    } else if (quick > 900 && ratio < sharpest()) {
+    } else if (quick > patience && ratio < sharpest()) {
       ratio = Math.min(sharpest(), ratio * 1.1);
       budget.climb(pixels());
       raised = true;
       quick = 0;
       sharpen = true;
-      if (!gfx.scale && !isCustom()) keepPixels(level, budget.pixels);
-    } else if (quick > 900 && raised) {
+      if (strict && !gfx.scale) keepPixels(level, budget.pixels);
+    } else if (quick > patience && raised) {
       // The step up has held, so a slow moment long after it has another reason.
       raised = false;
       quick = 0;
-    } else if (quick > 900 && mirror && !mirrors && !tried) {
+    } else if (quick > patience && mirror && !mirrors && !tried) {
       // One bad moment does not count, but two do.
       mirror.on = mirrors = tried = true;
       quick = 0;
