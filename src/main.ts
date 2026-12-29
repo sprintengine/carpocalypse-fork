@@ -1559,6 +1559,8 @@ if (import.meta.env.DEV) {
 const invited = new URLSearchParams(location.search).get('game');
 if (yard) startRace(menu.kind);
 else home();
+// That took the loading screen away, but nothing can be drawn or picked before the shaders and the first mirror image are there.
+document.body.classList.add('loading');
 // Most graphics cards can get many shaders ready at once, but only when they are all asked for in advance. That is now, when
 // the land and the race are both there.
 if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([null, blank].map((target) => {
@@ -1573,10 +1575,8 @@ if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([n
 else prepare(warm);
 blank.dispose();
 reflect(stage);
-if (invited === null && !yard) {
-  covered = performance.now() + 1500;
-  document.body.classList.add('loading');
-}
+if (invited === null && !yard) covered = performance.now() + 1500;
+else document.body.classList.remove('loading');
 requestAnimationFrame(frame);
 // Whoever looked for a match when a newer version came goes on looking.
 if (invited !== null) meet(invited || undefined, !!sessionStorage.getItem('seeking'));
