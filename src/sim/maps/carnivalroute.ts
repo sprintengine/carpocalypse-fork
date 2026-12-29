@@ -61,14 +61,14 @@ export const LOW = 8;
 /** How high the road lies. */
 const HILLS: Table = [
   // The lift hill, its top, and the first drop.
-  [0, LOW], [318, LOW], [376, 35], [470, 34.5], [508, 8.6], [559, 8.3],
+  [0, LOW], [318, LOW], [358, 26.5], [392, 35], [460, 34.5], [477, 30.5], [508, 8.6], [559, 8.3],
   // Two humps, the second one higher because the road goes through below it, and the loop back.
-  [588, 15.5], [614, 9.5], [641, 18.5], [672, 11], [800, 10.5], [880, 8.3],
+  [588, 15], [614, 10], [641, 17.3], [674, 10.5], [800, 10.5], [880, 8.3],
   // Up to the top of the tower and round it, down to the dodgems.
   [955, 8.3], [1042, 26.5], [1318, 9.2], [1345, LOW],
   // Up again, the leap, and down from its landing.
-  [1634, LOW], [1680, 27], [1760, 28], [1822, 27.5], [1846, 22], [1880, 14], [1950, 8.6], [2008, 8.4],
+  [1634, LOW], [1668, 22.5], [1696, 27.5], [1760, 28], [1822, 27.5], [1846, 22], [1884, 13.5], [1922, 12], [1956, 8.5], [2008, 8.4],
   // The last hill, and the drop through the pond.
-  [2046, 24.5], [2056, 24.5], [2079, 7.6], [2095, 6.7], [2135, 6.7], [2152, LOW], [LAP, LOW],
+  [2046, 24.5], [2050, 24.5], [2061, 21], [2080, 7.6], [2095, 6.7], [2135, 6.7], [2152, LOW], [LAP, LOW],
 ];
 export const hill = (d: number): number => climb(HILLS, d);

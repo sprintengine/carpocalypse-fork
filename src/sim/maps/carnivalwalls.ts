@@ -14,7 +14,7 @@ export const TUNNEL = { road: 'ghost train', from: 150, to: 214, half: 6.7, out:
 /** Two of every three pieces of its walls are open doors, so that whoever gets lost beside it can drive in. */
 export const isDoor = (i: number, n: number): boolean => i > 0 && i < n - 1 && i % 3 !== 0;
 /** The barrel of the cannon, along its road up to the leap. Its middle is `lift` above the road. */
-export const BARREL = { road: 'cannon', from: 92, to: 113, r: 7.6, lift: 2.2, thick: 0.7 };
+export const BARREL = { road: 'cannon', from: 54, to: 75, r: 7.6, lift: 2.2, thick: 0.7 };
 /** The posts that carry the roof over the merry-go-round, as how far along the lap from its middle and how far beside the road. */
 export const POSTS = { along: 9, off: 11.3, r: 0.4, high: 10 };
 /** The stalls under the striped roofs, with a lot of room between them to drive through. They are so long, and half as wide as `half`. Both ends of each are pointed for `nose` metres, so that people slide along them. */

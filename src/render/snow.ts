@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { noise, rng } from '../sim/noise';
 import { DOWN, TOP_Z } from '../sim/maps/snowpark';
+import { GUARD } from '../sim/course';
 import { landmarks } from '../sim/props';
 import type { Sample, Track } from '../sim/track';
 import { ORDER } from './dome';
@@ -306,7 +307,7 @@ export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => T
       const { guard } = d.samples[i];
       const to = guard === 'left' ? -1 : 1;
       // A rail on a part of the bridge stands on the outline.
-      const own = guard && d.samples[i - 1].guard === guard ? ([[to, 0, 0, outside], [to, 0, 0.9, cap], [to, 0.4, 0.9, rail], [to, 0.4, 0, rail]] as typeof line) : [];
+      const own = guard && d.samples[i - 1].guard === guard ? ([[to, 0, 0, outside], [to, 0, GUARD, cap], [to, 0.4, GUARD, rail], [to, 0.4, 0, rail]] as typeof line) : [];
       const sides = [...line.map((c, j) => [c, line[(j + 1) % line.length]] as const), ...own.slice(1).map((c, j) => [own[j], c] as const)];
       sides.forEach(([[side, inset, up, colour], [side2, inset2, up2]]) => {
         const point = (p: Sample, to: number, less: number, u: number): number[] => {

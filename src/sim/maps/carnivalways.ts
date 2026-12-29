@@ -18,24 +18,24 @@ const next = (from: Place): Place => NAMES[(NAMES.indexOf(from) + 1) % NAMES.len
 const endOf = (to: Place): number => PLACES[to] || LAP;
 
 /** The bumpers in the main road, as how far along the lap and how far to the right they stand. */
-export const BUMPERS: readonly (readonly [d: number, lane: number])[] = [[1430, 0], [1462, -5.5], [1462, 5.5], [1494, 0]];
+export const BUMPERS: readonly (readonly [d: number, lane: number])[] = [[1440, 0], [1486, -5.5], [1486, 5.5], [1530, 0]];
 export const BUMPER = 1.5;
 /** Where popcorn lies deep on the main road. */
 export const CORN: readonly (readonly [from: number, to: number])[] = [[200, 226], [1380, 1404], [2190, 2216]];
 /** The boost strips of the main road, with how far to the right they lie. Those at the foot of a hill pull everybody up. */
 const STRIPS = [[296, -2.6], [296, 2.6], [948, 2.6], [1606, -2.6], [1606, 2.6], [1986, 0]];
 /** Where the main road is a bridge. */
-const DECKS: Partial<Record<Place, [from: number, to: number]>> = { clown: [326, 513], dip: [566, 868], valley: [968, 1332], spin: [1642, 1942], bend: [2016, 2081] };
+const DECKS: Partial<Record<Place, [from: number, to: number]>> = { clown: [326, 513], dip: [566, 868], valley: [968, 1332], spin: [1642, 1950], bend: [2016, 2081] };
 /** The leap over the gap in the coaster. */
 export const LEAP = { d: 1822, length: 22, ramp: 14, rise: 1.2 };
 /** Where the coaster has a rail, because the outside of a fast bend is no fair place for a drop. */
 const GUARDS: readonly { from: number; to: number; side: Side }[] = [
-  { from: 415, to: 470, side: 'right' }, { from: 672, to: 868, side: 'left' }, { from: 1040, to: 1325, side: 'right' }, { from: 1720, to: 1800, side: 'right' }, { from: 1885, to: 1942, side: 'right' },
+  { from: 415, to: 470, side: 'right' }, { from: 668, to: 868, side: 'left' }, { from: 969, to: 1012, side: 'left' }, { from: 1040, to: 1325, side: 'right' }, { from: 1712, to: 1808, side: 'right' }, { from: 1880, to: 1949, side: 'right' },
 ];
 /** How far the coaster tilts in its bends: at most so many degrees, in a bend of this radius in metres or a tighter one. */
 const ROLL = { most: 22, r: 38 };
 /** Stretches where it tilts, and how much of it. The helter-skelter is slower. */
-const ROLLS: readonly (readonly [from: number, to: number, part: number])[] = [[400, 485, 0.9], [665, 885, 1], [955, 1040, 0.9], [1040, 1335, 0.75], [1715, 1808, 1], [1885, 1965, 1]];
+const ROLLS: readonly (readonly [from: number, to: number, part: number])[] = [[400, 485, 0.9], [665, 868, 1], [966, 1040, 0.9], [1040, 1328, 0.75], [1715, 1808, 1], [1880, 1944, 1]];
 
 const LINES = { side: '#2fd6e0', high: '#ffd23c', cut: '#ff4fa0' };
 /** Every road has the mark `none`. An arch over a side road would have a foot in the main road. */
@@ -52,7 +52,7 @@ interface Lane {
   bends: Bend[];
   /** How high it is on the way. Without it, it is as high as the main road. */
   high?: Table;
-  deck?: [number, number]; rails?: Way['rails'];
+  deck?: [number, number]; rails?: Way['rails']; guards?: Way['guards'];
   leap?: { d: number; length: number; rise: number; ramp: number };
   strips?: number[]; pull?: number; widths?: [d: number, half: number][];
 }
@@ -60,13 +60,13 @@ interface Lane {
 const LANES: Lane[] = [
   // Through the mouth of the clown, outside the lift hill.
   { name: 'mouth', from: 'clown', colour: LINES.cut, half: SIDE, off: [16, 22], on: [22, 18], bends: [[30, 226, 22], [172, 226, 26], [172, 134, 20]] },
-  { name: 'teacups', from: 'dip', colour: LINES.side, half: SIDE, off: [14, 14], on: [22, 15], bends: [[96, 72, 17], [96, 36, 17], [132, 36, 17]] },
-  { name: 'ghost train', from: 'valley', colour: LINES.cut, half: SIDE, off: [16, 15], on: [24, 22], bends: [[96, -60, 40], [106, -152, 26], [-8, -152, 26], [-8, -72, 26]] },
-  { name: 'hoopla', from: 'spin', colour: LINES.side, half: SIDE, off: [22, 16], on: [26, 20], bends: [[-142, -4, 20], [-142, -84, 24]] },
+  { name: 'teacups', from: 'dip', colour: LINES.side, half: SIDE, off: [14, 14], on: [22, 15], bends: [[46, 72, 17], [46, 36, 17], [132, 36, 17]] },
+  { name: 'ghost train', from: 'valley', colour: LINES.cut, half: SIDE, off: [16, 15], on: [24, 22], bends: [[96, -48, 30], [122, -92, 26], [98, -164, 26], [-22, -164, 26], [-22, -72, 26]] },
+  { name: 'hoopla', from: 'spin', colour: LINES.side, half: SIDE, off: [22, 16], on: [26, 20], bends: [[-136, -4, 20], [-136, -88, 17], [-170, -88, 17], [-170, -50, 17], [-204, -50, 17], [-204, -84, 14]] },
   { name: 'ducks', from: 'bend', colour: LINES.side, half: SIDE, off: [16, 14], on: [18, 18], bends: [[-258, -26, 20], [-256, 112, 20]] },
   // Planks high above the clown, and a cannon.
   { name: 'tightrope', from: 'clown', to: 'dip', colour: LINES.high, half: HIGH, off: [16, 20], on: [14, 20], bends: [[42, 158, 26], [127, 158, 22], [127, 118, 20]], high: [[40, 8], [95, 22], [140, 22], [-32, 8.4]], deck: [44, -36], rails: false, widths: [[0, 5], [45, 5], [60, HIGH]] },
-  { name: 'cannon', from: 'spin', colour: LINES.high, half: HIGH, off: [16, 14], on: [26, 20], bends: [[-170, 34, 20], [-180, -30, 22], [-222, -40, 20], [-228, -84, 20]], high: [[24, 8], [86, 21], [126, 21], [146, 18], [-88, 8.4]], deck: [30, -92], rails: false, widths: [[0, 5], [30, 5], [45, HIGH]], leap: { d: 114, length: 18, rise: 1.2, ramp: 12 }, strips: [16] },
+  { name: 'cannon', from: 'spin', colour: LINES.high, half: HIGH, off: [16, 14], on: [26, 20], bends: [[-232, 34, 34], [-232, -84, 20]], high: [[24, 8], [68, 19], [76, 19], [94, 15.5], [130, 12.5], [-112, 8.4]], deck: [30, -116], rails: false, widths: [[0, 5], [30, 5], [45, HIGH]], leap: { d: 76, length: 14, rise: 1.2, ramp: 12 }, guards: [{ from: 100, to: 176, side: 'left' }] },
 ];
 /** How far along the short cut the teeth of the clown are, in metres. */
 export const TEETH = 100;
@@ -118,7 +118,7 @@ function between(a: number, b: number, { off, on, bends, high }: Pick<Lane, 'off
   return flat.map(([x, z], i): P => [x, z, climb(table, far[i])]);
 }
 
-function laneWay({ name, from, to = next(from), colour, half, deck, rails, leap, strips = [], pull, widths = [], ...line }: Lane): Way {
+function laneWay({ name, from, to = next(from), colour, half, deck, rails, guards, leap, strips = [], pull, widths = [], ...line }: Lane): Way {
   const points = between(PLACES[from], endOf(to), line);
   const long = farOf(points)[points.length - 1];
   const at = (d: number): number => (d < 0 ? long + d : d);
@@ -126,7 +126,7 @@ function laneWay({ name, from, to = next(from), colour, half, deck, rails, leap,
     name, mark: MARK, colour, from, to, half, points, bank: 3.5, pull, widths,
     strips: strips.map((d) => ({ d: at(d), lane: 0, top: 1.36 })),
   };
-  if (deck) Object.assign(way, { deck: deck.map(at), rails });
+  if (deck) Object.assign(way, { deck: deck.map(at), rails, guards });
   if (!leap) return way;
   const lip = at(leap.d);
   // The landing is wider than the road.

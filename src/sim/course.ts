@@ -19,6 +19,8 @@ export interface Deck {
   piers: { x: number; z: number; low: number; high: number }[];
 }
 
+/** How high the rail beside a fast bend is. */
+export const GUARD = 1.4;
 const STEP = 2;
 /** How far from the middle of a road the ground is shaped. */
 const REACH = 26;
@@ -135,7 +137,7 @@ function sample(way: Way, s0: number, s1: number, grip: (x: number, z: number) =
     const right = Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz);
     const turn = Math.abs(right);
     // Where the road tilts into the bend, everybody's weight helps them round it.
-    const lean = p.tilt ? Math.max(-6, -p.tilt * Math.sign(right) * 12) : 0;
+    const lean = p.tilt ? Math.max(-6, -p.tilt * Math.sign(right) * 7) : 0;
     p.vmax = clamp(Math.sqrt((9.5 * grip(p.x, p.z) * (p.grip ?? 1) + lean) / (turn / (b.d - a.d) + 1e-4)), 11, 60);
   });
   const posts = way.posts?.map(({ d, lane, r }) => ({ s: lerp(s0, s1, d / total), lane, r }));
@@ -346,8 +348,8 @@ export function addDeckColliders(R: typeof RAPIER, world: RAPIER.World, decks: D
       };
       slab((w) => -w, (w) => w, -0.9, 0);
       const guard = samples[i - 1].guard === samples[i].guard ? samples[i].guard : undefined;
-      if (guard === 'left') slab((w) => -w, (w) => -w + 0.4, 0, 0.9);
-      if (guard === 'right') slab((w) => w - 0.4, (w) => w, 0, 0.9);
+      if (guard === 'left') slab((w) => -w, (w) => -w + 0.4, 0, GUARD);
+      if (guard === 'right') slab((w) => w - 0.4, (w) => w, 0, GUARD);
       if (!rails) continue;
       if (rails !== 'right') slab((w) => -w, (w) => -w + 0.4, 0, 0.9);
       if (rails !== 'left') slab((w) => w - 0.4, (w) => w, 0, 0.9);
