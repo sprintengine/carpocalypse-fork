@@ -59,8 +59,8 @@ export const stormcoast: MapData = {
   // This is only for the sound. Tyres squeal on tarmac, and do not squelch.
   surface: () => 'dirt',
   weather: 'rain',
-  // The road is a little wet before the storm already.
-  slick: 0.88,
+  // The road is a little wet before the storm already. With less than this, jeeps slide off the pier.
+  slick: 0.95,
   grip: () => GRIP,
   strips: [],
   scatter: wild,

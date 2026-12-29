@@ -180,6 +180,6 @@ test('a storm makes the wet road of the coast only a little worse', () => {
   const r = find('stormcoast');
   r.racers[0].progress = r.goal - 200;
   r.weather!.step();
-  expect(r.weather!.grip).toBe(0.88);
+  expect(r.weather!.grip).toBeCloseTo(0.95);
   r.dispose();
 });
