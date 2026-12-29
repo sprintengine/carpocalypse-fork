@@ -208,6 +208,8 @@ let probes: Probes;
 let skylight: THREE.WebGLRenderTarget | THREE.WebGLCubeRenderTarget | null = null;
 /** Phones make up what the river mirrors from the shape of the land, and most maps have no river. */
 let mirror: Mirror | null = null;
+/** Whether the ground of that map is still being drawn. */
+let undrawn = false;
 /** The map that is on the screen. */
 let stage = setStage(firstMap);
 /** What people play on it. Some maps are for more than one thing. */
@@ -372,7 +374,8 @@ const ASLEEP = 60000;
 function mode(m: 'menu' | 'race' | 'results', again = false): void {
   // The podium is a show, so it gets all of its pictures.
   touched = performance.now() + (m === 'results' ? CHEERS : 0);
-  document.body.classList.remove('loading', 'menu', 'race', 'results');
+  document.body.classList.remove('menu', 'race', 'results');
+  if (!undrawn) document.body.classList.remove('loading');
   document.body.classList.add(m);
   current = m;
   if (m === 'results') {
@@ -453,18 +456,6 @@ function useMap(id: MapId, what: Mode): void {
   if (stage.id !== id) rebuild(id);
 }
 /** Puts another map in the place of the one on the screen. The old one goes first, because two are a lot for a phone. */
-/** Whether the pictures that shiny things mirror show a land whose ground was not drawn yet. */
-let stale = false;
-/** Takes them again. That would hold up a race, so it happens before the start or after the end of one. */
-function refresh(): void {
-  stale = false;
-  relight();
-  probes.dispose();
-  mirror?.dispose();
-  reflect(stage);
-  chores = true;
-  drawn = false;
-}
 function rebuild(id: MapId): void {
   scene.remove(stage.group);
   stage.dispose();
@@ -473,12 +464,21 @@ function rebuild(id: MapId): void {
   const late = drawSurfaces(id);
   stage = setStage(id);
   reflect(stage);
-  // On a slow machine some of its ground may still be missing, also in what shiny things mirror.
-  stale = false;
+  // Somebody who changes the map right after the page came may be faster than those who draw its ground. The loading screen
+  // stays up until it is there, because sending it to the graphics card and taking all these pictures again would hold up a race.
+  undrawn = !!late;
+  document.body.classList.toggle('loading', undrawn);
   void late?.then(() => {
-    if (stage.id !== id) return;
-    stale = true;
+    if (stage.id !== id || !undrawn) return;
+    undrawn = false;
+    relight();
+    probes.dispose();
+    mirror?.dispose();
+    reflect(stage);
+    chores = true;
     drawn = false;
+    busy = 2;
+    document.body.classList.remove('loading');
   });
   // Without this, what stands behind the next bend holds up the first race there.
   if (renderer.extensions.has('KHR_parallel_shader_compile')) prepare(stage.group);
@@ -1448,8 +1448,6 @@ function frame(now: number): void {
   if (!cadence.due(now, rests ? RESTS.fps : gfx.fps) && !covered) return;
   // Nobody can see a picture yet, so none is drawn.
   if (covered && cover()) return;
-  // The same goes for the podium and for a race that is on.
-  if (stale && !podium && !(current === 'menu' && menu.screen === 'home') && (current !== 'race' || race!.time < 0)) refresh();
   // The race behind the landing page has to run smoothly. What is left then waits for another screen.
   if (chores && !(current === 'menu' && menu.screen === 'home') && now > rested && ++count % 5 === 0) chore();
   const real = (now - last) / 1000;
@@ -1470,8 +1468,8 @@ function frame(now: number): void {
   keepAwake((input.pad.on || (phone && !!link)) && !document.hidden);
   sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id], link && raceSeed);
   const landing = inFront();
-  // A race alone waits while the settings are open, and its picture stands still behind them.
-  const waits = current === 'race' && !link && !!settings?.open;
+  // A race alone waits while its ground is missing, and while the settings are open, and its picture stands still behind them.
+  const waits = current === 'race' && !link && (!!settings?.open || undrawn);
   // It goes on while somebody weighs the graphics options by their speed.
   if (((landing && (still || now - touched > ASLEEP)) || waits) && drawn && !(rate.on && settings?.open)) return;
   drawn = (landing || waits) && !film?.settling;

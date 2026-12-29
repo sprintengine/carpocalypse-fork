@@ -88,7 +88,7 @@ export function resendSurfaces(): void {
 
 /**
  * Draws every ground on the other cores of the processor, while the page does something else, and what `map` shows first.
- * It gives null when all of that is there. Otherwise wait for it before anything is drawn, or draw it again then. What no
+ * It gives null when all of that is there. Otherwise wait for it before anything is drawn. What no
  * map has shown yet does not go to the graphics card, because that would hold up a race.
  */
 export function drawSurfaces(map: MapId): Promise<void> | null {
@@ -137,7 +137,7 @@ function finish(m: Made): void {
   }
 }
 
-/** For how many seconds all workers together may say nothing. The slowest ground needs about two at the largest size. */
+/** For how many seconds all workers together may say nothing. While they draw, each of them gives a sign of life twice a second. */
 const PATIENCE = 10;
 /**
  * Lets workers draw everything. When one of them fails or none answers any more, all of them go, and from then on the page
@@ -176,8 +176,9 @@ function hire(m: Made): void {
     for (let i = 0; i < cores; i++) {
       const w = new Worker(new URL('./grainworker.ts', import.meta.url), { type: 'module' });
       team.push(w);
-      w.onmessage = ({ data }: MessageEvent<Grain & { kind: GroundKind }>) => {
+      w.onmessage = ({ data }: MessageEvent<(Grain & { kind: GroundKind }) | null>) => {
         quiet = 0;
+        if (!data) return;
         put(m, data.kind, data);
         if (m.drawn.size === GROUNDS.length) m.dismiss?.();
         else next(w);

@@ -7,8 +7,12 @@ import { rng } from '../sim/noise';
 export const GROUNDS = ['gravel', 'rock', 'grass', 'sand', 'earth', 'snow', 'tar', 'basalt'] as const;
 export type GroundKind = (typeof GROUNDS)[number];
 
+/** Something to call every now and then during the work, so that others know that it goes on. */
+export const pulse = { beat: (): void => {} };
+
 /** Soft noise that repeats after `cells` squares, added to `out`. */
 function lattice(N: number, cells: number, r: () => number, amp: number, out: Float32Array, tall = cells): void {
+  pulse.beat();
   const v = Float32Array.from({ length: cells * tall }, () => r() * amp);
   const [left, right, part] = [new Int32Array(N), new Int32Array(N), new Float32Array(N)];
   for (let x = 0; x < N; x++) {
@@ -112,6 +116,7 @@ class Patch {
   stones(count: number, small: number, big: number, { round = 0.5, sunk = 0.3, high = 1, colours, where }: { round?: number; sunk?: number; high?: number; colours: readonly Colour[]; where?: (k: number) => number }): void {
     const { N, r, height, tone, hue } = this;
     for (let i = 0; i < count; i++) {
+      if (i % 100 === 0) pulse.beat();
       const R = (big * (small / big) ** Math.sqrt(i / count) * N) / 2;
       const [cx, cy] = [r() * N, r() * N];
       const sides = 5 + Math.floor(r() * 4);
@@ -163,6 +168,7 @@ class Patch {
     const M = N * N;
     const other = N * (N >> 1) + (N >> 2);
     for (let y = 0, k = 0; y < N; y++) {
+      if (y % 64 === 0) pulse.beat();
       for (let x = 0; x < N; x++, k++) {
         const px = (x / N) * cells + (bend[k] - 0.5) * far + cells;
         const py = (y / N) * cells + (bend[k + other < M ? k + other : k + other - M] - 0.5) * far + cells;
@@ -256,6 +262,7 @@ const PAINT: Record<GroundKind, (p: Patch) => number> = {
     const blades = 13000;
     const thick = N / 512;
     for (let i = 0; i < blades; i++) {
+      if (i % 1000 === 0) pulse.beat();
       let [x, y, a] = [r() * N, r() * N, r() * 6.283];
       const [long, bend, luck, young, wide] = [N * (0.022 + r() * 0.05), ((r() - 0.5) * 0.11) / thick, r(), r(), (0.8 + r() * 1.1) * thick];
       const here = patch[Math.floor(y) * N + Math.floor(x)];
