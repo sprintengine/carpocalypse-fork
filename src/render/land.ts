@@ -58,9 +58,12 @@ export function buildGround(track: Track, shade: Shade, soil = SOIL): THREE.Grou
         float mud = smoothstep(0.35, 0.65, vMask.y + (n1 - 0.5) * 0.35);
 
         // The close-up textures. Where two kinds of ground meet, the higher parts of one stick out through the other.
-        vec4 dGrass = surface(${LAYER.grass}.0, p * 0.42), dSand = surface(${LAYER.sand}.0, p * 0.17), dRoad = surface(${LAYER.gravel}.0, p * 0.3);
-        float g = smoothstep(0.46, 0.58, vMask.z + (n1 - 0.5) * 0.55 + (n2 - 0.5) * 0.25 + (dGrass.x - 0.5) * 0.22);
-        float road = smoothstep(0.4, 0.56, vMask.x + (n1 - 0.5) * 0.4 + (dRoad.x - 0.5) * 0.25);
+        float green = vMask.z + (n1 - 0.5) * 0.55 + (n2 - 0.5) * 0.25, worn = vMask.x + (n1 - 0.5) * 0.4;
+        // How high they stick out moves the edges by 0.11 and 0.125 at the most.
+        bool open = mud < 1.0 && (r > 0.0 || worn < 0.685);
+        vec4 dGrass = surface(${LAYER.grass}.0, p * 0.42, open && green > 0.35), dSand = surface(${LAYER.sand}.0, p * 0.17, shore > 0.0 || (open && green < 0.69)), dRoad = surface(${LAYER.gravel}.0, p * 0.3, mud > 0.0 || worn > 0.275);
+        float g = smoothstep(0.46, 0.58, green + (dGrass.x - 0.5) * 0.22);
+        float road = smoothstep(0.4, 0.56, worn + (dRoad.x - 0.5) * 0.25);
         sand *= 1.0 + dSand.w * 0.85;
         grass *= 1.0 + dGrass.w * 1.1;
         vec3 col = mix(sand, grass, g * 0.93);

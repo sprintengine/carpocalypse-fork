@@ -119,20 +119,20 @@ export function carnivalGround(track: Track, pools: Pool[]): TileLook {
         measure(vW, up);
         float far = length(vViewPosition), n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045), steep = 1.0 - up.y;
         float close = 1.0 - smoothstep(60.0, 200.0, far);
-        vec4 dGrass = surface(${LAYER.grass}.0, p * 0.17), dRoad = surface(${LAYER.gravel}.0, p * 0.3);
+        // How soft a line has to be, so that it does not flicker far away.
+        float soft = clamp(max(length(stepX.xz), length(stepY.xz)) * 0.7, 0.05, 2.5);
+        float wob = (n2 - 0.5) * 0.16 * close;
+        float path = smoothstep(soft + 0.3, -soft, vEdge.w + (n2 - 0.5) * 1.1);
+        float edge = min(vEdge.x, min(vEdge.y, vEdge.z)) + wob, road = smoothstep(soft, -soft, edge), kerb = smoothstep(soft, -soft, edge - 0.85);
+        vec4 dGrass = surface(${LAYER.grass}.0, p * 0.17, road < 1.0), dRoad = surface(${LAYER.gravel}.0, p * 0.3, kerb + path > 0.0);
         vec3 col = mix(vec3(0.135,0.265,0.300), vec3(0.235,0.405,0.360), n2 * 0.45 + big * 0.55) * (1.0 + dGrass.w * 0.55);
         // The lawns are mown in wide stripes, and the hills round the fair are wild and violet.
         col *= 0.94 + 0.12 * smoothstep(0.45, 0.55, abs(fract((p.x + p.y * 0.35) / 14.0) - 0.5) * 2.0) * close;
         col = mix(col, vec3(0.185,0.165,0.36) * (0.75 + 0.6 * n1), smoothstep(15.0, 24.0, vW.y + (big - 0.5) * 6.0) * 0.85);
         // Mud and reeds round the pond.
         col = mix(col, mix(vec3(0.15,0.15,0.20), vec3(0.24,0.23,0.26), n2), vLamp.w * smoothstep(0.02, 0.16, steep + vLamp.w * 0.05));
-        // How soft a line has to be, so that it does not flicker far away.
-        float soft = clamp(max(length(stepX.xz), length(stepY.xz)) * 0.7, 0.05, 2.5);
-        float wob = (n2 - 0.5) * 0.16 * close;
-        float path = smoothstep(soft + 0.3, -soft, vEdge.w + (n2 - 0.5) * 1.1);
         col = mix(col, mix(vec3(0.33,0.30,0.44), vec3(0.46,0.42,0.55), n1 * 0.6 + n2 * 0.4) * (1.0 + dRoad.w * 0.8), path * 0.92);
         float main1 = smoothstep(soft, -soft, vEdge.x), cut1 = smoothstep(soft, -soft, vEdge.z);
-        float edge = min(vEdge.x, min(vEdge.y, vEdge.z)) + wob, road = smoothstep(soft, -soft, edge), kerb = smoothstep(soft, -soft, edge - 0.85);
         // A dark line of dirt on the outside makes the kerb stand out from the lawn.
         col *= 1.0 - 0.45 * smoothstep(2.2, 0.8, edge) * (1.0 - road);
         float bricks = 0.86 + 0.14 * smoothstep(0.36, 0.64, n2) - 0.10 * dRoad.w;

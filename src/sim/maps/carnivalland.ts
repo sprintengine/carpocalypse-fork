@@ -2,23 +2,11 @@ import { fbm, lerp, smoothstep } from '../noise';
 import { LOW, POND, TOP } from './carnivalroute';
 import { carnivalWays } from './carnivalways';
 import type { XZ } from './lapline';
+import { squares } from './squares';
 
-const CELL = 32;
-type Spot = [x: number, z: number, half: number];
-const key = (i: number, j: number): number => i * 1000 + j;
-
-let spots: Map<number, Spot[]> | null = null;
-/** The points of all roads by squares. */
-function roads(): Map<number, Spot[]> {
-  const map = new Map<number, Spot[]>();
-  for (const w of carnivalWays()) for (const [x, z] of w.points) {
-    const k = key(Math.floor(x / CELL), Math.floor(z / CELL));
-    const list = map.get(k);
-    if (list) list.push([x, z, w.half]);
-    else map.set(k, [[x, z, w.half]]);
-  }
-  return map;
-}
+let spots: ReturnType<typeof squares> | null = null;
+/** The points of all roads, with half of their width. */
+const roads = (): ReturnType<typeof squares> => squares(carnivalWays().flatMap((w) => w.points.map(([x, z]) => [x, z, w.half])));
 
 /** The edge of the hill. Its west side runs along the middle of the narrow road up, so that one side of that road is a wall and the other one a drop. */
 const HILL: readonly XZ[] = [
@@ -41,8 +29,11 @@ function inside(x: number, z: number): number {
 export function carnivalLand(x: number, z: number): number {
   spots ??= roads();
   let edge = 60;
-  const [i, j] = [Math.floor(x / CELL), Math.floor(z / CELL)];
-  for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) for (const [a, b, half] of spots.get(key(i + u, j + v)) ?? []) edge = Math.min(edge, Math.hypot(a - x, b - z) - half);
+  const near = spots(x, z);
+  for (let i = 0; i < near.length; i += 3) {
+    const [dx, dz] = [near[i] - x, near[i + 1] - z];
+    edge = Math.min(edge, Math.sqrt(dx * dx + dz * dz) - near[i + 2]);
+  }
   // Whoever comes too fast to the hairpin on the way up rolls out onto a lawn beside it, and inside it is a slope.
   const lawnBeside = Math.max(5 * smoothstep(32, 24, Math.hypot(x - 278, z - 134)) * smoothstep(268, 280, x), lerp(6.5, 2.5, smoothstep(120, 148, z)) * smoothstep(114, 118, z) * smoothstep(152, 148, z) * smoothstep(236, 242, x) * smoothstep(292, 286, x));
   // Its south end is lower, because the road is still on its way up there.

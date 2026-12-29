@@ -19,7 +19,7 @@ const ROOMS = Number(process.env.ROOMS ?? 20);
 await initPhysics();
 
 // The game itself is a few plain files.
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const packed = new Map<string, Buffer>();
 const web = createServer(async (req, res) => {
   try {
@@ -31,7 +31,7 @@ const web = createServer(async (req, res) => {
     // Only the files in `assets` have names that change with their contents.
     const page = !file.startsWith(join(FILES, 'assets') + sep);
     // Sounds and fonts are packed already.
-    const small = /\.(html|js|css)$/.test(file) && /\bgzip\b/.test(String(req.headers['accept-encoding']));
+    const small = /\.(html|js|css|wasm)$/.test(file) && /\bgzip\b/.test(String(req.headers['accept-encoding']));
     let body = small && !page ? packed.get(file) : undefined;
     if (!body) {
       body = await readFile(file);

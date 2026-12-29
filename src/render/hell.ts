@@ -159,7 +159,7 @@ export function hellGround(track: Track): TileLook {
         if (bare + fwidth(bare) > 0.0) col = basalt(vW, up, far, hgt, bend);
 
         // Loose cinders lie on the flat parts of the land, with a little ash blown over them.
-        vec4 dGrit = surface(${LAYER.gravel}.0, p * 0.26), dAsh = surface(${LAYER.sand}.0, p * 0.17);
+        vec4 dGrit = surface(${LAYER.gravel}.0, p * 0.26, steep < 1.0 || road > 0.0), dAsh = surface(${LAYER.sand}.0, p * 0.17, ${open ? 'loose > 0.0 || ' : ''}road * ash > 0.0);
         vec3 cinder = mix(vec3(0.085,0.072,0.072), vec3(0.18,0.15,0.14), n1 * 0.6 + big * 0.5) * (1.0 + dGrit.w * 1.1);
         ${open ? /* glsl */ `
         // Dust has blown over open ground, so that hills, waves and hollows can be read from far away.

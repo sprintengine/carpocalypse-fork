@@ -23,8 +23,10 @@ export function noise(x: number, z: number): number {
   const fz = z - iz;
   const u = fx * fx * (3 - 2 * fx);
   const v = fz * fz * (3 - 2 * fz);
-  const a = hash(ix, iz) + (hash(ix + 1, iz) - hash(ix, iz)) * u;
-  const b = hash(ix, iz + 1) + (hash(ix + 1, iz + 1) - hash(ix, iz + 1)) * u;
+  const left = hash(ix, iz);
+  const next = hash(ix, iz + 1);
+  const a = left + (hash(ix + 1, iz) - left) * u;
+  const b = next + (hash(ix + 1, iz + 1) - next) * u;
   return (a + (b - a) * v) * 2 - 1;
 }
 

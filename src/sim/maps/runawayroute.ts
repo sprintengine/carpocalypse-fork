@@ -29,7 +29,7 @@ export const beside = (d: number, off: number): XZ => line.beside(d, off);
 /** How high the rails lie. They are level, and the main road meets them at this height. */
 export const RAIL_Y = 11;
 /** The rails swing this far to both sides, and once in so many metres. */
-const SWAY = { wide: 9, long: 95 };
+export const SWAY = { wide: 9, long: 95 };
 interface Rails { line: Mid[]; long: number }
 let laid: Rails | null = null;
 /** From the edge of the land in the west to the one in the east, with a point for each metre. They go on in tunnels at both ends. */

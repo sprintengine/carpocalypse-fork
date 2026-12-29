@@ -170,8 +170,8 @@ vec3 rockFace(vec3 col, vec3 w, vec3 n, float far, out vec3 bend){
     vec3 ground = slant, sky = sunward;
     slant = vec3(view.xy / max(over, away * 0.2), step(0.0, over) * (1.0 - smoothstep(${quality.relief < 1 ? '10.0, 38.0' : '22.0, 70.0'}, away)));
     sunward = vec3(light.xy / max(toSun, 0.25), step(0.05, toSun));
-    mat2 k = ${some ? '(flat1 > 0.5 ? stepFlat() : stepWall(side)) * 0.21' : 'mat2(dFdx(at), dFdy(at))'};
-    d = slant.z > 0.0 ? deep(${LAYER.rock}.0, at, k[0], k[1]) : surface(${LAYER.rock}.0, at, k);
+    ${some ? 'mat2 k = (flat1 > 0.5 ? stepFlat() : stepWall(side)) * 0.21;' : ''}
+    ${some ? `d = slant.z > 0.0 ? deep(${LAYER.rock}.0, at, k[0], k[1]) : surface(${LAYER.rock}.0, at, k);` : `d = surface(${LAYER.rock}.0, at);`}
     slant = ground; sunward = sky;
   }` : some ? `vec4 d = surface(${LAYER.rock}.0, at, (flat1 > 0.5 ? stepFlat() : stepWall(side)) * 0.21);` : `vec4 d = surface(${LAYER.rock}.0, at);`}
   float near = 1.0 - smoothstep(90.0, 260.0, far);
@@ -461,6 +461,9 @@ export function boulderGeometry(variant: number, light: boolean): THREE.BufferGe
   return ball;
 }
 
+/** The eight ways in which to look for something that hides the sky, and how far to go. */
+const AROUND = Array.from({ length: 8 }, (_, i) => [Math.cos(i * 0.785), Math.sin(i * 0.785)]);
+const STEPS = [3, 7, 15, 30];
 /** Works out once, while loading, where the walls block the sun and the sky. The live shadows cover only the nearby ground. */
 export class Shade {
   private readonly top: Float32Array;
@@ -509,11 +512,10 @@ export class Shade {
 
   sky(x: number, y: number, z: number): number {
     let sum = 0;
-    for (let i = 0; i < 8; i++) {
-      const [dx, dz] = [Math.cos(i * 0.785), Math.sin(i * 0.785)];
+    for (const [dx, dz] of AROUND) {
       let rise = 0;
-      for (const d of [3, 7, 15, 30]) rise = Math.max(rise, (this.at(x + dx * d, z + dz * d) - y) / d);
-      sum += rise / Math.hypot(1, rise);
+      for (const d of STEPS) rise = Math.max(rise, (this.at(x + dx * d, z + dz * d) - y) / d);
+      sum += rise / Math.sqrt(1 + rise * rise);
     }
     return (1 - (sum / 8) * 0.85) * (this.roof?.sky[this.corner(x, z)] ?? 1);
   }
