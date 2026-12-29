@@ -4,7 +4,8 @@ import { fbm } from '../noise';
 import type { Roof } from '../roofs';
 import { along, block, circles, farOf, type Spot } from './along';
 import type { Scatter, Way } from './map';
-import { byRails, crossings, HALF, onRails, RAIL_Y } from './runawayroute';
+import { inGorge } from './runawaygorge';
+import { byRails, crossings, HALF, onRails, RAIL_Y, railLength } from './runawayroute';
 import { CUT, runawayWays } from './runawayways';
 
 /**
@@ -12,16 +13,12 @@ import { CUT, runawayWays } from './runawayways';
  * boulders and plants of the canyon. Whoever draws them should use the same numbers, so that everything is solid where it looks solid.
  */
 
-/** The mine goes through a tunnel of timber along its road, from here to so many metres before its end, where the main road comes close. Its walls stand between `half` and `out` metres from the middle of the road, and its roof lies `high` metres above it. */
-export const MINE = { road: 'mine', from: 62, before: 142, half: CUT + 0.9, out: CUT + 1.7, high: 6.5, piece: 8 };
+/** The mine goes through a tunnel of timber along its road, from here to so many metres before its end. Its walls stand between `half` and `out` metres from the middle of the road, and its roof lies `high` metres above it. */
+export const MINE = { road: 'mine', from: 34, before: 74, half: CUT + 0.9, out: CUT + 1.7, high: 7.5, piece: 8 };
 /** The bridges of the rails over the dips: half of their width, and how thick they are. */
 export const TRESTLE = { half: 2.4, thick: 0.9 };
-/**
- * High walls of boards, always on the right of a road, where a rail would not hold whoever is fast. Behind their holes the bridges of
- * planks bend away from the way that people fly, from `before` metres before the landing on. The rim road bends just before its leap, and `rim` says how far along that is.
- * Every wall begins `flare` metres further out, so that nobody drives against its end.
- */
-export const GUARD = { before: 8, rim: [58, 170], flare: 2.5, high: 2.6, thick: 0.4 };
+/** High walls of boards, always on the right of a road, where a rail would not hold whoever is fast: from where to where along which road. Every wall begins `flare` metres further out, so that nobody drives against its end. */
+export const GUARD = { walls: [] as { road: string; from: number; to: number }[], flare: 2.5, high: 2.6, thick: 0.4 };
 /** So much ground beside every road, and beside the rails, stays free of anything solid, in metres. */
 export const ROOM = 5;
 
@@ -32,16 +29,11 @@ const alongWay = (name: string): { at: (d: number) => Spot; long: number } => {
 /** Where the walls of the mine begin and end along its road. */
 export const mineEnds = (): [from: number, to: number] => [MINE.from, alongWay(MINE.road).long - MINE.before];
 
-/** Where the rails go over a road that dives below them, in metres along the rails. */
+/** Where the rails go over the gorge, in metres along the rails. */
 export function railBridges(): { name: string; from: number; to: number }[] {
-  return [['underpass', crossings().east.u], ['culvert', crossings().west.u]].map(([name, u]) => {
-    const way = runawayWays().find((w) => w.name === name)!;
-    // The bed of the rails is as high as the road nine metres beside its edge.
-    const open = (at: number): boolean => { const p = onRails(at); return way.points.some(([x, z, y]) => y < RAIL_Y - 3 && Math.hypot(x - p.x, z - p.z) < way.half + 9); };
-    const on: number[] = [];
-    for (let at = +u - 120; at < +u + 120; at++) if (open(at)) on.push(at);
-    return { name: `${name}`, from: on[0] - 1, to: on[on.length - 1] + 1 };
-  });
+  const on: number[] = [];
+  for (let u = 0; u < railLength(); u++) { const { x, z } = onRails(u); if (inGorge(x, z)) on.push(u); }
+  return [{ name: 'gorge', from: on[0] - 1, to: on[on.length - 1] + 1 }];
 }
 
 /** Whether a post stands on the end of such a bridge, on one side of the rails. The planks of a crossing can begin right there, and then none stands in the way. */
@@ -62,9 +54,7 @@ export function guards(): Spot[][] {
       return { ...p, x: p.x - p.tz * off, z: p.z + p.tx * off };
     });
   };
-  const ways = runawayWays();
-  const rim = ways.find((w) => w.name === 'rim road')!;
-  return [...ways.filter((w) => w.deck && w.gap).map((w) => wall(w, w.gap!.d + w.gap!.length - GUARD.before, w.deck![1])), wall(rim, GUARD.rim[0], GUARD.rim[1])];
+  return GUARD.walls.map(({ road, from, to }) => wall(runawayWays().find((w) => w.name === road)!, from, to));
 }
 
 /** Everything solid that belongs to one place. */

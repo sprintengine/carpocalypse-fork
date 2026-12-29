@@ -1,103 +1,63 @@
-import { lerp, smoothstep } from '../noise';
+import { lerp } from '../noise';
 import { farOf } from './along';
-import { read, STEP, type Table } from './lapline';
+import { STEP, trail, type Bend, type Table } from './lapline';
 import type { P, Way } from './map';
-import { beside, byRails, crossings, hill, LAP, onLap } from './runawayroute';
-import { START_ROAD, startRoad } from './startroad';
+import { beside, climb, GORGE, type Hole, hill, LAP, onLap, type Place, PLACES, RAIL_Y, STEPS } from './runawayroute';
+import { START_ROAD } from './startroad';
 
-/** Half of the width of the main road, of the roads beside it, of the ones that leap, of the bridges, and of the short cuts. */
-export const [MAIN, SIDE, HIGH, BRIDGE, CUT] = [9, 4.5, 5.2, 6.2, 4.8];
-/** How far the bridges over the train lie above the rails, and the dips below them. */
-export const [OVER, UNDER] = [7.5, 7.5];
-/** The planks behind the hole lie so much lower than the ones before it, because the cars of people come down sooner than those of bots. */
-const STEP_DOWN = 1.8;
-const KICK = { rise: 1.8, ramp: 24, land: 34 };
+/** Half of the width of the main road, of the roads beside it, of the ones that leap, of the narrow ones above a drop, and of the short cut. */
+export const [MAIN, SIDE, HIGH, EDGE, CUT] = [6.5, 4.5, 5.2, 4, 4.8];
+/** The main road is this wide where many people start, land, or weave between the cars that lie there. */
+const WIDE = 8.5;
+const KICK = { rise: 1.6, ramp: 20, land: 28 };
 const LINES = { side: '#2fd6e0', high: '#ffd23c', cut: '#ff7a3c' };
 /** Every road has the mark `none`. An arch over a side road would have a foot in the main road. */
 const MARK = 'none';
 
-/** Where roads split and join. The two crossings lie in the middle of `east` and `west`. */
-export type Place = 'gate' | 'slot' | 'race' | 'east' | 'rim' | 'mine' | 'west' | 'home';
-let known: Record<Place, number> | null = null;
-export function places(): Record<Place, number> {
-  if (known) return known;
-  const { east, west } = crossings();
-  return (known = { gate: 0, slot: 150, race: 430, east: east.d - 170, rim: east.d + 190, mine: 1235, west: west.d - 170, home: west.d + 165 });
-}
-const NAMES: readonly Place[] = ['gate', 'slot', 'race', 'east', 'rim', 'mine', 'west', 'home'];
+const NAMES = Object.keys(PLACES) as Place[];
 const next = (from: Place): Place => NAMES[(NAMES.indexOf(from) + 1) % NAMES.length];
 /** The lap ends where it begins, at the gate. */
-const endOf = (from: Place): number => places()[next(from)] || LAP;
-const length = (from: Place): number => endOf(from) - places()[from];
+const endOf = (from: Place): number => PLACES[next(from)] || LAP;
 
 /** Coal that has fallen off the train lies deep on the main road here, in metres of the lap. */
-export const COAL: readonly (readonly [from: number, to: number])[] = [[312, 366], [540, 590], [1056, 1112], [1530, 1590], [2075, 2160]];
-/** The jumps on the main road. */
-const KICKS = [280, 500, 1016, 1140, 1340, 1450];
+export const COAL: readonly (readonly [from: number, to: number])[] = [[632, 672], [1068, 1112], [2045, 2095]];
+/** The jumps on the main road, and its boost strips with how far to the right they lie. */
+const KICKS = [655, 905, 2070];
+const STRIPS = [[252, 0], [560, 3], [870, 3]];
 
-/** A road beside the main road. Distances are measured along the main road, from where it leaves. `off` is how far to the right it is, and `up` how much higher. */
-interface Strand {
-  name: string; from: Place; colour: string; off: Table; up?: Table; half?: number;
-  /** The stretch that is a bridge. */
-  deck?: [number, number];
-  leap?: { d: number; length: number; rise: number };
-  kicks?: number[]; strips?: number[];
-  /** How fast the strips make people, compared with normal. */
-  top?: number;
+/**
+ * A road that leaves the main road and joins it again. It goes straight on for some metres first, and turns off with a bend, and
+ * it comes back in the same way. All other distances are metres along it, and a negative one counts back from its end.
+ */
+interface Lane {
+  name: string; from: Place; colour: string; half: number;
+  /** How far it goes straight on at its start, and how tight its first bend is. The same for its end. */
+  off?: [metres: number, r: number]; on?: [metres: number, r: number];
+  bends: Bend[];
+  /** How high it is on the way. */
+  high: Table;
+  deck?: [number, number]; rails?: Way['rails'];
+  leap?: Hole & { rise: number; ramp: number };
+  steps?: Hole[]; kicks?: number[]; strips?: number[]; pull?: number; widths?: [d: number, half: number][];
 }
-function alley(name: string, from: Place, side: 1 | -1, more: Partial<Strand> = {}, wide = 21): Strand {
-  const long = length(from);
-  return { name, from, colour: LINES.side, off: [[0, 0], [88, side * wide], [long - 88, side * wide], [long, 0]], ...more };
-}
-/** How far along a road beside the main one the rails are. */
-function railsAt(from: Place, off: Table): number {
-  const start = places()[from];
-  const side = (d: number): number => byRails(...beside(start + d, read(off, d)))[1];
-  for (let d = 20; ; d += 0.5) if (side(d) * side(d + 0.5) <= 0) return d;
-}
-const besideRails = (from: Place, side: 1 | -1): Table => [[0, 0], [84, side * 21], [length(from) - 84, side * 21], [length(from), 0]];
-/** How far a bridge is from the main road before its hole, and behind it. Nobody steers in the air, so it comes nearer where they fly straight on and the main road bends towards it. */
-const [FAR, NEAR] = [27, 18];
-/** A bridge of planks with a hole in it, right above the rails. People leap over the train. */
-function over(name: string, from: Place, side: 1 | -1): Strand {
-  const long = length(from);
-  const c = railsAt(from, [[0, 0], [100, side * FAR]]);
-  return {
-    name, from, colour: LINES.high, off: [[0, 0], [100, side * FAR], [c - 16, side * FAR], [c + 85, side * NEAR], [long - 90, side * NEAR], [long, 0]], half: BRIDGE,
-    up: [[22, 0], [c - 50, OVER], [c - 10, OVER], [c + 14, OVER - STEP_DOWN], [c + 62, OVER - STEP_DOWN], [long - 14, 0]],
-    deck: [c - 66, c + 78], leap: { d: c - 12, length: 24, rise: 2 }, strips: [c - 60], top: 1.16,
-  };
-}
-/** A road that dives below the rails. */
-function under(name: string, from: Place, side: 1 | -1): Strand {
-  const off = besideRails(from, side);
-  const [c, long] = [railsAt(from, off), length(from)];
-  return { name, from, colour: LINES.side, off, up: [[20, 0], [c - 14, -UNDER], [c + 14, -UNDER], [long - 20, 0]], strips: [c - 6] };
-}
-function strands(): Strand[] {
-  const rim = length('rim');
-  return [
-    alley('wash', 'slot', -1, { colour: LINES.high, half: HIGH, strips: [50, 215], leap: { d: 104, length: 22, rise: 2.2 } }, 17),
-    over('flyover', 'east', -1), under('underpass', 'east', 1),
-    {
-      name: 'rim road', from: 'rim', colour: LINES.high, half: 6.8, off: [[0, 0], [130, 21], [rim - 88, 21], [rim, 0]],
-      up: [[60, 0], [138, 6], [rim - 120, 6], [rim - 30, 0]], strips: [134], leap: { d: 166, length: 34, rise: 2.4 },
-    },
-    alley('arroyo', 'rim', -1, { kicks: [130, 230], strips: [180] }),
-    over('trestle', 'west', -1), under('culvert', 'west', 1),
-  ];
-}
-/** The short cuts across a bend. `bow` is how far they swing out. */
-const CUTS: { name: string; from: Place; bow: number; half: number }[] = [
-  { name: 'slot canyon', from: 'slot', bow: 0.33, half: 5 }, { name: 'mine', from: 'mine', bow: 0.79, half: CUT },
+const LANES: Lane[] = [
+  // Down to the river along the wall of the gorge, over a low bridge, and up on the other side.
+  { name: 'ford', from: 'leap', colour: LINES.side, half: SIDE, off: [12, 14], on: [16, 15], bends: [[-44, 178, 20], [-44, 218, 18], [42, 218, 18], [42, 180, 15], [74, 180, 15]], high: [[22, RAIL_Y], [102, 6.5], [140, 6.5], [-28, 22.5]], deck: [88, 142], rails: false, strips: [36] },
+  // Straight on where the main road turns, and over the train.
+  { name: 'flyover', from: 'train', colour: LINES.high, half: HIGH, on: [16, 25], bends: [[95, -62, 25], [195, -62, 40]], high: [[34, 31], [63, 32], [99, 30], [136, 25], [180, RAIL_Y]], leap: { d: 63, length: 36, rise: 2.6, ramp: 16 }, strips: [28] },
+  { name: 'mine', from: 'gulch', colour: LINES.cut, half: CUT, off: [20, 20], on: [30, 25], bends: [[205, -142, 20], [185, -114, 18], [135, -114, 18], [117, -140, 18], [85, -140, 18]], high: [[20, RAIL_Y], [75, 31], [92, 31], [103, 26.5], [170, 25]], steps: [{ d: 92, length: 11 }] },
+  // Planks beside the bridge of the train.
+  { name: 'trestle', from: 'bridge', colour: LINES.high, half: EDGE, bends: [[50, -12, 16], [-40, -12, 16]], high: [[18, RAIL_Y], [-64, RAIL_Y], [-30, 18]], deck: [68, -64], rails: false },
+  // Along the edge of the mesa, above the river.
+  { name: 'rim road', from: 'cliff', colour: LINES.high, half: EDGE, off: [40, 40], bends: [[-40, -211, 15], [-75, -211, 15], [-95, -186, 15], [-115, -211, 15], [-150, -211, 15]], high: [[78, 31.5], [-30, 54]] },
+  // One huge leap off the edge of the mesa, over the train.
+  { name: 'big drop', from: 'top', colour: LINES.high, half: HIGH, on: [26, 20], bends: [[-150, 130, 20]], high: [[40, 56], [96, 57], [158, 42], [234, 26], [258, RAIL_Y]], leap: { d: 96, length: 62, rise: 2.4, ramp: 18 }, strips: [60] },
 ];
 
 function mainWays(): Way[] {
-  const { east, west } = crossings();
-  /** The boost strips, with how far to the right they lie. */
-  const strips = [[50, -4], [470, 4], [east.d - 60, 0], [1180, 4], [west.d - 60, 0]];
+  const holes = [GORGE, ...STEPS];
   return NAMES.map((from, i) => {
-    const [a, b] = [places()[from], endOf(from)];
+    const [a, b] = [PLACES[from], endOf(from)];
     const n = Math.round((b - a) / STEP);
     const points = Array.from({ length: n + 1 }, (_, k): P => {
       const d = lerp(a, b, k / n);
@@ -106,62 +66,51 @@ function mainWays(): Way[] {
     const far = farOf(points);
     const at = (d: number): number => far[Math.round(((d - a) / (b - a)) * n)];
     const here = (d: number): boolean => d > a && d < b;
+    const widths: Partial<Record<Place, [number, number][]>> = {
+      gate: [[130, WIDE], [170, MAIN]], leap: [[70, MAIN], [82, WIDE], [120, WIDE], [145, MAIN]], train: [[150, MAIN], [168, WIDE], [270, WIDE], [290, MAIN]],
+      home: [[90, MAIN], [130, WIDE]],
+    };
     return {
-      name: `main ${i + 1}`, mark: MARK, from, to: next(from), half: MAIN, points, bank: 5, pull: 1.3,
+      name: `main ${i + 1}`, mark: MARK, from, to: next(from), half: MAIN, points, bank: 3.5, pull: 1.3, widths: widths[from],
+      gaps: holes.filter((h) => here(h.d)).map((h) => ({ d: at(h.d), length: at(h.d + h.length) - at(h.d), sharp: true as const, deep: 0, ...(h === GORGE ? { ramp: 18, rise: 2.6 } : { ramp: 10, rise: 0.8, slope: 1.6 }) })),
       kickers: KICKS.filter(here).map((d) => ({ d: at(d), ...KICK })),
-      strips: strips.filter(([d]) => here(d)).map(([d, lane]) => ({ d: at(d), lane, top: 1.22 })),
+      strips: STRIPS.filter(([d]) => here(d)).map(([d, lane]) => ({ d: at(d), lane, top: 1.3 })),
     };
   });
 }
 
-function wayBeside({ name, from, colour, off, up, half = SIDE, deck, leap, kicks = [], strips = [], top = 1.36 }: Strand): Way {
-  const [start, long] = [places()[from], length(from)];
-  const n = Math.round(long / STEP);
-  const points = Array.from({ length: n + 1 }, (_, k): P => {
-    const d = lerp(0, long, k / n);
-    return [...beside(start + d, read(off, d)), hill(start + d) + (up ? read(up, d) : 0)];
-  });
-  // On the outside of a bend a road is longer than the main road beside it.
-  const far = farOf(points);
-  const at = (d: number): number => far[Math.round((d / long) * n)];
-  const way: Way = {
-    name, mark: MARK, colour, from, to: next(from), half, points, bank: 3.5,
-    kickers: kicks.map((d) => ({ d: at(d), ...KICK })), strips: strips.map((d) => ({ d: at(d), lane: 0, top })),
-  };
-  if (deck) Object.assign(way, { deck: deck.map(at), rails: true });
-  if (!leap) return way;
-  const lip = at(leap.d);
-  const land = lip + leap.length;
-  // The landing is wider than the road, because people come down on it from the side.
-  return { ...way, gap: { d: lip, length: leap.length, ramp: 16, rise: leap.rise, deep: deck ? 0 : 7, climb: deck ? undefined : 24, ...(deck ? {} : { sharp: true as const }) }, widths: [[land - 12, half], [land + 4, 9], [land + 50, 9], [land + 80, half]] };
-}
+/** The slope of a side road goes on in the main road for so many metres, so that both are equally high where they meet. */
+const ROUND = 12;
 
-function wayAcross({ name, from, bow, half }: (typeof CUTS)[number]): Way {
-  const [a, b] = [places()[from], endOf(from)];
+function laneWay({ name, from, colour, half, off, on, bends, high, deck, rails, leap, steps = [], kicks = [], strips = [], pull, widths = [] }: Lane): Way {
+  const [a, b] = [PLACES[from], endOf(from)];
   const [p, q] = [onLap(a), onLap(b)];
-  // It leaves and joins the main road in line with it.
-  const reach = Math.hypot(q.x - p.x, q.z - p.z) * bow;
-  const n = 100;
-  const flat = Array.from({ length: n + 1 }, (_, i): P => {
-    const t = i / n;
-    const u = 1 - t;
-    const mix = (s: 'x' | 'z', v: 'tx' | 'tz'): number => u ** 3 * p[s] + 3 * u * u * t * (p[s] + p[v] * reach) + 3 * u * t * t * (q[s] - q[v] * reach) + t ** 3 * q[s];
-    return [mix('x', 'tx'), mix('z', 'tz'), 0];
-  });
-  const far = farOf(flat);
-  return {
-    name, mark: MARK, colour: LINES.cut, from, to: next(from), half, bank: 3.5, pull: 0.8,
-    points: flat.map(([x, z], i): P => [x, z, lerp(hill(a), hill(b), smoothstep(0, 1, far[i] / far[n]))]),
+  const flat = trail([[p.x, p.z], ...(off ? [[p.x + p.tx * off[0], p.z + p.tz * off[0], off[1]] as const] : []), ...bends, ...(on ? [[q.x - q.tx * on[0], q.z - q.tz * on[0], on[1]] as const] : []), [q.x, q.z]]);
+  const far = farOf(flat.map(([x, z]): P => [x, z, 0]));
+  const long = far[far.length - 1];
+  const at = (d: number): number => (d < 0 ? long + d : d);
+  const holes = [...(leap ? [leap] : []), ...steps];
+  const table: Table = [[-ROUND, hill(a - ROUND)], [0, hill(a)], ...high.map(([d, y]) => [at(d), y] as const), [long, hill(b)], [long + ROUND, hill(b + ROUND)]];
+  const way: Way = {
+    name, mark: MARK, colour, from, to: next(from), half, points: flat.map(([x, z], i): P => [x, z, climb(table, far[i], holes)]), bank: 3, pull, widths,
+    kickers: kicks.map((d) => ({ d: at(d), ...KICK })), strips: strips.map((d) => ({ d: at(d), lane: 0, top: 1.36 })),
+    gaps: [...(leap ? [{ ...leap, deep: 0, sharp: true as const }] : []), ...steps.map((h) => ({ ...h, ramp: 10, rise: 0.8, slope: 1.6, sharp: true as const }))],
   };
+  if (deck) Object.assign(way, { deck: deck.map(at), rails });
+  if (!leap) return way;
+  const land = leap.d + leap.length;
+  // The landing is wider than the road.
+  return { ...way, widths: [...widths, [land - 12, half], [land + 4, 8], [land + 45, 8], [land + 70, half]] };
 }
 
-/** Where the second road from the start begins. It runs outside the others, and meets them where people begin to race the train. */
+/** Where the second road from the start begins. It runs outside the first one, and meets it before the leap. */
 export const YARD = 'yard';
-const startWay = (): Way => ({
-  name: 'start road', mark: MARK, colour: LINES.side, from: YARD, to: 'race', half: START_ROAD, bank: 3.5, start: 'right',
-  points: startRoad(places().race, onLap, (d) => read([[0, 22], [310, 22], [424, 0], [430, 0]], d), hill),
-});
+function startWay(): Way {
+  const [p, q] = [onLap(0), onLap(PLACES.leap)];
+  const points = trail([[p.x, 227], [-150, 227, 30], [-108, 148, 28], [q.x, q.z]]);
+  return { name: 'start road', mark: MARK, colour: LINES.side, from: YARD, to: 'leap', half: START_ROAD, bank: 3.5, start: 'right', points: points.map(([x, z]): P => [x, z, RAIL_Y]) };
+}
 
 let made: Way[] | null = null;
 /** All roads of the map. They are worked out when somebody first needs them, not while the game loads. */
-export const runawayWays = (): Way[] => (made ??= [...mainWays(), ...strands().map(wayBeside), ...CUTS.map(wayAcross), startWay()]);
+export const runawayWays = (): Way[] => (made ??= [...mainWays(), ...LANES.map(laneWay), startWay()]);

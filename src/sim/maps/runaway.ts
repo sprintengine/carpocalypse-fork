@@ -1,16 +1,16 @@
 import type { Rail } from '../railway';
 import type { Roof } from '../roofs';
 import type { MapData, Net } from './map';
-import { byRails, crossings, HALF, LAP, START } from './runawayroute';
+import { byRails, crossings, HALF, LAP, PLACES, START } from './runawayroute';
 import { runawayLand } from './runawayland';
 import { builtWalls, POLES, runawayProps } from './runawayscene';
-import { COAL, MAIN, places, runawayWays, YARD } from './runawayways';
+import { COAL, MAIN, runawayWays, YARD } from './runawayways';
 import { runawayRoofs, runawaySolids } from './runawayworks';
 import { TEXT } from '../../text';
 
 /**
  * Three laps of a red canyon with a railway in it. A long freight train crosses the main road twice in every lap. People race it
- * to the crossing, leap over it from a bridge, or dive below it. In the last lap it is so fast that it jumps the rails.
+ * to the crossing, leap over it from the edge of a mesa, and drive below its high bridge through a gorge. In the last lap it is so fast that it jumps the rails.
  */
 
 let net: Net | null = null;
@@ -25,7 +25,7 @@ export const runaway: MapData = {
   half: HALF,
   look: 'runaway',
   get net() {
-    return (net ??= { loop: true, ways: runawayWays(), places: { ...places(), [YARD]: 0 }, finish: LAP });
+    return (net ??= { loop: true, ways: runawayWays(), places: { ...PLACES, [YARD]: 0 }, finish: LAP });
   },
   get rail() {
     return (rail ??= { crossings: [crossings().east, crossings().west].map(({ d, u }) => ({ s: d, u })), coal: COAL });

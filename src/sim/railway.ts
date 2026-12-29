@@ -1,10 +1,11 @@
-import { byRails, crossings, hill, onLap, onRails, RAIL_Y } from './maps/runawayroute';
+import { byRails, crossings, HALF, hill, onLap, onRails, RAIL_Y } from './maps/runawayroute';
 import { Mire } from './mire';
 import { lerp, rng, smoothstep } from './noise';
 import type { Race, Racer } from './race';
 import { Strays } from './stray';
 import { TrainHits } from './trainhit';
 import { TrainWise } from './trainwise';
+import { WATER_Y } from './track';
 import type { V3 } from './vec';
 import type { VehicleKind } from './vehicle';
 
@@ -27,7 +28,7 @@ export const BELL = 6;
  * In the last lap the train jumps the rails at the first crossing. So many cars slide onto the road. The first one stops `far` metres
  * behind the crossing, and the others `apart` metres behind each other, `lane` metres to the left and to the right in turn. The rest stop `stop` metres before the road.
  */
-export const DERAIL = { cars: 3, far: 110, apart: 31, lane: 5.6, turn: 0.55, stop: 26 };
+export const DERAIL = { cars: 3, far: 86, apart: 27, lane: 5.2, turn: 0.55, stop: 26 };
 /** From when it is known that the train will jump the rails until it does, there are at least so many seconds. */
 export const NOTICE = 8;
 
@@ -92,7 +93,7 @@ export class Timetable {
       let u = front - k * TRAIN.apart - TRAIN.long / 2;
       if (u < -30) u += TRAIN.loop;
       const p = onRails(u);
-      if (Math.abs(p.x) < 535) out.push({ ...p, k, y: RAIL_Y, vx: p.tx * v, vz: p.tz * v, off: false, tip: 0 });
+      if (Math.abs(p.x) < HALF[0] + 15) out.push({ ...p, k, y: RAIL_Y, vx: p.tx * v, vz: p.tz * v, off: false, tip: 0 });
     }
     return out;
   }
@@ -200,9 +201,16 @@ export class Railway {
     for (const r of racers) if (r.outAt === null && !r.wait) {
       this.coal.step(r, dt);
       this.strays.step(r, dt);
+      this.giveBack(r);
       if (r.bot) this.wise.think(r);
     }
     this.hits.step(this.cars);
+  }
+
+  /** Nobody swims in the river. It gives them back to the road at once. */
+  private giveBack(r: Racer): void {
+    const { pos, inWater } = r.vehicle;
+    if (!r.remote && !r.ragdoll && inWater && this.race.track.heightAt(pos.x, pos.z) < WATER_Y - 1) this.race.reset(r);
   }
 
   /** Nobody comes back to the race on the rails, right before a crossing that is about to shut, or among the cars that jumped off. */

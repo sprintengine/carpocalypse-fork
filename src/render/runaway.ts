@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { crossings, byRails, RAIL_Y } from '../sim/maps/runawayroute';
-import { UNDER } from '../sim/maps/runawayways';
 import { MINE, mineEnds } from '../sim/maps/runawayworks';
 import { smoothstep } from '../sim/noise';
 import type { Route, Track } from '../sim/track';
@@ -106,8 +105,8 @@ function layers(track: Track): Float32Array {
     const much = Math.max(0, ...coal.map(([a, b]) => Math.min(smoothstep(a - 7, a + 5, p.s), smoothstep(b + 7, b - 5, p.s))));
     if (much > 0) around(track, p.x, p.z, p.half + 5, (k, dx, dz) => (out[k * 4 + 1] = Math.max(out[k * 4 + 1], much * smoothstep(p.half + 5, p.half - 1.5, Math.hypot(dx, dz)))));
   }
-  for (const r of track.routes.filter((q) => q.name === 'underpass' || q.name === 'culvert')) for (const p of r.samples) {
-    const deep = smoothstep(RAIL_Y - 2.5, RAIL_Y - UNDER + 0.5, p.y);
+  for (const r of track.routes.filter((q) => q.name === 'ford' || q.name === 'main 6')) for (const p of r.samples) {
+    const deep = smoothstep(RAIL_Y - 2.5, RAIL_Y - 7, p.y);
     if (deep > 0) around(track, p.x, p.z, p.half + 8, (k, dx, dz) => (out[k * 4 + 2] = Math.max(out[k * 4 + 2], deep * smoothstep(p.half + 8, p.half + 2, Math.hypot(dx, dz)))));
   }
   return out;
