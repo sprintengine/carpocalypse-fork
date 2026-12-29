@@ -19,7 +19,7 @@ const CORNERS: readonly Bend[] = [
   // The start and a double bend, and then the leap over the gorge.
   [-275, 190], [-165, 190, 22], [-165, 138, 22],
   // Round to the rails, beside the train, and over the rails right behind a bend.
-  [150, 138, 18], [150, 102, 17.5], [95, 102, 18], [95, 62, 18], [128, 62, 20], [152, 22, 22], [211, 20, 18], [235, -45, 70],
+  [150, 138, 18], [150, 102, 17.5], [95, 102, 18], [95, 62, 18], [119, 62, 18], [139, 23, 20], [211, 20, 18], [235, -45, 70],
   // The slot canyon with its double bends.
   [235, -184, 20], [195, -184, 18], [180, -157, 18], [140, -157, 18], [125, -184, 18], [50, -184, 20],
   // Down to the river, round a hairpin below the high bridge of the train, and up on the other side.
@@ -37,7 +37,7 @@ export const onLap = (d: number): Mid => line.at(d);
 export const beside = (d: number, off: number): XZ => line.beside(d, off);
 
 /** Where roads split and join, in metres of the lap. The two crossings on the level lie between `train` and `gulch`, and between `top` and `home`. */
-export const PLACES = { gate: 0, leap: 247.5, race: 415, train: 540, gulch: 830, bridge: 1185, cliff: 1445, top: 1710, home: 2060 };
+export const PLACES = { gate: 0, leap: 247.5, race: 415, train: 540, gulch: 835, bridge: 1190, cliff: 1447.5, top: 1712.5, home: 2060 };
 export type Place = keyof typeof PLACES;
 
 /** How high the rails lie, and the land round them. The main road meets them at this height. The mesa is the highest place, and the road beside the river the lowest one. */
@@ -122,15 +122,15 @@ export function climb(table: Table, d: number, holes: readonly Hole[] = []): num
 }
 
 /** The leap over the gorge. */
-export const GORGE: Hole = { d: 284.5, length: 48 };
+export const GORGE: Hole = { d: 282, length: 50 };
 /** The steps on the way down from the mesa. */
 export const STEPS: readonly Hole[] = [{ d: 1745, length: 9 }, { d: 1802, length: 9 }];
 
 /** How high the road lies. The far side of each hole is lower. */
 const HILLS: Table = [
-  [0, RAIL_Y], [284.5, RAIL_Y], [332.5, 22.5], [374, 18], [405, 18.5], [470, 26.5], [550, 26.5], [612, RAIL_Y], [840, RAIL_Y],
+  [0, RAIL_Y], [282, RAIL_Y], [332, 22.5], [374, 18], [405, 18.5], [470, 26.5], [550, 26.5], [615, RAIL_Y], [845, RAIL_Y],
   // The slot canyon is higher, and behind it the road goes down to the river and up onto the mesa in one go.
-  [948, 34], [1055, 34], [1160, RAIL_Y], [1200, RAIL_Y], [1290, LOW], [1330, LOW], [1442, 22], [1698, MESA],
+  [953, 34], [1060, 34], [1165, RAIL_Y], [1217, RAIL_Y], [1298, LOW], [1334, LOW], [1445, 22], [1700, MESA],
   [1730, MESA], [1745, 54.5], [1754, 50], [1784, 46], [1802, 43.5], [1811, 39], [1888, RAIL_Y], [LAP, RAIL_Y],
 ];
 /** How high the road lies. It is level where it crosses the rails. */

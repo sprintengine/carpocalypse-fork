@@ -35,8 +35,8 @@ function ledges(h: number, each: number): number {
   return (i + t * 0.22 + smoothstep(0.66, 0.92, t) * 0.78) * each;
 }
 
-/** Walls of rock between two parts of the lap that come close to each other, so that nobody drives straight across. Each goes from one place to another one. */
-const WALLS: readonly (readonly [ax: number, az: number, bx: number, bz: number])[] = [[-278, 155, -200, 155], [73, -76, 73, -22]];
+/** Walls of rock between two parts of the lap that come close to each other, so that nobody drives straight across, and round the slot canyon. Each goes from one place to another one. */
+const WALLS: readonly (readonly [ax: number, az: number, bx: number, bz: number])[] = [[-278, 155, -200, 155], [73, -76, 73, -22], [254, -135, 254, -198], [252, -203, 74, -203], [160, -178, 160, -200]];
 /** How far a place is from the middle of a wall. */
 function off([ax, az, bx, bz]: (typeof WALLS)[number], x: number, z: number): number {
   const [dx, dz] = [bx - ax, bz - az];
