@@ -798,7 +798,7 @@ export function dunesAir(track: Track, phone: boolean): THREE.Group {
     fragmentShader: /* glsl */ `varying vec3 vU; varying float vFar; uniform float uT; uniform sampler2D uTile;
       void main(){
         float n = texture2D(uTile, vec2(vU.x * 0.11 - uT * 0.16 + vU.z, vU.y * 0.06 + vU.z * 3.0)).r * 0.65 + texture2D(uTile, vec2(vU.x * 0.30 - uT * 0.31, vU.y * 0.17 + vU.z)).r * 0.35;
-        float a = smoothstep(0.36, 0.70, n + 0.10 * sin(uT * 0.7 + vU.z * 40.0)) * smoothstep(0.0, 0.10, vU.x) * pow(1.0 - vU.x, 1.3) * smoothstep(1.0, 0.25, vU.y) * smoothstep(0.0, 0.18, vU.y);
+        float a = smoothstep(0.36, 0.70, n + 0.10 * sin(uT * 0.7 + vU.z * 40.0)) * smoothstep(0.0, 0.10, vU.x) * pow(max(1.0 - vU.x, 0.0), 1.3) * smoothstep(1.0, 0.25, vU.y) * smoothstep(0.0, 0.18, vU.y);
         gl_FragColor = vec4(1.0, 0.86, 0.64, a * 0.55 * smoothstep(7.0, 26.0, vFar) * (1.0 - smoothstep(180.0, 320.0, vFar)));
         #include <colorspace_fragment>
       }`,
