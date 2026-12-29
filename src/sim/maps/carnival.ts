@@ -11,9 +11,10 @@ import type { MapData, Net } from './map';
 import { TEXT } from '../../text';
 
 /**
- * Three laps of a fair at night. The road winds between the stalls, up onto a hill and round the big wheel, and at six places
- * other roads leave it: through the mouth of a clown, along the side of the hill, over a roller coaster, down a helter-skelter,
- * over planks from tent to tent, out of a cannon. They soon meet it again. In the last lap the wheel comes off and rolls down the road.
+ * Three laps of a fair at night. Most of the main road is a roller coaster: a lift hill and a first drop, humps, tilted bends, a
+ * spiral round the helter-skelter, a leap, and a last hill that ends in the duck pond. At five places other roads leave it: slower
+ * ones on the ground, through the mouth of a clown, past the teacups and through a ghost train, and two narrow ones up high, from
+ * tent to tent and out of a cannon. In the last lap the wheel comes off and rolls down the road.
  */
 
 /** The tar holds as well as dry dirt, because the roads wind so much. */

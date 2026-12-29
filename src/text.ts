@@ -104,7 +104,7 @@ export const TEXT = {
   /** The maps. Nothing shows `line` yet. */
   maps: {
     canyon: { name: 'Red Canyon', line: 'Jump the river, or take the longer road around it.' },
-    carnival: { name: 'Night Carnival', line: 'Three laps of a fairground at night. Watch out for the clown.' },
+    carnival: { name: 'Night Carnival', line: 'Three laps of a roller coaster at night. Do not fall off.' },
     cauldron: { name: 'The Cauldron', line: 'Laps around the top of a volcano. Do not fall into the lava.' },
     dunes: { name: 'Titan Dunes', line: 'A desert with deep sand and giant bones.' },
     ember: { name: 'Ember Pit', line: 'An arena with lakes of lava, for two teams.' },

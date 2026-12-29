@@ -13,9 +13,10 @@ be seen from far away. High roads of planks run beside the coast road, over wrec
 Every 32 seconds a wave washes over the low road in two places. The sea draws back first and a wall of foam rises for five
 seconds, so there is time to take the high road, which stays dry. Water shoots up through holes in the rock, and throws whoever is on top.
 
-Night Carnival is three laps of a fair at night, round a big wheel. At seven places narrower roads leave the main road, and meet it
-again soon: over the striped roofs of the stalls, up and down a roller coaster, out of a cannon, and through a ghost train. The short cut through the mouth of
-the clown is quick, but he bites every nine seconds. His teeth rattle first, and whoever is under them loses most of their speed. The floor of the merry-go-round
+Night Carnival is three laps of a fair at night, and most of the road is a roller coaster. A chain pulls you up the lift hill, 34 metres above the fair, and the first drop goes straight down
+into two humps. The track leans into its bends, winds one and a half times round the helter-skelter, leaps over a gap of 18 metres, and ends with a last hill and a splash in the duck pond. Whoever stays on it is quick. Where the track
+has no rail you can fall off, and drive on below if a road is near. Blue ramps lead down to slower roads on the ground, past the teacups, through the ghost train and round the ducks. Two narrow roads up high are quicker: over the striped roofs of the stalls, and out of a cannon.
+The way through the mouth of the clown is on the ground, and he bites every nine seconds. His teeth rattle first, and whoever is under them loses most of their speed. The floor of the merry-go-round
 turns and takes you along, so one side of the road is faster there. The bumpers of the dodgems throw everybody back, and deep popcorn slows down light vehicles while the heavy ones plough through it.
 
 Runaway Train is three laps of a red canyon at noon, with a railway across it. A freight train of sixteen cars never stops, and gets a little faster all the time. The main road crosses the rails twice in every lap.
