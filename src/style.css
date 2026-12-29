@@ -131,6 +131,7 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #big { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-size: min(34vh, 30vw); line-height: 1; color: #ffd21f; }
 /* Whoever is out watches somebody else, and has nothing to press but the next one and the next race. */
 .race.watching :is(#pad, #fuel, #bomb, #move) { display: none; }
+#sight { position: absolute; left: 0; right: 0; bottom: 24%; text-align: center; font-size: clamp(18px, 4vh, 34px); text-shadow: 0 2px 0 rgb(30 10 5 / .7), 0 0 14px rgb(30 10 5 / .8); opacity: 0; }
 #watched { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); translate: -50%; display: grid; justify-items: center; padding: .16em 1.1em .24em; font-size: clamp(20px, 4.2vh, 36px); line-height: 1.1; white-space: nowrap; background: var(--glass); clip-path: polygon(.36em 0, 100% 0, calc(100% - .36em) 100%, 0 100%); }
 #watched:has(b:empty) { display: none; }
 #watched small { font-size: .56em; font-weight: 600; }

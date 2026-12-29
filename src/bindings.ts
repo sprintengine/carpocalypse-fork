@@ -2,22 +2,22 @@ import { BUTTON, type Make } from './pad';
 import { TEXT } from './text';
 
 /** Everything that somebody can do in a race, in the order of the settings. */
-export const ACTIONS = ['go', 'brake', 'left', 'right', 'handbrake', 'boost', 'bomb', 'move', 'behind', 'reset'] as const;
+export const ACTIONS = ['go', 'brake', 'left', 'right', 'handbrake', 'boost', 'bomb', 'move', 'behind', 'view', 'reset'] as const;
 export type Action = (typeof ACTIONS)[number];
 type Of<T> = Record<Action, T>;
 /** Every action has one key and one button of its own. */
 export interface Bindings { keys: Of<string>; pad: Of<number> }
 
 export const USUAL: Bindings = {
-  keys: { go: 'KeyW', brake: 'KeyS', left: 'KeyA', right: 'KeyD', handbrake: 'Space', boost: 'Shift', bomb: 'KeyE', move: 'KeyQ', behind: 'KeyC', reset: 'KeyR' },
-  pad: { go: BUTTON.RT, brake: BUTTON.LT, left: BUTTON.LEFT, right: BUTTON.RIGHT, handbrake: BUTTON.B, boost: BUTTON.LB, bomb: BUTTON.A, move: BUTTON.X, behind: BUTTON.Y, reset: BUTTON.DOWN },
+  keys: { go: 'KeyW', brake: 'KeyS', left: 'KeyA', right: 'KeyD', handbrake: 'Space', boost: 'Shift', bomb: 'KeyE', move: 'KeyQ', behind: 'KeyC', view: 'KeyF', reset: 'KeyR' },
+  pad: { go: BUTTON.RT, brake: BUTTON.LT, left: BUTTON.LEFT, right: BUTTON.RIGHT, handbrake: BUTTON.B, boost: BUTTON.LB, bomb: BUTTON.A, move: BUTTON.X, behind: BUTTON.Y, view: BUTTON.RS, reset: BUTTON.DOWN },
 };
 /** The buttons of a gamepad before December 28, 2026. The boost was beside the gas then, so one finger had to do both. */
 const BEFORE: Of<number> = { ...USUAL.pad, handbrake: BUTTON.A, boost: BUTTON.RB, bomb: BUTTON.LB, behind: BUTTON.B, reset: BUTTON.Y };
 /** What the browser keeps says which buttons were the usual ones when it was written. */
 const SINCE = 2;
 /** The actions that came later than the others. */
-const NEW: Action[] = ['bomb', 'move'];
+const NEW: Action[] = ['bomb', 'move', 'view'];
 /** The arrows drive as well, unless somebody has given one of them to an action. */
 const ARROWS: Partial<Record<string, Action>> = { ArrowUp: 'go', ArrowDown: 'brake', ArrowLeft: 'left', ArrowRight: 'right' };
 

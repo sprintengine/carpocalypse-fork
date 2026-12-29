@@ -23,6 +23,10 @@ export class Input {
   /** And the one for the special move. */
   private trick = false;
   onReset: () => void = () => {};
+  /** Somebody wants the next one of the camera views. */
+  onView: () => void = () => {};
+  /** Where the right stick looks, in radians to the right of straight ahead. */
+  look = 0;
   /** Lets go of everything, for when the controls go away under a thumb. */
   release: () => void = () => {};
   readonly touch = matchMedia('(pointer: coarse)').matches;
@@ -81,6 +85,7 @@ export class Input {
       this.keys.add(e.code);
       if (action) this.keyed = true;
       if (action === 'reset') this.onReset();
+      if (action === 'view') this.onView();
       if (action === 'bomb') this.lob = true;
       if (action === 'move') this.trick = true;
     });
@@ -282,11 +287,12 @@ export class Input {
     const { pad, bindings: { pad: button } } = this;
     pad.cross = button;
     const held = [button.go, button.brake, button.handbrake, button.boost, button.behind].some((b) => pad.value(b) > 0.1);
-    this.busy = this.pressed || this.keys.size > 0 || this.fingers.size > 0 || pad.hits.size > 0 || pad.steer !== 0 || held;
+    this.busy = this.pressed || this.keys.size > 0 || this.fingers.size > 0 || pad.hits.size > 0 || pad.steer !== 0 || pad.look !== 0 || held;
     this.pressed = false;
     if (this.idle) {
       this.steer = this.throttle = 0;
       this.behind = false;
+      this.look = 0;
       Object.assign(out, { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false });
       return;
     }
@@ -306,7 +312,9 @@ export class Input {
     brake = Math.max(brake, pad.value(button.brake));
     hand ||= pad.value(button.handbrake) > 0.5;
     this.behind ||= pad.value(button.behind) > 0.5;
+    this.look = pad.look;
     if (pad.hits.has(button.reset)) this.onReset();
+    if (pad.hits.has(button.view)) this.onView();
     // The race takes it back once it has seen it, because some frames have no step of the race in them.
     if (this.lob || pad.hits.has(button.bomb)) out.bomb = true;
     if (this.trick || pad.hits.has(button.move)) out.move = true;

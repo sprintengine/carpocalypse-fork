@@ -308,6 +308,8 @@ export const TEXT = {
     lap: (lap: number, laps: number) => `Lap ${lap}/${laps}`,
     /** Hardcore: how many spare wheels are left. */
     spares: (n: number) => (n === 1 ? '1 spare wheel' : n ? `${n} spare wheels` : 'No spare wheel'),
+    /** Where the camera is, for a moment after somebody changes it. */
+    views: { usual: 'Behind', far: 'Far behind', bonnet: 'Bonnet', bars: 'Handlebars', driver: 'First person', close: 'Close behind' },
     watching: (who: string) => `Watching ${who}`,
     watchNext: 'Press any key for the next driver',
     watchNextTouch: 'Tap for the next driver',
@@ -521,7 +523,7 @@ export const TEXT = {
     loadsAgain: 'The game reloads when you close the settings',
     changesLater: 'Some changes only show once you are back at the start screen',
     controls: {
-      go: 'Gas', brake: 'Brake', left: 'Left', right: 'Right', handbrake: 'Handbrake', boost: 'Boost', bomb: 'Drop a bomb', move: 'Special move', behind: 'Look behind', reset: 'Back to the road',
+      go: 'Gas', brake: 'Brake', left: 'Left', right: 'Right', handbrake: 'Handbrake', boost: 'Boost', bomb: 'Drop a bomb', move: 'Special move', behind: 'Look behind', view: 'Change camera', reset: 'Back to the road',
     },
     pressKey: 'Press a key',
     pressButton: 'Press a button',
