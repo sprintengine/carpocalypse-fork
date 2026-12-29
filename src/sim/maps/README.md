@@ -38,7 +38,7 @@ pays twice as much.
 | Ledge | `ledge`, `ledges` | On one side or on both. |
 | Narrow road | `widths` | |
 | Ground | `ground`, `patches` | The kinds are in `grounds` of the map: grip, top speed, bumps, colour. They fade into each other. |
-| Boost strip | `strips` | With `heavy`, only people feel it. Their cars and bikes fall faster than those of bots, which would fly too far. With `top: DOUBLE.top` it is an orange double strip, for a jump that heavy cars only just make. Bots get a normal push from it. |
+| Boost strip | `strips` | With `heavy`, only heavy cars and bikes feel it: everybody in a race, and people everywhere. Light ones would fly too far. With `top: DOUBLE.top` it is an orange double strip, for a jump that heavy cars only just make. Light cars get a normal push from it. |
 | Worn track | `worn` | The road lies on the land as it is, also across a slope. The land gives way to every other road. |
 | Trees in the road | `posts` | Bots pass them on either side. The map puts the trees there itself, in `scatter`. |
 | Lava right beside the road | `bank` | A small number gives a steep edge. |

@@ -468,7 +468,7 @@ export class Vehicle {
     ];
   }
 
-  /** How much faster than normal their own boost makes them. Bots are light, and would fly past every landing with all of a golden one. */
+  /** How much faster than normal their own boost makes them. The bots of the arena games are light, and would fly past every landing with all of a golden one. */
   private get ownTop(): number {
     const { top } = this.spec.boost;
     if (!this.golden) return top;

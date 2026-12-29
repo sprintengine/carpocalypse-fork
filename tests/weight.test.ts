@@ -181,7 +181,7 @@ it.each([...CARS, 'bike' as const].flatMap((kind) => ['the big jump', 'before th
   }
 });
 
-it('only the heavy cars and bikes of people feel the strips before the river on the canyon', () => {
+it('in a race everybody feels the strips before the river on the canyon, because everybody is heavy', () => {
   const track = trackOf('canyon');
   for (const [kind, bot] of [['jeep', false], ['jeep', true], ['bike', false], ['bike', true]] as const) {
     const race = new Race(track, [kind], 1, 9, 1);
@@ -195,7 +195,7 @@ it('only the heavy cars and bikes of people feel the strips before the river on 
       race.step();
       burst = Math.max(burst, r.vehicle.nitro);
     }
-    expect(burst > 0, `${kind}, bot: ${bot}`).toBe(!bot);
+    expect(burst, `${kind}, bot: ${bot}`).toBeGreaterThan(0);
     race.dispose();
   }
 });

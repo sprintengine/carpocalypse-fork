@@ -66,13 +66,17 @@ test('every match has a seed of its own, and more matches keep the ones from bef
   expect(jobs.map((j) => j.seed)).not.toContain(seedOf(2, 'canyon', 'light', 0));
 });
 
-test('half of the cars are heavy, and stay so while a bot drives them', () => {
-  const race = new Race(trackOf('canyon'), [], 7);
-  const ids = heavies(race.racers, 7);
-  const kinds = ids.map((id) => race.racers[id].vehicle.kind).sort();
+test('half of the cars are heavy in an arena, and stay so while a bot drives them', () => {
+  const all = new Race(trackOf('canyon'), [], 7);
+  const kinds = heavies(all.racers, 7).map((id) => all.racers[id].vehicle.kind).sort();
   expect(kinds).toEqual(['buggy', 'buggy', 'jeep', 'jeep', 'tanker', 'tanker', 'truck', 'truck']);
   // They are not the same ones in every match.
-  expect(new Set([1, 2, 3, 4, 5, 6].map((seed) => heavies(race.racers, seed).join())).size).toBeGreaterThan(1);
+  expect(new Set([1, 2, 3, 4, 5, 6].map((seed) => heavies(all.racers, seed).join())).size).toBeGreaterThan(1);
+  all.dispose();
+  // In a race everybody is heavy anyway.
+  const race = new Race(trackOf(mapsFor('flags')[0]), [], 7, undefined, undefined, undefined, 'flags');
+  const ids = heavies(race.racers, 7);
+  expect(ids.length).toBeGreaterThan(3);
   fatten(race, ids);
   race.time = -DT / 2;
   for (let t = 0; t < 4; t += DT) {
