@@ -39,7 +39,7 @@ const EDGE = 2;
 const CATCH = { hold: 6, late: 0.25, room: 1.2 };
 /** They look for crests in every step with this number. */
 const LOOK = 5;
-/** With less grip than this they stay in their lane instead of cutting bends. The wet roads of the coast still hold well enough. */
+/** With less grip than this they stay in their lane instead of cutting bends. */
 const GLAZE = 0.45;
 /** How much of a gain counts when they choose between roads, in seconds, how often they still take a road that is much slower, compared with the fastest, so that none of them is ever empty, and for how many metres from the start the crowd takes any road, because all of them do not fit into the fastest one. */
 const CHOICE = { gain: 1.5, least: 0.3, crowd: 900 };

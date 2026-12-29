@@ -7,6 +7,7 @@ import { landmarks } from '../src/sim/props';
 import { initPhysics, Race } from '../src/sim/race';
 import type { Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
+import { on, run } from './alone';
 
 // Physics takes a while on a busy machine.
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 60_000 });
@@ -89,4 +90,22 @@ test('friends can pick the mountain for their race', () => {
   room.tick();
   expect(told.at(-1)).toMatchObject({ t: 'start', map: 'snowpark' });
   room.close();
+});
+
+test('whoever changes from one road to the other beside it drives on there', () => {
+  const { alone, route } = on(track);
+  // Behind these hairpins the lap counts one road as far ahead of the other, although they lie side by side.
+  for (const [from, to, s] of [['red m0', 'black b0', 900], ['black b0', 'red m0', 850], ['red m4', 'black b5', 4100], ['black b5', 'red m4', 4050]] as const) {
+    const { race, me } = alone('jeep', from, s, 60);
+    const beside = route(to);
+    const [x, z] = [me.vehicle.pos.x, me.vehicle.pos.z];
+    const p = beside.samples.reduce((a, q) => (Math.hypot(q.x - x, q.z - z) < Math.hypot(a.x - x, a.z - z) ? q : a));
+    expect(Math.abs(p.s - me.s), `${from} to ${to}`).toBeGreaterThan(60);
+    // They have just come across the snow between the two, so the race still has them on the first one.
+    me.vehicle.place(v3(p.x, p.y + 0.9, p.z), Math.atan2(p.tx, p.tz), 10);
+    const events = run(race, 4);
+    expect(events.filter((e) => e.type === 'reset'), `${from} to ${to}`).toHaveLength(0);
+    expect(me.route.name).toBe(to);
+    race.dispose();
+  }
 });
