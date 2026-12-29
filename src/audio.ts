@@ -409,6 +409,34 @@ export class Sound {
     this.loop('rain', near * 0.4, 1, 1200 + near * 7000, 0.4);
   }
 
+  /** The wind of a storm, on top of the one from driving. */
+  storm(much: number): void {
+    const t = this.ctx?.currentTime ?? 0;
+    this.loop('wind#storm', much * (0.2 + 0.09 * Math.sin(t * 0.9) + 0.06 * Math.sin(t * 2.3 + 1)), 0.7 + 0.12 * Math.sin(t * 0.9), 2600, 0.3);
+  }
+
+  /** Thunder: a crack that is only heard from near by, and a long low rumble that rolls away in waves. `near` runs from 0 to 1. */
+  thunder(near: number): void {
+    const close = near > 0.6;
+    this.made(close ? 'thunder-near' : 'thunder-far', close ? 0.35 + near * 0.4 : 0.15 + near * 0.5, 0.9 + Math.random() * 0.2, (rate) => {
+      const wave = new Float32Array(rate * 5);
+      let [low, deep, mid] = [0, 0, 0];
+      const rolls = Array.from({ length: 6 }, (_, i) => ({ at: i * 0.55 + Math.random() * 0.4, loud: (1 - i * 0.13) * (0.5 + Math.random() * 0.5) }));
+      for (let i = 0; i < wave.length; i++) {
+        const t = i / rate;
+        const noise = Math.random() * 2 - 1;
+        low += (noise - low) * 0.02;
+        deep += (low - deep) * 0.02;
+        mid += (noise - mid) * 0.25;
+        let roll = 0;
+        for (const { at, loud } of rolls) if (t > at) roll += loud * Math.min(1, (t - at) * 9) * Math.exp(-(t - at) * 1.9);
+        const crack = close ? mid * Math.exp(-t * 9) * (0.6 + 0.4 * Math.sign(Math.sin(t * 190 + low * 60))) : 0;
+        wave[i] = Math.tanh((low * 2.2 + deep * 9) * roll + crack * 0.9) * Math.min(1, (5 - t) * 2);
+      }
+      return wave;
+    });
+  }
+
   /** The ground shakes: a recording of squelching that plays so slowly that only a deep rumble is left. */
   quake(near: number): void {
     this.loop('squelch#quake', near * 1.5, 0.42, 260 + near * 500, 0.12);

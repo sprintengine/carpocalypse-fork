@@ -57,6 +57,7 @@ export const stormcoast: MapData = {
   land: (x, z) => Math.max(coastLand(x, z), bank(x, z)),
   ground: () => [0, 0, 0],
   surface: () => 'mud',
+  weather: 'rain',
   grip: () => GRIP,
   strips: [],
   scatter: wild,
