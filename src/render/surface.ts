@@ -124,9 +124,10 @@ function work(m: Made): void {
     }
     m.drawn.add(kind);
     const over = m.waits.filter(({ kinds }) => kinds.every((k) => m.drawn.has(k)));
-    // The first time, everything goes there at once.
-    if (over.length || m.there.size) send(m);
+    if (!over.length) return;
     m.waits = m.waits.filter((w) => !over.includes(w));
+    // All at once, because the smaller copies of every ground are made again each time.
+    send(m);
     for (const { ready } of over) ready();
   };
   const next = (): void => {

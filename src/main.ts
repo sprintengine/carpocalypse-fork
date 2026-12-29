@@ -455,7 +455,7 @@ function useMap(id: MapId, what: Mode): void {
 /** Puts another map in the place of the one on the screen. The old one goes first, because two are a lot for a phone. */
 /** Whether the pictures that shiny things mirror show a land whose ground was not drawn yet. */
 let stale = false;
-/** Takes them again. That would hold up a race, so it waits for the end of one. */
+/** Takes them again. That would hold up a race, so it happens before the start or after the end of one. */
 function refresh(): void {
   stale = false;
   relight();
@@ -475,7 +475,11 @@ function rebuild(id: MapId): void {
   reflect(stage);
   // On a slow machine some of its ground may still be missing, also in what shiny things mirror.
   stale = false;
-  void late?.then(() => (stale ||= stage.id === id));
+  void late?.then(() => {
+    if (stage.id !== id) return;
+    stale = true;
+    drawn = false;
+  });
   // Without this, what stands behind the next bend holds up the first race there.
   if (renderer.extensions.has('KHR_parallel_shader_compile')) prepare(stage.group);
   chores = true;
@@ -1434,7 +1438,7 @@ function frame(now: number): void {
   if (!cadence.due(now, rests ? RESTS.fps : gfx.fps) && !covered) return;
   // Nobody can see a picture yet, so none is drawn.
   if (covered && cover()) return;
-  if (stale && current !== 'race') refresh();
+  if (stale && !podium && (current !== 'race' || race!.time < 0)) refresh();
   // The race behind the landing page has to run smoothly. What is left then waits for another screen.
   if (chores && !(current === 'menu' && menu.screen === 'home') && now > rested && ++count % 5 === 0) chore();
   const real = (now - last) / 1000;
