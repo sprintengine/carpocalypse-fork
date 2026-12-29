@@ -194,8 +194,8 @@ In Ember Pit two teams of five fight over two flags, between lakes of lava. Peop
 Drive to the flag in the other fort to take it, and bring it to your own base while your own flag stands there. The first team with
 three flags wins. After eight minutes the team that leads wins, and when nobody leads the next flag decides, for two more minutes.
 
-Everybody has health. A ram costs it, and costs far less for whoever hits with the nose. A bomb takes about half. Below half a wheel comes
-off, and a vehicle that is nearly done for smokes. At zero, or in the lava, the vehicle breaks. It drops the flag and starts again at
+Everybody has health. A ram costs it, and costs far less for whoever hits with the nose. A bomb takes about half. At half a wheel comes
+off for ten seconds, once until the next start, and a vehicle that is nearly done for smokes. At zero, or in the lava, the vehicle breaks. It drops the flag and starts again at
 its own base after four seconds. A flag on the ground goes home when its own team touches it, or by itself after 20 seconds.
 Whoever carries a flag can still drop their bomb but cannot boost. Lava covers some of the paths now and then, and vents throw people up.
 
