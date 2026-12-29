@@ -30,7 +30,7 @@ const HILLS: Hill[] = [[-112, 66, 34, 6.4], [-146, -22, 17, 3.4], [66, -106, 19,
 /** Ramps of packed sand and stone: two pairs over the river bed, and others that stand on their own. The two of a pair stand beside each other, so that nobody lands on the end of the other one. Those have a short slope behind the lip, because the river bed is there. */
 const KICKS: Kick[] = [
   [-22, 44.5, -PI / 2, 15, 6.5, 3, 7], [4, 105.5, PI / 2, 15, 6.5, 3, 7], [43, 40, -PI / 2 + 0.1, 14, 6, 2.8, 7], [66, 98, PI / 2 + 0.1, 14, 6, 2.8, 7],
-  [-60, -26, 2.2, 15, 6, 3.4], [112, -26, 1.3, 15, 6, 3.2], [-132, -38, 1.85, 14, 6, 3], [40, -70, -0.5, 14, 6, 3],
+  [-60, -30, 0.11, 15, 6, 3.4], [40, -22, 2.87, 15, 6, 3.2], [-132, -38, 1.85, 14, 6, 3], [20, -74, 2.9, 14, 6, 3],
 ];
 /** The middle of the dry river, and how wide and how deep its bed is. */
 const RIVER = [[-84, 66], [-46, 70], [-10, 75], [30, 71], [62, 67], [92, 52]] as const;
