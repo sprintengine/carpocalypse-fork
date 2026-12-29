@@ -174,12 +174,12 @@ export function carnivalPaint(track: Track): THREE.Mesh {
     const way = net!.ways[n];
     const long = (r.samples.length - 1) * r.step;
     if (isMain(r)) {
-      // Neither ramps nor the floor that turns, nor what lies under popcorn, has a line in its middle.
+      // Neither the coaster nor ramps, nor the floor that turns, nor what lies under popcorn, has a line in its middle.
       const near = (d: number): boolean => {
         const p = placeOn(r, d);
         return (way.kickers ?? []).some((k) => d > k.d - 14 && d < k.d + 2) || (!!fair && (Math.hypot(p.x - fair.floor.x, p.z - fair.floor.z) < fair.floor.r + 1 || fair.corn.some(([a, b]) => p.s > a - 3 && p.s < b + 3)));
       };
-      for (let d = 2; d < long - 4; d += 11) if (!near(d) && !near(d + 4)) lay(r, d, d + 4, 0.17, PAINT.dash);
+      for (let d = 2; d < long - 4; d += 11) if (!near(d) && !near(d + 4) && !placeOn(r, d - 2).deck && !placeOn(r, d + 6).deck) lay(r, d, d + 4, 0.17, PAINT.dash);
     }
     for (const k of way.kickers ?? []) lay(r, k.d - 11, k.d, placeOn(r, k.d).half, PAINT.ramp);
     if (way.gap && !way.deck) lay(r, way.gap.d - 10, way.gap.d - 0.3, way.half - 0.3, PAINT.fly);

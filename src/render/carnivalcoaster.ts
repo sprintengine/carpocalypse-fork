@@ -2,10 +2,13 @@ import * as THREE from 'three';
 import { guardAt, guarded, type Deck } from '../sim/course';
 import type { Side } from '../sim/maps/map';
 import { LEAP } from '../sim/maps/carnivalways';
+import { carnivalTents } from '../sim/maps/carnivaltents';
 import { BOOTHS, TOWER } from '../sim/maps/carnivalwalls';
 import type { Route, Sample, Track } from '../sim/track';
 import { BULB } from './carnival';
 import type { Gather } from './carnivalrides';
+import type { Cloth } from './carnivalkit';
+import type { XYZ } from './kit';
 import { isMain, off, onto, routeOf } from './roadside';
 
 const { abs, sin, cos, atan2, PI, max, hypot } = Math;
@@ -21,9 +24,9 @@ export function coaster(track: Track, g: Gather, phone: boolean): void {
   const cloth = new Set(routeOf(track, BOOTHS.road).samples);
   const main = new Set(track.routes.filter(isMain).flatMap((r) => r.samples));
   for (const d of track.decks) {
-    for (const p of d.piers) g.k.rod(0.5, [p.x, p.low, p.z], [p.x, p.high, p.z], WHITE[0], 0.12, phone ? 6 : 8);
+    for (const p of d.piers) g.k.rod(0.5, [p.x, p.low, p.z], [p.x, p.high, p.z], WHITE[0], 0.12, phone ? 5 : 8);
     if (cloth.has(d.samples[0])) continue;
-    timber(track, d, g);
+    timber(track, d, g, phone);
     edges(d, g, main.has(d.samples[0]) ? 900 : 300);
     if (main.has(d.samples[0])) crests(d, g, phone);
   }
@@ -39,24 +42,36 @@ function below(track: Track, p: Sample): number {
   return low;
 }
 
-function timber(track: Track, deck: Deck, { k }: Gather): void {
+/** A thin beam: a square rod, or two bands that cross each other on a phone, which are a quarter of the triangles. */
+function beam(k: Cloth, r: number, a: XYZ, b: XYZ, colour: string, phone: boolean): void {
+  if (!phone) return void k.rod(r, a, b, colour, 0.14, 4);
+  const way = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).normalize();
+  const side = new THREE.Vector3(-way.z, 0, way.x).normalize();
+  const over = new THREE.Vector3().crossVectors(way, side);
+  const g = new THREE.BufferGeometry().setFromPoints([side, over].flatMap((v) => [a, b].flatMap((p) => [-r, r].map((s) => new THREE.Vector3(...p).addScaledVector(v, s)))));
+  g.setIndex([0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7]);
+  g.computeVertexNormals();
+  k.add(g, colour, 0.2);
+}
+function timber(track: Track, deck: Deck, { k }: Gather, phone: boolean): void {
   const rows: { p: Sample; high: number }[] = [];
   for (let i = 3; i < deck.samples.length - 3; i += 6) rows.push({ p: deck.samples[i], high: deck.samples[i].y - below(track, deck.samples[i]) });
-  const wide = (p: Sample): number => p.half - 0.4;
   rows.forEach(({ p, high }, i) => {
-    const w = wide(p);
+    const w = p.half - 0.4;
     const from = ROOM - high;
     if (from > -2) return;
-    k.rod(0.16, off(p, -w, from), off(p, w, from), WHITE[0], 0.14, 4);
-    k.rod(0.13, off(p, -w, from), off(p, w, -1), WHITE[1], 0.14, 4).rod(0.13, off(p, w, from), off(p, -w, -1), WHITE[1], 0.14, 4);
+    beam(k, 0.16, off(p, -w, from), off(p, w, from), WHITE[0], phone);
+    beam(k, 0.13, off(p, -w, from), off(p, w, -1), WHITE[1], phone);
+    beam(k, 0.13, off(p, w, from), off(p, -w, -1), WHITE[1], phone);
     const next = rows[i + 1];
     const from2 = next ? ROOM - next.high : 0;
     // Where a road goes through below, the beams along the coaster stop.
     if (!next || from2 > -2 || abs(p.y + from - next.p.y - from2) > 4) return;
     for (const s of [-1, 1]) {
-      const w2 = wide(next.p);
-      k.rod(0.15, off(p, s * w, from), off(next.p, s * w2, from2), WHITE[0], 0.14, 4);
-      k.rod(0.12, off(p, s * w, from), off(next.p, s * w2, -1), WHITE[1], 0.14, 4).rod(0.12, off(p, s * w, -1), off(next.p, s * w2, from2), WHITE[1], 0.14, 4);
+      const w2 = next.p.half - 0.4;
+      beam(k, 0.15, off(p, s * w, from), off(next.p, s * w2, from2), WHITE[0], phone);
+      beam(k, 0.12, off(p, s * w, from), off(next.p, s * w2, -1), WHITE[1], phone);
+      beam(k, 0.12, off(p, s * w, -1), off(next.p, s * w2, from2), WHITE[1], phone);
     }
   });
 }
@@ -97,24 +112,26 @@ function arrows(g: Gather, m: THREE.Matrix4, way: 1 | -1, colour: string): void 
     for (const x of [-0.8, 0.75]) for (const s of [-1, 1]) q.box([0.95, 0.3, 0.3], [x * way, s * 0.29, 0], colour, 1.5, [0, 0, -s * way * PI / 4]);
   });
 }
-/** Boards with arrows on the outside of the sharp bends up high. */
+/** Boards with arrows on the outside of the sharp bends. Beside the roads on the ground they hang so high that everybody fits below. */
 function boards(track: Track, r: Route, g: Gather): void {
   let last = -99;
   const n = Math.round(10 / r.step);
   for (let i = n; i < r.samples.length - n; i++) {
     const [a, p, b] = [r.samples[i - n], r.samples[i], r.samples[i + n]];
-    if (!p.deck || !p.solid || !a.solid || p.d - last < SHARP.every) continue;
+    if (!p.solid || !a.solid || p.d - last < SHARP.every) continue;
     const turn = atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz);
     if (abs(turn) < (2 * n * r.step) / SHARP.r) continue;
-    // It stands outside, and looks at whoever comes. No other road may be there.
+    // It stands outside, and looks at whoever comes. No other road and no tent may be there.
     const out = -Math.sign(turn);
-    const [x, y, z] = off(p, out * (p.half + 1.3), 2.75);
-    if (track.routes.some((q) => q !== r && q.samples.some((o) => abs(o.y - p.y) < 5 && hypot(o.x - x, o.z - z) < o.half + 2.5))) continue;
+    const [x, y, z] = p.deck ? off(p, out * (p.half + 1.3), 2.75) : off(p, out * (p.half + 3), 4.6);
+    if (track.routes.some((q) => q !== r && q.samples.some((o) => abs(o.y - p.y) < 6 && hypot(o.x - x, o.z - z) < o.half + 2.5))) continue;
+    if (!p.deck && carnivalTents().some((t) => hypot(t.x - x, t.z - z) < t.r + 2)) continue;
     last = p.d;
     const m = new THREE.Matrix4().makeRotationY(atan2(a.tx, a.tz)).setPosition(x, y, z);
     // +X is to the left of the road.
     arrows(g, m, turn > 0 ? -1 : 1, '#ffd23c');
-    for (const s of [-1.3, 1.3]) { const foot = new THREE.Vector3(s, 0, 0).applyMatrix4(m); g.k.rod(0.09, [foot.x, y - 3.6, foot.z], [foot.x, y - 0.8, foot.z], '#8f7fb8', 0.1, 4); }
+    if (p.deck) for (const s of [-1.3, 1.3]) { const foot = new THREE.Vector3(s, 0, 0).applyMatrix4(m); g.k.rod(0.09, [foot.x, y - 3.6, foot.z], [foot.x, y - 0.8, foot.z], '#8f7fb8', 0.1, 4); }
+    else g.k.rod(0.11, [x, track.heightAt(x, z) - 0.5, z], [x, y - 0.8, z], '#8f7fb8', 0.1, 4);
   }
 }
 

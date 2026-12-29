@@ -39,6 +39,8 @@ export const ROWS: readonly (readonly [ax: number, az: number, bx: number, bz: n
   [-84, -30, -84, 58],
   // In both hairpins below the leap, and between them and the last hill.
   [-153, -70, -153, 2], [-187, -104, -187, -65], [-246, -72, -246, -28],
+  // Behind the head of the clown, along the road out of it.
+  [98, 254, 164, 254],
 ];
 const { hypot } = Math;
 
