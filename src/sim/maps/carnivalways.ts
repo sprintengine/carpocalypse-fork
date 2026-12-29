@@ -99,8 +99,8 @@ function mainWays(): Way[] {
       deck: DECKS[from] && [along(DECKS[from][0]), along(DECKS[from][1])], guards: inside(GUARDS),
       rolls: ROLLS.some((q) => here(q[0])) ? points.map((_, k): [number, number] => [far[k], rollAt(lerp(a, b, k / n))]) : undefined,
       // It is wide where people start, and where the big wheel rolls along it.
-      widths: from === 'gate' ? [[0, 8], [115, 8], [155, MAIN]] : from === 'wheel' ? [[0, MAIN], [28, WIDE], [long - 25, WIDE], [long, MAIN]] : from === 'pond' ? [[0, MAIN], [long, 8]]
-        : from === 'spin' ? [[0, MAIN], [along(LEAP.d + LEAP.length - 10), MAIN], [along(LEAP.d + LEAP.length + 4), MAIN + 1.5], [along(1880), MAIN + 1.5], [along(1910), MAIN], [long, MAIN]] : undefined,
+      widths: from === 'gate' ? [[0, 8], [115, 8], [155, MAIN]] : from === 'wheel' ? [[0, MAIN], [28, WIDE], [long, WIDE]] : from === 'pond' ? [[0, MAIN], [long, 8]]
+        : from === 'spin' ? [[0, WIDE], [36, WIDE], [60, MAIN], [along(LEAP.d + LEAP.length - 10), MAIN], [along(LEAP.d + LEAP.length + 4), MAIN + 1.5], [along(1880), MAIN + 1.5], [along(1910), MAIN], [long, MAIN]] : undefined,
       gap: here(LEAP.d) ? { ...LEAP, d: along(LEAP.d), deep: 0 } : undefined,
       strips: STRIPS.filter(([d]) => here(d)).map(([d, lane]) => ({ d: along(d), lane, top: 1.22 })),
       posts: BUMPERS.filter(([d]) => here(d)).map(([d, lane]) => ({ d: along(d), lane, r: BUMPER })),

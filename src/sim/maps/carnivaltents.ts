@@ -32,7 +32,14 @@ export const CORNERS: readonly (readonly [x: number, z: number, r: number])[] = 
   [-122, 179, 11], [-122, 233, 11],
 ];
 /** Rows of stalls, each from one place to another one. They stand wherever a way across the lawns would be much shorter than the road. */
-export const ROWS: readonly (readonly [ax: number, az: number, bx: number, bz: number])[] = [];
+export const ROWS: readonly (readonly [ax: number, az: number, bx: number, bz: number])[] = [
+  // Between the rows of teacups, and between them and the foot of the tower.
+  [64, 54, 128, 54], [58, 14, 120, 14],
+  // Between the big wheel and the hill behind it.
+  [-84, -30, -84, 58],
+  // In both hairpins below the leap, and between them and the last hill.
+  [-153, -70, -153, 2], [-187, -104, -187, -65], [-246, -72, -246, -28],
+];
 const { hypot } = Math;
 
 let made: Tent[] | null = null;
