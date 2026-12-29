@@ -320,6 +320,10 @@ let plague: InfectedHud | null = null;
 let rolling: LastHud | null = null;
 /** What comes down late in this race. */
 let weather: WeatherModel | null = null;
+/** The thunder travels so many metres in a second. That is faster than real sound, so that it is over before the next strike. */
+const HEARD = 800;
+/** The last strike of lightning whose thunder was heard. */
+let thundered = -1;
 let pits: PitModel | null = null;
 const dimmed = {} as Air;
 /** Only where everybody drives for themselves. */
@@ -599,8 +603,10 @@ function clear(): void {
     scene.remove(weather.group);
     weather.dispose();
     weather = null;
+    thundered = -1;
     lit(stage.air);
     sound.rain(0);
+    sound.storm(0);
   }
   crew?.dispose();
   heist?.dispose();
@@ -954,8 +960,9 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   const fuse = lastOf(race);
   if (fuse) rolling = new LastHud(fuse, sound);
   if (race.weather) {
-    weather = new WeatherModel(race.weather.what, stage.air, lean);
+    weather = new WeatherModel(race.weather.what, stage.id, stage.air, lean, () => calm.matches, !!film);
     scene.add(weather.group);
+    if (race.weather.what === 'rain') sound.brew();
   }
   if (race.pits) {
     pits = new PitModel(race.track, race.pits.lanes);
@@ -1568,7 +1575,15 @@ function frame(now: number): void {
     }, dt);
     const falls = podium ? 0 : race.weather?.much ?? 0;
     const covered = !!race.weather?.covered(camera.position.x, camera.position.z);
-    weather?.draw(waits ? 0 : dt, falls, camera.position, covered);
+    const strike = (!podium && race.weather?.strike) || null;
+    weather?.draw(waits ? 0 : dt, podium ? 0 : race.weather?.clouds ?? 0, falls, strike, camera.position, covered);
+    const outside = current === 'race' && !upright && !waits;
+    // Sound is slower than light, so the thunder of a strike far away takes its time.
+    if (strike && outside && strike.id !== thundered && strike.ago > strike.far / HEARD) {
+      thundered = strike.id;
+      sound.thunder(1 - strike.far / 2600, covered ? 0.4 : 1);
+    }
+    sound.storm(outside ? falls * (covered ? 0.3 : 1) : 0);
     sound.rain(race.weather?.what === 'rain' && current === 'race' && !upright && !waits ? falls * (covered ? 0.35 : 1) : 0);
     sound.lava(current === 'race' && !upright && !waits ? effects.lavaNear(dt, stage.track) : 0);
     if (current === 'race' && due()) {

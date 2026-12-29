@@ -196,32 +196,3 @@ export function halos(list: { x: number; y: number; z: number; size: number }[])
   mesh.renderOrder = 4;
   return mesh;
 }
-
-/** Rain in a box that moves with the camera. Whatever leaves it on one side comes back on the other. */
-export function rain(phone: boolean, r: () => number): { mesh: THREE.Mesh; dry: (much: number) => void } {
-  const count = phone ? 420 : 1300;
-  const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-  const geo = new THREE.InstancedBufferGeometry();
-  geo.index = quad.index;
-  geo.setAttribute('position', quad.attributes.position);
-  geo.setAttribute('aAt', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count * 4 }, () => r()), 4));
-  geo.instanceCount = count;
-  const uniforms = { uT: clock, uWet: { value: 1 } };
-  const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms,
-    vertexShader: /* glsl */ `attribute vec4 aAt; uniform float uT, uWet; varying float vB, vX;
-      void main(){
-        vec3 box = vec3(46.0, 26.0, 46.0), go = vec3(7.0, -25.0 - aAt.w * 8.0, -4.0);
-        vec3 from = cameraPosition - box * 0.5, p = from + mod(aAt.xyz * box + go * uT - from, box);
-        vec3 way = normalize(go), side = normalize(cross(way, p - cameraPosition));
-        float d = distance(p, cameraPosition);
-        vB = smoothstep(2.0, 6.0, d) * smoothstep(23.0, 14.0, d) * uWet * (0.5 + 0.5 * aAt.w); vX = position.x;
-        p += side * position.x * (0.012 + d * 0.0016) - way * position.y * (0.8 + aAt.w * 0.8);
-        gl_Position = vB > 0.0 ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
-      }`,
-    fragmentShader: 'varying float vB, vX; void main(){ gl_FragColor = vec4(0.72, 0.81, 0.85, vB * 0.34 * (1.0 - abs(vX) * 1.4)); }',
-  }));
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 5;
-  return { mesh, dry: (much) => { uniforms.uWet.value = 1 - much; mesh.visible = much < 0.98; } };
-}
