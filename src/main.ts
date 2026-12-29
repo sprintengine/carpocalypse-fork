@@ -1580,22 +1580,24 @@ function frame(now: number): void {
     // While it rests, a machine does not show what it can do.
     quick = !rests && real < Math.max(1 / 55, stays * 1.1) ? quick + 1 : 0;
     if (slow > LIMIT && landing && ratio <= softest()) still = true;
-    if (slow > LIMIT && mirror?.on) {
+    // A standstill is often over at once, so nothing that lasts comes from it.
+    const stood = real > 0.1;
+    if (slow > LIMIT && mirror?.on && !(stood && ratio > softest())) {
       // The mirror image in the river goes first, because a sharp picture matters more.
       mirror.on = mirrors = false;
       slow = quick = 0;
     } else if (slow > LIMIT && ratio > softest()) {
       const from = pixels();
       const by = softer(real);
-      // A step up that was too much sets a limit, but a short standstill says nothing about that.
-      if (raised) best = Math.max(softest(), ratio * 0.85);
+      // A step up that was too much sets a limit.
+      if (raised && !stood) best = Math.max(softest(), ratio * 0.85);
       ratio = Math.max(softest(), ratio * by);
       patience = by < 0.85 ? 200 : 900;
       budget.drop(from, pixels());
       raised = false;
       slow = quick = 0;
       sharpen = true;
-      if (strict && !gfx.scale) keepPixels(level, budget.pixels);
+      if (strict && !stood && !gfx.scale) keepPixels(level, budget.pixels);
     } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen() && !isCustom()) {
       // Even a soft picture is too much for this machine, so the next visit starts one setting lower.
       judge.end();
