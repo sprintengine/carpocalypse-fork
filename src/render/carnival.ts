@@ -69,7 +69,7 @@ function edges(track: Track): Float32Array {
   const { out, put } = roadEdges(track, (r) => (isMain(r) ? 0 : isCut(r) ? 2 : 1));
   // Paths lead from the big wheel to the rides.
   put(3, HUB[0], HUB[1], 40);
-  for (const [d, half] of [[60, 3], [1375, 3], [1568, 3], [1876, 3]]) {
+  for (const [d, half] of [[60, 3], [1385, 3], [1500, 3], [1560, 3]]) {
     const p = onLap(d);
     const [mx, mz] = [(HUB[0] + p.x) / 2 + 12, (HUB[1] + p.z) / 2 - 12];
     for (let i = 0; i <= 90; i++) {
@@ -186,8 +186,8 @@ export function carnivalPaint(track: Track): THREE.Mesh {
     const { d, half } = track.sampleAt(road, track.startS);
     lay(road, d - 2, d + 2, half, PAINT.start);
   }
-  const spin = routeOf(track, 'main 7');
-  lay(spin, BUMPERS[0][0] - PLACES.spin - 12, BUMPERS[BUMPERS.length - 1][0] - PLACES.spin + 12, 8.6, PAINT.dodgem);
+  const spin = routeOf(track, 'main 5');
+  lay(spin, BUMPERS[0][0] - PLACES.wheel - 12, BUMPERS[BUMPERS.length - 1][0] - PLACES.wheel + 12, 8.6, PAINT.dodgem);
   const ghost = routeOf(track, 'ghost train');
   for (const lane of [-1.35, 1.35]) lay(ghost, 18, (ghost.samples.length - 1) * ghost.step - 18, 0.13, PAINT.rails, lane);
   if (fair) {
@@ -254,7 +254,7 @@ export function carnivalPiste(track: Track): THREE.Group {
           c = mix(c, mix(vec3(0.93,0.12,0.16), vec3(1.0,0.95,0.83), step(0.5, w)), arrow); glow = mix(glow, 0.40, arrow);
           diffuseColor.rgb = pow(c, vec3(2.0));
         }`);
-  const [lip, ride] = [lipOf(track), new Set(routeOf(track, 'coaster').samples)];
+  const [lip, ride] = [lipOf(track), new Set(track.routes.filter(isMain).flatMap((r) => r.samples))];
   return buildPiste(track, { side: '#fff1d2', cap: '#ffcf3a', rail: '#c8202c', road: '#d23c1e', under: '#5a3a63', leg: '#e9e4f2', post: '#7a3bd0' }, undefined, { mat, kinds: (p) => [lip(p), ride.has(p) ? p.d - 2000 : p.d] });
 }
 

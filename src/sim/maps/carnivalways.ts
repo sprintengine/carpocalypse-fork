@@ -25,7 +25,7 @@ export const CORN: readonly (readonly [from: number, to: number])[] = [[200, 226
 /** The boost strips of the main road, with how far to the right they lie. Those at the foot of a hill pull everybody up. */
 const STRIPS = [[296, -2.6], [296, 2.6], [948, 2.6], [1606, -2.6], [1606, 2.6], [1986, 0]];
 /** Where the main road is a bridge. */
-const DECKS: Partial<Record<Place, [from: number, to: number]>> = { clown: [326, 513], dip: [566, 868], valley: [968, 1332], spin: [1642, 1950], bend: [2016, 2081] };
+const DECKS: Partial<Record<Place, [from: number, to: number]>> = { clown: [326, 513], dip: [566, 874], valley: [968, 1332], spin: [1642, 1950], bend: [2016, 2081] };
 /** The leap over the gap in the coaster. */
 export const LEAP = { d: 1822, length: 22, ramp: 14, rise: 1.2 };
 /** Where the coaster has a rail, because the outside of a fast bend is no fair place for a drop. */

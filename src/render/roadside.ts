@@ -10,11 +10,11 @@ export const routeOf = (track: Track, name: string): Route => track.routes.find(
 /** The place this many metres along a road. */
 export const placeOn = (r: Route, d: number): Sample => r.samples[Math.max(0, Math.min(r.samples.length - 1, Math.round(d / r.step)))];
 
-export type Where = { x: number; y: number; z: number; tx: number; tz: number };
+export type Where = { x: number; y: number; z: number; tx: number; tz: number; tilt?: number };
 /** A place in the space of a road: X is to its left, and Z goes along it. */
 export const onto = (p: Where, y = p.y): THREE.Matrix4 => new THREE.Matrix4().makeRotationY(Math.atan2(p.tx, p.tz)).setPosition(p.x, y, p.z);
 /** A place `right` metres beside a point of a road and `up` metres above it. */
-export const off = (p: Where, right: number, up: number): XYZ => [p.x - p.tz * right, p.y + up, p.z + p.tx * right];
+export const off = (p: Where, right: number, up: number): XYZ => [p.x - p.tz * right, p.y + up + right * (p.tilt ?? 0), p.z + p.tx * right];
 
 /** Calls `f` for every corner of the land in a square around a place. */
 export function around(track: Track, x: number, z: number, r: number, f: (k: number, dx: number, dz: number) => void): void {
