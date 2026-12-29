@@ -3,7 +3,7 @@ import { parse } from '../balance/args';
 import type { Check } from '../balance/check';
 import { mixed } from '../balance/cast';
 import { fatten, heavies, stillHeavy } from '../balance/heavy';
-import { jobsOf, seedOf } from '../balance/jobs';
+import { FIELDS, jobsOf, seedOf } from '../balance/jobs';
 import { CHECKS } from '../balance/modes';
 import { play } from '../balance/play';
 import { Wrecks } from '../balance/road';
@@ -35,8 +35,8 @@ test('the middle and the ends of some numbers', () => {
 });
 
 test('what people type becomes an order', () => {
-  expect(parse(['race'], { BALANCE_WORKERS: '2' })).toEqual({ mode: 'race', maps: mapsFor('race'), races: 32, base: 1, workers: 2 });
-  expect(parse(['race', 'canyon', '8', '--seed=5', '--workers=3'], { BALANCE_WORKERS: '2' })).toEqual({ mode: 'race', maps: ['canyon'], races: 8, base: 5, workers: 3 });
+  expect(parse(['race'], { BALANCE_WORKERS: '2' })).toEqual({ mode: 'race', maps: mapsFor('race'), races: 32, base: 1, workers: 2, fields: FIELDS });
+  expect(parse(['race', 'canyon', '8', '--seed=5', '--workers=3'], { BALANCE_WORKERS: '2' })).toEqual({ mode: 'race', maps: ['canyon'], races: 8, base: 5, workers: 3, fields: FIELDS });
   expect(parse(['flags', '200'])).toMatchObject({ maps: mapsFor('flags'), races: 200 });
   expect(parse(['race']).workers).toBeGreaterThan(0);
 });
@@ -182,7 +182,7 @@ test('other bots come to every small match, alike on both teams, and the cast st
 test('the table says which vehicles were not there', () => {
   const job = { mode: 'flags' as const, map: 'ember' as const, field: 'light' as const, seed: 1 };
   const own = { won: 0, score: [3, 0], late: false, taken: 3, scored: 3, broke: 1 };
-  const text = table([{ job, ended: true, seconds: 200, grid: [{ kind: 'jeep', heavy: false }, { kind: 'jeep', heavy: false }], winner: 0, finishes: [], left: [], own }]);
+  const text = table([{ job, ended: true, seconds: 200, grid: [{ kind: 'jeep', heavy: false, name: 'Rusty', place: 1, fit: {} }, { kind: 'jeep', heavy: false, name: 'Rusty', place: 1, fit: {} }], winner: 0, finishes: [], left: [], own }]);
   expect(text).toMatch(/tanker +not on the grid/);
   expect(text).toMatch(/jeep +100% .* 100% of the grid/);
 });

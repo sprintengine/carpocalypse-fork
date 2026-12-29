@@ -1,3 +1,4 @@
+import { JACK, SOLID, weakOf } from './addons';
 import type { Race, Racer } from './race';
 import { isBig, PACE, type VehicleKind } from './vehicle';
 import { add, dot, len, mul, rotate, sub, v3, type V3 } from './vec';
@@ -60,7 +61,7 @@ export class Damage {
     s.since += world.timestep;
     // Between two teams, the health of a vehicle says when a wheel comes off.
     if (r.remote || !v.crewed || this.race.teams) return this.note(r, s);
-    if (v.lost && s.since > WHEEL_BACK) v.lost = 0;
+    if (v.lost && s.since > WHEEL_BACK * (v.fit.body === 'jack' ? JACK.back : 1)) v.lost = 0;
     if (v.kind === 'bike') return this.note(r, s);
     // Nobody would dare to touch anybody in infected if that broke their own vehicle. Only a bomb does.
     if (!r.burn && !this.race.there(r) && !s.safe && !this.race.infected && !this.race.rules?.tough(r)) this.crash(r, s);
@@ -92,7 +93,7 @@ export class Damage {
     const [ahead, aside] = [at.z / v.spec.half.z, Math.abs(at.x) / v.spec.half.x];
     const closing = sub(v.expected, w.expected);
     const nose = ahead > 0.8 && (ahead > aside + 0.1 || dot(closing, v.fwd) > 0.6 * len(closing));
-    return nose ? ARMOUR.nose : ARMOUR.rest;
+    return nose ? ARMOUR.nose : ARMOUR.rest * weakOf(v.fit);
   }
 
   /** Who has just hit them, and how much of it they feel. When several touch them, it is the one who came at them the fastest. */
@@ -109,6 +110,16 @@ export class Damage {
     return best;
   }
 
+  /** Who has just driven into them, and not the other way round. */
+  culprit(r: Racer): Racer | null {
+    const by = this.rammer(r)?.by;
+    if (!by) return null;
+    const way = sub(r.vehicle.pos, by.vehicle.pos);
+    const far = len(way) || 1;
+    const [theirs, mine] = [dot(by.vehicle.expected, way) / far, -dot(r.vehicle.expected, way) / far];
+    return theirs + mine > 1 && theirs > mine ? by : null;
+  }
+
   /** How hard the collision of this step was for them, as a change of speed. A ram counts for less on the nose and for more elsewhere. */
   felt(r: Racer): number {
     const v = r.vehicle;
@@ -123,13 +134,14 @@ export class Damage {
     const impact = this.felt(r);
     const hard = isBig(v.kind) ? TRUCK : HARD;
     if (s.roof > ROOF || (!v.cleanLanding && impact > hard.wreck)) return this.race.throwRider(r);
-    if (impact < hard.wheel || (v.lost && s.since < AGAIN)) return;
+    const tough = v.tyres === 'solid' ? SOLID.tough : 1;
+    if (impact < hard.wheel * tough || (v.lost && s.since < AGAIN)) return;
     if (v.cleanLanding && v.impact < hard.landing) return;
     const at = this.hitAt(r) ?? v3();
     const near = this.nearest(r, at);
     const { local } = near.w;
     const on = Math.abs(at.x) > v.spec.wheelX - ZONE.inwards && Math.abs(at.z - local.z) < v.spec.wheelR + ZONE.beyond;
-    if (!on && impact < hard.body) return;
+    if (!on && impact < hard.body * tough) return;
     this.tear(r, near.i);
   }
 

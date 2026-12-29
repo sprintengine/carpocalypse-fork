@@ -1,6 +1,5 @@
 import { racing } from './out';
 import type { Race, Racer } from './race';
-import { dot, len, sub } from './vec';
 import { rng } from './noise';
 
 /** Somebody has had enough of somebody else, and goes after them whatever it costs. */
@@ -89,13 +88,7 @@ export class Feuds {
   }
 
   private rammed(r: Racer): void {
-    const v = r.vehicle;
-    const by = this.race.damage.rammer(r)?.by;
-    if (!by) return;
-    const way = sub(v.pos, by.vehicle.pos);
-    const far = len(way) || 1;
-    // It counts only when the other one drove into them, and not the other way round.
-    const [theirs, mine] = [dot(by.vehicle.expected, way) / far, -dot(v.expected, way) / far];
-    if (theirs + mine > 1 && theirs > mine) this.wrong(r, by, Math.min(1, v.impact / HARD.full));
+    const by = this.race.damage.culprit(r);
+    if (by) this.wrong(r, by, Math.min(1, r.vehicle.impact / HARD.full));
   }
 }

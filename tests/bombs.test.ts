@@ -89,7 +89,8 @@ test.each(['race', 'flags', 'hill'] as const)('nobody can drop a bomb at the sta
     race.events = [];
   }
   expect(early).toBe(0);
-  expect(race.racers.every((r) => r.armed)).toBe(true);
+  // Whoever drives with a roadside kit has no bomb at all.
+  expect(race.racers.every((r) => r.armed !== (r.vehicle.fit.body === 'jack'))).toBe(true);
   expect(race.racers.some((r) => race.bombs.ready(r))).toBe(false);
   while (race.time < BOMB.from + 0.1) race.step();
   expect(race.racers.some((r) => race.bombs.ready(r))).toBe(true);

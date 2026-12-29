@@ -10,7 +10,7 @@ import { mean, percent, seconds, share, spread } from './stats';
 export interface Broken { job: Job; error: string }
 export const isBroken = (m: Match | Broken): m is Broken => 'error' in m;
 
-const CARS: Record<Field, string> = { light: 'bots in light cars only', heavy: 'some bots in the heavy cars of people' };
+const CARS: Record<Field, string> = { light: 'bots in light cars only', heavy: 'some bots in the heavy cars of people', addons: 'add-ons by lot' };
 /** Below this many matches the numbers say too little to change anything for them. */
 const ENOUGH = 200;
 

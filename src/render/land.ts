@@ -6,7 +6,7 @@ import type { Cliff } from '../sim/cliffs';
 import { landmarks, type Prop, type PropKind } from '../sim/props';
 import { WATER_Y, type Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
-import { dome, ORDER } from './dome';
+import { dome, ORDER, GREY } from './dome';
 import { Kit } from './kit';
 import { blades, grassy, plantGeometry, plantMaterial } from './plants';
 import { LAYER, quality, wetness } from './surface';
@@ -221,9 +221,9 @@ function buildClouds(r: () => number): THREE.Group {
   return ring(
     puffs,
     new THREE.ShaderMaterial({
-      uniforms: { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } },
+      uniforms: { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() }, uGrey: GREY },
       vertexShader: 'varying vec3 vN, vP; void main(){ vN = normal; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: /* glsl */ `varying vec3 vN, vP; uniform vec3 uSun; uniform sampler2D uTile;
+      fragmentShader: /* glsl */ `varying vec3 vN, vP; uniform vec3 uSun; uniform sampler2D uTile; uniform float uGrey;
         void main(){
           // Noise breaks up the round lumps, and the sun comes through where they are thin.
           vec2 p = vec2(atan(vP.z, vP.x) * 900.0, vP.y);
@@ -236,6 +236,7 @@ function buildClouds(r: () => number): THREE.Group {
           c = mix(c, vec3(1.0,0.985,0.95), smoothstep(0.45, 1.0, l)) + vec3(1.0,0.75,0.4) * glow * 0.25;
           // Low clouds are far away, so the haze takes them.
           c = mix(vec3(0.66,0.84,0.95), c, smoothstep(0.08, 0.30, d.y) * 0.45 + 0.55);
+          c = mix(c, vec3(0.17,0.21,0.25) * (0.75 + 0.45 * l), uGrey);
           gl_FragColor = vec4(c, 1.0);
           #include <colorspace_fragment>
         }`,

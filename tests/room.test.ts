@@ -263,20 +263,61 @@ test('the server drives with chains for whoever has them on, and whoever jumps i
   const { room, people: [a, b, c], run } = meet(['jeep', 'truck', 'jeep']);
   room.hear(b.token, { t: 'gear', gear: { tyres: 'chained' } });
   begin(room, [a, b, c]);
-  expect(a.told.find((m) => m.t === 'start')).toMatchObject({ chained: [1] });
+  const first = a.told.find((m) => m.t === 'start')!;
+  expect(first.fits.slice(0, 3)).toEqual([{}, { tyres: 'chained' }, {}]);
   const { race } = room as unknown as { race: Race };
-  expect(race.chained).toEqual([1]);
+  expect(race.fits.slice(0, 3)).toEqual([{}, { tyres: 'chained' }, {}]);
   // They leave with their chains and come back without them.
-  for (const [gear, chains] of [[{}, false], [{ tyres: 'chained' }, true]] as const) {
+  for (const [gear, tyres] of [[{}, undefined], [{ tyres: 'chained' }, 'chained']] as const) {
     room.hear(b.token, { t: 'back' });
     room.hear(b.token, { t: 'gear', gear });
     run(0.2);
     room.hear(b.token, { t: 'jump' });
     const start = b.told.filter((m) => m.t === 'start').at(-1)!;
-    expect(start.chained.includes(start.you)).toBe(chains);
-    expect(race.racers[start.you].vehicle.chains).toBe(chains);
-    expect(a.told.filter((m) => m.t === 'late').at(-1)).toMatchObject({ id: start.you, chains });
+    expect(start.fits[start.you].tyres).toBe(tyres);
+    expect(race.racers[start.you].vehicle.fit.tyres).toBe(tyres);
+    expect(a.told.filter((m) => m.t === 'late').at(-1)).toMatchObject({ id: start.you, fit: gear });
   }
+  room.close();
+});
+
+test('the others hear what the pit lane has fitted, and it only works with a spare', () => {
+  const { room, people: [a, b], run } = meet(['jeep', 'jeep']);
+  room.hear(b.token, { t: 'gear', gear: { engine: 'tank', pit: 'ram' } });
+  begin(room, [a, b]);
+  const { race } = room as unknown as { race: Race };
+  const heard = (): Tell[] => a.told.filter((m) => m.t === 'fit');
+  room.hear(a.token, { t: 'pit', on: 'ram' });
+  expect(b.told.filter((m) => m.t === 'fit')).toEqual([]);
+  expect(race.racers[0].vehicle.fit.body).toBeUndefined();
+  a.told.length = 0;
+  room.hear(b.token, { t: 'pit', on: 'ram' });
+  expect(heard()).toEqual([{ t: 'fit', id: 1, fit: { engine: 'tank', body: 'ram' } }]);
+  expect(race.racers[1].vehicle.fit.body).toBe('ram');
+  // The same news again does not swap it back.
+  room.hear(b.token, { t: 'pit', on: 'ram' });
+  expect(heard()).toHaveLength(1);
+  // A bot has been there too.
+  race.events.push({ type: 'pit', id: 9, on: 'chained' });
+  run(0.1);
+  expect(heard().at(-1)).toMatchObject({ id: 9 });
+  room.close();
+});
+
+test('whoever takes over another vehicle gets the add-ons that they have for that one', () => {
+  const { room, people: [a, b], run } = meet(['jeep', 'jeep']);
+  begin(room, [a, b]);
+  const { race } = room as unknown as { race: Race };
+  room.hear(b.token, { t: 'back' });
+  room.hear(b.token, { t: 'kind', kind: 'bike' });
+  room.hear(b.token, { t: 'gear', gear: { front: 'bar', move: 'other', engine: 'tank' }, fits: { jeep: { tyres: 'soft' }, truck: { body: 'ram' }, buggy: { engine: 'charger' } } });
+  run(0.2);
+  room.hear(b.token, { t: 'jump' });
+  const { you } = b.told.filter((m) => m.t === 'start').at(-1)!;
+  const { kind, fit } = race.racers[you].vehicle;
+  expect(kind).not.toBe('bike');
+  const want = { bike: { move: 'other', engine: 'tank' }, jeep: { tyres: 'soft' }, truck: { body: 'ram' }, buggy: { engine: 'charger' }, tanker: {} }[kind];
+  expect(JSON.parse(JSON.stringify(fit))).toEqual(want);
   room.close();
 });
 
