@@ -111,7 +111,7 @@ export const TEXT = {
     frost: { name: 'Frostbite Lake', line: 'A frozen lake, for two teams. The ice can break under you.' },
     gulch: { name: 'Geyser Gulch', line: 'A canyon with a fort at each end. The geysers throw you into the air.' },
     jungle: { name: 'Drowned Jungle', line: 'Drive between giant trees, climb a cliff and jump off it.' },
-    runaway: { name: 'Runaway Train', line: 'A train crosses the road. Beat it, jump over it, or drive under it.' },
+    runaway: { name: 'Runaway Train', line: 'A train crosses the road. Beat it, or leap over it from the cliffs.' },
     scrapyard: { name: 'Scrapyard City', line: 'A desert city built out of scrap.' },
     snowpark: { name: 'Snow Park', line: 'A race straight down a snowy mountain. Do not fall off the edge.' },
     stormcoast: { name: 'Storm Coast', line: 'A race down the cliffs. Big waves wash over the low road.' },

@@ -20,9 +20,10 @@ has no rail you can fall off, and drive on below if a road is near. Blue ramps l
 The way through the mouth of the clown is on the ground, and he bites every nine seconds. His teeth rattle first, and whoever is under them loses most of their speed. The floor of the merry-go-round
 turns and takes you along, so one side of the road is faster there. The bumpers of the dodgems throw everybody back, and deep popcorn slows down light vehicles while the heavy ones plough through it.
 
-Runaway Train is three laps of a red canyon at noon, with a railway across it. A freight train of sixteen cars never stops, and gets a little faster all the time. The main road crosses the rails twice in every lap.
-You can race the train to the crossing, leap over it from a bridge of planks, or dive below it on a road that is always free. Its front wrecks everybody, and its side wrecks whoever drives into it fast. Whoever only touches it is pushed
-away, and nobody stays on its roof. The bells ring for six seconds before it is there. The mine is a short cut, the rim road has the longest leap, and the coal that fell off the train slows down light vehicles while the heavy ones plough through it.
+Runaway Train is three laps of a red canyon at noon, with a railway across it. A freight train of sixteen cars never stops, and gets a little faster all the time. The road jumps the gorge of a river, runs right beside
+the train, and crosses the rails twice in every lap. It winds below a high railway bridge, climbs a cliff in hairpins, and comes down from a mesa. At six places a narrower and faster road leaves it. The ford is a way down to the river for whoever does not
+dare to jump. A bridge of planks and the mesa end in the air, and people leap over the train from there. The mine has a hole in its floor, the trestle has hardly any walls, and the rim road runs along the edge of the cliff. Whoever falls into the river is back on the road soon.
+The front of the train wrecks everybody, and its side wrecks whoever drives into it fast. Whoever only touches it is pushed away, and nobody stays on its roof. The bells ring for six seconds before it is there. The coal that fell off the train slows down light vehicles while the heavy ones plough through it.
 
 Find match goes straight into a match with whoever else is online. Play with friends opens a room of your own with a code. Play offline is alone against bots. Up to twenty people can race together, and bots fill
 the rest of the grid. Offline and with friends you pick the game on cards, and one of the maps that suit it. Surprise me leaves both to luck. Everybody can give themselves a name and pick one of twelve pictures, which only their own device remembers.

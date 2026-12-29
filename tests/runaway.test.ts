@@ -5,18 +5,18 @@ import { readNews, writeNews } from '../src/net/wire';
 import { mapsFor, trackOf } from '../src/sim/maps';
 import { runaway } from '../src/sim/maps/runaway';
 import { byRails, crossings, onRails, RAIL_Y } from '../src/sim/maps/runawayroute';
-import { MINE, mineEnds, railBridges, ROOM } from '../src/sim/maps/runawayworks';
+import { guards, MINE, mineEnds, railBridges, ROOM } from '../src/sim/maps/runawayworks';
 import { MIRE } from '../src/sim/mire';
 import { placesOf } from '../src/sim/pickups';
 import { buildProps, shapeOf } from '../src/sim/props';
 import { initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import { DERAIL, NOTICE, railClear, Timetable, TRAIN, type Car } from '../src/sim/railway';
 import { roofed } from '../src/sim/roofs';
-import type { Track } from '../src/sim/track';
+import type { Route, Track } from '../src/sim/track';
 import { v3, type V3 } from '../src/sim/vec';
 import type { VehicleKind } from '../src/sim/vehicle';
 import { on, pointAt, run } from './alone';
-import { hold, KINDS, start } from './leap';
+import { hold, holes, KINDS, pour, start } from './leap';
 import { mistakes } from './maps/check';
 
 // Physics takes a while on a busy machine.
@@ -58,10 +58,67 @@ const types = (all: RaceEvent[]): string[] => all.map((e) => e.type);
 describe('the roads', () => {
   test('have no mistakes, and are the ones of the design', () => {
     expect(mistakes(track)).toEqual([]);
-    expect(net.finish).toBe(2200);
-    expect(net.ways).toHaveLength(18);
-    expect(Object.keys(net.places).filter((p) => net.ways.filter((w) => w.from === p).length > 1)).toHaveLength(5);
-    expect(net.ways.filter((w) => w.gap).map((w) => [w.name, w.gap!.length])).toEqual([['wash', 22], ['flyover', 24], ['rim road', 34], ['trestle', 24]]);
+    expect(net.finish).toBe(2267.5);
+    expect(net.ways).toHaveLength(16);
+    expect(Object.keys(net.places).filter((p) => net.ways.filter((w) => w.from === p).length > 1)).toEqual(['leap', 'train', 'gulch', 'bridge', 'cliff', 'top']);
+    expect(net.ways.flatMap((w) => holes(w).map((h) => [w.name, h.length]))).toEqual([['main 2', 43], ['main 8', 8], ['main 8', 8], ['flyover', 32], ['mine', 9], ['big drop', 51]].map(([name, long]) => [name, expect.closeTo(long as number, 0)]));
+    // Half of its width, how long it is, and its middle point.
+    const drawn: [name: string, half: number, long: number, mid: [number, number, number]][] = [
+      ['main 1', 6.5, 249, [-165, 164, 24]],
+      ['main 2', 6.5, 170, [28.6, 138, 20.5]],
+      ['main 3', 6.5, 122, [143.9, 106.9, 25.9]],
+      ['main 4', 6.5, 354, [228.2, 17.8, 24]],
+      ['main 5', 6.5, 375, [151.7, -169.6, 33]],
+      ['main 6', 6.5, 259, [5.6, 31.8, 7]],
+      ['main 7', 6.5, 264, [-77, -141.5, 37.8]],
+      ['main 8', 6.5, 304, [-184, -12.2, 24]],
+      ['main 9', 6.5, 168, [-296.2, 126.6, 24]],
+      ['ford', 4.5, 261, [23, 211.6, 7.5]],
+      ['flyover', 5.2, 368, [126.3, -89, 24]],
+      ['mine', 4.8, 309, [165.5, -114, 25.2]],
+      ['trestle', 4, 204, [5.5, -12, 24]],
+      ['rim road', 4, 308, [-71, -210.1, 38.9]],
+      ['big drop', 5.2, 309, [-150, 15.4, 35.6]],
+      ['start road', 6, 257, [-147.2, 208.2, 24]],
+    ];
+    for (const [name, half, long, mid] of drawn) {
+      const w = net.ways.find((q) => q.name === name)!;
+      expect(w.half, name).toBe(half);
+      w.points[w.points.length >> 1].forEach((v, i) => expect(Math.abs(v - mid[i]), name).toBeLessThan(1));
+      expect(Math.abs(route(name).samples.at(-1)!.d - long), name).toBeLessThan(2);
+    }
+  });
+
+  test('wind, with hairpins, climb a mesa, and are straight for long only before a big leap', () => {
+    /** How far a road turns over the next `reach` metres, in degrees. */
+    const turns = (r: Route, reach: number): number[] => r.samples.map((_, i) => {
+      let sum = 0;
+      for (let k = i; k < Math.min(r.samples.length - 1, i + Math.round(reach / r.step)); k++) { const [a, b] = [r.samples[k], r.samples[k + 1]]; sum += Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz); }
+      return (Math.abs(sum) * 180) / Math.PI;
+    });
+    const main = track.routes.filter((r) => r.name.startsWith('main'));
+    const all = main.reduce((sum, r) => sum + r.samples.slice(1).reduce((n, p, i) => n + Math.acos(Math.min(1, p.tx * r.samples[i].tx + p.tz * r.samples[i].tz)), 0), 0);
+    expect((all * 180) / Math.PI / (track.length / 100)).toBeGreaterThan(65);
+    // Round the river, twice up the cliff, on the way to the train, and in the west.
+    expect(main.filter((r) => Math.max(...turns(r, 100)) > 130).length).toBeGreaterThanOrEqual(5);
+    for (const r of track.routes.filter((q) => !q.start && !holes(net.ways.find((w) => w.name === q.name)!).some((h) => h.length > 20))) {
+      const near = turns(r, 20);
+      let [from, longest] = [0, 0];
+      r.samples.forEach((p, i) => { if (near[i] > 3) from = p.d; longest = Math.max(longest, p.d - from); });
+      expect(longest, r.name).toBeLessThan(145);
+    }
+    const high = main.flatMap((r) => r.samples.map((p) => p.y));
+    expect(Math.max(...high) - Math.min(...high)).toBeGreaterThan(44);
+  });
+
+  test('have a wide way beside every narrow one, and run beside the train for more than 130 metres', () => {
+    for (const w of net.ways.filter((q) => !q.name.startsWith('main') && !q.start)) {
+      const wide = net.ways.find((q) => q.name.startsWith('main') && q.from === w.from)!;
+      expect([wide.to, wide.half], w.name).toEqual([w.to, 6.5]);
+      expect(w.half, w.name).toBeLessThan(5.5);
+    }
+    const near = route('main 4').samples.filter((p) => p.s < east.d && Math.abs(byRails(p.x, p.z)[1]) < 22);
+    expect(near.at(-1)!.d - near[0].d).toBeGreaterThan(130);
   });
 
   test('can be picked for a race and for Hardcore, and have music', () => {
@@ -70,33 +127,33 @@ describe('the roads', () => {
   });
 
   test('pass over the train and below it with room to spare', () => {
-    for (const name of ['flyover', 'trestle']) {
-      for (const p of route(name).samples) if (p.solid && Math.abs(byRails(p.x, p.z)[1]) < p.half + TRAIN.wide) expect(p.y - 0.9 - RAIL_Y - TRAIN.high, `${name} at ${p.d.toFixed()}`).toBeGreaterThan(0.3);
+    for (const name of ['flyover', 'big drop']) {
+      const over = route(name).samples.filter((p) => Math.abs(byRails(p.x, p.z)[1]) < p.half + TRAIN.wide && p.y > RAIL_Y + 2);
+      expect(over.length, name).toBeGreaterThan(2);
+      for (const p of over) if (p.solid) expect(p.y - 0.9 - RAIL_Y - TRAIN.high, `${name} at ${p.d.toFixed()}`).toBeGreaterThan(0.3);
     }
-    for (const name of ['underpass', 'culvert']) {
-      const under = route(name).samples.filter((p) => Math.abs(byRails(p.x, p.z)[1]) < 4);
-      expect(under.length).toBeGreaterThan(2);
-      for (const p of under) expect(RAIL_Y - p.y, name).toBeGreaterThan(6);
-    }
+    const under = route('main 6').samples.filter((p) => Math.abs(byRails(p.x, p.z)[1]) < 4);
+    expect(under.length).toBeGreaterThan(4);
+    for (const p of under) expect(RAIL_Y - p.y).toBeGreaterThan(6);
     // No leg of a bridge stands where the train runs.
     for (const d of track.decks) for (const p of d.piers) expect(Math.abs(byRails(p.x, p.z)[1])).toBeGreaterThan(TRAIN.wide / 2 + 2);
   });
 
   test('take whoever leaps with a boost back to the ground on the road, in every vehicle', () => {
-    for (const { name, gap } of net.ways.filter((w) => w.gap)) for (const kind of KINDS) {
+    for (const { name, gap } of net.ways.flatMap((w) => holes(w).filter((h) => h.length > 20).map((h) => ({ name: w.name, gap: h })))) for (const kind of KINDS) {
       const race = new Race(track, [kind], 3, 1, 1);
       const ro = route(name);
-      const land = gap!.d + gap!.length;
+      const land = gap.d + gap.length;
       const me = start(race, ro, 0, 22);
       let [down, back] = [false, false];
       while (race.time < 25 && !down && !back) {
-        const d = hold(me, ro, (at) => at > gap!.d - 70 && at < land);
-        if (d > gap!.d - 50 && d < gap!.d) Object.assign(me, { fuel: 1 }).controls.boost = true;
+        const d = hold(me, ro, (at) => at > gap.d - 70 && at < land);
+        if (d > gap.d - 50 && d < gap.d) Object.assign(me, { fuel: 1 }).controls.boost = true;
         race.step();
         back = race.events.some((e) => e.type === 'reset' || e.type === 'thrown');
         race.events = [];
         const { pos, grounded } = me.vehicle;
-        if (!grounded || d < gap!.d + 5) continue;
+        if (!grounded || d < gap.d + 5) continue;
         // On the rim they may come down on the main road, which is right beside theirs.
         const near = track.routes.flatMap((r) => r.samples).reduce((a, q) => (q.solid && hypot(q.x - pos.x, (q.y - pos.y) * 3, q.z - pos.z) < hypot(a.x - pos.x, (a.y - pos.y) * 3, a.z - pos.z) ? q : a));
         expect(d, `${kind} on the ${name}`).toBeGreaterThan(land);
@@ -109,19 +166,123 @@ describe('the roads', () => {
     }
   });
 
-  test('hold whoever takes the rim road flat out', () => {
-    for (const kind of KINDS) {
-      const race = new Race(track, [kind], 3, 1, 1);
-      const ro = route('rim road');
-      const me = start(race, ro, 0, 34);
+  test.each([false, true])('let every vehicle through, round all hairpins and over the narrow ways, when somebody lifts their foot for bends (rain: %s)', (wet) => {
+    for (const kind of KINDS) for (const ro of track.routes) {
+      const race = new Race(track, [kind], 3, 9, 1);
+      // Long before the train comes.
+      race.time = comes(race, ro.s0 < east.d ? east.u : west.u) + 12;
+      if (wet) pour(race);
+      // The run-up to the gorge is short. Everybody comes to it from a fast road.
+      const me = start(race, ro, 0, ro.name === 'main 2' ? 20 : 14);
+      const long = ro.samples.at(-1)!.d;
+      const lips = holes(net.ways.find((w) => w.name === ro.name)!).filter((h) => h.length > 20);
       let d = 0;
       const all: RaceEvent[] = [];
-      while (race.time < 20 && d < 185) {
-        d = hold(me, ro, () => true);
+      for (let t = 0; t < 60 && d < long - 6; t += 1 / 60) {
+        d = hold(me, ro, (at) => lips.some((h) => at > h.d - 70 && at < h.d));
         all.push(...run(race, 1 / 60));
       }
-      expect(d, kind).toBeGreaterThan(184);
-      expect(types(all).filter((t) => t === 'thrown' || t === 'reset'), kind).toEqual([]);
+      expect(d, `${kind} on ${ro.name}`).toBeGreaterThan(long - 6);
+      expect(types(all).filter((t) => t === 'thrown' || t === 'reset'), `${kind} on ${ro.name}`).toEqual([]);
+      race.dispose();
+    }
+  });
+
+  test('cost whoever falls off a few seconds, and strand nobody', () => {
+    for (const [name, d, side] of [['ford', 60, -1], ['trestle', 100, -1], ['rim road', 200, 1], ['main 7', 130, -1], ['main 2', 45, 1], ['big drop', 110, 1], ['main 6', 60, 1]] as const) for (const kind of ['jeep', 'tanker', 'bike'] as const) {
+      const p = pointAt(route(name), route(name).samples.find((q) => q.d >= d)!.s);
+      const race = new Race(track, [kind], 3, 3, 1);
+      race.time = comes(race, west.u) + 12;
+      const me = put(race, 0, name, p.s, side * (p.half + 2), 0);
+      me.bot = false;
+      const was = me.progress;
+      let [back, gain] = [0, 0];
+      run(race, 9, () => {
+        me.controls.throttle = 1;
+        const { vehicle: { pos, grounded } } = me;
+        const near = track.routes.flatMap((r) => r.samples).some((q) => q.solid && Math.hypot(q.x - pos.x, q.z - pos.z) < q.half && Math.abs(q.y - pos.y) < 2);
+        if (!back && grounded && near && !me.wait) [back, gain] = [race.time, me.progress - was];
+      });
+      const took = back - comes(race, west.u) - 12;
+      expect(back, `${kind} beside ${name}`).toBeGreaterThan(0);
+      expect(took, `${kind} beside ${name}`).toBeLessThan(7);
+      // They would have been faster on the road.
+      expect(gain, `${kind} beside ${name}`).toBeLessThan(took * 24);
+      race.dispose();
+    }
+  });
+
+  test('never put anybody back again and again who falls short of a leap', () => {
+    for (const { name } of net.ways.filter((w) => holes(w).length)) for (const kind of ['tanker', 'bike'] as const) for (const { d, length } of holes(net.ways.find((w) => w.name === name)!)) {
+      // Right before the hole, and in it, where a wreck stops counting.
+      for (const from of [-3, 6, 7]) {
+        const race = new Race(track, [kind], 3, 9, 1);
+        race.time = comes(race, west.u) + 12;
+        const me = start(race, route(name), d + from, 6);
+        if (from > 0) race.reset(me);
+        // Whoever is put back before it takes another run at it.
+        const all = run(race, 25, () => hold(me, me.route, () => me.route.name === name));
+        expect(types(all).filter((t) => t === 'reset').length, `${kind} on ${name} at ${d.toFixed()}`).toBeLessThan(3);
+        expect(me.progress + track.startS, `${kind} on ${name} at ${d.toFixed()}`).toBeGreaterThan(pointAt(route(name), route(name).samples.find((p) => p.d > d + length)!.s).s);
+        race.dispose();
+      }
+    }
+  });
+
+  test('put a wreck in the river back once, so that nobody waits twice', () => {
+    for (const [name, d, side] of [['trestle', 100, -1], ['main 6', 130, 1], ['main 6', 130, -1]] as const) for (const kind of ['jeep', 'bike'] as const) {
+      const p = route(name).samples.find((q) => q.d >= d)!;
+      const race = new Race(track, [kind], 3, 3, 1);
+      race.time = comes(race, west.u) + 12;
+      const me = put(race, 0, name, p.s, side * (p.half + 6));
+      me.bot = false;
+      run(race, 0.4);
+      race.throwRider(me);
+      const all = run(race, 9);
+      expect(types(all).filter((t) => t === 'reset'), `${kind} beside ${name}, ${side}`).toHaveLength(1);
+      race.dispose();
+    }
+  });
+
+  test('put nobody back on the brink of a landing', () => {
+    for (const d of [150, 153, 155, 156, 158, 160]) for (const kind of KINDS) {
+      const race = new Race(track, [kind], 3, 9, 1);
+      race.time = comes(race, west.u) + 12;
+      const me = start(race, route('big drop'), d, 0);
+      race.reset(me);
+      const all = run(race, 6, () => hold(me, me.route, () => false));
+      expect(types(all).filter((t) => t === 'reset' || t === 'thrown'), `${kind} at ${d}`).toHaveLength(1);
+      expect(pointAt(route('big drop'), me.s).d, `${kind} at ${d}`).toBeGreaterThan(d + 15);
+      race.dispose();
+    }
+  });
+
+  test('gain nobody anything who cuts across the country, wherever that looks tempting', () => {
+    // From where to where, in metres along the two roads. All of them are much shorter than the road.
+    const cuts = [
+      ['main 3', 30, 'main 4', 90], ['main 3', 60, 'main 4', 90], ['main 3', 80, 'main 4', 50], ['main 2', 139, 'main 3', 70], ['ford', 251, 'main 3', 90],
+      ['main 4', 240, 'mine', 50], ['main 4', 290, 'mine', 50], ['flyover', 330, 'mine', 40], ['main 5', 20, 'main 5', 110], ['trestle', 120, 'main 7', 5],
+      ['flyover', 180, 'main 6', 40], ['main 6', 40, 'main 6', 220], ['main 7', 60, 'main 7', 200], ['main 8', 20, 'main 9', 40], ['main 8', 260, 'main 1', 20], ['main 9', 10, 'main 1', 150],
+    ] as const;
+    for (const [a, from, b, to] of cuts) for (const kind of ['buggy', 'bike'] as const) {
+      const [p, q] = [route(a).samples.find((o) => o.d >= from)!, route(b).samples.find((o) => o.d >= to)!];
+      const race = new Race(track, [kind], 3, 9, 1);
+      race.time = 30;
+      const me = put(race, 0, a, p.s);
+      me.bot = false;
+      me.vehicle.place(v3(p.x, p.y + 0.9, p.z), Math.atan2(q.x - p.x, q.z - p.z), 26);
+      const long = ((q.s - p.s) % track.length + track.length) % track.length;
+      const was = me.progress;
+      let there = false;
+      // The road takes a good driver this long, at 24 metres a second.
+      run(race, long / 24 - 0.7, () => {
+        const { vehicle: { pos, fwd } } = me;
+        const [x, z] = [q.x - pos.x, q.z - pos.z];
+        const l = hypot(x, z) || 1;
+        Object.assign(me.controls, { throttle: 1, steer: Math.max(-1, Math.min(1, ((fwd.x * z - fwd.z * x) / l) * 3)) });
+        there ||= l < 9 && Math.abs(pos.y - q.y) < 3.5 && me.progress - was > long - 14;
+      });
+      expect(there, `${kind} from ${a} to ${b}`).toBe(false);
       race.dispose();
     }
   });
@@ -140,6 +301,21 @@ describe('the scenery', () => {
       for (const q of roads) if (Math.abs(q.x - p.x) < 20) expect(hypot(q.x - p.x, q.z - p.z) - q.half).toBeGreaterThan(ROOM);
       expect(Math.abs(byRails(p.x, p.z)[1])).toBeGreaterThan(ROOM);
     }
+  });
+
+  test('has no boards where the train runs or where its cars slide', () => {
+    const times = new Timetable(3);
+    const jumps = times.jumps(200);
+    const sliding = Array.from({ length: 150 }, (_, i) => times.cars(jumps + i / 10, jumps).filter((c) => c.off)).flat();
+    for (const line of guards()) line.slice(1).forEach((b, i) => {
+      for (const k of [0, 0.5, 1]) {
+        const at = v3(line[i].x + (b.x - line[i].x) * k, 0, line[i].z + (b.z - line[i].z) * k);
+        const [u, side] = byRails(at.x, at.z);
+        // The main road below the high bridge has walls too, and the rails go over them.
+        if (Math.abs(b.y - RAIL_Y) < 4) expect(Math.abs(side), `rails at ${u.toFixed()}`).toBeGreaterThan(TRAIN.wide / 2 + 2);
+        for (const c of sliding) { const [far, off] = by(c, at); expect(Math.max(Math.abs(far) - TRAIN.long / 2, Math.abs(off) - TRAIN.wide / 2)).toBeGreaterThan(1); }
+      }
+    });
   });
 
   test('and everything else that is solid leaves the roads free', () => {
@@ -169,11 +345,11 @@ describe('the scenery', () => {
   });
 
   test('keeps rockslides out of the mine and off the bridges, and nothing to pick up lies where the train comes', () => {
-    for (const [name, d] of [['mine', 80], ['mine', 200], ['mine', 330], ['flyover', 110], ['trestle', 170]] as const) {
+    for (const [name, d] of [['mine', 45], ['mine', 140], ['mine', 225], ['ford', 100], ['trestle', 100], ['main 6', 130]] as const) {
       const p = route(name).samples.find((q) => q.d >= d)!;
       expect(roofed(runaway, p.x, p.z), name).toBe(true);
     }
-    for (const s of [250, 500, 1000, 1450, 2100]) {
+    for (const s of [250, 500, 1000, 1700, 2150]) {
       const p = pointAt(track.routes.find((r) => r.name.startsWith('main') && s >= r.s0 && s < r.s1)!, s);
       expect(roofed(runaway, p.x, p.z), `${s}`).toBe(false);
     }
@@ -228,14 +404,15 @@ describe('the timetable', () => {
       }
       expect(old.every((c) => hypot(c.vx, c.vz) < 0.01)).toBe(true);
       expect(old.filter((c) => c.off)).toHaveLength(DERAIL.cars);
-      // The others leave the road free, and no car comes near the bridge or the dip.
+      // The others leave the road free, and no car comes near any other road.
       const main = route('main 4').samples;
       for (const c of old) {
-        const gap = Math.min(...main.map((p) => hypot(p.x - c.x, p.z - c.z) - p.half));
+        // From the walls of the car to the edge of the road. The rails run right beside the road for a while.
+        const gap = Math.min(...main.map((p) => { const [a, b] = by(c, v3(p.x, 0, p.z)); return hypot(Math.max(0, Math.abs(a) - TRAIN.long / 2), Math.max(0, Math.abs(b) - TRAIN.wide / 2)) - p.half; }));
         if (c.off) expect(gap).toBeLessThan(0);
-        else expect(gap).toBeGreaterThan(TRAIN.long / 2);
+        else expect(gap).toBeGreaterThan(2.5);
       }
-      for (const name of ['flyover', 'underpass']) for (const p of route(name).samples) if (Math.abs(p.y - RAIL_Y) > 3) for (const c of old) if (c.off) expect(hypot(p.x - c.x, p.z - c.z) - p.half).toBeGreaterThan(2);
+      for (const r of track.routes) if (r.name !== 'main 4') for (const p of r.samples) for (const c of old) if (c.off) expect(hypot(p.x - c.x, p.z - c.z) - p.half, `${r.name} at ${p.d.toFixed()}`).toBeGreaterThan(2);
     }
   });
 
@@ -277,8 +454,8 @@ describe('the timetable', () => {
 describe('the train', () => {
   /** Somebody stands or drives beside the rails between the two crossings when a part of the train is there. `behind` is how far behind its front that is. */
   const meet = (kind: VehicleKind, behind: number, off: number, turn: number, speed: number, seconds: number, up = 0, each: (race: Race, me: Racer) => void = () => {}): { all: RaceEvent[]; me: Racer; race: Race } => {
-    const { race, me } = alone(kind, 'main 3', 560, 60);
-    const u = 640;
+    const { race, me } = alone(kind, 'main 4', 620, 60);
+    const u = 580;
     race.time = comes(race, u) + behind / 22;
     beside(race, me, u, off, turn, speed, up);
     // It carries them far away from the road, and nobody should put them back meanwhile.
@@ -326,14 +503,15 @@ describe('the train', () => {
     }
   });
 
-  test('leaves alone whoever is on a bridge above it or in a dip below it, and tells whoever leapt over it', () => {
-    for (const [name, up] of [['flyover', true], ['trestle', true], ['underpass', false], ['culvert', false]] as const) for (const kind of ['truck', 'bike'] as const) {
+  test('leaves alone whoever leaps over it or drives below its bridge, and tells whoever leapt', () => {
+    for (const [name, up] of [['flyover', true], ['big drop', true], ['main 6', false]] as const) for (const kind of ['truck', 'bike'] as const) {
       const ro = route(name);
-      const d = ro.samples.find((p) => (up ? !p.solid : Math.abs(byRails(p.x, p.z)[1]) < 2))!.d - 40;
+      const over = ro.samples.filter((p) => Math.abs(p.y - RAIL_Y) > 2 || !p.solid).reduce((a, p) => (Math.abs(byRails(p.x, p.z)[1]) < Math.abs(byRails(a.x, a.z)[1]) ? p : a));
+      const lip = up ? ro.samples.find((p) => !p.solid)!.d : over.d;
       const race = new Race(track, [kind], 3, 9, 1);
-      race.time = comes(race, name === 'flyover' || name === 'underpass' ? east.u : west.u) + 0.5;
-      const me = start(race, ro, d, 33);
-      const all = run(race, 4, () => hold(me, ro, () => true));
+      race.time = comes(race, byRails(over.x, over.z)[0]) + 0.5;
+      const me = start(race, ro, Math.max(0, lip - 45), up ? 33 : 18);
+      const all = run(race, 4, () => hold(me, ro, () => up));
       expect(types(all).filter((t) => ['train', 'brush', 'thrown', 'reset'].includes(t)), `${kind} on the ${name}`).toEqual([]);
       expect(types(all).filter((t) => t === 'hop'), `${kind} on the ${name}`).toHaveLength(up ? 1 : 0);
       race.dispose();
@@ -342,9 +520,9 @@ describe('the train', () => {
 
   test('is decided by the computer that drives a vehicle, and lets those be who have to wait or are out', () => {
     for (const how of [{ remote: true }, { wait: 5 }, { burn: 0.1 }, { outAt: 1, gone: true }]) {
-      const { race, me } = alone('jeep', 'main 3', 560, 60);
-      race.time = comes(race, 640) - 0.6;
-      beside(race, me, 640, 0, 0, 0);
+      const { race, me } = alone('jeep', 'main 4', 620, 60);
+      race.time = comes(race, 580) - 0.6;
+      beside(race, me, 580, 0, 0, 0);
       Object.assign(me, how);
       expect(types(run(race, 1)).filter((t) => t === 'train' || t === 'brush'), JSON.stringify(how)).toEqual([]);
       race.dispose();
@@ -352,9 +530,9 @@ describe('the train', () => {
   });
 
   test('gets along with wrecks, bombs and whoever has finished', () => {
-    const { race, me } = alone('truck', 'main 3', 560, 60);
-    race.time = comes(race, 640) - 0.5;
-    beside(race, me, 640, 0, 0, 12);
+    const { race, me } = alone('truck', 'main 4', 620, 60);
+    race.time = comes(race, 580) - 0.5;
+    beside(race, me, 580, 0, 0, 12);
     me.fuel = 1;
     me.controls.bomb = true;
     race.step();
@@ -362,9 +540,9 @@ describe('the train', () => {
     expect(types(run(race, 3))).not.toContain('train');
     expect(Number.isFinite(me.vehicle.pos.x)).toBe(true);
     race.dispose();
-    const done = alone('jeep', 'main 3', 560, 60);
-    done.race.time = comes(done.race, 640) - 0.5;
-    beside(done.race, done.me, 640, 0, 0, 0);
+    const done = alone('jeep', 'main 4', 620, 60);
+    done.race.time = comes(done.race, 580) - 0.5;
+    beside(done.race, done.me, 580, 0, 0, 0);
     done.me.finishedAt = 1;
     expect(types(run(done.race, 1))).not.toContain('train');
     done.race.dispose();
@@ -377,10 +555,8 @@ describe('the crash', () => {
       const { race, me } = alone(kind, 'main 4', 700, 60);
       crashed(race, 30);
       race.step();
-      const c = race.railway!.cars[1];
       const away = 14 + (speed * 0.3);
-      const y = track.heightAt(c.x - c.tx * away, c.z - c.tz * away);
-      me.vehicle.place(v3(c.x - c.tx * away, y + 0.9, c.z - c.tz * away), Math.atan2(c.tx, c.tz), speed);
+      put(race, 0, 'main 4', east.d + DERAIL.far - DERAIL.apart - away, -DERAIL.lane, speed);
       const all = run(race, 1.6, () => { if (!me.ragdoll) expect(inside(race, me.vehicle.pos), kind).toBe(false); });
       expect(all.filter((e) => e.type === 'train').map((e) => e.type === 'train' && e.crash), `${kind} at ${speed}`).toEqual(speed > 20 ? [true] : []);
       race.dispose();
@@ -433,7 +609,7 @@ test('nobody comes back on the rails, before a crossing that is about to shut, o
   const race = new Race(track, ['jeep'], 3, 3, 1);
   const [me] = race.racers;
   me.bot = false;
-  for (const [name, from, to] of [['main 4', 730, 900], ['main 7', 1850, 1930]] as const) for (let s = from; s < to; s += 9) for (const crash of [null, 0.5, 4, 40]) {
+  for (const [name, from, to] of [['main 4', 730, 900], ['main 8', 1890, 2010]] as const) for (let s = from; s < to; s += 9) for (const crash of [null, 0.5, 4, 40]) {
     race.time = comes(race, name === 'main 4' ? east.u : west.u, 100) - 5;
     race.calamity!.since = null;
     if (crash !== null) crashed(race, crash);
@@ -452,7 +628,7 @@ test('nobody comes back on the rails, before a crossing that is about to shut, o
 });
 
 test('whoever comes to rest just before a leap, or falls into the hole of one, goes back far enough for a run-up', () => {
-  for (const [name, off] of [['flyover', -6], ['wash', -6], ['wash', 1]] as const) {
+  for (const [name, off] of [['flyover', -4], ['big drop', -6], ['big drop', 1]] as const) {
     const race = new Race(track, ['truck'], 3, 3, 1);
     const lip = route(name).samples.find((p) => !p.solid)!;
     const me = put(race, 0, name, lip.s + off);
@@ -465,12 +641,12 @@ test('whoever comes to rest just before a leap, or falls into the hole of one, g
 });
 
 test('a bot that got behind the wall of the mine comes back to the road', () => {
-  const { race, me } = alone('bike', 'mine', 1330, 30, MINE.out + 1);
+  const { race, me } = alone('bike', 'mine', 1075, 30, MINE.out + 1);
   me.bot = true;
   let least = Infinity;
   run(race, 12, () => (least = Math.min(least, me.offTrack)));
   expect(least).toBeLessThan(0);
-  expect(me.s).toBeGreaterThan(1345);
+  expect(me.s).toBeGreaterThan(1090);
   race.dispose();
 });
 
@@ -480,9 +656,9 @@ describe('bots', () => {
     for (const late of [2, 4, 6]) {
       const race = new Race(track, [], late);
       race.time = comes(race, east.u, 60) - 8 + late;
-      const place = Object.keys(net.places).indexOf('east');
+      const place = Object.keys(net.places).indexOf('train');
       for (const r of race.racers) {
-        put(race, r.id, 'main 3', net.places.east - 40, 0, 26);
+        put(race, r.id, 'main 3', net.places.train - 40, 0, 26);
         r.vehicle.speed = 26;
         r.branchPick[place] = 0;
       }
@@ -505,7 +681,7 @@ describe('bots', () => {
       const race = new Race(track, [kind, kind], 3, 3, 2);
       race.time = comes(race, east.u, 60) - 4 + at;
       // Number 0 is reckless in the first lap.
-      put(race, 0, 'main 2', 200).wait = 99;
+      put(race, 0, 'main 2', 300).wait = 99;
       const me = put(race, 1, 'main 4', east.d - 105, 0, 28);
       me.bot = true;
       me.branchPick = me.branchPick.map(() => 0);
@@ -519,9 +695,9 @@ describe('bots', () => {
 });
 
 test('coal slows down light vehicles on the main road, and heavy ones plough through it', () => {
-  const [from] = runaway.rail!.coal.find(([c]) => c > net.places.mine)!;
+  const [[from]] = runaway.rail!.coal;
   const speed = (kind: VehicleKind, s: number): [speed: number, coal: number] => {
-    const { race, me } = alone(kind, 'main 6', s, 30, 0, 32);
+    const { race, me } = alone(kind, 'main 5', s, 30, 0, 32);
     const all = run(race, 1, () => (me.controls.throttle = 1));
     race.dispose();
     return [me.vehicle.speed, types(all).filter((t) => t === 'coal').length];

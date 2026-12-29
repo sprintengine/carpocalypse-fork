@@ -686,6 +686,9 @@ export class Race {
       const hole = route.samples.find((q) => !q.solid && q.d > d && q.d < d + RUN_UP && (track.lavaAt(q.x, q.z) > -Infinity || track.map.rail || track.map.shore || track.map.fair));
       if (hole && track.ahead(route, r.s, -behind, r.branchPick).solid) behind += d + RUN_UP - hole.d;
     }
+    // Right behind a hole the back wheels would hang over it.
+    const brink = (metres: number): boolean => !!track.net && track.ahead(route, r.s, metres, r.branchPick).solid && [2, 4, 6, 8, 10].some((k) => !track.ahead(route, r.s, metres - k, r.branchPick).solid);
+    while (brink(-behind)) behind -= 2;
     // Nobody can take a run-up from just before a gap, so whoever burns there goes on behind it.
     const run = r.burn ? route.samples.find((q) => !q.solid && q.s > r.s && q.d < track.sampleAt(route, r.s).d + 45) : undefined;
     let p = run ?? (track.net ? track.ahead(route, r.s, -behind, r.branchPick) : track.sampleAt(route, s));
@@ -703,7 +706,7 @@ export class Race {
     for (let back = 4; back < 170 && !this.safe(this.roadPoint(p, 0, 1.2), r.wait); back += 4) {
       const q = track.net ? track.ahead(route, from, 6 - behind - back, r.branchPick) : track.sampleAt(route, from - back);
       // The run-up to a leap has to stay long enough.
-      if (q.solid && (track.net || track.sampleAt(route, q.s + RUN_UP).solid)) p = q;
+      if (q.solid && !brink(-behind - back) && (track.net || track.sampleAt(route, q.s + RUN_UP).solid)) p = q;
     }
     return { route, p };
   }

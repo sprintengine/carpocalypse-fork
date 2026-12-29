@@ -11,9 +11,9 @@ import type { Gap, Ground, MapData, P, Way } from './map';
  */
 const GROUND = 6;
 /** The ground is drawn in tiles, so both have to be multiples of `COARSE` in `src/render/snow.ts`. */
-const HALF: [number, number] = [230, 760];
+const HALF: [number, number] = [230, 850];
 /** Where the flat ground ends in the north and in the south. */
-const [NORTH, SOUTH] = [-686, 324];
+const [NORTH, SOUTH] = [-770, 324];
 /** Every road runs along X, from here to the same distance on the other side. */
 export const REACH = 198;
 const LONG = REACH * 2;
@@ -73,12 +73,16 @@ export const JUMPS: Jump[] = [
   { name: 'Carnival cannon', z: -474, more: { deck: [214, 258] }, gap: { d: 230, length: 13, ramp: 12, rise: 1.4, deep: 0 }, path: [[0, 0], [125, 9.4], [206, 9.4], [230, 10.2], [243, 7.9], [264, 5.2], [300, 0]], from: 130, half: 5.5 },
   // The three high roads of Scrapyard City end alike.
   { name: 'Scrapyard high road', z: -530, more: {}, gap: { d: 230, length: 26, ramp: 16, rise: 1.6, deep: 0 }, path: [[0, 0], [125, 6.9], [230, 6.9], [256, 0.7], [276, 0]], from: 130, half: 5.5 },
-  // Runaway Train. Its two bridges over the rails end alike. People land much lower than they left on all of them but the first.
-  { name: 'Runaway Train wash', z: -558, more: { strips: [{ d: 104, lane: 0, top: 1.36 }] }, gap: { d: 150, length: 22, ramp: 16, rise: 2.2, deep: 3.5, climb: 24, sharp: true }, half: 5.5 },
-  { name: 'Runaway Train bridge', z: -586, more: { deck: [212, 266], strips: [{ d: 180, lane: 0, top: 1.16 }] }, gap: { d: 230, length: 24, ramp: 16, rise: 2, deep: 0 }, path: [[0, 0], [125, 7.5], [230, 7.5], [254, 5.9], [320, 5.9], [380, 0]], from: 130, half: 5.5 },
-  { name: 'Runaway Train rim road', z: -614, more: { deck: [212, 276], strips: [{ d: 180, lane: 0, top: 1.36 }] }, gap: { d: 230, length: 35, ramp: 16, rise: 2.4, deep: 3.5 }, path: [[0, 0], [125, 9], [230, 9], [265, 5], [285, 3], [320, 0]], from: 130, half: 5.5 },
+  // Runaway Train. People land lower than they left on all of these, and more than 16 metres lower below the mesa.
+  { name: 'Runaway Train gorge', z: -558, more: { strips: [-3.6, 0, 3.6].map((lane) => ({ d: 195, lane, top: 1.36 })) }, gap: { d: 230, length: 42, ramp: 18, rise: 3.2, deep: 3.5, sharp: true }, path: [[0, 0], [125, 7], [230, 7], [272, 4], [317, 0.5], [330, 0]], from: 130, half: 6.5 },
+  { name: 'Runaway Train flyover', z: -586, more: { strips: [{ d: 197, lane: 0, top: 1.24 }] }, gap: { d: 230, length: 32, ramp: 18, rise: 2.8, deep: 0, sharp: true }, path: [[0, 0], [125, 2], [197, 2.5], [230, 6.5], [262, 2], [308, 0.3], [320, 0]], from: 130, half: 5.5 },
+  { name: 'Runaway Train mesa', z: -614, more: { strips: [{ d: 182, lane: 0, top: 1.24 }] }, gap: { d: 230, length: 51, ramp: 18, rise: 1.5, deep: 0, sharp: true }, path: [[0, 0], [125, 27.8], [172, 28], [230, 29], [281, 12.6], [347, 1], [366, 0]], from: 130, half: 5.5 },
   { name: 'Storm Coast dry road', z: -642, more: {}, gap: { d: 230, length: 13, ramp: 16, rise: 1.6, deep: 0 }, path: [[0, 0], [125, 7.8], [230, 7.8], [243, 0.4], [263, 0]], from: 130, half: 5.5 },
   { name: 'Storm Coast wreck', z: -670, more: {}, gap: { d: 230, length: 23, ramp: 16, rise: 1.6, deep: 3.5, sharp: true }, path: [[0, 0], [125, 8], [230, 8], [253, 3.6], [273, 3], [320, 0]], from: 130, half: 5.5 },
+  // The small ones of Runaway Train: the two steps on the way down from the mesa, and the drop in the mine.
+  { name: 'Runaway Train first step', z: -698, more: {}, gap: { d: 230, length: 8, ramp: 10, rise: 0.4, slope: 1.6, sharp: true }, path: [[0, 0], [125, 28], [214, 28], [230, 26.5], [238, 22], [256, 19], [264, 14.5], [336, 0]], from: 130, half: 6.5 },
+  { name: 'Runaway Train second step', z: -726, more: {}, gap: { d: 230, length: 8, ramp: 10, rise: 0.4, slope: 1.6, sharp: true }, path: [[0, 0], [125, 28], [170, 27], [206, 23.6], [214, 22], [230, 19], [238, 13.9], [310, 0]], from: 130, half: 6.5 },
+  { name: 'Runaway Train mine', z: -754, more: {}, gap: { d: 230, length: 9, ramp: 10, rise: 0.8, slope: 1.6, sharp: true }, path: [[0, 0], [164, 0], [216, 7], [230, 7], [239, 2.5], [304, 1], [330, 0]], from: 130, half: 5.5 },
 ];
 /** The run-up of a jump starts here. */
 export const RUN_UP = -REACH + 8;

@@ -15,10 +15,10 @@ export class Mirror {
   private readonly cone = new THREE.Frustum();
   private seen = 0;
 
-  /** `hidden` are the things that are too small to matter in the water, and the water itself. */
-  constructor(private readonly track: Track, private readonly hidden: THREE.Object3D[]) {
+  /** `river` is the middle of it. `hidden` are the things that are too small to matter in the water, and the water itself. */
+  constructor(private readonly track: Track, river: { x: number; z: number }[], private readonly hidden: THREE.Object3D[]) {
     this.uniforms.uMirror.value = this.target.texture;
-    this.spots = track.river.filter((_, i) => i % 4 === 0).map((p) => new THREE.Vector3(p.x, WATER_Y + 0.4, p.z));
+    this.spots = river.filter((_, i) => i % 4 === 0).map((p) => new THREE.Vector3(p.x, WATER_Y + 0.4, p.z));
   }
 
   /** Whether any part of the river is near, on the screen, and not behind a hill. */
