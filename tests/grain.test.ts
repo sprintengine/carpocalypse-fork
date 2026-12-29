@@ -35,28 +35,59 @@ describe('getting them on the screen', () => {
     vi.resetModules();
   });
 
-  it.each([['fails', true], ['never answers', false]])('begins anyway when a worker %s', async (_, tells) => {
+  /** Starts with four cores, and with workers that `good` says something about: whether this one can draw this ground. `null` is no answer. */
+  async function start(good: (worker: number, kind: string) => boolean | null): Promise<{ fresh: typeof import('../src/render/surface'); isReady: () => boolean; asked: string[] }> {
     vi.useFakeTimers();
     vi.resetModules();
     const fresh = await import('../src/render/surface');
     Object.assign(fresh.quality, { size: 64 });
     let made = 0;
+    const asked: string[] = [];
     vi.stubGlobal('navigator', { hardwareConcurrency: 4 });
     vi.stubGlobal('Worker', class {
-      private readonly good = made++ > 0;
+      private readonly id = made++;
+      private gone = false;
       onmessage: ((e: unknown) => void) | null = null;
       onerror: (() => void) | null = null;
       postMessage({ kind, size }: { kind: (typeof GROUNDS)[number]; size: number }): void {
-        if (this.good) setTimeout(() => this.onmessage?.({ data: { kind, ...drawGrain(kind, size) } }), 100);
-        else if (tells) setTimeout(() => this.onerror?.(), 10);
+        asked.push(kind);
+        const can = good(this.id, kind);
+        if (can !== null) setTimeout(() => !this.gone && (can ? this.onmessage?.({ data: { kind, ...drawGrain(kind, size) } }) : this.onerror?.()), 100);
       }
-      terminate(): void {}
+      terminate(): void {
+        this.gone = true;
+      }
     });
     let ready = false;
     void fresh.drawSurfaces('canyon')!.then(() => (ready = true));
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(ready).toBe(true);
+    return { fresh, isReady: () => ready, asked };
+  }
+
+  it.each([['fails', false], ['never answers', null]])('gives the ground to another worker when one %s', async (_, how) => {
+    const { fresh, isReady, asked } = await start((id) => id > 0 || how);
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(isReady()).toBe(true);
+    // One was asked for twice, and the page drew none.
+    expect(asked.length).toBe(GROUNDS.length + 1);
+    expect(fresh.surfaces().drawn.size).toBe(GROUNDS.length);
     expect([...fresh.surfaces().sent].sort()).toEqual(['earth', 'grass', 'rock', 'sand']);
+  });
+
+  it.each([['fail', false], ['never answer', null]])('draws what the map shows on the page when all workers %s', async (_, how) => {
+    const { fresh, isReady } = await start(() => how);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(isReady()).toBe(true);
+    expect([...fresh.surfaces().drawn].sort()).toEqual(['earth', 'grass', 'rock', 'sand']);
+  });
+
+  it('does not lose more than two workers to one ground', async () => {
+    const { fresh, isReady, asked } = await start((_, kind) => kind !== 'rock');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(isReady()).toBe(true);
+    expect(asked.filter((k) => k === 'rock').length).toBe(2);
+    // The page drew that one, and a worker the rest.
+    expect(fresh.surfaces().drawn.size).toBe(GROUNDS.length);
+    expect(asked.length).toBe(GROUNDS.length + 1);
   });
 
   it('draws them on the page where there are no workers, and sends the others only to a map that shows them', async () => {

@@ -44,10 +44,13 @@ interface Made {
   wanted: GroundKind[];
   /** The pictures that the graphics card has made room for. */
   there: Set<THREE.Texture>;
-  /** What a worker did not manage. */
-  failed: Set<GroundKind>;
-  /** How many workers are drawing. */
-  workers: number;
+  /** How many workers have failed at a ground. */
+  failed: Map<GroundKind, number>;
+  /** How many workers are drawing, and how to wake those that have nothing to do or to send them away. */
+  busy: number;
+  /** Whether there is still a worker to start after all others have gone. */
+  spare: boolean;
+  idle: { wake: () => void; end: () => void }[];
   waits: { kinds: GroundKind[]; ready: () => void }[];
 }
 let made: Made | null = null;
@@ -63,7 +66,7 @@ function begin(): Made {
   hue.anisotropy = Math.max(1, quality.sharp / 4);
   const there = new Set<THREE.Texture>();
   for (const t of [form, hue]) t.onUpdate = () => void there.add(t);
-  return { form, hue, todo: [...GROUNDS], drawn: new Set(), sent: new Set(), wanted: [], there, failed: new Set(), workers: 0, waits: [] };
+  return { form, hue, todo: [...GROUNDS], drawn: new Set(), sent: new Set(), wanted: [], there, failed: new Map(), busy: 0, spare: true, idle: [], waits: [] };
 }
 
 /** Sends what the map shows and the graphics card does not have yet. What has room there already only gets the new ones. */
@@ -113,7 +116,7 @@ export function drawSurfaces(map: MapId): Promise<void> | null {
     for (let i = 0; i < cores; i++) work(m);
   }
   // Not at once, because the caller has a map to build.
-  setTimeout(alone, 0, m);
+  setTimeout(wake, 0, m);
   return done;
 }
 
@@ -133,13 +136,26 @@ function put(m: Made, kind: GroundKind, g: Grain | null): void {
   for (const { ready } of over) ready();
 }
 
+/** After this many workers have failed at a ground, no other one tries it. */
+const TRIES = 2;
+const mayTry = (m: Made, kind: GroundKind): boolean => (m.failed.get(kind) ?? 0) < TRIES;
+const isWaited = (m: Made, kind: GroundKind): boolean => m.waits.some(({ kinds }) => kinds.includes(kind));
+
 /**
- * The page draws what a map waits for and no worker can: what one of them has failed at, because the next one might fail too,
- * and everything where none is left. There is a pause after each. The rest can wait until a map shows it.
+ * Where no worker is left, the page draws what a map waits for, with a pause after each. The rest can wait until a map shows
+ * it. It never does so beside a worker, because both together might need more memory than there is.
  */
 function alone(m: Made): void {
-  const kind = m.todo.find((k) => (!m.workers || m.failed.has(k)) && m.waits.some(({ kinds }) => kinds.includes(k)));
-  if (!kind) return;
+  if (m.busy) return;
+  const kind = m.todo.find((k) => isWaited(m, k));
+  if (!kind) {
+    // Another worker may do the rest, so that the next map does not have to wait for the page.
+    if (m.spare && m.todo.some((k) => mayTry(m, k))) {
+      m.spare = false;
+      work(m);
+    }
+    return;
+  }
   m.todo.splice(m.todo.indexOf(kind), 1);
   let g: Grain | null = null;
   try {
@@ -149,6 +165,20 @@ function alone(m: Made): void {
   }
   put(m, kind, g);
   setTimeout(alone, 0, m);
+}
+
+/** What a worker does next. While a map waits, that is only what it waits for, so that nothing else holds it up. */
+function pick(m: Made): GroundKind | undefined {
+  const kind = m.todo.find((k) => mayTry(m, k) && (!m.waits.length || isWaited(m, k)));
+  if (kind) m.todo.splice(m.todo.indexOf(kind), 1);
+  return kind;
+}
+/** Those with nothing to do look again. They stay for as long as another one might fail, and go when nobody draws any more. */
+function wake(m: Made): void {
+  for (const { wake } of m.idle.splice(0)) wake();
+  if (m.busy) return;
+  for (const { end } of m.idle.splice(0)) end();
+  alone(m);
 }
 
 /** After twice this many milliseconds without an answer a worker counts as dead. The slowest ground needs about two seconds at the largest size. */
@@ -161,35 +191,42 @@ function work(m: Made): void {
   } catch {
     return;
   }
-  m.workers++;
   let now: GroundKind | undefined;
   let late = 0;
   const end = (): void => {
-    clearTimeout(late);
     worker.onmessage = worker.onerror = null;
     worker.terminate();
-    m.workers--;
-    if (now) {
-      m.todo.push(now);
-      m.failed.add(now);
-    }
-    alone(m);
   };
   const next = (): void => {
-    clearTimeout(late);
-    now = m.todo.find((k) => !m.failed.has(k));
-    if (!now) return end();
-    m.todo.splice(m.todo.indexOf(now), 1);
+    now = pick(m);
+    if (!now) return void m.idle.push({ wake: next, end });
+    m.busy++;
     worker.postMessage({ kind: now, size: quality.size });
     // A browser that runs out of memory may stop a worker without a word. After a computer has slept every clock has run out,
     // so an answer that is there already gets its turn first.
-    late = Number(setTimeout(() => (late = Number(setTimeout(end, PATIENCE))), PATIENCE));
+    // The second one to try the same has less time, because it is likely to end like the first.
+    const time = m.failed.has(now) ? PATIENCE / 3 : PATIENCE;
+    late = Number(setTimeout(() => (late = Number(setTimeout(fail, time))), time));
+  };
+  /** Nothing takes its place, because a lack of memory is the likeliest reason. */
+  const fail = (): void => {
+    clearTimeout(late);
+    end();
+    if (now) {
+      m.busy--;
+      m.failed.set(now, (m.failed.get(now) ?? 0) + 1);
+      m.todo.push(now);
+    } else m.idle = m.idle.filter((w) => w.end !== end);
+    wake(m);
   };
   worker.onmessage = ({ data }: MessageEvent<Grain & { kind: GroundKind }>) => {
+    clearTimeout(late);
+    m.busy--;
     put(m, data.kind, data);
     next();
+    wake(m);
   };
-  worker.onerror = end;
+  worker.onerror = fail;
   next();
 }
 
