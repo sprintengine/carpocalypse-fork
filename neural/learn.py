@@ -6,11 +6,12 @@ p = argparse.ArgumentParser()
 p.add_argument('--gym', required=True); p.add_argument('--keep', required=True)
 p.add_argument('--map', default='canyon,snowpark,cauldron,jungle,stormcoast,carnival,runaway'); p.add_argument('--kind', default='buggy,jeep,bike,truck,tanker')
 p.add_argument('--gyms', type=int, default=4); p.add_argument('--races', type=int, default=7); p.add_argument('--each', type=int, default=6)
-p.add_argument('--long', type=int, default=128); p.add_argument('--rounds', type=int, default=10**9)
+p.add_argument('--long', type=int, default=256); p.add_argument('--rounds', type=int, default=10**9)
 p.add_argument('--rate', type=float, default=3e-4); p.add_argument('--gamma', type=float, default=0.993)
-p.add_argument('--crowd', type=int, default=0, help='how many of three races have traffic'); p.add_argument('--wide', type=int, default=192); p.add_argument('--steps', type=float, default=4e7, help='the rate falls to a tenth over so many decisions')
+p.add_argument('--minutes', type=float, default=1e9, help='stops after so many minutes'); p.add_argument('--crowd', type=int, default=0, help='how many of three races have traffic'); p.add_argument('--wide', type=int, default=192); p.add_argument('--steps', type=float, default=4e7, help='the rate falls to a tenth over so many decisions')
 a = p.parse_args()
-SEES, DOES, LAM, CLIP, EPOCHS, BATCH = 187, 6, 0.95, 0.2, 6, 1024
+SEES, DOES, LAM, CLIP, EPOCHS, BATCH = 187, 6, 0.95, 0.2, 5, 2048
+LEAST = -1.4  # It never stops trying things out altogether.
 NAMES = a.map.split(',') + a.kind.split(',')
 MAPS = len(a.map.split(','))
 N, T = a.races * a.each, a.long
@@ -47,7 +48,7 @@ if os.path.exists(SAVE):
 
 def brain():
     pi = state['params']['pi']
-    return {'mean': state['mean'].tolist(), 'std': np.sqrt(state['var'] + 0.01).tolist(), 'spread': np.exp(np.asarray(state['params']['spread'])).tolist(),
+    return {'mean': state['mean'].tolist(), 'std': np.sqrt(state['var'] + 0.01).tolist(), 'spread': np.exp(np.maximum(LEAST, np.asarray(state['params']['spread']))).tolist(),
             'layers': [{'w': np.asarray(l['w']).ravel().tolist(), 'b': np.asarray(l['b']).tolist()} for l in pi]}
 def swap(path, write):
     write(path + '.new'); os.replace(path + '.new', path)
@@ -59,7 +60,7 @@ def save():
 
 def loss(params, x, act, odd, adv, ret, ent):
     out = run(params['pi'], x)
-    ls = jnp.clip(params['spread'], -2.5, 0.3)
+    ls = jnp.clip(params['spread'], LEAST, 0.3)
     e = (act[:, :2] - out[:, :2]) / jnp.exp(ls)
     new = (-e * e / 2 - ls - 0.9189385332).sum(1)
     lp, ln = jax.nn.log_sigmoid(out[:, 2:]), jax.nn.log_sigmoid(-out[:, 2:])
@@ -99,7 +100,8 @@ def take(g, *shape):
     if len(b) < size: raise SystemExit('a gym has stopped')
     return np.frombuffer(b, np.float32).reshape(shape)
 
-last = time.time(); log = open(f'{a.keep}/log.jsonl', 'a')
+pace = a.rate
+began = last = time.time(); log = open(f'{a.keep}/log.jsonl', 'a')
 dump(f'{a.keep}/history-{state["round"]:05d}.json')
 for _ in range(a.rounds):
     msg = json.dumps(brain()).encode()
@@ -122,9 +124,11 @@ for _ in range(a.rounds):
     n = adv.size; part = min(1.0, state['made'] / a.steps)
     for _e in range(EPOCHS):
         order = rng.permutation(n)[: n // BATCH * BATCH].reshape(-1, BATCH)
-        p_, m_, u_, kl = epoch(state['params'], state['m'], state['u'], state['t'], data, order, a.rate * (1 - 0.9 * part), 0.002 * (1 - part))
+        p_, m_, u_, kl = epoch(state['params'], state['m'], state['u'], state['t'], data, order, pace, 0.003 * (1 - part))
         state.update(params=p_, m=m_, u=u_, t=state['t'] + len(order))
         if kl > 0.03: break
+    # Bigger steps while they change little, and smaller ones when they change a lot.
+    pace = float(np.clip(pace * (0.8 if kl > 0.016 else 1.1 if kl < 0.008 else 1), 3e-5, a.rate))
     # What it sees is measured anew after the round, so that a round uses one measure throughout.
     s = see[:, :-1].reshape(-1, SEES).astype(np.float64); c, k = state['count'], len(s)
     d = s.mean(0) - state['mean']; tot = c + k
@@ -133,11 +137,13 @@ for _ in range(a.rounds):
     state['made'] += n; state['round'] += 1
     now = time.time(); state['hours'] += (now - last) / 3600
     row = {'round': state['round'], 'made': state['made'], 'hours': round(state['hours'], 4), 'pace': round(float(sums[0] / sums[1]), 2), 'falls_per_km': round(float(sums[2] / max(1, sums[0]) * 1000), 2),
-           'each': {n: [round(float(q[0] / max(1, q[1])), 1), round(float(q[2] / max(1, q[0]) * 1000), 2)] for n, q in zip(NAMES, each)}, 'driven_h': round(float(sums[1] / 3600), 3), 'kl': round(float(kl), 4), 'spread': np.exp(np.asarray(state['params']['spread'])).round(2).tolist(), 'fits': round(float(1 - np.var(ret - v[:, :-1]) / np.var(ret)), 2), 'sim_s': round(mid - last, 2), 'learn_s': round(now - mid, 2)}
+           'each': {n: [round(float(q[0] / max(1, q[1])), 1), round(float(q[2] / max(1, q[0]) * 1000), 2)] for n, q in zip(NAMES, each)}, 'driven_h': round(float(sums[1] / 3600), 3), 'kl': round(float(kl), 4), 'rate': round(pace, 6), 'spread': np.exp(np.asarray(state['params']['spread'])).round(2).tolist(), 'fits': round(float(1 - np.var(ret - v[:, :-1]) / np.var(ret)), 2), 'sim_s': round(mid - last, 2), 'learn_s': round(now - mid, 2)}
     last = now
     log.write(json.dumps(row) + '\n'); log.flush()
     if state['round'] % 10 == 0: print(json.dumps(row).replace('"', ''), flush=True)
     r = state['round']
     if r in (5, 10, 20, 30, 40, 60, 80, 100, 130, 160, 200, 250) or r % 100 == 0: dump(f'{a.keep}/history-{r:05d}.json')
     if r % 40 == 0: save()
+    if now - began > a.minutes * 60: break
 save()
+for g in gyms: g.stdin.close()
