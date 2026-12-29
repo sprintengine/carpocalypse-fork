@@ -8,6 +8,7 @@ import { gearFrom, looksOf, type Gear } from '../sim/gear';
 import { heistOf } from '../sim/heist';
 import { OUTBREAK } from '../sim/infected';
 import { isMap, mapAfter, modeOn, trackOf, type MapId, type Mode } from '../sim/maps';
+import { newSeed } from '../sim/weather';
 import { teamed, teamOf } from '../sim/teams';
 import { PACE, type VehicleKind } from '../sim/vehicle';
 import { choicesAfter, winner, type Ballot, type Choice } from './ballot';
@@ -112,6 +113,8 @@ export class Room {
   private readonly players: Player[] = [];
   private race: Race | null = null;
   private seed = 0;
+  /** The last race had bad weather, so the next one stays dry. */
+  private stormy = false;
   private acc = 0;
   private last = 0;
   private steps = 0;
@@ -595,7 +598,7 @@ export class Room {
     this.goAt = null;
     for (const p of this.players) Object.assign(p, { ready: false, watch: 'no' });
     this.doneAt = null;
-    this.seed = (Math.random() * 1e9) | 0;
+    this.seed = newSeed(this.stormy);
     const grid = this.grid();
     const crew = crewed(this.mode) ? seats(grid) : null;
     this.sides = crew?.map((s) => s.side) ?? [];
@@ -607,6 +610,7 @@ export class Room {
     this.late = [];
     this.had.clear();
     this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode, this.sides, this.gears);
+    this.stormy = !!this.race.weather;
     this.openVote();
     this.last = this.now();
     this.acc = this.steps = 0;

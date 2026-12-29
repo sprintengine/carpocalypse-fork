@@ -192,8 +192,10 @@ export type Skulls = 1 | 2 | 3;
 /** Everything about a map that the race itself needs. It has no browser code, because the server uses it too. */
 export interface MapData {
   name: string;
-  /** What may come down late in a race. */
+  /** What may come down late in a race. Without it the map always stays dry. */
   weather?: 'rain' | 'snow';
+  /** How well tyres hold in that weather, compared with before. Without it, the usual number for rain or snow counts. */
+  slick?: number;
   /** How hard it is. A race on a harder map earns more points. A map for capture the flag has none. */
   skulls?: Skulls;
   /** One line about it, for the map screen. */

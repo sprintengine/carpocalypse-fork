@@ -2,35 +2,42 @@ import * as THREE from 'three';
 import { clamp, smoothstep } from '../sim/noise';
 import type { MapId } from '../sim/maps';
 import type { Sky, Strike } from '../sim/weather';
-import { GREY } from './dome';
+import { DAMP, GREY } from './dome';
+import { Rime } from './rime';
 import type { Air } from './stage';
 
 /** The box around the camera that is full of drops, in metres. Whatever leaves it on one side comes back on the other. */
 const BOX = new THREE.Vector3(44, 26, 44);
-/** How many there are, on a good graphics card and on a phone. How fast they fall, how the wind drives them, how wide and long each is, and how much of the view is left when it comes down in full. */
+/**
+ * How many there are, on a good graphics card and on a phone. How fast they fall, how the wind drives them, how wide and long each is, and how much of the view is left when it comes down in full.
+ * Players feel sick when big drops rush past, so each one is about as thin as a pixel and mostly see-through.
+ */
 const LOOKS = {
-  rain: { many: [5200, 1700], fall: [5, -26, 2.5], wide: 0.016, long: 0.95, alpha: 0.42, colour: '#dbe8f2', haze: '#7e8c98', far: 0.42, sun: 0.22, light: 0.86 },
-  snow: { many: [6000, 2000], fall: [4.5, -4.2, 2], wide: 0.055, long: 0.055, alpha: 0.85, colour: '#ffffff', haze: '#c3ced9', far: 0.3, sun: 0.35, light: 0.95 },
+  rain: { many: [5200, 1700], fall: [3, -22, 1.5], wide: 0.0011, long: 0.5, alpha: 0.26, colour: '#dbe8f2', haze: '#7e8c98', far: 0.42, sun: 0.22, light: 0.86 },
+  snow: { many: [6000, 2000], fall: [2.6, -3.2, 1.2], wide: 0.0021, long: 0.0021, alpha: 0.5, colour: '#ffffff', haze: '#c3ced9', far: 0.3, sun: 0.35, light: 0.95 },
 } as const;
+/**
+ * What keeps the view calm. Nothing is drawn nearer to the camera than `near` metres, and it is there in full from `full` metres on.
+ * The drops go along with the camera for `carried` of its way. So rain falls straight down on whoever stands still and comes
+ * towards whoever drives, but not quite as hard as it really would. At `fast` metres per second only `streak` of it is left,
+ * because that is when there are the most streaks.
+ * In the middle of the screen, where the road is, only `middle` of them is left.
+ */
+const CALM = { near: 5, full: 11, carried: { rain: 0.25, snow: 0.8 }, fast: 36, streak: 0.65, middle: 0.35 };
 
 /**
  * What the storm is like on a map. `blow` is how much harder than usual the wind drives what falls, `gusts` is how much that
  * comes and goes, `thick` is how much of the view is left compared with other storms, and `tint` is the colour that the clouds take on.
  */
 interface Storm { blow: number; gusts: number; thick: number; tint?: string; bolt: string }
-const PLAIN: Storm = { blow: 1.4, gusts: 0.4, thick: 1, bolt: '#dfe9ff' };
+const PLAIN: Storm = { blow: 1, gusts: 0.3, thick: 1, bolt: '#dfe9ff' };
 const STORMS: Partial<Record<MapId, Storm>> = {
-  // A thunderstorm over the desert, with dust in it.
-  canyon: { blow: 1.8, gusts: 0.5, thick: 1, tint: '#8d7a6c', bolt: '#e9e2ff' },
   // A warm downpour that falls nearly straight.
-  jungle: { blow: 0.5, gusts: 0.2, thick: 0.95, tint: '#6f8474', bolt: '#e4f2ff' },
+  jungle: { blow: 0.4, gusts: 0.2, thick: 0.95, tint: '#6f8474', bolt: '#e4f2ff' },
   // The wind drives the snow along the slope.
-  snowpark: { blow: 3.4, gusts: 0.6, thick: 0.9, bolt: '#ffffff' },
-  // Ash and smoke, lit from below.
-  cauldron: { blow: 1.2, gusts: 0.3, thick: 1, tint: '#7a5648', bolt: '#ffd9c4' },
-  carnival: { blow: 1.2, gusts: 0.4, thick: 1, tint: '#6a64a0', bolt: '#d9d2ff' },
-  runaway: { blow: 2.4, gusts: 0.6, thick: 1, bolt: '#e3ecff' },
-  stormcoast: { blow: 3, gusts: 0.6, thick: 1, bolt: '#dcecff' },
+  snowpark: { blow: 2.2, gusts: 0.4, thick: 0.9, bolt: '#ffffff' },
+  runaway: { blow: 1.2, gusts: 0.4, thick: 1, bolt: '#e3ecff' },
+  stormcoast: { blow: 1.5, gusts: 0.4, thick: 1, bolt: '#dcecff' },
 };
 /** How much of the grey the clouds bring on their own. The rest comes with the rain. */
 const CLOUDS = 0.62;
@@ -47,6 +54,10 @@ export class WeatherModel {
   private readonly drops: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private readonly clouds: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private readonly before = new THREE.Vector3();
+  private readonly went = new THREE.Vector3();
+  /** How fast the camera goes. It is smooth, so that the streaks do not shiver when the camera does. */
+  private readonly speed = new THREE.Vector3();
+  private readonly rime: Rime | null;
   private readonly haze: THREE.Color;
   private readonly gone = new THREE.Vector3();
   private readonly storm: Storm;
@@ -59,7 +70,8 @@ export class WeatherModel {
   /** How much gets past the roof over the camera, from 0 to 1. */
   private open = 1;
 
-  constructor(what: Sky, map: MapId, air: Air, lean: boolean, private readonly calm: () => boolean) {
+  constructor(private readonly what: Sky, map: MapId, air: Air, lean: boolean, private readonly calm: () => boolean, /** Whether the picture itself gets blurred at the edges. */ filmed: boolean) {
+    this.rime = what === 'snow' || !filmed ? new Rime(what) : null;
     const look = (this.look = LOOKS[what]);
     const storm = (this.storm = STORMS[map] ?? PLAIN);
     this.pale = new THREE.Color(storm.bolt);
@@ -75,10 +87,10 @@ export class WeatherModel {
     shape.instanceCount = n;
     this.drops = new THREE.Mesh(shape, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { uGone: { value: this.gone }, uEye: { value: new THREE.Vector3() }, uWay: { value: new THREE.Vector3(0, -1, 0) }, uMuch: { value: 0 }, uColour: { value: new THREE.Color(look.colour) }, uTime: { value: 0 } },
+      uniforms: { uGone: { value: this.gone }, uEye: { value: new THREE.Vector3() }, uWay: { value: new THREE.Vector3(0, -1, 0) }, uMuch: { value: 0 }, uThin: { value: 1 }, uColour: { value: new THREE.Color(look.colour) }, uTime: { value: 0 } },
       vertexShader: `
         attribute vec4 aSeed;
-        uniform vec3 uGone, uEye, uWay; uniform float uMuch, uTime;
+        uniform vec3 uGone, uEye, uWay; uniform float uMuch, uTime, uThin;
         varying float vA; varying vec2 vAt;
         const vec3 BOX = vec3(${[BOX.x, BOX.y, BOX.z].map((v) => v.toFixed(1)).join(', ')});
         void main() {
@@ -88,13 +100,15 @@ export class WeatherModel {
           at = mod(at - uEye + BOX * 0.5, BOX) - BOX * 0.5;
           float far = length(at);
           vec3 side = normalize(cross(uWay, at) + vec3(1e-4));
-          float wide = ${look.wide.toFixed(3)} * (0.3 + far * 0.09);
+          // It is equally thin on the screen, however far away it is.
+          float wide = ${look.wide.toFixed(4)} * far;
           vec3 p = at + side * position.x * wide + ${what === 'snow' ? 'normalize(cross(side, at)) * (position.y * 2.0 - 1.0) * wide' : `uWay * (position.y - 0.5) * ${look.long.toFixed(2)}`};
           vAt = vec2(position.x, position.y * 2.0 - 1.0);
           // Nothing pops up at the edge of the box, or hangs right in front of the eye.
           vec3 edge = abs(at) / (BOX * 0.5);
-          vA = step(aSeed.w, uMuch) * (1.0 - smoothstep(0.75, 1.0, max(edge.x, max(edge.y, edge.z)))) * smoothstep(1.2, 3.5, far);
+          vA = uThin * step(aSeed.w, uMuch) * (1.0 - smoothstep(0.75, 1.0, max(edge.x, max(edge.y, edge.z)))) * smoothstep(${CALM.near.toFixed(1)}, ${CALM.full.toFixed(1)}, far);
           gl_Position = projectionMatrix * viewMatrix * vec4(p + uEye, 1.0);
+          vA *= mix(${CALM.middle.toFixed(2)}, 1.0, smoothstep(0.15, 0.85, length(gl_Position.xy / max(gl_Position.w, 0.01))));
         }`,
       fragmentShader: `
         uniform vec3 uColour; varying float vA; varying vec2 vAt;
@@ -132,9 +146,9 @@ export class WeatherModel {
             float side = dot(d.xz, vec2(-way.y, way.x)) / max(length(d.xz), 0.05);
             float crook = (noise(vec2(up * 26.0 / top * 0.3, uBolt.z)) - 0.5) * 0.30 * top + (noise(vec2(up * 90.0 / top * 0.3, uBolt.z + 9.0)) - 0.5) * 0.09 * top;
             float fork = (noise(vec2(up * 40.0 / top * 0.3, uBolt.z + 3.0)) - 0.5) * 0.16 * top + (top * 0.62 - up) * 0.55;
-            float wide = 0.0035 + 0.006 * top;
+            float wide = 0.002 + 0.005 * top;
             float line = smoothstep(wide, 0.0, abs(side - crook)) + 0.35 * smoothstep(wide * 5.0, 0.0, abs(side - crook));
-            line += step(up, top * 0.62) * step(top * 0.2, up) * 0.6 * smoothstep(wide * 0.7, 0.0, abs(side - crook - fork));
+            line += step(up, top * 0.62) * step(top * 0.2, up) * 0.6 * smoothstep(wide * 1.5, 0.0, abs(side - crook - fork));
             line *= step(0.0, ahead) * smoothstep(top, top * 0.8, up) * step(0.0, top - up);
             c = mix(c, uPale * 1.6, clamp(line * smoothstep(0.05, 0.4, uLit) * uBolt.w * 4.0, 0.0, 1.0));
             a = max(a, clamp(line * uLit * 3.0, 0.0, 1.0));
@@ -158,6 +172,8 @@ export class WeatherModel {
     this.lit = strike ? (this.calm() ? glow : flash)(strike.ago) * clamp(1.15 - strike.far / 2600, 0.2, 1) : 0;
     this.group.visible = this.grey > 0;
     this.drops.visible = much > 0;
+    this.rime?.show(much);
+    DAMP.value = this.what === 'rain' ? much : much * 0.5;
     if (!this.grey) return;
     this.time += dt;
     this.open = THREE.MathUtils.clamp(this.open + (covered ? -dt : dt) * 4, 0, 1);
@@ -166,14 +182,18 @@ export class WeatherModel {
     const wind = blow * (1 + gusts * (Math.sin(this.time * 0.9) * 0.6 + Math.sin(this.time * 2.3 + 1) * 0.4));
     const [x, y, z] = [this.look.fall[0] * wind, this.look.fall[1], this.look.fall[2] * wind];
     this.gone.set(this.gone.x + x * dt, this.gone.y + y * dt, this.gone.z + z * dt);
-    const { uEye, uWay, uMuch, uTime } = this.drops.material.uniforms;
+    const { uEye, uWay, uMuch, uTime, uThin } = this.drops.material.uniforms;
     // Drops lean towards whoever drives into them.
     const way = uWay.value as THREE.Vector3;
-    const pace = this.before.distanceTo(eye) < 8 && dt > 0 ? 0.45 / dt : 0;
-    way.set(x - (eye.x - this.before.x) * pace, y - (eye.y - this.before.y) * pace, z - (eye.z - this.before.z) * pace).normalize();
+    const went = this.before.distanceTo(eye) < 8 ? this.went.copy(eye).sub(this.before) : this.went.set(0, 0, 0);
+    this.gone.addScaledVector(went, CALM.carried[this.what]);
+    if (dt > 0) this.speed.lerp(went.divideScalar(dt), 1 - Math.exp(-dt * 8));
+    way.copy(this.speed).multiplyScalar(CALM.carried[this.what] - 1);
+    way.set(way.x + x, way.y + y, way.z + z).normalize();
     this.before.copy(eye);
     (uEye.value as THREE.Vector3).copy(eye);
     uMuch.value = much * this.open;
+    uThin.value = 1 - (1 - CALM.streak) * clamp(this.speed.length() / CALM.fast, 0, 1);
     uTime.value = (uTime.value as number) + dt;
     this.clouds.position.copy(eye);
     const sky = this.clouds.material.uniforms;
@@ -200,7 +220,8 @@ export class WeatherModel {
   }
 
   dispose(): void {
-    GREY.value = 0;
+    GREY.value = DAMP.value = 0;
+    this.rime?.dispose();
     for (const m of [this.drops, this.clouds]) {
       m.geometry.dispose();
       m.material.dispose();

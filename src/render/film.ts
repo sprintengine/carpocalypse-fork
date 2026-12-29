@@ -4,6 +4,7 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import type { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { SUN_DIR } from './rock';
+import { DAMP } from './dome';
 import type { Look } from './level';
 import { LAMPS, type Lamps } from './fx';
 import type { Air } from './stage';
@@ -438,8 +439,8 @@ export class Film {
       }`);
     this.copy = make({ uIn: { value: null } }, 'varying vec2 vUv; uniform sampler2D uIn; void main(){ gl_FragColor = texture2D(uIn, vUv); }');
 
-    this.print = make({ uIn: { value: this.mixed.texture }, uT: { value: 0 }, uSun: { value: new THREE.Vector3() }, uFlare: { value: new THREE.Color() }, toneMappingExposure: { value: 1 } }, /* glsl */ `
-      varying vec2 vUv; uniform sampler2D uIn; uniform float uT; uniform vec3 uSun, uFlare; ${PLACE}
+    this.print = make({ uIn: { value: this.mixed.texture }, uT: { value: 0 }, uSun: { value: new THREE.Vector3() }, uFlare: { value: new THREE.Color() }, uDamp: DAMP, toneMappingExposure: { value: 1 } }, /* glsl */ `
+      varying vec2 vUv; uniform sampler2D uIn; uniform float uT, uDamp; uniform vec3 uSun, uFlare; ${PLACE}
       #include <tonemapping_pars_fragment>
       ${NOISE}
       vec3 see(vec2 uv){
@@ -459,6 +460,14 @@ export class Film {
         vec3 round1 = (see(vUv + vec2(uPx.x, 0.0)) + see(vUv - vec2(uPx.x, 0.0)) + see(vUv + vec2(0.0, uPx.y)) + see(vUv - vec2(0.0, uPx.y))) * 0.25;
         c = max(c + clamp((c - round1) * 0.45 * SHARPEN, -0.12 * SHARPEN * c, 0.12 * SHARPEN * c + 0.01), 0.0);
         #endif
+        // Rain wets the glass at the edges, and what is behind it gets soft. It keeps still, and the middle stays sharp.
+        float wet = uDamp * smoothstep(0.42, 0.64, length((vUv - 0.5) * vec2(1.0, 0.95)));
+        if (wet > 0.01) {
+          vec2 wide = vec2(uPx.x / uPx.y, 1.0) * wet * 0.016;
+          vec3 sum = c;
+          for (int i = 1; i < 14; i++) sum += texture2D(uIn, vUv + vec2(cos(float(i) * 2.39996), sin(float(i) * 2.39996)) * sqrt(float(i) / 14.0) * wide).rgb;
+          c = mix(c, sum / 14.0, min(1.0, wet * 2.0));
+        }
         #ifdef FLARE
         if (uSun.z > 0.0) {
           // How much of the sun is not behind something.

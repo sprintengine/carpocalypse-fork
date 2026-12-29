@@ -5,6 +5,8 @@ export const ORDER = { ground: 1, sky: 2 };
 
 /** How grey the white clouds of the sky are, from 0 to 1. Rain and snow change it. */
 export const GREY = { value: 0 };
+/** How wet the glass in front of the camera is at the edges, from 0 to 1. It blurs the picture there. */
+export const DAMP = { value: 0 };
 
 /** For names and signs that go along with a vehicle. They look like anything else that is see-through, but for film.ts they count as vehicles, so they do not streak past like the land behind them. */
 export const PINNED = {

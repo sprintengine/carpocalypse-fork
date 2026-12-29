@@ -58,6 +58,8 @@ export const stormcoast: MapData = {
   ground: () => [0, 0, 0],
   surface: () => 'mud',
   weather: 'rain',
+  // The road is wet before the storm already.
+  slick: 0.88,
   grip: () => GRIP,
   strips: [],
   scatter: wild,

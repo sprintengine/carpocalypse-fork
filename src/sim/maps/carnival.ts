@@ -60,7 +60,6 @@ function rides(): Fair {
 export const carnival: MapData = {
   ...TEXT.maps.carnival,
   skulls: 2,
-  weather: 'rain',
   also: ['hardcore'],
   half: HALF,
   look: 'carnival',

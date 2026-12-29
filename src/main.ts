@@ -64,6 +64,7 @@ import { gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
 import { DT, initPhysics, Race } from './sim/race';
 import { racing } from './sim/out';
+import { newSeed } from './sim/weather';
 import { lastOf } from './sim/last';
 import { isMap, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
 import type { Award } from './sim/style';
@@ -301,6 +302,8 @@ let mine = 0;
 let link: Link | null = null;
 let race: Race | null = null;
 let raceSeed = 0;
+/** The last race had bad weather, so the next one stays dry. */
+let stormy = false;
 let actors: Actors | null = null;
 /** The boulder, the tree or whatever else comes down near the end. */
 let calamity: CalamityModel | null = null;
@@ -935,9 +938,10 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   if (phone && navigator.userActivation?.isActive !== false) sideways();
   clear();
   camera.clearViewOffset();
-  raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
+  raceSeed = friends?.seed ?? newSeed(stormy);
   mine = friends?.you ?? 0;
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn);
+  stormy = !!race.weather;
   friends?.fits.forEach((fit, id) => race!.equip(id, fit, true));
   actors = new Actors(race, lean, wears, gfx.tracks);
   scene.add(actors.group);
@@ -955,7 +959,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   const fuse = lastOf(race);
   if (fuse) rolling = new LastHud(fuse, sound);
   if (race.weather) {
-    weather = new WeatherModel(race.weather.what, stage.id, stage.air, lean, () => calm.matches);
+    weather = new WeatherModel(race.weather.what, stage.id, stage.air, lean, () => calm.matches, !!film);
     scene.add(weather.group);
   }
   if (race.pits) {
