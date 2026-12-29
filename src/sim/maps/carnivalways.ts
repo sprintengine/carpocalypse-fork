@@ -23,7 +23,7 @@ const endOf = (to: Place): number => PLACES[to] || LAP;
 export const BUMPERS: readonly (readonly [d: number, lane: number])[] = [[1436, 0], [1461, 4]];
 export const BUMPER = 1.5;
 /** Where popcorn lies deep on the main road. */
-export const CORN: readonly (readonly [from: number, to: number])[] = [[200, 226], [1380, 1404], [2190, 2216]];
+export const CORN: readonly (readonly [from: number, to: number])[] = [[200, 226], [1364, 1388], [2190, 2216]];
 /** The boost strips of the main road, with how far to the right they lie. Those at the foot of a hill pull everybody up. */
 const STRIPS = [[296, -2.6], [296, 2.6], [948, 2.6], [1606, -2.6], [1606, 2.6], [1986, 0]];
 /** Where the main road is a bridge. */
