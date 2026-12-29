@@ -541,6 +541,7 @@ export class Moves {
     this.race.events.push({ type: 'struck', id: o.id, by: r.id, move: moveOf(r), at: o.vehicle.pos });
     if (pays) this.race.praise(r);
     if (power) this.race.rules?.bombed(o, power, r);
+    this.race.bounty?.wrong(o, r);
     // A missile makes them angry with its blast.
     if (!aims(r) && moveOf(r) !== 'barrels') this.race.feuds.wrong(o, r, moveOf(r) === 'flip' ? 0.8 : 0.4);
   }

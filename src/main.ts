@@ -844,6 +844,8 @@ let acc = 0;
 let finishAt = 0;
 /** The points that this race brought. */
 let won = 0;
+/** What some of it was for, beyond the place and the stunts. The rival may still lose places after that, so it stays as it was. */
+let extra: string[] = [];
 
 /** The game was opened from the home screen, where it has the whole screen already. */
 const installed = matchMedia('(display-mode: standalone)').matches || !!(navigator as Navigator & { standalone?: boolean }).standalone;
@@ -870,6 +872,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   faces = friends?.faces ?? [];
   worn = friends?.gears ?? [garage.gear];
   won = 0;
+  extra = [];
   raced = { map: stage.id, mode: playing };
   menu.pick.mark(stage.id, playing);
   plate.close();
@@ -1092,7 +1095,12 @@ function pay(): void {
   if (paid) return;
   paid = true;
   const me = race!.racers[mine];
-  won = earned(race!.rules?.paid(me) ?? me.place, effects.stunts, race!.track.map.skulls, race!.rules?.worth(me)) + (hunt?.paid(race!).dollars ?? 0);
+  won = earned(race!.rules?.paid(me) ?? me.place, effects.stunts, race!.track.map.skulls, race!.rules?.worth(me));
+  if (hunt) {
+    const more = hunt.paid(race!);
+    won += more.dollars;
+    extra = more.says;
+  }
   garage.earn(won, raceSeed);
 }
 
@@ -1475,7 +1483,7 @@ function frame(now: number): void {
     }
     if (current === 'results') {
       hud.results(showing(), raceSeed);
-      hud.praise(showing(), won, given);
+      hud.praise(showing(), won, extra, given);
     }
   }
   if (current !== 'menu') upcoming(now, dt);

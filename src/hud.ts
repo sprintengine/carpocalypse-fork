@@ -137,19 +137,19 @@ export class Hud {
     }
   }
 
-  /** Says what this player earned, and what people did best. */
-  praise({ race, mine, hunt }: Playing, won: number, given: Award[] | null): void {
+  /** Says what this player earned, what some of it was `extra` for, and what people did best. */
+  praise({ race, mine }: Playing, won: number, extra: string[], given: Award[] | null): void {
     const icy = race.track.map.arena?.look === 'ice';
     const pay = document.createElement('p');
     pay.className = 'pay';
     pay.textContent = AFTER.earned(cash(won));
-    const extra = (hunt?.paid(race).says ?? []).map((words) => {
+    const more = extra.map((words) => {
       const p = document.createElement('p');
       p.className = 'me';
       p.textContent = words;
       return p;
     });
-    $('#awards').replaceChildren(pay, ...extra, ...(given ?? (race.judge ? race.awards : [])).map((a) => {
+    $('#awards').replaceChildren(pay, ...more, ...(given ?? (race.judge ? race.awards : [])).map((a) => {
       const p = document.createElement('p');
       p.className = a.id === mine ? 'me' : '';
       const who = document.createElement('b');

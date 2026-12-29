@@ -4,6 +4,7 @@ import { beaten, rivalOf } from '../src/rival';
 import { BOUNTY } from '../src/sim/bounty';
 import { mapsFor, trackOf, type Mode } from '../src/sim/maps';
 import { DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
+import { pair } from './pair';
 
 beforeAll(initPhysics);
 let race: Race;
@@ -46,6 +47,54 @@ test('a wreck belongs to nobody when the last hit was long ago, or when nobody h
   race.throwRider(b);
   step();
   expect(race.bounty!.of(a.id).wrecks).toBe(0);
+});
+
+test('whoever is put out by the rules, or has finished, was wrecked by nobody', () => {
+  make('last');
+  const [a, b, c] = race.racers;
+  race.bounty!.wrong(b, a);
+  b.outAt = race.time;
+  race.throwRider(b);
+  c.finishedAt = race.time;
+  wreck(c, a);
+  expect(race.bounty!.of(a.id).wrecks).toBe(0);
+});
+
+test('whoever takes over a vehicle does not get what was done with it before', () => {
+  make();
+  const [a, b, c, d] = race.racers;
+  wreck(c, a);
+  wreck(d, a);
+  wreck(a, b);
+  race.bounty!.anew(b.id);
+  expect(race.bounty!.of(b.id)).toEqual({ wrecks: 0, purse: 0, wanted: false });
+  expect(race.bounty!.wanted).toBeNull();
+});
+
+test('a bomb and a missile count for whoever sent them, also against somebody at another computer', () => {
+  make();
+  const [a, b] = race.racers;
+  b.remote = true;
+  race.bombs.blast(b.vehicle.pos, a, b, 1, 6, 1);
+  race.throwRider(b);
+  step();
+  expect(race.bounty!.of(a.id).wrecks).toBe(1);
+});
+
+test('whoever drives into somebody has nobody else to blame', () => {
+  const { a, b, race: road, run } = pair('bike', 'truck', 14, 27);
+  race = road;
+  b.vehicle.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+  b.controls = { throttle: 0, brake: 1, steer: 0, handbrake: true };
+  const blamed = new Set<number>();
+  let hit = false;
+  run(1.5, () => {
+    Object.assign(b.controls, { throttle: 0, brake: 1 });
+    hit ||= a.vehicle.impact > 4 && b.vehicle.impact > 0.5;
+    for (const r of [a, b]) if (r.vehicle.impact > 1 && road.damage.culprit(r)) blamed.add(road.damage.culprit(r)!.id);
+  });
+  expect(hit).toBe(true);
+  expect([...blamed].every((id) => id === a.id)).toBe(true);
 });
 
 test('whoever has finished is not wanted any more, and gets nothing more', () => {

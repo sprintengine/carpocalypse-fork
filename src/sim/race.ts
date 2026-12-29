@@ -1007,12 +1007,12 @@ export class Race {
       this.smash(r, pos);
     }
     this.feuds.step(DT);
-    this.bounty?.step();
     this.style.step(DT);
     this.bombs.step(DT);
     this.pickups?.step(DT);
     this.moves.step(DT);
     this.calamity?.step(DT);
+    this.bounty?.step();
     this.rules?.step(DT);
     this.surf?.step(DT);
     this.fair?.step(DT);

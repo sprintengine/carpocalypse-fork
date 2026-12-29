@@ -145,6 +145,7 @@ export class Bombs {
       const near = 1 - len(way) / reach;
       if (near <= 0) continue;
       this.race.rules?.bombed(r, (r === by ? 1 : near) * hurts, owner, spared ? 'missile' : 'bomb');
+      this.race.bounty?.wrong(r, owner);
       if (r.remote || r.burn || r.wait) continue;
       this.race.feuds.wrong(r, owner, r === by ? 1 : near * 0.6);
       const flat = Math.hypot(way.x, way.z) || 1;

@@ -55,21 +55,27 @@ export class Bounty {
     if (this.race.judge && by !== r && this.race.foes(by, r)) this.blame[r.id] = { by, at: this.race.time };
   }
 
-  /** Runs after every physics step. */
+  /** Somebody takes over a vehicle in the middle of the race. What was done with it so far is not theirs. */
+  anew(id: number): void {
+    this.wrecks[id] = this.purse[id] = 0;
+    this.look();
+  }
+
+  /** Runs after every physics step, before the rules put anybody out. Whoever they put out has not been wrecked by anybody. */
   step(): void {
     const { race, blame, down } = this;
     if (!race.judge) return;
     for (const r of race.racers) {
       const v = r.vehicle;
       if (v.crewed && v.impact > 2.5 && !v.cleanLanding) {
-        const by = race.damage.rammer(r)?.by;
+        const by = race.damage.culprit(r);
         if (by) this.wrong(r, by);
       }
       const [was, hit] = [down[r.id], blame[r.id]];
       down[r.id] = !v.crewed || r.burn > 0;
       if (!down[r.id] || was) continue;
       blame[r.id] = null;
-      if (hit && race.time - hit.at <= BOUNTY.blame && racing(hit.by)) this.wrecked(r, hit.by);
+      if (hit && race.time - hit.at <= BOUNTY.blame && racing(hit.by) && racing(r)) this.wrecked(r, hit.by);
     }
     // Whoever has finished or is out cannot be caught any more.
     if (this.wanted !== null && !racing(race.racers[this.wanted])) this.look();

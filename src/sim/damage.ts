@@ -110,6 +110,16 @@ export class Damage {
     return best;
   }
 
+  /** Who has just driven into them, and not the other way round. */
+  culprit(r: Racer): Racer | null {
+    const by = this.rammer(r)?.by;
+    if (!by) return null;
+    const way = sub(r.vehicle.pos, by.vehicle.pos);
+    const far = len(way) || 1;
+    const [theirs, mine] = [dot(by.vehicle.expected, way) / far, -dot(r.vehicle.expected, way) / far];
+    return theirs + mine > 1 && theirs > mine ? by : null;
+  }
+
   /** How hard the collision of this step was for them, as a change of speed. A ram counts for less on the nose and for more elsewhere. */
   felt(r: Racer): number {
     const v = r.vehicle;
