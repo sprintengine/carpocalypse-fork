@@ -775,7 +775,7 @@ export class Effects {
           fx.emit(from, out, { colour: '#f0fbff', size: 0.8, life: 0.7, alpha: 0.75, gravity: 7, grow: 1.6, sun });
         }
         if (!wave && Math.random() < 0.4) fx.emit(v3(p.x, WATER_Y + 0.03, p.z), v3(0, 0, 0), { kind: 'foam', colour: '#f2fcff', size: 1.5, life: 2.4, alpha: 0.85, grow: 1.2, sun });
-      } else if (race.weather?.what === 'rain' && race.weather.much > 0.6 && v.mud < 0.4) {
+      } else if (race.weather?.what === 'rain' && race.weather.much > 0.6 && v.sky < 1 && v.mud < 0.4) {
         // Spray hangs behind everybody on a wet road.
         fx.emit(p, v3(back.x * 1.6, 1.6 + speed * 0.05, back.z * 1.6), { colour: '#c9d6de', size: 0.7 + v.sliding * 0.5, life: 0.8, alpha: 0.42, gravity: 3, grow: 2.4, sun });
         for (let i = 0; i < 2; i++) fx.emit(p, v3(back.x, 2.2 + speed * 0.07, back.z), { kind: 'drop', colour: '#dcebf5', size: 0.09, life: 0.6, alpha: 0.8, gravity: 13, spread: 1.6, grow: 0, sun });

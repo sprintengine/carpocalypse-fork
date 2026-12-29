@@ -1498,9 +1498,10 @@ function frame(now: number): void {
       kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : heard.controls.throttle, brake: heard.controls.brake,
       sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);
-    const falls = podium || waits ? 0 : race.weather?.much ?? 0;
-    weather?.draw(dt, falls, camera.position);
-    sound.rain(race.weather?.what === 'rain' && current === 'race' && !upright ? falls : 0);
+    const falls = podium ? 0 : race.weather?.much ?? 0;
+    const covered = !!race.weather?.covered(camera.position.x, camera.position.z);
+    weather?.draw(waits ? 0 : dt, falls, camera.position, covered);
+    sound.rain(race.weather?.what === 'rain' && current === 'race' && !upright && !waits ? falls * (covered ? 0.35 : 1) : 0);
     sound.lava(current === 'race' && !upright && !waits ? effects.lavaNear(dt, stage.track) : 0);
     if (current === 'race' && due()) {
       // They were still in it when the room ended the race, and now no person is, so nobody waits for the bots.

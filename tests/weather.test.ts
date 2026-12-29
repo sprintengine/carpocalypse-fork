@@ -87,7 +87,29 @@ test('chains make up for some of it, so that bots with chains go faster in the r
   r.equip(1, { tyres: 'chained' });
   r.equip(2, {});
   const [chains, none] = [1, 2].map((id) => r.weather!.pace(r.racers[id]));
-  if (r.racers[2].vehicle.kind !== 'truck') expect(chains).toBeGreaterThan(none + 0.04);
+  expect(chains).toBeGreaterThan(none + 0.04);
   expect(chains).toBeLessThan(1);
+  r.dispose();
+});
+
+test('the road stays dry in the temple of the jungle', () => {
+  const r = find('jungle');
+  r.racers[0].progress = r.goal - 200;
+  const { x, z } = r.track.map.roofs![5];
+  const { vehicle } = r.racers[1];
+  vehicle.body.setTranslation({ x, y: 1, z }, true);
+  r.weather!.step();
+  expect(vehicle.sky).toBe(1);
+  expect(r.racers[2].vehicle.sky).toBe(WEATHER.grip.rain);
+  r.dispose();
+});
+
+test('bots know that the road is slippery', () => {
+  const r = find('canyon');
+  r.racers[0].progress = r.goal - 200;
+  const hunts = (r as unknown as { bots: { hunts: { hold(q: unknown): number } } }).bots.hunts;
+  const before = hunts.hold(r.racers[1]);
+  r.weather!.step();
+  expect(hunts.hold(r.racers[1])).toBeCloseTo(before * WEATHER.grip.rain);
   r.dispose();
 });

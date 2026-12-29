@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Sky } from '../sim/weather';
-import { GREY, ORDER } from './dome';
+import { GREY } from './dome';
 import type { Air } from './stage';
 
 /** The box around the camera that is full of drops, in metres. Whatever leaves it on one side comes back on the other. */
@@ -21,6 +21,8 @@ export class WeatherModel {
   private readonly haze: THREE.Color;
   private readonly gone = new THREE.Vector3();
   private much = 0;
+  /** How much gets past the roof over the camera, from 0 to 1. */
+  private open = 1;
 
   constructor(what: Sky, air: Air, lean: boolean) {
     const look = (this.look = LOOKS[what]);
@@ -87,17 +89,18 @@ export class WeatherModel {
         }`,
     }));
     this.clouds.frustumCulled = false;
-    // Right after the sky, which is behind everything.
-    this.clouds.renderOrder = ORDER.sky + 0.5;
+    // The sky is solid, so it is there already. Everything else that is see-through comes in front of the clouds.
+    this.clouds.renderOrder = -2;
     this.group.add(this.clouds, this.drops);
     this.group.visible = false;
   }
 
-  /** Call this once per frame, when the camera is where it will be. `much` runs from 0 to 1. */
-  draw(dt: number, much: number, eye: THREE.Vector3): void {
+  /** Call this once per frame, when the camera is where it will be. `much` runs from 0 to 1, and under a roof nothing falls. */
+  draw(dt: number, much: number, eye: THREE.Vector3, covered: boolean): void {
     this.much = GREY.value = much;
     this.group.visible = much > 0;
     if (!much) return;
+    this.open = THREE.MathUtils.clamp(this.open + (covered ? -dt : dt) * 4, 0, 1);
     const [x, y, z] = this.look.fall;
     this.gone.set(this.gone.x + x * dt, this.gone.y + y * dt, this.gone.z + z * dt);
     const { uEye, uWay, uMuch, uTime } = this.drops.material.uniforms;
@@ -107,7 +110,7 @@ export class WeatherModel {
     way.set(x - (eye.x - this.before.x) * pace, y - (eye.y - this.before.y) * pace, z - (eye.z - this.before.z) * pace).normalize();
     this.before.copy(eye);
     (uEye.value as THREE.Vector3).copy(eye);
-    uMuch.value = much;
+    uMuch.value = much * this.open;
     uTime.value = (uTime.value as number) + dt;
     this.clouds.position.copy(eye);
     this.clouds.material.uniforms.uMuch.value = much;

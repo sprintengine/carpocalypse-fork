@@ -2,6 +2,7 @@ import { chained } from './vehicle';
 import type { Mode } from './maps';
 import { clamp, rng } from './noise';
 import type { Race, Racer } from './race';
+import { roofed } from './roofs';
 import { PACE } from './vehicle';
 
 export type Sky = 'rain' | 'snow';
@@ -52,12 +53,18 @@ export class Weather {
       this.since = lead > this.at + MISSED ? race.time - WEATHER.comes : race.time;
       if (lead <= this.at + MISSED) race.events.push({ type: 'weather', id: -1, what: this.what });
     }
-    for (const r of race.racers) r.vehicle.sky = this.grip;
+    const { grip } = this;
+    for (const { vehicle: v } of race.racers) v.sky = this.covered(v.pos.x, v.pos.z) ? 1 : grip;
   }
 
-  /** How fast a bot takes a bend now, compared with before. Chains make up for some of it. */
+  /** Whether a place is under a roof, where nothing falls and the road stays dry. */
+  covered(x: number, z: number): boolean {
+    return roofed(this.race.track.map, x, z);
+  }
+
+  /** How fast a bot takes a bend now, compared with before. Chains make up for some of it, but a truck has them in its usual grip already. */
   pace({ vehicle: v }: Racer): number {
     const { grip } = this;
-    return Math.sqrt(v.chained ? chained(grip) / chained(1) : grip);
+    return Math.sqrt(v.tyres === 'chained' ? chained(grip) / chained(1) : grip);
   }
 }
