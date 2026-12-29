@@ -442,6 +442,7 @@ export class Link {
         race.follow(r, s.moving, 0, true);
       }
     });
+    race.bounty?.hear(n.racers.map((s) => s.hunted), fresh);
     // The race may be closed after this, and then no step puts them in order.
     race.line();
     // After a bot has driven for them, the server knows whether any gold is left. A page that has just come has not taken anything.

@@ -1,5 +1,6 @@
 import { RACERS, type Moving, type Race, type Racer, type Underway } from '../sim/race';
 import { TOLD } from '../sim/bombs';
+import type { Hunted } from '../sim/bounty';
 import type { Life, Match } from '../sim/flags';
 import type { Fit, Fits } from '../sim/addons';
 import type { Bite } from '../sim/cast';
@@ -102,7 +103,9 @@ export const MAX_AGE = 0.5;
 const STATE = 39;
 /** The last byte says whether the tyres are flat, whether they burn, whose fire that is, and whether there is a second bomb. The one before it is about refills. The one before that says whether others go through them, whether they still have their bomb, and how many accidents they have had. The three before that one are about the special move: one bit for everybody whom it was used on, and from this bit on how often it was used. */
 const USES = 20;
-const EACH = STATE + 9;
+/** After those come where they are on the road, their place, and what they are worth. The highest bit of the place is for whoever has a price on their head. */
+const EACH = STATE + 10;
+const WANTED = 128;
 const HEAD = 16;
 /** In capture the flag, this comes after the vehicles: how the match stands, and where the two flags are. */
 const LYING = 8;
@@ -217,7 +220,7 @@ export interface News {
   held: number;
   /** When the calamity of this race began, or null while it is still to come. */
   calamity: number | null;
-  racers: { moving: Moving; progress: number; finishedAt: number | null; outAt: number | null; place: number }[];
+  racers: { moving: Moving; progress: number; finishedAt: number | null; outAt: number | null; place: number; hunted: Hunted }[];
   /** What lies on the road in a race, and the disaster that somebody has called down. */
   pickups?: PickupNews;
   /** What the rules of a game on a road have to say. */
@@ -349,7 +352,9 @@ export function writeNews(race: Race): Uint8Array {
       v.setFloat32(o + STATE, r.progress);
       v.setFloat32(o + STATE + 4, r.finishedAt ?? (r.outAt === null ? -1 : OUT - r.outAt));
     }
-    v.setUint8(o + STATE + 8, r.place);
+    const h = race.bounty?.of(r.id);
+    v.setUint8(o + STATE + 8, r.place | (h?.wanted ? WANTED : 0));
+    v.setUint8(o + STATE + 9, h ? h.wrecks | (h.purse << 3) : 0);
   });
   if (flags) putMatch(v, end, flags.state);
   if (hill) putHold(v, end, hill.state);
@@ -391,7 +396,7 @@ export function readNews(b: ArrayBuffer): News {
     if (ill) patients.push(getPatient(v, o + STATE));
     const arena = teams || king || ill;
     const end = arena ? -1 : v.getFloat32(o + STATE + 4);
-    racers.push({ moving: getMoving(v, o), progress: arena ? 0 : v.getFloat32(o + STATE), finishedAt: maybe(end), outAt: end > OUT ? null : OUT - end, place: v.getUint8(o + STATE + 8) });
+    racers.push({ moving: getMoving(v, o), progress: arena ? 0 : v.getFloat32(o + STATE), finishedAt: maybe(end), outAt: end > OUT ? null : OUT - end, place: v.getUint8(o + STATE + 8) & ~WANTED, hunted: { wanted: !!(v.getUint8(o + STATE + 8) & WANTED), wrecks: v.getUint8(o + STATE + 9) & 7, purse: v.getUint8(o + STATE + 9) >> 3 } });
   }
   const match = teams ? getMatch(v, all, lives) : undefined;
   const hold = king ? getHold(v, all, holders) : undefined;

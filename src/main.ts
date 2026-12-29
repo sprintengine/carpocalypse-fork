@@ -15,6 +15,7 @@ import { write } from './arenahud';
 import { Hud, set } from './hud';
 import { HillHud } from './hillhud';
 import { HeistHud } from './heisthud';
+import { HuntHud } from './hunthud';
 import { InfectedHud } from './infectedhud';
 import { LastHud } from './lasthud';
 import { Input } from './input';
@@ -301,6 +302,8 @@ let teams: FlagHud | null = null;
 let plague: InfectedHud | null = null;
 /** Only in Last One Rolling. */
 let rolling: LastHud | null = null;
+/** Only where everybody drives for themselves. */
+let hunt: HuntHud | null = null;
 /** Only in Convoy. */
 let crew: ConvoyHud | null = null;
 /** Only in Tanker Heist. */
@@ -545,11 +548,12 @@ function clear(): void {
   }
   board?.dispose();
   rolling?.dispose();
+  hunt?.dispose();
   crew?.dispose();
   heist?.dispose();
   slowly.stop();
   watch = null;
-  banners = teams = plague = rolling = crew = heist = tester = board = null;
+  banners = teams = plague = rolling = hunt = crew = heist = tester = board = null;
   strike();
   given = null;
   race?.dispose();
@@ -834,7 +838,7 @@ effects.onRound = () => mark();
 const minimap = new Minimap($('#map'));
 const hud = new Hud(sound, minimap, nameOf, faceOf);
 /** What the screen shows of a race. Call it only while there is one. */
-const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, last: rolling, convoy: crew, heist, demo: !!director, after: paid });
+const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, last: rolling, hunt, convoy: crew, heist, demo: !!director, after: paid });
 
 let acc = 0;
 let finishAt = 0;
@@ -892,6 +896,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   else if (race.practice) board = tester = new yard!.YardHud(race, actors, scene, swap, () => (garage.enter(race!.racers[0].vehicle.kind), garage.mount('tyres', garage.gear.tyres === 'chained' ? null : 'chained'), swap(race!.racers[0].vehicle.kind)), chase);
   const fuse = lastOf(race);
   if (fuse) rolling = new LastHud(fuse, sound);
+  if (race.bounty) hunt = new HuntHud(race, mine, raceSeed, nameOf, faceOf);
   const convoy = convoyOf(race);
   if (convoy) {
     crew = new ConvoyHud(race, convoy, mine, nameOf, faceOf);
@@ -1087,7 +1092,7 @@ function pay(): void {
   if (paid) return;
   paid = true;
   const me = race!.racers[mine];
-  won = earned(race!.rules?.paid(me) ?? me.place, effects.stunts, race!.track.map.skulls, race!.rules?.worth(me));
+  won = earned(race!.rules?.paid(me) ?? me.place, effects.stunts, race!.track.map.skulls, race!.rules?.worth(me)) + (hunt?.paid(race!).dollars ?? 0);
   garage.earn(won, raceSeed);
 }
 
@@ -1454,6 +1459,7 @@ function frame(now: number): void {
     }
     race.events = [];
     if (!podium) hud.tick(showing());
+    if (!podium) hunt?.tick(showing(), camera, (words) => effects.shout(words));
     // Whoever watches hears the one that they see.
     const heard = race.racers[watch?.at ?? mine];
     const v = heard.vehicle;

@@ -35,6 +35,19 @@ function warn(pen: CanvasRenderingContext2D, { race, eye, last }: Playing, x: (r
   pen.stroke();
 }
 
+/** A ring around the rival of this player, and one around whoever has a price on their head. */
+function hunted(pen: CanvasRenderingContext2D, { race, hunt }: Playing, x: (r: Racer) => number, y: (r: Racer) => number): void {
+  if (!hunt) return;
+  for (const [id, colour, size] of [[hunt.rival, '#5fd0ff', 9], [race.bounty!.wanted, '#ffd21f', 11]] as const) {
+    if (id === null || race.racers[id].gone) continue;
+    pen.beginPath();
+    pen.arc(x(race.racers[id]), y(race.racers[id]), size, 0, 7);
+    pen.lineWidth = 3;
+    pen.strokeStyle = colour;
+    pen.stroke();
+  }
+}
+
 /** In a heist: the zone, the checkpoints that are left, and the four tankers, which nobody can miss: they are by far the largest, and a ring beats around the own one. */
 function haul(pen: CanvasRenderingContext2D, { race, mine }: Playing, x: (p: { x: number; z: number }) => number, y: (p: { x: number; z: number }) => number): void {
   const game = heistOf(race);
@@ -134,6 +147,7 @@ export class Minimap {
       spot(pen, on, r, mapX(p.x), mapY(p.z), 'rgba(60,20,5,.7)');
     }
     warn(pen, on, (r) => mapX(r.vehicle.pos.x), (r) => mapY(r.vehicle.pos.z));
+    hunted(pen, on, (r) => mapX(r.vehicle.pos.x), (r) => mapY(r.vehicle.pos.z));
     haul(pen, on, (p) => mapX(p.x), (p) => mapY(p.z));
   }
 
@@ -193,6 +207,7 @@ export class Minimap {
     }
     for (const r of seen(race)) spot(pen, on, r, x(r.vehicle.pos), y(r.vehicle.pos), 'rgba(25,8,6,.8)');
     warn(pen, on, (r) => x(r.vehicle.pos), (r) => y(r.vehicle.pos));
+    hunted(pen, on, (r) => x(r.vehicle.pos), (r) => y(r.vehicle.pos));
     haul(pen, on, x, y);
   }
 

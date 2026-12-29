@@ -3,6 +3,7 @@ import { fitOf, lastsOf, REDLINE, SOLID, type Fit } from './addons';
 import { lerp, rng } from './noise';
 import { addBlockColliders, floodAt, type Mode } from './arena';
 import { Bombs, TOLD, type Bomb } from './bombs';
+import { Bounty } from './bounty';
 import { Bots } from './bots';
 import { Calamity } from './calamity';
 import { CAST, characterOf, type Bite, type Character } from './cast';
@@ -86,6 +87,9 @@ export type RaceEvent =
   | { type: 'style'; id: number; way: Way }
   /** A bot has lost its temper, and is after somebody. */
   | { type: 'rage'; id: number; at: number }
+  /** Somebody has a price on their head now, or `id` has wrecked the one who had it and gets the money. */
+  | { type: 'wanted'; id: number; dollars: number }
+  | { type: 'bounty'; id: number; whom: number; dollars: number }
   /** A vent has thrown somebody into the air. */
   | { type: 'vent'; id: number; at: V3 }
   /** A wave on the road has reached somebody. */
@@ -278,6 +282,8 @@ export class Race {
   readonly damage = new Damage(this);
   readonly bombs: Bombs;
   readonly feuds: Feuds;
+  /** Who has a price on their head. It is null in games between teams. */
+  readonly bounty: Bounty | null;
   readonly moves: Moves;
   /** The one big thing that happens near the end, on a map that has one. */
   readonly calamity: Calamity | null;
@@ -394,6 +400,7 @@ export class Race {
     for (const r of this.racers) this.bots.pickBranches(r);
     this.style = new Style(this);
     this.feuds = new Feuds(this, seed);
+    this.bounty = Bounty.of(this);
     // Infected hands bombs out as it starts.
     this.bombs = new Bombs(this, this.damage, this.style);
     this.flags = mode === 'flags' ? new Flags(this) : null;
@@ -1000,6 +1007,7 @@ export class Race {
       this.smash(r, pos);
     }
     this.feuds.step(DT);
+    this.bounty?.step();
     this.style.step(DT);
     this.bombs.step(DT);
     this.pickups?.step(DT);

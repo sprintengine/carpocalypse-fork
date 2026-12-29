@@ -33,6 +33,30 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #spare svg { width: 1.6em; fill: none; stroke: #fff; stroke-width: 6; }
 #spare.none { background: rgb(190 30 10 / .9); }
 #spare.none svg { opacity: .5; }
+/* The rival of this player, and who has a price on their head. */
+#hunted-by { position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + clamp(54px, 13vh, 110px) + clamp(20px, 4vh, 32px) * 1.45); left: max(24px, env(safe-area-inset-left)); display: grid; justify-items: start; gap: 5px; font-size: clamp(14px, 2.5vh, 20px); }
+#spare:not([hidden]) + #hunted-by { margin-top: clamp(28px, 5vh, 42px); }
+#hunted-by p { display: grid; grid-template: auto auto / auto auto auto; align-items: center; column-gap: .5em; margin: 0; padding: .22em .7em .28em .4em; line-height: 1.05; background: var(--glass); border-left: 3px solid #5fd0ff; }
+#hunted-by [hidden] { display: none; }
+#hunted-by :is(i, img, svg) { grid-row: 1 / 3; width: 1.9em; height: 1.9em; border-radius: 50%; }
+#hunted-by i { width: 1.2em; height: 1.2em; margin: 0 .35em; box-shadow: 0 0 0 2px #fff; }
+#hunted-by small { grid-column: 2; font-size: .72em; font-weight: 600; opacity: .8; }
+#hunted-by b { grid-area: 2 / 2; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hunted-by span { grid-area: 1 / 3 / 3; font-size: 1.25em; font-weight: 800; }
+#rival span { color: #5fd0ff; }
+#rival.ahead span { color: #ff8a70; }
+#hunted-by #wanted { border-color: #ffd21f; }
+#wanted span { color: #ffd21f; }
+#wanted svg { fill: none; stroke: #ffd21f; stroke-width: 4; }
+#hunted-by #wanted.me { background: rgb(190 30 10 / .9); }
+@media (max-height: 420px) { #hunted-by { font-size: 12px; gap: 3px; } }
+.hunt #tags { display: block; }
+.hunt #tags svg { fill: none; stroke-width: 5; stroke-linecap: round; width: clamp(20px, 3.6vh, 30px); }
+#tags .rival { color: #bfeeff; }
+#tags .rival svg { stroke: #5fd0ff; }
+#tags .rival .cloth { fill: #5fd0ff; }
+#tags .wanted { color: #ffd21f; font-size: clamp(18px, 3.2vh, 26px); }
+#tags .wanted svg { stroke: #ffd21f; }
 #speed { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); font-size: clamp(44px, 10vh, 88px); line-height: .9; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 #speed small { font-size: .3em; letter-spacing: 0; }
 .touch #speed { top: max(14px, env(safe-area-inset-top)); bottom: auto; right: auto; left: 50%; transform: translateX(-50%); font-size: clamp(30px, 8vh, 56px); }

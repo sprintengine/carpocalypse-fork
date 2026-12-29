@@ -168,6 +168,14 @@ whoever watches, until everybody has arrived, but for at most two minutes after 
 Whoever is still driving can vote once they are through. In a party anybody can also pick something else by hand, which ends the vote. In an open match only
 the vote decides. A room where nobody touches anything for two whole races waits for a vote or for somebody to press the button.
 
+### Bounties and rivals
+
+These are in Race, Hardcore and Last One Rolling, where everyone drives for themselves.
+
+Whoever has wrecked the most others, and at least two, has a price on their head: $50 for every wreck, up to $250. A yellow target hangs over them. Wreck them and the money is yours. A wreck counts for whoever hit that vehicle last, within four seconds.
+
+Every race also gives you a rival, with two blue flags over their vehicle. Finish ahead of them for $100. With friends, it is one of them about half of the time.
+
 ### Capture the flag
 
 In Ember Pit two teams of five fight over two flags, between lakes of lava. People are spread over both teams, and bots fill the rest.
