@@ -112,7 +112,7 @@ export class Timetable {
         return { ...(off ? slide(from + s, k, done) : onRails(u + from + s)), done, s: from + s };
       };
       const [p, q] = [at(age), at(age + 0.05)];
-      const turn = (k % 2 ? 1 : -1) * DERAIL.turn * p.done;
+      const turn = (k % 2 ? -1 : 1) * DERAIL.turn * p.done;
       const [c, s] = [Math.cos(turn), Math.sin(turn)];
       // Off the rails it lies as high as the road, which goes uphill where the engine stops.
       return { k, x: p.x, y: off ? hill(d + Math.max(0, p.s)) : RAIL_Y, z: p.z, tx: p.tx * c - p.tz * s, tz: p.tz * c + p.tx * s, vx: (q.x - p.x) / 0.05, vz: (q.z - p.z) / 0.05, off, tip: p.done };
@@ -123,7 +123,7 @@ export class Timetable {
 /** The way that the first cars take, `s` metres behind the crossing: on along the rails, and over to the road. */
 function slide(s: number, k: number, done: number): { x: number; z: number; tx: number; tz: number } {
   const { d, u } = crossings().east;
-  const lane = (k % 2 ? 1 : -1) * DERAIL.lane * done;
+  const lane = (k % 2 ? -1 : 1) * DERAIL.lane * done;
   const at = (far: number): [x: number, z: number] => {
     const [r, p] = [onRails(u + Math.min(far, 30)), onLap(d + far)];
     const w = smoothstep(-8, 46, far);
