@@ -1639,8 +1639,9 @@ else home();
 // That took the loading screen away, but nothing can be drawn or picked before the shaders and the first mirror image are there.
 document.body.classList.add('loading');
 // Sending the ground to the graphics card takes a moment too, which belongs behind the loading screen.
-await ground;
-for (const picture of [surfaces().form, surfaces().hue]) renderer.initTexture(picture);
+const sent = ground.then(() => {
+  for (const picture of [surfaces().form, surfaces().hue]) renderer.initTexture(picture);
+});
 // Most graphics cards can get many shaders ready at once, but only when they are all asked for in advance. That is now, when
 // the land and the race are both there.
 if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([film?.ready(), ...[null, blank].map((target) => {
@@ -1653,6 +1654,7 @@ if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([f
 })]);
 // The others make theirs when something is first drawn, which would hold up a race.
 else prepare(warm);
+await sent;
 blank.dispose();
 reflect(stage);
 if (invited === null && !yard) covered = performance.now() + 1500;
