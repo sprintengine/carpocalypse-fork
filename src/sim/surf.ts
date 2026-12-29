@@ -6,13 +6,13 @@ import { v3 } from './vec';
 import type { VehicleKind } from './vehicle';
 
 /**
- * A stretch of road along the sea that waves wash over. It is straight: it begins at `x`, `z` and goes `long` metres along
+ * A strip along the sea that waves wash over, with a road in it. It is straight, also where the road is not: it begins at `x`, `z` and goes `long` metres along
  * `tx`, `tz`, with the sea on its right. `from` and `to` are the same stretch in metres of the race.
  */
 export interface Beach {
   x: number; z: number; tx: number; tz: number; long: number;
   from: number; to: number;
-  /** Half of the width of the road, and how far to the right of its middle the sea begins. */
+  /** Half of the width of the strip in which the road lies, and how far to the right of its middle the sea begins. The road may bend to and fro in it. */
   half: number; shore: number;
   /** How many seconds its waves come before those of the first one. */
   ahead: number;
@@ -30,8 +30,8 @@ export interface Shore { beaches: Beach[]; holes: Blowhole[] }
  * `deep` above the sea. A bit less than half of those who drive on at the usual pace get wet.
  */
 export const WAVE = { every: 32, warn: 5, lasts: 5, pace: 8, push: 5, sweep: 0.7, leaves: 1.3, high: 6.2, deep: 1.75 };
-/** How far to the right of the middle of the road the front of the water is when it has drawn back, and when it has come up to the land. */
-const [OUT, UP] = [44, -11];
+/** How far to the right of the middle of the beach the front of the water is when it has drawn back, and how far it runs on past the road up to the land. */
+const [OUT, PAST] = [44, 2];
 /** The water on the road reaches up to here above the sea. Whoever is higher stays dry. */
 const DEEP = 4;
 export const HOLE = { every: 7, warn: 1.5, lasts: 1.3, reach: 4.6, high: 12, up: 10.5, ahead: 1.12, again: 2.5 };
@@ -59,8 +59,9 @@ export function frontAt(b: Beach, since: number): number {
   const back = WAVE.warn / 2;
   if (since < -back) return lerp(b.shore, OUT, smoothstep(-WAVE.warn, -back, since));
   if (since < 0) return lerp(OUT, b.half, (since / back + 1) ** 1.6);
-  if (since < WAVE.sweep) return lerp(b.half, UP, since / WAVE.sweep);
-  return lerp(UP, b.shore, clamp((since - WAVE.lasts + WAVE.leaves) / WAVE.leaves, 0, 1));
+  const up = -b.half - PAST;
+  if (since < WAVE.sweep) return lerp(b.half, up, since / WAVE.sweep);
+  return lerp(up, b.shore, clamp((since - WAVE.lasts + WAVE.leaves) / WAVE.leaves, 0, 1));
 }
 
 /**
