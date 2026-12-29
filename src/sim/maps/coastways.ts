@@ -126,7 +126,7 @@ function wayRound({ name, from, to, via, colour, half = SIDE, pull = 1, bank = 3
   });
   return {
     name, mark: MARK, colour, from, to, half, bank, pull, points, widths, gap,
-    ...(deck && { deck, rails: false }), strips: strips?.map((d) => ({ d, lane: 0, top: 1.3 })),
+    ...(deck && { deck, rails: false, snug: name.startsWith('dry') }), strips: strips?.map((d) => ({ d, lane: 0, top: 1.3 })),
   };
 }
 

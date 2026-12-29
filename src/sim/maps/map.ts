@@ -128,6 +128,8 @@ export interface Way {
   /** The stretch that is a bridge. A way with more than one has them in `decks`. A gap may lie on a bridge. */
   deck?: [from: number, to: number];
   decks?: [from: number, to: number][];
+  /** True for a bridge along a slope. The ground beside it may come almost up to the planks. */
+  snug?: boolean;
   /** False for bridges without a rail. */
   rails?: boolean;
   /** False for bridges that hang, and stand on no legs. */

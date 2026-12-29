@@ -155,7 +155,7 @@ export function bank(x: number, z: number): number {
       if (past > 40 || (!past && (d < -1 || d > long + 1))) continue;
       const left = (x - a.x) * tz - (z - a.z) * tx;
       if (left < near - 2.5 || left > far) continue;
-      top = Math.max(top, lerp(a.y, b.y, clamp(d / long, 0, 1)) - 0.5 - past * 0.45 - Math.max(0, near - 1 - left) * 1.5);
+      top = Math.max(top, lerp(a.y, b.y, clamp(d / long, 0, 1)) - 0.3 - past * 0.45 - Math.max(0, near - 1 - left) * 1.5);
     }
   }
   return top;
@@ -246,7 +246,7 @@ export const SHAPES: Record<string, PropShape> = {
 
 /** Places the rocks, and the posts that show the edge of the road in the dusk. */
 export function wild({ track, r, add, put, slope }: Scatter): void {
-  const { clear } = lie();
+  const { clear, roomy } = lie();
   const taken: { x: number; z: number; r: number }[] = [];
   const keep = (x: number, z: number, room: number): void => void taken.push({ x, z, r: room });
   const free = (x: number, z: number, room: number): boolean => taken.every((q) => (q.x - x) ** 2 + (q.z - z) ** 2 > (q.r + room) ** 2);
@@ -257,7 +257,7 @@ export function wild({ track, r, add, put, slope }: Scatter): void {
   for (const c of CAVES) { const road = along(c.way); for (let d = c.from - 4; d <= c.to + 4; d += 6) { const p = road(d); keep(p.x, p.z, 13.5); } }
   // The broken pier stands in the water. Whoever falls short should land in the sea and not on a rock.
   const pier = along('pier');
-  for (let d = 90; d < 340; d += 8) { const p = pier(d); keep(p.x, p.z, 9); }
+  for (let d = 60; d < 230; d += 8) { const p = pier(d); keep(p.x, p.z, 9); }
   const light = spot(LIGHTHOUSE.d, LIGHTHOUSE.off);
   keep(light.x, light.z, LIGHTHOUSE.rock + 2);
   const hut = spot(BEACON.d, BEACON.off);
@@ -272,7 +272,7 @@ export function wild({ track, r, add, put, slope }: Scatter): void {
     const [x, z] = beside(d, o);
     const wide = scale * 1.25;
     const y = track.heightAt(x, z);
-    if (!inside(x, z, wide + 2) || clear(x, z) < gap + wide || y < low || y > high || !free(x, z, wide * 0.6)) return false;
+    if (!inside(x, z, wide + 2) || roomy(x, z) < gap + wide || y < low || y > high || !free(x, z, wide * 0.6)) return false;
     add(kind, x, z, scale, scale * sink);
     keep(x, z, wide * 0.6);
     return true;
@@ -353,7 +353,7 @@ export function wild({ track, r, add, put, slope }: Scatter): void {
     const place = (d: number, o: number, wide: number, gap: number, steep: [number, number]): [number, number] | null => {
       const [x, z] = beside(d, -o);
       const s = slope(x, z);
-      return inside(x, z, wide + 2) && clear(x, z) > gap + wide && track.heightAt(x, z) > 3 && s >= steep[0] && s <= steep[1] && free(x, z, wide) ? [x, z] : null;
+      return inside(x, z, wide + 2) && roomy(x, z) > gap + wide && track.heightAt(x, z) > 3 && s >= steep[0] && s <= steep[1] && free(x, z, wide) ? [x, z] : null;
     };
     // Huts stand on the flat strip below the cliffs and along their edge, each with a piece of an old fence.
     for (let i = 0, d = 120; d < PLACES.harbour + 200; i++, d += 95 + r() * 90) for (let n = 0; n < 14; n++) {

@@ -39,8 +39,8 @@ export function hold({ vehicle: v, controls }: Racer, route: Route, flat: (d: nu
   return d;
 }
 
-/** From here to the lip nobody lifts their foot, unless there is a bend left. Before that, they slow down for the bends as every good driver does. */
-const [RUN, BEND] = [70, 24];
+/** From here to the lip nobody lifts their foot, unless there is a sharp bend left. Before that, they slow down for the bends as every good driver does. */
+const [RUN, BEND] = [70, 20];
 /**
  * A person drives a road with a gap from its start without any boost, and leaps. They come onto the road at an easy pace.
  * Their car falls faster than that of a bot, so whatever they clear a bot clears as well.

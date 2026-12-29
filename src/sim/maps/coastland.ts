@@ -12,15 +12,14 @@ const FAR = 40;
 
 type Shape = (x: number, z: number) => number;
 
-/** How far a place is from the edge of the nearest road, up to 40 metres. The bridges in Wreck Bay stand in the sea, so they do not count. */
-function clearOf(): Shape {
+/** How far a place is from the edge of the nearest road, up to 40 metres. The bridges in Wreck Bay stand in the sea, so they do not count. A road with a bridge counts as `extra` metres wider. */
+function clearOf(extra: number): Shape {
   const places: number[][] = [];
   for (const w of coastWays()) {
     const far = farOf(w.points);
     w.points.forEach(([x, z], i) => {
       if (['pier', 'wreck'].includes(w.name) && far[i] > w.deck![0] + 6 && far[i] < w.deck![1] - 6) return;
-      // Beside the dry roads there is room for whoever rolls off the planks.
-      places.push([x, z, (w.widths ? read(w.widths, far[i]) : w.half) + (w.deck ? 4 : 0)]);
+      places.push([x, z, (w.widths ? read(w.widths, far[i]) : w.half) + (w.deck ? extra : 0)]);
     });
   }
   // Fifty metres are enough, because no road is ten metres wide to one side.
@@ -121,6 +120,8 @@ function rocks(): Shape {
 export interface Lie {
   /** How far a place is from the edge of the nearest road. */
   clear: Shape;
+  /** The same, with room beside the dry roads for whoever rolls off the planks. */
+  roomy: Shape;
   /** How far it is from the edge of the land. It is below zero in the sea. */
   inside: Shape;
   /** How far to the right of the coast road it is. */
@@ -129,16 +130,16 @@ export interface Lie {
   rocks: Shape;
 }
 let known: Lie | null = null;
-export const lie = (): Lie => (known ??= { clear: clearOf(), rocks: rocks(), ...sides() });
+export const lie = (): Lie => (known ??= { clear: clearOf(0), roomy: clearOf(4), rocks: rocks(), ...sides() });
 
 /** Rock stands between the roads, so that nobody cuts across, and higher hills lie away from them. At its edge the land drops to the sea. */
 export function coastLand(x: number, z: number): number {
-  const { clear, inside, high, rocks: stands } = lie();
+  const { roomy, inside, high, rocks: stands } = lie();
   const rough = fbm(x * 0.03, z * 0.03);
   const shore = inside(x, z) + noise(x * 0.09, z * 0.09) * 1.5;
   const bed = Math.max(-1 + rough, stands(x, z));
   if (shore < -CLIFF) return bed;
-  const [y, e] = [high(x, z), clear(x, z)];
+  const [y, e] = [high(x, z), roomy(x, z)];
   const bare = STAIRS.some(([west, east, north, south]) => x > west && x < east && z > north && z < south);
   const [west, east, north, south] = HARBOUR;
   const out = Math.max(west - x, x - east, north - z, z - south);
