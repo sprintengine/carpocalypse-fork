@@ -257,6 +257,8 @@ export class Vehicle {
   inWater = false;
   inLava = false;
   mud = 0;
+  /** How well the ground holds in the weather, compared with dry ground. The race changes it. */
+  sky = 1;
   sliding = 0;
   /** How high the lava is at a place. The race changes it where the lava rises and falls. */
   lavaAt: (x: number, z: number) => number = (x, z) => this.track.lavaAt(x, z);
@@ -583,7 +585,7 @@ export class Vehicle {
     const road = deck ? 1 : this.track.maskAt(pos.x, pos.z, 0);
     this.mud = deck ? 0 : this.track.maskAt(pos.x, pos.z, 1);
     const under = this.track.tyresAt(pos.x, pos.y, pos.z);
-    const ground = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * under.grip;
+    const ground = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * under.grip * this.sky;
     if (this.inWater) this.douse();
     const hold = holdOf(ground, this);
     const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);

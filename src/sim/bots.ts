@@ -370,6 +370,7 @@ export class Bots {
     const drive = DRIVE[danger < Infinity || this.careful(r) ? 'easy' : this.race.bite];
     let limit = Math.min(Math.min(bend.vmax, join) * r.skill * drive.bends, danger);
     // The road never asks for less than this, but on ice that is still too much for a hairpin.
+    limit *= this.race.weather?.pace(r) ?? 1;
     if (bend.vmax < 12) limit *= Math.sqrt(clamp(hold / SLICK, 0.3, 1));
     if (wary) limit *= WARY.pace;
     // Somebody who is about to hit another one needs no brakes for that, because the other one does the braking.

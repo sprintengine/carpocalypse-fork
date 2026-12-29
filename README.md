@@ -168,6 +168,10 @@ whoever watches, until everybody has arrived, but for at most two minutes after 
 Whoever is still driving can vote once they are through. In a party anybody can also pick something else by hand, which ends the vote. In an open match only
 the vote decides. A room where nobody touches anything for two whole races waits for a vote or for somebody to press the button.
 
+### Changing weather
+
+In about half of all races, the road does not stay dry. Rain comes with the last lap, and on Snow Park it starts to snow near the finish. A sign under the lap says so from the start. The road then holds about a quarter less. Chains make up for much of that, and soft tyres lose their extra pull. Storm Coast is wet enough as it is.
+
 ### Bounties and rivals
 
 These are in Race, Hardcore and Last One Rolling, where everyone drives for themselves.

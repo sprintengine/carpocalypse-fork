@@ -114,7 +114,7 @@ export class Effects {
 
   /** How loud something is from here, from 0 to 1. */
   private heard(e: RaceEvent, { actors, demo }: Playing): number {
-    if (demo || e.type === 'reset' || e.type === 'fence' || e.type === 'flag' || e.type === 'round') return 0;
+    if (demo || e.type === 'reset' || e.type === 'fence' || e.type === 'flag' || e.type === 'round' || e.type === 'weather') return 0;
     const d = actors.list[e.id].model.root.position.distanceTo(this.camera.position);
     // Things sound much quieter further away.
     return Math.max(0, 1 - d / 70) ** 2;
@@ -396,6 +396,10 @@ export class Effects {
     // What lies in the crevasses of an arena in the snow is water.
     if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return this.handle({ ...e, type: 'splash' }, on);
     if (e.type === 'flag') return this.flagged(e, on);
+    if (e.type === 'weather') {
+      if (!demo) this.shout(TEXT.weather.now[e.what], true);
+      return;
+    }
     if (e.type === 'hill') return this.crowned(e, on);
     if (e.type === 'tanker' || e.type === 'push' || (e.type === 'round' && on.heist)) return this.hauled(e, on);
     if (e.type === 'caught' || e.type === 'round') return this.spread(e, on);
@@ -771,6 +775,10 @@ export class Effects {
           fx.emit(from, out, { colour: '#f0fbff', size: 0.8, life: 0.7, alpha: 0.75, gravity: 7, grow: 1.6, sun });
         }
         if (!wave && Math.random() < 0.4) fx.emit(v3(p.x, WATER_Y + 0.03, p.z), v3(0, 0, 0), { kind: 'foam', colour: '#f2fcff', size: 1.5, life: 2.4, alpha: 0.85, grow: 1.2, sun });
+      } else if (race.weather?.what === 'rain' && race.weather.much > 0.6 && v.mud < 0.4) {
+        // Spray hangs behind everybody on a wet road.
+        fx.emit(p, v3(back.x * 1.6, 1.6 + speed * 0.05, back.z * 1.6), { colour: '#c9d6de', size: 0.7 + v.sliding * 0.5, life: 0.8, alpha: 0.42, gravity: 3, grow: 2.4, sun });
+        for (let i = 0; i < 2; i++) fx.emit(p, v3(back.x, 2.2 + speed * 0.07, back.z), { kind: 'drop', colour: '#dcebf5', size: 0.09, life: 0.6, alpha: 0.8, gravity: 13, spread: 1.6, grow: 0, sun });
       } else if (v.mud > 0.4) {
         const up = v3(back.x, 3.4 + speed * 0.08, back.z);
         for (let i = 0; i < 2; i++) fx.emit(p, up, { kind: 'drop', colour: i ? '#5d3419' : '#7a4825', size: 0.15, life: 0.8, alpha: 1, gravity: 13, spread: 1.5, grow: 0, sun });

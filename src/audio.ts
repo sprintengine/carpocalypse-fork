@@ -183,7 +183,7 @@ export class Sound {
     if (!l) {
       if (vol < 0.001) return;
       // The same recording can go round twice, with a second name behind the #.
-      const b = this.buffer(name.split('#')[0]);
+      const b = name === 'rain' ? this.shower : this.buffer(name.split('#')[0]);
       if (!b) return;
       const src = ctx.createBufferSource();
       src.buffer = this.seamless(b);
@@ -389,6 +389,24 @@ export class Sound {
   /** The rumble and the crackle of lava. `near` runs from 0 far away to 1 right above it. */
   lava(near: number): void {
     this.loop('lava', near * 0.42, 1, 600 + near * near * 9000, 0.3);
+  }
+
+  /** Rain: noise without its lowest and highest notes, with single drops in it. */
+  private get shower(): AudioBuffer {
+    const ctx = this.ctx!;
+    const b = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+    let [low, soft, drop] = [0, 0, 0];
+    b.getChannelData(0).forEach((_, i, wave) => {
+      const noise = Math.random() * 2 - 1;
+      soft += (noise - soft) * 0.42;
+      low += (soft - low) * 0.04;
+      drop = Math.random() < 0.0016 ? 0.5 + Math.random() * 0.5 : drop * 0.992;
+      wave[i] = (soft - low) * (0.34 + drop * 0.5);
+    });
+    return b;
+  }
+  rain(near: number): void {
+    this.loop('rain', near * 0.4, 1, 1200 + near * 7000, 0.4);
   }
 
   /** The ground shakes: a recording of squelching that plays so slowly that only a deep rumble is left. */

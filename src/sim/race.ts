@@ -4,6 +4,7 @@ import { lerp, rng } from './noise';
 import { addBlockColliders, floodAt, type Mode } from './arena';
 import { Bombs, TOLD, type Bomb } from './bombs';
 import { Bounty } from './bounty';
+import { Weather, type Sky } from './weather';
 import { Bots } from './bots';
 import { Calamity } from './calamity';
 import { CAST, characterOf, type Bite, type Character } from './cast';
@@ -87,6 +88,8 @@ export type RaceEvent =
   | { type: 'style'; id: number; way: Way }
   /** A bot has lost its temper, and is after somebody. */
   | { type: 'rage'; id: number; at: number }
+  /** It begins to rain or to snow. Nobody in particular did it, so `id` is -1. */
+  | { type: 'weather'; id: -1; what: Sky }
   /** Somebody has a price on their head now, or `id` has wrecked the one who had it and gets the money. */
   | { type: 'wanted'; id: number; dollars: number }
   | { type: 'bounty'; id: number; whom: number; dollars: number }
@@ -284,6 +287,8 @@ export class Race {
   readonly feuds: Feuds;
   /** Who has a price on their head. It is null in games between teams. */
   readonly bounty: Bounty | null;
+  /** What comes down late in this race, or null when it stays as it is. */
+  readonly weather: Weather | null;
   readonly moves: Moves;
   /** The one big thing that happens near the end, on a map that has one. */
   readonly calamity: Calamity | null;
@@ -411,6 +416,7 @@ export class Race {
     this.contest = this.teams ?? this.infected ?? this.practice;
     this.rules = this.contest ?? ROADS[mode]?.(this, seed) ?? null;
     this.pilot = this.flags ? new Raiders(this, this.flags, this.rand) : this.hill ? new Keepers(this, this.hill, this.rand) : this.infected ? new Herd(this, this.infected, this.rand) : this.practice && new Drill(this, this.practice, this.rand);
+    this.weather = Weather.of(this, seed);
     const heist = heistOf(this);
     this.ambush = heist && new Ambush(this, heist, this.bots, seed);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
@@ -969,6 +975,7 @@ export class Race {
     const go = this.time >= 0;
     if (!this.contest) this.bots.help();
     this.surf?.look();
+    this.weather?.step();
     for (const r of this.racers) {
       if (r.gone) continue;
       if (r.ease && !r.ease.step(DT)) r.ease = null;

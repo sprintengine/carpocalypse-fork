@@ -441,6 +441,7 @@ const WRECKS: [kind: string, s: number, side: 1 | -1][] = [
 export const jungle: MapData = {
   ...TEXT.maps.jungle,
   skulls: 1,
+  weather: 'rain',
   also: ['hardcore', 'last'],
   half: HALF,
   look: 'jungle',

@@ -141,6 +141,7 @@ const wave = (s: number, a: number, b: number, amp: number, len: number): number
 export const canyon: MapData = {
   ...TEXT.maps.canyon,
   skulls: 2,
+  weather: 'rain',
   also: ['hardcore', 'last'],
   // Nobody is offered a heist here, because it has no side roads for the attackers. The balance check can still play one.
   haul: { start: 60, checkpoints: [400, 740, 1080, 1420, 1770, 2110], zone: { s: 2460, radius: 14 } },
