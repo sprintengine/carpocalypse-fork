@@ -123,8 +123,8 @@ somebody to ram, people and other bots alike, and best of all beside a drop, a r
 from the other side, so that whoever they hit goes over the edge. In a race bikes only pick on bikes, unless they are angry. The cunning ones use their bomb and special moves sooner.
 Ram a bot or blow it up, and it may want revenge. An angry face pops up above it, and for a while it is faster and only after you,
 even if both of you go over the edge. It waits for you when you are behind, and it is content once you are a wreck. In an easy game bots
-are slower, wait for you when they are ahead, ram only when it is too good a chance to miss, and never want revenge. In Carnage they wait for nobody, take bends faster,
-use their boost as soon as they can, and in a plain race keep most of their special moves for people instead of each other.
+are slower, wait for you when they are ahead, ram only when it is too good a chance to miss, and never want revenge. In Carnage they wait for nobody, take bends faster and
+use their boost as soon as they can, except near trees, bumpers and disasters and in Tanker Heist, and in a plain race keep most of their special moves for people instead of each other.
 
 Under the maps you pick how hard the bots play: Easy or Carnage. A party can change it between two races.
 

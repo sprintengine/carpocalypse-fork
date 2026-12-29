@@ -67,11 +67,11 @@ export class Bots {
   }
 
   /** Whoever was pushed past the branch that they wanted stays on the main road, and so does whoever is put back beside it. They would drive across the land to it otherwise. */
-  private missed(r: Racer): void {
+  missed(r: Racer, route = r.route, s = r.s, after = 70): void {
     const { track } = this.race;
-    if (track.net || r.route !== track.main) return;
+    if (track.net || route !== track.main) return;
     track.branches.forEach((b, i) => {
-      if (r.s > b.s0 + (r.wait ? 30 : 70) && r.s < b.s1) r.branchPick[i] = 0;
+      if (s > b.s0 + after && s < b.s1) r.branchPick[i] = 0;
     });
   }
 
@@ -238,8 +238,15 @@ export class Bots {
   /** Whether something on the road or above it needs time to get round. A heist lives from tankers that others can catch, so nobody hurries there either. */
   private careful(r: Racer): boolean {
     const { calamity, pickups, rules, track } = this.race;
+    if (rules?.even || pickups?.threatens(r)) return true;
     const near = (s: number): boolean => Math.abs(track.apart(r.s, s)) < CAREFUL;
-    return !!rules?.even || !!pickups?.threatens(r) || !!r.route.posts?.some((q) => near(q.s)) || (typeof calamity?.since === 'number' && calamity.age < calamity.plan.end && near(calamity.plan.meets(r.route).s));
+    const next = track.net && r.route.next?.[r.branchPick[r.route.end!]];
+    if ([r.route, next].some((q) => q && q.posts?.some((o) => near(o.s)))) return true;
+    if (typeof calamity?.since !== 'number' || calamity.age >= calamity.plan.end) return false;
+    // It may have come a long way since it met the leader.
+    const { pos } = r.vehicle;
+    const now = calamity.plan.at(calamity.age);
+    return near(calamity.plan.meets(r.route).s) || (!!now && Math.hypot(now.a.x - pos.x, now.a.z - pos.z) < CAREFUL);
   }
 
   drive(r: Racer): void {

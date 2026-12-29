@@ -299,3 +299,25 @@ test('bots keep their special moves for people and for a few rivals, and for who
   expect(fires(at(1))).toBe(true);
   race.dispose();
 });
+
+test('a bot that is put back beside a branch stays on the main road, also after a wreck', () => {
+  const race = begun();
+  const { track } = race;
+  const i = track.branches.findIndex((b) => !b.start);
+  const r = race.racers[idOf('Marge')];
+  /** Whether it still wants the branch, so many metres after the two have parted. */
+  const wants = (after: number, wreck: boolean): boolean => {
+    put(race, r, track.branches[i].s0 + after, 0, 0);
+    r.progress = r.s - track.startS;
+    r.branchPick[i] = 1;
+    if (wreck) race.throwRider(r);
+    if (r.ragdoll) r.ragdoll.age = 99;
+    race.reset(r);
+    return r.branchPick[i] === 1;
+  };
+  for (const wreck of [false, true]) {
+    expect(wants(60, wreck)).toBe(false);
+    expect(wants(-20, wreck)).toBe(true);
+  }
+  race.dispose();
+});
