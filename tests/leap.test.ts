@@ -31,6 +31,10 @@ describe('the leaps', () => {
     }
   });
 
+  test.each(['main 8', 'main 16'])('of the coast road over the coves (%s) leave four metres to spare, also for the heavy ones', (name) => {
+    for (const kind of KINDS) expect(leap(trackOf('stormcoast'), name, kind).spare, kind).toBeGreaterThan(4);
+  });
+
   test.each(all)('of %s: bots land on the road behind the %s', (id, name) => {
     const track = trackOf(id);
     const route = track.routes.find((r) => r.name === name)!;

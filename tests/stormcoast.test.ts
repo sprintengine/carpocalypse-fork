@@ -494,6 +494,39 @@ describe('the sea', () => {
   });
 });
 
+test('nobody is stranded who falls off a road: they are on one again soon, by themselves or put back', () => {
+  let [falls, seconds, slow] = [0, 0, 0];
+  // Nobody is put back behind the finish.
+  for (const r of track.routes.filter((q) => q.name !== 'main 23')) for (let i = 16; i < r.samples.length - 8; i += 42) for (const side of [-1, 1]) {
+    const p = r.samples[i];
+    if (!p.solid) continue;
+    const race = new Race(track, ['jeep'], 3, 1, 1);
+    race.time = 30;
+    const me = start(race, r, p.d, 0);
+    const o = side * (p.half + 4);
+    const [x, z] = [p.x - p.tz * o, p.z + p.tx * o];
+    me.vehicle.place(v3(x, Math.max(p.y + 1, track.heightAt(x, z) + 1.2), z), Math.atan2(-p.tz * side + p.tx * 0.6, p.tx * side + p.tz * 0.6), 12);
+    const from = race.time;
+    // For a second they only roll on. Then they steer for the road, as well as they can.
+    for (let back = false; !back && race.time < from + 20;) {
+      const { pos, fwd } = me.vehicle;
+      const to = track.sampleAt(me.route, me.s + 12);
+      const [tx, tz] = [to.x - pos.x, to.z - pos.z];
+      const steer = race.time < from + 1 ? 0 : Math.max(-1, Math.min(1, Math.atan2(tz * fwd.x - tx * fwd.z, tx * fwd.x + tz * fwd.z) * 2));
+      Object.assign(me.controls, { throttle: 0.8, steer });
+      race.step();
+      back = race.events.some((e) => e.type === 'reset') || (race.time > from + 1 && me.offTrack < 0 && me.vehicle.grounded > 2 && me.vehicle.up.y > 0.7);
+      race.events = [];
+    }
+    expect(race.time - from, `${r.name}, ${p.d.toFixed()} m along, side ${side}`).toBeLessThan(20);
+    [falls, seconds, slow] = [falls + 1, seconds + race.time - from, slow + (race.time - from > 7 ? 1 : 0)];
+    race.dispose();
+  }
+  expect(falls).toBeGreaterThan(150);
+  expect(seconds / falls).toBeLessThan(4);
+  expect(slow / falls).toBeLessThan(0.05);
+});
+
 test('twenty bots reach the harbour, and the first of them takes three and a half minutes to four minutes and forty seconds', () => {
   const race = new Race(track, [], 5);
   while (race.time < 400 && race.racers.some((r) => r.finishedAt === null)) {
