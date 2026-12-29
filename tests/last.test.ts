@@ -41,6 +41,9 @@ const calm = (): void => race.racers.forEach((r) => {
   r.vehicle.body.setEnabled(false);
 });
 
+/** Those who are driving on their road when everybody stops. Whoever is being put back just then still moves along it a little. */
+const steady = (): Racer[] => race.racers.filter((r) => !r.ragdoll && !r.burn && !r.wait && r.vehicle.crewed && r.offTrack < -1);
+
 test('people play it on every map with laps, and on no other', () => {
   expect(mapsFor('last')).toEqual(['canyon', 'cauldron', 'jungle']);
   for (const id of mapsFor('last')) expect([trackOf(id).round, !!MAPS[id].skulls]).toEqual([true, true]);
@@ -80,9 +83,9 @@ test('whoever is last goes after 30 seconds, then one every 12, and the one who 
 
 test('the moment when the clock reaches zero decides, however often two of them change places before that', () => {
   const game = make(FUSE.first - 2);
+  const [a, b] = steady();
   calm();
-  const [a, b, ...others] = race.racers;
-  for (const r of others) r.progress = 900;
+  for (const r of race.racers) r.progress = 900;
   let [slow, fast] = [a, b];
   let marked: Racer | null = null;
   while (left().length === 20) {
@@ -239,9 +242,10 @@ test('the beeps get faster all the way to the end', () => {
 test('when two are level at zero, the one with the bomb goes', () => {
   for (const wears of [0, 1]) {
     const game = make(FUSE.first - 1);
+    const two = steady();
     calm();
     for (const r of race.racers) r.progress = 900;
-    const [slow, fast] = [race.racers[wears], race.racers[1 - wears]];
+    const [slow, fast] = [two[wears], two[1 - wears]];
     [slow.progress, fast.progress] = [500, 501];
     to(FUSE.first - DT);
     expect(game.marked).toBe(slow);

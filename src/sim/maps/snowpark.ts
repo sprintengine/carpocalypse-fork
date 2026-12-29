@@ -168,6 +168,8 @@ function plunge(from: P, h0: number, to: P, h1: number, way: 1 | -1, r: number):
   });
 }
 
+/** Bots fall off these two about every other time, so most of them leave them to people. */
+const FALLS = [2, 7];
 /** How far from the middle of its road a shortcut begins and ends its own drop, and over which share of that drop its slope changes. */
 const [LEAVES, JOINS, EASE] = [1, 4, 0.27];
 /**
@@ -308,7 +310,7 @@ function build(): Net {
   }
   cuts.forEach((c, i) => {
     const total = long(c.points);
-    const way: Way = { name: `cut ${i}`, mark: 'cut', from: `a${i}`, to: `b${i}`, half: 5.5, points: c.points, pull: 0.55 };
+    const way: Way = { name: `cut ${i}`, mark: 'cut', from: `a${i}`, to: `b${i}`, half: 5.5, points: c.points, pull: FALLS.includes(i) ? 0.15 : 0.55 };
     if (c.kind === 'leap') way.gap = { d: total * 0.5 - 8, length: 15, ramp: 10, rise: 1 };
     if (c.kind === 'chute') way.ledge = [total * 0.3, total * 0.7];
     if (c.kind === 'bumps') way.points = roll(c.points, total * 0.3, total * 0.7, 0.6, 13);

@@ -148,9 +148,10 @@ it is as fast, as heavy and as good in a bend. Money and parts stay in the brows
 The front of every vehicle is armoured. Whoever rams with the nose feels less than half of the crash, and whoever is hit on the
 side or from behind feels a third more.
 
-The bots read the road: they cut bends, slow down for a crest that would throw them off (the bikes take it flying), and go easy on ice. The hot ones look for
+The bots read the road: they cut bends, slow down for a crest that would throw them off (the bikes take it flying), and go easy on ice. Right after the start they leave each other alone, on
+slippery roads for longer, and take bends with care, until the crowd has spread out. In Carnage they know how long each road takes, and mostly pick the faster one (`src/sim/quick.ts`). The hot ones look for
 somebody to ram, people and other bots alike, and best of all beside a drop, a rock or lava, or on ice. They hit the corner of the tail
-from the other side, so that whoever they hit goes over the edge. In a race bikes only pick on bikes, unless they are angry. The cunning ones use their bomb and special moves sooner.
+from the other side, so that whoever they hit goes over the edge, and nobody but a furious one follows it there. In a race bikes only pick on bikes, unless they are angry. The cunning ones use their bomb and special moves sooner.
 Ram a bot or blow it up, and it may want revenge. An angry face pops up above it, and for a while it is faster and only after you,
 even if both of you go over the edge. It waits for you when you are behind, and it is content once you are a wreck. In an easy game bots
 are slower, wait for you when they are ahead, ram only when it is too good a chance to miss, and never want revenge. In Carnage they wait for nobody, take bends faster and

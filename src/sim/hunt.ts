@@ -25,6 +25,8 @@ const WORTH = { near: 0.6, peril: 0.75, ice: 0.4, bend: 0.2, person: 0.6 };
 const NEEDS = { easy: { calm: 2.2, furious: 1.55 }, carnage: { calm: 1.4, furious: 0.72 } };
 /** How many bots may be after the same one at a time. */
 const CROWD = { easy: 1, carnage: 3 };
+/** For so many seconds nobody hunts, until the crowd from the start has spread out. In a crowd each of them follows the one before it over the edge. */
+export const CALM = 12;
 /** With less grip than this, somebody slides wherever they are pushed. */
 export const ICE = 0.7;
 
@@ -51,6 +53,11 @@ export class Hunts {
     const { track } = this.race;
     const ground = track.tyresAt(x, y, z).grip * (track.map.grip?.(x, z) ?? 1) * r.vehicle.sky;
     return holdOf(ground, r.vehicle);
+  }
+
+  /** For how many seconds from the start they leave each other alone. On a slippery road the crowd needs longer to spread out. */
+  calm(r: Racer): number {
+    return CALM * (this.hold(r) < 0.95 ? 2 : 1);
   }
 
   /** Whether somebody can be rammed at all. */
@@ -83,7 +90,7 @@ export class Hunts {
     }
     if (old) return { ...old, side: this.side(r, old.prey) };
     // At the start everybody has enough to do.
-    if (race.time < 4 || v.speed < 12 || !v.grounded || !racing(r) || race.there(r) || race.time < (this.rests[r.id] ?? 0)) return null;
+    if (race.time < this.calm(r) || v.speed < 12 || !v.grounded || !racing(r) || race.there(r) || race.time < (this.rests[r.id] ?? 0)) return null;
     const temper = this.temper(r);
     const { calm, furious } = NEEDS[race.bite];
     let [best, most]: [Racer | null, number] = [null, calm + (furious - calm) * temper];
@@ -126,6 +133,8 @@ export class Hunts {
 
   private sees(r: Racer, o: Racer, reach: number): boolean {
     if (!this.race.foes(r, o) || !this.there(o)) return false;
+    // Whoever goes off the road needs no more help, and nobody but a furious one follows them there.
+    if (!r.fury && o.offTrack > -0.5) return false;
     const gap = this.gap(r, o);
     const { pos } = r.vehicle;
     const q = o.vehicle.pos;

@@ -615,7 +615,7 @@ test('bots play it: tankers of all teams pass checkpoints and are hit from more 
   expect(passed).toBeGreaterThan(8);
   expect(new Set(hits.map((h) => h.team)).size).toBe(4);
   expect(new Set(rams(hits).map((h) => h.from)).size).toBeGreaterThan(1);
-  expect(longest).toBeLessThan(3);
+  expect(longest).toBeLessThan(6);
 });
 
 test('some bots of every team stay with their tanker, and the others go for different ones, more of them once it is gone', () => {

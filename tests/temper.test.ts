@@ -1,6 +1,7 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { Edges } from '../src/sim/edges';
 import { Hunts } from '../src/sim/hunt';
+import { Quick } from '../src/sim/quick';
 import { CAST, type Bite } from '../src/sim/cast';
 import { trackOf } from '../src/sim/maps';
 import { DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
@@ -15,7 +16,8 @@ const idOf = (name: string): number => CAST.findIndex((c) => c.name === name);
 /** A race that is under way, with a person in it who stands still, and all twenty on the grid. */
 function begun(bite: Bite = 'carnage', people: VehicleKind[] = ['jeep']): Race {
   const race = new Race(trackOf('canyon'), people, 3, 3, undefined, bite);
-  race.time = 5;
+  // Before this they leave each other alone.
+  race.time = 40;
   return race;
 }
 /** Puts somebody on the road, `d` metres behind the start line. */
@@ -320,4 +322,66 @@ test('a bot that is put back beside a branch stays on the main road, also after 
     expect(wants(-20, wreck)).toBe(true);
   }
   race.dispose();
+});
+
+test('the crowd stays on the road after the start, on slippery roads too', () => {
+  for (const [map, most] of [['snowpark', 5], ['canyon', 1.5]] as const) {
+    let off = 0;
+    for (const seed of [1, 2, 3]) {
+      const race = new Race(trackOf(map), [], seed);
+      const back = new Set<number>();
+      while (race.time < 17) {
+        race.step();
+        for (const e of race.events) if (e.type === 'reset') back.add(e.id);
+        race.events = [];
+      }
+      off += back.size;
+      race.dispose();
+    }
+    expect(off / 3, map).toBeLessThan(most);
+  }
+});
+
+test('nobody hunts right after the start, and nobody follows somebody off the road', () => {
+  const race = begun();
+  const me = race.racers[0];
+  const r = race.racers[idOf('Big Al')];
+  const hunts = (time: number, lane: number): boolean => {
+    race.time = time;
+    alone(race, me, r);
+    put(race, me, 340, lane, 15);
+    put(race, r, 322, 0, 18);
+    const all = new Hunts(race);
+    for (let i = 0; i < 10; i++) {
+      race.step();
+      if (all.of(r)?.prey === me) return true;
+    }
+    return false;
+  };
+  expect(hunts(40, 0)).toBe(true);
+  expect(hunts(8, 0)).toBe(false);
+  const { half } = race.track.sampleAt(race.track.main, 340);
+  expect(hunts(40, half + 1)).toBe(false);
+  race.dispose();
+});
+
+test('in carnage bots pick the road that is faster, and in an easy race any of them', () => {
+  const share = (bite: Bite): number => {
+    const race = new Race(trackOf('runaway'), [], 3, 3, undefined, bite);
+    const { net } = race.track;
+    const at = Object.keys(net!.places).indexOf('bridge');
+    const out = net!.ways.filter((w) => w.from === 'bridge');
+    const quick = Quick.of(race.track);
+    race.time = 60;
+    let [best, all] = [0, 0];
+    for (let i = 0; i < 30; i++) for (const r of race.racers) {
+      race['bots'].pickBranches(r);
+      best += +(quick.way(out[r.branchPick[at]].name) === 0);
+      all++;
+    }
+    race.dispose();
+    return best / all;
+  };
+  expect(share('carnage')).toBeGreaterThan(0.6);
+  expect(share('easy')).toBeLessThan(0.55);
 });
