@@ -37,7 +37,7 @@ const LEAPS = [[river(-JUMP) - 7, -JUMP, 0, 19, 8, 5.2], [river(-JUMP) + 7, -JUM
 /** Round hills, as x, z, radius and height. A fast vehicle flies off the top of them. */
 const HILLS = [[-96, 58, 17, 4.2], [-186, 8, 13, 3.2], [-146, -58, 14, 3.6], [-116, 44, 9, 2], [-104, 116, 13, 3.2], [-162, 6, 19, 4.6], [-120, -72, 20, 5], [-186, -112, 18, 4.2], [-92, 140, 15, 3.6], [-196, 128, 17, 4]] as const;
 /** Ramps that stand on their own, as x, z, the way they throw people, length, half width and height. The one behind the base leads over its wall. */
-const RAMPS = [[-206, -14, 1.2, 15, 5.5, 3.4], [-80, 16, -2.2, 14, 5.5, 3], [-122, -108, 0.75, 15, 5.5, 3.4], [-150, 100, 0.55, 17, 6, 3.6], [-108, -20, -0.9, 16, 5.5, 3.4], [-172, -78, 1.35, 17, 6, 3.6], [-70, 72, 2.5, 15, 5.5, 3.2], [-232, 88.5, 0.366, 16, 6.5, 4.6], [-140, 142, 0.05, 16, 6, 3.4]] as const;
+const RAMPS = [[-230, -6, -1.42, 15, 5.5, 3.4], [-172, 10, 1.72, 14, 5.5, 3], [-162, -120, -0.82, 15, 5.5, 3.4], [-162, -144, 0.29, 17, 6, 3.6], [-164, -56, 2.24, 16, 5.5, 3.4], [-208, -78, -1.79, 17, 6, 3.6], [-90, 20, 2.24, 15, 5.5, 3.2], [-232, 88.5, 0.366, 16, 6.5, 4.6], [-136, 150, -0.21, 16, 6, 3.4]] as const;
 /** Fields of waves, as x, z, radius, height, distance between two of them, and their direction. */
 const WAVES = [[-134, 76, 17, 0.6, 9, 0.9], [-128, -46, 16, 0.65, 9.5, 2.3], [-80, -72, 26, 0.75, 10.5, 0.4], [-158, 126, 24, 0.7, 10, 1.2], [-208, -36, 22, 0.8, 11, 1.5]] as const;
 
@@ -65,7 +65,7 @@ const tunnel = (x: number, side: number): number => side * (CAVE + 9 * sin((x - 
 function hills(x: number, z: number): number {
   let y = hillsAt(HILLS, x, z);
   for (const [a, b, r, h, every, way] of WAVES) y += h * (1 - smoothstep(0.6, 1, hypot(x - a, z - b) / r)) * (0.5 - 0.5 * cos((((x - a) * sin(way) + (z - b) * cos(way)) / every) * PI * 2));
-  return max(y, kicksAt(RAMPS, x, z));
+  return y;
 }
 
 function land(x: number, z: number): number {
@@ -73,6 +73,8 @@ function land(x: number, z: number): number {
   const wild = smoothstep(26, 44, base);
   // Long, low swells everywhere, and hills, waves and ramps on top of them.
   let y = GROUND + wild * (1.5 * rough(x * 0.028, z * 0.028) + 0.55 * sin(x * 0.16) * sin(z * 0.16) + max(hills(x, z), hills(-x, -z)));
+  // The ramp behind the base keeps its height up to the wall, so that whoever is slow rolls over the wall instead of into it.
+  y += smoothstep(25.5, 28.5, base) * max(kicksAt(RAMPS, x, z), kicksAt(RAMPS, -x, -z));
   y += smoothstep(-20, 0, rim(x, z)) ** 2 * 7 + smoothstep(0, 9, rim(x, z)) * (24 + 9 * (fbm(x * 0.035, z * 0.035) + fbm(-x * 0.035, -z * 0.035)));
   y = lerp(y, 29 + 3 * rough(x * 0.09, z * 0.09), smoothstep(0, 5, mountain(x, z)));
   if (hypot(x, z) < LAKE) y = GROUND + 2.2 * (1 - smoothstep(9, 27, hypot(x, z)));

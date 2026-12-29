@@ -1,7 +1,7 @@
 import type { Arena, Kind, Vent } from '../arena';
 import { fbm, lerp, noise, smoothstep } from '../noise';
 import { curve } from '../track';
-import { away, both, hillsAt, kicksAt, twice, Yard, type Hill, type Kick } from './field';
+import { away, both, clear, hillsAt, kicksAt, twice, Yard, type Hill, type Kick } from './field';
 import type { MapData, P, Scatter, Way } from './map';
 import { TEXT } from '../../text';
 
@@ -34,14 +34,14 @@ const lake = (x: number, z: number): number => (1 - hypot(x / LAKE[0], z / LAKE[
 const HOLES = [[-44, -20, 13, 0], [-38, 27, 12, 11]] as const;
 const ROCKS = [[-112, -30, 7.5], [-206, 74, 7], [-150, -122, 7], [-100, 94, 6], [-214, -96, 8]] as const;
 const WALLS = [[-140, -11, -136, 11], [-106, 24, -93, 40]] as const;
-/** Woods, as x, z, radius, and how many pines stand in them. */
+const KICKS: Kick[] = [[-136, -42, 2.79, 15, 5.5, 3.6], [-96, 78, 2.9, 14, 5.5, 3.2], [-196, -118, 0.61, 16, 6, 3.8], [-186, 112, -0.68, 15, 5.5, 3.4], [-126, 90, 2.99, 15, 5.5, 3.4], [-238, 0, 0, 13, 6.5, 4.4]];
+/** Woods, as x, z, radius, and how many pines stand in them, without those that would be in the way of a ramp. */
 const WOODS = [[-134, -82, 28, 22], [-160, 100, 32, 24], [-70, -116, 9, 4], [-90, 62, 13, 6]] as const;
 const PINES = WOODS.flatMap(([x, z, r, n]) => Array.from({ length: n }, (_, i): [number, number] => {
   const [a, d] = [i * 2.39996 + x, r * Math.sqrt((i + 0.5) / n)];
   return [x + d * cos(a), z + d * sin(a)];
-}));
+})).filter(([x, z]) => clear(KICKS, x, z) && clear(KICKS, -x, -z));
 const HILLS: Hill[] = [[-104, -8, 13, 2.8], [-76, -86, 12, 2.4], [-206, 118, 18, 4.4], [-222, -58, 14, 3.6], [-118, 118, 14, 3.6], [-128, 36, 11, 2.4]];
-const KICKS: Kick[] = [[-132, -46, 0.7, 15, 5.5, 3.6], [-72, 78, 2.9, 14, 5.5, 3.2], [-196, -126, 0.35, 16, 6, 3.8], [-206, 92, -1.2, 15, 5.5, 3.4], [-122, 74, -0.15, 15, 5.5, 3.4], [-238, 0, 0, 13, 6.5, 4.4]];
 /** Fields of bumps that a lot of skiers have left, as x, z, radius, height and distance. */
 const MOGULS = [[-176, -84, 21, 1, 9], [-62, 104, 15, 0.9, 8.5], [-92, 8, 13, 0.8, 8]] as const;
 const LEAPS = [[rift(-JUMP) - 7, -JUMP, 0, 19, 8, 5.2], [rift(-JUMP) + 7, -JUMP, PI, 19, 8, 5.2]] as const;
@@ -77,7 +77,9 @@ function land(x: number, z: number): number {
     bumps += h * (1 - smoothstep(0.6, 1, hypot(u, v) / r)) * (0.5 + 0.5 * sin((u / every) * PI * 2) * sin((v / every) * PI * 2));
   }
   let y = GROUND + HIGH * (1 - smoothstep(29, HILL, base));
-  y += wild * (1.4 * rough(x * 0.026, z * 0.026) + 0.4 * sin(x * 0.14) * sin(z * 0.14) + max(hillsAt(HILLS, x, z) + hillsAt(HILLS, -x, -z), kicksAt(KICKS, x, z), kicksAt(KICKS, -x, -z)) + bumps);
+  y += wild * (1.4 * rough(x * 0.026, z * 0.026) + 0.4 * sin(x * 0.14) * sin(z * 0.14) + hillsAt(HILLS, x, z) + hillsAt(HILLS, -x, -z) + bumps);
+  // The ramp behind the fort keeps its height up to the wall, so that whoever is slow rolls over the wall instead of into it.
+  y += smoothstep(25.5, 28.5, base) * max(kicksAt(KICKS, x, z), kicksAt(KICKS, -x, -z));
   y += smoothstep(-20, 0, rim(x, z)) ** 2 * 7 + smoothstep(0, 9, rim(x, z)) * (24 + 9 * (fbm(x * 0.035, z * 0.035) + fbm(-x * 0.035, -z * 0.035)));
   // A slope leads up to the upper end of each chute.
   const top = hypot(x - side * LONG * 1.12, z - bend(side * LONG, side));

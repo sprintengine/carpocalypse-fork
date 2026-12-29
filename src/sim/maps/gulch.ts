@@ -44,7 +44,7 @@ const onAnvil = (x: number, z: number): [along: number, across: number] => {
 /** Ramps of packed earth. The first one leads over the back wall of the fort, and the next two throw people past the giant geyser. */
 const KICKS: Kick[] = [
   [-254, BZ, 0, 13, 6.5, 4.4, 7], [-54, -15, 0, 16, 6.5, 4.6], [15, 56, PI / 2, 16, 6.5, 4.6],
-  [-158, 44, 0.25, 16, 6, 3.6], [-134, -42, -0.2, 16, 6, 3.6], [-112, 94, 0.05, 17, 6, 3.8], [-94, -76, 0, 16, 5.5, 3.6], [-226, -40, 0.2, 15, 6, 3.4],
+  [-158, 44, 0.25, 16, 6, 3.6], [-134, -42, -0.2, 16, 6, 3.6], [-112, 94, 0.05, 17, 6, 3.8], [-66, -68, -2.88, 16, 5.5, 3.6], [-226, -40, 0.2, 15, 6, 3.4],
 ];
 const HILLS: Hill[] = [[-122, 10, 16, 3.6], [-44, 90, 15, 3.4], [-36, -84, 14, 3], [-206, 66, 17, 4.2], [-160, -76, 15, 3.4], [-88, -30, 12, 2.4]];
 /** Fields of waves, as x, z, radius, height, distance between two of them, and their direction. */

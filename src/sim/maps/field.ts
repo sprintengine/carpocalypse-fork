@@ -27,7 +27,7 @@ export class Yard {
       const a = (i / 28) * PI * 2;
       if (off(a, front) < 0.5 || off(a, front + 1.75) < 0.27 || off(a, front - 1.75) < 0.27) continue;
       // Behind the base it is lower, where a ramp leads over it.
-      const h = off(a, front + PI) < 0.4 ? 1.1 : 2.8;
+      const h = off(a, front + PI) < 0.5 ? 1.1 : 2.8;
       this.put({ x: x + 28 * cos(a), z: z + 28 * sin(a), y: foot + h - 0.4, yaw: PI / 2 - a, size: [3.4, h, 0.5], look: 'metal', tilt: 0.14 });
     }
   }
@@ -85,4 +85,9 @@ export function kicksAt(kicks: readonly Kick[], x: number, z: number): number {
   }
   return y;
 }
+/** Whether nothing that stands here is in the way of a ramp: neither where people drive up, nor where they land, which is wider the further they fly. */
+export const clear = (kicks: readonly Kick[], x: number, z: number): boolean => kicks.every(([a, b, way, long, half]) => {
+  const [along, side] = [(x - a) * cos(way) - (z - b) * sin(way), abs((x - a) * sin(way) + (z - b) * cos(way))];
+  return along < -20 || along > long + 48 || side > half + 4 + max(0, along - long * 0.6) * 0.17;
+});
 export const twice = <T extends { x: number; z: number; yaw?: number }>(list: T[]): T[] => list.flatMap((q) => [q, { ...q, x: -q.x, z: -q.z, ...(q.yaw === undefined ? {} : { yaw: q.yaw + PI }) }]);
