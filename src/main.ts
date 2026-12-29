@@ -56,6 +56,7 @@ import { TEXT } from './text';
 import { VoteCards, type Vote } from './vote';
 import { screenNow } from './screen';
 import { Settings } from './settings';
+import { Shots } from './shots';
 import { through, Watch } from './watch';
 import { characterOf, isBite, moodOf, namesOf, type Bite } from './sim/cast';
 import type { Fit } from './sim/addons';
@@ -115,6 +116,7 @@ if (phone) document.body.classList.add('touch');
 const level = levelFor();
 const gfx = lookFor(level);
 const lean = !gfx.land;
+new Shots(matchMedia('(prefers-reduced-motion: reduce)').matches);
 const filmed = needsFilm(gfx);
 
 const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#view'), antialias: !filmed && gfx.smooth > 0, powerPreference: 'high-performance' });
@@ -376,7 +378,7 @@ for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchmove
 /** Fewer pictures are enough while nobody plays: in a menu that nobody touches, or in a race that goes on beside another window. Whoever weighs the graphics options by their speed still needs them all. */
 const RESTS = { after: 3000, fps: 30 };
 const resting = (now: number): boolean => now - touched > RESTS.after && !(rate.on && settings?.open) && (current !== 'race' || !(document.hasFocus() || input.pad.on));
-/** After this long, the race behind the landing page waits until somebody comes back. */
+/** After this long, the race behind the settings waits until somebody comes back. */
 const ASLEEP = 60000;
 /** `again` is for results that people have seen already, so they find everything as they left it. */
 function mode(m: 'menu' | 'race' | 'results', again = false): void {
@@ -515,10 +517,10 @@ function keepAwake(on: boolean): void {
 // The browser lets go of it whenever the page is hidden.
 document.addEventListener('visibilitychange', () => keepAwake(false));
 
-/** Behind the landing page, a race between bots goes on and on. */
+/** Behind the settings on the landing page, a race between bots goes on and on. Otherwise there are pictures over it. */
 let director: Director | null = null;
-/** Whether that race is on the screen. It goes on behind the cards on which people pick a game. */
-const inFront = (): boolean => current === 'menu' && (menu.screen === 'home' || (menu.screen === 'pick' && !!director));
+/** Whether it is the landing page that is on the screen, or the cards on which people pick a game. */
+const inFront = (): boolean => current === 'menu' && (menu.screen === 'home' || menu.screen === 'pick');
 function home(): void {
   // The yard has no menu, so whoever leaves it loads the game.
   if (yard) return location.assign(location.pathname);
@@ -538,6 +540,7 @@ function home(): void {
 /** Starts a new race between bots behind the landing page. On a road it is always a plain one, because it has to go on and on. */
 function extras(): void {
   clear();
+  drawn = false;
   // The camera only ever follows a few of them. A phone gets fewer still, which saves its battery.
   race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 12, undefined, stage.track.map.arena ? playing : 'race');
   // It has been going for a while already.
@@ -1375,8 +1378,8 @@ const paint = (dt = 0): void => {
 };
 
 let last = performance.now();
-/** The landing page is one still picture on a slow machine, and for people who ask for less movement. */
-let still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** The race behind the settings on the landing page is one still picture on a slow machine, and for people who ask for less movement. */
+let still = calm.matches;
 let slow = 0;
 let quick = 0;
 /** How many frames in a row took longer than a quarter of a second. */
@@ -1479,6 +1482,7 @@ function frame(now: number): void {
   const was = current;
   // Nobody can see what the buttons would press behind the loading screen.
   if (!loading()) padMenu.tick(current, now);
+  if (current === 'menu' && menu.screen !== 'home') menu.count(performance.now());
   // The press that starts a race must not drop a bomb in it.
   if (current === 'race' && was !== 'race') input.pad.hits.clear();
   keepAwake((input.pad.on || (phone && !!link)) && !document.hidden);
@@ -1486,8 +1490,10 @@ function frame(now: number): void {
   const landing = inFront();
   // A race alone waits behind the loading screen, and while the settings are open, and its picture stands still behind them.
   const waits = current === 'race' && !link && (!!settings?.open || loading());
+  // What looked slow may only have been a short standstill, so every look at the settings begins with a race.
+  if (landing && !settings?.open) still = calm.matches;
   // It goes on while somebody weighs the graphics options by their speed.
-  if (((landing && (still || now - touched > ASLEEP)) || waits) && drawn && !(rate.on && settings?.open)) return;
+  if (((landing && (!settings?.open || still || now - touched > ASLEEP)) || waits) && drawn && !(rate.on && settings?.open)) return;
   drawn = (landing || waits) && !film?.settling;
   if (slowly.tick(dt) && race && actors) {
     // Back to their own vehicle, and to what is happening now.
@@ -1501,7 +1507,7 @@ function frame(now: number): void {
   menu.group.visible = current === 'menu' && !landing;
   if (actors) actors.group.visible = !menu.group.visible && !podium;
   if (current === 'menu' && race && actors) {
-    if (landing && !(phone && screenNow.wide < screenNow.high)) {
+    if (landing && director && !(phone && screenNow.wide < screenNow.high)) {
       acc += dt * PACE;
       while (acc >= DT) {
         race.step();
@@ -1687,7 +1693,7 @@ if (import.meta.env.DEV) {
   // Lets a test drive the game from outside.
   Object.assign(window, {
     game: {
-      startRace, useMap, get mode() { return playing; }, get stage() { return stage; }, menu, get director() { return director; }, look: (f: typeof view) => (view = f), get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene, film,
+      startRace, useMap, get mode() { return playing; }, get stage() { return stage; }, menu, get director() { return director; }, look: (f: typeof view) => (view = f), get race() { return race; }, get info() { return renderer.info.render; }, get ratio() { return ratio; }, camera, scene, film, get actors() { return actors; },
       auto: (on: boolean) => (autopilot = on),
     },
   });

@@ -17,6 +17,12 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .switch[aria-pressed="true"]::after { content: attr(data-on); text-align-last: left; color: var(--dark); background: radial-gradient(circle at calc(100% - .85em) 50%, var(--dark) .5em, transparent .55em) var(--yellow); }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; transition: opacity .6s; }
 .loading #view { opacity: 0; }
+/* Pictures from real races lie over the game on the starting screen. Behind the settings the race itself goes on, so that people see what they change. */
+#shots { position: fixed; inset: 0; pointer-events: none; }
+#shots img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+:is(.race, .results, .settings, [data-screen="garage"], [data-screen="room"]) > #shots { display: none; }
+/* Without a race on the screen there is nothing to measure. */
+.menu:not(.settings, [data-screen="garage"], [data-screen="room"]) #rate { visibility: hidden; }
 section { position: fixed; inset: 0; display: none; pointer-events: none; }
 .menu #menu, .race #hud, .results #results { display: block; }
 .race.touch #pad { display: block; }
