@@ -1,6 +1,7 @@
 import type { Arena, Mode } from './arena';
 import { TOP } from './cast';
 import { Contest } from './contest';
+import { RAM_PLATE } from './addons';
 import { ARMOUR } from './damage';
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
@@ -180,8 +181,9 @@ export abstract class Teams<L extends Health = Health> extends Contest {
         if (hit < RAM.least) continue;
         this.hitAt[pair] = time;
         const n = (hit - RAM.least) * RAM.each + RAM.once;
-        this.hurt(b, n * (race.damage.armour(b, a) ?? ARMOUR.rest), a);
-        this.hurt(a, n * (race.damage.armour(a, b) ?? ARMOUR.rest), b);
+        const plate = (r: Racer): number => (r.vehicle.fit.body === 'ram' ? RAM_PLATE.hits : 1);
+        this.hurt(b, n * (race.damage.armour(b, a) ?? ARMOUR.rest) * plate(a), a);
+        this.hurt(a, n * (race.damage.armour(a, b) ?? ARMOUR.rest) * plate(b), b);
       }
     }
   }

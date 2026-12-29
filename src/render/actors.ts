@@ -19,7 +19,7 @@ import { hardcoreOf, type Hardcore } from '../sim/hardcore';
 import type { Alarm } from '../alarm';
 import { FUSE, lastOf } from '../sim/last';
 import { RageBubbles } from './rage';
-import { MoveModels, swing, type Torch } from './moves';
+import { MoveModels, stomp, swing, type Torch } from './moves';
 import { Tracks } from './tracks';
 import { LooseWheels } from './wheels';
 
@@ -29,6 +29,8 @@ interface Pose { p: THREE.Vector3; q: THREE.Quaternion; limbs: { p: THREE.Vector
 interface Actor {
   /** What it was built for. Somebody may get another vehicle on the way. */
   kind: VehicleKind;
+  /** The add-ons that it was built with. */
+  fitted: string;
   model: VehicleModel;
   /** The shade on the ground below. */
   under: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
@@ -70,6 +72,9 @@ const pivot = (o: THREE.Object3D, lean: number, y: number): void => {
   o.rotation.z = lean;
   o.position.set(y * Math.sin(lean), y * (1 - Math.cos(lean)), 0);
 };
+
+/** The add-ons that show on a vehicle. */
+const fittedTo = ({ vehicle: { fit: { tyres, engine, body } } }: Racer): string => [tyres, engine, body].join();
 
 export class Actors {
   readonly group = new THREE.Group();
@@ -114,7 +119,7 @@ export class Actors {
     };
     if (this.few) find(model.root, false);
     const a: Actor = {
-      kind, casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false, blinks: false, flash: true, lost: 0,
+      kind, fitted: fittedTo(r), casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false, blinks: false, flash: true, lost: 0,
       p0: new THREE.Vector3(), p1: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(),
     };
     this.read(r, a);
@@ -181,9 +186,18 @@ export class Actors {
   /** Gives everybody a new model who drives something else than before. */
   private renew(): void {
     this.race.racers.forEach((r, i) => {
-      if (this.list[i].kind === r.vehicle.kind) return;
-      this.drop(this.list[i]);
-      this.list[i] = this.make(r);
+      const old = this.list[i];
+      // Another tyre or a plate on the nose shows as well, but not while somebody is out of their seat.
+      if (old.kind === r.vehicle.kind && (old.fitted === fittedTo(r) || r.ragdoll || old.thrown)) return;
+      this.drop(old);
+      const a = (this.list[i] = this.make(r));
+      if (old.kind !== r.vehicle.kind) return;
+      // It is still the same vehicle, so it stays dirty, and a wheel that is off does not come off again.
+      a.model.dirt.value = old.model.dirt.value;
+      a.lost = old.lost;
+      a.model.wheels.forEach((w, k) => {
+        for (const wheel of w.twin ? [w.spin, w.twin] : [w.spin]) wheel.visible = !(a.lost & (1 << (a.kind === 'bike' ? k * 2 : k)));
+      });
     });
   }
 
@@ -276,7 +290,7 @@ export class Actors {
       if (bike) {
         this.tip(a, r, dt);
       }
-      if (a.model.bumper) swing(a.model, r.used);
+      if (a.model.bumper) (v.fit.move ? stomp : swing)(a.model, r.used);
       a.model.wheels.forEach((w, k) => {
         const sim = bike ? [v.wheels[k * 2], v.wheels[k * 2 + 1]] : [v.wheels[k]];
         const drop = sim.reduce((n, x) => n + x.drop, 0) / sim.length;

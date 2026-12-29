@@ -255,7 +255,7 @@ export class Infected extends Contest {
     this.first = first.id;
     for (const r of racers) {
       Object.assign(this.patients[r.id], { sick: r === first, ripe: 0, out: 0 });
-      r.armed = true;
+      this.race.bombs.arm(r);
     }
     // The first one starts anywhere, and the others in the nearest places that are not too near.
     const spots = [...this.spots];

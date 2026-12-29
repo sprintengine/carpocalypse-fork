@@ -2,7 +2,9 @@ import { racing } from '../sim/out';
 import { DT, Race, type Racer } from '../sim/race';
 import { CAST, isBite, type Bite } from '../sim/cast';
 import { crewed, seats } from '../sim/crew';
-import { gearFrom, type Gear } from '../sim/gear';
+import { fitFrom } from '../sim/addons';
+import { swapped } from '../sim/pit';
+import { gearFrom, looksOf, type Gear } from '../sim/gear';
 import { heistOf } from '../sim/heist';
 import { OUTBREAK } from '../sim/infected';
 import { isMap, mapAfter, modeOn, trackOf, type MapId, type Mode } from '../sim/maps';
@@ -22,7 +24,9 @@ export interface Player {
   party: string;
   kind: VehicleKind;
   name: string;
+  /** What is on the vehicle that they have picked, and the add-ons of all their vehicles as they sent them. */
   gear: Gear;
+  fits: unknown;
   face: Face | '';
   /** They have picked their vehicle for the next race. */
   ready: boolean;
@@ -93,6 +97,12 @@ const RETRY = 3000;
 const ASLEEP = 2;
 /** In steps of the race, of which there are 60 in a second. */
 const AWARDS_EVERY = 60;
+
+/** What somebody has on a vehicle, which may be another one than they picked. Each vehicle has add-ons of its own. */
+function gearIn(p: Pick<Player, 'kind' | 'gear' | 'fits'>, kind: VehicleKind): Gear {
+  if (kind === p.kind) return p.gear;
+  return { ...looksOf(p.gear), ...fitFrom((p.fits as Record<string, unknown> | null | undefined)?.[kind]) };
+}
 
 /**
  * A room holds one party with its code, or it is an open match where several parties play together. It runs the whole race, with the bots, and decides the places.
@@ -217,7 +227,9 @@ export class Room {
   private tellRoom(): void {
     const kinds = this.players.map((p) => p.kind);
     const names = this.players.map((p) => p.name);
-    const gears = this.players.map((p) => p.gear);
+    // While people vote, nobody knows whether the next game has four teams as well.
+    const crew = crewed(this.mode) && (this.race || this.ballot?.chosen !== null) ? seats(this.players) : null;
+    const gears = this.players.map((p, i) => gearIn(p, crew?.[i].kind ?? p.kind));
     const faces = this.players.map((p) => p.face);
     const ready = this.players.map((p) => p.ready);
     const watching = this.players.map((p) => p.watch === 'watch');
@@ -226,16 +238,15 @@ export class Room {
     const ballot = this.ballot && { ...this.ballot, votes: this.players.map((p) => p.vote) };
     const late = (this.toldLate = this.joinable);
     const spare = this.spare.map((r) => r.id);
-    // While people vote, nobody knows whether the next game has four teams as well.
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && this.returns(p, spare), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, watching, left, map: this.map, mode: this.mode, bots: this.bots, ballot, seats: crewed(this.mode) && (this.race || this.ballot?.chosen !== null) ? seats(this.players) : null, build: BUILD }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && this.returns(p, spare), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, watching, left, map: this.map, mode: this.mode, bots: this.bots, ballot, seats: crew, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
-  join(send: Send, kind: VehicleKind, token: string | undefined, fresh: () => string, name = '', gear?: Gear, party = this.code, face?: Face): string | null {
+  join(send: Send, kind: VehicleKind, token: string | undefined, fresh: () => string, name = '', gear?: Gear, party = this.code, face?: Face, fits?: unknown): string | null {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), party, kind, name: '', gear: {}, face: '', ready: false, watch: 'no', vote: -1, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null, movedAt: 0, pace: new Pace() };
+      p = { token: fresh(), party, kind, name: '', gear: {}, fits: {}, face: '', ready: false, watch: 'no', vote: -1, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null, movedAt: 0, pace: new Pace() };
       this.players.push(p);
       this.stirred = true;
       this.hold();
@@ -244,6 +255,7 @@ export class Room {
     if (p.id < 0) p.kind = kind;
     p.name = clean(name);
     p.gear = gearFrom(gear);
+    p.fits = fits;
     p.face = isFace(face) ? face : '';
     // The same page may be open twice. The older one has to let go, or the two would fight over the vehicle.
     if (p.send && p.send !== send) this.tell(p, { t: 'no', why: 'moved' });
@@ -292,7 +304,7 @@ export class Room {
   }
 
   private begin(p: Player): void {
-    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, mode: this.mode, bots: this.bots, late: this.late, chained: this.race!.chained, fuel: this.race!.racers[p.id].fuel, sides: this.sides });
+    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, mode: this.mode, bots: this.bots, late: this.late, fits: this.race!.fits, fuel: this.race!.racers[p.id].fuel, sides: this.sides });
     p.behind = true;
   }
 
@@ -369,7 +381,7 @@ export class Room {
     const far = race.teams ? on : race.infected ? (r: Racer): number => Number(race.infected!.sick(r)) : (r: Racer): number => Math.abs(r.progress - at);
     const { id } = race.crew ? this.seatFor(p, bots) : bots.reduce((a, b) => (far(b) < far(a) ? b : a));
     // What a bot has done so far is not theirs, or they would be paid for it.
-    if (this.had.get(p.token) !== id) (race.teams ?? heistOf(race))?.anew(id);
+    if (this.had.get(p.token) !== id) (race.teams ?? race.bounty ?? heistOf(race))?.anew(id);
     this.had.set(p.token, id);
     Object.assign(p, { id, ready: false, spell: (p.spell + 1) % 256, heardAt: this.now(), stamp: 0, stampAt: this.now(), mine: null });
     while (this.names.length <= id) this.names.push('');
@@ -380,10 +392,10 @@ export class Room {
     this.faces[id] = p.face;
     if (id >= this.kinds.length && !this.late.includes(id)) this.late.push(id);
     race.late.add(id);
-    // They bring their own chains, or none.
-    race.racers[id].vehicle.chains = !!p.gear.tyres;
+    // They bring the add-ons that they have for this vehicle.
+    race.equip(id, gearIn(p, race.racers[id].vehicle.kind), true);
     this.begin(p);
-    for (const q of this.players) if (q !== p && q.id >= 0) this.tell(q, { t: 'late', id, name, face: p.face, chains: !!p.gear.tyres });
+    for (const q of this.players) if (q !== p && q.id >= 0) this.tell(q, { t: 'late', id, name, face: p.face, fit: race.racers[id].vehicle.fit });
     this.tellRoom();
   }
 
@@ -454,6 +466,7 @@ export class Room {
       this.tellRoom();
     } else if (data.t === 'gear') {
       p.gear = gearFrom(data.gear);
+      p.fits = data.fits;
       this.tellRoom();
     } else if (data.t === 'face' && isFace(data.face)) {
       p.face = data.face;
@@ -480,6 +493,13 @@ export class Room {
       p.ready = true;
       p.watch = 'no';
       this.tellRoom();
+    } else if (data.t === 'pit') {
+      const fit = this.race?.pits && this.race.racers[p.id]?.vehicle.fit;
+      // The server may have been at the wheel for a moment, and then it is on already.
+      if (!fit) return;
+      if (fit.pit !== data.on) return this.tell(p, { t: 'fit', id: p.id, fit });
+      this.race!.equip(p.id, swapped(fit), true);
+      this.refit(p.id);
     } else if (data.t === 'jump') {
       this.jump(p);
     } else if (data.t === 'back' || data.t === 'leave') {
@@ -494,6 +514,11 @@ export class Room {
       }
       this.tellRoom();
     }
+  }
+
+  /** Tells everybody what is fitted to somebody now. Whoever said so themselves hears it as well, which changes nothing. */
+  private refit(id: number): void {
+    for (const q of this.players) if (q.id >= 0) this.tell(q, { t: 'fit', id, fit: this.race!.racers[id].vehicle.fit });
   }
 
   /** They have nothing to do in this race any more, so they can vote. */
@@ -578,12 +603,11 @@ export class Room {
     this.names = [];
     for (const p of grid) this.names.push(this.nameOf(p));
     this.faces = grid.map((p) => p.face);
-    this.gears = grid.map((p) => p.gear);
+    this.gears = grid.map((p, i) => gearIn(p, this.kinds[i]));
     this.late = [];
     this.had.clear();
     this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode, this.sides, this.gears);
     this.openVote();
-    this.race.chain(grid.flatMap((p, id) => (p.gear.tyres ? [id] : [])));
     this.last = this.now();
     this.acc = this.steps = 0;
     this.overAt = this.latest = this.last + 12 * 60_000;
@@ -713,6 +737,7 @@ export class Room {
       // On an arena the server decides when somebody is out and where they start again, and it puts everybody somewhere else for each round of infected, so it takes the wheel for that moment.
       for (const e of race.events) if (e.type === 'broke' || e.type === 'back' || e.type === 'out') for (const p of this.players) if (p.id === e.id) this.takeWheel(p);
       for (const e of race.events) if (e.type === 'rage') for (const p of this.players) if (p.id >= 0) this.tell(p, { t: 'rage', id: e.id, at: e.at });
+      for (const e of race.events) if (e.type === 'pit') this.refit(e.id);
       race.events = [];
       this.steps++;
       if (this.steps % AWARDS_EVERY === 0) this.praise();

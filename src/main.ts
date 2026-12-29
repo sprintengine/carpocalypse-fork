@@ -15,6 +15,9 @@ import { write } from './arenahud';
 import { Hud, set } from './hud';
 import { HillHud } from './hillhud';
 import { HeistHud } from './heisthud';
+import { HuntHud } from './hunthud';
+import { PitModel } from './render/pit';
+import { WeatherModel } from './render/weather';
 import { InfectedHud } from './infectedhud';
 import { LastHud } from './lasthud';
 import { Input } from './input';
@@ -41,7 +44,7 @@ import { Mirror } from './render/mirror';
 import { livery } from './render/models';
 import { Probes } from './render/probes';
 import { HAZE } from './render/rock';
-import { buildStage, type Stage } from './render/stage';
+import { buildStage, type Air, type Stage } from './render/stage';
 import { Sun } from './render/sun';
 import { quality } from './render/surface';
 import { warm } from './render/warm';
@@ -55,8 +58,9 @@ import { screenNow } from './screen';
 import { Settings } from './settings';
 import { through, Watch } from './watch';
 import { characterOf, isBite, moodOf, namesOf, type Bite } from './sim/cast';
+import type { Fit } from './sim/addons';
 import { moveOf } from './sim/moves';
-import { CHAINED, gearOf, type Gear, type Outfit } from './sim/gear';
+import { gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
 import { DT, initPhysics, Race } from './sim/race';
 import { racing } from './sim/out';
@@ -90,10 +94,10 @@ let late: number[] = [];
 /** What the people on this grid wear. The bots have their own. */
 let worn: Gear[] = [];
 const { room: ROOM, results: AFTER } = TEXT;
-/** Whoever jumped in has the parts of the vehicle that they took, but their own chains. */
+/** Whoever jumped in has the parts of the vehicle that they took, but their own add-ons. */
 const wears = (id: number): Outfit => {
-  const { tyres: _, ...parts } = worn[id] ?? race?.outfitOf(id) ?? gearOf(id);
-  return race?.racers[id]?.vehicle.chains ? { ...parts, tyres: CHAINED } : parts;
+  const parts = worn[id] ?? race?.outfitOf(id) ?? gearOf(id);
+  return { ...parts, tyres: undefined, engine: undefined, body: undefined, move: undefined, ...race?.racers[id]?.vehicle.fit };
 };
 /** The names of everybody in a convoy, where a person can have the name of a bot from the room. */
 let billed: string[] = [];
@@ -300,6 +304,12 @@ let teams: FlagHud | null = null;
 let plague: InfectedHud | null = null;
 /** Only in Last One Rolling. */
 let rolling: LastHud | null = null;
+/** What comes down late in this race. */
+let weather: WeatherModel | null = null;
+let pits: PitModel | null = null;
+const dimmed = {} as Air;
+/** Only where everybody drives for themselves. */
+let hunt: HuntHud | null = null;
 /** Only in Convoy. */
 let crew: ConvoyHud | null = null;
 /** Only in Tanker Heist. */
@@ -374,7 +384,8 @@ function mode(m: 'menu' | 'race' | 'results', again = false): void {
 const kept = localStorage.getItem('kind');
 const garage = new Garage();
 const menu = new Menu(stage.track, camera, renderer.domElement, isKind(kept) ? kept : 'jeep', garage);
-garage.onWear = (gear) => link?.wear(gear);
+menu.workshop.onFit = (on) => sound.fit(on);
+garage.onWear = (gear) => link?.wear(gear, garage.kept.fits);
 menu.nameOf = nameOf;
 menu.faceOf = faceOf;
 scene.add(menu.group);
@@ -543,11 +554,24 @@ function clear(): void {
   }
   board?.dispose();
   rolling?.dispose();
+  hunt?.dispose();
+  if (pits) {
+    scene.remove(pits.group);
+    pits.dispose();
+    pits = null;
+  }
+  if (weather) {
+    scene.remove(weather.group);
+    weather.dispose();
+    weather = null;
+    lit(stage.air);
+    sound.rain(0);
+  }
   crew?.dispose();
   heist?.dispose();
   slowly.stop();
   watch = null;
-  banners = teams = plague = rolling = crew = heist = tester = board = null;
+  banners = teams = plague = rolling = hunt = crew = heist = tester = board = null;
   strike();
   given = null;
   race?.dispose();
@@ -618,7 +642,7 @@ function meet(code?: string, seeking = false): void {
   say(seeking ? ROOM.seeking : ROOM.connecting);
   busyWith(seeking);
   link?.leave();
-  link = new Link(menu.kind, menu.pick.marked, undefined, plate.name, garage.kept.worn, bite, plate.face, menu.pick.mode);
+  link = new Link(menu.kind, menu.pick.marked, undefined, plate.name, garage.gear, bite, plate.face, menu.pick.mode, garage.kept.fits);
   lost = false;
   link.onLost = () => {
     lost = true;
@@ -655,7 +679,7 @@ function meet(code?: string, seeking = false): void {
     menu.setLobby(l);
     if (current === 'menu' && ((fresh && !stays) || screen !== menu.screen)) menu.show(screen);
   };
-  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, chained, sides) => {
+  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, fits, sides) => {
     const other = !race || director || raceSeed !== seed;
     // Somebody may have got to the finish so late that they have not seen the results yet.
     if (other && race && current === 'race' && (race.settled || !racing(race.racers[mine]))) pay();
@@ -665,12 +689,12 @@ function meet(code?: string, seeking = false): void {
     if (other) {
       useMap(map, what);
       late = others;
-      startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures, chained, sides });
+      startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures, fits, sides });
       race!.racers[you].fuel = keptFor(seed)?.fuel ?? fuel;
       sessionStorage.removeItem('known');
     } else {
       // Somebody may have jumped in meanwhile.
-      race!.chain(chained);
+      fits.forEach((fit, id) => race!.equip(id, fit, true));
       [called, late, faces] = [names, others, pictures];
       mark();
     }
@@ -681,9 +705,9 @@ function meet(code?: string, seeking = false): void {
     if (race?.track !== stage.track) return;
     for (const i of broken) stage.scenery.hide(i);
   };
-  link.onLate = (id, name, face, chains) => {
+  link.onLate = (id, name, face, fit) => {
     if (!race || director) return;
-    race.racers[id].vehicle.chains = chains;
+    race.equip(id, fit, true);
     called[id] = name;
     faces[id] = face;
     if (!late.includes(id) && id >= race.people) late.push(id);
@@ -832,12 +856,14 @@ effects.onRound = () => mark();
 const minimap = new Minimap($('#map'));
 const hud = new Hud(sound, minimap, nameOf, faceOf);
 /** What the screen shows of a race. Call it only while there is one. */
-const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, last: rolling, convoy: crew, heist, demo: !!director, after: paid });
+const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, last: rolling, hunt, convoy: crew, heist, demo: !!director, after: paid });
 
 let acc = 0;
 let finishAt = 0;
 /** The points that this race brought. */
 let won = 0;
+/** What some of it was for, beyond the place and the stunts. The rival may still lose places after that, so it stays as it was. */
+let extra: string[] = [];
 
 /** The game was opened from the home screen, where it has the whole screen already. */
 const installed = matchMedia('(display-mode: standalone)').matches || !!(navigator as Navigator & { standalone?: boolean }).standalone;
@@ -858,12 +884,13 @@ function sideways(): void {
 // Tapping the message turns the page on a phone that has its rotation locked.
 $('#turn').addEventListener('click', sideways);
 
-function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite; faces: string[]; chained: number[]; sides: number[] }): void {
+function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite; faces: string[]; fits: Fit[]; sides: number[] }): void {
   sound.start();
   called = friends?.names ?? [];
   faces = friends?.faces ?? [];
-  worn = friends?.gears ?? [garage.kept.worn];
+  worn = friends?.gears ?? [garage.gear];
   won = 0;
+  extra = [];
   raced = { map: stage.id, mode: playing };
   menu.pick.mark(stage.id, playing);
   plate.close();
@@ -874,7 +901,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
   mine = friends?.you ?? 0;
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn);
-  race.chain(friends?.chained ?? (worn[0].tyres ? [0] : []));
+  friends?.fits.forEach((fit, id) => race!.equip(id, fit, true));
   actors = new Actors(race, lean, wears, gfx.tracks);
   scene.add(actors.group);
   beware(true);
@@ -887,9 +914,18 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     scene.add(banners.group);
     board = new HillHud(race, mine, nameOf, faceOf);
   } else if (race.infected) board = plague = new InfectedHud(race, mine, nameOf, faceOf);
-  else if (race.practice) board = tester = new yard!.YardHud(race, actors, scene, swap, () => (garage.chain(), swap(race!.racers[0].vehicle.kind)), chase);
+  else if (race.practice) board = tester = new yard!.YardHud(race, actors, scene, swap, () => (garage.enter(race!.racers[0].vehicle.kind), garage.mount('tyres', garage.gear.tyres === 'chained' ? null : 'chained'), swap(race!.racers[0].vehicle.kind)), chase);
   const fuse = lastOf(race);
   if (fuse) rolling = new LastHud(fuse, sound);
+  if (race.weather) {
+    weather = new WeatherModel(race.weather.what, stage.air, lean);
+    scene.add(weather.group);
+  }
+  if (race.pits) {
+    pits = new PitModel(race.track, race.pits.lanes);
+    scene.add(pits.group);
+  }
+  if (race.bounty) hunt = new HuntHud(race, mine, raceSeed, nameOf, faceOf);
   const convoy = convoyOf(race);
   if (convoy) {
     crew = new ConvoyHud(race, convoy, mine, nameOf, faceOf);
@@ -921,6 +957,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
 /** Another vehicle takes the place of this one in the test yard. The foes stay. */
 function swap(kind: VehicleKind): void {
   const kept = race!.practice!.keep();
+  garage.enter(kind);
   startRace(kind);
   race!.practice!.restore(kept);
   actors!.capture();
@@ -1085,6 +1122,11 @@ function pay(): void {
   paid = true;
   const me = race!.racers[mine];
   won = earned(race!.rules?.paid(me) ?? me.place, effects.stunts, race!.track.map.skulls, race!.rules?.worth(me));
+  if (hunt) {
+    const more = hunt.paid(race!);
+    won += more.dollars;
+    extra = more.says;
+  }
   garage.earn(won, raceSeed);
 }
 
@@ -1257,9 +1299,17 @@ function moveCamera(dt: number): void {
   if (own && game!.known && race.time < game!.from) opening.frame(camera, focus, stage.track, actors.focus(own.id, there), own.vehicle.fwd, (game!.from - race.time) / PACE, portrait, calm.matches);
 }
 
+/** The haze and the sun, which change with the weather. */
+function lit(air: Air): void {
+  const fog = scene.fog as THREE.Fog;
+  fog.color.set(air.haze);
+  [fog.near, fog.far] = air.fog;
+  sun.light.intensity = air.sun[1];
+}
 /** Dark maps get more light in the garage, so that people see what they pick. */
 function soften(garage: boolean): void {
-  const { air } = stage;
+  const air = weather && !garage ? weather.dim(stage.air, dimmed) : stage.air;
+  if (weather) lit(air);
   ambient.intensity = air.ambient * (garage ? air.garage : 1);
   scene.environmentIntensity = air.shine * (garage ? air.garage : 1);
   bulbs.value = garage ? 0 : air.bulbs;
@@ -1267,7 +1317,7 @@ function soften(garage: boolean): void {
 const paint = (dt = 0): void => {
   const near = menu.group.visible || podium ? camera.position.distanceTo(focus) : 0;
   mirror?.draw(renderer, scene, camera, film?.size ?? renderer.domElement);
-  if (film) film.render(scene, camera, stage.air, dt, near, stage.fx.lamps);
+  if (film) film.render(scene, camera, weather && !near ? dimmed : stage.air, dt, near, stage.fx.lamps);
   else renderer.render(scene, camera);
 };
 
@@ -1443,14 +1493,19 @@ function frame(now: number): void {
     if (discs) discs.group.visible = !podium;
     banners?.draw(dt);
     if (banners) banners.group.visible = !podium;
+    if (pits) pits.group.visible = !podium;
     // Behind the podium nobody sees or hears the rest of the race.
     if (!podium) {
       for (const e of race.events) effects.handle(e, showing());
       if (!waits) effects.trail(seen, showing());
       effects.landings(showing());
     }
+    // The server hears of it, and tells the others.
+    if (link) for (const e of race.events) if (e.type === 'pit' && e.id === mine) link.pit(e.on);
+    pits?.tick(!!race.pits?.busy(me), race.time);
     race.events = [];
     if (!podium) hud.tick(showing());
+    if (!podium) hunt?.tick(showing(), camera, (words) => effects.shout(words));
     // Whoever watches hears the one that they see.
     const heard = race.racers[watch?.at ?? mine];
     const v = heard.vehicle;
@@ -1458,6 +1513,10 @@ function frame(now: number): void {
       kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : heard.controls.throttle, brake: heard.controls.brake,
       sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);
+    const falls = podium ? 0 : race.weather?.much ?? 0;
+    const covered = !!race.weather?.covered(camera.position.x, camera.position.z);
+    weather?.draw(waits ? 0 : dt, falls, camera.position, covered);
+    sound.rain(race.weather?.what === 'rain' && current === 'race' && !upright && !waits ? falls * (covered ? 0.35 : 1) : 0);
     sound.lava(current === 'race' && !upright && !waits ? effects.lavaNear(dt, stage.track) : 0);
     if (current === 'race' && due()) {
       // They were still in it when the room ended the race, and now no person is, so nobody waits for the bots.
@@ -1466,7 +1525,7 @@ function frame(now: number): void {
     }
     if (current === 'results') {
       hud.results(showing(), raceSeed);
-      hud.praise(showing(), won, given);
+      hud.praise(showing(), won, extra, given);
     }
   }
   if (current !== 'menu') upcoming(now, dt);

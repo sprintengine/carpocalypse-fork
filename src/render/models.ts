@@ -8,6 +8,8 @@ import { BACK, BLACK, chopper, chopperFront, FRONT, RAKE, SHIFT } from './vehicl
 import { car } from './vehicles/car';
 import { jeep } from './vehicles/jeep';
 import { PARTS_OF, PLACES, type Outfit, type PartName } from '../sim/gear';
+import type { Addon } from '../sim/addons';
+import { addTyre, alone } from './vehicles/addons';
 import { dress, dressChopper, dressChopperFork, dressFork, saw } from './vehicles/gear';
 import { LIVERIES, livery } from './vehicles/livery';
 import { addChains, addWheel, drawPart, partMatrix, TANDEM, wheelOf } from './vehicles/parts';
@@ -35,9 +37,9 @@ function remember(key: string): void {
   if (dressed.length > KEEP) cache.delete(dressed.shift()!);
 }
 
-const wheelModel = (kind: VehicleKind, chained: boolean, black = false): THREE.Group => cached(`wheel-${kind}${chained ? '-chained' : ''}${black ? '-black' : ''}`, () => {
+const wheelModel = (kind: VehicleKind, tyres?: Outfit['tyres'], black = false): THREE.Group => cached(`wheel-${kind}${tyres ? `-${tyres}` : ''}${black ? '-black' : ''}`, () => {
   const k = addWheel(new Kit(true), kind, undefined, black ? BLACK : undefined);
-  return (chained ? addChains(k, kind) : k).build();
+  return (tyres === 'chained' ? addChains(k, kind) : tyres ? addTyre(k, kind, tyres) : k).build();
 });
 
 export interface VehicleModel {
@@ -60,11 +62,11 @@ export interface VehicleModel {
   crew: { mesh: THREE.Mesh; whole: THREE.BufferGeometry; empty: THREE.BufferGeometry }[];
 }
 
-/** The chains on the tyres are part of the wheels, so the body is the same with and without them. With `lives` there is a spare wheel at the back that can be lost. */
-export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear }: Outfit = {}, lives = false): VehicleModel {
-  const chained = !!tyres || alwaysChained(kind);
+/** The tyres are part of the wheels, so the body is the same with all of them. With `lives` there is a spare wheel at the back that can be lost. */
+export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _, pit: __, ...gear }: Outfit = {}, lives = false): VehicleModel {
+  const rubber = alwaysChained(kind) ? 'chained' : tyres;
   const look = livery(colour);
-  const worn = `${colour % LIVERIES.length}-${Object.values(gear).join('-')}`;
+  const worn = `${colour % LIVERIES.length}-${Object.values(gear).filter(Boolean).join('-')}`;
   // Only the jeep always has one, so it is the only one that looks different without it.
   const body = `${kind}-${worn}${lives && kind === 'jeep' ? '-empty' : ''}`;
   const root = new THREE.Group();
@@ -74,10 +76,10 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear
   root.add(tilt);
   const frame = kind === 'bike' ? gear.frame : undefined;
   const make = { jeep, buggy: car, truck, tanker, bike }[kind];
-  const whole = cached(body, () => (frame ? chopper(look, frame === 'black', dressChopper(new Kit(true), gear, look)) : make(look, dress(new Kit(true), kind, gear, look), !!gear.front, lives)).build());
+  const whole = cached(body, () => (frame ? chopper(look, frame === 'black', dressChopper(new Kit(true), gear, look)) : make(look, dress(new Kit(true), kind, gear, look), !!gear.front || gear.body === 'ram', lives)).build());
   if (frame) whole.position.z = SHIFT;
   tilt.add(whole);
-  if (Object.keys(gear).length) remember(body);
+  if (Object.values(gear).some(Boolean)) remember(body);
   let spare: THREE.Group | null = null;
   if (lives) {
     const holder = frame ? 'chopper' : kind;
@@ -100,7 +102,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear
   const ridden = (mount: THREE.Group, front: boolean): VehicleModel['wheels'][number] => {
     const { r, wide } = front ? FRONT : BACK;
     const part = r / s.wheelR;
-    const tyre = wheelModel(kind, chained, frame === 'black');
+    const tyre = wheelModel(kind, rubber, frame === 'black');
     tyre.scale.set(wide, part, part);
     const spin = new THREE.Group().add(tyre);
     if (gear.sides === 'saws') for (const side of [1, -1]) {
@@ -134,7 +136,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear
       wheels.push(ridden(mount, z > 0));
       continue;
     }
-    const spin = wheelModel(kind, chained);
+    const spin = wheelModel(kind, rubber);
     // A bike has room for a blade on both sides of its wheels.
     for (const side of x ? [Math.sign(x)] : [1, -1]) blades(spin, side);
     rolling.add(spin);
@@ -163,7 +165,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, ...gear
       w.spin.position.z = pair[0] - s.rear;
       const hub = new THREE.Group();
       hub.position.z = pair[1] - pair[0];
-      const twin = wheelModel(kind, chained);
+      const twin = wheelModel(kind, rubber);
       blades(twin, Math.sign(w.mount.position.x));
       // It turns with the other one, because the two share one matrix.
       twin.matrixAutoUpdate = false;
@@ -188,6 +190,12 @@ export function buildPart(part: PartName): THREE.Group {
   const place = PLACES.find((p) => (PARTS_OF[p] as readonly string[]).includes(part))!;
   if (part === 'chopper' || part === 'black') return buildVehicle('bike', 0, { frame: part }).root;
   return (part === 'saws' ? saw(new Kit(), 'jeep', 1) : dress(new Kit(), 'jeep', { [place]: part }, livery(0))).build();
+}
+
+/** The same for an add-on. */
+export function buildAddon(a: Addon): THREE.Group {
+  if (a === 'chained' || a === 'solid' || a === 'soft') return wheelModel('jeep', a);
+  return alone(new Kit(), a, livery(0).paint).build();
 }
 
 /** Riders wear out like their vehicles do, but the mud does not stick to them. */

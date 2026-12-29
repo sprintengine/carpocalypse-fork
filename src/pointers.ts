@@ -26,13 +26,13 @@ export class Pointers {
     document.querySelector('#tags')!.replaceChildren();
   }
 
-  /** Points at `to`, `lift` metres above the height `y`, for somebody who is at `me`. An endless `lift` hides the sign. `edge` is how far to the side it can go, where 1 is the edge of the screen. It says whether the place is out of sight. */
-  point(i: number, me: V3, to: { x: number; y?: number; z: number }, lift: number, camera: THREE.PerspectiveCamera, edge = 0.92, y = to.y ?? 0): boolean {
+  /** Points at `to`, `lift` metres above the height `y`, for somebody who is at `me`. An endless `lift` hides the sign. `edge` is how far to the side it can go, where 1 is the edge of the screen. The sign says how far away the place is, or `words`. It says whether the place is out of sight. */
+  point(i: number, me: V3, to: { x: number; y?: number; z: number }, lift: number, camera: THREE.PerspectiveCamera, edge = 0.92, y = to.y ?? 0, words?: string): boolean {
     const { e, arrow, far } = this.all[i];
     e.hidden = lift === Infinity;
     if (e.hidden) return false;
     const metres = Math.hypot(to.x - me.x, to.z - me.z);
-    set(far, metres > 25 ? TEXT.race.metres(Math.round(metres / 5) * 5) : '');
+    set(far, words ?? (metres > 25 ? TEXT.race.metres(Math.round(metres / 5) * 5) : ''));
     this.at.set(to.x, y + lift, to.z).applyMatrix4(camera.matrixWorldInverse);
     const behind = this.at.z > -1;
     if (behind) this.at.z = -1;
