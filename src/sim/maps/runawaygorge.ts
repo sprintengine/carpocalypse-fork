@@ -8,7 +8,7 @@ import type { P } from './map';
 /** The middle of the river, from its source to the edge of the land, and how far to each side of it the cliffs begin there. */
 const RIVER: readonly (readonly [x: number, z: number, rim: number])[] = [
   [-440, -238, 24], [-330, -246, 24], [-220, -240, 23], [-110, -243, 23], [-45, -236, 24], [-4, -195, 26], [2, -130, 30], [4, -80, 36],
-  [4, -20, 40], [4, 40, 42], [2, 88, 32], [-2.5, 126, 24.5], [-2.5, 168, 24.5], [-1, 200, 42], [-1, 240, 44], [0, 310, 34],
+  [4, -20, 40], [4, 40, 42], [2, 88, 32], [3.5, 114, 24.5], [3.5, 158, 24.5], [4, 200, 44], [4, 240, 46], [0, 310, 34],
 ];
 /** Half of the width of the deep water, and where the bank ends that comes up out of it. */
 const WET = { deep: 9, bank: 14, bed: WATER_Y - 3.2, floor: WATER_Y + 2.6 };

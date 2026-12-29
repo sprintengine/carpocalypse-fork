@@ -17,8 +17,8 @@ import { CUT, runawayWays } from './runawayways';
 export const MINE = { road: 'mine', from: 34, before: 74, half: CUT + 0.9, out: CUT + 1.7, high: 7.5, piece: 8 };
 /** The bridges of the rails over the dips: half of their width, and how thick they are. */
 export const TRESTLE = { half: 2.4, thick: 0.9 };
-/** High walls of boards, always on the right of a road, where a rail would not hold whoever is fast: from where to where along which road. Every wall begins `flare` metres further out, so that nobody drives against its end. */
-export const GUARD = { walls: [] as { road: string; from: number; to: number }[], flare: 2.5, high: 2.6, thick: 0.4 };
+/** High walls of boards on the outside of bends, where a rail would not hold whoever is fast: from where to where along which road, and on which side, -1 for the left one. Every wall begins `flare` metres further out, so that nobody drives against its end. It is `solid` metres thick for whoever hits it fast. */
+export const GUARD = { walls: [{ road: 'ford', from: 32, to: 76, side: -1 }, { road: 'trestle', from: 44, to: 84, side: -1 }, { road: 'big drop', from: 196, to: 286, side: -1 }], flare: 2.5, high: 2.6, thick: 0.4, solid: 1.4 };
 /** So much ground beside every road, and beside the rails, stays free of anything solid, in metres. */
 export const ROOM = 5;
 
@@ -45,16 +45,18 @@ export function hasPost(u: number, side: number): boolean {
 
 /** The walls of boards, as the places along the edge of the road where their pieces begin and end. */
 export function guards(): Spot[][] {
-  const wall = (w: Way, from: number, to: number): Spot[] => {
+  const wall = (w: Way, from: number, to: number, side: number): Spot[] => {
     const at = along(w.points);
     const n = Math.ceil((to - from) / 8);
-    return Array.from({ length: n + 1 }, (_, i): Spot => {
+    const line = Array.from({ length: n + 1 }, (_, i): Spot => {
       const d = from + ((to - from) * i) / n;
-      const [p, off] = [at(d), widthAt(w, d) + 0.2 + (i ? 0 : GUARD.flare)];
-      return { ...p, x: p.x - p.tz * off, z: p.z + p.tx * off };
+      const [p, off] = [at(d), side * (widthAt(w, d) + 0.2 + (i ? 0 : GUARD.flare))];
+      // The outside of a wall is always on the right of its line.
+      return { ...p, x: p.x - p.tz * off, z: p.z + p.tx * off, tx: p.tx * side, tz: p.tz * side };
     });
+    return side > 0 ? line : line.reverse();
   };
-  return GUARD.walls.map(({ road, from, to }) => wall(runawayWays().find((w) => w.name === road)!, from, to));
+  return GUARD.walls.map(({ road, from, to, side }) => wall(runawayWays().find((w) => w.name === road)!, from, to, side));
 }
 
 /** Everything solid that belongs to one place. */
@@ -65,7 +67,7 @@ export function runawaySolids(): Float32Array[] {
   const n = Math.ceil((to - from) / MINE.piece);
   const spot = (i: number): Spot => at(from + ((to - from) * i) / n);
   for (let i = 0; i < n; i++) for (const side of [-1, 1]) out.push(block(spot(i), spot(i + 1), side * MINE.half, side * MINE.out, -2, MINE.high));
-  for (const line of guards()) line.slice(1).forEach((b, i) => out.push(block(line[i], b, 0, GUARD.thick, -0.9, GUARD.high)));
+  for (const line of guards()) line.slice(1).forEach((b, i) => out.push(block(line[i], b, 0, GUARD.solid, -0.9, GUARD.high)));
   const rail = (u: number): Spot => ({ ...onRails(u), y: RAIL_Y });
   for (const { from: a, to: b } of railBridges()) {
     const pieces = Math.ceil((b - a) / 6);

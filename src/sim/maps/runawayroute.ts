@@ -122,13 +122,13 @@ export function climb(table: Table, d: number, holes: readonly Hole[] = []): num
 }
 
 /** The leap over the gorge. */
-export const GORGE: Hole = { d: 278.5, length: 48 };
+export const GORGE: Hole = { d: 284.5, length: 48 };
 /** The steps on the way down from the mesa. */
 export const STEPS: readonly Hole[] = [{ d: 1745, length: 9 }, { d: 1802, length: 9 }];
 
 /** How high the road lies. The far side of each hole is lower. */
 const HILLS: Table = [
-  [0, RAIL_Y], [278.5, RAIL_Y], [326.5, 22.5], [370, 18], [405, 18.5], [465, 29], [550, 29], [612, RAIL_Y], [840, RAIL_Y],
+  [0, RAIL_Y], [284.5, RAIL_Y], [332.5, 22.5], [374, 18], [405, 18.5], [470, 26.5], [550, 26.5], [612, RAIL_Y], [840, RAIL_Y],
   // The slot canyon is higher, and behind it the road goes down to the river and up onto the mesa in one go.
   [948, 34], [1055, 34], [1160, RAIL_Y], [1200, RAIL_Y], [1290, LOW], [1330, LOW], [1442, 22], [1698, MESA],
   [1730, MESA], [1745, 54.5], [1754, 50], [1784, 46], [1802, 43.5], [1811, 39], [1888, RAIL_Y], [LAP, RAIL_Y],
