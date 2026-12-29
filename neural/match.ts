@@ -15,7 +15,7 @@ for (const map of maps.split(',') as MapId[]) {
     const race = new Race(trackOf(map), [], seed, 3);
     // Two who follow each other in the cast have the same vehicle, so each half gets one of them, and they swap from race to race.
     const side = (id: number): number => (id + seed) % 2;
-    learned(race, net, (r) => side(r.id) === 1);
+    learned(race, () => net, (r) => side(r.id) === 1);
     while (race.racers.some((r) => r.finishedAt === null) && race.time < 600) {
       race.events = [];
       race.step();

@@ -143,7 +143,10 @@ for _ in range(a.rounds):
     if state['round'] % 10 == 0: print(json.dumps(row).replace('"', ''), flush=True)
     r = state['round']
     if r in (5, 10, 20, 30, 40, 60, 80, 100, 130, 160, 200, 250) or r % 100 == 0: dump(f'{a.keep}/history-{r:05d}.json')
-    if r % 40 == 0: save()
+    if r % 40 == 0:
+        save()
+        # One round drives better than the next, so all of them stay here, and `pick.mjs` finds the best.
+        os.makedirs(f'{a.keep}/brains', exist_ok=True); dump(f'{a.keep}/brains/{r}.json')
     if now - began > a.minutes * 60: break
 save()
 for g in gyms: g.stdin.close()
