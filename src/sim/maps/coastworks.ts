@@ -37,7 +37,7 @@ const hull = (points: number[][]): Float32Array => new Float32Array(points.flat(
  * road is not far away: how many metres before the mouth, and how far to the side.
  */
 export const CAVES: { way: string; from: number; to: number; sea: [[number, number], [number, number]] }[] = [
-  { way: 'cave 1', from: 104, to: 164, sea: [[18, 9.6], [16, 8.8]] },
+  { way: 'cave 1', from: 134, to: 206, sea: [[22, 13.4], [18, 10]] },
   { way: 'cave 2', from: 70, to: 202, sea: [[22, 13.4], [20, 11]] },
 ];
 /** The outline of a tunnel, from the foot of its wall to the middle of its roof: how far to the side, and how high above the road. The rock around it is thick. */
@@ -161,7 +161,7 @@ export function bank(x: number, z: number): number {
 }
 
 /** The lighthouse stands on a rock in front of the harbour, and its light can be seen from the whole north coast. */
-export const LIGHTHOUSE = { d: 5108, off: 27, rock: 8.5, foot: 5.5, wide: 4.2, narrow: 2.7, high: 41 };
+export const LIGHTHOUSE = { d: 5048, off: 27, rock: 8.5, foot: 5.5, wide: 4.2, narrow: 2.7, high: 41 };
 /** The old beacon on the hill above Lamp Head. */
 export const BEACON = { d: 300, off: 28, wide: 1.7, narrow: 1.2, high: 13 };
 /** The gate over the finish line. */
@@ -169,7 +169,7 @@ export const GATE = { d: FINISH, half: MAIN + 2.4, high: 9.2, thick: 0.55 };
 /** The boat shed behind the end of the road: how far behind it, half of its width, how high it is, and half of its depth. */
 export const SHED = { behind: 15, half: 17, high: 13, thick: 6 };
 /** The houses at the harbour, on the land side of the road: how far along it, and their colours. */
-export const HOUSES = [5003, 5025, 5048, 5070, 5093, 5116, 5139].map((d, i) => ({ d, off: -21.5 - (i % 3) * 0.8, long: 6.6 + (i % 2) * 1.2, deep: 4.4, high: 6 + ((i * 5) % 4) * 0.9, colour: ['#7a2b22', '#c9c4b4', '#2f5d62', '#b98a3a', '#394a5c', '#c9c4b4', '#6d3324'][i] }));
+export const HOUSES = [4943, 4965, 4988, 5010, 5033, 5056, 5079].map((d, i) => ({ d, off: -21.5 - (i % 3) * 0.8, long: 6.6 + (i % 2) * 1.2, deep: 4.4, high: 6 + ((i * 5) % 4) * 0.9, colour: ['#7a2b22', '#c9c4b4', '#2f5d62', '#b98a3a', '#394a5c', '#c9c4b4', '#6d3324'][i] }));
 
 const box = (p: Frame, x: number, z: number, low: number, high: number): Float32Array =>
   hull([-z, z].flatMap((l) => [-x, x].flatMap((r) => [low, high].map((y) => from({ ...p, x: p.x + p.tx * l, z: p.z + p.tz * l }, r, y)))));
