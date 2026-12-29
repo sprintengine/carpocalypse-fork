@@ -585,6 +585,8 @@ export class Race {
     if (beside) this.moveOn(r, route, p);
     this.style.moved(r);
     r.vehicle.place(at, Math.atan2(p.tx, p.tz), 0);
+    // The first metres of a branch lie on the main road, and whoever is put back further on cannot take it any more.
+    this.bots.missed(r, route, p.s, 30);
     r.ease = null;
     this.haunt(r);
     r.trouble = 0;
