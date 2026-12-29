@@ -31,7 +31,7 @@ describe('the leaps', () => {
     }
   });
 
-  test.each(all.filter(([id]) => id === 'runaway'))('of %s: whoever drives the %s flat out lands on the road also in the rain, in every vehicle', (id, name, hole) => {
+  test.each(all.filter(([id]) => id === 'runaway' || id === 'stormcoast'))('of %s: whoever drives the %s flat out lands on the road also in the rain, in every vehicle', (id, name, hole) => {
     for (const kind of KINDS) {
       const { fast, spare, back } = leap(trackOf(id), name, kind, hole, true);
       expect(back, `${kind} at ${fast.toFixed()} m/s`).toBe(false);

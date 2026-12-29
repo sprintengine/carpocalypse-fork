@@ -17,6 +17,8 @@ const CELL = 2;
 const FALL = 130;
 /** Nobody lands on the last samples of a road before it climbs onto a bridge, because they would come to that from the side. */
 const RUNUP = 14;
+/** Of two roads side by side, the one that is longer in one half and shorter in the other can be up to so many metres of the race ahead there. */
+const ABREAST = 130;
 /** Two parts of one bridge at the same place are different coils when one is so many metres higher. */
 const COIL = 4;
 
@@ -598,6 +600,17 @@ export class Track {
     return best && { p: best, dist: Math.hypot(best.x - x, best.z - z) };
   }
 
+  /** The road beside `own` that somebody is on, when the lap counts it as further away than `locateOn` looks. The leg behind a hairpin leads the other way, so it is not one. Maps with `folds` have rules of their own for whoever leaves out a part of the road. */
+  private abreast(x: number, y: number, z: number, s: number, own: Sample): { route: Route; p: Sample; dist: number } | null {
+    let best: { route: Route; p: Sample; dist: number } | null = null;
+    for (const r of this.routes) {
+      const near = this.nearOn(r, x, y, z, s, ABREAST);
+      if (!near || near.dist > near.p.half + 1 || Math.abs(near.p.y - y) > 5 || near.p.tx * own.tx + near.p.tz * own.tz < 0.7) continue;
+      if (!best || near.dist < best.dist) best = { route: r, ...near };
+    }
+    return best;
+  }
+
   /**
    * On a map with ways: the road that somebody is on. They stay on their own road, or go on to the one after it, until they
    * have clearly left it and are on another one.
@@ -623,7 +636,8 @@ export class Track {
     if (!own) return other ?? { route, p: route.samples[0], dist: Infinity };
     // Whoever drives along below a bridge is not on it.
     const high = this.net?.catches !== undefined && other?.p.deck ? 3 : 5;
-    return other && other.dist < other.p.half + 1 && Math.abs(other.p.y - y) < high ? other : own;
+    if (other && other.dist < other.p.half + 1 && Math.abs(other.p.y - y) < high) return other;
+    return (!this.map.folds && own.dist > own.p.half + 1 && this.abreast(x, y, z, s, own.p)) || own;
   }
 
   /** The road on the ground where somebody goes on who fell off a bridge, or null when none is near. */

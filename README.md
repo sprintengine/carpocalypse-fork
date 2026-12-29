@@ -174,7 +174,11 @@ the vote decides. A room where nobody touches anything for two whole races waits
 
 ### Changing weather
 
-In about half of all races, the road does not stay dry. Rain comes with the last lap, and on Snow Park it starts to snow near the finish. A sign under the lap says so from the start. The road then holds about a quarter less. Chains make up for much of that, and soft tyres lose their extra pull. Under a roof the road stays dry. Storm Coast is wet enough as it is.
+About one race in five on Drowned Jungle, Runaway Train, Snow Park and Storm Coast starts fair and ends in a storm. Clouds gather bit by bit. With the last lap, or near the finish on a road without laps, it starts to rain, and in Snow Park to snow. There is never bad weather in two races in a row, and nothing announces it, because it is meant to be a surprise. The road then holds about a quarter less, and on Storm Coast, which is wet anyway, only a twentieth less. Chains make up for much of that, and soft tyres lose their extra pull. Under a roof the road stays dry. A map gets this with its `weather` line, and the other maps have none. Without a storm, the tarmac of Storm Coast is a little wet too and holds a tenth less than dry ground.
+
+Every map with weather has a storm of its own (`STORMS` in `src/render/weather.ts`). Everybody in a race sees the same lightning, because it follows from the seed. Whoever asked their computer for less motion gets a soft glow instead of flashes.
+
+Big drops that rush past make people feel sick, so the storm is mostly in the sky, the light and the sound. Rain and snow are thin and see-through, and there is less of them in the middle of the screen and at high speed (`CALM` in the same file). The edges of the screen get wet and blurred in the rain and freeze over in the snow, and that keeps still (`src/render/rime.ts`).
 
 ### The pit lane
 

@@ -65,6 +65,7 @@ import { gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
 import { DT, initPhysics, Race } from './sim/race';
 import { racing } from './sim/out';
+import { newSeed } from './sim/weather';
 import { lastOf } from './sim/last';
 import { isMap, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
 import type { Award } from './sim/style';
@@ -303,6 +304,8 @@ let mine = 0;
 let link: Link | null = null;
 let race: Race | null = null;
 let raceSeed = 0;
+/** The last race had bad weather, so the next one stays dry. */
+let stormy = false;
 let actors: Actors | null = null;
 /** The boulder, the tree or whatever else comes down near the end. */
 let calamity: CalamityModel | null = null;
@@ -319,6 +322,10 @@ let plague: InfectedHud | null = null;
 let rolling: LastHud | null = null;
 /** What comes down late in this race. */
 let weather: WeatherModel | null = null;
+/** The thunder travels so many metres in a second. That is faster than real sound, so that it is over before the next strike. */
+const HEARD = 800;
+/** The last strike of lightning whose thunder was heard. */
+let thundered = -1;
 let pits: PitModel | null = null;
 const dimmed = {} as Air;
 /** Only where everybody drives for themselves. */
@@ -599,8 +606,10 @@ function clear(): void {
     scene.remove(weather.group);
     weather.dispose();
     weather = null;
+    thundered = -1;
     lit(stage.air);
     sound.rain(0);
+    sound.storm(0);
   }
   crew?.dispose();
   heist?.dispose();
@@ -933,9 +942,10 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   if (phone && navigator.userActivation?.isActive !== false) sideways();
   clear();
   camera.clearViewOffset();
-  raceSeed = friends?.seed ?? (Math.random() * 1e9) | 0;
+  raceSeed = friends?.seed ?? newSeed(stormy);
   mine = friends?.you ?? 0;
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn);
+  stormy = !!race.weather;
   friends?.fits.forEach((fit, id) => race!.equip(id, fit, true));
   actors = new Actors(race, lean, wears, gfx.tracks);
   scene.add(actors.group);
@@ -953,8 +963,9 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   const fuse = lastOf(race);
   if (fuse) rolling = new LastHud(fuse, sound);
   if (race.weather) {
-    weather = new WeatherModel(race.weather.what, stage.air, lean);
+    weather = new WeatherModel(race.weather.what, stage.id, stage.air, lean, () => calm.matches, !!film);
     scene.add(weather.group);
+    if (race.weather.what === 'rain') sound.brew();
   }
   if (race.pits) {
     pits = new PitModel(race.track, race.pits.lanes);
@@ -1570,7 +1581,15 @@ function frame(now: number): void {
     }, dt);
     const falls = podium ? 0 : race.weather?.much ?? 0;
     const covered = !!race.weather?.covered(camera.position.x, camera.position.z);
-    weather?.draw(waits ? 0 : dt, falls, camera.position, covered);
+    const strike = (!podium && race.weather?.strike) || null;
+    weather?.draw(waits ? 0 : dt, podium ? 0 : race.weather?.clouds ?? 0, falls, strike, camera.position, covered);
+    const outside = current === 'race' && !upright && !waits;
+    // Sound is slower than light, so the thunder of a strike far away takes its time.
+    if (strike && outside && strike.id !== thundered && strike.ago > strike.far / HEARD) {
+      thundered = strike.id;
+      sound.thunder(1 - strike.far / 2600, covered ? 0.4 : 1);
+    }
+    sound.storm(outside ? falls * (covered ? 0.3 : 1) : 0);
     sound.rain(race.weather?.what === 'rain' && current === 'race' && !upright && !waits ? falls * (covered ? 0.35 : 1) : 0);
     sound.lava(current === 'race' && !upright && !waits ? effects.lavaNear(dt, stage.track) : 0);
     if (current === 'race' && due()) {

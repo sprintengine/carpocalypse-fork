@@ -5,7 +5,7 @@ import { lerp, noise, rng, smoothstep } from '../sim/noise';
 import type { Prop } from '../sim/props';
 import { type Track, WATER_Y } from '../sim/track';
 import { caveLamps } from './coast';
-import { glowing, halos, Pieces, posts, rain, sheet, still } from './coastkit';
+import { glowing, halos, Pieces, posts, sheet, still } from './coastkit';
 import { coastSea } from './coastsea';
 import { ships } from './coastships';
 import type { Particles } from './fx';
@@ -186,7 +186,7 @@ function lighthouse(phone: boolean, glow: THREE.Material): THREE.Object3D[] {
         float edge = abs(dot(normalize(vN), normalize(cameraPosition - vW)));
         // Rain drifts through the light.
         float mist = 0.65 + 0.7 * texture2D(uTile, vW.xz * 0.010 + vec2(vW.y * 0.02, uT * 0.02)).r;
-        float a = pow(edge, 1.7) * pow(1.0 - vD, 1.8) * 0.17 * mist;
+        float a = pow(edge, 1.7) * pow(max(1.0 - vD, 0.0), 1.8) * 0.17 * mist;
         gl_FragColor = vec4(vec3(1.0, 0.70, 0.30) * a, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -381,22 +381,13 @@ export function coastThings(track: Track, props: Prop[], ground: THREE.Texture, 
   const town = harbour(lamps, glow);
   for (const p of props) if (p.kind === 'lamp') lamps.push({ x: p.x - cos(p.yaw) * 2.35, y: p.y + 5.5, z: p.z + sin(p.yaw) * 2.35, size: 2.3 });
   const sea = coastSea(track, ground, phone, r);
-  const wet = rain(phone, r);
   const shine = halos(lamps);
   const poles = posts(props, glow, phone);
   const land = beyond(track);
-  const roofs = CAVES.map((c) => { const road = along(c.way); return Array.from({ length: 12 }, (_, i) => road(lerp(c.from, c.to, i / 11))); });
-  let [under, last] = [0, 0];
   return {
-    add: [...tunnels, ...wood.map((w) => still(w.build(glow))), ...wrecks.add, ...town, ...lighthouse(phone, glow), ...poles, ...sea.add, shine, wet.mesh, ...(land ? [land] : [])],
-    small: [...sea.small, shine, wet.mesh, ...poles],
+    add: [...tunnels, ...wood.map((w) => still(w.build(glow))), ...wrecks.add, ...town, ...lighthouse(phone, glow), ...poles, ...sea.add, shine, ...(land ? [land] : [])],
+    small: [...sea.small, shine, ...poles],
     tick: (eye) => {
-      // No rain falls inside the tunnels.
-      const inside = roofs.some((list) => list.some((p) => hypot(p.x - eye.x, p.z - eye.z) < 10 && eye.y < p.y + 9));
-      const dt = min(0.1, clock.value - last);
-      last = clock.value;
-      under += ((inside ? 1 : 0) - under) * min(1, dt * 6);
-      wet.dry(under);
     },
     timed: sea.timed,
   };

@@ -43,6 +43,28 @@ interface Loop { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilte
 /** How long a recording that did not arrive is left alone, in milliseconds. It gets longer every time. */
 const AGAIN = 10_000;
 
+/** One clap of thunder, as a sound wave of five seconds. */
+function thunder(rate: number, close: boolean): Float32Array {
+  const wave = new Float32Array(rate * 5);
+  const rolls = Array.from({ length: 6 }, (_, i) => ({ at: i * 0.55 + Math.random() * 0.4, loud: (1 - i * 0.13) * (0.5 + Math.random() * 0.5) }));
+  let [low, deep, mid, roll, crack] = [0, 0, 0, 0, 0];
+  for (let i = 0; i < wave.length; i++) {
+    const t = i / rate;
+    // How loud it is changes slowly, so it is enough to look at that now and then.
+    if (i % 64 === 0) {
+      roll = 0;
+      for (const { at, loud } of rolls) if (t > at) roll += loud * Math.min(1, (t - at) * 9) * Math.exp(-(t - at) * 1.9);
+      crack = close ? Math.exp(-t * 9) * 0.9 : 0;
+    }
+    const noise = Math.random() * 2 - 1;
+    low += (noise - low) * 0.02;
+    deep += (low - deep) * 0.02;
+    mid += (noise - mid) * 0.25;
+    wave[i] = Math.tanh((low * 2.2 + deep * 9) * roll + mid * crack) * Math.min(1, (5 - t) * 2);
+  }
+  return wave;
+}
+
 /** Plays the recordings. They are fetched after the first picture, so they do not hold up the game. */
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -253,14 +275,19 @@ export class Sound {
   private made(name: string, vol: number, rate: number, make: (rate: number) => Float32Array): void {
     const { ctx } = this;
     if (ctx?.state !== 'running' || vol < 0.02 || this.playing > 18) return;
+    this.once(this.keep(name, make)!, vol, rate);
+  }
+
+  /** The recording that `make` works out, which happens only once. */
+  private keep(name: string, make: (rate: number) => Float32Array): AudioBuffer | null {
+    const { ctx } = this;
     let b = this.ready.get(name);
-    if (!b) {
-      const wave = make(ctx.sampleRate);
-      b = ctx.createBuffer(1, wave.length, ctx.sampleRate);
-      b.getChannelData(0).set(wave);
-      this.ready.set(name, b);
-    }
-    this.once(b, vol, rate);
+    if (b || !ctx) return b ?? null;
+    const wave = make(ctx.sampleRate);
+    b = ctx.createBuffer(1, wave.length, ctx.sampleRate);
+    b.getChannelData(0).set(wave);
+    this.ready.set(name, b);
+    return b;
   }
 
   private once(buffer: AudioBuffer, vol: number, rate: number): void {
@@ -407,6 +434,23 @@ export class Sound {
   }
   rain(near: number): void {
     this.loop('rain', near * 0.4, 1, 1200 + near * 7000, 0.4);
+  }
+
+  /** The wind of a storm, on top of the one from driving. */
+  storm(much: number): void {
+    const t = this.ctx?.currentTime ?? 0;
+    this.loop('wind#storm', much * (0.2 + 0.09 * Math.sin(t * 0.9) + 0.06 * Math.sin(t * 2.3 + 1)), 0.7 + 0.12 * Math.sin(t * 0.9), 2600, 0.3);
+  }
+
+  /** Thunder: a crack that is only heard from near by, and a long low rumble that rolls away in waves. `near` runs from 0 to 1, and `open` is how much of it gets in. */
+  thunder(near: number, open: number): void {
+    const close = near > 0.6;
+    this.made(close ? 'thunder-near' : 'thunder-far', (close ? 0.35 + near * 0.4 : 0.15 + near * 0.5) * open, 0.9 + Math.random() * 0.2, (rate) => thunder(rate, close));
+  }
+
+  /** Works out the thunder before a race that has a storm, so that the first one does not hold up the picture. */
+  brew(): void {
+    for (const close of [true, false]) this.keep(close ? 'thunder-near' : 'thunder-far', (rate) => thunder(rate, close));
   }
 
   /** The ground shakes: a recording of squelching that plays so slowly that only a deep rumble is left. */

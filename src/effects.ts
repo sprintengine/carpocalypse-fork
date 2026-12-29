@@ -114,7 +114,7 @@ export class Effects {
 
   /** How loud something is from here, from 0 to 1. */
   private heard(e: RaceEvent, { actors, demo }: Playing): number {
-    if (demo || e.type === 'reset' || e.type === 'fence' || e.type === 'flag' || e.type === 'round' || e.type === 'weather') return 0;
+    if (demo || e.type === 'reset' || e.type === 'fence' || e.type === 'flag' || e.type === 'round') return 0;
     const d = actors.list[e.id].model.root.position.distanceTo(this.camera.position);
     // Things sound much quieter further away.
     return Math.max(0, 1 - d / 70) ** 2;
@@ -396,10 +396,6 @@ export class Effects {
     // What lies in the crevasses of an arena in the snow is water.
     if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return this.handle({ ...e, type: 'splash' }, on);
     if (e.type === 'flag') return this.flagged(e, on);
-    if (e.type === 'weather') {
-      if (!demo) this.shout(TEXT.weather.now[e.what], true);
-      return;
-    }
     if (e.type === 'pit') {
       if (!demo && e.id === mine) {
         this.shout(TEXT.pit.fitted(TEXT.addons[e.on].name));
@@ -683,6 +679,8 @@ export class Effects {
     this.burning(dt, on);
     this.hurt(on);
     this.suffering(dt, on);
+    // Weak machines have enough to do without the small splashes.
+    const pours = !lean && race.weather?.what === 'rain' ? race.weather.much : 0;
     const lives = hardcoreOf(race);
     for (const r of race.racers) {
       const v = r.vehicle;
@@ -719,6 +717,15 @@ export class Effects {
         const lv = v.body.linvel();
         fx.emit(at, v3(lv.x * 0.7, 1.8, lv.z * 0.7), { kind: 'glow', colour: Math.random() < 0.6 ? '#ff7a1c' : '#ffc04a', size: 0.6, life: 0.3, alpha: 1, spread: 0.6, grow: -0.6 });
         if (Math.random() < 0.3) fx.emit(at, v3(lv.x * 0.3, 1.6, lv.z * 0.3), { colour: '#2b2726', size: 0.7, life: 0.9, alpha: 0.4, grow: 2 });
+      }
+      if (pours && v.sky < 1 && camera.position.distanceToSquared(pos as THREE.Vector3) < 26 ** 2) {
+        // The rain bounces off whatever is on top. The drops fly along with the vehicle, so that they stay beside it.
+        const { half, boxY } = v.spec;
+        const lv = v.body.linvel();
+        for (let i = dt * 70 * pours; i > Math.random(); i--) {
+          const at = add(pos, rotate(rot, v3((Math.random() * 2 - 1) * half.x, boxY + half.y + 0.06, (Math.random() * 2 - 1) * half.z)));
+          fx.emit(at, v3(lv.x * 0.9, Math.max(0, lv.y) + 1.3, lv.z * 0.9), { kind: 'drop', colour: '#dcebf5', size: 0.1, life: 0.3, alpha: 0.6, gravity: 10, spread: 1.1, grow: 0 });
+        }
       }
       if (v.oiled && v.grounded && speed > 3 && Math.random() < dt * (lean ? 20 : 45) && camera.position.distanceToSquared(pos as THREE.Vector3) < 80 ** 2) {
         // The tyres throw off the oil.
@@ -784,8 +791,8 @@ export class Effects {
         if (!wave && Math.random() < 0.4) fx.emit(v3(p.x, WATER_Y + 0.03, p.z), v3(0, 0, 0), { kind: 'foam', colour: '#f2fcff', size: 1.5, life: 2.4, alpha: 0.85, grow: 1.2, sun });
       } else if (race.weather?.what === 'rain' && race.weather.much > 0.6 && v.sky < 1 && v.mud < 0.4) {
         // Spray hangs behind everybody on a wet road.
-        fx.emit(p, v3(back.x * 1.6, 1.6 + speed * 0.05, back.z * 1.6), { colour: '#c9d6de', size: 0.7 + v.sliding * 0.5, life: 0.8, alpha: 0.42, gravity: 3, grow: 2.4, sun });
-        for (let i = 0; i < 2; i++) fx.emit(p, v3(back.x, 2.2 + speed * 0.07, back.z), { kind: 'drop', colour: '#dcebf5', size: 0.09, life: 0.6, alpha: 0.8, gravity: 13, spread: 1.6, grow: 0, sun });
+        fx.emit(p, v3(back.x * 1.6, 1.6 + speed * 0.05, back.z * 1.6), { colour: '#c9d6de', size: 0.5 + v.sliding * 0.4, life: 0.6, alpha: 0.2, gravity: 3, grow: 1.8, sun });
+        fx.emit(p, v3(back.x, 1.6 + speed * 0.04, back.z), { kind: 'drop', colour: '#dcebf5', size: 0.05, life: 0.5, alpha: 0.5, gravity: 13, spread: 1.6, grow: 0, sun });
       } else if (v.mud > 0.4) {
         const up = v3(back.x, 3.4 + speed * 0.08, back.z);
         for (let i = 0; i < 2; i++) fx.emit(p, up, { kind: 'drop', colour: i ? '#5d3419' : '#7a4825', size: 0.15, life: 0.8, alpha: 1, gravity: 13, spread: 1.5, grow: 0, sun });

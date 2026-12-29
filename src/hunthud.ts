@@ -23,7 +23,7 @@ const SAID = 3 * PACE;
 /** The pit lane is announced so many metres before it. */
 const AHEAD = 420;
 
-/** Shows this player their rival, who has a price on their head, and what the weather will do. */
+/** Shows this player their rival, who has a price on their head, and where the pit lane is. */
 export class HuntHud {
   readonly rival: number | null;
   private readonly pointers = new Pointers([FLAGS, TARGET]);
@@ -46,7 +46,7 @@ export class HuntHud {
   dispose(): void {
     this.pointers.dispose();
     document.body.classList.remove('hunt');
-    $('#rival').hidden = $('#wanted').hidden = $('#sky').hidden = $('#pit').hidden = true;
+    $('#rival').hidden = $('#wanted').hidden = $('#pit').hidden = true;
   }
 
   /** Call this once per frame, after the camera has moved. `shout` puts words in the middle of the screen. */
@@ -65,14 +65,6 @@ export class HuntHud {
         this.said = true;
         if (race.time < SAID) shout(WORDS.beat(this.nameOf(rival), cash(RIVAL)));
       }
-    }
-    const { weather } = race;
-    $('#sky').hidden = !weather || !shown;
-    if (weather) {
-      const { name, lastLap, later, slippery } = TEXT.weather;
-      $('#sky').classList.toggle('now', weather.since !== null);
-      write('#sky small', name[weather.what]);
-      write('#sky b', weather.since !== null ? slippery : race.track.round && race.laps > 1 ? lastLap : later);
     }
     this.pit(race, me, shown);
     $('#wanted').hidden = wanted === null || !shown;
