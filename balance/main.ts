@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startVitest, type Reporter } from 'vitest/node';
 import { Mistake, parse, USAGE } from './args';
-import { jobsOf, type Order } from './jobs';
+import { FIELDS, jobsOf, type Order } from './jobs';
 import type { Match } from './play';
 import { worth } from './worth';
 import { isBroken, table, type Broken } from './table';
@@ -52,11 +52,11 @@ export async function main(args: string[]): Promise<number> {
   try {
     const all = await run(order, dir);
     for (const map of order.maps) {
-      for (const field of order.fields) {
+      for (const field of order.fields ?? FIELDS) {
         console.log(`\n${table(all.filter(({ job }) => job.map === map && job.field === field))}`);
       }
     }
-    if (order.fields.includes('addons')) console.log(`\n${worth(all.filter((m): m is Match => !isBroken(m) && m.ended))}`);
+    if (order.fields?.includes('addons')) console.log(`\n${worth(all.filter((m): m is Match => !isBroken(m) && m.ended))}`);
     return all.some(isBroken) ? 1 : 0;
   } finally {
     rmSync(dir, { recursive: true, force: true });

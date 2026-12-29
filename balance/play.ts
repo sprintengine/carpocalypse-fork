@@ -3,7 +3,7 @@ import { trackOf } from '../src/sim/maps';
 import { rng } from '../src/sim/noise';
 import { racing } from '../src/sim/out';
 import { DT, Race } from '../src/sim/race';
-import { PACE, type VehicleKind } from '../src/sim/vehicle';
+import { alwaysChained, PACE, type VehicleKind } from '../src/sim/vehicle';
 import { HEFT } from '../src/sim/weight';
 import { mixed } from './cast';
 import { fatten, heavies, stillHeavy } from './heavy';
@@ -40,6 +40,8 @@ export function play(job: Job, cap = CAP): Match {
   if (job.field === 'addons') {
     const lots = rng(job.seed ^ 0x51f3a);
     for (const r of race.racers) race.equip(r.id, Object.fromEntries(SLOTS.flatMap((s) => {
+      // A truck has chains already.
+      if (s === 'tyres' && alwaysChained(r.vehicle.kind)) return [];
       const all = [undefined, ...ADDONS_OF[s]];
       const what = all[Math.floor(lots() * all.length)];
       return what ? [[s, what]] : [];

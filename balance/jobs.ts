@@ -10,7 +10,7 @@ export type Field = (typeof FIELDS)[number] | 'addons';
 export interface Job { mode: Mode; map: MapId; field: Field; seed: number }
 
 /** What was asked for. `races` is for each map and each field. */
-export interface Order { mode: Mode; maps: MapId[]; races: number; base: number; workers: number; fields: readonly Field[] }
+export interface Order { mode: Mode; maps: MapId[]; races: number; base: number; workers: number; fields?: readonly Field[] }
 
 const mix = (n: number): number => Math.floor(rng(n)() * 2 ** 32);
 
@@ -23,5 +23,5 @@ export function seedOf(base: number, map: string, field: string, i: number): num
   return (start + i) >>> 0;
 }
 
-export const jobsOf = ({ mode, maps, races, base, fields }: Order): Job[] =>
+export const jobsOf = ({ mode, maps, races, base, fields = FIELDS }: Order): Job[] =>
   maps.flatMap((map) => fields.flatMap((field) => Array.from({ length: races }, (_, i) => ({ mode, map, field, seed: seedOf(base, map, field, i) }))));

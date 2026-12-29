@@ -91,6 +91,7 @@ const REACH = 40;
 const CUNNING = 0.4;
 
 export interface Missile { id: number; owner: number; pos: V3; vel: V3; age: number; /** Whom it is after, or null when it only flies ahead. */ at: number | null; /** It is one of two small ones. */ small?: boolean }
+/** A burning barrel that rolls over the ground. */
 export interface Barrel { id: number; owner: number; pos: V3; vel: V3; age: number }
 /** Something that somebody has left on the road, and at what time of the race. */
 export interface Spot { id: number; owner: number; pos: V3; born: number; age: number; /** For a puddle that burns: at what time it caught fire, and whose fire that was. */ lit?: { at: number; by: number } }

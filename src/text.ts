@@ -254,7 +254,7 @@ export const TEXT = {
     // Words that jump up for a moment, for what this player did
     praise: { air: 'Big jump', slide: 'Nice slide', pass: 'Close pass', ram: 'Smash', bomb: 'Bomb hit', strike: 'Disaster hit', exit: 'Clean slide', landing: 'Clean landing' },
     /** The special move of this player has hit somebody. */
-    hit: { missile: 'Missile hit', flip: 'You flipped them', fire: 'You burned their tyres', oil: 'They hit your oil', hop: '' },
+    hit: { missile: 'Missile hit', flip: 'You flipped them', fire: 'You burned their tyres', oil: 'They hit your oil', hop: '', rockets: 'Rocket hit', glide: '', ring: 'You burned their tyres', slam: 'You knocked them away', barrels: 'Barrel hit' },
     /** What people call the disaster of each map. */
     disaster: { rocks: 'Rockslide', logs: 'Falling trees', snow: 'Avalanche', lava: 'Lava rain' },
     disasterReady: (disaster: string) => `${disaster} ready`,
@@ -267,6 +267,8 @@ export const TEXT = {
     tyresPopped: 'Tyres popped!',
     fireOut: 'Fire out!',
     oil: 'Oil!',
+    /** The red line engine was pushed for too long. */
+    stalled: 'Engine too hot!',
     /** An angry bot is after this player now. */
     revenge: (bot: string) => `${bot} wants revenge!`,
     missile: 'Missile',

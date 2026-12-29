@@ -159,11 +159,11 @@ describe('chains on the tyres', () => {
     const g = new Garage({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) });
     const told: unknown[] = [];
     g.onWear = (gear) => told.push(gear);
-    g.chain();
+    g.mount('tyres', 'chained');
     expect(g.shown).toEqual({ tyres: 'chained' });
-    expect(keptFrom(kept.get('wallet')!).worn).toEqual({ tyres: 'chained' });
+    expect(keptFrom(kept.get('wallet')!).fits).toEqual({ jeep: { tyres: 'chained' } });
     expect(g.kept.dollars).toBe(0);
-    g.chain();
+    g.mount('tyres', null);
     expect(told).toEqual([{ tyres: 'chained' }, {}]);
     expect(gearFrom({ tyres: 'chained', sides: 'chains' })).toEqual({ tyres: 'chained', sides: 'chains' });
     expect(gearFrom({ tyres: 'chains' })).toEqual({});
