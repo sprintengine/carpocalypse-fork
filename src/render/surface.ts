@@ -5,11 +5,11 @@ import { drawGrain, GROUNDS, HUE_RANGE, type Grain, type GroundKind } from './gr
 /** The close-up textures, which grain.ts draws. Each is one layer of a single picture, so a new map can add its own without costing a texture slot. */
 export const LAYER = Object.fromEntries(GROUNDS.map((kind, i) => [kind, i])) as Record<GroundKind, number>;
 
-/** What each map shows. The game waits for these and not for the rest, which come a moment later. A forgotten one is flat and grey until then. */
+/** What each map shows. The game waits for these and not for the rest. One that is missing here stays flat and grey. */
 const SHOWN: Record<MapId, GroundKind[]> = {
   canyon: ['rock', 'earth', 'sand', 'grass'], gulch: ['rock', 'earth', 'sand', 'grass'], jungle: ['rock', 'earth', 'basalt', 'sand', 'grass'],
-  snowpark: ['gravel', 'rock', 'earth', 'snow'], frost: ['rock', 'earth', 'snow'], cauldron: ['gravel', 'basalt', 'sand'], ember: ['gravel', 'basalt', 'sand'],
-  stormcoast: ['gravel', 'basalt', 'grass'], carnival: ['tar', 'rock', 'grass', 'earth'], runaway: ['gravel', 'rock', 'earth', 'sand'],
+  snowpark: ['gravel', 'rock', 'earth', 'snow'], frost: ['rock', 'earth', 'snow'], cauldron: ['gravel', 'basalt', 'sand', 'rock', 'earth'], ember: ['gravel', 'basalt', 'sand'],
+  stormcoast: ['gravel', 'basalt', 'grass'], carnival: ['tar', 'basalt', 'rock', 'grass', 'earth'], runaway: ['gravel', 'rock', 'earth', 'sand'],
   dunes: ['rock', 'earth', 'sand'], scrapyard: ['rock', 'earth', 'sand'], yard: ['rock', 'earth', 'sand', 'grass'],
 };
 
@@ -33,73 +33,126 @@ function picture(N: number): THREE.DataArrayTexture {
   return t;
 }
 /** `form` holds the height, which way it slopes, and how light or dark it is. `hue` is the colour. */
-let made: { form: THREE.DataArrayTexture; hue: THREE.DataArrayTexture; done: Promise<void> } | null = null;
+interface Made {
+  form: THREE.DataArrayTexture;
+  hue: THREE.DataArrayTexture;
+  /** The grounds that nobody draws yet, those that are drawn, and those among them that the graphics card has or gets next. */
+  todo: GroundKind[];
+  drawn: Set<GroundKind>;
+  sent: Set<GroundKind>;
+  /** The pictures that the graphics card has made room for. */
+  there: Set<THREE.Texture>;
+  waits: { kinds: GroundKind[]; ready: () => void }[];
+}
+let made: Made | null = null;
 
 /** Both pictures, for a material. They are flat and grey until `drawSurfaces` is done. */
-export function surfaces(): { form: THREE.DataArrayTexture; hue: THREE.DataArrayTexture } {
-  if (!made) void drawSurfaces('canyon');
-  return made!;
+export function surfaces(): Made {
+  return (made ??= begin());
 }
 
-/**
- * Draws every ground on the other cores of the processor, while the page does something else. Call it early, and wait for it
- * before anything is drawn: it is done when everything that `map` shows is there.
- */
-export function drawSurfaces(map: MapId): Promise<void> {
-  if (made) return made.done;
-  const N = quality.size;
-  let ready = (): void => {};
-  const done = new Promise<void>((resolve) => (ready = resolve));
-  const [form, hue] = [picture(N), picture(coloured() ? N / 2 : 1)];
+function begin(): Made {
+  const [form, hue] = [picture(quality.size), picture(coloured() ? quality.size / 2 : 1)];
   // Nobody sees colours as sharply as light and dark, and this is most of what they cost.
   hue.anisotropy = Math.max(1, quality.sharp / 4);
   const there = new Set<THREE.Texture>();
   for (const t of [form, hue]) t.onUpdate = () => void there.add(t);
-  const waits = new Set(SHOWN[map]);
-  const put = (kind: GroundKind, g: Grain): void => {
-    (form.image.data as Uint8Array).set(g.form, LAYER[kind] * N * N * 4);
-    if (coloured()) (hue.image.data as Uint8Array).set(g.hue, LAYER[kind] * N * N);
-    // What the graphics card has already only gets the new ground. Otherwise everything goes there at once.
-    for (const t of [form, hue]) {
-      if (!there.has(t)) continue;
-      t.addLayerUpdate(LAYER[kind]);
+  return { form, hue, todo: [...GROUNDS], drawn: new Set(), sent: new Set(), there, waits: [] };
+}
+
+/** Sends every ground that is new to the graphics card. What has room there already only gets the new ones. */
+function send(m: Made): void {
+  for (const kind of m.drawn) {
+    if (m.sent.has(kind)) continue;
+    m.sent.add(kind);
+    for (const t of [m.form, m.hue]) {
+      if (m.there.has(t)) t.addLayerUpdate(LAYER[kind]);
       t.needsUpdate = true;
     }
-    if (!waits.delete(kind) || waits.size) return;
-    form.needsUpdate = hue.needsUpdate = true;
-    ready();
+  }
+}
+
+/** The graphics card has forgotten everything, so it needs all of it again. */
+export function resendSurfaces(): void {
+  if (!made) return;
+  made.there.clear();
+  for (const t of [made.form, made.hue]) {
+    t.clearLayerUpdates();
+    t.needsUpdate = true;
+  }
+}
+
+/**
+ * Draws every ground on the other cores of the processor, while the page does something else, and what `map` shows first.
+ * It gives null when all of that is there. Otherwise wait for it before anything is drawn, or draw it again then. What no
+ * map has shown yet does not go to the graphics card, because that would hold up a race.
+ */
+export function drawSurfaces(map: MapId): Promise<void> | null {
+  const first = !made;
+  const m = surfaces();
+  const kinds = SHOWN[map];
+  if (kinds.every((kind) => m.drawn.has(kind))) {
+    send(m);
+    return null;
+  }
+  m.todo.sort((a, b) => Number(kinds.includes(b)) - Number(kinds.includes(a)));
+  const done = new Promise<void>((ready) => m.waits.push({ kinds, ready }));
+  if (first) {
+    // Each of them needs hundreds of megabytes for the largest pictures.
+    const most = quality.size > 1024 ? 3 : quality.size > 512 ? 4 : GROUNDS.length;
+    const cores = Math.min(most, Math.max(1, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1));
+    for (let i = 0; i < cores; i++) work(m);
+  }
+  return done;
+}
+
+/** One worker, which takes the next ground whenever it is done with one. Where there are no workers, the page draws them itself. */
+function work(m: Made): void {
+  const N = quality.size;
+  let now: GroundKind | undefined;
+  let worker: Worker | null = null;
+  /** Without a picture the ground stays flat and grey, which is better than a game that never begins. */
+  const put = (kind: GroundKind, g: Grain | null): void => {
+    if (g) {
+      (m.form.image.data as Uint8Array).set(g.form, LAYER[kind] * N * N * 4);
+      if (coloured()) (m.hue.image.data as Uint8Array).set(g.hue, LAYER[kind] * N * N);
+    }
+    m.drawn.add(kind);
+    const over = m.waits.filter(({ kinds }) => kinds.every((k) => m.drawn.has(k)));
+    if (!over.length) return;
+    m.waits = m.waits.filter((w) => !over.includes(w));
+    send(m);
+    for (const { ready } of over) ready();
   };
-  const todo = [...waits, ...GROUNDS.filter((kind) => !waits.has(kind))];
-  /** One worker, which takes the next ground whenever it is done with one. Where there are no workers, the page draws them itself. */
-  const work = (): void => {
-    let now: GroundKind | undefined;
-    let worker: Worker | null = null;
-    const next = (): void => {
-      now = todo.shift();
-      if (now) worker!.postMessage({ kind: now, size: N });
-      else worker!.terminate();
-    };
-    const alone = (): void => {
-      worker?.terminate();
-      for (; now; now = todo.shift()) put(now, drawGrain(now, N));
-    };
-    try {
-      worker = new Worker(new URL('./grainworker.ts', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }: MessageEvent<Grain & { kind: GroundKind }>) => {
-        put(data.kind, data);
-        next();
-      };
-      worker.onerror = alone;
-      next();
-    } catch {
-      now ??= todo.shift();
-      alone();
+  const next = (): void => {
+    now = m.todo.shift();
+    if (now) worker!.postMessage({ kind: now, size: N });
+    else worker!.terminate();
+  };
+  const alone = (): void => {
+    worker?.terminate();
+    for (; now; now = m.todo.shift()) {
+      let g: Grain | null = null;
+      try {
+        g = drawGrain(now, N);
+      } catch (e) {
+        console.error(e);
+      }
+      put(now, g);
     }
   };
-  const cores = Math.min(GROUNDS.length, Math.max(1, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1));
-  made = { form, hue, done };
-  for (let i = 0; i < cores; i++) work();
-  return done;
+  try {
+    worker = new Worker(new URL('./grainworker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }: MessageEvent<Grain & { kind: GroundKind }>) => {
+      put(data.kind, data);
+      next();
+    };
+    worker.onerror = alone;
+    next();
+  } catch {
+    now ??= m.todo.shift();
+    alone();
+  }
 }
 
 /**

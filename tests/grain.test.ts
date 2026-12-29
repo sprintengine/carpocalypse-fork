@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { drawGrain, GROUNDS, HUE_RANGE } from '../src/render/grain';
+import { drawSurfaces, quality, resendSurfaces, surfaces } from '../src/render/surface';
 
 describe('the close-up textures', () => {
   it.each(GROUNDS)('%s is as light as the colour of the map on average, and repeats without a seam', (kind) => {
@@ -24,5 +25,24 @@ describe('the close-up textures', () => {
     let usual = 0;
     for (let x = 1; x < N; x++) usual = Math.max(usual, step(x - 1, x));
     expect(step(N - 1, 0)).toBeLessThanOrEqual(usual * 1.2);
+  });
+});
+
+describe('getting them on the screen', () => {
+  it('draws them on the page where there are no workers, and sends the others only to a map that shows them', async () => {
+    Object.assign(quality, { size: 64 });
+    await drawSurfaces('frost');
+    const { form, sent, drawn, there } = surfaces();
+    expect(drawn.size).toBe(GROUNDS.length);
+    expect([...sent].length).toBeGreaterThan(0);
+    // As if the graphics card had it, and lost it again.
+    for (const t of [form, surfaces().hue]) there.add(t);
+    const before = form.version;
+    expect(drawSurfaces('frost')).toBeNull();
+    expect(form.version === before || form.layerUpdates.size > 0).toBe(true);
+    resendSurfaces();
+    expect(form.layerUpdates.size).toBe(0);
+    expect(there.size).toBe(0);
+    expect(form.version).toBeGreaterThan(before);
   });
 });

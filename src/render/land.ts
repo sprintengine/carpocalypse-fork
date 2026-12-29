@@ -490,7 +490,8 @@ export function buildClutter(track: Track, amount: number, reach: number, lush =
     for (const ms of patches.values()) {
       const mesh = new THREE.InstancedMesh(geo, mat, ms.length);
       ms.forEach((m, i) => mesh.setMatrixAt(i, m));
-      if (geo === pebble) ms.forEach((_, i) => mesh.setColorAt(i, kinds[Math.floor(r() * kinds.length)]));
+      // The others get white, because with and without a colour of their own they would need two different shaders.
+      ms.forEach((_, i) => mesh.setColorAt(i, kinds[geo === pebble ? Math.floor(r() * kinds.length) : 0]));
       mesh.receiveShadow = true;
       mesh.castShadow = lush;
       mesh.computeBoundingSphere();

@@ -46,7 +46,7 @@ import { Probes } from './render/probes';
 import { HAZE } from './render/rock';
 import { buildStage, type Air, type Stage } from './render/stage';
 import { Sun } from './render/sun';
-import { drawSurfaces, quality, surfaces } from './render/surface';
+import { drawSurfaces, quality, resendSurfaces, surfaces } from './render/surface';
 import { warm } from './render/warm';
 import type { Playing } from './playing';
 import { Podium } from './podium';
@@ -188,9 +188,14 @@ $('#mute').addEventListener('click', () => {
 for (const type of ['click', 'keydown', 'pointerup']) addEventListener(type, () => sound.start());
 
 Object.assign(quality, TEXTURES[gfx.textures], { sharp: gfx.sharp, leaves: gfx.leaves, fire: gfx.fire, film: filmed, relief: gfx.relief });
-// Other cores of the processor draw the ground while everything else is built.
+/** The test yard opens with `?yard`, but never in the build that goes live. */
+const yard = import.meta.env.MODE !== 'production' && new URLSearchParams(location.search).has('yard') ? await import('./yardhud') : null;
+/** `?map=` opens any map, also one that is not offered yet, but never in the build that goes live. */
+const trial = import.meta.env.MODE !== 'production' ? new URLSearchParams(location.search).get('map') : null;
 const keptMap = localStorage.getItem('map');
-const ground = drawSurfaces(isMap(keptMap) ? keptMap : 'canyon');
+const firstMap: MapId = yard ? 'yard' : trial && Object.hasOwn(MAPS, trial) ? (trial as MapId) : isMap(keptMap) ? keptMap : 'canyon';
+// Other cores of the processor draw the ground while everything else is built.
+const ground = drawSurfaces(firstMap);
 detail(gfx.cars as 0 | 1 | 2 | 3);
 
 await physics;
@@ -203,12 +208,8 @@ let probes: Probes;
 let skylight: THREE.WebGLRenderTarget | THREE.WebGLCubeRenderTarget | null = null;
 /** Phones make up what the river mirrors from the shape of the land, and most maps have no river. */
 let mirror: Mirror | null = null;
-/** The test yard opens with `?yard`, but never in the build that goes live. */
-const yard = import.meta.env.MODE !== 'production' && new URLSearchParams(location.search).has('yard') ? await import('./yardhud') : null;
-/** `?map=` opens any map, also one that is not offered yet, but never in the build that goes live. */
-const trial = import.meta.env.MODE !== 'production' ? new URLSearchParams(location.search).get('map') : null;
 /** The map that is on the screen. */
-let stage = setStage(yard ? 'yard' : trial && Object.hasOwn(MAPS, trial) ? (trial as MapId) : isMap(keptMap) ? keptMap : 'canyon');
+let stage = setStage(firstMap);
 /** What people play on it. Some maps are for more than one thing. */
 let playing: Mode = modeOn(stage.id, localStorage.getItem('mode'));
 const blank = new THREE.WebGLCubeRenderTarget(1, { type: THREE.HalfFloatType });
@@ -244,14 +245,19 @@ function lightUp(sky: THREE.Scene): void {
   skylight = pmrem.fromScene(sky, 0.02, 1, 3000);
   scene.environment = skylight.texture;
 }
-// A phone may take the graphics card away from a page in the background. Everything that was drawn only once is gone then.
-renderer.domElement.addEventListener('webglcontextrestored', () => {
+/** The same again for the map on the screen, when what the picture shows has changed. */
+function relight(): void {
   const env = new THREE.Scene();
   env.add(stage.sky);
   // The sky follows the camera, but its picture is taken from the middle of the world.
   stage.sky.position.set(0, 0, 0);
   lightUp(env);
   stage.group.add(stage.sky);
+}
+// A phone may take the graphics card away from a page in the background. Everything that was drawn only once is gone then.
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  resendSurfaces();
+  relight();
   probes.dispose();
   mirror?.dispose();
   reflect(stage);
@@ -452,8 +458,19 @@ function rebuild(id: MapId): void {
   stage.dispose();
   probes.dispose();
   mirror?.dispose();
+  const late = drawSurfaces(id);
   stage = setStage(id);
   reflect(stage);
+  // On a slow machine some of its ground may still be missing, also in what shiny things mirror.
+  void late?.then(() => {
+    if (stage.id !== id) return;
+    relight();
+    probes.dispose();
+    mirror?.dispose();
+    reflect(stage);
+    chores = true;
+    drawn = false;
+  });
   // Without this, what stands behind the next bend holds up the first race there.
   if (renderer.extensions.has('KHR_parallel_shader_compile')) prepare(stage.group);
   chores = true;
@@ -1639,7 +1656,7 @@ else home();
 // That took the loading screen away, but nothing can be drawn or picked before the shaders and the first mirror image are there.
 document.body.classList.add('loading');
 // Sending the ground to the graphics card takes a moment too, which belongs behind the loading screen.
-const sent = ground.then(() => {
+const sent = Promise.resolve(ground).then(() => {
   for (const picture of [surfaces().form, surfaces().hue]) renderer.initTexture(picture);
 });
 // Most graphics cards can get many shaders ready at once, but only when they are all asked for in advance. That is now, when
@@ -1656,6 +1673,8 @@ if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([f
 else prepare(warm);
 await sent;
 blank.dispose();
+// The far-off rock was still black in the first picture of the sky.
+relight();
 reflect(stage);
 if (invited === null && !yard) covered = performance.now() + 1500;
 else document.body.classList.remove('loading');
