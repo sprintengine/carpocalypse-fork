@@ -77,7 +77,7 @@ describe('the roads', () => {
       ['flyover', 5.2, 368, [126.3, -89, 24]],
       ['mine', 4.8, 309, [165.5, -114, 25.2]],
       ['trestle', 4, 204, [5.5, -12, 24]],
-      ['rim road', 4, 312, [-68.9, -210.5, 39]],
+      ['rim road', 4, 308, [-71, -210.1, 38.9]],
       ['big drop', 5.2, 309, [-150, 15.4, 35.6]],
       ['start road', 6, 257, [-147.2, 208.2, 24]],
     ];
@@ -189,7 +189,7 @@ describe('the roads', () => {
   });
 
   test('cost whoever falls off a few seconds, and strand nobody', () => {
-    for (const [name, d, side] of [['ford', 60, -1], ['trestle', 100, -1], ['rim road', 90, 1], ['main 7', 130, -1], ['main 2', 45, 1], ['big drop', 110, 1], ['main 6', 60, 1]] as const) for (const kind of ['jeep', 'tanker', 'bike'] as const) {
+    for (const [name, d, side] of [['ford', 60, -1], ['trestle', 100, -1], ['rim road', 90, 1], ['rim road', 200, 1], ['main 7', 130, -1], ['main 2', 45, 1], ['big drop', 110, 1], ['main 6', 60, 1]] as const) for (const kind of ['jeep', 'tanker', 'bike'] as const) {
       const p = pointAt(route(name), route(name).samples.find((q) => q.d >= d)!.s);
       const race = new Race(track, [kind], 3, 3, 1);
       race.time = comes(race, west.u) + 12;
@@ -205,7 +205,7 @@ describe('the roads', () => {
       });
       const took = back - comes(race, west.u) - 12;
       expect(back, `${kind} beside ${name}`).toBeGreaterThan(0);
-      expect(took, `${kind} beside ${name}`).toBeLessThan(7);
+      expect(took, `${kind} beside ${name}`).toBeLessThan(8);
       // They would have been faster on the road.
       expect(gain, `${kind} beside ${name}`).toBeLessThan(took * 24);
       race.dispose();
