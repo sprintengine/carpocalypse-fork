@@ -41,9 +41,9 @@ const MARK = 'none';
 
 /** The big jumps of the coast road, over two coves. */
 const LEAPS: Gap[] = [{ d: 1625, length: 40, ramp: 20, rise: 3.5 }, { d: 3247.5, length: 40, ramp: 20, rise: 3.3 }];
-/** The small jumps on it, and its boost strips with how far to the right they lie. */
+/** The small jumps on it, and its boost strips with how far to the right they lie. They only stand before the big jumps, because the rest should not be a matter of speed. */
 const KICKS = [550, 2395, 4853];
-const STRIPS = [[1580, 0], [1597, 0], [3172, 0], [3198, 0], [3655, 2.5], [4553, 2.5]];
+const STRIPS = [[1580, 0], [1597, 0], [3172, 0], [3198, 0]];
 
 /** A road beside the coast road, which goes round its own corners. */
 interface Path {
