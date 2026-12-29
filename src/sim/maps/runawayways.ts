@@ -23,7 +23,7 @@ const endOf = (from: Place): number => PLACES[next(from)] || LAP;
 export const COAL: readonly (readonly [from: number, to: number])[] = [[618, 655], [2085, 2120]];
 /** The jumps on the main road, and its boost strips with how far to the right they lie. */
 const KICKS = [645, 890, 1985];
-const STRIPS = [[250, -3.6], [250, 0], [250, 3.6], [560, 3], [860, 3]];
+const STRIPS = [[250, -3.6], [250, 0], [250, 3.6], [560, 3], [860, 3], [1042, 0], [1950, 0], [2072, 3]];
 
 /**
  * A road that leaves the main road and joins it again. It goes straight on for some metres first, and turns off with a bend, and
@@ -38,20 +38,20 @@ interface Lane {
   high: Table;
   deck?: [number, number]; rails?: Way['rails'];
   leap?: Hole & { rise: number; ramp: number };
-  steps?: Hole[]; kicks?: number[]; strips?: number[]; pull?: number; widths?: [d: number, half: number][];
+  steps?: Hole[]; kicks?: number[]; strips?: number[]; /** How fast the strips make people, compared with normal. */ top?: number; pull?: number; widths?: [d: number, half: number][];
 }
 const LANES: Lane[] = [
   // Down to the river along the wall of the gorge, over a low bridge, and up on the other side.
-  { name: 'ford', from: 'leap', colour: LINES.side, half: SIDE, off: [12, 14], on: [16, 15], bends: [[-44, 168, 18], [-44, 202, 18], [44, 202, 18], [44, 166, 13], [78, 166, 13]], high: [[20, RAIL_Y], [88, 6.5], [128, 6.5], [-28, 18]], deck: [74, 130], rails: 'right', strips: [34, 142] },
+  { name: 'ford', from: 'leap', colour: LINES.side, half: SIDE, off: [22, 21], on: [16, 15], bends: [[-38, 202, 18], [44, 202, 18], [44, 166, 13], [78, 166, 13]], high: [[22, RAIL_Y], [88, 6.5], [124, 6.5], [-28, 18]], deck: [70, 120], rails: 'right', strips: [138] },
   // Straight on where the main road turns, and over the train.
-  { name: 'flyover', from: 'train', colour: LINES.high, half: HIGH, on: [16, 25], bends: [[95, -80, 30], [190, -80, 36]], high: [[26, 29], [57, 31], [93, 29], [135, 24.5], [190, RAIL_Y]], leap: { d: 57, length: 36, rise: 2.8, ramp: 18 }, strips: [24] },
-  { name: 'mine', from: 'gulch', colour: LINES.cut, half: CUT, off: [20, 20], on: [30, 25], bends: [[208, -139, 18], [192, -114, 18], [130, -114, 20], [112, -136, 20], [85, -136, 20]], high: [[20, RAIL_Y], [72, 31], [86, 31], [97, 26.5], [160, 25]], steps: [{ d: 86, length: 11 }] },
+  { name: 'flyover', from: 'train', colour: LINES.high, half: HIGH, on: [20, 25], bends: [[95, -56, 34], [128, -88, 34], [190, -88, 34]], high: [[26, 29], [57, 31], [93, 29], [135, 24.5], [190, RAIL_Y]], leap: { d: 57, length: 36, rise: 2.8, ramp: 18 }, strips: [24] },
+  { name: 'mine', from: 'gulch', colour: LINES.cut, half: CUT, off: [22, 20], on: [30, 25], bends: [[208, -139, 18], [192, -114, 18], [130, -114, 20], [112, -136, 20], [85, -136, 20]], high: [[20, RAIL_Y], [72, 31], [86, 31], [97, 26.5], [160, 25]], steps: [{ d: 86, length: 11 }] },
   // Planks beside the bridge of the train.
-  { name: 'trestle', from: 'bridge', colour: LINES.high, half: EDGE, bends: [[50, -12, 16], [-40, -12, 16]], high: [[18, RAIL_Y], [-64, RAIL_Y], [-30, 18]], deck: [68, -64], rails: false },
+  { name: 'trestle', from: 'bridge', colour: LINES.high, half: EDGE, bends: [[50, -12, 16], [-40, -12, 16]], high: [[18, RAIL_Y], [-64, RAIL_Y], [-30, 18]], deck: [57, -54], rails: false },
   // Along the edge of the mesa, above the river.
   { name: 'rim road', from: 'cliff', colour: LINES.high, half: EDGE, off: [40, 40], bends: [[-40, -211, 15], [-75, -211, 15], [-95, -186, 15], [-115, -211, 15], [-150, -211, 15]], high: [[78, 32], [-30, 54]] },
   // One huge leap off the edge of the mesa, over the train.
-  { name: 'big drop', from: 'top', colour: LINES.high, half: HIGH, bends: [[-150, 120, 32]], high: [[40, 56], [96, 57], [158, 40], [228, 25], [246, RAIL_Y]], leap: { d: 96, length: 62, rise: 2.4, ramp: 18 }, strips: [60] },
+  { name: 'big drop', from: 'top', colour: LINES.high, half: HIGH, bends: [[-150, 86, 36], [-184, 120, 36]], high: [[40, 56], [98, 57], [152, 41], [222, 25], [240, RAIL_Y]], leap: { d: 98, length: 54, rise: 2.4, ramp: 18 }, strips: [58], top: 1.24 },
 ];
 
 function mainWays(): Way[] {
@@ -83,7 +83,7 @@ function mainWays(): Way[] {
 /** The slope of a side road goes on in the main road for so many metres, so that both are equally high where they meet. */
 const ROUND = 12;
 
-function laneWay({ name, from, colour, half, off, on, bends, high, deck, rails, leap, steps = [], kicks = [], strips = [], pull, widths = [] }: Lane): Way {
+function laneWay({ name, from, colour, half, off, on, bends, high, deck, rails, leap, steps = [], kicks = [], strips = [], top = 1.36, pull, widths = [] }: Lane): Way {
   const [a, b] = [PLACES[from], endOf(from)];
   const [p, q] = [onLap(a), onLap(b)];
   const flat = trail([[p.x, p.z], ...(off ? [[p.x + p.tx * off[0], p.z + p.tz * off[0], off[1]] as const] : []), ...bends, ...(on ? [[q.x - q.tx * on[0], q.z - q.tz * on[0], on[1]] as const] : []), [q.x, q.z]]);
@@ -94,7 +94,7 @@ function laneWay({ name, from, colour, half, off, on, bends, high, deck, rails, 
   const table: Table = [[-ROUND, hill(a - ROUND)], [0, hill(a)], ...high.map(([d, y]) => [at(d), y] as const), [long, hill(b)], [long + ROUND, hill(b + ROUND)]];
   const way: Way = {
     name, mark: MARK, colour, from, to: next(from), half, points: flat.map(([x, z], i): P => [x, z, climb(table, far[i], holes)]), bank: 3, pull, widths,
-    kickers: kicks.map((d) => ({ d: at(d), ...KICK })), strips: strips.map((d) => ({ d: at(d), lane: 0, top: 1.36 })),
+    kickers: kicks.map((d) => ({ d: at(d), ...KICK })), strips: strips.map((d) => ({ d: at(d), lane: 0, top })),
     gaps: [...(leap ? [{ ...leap, deep: 0, sharp: true as const }] : []), ...steps.map((h) => ({ ...h, ramp: 10, rise: 0.8, slope: 1.6, sharp: true as const }))],
   };
   if (deck) Object.assign(way, { deck: deck.map(at), rails });

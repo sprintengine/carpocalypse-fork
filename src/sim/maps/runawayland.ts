@@ -35,6 +35,15 @@ function ledges(h: number, each: number): number {
   return (i + t * 0.22 + smoothstep(0.66, 0.92, t) * 0.78) * each;
 }
 
+/** Walls of rock between two parts of the lap that come close to each other, so that nobody drives straight across. Each goes from one place to another one. */
+const WALLS: readonly (readonly [ax: number, az: number, bx: number, bz: number])[] = [[-278, 155, -200, 155], [73, -76, 73, -22]];
+/** How far a place is from the middle of a wall. */
+function off([ax, az, bx, bz]: (typeof WALLS)[number], x: number, z: number): number {
+  const [dx, dz] = [bx - ax, bz - az];
+  const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+  return Math.hypot(ax + dx * t - x, az + dz * t - z);
+}
+
 /** Red ground between the roads, with mesas on it, a level bed for the rails, a gorge with a river, and cliffs round everything. */
 export function runawayLand(x: number, z: number): number {
   spots ??= roads();
@@ -74,10 +83,12 @@ export function runawayLand(x: number, z: number): number {
   const out = Math.max(Math.abs(z) / HALF[1], Math.abs(x) / HALF[0]) + fbm(x * 0.02 + 31, z * 0.02) * 0.05;
   const rim = smoothstep(16, 44, edge) * smoothstep(0.83, 0.97, out) * (34 + wild * 16);
   const mesa = smoothstep(15, 36, edge) * smoothstep(0.02, 0.42, wild) * 25 * smoothstep(8, 40, toRiver(x, z)[0] - toRiver(x, z)[1]);
+  const wall = Math.max(...WALLS.map((w) => smoothstep(9, 4, off(w, x, z)))) * smoothstep(2.5, 8, edge) * 15;
+  const high = Math.max(rim, mesa, wall);
   const rough = fbm(x * 0.09, z * 0.09);
   // The timber of the mine holds a ridge that reaches to its roof.
   const ridge = under * smoothstep(MINE.half + 0.4, MINE.half + 3.4, mine) * smoothstep(26, 9, mine) * (MINE.high + 0.6 + rough * 1.6);
-  const ground = lerp(near, RAIL_Y + 2, smoothstep(34, 60, edge)) - 0.35 + smoothstep(1.5, 9, edge) * (0.8 + fbm(x * 0.03, z * 0.03) * 1.6) + ledges(Math.max(0, Math.max(rim, mesa) + rough * clamp(Math.max(rim, mesa), 0, 3)), 8.5) + ridge;
+  const ground = lerp(near, RAIL_Y + 2, smoothstep(34, 60, edge)) - 0.35 + smoothstep(1.5, 9, edge) * (0.8 + fbm(x * 0.03, z * 0.03) * 1.6) + ledges(Math.max(0, high + rough * clamp(high, 0, 3)), 8.5) + ridge;
   // The bed of the rails stops at the gorge, and a bridge of steel carries them there.
   const bed = Math.abs(z) > SWAY.wide + 12 ? 0 : smoothstep(9, 4, Math.abs(byRails(x, z)[1]));
   return carve(x, z, lerp(ground, RAIL_Y - 0.2, bed));
