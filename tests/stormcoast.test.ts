@@ -467,6 +467,29 @@ describe('the sea', () => {
     race.dispose();
   });
 
+  test('puts a wreck back once, also onto a pier with deep water below it', () => {
+    const pier = track.routes.find((r) => r.name === 'pier')!;
+    for (const side of [-1, 1]) for (const d of [65, 105]) {
+      const p = pier.samples.find((q) => q.d >= d)!;
+      const race = new Race(track, ['jeep'], 3, 9, 1);
+      race.time = 30;
+      const me = start(race, pier, d, 0);
+      me.bot = false;
+      me.vehicle.place(v3(p.x - p.tz * side * (p.half + 7), p.y + 1, p.z + p.tx * side * (p.half + 7)), 0, 0);
+      let back = 0;
+      for (let i = 0; i < 480; i++) {
+        if (i === 40) race.throwRider(me);
+        race.step();
+        const now = race.events.filter((e) => e.type === 'reset').length;
+        expect(now, `${d} ${side}`).toBeLessThan(2);
+        back += now;
+        race.events = [];
+      }
+      expect(back, `${d} ${side}`).toBeGreaterThan(0);
+      race.dispose();
+    }
+  });
+
   test('throws up whoever stands on a blowhole, but only while it blows', () => {
     const { holes } = stormcoast.shore!;
     expect(holes).toHaveLength(4);

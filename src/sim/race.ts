@@ -267,6 +267,8 @@ const PAIR = 2.6;
 
 /** On a map whose roads lie in legs one below the other, nobody may leave out more than this many metres of them at once. The inside of a hairpin is shorter than that. Smaller steps than `step` do not count, because a narrow hairpin has fewer metres than the lap has beside it. `calm` is after how many seconds without such a jump it is forgotten. */
 const SKIP = { most: 60, step: 9, calm: 2 };
+/** Where a road below catches those who fall, they may come this many metres further on only on the ground. Up on a bridge, or below one with no road, it is no more than `high`. They are below it from `under` metres on. */
+const CAUGHT = { high: 25, under: 3.5 };
 /** How many metres before a leap somebody is put back, so that they are fast enough for it. */
 const RUN_UP = 60;
 
@@ -305,6 +307,8 @@ export class Race {
   readonly fair: Rides | null;
   /** Where somebody was when they began to leave out a part of the road, and when they last did, and how much in all. */
   private readonly left = new Map<number, { s: number; route: Route; progress: number; at: number; sum: number }>();
+  /** Who has been put back and has not driven since then. */
+  private readonly placed = new Set<number>();
   /** The train that crosses the roads. */
   readonly railway: Railway | null;
   /** What lies on the road for anybody to pick up. There is nothing on an arena. */
@@ -631,6 +635,7 @@ export class Race {
     if (beside) this.moveOn(r, route, p);
     this.style.moved(r);
     r.vehicle.place(at, Math.atan2(p.tx, p.tz), 0);
+    if (this.track.map.folds) this.placed.add(r.id);
     // The first metres of a branch lie on the main road, and whoever is put back further on cannot take it any more.
     this.bots.missed(r, route, p.s, 30);
     r.ease = null;
@@ -678,9 +683,12 @@ export class Race {
     if (track.net) {
       // The same in metres along the way. A gap without lava in it is short, or has a lake below it, and people just drive on there. But the leaps of a map with a train are over its rails, or over a hole with a wall, and those of a coast are over the sea.
       const d = track.sampleAt(route, r.s).d - behind;
-      const hole = route.samples.find((q) => !q.solid && q.d > d && q.d < d + RUN_UP && (track.lavaAt(q.x, q.z) > -Infinity || track.map.rail || track.map.shore));
+      const hole = route.samples.find((q) => !q.solid && q.d > d && q.d < d + RUN_UP && (track.lavaAt(q.x, q.z) > -Infinity || track.map.rail || track.map.shore || track.map.fair));
       if (hole && track.ahead(route, r.s, -behind, r.branchPick).solid) behind += d + RUN_UP - hole.d;
     }
+    // Right behind a hole the back wheels would hang over it.
+    const brink = (metres: number): boolean => !!track.net && track.ahead(route, r.s, metres, r.branchPick).solid && [2, 4, 6, 8, 10].some((k) => !track.ahead(route, r.s, metres - k, r.branchPick).solid);
+    while (brink(-behind)) behind -= 2;
     // Nobody can take a run-up from just before a gap, so whoever burns there goes on behind it.
     const run = r.burn ? route.samples.find((q) => !q.solid && q.s > r.s && q.d < track.sampleAt(route, r.s).d + 45) : undefined;
     let p = run ?? (track.net ? track.ahead(route, r.s, -behind, r.branchPick) : track.sampleAt(route, s));
@@ -698,7 +706,7 @@ export class Race {
     for (let back = 4; back < 170 && !this.safe(this.roadPoint(p, 0, 1.2), r.wait); back += 4) {
       const q = track.net ? track.ahead(route, from, 6 - behind - back, r.branchPick) : track.sampleAt(route, from - back);
       // The run-up to a leap has to stay long enough.
-      if (q.solid && (track.net || track.sampleAt(route, q.s + RUN_UP).solid)) p = q;
+      if (q.solid && !brink(-behind - back) && (track.net || track.sampleAt(route, q.s + RUN_UP).solid)) p = q;
     }
     return { route, p };
   }
@@ -821,14 +829,15 @@ export class Race {
     r.litAt = this.time;
   }
 
-  /** Puts back whoever has left out a good part of the road, to where they left it. `ds` is how far they come along it in this step. */
-  private skips(r: Racer, ds: number): boolean {
-    if (Math.abs(ds) <= SKIP.step) return false;
+  /** Puts back whoever has left out a good part of the road, to where they left it. `ds` is how far they come along it in this step, and `p` where they are then. */
+  private skips(r: Racer, ds: number, p: Sample): boolean {
+    // Whoever fell short of a long leap is put back behind it. They have not left out anything.
+    if (this.placed.delete(r.id) || Math.abs(ds) <= SKIP.step) return false;
     let from = this.left.get(r.id);
     if (!from || Math.abs(this.time - from.at) > SKIP.calm) this.left.set(r.id, (from = { s: r.s, route: r.route, progress: r.progress, at: 0, sum: 0 }));
     from.at = this.time;
     from.sum += ds;
-    if (from.sum < SKIP.most) return false;
+    if (from.sum < (p.deck && this.track.net?.catches !== undefined ? CAUGHT.high : SKIP.most)) return false;
     this.left.delete(r.id);
     Object.assign(r, { s: from.s, route: from.route, progress: from.progress });
     this.reset(r);
@@ -843,7 +852,7 @@ export class Race {
     const near = track.net ? track.locateOn(pos.x, pos.y, pos.z, r.s, r.route, this.wants(r)) : track.locate(pos.x, pos.y, pos.z, r.s);
     if (!r.ragdoll && !r.burn) {
       const ds = track.apart(r.s, near.p.s);
-      if (track.map.folds && go && !r.remote && this.skips(r, ds)) return;
+      if (track.map.folds && go && !r.remote && this.skips(r, ds, near.p)) return;
       const lap = Math.floor(r.progress / track.length);
       r.progress += ds;
       r.s = near.p.s;
@@ -864,8 +873,12 @@ export class Race {
       if (bot && !r.ragdoll && this.time - Math.max(0, r.farAt) > 9) r.trouble = 99;
       const upsideDown = v.up.y < 0.3 && len(v.body.linvel()) < 4;
       // A map with ways has a drop beside most splits. Nobody drives out of it, so they are put back sooner.
-      const fallen = !!track.net && r.offTrack > -1 && pos.y < near.p.y - 5.5;
-      const lost = r.offTrack > 26 || fallen || pos.y < near.p.y - 14;
+      // Where roads below catch those who fall, whoever stands right below a bridge has landed beside all of them, and is not on it.
+      const beneath = track.net?.catches !== undefined && !!near.p.deck && pos.y < track.roadY(near.p, pos.x, pos.z) - CAUGHT.under;
+      const fallen = beneath || (!!track.net && r.offTrack > -1 && pos.y < near.p.y - 5.5);
+      // Where a road below may catch them, they have to land first.
+      const falls = track.net?.catches !== undefined && !v.grounded;
+      const lost = r.offTrack > Math.max(26, track.net?.catches ?? 0) || (!falls && (fallen || pos.y < near.p.y - 14));
       // A person counts as stuck only beside the road, with a pedal down and nothing happening.
       const trying = r.controls.throttle > 0.3 || r.controls.brake > 0.3;
       const stuck = this.time > 2 && (bot ? Math.abs(v.speed) < 1.5 : r.offTrack > 1 && trying && len(v.body.linvel()) < 1);

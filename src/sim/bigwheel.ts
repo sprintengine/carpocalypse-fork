@@ -6,9 +6,9 @@ import { beside, HUB, onLap, POND } from './maps/carnivalroute';
  * the main road at `joins`, where it slows down from `rush` to `pace`, goes along the road while it sways `sway` metres to
  * both sides, leaves it at `leaves` and ends in the pond. `r` is its size and `wide` how thick it is.
  */
-export const WHEEL = { r: 19, wide: 2.2, creak: 2.2, rush: 26, joins: 1965, leaves: 2322, pace: 11, sway: 3.8, sinks: 2 };
-/** It is furthest to the right for the first time after so many metres, because the last bumper stands in the middle of the road there. From then on it needs so many from the middle to one side. */
-const SWING = { first: 60, then: 45 };
+export const WHEEL = { r: 19, wide: 2.2, creak: 2.2, rush: 26, joins: 1486, leaves: 1556, pace: 10, sway: 3.8, sinks: 2 };
+/** It is furthest to the right for the first time after so many metres, because it comes from the left. From then on it needs so many from the middle to one side. */
+const SWING = { first: 64, then: 40 };
 /** How fast it gets going, slows down for the road, and comes to rest in the pond, in m/s². */
 const GAIN = { start: 10, road: 8, pond: 4 };
 /** Every corner of its way is rounded off over so many metres to both sides. */
@@ -55,8 +55,8 @@ function plan(): Course {
   const end = road[road.length - 1];
   // It swings from the middle of the fair into the way of the road, and out of it to the pond.
   const raw = metres([
-    ...bow([...HUB], [join.x - join.tx * 55, join.z - join.tz * 55], [join.x, join.z]), ...road,
-    ...bow(end, [end[0] + leave.tx * 34, end[1] + leave.tz * 34], [POND.x, POND.z]), [POND.x, POND.z],
+    ...bow([...HUB], [join.x - join.tx * 40, join.z - join.tz * 40], [join.x, join.z]), ...road,
+    ...bow(end, [end[0] + leave.tx * 26, end[1] + leave.tz * 26], [POND.x, POND.z]), [POND.x, POND.z],
   ]);
   const line = raw.map((_, i): XZ => {
     const k = Math.min(ROUND, i, raw.length - 1 - i);

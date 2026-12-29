@@ -3,7 +3,7 @@ import { smoothstep } from '../noise';
 import type { Roof } from '../roofs';
 import { circles, farOf } from './along';
 import { carnivalLand } from './carnivalland';
-import { beside, HALF, hill, HUB, LAP, onLap, POND, START } from './carnivalroute';
+import { beside, HALF, HUB, LAP, LOW, onLap, POND, START } from './carnivalroute';
 import { BUMPER, BUMPERS, carnivalWays, CORN, CUT, MAIN, PLACES, TEETH, YARD } from './carnivalways';
 import { carnivalScatter, cheeks, SHAPES, stand } from './carnivaltents';
 import { alongWay, BARREL, carnivalWalls, TUNNEL } from './carnivalwalls';
@@ -11,15 +11,16 @@ import type { MapData, Net } from './map';
 import { TEXT } from '../../text';
 
 /**
- * Three laps of a fair at night. The main road curls round the big wheel, and at seven places narrower roads leave it: over a
- * roller coaster, through the mouth of a clown, out of a cannon. They run beside it and soon meet it again. In the last lap the
- * wheel comes off and rolls down the road.
+ * Three laps of a fair at night. Most of the main road is a roller coaster: a lift hill and a first drop, humps, tilted bends, a
+ * spiral round the helter-skelter, a leap, and a last hill that ends in the duck pond. At five places other roads leave it: slower
+ * ones on the ground, through the mouth of a clown, past the teacups and through a ghost train, and two narrow ones up high, from
+ * tent to tent and out of a cannon. In the last lap the wheel comes off and rolls down the road.
  */
 
-/** Dew lies on the road. */
-const GRIP = 0.7;
+/** The tar holds as well as dry dirt, because the roads wind so much. */
+const GRIP = 1;
 /** The merry-go-round is here on the main road, and this big. */
-export const FLOOR = { d: 1010, r: 15 };
+export const FLOOR = { d: 1572, r: 13 };
 
 let net: Net | null = null;
 let fair: Fair | null = null;
@@ -63,8 +64,10 @@ export const carnival: MapData = {
   also: ['hardcore'],
   half: HALF,
   look: 'carnival',
+  // The coaster goes over itself and over other roads.
+  folds: true,
   get net() {
-    return (net ??= { loop: true, ways: carnivalWays(), places: { ...PLACES, [YARD]: 0 }, finish: LAP });
+    return (net ??= { loop: true, ways: carnivalWays(), places: { ...PLACES, [YARD]: 0 }, finish: LAP, catches: 38 });
   },
   get fair() {
     return (fair ??= rides());
@@ -86,6 +89,6 @@ export const carnival: MapData = {
   shapes: SHAPES,
   get solids() {
     const { mouth } = carnival.fair!;
-    return (solids ??= [...cheeks({ ...mouth, y: hill(mouth.s) }), ...stand(carnivalLand(...HUB)), ...carnivalWalls(FLOOR.d)]);
+    return (solids ??= [...cheeks({ ...mouth, y: LOW }), ...stand(carnivalLand(...HUB)), ...carnivalWalls(FLOOR.d)]);
   },
 };

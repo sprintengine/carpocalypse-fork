@@ -27,6 +27,21 @@ export const STALL = { long: 11, wide: 5, back: 3.2, front: 4 };
 const CLOTH = [['#d8283f', '#f3e8d2'], ['#1f9fc4', '#f3e8d2'], ['#7a3bd0', '#ffd23c'], ['#f08a1c', '#f3e8d2']] as const;
 /** So much lawn stays free beside every road, so that whoever is pushed off it can drive back. */
 export const ROOM = 6;
+/** These stand inside bends, so that nobody cuts them. */
+export const CORNERS: readonly (readonly [x: number, z: number, r: number])[] = [
+  [-122, 179, 11], [-122, 233, 11],
+];
+/** Rows of stalls, each from one place to another one. They stand wherever a way across the lawns would be much shorter than the road. */
+export const ROWS: readonly (readonly [ax: number, az: number, bx: number, bz: number])[] = [
+  // Between the rows of teacups, and between them and the foot of the tower.
+  [100, 64, 130, 64], [58, 52, 77, 52], [58, 14, 120, 14], [106, 20, 106, 39],
+  // Between the big wheel and the hill behind it.
+  [-84, -30, -84, 58],
+  // In both hairpins below the leap, and between them and the last hill.
+  [-153, -70, -153, 2], [-187, -104, -187, -65], [-246, -72, -246, -28],
+  // Behind the head of the clown, along the road out of it.
+  [98, 254, 164, 254],
+];
 const { hypot } = Math;
 
 let made: Tent[] | null = null;
@@ -54,11 +69,19 @@ function place(): Tent[] {
   }
   const out: Tent[] = [];
   // Two rows of stalls beside the straight at the start, so close to each other that nobody gets caught between two of them.
-  for (let s = 42; s < 190; s += 12) for (const side of [-1, 1]) {
+  for (let s = 42; s < 112; s += 12) for (const side of [-1, 1]) {
     const [x, z] = beside(s, side * 18);
     const { tx, tz } = onLap(s);
-    if (free(x, z) < ROOM + STALL.wide / 2) continue;
+    if (free(x, z) < ROOM + STALL.wide / 2 || CORNERS.some((q) => hypot(q[0] - x, q[1] - z) < q[2] + 9)) continue;
     out.push({ x, z, r: hypot(STALL.long, STALL.wide) / 2, kind: 'stall', turn: Math.atan2(tx * side, tz * side), long: STALL.long, wide: STALL.wide, cloth: CLOTH[Math.floor(s / 12 + (side > 0 ? 1 : 0)) % 4], stripes: 7 });
+  }
+  for (const [i, [x, z, q]] of CORNERS.entries()) out.push({ x, z, r: q, kind: 'tent', turn: i, cloth: CLOTH[i % 4], stripes: 12 + (i % 3) * 2 });
+  for (const [i, [ax, az, bx, bz]] of ROWS.entries()) {
+    const n = Math.round(hypot(bx - ax, bz - az) / STALL.long);
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n;
+      out.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, r: hypot(STALL.long, STALL.wide) / 2, kind: 'stall', turn: Math.atan2(bx - ax, bz - az), long: STALL.long, wide: STALL.wide, cloth: CLOTH[(i + k) % 4], stripes: 7 });
+    }
   }
   const r = rng(11);
   for (let i = 0, tents = 0; i < 3000 && tents < 62; i++) {

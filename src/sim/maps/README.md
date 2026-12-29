@@ -29,7 +29,9 @@ pays twice as much.
 
 | | Field | Notes |
 | --- | --- | --- |
-| Bridge | `deck`, `decks`, `rails` | Needed wherever a road crosses 5 metres or more above another one. End it only where the two roads and their banks are clear of each other. |
+| Bridge | `deck`, `decks`, `rails` | `rails` may also name the one side that has a rail. Needed wherever a road crosses 5 metres or more above another one. End it only where the two roads and their banks are clear of each other. |
+| Rail on a part of a bridge | `guards` | On one side or on both. It rises slowly, so that nobody drives into its end. |
+| Tilted bend | `rolls` | So many degrees at some places of a bridge. A slow one slides inwards when it tilts too much. |
 | Crossing on the level | nothing | Give both roads the same height there. |
 | Jump over a gap | `gap`, `gaps` | It may lie on a bridge. The landing may be lower than the lip. With `climb`, the last metres of the ground in it rise to the landing, so that whoever falls short can drive out. With `slope`, all of the ground in it falls evenly from just below the lip to a lower landing. |
 | Small jump | `kickers` | |
@@ -59,12 +61,12 @@ nothing is sent over the network. Whoever falls into the sea of such a map is ba
 `fair` gives a road map a `mouth` that bites on one of its roads, a `floor` in the main road that turns, `bumpers`, and stretches of the main
 roads where popcorn lies deep. The main roads are those whose names begin with `main`. `../fair.ts` has the times and how much each of them does. As with the waves, nothing is sent over the network.
 The bumpers are also `posts` of their way, so that bots pass them, and `scatter` puts something solid there.
-`carnival.ts` has all of this, and `carnivaltents.ts` lists what stands on its lawns.
+`carnival.ts` has all of this, `carnivaltents.ts` lists what stands on its lawns, and `carnivalroute.ts` how high the coaster is.
 
 ## A train
 
 `rail` gives a road map a railway: where its main road crosses the rails, and the stretches where coal lies deep. The rails themselves, and the train on them, are in `runawayroute.ts` and `../railway.ts`.
-A crossing has to be level. With a bridge over it and a dip below it between the same two places, nobody has to wait. `runaway.ts` has all of this.
+A crossing has to be level. With a leap over the train between the same two places, nobody has to wait. `runaway.ts` has all of this.
 
 ## Roofs
 
@@ -106,6 +108,10 @@ metres lower and 20 metres lower. The strip lies 16 metres before the ramp.
 
 Without a strip a bike flies about 10 metres further than a truck. With one it flies 8 metres less, because a strip gives it
 less speed. Leave a quarter of the distance spare, because few people arrive flat out.
+
+## Falling onto a road below
+
+With `catches` in the `net`, whoever falls off a bridge lands first, and drives on if a road is no further away than that many metres. Otherwise they are put back on the bridge. `carnival.ts` has this.
 
 ## Before it is done
 

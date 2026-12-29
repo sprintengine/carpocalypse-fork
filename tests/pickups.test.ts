@@ -171,8 +171,8 @@ test('with nobody far enough ahead the button is the special move, and the disas
 
 test.each(maps)('on %s it slows down a leader who drives on, without a wreck, and never whoever called it', (map) => {
   let [hits, calls] = [0, 0];
-  // On the fair, 0.65 is inside the ghost train, where its roof keeps everything off.
-  for (const s of [0.2, 0.35, 0.5, map === 'carnival' ? 0.7 : 0.65]) {
+  // On the fair, 0.5 is in the spiral, where the road above keeps everything off for a while.
+  for (const s of [0.2, 0.35, map === 'carnival' ? 0.45 : 0.5, 0.65]) {
     const race = begun(map);
     const [a, b] = race.racers;
     const at = race.track.length * s;

@@ -1,7 +1,7 @@
 import { along, block, type Spot } from './along';
 import type { Scatter } from './map';
 import { runawayLand } from './runawayland';
-import { beside, crossings, onLap, onRails, RAIL_Y, railLength } from './runawayroute';
+import { beside, crossings, onLap, onRails, PLACES, RAIL_Y, railLength } from './runawayroute';
 import { runawayWays } from './runawayways';
 import { MINE, mineEnds, ROOM, runawayScatter } from './runawayworks';
 
@@ -11,7 +11,7 @@ import { MINE, mineEnds, ROOM, runawayScatter } from './runawayworks';
  */
 
 /** The two tunnels of the railway. The rails go into the mountain `west` and `east` metres along them. Beyond that everything is dark. */
-export const MOUTHS = { west: 30, east: 984, half: 4.6, high: 7.4 };
+export const MOUTHS = { west: 30, east: 772, half: 4.6, high: 7.4 };
 /** The poles for the wires stand this far to the left of the rails, one every so many metres. */
 export const POLES = { off: -8.5, every: 34, r: 0.17, high: 7.6 };
 
@@ -37,9 +37,8 @@ export function buildings(): Built[] {
   const byMine = (what: Built['what'], d: number, o: number, turn: number, half: [number, number], high: number): Built => { const p = at(d); return { what, x: p.x - p.tz * o, z: p.z + p.tx * o, yaw: Math.atan2(p.tx, p.tz) + turn, half, high }; };
   const byTrain = (what: Built['what'], u: number, o: number, half: [number, number], high: number): Built => { const p = onRails(u); return { what, x: p.x - p.tz * o, z: p.z + p.tx * o, yaw: Math.atan2(p.tx, p.tz), half, high }; };
   return (built = [
-    ...[22, 26.4, 30.8].map((d) => byMine('cart', d, 9.6, 0, [0.95, 1.6], 1.9)),
     byMine('stack', 40, 10.8, 0.3, [1.5, 2.6], 1.7),
-    byTrain('tower', 652, 12.5, [2.6, 2.6], 12), byTrain('shed', 622, 14, [3, 6.5], 4.6), byTrain('stack', 604, 11.5, [1.5, 2.6], 1.7), byTrain('tower', 262, 13, [2.6, 2.6], 12),
+    byTrain('tower', 330, 13, [2.6, 2.6], 12), byTrain('shed', 304, 14, [3, 6.5], 4.6), byTrain('stack', 286, 11.5, [1.5, 2.6], 1.7),
   ]);
 }
 /** The same boxes for the physics, and the roof of the mine. */
@@ -62,16 +61,17 @@ export function poles(): { u: number; x: number; z: number }[] {
   return (standing = out);
 }
 
-/** The posts with lamps before the rails. They stand so near to the road that they break like a fence. These numbers say how far before them, how far to each side of the middle of the road, and how much larger than the real thing. Another pair stands `early` metres before the rails, where people still can choose another road. */
-export const SIGNAL = { before: 14.5, off: 10.9, early: 176, size: 1.15 };
+/** The posts with lamps before the rails. They stand so near to the road that they break like a fence. These numbers say how far before them, how far to each side of the middle of the road, and how much larger than the real thing. Another pair stands `early` metres before the roads split, where people still can choose another one. */
+export const SIGNAL = { before: 14.5, off: 9.6, early: 6, size: 1.15 };
 /** All of them. `crossing` is the number of the rails that they warn of. */
 export function signals(): { x: number; z: number; yaw: number; crossing: number }[] {
   const { east, west } = crossings();
-  return [east, west].flatMap((c, crossing) => [SIGNAL.before, SIGNAL.early].flatMap((far) => [-1, 1].map((side) => {
-    const [x, z] = beside(c.d - far, side * SIGNAL.off);
-    const { tx, tz } = onLap(c.d - far);
+  return [east.d - SIGNAL.before, PLACES.train - SIGNAL.early, west.d - SIGNAL.before, PLACES.top - SIGNAL.early].flatMap((d, i) => [-1, 1].map((side) => {
+    const crossing = i >> 1;
+    const [x, z] = beside(d, side * SIGNAL.off);
+    const { tx, tz } = onLap(d);
     return { x, z, yaw: Math.atan2(tx, tz), crossing };
-  })));
+  }));
 }
 
 /** The poles and the signals, and then everything that grows and lies there. Nothing of that is where people have built. */

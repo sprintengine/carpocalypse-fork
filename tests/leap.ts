@@ -1,7 +1,9 @@
+import type { Gap, Way } from '../src/sim/maps/map';
 import { Race, type Racer } from '../src/sim/race';
 import type { Route, Sample, Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
 import type { VehicleKind } from '../src/sim/vehicle';
+import { Weather } from '../src/sim/weather';
 
 export const KINDS: VehicleKind[] = ['jeep', 'buggy', 'truck', 'tanker', 'bike'];
 /** What became of a leap: how fast they were at the lip, how many metres behind the edge of the landing they came down, and whether they had to be put back. */
@@ -39,16 +41,26 @@ export function hold({ vehicle: v, controls }: Racer, route: Route, flat: (d: nu
   return d;
 }
 
+/** All holes in a road that people fly over. */
+export const holes = ({ gap, gaps = [] }: Way): Gap[] => [...(gap ? [gap] : []), ...gaps];
+
+/** Lets the weather of a map be there in full from now on, whatever the seed says. */
+export function pour(race: Race): void {
+  const weather = Object.assign(Object.create(Weather.prototype), { race, what: race.track.map.weather, at: 0, since: -99 }) as Weather;
+  Object.assign(race, { weather });
+}
+
 /** From here to the lip nobody lifts their foot, unless there is a sharp bend left. Before that, they slow down for the bends as every good driver does. */
 const [RUN, BEND] = [70, 20];
 /**
- * A person drives a road with a gap from its start without any boost, and leaps. They come onto the road at an easy pace.
+ * A person drives a road with a gap from its start without any boost, and leaps over one of its holes. They come onto the road at an easy pace.
  * Their car falls faster than that of a bot, so whatever they clear a bot clears as well.
  */
-export function leap(track: Track, name: string, kind: VehicleKind): Leap {
+export function leap(track: Track, name: string, kind: VehicleKind, hole = 0, wet = false): Leap {
   const race = new Race(track, [kind], 3, 1, 1);
+  if (wet) pour(race);
   const route = track.routes.find((r) => r.name === name)!;
-  const { d: lip, length } = track.net!.ways.find((w) => w.name === name)!.gap!;
+  const { d: lip, length } = holes(track.net!.ways.find((w) => w.name === name)!)[hole];
   const free = Math.max(lip - RUN, ...route.samples.filter((p) => p.d < lip && p.vmax < BEND).map((p) => p.d));
   const me = start(race, route, 0, 22);
   const out: Leap = { fast: 0, spare: -Infinity, back: false };
