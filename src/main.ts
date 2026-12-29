@@ -6,7 +6,7 @@ import { Cadence } from './cadence';
 import { Chase } from './chase';
 import { earned, Garage } from './garage';
 import type { ArenaHud } from './arenahud';
-import { isButton } from './bindings';
+import { actionOf, isButton } from './bindings';
 import { Effects } from './effects';
 import { ConvoyHud } from './convoyhud';
 import { FlagHud } from './flaghud';
@@ -1135,6 +1135,14 @@ function upcoming(now: number, dt: number): void {
   if (!document.body.classList.contains('busy') && id && id !== stage.id && now - comingAt > 1000 && (soon || now - resultsAt > CHEERS)) moveOn();
   else if (!link && rest <= 0) moveOn(() => startRace(menu.kind));
 }
+input.onView = () => {
+  if (!race || current !== 'race' || podium || director) return;
+  const sight = $('#sight');
+  const view = chase.next();
+  sight.textContent = TEXT.race.views[view === 'bonnet' && race.racers[mine].vehicle.kind === 'bike' ? 'bars' : view];
+  sight.getAnimations().forEach((a) => a.cancel());
+  sight.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], 1400);
+};
 input.onReset = () => {
   if (race && current === 'race' && race.time > 0) race.reset(race.racers[mine]);
   if (!race?.practice) return;
@@ -1275,7 +1283,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.code === 'Escape') return;
   if (e.code === 'Enter' && !$('#rerun').hidden) press('#rerun', e);
   else if ((e.code === 'Enter' || e.code === 'Backspace') && !$('#done').hidden) press('#done', e);
-  else another(e);
+  else if (actionOf(input.bindings.keys, e.code) !== 'view') another(e);
 });
 $('#rerun').addEventListener('click', () => {
   if (current !== 'race' || !race || !settledIn()) return;
@@ -1320,8 +1328,10 @@ function moveCamera(dt: number): void {
   if (!race || !actors) return;
   // There is nobody to look at when everybody is out.
   if (watch && watch.at === null) return;
+  // Only the camera on the seat hides the driver.
+  if (slowly.on) actors.hide(null);
   if (slowly.on) return slowly.frame(camera, focus, stage.track, portrait);
-  chase.follow(dt, showing(), input.behind && current === 'race');
+  chase.follow(dt, showing(), input.behind && current === 'race', current === 'race' ? input.look : 0);
   const game = heist?.game;
   const own = game?.at(game.own(race.racers[mine]));
   if (own && game!.known && race.time < game!.from) opening.frame(camera, focus, stage.track, actors.focus(own.id, there), own.vehicle.fwd, (game!.from - race.time) / PACE, portrait, calm.matches);
@@ -1451,7 +1461,7 @@ function frame(now: number): void {
   // The two buttons that open something do so here as well.
   if (input.pad.hits.has(BUTTON.A) && !$('#rerun').hidden) press('#rerun');
   else if (input.pad.hits.has(BUTTON.B) && !$('#done').hidden) press('#done');
-  else if ([...input.pad.hits].some(isButton)) another();
+  else if ([...input.pad.hits].some((b) => isButton(b) && b !== input.bindings.pad.view)) another();
   const was = current;
   padMenu.tick(current, now);
   // The press that starts a race must not drop a bomb in it.

@@ -61,7 +61,7 @@ export const TEXT = {
     back: 'Back',
     settings: 'Settings',
     close: 'Close',
-    you: 'You',
+    general: 'General',
     controls: 'Controls',
     controlsHint: 'Pick one to change it',
     music: 'Music',
@@ -83,8 +83,8 @@ export const TEXT = {
     yourName: 'Your name',
     optional: 'Optional',
     yourPicture: 'Your picture',
-    /** For gamepads, which spell the name with the stick. */
-    letters: 'Press up or down to change the letter. Press right to add one.',
+    /** The keys on the screen, on which gamepads spell a name. */
+    letters: 'Letters',
     sound: 'Sound',
   },
 
@@ -263,6 +263,25 @@ export const TEXT = {
     badCode: 'Use 3 to 12 letters or numbers',
   },
 
+  /** What the buttons of a gamepad do. It stands at the bottom of every menu, behind the sign of the button. */
+  tips: {
+    pick: 'Select',
+    back: 'Back',
+    change: 'Change',
+    cancel: 'Cancel',
+    tab: 'Tab',
+    section: 'Section',
+    options: 'Options',
+    vehicle: 'Vehicle',
+    tryOn: 'Try on',
+    slot: 'Slot',
+    map: 'Map',
+    picture: 'Picture',
+    erase: 'Delete',
+    /** On the widest key. */
+    space: 'Space',
+  },
+
   /** The pictures that people can pick for themselves, for people who cannot see them. */
   faces: { wolf: 'wolf', skull: 'skull', cat: 'cat', robot: 'robot', croc: 'croc', bull: 'bull', ghost: 'ghost', shark: 'shark', pilot: 'pilot', frog: 'frog', fox: 'fox', panda: 'panda' },
 
@@ -289,6 +308,8 @@ export const TEXT = {
     lap: (lap: number, laps: number) => `Lap ${lap}/${laps}`,
     /** Hardcore: how many spare wheels are left. */
     spares: (n: number) => (n === 1 ? '1 spare wheel' : n ? `${n} spare wheels` : 'No spare wheel'),
+    /** Where the camera is, for a moment after somebody changes it. */
+    views: { usual: 'Behind', far: 'Far behind', bonnet: 'Bonnet', bars: 'Handlebars', driver: 'First person', close: 'Close behind' },
     watching: (who: string) => `Watching ${who}`,
     watchNext: 'Press any key for the next driver',
     watchNextTouch: 'Tap for the next driver',
@@ -502,7 +523,7 @@ export const TEXT = {
     loadsAgain: 'The game reloads when you close the settings',
     changesLater: 'Some changes only show once you are back at the start screen',
     controls: {
-      go: 'Gas', brake: 'Brake', left: 'Left', right: 'Right', handbrake: 'Handbrake', boost: 'Boost', bomb: 'Drop a bomb', move: 'Special move', behind: 'Look behind', reset: 'Back to the road',
+      go: 'Gas', brake: 'Brake', left: 'Left', right: 'Right', handbrake: 'Handbrake', boost: 'Boost', bomb: 'Drop a bomb', move: 'Special move', behind: 'Look behind', view: 'Change camera', reset: 'Back to the road',
     },
     pressKey: 'Press a key',
     pressButton: 'Press a button',

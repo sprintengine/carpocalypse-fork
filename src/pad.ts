@@ -1,9 +1,11 @@
 /** The buttons of a gamepad in the browser's standard order. The names are the ones on an Xbox pad. */
-export const BUTTON = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 } as const;
+export const BUTTON = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 } as const;
 export type Make = 'xbox' | 'sony' | 'nintendo';
-type Raw = Pick<Gamepad, 'id' | 'index' | 'connected' | 'axes' | 'buttons'>;
+type Raw = Pick<Gamepad, 'id' | 'index' | 'connected' | 'axes' | 'buttons'> & { mapping?: string };
 
 const REST = 0.12;
+/** The right stick only looks around, so it may rest a little further out, and it is all the way out before its edge. */
+const LOOK = { rest: 0.2, full: 0.9 };
 /** How long a direction is held before it repeats, and how often it repeats then, in milliseconds. */
 const [WAIT, AGAIN] = [380, 110];
 
@@ -88,6 +90,15 @@ export class Pad {
   value(button: number): number {
     const b = this.raw?.buttons[button];
     return b && !this.spent.has(button) ? Math.max(b.value, b.pressed ? 1 : 0) : 0;
+  }
+
+  /** Where the right stick looks, in radians to the right of straight ahead: up is ahead, right is right, and down is behind. */
+  get look(): number {
+    // On a gamepad that the browser does not know, these may be the triggers.
+    if (this.raw?.mapping !== 'standard') return 0;
+    const [, , x = 0, y = 0] = this.raw.axes;
+    const far = Math.min(1, Math.max(0, Math.hypot(x, y) - LOOK.rest) / (LOOK.full - LOOK.rest));
+    return far && Math.atan2(x, -y) * far;
   }
 
   /** Where the stick or the buttons steer, from -1 on the left to 1 on the right. */

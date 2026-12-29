@@ -6,7 +6,7 @@ import { screenNow } from './screen';
 import { clamp } from './sim/noise';
 import { WATER_Y } from './sim/track';
 import type { V3 } from './sim/vec';
-import { PACE } from './sim/vehicle';
+import { PACE, type VehicleKind } from './sim/vehicle';
 
 /**
  * Moves `at` towards something that went from `was` to `now` during this frame. The distance it stays behind is the same
@@ -18,7 +18,26 @@ function chase(at: number, was: number, now: number, rate: number, dt: number): 
   return now - lag - (was - at - lag) * Math.exp(-rate * dt);
 }
 
-/** The camera behind the vehicle of this player. */
+/** Where the camera can be, in the order in which one button goes through them. */
+export const VIEWS = ['usual', 'far', 'bonnet', 'driver', 'close'] as const;
+export type View = (typeof VIEWS)[number];
+/** How far away the ones behind the vehicle are, compared with the usual one. */
+const FAR: Partial<Record<View, number>> = { far: 1.5, close: 0.72 };
+type Spot = [x: number, y: number, z: number];
+/** The places on a vehicle, in metres from its middle: the end of the bonnet or the handlebars, and the eyes of the driver. */
+const ON: Record<VehicleKind | 'chopper', { bonnet: Spot; driver: Spot }> = {
+  jeep: { bonnet: [0, 1.15, 0.75], driver: [0.36, 1.14, 0.33] },
+  buggy: { bonnet: [0, 0.95, 0.7], driver: [0.34, 0.96, -0.2] },
+  truck: { bonnet: [0, 1.75, 1.2], driver: [0.4, 1.8, 0.3] },
+  tanker: { bonnet: [0, 1.9, 2.1], driver: [0.4, 2.1, 1.2] },
+  bike: { bonnet: [0, 1.05, 0.55], driver: [0, 1.4, -0.5] },
+  chopper: { bonnet: [0, 1.05, 0.7], driver: [0, 1.25, -0.8] },
+};
+/** How much of the roll of the vehicle the camera on it takes over, and how upright the vehicle has to be to stay on it, and to come back. */
+const RIDES = { roll: 0.4, off: 0.25, back: 0.6 };
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** The camera of this player, behind the vehicle or on it. */
 export class Chase {
   private yaw = 0;
   /** Where the player looks, for as long as looking steers. */
@@ -38,11 +57,24 @@ export class Chase {
   private readonly arm = new THREE.Vector3();
   /** How many degrees wider the player wants to see. */
   wide = 0;
+  private at: View = (VIEWS as readonly (string | null)[]).includes(localStorage.getItem('camera')) ? (localStorage.getItem('camera') as View) : 'usual';
+  /** How far the player looks to the right of straight ahead now, in radians. */
+  private side = 0;
+  /** The vehicle has rolled over, so the camera is behind it for a while. */
+  private upset = false;
+  private readonly turned = new THREE.Quaternion();
   /** The next picture is of somebody else. */
   private cuts = false;
 
   /** `focus` is what the camera looks at, and the light and the shadows need it too. */
   constructor(private readonly camera: THREE.PerspectiveCamera, private readonly focus: THREE.Vector3) {}
+
+  /** Goes on to the next view, and says which one that is. */
+  next(): View {
+    this.at = VIEWS[(VIEWS.indexOf(this.at) + 1) % VIEWS.length];
+    localStorage.setItem('camera', this.at);
+    return this.at;
+  }
 
   /** Starts a race high above the vehicle and to one side. `focus` has to be on the vehicle already. */
   begin(fwd: V3): void {
@@ -68,8 +100,8 @@ export class Chase {
     this.shake = Math.max(this.shake, shake);
   }
 
-  /** Moves the camera. Call it once per frame. */
-  follow(dt: number, on: Playing, behind: boolean): void {
+  /** Moves the camera. Call it once per frame. `look` is how far to the right the player wants to look, in radians. */
+  follow(dt: number, on: Playing, behind: boolean, look = 0): void {
     // It has to keep up with the race.
     dt *= PACE;
     const { camera, focus } = this;
@@ -94,7 +126,7 @@ export class Chase {
       this.yaw += Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) * (1 - Math.exp(-5.5 * dt));
     }
     if (me.finishedAt !== null) this.yaw += dt * 0.7;
-    const size = { jeep: 6.9, buggy: 6.7, truck: 9, tanker: 11, bike: v.chopper ? 6.2 : 5.4 }[v.kind] + (portrait ? 3 : 0);
+    const size = ({ jeep: 6.9, buggy: 6.7, truck: 9, tanker: 11, bike: v.chopper ? 6.2 : 5.4 }[v.kind] + (portrait ? 3 : 0)) * (FAR[this.at] ?? 1);
     // A driver in the air is small, so the camera goes nearer.
     const back = flying ? 5 : size + fast * 0.05;
     if (track.net && !flying && v.grounded) this.tip += (clamp(-v.fwd.y, 0, 0.5) - this.tip) * (1 - Math.exp(-3 * dt));
@@ -122,14 +154,22 @@ export class Chase {
     this.lookWas.copy(ahead);
     camera.position.copy(this.pos);
     this.gaze.copy(this.look);
+    // The short way round, so that the stick can go through straight behind.
+    this.side += Math.atan2(Math.sin(look - this.side), Math.cos(look - this.side)) * (1 - Math.exp(-12 * dt));
+    this.side = Math.atan2(Math.sin(this.side), Math.cos(this.side));
+    if (Math.abs(this.side) > 0.002) {
+      this.turned.setFromAxisAngle(UP, -this.side);
+      for (const p of [camera.position, this.gaze]) p.sub(focus).applyQuaternion(this.turned).add(focus);
+      camera.position.y = Math.max(camera.position.y, track.heightAt(camera.position.x, camera.position.z) + 1.1);
+    }
     // Where a map has roofs and roots, the camera comes nearer rather than going into them.
     if (track.map.solids) {
-      this.arm.copy(this.pos).sub(focus);
+      this.arm.copy(camera.position).sub(focus);
       const far = this.arm.length();
       const hit = race.world.castRay(new RAPIER.Ray(focus, this.arm.divideScalar(far)), far + 0.7, true, undefined, SOLID);
       const want = hit ? Math.max(0.25, (hit.timeOfImpact - 0.7) / far) : 1;
       this.near += (want - this.near) * (1 - Math.exp((want < this.near ? -24 : -4) * dt));
-      camera.position.lerpVectors(focus, this.pos, this.near);
+      camera.position.lerpVectors(focus, this.arm.multiplyScalar(far).add(focus), this.near);
     }
     if (behind && me.finishedAt === null) {
       // The same view from the front of the vehicle. The usual one goes on underneath, so letting go is instant.
@@ -143,8 +183,32 @@ export class Chase {
     camera.position.x += (Math.random() - 0.5) * this.shake;
     camera.position.y += (Math.random() - 0.5) * this.shake;
     camera.lookAt(this.gaze);
+    // The view from behind goes on underneath, for whenever nobody can see anything from the vehicle.
+    const rides = !behind && !flying && v.crewed && !me.gone && me.finishedAt === null && eye === on.mine && this.ride(on);
+    actors.hide(rides && this.at === 'driver' ? eye : null);
     const fov = (portrait ? 74 : 60) + this.wide + Math.min(16, fast * 0.42) + (v.boosting ? 13 : 0);
     camera.fov += (fov - camera.fov) * Math.min(1, dt * 4);
     camera.updateProjectionMatrix();
+  }
+
+  /** Puts the camera on the vehicle, if this view is there and the vehicle stands on its wheels. */
+  private ride({ actors, race, eye }: Playing): boolean {
+    if (this.at !== 'bonnet' && this.at !== 'driver') return false;
+    const { camera } = this;
+    const { kind, chopper } = race.racers[eye].vehicle;
+    const body = actors.body(eye);
+    body.updateWorldMatrix(true, false);
+    const [right, up, ahead] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    body.matrixWorld.extractBasis(right, up, ahead);
+    this.upset = up.y < (this.upset ? RIDES.back : RIDES.off);
+    if (this.upset) return false;
+    camera.position.set(...ON[kind === 'bike' && chopper ? 'chopper' : kind][this.at]).applyMatrix4(body.matrixWorld);
+    up.multiplyScalar(RIDES.roll).addScaledVector(UP, 1 - RIDES.roll);
+    // A camera looks along its own z backwards.
+    right.crossVectors(ahead, up).normalize();
+    camera.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up.crossVectors(right, ahead), ahead.negate()));
+    camera.quaternion.multiply(this.turned.setFromAxisAngle(UP, -this.side));
+    camera.position.y += (Math.random() - 0.5) * this.shake * 0.25;
+    return true;
   }
 }

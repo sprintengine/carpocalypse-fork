@@ -58,6 +58,17 @@ test('the stick and the cross both steer, and a stick at rest does not', () => {
   expect(pad.steer).toBe(1);
 });
 
+test('the right stick looks the way that it points, on a gamepad that the browser knows', () => {
+  const look = (x: number, y: number, mapping = 'standard'): number => {
+    pad.poll([{ ...raw()!, axes: [0, 0, x, y], mapping }], 32);
+    return Math.round((pad.look * 180) / Math.PI);
+  };
+  expect([look(0, 0), look(0.1, 0.1), look(0, -1), look(1, 0), look(-1, 0), look(0, 1)].map(Math.abs)).toEqual([0, 0, 0, 90, 90, 180]);
+  expect([look(1, 0), look(-1, 0)]).toEqual([90, -90]);
+  // Elsewhere these can be triggers, which rest at one end.
+  expect(look(-1, -1, '')).toBe(0);
+});
+
 test('a worn stick that hangs to a side does not take over from the screen', () => {
   const p = new Pad();
   for (let t = 0; t < 100; t += 16) p.poll([raw([], 0.7)], t);

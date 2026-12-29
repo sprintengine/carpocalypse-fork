@@ -131,6 +131,7 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #big { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-size: min(34vh, 30vw); line-height: 1; color: #ffd21f; }
 /* Whoever is out watches somebody else, and has nothing to press but the next one and the next race. */
 .race.watching :is(#pad, #fuel, #bomb, #move) { display: none; }
+#sight { position: absolute; left: 0; right: 0; bottom: 24%; text-align: center; font-size: clamp(18px, 4vh, 34px); text-shadow: 0 2px 0 rgb(30 10 5 / .7), 0 0 14px rgb(30 10 5 / .8); opacity: 0; }
 #watched { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); translate: -50%; display: grid; justify-items: center; padding: .16em 1.1em .24em; font-size: clamp(20px, 4.2vh, 36px); line-height: 1.1; white-space: nowrap; background: var(--glass); clip-path: polygon(.36em 0, 100% 0, calc(100% - .36em) 100%, 0 100%); }
 #watched:has(b:empty) { display: none; }
 #watched small { font-size: .56em; font-weight: 600; }
@@ -172,7 +173,7 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #badge.code input:not(:placeholder-shown) { text-transform: uppercase; }
 #badge input::placeholder { color: rgb(255 255 255 / .5); }
 #badge p { display: none; font-size: .7em; font-weight: 600; }
-[data-pad] #badge p, #badge #wrong { display: block; }
+#badge #wrong { display: block; }
 #badge #wrong { color: #ffb0a0; }
 #wrong:empty { display: none !important; }
 #faces { display: grid; grid-template-columns: repeat(6, clamp(40px, 7.4vh, 60px)); gap: .3em; margin: .35em 0 .15em; font-size: clamp(16px, 3.4vh, 26px); }
@@ -180,7 +181,16 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #faces button:hover, #faces [aria-pressed="true"] { opacity: 1; }
 #faces [aria-pressed="true"], #faces :focus-visible { outline: 3px solid #ffd21f; outline-offset: 2px; }
 #badge.code #faces { display: none; }
-[data-pad] #badge:not(.code) #faces::before { content: var(--left) " and " var(--right) " change the picture."; grid-column: 1 / -1; font-size: .85em; font-weight: 600; }
+/* With a gamepad people spell on these. */
+#letters { display: none; gap: 4px; margin-top: .3em; font-size: clamp(16px, 3.3vh, 24px); }
+.spelling #letters { display: grid; }
+#letters div { display: grid; grid-template-columns: repeat(10, clamp(30px, 6vh, 44px)); gap: 4px; }
+#letters button { height: clamp(28px, 6vh, 44px); padding: 0; font-style: normal; background: rgb(255 255 255 / .12); }
+#letters .space { grid-column: span 3; }
+#badge.code .space { display: none; }
+#letters .at, #badge .go.at { background: #fff; color: var(--dark); }
+[data-pad] #faces [aria-pressed="true"]:not(.at) { outline-color: rgb(255 210 31 / .6); }
+#faces .at { opacity: 1; outline: 4px solid #fff !important; outline-offset: 2px; }
 .face { width: 1.45em; height: 1.45em; margin-right: .35em; vertical-align: -.38em; border-radius: 50%; }
 #badge .go { justify-self: end; font-size: 1em; }
 #settings { z-index: 5; overflow-y: auto; touch-action: pan-y; background: rgb(24 9 4 / .7); outline: none; font-size: clamp(17px, 2.9vh, 25px); }
@@ -190,20 +200,25 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #settings h3 { padding-bottom: .3em; border-bottom: 2px solid var(--line); font-size: .85em; color: var(--yellow); }
 #settings p { font-weight: 600; font-size: .85em; }
 /* The title and the buttons stay in sight, and what lies between them scrolls when it has to. */
-#general { display: flex; flex-direction: column; width: min(1120px, 100vw - 24px); max-height: calc(100dvh - 16px); margin: auto; background: var(--panel); clip-path: polygon(28px 0, 100% 0, calc(100% - 28px) 100%, 0 100%); }
-#general > :is(header, footer) { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: clamp(8px, 2.4vh, 22px) clamp(36px, 5vw, 60px) clamp(4px, 1.2vh, 12px); }
+#general { display: flex; flex-direction: column; width: min(820px, 100vw - 24px); height: min(680px, 100dvh - 16px); margin: auto; background: var(--panel); clip-path: polygon(28px 0, 100% 0, calc(100% - 28px) 100%, 0 100%); }
+#general > :is(header, footer) { display: flex; align-items: center; justify-content: space-between; gap: .4em 1em; padding: clamp(8px, 2.4vh, 22px) clamp(36px, 5vw, 60px) clamp(4px, 1.2vh, 12px); }
 #general > footer { justify-content: end; padding-block: clamp(6px, 1.6vh, 16px) clamp(10px, 2.6vh, 26px); }
-#groups { display: grid; grid-template-columns: 1fr 1fr; gap: 0 clamp(28px, 5vw, 64px); grid-template-rows: auto 1fr; align-content: start; padding: 0 clamp(36px, 5vw, 60px); overflow: hidden auto; touch-action: pan-y; }
-#groups > div { display: grid; align-content: start; }
-#groups h3:not(:first-child), .driven #groups > :nth-child(2) h3 { margin-top: clamp(8px, 2.6vh, 24px); }
-#groups h3 span { float: right; font-weight: 600; color: #fff; opacity: .75; }
-/* The keys are long, so they have a side of their own. A phone has none, unless it has a keyboard or a gamepad. */
-#keys { grid-column: 2; grid-row: 1 / span 2; }
-#settings:not(.driven) #keys { display: none !important; }
+#tabs { display: flex; flex: 1; align-items: center; justify-content: center; gap: .3em; }
+#tabs button { padding: 0 .7em; border-bottom: 3px solid transparent; opacity: .75; }
+#tabs [aria-selected="true"] { opacity: 1; color: var(--yellow); border-color: var(--yellow); }
+[data-pad] #tabs::before { content: var(--left); }
+[data-pad] #tabs::after { content: var(--right); }
+[data-pad] #tabs::before, [data-pad] #tabs::after { padding: 0 .5em; border-radius: 1em; font-size: max(.75em, 14px); line-height: 1.5; background: rgb(255 255 255 / .16); }
+#groups { flex: 1; min-height: 0; padding: 0 clamp(36px, 5vw, 60px); overflow: hidden auto; touch-action: pan-y; scroll-padding: 8px; }
+#groups > div { display: none; align-content: start; }
+#groups > .open { display: grid; }
+#keys p { margin-bottom: .4em; }
+/* A phone has no keys, unless it has a keyboard or a gamepad. */
+#settings:not(.driven) :is(#keys, [data-tab="keys"]) { display: none !important; }
 #settings button:not(.go, .shut) { min-height: clamp(38px, 6.2vh, 50px); text-align: left; }
-#settings button:not(.go, .plate, .levels *):hover { color: var(--yellow); }
+#settings button:not(.go, .plate, .at, .levels *):hover { color: var(--yellow); }
 #who { justify-self: start; max-width: 100%; margin-top: .3em; padding: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.35em; line-height: 1.3; text-decoration: underline 2px rgb(255 255 255 / .45); text-underline-offset: .2em; }
-#settings label { display: grid; grid-template-columns: 4em 1fr 2.6em; gap: .6em; align-items: center; min-height: clamp(38px, 6.2vh, 50px); }
+#settings label { display: grid; grid-template-columns: 5em 1fr 2.6em; gap: .6em; align-items: center; min-height: clamp(38px, 6.2vh, 50px); }
 #settings output { text-align: right; font-variant-numeric: tabular-nums; }
 #settings input { width: 100%; height: 32px; margin: 0; accent-color: var(--yellow); cursor: pointer; }
 .levels { display: flex; flex-wrap: wrap; gap: 3px; margin-top: .55em; }
@@ -225,7 +240,15 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #close { font-size: clamp(22px, 4.6vh, 40px); }
 #quit { display: none; margin-right: auto; background: rgb(255 255 255 / .12); }
 .race #quit { display: block; }
-@media (orientation: portrait) { #groups { grid-template-columns: 1fr; grid-template-rows: none; } #keys { grid-area: auto; } #groups > div + div h3:first-child { margin-top: clamp(8px, 2.6vh, 24px); } }
+/* The three pages do not fit beside the title there. */
+@media (orientation: portrait) { #general > header { flex-wrap: wrap; } #tabs { order: 1; flex: 1 0 100%; gap: 0; } #tabs button { padding: 0 .45em; } }
+@media (max-width: 560px) {
+  #badge form { grid-template-columns: minmax(0, 1fr); width: 100vw; padding-inline: 28px; }
+  #tabs button { padding: 0 .3em; }
+  #faces { grid-template-columns: repeat(6, min(12vw, 60px)); }
+  #letters div { grid-template-columns: repeat(10, 1fr); }
+  #tips { left: 0; justify-content: center; font-size: 13px !important; gap: .7em !important; padding-inline: 6px !important; clip-path: none !important; }
+}
 /* All the graphics options are on one side, so that people see what they change. */
 #settings.finer { background: none; scroll-padding-top: 11em; }
 #settings.finer > #general { display: none; }
@@ -743,7 +766,8 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 #with { font-size: 1.05em; text-shadow: none; }
 #online:not(:empty) { padding: .1em .6em .16em; font-weight: 600; font-size: .85em; text-shadow: none; background: var(--glass); }
 [data-pad] :is(#room, #pick, #results) .at { outline: 3px solid #fff; outline-offset: 4px; }
-[data-pad] :is(#start, #onward, #again):not(.at)::after { display: none; }
+/* The yellow button is always on Menu, and on A once the stick is there. */
+[data-pad] :is(#start, #onward, #again):not(.at)::after, [data-pad].fitting #race::after, [data-pad] #picks:has(#extras .at) ~ #race::after { content: var(--menu); }
 #others { position: absolute; left: var(--edge); top: calc(max(3.5vh, 14px) + 62px); display: grid; gap: .3em; padding: 0; list-style: none; font-size: clamp(14px, 2.9vh, 24px); text-shadow: 0 1px 4px rgb(0 0 0 / .9); }
 #others.crowd { grid-template-rows: repeat(8, auto); grid-auto-flow: column; column-gap: 1em; }
 #others li { display: flex; gap: .5em; align-items: center; }
@@ -754,28 +778,57 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 [data-screen="home"] #time { display: none; }
 #time.hot { color: #ff5a26; }
 /* While a gamepad is in use, the screens show its buttons, and a phone hides the ones on the glass. */
-[data-pad] { --yes: "A"; --no: "B"; --swap: "X"; --name: "Y"; --left: "LB"; --right: "RB"; }
+[data-pad] { --yes: "A"; --no: "B"; --swap: "X"; --name: "Y"; --left: "LB"; --right: "RB"; --menu: "☰"; }
 [data-pad="sony"] { --yes: "✕"; --no: "○"; --swap: "□"; --name: "△"; --left: "L1"; --right: "R1"; }
-[data-pad="nintendo"] { --yes: "B"; --no: "A"; --swap: "Y"; --name: "X"; --left: "L"; --right: "R"; }
+[data-pad="nintendo"] { --yes: "B"; --no: "A"; --swap: "Y"; --name: "X"; --left: "L"; --right: "R"; --menu: "+"; }
 .race.touch[data-pad] #pad { display: none; }
-[data-pad] :is(#race, #start, #onward, #again, #rerun, #done)::after, [data-pad] #swap::before, [data-pad] #shop::before, [data-pad] #setup::before, [data-pad] #other::before, [data-pad] #goal::after { display: inline-block; min-width: 1.5em; padding: 0 .35em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; }
+[data-pad] :is(#race, #start, #onward, #again, #rerun, #done)::after, [data-pad] #swap::before, [data-pad] #shop::before, [data-pad] #setup::before, [data-pad] #other::before { display: inline-block; min-width: 1.5em; padding: 0 .35em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; }
 [data-pad] :is(#race, #start, #onward, #again, #rerun, #done)::after { content: var(--yes); margin-left: .5em; vertical-align: .12em; background: #2a1206; color: #ffd21f; }
 [data-pad] #done::after { content: var(--no); }
 [data-pad] #swap::before, [data-pad] #shop::before, [data-pad] #setup::before, [data-pad] #other::before { background: rgb(34 12 5 / .75); color: #fff; }
-/* These two change the map from anywhere on the screen. */
-[data-pad] #goal::after { content: var(--left) " " var(--right); margin-left: .8em; background: rgb(34 12 5 / .9); color: #fff; }
 #swap { display: none; position: absolute; right: var(--edge-right); bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); font-size: clamp(18px, 3.8vh, 32px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
 [data-pad] #swap { display: block; }
 [data-pad] #setup::before { content: var(--name); margin-right: .5em; }
 #swap::before, [data-pad] :is(#shop, #other)::before { content: var(--swap); margin-right: .5em; }
 [data-pad][data-screen="room"] #call::before { content: var(--name); display: inline-block; min-width: 1.5em; margin-right: .5em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; background: rgb(34 12 5 / .75); }
-[data-pad].race { --name: "☰"; }
-[data-pad] #gear::before { content: var(--name); position: absolute; top: 100%; left: 10px; width: 24px; border-radius: 1em; font-size: 14px; line-height: 24px; text-align: center; background: rgb(34 12 5 / .75); color: #fff; }
-#home .at, #settings .at, #fit .at, #rig .at, #call.at { outline: 3px solid #ffd21f; outline-offset: 6px; }
-#settings .at { outline-offset: 0; }
+[data-pad].results #gear { --menu: var(--name); }
+[data-pad] #gear::before { content: var(--menu); position: absolute; top: 100%; left: 10px; width: 24px; border-radius: 1em; font-size: 14px; line-height: 24px; text-align: center; background: rgb(34 12 5 / .75); color: #fff; }
+#home .at, #garage .at, #call.at { outline: 3px solid #ffd21f; outline-offset: 6px; }
+:is(#gear, #mute).at { background: #fff; }
+:is(#gear, #mute).at svg { stroke: var(--dark); }
+#mute.at .full { fill: var(--dark); }
 #rig .at { outline-color: #fff; outline-offset: 5px; }
+#race.at { background: #fff; outline: none; }
+/* The whole row lights up, from one side of the settings to the other. */
+#settings .at:not(.go, .plate) { width: calc(100% + 28px); max-width: none; margin-inline: -14px; padding-inline: 14px; background: rgb(255 210 31 / .2); box-shadow: inset 5px 0 0 var(--yellow); outline: none; }
+#settings #from .at { width: auto; margin: 0; padding: 0 .3em; background: #fff !important; color: var(--dark); box-shadow: none; }
+#settings #close.at { background: #fff; outline: none; }
 [data-pad] #settings :focus-visible:not(.at) { outline: none; }
 #home .go.at { background: #fff; }
+/* What the buttons do, at the bottom of every menu. The screens leave some room for it. */
+#tips { display: none; }
+[data-pad]:not(.loading) #tips:not(:empty) { display: flex; position: fixed; z-index: 6; right: 0; bottom: 0; gap: 1.1em; padding: .3em max(18px, env(safe-area-inset-right)) max(.3em, env(safe-area-inset-bottom)) 1.4em; font-size: clamp(14px, 2.3vh, 20px); line-height: 1.4; white-space: nowrap; background: rgb(24 9 4 / .9); clip-path: polygon(.8em 0, 100% 0, 100% 100%, 0 100%); pointer-events: none; }
+#tips span::before { content: var(--sign); display: inline-block; min-width: 1.5em; margin-right: .4em; padding: 0 .35em; border-radius: 1em; font-style: normal; text-align: center; background: rgb(255 255 255 / .2); }
+#tips [data-sign="yes"] { --sign: var(--yes); }
+#tips [data-sign="no"] { --sign: var(--no); }
+#tips [data-sign="swap"] { --sign: var(--swap); }
+#tips [data-sign="menu"] { --sign: var(--menu); }
+#tips [data-sign="turns"] { --sign: var(--left) " " var(--right); }
+#tips [data-sign="sides"] { --sign: "◂ ▸"; }
+[data-pad] #menu { --low: max(8vh, 40px, env(safe-area-inset-bottom)); }
+[data-pad] :is(#bots, #pick nav) { bottom: max(6.5vh, 36px, env(safe-area-inset-bottom)); }
+/* A low screen has less room for the cards then. */
+@media (max-height: 420px) and (orientation: landscape) { [data-pad] #modes .card { height: 48px; } [data-pad] #modes [data-mode="any"]::after { font-size: 24px; } [data-pad] #maps .card { height: 50px; } [data-pad][data-screen="pick"] #pick { padding-bottom: calc(40px + clamp(26px, 6.4vh, 56px) * 1.9); } }
+/* There the letters go beside the pictures. */
+@media (max-height: 620px) and (orientation: landscape) {
+  #badge.spelling form { grid-template-columns: auto auto; gap: .3em 1.4em; align-items: start; }
+  #badge.spelling header { grid-column: 1 / -1; }
+  .spelling #letters { grid-area: 2 / 2 / span 4; margin: 0; }
+  #badge.spelling .go { grid-column: 2; }
+}
+[data-pad]:not(.race) #whole { display: none; }
+[data-pad] #general { height: min(680px, 100dvh - clamp(14px, 2.3vh, 20px) * 2 - 16px); margin-top: 8px; }
+[data-pad] #graphics { padding-bottom: 3em; }
 /* The list of people ends above the maps, however many there are. */
 @media (max-height: 420px) and (orientation: landscape) {
   #others { row-gap: .1em; }
