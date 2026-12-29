@@ -20,10 +20,10 @@ const next = (from: Place): Place => NAMES[(NAMES.indexOf(from) + 1) % NAMES.len
 const endOf = (from: Place): number => PLACES[next(from)] || LAP;
 
 /** Coal that has fallen off the train lies deep on the main road here, in metres of the lap. */
-export const COAL: readonly (readonly [from: number, to: number])[] = [[632, 672], [1068, 1112], [2045, 2095]];
+export const COAL: readonly (readonly [from: number, to: number])[] = [[618, 655], [2085, 2120]];
 /** The jumps on the main road, and its boost strips with how far to the right they lie. */
-const KICKS = [655, 905, 2070];
-const STRIPS = [[252, 0], [560, 3], [870, 3]];
+const KICKS = [645, 890, 1985];
+const STRIPS = [[250, -3.6], [250, 0], [250, 3.6], [560, 3], [860, 3]];
 
 /**
  * A road that leaves the main road and joins it again. It goes straight on for some metres first, and turns off with a bend, and
@@ -42,16 +42,16 @@ interface Lane {
 }
 const LANES: Lane[] = [
   // Down to the river along the wall of the gorge, over a low bridge, and up on the other side.
-  { name: 'ford', from: 'leap', colour: LINES.side, half: SIDE, off: [12, 14], on: [16, 15], bends: [[-44, 178, 20], [-44, 218, 18], [42, 218, 18], [42, 180, 15], [74, 180, 15]], high: [[22, RAIL_Y], [102, 6.5], [140, 6.5], [-28, 22.5]], deck: [88, 142], rails: false, strips: [36] },
+  { name: 'ford', from: 'leap', colour: LINES.side, half: SIDE, off: [12, 14], on: [16, 15], bends: [[-44, 168, 18], [-44, 202, 18], [44, 202, 18], [44, 166, 13], [78, 166, 13]], high: [[20, RAIL_Y], [88, 6.5], [128, 6.5], [-28, 18]], deck: [74, 130], rails: 'right', strips: [34, 142] },
   // Straight on where the main road turns, and over the train.
-  { name: 'flyover', from: 'train', colour: LINES.high, half: HIGH, on: [16, 25], bends: [[95, -62, 25], [195, -62, 40]], high: [[34, 31], [63, 32], [99, 30], [136, 25], [180, RAIL_Y]], leap: { d: 63, length: 36, rise: 2.6, ramp: 16 }, strips: [28] },
-  { name: 'mine', from: 'gulch', colour: LINES.cut, half: CUT, off: [20, 20], on: [30, 25], bends: [[205, -142, 20], [185, -114, 18], [135, -114, 18], [117, -140, 18], [85, -140, 18]], high: [[20, RAIL_Y], [75, 31], [92, 31], [103, 26.5], [170, 25]], steps: [{ d: 92, length: 11 }] },
+  { name: 'flyover', from: 'train', colour: LINES.high, half: HIGH, on: [16, 25], bends: [[95, -80, 30], [190, -80, 36]], high: [[26, 29], [57, 31], [93, 29], [135, 24.5], [190, RAIL_Y]], leap: { d: 57, length: 36, rise: 2.8, ramp: 18 }, strips: [24] },
+  { name: 'mine', from: 'gulch', colour: LINES.cut, half: CUT, off: [20, 20], on: [30, 25], bends: [[208, -139, 18], [192, -114, 18], [130, -114, 20], [112, -136, 20], [85, -136, 20]], high: [[20, RAIL_Y], [72, 31], [86, 31], [97, 26.5], [160, 25]], steps: [{ d: 86, length: 11 }] },
   // Planks beside the bridge of the train.
   { name: 'trestle', from: 'bridge', colour: LINES.high, half: EDGE, bends: [[50, -12, 16], [-40, -12, 16]], high: [[18, RAIL_Y], [-64, RAIL_Y], [-30, 18]], deck: [68, -64], rails: false },
   // Along the edge of the mesa, above the river.
-  { name: 'rim road', from: 'cliff', colour: LINES.high, half: EDGE, off: [40, 40], bends: [[-40, -211, 15], [-75, -211, 15], [-95, -186, 15], [-115, -211, 15], [-150, -211, 15]], high: [[78, 31.5], [-30, 54]] },
+  { name: 'rim road', from: 'cliff', colour: LINES.high, half: EDGE, off: [40, 40], bends: [[-40, -211, 15], [-75, -211, 15], [-95, -186, 15], [-115, -211, 15], [-150, -211, 15]], high: [[78, 32], [-30, 54]] },
   // One huge leap off the edge of the mesa, over the train.
-  { name: 'big drop', from: 'top', colour: LINES.high, half: HIGH, on: [26, 20], bends: [[-150, 130, 20]], high: [[40, 56], [96, 57], [158, 42], [234, 26], [258, RAIL_Y]], leap: { d: 96, length: 62, rise: 2.4, ramp: 18 }, strips: [60] },
+  { name: 'big drop', from: 'top', colour: LINES.high, half: HIGH, bends: [[-150, 120, 32]], high: [[40, 56], [96, 57], [158, 40], [228, 25], [246, RAIL_Y]], leap: { d: 96, length: 62, rise: 2.4, ramp: 18 }, strips: [60] },
 ];
 
 function mainWays(): Way[] {
@@ -72,6 +72,7 @@ function mainWays(): Way[] {
     };
     return {
       name: `main ${i + 1}`, mark: MARK, from, to: next(from), half: MAIN, points, bank: 3.5, pull: 1.3, widths: widths[from],
+      ...(from === 'bridge' ? { deck: [at(1284), at(1346)], rails: 'left' as const } : {}),
       gaps: holes.filter((h) => here(h.d)).map((h) => ({ d: at(h.d), length: at(h.d + h.length) - at(h.d), sharp: true as const, deep: 0, ...(h === GORGE ? { ramp: 18, rise: 2.6 } : { ramp: 10, rise: 0.8, slope: 1.6 }) })),
       kickers: KICKS.filter(here).map((d) => ({ d: at(d), ...KICK })),
       strips: STRIPS.filter(([d]) => here(d)).map(([d, lane]) => ({ d: at(d), lane, top: 1.3 })),
@@ -107,7 +108,7 @@ function laneWay({ name, from, colour, half, off, on, bends, high, deck, rails, 
 export const YARD = 'yard';
 function startWay(): Way {
   const [p, q] = [onLap(0), onLap(PLACES.leap)];
-  const points = trail([[p.x, 227], [-150, 227, 30], [-108, 148, 28], [q.x, q.z]]);
+  const points = trail([[p.x, 217], [-150, 217, 30], [-108, 138, 28], [q.x, q.z]]);
   return { name: 'start road', mark: MARK, colour: LINES.side, from: YARD, to: 'leap', half: START_ROAD, bank: 3.5, start: 'right', points: points.map(([x, z]): P => [x, z, RAIL_Y]) };
 }
 
