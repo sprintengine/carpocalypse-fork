@@ -227,10 +227,10 @@ describe('the scenery', () => {
 });
 
 describe('the waves', () => {
-  test('come every 32 seconds to both beaches, 20 seconds apart, and can be seen for 5 seconds before', () => {
+  test('come every 32 seconds to both beaches, 16 seconds apart, and can be seen for 5 seconds before', () => {
     expect(beaches.map((b) => [b.from, b.to])).toEqual([[3635, 3797.5], [4480, 4632.5]]);
     beaches.forEach((b, i) => {
-      expect(b.ahead).toBe(i * 20);
+      expect(b.ahead).toBe(i * 16);
       const states = Array.from({ length: WAVE.every * 10 }, (_, k) => waveAt(b, 200 + k * 0.1).state);
       expect(states.filter((s) => s === 1).length).toBeCloseTo(50, -1);
       expect(states.filter((s) => s === 2).length).toBeCloseTo(50, -1);
@@ -324,7 +324,7 @@ describe('the waves', () => {
   });
 
   test('catch a bit less than half of the people who stay on the low road, and seldom twice', () => {
-    const all: number[][] = [];
+    const all: { kind: VehicleKind; pace: number; wet: number }[] = [];
     for (const kind of KINDS) {
       // They drive over the dry road once. Then it is easy to say what a wave would have done at any other time.
       const drives = beaches.map((b) => {
@@ -340,22 +340,26 @@ describe('the waves', () => {
         race.dispose();
         return line;
       });
-      // This is how long the quick ones of the bots need from one fork to the other: they average 30 m/s.
-      const way = (net.places[beaches[1].fork] - net.places[beaches[0].fork]) / 30;
-      all.push(Array.from({ length: 64 }, (_, i) => {
-        const wet = beaches.map((b, k) => drives[k].some(({ t, x, y, z }) => washed(b, 5 * WAVE.every + (i / 64) * WAVE.every + k * way + t, x, y, z)));
-        return Number(wet[0]) + 2 * Number(wet[1]);
-      }));
+      // From one fork to the other careful people average about 22 m/s, most bots 26 and the quick ones 30.
+      for (const pace of [22, 26, 30]) {
+        const way = (net.places[beaches[1].fork] - net.places[beaches[0].fork]) / pace;
+        all.push(...Array.from({ length: 256 }, (_, i) => {
+          const wet = beaches.map((b, k) => drives[k].some(({ t, x, y, z }) => washed(b, 5 * WAVE.every + (i / 256) * WAVE.every + k * way + t, x, y, z)));
+          return { kind, pace, wet: Number(wet[0]) + 2 * Number(wet[1]) };
+        }));
+      }
     }
-    const share = (f: (v: number) => boolean): number => all.flat().filter(f).length / all.flat().length;
-    for (const [i, kind] of KINDS.entries()) for (const bit of [1, 2]) {
-      const wet = all[i].filter((v) => v & bit).length / 64;
-      expect(wet, kind).toBeGreaterThan(0.33);
-      expect(wet, kind).toBeLessThan(0.5);
+    for (const kind of KINDS) for (const pace of [22, 26, 30]) for (const bit of [1, 2]) {
+      const share = all.filter((v) => v.kind === kind && v.pace === pace && v.wet & bit).length / 256;
+      expect(share, `${kind} at ${pace}`).toBeGreaterThan(0.33);
+      expect(share, `${kind} at ${pace}`).toBeLessThan(0.5);
     }
     // The two beaches are out of step: whoever keeps going gets wet at one of them or at none.
-    expect(share((v) => v === 3)).toBeLessThan(0.05);
-    expect(share((v) => v === 0)).toBeGreaterThan(0.15);
+    for (const pace of [22, 26, 30]) {
+      const share = (wet: number): number => all.filter((v) => v.pace === pace && v.wet === wet).length / all.filter((v) => v.pace === pace).length;
+      expect(share(3), `at ${pace}`).toBeLessThan(0.05);
+      expect(share(0), `at ${pace}`).toBeGreaterThan(0.15);
+    }
   });
 
   test('push only where the drawn water stands on the road, up to the last moment', () => {

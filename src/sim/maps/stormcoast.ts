@@ -15,7 +15,7 @@ import { TEXT } from '../../text';
 /** The road is good tarmac, and a little wet. */
 const GRIP = 0.9;
 /** The waves on the second stretch come this many seconds before those on the first one, so that nobody meets both or neither by driving at the usual pace. */
-const AHEAD = 20;
+const AHEAD = 16;
 /** The road bends to and fro this far on the beaches, while the waves come in on a straight line. */
 const SWAY = 10;
 
