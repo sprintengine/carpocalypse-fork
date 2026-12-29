@@ -2,8 +2,9 @@ import { clamp, lerp } from '../noise';
 import { rockPoints, type PropShape } from '../props';
 import { farOf } from './along';
 import { coastLand, lie } from './coastland';
-import { beside, HALF, hill, onCoast, STEP } from './coastroute';
+import { beside, HALF, hill, onCoast } from './coastroute';
 import { coastWays, CUT, FINISH, MAIN, PLACES } from './coastways';
+import type { Route, Sample } from '../track';
 import type { Scatter } from './map';
 
 /**
@@ -235,14 +236,17 @@ export const SHAPES: Record<string, PropShape> = {
   // Its trunk is as thin as an arm, and gives way.
   thorn: { solid: 'no' },
   scrub: { solid: 'no' },
-  // Thin posts with a lamp or a reflector. Nobody should be stopped by one.
+  // Thin posts and boards, and stones that only stand a hand high. Nobody should be stopped by one.
   marker: { solid: 'no' },
+  stone: { solid: 'no' },
+  arrows: { solid: 'no' },
+  leap: { solid: 'no' },
   lamp: { solid: 'no' },
 };
 
 /** Places the rocks, and the posts that show the edge of the road in the dusk. */
 export function wild({ track, r, add, put, slope }: Scatter): void {
-  const { clear, off } = lie();
+  const { clear } = lie();
   const taken: { x: number; z: number; r: number }[] = [];
   const keep = (x: number, z: number, room: number): void => void taken.push({ x, z, r: room });
   const free = (x: number, z: number, room: number): boolean => taken.every((q) => (q.x - x) ** 2 + (q.z - z) ** 2 > (q.r + room) ** 2);
@@ -287,15 +291,61 @@ export function wild({ track, r, add, put, slope }: Scatter): void {
     const [x, z] = beside(d, -o);
     if (slope(x, z) > 0.25) rock('rock', d, -o, 0.8 + r() * r() * 2.6, 5, 2.4, 200, 0.4);
   }
-  // The posts stand on both sides of the coast road, wherever no other road leaves it. A lamp takes the place of some of them, on the side of the land.
-  for (let d = 24, n = 0; d < end; d += 15, n++) for (const side of [-1, 1]) {
-    const p = onCoast(Math.round(d / STEP) * STEP);
-    const o = side * (MAIN + 1.3);
-    const [x, z] = [p.x - p.tz * o, p.z + p.tx * o];
-    if (clear(x, z) < 0.9 || off(x, z) * side < 0) continue;
-    put(n % 4 === 0 && side < 0 ? 'lamp' : 'marker', x, z, Math.atan2(p.tx, p.tz) + (side > 0 ? Math.PI : 0));
-  }
+  for (const route of track.routes) edges(route);
   land();
+
+  /**
+   * What shows people the edge of a road in the dusk: pale stones where the land falls away beside it, posts and lamps where it
+   * does not, boards with arrows round every hairpin, and others before every big jump.
+   */
+  function edges({ name, samples }: Route): void {
+    const [coast, cave] = [name.startsWith('main') || name === 'start road', CAVES.find((c) => c.way === name)];
+    const last = samples[samples.length - 1].d;
+    const at = (d: number): Sample => samples[Math.round((clamp(d, 0, last) / last) * (samples.length - 1))];
+    const open = (p: Sample): boolean => p.solid && !p.deck && !(cave && p.d > cave.from - 20 && p.d < cave.to + 20);
+    /** Puts one thing `room` metres beside the road, unless another road is there. A board faces whoever is `back` metres before it. */
+    const beside = (kind: string, d: number, side: number, room: number, turn: (p: Sample) => number): boolean => {
+      const p = at(d);
+      const o = side * (p.half + room);
+      const [x, z] = [p.x - p.tz * o, p.z + p.tx * o];
+      if (!open(p) || clear(x, z) < room * 0.75 || !free(x, z, 0)) return false;
+      put(kind, x, z, turn(p));
+      return true;
+    };
+    const ahead = (p: Sample): number => Math.atan2(p.tx, p.tz);
+    /** Turns a board to the people who come, and its arrows to the right or to the left. */
+    const facing = (d: number, side: number, room: number, right: number) => (p: Sample): number => {
+      const [from, o] = [at(d - 24), side * (p.half + room)];
+      return Math.atan2(-(p.x - p.tz * o - from.x) * right, -(p.z + p.tx * o - from.z) * right);
+    };
+    /** How far the road turns to the right between two places. */
+    const turned = (a: number, b: number): number => { const [p, q] = [at(a), at(b)]; return Math.atan2(p.tx * q.tz - p.tz * q.tx, p.tx * q.tx + p.tz * q.tz); };
+
+    // A board stands every few metres on the outer side of a hairpin, and a lamp in the middle of it.
+    for (let d = 10; d < last - 10; d += 2) {
+      const right = Math.sign(turned(d - 9, d + 9));
+      if (Math.abs(turned(d - 9, d + 9)) < 0.6) continue;
+      let [to, sum] = [d, 0];
+      while (to < last - 10 && turned(to - 9, to + 9) * right > 0.6) { sum += Math.abs(turned(to, to + 2)); to += 2; }
+      if (sum > 1.05) for (let k = d - 4; k <= to + 2; k += 8) beside('arrows', k, -right, 1.6, facing(k, -right, 1.6, right));
+      if (sum > 1.7) beside('lamp', (d + to) / 2 + 4, -right, 2.4, (p) => ahead(p) + (right < 0 ? Math.PI : 0));
+      d = to + 6;
+    }
+    const lip = samples.find((p) => !p.solid);
+    // Where the run-up is a bridge, the boards stand before it.
+    const foot = lip && Math.min(lip.d - 20, (samples.find((p) => p.deck)?.d ?? Infinity) - 4);
+    if (foot) for (const d of coast ? [foot, foot - 22, foot - 44] : [foot]) for (const side of [-1, 1]) beside('leap', d, side, 1.6, facing(d, side, 1.6, 1));
+
+    for (const side of [-1, 1]) for (let d = 9, n = 0; d < last - 6; n++) {
+      const p = at(d);
+      const beyond = [6, 9].map((o) => track.heightAt(p.x - p.tz * side * (p.half + o), p.z + p.tx * side * (p.half + o)));
+      const drop = Math.min(...beyond) < p.y - 3.5;
+      const turn = ahead(p) + (side > 0 ? Math.PI : 0);
+      if (drop) beside('stone', d, side, 0.45, () => turn);
+      else if (coast || n % 2 === 0) beside(coast && side < 0 && n % 4 === 0 ? 'lamp' : 'marker', d, side, 1.3, () => turn);
+      d += drop ? 4.5 : coast ? 15 : 9;
+    }
+  }
 
   /** What stands between the coast road and the top of the cliffs, so that the side of the land is never empty for long. */
   function land(): void {

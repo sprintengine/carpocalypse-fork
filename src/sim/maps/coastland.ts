@@ -54,6 +54,8 @@ const COAST: readonly Corner[] = [
 ];
 /** On the two stairs nothing stands between one leg and the next, so whoever leaves the upper one falls onto the lower one. */
 const STAIRS = [[-222, -78, 98, 186], [644, 771, 200, 286]];
+/** The harbour stands on flat ground, up to the foot of the hill behind its houses. */
+const HARBOUR = [-1200, -775, -400, -229];
 /** The land falls to the sea over this many metres. */
 const CLIFF = 7;
 
@@ -137,7 +139,9 @@ export function coastLand(x: number, z: number): number {
   if (shore < -CLIFF) return bed;
   const [y, e] = [high(x, z), clear(x, z)];
   const bare = STAIRS.some(([west, east, north, south]) => x > west && x < east && z > north && z < south);
-  const rock = bare ? 0 : smoothstep(1, 7, e) * (5.5 + rough * 2) + smoothstep(8, 40, e) * (17 + rough * 9);
+  const [west, east, north, south] = HARBOUR;
+  const out = Math.max(west - x, x - east, north - z, z - south);
+  const rock = bare ? 0 : smoothstep(0, 16, out) * (smoothstep(1, 7, e) * (5.5 + rough * 2) + smoothstep(8, 40, e) * (17 + rough * 9));
   const top = y - 0.3 + rock * smoothstep(1, 14, shore);
   return Math.max(bed, lerp(-1 + rough, top, smoothstep(-CLIFF, 0, shore)));
 }

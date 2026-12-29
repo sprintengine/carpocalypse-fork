@@ -277,7 +277,7 @@ function harbour(lamps: Light[], glow: THREE.Material): THREE.Mesh[] {
   for (const x of [-SHED.half * 0.5, SHED.half * 0.5]) lampAt(end, x, 4, 6);
 
   // Boats at their moorings, and a landing stage between them. Nobody drives out there.
-  [[7168, 40, 0.3, '#b8402c'], [7192, 52, -0.4, '#dfe3de'], [7222, 44, 0.15, '#2f5d62'], [7246, 62, 0.7, '#c98f2e'], [7330, 38, -0.2, '#dfe3de']].forEach(([d, off, turn, colour], i) => {
+  [[4966, 42, 0.3, '#b8402c'], [4984, 54, -0.4, '#dfe3de'], [5016, 46, 0.15, '#2f5d62'], [5082, 62, 0.7, '#c98f2e'], [5098, 42, -0.2, '#dfe3de']].forEach(([d, off, turn, colour], i) => {
     const p = spot(d as number, off as number);
     place(p, WATER_Y + 0.1, turn as number, (q) => {
       const l = 9 + (i % 3);
@@ -293,7 +293,7 @@ function harbour(lamps: Light[], glow: THREE.Material): THREE.Mesh[] {
     });
     lampAt({ ...p, y: WATER_Y }, 0, 6.5, 1.8);
   });
-  const stage = spot(7212, 0);
+  const stage = spot(5000, 0);
   place(stage, stage.y, 0, (q) => {
     q.box([32, 0.35, 3.4], [-34, 0.25, 0], '#8b7a5e');
     for (let x = -19; x >= -49; x -= 6) for (const z of [-1.5, 1.5]) q.rod(0.22, [x, -5, z], [x, 1.3, z], '#3a3128', 0, 6);
