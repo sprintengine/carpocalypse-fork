@@ -116,6 +116,8 @@ test('everybody sees the same missing wheel, also after a reload, and when the s
   const { net, friends: [a, b] } = racing([HOME, WIFI]);
   net.run(5);
   const server = [...net.rooms.values()][0]['race']!;
+  // Nobody else may hit them now.
+  for (const r of server.racers.slice(1)) r.vehicle.body.setEnabled(false);
   const off = (f: Friend): number => f.race!.racers[0].vehicle.lost;
   a.race!.racers[0].vehicle.lost = 0b0010;
   net.run(0.6);
