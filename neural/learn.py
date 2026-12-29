@@ -4,13 +4,15 @@ import numpy as np, jax, jax.numpy as jnp
 
 p = argparse.ArgumentParser()
 p.add_argument('--gym', required=True); p.add_argument('--keep', required=True)
-p.add_argument('--map', default='canyon'); p.add_argument('--kind', default='buggy')
-p.add_argument('--gyms', type=int, default=4); p.add_argument('--races', type=int, default=4); p.add_argument('--each', type=int, default=8)
+p.add_argument('--map', default='canyon,snowpark,cauldron,jungle,stormcoast,carnival,runaway'); p.add_argument('--kind', default='buggy,jeep,bike,truck,tanker')
+p.add_argument('--gyms', type=int, default=4); p.add_argument('--races', type=int, default=7); p.add_argument('--each', type=int, default=6)
 p.add_argument('--long', type=int, default=128); p.add_argument('--rounds', type=int, default=10**9)
 p.add_argument('--rate', type=float, default=3e-4); p.add_argument('--gamma', type=float, default=0.993)
-p.add_argument('--steps', type=float, default=3e7, help='the rate falls to a tenth over so many decisions')
+p.add_argument('--crowd', type=int, default=0, help='how many of three races have traffic'); p.add_argument('--wide', type=int, default=192); p.add_argument('--steps', type=float, default=1.5e8, help='the rate falls to a tenth over so many decisions')
 a = p.parse_args()
-SEES, DOES, LAM, CLIP, EPOCHS, BATCH = 91, 5, 0.95, 0.2, 4, 2048
+SEES, DOES, LAM, CLIP, EPOCHS, BATCH = 187, 6, 0.95, 0.2, 4, 1024
+NAMES = a.map.split(',') + a.kind.split(',')
+MAPS = len(a.map.split(','))
 N, T = a.races * a.each, a.long
 os.makedirs(a.keep, exist_ok=True)
 rng = np.random.default_rng(int(time.time()))
@@ -24,18 +26,28 @@ def run(net, x):
     return x @ net[-1]['w'].T + net[-1]['b']
 
 zeros = lambda t: jax.tree.map(jnp.zeros_like, t)
-params = {'pi': mlp([SEES, 128, 128, DOES], 0.01), 'v': mlp([SEES, 192, 192, 1], 1.0), 'spread': jnp.full(2, -0.5)}
+params = {'pi': mlp([SEES, a.wide, 128, DOES], 0.01), 'v': mlp([SEES, 256, 256, 1], 1.0), 'spread': jnp.full(2, -0.5)}
 state = {'params': params, 'm': zeros(params), 'u': zeros(params), 't': 0, 'mean': np.zeros(SEES), 'var': np.ones(SEES), 'count': 1e-4, 'made': 0, 'hours': 0.0, 'round': 0}
 SAVE = f'{a.keep}/state.npz'
 if os.path.exists(SAVE):
     leaves, tree = jax.tree.flatten(state)
-    f = np.load(SAVE); state = jax.tree.unflatten(tree, [f[f'a{i}'] for i in range(len(leaves))])
+    f = np.load(SAVE)
+    def grow(old, new):
+        # It may see and do more things than when this was saved. It does not listen to those yet, and hardly does them.
+        if old.shape == np.shape(new): return old
+        out = np.zeros(np.shape(new), old.dtype); out[tuple(slice(0, k) for k in old.shape)] = old
+        return out
+    state = jax.tree.unflatten(tree, [grow(f[f'a{i}'], x) for i, x in enumerate(leaves)])
+    pi = state['params']['pi'][-1]; does = [f[k] for k in f.files if f[k].shape[:1] < (DOES,) and f[k].ndim == 2 and f[k].shape[1] == 128]
+    if does: pi['b'][does[0].shape[0]:] = -4
+    was = len(f[[k for k in f.files if f[k].dtype == np.float64 and f[k].ndim == 1][0]])
+    state['mean'][was:] = 0; state['var'][was:] = 1
     state = {k: (v.item() if k in ('t', 'count', 'made', 'hours', 'round') else v) for k, v in state.items()}
     print('goes on from round', state['round'], flush=True)
 
 def brain():
     pi = state['params']['pi']
-    return {'mean': state['mean'].tolist(), 'std': np.sqrt(state['var'] + 1e-6).tolist(), 'spread': np.exp(np.asarray(state['params']['spread'])).tolist(),
+    return {'mean': state['mean'].tolist(), 'std': np.sqrt(state['var'] + 0.01).tolist(), 'spread': np.exp(np.asarray(state['params']['spread'])).tolist(),
             'layers': [{'w': np.asarray(l['w']).ravel().tolist(), 'b': np.asarray(l['b']).tolist()} for l in pi]}
 def swap(path, write):
     write(path + '.new'); os.replace(path + '.new', path)
@@ -78,9 +90,9 @@ def epoch(params, m, u, t, data, order, rate, ent):
     (params, m, u, t), kl = jax.lax.scan(one, (params, m, u, t), order)
     return params, m, u, kl[-1]
 value = jax.jit(lambda p, x: run(p, x)[..., 0])
-norm = lambda x: np.clip((x - state['mean']) / np.sqrt(state['var'] + 1e-6), -6, 6).astype(np.float32)
+norm = lambda x: np.clip((x - state['mean']) / np.sqrt(state['var'] + 0.01), -6, 6).astype(np.float32)
 
-gyms = [subprocess.Popen(['node', a.gym, str(state['round'] * 10 + i + 1), str(a.races), str(a.each), str(T), a.map, a.kind], stdin=subprocess.PIPE, stdout=subprocess.PIPE) for i in range(a.gyms)]
+gyms = [subprocess.Popen(['node', a.gym, str(state['round'] * 10 + i + 1), str(a.races), str(a.each), str(T), a.map, a.kind, str(a.crowd)], stdin=subprocess.PIPE, stdout=subprocess.PIPE) for i in range(a.gyms)]
 def take(g, *shape): 
     size = int(np.prod(shape)) * 4
     b = g.stdout.read(size)
@@ -92,15 +104,16 @@ dump(f'{a.keep}/history-{state["round"]:05d}.json')
 for _ in range(a.rounds):
     msg = json.dumps(brain()).encode()
     for g in gyms: g.stdin.write(struct.pack('<I', len(msg)) + msg); g.stdin.flush()
-    got = [[take(g, N, T + 1, SEES), take(g, N, T, DOES), take(g, N, T), take(g, N, T), take(g, N, T), take(g, 3)] for g in gyms]
+    got = [[take(g, N, T + 1, SEES), take(g, N, T, DOES), take(g, N, T), take(g, N, T), take(g, N, T), take(g, len(NAMES), 3)] for g in gyms]
     mid = time.time()
     see, act, odd, pay, end = [np.concatenate([g[k] for g in got]) for k in range(5)]
-    sums = sum(g[5] for g in got)
+    each = sum(g[5] for g in got); sums = each[:MAPS].sum(0)
     x = norm(see)
     v = np.asarray(value(state['params']['v'], x))
+    pay = pay + a.gamma * v[:, :-1] * (end == 2)
     adv = np.zeros_like(pay); run_ = np.zeros(len(pay))
     for t in range(T - 1, -1, -1):
-        on = 1 - end[:, t]
+        on = (end[:, t] == 0) * 1.0
         run_ = pay[:, t] + a.gamma * v[:, t + 1] * on - v[:, t] + a.gamma * LAM * on * run_
         adv[:, t] = run_
     ret = adv + v[:, :-1]
@@ -120,10 +133,10 @@ for _ in range(a.rounds):
     state['made'] += n; state['round'] += 1
     now = time.time(); state['hours'] += (now - last) / 3600
     row = {'round': state['round'], 'made': state['made'], 'hours': round(state['hours'], 4), 'pace': round(float(sums[0] / sums[1]), 2), 'falls_per_km': round(float(sums[2] / max(1, sums[0]) * 1000), 2),
-           'driven_h': round(float(sums[1] / 3600), 3), 'kl': round(float(kl), 4), 'spread': np.exp(np.asarray(state['params']['spread'])).round(2).tolist(), 'fits': round(float(1 - np.var(ret - v[:, :-1]) / np.var(ret)), 2), 'sim_s': round(mid - last, 2), 'learn_s': round(now - mid, 2)}
+           'each': {n: [round(float(q[0] / max(1, q[1])), 1), round(float(q[2] / max(1, q[0]) * 1000), 2)] for n, q in zip(NAMES, each)}, 'driven_h': round(float(sums[1] / 3600), 3), 'kl': round(float(kl), 4), 'spread': np.exp(np.asarray(state['params']['spread'])).round(2).tolist(), 'fits': round(float(1 - np.var(ret - v[:, :-1]) / np.var(ret)), 2), 'sim_s': round(mid - last, 2), 'learn_s': round(now - mid, 2)}
     last = now
     log.write(json.dumps(row) + '\n'); log.flush()
-    if state['round'] % 10 == 0: print(json.dumps(row), flush=True)
+    if state['round'] % 10 == 0: print(json.dumps(row).replace('"', ''), flush=True)
     r = state['round']
     if r in (5, 10, 20, 30, 40, 60, 80, 100, 130, 160, 200, 250) or r % 100 == 0: dump(f'{a.keep}/history-{r:05d}.json')
     if r % 40 == 0: save()

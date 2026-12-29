@@ -33,7 +33,7 @@ function drive(seed: number, picks: number[] | null, keep = false) {
     r.vehicle.body.setTranslation({ x: pos.x - fz * d, y: pos.y, z: pos.z + fx * d }, true);
   }
   const see = new Float32Array(SEES);
-  let last = [0, 0, 0, 0, 0];
+  let last = [0, 0, 0, 0, 0, 0];
   const laps: number[] = [];
   const falls: { t: number; s: number; how: string }[] = [];
   const path: Path = [];
@@ -47,7 +47,7 @@ function drive(seed: number, picks: number[] | null, keep = false) {
         const a = net.run(see);
         const off = (d: number): number => (tries ? Math.sqrt(-2 * Math.log(1 - dice())) * Math.cos(2 * Math.PI * dice()) * net.spread[d] : 0);
         const on = (d: number): number => ((tries ? dice() < 1 / (1 + Math.exp(-a[d])) : a[d] > 0) ? 1 : 0);
-        last = [Math.max(-1, Math.min(1, a[0] + off(0))), Math.max(-1, Math.min(1, a[1] + off(1))), on(2), on(3), on(4)];
+        last = [Math.max(-1, Math.min(1, a[0] + off(0))), Math.max(-1, Math.min(1, a[1] + off(1))), on(2), on(3), on(4), 0];
       }
       if (net) act(r, last);
       else if (who === 'botnew') ways.drive(r);
