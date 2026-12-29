@@ -5,7 +5,7 @@ import { readNews, writeNews } from '../src/net/wire';
 import { mapsFor, trackOf } from '../src/sim/maps';
 import { runaway } from '../src/sim/maps/runaway';
 import { byRails, crossings, onRails, RAIL_Y } from '../src/sim/maps/runawayroute';
-import { MINE, mineEnds, railBridges, ROOM } from '../src/sim/maps/runawayworks';
+import { guards, MINE, mineEnds, railBridges, ROOM } from '../src/sim/maps/runawayworks';
 import { MIRE } from '../src/sim/mire';
 import { placesOf } from '../src/sim/pickups';
 import { buildProps, shapeOf } from '../src/sim/props';
@@ -273,6 +273,21 @@ describe('the scenery', () => {
       for (const q of roads) if (Math.abs(q.x - p.x) < 20) expect(hypot(q.x - p.x, q.z - p.z) - q.half).toBeGreaterThan(ROOM);
       expect(Math.abs(byRails(p.x, p.z)[1])).toBeGreaterThan(ROOM);
     }
+  });
+
+  test('has no boards where the train runs or where its cars slide', () => {
+    const times = new Timetable(3);
+    const jumps = times.jumps(200);
+    const sliding = Array.from({ length: 150 }, (_, i) => times.cars(jumps + i / 10, jumps).filter((c) => c.off)).flat();
+    for (const line of guards()) line.slice(1).forEach((b, i) => {
+      for (const k of [0, 0.5, 1]) {
+        const at = v3(line[i].x + (b.x - line[i].x) * k, 0, line[i].z + (b.z - line[i].z) * k);
+        const [u, side] = byRails(at.x, at.z);
+        // The main road below the high bridge has walls too, and the rails go over them.
+        if (Math.abs(b.y - RAIL_Y) < 4) expect(Math.abs(side), `rails at ${u.toFixed()}`).toBeGreaterThan(TRAIN.wide / 2 + 2);
+        for (const c of sliding) { const [far, off] = by(c, at); expect(Math.max(Math.abs(far) - TRAIN.long / 2, Math.abs(off) - TRAIN.wide / 2)).toBeGreaterThan(1); }
+      }
+    });
   });
 
   test('and everything else that is solid leaves the roads free', () => {
