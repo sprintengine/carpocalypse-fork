@@ -255,7 +255,8 @@ test.each(['snowpark', 'stormcoast'] as const)('coming back beside a teammate is
     expect(Math.hypot(pos.x - q.x, pos.z - q.z)).toBeLessThan(q.half);
     expect(track.lavaAt(pos.x, pos.z)).toBeLessThan(pos.y);
     expect(len(sub(pos, mate.vehicle.pos))).toBeGreaterThan(4);
-    expect(r.s).toBeLessThanOrEqual(mate.s + 30);
+    // Nobody comes back over a gap, and the widest ones are forty metres.
+    expect(r.s).toBeLessThanOrEqual(mate.s + (p.solid ? 30 : 50));
     for (const b of track.map.shore?.beaches ?? []) if (r.s > b.from && r.s < b.to && pos.y < 6) expect(waveAt(b, race.time + r.wait + 0.5).state).not.toBe(2);
     // They stand on the road, and are neither in a wall nor in the air.
     const before = r.vehicle.pos;
