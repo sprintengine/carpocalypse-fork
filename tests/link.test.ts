@@ -371,4 +371,11 @@ test('a swap in the pit lane is not lost while the connection is down, and nobod
   b.link.pit('chained');
   net.run(1);
   expect(tyres()).toEqual(['chained', 'chained', 'chained']);
+  // The server swaps it back while it is at the wheel, and a new connection does not undo that.
+  server.equip(1, { tyres: 'soft', pit: 'chained' }, true);
+  b.cut();
+  net.run(4);
+  expect(b.sockets).toHaveLength(3);
+  expect(server.racers[1].vehicle.fit.tyres).toBe('soft');
+  expect(b.race!.racers[1].vehicle.fit.tyres).toBe('soft');
 });

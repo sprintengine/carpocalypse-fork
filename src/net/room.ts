@@ -496,7 +496,8 @@ export class Room {
     } else if (data.t === 'pit') {
       const fit = this.race?.pits && this.race.racers[p.id]?.vehicle.fit;
       // The server may have been at the wheel for a moment, and then it is on already.
-      if (!fit?.pit || fit.pit !== data.on) return;
+      if (!fit) return;
+      if (fit.pit !== data.on) return this.tell(p, { t: 'fit', id: p.id, fit });
       this.race!.equip(p.id, swapped(fit), true);
       this.refit(p.id);
     } else if (data.t === 'jump') {

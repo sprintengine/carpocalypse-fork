@@ -230,6 +230,8 @@ export class Link {
     } else if (m.t === 'late') {
       this.onLate(m.id, m.name, m.face, m.fit);
     } else if (m.t === 'fit') {
+      // The server knows about it, so it never has to hear of it again.
+      if (m.id === this.you) this.pitted = null;
       this.race?.equip(m.id, m.fit, true);
     } else if (m.t === 'playing') {
       this.onPlaying(m.people);
@@ -257,7 +259,7 @@ export class Link {
     if (this.ws?.readyState === OPEN) this.ws.send(JSON.stringify(m));
   }
 
-  /** What the pit lane has fitted for this player last, in this race. */
+  /** What the pit lane has fitted for this player, until the server says that it knows. */
   private pitted: Spare | null = null;
   /** Says that this player has been through the pit lane, and what they have got there. */
   pit(on: Spare): void {
