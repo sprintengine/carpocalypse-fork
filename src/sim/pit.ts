@@ -6,7 +6,7 @@ import type { Mode } from './maps';
 import { racing } from './out';
 import { placesOf } from './pickups';
 import { DT, type Race, type Racer } from './race';
-import type { Route, Sample, Track } from './track';
+import { WATER_Y, type Route, type Sample, type Track } from './track';
 import { v3 } from './vec';
 
 /**
@@ -34,9 +34,13 @@ export interface PitLane {
   lane: number;
 }
 
+/** The rails are at least this many metres behind the end of a lane. */
+const CROSSING = 60;
 const known = new WeakMap<Track, PitLane[]>();
 /** There are at most so many, next to each other within so many metres. It is worth so many metres more when everybody comes past. */
 const [MOST, NEAR, ALL] = [3, 450, 300];
+/** It is also worth that much less where the road is narrower than twice this, and a lot less where it goes through water. */
+const [WIDE, WET] = [7.4, 900];
 
 /**
  * Finds good places by itself, as the pickups do: a straight and solid piece of road soon after the start of a lap, or in the last
@@ -49,6 +53,7 @@ export function pitsOf(track: Track): PitLane[] {
   const routes = track.net ? track.routes.filter((r) => !r.start) : [track.main];
   /** Whether everybody comes past here. */
   const only = (r: Route, s: number): boolean => track.net ? routes.every((q) => q === r || s <= q.s0 || s >= q.s1) : track.branches.every((b) => b.start || b.s0 > b.s1 || s < b.s0 - 20 || s > b.s1 + 20);
+  const crossings = track.map.rail ? routes.flatMap((r) => r.samples.filter((p) => !railClear(p.x, p.z)).map((p) => p.s)) : [];
   const found: { lane: PitLane; s: number; worth: number }[] = [];
   const goal = track.distance(1);
   const target = track.startS + (track.round ? 110 : goal * 0.68);
@@ -59,9 +64,8 @@ export function pitsOf(track: Track): PitLane[] {
       const all = route.samples.slice(i - before, i + n + after);
       const samples = route.samples.slice(i, i + n + 1);
       const mid = samples[n >> 1];
-      if (all.some((p) => !p.solid || p.half < 7.4 || p.vmax < 24)) continue;
+      if (all.some((p) => !p.solid || p.half < 6.4 || p.vmax < 24)) continue;
       if (Math.abs(track.apart(track.startS, mid.s)) < 75) continue;
-      if (route.posts?.some((q) => Math.abs(track.apart(q.s, mid.s)) < 45)) continue;
       const turn = samples.slice(1).reduce((sum, p, k) => sum + Math.abs(samples[k].tx * p.tz - samples[k].tz * p.tx), 0);
       if (turn > 0.7) continue;
       const half = Math.min(...samples.map((p) => p.half));
@@ -70,11 +74,15 @@ export function pitsOf(track: Track): PitLane[] {
       if (!track.round && mid.s > track.startS + goal * 0.9) continue;
       for (const side of [1, -1]) {
         const lane = side * (half - PIT.wide / 2 - 0.4);
+        // They must be able to stay in the lane, also just before and after it.
+        if (route.posts?.some((q) => Math.abs(track.apart(q.s, mid.s)) < 55 && Math.abs(q.lane - lane) < q.r + PIT.wide / 2 + 1.5)) continue;
         const spots = samples.map((p) => ({ x: p.x - p.tz * lane, z: p.z + p.tx * lane }));
         if (things.some((q) => spots.some((p) => Math.hypot(p.x - q.x, p.z - q.z) < 5.5))) continue;
         if (track.map.fair && spots.some((p) => !fairClear(track.map.fair!, p.x, p.z))) continue;
-        if (track.map.rail && spots.some((p) => !railClear(p.x, p.z))) continue;
-        found.push({ lane: { route, samples, lane }, s: mid.s, worth: far + turn * 400 + (all.every((p) => only(route, p.s)) ? 0 : ALL) });
+        const wet = !track.map.lava && spots.some((p) => track.heightAt(p.x, p.z) < WATER_Y + 0.2);
+        // Nobody should have to slow down right in front of a train.
+        if (track.map.rail && (spots.some((p) => !railClear(p.x, p.z)) || crossings.some((s) => track.apart(mid.s, s) > 0 && track.apart(mid.s, s) < PIT.long / 2 + CROSSING))) continue;
+        found.push({ lane: { route, samples, lane }, s: mid.s, worth: far + turn * 400 + (all.every((p) => only(route, p.s)) ? 0 : ALL) + (wet ? WET : 0) + (half < WIDE ? ALL : 0) });
       }
     }
   }
