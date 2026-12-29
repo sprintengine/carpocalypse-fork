@@ -27,7 +27,7 @@ export function fitFrom(x: unknown): Fit {
 /** Tyres without air: they hold `grip` times as well, no fire does anything to them, and a crash has to be `tough` times as hard to take a wheel off or to throw a rider. */
 export const SOLID = { grip: 0.95, tough: 1.6, rider: 1.2 };
 /** Soft tyres: on dry ground the engine pulls `pull` times as hard. On slippery ground they lose up to `lack` of their grip, and in full once the ground takes away `from` of it. */
-export const SOFT = { pull: 1.17, lack: 0.18, from: 0.3 };
+export const SOFT = { pull: 1.17, lack: 0.14, from: 0.3 };
 /** The special move is back in `again` times the time, and a full boost lasts `boost` times as long. */
 export const CHARGER = { again: 0.65, boost: 2 / 3 };
 export const TANK = { again: 1.5, boost: 1.25 };
