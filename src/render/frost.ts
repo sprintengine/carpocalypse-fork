@@ -31,8 +31,9 @@ export function frostGround(track: Track): TileLook {
         vec2 p = vW.xz; vec3 up = normalize(vN);
         measure(vW, up);
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045), steep = 1.0 - up.y;
-        vec4 dSnow = surface(${LAYER.sand}.0, p * 0.13);
-        vec3 white = (1.0 + dSnow.w * 0.3) * mix(vec3(0.62,0.73,0.87), vec3(0.86,0.90,0.95), n1 * 0.5 + big * 0.5);
+        vec3 hSnow;
+        vec4 dSnow = surface(${LAYER.snow}.0, p * 0.13, true, hSnow);
+        vec3 white = (1.0 + dSnow.w * 0.3) * hSnow * mix(vec3(0.62,0.73,0.87), vec3(0.86,0.90,0.95), n1 * 0.5 + big * 0.5);
         // Hollows are bluer than the tops, so that hills and bumps can be read from far away.
         white *= mix(vec3(0.80,0.89,1.0), vec3(1.04,1.03,1.01), clamp((vW.y - 11.5) * 0.16 + n1 * 0.25, 0.0, 1.0));
 

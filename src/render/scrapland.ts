@@ -79,8 +79,9 @@ export function scrapGround(track: Track): TileLook {
         float far = length(vViewPosition), n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045), close = 1.0 - smoothstep(60.0, 190.0, far);
         // How high the stones stick out moves the edge of a road by 0.125 at the most.
         float worn = max(vKind.x, max(vKind.y, vKind.z)) + (n1 - 0.5) * 0.45;
-        vec4 dSand = surface(${LAYER.sand}.0, p * 0.19, worn < 0.725), dRoad = surface(${LAYER.gravel}.0, p * 0.3, worn > 0.235);
-        vec3 col = mix(vec3(0.68,0.38,0.19), vec3(0.88,0.56,0.29), n1 * 0.5 + big * 0.6) * (1.0 + dSand.w * 0.55);
+        vec3 hSand, hRoad;
+        vec4 dSand = surface(${LAYER.sand}.0, p * 0.19, worn < 0.725, hSand), dRoad = surface(${LAYER.earth}.0, p * 0.3, worn > 0.235, hRoad);
+        vec3 col = mix(vec3(0.68,0.38,0.19), vec3(0.88,0.56,0.29), n1 * 0.5 + big * 0.6) * (1.0 + dSand.w * 0.55) * hSand;
 
         // Sheets of metal lie on top of each other, each tilted its own way. Sand has blown over some of them.
         float heap = smoothstep(0.5, 1.7, vKind.w + (n1 - 0.5) * 2.0) * smoothstep(0.68, 0.52, fb(p * 0.09 + 3.0) * 0.6 + n1 * 0.4 - (1.0 - up.y) * 0.25);
@@ -111,7 +112,7 @@ export function scrapGround(track: Track): TileLook {
         // Oil has dripped on it for years.
         wayM *= 1.0 - 0.42 * smoothstep(0.60, 0.68, fb(p * 0.23 + 6.0) * 0.8 + n2 * 0.2) * smoothstep(7.5, 3.0, vA);
         float road = max(main1, max(side1, cut1));
-        vec3 way = mix(mix(wayS, wayC, cut1), wayM, main1) * (1.0 + dRoad.w * 0.85);
+        vec3 way = mix(mix(wayS, wayC, cut1), wayM, main1) * (1.0 + dRoad.w * 0.85) * hRoad;
         col = mix(col, way, road);
         lean *= 1.0 - road;
         heap *= 1.0 - road;

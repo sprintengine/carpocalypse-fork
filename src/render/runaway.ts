@@ -135,10 +135,11 @@ export function runawayGround(track: Track): TileLook {
         float r = smoothstep(0.17, 0.30, 1.0 - up.y + (n2 - 0.5) * 0.10), coal = smoothstep(0.18, 0.62, vLay.y + (n1 - 0.5) * 0.7 + (n2 - 0.5) * 0.5);
         // How high the stones stick out moves the edge of a road by 0.25 metres at the most, and that of the rails by 0.45.
         float from = min(vEdge.x, min(vEdge.y, vEdge.z)) + (n1 - 0.5) * 1.5 + (n2 - 0.5) * 0.7;
-        vec4 dSand = surface(${LAYER.sand}.0, p * 0.17, r > 0.0 || from + 0.25 > -soft), dRoad = surface(${LAYER.gravel}.0, p * 0.3, from < 2.85 || coal > 0.0 || vEdge.w < 4.6);
-        vec3 col = mix(vec3(0.76,0.25,0.11), vec3(0.95,0.47,0.20), n1 * 0.45 + big * 0.65) * (1.0 + dSand.w * 0.8);
+        vec3 hSand, hRoad;
+        vec4 dSand = surface(${LAYER.sand}.0, p * 0.17, r > 0.0 || from + 0.25 > -soft, hSand), dRoad = surface(${LAYER.earth}.0, p * 0.3, from < 2.85 || coal > 0.0 || vEdge.w < 4.6, hRoad);
+        vec3 col = mix(vec3(0.76,0.25,0.11), vec3(0.95,0.47,0.20), n1 * 0.45 + big * 0.65) * (1.0 + dSand.w * 0.8) * hSand;
         // Dry washes leave pale tongues of sand between the stones.
-        col = mix(col, vec3(1.0,0.66,0.38) * (1.0 + dSand.w * 0.6), smoothstep(0.54, 0.64, fb(p * vec2(0.09, 0.05) + 3.0)) * 0.55);
+        col = mix(col, vec3(1.0,0.66,0.38) * (1.0 + dSand.w * 0.6) * hSand, smoothstep(0.54, 0.64, fb(p * vec2(0.09, 0.05) + 3.0)) * 0.55);
         // Bare rock on anything steep.
         float hgt = 0.0; vec3 bend = vec3(0.0);
         if (r + fwidth(r) > 0.0) col = mix(col, mesa(vW, up, far, hgt, bend), r);
@@ -150,7 +151,7 @@ export function runawayGround(track: Track): TileLook {
         col = mix(col, vec3(1.0,0.70,0.43) * (0.86 + dRoad.w * 1.1), berm * 0.72);
         if (road > 0.0) {
           vec3 way = mix(vec3(0.90,0.665,0.435), vec3(1.0,0.83,0.60), n1 * 0.6 + n2 * 0.4);
-          way = mix(way, way * vec3(0.86,0.76,0.68), cut1 * 0.8 + (1.0 - main1) * 0.22) * (1.0 + dRoad.w * 0.75);
+          way = mix(way, way * vec3(0.86,0.76,0.68), cut1 * 0.8 + (1.0 - main1) * 0.22) * (1.0 + dRoad.w * 0.75) * hRoad;
           // The worn lines, each with two rows of treads, and a loose ridge between them.
           float drift = (fb(p * 0.07) - 0.5) * 2.4, a = abs(vA + drift * 0.5), ruts = 0.0, tread = 0.0;
           for (int i = 0; i < 4; i++) { float c = 0.95 + float(i) * 2.1, q = abs(a - c), t = 1.0 - smoothstep(0.20, 0.55, q); ruts = max(ruts, t); }
@@ -176,10 +177,11 @@ export function runawayGround(track: Track): TileLook {
         }
         // The bed of the rails: grey stones, whose edge is rough.
         float bed = smoothstep(0.35, -0.35, vEdge.w - 3.1 + (n2 - 0.5) * 1.4 + (dRoad.x - 0.5) * 0.9) * (1.0 - main1);
-        vec4 dStone = bed > 0.0 ? surface(${LAYER.gravel}.0, p * 0.62) : dRoad;
-        col = mix(col, mix(vec3(0.40,0.33,0.31), vec3(0.66,0.57,0.52), n2) * (1.0 + dStone.w * 1.5) * mix(1.0, 0.72, smoothstep(1.5, 0.4, vEdge.w)), bed);
+        vec3 hStone; vec4 dStone = surface(${LAYER.gravel}.0, p * 0.62, bed > 0.0, hStone);
+        if (bed <= 0.0) dStone = dRoad;
+        col = mix(col, mix(vec3(0.40,0.33,0.31), vec3(0.66,0.57,0.52), n2) * (1.0 + dStone.w * 1.2) * hStone * mix(1.0, 0.72, smoothstep(1.5, 0.4, vEdge.w)), bed);
         // Coal dust.
-        col = mix(col, mix(vec3(0.115,0.105,0.115), vec3(0.24,0.21,0.21), n2) * (1.0 + dRoad.w * 1.1), coal * 0.90);
+        col = mix(col, mix(vec3(0.115,0.105,0.115), vec3(0.24,0.21,0.21), n2) * (1.0 + dRoad.w * 1.1) * hRoad, coal * 0.90);
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.75));`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.62, coal);')
       .replace('#include <normal_fragment_maps>', /* glsl */ `

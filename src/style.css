@@ -279,6 +279,7 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 .loading { background: #2a1007; }
 .loading #menu, .loading #home { display: block; }
 .loading #home > :not(h1) { display: none; }
+.loading :is(#hud, #pad, #results, #pick, #garage, #room) { visibility: hidden; }
 #wait { position: fixed; left: 0; right: 0; bottom: 0; height: 6px; overflow: hidden; display: none; pointer-events: none; }
 .loading #wait, .busy #wait { display: block; }
 #wait i { display: block; width: 30%; height: 100%; background: #ffd21f; animation: wait 1.3s ease-in-out infinite; }

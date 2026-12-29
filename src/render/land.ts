@@ -44,7 +44,7 @@ export function buildGround(track: Track, shade: Shade, soil = SOIL): THREE.Grou
       .replace('#include <common>', '#include <common>\nattribute vec4 aMask; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vMask; varying vec3 vW; varying vec3 vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vL = aLight; vA = aAcross; vW = position; vN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask; varying vec3 vW; varying vec3 vN;\nfloat h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n${rockGlsl(true)}`)
+      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask; varying vec3 vW; varying vec3 vN;\n${rockGlsl(true)}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz;
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045);
@@ -61,11 +61,12 @@ export function buildGround(track: Track, shade: Shade, soil = SOIL): THREE.Grou
         float green = vMask.z + (n1 - 0.5) * 0.55 + (n2 - 0.5) * 0.25, worn = vMask.x + (n1 - 0.5) * 0.4;
         // How high they stick out moves the edges by 0.11 and 0.125 at the most.
         bool open = mud < 1.0 && (r > 0.0 || worn < 0.685);
-        vec4 dGrass = surface(${LAYER.grass}.0, p * 0.42, open && green > 0.35), dSand = surface(${LAYER.sand}.0, p * 0.17, shore > 0.0 || (open && green < 0.69)), dRoad = surface(${LAYER.gravel}.0, p * 0.3, mud > 0.0 || worn > 0.275);
+        vec3 hGrass, hSand, hRoad;
+        vec4 dGrass = surface(${LAYER.grass}.0, p * 0.42, open && green > 0.35, hGrass), dSand = surface(${LAYER.sand}.0, p * 0.17, shore > 0.0 || (open && green < 0.69), hSand), dRoad = surface(${LAYER.earth}.0, p * 0.3, mud > 0.0 || worn > 0.275, hRoad);
         float g = smoothstep(0.46, 0.58, green + (dGrass.x - 0.5) * 0.22);
         float road = smoothstep(0.4, 0.56, worn + (dRoad.x - 0.5) * 0.25);
-        sand *= 1.0 + dSand.w * 0.85;
-        grass *= 1.0 + dGrass.w * 1.1;
+        sand *= (1.0 + dSand.w * 0.85) * hSand;
+        grass *= (1.0 + dGrass.w * 1.1) * hGrass;
         vec3 col = mix(sand, grass, g * 0.93);
 
         float hgt = 0.0;
@@ -76,7 +77,7 @@ export function buildGround(track: Track, shade: Shade, soil = SOIL): THREE.Grou
 
         // Packed dirt road, with two darker worn lines and loose edges.
         vec3 dirt = mix(vec3(${soil.dirt[0]}), vec3(${soil.dirt[1]}), n1 * 0.7 + n2 * 0.3);
-        dirt *= 1.0 + dRoad.w * 0.95;
+        dirt *= (1.0 + dRoad.w * 0.95) * hRoad;
         // Worn wheel lines, which wander a little, and a ridge of loose dirt between them.
         float wob = (fb(p * 0.07) - 0.5) * 2.6;
         float ruts = 0.0;
@@ -84,12 +85,8 @@ export function buildGround(track: Track, shade: Shade, soil = SOIL): THREE.Grou
         float tread = 0.72 + 0.28 * step(0.45, vn(p * 6.5));
         dirt = mix(dirt, dirt * vec3(0.70,0.60,0.52), ruts * tread * (0.45 + 0.55 * n1));
         dirt = mix(dirt, vec3(${soil.loose}), (1.0 - ruts) * smoothstep(0.62, 0.8, n2) * 0.5);
-        // Scattered stones.
-        vec2 sc = p * 1.9; vec2 cell = floor(sc); vec2 o = vec2(h21(cell), h21(cell + 9.7)) * 0.6 + 0.2;
-        float st = step(0.86, h21(cell + 3.3)) * (1.0 - smoothstep(0.12, 0.2, length(fract(sc) - o)));
         col = mix(col, dirt, road * (1.0 - r * 0.6));
-        col = mix(col, mix(vec3(0.62,0.30,0.16), vec3(0.98,0.70,0.46), h21(cell)), st * (1.0 - r) * (1.0 - g) * 0.85);
-        vec3 mudc = mix(vec3(${soil.mud[0]}), vec3(${soil.mud[1]}), n2) * (1.0 - ruts * 0.35) * (1.0 + dRoad.w * 0.9);
+        vec3 mudc = mix(vec3(${soil.mud[0]}), vec3(${soil.mud[1]}), n2) * (1.0 - ruts * 0.35) * (1.0 + dRoad.w * 0.9) * hRoad;
         // Water fills the low parts of the mud, and stones stick out at its edge. The mud around it is dark and wet.
         float pool = fb(p * 0.16 + 4.0) - (dRoad.x - 0.4) * 0.05 + ${soil.wet.toFixed(3)} * (0.35 + ruts);
         float puddle = mud * smoothstep(0.605, 0.625, pool);
@@ -98,7 +95,7 @@ export function buildGround(track: Track, shade: Shade, soil = SOIL): THREE.Grou
         col = mix(col, vec3(${soil.pool}), puddle);
 
         // Wet sand beside the river, and a pale river bed below it.
-        col = mix(col, vec3(${soil.shore}) * (1.0 + dSand.w * 0.8), shore * 0.85);
+        col = mix(col, vec3(${soil.shore}) * (1.0 + dSand.w * 0.8) * hSand, shore * 0.85);
         float damp = shore * (1.0 - smoothstep(0.1, 0.65, vW.y - ${WATER_Y.toFixed(2)} + (n1 - 0.5) * 0.5));
         col *= 1.0 - damp * 0.32;
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
@@ -397,15 +394,19 @@ export function buildCliffScenery(cliffs: Cliff[], shade: Shade, light: boolean)
   return group;
 }
 
-/** A worn stone with a few chipped corners. */
+/** A broken stone: a lump that has been cut flat in a few places, so that every face catches the light its own way. */
 function pebbleShape(): THREE.BufferGeometry {
-  const g = mergeVertices(new THREE.IcosahedronGeometry(0.17, 1).deleteAttribute('uv').deleteAttribute('normal'));
+  const r = rng(77);
+  const g = new THREE.IcosahedronGeometry(1, 1).deleteAttribute('uv').deleteAttribute('normal');
   const p = g.attributes.position;
+  const cuts = Array.from({ length: 9 }, () => ({ n: new THREE.Vector3(r() - 0.5, r() - 0.4, r() - 0.5).normalize(), d: 0.62 + r() * 0.2 }));
+  const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
-    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
-    const f = 1 + noise(x * 13 + 3, z * 13 + y * 9) * 0.24;
-    p.setXYZ(i, x * f * 1.2, y * f * 0.7, z * f);
+    v.fromBufferAttribute(p, i);
+    for (const { n, d } of cuts) v.addScaledVector(n, Math.min(0, d - v.dot(n)));
+    p.setXYZ(i, v.x * 0.25, v.y * 0.16, v.z * 0.19);
   }
+  // No two faces share a corner, so each is lit as a whole.
   g.computeVertexNormals();
   return g;
 }
@@ -433,7 +434,9 @@ export function buildClutter(track: Track, amount: number, reach: number, lush =
   };
   const tuft = blades(13, 0.75, 0.035, 0.75, '#4f8a16', '#cfe650', 4);
   const spikes = blades(26, 0.95, 0.04, 0.85, '#4c9420', '#c4ee58', 9);
-  const pebble = paint(pebbleShape(), '#8d4128', '#dc9a6c', 0.12);
+  const pebble = paint(pebbleShape(), '#8d5740', '#e0b08c', 0.12);
+  /** Stones are not all of one kind. */
+  const kinds = ['#ffffff', '#ffe4d2', '#d6d9e0', '#fff4de', '#eabfa9', '#cfc2ba'].map((c) => new THREE.Color(c));
   const spots: Record<'grass' | 'stone' | 'spikes', THREE.Matrix4[]> = { grass: [], stone: [], spikes: [] };
   const put = (kind: keyof typeof spots, x: number, z: number, s: number): void => {
     spots[kind].push(new THREE.Matrix4().compose(
@@ -487,6 +490,8 @@ export function buildClutter(track: Track, amount: number, reach: number, lush =
     for (const ms of patches.values()) {
       const mesh = new THREE.InstancedMesh(geo, mat, ms.length);
       ms.forEach((m, i) => mesh.setMatrixAt(i, m));
+      // The others get white, because with and without a colour of their own they would need two different shaders.
+      ms.forEach((_, i) => mesh.setColorAt(i, kinds[geo === pebble ? Math.floor(r() * kinds.length) : 0]));
       mesh.receiveShadow = true;
       mesh.castShadow = lush;
       mesh.computeBoundingSphere();

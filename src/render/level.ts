@@ -110,7 +110,7 @@ export const SHARP: Record<Level, { ratio: number; pixels: number; most: number 
 };
 /** The side of the close-up pictures of the ground, and whether a second layer hides the repeats. */
 export const TEXTURES = [
-  { size: 128, fine: false }, { size: 256, fine: false }, { size: 512, fine: true }, { size: 1024, fine: true }, { size: 2048, fine: true },
+  { size: 256, fine: false }, { size: 512, fine: false }, { size: 768, fine: true }, { size: 1024, fine: true }, { size: 2048, fine: true },
 ];
 /** How far people see, in metres. */
 export interface View {
