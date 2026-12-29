@@ -375,7 +375,8 @@ function mode(m: 'menu' | 'race' | 'results', again = false): void {
   // The podium is a show, so it gets all of its pictures.
   touched = performance.now() + (m === 'results' ? CHEERS : 0);
   document.body.classList.remove('menu', 'race', 'results');
-  if (!undrawn) document.body.classList.remove('loading');
+  // A race with others goes on without whoever does not see it, so there the ground is plain until its textures come.
+  if (!undrawn || (link && m === 'race')) document.body.classList.remove('loading');
   document.body.classList.add(m);
   current = m;
   if (m === 'results') {
@@ -471,12 +472,14 @@ function rebuild(id: MapId): void {
   void late?.then(() => {
     if (stage.id !== id || !undrawn) return;
     undrawn = false;
+    drawn = false;
+    // The mirrored pictures hardly change by it, and taking them again would hold up this race.
+    if (link && current === 'race') return;
     relight();
     probes.dispose();
     mirror?.dispose();
     reflect(stage);
     chores = true;
-    drawn = false;
     busy = 2;
     document.body.classList.remove('loading');
   });
@@ -1462,7 +1465,8 @@ function frame(now: number): void {
   else if (input.pad.hits.has(BUTTON.B) && !$('#done').hidden) press('#done');
   else if ([...input.pad.hits].some((b) => isButton(b) && b !== input.bindings.pad.view)) another();
   const was = current;
-  padMenu.tick(current, now);
+  // Nobody can see what the buttons would press behind the loading screen.
+  if (!document.body.classList.contains('loading')) padMenu.tick(current, now);
   // The press that starts a race must not drop a bomb in it.
   if (current === 'race' && was !== 'race') input.pad.hits.clear();
   keepAwake((input.pad.on || (phone && !!link)) && !document.hidden);
