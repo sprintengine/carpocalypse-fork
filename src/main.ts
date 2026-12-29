@@ -16,6 +16,7 @@ import { Hud, set } from './hud';
 import { HillHud } from './hillhud';
 import { HeistHud } from './heisthud';
 import { HuntHud } from './hunthud';
+import { WeatherModel } from './render/weather';
 import { InfectedHud } from './infectedhud';
 import { LastHud } from './lasthud';
 import { Input } from './input';
@@ -42,7 +43,7 @@ import { Mirror } from './render/mirror';
 import { livery } from './render/models';
 import { Probes } from './render/probes';
 import { HAZE } from './render/rock';
-import { buildStage, type Stage } from './render/stage';
+import { buildStage, type Air, type Stage } from './render/stage';
 import { Sun } from './render/sun';
 import { quality } from './render/surface';
 import { warm } from './render/warm';
@@ -302,6 +303,9 @@ let teams: FlagHud | null = null;
 let plague: InfectedHud | null = null;
 /** Only in Last One Rolling. */
 let rolling: LastHud | null = null;
+/** What comes down late in this race. */
+let weather: WeatherModel | null = null;
+const dimmed = {} as Air;
 /** Only where everybody drives for themselves. */
 let hunt: HuntHud | null = null;
 /** Only in Convoy. */
@@ -549,6 +553,13 @@ function clear(): void {
   board?.dispose();
   rolling?.dispose();
   hunt?.dispose();
+  if (weather) {
+    scene.remove(weather.group);
+    weather.dispose();
+    weather = null;
+    lit(stage.air);
+    sound.rain(0);
+  }
   crew?.dispose();
   heist?.dispose();
   slowly.stop();
@@ -899,6 +910,10 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   else if (race.practice) board = tester = new yard!.YardHud(race, actors, scene, swap, () => (garage.enter(race!.racers[0].vehicle.kind), garage.mount('tyres', garage.gear.tyres === 'chained' ? null : 'chained'), swap(race!.racers[0].vehicle.kind)), chase);
   const fuse = lastOf(race);
   if (fuse) rolling = new LastHud(fuse, sound);
+  if (race.weather) {
+    weather = new WeatherModel(race.weather.what, stage.air, lean);
+    scene.add(weather.group);
+  }
   if (race.bounty) hunt = new HuntHud(race, mine, raceSeed, nameOf, faceOf);
   const convoy = convoyOf(race);
   if (convoy) {
@@ -1273,9 +1288,17 @@ function moveCamera(dt: number): void {
   if (own && game!.known && race.time < game!.from) opening.frame(camera, focus, stage.track, actors.focus(own.id, there), own.vehicle.fwd, (game!.from - race.time) / PACE, portrait, calm.matches);
 }
 
+/** The haze and the sun, which change with the weather. */
+function lit(air: Air): void {
+  const fog = scene.fog as THREE.Fog;
+  fog.color.set(air.haze);
+  [fog.near, fog.far] = air.fog;
+  sun.light.intensity = air.sun[1];
+}
 /** Dark maps get more light in the garage, so that people see what they pick. */
 function soften(garage: boolean): void {
-  const { air } = stage;
+  const air = weather && !garage ? weather.dim(stage.air, dimmed) : stage.air;
+  if (weather) lit(air);
   ambient.intensity = air.ambient * (garage ? air.garage : 1);
   scene.environmentIntensity = air.shine * (garage ? air.garage : 1);
   bulbs.value = garage ? 0 : air.bulbs;
@@ -1283,7 +1306,7 @@ function soften(garage: boolean): void {
 const paint = (dt = 0): void => {
   const near = menu.group.visible || podium ? camera.position.distanceTo(focus) : 0;
   mirror?.draw(renderer, scene, camera, film?.size ?? renderer.domElement);
-  if (film) film.render(scene, camera, stage.air, dt, near, stage.fx.lamps);
+  if (film) film.render(scene, camera, weather && !near ? dimmed : stage.air, dt, near, stage.fx.lamps);
   else renderer.render(scene, camera);
 };
 
@@ -1475,6 +1498,10 @@ function frame(now: number): void {
       kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : heard.controls.throttle, brake: heard.controls.brake,
       sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);
+    const falls = podium ? 0 : race.weather?.much ?? 0;
+    const covered = !!race.weather?.covered(camera.position.x, camera.position.z);
+    weather?.draw(waits ? 0 : dt, falls, camera.position, covered);
+    sound.rain(race.weather?.what === 'rain' && current === 'race' && !upright && !waits ? falls * (covered ? 0.35 : 1) : 0);
     sound.lava(current === 'race' && !upright && !waits ? effects.lavaNear(dt, stage.track) : 0);
     if (current === 'race' && due()) {
       // They were still in it when the room ended the race, and now no person is, so nobody waits for the bots.

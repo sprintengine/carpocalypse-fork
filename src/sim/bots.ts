@@ -368,9 +368,11 @@ export class Bots {
     // The road knows how fast its bends are with tyres that all hold equally well, and the back ones hold less.
     const danger = Math.min(this.race.calamity?.most(r) ?? Infinity, this.race.fair?.most(r) ?? Infinity, this.race.railway?.most(r) ?? Infinity);
     const drive = DRIVE[danger < Infinity || this.careful(r) ? 'easy' : this.race.bite];
-    let limit = Math.min(Math.min(bend.vmax, join) * r.skill * drive.bends, danger);
+    // A road that is wet or white all over makes every bend slower.
+    const wet = this.race.weather?.pace(r) ?? 1;
+    let limit = Math.min(Math.min(bend.vmax, join) * wet * r.skill * drive.bends, danger);
     // The road never asks for less than this, but on ice that is still too much for a hairpin.
-    if (bend.vmax < 12) limit *= Math.sqrt(clamp(hold / SLICK, 0.3, 1));
+    if (bend.vmax < 12) limit *= Math.sqrt(clamp(hold / v.sky / SLICK, 0.3, 1));
     if (wary) limit *= WARY.pace;
     // Somebody who is about to hit another one needs no brakes for that, because the other one does the braking.
     if (ram) limit *= r.fury ? 1.15 : this.hunts.gap(r, prey!) > 0 && this.hunts.hold(prey!) < ICE ? 1.12 : 1;
@@ -386,9 +388,9 @@ export class Bots {
     // They blast into somebody, and otherwise use it wherever the road stays fast for a moment.
     // Whoever has too much speed flies past the landing of a jump.
     const jump = [1, 1.5, 2, 2.5, ...(r.gold ? [3, 3.5, 4] : [])].some((t) => !this.aim(r, r.s + speed * t).solid);
-    const clear = !jump && danger > speed && join > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9) * drive.room;
-    const charge = !!ram?.near && !jump && bend.vmax > speed;
-    c.boost = r.fuel > (v.lit ? v.dregs : prey || hurry ? Math.min(0.1, drive.keep) : drive.keep) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge || (hurry && !jump && bend.vmax * r.skill > speed * 1.1)) && !waits;
+    const clear = !jump && danger > speed && join * wet > v.spec.vmax && this.aim(r, r.s + speed * 0.8).vmax * wet * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9) * drive.room;
+    const charge = !!ram?.near && !jump && bend.vmax * wet > speed;
+    c.boost = r.fuel > (v.lit ? v.dregs : prey || hurry ? Math.min(0.1, drive.keep) : drive.keep) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge || (hurry && !jump && bend.vmax * wet * r.skill > speed * 1.1)) && !waits;
     c.bomb = this.chased(r, bars);
     // A hop goes where the bike is sliding to, and not where it points.
     const hop = { x: vel.x + v.fwd.x * HOP.forward, z: vel.z + v.fwd.z * HOP.forward };

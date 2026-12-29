@@ -45,6 +45,9 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #hunted-by span { grid-area: 1 / 3 / 3; font-size: 1.25em; font-weight: 800; }
 #rival span { color: #5fd0ff; }
 #rival.ahead span { color: #ff8a70; }
+#hunted-by #sky { border-color: #c9d6de; }
+#sky svg { fill: none; stroke: #e6eef3; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+#sky.now svg { stroke: #5fd0ff; }
 #hunted-by #wanted { border-color: #ffd21f; }
 #wanted span { color: #ffd21f; }
 #wanted svg { fill: none; stroke: #ffd21f; stroke-width: 4; }
