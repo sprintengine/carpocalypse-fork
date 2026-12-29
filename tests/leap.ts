@@ -39,8 +39,8 @@ export function hold({ vehicle: v, controls }: Racer, route: Route, flat: (d: nu
   return d;
 }
 
-/** From here to the lip nobody lifts their foot. Before that, they slow down for the bends as every good driver does. */
-const RUN = 70;
+/** From here to the lip nobody lifts their foot, unless there is a sharp bend left. Before that, they slow down for the bends as every good driver does. */
+const [RUN, BEND] = [70, 20];
 /**
  * A person drives a road with a gap from its start without any boost, and leaps. They come onto the road at an easy pace.
  * Their car falls faster than that of a bot, so whatever they clear a bot clears as well.
@@ -49,10 +49,11 @@ export function leap(track: Track, name: string, kind: VehicleKind): Leap {
   const race = new Race(track, [kind], 3, 1, 1);
   const route = track.routes.find((r) => r.name === name)!;
   const { d: lip, length } = track.net!.ways.find((w) => w.name === name)!.gap!;
+  const free = Math.max(lip - RUN, ...route.samples.filter((p) => p.d < lip && p.vmax < BEND).map((p) => p.d));
   const me = start(race, route, 0, 22);
   const out: Leap = { fast: 0, spare: -Infinity, back: false };
   while (race.time < 40 && !out.back) {
-    const d = hold(me, route, (at) => at > lip - RUN);
+    const d = hold(me, route, (at) => at > free);
     if (d < lip) out.fast = me.vehicle.speed;
     else if (d > lip + 4 && out.spare === -Infinity && me.vehicle.grounded) out.spare = d - lip - length;
     // A bike flies further than anybody has to.

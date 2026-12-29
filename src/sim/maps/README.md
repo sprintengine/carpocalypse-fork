@@ -48,8 +48,8 @@ Whoever touches it is back on their own road 2.4 seconds later, and behind the g
 
 ## Waves and blowholes
 
-`shore` gives a road map a sea that does something. Each of its `beaches` is a straight stretch of road with the sea on its right,
-over which waves wash, and it names the fork before it and the road there that stays dry. Its `holes` throw up whoever stands on
+`shore` gives a road map a sea that does something. Each of its `beaches` is a straight strip with the sea on its right,
+over which waves wash. The road may bend to and fro in it. It names the fork before it and the road there that stays dry. Its `holes` throw up whoever stands on
 them. `../surf.ts` has the times and how hard the water pushes. All of it follows from the time of the race alone, so
 nothing is sent over the network. Whoever falls into the sea of such a map is back on the road at once.
 `stormcoast.ts` has all of this.

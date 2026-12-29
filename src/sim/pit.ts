@@ -57,14 +57,15 @@ export function pitsOf(track: Track): PitLane[] {
   const found: { lane: PitLane; s: number; worth: number }[] = [];
   const goal = track.distance(1);
   const target = track.startS + (track.round ? 110 : goal * 0.68);
-  for (const route of routes) {
+  const look = (route: Route, tight: boolean): void => {
     const n = Math.round(PIT.long / route.step);
     const [before, after] = [Math.round(26 / route.step), Math.round(18 / route.step)];
     for (let i = before; i + n + after < route.samples.length; i += Math.max(1, Math.round(4 / route.step))) {
       const all = route.samples.slice(i - before, i + n + after);
       const samples = route.samples.slice(i, i + n + 1);
       const mid = samples[n >> 1];
-      if (all.some((p) => !p.solid || p.half < 6.4 || p.vmax < 24)) continue;
+      // Whoever stops for a spare is slower than `top` anyway, so on a road that winds all the time a bend may come soon after the lane.
+      if (all.some((p, k) => !p.solid || p.half < 6.4 || p.vmax < (!tight || k < before ? 24 : k <= before + n ? 20 : 13))) continue;
       if (Math.abs(track.apart(track.startS, mid.s)) < 75) continue;
       const turn = samples.slice(1).reduce((sum, p, k) => sum + Math.abs(samples[k].tx * p.tz - samples[k].tz * p.tx), 0);
       if (turn > 0.7) continue;
@@ -85,7 +86,8 @@ export function pitsOf(track: Track): PitLane[] {
         found.push({ lane: { route, samples, lane }, s: mid.s, worth: far + turn * 400 + (all.every((p) => only(route, p.s)) ? 0 : ALL) + (wet ? WET : 0) + (half < WIDE ? ALL : 0) });
       }
     }
-  }
+  };
+  for (const tight of [false, true]) if (!found.length) for (const route of routes) look(route, tight);
   found.sort((a, b) => a.worth - b.worth);
   const out = found.slice(0, 1);
   if (out.length && track.net && !only(out[0].lane.route, out[0].s)) {
