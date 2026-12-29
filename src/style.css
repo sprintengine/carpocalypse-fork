@@ -588,9 +588,13 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 @media (orientation: portrait) {
   .rigging #garage { background: linear-gradient(rgb(26 9 4 / .94), rgb(26 9 4 / .82) 50%, transparent 66%); }
   #rig { right: var(--edge); width: auto; }
-  #slots { grid-template-columns: 1fr 1fr; }
+  #rig .cash { right: 40px; }
+  #slots button { flex-direction: column; justify-content: center; gap: .2em; height: 84px; padding: 4px; text-align: center; }
+  #slots .pic { width: 34px; }
   #offers { display: grid; grid-template-columns: repeat(3, 1fr); }
-  .offer { height: 13vh; max-width: none; }
+  .offer { height: 108px; max-width: none; }
+  .offer b { min-height: 0; }
+  .offer .pic svg { width: 40px; }
 }
 /* With a gamepad, the shoulder buttons go from slot to slot. */
 [data-pad] #slots::before, [data-pad] #slots::after { position: absolute; translate: 0 -100%; padding: 0 .5em; border-radius: 1em; font-size: 14px; line-height: 1.5; background: rgb(34 12 5 / .9); }
