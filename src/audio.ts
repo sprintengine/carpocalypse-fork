@@ -352,6 +352,12 @@ export class Sound {
     else if (what === 'oil') this.shot('splash', near * 0.6, 0.7);
   }
 
+  /** Something is bolted to the vehicle in the garage, or comes off again. */
+  fit(on: boolean): void {
+    this.shot('knock', on ? 0.5 : 0.3, on ? 1.15 : 0.85);
+    if (on) this.shot('thump', 0.3, 1.5);
+  }
+
   fence(near: number): void {
     this.shot('fence', near * 0.7);
   }

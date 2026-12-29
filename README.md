@@ -56,8 +56,35 @@ against it ends it. A tyre that brakes or pulls has less left for turning, and w
 spins round. The buggy pulls mostly with its back wheels. They are heavy, too: the body leans and dives, the nose takes a moment to
 come round, and they come down from a jump sooner. The bots drive in a simpler way.
 
-Tyre chains are a free choice in the garage, for every vehicle but the Goliath. They grip better everywhere, and most of all in mud, snow and on ice,
-but the top speed is 12 percent lower, or 8 percent for the Juggernaut, also with your own boost. Everybody sees who has them on. They also cut through oil, which then costs less than half of the grip that it costs others. The Goliath always has them. It is built for them, so there they only help against oil. Other bots drive without, and whoever jumps into a race brings their own.
+### Add-ons
+
+Every vehicle has room for four add-ons: one for the tyres, one for the engine, one for the body, and another special move. Each makes one thing better and
+another one worse, and none of them raises the top speed. You pick them in the garage under Add-ons, and each vehicle keeps its own. Everybody sees what is on your vehicle.
+Tyre chains, the quick charger and the ram plate are free. The others cost dollars once and then fit every vehicle, except for the special moves, which you buy for one vehicle at a time.
+
+| Slot | Add-on | Better | Worse |
+| --- | --- | --- | --- |
+| Tyres | Tyre chains | More grip on every road | Lower top speed |
+| | Solid tyres | Never go flat, do not burn, and wheels rarely come off | Less grip |
+| | Soft tyres | Speeds up faster on dry roads | Slides more on mud, snow and wet roads |
+| Engine | Quick charger | The special move is ready sooner | Boost runs out sooner |
+| | Big tank | Boost lasts longer | The special move takes longer |
+| | Daredevil engine | Stunts give more boost | A wreck empties the boost |
+| | Red line engine | Boost for a little longer on an empty tank | After too much of that the engine cuts out for three seconds |
+| Body | Ram plate | Rams hit harder | Speeds up more slowly |
+| | Bomb rack | Two bombs | Hits from the side and from behind hurt more |
+| | Stunt wings | Steer in the air, and land more easily | Hits throw you further |
+| | Magnet | Pulls in pickups from further away | Missiles lock on from further away |
+| | Repair kit | Lost wheels and flat tyres are fixed sooner | No bomb |
+
+The other special moves are twin rockets for the Warhound, which slow down two vehicles ahead, a glide for the Banshee, which stays in the air for much longer, a fire ring for the Reaper, which burns the
+tyres of everyone beside it, a ground slam for the Goliath, which pushes everyone around it away, and fire barrels for the Juggernaut, which roll down the road and blow up.
+
+Bots pick what suits their temper. The furious ones ram, carry more bombs and push the engine too far. The calm ones take tyres that hold, a big tank and a repair kit. Tanker Heist does not use add-ons, because everybody drives the same there.
+The numbers are in `src/sim/addons.ts`. `npm run balance -- race canyon 200 --addons` gives everybody add-ons by lot, and says how many places each of them is worth.
+
+Tyre chains grip better everywhere, and most of all in mud, snow and on ice,
+but the top speed is 12 percent lower, or 8 percent for the Juggernaut, also with your own boost. Everybody sees who has them on. They also cut through oil, which then costs less than half of the grip that it costs others. The Goliath always has them. It is built for them, so there they only help against oil. The Goliath has no other tyres to choose from. Whoever jumps into a race brings their own add-ons.
 
 A bike has the same kind of tyres. In slow bends it goes where its front wheel points. From about
 50 km/h on, the back comes out in a bend and stays out for as long as you steer. When you let go, the bike goes off to where it points. The handbrake throws the back out at any speed. The brake puts the weight on the
@@ -321,7 +348,7 @@ where every part of the picture can be picked by itself, starting from any prese
 the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. The game draws at most about 60 pictures per second, which keeps a laptop cool, and Frames per second changes that. Extreme has no limit. In menus that nobody touches, and beside another window, 30 are enough, and the landing page stands still after a minute. Show FPS, also on the first page of the settings, puts the frames per second on the screen, and how many milliseconds the graphics card needs for each where the browser tells. At 60 per second it has 16. In a race with friends it shows, in place of their size, the ping (how long a message takes to the server and back), and the longest wait for news from the server in the last ten seconds.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
-D-pad moves around, A says yes and B goes back. While you watch others, B goes to the results, and A to the next one or, where there is a button for it, to the next race. On a keyboard Backspace goes to the results, Enter presses the yellow button and any other key goes to the next one. On the cards, in a room and on the results the stick picks what A presses, and Menu always means the yellow button. LB and RB change the map on the cards. X changes your vehicle there and opens the parts in the garage, Y puts the tyre chains on or takes them off in the garage, and View turns
+D-pad moves around, A says yes and B goes back. While you watch others, B goes to the results, and A to the next one or, where there is a button for it, to the next race. On a keyboard Backspace goes to the results, Enter presses the yellow button and any other key goes to the next one. On the cards, in a room and on the results the stick picks what A presses, and Menu always means the yellow button. LB and RB change the map on the cards. X changes your vehicle there and opens the parts in the garage, Y opens the add-ons there, where LB and RB go from slot to slot and X buys what you are trying on, and View turns
 the sound off. On a PlayStation pad A, B, X and Y are ✕, ○, □ and △, LB and RB are L1 and R1, LT and RT are L2 and R2, View is Create, and Menu is Options. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.

@@ -33,9 +33,8 @@ export const TEXT = {
     speed: 'Speed',
     grip: 'Grip',
     weight: 'Weight',
-    parts: 'Parts',
-    chains: 'Tyre chains',
-    chainsDo: 'More grip, lower speed',
+    parts: 'Looks',
+    addons: 'Add-ons',
     // The room
     shareCode: 'Share your party code',
     code: 'Party code',
@@ -148,9 +147,51 @@ export const TEXT = {
     flag: 'Torn flag', spikes: 'Spikes', claws: 'Claws', horns: 'Horns', skull: 'Skull',
   },
 
+  /** The add-ons: what gets better with each of them, and what gets worse. */
+  addons: {
+    chained: { name: 'Tyre chains', gain: 'More grip on every road', cost: 'Lower top speed' },
+    solid: { name: 'Solid tyres', gain: 'Never go flat, and wheels rarely come off', cost: 'Less grip' },
+    soft: { name: 'Soft tyres', gain: 'Speeds up faster on dry roads', cost: 'Slides more on mud, snow and wet roads' },
+    charger: { name: 'Quick charger', gain: 'Your special move is ready sooner', cost: 'Boost runs out sooner' },
+    tank: { name: 'Big tank', gain: 'Boost lasts longer', cost: 'Your special move takes longer' },
+    daredevil: { name: 'Daredevil engine', gain: 'Stunts give you more boost', cost: 'You lose all your boost in a wreck' },
+    redline: { name: 'Red line engine', gain: 'You can boost a little longer on an empty tank', cost: 'Do it for too long and the engine cuts out' },
+    ram: { name: 'Ram plate', gain: 'You hit others harder', cost: 'You speed up more slowly' },
+    rack: { name: 'Bomb rack', gain: 'Two bombs instead of one', cost: 'Hits from the side and from behind hurt more' },
+    wings: { name: 'Stunt wings', gain: 'Steer in the air and land more easily', cost: 'Hits throw you further' },
+    magnet: { name: 'Magnet', gain: 'Pulls in pickups from further away', cost: 'Missiles can lock on from further away' },
+    jack: { name: 'Repair kit', gain: 'Lost wheels and flat tyres are fixed sooner', cost: 'No bomb' },
+  },
+  /** The other special move of each vehicle, written like the usual ones in `vehicles`. */
+  others: {
+    jeep: { move: 'Twin rockets', does: 'slow down two vehicles ahead' },
+    bike: { move: 'Glide', does: 'stay in the air for much longer' },
+    buggy: { move: 'Fire ring', does: 'burns the tyres of everyone next to you' },
+    truck: { move: 'Ground slam', does: 'pushes everyone around you away' },
+    tanker: { move: 'Fire barrels', does: 'roll down the road and blow up' },
+  },
+  /** The screen for the add-ons. */
+  rig: {
+    slots: { tyres: 'Tyres', engine: 'Engine', body: 'Body', move: 'Special move' },
+    /** What is there without an add-on. */
+    bare: { tyres: 'Normal tyres', engine: 'Normal engine', body: 'Nothing' },
+    bareSays: { tyres: 'Good grip and good speed', engine: 'The usual boost and special move', body: 'No extra weight' },
+    fitted: 'Fitted',
+    yours: 'Yours',
+    free: 'Free',
+    /** The truck has chains that never come off. */
+    built: 'Built in',
+    /** On an add-on that this player tries on. */
+    buy: (price: string) => `Buy for ${price}`,
+    seconds: (n: number) => `Ready every ${n} seconds`,
+    noPickups: 'This game has no pickups, so it does nothing here',
+    noHeist: 'Tanker Heist does not use add-ons',
+    meters: { speed: 'Speed', pull: 'Acceleration', grip: 'Grip', boost: 'Boost', move: 'Special move', tough: 'Strength' },
+    more: 'better',
+    less: 'worse',
+  },
+
   garage: {
-    chains: 'Tyre chains: more grip, but a lower top speed',
-    alwaysChains: 'Tyre chains: always on for this vehicle',
     /** In a convoy a friend was quicker to pick this vehicle. */
     taken: (vehicle: string, by: string) => `${vehicle}, taken by ${by}`,
     buy: 'Buy',

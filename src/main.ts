@@ -375,7 +375,7 @@ function mode(m: 'menu' | 'race' | 'results', again = false): void {
 const kept = localStorage.getItem('kind');
 const garage = new Garage();
 const menu = new Menu(stage.track, camera, renderer.domElement, isKind(kept) ? kept : 'jeep', garage);
-garage.kind = menu.kind;
+menu.workshop.onFit = (on) => sound.fit(on);
 garage.onWear = (gear) => link?.wear(gear);
 menu.nameOf = nameOf;
 menu.faceOf = faceOf;
@@ -383,7 +383,6 @@ scene.add(menu.group);
 menu.onKind = (kind) => {
   localStorage.setItem('kind', kind);
   link?.pick(kind);
-  garage.enter(kind);
 };
 plate.onName = (name) => {
   link?.call(name);
