@@ -10,7 +10,7 @@ export const [MAIN, WIDE, SIDE, HIGH] = [6.5, 9, 5, 4.2];
 export const CUT = SIDE;
 
 /** Where roads split and join, in metres of the lap. The coaster touches the ground at each of them. */
-export const PLACES = { gate: 0, clown: 277.5, dip: 547.5, valley: 935, wheel: 1372.5, spin: 1597.5, bend: 1982.5, pond: 2167.5 };
+export const PLACES = { gate: 0, clown: 277.5, dip: 540, valley: 935, wheel: 1372.5, spin: 1597.5, bend: 1982.5, pond: 2167.5 };
 export type Place = keyof typeof PLACES;
 const NAMES = Object.keys(PLACES) as Place[];
 const next = (from: Place): Place => NAMES[(NAMES.indexOf(from) + 1) % NAMES.length];
@@ -59,13 +59,13 @@ interface Lane {
 /** On the ground a road leads past the rides below each part of the coaster. Whoever falls off lands beside it. Two narrow ones high up are quicker. */
 const LANES: Lane[] = [
   // Through the mouth of the clown, outside the lift hill.
-  { name: 'mouth', from: 'clown', colour: LINES.cut, half: SIDE, off: [16, 22], on: [22, 18], bends: [[30, 226, 22], [172, 226, 26], [172, 134, 20]] },
+  { name: 'mouth', from: 'clown', colour: LINES.cut, half: SIDE, off: [16, 22], on: [15, 17], bends: [[30, 226, 22], [172, 226, 26], [172, 128, 17]] },
   { name: 'teacups', from: 'dip', colour: LINES.side, half: SIDE, off: [14, 14], on: [22, 15], bends: [[46, 72, 17], [46, 36, 17], [132, 36, 17]] },
   { name: 'ghost train', from: 'valley', colour: LINES.cut, half: SIDE, off: [16, 15], on: [24, 22], bends: [[96, -48, 30], [122, -92, 26], [98, -164, 26], [-22, -164, 26], [-22, -72, 26]] },
   { name: 'hoopla', from: 'spin', colour: LINES.side, half: SIDE, off: [22, 16], on: [26, 20], bends: [[-136, -4, 20], [-136, -88, 17], [-170, -88, 17], [-170, -50, 17], [-204, -50, 17], [-204, -84, 14]] },
   { name: 'ducks', from: 'bend', colour: LINES.side, half: SIDE, off: [16, 14], on: [18, 18], bends: [[-258, -26, 20], [-256, 112, 20]] },
   // Planks high above the clown, and a cannon.
-  { name: 'tightrope', from: 'clown', to: 'dip', colour: LINES.high, half: HIGH, off: [16, 22], on: [16, 24], bends: [[36, 166, 34], [122, 152, 30]], high: [[40, 8], [90, 21], [124, 21], [-32, 8.4]], deck: [44, -36], rails: false, widths: [[0, 5], [45, 5], [60, HIGH]] },
+  { name: 'tightrope', from: 'clown', to: 'dip', colour: LINES.high, half: HIGH, off: [16, 22], on: [12, 22], bends: [[36, 166, 34], [122, 152, 30]], high: [[40, 8], [90, 21], [124, 21], [-32, 8.4]], deck: [44, -36], rails: false, widths: [[0, 5], [45, 5], [60, HIGH]] },
   { name: 'cannon', from: 'spin', colour: LINES.high, half: HIGH, off: [16, 14], on: [26, 20], bends: [[-165, 30, 34], [-232, -50, 34], [-232, -84, 20]], high: [[24, 8], [78, 20], [90, 20], [106, 16.5], [140, 13], [-104, 8.4]], deck: [30, -108], rails: false, widths: [[0, 5], [30, 5], [45, HIGH]], leap: { d: 90, length: 14, rise: 1.2, ramp: 12 } },
 ];
 /** How far along the short cut the teeth of the clown are, in metres. */

@@ -63,7 +63,7 @@ const HILLS: Table = [
   // The lift hill, its top, and the first drop.
   [0, LOW], [318, LOW], [358, 26.5], [392, 35], [460, 34.5], [477, 30.5], [508, 8.6], [559, 8.3],
   // Two humps, the second one higher because the road goes through below it, and the loop back.
-  [588, 15], [614, 10], [641, 17.3], [671, 12.5], [800, 13.5], [884, 8.3],
+  [590, 18], [615, 12], [641, 20], [672, 12.5], [800, 13.5], [884, 8.3],
   // Up to the top of the tower and round it, down to the dodgems.
   [955, 8.3], [1042, 26.5], [1318, 9.2], [1345, LOW],
   // Up again, the leap, and down from its landing.
