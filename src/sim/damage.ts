@@ -59,10 +59,11 @@ export class Damage {
     s.safe = r.ragdoll || r.wait ? SAFE : time > 0 ? Math.max(0, s.safe - world.timestep) : s.safe;
     s.roof = v.crewed && v.up.y < 0.25 ? s.roof + world.timestep : 0;
     s.since += world.timestep;
+    if (r.remote || !v.crewed) return this.note(r, s);
+    // Something else may have taken a wheel off since the last step, and then `since` does not count for that one yet.
+    if (v.lost && v.lost === s.lost && s.since > WHEEL_BACK * (v.fit.body === 'jack' ? JACK.back : 1)) v.lost = 0;
     // Between two teams, the health of a vehicle says when a wheel comes off.
-    if (r.remote || !v.crewed || this.race.teams) return this.note(r, s);
-    if (v.lost && s.since > WHEEL_BACK * (v.fit.body === 'jack' ? JACK.back : 1)) v.lost = 0;
-    if (v.kind === 'bike') return this.note(r, s);
+    if (v.kind === 'bike' || this.race.teams) return this.note(r, s);
     // Nobody would dare to touch anybody in infected if that broke their own vehicle. Only a bomb does.
     if (!r.burn && !this.race.there(r) && !s.safe && !this.race.infected && !this.race.rules?.tough(r)) this.crash(r, s);
     this.note(r, s);

@@ -25,7 +25,7 @@ export const FIGHT = {
   /** How long nothing can hurt them after that, unless they leave the fort sooner. */
   safe: 3 * PACE,
   health: 100,
-  /** With this much health left, a wheel comes off. Below the second number the vehicle smokes. */
+  /** Once this little health is left, a wheel comes off for as long as in a race, and only once until they start again. Below the second number the vehicle smokes. */
   weak: 50,
   smoke: 30,
   bomb: 50,
@@ -67,6 +67,8 @@ export abstract class Teams<L extends Health = Health> extends Contest {
   private heard = false;
   /** Who was out when this computer last told the news. */
   private outs: boolean[];
+  /** Who was weak in the last step, so that each of them loses only one wheel. */
+  private weak: boolean[];
   private readonly hitAt: Float32Array;
 
   /** `own` makes what the game counts for each of them besides their health. `length` is how long a match takes, and how much longer it goes on when it is level then. */
@@ -75,6 +77,7 @@ export abstract class Teams<L extends Health = Health> extends Contest {
     const { racers } = race;
     this.lives = racers.map(() => ({ ...whole(), broke: 0, ...own() }) as L);
     this.outs = racers.map(() => false);
+    this.weak = racers.map(() => false);
     this.hitAt = new Float32Array(racers.length ** 2).fill(-9);
   }
 
@@ -134,9 +137,13 @@ export abstract class Teams<L extends Health = Health> extends Contest {
     for (const r of race.racers) {
       const v = r.vehicle;
       v.boost = r.bot ? TOP[race.bite] : 1;
-      // Everybody sees who is weak. A bike cannot drive without a wheel, so it only smokes. It is always a front wheel, because
-      // the back ones have most of the power, and a truck without one of them cannot get up the hill to its own fort.
-      if (!r.remote && v.crewed && v.kind !== 'bike') v.lost = this.lives[r.id].health <= FIGHT.weak ? 1 << (Math.floor(r.id / 2) % 2) : 0;
+      const [weak, was] = [this.lives[r.id].health <= FIGHT.weak, this.weak[r.id]];
+      this.weak[r.id] = weak;
+      // A bike cannot drive without a wheel, so it only smokes. It is always a front wheel, because the back ones have most of
+      // the power, and a truck without one of them cannot get up the hill to its own fort. `damage.ts` puts it back after a while.
+      if (r.remote || !v.crewed || v.kind === 'bike') continue;
+      if (!weak) v.lost = 0;
+      else if (!was) v.lost = 1 << (Math.floor(r.id / 2) % 2);
     }
   }
 
@@ -241,6 +248,7 @@ export abstract class Teams<L extends Health = Health> extends Contest {
   /** From now on, only what changes after this is news. */
   protected forget(): void {
     this.outs = this.lives.map((l) => l.out > 0);
+    this.weak = this.lives.map((l) => l.health <= FIGHT.weak);
   }
 
   /** Tells this computer who has been broken and who is back, whoever decided it. */

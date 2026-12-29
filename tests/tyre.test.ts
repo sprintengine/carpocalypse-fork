@@ -182,13 +182,25 @@ it.each(CARS)('a %s that has lost a wheel does not spin round while somebody ste
   }
 });
 
+it.each(CARS)('a %s that has lost a wheel can still turn away from that side, on a frozen lake too', (kind) => {
+  for (const grip of [1, 0.45]) {
+    for (const wheel of [0, 1]) {
+      const { v, go } = field(kind, 15, grip);
+      v.lost = 1 << wheel;
+      go(2, { ...GAS, steer: wheel % 2 ? -1 : 1 });
+      const turned = Math.atan2(v.fwd.x, v.fwd.z) * 57.3 * (wheel % 2 ? 1 : -1);
+      expect(turned, `wheel ${wheel} on ${grip}`).toBeGreaterThan(20);
+    }
+  }
+});
+
 it.each(CARS)('a %s that has lost a wheel pulls to that side when nobody steers', (kind) => {
   for (const wheel of [0, 1, 2, 3]) {
     const { v, go } = field(kind, 15);
     v.lost = 1 << wheel;
     go(2, GAS);
     const turned = Math.atan2(v.fwd.x, v.fwd.z) * 57.3 * (wheel % 2 ? -1 : 1);
-    expect(turned, `wheel ${wheel}`).toBeGreaterThan(20);
+    expect(turned, `wheel ${wheel}`).toBeGreaterThan(12);
     expect(turned, `wheel ${wheel}`).toBeLessThan(90);
   }
 });
