@@ -77,7 +77,9 @@ export function scrapGround(track: Track): TileLook {
         vec2 p = vW.xz; vec3 up = normalize(vN);
         measure(vW, up);
         float far = length(vViewPosition), n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045), close = 1.0 - smoothstep(60.0, 190.0, far);
-        vec4 dSand = surface(${LAYER.sand}.0, p * 0.19), dRoad = surface(${LAYER.gravel}.0, p * 0.3);
+        // How high the stones stick out moves the edge of a road by 0.125 at the most.
+        float worn = max(vKind.x, max(vKind.y, vKind.z)) + (n1 - 0.5) * 0.45;
+        vec4 dSand = surface(${LAYER.sand}.0, p * 0.19, worn < 0.725), dRoad = surface(${LAYER.gravel}.0, p * 0.3, worn > 0.235);
         vec3 col = mix(vec3(0.68,0.38,0.19), vec3(0.88,0.56,0.29), n1 * 0.5 + big * 0.6) * (1.0 + dSand.w * 0.55);
 
         // Sheets of metal lie on top of each other, each tilted its own way. Sand has blown over some of them.

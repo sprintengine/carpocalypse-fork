@@ -60,18 +60,25 @@ export class Kit {
     for (const name of ['position', 'normal']) if (flat.attributes[name]) g.setAttribute(name, flat.attributes[name].clone());
     if (!g.attributes.normal) g.computeVertexNormals();
     if (m) g.applyMatrix4(m);
-    const c = new THREE.Color(colour);
-    const n = g.attributes.position.count;
-    const arr = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) c.toArray(arr, i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     const batch: Batch = finish === 'glow' || (finish === 'matte' && !this.splits) ? finish : 'paint';
-    if (batch === 'paint') {
-      g.setAttribute('aShine', new THREE.BufferAttribute(new Float32Array(n).fill(SHINE[finish] ?? 0), 1));
-      g.setAttribute('aEdge', new THREE.BufferAttribute(edges ?? new Uint8Array(n * 4).fill(255), 4, true));
+    if (edges && batch === 'paint') g.setAttribute('aEdge', new THREE.BufferAttribute(edges, 4, true));
+    // The rest is the same for every corner of the shape, so it does not have to be compared.
+    const shape = weld(g);
+    const n = shape.attributes.position.count;
+    const { r, g: green, b } = new THREE.Color(colour);
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < arr.length; i += 3) {
+      arr[i] = r;
+      arr[i + 1] = green;
+      arr[i + 2] = b;
     }
-    if (this.splits) g.computeBoundingSphere();
-    (this.splits && batch !== 'glow' && g.boundingSphere!.radius < SMALL ? this.small : this.geos)[batch].push(weld(g));
+    shape.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    if (batch === 'paint') {
+      shape.setAttribute('aShine', new THREE.BufferAttribute(new Float32Array(n).fill(SHINE[finish] ?? 0), 1));
+      if (!edges) shape.setAttribute('aEdge', new THREE.BufferAttribute(new Uint8Array(n * 4).fill(255), 4, true));
+    }
+    if (this.splits) shape.computeBoundingSphere();
+    (this.splits && batch !== 'glow' && shape.boundingSphere!.radius < SMALL ? this.small : this.geos)[batch].push(shape);
     return this;
   }
 

@@ -33,7 +33,7 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         float ice = smoothstep(2150.0, 2500.0, v) * (1.0 - smoothstep(3500.0, 3800.0, v));
         // Wind leaves ripples in the snow, and the slush is full of grit.
         float road = smoothstep(0.35, 0.6, vMask.x + (n1 - 0.5) * 0.3), melt = smoothstep(3500.0, 3950.0, v + (n1 - 0.5) * 500.0);
-        vec4 dSnow = surface(${LAYER.sand}.0, p * 0.13), dRoad = surface(${LAYER.gravel}.0, p * 0.3);
+        vec4 dSnow = surface(${LAYER.sand}.0, p * 0.13, road * melt < 1.0), dRoad = surface(${LAYER.gravel}.0, p * 0.3, road * melt > 0.0);
         vec3 white = (1.0 + dSnow.w * 0.3) * mix(vec3(0.66,0.76,0.88), vec3(0.84,0.88,0.93), n1 * 0.6 + big * 0.5);
         vec3 grass = mix(vec3(0.24,0.44,0.09), vec3(0.52,0.67,0.16), n2 * 0.5 + big * 0.5);
         vec3 earth = mix(vec3(0.40,0.27,0.17), vec3(0.55,0.40,0.26), n1);

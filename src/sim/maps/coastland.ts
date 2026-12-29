@@ -3,6 +3,7 @@ import { clamp, fbm, lerp, smoothstep } from '../noise';
 import { farOf } from './along';
 import { HALF, hill, middles } from './coastroute';
 import { coastWays } from './coastways';
+import { squares } from './squares';
 
 /** The land is first worked out on squares of this size, in metres. */
 const CELL = 8;
@@ -13,26 +14,25 @@ type Shape = (x: number, z: number) => number;
 
 /** How far a place is from the edge of the nearest road, up to 40 metres. The broken pier stands in the sea, so it does not count. */
 function clearOf(): Shape {
-  const points: [x: number, z: number][] = [];
-  const wide: number[] = [];
+  const places: number[][] = [];
   for (const w of coastWays()) {
     const far = farOf(w.points);
     w.points.forEach(([x, z], i) => {
       if (w.name === 'pier' && far[i] > w.deck![0] + 6 && far[i] < w.deck![1] - 6) return;
-      points.push([x, z]);
-      wide.push(w.half);
+      places.push([x, z, w.half]);
     });
   }
-  const nearest = nearestOf(points, wide);
-  // Most of the land lies far from every road, and is known without a search. These are the squares that do not.
-  const near = new Set<number>();
-  const [square, round] = [10, 5];
-  const key = (x: number, z: number): number => Math.floor(x / square) * 1000 + Math.floor(z / square);
-  for (const [x, z] of points.filter((_, i) => i % 2 === 0)) for (let i = -round; i <= round; i++) for (let j = -round; j <= round; j++) near.add(key(x + i * square, z + j * square));
+  // Fifty metres are enough, because no road is ten metres wide to one side.
+  const spots = squares(places, 10, 5);
   return (x, z) => {
-    if (!near.has(key(x, z))) return FAR;
-    const i = nearest(x, z);
-    return Math.min(FAR, Math.hypot(points[i][0] - x, points[i][1] - z) - wide[i]);
+    const near = spots(x, z);
+    let e = FAR;
+    for (let i = 0; i < near.length; i += 3) {
+      const dx = near[i] - x;
+      const dz = near[i + 1] - z;
+      e = Math.min(e, Math.sqrt(dx * dx + dz * dz) - near[i + 2]);
+    }
+    return e;
   };
 }
 

@@ -78,6 +78,8 @@ import { PACE, type VehicleKind } from './sim/vehicle';
 
 // Some browsers refuse to keep anything, and the game has to run there as well.
 keepAnyway();
+// The browser gets the physics engine ready beside everything else.
+const physics = initPhysics();
 const plate = new Nameplate();
 /** The names that the people on this grid gave themselves. */
 let called: string[] = [];
@@ -184,7 +186,7 @@ for (const type of ['click', 'keydown', 'pointerup']) addEventListener(type, () 
 Object.assign(quality, TEXTURES[gfx.textures], { sharp: gfx.sharp, leaves: gfx.leaves, fire: gfx.fire, film: filmed, relief: gfx.relief });
 detail(gfx.cars as 0 | 1 | 2 | 3);
 
-await initPhysics();
+await physics;
 /** What the camera looks at, which is also where the light and the shadows are at their best. */
 const focus = new THREE.Vector3();
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -205,18 +207,6 @@ let stage = setStage(yard ? 'yard' : trial && Object.hasOwn(MAPS, trial) ? (tria
 let playing: Mode = modeOn(stage.id, localStorage.getItem('mode'));
 const blank = new THREE.WebGLCubeRenderTarget(1, { type: THREE.HalfFloatType });
 scene.add(warm);
-// Most graphics cards can get many shaders ready at once, but only when they are all asked for in advance.
-if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([null, blank].map((target) => {
-  if (!target && film) return;
-  renderer.setRenderTarget(target);
-  const ready = renderer.compileAsync(scene, camera);
-  renderer.setRenderTarget(null);
-  return ready;
-}));
-// The others make theirs when something is first drawn, which would hold up a race.
-else prepare(warm);
-blank.dispose();
-reflect(stage);
 /** Asks for the shaders of something that is not on the screen yet. */
 function prepare(what: THREE.Object3D): void {
   if (film) renderer.setRenderTarget(blank);
@@ -498,11 +488,11 @@ function home(): void {
 /** Starts a new race between bots behind the landing page. On a road it is always a plain one, because it has to go on and on. */
 function extras(): void {
   clear();
-  // A phone gets fewer vehicles, which saves its battery.
-  race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 20, undefined, stage.track.map.arena ? playing : 'race');
+  // The camera only ever follows a few of them. A phone gets fewer still, which saves its battery.
+  race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 12, undefined, stage.track.map.arena ? playing : 'race');
   // It has been going for a while already.
   race.time = -0.1;
-  while (race.time < 4) race.step();
+  while (race.time < 2.5) race.step();
   race.events = [];
   actors = new Actors(race, lean, undefined, gfx.tracks);
   scene.add(actors.group);
@@ -1288,18 +1278,23 @@ let slow = 0;
 let quick = 0;
 let clockT = 0;
 
-/** Small jobs that can wait until the game is on the screen: one of them every few frames. */
+/** Small jobs that can wait until the game is on the screen: one of them every few frames. Behind the loading screen it is one after the other. */
 let chores = true;
 let count = 0;
 /** Until when the landing page may stay behind the loading screen, so that these jobs do not make its first seconds jerky. */
 let covered = 0;
-function chore(): void {
-  if (covered && (!chores || performance.now() > covered)) {
-    covered = 0;
-    document.body.classList.remove('loading');
+/** Does what fits between two frames while the loading screen is up. It is true as long as there is more to do. */
+function cover(): boolean {
+  const until = performance.now() + 40;
+  while (chores && performance.now() < covered) {
+    chore();
+    if (performance.now() > until) return true;
   }
-  // The race behind the landing page has to run smoothly. What is left then waits for another screen.
-  if (!chores || (!covered && ((current === 'menu' && menu.screen === 'home') || ++count % 5))) return;
+  covered = 0;
+  document.body.classList.remove('loading');
+  return false;
+}
+function chore(): void {
   // The time that this takes says nothing about how fast the machine is.
   busy = 2;
   drawn = false;
@@ -1357,7 +1352,10 @@ function frame(now: number): void {
   const rests = resting(now);
   // Behind the loading screen everything goes as fast as it can.
   if (!cadence.due(now, rests ? RESTS.fps : gfx.fps) && !covered) return;
-  chore();
+  // Nobody can see a picture yet, so none is drawn.
+  if (covered && cover()) return;
+  // The race behind the landing page has to run smoothly. What is left then waits for another screen.
+  if (chores && !(current === 'menu' && menu.screen === 'home') && ++count % 5 === 0) chore();
   const real = (now - last) / 1000;
   const dt = Math.min(0.1, real);
   last = now;
@@ -1487,7 +1485,8 @@ function frame(now: number): void {
     fx.emit(add(foot, v3((Math.random() - 0.5) * 13, 0.4, Math.random() * 3)), v3(0, 1.6, 1.4), { colour: '#f4fcff', size: 4, life: 3, alpha: 0.42, grow: 1.4 });
   }
   // The rules move in steps, and the picture shows what lies between the last two of them, as it does for the vehicles.
-  stage.timed(race ? race.time - DT * (1 - acc / DT) : 0, camera.position, race);
+  // The vehicles of the landing page are not in the garage, and neither are their lights.
+  stage.timed(race ? race.time - DT * (1 - acc / DT) : 0, camera.position, menu.group.visible ? null : race);
   stage.tick(clockT, seen, camera);
   soften(menu.group.visible || !!podium);
   sun.at(focus);
@@ -1560,8 +1559,22 @@ if (import.meta.env.DEV) {
 const invited = new URLSearchParams(location.search).get('game');
 if (yard) startRace(menu.kind);
 else home();
+// Most graphics cards can get many shaders ready at once, but only when they are all asked for in advance. That is now, when
+// the land and the race are both there.
+if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([null, blank].map((target) => {
+  if (!target && film) return;
+  renderer.setRenderTarget(target);
+  // Only the land is in the pictures that shiny things mirror.
+  const ready = renderer.compileAsync(target && !film ? stage.group : scene, camera, scene);
+  renderer.setRenderTarget(null);
+  return ready;
+}));
+// The others make theirs when something is first drawn, which would hold up a race.
+else prepare(warm);
+blank.dispose();
+reflect(stage);
 if (invited === null && !yard) {
-  covered = performance.now() + 4000;
+  covered = performance.now() + 1500;
   document.body.classList.add('loading');
 }
 requestAnimationFrame(frame);
