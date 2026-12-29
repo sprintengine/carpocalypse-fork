@@ -42,7 +42,7 @@ const GUARDS: readonly { from: number; to: number; side: Side }[] = [
 /** How far the coaster tilts in its bends: at most so many degrees, in a bend of this radius in metres or a tighter one. */
 const ROLL = { most: 22, r: 38 };
 /** Stretches where it tilts, and how much of it. The helter-skelter is slower. */
-const ROLLS: readonly (readonly [from: number, to: number, part: number])[] = [[400, 485, 0.4], [655, 898, 1], [966, 1040, 0.9], [1040, 1328, 0.75], [1715, 1808, 1], [1872, 1952, 1]];
+const ROLLS: readonly (readonly [from: number, to: number, part: number])[] = [[400, 485, 0.4], [655, 898, 1], [966, 1040, 0.9], [1040, 1328, 0.6], [1715, 1808, 1], [1872, 1952, 1]];
 
 const LINES = { side: '#2fd6e0', high: '#ffd23c', cut: '#ff4fa0' };
 /** Every road has the mark `none`. An arch over a side road would have a foot in the main road. */
