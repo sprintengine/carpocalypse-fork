@@ -21,7 +21,7 @@ export interface Rail {
  * A long freight train that never stops. It runs over the land, on through the mountain and back again: `loop` metres in all.
  * It is `pace` m/s fast at the start of a race, and `more` faster after each second, up to `top`. No race that anybody has seen takes that long. A car is `long` metres long and takes `apart` with its coupling.
  */
-export const TRAIN = { pace: 19, more: 0.042, top: 40, loop: 1260, cars: 16, long: 12.4, apart: 13.4, wide: 3.2, high: 4.3 };
+export const TRAIN = { pace: 19, more: 0.042, top: 40, loop: 1100, cars: 16, long: 12.4, apart: 13.4, wide: 3.2, high: 4.3 };
 /** The bells ring at a crossing for so many seconds before the train is there. */
 export const BELL = 6;
 /**
@@ -44,8 +44,9 @@ const braked = (v: number, d: number, t: number): number => (t >= (2 * d) / v ? 
 /** Where the train is in one race. It follows from the seed and the time alone, so nobody has to send it. */
 export class Timetable {
   private readonly first: number;
+  /** It sets out from about the same place in every race, so that it runs beside most people when they come to the rails for the first time. */
   constructor(seed: number) {
-    this.first = 150 + rng(seed * 977 + 5)() * TRAIN.loop;
+    this.first = 60 + rng(seed * 977 + 5)() * 160;
   }
 
   /** How far it has run in all. */

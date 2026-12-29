@@ -23,7 +23,7 @@ const endOf = (from: Place): number => PLACES[next(from)] || LAP;
 export const COAL: readonly (readonly [from: number, to: number])[] = [[1108, 1134]];
 /** The jumps on the main road, and its boost strips with how far to the right they lie. */
 const KICKS = [690, 940, 1998];
-const STRIPS = [[70, 3], [250, -3.6], [250, 0], [250, 3.6], [645, 3], [700, -3], [1190, 0], [1450, -3], [1540, 3], [1690, 0], [1812, 0], [1965, 0], [2140, 0]];
+const STRIPS = [[70, 3], [250, -3.6], [250, 0], [250, 3.6], [645, 3], [700, -3], [1190, 0], [1450, -3], [1540, 3], [1690, 0], [1965, 0]];
 
 /**
  * A road that leaves the main road and joins it again. It goes straight on for some metres first, and turns off with a bend, and
