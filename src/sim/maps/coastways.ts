@@ -28,8 +28,8 @@ export const HEAD = 'head';
 
 /** The stretches on which waves come over the coast road, and the dry road beside each of them. */
 export const WAVES: { from: number; to: number; fork: Place; dry: string }[] = [
-  { from: 3635, to: 3807.5, fork: 'causeway', dry: 'dry road 1' },
-  { from: 4480, to: 4642.5, fork: 'low', dry: 'dry road 2' },
+  { from: 3635, to: 3797.5, fork: 'causeway', dry: 'dry road 1' },
+  { from: 4480, to: 4632.5, fork: 'low', dry: 'dry road 2' },
 ];
 /** The blowholes, which are in the middle of a side road: how far along it. */
 export const HOLES: { way: string; d: number }[] = [{ way: 'blowholes', d: 92 }, { way: 'blowholes', d: 170 }, { way: 'last holes', d: 62 }, { way: 'last holes', d: 104 }];

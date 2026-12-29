@@ -61,7 +61,7 @@ describe('the roads', () => {
     expect(net.ways).toHaveLength(42);
     expect(net.ways.filter((w) => w.gap)).toHaveLength(6);
     expect(stormcoast.skulls).toBe(3);
-    expect(stormcoast.grip!(0, 0)).toBe(0.55);
+    expect(stormcoast.grip!(0, 0)).toBe(0.52);
     // The middle point of some roads, how long they are, and where their bridges begin and end.
     const drawn: [name: string, half: number, long: number, mid: [number, number, number], deck?: [number, number]][] = [
       ['main 1', 6.5, 375, [-513, 64.5, 141.6]], ['main 3', 6.5, 172, [-76, 121.8, 121.7]], ['main 8', 6.5, 225, [393.2, 193.1, 85]],
@@ -227,10 +227,10 @@ describe('the scenery', () => {
 });
 
 describe('the waves', () => {
-  test('come every 32 seconds to both beaches, 16 seconds apart, and can be seen for 5 seconds before', () => {
-    expect(beaches.map((b) => [b.from, b.to])).toEqual([[3635, 3807.5], [4480, 4642.5]]);
+  test('come every 32 seconds to both beaches, 13 seconds apart, and can be seen for 5 seconds before', () => {
+    expect(beaches.map((b) => [b.from, b.to])).toEqual([[3635, 3797.5], [4480, 4632.5]]);
     beaches.forEach((b, i) => {
-      expect(b.ahead).toBe(i * 16);
+      expect(b.ahead).toBe(i * 13);
       const states = Array.from({ length: WAVE.every * 10 }, (_, k) => waveAt(b, 200 + k * 0.1).state);
       expect(states.filter((s) => s === 1).length).toBeCloseTo(50, -1);
       expect(states.filter((s) => s === 2).length).toBeCloseTo(50, -1);
@@ -260,9 +260,9 @@ describe('the waves', () => {
       const wave = (name: string, since: number): { hit: boolean; speed: number } => {
         const race = alone('jeep', name, 125, when(b, since), 0, 26);
         const me = race.racers[0];
-        me.controls.throttle = 1;
         let hit = false;
         for (let i = 0; i < 90; i++) {
+          hold(me, route(name), () => true);
           race.step();
           hit ||= race.events.some((e) => e.type === 'wave');
           race.events = [];
@@ -340,8 +340,8 @@ describe('the waves', () => {
         race.dispose();
         return line;
       });
-      // This is how long they need from one fork to the other at the usual pace, which the bends between them set.
-      const way = (net.places[beaches[1].fork] - net.places[beaches[0].fork]) / 27;
+      // This is how long the quick ones of the bots need from one fork to the other, which the bends between them set.
+      const way = (net.places[beaches[1].fork] - net.places[beaches[0].fork]) / 24;
       all.push(Array.from({ length: 64 }, (_, i) => {
         const wet = beaches.map((b, k) => drives[k].some(({ t, x, y, z }) => washed(b, 5 * WAVE.every + (i / 64) * WAVE.every + k * way + t, x, y, z)));
         return Number(wet[0]) + 2 * Number(wet[1]);

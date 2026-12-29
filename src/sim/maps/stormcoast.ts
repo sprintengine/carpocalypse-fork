@@ -12,10 +12,10 @@ import { TEXT } from '../../text';
  * soon meet it again. Most of them are a little quicker, with a drop beside them. Waves wash over the road where it is low.
  */
 
-/** The road is wet, and lies between snow and ice. On a drier one bikes win more than half of the races. */
-const GRIP = 0.55;
+/** The road is wet, and lies between snow and ice. On a drier one buggies win too often, because the bends decide. */
+const GRIP = 0.52;
 /** The waves on the second stretch come this many seconds before those on the first one, so that nobody meets both or neither by driving at the usual pace. */
-const AHEAD = 16;
+const AHEAD = 13;
 /** The road bends to and fro this far on the beaches, while the waves come in on a straight line. */
 const SWAY = 10;
 
