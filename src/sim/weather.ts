@@ -91,9 +91,19 @@ export class Weather {
     return { ago, way: roll() * Math.PI * 2, far: near + roll() * (STRIKES.far - near), id };
   }
 
+  /** How well the ground holds when all of it is there. */
+  private get worst(): number {
+    return this.race.track.map.slick ?? WEATHER.grip[this.what];
+  }
+
+  /** Whether it takes so much grip that a stop for chains is worth it. */
+  get slippery(): boolean {
+    return this.worst < 0.9;
+  }
+
   /** How well the ground still holds, compared with before. */
   get grip(): number {
-    return 1 - (1 - (this.race.track.map.slick ?? WEATHER.grip[this.what])) * this.much;
+    return 1 - (1 - this.worst) * this.much;
   }
 
   /** Runs before every physics step. */

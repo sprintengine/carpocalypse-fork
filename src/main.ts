@@ -962,6 +962,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   if (race.weather) {
     weather = new WeatherModel(race.weather.what, stage.id, stage.air, lean, () => calm.matches, !!film);
     scene.add(weather.group);
+    if (race.weather.what === 'rain') sound.brew();
   }
   if (race.pits) {
     pits = new PitModel(race.track, race.pits.lanes);
@@ -1580,7 +1581,7 @@ function frame(now: number): void {
     // Sound is slower than light, so the thunder of a strike far away takes its time.
     if (strike && outside && strike.id !== thundered && strike.ago > strike.far / HEARD) {
       thundered = strike.id;
-      sound.thunder(1 - strike.far / 2600);
+      sound.thunder(1 - strike.far / 2600, covered ? 0.4 : 1);
     }
     sound.storm(outside ? falls * (covered ? 0.3 : 1) : 0);
     sound.rain(race.weather?.what === 'rain' && current === 'race' && !upright && !waits ? falls * (covered ? 0.35 : 1) : 0);

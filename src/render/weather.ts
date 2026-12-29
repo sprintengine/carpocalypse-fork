@@ -206,7 +206,9 @@ export class WeatherModel {
 
   /** The light and the haze of the map, with this much of the weather in it. */
   dim(air: Air, out: Air): Air {
-    const { look, much, grey, lit } = this;
+    const { look, much, grey } = this;
+    // Under a roof nobody sees the flash.
+    const lit = this.lit * this.open;
     const mix = (to: number): number => 1 - (1 - to) * grey;
     // Nobody sees less far until something comes down.
     const thin = (to: number): number => 1 - (1 - to) * (much * 0.85 + grey * 0.15);

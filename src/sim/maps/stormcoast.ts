@@ -1,13 +1,14 @@
+import type { Roof } from '../roofs';
 import type { Shore } from '../surf';
 import { coastLand } from './coastland';
 import { HALF, middles, onCoast } from './coastroute';
 import { allPlaces, coastWays, FINISH, HEAD, HOLES, MAIN, WAVES } from './coastways';
-import { along, bank, SHAPES, wild, works } from './coastworks';
+import { along, bank, CAVES, SHAPES, wild, works } from './coastworks';
 import type { MapData, Net } from './map';
 import { TEXT } from '../../text';
 
 /**
- * A race down a coast at dusk, in a storm: five kilometres from the cliffs to a harbour, one way, with the sea always near. The
+ * A race down a coast at dusk, under dark clouds: five kilometres from the cliffs to a harbour, one way, with the sea always near. The
  * coast road winds down in hairpins and round the coves. Narrow paths leave it for ledges, rocks in the sea, caves and planks, and
  * soon meet it again. Most of them are a little quicker, with a drop beside them. Waves wash over the road where it is low.
  */
@@ -22,6 +23,7 @@ const SWAY = 10;
 let net: Net | null = null;
 let shore: Shore | null = null;
 let solids: Float32Array[] | null = null;
+let roofs: Roof[] | null = null;
 
 export const stormcoast: MapData = {
   ...TEXT.maps.stormcoast,
@@ -61,6 +63,10 @@ export const stormcoast: MapData = {
   weather: 'rain',
   // The road is a little wet before the storm already. With less than this, jeeps slide off the pier.
   slick: 0.95,
+  // Nothing falls down inside the tunnels.
+  get roofs() {
+    return (roofs ??= CAVES.flatMap(({ way, from, to }) => Array.from({ length: Math.ceil((to - from) / 4) + 1 }, (_, i) => along(way)(Math.min(from + i * 4, to))).map(({ x, z }) => ({ x, z, r: 9 }))));
+  },
   grip: () => GRIP,
   strips: [],
   scatter: wild,

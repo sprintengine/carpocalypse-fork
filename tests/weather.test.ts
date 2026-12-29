@@ -183,3 +183,25 @@ test('a storm makes the wet road of the coast only a little worse', () => {
   expect(r.weather!.grip).toBeCloseTo(0.95);
   r.dispose();
 });
+
+test('it stays dry inside the tunnels of the coast, but not beside them', () => {
+  const r = find('stormcoast');
+  for (const name of ['cave 1', 'cave 2']) {
+    const road = r.track.routes.find((q) => q.name === name)!;
+    const at = (d: number): boolean => { const p = road.samples.find((q) => q.d >= d)!; return r.weather!.covered(p.x, p.z); };
+    expect([at(20), at(150), at(190)]).toEqual([false, true, true]);
+  }
+  r.dispose();
+});
+
+test('bots on soft tyres bring chains for a slippery road, and not for one that is hardly worse', () => {
+  const fits = (map: MapId): (string | null | undefined)[] => {
+    const r = find(map);
+    const pits = r.racers.filter((q) => q.vehicle.fit.tyres === 'soft').map((q) => q.vehicle.fit.pit);
+    expect(r.weather!.slippery).toBe(map === 'runaway');
+    r.dispose();
+    return pits;
+  };
+  expect(fits('runaway').every((p) => p === 'chained')).toBe(true);
+  expect(fits('stormcoast')).not.toContain('chained');
+});
