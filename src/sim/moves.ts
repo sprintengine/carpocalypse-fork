@@ -67,7 +67,7 @@ export const FLIP = { seconds: 0.15, far: 5, wide: 0.9, tall: 2.4, up: 10.5, on:
 /** Two small rockets, `apart` metres to each side. They go after two vehicles, or both after the same one, and leave them slower for a while. No wheel comes off. */
 export const ROCKETS = { apart: 0.7, power: 0.35, hurts: 0.24, reach: 4 };
 /** A long jump of the bike, on jets that hold it up for much longer. */
-export const GLIDE = { up: 6.6, forward: 3, seconds: 1.5, burst: 3.2, top: 1.12 };
+export const GLIDE = { up: 6.6, forward: 3, seconds: 1.9, burst: 3.2, top: 1.12 };
 /** The car burns all around for `seconds`. The tyres of whoever gets nearer than `reach` metres to its side catch fire. It drives as fast as before. */
 export const RING = { seconds: 3, reach: 2.6 };
 /** The truck slams the ground, and everybody up to `reach` metres from its middle is pushed away by `push` m/s. */

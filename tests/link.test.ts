@@ -20,8 +20,10 @@ test('a connection that dies without a word is replaced, and the race goes on', 
   net.run(6);
   expect(b.sockets.length).toBeGreaterThan(1);
   expect(b.starts).toBe(2);
-  expect(gap(place(b, 1), place(a, 1))).toBeLessThan(5);
-  expect(gap(place(b, 0), place(a, 0))).toBeLessThan(5);
+  // Somebody may be put back on the road right now, and the others only hear of it a moment later.
+  const far = [Infinity, Infinity];
+  net.run(0.5, () => [0, 1].forEach((k) => (far[k] = Math.min(far[k], gap(place(b, k), place(a, k))))));
+  expect(Math.max(...far)).toBeLessThan(5);
 });
 
 test('a short break leaves everybody where their own screen shows them', () => {
