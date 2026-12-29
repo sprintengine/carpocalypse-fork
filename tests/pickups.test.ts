@@ -514,6 +514,8 @@ test('online the server gives it to one of them, and everybody sees the same dis
   a.race!.racers[a.you].charge = 0;
   net.run(0.4);
   expect(a.race!.racers[a.you].charge).toBe(1);
+  // The news of it can get lost once.
+  for (let n = 0; n < 40 && friends.some((q) => q.race!.pickups!.up(i)); n++) net.run(0.05);
   for (const f of friends) expect(f.race!.pickups!.up(i)).toBe(false);
   expect(events.map((e) => e.filter((q) => q.type === 'pickup').length)).toEqual([1, 1]);
   // The last of the two has a disaster and presses the button, however slow the connection is.
@@ -527,7 +529,12 @@ test('online the server gives it to one of them, and everybody sees the same dis
   const me = f.race!.racers[f.you];
   expect(me.holds).toBe(true);
   expect(friends.find((q) => q !== f)!.race!.racers[f.you].holds).toBe(true);
-  for (let n = 0; n < 40 && !f.race!.pickups!.ready(me); n++) net.run(0.25);
+  // They may be too close to the front to call one down, so they hold back until somebody is far enough ahead.
+  for (let n = 0; n < 400 && !f.race!.pickups!.ready(me); n++) {
+    const { x, y, z } = me.vehicle.body.linvel();
+    me.vehicle.body.setLinvel({ x: x * 0.8, y, z: z * 0.8 }, true);
+    net.run(0.05);
+  }
   expect(f.race!.pickups!.ready(me)).toBe(true);
   f.race!.pickups!.call(me);
   // A lost packet can hold up either way.
