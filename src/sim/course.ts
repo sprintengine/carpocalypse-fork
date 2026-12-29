@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import type { Gap, Ground, Ledge, MapData, Net, Way } from './maps/map';
+import type { Gap, Ground, Ledge, MapData, Net, Side, Way } from './maps/map';
 import { clamp, lerp, noise, smoothstep } from './noise';
 import type { Route, Sample, World } from './track';
 
@@ -10,7 +10,8 @@ export interface Deck {
   z: number;
   /** No part of it is further than this from its middle. */
   reach: number;
-  rails: boolean;
+  /** On which side it has a rail, or true for both. */
+  rails: boolean | Side;
   legs: boolean;
   /** The legs that it stands on. */
   piers: { x: number; z: number; low: number; high: number }[];
@@ -182,7 +183,7 @@ export function buildNet(map: MapData, net: Net, land: Land): { routes: Route[];
     return parts.filter((samples) => samples.length > 1).map((samples) => {
       const mid = samples[samples.length >> 1];
       const reach = Math.max(...samples.map((p) => Math.hypot(p.x - mid.x, p.z - mid.z) + p.half)) + 5;
-      return { samples, x: mid.x, z: mid.z, reach, rails: ways[i].rails !== false, legs: ways[i].legs !== false, piers: [] };
+      return { samples, x: mid.x, z: mid.z, reach, rails: ways[i].rails ?? true, legs: ways[i].legs !== false, piers: [] };
     });
   });
   const edges = shape(map, ways, routes, land);
@@ -194,8 +195,8 @@ export function buildNet(map: MapData, net: Net, land: Land): { routes: Route[];
         const p = d.samples[i];
         const [x, z] = [p.x - p.tz * side * (p.half - 0.4), p.z + p.tx * side * (p.half - 0.4)];
         const k = Math.round((x + halfX) / cell) * (nz + 1) + Math.round((z + halfZ) / cell);
-        // No leg stands on the road below, or goes through another bridge.
-        const blocked = decks.some((o) => o !== d && Math.hypot(o.x - x, o.z - z) < o.reach && o.samples.some((q) => q.y < p.y && Math.hypot(q.x - x, q.z - z) < q.half + 1.5));
+        // No leg stands on the road below, or goes through a bridge, which may be a lower part of its own.
+        const blocked = decks.some((o) => Math.hypot(o.x - x, o.z - z) < o.reach && o.samples.some((q) => q.y < p.y - (o === d ? 4 : 0) && Math.hypot(q.x - x, q.z - z) < q.half + 1.5));
         if (edges[k] > 2.2 && !blocked) d.piers.push({ x, z, low: land.heights[k] - 1.5, high: p.y - 0.8 });
       }
     }
@@ -330,8 +331,8 @@ export function addDeckColliders(R: typeof RAPIER, world: RAPIER.World, decks: D
       };
       slab((w) => -w, (w) => w, -0.9, 0);
       if (!rails) continue;
-      slab((w) => -w, (w) => -w + 0.4, 0, 0.9);
-      slab((w) => w - 0.4, (w) => w, 0, 0.9);
+      if (rails !== 'right') slab((w) => -w, (w) => -w + 0.4, 0, 0.9);
+      if (rails !== 'left') slab((w) => w - 0.4, (w) => w, 0, 0.9);
     }
   }
 }

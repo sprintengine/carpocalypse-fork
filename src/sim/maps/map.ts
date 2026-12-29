@@ -128,8 +128,8 @@ export interface Way {
   /** The stretch that is a bridge. A way with more than one has them in `decks`. A gap may lie on a bridge. */
   deck?: [from: number, to: number];
   decks?: [from: number, to: number][];
-  /** False for bridges without a rail. */
-  rails?: boolean;
+  /** False for bridges without a rail. A side means that only that one has a rail. */
+  rails?: boolean | Side;
   /** False for bridges that hang, and stand on no legs. */
   legs?: boolean;
   /** What stands in the road, such as a tree: how far along, how far to the right of the middle, and its radius. Bots pass it on either side. The map places the thing itself. */
