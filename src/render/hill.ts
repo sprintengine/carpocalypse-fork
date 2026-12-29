@@ -57,7 +57,7 @@ const paint = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
       float tooth = abs(fract(vAt.x * 20.0) - 0.5) * 2.0;
       float inner = mix(0.88, 0.76 + 0.2 * tooth, uFoe * (1.0 - uFought));
       float alpha;
-      if (vAt.z > 0.0) alpha = 0.62 * pow(1.0 - vAt.z, 1.7) * mix(1.0, step(tooth, 0.62), uFoe * (1.0 - uFought));
+      if (vAt.z > 0.0) alpha = 0.62 * pow(max(1.0 - vAt.z, 0.0), 1.7) * mix(1.0, step(tooth, 0.62), uFoe * (1.0 - uFought));
       else {
         float edge = smoothstep(inner - 0.012, inner + 0.012, vAt.y);
         // A dark line keeps it apart from bright ground.
