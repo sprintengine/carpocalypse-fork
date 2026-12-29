@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { BUMPERS, PLACES } from '../sim/maps/carnivalways';
 import { beside, HUB, onLap, POND } from '../sim/maps/carnivalroute';
-import type { Route, Track } from '../sim/track';
+import { BOOTHS } from '../sim/maps/carnivalwalls';
+import type { Route, Sample, Track } from '../sim/track';
+import { raceTime } from './carnivalkit';
 import { dome } from './dome';
 import { clock } from './hell';
 import { around, deckMaterial, isMain, lipOf, paintMaterial, placeOn, roadEdges, roadPaint, routeOf } from './roadside';
@@ -225,23 +227,38 @@ export function carnivalPaint(track: Track): THREE.Mesh {
   return mesh(mat);
 }
 
-/** The two high roads: the roller coaster with its golden rails, and the striped roofs of the stalls. Both have arrows before the leap. */
+const { abs } = Math;
+/** The lift hill, where a chain runs between the rails, in metres of the lap. */
+const CHAIN = [300, 392];
+/** What `vDeck.z` is there. It is more than any way to a leap. */
+const PULLED = 4000;
+/** The high roads: the red roller coaster with its golden rails, the blue ramps that lead down from it and up again, and the striped roofs of the stalls. They have arrows before the leaps. */
 export function carnivalPiste(track: Track): THREE.Group {
   const mat = deckMaterial('carnivaldeck', /* glsl */ `
         float glow = 0.30, metal = 0.0;
         if (vDeck.y > 0.5) {
-          // vDeck: how far to the right, where the edge is, how far it still is to the leap, and how far along. The coaster counts from -1000.
-          bool ride = vDeck.w < 0.0; float v = ride ? vDeck.w + 2000.0 : vDeck.w, u = vDeck.x, inside = vDeck.y - abs(u), pu = fwidth(u) + 1e-3, pv = fwidth(v) + 1e-3;
+          // vDeck: how far to the right, where the edge is, how far it still is to the leap, and how far along. The coaster counts from -2000, and the ramps from -6000.
+          bool ride = vDeck.w < 0.0, ramp = vDeck.w < -3000.0; float v = ramp ? vDeck.w + 6000.0 : ride ? vDeck.w + 2000.0 : vDeck.w, u = vDeck.x, inside = vDeck.y - abs(u), pu = fwidth(u) + 1e-3, pv = fwidth(v) + 1e-3;
           vec3 c;
           if (ride) {
             float f = fract(v / 1.3), gap = smoothstep(0.76 - pv * 0.4, 0.80, f) * (1.0 - smoothstep(0.96, 1.0 + pv * 0.2, f)) * (1.0 - smoothstep(0.7, 1.6, pv));
-            c = mix(vec3(0.86,0.20,0.15), vec3(0.95,0.29,0.18), step(0.5, fract(floor(v / 1.3) * 0.5))) * (1.0 - 0.5 * gap);
+            float odd = step(0.5, fract(floor(v / 1.3) * 0.5));
+            c = (ramp ? mix(vec3(0.13,0.36,0.80), vec3(0.17,0.45,0.90), odd) : mix(vec3(0.86,0.20,0.15), vec3(0.95,0.29,0.18), odd)) * (1.0 - 0.5 * gap);
             // Two golden rails with a dark edge.
             float rail = abs(abs(u) - 2.1);
             c = mix(c, vec3(0.30,0.05,0.10), smoothstep(0.48 + pu, 0.48, rail));
             metal = smoothstep(0.30 + pu, 0.30, rail);
             c = mix(c, vec3(1.0,0.80,0.30), metal);
             glow = 0.20 + metal * 0.35;
+            // The chain of the lift hill runs up in a dark slot.
+            if (vDeck.z > 2500.0) {
+              float slot = smoothstep(0.62 + pu, 0.62, abs(u)), far = smoothstep(0.5, 1.4, pv);
+              float link = abs(fract((v - uRace * 5.0) / 1.5) - 0.5) * 2.0;
+              float steel = smoothstep(0.42 + pu, 0.42, abs(u)) * mix(smoothstep(0.30 - pv, 0.30 + pv, link) * (1.0 - 0.55 * smoothstep(0.20 + pu, 0.16, abs(u)) * step(0.55, link)), 0.6, far);
+              c = mix(c, vec3(0.10,0.05,0.12), slot);
+              c = mix(c, vec3(0.86,0.88,0.98), steel);
+              metal = max(metal, steel); glow = mix(glow, 0.30, slot);
+            }
           } else {
             float w = abs(fract(v / 10.0) - 0.5) * 2.0;
             c = mix(vec3(0.99,0.94,0.84), vec3(0.10,0.66,0.76), smoothstep(0.5 - pv * 0.2, 0.5 + pv * 0.2, w));
@@ -253,9 +270,19 @@ export function carnivalPiste(track: Track): THREE.Group {
           float w = fract((vDeck.z + abs(u) * 0.55) / 4.0), arrow = step(1.0, vDeck.z) * step(vDeck.z, 17.0) * step(0.6, inside);
           c = mix(c, mix(vec3(0.93,0.12,0.16), vec3(1.0,0.95,0.83), step(0.5, w)), arrow); glow = mix(glow, 0.40, arrow);
           diffuseColor.rgb = pow(c, vec3(2.0));
-        }`);
-  const [lip, ride] = [lipOf(track), new Set(track.routes.filter(isMain).flatMap((r) => r.samples))];
-  return buildPiste(track, { side: '#fff1d2', cap: '#ffcf3a', rail: '#c8202c', road: '#d23c1e', under: '#5a3a63', leg: '#e9e4f2', post: '#7a3bd0' }, undefined, { mat, kinds: (p) => [lip(p), ride.has(p) ? p.d - 2000 : p.d] });
+        }`, { uRace: raceTime });
+  const lip = lipOf(track);
+  const ride = track.routes.filter(isMain).flatMap((r) => r.samples);
+  const [main, cloth] = [new Set(ride), new Set(routeOf(track, BOOTHS.road).samples)];
+  const high = ride.filter((p) => p.deck);
+  // Where a ramp still lies in the coaster, only the coaster is seen.
+  const near = new Map<Sample, Sample[]>();
+  const sink = (p: Sample, x: number, z: number): number => {
+    if (main.has(p)) return 0;
+    if (!near.has(p)) near.set(p, high.filter((q) => abs(q.x - p.x) < 16 && abs(q.z - p.z) < 16 && abs(q.y - p.y) < 1.2));
+    return near.get(p)!.some((q) => abs((x - q.x) * q.tx + (z - q.z) * q.tz) < 1.2 && abs((z - q.z) * q.tx - (x - q.x) * q.tz) < q.half + 0.65) ? 0.16 : 0;
+  };
+  return buildPiste(track, { side: '#fff1d2', cap: '#ffcf3a', rail: '#c8202c', road: '#d23c1e', under: '#5a3a63', post: '#7a3bd0' }, undefined, { mat, sink, kinds: (p) => [main.has(p) && p.s > CHAIN[0] && p.s < CHAIN[1] ? PULLED : lip(p), main.has(p) ? p.d - 2000 : cloth.has(p) ? p.d : p.d - 6000] });
 }
 
 /** A place beside the lap, on the ground. */

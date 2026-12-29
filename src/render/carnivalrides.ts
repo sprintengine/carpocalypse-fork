@@ -2,60 +2,16 @@ import * as THREE from 'three';
 import { turnAt } from '../sim/fair';
 import { alongWay, BARREL, BOARDS, BOOTHS, booths, isDoor, MACHINE, machines, POSTS, postsAt, TUNNEL } from '../sim/maps/carnivalwalls';
 import { clamp, lerp, noise, rng } from '../sim/noise';
-import type { Deck } from '../sim/course';
 import type { Sample, Track } from '../sim/track';
 import type { Pool } from './carnival';
 import { type Bulb, Cloth, copies, joined, one, raceTime, shines, swag, two } from './carnivalkit';
 import { sheet, still } from './coastkit';
 import type { XYZ } from './kit';
-import { isMain, off, onto, placeOn, routeOf, type Where } from './roadside';
+import { off, onto, placeOn, routeOf, type Where } from './roadside';
 import { noiseTile } from './rock';
 
 const { abs, sin, cos, atan2, PI, max, sqrt } = Math;
 export interface Gather { k: Cloth; lights: Bulb[]; glows: { x: number; y: number; z: number; size: number; colour: string; much?: number }[]; pools: Pool[] }
-
-/** White timber with crosses under the coaster, bulbs along its sides, and golden arches over its crests. */
-export function coaster(track: Track, g: Gather, phone: boolean): void {
-  const main = new Set(track.routes.filter(isMain).flatMap((r) => r.samples));
-  for (const d of track.decks) if (main.has(d.samples[0])) timber(track, d, g, phone);
-}
-function timber(track: Track, deck: Deck, { k, lights, glows }: Gather, phone: boolean): void {
-  const rows: { p: Sample; low: number }[] = [];
-  for (let i = 3; i < deck.samples.length - 3; i += 6) rows.push({ p: deck.samples[i], low: track.heightAt(deck.samples[i].x, deck.samples[i].z) });
-  const wide = (p: Sample): number => p.half - 0.4;
-  rows.forEach(({ p, low }, i) => {
-    const high = p.y - low;
-    const w = wide(p);
-    // Nobody can drive between the legs, but everybody can drive under the beams.
-    const from = 4.6 - high;
-    if (high > 5) {
-      const top = -1;
-      k.rod(0.16, off(p, -w, from), off(p, w, from), '#efeaf6', 0.14, 4);
-      k.rod(0.13, off(p, -w, from), off(p, w, top), '#dcd4ea', 0.14, 4).rod(0.13, off(p, w, from), off(p, -w, top), '#dcd4ea', 0.14, 4);
-    }
-    const next = rows[i + 1];
-    if (!next || high < 5 || next.p.y - next.low < 5) return;
-    const from2 = 4.6 - (next.p.y - next.low);
-    for (const s of [-1, 1]) {
-      k.rod(0.15, off(p, s * w, from), off(next.p, s * w, from2), '#efeaf6', 0.14, 4);
-      k.rod(0.12, off(p, s * w, from), off(next.p, s * w, -1), '#dcd4ea', 0.14, 4).rod(0.12, off(p, s * w, -1), off(next.p, s * w, from2), '#dcd4ea', 0.14, 4);
-    }
-  });
-  deck.samples.forEach((p, i) => {
-    if (i % 2) return;
-    for (const s of [-1, 1]) { const [x, y, z] = off(p, s * (p.half + 0.45), 1.15); lights.push({ x, y, z, k: i / 2 + 900, size: 1.05 }); }
-  });
-  // An arch stands on the rails at every crest.
-  const crests = deck.samples.filter((p, i) => i > 12 && i < deck.samples.length - 8 && p.y > Math.max(...deck.samples.slice(max(0, i - 9), i).map((q) => q.y)) && p.y >= Math.max(...deck.samples.slice(i, i + 10).map((q) => q.y)) && p.y > deck.samples[i - 9].y + 0.8);
-  crests.forEach((p, n) => {
-    const m = onto(p);
-    const w = p.half + 0.55;
-    const arc = Array.from({ length: 13 }, (_, i): XYZ => { const a = (i / 12) * PI; return [cos(a) * w, 0.6 + sin(a) ** 0.8 * 9.2, 0]; });
-    k.within(m, (q) => q.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arc.map((c) => new THREE.Vector3(...c))), phone ? 14 : 24, 0.28, 6), ['#ff4fa0', '#38e1ee', '#ffd23c'][n % 3], 0.8));
-    for (let i = 0; i <= 18; i++) { const a = (i / 18) * PI; const c = new THREE.Vector3(cos(a) * w, 0.6 + sin(a) ** 0.8 * 9.2 + 0.35, 0).applyMatrix4(m); lights.push({ x: c.x, y: c.y, z: c.z, k: i, size: 1.35, colour: n % 3 }); }
-    glows.push({ x: p.x, y: p.y + 7, z: p.z, size: 15, colour: ['#ff4fa0', '#38e1ee', '#ffd23c'][n % 3], much: 0.16 });
-  });
-}
 
 /** A row of stalls stands under the striped roofs that people drive on. */
 export function roofs(track: Track, { k, lights, pools }: Gather): void {

@@ -24,8 +24,8 @@ export const BUMPERS: readonly (readonly [d: number, lane: number])[] = [[1436, 
 export const BUMPER = 1.5;
 /** Where popcorn lies deep on the main road. */
 export const CORN: readonly (readonly [from: number, to: number])[] = [[200, 226], [1364, 1388], [2190, 2216]];
-/** The boost strips of the main road, with how far to the right they lie. Those at the foot of a hill pull everybody up. */
-const STRIPS = [[296, -2.6], [296, 2.6], [948, 2.6], [1606, -2.6], [1606, 2.6], [1986, 0]];
+/** The boost strips of the main road, with how far to the right they lie. Those on a hill pull everybody up. The pit lane is on the left before the second one. */
+const STRIPS = [[300, 2.6], [338, -2.6], [948, 2.6], [1606, -2.6], [1606, 2.6], [1986, 0]];
 /** Where the main road is a bridge. */
 const DECKS: Partial<Record<Place, [from: number, to: number]>> = { clown: [286, 540], dip: [540, 935], valley: [935, 1356], spin: [1642, 1982.5], bend: [1982.5, 2085] };
 /** The leap over the gap in the coaster. */
@@ -69,7 +69,7 @@ const [DOWN, UP]: [number, number][][] = [[[0, 6.5], [58, 6.5], [72, SIDE]], [[-
 /** On the ground a road leads past the rides below each part of the coaster. Whoever falls off lands beside it. Two narrow ones high up are quicker. */
 const LANES: Lane[] = [
   // Through the mouth of the clown, outside the lift hill.
-  { name: 'mouth', from: 'clown', colour: LINES.cut, half: SIDE, off: [16, 22], on: [16, 24], bends: [[6, 226, 22], [172, 226, 26], [172, 138, 26]], high: [[8, LOW], [-88, LOW], [-46, HOP]], decks: [[-80, 0]], guards: [{ from: 279, to: 331, side: 'right' }], widths: UP },
+  { name: 'mouth', from: 'clown', colour: LINES.cut, half: SIDE, off: [16, 22], on: [16, 24], bends: [[20, 238, 22], [174, 238, 26], [174, 138, 26]], high: [[8, LOW], [-88, LOW], [-46, HOP]], decks: [[-80, 0]], guards: [{ from: 279, to: 331, side: 'right' }], widths: UP },
   { name: 'teacups', from: 'dip', colour: LINES.side, half: SIDE, off: [16, 18], on: [22, 15], bends: [[46, 80, 15], [46, 30, 15], [80, 30, 14], [96, 48, 14], [132, 48, 15]], high: [[24, HOP], [66, LOW], [-66, LOW], [-34, HOP]], decks: [[0, 58], [-59, 0]], guards: [{ from: 19, to: 57, side: 'right' }], widths: [...DOWN, ...UP] },
   { name: 'ghost train', from: 'valley', colour: LINES.cut, half: SIDE, off: [16, 15], on: [24, 22], bends: [[96, -48, 30], [122, -92, 26], [98, -178, 26], [-36, -178, 26], [-36, -72, 26]], high: [[26, HOP], [70, LOW]], decks: [[0, 62]], guards: [{ from: 27, to: 61, side: 'left' }], widths: DOWN },
   { name: 'hoopla', from: 'spin', colour: LINES.side, half: SIDE, off: [25, 20], on: [26, 20], bends: [[-136, -4, 20], [-136, -88, 17], [-170, -88, 17], [-170, -50, 17], [-204, -50, 17], [-204, -84, 14]], high: [[8, LOW], [-130, LOW], [-88, HOP]], decks: [[-122, 0]], guards: [{ from: 246, to: 312, side: 'right' }, { from: 236, to: 270, side: 'left' }], widths: UP },

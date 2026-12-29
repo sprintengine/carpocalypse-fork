@@ -264,9 +264,10 @@ export function buildAlps(): THREE.Group {
 const MARK = { none: '#ff7a12', red: '#ee2a22', black: '#1d1e24', park: '#ff7a12', cut: '#ffd21f' };
 
 /** The colours of the bridges: the outside, the top of the rail, its inside, the road and the bottom. */
-export interface Planks { side: string; cap: string; rail: string; road: string; under: string; leg: string; post?: string }
-/** Another look for the bridges. The shader reads `aDeck`: how far right of the middle, the edge of the road, and two numbers from `kinds`. The edge is 0 off the road. */
-export interface DeckLook { mat: THREE.Material; kinds: (p: Sample) => [number, number] }
+/** Without a colour for them, the map draws the legs itself. */
+export interface Planks { side: string; cap: string; rail: string; road: string; under: string; leg?: string; post?: string }
+/** Another look for the bridges. The shader reads `aDeck`: how far right of the middle, the edge of the road, and two numbers from `kinds`. The edge is 0 off the road. `sink` is how much lower a corner is drawn, where two bridges lie in each other. */
+export interface DeckLook { mat: THREE.Material; kinds: (p: Sample) => [number, number]; sink?: (p: Sample, x: number, z: number) => number }
 const WOOD: Planks = { side: '#8a5630', cap: '#f1f6fc', rail: '#a5693c', road: '#d9e6f4', under: '#6d4124', leg: '#7d4d2a' };
 
 /**
@@ -316,7 +317,8 @@ export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => T
         const [h, h2] = own ? [guardAt(d.samples, i - 1, own) / GUARD, guardAt(d.samples, i, own) / GUARD] : [1, 1];
         const point = (p: Sample, to: number, less: number, u: number): number[] => {
           const s = to * (p.half + 0.6 - less);
-          return [p.x - p.tz * s, p.y + s * (p.tilt ?? 0) + u + (u === 0 ? 0.02 : 0), p.z + p.tx * s];
+          const [x, z] = [p.x - p.tz * s, p.z + p.tx * s];
+          return [x, p.y + s * (p.tilt ?? 0) + u + (u === 0 ? 0.02 : 0) - (deck?.sink?.(p, x, z) ?? 0), z];
         };
         const [a, b, c, e] = [point(d.samples[i - 1], side, inset, up * h), point(d.samples[i], side, inset, up * h2), point(d.samples[i - 1], side2, inset2, up2 * h), point(d.samples[i], side2, inset2, up2 * h2)];
         pos.push(...a, ...b, ...c, ...c, ...b, ...e);
@@ -337,8 +339,10 @@ export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => T
     const mesh = new THREE.Mesh(geo, deck?.mat ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
+    const { leg } = planks;
+    if (!leg) continue;
     const legs = new Kit();
-    for (const p of d.piers) legs.cyl(0.55, p.high - p.low, [p.x, (p.low + p.high) / 2, p.z], planks.leg);
+    for (const p of d.piers) legs.cyl(0.55, p.high - p.low, [p.x, (p.low + p.high) / 2, p.z], leg);
     if (d.piers.length) group.add(legs.build());
   }
   return group;

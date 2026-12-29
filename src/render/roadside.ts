@@ -116,18 +116,19 @@ export function paintMaterial(name: string, colour: string): THREE.MeshStandardM
 }
 
 /** The material for the bridges. `colour` changes `diffuseColor`, and may change `glow` and `metal`. It reads `vDeck`: how far to the right, where the edge is or 0 off the road, and the two numbers from `kinds`. */
-export function deckMaterial(name: string, colour: string): THREE.MeshStandardMaterial {
+export function deckMaterial(name: string, colour: string, uniforms: Record<string, THREE.IUniform<number>> = {}): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide });
   // Only the bottom casts the shadow, and it is the front of its triangles. With both sides the road would lie in its own.
   mat.shadowSide = THREE.FrontSide;
   mat.customProgramCacheKey = () => name;
   mat.onBeforeCompile = (s) => {
-    s.uniforms.uTile = { value: noiseTile() };
+    Object.assign(s.uniforms, uniforms, { uTile: { value: noiseTile() } });
+    const more = Object.keys(uniforms).map((k) => ` uniform float ${k};`).join('');
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aDeck; varying vec4 vDeck;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDeck = aDeck;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vDeck; uniform sampler2D uTile;')
+      .replace('#include <common>', `#include <common>\nvarying vec4 vDeck; uniform sampler2D uTile;${more}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${colour}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.28, metal);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * glow;');
