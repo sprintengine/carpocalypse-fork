@@ -465,7 +465,7 @@ npm run balance -- hill frost        # one arena of King of the Hill, with how o
 ```
 
 This plays whole matches between bots, without a screen and faster than real time, and prints a table for each map. It is not part of `npm test`,
-because it takes minutes. Bots drive light cars and people drive heavy ones, so every map is played twice: with bots as they are, and with half of
+because it takes minutes. In the arena games bots still drive light cars and people drive heavy ones, so every map is played twice: with bots as they are, and with half of
 the cars as heavy as those of people. Behind each share, the brackets say where the true one probably lies. A match that never ends is named with its seed, and does not count.
 Where there is no room for all bots, as in a game between two teams, other ones come to every match. The game itself always brings the same few there.
 

@@ -1,7 +1,7 @@
 /**
- * What makes the cars of people feel heavy. Every push on a car grows with its mass, so more mass alone would change nothing
+ * What makes a car feel heavy. Every push on a car grows with its mass, so more mass alone would change nothing
  * about how it drives. Weight shows in how it falls, settles, turns and rolls on. Races have all of it. In the test yard
- * each part can be on by itself. The cars have it with Rally Pro only, so the bots have none of it. A bike that somebody rides falls
+ * each part can be on by itself. The cars have it with Rally Pro only: everybody in a race, and people everywhere, but not yet the bots of the arena games. A bike that somebody rides falls
  * as fast as the cars, and is otherwise as it was.
  *
  * - `fall`: it comes down sooner, and floats less over crests and jumps. The tyres hold as well as before.

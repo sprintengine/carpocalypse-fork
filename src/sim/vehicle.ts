@@ -288,7 +288,7 @@ export class Vehicle {
   dazed = 0;
   /** The wheels that have come off, with one bit for each. */
   lost = 0;
-  /** A bot that is catching up gets a little more than 1, and one that is far ahead gets a little less. */
+  /** How hard the engine pulls and how fast it goes at most, compared with normal. In a race it is the same for everybody. */
   boost = 1;
   /** How fast the rules of the game let it go, with a boost or without, compared with normal. */
   limit = 1;
