@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { underCliff, type Cliff } from '../sim/cliffs';
 import type { Prop } from '../sim/props';
+import { nearestOf } from '../sim/nearest';
 import { WATER_Y, type Track, type World } from '../sim/track';
 import type { Mirror } from './mirror';
 import { noiseTile, type Shade, SUN_DIR } from './rock';
@@ -35,16 +36,14 @@ function riverPicture(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade
   const rocks = props.filter((p) => p.kind === 'rock' && p.y < WATER_Y + 1 && p.y + p.scale * 0.6 > WATER_Y && wet(p, p.scale));
   // Water stands still on a map that has no river.
   const pts = track.river.length ? track.river : [{ x: 1e6, y: 0, z: 0 }];
+  const nearest = nearestOf(pts.map((p) => [p.x, p.z]));
   const pool = foot ?? pts[0];
   for (let i = 0; i < w; i++) {
     for (let j = 0; j < h; j++) {
       const [x, z] = [i + 0.5 - track.world.halfX, j + 0.5 - track.world.halfZ];
       if (track.heightAt(x, z) > WATER_Y + 1.5) continue;
-      let [best, at] = [Infinity, 0];
-      for (let k = 0; k < pts.length; k++) {
-        const d = (pts[k].x - x) ** 2 + (pts[k].z - z) ** 2;
-        if (d < best) [best, at] = [d, k];
-      }
+      const at = nearest(x, z);
+      const best = (pts[at].x - x) ** 2 + (pts[at].z - z) ** 2;
       const [a, b] = [pts[Math.max(0, at - 2)], pts[Math.min(pts.length - 1, at + 2)]];
       const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
       // The middle of the river is faster than its edges.

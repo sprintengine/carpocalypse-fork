@@ -237,7 +237,12 @@ export interface Racer {
 }
 
 let ready: Promise<void> | null = null;
-export const initPhysics = (): Promise<void> => (ready ??= RAPIER.init());
+/** In a browser the engine is a download of its own, and a weak connection may drop it, so it gets a few more tries. */
+const load = (tries: number): Promise<void> => RAPIER.init().catch((e: unknown) => {
+  if (!tries) throw e;
+  return new Promise((r) => setTimeout(r, 1000)).then(() => load(tries - 1));
+});
+export const initPhysics = (): Promise<void> => (ready ??= load(4));
 
 /** The number of the square of the land that a place is in. A square is 8 metres wide. */
 const squareOf = (x: number, z: number): number => Math.floor(x / 8) * 10_000 + Math.floor(z / 8);
