@@ -303,11 +303,15 @@ export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => T
       : [[-1, 0, -0.9, outside], [-1, 0, 0, road], [1, 0, 0, outside], [1, 0, -0.9, under]];
     const [pos, col, way]: number[][] = [[], [], []];
     for (let i = 1; i < d.samples.length; i++) {
-      line.forEach(([side, inset, up, colour], j) => {
-        const [side2, inset2, up2] = line[(j + 1) % line.length];
+      const { guard } = d.samples[i];
+      const to = guard === 'left' ? -1 : 1;
+      // A rail on a part of the bridge stands on the outline.
+      const own = guard && d.samples[i - 1].guard === guard ? ([[to, 0, 0, outside], [to, 0, 0.9, cap], [to, 0.4, 0.9, rail], [to, 0.4, 0, rail]] as typeof line) : [];
+      const sides = [...line.map((c, j) => [c, line[(j + 1) % line.length]] as const), ...own.slice(1).map((c, j) => [own[j], c] as const)];
+      sides.forEach(([[side, inset, up, colour], [side2, inset2, up2]]) => {
         const point = (p: Sample, to: number, less: number, u: number): number[] => {
           const s = to * (p.half + 0.6 - less);
-          return [p.x - p.tz * s, p.y + u + (u === 0 ? 0.02 : 0), p.z + p.tx * s];
+          return [p.x - p.tz * s, p.y + s * (p.tilt ?? 0) + u + (u === 0 ? 0.02 : 0), p.z + p.tx * s];
         };
         const [a, b, c, e] = [point(d.samples[i - 1], side, inset, up), point(d.samples[i], side, inset, up), point(d.samples[i - 1], side2, inset2, up2), point(d.samples[i], side2, inset2, up2)];
         pos.push(...a, ...b, ...c, ...c, ...b, ...e);

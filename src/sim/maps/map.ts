@@ -130,6 +130,13 @@ export interface Way {
   decks?: [from: number, to: number][];
   /** False for bridges without a rail. A side means that only that one has a rail. */
   rails?: boolean | Side;
+  /** Rails on parts of a bridge that has none otherwise, where a fall would be unfair. */
+  guards?: { from: number; to: number; side: Side }[];
+  /**
+   * How far the road tilts across at some distances along it, in degrees. It is positive where its right side is lower, as in a
+   * bend to the right. In between it changes evenly, so the points should lie close together. The middle stays as high as `points` say.
+   */
+  rolls?: [d: number, degrees: number][];
   /** False for bridges that hang, and stand on no legs. */
   legs?: boolean;
   /** What stands in the road, such as a tree: how far along, how far to the right of the middle, and its radius. Bots pass it on either side. The map places the thing itself. */
@@ -159,6 +166,11 @@ export interface Way {
  */
 export interface Net {
   loop?: boolean;
+  /**
+   * Whoever falls off a bridge goes on on the road below it when they come down so many metres beside that one at most. Without
+   * it they are put back on the bridge, unless they hit the other road.
+   */
+  catches?: number;
   ways: Way[];
   /** How far along the race each place is, in metres. The first way starts at 0. */
   places: Record<string, number>;

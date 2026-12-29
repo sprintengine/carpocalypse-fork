@@ -3,40 +3,34 @@ import { type Bend, LapLine, type Mid, type Table, type XZ } from './lapline';
 export { STEP, type Bend, type Mid, type Table } from './lapline';
 
 /**
- * The road round Night Carnival. Everything on that map is measured along it, from 0 to `LAP`. The lap goes against the clock as
- * seen from above: past the stalls and round the clown, up onto the hill, down past the helter-skelter, between the teacups,
- * round the foot of the big wheel and past the dodgems to the duck pond.
+ * The road round Night Carnival. Everything on that map is measured along it, from 0 to `LAP`. Most of it is the track of a roller
+ * coaster. The lap goes against the clock as seen from above: past the stalls, up the lift hill, down the first drop, over two humps and
+ * round below them, up and round the helter-skelter, past the dodgems on the ground, up again for the leap, and down into the duck pond.
  */
 
 /** Half of the size of the land. */
-export const HALF: [x: number, z: number] = [460, 290];
-/** The big wheel stands here, and the road goes half round it. */
+export const HALF: [x: number, z: number] = [400, 290];
+/** The big wheel stands here, inside the bend of the road past the dodgems. */
 export const HUB: readonly [x: number, z: number] = [-33, -8];
-/** The duck pond, which is wider than it is long. It is so shallow that people drive through it, and its water stands `full` metres below its bank. The big wheel ends in it. */
-export const POND = { x: -291, z: 100, r: 24, flat: 1.4, deep: 1.7, full: 0.7 };
+/** The duck pond, which is longer than it is wide. The last drop of the coaster ends in it. It is so shallow that people drive through it, and its water stands `full` metres below its bank. The big wheel ends in it. */
+export const POND = { x: -290, z: 80, r: 21, flat: 0.75, deep: 1.7, full: 0.7 };
 /** How long the lap is, in metres of the race. The drawn line is as long. */
-export const LAP = 2270;
+export const LAP = 2250;
 /** Where the start line is. */
-export const START = 56;
+export const START = 52;
 
 /** The corners of the road, and how tight it goes round each of them. */
 const CORNERS: readonly Bend[] = [
   // The gate, and a double bend between the stalls. The second road from the start does the same on the other side.
-  [-280, 190], [-162, 190, 26], [-140, 150, 26], [-104, 150, 26], [-82, 190, 30], [-55, 206, 40], [-15, 206],
-  // A hairpin round a tent, while the short cut goes through the clown.
-  [30, 206, 20], [30, 150, 15], [60, 150, 15], [60, 192, 24], [108, 192, 28], [134, 152, 28], [168, 152],
-  // A hairpin up the hill, and along its top.
-  [282, 152, 18], [282, 116, 18], [240, 116, 22], [240, 80, 45], [255, 45, 40], [240, 10, 40], [240, -15],
-  // Down on a dam that winds.
-  [270, -62, 40], [270, -162, 21], [226, -162, 20], [226, -121, 20], [183, -121, 20], [183, -187, 22], [75, -187],
-  // Between the teacups.
-  [22, -187, 23], [22, -140, 23], [68, -140, 23], [68, -92, 23], [1, -92, 28], [1, -40],
-  // Round the big wheel, and back beside it.
-  [1, 26, 34], [-67, 26, 34], [-67, -34, 20], [-107, -34, 20], [-107, 0],
-  // The dodgems.
-  [-107, 62, 30], [-160, 82, 32], [-203, 20, 34], [-258, 8],
-  // Round the pond.
-  [-318, -5, 32], [-332, 90, 80], [-330, 190, 28],
+  [-255, 190], [-162, 190, 26], [-140, 150, 26], [-104, 150, 26], [-82, 190, 30], [-55, 206, 40], [-15, 206],
+  // Up the lift hill, down the first drop and over the humps, and round below the second one.
+  [150, 206, 30], [150, -83, 38], [226, -83, 38], [226, -7, 38], [75, -7, 34],
+  // One and a half times round the tower.
+  [75, -123, 28], [19, -123, 28], [19, -67, 28], [75, -67, 28], [75, -123, 28], [19, -123, 28],
+  // Past the foot of the big wheel and the dodgems.
+  [19, 42, 32], [-45, 42, 26], [-62, 82, 26], [-110, 82, 28],
+  // Up again, over the leap and down into the pond.
+  [-110, -125, 40], [-290, -125, 42], [-290, 190, 30],
 ];
 
 const line = new LapLine(CORNERS, LAP, true);
@@ -62,8 +56,19 @@ export function climb(table: Table, d: number): number {
   return sum / 9;
 }
 
-/** How high the lawns lie, and the top of the hill. */
-export const [LOW, TOP] = [8, 22];
+/** How high the lawns lie. */
+export const LOW = 8;
 /** How high the road lies. */
-const HILLS: Table = [[0, LOW], [608, LOW], [820, TOP], [912, TOP], [1158, 9], [1342, 9], [1452, LOW], [LAP, LOW]];
+const HILLS: Table = [
+  // The lift hill, its top, and the first drop.
+  [0, LOW], [318, LOW], [376, 35], [470, 34.5], [508, 8.6], [559, 8.3],
+  // Two humps, the second one higher because the road goes through below it, and the loop back.
+  [588, 15.5], [614, 9.5], [641, 18.5], [672, 11], [800, 10.5], [880, 8.3],
+  // Up to the top of the tower and round it, down to the dodgems.
+  [955, 8.3], [1042, 26.5], [1318, 9.2], [1345, LOW],
+  // Up again, the leap, and down from its landing.
+  [1634, LOW], [1680, 27], [1760, 28], [1822, 27.5], [1846, 22], [1880, 14], [1950, 8.6], [2008, 8.4],
+  // The last hill, and the drop through the pond.
+  [2046, 24.5], [2056, 24.5], [2079, 7.6], [2095, 6.7], [2135, 6.7], [2152, LOW], [LAP, LOW],
+];
 export const hill = (d: number): number => climb(HILLS, d);

@@ -13,6 +13,8 @@ export interface Deck {
   /** On which side it has a rail, or true for both. */
   rails: boolean | Side;
   legs: boolean;
+  /** It passes above itself, so the place on it that is nearest from above may be overhead. */
+  coils: boolean;
   /** The legs that it stands on. */
   piers: { x: number; z: number; low: number; high: number }[];
 }
@@ -39,6 +41,14 @@ export function widthAt(way: Way, d: number): number {
   if (i < 0) return list[list.length - 1][1];
   const [a, b] = [list[i - 1], list[i]];
   return lerp(a[1], b[1], (d - a[0]) / (b[0] - a[0]));
+}
+
+/** How much higher a tilted road gets for each metre to the right, at a distance along it. */
+function tiltAt(rolls: [d: number, degrees: number][], d: number): number {
+  const i = rolls.findIndex((q) => q[0] > d);
+  const [a, b] = i < 0 ? [rolls[rolls.length - 1], rolls[rolls.length - 1]] : [rolls[Math.max(0, i - 1)], rolls[i]];
+  const degrees = a === b ? a[1] : lerp(a[1], b[1], clamp((d - a[0]) / (b[0] - a[0]), 0, 1));
+  return -Math.tan((degrees * Math.PI) / 180);
 }
 
 /** How much of each kind of ground there is at a distance along a way. The parts add up to 1. */
@@ -118,10 +128,15 @@ function sample(way: Way, s0: number, s1: number, grip: (x: number, z: number) =
     for (const p of samples) if (!p.solid && p.d > lip.d && p.d < land.d) p.y = lerp(lip.y - slope, land.y, (p.d - lip.d) / (land.d - lip.d));
   }
   for (const [from, to] of decksOf(way)) for (const p of samples) if (p.d >= from && p.d <= to) p.deck = true;
+  for (const { from, to, side } of way.guards ?? []) for (const p of samples) if (p.d >= from && p.d <= to) p.guard = side;
+  if (way.rolls?.length) for (const p of samples) p.tilt = tiltAt(way.rolls, p.d);
   samples.forEach((p, i) => {
     const [a, b] = [samples[Math.max(0, i - 5)], samples[Math.min(count, i + 5)]];
-    const turn = Math.abs(Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz));
-    p.vmax = clamp(Math.sqrt((9.5 * grip(p.x, p.z) * (p.grip ?? 1)) / (turn / (b.d - a.d) + 1e-4)), 11, 60);
+    const right = Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz);
+    const turn = Math.abs(right);
+    // Where the road tilts into the bend, everybody's weight helps them round it.
+    const lean = p.tilt ? Math.max(-6, -p.tilt * Math.sign(right) * 12) : 0;
+    p.vmax = clamp(Math.sqrt((9.5 * grip(p.x, p.z) * (p.grip ?? 1) + lean) / (turn / (b.d - a.d) + 1e-4)), 11, 60);
   });
   const posts = way.posts?.map(({ d, lane, r }) => ({ s: lerp(s0, s1, d / total), lane, r }));
   return { name: way.name, closed: false, samples, step, s0, s1, next: [], prev: [], posts, start: way.start };
@@ -183,7 +198,7 @@ export function buildNet(map: MapData, net: Net, land: Land): { routes: Route[];
     return parts.filter((samples) => samples.length > 1).map((samples) => {
       const mid = samples[samples.length >> 1];
       const reach = Math.max(...samples.map((p) => Math.hypot(p.x - mid.x, p.z - mid.z) + p.half)) + 5;
-      return { samples, x: mid.x, z: mid.z, reach, rails: ways[i].rails ?? true, legs: ways[i].legs !== false, piers: [] };
+      return { samples, x: mid.x, z: mid.z, reach, rails: ways[i].rails ?? true, legs: ways[i].legs !== false, coils: samples.some((p, a) => samples.some((q, b) => b > a + 20 && Math.hypot(p.x - q.x, p.z - q.z) < p.half + q.half)), piers: [] };
     });
   });
   const edges = shape(map, ways, routes, land);
@@ -197,7 +212,7 @@ export function buildNet(map: MapData, net: Net, land: Land): { routes: Route[];
         const k = Math.round((x + halfX) / cell) * (nz + 1) + Math.round((z + halfZ) / cell);
         // No leg stands on the road below, or goes through a bridge, which may be a lower part of its own.
         const blocked = decks.some((o) => Math.hypot(o.x - x, o.z - z) < o.reach && o.samples.some((q) => q.y < p.y - (o === d ? 4 : 0) && Math.hypot(q.x - x, q.z - z) < q.half + 1.5));
-        if (edges[k] > 2.2 && !blocked) d.piers.push({ x, z, low: land.heights[k] - 1.5, high: p.y - 0.8 });
+        if (edges[k] > 2.2 && !blocked) d.piers.push({ x, z, low: land.heights[k] - 1.5, high: p.y + side * (p.half - 0.4) * (p.tilt ?? 0) - 0.8 });
       }
     }
   }
@@ -237,7 +252,7 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
       const free = (q: Sample | undefined): boolean => !!q && (!q.solid || !!q.deck);
       if (p.deck) {
         each(p, p.half + 3, (k, dx, dz) => {
-          if (Math.abs(dx * p.tx + dz * p.tz) < 1.5) under[k] = Math.min(under[k], p.y - 1.4);
+          if (Math.abs(dx * p.tx + dz * p.tz) < 1.5) under[k] = Math.min(under[k], p.y - 1.4 + (p.tilt ? p.tilt * (dz * p.tx - dx * p.tz) : 0));
         });
         return;
       }
@@ -272,9 +287,9 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
         const e = Math.hypot(dx, dz) - p.half;
         // Past the end of a road its slope goes on. A level end would be a step in the road that comes next.
         const past = along > end - p.d || along < -p.d ? 14 : 1.5;
-        const y = p.y + clamp(along, -past, past) * rise;
-        const wide = thin ? 1.6 : ways[r].bank ?? 5.5;
         const side = dx * -p.tz + dz * p.tx;
+        const y = p.y + clamp(along, -past, past) * rise + (p.tilt ? p.tilt * clamp(side, -p.half - 1, p.half + 1) : 0);
+        const wide = thin ? 1.6 : ways[r].bank ?? 5.5;
         if (r1[k] === r) {
           if (e < e1[k]) [e1[k], y1[k], bank1[k], across[k], i1[k]] = [e, y, wide, Math.min(30, Math.abs(side)), i];
         } else if (e < e1[k]) {
@@ -324,12 +339,15 @@ export function addDeckColliders(R: typeof RAPIER, world: RAPIER.World, decks: D
       const slab = (from: (w: number) => number, to: (w: number) => number, low: number, high: number): void => {
         const pts = [samples[i - 1], samples[i]].flatMap((p) => [from, to].flatMap((f) => [low, high].flatMap((up) => {
           const side = f(p.half + 0.6);
-          return [p.x - p.tz * side, p.y + up, p.z + p.tx * side];
+          return [p.x - p.tz * side, p.y + up + side * (p.tilt ?? 0), p.z + p.tx * side];
         })));
         const hull = R.ColliderDesc.convexHull(new Float32Array(pts));
         if (hull) world.createCollider(hull.setFriction(0.5).setCollisionGroups(groups));
       };
       slab((w) => -w, (w) => w, -0.9, 0);
+      const guard = samples[i - 1].guard === samples[i].guard ? samples[i].guard : undefined;
+      if (guard === 'left') slab((w) => -w, (w) => -w + 0.4, 0, 0.9);
+      if (guard === 'right') slab((w) => w - 0.4, (w) => w, 0, 0.9);
       if (!rails) continue;
       if (rails !== 'right') slab((w) => -w, (w) => -w + 0.4, 0, 0.9);
       if (rails !== 'left') slab((w) => w - 0.4, (w) => w, 0, 0.9);

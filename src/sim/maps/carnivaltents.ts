@@ -29,19 +29,10 @@ const CLOTH = [['#d8283f', '#f3e8d2'], ['#1f9fc4', '#f3e8d2'], ['#7a3bd0', '#ffd
 export const ROOM = 6;
 /** These stand inside bends, so that nobody cuts them. */
 export const CORNERS: readonly (readonly [x: number, z: number, r: number])[] = [
-  [-122, 179, 11], [-122, 233, 11], [92, 166, 13], [-141, 53, 7],
+  [-122, 179, 11], [-122, 233, 11],
 ];
 /** Rows of stalls, each from one place to another one. They stand wherever a way across the lawns would be much shorter than the road. */
-export const ROWS: readonly (readonly [ax: number, az: number, bx: number, bz: number])[] = [
-  // In the hairpin beside the clown, and between it and his road.
-  [45, 165, 45, 205], [50, 207, 106, 207],
-  // In the hairpin up the hill, and in both bends of the dam.
-  [222, 134, 268, 134], [248, -146, 248, -96], [204.5, -202, 204.5, -138],
-  // Between the teacups.
-  [34, -164, 92, -164], [90, -160, 90, -127], [6, -166, 6, -122], [12, -116, 52, -116],
-  // Beside the big wheel, in the bend behind it, and before the dodgems.
-  [-14, -46, -52, -46], [-33, -41, -33, -19], [-87, -24, -87, 32], [-122, -50, -122, 18],
-];
+export const ROWS: readonly (readonly [ax: number, az: number, bx: number, bz: number])[] = [];
 const { hypot } = Math;
 
 let made: Tent[] | null = null;

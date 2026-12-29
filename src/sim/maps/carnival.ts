@@ -19,7 +19,7 @@ import { TEXT } from '../../text';
 /** The tar holds as well as dry dirt, because the roads wind so much. */
 const GRIP = 1;
 /** The merry-go-round is here on the main road, and this big. */
-export const FLOOR = { d: 1375, r: 15 };
+export const FLOOR = { d: 1572, r: 13 };
 
 let net: Net | null = null;
 let fair: Fair | null = null;
@@ -63,7 +63,7 @@ export const carnival: MapData = {
   half: HALF,
   look: 'carnival',
   get net() {
-    return (net ??= { loop: true, ways: carnivalWays(), places: { ...PLACES, [YARD]: 0 }, finish: LAP });
+    return (net ??= { loop: true, ways: carnivalWays(), places: { ...PLACES, [YARD]: 0 }, finish: LAP, catches: 24 });
   },
   get fair() {
     return (fair ??= rides());

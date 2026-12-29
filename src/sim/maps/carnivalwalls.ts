@@ -10,15 +10,15 @@ import { carnivalWays, CORN } from './carnivalways';
  */
 
 /** The ghost train goes through a tunnel from here to there along its road. Its walls stand between `half` and `out` metres from the middle of the road, and are `high` metres high. */
-export const TUNNEL = { road: 'ghost train', from: 96, to: 214, half: 6.7, out: 7.5, high: 9, piece: 8 };
+export const TUNNEL = { road: 'ghost train', from: 150, to: 214, half: 6.7, out: 7.5, high: 9, piece: 8 };
 /** Two of every three pieces of its walls are open doors, so that whoever gets lost beside it can drive in. */
 export const isDoor = (i: number, n: number): boolean => i > 0 && i < n - 1 && i % 3 !== 0;
 /** The barrel of the cannon, along its road up to the leap. Its middle is `lift` above the road. */
-export const BARREL = { road: 'cannon', from: 76, to: 101, r: 7.6, lift: 2.2, thick: 0.7 };
+export const BARREL = { road: 'cannon', from: 92, to: 113, r: 7.6, lift: 2.2, thick: 0.7 };
 /** The posts that carry the roof over the merry-go-round, as how far along the lap from its middle and how far beside the road. */
 export const POSTS = { along: 9, off: 11.3, r: 0.4, high: 10 };
 /** The stalls under the striped roofs, with a lot of room between them to drive through. They are so long, and half as wide as `half`. Both ends of each are pointed for `nose` metres, so that people slide along them. */
-export const BOOTHS = { road: 'tightrope', from: 160, to: 286, long: 10, every: 42, half: 2.5, high: 3, nose: 4 };
+export const BOOTHS = { road: 'tightrope', from: 70, to: 100, long: 10, every: 42, half: 2.5, high: 3, nose: 4 };
 /** A popcorn machine on its side. It lies this far along its heap and to the right of the middle of the road, where there is the most room. */
 export const MACHINE = { along: 0.65, off: 10.4, long: 2.5, wide: 1.5, high: 2.2 };
 
@@ -41,7 +41,7 @@ export function booths(): Spot[] {
 }
 
 /** The tower of the helter-skelter, in the middle of its spiral. */
-export const TOWER = { x: 149, z: -94, r: 12, high: 27 };
+export const TOWER = { x: 47, z: -95, r: 12, high: 27 };
 /** All of these walls. `floor` is where the merry-go-round is on the lap. */
 export function carnivalWalls(floor: number): Float32Array[] {
   const out: Float32Array[] = [];
