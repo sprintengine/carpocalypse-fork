@@ -1,7 +1,7 @@
 import { beforeAll, expect, test } from 'vitest';
 import { mapsFor, trackOf, type MapId, type Mode } from '../src/sim/maps';
 import { DT, initPhysics, Race } from '../src/sim/race';
-import { newSeed, WEATHER } from '../src/sim/weather';
+import { newSeed, STRIKES, WEATHER } from '../src/sim/weather';
 
 beforeAll(initPhysics);
 
@@ -126,4 +126,82 @@ test('bots know that the road is slippery', () => {
   r.weather!.step();
   expect(hunts.hold(r.racers[1])).toBeCloseTo(before * WEATHER.grip.rain);
   r.dispose();
+});
+
+test('the sky is clear at the start, and clouds gather until it rains', () => {
+  const r = find('runaway');
+  const [a] = r.racers;
+  const at = r.goal - r.track.length;
+  const clouds = [0, 0.05, 0.4, 0.7, 0.99].map((part) => {
+    a.progress = part * at;
+    r.weather!.step();
+    return r.weather!.clouds;
+  });
+  expect(clouds.slice(0, 2)).toEqual([0, 0]);
+  for (let i = 2; i < clouds.length; i++) expect(clouds[i]).toBeGreaterThan(clouds[i - 1]);
+  // Whoever leads may drive back a little, but the clouds stay.
+  a.progress = 0.5 * at;
+  r.weather!.step();
+  expect(r.weather!.clouds).toBe(clouds[4]);
+  // They change nothing on the road.
+  expect(a.vehicle.sky).toBe(1);
+  a.progress = at + 1;
+  r.weather!.step();
+  expect(r.weather!.clouds).toBe(1);
+  r.dispose();
+});
+
+test('everybody sees the same lightning, never two flashes close together, and none in the snow', () => {
+  const flashes = (map: MapId): string[] => {
+    const r = find(map);
+    r.racers[0].progress = r.goal - 200;
+    r.weather!.step();
+    const seen = new Map<number, string>();
+    let last = -Infinity;
+    for (r.time = 0; r.time < 120; r.time += 0.05) {
+      const s = r.weather!.strike;
+      if (!s || seen.has(s.id)) continue;
+      expect(r.time - last).toBeGreaterThan(2);
+      last = r.time;
+      seen.set(s.id, `${s.way} ${s.far}`);
+      expect(s.far).toBeGreaterThanOrEqual(STRIKES.near);
+      expect(s.far).toBeLessThanOrEqual(STRIKES.far);
+    }
+    r.dispose();
+    return [...seen.values()];
+  };
+  const all = flashes('runaway');
+  expect(all.length).toBeGreaterThan(10);
+  expect(flashes('runaway')).toEqual(all);
+  expect(flashes('snowpark')).toEqual([]);
+});
+
+test('a storm makes the wet road of the coast only a little worse', () => {
+  const r = find('stormcoast');
+  r.racers[0].progress = r.goal - 200;
+  r.weather!.step();
+  expect(r.weather!.grip).toBeCloseTo(0.95);
+  r.dispose();
+});
+
+test('it stays dry inside the tunnels of the coast, but not beside them', () => {
+  const r = find('stormcoast');
+  for (const name of ['cave 1', 'cave 2']) {
+    const road = r.track.routes.find((q) => q.name === name)!;
+    const at = (d: number): boolean => { const p = road.samples.find((q) => q.d >= d)!; return r.weather!.covered(p.x, p.z); };
+    expect([at(20), at(150), at(190)]).toEqual([false, true, true]);
+  }
+  r.dispose();
+});
+
+test('bots on soft tyres bring chains for a slippery road, and not for one that is hardly worse', () => {
+  const fits = (map: MapId): (string | null | undefined)[] => {
+    const r = find(map);
+    const pits = r.racers.filter((q) => q.vehicle.fit.tyres === 'soft').map((q) => q.vehicle.fit.pit);
+    expect(r.weather!.slippery).toBe(map === 'runaway');
+    r.dispose();
+    return pits;
+  };
+  expect(fits('runaway').every((p) => p === 'chained')).toBe(true);
+  expect(fits('stormcoast')).not.toContain('chained');
 });

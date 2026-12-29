@@ -443,9 +443,9 @@ export class Race {
     this.pickups = Pickups.of(RAPIER, this);
   }
 
-  /** Where the weather turns, the bots on soft tyres bring chains along. */
+  /** Where the road will get slippery, the bots on soft tyres bring chains along. */
   private packed(fit: Fit): Fit {
-    return this.weather && this.pits && fit.tyres === 'soft' ? { ...fit, pit: 'chained' } : fit;
+    return this.weather?.slippery && this.pits && fit.tyres === 'soft' ? { ...fit, pit: 'chained' } : fit;
   }
 
   /** The bot that belongs to the vehicle of a racer, also while a person drives it. */
