@@ -68,9 +68,9 @@ export const JUMPS: Jump[] = [
   // The ten high roads of Storm Coast end alike. This is the one in the middle between them.
   { name: 'Storm Coast leap', z: -390, more: {}, gap: { d: 230, length: 29, ramp: 16, rise: 1.6, deep: 0 }, path: [[0, 0], [125, 8], [230, 8], [259, 0.5], [279, 0]], from: 130, half: 5.5 },
   { name: 'Storm Coast pier', z: -418, more: {}, gap: { d: 150, length: 18, ramp: 16, rise: 2.2, deep: 3.5, sharp: true }, path: [[0, 0], [126, 0], [150, 0.4], [168, 1.1], [188, 1.6], [230, 0]], half: 5.5 },
-  { name: 'Carnival roofs', z: -446, more: {}, gap: { d: 230, length: 26, ramp: 16, rise: 1.6, deep: 0 }, path: [[0, 0], [125, 5], [230, 5], [256, 0]], from: 130, half: 5.5 },
-  { name: 'Carnival coaster', z: -474, more: {}, gap: { d: 230, length: 26, ramp: 16, rise: 1.6, deep: 0 }, path: [[0, 0], [125, 11], [230, 11], [256, 0.5], [276, 0]], from: 130, half: 5.5 },
-  { name: 'Carnival cannon', z: -502, more: { strips: [{ d: 112, lane: 0, top: 1.36 }] }, gap: { d: 150, length: 38, ramp: 16, rise: 2.9, deep: 3.5, climb: 28 }, half: 5.5 },
+  // The coaster of the fair and its cannon. Both land on a bridge again.
+  { name: 'Carnival coaster', z: -446, more: { deck: [214, 262] }, gap: { d: 230, length: 18, ramp: 16, rise: 1.8, deep: 0 }, path: [[0, 0], [125, 12.4], [230, 12.4], [248, 8.4], [268, 4.4], [300, 0]], from: 130, half: 6.5 },
+  { name: 'Carnival cannon', z: -474, more: { deck: [214, 258] }, gap: { d: 230, length: 13, ramp: 12, rise: 1.4, deep: 0 }, path: [[0, 0], [125, 9.4], [206, 9.4], [230, 10.2], [243, 7.9], [264, 5.2], [300, 0]], from: 130, half: 5.5 },
   // The three high roads of Scrapyard City end alike.
   { name: 'Scrapyard high road', z: -530, more: {}, gap: { d: 230, length: 26, ramp: 16, rise: 1.6, deep: 0 }, path: [[0, 0], [125, 6.9], [230, 6.9], [256, 0.7], [276, 0]], from: 130, half: 5.5 },
   // Runaway Train. Its two bridges over the rails end alike. People land much lower than they left on all of them but the first.

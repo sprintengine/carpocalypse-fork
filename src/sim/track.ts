@@ -15,6 +15,8 @@ const CELL = 2;
 
 /** Whoever falls off a bridge may go on so many metres of the race further on or further back. */
 const FALL = 130;
+/** Nobody lands on the last samples of a road before it climbs onto a bridge, because they would come to that from the side. */
+const RUNUP = 14;
 
 /** The size of the land, which lies around the middle of the world. */
 export interface World {
@@ -577,7 +579,7 @@ export class Track {
     let bd = Infinity;
     for (let i = Math.max(0, Math.floor((s - window - r.s0) * scale)); i <= Math.min(n, Math.ceil((s + window - r.s0) * scale)); i++) {
       const p = r.samples[i];
-      if (ground && (p.deck || !p.solid)) continue;
+      if (ground && (p.deck || !p.solid || r.samples[i + RUNUP]?.deck)) continue;
       // Height counts for a lot, because roads cross above each other.
       const d = (p.x - x) ** 2 + (p.z - z) ** 2 + ((p.y - y) * 1.6) ** 2;
       if (d < bd) [best, bd] = [p, d];

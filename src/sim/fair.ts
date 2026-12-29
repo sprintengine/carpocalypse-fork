@@ -37,7 +37,7 @@ export function biteAt(time: number): { state: 0 | 1 | 2; since: number } {
 export const turnAt = (time: number): number => time * FLOOR.turn;
 
 /** How far before and behind the teeth somebody is under them, and how far beyond the edge of the road they reach. */
-const JAW = { deep: 2.6, wide: 1.5 };
+const JAW = { deep: 2.6, wide: 1.5, high: 7 };
 /** Nobody is put down so close to the teeth, in metres before and behind them. Whoever starts here can see what they do. */
 const CLEAR = { before: 13, behind: 5 };
 /** Bots look at the clown from this far away, and one in so many of them never learns. */
@@ -113,7 +113,8 @@ export class Rides {
     if (biteAt(race.time).state !== 2 || r.ragdoll || race.time - this.bitten[r.id] < BITE.again) return;
     const { pos, body } = r.vehicle;
     const [along, side] = byTeeth(fair, pos.x, pos.z);
-    if (Math.abs(along) > JAW.deep || Math.abs(side) > fair.mouth.half + JAW.wide) return;
+    // The lift hill of the coaster leads over his hat.
+    if (Math.abs(pos.y - race.track.heightAt(fair.mouth.x, fair.mouth.z)) > JAW.high || Math.abs(along) > JAW.deep || Math.abs(side) > fair.mouth.half + JAW.wide) return;
     this.bitten[r.id] = race.time;
     const { x, z } = body.linvel();
     body.setLinvel(v3(x * BITE.keep, 3, z * BITE.keep), true);

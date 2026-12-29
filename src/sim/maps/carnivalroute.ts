@@ -17,7 +17,7 @@ export const POND = { x: -290, z: 80, r: 21, flat: 0.75, deep: 1.7, full: 0.7 };
 /** How long the lap is, in metres of the race. The drawn line is as long. */
 export const LAP = 2250;
 /** Where the start line is. */
-export const START = 52;
+export const START = 43;
 
 /** The corners of the road, and how tight it goes round each of them. */
 const CORNERS: readonly Bend[] = [

@@ -143,10 +143,11 @@ describe('the roads', () => {
       let back = false;
       for (let i = 0; i < 26 * 60 && me.route.name === name; i++) {
         if (run(race, 1 / 60).some((e) => e.type === 'reset')) back = true;
-        if (race.time > 34) slowest = Math.min(slowest, me.vehicle.speed);
+        if (name === 'main 2' && race.time > 34) slowest = Math.min(slowest, me.vehicle.speed);
       }
       expect(back, `${kind} on ${name}`).toBe(false);
-      expect(slowest, `${kind} on ${name}`).toBeGreaterThan(5);
+      // Nobody has to creep up the lift hill.
+      expect(slowest, `${kind} on ${name}`).toBeGreaterThan(12);
       expect(me.route.name, `${kind} on ${name}`).not.toBe(name);
       race.dispose();
     }

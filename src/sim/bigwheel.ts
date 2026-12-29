@@ -7,7 +7,7 @@ import { beside, HUB, onLap, POND } from './maps/carnivalroute';
  * both sides, leaves it at `leaves` and ends in the pond. `r` is its size and `wide` how thick it is.
  */
 export const WHEEL = { r: 19, wide: 2.2, creak: 2.2, rush: 26, joins: 1486, leaves: 1556, pace: 10, sway: 3.8, sinks: 2 };
-/** It is furthest to the right for the first time after so many metres, because it comes from the left, where the last bumper stands. From then on it needs so many from the middle to one side. */
+/** It is furthest to the right for the first time after so many metres, because it comes from the left. From then on it needs so many from the middle to one side. */
 const SWING = { first: 64, then: 40 };
 /** How fast it gets going, slows down for the road, and comes to rest in the pond, in m/s². */
 const GAIN = { start: 10, road: 8, pond: 4 };
