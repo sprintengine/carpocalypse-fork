@@ -44,6 +44,8 @@ interface Made {
   wanted: GroundKind[];
   /** The pictures that the graphics card has made room for. */
   there: Set<THREE.Texture>;
+  /** What a worker did not manage. */
+  failed: Set<GroundKind>;
   /** How many workers are drawing. */
   workers: number;
   waits: { kinds: GroundKind[]; ready: () => void }[];
@@ -61,7 +63,7 @@ function begin(): Made {
   hue.anisotropy = Math.max(1, quality.sharp / 4);
   const there = new Set<THREE.Texture>();
   for (const t of [form, hue]) t.onUpdate = () => void there.add(t);
-  return { form, hue, todo: [...GROUNDS], drawn: new Set(), sent: new Set(), wanted: [], there, workers: 0, waits: [] };
+  return { form, hue, todo: [...GROUNDS], drawn: new Set(), sent: new Set(), wanted: [], there, failed: new Set(), workers: 0, waits: [] };
 }
 
 /** Sends what the map shows and the graphics card does not have yet. What has room there already only gets the new ones. */
@@ -110,7 +112,8 @@ export function drawSurfaces(map: MapId): Promise<void> | null {
     const cores = Math.min(most, Math.max(1, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1));
     for (let i = 0; i < cores; i++) work(m);
   }
-  alone(m);
+  // Not at once, because the caller has a map to build.
+  setTimeout(alone, 0, m);
   return done;
 }
 
@@ -130,9 +133,12 @@ function put(m: Made, kind: GroundKind, g: Grain | null): void {
   for (const { ready } of over) ready();
 }
 
-/** Where no worker is left, the page draws what a map waits for, with a pause after each. The rest can wait until a map shows it. */
+/**
+ * The page draws what a map waits for and no worker can: what one of them has failed at, because the next one might fail too,
+ * and everything where none is left. There is a pause after each. The rest can wait until a map shows it.
+ */
 function alone(m: Made): void {
-  const kind = m.workers ? undefined : m.todo.find((k) => m.waits.some(({ kinds }) => kinds.includes(k)));
+  const kind = m.todo.find((k) => (!m.workers || m.failed.has(k)) && m.waits.some(({ kinds }) => kinds.includes(k)));
   if (!kind) return;
   m.todo.splice(m.todo.indexOf(kind), 1);
   let g: Grain | null = null;
@@ -163,14 +169,17 @@ function work(m: Made): void {
     worker.onmessage = worker.onerror = null;
     worker.terminate();
     m.workers--;
-    // What it did not finish goes to another one.
-    if (now) m.todo.unshift(now);
+    if (now) {
+      m.todo.push(now);
+      m.failed.add(now);
+    }
     alone(m);
   };
   const next = (): void => {
     clearTimeout(late);
-    now = m.todo.shift();
+    now = m.todo.find((k) => !m.failed.has(k));
     if (!now) return end();
+    m.todo.splice(m.todo.indexOf(now), 1);
     worker.postMessage({ kind: now, size: quality.size });
     // A browser that runs out of memory may stop a worker without a word. After a computer has slept every clock has run out,
     // so an answer that is there already gets its turn first.

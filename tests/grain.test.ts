@@ -35,7 +35,7 @@ describe('getting them on the screen', () => {
     vi.resetModules();
   });
 
-  it.each([['fails', true], ['never answers', false]])('begins anyway when a worker %s, and gives its ground to another one', async (_, tells) => {
+  it.each([['fails', true], ['never answers', false]])('begins anyway when a worker %s', async (_, tells) => {
     vi.useFakeTimers();
     vi.resetModules();
     const fresh = await import('../src/render/surface');
