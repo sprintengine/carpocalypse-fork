@@ -36,7 +36,7 @@ export class Hunts {
   private readonly rests: number[] = [];
   private readonly edges: Edges;
 
-  constructor(private readonly race: Race) {
+  constructor(private readonly race: Race, private readonly rival: (r: Racer) => boolean = () => false) {
     this.edges = Edges.of(race.track);
   }
 
@@ -96,6 +96,8 @@ export class Hunts {
     let [best, most]: [Racer | null, number] = [null, calm + (furious - calm) * temper];
     for (const o of race.racers) {
       if (!this.sees(r, o, REACH.all + REACH.temper * temper + REACH.ice)) continue;
+      // The best drivers would only lose time over another bot.
+      if (o.bot && this.rival(r)) continue;
       // A bike comes off worse against anything with four wheels.
       if (v.kind === 'bike' && o.vehicle.kind !== 'bike') continue;
       const slick = this.hold(o) < ICE;

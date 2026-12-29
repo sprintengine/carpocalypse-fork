@@ -1028,7 +1028,7 @@ export class Race {
       else if (r.bot || r.finishedAt !== null) (this.pilot ?? this.ambush ?? this.bots).drive(r);
       // Bots cannot catch a slide yet. In the test yard the player picks how it drives.
       if (!this.practice) {
-        const own = (!r.bot && r.finishedAt === null) || !!this.rules?.heavy(r);
+        const own = (!this.contest && !this.rules?.even && process.env.OLD !== '1') || (!r.bot && r.finishedAt === null) || !!this.rules?.heavy(r);
         const bike = r.vehicle.kind === 'bike';
         r.vehicle.pro = own && !bike;
         r.vehicle.ride = own && bike ? RIDE : null;
