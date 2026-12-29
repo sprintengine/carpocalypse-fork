@@ -281,6 +281,23 @@ test('the server drives with chains for whoever has them on, and whoever jumps i
   room.close();
 });
 
+test('whoever takes over another vehicle gets the add-ons that they have for that one', () => {
+  const { room, people: [a, b], run } = meet(['jeep', 'jeep']);
+  begin(room, [a, b]);
+  const { race } = room as unknown as { race: Race };
+  room.hear(b.token, { t: 'back' });
+  room.hear(b.token, { t: 'kind', kind: 'bike' });
+  room.hear(b.token, { t: 'gear', gear: { front: 'bar', move: 'other', engine: 'tank' }, fits: { jeep: { tyres: 'soft' }, truck: { body: 'ram' }, buggy: { engine: 'charger' } } });
+  run(0.2);
+  room.hear(b.token, { t: 'jump' });
+  const { you } = b.told.filter((m) => m.t === 'start').at(-1)!;
+  const { kind, fit } = race.racers[you].vehicle;
+  expect(kind).not.toBe('bike');
+  const want = { bike: { move: 'other', engine: 'tank' }, jeep: { tyres: 'soft' }, truck: { body: 'ram' }, buggy: { engine: 'charger' }, tanker: {} }[kind];
+  expect(JSON.parse(JSON.stringify(fit))).toEqual(want);
+  room.close();
+});
+
 test('whoever quits gets the same racer back or none, and nobody else is given it while there are others', () => {
   const { room, people: [a, b], run } = meet(['jeep', 'truck']);
   begin(room, [a, b]);

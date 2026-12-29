@@ -118,6 +118,17 @@ test('fire does nothing to solid tyres', () => {
   race.dispose();
 });
 
+test('stunt wings steer in the air, also straight up', () => {
+  const { race, a, run } = fitted('jeep', 'jeep', 200, [{ body: 'wings' }]);
+  const { x, y, z } = a.vehicle.pos;
+  a.vehicle.place({ x, y: y + 12, z }, 0, 0);
+  const way = Math.atan2(a.vehicle.fwd.x, a.vehicle.fwd.z);
+  run(0.8, () => (a.controls.steer = 1));
+  expect(Number.isFinite(a.vehicle.pos.x + a.vehicle.pos.z)).toBe(true);
+  expect(Math.abs(Math.atan2(a.vehicle.fwd.x, a.vehicle.fwd.z) - way)).toBeGreaterThan(0.3);
+  race.dispose();
+});
+
 describe('the other special moves', () => {
   test.each(KINDS)('a %s uses its other one instead', (kind) => {
     const { race, seen, run, press } = fitted(kind, 'jeep', 60, [OTHER]);
@@ -159,6 +170,8 @@ describe('the other special moves', () => {
   test('a ring of fire burns whoever is beside the car, but nobody further away', () => {
     for (const [side, burns] of [[2.8, true], [9, false]] as const) {
       const { race, a, b, run, press } = fitted('buggy', 'jeep', 0, [OTHER], 10, side);
+      // Uses are counted up to sixteen and then from zero again.
+      a.uses = 15;
       press();
       let burnt = false;
       run(0.6, () => (burnt ||= b.vehicle.scorched > 0));

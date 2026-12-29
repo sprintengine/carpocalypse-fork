@@ -721,8 +721,9 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 [data-pad][data-screen="room"] #call::before { content: var(--name); display: inline-block; min-width: 1.5em; margin-right: .5em; border-radius: 1em; font-size: max(.6em, 14px); font-style: normal; line-height: 1.5; text-align: center; background: rgb(34 12 5 / .75); }
 [data-pad].race { --name: "☰"; }
 [data-pad] #gear::before { content: var(--name); position: absolute; top: 100%; left: 10px; width: 24px; border-radius: 1em; font-size: 14px; line-height: 24px; text-align: center; background: rgb(34 12 5 / .75); color: #fff; }
-#home .at, #settings .at, #fit .at, #call.at { outline: 3px solid #ffd21f; outline-offset: 6px; }
+#home .at, #settings .at, #fit .at, #rig .at, #call.at { outline: 3px solid #ffd21f; outline-offset: 6px; }
 #settings .at { outline-offset: 0; }
+#rig .at { outline-color: #fff; outline-offset: 5px; }
 [data-pad] #settings :focus-visible:not(.at) { outline: none; }
 #home .go.at { background: #fff; }
 /* The list of people ends above the maps, however many there are. */

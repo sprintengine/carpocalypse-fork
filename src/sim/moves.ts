@@ -309,7 +309,7 @@ export class Moves {
 
   /** Whether a car burns all around at the moment. */
   ringed(r: Racer): boolean {
-    return moveOf(r) === 'ring' && r.uses > 0 && r.used < RING.seconds && r.vehicle.crewed && !r.vehicle.damp && !r.burn && !r.wait;
+    return moveOf(r) === 'ring' && r.used < RING.seconds && r.vehicle.crewed && !r.vehicle.damp && !r.burn && !r.wait;
   }
 
   /** Lets the next barrel go. */

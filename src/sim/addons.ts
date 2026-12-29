@@ -1,6 +1,9 @@
 import type { Character } from './cast';
 import type { VehicleKind } from './vehicle';
 
+/** What somebody has fitted to each of their vehicles. */
+export type Fits = Partial<Record<VehicleKind, Fit>>;
+
 /** What can be fitted to a vehicle, one thing for each slot. Each makes one thing better and another one worse, so none of them is better than an empty slot everywhere. `move` is the other special move of a vehicle. */
 export const ADDONS_OF = {
   tyres: ['chained', 'solid', 'soft'],
@@ -26,8 +29,8 @@ export const SOLID = { grip: 0.95, tough: 1.6, rider: 1.2 };
 /** Soft tyres: on dry ground the engine pulls `pull` times as hard. On slippery ground they lose up to `lack` of their grip, and in full once the ground takes away `from` of it. */
 export const SOFT = { pull: 1.17, lack: 0.18, from: 0.3 };
 /** The special move is back in `again` times the time, and a full boost lasts `boost` times as long. */
-export const CHARGER = { again: 0.7, boost: 2 / 3 };
-export const TANK = { again: 1.5, boost: 1.3 };
+export const CHARGER = { again: 0.65, boost: 2 / 3 };
+export const TANK = { again: 1.5, boost: 1.25 };
 /** Whatever takes some courage fills `pays` times as much boost. A wreck empties it. */
 export const DAREDEVIL = { pays: 1.5 };
 /**
@@ -44,7 +47,7 @@ export const WINGS = { turn: 1.1, answer: 5, follow: 1.4, clean: 1.6, tossed: 1.
 /** Things on the road come from `reach` times as far, and missiles find them from `seen` times as far away. */
 export const MAGNET = { reach: 2, seen: 1.5 };
 /** A lost wheel is back after `back` times the time, and so are flat tyres. There is no bomb. */
-export const JACK = { back: 0.55 };
+export const JACK = { back: 0.65 };
 
 /** The engine takes this much of the usual time for the special move, and this much longer for a boost. */
 export const againOf = ({ engine }: Fit): number => (engine === 'charger' ? CHARGER.again : engine === 'tank' ? TANK.again : 1);

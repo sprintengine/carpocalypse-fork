@@ -1,5 +1,5 @@
 import type { Bite } from '../sim/cast';
-import type { Fit } from '../sim/addons';
+import type { Fit, Fits } from '../sim/addons';
 import type { Gear } from '../sim/gear';
 import type { MapId, Mode } from '../sim/maps';
 import { racing } from '../sim/out';
@@ -102,7 +102,7 @@ export class Link {
   private counting = false;
 
   /** `map`, `bots` and `mode` are what a new room starts with. */
-  constructor(private kind: VehicleKind, private readonly map: MapId, private readonly at: Surroundings = browser(), private name = '', private gear: Gear = {}, private readonly bots: Bite = 'carnage', private face?: Face, private readonly mode?: Mode) {}
+  constructor(private kind: VehicleKind, private readonly map: MapId, private readonly at: Surroundings = browser(), private name = '', private gear: Gear = {}, private readonly bots: Bite = 'carnage', private face?: Face, private readonly mode?: Mode, private fits: Fits = {}) {}
 
   /** Makes a new party, or joins the one with this code. */
   open(code?: string): void {
@@ -157,7 +157,7 @@ export class Link {
       // Whatever this page has said about watching may have got lost.
       this.watched = null;
       const token = (this.code && this.at.kept.getItem(`room-${this.code}`)) || undefined;
-      this.ask({ t: 'join', code: this.code, match: this.lobby?.match ?? undefined, token, kind: this.kind, map: this.lobby?.map ?? this.map, mode: this.lobby?.mode ?? this.mode, bots: this.lobby?.bots ?? this.bots, name: this.name, gear: this.gear, face: this.face });
+      this.ask({ t: 'join', code: this.code, match: this.lobby?.match ?? undefined, token, kind: this.kind, map: this.lobby?.map ?? this.map, mode: this.lobby?.mode ?? this.mode, bots: this.lobby?.bots ?? this.bots, name: this.name, gear: this.gear, fits: this.fits, face: this.face });
     };
     ws.onmessage = (e) => {
       if (ws !== this.ws) return;
@@ -262,9 +262,9 @@ export class Link {
     this.ask({ t: 'face', face });
   }
 
-  wear(gear: Gear): void {
-    this.gear = gear;
-    this.ask({ t: 'gear', gear });
+  wear(gear: Gear, fits: Fits = {}): void {
+    Object.assign(this, { gear, fits });
+    this.ask({ t: 'gear', gear, fits });
   }
 
   pickBots(bots: Bite): void {

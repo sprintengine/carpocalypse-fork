@@ -32,6 +32,9 @@ const WORN: Outfit[] = [
 ];
 export const gearOf = (id: number): Outfit => WORN[id % WORN.length];
 
+/** The parts without the add-ons. They fit every vehicle. */
+export const looksOf = (gear: Gear): Looks => Object.fromEntries(PLACES.flatMap((p) => (gear[p] ? [[p, gear[p]]] : []))) as Looks;
+
 /** Keeps only the gear that exists, whatever somebody sent or stored. */
 export function gearFrom(x: unknown): Gear {
   const all = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;

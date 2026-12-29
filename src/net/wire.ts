@@ -1,7 +1,7 @@
 import { RACERS, type Moving, type Race, type Racer, type Underway } from '../sim/race';
 import { TOLD } from '../sim/bombs';
 import type { Life, Match } from '../sim/flags';
-import type { Fit } from '../sim/addons';
+import type { Fit, Fits } from '../sim/addons';
 import type { Bite } from '../sim/cast';
 import type { Seat } from '../sim/crew';
 import type { Gear } from '../sim/gear';
@@ -41,10 +41,11 @@ export type Watching = 'no' | 'may' | 'watch';
 /** What a browser asks for. */
 export type Ask =
   /** `code` names a party. `match` is the open match that the party was in, for when the server has forgotten it. */
-  | { t: 'join'; code?: string; match?: string; token?: string; kind: VehicleKind; map?: MapId; mode?: Mode; bots?: Bite; name?: string; gear?: Gear; face?: Face }
+  | { t: 'join'; code?: string; match?: string; token?: string; kind: VehicleKind; map?: MapId; mode?: Mode; bots?: Bite; name?: string; gear?: Gear; fits?: Fits; face?: Face }
   | { t: 'kind'; kind: VehicleKind }
   | { t: 'name'; name: string }
-  | { t: 'gear'; gear: Gear }
+  /** What they wear on the vehicle that they have picked, and what is fitted to their other ones. */
+  | { t: 'gear'; gear: Gear; fits?: Fits }
   | { t: 'face'; face: Face }
   /** Without a mode, the room keeps the one that it has if people can play it on this map. In an open match only the vote decides. */
   | { t: 'map'; map: MapId; mode?: Mode }

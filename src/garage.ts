@@ -1,4 +1,4 @@
-import { ADDONS_OF, fitFrom, slotOf, SLOTS, type Addon, type Fit, type Slot } from './sim/addons';
+import { ADDONS_OF, fitFrom, slotOf, SLOTS, type Addon, type Fit, type Fits, type Slot } from './sim/addons';
 import { gearFrom, PARTS_OF, PLACES, type Gear, type Looks, type PartName, type Place } from './sim/gear';
 import type { Skulls } from './sim/maps/map';
 import { alwaysChained, KINDS, type VehicleKind } from './sim/vehicle';
@@ -49,7 +49,7 @@ interface Kept {
   worn: Looks;
   /** The add-ons that they have paid for, and what is fitted to each vehicle. */
   bought: Ware[];
-  fits: Partial<Record<VehicleKind, Fit>>;
+  fits: Fits;
   /** The race that they were paid for last. */
   paid: number;
 }
@@ -79,7 +79,7 @@ export function keptFrom(text: string | null): Kept {
   // The chains used to be one thing for all vehicles, before there were other add-ons.
   const old = x?.fits === undefined && fitFrom(x?.worn).tyres === 'chained';
   const stored = (x?.fits && typeof x.fits === 'object' ? x.fits : {}) as Record<string, unknown>;
-  const fits: Kept['fits'] = {};
+  const fits: Fits = {};
   for (const kind of KINDS) {
     const fit = Object.fromEntries(Object.entries(old ? { tyres: 'chained' } : fitFrom(stored[kind])).filter(([s, a]) => slotsOf(kind).includes(s as Slot) && has(bought, a as Addon, kind))) as Fit;
     if (Object.keys(fit).length) fits[kind] = fit;

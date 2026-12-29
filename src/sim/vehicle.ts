@@ -97,7 +97,7 @@ export const FLAT = { seconds: 6, told: 1, grip: 0.55, top: 0.88, rim: 0.86, sin
  * road throws them as far as everybody else, because a jump may follow it. They cut through oil, so that tyres with oil on
  * them still hold `oiled` times as well as on dry ground. Nobody loses so much that they cannot go `least` m/s, or a tanker would fall short of the river jump.
  */
-export const CHAINS = { more: 0.11, lack: 0.6, top: 0.88, least: 27.3, oiled: 0.75 };
+export const CHAINS = { more: 0.09, lack: 0.6, top: 0.88, least: 27.3, oiled: 0.75 };
 /** The truck never drives without chains. How it drives everywhere else has them in it already, so they only change what oil does to it. */
 export const alwaysChained = (kind: VehicleKind): boolean => kind === 'truck';
 /** The dash of the car sets its own wheels on fire all the time, so no fire does anything to them. Solid tyres do not burn either. */
@@ -876,7 +876,7 @@ export class Vehicle {
     const flat = norm(v3(fwd.x, 0, fwd.z));
     const pace = Math.hypot(now.x, now.z);
     const along = dot(now, flat);
-    if (along < pace * 0.5 || !c.steer) return;
+    if (pace < 1 || along < pace * 0.5 || !c.steer) return;
     // It turns without getting faster or slower.
     const way = norm(add(v3(now.x / pace, 0, now.z / pace), mul(flat, WINGS.follow * dt)));
     body.setLinvel(v3(way.x * pace, now.y, way.z * pace), true);

@@ -376,7 +376,7 @@ const kept = localStorage.getItem('kind');
 const garage = new Garage();
 const menu = new Menu(stage.track, camera, renderer.domElement, isKind(kept) ? kept : 'jeep', garage);
 menu.workshop.onFit = (on) => sound.fit(on);
-garage.onWear = (gear) => link?.wear(gear);
+garage.onWear = (gear) => link?.wear(gear, garage.kept.fits);
 menu.nameOf = nameOf;
 menu.faceOf = faceOf;
 scene.add(menu.group);
@@ -620,7 +620,7 @@ function meet(code?: string, seeking = false): void {
   say(seeking ? ROOM.seeking : ROOM.connecting);
   busyWith(seeking);
   link?.leave();
-  link = new Link(menu.kind, menu.pick.marked, undefined, plate.name, garage.gear, bite, plate.face, menu.pick.mode);
+  link = new Link(menu.kind, menu.pick.marked, undefined, plate.name, garage.gear, bite, plate.face, menu.pick.mode, garage.kept.fits);
   lost = false;
   link.onLost = () => {
     lost = true;
@@ -889,7 +889,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     scene.add(banners.group);
     board = new HillHud(race, mine, nameOf, faceOf);
   } else if (race.infected) board = plague = new InfectedHud(race, mine, nameOf, faceOf);
-  else if (race.practice) board = tester = new yard!.YardHud(race, actors, scene, swap, () => (garage.mount('tyres', garage.gear.tyres === 'chained' ? null : 'chained'), swap(race!.racers[0].vehicle.kind)), chase);
+  else if (race.practice) board = tester = new yard!.YardHud(race, actors, scene, swap, () => (garage.enter(race!.racers[0].vehicle.kind), garage.mount('tyres', garage.gear.tyres === 'chained' ? null : 'chained'), swap(race!.racers[0].vehicle.kind)), chase);
   const fuse = lastOf(race);
   if (fuse) rolling = new LastHud(fuse, sound);
   const convoy = convoyOf(race);
@@ -923,6 +923,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
 /** Another vehicle takes the place of this one in the test yard. The foes stay. */
 function swap(kind: VehicleKind): void {
   const kept = race!.practice!.keep();
+  garage.enter(kind);
   startRace(kind);
   race!.practice!.restore(kept);
   actors!.capture();
