@@ -606,6 +606,7 @@ function clear(): void {
     thundered = -1;
     lit(stage.air);
     sound.rain(0);
+    sound.storm(0);
   }
   crew?.dispose();
   heist?.dispose();
