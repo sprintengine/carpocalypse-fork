@@ -46,6 +46,8 @@ interface Actor {
   /** What casts a shadow: the body first, then the wheels. */
   casters: { body: THREE.Object3D[]; wheels: THREE.Object3D[] };
   thrown: boolean;
+  /** The camera is where their head is, so nobody sees them. */
+  hidden: boolean;
   blinks: boolean;
   /** They have caught it, and the flash has not been at its brightest yet. */
   flash: boolean;
@@ -119,7 +121,7 @@ export class Actors {
     };
     if (this.few) find(model.root, false);
     const a: Actor = {
-      kind, fitted: fittedTo(r), casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false, blinks: false, flash: true, lost: 0,
+      kind, fitted: fittedTo(r), casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false, hidden: false, blinks: false, flash: true, lost: 0,
       p0: new THREE.Vector3(), p1: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(),
     };
     this.read(r, a);
@@ -179,7 +181,7 @@ export class Actors {
         }
       }
     }
-    if (a.thrown !== !!r.ragdoll) for (const c of a.model.crew) c.mesh.geometry = r.ragdoll ? c.empty : c.whole;
+    if (a.thrown !== !!r.ragdoll) for (const c of a.model.crew) c.mesh.geometry = r.ragdoll || a.hidden ? c.empty : c.whole;
     a.thrown = !!r.ragdoll;
   }
 
@@ -307,7 +309,7 @@ export class Actors {
       });
       if (a.lost !== v.lost) this.unscrew(a, v);
       if (a.model.spare) a.model.spare.visible = !!this.lives!.spares(r);
-      if (a.seated) a.seated.visible = !r.ragdoll;
+      if (a.seated) a.seated.visible = !r.ragdoll && !a.hidden;
       if (a.parts) {
         for (const part of PARTS) {
           a.parts[part].visible = !!r.ragdoll;
@@ -421,6 +423,21 @@ export class Actors {
     a.under.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, slope, nose.crossVectors(side, slope)));
     a.under.position.set(p.x, y, p.z).addScaledVector(slope, 0.05);
     a.under.scale.set((s.wheelX + s.wheelR) * (2.5 + ill * 1.3), 1, (s.front + s.wheelR) * (2.6 + ill * 0.9));
+  }
+
+  /** Takes the driver of this vehicle out of the picture, and puts everybody else back. */
+  hide(id: number | null): void {
+    this.list.forEach((a, i) => {
+      if (a.hidden === (i === id)) return;
+      a.hidden = i === id;
+      for (const c of a.model.crew) c.mesh.geometry = a.thrown || a.hidden ? c.empty : c.whole;
+      if (a.seated) a.seated.visible = !a.thrown && !a.hidden;
+    });
+  }
+
+  /** The body of a vehicle, which leans with a bike. */
+  body(i: number): THREE.Object3D {
+    return this.list[i].model.tilt;
   }
 
   /** Where the camera should look: the vehicle, or the rider who is flying through the air. */

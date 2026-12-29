@@ -353,8 +353,12 @@ On the bike the yard offers the ways to ride from `src/sim/ride.ts`. The game it
 | Drop a bomb | E | A | The bomb beside the boost |
 | Special move | Q | X | The ring with a picture, above the boost |
 | Look behind, while held | C | Y | Only without the automatic gas |
+| Change the camera | F | Click the right stick | |
+| Look around, while held | | Right stick | |
 | Back to the road | R | D-pad down | ↺ |
 | Settings | Escape | Menu, or Y outside a race | The button beside ♪ |
+
+The camera can be behind the vehicle, far behind, on the bonnet or the handlebars, where the driver's eyes are, or close behind. It stays there for the next race. It goes behind by itself while the vehicle is on its roof or the driver has been thrown out. The right stick looks the way that it points, so right is right and down is behind.
 
 On a phone, steer with the right thumb while the left one brakes, and with the left thumb while the right one boosts or attacks. Automatic gas in the settings can be turned off. Then there is a pedal for
 the gas, all the pedals are on the left, and a wheel is on the right.

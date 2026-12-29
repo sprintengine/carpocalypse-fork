@@ -58,14 +58,14 @@ test('broken controls fall back to the usual ones', () => {
 
 test('the usual buttons can all be reached with the gas down', () => {
   const names = (make: 'xbox' | 'sony'): string[] => ACTIONS.map((a) => buttonName(pad[a], make));
-  expect(ACTIONS.join(' ')).toBe('go brake left right handbrake boost bomb move behind reset');
-  expect(names('sony')).toEqual(['R2', 'L2', '←', '→', '○', 'L1', '✕', '□', '△', '↓']);
-  expect(names('xbox')).toEqual(['RT', 'LT', '←', '→', 'B', 'LB', 'A', 'X', 'Y', '↓']);
+  expect(ACTIONS.join(' ')).toBe('go brake left right handbrake boost bomb move behind view reset');
+  expect(names('sony')).toEqual(['R2', 'L2', '←', '→', '○', 'L1', '✕', '□', '△', 'R3', '↓']);
+  expect(names('xbox')).toEqual(['RT', 'LT', '←', '→', 'B', 'LB', 'A', 'X', 'Y', 'RS', '↓']);
 });
 
 test('whoever never picked a button gets the new ones, and everybody else keeps their own', () => {
-  const { bomb: _, move: _m, ...first } = { ...pad, handbrake: BUTTON.A, boost: BUTTON.RB, behind: BUTTON.B, reset: BUTTON.Y };
-  const old = { ...first, bomb: BUTTON.LB, move: BUTTON.X };
+  const { bomb: _, move: _m, view: _v, ...first } = { ...pad, handbrake: BUTTON.A, boost: BUTTON.RB, behind: BUTTON.B, reset: BUTTON.Y };
+  const old = { ...first, bomb: BUTTON.LB, move: BUTTON.X, view: BUTTON.RS };
   const mine = bind(keys, 'go', 'KeyI');
   for (const set of [first, old]) expect(bindingsFrom(JSON.stringify({ keys: mine, pad: set }))).toEqual({ keys: mine, pad });
   const own = bind(old, 'boost', BUTTON.X);
