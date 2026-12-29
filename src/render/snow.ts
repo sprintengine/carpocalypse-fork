@@ -121,8 +121,10 @@ export function buildTiles(track: Track, shade: Shade, reach: number, casts: boo
         const [ia, ib] = [Math.min(w, Math.max(0, a - skirt)), Math.min(h, Math.max(0, b - skirt))];
         const [ix, iz] = [Math.min(nx, cx + ia * step), Math.min(nz, cz + ib * step)];
         // The coarse version hangs down at its edges, which hides the cracks between tiles.
-        const low = skirt && (a === 0 || b === 0 || a === cols - 1 || b === rows - 1) ? 7 : 0;
         const [x, y, z] = [ix * cell - halfX, at(ix, iz), iz * cell - halfZ];
+        const edge = skirt && (a === 0 || b === 0 || a === cols - 1 || b === rows - 1);
+        // On a cliff it reaches as far down as the land does.
+        const low = edge ? Math.max(7, y - Math.min(at(ix - step, iz), at(ix + step, iz), at(ix, iz - step), at(ix, iz + step))) : 0;
         pos.set([x, y - low, z], i * 3);
         const [gx, gz] = [(at(ix + step, iz) - at(ix - step, iz)) / step, (at(ix, iz + step) - at(ix, iz - step)) / step];
         const l = Math.hypot(gx, cell * 2, gz);

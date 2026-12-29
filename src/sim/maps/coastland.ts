@@ -1,7 +1,7 @@
 import { nearestOf } from '../nearest';
 import { clamp, fbm, lerp, noise, smoothstep } from '../noise';
 import { farOf } from './along';
-import { HALF, middles, rounded, type Corner } from './coastroute';
+import { HALF, middles, read, rounded, type Corner } from './coastroute';
 import { coastWays } from './coastways';
 import { squares } from './squares';
 
@@ -19,7 +19,8 @@ function clearOf(): Shape {
     const far = farOf(w.points);
     w.points.forEach(([x, z], i) => {
       if (['pier', 'wreck'].includes(w.name) && far[i] > w.deck![0] + 6 && far[i] < w.deck![1] - 6) return;
-      places.push([x, z, w.half]);
+      // Beside the dry roads there is room for whoever rolls off the planks.
+      places.push([x, z, (w.widths ? read(w.widths, far[i]) : w.half) + (w.deck ? 4 : 0)]);
     });
   }
   // Fifty metres are enough, because no road is ten metres wide to one side.

@@ -99,7 +99,8 @@ export function washed(b: Beach, time: number, x: number, y: number, z: number):
 /** Whether a wave would be on the beach together with somebody who is at `s` metres of the race now and drives on at this pace. */
 export function catches(b: Beach, time: number, s: number, pace: number): boolean {
   for (let at = Math.max(s, b.from); at < b.to; at += 10) if (waveAt(b, time + (at - s) / pace).state === 2) return true;
-  return false;
+  // The end of the beach counts as well.
+  return s < b.to && waveAt(b, time + (b.to - s) / pace).state === 2;
 }
 
 /** 0 while a blowhole is quiet, 1 while it bubbles, and 2 while it blows. */

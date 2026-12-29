@@ -6,11 +6,11 @@ import { START_ROAD } from './startroad';
 
 /** Half of the width of the coast road, of the paths along the edges, and of the short cuts and the dry roads. */
 export const [MAIN, SIDE, CUT] = [6.5, 3.8, 4.5];
-/** It is wider where people start, where roads meet above a cliff, in the hairpins, behind the big jumps and at the finish. */
+/** It is wider where people start, where roads meet above a cliff, in the hairpins, behind the big jumps, where a boulder may come down and at the finish. */
 const WIDTHS: Table = [
   [0, 9], [120, 9], [180, MAIN], [330, MAIN], [365, 8.5], [490, 8.5], [520, MAIN], [695, MAIN], [715, 8], [765, 8], [785, MAIN], [865, MAIN], [885, 8], [935, 8], [955, MAIN],
-  [1585, MAIN], [1615, 7.5], [1660, 9.5], [1710, 9.5], [1740, MAIN], [2065, MAIN], [2085, 8], [2135, 8], [2155, MAIN], [2220, MAIN], [2240, 8], [2290, 8], [2310, MAIN],
-  [3208, MAIN], [3238, 7.5], [3283, 9.5], [3335, 9.5], [3365, MAIN], [4920, MAIN], [4960, 9],
+  [1585, MAIN], [1615, 7.5], [1660, 9.5], [1710, 9.5], [1740, MAIN], [2065, MAIN], [2085, 8], [2135, 8], [2155, MAIN], [2220, MAIN], [2240, 8], [2290, 8], [2310, MAIN], [2345, MAIN], [2355, 9.5], [2440, 9.5], [2455, MAIN], [2840, MAIN], [2855, 9.5], [2945, 9.5], [2960, MAIN],
+  [3208, MAIN], [3238, 7.5], [3283, 9.5], [3335, 9.5], [3365, MAIN], [3985, MAIN], [4000, 9.5], [4080, 9.5], [4100, MAIN], [4920, MAIN], [4960, 9],
 ];
 /** Where the finish line is. */
 export const FINISH = 4952.5;
@@ -28,8 +28,8 @@ export const HEAD = 'head';
 
 /** The stretches on which waves come over the coast road, and the dry road beside each of them. */
 export const WAVES: { from: number; to: number; fork: Place; dry: string }[] = [
-  { from: 3620, to: 3850, fork: 'causeway', dry: 'dry road 1' },
-  { from: 4472.5, to: 4692.5, fork: 'low', dry: 'dry road 2' },
+  { from: 3635, to: 3807.5, fork: 'causeway', dry: 'dry road 1' },
+  { from: 4480, to: 4642.5, fork: 'low', dry: 'dry road 2' },
 ];
 /** The blowholes, which are in the middle of a side road: how far along it. */
 export const HOLES: { way: string; d: number }[] = [{ way: 'blowholes', d: 92 }, { way: 'blowholes', d: 170 }, { way: 'last holes', d: 62 }, { way: 'last holes', d: 104 }];
@@ -43,7 +43,7 @@ const MARK = 'none';
 const LEAPS: Gap[] = [{ d: 1625, length: 40, ramp: 20, rise: 3.5 }, { d: 3247.5, length: 40, ramp: 20, rise: 3.3 }];
 /** The small jumps on it, and its boost strips with how far to the right they lie. */
 const KICKS = [550, 2395, 4853];
-const STRIPS = [[130, 3], [1580, 0], [1597, 0], [3172, 0], [3198, 0], [3655, 2.5], [3780, -2.5], [4553, 2.5], [4653, -2.5]];
+const STRIPS = [[130, 3], [1580, 0], [1597, 0], [3172, 0], [3198, 0], [3655, 2.5], [3780, -2.5], [4553, 2.5], [4625, -2.5]];
 
 /** A road beside the coast road, which goes round its own corners. */
 interface Path {
@@ -71,11 +71,11 @@ const PATHS: Path[] = [
   { name: 'cave 2', from: 'neck', to: 'point', colour: LINES.cut, half: CUT, via: [[784, 54, 34], [772, -30, 40], [780, -120, 40]] },
   { name: 'back lane', from: 'fall', to: 'salt', colour: LINES.side, strips: [90, 130], pull: 0.8, half: CUT, via: [[706, -234, 24], [688, -194, 22], [550, -192, 22], [532, -240, 22]] },
   { name: 'salt rocks', from: 'salt', to: 'causeway', colour: LINES.high, via: [[450, -248, 26], [434, -278, 22], [386, -278, 24], [364, -246, 26]] },
-  { name: 'dry road 1', from: 'causeway', to: 'bay', colour: LINES.high, half: CUT, via: [[298, -214, 20], [240, -234, 30], [180, -204, 30]], high: [[95, 11], [228, 11], [245, 3.2]], deck: [70, 225], gap: { d: 225, length: 19, ramp: 16, rise: 1.6, deep: 8, climb: 19 }, widths: landing(244, CUT) },
+  { name: 'dry road 1', from: 'causeway', to: 'bay', colour: LINES.high, half: CUT, via: [[300, -216, 28], [240, -231, 40], [180, -207, 40]], high: [[95, 11], [228, 11], [240, 3.2]], deck: [70, 225], gap: { d: 225, length: 14, ramp: 16, rise: 1.6, deep: 8, climb: 14 }, widths: landing(239, CUT) },
   { name: 'pier', from: 'bay', to: 'rocks', colour: LINES.cut, via: [[8, -283, 40], [-50, -286, 60], [-120, -282, 34]], widths: [[0, 5.5], [60, 5.5], [80, SIDE], [122, SIDE], [130, 5], [200, 5], [220, 5.5]], high: [[85, 7], [165, 8]], deck: [40, 232], gap: { d: 112, length: 10, ramp: 12, rise: 1.8, deep: 0 } },
   { name: 'wreck', from: 'bay', to: 'rocks', colour: LINES.high, half: CUT, via: [[20, -251, 50], [-100, -243, 50]], high: [[90, 11], [165, 11], [187, 6]], deck: [62, 160], gap: { d: 160, length: 23, ramp: 16, rise: 1.6, deep: 0 }, widths: landing(183, CUT) },
   { name: 'last point', from: 'rocks', to: 'low', colour: LINES.high, via: [[-245, -299, 24], [-285, -278, 24], [-322, -292, 24]] },
-  { name: 'dry road 2', from: 'low', to: 'harbour', colour: LINES.high, half: CUT, via: [[-406, -224, 20], [-455, -245, 30], [-515, -217, 30]], high: [[90, 11], [168, 11], [185, 3.2]], deck: [65, 165], gap: { d: 165, length: 18, ramp: 16, rise: 1.6, deep: 8, climb: 18 }, widths: landing(183, CUT) },
+  { name: 'dry road 2', from: 'low', to: 'harbour', colour: LINES.high, half: CUT, via: [[-404, -227, 28], [-455, -242, 40], [-515, -219, 40]], high: [[90, 11], [168, 11], [177, 3.2]], deck: [65, 165], gap: { d: 165, length: 11, ramp: 16, rise: 1.6, deep: 8, climb: 11 }, widths: landing(176, CUT) },
   { name: 'last holes', from: 'harbour', to: 'quay', colour: LINES.side, half: 5.5, via: [[-656, -288, 26], [-710, -295, 40], [-745, -270, 30]] },
 ];
 

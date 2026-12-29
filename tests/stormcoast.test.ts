@@ -27,6 +27,8 @@ beforeAll(async () => {
   beaches = stormcoast.shore!.beaches;
 });
 const net = stormcoast.net!;
+/** The coast road where the waves come. */
+const LOW = ['main 18', 'main 21'];
 const route = (name: string): Route => track.routes.find((r) => r.name === name)!;
 /** A moment at which the water has stood on this beach for so many seconds. */
 const when = (b: Beach, since: number): number => 5 * WAVE.every - WAVE.lasts + since - b.ahead;
@@ -55,18 +57,18 @@ describe('the roads', () => {
   });
 
   test('are the ones of the design', () => {
-    expect(net.finish).toBe(7215);
-    expect(net.ways).toHaveLength(48);
-    expect(net.ways.filter((w) => w.gap)).toHaveLength(11);
+    expect(net.finish).toBe(4952.5);
+    expect(net.ways).toHaveLength(42);
+    expect(net.ways.filter((w) => w.gap)).toHaveLength(6);
     expect(stormcoast.skulls).toBe(3);
     expect(stormcoast.grip!(0, 0)).toBe(0.55);
     // The middle point of some roads, how long they are, and where their bridges begin and end.
     const drawn: [name: string, half: number, long: number, mid: [number, number, number], deck?: [number, number]][] = [
-      ['main 1', 9, 330, [-686.5, 164.4, 141]], ['main 5', 9, 480, [424.1, 524.4, 102]], ['main 9', 9, 460, [1733.8, 250.9, 34.9]],
-      ['main 12', 9, 590, [643.8, -29.7, 3.2]], ['main 16', 9, 480, [-479, -494.1, 6.7]], ['main 19', 9, 172, [-1659.3, -522.8, 3.2]],
-      ['lamp road', 4.5, 380, [-376.4, 314.4, 134.9], [73, 311]], ['cape out', 4.5, 409, [1493.5, 545.3, 60.1], [74, 338]],
-      ['dry road 1', 5, 600, [639.2, -3.5, 11.2], [80, 531]], ['wreck', 4.5, 491, [26.3, -3.4, 17.5], [77, 423]],
-      ['dry road 2', 5, 602, [-972.1, -374.7, 11.2], [81, 532]], ['cave 1', 5, 392, [457.5, 465.3, 99.2]], ['pier', 5, 434, [98.9, -10.2, 13.6], [117, 304]],
+      ['main 1', 6.5, 375, [-513, 64.5, 141.6]], ['main 3', 6.5, 172, [-76, 121.8, 121.7]], ['main 8', 6.5, 225, [393.2, 193.1, 85]],
+      ['main 14', 6.5, 347, [867.7, -56.4, 33.5]], ['main 18', 6.5, 265, [204.5, -249.4, 3.2]], ['main 23', 6.5, 155, [-852.5, -269.1, 3.2]],
+      ['ledge 1', 3.6, 94, [-115, 120.6, 121.8]], ['needles 1', 3.8, 260, [-27, 210.8, 95]], ['cave 1', 5, 337, [345.6, 160.6, 83.8]],
+      ['dry road 1', 4.5, 274, [203, -216.3, 11], [70, 225]], ['wreck', 4.5, 262, [-53.8, -246.1, 11], [62, 160]],
+      ['dry road 2', 4.5, 266, [-495.9, -226.6, 11], [65, 165]], ['pier', 3.8, 272, [-53.4, -285.6, 7.7], [40, 232]],
     ];
     for (const [name, half, long, mid, deck] of drawn) {
       const w = net.ways.find((q) => q.name === name)!;
@@ -80,6 +82,39 @@ describe('the roads', () => {
     }
   });
 
+  test('wind, with hairpins, and are straight for long only before the big jumps', () => {
+    /** How far a road turns on its way over the next `reach` metres, in degrees. */
+    const turns = (r: Route, reach: number): number[] => r.samples.map((p, i) => {
+      const n = Math.round(reach / r.step);
+      let sum = 0;
+      for (let k = i; k < Math.min(r.samples.length - 1, i + n); k++) { const [a, b] = [r.samples[k], r.samples[k + 1]]; sum += Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz); }
+      return (Math.abs(sum) * 180) / Math.PI;
+    });
+    const coast = track.routes.filter((r) => r.name.startsWith('main'));
+    // A road is drawn again and again through one hairpin, so every road counts once.
+    expect(track.routes.filter((r) => Math.max(...turns(r, 100)) > 150).length).toBeGreaterThanOrEqual(8);
+    const all = track.routes.flatMap((r) => r.samples.slice(1).map((p, i) => Math.acos(Math.min(1, p.tx * r.samples[i].tx + p.tz * r.samples[i].tz))));
+    const long = track.routes.reduce((sum, r) => sum + r.samples.at(-1)!.d, 0);
+    expect((all.reduce((a, b) => a + b, 0) * 180) / Math.PI / (long / 100)).toBeGreaterThan(65);
+    for (const r of coast) {
+      if (r.samples.some((p) => !p.solid) || r.name === 'main 23') continue;
+      let [from, longest] = [0, 0];
+      const near = turns(r, 20);
+      r.samples.forEach((p, i) => { if (near[i] > 3) from = p.d; longest = Math.max(longest, p.d - from); });
+      expect(longest, r.name).toBeLessThan(170);
+    }
+  });
+
+  test('have another way beside every narrow one, and the two soon meet again', () => {
+    for (const w of net.ways.filter((q) => !q.name.startsWith('main') && !q.start)) {
+      const [a, b] = [net.places[w.from], net.places[w.to]];
+      const beside = net.ways.filter((q) => q.name.startsWith('main') && net.places[q.from] >= a && net.places[q.to] <= b);
+      expect(beside.reduce((sum, q) => sum + net.places[q.to] - net.places[q.from], 0), w.name).toBe(b - a);
+      expect(beside.every((q) => q.half > 6), w.name).toBe(true);
+      expect(b - a, w.name).toBeLessThan(370);
+    }
+  });
+
   test('are as high as the ground under them', () => {
     for (const r of track.routes) for (const p of r.samples) {
       if (p.solid && !p.deck) expect(Math.abs(track.heightAt(p.x, p.z) - p.y), `${r.name} at ${p.d.toFixed()}`).toBeLessThan(1.4);
@@ -89,7 +124,7 @@ describe('the roads', () => {
   test('that are bridges carry vehicles, also where they lie on a ship', () => {
     const race = new Race(track, [], 1, 1, 0);
     race.step();
-    expect(track.decks.length).toBeGreaterThanOrEqual(10);
+    expect(track.decks.length).toBeGreaterThanOrEqual(5);
     for (const d of track.decks) for (const p of d.samples.slice(1, -1)) {
       const hit = race.world.castRay(new RAPIER.Ray(v3(p.x, p.y + 3, p.z), v3(0, -1, 0)), 9, true);
       expect(Math.abs(hit!.timeOfImpact - 3), `at ${p.x.toFixed()}, ${p.z.toFixed()}`).toBeLessThan(0.2);
@@ -155,8 +190,25 @@ describe('the scenery', () => {
     }
   });
 
+  test('shows the edge wherever the land falls away beside a road', () => {
+    const stones = buildProps(track).filter((p) => ['stone', 'marker', 'lamp', 'arrows', 'leap'].includes(p.kind));
+    let [drops, bare] = [0, 0];
+    for (const r of track.routes) for (const p of r.samples) for (const side of [-1, 1]) {
+      const at = (o: number): [number, number] => [p.x - p.tz * side * (p.half + o), p.z + p.tx * side * (p.half + o)];
+      if (!p.solid || p.deck || p.d < 30 || p.d > r.samples.at(-1)!.d - 30 || track.edgeAt(...at(3)) < 2.5 || track.heightAt(...at(7)) > p.y - 5) continue;
+      drops++;
+      const [x, z] = at(1);
+      if (!stones.some((s) => Math.hypot(s.x - x, s.z - z) < 6.5)) bare++;
+    }
+    expect(drops).toBeGreaterThan(500);
+    expect(bare / drops).toBeLessThan(0.03);
+    // Boards with arrows stand at every hairpin, and others before both of the big jumps.
+    expect(stones.filter((s) => s.kind === 'arrows').length).toBeGreaterThan(30);
+    for (const name of ['main 8', 'main 16']) expect(stones.filter((s) => s.kind === 'leap' && route(name).samples.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 12)).length, name).toBeGreaterThanOrEqual(5);
+  });
+
   test('lets the caves through from one end to the other', () => {
-    for (const [i, name] of ['cave 1', 'cave 2', 'cave 3'].entries()) for (const lane of [-3.4, 3.4]) {
+    for (const [i, name] of ['cave 1', 'cave 2'].entries()) for (const lane of [-3.4, 3.4]) {
       const race = alone(i % 2 ? 'tanker' : 'truck', name, 60, 1, lane, 24);
       const me = race.racers[0];
       me.bot = true;
@@ -175,15 +227,15 @@ describe('the scenery', () => {
 });
 
 describe('the waves', () => {
-  test('come every 32 seconds to both beaches, 14 seconds apart, and can be seen for 5 seconds before', () => {
-    expect(beaches.map((b) => [b.from, b.to])).toEqual([[4470, 4750], [6470, 6750]]);
+  test('come every 32 seconds to both beaches, 16 seconds apart, and can be seen for 5 seconds before', () => {
+    expect(beaches.map((b) => [b.from, b.to])).toEqual([[3635, 3807.5], [4480, 4642.5]]);
     beaches.forEach((b, i) => {
-      expect(b.ahead).toBe(i * 14);
+      expect(b.ahead).toBe(i * 16);
       const states = Array.from({ length: WAVE.every * 10 }, (_, k) => waveAt(b, 200 + k * 0.1).state);
       expect(states.filter((s) => s === 1).length).toBeCloseTo(50, -1);
       expect(states.filter((s) => s === 2).length).toBeCloseTo(50, -1);
       // The sea draws back first. Then it stands on the whole road.
-      expect(frontAt(b, -WAVE.warn / 2)).toBeGreaterThan(b.shore + 20);
+      expect(frontAt(b, -WAVE.warn / 2)).toBeGreaterThan(b.shore + 15);
       expect(frontAt(b, 1)).toBeLessThan(-b.half);
       // Before the race and right after the start nothing is on the road.
       expect(waveAt(b, 0).state).toBe(0);
@@ -196,7 +248,7 @@ describe('the waves', () => {
       for (const r of track.routes) for (const p of r.samples) if (p.solid) {
         const wet = washed(b, time, p.x, p.y + 0.6, p.z);
         const [along, side] = onBeach(b, p.x, p.z);
-        if (wet) expect(r.name).toBe(b.fork === 'causeway' ? 'main 12' : 'main 17');
+        if (wet) expect(r.name).toBe(b.fork === 'causeway' ? LOW[0] : LOW[1]);
         if (along > 1 && along < b.long - 1 && Math.abs(side) < 1) expect(wet || p.y > WATER_Y + 5, r.name).toBe(true);
       }
     }
@@ -204,9 +256,9 @@ describe('the waves', () => {
 
   test('do nothing to the dry road, and slow down whoever is on the low one', () => {
     for (const b of beaches) {
-      const [low, dry] = [b.fork === 'causeway' ? 'main 12' : 'main 17', b.dry];
+      const [low, dry] = [b.fork === 'causeway' ? LOW[0] : LOW[1], b.dry];
       const wave = (name: string, since: number): { hit: boolean; speed: number } => {
-        const race = alone('jeep', name, 300, when(b, since), 0, 26);
+        const race = alone('jeep', name, 125, when(b, since), 0, 26);
         const me = race.racers[0];
         me.controls.throttle = 1;
         let hit = false;
@@ -231,11 +283,16 @@ describe('the waves', () => {
   test('push a bike harder than a tanker, and always towards the land', () => {
     const [b] = beaches;
     const pushed = (kind: VehicleKind): number => {
-      const race = alone(kind, 'main 12', 300, when(b, 0.8), 3, 20);
+      const race = alone(kind, LOW[0], 125, when(b, 0.8));
+      const [me] = race.racers;
+      // The road bends, so they start straight along the beach.
+      me.vehicle.place({ ...me.vehicle.pos }, Math.atan2(b.tx, b.tz), 20);
+      const side = (): number => onBeach(b, me.vehicle.pos.x, me.vehicle.pos.z)[1];
+      const from = side();
       for (let i = 0; i < 60; i++) race.step();
-      const { x, z } = race.racers[0].vehicle.pos;
+      const far = from - side();
       race.dispose();
-      return 3 - onBeach(b, x, z)[1];
+      return far;
     };
     expect(pushed('tanker')).toBeGreaterThan(0.1);
     expect(pushed('bike')).toBeGreaterThan(pushed('tanker') * 1.5);
@@ -251,7 +308,7 @@ describe('the waves', () => {
         const at = Object.keys(net.places).indexOf(b.fork);
         const out = net.ways.filter((w) => w.from === b.fork);
         for (const r of race.racers) {
-          put(race, r.id, 'main 11', 420, (r.id % 3) - 1, 26);
+          put(race, r.id, 'main 17', 130, (r.id % 3) - 1, 26);
           r.vehicle.speed = 26;
           r.branchPick[at] = -1;
         }
@@ -261,9 +318,9 @@ describe('the waves', () => {
       }
       return n / 120;
     };
-    // They need about eight seconds to the beach, and fourteen more over it.
-    expect(dry(when(b, -14))).toBeGreaterThan(0.55);
-    expect(dry(when(b, WAVE.lasts + 0.5 - 8))).toBeLessThan(0.45);
+    // They need about four seconds to the beach, and eight more over it.
+    expect(dry(when(b, -8))).toBeGreaterThan(0.55);
+    expect(dry(when(b, WAVE.lasts + 0.5 - 4))).toBeLessThan(0.45);
   });
 
   test('catch a bit less than half of the people who stay on the low road, and seldom twice', () => {
@@ -272,7 +329,7 @@ describe('the waves', () => {
       // They drive over the dry road once. Then it is easy to say what a wave would have done at any other time.
       const drives = beaches.map((b) => {
         const race = new Race(track, [kind], 3, 1, 1);
-        const low = route(b.fork === 'causeway' ? 'main 12' : 'main 17');
+        const low = route(b.fork === 'causeway' ? LOW[0] : LOW[1]);
         const me = start(race, low, 0, 26);
         const line: { t: number; x: number; y: number; z: number }[] = [];
         while (race.time < 60 && hold(me, low, () => false) < low.samples.at(-1)!.d - 20) {
@@ -283,8 +340,8 @@ describe('the waves', () => {
         race.dispose();
         return line;
       });
-      // This is how long they need from one fork to the other at the usual pace.
-      const way = (net.places[beaches[1].fork] - net.places[beaches[0].fork]) / 29;
+      // This is how long they need from one fork to the other at the usual pace, which the bends between them set.
+      const way = (net.places[beaches[1].fork] - net.places[beaches[0].fork]) / 27;
       all.push(Array.from({ length: 64 }, (_, i) => {
         const wet = beaches.map((b, k) => drives[k].some(({ t, x, y, z }) => washed(b, 5 * WAVE.every + (i / 64) * WAVE.every + k * way + t, x, y, z)));
         return Number(wet[0]) + 2 * Number(wet[1]);
@@ -318,7 +375,7 @@ describe('the waves', () => {
 
   test('and the blowholes are the same on two machines, also for a racer whom another one drives', () => {
     const [b] = beaches;
-    const [here, there] = [0, 1].map(() => alone('jeep', 'main 12', 300, when(b, 0.8), 2, 22));
+    const [here, there] = [0, 1].map(() => alone('jeep', LOW[0], 125, when(b, 0.8), 2, 22));
     there.racers[0].remote = true;
     for (let i = 0; i < 40; i++) for (const race of [here, there]) race.step();
     const [p, q] = [here, there].map((race) => race.racers[0].vehicle.pos);
@@ -377,14 +434,14 @@ describe('the sign', () => {
   test('has other words for those who are past the fork, and none for those on the dry road', () => {
     const [b] = beaches;
     // They come out of nowhere behind the fork, so nobody could tell them before.
-    const { said } = hears(b, 28, 6, -60);
+    const { said } = hears(b, 28, 4, -60);
     expect(said).toEqual([TEXT.signs.coast.road]);
     const race = new Race(track, ['jeep'], 3, 1, 1);
     const [me] = race.racers;
     me.vehicle.speed = 28;
-    me.s = b.from - 60;
+    me.s = b.from - 5;
     race.time = when(b, -3);
-    me.route = route('main 12');
+    me.route = route(LOW[0]);
     expect(warning(race, 0)?.words).toBe(TEXT.signs.coast.road);
     me.route = route(b.dry);
     expect(warning(race, 0)).toBeNull();
@@ -394,10 +451,10 @@ describe('the sign', () => {
 
 describe('the sea', () => {
   test('gives back whoever falls into it at once', () => {
-    const race = alone('jeep', 'main 14', 100, 30);
+    const race = alone('jeep', LOW[1], 100, 30);
     const me = race.racers[0];
-    const b = onCoast(5250);
-    const [x, z] = beside(5250, 60);
+    const b = onCoast(4600);
+    const [x, z] = beside(4600, 60);
     expect(track.heightAt(x, z)).toBeLessThan(WATER_Y - 1);
     me.vehicle.place(v3(x, WATER_Y + 0.5, z), Math.atan2(b.tx, b.tz), 0);
     let back = Infinity;

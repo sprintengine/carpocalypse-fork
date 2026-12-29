@@ -124,11 +124,11 @@ function banks(): Bank[] {
     const room = far + 40;
     out.push({ line, near, far, box: [Math.min(...xs) - room, Math.max(...xs) + room, Math.min(...zs) - room, Math.max(...zs) + room] });
   };
-  // A road on the side of the land climbs away from the ground. This is where it has just become a bridge.
+  // The ground beside a high road on the side of the land is filled up from where it becomes a bridge to just before its leap.
   for (const { name, deck, points } of coastWays()) {
     if (!deck || !beforeCliff(points)) continue;
     const road = along(name);
-    add(Array.from({ length: 11 }, (_, i) => road(deck[0] - 14 + i * 4)), CUT, CUT + WIDE);
+    add(Array.from({ length: Math.floor((deck[1] - deck[0]) / 4) }, (_, i) => road(deck[0] - 14 + i * 4)), CUT, CUT + WIDE);
   }
   return out;
 }
@@ -285,11 +285,11 @@ export function wild({ track, r, add, put, slope }: Scatter): void {
     if (r() < 0.2 + wild) rock('stack', d, 46 + r() * r() * 150, 3.5 + r() * r() * 9, 14, -9, 0.4, 0.55);
   }
   // Boulders lie where the waves break, and under the cliffs on the other side.
-  for (let i = 0; i < 1500; i++) rock('rock', r() * end, 17 + r() * 22, 0.9 + r() * r() * 3, 4.5, -9, 2.6, 0.3);
+  for (let i = 0; i < 1500; i++) rock('rock', r() * end, 17 + r() * 22, 0.9 + r() * r() * 3, 5.5, -9, 2.6, 0.3);
   for (let i = 0; i < 900; i++) {
     const [d, o] = [r() * end, 15 + r() * 45];
     const [x, z] = beside(d, -o);
-    if (slope(x, z) > 0.25) rock('rock', d, -o, 0.8 + r() * r() * 2.6, 5, 2.4, 200, 0.4);
+    if (slope(x, z) > 0.25) rock('rock', d, -o, 0.8 + r() * r() * 2.6, 5.5, 2.4, 200, 0.4);
   }
   for (const route of track.routes) edges(route);
   land();
