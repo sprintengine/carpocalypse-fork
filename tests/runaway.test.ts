@@ -212,6 +212,23 @@ describe('the roads', () => {
     }
   });
 
+  test('never put anybody back again and again who falls short of a leap', () => {
+    for (const { name } of net.ways.filter((w) => holes(w).length)) for (const kind of ['tanker', 'bike'] as const) for (const { d, length } of holes(net.ways.find((w) => w.name === name)!)) {
+      // Right before the hole, and in it, where a wreck stops counting.
+      for (const from of [-3, 6, 7]) {
+        const race = new Race(track, [kind], 3, 9, 1);
+        race.time = comes(race, west.u) + 12;
+        const me = start(race, route(name), d + from, 6);
+        if (from > 0) race.reset(me);
+        // Whoever is put back before it takes another run at it.
+        const all = run(race, 25, () => hold(me, me.route, () => me.route.name === name));
+        expect(types(all).filter((t) => t === 'reset').length, `${kind} on ${name} at ${d.toFixed()}`).toBeLessThan(3);
+        expect(me.progress + track.startS, `${kind} on ${name} at ${d.toFixed()}`).toBeGreaterThan(pointAt(route(name), route(name).samples.find((p) => p.d > d + length)!.s).s);
+        race.dispose();
+      }
+    }
+  });
+
   test('gain nobody anything who cuts across the country, wherever that looks tempting', () => {
     // From where to where, in metres along the two roads. All of them are much shorter than the road.
     const cuts = [

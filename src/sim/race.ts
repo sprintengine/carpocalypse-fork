@@ -305,6 +305,8 @@ export class Race {
   readonly fair: Rides | null;
   /** Where somebody was when they began to leave out a part of the road, and when they last did, and how much in all. */
   private readonly left = new Map<number, { s: number; route: Route; progress: number; at: number; sum: number }>();
+  /** Who has been put back and has not driven since then. */
+  private readonly placed = new Set<number>();
   /** The train that crosses the roads. */
   readonly railway: Railway | null;
   /** What lies on the road for anybody to pick up. There is nothing on an arena. */
@@ -631,6 +633,7 @@ export class Race {
     if (beside) this.moveOn(r, route, p);
     this.style.moved(r);
     r.vehicle.place(at, Math.atan2(p.tx, p.tz), 0);
+    if (this.track.map.folds) this.placed.add(r.id);
     // The first metres of a branch lie on the main road, and whoever is put back further on cannot take it any more.
     this.bots.missed(r, route, p.s, 30);
     r.ease = null;
@@ -823,7 +826,8 @@ export class Race {
 
   /** Puts back whoever has left out a good part of the road, to where they left it. `ds` is how far they come along it in this step. */
   private skips(r: Racer, ds: number): boolean {
-    if (Math.abs(ds) <= SKIP.step) return false;
+    // Whoever fell short of a long leap is put back behind it. They have not left out anything.
+    if (this.placed.delete(r.id) || Math.abs(ds) <= SKIP.step) return false;
     let from = this.left.get(r.id);
     if (!from || Math.abs(this.time - from.at) > SKIP.calm) this.left.set(r.id, (from = { s: r.s, route: r.route, progress: r.progress, at: 0, sum: 0 }));
     from.at = this.time;
