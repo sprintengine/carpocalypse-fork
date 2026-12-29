@@ -32,9 +32,9 @@ export const PRO = {
   both: 0.65,
   front: 0.56,
   /** On three wheels: how much of the power is left, how hard the car pulls to that side, and how well the stump grips. */
-  lame: 0.72,
+  lame: 0.9,
   pull: 12,
-  limp: 0.7,
+  limp: 0.85,
   /** How heavy a wheel and what turns with it is, compared with the weight that it carries. */
   wheel: 0.14,
   /** The gas goes away as a wheel spins, from the first to the second of these, compared with the slip at which the tyre holds best. */
