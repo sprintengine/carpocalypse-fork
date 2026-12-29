@@ -37,9 +37,8 @@ const hull = (points: number[][]): Float32Array => new Float32Array(points.flat(
  * road is not far away: how many metres before the mouth, and how far to the side.
  */
 export const CAVES: { way: string; from: number; to: number; sea: [[number, number], [number, number]] }[] = [
-  { way: 'cave 1', from: 104, to: 284, sea: [[18, 9.6], [16, 8.8]] },
-  { way: 'cave 2', from: 146, to: 286, sea: [[22, 13.4], [20, 11]] },
-  { way: 'cave 3', from: 100, to: 280, sea: [[18, 9.4], [18, 10.4]] },
+  { way: 'cave 1', from: 104, to: 164, sea: [[18, 9.6], [16, 8.8]] },
+  { way: 'cave 2', from: 70, to: 202, sea: [[22, 13.4], [20, 11]] },
 ];
 /** The outline of a tunnel, from the foot of its wall to the middle of its roof: how far to the side, and how high above the road. The rock around it is thick. */
 export const VAULT = { inside: [[7.3, -1.6], [7.3, 4.6], [5.2, 7.6], [0, 8.6]], outside: [[13.4, -3], [11.4, 6.5], [7.6, 10.6], [0, 12.4]] } as const;
@@ -67,11 +66,8 @@ export interface Ship { way: string; from: number; to: number; bow: 1 | -1; nose
 /** To the side of the coast road a hull reaches just past the planks, so that there are five metres between them. */
 const EDGE = 5.9;
 export const SHIPS: Ship[] = [
-  { way: 'wreck', from: 112, to: 148, bow: -1, nose: 13, left: -11, right: EDGE, deep: 9, colour: '#2c4a50', band: '#8d9a94', house: { side: -1, from: 0.55, to: 0.8, floors: 1 } },
-  { way: 'wreck', from: 184, to: 220, bow: -1, nose: 13, left: -11, right: EDGE, deep: 9, colour: '#5a4326', band: '#a8895a', house: { side: -1, from: 0.5, to: 0.78, floors: 1 } },
-  { way: 'wreck', from: 274, to: 368, bow: -1, nose: 27, left: -15.5, right: EDGE, deep: 9.5, colour: '#7c2b20', band: '#2a2422', house: { side: -1, from: 0.68, to: 0.93, floors: 3 }, crane: 0.34 },
-  { way: 'pier', from: 247, to: 300, bow: 1, nose: 14, left: -6.2, right: 14, deep: 18.5, colour: '#5b4a3c', band: '#20292c', house: { side: 1, from: 0.12, to: 0.42, floors: 3 } },
-  { way: 'last ship', from: 96, to: 226, bow: 1, nose: 34, left: -15.5, right: EDGE, deep: 9.5, colour: '#27404f', band: '#8a2f22', house: { side: -1, from: 0.06, to: 0.24, floors: 4 }, crane: 0.55 },
+  { way: 'wreck', from: 62, to: 140, bow: -1, nose: 22, left: -15.5, right: EDGE, deep: 9.5, colour: '#7c2b20', band: '#2a2422', house: { side: -1, from: 0.62, to: 0.9, floors: 3 }, crane: 0.34 },
+  { way: 'pier', from: 146, to: 182, bow: 1, nose: 14, left: -6.2, right: 14, deep: 12, colour: '#5b4a3c', band: '#20292c', house: { side: 1, from: 0.12, to: 0.42, floors: 3 } },
 ];
 /** The house of a ship stays this far from the middle of the road on its deck. */
 const HOUSE = 7.4;
@@ -127,13 +123,6 @@ function banks(): Bank[] {
     const room = far + 40;
     out.push({ line, near, far, box: [Math.min(...xs) - room, Math.max(...xs) + room, Math.min(...zs) - room, Math.max(...zs) + room] });
   };
-  // The ship at the broken pier lies in open water.
-  for (const s of SHIPS) if (s.way !== 'pier') {
-    // It begins under the edge of the road and goes on beside the bow, where the hull gets narrow.
-    const { at, half, mid, long } = berth(s);
-    const nose = s.nose / long;
-    add((s.bow < 0 ? [-nose, 1] : [0, 1 + nose]).map(at), CUT + mid + 1, half + WIDE);
-  }
   // A road on the side of the land climbs away from the ground. This is where it has just become a bridge.
   for (const { name, deck, points } of coastWays()) {
     if (!deck || !beforeCliff(points)) continue;
@@ -172,15 +161,15 @@ export function bank(x: number, z: number): number {
 }
 
 /** The lighthouse stands on a rock in front of the harbour, and its light can be seen from the whole north coast. */
-export const LIGHTHOUSE = { d: 7290, off: 27, rock: 8.5, foot: 5.5, wide: 4.2, narrow: 2.7, high: 41 };
+export const LIGHTHOUSE = { d: 5108, off: 27, rock: 8.5, foot: 5.5, wide: 4.2, narrow: 2.7, high: 41 };
 /** The old beacon on the hill above Lamp Head. */
-export const BEACON = { d: 548, off: -34, wide: 1.7, narrow: 1.2, high: 13 };
+export const BEACON = { d: 300, off: 28, wide: 1.7, narrow: 1.2, high: 13 };
 /** The gate over the finish line. */
 export const GATE = { d: FINISH, half: MAIN + 2.4, high: 9.2, thick: 0.55 };
 /** The boat shed behind the end of the road: how far behind it, half of its width, how high it is, and half of its depth. */
 export const SHED = { behind: 15, half: 17, high: 13, thick: 6 };
 /** The houses at the harbour, on the land side of the road: how far along it, and their colours. */
-export const HOUSES = [7206, 7228, 7251, 7273, 7296, 7319, 7342].map((d, i) => ({ d, off: -21.5 - (i % 3) * 0.8, long: 6.6 + (i % 2) * 1.2, deep: 4.4, high: 6 + ((i * 5) % 4) * 0.9, colour: ['#7a2b22', '#c9c4b4', '#2f5d62', '#b98a3a', '#394a5c', '#c9c4b4', '#6d3324'][i] }));
+export const HOUSES = [5003, 5025, 5048, 5070, 5093, 5116, 5139].map((d, i) => ({ d, off: -21.5 - (i % 3) * 0.8, long: 6.6 + (i % 2) * 1.2, deep: 4.4, high: 6 + ((i * 5) % 4) * 0.9, colour: ['#7a2b22', '#c9c4b4', '#2f5d62', '#b98a3a', '#394a5c', '#c9c4b4', '#6d3324'][i] }));
 
 const box = (p: Frame, x: number, z: number, low: number, high: number): Float32Array =>
   hull([-z, z].flatMap((l) => [-x, x].flatMap((r) => [low, high].map((y) => from({ ...p, x: p.x + p.tx * l, z: p.z + p.tz * l }, r, y)))));

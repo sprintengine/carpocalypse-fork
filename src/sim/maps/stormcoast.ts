@@ -1,21 +1,23 @@
 import type { Shore } from '../surf';
 import { coastLand } from './coastland';
-import { beside, HALF, onCoast } from './coastroute';
+import { HALF, middles, onCoast } from './coastroute';
 import { allPlaces, coastWays, FINISH, HEAD, HOLES, MAIN, WAVES } from './coastways';
-import { bank, SHAPES, wild, works } from './coastworks';
+import { along, bank, SHAPES, wild, works } from './coastworks';
 import type { MapData, Net } from './map';
 import { TEXT } from '../../text';
 
 /**
- * A race down a coast at dusk, in a storm: seven kilometres from the cliffs to a harbour, one way, with the sea always on the
- * right. The coast road is wide, and narrower roads run beside it. Those that are high above it are dry, and end with a leap
- * down onto it. Waves wash over it where it is low, and water shoots up through the rock on some of the roads by the sea.
+ * A race down a coast at dusk, in a storm: five kilometres from the cliffs to a harbour, one way, with the sea always near. The
+ * coast road winds down in hairpins and round the coves. Narrow paths leave it for ledges, rocks in the sea, caves and planks, and
+ * soon meet it again. Most of them are a little quicker, with a drop beside them. Waves wash over the road where it is low.
  */
 
 /** The road is wet, and lies between snow and ice. On a drier one bikes win more than half of the races. */
 const GRIP = 0.55;
 /** The waves on the second stretch come this many seconds before those on the first one, so that nobody meets both or neither by driving at the usual pace. */
 const AHEAD = 14;
+/** The road bends to and fro this far on the beaches, while the waves come in on a straight line. */
+const SWAY = 10;
 
 let net: Net | null = null;
 let shore: Shore | null = null;
@@ -33,11 +35,15 @@ export const stormcoast: MapData = {
   get shore() {
     return (shore ??= {
       beaches: WAVES.map(({ from, to, fork, dry }, i) => {
-        const { x, z, tx, tz } = onCoast(from);
-        return { x, z, tx, tz, long: to - from, from, to, half: MAIN, shore: 18, ahead: i * AHEAD, fork, dry };
+        const [a, b] = [onCoast(from), onCoast(to)];
+        const long = Math.hypot(b.x - a.x, b.z - a.z);
+        // The beach is as straight as the waves. It lies in the middle of all the bends.
+        const mid = middles().filter((m) => m.d >= from && m.d <= to);
+        const z = mid.reduce((sum, m) => sum + m.z, 0) / mid.length;
+        return { x: a.x, z, tx: (b.x - a.x) / Math.abs(b.x - a.x), tz: 0, long, from, to, half: MAIN + SWAY, shore: 18 + SWAY, ahead: i * AHEAD, fork, dry };
       }),
-      holes: HOLES.map(({ d, off }, i) => {
-        const [x, z] = beside(d, off);
+      holes: HOLES.map(({ way, d }, i) => {
+        const { x, z } = along(way)(d);
         // No two of them blow at the same time.
         return { x, z, at: i * 1.9 };
       }),

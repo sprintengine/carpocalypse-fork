@@ -1,102 +1,82 @@
-import { lerp, smoothstep } from '../noise';
+import { clamp, lerp } from '../noise';
 import { farOf } from './along';
-import { beside, hill, longOf, onCoast, read, STEP, type Table } from './coastroute';
-import type { P, Way } from './map';
-import { START_ROAD, startRoad } from './startroad';
+import { hill, longOf, onCoast, read, rounded, STEP, type Corner, type Table } from './coastroute';
+import type { Gap, P, Way } from './map';
+import { START_ROAD } from './startroad';
 
-/** Half of the width of the coast road, of the roads beside it, and of the short cuts and the dry roads. */
-export const [MAIN, SIDE, CUT] = [9, 4.5, 5];
-/** How far the roads beside it are from the coast road, from middle to middle. The high ones are a little nearer. */
-const [BESIDE, HIGH] = [21, 20];
-/** A road that leaves the coast road needs this far to get beside it. */
-const LEAD = 92;
+/** Half of the width of the coast road, of the paths along the edges, and of the short cuts and the dry roads. */
+export const [MAIN, SIDE, CUT] = [6.5, 3.8, 4.5];
+/** It is wider where people start, where roads meet above a cliff, in the hairpins, behind the big jumps and at the finish. */
+const WIDTHS: Table = [
+  [0, 9], [120, 9], [180, MAIN], [330, MAIN], [365, 8.5], [490, 8.5], [520, MAIN], [695, MAIN], [715, 8], [765, 8], [785, MAIN], [865, MAIN], [885, 8], [935, 8], [955, MAIN],
+  [1645, MAIN], [1675, 7.5], [1720, 9.5], [1770, 9.5], [1800, MAIN], [2125, MAIN], [2145, 8], [2195, 8], [2215, MAIN], [2280, MAIN], [2300, 8], [2350, 8], [2370, MAIN],
+  [3268, MAIN], [3298, 7.5], [3343, 9.5], [3395, 9.5], [3425, MAIN], [4980, MAIN], [5020, 9],
+];
 /** Where the finish line is. */
-export const FINISH = 7215;
+export const FINISH = 5012.5;
 
 /** Where roads split and join, in metres along the coast road. */
 export const PLACES = {
-  top: 0, lamp: 330, foam: 740, neck: 1130, smugglers: 1320, cove: 1800, fall: 2200, bluff: 2610, cape: 3000, holes: 3460, salt: 3800,
-  causeway: 4280, shore: 4870, wreck: 5020, pools: 5480, drowned: 5800, low: 6280, harbour: 6870, quay: 7190,
+  top: 0, join: 375, ledge: 655, middle: 827.5, foot: 1000, needle: 1322.5, cove: 1590, gull: 1815, stairs: 2090, turn: 2247.5, sea: 2402.5,
+  cape: 2487.5, neck: 2785, point: 3132.5, fall: 3207.5, salt: 3452.5, causeway: 3667.5, bay: 3932.5, rocks: 4277.5, low: 4515, harbour: 4772.5, quay: 4997.5,
 };
 export type Place = keyof typeof PLACES;
-const NAMES = Object.keys(PLACES) as Place[];
 /** The end of the road lies behind the finish, so that whoever has finished can roll on. */
 export const allPlaces = (): Record<string, number> => ({ ...PLACES, end: longOf() });
-/** Where the second road from the start begins, on the side of the cliffs, and how it comes down to the coast road before the first fork. */
+/** Where the second road from the start begins, on the side of the land. */
 export const HEAD = 'head';
-const startWay = (): Way => ({
-  name: 'start road', mark: MARK, colour: LINES.side, from: HEAD, to: 'lamp', half: START_ROAD, bank: 3.5, start: 'left',
-  points: startRoad(PLACES.lamp, onCoast, (d) => read([[0, -25], [200, -25], [322, 0], [330, 0]], d), hill),
-  // It is a little longer than the coast road, and has no wide side to pass on.
-  strips: [95, 170].flatMap((d) => [-2.6, 2.6].map((lane) => ({ d, lane, top: 1.3 }))),
-});
 
 /** The stretches on which waves come over the coast road, and the dry road beside each of them. */
 export const WAVES: { from: number; to: number; fork: Place; dry: string }[] = [
-  { from: 4470, to: 4750, fork: 'causeway', dry: 'dry road 1' },
-  { from: 6470, to: 6750, fork: 'low', dry: 'dry road 2' },
+  { from: 3680, to: 3910, fork: 'causeway', dry: 'dry road 1' },
+  { from: 4532.5, to: 4752.5, fork: 'low', dry: 'dry road 2' },
 ];
-/** The blowholes, which are in the middle of a side road. */
-export const HOLES = [3585, 3675, 6985, 7075].map((d) => ({ d, off: 22 }));
+/** The blowholes, which are in the middle of a side road: how far along it. */
+export const HOLES: { way: string; d: number }[] = [{ way: 'blowholes', d: 92 }, { way: 'blowholes', d: 170 }, { way: 'last holes', d: 62 }, { way: 'last holes', d: 104 }];
 
-/** The colours of the lines on the small map: the roads beside the coast road, those that end with a leap, and the short cuts. */
+/** The colours of the lines on the small map: the paths along the edges, the high roads, and the short cuts. */
 const LINES = { side: '#2fb7a8', high: '#ffc93a', cut: '#e8553a' };
 /** Every road has the mark `none`. An arch over a side road would have a foot in the coast road. */
 const MARK = 'none';
 
-/** The jumps on the coast road, and its boost strips with how far to the right they lie. */
-const KICKS = [215, 1225, 2320, 2700, 4940, 5640, 7060];
-const STRIPS = [[150, 4], [3600, 0], [4480, -4], [4600, 4], [4720, -4], [6480, -4], [6600, 4], [6720, -4]];
+/** The big jumps of the coast road, over two coves. */
+const LEAPS: Gap[] = [{ d: 1685, length: 44, ramp: 20, rise: 3 }, { d: 3307.5, length: 44, ramp: 20, rise: 3 }];
+/** The small jumps on it, and its boost strips with how far to the right they lie. */
+const KICKS = [550, 2455, 4913];
+const STRIPS = [[130, 3], [1615, 0], [1640, 0], [3232, 0], [3258, 0], [3715, 2.5], [3840, -2.5], [4613, 2.5], [4713, -2.5]];
 
-/** A road beside the coast road. `off` is how far to the right of it it is, and `up` how much higher, both by the distance from where it leaves. */
-interface Strand { name: string; from: Place; off: Table; up?: Table; half?: number; pull?: number; /** The stretch that is a bridge, up to a leap. */ deck?: [number, number] }
-const next = (from: Place): Place | 'end' => NAMES[NAMES.indexOf(from) + 1] ?? 'end';
-const length = (from: Place): number => PLACES[next(from) as Place] - PLACES[from];
-
-/** Two roads that begin on opposite sides, and cross the coast road one after the other. */
-function braid(name: string, from: Place): Strand[] {
-  const long = length(from);
-  const [mid, w] = [long / 2, BESIDE];
-  return [
-    { name: `${name} land`, from, off: [[0, 0], [LEAD, -w], [mid - 58, -w], [mid + 22, w], [long - LEAD, w], [long, 0]] },
-    { name: `${name} sea`, from, off: [[0, 0], [LEAD, w], [mid - 22, w], [mid + 58, -w], [long - LEAD, -w], [long, 0]] },
-  ];
+/** A road beside the coast road, which goes round its own corners. */
+interface Path {
+  name: string; from: Place; to: Place; via: Corner[]; colour: string; half?: number; pull?: number;
+  /** How high it is by the distance along it, where it is not simply as high as the coast road. */
+  high?: Table;
+  /** The stretch that is a bridge. */
+  deck?: [number, number];
+  gap?: Gap;
+  strips?: number[];
+  widths?: [d: number, half: number][];
 }
-/** A road of planks and wreckage, high above the coast road, that ends with a leap down onto it. */
-function high(name: string, from: Place, side: 1 | -1, pull?: number): Strand {
-  const long = length(from);
-  return {
-    name, from, pull, off: [[0, 0], [LEAD, side * HIGH], [long - 100, side * HIGH], [long - 8, 0], [long, 0]],
-    up: [[40, 0], [106, 7], [long - 68, 7], [long - 38, 0]], deck: [70, long - 68],
-  };
-}
-function alley(name: string, from: Place, side: 1 | -1, w = BESIDE): Strand {
-  const long = length(from);
-  return { name, from, off: [[0, 0], [LEAD, side * w], [long - LEAD, side * w], [long, 0]] };
-}
-/** A road that touches the coast road halfway, and leaves it again on the same side. */
-function dip(name: string, from: Place, side: 1 | -1): Strand {
-  const [long, w] = [length(from), side * BESIDE];
-  const mid = long / 2;
-  return { name, from, off: [[0, 0], [90, w], [mid - 62, w], [mid - 4, side], [mid + 4, side], [mid + 62, w], [long - 90, w], [long, 0]] };
-}
-/** The high road beside a stretch that waves wash over. */
-const dry = (name: string, from: Place): Strand => ({
-  name, from, half: CUT, off: [[0, 0], [92, -20], [190, -20], [270, -28], [350, -20], [430, -28], [490, -20], [582, 0], [590, 0]],
-  up: [[28, 0], [110, 8], [522, 8], [552, 0]], deck: [75, 522],
-});
-const strands = (): Strand[] => [
-  high('lamp road', 'lamp', -1, 1.6), dip('goat path 1', 'lamp', 1), ...braid('foam', 'foam'),
-  high('scaffold', 'smugglers', 1), ...braid('cove', 'cove'), high('gull road', 'fall', -1), dip('goat path 2', 'fall', 1),
-  alley('cape in', 'bluff', -1), high('cape out', 'bluff', 1), ...braid('cape', 'cape'),
-  alley('blowholes', 'holes', 1, 22), alley('back lane', 'holes', -1), high('point', 'salt', 1), dry(WAVES[0].dry, 'causeway'),
-  high('wreck', 'wreck', -1), alley('rock pools', 'pools', 1), alley('net lane', 'pools', -1), high('last point', 'drowned', 1), dry(WAVES[1].dry, 'low'),
-  high('last ship', 'harbour', -1), alley('last holes', 'harbour', 1, 22),
-];
-
-/** The short cuts across a headland, through caves, and the broken pier across a bay. */
-const CUTS: { name: string; from: Place; pier?: true }[] = [
-  { name: 'cave 1', from: 'smugglers' }, { name: 'cave 2', from: 'salt' }, { name: 'pier', from: 'wreck', pier: true }, { name: 'cave 3', from: 'drowned' },
+/** A road is wider where people come down on it, because they come from the side as well. */
+const landing = (d: number, half: number): [number, number][] => [[d - 12, half], [d - 2, 7.5], [d + 25, 7.5], [d + 45, half]];
+/** The narrow hairpin before the end of a leg of the stairs, and a drop beside it. */
+const ledge = (n: number, from: Place, to: Place, x: number, z1: number, z2: number): Path => ({ name: `ledge ${n}`, from, to, colour: LINES.side, via: [[x, z1, 21], [x, z2, 21]], half: 3.6, pull: 0.8 });
+const PATHS: Path[] = [
+  ledge(1, 'ledge', 'middle', -114, 98, 142), ledge(2, 'middle', 'foot', -186, 142, 186),
+  { name: 'needles 1', from: 'foot', to: 'needle', colour: LINES.high, via: [[-65, 188, 26], [-42, 219, 24], [0, 199, 24], [40, 221, 24], [62, 189, 26]], high: [[100, 95], [190, 95], [230, 92]] },
+  { name: 'needles 2', from: 'needle', to: 'cove', colour: LINES.high, via: [[130, 194, 26], [155, 224, 24], [195, 202, 24], [235, 226, 24]], high: [[50, 94], [140, 94], [170, 89]] },
+  { name: 'cave 1', from: 'cove', to: 'gull', colour: LINES.cut, strips: [40, 110, 190], pull: 0.7, half: CUT, via: [[318, 191, 26], [342, 142, 34], [400, 122, 45], [456, 142, 34], [476, 190, 20]] },
+  { name: 'gull road', from: 'gull', to: 'stairs', colour: LINES.high, via: [[526, 203, 26], [554, 233, 24], [590, 230, 26], [628, 202, 30]] },
+  ledge(3, 'stairs', 'turn', 742, 200, 243), ledge(4, 'turn', 'sea', 673, 243, 286),
+  { name: 'blowholes', from: 'cape', to: 'neck', colour: LINES.cut, via: [[834, 284, 26], [844, 196, 28], [808, 150, 25]] },
+  { name: 'cave 2', from: 'neck', to: 'point', colour: LINES.cut, half: CUT, via: [[784, 54, 34], [772, -30, 40], [780, -120, 40]] },
+  { name: 'back lane', from: 'fall', to: 'salt', colour: LINES.side, strips: [90, 130], pull: 0.8, half: CUT, via: [[706, -234, 24], [688, -194, 22], [550, -192, 22], [532, -240, 22]] },
+  { name: 'salt rocks', from: 'salt', to: 'causeway', colour: LINES.high, via: [[450, -248, 26], [434, -278, 22], [386, -278, 24], [364, -246, 26]] },
+  { name: 'dry road 1', from: 'causeway', to: 'bay', colour: LINES.high, half: CUT, via: [[298, -214, 20], [240, -234, 30], [180, -204, 30]], high: [[95, 11], [228, 11], [248, 3.2]], deck: [70, 225], gap: { d: 225, length: 27, ramp: 16, rise: 1.6, deep: 8, climb: 27 }, widths: landing(252, CUT) },
+  { name: 'pier', from: 'bay', to: 'rocks', colour: LINES.cut, via: [[28, -281, 24], [-50, -285, 60], [-134, -278, 24]], high: [[70, 8], [160, 9]], deck: [40, 232], gap: { d: 124, length: 14, ramp: 14, rise: 2, deep: 0 }, strips: [84] },
+  { name: 'wreck', from: 'bay', to: 'rocks', colour: LINES.high, half: CUT, via: [[20, -251, 50], [-100, -243, 50]], high: [[90, 11], [165, 11], [190, 6]], deck: [62, 160], gap: { d: 160, length: 27, ramp: 16, rise: 1.6, deep: 0 }, widths: landing(187, CUT) },
+  { name: 'last point', from: 'rocks', to: 'low', colour: LINES.high, via: [[-245, -299, 24], [-285, -278, 24], [-322, -292, 24]] },
+  { name: 'dry road 2', from: 'low', to: 'harbour', colour: LINES.high, half: CUT, via: [[-406, -224, 20], [-455, -245, 30], [-515, -217, 30]], high: [[90, 11], [168, 11], [188, 3.2]], deck: [65, 165], gap: { d: 165, length: 27, ramp: 16, rise: 1.6, deep: 8, climb: 27 }, widths: landing(192, CUT) },
+  { name: 'last holes', from: 'harbour', to: 'quay', colour: LINES.side, half: 5.5, via: [[-656, -288, 26], [-710, -295, 40], [-745, -270, 30]] },
 ];
 
 function mainWays(): Way[] {
@@ -105,60 +85,61 @@ function mainWays(): Way[] {
     const [from, a] = places[i];
     const n = Math.round((b - a) / STEP);
     const here = (d: number): boolean => d > a && d < b;
+    const leap = LEAPS.find((g) => here(g.d));
     return {
-      name: `main ${i + 1}`, mark: MARK, from, to, half: MAIN, bank: 5, pull: 1.3,
+      name: `main ${i + 1}`, mark: MARK, from, to, half: MAIN, bank: 3.5,
       points: Array.from({ length: n + 1 }, (_, k): P => {
         const p = onCoast(lerp(a, b, k / n));
         return [p.x, p.z, hill(p.d)];
       }),
       kickers: KICKS.filter(here).map((d) => ({ d: d - a, rise: 1.7, ramp: 15, land: 22 })),
       strips: STRIPS.filter(([d]) => here(d)).map(([d, lane]) => ({ d: d - a, lane, top: 1.22 })),
+      ...(leap && { gap: { ...leap, d: leap.d - a } }),
+      widths: Array.from({ length: n / 2 + 1 }, (_, k): [number, number] => [k * STEP * 2, read(WIDTHS, a + k * STEP * 2)]),
     };
   });
 }
 
-function wayBeside({ name, from, off, up, half = SIDE, pull = 1, deck }: Strand): Way {
-  const [start, long] = [PLACES[from], length(from)];
-  const n = Math.round(long / STEP);
-  const points = Array.from({ length: n + 1 }, (_, k): P => {
-    const d = lerp(0, long, k / n);
-    return [...beside(start + d, read(off, d)), hill(start + d) + (up ? read(up, d) : 0)];
-  });
-  const way: Way = { name, mark: MARK, colour: deck ? LINES.high : LINES.side, from, to: next(from), half, points, bank: 3.5, pull };
-  if (!deck) return way;
-  // On the outside of a bend a road is longer than the coast road beside it.
-  const far = farOf(points);
-  const [begins, lip] = deck.map((d) => far[Math.round((d / long) * n)]);
-  // People who drive on without a boost have to get over it, and a tanker comes with 27 metres a second.
-  const gap = 27;
-  // The landing is wider than the road, because people come down on it from the side.
-  return { ...way, deck: [begins, lip], rails: false, gap: { d: lip, length: gap, ramp: 16, rise: 1.6, deep: 0 }, widths: [[lip + gap - 12, half], [lip + gap + 4, 8]] };
-}
-
-function wayAcross({ name, from, pier }: (typeof CUTS)[number]): Way {
-  const to = next(from) as Place;
+/** How far before and after a place a road goes straight on with the coast road. */
+const LEAD = 14;
+/** It keeps the height of the coast road for so many metres, because the two still lie on top of each other there. */
+const CLEAR = 24;
+/** The same for a path that has nowhere to go but down. */
+const FREE = 18;
+function wayRound({ name, from, to, via, colour, half = SIDE, pull = 1, high, deck, gap, strips, widths }: Path): Way {
   const [a, b] = [PLACES[from], PLACES[to]];
   const [p, q] = [onCoast(a), onCoast(b)];
-  // It leaves and joins the coast road in line with it.
-  const reach = Math.hypot(q.x - p.x, q.z - p.z) * 0.55;
-  const n = 100;
-  const flat = Array.from({ length: n + 1 }, (_, i): P => {
-    const t = i / n;
-    const u = 1 - t;
-    const mix = (s: 'x' | 'z', v: 'tx' | 'tz'): number => u ** 3 * p[s] + 3 * u * u * t * (p[s] + p[v] * reach) + 3 * u * t * t * (q[s] - q[v] * reach) + t ** 3 * q[s];
-    return [mix('x', 'tx'), mix('z', 'tz'), 0];
-  });
-  const far = farOf(flat);
-  const long = far[n];
+  const flat = rounded([[p.x, p.z, 0], [p.x + p.tx * LEAD, p.z + p.tz * LEAD, 22], ...via, [q.x - q.tx * LEAD, q.z - q.tz * LEAD, 22], [q.x, q.z, 0]]);
+  const far = farOf(flat.map(([x, z]) => [x, z, 0]));
+  const long = far[far.length - 1];
+  const ease = (t: number): number => clamp(t, 0, 1) ** 3 * (clamp(t, 0, 1) * (clamp(t, 0, 1) * 6 - 15) + 10);
   const points = flat.map(([x, z], i): P => {
-    const f = far[i] / long;
-    const arch = pier ? 4 * smoothstep(0.22, 0.4, f) * (1 - smoothstep(0.57, 0.72, f)) : 0;
-    return [x, z, lerp(hill(a + far[i]), hill(b - long + far[i]), pier ? smoothstep(0.22, 0.48, f) : smoothstep(0.25, 0.75, f)) + arch];
+    const d = far[i];
+    // It is as high as the coast road at both ends, until it is clear of it.
+    const [begin, end] = [hill(a + d), hill(b - long + d)];
+    if (!high) {
+      const t = clamp((d - FREE) / (long - 2 * FREE), 0, 1);
+      return [x, z, lerp(begin, end, lerp(t, ease(t), 0.5))];
+    }
+    const [mid, up, down] = [read(high, d), high[0][0], high[high.length - 1][0]];
+    return [x, z, d < up ? lerp(begin, mid, ease((d - CLEAR) / (up - CLEAR))) : lerp(mid, end, ease((d - down) / (long - CLEAR - down)))];
   });
-  const way: Way = { name, mark: MARK, colour: LINES.cut, from, to, half: CUT, bank: 3.5, pull: 0.55, points };
-  return pier ? { ...way, deck: [long * 0.27, long * 0.7], rails: false, gap: { d: long * 0.5 + 4, length: 16, ramp: 16, rise: 2.2, deep: 0 } } : way;
+  return {
+    name, mark: MARK, colour, from, to, half, bank: 3, pull, points, widths, gap,
+    ...(deck && { deck, rails: false }), strips: strips?.map((d) => ({ d, lane: 0, top: 1.3 })),
+  };
 }
+
+const startWay = (): Way => {
+  const p = onCoast(0);
+  const q = onCoast(PLACES.join);
+  const points = rounded([[p.x, p.z - 27, 0], [-484, 33, 50], [-433, 148, 40], [q.x - q.tx * LEAD, q.z - q.tz * LEAD, 40], [q.x, q.z, 0]]);
+  return {
+    name: 'start road', mark: MARK, colour: LINES.side, from: HEAD, to: 'join', half: START_ROAD, bank: 3.5, start: 'left',
+    points: points.map(([x, z], i): P => [x, z, hill((i / (points.length - 1)) * PLACES.join)]),
+  };
+};
 
 let made: Way[] | null = null;
 /** All roads of the map. They are worked out when somebody first needs them, not while the game loads. */
-export const coastWays = (): Way[] => (made ??= [...mainWays(), ...strands().map(wayBeside), ...CUTS.map(wayAcross), startWay()]);
+export const coastWays = (): Way[] => (made ??= [...mainWays(), ...PATHS.map(wayRound), startWay()]);
