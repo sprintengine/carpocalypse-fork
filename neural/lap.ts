@@ -38,6 +38,8 @@ function drive(seed: number, picks: number[] | null, keep = false) {
   const falls: { t: number; s: number; how: string }[] = [];
   const path: Path = [];
   let [lap, k] = [0, 0];
+  // How long all of it was beside the road, how far beside at most and where, how far it drove, and the biggest leap along the lap.
+  let [beside, wide, at, drove, leap, was] = [0, 0, 0, 0, 0, r.progress];
   while (r.finishedAt === null && race.time < (to ? 420 : 300)) {
     if (race.time + DT >= 0) {
       if (net && k % HOLD === 0) {
@@ -54,6 +56,13 @@ function drive(seed: number, picks: number[] | null, keep = false) {
     race.events = [];
     race.step();
     for (const e of race.events) if (e.type === 'thrown' || e.type === 'reset') falls.push({ t: +race.time.toFixed(1), s: Math.round(r.s), how: e.type });
+    if (race.time > 0) {
+      if (r.offTrack > 0) beside += DT;
+      if (r.offTrack > wide) [wide, at] = [r.offTrack, r.s];
+      drove += Math.abs(r.vehicle.speed) * DT;
+      if (!race.events.some((e) => e.type === 'reset')) leap = Math.max(leap, r.progress - was);
+      was = r.progress;
+    }
     if (process.env.SAY && race.time > +process.env.SAY && race.time < +process.env.SAY + 14 && k % 20 === 0) console.log(race.time.toFixed(1), r.route.name, r.s.toFixed(0), 'off', r.offTrack.toFixed(1), 'v', r.vehicle.speed.toFixed(1), 'wait', r.wait.toFixed(1), 'did', last.map((x) => x.toFixed(2)).join(' '), 'up', r.vehicle.up.y.toFixed(2), 'lost', r.vehicle.lost, 'y', r.vehicle.pos.y.toFixed(1));
     if (keep && race.time >= 0 && k % 6 === 0) {
       const { pos, rot } = r.vehicle;
@@ -61,7 +70,7 @@ function drive(seed: number, picks: number[] | null, keep = false) {
     }
     if (Math.floor(r.progress / track.length) > lap) laps.push(+(race.time - laps.reduce((a, b) => a + b, 0)).toFixed(1)), lap++;
   }
-  const out = { seed, picks: picks ? names.filter((_, i) => picks[i]).join('+') || 'main road' : 'its own', time: r.finishedAt === null ? null : +r.finishedAt.toFixed(1), metres: Math.round(r.progress), laps, falls, path };
+  const out = { seed, picks: picks ? names.filter((_, i) => picks[i]).join('+') || 'main road' : 'its own', time: r.finishedAt === null ? null : +r.finishedAt.toFixed(1), metres: Math.round(r.progress), laps, falls, path, line: `beside the road ${beside.toFixed(1)} s, at most ${wide.toFixed(1)} m at ${Math.round(at)}, drove ${Math.round(drove)} m, leap ${leap.toFixed(0)} m` };
   race.dispose();
   return out;
 }
@@ -70,7 +79,7 @@ const plans: (number[] | null)[] = who.startsWith('bot') ? [null] : [[0, 0, 0, 0
 let best: ReturnType<typeof drive> | null = null;
 for (const picks of plans) for (let seed = 1; seed <= +many; seed++) {
   const m = drive(seed, picks, !!to);
-  console.log(`${m.picks.padEnd(24)} seed ${seed}  ${m.time ?? `not there, ${m.metres} m`}  laps ${m.laps.join(' ')}  falls ${m.falls.filter((f) => f.how === 'reset').map((f) => f.s).join(' ') || 'none'}`);
+  console.log(`${m.picks.padEnd(24)} seed ${seed}  ${m.time ?? `not there, ${m.metres} m`}  laps ${m.laps.join(' ')}  falls ${m.falls.filter((f) => f.how === 'reset').map((f) => f.s).join(' ') || 'none'}  ${m.line}`);
   if (!best || (m.time ?? 1e9 - m.metres) < (best.time ?? 1e9 - best.metres)) best = m;
 }
 if (to) writeFileSync(to, JSON.stringify(best));
