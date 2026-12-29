@@ -64,7 +64,7 @@ export const carnival: MapData = {
   half: HALF,
   look: 'carnival',
   get net() {
-    return (net ??= { loop: true, ways: carnivalWays(), places: { ...PLACES, [YARD]: 0 }, finish: LAP, catches: 24 });
+    return (net ??= { loop: true, ways: carnivalWays(), places: { ...PLACES, [YARD]: 0 }, finish: LAP, catches: 38 });
   },
   get fair() {
     return (fair ??= rides());

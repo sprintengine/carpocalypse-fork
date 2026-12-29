@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { noise, rng } from '../sim/noise';
 import { DOWN, TOP_Z } from '../sim/maps/snowpark';
-import { GUARD } from '../sim/course';
+import { GUARD, guardAt, guarded } from '../sim/course';
 import { landmarks } from '../sim/props';
 import type { Sample, Track } from '../sim/track';
 import { ORDER } from './dome';
@@ -304,17 +304,21 @@ export function buildPiste(track: Track, planks = WOOD, paint?: (p: Sample) => T
       : [[-1, 0, -0.9, outside], [-1, 0, 0, road], [1, 0, 0, outside], [1, 0, -0.9, under]];
     const [pos, col, way]: number[][] = [[], [], []];
     for (let i = 1; i < d.samples.length; i++) {
-      const { guard } = d.samples[i];
-      const to = guard === 'left' ? -1 : 1;
       // A rail on a part of the bridge stands on the outline.
-      const own = guard && d.samples[i - 1].guard === guard ? ([[to, 0, 0, outside], [to, 0, GUARD, cap], [to, 0.4, GUARD, rail], [to, 0.4, 0, rail]] as typeof line) : [];
-      const sides = [...line.map((c, j) => [c, line[(j + 1) % line.length]] as const), ...own.slice(1).map((c, j) => [own[j], c] as const)];
-      sides.forEach(([[side, inset, up, colour], [side2, inset2, up2]]) => {
+      const own = (['left', 'right'] as const).filter((q) => guarded(d.samples, i, q)).flatMap((q) => {
+        const to = q === 'left' ? -1 : 1;
+        const four: typeof line = [[to, 0, 0, outside], [to, 0, GUARD, cap], [to, 0.4, GUARD, rail], [to, 0.4, 0, rail]];
+        return four.slice(1).map((c, j) => [four[j], c, q] as const);
+      });
+      const sides = [...line.map((c, j) => [c, line[(j + 1) % line.length], null] as const), ...own];
+      sides.forEach(([[side, inset, up, colour], [side2, inset2, up2], own]) => {
+        // Such a rail rises slowly from the road.
+        const [h, h2] = own ? [guardAt(d.samples, i - 1, own) / GUARD, guardAt(d.samples, i, own) / GUARD] : [1, 1];
         const point = (p: Sample, to: number, less: number, u: number): number[] => {
           const s = to * (p.half + 0.6 - less);
           return [p.x - p.tz * s, p.y + s * (p.tilt ?? 0) + u + (u === 0 ? 0.02 : 0), p.z + p.tx * s];
         };
-        const [a, b, c, e] = [point(d.samples[i - 1], side, inset, up), point(d.samples[i], side, inset, up), point(d.samples[i - 1], side2, inset2, up2), point(d.samples[i], side2, inset2, up2)];
+        const [a, b, c, e] = [point(d.samples[i - 1], side, inset, up * h), point(d.samples[i], side, inset, up * h2), point(d.samples[i - 1], side2, inset2, up2 * h), point(d.samples[i], side2, inset2, up2 * h2)];
         pos.push(...a, ...b, ...c, ...c, ...b, ...e);
         const tint = (colour === road && paint ? paint(d.samples[i]).clone() : new THREE.Color(colour)).multiplyScalar(i % 2 ? 1 : 0.94);
         for (let q = 0; q < 6; q++) col.push(tint.r, tint.g, tint.b);

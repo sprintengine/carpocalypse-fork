@@ -14,7 +14,7 @@ export const WATER_Y = 2;
 const CELL = 2;
 
 /** Whoever falls off a bridge may go on so many metres of the race further on or further back. */
-const FALL = 90;
+const FALL = 130;
 
 /** The size of the land, which lies around the middle of the world. */
 export interface World {
@@ -48,8 +48,8 @@ export interface Sample {
   deck?: boolean;
   /** How much higher a tilted road gets for each metre to the right. */
   tilt?: number;
-  /** The side on which a bridge has a rail here, although it has none elsewhere. */
-  guard?: Side;
+  /** The side on which a bridge has a rail here, or both, although it has none elsewhere. */
+  guard?: Side | 'both';
   /** On a map with `grounds`: how much of each there is, and the grip and the top speed that follow from it. */
   mix?: number[];
   grip?: number;
@@ -567,8 +567,8 @@ export class Track {
     return (route.samples.length - 1) * route.step;
   }
 
-  /** The nearest sample of one road, looking only near position s. */
-  private nearOn(r: Route, x: number, y: number, z: number, s: number, window: number): { p: Sample; dist: number } | null {
+  /** The nearest sample of one road, looking only near position s. With `ground` it is one that lies on the ground. */
+  private nearOn(r: Route, x: number, y: number, z: number, s: number, window: number, ground = false): { p: Sample; dist: number } | null {
     s = this.near(s, r);
     if (s < r.s0 - window || s > r.s1 + window) return null;
     const n = r.samples.length - 1;
@@ -577,6 +577,7 @@ export class Track {
     let bd = Infinity;
     for (let i = Math.max(0, Math.floor((s - window - r.s0) * scale)); i <= Math.min(n, Math.ceil((s + window - r.s0) * scale)); i++) {
       const p = r.samples[i];
+      if (ground && (p.deck || !p.solid)) continue;
       // Height counts for a lot, because roads cross above each other.
       const d = (p.x - x) ** 2 + (p.z - z) ** 2 + ((p.y - y) * 1.6) ** 2;
       if (d < bd) [best, bd] = [p, d];
@@ -599,22 +600,24 @@ export class Track {
     };
     // Roads that leave from one place lie on top of each other at first, so a bot that wants one of them gets that one.
     const own = pick([route, ...(want ? [want] : route.next ?? []), ...(route.prev ?? [])]);
-    const fell = this.net?.catches !== undefined && !!own?.p.deck && y < own.p.y + Track.lean(own.p, x, z) - 4;
+    const fell = this.net?.catches !== undefined && !!own?.p.deck && y < own.p.y + Track.lean(own.p, x, z) - 2.5;
     if (own && own.dist < own.p.half + 1 && !fell) return own;
     if (fell) {
-      const below = this.below(x, y, z, s, route);
+      const below = this.below(x, y, z, s);
       if (below) return below;
     }
     const other = pick(this.routes.filter((r) => r !== route && this.near(s, r) > r.s0 - window && this.near(s, r) < r.s1 + window));
     if (!own) return other ?? { route, p: route.samples[0], dist: Infinity };
-    return other && other.dist < other.p.half + 1 && Math.abs(other.p.y - y) < 5 ? other : own;
+    // Whoever drives along below a bridge is not on it.
+    const high = this.net?.catches !== undefined && other?.p.deck ? 3 : 5;
+    return other && other.dist < other.p.half + 1 && Math.abs(other.p.y - y) < high ? other : own;
   }
 
-  /** The road where somebody goes on who fell off a bridge, or null when none is near. */
-  private below(x: number, y: number, z: number, s: number, route: Route): { route: Route; p: Sample; dist: number } | null {
+  /** The road on the ground where somebody goes on who fell off a bridge, or null when none is near. */
+  private below(x: number, y: number, z: number, s: number): { route: Route; p: Sample; dist: number } | null {
     let best: { route: Route; p: Sample; dist: number } | null = null;
     for (const r of this.routes) {
-      const near = r === route || r.start ? null : this.nearOn(r, x, y, z, s, FALL);
+      const near = r.start ? null : this.nearOn(r, x, y, z, s, FALL, true);
       if (near && near.dist < near.p.half + this.net!.catches! && Math.abs(near.p.y - y) < 5 && (!best || near.dist < best.dist)) best = { route: r, ...near };
     }
     return best;

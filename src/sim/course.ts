@@ -130,7 +130,7 @@ function sample(way: Way, s0: number, s1: number, grip: (x: number, z: number) =
     for (const p of samples) if (!p.solid && p.d > lip.d && p.d < land.d) p.y = lerp(lip.y - slope, land.y, (p.d - lip.d) / (land.d - lip.d));
   }
   for (const [from, to] of decksOf(way)) for (const p of samples) if (p.d >= from && p.d <= to) p.deck = true;
-  for (const { from, to, side } of way.guards ?? []) for (const p of samples) if (p.d >= from && p.d <= to) p.guard = side;
+  for (const { from, to, side } of way.guards ?? []) for (const p of samples) if (p.d >= from && p.d <= to) p.guard = p.guard && p.guard !== side ? 'both' : side;
   if (way.rolls?.length) for (const p of samples) p.tilt = tiltAt(way.rolls, p.d);
   samples.forEach((p, i) => {
     const [a, b] = [samples[Math.max(0, i - 5)], samples[Math.min(count, i + 5)]];
@@ -332,14 +332,24 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
   return e1;
 }
 
+/** Whether a bridge has one of its rails on parts of it between a sample and the one before it. */
+export const guarded = (samples: Sample[], i: number, side: Side): boolean => [samples[i - 1], samples[i]].every(({ guard }) => guard === side || guard === 'both');
+
+/** How high such a rail is at a sample. It rises from the road over some metres, so that nobody drives into its end. */
+export function guardAt(samples: Sample[], i: number, side: Side): number {
+  let n = 0;
+  while (n < 4 && i - n > 0 && guarded(samples, i - n, side)) n++;
+  return (GUARD * n) / 4;
+}
+
 /** A bridge is a row of solid planks that share their ends, with a low rail on both sides unless the map wants none. */
 export function addDeckColliders(R: typeof RAPIER, world: RAPIER.World, decks: Deck[], groups: number): void {
   for (const { samples, piers, rails } of decks) {
     for (const p of piers) world.createCollider(R.ColliderDesc.cylinder((p.high - p.low) / 2, 0.55).setTranslation(p.x, (p.low + p.high) / 2, p.z).setCollisionGroups(groups));
     for (let i = 1; i < samples.length; i++) {
       // Across the road between two distances from its middle, given half of its width, and from `low` to `high` above it.
-      const slab = (from: (w: number) => number, to: (w: number) => number, low: number, high: number): void => {
-        const pts = [samples[i - 1], samples[i]].flatMap((p) => [from, to].flatMap((f) => [low, high].flatMap((up) => {
+      const slab = (from: (w: number) => number, to: (w: number) => number, low: number, high: number, start = high): void => {
+        const pts = [samples[i - 1], samples[i]].flatMap((p, end) => [from, to].flatMap((f) => [low, end ? high : start].flatMap((up) => {
           const side = f(p.half + 0.6);
           return [p.x - p.tz * side, p.y + up + side * (p.tilt ?? 0), p.z + p.tx * side];
         })));
@@ -347,9 +357,8 @@ export function addDeckColliders(R: typeof RAPIER, world: RAPIER.World, decks: D
         if (hull) world.createCollider(hull.setFriction(0.5).setCollisionGroups(groups));
       };
       slab((w) => -w, (w) => w, -0.9, 0);
-      const guard = samples[i - 1].guard === samples[i].guard ? samples[i].guard : undefined;
-      if (guard === 'left') slab((w) => -w, (w) => -w + 0.4, 0, GUARD);
-      if (guard === 'right') slab((w) => w - 0.4, (w) => w, 0, GUARD);
+      if (guarded(samples, i, 'left')) slab((w) => -w, (w) => -w + 0.4, 0, guardAt(samples, i, 'left'), guardAt(samples, i - 1, 'left'));
+      if (guarded(samples, i, 'right')) slab((w) => w - 0.4, (w) => w, 0, guardAt(samples, i, 'right'), guardAt(samples, i - 1, 'right'));
       if (!rails) continue;
       if (rails !== 'right') slab((w) => -w, (w) => -w + 0.4, 0, 0.9);
       if (rails !== 'left') slab((w) => w - 0.4, (w) => w, 0, 0.9);
