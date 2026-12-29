@@ -237,7 +237,8 @@ test('two bots hold the ring, the others hunt, and one goes to the next place ea
   // Nobody can be out so soon.
   expect([count(0), count(1)]).toEqual([{ hold: 2, hunt: 3 }, { hold: 2, hunt: 3 }]);
   while (!hill.next) race.step();
-  hill.lives.forEach((l) => (l.out = 0));
+  // Whoever is out comes back at once, with a new vehicle.
+  hill.lives.forEach((l) => (l.out = Math.min(l.out, 0.01)));
   run(race.time + 1.2);
   for (const team of [0, 1] as const) expect(rolesOf(race, team).filter((r) => r === 'early')).toHaveLength(1);
   race.dispose();
