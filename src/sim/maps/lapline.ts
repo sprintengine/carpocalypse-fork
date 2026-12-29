@@ -27,6 +27,74 @@ function even(line: readonly XZ[], count: number): XZ[] {
   });
 }
 
+/** A corner, and how tight the road goes round it. */
+export type Bend = readonly [x: number, z: number, r?: number];
+
+/** A line through some corners that goes straight between two of them, and round each on a circle as big as the corner says. */
+function rounded(corners: readonly Bend[], closed: boolean): XZ[] {
+  const n = corners.length;
+  return corners.flatMap(([x, z, r = 0], i): XZ[] => {
+    if (!r || (!closed && (i === 0 || i === n - 1))) return [[x, z]];
+    const [a, c] = [corners[(i + n - 1) % n], corners[(i + 1) % n]];
+    const [la, lc] = [Math.hypot(a[0] - x, a[1] - z), Math.hypot(c[0] - x, c[1] - z)];
+    const [ax, az, cx, cz] = [(a[0] - x) / la, (a[1] - z) / la, (c[0] - x) / lc, (c[1] - z) / lc];
+    const between = Math.acos(Math.max(-1, Math.min(1, ax * cx + az * cz)));
+    if (Math.PI - between < 0.01) return [[x, z]];
+    // From the corner to where the circle begins, and to its middle.
+    const cut = r / Math.tan(between / 2);
+    const [mx, mz] = [ax + cx, az + cz];
+    const far = r / Math.sin(between / 2) / Math.hypot(mx, mz);
+    const [ox, oz] = [x + mx * far, z + mz * far];
+    const [from, to] = [Math.atan2(z + az * cut - oz, x + ax * cut - ox), Math.atan2(z + cz * cut - oz, x + cx * cut - ox)];
+    const turn = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+    const steps = Math.ceil(Math.abs(turn) * r);
+    return Array.from({ length: steps + 1 }, (_, k): XZ => [ox + r * Math.cos(from + (turn * k) / steps), oz + r * Math.sin(from + (turn * k) / steps)]);
+  });
+}
+
+/** A road with two ends that goes round its corners like `rounded`, with a point about every `STEP` metres. */
+export function trail(corners: readonly Bend[]): XZ[] {
+  const line = rounded(corners, false);
+  const far = [0];
+  for (let i = 1; i < line.length; i++) far.push(far[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+  const count = Math.round(far[far.length - 1] / STEP);
+  let j = 0;
+  let points = Array.from({ length: count + 1 }, (_, i): XZ => {
+    const d = Math.min(far[far.length - 1], (i / count) * far[far.length - 1]);
+    while (j < line.length - 2 && far[j + 1] < d) j++;
+    const [a, b, t] = [line[j], line[j + 1], (d - far[j]) / (far[j + 1] - far[j] || 1)];
+    return [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+  });
+  for (let pass = 0; pass < EASE; pass++) points = points.map((p, i): XZ => {
+    if (!i || i === count) return p;
+    const [a, b] = [points[i - 1], points[i + 1]];
+    return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4];
+  });
+  return points;
+}
+/** How often the start and the end of each bend are made softer. */
+const EASE = 6;
+
+/** The way that the road goes at each point of a line that goes round. */
+function ways(points: readonly XZ[]): Mid[] {
+  const count = points.length;
+  return points.map(([x, z], i): Mid => {
+    const [a, b] = [points[(i + count - 1) % count], points[(i + 1) % count]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return { x, z, tx: (b[0] - a[0]) / l, tz: (b[1] - a[1]) / l };
+  });
+}
+
+/** A line that goes round, with bends that are as tight as each corner says. */
+function wind(corners: readonly Bend[], count: number): Mid[] {
+  let points = even(rounded(corners, true), count);
+  for (let pass = 0; pass < EASE; pass++) points = points.map((p, i): XZ => {
+    const [a, b] = [points[(i + count - 1) % count], points[(i + 1) % count]];
+    return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4];
+  });
+  return ways(points);
+}
+
 function draw(corners: readonly XZ[], count: number): Mid[] {
   const n = corners.length;
   let line = corners.flatMap((b, i) => {
@@ -50,22 +118,18 @@ function draw(corners: readonly XZ[], count: number): Mid[] {
       return [x, z];
     });
   }
-  const points = even(line, count);
-  return points.map(([x, z], i): Mid => {
-    const [a, b] = [points[(i + count - 1) % count], points[(i + 1) % count]];
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    return { x, z, tx: (b[0] - a[0]) / l, tz: (b[1] - a[1]) / l };
-  });
+  return ways(even(line, count));
 }
 
 /** A lap through these corners that counts as `lap` metres. The line is worked out when somebody first needs it, not while the game loads. */
 export class LapLine {
   private drawn: Mid[] | null = null;
-  constructor(private readonly corners: readonly XZ[], readonly lap: number) {}
+  /** With `tight`, each corner is as tight as it says. Without it, the whole line is one long sweep past them. */
+  constructor(private readonly corners: readonly Bend[], readonly lap: number, private readonly tight = false) {}
 
   /** The points of the road, one for every `STEP` metres. */
   get middles(): Mid[] {
-    return (this.drawn ??= draw(this.corners, this.lap / STEP));
+    return (this.drawn ??= (this.tight ? wind(this.corners, this.lap / STEP) : draw(this.corners.map(([x, z]): XZ => [x, z]), this.lap / STEP)));
   }
   /** The place at a distance along the lap. It goes round, so any number is fine. */
   at(d: number): Mid {

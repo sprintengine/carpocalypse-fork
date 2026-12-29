@@ -6,28 +6,36 @@ import { scrapyard } from '../src/sim/maps/scrapyard';
 import { stormcoast } from '../src/sim/maps/stormcoast';
 import { initPhysics, Race } from '../src/sim/race';
 import { v3 } from '../src/sim/vec';
-import { KINDS, leap } from './leap';
+import { holes, KINDS, leap } from './leap';
 
 // Physics takes a while on a busy machine.
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });
 beforeAll(() => initPhysics());
 
 const LEAPS = [['stormcoast', stormcoast], ['scrapyard', scrapyard], ['carnival', carnival], ['runaway', runaway]] as const;
-const all = LEAPS.flatMap(([id, map]) => map.net!.ways.filter((w) => w.gap).map((w) => [id, w.name] as const));
+const all = LEAPS.flatMap(([id, map]) => map.net!.ways.flatMap((w) => holes(w).map((_, i) => [id, w.name, i] as const)));
 
 describe('the leaps', () => {
-  test('are the six of the coast, the three of the scrapyard, the three of the fair and the four of the canyon with the train', () => {
+  test('are the six of the coast, the three of the scrapyard, the two of the fair and the six of the canyon with the train', () => {
     expect(all.filter(([id]) => id === 'stormcoast')).toHaveLength(6);
     expect(all.filter(([id]) => id === 'scrapyard')).toHaveLength(3);
-    expect(all.filter(([id]) => id === 'carnival')).toHaveLength(3);
-    expect(all.filter(([id]) => id === 'runaway')).toHaveLength(4);
+    expect(all.filter(([id]) => id === 'carnival')).toHaveLength(2);
+    expect(all.filter(([id]) => id === 'runaway').map(([, name]) => name)).toEqual(['main 2', 'main 8', 'main 8', 'flyover', 'mine', 'big drop']);
   });
 
-  test.each(all)('of %s: whoever drives the %s flat out without a boost lands with room to spare, in every vehicle', (id, name) => {
+  test.each(all)('of %s: whoever drives the %s flat out without a boost lands with room to spare, in every vehicle', (id, name, hole) => {
     for (const kind of KINDS) {
-      const { fast, spare, back } = leap(trackOf(id), name, kind);
+      const { fast, spare, back } = leap(trackOf(id), name, kind, hole);
       expect(back, `${kind} at ${fast.toFixed()} m/s`).toBe(false);
       expect(spare, `${kind} at ${fast.toFixed()} m/s`).toBeGreaterThan(2);
+    }
+  });
+
+  test.each(all.filter(([id]) => id === 'runaway'))('of %s: whoever drives the %s flat out lands on the road also in the rain, in every vehicle', (id, name, hole) => {
+    for (const kind of KINDS) {
+      const { fast, spare, back } = leap(trackOf(id), name, kind, hole, true);
+      expect(back, `${kind} at ${fast.toFixed()} m/s`).toBe(false);
+      expect(spare, `${kind} at ${fast.toFixed()} m/s`).toBeGreaterThan(1);
     }
   });
 
@@ -35,10 +43,10 @@ describe('the leaps', () => {
     for (const kind of KINDS) expect(leap(trackOf('stormcoast'), name, kind).spare, kind).toBeGreaterThan(4);
   });
 
-  test.each(all)('of %s: bots land on the road behind the %s', (id, name) => {
+  test.each(all)('of %s: bots land on the road behind the %s', (id, name, hole) => {
     const track = trackOf(id);
     const route = track.routes.find((r) => r.name === name)!;
-    const { d: lip, length } = track.net!.ways.find((w) => w.name === name)!.gap!;
+    const { d: lip, length } = holes(track.net!.ways.find((w) => w.name === name)!)[hole];
     for (const kind of KINDS) {
       const race = new Race(track, [kind], 3, 1, 1);
       const [me] = race.racers;

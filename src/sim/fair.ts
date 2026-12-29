@@ -26,7 +26,7 @@ export const FLOOR = { turn: -0.75, take: 1.5 };
 /** How fast a bumper pushes a jeep away, and how much of the speed that they lose they get back along its edge. Whoever is higher than `high` above the road flies over it. */
 export const BUMP = { push: 6, up: 1.5, round: 0.35, high: 1.65 };
 /** How deep each vehicle sinks into the popcorn. */
-export const CORN: Record<VehicleKind, number> = { jeep: 1.2, buggy: 0.9, bike: 1.2, truck: 0.1, tanker: 0.1 };
+export const CORN: Record<VehicleKind, number> = { jeep: 1.2, buggy: 0.5, bike: 2, truck: 0, tanker: 0.18 };
 
 /** 0 while the mouth is open, 1 while the teeth rattle, and 2 while they are down. `since` is the seconds since they came down, and negative before that. It follows from the time of the race alone. */
 export function biteAt(time: number): { state: 0 | 1 | 2; since: number } {
@@ -37,7 +37,7 @@ export function biteAt(time: number): { state: 0 | 1 | 2; since: number } {
 export const turnAt = (time: number): number => time * FLOOR.turn;
 
 /** How far before and behind the teeth somebody is under them, and how far beyond the edge of the road they reach. */
-const JAW = { deep: 2.6, wide: 1.5 };
+const JAW = { deep: 2.6, wide: 1.5, high: 7 };
 /** Nobody is put down so close to the teeth, in metres before and behind them. Whoever starts here can see what they do. */
 const CLEAR = { before: 13, behind: 5 };
 /** Bots look at the clown from this far away, and one in so many of them never learns. */
@@ -113,7 +113,8 @@ export class Rides {
     if (biteAt(race.time).state !== 2 || r.ragdoll || race.time - this.bitten[r.id] < BITE.again) return;
     const { pos, body } = r.vehicle;
     const [along, side] = byTeeth(fair, pos.x, pos.z);
-    if (Math.abs(along) > JAW.deep || Math.abs(side) > fair.mouth.half + JAW.wide) return;
+    // The lift hill of the coaster leads over his hat.
+    if (Math.abs(pos.y - race.track.heightAt(fair.mouth.x, fair.mouth.z)) > JAW.high || Math.abs(along) > JAW.deep || Math.abs(side) > fair.mouth.half + JAW.wide) return;
     this.bitten[r.id] = race.time;
     const { x, z } = body.linvel();
     body.setLinvel(v3(x * BITE.keep, 3, z * BITE.keep), true);

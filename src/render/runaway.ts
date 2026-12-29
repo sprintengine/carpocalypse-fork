@@ -1,20 +1,22 @@
 import * as THREE from 'three';
 import { crossings, byRails, RAIL_Y } from '../sim/maps/runawayroute';
-import { UNDER } from '../sim/maps/runawayways';
 import { MINE, mineEnds } from '../sim/maps/runawayworks';
 import { smoothstep } from '../sim/noise';
 import type { Route, Track } from '../sim/track';
 import { dome } from './dome';
-import { around, deckMaterial, isMain, lipOf, paintMaterial, placeOn, roadEdges, roadPaint } from './roadside';
+import { around, deckMaterial, holesOf, isMain, lipOf, paintMaterial, placeOn, roadEdges, roadPaint } from './roadside';
 import { MESA_GLSL, noiseTile, rockGlsl, shadeWith, SUN_DIR } from './rock';
 import { buildPiste, type TileLook } from './snow';
 import { LAYER } from './surface';
+import type { Tint } from './water';
 
 /** High noon in a red canyon. The air is clear and hot, and the ground throws its own colour back up. */
 export const RUNAWAY = {
   haze: '#a6d9dd', fog: [220, 1500] as [number, number], sun: ['#fff0d2', 4.9] as [string, number],
   above: '#b4c4e0', below: '#e08a5c', ambient: 1.4, shine: 0.5, bloom: 0.14, garage: 1, bulbs: 0, shafts: 0.25, heat: 0.3,
 };
+/** The river is cold and green, and mirrors the red cliffs. It has come a long way down already, so it has no waterfall. */
+export const RIVER_TINT: Tint = { shallow: '0.16, 0.66, 0.55', deep: '0.02, 0.27, 0.36', low: '0.62, 0.86, 0.86', high: '0.06, 0.42, 0.62', land: ['0.62, 0.26, 0.13', '0.50, 0.20, 0.11'] };
 /** How high the sun stands: twice as high as a shadow is long. */
 export const NOON = 1.95;
 
@@ -106,8 +108,8 @@ function layers(track: Track): Float32Array {
     const much = Math.max(0, ...coal.map(([a, b]) => Math.min(smoothstep(a - 7, a + 5, p.s), smoothstep(b + 7, b - 5, p.s))));
     if (much > 0) around(track, p.x, p.z, p.half + 5, (k, dx, dz) => (out[k * 4 + 1] = Math.max(out[k * 4 + 1], much * smoothstep(p.half + 5, p.half - 1.5, Math.hypot(dx, dz)))));
   }
-  for (const r of track.routes.filter((q) => q.name === 'underpass' || q.name === 'culvert')) for (const p of r.samples) {
-    const deep = smoothstep(RAIL_Y - 2.5, RAIL_Y - UNDER + 0.5, p.y);
+  for (const r of track.routes.filter((q) => q.name === 'main 6')) for (const p of r.samples) {
+    const deep = smoothstep(RAIL_Y - 2.5, RAIL_Y - 7, p.y);
     if (deep > 0) around(track, p.x, p.z, p.half + 8, (k, dx, dz) => (out[k * 4 + 2] = Math.max(out[k * 4 + 2], deep * smoothstep(p.half + 8, p.half + 2, Math.hypot(dx, dz)))));
   }
   return out;
@@ -161,7 +163,7 @@ export function runawayGround(track: Track): TileLook {
           col = mix(col, way, road * (1.0 - r * 0.7));
         }
         // Where a road dives below the rails, walls of big blocks hold the ground back.
-        float wall = vLay.z > 0.01 ? smoothstep(0.20, 0.30, vLay.z) * smoothstep(0.16, 0.22, 1.0 - up.y) * (1.0 - road) : 0.0;
+        float wall = vLay.z > 0.01 ? smoothstep(0.20, 0.30, vLay.z) * smoothstep(0.38, 0.52, 1.0 - up.y) * (1.0 - road) : 0.0;
         if (wall > 0.0) {
           vec2 q = vec2(abs(up.x) > abs(up.z) ? p.y : p.x, vW.y) / vec2(1.8, 0.95);
           float row = floor(q.y); q.x += row * 0.5 + 0.23 * sin(row * 7.3);
@@ -200,7 +202,7 @@ export function runawayPaint(track: Track): THREE.Mesh {
   track.routes.forEach((r, n) => {
     const way = track.net!.ways[n];
     for (const k of way.kickers ?? []) lay(r, k.d - 9, k.d, placeOn(r, k.d).half, PAINT.ramp);
-    if (way.gap && !way.deck) lay(r, way.gap.d - 11, way.gap.d - 0.3, way.half - 0.3, PAINT.fly);
+    for (const { d, length } of holesOf(way)) lay(r, d - (length > 20 ? 11 : 5), d - 0.3, placeOn(r, d - 1).half - 0.3, PAINT.fly);
   });
   for (const road of track.starts) {
     const { d, half } = track.sampleAt(road, track.startS);

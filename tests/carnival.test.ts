@@ -2,19 +2,24 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { RACES } from '../src/music';
 import { onWheel, rollAt, WHEEL, wheelTimes } from '../src/sim/bigwheel';
+import { Edges } from '../src/sim/edges';
 import { FairSign } from '../src/fairsign';
 import { BITE, biteAt, BUMP, fairClear, FLOOR, turnAt, type Fair } from '../src/sim/fair';
 import { mapsFor, trackOf } from '../src/sim/maps';
 import { carnival } from '../src/sim/maps/carnival';
+import { BUMPERS } from '../src/sim/maps/carnivalways';
 import { carnivalTents, ROOM } from '../src/sim/maps/carnivaltents';
-import { HUB, POND } from '../src/sim/maps/carnivalroute';
+import { HUB, LOW, POND } from '../src/sim/maps/carnivalroute';
+import { TOWER } from '../src/sim/maps/carnivalwalls';
+import { FLOOR as TURNS } from '../src/sim/maps/carnival';
 import { MIRE } from '../src/sim/mire';
 import { placesOf } from '../src/sim/pickups';
 import { initPhysics, Race, type RaceEvent } from '../src/sim/race';
 import { roofed } from '../src/sim/roofs';
-import type { Track } from '../src/sim/track';
+import type { Route, Track } from '../src/sim/track';
 import { len, sub, v3, type V3 } from '../src/sim/vec';
 import type { VehicleKind } from '../src/sim/vehicle';
+import { Weather } from '../src/sim/weather';
 import { on, pointAt, run } from './alone';
 import { hold, KINDS } from './leap';
 import { mistakes } from './maps/check';
@@ -33,6 +38,18 @@ beforeAll(async () => {
 const net = carnival.net!;
 const { hypot } = Math;
 const { route, put, alone } = on(trackOf('carnival'));
+const main = (): Route[] => track.routes.filter((r) => r.name.startsWith('main'));
+/** The part of the main road at a distance along the lap. */
+const mainAt = (s: number): string => main().find((r) => s >= r.s0 && s <= r.s1)!.name;
+/** Somebody who is so many metres before the first bumper, and drives straight past its middle or a little beside it. */
+const before = (kind: VehicleKind, metres: number, lane: number, speed: number): ReturnType<typeof alone> => {
+  const [[d], b] = [BUMPERS[0], fair.bumpers[0]];
+  const p = pointAt(route(mainAt(d)), d);
+  const out = alone(kind, mainAt(d), d - metres, 30);
+  const [x, z] = [b.x - p.tx * metres - p.tz * lane, b.z - p.tz * metres + p.tx * lane];
+  out.me.vehicle.place(v3(x, track.heightAt(x, z) + 0.9, z), Math.atan2(p.tx, p.tz), speed);
+  return out;
+};
 /** A moment in the second minute at which the teeth have been down for so many seconds. It is negative while they are still up. */
 const teeth = (since: number): number => {
   let t = 60;
@@ -43,13 +60,98 @@ const teeth = (since: number): number => {
 describe('the roads', () => {
   test('have no mistakes, and are the ones of the design', () => {
     expect(mistakes(track)).toEqual([]);
-    expect(net.finish).toBe(2400);
-    expect(net.ways).toHaveLength(22);
+    expect(net.finish).toBe(2250);
+    expect(net.ways).toHaveLength(16);
     expect(net.ways.every((w) => w.mark === 'none')).toBe(true);
-    // At seven places there is more than one way to go on.
-    expect(Object.keys(net.places).filter((p) => net.ways.filter((w) => w.from === p).length > 1)).toHaveLength(7);
+    // At five places there is more than one way to go on.
+    expect(Object.keys(net.places).filter((p) => net.ways.filter((w) => w.from === p).length > 1)).toEqual(['clown', 'dip', 'valley', 'spin', 'bend']);
     const leaps = net.ways.filter((w) => w.gap).map((w) => [w.name, w.gap!.length]);
-    expect(leaps).toEqual([['roofs', 26], ['coaster', 26], ['cannon', 38]]);
+    expect(leaps).toEqual([['main 6', 18], ['cannon', 13]]);
+  });
+
+  test('are a roller coaster: most of the lap is up on supports, with a high hill, a steep drop, humps, and bends that tilt', () => {
+    const lap = main().flatMap((r) => r.samples);
+    // The leap is a part of it.
+    expect(lap.filter((p) => p.deck).length / lap.length).toBeGreaterThan(2 / 3);
+    const drop = route('main 2').samples;
+    expect(Math.max(...drop.map((p) => p.y)) - LOW).toBeGreaterThan(30);
+    expect(Math.max(...drop.slice(1).map((p, i) => (drop[i].y - p.y) / route('main 2').step))).toBeGreaterThan(0.55);
+    // A crest is higher than the road 14 metres before it and behind it.
+    const crests = main().flatMap((r) => r.samples.filter((p, i, all) => all[i - 7] && all[i + 7] && all.slice(i - 7, i + 8).every((q) => q.y <= p.y) && p.y - Math.max(all[i - 7].y, all[i + 7].y) > 1.5));
+    // Two humps, and the last hill before the pond.
+    expect(crests.length).toBeGreaterThanOrEqual(3);
+    const steepest = Math.max(...lap.map((p) => Math.atan(Math.abs(p.tilt ?? 0)) * (180 / Math.PI)));
+    expect(steepest).toBeGreaterThan(18);
+    expect(steepest).toBeLessThan(25);
+    // It goes one and a half times round the tower.
+    let round = 0;
+    route('main 4').samples.forEach((p, i, all) => {
+      if (!i || hypot(p.x - TOWER.x, p.z - TOWER.z) > 48) return;
+      const [a, b] = [all[i - 1], p].map((q) => Math.atan2(q.z - TOWER.z, q.x - TOWER.x));
+      round += Math.atan2(Math.sin(b - a), Math.cos(b - a));
+    });
+    expect(Math.abs(round) / (2 * Math.PI)).toBeGreaterThan(1.4);
+  });
+
+  test('tilt towards the inside of a bend, and never where people drive straight on', () => {
+    for (const r of main()) r.samples.forEach((p, i, all) => {
+      const [a, b] = [all[Math.max(0, i - 10)], all[Math.min(all.length - 1, i + 10)]];
+      const right = Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz);
+      if (Math.abs(p.tilt ?? 0) > 0.05) expect(p.tilt! * right, `${r.name} at ${p.d.toFixed()}`).toBeLessThan(0);
+    });
+    for (const r of track.routes) if (!r.name.startsWith('main')) expect(r.samples.every((p) => !p.tilt), r.name).toBe(true);
+  });
+
+  test('wind: nobody drives nearly straight for long, unless a hill or the pond is on it', () => {
+    /** How tight the road is at each sample, as a radius in metres, over some metres of it. */
+    const lap = main().flatMap((r) => r.samples.slice(1));
+    const radius = lap.map((_, i) => {
+      const [a, b] = [lap[(i + lap.length - 5) % lap.length], lap[(i + 5) % lap.length]];
+      return 20 / Math.max(1e-6, Math.abs(Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz)));
+    });
+    expect(radius.filter((r) => r < 32).length / lap.length).toBeGreaterThan(0.15);
+    let [from, worst] = [0, 0];
+    radius.forEach((r, i) => {
+      if (r < 150) from = i;
+      else if (Math.max(...lap.slice(from, i).map((p) => p.y)) - Math.min(...lap.slice(from, i).map((p) => p.y)) < 3) worst = Math.max(worst, (i - from) * 2);
+    });
+    expect(worst).toBeLessThan(140);
+  });
+
+  test('on the ground are slower than the coaster, and the narrow ones up high are quicker', () => {
+    const vary = (name: string): number => {
+      const { race, me } = alone('jeep', name, route(name).s0, 30, 0, 20);
+      const ro = route(name);
+      let time = 0;
+      while (time < 40 && hold(me, ro, () => false) < ro.samples.at(-1)!.d - 3) { race.step(); time += 1 / 60; }
+      race.dispose();
+      return time;
+    };
+    const times = Object.fromEntries(['main 3', 'teacups', 'main 7', 'ducks', 'main 6', 'hoopla', 'cannon'].map((n) => [n, vary(n)]));
+    expect(times.teacups - times['main 3']).toBeGreaterThan(0.5);
+    expect(times.ducks - times['main 7']).toBeGreaterThan(0.5);
+    expect(times.hoopla - times['main 6']).toBeGreaterThan(0.5);
+    expect(times['main 6'] - times.cannon).toBeGreaterThan(0.5);
+  });
+
+  test('can be driven in the rain by every vehicle, up the hills and round the bends that tilt', () => {
+    for (const kind of KINDS) for (const [name, speed] of [['main 2', 3], ['main 3', 22], ['main 4', 14], ['main 6', 18]] as const) {
+      const { race, me } = alone(kind, name, route(name).s0 + 2, 30, 0, speed);
+      me.bot = true;
+      Object.assign(race, { weather: Object.assign(Object.create(Weather.prototype), { race, what: 'rain', since: 0, at: 0 }) });
+      me.branchPick = me.branchPick.map(() => 0);
+      let slowest = Infinity;
+      let back = false;
+      for (let i = 0; i < 26 * 60 && me.route.name === name; i++) {
+        if (run(race, 1 / 60).some((e) => e.type === 'reset')) back = true;
+        if (name === 'main 2' && race.time > 34) slowest = Math.min(slowest, me.vehicle.speed);
+      }
+      expect(back, `${kind} on ${name}`).toBe(false);
+      // Nobody has to creep up the lift hill.
+      expect(slowest, `${kind} on ${name}`).toBeGreaterThan(6);
+      expect(me.route.name, `${kind} on ${name}`).not.toBe(name);
+      race.dispose();
+    }
   });
 
   test('can be picked for a race and for Hardcore, and have music', () => {
@@ -58,17 +160,117 @@ describe('the roads', () => {
     expect(RACES.carnival.length).toBeGreaterThan(1);
   });
 
-  test('let whoever falls short of the cannon ball drive on out of the hole', () => {
-    const { d, length } = net.ways.find((w) => w.name === 'cannon')!.gap!;
-    for (const kind of KINDS) {
-      const ro = route('cannon');
-      const { race, me } = alone(kind, 'cannon', pointAt(ro, ro.samples.find((p) => p.d > d - 30)!.s).s, 5, 0, 8);
-      let far = 0;
-      const all = run(race, 9, () => (far = Math.max(far, hold(me, ro, () => true))));
-      expect(all.some((e) => e.type === 'reset'), kind).toBe(false);
-      expect(far, kind).toBeGreaterThan(d + length + 10);
+  test('let whoever falls off drive on below where a road is near, and put everybody else back soon', () => {
+    /** Pushes a bot off a road, and says how long it takes until it is `more` metres further on, and whether it was put back. */
+    const falls = (kind: VehicleKind, name: string, d: number, side: number): { time: number; back: boolean } => {
+      const ro = route(name);
+      const p = ro.samples.find((q) => q.d >= d)!;
+      const { race, me } = alone(kind, name, p.s, 30, side * (p.half + 2.5), 14);
+      me.bot = true;
+      const from = me.progress;
+      let [time, back] = [0, false];
+      while (time < 20 && me.progress < from + 40) {
+        if (run(race, 0.25).some((e) => e.type === 'reset')) back = true;
+        time += 0.25;
+      }
+      race.dispose();
+      return { time, back };
+    };
+    let on = 0;
+    for (const kind of KINDS) for (const [name, d, side, near] of [['main 2', 100, 1, true], ['main 4', 45, 1, true], ['main 7', 45, -1, true], ['main 6', 200, 1, false], ['main 3', 230, -1, false]] as const) {
+      const { time, back } = falls(kind, name, d, side);
+      expect(time, `${kind} beside ${name}`).toBeLessThan(16);
+      if (near && !back) on++;
+    }
+    expect(on).toBeGreaterThan(7);
+  });
+
+  test('give nobody an advantage who falls off on purpose, neither from the lift hill nor from the humps', () => {
+    /** Drives off the road, or stays on it, and says how many seconds it takes to be 200 metres further on, and where they were put back. */
+    const goes = (kind: VehicleKind, name: string, s: number, side: number, angle: number): { time: number; back: number[] } => {
+      const { race, me } = alone(kind, name, s, 30, 0, 20);
+      const p = pointAt(route(name), s);
+      const lane = side * (p.half - 2);
+      me.vehicle.place(v3(p.x - p.tz * lane, track.roadY(p, p.x - p.tz * lane, p.z + p.tx * lane) + 0.9, p.z + p.tx * lane), Math.atan2(p.tx, p.tz) - side * angle, 20);
+      const [from, back]: [number, number[]] = [me.progress, []];
+      let time = 0;
+      while (time < 45 && me.progress < from + 200) {
+        if (angle && time < 1.2) Object.assign(me.controls, { throttle: 1, steer: 0 });
+        else (race as unknown as { bots: { drive: (r: unknown) => void } }).bots.drive(me);
+        if (run(race, 1 / 60).some((e) => e.type === 'reset')) back.push(me.s);
+        time += 1 / 60;
+      }
+      race.dispose();
+      return { time, back };
+    };
+    for (const kind of ['jeep', 'bike'] as const) for (const [name, from, to, side] of [['main 2', 333, 381, -1], ['main 3', 598, 616, 1]] as const) for (let s = from; s <= to; s += name === 'main 2' ? 8 : 6) {
+      const stays = Math.min(...[-1, 1].map((q) => goes(kind, name, s, q, 0).time));
+      for (const angle of [0.6, 1.2]) {
+        const { time, back } = goes(kind, name, s, side, angle);
+        expect(time, `${kind} at ${s}`).toBeGreaterThan(stays - 0.2);
+        // On the lift hill they come back on the hill, and not behind its top.
+        if (name === 'main 2' && back.length) expect(back[0], `${kind} at ${s}`).toBeLessThan(s + 60);
+      }
+    }
+  });
+
+  test('know which coil of the spiral somebody is on, also where the middle of the lower one is nearer', () => {
+    for (const d of track.decks) for (const p of d.samples) for (const part of [-0.9, -0.45, 0, 0.45, 0.9]) {
+      const [x, z] = [p.x - p.tz * part * p.half, p.z + p.tx * part * p.half];
+      const y = track.roadY(p, x, z);
+      expect(y - track.floorAt(x, y + 1, z), `${p.s.toFixed()} ${part}`).toBeLessThan(1.5);
+    }
+  });
+
+  test('put back whoever stops before a leap so far behind that they clear it, and soon whoever falls short', () => {
+    for (const name of ['main 6', 'cannon']) for (const kind of KINDS) {
+      const lip = route(name).samples.find((p) => !p.solid)!;
+      const { race, me } = alone(kind, name, route(name).samples.find((p) => p.d > lip.d - 12)!.s, 30);
+      race.reset(me);
+      me.bot = true;
+      const seen = run(race, 14);
+      expect(seen.filter((e) => e.type === 'reset'), `${kind} on ${name}`).toHaveLength(1);
+      expect(me.progress + track.startS, `${kind} on ${name}`).toBeGreaterThan(lip.s + 20);
       race.dispose();
     }
+    const lip = route('main 6').samples.find((p) => !p.solid)!;
+    for (const kind of KINDS) {
+      const { race, me } = alone(kind, 'main 6', lip.s - 4, 30, 0, 14);
+      let when = 0;
+      while (!when && race.time < 45) if (run(race, 0.1, () => (me.controls.throttle = 1)).some((e) => e.type === 'reset')) when = race.time - 30;
+      expect(when, kind).toBeGreaterThan(0);
+      expect(when, kind).toBeLessThan(5);
+      race.dispose();
+    }
+  });
+
+  test('bots know that nobody can be pushed over a rail', () => {
+    const edges = Edges.of(track);
+    for (const r of track.routes) for (const p of r.samples) {
+      if (!p.deck || !p.guard) continue;
+      const [left, right] = edges.at(r, p.s);
+      if (p.guard !== 'right') expect(left, `${r.name} at ${p.d.toFixed()}`).toBe(0);
+      if (p.guard !== 'left') expect(right, `${r.name} at ${p.d.toFixed()}`).toBe(0);
+    }
+    // On the lift hill there is none on the right.
+    expect(edges.at(route('main 2'), 370)[1]).toBe(1);
+  });
+
+  test('put back a person who pushes against something and gets nowhere, however much they shake', () => {
+    const { race, me } = alone('truck', 'ghost train', route('ghost train').samples.find((p) => p.d > 100)!.s, 30, 6);
+    const at = me.vehicle.pos;
+    let when = 0;
+    for (let i = 0; i < 60 * 8 && !when; i++) {
+      me.vehicle.body.setTranslation(v3(at.x + (i % 20 < 10 ? 0.6 : 0), me.vehicle.pos.y, at.z), true);
+      me.vehicle.body.setLinvel(v3(i % 20 < 10 ? 3 : -3, 0, 0), true);
+      me.controls.throttle = 1;
+      race.step();
+      if (race.events.some((e) => e.type === 'reset')) when = i / 60;
+      race.events = [];
+    }
+    expect(when).toBeGreaterThan(2);
+    expect(when).toBeLessThan(6);
+    race.dispose();
   });
 });
 
@@ -97,7 +299,7 @@ describe('the scenery', () => {
         if (fair.bumpers.some((b) => hypot(b.x - x, b.z - z) < b.r + 0.1)) continue;
         const down = race.world.castRay(new RAPIER.Ray(v3(x, p.y + 5, z), v3(0, -1, 0)), 9, true);
         const top = p.y + 5 - (down?.timeOfImpact ?? 9);
-        const under = Math.max(p.y, p.deck ? p.y : track.heightAt(x, z), track.deckAt(x, top + 0.1, z) ?? p.y);
+        const under = Math.max(p.y, p.deck ? p.y + (p.tilt ?? 0) * p.half * lane : track.heightAt(x, z), track.deckAt(x, top + 0.1, z) ?? p.y);
         expect(top - under, `above ${r.name} at ${p.d.toFixed()}`).toBeLessThan(0.5);
       }
     }
@@ -142,7 +344,7 @@ describe('the rides', () => {
       expect(meets(BITE.shut + 0.1).bites, kind).toBe(0);
       expect(meets(BITE.shut + 0.1).speed, kind).toBeGreaterThan(18);
       // The main road goes past his cheek.
-      expect(meets(0.2, 'main 3').bites, kind).toBe(0);
+      expect(meets(0.2, 'main 2').bites, kind).toBe(0);
     }
     // Whoever stands there is not chewed over and over while the teeth are down.
     const { race } = alone('jeep', 'mouth', fair.mouth.s, teeth(0));
@@ -184,9 +386,10 @@ describe('the rides', () => {
   });
 
   test('the floor carries people along, so that one side of the road is faster than the other', () => {
-    const p = pointAt(route('main 4'), 1010);
+    const name = mainAt(TURNS.d);
+    const p = pointAt(route(name), TURNS.d);
     const drives = (lane: number): number => {
-      const { race, me } = alone('jeep', 'main 4', 992, 30, lane, 16);
+      const { race, me } = alone('jeep', name, TURNS.d - 18, 30, lane, 16);
       const from = me.progress;
       run(race, 1.6);
       const far = me.progress - from;
@@ -203,7 +406,7 @@ describe('the rides', () => {
   test('a bumper throws everybody back, light ones harder, and breaks nobody', () => {
     const [b] = fair.bumpers;
     const away = (kind: VehicleKind, lane: number): number => {
-      const { race, me } = alone(kind, 'main 7', 1892, 30, lane, 24);
+      const { race, me } = before(kind, 19, lane, 24);
       let [least, most] = [Infinity, 0];
       const events = run(race, 1.3, () => {
         const [x, z] = [me.vehicle.pos.x - b.x, me.vehicle.pos.z - b.z];
@@ -222,7 +425,7 @@ describe('the rides', () => {
     for (const kind of KINDS) for (const lane of [0, 1.4]) expect(away(kind, lane), kind).toBeGreaterThan(3);
     // Somebody rolls against it slowly.
     const pushed = (kind: VehicleKind): number => {
-      const { race, me } = alone(kind, 'main 7', 1897, 30, 0, 8);
+      const { race, me } = before(kind, 12, 0, 8);
       let most = 0;
       run(race, 1.4, () => {
         const now = me.vehicle.body.linvel();
@@ -238,28 +441,30 @@ describe('the rides', () => {
 
   test('popcorn slows down light vehicles, and heavy ones plough through it', () => {
     const [from] = CORN_AT();
-    const speed = (kind: VehicleKind, s: number): { speed: number; corn: number } => {
-      const { race, me } = alone(kind, 'main 2', s, 30, 5.5, 32);
+    /** The same metres of road, with and without popcorn on them. */
+    const speed = (kind: VehicleKind, lies: boolean): { speed: number; corn: number } => {
+      const { race, me } = alone(kind, mainAt(from), from + 2, 30, 0, 32);
+      if (!lies) Object.assign(race.fair!, { corn: { step: () => {} } });
       const corn = run(race, 1, () => (me.controls.throttle = 1)).filter((e) => e.type === 'corn').length;
       const { speed } = me.vehicle;
       race.dispose();
       return { speed, corn };
     };
-    const lost = (kind: VehicleKind): number => speed(kind, from - 70).speed - speed(kind, from + 2).speed;
-    expect(speed('jeep', from + 2).corn).toBe(1);
-    expect(speed('jeep', from - 70).corn).toBe(0);
-    expect(speed('jeep', from + 2).speed).toBeLessThan(MIRE.pace + 6);
+    const lost = (kind: VehicleKind): number => speed(kind, false).speed - speed(kind, true).speed;
+    expect(speed('jeep', true).corn).toBe(1);
+    expect(speed('jeep', false).corn).toBe(0);
+    expect(speed('jeep', true).speed).toBeLessThan(MIRE.pace + 6);
     expect(lost('jeep')).toBeGreaterThan(lost('truck') + 5);
     expect(Math.abs(lost('tanker'))).toBeLessThan(3);
   });
 
   test('do the same on two computers, also to a racer whom another one drives', () => {
     const places: [name: string, s: number, lane: number, time: number, type: string | null][] = [
-      ['mouth', fair.mouth.s - 8, 0, teeth(0.3), 'bite'], ['main 7', 1892, 1, 30, 'bump'], ['main 2', CORN_AT()[0] - 4, 5.5, 30, 'corn'], ['main 4', 992, 5, 30, null],
+      ['mouth', fair.mouth.s - 8, 0, teeth(0.3), 'bite'], ['bumper', 0, 1, 30, 'bump'], [mainAt(CORN_AT()[0]), CORN_AT()[0] - 4, 0, 30, 'corn'], [mainAt(TURNS.d), TURNS.d - 18, 5, 30, null],
     ];
     for (const [name, s, lane, time, type] of places) {
       const both = [false, true].map((remote) => {
-        const { race, me } = alone('jeep', name, s, time, lane, 22);
+        const { race, me } = name === 'bumper' ? before('jeep', 19, lane, 22) : alone('jeep', name, s, time, lane, 22);
         me.remote = remote;
         const events = run(race, 0.8);
         if (type) expect(events.filter((e) => e.type === type), `${name} ${remote}`).toHaveLength(1);
@@ -285,7 +490,7 @@ describe('the rides', () => {
     const [me] = race.racers;
     race.time = 30;
     me.bot = false;
-    for (const name of ['mouth', 'main 7']) for (const p of route(name).samples) {
+    for (const name of ['mouth', mainAt(BUMPERS[0][0])]) for (const p of route(name).samples) {
       put(race, 0, name, p.s);
       me.wait = 0;
       race.reset(me);
@@ -328,10 +533,12 @@ describe('the big wheel', () => {
       if (v > 1) expect(((now.x - old.x) * Math.cos(now.way) + (now.z - old.z) * Math.sin(now.way)) / (v * step)).toBeGreaterThan(0.98);
       [old, speed] = [now, v];
     }
-    // From then on it is on the main road for the rest of the lap.
-    for (let t = joins; t < joins + 30; t += 0.5) {
+    // From then on it is on the main road, until it turns off to the pond.
+    const lasts = (WHEEL.leaves - WHEEL.joins) / WHEEL.pace;
+    expect(lasts).toBeGreaterThan(6);
+    for (let t = joins; t < joins + lasts; t += 0.5) {
       const { x, z } = rollAt(t)!;
-      const { route: ro, p, dist } = track.locateOn(x, 10, z, (WHEEL.joins + (t - joins) * WHEEL.pace) % track.length, route(t < joins + 13 ? 'main 7' : 'main 8'));
+      const { route: ro, p, dist } = track.locateOn(x, 10, z, WHEEL.joins + (t - joins) * WHEEL.pace, route(mainAt(WHEEL.joins)));
       expect(ro.name.startsWith('main')).toBe(true);
       expect(dist).toBeLessThan(p.half - 4);
     }
@@ -351,10 +558,10 @@ describe('the big wheel', () => {
     }
   });
 
-  /** Puts somebody on the road beside or behind the wheel, 6 seconds after it got there, and lets them drive. */
+  /** Puts somebody on the road beside or behind the wheel, 3 seconds after it got there, and lets them drive. */
   const meet = (kind: VehicleKind, behind: number, side: number, speed: number, seconds: number): { hit: boolean; thrown: boolean; far: number } => {
-    const { race, me } = alone(kind, 'main 7', 1990, 100);
-    const age = wheelTimes().joins + 6;
+    const { race, me } = alone(kind, mainAt(WHEEL.joins), WHEEL.joins, 100);
+    const age = wheelTimes().joins + 3;
     race.calamity!.since = race.time - age;
     const { x, z, way } = rollAt(age)!;
     const at: V3 = v3(x - Math.cos(way) * behind - Math.sin(way) * side, 0, z - Math.sin(way) * behind + Math.cos(way) * side);
@@ -407,16 +614,16 @@ describe('the big wheel', () => {
         const [me] = race.racers;
         race.time = 200;
         me.bot = true;
-        put(race, 0, 'main 6', 1800, (late % 3) * 3 - 3, 26);
+        put(race, 0, mainAt(WHEEL.joins - 80), WHEEL.joins - 80, (late % 3) * 3 - 3, 22);
         me.progress += 2 * track.length;
         // They stay on the main road.
         me.branchPick = me.branchPick.map(() => 0);
         const c = race.calamity!;
         Object.assign(c, { salt: careful ? 0 : 7 });
-        c.since = race.time - wheelTimes().joins + 6 - late;
-        run(race, 24);
+        c.since = race.time - wheelTimes().joins + 4 - late;
+        run(race, 27);
         n += Number(c.hits.has(0));
-        expect(me.progress - 2 * track.length, `${kind} ${late}`).toBeGreaterThan(2050);
+        expect(me.progress - 2 * track.length, `${kind} ${late}`).toBeGreaterThan(WHEEL.joins + 170);
         race.dispose();
       }
       return n;
@@ -476,7 +683,7 @@ test('maps without a fair have none of this', () => {
 });
 
 test('nothing falls through a roof that is only drawn', () => {
-  for (const [name, d] of [['ghost train', 100], ['cannon', 140], ['mouth', 130]] as const) {
+  for (const [name, d] of [['ghost train', 180], ['cannon', 95], ['mouth', 110]] as const) {
     const p = route(name).samples.find((q) => q.d >= d)!;
     expect(roofed(carnival, p.x, p.z), name).toBe(true);
     const { race } = alone('jeep', name, p.s, 30);
@@ -485,15 +692,15 @@ test('nothing falls through a roof that is only drawn', () => {
     race.dispose();
   }
   // The sky is open over the main road, also beside the clown.
-  for (const d of [250, 700, 1300, 1700, 2200]) {
+  for (const d of [250, 340, 700, 1200, 1700, 2200]) {
     const p = track.sampleAt(track.routes.find((q) => q.name.startsWith('main') && d >= q.s0 && d <= q.s1)!, d);
     expect(roofed(carnival, p.x, p.z), `${d}`).toBe(false);
   }
 });
 
-test('a person who is wedged under the striped roofs is put back', () => {
-  const p = route('roofs').samples.find((q) => q.d >= 185)!;
-  const { race, me } = alone('tanker', 'roofs', p.s, 30);
+test('a person who is wedged under the planks up high is put back', () => {
+  const p = route('tightrope').samples.find((q) => q.d >= 120)!;
+  const { race, me } = alone('tanker', 'tightrope', p.s, 30);
   const y = track.heightAt(p.x, p.z) + 1.2;
   const resets: RaceEvent[] = [];
   for (let i = 0; i < 60 * 4 && !resets.length; i++) {

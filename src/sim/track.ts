@@ -13,6 +13,13 @@ export const WATER_Y = 2;
 /** The distance between two corners of the ground. */
 const CELL = 2;
 
+/** Whoever falls off a bridge may go on so many metres of the race further on or further back. */
+const FALL = 130;
+/** Nobody lands on the last samples of a road before it climbs onto a bridge, because they would come to that from the side. */
+const RUNUP = 14;
+/** Two parts of one bridge at the same place are different coils when one is so many metres higher. */
+const COIL = 4;
+
 /** The size of the land, which lies around the middle of the world. */
 export interface World {
   halfX: number;
@@ -43,6 +50,10 @@ export interface Sample {
   vmax: number;
   /** The road is a bridge here, so the ground is somewhere below it. */
   deck?: boolean;
+  /** How much higher a tilted road gets for each metre to the right. */
+  tilt?: number;
+  /** The side on which a bridge has a rail here, or both, although it has none elsewhere. */
+  guard?: Side | 'both';
   /** On a map with `grounds`: how much of each there is, and the grip and the top speed that follow from it. */
   mix?: number[];
   grip?: number;
@@ -500,10 +511,16 @@ export class Track {
 
   /** The height of the bridge that something at this height is on, or null when it is not on one. */
   deckAt(x: number, y: number, z: number): number | null {
-    return this.deckOn(x, y, z)?.y ?? null;
+    const p = this.deckOn(x, y, z);
+    return p && p.y + Track.lean(p, x, z);
   }
 
-  /** The nearest sample of that bridge. Where bridges cross above each other, it is the highest one that is not overhead. */
+  /** How much higher than its middle a tilted road is at a point near one of its samples. */
+  private static lean(p: Sample, x: number, z: number): number {
+    return p.tilt ? p.tilt * clamp((z - p.z) * p.tx - (x - p.x) * p.tz, -p.half - 0.6, p.half + 0.6) : 0;
+  }
+
+  /** The nearest sample of that bridge. Where bridges cross above each other, or one lies in coils, it is on the highest one that is not overhead. */
   private deckOn(x: number, y: number, z: number): Sample | null {
     let top: Sample | null = null;
     for (const d of this.decks) {
@@ -511,9 +528,18 @@ export class Track {
       let [best, bd] = [d.samples[0], Infinity];
       for (const p of d.samples) {
         const q = (p.x - x) ** 2 + (p.z - z) ** 2;
-        if (q < bd) [best, bd] = [p, q];
+        if (!d.coils) {
+          if (q < bd) [best, bd] = [p, q];
+          continue;
+        }
+        if (y <= p.y + Track.lean(p, x, z) - 2.5) continue;
+        // Of two coils that lie over this place the higher one counts, also when the middle of the lower one is nearer.
+        const over = q < (p.half + 1.5) ** 2;
+        const higher = over && p.y > best.y + COIL;
+        const lower = bd < (best.half + 1.5) ** 2 && p.y < best.y - COIL;
+        if (higher || (q < bd && !lower)) [best, bd] = [p, q];
       }
-      if (bd < (best.half + 1.5) ** 2 && y > best.y - 2.5 && (!top || best.y > top.y)) top = best;
+      if (bd < (best.half + 1.5) ** 2 && y > best.y + Track.lean(best, x, z) - 2.5 && (!top || best.y > top.y)) top = best;
     }
     return top;
   }
@@ -525,12 +551,13 @@ export class Track {
     const { samples } = this.decks.find((d) => d.samples.includes(p))!;
     const along = (x - p.x) * p.tx + (z - p.z) * p.tz;
     const q = samples[samples.indexOf(p) + (along < 0 ? -1 : 1)];
-    return q ? lerp(p.y, q.y, clamp(Math.abs(along) / Math.hypot(q.x - p.x, q.z - p.z), 0, 1)) : p.y;
+    const [own, t] = [p.y + Track.lean(p, x, z), q ? clamp(Math.abs(along) / Math.hypot(q.x - p.x, q.z - p.z), 0, 1) : 0];
+    return q ? lerp(own, q.y + Track.lean(q, x, z), t) : own;
   }
 
   /** The height of the road at a point near one of its samples. */
   roadY(p: Sample, x: number, z: number): number {
-    return p.deck ? p.y : this.heightAt(x, z);
+    return p.deck ? p.y + Track.lean(p, x, z) : this.heightAt(x, z);
   }
 
   /** A position as near to a road as it can be. On a lap, the end of the last road is also the start of the first one. */
@@ -553,8 +580,8 @@ export class Track {
     return (route.samples.length - 1) * route.step;
   }
 
-  /** The nearest sample of one road, looking only near position s. */
-  private nearOn(r: Route, x: number, y: number, z: number, s: number, window: number): { p: Sample; dist: number } | null {
+  /** The nearest sample of one road, looking only near position s. With `ground` it is one that lies on the ground. */
+  private nearOn(r: Route, x: number, y: number, z: number, s: number, window: number, ground = false): { p: Sample; dist: number } | null {
     s = this.near(s, r);
     if (s < r.s0 - window || s > r.s1 + window) return null;
     const n = r.samples.length - 1;
@@ -563,6 +590,7 @@ export class Track {
     let bd = Infinity;
     for (let i = Math.max(0, Math.floor((s - window - r.s0) * scale)); i <= Math.min(n, Math.ceil((s + window - r.s0) * scale)); i++) {
       const p = r.samples[i];
+      if (ground && (p.deck || !p.solid || r.samples[i + RUNUP]?.deck)) continue;
       // Height counts for a lot, because roads cross above each other.
       const d = (p.x - x) ** 2 + (p.z - z) ** 2 + ((p.y - y) * 1.6) ** 2;
       if (d < bd) [best, bd] = [p, d];
@@ -585,10 +613,27 @@ export class Track {
     };
     // Roads that leave from one place lie on top of each other at first, so a bot that wants one of them gets that one.
     const own = pick([route, ...(want ? [want] : route.next ?? []), ...(route.prev ?? [])]);
-    if (own && own.dist < own.p.half + 1) return own;
+    const fell = this.net?.catches !== undefined && !!own?.p.deck && y < own.p.y + Track.lean(own.p, x, z) - 2.5;
+    if (own && own.dist < own.p.half + 1 && !fell) return own;
+    if (fell) {
+      const below = this.below(x, y, z, s);
+      if (below) return below;
+    }
     const other = pick(this.routes.filter((r) => r !== route && this.near(s, r) > r.s0 - window && this.near(s, r) < r.s1 + window));
     if (!own) return other ?? { route, p: route.samples[0], dist: Infinity };
-    return other && other.dist < other.p.half + 1 && Math.abs(other.p.y - y) < 5 ? other : own;
+    // Whoever drives along below a bridge is not on it.
+    const high = this.net?.catches !== undefined && other?.p.deck ? 3 : 5;
+    return other && other.dist < other.p.half + 1 && Math.abs(other.p.y - y) < high ? other : own;
+  }
+
+  /** The road on the ground where somebody goes on who fell off a bridge, or null when none is near. */
+  private below(x: number, y: number, z: number, s: number): { route: Route; p: Sample; dist: number } | null {
+    let best: { route: Route; p: Sample; dist: number } | null = null;
+    for (const r of this.routes) {
+      const near = r.start ? null : this.nearOn(r, x, y, z, s, FALL, true);
+      if (near && near.dist < near.p.half + this.net!.catches! && Math.abs(near.p.y - y) < 5 && (!best || near.dist < best.dist)) best = { route: r, ...near };
+    }
+    return best;
   }
 
   /** The nearest road sample within `window` metres of lap position s. */

@@ -1,10 +1,11 @@
-import { byRails, crossings, hill, onLap, onRails, RAIL_Y } from './maps/runawayroute';
+import { byRails, crossings, HALF, hill, onLap, onRails, RAIL_Y } from './maps/runawayroute';
 import { Mire } from './mire';
 import { lerp, rng, smoothstep } from './noise';
 import type { Race, Racer } from './race';
 import { Strays } from './stray';
 import { TrainHits } from './trainhit';
 import { TrainWise } from './trainwise';
+import { WATER_Y } from './track';
 import type { V3 } from './vec';
 import type { VehicleKind } from './vehicle';
 
@@ -20,14 +21,14 @@ export interface Rail {
  * A long freight train that never stops. It runs over the land, on through the mountain and back again: `loop` metres in all.
  * It is `pace` m/s fast at the start of a race, and `more` faster after each second, up to `top`. No race that anybody has seen takes that long. A car is `long` metres long and takes `apart` with its coupling.
  */
-export const TRAIN = { pace: 19, more: 0.042, top: 40, loop: 1260, cars: 16, long: 12.4, apart: 13.4, wide: 3.2, high: 4.3 };
+export const TRAIN = { pace: 19, more: 0.042, top: 40, loop: 1100, cars: 16, long: 12.4, apart: 13.4, wide: 3.2, high: 4.3 };
 /** The bells ring at a crossing for so many seconds before the train is there. */
 export const BELL = 6;
 /**
  * In the last lap the train jumps the rails at the first crossing. So many cars slide onto the road. The first one stops `far` metres
  * behind the crossing, and the others `apart` metres behind each other, `lane` metres to the left and to the right in turn. The rest stop `stop` metres before the road.
  */
-export const DERAIL = { cars: 3, far: 110, apart: 31, lane: 5.6, turn: 0.55, stop: 26 };
+export const DERAIL = { cars: 3, far: 94, apart: 31, lane: 5.2, turn: 0.55, stop: 26 };
 /** From when it is known that the train will jump the rails until it does, there are at least so many seconds. */
 export const NOTICE = 8;
 
@@ -43,8 +44,9 @@ const braked = (v: number, d: number, t: number): number => (t >= (2 * d) / v ? 
 /** Where the train is in one race. It follows from the seed and the time alone, so nobody has to send it. */
 export class Timetable {
   private readonly first: number;
+  /** It sets out from about the same place in every race, so that it runs beside most people when they come to the rails for the first time. */
   constructor(seed: number) {
-    this.first = 150 + rng(seed * 977 + 5)() * TRAIN.loop;
+    this.first = 60 + rng(seed * 977 + 5)() * 160;
   }
 
   /** How far it has run in all. */
@@ -92,7 +94,7 @@ export class Timetable {
       let u = front - k * TRAIN.apart - TRAIN.long / 2;
       if (u < -30) u += TRAIN.loop;
       const p = onRails(u);
-      if (Math.abs(p.x) < 535) out.push({ ...p, k, y: RAIL_Y, vx: p.tx * v, vz: p.tz * v, off: false, tip: 0 });
+      if (Math.abs(p.x) < HALF[0] + 15) out.push({ ...p, k, y: RAIL_Y, vx: p.tx * v, vz: p.tz * v, off: false, tip: 0 });
     }
     return out;
   }
@@ -110,7 +112,7 @@ export class Timetable {
         return { ...(off ? slide(from + s, k, done) : onRails(u + from + s)), done, s: from + s };
       };
       const [p, q] = [at(age), at(age + 0.05)];
-      const turn = (k % 2 ? 1 : -1) * DERAIL.turn * p.done;
+      const turn = (k % 2 ? -1 : 1) * DERAIL.turn * p.done;
       const [c, s] = [Math.cos(turn), Math.sin(turn)];
       // Off the rails it lies as high as the road, which goes uphill where the engine stops.
       return { k, x: p.x, y: off ? hill(d + Math.max(0, p.s)) : RAIL_Y, z: p.z, tx: p.tx * c - p.tz * s, tz: p.tz * c + p.tx * s, vx: (q.x - p.x) / 0.05, vz: (q.z - p.z) / 0.05, off, tip: p.done };
@@ -121,7 +123,7 @@ export class Timetable {
 /** The way that the first cars take, `s` metres behind the crossing: on along the rails, and over to the road. */
 function slide(s: number, k: number, done: number): { x: number; z: number; tx: number; tz: number } {
   const { d, u } = crossings().east;
-  const lane = (k % 2 ? 1 : -1) * DERAIL.lane * done;
+  const lane = (k % 2 ? -1 : 1) * DERAIL.lane * done;
   const at = (far: number): [x: number, z: number] => {
     const [r, p] = [onRails(u + Math.min(far, 30)), onLap(d + far)];
     const w = smoothstep(-8, 46, far);
@@ -200,9 +202,17 @@ export class Railway {
     for (const r of racers) if (r.outAt === null && !r.wait) {
       this.coal.step(r, dt);
       this.strays.step(r, dt);
+      this.giveBack(r);
       if (r.bot) this.wise.think(r);
     }
     this.hits.step(this.cars);
+  }
+
+  /** Nobody swims in the river. It gives them back to the road at once. */
+  private giveBack(r: Racer): void {
+    const { pos, inWater } = r.vehicle;
+    // A wreck that has just been put back on a bridge still says that it is in the water below.
+    if (!r.remote && !r.ragdoll && inWater && pos.y < WATER_Y + 2 && this.race.track.heightAt(pos.x, pos.z) < WATER_Y - 1) this.race.reset(r);
   }
 
   /** Nobody comes back to the race on the rails, right before a crossing that is about to shut, or among the cars that jumped off. */

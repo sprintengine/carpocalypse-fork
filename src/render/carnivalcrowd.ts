@@ -44,7 +44,7 @@ function tent(stripes: number, phone: boolean): THREE.BufferGeometry {
 }
 
 /** A stall with a striped roof. Its counter looks along +X. */
-function stall(): THREE.BufferGeometry {
+function stall(phone: boolean): THREE.BufferGeometry {
   const { long, wide, back, front } = STALL;
   const k = new Cloth();
   const w = wide / 2;
@@ -54,7 +54,7 @@ function stall(): THREE.BufferGeometry {
   for (const z of [-1, 0, 1]) k.box([0.2, front, 0.2], [w - 0.15, front / 2, z * (long / 2 - 0.2)], '#fff1d2', 0.35);
   // Shelves full of prizes.
   const r = rng(3);
-  for (let row = 0; row < 2; row++) for (let i = 0; i < 9; i++) k.ball(0.32 + r() * 0.18, [-w + 0.75 + row * 0.1, 1.55 + row * 0.95, (i / 8 - 0.5) * (long - 1.6)], ['#ff5fa2', '#6fd3ff', '#8be36a', '#ffe15a', '#c79bff', '#ff8a4a'][Math.floor(r() * 6)], 0.6, 1);
+  for (let row = 0; row < 2; row++) for (let i = 0; i < 9; i++) k.ball(0.32 + r() * 0.18, [-w + 0.75 + row * 0.1, 1.55 + row * 0.95, (i / 8 - 0.5) * (long - 1.6)], ['#ff5fa2', '#6fd3ff', '#8be36a', '#ffe15a', '#c79bff', '#ff8a4a'][Math.floor(r() * 6)], 0.6, phone ? 0 : 1);
   // The roof slopes up towards the road, and hangs over the counter in points.
   const n = 7;
   for (let i = 0; i < n; i++) {
@@ -151,7 +151,7 @@ export function crowd(track: Track, { k, lights, glows, pools }: Gather, mat: TH
   const r = rng(23);
   for (const stripes of new Set(tents.map((t) => t.stripes))) add.push(copies(tent(stripes, phone), mat, tents.filter((t) => t.stripes === stripes).map((t) => ({ m: spun(t.x, ground(t.x, t.z), t.z, t.turn, t.r), one: t.cloth[0], two: t.cloth[1] }))));
   const stalls = list.filter((t) => t.kind === 'stall');
-  if (stalls.length) add.push(copies(stall(), mat, stalls.map((t) => ({ m: spun(t.x, ground(t.x, t.z), t.z, t.turn), one: t.cloth[0], two: t.cloth[1] }))));
+  if (stalls.length) add.push(copies(stall(phone), mat, stalls.map((t) => ({ m: spun(t.x, ground(t.x, t.z), t.z, t.turn), one: t.cloth[0], two: t.cloth[1] }))));
 
   const top = (t: Tent): XYZ => [t.x, ground(t.x, t.z) + (t.kind === 'tent' ? t.r * TENT.top + 0.6 : 8.3), t.z];
   for (const t of tents) {
