@@ -144,7 +144,7 @@ export function railClear(x: number, z: number): boolean {
 }
 
 /** How deep each vehicle sinks into the coal. This is what balances them on this map. */
-export const COAL: Record<VehicleKind, number> = { jeep: 1.7, bike: 0.3, buggy: 0.6, tanker: 1.2, truck: 0.04 };
+export const COAL: Record<VehicleKind, number> = { jeep: 1.7, bike: 1.8, buggy: 1.1, tanker: 0.6, truck: 0.04 };
 /** Nobody is put back so close to a crossing, in metres along the rails and beside them, when the train is less than `soon` seconds away. */
 const SAFE = { along: 45, beside: 30, soon: 6, train: 20 };
 /** Nobody is put back so close to a car that slides or lies on the road, nor where one will be in the next seconds after they can drive again. */

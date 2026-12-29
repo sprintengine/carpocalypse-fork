@@ -189,7 +189,7 @@ describe('the roads', () => {
   });
 
   test('cost whoever falls off a few seconds, and strand nobody', () => {
-    for (const [name, d, side] of [['ford', 60, -1], ['trestle', 100, -1], ['rim road', 130, 1], ['main 7', 130, -1], ['main 2', 45, 1], ['big drop', 110, 1], ['main 6', 60, 1]] as const) for (const kind of ['jeep', 'tanker', 'bike'] as const) {
+    for (const [name, d, side] of [['ford', 60, -1], ['trestle', 100, -1], ['rim road', 90, 1], ['main 7', 130, -1], ['main 2', 45, 1], ['big drop', 110, 1], ['main 6', 60, 1]] as const) for (const kind of ['jeep', 'tanker', 'bike'] as const) {
       const p = pointAt(route(name), route(name).samples.find((q) => q.d >= d)!.s);
       const race = new Race(track, [kind], 3, 3, 1);
       race.time = comes(race, west.u) + 12;

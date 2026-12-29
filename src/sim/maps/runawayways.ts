@@ -50,7 +50,7 @@ const LANES: Lane[] = [
   // Planks beside the bridge of the train.
   { name: 'trestle', from: 'bridge', colour: LINES.high, half: EDGE, bends: [[50, -12, 25], [-40, -12, 16]], high: [[18, RAIL_Y], [-64, RAIL_Y], [-30, 18]], deck: [57, -54], rails: false },
   // Along the edge of the mesa, above the river.
-  { name: 'rim road', from: 'cliff', colour: LINES.high, half: EDGE, off: [40, 40], bends: [[-40, -211, 15], [-75, -211, 15], [-95, -186, 15], [-115, -211, 15], [-150, -211, 15]], high: [[78, 32], [-30, 50]] },
+  { name: 'rim road', from: 'cliff', colour: LINES.high, half: EDGE, off: [40, 40], bends: [[-40, -211, 25], [-75, -211, 15], [-95, -186, 15], [-115, -211, 15], [-150, -211, 15]], high: [[78, 32], [-30, 50]] },
   // One huge leap off the edge of the mesa, over the train.
   { name: 'big drop', from: 'top', colour: LINES.high, half: HIGH, bends: [[-150, 120, 28]], high: [[40, 52], [98, 53], [149, 36.6], [190, 28.6], [216, 25], [240, RAIL_Y]], leap: { d: 98, length: 51, rise: 1.5, ramp: 18, wide: 150 }, strips: [50], top: 1.24 },
 ];
