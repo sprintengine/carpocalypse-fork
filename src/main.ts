@@ -210,6 +210,7 @@ let skylight: THREE.WebGLRenderTarget | THREE.WebGLCubeRenderTarget | null = nul
 let mirror: Mirror | null = null;
 /** Whether the ground of that map is still being drawn. */
 let undrawn = false;
+const loading = (): boolean => document.body.classList.contains('loading');
 /** The map that is on the screen. */
 let stage = setStage(firstMap);
 /** What people play on it. Some maps are for more than one thing. */
@@ -474,7 +475,7 @@ function rebuild(id: MapId): void {
     undrawn = false;
     drawn = false;
     // The mirrored pictures hardly change by it, and taking them again would hold up this race.
-    if (link && current === 'race') return;
+    if (!loading() && current === 'race') return;
     relight();
     probes.dispose();
     mirror?.dispose();
@@ -1466,14 +1467,14 @@ function frame(now: number): void {
   else if ([...input.pad.hits].some((b) => isButton(b) && b !== input.bindings.pad.view)) another();
   const was = current;
   // Nobody can see what the buttons would press behind the loading screen.
-  if (!document.body.classList.contains('loading')) padMenu.tick(current, now);
+  if (!loading()) padMenu.tick(current, now);
   // The press that starts a race must not drop a bomb in it.
   if (current === 'race' && was !== 'race') input.pad.hits.clear();
   keepAwake((input.pad.on || (phone && !!link)) && !document.hidden);
   sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id], link && raceSeed);
   const landing = inFront();
-  // A race alone waits while its ground is missing, and while the settings are open, and its picture stands still behind them.
-  const waits = current === 'race' && !link && (!!settings?.open || undrawn);
+  // A race alone waits behind the loading screen, and while the settings are open, and its picture stands still behind them.
+  const waits = current === 'race' && !link && (!!settings?.open || loading());
   // It goes on while somebody weighs the graphics options by their speed.
   if (((landing && (still || now - touched > ASLEEP)) || waits) && drawn && !(rate.on && settings?.open)) return;
   drawn = (landing || waits) && !film?.settling;
