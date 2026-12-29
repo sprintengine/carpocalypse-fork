@@ -63,31 +63,21 @@ describe('getting them on the screen', () => {
     return { fresh, isReady: () => ready, asked };
   }
 
-  it.each([['fails', false], ['never answers', null]])('gives the ground to another worker when one %s', async (_, how) => {
-    const { fresh, isReady, asked } = await start((id) => id > 0 || how);
-    await vi.advanceTimersByTimeAsync(40_000);
+  it('lets workers draw every ground once, and sends what the map shows', async () => {
+    const { fresh, isReady, asked } = await start(() => true);
+    await vi.advanceTimersByTimeAsync(5_000);
     expect(isReady()).toBe(true);
-    // One was asked for twice, and the page drew none.
-    expect(asked.length).toBe(GROUNDS.length + 1);
-    expect(fresh.surfaces().drawn.size).toBe(GROUNDS.length);
+    expect([...asked].sort()).toEqual([...GROUNDS].sort());
+    expect(fresh.surfaces().dismiss).toBeNull();
     expect([...fresh.surfaces().sent].sort()).toEqual(['earth', 'grass', 'rock', 'sand']);
   });
 
-  it.each([['fail', false], ['never answer', null]])('draws what the map shows on the page when all workers %s', async (_, how) => {
-    const { fresh, isReady } = await start(() => how);
-    await vi.advanceTimersByTimeAsync(30_000);
+  it.each([['one worker fails', (id: number) => id > 0 || false], ['all workers fail', () => false], ['no worker answers', () => null], ['one ground stops every worker', (_: number, kind: string) => (kind === 'rock' ? null : true)]])('begins within 15 seconds when %s, and never leaves a map without its ground', async (_, good) => {
+    const { fresh, isReady } = await start(good);
+    await vi.advanceTimersByTimeAsync(15_000);
     expect(isReady()).toBe(true);
-    expect([...fresh.surfaces().drawn].sort()).toEqual(['earth', 'grass', 'rock', 'sand']);
-  });
-
-  it('does not lose more than two workers to one ground', async () => {
-    const { fresh, isReady, asked } = await start((_, kind) => kind !== 'rock');
-    await vi.advanceTimersByTimeAsync(5_000);
-    expect(isReady()).toBe(true);
-    expect(asked.filter((k) => k === 'rock').length).toBe(2);
-    // The page drew that one, and a worker the rest.
-    expect(fresh.surfaces().drawn.size).toBe(GROUNDS.length);
-    expect(asked.length).toBe(GROUNDS.length + 1);
+    if (!fresh.surfaces().dismiss) expect(fresh.drawSurfaces('frost')).toBeNull();
+    expect(fresh.surfaces().sent.has('rock')).toBe(true);
   });
 
   it('draws them on the page where there are no workers, and sends the others only to a map that shows them', async () => {

@@ -36,22 +36,17 @@ function picture(N: number): THREE.DataArrayTexture {
 interface Made {
   form: THREE.DataArrayTexture;
   hue: THREE.DataArrayTexture;
-  /** The grounds that nobody draws yet, those that are drawn, and those among them that the graphics card has or gets next. */
-  todo: GroundKind[];
+  /** The grounds that are drawn, and those among them that the graphics card has or gets next. */
   drawn: Set<GroundKind>;
   sent: Set<GroundKind>;
   /** What the map on the screen shows. */
   wanted: GroundKind[];
   /** The pictures that the graphics card has made room for. */
   there: Set<THREE.Texture>;
-  /** How many workers have failed at a ground. */
-  failed: Map<GroundKind, number>;
-  /** How many workers are drawing, and how to wake those that have nothing to do or to send them away. */
-  busy: number;
-  /** Whether there is still a worker to start after all others have gone. */
-  spare: boolean;
-  idle: { wake: () => void; end: () => void }[];
-  waits: { kinds: GroundKind[]; ready: () => void }[];
+  /** Sends the workers away. It is null when there are none, because they are done or have failed. */
+  dismiss: (() => void) | null;
+  /** Everybody who waits for what the map shows. */
+  waits: (() => void)[];
 }
 let made: Made | null = null;
 
@@ -66,7 +61,7 @@ function begin(): Made {
   hue.anisotropy = Math.max(1, quality.sharp / 4);
   const there = new Set<THREE.Texture>();
   for (const t of [form, hue]) t.onUpdate = () => void there.add(t);
-  return { form, hue, todo: [...GROUNDS], drawn: new Set(), sent: new Set(), wanted: [], there, failed: new Map(), busy: 0, spare: true, idle: [], waits: [] };
+  return { form, hue, drawn: new Set(), sent: new Set(), wanted: [], there, dismiss: null, waits: [] };
 }
 
 /** Sends what the map shows and the graphics card does not have yet. What has room there already only gets the new ones. */
@@ -99,135 +94,101 @@ export function resendSurfaces(): void {
 export function drawSurfaces(map: MapId): Promise<void> | null {
   const first = !made;
   const m = surfaces();
-  const kinds = SHOWN[map];
-  m.wanted = kinds;
-  // What is there already does not wait for the rest.
-  if (m.there.size) send(m);
-  if (kinds.every((kind) => m.drawn.has(kind))) {
+  m.wanted = SHOWN[map];
+  if (first) hire(m);
+  // Without workers the page draws what is missing right here, where a map is being built anyway.
+  if (!m.dismiss) finish(m);
+  if (isThere(m)) {
     send(m);
     return null;
   }
-  m.todo.sort((a, b) => Number(kinds.includes(b)) - Number(kinds.includes(a)));
-  const done = new Promise<void>((ready) => m.waits.push({ kinds, ready }));
-  if (first) {
-    // Each of them needs hundreds of megabytes for the largest pictures.
-    const most = quality.size > 1024 ? 3 : quality.size > 512 ? 4 : GROUNDS.length;
-    const cores = Math.min(most, Math.max(1, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1));
-    for (let i = 0; i < cores; i++) work(m);
-  }
-  // Not at once, because the caller has a map to build.
-  setTimeout(wake, 0, m);
-  return done;
+  // What is there already does not wait for the rest.
+  if (m.there.size) send(m);
+  return new Promise((ready) => m.waits.push(ready));
+}
+const isThere = (m: Made): boolean => m.wanted.every((kind) => m.drawn.has(kind));
+
+function put(m: Made, kind: GroundKind, g: Grain): void {
+  const N = quality.size;
+  (m.form.image.data as Uint8Array).set(g.form, LAYER[kind] * N * N * 4);
+  if (coloured()) (m.hue.image.data as Uint8Array).set(g.hue, LAYER[kind] * N * N);
+  m.drawn.add(kind);
 }
 
-/** Without a picture the ground stays flat and grey, which is better than a game that never begins. */
-function put(m: Made, kind: GroundKind, g: Grain | null): void {
-  const N = quality.size;
-  if (g) {
-    (m.form.image.data as Uint8Array).set(g.form, LAYER[kind] * N * N * 4);
-    if (coloured()) (m.hue.image.data as Uint8Array).set(g.hue, LAYER[kind] * N * N);
-  }
-  m.drawn.add(kind);
-  const over = m.waits.filter(({ kinds }) => kinds.every((k) => m.drawn.has(k)));
-  if (!over.length) return;
-  m.waits = m.waits.filter((w) => !over.includes(w));
+/** Tells everybody who waits, as soon as everything that the map shows is there. */
+function tell(m: Made): void {
+  if (!isThere(m) || !m.waits.length) return;
   // All at once, because the smaller copies of every ground are made again each time.
   send(m);
-  for (const { ready } of over) ready();
+  for (const ready of m.waits.splice(0)) ready();
 }
 
-/** After this many workers have failed at a ground, no other one tries it. */
-const TRIES = 2;
-const mayTry = (m: Made, kind: GroundKind): boolean => (m.failed.get(kind) ?? 0) < TRIES;
-const isWaited = (m: Made, kind: GroundKind): boolean => m.waits.some(({ kinds }) => kinds.includes(kind));
-
-/**
- * Where no worker is left, the page draws what a map waits for, with a pause after each. The rest can wait until a map shows
- * it. It never does so beside a worker, because both together might need more memory than there is.
- */
-function alone(m: Made): void {
-  if (m.busy) return;
-  const kind = m.todo.find((k) => isWaited(m, k));
-  if (!kind) {
-    // Another worker may do the rest, so that the next map does not have to wait for the page.
-    if (m.spare && m.todo.some((k) => mayTry(m, k))) {
-      m.spare = false;
-      work(m);
+/** The page itself draws what the map shows and nobody has drawn. */
+function finish(m: Made): void {
+  for (const kind of m.wanted) {
+    if (m.drawn.has(kind)) continue;
+    try {
+      put(m, kind, drawGrain(kind, quality.size));
+    } catch (e) {
+      // Flat and grey ground is better than a game that never begins.
+      console.error(e);
+      m.drawn.add(kind);
     }
-    return;
   }
-  m.todo.splice(m.todo.indexOf(kind), 1);
-  let g: Grain | null = null;
-  try {
-    g = drawGrain(kind, quality.size);
-  } catch (e) {
-    console.error(e);
-  }
-  put(m, kind, g);
-  setTimeout(alone, 0, m);
 }
 
-/** What a worker does next. While a map waits, that is only what it waits for, so that nothing else holds it up. */
-function pick(m: Made): GroundKind | undefined {
-  const kind = m.todo.find((k) => mayTry(m, k) && (!m.waits.length || isWaited(m, k)));
-  if (kind) m.todo.splice(m.todo.indexOf(kind), 1);
-  return kind;
-}
-/** Those with nothing to do look again. They stay for as long as another one might fail, and go when nobody draws any more. */
-function wake(m: Made): void {
-  for (const { wake } of m.idle.splice(0)) wake();
-  if (m.busy) return;
-  for (const { end } of m.idle.splice(0)) end();
-  alone(m);
-}
-
-/** After twice this many milliseconds without an answer a worker counts as dead. The slowest ground needs about two seconds at the largest size. */
-const PATIENCE = 12_000;
-/** One worker, which takes the next ground whenever it is done with one. */
-function work(m: Made): void {
-  let worker: Worker;
-  try {
-    worker = new Worker(new URL('./grainworker.ts', import.meta.url), { type: 'module' });
-  } catch {
-    return;
-  }
-  let now: GroundKind | undefined;
-  let late = 0;
-  const end = (): void => {
-    worker.onmessage = worker.onerror = null;
-    worker.terminate();
+/** For how many seconds all workers together may say nothing. The slowest ground needs about two at the largest size. */
+const PATIENCE = 10;
+/**
+ * Lets workers draw everything. When one of them fails or none answers any more, all of them go, and from then on the page
+ * draws each ground when a map shows it. What stops one worker is most likely a lack of memory, and stops the others too.
+ */
+function hire(m: Made): void {
+  const todo = [...GROUNDS].sort((a, b) => Number(m.wanted.includes(b)) - Number(m.wanted.includes(a)));
+  const team: Worker[] = [];
+  let quiet = 0;
+  // It counts seconds and does not look at the time, because a computer that has slept or was busy did not wait.
+  const clock = setInterval(() => ++quiet > PATIENCE && fail(), 1000);
+  m.dismiss = () => {
+    clearInterval(clock);
+    for (const w of team) {
+      w.onmessage = w.onerror = null;
+      w.terminate();
+    }
+    m.dismiss = null;
   };
-  const next = (): void => {
-    now = pick(m);
-    if (!now) return void m.idle.push({ wake: next, end });
-    m.busy++;
-    worker.postMessage({ kind: now, size: quality.size });
-    // A browser that runs out of memory may stop a worker without a word. After a computer has slept every clock has run out,
-    // so an answer that is there already gets its turn first.
-    // The second one to try the same has less time, because it is likely to end like the first.
-    const time = m.failed.has(now) ? PATIENCE / 3 : PATIENCE;
-    late = Number(setTimeout(() => (late = Number(setTimeout(fail, time))), time));
-  };
-  /** Nothing takes its place, because a lack of memory is the likeliest reason. */
   const fail = (): void => {
-    clearTimeout(late);
-    end();
-    if (now) {
-      m.busy--;
-      m.failed.set(now, (m.failed.get(now) ?? 0) + 1);
-      m.todo.push(now);
-    } else m.idle = m.idle.filter((w) => w.end !== end);
-    wake(m);
+    m.dismiss?.();
+    finish(m);
+    tell(m);
   };
-  worker.onmessage = ({ data }: MessageEvent<Grain & { kind: GroundKind }>) => {
-    clearTimeout(late);
-    m.busy--;
-    put(m, data.kind, data);
-    next();
-    wake(m);
+  const next = (w: Worker): void => {
+    // Whatever a map that was picked meanwhile shows comes first.
+    const kind = todo.find((k) => m.wanted.includes(k)) ?? todo[0];
+    if (!kind) return;
+    todo.splice(todo.indexOf(kind), 1);
+    w.postMessage({ kind, size: quality.size });
   };
-  worker.onerror = fail;
-  next();
+  // Each of them needs hundreds of megabytes for the largest pictures.
+  const most = quality.size > 1024 ? 3 : quality.size > 512 ? 4 : GROUNDS.length;
+  const cores = Math.min(most, Math.max(1, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1));
+  try {
+    for (let i = 0; i < cores; i++) {
+      const w = new Worker(new URL('./grainworker.ts', import.meta.url), { type: 'module' });
+      team.push(w);
+      w.onmessage = ({ data }: MessageEvent<Grain & { kind: GroundKind }>) => {
+        quiet = 0;
+        put(m, data.kind, data);
+        if (m.drawn.size === GROUNDS.length) m.dismiss?.();
+        else next(w);
+        tell(m);
+      };
+      w.onerror = fail;
+      next(w);
+    }
+  } catch {
+    m.dismiss();
+  }
 }
 
 /**
