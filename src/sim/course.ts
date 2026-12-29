@@ -237,7 +237,7 @@ function shape(map: MapData, ways: Way[], routes: Route[], { world, heights, mas
       const free = (q: Sample | undefined): boolean => !!q && (!q.solid || !!q.deck);
       if (p.deck) {
         each(p, p.half + 3, (k, dx, dz) => {
-          if (Math.abs(dx * p.tx + dz * p.tz) < 1.5) under[k] = Math.min(under[k], p.y - 1.4);
+          if (Math.abs(dx * p.tx + dz * p.tz) < 1.5) under[k] = Math.min(under[k], p.y - (ways[r].snug && Math.hypot(dx, dz) > p.half ? 0.3 : 1.4));
         });
         return;
       }

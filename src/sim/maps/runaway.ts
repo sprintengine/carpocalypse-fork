@@ -24,6 +24,7 @@ export const runaway: MapData = {
   weather: 'rain',
   also: ['hardcore'],
   half: HALF,
+  folds: true,
   look: 'runaway',
   get net() {
     return (net ??= { loop: true, ways: runawayWays(), places: { ...PLACES, [YARD]: 0 }, finish: LAP });

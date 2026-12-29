@@ -35,11 +35,13 @@ test.each(CAVES)('whoever comes to the mouth of $way up to ten degrees off slide
   }
 });
 
-test('a tanker between a high road and the cliff gets away again', () => {
-  const road = along('wreck');
-  const route = track.routes.find((r) => r.name === 'wreck')!;
-  // Beside the ramp up to the first ship, beside its bow, and beside the long hull.
-  for (const d of [62, 68, 74, 80, 104, 110, 300, 325, 340, 355]) for (const lane of [-17, -20]) for (const turn of [-0.8, 0, 0.8]) for (const way of [1, -1]) {
+test.each(['dry road 1', 'dry road 2'])('a tanker between the %s and the cliff gets away again', (name) => {
+  const road = along(name);
+  const route = track.routes.find((r) => r.name === name)!;
+  // The first two are beside the ramp up to the bridge, and the last one is beside the place where people land.
+  for (const d of [62, 72, 85, 100, 115, 130, 150, 170, 190]) for (const lane of [-6.5, -7.5]) for (const turn of [-0.8, 0, 0.8]) for (const way of [1, -1]) {
+    // So close to the bridge a turned one would stand in its side, where nobody can drive.
+    if (turn && lane > -7) continue;
     const race = new Race(track, ['tanker'], 3, 1, 1);
     const me = start(race, route, d, 0);
     const p = road(d);

@@ -11,9 +11,9 @@ import type { Gap, Ground, MapData, P, Way } from './map';
  */
 const GROUND = 6;
 /** The ground is drawn in tiles, so both have to be multiples of `COARSE` in `src/render/snow.ts`. */
-const HALF: [number, number] = [230, 700];
+const HALF: [number, number] = [230, 760];
 /** Where the flat ground ends in the north and in the south. */
-const [NORTH, SOUTH] = [-630, 324];
+const [NORTH, SOUTH] = [-686, 324];
 /** Every road runs along X, from here to the same distance on the other side. */
 export const REACH = 198;
 const LONG = REACH * 2;
@@ -65,9 +65,9 @@ export const JUMPS: Jump[] = [
   { name: 'Snowpark steep cut', z: -306, more: {}, gap: { d: 230, length: 18, ramp: 10, rise: 1 }, path: [[0, 0], [125, 53], [170, 48.6], [190, 43.5], [206, 38.1], [214, 35], [230, 28.1], [248, 20.7], [268, 12.5], [288, 5.3], [308, 0]], from: 130, half: 5.5 },
   { name: 'Snowpark kickers', z: -334, more: { kickers: [{ d: 130, rise: 2.1, ramp: 24, land: 22 }, { d: 270, rise: 2.6, ramp: 24, land: 22 }] } },
   { name: 'Gulch high road', z: -362, more: { kickers: [{ d: 178, rise: 3.2, ramp: 0.5, land: 21 }], strips: ACROSS.map((lane) => ({ d: 120, lane, top: DOUBLE.top })) }, gap: { d: 150, length: 28, ramp: 20, rise: 2.6, deep: 3.5, sharp: true } },
-  // The ten high roads of Storm Coast end alike. This is the one in the middle between them.
-  { name: 'Storm Coast leap', z: -390, more: {}, gap: { d: 230, length: 29, ramp: 16, rise: 1.6, deep: 0 }, path: [[0, 0], [125, 8], [230, 8], [259, 0.5], [279, 0]], from: 130, half: 5.5 },
-  { name: 'Storm Coast pier', z: -418, more: {}, gap: { d: 150, length: 18, ramp: 16, rise: 2.2, deep: 3.5, sharp: true }, path: [[0, 0], [126, 0], [150, 0.4], [168, 1.1], [188, 1.6], [230, 0]], half: 5.5 },
+  // Storm Coast jumps over two coves like this, and its two dry roads end alike.
+  { name: 'Storm Coast cove', z: -390, more: { strips: [{ d: 160, lane: 0, top: 1.22 }, { d: 185, lane: 0, top: 1.22 }] }, gap: { d: 230, length: 40, ramp: 20, rise: 3.4 }, path: [[0, 0], [125, 15.5], [206, 15.5], [230, 14.6], [270, 6.8], [290, 1], [310, 0]], from: 130 },
+  { name: 'Storm Coast pier', z: -418, more: {}, gap: { d: 150, length: 10, ramp: 12, rise: 1.8, deep: 3.5, sharp: true }, half: 5.5 },
   { name: 'Carnival roofs', z: -446, more: {}, gap: { d: 230, length: 26, ramp: 16, rise: 1.6, deep: 0 }, path: [[0, 0], [125, 5], [230, 5], [256, 0]], from: 130, half: 5.5 },
   { name: 'Carnival coaster', z: -474, more: {}, gap: { d: 230, length: 26, ramp: 16, rise: 1.6, deep: 0 }, path: [[0, 0], [125, 11], [230, 11], [256, 0.5], [276, 0]], from: 130, half: 5.5 },
   { name: 'Carnival cannon', z: -502, more: { strips: [{ d: 112, lane: 0, top: 1.36 }] }, gap: { d: 150, length: 38, ramp: 16, rise: 2.9, deep: 3.5, climb: 28 }, half: 5.5 },
@@ -77,6 +77,8 @@ export const JUMPS: Jump[] = [
   { name: 'Runaway Train wash', z: -558, more: { strips: [{ d: 104, lane: 0, top: 1.36 }] }, gap: { d: 150, length: 22, ramp: 16, rise: 2.2, deep: 3.5, climb: 24, sharp: true }, half: 5.5 },
   { name: 'Runaway Train bridge', z: -586, more: { deck: [212, 266], strips: [{ d: 180, lane: 0, top: 1.16 }] }, gap: { d: 230, length: 24, ramp: 16, rise: 2, deep: 0 }, path: [[0, 0], [125, 7.5], [230, 7.5], [254, 5.9], [320, 5.9], [380, 0]], from: 130, half: 5.5 },
   { name: 'Runaway Train rim road', z: -614, more: { deck: [212, 276], strips: [{ d: 180, lane: 0, top: 1.36 }] }, gap: { d: 230, length: 35, ramp: 16, rise: 2.4, deep: 3.5 }, path: [[0, 0], [125, 9], [230, 9], [265, 5], [285, 3], [320, 0]], from: 130, half: 5.5 },
+  { name: 'Storm Coast dry road', z: -642, more: {}, gap: { d: 230, length: 13, ramp: 16, rise: 1.6, deep: 0 }, path: [[0, 0], [125, 7.8], [230, 7.8], [243, 0.4], [263, 0]], from: 130, half: 5.5 },
+  { name: 'Storm Coast wreck', z: -670, more: {}, gap: { d: 230, length: 23, ramp: 16, rise: 1.6, deep: 3.5, sharp: true }, path: [[0, 0], [125, 8], [230, 8], [253, 3.6], [273, 3], [320, 0]], from: 130, half: 5.5 },
 ];
 /** The run-up of a jump starts here. */
 export const RUN_UP = -REACH + 8;

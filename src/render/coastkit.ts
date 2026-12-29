@@ -83,6 +83,24 @@ export function still<T extends THREE.Object3D>(o: T, m?: THREE.Matrix4): T {
 function marker(): THREE.BufferGeometry {
   return join(new Pieces().box([0.17, 1.25, 0.13], [0, 0.55, 0], '#c8cfcc').box([0.19, 0.30, 0.15], [0, 0.80, 0], '#101417').box([0.12, 0.17, 0.19], [0, 0.80, 0], '#ffb93a', 2.4).list);
 }
+/** A flat stone with white paint on it, which shines a little so that people see the edge from far away. */
+function stone(): THREE.BufferGeometry {
+  const k = new Pieces().add(new THREE.CylinderGeometry(0.24, 0.36, 0.56, 6).scale(0.75, 1, 1.9), '#dfe5e2', 0.1, mat([0, 0.1, 0]));
+  return join(k.box([0.2, 0.1, 0.5], [0, 0.39, 0], '#ffb93a', 1.5).list);
+}
+/** A dark board on two posts with bright arrows, which look the same from both sides. They point along X, or up before a jump. */
+function board(up: boolean): THREE.BufferGeometry {
+  const [w, h, colour] = up ? [1.5, 2.1, '#ff7a3c'] : [2.7, 1.25, '#ffb93a'];
+  const [low, n] = [up ? 0.5 : 0.75, 3];
+  const k = new Pieces().box([w, h, 0.1], [0, low + h / 2, 0], '#12181a');
+  for (const x of [-w * 0.36, w * 0.36]) k.box([0.12, low + 0.6, 0.12], [x, (low - 0.6) / 2 + 0.05, 0], '#c8cfcc');
+  // Each arrow is two bars that meet at its point.
+  for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
+    const [a, b] = [((i - 1) * (up ? h : w)) / 3.15, 0.3 * (up ? w * 0.72 : h)];
+    k.box([up ? 0.22 : b * 2.2, up ? b * 2.2 : 0.22, 0.16], up ? [s * b * 0.92, low + h / 2 + a, 0] : [a, low + h / 2 + s * b * 0.92, 0], colour, 2, [0, 0, up ? s * 0.85 : -s * 0.72]);
+  }
+  return join(k.list);
+}
 function lamp(): THREE.BufferGeometry {
   return join(new Pieces().rod(0.13, [0, -0.5, 0], [0, 5.6, 0], '#20272a', 0, 6, 0.08).rod(0.06, [0, 5.3, 0], [-2.3, 5.75, 0], '#20272a', 0, 5)
     .box([0.62, 0.14, 0.44], [-2.35, 5.72, 0], '#161b1d').box([0.5, 0.26, 0.34], [-2.35, 5.52, 0], '#ffc14d', 5).list);
@@ -129,10 +147,10 @@ function scrub(phone: boolean): THREE.BufferGeometry {
   return join(k.list);
 }
 /** What `posts` draws. Nothing else has to. */
-export const POSTS = ['marker', 'lamp', 'hut', 'thorn', 'scrub'];
+export const POSTS = ['marker', 'stone', 'arrows', 'leap', 'lamp', 'hut', 'thorn', 'scrub'];
 /** All posts and lamps beside the road, and the huts and trees on the side of the land, in batches that lie near each other. */
 export function posts(props: Prop[], material: THREE.Material, phone: boolean): THREE.InstancedMesh[] {
-  const shapes: Record<string, THREE.BufferGeometry> = { marker: marker(), lamp: lamp(), hut: hut(), thorn: thorn(phone), scrub: scrub(phone) };
+  const shapes: Record<string, THREE.BufferGeometry> = { marker: marker(), stone: stone(), arrows: board(false), leap: board(true), lamp: lamp(), hut: hut(), thorn: thorn(phone), scrub: scrub(phone) };
   const batches = new Map<string, Prop[]>();
   for (const p of props) {
     if (!(p.kind in shapes)) continue;

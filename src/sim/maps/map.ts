@@ -128,6 +128,8 @@ export interface Way {
   /** The stretch that is a bridge. A way with more than one has them in `decks`. A gap may lie on a bridge. */
   deck?: [from: number, to: number];
   decks?: [from: number, to: number][];
+  /** True for a bridge along a slope. The ground beside it may come almost up to the planks. */
+  snug?: boolean;
   /** False for bridges without a rail. A side means that only that one has a rail. */
   rails?: boolean | Side;
   /** False for bridges that hang, and stand on no legs. */
@@ -211,6 +213,8 @@ export interface MapData {
   fair?: Fair;
   /** A train that crosses the roads. */
   rail?: Rail;
+  /** True where legs of a road lie one below the other. Whoever drops from one to a later one, and so leaves out a good part of the road, is put back. */
+  folds?: boolean;
   /** Roofs over the roads that are only drawn, as circles close together. Nothing falls down on the road there. */
   roofs?: Roof[];
   /** How well tyres hold, from 0 to 1. It is 1 everywhere when it is left out. */
