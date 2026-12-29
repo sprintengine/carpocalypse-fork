@@ -24,18 +24,20 @@ export function signs(track: Track, k: Cloth): void {
   /** Whether nothing else is there: no other road, no wall of boards, and no rails. */
   const free = (own: Route, x: number, z: number): boolean => Math.abs(byRails(x, z)[1]) > 4.5
     && walls.every((w) => (w.x - x) ** 2 + (w.z - z) ** 2 > 16)
-    && roads.every((all) => all.every((q) => (q.x - x) ** 2 + (q.z - z) ** 2 > (q.half + (all === own.samples ? 0.3 : 1.2)) ** 2));
+    && roads.every((all) => all.every((q) => (q.x - x) ** 2 + (q.z - z) ** 2 > (q.half + (all === own.samples ? 0.1 : 1.2)) ** 2));
 
   track.routes.forEach((route, n) => {
     const { samples } = route;
     const last = samples[samples.length - 1].d;
     const at = (d: number): Sample => samples[Math.round((clamp(d, 0, last) / last) * (samples.length - 1))];
-    /** Draws a thing `room` metres beside the road. Its front faces whoever comes, and X is to their right. */
+    /** Draws a thing `room` metres beside the road, or nearer to it at the edge of a cliff. Its front faces whoever comes, and X is to their left. */
     const put = (d: number, side: number, room: number, back: number, draw: (c: Cloth) => void): void => {
       const p = at(d);
-      const o = side * (p.half + room);
-      const [x, z] = [p.x - p.tz * o, p.z + p.tx * o];
-      if (!p.solid || p.deck || (route.name === MINE.road && d > from - 8 && d < to + 8) || !free(route, x, z)) return;
+      const spot = (wide: number): [x: number, z: number] => [p.x - p.tz * side * (p.half + wide), p.z + p.tx * side * (p.half + wide)];
+      const wide = [room, 1, 0.5, 0.2].find((w) => w <= room && p.y - track.heightAt(...spot(w)) < 0.9);
+      if (wide === undefined || !p.solid || p.deck || (route.name === MINE.road && d > from - 8 && d < to + 8)) return;
+      const [x, z] = spot(wide);
+      if (!free(route, x, z)) return;
       const q = at(d - back);
       const l = Math.hypot(x - q.x, z - q.z);
       k.within(onto({ x, y: track.heightAt(x, z), z, ...(back ? { tx: (x - q.x) / l, tz: (z - q.z) / l } : { tx: p.tx, tz: p.tz }) }), draw);
