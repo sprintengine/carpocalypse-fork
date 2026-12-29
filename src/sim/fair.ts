@@ -26,7 +26,7 @@ export const FLOOR = { turn: -0.75, take: 1.5 };
 /** How fast a bumper pushes a jeep away, and how much of the speed that they lose they get back along its edge. Whoever is higher than `high` above the road flies over it. */
 export const BUMP = { push: 6, up: 1.5, round: 0.35, high: 1.65 };
 /** How deep each vehicle sinks into the popcorn. */
-export const CORN: Record<VehicleKind, number> = { jeep: 1.2, buggy: 0.9, bike: 1.2, truck: 0.1, tanker: 0.1 };
+export const CORN: Record<VehicleKind, number> = { jeep: 1.2, buggy: 0.9, bike: 1.2, truck: 0, tanker: 0.6 };
 
 /** 0 while the mouth is open, 1 while the teeth rattle, and 2 while they are down. `since` is the seconds since they came down, and negative before that. It follows from the time of the race alone. */
 export function biteAt(time: number): { state: 0 | 1 | 2; since: number } {
