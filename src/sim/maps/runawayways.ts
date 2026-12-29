@@ -44,7 +44,7 @@ const LANES: Lane[] = [
   // Down to the river along the wall of the gorge, over a low bridge, and up on the other side.
   { name: 'ford', from: 'leap', colour: LINES.side, half: SIDE, off: [29, 27], on: [16, 15], bends: [[-32, 210, 18], [44, 210, 18], [44, 166, 13], [78, 166, 13]], high: [[38, RAIL_Y], [102, 6.5], [126, 6.5], [-28, 18]], deck: [76, 128], rails: 'right', strips: [146] },
   // Straight on where the main road turns, and over the train.
-  { name: 'flyover', from: 'train', colour: LINES.high, half: HIGH, on: [20, 25], bends: [[95, -56, 34], [128, -88, 34], [190, -88, 34]], high: [[24, 26.5], [57, 30], [93, 28], [135, 24.5], [190, RAIL_Y]], leap: { d: 57, length: 36, rise: 2.8, ramp: 18 }, strips: [24] },
+  { name: 'flyover', from: 'train', colour: LINES.high, half: HIGH, on: [20, 25], bends: [[95, -62, 38], [128, -95, 34], [190, -95, 34]], high: [[24, 26.5], [57, 30], [93, 28], [135, 24.5], [190, RAIL_Y]], leap: { d: 57, length: 36, rise: 2.8, ramp: 18 }, strips: [24], top: 1.24 },
   { name: 'mine', from: 'gulch', colour: LINES.cut, half: CUT, off: [22, 20], on: [30, 25], bends: [[208, -139, 18], [192, -114, 18], [130, -114, 20], [112, -136, 20], [85, -136, 20]], high: [[20, RAIL_Y], [72, 31], [86, 31], [97, 26.5], [160, 25]], steps: [{ d: 86, length: 11 }] },
   // Planks beside the bridge of the train.
   { name: 'trestle', from: 'bridge', colour: LINES.high, half: EDGE, bends: [[50, -12, 25], [-40, -12, 16]], high: [[18, RAIL_Y], [-64, RAIL_Y], [-30, 18]], deck: [57, -54], rails: false },

@@ -14,11 +14,11 @@ import { CUT, runawayWays } from './runawayways';
  */
 
 /** The mine goes through a tunnel of timber along its road, from here to so many metres before its end. Its walls stand between `half` and `out` metres from the middle of the road, and its roof lies `high` metres above it. */
-export const MINE = { road: 'mine', from: 34, before: 74, half: CUT + 0.9, out: CUT + 1.7, high: 7.5, piece: 8 };
+export const MINE = { road: 'mine', from: 34, before: 74, half: CUT + 0.9, out: CUT + 1.7, high: 7.5, piece: 4 };
 /** The bridges of the rails over the dips: half of their width, and how thick they are. */
 export const TRESTLE = { half: 2.4, thick: 0.9 };
 /** High walls of boards on the outside of bends, where a rail would not hold whoever is fast: from where to where along which road, and on which side, -1 for the left one. Every wall begins `flare` metres further out, so that nobody drives against its end. It is `solid` metres thick for whoever hits it fast. */
-export const GUARD = { walls: [{ road: 'ford', from: 32, to: 76, side: -1 }, { road: 'main 5', from: 226, to: 290, side: 1 }, { road: 'trestle', from: 44, to: 84, side: -1 }, { road: 'big drop', from: 196, to: 286, side: -1 }], flare: 2.5, high: 2.6, thick: 0.4, solid: 1.4 };
+export const GUARD = { walls: [{ road: 'ford', from: 32, to: 76, side: -1 }, { road: 'flyover', from: 118, to: 206, side: -1 }, { road: 'main 5', from: 226, to: 290, side: 1 }, { road: 'trestle', from: 44, to: 84, side: -1 }, { road: 'big drop', from: 196, to: 262, side: -1 }], flare: 2.5, high: 2.6, thick: 0.4, solid: 1.4 };
 /** So much ground beside every road, and beside the rails, stays free of anything solid, in metres. */
 export const ROOM = 5;
 
@@ -47,7 +47,7 @@ export function hasPost(u: number, side: number): boolean {
 export function guards(): Spot[][] {
   const wall = (w: Way, from: number, to: number, side: number): Spot[] => {
     const at = along(w.points);
-    const n = Math.ceil((to - from) / 8);
+    const n = Math.ceil((to - from) / 5);
     const line = Array.from({ length: n + 1 }, (_, i): Spot => {
       const d = from + ((to - from) * i) / n;
       const [p, off] = [at(d), side * (widthAt(w, d) + 0.2 + (i ? 0 : GUARD.flare))];
