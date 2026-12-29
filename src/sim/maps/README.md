@@ -64,7 +64,7 @@ The bumpers are also `posts` of their way, so that bots pass them, and `scatter`
 ## A train
 
 `rail` gives a road map a railway: where its main road crosses the rails, and the stretches where coal lies deep. The rails themselves, and the train on them, are in `runawayroute.ts` and `../railway.ts`.
-A crossing has to be level. With a bridge over it and a dip below it between the same two places, nobody has to wait. `runaway.ts` has all of this.
+A crossing has to be level. With a leap over the train between the same two places, nobody has to wait. `runaway.ts` has all of this.
 
 ## Roofs
 
