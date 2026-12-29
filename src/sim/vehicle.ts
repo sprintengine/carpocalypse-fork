@@ -225,7 +225,7 @@ export const rush = (pace: number): number => clamp((pace - CALM.from) / (CALM.t
  * road badly. The top speed is lower, the steering is weaker, and the vehicle pulls towards the missing wheel, in radians a second.
  * A bike without its back wheel scrapes along on its tail, and is slower still: `tail` is its top speed.
  */
-const LAME = { stump: 0.6, grip: 0.35, top: 0.84, tail: 0.65, steer: 0.7, pull: 0.32 };
+const LAME = { stump: 0.6, grip: 0.5, top: 0.92, tail: 0.65, steer: 0.9, pull: 0.17 };
 
 export interface Wheel {
   local: V3;
@@ -819,7 +819,7 @@ export class Vehicle {
         // A little help against spinning round, which a big slide overcomes.
         const turning = dot(body.angvel(), up);
         const ease = ((this.follow(now, pace, dt) - turning) * (ride ? RIDER.calm : PRO.calm) + turning * (ride ? RIDER.free : PRO.free)) * clamp((pace - 5) / 5, 0, 1);
-        body.setAngvel(add(body.angvel(), mul(up, (ease + this.pull() * PRO.pull) * dt)), true);
+        body.setAngvel(add(body.angvel(), mul(up, (ease + this.pull() * PRO.pull * Math.min(1, gripMul)) * dt)), true);
         if (ride && ride.nose < FREE && this.speed > 0) {
           const wanted = Math.abs(this.swing) > Math.abs(this.lean) * RIDER.slip ? this.swing : this.lean * RIDER.slip;
           const beside = this.bending + clamp((wanted - this.askew) * RIDER.correct, -ride.nose, ride.nose);

@@ -1,5 +1,7 @@
 import { beforeAll, expect, test, vi } from 'vitest';
+import { JACK } from '../src/sim/addons';
 import { TIDE, VENT } from '../src/sim/arena';
+import { WHEEL_BACK } from '../src/sim/damage';
 import { RULES, teamOf, type Flags } from '../src/sim/flags';
 import { mapAfter, modesOf, MAPS, trackOf } from '../src/sim/maps';
 import { DT, initPhysics, Race, type RaceEvent } from '../src/sim/race';
@@ -293,6 +295,56 @@ test('whoever is weak can still drive up the hill to their fort, whichever numbe
     expect(vehicle.pos.x - x, `number ${id}`).toBeGreaterThan(12);
     race.dispose();
   }
+});
+
+test.each(['flags', 'hill'] as const)('in %s a lost wheel is back after ten seconds, and comes off once until the next start', (mode) => {
+  const race = new Race(trackOf('ember'), ['jeep', 'jeep', 'jeep'], 3, undefined, undefined, undefined, mode, undefined, [{}, {}, { body: 'jack' }]);
+  race.racers.forEach((r) => (r.bot = false));
+  race.time = 0.01;
+  const { lives } = race.teams!;
+  const run = (seconds: number): void => {
+    for (let t = 0; t < seconds; t += DT) race.step();
+  };
+  const off = (id: number): boolean => race.racers[id].vehicle.lost > 0;
+  // Somebody who has been whole for long loses it for the whole time as well.
+  run(12);
+  lives[0].health = lives[2].health = RULES.weak;
+  run(1);
+  expect([off(0), off(1), off(2)]).toEqual([true, false, true]);
+  // The repair kit is quicker.
+  run(WHEEL_BACK * JACK.back - 0.5);
+  expect([off(0), off(2)]).toEqual([true, false]);
+  // Another hit takes no second wheel, and does not make it last longer.
+  lives[0].health = 20;
+  run(WHEEL_BACK * (1 - JACK.back) - 1);
+  expect(off(0)).toBe(true);
+  run(1);
+  expect(off(0)).toBe(false);
+  lives[0].health = 10;
+  run(2);
+  expect(off(0)).toBe(false);
+  // Whoever starts again is whole, and can lose one again.
+  lives[0].health = RULES.health;
+  run(0.1);
+  lives[0].health = RULES.weak;
+  run(0.1);
+  expect(off(0)).toBe(true);
+  race.dispose();
+});
+
+test('a page that has just come takes no wheel off again that is back already', () => {
+  const [server, page] = [match(), match()];
+  server.flags.lives[0].health = 30;
+  page.race.judge = false;
+  page.flags.hear(server.flags.state);
+  page.run(1);
+  expect(page.race.racers[0].vehicle.lost).toBe(0);
+  server.flags.lives[2].health = 30;
+  page.flags.hear(server.flags.state);
+  page.run(1);
+  expect(page.race.racers[2].vehicle.lost).toBeGreaterThan(0);
+  server.race.dispose();
+  page.race.dispose();
 });
 
 test('whoever has a flag cannot boost', () => {
