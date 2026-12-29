@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { drawGrain, GROUNDS, HUE_RANGE } from '../src/render/grain';
 import { drawSurfaces, LAYER, quality, resendSurfaces, surfaces } from '../src/render/surface';
 
@@ -33,7 +33,7 @@ describe('getting them on the screen', () => {
     Object.assign(quality, { size: 64 });
     await drawSurfaces('frost');
     const { form, sent, drawn, there } = surfaces();
-    expect(drawn.size).toBe(GROUNDS.length);
+    await vi.waitFor(() => expect(drawn.size).toBe(GROUNDS.length));
     expect([...sent].sort()).toEqual(['earth', 'rock', 'snow']);
     // As if the graphics card had it, and lost it again.
     for (const t of [form, surfaces().hue]) there.add(t);

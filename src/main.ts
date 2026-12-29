@@ -1448,7 +1448,8 @@ function frame(now: number): void {
   if (!cadence.due(now, rests ? RESTS.fps : gfx.fps) && !covered) return;
   // Nobody can see a picture yet, so none is drawn.
   if (covered && cover()) return;
-  if (stale && !podium && (current !== 'race' || race!.time < 0)) refresh();
+  // The same goes for the podium and for a race that is on.
+  if (stale && !podium && !(current === 'menu' && menu.screen === 'home') && (current !== 'race' || race!.time < 0)) refresh();
   // The race behind the landing page has to run smoothly. What is left then waits for another screen.
   if (chores && !(current === 'menu' && menu.screen === 'home') && now > rested && ++count % 5 === 0) chore();
   const real = (now - last) / 1000;

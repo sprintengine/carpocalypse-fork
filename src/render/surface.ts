@@ -44,6 +44,8 @@ interface Made {
   wanted: GroundKind[];
   /** The pictures that the graphics card has made room for. */
   there: Set<THREE.Texture>;
+  /** How many workers have not failed. */
+  workers: number;
   waits: { kinds: GroundKind[]; ready: () => void }[];
 }
 let made: Made | null = null;
@@ -59,7 +61,7 @@ function begin(): Made {
   hue.anisotropy = Math.max(1, quality.sharp / 4);
   const there = new Set<THREE.Texture>();
   for (const t of [form, hue]) t.onUpdate = () => void there.add(t);
-  return { form, hue, todo: [...GROUNDS], drawn: new Set(), sent: new Set(), wanted: [], there, waits: [] };
+  return { form, hue, todo: [...GROUNDS], drawn: new Set(), sent: new Set(), wanted: [], there, workers: 0, waits: [] };
 }
 
 /** Sends what the map shows and the graphics card does not have yet. What has room there already only gets the new ones. */
@@ -111,6 +113,8 @@ export function drawSurfaces(map: MapId): Promise<void> | null {
   return done;
 }
 
+/** How long one ground may take, in milliseconds. The slowest of them needs about two seconds at the largest size. */
+const PATIENCE = 20_000;
 /** One worker, which takes the next ground whenever it is done with one. Where there are no workers, the page draws them itself. */
 function work(m: Made): void {
   const N = quality.size;
@@ -130,25 +134,38 @@ function work(m: Made): void {
     send(m);
     for (const { ready } of over) ready();
   };
+  let late = 0;
   const next = (): void => {
+    clearTimeout(late);
     now = m.todo.shift();
-    if (now) worker!.postMessage({ kind: now, size: N });
-    else worker!.terminate();
+    if (!now) return worker!.terminate();
+    worker!.postMessage({ kind: now, size: N });
+    // A browser that runs out of memory may stop a worker without a word.
+    late = Number(setTimeout(alone, PATIENCE));
   };
+  /** The page draws what this worker did not. The other workers take the rest, and without any the page goes on, with a pause after each. */
   const alone = (): void => {
-    worker?.terminate();
-    for (; now; now = m.todo.shift()) {
-      let g: Grain | null = null;
-      try {
-        g = drawGrain(now, N);
-      } catch (e) {
-        console.error(e);
-      }
-      put(now, g);
+    clearTimeout(late);
+    if (worker) {
+      worker.onmessage = worker.onerror = null;
+      worker.terminate();
+      m.workers--;
+      worker = null;
     }
+    if (!now) return;
+    let g: Grain | null = null;
+    try {
+      g = drawGrain(now, N);
+    } catch (e) {
+      console.error(e);
+    }
+    put(now, g);
+    now = m.workers ? undefined : m.todo.shift();
+    if (now) setTimeout(alone);
   };
   try {
     worker = new Worker(new URL('./grainworker.ts', import.meta.url), { type: 'module' });
+    m.workers++;
     worker.onmessage = ({ data }: MessageEvent<Grain & { kind: GroundKind }>) => {
       put(data.kind, data);
       next();

@@ -178,6 +178,7 @@ export function runawayGround(track: Track): TileLook {
         // The bed of the rails: grey stones, whose edge is rough.
         float bed = smoothstep(0.35, -0.35, vEdge.w - 3.1 + (n2 - 0.5) * 1.4 + (dRoad.x - 0.5) * 0.9) * (1.0 - main1);
         vec3 hStone; vec4 dStone = surface(${LAYER.gravel}.0, p * 0.62, bed > 0.0, hStone);
+        if (bed <= 0.0) dStone = dRoad;
         col = mix(col, mix(vec3(0.40,0.33,0.31), vec3(0.66,0.57,0.52), n2) * (1.0 + dStone.w * 1.2) * hStone * mix(1.0, 0.72, smoothstep(1.5, 0.4, vEdge.w)), bed);
         // Coal dust.
         col = mix(col, mix(vec3(0.115,0.105,0.115), vec3(0.24,0.21,0.21), n2) * (1.0 + dRoad.w * 1.1) * hRoad, coal * 0.90);
