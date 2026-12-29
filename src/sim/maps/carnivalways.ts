@@ -65,8 +65,8 @@ const LANES: Lane[] = [
   { name: 'hoopla', from: 'spin', colour: LINES.side, half: SIDE, off: [22, 16], on: [26, 20], bends: [[-136, -4, 20], [-136, -88, 17], [-170, -88, 17], [-170, -50, 17], [-204, -50, 17], [-204, -84, 14]] },
   { name: 'ducks', from: 'bend', colour: LINES.side, half: SIDE, off: [16, 14], on: [18, 18], bends: [[-258, -26, 20], [-256, 112, 20]] },
   // Planks high above the clown, and a cannon.
-  { name: 'tightrope', from: 'clown', to: 'dip', colour: LINES.high, half: HIGH, off: [16, 20], on: [14, 20], bends: [[42, 158, 26], [127, 158, 22], [127, 118, 20]], high: [[40, 8], [95, 22], [140, 22], [-32, 8.4]], deck: [44, -36], rails: false, widths: [[0, 5], [45, 5], [60, HIGH]] },
-  { name: 'cannon', from: 'spin', colour: LINES.high, half: HIGH, off: [16, 14], on: [26, 20], bends: [[-232, 34, 34], [-232, -84, 20]], high: [[24, 8], [68, 19], [76, 19], [94, 15.5], [130, 12.5], [-112, 8.4]], deck: [30, -116], rails: false, widths: [[0, 5], [30, 5], [45, HIGH]], leap: { d: 76, length: 14, rise: 1.2, ramp: 12 }, guards: [{ from: 100, to: 176, side: 'left' }] },
+  { name: 'tightrope', from: 'clown', to: 'dip', colour: LINES.high, half: HIGH, off: [16, 22], on: [16, 24], bends: [[36, 166, 34], [122, 152, 30]], high: [[40, 8], [90, 21], [124, 21], [-32, 8.4]], deck: [44, -36], rails: false, widths: [[0, 5], [45, 5], [60, HIGH]] },
+  { name: 'cannon', from: 'spin', colour: LINES.high, half: HIGH, off: [16, 14], on: [26, 20], bends: [[-165, 30, 34], [-232, -50, 34], [-232, -84, 20]], high: [[24, 8], [78, 20], [90, 20], [106, 16.5], [140, 13], [-104, 8.4]], deck: [30, -108], rails: false, widths: [[0, 5], [30, 5], [45, HIGH]], leap: { d: 90, length: 14, rise: 1.2, ramp: 12 } },
 ];
 /** How far along the short cut the teeth of the clown are, in metres. */
 export const TEETH = 100;
