@@ -9,11 +9,12 @@ import { blocks, Cloth, copies, joined, shines } from './carnivalkit';
 import { sheet, still } from './coastkit';
 import type { Particles } from './fx';
 import type { XYZ } from './kit';
-import { isMain, off, onto, placeOn, roofShade, type Where } from './roadside';
+import { holesOf, isMain, off, onto, placeOn, roofShade, type Where } from './roadside';
 import { boulderGeometry, rockMaterial } from './rock';
 import { LAMPS, mineLamps } from './runaway';
 import { dusty, TONE } from './runawaykit';
 import { railroad, tunnelShade } from './runawayrails';
+import { signs } from './runawaysigns';
 import { TrainModel } from './runawaytrain';
 
 const { abs, max, min, PI } = Math;
@@ -205,10 +206,10 @@ function trestles(track: Track, k: Cloth): void {
   }
   // Two tall posts with flags of tin on each side of every leap.
   for (const [i, r] of track.routes.entries()) {
-    const { gap, deck } = track.net!.ways[i];
-    if (!gap) continue;
-    const p = placeOn(r, gap.d - 1.5);
-    for (const s of [-1, 1]) {
+    const way = track.net!.ways[i];
+    for (const { d } of holesOf(way).filter((h) => h.length > 20)) for (const s of [-1, 1]) {
+      const p = placeOn(r, d - 1.5);
+      const { deck } = way;
       const o = s * (p.half + (deck ? 1 : 1.2));
       const low = deck ? -0.8 : track.heightAt(...(([x, , z]) => [x, z] as [number, number])(off(p, o, 0))) - p.y - 0.8;
       k.rod(0.16, off(p, o, low), off(p, o, 4.6), TONE.white, 0, 6);
@@ -288,6 +289,7 @@ export function runawayThings(track: Track, phone: boolean): Works {
   yard(track, k);
   trestles(track, k);
   walls(k);
+  signs(track, k);
   const black = dusty({ both: true, rough: 0.42 });
   const coal = lumps(track, black, phone);
   const train = new TrainModel(track, phone);

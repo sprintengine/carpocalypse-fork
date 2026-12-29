@@ -24,7 +24,7 @@ float groundAt(vec2 p){ return texture2D(uGround, ((p + vec2(${world.halfX.toFix
 `;
 
 /** For every metre of river: which way it flows, how much it foams against rocks, and how much sun it gets. */
-function riverPicture(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade, foot?: { x: number; z: number }): THREE.DataTexture {
+function riverPicture(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade, stream: { x: number; z: number }[], foot?: { x: number; z: number }): THREE.DataTexture {
   const [w, h] = [track.world.halfX * 2, track.world.halfZ * 2];
   const out = new Uint16Array(w * h * 4);
   const put = THREE.DataUtils.toHalfFloat;
@@ -35,7 +35,7 @@ function riverPicture(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade
   const stacks = cliffs.filter((c) => c.y < WATER_Y + 1 && wet(c, Math.max(c.sx, c.sz)));
   const rocks = props.filter((p) => p.kind === 'rock' && p.y < WATER_Y + 1 && p.y + p.scale * 0.6 > WATER_Y && wet(p, p.scale));
   // Water stands still on a map that has no river.
-  const pts = track.river.length ? track.river : [{ x: 1e6, y: 0, z: 0 }];
+  const pts = stream.length ? stream : [{ x: 1e6, z: 0 }];
   const nearest = nearestOf(pts.map((p) => [p.x, p.z]));
   const pool = foot ?? pts[0];
   for (let i = 0; i < w; i++) {
@@ -71,10 +71,10 @@ export interface Tint { shallow: string; deep: string; low: string; high: string
 const BLUE: Tint = { shallow: '0.10, 0.68, 0.70', deep: '0.01, 0.30, 0.60', low: '0.60, 0.82, 0.95', high: '0.08, 0.38, 0.86', land: ['0.16, 0.40, 0.20', '0.55, 0.30, 0.18'] };
 
 /** Bright blue water that runs down the river, foams at its banks and around rocks, and mirrors the canyon. */
-export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade, ground: THREE.Texture, tint = BLUE, foot?: { x: number; z: number }): { mesh: THREE.Mesh; reflect: (m: Mirror) => void; tick: (t: number) => void } {
+export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade, ground: THREE.Texture, tint = BLUE, foot?: { x: number; z: number }, stream: { x: number; z: number }[] = track.river): { mesh: THREE.Mesh; reflect: (m: Mirror) => void; tick: (t: number) => void } {
   const uniforms = {
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
-    uT: { value: 0 }, uGround: { value: ground }, uRiver: { value: riverPicture(track, cliffs, props, shade, foot) },
+    uT: { value: 0 }, uGround: { value: ground }, uRiver: { value: riverPicture(track, cliffs, props, shade, stream, foot) },
     uTile: { value: noiseTile() }, uSun: { value: SUN_DIR },
     uMirror: { value: null } as THREE.IUniform, uMirrorAt: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 },
   };

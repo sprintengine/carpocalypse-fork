@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Gap, Way } from '../sim/maps/map';
 import type { Route, Sample, Track } from '../sim/track';
 import type { XYZ } from './kit';
 import { noiseTile } from './rock';
@@ -9,6 +10,9 @@ export const isMain = (r: Route): boolean => r.name.startsWith('main');
 export const routeOf = (track: Track, name: string): Route => track.routes.find((r) => r.name === name)!;
 /** The place this many metres along a road. */
 export const placeOn = (r: Route, d: number): Sample => r.samples[Math.max(0, Math.min(r.samples.length - 1, Math.round(d / r.step)))];
+
+/** All holes in a road that people fly over. */
+export const holesOf = (way: Way): Gap[] => [...(way.gap ? [way.gap] : []), ...(way.gaps ?? [])];
 
 export type Where = { x: number; y: number; z: number; tx: number; tz: number };
 /** A place in the space of a road: X is to its left, and Z goes along it. */

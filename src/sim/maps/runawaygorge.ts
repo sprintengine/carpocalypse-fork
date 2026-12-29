@@ -6,7 +6,7 @@ import type { P } from './map';
 /** The gorge of Runaway Train. A river comes along the back of the mesa, turns, and runs through the middle of the map. */
 
 /** The middle of the river, from its source to the edge of the land, and how far to each side of it the cliffs begin there. */
-const RIVER: readonly (readonly [x: number, z: number, rim: number])[] = [
+export const RIVER: readonly (readonly [x: number, z: number, rim: number])[] = [
   [-440, -238, 24], [-330, -246, 24], [-220, -240, 23], [-110, -243, 23], [-45, -236, 24], [-4, -195, 26], [2, -130, 30], [4, -80, 36],
   [4, -20, 40], [4, 40, 42], [2, 88, 32], [2.8, 114, 19.6], [2.8, 156, 19.6], [4, 200, 44], [4, 240, 46], [0, 310, 34],
 ];
