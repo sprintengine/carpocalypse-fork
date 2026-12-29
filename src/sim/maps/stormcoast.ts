@@ -12,10 +12,10 @@ import { TEXT } from '../../text';
  * soon meet it again. Most of them are a little quicker, with a drop beside them. Waves wash over the road where it is low.
  */
 
-/** The road is wet, and lies between snow and ice. On a drier one buggies win too often, because the bends decide. */
-const GRIP = 0.52;
+/** The road is good tarmac, and a little wet. */
+const GRIP = 0.9;
 /** The waves on the second stretch come this many seconds before those on the first one, so that nobody meets both or neither by driving at the usual pace. */
-const AHEAD = 13;
+const AHEAD = 16;
 /** The road bends to and fro this far on the beaches, while the waves come in on a straight line. */
 const SWAY = 10;
 
@@ -56,9 +56,10 @@ export const stormcoast: MapData = {
   startS: 62,
   land: (x, z) => Math.max(coastLand(x, z), bank(x, z)),
   ground: () => [0, 0, 0],
-  surface: () => 'mud',
+  // This is only for the sound. Tyres squeal on tarmac, and do not squelch.
+  surface: () => 'dirt',
   weather: 'rain',
-  // The road is wet before the storm already.
+  // The road is a little wet before the storm already.
   slick: 0.88,
   grip: () => GRIP,
   strips: [],

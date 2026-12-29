@@ -174,7 +174,7 @@ the vote decides. A room where nobody touches anything for two whole races waits
 
 ### Changing weather
 
-About one race in five on Drowned Jungle, Runaway Train, Snow Park and Storm Coast starts fair and ends in a storm. Clouds gather bit by bit. With the last lap, or near the finish on a road without laps, it starts to rain, and in Snow Park to snow. There is never bad weather in two races in a row, and nothing announces it, because it is meant to be a surprise. The road then holds about a quarter less, and on Storm Coast, which is wet anyway, an eighth less. Chains make up for much of that, and soft tyres lose their extra pull. Under a roof the road stays dry. A map gets this with its `weather` line, and the other maps have none.
+About one race in five on Drowned Jungle, Runaway Train, Snow Park and Storm Coast starts fair and ends in a storm. Clouds gather bit by bit. With the last lap, or near the finish on a road without laps, it starts to rain, and in Snow Park to snow. There is never bad weather in two races in a row, and nothing announces it, because it is meant to be a surprise. The road then holds about a quarter less, and on Storm Coast, which is wet anyway, an eighth less. Chains make up for much of that, and soft tyres lose their extra pull. Under a roof the road stays dry. A map gets this with its `weather` line, and the other maps have none. Without a storm, the tarmac of Storm Coast is a little wet too and holds a tenth less than dry ground.
 
 Every map with weather has a storm of its own (`STORMS` in `src/render/weather.ts`). Everybody in a race sees the same lightning, because it follows from the seed. Whoever asked their computer for less motion gets a soft glow instead of flashes.
 
