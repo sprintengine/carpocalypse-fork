@@ -8,9 +8,9 @@ p.add_argument('--map', default='canyon,snowpark,cauldron,jungle,stormcoast,carn
 p.add_argument('--gyms', type=int, default=4); p.add_argument('--races', type=int, default=7); p.add_argument('--each', type=int, default=6)
 p.add_argument('--long', type=int, default=128); p.add_argument('--rounds', type=int, default=10**9)
 p.add_argument('--rate', type=float, default=3e-4); p.add_argument('--gamma', type=float, default=0.993)
-p.add_argument('--crowd', type=int, default=0, help='how many of three races have traffic'); p.add_argument('--wide', type=int, default=192); p.add_argument('--steps', type=float, default=1.5e8, help='the rate falls to a tenth over so many decisions')
+p.add_argument('--crowd', type=int, default=0, help='how many of three races have traffic'); p.add_argument('--wide', type=int, default=192); p.add_argument('--steps', type=float, default=4e7, help='the rate falls to a tenth over so many decisions')
 a = p.parse_args()
-SEES, DOES, LAM, CLIP, EPOCHS, BATCH = 187, 6, 0.95, 0.2, 4, 1024
+SEES, DOES, LAM, CLIP, EPOCHS, BATCH = 187, 6, 0.95, 0.2, 6, 1024
 NAMES = a.map.split(',') + a.kind.split(',')
 MAPS = len(a.map.split(','))
 N, T = a.races * a.each, a.long
@@ -122,7 +122,7 @@ for _ in range(a.rounds):
     n = adv.size; part = min(1.0, state['made'] / a.steps)
     for _e in range(EPOCHS):
         order = rng.permutation(n)[: n // BATCH * BATCH].reshape(-1, BATCH)
-        p_, m_, u_, kl = epoch(state['params'], state['m'], state['u'], state['t'], data, order, a.rate * (1 - 0.9 * part), 0.004 * (1 - part))
+        p_, m_, u_, kl = epoch(state['params'], state['m'], state['u'], state['t'], data, order, a.rate * (1 - 0.9 * part), 0.002 * (1 - part))
         state.update(params=p_, m=m_, u=u_, t=state['t'] + len(order))
         if kl > 0.03: break
     # What it sees is measured anew after the round, so that a round uses one measure throughout.

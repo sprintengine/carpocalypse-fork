@@ -34,6 +34,8 @@ for (const map of maps.split(',') as MapId[]) for (const kind of kinds.split(','
         }
         act(r, last);
       }
+      // The race puts bots back that get no further, and this one would be a bot.
+      if (net && race.time - Math.max(0, r.farAt) > 9) race.reset(r);
       race.events = [];
       race.step();
       falls += race.events.filter((e) => e.type === 'reset').length;
