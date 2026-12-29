@@ -57,7 +57,7 @@ Cars drive like rally cars with good tyres. They hold the road with gas and the 
 when the wheels would only spin. Pull the handbrake as you turn in, and the back comes out. Then gas holds the slide, and steering
 against it ends it. A tyre that brakes or pulls has less left for turning, and whoever keeps the handbrake on for a whole bend
 spins round. The buggy pulls mostly with its back wheels. They are heavy, too: the body leans and dives, the nose takes a moment to
-come round, and they come down from a jump sooner. The bots drive in a simpler way.
+come round, and they come down from a jump sooner. In a race the bots drive exactly the same car, on both difficulties. In the arena games and in Tanker Heist they still drive in a simpler way.
 
 ### Add-ons
 
@@ -148,13 +148,13 @@ it is as fast, as heavy and as good in a bend. Money and parts stay in the brows
 The front of every vehicle is armoured. Whoever rams with the nose feels less than half of the crash, and whoever is hit on the
 side or from behind feels a third more.
 
-The bots read the road: they cut bends, slow down for a crest that would throw them off (the bikes take it flying), and go easy on ice. Right after the start they leave each other alone, on
+The bots read the road: they follow a racing line that the game finds for every road (`src/sim/line.ts`), come to each bend as fast as the tyres allow, know how fast they must be for a jump, slow down for a crest that would throw them off (the bikes take it flying), and go easy on ice. Right after the start they leave each other alone, on
 slippery roads for longer, and take bends with care, until the crowd has spread out. In Carnage they know how long each road takes, and mostly pick the faster one (`src/sim/quick.ts`). The hot ones look for
 somebody to ram, people and other bots alike, and best of all beside a drop, a rock or lava, or on ice. They hit the corner of the tail
 from the other side, so that whoever they hit goes over the edge, and nobody but a furious one follows it there. In a race bikes only pick on bikes, unless they are angry. The cunning ones use their bomb and special moves sooner.
-Ram a bot or blow it up, and it may want revenge. An angry face pops up above it, and for a while it is faster and only after you,
+Ram a bot or blow it up, and it may want revenge. An angry face pops up above it, and for a while it drives harder and is only after you,
 even if both of you go over the edge. It waits for you when you are behind, and it is content once you are a wreck. In an easy game bots
-are slower, wait for you when they are ahead, ram only when it is too good a chance to miss, and never want revenge. In Carnage they wait for nobody, take bends faster and
+drive further from the limit, wait for you when they are ahead, ram only when it is too good a chance to miss, and never want revenge. In Carnage they wait for nobody, go to the limit in bends and
 use their boost as soon as they can, except near trees, bumpers and disasters and in Tanker Heist, and in a plain race keep most of their special moves for people instead of each other.
 
 Under the maps you pick how hard the bots play: Easy or Carnage. A party can change it between two races.

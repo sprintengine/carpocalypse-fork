@@ -22,8 +22,6 @@ const DRIVE: Record<Bite, { bends: number; keep: number; room: number }> = {
   easy: { bends: 1.05, keep: 0.25, room: 1 },
   carnage: { bends: 1.2, keep: 0.05, room: 0.8 },
 };
-/** So many of the best bots of a race in carnage fight for the front. */
-const RIVALS = 6;
 /**
  * How they judge a bend with the car that everybody drives: how much of the tyres they use, how much less of it on ice, how hard
  * they brake in m/s² and how many seconds they need to begin with that.
@@ -31,12 +29,8 @@ const RIVALS = 6;
 const PACE = { tyres: 0.8, slick: 0.1, brakes: 8.5, late: 0.25 };
 /** How much closer to the limit they drive in anger. */
 const FURY = 1.06;
-/** How much more they give behind the leading person and how much less ahead of them, and within how many metres. */
-const EFFORT = {
-  easy: { behind: 0, ahead: 0.16, over: 60 },
-  carnage: { behind: 0.03, ahead: 0, over: 200 },
-  rival: { behind: 0.05, ahead: 0.08, over: 150 },
-};
+/** In an easy race they give up to so much less in front of the leading person, within so many metres. */
+const WAITS = { most: 0.16, over: 60 };
 /** Below this much grip they lift off when they slide towards the edge. */
 const SLICK = 0.95;
 /** Whoever rams somebody stays this far from the edge of the road, in metres. */
@@ -67,14 +61,12 @@ const LANDING = 3;
 /** So many metres before and behind something that stands or moves on the road, they drive as in an easy race. */
 const CAREFUL = 200;
 
-const NOBODY = new Set<Racer>();
 
 /** Drives everybody who has no person at the wheel. */
 export class Bots {
   /** How fast each bot may go over the crest that it has seen. */
   private readonly crests: (number | null)[] = [];
   private readonly hunts: Hunts;
-  private best: Set<Racer> | null = null;
   private readonly fast: Line;
   private readonly effort: number[] = [];
   /** The lane in which each of them takes the next jump. */
@@ -82,7 +74,7 @@ export class Bots {
 
   constructor(private readonly race: Race, private readonly rand: () => number) {
     this.fast = Line.of(race.track);
-    this.hunts = new Hunts(race, (r) => this.rivals().has(r));
+    this.hunts = new Hunts(race);
   }
 
   pickBranches(r: Racer): void {
@@ -570,31 +562,20 @@ export class Bots {
     }
   }
 
-  /** The best drivers of a race in carnage. They leave the other bots alone, and stay near whoever of the people leads. */
-  rivals(): Set<Racer> {
-    if (this.race.bite !== 'carnage' || this.race.rules) return NOBODY;
-    return (this.best ??= new Set(this.race.racers.filter((r) => r.bot).sort((a, b) => b.skill - a.skill || a.id - b.id).slice(0, RIVALS)));
-  }
-
   /**
-   * How much each bot gives, compared with its usual pace. Everybody has the same car, so this only changes how close to the limit
-   * they drive. Rivals give more when they are behind the leading person, and less when they are far ahead. In an easy race
-   * all of them take it easier in front.
+   * How much each bot gives. Everybody has the same car, so this only changes how close to its limit they drive. In an easy race
+   * they never go all the way, and take it easier still in front of the leading person.
    */
   help(): void {
     const { racers, bite, rules } = this.race;
-    const lead = rules?.even ? -Infinity : racers.reduce((m, r) => (r.bot || r.outAt !== null ? m : Math.max(m, r.progress)), -Infinity);
-    const best = this.rivals();
+    const lead = bite === 'easy' && !rules?.even ? racers.reduce((m, r) => (r.bot || r.outAt !== null ? m : Math.max(m, r.progress)), -Infinity) : -Infinity;
     for (const r of racers) {
       if (!r.bot) continue;
+      const wait = lead === -Infinity ? 0 : WAITS.most * clamp((r.progress - lead) / WAITS.over, 0, 1);
       const want = TOP[bite] * (rules?.pace(r) ?? 1) * (r.fury ? FURY : 1);
+      this.effort[r.id] = want * (1 - wait);
       // A heist still has the old cars, and there the engine makes the difference.
       r.vehicle.boost = rules?.even ? want : 1;
-      this.effort[r.id] = want;
-      if (rules?.even) continue;
-      const far = lead === -Infinity ? 0 : r.progress - lead;
-      const { behind, ahead, over } = EFFORT[bite === 'easy' ? 'easy' : best.has(r) ? 'rival' : 'carnage'];
-      this.effort[r.id] = want * (1 - (far > 0 ? ahead : behind) * clamp(far / over, -1, 1));
     }
   }
 }

@@ -339,9 +339,9 @@ export class Vehicle {
   askew = 0;
   /** Another way to steer. Only the test yard sets it. */
   feel: Feel | null = null;
-  /** How somebody rides a bike, on the tyres of Rally Pro. Without it, a bike goes the simpler way of the bots. */
+  /** How somebody rides a bike, on the tyres of Rally Pro. Without it, a bike goes the simpler way that bots still have in the arena games. */
   ride: Ride | null = null;
-  /** Rally Pro: the tyres alone decide. It is how people drive cars. Bikes, and the bots, drive the other way. */
+  /** Rally Pro: the tyres alone decide. It is how everybody drives cars in a race, and people everywhere. Bikes, and the bots in the arena games, drive the other way. */
   get pro(): boolean {
     return this.tyred;
   }
