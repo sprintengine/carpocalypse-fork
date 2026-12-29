@@ -479,7 +479,6 @@ export class Menu {
   frame(dt: number): void {
     const now = performance.now();
     const portrait = screenNow.wide < screenNow.high;
-    this.count(now);
     for (const s of this.shown) s.model.root.visible = this.screen === 'garage';
     for (const p of this.grid) p.model.root.visible = this.screen === 'room';
     if (this.screen === 'garage') {
@@ -530,7 +529,8 @@ export class Menu {
 
   private secs = -1;
   onTick: (left: number) => void = () => {};
-  private count(now: number): void {
+  /** Shows how long it is until the next race. Call this in every frame, also when nothing else moves. */
+  count(now: number): void {
     const left = this.endsAt === null ? -1 : Math.max(0, Math.ceil((this.endsAt - now) / 1000));
     if (left === this.secs) return;
     this.secs = left;
