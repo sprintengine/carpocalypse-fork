@@ -93,6 +93,13 @@ const LARGER = /* glsl */ `
   }
 `;
 
+const PLANE = new THREE.PlaneGeometry(2, 2);
+// What draws them has no normals either, and that alone would make other shaders.
+PLANE.deleteAttribute('normal');
+const EYE = new THREE.OrthographicCamera();
+/** Whether something still happens to the picture after its colours are done. */
+const isLater = (look: Look, small: boolean): boolean => small || look.filter === FXAA || look.filter === SMAA;
+
 export class Film {
   private readonly shot: THREE.WebGLRenderTarget;
   /** Light that comes from other parts of the picture, and in the alpha how open each corner is to the sky. */
@@ -137,6 +144,10 @@ export class Film {
   private high = 1;
   /** Whether the screen has more pixels than the picture. */
   private small = false;
+  /** What the graphics card is still making the shaders for. */
+  private wanted: { look: Look; small: boolean } | null = null;
+  /** What only helped with that. Its shaders must stay until the next picture has taken them over. */
+  private readonly spare: THREE.Material[] = [];
 
   /** `sun` has the pictures of the shadows, which show where its light passes through the air. */
   constructor(private readonly renderer: THREE.WebGLRenderer, look: Look, private readonly light: Sun) {
@@ -509,35 +520,90 @@ export class Film {
       #define READ texture2D(uIn, vUv).rgb
       #endif
       void main(){ gl_FragColor = vec4(READ + noise(uT) * GRAIN, 1.0); }`);
-    this.set(look);
+    this.apply(look, false);
   }
 
-  /** Takes over what the player has just changed. */
-  set(look: Look): void {
-    this.look = { ...look };
-    const { trace, mix, print, finish, shot, light } = this;
-    // Without shadows there is nothing to measure the light with.
-    this.beams = light.light.castShadow ? look.beams : Math.min(1, look.beams);
+  /** Takes over what the player has just changed, as soon as the graphics card has the shaders for it. Until then the picture stays as it was, or it would stand still for a while. */
+  set(look: Look, small = this.small): void {
+    const now = (this.wanted = { look: { ...look }, small });
+    const defines = this.definesFor(look, small);
+    // These are only here to have their shaders made, which the real ones then share.
+    const next = [this.trace, this.mix, this.print, this.finish].map((m, i) => new THREE.ShaderMaterial({ uniforms: m.uniforms, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: defines[i], depthTest: false, depthWrite: false, toneMapped: m.toneMapped }));
+    const later = isLater(look, small);
+    void this.warm(later ? next.slice(0, 3) : next.slice(0, 2), later ? next.slice(3) : next.slice(2, 3)).then(() => {
+      if (this.wanted === now) {
+        this.wanted = null;
+        this.apply(now.look, small);
+      }
+      this.spare.push(...next);
+    });
+  }
+
+  /** Has the shaders made for everything that this look needs, while the game loads. */
+  ready(): Promise<unknown> {
+    const { look, bloom, later } = this;
+    const last = later ? this.finish : this.print;
+    const inside = [this.trace, this.smooth, this.mix];
+    if (look.filter === TAA) inside.push(this.settle, this.copy);
+    if (look.filter === FXAA) inside.push(this.fxaa);
+    if (later) inside.push(this.print);
+    if (look.glow) inside.push(bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial);
+    return this.warm(inside, [last]);
+  }
+
+  /** `inside` are drawn into pictures, and `last` onto the screen, which needs other shaders. */
+  private warm(inside: THREE.Material[], last: THREE.Material[]): Promise<unknown> {
+    const { renderer } = this;
+    const was = renderer.getRenderTarget();
+    const made = [[inside, this.glance], [last, null]].map(([materials, target]) => {
+      const group = new THREE.Scene();
+      for (const m of materials as THREE.Material[]) group.add(new THREE.Mesh(PLANE, m));
+      renderer.setRenderTarget(target as THREE.WebGLRenderTarget | null);
+      return renderer.compileAsync(group, EYE);
+    });
+    renderer.setRenderTarget(was);
+    return Promise.all(made);
+  }
+
+  private definesFor(look: Look, small: boolean): Record<string, string | number>[] {
+    const { light } = this;
+    const beams = this.beamsFor(look);
     const on = (names: Record<string, number>): Record<string, number> => Object.fromEntries(Object.entries(names).filter(([, v]) => v));
     const real = (v: number): string => v.toFixed(4);
     /** The strength of everything that is on. */
     const some = (names: Record<string, number>): Record<string, string> => Object.fromEntries(Object.entries(names).filter(([, v]) => v).map(([k, v]) => [k, real(v)]));
     // The last step works out more rays for each pixel, and not only more pixels.
     const rays = look.fine === 2 ? 2.5 : 1;
-    trace.defines = {
+    const trace = {
       ...on({ TAPS: Math.round([0, 9, 18, 32][look.corners] * rays), PUDDLES: look.puddles && (rays > 1 ? 66 : 34), BOUNCE: look.bounce && Math.round(16 * rays), SOFT: Number(this.renderer.shadowMap.type === THREE.BasicShadowMap), DISTANT: Number(!!light.far), LAMPS: look.fire && LAMPS }),
-      BEAMS: this.beams, BEAM_STEPS: Math.round(28 * rays), PUDDLE_STEP: rays > 1 ? '1.1' : '1.2', FAR_LIGHT: rays > 1 ? '10.0' : '7.0', REACH: light.far ? '170.0' : '70.0',
+      BEAMS: beams, BEAM_STEPS: Math.round(28 * rays), PUDDLE_STEP: rays > 1 ? '1.1' : '1.2', FAR_LIGHT: rays > 1 ? '10.0' : '7.0', REACH: light.far ? '170.0' : '70.0',
       SHADE: real(look.dark), SHADE_REACH: real(1.3 * look.around), BOUNCED: real(look.bounce), BEAM: real(look.rays),
     };
-    mix.defines = { ...some({ HEAT: look.heat, BLUR: look.blur, STREAKS: look.streaks }), ROAD_BLUR: ['0.0', '0.0', '0.0022', '0.0045'][look.blur] };
+    const mix = { ...some({ HEAT: look.heat, BLUR: look.blur, STREAKS: look.streaks }), ROAD_BLUR: ['0.0', '0.0', '0.0022', '0.0045'][look.blur] };
     // The noise comes last, or it would look like edges.
     const GRAIN = real(Math.max(0.006, look.grain * 0.022));
-    print.defines = {
-      ...some({ SHARPEN: look.sharpen, FLARE: look.flare, FRINGE: look.fringe }), ...(this.later ? {} : { GRAIN }), VIGNETTE: real(look.vignette), CURVE: `${CURVES[look.curve]}ToneMapping`,
+    const print = {
+      ...some({ SHARPEN: look.sharpen, FLARE: look.flare, FRINGE: look.fringe }), ...(isLater(look, small) ? {} : { GRAIN }), VIGNETTE: real(look.vignette), CURVE: `${CURVES[look.curve]}ToneMapping`,
       BRIGHT: real(2 ** (look.bright * 0.3)), CONTRAST: real(0.1 + look.contrast * 0.12), COLOURS: real(1 + look.colours * 0.22), MOOD: look.mood,
     };
-    finish.defines = { GRAIN, ...(this.small ? { SMALL: 1 } : {}) };
-    for (const m of [trace, mix, print, finish]) m.needsUpdate = true;
+    return [trace, mix, print, { GRAIN, ...(small ? { SMALL: 1 } : {}) }];
+  }
+
+  /** Without shadows there is nothing to measure the light with. */
+  private beamsFor(look: Look): number {
+    return this.light.light.castShadow ? look.beams : Math.min(1, look.beams);
+  }
+
+  private apply(look: Look, small: boolean): void {
+    this.look = { ...look };
+    this.small = small;
+    this.beams = this.beamsFor(look);
+    const { shot } = this;
+    const defines = this.definesFor(look, small);
+    for (const [i, m] of [this.trace, this.mix, this.print, this.finish].entries()) {
+      m.defines = defines[i];
+      m.needsUpdate = true;
+    }
     if (look.filter === SMAA && !this.smaa) void import('three/examples/jsm/postprocessing/SMAAPass.js').then(({ SMAAPass: Pass }) => {
       this.smaa = new Pass();
       // Or the edges of every frame before would stay in it.
@@ -553,16 +619,16 @@ export class Film {
 
   /** Whether something still happens to the picture after its colours are done. */
   private get later(): boolean {
-    return this.small || this.look.filter === FXAA || this.look.filter === SMAA;
+    return isLater(this.look, this.small);
   }
 
   /** The size of the picture, and of the screen that it is for. */
   setSize(w: number, h: number, screen: { width: number; height: number }): void {
     [this.wide, this.high] = [w, h];
-    const small = !!this.look.upscale && screen.width > w * 1.01;
-    if (small === this.small) return this.fit();
-    this.small = small;
-    this.set(this.look);
+    this.fit();
+    const { look, small: was } = this.wanted ?? { look: this.look, small: this.small };
+    const small = !!look.upscale && screen.width > w * 1.01;
+    if (small !== was) this.set(look, small);
   }
 
   get size(): { width: number; height: number } {
@@ -697,11 +763,13 @@ export class Film {
       this.draw(this.finish, null);
     }
     renderer.autoClear = autoClear;
+    for (const m of this.spare.splice(0)) m.dispose();
   }
 
   /** Whether the next picture of the same thing would look better, which matters when nothing moves. */
   get settling(): boolean {
     const { filter } = this.look;
+    if (this.wanted) return true;
     return filter === TAA ? this.together < 24 : filter === SMAA && !this.smaa;
   }
 
