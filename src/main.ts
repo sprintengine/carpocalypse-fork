@@ -39,7 +39,7 @@ import { FlagModels } from './render/flags';
 import { HillModels } from './render/hill';
 import { CrewMarks } from './render/crew';
 import { detail, lacquer } from './render/kit';
-import { autoFor, Budget, chosen, isCustom, isLive, Judge, keepPixels, keptPixels, KNOBS, levelFor, lookFor, type Look, mostFor, mostIn, needsFilm, PROBES, ratioFor, SHARP, SOFTEST, TEXTURES, tooMuch, VIEWS } from './render/level';
+import { autoFor, Budget, chosen, heavy, isCustom, isLive, Judge, keepPixels, keptPixels, KNOBS, levelFor, lookFor, type Look, mostFor, mostIn, needsFilm, PROBES, ratioFor, SHARP, softer, SOFTEST, TEXTURES, tooMuch, VIEWS } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
 import { Probes } from './render/probes';
@@ -1326,11 +1326,15 @@ let last = performance.now();
 let still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let slow = 0;
 let quick = 0;
+/** How many frames in a row took longer than a quarter of a second. */
+let crawls = 0;
 let clockT = 0;
 
 /** Small jobs that can wait until the game is on the screen: one of them every few frames. Behind the loading screen it is one after the other. */
 let chores = true;
 let count = 0;
+/** When the next one may come. */
+let rested = 0;
 /** Until when the landing page may stay behind the loading screen, so that these jobs do not make its first seconds jerky. */
 let covered = 0;
 /** Does what fits between two frames while the loading screen is up. It is true as long as there is more to do. */
@@ -1405,7 +1409,7 @@ function frame(now: number): void {
   // Nobody can see a picture yet, so none is drawn.
   if (covered && cover()) return;
   // The race behind the landing page has to run smoothly. What is left then waits for another screen.
-  if (chores && !(current === 'menu' && menu.screen === 'home') && ++count % 5 === 0) chore();
+  if (chores && !(current === 'menu' && menu.screen === 'home') && now > rested && ++count % 5 === 0) chore();
   const real = (now - last) / 1000;
   const dt = Math.min(0.1, real);
   last = now;
@@ -1560,12 +1564,17 @@ function frame(now: number): void {
   rate.tick(real, film?.size ?? renderer.domElement, link?.quality ?? null);
 
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
-  if (busy) busy--;
-  else if (gfx.adapt && real < 0.25) {
+  // One long frame says nothing, because the page may have been in the background. Two in a row do.
+  crawls = real < 0.25 ? 0 : crawls + 1;
+  if (busy) {
+    busy--;
+    // On a slow machine such a job takes long, and one after the other would leave nothing for the game.
+    rested = Math.max(rested, now + Math.min(3000, real * 1000 * 6));
+  } else if (gfx.adapt && (real < 0.25 || crawls > 1)) {
     // This adds up when more than one frame in 4 is slow, or one in 17 on the settings that have to run smoothly.
     // A picture that stays for longer on purpose is not a slow one.
     const stays = cadence.stays / 1000;
-    slow = real > Math.max(1 / 45, stays * 1.35) ? slow + WEIGHT : Math.max(0, slow - 1);
+    slow = real > Math.max(1 / 45, stays * 1.35) ? slow + WEIGHT * heavy(real) : Math.max(0, slow - 1);
     // While it rests, a machine does not show what it can do.
     quick = !rests && real < Math.max(1 / 55, stays * 1.1) ? quick + 1 : 0;
     if (slow > LIMIT && landing && ratio <= softest()) still = true;
@@ -1575,13 +1584,13 @@ function frame(now: number): void {
       slow = quick = 0;
     } else if (slow > LIMIT && ratio > softest()) {
       const from = pixels();
-      ratio = Math.max(softest(), ratio * 0.85);
+      ratio = Math.max(softest(), ratio * softer(real));
       budget.drop(from, pixels());
       if (raised) best = ratio;
       raised = false;
       slow = quick = 0;
       sharpen = true;
-      if (strict && !gfx.scale) keepPixels(level, budget.pixels);
+      if (!gfx.scale && !isCustom()) keepPixels(level, budget.pixels);
     } else if (slow > LIMIT * 5 && current === 'race' && level !== 'low' && !chosen() && !isCustom()) {
       // Even a soft picture is too much for this machine, so the next visit starts one setting lower.
       judge.end();
@@ -1593,7 +1602,7 @@ function frame(now: number): void {
       raised = true;
       quick = 0;
       sharpen = true;
-      if (strict && !gfx.scale) keepPixels(level, budget.pixels);
+      if (!gfx.scale && !isCustom()) keepPixels(level, budget.pixels);
     } else if (quick > 900 && raised) {
       // The step up has held, so a slow moment long after it has another reason.
       raised = false;
@@ -1622,14 +1631,14 @@ else home();
 document.body.classList.add('loading');
 // Most graphics cards can get many shaders ready at once, but only when they are all asked for in advance. That is now, when
 // the land and the race are both there.
-if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([null, blank].map((target) => {
+if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([film?.ready(), ...[null, blank].map((target) => {
   if (!target && film) return;
   renderer.setRenderTarget(target);
   // Only the land is in the pictures that shiny things mirror.
   const ready = renderer.compileAsync(target && !film ? stage.group : scene, camera, scene);
   renderer.setRenderTarget(null);
   return ready;
-}));
+})]);
 // The others make theirs when something is first drawn, which would hold up a race.
 else prepare(warm);
 blank.dispose();
@@ -1644,6 +1653,8 @@ sound.preload();
 settings = new Settings(autoFor(), input, sound, rate, !!film);
 /** Shows at once what can be changed without loading the game again. */
 settings.onLook = (now: Look) => {
+  // The game loads again in a moment with all of another setting, so nobody needs the half of it that could change now.
+  if (settings?.late && levelFor() !== level && !isCustom() && current === 'menu' && menu.screen === 'home') return;
   for (const k of KNOBS) if (isLive(k, !!film)) gfx[k] = now[k];
   film?.set(gfx);
   quality.fire = gfx.fire;

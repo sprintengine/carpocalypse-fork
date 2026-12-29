@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { autoFor, Budget, change, changes, changesFrom, CHOICES, choose, custom, isCustom, isLive, Judge, keepPixels, keptPixels, KNOBS, levelFor, LEVELS, lookFor, LOOKS, mostFor, mostIn, needsFilm, preset, ratioFor, reloads, seenHere, SHARP, suggest, startFrom, suits, tooMuch, VIEWS } from '../src/render/level';
+import { autoFor, Budget, change, changes, changesFrom, CHOICES, choose, custom, heavy, isCustom, isLive, Judge, keepPixels, keptPixels, KNOBS, levelFor, LEVELS, lookFor, LOOKS, mostFor, mostIn, needsFilm, preset, ratioFor, reloads, seenHere, SHARP, softer, suggest, startFrom, suits, tooMuch, VIEWS } from '../src/render/level';
 
 beforeEach(() => {
   const kept = new Map<string, string>();
@@ -270,4 +270,18 @@ test('only ultra and extreme have what needs a fast graphics card', () => {
   expect(LOOKS.extreme).toMatchObject({ relief: 1, fine: 2, land: 3, shadows: 5, corners: 3 });
   // How finely the light is worked out changes nothing where none of it is drawn.
   expect([needsFilm({ ...LOOKS.medium, fine: 2 }), isLive('fine', true), isLive('relief', true)]).toEqual([false, true, false]);
+});
+
+test('a picture that takes far too long gets softer at once', () => {
+  expect([softer(1 / 40), softer(1 / 5), heavy(1 / 40)]).toEqual([0.85, 0.6, 1]);
+  // Five pictures per second come down to the softest one, and so do three, long before anybody has looked for the settings.
+  for (const real of [1 / 5, 1 / 3]) {
+    let [ratio, slow, time] = [2, 0, 0];
+    while (ratio > 0.75) {
+      time += real;
+      slow += 3 * heavy(real);
+      if (slow > 80) [ratio, slow] = [ratio * softer(real), 0];
+    }
+    expect(time).toBeLessThan(5);
+  }
 });
