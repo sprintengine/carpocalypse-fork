@@ -10,9 +10,9 @@ const SPARE = { choose: 12, cross: 5 };
 /** They stop so many metres before the rails, and look at how fast they have to go from `far` metres on. A tanker takes `long` metres to get over them. */
 const STOP = { before: 13, far: 110, long: 26 };
 /** After the crash they are careful from `before` metres before the crossing on. For the first `slides` seconds the cars still slide, and they go `slow`. Then they weave between them. */
-const CRASH = { before: 70, slides: 9, slow: 9, weave: 18 };
+const CRASH = { before: 70, slides: 9, slow: 9, weave: 15 };
 /** They see a car that lies on the road from so far away, and leave so much room to the edge of the road when they pass it, in metres. */
-const PASS = { far: 48, edge: 3.4 };
+const PASS = { far: 40, edge: 3.4 };
 
 /** A crossing as a bot sees it: where the roads split before it, the number of that place and of the main road there, and how many roads there are. */
 interface Fork { crossing: number; split: number; place: number; main: number; roads: number }

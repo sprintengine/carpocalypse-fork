@@ -28,7 +28,7 @@ export const BELL = 6;
  * In the last lap the train jumps the rails at the first crossing. So many cars slide onto the road. The first one stops `far` metres
  * behind the crossing, and the others `apart` metres behind each other, `lane` metres to the left and to the right in turn. The rest stop `stop` metres before the road.
  */
-export const DERAIL = { cars: 3, far: 100, apart: 30, lane: 5.2, turn: 0.55, stop: 26 };
+export const DERAIL = { cars: 3, far: 94, apart: 31, lane: 5.2, turn: 0.55, stop: 26 };
 /** From when it is known that the train will jump the rails until it does, there are at least so many seconds. */
 export const NOTICE = 8;
 

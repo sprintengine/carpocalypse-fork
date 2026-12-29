@@ -18,7 +18,7 @@ export const MINE = { road: 'mine', from: 34, before: 74, half: CUT + 0.9, out: 
 /** The bridges of the rails over the dips: half of their width, and how thick they are. */
 export const TRESTLE = { half: 2.4, thick: 0.9 };
 /** High walls of boards on the outside of bends, where a rail would not hold whoever is fast: from where to where along which road, and on which side, -1 for the left one. Every wall begins `flare` metres further out, so that nobody drives against its end. It is `solid` metres thick for whoever hits it fast. */
-export const GUARD = { walls: [{ road: 'ford', from: 32, to: 76, side: -1 }, { road: 'flyover', from: 118, to: 206, side: -1 }, { road: 'main 5', from: 273, to: 337, side: 1 }, { road: 'trestle', from: 44, to: 84, side: -1 }, { road: 'big drop', from: 196, to: 262, side: -1 }], flare: 2.5, high: 2.6, thick: 0.4, solid: 1.4 };
+export const GUARD = { walls: [{ road: 'ford', from: 32, to: 76, side: -1 }, { road: 'ford', from: 82, to: 132, side: 1 }, { road: 'main 2', from: 86, to: 128, side: 1 }, { road: 'main 5', from: 241, to: 305, side: 1 }, { road: 'main 5', from: 110, to: 188, side: -1 }, { road: 'main 6', from: 152, to: 196, side: 1 }, { road: 'main 7', from: 168, to: 218, side: 1 }, { road: 'trestle', from: 44, to: 84, side: -1 }], flare: 2.5, high: 2.6, thick: 0.4, solid: 1.4 };
 /** So much ground beside every road, and beside the rails, stays free of anything solid, in metres. */
 export const ROOM = 5;
 

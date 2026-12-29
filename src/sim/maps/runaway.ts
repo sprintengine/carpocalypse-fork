@@ -42,7 +42,7 @@ export const runaway: MapData = {
   // The bed of the rails is gravel.
   ground: ({ x, z, road }) => [0, 1 - road, Math.abs(byRails(x, z)[1]) < 4.5 ? 1 : 0],
   surface: () => 'dirt',
-  grip: () => 1,
+  grip: () => 1.1,
   strips: [],
   scatter: runawayProps,
   shapes: { pole: { solid: 'trunk', radius: POLES.r, half: POLES.high / 2, lift: POLES.high / 2 }, signal: { solid: 'breaks' } },
