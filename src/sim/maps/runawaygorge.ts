@@ -10,6 +10,12 @@ export const RIVER: readonly (readonly [x: number, z: number, rim: number])[] = 
   [-440, -238, 24], [-330, -246, 24], [-220, -240, 23], [-110, -243, 23], [-45, -236, 24], [-4, -195, 26], [2, -130, 30], [4, -80, 36],
   [4, -20, 40], [4, 40, 42], [2, 88, 32], [2.8, 114, 19.6], [2.8, 156, 19.6], [4, 200, 44], [4, 240, 46], [0, 310, 34],
 ];
+/** The middle of the river in short steps, for the picture of its water. */
+export const stream = (): { x: number; z: number }[] => RIVER.slice(1).flatMap(([x, z], i) => {
+  const [a, b] = RIVER[i];
+  const n = Math.ceil(Math.hypot(x - a, z - b) / 3.5);
+  return Array.from({ length: n }, (_, k) => ({ x: a + ((x - a) * k) / n, z: b + ((z - b) * k) / n }));
+});
 /** Half of the width of the deep water, and where the bank ends that comes up out of it. */
 const WET = { deep: 9, bank: 14, bed: WATER_Y - 3.2, floor: WATER_Y + 2.6 };
 

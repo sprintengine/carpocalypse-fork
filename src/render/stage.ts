@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildCliffs } from '../sim/cliffs';
 import { MAPS, trackOf, type MapId } from '../sim/maps';
-import { RIVER } from '../sim/maps/runawaygorge';
+import { stream } from '../sim/maps/runawaygorge';
 import { buildProps, type Prop } from '../sim/props';
 import type { Race } from '../sim/race';
 import type { Track } from '../sim/track';
@@ -191,7 +191,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
     const city = scrap ? scrapThings(props, new Shade(track, cliffs), phone) : null;
     const shore = coast ? coastThings(track, props, bed, phone) : null;
     const line = rails ? runawayThings(track, phone) : null;
-    const water = rails ? buildWater(track, cliffs, props, shade, bed, RIVER_TINT, { x: 1e6, z: 0 }, RIVER.map(([x, z]) => ({ x, z }))) : null;
+    const water = rails ? buildWater(track, cliffs, props, shade, bed, RIVER_TINT, { x: 1e6, z: 0 }, stream()) : null;
     const lava = plain && !hell ? buildLava(track) : null;
     const air = hell ? hellAir(track, phone) : sand ? dunesAir(track, phone) : null;
     const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : yard ? yardThings(track) : frost ? [frostWater(track)] : sand ? [...sand.add, ...dunesStacks(track, shade, phone), air] : city ? city.add : shore ? [coastLines(track), ...shore.add] : rides ? [carnivalPaint(track), ...rides.add] : line ? [water!.mesh, runawayPaint(track), ...line.add] : [lava?.mesh];

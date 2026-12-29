@@ -211,7 +211,8 @@ export class Railway {
   /** Nobody swims in the river. It gives them back to the road at once. */
   private giveBack(r: Racer): void {
     const { pos, inWater } = r.vehicle;
-    if (!r.remote && !r.ragdoll && inWater && this.race.track.heightAt(pos.x, pos.z) < WATER_Y - 1) this.race.reset(r);
+    // A wreck that has just been put back on a bridge still says that it is in the water below.
+    if (!r.remote && !r.ragdoll && inWater && pos.y < WATER_Y + 2 && this.race.track.heightAt(pos.x, pos.z) < WATER_Y - 1) this.race.reset(r);
   }
 
   /** Nobody comes back to the race on the rails, right before a crossing that is about to shut, or among the cars that jumped off. */

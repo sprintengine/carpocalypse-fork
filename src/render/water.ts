@@ -71,7 +71,7 @@ export interface Tint { shallow: string; deep: string; low: string; high: string
 const BLUE: Tint = { shallow: '0.10, 0.68, 0.70', deep: '0.01, 0.30, 0.60', low: '0.60, 0.82, 0.95', high: '0.08, 0.38, 0.86', land: ['0.16, 0.40, 0.20', '0.55, 0.30, 0.18'] };
 
 /** Bright blue water that runs down the river, foams at its banks and around rocks, and mirrors the canyon. */
-export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade, ground: THREE.Texture, tint = BLUE, foot?: { x: number; z: number }, stream: { x: number; z: number }[] = track.river): { mesh: THREE.Mesh; reflect: (m: Mirror) => void; tick: (t: number) => void } {
+export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: Shade, ground: THREE.Texture, tint = BLUE, foot?: { x: number; z: number }, stream: { x: number; z: number }[] = track.river): { mesh: THREE.Mesh; stream: { x: number; z: number }[]; reflect: (m: Mirror) => void; tick: (t: number) => void } {
   const uniforms = {
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     uT: { value: 0 }, uGround: { value: ground }, uRiver: { value: riverPicture(track, cliffs, props, shade, stream, foot) },
@@ -158,5 +158,5 @@ export function buildWater(track: Track, cliffs: Cliff[], props: Prop[], shade: 
   mesh.position.y = WATER_Y;
   mesh.renderOrder = 1;
   mesh.userData.own = [uniforms.uRiver.value];
-  return { mesh, reflect: (m) => void Object.assign(uniforms, m.uniforms), tick: (t) => (uniforms.uT.value = t) };
+  return { mesh, stream, reflect: (m) => void Object.assign(uniforms, m.uniforms), tick: (t) => (uniforms.uT.value = t) };
 }

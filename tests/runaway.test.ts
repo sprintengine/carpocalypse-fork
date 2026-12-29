@@ -229,6 +229,34 @@ describe('the roads', () => {
     }
   });
 
+  test('put a wreck in the river back once, so that nobody waits twice', () => {
+    for (const [name, d, side] of [['trestle', 100, -1], ['main 6', 130, 1], ['main 6', 130, -1]] as const) for (const kind of ['jeep', 'bike'] as const) {
+      const p = route(name).samples.find((q) => q.d >= d)!;
+      const race = new Race(track, [kind], 3, 3, 1);
+      race.time = comes(race, west.u) + 12;
+      const me = put(race, 0, name, p.s, side * (p.half + 6));
+      me.bot = false;
+      run(race, 0.4);
+      race.throwRider(me);
+      const all = run(race, 9);
+      expect(types(all).filter((t) => t === 'reset'), `${kind} beside ${name}, ${side}`).toHaveLength(1);
+      race.dispose();
+    }
+  });
+
+  test('put nobody back on the brink of a landing', () => {
+    for (const d of [150, 153, 155, 156, 158, 160]) for (const kind of KINDS) {
+      const race = new Race(track, [kind], 3, 9, 1);
+      race.time = comes(race, west.u) + 12;
+      const me = start(race, route('big drop'), d, 0);
+      race.reset(me);
+      const all = run(race, 6, () => hold(me, me.route, () => false));
+      expect(types(all).filter((t) => t === 'reset' || t === 'thrown'), `${kind} at ${d}`).toHaveLength(1);
+      expect(pointAt(route('big drop'), me.s).d, `${kind} at ${d}`).toBeGreaterThan(d + 15);
+      race.dispose();
+    }
+  });
+
   test('gain nobody anything who cuts across the country, wherever that looks tempting', () => {
     // From where to where, in metres along the two roads. All of them are much shorter than the road.
     const cuts = [

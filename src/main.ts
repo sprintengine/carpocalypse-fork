@@ -278,7 +278,7 @@ function reflect(s: Stage): void {
     for (const o of away) o.visible = true;
   });
   scene.environment = probes.texture;
-  mirror = gfx.river && s.water ? new Mirror(s.track, [...s.small, s.water.mesh]) : null;
+  mirror = gfx.river && s.water ? new Mirror(s.track, s.water.stream, [...s.small, s.water.mesh]) : null;
   if (mirror) {
     mirror.on = mirrors;
     s.water!.reflect(mirror);

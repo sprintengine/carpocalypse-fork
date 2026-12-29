@@ -188,6 +188,7 @@ export class Surf {
   /** Nobody swims. The sea gives them back to the road at once. */
   private giveBack(r: Racer): void {
     const { pos, inWater } = r.vehicle;
-    if (!r.remote && !r.ragdoll && inWater && this.race.track.heightAt(pos.x, pos.z) < WATER_Y - 1) this.race.reset(r);
+    // A wreck that has just been put back on a bridge still says that it is in the water below.
+    if (!r.remote && !r.ragdoll && inWater && pos.y < WATER_Y + 2 && this.race.track.heightAt(pos.x, pos.z) < WATER_Y - 1) this.race.reset(r);
   }
 }
