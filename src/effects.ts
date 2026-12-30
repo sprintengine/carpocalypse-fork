@@ -444,6 +444,13 @@ export class Effects {
       this.bang(e.at, this.heard(e, on), on);
     } else if (e.type === 'move') {
       this.moved(e, me, on);
+    } else if (e.type === 'skill') {
+      fx.burst(e.at, this.lean ? 8 : 18, 6, 5, { kind: 'glow', colour: '#ffe36b', size: 0.35, life: 0.6, alpha: 1, grow: -0.4 });
+      if (me && !demo) {
+        this.sound.go();
+        this.shout(WORDS.skill[e.move]);
+        this.chase.jolt(0.35);
+      }
     } else if (e.type === 'struck') {
       this.sound.struck(e.move, this.heard(e, on));
       if (e.move === 'flip' || e.move === 'slam') {
@@ -634,6 +641,7 @@ export class Effects {
       if (seen) aim.style.transform = `translate(${((this.spot.x * 0.5 + 0.5) * screenNow.wide).toFixed(1)}px, ${((0.5 - this.spot.y * 0.5) * screenNow.high).toFixed(1)}px) scale(${size.toFixed(2)})`;
     }
     aim.classList.toggle('on', seen);
+    aim.classList.toggle('locked', seen && moves.locked(me));
     // In a heist the button asks to be pressed until they have shot once.
     document.body.classList.toggle('aims', seen);
     let chaser = Infinity;

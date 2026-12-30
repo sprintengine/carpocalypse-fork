@@ -72,6 +72,8 @@ export type RaceEvent =
   | { type: 'drop' | 'blast'; id: number; at: V3 }
   /** Somebody used the special move of their vehicle. */
   | { type: 'move'; id: number; move: Move; at: V3 }
+  /** Somebody has used their special move so well that it does more. */
+  | { type: 'skill'; id: number; move: Move; at: V3 }
   /** The move of `by` got somebody. */
   | { type: 'struck'; id: number; by: number; move: Move; at: V3 }
   /** Somebody has picked something up from the road. */
