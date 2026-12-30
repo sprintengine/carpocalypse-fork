@@ -184,17 +184,37 @@ describe('the other special moves', () => {
   });
 
   test('a slam pushes people away on every side, and nobody out of its reach', () => {
-    for (const gap of [-7, 7, SLAM.reach + 6]) {
+    // Half a truck and half a jeep are 4.3 m, and the rest is the road between them.
+    for (const gap of [-7, 7, -8.5, 8.5]) {
+      const near = Math.abs(gap) - 4.3 < SLAM.reach;
       const { race, b, run, press, struck } = fitted('truck', 'jeep', gap, [OTHER], 0);
       const before = b.vehicle.body.linvel();
       press();
       run(0.05);
       const after = b.vehicle.body.linvel();
       const along = (after.x - before.x) * race.racers[0].vehicle.fwd.x + (after.z - before.z) * race.racers[0].vehicle.fwd.z;
-      expect(struck().length, String(gap)).toBe(gap > SLAM.reach ? 0 : 1);
-      if (gap < SLAM.reach) expect(along * Math.sign(gap)).toBeGreaterThan(4);
+      expect(struck().length, String(gap)).toBe(near ? 1 : 0);
+      if (near) expect(along * Math.sign(gap)).toBeGreaterThan(4);
       race.dispose();
     }
+  });
+
+  test('a slam pushes less at the edge of its reach, and does nothing to somebody on the other side of the road', () => {
+    const push = (side: number): number => {
+      const { race, b, run, press } = fitted('truck', 'jeep', 0, [OTHER], 18, side);
+      const { fwd } = race.racers[0].vehicle;
+      const across = (): number => b.vehicle.body.linvel().z * fwd.x - b.vehicle.body.linvel().x * fwd.z;
+      const before = across();
+      press();
+      run(0.02);
+      const pushed = across() - before;
+      race.dispose();
+      return pushed;
+    };
+    expect(push(2.6)).toBeGreaterThan(7);
+    expect(push(4.8)).toBeLessThan(push(2.6) * 0.7);
+    expect(push(6)).toBeLessThan(1);
+    expect(push(9)).toBeLessThan(1);
   });
 
   test('three barrels roll out behind the tanker, and blow up on whoever they meet', () => {

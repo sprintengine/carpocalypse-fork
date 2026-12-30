@@ -50,6 +50,11 @@ export abstract class Rules {
     return false;
   }
 
+  /** Whether the bumper or the slam of a truck costs health here. Then the server has taken it before anybody else hears of the hit. */
+  get wounds(): boolean {
+    return false;
+  }
+
   /** A bomb went off. `near` runs from 0 at the edge of the blast to 1 in its middle, and it is 1 for whoever drove over it. */
   bombed(_r: Racer, _near: number, _owner: Racer, _what: Blow = 'move'): void {
     // The blast itself is the same in every game.
