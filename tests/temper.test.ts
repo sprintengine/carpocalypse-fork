@@ -327,9 +327,10 @@ test('a bot that is put back beside a branch stays on the main road, also after 
 });
 
 test('the crowd stays on the road after the start, on slippery roads too', () => {
-  for (const [map, most] of [['snowpark', 5], ['canyon', 1.5]] as const) {
+  // A single bump at the first bend can take three of them along, so it looks at several starts.
+  for (const [map, most, starts] of [['snowpark', 5, 3], ['canyon', 1.5, 8]] as const) {
     let off = 0;
-    for (const seed of [1, 2, 3]) {
+    for (let seed = 1; seed <= starts; seed++) {
       const race = new Race(trackOf(map), [], seed);
       const back = new Set<number>();
       while (race.time < 17) {
@@ -340,7 +341,7 @@ test('the crowd stays on the road after the start, on slippery roads too', () =>
       off += back.size;
       race.dispose();
     }
-    expect(off / 3, map).toBeLessThan(most);
+    expect(off / starts, map).toBeLessThan(most);
   }
 });
 
