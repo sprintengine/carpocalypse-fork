@@ -302,7 +302,7 @@ export function plantGeometry(kind: PropKind, variant: number, phone: boolean, l
 }
 
 /** Narrow, bent blades that grow from one point. Their normals point up, so they are lit like the ground around them. */
-export function blades(count: number, tall: number, wide: number, lean: number, low: string, high: string, seed: number): THREE.BufferGeometry {
+export function blades(count: number, tall: number, wide: number, lean: number, low: string, high: string, seed: number, /** How far apart they grow, in metres. Without this they are one tuft. */ spread = 0): THREE.BufferGeometry {
   const r = rng(seed);
   const pos: number[] = [];
   const col: number[] = [];
@@ -313,10 +313,11 @@ export function blades(count: number, tall: number, wide: number, lean: number, 
     const h = tall * (0.6 + r() * 0.5);
     const out = lean * h * (0.35 + r() * 0.9);
     const from = r() * 0.12;
+    const [rx, rz] = spread ? [(r() - 0.5) * 2 * spread, (r() - 0.5) * 2 * spread] : [0, 0];
     const pt = (t: number, s: number): [number, number, number] => {
       const o = from + out * t * t;
       const w = wide * (1 - t) * s;
-      return [dx * o - dz * w, h * t * (1 - t * lean * 0.22), dz * o + dx * w];
+      return [rx + dx * o - dz * w, h * t * (1 - t * lean * 0.22), rz + dz * o + dx * w];
     };
     const tone = r() * 0.25;
     for (const [t, s] of [[0, -1], [0, 1], [0.55, 1], [0, -1], [0.55, 1], [0.55, -1], [0.55, -1], [0.55, 1], [1, 0]]) {

@@ -1,7 +1,7 @@
 import { DOWN, TOP_Z } from '../sim/maps/snowpark';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CLIFF_SIDES, cliffLayers, layerPoint, underCliff, type Cliff } from '../sim/cliffs';
+import { CLIFF_SIDES, cliffLayers, layerPoint, type Layer, underCliff, type Cliff } from '../sim/cliffs';
 import { noise, rng } from '../sim/noise';
 import { rockPoints } from '../sim/props';
 import type { Track, World } from '../sim/track';
@@ -146,14 +146,14 @@ vec3 rockColour(vec3 w, vec3 n, out float hgt){
   float joint = (1.0 - smoothstep(0.01, 0.10, c.x)) * some;
   float seam = (1.0 - smoothstep(0.0, 0.1, abs(thin - 0.5))) * (1.0 - up) * smoothstep(0.35, 0.65, vn(w.xz * 0.21 + 3.0, dFlat * 0.21));
   float grain = fb(wall * 0.9, dWall * 0.9);
-  vec3 col = mix(vec3(0.50,0.265,0.175), vec3(0.77,0.49,0.325), smoothstep(0.2, 0.8, bands * 0.65 + grain * 0.35));
-  col = mix(col, vec3(0.66,0.40,0.28), (thin - 0.5) * 0.5 + 0.1);
+  vec3 col = mix(vec3(0.46,0.275,0.20), vec3(0.72,0.49,0.355), smoothstep(0.2, 0.8, bands * 0.65 + grain * 0.35));
+  col = mix(col, vec3(0.62,0.41,0.31), (thin - 0.5) * 0.5 + 0.1);
   // Pale beds between the red ones, and the dark stains that water has left running down the walls.
   col = mix(col, vec3(0.84,0.68,0.52), smoothstep(0.60, 0.72, thin) * (1.0 - up) * 0.45);
   float run = fb(vec2(wall.x * 0.6, wall.y * 0.05 + 7.0), wider(dWall, vec2(0.6, 0.05)));
   col *= mix(vec3(1.0), vec3(0.56,0.50,0.50), smoothstep(0.50, 0.70, run) * (1.0 - up) * 0.75);
   col *= 0.93 + 0.14 * c.y;
-  col = mix(col, vec3(0.75,0.56,0.42), up * (0.55 + 0.35 * grain));
+  col = mix(col, vec3(0.72,0.57,0.45), up * (0.55 + 0.35 * grain));
   col *= mix(vec3(1.0), vec3(0.50,0.34,0.32), joint * 0.75);
   col *= mix(vec3(1.0), vec3(0.66,0.50,0.46), seam * 0.6);
   hgt = -joint * 0.2 + smoothstep(0.0, 0.4, c.x) * 0.15 - seam * 0.04 + bands * 0.3 + grain * 0.35;
@@ -403,25 +403,40 @@ export function rockMaterial(size = 1, local = false, kind: Stone = 'sand'): THR
   return m;
 }
 
-/** The drawn shape of a stack. It uses the same layers as the colliders, with more points. */
-export function cliffGeometry(variant: number, light: boolean): THREE.BufferGeometry {
-  const cols = light ? 14 : CLIFF_SIDES;
+/**
+ * How far rain and frost have worn a place on the side of a stack back into it, as a share of its width. Narrow cracks run up the
+ * stone, and soft beds lie a little deeper than hard ones. It only ever goes inwards, so nobody drives into stone that sticks out of its collider.
+ */
+function worn(l: Layer, a: number, t: number): number {
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  const crack = 1 - Math.abs(noise(c * 5.5 + l.seed * 3, s * 5.5 + t * 0.7));
+  const y = l.y0 + (l.y1 - l.y0) * t;
+  return crack ** 5 * 0.10 + (0.5 + 0.5 * noise(y * 9 + l.seed, c * 0.8 + s * 0.6)) * 0.035;
+}
+
+/** The drawn shape of a stack. It uses the same layers as the colliders, with more points. `fine` gives it even more of them. */
+export function cliffGeometry(variant: number, light: boolean, fine = false): THREE.BufferGeometry {
+  const cols = light ? 14 : CLIFF_SIDES * (fine ? 3 : 1.5);
   // Each row is a place up the side of the layer, how far out it is, and how dark the crevice is there.
   const rows: [t: number, out: number, shade: number][] = light
     ? [[0, 0.5, 0.35], [0, 1, 0.5], [0.2, 1, 0.95], [0.8, 1, 1], [1, 1, 1], [1, 0.5, 0.8]]
-    : [[0, 0.5, 0.35], [0, 1, 0.45], [0.09, 1, 0.75], [0.35, 1, 1], [0.8, 1, 1], [0.95, 1, 1.04], [1, 0.97, 1.04], [1, 0.5, 0.8]];
+    : [[0, 0.5, 0.35], [0, 1, 0.45], [0.09, 1, 0.75], [0.27, 1, 0.97], [0.5, 1, 1], [0.75, 1, 1], [0.95, 1, 1.04], [1, 0.96, 1.04], [1, 0.5, 0.8]];
   const parts = cliffLayers(variant).map((l) => {
     const pos: number[] = [];
     const col: number[] = [];
     const idx: number[] = [];
     rows.forEach(([t, out, shade], j) => {
       for (let i = 0; i < cols; i++) {
-        const [x, y, z] = layerPoint(l, (i / cols) * Math.PI * 2, t);
-        pos.push(l.ox + (x - l.ox) * out, y, l.oz + (z - l.oz) * out);
-        col.push(shade, shade, shade);
+        const a = (i / cols) * Math.PI * 2;
+        const [x, y, z] = layerPoint(l, a, t);
+        const back = light ? 0 : worn(l, a, t);
+        pos.push(l.ox + (x - l.ox) * (out - back), y, l.oz + (z - l.oz) * (out - back));
+        // Little light gets into the cracks.
+        const dark = shade * (1 - Math.min(0.45, Math.max(0, back - 0.03) * 7));
+        col.push(dark, dark, dark);
         if (j === rows.length - 1) continue;
-        const [a, b] = [j * cols + i, j * cols + ((i + 1) % cols)];
-        idx.push(a, a + cols, b, b, a + cols, b + cols);
+        const [p, q] = [j * cols + i, j * cols + ((i + 1) % cols)];
+        idx.push(p, p + cols, q, q, p + cols, q + cols);
       }
     });
     // Close the top.
@@ -437,6 +452,42 @@ export function cliffGeometry(variant: number, light: boolean): THREE.BufferGeom
     return g;
   });
   return mergeGeometries(parts);
+}
+
+/**
+ * A far-off table mountain, one unit wide to each side and one high: a slope of fallen stone, walls with deep folds in them that
+ * step back where the stone is soft, and a flat top.
+ */
+export function mesaGeometry(seed: number, cols: number): THREE.BufferGeometry {
+  const rows: [y: number, out: number, folds: number, shade: number][] = [
+    [-0.05, 2.1, 0.10, 0.92], [0.12, 1.62, 0.16, 0.95], [0.27, 1.24, 0.20, 0.95], [0.34, 1.07, 0.24, 0.82], [0.52, 1.02, 0.26, 0.98], [0.60, 0.99, 0.26, 0.86], [0.63, 0.93, 0.24, 0.95], [0.82, 0.90, 0.24, 1], [0.95, 0.87, 0.22, 1.02], [1, 0.82, 0.20, 1.05], [1.015, 0.4, 0.05, 1],
+  ];
+  const [pos, col, idx]: [number[], number[], number[]] = [[], [], []];
+  rows.forEach(([y, out, folds, shade], j) => {
+    for (let i = 0; i < cols; i++) {
+      const a = (i / cols) * Math.PI * 2;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      const wide = noise(c * 1.3 + seed * 7, s * 1.3 + seed) * 0.28;
+      const fold = Math.abs(noise(c * 4.5 + seed * 3, s * 4.5 + y * 0.35)) * 2 + Math.abs(noise(c * 11 + seed, s * 11 + y * 0.6)) * 0.8;
+      const q = out * (1 + wide - folds * (1 - Math.min(1, fold)));
+      pos.push(c * q, y + (j === rows.length - 2 ? noise(c * 2 + seed, s * 2) * 0.03 : 0), s * q);
+      const dark = shade * (0.8 + 0.2 * Math.min(1, fold * 1.4));
+      col.push(dark, dark, dark);
+      if (j === rows.length - 1) continue;
+      const [p, n] = [j * cols + i, j * cols + ((i + 1) % cols)];
+      idx.push(p, p + cols, n, n, p + cols, n + cols);
+    }
+  });
+  pos.push(0, 1.015, 0);
+  col.push(1, 1, 1);
+  const last = (rows.length - 1) * cols;
+  for (let i = 0; i < cols; i++) idx.push(last + i, rows.length * cols, last + ((i + 1) % cols));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
 }
 
 /** A boulder. It is the collider's shape with its corners worn smooth. */
