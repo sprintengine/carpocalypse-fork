@@ -148,6 +148,10 @@ export class Infected extends Contest {
     return this.out(r) || this.race.time < this.leaves(r);
   }
 
+  get early(): boolean {
+    return this.race.time < this.from;
+  }
+
   /** When they may leave in this round. */
   leaves(r: Racer): number {
     return this.from + (r.id === this.first ? OUTBREAK.wait : 0);

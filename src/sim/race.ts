@@ -408,9 +408,11 @@ export class Race {
       const lane = pair ? (slot % 2 ? 1 : -1) * PAIR : across * 4;
       const s = (track.startS - 5 - row * 7.5 + track.length) % track.length;
       const p = track.sampleAt(road, s);
+      // The samples are up to 2 metres apart. That much less between two rows, and one tanker would stand in the next.
+      const on = ((s - p.s + track.length * 1.5) % track.length) - track.length / 2;
       // Infected has its own places, which it hands out before every round.
       const spot = arena && startOf(arena, teamOf(id), (id >> 1) % (FIGHT.size * 2));
-      const at = spot ? v3(spot.x, track.heightAt(spot.x, spot.z) + 1.1, spot.z) : this.roadPoint(p, lane, 1.1);
+      const at = spot ? v3(spot.x, track.heightAt(spot.x, spot.z) + 1.1, spot.z) : this.roadPoint({ ...p, x: p.x + p.tx * on, z: p.z + p.tz * on }, lane, 1.1);
       const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, spot ? spot.yaw : Math.atan2(p.tx, p.tz), (person ? gears[id] : this.outfitOf(id))?.frame);
       if (arena) vehicle.lavaAt = (x, z) => this.lavaAt(x, z);
       this.racers.push({
@@ -906,6 +908,8 @@ export class Race {
       r.controls.brake = 0;
       r.controls.steer = 0;
     }
+    // Without this they would roll down every slope before the start, because nobody can brake yet.
+    v.still = !go || !!this.rules?.early;
     if (v.stalled) {
       v.stalled = Math.max(0, v.stalled - DT);
       r.controls.throttle = 0;
