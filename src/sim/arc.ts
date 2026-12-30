@@ -5,7 +5,7 @@ import { GRAVITY, slowly, type Vehicle } from './vehicle';
 
 /** From how far off its way a car no longer follows an arc, and from where on it only counts that it gets straight again, in radians. */
 const KNOCKED = { from: 0.15, to: 0.3 };
-/** How many seconds ahead it looks at where its nose will point while it gets straight, so that it does not come round too far. */
+/** A tanker is slow to stop turning, so it looks so many seconds ahead at where its nose will point while it gets straight. The others only lose time and grip with that. */
 const CALM = 0.2;
 
 /**
@@ -26,7 +26,7 @@ export function steerTo(v: Vehicle, course: number, far: number, slip: number, h
   // Hardly moving, the tyres need no slip, and the car goes where its front wheels point.
   const steer = clamp(lerp(held, Math.atan((front - v.spec.rear) * arc), slowly(speed)) / lock, -1, 1);
   // Whoever has been knocked round turns the wheel as far as it goes, whatever the tyres make of that.
-  const all = clamp((course + slip * 0.4 - spin * CALM) * 2.6, -1, 1);
+  const all = clamp((course + slip * 0.4 - (v.kind === 'tanker' ? spin * CALM : 0)) * 2.6, -1, 1);
   return { steer: lerp(steer, all, clamp((Math.abs(course) - KNOCKED.from) / (KNOCKED.to - KNOCKED.from), 0, 1)), used };
 }
 
