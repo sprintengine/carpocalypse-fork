@@ -239,11 +239,11 @@ vec3 bark(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   vec2 g = mix(vec2(w.z * 0.14, w.x * 1.1), vec2(round1 * 1.5 + fb(w.xy * 0.3) * 2.0, w.y * 0.16), step(0.0, 0.7 - abs(n.y)));
   float groove = texture2D(uTile, g * 0.16).r, fine = texture2D(uTile, g * 0.55).b;
   float patchy = fb(vec2(round1 + w.y * 0.3, w.y * 0.5) * 0.7);
-  vec3 col = mix(vec3(0.28,0.21,0.15), vec3(0.64,0.54,0.42), smoothstep(0.3, 0.72, groove * 0.7 + fine * 0.3));
+  vec3 col = mix(vec3(0.20,0.165,0.13), vec3(0.54,0.475,0.39), smoothstep(0.3, 0.72, groove * 0.7 + fine * 0.3));
   float moss = smoothstep(0.48, 0.62, patchy * 0.9 + n.y * 0.1 + 0.08);
-  col = mix(col, mix(vec3(0.07,0.24,0.06), vec3(0.24,0.48,0.13), fine), moss * 0.8);
+  col = mix(col, mix(vec3(0.10,0.15,0.06), vec3(0.27,0.35,0.14), fine), moss * (0.35 + 0.45 * groove));
   hgt = 0.0;
-  stoneWall = stoneTop = ${LAYER.basalt}.0;
+  stoneWall = stoneTop = ${LAYER.earth}.0;
   col = rockFace(col, w, n, far, bend);
   // The grooves are too narrow to measure their slope between neighbouring pixels, which would leave little squares. So look a bit further across.
   float stands = step(0.0, 0.7 - abs(n.y));
@@ -279,11 +279,11 @@ vec3 strata(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   float thick = vn(vec2(y * 0.27, 3.7), stepUp(0.27)), thin = vn(vec2(y * 1.15, 19.1), stepUp(1.15)), run = fb(vec2(wall.x * 0.55, wall.y * 0.045 + 7.0), wider(dWall, vec2(0.55, 0.045)));
   float some = smoothstep(0.44, 0.60, fb(wall * vec2(0.12, 0.05) + 5.0, wider(dWall, vec2(0.12, 0.05))));
   float joint = (1.0 - smoothstep(0.01, 0.09, stones(vec2(wall.x * 0.13 + fb(wall * 0.2, dWall * 0.2) * 1.4, y * 0.045), wider(dWall, vec2(0.13, 0.045))).x)) * some * (1.0 - top);
-  vec3 col = mix(vec3(0.70,0.42,0.25), vec3(0.95,0.71,0.45), smoothstep(0.2, 0.8, thick * 0.75 + grain * 0.25));
-  col = mix(col, vec3(1.0,0.87,0.67), smoothstep(0.62, 0.72, thin) * 0.55);
-  col = mix(col, vec3(0.58,0.29,0.19), smoothstep(0.36, 0.26, thin) * 0.6);
+  vec3 col = mix(vec3(0.60,0.44,0.32), vec3(0.80,0.65,0.49), smoothstep(0.2, 0.8, thick * 0.75 + grain * 0.25));
+  col = mix(col, vec3(0.88,0.77,0.63), smoothstep(0.62, 0.72, thin) * 0.55);
+  col = mix(col, vec3(0.49,0.31,0.23), smoothstep(0.36, 0.26, thin) * 0.6);
   col *= 0.74 + 0.52 * run;
-  col = mix(col, vec3(0.94,0.72,0.46), top * 0.8);
+  col = mix(col, vec3(0.82,0.67,0.50), top * 0.8);
   col *= mix(vec3(1.0), vec3(0.46,0.36,0.40), joint * 0.8);
   hgt = thick * 0.9 + smoothstep(0.3, 0.7, thin) * 0.45 + grain * 0.3 - joint * 0.5;
   return rockFace(col, w, n, far, bend);
@@ -297,7 +297,7 @@ vec3 bone(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   col = mix(col, vec3(0.60,0.46,0.34), smoothstep(0.52, 0.72, run) * 0.4);
   col *= 1.0 - crack * 0.6;
   // Sand sticks to its foot.
-  col = mix(col, vec3(0.88,0.66,0.41), (1.0 - smoothstep(13.1, 14.2 + grain * 2.6, w.y)) * 0.8);
+  col = mix(col, vec3(0.80,0.65,0.49), (1.0 - smoothstep(13.1, 14.2 + grain * 2.6, w.y)) * 0.8);
   hgt = grain * 0.35 + run * 0.2 - crack * 0.07;
   stoneWall = ${LAYER.earth}.0;
   return mix(col, rockFace(col, w, n, far, bend), 0.55);
@@ -310,7 +310,7 @@ vec3 carved(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   vec2 b = vec2(wall.x / 2.1 + fract(row * 0.37), wall.y / 1.3), id = floor(b), f = fract(b);
   float edge = min(min(f.x, 1.0 - f.x) * 2.1, min(f.y, 1.0 - f.y) * 1.3), joint = 1.0 - smoothstep(0.02, 0.09, edge + (worn - 0.5) * 0.08);
   float tone = texture2D(uTile, id * 0.137 + 0.05).b;
-  vec3 col = mix(vec3(0.70,0.54,0.40), vec3(0.95,0.81,0.62), tone * 0.45 + worn * 0.55);
+  vec3 col = mix(vec3(0.62,0.51,0.41), vec3(0.84,0.74,0.61), tone * 0.45 + worn * 0.55);
   // Every third row of blocks has a band of signs, each cut from a few strokes.
   vec2 c = vec2(wall.x / 0.62, (wall.y - row * 1.3 - 0.2) / 0.9), k = floor(c), q = fract(c) - 0.5;
   vec3 dice = vec3(texture2D(uTile, vec2(k.x, row) * 0.0731 + 0.021).b, texture2D(uTile, vec2(row, k.x) * 0.0917 + 0.33).b, texture2D(uTile, vec2(k.x + row, k.x) * 0.0531 + 0.71).b);
@@ -318,7 +318,7 @@ vec3 carved(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   float sign1 = min(dice.x > 0.5 ? ring - 0.05 : bar, dice.z > 0.45 ? line : bar);
   float band = step(0.5, 1.0 - abs(mod(row, 3.0) - 1.0)) * (1.0 - top), cut = (1.0 - smoothstep(0.0, 0.05, sign1)) * band * step(abs(c.y - 0.5), 0.5) * smoothstep(0.30, 0.44, worn);
   col *= (1.0 - joint * 0.55) * (1.0 - cut * 0.55);
-  col = mix(col, vec3(0.90,0.68,0.42), (1.0 - smoothstep(0.0, 0.5 + worn * 1.6, w.y - 13.0)) * 0.8);
+  col = mix(col, vec3(0.80,0.65,0.49), (1.0 - smoothstep(0.0, 0.5 + worn * 1.6, w.y - 13.0)) * 0.8);
   hgt = smoothstep(0.0, 0.2, edge) * 0.3 + worn * 0.15 - cut * 0.12;
   return rockFace(col, w, n, far, bend);
 }
@@ -327,7 +327,7 @@ vec3 plank(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   float grain = fb(wall * vec2(0.45, 3.2)), fine = texture2D(uTile, wall * vec2(0.035, 0.42)).b, big = fb(wall * 0.2);
   vec3 col = mix(vec3(0.37,0.28,0.23), vec3(0.80,0.70,0.60), smoothstep(0.25, 0.75, grain * 0.5 + fine * 0.25 + big * 0.3));
   col *= 1.0 - smoothstep(0.62, 0.72, grain) * 0.35;
-  col = mix(col, vec3(0.88,0.66,0.41), (1.0 - smoothstep(13.1, 13.9 + big * 2.4, w.y)) * 0.8);
+  col = mix(col, vec3(0.80,0.65,0.49), (1.0 - smoothstep(13.1, 13.9 + big * 2.4, w.y)) * 0.8);
   hgt = grain * 0.3 + fine * 0.1;
   bend = vec3(0.0);
   return col;
@@ -344,12 +344,12 @@ vec3 mesa(vec3 w, vec3 n, float far, out float hgt, out vec3 bend){
   float thick = vn(vec2(y * 0.42, 3.7), stepUp(0.42)), thin = vn(vec2(y * 1.6, 19.1), stepUp(1.6)), run = fb(vec2(wall.x * 0.62, wall.y * 0.05 + 7.0), wider(dWall, vec2(0.62, 0.05)));
   float some = smoothstep(0.42, 0.58, fb(wall * vec2(0.12, 0.05) + 5.0, wider(dWall, vec2(0.12, 0.05))));
   float joint = (1.0 - smoothstep(0.01, 0.10, stones(vec2(wall.x * 0.15 + fb(wall * 0.2, dWall * 0.2) * 1.4, y * 0.05), wider(dWall, vec2(0.15, 0.05))).x)) * some * (1.0 - top);
-  vec3 col = mix(vec3(0.60,0.17,0.10), vec3(0.93,0.42,0.17), smoothstep(0.30, 0.62, thick * 0.8 + grain * 0.2));
-  col = mix(col, vec3(1.0,0.79,0.55), smoothstep(0.60, 0.67, thick) * 0.78);
-  col = mix(col, vec3(1.0,0.72,0.46), smoothstep(0.64, 0.72, thin) * 0.55);
-  col = mix(col, vec3(0.43,0.12,0.10), smoothstep(0.34, 0.27, thin) * 0.55);
+  vec3 col = mix(vec3(0.52,0.31,0.23), vec3(0.76,0.52,0.38), smoothstep(0.30, 0.62, thick * 0.8 + grain * 0.2));
+  col = mix(col, vec3(0.86,0.71,0.56), smoothstep(0.60, 0.67, thick) * 0.6);
+  col = mix(col, vec3(0.84,0.66,0.50), smoothstep(0.64, 0.72, thin) * 0.45);
+  col = mix(col, vec3(0.40,0.23,0.18), smoothstep(0.34, 0.27, thin) * 0.55);
   col *= mix(vec3(1.0), vec3(0.62,0.50,0.52), smoothstep(0.52, 0.72, run) * (1.0 - top) * 0.8);
-  col = mix(col, vec3(0.97,0.55,0.27) * (0.9 + 0.2 * grain), top * 0.85);
+  col = mix(col, vec3(0.78,0.58,0.44) * (0.9 + 0.2 * grain), top * 0.85);
   col *= mix(vec3(1.0), vec3(0.42,0.30,0.34), joint * 0.8);
   hgt = thick * 0.8 + smoothstep(0.3, 0.7, thin) * 0.5 + grain * 0.3 - joint * 0.5;
   return rockFace(col, w, n, far, bend);
@@ -389,11 +389,11 @@ export function rockMaterial(size = 1, local = false, kind: Stone = 'sand'): THR
       .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vN; varying vec2 vL;\n${rockGlsl(false, quality.relief > 0 && size === 1 && !local)}${FACE[kind] ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\nfloat hgt; vec3 bend; vec3 wn = normalize(vN); vec3 stone = ${FACE[kind] ? `${kind}(vW, wn, length(vViewPosition), hgt, bend)` : 'rockFace(rockColour(vW, wn, hgt), vW, wn, length(vViewPosition), bend)'};${kind === 'snow' ? /* glsl */ `
         // Grey stone, with snow on top for as long as the ground is white.
-        stone = mix(vec3(0.26,0.24,0.25), vec3(0.70,0.64,0.60), smoothstep(0.2, 0.7, dot(stone, vec3(0.4, 0.4, 0.2))));
+        stone = mix(vec3(0.22,0.215,0.22), vec3(0.62,0.60,0.575), smoothstep(0.02, 0.72, dot(stone, vec3(0.4, 0.4, 0.2))));
         stone = mix(stone, vec3(0.80,0.86,0.94), smoothstep(0.45, 0.7, wn.y + (fb(vW.xz * 1.3) - 0.5) * 0.4) * (1.0 - smoothstep(${(TOP_Z + 0.67 / DOWN).toFixed(1)}, ${(TOP_Z + 0.83 / DOWN).toFixed(1)}, vW.z)));` : kind === 'damp' ? /* glsl */ `
         // Brown stone that never dries, with moss on top.
         float tone = fb(vW.xz * 1.3 + vW.y);
-        stone = mix(stone * vec3(0.50,0.56,0.62), mix(vec3(0.06,0.19,0.05), vec3(0.20,0.38,0.11), tone), smoothstep(0.55, 0.85, wn.y + (tone - 0.5) * 0.9));` : ''}
+        stone = mix(stone * vec3(0.50,0.56,0.62), mix(vec3(0.09,0.14,0.06), vec3(0.25,0.32,0.14), tone), smoothstep(0.55, 0.85, wn.y + (tone - 0.5) * 0.9));` : ''}
         diffuseColor.rgb *= pow(max(stone, 0.0), vec3(1.45));`)
       .replace('#include <normal_fragment_maps>', 'normal = dent(-vViewPosition, normal, hgt, 0.9);\nnormal = normalize(normal + (viewMatrix * vec4(bend, 0.0)).xyz * 0.9);');
     // Black rock only stands around lava, which lights its sides.

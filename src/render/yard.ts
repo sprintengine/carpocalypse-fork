@@ -10,7 +10,7 @@ import type { TileLook } from './snow';
 export function yardGround(track: Track): TileLook {
   const kinds = track.grounds.map((g) => new THREE.Color(track.map.grounds![g].colour));
   const n = kinds.length;
-  const [land, out] = [new THREE.Color('#8f6a4a'), new THREE.Color()];
+  const [land, out] = [new THREE.Color('#85705d'), new THREE.Color()];
   const data = new Float32Array(track.heights.length * 3);
   for (let k = 0; k < track.heights.length; k++) {
     out.setRGB(0, 0, 0);
@@ -74,7 +74,7 @@ export function yardThings(track: Track): THREE.Object3D[] {
   for (const j of JUMPS) sign(j.name, runUp(j) + (j.from === undefined ? 32 : 12), j.z, 2.6);
   for (const [x, z, , , , high] of KICKS) sign(`${high} m`, x - 14, z, 3);
   const f = FIELDS.find((q) => q.ground === 'water')!;
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(f.to - f.from + 8, 54).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2f8fb0', transparent: true, opacity: 0.72, roughness: 0.12, metalness: 0.1 }));
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(f.to - f.from + 8, 54).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#3f7280', transparent: true, opacity: 0.72, roughness: 0.12, metalness: 0.1 }));
   water.position.set(west + (f.from + f.to) / 2, WATER_Y, f.z);
   out.push(water);
   return out;

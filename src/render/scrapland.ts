@@ -10,8 +10,8 @@ import { LAYER } from './surface';
 
 /** Late in the afternoon: a strong golden sun, and little light from anywhere else, so the shadows are deep. */
 export const SCRAP = {
-  haze: '#e0a878', fog: [130, 900] as [number, number], sun: ['#ffb768', 5.4] as [string, number],
-  above: '#a99fc4', below: '#b8713f', ambient: 0.85, shine: 0.42, bloom: 0.24, garage: 1.5, shafts: 0.6, heat: 0.3,
+  haze: '#cbb49e', fog: [130, 900] as [number, number], sun: ['#ffcb98', 5.0] as [string, number],
+  above: '#a5b0c8', below: '#96755c', ambient: 0.95, shine: 0.42, bloom: 0.24, garage: 1.5, shafts: 0.6, heat: 0.3,
 };
 /** The colour that only the evacuation zone has. */
 export const GREEN = '#19ff6a';
@@ -55,7 +55,7 @@ export function scrapGround(track: Track): TileLook {
       .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask, vKind; varying vec3 vW, vN;\n${rockGlsl(true)}
         // The faded paint of whatever lies on the heaps. Most of it is rust.
         vec3 junk(float id){
-          vec3 c = mix(vec3(0.40,0.19,0.11), vec3(0.72,0.34,0.15), fract(id * 7.31));
+          vec3 c = mix(vec3(0.36,0.21,0.145), vec3(0.60,0.36,0.23), fract(id * 7.31));
           c = mix(c, vec3(0.24,0.15,0.12), step(0.70, id));
           c = mix(c, vec3(0.76,0.55,0.22), step(0.80, id));
           c = mix(c, vec3(0.26,0.50,0.49), step(0.88, id));
@@ -81,7 +81,7 @@ export function scrapGround(track: Track): TileLook {
         float worn = max(vKind.x, max(vKind.y, vKind.z)) + (n1 - 0.5) * 0.45;
         vec3 hSand, hRoad;
         vec4 dSand = surface(${LAYER.sand}.0, p * 0.19, worn < 0.725, hSand), dRoad = surface(${LAYER.earth}.0, p * 0.3, worn > 0.235, hRoad);
-        vec3 col = mix(vec3(0.68,0.38,0.19), vec3(0.88,0.56,0.29), n1 * 0.5 + big * 0.6) * (1.0 + dSand.w * 0.55) * hSand;
+        vec3 col = mix(vec3(0.52,0.41,0.32), vec3(0.70,0.57,0.45), n1 * 0.5 + big * 0.6) * (1.0 + dSand.w * 0.55) * hSand;
 
         // Sheets of metal lie on top of each other, each tilted its own way. Sand has blown over some of them.
         float heap = smoothstep(0.5, 1.7, vKind.w + (n1 - 0.5) * 2.0) * smoothstep(0.68, 0.52, fb(p * 0.09 + 3.0) * 0.6 + n1 * 0.4 - (1.0 - up.y) * 0.25);
@@ -106,9 +106,9 @@ export function scrapGround(track: Track): TileLook {
         for (int i = 0; i < 4; i++) { float c = 0.9 + float(i) * 2.15; ruts = max(ruts, 1.0 - smoothstep(0.22, 0.72, abs(abs(vA + wob * 0.5) - c))); }
         float edge = (n1 - 0.5) * 0.45 + (dRoad.x - 0.5) * 0.25;
         float main1 = smoothstep(0.36, 0.60, vKind.x + edge), side1 = smoothstep(0.36, 0.60, vKind.y + edge), cut1 = smoothstep(0.36, 0.60, vKind.z + edge);
-        vec3 wayS = mix(vec3(0.42,0.29,0.21), vec3(0.58,0.41,0.29), n1 * 0.7 + n2 * 0.3) * (1.0 - ruts * 0.22);
-        vec3 wayC = mix(vec3(0.58,0.27,0.13), vec3(0.76,0.39,0.20), n1 * 0.7 + n2 * 0.3) * (1.0 - ruts * 0.24);
-        vec3 wayM = mix(vec3(0.78,0.62,0.46), vec3(0.95,0.81,0.64), n1 * 0.6 + n2 * 0.4) * mix(vec3(1.0), vec3(0.68,0.60,0.54), ruts * (0.35 + 0.5 * n1));
+        vec3 wayS = mix(vec3(0.36,0.31,0.265), vec3(0.51,0.435,0.37), n1 * 0.7 + n2 * 0.3) * (1.0 - ruts * 0.22);
+        vec3 wayC = mix(vec3(0.49,0.32,0.235), vec3(0.65,0.455,0.345), n1 * 0.7 + n2 * 0.3) * (1.0 - ruts * 0.24);
+        vec3 wayM = mix(vec3(0.65,0.57,0.49), vec3(0.81,0.74,0.65), n1 * 0.6 + n2 * 0.4) * mix(vec3(1.0), vec3(0.68,0.60,0.54), ruts * (0.35 + 0.5 * n1));
         // Oil has dripped on it for years.
         wayM *= 1.0 - 0.42 * smoothstep(0.60, 0.68, fb(p * 0.23 + 6.0) * 0.8 + n2 * 0.2) * smoothstep(7.5, 3.0, vA);
         float road = max(main1, max(side1, cut1));
@@ -205,19 +205,19 @@ export function scrapSky(): THREE.Group {
         vec3 d = normalize(vD); float h = max(d.y, 0.0), s = max(dot(d, uSun), 0.0);
         float a = atan(d.z, d.x) / 6.2831853 + 0.5, tall = d.y / max(length(d.xz), 0.001);
         float low = pow(max(dot(normalize(d.xz + 1e-5), normalize(uSun.xz)), 0.0), 2.0);
-        vec3 haze = mix(vec3(0.93,0.64,0.42), vec3(1.0,0.78,0.44), low);
-        vec3 c = mix(haze, vec3(0.80,0.74,0.62), smoothstep(0.03, 0.26, h));
-        c = mix(c, vec3(0.22,0.47,0.60), smoothstep(0.12, 0.62, h));
+        vec3 haze = mix(vec3(0.78,0.67,0.57), vec3(0.94,0.79,0.58), low);
+        vec3 c = mix(haze, vec3(0.66,0.69,0.70), smoothstep(0.03, 0.26, h));
+        c = mix(c, vec3(0.20,0.36,0.56), smoothstep(0.12, 0.62, h));
         vec2 q = d.xz / (h + 0.16) * 0.10; q = vec2(dot(q, vec2(0.86, -0.51)) * 0.35, dot(q, vec2(0.51, 0.86)));
         float veil = texture2D(uTile, q + (texture2D(uTile, q * 0.7).r - 0.5) * 0.10).r * 0.6 + texture2D(uTile, q * vec2(2.3, 3.7) + 0.4).r * 0.4;
-        c = mix(c, mix(vec3(1.0,0.76,0.56), vec3(1.0,0.90,0.66), low), smoothstep(0.46, 0.72, veil) * 0.7 * smoothstep(0.03, 0.22, h));
+        c = mix(c, mix(vec3(0.90,0.82,0.75), vec3(1.0,0.90,0.74), low), smoothstep(0.46, 0.72, veil) * 0.7 * smoothstep(0.03, 0.22, h));
         c += vec3(1.0,0.62,0.24) * (pow(s, 6.0) * 0.30 + pow(s, 48.0) * 0.5) + vec3(1.0,0.90,0.66) * smoothstep(0.9962, 0.9976, s) * 2.2;
         for (int i = 0; i < 3; i++) {
           float k = float(i);
-          vec3 dark = mix(vec3(0.26,0.13,0.11), haze, min(1.0, 0.74 - k * 0.24 + 0.3 * smoothstep(0.14, 0.0, tall)));
+          vec3 dark = mix(vec3(0.20,0.165,0.15), haze, min(1.0, 0.74 - k * 0.24 + 0.3 * smoothstep(0.14, 0.0, tall)));
           c = mix(c, dark, city(a, tall, 0.17 + k * 0.29, 0.15 - k * 0.03));
         }
-        c = mix(c, vec3(0.80,0.50,0.30), smoothstep(0.0, -0.05, d.y));
+        c = mix(c, vec3(0.61,0.50,0.41), smoothstep(0.0, -0.05, d.y));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`, { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } }));

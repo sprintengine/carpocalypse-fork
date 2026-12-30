@@ -52,7 +52,7 @@ function sleepers(track: Track, mat: THREE.Material, phone: boolean): THREE.Inst
     // Planks lie over them where the road goes across.
     if ([east, west].some((c) => abs(u - c.u) < 13 && onRoad(track, u))) continue;
     const wild = (k: number): number => noise(i * 7.31 + k * 50, k * 9.7);
-    list.push({ u, one: ['#6d4a31', '#7d583b', '#5c3e2b', '#86664a'][i * 7 % 4], m: onTrack(u).multiply(new THREE.Matrix4().makeRotationY(wild(1) * 0.04).setPosition(wild(2) * 0.09, -0.225 + wild(3) * 0.02, 0)) });
+    list.push({ u, one: ['#5e4b3c', '#6d5948', '#503f33', '#776453'][i * 7 % 4], m: onTrack(u).multiply(new THREE.Matrix4().makeRotationY(wild(1) * 0.04).setPosition(wild(2) * 0.09, -0.225 + wild(3) * 0.02, 0)) });
   }
   const piece = phone ? 1200 : 150;
   return Array.from({ length: Math.ceil(railLength() / piece) }, (_, k) => {
@@ -109,8 +109,8 @@ function bridge([from, to]: [number, number], track: Track, k: Cloth): void {
       const high = -1.45 - low;
       const rows = Math.max(1, Math.round(high / 1.1));
       for (let j = 0; j < rows; j++) q.box([6.6 + (rows - j) * 0.12, high / rows - 0.05, 2.4 + (rows - j) * 0.1], [0, low + (high * (j + 0.5)) / rows, 0], j % 2 ? TONE.stone : TONE.stone2);
-      q.box([7, 0.35, 2.7], [0, -1.5, 0], '#d9a77c');
-      for (const x of [-3, 3]) if (hasPost(u, x / 3)) q.box([0.9, 2.5, 2.5], [x, -0.2, s * 0.3], TONE.stone).box([1.2, 0.3, 2.8], [x, 1.1, s * 0.3], '#d9a77c');
+      q.box([7, 0.35, 2.7], [0, -1.5, 0], '#b89c84');
+      for (const x of [-3, 3]) if (hasPost(u, x / 3)) q.box([0.9, 2.5, 2.5], [x, -0.2, s * 0.3], TONE.stone).box([1.2, 0.3, 2.8], [x, 1.1, s * 0.3], '#b89c84');
     });
   }
   k.within(onTrack(mid), (q) => { for (const s of [-1, 1]) q.box([0.06, 1.1, 7.6], [s * 2.44, -0.45, 0], TONE.yellow, 0.08).box([0.08, 0.62, 7.2], [s * 2.45, -0.45, 0], TONE.black); });
@@ -140,7 +140,7 @@ function mouth(track: Track, end: 'west' | 'east', k: Cloth, phone: boolean): TH
         let x = free;
         for (let i = 0; x < 9.6; i++) {
           const w = min(9.8 - x, 1.5 + 0.8 * abs(noise(i * 3.3 + j * 7.1, s * 4 + j)));
-          q.box([w - 0.05, tall - 0.05, 2.2 + 0.35 * noise(i * 5.1, j * 3.7 + s)], [s * (x + w / 2), y, -out * 0.9], [TONE.stone, TONE.stone2, '#b97a55', '#d49c70'][(i * 3 + j * 5 + (s > 0 ? 1 : 0)) % 4]);
+          q.box([w - 0.05, tall - 0.05, 2.2 + 0.35 * noise(i * 5.1, j * 3.7 + s)], [s * (x + w / 2), y, -out * 0.9], [TONE.stone, TONE.stone2, '#987a66', '#b0937a'][(i * 3 + j * 5 + (s > 0 ? 1 : 0)) % 4]);
           x += w;
         }
       }
@@ -150,10 +150,10 @@ function mouth(track: Track, end: 'west' | 'east', k: Cloth, phone: boolean): TH
     for (let i = 0; i < n; i++) {
       const a = PI * ((i + 0.5) / n);
       const [x, y] = [cos(a) * (half + 0.5), high - half * 0.92 + sin(a) * (half * 0.92 + 0.5)];
-      q.box([1.35, i === 6 ? 1.75 : 1.18, 2.9], [x, y, -out * 0.72], i % 2 ? '#dba57b' : '#c28860', 0, [0, 0, a]);
+      q.box([1.35, i === 6 ? 1.75 : 1.18, 2.9], [x, y, -out * 0.72], i % 2 ? '#b99d85' : '#a1826b', 0, [0, 0, a]);
     }
-    for (const s of [-1, 1]) q.box([1.25, high - half * 0.92 + 0.8, 2.9], [s * (half + 0.5), (high - half * 0.92 - 0.8) / 2, -out * 0.72], '#cf9569');
-    q.box([20.4, 0.7, 3.1], [0, 12, -out * 0.8], '#dba57b');
+    for (const s of [-1, 1]) q.box([1.25, high - half * 0.92 + 0.8, 2.9], [s * (half + 0.5), (high - half * 0.92 - 0.8) / 2, -out * 0.72], '#ab8d75');
+    q.box([20.4, 0.7, 3.1], [0, 12, -out * 0.8], '#b99d85');
     // Old timber before it, as in a mine.
     const z = out * 1.3;
     for (const s of [-1, 1]) q.rod(0.36, [s * (half + 0.75), -0.6, z], [s * (half + 0.3), high + 0.9, z], TONE.dark, 0, 7).rod(0.2, [s * (half + 0.4), high - 1.9, z], [s * (half - 1.9), high + 0.8, z], TONE.wood, 0, 5);

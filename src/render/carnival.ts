@@ -13,8 +13,8 @@ import { LAYER, wetness } from './surface';
 
 /** A clear night over a fair. The moon gives plenty of blue light, so that everybody can read the road, and the bulbs colour the haze. */
 export const CARNIVAL = {
-  haze: '#3d3a78', fog: [70, 900] as [number, number], sun: ['#c4d0ff', 3.3] as [string, number],
-  above: '#7f8fe0', below: '#8a5a9c', ambient: 2.5, shine: 0.95, bloom: 0.25, garage: 1.5, bulbs: 7, shafts: 0, heat: 0,
+  haze: '#2f3448', fog: [70, 900] as [number, number], sun: ['#ccd8f6', 3.1] as [string, number],
+  above: '#8492ba', below: '#6c6068', ambient: 2.3, shine: 0.95, bloom: 0.25, garage: 1.5, bulbs: 7, shafts: 0, heat: 0,
 };
 /** The bulbs of the whole fair have these colours, one after the other. */
 export const BULB = ['#ff4fa0', '#38e1ee', '#ffd23c'] as const;
@@ -27,10 +27,10 @@ export function carnivalSky(): THREE.Group {
     void main(){
       vec3 d = normalize(vD); float h = d.y;
       vec2 way = normalize(d.xz + 1e-5);
-      vec3 c = mix(vec3(0.175,0.20,0.45), vec3(0.055,0.075,0.23), smoothstep(0.03, 0.62, h));
+      vec3 c = mix(vec3(0.16,0.19,0.30), vec3(0.055,0.072,0.145), smoothstep(0.03, 0.62, h));
       // The bulbs shine into the haze: pink and violet all round, and a little gold right above the hills.
       float round = atan(d.z, d.x), turn = 0.5 + 0.14 * sin(round * 2.0 + 0.7) + 0.10 * sin(round * 5.0 + 2.0);
-      c += mix(vec3(0.34,0.10,0.33), vec3(0.10,0.21,0.36), smoothstep(0.35, 0.65, turn)) * exp(-max(h, 0.0) * 7.5) * 0.95;
+      c += mix(vec3(0.27,0.17,0.18), vec3(0.14,0.18,0.24), smoothstep(0.35, 0.65, turn)) * exp(-max(h, 0.0) * 7.5) * 0.95;
       c += vec3(0.32,0.17,0.10) * exp(-max(h, 0.0) * 17.0) * 0.55;
       // Stars, each in a square of its own. A few of them twinkle.
       vec2 q = vec2(atan(d.z, d.x) * 28.0, h * 46.0), id = floor(q), at = fract(q) - 0.5;
@@ -43,17 +43,17 @@ export function carnivalSky(): THREE.Group {
       vec2 m = vec2(dot(d, side), dot(d, up)) / 0.082; float l = length(m), ahead = step(0.0, dot(d, to));
       float seas = smoothstep(0.42, 0.62, texture2D(uTile, m * 0.045 + 0.21).r * 0.7 + texture2D(uTile, m * 0.11 + 0.6).r * 0.3);
       vec3 moon = mix(vec3(1.0,0.97,0.86), vec3(0.80,0.80,0.84), seas * 0.75) * (1.0 - 0.28 * l * l);
-      c += vec3(0.42,0.45,0.70) * (exp(-l * 0.75) * 0.75 + exp(-l * 0.22) * 0.22) * ahead;
+      c += vec3(0.42,0.45,0.56) * (exp(-l * 0.75) * 0.75 + exp(-l * 0.22) * 0.22) * ahead;
       c = mix(c, moon * 1.12, smoothstep(1.0, 0.965, l) * ahead);
       // Thin clouds, and the moon behind them.
       vec2 k = d.xz / (max(h, 0.0) + 0.16) * 0.05;
       float cloud = smoothstep(0.50, 0.74, texture2D(uTile, k * vec2(0.6, 1.5) + uT * vec2(0.0006, 0.0002)).r * 0.6 + texture2D(uTile, k * vec2(1.7, 3.6) + uT * vec2(0.0011, 0.0003)).r * 0.4);
-      c = mix(c, vec3(0.30,0.27,0.52) + vec3(0.40,0.40,0.46) * exp(-l * 0.35) * ahead, cloud * smoothstep(0.04, 0.16, h) * smoothstep(0.75, 0.3, h) * 0.55);
+      c = mix(c, vec3(0.25,0.26,0.35) + vec3(0.40,0.40,0.46) * exp(-l * 0.35) * ahead, cloud * smoothstep(0.04, 0.16, h) * smoothstep(0.75, 0.3, h) * 0.55);
       // Two rows of hills. The far one is lost in the haze.
       float far1 = 0.050 + 0.055 * texture2D(uTile, way * 0.23).r + 0.010 * texture2D(uTile, way * 1.3).r, near1 = 0.018 + 0.052 * texture2D(uTile, way * 0.31 + 0.5).r + 0.008 * texture2D(uTile, way * 2.3).r;
       float px = fwidth(h) + 1e-4;
-      c = mix(c, vec3(0.20,0.17,0.40), smoothstep(far1 + px, far1 - px, h));
-      c = mix(c, vec3(0.115,0.11,0.27), smoothstep(near1 + px, near1 - px, h));
+      c = mix(c, vec3(0.145,0.155,0.235), smoothstep(far1 + px, far1 - px, h));
+      c = mix(c, vec3(0.075,0.080,0.125), smoothstep(near1 + px, near1 - px, h));
       gl_FragColor = vec4(pow(c, vec3(2.0)), 1.0);
       #include <colorspace_fragment>
     }`, { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() }, uT: clock }));
@@ -128,25 +128,25 @@ export function carnivalGround(track: Track, pools: Pool[]): TileLook {
         float edge = min(vEdge.x, min(vEdge.y, vEdge.z)) + wob, road = smoothstep(soft, -soft, edge), kerb = smoothstep(soft, -soft, edge - 0.85);
         vec3 hGrass, hRoad;
         vec4 dGrass = surface(${LAYER.grass}.0, p * 0.17, road < 1.0, hGrass), dRoad = surface(${LAYER.tar}.0, p * 0.3, kerb + path > 0.0, hRoad);
-        vec3 col = mix(vec3(0.135,0.265,0.300), vec3(0.235,0.405,0.360), n2 * 0.45 + big * 0.55) * (1.0 + dGrass.w * 0.55) * hGrass;
+        vec3 col = mix(vec3(0.20,0.265,0.17), vec3(0.34,0.42,0.255), n2 * 0.45 + big * 0.55) * (1.0 + dGrass.w * 0.55) * hGrass;
         // The lawns are mown in wide stripes, and the hills round the fair are wild and violet.
         col *= 0.94 + 0.12 * smoothstep(0.45, 0.55, abs(fract((p.x + p.y * 0.35) / 14.0) - 0.5) * 2.0) * close;
-        col = mix(col, vec3(0.185,0.165,0.36) * (0.75 + 0.6 * n1), smoothstep(15.0, 24.0, vW.y + (big - 0.5) * 6.0) * 0.85);
+        col = mix(col, vec3(0.20,0.225,0.18) * (0.75 + 0.6 * n1), smoothstep(15.0, 24.0, vW.y + (big - 0.5) * 6.0) * 0.85);
         // Mud and reeds round the pond.
-        col = mix(col, mix(vec3(0.15,0.15,0.20), vec3(0.24,0.23,0.26), n2), vLamp.w * smoothstep(0.02, 0.16, steep + vLamp.w * 0.05));
-        col = mix(col, mix(vec3(0.33,0.30,0.44), vec3(0.46,0.42,0.55), n1 * 0.6 + n2 * 0.4) * (1.0 + dRoad.w * 0.8) * hRoad, path * 0.92);
+        col = mix(col, mix(vec3(0.17,0.15,0.13), vec3(0.27,0.24,0.21), n2), vLamp.w * smoothstep(0.02, 0.16, steep + vLamp.w * 0.05));
+        col = mix(col, mix(vec3(0.38,0.35,0.32), vec3(0.52,0.48,0.43), n1 * 0.6 + n2 * 0.4) * (1.0 + dRoad.w * 0.8) * hRoad, path * 0.92);
         float main1 = smoothstep(soft, -soft, vEdge.x), cut1 = smoothstep(soft, -soft, vEdge.z);
         // A dark line of dirt on the outside makes the kerb stand out from the lawn.
         col *= 1.0 - 0.45 * smoothstep(2.2, 0.8, edge) * (1.0 - road);
         float bricks = 0.86 + 0.14 * smoothstep(0.36, 0.64, n2) - 0.10 * dRoad.w;
-        col = mix(col, vec3(0.80,0.78,0.92) * bricks, kerb);
+        col = mix(col, vec3(0.78,0.77,0.75) * bricks, kerb);
         if (road > 0.0) {
           float ruts = 0.0;
           for (int i = 0; i < 4; i++) { float c = 0.9 + float(i) * 2.15; ruts = max(ruts, 1.0 - smoothstep(0.22, 0.85, abs(abs(vA + (big - 0.5) * 2.0) - c))); }
           // The main road is grey-blue tar, the ways round are lilac, the one to the clown is red, and the ghost train is violet.
-          vec3 wayM = mix(vec3(0.335,0.340,0.455), vec3(0.420,0.425,0.545), n1 * 0.55 + n2 * 0.45);
-          vec3 wayS = mix(vec3(0.440,0.420,0.610), vec3(0.560,0.530,0.730), n1 * 0.55 + n2 * 0.45);
-          vec3 wayC = p.x > 0.0 ? mix(vec3(0.62,0.15,0.22), vec3(0.78,0.23,0.30), n1) : mix(vec3(0.30,0.18,0.42), vec3(0.42,0.26,0.56), n1);
+          vec3 wayM = mix(vec3(0.31,0.31,0.325), vec3(0.40,0.40,0.41), n1 * 0.55 + n2 * 0.45);
+          vec3 wayS = mix(vec3(0.44,0.42,0.42), vec3(0.57,0.55,0.54), n1 * 0.55 + n2 * 0.45);
+          vec3 wayC = p.x > 0.0 ? mix(vec3(0.50,0.17,0.18), vec3(0.64,0.26,0.26), n1) : mix(vec3(0.27,0.21,0.32), vec3(0.38,0.30,0.44), n1);
           vec3 way = mix(mix(wayS, wayC, cut1), wayM, main1) * (1.0 - ruts * 0.13) * (1.0 + dRoad.w * 0.42) * hRoad;
           col = mix(col, way, road);
         }

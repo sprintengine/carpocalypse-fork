@@ -26,7 +26,7 @@ function iron(flat: boolean, cold: boolean): THREE.MeshStandardMaterial {
         float rust = smoothstep(0.44, 0.60, n1 * 0.65 + n2 * 0.35);
         ${cold ? /* glsl */ `
         // In the cold it is wood, with snow that has blown against it.
-        diffuseColor.rgb = mix(vec3(0.20, 0.095, 0.042), vec3(0.34, 0.175, 0.080), n2) * (0.35 + diffuseColor.r * 9.0) * (0.75 + 0.5 * n1);
+        diffuseColor.rgb = mix(vec3(0.140, 0.092, 0.062), vec3(0.260, 0.180, 0.125), n2) * (0.35 + diffuseColor.r * 9.0) * (0.75 + 0.5 * n1);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.86, 0.95), ${flat ? 'smoothstep(0.42, 0.56, n1 * 0.65 + n2 * 0.35) * 0.85' : 'max(smoothstep(0.45, 0.9, vUp), rust * 0.35)'});` : 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.085, 0.028) * (0.6 + n2 * 0.9), rust * 0.8) * (0.72 + 0.56 * n2);'}
         ${flat ? /* glsl */ `
         // Seams and bolts between the sheets.

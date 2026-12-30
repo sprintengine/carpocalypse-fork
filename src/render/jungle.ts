@@ -12,14 +12,15 @@ import { fallMaterial, type Soil } from './land';
 import { crown, Leaves, plain, plantMaterial } from './plants';
 import { noiseTile, rockMaterial, type Shade, type Stone, SUN_DIR, withLight } from './rock';
 import type { Tint } from './water';
+import { hasLand } from './real/load';
 import { join } from './weld';
 
 /** The look of a flooded jungle late in the afternoon: warm light between giant trees, wet red mud and green water. */
 export const JUNGLE = {
-  haze: '#8f9e8a', fog: [40, 640] as [number, number], sun: ['#ffd092', 5] as [string, number],
-  above: '#b9d2cf', below: '#7a6540', ambient: 1.75, shine: 0.7, bloom: 0.24, garage: 1.3, shafts: 0.4, heat: 0,
+  haze: '#96a196', fog: [40, 640] as [number, number], sun: ['#ffdcae', 4.8] as [string, number],
+  above: '#b9d2cf', below: '#6c6550', ambient: 1.75, shine: 0.7, bloom: 0.24, garage: 1.3, shafts: 0.4, heat: 0,
 };
-export const MURKY: Tint = { shallow: '0.18, 0.30, 0.14', deep: '0.03, 0.14, 0.08', low: '0.74, 0.70, 0.50', high: '0.26, 0.38, 0.32', land: ['0.04, 0.15, 0.05', '0.12, 0.18, 0.08'] };
+export const MURKY: Tint = { shallow: '0.21, 0.25, 0.14', deep: '0.05, 0.10, 0.07', low: '0.74, 0.70, 0.50', high: '0.26, 0.38, 0.32', land: ['0.04, 0.15, 0.05', '0.12, 0.18, 0.08'] };
 
 /** What people need not see from far away. */
 export const UNDERGROWTH = ['broad', 'fern', 'bloom', 'barrels'];
@@ -32,8 +33,8 @@ export function jungleSoil(track: Track): Soil {
   const masks = track.masks.slice();
   for (let k = 0; k < masks.length; k += 4) masks[k + 1] = Math.max(masks[k + 1], masks[k] * 0.85);
   return {
-    grass: ['0.07,0.17,0.05', '0.20,0.40,0.10'], dirt: ['0.42,0.21,0.10', '0.66,0.38,0.20'], loose: '0.72,0.44,0.24', mud: ['0.24,0.11,0.05', '0.52,0.27,0.14'],
-    pool: '0.13,0.09,0.05', shore: '0.40,0.27,0.13', wet: 0.065, stone: '0.46,0.50,0.56', moss: 0.8, masks,
+    grass: ['0.11,0.145,0.07', '0.25,0.31,0.14'], dirt: ['0.33,0.24,0.17', '0.52,0.40,0.30'], loose: '0.56,0.44,0.33', mud: ['0.19,0.135,0.10', '0.39,0.29,0.22'],
+    pool: '0.13,0.09,0.05', shore: '0.33,0.27,0.18', wet: 0.065, stone: '0.46,0.50,0.56', moss: 0.8, masks,
   };
 }
 
@@ -131,7 +132,7 @@ function cluster(phone: boolean): THREE.BufferGeometry {
 
 /** Leaves on a string that hangs down from a place. */
 function vine(leaves: Leaves, r: () => number, at: Pt, long: number, size: number): void {
-  const [dark, light] = [new THREE.Color('#12441a'), new THREE.Color('#58a034')];
+  const [dark, light] = [new THREE.Color('#22391c'), new THREE.Color('#66863f')];
   for (let d = size * 0.4; d < long; d += size * 0.6) {
     const a = r() * 6.3;
     const s = size * (0.7 + r() * 0.5) * (1 - (d / long) * 0.45);
@@ -150,8 +151,8 @@ function canopyGeometry(variant: number, phone: boolean): THREE.BufferGeometry {
     const far = 13 + r() * 7;
     balls.push({ at: [cos(a) * far, 48 + r() * 7, sin(a) * far], r: 7.5 + r() * 3 });
   }
-  const [dark, light] = [['#165a1a', '#80d03c'], ['#125022', '#62bc40']][variant];
-  crown(out, { balls, mid: [0, 48, 0], tall: 17, dark, light, count: phone ? 20 : 38, size: phone ? 8 : 6.6, flat: 0.55, seed: variant + 70 });
+  const [dark, light] = [['#24401c', '#8aa552'], ['#1f3a20', '#74934f']][variant];
+  crown(out, { balls, mid: [0, 48, 0], tall: 17, dark, light, count: phone ? 20 : hasLand() ? 90 : 38, size: phone ? 8 : hasLand() ? 4.3 : 6.6, flat: 0.55, seed: variant + 70 });
   const leaves = new Leaves();
   for (let i = 0; i < (phone ? 4 : 8); i++) {
     const [a, far] = [r() * 6.3, 3.5 + r() * 12];
@@ -195,7 +196,7 @@ export function jungleGeometry(kind: PropKind, variant: number, phone: boolean):
   const rust = ['#7a3a1c', '#8e4a22', '#5c2f1a'];
   if (kind === 'broad' || kind === 'bloom') {
     const [pos, col]: number[][] = [[], []];
-    const [low, high] = [['#0b3f12', '#4fae34'], ['#124c16', '#78c43c']][variant % 2].map((c) => new THREE.Color(c));
+    const [low, high] = [['#1b3418', '#5f8a3e'], ['#26401c', '#7d9a48']][variant % 2].map((c) => new THREE.Color(c));
     const n = phone ? 6 : kind === 'bloom' ? 7 : 9;
     for (let i = 0; i < n; i++) leaf(pos, col, i * 2.4 + r() * 0.5, 1.7 + r() * 1.1, 0.34 + r() * 0.16, 0.6 + (i / n) * 0.75, low, high);
     out.push(leafy(pos, col));
@@ -207,7 +208,7 @@ export function jungleGeometry(kind: PropKind, variant: number, phone: boolean):
     }
   } else if (kind === 'fern') {
     const leaves = new Leaves();
-    const [dark, light] = [['#124a18', '#52a83c'], ['#1a5216', '#74b83c']][variant % 2].map((c) => new THREE.Color(c));
+    const [dark, light] = [['#23401e', '#5f8a44'], ['#2b451e', '#7a964a']][variant % 2].map((c) => new THREE.Color(c));
     for (let i = 0; i < (phone ? 8 : 13); i++) {
       const a = i * 2.4 + r() * 0.4;
       const up = 0.35 + (i % 3) * 0.3;
@@ -438,26 +439,26 @@ function ropeBridge(track: Track): THREE.Object3D[] {
   for (let i = 0; i <= count; i++) {
     const f = (i / count) * (samples.length - 1);
     const p = samples[Math.min(samples.length - 1, Math.floor(f))];
-    k.plate([half * 2 + r() * 0.5, 0.16, 0.54], at(f, (r() - 0.5) * 0.3, -0.07 - r() * 0.03), ['#6b4a2c', '#7d5a36', '#5a3e26', '#8a6a42'][Math.floor(r() * 4)], 'matte', [0, Math.atan2(p.tx, p.tz) + (r() - 0.5) * 0.03, (r() - 0.5) * 0.02]);
+    k.plate([half * 2 + r() * 0.5, 0.16, 0.54], at(f, (r() - 0.5) * 0.3, -0.07 - r() * 0.03), ['#6a5a48', '#7a6a55', '#564839', '#857460'][Math.floor(r() * 4)], 'matte', [0, Math.atan2(p.tx, p.tz) + (r() - 0.5) * 0.03, (r() - 0.5) * 0.02]);
   }
   const posts = Math.round((count * 0.62) / 9);
   for (const side of [-1, 1]) {
     const o = side * (half - 0.1);
     for (const [y, sag, thick] of [[1.25, 0.28, 0.11], [0.62, 0.2, 0.075], [-0.2, 0, 0.13]]) {
       const pts = Array.from({ length: posts * 6 + 1 }, (_, i) => new THREE.Vector3(...at((i / (posts * 6)) * (samples.length - 1), o, y - sag * sin(((i % 6) / 6) * PI))));
-      k.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), posts * 6, thick, 6), '#d9a83a');
+      k.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), posts * 6, thick, 6), '#ae9568');
     }
     for (let i = 0; i <= posts; i++) {
       const end = i === 0 || i === posts;
       const [x, y, z] = at((i / posts) * (samples.length - 1), o + side * (end ? 0.35 : 0.1), 0);
       k.cyl(end ? 0.34 : 0.13, end ? 6.4 : 2, [x, y + (end ? 0.9 : 0.5), z], end ? '#5e4128' : '#6e4e30', 'matte', [0, 0, 0], 8, end ? 0.27 : 0.11);
-      k.cyl(end ? 0.4 : 0.18, end ? 0.7 : 0.2, [x, y + (end ? 1.3 : 1.25), z], '#d9a83a', 'matte', [0, 0, 0], 8);
-      if (end) k.cyl(0.38, 0.4, [x, y + 3.6, z], '#d9a83a', 'matte', [0, 0, 0], 8);
+      k.cyl(end ? 0.4 : 0.18, end ? 0.7 : 0.2, [x, y + (end ? 1.3 : 1.25), z], '#ae9568', 'matte', [0, 0, 0], 8);
+      if (end) k.cyl(0.38, 0.4, [x, y + 3.6, z], '#ae9568', 'matte', [0, 0, 0], 8);
       // A long rope holds each end of the bridge from the top of its post.
-      if (end) k.add(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(x, y + 3.6, z), new THREE.Vector3(...at(i ? samples.length - 1 - 7 : 7, o, 1.1))), 1, 0.08, 5), '#c9962e');
+      if (end) k.add(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(x, y + 3.6, z), new THREE.Vector3(...at(i ? samples.length - 1 - 7 : 7, o, 1.1))), 1, 0.08, 5), '#a08552');
       if (i < posts) for (const t of [0.25, 0.5, 0.75]) {
         const [vx, vy, vz] = at(((i + t) / posts) * (samples.length - 1), o, 0.4);
-        k.cyl(0.035, 1.1, [vx, vy, vz], '#b88a34', 'matte', [0, 0, 0], 4);
+        k.cyl(0.035, 1.1, [vx, vy, vz], '#94794a', 'matte', [0, 0, 0], 4);
       }
     }
   }
@@ -593,15 +594,15 @@ export function jungleSky(): THREE.Group {
   const g = new THREE.Group();
   g.add(dome(/* glsl */ `varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile;
     void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.0);
-      vec3 c = mix(vec3(0.66,0.66,0.54), vec3(0.36,0.54,0.60), smoothstep(0.02, 0.75, h));
+      vec3 c = mix(vec3(0.70,0.71,0.64), vec3(0.38,0.52,0.62), smoothstep(0.02, 0.75, h));
       float cloud = texture2D(uTile, d.xz / (h + 0.2) * 0.09).r * 0.65 + texture2D(uTile, d.xz / (h + 0.2) * 0.31).r * 0.35;
-      c = mix(c, vec3(0.90,0.86,0.76), smoothstep(0.48, 0.72, cloud) * 0.6);
+      c = mix(c, vec3(0.90,0.88,0.82), smoothstep(0.48, 0.72, cloud) * 0.6);
       float s = max(dot(d, uSun), 0.0);
       c += vec3(1.0,0.76,0.36) * (pow(s, 5.0) * 0.30 + pow(s, 60.0) * 0.7);
       gl_FragColor = vec4(c, 1.0);
       #include <colorspace_fragment>
     }`, { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } }));
-  for (const [far, tall, colour, seed] of [[900, 150, '#94a294', 3], [640, 90, '#6f8670', 8]] as const) {
+  for (const [far, tall, colour, seed] of [[900, 150, '#9ba69d', 3], [640, 90, '#7a8a7a', 8]] as const) {
     const n = 480;
     const rows = [0, 1].map((up) => Array.from({ length: n }, (_, i): Pt => {
       const a = (i / n) * 2 * PI;

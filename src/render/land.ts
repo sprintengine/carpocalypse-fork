@@ -185,18 +185,15 @@ function ring(parts: THREE.BufferGeometry[], mat: THREE.Material): THREE.Group {
   return all;
 }
 
-/** Blue sky, puffy clouds and far-off mesas, so that the canyon does not end at its walls. */
-export function buildSky(mesa = true): THREE.Group {
-  const g = new THREE.Group();
-  g.add(dome(/* glsl */ `
-    varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile; uniform float uGrey;
+/** The colour of the sky on a fine day, with clouds that turn grey when it rains. It needs `uSun`, `uTile` and `uGrey`. */
+export const skyGlsl = (): string => /* glsl */ `
     // How thick the clouds are at a place on a flat ceiling far above.
     float cloud(vec2 p){
       vec2 q = p + (vec2(texture2D(uTile, p * 1.7).r, texture2D(uTile, p * 1.7 + 0.4).r) - 0.5) * 0.05;
       float big = texture2D(uTile, q * 0.45).r, n = big * 0.5 + texture2D(uTile, q * 1.3 + 0.2).r * 0.27 + texture2D(uTile, q * 3.1 + 0.6).r * 0.14 + texture2D(uTile, q * 7.3).r * 0.09;
       return smoothstep(0.52, 0.80, n + (big - 0.5) * 0.35);
     }
-    void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.0);
+    vec3 heaven(vec3 d){ float h = max(d.y, 0.0);
       vec3 c = mix(vec3(0.69,0.78,0.84), vec3(0.11,0.27,0.55), pow(smoothstep(0.0, 0.70, h), 0.62));
       float low = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uSun.x, 0.0, uSun.z))), 0.0), 2.0) * (1.0 - smoothstep(0.0, 0.5, h));
       c = mix(c, vec3(0.93,0.86,0.74), low * 0.6);
@@ -211,7 +208,17 @@ export function buildSky(mesa = true): THREE.Group {
       vec3 puff = mix(vec3(0.60,0.68,0.80), vec3(1.0,0.985,0.95), clamp(0.72 + shade * 1.1 - thick * 0.42, 0.0, 1.0)) + vec3(1.0,0.75,0.45) * pow(s, 5.0) * 0.35 * (1.0 - thick * 0.6);
       puff = mix(puff, vec3(0.30,0.33,0.37) * (0.8 + shade), uGrey);
       c = mix(c, puff, thick * 0.94 * smoothstep(0.03, 0.20, h));
-      gl_FragColor = vec4(c, 1.0);
+      return c;
+    }`;
+
+/** Blue sky, puffy clouds and far-off mesas, so that the canyon does not end at its walls. */
+export function buildSky(mesa = true): THREE.Group {
+  const g = new THREE.Group();
+  g.add(dome(/* glsl */ `
+    varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile; uniform float uGrey;
+${skyGlsl()}
+    void main(){
+      gl_FragColor = vec4(heaven(normalize(vD)), 1.0);
       #include <colorspace_fragment>
     }`, { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() }, uGrey: GREY }));
   const r = rng(5);
