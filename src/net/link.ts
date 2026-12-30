@@ -2,6 +2,7 @@ import type { Bite } from '../sim/cast';
 import type { Fit, Fits, Spare } from '../sim/addons';
 import { swapped } from '../sim/pit';
 import type { Gear } from '../sim/gear';
+import type { Harm } from '../sim/harm';
 import type { MapId, Mode } from '../sim/maps';
 import type { Choice } from './ballot';
 import { racing } from '../sim/out';
@@ -55,10 +56,10 @@ const browser = (): Surroundings => ({
 export class Link {
   lobby: Lobby | null = null;
   /** What the party has picked for its own room, for when it comes back there from an open match. */
-  private own: { plan: Choice[]; turn: number; bots: Bite } | null = null;
+  private own: { plan: Choice[]; turn: number; bots: Bite; harm: Harm } | null = null;
   onRoom: (l: Lobby) => void = () => {};
   /** `late` are the people who have taken over a bot since the start. */
-  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], faces: string[], fuel: number, mode: Mode, fits: Fit[], sides: number[]) => void = () => {};
+  onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], faces: string[], fuel: number, mode: Mode, fits: Fit[], sides: number[], harm: Harm) => void = () => {};
   /** These fences are down. */
   onFences: (broken: number[]) => void = () => {};
   onAwards: (awards: Award[]) => void = () => {};
@@ -108,7 +109,7 @@ export class Link {
   private counting = false;
 
   /** `map`, `bots` and `mode` are what a new room starts with. */
-  constructor(private kind: VehicleKind, private readonly map: MapId, private readonly at: Surroundings = browser(), private name = '', private gear: Gear = {}, private readonly bots: Bite = 'carnage', private face?: Face, private readonly mode?: Mode, private fits: Fits = {}) {}
+  constructor(private kind: VehicleKind, private readonly map: MapId, private readonly at: Surroundings = browser(), private name = '', private gear: Gear = {}, private readonly bots: Bite = 'carnage', private face?: Face, private readonly mode?: Mode, private fits: Fits = {}, private readonly harm?: Harm) {}
 
   /** Makes a new party, or joins the one with this code. */
   open(code?: string): void {
@@ -163,7 +164,7 @@ export class Link {
       // Whatever this page has said about watching may have got lost.
       this.watched = null;
       const token = (this.code && this.at.kept.getItem(`room-${this.code}`)) || undefined;
-      this.ask({ t: 'join', code: this.code, match: this.lobby?.match ?? undefined, token, kind: this.kind, map: this.lobby?.map ?? this.map, mode: this.lobby?.mode ?? this.mode, bots: this.lobby?.bots ?? this.bots, ...(this.lobby?.match === null ? { plan: this.own?.plan, turn: this.own?.turn } : {}), name: this.name, gear: this.gear, fits: this.fits, face: this.face });
+      this.ask({ t: 'join', code: this.code, match: this.lobby?.match ?? undefined, token, kind: this.kind, map: this.lobby?.map ?? this.map, mode: this.lobby?.mode ?? this.mode, bots: this.lobby?.bots ?? this.bots, harm: this.lobby?.harm ?? this.harm, ...(this.lobby?.match === null ? { plan: this.own?.plan, turn: this.own?.turn } : {}), name: this.name, gear: this.gear, fits: this.fits, face: this.face });
     };
     ws.onmessage = (e) => {
       if (ws !== this.ws) return;
@@ -207,7 +208,7 @@ export class Link {
     if (m.t === 'room') {
       this.tries = 0;
       this.lobby = m;
-      if (m.match === null) this.own = { plan: m.plan, turn: m.turn, bots: m.bots };
+      if (m.match === null) this.own = { plan: m.plan, turn: m.turn, bots: m.bots, harm: m.harm };
       this.code = m.code;
       if (!m.racing) this.left = null;
       this.kind = m.kinds[m.you];
@@ -224,7 +225,7 @@ export class Link {
       }
       // They went back while the connection was down, so the server has not heard of it.
       if (m.seed === this.left) return this.ask({ t: 'back', seed: m.seed });
-      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late, m.faces, m.fuel, m.mode, m.fits, m.sides);
+      this.onStart(m.seed, m.kinds, m.you, m.map, m.names, m.gears, m.bots, m.late, m.faces, m.fuel, m.mode, m.fits, m.sides, m.harm);
     } else if (m.t === 'now') {
       if (!this.race) return;
       // This already counts the bombs of all the messages before it.
@@ -297,6 +298,11 @@ export class Link {
 
   pickBots(bots: Bite): void {
     this.ask({ t: 'bots', bots });
+  }
+
+  /** What crashes do, for everybody in the party. */
+  pickHarm(harm: Harm): void {
+    this.ask({ t: 'harm', harm });
   }
 
   /** Puts another game behind the ones that the party plays. */

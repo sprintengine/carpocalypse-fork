@@ -200,6 +200,10 @@
             <label>{{page.music}} <input data-part="music" type="range" /><output></output></label>
             <label>{{page.sounds}} <input data-part="sounds" type="range" /><output></output></label>
             <button id="gas" class="switch" data-on="{{page.on}}" data-off="{{page.off}}" hidden>{{page.autoGas}}</button>
+            <h3>{{page.damage}}</h3>
+            <div id="harm" class="levels" role="group" aria-label="{{page.damage}}"></div>
+            <p id="about-harm" role="status"></p>
+            <button id="blood" class="switch" data-on="{{page.on}}" data-off="{{page.off}}">{{page.blood}}</button>
           </div>
           <div id="looks" role="tabpanel" aria-label="{{page.graphics}}">
             <div id="levels" class="levels" role="group" aria-label="{{page.graphics}}"></div>

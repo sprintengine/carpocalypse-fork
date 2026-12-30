@@ -5,7 +5,7 @@ import { DT, initPhysics, Race } from '../src/sim/race';
 import { RIDE } from '../src/sim/ride';
 import type { Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
-import { CHOPPER, G_WORLD, GRAVITY, SPECS, Vehicle, type Controls } from '../src/sim/vehicle';
+import { CHOPPER, G_WORLD, GRAVITY, KINDS, RACING, RACING_CHOPPER, SPECS, Vehicle, type Controls } from '../src/sim/vehicle';
 import { SADDLE } from '../src/sim/weight';
 import { HOME, racing } from './network';
 
@@ -85,4 +85,18 @@ test('the server and every screen know who rides which bike', () => {
   const server = who([...net.rooms.values()][0]['race']!);
   expect(server.slice(0, 2)).toEqual(['black', 'hellhound']);
   for (const f of friends) expect(who(f.race!)).toEqual(server);
+});
+
+test('a bike drives with its numbers for a race there, whatever its shape, and not in an arena', () => {
+  for (const [mode, map, usual, long] of [['race', 'canyon', RACING.bike, RACING_CHOPPER], ['flags', 'ember', SPECS.bike, CHOPPER]] as const) {
+    const race = new Race(trackOf(map), ['bike', 'bike'], 1, 1, 2, undefined, mode, undefined, [{}, { frame: 'chopper' }]);
+    race.step();
+    expect(race.racers[0].vehicle.spec).toBe(usual);
+    expect(race.racers[1].vehicle.spec).toBe(long);
+    race.dispose();
+  }
+});
+
+test('the bike has the highest top speed in a race, and the buggy the second highest', () => {
+  expect([...KINDS].sort((a, b) => RACING[b].vmax - RACING[a].vmax).slice(0, 2)).toEqual(['bike', 'buggy']);
 });

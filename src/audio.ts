@@ -19,6 +19,9 @@ export interface Driving {
   sliding: number;
   grounded: boolean;
   surface: Surface;
+  /** How far the fire has eaten into the tyres, from 0 to 1, and whether they have popped. */
+  burnt: number;
+  flat: boolean;
 }
 
 /** Each of these has a few versions, so that nothing sounds the same twice in a row. */
@@ -43,6 +46,82 @@ interface Loop { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilte
 /** How long a recording that did not arrive is left alone, in milliseconds. It gets longer every time. */
 const AGAIN = 10_000;
 
+/** A windscreen that breaks: a short crack, and then many small pieces that ring as they fall. */
+function shards(rate: number): Float32Array {
+  const wave = new Float32Array(rate);
+  for (let i = 0; i < rate * 0.05; i++) wave[i] += (Math.random() * 2 - 1) * Math.exp(-i / (rate * 0.012)) * 0.7;
+  for (let k = 0; k < 34; k++) {
+    const [at, tone, loud] = [Math.floor(rate * 0.5 * Math.random() ** 1.6), 2600 + Math.random() * 5200, 0.05 + Math.random() * 0.12];
+    for (let i = 0; at + i < wave.length && i < rate * 0.16; i++) wave[at + i] += Math.sin((i / rate) * tone * Math.PI * 2) * loud * Math.exp(-i / (rate * 0.03));
+  }
+  return wave;
+}
+
+/** Metal that is pulled straight again: low creaks, and the clicks of a ratchet. */
+function mending(rate: number, seconds: number): Float32Array {
+  const wave = new Float32Array(Math.ceil(rate * seconds));
+  let low = 0;
+  for (let i = 0; i < wave.length; i++) {
+    const t = i / rate;
+    const creak = Math.max(0, Math.sin(t * 5.1) * Math.sin(t * 2.3 + 1));
+    low += (Math.random() * 2 - 1 - low) * 0.06;
+    wave[i] = Math.sin(t * (150 + 70 * Math.sin(t * 3.1)) * 6.283 + low * 9) * creak * 0.13 * Math.min(1, (seconds - t) * 4);
+  }
+  for (let t = 0.05; t < seconds - 0.05; t += 0.16 - 0.09 * (t / seconds)) {
+    const at = Math.floor(t * rate);
+    for (let i = 0; i < rate * 0.03 && at + i < wave.length; i++) wave[at + i] += (Math.sin((i / rate) * 1900 * 6.283) * 0.5 + Math.random() - 0.5) * Math.exp(-i / (rate * 0.004)) * 0.4;
+  }
+  // It ends with everything snapping into place.
+  const end = Math.max(0, wave.length - Math.floor(rate * 0.12));
+  for (let i = end; i < wave.length; i++) wave[i] += (Math.sin(((i - end) / rate) * 320 * 6.283) + Math.random() - 0.5) * Math.exp(-(i - end) / (rate * 0.025)) * 0.5;
+  return wave;
+}
+
+/** A tyre that bursts: a hard crack like a shot, a deep thud behind it, and the air that rushes out. */
+function bang(rate: number): Float32Array {
+  const wave = new Float32Array(rate * 0.9);
+  let [low, soft] = [0, 0];
+  for (let i = 0; i < wave.length; i++) {
+    const t = i / rate;
+    const noise = Math.random() * 2 - 1;
+    low += (noise - low) * 0.08;
+    soft += (noise - soft) * 0.45;
+    const thud = Math.sin(6.283 * (52 * t + 3.2 * (1 - Math.exp(-t * 22)))) * Math.exp(-t * 13);
+    wave[i] = Math.tanh(noise * Math.exp(-t * 95) * 2.6 + low * Math.exp(-t * 20) * 5 + thud * 1.5) * 0.95 + (noise - soft) * Math.exp(-t * 4.5) * Math.min(1, t * 30) * 0.32;
+  }
+  return wave;
+}
+
+/** Rubber on fire: a low roar with sharp crackles in it. */
+function crackle(rate: number): Float32Array {
+  const wave = new Float32Array(rate * 3);
+  let [low, snap] = [0, 0];
+  for (let i = 0; i < wave.length; i++) {
+    const noise = Math.random() * 2 - 1;
+    low += (noise - low) * 0.05;
+    snap = Math.random() < 0.0007 ? 0.4 + Math.random() * 0.6 : snap * 0.985;
+    wave[i] = low * 1.3 + noise * snap * 0.8;
+  }
+  return wave;
+}
+
+/** Bare rims on the road: steel that grinds, and a loose strip of rubber that slaps with every turn. */
+function rims(rate: number): Float32Array {
+  const wave = new Float32Array(rate * 2);
+  let [low, high] = [0, 0];
+  for (let i = 0; i < wave.length; i++) {
+    const t = i / rate;
+    const noise = Math.random() * 2 - 1;
+    low += (noise - low) * 0.12;
+    high += (noise - high) * 0.5;
+    // Eleven slaps in two seconds, so that the end fits the start.
+    const slap = Math.exp(-((t * 5.5) % 1) * 9);
+    const steel = Math.sin(t * 6.283 * 610 + low * 7) * 0.12 + Math.sin(t * 6.283 * 1370 + low * 11) * 0.07;
+    wave[i] = low * slap * 2.4 + (high - low) * 0.22 + steel * (0.5 + 0.5 * slap);
+  }
+  return wave;
+}
+
 /** One clap of thunder, as a sound wave of five seconds. */
 function thunder(rate: number, close: boolean): Float32Array {
   const wave = new Float32Array(rate * 5);
@@ -64,6 +143,9 @@ function thunder(rate: number, close: boolean): Float32Array {
   }
   return wave;
 }
+
+/** What goes round without a recording. */
+const OWN: Record<string, (rate: number) => Float32Array> = { crackle, rims };
 
 /** Plays the recordings. They are fetched after the first picture, so they do not hold up the game. */
 export class Sound {
@@ -205,7 +287,7 @@ export class Sound {
     if (!l) {
       if (vol < 0.001) return;
       // The same recording can go round twice, with a second name behind the #.
-      const b = name === 'rain' ? this.shower : this.buffer(name.split('#')[0]);
+      const b = name === 'rain' ? this.shower : name in OWN ? this.keep(name, OWN[name]) : this.buffer(name.split('#')[0]);
       if (!b) return;
       const src = ctx.createBufferSource();
       src.buffer = this.seamless(b);
@@ -254,6 +336,8 @@ export class Sound {
     this.loop('ground-ice', on === 'ice' ? Math.min(1, speed / 14) * 0.45 : 0, 0.8 + fast * 0.5);
     const skid = d?.grounded && !wet && on !== 'ice' ? Math.min(1, Math.max(d.sliding, d.speed > 4 ? d.brake : 0) * (speed / 12)) : 0;
     this.loop('skid', skid > 0.15 ? skid * 0.4 : 0, 0.85 + fast * 0.3, 20000, 0.05);
+    this.loop('crackle', d?.burnt ? 0.35 + d.burnt * 0.45 : 0, 0.85 + (d?.burnt ?? 0) * 0.5);
+    this.loop('rims', d?.flat && d.grounded ? Math.min(1, speed / 9) * 0.6 : 0, 0.6 + fast * 0.9, 20000, 0.04);
     this.loop('wind', d ? (d.grounded ? fast ** 3 * 0.12 : 0.1 + fast * 0.4) : 0, 0.9 + fast * 0.5, 20000, 0.18);
   }
 
@@ -398,10 +482,10 @@ export class Sound {
     this.shot('splash', near * 0.7);
   }
 
-  /** The fire has popped somebody's tyres. */
+  /** The fire has popped one of somebody's tyres. */
   pop(near: number): void {
-    this.shot('thump', near, 1.5);
-    this.shot('knock', near * 0.7, 0.8);
+    this.made('bang', near, 0.85 + Math.random() * 0.35, bang);
+    this.shot('thump', near * 0.8, 1.2);
   }
 
   private lastBurn = 0;
@@ -458,6 +542,13 @@ export class Sound {
     this.loop('squelch#quake', near * 1.5, 0.42, 260 + near * 500, 0.12);
   }
 
+  /** A tree comes down: the trunk snaps, and later the crown hits the ground. */
+  timber(near: number, down: boolean): void {
+    this.shot('knock', near, down ? 0.32 : 0.5);
+    if (!down) this.shot('fence', near, 0.55 + Math.random() * 0.1);
+    else this.shot('fence', near * 0.5, 0.3);
+  }
+
   /** Wood or ice breaks. */
   crack(near: number): void {
     this.shot('fence', near, 0.42 + Math.random() * 0.12);
@@ -505,6 +596,24 @@ export class Sound {
     this.shot('crash', near, 0.6);
     this.shot('thump', near, 0.45);
     this.made('bell', near * 0.25, 0.45, bell);
+  }
+  /** Metal tears, a windscreen breaks, a loose part hits the road, and a rider comes apart. */
+  tear(near: number): void {
+    this.shot('fence', near * 0.6, 0.7 + Math.random() * 0.2);
+  }
+  shatter(near: number): void {
+    this.made('glass', near * 0.55, 0.9 + Math.random() * 0.2, shards);
+  }
+  clang(near: number): void {
+    this.shot('knock', near * 0.5, 0.75 + Math.random() * 0.5);
+  }
+  gore(near: number): void {
+    this.shot('splash', near * 0.6, 0.62);
+    this.shot('thump', near * 0.5, 0.7);
+  }
+  /** Everything bends back into place, which takes so many seconds: creaking metal, and a ratchet that gets faster. */
+  mend(near: number, seconds: number): void {
+    this.made(`mend-${Math.round(seconds)}`, near, 1, (rate) => mending(rate, Math.max(1, Math.round(seconds))));
   }
   /** Somebody scrapes along its side. */
   scrape(near: number): void {

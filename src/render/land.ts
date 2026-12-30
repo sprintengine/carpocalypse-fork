@@ -8,9 +8,9 @@ import { WATER_Y, type Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { dome, ORDER, GREY } from './dome';
 import { Kit } from './kit';
-import { blades, grassy, plantGeometry, plantMaterial } from './plants';
+import { blades, fadeAt, grassy, plantGeometry, plantMaterial } from './plants';
 import { LAYER, quality, wetness } from './surface';
-import { boulderGeometry, cliffGeometry, noiseTile, rockGlsl, rockMaterial, Shade, shadeWith, type Stone, SUN_DIR, withLight } from './rock';
+import { boulderGeometry, cliffGeometry, mesaGeometry, noiseTile, rockGlsl, rockMaterial, Shade, shadeWith, type Stone, SUN_DIR, withLight } from './rock';
 
 /** The colours of the ground. Two of them are the darkest and the lightest that a kind gets, as red, green and blue. */
 export interface Soil {
@@ -77,11 +77,13 @@ export function buildGround(track: Track, shade: Shade, soil = SOIL): THREE.Grou
 
         // Packed dirt road, with two darker worn lines and loose edges.
         vec3 dirt = mix(vec3(${soil.dirt[0]}), vec3(${soil.dirt[1]}), n1 * 0.7 + n2 * 0.3);
-        dirt *= (1.0 + dRoad.w * 0.95) * hRoad;
         // Worn wheel lines, which wander a little, and a ridge of loose dirt between them.
         float wob = (fb(p * 0.07) - 0.5) * 2.6;
         float ruts = 0.0;
         for (int i = 0; i < 4; i++) { float c = 0.9 + float(i) * 2.15; ruts = max(ruts, 1.0 - smoothstep(0.22, 0.72, abs(abs(vA + wob * 0.5) - c))); }
+        // Dust has settled between the stones, and wheels have packed it hard.
+        float dusty = clamp(0.35 + ruts * 0.45 + (n2 - 0.5) * 1.2, 0.0, 0.6);
+        dirt *= mix((1.0 + dRoad.w * 0.95) * mix(vec3(1.0), hRoad, 0.6), vec3(1.0 + dRoad.w * 0.4), dusty);
         float tread = 0.72 + 0.28 * step(0.45, vn(p * 6.5));
         dirt = mix(dirt, dirt * vec3(0.70,0.60,0.52), ruts * tread * (0.45 + 0.55 * n1));
         dirt = mix(dirt, vec3(${soil.loose}), (1.0 - ruts) * smoothstep(0.62, 0.8, n2) * 0.5);
@@ -272,28 +274,20 @@ export function buildSky(mesa = true): THREE.Group {
   // Better pictures have soft clouds in the sky itself.
   if (!quality.fine) g.add(buildClouds(r));
   if (!mesa) return g;
-  // Each far-off mesa is a few of the same stone stacks, at a huge size.
   const mesas: THREE.BufferGeometry[] = [];
-  const stacks = Array.from({ length: 6 }, (_, i) => cliffGeometry(i, true));
-  const put = (x: number, y: number, z: number, w: number, h: number, yaw: number, v: number, depth = w): void => {
-    mesas.push(stacks[v % 6].clone().scale(w, h / 2, depth).rotateY(yaw).translate(x, y + h / 2, z));
-  };
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2 + r() * 0.15;
-    const d = 640 + r() * 420;
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2 + r() * 0.2;
+    const d = 680 + r() * 480;
     const [x, z] = [Math.cos(a) * d, Math.sin(a) * d];
-    const w = 45 + r() * 75;
-    const h = 60 + r() * 110;
-    // A skirt of fallen stone, the mesa itself, and smaller towers beside it.
-    mesas.push(new THREE.CylinderGeometry(w * 1.02, w * 1.9, h * 0.34, 20, 1).deleteAttribute('uv').translate(x, h * 0.17 - 12, z));
-    put(x, h * 0.1, z, w, h, r() * 6, i);
-    for (let k = 0; k < 3; k++) {
+    const [w, h] = [45 + r() ** 1.5 * 110, 55 + r() * 105];
+    mesas.push(mesaGeometry(i * 1.7, 56).scale(w, h, w * (0.55 + r() * 0.5)).rotateY(r() * 6).translate(x, -12, z));
+    // What is left of a wall that once stood beside it.
+    for (let k = 0; k < (i % 3 ? 1 : 2); k++) {
       const b = r() * 6.3;
-      const f = 0.22 + r() * 0.35;
-      put(x + Math.cos(b) * w * 1.25, -12, z + Math.sin(b) * w * 1.25, w * f, h * (0.55 + r() * 0.8), r() * 6, i + k + 1);
+      const f = 0.12 + r() * 0.16;
+      mesas.push(mesaGeometry(i * 1.7 + k + 40, 24).scale(w * f, h * (0.5 + r() * 0.45), w * f * 0.8).rotateY(r() * 6).translate(x + Math.cos(b) * w * 1.9, -12, z + Math.sin(b) * w * 1.9));
     }
   }
-  for (const m of mesas) if (!m.attributes.color) m.setAttribute('color', new THREE.BufferAttribute(new Float32Array(m.attributes.position.count * 3).fill(0.92), 3));
   g.add(ring(mesas, rockMaterial(0.16, true)));
   const plain = new THREE.Mesh(new THREE.RingGeometry(300, 1500, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#cf6a35', roughness: 1 }));
   plain.position.y = -12;
@@ -302,14 +296,20 @@ export function buildSky(mesa = true): THREE.Group {
 }
 
 /** How far a batch reaches, how many shapes a map with `few` of them has, and which kinds throw no shadow. */
-interface Batching { patch?: number; shapes?: number; flat?: string[] }
+interface Batching { patch?: number; shapes?: number; flat?: string[]; /** How far away each kind is still drawn, in metres. */ far?: (kind: string) => number }
 
 /** All the scenery, drawn in batches. Each batch covers one patch of land, so anything out of view is skipped. */
-export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = false, rock: Stone = few ? 'snow' : 'sand', make: (kind: PropKind, variant: number, phone: boolean) => THREE.BufferGeometry = plantGeometry, skip: string[] = [], { patch = light ? 200 : 160, shapes = 2, flat = [] }: Batching = {}): { group: THREE.Group; hide: (index: number) => void; restore: () => void; tick: (t: number) => void } {
+export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = false, rock: Stone = few ? 'snow' : 'sand', make: (kind: PropKind, variant: number, phone: boolean) => THREE.BufferGeometry = plantGeometry, skip: string[] = [], { patch = light ? 200 : 160, shapes = 2, flat = [], far = () => Infinity }: Batching = {}): { group: THREE.Group; hide: (index: number) => void; lay: (index: number, m: THREE.Matrix4) => void; restore: () => void; tick: (t: number) => void } {
   const group = new THREE.Group();
   const wind = { value: 0 };
-  const mat = plantMaterial(wind);
-  const stone = rockMaterial(1, false, rock);
+  // Things that are drawn up to the same distance share a material.
+  const materials = new Map<string, THREE.Material>();
+  const material = (kind: string): THREE.Material => {
+    const hard = ['rock', 'stack', 'ledge'].includes(kind);
+    const key = `${hard} ${far(kind)}`;
+    if (!materials.has(key)) materials.set(key, fadeAt(hard ? rockMaterial(1, false, rock) : plantMaterial(wind), far(kind)));
+    return materials.get(key)!;
+  };
   const where = new Map<number, { mesh: THREE.InstancedMesh; slot: number }>();
   const batches = new Map<string, number[]>();
   props.forEach((p, i) => {
@@ -328,7 +328,7 @@ export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = 
     const gk = `${kind}|${v}`;
     if (!geos.has(gk)) geos.set(gk, kind === 'rock' ? boulderGeometry(Number(v), light) : make(kind as PropKind, Number(v), light));
     const lit = list.flatMap((i) => [shade.sun(props[i].x, props[i].y + 1.5, props[i].z), shade.sky(props[i].x, props[i].y + 1, props[i].z)]);
-    const mesh = new THREE.InstancedMesh(withLight(geos.get(gk)!, lit), ['rock', 'stack', 'ledge'].includes(kind) ? stone : mat, list.length);
+    const mesh = new THREE.InstancedMesh(withLight(geos.get(gk)!, lit), material(kind), list.length);
     mesh.name = kind;
     list.forEach((i, slot) => {
       const p = props[i];
@@ -342,6 +342,17 @@ export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = 
     group.add(mesh);
   }
   const hidden = new Map<number, THREE.Matrix4>();
+  const lay = (i: number, to: THREE.Matrix4): void => {
+    const w = where.get(i);
+    if (!w) return;
+    if (!hidden.has(i)) {
+      const old = new THREE.Matrix4();
+      w.mesh.getMatrixAt(w.slot, old);
+      hidden.set(i, old);
+    }
+    w.mesh.setMatrixAt(w.slot, to);
+    w.mesh.instanceMatrix.needsUpdate = true;
+  };
   return {
     group,
     tick: (t) => (wind.value = t),
@@ -353,20 +364,13 @@ export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = 
       }
       hidden.clear();
     },
-    hide: (i) => {
-      const w = where.get(i);
-      if (!w || hidden.has(i)) return;
-      const old = new THREE.Matrix4();
-      w.mesh.getMatrixAt(w.slot, old);
-      hidden.set(i, old);
-      w.mesh.setMatrixAt(w.slot, m.makeScale(0, 0, 0));
-      w.mesh.instanceMatrix.needsUpdate = true;
-    },
+    hide: (i) => lay(i, new THREE.Matrix4().makeScale(0, 0, 0)),
+    lay,
   };
 }
 
 /** The stone stacks along the canyon walls. */
-export function buildCliffScenery(cliffs: Cliff[], shade: Shade, light: boolean): THREE.Group {
+export function buildCliffScenery(cliffs: Cliff[], shade: Shade, light: boolean, fine = false): THREE.Group {
   const group = new THREE.Group();
   const mat = rockMaterial();
   const batches = new Map<string, Cliff[]>();
@@ -374,7 +378,7 @@ export function buildCliffScenery(cliffs: Cliff[], shade: Shade, light: boolean)
     const key = `${c.variant}|${Math.floor(c.x / 200)}|${Math.floor(c.z / 200)}`;
     batches.get(key)?.push(c) ?? batches.set(key, [c]);
   }
-  const geos = Array.from({ length: 6 }, (_, v) => cliffGeometry(v, light));
+  const geos = Array.from({ length: 6 }, (_, v) => cliffGeometry(v, light, fine));
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
@@ -432,8 +436,8 @@ export function buildClutter(track: Track, amount: number, reach: number, lush =
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return g;
   };
-  const tuft = blades(13, 0.75, 0.035, 0.75, '#4f8a16', '#cfe650', 4);
-  const spikes = blades(26, 0.95, 0.04, 0.85, '#4c9420', '#c4ee58', 9);
+  const tuft = blades(18, 0.62, near ? 0.03 : 0.016, 0.75, '#4f8a16', '#cfe650', 4);
+  const spikes = blades(30, 0.95, 0.022, 0.85, '#4c9420', '#c4ee58', 9);
   const pebble = paint(pebbleShape(), '#8d5740', '#e0b08c', 0.12);
   /** Stones are not all of one kind. */
   const kinds = ['#ffffff', '#ffe4d2', '#d6d9e0', '#fff4de', '#eabfa9', '#cfc2ba'].map((c) => new THREE.Color(c));

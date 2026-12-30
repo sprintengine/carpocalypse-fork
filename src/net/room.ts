@@ -5,6 +5,7 @@ import { CAST, isBite, learns, type Bite } from '../sim/cast';
 import { crewed, seats } from '../sim/crew';
 import { fitFrom } from '../sim/addons';
 import { swapped } from '../sim/pit';
+import { isHarm, type Harm } from '../sim/harm';
 import { gearFrom, looksOf, type Gear } from '../sim/gear';
 import { heistOf } from '../sim/heist';
 import { OUTBREAK } from '../sim/infected';
@@ -21,7 +22,7 @@ import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, ty
 export type Send = (data: string | Uint8Array) => void;
 
 /** The games of a party, which of them is next, and its rules. */
-export interface Own { plan: Choice[]; turn: number; bots: Bite }
+export interface Own { plan: Choice[]; turn: number; bots: Bite; harm: Harm }
 
 export interface Player {
   token: string;
@@ -171,7 +172,7 @@ export class Room {
   private turn = 0;
 
   /** `open` is for a match that any party can join. `may` says whether the server can take one more race, and `teach` gives the bots what they have learned. */
-  constructor(readonly code: string, public map: MapId, private readonly now: () => number, public bots: Bite = 'carnage', readonly open = false, private readonly may: () => boolean = () => true, mode?: Mode, private readonly teach?: Teach) {
+  constructor(readonly code: string, public map: MapId, private readonly now: () => number, public bots: Bite = 'carnage', readonly open = false, private readonly may: () => boolean = () => true, mode?: Mode, private readonly teach?: Teach, public harm: Harm = 'looks') {
     this.mode = modeOn(map, mode);
     this.emptyAt = now();
   }
@@ -181,6 +182,11 @@ export class Room {
     this.map = other.map;
     this.mode = other.mode;
     this.bots = other.bots;
+  }
+
+  /** What crashes do here. Strangers have not agreed on anything, so an open match keeps to the usual. */
+  private get rule(): Harm {
+    return this.open ? 'looks' : this.harm;
   }
 
   /** Plays this from now on. */
@@ -199,7 +205,7 @@ export class Room {
   }
 
   get own(): Own {
-    return { plan: this.plan, turn: this.planned ? this.turn : 0, bots: this.bots };
+    return { plan: this.plan, turn: this.planned ? this.turn : 0, bots: this.bots, harm: this.harm };
   }
 
   /** Takes over the games that a party has picked, from the one with the number `turn` on. */
@@ -303,7 +309,7 @@ export class Room {
     const turn = this.planned ? this.turn : 0;
     const late = (this.toldLate = this.joinable);
     const spare = this.spare.map((r) => r.id);
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && this.returns(p, spare), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, watching, left, clock, map: this.map, mode: this.mode, bots: this.bots, ballot, plan, turn, seats: crew, build: BUILD }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && this.returns(p, spare), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, watching, left, clock, map: this.map, mode: this.mode, bots: this.bots, harm: this.rule, ballot, plan, turn, seats: crew, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
@@ -370,7 +376,7 @@ export class Room {
   }
 
   private begin(p: Player): void {
-    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, mode: this.mode, bots: this.bots, late: this.late, fits: this.race!.fits, fuel: this.race!.racers[p.id].fuel, sides: this.sides });
+    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, mode: this.mode, bots: this.bots, harm: this.rule, late: this.late, fits: this.race!.fits, fuel: this.race!.racers[p.id].fuel, sides: this.sides });
     p.behind = true;
     // They want to know at once who is a person.
     this.pingsAt = -Infinity;
@@ -562,6 +568,9 @@ export class Room {
     } else if (data.t === 'bots' && isBite(data.bots)) {
       if (this.changes(p)) this.bots = data.bots;
       this.tellRoom();
+    } else if (data.t === 'harm' && isHarm(data.harm)) {
+      if (this.changes(p)) this.harm = data.harm;
+      this.tellRoom();
     } else if (data.t === 'vote') {
       this.vote(p, data.n);
     } else if (data.t === 'go') {
@@ -722,6 +731,8 @@ export class Room {
     this.late = [];
     this.had.clear();
     this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode, this.sides, this.gears);
+    this.race.harm = this.rule === 'full';
+    this.race.fells = this.rule !== 'off';
     if (this.mode === 'race' && learns(this.bots)) this.teach?.(this.race, this.map);
     this.stormy = !!this.race.weather;
     this.openVote();

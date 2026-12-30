@@ -34,6 +34,8 @@ export const CHOICES = {
   tracks: [0, 1, 2],
   /** How round and detailed vehicles are. */
   cars: [0, 1, 2, 3],
+  /** Vehicles, trees and roads with real metal, bark and tar on them. Every one of them is a download of its own. */
+  real: [0, 1],
   shadows: [0, 1, 2, 3, 4, 5],
   /** A second picture of the shadows, for everything further away. */
   distant: [0, 1],
@@ -90,11 +92,11 @@ export const KNOBS = Object.keys(CHOICES) as Knob[];
 export type Look = Record<Knob, number>;
 
 const LOW: Look = {
-  scale: 0, adapt: 1, fps: 60, upscale: 0, smooth: 0, filter: 0, wide: 0, textures: 0, sharp: 2, relief: 0, view: 0, land: 0, tracks: 0, cars: 0, shadows: 1, distant: 0, soft: 0, shine: 0, paint: 0, river: 0, puddles: 0,
+  scale: 0, adapt: 1, fps: 60, upscale: 0, smooth: 0, filter: 0, wide: 0, textures: 0, sharp: 2, relief: 0, view: 0, land: 0, tracks: 0, cars: 0, real: 0, shadows: 1, distant: 0, soft: 0, shine: 0, paint: 0, river: 0, puddles: 0,
   fine: 0, corners: 0, dark: 1, around: 1, bounce: 0, beams: 0, rays: 1, fire: 0, leaves: 1, glow: 0, flare: 0, streaks: 0, heat: 0, blur: 0, fringe: 0, vignette: 0, sharpen: 0, grain: 0,
   curve: 0, bright: 0, contrast: 0, colours: 0, mood: 0,
 };
-const MEDIUM: Look = { ...LOW, smooth: 4, view: 1, textures: 1, sharp: 4, tracks: 1, cars: 1, shadows: 2, shine: 1 };
+const MEDIUM: Look = { ...LOW, smooth: 4, view: 1, textures: 1, sharp: 4, tracks: 1, cars: 1, real: 1, shadows: 2, shine: 1 };
 const HIGH: Look = { ...MEDIUM, textures: 2, sharp: 8, view: 2, land: 1, tracks: 2, cars: 2, shadows: 3, shine: 2, paint: 1, river: 1, corners: 1, glow: 1, fire: 1, blur: 1, vignette: 1 };
 const ULTRA: Look = { ...HIGH, upscale: 1, textures: 3, sharp: 16, relief: 0.5, view: 3, land: 2, cars: 3, shadows: 4, distant: 1, soft: 1, shine: 3, puddles: 1, fine: 1, corners: 2, bounce: 1, beams: 2, streaks: 1, heat: 1, blur: 1, sharpen: 1, grain: 1 };
 export const LOOKS: Record<Level, Look> = { low: LOW, medium: MEDIUM, high: HIGH, ultra: ULTRA, extreme: { ...ULTRA, fps: 0, smooth: 8, textures: 4, relief: 1, land: 3, shadows: 5, fine: 2, corners: 3 } };

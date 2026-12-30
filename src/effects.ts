@@ -139,6 +139,62 @@ export class Effects {
     return Math.max(0, 1 - d / 70) ** 2;
   }
 
+  /** What the crashes of the realistic look throw around: sparks, splinters of bark, noise, and blood. */
+  wreckage(dt: number, { actors, race, stage: { fx, woods, landed }, demo, mine }: Playing): void {
+    const few = this.phone || this.lean ? 0.5 : 1;
+    const near = (at: V3): number => (demo ? 0 : Math.max(0, 1 - this.camera.position.distanceTo(at as THREE.Vector3) / 70) ** 2);
+    const { crashes, gore } = actors;
+    for (const { id, at, first } of actors.pops.splice(0)) {
+      // A flash and a ball of fire, and then black smoke and sparks. The rubber itself flies off by itself.
+      const { x, z } = race.racers[id].vehicle.expected;
+      const go = (up: number): V3 => v3(x * 0.6, up, z * 0.6);
+      fx.emit(at, go(0.5), { kind: 'glow', colour: '#fff3cf', size: 3.4, life: 0.13, alpha: 1, grow: 1.5, spread: 0 });
+      for (let i = 12 * few; i > 0; i--) fx.emit(at, go(2), { kind: 'glow', colour: i % 2 ? '#ff7a1c' : '#ffc04a', size: 1.3, life: 0.32, alpha: 1, spread: 5, grow: -0.6 });
+      for (let i = 16 * few; i > 0; i--) fx.emit(at, go(4), { kind: 'glow', colour: '#ffd27a', size: 0.14, life: 0.8, alpha: 1, gravity: 13, spread: 7, grow: -0.3 });
+      for (let i = 9 * few; i > 0; i--) fx.emit(at, go(1.6), { colour: '#1d1917', size: 1.3, life: 1.5, alpha: 0.8, spread: 2.2, grow: 2.3 });
+      this.sound.pop(near(at) * (first ? 1 : 0.8));
+      if (!demo && id === mine) this.chase.jolt(first ? 1 : 0.5);
+    }
+    let sparks = 60 * few;
+    for (const n of crashes?.news.splice(0) ?? []) {
+      if (n.type === 'sparks') {
+        if (sparks-- > 0) fx.emit(n.at, v3(n.vel.x * 0.6, n.vel.y * 0.3 + 2.5, n.vel.z * 0.6), { kind: 'glow', colour: '#ffc35a', size: 0.09, life: 0.45, alpha: 1, gravity: 13, grow: -0.4, spread: 3 });
+      } else if (n.type === 'tear') this.sound.tear(near(n.at));
+      else if (n.type === 'shatter') {
+        this.sound.shatter(near(n.at));
+        fx.burst(add(n.at, v3(0, 1, 0)), 14 * few, 3, 3, { kind: 'drop', colour: '#dff2ee', size: 0.05, life: 0.9, alpha: 0.9, gravity: 13, grow: 0 });
+      } else if (n.type === 'clang') this.sound.clang(near(n.at) * Math.min(1, n.much / 7));
+      else if (n.type === 'mend') this.sound.mend(near(n.at) * 0.7, n.much);
+      else if (n.type === 'trunk') {
+        woods?.shake(n.at.x, n.at.z, n.way.x, n.way.z, n.much);
+        for (const [colour, size] of [['#6b543c', 0.1], ['#b48a55', 0.07]] as const) fx.burst(add(n.at, v3(0, 0.5, 0)), Math.min(16, n.much) * few, 3.5, 4, { kind: 'drop', colour, size, life: 1.2, alpha: 1, gravity: 12, grow: 0 });
+        if (woods) fx.burst(add(n.at, v3(0, 5, 0)), Math.min(14, n.much) * few, 2, 0, { kind: 'drop', colour: '#5c7328', size: 0.14, life: 3, alpha: 1, gravity: 2.5, grow: 0, spread: 2 });
+      }
+    }
+    for (const { at, much, snow } of landed.splice(0)) {
+      const n = 26 * much * few;
+      fx.burst(at, n, 5, 2.5, { kind: 'drop', colour: snow ? '#e8eef2' : '#5c7328', size: 0.15, life: 2.2, alpha: 1, gravity: 4, grow: 0, spread: 5 });
+      fx.burst(at, n * 0.4, 4, 1, { colour: snow ? '#eef3f6' : '#b89f7c', size: 1.7, life: 1.4, alpha: 0.4, grow: 1.5, spread: 4 });
+      this.sound.timber(near(at) * much, true);
+    }
+    // An engine that has suffered smokes.
+    if (race.harm) for (const r of race.racers) {
+      const { harm: { engine }, spec, kind } = r.vehicle;
+      if (engine < 0.15 || r.gone || Math.random() > dt * (6 + engine * 26) * few) continue;
+      const { position, quaternion } = actors.list[r.id].model.root;
+      if (position.distanceToSquared(this.camera.position) > 90 ** 2) continue;
+      const lv = r.vehicle.body.linvel();
+      fx.emit(add(position, rotate(quaternion, v3((Math.random() - 0.5) * 0.8, spec.boxY + spec.half.y * 0.9, spec.half.z * (kind === 'bike' ? 0 : 0.6)))), v3(lv.x * 0.6, 2.2, lv.z * 0.6), { colour: engine > 0.55 ? '#2b2624' : '#8f8a86', size: 0.5 + engine * 0.5, life: 1.1, alpha: 0.25 + engine * 0.35, grow: 2 });
+    }
+    for (const { at, vel, much } of gore?.sprays.splice(0) ?? []) {
+      const speed = 1 + much * 0.16;
+      const drops = Math.min(26, much * 1.6) * few;
+      for (let i = drops; i > Math.random(); i--) fx.emit(at, v3(vel.x * 0.5, Math.max(0, vel.y * 0.4) + Math.random() * (1.5 + much * 0.18), vel.z * 0.5), { kind: 'drop', colour: i % 3 < 1 ? '#8c0a08' : i % 3 < 2 ? '#5c0404' : '#430303', size: 0.05 + Math.random() * 0.06, life: 1.1, alpha: 1, gravity: 13, grow: 0, spread: speed });
+      if (much > 2) fx.burst(at, Math.min(5, much * 0.3), 1.2, 1.4, { colour: '#6a0606', size: 0.5, life: 0.5, alpha: 0.5, gravity: 3, grow: 1.6 });
+      if (much > 12) this.sound.gore(near(at));
+    }
+  }
+
   /** Plays the thump when a flying rider comes down. */
   landings({ stage: { track }, race }: Playing): void {
     for (const id of this.fallen) {
@@ -418,7 +474,7 @@ export class Effects {
     if (e.type === 'caught' || e.type === 'round') return this.spread(e, on);
     if (e.type === 'bite' || e.type === 'bump' || e.type === 'corn') return this.ridden(e, on);
     if (e.type === 'train' || e.type === 'brush' || e.type === 'coal' || e.type === 'hop') return this.railed(e, on);
-    const { fx, shade, scenery, props } = stage;
+    const { fx, shade, props } = stage;
     const me = !demo && e.type !== 'fence' && e.id === mine;
     if (e.type === 'impact') {
       if (e.landing) this.sound.land(e.force, this.heard(e, on));
@@ -524,11 +580,6 @@ export class Effects {
     } else if (e.type === 'reset') {
       // In front of the tanker is far away from where they were.
       if (me && on.heist && !on.heist.game.isTanker(race.racers[mine])) this.chase.cut(race.racers[mine].vehicle.fwd);
-    } else if (e.type === 'pop') {
-      fx.burst(e.at, this.lean ? 8 : 18, 6, 4, { kind: 'drop', colour: '#17130f', size: 0.24, life: 0.9, alpha: 1, gravity: 12, grow: 0 });
-      fx.burst(e.at, 8, 4, 2, { colour: '#3a3330', size: 1.2, life: 1, alpha: 0.6, grow: 2 });
-      this.sound.pop(this.heard(e, on));
-      if (me) this.chase.jolt(0.5);
     } else if (e.type === 'stall') {
       // The engine blows.
       const engine = add(e.at, v3(0, 0.9, 0));
@@ -543,8 +594,18 @@ export class Effects {
     } else if (e.type === 'lit') {
       fx.burst(add(e.at, v3(0, 0.4, 0)), this.lean ? 2 : 5, 2, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.8, life: 0.5, alpha: 1, grow: -0.6 });
       this.sound.burn(this.heard(e, on) * 0.7);
+    } else if (e.type === 'felled') {
+      stage.topple(e.prop, e.vel);
+      const p = props[e.prop];
+      const at = v3(p.x, p.y + 0.7, p.z);
+      const few = this.lean ? 0.5 : 1;
+      for (const [colour, size, n] of [['#c89a62', 0.16, 34], ['#e0bd86', 0.08, 30], ['#5d4833', 0.14, 22]] as const) for (let i = n * few; i > 0; i--)
+        fx.emit(at, v3(e.vel.x * 0.35, 2.5 + Math.random() * 3, e.vel.z * 0.35), { kind: 'drop', colour, size, life: 1.3, alpha: 1, gravity: 12, grow: 0, spread: 5 });
+      fx.burst(at, 7 * few, 2, 1.5, { colour: '#b39a78', size: 1.1, life: 1, alpha: 0.45 });
+      this.sound.timber(this.heard(e, on), false);
+      if (me) this.chase.jolt(0.3);
     } else if (e.type === 'fence') {
-      scenery.hide(e.prop);
+      stage.topple(e.prop, null);
       const p = props[e.prop];
       fx.burst(v3(p.x, p.y + 0.8, p.z), 16, 3, 4, { kind: 'drop', colour: '#a0683d', size: 0.24, life: 1.4, alpha: 1, gravity: 12, grow: 0 });
       if (!demo && this.camera.position.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) < 50) this.sound.fence(0.8);
@@ -734,7 +795,22 @@ export class Effects {
         const at = add(pos, rotate(rot, v3(local.x, local.y, local.z)));
         const lv = v.body.linvel();
         fx.emit(at, v3(lv.x * 0.7, 1.8, lv.z * 0.7), { kind: 'glow', colour: Math.random() < 0.6 ? '#ff7a1c' : '#ffc04a', size: 0.6, life: 0.3, alpha: 1, spread: 0.6, grow: -0.6 });
-        if (Math.random() < 0.3) fx.emit(at, v3(lv.x * 0.3, 1.6, lv.z * 0.3), { colour: '#2b2726', size: 0.7, life: 0.9, alpha: 0.4, grow: 2 });
+        // The smoke gets thicker and blacker until they pop.
+        const burnt = race.moves.burnt(r);
+        if (Math.random() < 0.3 + burnt * 0.4) fx.emit(at, v3(lv.x * 0.3, 1.9, lv.z * 0.3), { colour: '#1c1918', size: 0.7 + burnt * 0.5, life: 1.1, alpha: 0.35 + burnt * 0.35, grow: 2 });
+      }
+      if (v.flat && v.grounded && speed > 3 && camera.position.distanceToSquared(pos as THREE.Vector3) < 80 ** 2) {
+        // Bare rims throw sparks.
+        const lv = v.body.linvel();
+        for (let i = dt * (lean ? 60 : 200); i > Math.random(); i--) {
+          const { local } = v.wheels[Math.floor(Math.random() * 4)];
+          const at = add(pos, rotate(rot, v3(local.x, local.y - v.spec.wheelR * 0.55, local.z)));
+          const hot = Math.random() < 0.3;
+          fx.emit(at, v3(lv.x * 0.6, 4.6, lv.z * 0.6), hot
+            ? { kind: 'glow', colour: '#ff8a1c', size: 0.5, life: 0.25, alpha: 1, gravity: 13, spread: 1.4, grow: -0.4 }
+            : { kind: 'drop', colour: Math.random() < 0.6 ? '#fff3b8' : '#ff7a12', size: 0.26, life: 0.6, alpha: 1, gravity: 13, spread: 2.4, grow: -0.4 });
+          if (Math.random() < 0.12) fx.emit(at, v3(lv.x * 0.25, 1.2, lv.z * 0.25), { colour: '#3a3533', size: 0.8, life: 0.8, alpha: 0.45, grow: 2 });
+        }
       }
       if (pours && v.sky < 1 && camera.position.distanceToSquared(pos as THREE.Vector3) < 26 ** 2) {
         // The rain bounces off whatever is on top. The drops fly along with the vehicle, so that they stay beside it.

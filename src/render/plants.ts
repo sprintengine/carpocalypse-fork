@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { rng } from '../sim/noise';
 import type { PropKind } from '../sim/props';
 import { Kit } from './kit';
+import { hasLand, pictureOf } from './real/load';
 import { shadeWith, SUN_DIR } from './rock';
 import { quality } from './surface';
 import { join, weld } from './weld';
@@ -9,9 +10,37 @@ import { join, weld } from './weld';
 const SIZE = 256;
 
 /** All the plants share one picture. */
-let leaves: THREE.DataTexture | null = null;
+let leaves: THREE.Texture | null = null;
+let grown: THREE.Texture | null = null;
+/** The same picture in the realistic look: twigs that were drawn in Blender. Only light and dark are kept, because the plant adds the colour. */
+function twigs(): THREE.Texture {
+  if (grown) return grown;
+  const image = pictureOf('leaf').image as ImageBitmap;
+  const [w, h] = [SIZE * 4, SIZE * 2];
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [w, h];
+  const pen = canvas.getContext('2d', { willReadFrequently: true })!;
+  pen.drawImage(image, 0, 0, w, h);
+  const out = new Uint8Array(pen.getImageData(0, 0, w, h).data);
+  for (let i = 0; i < out.length; i += 4) {
+    // Where there is no leaf it is an even grey, so that no dark rim shows around the leaves from far away.
+    const tone = out[i + 3] < 40 ? 168 : Math.min(255, 40 + (out[i] * 0.3 + out[i + 1] * 0.6 + out[i + 2] * 0.1) * (i % (w * 4) < w * 2 ? 1.3 : 2.1));
+    out[i] = out[i + 1] = out[i + 2] = tone;
+  }
+  for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) out.fill(255, (y * w + x) * 4, (y * w + x) * 4 + 4);
+  return (grown = finished(out, w, h));
+}
+function finished(out: Uint8Array, w: number, h: number): THREE.Texture {
+  const t = new THREE.DataTexture(out, w, h);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
 /** A sprig of leaves on the left half and a sprig of needles on the right half. The colour is only light and dark, and the plant adds the rest. */
-function sprigs(): THREE.DataTexture {
+function sprigs(): THREE.Texture {
   if (leaves) return leaves;
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [SIZE * 2, SIZE];
@@ -61,12 +90,7 @@ function sprigs(): THREE.DataTexture {
   }
   // Wood, stems and the like read this one white corner.
   for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) out.fill(255, (y * SIZE * 2 + x) * 4, (y * SIZE * 2 + x) * 4 + 4);
-  const t = new THREE.DataTexture(out, SIZE * 2, SIZE);
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.needsUpdate = true;
-  return (leaves = t);
+  return (leaves = finished(out, SIZE * 2, SIZE));
 }
 
 /** Grass glows when the sun is behind it, unless it stands in a shadow. Whatever is not green stays dark. */
@@ -81,9 +105,29 @@ export function grassy(s: THREE.WebGLProgramParametersWithUniforms): void {
     #endif`);
 }
 
+/** A pattern of dots that has no visible order. Things that come and go show more and more of these dots. */
+export const DOTS = 'float dots() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }';
+/** Makes things that are drawn in batches fade away on the last stretch before `far` metres, so that nobody sees them vanish. */
+export function fadeAt<T extends THREE.Material>(m: T, far: number): T {
+  if (!Number.isFinite(far)) return m;
+  const [key, before] = [m.customProgramCacheKey(), m.onBeforeCompile];
+  m.customProgramCacheKey = () => `${key} until ${far}`;
+  m.onBeforeCompile = (s, renderer) => {
+    before.call(m, s, renderer);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nflat varying float vGone;')
+      .replace('#include <project_vertex>', `vGone = smoothstep(${(far * 0.72).toFixed(1)}, ${(far * 0.98).toFixed(1)}, length(instanceMatrix[3].xz - cameraPosition.xz));\n#include <project_vertex>`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nflat varying float vGone; ${DOTS}`)
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vGone > 0.0 && dots() < vGone) discard;');
+  };
+  return m;
+}
+
 /** Leaves, wood and cactus skin. Leaves sway, and glow when the sun is behind them. */
 export function plantMaterial(wind: THREE.IUniform<number>): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, map: sprigs(), alphaTest: 0.5, side: THREE.DoubleSide });
+  const real = hasLand();
+  const wide = real ? SIZE * 4 : SIZE * 2;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, map: real ? twigs() : sprigs(), alphaTest: 0.5, side: THREE.DoubleSide });
+  m.customProgramCacheKey = () => `plant${wide}`;
   m.onBeforeCompile = (s) => {
     s.uniforms.uT = wind;
     // The sun stands higher on some maps, and all of them share this shader.
@@ -99,7 +143,7 @@ export function plantMaterial(wind: THREE.IUniform<number>): THREE.MeshStandardM
       .replace('#include <common>', '#include <common>\nvarying vec2 vL; varying float vLeaf; uniform vec3 uSun;')
       // Small far-off leaves would wear away to nothing, so they get a little fatter instead.
       .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
-        vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))) * vec2(${SIZE * 2}.0, ${SIZE}.0);
+        vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))) * vec2(${wide}.0, ${wide / 2}.0);
         diffuseColor.a *= 1.0 + max(0.0, log2(max(max(px.x, px.y), 1e-3))) * 0.28;`)
       // Leaves are lit as part of the whole crown, whichever way each one is turned.
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
@@ -302,7 +346,7 @@ export function plantGeometry(kind: PropKind, variant: number, phone: boolean, l
 }
 
 /** Narrow, bent blades that grow from one point. Their normals point up, so they are lit like the ground around them. */
-export function blades(count: number, tall: number, wide: number, lean: number, low: string, high: string, seed: number): THREE.BufferGeometry {
+export function blades(count: number, tall: number, wide: number, lean: number, low: string, high: string, seed: number, /** How far apart they grow, in metres. Without this they are one tuft. */ spread = 0): THREE.BufferGeometry {
   const r = rng(seed);
   const pos: number[] = [];
   const col: number[] = [];
@@ -313,10 +357,11 @@ export function blades(count: number, tall: number, wide: number, lean: number, 
     const h = tall * (0.6 + r() * 0.5);
     const out = lean * h * (0.35 + r() * 0.9);
     const from = r() * 0.12;
+    const [rx, rz] = spread ? [(r() - 0.5) * 2 * spread, (r() - 0.5) * 2 * spread] : [0, 0];
     const pt = (t: number, s: number): [number, number, number] => {
       const o = from + out * t * t;
       const w = wide * (1 - t) * s;
-      return [dx * o - dz * w, h * t * (1 - t * lean * 0.22), dz * o + dx * w];
+      return [rx + dx * o - dz * w, h * t * (1 - t * lean * 0.22), rz + dz * o + dx * w];
     };
     const tone = r() * 0.25;
     for (const [t, s] of [[0, -1], [0, 1], [0.55, 1], [0, -1], [0.55, 1], [0.55, -1], [0.55, -1], [0.55, 1], [1, 0]]) {

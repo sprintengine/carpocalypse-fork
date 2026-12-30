@@ -75,19 +75,20 @@ test('two parties that look for a match end up in the same one, and can go apart
   const [a, b] = [come('MUM', { map: 'jungle' }), come('MUM')];
   const c = come('DAD', { map: 'frost' });
   b.ask({ t: 'bots', bots: 'easy' });
+  b.ask({ t: 'harm', harm: 'full' });
   a.ask({ t: 'find' });
   run(0.6);
   expect(c.last('playing')).toEqual({ t: 'playing', people: 2 });
   c.ask({ t: 'find' });
   expect(h.rooms.size).toBe(1);
-  expect(b.room()).toMatchObject({ code: 'MUM', kinds: { length: 3 }, mates: [true, true, false], map: 'ember', mode: 'flags', bots: 'easy' });
+  expect(b.room()).toMatchObject({ code: 'MUM', kinds: { length: 3 }, mates: [true, true, false], map: 'ember', mode: 'flags', bots: 'easy', harm: 'looks' });
   expect(c.room()).toMatchObject({ code: 'DAD', you: 2, mates: [false, false, true], match: b.room().match });
   // A friend with the code finds the party in its match.
   const d = come('MUM');
   expect(d.room()).toMatchObject({ code: 'MUM', match: b.room().match, mates: [true, true, false, true] });
   // Back in their own room, they play what they had picked there.
   b.ask({ t: 'apart' });
-  expect(a.room()).toMatchObject({ code: 'MUM', match: null, kinds: { length: 3 }, left: null, map: 'jungle', bots: 'easy' });
+  expect(a.room()).toMatchObject({ code: 'MUM', match: null, kinds: { length: 3 }, left: null, map: 'jungle', bots: 'easy', harm: 'full' });
   expect(c.room()).toMatchObject({ code: 'DAD', kinds: { length: 1 } });
   c.ask({ t: 'leave' });
   expect([...h.rooms.keys()]).toEqual(['MUM']);

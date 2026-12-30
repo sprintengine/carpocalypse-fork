@@ -48,6 +48,9 @@ import { Probes } from './render/probes';
 import { HAZE } from './render/rock';
 import { buildStage, type Air, type Stage } from './render/stage';
 import { Sun } from './render/sun';
+import { loadLand, loadVehicles } from './render/real/load';
+import { keptBlood, keptHarm } from './harm';
+import type { Harm } from './sim/harm';
 import { drawSurfaces, quality, resendSurfaces, surfaces } from './render/surface';
 import { warm } from './render/warm';
 import type { Playing } from './playing';
@@ -204,7 +207,14 @@ const firstMap: MapId = yard ? 'yard' : trial && Object.hasOwn(MAPS, trial) ? (t
 const ground = drawSurfaces(firstMap);
 detail(gfx.cars as 0 | 1 | 2 | 3);
 
+/** The models and pictures of the realistic look. Without them the game looks as it does on a lower setting. */
+const realistic = gfx.real ? Promise.all([loadLand(), loadVehicles()]).then(() => true, (e: unknown) => {
+  console.error(e);
+  return false;
+}) : false;
+
 await physics;
+quality.real = await realistic;
 /** What the camera looks at, which is also where the light and the shadows are at their best. */
 const focus = new THREE.Vector3();
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -231,7 +241,7 @@ function prepare(what: THREE.Object3D): void {
   blank.dispose();
 }
 function setStage(id: MapId): Stage {
-  const s = buildStage(id, lean, gfx.land > 1, gfx.land > 2, VIEWS[gfx.view]);
+  const s = buildStage(id, lean, gfx.land > 1, gfx.land > 2, VIEWS[gfx.view], quality.real ? gfx.land : gfx.land > 2 ? 3 : 0);
   // While the pictures for the mirror images are taken, the land itself is lit by the sky alone.
   const env = new THREE.Scene();
   env.add(s.sky);
@@ -486,6 +496,7 @@ menu.plan.onBots = (to) => {
   localStorage.setItem('bots', (bite = to));
   link?.pickBots(to);
 };
+menu.plan.onHarm = (to) => link?.pickHarm(to);
 /** Whoever goes to change something is not ready, so that a party cannot start its race behind their back. */
 function hold(): void {
   const l = menu.lobby;
@@ -578,10 +589,13 @@ function home(): void {
   menu.show('home');
   mode('menu');
 }
+/** What crashes do in the race with friends that is on. Alone, the player's own setting counts. */
+let rule: Harm | null = null;
 /** Starts a new race between bots behind the landing page. On a road it is always a plain one, because it has to go on and on. */
 function extras(): void {
   clear();
   drawn = false;
+  rule = null;
   // The camera only ever follows a few of them. A phone gets fewer still, which saves its battery.
   race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 12, undefined, stage.track.map.arena ? playing : 'race');
   // It has been going for a while already.
@@ -589,6 +603,7 @@ function extras(): void {
   while (race.time < 2.5) race.step();
   race.events = [];
   actors = new Actors(race, lean, undefined, gfx.tracks);
+  actors.bends(keptHarm() !== 'off');
   scene.add(actors.group);
   beware(false);
   director = new Director(race, actors);
@@ -660,7 +675,7 @@ function clear(): void {
   strike();
   given = null;
   race?.dispose();
-  stage.scenery.restore();
+  stage.stand();
   race = actors = director = null;
 }
 
@@ -738,7 +753,7 @@ function meet(code?: string, seeking = false): void {
   say(seeking ? ROOM.seeking : ROOM.connecting);
   busyWith(seeking);
   link?.leave();
-  link = new Link(menu.kind, menu.pick.marked, undefined, plate.name, garage.gear, bite, plate.face, menu.pick.mode, garage.kept.fits);
+  link = new Link(menu.kind, menu.pick.marked, undefined, plate.name, garage.gear, bite, plate.face, menu.pick.mode, garage.kept.fits, keptHarm());
   lost = false;
   link.onLost = () => {
     lost = true;
@@ -779,7 +794,7 @@ function meet(code?: string, seeking = false): void {
     // They may have pressed Ready just before they went to change something.
     if (changing()) hold();
   };
-  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, fits, sides) => {
+  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, fits, sides, harm) => {
     const other = !race || director || raceSeed !== seed;
     // Somebody may have got to the finish so late that they have not seen the results yet.
     if (other && race && current === 'race' && (race.settled || !racing(race.racers[mine]))) pay();
@@ -789,7 +804,7 @@ function meet(code?: string, seeking = false): void {
     if (other) {
       useMap(map, what);
       late = others;
-      startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures, fits, sides });
+      startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures, fits, sides, harm });
       race!.racers[you].fuel = keptFor(seed)?.fuel ?? fuel;
       sessionStorage.removeItem('known');
     } else {
@@ -803,7 +818,7 @@ function meet(code?: string, seeking = false): void {
   link.onFences = (broken) => {
     // Behind the podium the next map may be up already.
     if (race?.track !== stage.track) return;
-    for (const i of broken) stage.scenery.hide(i);
+    for (const i of broken) stage.topple(i, null);
   };
   link.onLate = (id, name, face, fit) => {
     if (!race || director) return;
@@ -1001,7 +1016,16 @@ function sideways(): void {
 // Tapping the message turns the page on a phone that has its rotation locked.
 $('#turn').addEventListener('click', sideways);
 
-function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite; faces: string[]; fits: Fit[]; sides: number[] }): void {
+const harmNow = (): Harm => rule ?? keptHarm();
+/** Dents cost something to draw, so whoever does not want any never sees them. */
+const bendy = (): boolean => harmNow() !== 'off' && keptHarm() !== 'off';
+function hurts(): void {
+  if (!race) return;
+  race.harm = harmNow() === 'full';
+  race.fells = harmNow() !== 'off';
+}
+
+function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite; faces: string[]; fits: Fit[]; sides: number[]; harm: Harm }): void {
   sound.start();
   called = friends?.names ?? [];
   faces = friends?.faces ?? [];
@@ -1018,11 +1042,15 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   raceSeed = friends?.seed ?? newSeed(stormy);
   mine = friends?.you ?? 0;
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn);
+  rule = friends?.harm ?? null;
+  hurts();
   stormy = !!race.weather;
   // With friends the server drives the bots, and it has taught them.
   if (!friends && playing === 'race' && learns(race.bite)) teach(race, stage.id);
   friends?.fits.forEach((fit, id) => race!.equip(id, fit, true));
   actors = new Actors(race, lean, wears, gfx.tracks);
+  actors.bends(bendy());
+  actors.bleeds(keptBlood());
   scene.add(actors.group);
   beware(true);
   if (race.flags) {
@@ -1248,7 +1276,7 @@ input.onReset = () => {
   if (!race?.practice) return;
   tester?.reset();
   race.mend();
-  stage.scenery.restore();
+  stage.stand();
 };
 
 /** Gives out the points for the race on the screen. */
@@ -1296,7 +1324,7 @@ function goWatch(): void {
       beware(true);
     }
     // Nobody has looked behind the podium at which fences broke meanwhile.
-    for (const i of race.broken) stage.scenery.hide(i);
+    for (const i of race.broken) stage.topple(i, null);
     mode('race');
     camera.clearViewOffset();
     emptyAt = 0;
@@ -1603,6 +1631,7 @@ function frame(now: number): void {
       calamity?.draw(acc / DT, dt, camera.position);
       pickups?.draw(acc / DT, dt, camera.position);
       for (const e of race.events) effects.handle(e, showing());
+      effects.wreckage(dt, showing());
       race.events = [];
       effects.trail(dt, showing());
       // A one-way map comes to an end, so the race behind the landing page starts again.
@@ -1648,6 +1677,7 @@ function frame(now: number): void {
     // Behind the podium nobody sees or hears the rest of the race.
     if (!podium) {
       for (const e of race.events) effects.handle(e, showing());
+    effects.wreckage(dt, showing());
       if (!waits) effects.trail(seen, showing());
       effects.landings(showing());
     }
@@ -1663,7 +1693,7 @@ function frame(now: number): void {
     const v = heard.vehicle;
     sound.drive(current !== 'race' || heard.ragdoll || heard.gone || upright || waits ? null : {
       kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : heard.controls.throttle, brake: heard.controls.brake,
-      sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
+      burnt: v.scorched ? Math.max(0.01, race.moves.burnt(heard)) : 0, flat: !!v.flat, sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);
     const falls = podium ? 0 : race.weather?.much ?? 0;
     const covered = !!race.weather?.covered(camera.position.x, camera.position.z);
@@ -1820,6 +1850,13 @@ sessionStorage.removeItem('seeking');
 sound.preload();
 settings = new Settings(autoFor(), input, sound, rate, !!film);
 /** Shows at once what can be changed without loading the game again. */
+settings.onHarm = () => {
+  if (!actors || !race) return;
+  actors.bends(bendy());
+  actors.bleeds(keptBlood());
+  hurts();
+  if (!race.harm) for (const r of race.racers) r.vehicle.harm = { engine: 0, bent: 0, calm: 0 };
+};
 settings.onLook = (now: Look) => {
   // The game loads again in a moment with all of another setting, so nobody needs the half of it that could change now.
   if (settings?.late && levelFor() !== level && !isCustom() && current === 'menu' && menu.screen === 'home') return;

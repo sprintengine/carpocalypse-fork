@@ -8,7 +8,7 @@ import { CAST } from '../src/sim/cast';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { rng } from '../src/sim/noise';
 import { initPhysics, Race } from '../src/sim/race';
-import { RACING, type VehicleKind } from '../src/sim/vehicle';
+import { RACING, RACING_CHOPPER, type VehicleKind } from '../src/sim/vehicle';
 import { learned } from '../src/learned/pilots';
 import { netsFrom } from './nets';
 import { FALL, judge } from './style';
@@ -21,7 +21,7 @@ const WAYS: [string, Fit, string[]][] = [
   ['trickster', { tyres: 'chained', engine: 'charger', body: 'rack' }, []],
 ];
 /** Tries other numbers: `TWEAK='{"truck":{"vmax":32}}'`. */
-for (const [kind, more] of Object.entries(JSON.parse(process.env.TWEAK ?? '{}') as Record<string, object>)) Object.assign(RACING[kind as VehicleKind], more);
+for (const [kind, more] of Object.entries(JSON.parse(process.env.TWEAK ?? '{}') as Record<string, object>)) { Object.assign(RACING[kind as VehicleKind], more); if (kind === 'bike') Object.assign(RACING_CHOPPER, more); }
 /** The best add-ons, when `sets` is a file from `pick_outfits.py`. Then everybody drives with theirs, as in the game. */
 const best = sets?.endsWith('.json') ? (JSON.parse(readFileSync(sets, 'utf8')) as Record<string, Record<string, Fit>>) : null;
 await initPhysics();
@@ -30,6 +30,9 @@ const netOf = brains === 'bots' ? null : netsFrom(brains);
 for (let seed = +first; seed < +first + +many; seed++) {
   const rand = rng(seed * 7919);
   const race = new Race(trackOf(map as MapId), [], seed, 3);
+  // `HARM=1` races with full damage, and `HARM=off` without any, when trees stand for good.
+  race.harm = process.env.HARM === '1';
+  race.fells = process.env.HARM !== 'off';
   const points = race.racers.map(() => 0);
   const falls = race.racers.map(() => 0);
   const ways: string[] = [];

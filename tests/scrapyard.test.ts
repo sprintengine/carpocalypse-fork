@@ -110,6 +110,8 @@ describe('the Crusher', () => {
     for (const from of [1186, 1215, 1235, 1250]) for (const drift of [-6, 6]) {
       const race = new Race(track, ['tanker'], 3, 1, 1);
       const [me] = race.racers;
+      // There are no races here, only heists, so it drives like the tanker of a heist.
+      Object.defineProperty(me.vehicle, 'racing', { get: () => false, set: () => {} });
       const { bots } = race as unknown as { bots: { drive: (r: typeof me) => void } };
       const p = onMain(from);
       const yaw = Math.atan2(p.tx, p.tz) + (drift * Math.PI) / 180;

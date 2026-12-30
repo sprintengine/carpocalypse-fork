@@ -2,10 +2,11 @@ import { choiceCard } from './card';
 import type { Lobby } from './menu';
 import { LONGEST_PLAN, type Choice } from './net/ballot';
 import { BITES, type Bite } from './sim/cast';
+import { HARMS, type Harm } from './sim/harm';
 import { TEXT } from './text';
 
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
-const { plan: SAYS } = TEXT;
+const { plan: SAYS, settings: { harm: HARM } } = TEXT;
 
 /** One rule that a party can set for its races: its name, what people can pick, what counts now, and what happens when somebody picks something. */
 interface Rule<T extends string> { name: string; choices: readonly T[]; names: Record<T, string>; now: (l: Lobby) => T; pick: (to: T) => void }
@@ -16,8 +17,10 @@ export class Plan {
   onEdit: (n: number | null) => void = () => {};
   onCut: (n: number, was: Choice) => void = () => {};
   onBots: (bite: Bite) => void = () => {};
+  onHarm: (harm: Harm) => void = () => {};
   private readonly rules: Rule<string>[] = [
     { name: TEXT.page.bots, choices: BITES, names: TEXT.pick.bots, now: (l) => l.bots, pick: (to) => this.onBots(to as Bite) },
+    { name: TEXT.page.damage, choices: HARMS, names: { off: HARM.off.name, looks: HARM.looks.name, full: HARM.full.name }, now: (l) => l.harm, pick: (to) => this.onHarm(to as Harm) },
   ];
   private shown = '';
 

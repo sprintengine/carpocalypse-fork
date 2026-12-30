@@ -12,6 +12,7 @@ import { fallMaterial, type Soil } from './land';
 import { crown, Leaves, plain, plantMaterial } from './plants';
 import { noiseTile, rockMaterial, type Shade, type Stone, SUN_DIR, withLight } from './rock';
 import type { Tint } from './water';
+import { hasLand } from './real/load';
 import { join } from './weld';
 
 /** The look of a flooded jungle late in the afternoon: warm light between giant trees, wet red mud and green water. */
@@ -151,7 +152,7 @@ function canopyGeometry(variant: number, phone: boolean): THREE.BufferGeometry {
     balls.push({ at: [cos(a) * far, 48 + r() * 7, sin(a) * far], r: 7.5 + r() * 3 });
   }
   const [dark, light] = [['#165a1a', '#80d03c'], ['#125022', '#62bc40']][variant];
-  crown(out, { balls, mid: [0, 48, 0], tall: 17, dark, light, count: phone ? 20 : 38, size: phone ? 8 : 6.6, flat: 0.55, seed: variant + 70 });
+  crown(out, { balls, mid: [0, 48, 0], tall: 17, dark, light, count: phone ? 20 : hasLand() ? 90 : 38, size: phone ? 8 : hasLand() ? 4.3 : 6.6, flat: 0.55, seed: variant + 70 });
   const leaves = new Leaves();
   for (let i = 0; i < (phone ? 4 : 8); i++) {
     const [a, far] = [r() * 6.3, 3.5 + r() * 12];

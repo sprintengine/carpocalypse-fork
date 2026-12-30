@@ -54,14 +54,18 @@ export const both = (f: (x: number) => void): void => {
   f(1);
   f(-1);
 };
-/** A fat road tyre with slanted grooves, on a cast wheel with thick spokes and a disc on both sides. */
-export function roadWheel(k: Kit, { r: R, wide: W }: Tread): Kit {
+/** A fat road tyre with slanted grooves, on a cast wheel with thick spokes and a disc on both sides. Of a `torn` tyre only the beads and a few rags are left. */
+export function roadWheel(k: Kit, { r: R, wide: W }: Tread, torn = false): Kit {
   const spokes = 5;
   const steel = '#4a4644';
   const h = W / 2, across = mat([0, 0, 0], [0, 0, Math.PI / 2]);
   const prof = [[0.66, -0.7], [0.72, -0.94], [0.82, -1], [0.92, -0.86], [0.975, -0.5], [1, 0], [0.975, 0.5], [0.92, 0.86], [0.82, 1], [0.72, 0.94], [0.66, 0.7]].map(([r, x]) => new THREE.Vector2(r * R, x * h));
-  k.add(new THREE.LatheGeometry(prof, sides(32)), '#1c1b1c', 'matte', across);
-  const n = 16;
+  if (torn) {
+    for (const s of [-1, 1]) k.add(new THREE.TorusGeometry(R * 0.7, R * 0.04, 4, sides(20)), '#1c1b1c', 'matte', mat([s * h * 0.74, 0, 0], [0, Math.PI / 2, 0]));
+    for (const [a, long, lift, x] of [[0.3, 0.5, 0.35, 0.1], [1.4, 0.36, -0.3, -0.3], [2.4, 0.62, 0.55, 0.2], [3.6, 0.4, 0.3, -0.1], [4.5, 0.32, -0.45, 0.3], [5.5, 0.46, 0.4, -0.2]])
+      k.add(new THREE.BoxGeometry(W * (0.45 + 0.3 * Math.abs(Math.sin(a * 5))), R * 0.05, R * long), '#1c1b1c', 'matte', mat([0, 0, 0], [a, 0, 0]).multiply(mat([x * h, R * 0.77, 0], [lift, x, 0])));
+  } else k.add(new THREE.LatheGeometry(prof, sides(32)), '#1c1b1c', 'matte', across);
+  const n = torn ? 0 : 16;
   for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
     const a = ((i + (s > 0 ? 0.5 : 0)) / n) * Math.PI * 2;
     const p = (x: number, r: number, d: number): XYZ => [x * h * s, Math.cos(a + d) * r * R, Math.sin(a + d) * r * R];

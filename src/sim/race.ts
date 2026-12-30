@@ -31,7 +31,7 @@ import { Hill } from './hill';
 import { heistOf } from './heist';
 import { HEALTHY, Infected, OUTBREAK } from './infected';
 import { Keepers } from './keepers';
-import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, type Prop } from './props';
+import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, toughOf, woodOf, type Prop } from './props';
 import { Raiders } from './raiders';
 import { landing } from './rejoin';
 import { Ragdoll } from './ragdoll';
@@ -124,7 +124,9 @@ export type RaceEvent =
   | { type: 'tanker'; what: 'passed' | 'home' | 'blown' | 'saved'; id: number; at: V3 }
   /** In a heist: somebody begins to push the tanker of their team. */
   | { type: 'push'; id: number; at: V3 }
-  | { type: 'fence'; prop: number; vel: V3 };
+  | { type: 'fence'; prop: number; vel: V3 }
+  /** They have brought down a tree. */
+  | { type: 'felled'; id: number; prop: number; vel: V3 };
 
 /**
  * Whoever has been put back on the road stands there or is still slow, and nobody should crash into them for that. Others go
@@ -143,6 +145,8 @@ export interface Moving {
   thrown: boolean;
   /** The wheels that are off, with one bit for each. */
   lost: number;
+  /** How far the engine and the front axle are from whole. It is always 0 without full damage. */
+  harm: { engine: number; bent: number };
   /** The fire has popped their tyres. */
   flat: boolean;
   /** Whose fire burns on their tyres, or null. */
@@ -275,10 +279,18 @@ const RUN_UP = 60;
 /** One whole race. It has no browser code, so the same class can run on a server. */
 export class Race {
   readonly world: RAPIER.World;
+  /** Full damage: crashes also hurt engines and axles. Each computer works that out for the vehicle that it drives, and tells the others. */
+  harm = false;
+  /** Trees come down when somebody hits them hard enough. */
+  fells = true;
   readonly racers: Racer[] = [];
   readonly props: Prop[];
   readonly boosts: Boost[];
+  /** Fences and trees that no longer stand. */
   readonly broken = new Set<number>();
+  /** The trunks of trees, by their place in `props`, and the tree of each collider. */
+  private readonly trunks: Map<number, RAPIER.Collider>;
+  private readonly treeOf = new Map<number, number>();
   time = -COUNTDOWN;
   events: RaceEvent[] = [];
   /** False when a server decides the places and the finish. */
@@ -378,7 +390,8 @@ export class Race {
     }
     this.props = buildProps(track);
     this.boosts = buildBoosts(track);
-    addPropColliders(RAPIER, this.world, track, this.props, G_WORLD);
+    this.trunks = addPropColliders(RAPIER, this.world, track, this.props, G_WORLD);
+    for (const [i, c] of this.trunks) this.treeOf.set(c.handle, i);
     addLandmarkColliders(RAPIER, this.world, track, G_WORLD);
     addDeckColliders(RAPIER, this.world, track.decks, G_WORLD);
     addBlockColliders(RAPIER, this.world, track.map.arena?.blocks ?? [], G_WORLD);
@@ -477,8 +490,9 @@ export class Race {
     return this.racers.map((r) => r.vehicle.fit);
   }
 
-  /** Every fence stands again. */
+  /** Every fence and every tree stands again. */
   mend(): void {
+    for (const i of this.broken) this.trunks.get(i)?.setEnabled(true);
     this.broken.clear();
   }
 
@@ -489,7 +503,10 @@ export class Race {
 
   /** Brings the race of whoever drives this racer to where the server already is. `keep` picks the bombs here that the server has not heard of. */
   resume(id: number, { broken, bombs }: Underway, keep: (b: Bomb) => boolean): void {
-    for (const i of broken) this.broken.add(i);
+    for (const i of broken) {
+      this.broken.add(i);
+      this.trunks.get(i)?.setEnabled(false);
+    }
     this.bombs.take(bombs, id, keep);
   }
 
@@ -744,6 +761,7 @@ export class Race {
       r.vehicle.crewed = true;
     }
     r.vehicle.lost = m.lost;
+    if (this.harm) r.vehicle.harm = { ...m.harm, calm: 0 };
     // Only their own computer knows whether the fire was put out in time. The next message comes long before this is over.
     r.vehicle.flat = m.flat ? Math.max(r.vehicle.flat, FLAT.told) : 0;
     const fire = m.burntBy !== null && m.burntBy < this.racers.length;
@@ -815,7 +833,7 @@ export class Race {
     if (r.remote) v.lit = !!r.controls.boost;
     else {
       const over = v.fit.engine === 'redline' && was && !v.stalled;
-      v.lit = !!r.controls.boost && (r.fuel > (was ? 0 : BURST.least) || over) && v.crewed && !v.scorched && !r.burn && racing(r) && this.time >= 0 && !this.rules?.laden(r)
+      v.lit = !!r.controls.boost && (r.fuel > (was ? 0 : BURST.least) || over) && v.crewed && !r.burn && racing(r) && this.time >= 0 && !this.rules?.laden(r)
         && (v.airTime < 0.2 || v.rocket) && v.speed > 0;
       // What trickles in meanwhile does not keep an empty tank going.
       if (v.lit && over && r.fuel < REDLINE.empty) r.fuel = 0;
@@ -976,6 +994,43 @@ export class Race {
     }
   }
 
+  /**
+   * Brings down the tree that somebody has just run into, if it was hard enough. It only takes from their speed what the trunk
+   * stood, and the rest they keep. `spin` is how they turned before the blow. Every computer works this out by itself for
+   * everybody, as with the fences.
+   */
+  private chop(r: Racer, spin: V3): void {
+    const v = r.vehicle;
+    const { body } = v;
+    const force = v.impact * v.spec.mass;
+    if (v.impact < 1.5 || v.cleanLanding || !this.trunks.size) return;
+    let tree: number | null = null;
+    for (let i = 0; i < body.numColliders() && tree === null; i++) {
+      const own = body.collider(i);
+      this.world.contactPairsWith(own, (o) => {
+        const at = this.treeOf.get(o.handle);
+        if (at === undefined || this.broken.has(at)) return;
+        this.world.contactPair(own, o, (m) => {
+          for (let k = 0; k < m.numContacts(); k++) if (m.contactDist(k) < 0.05) tree = at;
+        });
+      });
+    }
+    if (tree === null) return;
+    const p = this.props[tree];
+    const tough = toughOf(woodOf(p)!, p.scale);
+    // Somebody whose own computer has already sent them through it is not held up here.
+    if (force < tough && !(r.behind && len(r.behind.pos) > 2)) return;
+    this.broken.add(tree);
+    this.trunks.get(tree)!.setEnabled(false);
+    const part = Math.min(1, tough / force);
+    const now = body.linvel();
+    this.events.push({ type: 'felled', id: r.id, prop: tree, vel: v.expected });
+    body.setLinvel(sub(now, mul(v.hit, 1 - part)), true);
+    body.setAngvel(add(spin, mul(sub(body.angvel(), spin), part)), true);
+    v.hit = mul(v.hit, part);
+    v.impact *= part;
+  }
+
   /** Breaks the fences that somebody drives through. `pos` is where they were before a reset in this step. */
   private smash(r: Racer, pos: V3): void {
     const { track } = this;
@@ -1049,8 +1104,12 @@ export class Race {
       r.vehicle.step(DT, go ? r.controls : { ...r.controls, handbrake: false });
       r.ragdoll?.step(DT);
     }
+    const spins = this.racers.map((r) => r.vehicle.body.angvel());
     this.world.step();
-    for (const r of this.racers) if (!r.gone) r.vehicle.after(DT);
+    for (const r of this.racers) if (!r.gone) {
+      r.vehicle.after(DT);
+      if (this.fells) this.chop(r, spins[r.id]);
+    }
     this.style.blast();
     for (const r of this.racers) {
       if (r.gone) continue;

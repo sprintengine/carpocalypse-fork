@@ -57,20 +57,27 @@ export const SPECS: Record<VehicleKind, Spec> = {
   tanker: { mass: 3500, half: v3(1.12, 0.95, 3.2), boxY: 0.9, wheelR: 0.78, wheelX: 1.25, front: 2.25, rear: -2, wheelY: -0.42, travel: 0.55, accel: 9.8, vmax: 29.7, grip: 1.42, tail: 0.66, steer: 0.55, hind: 0.5, pull: 0.3, boost: { seconds: 6, top: 1.2 } },
 };
 
-/** What is different in the car of a race, so that every vehicle can win one. More speed would throw the heavy ones off the big jumps, so they hold the road better instead. */
+/**
+ * What is different in the car of a race, so that every vehicle can win one. The bike has the highest top speed, the quickest start and the
+ * strongest boost, and is wrecked the soonest. The buggy is the second fastest and pays for it in the bends. The heavy ones are slower, and hold the road better instead.
+ */
 export const RACING: Record<VehicleKind, Spec> = {
   ...SPECS,
-  jeep: { ...SPECS.jeep, accel: 13.4, grip: 1.62 },
-  buggy: { ...SPECS.buggy, vmax: 33.1, grip: 1.48 },
-  truck: { ...SPECS.truck, accel: 12, grip: 1.62, boost: { seconds: 6, top: 1.25 } },
-  tanker: { ...SPECS.tanker, vmax: 30.5, grip: 1.48, boost: { seconds: 6, top: 1.22 } },
+  jeep: { ...SPECS.jeep, accel: 15, vmax: 34.2, grip: 1.75 },
+  bike: { ...SPECS.bike, accel: 16, vmax: 38, grip: 1.6 },
+  buggy: { ...SPECS.buggy, vmax: 35.4, grip: 1.51 },
+  truck: { ...SPECS.truck, accel: 12.8, vmax: 34.4, grip: 1.75, boost: { seconds: 5, top: 1.22 } },
+  tanker: { ...SPECS.tanker, accel: 10.8, vmax: 32.5, grip: 1.7, boost: { seconds: 6, top: 1.22 } },
 };
 
 /**
  * The chopper that people can buy instead of the bike. It has the same engine, weight and tyres, and only its shape is different: it is
  * half as long again, and its wheels are further apart.
  */
-export const CHOPPER: Spec = { ...SPECS.bike, half: v3(0.26, 0.42, 1.2), front: 1.21, rear: -1.21 };
+const LONG = { half: v3(0.26, 0.42, 1.2), front: 1.21, rear: -1.21 };
+export const CHOPPER: Spec = { ...SPECS.bike, ...LONG };
+/** The same one in a race. */
+export const RACING_CHOPPER: Spec = { ...RACING.bike, ...LONG };
 /** Whether a bike has the shape of the chopper. All the others drive like the usual one, and only look different. */
 export const isChopper = (frame?: Frame): boolean => frame === 'chopper' || frame === 'black';
 export const specOf = (kind: VehicleKind, chopper = false): Spec => (chopper && kind === 'bike' ? CHOPPER : SPECS[kind]);
@@ -92,9 +99,8 @@ export interface Controls {
 export const GRAVITY = 12;
 /** Going backwards: how hard it pulls away, in m/s², and how fast it gets, in m/s. */
 const REVERSE = { push: 10, top: 17 };
-/** How hard the jets of a bike push it up, in m/s², and what burning tyres are left with: the top speed and the grip, compared with normal. */
+/** How hard the jets of a bike push it up, in m/s². */
 const JET = 8;
-const SCORCHED = { top: 0.8, grip: 0.8 };
 /** How long tyres stay wet after water, in seconds. */
 const DAMP = 0.25;
 /**
@@ -102,7 +108,7 @@ const DAMP = 0.25;
  * until the wheels are only `rim` times as high, and `sink` and `rise` say how quickly that comes and goes, in shares a second.
  * When another computer says that tyres are flat or burn, that counts for `told` seconds, or until its next message.
  */
-export const FLAT = { seconds: 6, told: 1, grip: 0.55, top: 0.88, rim: 0.86, sink: 2, rise: 0.4 };
+export const FLAT = { seconds: 6, told: 1, grip: 0.55, top: 0.88, rim: 0.8, sink: 2, rise: 0.4 };
 /**
  * Chains on the tyres. They bite a little better everywhere, by `more`, and make up for `lack` of the grip that mud, snow or ice takes
  * away. The mud itself stays the same: it slows people down as much as before. `top` is the top speed that is left, also with a boost of their own. Only a strip on the
@@ -240,6 +246,8 @@ export const rush = (pace: number): number => clamp((pace - CALM.from) / (CALM.t
  * A bike without its back wheel scrapes along on its tail, and is slower still: `tail` is its top speed.
  */
 const LAME = { stump: 0.6, grip: 0.5, top: 0.92, tail: 0.65, steer: 0.9, pull: 0.17 };
+/** What full damage takes at worst: a share of the pull and of the top speed, and how much a bent axle turns the vehicle, in radians a second. Nobody gets too slow for a jump. */
+const HARMED = { pull: 0.5, top: 0.08, bend: 0.14 };
 
 export interface Wheel {
   local: V3;
@@ -257,7 +265,8 @@ export class Vehicle {
 
   /** The numbers of its kind, or those of the chopper. */
   get spec(): Spec {
-    return this.pro && this.racing ? RACING[this.kind] : specOf(this.kind, this.chopper);
+    if (!this.racing || !(this.pro || this.ride)) return specOf(this.kind, this.chopper);
+    return this.chopper && this.kind === 'bike' ? RACING_CHOPPER : RACING[this.kind];
   }
   readonly body: RAPIER.RigidBody;
   readonly wheels: Wheel[] = [];
@@ -304,6 +313,8 @@ export class Vehicle {
   dazed = 0;
   /** The wheels that have come off, with one bit for each. */
   lost = 0;
+  /** Only with full damage: how much of its pull a broken engine has lost, and how bent the front axle is, to its left above 0. `calm` is how long ago it last got worse, in seconds. */
+  harm = { engine: 0, bent: 0, calm: 0 };
   /** How hard the engine pulls and how fast it goes at most, compared with normal. In a race it is the same for everybody. */
   boost = 1;
   /** How fast the rules of the game let it go, with a boost or without, compared with normal. */
@@ -316,7 +327,7 @@ export class Vehicle {
   double = 0;
   /** Seconds that the jets of a bike still push. */
   jet = 0;
-  /** Seconds that the tyres still burn from driving through fire. */
+  /** Seconds that the tyres still burn from driving through fire. They hold as well as ever until they pop. */
   scorched = 0;
   /** Whose fire that is, as the number of a racer. */
   burntBy = 0;
@@ -338,6 +349,8 @@ export class Vehicle {
   fwd = v3(0, 0, 1);
   /** The speed that the last step should end with, which is the speed just before a collision. */
   expected = v3();
+  /** How the last step changed the speed, beyond our own forces. `impact` is how much that was. */
+  hit = v3();
   /** What the driver has just earned something for, in this step. */
   won: 'exit' | 'landing' | null = null;
   /** How much of a full boost the end of that slide is worth. */
@@ -497,7 +510,7 @@ export class Vehicle {
       // A truck and a tanker are tall, so their weight sits lower. Otherwise they roll over in every fast bend.
       v3(0, { bike: 0, jeep: -0.12, buggy: -0.12, truck: -0.4, tanker: -0.75 }[this.kind], 0),
       // Most of the oil lies near the middle, or the tanker would hardly turn at all. The chopper turns as easily as the shorter bike.
-      v3(m * (h * h + l * l) * 1.3, m * (w * w + l * l) * (this.spec === CHOPPER ? 0.5 : this.kind === 'tanker' ? 0.8 : 1.15) * this.weighs.inertia, m * (w * w + h * h) * 1.9),
+      v3(m * (h * h + l * l) * 1.3, m * (w * w + l * l) * (this.chopper && this.kind === 'bike' ? 0.5 : this.kind === 'tanker' ? 0.8 : 1.15) * this.weighs.inertia, m * (w * w + h * h) * 1.9),
       { x: 0, y: 0, z: 0, w: 1 },
     ];
   }
@@ -545,6 +558,7 @@ export class Vehicle {
     this.impact = 0;
     this.crewed = true;
     this.lost = 0;
+    this.harm = { engine: 0, bent: 0, calm: 0 };
   }
 
   /** Water washes the oil off the tyres, and puts out any fire. */
@@ -631,9 +645,9 @@ export class Vehicle {
     /** How slippery it is for soft tyres, from 0 for dry ground to 1. */
     const slick = clamp((1 - soft * ground) / SOFT.from, 0, 1);
     const dry = (shoes === 'chained' ? chained(soft * ground) : soft * ground) * (shoes === 'solid' ? SOLID.grip : shoes === 'soft' ? lerp(SOFT.grip, 1 - SOFT.lack, slick) : 1);
-    const strong = s.accel * (this.fit.body === 'ram' ? RAM_PLATE.pull : this.fit.body === 'jack' ? JACK.pull : 1) * (shoes === 'soft' ? lerp(SOFT.pull, 1, slick) : 1);
+    const strong = s.accel * (this.fit.body === 'ram' ? RAM_PLATE.pull : this.fit.body === 'jack' ? JACK.pull : 1) * (shoes === 'soft' ? lerp(SOFT.pull, 1, slick) : 1) * (1 - this.harm.engine * HARMED.pull);
     const bare = !this.oiled ? dry : this.chained ? Math.min(dry, CHAINS.oiled) : soft * Math.min(ground, OILED);
-    const gripMul = bare * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
+    const gripMul = bare * (feel?.grip ?? 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
 
     const slip = slipOn(hold, this.mud, pro && !this.oiled ? this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip : undefined);
     let riding: Riding | null = null;
@@ -660,7 +674,7 @@ export class Vehicle {
     const k = perWheel * 105;
     const damp = weight.damp.map((d) => perWheel * 2 * d * Math.sqrt(105));
     const lame = this.crewed && !!this.lost;
-    const limp = (lame ? (bike ? LAME.tail : LAME.top) : 1) * (this.flat ? FLAT.top : 1) * (this.dazed ? DAZED.top : 1) * (this.heat && !this.lit ? REDLINE.top : 1);
+    const limp = (lame ? (bike ? LAME.tail : LAME.top) : 1) * (this.flat ? FLAT.top : 1) * (this.dazed ? DAZED.top : 1) * (this.heat && !this.lit ? REDLINE.top : 1) * (1 - this.harm.engine * HARMED.top);
     const sag = gravity / 105;
     this.nitro = Math.max(0, this.nitro - dt);
     this.double = Math.max(0, this.double - dt);
@@ -685,7 +699,7 @@ export class Vehicle {
     const slow = lame ? 0 : slowly(pace);
     const front = 0.5 + (s.pull - 0.5) * slow;
     const kicked = 1 - (1 - TIGHT.tail[this.wild]) * slow * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
-    const top = s.vmax * this.limit * this.boost * (this.chained ? chainedTop(this.kind) : 1) * (1 - this.mud * 0.12) * under.top * limp * (this.scorched ? SCORCHED.top : 1);
+    const top = s.vmax * this.limit * this.boost * (this.chained ? chainedTop(this.kind) : 1) * (1 - this.mud * 0.12) * under.top * limp;
     // The weight of a bike sits above its origin. The others count from the origin, and are tuned to that.
     const heart = ride ? body.worldCom() : pos;
     const high = ride ? Math.min(0.5, RIDER.high * ride.weight) : 0;
@@ -1061,13 +1075,13 @@ export class Vehicle {
   /** How much a missing wheel turns the vehicle, in radians a second. */
   private pull(): number {
     const side = this.wheels.reduce((n, w, i) => n + (this.lost & (1 << i) ? Math.sign(w.local.x) : 0), 0);
-    return side * LAME.pull * clamp(this.speed / 15, -1, 1);
+    return (side * LAME.pull + this.harm.bent * HARMED.bend) * clamp(this.speed / 15, -1, 1);
   }
 
   /** Runs after the physics step. Whatever speed changed beyond our own forces came from hitting something. */
   after(dt: number): void {
     const v = this.body.linvel();
-    const hit = sub(v, v3(this.expected.x, this.expected.y - GRAVITY * this.weighs.fall * dt, this.expected.z));
+    const hit = this.hit = sub(v, v3(this.expected.x, this.expected.y - GRAVITY * this.weighs.fall * dt, this.expected.z));
     this.impact = len(hit);
     this.cleanLanding = this.up.y > 0.75 && hit.y > this.impact * 0.75;
     if (this.thump > this.impact) [this.impact, this.cleanLanding] = [this.thump, true];

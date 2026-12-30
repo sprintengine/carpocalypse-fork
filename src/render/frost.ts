@@ -47,7 +47,7 @@ export function frostGround(track: Track): TileLook {
         // Grey rock with snow on its ledges. Close to the glacier and in the crevasse it is blue ice instead.
         float hgt = 0.0, tone = 0.0; vec3 bend = vec3(0.0);
         float r = smoothstep(0.26, 0.40, steep + (n2 - 0.5) * 0.14);
-        if (r + fwidth(r) > 0.0) tone = smoothstep(0.2, 0.7, dot(rockFace(rockColour(vW, up, hgt), vW, up, length(vViewPosition), bend), vec3(0.4, 0.4, 0.2)));
+        if (r + fwidth(r) > 0.0) tone = smoothstep(0.12, 0.72, dot(rockFace(rockColour(vW, up, hgt), vW, up, length(vViewPosition), bend), vec3(0.4, 0.4, 0.2)));
         float deep = smoothstep(12.6, 11.6, vW.y);
         float blue = max(smoothstep(-0.2, 0.3, vKind.y), deep);
         float layers = fb(vec2(vW.y * 2.4 + n1 * 2.0, (p.x + p.y) * 0.05));
@@ -61,8 +61,8 @@ export function frostGround(track: Track): TileLook {
         if (lake > 0.0) {
           vec2 crack = stones(p * 0.30 + (n1 - 0.5) * 0.8, stepFlat() * 0.30), fine = stones(p * 1.1 + 5.0, stepFlat() * 1.1);
           vec3 clear = mix(vec3(0.05,0.33,0.50), vec3(0.20,0.62,0.76), n1 * 0.6 + big * 0.4);
-          clear = mix(vec3(0.82,0.95,1.0), clear, smoothstep(0.0, 0.07, crack.x));
-          clear = mix(clear * 1.25, clear, smoothstep(0.0, 0.05, fine.x));
+          clear = mix(mix(clear, vec3(0.82,0.95,1.0), 0.45 + 0.5 * n2), clear, smoothstep(0.0, 0.028, crack.x));
+          clear = mix(clear * 1.18, clear, smoothstep(0.0, 0.035, fine.x));
           drift = smoothstep(0.56, 0.70, fb(p * vec2(0.10, 0.22) + 3.0, wider(stepFlat(), vec2(0.10, 0.22))));
           clear = mix(clear, white, drift * 0.8);
           col = mix(col, clear, lake);

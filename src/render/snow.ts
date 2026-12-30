@@ -34,13 +34,13 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         float ice = smoothstep(2150.0, 2500.0, v) * (1.0 - smoothstep(3500.0, 3800.0, v));
         // Wind leaves ripples in the snow, and the slush is full of grit.
         float road = smoothstep(0.35, 0.6, vMask.x + (n1 - 0.5) * 0.3), melt = smoothstep(3500.0, 3950.0, v + (n1 - 0.5) * 500.0);
-        vec3 hSnow, hRoad;
-        vec4 dSnow = surface(${LAYER.snow}.0, p * 0.13, road * melt < 1.0, hSnow), dRoad = surface(${LAYER.gravel}.0, p * 0.3, road * melt > 0.0, hRoad);
+        vec3 hSnow, hRoad, hGrass;
+        vec4 dSnow = surface(${LAYER.snow}.0, p * 0.13, road * melt < 1.0, hSnow), dRoad = surface(${LAYER.gravel}.0, p * 0.42, road * melt > 0.0, hRoad), dGrass = surface(${LAYER.grass}.0, p * 0.17, snow < 1.0, hGrass);
         vec3 white = (1.0 + dSnow.w * 0.3) * hSnow * mix(vec3(0.66,0.76,0.88), vec3(0.84,0.88,0.93), n1 * 0.6 + big * 0.5);
         vec3 grass = mix(vec3(0.24,0.44,0.09), vec3(0.52,0.67,0.16), n2 * 0.5 + big * 0.5);
         vec3 earth = mix(vec3(0.40,0.27,0.17), vec3(0.55,0.40,0.26), n1);
         vec3 bare = mix(earth, grass, smoothstep(0.3, 0.6, vMask.z + (n1 - 0.5) * 0.5));
-        vec3 col = mix(bare, white, snow);
+        vec3 col = mix(bare * (1.0 + dGrass.w * 0.6) * hGrass, white, snow);
 
         // Grey rock on anything steep, with snow on its ledges.
         float hgt = 0.0;
@@ -49,7 +49,7 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         if (r + fwidth(r) > 0.0) {
           vec3 red = rockFace(rockColour(vW, up, hgt), vW, up, length(vViewPosition), bend);
           float tone = dot(red, vec3(0.4, 0.4, 0.2));
-          col = mix(col, mix(vec3(0.24,0.22,0.23), vec3(0.68,0.62,0.58), smoothstep(0.2, 0.7, tone)), r);
+          col = mix(col, mix(vec3(0.24,0.22,0.23), vec3(0.68,0.62,0.58), smoothstep(0.12, 0.72, tone)), r);
         }
 
         // The road: rolled snow with fine lines, then blue ice, then brown slush and mud.
@@ -58,7 +58,7 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         float ruts = 0.0;
         for (int i = 0; i < 4; i++) { float c = 0.9 + float(i) * 2.15; ruts = max(ruts, 1.0 - smoothstep(0.25, 0.8, abs(abs(vA + wob * 0.5) - c))); }
         vec3 rolled = mix(vec3(0.47,0.60,0.78), vec3(0.62,0.72,0.86), n1 * 0.6 + lines * 0.3);
-        rolled = mix(rolled, vec3(0.36,0.48,0.67), ruts * 0.6);
+        rolled = mix(rolled, vec3(0.36,0.48,0.67), ruts * 0.5);
         float sheet = ice * smoothstep(0.36, 0.56, fb(p * 0.11 + 7.0));
         rolled = mix(rolled, mix(vec3(0.20,0.56,0.78), vec3(0.45,0.78,0.90), n2), sheet * 0.85);
         vec3 slush = mix(vec3(0.44,0.35,0.28), vec3(0.72,0.68,0.66), smoothstep(0.35, 0.7, n1 * 0.6 + n2 * 0.4));
@@ -71,13 +71,13 @@ function groundMaterial(): THREE.MeshStandardMaterial {
 
         // A lake that is frozen over.
         float lake = smoothstep(0.4, 0.8, vMask.w) * (1.0 - r);
-        if (lake > 0.0) col = mix(col, mix(vec3(0.85,0.97,1.0), mix(vec3(0.03,0.42,0.58), vec3(0.16,0.68,0.78), n1), smoothstep(0.02, 0.10, stones(p * 0.35, stepFlat() * 0.35).x)), lake);
+        if (lake > 0.0) col = mix(col, mix(vec3(0.85,0.97,1.0), mix(vec3(0.03,0.42,0.58), vec3(0.16,0.68,0.78), n1), smoothstep(0.0, 0.05, stones(p * 0.35, stepFlat() * 0.35).x)), lake);
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
       `)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.16, max(puddle, max(lake, sheet * road * (1.0 - melt))));')
       .replace('#include <normal_fragment_maps>', /* glsl */ `
         float close = 1.0 - smoothstep(70.0, 220.0, length(vViewPosition));
-        vec2 tilt = mix(dSnow.yz * 0.95, dRoad.yz * 0.9, road * melt);
+        vec2 tilt = mix(mix(dGrass.yz * 0.8, dSnow.yz * 0.95, snow), dRoad.yz * 0.8, road * melt);
         vec3 wn = mix(vec3(tilt.x, 0.0, tilt.y), bend * 0.9, r) * close * (1.0 - max(puddle, lake)) * (1.0 - sheet * road * 0.7);
         normal = normalize(normal + (viewMatrix * vec4(wn, 0.0)).xyz);
         normal = dent(-vViewPosition, normal, hgt, r * 0.4);
