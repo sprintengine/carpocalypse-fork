@@ -160,8 +160,10 @@ test('a furious bot catches the person who rammed it, and is content once they a
   alone(race, me, tank);
   put(race, me, 330, 0, 14);
   put(race, tank, 290, 3, 14);
+  const had = tank.fuel;
   race.feuds.start(tank, 0);
-  expect(tank.fuel).toBeGreaterThan(0.5);
+  // Anger gives nobody any boost.
+  expect(tank.fuel).toBe(had);
   let hit = false;
   for (let t = 0; t < 12 && !hit; t += DT) {
     me.controls.throttle = 0.35;
@@ -296,7 +298,7 @@ test('each level drives closer to the limit than the one before it, and only an 
   expect(ahead.slice(1)).toEqual(behind.slice(1));
 });
 
-test('bots keep their special moves for people and for a few rivals, and for whoever made them furious', () => {
+test('bots keep their special moves for a few rivals, whether those are people or not, and for whoever made them furious', () => {
   const race = begun();
   const rusty = race.racers[idOf('Rusty Nails')];
   // Somebody `o` drives 25 m ahead of a jeep that has its missile ready.
@@ -314,9 +316,15 @@ test('bots keep their special moves for people and for a few rivals, and for who
     return false;
   };
   const at = (off: number): Racer => race.racers.find((o) => o.bot && o !== rusty && (o.id + rusty.id) % 4 === off)!;
-  expect(fires(race.racers[0])).toBe(true);
   expect(fires(at(0))).toBe(true);
   expect(fires(at(1))).toBe(false);
+  // It makes no difference who of them is a person.
+  for (const off of [0, 1]) {
+    const o = at(off);
+    o.bot = false;
+    expect(fires(o)).toBe(!off);
+    o.bot = true;
+  }
   rusty.fury = { at: at(1).id, left: 9 };
   expect(fires(at(1))).toBe(true);
   race.dispose();

@@ -453,7 +453,7 @@ export class Race {
     const heist = heistOf(this);
     this.ambush = heist && new Ambush(this, heist, this.bots, seed);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
-    this.racers.forEach((r, id) => this.equip(id, r.mind ? this.packed(fitOf(r.mind, r.vehicle.kind, CAST.indexOf(r.mind))) : gears[id]));
+    this.racers.forEach((r, id) => this.equip(id, r.mind ? fitOf(r.mind, r.vehicle.kind, CAST.indexOf(r.mind)) : gears[id]));
     this.moves = new Moves(RAPIER, this);
     // The calamity of a map with a train is that train.
     this.railway = track.map.rail ? new Railway(this, track.map.rail, seed) : null;
@@ -461,11 +461,6 @@ export class Race {
     this.surf = track.map.shore ? new Surf(this, track.map.shore, seed) : null;
     this.fair = track.map.fair ? new Rides(this, track.map.fair, seed) : null;
     this.pickups = Pickups.of(RAPIER, this);
-  }
-
-  /** Where the road will get slippery, the bots on soft tyres bring chains along. */
-  private packed(fit: Fit): Fit {
-    return this.weather?.slippery && this.pits && fit.tyres === 'soft' ? { ...fit, pit: 'chained' } : fit;
   }
 
   /** The bot that belongs to the vehicle of a racer, also while a person drives it. */
@@ -914,7 +909,7 @@ export class Race {
       // Whoever has stopped behind the finish may stay there, and the lava has a time of its own.
       if ((!track.round && this.there(r)) || r.burn || r.wait) r.trouble = 0;
       if (r.burn > BURN) this.reset(r);
-      else if (r.ragdoll ? r.ragdoll.age > (this.rules?.lies(r) ?? wrecked(v.kind) * (this.rules?.beside(r)?.wait ?? 1)) : r.trouble > (fallen ? 1.3 : bot ? 3.2 : 2.4)) this.reset(r);
+      else if (r.ragdoll ? r.ragdoll.age > (this.rules?.lies(r) ?? wrecked(v.kind) * (this.rules?.beside(r)?.wait ?? 1)) : r.trouble > (fallen ? 1.3 : 2.4)) this.reset(r);
     }
   }
 

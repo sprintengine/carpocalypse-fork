@@ -21,7 +21,7 @@ const WAIT = 90;
 /** After so many seconds a bot gives up, and leaves everybody alone for a while. */
 const TRY = { seconds: 7, rest: 9 };
 /** How much each thing counts when they choose. */
-const WORTH = { near: 0.6, peril: 0.75, ice: 0.4, bend: 0.2, person: 0.6 };
+const WORTH = { near: 0.6, peril: 0.75, ice: 0.4, bend: 0.2 };
 /** All of it has to add up to this much for a calm bot and for a furious one. The easier the race, the better the chance has to be. */
 const NEEDS = { easy: { calm: 2.2, furious: 1.55 }, carnage: { calm: 1.4, furious: 0.72 } };
 /** How many bots may be after the same one at a time. */
@@ -108,7 +108,7 @@ export class Hunts {
       if (far > reach || (far > 12 && o.vehicle.speed > v.speed + 3 && r.fuel < 0.3)) continue;
       const peril = this.edges.at(o.route, o.s + o.vehicle.speed);
       const bend = race.track.sampleAt(o.route, o.s + 20).vmax < 35 ? 1 : 0;
-      const worth = WORTH.near * (1 - far / reach) + WORTH.peril * Math.max(...peril) + WORTH.ice * +slick + WORTH.bend * bend + WORTH.person * +!o.bot + (race.rules?.prize(o) ?? 0);
+      const worth = WORTH.near * (1 - far / reach) + WORTH.peril * Math.max(...peril) + WORTH.ice * +slick + WORTH.bend * bend + (race.rules?.prize(o) ?? 0);
       if (worth <= most || race.racers.filter((q) => q !== r && q.bot && !q.remote && this.hunts[q.id]?.prey === o).length >= crowd) continue;
       [best, most] = [o, worth];
     }

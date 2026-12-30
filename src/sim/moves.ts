@@ -724,8 +724,8 @@ export class Moves {
     const { pos, fwd, speed, kind, grounded } = r.vehicle;
     const move = moveOf(r);
     const mercy = r.fury || this.race.rules?.marked === r ? MERCY.fury : lerp(MERCY.plain, MERCY.sly, r.mind?.sly ?? 0.4) * between(bite, 1.5, 1);
-    // In a race the bots would only hold each other up, so they keep it for people, for whoever made them furious, and for a few rivals among themselves.
-    const rival = (o: Racer): boolean => bite === 'easy' || !!this.race.rules || !o.bot || r.fury?.at === o.id || (o.id + r.id) % RIVALS === 0;
+    // In a race the bots would only hold each other up, so they keep it for whoever made them furious and for a few rivals. It makes no difference who of those is a person.
+    const rival = (o: Racer): boolean => bite === 'easy' || !!this.race.rules || r.fury?.at === o.id || (o.id + r.id) % RIVALS === 0;
     const fair = (o: Racer): boolean => rival(o) && time - (this.struckAt[o.id] ?? -99) > mercy && !this.chased(o);
     if (kind === 'jeep') {
       const o = this.target(r);

@@ -15,11 +15,8 @@ const FORGET = 220;
 const MOST = 2;
 /** A crash has to be this hard, as a change of speed in m/s. At `full` the bot is as angry as it gets. */
 const HARD = { least: 2.5, full: 9 };
-/** Bots shrug off most of what other bots do to them. */
-const KIN = 0.22;
-/** Anger gives them this much boost at once, and fills it all up again in so many seconds. */
-const WIND = 0.6;
-const REFILL = 8;
+/** Bots shrug off most of what anybody does to them, or a crowd of twenty would do nothing else. It is the same for people and for other bots. */
+const THICK = 0.35;
 
 /**
  * Keeps the feuds. A bot that is rammed or bombed may see red, and the hotter its temper is, the more often it does. Then it
@@ -46,14 +43,13 @@ export class Feuds {
     // The owner of a bomb may be far away by now, or a wreck already.
     if (!this.fit(by) || !this.near(r, by)) return;
     if (race.racers.filter((o) => o.fury?.at === by.id).length >= MOST) return;
-    if (this.rand() > (0.15 + 0.85 * r.mind.temper) * bad * (by.bot ? KIN : 1) * between(race.bite, 0, 1)) return;
+    if (this.rand() > (0.15 + 0.85 * r.mind.temper) * bad * THICK * between(race.bite, 0, 1)) return;
     this.start(r, by.id);
   }
 
   /** From now on they are after somebody. */
   start(r: Racer, at: number): void {
     r.fury = { at, left: LASTS };
-    r.fuel = Math.max(r.fuel, WIND);
     this.race.events.push({ type: 'rage', id: r.id, at });
   }
 
@@ -66,10 +62,7 @@ export class Feuds {
       if (r.fury) {
         const prey = race.racers[r.fury.at];
         // Being a wreck does not calm anybody down, and it takes nothing off the time that they have.
-        if (this.fit(r)) {
-          r.fury.left -= dt;
-          r.fuel = Math.min(1, r.fuel + dt / REFILL);
-        }
+        if (this.fit(r)) r.fury.left -= dt;
         // A wreck of the other one is revenge enough.
         if (r.fury.left <= 0 || !racing(r) || !this.fit(prey) || !racing(prey) || !this.near(r, prey)) {
           r.fury = null;
