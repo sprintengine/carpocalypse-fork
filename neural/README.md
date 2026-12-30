@@ -1,31 +1,41 @@
 # Bots that learned by themselves
 
-A small neural network that learned to race by trial and error. It drives all five vehicles on all seven race maps, among others who bump and shoot. It is an
-experiment, and nothing in the live game uses it.
+Small neural networks that learned to race by trial and error. In a race against bots on Carnage they drive all nineteen: one net for each vehicle on each of the
+seven race maps, in `src/learned/brains/`. The four characters of a vehicle share its net, and it is told who is at the wheel: how much temper they have, how sly
+they are, and what is fitted to their vehicle. Easy games, the other modes and online games keep the bots of `src/sim/bots.ts`.
+
+What the game needs is in `src/learned/`:
 
 - `driver.ts`: what the driver sees, the net itself, and how it moves the controls. It decides 15 times a second.
+- `pilots.ts`: lets nets drive the bots of a race. `teach.ts` loads them, and gives everybody the add-ons that suit them best.
+- `unpack.ts`: reads the small files that `pack.ts` here writes.
+
+What teaches them is here:
+
 - `gym.ts`: lets many cars practise at once, without drawing anything. They drive the car that people have, with the real physics.
-- `learn.py`: the learner (PPO). It starts four gyms, and saves its state so that it can go on after a stop.
-- `pilots.ts`: lets the net drive some of the bots of a real race.
-- `match.ts`: full races of twenty, half of them with the net and half with the bots. `where.ts` counts where the net falls.
-- `lap.ts` and `table.ts`: races alone, on one map or on all of them.
-- `pack.ts` and `unpack.ts`: a small file of what was learned, for the browser.
-- `try.ts` and `try.config.ts`: build a copy of the game for racing against the learned bots. It needs `brains/all.bin`, and `brains/<map>.bin` for each map that has its own net.
-- `land.ts` and `page.mjs`: write the data for the page with the replay.
+- `learn.py`: the learner (PPO). It starts four gyms, and saves its state so that it can go on after a stop. `train.sh` does that for many vehicles and maps.
+- `style.ts`: what each character likes, in points.
+- `match.ts`: full races of twenty, half of them with nets and half with the bots. `where.ts` counts where a net falls, and `arms.ts` what they do with their weapons.
+- `outfits.ts` and `pick_outfits.py`: race with add-ons by lot, and find the best set for every character.
+- `lap.ts` and `table.ts`: races alone, on one map or on all of them. `land.ts` and `page.mjs` write the data for the page with the replay.
+- `try.config.ts`: builds a copy of the game that needs no server, for trying new nets.
 
-It gets a point for every ten metres along the road, and loses one when it falls off, crashes or gets no further. In traffic it also loses a part of what those
-near it win, so that it pays to hold them up. Nobody tells it how to drive.
+They get a point for every ten metres along the road, and lose one when they fall off, crash or get no further. In traffic they also lose a part of what those near
+them win, so that it pays to hold them up. The furious ones get points for hitting others and for wrecks, the sly ones for whoever drives into their traps, and the
+calm ones lose more when they are hit or fall. Everybody gets points for wrecking whoever has a price on their head. Nobody tells them how to drive.
 
-First one driver learns all the maps. Each map then gets a copy of it, which practises only there. One round drives better than the next, so `learn.py` keeps
-one in forty in `brains/`, and `match.mjs` tells which of them is best.
+## After a change to the car, the add-ons, the moves or a map
+
+Every net has to practise again. Fifteen minutes for each are enough when it starts from the last one, and several computers can share the work.
 
 ```sh
 python3 -m venv ~/venv && ~/venv/bin/pip install jax numpy
-node neural/build.mjs gym match pack
-~/venv/bin/python neural/learn.py --gym node_modules/.neural/gym.mjs --keep <all> --crowd 1 --minutes 60
-cp <all>/state.npz <jungle>/
-~/venv/bin/python neural/learn.py --gym node_modules/.neural/gym.mjs --keep <jungle> --map jungle --crowd 2 --each 16 --races 3 --minutes 20
-node node_modules/.neural/match.mjs <jungle>/brain.json 8 jungle
-node node_modules/.neural/pack.mjs <jungle>/brain.json neural/brains/jungle.bin
-npx vite build -c neural/try.config.ts
+node neural/build.mjs gym outfits match pack
+# <folder>/<from>/state.npz is what it starts from. Run this until it says that all is done.
+neural/train.sh <folder> ~/venv/bin/python 15 canyon:<from>:truck canyon:<from>:bike
+node node_modules/.neural/match.mjs <folder>/training2-canyon-bike/brain.json 8 canyon
+node node_modules/.neural/pack.mjs <folder>/training2-canyon-bike/brain.json src/learned/brains/canyon-bike.bin
 ```
+
+A new map or vehicle has no net to start from. Without a `state.npz`, `learn.py` begins with one that knows nothing, and learns all the maps in a few hours.
+When something else is to be seen, `look` puts it last, so that the old nets still work.
