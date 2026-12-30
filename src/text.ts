@@ -155,13 +155,13 @@ export const TEXT = {
     rule: (rule: string, is: string) => `${rule}: ${is}`,
   },
 
-  /** `move` is the special move of a vehicle, and `does` follows it on the same line. */
+  /** Whoever reads these is about to drive the vehicle, so they are about what it does for them. `move` is its special move, and `does` follows it behind a hyphen: Jets - aerial boost. */
   vehicles: {
-    jeep: { name: 'Warhound', line: 'An armoured jeep. Beats you at everything.', move: 'Missile', does: 'hunts down whoever is ahead' },
-    bike: { name: 'Banshee', line: 'A motorbike. Fastest thing here. One hit and you are toast.', move: 'Jets', does: 'jump right over them' },
+    jeep: { name: 'Warhound', line: 'An armoured jeep. Strong at everything.', move: 'Missile', does: 'hunts down whoever is ahead' },
+    bike: { name: 'Banshee', line: 'A motorbike. The fastest of them all, but easy to wreck.', move: 'Jets', does: 'aerial boost' },
     buggy: { name: 'Reaper', line: 'A muscle car. Quick, light and mean.', move: 'Fire trail', does: 'burns the tyres off anyone behind you' },
-    truck: { name: 'Goliath', line: 'A heavy truck. Slow to start. Good luck stopping it.', move: 'Bumper', does: 'throws them in the air' },
-    tanker: { name: 'Juggernaut', line: 'A huge oil truck. The most boost. Nothing stops it.', move: 'Oil slick', does: 'sends them spinning' },
+    truck: { name: 'Goliath', line: 'A heavy truck. Slow to start. Good luck stopping it.', move: 'Bumper toss', does: 'throws opponents in the air' },
+    tanker: { name: 'Juggernaut', line: 'A huge oil truck. The most boost. Nothing stops it.', move: 'Oil slick', does: 'sends opponents behind you off the track' },
   },
   /** The other shape of the bike. */
   chopper: { name: 'Chopper', line: 'A Banshee, but longer, louder and uglier.' },
@@ -188,10 +188,10 @@ export const TEXT = {
   },
   /** The other special move of each vehicle, written like the usual ones in `vehicles`. */
   others: {
-    jeep: { move: 'Twin rockets', does: 'hit two of them at once' },
-    bike: { move: 'Glide', does: 'stay up and leave them in the dirt' },
-    buggy: { move: 'Fire ring', does: 'burns everyone who gets too close' },
-    truck: { move: 'Ground slam', does: 'knocks everyone right beside you away' },
+    jeep: { move: 'Twin rockets', does: 'hit two opponents at once' },
+    bike: { move: 'Glide', does: 'long flight through the air' },
+    buggy: { move: 'Fire ring', does: 'burns the tyres of everyone around you' },
+    truck: { move: 'Ground slam', does: 'knocks away everyone beside you' },
     tanker: { move: 'Fire barrels', does: 'roll down the road and blow up' },
   },
   /** The screen for the add-ons. */

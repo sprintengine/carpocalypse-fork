@@ -393,7 +393,7 @@ export class Menu {
     const { gear } = this.garage;
     const { move, does } = (gear.move ? TEXT.others : TEXT.vehicles)[this.kind];
     name.textContent = move;
-    $('#does').replaceChildren(name, ` ${does}`);
+    $('#does').replaceChildren(name, ` - ${does}`);
     const { speed, grip } = stats(this.kind, gear);
     document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${[speed, grip, weight(this.kind)][i]}%`));
     this.workshop.write(this.lobby?.mode ?? this.pick.mode);
