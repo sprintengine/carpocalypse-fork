@@ -39,6 +39,10 @@ const SKIN = 0.1;
 
 type Shape = THREE.BufferGeometry;
 type Hold = { who: number[]; much: number[] };
+/** A corner of a large sheet, and what it hangs on. */
+type Point = { x: number; y: number; z: number; hold: Hold; part: string };
+/** How large the boxes are that the search goes through, in metres. */
+const BOX = 0.25;
 
 /** Cuts every long edge in the middle until none is left. Triangles that share an edge share the cut, so no gaps open. */
 export function cut(g: Shape, long: number): Shape {
@@ -95,6 +99,13 @@ export function cut(g: Shape, long: number): Shape {
  * Bolts, lamps and all that people have fitted sit on the sheet below them, and go wherever that goes.
  */
 export function skinOf(kind: VehicleKind, high: number, shift = new THREE.Matrix4(), only?: string): Skin {
+  const key = `${kind} ${only} ${high} ${shift.elements.slice(12)}`;
+  let skin = skins.get(key);
+  if (!skin) skins.set(key, (skin = makeSkin(kind, high, shift, only)));
+  return skin;
+}
+const skins = new Map<string, Skin>();
+function makeSkin(kind: VehicleKind, high: number, shift: THREE.Matrix4, only?: string): Skin {
   const { plan, rest } = shellOf(kind);
   const parts = Object.keys(plan.parts).filter((p) => (only ? p === only : p !== 'engine' && p !== 'rider' && !p.startsWith('hub') && !OWN.includes(p)));
   const nodes = Object.fromEntries(parts.map((p) => [p, plan.parts[p].filter((i) => plan.nodes[i].tag !== 'mount')]));
@@ -134,58 +145,58 @@ export function skinOf(kind: VehicleKind, high: number, shift = new THREE.Matrix
     return best;
   };
 
-  return (shapes) => {
-    // Every corner of the large sheets, with what it hangs on. All that is smaller looks for the nearest one.
-    const sheet: { x: number; y: number; z: number; hold: Hold; part: string }[] = [];
-    const under = (p: ArrayLike<number>): (typeof sheet)[number] | null => {
-      const step = Math.max(1, Math.floor(p.length / 3 / 16)) * 3;
-      let [best, least]: [(typeof sheet)[number] | null, number] = [null, 1e9];
-      for (const s of sheet) for (let i = 0; i < p.length; i += step) {
-        const d = (p[i] - s.x) ** 2 + (p[i + 1] - s.y) ** 2 + (p[i + 2] - s.z) ** 2;
-        if (d < least) [least, best] = [d, s];
-      }
-      return best;
-    };
-    const all = shapes.map(({ shape, of }) => {
-      const g = shape.clone().applyMatrix4(shift);
-      g.computeBoundingBox();
-      return { g, of, box: g.boundingBox!, size: g.boundingBox!.getSize(new THREE.Vector3()).length() };
+  /** Shapes that share a corner ask for it again and again. */
+  const held = new Map<string, Hold>();
+  const holding = (part: string, x: number, y: number, z: number): Hold => {
+    const k = `${part}${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`;
+    let h = held.get(k);
+    if (!h) held.set(k, (h = hold(part, x, y, z)));
+    return h;
+  };
+  /** Vehicles differ in their paint, but the shapes below it are the same, so those are only worked out once. */
+  const known: Body[] = [];
+  const bodyOf = (shapes: Shape[]): Body => {
+    const old = known.find((b) => b.from.length === shapes.length && b.from.every((g, i) => same(g, shapes[i])));
+    if (old) return old;
+    const all = shapes.map((g) => placed(g, shift));
+    const land = new Sheets();
+    all.forEach((a) => {
+      if (a.size < HARD) return;
+      const part = partOf(seen(a.g));
+      a.g = spread(a.g, part, (p) => land.add(p));
     });
-    const seen = (g: Shape): Float32Array => {
-      const p = (g.attributes.position.array as Float32Array).slice();
-      for (let i = 1; i < p.length; i += 3) p[i] += high;
-      return p;
-    };
-    const put = (g: Shape, at: (i: number, p: Float32Array) => Hold): void => {
-      const p = seen(g);
-      const [I, W] = [new Uint16Array(p.length / 3 * 4), new Float32Array(p.length / 3 * 4)];
-      for (let i = 0; i < p.length / 3; i++) {
-        const h = at(i, p);
-        I.set(h.who, i * 4);
-        W.set(h.much, i * 4);
-      }
-      g.setAttribute('aI', new THREE.BufferAttribute(I, 4));
-      g.setAttribute('aW', new THREE.BufferAttribute(W, 4));
-    };
-    const spread = (a: (typeof all)[number], part: string, keep: boolean): void => {
-      a.g = cut(a.g, LONG[kind]);
-      put(a.g, (i, p) => {
-        const [x, y, z] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
-        const h = hold(part, x, y, z);
-        if (keep) sheet.push({ x, y, z, hold: h, part });
-        return h;
-      });
-    };
-    for (const a of all) if (a.of === 'body' && a.size >= HARD) spread(a, partOf(seen(a.g)), true);
-    const middle = (p: Float32Array): Hold => {
-      const c = [0, 1, 2].map((k) => p.reduce((s, v, i) => (i % 3 === k ? s + v : s), 0) / (p.length / 3));
-      return hold(partOf(p), c[0], c[1], c[2]);
-    };
-    for (const a of all) if (a.of === 'body' && a.size < HARD) {
+    for (const a of all) if (a.size < HARD) {
       const p = seen(a.g);
-      const h = under(p)?.hold ?? middle(p);
-      put(a.g, () => h);
+      hang(a.g, land.under(p)?.hold ?? middle(p));
     }
+    const made = { from: shapes, to: all.map((a) => a.g), land };
+    known.push(made);
+    if (known.length > 3) known.shift();
+    return made;
+  };
+  const seen = (g: Shape): Float32Array => {
+    const p = (g.attributes.position.array as Float32Array).slice();
+    for (let i = 1; i < p.length; i += 3) p[i] += high;
+    return p;
+  };
+  const spread = (g: Shape, part: string, keep?: (p: Point) => void): Shape => {
+    const c = cut(g, LONG[kind]);
+    put(c, seen(c), (x, y, z) => {
+      const h = holding(part, x, y, z);
+      keep?.({ x, y, z, hold: h, part });
+      return h;
+    });
+    return c;
+  };
+  const middle = (p: Float32Array): Hold => {
+    const c = [0, 1, 2].map((k) => p.reduce((s, v, i) => (i % 3 === k ? s + v : s), 0) / (p.length / 3));
+    return hold(partOf(p), c[0], c[1], c[2]);
+  };
+
+  return (shapes) => {
+    const { to, land } = bodyOf(shapes.flatMap(({ shape, of }) => (of === 'body' ? [shape] : [])));
+    let k = 0;
+    const all = shapes.map(({ shape, of }) => (of === 'body' ? { ...placed(painted(to[k++], shape)), of } : { ...placed(shape, shift), of }));
     // What touches each other on a part that somebody has bolted on is one hard thing.
     const gear = all.filter((a) => a.of === 'gear');
     const groups: (typeof all)[] = [];
@@ -199,13 +210,13 @@ export function skinOf(kind: VehicleKind, high: number, shift = new THREE.Matrix
       const box = l.reduce((b, a) => b.union(a.box), new THREE.Box3());
       const whole = box.getSize(new THREE.Vector3()).length() < BOLTED;
       const p = l.map((a) => seen(a.g));
-      const on = whole ? l.map((_, i) => under(p[i])).map((s, i) => ({ s, d: s ? nearest(p[i], s) : 1e9 })).reduce((a, b) => (b.d < a.d ? b : a)).s : null;
+      const on = whole ? l.map((_, i) => land.under(p[i])).map((s, i) => ({ s, d: s ? nearest(p[i], s) : 1e9 })).reduce((a, b) => (b.d < a.d ? b : a)).s : null;
       l.forEach((a, i) => {
-        const s = on ?? under(p[i]);
+        const s = on ?? land.under(p[i]);
         if (whole || a.size < HARD) {
           const h = s?.hold ?? middle(p[i]);
-          put(a.g, () => h);
-        } else spread(a, s?.part ?? partOf(p[i]), false);
+          hang(a.g, h);
+        } else a.g = spread(a.g, s?.part ?? partOf(p[i]));
       });
     }
     // The driver sits on the floor, and never bends.
@@ -213,7 +224,7 @@ export function skinOf(kind: VehicleKind, high: number, shift = new THREE.Matrix
     if (crew.length) {
       const c = crew.reduce((b, a) => b.union(a.box), new THREE.Box3()).getCenter(new THREE.Vector3());
       const h = hold('chassis', c.x, c.y + high - 0.4, c.z);
-      for (const a of crew) put(a.g, () => h);
+      for (const a of crew) hang(a.g, h);
     }
     return all.map((a) => a.g);
   };
@@ -223,3 +234,71 @@ const nearest = (p: ArrayLike<number>, s: { x: number; y: number; z: number }): 
   for (let i = 0; i < p.length; i += 3) least = Math.min(least, (p[i] - s.x) ** 2 + (p[i + 1] - s.y) ** 2 + (p[i + 2] - s.z) ** 2);
   return least;
 };
+
+interface Body { from: Shape[]; to: Shape[]; land: Sheets }
+const same = (a: Shape, b: Shape): boolean => {
+  const [p, q] = [a.attributes.position.array, b.attributes.position.array];
+  if (p.length !== q.length || a.attributes.aShine?.array[0] !== b.attributes.aShine?.array[0]) return false;
+  for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return false;
+  return true;
+};
+/** The same shape in the paint of another one. Every shape has a single colour. */
+const painted = (g: Shape, paint: Shape): Shape => {
+  const out = new THREE.BufferGeometry().setIndex(g.index);
+  for (const [name, a] of Object.entries(g.attributes)) out.setAttribute(name, a);
+  const c = new Float32Array(g.attributes.position.count * 3);
+  for (let i = 0; i < c.length; i++) c[i] = paint.attributes.color.array[i % 3];
+  return out.setAttribute('color', new THREE.BufferAttribute(c, 3));
+};
+const placed = (shape: Shape, shift?: THREE.Matrix4): { g: Shape; box: THREE.Box3; size: number } => {
+  const g = shift ? shape.clone().applyMatrix4(shift) : shape;
+  const box = new THREE.Box3().setFromBufferAttribute(g.attributes.position as THREE.BufferAttribute);
+  return { g, box, size: box.getSize(new THREE.Vector3()).length() };
+};
+const put = (g: Shape, p: Float32Array, at: (x: number, y: number, z: number) => Hold): void => {
+  const [I, W] = [new Uint16Array((p.length / 3) * 4), new Float32Array((p.length / 3) * 4)];
+  for (let i = 0; i < p.length / 3; i++) {
+    const h = at(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
+    I.set(h.who, i * 4);
+    W.set(h.much, i * 4);
+  }
+  g.setAttribute('aI', new THREE.BufferAttribute(I, 4));
+  g.setAttribute('aW', new THREE.BufferAttribute(W, 4));
+};
+const hang = (g: Shape, h: Hold): void => put(g, g.attributes.position.array as Float32Array, () => h);
+
+/** The corners of all large sheets. They lie in boxes, so that a search only has to look into the ones close by. */
+class Sheets {
+  private readonly all: Point[] = [];
+  private readonly boxes = new Map<number, Point[]>();
+  private box(x: number, y: number, z: number, dx = 0, dy = 0, dz = 0): number {
+    return ((Math.floor(x / BOX) + dx + 512) * 1024 + Math.floor(y / BOX) + dy + 512) * 1024 + Math.floor(z / BOX) + dz + 512;
+  }
+  add(p: Point): void {
+    const k = this.box(p.x, p.y, p.z);
+    const l = this.boxes.get(k);
+    // Sheets that meet have their corners in the same place.
+    if (l?.some((o) => o.part === p.part && Math.abs(o.x - p.x) + Math.abs(o.y - p.y) + Math.abs(o.z - p.z) < 1e-4)) return;
+    if (l) l.push(p);
+    else this.boxes.set(k, [p]);
+    this.all.push(p);
+  }
+  /** The one that is closest to a shape. */
+  under(p: ArrayLike<number>): Point | null {
+    const step = Math.max(1, Math.floor(p.length / 3 / 6)) * 3;
+    let [best, least]: [Point | null, number] = [null, 1e9];
+    const look = (l: Point[], i: number): void => {
+      for (const s of l) {
+        const d = (p[i] - s.x) ** 2 + (p[i + 1] - s.y) ** 2 + (p[i + 2] - s.z) ** 2;
+        if (d < least) [least, best] = [d, s];
+      }
+    };
+    for (let i = 0; i < p.length; i += step) for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) {
+      const l = this.boxes.get(this.box(p[i], p[i + 1], p[i + 2], x, y, z));
+      if (l) look(l, i);
+    }
+    // Whatever stands far off, like the tip of a horn, is held by something that is closer.
+    if (least > BOX * BOX) look(this.all, 0);
+    return best;
+  }
+}
