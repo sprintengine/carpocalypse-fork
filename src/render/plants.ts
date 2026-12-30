@@ -220,9 +220,9 @@ export function plantGeometry(kind: PropKind, variant: number, phone: boolean, l
   const some = phone ? 0.55 : 1;
   const big = phone ? 1.28 : 1;
   if (kind === 'tree') {
-    const bark = '#8a5a36';
+    const bark = '#5d4a3a';
     k.cyl(0.36, 3.2, [0, 1.3, 0], bark, 'matte', [0, 0, 0], 9, 0.21);
-    const [dark, light] = [['#3c7a12', '#b9e03a'], ['#4d8a12', '#d3ea48'], ['#2c7424', '#93d440'], ['#5a8a10', '#e6ee48'], ['#b8500c', '#ffc62e'], ['#1f6e34', '#74d05a']][variant];
+    const [dark, light] = [['#34481c', '#8d9c4c'], ['#3d4c1e', '#98a058'], ['#2c4422', '#7f9450'], ['#444c20', '#a5a05c'], ['#6b4f22', '#b39650'], ['#2a4428', '#76905a']][variant];
     const balls: Crown['balls'] = [{ at: [0, 5.2, 0], r: 1.65 }];
     const n = 5 + (variant % 2);
     for (let i = 0; i < n; i++) {
@@ -249,9 +249,9 @@ export function plantGeometry(kind: PropKind, variant: number, phone: boolean, l
     k.cyl(0.3, 0.06, [0, 2.08, 0], '#2a6fd6', 'matte', [0, 0, 0], 12);
     k.cyl(0.2, 0.34, [0, 2.24, 0], '#2a6fd6', 'matte', [0, 0, 0], 12);
   } else if (kind === 'pine' || kind === 'snowpine') {
-    k.cyl(0.32, 6.6, [0, 3, 0], '#7a4b2c', 'matte', [0, 0, 0], 8, 0.05);
+    k.cyl(0.32, 6.6, [0, 3, 0], '#54412f', 'matte', [0, 0, 0], 8, 0.05);
     const leaves = new Leaves();
-    const [dark, light] = kind === 'pine' ? [new THREE.Color('#1c5c2c'), new THREE.Color('#6cba48')] : [new THREE.Color('#3b7a58'), new THREE.Color('#ffffff')];
+    const [dark, light] = kind === 'pine' ? [new THREE.Color('#1f3a24'), new THREE.Color('#5f7d48')] : [new THREE.Color('#3b7a58'), new THREE.Color('#ffffff')];
     const tiers = phone ? 9 : 10;
     for (let t = 0; t < tiers; t++) {
       const f = t / (tiers - 1);
@@ -267,10 +267,10 @@ export function plantGeometry(kind: PropKind, variant: number, phone: boolean, l
         leaves.sprig(at, new THREE.Vector3(Math.cos(a) * 0.75, 0.65, Math.sin(a) * 0.75).normalize(), face, out2, long * 0.95 * big, long, dark.clone().lerp(light, 0.12 + f * 0.45 + r() * 0.4), true);
       }
     }
-    k.cyl(0.85, 5.0, [0, 4.1, 0], '#174a22', 'matte', [0, 0, 0], 9, 0.03);
+    k.cyl(0.85, 5.0, [0, 4.1, 0], '#1a3320', 'matte', [0, 0, 0], 9, 0.03);
     out.push(leaves.build());
   } else if (kind === 'bush') {
-    const [dark, light] = [['#5c8f14', '#d8ea44'], ['#3f8420', '#a9dc40']][variant % 2];
+    const [dark, light] = [['#4a522a', '#a3a470'], ['#3c4c28', '#8b9a62']][variant % 2];
     const balls: Crown['balls'] = [{ at: [0, 0.55, 0], r: 0.72 }];
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2 + r();
@@ -288,7 +288,7 @@ export function plantGeometry(kind: PropKind, variant: number, phone: boolean, l
       }
     }
   } else if (kind === 'cactus') {
-    const [dark, light] = ['#2f6f2c', '#86c24c'];
+    const [dark, light] = ['#34502f', '#84965f'];
     out.push(ribbed([[0, -0.2, 0], [0, 1.2, 0], [0, 2.75, 0]], 0.36, dark, light, phone, lean));
     out.push(ribbed([[0.1, 1.0, 0], [0.55, 0.98, 0], [0.8, 1.25, 0], [0.84, 2.05, 0]], 0.21, dark, light, phone, lean));
     if (variant % 2) out.push(ribbed([[-0.1, 1.35, 0], [-0.5, 1.33, 0], [-0.73, 1.6, 0], [-0.77, 2.4, 0]], 0.2, dark, light, phone, lean));

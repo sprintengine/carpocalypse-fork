@@ -54,7 +54,7 @@ export interface Air {
   shafts: number;
   heat: number;
 }
-const DAY: Air = { haze: HAZE, fog: [160, 1250], sun: ['#ffd9a0', 4.3], above: '#a9c8f5', below: '#d98a5c', ambient: 1.35, shine: 0.75, bloom: 0.22, garage: 1, bulbs: 0, shafts: 0.5, heat: 0.15 };
+const DAY: Air = { haze: HAZE, fog: [160, 1250], sun: ['#ffe2bb', 4.5], above: '#b3c7e4', below: '#a5826a', ambient: 1.35, shine: 0.75, bloom: 0.22, garage: 1, bulbs: 0, shafts: 0.5, heat: 0.15 };
 
 /** Everything that is drawn for one map, apart from the vehicles. */
 export interface Stage {
@@ -143,7 +143,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
     const water = river ? buildWater(track, cliffs, props, shade, bed) : null;
     const dressing = river ? buildDressing(track) : null;
     const clutter = buildClutter(track, phone ? 5000 : grand ? 26000 : 14000, view.small, lush);
-    const turf = lush ? new Turf(track, shade, '#4f8a16', '#c3e04a') : null;
+    const turf = lush ? new Turf(track, shade, '#474c22', '#a09a58') : null;
     const ground = buildGround(track, shade);
     if (phone) for (const m of ground.children) m.castShadow = false;
     return {

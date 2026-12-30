@@ -30,8 +30,8 @@ export interface Soil {
   masks?: Float32Array;
 }
 const SOIL: Soil = {
-  grass: ['0.25,0.47,0.07', '0.55,0.70,0.13'], dirt: ['0.80,0.44,0.21', '0.97,0.65,0.37'], loose: '1.0,0.74,0.46', mud: ['0.27,0.13,0.06', '0.50,0.27,0.13'],
-  pool: '0.17,0.13,0.10', shore: '0.80,0.60,0.36', wet: 0, stone: '1.0', moss: 0,
+  grass: ['0.25,0.27,0.11', '0.47,0.45,0.23'], dirt: ['0.52,0.38,0.28', '0.70,0.54,0.41'], loose: '0.76,0.61,0.48', mud: ['0.22,0.16,0.11', '0.37,0.28,0.20'],
+  pool: '0.13,0.12,0.10', shore: '0.62,0.51,0.38', wet: 0, stone: '1.0', moss: 0,
 };
 
 /** The ground. It is drawn from the same heights that the physics uses, so wheels touch what you see. */
@@ -48,7 +48,7 @@ export function buildGround(track: Track, shade: Shade, soil = SOIL): THREE.Grou
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz;
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045);
-        vec3 sand = mix(vec3(0.80,0.31,0.11), vec3(0.96,0.52,0.22), n1*0.6 + big*0.5);
+        vec3 sand = mix(vec3(0.60,0.36,0.24), vec3(0.77,0.53,0.37), n1*0.6 + big*0.5);
         vec3 grass = mix(vec3(${soil.grass[0]}), vec3(${soil.grass[1]}), n2*0.55 + big*0.5);
         // Bare rock on anything steep.
         vec3 up = normalize(vN);
@@ -83,7 +83,7 @@ export function buildGround(track: Track, shade: Shade, soil = SOIL): THREE.Grou
         float ruts = 0.0;
         for (int i = 0; i < 4; i++) { float c = 0.9 + float(i) * 2.15; ruts = max(ruts, 1.0 - smoothstep(0.22, 0.72, abs(abs(vA + wob * 0.5) - c))); }
         float tread = 0.72 + 0.28 * step(0.45, vn(p * 6.5));
-        dirt = mix(dirt, dirt * vec3(0.70,0.60,0.52), ruts * tread * (0.45 + 0.55 * n1));
+        dirt = mix(dirt, dirt * vec3(0.72,0.67,0.62), ruts * tread * (0.45 + 0.55 * n1));
         dirt = mix(dirt, vec3(${soil.loose}), (1.0 - ruts) * smoothstep(0.62, 0.8, n2) * 0.5);
         col = mix(col, dirt, road * (1.0 - r * 0.6));
         vec3 mudc = mix(vec3(${soil.mud[0]}), vec3(${soil.mud[1]}), n2) * (1.0 - ruts * 0.35) * (1.0 + dRoad.w * 0.9) * hRoad;
@@ -253,9 +253,9 @@ export function buildSky(mesa = true): THREE.Group {
       return smoothstep(0.52, 0.80, n + (big - 0.5) * 0.35);
     }
     void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.0);
-      vec3 c = mix(vec3(0.62,0.83,0.95), vec3(0.04,0.33,0.86), pow(smoothstep(0.0, 0.62, h), 0.72));
+      vec3 c = mix(vec3(0.69,0.78,0.84), vec3(0.11,0.27,0.55), pow(smoothstep(0.0, 0.70, h), 0.62));
       float low = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uSun.x, 0.0, uSun.z))), 0.0), 2.0) * (1.0 - smoothstep(0.0, 0.5, h));
-      c = mix(c, vec3(1.0,0.86,0.62), low * 0.75);
+      c = mix(c, vec3(0.93,0.86,0.74), low * 0.6);
       float s = max(dot(d, uSun), 0.0);
       c += vec3(1.0,0.82,0.5) * (pow(s, 7.0) * 0.16 + pow(s, 90.0) * 0.5) + vec3(1.0,0.95,0.8) * smoothstep(0.9988, 0.9994, s) * 2.0;
       ${quality.fine ? /* glsl */ `
@@ -295,7 +295,7 @@ export function buildSky(mesa = true): THREE.Group {
   }
   for (const m of mesas) if (!m.attributes.color) m.setAttribute('color', new THREE.BufferAttribute(new Float32Array(m.attributes.position.count * 3).fill(0.92), 3));
   g.add(ring(mesas, rockMaterial(0.16, true)));
-  const plain = new THREE.Mesh(new THREE.RingGeometry(300, 1500, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#cf6a35', roughness: 1 }));
+  const plain = new THREE.Mesh(new THREE.RingGeometry(300, 1500, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#a5704f', roughness: 1 }));
   plain.position.y = -12;
   g.add(plain);
   return g;
@@ -432,9 +432,9 @@ export function buildClutter(track: Track, amount: number, reach: number, lush =
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return g;
   };
-  const tuft = blades(13, 0.75, 0.035, 0.75, '#4f8a16', '#cfe650', 4);
-  const spikes = blades(26, 0.95, 0.04, 0.85, '#4c9420', '#c4ee58', 9);
-  const pebble = paint(pebbleShape(), '#8d5740', '#e0b08c', 0.12);
+  const tuft = blades(13, 0.75, 0.035, 0.75, '#4c4f26', '#a89c60', 4);
+  const spikes = blades(26, 0.95, 0.04, 0.85, '#48592c', '#9da468', 9);
+  const pebble = paint(pebbleShape(), '#6e5546', '#b59c87', 0.12);
   /** Stones are not all of one kind. */
   const kinds = ['#ffffff', '#ffe4d2', '#d6d9e0', '#fff4de', '#eabfa9', '#cfc2ba'].map((c) => new THREE.Color(c));
   const spots: Record<'grass' | 'stone' | 'spikes', THREE.Matrix4[]> = { grass: [], stone: [], spikes: [] };

@@ -14,7 +14,7 @@ export function raise(up = AFTERNOON): void {
   SUN_DIR.set(SUN_DIR.x / flat, up, SUN_DIR.z / flat).normalize();
 }
 const AFTERNOON = 0.52 / Math.hypot(0.62, 0.46);
-export const HAZE = new THREE.Color('#b4d6ea');
+export const HAZE = new THREE.Color('#bccbd3');
 const glsl = (v: THREE.Vector3): string => `vec3(${v.x.toFixed(4)}, ${v.y.toFixed(4)}, ${v.z.toFixed(4)})`;
 
 // The haze turns golden towards the sun. This changes the fog of every material at once.
@@ -146,10 +146,14 @@ vec3 rockColour(vec3 w, vec3 n, out float hgt){
   float joint = (1.0 - smoothstep(0.01, 0.10, c.x)) * some;
   float seam = (1.0 - smoothstep(0.0, 0.1, abs(thin - 0.5))) * (1.0 - up) * smoothstep(0.35, 0.65, vn(w.xz * 0.21 + 3.0, dFlat * 0.21));
   float grain = fb(wall * 0.9, dWall * 0.9);
-  vec3 col = mix(vec3(0.74,0.26,0.10), vec3(0.97,0.50,0.22), smoothstep(0.2, 0.8, bands * 0.65 + grain * 0.35));
-  col = mix(col, vec3(0.86,0.36,0.20), (thin - 0.5) * 0.5 + 0.1);
+  vec3 col = mix(vec3(0.50,0.265,0.175), vec3(0.77,0.49,0.325), smoothstep(0.2, 0.8, bands * 0.65 + grain * 0.35));
+  col = mix(col, vec3(0.66,0.40,0.28), (thin - 0.5) * 0.5 + 0.1);
+  // Pale beds between the red ones, and the dark stains that water has left running down the walls.
+  col = mix(col, vec3(0.84,0.68,0.52), smoothstep(0.60, 0.72, thin) * (1.0 - up) * 0.45);
+  float run = fb(vec2(wall.x * 0.6, wall.y * 0.05 + 7.0), wider(dWall, vec2(0.6, 0.05)));
+  col *= mix(vec3(1.0), vec3(0.56,0.50,0.50), smoothstep(0.50, 0.70, run) * (1.0 - up) * 0.75);
   col *= 0.93 + 0.14 * c.y;
-  col = mix(col, vec3(1.0,0.68,0.40), up * (0.55 + 0.35 * grain));
+  col = mix(col, vec3(0.75,0.56,0.42), up * (0.55 + 0.35 * grain));
   col *= mix(vec3(1.0), vec3(0.50,0.34,0.32), joint * 0.75);
   col *= mix(vec3(1.0), vec3(0.66,0.50,0.46), seam * 0.6);
   hgt = -joint * 0.2 + smoothstep(0.0, 0.4, c.x) * 0.15 - seam * 0.04 + bands * 0.3 + grain * 0.35;
