@@ -331,6 +331,8 @@ export class Vehicle {
   fwd = v3(0, 0, 1);
   /** The speed that the last step should end with, which is the speed just before a collision. */
   expected = v3();
+  /** How the last step changed the speed, beyond our own forces. `impact` is how much that was. */
+  hit = v3();
   /** What the driver has just earned something for, in this step. */
   won: 'exit' | 'landing' | null = null;
   /** How much of a full boost the end of that slide is worth. */
@@ -1044,7 +1046,7 @@ export class Vehicle {
   /** Runs after the physics step. Whatever speed changed beyond our own forces came from hitting something. */
   after(dt: number): void {
     const v = this.body.linvel();
-    const hit = sub(v, v3(this.expected.x, this.expected.y - GRAVITY * this.weighs.fall * dt, this.expected.z));
+    const hit = this.hit = sub(v, v3(this.expected.x, this.expected.y - GRAVITY * this.weighs.fall * dt, this.expected.z));
     this.impact = len(hit);
     this.cleanLanding = this.up.y > 0.75 && hit.y > this.impact * 0.75;
     if (this.thump > this.impact) [this.impact, this.cleanLanding] = [this.thump, true];

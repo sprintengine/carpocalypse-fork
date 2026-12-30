@@ -34,7 +34,7 @@ const SCARS = /* glsl */ `
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.185, 0.17), 0.8 * seen * (1.0 - smoothstep(0.009, 0.013, rivet)));`;
 
 /** The colour of the infected, for a shader. */
-const GREEN = `vec3(${new THREE.Color(SICK).toArray().map((c) => c.toFixed(4)).join(', ')})`;
+export const GREEN = `vec3(${new THREE.Color(SICK).toArray().map((c) => c.toFixed(4)).join(', ')})`;
 /**
  * The green eats its way over the armour in blots. It takes its light and shade from what is below, so every sheet, rivet
  * and scratch stays, and the stripes turn dark. Tyres, glass and clothes keep their own colour, and mud still sticks.

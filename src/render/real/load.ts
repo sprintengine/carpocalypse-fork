@@ -20,6 +20,8 @@ export interface Piece {
   mat: Float32Array;
   uv: Float32Array | null;
   idx: Uint32Array;
+  /** Shorter lists of triangles over the same points, for further away. */
+  lods: Uint32Array[];
 }
 export type Pieces = Record<string, Piece>;
 
@@ -68,7 +70,7 @@ async function loadPicture(name: PictureName): Promise<void> {
 /** The file begins with a list of the parts in it. After that come the numbers of each, packed small. */
 export function unpack(buf: ArrayBuffer): Pieces {
   const n = new Uint32Array(buf, 0, 1)[0];
-  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as { name: string; at: number; n: number; tris: number; uv?: boolean; lo: number[]; size: number[] }[];
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as { name: string; at: number; n: number; tris: number; uv?: boolean; short?: boolean; lods: number[]; lo: number[]; size: number[] }[];
   const out: Pieces = {};
   for (const h of head) {
     let at = 4 + n + h.at;
@@ -77,7 +79,12 @@ export function unpack(buf: ArrayBuffer): Pieces {
     const nm = new Int8Array(buf, take(h.n * 4), h.n * 4);
     const s = new Uint8Array(buf, take(h.n * 4), h.n * 4);
     const uv = h.uv ? new Float32Array(buf, take(h.n * 8), h.n * 2) : null;
-    const idx = new Uint32Array(buf, at, h.tris * 3);
+    const lists = [h.tris, ...h.lods].map((tris) => {
+      const n = tris * 3;
+      if (!h.short) return new Uint32Array(buf, take(n * 4), n);
+      // The next list begins at a multiple of four bytes.
+      return Uint32Array.from(new Uint16Array(buf, take(Math.ceil(n / 2) * 4), n));
+    });
     const [pos, nor, surf, mat] = [new Float32Array(h.n * 3), new Float32Array(h.n * 3), new Float32Array(h.n * 2), new Float32Array(h.n)];
     for (let i = 0; i < h.n; i++) {
       for (let k = 0; k < 3; k++) {
@@ -88,7 +95,7 @@ export function unpack(buf: ArrayBuffer): Pieces {
       surf[i * 2] = s[i * 4] / 255;
       surf[i * 2 + 1] = s[i * 4 + 1] / 255;
     }
-    out[h.name] = { name: h.name, n: h.n, pos, nor, surf, mat, uv, idx };
+    out[h.name] = { name: h.name, n: h.n, pos, nor, surf, mat, uv, idx: lists[0], lods: lists.slice(1) };
   }
   return out;
 }

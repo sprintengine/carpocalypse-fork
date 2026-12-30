@@ -6,7 +6,7 @@ import { SICK } from '../sim/infected';
 import { clamp } from '../sim/noise';
 import { PARTS, type Part } from '../sim/ragdoll';
 import type { Race, Racer } from '../sim/race';
-import { PACE, type Spec, type VehicleKind } from '../sim/vehicle';
+import { PACE, specOf, type Spec, type VehicleKind } from '../sim/vehicle';
 import { DT } from '../sim/race';
 import { free } from './kit';
 import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
@@ -20,6 +20,7 @@ import type { Alarm } from '../alarm';
 import { FUSE, lastOf } from '../sim/last';
 import { Bubbles } from './bubbles';
 import { MoveModels, stomp, swing, type Torch } from './moves';
+import { Crashes } from './real/crashes';
 import { Tracks } from './tracks';
 import { LooseWheels } from './wheels';
 
@@ -91,6 +92,10 @@ export class Actors {
   /** Only in hardcore. */
   private readonly lives: Hardcore | null;
   private readonly heist: Heist | null;
+  private frames = 0;
+  /** Bends the vehicles of the realistic look, unless somebody has switched that off. */
+  crashes: Crashes | null = null;
+  private readonly eye = new THREE.Vector3();
 
   constructor(private readonly race: Race, private readonly few = false, private readonly wears: (id: number) => Outfit = gearOf, tracks = 0) {
     this.tracks = tracks ? new Tracks(race, tracks) : null;
@@ -139,7 +144,16 @@ export class Actors {
     a.under.material.dispose();
   }
 
+  /** Whether crashes leave dents, and take parts off. */
+  bends(on: boolean): void {
+    if (on === !!this.crashes) return;
+    this.crashes?.dispose();
+    this.crashes = on && this.list.some((a) => a.model.real) ? new Crashes(this.race) : null;
+    if (!on) for (const a of this.list) a.model.real?.whole();
+  }
+
   dispose(): void {
+    this.crashes?.dispose();
     // Everybody gets back in, so that the whole shapes leave the memory.
     for (const a of this.list) for (const c of a.model.crew) c.mesh.geometry = c.whole;
     this.loose.clear();
@@ -191,11 +205,16 @@ export class Actors {
       const old = this.list[i];
       // Another tyre or a plate on the nose shows as well, but not while somebody is out of their seat.
       if (old.kind === r.vehicle.kind && (old.fitted === fittedTo(r) || r.ragdoll || old.thrown)) return;
+      if (old.kind !== r.vehicle.kind) this.crashes?.forget(i);
       this.drop(old);
       const a = (this.list[i] = this.make(r));
       if (old.kind !== r.vehicle.kind) return;
       // It is still the same vehicle, so it stays dirty, and a wheel that is off does not come off again.
       a.model.dirt.value = old.model.dirt.value;
+      if (old.model.real && a.model.real) {
+        a.model.real.inherit(old.model.real);
+        this.crashes?.swap(i, a.model.real);
+      }
       a.lost = old.lost;
       a.model.wheels.forEach((w, k) => {
         for (const wheel of w.twin ? [w.spin, w.twin] : [w.spin]) wheel.visible = !(a.lost & (1 << (a.kind === 'bike' ? k * 2 : k)));
@@ -208,6 +227,7 @@ export class Actors {
     this.renew();
     if (this.kept) this.kept.push(this.race.racers.map((r) => this.poseOf(r)));
     else this.race.racers.forEach((r, i) => this.read(r, this.list[i]));
+    this.crashes?.step((id) => this.list[id].model.real, (id) => this.list[id].p1.distanceTo(this.eye));
   }
 
   /** What has happened since the picture became slow, step by step, and how much of it people have seen, in seconds of the race. */
@@ -261,6 +281,8 @@ export class Actors {
     this.renew();
     if (this.kept) t = this.late(dt * PACE, this.kept);
     this.tracks?.tick(dt * PACE);
+    this.frames++;
+    this.eye.copy(eye);
     const counts = !!this.heist && this.race.time < this.heist.from;
     this.race.racers.forEach((r, i) => {
       const a = this.list[i];
@@ -315,6 +337,15 @@ export class Actors {
         else if (!bike) w.mount.rotation.y = v.feel?.name === 'look' ? -v.steerAngle * 0.7 : v.hindAngle;
       });
       if (a.lost !== v.lost) this.unscrew(a, v);
+      const { real } = a.model;
+      if (real) {
+        a.model.root.updateMatrixWorld(true);
+        const far = a.model.root.position.distanceTo(eye);
+        // What is far away gets its dirt less often, and nobody sees its springs.
+        if (far < 60 || (this.frames + i) % 12 === 0) real.soil(v, far < 60 ? dt : dt * 12);
+        real.shared.uBrake.value = r.controls.brake > 0.1 && v.speed > 1 ? 1 : 0;
+        real.near = far < 26;
+      }
       if (a.model.spare) a.model.spare.visible = !!this.lives!.spares(r);
       if (a.seated) a.seated.visible = !r.ragdoll && !a.hidden;
       if (a.parts) {
@@ -327,6 +358,8 @@ export class Actors {
         }
       }
     });
+    this.crashes?.draw(dt * PACE, eye);
+    for (const a of this.list) a.model.real?.pose(a.model.wheels.map((w) => w.mount), specOf(a.kind).wheelY, a.model.real.near, a.model.bumper ? -a.model.bumper.rotation.x : 0);
     this.loose.tick(dt * PACE);
     this.bombs.draw();
     this.bubbles.draw(dt, eye, (id) => this.list[id].model.root.position);

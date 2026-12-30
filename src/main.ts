@@ -47,6 +47,7 @@ import { HAZE } from './render/rock';
 import { buildStage, type Air, type Stage } from './render/stage';
 import { Sun } from './render/sun';
 import { loadLand, loadVehicles } from './render/real/load';
+import { keptHarm } from './harm';
 import { drawSurfaces, quality, resendSurfaces, surfaces } from './render/surface';
 import { warm } from './render/warm';
 import type { Playing } from './playing';
@@ -204,7 +205,10 @@ const ground = drawSurfaces(firstMap);
 detail(gfx.cars as 0 | 1 | 2 | 3);
 
 /** The models and pictures of the realistic look. Without them the game looks as it does on a lower setting. */
-const realistic = gfx.real ? Promise.all([loadLand(), loadVehicles(['jeep', 'truck', 'tanker'])]).then(() => true, () => false) : false;
+const realistic = gfx.real ? Promise.all([loadLand(), loadVehicles(['jeep', 'truck', 'tanker'])]).then(() => true, (e: unknown) => {
+  console.warn('The realistic look could not be loaded.', e);
+  return false;
+}) : false;
 
 await physics;
 quality.real = await realistic;
@@ -956,6 +960,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   if (!friends && playing === 'race' && race.bite === 'carnage') teach(race, stage.id);
   friends?.fits.forEach((fit, id) => race!.equip(id, fit, true));
   actors = new Actors(race, lean, wears, gfx.tracks);
+  actors.bends(keptHarm() !== 'off');
   scene.add(actors.group);
   beware(true);
   if (race.flags) {

@@ -11,7 +11,7 @@ export const PART_SIZE: Record<Part, { r: number; l: number }> = {
   thighL: { r: 0.1, l: 0.4 }, thighR: { r: 0.1, l: 0.4 }, shinL: { r: 0.085, l: 0.42 }, shinR: { r: 0.085, l: 0.42 },
 };
 /** Which part each one hangs from. `from` is the point on the parent, in the parent's own frame. */
-const JOINTS: { part: Part; parent: Part; from: V3 }[] = [
+export const JOINTS: { part: Part; parent: Part; from: V3 }[] = [
   { part: 'head', parent: 'torso', from: v3(0, 0.3, 0) },
   { part: 'armL', parent: 'torso', from: v3(0.24, 0.2, 0) },
   { part: 'armR', parent: 'torso', from: v3(-0.24, 0.2, 0) },
