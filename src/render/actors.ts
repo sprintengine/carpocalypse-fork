@@ -9,7 +9,10 @@ import type { Race, Racer } from '../sim/race';
 import { PACE, specOf, type Spec, type VehicleKind } from '../sim/vehicle';
 import { DT } from '../sim/race';
 import { free } from './kit';
-import { buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
+import { buildLimbs, buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
+import { Gore } from './real/gore';
+import { hasVehicle } from './real/load';
+import type { Limbs } from './real/people';
 import { wheelOf } from './vehicles/parts';
 import { spareRadius } from './vehicles/spare';
 import { flat, underneath } from './under';
@@ -37,6 +40,8 @@ interface Actor {
   under: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   seated: THREE.Group | null;
   parts: Record<Part, THREE.Group> | null;
+  /** The same parts with the realistic look, which can come off. */
+  torn: Limbs | null;
   /** The last two poses from the physics. Drawing between them keeps things smooth on any screen. */
   p0: THREE.Vector3;
   p1: THREE.Vector3;
@@ -95,6 +100,8 @@ export class Actors {
   private frames = 0;
   /** Bends the vehicles of the realistic look, unless somebody has switched that off. */
   crashes: Crashes | null = null;
+  /** Lets riders bleed, unless somebody does not want to see that. */
+  gore: Gore | null = null;
   private readonly eye = new THREE.Vector3();
 
   constructor(private readonly race: Race, private readonly few = false, private readonly wears: (id: number) => Outfit = gearOf, tracks = 0) {
@@ -126,7 +133,7 @@ export class Actors {
     };
     if (this.few) find(model.root, false);
     const a: Actor = {
-      kind, fitted: fittedTo(r), casters, model, under, seated, parts: null, limbs: null, lean: 0, thrown: false, hidden: false, blinks: false, flash: true, lost: 0,
+      kind, fitted: fittedTo(r), casters, model, under, seated, parts: null, torn: null, limbs: null, lean: 0, thrown: false, hidden: false, blinks: false, flash: true, lost: 0,
       p0: new THREE.Vector3(), p1: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(),
     };
     this.read(r, a);
@@ -142,6 +149,14 @@ export class Actors {
     this.group.remove(...gone);
     for (const o of gone) if (o !== a.under) free(o);
     a.under.material.dispose();
+  }
+
+  /** Whether riders bleed and come apart. */
+  bleeds(on: boolean): void {
+    if (on === !!this.gore) return;
+    if (this.gore) this.group.remove(this.gore.group);
+    this.gore = on && hasVehicle('bike') ? new Gore(this.race, this.few) : null;
+    if (this.gore) this.group.add(this.gore.group);
   }
 
   /** Whether crashes leave dents, and take parts off. */
@@ -178,7 +193,8 @@ export class Actors {
     }
     if (r.ragdoll) {
       if (!a.parts) {
-        a.parts = buildRider(r.colour, a.model.ill);
+        a.torn = hasVehicle('bike') ? buildLimbs(r.colour, a.model.ill) : null;
+        a.parts = a.torn?.parts ?? buildRider(r.colour, a.model.ill);
         for (const part of PARTS) this.group.add(a.parts[part]);
       }
       const fresh = !a.thrown;
@@ -228,6 +244,7 @@ export class Actors {
     if (this.kept) this.kept.push(this.race.racers.map((r) => this.poseOf(r)));
     else this.race.racers.forEach((r, i) => this.read(r, this.list[i]));
     this.crashes?.step((id) => this.list[id].model.real, (id) => this.list[id].p1.distanceTo(this.eye));
+    this.gore?.step((id) => this.list[id].torn, (id) => this.list[id].model.real, this.eye);
   }
 
   /** What has happened since the picture became slow, step by step, and how much of it people have seen, in seconds of the race. */
@@ -342,7 +359,8 @@ export class Actors {
         a.model.root.updateMatrixWorld(true);
         const far = a.model.root.position.distanceTo(eye);
         // What is far away gets its dirt less often, and nobody sees its springs.
-        if (far < 60 || (this.frames + i) % 12 === 0) real.soil(v, far < 60 ? dt : dt * 12);
+        const every = far < 12 ? 2 : far < 40 ? 6 : 20;
+        if ((this.frames + i) % every === 0) real.soil(v, Math.min(0.5, dt * every));
         real.shared.uBrake.value = r.controls.brake > 0.1 && v.speed > 1 ? 1 : 0;
         real.near = far < 26;
       }
@@ -359,6 +377,7 @@ export class Actors {
       }
     });
     this.crashes?.draw(dt * PACE, eye);
+    this.gore?.draw(dt * PACE);
     for (const a of this.list) a.model.real?.pose(a.model.wheels.map((w) => w.mount), specOf(a.kind).wheelY, a.model.real.near, a.model.bumper ? -a.model.bumper.rotation.x : 0);
     this.loose.tick(dt * PACE);
     this.bombs.draw();

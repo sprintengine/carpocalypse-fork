@@ -11,7 +11,10 @@ import type { RealBody } from './vehicle';
 /** What a crash looks and sounds like, for whoever makes the sparks and the noise. */
 export type News =
   | { type: 'sparks'; id: number; at: V3; vel: V3 }
-  | { type: 'tear' | 'shatter' | 'mend'; id: number; at: V3; much: number }
+  | { type: 'tear'; id: number; at: V3; much: number }
+  | { type: 'shatter'; id: number; at: V3; much: number }
+  /** It takes `much` seconds. */
+  | { type: 'mend'; id: number; at: V3; much: number }
   | { type: 'clang'; at: V3; much: number }
   | { type: 'trunk'; id: number; at: V3; way: V3; much: number };
 

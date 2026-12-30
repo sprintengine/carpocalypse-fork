@@ -237,6 +237,8 @@ export const rush = (pace: number): number => clamp((pace - CALM.from) / (CALM.t
  * A bike without its back wheel scrapes along on its tail, and is slower still: `tail` is its top speed.
  */
 const LAME = { stump: 0.6, grip: 0.5, top: 0.92, tail: 0.65, steer: 0.9, pull: 0.17 };
+/** What full damage takes at worst: a share of the pull and of the top speed, and how much a bent axle turns the vehicle, in radians a second. Nobody gets too slow for a jump. */
+const HARMED = { pull: 0.5, top: 0.08, bend: 0.14 };
 
 export interface Wheel {
   local: V3;
@@ -297,6 +299,8 @@ export class Vehicle {
   dazed = 0;
   /** The wheels that have come off, with one bit for each. */
   lost = 0;
+  /** Only with full damage: how much of its pull a broken engine has lost, and how bent the front axle is, to its left above 0. `calm` is how long ago it last got worse, in seconds. */
+  harm = { engine: 0, bent: 0, calm: 0 };
   /** How hard the engine pulls and how fast it goes at most, compared with normal. In a race it is the same for everybody. */
   boost = 1;
   /** How fast the rules of the game let it go, with a boost or without, compared with normal. */
@@ -524,6 +528,7 @@ export class Vehicle {
     this.impact = 0;
     this.crewed = true;
     this.lost = 0;
+    this.harm = { engine: 0, bent: 0, calm: 0 };
   }
 
   /** Water washes the oil off the tyres, and puts out any fire. */
@@ -610,7 +615,7 @@ export class Vehicle {
     /** How slippery it is for soft tyres, from 0 for dry ground to 1. */
     const slick = clamp((1 - soft * ground) / SOFT.from, 0, 1);
     const dry = (shoes === 'chained' ? chained(soft * ground) : soft * ground) * (shoes === 'solid' ? SOLID.grip : shoes === 'soft' ? lerp(SOFT.grip, 1 - SOFT.lack, slick) : 1);
-    const strong = s.accel * (this.fit.body === 'ram' ? RAM_PLATE.pull : this.fit.body === 'jack' ? JACK.pull : 1) * (shoes === 'soft' ? lerp(SOFT.pull, 1, slick) : 1);
+    const strong = s.accel * (this.fit.body === 'ram' ? RAM_PLATE.pull : this.fit.body === 'jack' ? JACK.pull : 1) * (shoes === 'soft' ? lerp(SOFT.pull, 1, slick) : 1) * (1 - this.harm.engine * HARMED.pull);
     const bare = !this.oiled ? dry : this.chained ? Math.min(dry, CHAINS.oiled) : soft * Math.min(ground, OILED);
     const gripMul = bare * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
 
@@ -639,7 +644,7 @@ export class Vehicle {
     const k = perWheel * 105;
     const damp = weight.damp.map((d) => perWheel * 2 * d * Math.sqrt(105));
     const lame = this.crewed && !!this.lost;
-    const limp = (lame ? (bike ? LAME.tail : LAME.top) : 1) * (this.flat ? FLAT.top : 1) * (this.dazed ? DAZED.top : 1) * (this.heat && !this.lit ? REDLINE.top : 1);
+    const limp = (lame ? (bike ? LAME.tail : LAME.top) : 1) * (this.flat ? FLAT.top : 1) * (this.dazed ? DAZED.top : 1) * (this.heat && !this.lit ? REDLINE.top : 1) * (1 - this.harm.engine * HARMED.top);
     const sag = gravity / 105;
     this.nitro = Math.max(0, this.nitro - dt);
     this.double = Math.max(0, this.double - dt);
@@ -1040,7 +1045,7 @@ export class Vehicle {
   /** How much a missing wheel turns the vehicle, in radians a second. */
   private pull(): number {
     const side = this.wheels.reduce((n, w, i) => n + (this.lost & (1 << i) ? Math.sign(w.local.x) : 0), 0);
-    return side * LAME.pull * clamp(this.speed / 15, -1, 1);
+    return (side * LAME.pull + this.harm.bent * HARMED.bend) * clamp(this.speed / 15, -1, 1);
   }
 
   /** Runs after the physics step. Whatever speed changed beyond our own forces came from hitting something. */
