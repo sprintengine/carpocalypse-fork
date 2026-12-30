@@ -4,7 +4,7 @@ import { act, DOES, HOLD, look, Net, SEES } from './driver';
 
 interface Bots { drive(r: Racer): void }
 
-export function learned(race: Race, net: () => Net | null, who: (r: Racer) => boolean): void {
+export function learned(race: Race, net: (r: Racer) => Net | null, who: (r: Racer) => boolean): void {
   const bots = (race as unknown as { bots: Bots }).bots;
   const drive = bots.drive.bind(bots);
   const last = race.racers.map((): number[] => Array(DOES).fill(0));
@@ -12,7 +12,7 @@ export function learned(race: Race, net: () => Net | null, who: (r: Racer) => bo
   let step = 0;
   let at = race.time;
   bots.drive = (r) => {
-    const mind = net();
+    const mind = net(r);
     if (!mind || !who(r) || race.time < 0) return drive(r);
     if (race.time !== at) [at, step] = [race.time, step + 1];
     // They take turns, so that no step has more to do than another.

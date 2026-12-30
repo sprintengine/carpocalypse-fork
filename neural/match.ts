@@ -1,13 +1,15 @@
 /** Full races in which the net drives every other bot: `node match.mjs <brain.json> <races> [map,map]`. It prints how both halves do. */
 import { readFileSync } from 'node:fs';
 import { trackOf, type MapId } from '../src/sim/maps';
-import { initPhysics, Race } from '../src/sim/race';
+import { initPhysics, Race, type Racer } from '../src/sim/race';
 import { Net } from './driver';
 import { learned } from './pilots';
 
-const [brain, many = '2', maps = 'canyon,snowpark,cauldron,jungle,stormcoast,carnival,runaway'] = process.argv.slice(2);
+const [brains, many = '2', maps = 'canyon,snowpark,cauldron,jungle,stormcoast,carnival,runaway'] = process.argv.slice(2);
 await initPhysics();
-const net = new Net(JSON.parse(readFileSync(brain, 'utf8')));
+// `<brain.json>` or `<brain.json>,bike=<brain.json>`: the first one drives every vehicle that has none of its own.
+const nets = new Map(brains.split(',').map((x) => [x.includes('=') ? x.split('=')[0] : '', new Net(JSON.parse(readFileSync(x.split('=').at(-1)!, 'utf8')))]));
+const netOf = (r: Racer): Net => nets.get(r.vehicle.kind) ?? nets.get('')!;
 for (const map of maps.split(',') as MapId[]) {
   const of = (): { place: number[]; time: number[]; falls: number; won: number; podium: number } => ({ place: [], time: [], falls: 0, won: 0, podium: 0 });
   const both = [of(), of()];
@@ -15,7 +17,7 @@ for (const map of maps.split(',') as MapId[]) {
     const race = new Race(trackOf(map), [], seed, 3);
     // Two who follow each other in the cast have the same vehicle, so each half gets one of them, and they swap from race to race.
     const side = (id: number): number => (id + seed) % 2;
-    learned(race, () => net, (r) => side(r.id) === 1);
+    learned(race, netOf, (r) => side(r.id) === 1);
     while (race.racers.some((r) => r.finishedAt === null) && race.time < 600) {
       race.events = [];
       race.step();
