@@ -7,6 +7,7 @@ import { CAST } from '../src/sim/cast';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { rng } from '../src/sim/noise';
 import { initPhysics, Race } from '../src/sim/race';
+import { SPECS, type VehicleKind } from '../src/sim/vehicle';
 import { learned } from './pilots';
 import { netsFrom } from './nets';
 import { FALL, judge } from './style';
@@ -18,8 +19,11 @@ const WAYS: [string, Fit, string[]][] = [
   ['racer', { tyres: 'soft', engine: 'tank', body: 'wings' }, ['jeep', 'bike', 'truck']],
   ['trickster', { tyres: 'chained', engine: 'charger', body: 'rack' }, []],
 ];
+/** Tries other numbers: `TWEAK='{"truck":{"vmax":32}}'`. */
+for (const [kind, more] of Object.entries(JSON.parse(process.env.TWEAK ?? '{}') as Record<string, object>)) Object.assign(SPECS[kind as VehicleKind], more);
 await initPhysics();
-const netOf = netsFrom(brains);
+/** With `bots` for the brains, the bots of the game drive. Whatever is too strong for both kinds of drivers is too strong. */
+const netOf = brains === 'bots' ? null : netsFrom(brains);
 for (let seed = +first; seed < +first + +many; seed++) {
   const rand = rng(seed * 7919);
   const race = new Race(trackOf(map as MapId), [], seed, 3);
@@ -38,7 +42,7 @@ for (let seed = +first; seed < +first + +many; seed++) {
     return fit;
   });
   judge(race, (r) => r.mind ?? { temper: 0.5, sly: 0.5 }, (r, x) => void (points[r.id] += x));
-  learned(race, netOf, () => true);
+  if (netOf) learned(race, netOf, () => true);
   while (race.racers.some((r) => r.finishedAt === null) && race.time < 450) {
     race.events = [];
     race.step();

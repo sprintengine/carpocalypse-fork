@@ -2,6 +2,7 @@ import { bombsOf, tossedOf } from './addons';
 import type { Damage } from './damage';
 import { clamp } from './noise';
 import { racing } from './out';
+import { Pickups } from './pickups';
 import type { Race, Racer } from './race';
 import type { Style } from './style';
 import { add, len, mul, rotate, sub, v3, type V3 } from './vec';
@@ -35,7 +36,7 @@ export interface Bomb {
 }
 
 /**
- * Bombs that people drop behind them. Everybody has one for the whole round. Every computer has all of them and lets them go off by itself, but the blast moves and
+ * Bombs that people drop behind them. In a race only a rack or the road gives them one. In a game without pickups everybody has one for the whole round. Every computer has all of them and lets them go off by itself, but the blast moves and
  * breaks only the vehicles that this computer drives. The others hear about it with the next message, as with a crash.
  */
 export class Bombs {
@@ -57,7 +58,7 @@ export class Bombs {
 
   /** Gives somebody all the bombs that their vehicle carries. */
   arm(r: Racer): void {
-    const n = bombsOf(r.vehicle.fit);
+    const n = bombsOf(r.vehicle.fit, Pickups.on(this.race) ? 0 : 1);
     r.armed = n > 0;
     r.spare = n > 1;
   }

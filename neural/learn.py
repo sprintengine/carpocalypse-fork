@@ -10,7 +10,7 @@ p.add_argument('--long', type=int, default=256); p.add_argument('--rounds', type
 p.add_argument('--rate', type=float, default=3e-4); p.add_argument('--gamma', type=float, default=0.993)
 p.add_argument('--minutes', type=float, default=1e9, help='stops after so many minutes'); p.add_argument('--crowd', type=int, default=0, help='how many of three races have traffic'); p.add_argument('--wide', type=int, default=192); p.add_argument('--steps', type=float, default=4e7, help='the rate falls to a tenth over so many decisions')
 a = p.parse_args()
-SEES, DOES, LAM, CLIP, EPOCHS, BATCH = 207, 6, 0.95, 0.2, 5, 2048
+SEES, DOES, LAM, CLIP, EPOCHS, BATCH = 209, 6, 0.95, 0.2, 5, 2048
 LEAST = -1.4  # It never stops trying things out altogether.
 NAMES = a.map.split(',') + a.kind.split(',')
 MAPS = len(a.map.split(','))

@@ -1,3 +1,4 @@
+import type { Fit } from '../src/sim/addons';
 import { beforeAll, expect, test, vi } from 'vitest';
 import { readMine, readNews, writeMine, writeNews } from '../src/net/wire';
 import { mapsFor, trackOf, type MapId } from '../src/sim/maps';
@@ -91,6 +92,27 @@ test('a refill fills the special move of one of two who touch it together, and i
   expect(race.pickups!.up(i)).toBe(false);
   race.time += PICKUP.charge.again + 0.1;
   expect(race.pickups!.up(i)).toBe(true);
+  race.dispose();
+});
+
+test('the road gives one bomb to whoever has none, and none to a repair kit', () => {
+  const race = begun();
+  const [a, b] = race.racers;
+  const i = find(race, 'bomb');
+  const get = (fit: Fit, armed: boolean): boolean => {
+    race.equip(b.id, fit);
+    b.armed = armed;
+    race.time += PICKUP.bomb.again + 1;
+    put(race, a, race.pickups!.places[i].s + 200);
+    onto(race, b, i);
+    step(race, 0.1);
+    return race.time - (race.pickups!.taken[i].at ?? -99) < 1;
+  };
+  expect(get({}, true)).toBe(false);
+  expect(get({ body: 'jack' }, false)).toBe(false);
+  expect(b.armed).toBe(false);
+  expect(get({}, false)).toBe(true);
+  expect(b).toMatchObject({ armed: true, spare: false });
   race.dispose();
 });
 
@@ -473,7 +495,7 @@ test('the messages carry all of it', () => {
   expect(told().racers).toHaveLength(race.racers.length);
   a.holds = true;
   a.calls = 1;
-  expect(readMine(writeMine(a, 1, 2, 3))!.me).toMatchObject({ holds: true, calls: true, armed: true });
+  expect(readMine(writeMine(a, 1, 2, 3))!.me).toMatchObject({ holds: true, calls: true, armed: false });
   expect(told().racers.map((r) => r.moving.holds)).toEqual(race.racers.map((r) => r === a));
   a.calls = 0;
   race.pickups!.call(a);

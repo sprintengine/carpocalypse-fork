@@ -157,10 +157,10 @@ export const TEXT = {
     daredevil: { name: 'Daredevil engine', gain: 'Stunts give you more boost', cost: 'You lose all your boost in a wreck' },
     redline: { name: 'Red line engine', gain: 'You can boost for longer on an empty tank', cost: 'Do it for too long and the engine cuts out' },
     ram: { name: 'Ram plate', gain: 'You hit twice as hard, and head-on crashes hurt less', cost: 'You speed up more slowly' },
-    rack: { name: 'Bomb rack', gain: 'Two bombs instead of one', cost: 'Hits from the side and from behind hurt more' },
+    rack: { name: 'Bomb rack', gain: 'Two bombs from the start', cost: 'Hits from the side and from behind hurt more' },
     wings: { name: 'Stunt wings', gain: 'Steer in the air and land more easily', cost: 'Hits throw you further' },
     magnet: { name: 'Magnet', gain: 'Pulls in pickups from much further away', cost: 'Missiles can lock on from further away' },
-    jack: { name: 'Repair kit', gain: 'Lost wheels and flat tyres are fixed sooner', cost: 'No bomb' },
+    jack: { name: 'Repair kit', gain: 'Lost wheels and flat tyres are fixed sooner', cost: 'Slower engine, and no bombs' },
   },
   /** The other special move of each vehicle, written like the usual ones in `vehicles`. */
   others: {
@@ -328,6 +328,7 @@ export const TEXT = {
     disasterStarts: (disaster: string) => `${disaster}!`,
     goldenBoost: 'Full boost, extra fast',
     moveReady: 'Special move ready',
+    bombReady: 'Bomb loaded!',
     // Something bad has happened to this player, or is about to
     lastLife: 'Last life!',
     tyresBurn: 'Tyres on fire!',

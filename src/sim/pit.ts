@@ -4,7 +4,7 @@ import { fairClear } from './fair';
 import { railClear } from './railway';
 import type { Mode } from './maps';
 import { racing } from './out';
-import { placesOf } from './pickups';
+import { Pickups, placesOf } from './pickups';
 import { DT, type Race, type Racer } from './race';
 import { WATER_Y, type Route, type Sample, type Track } from './track';
 import { v3 } from './vec';
@@ -166,9 +166,9 @@ export class Pits {
       const { pit } = v.fit;
       const { body } = v.fit;
       race.equip(r.id, swapped(v.fit), true);
-      // The rack comes with one more bomb, and whoever gives the repair kit back gets the usual one.
+      // The rack comes with one more bomb, and whoever gives the repair kit back gets the usual one, where there is one.
       if (pit === 'rack' && r.armed) r.spare = true;
-      else if (pit === 'rack' || (body === 'jack' && v.fit.body !== 'jack')) r.armed = true;
+      else if (pit === 'rack' || (body === 'jack' && v.fit.body !== 'jack' && !Pickups.on(race))) r.armed = true;
       race.events.push({ type: 'pit', id: r.id, on: pit });
     }
   }

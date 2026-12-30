@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { RAM_PLATE, SOFT, SOLID, WINGS, type Fit } from './addons';
+import { JACK, RAM_PLATE, SOFT, SOLID, WINGS, type Fit } from './addons';
 import { BOOST, DOUBLE, GOLD, isDouble } from './boosts';
 import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
@@ -597,7 +597,7 @@ export class Vehicle {
     /** How slippery it is for soft tyres, from 0 for dry ground to 1. */
     const slick = clamp((1 - soft * ground) / SOFT.from, 0, 1);
     const dry = (shoes === 'chained' ? chained(soft * ground) : soft * ground) * (shoes === 'solid' ? SOLID.grip : shoes === 'soft' ? lerp(SOFT.grip, 1 - SOFT.lack, slick) : 1);
-    const strong = s.accel * (this.fit.body === 'ram' ? RAM_PLATE.pull : 1) * (shoes === 'soft' ? lerp(SOFT.pull, 1, slick) : 1);
+    const strong = s.accel * (this.fit.body === 'ram' ? RAM_PLATE.pull : this.fit.body === 'jack' ? JACK.pull : 1) * (shoes === 'soft' ? lerp(SOFT.pull, 1, slick) : 1);
     const bare = !this.oiled ? dry : this.chained ? Math.min(dry, CHAINS.oiled) : soft * Math.min(ground, OILED);
     const gripMul = bare * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
 

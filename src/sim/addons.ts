@@ -47,14 +47,14 @@ export const DAREDEVIL = { pays: 1.5 };
 export const REDLINE = { lasts: 2.4, out: 3, cools: 5 };
 /** The plate on the nose: rams hit `hits` times as hard, what comes from the front hurts `nose` times as much, and the engine pulls `pull` times as hard. */
 export const RAM_PLATE = { hits: 2, nose: 0.4, pull: 0.92 };
-/** So many bombs instead of one. Hits from the side and from behind hurt `weak` times as much. */
+/** It carries so many bombs. Hits from the side and from behind hurt `weak` times as much. */
 export const RACK = { bombs: 2, weak: 1.2 };
 /** The nose turns in the air by up to `turn` radians a second, and the way that it flies follows. Landings may be `clean` times as far off. Every hit throws them `tossed` times as far. */
 export const WINGS = { turn: 1.1, answer: 5, follow: 1.4, clean: 1.6, tossed: 1.2 };
 /** Things on the road come from `reach` times as far, and missiles find them from `seen` times as far away. */
 export const MAGNET = { reach: 3, seen: 1.5 };
-/** A lost wheel is back after `back` times the time, and so are flat tyres. There is no bomb. */
-export const JACK = { back: 0.8 };
+/** A lost wheel is back after `back` times the time, and so are flat tyres. The engine pulls `pull` times as hard, and there is no room for a bomb. */
+export const JACK = { back: 0.8, pull: 0.96 };
 
 /** The three ways to play a vehicle. They change nothing but its looks, so that everybody can see what is coming. */
 export type Role = 'smash' | 'race' | 'trick';
@@ -73,8 +73,8 @@ export function roleOf({ tyres, engine, body }: Fit): Role | undefined {
 export const againOf = ({ engine }: Fit): number => (engine === 'charger' ? CHARGER.again : engine === 'tank' ? TANK.again : 1);
 export const lastsOf = ({ engine }: Fit): number => (engine === 'charger' ? CHARGER.boost : engine === 'tank' ? TANK.boost : 1);
 export const tossedOf = ({ tyres, body }: Fit): number => (tyres === 'solid' ? SOLID.tossed : 1) * (body === 'wings' ? WINGS.tossed : 1);
-/** How many bombs somebody has at the start of a round. */
-export const bombsOf = ({ body }: Fit): number => (body === 'rack' ? RACK.bombs : body === 'jack' ? 0 : 1);
+/** How many bombs somebody has at the start of a round, where everybody gets `all`. */
+export const bombsOf = ({ body }: Fit, all: number): number => (body === 'rack' ? RACK.bombs : body === 'jack' ? 0 : all);
 export const weakOf = ({ body }: Fit): number => (body === 'rack' ? RACK.weak : 1);
 
 /**

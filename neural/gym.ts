@@ -98,7 +98,7 @@ function begin(p: Pupil, near: Pupil[] = p.crowd?.all.filter((o) => o !== p && o
     // Now and then the weather is bad.
     r.vehicle.sky = rand() < 0.15 ? 0.7 + rand() * 0.3 : 1;
     r.vehicle.place(v3(x, track.roadY(at, x, z) + 1.1, z), Math.atan2(at.tx, at.tz) + (rand() - 0.5) * 0.3, speed);
-    Object.assign(r, { progress: at.s - track.startS, far: -Infinity, farAt: race.time, wait: 0, trouble: 0, burn: 0, offTrack: 0, best: 0, fuel: rand() ** 2, back: 0, gold: rand() < 0.15 ? 1 : 0, charge: rand(), holds: false, armed: !!p.crowd && r.vehicle.fit.body !== 'jack' && rand() < 0.6, dropped: 99, used: 99 });
+    Object.assign(r, { progress: at.s - track.startS, far: -Infinity, farAt: race.time, wait: 0, trouble: 0, burn: 0, offTrack: 0, best: 0, fuel: rand() ** 2, back: 0, gold: rand() < 0.15 ? 1 : 0, charge: rand(), holds: false, armed: !!p.crowd && r.vehicle.fit.body !== 'jack' && rand() < (r.vehicle.fit.body === 'rack' ? 0.8 : 0.25), dropped: 99, used: 99 });
     if (p.crowd) race.haunt(r);
     Object.assign(p, { joy: 0, last: [0, 0, 0, 0, 0, 0], lap: Math.floor(r.progress / track.length), far: r.progress, at: race.time, took: [] });
     return;
@@ -110,10 +110,11 @@ function gather({ race, r, took }: Pupil): void {
   const { pos, fwd, spec } = r.vehicle;
   placesOf(race.track).forEach((q, i) => {
     const [dx, dy, dz] = [q.x - pos.x, q.y - pos.y, q.z - pos.z];
-    if (q.what === 'doom' || Math.abs(dx) > 6 || Math.abs(dz) > 6 || Math.abs(dy) > 3.5 || race.time - (took[i] ?? -99) < PICKUP[q.what].again) return;
+    if (q.what === 'doom' || (q.what === 'bomb' && (r.armed || r.vehicle.fit.body === 'jack')) || Math.abs(dx) > 6 || Math.abs(dz) > 6 || Math.abs(dy) > 3.5 || race.time - (took[i] ?? -99) < PICKUP[q.what].again) return;
     if (Math.abs(dx * fwd.x + dz * fwd.z) > spec.half.z + 0.5 || Math.abs(dx * -fwd.z + dz * fwd.x) > spec.half.x + 1.5) return;
     took[i] = race.time;
     if (q.what === 'gold') r.fuel = r.gold = 1;
+    else if (q.what === 'bomb') r.armed = true;
     else r.charge = 1;
   });
 }

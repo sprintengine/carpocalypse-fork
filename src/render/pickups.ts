@@ -8,8 +8,8 @@ import type { Particles } from './fx';
 import { boulderGeometry, noiseTile } from './rock';
 import { keepWarm } from './warm';
 
-/** What they look like from far away: red fills up the special move, violet is a disaster, and gold is a stronger boost. */
-const COLOUR: Record<Pickup, string> = { charge: '#ff1a1a', doom: '#a02bff', gold: '#ffa800' };
+/** What they look like from far away: red fills up the special move, violet is a disaster, gold is a stronger boost, and green is a bomb. */
+const COLOUR: Record<Pickup, string> = { charge: '#ff1a1a', doom: '#a02bff', gold: '#ffa800', bomb: '#6dff2a' };
 const { sin, PI, random } = Math;
 const any = (n: number): number => (random() - 0.5) * 2 * n;
 const times = (rate: number, dt: number): number => Math.floor(rate * dt + random());
@@ -99,6 +99,9 @@ const ROCK = boulderGeometry(4, true).scale(0.62, 0.62, 0.62);
 ROCK.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(ROCK.attributes.position.count * 2), 2));
 /** Three flames that trail behind the rock, and the ring around it. */
 const TAIL = new THREE.ConeGeometry(0.42, 1.5, 7, 1, true).translate(0, 1.05, 0);
+/** A round bomb and its fuse. */
+const BALL = new THREE.SphereGeometry(0.85, 18, 12);
+const WICK = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.8, 0], [0, 1.15, 0], [0.22, 1.4, 0], [0.55, 1.45, 0]].map((p) => new THREE.Vector3(...p))), 12, 0.12, 7);
 const HOOP = new THREE.TorusGeometry(1.15, 0.05, 6, 36);
 const TUBE = new THREE.CylinderGeometry(1.7, 1.35, 5.5, 28, 1, true).translate(0, 2.75, 0);
 const DISC = new THREE.PlaneGeometry(4.6, 4.6, 6, 6).rotateX(-PI / 2);
@@ -185,7 +188,8 @@ export class PickupModels {
       own.uniforms.uColour.value = new THREE.Color(COLOUR[what]);
       return own;
     });
-    if (what !== 'doom') {
+    if (what === 'bomb') icon.add(new THREE.Mesh(BALL, holo), new THREE.Mesh(WICK, holo));
+    else if (what !== 'doom') {
       // Red in front of red would not be seen, nor gold in front of gold.
       holo.uniforms.uColour.value.set(what === 'gold' ? '#ffc21f' : '#ffb3a0');
       icon.add(new THREE.Mesh(what === 'gold' ? ARROWS : BOLT, holo));

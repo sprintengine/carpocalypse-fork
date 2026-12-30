@@ -23,6 +23,8 @@ function pair(kind: VehicleKind, since = BOMB.from + 1, first: VehicleKind = 'je
   a.vehicle.place(at(14), yaw, 18);
   b.vehicle.place(at(-6), yaw, 18);
   a.controls.throttle = b.controls.throttle = 1;
+  // They have both picked one up.
+  a.armed = b.armed = true;
   race.events = [];
   const seen: RaceEvent[] = [];
   return { race, a, b, seen, run: (seconds: number) => {
@@ -89,8 +91,8 @@ test.each(['race', 'flags', 'hill'] as const)('nobody can drop a bomb at the sta
     race.events = [];
   }
   expect(early).toBe(0);
-  // Whoever drives with a roadside kit has no bomb at all.
-  expect(race.racers.every((r) => r.armed !== (r.vehicle.fit.body === 'jack'))).toBe(true);
+  // In a race only a rack comes with bombs. Elsewhere everybody has one, but for whoever drives with a roadside kit.
+  expect(race.racers.every((r) => r.armed === (mode === 'race' ? r.vehicle.fit.body === 'rack' : r.vehicle.fit.body !== 'jack'))).toBe(true);
   expect(race.racers.some((r) => race.bombs.ready(r))).toBe(false);
   while (race.time < BOMB.from + 0.1) race.step();
   expect(race.racers.some((r) => race.bombs.ready(r))).toBe(true);
@@ -116,7 +118,7 @@ test('a bomb needs a third of the boost, and goes off by itself in the end', () 
   race.dispose();
 });
 
-test.each(['jeep', 'bike'] as const)('a %s has one bomb for the whole race', (kind) => {
+test.each(['jeep', 'bike'] as const)('a %s that has picked up a bomb has only that one', (kind) => {
   const { race, a, seen, run } = pair('jeep', undefined, kind);
   for (let i = 0; i < 3; i++) {
     a.fuel = 1;

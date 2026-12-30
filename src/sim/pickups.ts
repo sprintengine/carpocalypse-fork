@@ -15,8 +15,8 @@ import type { Route, Sample, Track } from './track';
 import { add, dot, len, mul, norm, sub, v3, type V3 } from './vec';
 import { G_WORLD } from './vehicle';
 
-/** A `charge` fills up the special move at once. A `doom` lets somebody call down a disaster on whoever leads. A `gold` fills their boost and makes it golden until they have used a full one. */
-export type Pickup = 'charge' | 'doom' | 'gold';
+/** A `charge` fills up the special move at once. A `doom` lets somebody call down a disaster on whoever leads. A `gold` fills their boost and makes it golden until they have used a full one. A `bomb` is one bomb, for whoever has none. */
+export type Pickup = 'charge' | 'doom' | 'gold' | 'bomb';
 
 /** Something that hangs over the road until somebody drives through it. */
 export interface Place { what: Pickup; route: Route; s: number; lane: number; x: number; y: number; z: number }
@@ -29,6 +29,7 @@ export const PICKUP: Record<Pickup, { every: number; again: number; from: number
   charge: { every: 380, again: 7, from: 0 },
   doom: { every: 1100, again: 40, from: 20 },
   gold: { every: 1000, again: 15, from: 8 },
+  bomb: { every: 1000, again: 30, from: 12 },
 };
 /** How far from its middle somebody still gets it, besides half the width of the vehicle, and how far above or below. */
 const REACH = { wide: 1.5, high: 3.5 };
@@ -144,7 +145,7 @@ export function placesOf(track: Track): Place[] {
     }
   };
   // The rarer ones choose first.
-  for (const what of ['doom', 'gold', 'charge'] as const) {
+  for (const what of ['doom', 'gold', 'charge', 'bomb'] as const) {
     const n = Math.max(1, Math.round((track.length / PICKUP[what].every) * (track.round ? 1 : 1.5)));
     for (let i = 0; i < n; i++) lay(what, ((i + 0.55) / n) * track.length, i + (what === 'charge' ? 0 : 1));
   }
@@ -218,7 +219,12 @@ export class Pickups {
 
   /** There are none on an arena, where nobody leads. A game on a road says for itself whether it has any. */
   static of(R: typeof RAPIER, race: Race): Pickups | null {
-    return race.mode === 'race' || (!race.contest && race.rules?.pickups) ? new Pickups(R, race) : null;
+    return Pickups.on(race) ? new Pickups(R, race) : null;
+  }
+
+  /** Whether there are any in this game. */
+  static on(race: Race): boolean {
+    return race.mode === 'race' || (!race.contest && !!race.rules?.pickups);
   }
 
   /** Whether it is there now. */
@@ -236,6 +242,7 @@ export class Pickups {
   mayTake(r: Racer, what: Pickup): boolean {
     const { standings, rules } = this.race;
     if (!this.fit(r) || (rules ? rules.leads(r) : standings[0] === r && standings.length > 1)) return false;
+    if (what === 'bomb') return !r.armed && r.vehicle.fit.body !== 'jack';
     if (what !== 'doom') return true;
     const lead = standings.find(racing);
     return !r.holds && !!lead && lead.progress - r.progress > DOOM.gap && this.left(lead) > LAST + SOON;
@@ -408,6 +415,7 @@ export class Pickups {
       r.charge = 1;
       this.filled(r, (r.fills + 1) % 16);
     } else if (what === 'gold') r.fuel = r.gold = 1;
+    else if (what === 'bomb') r.armed = true;
     else r.holds = true;
     this.tell(r, i);
   }
@@ -496,7 +504,7 @@ export class Pickups {
       if (far < -2 || far > 60 || !this.mayTake(r, q.what)) continue;
       // In an easy game nobody pushes for them, so they leave one to whoever is beside them.
       if (bite === 'easy' && racers.some((o) => o !== r && Math.hypot(o.vehicle.pos.x - r.vehicle.pos.x, o.vehicle.pos.z - r.vehicle.pos.z) < 14)) return null;
-      if (q.what === 'gold' ? !r.gold && (r.id * 3 + i * 2 + lap) % 5 < 2 : q.what === 'charge' ? r.charge < 0.75 && (r.id * 5 + i * 3 + lap) % 7 < 4 : (r.id * 3 + i + lap) % 5 < 3) return q.lane;
+      if (q.what === 'gold' ? !r.gold && (r.id * 3 + i * 2 + lap) % 5 < 2 : q.what === 'charge' ? r.charge < 0.75 && (r.id * 5 + i * 3 + lap) % 7 < 4 : q.what === 'bomb' ? (r.mind?.sly ?? 0.4) * 10 > (r.id * 3 + i * 7 + lap) % 10 : (r.id * 3 + i + lap) % 5 < 3) return q.lane;
     }
     return null;
   }
@@ -546,6 +554,7 @@ export class Pickups {
       if (!r || q.at === null) return;
       // Everybody keeps count of their own boost, so whoever drives here fills it when the news arrives, also when that was held up.
       if (mine && this.places[i].what === 'gold' && !r.remote) r.fuel = r.gold = 1;
+      if (mine && this.places[i].what === 'bomb' && !r.remote) r.armed = true;
       if (!old && time - q.at < 2) this.tell(r, i);
     });
     if (!call) {

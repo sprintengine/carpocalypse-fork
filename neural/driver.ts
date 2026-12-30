@@ -11,7 +11,7 @@ export const HOLD = 4;
 const EYES = [6, 12, 20, 30, 42, 56, 72, 90, 110, 135, 165];
 const OTHERS = 5;
 const THINGS = 3;
-export const SEES = 75 + EYES.length * 8 + OTHERS * 7 + THINGS * 3;
+export const SEES = 77 + EYES.length * 8 + OTHERS * 7 + THINGS * 3;
 /** The wheel, the pedals, the handbrake, the boost, the special move and the bomb. */
 export const DOES = 6;
 
@@ -139,6 +139,8 @@ export function look(race: Race, r: Racer, last: ArrayLike<number>, out: Float32
   const wanted = race.bounty?.wanted ?? null;
   put(wanted === r.id ? 1 : 0);
   for (let i = 0; i < OTHERS; i++) put(i < near.length && near[i].o.id === wanted ? 1 : 0);
+  const bomb = r.armed ? undefined : placesOf(race.track).find((o) => o.what === 'bomb' && o.s - r.s > 0 && o.s - r.s < 70 && Math.abs(o.y - pos.y) < 12 && ways.aim(r, o.s) === race.track.sampleAt(o.route, o.s));
+  put(bomb ? 1 : 0); put(bomb ? (bomb.lane - across) / 5 : 0);
   if (n !== SEES) throw new Error(`It sees ${n} things`);
 }
 
