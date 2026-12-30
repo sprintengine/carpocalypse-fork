@@ -4,9 +4,8 @@ import { onRails } from './sim/maps/runawayroute';
 import { clamp } from './sim/noise';
 import type { Race } from './sim/race';
 import { TRAIN } from './sim/railway';
-import { TEXT } from './text';
 
-/** From when on people are told about a train, in seconds before they are at the rails. */
+/** From when on people hear about a train, in seconds before they are at the rails. */
 const EARLY = 5;
 /** The whistle blows so many seconds before the engine is at a crossing. */
 const WHISTLE = 4.2;
@@ -25,14 +24,14 @@ export function onTime(race: Race, id: number): boolean {
   });
 }
 
-/** Tells this player in words and with sounds where the train is and what it does. */
+/** Tells this player with sounds where the train is and what it does. */
 export class TrainSign {
   private toldAt = -99;
   private loose = false;
   private was = 0;
   private stroke = 0;
 
-  constructor(private readonly sound: Sound, private readonly shout: (words: string, warning: boolean) => void) {}
+  constructor(private readonly sound: Sound) {}
 
   /** Another race begins. */
   clear(): void {
@@ -50,7 +49,6 @@ export class TrainSign {
     if (time <= 0 || time <= was) return;
     if (onTime(race, mine) && time - this.toldAt > 9) {
       this.toldAt = time;
-      this.shout(TEXT.signs.train.warn, true);
       this.sound.beep(0.4);
     }
     const { pos } = race.racers[eye].vehicle;
@@ -59,10 +57,7 @@ export class TrainSign {
     if (calamity && calamity.since !== null && !this.loose) {
       this.loose = true;
       // Whoever joins later sees for themselves how it goes.
-      if (calamity.age < 3) {
-        if (race.racers[mine].finishedAt === null) this.shout(TEXT.signs.train.loose, true);
-        this.sound.whistle(0.4, true);
-      }
+      if (calamity.age < 3) this.sound.whistle(0.4, true);
     }
     const { times, jumps, cars, rail } = railway;
     const wrecked = jumps !== null && time > jumps;
