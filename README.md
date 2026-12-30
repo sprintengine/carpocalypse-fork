@@ -145,12 +145,12 @@ round it. The fair and the train have only one place for it. Each of the other m
 The same cast of bots comes to every race, each with a name, a vehicle, a look and a temper of its own. The angrier one is, the
 more rams, chains, blades and horns are bolted on. The furious ones drive in red and black with burning eyes, the calm ones in
 blue and green, and the rest in yellow, gold and grey. The five that are closest have their name above them, in red for the furious ones. Look out for
-Crow, all in black, and Roxy, in red: both ride a chopper with horns, chains and a skull. The parts themselves change nothing about how a vehicle drives.
+Crow, all in black, and Roxy, in red: both ride with horns, chains and a skull. The four bots on a bike turn up on a different one in every race, but in a fight of two teams Crow and Roxy always ride the choppers. The parts themselves change nothing about how a vehicle drives.
 
 You buy the same parts for yourself with the dollars that every finished race earns: $300 for the first place, less for the others, and a little for
 each stunt. The skulls beside the name of a race map say how hard it is. Two skulls pay 1.5 times the money, and three pay
-twice as much. Parts in the garage fit all five vehicles, and friends see them in a race. The one thing that fits only the bike is the chopper, for $10,000.
-It comes with chrome and all in black, and you can switch between the two and the bike as you like. It is half as long again as the bike and has its own shape in a crash, but
+twice as much. Parts in the garage fit all five vehicles, and friends see them in a race. What fits only the bike is another bike.
+The Superbike ($8,000), the War Hog ($12,000) and the Hellhound ($15,000) drive exactly like the usual one, and only look meaner. The chopper costs $10,000 and comes with chrome and all in black. You can switch between all the bikes that you own as you like. The chopper is half as long again as the bike and has its own shape in a crash, but
 it is as fast, as heavy and as good in a bend. Money and parts stay in the browser that earned them.
 
 The front of every vehicle is armoured. Whoever rams with the nose feels less than half of the crash, and whoever is hit on the

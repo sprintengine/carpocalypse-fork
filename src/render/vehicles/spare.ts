@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { VehicleKind } from '../../sim/vehicle';
+import type { Frame } from '../../sim/gear';
+import { KINDS, type VehicleKind } from '../../sim/vehicle';
 import { Kit, mat, type XYZ } from '../kit';
 import { addWheel, IRON, PIPE, wheelOf } from './parts';
 
@@ -10,7 +11,7 @@ const RIM = '#ffc81f';
  * Where the spare wheel is, always at the back, where the camera of its owner and whoever follows see it: how large it is,
  * its middle, how far it leans back, and the bars that hold it. The bars stay when the wheel is gone.
  */
-const FIT: Record<VehicleKind | 'chopper', { r: number; at: XYZ; lean: number; bars: XYZ[][] }> = {
+const FIT: Record<VehicleKind | Exclude<Frame, 'black'>, { r: number; at: XYZ; lean: number; bars: XYZ[][] }> = {
   jeep: { r: 0.53, at: [0, 0.76, -1.88], lean: 0, bars: [[[0, 0.76, -1.64], [0, 0.76, -1.8]]] },
   buggy: { r: 0.46, at: [0, 1.04, -1.62], lean: 0.7, bars: [[[-0.3, 0.8, -1.5], [0, 0.92, -1.54], [0.3, 0.8, -1.5]]] },
   truck: { r: 0.6, at: [0, 1.3, -2.84], lean: 0.12, bars: [[[-0.3, 1.0, -2.6], [0, 1.3, -2.66], [0.3, 1.0, -2.6]]] },
@@ -18,16 +19,20 @@ const FIT: Record<VehicleKind | 'chopper', { r: number; at: XYZ; lean: number; b
   bike: { r: 0.33, at: [0, 0.86, -1.24], lean: 0.25, bars: [[[-0.1, 0.56, -0.7], [-0.08, 0.7, -1.06], [0, 0.86, -1.14]], [[0.1, 0.56, -0.7], [0.08, 0.7, -1.06], [0, 0.86, -1.14]]] },
   // Behind the backrest, which holds it.
   chopper: { r: 0.33, at: [0, 0.62, -1.62], lean: 0.12, bars: [[[-0.18, 0.56, -1.3], [0, 0.62, -1.52], [0.18, 0.56, -1.3]]] },
+  superbike: { r: 0.33, at: [0, 0.5, -1.5], lean: 0.25, bars: [[[-0.12, 0.42, -0.86], [-0.06, 0.5, -1.2], [0, 0.5, -1.42]], [[0.12, 0.42, -0.86], [0.06, 0.5, -1.2], [0, 0.5, -1.42]]] },
+  warhog: { r: 0.33, at: [0, 0.3, -1.66], lean: 0.2, bars: [[[-0.2, 0.26, -1.2], [0, 0.32, -1.58], [0.2, 0.26, -1.2]]] },
+  hellhound: { r: 0.33, at: [0, 0.38, -1.58], lean: 0.2, bars: [[[-0.12, 0.2, -1.05], [0, 0.38, -1.5], [0.12, 0.2, -1.05]]] },
 };
 
 type Holder = keyof typeof FIT;
+const isBike = (h: Holder): h is Exclude<Holder, Exclude<VehicleKind, 'bike'>> => h === 'bike' || !(KINDS as string[]).includes(h);
 export const spareRadius = (kind: VehicleKind): number => FIT[kind].r;
 
 /** The wheel by itself, with its axle along the X axis like every other wheel, so that it can roll away. */
 export function spareWheel(kind: Holder, k = new Kit(true)): Kit {
   const { r } = FIT[kind];
   // All of them are car wheels, because one that is thin and has spokes is hard to see from the back.
-  const from = kind === 'bike' || kind === 'chopper' ? 'jeep' : kind;
+  const from = isBike(kind) ? 'jeep' : kind;
   const part = r / wheelOf(from);
   addWheel(k, from, new THREE.Matrix4().makeScale(part * 0.72, part, part));
   const across: XYZ = [0, 0, Math.PI / 2];
@@ -44,7 +49,7 @@ export function spareWheel(kind: Holder, k = new Kit(true)): Kit {
 
 /** What holds it. */
 export function spareMount(kind: Holder, k = new Kit(true)): Kit {
-  for (const bar of FIT[kind].bars) k.tube(bar, kind === 'bike' || kind === 'chopper' ? 0.025 : 0.05, PIPE, 'iron', 0.05);
+  for (const bar of FIT[kind].bars) k.tube(bar, isBike(kind) ? 0.025 : 0.05, PIPE, 'iron', 0.05);
   return k;
 }
 
