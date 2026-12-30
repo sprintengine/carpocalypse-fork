@@ -57,6 +57,8 @@ export interface Player {
   movedAt: number;
   /** How often they hear where everybody is. */
   pace: Pace;
+  /** How long a message takes to them and back, in milliseconds, as their page measures it. */
+  ping: number | null;
 }
 
 /** How long the server waits before it steers for somebody who has gone quiet. */
@@ -65,6 +67,8 @@ const QUIET = 1000;
 const GAP = 400;
 /** Until this long, they carry on from where their own screen shows them. After it, they carry on from where the server got to. */
 const GONE = 3000;
+/** How often everybody in a race hears how good the connections of the others are. */
+const PINGS = 1000;
 /** How long somebody whose connection was lost keeps their place on the start line. */
 const PLACE = 20_000;
 /** How long a room waits for people to come back. Whoever sends the code around from a phone leaves the game to do it. */
@@ -131,6 +135,7 @@ export class Room {
   private idle = 0;
   private emptyAt: number;
   private beatAt = 0;
+  private pingsAt = 0;
 
   /** The latest moment to which arriving people can put off the start. */
   private holdTo = 0;
@@ -250,7 +255,7 @@ export class Room {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), party, kind, name: '', gear: {}, fits: {}, face: '', ready: false, watch: 'no', vote: -1, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null, movedAt: 0, pace: new Pace() };
+      p = { token: fresh(), party, kind, name: '', gear: {}, fits: {}, face: '', ready: false, watch: 'no', vote: -1, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null, movedAt: 0, pace: new Pace(), ping: null };
       this.players.push(p);
       this.stirred = true;
       this.hold();
@@ -266,6 +271,7 @@ export class Room {
     p.send = send;
     p.ahead = null;
     p.pace = new Pace();
+    p.ping = null;
     this.emptyAt = Infinity;
     this.tellRoom();
     if (this.race && p.id >= 0) {
@@ -665,6 +671,7 @@ export class Room {
     p.stamp = m.stamp;
     p.stampAt = this.now();
     p.pace.hear(m.delay, p.stampAt);
+    p.ping = m.delay * 2;
     if (m.spell !== p.spell) return;
     // A page can stop for a moment, or the connection.
     if (p.stampAt - p.heardAt > GAP) p.behind = true;
@@ -749,6 +756,7 @@ export class Room {
       if (this.steps % AWARDS_EVERY === 0) this.praise();
     }
     this.news(steps);
+    if (now - this.pingsAt >= PINGS) this.pings(now);
     for (const p of this.players) {
       if (p.id < 0) continue;
       const r = race.racers[p.id];
@@ -774,6 +782,14 @@ export class Room {
     const all = writeNews(this.race!);
     const now = this.now();
     for (const p of to) p.send!(address(all, p.spell, p.stamp, now - p.stampAt));
+  }
+
+  /** Tells everybody in the race how good the connections are. The bots are here, so they have none. */
+  private pings(now: number): void {
+    this.pingsAt = now;
+    const here = this.players.filter((p) => p.id >= 0);
+    const pings = here.map((p): [number, number | null] => [p.id, p.send && now - p.stampAt < QUIET ? p.ping : null]);
+    for (const p of here) this.tell(p, { t: 'pings', pings });
   }
 
   /** Every screen shows the same awards, so they come from here. */

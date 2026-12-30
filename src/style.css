@@ -268,6 +268,36 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #options kbd::before { content: "‹"; padding: 0 .5em; font-size: 1.3em; line-height: 1.1; }
 #options kbd::after { content: "›"; padding: 0 .5em; font-size: 1.3em; line-height: 1.1; }
 #options .own kbd { background: var(--yellow); color: var(--dark); }
+/* The bars of the connection. How many are lit says as much as their colour does. */
+.wifi { display: inline-flex; align-items: end; gap: .14em; height: 1em; }
+.wifi i { flex: none; width: .24em; height: 100%; border-radius: .06em; background: rgb(255 255 255 / .28); }
+.wifi i:nth-child(1) { height: 40%; }
+.wifi i:nth-child(2) { height: 70%; }
+.wifi[data-signal="good"] i { background: #6fe07a; }
+.wifi[data-signal="fair"] i:not(:nth-child(3)) { background: var(--yellow); }
+.wifi[data-signal="poor"] i:nth-child(1) { background: #ff5a3c; }
+.wifi[data-signal=""] { visibility: hidden; }
+#signal { display: none; position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 52px); right: calc(max(12px, env(safe-area-inset-right)) + 52px); width: 44px; height: 44px; padding: 13px 0; justify-content: center; font-size: 18px; border-radius: 50%; background: var(--glass); touch-action: none; -webkit-touch-callout: none; }
+.race #signal:not([hidden]) { display: inline-flex; }
+#signal[data-signal="none"] { animation: away .7s steps(2, jump-none) infinite; background: rgb(190 30 10 / .9); }
+/* Everybody in their order, while somebody holds the button for it. It is on the left, off the road, in the place of what else stands there. */
+#board { display: none; position: fixed; z-index: 1; top: max(12px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); width: min(330px, 40vw); padding: .4em 0; list-style: none; font-size: clamp(11px, 2.3vh, 19px); line-height: 1.38; background: var(--glass); pointer-events: none; }
+#board.online { width: min(410px, 42vw); }
+.race #board:not([hidden]) { display: flex; flex-direction: column; }
+.listing :is(#place, #lap, #spare, #hunted-by) { visibility: hidden; }
+#board li { display: grid; grid-template-columns: 1.6em 1.2em minmax(0, 1fr) auto; align-items: center; gap: .5em; padding: 0 .7em 0 .4em; font-variant-numeric: tabular-nums; }
+#board.online li { grid-template-columns: 1.6em 1.2em minmax(0, 1fr) auto 1em 4.4em; }
+#board:not(.online) :is(.wifi, .ping) { display: none; }
+#board .place { text-align: right; }
+#board .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#board li > i { width: .9em; height: .9em; margin: 0 .15em; border-radius: 50%; background: var(--paint); }
+#board .face { width: 1.2em; height: 1.2em; border-radius: 50%; box-shadow: 0 0 0 2px var(--paint); }
+#board .wifi { font-size: .8em; }
+#board .ping { text-align: right; white-space: nowrap; }
+#board .bot, #board .out { opacity: .55; }
+#board .me { background: var(--yellow); color: var(--dark); }
+#board .me .wifi i { background: rgb(42 18 6 / .25); }
+#board .me .wifi[data-signal="good"] i, #board .me .wifi[data-signal="fair"] i:not(:nth-child(3)), #board .me .wifi[data-signal="poor"] i:nth-child(1) { background: var(--dark); }
 #rate { position: fixed; z-index: 7; top: max(4px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 0 .6em; border-radius: .3em; font: 600 14px/1.6 ui-monospace, monospace; white-space: nowrap; background: rgb(0 0 0 / .6); pointer-events: none; }
 #settings.finer ~ #rate { left: 8px; transform: none; }
 /* The score of a match is in its usual place, and what happens is told below this. */
