@@ -409,8 +409,7 @@ function mode(m: 'menu' | 'race' | 'results', again = false): void {
     else {
       rest = REST;
       [offers, wish, sure] = [choicesAfter(raced), -1, false];
-      // The room had ended the race without them, and waits until they are here.
-      if (link && menu.lobby?.holds?.[menu.lobby.you]) minding = true;
+      waits = false;
     }
     // During the race it had to wait. The points have been paid by now.
     if (link && menu.lobby) outdated(menu.lobby.code, menu.lobby.build);
@@ -497,23 +496,29 @@ menu.plan.onBots = (to) => {
   link?.pickBots(to);
 };
 menu.plan.onHarm = (to) => link?.pickHarm(to);
-/** Settings are open over the results, and hold up the party until they are closed. */
-let minding = false;
-/** When the server last heard about that. Its answer takes a moment. */
+/** They have pressed Wait! on the results, so only Ready lets the party go on. */
+let waits = false;
+/** When the server last heard that somebody here is busy, or is done. Its answer takes a moment. */
 let heldAt = -Infinity;
 /** Whoever goes to change something is not ready, so that a party cannot start its race behind their back. After a race that would also happen by itself. */
 function hold(): void {
   const l = menu.lobby;
-  if (current === 'race' || l?.match !== null || l.racing || !(l.ready[l.you] || (l.left !== null && !l.holds?.[l.you]))) return;
-  if (!link?.hold(true)) return;
-  minding = current === 'results';
+  if (current === 'race' || l?.match !== null || !link) return;
+  if (l.racing) {
+    if (!l.ready[l.you]) return;
+    link.ready(false);
+  } else if (l.ready[l.you] || (l.left !== null && !l.holds?.[l.you])) link.hold(true);
+  else return;
   heldAt = performance.now();
 }
-/** Keeps the server up to date about that, however the settings were opened or closed. Call it once per frame. */
+/** Keeps the server up to date about that, however the settings were opened or closed. Whoever only looks at the results holds nobody up. Call it once per frame. */
 function mind(now: number): void {
-  if (changing()) {
-    if (now - heldAt > 1000) hold();
-  } else if (minding && (current !== 'results' || !link || menu.lobby?.match !== null || link.hold(false))) minding = false;
+  if (now - heldAt < 1000) return;
+  if (changing()) return hold();
+  const l = menu.lobby;
+  if (current !== 'results' || waits || !link || l?.match !== null || l.racing || !l.holds?.[l.you]) return;
+  link.hold(false);
+  heldAt = now;
 }
 const changing = (): boolean => (current === 'menu' && menu.screen !== 'room' && menu.screen !== 'home') || !!settings?.open || plate.open;
 menu.onShow = () => {
@@ -1177,7 +1182,8 @@ onPress('#again', () => {
   sound.start();
   const l = link && menu.lobby;
   if (l && l.match === null && performance.now() - againAt < 600) return;
-  if (l && l.match === null && l.ready[l.you]) return link!.ready(false);
+  waits = !!l && l.match === null && l.ready[l.you];
+  if (waits) return link!.ready(false);
   sure = true;
   moveOn(() => {
     if (!link) return startRace(menu.kind);

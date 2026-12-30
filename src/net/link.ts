@@ -332,11 +332,9 @@ export class Link {
     this.ask({ t: 'ready', on });
   }
 
-  /** Keeps the party from starting while this player changes something. The answer is whether there was a connection to say so. */
-  hold(on: boolean): boolean {
-    if (this.ws?.readyState !== OPEN) return false;
+  /** Keeps the party from starting while this player changes something. */
+  hold(on: boolean): void {
     this.ask({ t: 'hold', on });
-    return true;
   }
 
   /** Whether this player watches the rest of the race. Call it as often as you like, because the server only hears of it when it changes. */
