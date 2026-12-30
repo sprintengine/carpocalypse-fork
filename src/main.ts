@@ -630,7 +630,7 @@ function clear(): void {
   strike();
   given = null;
   race?.dispose();
-  stage.scenery.restore();
+  stage.stand();
   race = actors = director = null;
 }
 
@@ -758,7 +758,7 @@ function meet(code?: string, seeking = false): void {
   link.onFences = (broken) => {
     // Behind the podium the next map may be up already.
     if (race?.track !== stage.track) return;
-    for (const i of broken) stage.scenery.hide(i);
+    for (const i of broken) stage.topple(i, null);
   };
   link.onLate = (id, name, face, fit) => {
     if (!race || director) return;
@@ -957,6 +957,8 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   mine = friends?.you ?? 0;
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn);
   race.harm = !friends && keptHarm() === 'full';
+  // With friends every computer has to agree, so there the trees always come down.
+  race.fells = !!friends || keptHarm() !== 'off';
   stormy = !!race.weather;
   // With friends the server drives the bots, and it has taught them.
   if (!friends && playing === 'race' && race.bite === 'carnage') teach(race, stage.id);
@@ -1178,7 +1180,7 @@ input.onReset = () => {
   if (!race?.practice) return;
   tester?.reset();
   race.mend();
-  stage.scenery.restore();
+  stage.stand();
 };
 
 /** Gives out the points for the race on the screen. */
@@ -1226,7 +1228,7 @@ function goWatch(): void {
       beware(true);
     }
     // Nobody has looked behind the podium at which fences broke meanwhile.
-    for (const i of race.broken) stage.scenery.hide(i);
+    for (const i of race.broken) stage.topple(i, null);
     mode('race');
     camera.clearViewOffset();
     emptyAt = 0;
@@ -1753,6 +1755,7 @@ settings.onHarm = () => {
   actors.bends(keptHarm() !== 'off');
   actors.bleeds(keptBlood());
   race.harm = !link && current === 'race' && keptHarm() === 'full';
+  race.fells = !!link || keptHarm() !== 'off';
   if (!race.harm) for (const r of race.racers) r.vehicle.harm = { engine: 0, bent: 0, calm: 0 };
 };
 settings.onLook = (now: Look) => {

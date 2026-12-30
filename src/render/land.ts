@@ -248,7 +248,7 @@ ${skyGlsl()}
 interface Batching { patch?: number; shapes?: number; flat?: string[] }
 
 /** All the scenery, drawn in batches. Each batch covers one patch of land, so anything out of view is skipped. */
-export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = false, rock: Stone = few ? 'snow' : 'sand', make: (kind: PropKind, variant: number, phone: boolean) => THREE.BufferGeometry = plantGeometry, skip: string[] = [], { patch = light ? 200 : 160, shapes = 2, flat = [] }: Batching = {}): { group: THREE.Group; hide: (index: number) => void; restore: () => void; tick: (t: number) => void } {
+export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = false, rock: Stone = few ? 'snow' : 'sand', make: (kind: PropKind, variant: number, phone: boolean) => THREE.BufferGeometry = plantGeometry, skip: string[] = [], { patch = light ? 200 : 160, shapes = 2, flat = [] }: Batching = {}): { group: THREE.Group; hide: (index: number) => void; lay: (index: number, m: THREE.Matrix4) => void; restore: () => void; tick: (t: number) => void } {
   const group = new THREE.Group();
   const wind = { value: 0 };
   const mat = plantMaterial(wind);
@@ -285,6 +285,17 @@ export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = 
     group.add(mesh);
   }
   const hidden = new Map<number, THREE.Matrix4>();
+  const lay = (i: number, to: THREE.Matrix4): void => {
+    const w = where.get(i);
+    if (!w) return;
+    if (!hidden.has(i)) {
+      const old = new THREE.Matrix4();
+      w.mesh.getMatrixAt(w.slot, old);
+      hidden.set(i, old);
+    }
+    w.mesh.setMatrixAt(w.slot, to);
+    w.mesh.instanceMatrix.needsUpdate = true;
+  };
   return {
     group,
     tick: (t) => (wind.value = t),
@@ -296,15 +307,8 @@ export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = 
       }
       hidden.clear();
     },
-    hide: (i) => {
-      const w = where.get(i);
-      if (!w || hidden.has(i)) return;
-      const old = new THREE.Matrix4();
-      w.mesh.getMatrixAt(w.slot, old);
-      hidden.set(i, old);
-      w.mesh.setMatrixAt(w.slot, m.makeScale(0, 0, 0));
-      w.mesh.instanceMatrix.needsUpdate = true;
-    },
+    hide: (i) => lay(i, new THREE.Matrix4().makeScale(0, 0, 0)),
+    lay,
   };
 }
 

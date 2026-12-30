@@ -137,7 +137,7 @@ export class Effects {
   }
 
   /** What the crashes of the realistic look throw around: sparks, splinters of bark, noise, and blood. */
-  wreckage(dt: number, { actors, race, stage: { fx, woods }, demo }: Playing): void {
+  wreckage(dt: number, { actors, race, stage: { fx, woods, landed }, demo }: Playing): void {
     const few = this.phone || this.lean ? 0.5 : 1;
     const near = (at: V3): number => (demo ? 0 : Math.max(0, 1 - this.camera.position.distanceTo(at as THREE.Vector3) / 70) ** 2);
     const { crashes, gore } = actors;
@@ -156,6 +156,12 @@ export class Effects {
         for (const [colour, size] of [['#6b543c', 0.1], ['#b48a55', 0.07]] as const) fx.burst(add(n.at, v3(0, 0.5, 0)), Math.min(16, n.much) * few, 3.5, 4, { kind: 'drop', colour, size, life: 1.2, alpha: 1, gravity: 12, grow: 0 });
         if (woods) fx.burst(add(n.at, v3(0, 5, 0)), Math.min(14, n.much) * few, 2, 0, { kind: 'drop', colour: '#5c7328', size: 0.14, life: 3, alpha: 1, gravity: 2.5, grow: 0, spread: 2 });
       }
+    }
+    for (const { at, much, snow } of landed.splice(0)) {
+      const n = 26 * much * few;
+      fx.burst(at, n, 5, 2.5, { kind: 'drop', colour: snow ? '#e8eef2' : '#5c7328', size: 0.15, life: 2.2, alpha: 1, gravity: 4, grow: 0, spread: 5 });
+      fx.burst(at, n * 0.4, 4, 1, { colour: snow ? '#eef3f6' : '#b89f7c', size: 1.7, life: 1.4, alpha: 0.4, grow: 1.5, spread: 4 });
+      this.sound.timber(near(at) * much, true);
     }
     // An engine that has suffered smokes.
     if (race.harm) for (const r of race.racers) {
@@ -460,7 +466,7 @@ export class Effects {
     if (e.type === 'caught' || e.type === 'round') return this.spread(e, on);
     if (e.type === 'bite' || e.type === 'bump' || e.type === 'corn') return this.ridden(e, on);
     if (e.type === 'train' || e.type === 'brush' || e.type === 'coal' || e.type === 'hop') return this.railed(e, on);
-    const { fx, shade, scenery, props } = stage;
+    const { fx, shade, props } = stage;
     const me = !demo && e.type !== 'fence' && e.id === mine;
     if (e.type === 'impact') {
       if (e.landing) this.sound.land(e.force, this.heard(e, on));
@@ -589,8 +595,18 @@ export class Effects {
     } else if (e.type === 'lit') {
       fx.burst(add(e.at, v3(0, 0.4, 0)), this.lean ? 2 : 5, 2, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.8, life: 0.5, alpha: 1, grow: -0.6 });
       this.sound.burn(this.heard(e, on) * 0.7);
+    } else if (e.type === 'felled') {
+      stage.topple(e.prop, e.vel);
+      const p = props[e.prop];
+      const at = v3(p.x, p.y + 0.7, p.z);
+      const few = this.lean ? 0.5 : 1;
+      for (const [colour, size, n] of [['#c89a62', 0.16, 34], ['#e0bd86', 0.08, 30], ['#5d4833', 0.14, 22]] as const) for (let i = n * few; i > 0; i--)
+        fx.emit(at, v3(e.vel.x * 0.35, 2.5 + Math.random() * 3, e.vel.z * 0.35), { kind: 'drop', colour, size, life: 1.3, alpha: 1, gravity: 12, grow: 0, spread: 5 });
+      fx.burst(at, 7 * few, 2, 1.5, { colour: '#b39a78', size: 1.1, life: 1, alpha: 0.45 });
+      this.sound.timber(this.heard(e, on), false);
+      if (me) this.chase.jolt(0.3);
     } else if (e.type === 'fence') {
-      scenery.hide(e.prop);
+      stage.topple(e.prop, null);
       const p = props[e.prop];
       fx.burst(v3(p.x, p.y + 0.8, p.z), 16, 3, 4, { kind: 'drop', colour: '#a0683d', size: 0.24, life: 1.4, alpha: 1, gravity: 12, grow: 0 });
       if (!demo && this.camera.position.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) < 50) this.sound.fence(0.8);

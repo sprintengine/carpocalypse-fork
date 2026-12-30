@@ -29,6 +29,13 @@ const SHAPES: Record<string, PropShape> = {
   bush: { solid: 'no' },
   fence: { solid: 'breaks' },
 };
+/** The kinds of tree that a hard blow brings down. The giants of the jungle are not among them. */
+export type Wood = 'oak' | 'ash' | 'sapling' | 'pine';
+export const woodOf = (p: Prop): Wood | null =>
+  p.kind === 'pine' || p.kind === 'snowpine' ? 'pine' : p.kind === 'tree' ? (['oak', 'ash', 'oak', 'ash', 'sapling', 'oak'] as const)[p.variant % 6] : null;
+/** How much of a blow each of them stands at a size of 1, as mass times lost speed. It takes this much from whoever brings it down. */
+const TOUGH: Record<Wood, number> = { oak: 13_000, ash: 7500, sapling: 2800, pine: 8500 };
+export const toughOf = (wood: Wood, scale: number): number => TOUGH[wood] * scale ** 1.5;
 export const shapeOf = (track: Track, kind: PropKind): PropShape => track.map.shapes?.[kind] ?? SHAPES[kind] ?? { solid: 'no' };
 
 export interface Prop {
@@ -174,14 +181,15 @@ export function addLandmarkColliders(R: typeof RAPIER, world: RAPIER.World, trac
   }
 }
 
-/** Everything that looks solid is solid. Bushes can be driven through, and fences break. */
-export function addPropColliders(R: typeof RAPIER, world: RAPIER.World, track: Track, props: Prop[], groups: number): void {
+/** Everything that looks solid is solid. Bushes can be driven through, and fences break. It answers which tree each trunk that can come down belongs to. */
+export function addPropColliders(R: typeof RAPIER, world: RAPIER.World, track: Track, props: Prop[], groups: number): Map<number, RAPIER.Collider> {
+  const trunks = new Map<number, RAPIER.Collider>();
   const hulls = Array.from({ length: ROCK_VARIANTS }, (_, i) => rockPoints(i));
   for (const corners of track.map.solids ?? []) {
     const desc = R.ColliderDesc.convexHull(corners);
     if (desc) world.createCollider(desc.setFriction(0.3).setCollisionGroups(groups));
   }
-  for (const p of props) {
+  for (const [i, p] of props.entries()) {
     let desc: RAPIER.ColliderDesc | null = null;
     let lift = 0;
     const shape = shapeOf(track, p.kind);
@@ -204,6 +212,8 @@ export function addPropColliders(R: typeof RAPIER, world: RAPIER.World, track: T
       .setRotation({ x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) })
       .setFriction(0.4)
       .setCollisionGroups(groups);
-    world.createCollider(desc);
+    const made = world.createCollider(desc);
+    if (woodOf(p)) trunks.set(i, made);
   }
+  return trunks;
 }

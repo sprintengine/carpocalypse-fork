@@ -489,6 +489,13 @@ export class Sound {
     this.loop('squelch#quake', near * 1.5, 0.42, 260 + near * 500, 0.12);
   }
 
+  /** A tree comes down: the trunk snaps, and later the crown hits the ground. */
+  timber(near: number, down: boolean): void {
+    this.shot('knock', near, down ? 0.32 : 0.5);
+    if (!down) this.shot('fence', near, 0.55 + Math.random() * 0.1);
+    else this.shot('fence', near * 0.5, 0.3);
+  }
+
   /** Wood or ice breaks. */
   crack(near: number): void {
     this.shot('fence', near, 0.42 + Math.random() * 0.12);

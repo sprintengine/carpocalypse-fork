@@ -138,7 +138,14 @@ interface Standing extends Tree {
   pace: [number, number];
   shake: number;
   gone: boolean;
+  /** Where it lies, once somebody has knocked it over. */
+  lies: THREE.Matrix4 | null;
 }
+/** How thick the trunk of each kind is, compared with an oak, and how high a stump is that is as thick as one. */
+const THICK: Record<TreeKind, number> = { oak: 1, ash: 0.57, sapling: 0.25, pine: 0.7 };
+export const STUMP = 0.55;
+/** At most so many stumps are drawn. */
+const STUMPS = 80;
 interface Drawn { mesh: THREE.InstancedMesh; sway: THREE.InstancedBufferAttribute; light: THREE.InstancedBufferAttribute; count: number }
 
 /**
@@ -168,7 +175,7 @@ export class Trees {
     const up = new THREE.Vector3(0, 1, 0);
     this.all = trees.map((t) => ({
       ...t, matrix: new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y, t.z), new THREE.Quaternion().setFromAxisAngle(up, t.yaw), new THREE.Vector3(t.size, t.size, t.size)),
-      set: null, slot: 0, sway: [0, 0], pace: [0, 0], shake: 0, gone: false,
+      set: null, slot: 0, sway: [0, 0], pace: [0, 0], shake: 0, gone: false, lies: null,
     }));
     const uniforms = {
       uTime: this.time, uEye: this.eye, uFine: this.fine, uLeaf: { value: pictureOf('leaf') }, uBarkC: { value: pictureOf('bark_c') }, uBarkN: { value: pictureOf('bark_n') },
@@ -209,6 +216,7 @@ export class Trees {
     }
   }
   private readonly reach: number;
+  private stumps: Drawn | null = null;
 
   private bark(uniforms: Record<string, THREE.IUniform>): THREE.MeshStandardMaterial {
     // The passes of film.ts read something else from the alpha, so soft edges are only for the plain picture.
@@ -286,7 +294,7 @@ export class Trees {
       const set = this.sets.get(t.kind)![i];
       t.set = set;
       t.slot = set.count++;
-      set.mesh.setMatrixAt(t.slot, t.matrix);
+      set.mesh.setMatrixAt(t.slot, t.lies ?? t.matrix);
       set.light.setXY(t.slot, ...(t.light ?? [1, 1]));
       this.write(t);
     }
@@ -349,7 +357,60 @@ export class Trees {
     this.wait = 0;
   }
 
+  /** Lays a tree somewhere else, or puts it back with null. The number is its place in the list that this began with. */
+  lay(i: number, m: THREE.Matrix4 | null): void {
+    const t = this.all[i];
+    const was = t.lies;
+    t.lies = m;
+    if (!was !== !m) {
+      this.cut();
+      this.wait = 0;
+    }
+    if (!t.set) return;
+    t.set.mesh.setMatrixAt(t.slot, m ?? t.matrix);
+    t.set.mesh.instanceMatrix.needsUpdate = true;
+  }
+  /** Lets the leaves of one tree tremble. */
+  rustle(i: number, much: number): void {
+    const t = this.all[i];
+    t.shake = Math.min(1.4, t.shake + much);
+    this.live.add(t);
+  }
+  /** Draws a stump where each fallen tree stood. */
+  private cut(): void {
+    this.stumps ??= this.stubs();
+    const { mesh, light } = this.stumps;
+    let n = 0;
+    for (const t of this.all) {
+      if (!t.lies || n >= STUMPS) continue;
+      const wide = t.size * THICK[t.kind];
+      const high = t.size * (0.5 + THICK[t.kind] * 0.5);
+      mesh.setMatrixAt(n, new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y, t.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.yaw), new THREE.Vector3(wide, high, wide)));
+      light.setXY(n++, ...(t.light ?? [1, 1]));
+    }
+    mesh.count = n;
+    mesh.visible = n > 0;
+    mesh.instanceMatrix.needsUpdate = light.needsUpdate = true;
+  }
+  private stubs(): Drawn {
+    const g = geometryOf(modelOf('trees').stump);
+    // All of a stump is always there, and no wind moves it.
+    g.setAttribute('aLod', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4), 4));
+    const [sway, light] = [4, 2].map((n) => new THREE.InstancedBufferAttribute(new Float32Array(STUMPS * n), n));
+    g.setAttribute('aSway', sway);
+    g.setAttribute('aLight', light);
+    const mesh = new THREE.InstancedMesh(g, this.materials[0], STUMPS);
+    mesh.customDepthMaterial = this.materials[1];
+    mesh.name = 'stump';
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    this.group.add(mesh);
+    return { mesh, sway, light, count: 0 };
+  }
+
   dispose(): void {
+    this.stumps?.mesh.dispose();
+    this.stumps?.mesh.geometry.dispose();
     for (const list of this.sets.values()) for (const d of list) {
       d.mesh.dispose();
       // Only what belongs to this wood goes. The points of the trees are kept for the next one.

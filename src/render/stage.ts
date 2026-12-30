@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildCliffs } from '../sim/cliffs';
 import { MAPS, trackOf, type MapId } from '../sim/maps';
 import { stream } from '../sim/maps/runawaygorge';
-import { buildProps, type Prop } from '../sim/props';
+import { buildProps, woodOf, type Prop, type Wood } from '../sim/props';
 import type { Race } from '../sim/race';
 import type { Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
@@ -30,7 +30,8 @@ import { scrapGeometry } from './scrap';
 import { SCRAP, scrapGround, scrapPiste, scrapSky } from './scrapland';
 import { OWN, scrapShade, scrapThings } from './scrapyard';
 import { hasLand } from './real/load';
-import { Trees, type Tree, type TreeKind } from './real/trees';
+import { Fallen } from './fallen';
+import { STUMP, TALL, Trees, type Tree } from './real/trees';
 import { buildAlps, buildPiste, buildTiles } from './snow';
 import { yardGround, yardThings } from './yard';
 import { Turf } from './turf';
@@ -81,6 +82,12 @@ export interface Stage {
   /** Puts the sky around a place. */
   around: (eye: THREE.Vector3) => void;
   tick: (t: number, dt: number, camera: THREE.Camera) => void;
+  /** Takes away a fence, or brings a tree down, the way that whoever hit it was going. With null it lies there already. */
+  topple: (i: number, vel: V3 | null) => void;
+  /** Every fence and every tree stands again. */
+  stand: () => void;
+  /** The crowns that have just hit the ground, and how hard, from 0 to 1. Whoever shows that empties the list. */
+  landed: { at: V3; much: number; snow: boolean }[];
   /** Takes one giant tree out of the jungle, so that it can fall. */
   fell?: (p: Prop) => Felled;
   /** Moves what follows the clock of the race, such as lava that comes and goes. */
@@ -96,9 +103,10 @@ const sunken = (track: Track, x: number, z: number, high: number): boolean =>
 
 /** The realistic tree for one of the plain ones. It is as wide at the foot, so that wheels meet the trunk that people see. */
 const GROWN = ['tree', 'pine', 'snowpine'];
+const SIZE: Record<Wood, number> = { oak: 0.72, ash: 0.78, sapling: 1.05, pine: 0.7 };
 function grown(p: Prop, shade: Shade): Tree {
-  const kind: TreeKind = p.kind === 'pine' || p.kind === 'snowpine' ? 'pine' : (['oak', 'ash', 'oak', 'ash', 'sapling', 'oak'] as const)[p.variant % 6];
-  const size = p.scale * { oak: 0.72, ash: 0.78, sapling: 1.05, pine: 0.7 }[kind];
+  const kind = woodOf(p)!;
+  const size = p.scale * SIZE[kind];
   return { kind, snow: p.kind === 'snowpine', x: p.x, y: p.y, z: p.z, yaw: p.yaw, size, light: [shade.sun(p.x, p.y + 1.5, p.z), shade.sky(p.x, p.y + 1, p.z)] };
 }
 
@@ -137,6 +145,11 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
     : scrap ? buildScenery(props, shade, phone, true, 'sand', scrapGeometry, OWN) : coast ? buildScenery(props, shade, phone, true, 'wet', coastGeometry, POSTS) : fair ? buildScenery(props, shade, phone, true, 'wet', undefined, RIDES) : rails ? buildScenery(props, shade, phone, true, 'mesa', (kind, v) => plantGeometry(kind, v, phone, phone), ['pole', 'signal'], phone ? { patch: 350, shapes: 1, flat: ['bush'] } : {}) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined, undefined, hasLand() ? GROWN : []);
   const woods = hasLand() && props.some((p) => GROWN.includes(p.kind)) ? new Trees(props.flatMap((p) => (GROWN.includes(p.kind) ? [grown(p, shade)] : [])), { fine: phone ? 14 : lush ? 60 : grand ? 42 : thick ? 25 : 17, reach: Math.min(view.trees, 650), tint: '#e8d2b4' }) : null;
   const strips = buildStrips(track);
+  /** The place of each tree in `woods`. */
+  const tree = new Map(props.flatMap((p, i) => (GROWN.includes(p.kind) ? [i] : [])).map((i, k) => [i, k]));
+  const felled = new Map<number, Fallen>();
+  const lay = (i: number, f: Fallen): void => (woods ? woods.lay(tree.get(i)!, f.matrix) : scenery.lay(i, f.matrix));
+  const landed: Stage['landed'] = [];
   const fx = new Particles(phone ? 600 : 1600, bed, track.world);
   const group = new THREE.Group();
   group.add(scenery.group, strips.group, fx.mesh);
@@ -240,12 +253,38 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   air.fog = [air.fog[0] * clear, air.fog[1] * clear];
   return {
     id, track, props, shade, fx, group, scenery, woods, sky: parts.sky, air, foot: parts.foot, arrive: parts.arrive, around: parts.around,
-    small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell, bump: parts.bump,
+    small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell, bump: parts.bump, landed,
+    topple: (i, vel) => {
+      const p = props[i];
+      const wood = woodOf(p);
+      if (!wood) return scenery.hide(i);
+      if (felled.has(i)) return;
+      // The plain trees have no stump, so they tip over at the foot.
+      const size = woods ? p.scale * SIZE[wood] : p.scale;
+      const f = new Fallen(p, track, vel, size, woods ? TALL[wood] * size : 7 * size, woods ? STUMP * size : 0);
+      felled.set(i, f);
+      lay(i, f);
+      if (vel) woods?.rustle(tree.get(i)!, 1);
+    },
+    stand: () => {
+      scenery.restore();
+      for (const i of felled.keys()) woods?.lay(tree.get(i)!, null);
+      felled.clear();
+      landed.length = 0;
+    },
     tick: (t, dt, camera) => {
       parts.around(camera.position);
       parts.tick(t, camera);
       strips.tick(t);
       scenery.tick(t);
+      for (const [i, f] of felled) {
+        if (f.rests) continue;
+        const much = f.step(Math.min(dt, 0.05));
+        lay(i, f);
+        if (!much) continue;
+        woods?.rustle(tree.get(i)!, much);
+        landed.push({ at: f.crown, much, snow: props[i].kind === 'snowpine' });
+      }
       woods?.tick(t, dt, camera);
       fx.tick(dt, camera);
     },
