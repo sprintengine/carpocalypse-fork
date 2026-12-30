@@ -48,7 +48,7 @@ const WARY = { edge: 1.4, pace: 0.95 };
 /** How far from the edge a bike wants to be when it comes down from a hop. */
 const LANDING = 3;
 
-/** Bots stay so many metres away from the edge of the road, and go nearer to it when they have to get past something big. */
+/** Bots stay so many metres away from the edge of the road, and go nearer to it when they have to get past a boulder. The big wheel is thin enough without that. */
 const VERGE = { usual: 2.2, dodge: 1.6 };
 /** So many metres before and behind something that stands or moves on the road, they save their boost as in an easy race. */
 const CAREFUL = 200;
@@ -426,7 +426,7 @@ export class Bots {
     // Whoever slides goes back at least to the middle, and further where the bend goes that way.
     const free = this.past(r, !slips ? line + push : slide > 0 ? Math.min(0, line) : Math.max(0, line));
     let want = this.race.calamity?.lane(r, free) ?? free;
-    const dodges = want !== free;
+    const dodges = want !== free && this.race.calamity?.plan.kind === 'boulder';
     want = this.race.railway?.lane(r, want) ?? want;
     want = this.race.pickups?.lane(r, want) ?? want;
     // In a bend they come out a little beside the lane that they want. That is too close to a boulder, so they aim further.
