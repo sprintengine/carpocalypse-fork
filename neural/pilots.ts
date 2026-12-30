@@ -17,7 +17,7 @@ export function learned(race: Race, net: (r: Racer) => Net | null, who: (r: Race
     if (race.time !== at) [at, step] = [race.time, step + 1];
     // They take turns, so that no step has more to do than another.
     if ((step + r.id) % HOLD === 0) {
-      look(race, r, last[r.id], see, r.fury ? 1 : r.mind?.temper ?? 0);
+      look(race, r, last[r.id], see, r.fury ? 1 : r.mind?.temper ?? 0, r.mind?.sly ?? 0);
       const a = mind.run(see);
       last[r.id] = [Math.max(-1, Math.min(1, a[0])), Math.max(-1, Math.min(1, a[1])), ...[2, 3, 4, 5].map((d) => (a[d] > 0 ? 1 : 0))];
       act(r, last[r.id]);

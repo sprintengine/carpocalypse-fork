@@ -1,5 +1,7 @@
 /** Lets many cars practise at once and tells the learner what they did. The learner starts it, and talks to it through its input and output. */
 import { readSync, writeSync } from 'node:fs';
+import { ADDONS_OF, fitOf, SLOTS, type Fit } from '../src/sim/addons';
+import { CAST } from '../src/sim/cast';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { PICKUP, placesOf } from '../src/sim/pickups';
 import { rng } from '../src/sim/noise';
@@ -17,6 +19,11 @@ const crowded = Number(process.argv[8] ?? 0);
 const TOGETHER = 40;
 /** Whoever is nearer than this counts as somebody to race against, in metres of the lap. */
 const RIVAL = 70;
+/**
+ * What each character likes, in points, where ten metres of road are one point. A hit on somebody ahead or beside counts for the temper, and one on somebody behind, who
+ * drives into a trap, for how sly they are. The calm ones mind it more when they are hit themselves, or fall off. The same two count once in so many seconds.
+ */
+const LIKES = { hit: 1.2, trap: 0.8, wreck: 2.5, bounty: 3, hurt: 0.8, fall: 1, again: 3 };
 /** Nobody waits longer than this for somebody who gets no further, in seconds. */
 const PATIENCE = 5;
 const rand = rng(seed);
@@ -27,9 +34,44 @@ const alone = new WeakSet<object>();
 Object.defineProperty(Vehicle.prototype, 'ghost', { get() { return this.faint; }, set(on) { on ||= alone.has(this); if (on !== this.faint) { this.faint = on; this.sort(); } } });
 await initPhysics();
 
-interface Pupil { race: Race; r: Racer; last: number[]; lap: number; far: number; at: number; took: number[]; temper: number; crowd: Crowd | null }
+interface Pupil { race: Race; r: Racer; last: number[]; lap: number; far: number; at: number; took: number[]; temper: number; sly: number; /** What they got and lost for hits since the last decision. */ joy: number; crowd: Crowd | null }
 /** A race with traffic, and when they all last came together. */
 interface Crowd { since: number; all: Pupil[] }
+
+/** Who they are this time, and what is fitted to their vehicle. Half of the add-ons are what the game gives them, and the others are drawn by lot. */
+function dress(p: Pupil): void {
+  const { race, r } = p;
+  const cast = CAST.filter((c) => c.kind === r.vehicle.kind);
+  const who = cast[Math.floor(rand() * cast.length)];
+  const about = (x: number): number => Math.max(0, Math.min(1, x + (rand() - 0.5) * 0.3));
+  p.temper = about(who.temper);
+  p.sly = about(who.sly);
+  const fit: Record<string, string | undefined> = { ...fitOf(who, who.kind, CAST.indexOf(who)) };
+  for (const slot of SLOTS) if (rand() < 0.5) fit[slot] = [undefined, ...ADDONS_OF[slot]][Math.floor(rand() * (ADDONS_OF[slot].length + 1))];
+  race.equip(r.id, fit as Fit, true);
+}
+
+/** Pays everybody for what they do to others, as much as they like it. */
+function judge(race: Race, all: Pupil[]): void {
+  const { bounty } = race;
+  if (!bounty) return;
+  const inner = bounty as unknown as { wrong(r: Racer, by: Racer): void; wrecked(r: Racer, by: Racer): void };
+  const [wrong, wrecked] = [inner.wrong.bind(bounty), inner.wrecked.bind(bounty)];
+  const since = new Map<number, number>();
+  inner.wrong = (r, by) => {
+    wrong(r, by);
+    const [p, o] = [all[r.id], all[by.id]];
+    const pair = r.id * 100 + by.id;
+    if (p === o || race.time - (since.get(pair) ?? -99) < LIKES.again) return;
+    since.set(pair, race.time);
+    o.joy += race.track.apart(by.s, r.s) < -3 ? LIKES.trap * o.sly : LIKES.hit * o.temper;
+    p.joy -= LIKES.hurt * (1 - p.temper);
+  };
+  inner.wrecked = (r, by) => {
+    all[by.id].joy += LIKES.wreck * Math.max(all[by.id].temper, all[by.id].sly) + (bounty.wanted === r.id ? LIKES.bounty : 0);
+    wrecked(r, by);
+  };
+}
 
 function plan({ race: { track }, r }: Pupil): void {
   if (track.net) {
@@ -78,13 +120,13 @@ function begin(p: Pupil, near: Pupil[] = p.crowd?.all.filter((o) => o !== p && o
     const [x, z] = [at.x - at.tz * lane, at.z + at.tx * lane];
     const speed = rand() < 0.2 ? 0 : rand() * Math.min(34, at.vmax * 1.1);
     race.damage.step(r);
+    dress(p);
     // Now and then the weather is bad.
     r.vehicle.sky = rand() < 0.15 ? 0.7 + rand() * 0.3 : 1;
     r.vehicle.place(v3(x, track.roadY(at, x, z) + 1.1, z), Math.atan2(at.tx, at.tz) + (rand() - 0.5) * 0.3, speed);
-    Object.assign(r, { progress: at.s - track.startS, far: -Infinity, farAt: race.time, wait: 0, trouble: 0, burn: 0, offTrack: 0, best: 0, fuel: rand() ** 2, back: 0, gold: rand() < 0.15 ? 1 : 0, charge: rand(), holds: false, armed: !!p.crowd && rand() < 0.6, dropped: 99, used: 99 });
+    Object.assign(r, { progress: at.s - track.startS, far: -Infinity, farAt: race.time, wait: 0, trouble: 0, burn: 0, offTrack: 0, best: 0, fuel: rand() ** 2, back: 0, gold: rand() < 0.15 ? 1 : 0, charge: rand(), holds: false, armed: !!p.crowd && r.vehicle.fit.body !== 'jack' && rand() < 0.6, dropped: 99, used: 99 });
     if (p.crowd) race.haunt(r);
-    p.temper = p.crowd ? rand() : 0;
-    Object.assign(p, { last: [0, 0, 0, 0, 0, 0], lap: Math.floor(r.progress / track.length), far: r.progress, at: race.time, took: [] });
+    Object.assign(p, { joy: 0, last: [0, 0, 0, 0, 0, 0], lap: Math.floor(r.progress / track.length), far: r.progress, at: race.time, took: [] });
     return;
   }
 }
@@ -115,11 +157,12 @@ const all = Array.from({ length: races }, (_, k) => {
   for (const r of race.racers) {
     if (!crowd) alone.add(r.vehicle);
     r.vehicle.ghost = true;
-    const p: Pupil = { race, r, last: [], lap: 0, far: 0, at: 0, took: [], temper: 0, crowd };
+    const p: Pupil = { race, r, last: [], lap: 0, far: 0, at: 0, took: [], temper: 0, sly: 0, joy: 0, crowd };
     crowd?.all.push(p);
     pupils.push(p);
     begin(p);
   }
+  if (crowd) judge(race, crowd.all);
   return race;
 });
 for (const race of all) race.step();
@@ -153,7 +196,7 @@ for (;;) {
     pupils.forEach((p, i) => {
       const k = i * (long + 1) + t;
       const see = sees.subarray(k * SEES, (k + 1) * SEES);
-      look(p.race, p.r, p.last, see, p.temper);
+      look(p.race, p.r, p.last, see, p.temper, p.sly);
       if (t === long) return;
       const out = net.run(see);
       const j = i * long + t;
@@ -186,6 +229,7 @@ for (;;) {
       if (rand() < 0.02) race.mend();
     }
     const again: Pupil[] = [];
+    const own = pupils.map(() => 0);
     pupils.forEach((p, i) => {
       const { r, race } = p;
       const j = i * long + t;
@@ -194,7 +238,10 @@ for (;;) {
       if (r.progress > p.far + 2) Object.assign(p, { far: r.progress, at: race.time });
       const fell = out.has(r) || race.time - p.at > PATIENCE;
       const end = fell || r.finishedAt !== null;
-      worth[j] = metres / 10 - (fell ? 1 : 0);
+      worth[j] = metres / 10 - (fell ? 1 + LIKES.fall * (1 - p.temper) : 0);
+      own[i] = worth[j];
+      worth[j] += p.joy;
+      p.joy = 0;
       ends[j] = end ? 1 : 0;
       const rows = [maps.indexOf(maps[Math.floor(i / each) % maps.length]), maps.length + kinds.indexOf(r.vehicle.kind)];
       for (const q of rows) {
@@ -210,7 +257,6 @@ for (;;) {
       }
     });
     // What others near them win, they lose, as much as their temper says.
-    const own = pupils.map((_, i) => worth[i * long + t]);
     pupils.forEach((p, i) => {
       if (!p.crowd || !p.temper) return;
       let [sum, n] = [0, 0];

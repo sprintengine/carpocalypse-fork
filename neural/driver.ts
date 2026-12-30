@@ -1,3 +1,4 @@
+import { ADDONS_OF, SLOTS } from '../src/sim/addons';
 import type { Race, Racer } from '../src/sim/race';
 import { placesOf } from '../src/sim/pickups';
 import type { Sample } from '../src/sim/track';
@@ -10,7 +11,7 @@ export const HOLD = 4;
 const EYES = [6, 12, 20, 30, 42, 56, 72, 90, 110, 135, 165];
 const OTHERS = 5;
 const THINGS = 3;
-export const SEES = 55 + EYES.length * 8 + OTHERS * 7 + THINGS * 3;
+export const SEES = 75 + EYES.length * 8 + OTHERS * 7 + THINGS * 3;
 /** The wheel, the pedals, the handbrake, the boost, the special move and the bomb. */
 export const DOES = 6;
 
@@ -20,15 +21,17 @@ export interface Brain { mean: number[]; std: number[]; layers: { w: number[]; b
 /** A net that is ready to run. */
 export class Net {
   private readonly layers: { w: Float32Array; b: Float32Array; out: Float32Array }[];
-  private readonly x = new Float32Array(SEES);
+  private readonly x: Float32Array;
   readonly spread: number[];
   constructor(private readonly brain: Brain) {
     this.layers = brain.layers.map(({ w, b }) => ({ w: Float32Array.from(w), b: Float32Array.from(b), out: new Float32Array(b.length) }));
     this.spread = brain.spread;
+    // One from before it learned to see more goes on without that.
+    this.x = new Float32Array(brain.mean.length);
   }
   run(see: Float32Array): Float32Array {
     const { mean, std } = this.brain;
-    for (let i = 0; i < SEES; i++) this.x[i] = Math.max(-6, Math.min(6, (see[i] - mean[i]) / std[i]));
+    for (let i = 0; i < this.x.length; i++) this.x[i] = Math.max(-6, Math.min(6, (see[i] - mean[i]) / std[i]));
     let x: Float32Array = this.x;
     this.layers.forEach(({ w, b, out }, l) => {
       const n = x.length;
@@ -48,8 +51,8 @@ export class Net {
 interface Ways { aim(r: Racer, s: number): Sample; missed(r: Racer): void }
 export const waysOf = (race: Race): Ways => (race as unknown as { bots: Ways }).bots;
 
-/** Everything that the driver knows, as the car sees it. `temper` is how much it likes to see others lose, from 0 to 1. */
-export function look(race: Race, r: Racer, last: ArrayLike<number>, out: Float32Array, temper = 0): void {
+/** Everything that the driver knows, as the car sees it. `temper` is how much it likes to hit others, and `sly` how much it likes traps, both from 0 to 1. */
+export function look(race: Race, r: Racer, last: ArrayLike<number>, out: Float32Array, temper = 0, sly = 0): void {
   const ways = waysOf(race);
   ways.missed(r);
   const v = r.vehicle;
@@ -130,6 +133,12 @@ export function look(race: Race, r: Racer, last: ArrayLike<number>, out: Float32
   }
   // Whatever it learned to see later comes last, so that what it knew before still counts.
   put(temper); put(r.armed ? 1 : 0);
+  put(sly);
+  for (const slot of SLOTS) for (const a of ADDONS_OF[slot]) put(v.fit[slot] === a ? 1 : 0);
+  // Who has a price on their head.
+  const wanted = race.bounty?.wanted ?? null;
+  put(wanted === r.id ? 1 : 0);
+  for (let i = 0; i < OTHERS; i++) put(i < near.length && near[i].o.id === wanted ? 1 : 0);
   if (n !== SEES) throw new Error(`It sees ${n} things`);
 }
 
