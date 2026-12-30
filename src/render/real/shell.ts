@@ -30,8 +30,8 @@ export function shellOf(kind: VehicleKind): Shell {
 const LONG: Record<VehicleKind, number> = { bike: 0.3, buggy: 0.32, jeep: 0.34, truck: 0.42, tanker: 0.45 };
 /** Whatever is smaller than this is hard, and moves as a whole. */
 const HARD = 0.42;
-/** The same for what is bolted on. */
-const BOLTED = 1.4;
+/** The same for what is bolted on, however tall it is. */
+const BOLTED = 1.2;
 /** These turn by themselves, so nothing else may hang on them. */
 const OWN = ['fork', 'bumper'];
 /** The skin of a part is thin. What is as close to the frame below it belongs to the skin. */
@@ -208,7 +208,8 @@ function makeSkin(kind: VehicleKind, high: number, shift: THREE.Matrix4, only?: 
     }
     for (const l of groups) {
       const box = l.reduce((b, a) => b.union(a.box), new THREE.Box3());
-      const whole = box.getSize(new THREE.Vector3()).length() < BOLTED;
+      const { x: wide, z: long } = box.getSize(new THREE.Vector3());
+      const whole = Math.hypot(wide, long) < BOLTED;
       const p = l.map((a) => seen(a.g));
       const on = whole ? l.map((_, i) => land.under(p[i])).map((s, i) => ({ s, d: s ? nearest(p[i], s) : 1e9 })).reduce((a, b) => (b.d < a.d ? b : a)).s : null;
       l.forEach((a, i) => {

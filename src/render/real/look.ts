@@ -35,7 +35,7 @@ const COLOUR = /* glsl */ `
     float chip = sheet * (1.0 - smoothstep(0.015, 0.035, edge * 0.5 + (g2.r - 0.42) * 0.24 + (g3.r - 0.5) * 0.10)); chip = max(chip, sheet * smoothstep(0.86, 0.92, g2.r * 0.75 + g3.r * 0.35));
     float rust = max(sheet * smoothstep(0.66, 0.78, g1.r * 0.72 + g2.r * 0.36) * (0.35 + 0.65 * smoothstep(0.95, 0.45, vR.y * uTall)), iron * smoothstep(0.38, 0.66, g1.r * 0.6 + g2.r * 0.5));
     float scr = sheet * smoothstep(0.35, 0.8, g1.g * (0.18 + dmg * 1.4)); float raw = clamp(max(chip, max(scr, sheet * smoothstep(0.62 - dmg * 0.42, 0.72 - dmg * 0.38, g2.r * 0.8 + g3.g * 0.4) * dmg)), 0.0, 1.0);
-    vec3 rusty = mix(vec3(0.17, 0.045, 0.012), vec3(0.52, 0.165, 0.035), g3.r);
+    vec3 rusty = mix(vec3(0.085, 0.030, 0.012), vec3(0.27, 0.095, 0.030), g3.r);
     c = mix(c, vec3(0.30, 0.29, 0.28), raw); gRough = mix(gRough, 0.42, raw); gMetal = mix(gMetal, 0.9, raw); gCoat *= 1.0 - raw;
     c = mix(c, rusty, rust * 0.88); gRough = mix(gRough, 0.88, rust); gMetal = mix(gMetal, 0.12, rust); gCoat *= 1.0 - rust;
     c *= 0.86 + 0.28 * g2.r; gRough = clamp(gRough + (g2.r - 0.5) * 0.16, 0.04, 1.0); gBump = sheet * dmg * folds(vR) - raw * 0.0006 + rust * g3.r * 0.0016;
