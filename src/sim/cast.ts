@@ -10,6 +10,8 @@ export const STEPS: Record<Bite, number> = { easy: 0, medium: 1, hard: 2, carnag
 export const TOP: Record<Bite, number> = { easy: 0.94, medium: 0.99, hard: 0.995, carnage: 1 };
 /** On these levels the bots of a race drive with what they have learned. */
 export const learns = (bite: Bite): boolean => STEPS[bite] > 1;
+/** Only on these levels bots have any add-ons. On the others they drive stock vehicles. */
+export const built = (bite: Bite): boolean => STEPS[bite] > 1;
 /** Something that goes from what it is in an easy game to what it is in carnage, in equal steps. */
 export const between = (bite: Bite, easy: number, carnage: number): number => easy * (1 - STEPS[bite] / 3) + carnage * (STEPS[bite] / 3);
 export const isBite = (b: unknown): b is Bite => BITES.includes(b as Bite);
