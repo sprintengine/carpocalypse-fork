@@ -585,7 +585,7 @@ describe('the big wheel', () => {
   });
 
   test('comes off in the last lap, when the leader can get to the road just after it', () => {
-    const race = new Race(track, [], 2);
+    const race = new Race(track, [], 3);
     let ahead = 0;
     while (race.time < 330 && !ahead) {
       race.step();
