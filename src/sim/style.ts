@@ -21,6 +21,11 @@ const BOLD: readonly Way[] = ['air', 'slide', 'pass', 'exit', 'landing'];
 const LEAST = { air: 0.9, slide: 15 };
 /** The back slips out in every hard bend. That earns nothing until the nose points further away from the way they go than the steering alone can turn it, as a sine. */
 const ANGLE = 0.62;
+/**
+ * In the arenas of the team games some jumps are too far without any boost, and bots do not know how to earn it there, so they get a full one for free in this many seconds.
+ * Everywhere else they earn all of it, as people do.
+ */
+const TRICKLE = 28;
 /** Whoever rams somebody with the boost on hits this many times as hard, up to so many metres a second on top. */
 const BLAST = { times: 2, most: 10, lift: 0.25 };
 
@@ -137,6 +142,7 @@ export class Style {
       if (time <= 0 || !racing(r)) continue;
       const v = r.vehicle;
       const d = this.doing[r.id];
+      if (this.race.teams && r.bot && !r.remote && !v.heat) r.fuel = Math.min(1, r.fuel + dt / TRICKLE);
       const well = v.crewed && !r.burn && v.up.y > 0.6;
       if (v.impact > 2.2) d.hitAt = time;
       this.fly(r, d, at[r.id], well);
