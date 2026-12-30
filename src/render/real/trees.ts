@@ -14,6 +14,8 @@ export interface Tree {
   /** Which way it is turned, in radians. */
   yaw: number;
   size: number;
+  /** Whether snow lies on it. */
+  snow?: boolean;
   /** How much of the sun and of the sky it sees, from 0 to 1. */
   light?: [sun: number, sky: number];
 }
@@ -34,7 +36,7 @@ const keep = (d: number, fine: number): number => Math.min(1, Math.max(LEAST, (f
 const VERTEX = (): string => /* glsl */ `
   attribute vec2 aSurf; attribute float aMat; attribute vec4 aSway, aLod; attribute vec2 aLight;
   uniform float uTime, uFine; uniform vec3 uEye;
-  varying vec2 vU, vL; varying float vAo, vHigh; flat varying float vKind, vHue;
+  varying vec2 vU, vL; varying float vAo, vHigh; flat varying float vKind, vHue, vSnow; varying float vTop;
   // The further away a tree is, the fewer of its twigs are drawn, and the larger those are. Each shrinks away bit by bit, so that no change is ever seen.
   vec3 thin(vec3 p) {
     if (aLod.w <= 0.0) return p;
@@ -49,12 +51,12 @@ const VERTEX = (): string => /* glsl */ `
     p.xz += aSway.xy * h * h * 0.105;
     return p + vec3(sin(t * 31.0 + p.y * 3.0 + p.z * 2.0), sin(t * 27.0 + p.x * 4.0) * 0.6, cos(t * 29.0 + p.x * 3.0)) * aSway.z * f * 0.16;
   }`;
-const FRAGMENT = 'varying vec2 vU, vL; varying float vAo, vHigh; flat varying float vKind, vHue; uniform sampler2D uLeaf, uBarkC, uBarkN;';
+const FRAGMENT = 'varying vec2 vU, vL; varying float vAo, vHigh; flat varying float vKind, vHue, vSnow; varying float vTop; uniform sampler2D uLeaf, uBarkC, uBarkN;';
 function vertex(s: THREE.WebGLProgramParametersWithUniforms, uniforms: Record<string, THREE.IUniform>): void {
   Object.assign(s.uniforms, uniforms);
   s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>${VERTEX()}`).replace('#include <begin_vertex>', /* glsl */ `
     vec3 transformed = bendTree(thin(position));
-    vU = uv; vL = aLight; vAo = aSurf.x; vHigh = position.y; vKind = aMat; vHue = fract(instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.73);`);
+    vU = uv; vL = aLight; vAo = aSurf.x; vHigh = position.y; vTop = normal.y; vSnow = aSway.w; vKind = aMat; vHue = fract(instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.73);`);
 }
 
 /** Gives every twig its turn to go, and makes a list of triangles for each distance. The points are shared by all of them. */
@@ -228,6 +230,8 @@ export class Trees {
             ${soft ? 'a = clamp((a - 0.45) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0); if (a < 0.05) discard; diffuseColor.a = a;' : 'if (a < 0.45) discard;'}
             vec3 c = t.rgb * t.rgb; c *= mix(vec3(0.62, 0.78, 0.60), vec3(1.05, 0.92, 0.58), vHue * step(vU.x, 0.5));
             diffuseColor.rgb = c * (0.35 + 0.75 * vAo) * uTint;
+            // Snow lies on the outside of the crown, and thickest along the middle of every twig.
+            if (vSnow > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.66, 0.70), smoothstep(0.35, 0.85, vAo * 0.42 + vTop * 0.25 + 0.48 - abs(fract(vU.x * 2.0) - 0.5) * 1.1 + (vHue - 0.5) * 0.15) * 0.92);
           } else if (vKind > 21.5) diffuseColor.rgb = vec3(0.52, 0.36, 0.18) * (0.6 + 0.5 * vAo);
           else { vec3 c = texture2D(uBarkC, vU).rgb; diffuseColor.rgb = c * c * mix(vec3(1.15), vec3(0.75, 0.62, 0.50), vHue) * (0.55 + 0.45 * smoothstep(0.0, 0.5, vHigh)); }`)
         .replace('#include <normal_fragment_begin>', /* glsl */ `#include <normal_fragment_begin>
@@ -299,7 +303,7 @@ export class Trees {
 
   private write(t: Standing): void {
     const [c, s] = [Math.cos(t.yaw), Math.sin(t.yaw)];
-    t.set!.sway.setXYZW(t.slot, c * t.sway[0] - s * t.sway[1], s * t.sway[0] + c * t.sway[1], t.shake, 0);
+    t.set!.sway.setXYZW(t.slot, c * t.sway[0] - s * t.sway[1], s * t.sway[0] + c * t.sway[1], t.shake, t.snow ? 1 : 0);
   }
 
   /** A trunk that was hit swings back and forth, and slowly comes to rest. */
