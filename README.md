@@ -420,6 +420,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/infectedhud.ts` does the same for infected. What all of them have in common, such as the small map and the arrows, is in `src/arenahud.ts`.
   Whoever is infected turns green in the shader of the paint, in `src/render/body.ts`.
 - `src/net/faces.ts` names the pictures that people can pick, and `src/faces.ts` draws them.
+- `src/render/bubbles.ts` shows what a driver feels, as a face in a small bubble above their vehicle: angry, laughing or dizzy. It only shows close to the player.
 - `src/text.ts` holds every word that players read, so change the wording there. `src/page.ts` puts its words into `index.html` when the game is built.
 - `src/hud.ts` shows the place, the lap, the speed and the countdown, and afterwards the results.
 - `src/minimap.ts` draws the small map in the corner.

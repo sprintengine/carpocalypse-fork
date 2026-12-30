@@ -4,7 +4,8 @@
  * Only the test yard, which players never see, keeps its own words.
  *
  * The game is angry. Every line sounds like a driver who wants to wreck you: short, loud and simple. It never explains and is never nice.
- * During a race the screen stays free of words. Only taunts and warnings jump up, such as "Eat that!".
+ * During a race the screen stays free of words. Only what this player shouts and a few warnings jump up, such as "Eat that!".
+ * Other drivers never speak. What they feel is a face in a small bubble above their vehicle, in `render/bubbles.ts`.
  */
 
 /** The ending of a place: 1st, 2nd, 3rd, 4th. */
@@ -316,8 +317,7 @@ export const TEXT = {
     watchNextTouch: 'Tap: next',
     // Words that jump up for a moment, one of each list by lot. Only what hurts somebody is worth a word, so all other stunts have none.
     praise: {
-      air: [], slide: [], exit: [], landing: [],
-      pass: ['Move!', 'Out of my way!', 'Eat my dust!'],
+      air: [], slide: [], exit: [], landing: [], pass: [],
       ram: ['Get wrecked!', 'Out of my way!', 'Take that!', 'Stay down!'],
       bomb: ['Boom! Eat that!', 'Blown to bits!', 'Stay down!'],
       strike: ['Buried you!', 'Stay down!'],
@@ -326,8 +326,8 @@ export const TEXT = {
     hit: {
       missile: ['Eat that!', 'Got you!', 'Boom!'],
       flip: ['Get off my road!', 'Fly, sucker!'],
-      fire: ['Burn!', 'Let them burn!'],
-      oil: ['Spin, sucker!', 'Lost control?'],
+      // Others drive into these long after they were laid.
+      fire: [], oil: [],
       hop: [],
       rockets: ['Eat that!', 'Got you!'],
       glide: [],
@@ -337,9 +337,6 @@ export const TEXT = {
     },
     /** Somebody has used their special move at just the right moment. */
     skill: { missile: 'Dead in my sights!', flip: 'Get off my road!', fire: 'Too close!', oil: 'Let them burn!', hop: 'Crushed it!', rockets: '', glide: 'Crushed it!', ring: '', slam: '', barrels: '' },
-    says: (who: string, words: string) => `${who}: ${words}`,
-    /** An angry bot is after this player now. */
-    revenge: ['You are dead!', 'I am coming for you!', 'You will pay for that!'],
     /** This player brings down the disaster of the map. */
     strike: { rocks: 'Crush them!', logs: 'Flatten them!', snow: 'Bury them!', lava: 'Burn them all!' },
     lastLife: 'Die again and you are done!',
@@ -399,8 +396,6 @@ export const TEXT = {
   pit: { sign: 'PIT' },
   /** The rival of this player, and the price on the head of whoever has wrecked the most others. */
   hunt: {
-    /** The rival says this at the start. */
-    rival: ['You are going down!', 'You are mine!', 'Stay behind me, loser!'],
     youWanted: 'They all want you dead!',
     got: (money: string) => `Dead! ${money} for me!`,
     // On the results

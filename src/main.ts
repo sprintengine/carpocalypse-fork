@@ -1570,7 +1570,7 @@ function frame(now: number): void {
     pits?.tick(!!race.pits?.busy(me), race.time);
     race.events = [];
     if (!podium) hud.tick(showing());
-    if (!podium) hunt?.tick(showing(), camera, (who, words) => effects.taunt(who, words));
+    if (!podium) hunt?.tick(showing(), camera);
     // Whoever watches hears the one that they see.
     const heard = race.racers[watch?.at ?? mine];
     const v = heard.vehicle;
