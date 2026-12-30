@@ -5,6 +5,7 @@ import { CAST, isBite, type Bite } from '../sim/cast';
 import { crewed, seats } from '../sim/crew';
 import { fitFrom } from '../sim/addons';
 import { swapped } from '../sim/pit';
+import { isHarm, type Harm } from '../sim/harm';
 import { gearFrom, looksOf, type Gear } from '../sim/gear';
 import { heistOf } from '../sim/heist';
 import { OUTBREAK } from '../sim/infected';
@@ -147,7 +148,7 @@ export class Room {
   mode: Mode;
 
   /** `open` is for a match that any party can join. `may` says whether the server can take one more race, and `teach` gives the bots what they have learned. */
-  constructor(readonly code: string, public map: MapId, private readonly now: () => number, private bots: Bite = 'carnage', readonly open = false, private readonly may: () => boolean = () => true, mode?: Mode, private readonly teach?: Teach) {
+  constructor(readonly code: string, public map: MapId, private readonly now: () => number, private bots: Bite = 'carnage', readonly open = false, private readonly may: () => boolean = () => true, mode?: Mode, private readonly teach?: Teach, private harm: Harm = 'looks') {
     this.mode = modeOn(map, mode);
     this.emptyAt = now();
   }
@@ -157,6 +158,12 @@ export class Room {
     this.map = other.map;
     this.mode = other.mode;
     this.bots = other.bots;
+    this.harm = other.harm;
+  }
+
+  /** What crashes do here. Strangers have not agreed on anything, so an open match keeps to the usual. */
+  private get rule(): Harm {
+    return this.open ? 'looks' : this.harm;
   }
 
   /** Plays this from now on. */
@@ -242,7 +249,7 @@ export class Room {
     const ballot = this.ballot && { ...this.ballot, votes: this.players.map((p) => p.vote) };
     const late = (this.toldLate = this.joinable);
     const spare = this.spare.map((r) => r.id);
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && this.returns(p, spare), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, watching, left, map: this.map, mode: this.mode, bots: this.bots, ballot, seats: crew, build: BUILD }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && this.returns(p, spare), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, watching, left, map: this.map, mode: this.mode, bots: this.bots, harm: this.rule, ballot, seats: crew, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
@@ -308,7 +315,7 @@ export class Room {
   }
 
   private begin(p: Player): void {
-    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, mode: this.mode, bots: this.bots, late: this.late, fits: this.race!.fits, fuel: this.race!.racers[p.id].fuel, sides: this.sides });
+    this.tell(p, { t: 'start', seed: this.seed, kinds: this.kinds, names: this.names, faces: this.faces, gears: this.gears, you: p.id, map: this.map, mode: this.mode, bots: this.bots, harm: this.rule, late: this.late, fits: this.race!.fits, fuel: this.race!.racers[p.id].fuel, sides: this.sides });
     p.behind = true;
   }
 
@@ -485,6 +492,9 @@ export class Room {
     } else if (data.t === 'bots' && isBite(data.bots)) {
       if (!this.race && !this.open) this.bots = data.bots;
       this.tellRoom();
+    } else if (data.t === 'harm' && isHarm(data.harm)) {
+      if (!this.race && !this.open) this.harm = data.harm;
+      this.tellRoom();
     } else if (data.t === 'vote') {
       this.vote(p, data.n);
     } else if (data.t === 'go') {
@@ -611,6 +621,8 @@ export class Room {
     this.late = [];
     this.had.clear();
     this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode, this.sides, this.gears);
+    this.race.harm = this.rule === 'full';
+    this.race.fells = this.rule !== 'off';
     if (this.mode === 'race' && this.bots === 'carnage') this.teach?.(this.race, this.map);
     this.stormy = !!this.race.weather;
     this.openVote();

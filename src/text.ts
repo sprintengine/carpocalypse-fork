@@ -477,9 +477,9 @@ export const TEXT = {
       custom: { name: 'Custom', about: 'You break it, you fix it' },
     },
     harm: {
-      off: { name: 'Off', about: 'Nothing bends. It drives like it always did' },
-      looks: { name: 'Cosmetic', about: 'Dents and lost parts, but it drives like it always did' },
-      full: { name: 'Full', about: 'Crashes hurt your engine and wheels too. Not online' },
+      off: { name: 'Off', about: 'Nothing bends and trees stay up. It drives like it always did' },
+      looks: { name: 'Cosmetic', about: 'Dents, lost parts and falling trees, but it drives like it always did' },
+      full: { name: 'Full', about: 'Crashes hurt your engine and wheels too' },
     },
     autoNow: (about: string, level: string) => `${about}: ${level.toLowerCase()}`,
     changed: (level: string, n: number) => `${level} with ${n} ${n === 1 ? 'change' : 'changes'}`,

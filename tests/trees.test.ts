@@ -3,12 +3,12 @@ import { beforeAll, expect, test } from 'vitest';
 import { trackOf } from '../src/sim/maps';
 import { woodOf, type Wood } from '../src/sim/props';
 import { Race } from '../src/sim/race';
-import type { Kind } from '../src/sim/vehicle';
+import type { VehicleKind } from '../src/sim/vehicle';
 
 beforeAll(() => RAPIER.init());
 
 /** Drives one vehicle straight into a tree, and tells how fast it was before and after. */
-function ram(kind: Kind, wood: Wood, speed: number, set: (r: Race) => void = () => {}): { race: Race; tree: number; left: number; hit: number } {
+function ram(kind: VehicleKind, wood: Wood, speed: number, set: (r: Race) => void = () => {}): { race: Race; tree: number; left: number; hit: number } {
   const race = new Race(trackOf('canyon'), [kind], 5);
   set(race);
   race.time = 5;

@@ -6,6 +6,7 @@ import type { Fit, Fits, Spare } from '../sim/addons';
 import type { Bite } from '../sim/cast';
 import type { Seat } from '../sim/crew';
 import type { Gear } from '../sim/gear';
+import type { Harm } from '../sim/harm';
 import type { Hold, Holder } from '../sim/hill';
 import type { Outbreak, Patient } from '../sim/infected';
 import type { MapId, Mode } from '../sim/maps';
@@ -42,7 +43,7 @@ export type Watching = 'no' | 'may' | 'watch';
 /** What a browser asks for. */
 export type Ask =
   /** `code` names a party. `match` is the open match that the party was in, for when the server has forgotten it. */
-  | { t: 'join'; code?: string; match?: string; token?: string; kind: VehicleKind; map?: MapId; mode?: Mode; bots?: Bite; name?: string; gear?: Gear; fits?: Fits; face?: Face }
+  | { t: 'join'; code?: string; match?: string; token?: string; kind: VehicleKind; map?: MapId; mode?: Mode; bots?: Bite; harm?: Harm; name?: string; gear?: Gear; fits?: Fits; face?: Face }
   | { t: 'kind'; kind: VehicleKind }
   | { t: 'name'; name: string }
   /** What they wear on the vehicle that they have picked, and what is fitted to their other ones. */
@@ -52,6 +53,8 @@ export type Ask =
   | { t: 'map'; map: MapId; mode?: Mode }
   /** How hard the bots play. */
   | { t: 'bots'; bots: Bite }
+  /** What crashes do, for everybody in the party. */
+  | { t: 'harm'; harm: Harm }
   /** Votes for one of the choices of the ballot. Until the vote is over, people can change their mind. */
   | { t: 'vote'; n: number }
   /** Starts the countdown, in which everybody picks a vehicle. */
@@ -78,9 +81,9 @@ export const BUILD = __BUILD__;
 /** What the server says. A name is empty for people who have not given one. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
 export type Tell =
   /** `code` is the one of your own party. `match` is set in an open match, where `mates` says who belongs to your party. `late` says whether you can still jump into the race, and `busy` that the server has too many races on to start this one. */
-  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; ready: boolean[]; /** Who watches the rest of the race. */ watching: boolean[]; left: number | null; map: MapId; mode: Mode; bots: Bite; /** What people can vote for next. It is null in a room without a race yet. */ ballot: Ballot | null; /** In a convoy: the team of everybody and the vehicle that they get, which is another one when a friend has theirs. */ seats: Seat[] | null; /** The version of the game that the server runs. */ build: string }
+  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; ready: boolean[]; /** Who watches the rest of the race. */ watching: boolean[]; left: number | null; map: MapId; mode: Mode; bots: Bite; /** What crashes do in the races of this room. */ harm: Harm; /** What people can vote for next. It is null in a room without a race yet. */ ballot: Ballot | null; /** In a convoy: the team of everybody and the vehicle that they get, which is another one when a friend has theirs. */ seats: Seat[] | null; /** The version of the game that the server runs. */ build: string }
   /** The people are the first on the grid. `late` are the others who have taken over a bot since then. */
-  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; you: number; map: MapId; mode: Mode; bots: Bite; late: number[]; /** What is fitted to every vehicle now. */ fits: Fit[]; /** How much boost there is in the vehicle that they get. */ fuel: number; /** In a convoy, the team of each of the people. */ sides: number[] }
+  | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; you: number; map: MapId; mode: Mode; bots: Bite; harm: Harm; late: number[]; /** What is fitted to every vehicle now. */ fits: Fit[]; /** How much boost there is in the vehicle that they get. */ fuel: number; /** In a convoy, the team of each of the people. */ sides: number[] }
   /** How things stand, for whoever has just come into the race or has not listened for a while. */
   | ({ t: 'now'; /** The newest message of theirs that this counts. */ stamp: number } & Underway)
   /** Somebody has taken over this bot. */
@@ -104,8 +107,10 @@ export type Tell =
 /** The most, in seconds, that somebody is moved ahead to make up for the age of their message. */
 export const MAX_AGE = 0.5;
 
-const STATE = 39;
-/** The last byte says whether the tyres are flat, whether they burn, whose fire that is, and whether there is a second bomb. The one before it is about refills. The one before that says whether others go through them, whether they still have their bomb, and how many accidents they have had. The three before that one are about the special move: one bit for everybody whom it was used on, and from this bit on how often it was used. */
+const STATE = 40;
+/** How far the engine and the front axle can be from whole, in the last byte: four bits for each. */
+const HURT = { engine: 15, bent: 7 };
+/** The byte before that says whether the tyres are flat, whether they burn, whose fire that is, and whether there is a second bomb. The one before it is about refills. The one before that says whether others go through them, whether they still have their bomb, and how many accidents they have had. The three before that one are about the special move: one bit for everybody whom it was used on, and from this bit on how often it was used. */
 const USES = 20;
 /** After those come where they are on the road, their place, and what they are worth. The highest bit of the place is for whoever has a price on their head. */
 const EACH = STATE + 10;
@@ -156,6 +161,8 @@ function putMoving(v: DataView, o: number, r: Racer): void {
   v.setUint8(o + 36, (r.vehicle.ghost ? 1 : 0) | (r.armed ? 2 : 0) | (r.holds ? 4 : 0) | (r.calls ? 8 : 0) | (r.gold > 0 ? 16 : 0) | (r.falls << 5));
   v.setUint8(o + 37, r.seen | (r.fills << 4));
   v.setUint8(o + 38, (r.vehicle.flat ? 1 : 0) | (r.vehicle.scorched ? 2 : 0) | (r.vehicle.burntBy << 2) | (r.spare ? 128 : 0));
+  const { harm } = r.vehicle;
+  v.setUint8(o + 39, clip(harm.engine, HURT.engine, HURT.engine) | ((clip(harm.bent, HURT.bent, HURT.bent) + HURT.bent) << 4));
 }
 
 function getMoving(v: DataView, o: number): Moving {
@@ -185,6 +192,7 @@ function getMoving(v: DataView, o: number): Moving {
     calls: !!(v.getUint8(o + 36) & 8),
     gold: !!(v.getUint8(o + 36) & 16),
     falls: v.getUint8(o + 36) >> 5,
+    harm: { engine: (v.getUint8(o + 39) & 15) / HURT.engine, bent: ((v.getUint8(o + 39) >> 4) - HURT.bent) / HURT.bent },
   };
 }
 

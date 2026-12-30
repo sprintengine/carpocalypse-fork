@@ -145,6 +145,8 @@ export interface Moving {
   thrown: boolean;
   /** The wheels that are off, with one bit for each. */
   lost: number;
+  /** How far the engine and the front axle are from whole. It is always 0 without full damage. */
+  harm: { engine: number; bent: number };
   /** The fire has popped their tyres. */
   flat: boolean;
   /** Whose fire burns on their tyres, or null. */
@@ -277,7 +279,7 @@ const RUN_UP = 60;
 /** One whole race. It has no browser code, so the same class can run on a server. */
 export class Race {
   readonly world: RAPIER.World;
-  /** Full damage: crashes also hurt engines and axles. A race with friends goes without, because every computer has to agree. */
+  /** Full damage: crashes also hurt engines and axles. Each computer works that out for the vehicle that it drives, and tells the others. */
   harm = false;
   /** Trees come down when somebody hits them hard enough. */
   fells = true;
@@ -759,6 +761,7 @@ export class Race {
       r.vehicle.crewed = true;
     }
     r.vehicle.lost = m.lost;
+    if (this.harm) r.vehicle.harm = { ...m.harm, calm: 0 };
     // Only their own computer knows whether the fire was put out in time. The next message comes long before this is over.
     r.vehicle.flat = m.flat ? Math.max(r.vehicle.flat, FLAT.told) : 0;
     const fire = m.burntBy !== null && m.burntBy < this.racers.length;

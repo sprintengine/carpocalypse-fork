@@ -48,6 +48,7 @@ import { buildStage, type Air, type Stage } from './render/stage';
 import { Sun } from './render/sun';
 import { loadLand, loadVehicles } from './render/real/load';
 import { keptBlood, keptHarm } from './harm';
+import type { Harm } from './sim/harm';
 import { drawSurfaces, quality, resendSurfaces, surfaces } from './render/surface';
 import { warm } from './render/warm';
 import type { Playing } from './playing';
@@ -547,10 +548,13 @@ function home(): void {
   menu.show('home');
   mode('menu');
 }
+/** What crashes do in the race with friends that is on. Alone, the player's own setting counts. */
+let rule: Harm | null = null;
 /** Starts a new race between bots behind the landing page. On a road it is always a plain one, because it has to go on and on. */
 function extras(): void {
   clear();
   drawn = false;
+  rule = null;
   // The camera only ever follows a few of them. A phone gets fewer still, which saves its battery.
   race = new Race(stage.track, [], (Math.random() * 1e9) | 0, 999, phone ? 8 : stage.track.map.arena ? undefined : 12, undefined, stage.track.map.arena ? playing : 'race');
   // It has been going for a while already.
@@ -697,7 +701,7 @@ function meet(code?: string, seeking = false): void {
   say(seeking ? ROOM.seeking : ROOM.connecting);
   busyWith(seeking);
   link?.leave();
-  link = new Link(menu.kind, menu.pick.marked, undefined, plate.name, garage.gear, bite, plate.face, menu.pick.mode, garage.kept.fits);
+  link = new Link(menu.kind, menu.pick.marked, undefined, plate.name, garage.gear, bite, plate.face, menu.pick.mode, garage.kept.fits, keptHarm());
   lost = false;
   link.onLost = () => {
     lost = true;
@@ -734,7 +738,7 @@ function meet(code?: string, seeking = false): void {
     menu.setLobby(l);
     if (current === 'menu' && ((fresh && !stays) || screen !== menu.screen)) menu.show(screen);
   };
-  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, fits, sides) => {
+  link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, fits, sides, harm) => {
     const other = !race || director || raceSeed !== seed;
     // Somebody may have got to the finish so late that they have not seen the results yet.
     if (other && race && current === 'race' && (race.settled || !racing(race.racers[mine]))) pay();
@@ -744,7 +748,7 @@ function meet(code?: string, seeking = false): void {
     if (other) {
       useMap(map, what);
       late = others;
-      startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures, fits, sides });
+      startRace(menu.kind, { seed, kinds, you, gears, names, bots, faces: pictures, fits, sides, harm });
       race!.racers[you].fuel = keptFor(seed)?.fuel ?? fuel;
       sessionStorage.removeItem('known');
     } else {
@@ -939,7 +943,16 @@ function sideways(): void {
 // Tapping the message turns the page on a phone that has its rotation locked.
 $('#turn').addEventListener('click', sideways);
 
-function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite; faces: string[]; fits: Fit[]; sides: number[] }): void {
+const harmNow = (): Harm => rule ?? keptHarm();
+/** Dents cost something to draw, so whoever does not want any never sees them. */
+const bendy = (): boolean => harmNow() !== 'off' && keptHarm() !== 'off';
+function hurts(): void {
+  if (!race) return;
+  race.harm = harmNow() === 'full';
+  race.fells = harmNow() !== 'off';
+}
+
+function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKind[]; you: number; gears: Gear[]; names: string[]; bots: Bite; faces: string[]; fits: Fit[]; sides: number[]; harm: Harm }): void {
   sound.start();
   called = friends?.names ?? [];
   faces = friends?.faces ?? [];
@@ -956,15 +969,14 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   raceSeed = friends?.seed ?? newSeed(stormy);
   mine = friends?.you ?? 0;
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn);
-  race.harm = !friends && keptHarm() === 'full';
-  // With friends every computer has to agree, so there the trees always come down.
-  race.fells = !!friends || keptHarm() !== 'off';
+  rule = friends?.harm ?? null;
+  hurts();
   stormy = !!race.weather;
   // With friends the server drives the bots, and it has taught them.
   if (!friends && playing === 'race' && race.bite === 'carnage') teach(race, stage.id);
   friends?.fits.forEach((fit, id) => race!.equip(id, fit, true));
   actors = new Actors(race, lean, wears, gfx.tracks);
-  actors.bends(keptHarm() !== 'off');
+  actors.bends(bendy());
   actors.bleeds(keptBlood());
   scene.add(actors.group);
   beware(true);
@@ -1752,10 +1764,11 @@ settings = new Settings(autoFor(), input, sound, rate, !!film);
 /** Shows at once what can be changed without loading the game again. */
 settings.onHarm = () => {
   if (!actors || !race) return;
-  actors.bends(keptHarm() !== 'off');
+  // In a party this is the rule for everybody. The room takes it only between races.
+  link?.pickHarm(keptHarm());
+  actors.bends(bendy());
   actors.bleeds(keptBlood());
-  race.harm = !link && current === 'race' && keptHarm() === 'full';
-  race.fells = !!link || keptHarm() !== 'off';
+  hurts();
   if (!race.harm) for (const r of race.racers) r.vehicle.harm = { engine: 0, bent: 0, calm: 0 };
 };
 settings.onLook = (now: Look) => {

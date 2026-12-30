@@ -6,7 +6,8 @@ import type { Rate } from './rate';
 import { changes, chosen, custom, isCustom, LEVELS, preset, reloads, type Level, type Look } from './render/level';
 import { TEXT } from './text';
 import { keepVolume, type Part } from './volume';
-import { HARMS, keepBlood, keepHarm, keptBlood, keptHarm } from './harm';
+import { keepBlood, keepHarm, keptBlood, keptHarm } from './harm';
+import { HARMS } from './sim/harm';
 
 const { settings: WORDS } = TEXT;
 const { levels: LEVEL } = WORDS;

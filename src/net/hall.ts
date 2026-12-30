@@ -1,5 +1,6 @@
 import type { Teach } from '../learned/school';
 import { isBite, type Bite } from '../sim/cast';
+import { isHarm, type Harm } from '../sim/harm';
 import { isMap, type MapId, type Mode } from '../sim/maps';
 import { anything } from './ballot';
 import { Room, type Player, type Send } from './room';
@@ -21,7 +22,7 @@ const ROOMS = 500;
 const BOARD = 500;
 
 /** What a new room plays. */
-interface What { map: MapId; bots: Bite; /** The room looks whether people can play this there, whatever strangers send. */ mode?: Mode }
+interface What { map: MapId; bots: Bite; /** The room looks whether people can play this there, whatever strangers send. */ mode?: Mode; harm?: Harm }
 const USUAL: What = { map: 'canyon', bots: 'carnage' };
 
 /** Where somebody's connection is. */
@@ -49,7 +50,7 @@ export class Hall {
   join(send: Send, ask: Join, from: string): 'gone' | 'full' | null {
     const code = ask.code?.toUpperCase();
     if (code && !CODE.test(code)) return 'gone';
-    const what = { map: isMap(ask.map) ? ask.map : 'canyon', bots: isBite(ask.bots) ? ask.bots : 'carnage', mode: ask.mode } as const;
+    const what = { map: isMap(ask.map) ? ask.map : 'canyon', bots: isBite(ask.bots) ? ask.bots : 'carnage', mode: ask.mode, harm: isHarm(ask.harm) ? ask.harm : undefined } as const;
     const party = code || this.fresh();
     // The first one who comes with a code opens the party, and the others find it there. So people can agree on a code
     // of their own, and both the parties and their matches come back after the server has restarted.
@@ -154,7 +155,7 @@ export class Hall {
   }
 
   /** Opens a room, in the place of an empty one if there are too many. */
-  private open(code: string, { map, bots, mode }: What, owner: string): Room | null {
+  private open(code: string, { map, bots, mode, harm }: What, owner: string): Room | null {
     const own = (r: Room): boolean => this.owners.get(r) === owner;
     const crowded = (): boolean => [...this.rooms.values()].filter(own).length >= PER_ADDRESS.rooms;
     const full = (): boolean => this.rooms.size >= ROOMS;
@@ -164,7 +165,7 @@ export class Hall {
     const room: Room = new Room(code, map, this.now, bots, code.startsWith('*'), () => {
       const on = [...this.rooms.values()].filter((r) => r.racing);
       return on.length < this.limits.races && on.filter(own).length < Math.min(PER_ADDRESS.races, Math.ceil(this.limits.races * PER_ADDRESS.part));
-    }, mode, this.limits.teach);
+    }, mode, this.limits.teach, harm);
     this.rooms.set(code, room);
     this.owners.set(room, owner);
     return room;
