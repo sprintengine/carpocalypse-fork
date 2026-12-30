@@ -37,7 +37,7 @@ export const SOLID = { grip: 0.94, tough: 2.2, rider: 1.4, tossed: 0.75 };
 export const SOFT = { pull: 1.22, grip: 1.05, lack: 0.12, from: 0.3 };
 /** The special move is back in `again` times the time, and a full boost lasts `boost` times as long. */
 export const CHARGER = { again: 0.65, boost: 2 / 3 };
-export const TANK = { again: 1.5, boost: 1.25 };
+export const TANK = { again: 1.5, boost: 1.2 };
 /** Whatever takes some courage fills `pays` times as much boost. A wreck empties it. */
 export const DAREDEVIL = { pays: 1.5 };
 /**
