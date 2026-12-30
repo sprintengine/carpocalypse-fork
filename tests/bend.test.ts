@@ -1,3 +1,4 @@
+import { RealBody } from '../src/render/real/vehicle';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Kit } from '../src/render/kit';
@@ -62,6 +63,11 @@ describe('vehicles that bend', () => {
         expect(m.geometry.attributes.aI.count).toBe(m.geometry.attributes.position.count);
       });
     }
+  });
+
+  it('is whole before anybody drives it, as in the garage', () => {
+    const body = new RealBody('jeep', { wheelR: 0.6, wheelY: -0.2 });
+    body.shell.plan.nodes.forEach((_, i) => body.at(i).toArray().forEach((v, k) => expect(v).toBeCloseTo(body.shell.rest[i * 3 + k], 4)));
   });
 
   it('keeps a flag in one piece with the sheet that it stands on', () => {

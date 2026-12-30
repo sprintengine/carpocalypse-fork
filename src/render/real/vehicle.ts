@@ -50,6 +50,9 @@ export class RealBody {
     this.group.userData.own = [this.picture];
     this.bend = { uBones: { value: this.picture }, uHigh: { value: this.high }, uCrack: { value: 0 }, uDust: { value: new THREE.Color('#7d5a3c') } };
     this.whole();
+    // In the garage nobody lays it out frame by frame, and it has to be seen there too.
+    this.bones.set(this.shape);
+    this.picture.needsUpdate = true;
   }
 
   /** Nothing is bent, and everything is where it belongs. */
