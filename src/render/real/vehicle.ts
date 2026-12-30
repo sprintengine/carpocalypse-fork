@@ -3,14 +3,21 @@ import type { Vehicle, VehicleKind } from '../../sim/vehicle';
 import type { Outfit } from '../../sim/gear';
 import type { Ill } from '../body';
 import type { Livery } from '../vehicles/livery';
-import { markOf } from '../vehicles/livery';
 import { quality } from '../surface';
 import { coat, depth, glass, metal, state, type Coat, type State } from './look';
 import { shellOf, type Hub, type Shell } from './shell';
 import { WIDE } from './soft/crash';
 
-/** The paint of whoever has none of their own: old lacquer over scorched steel. */
-const PAINT: Record<VehicleKind, string> = { buggy: '#39424c', jeep: '#565a45', truck: '#6a4632', tanker: '#59646c', bike: '#24272c' };
+/** Bold paint all over, as on a poster, and only the rust says how old it is. The stripes are light on dark paint and dark on light paint, and the warning stripes are yellow unless the vehicle is. */
+function paintOf(look: Livery): { paint: string; stripe: string; warn: string } {
+  const c = new THREE.Color(look.paint);
+  const { h, s, l } = c.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+  // Dark reds, blues and greens would all look black under the rust.
+  if (s > 0.4) c.setHSL(h, Math.min(1, s * 1.1), Math.max(l, 0.46), THREE.SRGBColorSpace);
+  const light = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+  const yellow = s > 0.5 && h > 0.05 && h < 0.18;
+  return { paint: `#${c.getHexString()}`, stripe: light > 0.33 || look.trim === '#141212' ? '#17181b' : '#f6ead0', warn: yellow ? '#f6ead0' : '#ffc21a' };
+}
 /** From these distances on a vehicle has fewer and fewer triangles, in metres. */
 const FAR = [0, 9, 24, 62];
 export const farther = (): number[] => FAR.map((d) => d * (quality.fine ? 1 : 0.5));
@@ -84,7 +91,8 @@ export class RealBody {
     this.picture = new THREE.DataTexture(this.bones, this.n * (WIDE / 4), 1, THREE.RGBAFormat, THREE.FloatType);
     this.picture.needsUpdate = true;
     const uBones = { uBones: { value: this.picture } };
-    this.shared = coat(look.body ?? PAINT[kind], markOf(look), ill, this.tall, kind === 'buggy');
+    const { paint, stripe, warn } = paintOf(look);
+    this.shared = coat(paint, stripe, ill, this.tall, kind === 'buggy', warn);
     const body = levels(s.body, metal(this.shared, uBones, true));
     const dark = depth(uBones);
     for (const m of body.meshes) {
