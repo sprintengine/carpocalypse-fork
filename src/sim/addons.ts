@@ -46,7 +46,7 @@ export const DAREDEVIL = { pays: 1.5 };
  */
 export const REDLINE = { lasts: 2.4, out: 2.5, cools: 5, top: 0.92, empty: 0.02 };
 /** The plate on the nose: rams hit `hits` times as hard, what comes from the front hurts `nose` times as much, and the engine pulls `pull` times as hard. */
-export const RAM_PLATE = { hits: 2, nose: 0.4, pull: 0.96 };
+export const RAM_PLATE = { hits: 2, nose: 0.4, pull: 0.98 };
 /** It carries so many bombs. Hits from the side and from behind hurt `weak` times as much. */
 export const RACK = { bombs: 2, weak: 1.2 };
 /** The nose turns in the air by up to `turn` radians a second, and the way that it flies follows. Landings may be `clean` times as far off. Every hit throws them `tossed` times as far. */
