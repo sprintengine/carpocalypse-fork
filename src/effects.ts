@@ -511,8 +511,6 @@ export class Effects {
       if (me) this.chase.jolt(0.4);
     } else if (e.type === 'rage') {
       actors.bubbles.show(e.id, 'angry');
-    } else if (e.type === 'wanted') {
-      if (me && !demo) this.shout(TEXT.hunt.youWanted, true);
     } else if (e.type === 'bounty') {
       fx.burst(race.racers[e.whom].vehicle.pos, this.lean ? 10 : 26, 6, 6, { kind: 'glow', colour: '#ffd21f', size: 0.3, life: 1, alpha: 1, gravity: 10, grow: 0 });
       if (me) {

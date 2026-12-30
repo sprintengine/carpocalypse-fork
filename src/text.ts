@@ -426,7 +426,6 @@ export const TEXT = {
   pit: { sign: 'PIT' },
   /** The rival of this player, and the price on the head of whoever has wrecked the most others. */
   hunt: {
-    youWanted: 'They all want you dead!',
     got: (money: string) => `Dead! ${money} for me!`,
     // On the results
     beaten: (money: string, who: string) => `${money} for crushing ${who}`,
