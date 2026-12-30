@@ -30,6 +30,9 @@ const netOf = brains === 'bots' ? null : netsFrom(brains);
 for (let seed = +first; seed < +first + +many; seed++) {
   const rand = rng(seed * 7919);
   const race = new Race(trackOf(map as MapId), [], seed, 3);
+  // `HARM=1` races with full damage, and `HARM=off` without any, when trees stand for good.
+  race.harm = process.env.HARM === '1';
+  race.fells = process.env.HARM !== 'off';
   const points = race.racers.map(() => 0);
   const falls = race.racers.map(() => 0);
   const ways: string[] = [];
