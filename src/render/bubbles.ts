@@ -10,13 +10,13 @@ const SIZE = { high: 2.5, wide: 1.5, far: 0.05, most: 5 };
 export const NEAR = 60;
 const PIXELS = 256;
 
-/** What a face says: this one wants revenge, that was fun, or everything spins. */
-export type Mood = 'angry' | 'laughs' | 'dizzy';
+/** What a face says: this one wants revenge, or that was fun. */
+export type Mood = 'angry' | 'laughs';
 /** The colours of each face, in the light and in the shade. */
-const SKIN: Record<Mood, [string, string]> = { angry: ['#ff6a45', '#d3170f'], laughs: ['#ffe25a', '#f5a70c'], dizzy: ['#c9ee6a', '#6fae2b'] };
+const SKIN: Record<Mood, [string, string]> = { angry: ['#ff6a45', '#d3170f'], laughs: ['#ffe25a', '#f5a70c'] };
 
 /** How quickly each of them rocks from side to side, how far, and after how many seconds it stops. */
-const MOVES: Record<Mood, [number, number, number]> = { angry: [38, 0.07, 1.6], laughs: [20, 0.12, 2.6], dizzy: [5, 0.22, 5] };
+const MOVES: Record<Mood, [number, number, number]> = { angry: [38, 0.07, 1.6], laughs: [20, 0.12, 2.6] };
 
 /** Draws the eyes and the mouth, on a face with its middle at 128 and 104. */
 const FACES: Record<Mood, (g: CanvasRenderingContext2D) => void> = {
@@ -77,20 +77,6 @@ const FACES: Record<Mood, (g: CanvasRenderingContext2D) => void> = {
     g.fillStyle = '#fff';
     g.fillRect(94, 120, 68, 11);
   },
-  dizzy(g) {
-    // Two spirals for eyes.
-    g.lineWidth = 6;
-    for (const side of [-1, 1]) {
-      g.beginPath();
-      for (let a = 0; a < Math.PI * 5; a += 0.2) g.lineTo(128 + side * 29 + Math.cos(a) * a * 1.35, 90 + Math.sin(a) * a * 1.35);
-      g.stroke();
-    }
-    // A mouth that does not know which way is up.
-    g.lineWidth = 9;
-    g.beginPath();
-    for (let x = -34; x <= 34; x += 2) g.lineTo(128 + x, 144 + Math.sin(x * 0.28) * 8);
-    g.stroke();
-  },
 };
 
 /** A speech bubble with a face in it. */
@@ -131,7 +117,7 @@ function picture(mood: Mood): THREE.CanvasTexture {
 
 /** Every bubble gets its own copy, because each of them moves and fades by itself. */
 const bubble = (mood: Mood): THREE.SpriteMaterial => new THREE.SpriteMaterial({ map: picture(mood), ...PINNED, depthWrite: false, fog: false, toneMapped: false });
-const LOOKS: Record<Mood, THREE.SpriteMaterial> = { angry: bubble('angry'), laughs: bubble('laughs'), dizzy: bubble('dizzy') };
+const LOOKS: Record<Mood, THREE.SpriteMaterial> = { angry: bubble('angry'), laughs: bubble('laughs') };
 keepWarm(Object.values(LOOKS));
 
 /** Shows above a vehicle what its driver feels. */
@@ -167,7 +153,7 @@ export class Bubbles {
       const wide = Math.min(SIZE.most, Math.max(SIZE.wide, position.distanceTo(eye) * SIZE.far));
       position.y += SIZE.high;
       const pop = Math.min(1, b.age / TIME.pop);
-      // It overshoots a little when it pops up, and then trembles with anger, shakes with laughter or sways.
+      // It overshoots a little when it pops up, and then trembles with anger or shakes with laughter.
       scale.setScalar(wide * pop * (1 + 0.35 * Math.sin(pop * Math.PI)));
       const [quick, wild, calms] = MOVES[b.mood];
       material.rotation = Math.sin(b.age * quick) * wild * Math.max(0, 1 - b.age / calms);
