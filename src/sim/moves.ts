@@ -198,10 +198,10 @@ export class Moves {
     return at.z > spec.half.z * 0.5 && at.z - deep < spec.half.z + FLIP.far && Math.abs(at.x) < spec.half.x + FLIP.wide + w.spec.half.x && Math.abs(at.y) < FLIP.tall && this.sees(pos, w.pos);
   }
 
-  /** How many metres of ground are about between the sides of two vehicles. */
-  private between(r: Racer, o: Racer): number {
+  /** How many metres of ground are about between the sides of two vehicles, with the first one at `at`. */
+  private between(r: Racer, o: Racer, at = r.vehicle.pos): number {
     const [v, w] = [r.vehicle, o.vehicle];
-    const way = sub(w.pos, v.pos);
+    const way = sub(w.pos, at);
     const far = Math.hypot(way.x, way.z);
     const out = ({ fwd, spec }: Racer['vehicle']): number => {
       const along = Math.min(1, Math.abs(way.x * fwd.x + way.z * fwd.z) / (far || 1));
@@ -347,20 +347,20 @@ export class Moves {
     v.nitro = Math.max(v.nitro, seconds);
   }
 
-  /** Whether to believe another computer that the move of `r` was for `o`. */
-  private may(r: Racer, o: Racer): boolean {
+  /** Whether to believe another computer that the move of `r`, who is at `at`, was for `o`. */
+  private may(r: Racer, o: Racer, at: V3): boolean {
     // Who is a friend changes while people infect each other, and the news of that may come first.
     if (!this.race.infected && !this.race.foes(r, o)) return false;
     if (!throws(r)) return true;
     const { reach, tall } = moveOf(r) === 'slam' ? SLAM : { reach: FLIP.far, tall: FLIP.tall };
-    return this.between(r, o) < reach + SLACK && Math.abs(o.vehicle.pos.y - r.vehicle.pos.y) < tall + SLACK;
+    return this.between(r, o, at) < reach + SLACK && Math.abs(o.vehicle.pos.y - at.y) < tall + SLACK;
   }
 
-  /** Another computer says how often somebody has used their move, and on whom the last time. `seen` is how many refills they had heard of then. With `old` that is no news. */
-  hear(r: Racer, { uses, whom, seen }: Moving['move'], old: boolean): void {
+  /** Another computer says how often somebody has used their move, and on whom the last time. `seen` is how many refills they had heard of then. `at` is where they are by that news, which their vehicle here may not have caught up with. With `old` that is no news. */
+  hear(r: Racer, { uses, whom, seen }: Moving['move'], old: boolean, at = r.vehicle.pos): void {
     // Every computer finds out for itself who drives through fire or oil. Whoever is named here already would not count any more.
     const named = whom.filter((id) => id < this.race.racers.length);
-    const known = lays(r) ? [] : named.filter((id) => this.may(r, this.race.racers[id]));
+    const known = lays(r) ? [] : named.filter((id) => this.may(r, this.race.racers[id], at));
     const more = (uses - r.uses + 16) % 16;
     // Whoever has counted fewer was away while a bot used the move for them. Its victims of before have flown already.
     if (!old && more >= 8 && r.used < SOON) return;

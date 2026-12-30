@@ -418,3 +418,17 @@ test.each([['bumper', {}], ['slam', { move: 'other' }]] as const)('the %s of a t
     race.dispose();
   }
 });
+
+test('the news of a move counts from where the truck is by that news, and not from where it was drawn before', () => {
+  for (const [drawn, told, thrown] of [[30, 6, 1], [6, 30, 0]]) {
+    const { race, a, b } = pair('truck', 'jeep', drawn);
+    a.remote = true;
+    const m = readMine(writeMine(a, 1, 1, 0))!.me;
+    const { fwd } = a.vehicle;
+    const pos = add(b.vehicle.pos, v3(-fwd.x * told, 0, -fwd.z * told));
+    race.events = [];
+    race.follow(a, { ...m, pos, move: { uses: 1, whom: [b.id], seen: 0 } }, 0);
+    expect(race.events.filter((e) => e.type === 'struck')).toHaveLength(thrown);
+    race.dispose();
+  }
+});
