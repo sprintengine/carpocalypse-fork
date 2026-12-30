@@ -33,13 +33,15 @@ const WORN: Outfit[] = [
 ];
 export const gearOf = (id: number): Outfit => WORN[id % WORN.length];
 
-/** The bikes that the four bots on one turn up with. They have a new one in every race, and never two of the same. The furious ones come first, and never ride the plain one. */
+/** The bikes that the four bots on one turn up with. They have a new one in every race, and never two of the same. The furious ones come first, and never ride the plain one. Those two are on different teams of an arena, and the chopper has another shape, so either both have it or neither. */
 const STABLE: Record<number, (Frame | undefined)[]> = {
   6: ['hellhound', 'chopper', 'warhog', 'superbike'],
-  7: ['black', 'hellhound', 'superbike', 'black'],
-  14: ['superbike', 'warhog', undefined, 'hellhound'],
-  15: ['warhog', 'superbike', 'hellhound', undefined],
+  7: ['superbike', 'black', 'hellhound', 'warhog'],
+  14: ['warhog', 'superbike', undefined, 'hellhound'],
+  15: [undefined, 'hellhound', 'superbike', undefined],
 };
+/** The race in which the furious ones have the choppers. */
+export const CHOPPERS = 1;
 /** The same with the bike that this one rides in the race with this number. */
 export const riddenBy = (id: number, race: number): Outfit => {
   const frame = STABLE[id % WORN.length]?.[Math.abs(Math.floor(race)) % 4];
