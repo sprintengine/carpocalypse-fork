@@ -922,6 +922,8 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
   [data-screen="plan"] #plan { padding-bottom: calc(max(5vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
   #plan h2 { font-size: min(7vh, 7.4vw); }
   #bots { bottom: calc(max(5vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
+  #rules > div { flex-wrap: wrap; row-gap: 0; }
+  #rules span { min-width: 0; }
   body { --cards: calc(var(--card) * 2 + clamp(6px, .9vw, 14px)); }
   #game { bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
   /* There the list is above the cards, which take the whole width. The lists of the arenas are too long for that. */

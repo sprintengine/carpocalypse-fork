@@ -136,7 +136,7 @@ export const TEXT = {
     any: 'Shock me',
     anyLine: 'Any fight, anywhere. Deal with it.',
     /** How hard the bots play. */
-    bots: { easy: 'Easy', carnage: 'Carnage' },
+    bots: { easy: 'Easy', medium: 'Medium', hard: 'Hard', carnage: 'Carnage' },
     next: 'Next',
     done: 'Done',
     /** Puts one more game behind the ones that the party has picked. */

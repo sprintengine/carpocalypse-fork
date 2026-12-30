@@ -64,7 +64,7 @@ Cars drive like rally cars with good tyres. They hold the road with gas and the 
 when the wheels would only spin. Pull the handbrake as you turn in, and the back comes out. Then gas holds the slide, and steering
 against it ends it. A tyre that brakes or pulls has less left for turning, and whoever keeps the handbrake on for a whole bend
 spins round. The buggy pulls mostly with its back wheels. They are heavy, too: the body leans and dives, the nose takes a moment to
-come round, and they come down from a jump sooner. Bots drive exactly the same cars and bikes as people, in every game and on both difficulties.
+come round, and they come down from a jump sooner. Bots drive exactly the same cars and bikes as people, in every game and on every difficulty.
 
 ### Add-ons
 
@@ -156,7 +156,7 @@ The front of every vehicle is armoured. Whoever rams with the nose feels less th
 side or from behind feels a third more.
 
 The bots read the road: they follow a racing line that the game finds for every road (`src/sim/line.ts`), come to each bend as fast as the tyres allow, know how fast they must be for a jump, slow down for a crest that would throw them off (the bikes take it flying), and go easy on ice. Right after the start they leave each other alone, on
-slippery roads for longer, and take bends with care, until the crowd has spread out. In Carnage they know how long each road takes, and mostly pick the faster one (`src/sim/quick.ts`). The hot ones look for
+slippery roads for longer, and take bends with care, until the crowd has spread out. The harder they play, the more they pick the road that they know to be faster (`src/sim/quick.ts`). The hot ones look for
 somebody to ram, people and other bots alike, and best of all beside a drop, a rock or lava, or on ice. They hit the corner of the tail
 from the other side, so that whoever they hit goes over the edge, and nobody but a furious one follows it there. In a race bikes only pick on bikes, unless they are angry. The cunning ones use their bomb and special moves sooner.
 Ram a bot or blow it up, and it may want revenge. An angry face pops up above it, and for a while it drives harder and is only after you,
@@ -164,7 +164,10 @@ even if both of you go over the edge. It waits for you when you are behind, and 
 drive further from the limit, wait for you when they are ahead, ram only when it is too good a chance to miss, and never want revenge. In Carnage they wait for nobody, go to the limit in bends and
 use their boost as soon as they can, except near trees, bumpers and disasters and in Tanker Heist, and in a plain race keep most of their special moves for people instead of each other.
 
-Under the maps you pick how hard the bots play: Easy or Carnage. A party does that where it picks its games.
+Under the maps you pick how hard the bots play: Easy, Medium, Hard or Carnage. A party does that where it picks its games.
+Medium and Hard lie between the other two in how close to the limit the bots drive, how soon they use their boost, bombs and special moves, and how easily they ram somebody or want revenge. In a plain race
+the bots of Hard and Carnage drive with what they have learned. On Hard they brake sooner and save some of their boost, and only in Carnage do they wear the add-ons that are best for the map (`src/learned/pilots.ts`).
+`neural/levels.ts` races the levels against the clock on every map.
 
 After a race everybody votes for what comes next, unless they are in a party that has put more than one game in a row. In an open match the results stay up for 30 seconds. A party goes on when all of its people are ready. There are four cards to
 vote for, each a game on a map that suits it: the same game on its next map, two other games, and the same game on one more map. A game with only one or two maps has three other games beside it, and one with a single map comes again on that. Everybody sees who

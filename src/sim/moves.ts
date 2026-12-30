@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { between, STEPS } from './cast';
 import { againOf, JACK, MAGNET, tossedOf } from './addons';
 import { clamp, lerp } from './noise';
 import { racing } from './out';
@@ -699,11 +700,11 @@ export class Moves {
     // They look a few times a second, and not all in the same step.
     const { time, racers, world, bite } = this.race;
     if ((Math.round(time / world.timestep) + r.id) % 10) return false;
-    // In an easy game they forget about it most of the time.
-    if (bite === 'easy' && (Math.floor(time / 5) + r.id) % 3) return false;
+    // In an easy game they forget about it most of the time, and on medium now and then.
+    if ((Math.floor(time / 5) + r.id) % 3 > STEPS[bite]) return false;
     const { pos, fwd, speed, kind, grounded } = r.vehicle;
     const move = moveOf(r);
-    const mercy = r.fury || this.race.rules?.marked === r ? MERCY.fury : lerp(MERCY.plain, MERCY.sly, r.mind?.sly ?? 0.4) * (bite === 'easy' ? 1.5 : 1);
+    const mercy = r.fury || this.race.rules?.marked === r ? MERCY.fury : lerp(MERCY.plain, MERCY.sly, r.mind?.sly ?? 0.4) * between(bite, 1.5, 1);
     // In a race the bots would only hold each other up, so they keep it for people, for whoever made them furious, and for a few rivals among themselves.
     const rival = (o: Racer): boolean => bite === 'easy' || !!this.race.rules || !o.bot || r.fury?.at === o.id || (o.id + r.id) % RIVALS === 0;
     const fair = (o: Racer): boolean => rival(o) && time - (this.struckAt[o.id] ?? -99) > mercy && !this.chased(o);

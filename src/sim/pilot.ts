@@ -337,10 +337,10 @@ export abstract class Pilot<M extends Mind = Mind> {
       const to = steerTo(v, angle + clamp(push, -0.5, 0.5), Math.min(Math.hypot(tx, tz), 5 + speed * 0.6), slip, this.holds(pos.x, pos.z));
       [c.steer, gas] = [to.steer, gasFor(to.used, slip)];
     }
-    // In an easy game everybody has the same car, too, and they only never go all the way.
+    // Everybody has the same car on every level, and only in carnage they go all the way.
     let most = Math.min(mind.most, behind) * TOP[race.bite];
     if (!mind.jump && v.grounded && this.danger(r)) most = 0;
-    c.throttle = speed < most && (race.bite === 'carnage' || speed < v.spec.vmax * v.boost * TOP.easy) ? gas : 0;
+    c.throttle = speed < most && (race.bite === 'carnage' || speed < v.spec.vmax * v.boost * TOP[race.bite]) ? gas : 0;
     c.brake = speed > most + 2 ? clamp((speed - most) / 6, 0.25, 1) : 0;
     if (Math.abs(angle) > 1.3 && speed > 8) Object.assign(c, { brake: 0.7, throttle: v.pro ? 0 : c.throttle });
     // With the handbrake they come round where there is no room for a wide bend.

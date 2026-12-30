@@ -71,7 +71,7 @@ export class Net {
 }
 
 // The bots know which way a road goes on that somebody has picked, so the driver asks them. It uses nothing else of theirs.
-interface Ways { aim(r: Racer, s: number): Sample; missed(r: Racer): void }
+interface Ways { aim(r: Racer, s: number): Sample; missed(r: Racer): void; leap(r: Racer): unknown; safe(r: Racer): number }
 export const waysOf = (race: Race): Ways => (race as unknown as { bots: Ways }).bots;
 
 /** Everything that the driver knows, as the car sees it. `temper` is how much it likes to hit others, and `sly` how much it likes traps, both from 0 to 1. */
