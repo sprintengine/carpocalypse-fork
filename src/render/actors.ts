@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { seen } from '../sim/glide';
-import { gearOf, type Outfit } from '../sim/gear';
+import type { Outfit } from '../sim/gear';
 import { heistOf, type Heist } from '../sim/heist';
 import { SICK } from '../sim/infected';
 import { clamp } from '../sim/noise';
@@ -92,7 +92,7 @@ export class Actors {
   private readonly lives: Hardcore | null;
   private readonly heist: Heist | null;
 
-  constructor(private readonly race: Race, private readonly few = false, private readonly wears: (id: number) => Outfit = gearOf, tracks = 0) {
+  constructor(private readonly race: Race, private readonly few = false, private readonly wears: (id: number) => Outfit = (id) => race.outfitOf(id), tracks = 0) {
     this.tracks = tracks ? new Tracks(race, tracks) : null;
     if (this.tracks) this.group.add(this.tracks.mesh);
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
