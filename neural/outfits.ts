@@ -7,7 +7,7 @@ import { CAST } from '../src/sim/cast';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { rng } from '../src/sim/noise';
 import { initPhysics, Race } from '../src/sim/race';
-import { SPECS, type VehicleKind } from '../src/sim/vehicle';
+import { RACING, type VehicleKind } from '../src/sim/vehicle';
 import { learned } from '../src/learned/pilots';
 import { netsFrom } from './nets';
 import { FALL, judge } from './style';
@@ -20,7 +20,7 @@ const WAYS: [string, Fit, string[]][] = [
   ['trickster', { tyres: 'chained', engine: 'charger', body: 'rack' }, []],
 ];
 /** Tries other numbers: `TWEAK='{"truck":{"vmax":32}}'`. */
-for (const [kind, more] of Object.entries(JSON.parse(process.env.TWEAK ?? '{}') as Record<string, object>)) Object.assign(SPECS[kind as VehicleKind], more);
+for (const [kind, more] of Object.entries(JSON.parse(process.env.TWEAK ?? '{}') as Record<string, object>)) Object.assign(RACING[kind as VehicleKind], more);
 await initPhysics();
 /** With `bots` for the brains, the bots of the game drive. Whatever is too strong for both kinds of drivers is too strong. */
 const netOf = brains === 'bots' ? null : netsFrom(brains);
