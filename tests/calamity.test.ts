@@ -64,6 +64,8 @@ function meets(map: MapId, seed: number, careful: boolean): boolean {
   const [c, r] = [race.calamity!, race.racers[0]];
   // The others stay out of the way.
   for (const o of race.racers.slice(1)) [o.finishedAt, o.remote] = [0, true];
+  // Before the start nobody can move.
+  race.time = 0;
   // A bot is at the wheel. Whoever is careful looks up early, and the others do not see it coming.
   Object.assign(c, { salt: careful ? 0 : 7 });
   r.bot = true;
@@ -75,7 +77,7 @@ function meets(map: MapId, seed: number, careful: boolean): boolean {
   const near = (q: { x: number; z: number }): number => Math.hypot(q.x - mid.x, q.z - mid.z);
   const least = (q: Route): number => Math.min(...q.samples.map(near));
   const there = track.routes.reduce((x, y) => (least(y) < least(x) ? y : x));
-  const p = track.net ? track.ahead(there, s, -230, []) : track.sampleAt(track.main, s - 230);
+  const p = track.net ? track.ahead(there, s, -228, []) : track.sampleAt(track.main, s - 228);
   const route = track.routes.find((q) => q.samples.includes(p))!;
   [r.s, r.route] = [p.s, route];
   // They take the roads that lead there.
@@ -86,6 +88,8 @@ function meets(map: MapId, seed: number, careful: boolean): boolean {
     return n < 0 ? k : n;
   });
   r.vehicle.place(race['roadPoint'](p, 0, 1), Math.atan2(p.tx, p.tz), 20);
+  // They roll towards it for a moment, and then the bot takes the wheel.
+  race.taught = () => race.time < 3.5;
   for (let k = 0; k < 60 * 25; k++) {
     race.step();
     if (c.since === null && c['eta'](r, s) <= t) c.since = race.time;
@@ -108,6 +112,8 @@ test('the giant tree is solid until it falls, and nothing is left where it stood
     /** A jeep beside the road drives at the tree. Returns how far beyond the tree it gets. */
     const beyond = (since: number | null): number => {
       const race = new Race(track, ['jeep'], seed);
+      // Before the start nobody can move.
+      race.time = 0;
       const [{ vehicle: v }, plan] = [race.racers[0], race.calamity!.plan];
       if (plan.kind !== 'tree') throw new Error('no tree');
       race.calamity!.since = since === null ? null : since - plan.end;

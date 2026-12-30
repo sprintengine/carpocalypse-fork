@@ -35,6 +35,11 @@ export abstract class Rules {
     return this.out(r);
   }
 
+  /** A round has not begun yet, so everybody stands still in their place. */
+  get early(): boolean {
+    return false;
+  }
+
   /** Nothing can harm them at the moment. */
   safe(_: Racer): boolean {
     return false;
