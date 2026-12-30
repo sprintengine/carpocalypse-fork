@@ -29,7 +29,8 @@ export const PICKUP: Record<Pickup, { every: number; again: number; from: number
   charge: { every: 380, again: 7, from: 0 },
   doom: { every: 1100, again: 40, from: 20 },
   gold: { every: 1000, again: 15, from: 8 },
-  bomb: { every: 1000, again: 30, from: 12 },
+  // As late as BOMB.from, so that whoever takes one can drop it at once.
+  bomb: { every: 1000, again: 30, from: 15 },
 };
 /** How far from its middle somebody still gets it, besides half the width of the vehicle, and how far above or below. */
 const REACH = { wide: 1.5, high: 3.5 };

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { RACES } from '../src/music';
 import { onWheel, rollAt, WHEEL, wheelTimes } from '../src/sim/bigwheel';
 import { Edges } from '../src/sim/edges';
-import { FairSign } from '../src/fairsign';
+import { EventSign } from '../src/eventsign';
 import { BITE, biteAt, BUMP, fairClear, FLOOR, turnAt, type Fair } from '../src/sim/fair';
 import { mapsFor, trackOf } from '../src/sim/maps';
 import { carnival } from '../src/sim/maps/carnival';
@@ -23,7 +23,6 @@ import { Weather } from '../src/sim/weather';
 import { on, pointAt, run } from './alone';
 import { hold, KINDS } from './leap';
 import { mistakes } from './maps/check';
-import { TEXT } from '../src/text';
 
 // Physics takes a while on a busy machine.
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });
@@ -717,14 +716,14 @@ test('a person who is wedged under the planks up high is put back', () => {
   race.dispose();
 });
 
-test('only those who are there when the wheel comes off are warned about it, and nobody who only watches the rest of the race', () => {
-  for (const [age, after, warned] of [[0.5, false, true], [20, false, false], [0.5, true, false]] as const) {
+test('only those who are there when the wheel comes off read that it does, once, and nobody who only watches the rest of the race', () => {
+  for (const [age, after, says] of [[0.5, false, ['wheel']], [20, false, []], [0.5, true, []]] as const) {
     const { race } = alone('jeep', 'main 1', 100, 200);
     race.calamity!.since = race.time - age;
-    const shout = vi.fn();
-    const sound = { beep: vi.fn(), rattle: vi.fn(), snap: vi.fn() };
-    new FairSign(sound as never, shout).tick(1 / 60, { stage: { track }, race, mine: 0, eye: 0, demo: false, after } as never);
-    expect(shout.mock.calls.some(([words]) => words === TEXT.signs.carnival.wheel), `${age} s, ${after}`).toBe(warned);
+    const said: string[] = [];
+    const sign = new EventSign((kind) => said.push(kind));
+    for (let i = 0; i < 3; i++) sign.tick({ race, mine: 0, demo: false, after } as never);
+    expect(said, `${age} s, ${after}`).toEqual(says);
     race.dispose();
   }
 });

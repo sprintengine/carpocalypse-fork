@@ -69,16 +69,7 @@ export function arrow(pen: CanvasRenderingContext2D, x: number, y: number, fwd: 
   pen.restore();
 }
 
-/** Says something in the middle of the screen for a few seconds. `loud` is for what this player should not miss. */
-export function tell(text: string, good: boolean, loud = false, stays = 3200): void {
-  const e = $('#told');
-  e.textContent = text;
-  e.className = `${good ? 'good' : 'bad'}${loud ? ' loud' : ''}`;
-  e.getAnimations().forEach((a) => a.cancel());
-  e.animate([{ opacity: 0, translate: '0 -8px' }, { opacity: 1, translate: '0 0', offset: 0.06 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: stays });
-}
-
-/** What every game on an arena shows on top of the picture: a small map, arrows to what matters, and news. */
+/** What every game on an arena shows on top of the picture: a small map, and arrows to what matters. */
 export abstract class ArenaHud {
   private readonly pointers: Pointers;
   private readonly field: HTMLCanvasElement;
@@ -97,7 +88,6 @@ export abstract class ArenaHud {
   dispose(): void {
     document.body.classList.remove('arena', this.kind);
     this.pointers.dispose();
-    $('#told').textContent = '';
   }
 
   /** Draws the small map. */
@@ -153,9 +143,5 @@ export abstract class ArenaHud {
   /** Points at something: from right above it, or from the edge of the screen when it is out of sight. Says whether it is. */
   protected point(i: number, to: { x: number; y?: number; z: number }, lift: number, camera: THREE.PerspectiveCamera, y = to.y ?? 0): boolean {
     return this.pointers.point(i, this.race.racers[this.mine].vehicle.pos, to, lift, camera, this.edge, y);
-  }
-
-  tell(text: string, good: boolean, loud = false, stays?: number): void {
-    tell(text, good, loud, stays);
   }
 }

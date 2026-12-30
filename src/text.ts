@@ -4,8 +4,9 @@
  * Only the test yard, which players never see, keeps its own words.
  *
  * The game is angry. Every line sounds like a driver who wants to wreck you: short, loud and simple. It never explains and is never nice.
- * During a race the screen stays free of words. Only what this player shouts and a few warnings jump up, such as "Eat that!".
- * Other drivers never speak. What they feel is a face in a small bubble above their vehicle, in `render/bubbles.ts`.
+ * But children play it: nobody dies, nobody gets killed, and nothing is morbid or gory. Drivers get wrecked, thrown out and beaten.
+ * During a race the screen stays free of words. Only warnings that somebody has to act on jump up, such as "Incoming!".
+ * Nobody shouts or taunts, neither this player nor anybody else. What other drivers feel is a face in a small bubble above their vehicle, in `render/bubbles.ts`.
  */
 
 /** The ending of a place: 1st, 2nd, 3rd, 4th. */
@@ -51,7 +52,7 @@ export const TEXT = {
     plan: 'Your fights, your rules',
     more: 'Add a fight',
     // In a race
-    healthy: 'Still alive',
+    healthy: 'Still healthy',
     raceAgain: 'Go again',
     results: 'Who won?',
     // The buttons on a phone, for people who cannot see their pictures
@@ -106,8 +107,8 @@ export const TEXT = {
     flags: { name: 'Capture the flag', line: 'Steal their flag. Smash anyone who touches yours.' },
     hill: { name: 'King of the Hill', line: 'Take the ring. Throw everyone else out.' },
     infected: { name: 'Infected', line: 'One touch and you are infected. Run, or hunt them all down.' },
-    last: { name: 'Last One Rolling', line: 'Last place blows up. Then the next one. Outlive them all.' },
-    hardcore: { name: 'Hardcore', line: 'Two lives. Lose both and you are dead.' },
+    last: { name: 'Last One Rolling', line: 'Last place blows up. Then the next one. Outlast them all.' },
+    hardcore: { name: 'Hardcore', line: 'Two lives. Lose both and you are out.' },
     convoy: { name: 'Convoy', line: 'Four gangs of five. Get all five of yours home first.' },
     heist: { name: 'Tanker Heist', line: 'Get your tanker home. Blow up the other three.' },
     test: { name: 'Test yard', line: '' },
@@ -117,16 +118,16 @@ export const TEXT = {
   maps: {
     canyon: { name: 'Red Canyon', line: 'Jump the river or lose time going round it.' },
     carnival: { name: 'Night Carnival', line: 'A roller coaster in the dark. Fall off and you are done.' },
-    cauldron: { name: 'The Cauldron', line: 'One slip and you burn in the lava.' },
-    dunes: { name: 'Titan Dunes', line: 'Deep sand and giant bones. Yours are next.' },
+    cauldron: { name: 'The Cauldron', line: 'One slip and you are in the lava.' },
+    dunes: { name: 'Titan Dunes', line: 'Deep sand and giant bones. Do not get stuck.' },
     ember: { name: 'Ember Pit', line: 'Two teams, lakes of lava. Push them in.' },
     frost: { name: 'Frostbite Lake', line: 'The ice breaks. Make it break under them.' },
     gulch: { name: 'Geyser Gulch', line: 'Two forts. The geysers throw you sky high.' },
     jungle: { name: 'Drowned Jungle', line: 'Climb the cliff. Jump off it. Do not hit a tree.' },
-    runaway: { name: 'Runaway Train', line: 'Beat the train or get flattened.' },
+    runaway: { name: 'Runaway Train', line: 'Beat the train, or jump over it.' },
     scrapyard: { name: 'Scrapyard City', line: 'A city of scrap. You are the next piece.' },
     snowpark: { name: 'Snow Park', line: 'Straight down a mountain. Brakes are for cowards.' },
-    stormcoast: { name: 'Storm Coast', line: 'Stay on the low road and the waves drown you.' },
+    stormcoast: { name: 'Storm Coast', line: 'Stay on the low road and the waves wash you away.' },
   },
   /** How hard a map is, for people who cannot see its skulls. */
   hard: { 1: 'easy', 2: 'medium', 3: 'hard' },
@@ -157,13 +158,13 @@ export const TEXT = {
     rule: (rule: string, is: string) => `${rule}: ${is}`,
   },
 
-  /** `move` is the special move of a vehicle, and `does` follows it on the same line. */
+  /** Whoever reads these is about to drive the vehicle, so they are about what it does for them. `move` is its special move, and `does` follows it behind a hyphen: Jets - aerial boost. */
   vehicles: {
-    jeep: { name: 'Warhound', line: 'An armoured jeep. Beats you at everything.', move: 'Missile', does: 'hunts down whoever is ahead' },
-    bike: { name: 'Banshee', line: 'A motorbike. Fastest thing here. One hit and you are toast.', move: 'Jets', does: 'jump right over them' },
+    jeep: { name: 'Warhound', line: 'An armoured jeep. Strong at everything.', move: 'Missile', does: 'hunts down whoever is ahead' },
+    bike: { name: 'Banshee', line: 'A motorbike. The fastest of them all, but easy to wreck.', move: 'Jets', does: 'aerial boost' },
     buggy: { name: 'Reaper', line: 'A muscle car. Quick, light and mean.', move: 'Fire trail', does: 'burns the tyres off anyone behind you' },
-    truck: { name: 'Goliath', line: 'A heavy truck. Slow to start. Good luck stopping it.', move: 'Bumper', does: 'throws them in the air' },
-    tanker: { name: 'Juggernaut', line: 'A huge oil truck. The most boost. Nothing stops it.', move: 'Oil slick', does: 'sends them spinning' },
+    truck: { name: 'Goliath', line: 'A heavy truck. Slow to start. Good luck stopping it.', move: 'Bumper toss', does: 'throws opponents in the air' },
+    tanker: { name: 'Juggernaut', line: 'A huge oil truck. The most boost. Nothing stops it.', move: 'Oil slick', does: 'sends opponents behind you off the track' },
   },
   /** The other shape of the bike. */
   chopper: { name: 'Chopper', line: 'A Banshee, but longer, louder and uglier.' },
@@ -190,10 +191,10 @@ export const TEXT = {
   },
   /** The other special move of each vehicle, written like the usual ones in `vehicles`. */
   others: {
-    jeep: { move: 'Twin rockets', does: 'hit two of them at once' },
-    bike: { move: 'Glide', does: 'stay up and leave them in the dirt' },
-    buggy: { move: 'Fire ring', does: 'burns everyone who gets too close' },
-    truck: { move: 'Ground slam', does: 'knocks away everyone beside you and in front' },
+    jeep: { move: 'Twin rockets', does: 'hit two opponents at once' },
+    bike: { move: 'Glide', does: 'long flight through the air' },
+    buggy: { move: 'Fire ring', does: 'burns the tyres of everyone around you' },
+    truck: { move: 'Ground slam', does: 'knocks away everyone in front of you' },
     tanker: { move: 'Fire barrels', does: 'roll down the road and blow up' },
   },
   /** The screen for the add-ons. */
@@ -280,10 +281,10 @@ export const TEXT = {
     newVersion: 'New version. Loading…',
     serverFull: 'Server is full. Try again in a minute',
     partyRacing: 'Your party is still racing. Wait',
-    partyEnded: 'That party is dead',
+    partyEnded: 'That party is over',
     partyFull: 'That party is full. Find another',
     otherTab: 'You opened the game in another tab. Pick one',
-    noServer: 'The server is dead. Try again in a minute',
+    noServer: 'The server is down. Try again in a minute',
   },
 
   /** The box for the name, which also asks for the code of a party. */
@@ -331,14 +332,13 @@ export const TEXT = {
   /** What stands over the picture in every race. */
   race: {
     ending,
-    go: 'Kill!',
-    out: 'Dead',
+    out: 'Out',
     /** In the list of everybody during a race: the ping, and how good that is. */
     ping: (ms: number) => `${ms} ms`,
     signal: { good: 'Good', fair: 'Okay', poor: 'Poor', none: 'No signal' },
     bot: 'Bot',
-    youWin: 'You crushed them',
-    youLose: 'You got crushed',
+    youWin: 'You win',
+    youLose: 'You lose',
     draw: 'Nobody wins',
     wins: (who: string) => `${who} wins`,
     lap: (lap: number, laps: number) => `${lap}/${laps}`,
@@ -347,52 +347,20 @@ export const TEXT = {
     /** Under the name of whoever people watch. */
     watchNext: 'Any key: next',
     watchNextTouch: 'Tap: next',
-    // Words that jump up for a moment, one of each list by lot. Only what hurts somebody is worth a word, so all other stunts have none.
-    praise: {
-      air: [], slide: [], exit: [], landing: [], pass: [],
-      ram: ['Get wrecked!', 'Out of my way!', 'Take that!', 'Stay down!'],
-      bomb: ['Boom! Eat that!', 'Blown to bits!', 'Stay down!'],
-      strike: ['Buried you!', 'Stay down!'],
-    },
-    /** The special move of this player has hit somebody. */
-    hit: {
-      missile: ['Eat that!', 'Got you!', 'Boom!'],
-      flip: ['Get off my road!', 'Fly, sucker!'],
-      // Others drive into these long after they were laid.
-      fire: [], oil: [],
-      hop: [],
-      rockets: ['Eat that!', 'Got you!'],
-      glide: [],
-      ring: ['Burn!', 'Back off!'],
-      slam: ['Back off!', 'Get away from me!'],
-      barrels: ['Boom! Eat that!', 'Got you!'],
-    },
-    /** Somebody has used their special move at just the right moment. */
-    skill: { missile: 'Dead in my sights!', flip: 'Get off my road!', fire: 'Too close!', oil: 'Let them burn!', hop: 'Crushed it!', rockets: '', glide: 'Crushed it!', ring: '', slam: '', barrels: '' },
-    /** This player brings down the disaster of the map. */
-    strike: { rocks: 'Crush them!', logs: 'Flatten them!', snow: 'Bury them!', lava: 'Burn them all!' },
-    lastLife: 'Die again and you are done!',
-    /** A missile or a disaster comes for this player. */
-    incoming: 'Incoming!',
   },
 
-  /** What only some maps say. */
-  signs: {
-    /** Night Carnival. */
-    carnival: { teeth: 'Dodge the teeth!', bite: 'Chomp!', wheel: 'Giant wheel! Run!' },
-    /** Storm Coast: before a fork, and when it is too late to leave the low road. */
-    coast: { fork: 'Wave! Get up high!', road: 'Hold on or drown!' },
-    /** Runaway Train. */
-    train: { warn: 'Train! Beat it or die!', train: 'Flattened!', hop: 'Too slow, train!', loose: 'The train is loose! Run!' },
+  /** The only words that jump up while people drive: something big happens on the map. Everything else is a sign, a sound or a number. */
+  events: {
+    boulder: 'Rockslide!',
+    tree: 'Falling tree!',
+    avalanche: 'Avalanche!',
+    ember: 'Falling lava!',
+    wheel: 'The big wheel is loose!',
+    train: 'The train is off the rails!',
+    wave: 'Big wave!',
   },
 
   flags: {
-    youHave: 'Got it! Run it home!',
-    /** One of the others has the flag of this player's team. */
-    stolen: 'They stole our flag! Smash them!',
-    youScored: 'Take that!',
-    weScored: 'We scored! Hit them again!',
-    theyScored: 'They scored! Make them pay!',
     // The heads of the results
     scores: 'Flags stolen',
     sent: 'Flags saved',
@@ -402,25 +370,11 @@ export const TEXT = {
   broken: 'Vehicles wrecked',
 
   infected: {
-    youFirst: 'Infect them all!',
-    first: (who: string) => `${who} is infected! Run!`,
-    everybody: 'Nobody got away!',
-    youSurvived: (points: number) => `They never got you! +${points}`,
-    survived: (people: number) => `${people} got away!`,
-    /** Somebody infected has touched this player, or they fell into the lava or the lake. */
-    caught: (by: string) => `${by} got you!`,
-    /** Follows the line above while others are still healthy. */
-    huntOthers: ' Drag them down too!',
-    theLava: 'The lava',
-    theLake: 'The lake',
-    youAreLast: 'Last one alive! Run!',
-    youInfected: (who: string, points: number) => `Got you, ${who}! +${points}`,
-    oneLeft: (who: string) => `Only ${who} is left! Get them!`,
     round: (n: number, of: number) => `${n}/${of}`,
     // The heads of the results
     points: 'Points',
     people: 'People infected',
-    seconds: 'Seconds alive',
+    seconds: 'Seconds healthy',
     rounds: 'Rounds survived',
   },
 
@@ -428,8 +382,7 @@ export const TEXT = {
   pit: { sign: 'PIT' },
   /** The rival of this player, and the price on the head of whoever has wrecked the most others. */
   hunt: {
-    youWanted: 'They all want you dead!',
-    got: (money: string) => `Dead! ${money} for me!`,
+    placed: (money: string) => `${money} bounty on you`,
     // On the results
     beaten: (money: string, who: string) => `${money} for crushing ${who}`,
     bounties: (money: string) => `${money} in bounties`,
@@ -439,35 +392,23 @@ export const TEXT = {
   convoy: { left: (metres: number) => `${metres} m left` },
 
   heist: {
-    /** What this player has to do, in big words before the round. */
-    orders: { drives: 'Get this tanker home\nor die trying!', guards: 'Guard our tanker!\nBlow up theirs!', hunts: 'Blow up their tankers!' },
-    missed: 'Go back! You missed a checkpoint!',
-    youMadeIt: 'Home! Nobody stops you!',
-    yoursMadeIt: 'Our tanker is home! Suck it up!',
-    madeIt: (team: string) => `${team} got home first!`,
-    yoursGone: 'They blew up our tanker!',
-    youBlewUp: (team: string) => `Boom! You killed ${team}!`,
-    gone: (team: string) => `${team} is dead!`,
-    youBurn: 'One more hit and you blow up!',
-    yoursBurns: 'Our tanker is burning! Guard it!',
     // The table after a round: who won it, why, and what comes next
-    outOfTime: 'Out of time!',
-    yourTeamWinsRound: 'You crushed them!',
-    winsRound: (team: string) => `${team} beat you!`,
+    yourTeamWinsRound: 'You win the round',
+    winsRound: (team: string) => `${team} wins the round`,
     youFirst: 'You got home first',
     first: (who: string) => `${who} got home first`,
-    late: (furthest: string) => `Too slow, all of you. ${furthest}`,
+    late: (furthest: string) => `Time is up. ${furthest}`,
     allGone: (furthest: string) => `All four blew up. ${furthest}`,
     yoursFurthest: 'Yours got furthest',
     furthest: (team: string) => `${team} got furthest`,
     lastRound: 'No more rounds',
-    youNext: 'You drive next. Do not blow it!',
+    youNext: 'You drive next',
     next: (who: string) => `${who} drives next`,
     roundsWon: 'Rounds won',
     rounds: (n: number) => (n === 1 ? '1 round' : `${n} rounds`),
     chip: (team: string, won: number) => `${team} ${won}`,
-    yourTeamWins: 'You crushed them all!',
-    winsMatch: (team: string) => `${team} crushed you!`,
+    yourTeamWins: 'You win the match',
+    winsMatch: (team: string) => `${team} wins the match`,
     /** Two teams have won as many rounds, so something else decides. */
     tieFurther: (a: number, b: number, team: string) => `${a} : ${b}. ${team} got further and wins`,
     tiePoints: (a: number, b: number, team: string) => `${a} : ${b}. ${team} has more points and wins`,
@@ -482,8 +423,8 @@ export const TEXT = {
       ram: (n: number) => `rammed people ${times(n)}`,
       bomb: (n: number) => `bombed people ${times(n)}`,
       move: (n: number) => `blasted people ${times(n)}`,
-      lava: (n: number) => `burned in the lava ${times(n)}`,
-      water: (n: number) => `sank like a stone ${times(n)}`,
+      lava: (n: number) => `fell into the lava ${times(n)}`,
+      water: (n: number) => `fell into the water ${times(n)}`,
       thrown: (n: number) => `ate dirt ${times(n)}`,
     },
     startNow: 'Start now',
@@ -531,17 +472,17 @@ export const TEXT = {
   graphics: {
     groups: { picture: 'Picture', edges: 'Anti-aliasing', detail: 'Detail', light: 'Light and shadow', mirrors: 'Reflections', camera: 'Camera', colour: 'Colour' },
     switch: SWITCH,
-    costs: ['Costs no FPS', 'Costs a little FPS', 'Costs some FPS', 'Eats your FPS alive'],
+    costs: ['Costs no FPS', 'Costs a little FPS', 'Costs some FPS', 'Eats your FPS'],
     about: (about: string, cost: string) => `${about}. ${cost}.`,
     startedFrom: (level: string) => `Everything is set to ${level}. Now mess with it`,
     showFps: { name: 'Show FPS', about: 'Shows how hard your graphics card is sweating' },
     options: {
-      scale: { name: 'Resolution', choices: ['Auto', '50%', '75%', '100%', '125%', '150%', '200%'], about: 'How sharp it all looks. Above 100% kills jagged edges too' },
+      scale: { name: 'Resolution', choices: ['Auto', '50%', '75%', '100%', '125%', '150%', '200%'], about: 'How sharp it all looks. Above 100% smooths jagged edges too' },
       adapt: { name: 'Lower resolution if slow', choices: SWITCH, about: 'Drops the resolution when the game chokes' },
       fps: { name: 'Frames per second', choices: ['No limit', '30', '60'], about: 'Caps the frames per second. Stops a laptop from cooking' },
       upscale: { name: 'Sharp upscaling', choices: SWITCH, about: 'Sharpens the picture at a low resolution' },
-      smooth: { name: 'Anti-aliasing (MSAA)', choices: ['Off', '2×', '4×', '8×'], about: 'Kills jagged edges. Stays sharp' },
-      filter: { name: 'Anti-aliasing filter', choices: ['Off', 'FXAA', 'SMAA', 'TAA'], about: 'More ways to kill jagged edges. FXAA is fast but soft. SMAA is sharper. TAA is smoothest, but leaves faint trails' },
+      smooth: { name: 'Anti-aliasing (MSAA)', choices: ['Off', '2×', '4×', '8×'], about: 'Smooths jagged edges. Stays sharp' },
+      filter: { name: 'Anti-aliasing filter', choices: ['Off', 'FXAA', 'SMAA', 'TAA'], about: 'More ways to smooth jagged edges. FXAA is fast but soft. SMAA is sharper. TAA is smoothest, but leaves faint trails' },
       wide: { name: 'Field of view', choices: ['Narrow', 'Normal', 'Wide', 'Wider', 'Widest'], about: 'How much you see left and right. Wider feels faster' },
       textures: { name: 'Textures', choices: ['Lowest', 'Low', 'Medium', 'High', 'Ultra'], about: 'Dirt and rock up close. Ultra loads slowly' },
       sharp: { name: 'Anisotropic filtering', choices: ['Off', '2×', '4×', '8×', '16×'], about: 'Keeps the road sharp far ahead' },
@@ -567,7 +508,7 @@ export const TEXT = {
       paint: { name: 'Glossy paint', choices: SWITCH, about: 'Paint so shiny it hurts' },
       river: { name: 'Reflections in rivers', choices: SWITCH, about: 'Rivers mirror the land and the vehicles' },
       puddles: { name: 'Reflections in puddles', choices: SWITCH, about: 'Puddles mirror what is around them' },
-      glow: { name: 'Bloom', choices: STRENGTH, about: 'Lava, fire and sun glow like hell' },
+      glow: { name: 'Bloom', choices: STRENGTH, about: 'Lava, fire and sun glow like crazy' },
       flare: { name: 'Lens flare', choices: STRENGTH, about: 'Spots of light when you stare at the sun' },
       streaks: { name: 'Motion blur', choices: STRENGTH, about: 'Speed blurs the picture. Turn it off if you feel sick' },
       heat: { name: 'Hot air', choices: STRENGTH, about: 'The air boils over lava and hot sand' },

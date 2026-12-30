@@ -460,14 +460,14 @@ test.each(['last', 'hardcore'] as const)('in %s no hit takes health, so a truck 
   for (const [i, [far, struck]] of [[6, 1], [20, 0]].entries()) {
     a.used = 99;
     race.events = [];
-    race.moves.hear(a, { uses: i + 1, whom: [b.id], seen: 0 }, false, add(b.vehicle.pos, v3(far, 0, 0)));
+    race.moves.hear(a, { uses: i + 1, whom: [b.id], seen: 0 }, false, add(b.vehicle.pos, v3(far, 0, 0)), v3(-1, 0, 0));
     expect(race.events.filter((e) => e.type === 'struck'), `${far} m`).toHaveLength(struck);
   }
   race.dispose();
 });
 
-test.each([['bumper', {}], ['slam', { move: 'other' }]] as const)('the %s never throws whoever is behind the truck, whatever its driver saw', (_, fit) => {
-  for (const [gap, side] of [[-4.6, 0], [-6, 0], [-4, 2.6]]) {
+test.each([['bumper', {}], ['slam', { move: 'other' }]] as const)('the %s never throws whoever is beside or behind the truck, whatever its driver saw', (_, fit) => {
+  for (const [gap, side] of [[-4.6, 0], [-6, 0], [-4, 2.6], [-2, 2.3], [0, 2.3], [0, 3.5], [1.5, 2.3], [2.8, 2.3]]) {
     const own = pair('truck', 'jeep', gap, 18, side);
     own.race.equip(0, fit);
     own.press();
