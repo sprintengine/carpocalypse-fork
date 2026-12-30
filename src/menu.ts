@@ -76,7 +76,14 @@ export class Menu {
   onKind: (kind: VehicleKind) => void = () => {};
   spot: { x: number; y: number; z: number; tx: number; tz: number };
   private readonly shown: { kind: VehicleKind; model: VehicleModel; from: number; at: number; leaving: boolean }[] = [];
+  /** How far the vehicle in the garage is turned, and where it turns to by itself, unless somebody turns it. */
   private spin = 0;
+  private goal: number | null = null;
+  private faces = 0;
+  /** How hard the right stick of a gamepad turns it, from -1 to 1. */
+  stick = 0;
+  /** The arrow keys that turn it. */
+  private readonly arrows = new Set<string>();
   private far = 7;
   private grid: Parked[] = [];
   private endsAt: number | null = null;
@@ -123,17 +130,35 @@ export class Menu {
     // A press that began on a button is not a swipe, wherever it is let go.
     let down = NaN;
     addEventListener('pointerdown', (e) => (down = e.target === view ? e.clientX : NaN), true);
+    for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => (down = NaN));
+    // With the parts or the add-ons open, a finger or the mouse turns the vehicle.
+    addEventListener('pointermove', (e) => {
+      if (Number.isNaN(down) || this.screen !== 'garage' || !open() || !this.fitting) return;
+      this.spin += (e.clientX - down) * 0.01;
+      this.goal = null;
+      down = e.clientX;
+    });
     const open = (): boolean => document.body.classList.contains('menu');
     view.addEventListener('pointerup', (e) => {
       if (!open()) return;
       const far = e.clientX - down;
-      if (this.screen === 'garage' && Math.abs(far) > 40) this.next(far < 0 ? 1 : -1);
+      if (this.screen === 'garage' && !this.fitting && Math.abs(far) > 40) this.next(far < 0 ? 1 : -1);
       else if (this.screen === 'room' && Math.abs(far) < 10 && this.hits(e)) this.show('garage');
     });
     addEventListener('keydown', (e) => {
-      if (this.screen !== 'garage' || !open() || e.target instanceof HTMLInputElement) return;
-      if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') this.next(e.code === 'ArrowRight' ? 1 : -1);
+      if (this.screen !== 'garage' || !open() || document.body.classList.contains('settings') || e.target instanceof HTMLInputElement) return;
+      const way = { ArrowRight: 1, ArrowLeft: -1 }[e.code] ?? 0;
+      if (this.fitting) return void (way && this.arrows.add(e.code));
+      // Looks and Add-ons are a list of their own, below the vehicles.
+      const extras = [$('#shop'), $('#setup')];
+      const at = extras.indexOf(document.activeElement as HTMLElement);
+      if (e.code === 'ArrowDown' && at < 0) extras[0].focus();
+      else if (e.code === 'ArrowUp') extras[at]?.blur();
+      else if (way && at >= 0) extras[at + way]?.focus();
+      else if (way) this.next(way);
     });
+    addEventListener('keyup', (e) => this.arrows.delete(e.code));
+    addEventListener('blur', () => this.arrows.clear());
     this.write();
   }
 
@@ -151,6 +176,8 @@ export class Menu {
   fit(on: boolean, rig = false): void {
     document.body.classList.toggle('fitting', on);
     document.body.classList.toggle('rigging', on && rig);
+    this.arrows.clear();
+    this.workshop.leave();
     const tried = this.garage.trying ?? this.garage.testing;
     this.garage.trying = this.garage.testing = null;
     if (tried) this.dressed();
@@ -232,7 +259,13 @@ export class Menu {
     this.screen = screen;
     this.since = performance.now();
     document.body.dataset.screen = screen;
-    if (screen === 'garage') this.park(0);
+    this.arrows.clear();
+    this.workshop.leave();
+    if (screen === 'garage') {
+      this.spin = this.faces = 0;
+      this.goal = null;
+      this.park(0);
+    }
     // The yellow buttons of the garage and the room are in the same place.
     if (screen === 'room') this.turnedAt = this.since;
     // The picture dips for a moment, which hides the jump to another place.
@@ -393,7 +426,7 @@ export class Menu {
     const { gear } = this.garage;
     const { move, does } = (gear.move ? TEXT.others : TEXT.vehicles)[this.kind];
     name.textContent = move;
-    $('#does').replaceChildren(name, ` ${does}`);
+    $('#does').replaceChildren(name, ` - ${does}`);
     const { speed, grip } = stats(this.kind, gear);
     document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${[speed, grip, weight(this.kind)][i]}%`));
     this.workshop.write(this.lobby?.mode ?? this.pick.mode);
@@ -509,11 +542,17 @@ export class Menu {
     for (const s of this.shown) s.model.root.visible = this.screen === 'garage';
     for (const p of this.grid) p.model.root.visible = this.screen === 'room';
     if (this.screen === 'garage') {
-      if (this.rigging) {
-        // It turns to show the slot that is open, and then sways a little.
-        const off = this.workshop.way + Math.sin(now / 1900) * 0.16 - 0.75 - this.spin;
+      // It stands still, and only turns once to show the slot that somebody opens.
+      const faces = this.rigging ? this.workshop.way - 0.75 : 0;
+      if (faces !== this.faces) this.goal = this.faces = faces;
+      const turn = this.stick + Number(this.arrows.has('ArrowRight')) - Number(this.arrows.has('ArrowLeft'));
+      if (turn) {
+        this.spin += turn * dt * 2.4;
+        this.goal = null;
+      } else if (this.goal !== null) {
+        const off = this.goal - this.spin;
         this.spin += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 4);
-      } else this.spin += dt * 0.35;
+      }
       this.far += (aboutOf(this.kind, this.garage.shown).far * (portrait ? 1.5 : this.rigging ? 1.3 : 1) - this.far) * Math.min(1, dt * 7);
       for (const s of [...this.shown]) {
         const t = ease((now - s.at) / 450);

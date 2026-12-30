@@ -3,18 +3,14 @@ import type { Playing } from './playing';
 import { clamp, smoothstep } from './sim/noise';
 import type { Race } from './sim/race';
 import { catches, frontAt, onBeach, WAVE, waveAt, washed } from './sim/surf';
-import { TEXT } from './text';
 
-/** From when on people are told before a fork, in seconds, and when it is too late for them to choose. */
-const [EARLY, LATE] = [8, 1.2];
+/** From when on people are told before a fork, in seconds. */
+const EARLY = 8;
 /** Whoever stands or crawls is expected to pick up speed again, in metres per second. */
 const CRAWL = 16;
 
-/**
- * What this racer should hear about the waves now, and of which beach. It speaks only of a wave that would catch them at the
- * pace at which they drive, and tells them to leave the low road only where they still can.
- */
-export function warning(race: Race, id: number): { fork: string; words: string } | null {
+/** The beach with a wave that would catch this racer at the pace at which they drive, or null. */
+export function warning(race: Race, id: number): string | null {
   const { shore, net } = race.track.map;
   const me = race.racers[id];
   if (!shore || !net || me.finishedAt !== null || race.time <= 0) return null;
@@ -22,21 +18,20 @@ export function warning(race: Race, id: number): { fork: string; words: string }
   for (const b of shore.beaches) {
     const left = (net.places[b.fork] - me.s) / pace;
     if (left > EARLY || me.s > b.to || !catches(b, race.time, me.s, pace)) continue;
-    if (left > LATE) return { fork: b.fork, words: TEXT.signs.coast.fork };
+    if (left > 0) return b.fork;
     // Whoever is up on the dry road does not have to know, and nobody else before they can see it.
-    const low = left > 0 || me.route.name.startsWith('main');
-    if (low && waveAt(b, race.time).state === 1) return { fork: b.fork, words: TEXT.signs.coast.road };
+    if (me.route.name.startsWith('main') && waveAt(b, race.time).state === 1) return b.fork;
   }
   return null;
 }
 
-/** Tells this player in words and with a rumble that a wave is coming, for as long as they can still do something about it. */
+/** Announces a big wave to whoever it would catch, once for each beach, and lets it rumble. */
 export class SeaSign {
-  /** What has been said about each beach already. */
+  /** The beaches whose wave was announced already. */
   private readonly told = new Set<string>();
   private loud = false;
 
-  constructor(private readonly sound: Sound, private readonly shout: (words: string, warning: boolean) => void) {}
+  constructor(private readonly sound: Sound, private readonly announce: () => void) {}
 
   /** Another race begins, with all of its waves. */
   clear(): void {
@@ -48,9 +43,9 @@ export class SeaSign {
     if (!shore || demo) return;
     const { time } = race;
     const say = after ? null : warning(race, mine);
-    if (say && !this.told.has(say.fork + say.words)) {
-      this.told.add(say.fork + say.words);
-      this.shout(say.words, true);
+    if (say && !this.told.has(say)) {
+      this.told.add(say);
+      this.announce();
       this.sound.beep(0.4);
     }
     let rumble = 0;

@@ -14,7 +14,6 @@ import type { VehicleKind } from '../src/sim/vehicle';
 import { warning } from '../src/seasign';
 import { hold, KINDS, start } from './leap';
 import { mistakes } from './maps/check';
-import { TEXT } from '../src/text';
 
 // Physics takes a while on a busy machine.
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });
@@ -403,8 +402,8 @@ describe('the sign', () => {
       me.route = track.main;
       race.time = begins + t;
       const say = warning(race, 0);
-      if (say?.fork === b.fork && !said.includes(say.words)) {
-        said.push(say.words);
+      if (say === b.fork && !said.includes(say)) {
+        said.push(say);
         left.push((net.places[b.fork] - me.s) / pace);
       }
       if (me.s < b.from || me.s > b.to) continue;
@@ -424,8 +423,8 @@ describe('the sign', () => {
       const why = `${pace} m/s, water after ${at} s`;
       if (wet) {
         caught++;
-        expect(said[0], why).toBe(TEXT.signs.coast.fork);
-        // Four seconds are plenty to read four words and to steer.
+        expect(said[0], why).toBe(b.fork);
+        // Four seconds are plenty to read two words and to steer.
         expect(left[0], why).toBeGreaterThan(4);
       } else {
         spared++;
@@ -435,18 +434,18 @@ describe('the sign', () => {
     expect(Math.min(caught, spared)).toBeGreaterThan(40);
   });
 
-  test('has other words for those who are past the fork, and none for those on the dry road', () => {
+  test('also tells those who are past the fork, but not those on the dry road', () => {
     const [b] = beaches;
     // They come out of nowhere behind the fork, so nobody could tell them before.
     const { said } = hears(b, 28, 4, -60);
-    expect(said).toEqual([TEXT.signs.coast.road]);
+    expect(said).toEqual([b.fork]);
     const race = new Race(track, ['jeep'], 3, 1, 1);
     const [me] = race.racers;
     me.vehicle.speed = 28;
     me.s = b.from - 5;
     race.time = when(b, -3);
     me.route = route(LOW[0]);
-    expect(warning(race, 0)?.words).toBe(TEXT.signs.coast.road);
+    expect(warning(race, 0)).toBe(b.fork);
     me.route = route(b.dry);
     expect(warning(race, 0)).toBeNull();
     race.dispose();

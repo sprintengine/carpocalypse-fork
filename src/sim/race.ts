@@ -44,7 +44,7 @@ import { FIGHT, PAINT, startOf, teamed, teamOf, type Teams } from './teams';
 import { Railway } from './railway';
 import { Surf } from './surf';
 import { Track, WATER_Y, type Route, type Sample } from './track';
-import { add, len, mul, norm, qmul, sub, v3, yawQ, type Q4, type V3 } from './vec';
+import { add, len, mul, norm, qmul, rotate, sub, v3, yawQ, type Q4, type V3 } from './vec';
 import { FLAT, G_WORLD, GRAVITY, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
 
 export const DT = 1 / 60;
@@ -759,7 +759,7 @@ export class Race {
     r.spare = m.spare;
     r.gold = m.gold ? r.gold || 1 : 0;
     r.falls = m.falls;
-    this.moves.hear(r, m.move, jump, add(m.pos, mul(m.vel, age)));
+    this.moves.hear(r, m.move, jump, add(m.pos, mul(m.vel, age)), rotate(m.rot, v3(0, 0, 1)));
     // Only whoever judges the race says who has one.
     r.calls = m.calls ? Math.max(r.calls, DT * 2) : 0;
     Object.assign(r.controls, m.controls);

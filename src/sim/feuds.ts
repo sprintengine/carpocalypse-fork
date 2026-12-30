@@ -1,3 +1,4 @@
+import { between } from './cast';
 import { racing } from './out';
 import type { Race, Racer } from './race';
 import { rng } from './noise';
@@ -45,7 +46,7 @@ export class Feuds {
     // The owner of a bomb may be far away by now, or a wreck already.
     if (!this.fit(by) || !this.near(r, by)) return;
     if (race.racers.filter((o) => o.fury?.at === by.id).length >= MOST) return;
-    if (this.rand() > (0.15 + 0.85 * r.mind.temper) * bad * (by.bot ? KIN : 1)) return;
+    if (this.rand() > (0.15 + 0.85 * r.mind.temper) * bad * (by.bot ? KIN : 1) * between(race.bite, 0, 1)) return;
     this.start(r, by.id);
   }
 

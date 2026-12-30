@@ -1,3 +1,4 @@
+import { between } from './cast';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { MAGNET } from './addons';
 import { onWheel } from './bigwheel';
@@ -29,7 +30,8 @@ export const PICKUP: Record<Pickup, { every: number; again: number; from: number
   charge: { every: 380, again: 7, from: 0 },
   doom: { every: 1100, again: 40, from: 20 },
   gold: { every: 1000, again: 15, from: 8 },
-  bomb: { every: 1000, again: 30, from: 12 },
+  // As late as BOMB.from, so that whoever takes one can drop it at once.
+  bomb: { every: 1000, again: 30, from: 15 },
 };
 /** How far from its middle somebody still gets it, besides half the width of the vehicle, and how far above or below. */
 const REACH = { wide: 1.5, high: 3.5 };
@@ -528,7 +530,7 @@ export class Pickups {
     const { time, bite, world } = this.race;
     if (r.calls || (Math.round(time / world.timestep) + r.id) % 20 || time - (this.gotAt[r.id] ?? 0) < 2 + (r.id % 5) || !this.free(r)) return false;
     const o = this.target(r);
-    return !!o && time - (this.meantAt[o.id] ?? -Infinity) > MERCY[bite];
+    return !!o && time - (this.meantAt[o.id] ?? -Infinity) > between(bite, MERCY.easy, MERCY.carnage);
   }
 
   get news(): PickupNews {

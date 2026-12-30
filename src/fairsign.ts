@@ -1,12 +1,10 @@
 import type { Sound } from './audio';
 import type { Playing } from './playing';
-import { WHEEL } from './sim/bigwheel';
 import { biteAt } from './sim/fair';
 import { clamp } from './sim/noise';
 import type { Race } from './sim/race';
-import { TEXT } from './text';
 
-/** From when on people are told about the teeth, in seconds before they get there. */
+/** From when on people hear about the teeth, in seconds before they get there. */
 const EARLY = 3.4;
 
 /** Whether this racer drives towards the clown and would get there with his teeth down or about to come down. */
@@ -20,20 +18,18 @@ export function mind(race: Race, id: number): boolean {
   return state === 2 || since > -0.5;
 }
 
-/** Tells this player in words and with sounds what the rides of a fair are about to do. */
+/** Tells this player with sounds what the rides of a fair are about to do. */
 export class FairSign {
   private toldAt = -99;
-  private wheel = false;
   /** Whether the teeth were rattling or down in the last frame. */
   private was = 0;
   private rattle = 0;
 
-  constructor(private readonly sound: Sound, private readonly shout: (words: string, warning: boolean) => void) {}
+  constructor(private readonly sound: Sound) {}
 
   /** Another race begins. */
   clear(): void {
     this.toldAt = -99;
-    this.wheel = false;
     this.was = 0;
   }
 
@@ -43,17 +39,7 @@ export class FairSign {
     const { time } = race;
     if (!after && mind(race, mine) && time - this.toldAt > 7) {
       this.toldAt = time;
-      this.shout(TEXT.signs.carnival.teeth, true);
       this.sound.beep(0.4);
-    }
-    const { calamity } = race;
-    if (calamity?.plan.kind === 'wheel' && calamity.since !== null && !this.wheel) {
-      this.wheel = true;
-      // Whoever joins later sees for themselves where it is.
-      if (calamity.age < WHEEL.creak + 1) {
-        if (!after && race.racers[mine].finishedAt === null) this.shout(TEXT.signs.carnival.wheel, true);
-        this.sound.beep(0.4);
-      }
     }
     // Whoever is near hears his teeth rattle and snap shut.
     const { pos } = race.racers[eye].vehicle;
