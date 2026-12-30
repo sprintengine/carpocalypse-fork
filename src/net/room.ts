@@ -40,6 +40,8 @@ export interface Player {
   ready: boolean;
   /** They are changing something, or have just come, so the next race of their party does not start by itself. */
   holds: boolean;
+  /** Until when the party waits for them to finish the race, which it has ended without them. */
+  drivesTo: number;
   /** Whether they watch the others after their own race. The room waits for them then. */
   watch: Watching;
   /** Which choice of the ballot they want, or -1. */
@@ -92,6 +94,8 @@ const GRACE = 20_000;
 const WATCHED = 120_000;
 /** Until then whoever has just got the results can still press Watch. */
 const CHOOSE = 10_000;
+/** How long a party waits for somebody who was still driving when the room ended the race. */
+const FINISHES = 60_000;
 /** A page that nobody sees sends nothing, and after this long the room does not wait for it. */
 const AWAY = 8000;
 /** How long everybody in an open match has to pick a vehicle. */
@@ -228,7 +232,7 @@ export class Room {
   private changes(p: Player): boolean {
     if (this.race || this.open) return false;
     p.ready = false;
-    p.holds = true;
+    Object.assign(p, { holds: true, drivesTo: Infinity });
     this.gate();
     return true;
   }
@@ -326,7 +330,7 @@ export class Room {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), party, own: null, kind, name: '', gear: {}, fits: {}, face: '', ready: false, holds: true, watch: 'no', vote: -1, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null, movedAt: 0, pace: new Pace(), ping: null, pingFrom: null };
+      p = { token: fresh(), party, own: null, kind, name: '', gear: {}, fits: {}, face: '', ready: false, holds: true, drivesTo: Infinity, watch: 'no', vote: -1, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null, movedAt: 0, pace: new Pace(), ping: null, pingFrom: null };
       this.players.push(p);
       this.stirred = true;
       this.hold();
@@ -541,6 +545,14 @@ export class Room {
     if (data instanceof Uint8Array) return this.note(p, data);
     // A page says this by itself when its player is out, so it does not show that anybody is there.
     if (data.t === 'watch') return this.look(p, data.how);
+    // Nor when it says by itself that they are busy, or have got to the results.
+    if (data.t === 'hold') {
+      if (this.open || this.race) return;
+      Object.assign(p, { holds: !!data.on, drivesTo: Infinity });
+      if (p.holds) p.ready = false;
+      this.gate();
+      return this.tellRoom();
+    }
     this.stirred = true;
     if (data.t === 'kind' && isKind(data.kind)) {
       p.kind = data.kind;
@@ -587,15 +599,9 @@ export class Room {
       // Whoever has finished or is out can be ready before the others are there.
       if (this.race ? !this.through(p) : this.open && this.goAt === null) return;
       p.ready = data.on !== false;
-      p.holds = !p.ready;
+      Object.assign(p, { holds: !p.ready, drivesTo: Infinity });
       if (p.ready) p.watch = 'no';
       if (p.ready && !this.race) this.hurry();
-      this.gate();
-      this.tellRoom();
-    } else if (data.t === 'hold') {
-      if (this.open || this.race) return;
-      p.holds = !!data.on;
-      if (p.holds) p.ready = false;
       this.gate();
       this.tellRoom();
     } else if (data.t === 'pit') {
@@ -612,7 +618,7 @@ export class Room {
       if (data.t === 'back' && data.seed !== undefined && this.race && p.id >= 0 && data.seed !== this.seed) return;
       // They want to change something first.
       p.ready = false;
-      p.holds = true;
+      Object.assign(p, { holds: true, drivesTo: Infinity });
       this.quit(p);
       if (data.t === 'leave') {
         this.players.splice(this.players.indexOf(p), 1);
@@ -740,7 +746,7 @@ export class Room {
     this.closeVote();
     this.busy = false;
     this.goAt = this.hurryAt = this.dueAt = this.why = null;
-    for (const p of this.players) Object.assign(p, { ready: false, holds: false, watch: 'no' });
+    for (const p of this.players) Object.assign(p, { ready: false, holds: false, drivesTo: Infinity, watch: 'no' });
     this.doneAt = null;
     this.seed = newSeed(this.stormy);
     const grid = this.grid();
@@ -862,6 +868,7 @@ export class Room {
     if (!this.race) {
       if (this.drop((p) => !p.send && now - p.lostAt > PLACE)) this.tellRoom();
       this.countVotes();
+      for (const p of this.players) if (now >= p.drivesTo) Object.assign(p, { holds: false, drivesTo: Infinity });
       const [gate, rings] = [this.gate(), this.rings()];
       if (gate || rings) this.tellRoom();
       if (this.goAt === null) return;
@@ -947,7 +954,7 @@ export class Room {
   end(): void {
     for (const p of this.players) {
       // Whoever is far behind drives on alone, and says when they are done. A page that nobody sees never would.
-      if (p.id >= 0 && !this.through(p) && this.now() - p.heardAt < GONE) p.holds = true;
+      if (p.id >= 0 && !this.through(p) && this.now() - p.heardAt < GONE) Object.assign(p, { holds: true, drivesTo: this.now() + FINISHES });
       if (p.id >= 0) this.tell(p, { t: 'end' });
       p.id = -1;
       p.watch = 'no';

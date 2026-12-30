@@ -183,11 +183,17 @@ test('whoever is still driving when the room ends the race can finish it before 
   run(5.1);
   end();
   expect(a.room()).toMatchObject({ racing: false, left: null, holds: [false, true] });
-  run(60);
+  run(50);
   expect(race()).toBeNull();
   // Their page says so when it shows the results.
   b.ask({ t: 'hold', on: false });
   run(15.2);
+  expect(race()).not.toBeNull();
+  // Somebody who never gets there does not hold the others up for ever.
+  end();
+  run(50);
+  expect(race()).toBeNull();
+  run(26);
   expect(race()).not.toBeNull();
   // A page that has said nothing for a while may never do that.
   run(5);
@@ -212,6 +218,8 @@ test('the next race of a party waits for a lost connection, and starts sooner wh
 test('a party in which nobody touches anything stops racing after two races', () => {
   const { people: [a], run, race, finish } = after(2);
   for (let i = 0; i < 2; i++) {
+    // Pages say this by themselves.
+    a.ask({ t: 'hold', on: false });
     run(36);
     expect(race()).not.toBeNull();
     finish();

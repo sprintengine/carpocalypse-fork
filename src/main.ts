@@ -504,10 +504,8 @@ let heldAt = -Infinity;
 function hold(): void {
   const l = menu.lobby;
   if (current === 'race' || l?.match !== null || !link) return;
-  if (l.racing) {
-    if (!l.ready[l.you]) return;
-    link.ready(false);
-  } else if (l.ready[l.you] || (l.left !== null && !l.holds?.[l.you])) link.hold(true);
+  if (l.ready[l.you]) link.ready(false);
+  else if (!l.racing && l.left !== null && !l.holds?.[l.you]) link.hold(true);
   else return;
   heldAt = performance.now();
 }
