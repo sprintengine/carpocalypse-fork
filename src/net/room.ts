@@ -954,7 +954,7 @@ export class Room {
   end(): void {
     for (const p of this.players) {
       // Whoever is far behind drives on alone, and says when they are done. A page that nobody sees never would.
-      if (p.id >= 0 && !this.through(p) && this.now() - p.heardAt < GONE) Object.assign(p, { holds: true, drivesTo: this.now() + FINISHES });
+      if (p.id >= 0 && !this.through(p) && (!p.send || this.now() - p.heardAt < GONE)) Object.assign(p, { holds: true, drivesTo: this.now() + FINISHES });
       if (p.id >= 0) this.tell(p, { t: 'end' });
       p.id = -1;
       p.watch = 'no';

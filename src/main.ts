@@ -505,7 +505,8 @@ function hold(): void {
   const l = menu.lobby;
   if (current === 'race' || l?.match !== null || !link) return;
   if (l.ready[l.you]) link.ready(false);
-  else if (!l.racing && l.left !== null && !l.holds?.[l.you]) link.hold(true);
+  // Others may hold it up already, and still everybody should see who does.
+  else if (!l.racing && !l.holds?.[l.you] && (l.left !== null || l.holds?.some(Boolean))) link.hold(true);
   else return;
   heldAt = performance.now();
 }
@@ -1195,6 +1196,9 @@ onPress('#other', () => {
       startRace(menu.kind);
     });
   }
+  // Building the next map can take longer than the time that is left.
+  hold();
+  waits = true;
   moveOn(() => {
     clear();
     link?.back();
