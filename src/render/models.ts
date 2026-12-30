@@ -71,7 +71,6 @@ export interface VehicleModel {
 /** The tyres are part of the wheels, so the body is the same with all of them. With `lives` there is a spare wheel at the back that can be lost. */
 export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _, pit: __, ...parts }: Outfit = {}, lives = false): VehicleModel {
   const gear = { ...parts, role: roleOf({ tyres, ...parts }) };
-  if (hasVehicle(MODEL[kind]) && !(kind === 'bike' && gear.frame)) return buildReal(kind, colour, gear, tyres, lives);
   const rubber = alwaysChained(kind) ? 'chained' : tyres;
   const look = livery(colour);
   const worn = `${colour % LIVERIES.length}-${Object.values(gear).filter(Boolean).join('-')}`;
@@ -194,7 +193,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _
 }
 
 /** The same vehicle with the realistic look. What people and bots have added to it is as before. */
-function buildReal(kind: VehicleKind, colour: number, gear: Parameters<typeof dress>[2], tyres: Outfit['tyres'], lives: boolean): VehicleModel {
+export function buildReal(kind: VehicleKind, colour: number, gear: Parameters<typeof dress>[2], tyres: Outfit['tyres'], lives: boolean): VehicleModel {
   const look = livery(colour);
   const s = specOf(kind);
   const [dirt, ill] = [{ value: 0.15 }, { value: 0 }];
