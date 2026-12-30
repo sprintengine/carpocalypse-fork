@@ -11,7 +11,13 @@ import { learned } from './pilots';
 import { netsFrom } from './nets';
 import { FALL, judge } from './style';
 
-const [brains, map, many, first] = process.argv.slice(2);
+const [brains, map, many, first, sets] = process.argv.slice(2);
+/** Three whole ways to play, which `sets` races against each other instead. The last one is about the special move: whose other one belongs to that way. */
+const WAYS: [string, Fit, string[]][] = [
+  ['smasher', { tyres: 'solid', engine: 'redline', body: 'ram' }, ['buggy', 'tanker']],
+  ['racer', { tyres: 'soft', engine: 'tank', body: 'wings' }, ['jeep', 'bike', 'truck']],
+  ['trickster', { tyres: 'chained', engine: 'charger', body: 'rack' }, []],
+];
 await initPhysics();
 const netOf = netsFrom(brains);
 for (let seed = +first; seed < +first + +many; seed++) {
@@ -19,7 +25,14 @@ for (let seed = +first; seed < +first + +many; seed++) {
   const race = new Race(trackOf(map as MapId), [], seed, 3);
   const points = race.racers.map(() => 0);
   const falls = race.racers.map(() => 0);
+  const ways: string[] = [];
   const fits = race.racers.map((r) => {
+    if (sets) {
+      const [way, fit, other] = WAYS[Math.floor(rand() * WAYS.length)];
+      ways[r.id] = way;
+      race.equip(r.id, { ...fit, ...(other.includes(r.vehicle.kind) && { move: 'other' as const }) });
+      return fit;
+    }
     const fit = Object.fromEntries(SLOTS.map((s) => [s, [undefined, ...ADDONS_OF[s]][Math.floor(rand() * (ADDONS_OF[s].length + 1))]]).filter(([, a]) => a)) as Fit;
     race.equip(r.id, fit);
     return fit;
@@ -31,6 +44,6 @@ for (let seed = +first; seed < +first + +many; seed++) {
     race.step();
     for (const e of race.events) if (e.type === 'reset') { falls[e.id]++; points[e.id] -= 1 + FALL * (1 - (race.racers[e.id].mind?.temper ?? 0.5)); }
   }
-  race.racers.forEach((r, i) => console.log(JSON.stringify({ map, seed, who: CAST.indexOf(r.mind!), name: r.mind?.name, kind: r.vehicle.kind, ...fits[i], time: +(r.finishedAt ?? 450).toFixed(1), place: r.place, falls: falls[i], points: +points[i].toFixed(1) })));
+  race.racers.forEach((r, i) => console.log(JSON.stringify({ map, seed, who: CAST.indexOf(r.mind!), name: r.mind?.name, kind: r.vehicle.kind, way: ways[r.id], ...fits[i], time: +(r.finishedAt ?? 450).toFixed(1), place: r.place, falls: falls[i], points: +points[i].toFixed(1) })));
   race.dispose();
 }

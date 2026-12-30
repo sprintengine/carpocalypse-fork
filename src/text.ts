@@ -150,16 +150,16 @@ export const TEXT = {
   /** The add-ons: what gets better with each of them, and what gets worse. */
   addons: {
     chained: { name: 'Tyre chains', gain: 'More grip on every road', cost: 'Lower top speed' },
-    solid: { name: 'Solid tyres', gain: 'Never go flat, and wheels rarely come off', cost: 'Less grip' },
-    soft: { name: 'Soft tyres', gain: 'Speeds up faster on dry roads', cost: 'Slides more on mud, snow and wet roads' },
+    solid: { name: 'Solid tyres', gain: 'Never go flat, and crashes hardly shake you', cost: 'Less grip' },
+    soft: { name: 'Soft tyres', gain: 'Faster and better grip on dry roads', cost: 'Slides more on mud, snow and wet roads' },
     charger: { name: 'Quick charger', gain: 'Your special move is ready sooner', cost: 'Boost runs out sooner' },
     tank: { name: 'Big tank', gain: 'Boost lasts longer', cost: 'Your special move takes longer' },
     daredevil: { name: 'Daredevil engine', gain: 'Stunts give you more boost', cost: 'You lose all your boost in a wreck' },
-    redline: { name: 'Red line engine', gain: 'You can boost a little longer on an empty tank', cost: 'Do it for too long and the engine cuts out' },
-    ram: { name: 'Ram plate', gain: 'You hit others harder', cost: 'You speed up more slowly' },
+    redline: { name: 'Red line engine', gain: 'You can boost for longer on an empty tank', cost: 'Do it for too long and the engine cuts out' },
+    ram: { name: 'Ram plate', gain: 'You hit twice as hard, and head-on crashes hurt less', cost: 'You speed up more slowly' },
     rack: { name: 'Bomb rack', gain: 'Two bombs instead of one', cost: 'Hits from the side and from behind hurt more' },
     wings: { name: 'Stunt wings', gain: 'Steer in the air and land more easily', cost: 'Hits throw you further' },
-    magnet: { name: 'Magnet', gain: 'Pulls in pickups from further away', cost: 'Missiles can lock on from further away' },
+    magnet: { name: 'Magnet', gain: 'Pulls in pickups from much further away', cost: 'Missiles can lock on from further away' },
     jack: { name: 'Repair kit', gain: 'Lost wheels and flat tyres are fixed sooner', cost: 'No bomb' },
   },
   /** The other special move of each vehicle, written like the usual ones in `vehicles`. */

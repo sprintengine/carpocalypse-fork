@@ -31,10 +31,10 @@ export function fitFrom(x: unknown): Fit {
   return pit && fit[slotOf(pit)] !== pit ? { ...fit, pit } : fit;
 }
 
-/** Tyres without air: they hold `grip` times as well, no fire does anything to them, and a crash has to be `tough` times as hard to take a wheel off or to throw a rider. */
-export const SOLID = { grip: 0.95, tough: 1.6, rider: 1.2 };
-/** Soft tyres: on dry ground the engine pulls `pull` times as hard. On slippery ground they lose up to `lack` of their grip, and in full once the ground takes away `from` of it. */
-export const SOFT = { pull: 1.17, lack: 0.09, from: 0.3 };
+/** Tyres without air: they hold `grip` times as well, no fire does anything to them, a crash has to be `tough` times as hard to take a wheel off or to throw a rider, and hits throw them `tossed` times as far. */
+export const SOLID = { grip: 0.94, tough: 2.2, rider: 1.4, tossed: 0.75 };
+/** Soft tyres: on dry ground the engine pulls `pull` times as hard, and they hold `grip` times as well. On slippery ground they lose up to `lack` of their grip, and in full once the ground takes away `from` of it. */
+export const SOFT = { pull: 1.22, grip: 1.05, lack: 0.12, from: 0.3 };
 /** The special move is back in `again` times the time, and a full boost lasts `boost` times as long. */
 export const CHARGER = { again: 0.65, boost: 2 / 3 };
 export const TANK = { again: 1.5, boost: 1.25 };
@@ -44,22 +44,22 @@ export const DAREDEVIL = { pays: 1.5 };
  * The boost goes on when there is none left. The engine is too hot after `lasts` seconds of that and cuts out for `out` seconds.
  * It cools down in `cools` seconds, and earns no boost until then.
  */
-export const REDLINE = { lasts: 1.5, out: 3, cools: 5 };
-/** The plate on the nose: rams hit `hits` times as hard, and the engine pulls `pull` times as hard. */
-export const RAM_PLATE = { hits: 1.4, pull: 0.95 };
+export const REDLINE = { lasts: 2.4, out: 3, cools: 5 };
+/** The plate on the nose: rams hit `hits` times as hard, what comes from the front hurts `nose` times as much, and the engine pulls `pull` times as hard. */
+export const RAM_PLATE = { hits: 2, nose: 0.4, pull: 0.92 };
 /** So many bombs instead of one. Hits from the side and from behind hurt `weak` times as much. */
 export const RACK = { bombs: 2, weak: 1.2 };
 /** The nose turns in the air by up to `turn` radians a second, and the way that it flies follows. Landings may be `clean` times as far off. Every hit throws them `tossed` times as far. */
 export const WINGS = { turn: 1.1, answer: 5, follow: 1.4, clean: 1.6, tossed: 1.2 };
 /** Things on the road come from `reach` times as far, and missiles find them from `seen` times as far away. */
-export const MAGNET = { reach: 2, seen: 1.5 };
+export const MAGNET = { reach: 3, seen: 1.5 };
 /** A lost wheel is back after `back` times the time, and so are flat tyres. There is no bomb. */
-export const JACK = { back: 0.65 };
+export const JACK = { back: 0.8 };
 
 /** The engine takes this much of the usual time for the special move, and this much longer for a boost. */
 export const againOf = ({ engine }: Fit): number => (engine === 'charger' ? CHARGER.again : engine === 'tank' ? TANK.again : 1);
 export const lastsOf = ({ engine }: Fit): number => (engine === 'charger' ? CHARGER.boost : engine === 'tank' ? TANK.boost : 1);
-export const tossedOf = ({ body }: Fit): number => (body === 'wings' ? WINGS.tossed : 1);
+export const tossedOf = ({ tyres, body }: Fit): number => (tyres === 'solid' ? SOLID.tossed : 1) * (body === 'wings' ? WINGS.tossed : 1);
 /** How many bombs somebody has at the start of a round. */
 export const bombsOf = ({ body }: Fit): number => (body === 'rack' ? RACK.bombs : body === 'jack' ? 0 : 1);
 export const weakOf = ({ body }: Fit): number => (body === 'rack' ? RACK.weak : 1);

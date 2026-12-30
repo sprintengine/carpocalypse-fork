@@ -63,7 +63,7 @@ export const OIL = { seconds: 1.8, fresh: 1.2, gap: 2.4, lasts: 30, wide: 2.2, s
  * The bumper of the truck swings up for `seconds`, and throws whoever is up to `far` metres in front of it: `up` and `on` are
  * how fast, in m/s, and `roll` how fast they turn over, in radians a second.
  */
-export const FLIP = { seconds: 0.15, far: 5, wide: 0.9, tall: 2.4, up: 10.5, on: 3, roll: 2.4, power: 0.3 };
+export const FLIP = { seconds: 0.15, far: 6.5, wide: 1.2, tall: 2.4, up: 10.5, on: 3, roll: 2.4, power: 0.3 };
 /** Two small rockets, `apart` metres to each side. They go after two vehicles, or both after the same one, and leave them slower for a while. No wheel comes off. */
 export const ROCKETS = { apart: 0.7, power: 0.35, hurts: 0.24, reach: 4 };
 /** A long jump of the bike, on jets that hold it up for much longer. */
@@ -76,7 +76,7 @@ export const SLAM = { reach: 10, push: 9.5, up: 2.2, turn: 1.6, power: 0.24, tal
  * The tanker lets `count` burning barrels roll off its back, one every `every` seconds, `apart` metres beside each other. They roll after it at `keep` times its speed,
  * and slow down by `drag` of that each second. One that is hit blows up like a weak bomb, and costs a wheel. They burn out after `lasts` seconds.
  */
-export const BARRELS = { count: 3, every: 0.3, apart: 2.4, keep: 0.42, drag: 0.12, lasts: 6, safe: 0.25, high: 0.5, power: 0.75, hurts: 0.7, reach: 6 };
+export const BARRELS = { count: 4, every: 0.3, apart: 2.4, keep: 0.55, drag: 0.12, lasts: 6, safe: 0.25, high: 0.5, power: 0.75, hurts: 0.7, reach: 6 };
 /** A bot leaves people alone who were hit less than so many seconds ago, so that nobody is hit by one after the other. A cunning one waits for less time, and a furious one for hardly any. */
 const MERCY = { plain: 22, sly: 13, fury: 4 };
 /** One of so many bots is a rival, on whom another bot spends its special move in a race. */
