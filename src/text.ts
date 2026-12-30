@@ -158,7 +158,7 @@ export const TEXT = {
     charger: { name: 'Quick charger', gain: 'Hit them with your special move sooner', cost: 'Burns through boost' },
     tank: { name: 'Big tank', gain: 'Boost for longer', cost: 'Wait longer for your special move' },
     daredevil: { name: 'Daredevil engine', gain: 'Crazy stunts give you more boost', cost: 'Get wrecked and lose all your boost' },
-    redline: { name: 'Red line engine', gain: 'Keep boosting on an empty tank', cost: 'Push it too far and the engine dies' },
+    redline: { name: 'Red line engine', gain: 'Keep boosting on an empty tank', cost: 'Slower until it cools. Push it too far and it blows' },
     ram: { name: 'Ram plate', gain: 'Hits twice as hard, and shrugs off head-on crashes', cost: 'Slower to speed up' },
     rack: { name: 'Bomb rack', gain: 'Two bombs, loaded from the start', cost: 'Hits from the side and from behind hurt more' },
     wings: { name: 'Stunt wings', gain: 'Steer in the air and land it', cost: 'Hits throw you further' },

@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { JACK, RAM_PLATE, SOFT, SOLID, WINGS, type Fit } from './addons';
+import { JACK, RAM_PLATE, REDLINE, SOFT, SOLID, WINGS, type Fit } from './addons';
 import { BOOST, DOUBLE, GOLD, isDouble } from './boosts';
 import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
@@ -626,7 +626,7 @@ export class Vehicle {
     const k = perWheel * 105;
     const damp = weight.damp.map((d) => perWheel * 2 * d * Math.sqrt(105));
     const lame = this.crewed && !!this.lost;
-    const limp = (lame ? (bike ? LAME.tail : LAME.top) : 1) * (this.flat ? FLAT.top : 1) * (this.dazed ? DAZED.top : 1);
+    const limp = (lame ? (bike ? LAME.tail : LAME.top) : 1) * (this.flat ? FLAT.top : 1) * (this.dazed ? DAZED.top : 1) * (this.heat && !this.lit ? REDLINE.top : 1);
     const sag = gravity / 105;
     this.nitro = Math.max(0, this.nitro - dt);
     this.double = Math.max(0, this.double - dt);
