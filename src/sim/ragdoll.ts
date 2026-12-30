@@ -27,7 +27,7 @@ export interface PartPose { p: V3; q: Q4 }
 export type Pose = Record<Part, PartPose>;
 
 /** Builds a pose from the hip position and the direction that each part points in. */
-function pose(hip: V3, dirs: Record<Part, V3>): Pose {
+export function pose(hip: V3, dirs: Record<Part, V3>): Pose {
   const out = {} as Pose;
   const tq = fromUp(norm(dirs.torso));
   out.torso = { p: add(hip, rotate(tq, v3(0, 0.27, 0))), q: tq };

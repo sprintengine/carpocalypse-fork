@@ -25,7 +25,7 @@ import { Pits } from './pit';
 import { POOL, Practice } from './practice';
 import { Ease, GLIDE, seen } from './glide';
 import { Flags } from './flags';
-import { gearOf, type Gear, type Outfit } from './gear';
+import { CHOPPERS, riddenBy, type Gear, type Outfit } from './gear';
 import { Herd } from './herd';
 import { Hill } from './hill';
 import { heistOf } from './heist';
@@ -359,6 +359,7 @@ export class Race {
   ) {
     count ??= teamed(mode) ? Math.max(FIGHT.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : mode === 'test' ? 1 + POOL : RACERS;
     this.people = people.length;
+    this.dealt = teamed(mode) ? CHOPPERS : seed;
     this.rand = rng(seed);
     this.bots = new Bots(this, this.rand);
     this.world = new RAPIER.World(v3(0, -GRAVITY, 0));
@@ -412,7 +413,7 @@ export class Race {
       // Infected has its own places, which it hands out before every round.
       const spot = arena && startOf(arena, teamOf(id), (id >> 1) % (FIGHT.size * 2));
       const at = spot ? v3(spot.x, track.heightAt(spot.x, spot.z) + 1.1, spot.z) : this.roadPoint({ ...p, x: p.x + p.tx * on, z: p.z + p.tz * on }, lane, 1.1);
-      const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, spot ? spot.yaw : Math.atan2(p.tx, p.tz), !!(person ? gears[id] : this.outfitOf(id))?.frame);
+      const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, spot ? spot.yaw : Math.atan2(p.tx, p.tz), (person ? gears[id] : this.outfitOf(id))?.frame);
       if (arena) vehicle.lavaAt = (x, z) => this.lavaAt(x, z);
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: teamed(mode) ? PAINT[teamOf(id)] : this.crew ? CREW_PAINT + this.crew.side[id] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
@@ -459,9 +460,11 @@ export class Race {
     return this.crew?.cast[id] ?? characterOf(id);
   }
 
+  /** What deals out the bikes of the bots: the seed, but where two teams fight their furious ones always ride the choppers, which the two halves of an arena were tried with. */
+  private readonly dealt: number;
   /** What the bot wears that belongs to the vehicle of a racer. */
   outfitOf(id: number): Outfit {
-    return gearOf(this.crew ? CAST.indexOf(this.castOf(id)) : id);
+    return riddenBy(this.crew ? CAST.indexOf(this.castOf(id)) : id, this.dealt);
   }
 
   /** Fits these add-ons to the vehicle of somebody. With `late` they take over a race that is on, and get no new bombs for it. In a heist everybody drives the same jeep. */
@@ -614,7 +617,7 @@ export class Race {
     if (old.kind === kind) return;
     r.ragdoll?.remove();
     r.ragdoll = null;
-    r.vehicle = new Vehicle(RAPIER, this.world, this.track, kind, old.pos, Math.atan2(old.fwd.x, old.fwd.z), old.chopper);
+    r.vehicle = new Vehicle(RAPIER, this.world, this.track, kind, old.pos, Math.atan2(old.fwd.x, old.fwd.z), old.frame);
     r.vehicle.fit = old.fit;
     // Nobody may ask the old one where it is after this.
     this.world.removeRigidBody(old.body);
