@@ -16,17 +16,19 @@ beforeAll(async () => {
   track = trackOf('canyon');
 });
 
-/** Somebody presses Start, and everybody is ready at once. */
+/** Everybody is ready at once, and nobody changes their mind before the race starts. */
 function begin(room: Room, people: { token: string }[]): void {
-  room.hear(people[0].token, { t: 'go' });
   for (const p of people) room.hear(p.token, { t: 'ready' });
+  room.tick();
+  if (room.racing) return;
+  room['goAt'] = 0;
   room.tick();
 }
 
 /** A room with a clock that the test moves, and people who write down what they are told. */
-function meet(kinds: ('jeep' | 'bike' | 'truck')[]) {
+function meet(kinds: ('jeep' | 'bike' | 'truck')[], open = false) {
   let now = 1000;
-  const room = new Room('TEST', 'canyon', () => now);
+  const room = new Room(open ? '*ABCDEF' : 'TEST', 'canyon', () => now, undefined, open);
   const people = kinds.map((kind, i) => {
     const p = {
       token: '', told: [] as Tell[], news: null as News | null,
@@ -187,8 +189,8 @@ test('a race waits for somebody whose connection was lost', () => {
   room.close();
 });
 
-test('everybody has a while to pick a vehicle, and the race starts early once all are ready', () => {
-  const { room, people: [a, b], run } = meet(['jeep', 'truck']);
+test('everybody in an open match has a while to pick a vehicle, and the race starts early once all are ready', () => {
+  const { room, people: [a, b], run } = meet(['jeep', 'truck'], true);
   const started = (): number => b.told.filter((m) => m.t === 'start').length;
   room.hear(a.token, { t: 'go' });
   expect(b.told.at(-1)).toMatchObject({ t: 'room', left: 20_000, ready: [false, false] });
@@ -360,7 +362,6 @@ test('a room that nobody was in when its race could not start says nothing about
   const send = (d: string | Uint8Array): void => void (typeof d === 'string' && told.push(JSON.parse(d) as Tell));
   const token = room.join(send, 'jeep', undefined, () => 'a')!;
   const last = (): Extract<Tell, { t: 'room' }> => told.filter((m) => m.t === 'room').at(-1)!;
-  room.hear(token, { t: 'go' });
   room.hear(token, { t: 'ready' });
   room.tick();
   expect(last().busy).toBe(true);
@@ -369,7 +370,6 @@ test('a room that nobody was in when its race could not start says nothing about
   room.tick();
   free = true;
   room.join(send, 'jeep', token, () => 'b');
-  room.hear(token, { t: 'go' });
-  expect(last()).toMatchObject({ busy: false, left: 20_000 });
+  expect(last()).toMatchObject({ busy: false, left: null });
   room.close();
 });

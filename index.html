@@ -38,6 +38,16 @@
           <button id="onward" class="go"></button>
         </nav>
       </div>
+      <div id="plan">
+        <h2>{{page.plan}}</h2>
+        <ol id="fights"><li><button id="more" class="card"><b>{{page.more}}</b></button></li></ol>
+        <p id="order"></p>
+        <div id="rules"></div>
+        <p class="note" role="status"></p>
+        <nav>
+          <button id="planned" class="go">{{page.done}}</button>
+        </nav>
+      </div>
       <div id="garage">
         <div id="about">
           <h2></h2>
@@ -73,7 +83,7 @@
           <p id="online"></p>
         </div>
         <button id="game" data-do="{{page.change}}" aria-label="{{page.otherGame}}"></button>
-        <p id="swap" class="plate">{{page.swap}}</p>
+        <button id="swap" class="plate">{{page.swap}}</button>
         <nav>
           <button id="aside" class="plate"></button>
           <button id="start" class="go">{{room.start}}</button>
@@ -146,6 +156,8 @@
         </g>
       </svg>
     </section>
+    <ol id="board" aria-label="{{page.board}}" hidden></ol>
+    <button id="signal" class="wifi" tabindex="-1" aria-label="{{page.signal}}" hidden><i></i><i></i><i></i></button>
     <section id="results">
       <ol></ol>
       <div id="winners"></div>

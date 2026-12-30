@@ -21,11 +21,13 @@ import { WeatherModel } from './render/weather';
 import { InfectedHud } from './infectedhud';
 import { LastHud } from './lasthud';
 import { Input } from './input';
-import { Menu, type Lobby, type Screen } from './menu';
+import { Menu, type Lobby } from './menu';
 import { Minimap } from './minimap';
 import { RACES } from './music';
 import { choicesAfter, type Choice } from './net/ballot';
+import { Leaderboard } from './leaderboard';
 import { Link } from './net/link';
+import { Alarm } from './net/signal';
 import { BUILD, isKind, type Watching } from './net/wire';
 import { BUTTON } from './pad';
 import { PadMenu } from './padmenu';
@@ -376,6 +378,9 @@ const BUILDS = 10;
 const BACK = 15;
 /** Whether the link to the room is broken at the moment. */
 let lost = false;
+/** Whether that has gone on for long enough to say so. */
+let alarmed = false;
+const alarm = new Alarm();
 let podium: Podium | null = null;
 /** The awards that the server gave out. This page works them out when no server runs the race. */
 let given: Award[] | null = null;
@@ -438,25 +443,29 @@ menu.pick.onPick = (id, wanted) => {
   const what = modeOn(id, wanted);
   localStorage.setItem('map', id);
   localStorage.setItem('mode', what);
-  // The cards have pictures, so the map itself is only built once they go on.
+  // The cards have pictures, so the map itself is only built once they go on. A party hears of it when they are done with the cards.
   menu.pick.mark(id, what);
-  link?.pickMap(id, what);
 };
 const busyWith = (on: boolean): void => void document.body.classList.toggle('busy', on);
-/** Goes on from the cards to another screen, with the map that is lit up. Building it keeps the page busy for a while, so first show that something is happening. */
-function onward(to: Screen): void {
-  menu.pick.settle();
-  const from = link;
-  busyWith(menu.pick.marked !== stage.id);
+/** Goes on from the cards to the garage, with the map that is lit up, or from the plan of a party to its room. Building the map keeps the page busy for a while, so first show that something is happening. */
+function onward(to: 'garage' | 'room'): void {
+  const [from, was] = [link, menu.screen];
+  if (to === 'garage') menu.pick.settle();
+  const next = (): Choice => (to === 'room' && menu.lobby) || { map: menu.pick.marked, mode: menu.pick.mode };
   const go = (): void => {
     busyWith(false);
     // Somebody may have pressed Back meanwhile, or a friend has started a race.
-    if (current !== 'menu' || menu.screen !== 'pick' || link !== from) return;
-    useMap(menu.pick.marked, menu.pick.mode);
+    if (current !== 'menu' || menu.screen !== was || link !== from) return;
+    const { map, mode } = next();
+    // While people vote, nobody knows what comes next.
+    if (menu.lobby?.ballot?.chosen !== null) useMap(map, mode);
+    menu.pick.mark(map, mode);
     menu.show(to);
     say(menu.lobby ? about(menu.lobby) : '');
   };
-  if (menu.pick.marked === stage.id) go();
+  const built = next().map === stage.id;
+  busyWith(!built);
+  if (built) go();
   else requestAnimationFrame(() => setTimeout(go));
 }
 /** How hard the bots play in a race alone, and in a room that this page opens. */
@@ -464,9 +473,40 @@ let bite: Bite = isBite(localStorage.getItem('bots')) ? (localStorage.getItem('b
 menu.pick.tame(bite);
 menu.pick.onBots = (to) => {
   localStorage.setItem('bots', (bite = to));
-  if (link) link.pickBots(to);
-  else menu.pick.tame(to);
+  menu.pick.tame(to);
 };
+/** The game of the party that the cards are open for and its number, or null for one more. */
+let editing: { n: number; was: Choice } | null = null;
+/** Opens the cards for a party. */
+function edit(n: number | null): void {
+  const l = menu.lobby;
+  if (!l) return;
+  const { map, mode } = l.plan[n ?? l.turn] ?? l;
+  editing = n === null ? null : { n, was: { map, mode } };
+  menu.pick.adding = n === null;
+  // They may have left something to luck before they came into this room.
+  menu.pick.any = false;
+  menu.pick.mark(map, mode);
+  say('');
+  menu.show('pick');
+}
+menu.plan.onEdit = edit;
+menu.plan.onCut = (n, was) => link?.cut(n, was);
+menu.plan.onBots = (to) => {
+  localStorage.setItem('bots', (bite = to));
+  link?.pickBots(to);
+};
+menu.plan.onHarm = (to) => link?.pickHarm(to);
+/** Whoever goes to change something is not ready, so that a party cannot start its race behind their back. */
+function hold(): void {
+  const l = menu.lobby;
+  if (current !== 'race' && l?.match === null && l.ready[l.you]) link?.ready(false);
+}
+const changing = (): boolean => (current === 'menu' && menu.screen !== 'room' && menu.screen !== 'home') || !!settings?.open || plate.open;
+menu.onShow = () => {
+  if (changing()) hold();
+};
+for (const q of ['#gear', '#call']) $(q).addEventListener('click', hold);
 menu.setMap(stage.id, playing, stage.track);
 menu.settle((at) => stage.arrive(at));
 /** Changes the map, and what people play there. Whatever race is on ends. */
@@ -531,12 +571,13 @@ document.addEventListener('visibilitychange', () => keepAwake(false));
 /** Behind the settings on the landing page, a race between bots goes on and on. Otherwise there are pictures over it. */
 let director: Director | null = null;
 /** Whether it is the landing page that is on the screen, or the cards on which people pick a game. */
-const inFront = (): boolean => current === 'menu' && (menu.screen === 'home' || menu.screen === 'pick');
+const inFront = (): boolean => current === 'menu' && (menu.screen === 'home' || menu.screen === 'pick' || menu.screen === 'plan');
 function home(): void {
   // The yard has no menu, so whoever leaves it loads the game.
   if (yard) return location.assign(location.pathname);
   link?.leave();
   link = null;
+  menu.pick.adding = false;
   busyWith(false);
   menu.pick.tame(bite);
   mine = 0;
@@ -685,13 +726,24 @@ function swapped(l: Lobby): string {
   const who = gone(l.seats!, l.kinds, l.you).get(l.kinds[l.you]);
   return who === undefined ? ROOM.youGet(TEXT.vehicles[seat.kind].name) : ROOM.friendHas(l.names[who] || characterOf(who).name, TEXT.vehicles[l.kinds[l.you]].name, TEXT.vehicles[seat.kind].name);
 }
+/** Whom a party waits for before its next race, or nothing. */
+function waiting(l: Lobby): string {
+  if (l.match !== null || l.racing || l.left !== null) return '';
+  const slow = l.kinds.flatMap((_, i) => (l.ready[i] ? [] : [i]));
+  if (!slow.length || l.kinds.length < 2) return '';
+  if (!l.ready[l.you] && slow.length > 1 && l.clock === 0) return ROOM.timeUp;
+  if (slow.length === l.kinds.length) return '';
+  if (l.ready[l.you]) return ROOM.waiting(slow.map((i) => l.names[i] || characterOf(i).name));
+  return slow.length > 1 ? '' : ROOM.youKeep;
+}
 /** What there is to say about the room that somebody is in, when nothing else has happened. */
 function about(l: Lobby): string {
   if (l.busy) return ROOM.serverBusy;
   if (l.racing) return l.late ? ROOM.canJumpIn : missed(l);
   const other = swapped(l);
+  const wait = waiting(l);
+  if (l.match === null) return l.kinds.length > 1 ? (l.ready[l.you] && wait) || other || wait : other || ROOM.alone;
   if (other) return other;
-  if (l.match === null) return l.kinds.length > 1 ? '' : ROOM.alone;
   const others = l.mates.filter((m) => !m).length;
   return others ? '' : ROOM.botsFill;
 }
@@ -705,7 +757,8 @@ function meet(code?: string, seeking = false): void {
   lost = false;
   link.onLost = () => {
     lost = true;
-    say(ROOM.reconnecting);
+    // Something else may have been said since the last try.
+    if (alarmed) say(ROOM.reconnecting);
   };
   link.onRoom = (l) => {
     if (outdated(l.code, l.build)) {
@@ -716,27 +769,30 @@ function meet(code?: string, seeking = false): void {
     if (seeking && l.match === null) return link!.find();
     seeking = false;
     history.replaceState(history.state, '', `?game=${l.code}`);
-    // After a race the time runs by itself, and people stay where they are.
+    // After a race in an open match the time runs by itself, and people stay where they are.
     // While people vote in the room, they stay there.
-    const picking = l.ballot?.chosen !== null && l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
+    const picking = l.match !== null && l.ballot?.chosen !== null && l.left !== null && menu.lobby?.left == null && !menu.lobby?.racing;
     // The party has gone to another room, or the page has only just come.
     const fresh = !menu.lobby || menu.lobby.match !== l.match;
     // When two matches become one, nobody has to leave the garage for that.
     const stays = !!menu.lobby && menu.lobby.match !== null && l.match !== null && menu.screen === 'garage';
-    // When somebody has pressed Start, everybody picks a vehicle.
-    const screen = picking ? 'garage' : fresh && !stays ? 'room' : l.racing && menu.screen === 'pick' ? 'room' : menu.screen;
+    // When the time of an open match begins to run, everybody picks a vehicle. What a party plays stays while it races.
+    const screen = picking ? 'garage' : fresh && !stays ? 'room' : l.racing && (menu.screen === 'pick' || menu.screen === 'plan') ? 'room' : menu.screen;
+    const cards = screen === 'pick' || screen === 'plan';
     // The next race may be on another map than the one that is on. Nobody knows which one before the vote is over, and on the cards people may still change their mind.
-    if (current === 'menu' && !l.racing && screen !== 'pick' && l.ballot?.chosen !== null) useMap(l.map, l.mode);
+    if (current === 'menu' && !l.racing && !cards && l.ballot?.chosen !== null) useMap(l.map, l.mode);
     busyWith(false);
     if (l.match !== null) menu.pick.any = false;
-    menu.pick.mark(l.map, l.mode);
-    menu.pick.tame(l.bots);
+    // Whoever picks a game for the party keeps what is lit up on their own cards.
+    if (screen !== 'pick') menu.pick.mark(l.map, l.mode);
     // In a race this number belongs to the grid, which does not change when somebody leaves.
     if (current === 'menu') mine = l.you;
     // The cards have nothing to do with the code of the party.
-    say(current === 'menu' && screen !== 'pick' ? about(l) : '');
+    say(current === 'menu' && !cards ? about(l) : '');
     menu.setLobby(l);
     if (current === 'menu' && ((fresh && !stays) || screen !== menu.screen)) menu.show(screen);
+    // They may have pressed Ready just before they went to change something.
+    if (changing()) hold();
   };
   link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, fits, sides, harm) => {
     const other = !race || director || raceSeed !== seed;
@@ -805,6 +861,8 @@ $('#play').addEventListener('click', () => {
   // They did not want to wait for the lobby any longer.
   link?.leave();
   link = null;
+  menu.pick.adding = false;
+  menu.pick.tame(bite);
   busyWith(false);
   say('');
   menu.show('pick');
@@ -814,17 +872,27 @@ $('#race').addEventListener('click', (e) => {
   if (e.detail && performance.now() - menu.since < 700) return;
   sound.start();
   if (!link) return startRace(menu.kind);
-  if (menu.lobby?.left != null || menu.lobby?.racing) link.ready();
+  // A party gets ready in its room, where everybody sees who is.
+  if (menu.lobby?.match !== null && (menu.lobby?.left != null || menu.lobby?.racing)) link.ready();
   menu.show('room');
 });
 $('#back').addEventListener('click', () => {
   if (current === 'menu' && menu.fitting) menu.fit(false);
   else if (current === 'menu' && menu.screen === 'garage') menu.show(link ? 'room' : 'pick');
-  else if (current === 'menu' && menu.screen === 'pick' && link) {
-    menu.pick.any = false;
-    onward('room');
-  }
+  else if (current === 'menu' && menu.screen === 'pick' && link) uncard();
+  else if (current === 'menu' && menu.screen === 'plan') onward('room');
   else home();
+});
+/** From the cards back to where a party came from. While people vote, that is the room. */
+function uncard(): void {
+  menu.pick.any = false;
+  if (menu.lobby?.ballot?.chosen === null) return onward('room');
+  menu.show('plan');
+}
+$('#planned').addEventListener('click', (e) => {
+  // It opens under the finger that has just picked a game.
+  if (e.detail && performance.now() - menu.since < 700) return;
+  onward('room');
 });
 $('#quit').addEventListener('click', () => {
   if (current !== 'race') return;
@@ -855,22 +923,26 @@ $('#start').addEventListener('click', () => {
   const l = menu.lobby;
   if (menu.turned) return;
   if (l?.racing) link?.jump();
+  else if (l?.match === null) link?.ready(!l.ready[l.you]);
   else if (l?.left != null) link?.ready();
   else link?.go();
 });
 $('#onward').addEventListener('click', () => {
   sound.start();
-  onward(link ? 'room' : 'garage');
-  // Whoever picks by hand ends the vote, also with the game that was lit up already.
-  if (menu.lobby?.ballot?.chosen === null) link?.pickMap(menu.pick.marked, menu.pick.mode);
-});
-for (const q of ['#game', '#instead']) $(q).addEventListener('click', () => {
-  // They may have left something to luck before they came into this room.
+  if (!link) return onward('garage');
+  menu.pick.settle();
+  const choice = { map: menu.pick.marked, mode: menu.pick.mode };
+  if (editing) link.swap(editing.n, editing.was, choice);
+  else link.add(choice);
   menu.pick.any = false;
-  menu.pick.mark(menu.pick.marked, menu.pick.mode);
-  say('');
-  menu.show('pick');
+  menu.show('plan');
 });
+$('#game').addEventListener('click', () => {
+  say('');
+  menu.show('plan');
+});
+// Whoever picks by hand ends the vote, also with the game that was lit up already.
+$('#instead').addEventListener('click', () => edit(menu.lobby?.turn ?? 0));
 const cards = new VoteCards();
 cards.onVote = (n) => {
   if (link) link.vote(n);
@@ -914,6 +986,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 effects.onRound = () => mark();
 const minimap = new Minimap($('#map'));
 const hud = new Hud(sound, minimap, nameOf, faceOf);
+const leaders = new Leaderboard(nameOf, faceOf);
 /** What the screen shows of a race. Call it only while there is one. */
 const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, last: rolling, hunt, convoy: crew, heist, demo: !!director, after: paid });
 
@@ -1077,12 +1150,17 @@ function onPress(q: string, run: () => void): void {
 }
 /** Says that this player wants the next race. */
 function readyUp(to: Link): void {
-  // The room counts down already, unless nobody has touched anything for a long time.
-  if (!menu.lobby?.racing && menu.lobby?.left == null) to.go();
+  // An open match counts down already, unless nobody has touched anything for a long time.
+  if (menu.lobby?.match !== null && !menu.lobby?.racing && menu.lobby?.left == null) to.go();
   to.ready();
 }
+/** When the yellow button of the results last got another meaning. The second half of a double click does not count then. */
+let againAt = 0;
 onPress('#again', () => {
   sound.start();
+  const l = link && menu.lobby;
+  if (l && l.match === null && performance.now() - againAt < 600) return;
+  if (l && l.match === null && l.ready[l.you]) return link!.ready(false);
   sure = true;
   moveOn(() => {
     if (!link) return startRace(menu.kind);
@@ -1164,8 +1242,11 @@ function upcoming(now: number, dt: number): void {
   // The room waits for them, so the others want to know why nothing happens.
   const watched = done && link?.following && menu.lobby?.racing ? watchers(menu.lobby) : '';
   const name = next && ROOM.match(next.mode === raced.mode ? null : TEXT.games[next.mode].name, MAPS[next.map].name);
-  const text = left !== null ? AFTER.nextIn(name ?? AFTER.nextGame, Math.ceil(left)) : !done ? '' : link && menu.lobby?.racing && !link.following ? missed(menu.lobby) : watched ? watched : name ? AFTER.isNext(name) : '';
-  set('#next', !(link && lost) ? text : done ? ROOM.reconnecting : '');
+  // A party has no clock. Whoever is ready sees whom it waits for, and so does the last one who is not.
+  const wait = done && link && menu.lobby ? waiting(menu.lobby) : '';
+  const hurry = done && link ? menu.hurry : null;
+  const text = wait ? wait : left !== null ? AFTER.nextIn(name ?? AFTER.nextGame, Math.ceil(left)) : !done ? '' : link && menu.lobby?.racing && !link.following ? missed(menu.lobby) : watched ? watched : name ? AFTER.isNext(name) : '';
+  set('#next', !alarmed ? (hurry === null ? text : [text, Math.ceil(hurry)].filter(Boolean).join(' · ')) : done ? ROOM.reconnecting : '');
   $('#next').classList.toggle('waits', !!watched);
   if (left !== null && Math.ceil(left) !== lastLeft) {
     lastLeft = Math.ceil(left);
@@ -1174,8 +1255,11 @@ function upcoming(now: number, dt: number): void {
   if (!done) return;
   $('#rest').hidden = !lively();
   const again = $<HTMLButtonElement>('#again');
-  again.disabled = !!link && !!menu.lobby?.ready[menu.lobby.you];
-  set('#again', again.disabled ? AFTER.ready : AFTER.startNow);
+  const [ready, own] = [!!link && !!menu.lobby?.ready[menu.lobby.you], !!link && menu.lobby?.match === null];
+  again.disabled = ready && !own;
+  if (again.classList.contains('undo') !== (ready && own)) againAt = now;
+  again.classList.toggle('undo', ready && own);
+  set('#again', own ? (ready ? AFTER.unready : AFTER.ready) : ready ? AFTER.ready : AFTER.startNow);
   set('#other', link ? AFTER.changeVehicle : AFTER.raceAgain);
   const id = next?.map ?? null;
   if (id !== coming) [coming, comingAt] = [id, now];
@@ -1327,7 +1411,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.code === 'Escape') return;
   if (e.code === 'Enter' && !$('#rerun').hidden) press('#rerun', e);
   else if ((e.code === 'Enter' || e.code === 'Backspace') && !$('#done').hidden) press('#done', e);
-  else if (actionOf(input.bindings.keys, e.code) !== 'view') another(e);
+  else if (!['view', 'board'].includes(actionOf(input.bindings.keys, e.code) ?? '')) another(e);
 });
 $('#rerun').addEventListener('click', () => {
   if (current !== 'race' || !race || !settledIn()) return;
@@ -1498,13 +1582,16 @@ function frame(now: number): void {
   const dt = Math.min(0.1, real);
   last = now;
   input.poll(now);
+  const worse = alarm.tick(!!link && lost, current === 'race', Math.min(1, real));
+  if (worse && !alarmed) say(ROOM.reconnecting);
+  alarmed = worse;
   if (input.pad.hits.size || input.pad.step.x || input.pad.step.y) touched = Math.max(touched, now);
   // Chrome lets a gamepad start the sound. Other browsers wait for a tap or a key.
   if (input.pad.hits.size) sound.start();
   // The two buttons that open something do so here as well.
   if (input.pad.hits.has(BUTTON.A) && !$('#rerun').hidden) press('#rerun');
   else if (input.pad.hits.has(BUTTON.B) && !$('#done').hidden) press('#done');
-  else if ([...input.pad.hits].some((b) => isButton(b) && b !== input.bindings.pad.view)) another();
+  else if ([...input.pad.hits].some((b) => isButton(b) && b !== input.bindings.pad.view && b !== input.bindings.pad.board)) another();
   const was = current;
   // Nobody can see what the buttons would press behind the loading screen.
   if (!loading()) padMenu.tick(current, now);
@@ -1599,6 +1686,7 @@ function frame(now: number): void {
     pits?.tick(!!race.pits?.busy(me), race.time);
     race.events = [];
     if (!podium) hud.tick(showing());
+    leaders.tick(race, mine, link?.following ? link : null, input.board && current === 'race' && !podium && !upright, now);
     if (!podium) hunt?.tick(showing(), camera);
     // Whoever watches hears the one that they see.
     const heard = race.racers[watch?.at ?? mine];
@@ -1764,8 +1852,6 @@ settings = new Settings(autoFor(), input, sound, rate, !!film);
 /** Shows at once what can be changed without loading the game again. */
 settings.onHarm = () => {
   if (!actors || !race) return;
-  // In a party this is the rule for everybody. The room takes it only between races.
-  link?.pickHarm(keptHarm());
   actors.bends(bendy());
   actors.bleeds(keptBlood());
   hurts();

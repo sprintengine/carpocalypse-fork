@@ -50,8 +50,8 @@ test('nonsense from the internet does no harm', async () => {
   bad.ws.send(new Uint8Array(41).fill(255));
   bad.ws.send(join({ token: { a: 1 }, map: 'constructor' }));
   expect(await bad.next('room')).toMatchObject({ map: 'canyon' });
-  bad.ws.send(JSON.stringify({ t: 'map', map: 'toString' }));
-  bad.ws.send(new Uint8Array(2000));
+  bad.ws.send(JSON.stringify({ t: 'swap', n: 0, map: 'toString' }));
+  bad.ws.send(new Uint8Array(3000));
   await bad.closed;
   expect(good.ws.readyState).toBe(WebSocket.OPEN);
   expect(door.hall.rooms.size).toBe(2);
@@ -112,7 +112,7 @@ test('a race whose physics break takes only its own room down', async () => {
     c.ws.send(join({ code }));
     await c.next('room');
   }
-  for (const t of ['go', 'ready']) a.ws.send(JSON.stringify({ t }));
+  a.ws.send(JSON.stringify({ t: 'ready' }));
   await a.next('start');
   const { world, racers } = door.hall.rooms.get('BROKEN')!['race']!;
   // The engine crashes at the next step, and from then on it does not even let go of the world.

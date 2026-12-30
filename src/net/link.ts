@@ -4,6 +4,7 @@ import { swapped } from '../sim/pit';
 import type { Gear } from '../sim/gear';
 import type { Harm } from '../sim/harm';
 import type { MapId, Mode } from '../sim/maps';
+import type { Choice } from './ballot';
 import { racing } from '../sim/out';
 import type { Race, Racer } from '../sim/race';
 import type { Award } from '../sim/style';
@@ -54,6 +55,8 @@ const browser = (): Surroundings => ({
 /** This browser's connection to its party, and to the match that the party is in. */
 export class Link {
   lobby: Lobby | null = null;
+  /** What the party has picked for its own room, for when it comes back there from an open match. */
+  private own: { plan: Choice[]; turn: number; bots: Bite; harm: Harm } | null = null;
   onRoom: (l: Lobby) => void = () => {};
   /** `late` are the people who have taken over a bot since the start. */
   onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], faces: string[], fuel: number, mode: Mode, fits: Fit[], sides: number[], harm: Harm) => void = () => {};
@@ -92,6 +95,8 @@ export class Link {
   /** How long a message takes to the server and back, in milliseconds, and the longest waits for news of the last seconds. */
   private trip: number | null = null;
   private gaps: { at: number; ms: number }[] = [];
+  /** The same for the others in the race, as the server has told it last. */
+  private pings = new Map<number, number | null | undefined>();
   /** The newest message about the race, until the next frame. */
   private latest: News | null = null;
   /** Who had just dropped a bomb in the last message, and when a frame last looked at the news. */
@@ -159,7 +164,7 @@ export class Link {
       // Whatever this page has said about watching may have got lost.
       this.watched = null;
       const token = (this.code && this.at.kept.getItem(`room-${this.code}`)) || undefined;
-      this.ask({ t: 'join', code: this.code, match: this.lobby?.match ?? undefined, token, kind: this.kind, map: this.lobby?.map ?? this.map, mode: this.lobby?.mode ?? this.mode, bots: this.lobby?.bots ?? this.bots, harm: this.lobby?.harm ?? this.harm, name: this.name, gear: this.gear, fits: this.fits, face: this.face });
+      this.ask({ t: 'join', code: this.code, match: this.lobby?.match ?? undefined, token, kind: this.kind, map: this.lobby?.map ?? this.map, mode: this.lobby?.mode ?? this.mode, bots: this.lobby?.bots ?? this.bots, harm: this.lobby?.harm ?? this.harm, ...(this.lobby?.match === null ? { plan: this.own?.plan, turn: this.own?.turn } : {}), name: this.name, gear: this.gear, fits: this.fits, face: this.face });
     };
     ws.onmessage = (e) => {
       if (ws !== this.ws) return;
@@ -203,6 +208,7 @@ export class Link {
     if (m.t === 'room') {
       this.tries = 0;
       this.lobby = m;
+      if (m.match === null) this.own = { plan: m.plan, turn: m.turn, bots: m.bots, harm: m.harm };
       this.code = m.code;
       if (!m.racing) this.left = null;
       this.kind = m.kinds[m.you];
@@ -234,6 +240,8 @@ export class Link {
       // The server knows about it, so it never has to hear of it again.
       if (m.id === this.you) this.pitted = null;
       this.race?.equip(m.id, m.fit, true);
+    } else if (m.t === 'pings') {
+      this.pings = new Map(m.pings.map(([id, ms]) => [id, ms === -1 ? undefined : ms]));
     } else if (m.t === 'playing') {
       this.onPlaying(m.people);
     } else if (m.t === 'sorry') {
@@ -297,8 +305,18 @@ export class Link {
     this.ask({ t: 'harm', harm });
   }
 
-  pickMap(map: MapId, mode?: Mode): void {
-    this.ask({ t: 'map', map, mode });
+  /** Puts another game behind the ones that the party plays. */
+  add({ map, mode }: Choice): void {
+    this.ask({ t: 'add', map, mode });
+  }
+
+  /** Puts a game in the place of number `n`. */
+  swap(n: number, was: Choice, { map, mode }: Choice): void {
+    this.ask({ t: 'swap', n, was, map, mode });
+  }
+
+  cut(n: number, was: Choice): void {
+    this.ask({ t: 'cut', n, was });
   }
 
   /** Votes for what to play next. */
@@ -310,8 +328,8 @@ export class Link {
     this.ask({ t: 'go' });
   }
 
-  ready(): void {
-    this.ask({ t: 'ready' });
+  ready(on = true): void {
+    this.ask({ t: 'ready', on });
   }
 
   /** Whether this player watches the rest of the race. Call it as often as you like, because the server only hears of it when it changes. */
@@ -329,7 +347,7 @@ export class Link {
 
   /** Takes the party out of the match, back to a room of its own. */
   apart(): void {
-    this.ask({ t: 'apart' });
+    this.ask({ t: 'apart', ...this.own });
   }
 
   /** Takes over a bot in the race that is on. */
@@ -369,6 +387,23 @@ export class Link {
     return { ping: Math.round(this.trip), gap: Math.round(Math.max(now - this.newsAt, ...this.gaps.map((g) => g.ms))) };
   }
 
+  /**
+   * How long a message takes to somebody in the race and back, in milliseconds. It is null while their connection is gone or has gone quiet,
+   * and undefined for bots and while nobody knows it yet.
+   */
+  pingOf(id: number): number | null | undefined {
+    if (!this.race) return undefined;
+    const quiet = this.at.now() - this.newsAt > SILENCE;
+    if (id === this.you) return quiet ? null : this.trip === null ? undefined : Math.round(this.trip);
+    // Without news nobody knows how the others are.
+    return quiet ? undefined : this.pings.get(id);
+  }
+
+  /** Whether the server drives this racer for nobody. It is false until the server has said who is there. */
+  isBot(id: number): boolean {
+    return this.pings.size > 0 && !this.pings.has(id);
+  }
+
   /** Follows the server in this race from now on. */
   follow(race: Race, you: number): void {
     // After a short break this page still has the wheel.
@@ -376,6 +411,7 @@ export class Link {
       this.watched = null;
       this.spell = null;
       this.bombs.clear();
+      this.pings.clear();
     }
     this.race = race;
     this.you = you;

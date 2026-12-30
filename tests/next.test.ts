@@ -8,10 +8,10 @@ import { HOME, racing, WIFI } from './network';
 vi.setConfig({ testTimeout: 120_000 });
 beforeAll(initPhysics);
 
-/** A room on a clock that the test moves, with people who are racing in it. */
+/** An open match on a clock that the test moves, with people who are racing in it. */
 function race(n: number, map: MapId = 'canyon') {
   let now = 1000;
-  const room = new Room('TEST', map, () => now);
+  const room = new Room('*ABCDEF', map, () => now, undefined, true);
   const enter = (i: number) => {
     const told: Tell[] = [];
     const send = (d: string | Uint8Array): void => void (typeof d === 'string' && told.push(JSON.parse(d) as Tell));
@@ -181,14 +181,10 @@ test('three races in a row over the network, each on its own map and with everyb
       }
     }
     for (const r of server.racers.slice(0, 2)) r.finishedAt = server.time;
-    if (i === 1) {
-      net.run(36.5);
-    } else {
-      // Both press while their pages still send where they are.
-      net.run(1);
-      for (const f of friends) f.link.ready();
-      net.run(0.3);
-    }
+    // Once they press after the end, and otherwise while their pages still send where they are.
+    net.run(i === 1 ? 10 : 1);
+    for (const f of friends) f.link.ready();
+    net.run(5.5);
   }
   expect(maps).toEqual(['canyon', 'snowpark', 'cauldron']);
   expect(room['map']).toBe('jungle');
@@ -201,6 +197,8 @@ test('whoever goes back to the room just as the next race begins is in that race
   net.run(3);
   for (const r of room['race']!.racers.slice(0, 2)) r.finishedAt = room['race']!.time;
   net.run(5.5);
+  for (const f of net.friends) f.link.ready();
+  net.run(0.5);
   // The race begins, and they press before their page has heard of it.
   room['goAt'] = net.now + 8;
   net.run(0.016);

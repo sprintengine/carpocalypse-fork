@@ -233,9 +233,19 @@ export abstract class Teams<L extends Health = Health> extends Contest {
   /** The match is over. The winners come first, and in each team whoever did the most. */
   protected finish(won: Result): void {
     this.won = won;
-    const { racers, time } = this.race;
-    const worth = (r: Racer): number => (teamOf(r.id) === won ? 1000 : 0) + this.merit(r);
-    [...racers].sort((a, b) => worth(b) - worth(a) || a.id - b.id).forEach((r, i) => Object.assign(r, { place: i + 1, finishedAt: time }));
+    const { time } = this.race;
+    this.lineUp(won).forEach((r, i) => Object.assign(r, { place: i + 1, finishedAt: time }));
+  }
+
+  /** The people of the team that is `ahead` first, and in each team whoever has done the most. */
+  private lineUp(ahead: Result): Racer[] {
+    const worth = (r: Racer): number => (teamOf(r.id) === ahead ? 1000 : 0) + this.merit(r);
+    return [...this.race.racers].sort((a, b) => worth(b) - worth(a) || a.id - b.id);
+  }
+
+  override get ranking(): readonly Racer[] {
+    const [a, b] = this.score;
+    return this.lineUp(this.won ?? (a === b ? 'draw' : a > b ? 0 : 1));
   }
 
   /** The server says how the teams stand. */

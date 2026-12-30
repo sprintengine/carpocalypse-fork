@@ -157,7 +157,6 @@ test('a room gives its awards to people, and only to those who have finished', (
     const told: Tell[] = [];
     return { told, token: room.join((d) => typeof d === 'string' && told.push(JSON.parse(d) as Tell), 'jeep', undefined, () => `t${i}`)! };
   });
-  room.hear(people[0].token, { t: 'go' });
   for (const p of people) room.hear(p.token, { t: 'ready' });
   // Nobody sends anything, so the server drives for both.
   const awards = (i: number): Extract<Tell, { t: 'awards' }>[] => people[i].told.flatMap((m) => (m.t === 'awards' ? [m] : []));

@@ -45,7 +45,7 @@ test('the room keeps the race going for whoever watches it, everybody sees who t
   b.link.watch('no');
   net.run(5.5);
   expect(a.link.lobby).toMatchObject({ racing: false, watching: [false, false] });
-  expect(a.link.lobby!.left).toBeGreaterThan(29_000);
+  expect(a.link.lobby!.clock).toBeGreaterThan(29_000);
   expect(a.link.lobby!.ballot!.votes).toEqual([1, -1]);
 });
 
@@ -155,7 +155,7 @@ test('the results leave a moment to press the button, and that is not watching y
     f.link.watch('may');
     f.link.ready();
   }
-  other.net.run(0.5);
+  other.net.run(5.6);
   expect(other.friends.map((f) => f.starts)).toEqual([2, 2]);
 });
 

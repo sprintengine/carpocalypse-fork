@@ -275,7 +275,7 @@ test('whoever goes back to the room while the connection is down is not pulled i
   net.run(1);
   expect(a.link.lobby).toMatchObject({ racing: false });
   for (const f of [a, b]) f.link.ready();
-  net.run(1);
+  net.run(5.5);
   expect(b.starts).toBe(2);
 });
 
@@ -333,6 +333,44 @@ test('the display of the connection shows the ping and a hold-up', () => {
   expect(b.link.quality!.gap).toBeGreaterThan(300);
   net.run(12);
   expect(b.link.quality!.gap).toBeLessThan(120);
+});
+
+test('everybody sees the ping of everybody, and that somebody has gone quiet', () => {
+  const { net, friends: [a, b] } = racing([HOME, { delay: 80, jitter: 0, loss: 0 }]);
+  net.run(8);
+  for (const { link } of [a, b]) {
+    expect(link.pingOf(0)).toBeLessThan(80);
+    expect(link.pingOf(1)).toBeGreaterThan(150);
+    expect(link.pingOf(1)).toBeLessThan(220);
+    // The bots are on the server.
+    expect(link.pingOf(5)).toBeUndefined();
+  }
+  expect([0, 1, 5].map((id) => a.link.isBot(id))).toEqual([false, false, true]);
+  // Half a second without anything is nothing to speak of.
+  b.dead = true;
+  net.run(0.5);
+  expect(b.link.pingOf(1)).toBeGreaterThan(150);
+  net.run(2.5);
+  expect(a.link.pingOf(1)).toBeNull();
+  expect(b.link.pingOf(1)).toBeNull();
+  expect(b.link.pingOf(0)).toBeUndefined();
+  b.dead = false;
+  net.run(8);
+  expect(a.link.pingOf(1)).toBeGreaterThan(150);
+  expect(b.link.pingOf(0)).toBeLessThan(80);
+});
+
+test('at the start nobody sees a guess, and nobody takes a friend for a bot', () => {
+  const { net, friends: [a, b] } = racing([HOME, HOME]);
+  net.run(8, () => {
+    for (const { link } of [a, b]) for (const id of [0, 1]) {
+      expect(link.isBot(id)).toBe(false);
+      const ping = link.pingOf(id);
+      expect(ping).not.toBeNull();
+      if (ping !== undefined) expect(ping).toBeLessThan(80);
+    }
+  });
+  expect(a.link.pingOf(1)).toBeGreaterThan(20);
 });
 
 test('the picture of a vehicle glides over a hill, and not through it', () => {

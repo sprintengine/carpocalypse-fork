@@ -131,9 +131,9 @@ test('friends can race here together, and a fall looks the same to everybody', (
     }, 'jeep', undefined, () => name)!;
     return p;
   });
-  room.hear(a.token, { t: 'map', map: 'cauldron' });
-  room.hear(a.token, { t: 'go' });
+  room.hear(a.token, { t: 'swap', n: 0, map: 'cauldron', mode: 'race' });
   for (const p of [a, b]) room.hear(p.token, { t: 'ready' });
+  now += 5000;
   room.tick();
   const start = a.told.find((m) => m.t === 'start')!;
   random.mockRestore();

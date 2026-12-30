@@ -17,6 +17,10 @@ export class Input {
   private glance = -1;
   /** Whether the player is looking behind, which lasts for as long as the button is held. */
   behind = false;
+  /** Whether they want to see the list of everybody, which lasts for as long as the button is held as well. */
+  board = false;
+  /** The finger or the mouse that is on the bars of the connection, which show it too. */
+  private thumb = -1;
   throttle = 0;
   /** Somebody has pressed the button for a bomb since the last frame. */
   private lob = false;
@@ -135,10 +139,21 @@ export class Input {
       this.twice = -1;
       turn();
       peek(-1);
+      this.thumb = -1;
       feet.clear();
       press();
     };
     addEventListener('blur', lift);
+    const bars = document.querySelector<HTMLElement>('#signal')!;
+    bars.addEventListener('pointerdown', (e) => {
+      bars.setPointerCapture(e.pointerId);
+      this.thumb = e.pointerId;
+    });
+    // The browser would give it the focus, and then the handbrake key would press it.
+    bars.addEventListener('mousedown', (e) => e.preventDefault());
+    // A long press opens a menu on some phones.
+    bars.addEventListener('contextmenu', (e) => e.preventDefault());
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) bars.addEventListener(type, (e) => e.pointerId === this.thumb && (this.thumb = -1));
     addEventListener('blur', () => this.fingers.clear());
     addEventListener('keydown', () => (this.pressed = true), true);
     addEventListener('pointerdown', (e) => {
@@ -286,12 +301,12 @@ export class Input {
   read(dt: number, out: Controls, pace: number): void {
     const { pad, bindings: { pad: button } } = this;
     pad.cross = button;
-    const held = [button.go, button.brake, button.handbrake, button.boost, button.behind].some((b) => pad.value(b) > 0.1);
+    const held = [button.go, button.brake, button.handbrake, button.boost, button.behind, button.board].some((b) => pad.value(b) > 0.1);
     this.busy = this.pressed || this.keys.size > 0 || this.fingers.size > 0 || pad.hits.size > 0 || pad.steer !== 0 || pad.look !== 0 || held;
     this.pressed = false;
     if (this.idle) {
       this.steer = this.throttle = 0;
-      this.behind = false;
+      this.behind = this.board = false;
       this.look = 0;
       Object.assign(out, { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false });
       return;
@@ -312,6 +327,7 @@ export class Input {
     brake = Math.max(brake, pad.value(button.brake));
     hand ||= pad.value(button.handbrake) > 0.5;
     this.behind ||= pad.value(button.behind) > 0.5;
+    this.board = k('board') || this.thumb >= 0 || pad.value(button.board) > 0.5;
     this.look = pad.look;
     if (pad.hits.has(button.reset)) this.onReset();
     if (pad.hits.has(button.view)) this.onView();

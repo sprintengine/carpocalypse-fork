@@ -36,8 +36,15 @@ the vehicles of bots in it at once. When there is no match, or nobody can join i
 everybody votes for the next game. Two small matches become one while people vote in both.
 
 When friends with your code are in a race already, Jump in takes over the vehicle of a bot near the other people, or the own one again for whoever was in that race before. That works until the leader has
-done 70 percent of the way. Leave match brings the party back to a room of its own, and somebody alone to the landing page. In that room Start begins a race without
-anybody else, and any of them can press the card of the game to pick another one. In a game between two teams the people of a party play on the same one, as far as the teams stay equally big.
+done 70 percent of the way. Leave match brings the party back to a room of its own, and somebody alone to the landing page.
+
+The room of a party has no clock. Everybody presses Ready there, a green tick shows who has, and the race starts five seconds after the last one. Until then anybody can take it back.
+A clock of 30 seconds tells people to hurry. It runs from the first one who is ready, and after a race from its end. When it is over nothing starts, and the room goes on waiting.
+The room waits for whoever comes late, and for somebody whose connection was lost, but only for 20 seconds. Whoever is alone starts at once. The card of the game opens the fights and the rules of the party,
+which anybody in it can change between two races: up to ten games, which the party plays in their order, over and over, and how hard the bots play. Whoever goes there or to the garage is not ready any more.
+A party keeps all of this when it comes back from an open match.
+
+In a game between two teams the people of a party play on the same one, as far as the teams stay equally big.
 
 A hit on a wheel knocks that wheel off. You can drive on with three, slower and with a pull to that side, and the wheel is back
 after ten seconds. Losing a second wheel, a very big crash or lying on the roof makes a wreck: the driver flies out, all the wheels
@@ -81,7 +88,7 @@ Tyre chains, the quick charger and the ram plate are free. The others cost dolla
 | | Repair kit | Lost wheels and flat tyres are fixed sooner | No bomb |
 
 The other special moves are twin rockets for the Warhound, which slow down two vehicles ahead, a glide for the Banshee, which stays in the air for much longer, a fire ring for the Reaper, which burns the
-tyres of everyone beside it, a ground slam for the Goliath, which pushes everyone right beside it away, and fire barrels for the Juggernaut, which roll down the road and blow up.
+tyres of everyone beside it, a ground slam for the Goliath, which pushes everyone in front of it and beside it away, and fire barrels for the Juggernaut, which roll down the road and blow up.
 
 Bots pick what suits their temper. The furious ones ram, carry more bombs and push the engine too far. The calm ones take tyres that hold, a big tank and a repair kit. Tanker Heist does not use add-ons, because everybody drives the same there.
 The numbers are in `src/sim/addons.ts`. `npm run balance -- race canyon 200 --addons` gives everybody add-ons by lot, and says how many places each of them is worth.
@@ -157,9 +164,9 @@ even if both of you go over the edge. It waits for you when you are behind, and 
 drive further from the limit, wait for you when they are ahead, ram only when it is too good a chance to miss, and never want revenge. In Carnage they wait for nobody, go to the limit in bends and
 use their boost as soon as they can, except near trees, bumpers and disasters and in Tanker Heist, and in a plain race keep most of their special moves for people instead of each other.
 
-Under the maps you pick how hard the bots play: Easy or Carnage. A party can change it between two races.
+Under the maps you pick how hard the bots play: Easy or Carnage. A party does that where it picks its games.
 
-After a race the results stay up for 30 seconds, and everybody in the room votes for what comes next. There are four cards to
+After a race everybody votes for what comes next, unless they are in a party that has put more than one game in a row. In an open match the results stay up for 30 seconds. A party goes on when all of its people are ready. There are four cards to
 vote for, each a game on a map that suits it: the same game on its next map, two other games, and the same game on one more map. A game with only one or two maps has three other games beside it, and one with a single map comes again on that. Everybody sees who
 wants what, and can change their mind. The vote ends ten seconds before the next race, or three seconds after the last of them has voted, and
 then there are only ten seconds to go. A draw is settled by lot. When nobody votes, the same game goes on with its next map. It all starts sooner when everybody presses Start now.
@@ -358,6 +365,7 @@ On the bike the yard offers the ways to ride from `src/sim/ride.ts`. The game it
 | Special move | Q | X | The ring with a picture, above the boost |
 | Look behind, while held | C | Y | Only without the automatic gas |
 | Change the camera | F | Click the right stick | |
+| See everybody's place and ping, while you hold it | Tab | View | The bars at the top right, online |
 | Look around, while held | | Right stick | |
 | Back to the road | R | D-pad down | ↺ |
 | Settings | Escape | Menu | The button beside ♪ |
@@ -375,9 +383,12 @@ Graphics has five presets and Auto, which never picks Extreme by itself. Auto st
 where every part of the picture can be picked by itself, starting from any preset. It keeps your choices when you try a preset and come back. It has everything that a camera or a screen adds, most of it in several strengths: four kinds of anti-aliasing (MSAA, FXAA, SMAA and TAA), ambient occlusion, bloom, depth of field, motion blur, chromatic aberration, vignette, lens flare, film grain, light from fire and explosions, light through leaves, upscaling as in FSR 1, tone mapping, colours and the field of view. Most effects change at once. View distance, textures, anisotropic filtering, plants, tyre tracks, vehicles,
 the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. The game draws at most about 60 pictures per second, which keeps a laptop cool, and Frames per second changes that. Extreme has no limit. In menus that nobody touches, and beside another window, 30 are enough, and the landing page stands still after a minute. Show FPS, also on the page of the graphics, puts the frames per second on the screen, and how many milliseconds the graphics card needs for each where the browser tells. At 60 per second it has 16. In a race with friends it shows, in place of their size, the ping (how long a message takes to the server and back), and the longest wait for news from the server in the last ten seconds.
 
+In a race with others, three bars at the top right say how good your connection is: three for a ping below 90 milliseconds, two below 180, and one above that. They blink red when nothing has come for
+more than a second. The race goes on meanwhile, so a message about it comes only after five seconds without a connection. The list of everybody has the ping of each of them as a number.
+
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
 D-pad moves around to every button, A says yes and B goes back. A line at the bottom of every menu says what the buttons do there. In the settings LB and RB go from page to page, up and down from row to row, and left and right change what is in the row. LB and RB jump from group to group in the custom graphics. Names and codes are spelled on a keyboard on the screen, where X deletes and Menu is done. While you watch others, B goes to the results, and A to the next one or, where there is a button for it, to the next race. On a keyboard Backspace goes to the results, Enter presses the yellow button and any other key goes to the next one. On the cards A goes on from the game to the map, and from there to the yellow button. From the cards on Menu always means the yellow button, and on the landing page it opens the settings, as Y does there and on the results. LB and RB change the map on the cards. In the garage left and right change the vehicle, and up and down go to the other buttons. X changes your vehicle in a room and opens the parts in the garage, Y opens the add-ons there, where LB and RB go from slot to slot and X buys what you are trying on, and View turns
-the sound off. On a PlayStation pad A, B, X and Y are ✕, ○, □ and △, LB and RB are L1 and R1, LT and RT are L2 and R2, View is Create, and Menu is Options. On a phone the pedals go away until you touch the screen.
+the sound off everywhere but in a race. On a PlayStation pad A, B, X and Y are ✕, ○, □ and △, LB and RB are L1 and R1, LT and RT are L2 and R2, View is Create, and Menu is Options. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.
 
@@ -443,6 +454,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/net/` connects friends. The server runs the whole race with the bots and decides the places. Each person's device
   drives their own vehicle, so steering has no delay, and every screen simulates the others between messages.
 - `src/sim/glide.ts` hides big corrections after a hold-up. The vehicle jumps to where it belongs, and its picture glides there.
+- `src/plan.ts` is the screen for the games and the rules of a party. Each rule is one entry in its list.
 - `src/net/hall.ts` holds everybody who is online: the parties, the open matches, and the way from one to the other.
   `src/net/room.ts` is one room or one match. A party always moves as a whole.
 - `server/` is the Node program that serves the page and runs the hall. `door.ts` is what the internet can reach, with its limits.

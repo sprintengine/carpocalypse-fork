@@ -2,22 +2,22 @@ import { BUTTON, type Make } from './pad';
 import { TEXT } from './text';
 
 /** Everything that somebody can do in a race, in the order of the settings. */
-export const ACTIONS = ['go', 'brake', 'left', 'right', 'handbrake', 'boost', 'bomb', 'move', 'behind', 'view', 'reset'] as const;
+export const ACTIONS = ['go', 'brake', 'left', 'right', 'handbrake', 'boost', 'bomb', 'move', 'behind', 'view', 'reset', 'board'] as const;
 export type Action = (typeof ACTIONS)[number];
 type Of<T> = Record<Action, T>;
 /** Every action has one key and one button of its own. */
 export interface Bindings { keys: Of<string>; pad: Of<number> }
 
 export const USUAL: Bindings = {
-  keys: { go: 'KeyW', brake: 'KeyS', left: 'KeyA', right: 'KeyD', handbrake: 'Space', boost: 'Shift', bomb: 'KeyE', move: 'KeyQ', behind: 'KeyC', view: 'KeyF', reset: 'KeyR' },
-  pad: { go: BUTTON.RT, brake: BUTTON.LT, left: BUTTON.LEFT, right: BUTTON.RIGHT, handbrake: BUTTON.B, boost: BUTTON.LB, bomb: BUTTON.A, move: BUTTON.X, behind: BUTTON.Y, view: BUTTON.RS, reset: BUTTON.DOWN },
+  keys: { go: 'KeyW', brake: 'KeyS', left: 'KeyA', right: 'KeyD', handbrake: 'Space', boost: 'Shift', bomb: 'KeyE', move: 'KeyQ', behind: 'KeyC', view: 'KeyF', reset: 'KeyR', board: 'Tab' },
+  pad: { go: BUTTON.RT, brake: BUTTON.LT, left: BUTTON.LEFT, right: BUTTON.RIGHT, handbrake: BUTTON.B, boost: BUTTON.LB, bomb: BUTTON.A, move: BUTTON.X, behind: BUTTON.Y, view: BUTTON.RS, reset: BUTTON.DOWN, board: BUTTON.VIEW },
 };
 /** The buttons of a gamepad before December 28, 2026. The boost was beside the gas then, so one finger had to do both. */
 const BEFORE: Of<number> = { ...USUAL.pad, handbrake: BUTTON.A, boost: BUTTON.RB, bomb: BUTTON.LB, behind: BUTTON.B, reset: BUTTON.Y };
 /** What the browser keeps says which buttons were the usual ones when it was written. */
 const SINCE = 2;
 /** The actions that came later than the others. */
-const NEW: Action[] = ['bomb', 'move', 'view'];
+const NEW: Action[] = ['bomb', 'move', 'view', 'board'];
 /** The arrows drive as well, unless somebody has given one of them to an action. */
 const ARROWS: Partial<Record<string, Action>> = { ArrowUp: 'go', ArrowDown: 'brake', ArrowLeft: 'left', ArrowRight: 'right' };
 
@@ -30,8 +30,8 @@ export const actionOf = (keys: Of<string>, code: string): Action | undefined =>
 /** Ctrl, Alt and the like are not here, because the browser would take the key that is pressed together with them. */
 const KEYS = /^(Key[A-Z]|Digit\d|Numpad\w+|Arrow(Up|Down|Left|Right)|Shift|Space|Enter|Tab|Backspace|Insert|Delete|Home|End|Page(Up|Down)|Minus|Equal|Bracket(Left|Right)|Backslash|IntlBackslash|Semicolon|Quote|Backquote|Comma|Period|Slash)$/;
 export const isKey = (key: unknown): boolean => typeof key === 'string' && KEYS.test(key);
-/** View turns the sound off and Menu opens the settings, so they are not free. */
-export const isButton = (b: unknown): boolean => Number.isInteger(b) && (b as number) >= 0 && (b as number) <= BUTTON.RIGHT && b !== BUTTON.VIEW && b !== BUTTON.MENU;
+/** Menu opens the settings, so it is not free. View turns the sound off, but only in the menus. */
+export const isButton = (b: unknown): boolean => Number.isInteger(b) && (b as number) >= 0 && (b as number) <= BUTTON.RIGHT && b !== BUTTON.MENU;
 
 /** Gives a key or a button to an action. Whatever had it before gets the old one, so nothing is ever left without. */
 export function bind<T>(all: Of<T>, action: Action, to: T): Of<T> {
