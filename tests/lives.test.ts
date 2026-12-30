@@ -176,7 +176,8 @@ for (const [what, map] of [['wreck', 'canyon'], ['lava', 'cauldron']] as const) 
     const { net, friends: [a] } = racing([HOME, WIFI], map, undefined, 'hardcore');
     const c = new Friend(net, HOME, 'bike');
     c.link.open(a.link.lobby!.code);
-    net.run(2);
+    // Only after the start can anybody move.
+    net.run(4);
     const server = serverOf(net);
     for (const r of server.racers.slice(2)) hurt[what](server, r.id);
     net.run(0.2);
