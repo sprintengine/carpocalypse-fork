@@ -17,9 +17,6 @@ const MOST = 2;
 const HARD = { least: 2.5, full: 9 };
 /** Bots shrug off most of what other bots do to them. */
 const KIN = 0.22;
-/** Anger gives them this much boost at once, and fills it all up again in so many seconds. */
-const WIND = 0.6;
-const REFILL = 8;
 
 /**
  * Keeps the feuds. A bot that is rammed or bombed may see red, and the hotter its temper is, the more often it does. Then it
@@ -53,7 +50,6 @@ export class Feuds {
   /** From now on they are after somebody. */
   start(r: Racer, at: number): void {
     r.fury = { at, left: LASTS };
-    r.fuel = Math.max(r.fuel, WIND);
     this.race.events.push({ type: 'rage', id: r.id, at });
   }
 
@@ -66,10 +62,7 @@ export class Feuds {
       if (r.fury) {
         const prey = race.racers[r.fury.at];
         // Being a wreck does not calm anybody down, and it takes nothing off the time that they have.
-        if (this.fit(r)) {
-          r.fury.left -= dt;
-          r.fuel = Math.min(1, r.fuel + dt / REFILL);
-        }
+        if (this.fit(r)) r.fury.left -= dt;
         // A wreck of the other one is revenge enough.
         if (r.fury.left <= 0 || !racing(r) || !this.fit(prey) || !racing(prey) || !this.near(r, prey)) {
           r.fury = null;

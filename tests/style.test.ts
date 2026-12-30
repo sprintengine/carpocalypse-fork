@@ -254,3 +254,24 @@ test('a full boost lasts longest on a truck and is fastest on a bike', () => {
   expect(bike.seconds).toBeLessThan(jeep.seconds);
   expect(bike.top).toBeGreaterThan(jeep.top);
 });
+
+test('a bot gets no boost for free, not even when it wants revenge', () => {
+  const race = new Race(track, ['jeep'], 3, 3);
+  for (const r of race.racers) r.fuel = 0;
+  while (race.time < 1) race.step();
+  const angry = race.racers.find((r) => r.mind)!;
+  race.feuds.start(angry, 0);
+  let paid = 0;
+  for (let i = 0; i < 600; i++) {
+    const was = race.racers.map((r) => r.fuel);
+    race.events = [];
+    race.step();
+    for (const r of race.racers) {
+      if (r.fuel <= was[r.id]) continue;
+      paid++;
+      expect(race.events.some((e) => (e.type === 'style' || e.type === 'pickup') && e.id === r.id), `${r.id} got a boost for nothing`).toBe(true);
+    }
+  }
+  expect(paid).toBeGreaterThan(0);
+  race.dispose();
+});

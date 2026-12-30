@@ -160,8 +160,10 @@ test('a furious bot catches the person who rammed it, and is content once they a
   alone(race, me, tank);
   put(race, me, 330, 0, 14);
   put(race, tank, 290, 3, 14);
+  const had = tank.fuel;
   race.feuds.start(tank, 0);
-  expect(tank.fuel).toBeGreaterThan(0.5);
+  // Anger gives nobody any boost.
+  expect(tank.fuel).toBe(had);
   let hit = false;
   for (let t = 0; t < 12 && !hit; t += DT) {
     me.controls.throttle = 0.35;

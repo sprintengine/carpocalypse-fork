@@ -21,8 +21,6 @@ const BOLD: readonly Way[] = ['air', 'slide', 'pass', 'exit', 'landing'];
 const LEAST = { air: 0.9, slide: 15 };
 /** The back slips out in every hard bend. That earns nothing until the nose points further away from the way they go than the steering alone can turn it, as a sine. */
 const ANGLE = 0.62;
-/** Bots do no tricks, so they get their boost over time: a full one takes this many seconds. */
-const TRICKLE = 28;
 /** Whoever rams somebody with the boost on hits this many times as hard, up to so many metres a second on top. */
 const BLAST = { times: 2, most: 10, lift: 0.25 };
 
@@ -139,7 +137,6 @@ export class Style {
       if (time <= 0 || !racing(r)) continue;
       const v = r.vehicle;
       const d = this.doing[r.id];
-      if (r.bot && !r.remote && !v.heat) r.fuel = Math.min(1, r.fuel + dt / TRICKLE);
       const well = v.crewed && !r.burn && v.up.y > 0.6;
       if (v.impact > 2.2) d.hitAt = time;
       this.fly(r, d, at[r.id], well);

@@ -108,7 +108,7 @@ because a landing at the wrong angle costs speed.
 Blue strips on the road give a short burst of speed. Orange ones lie before the widest jumps, and push a car much harder. You also earn a boost of your own by
 driving boldly: with long jumps, long slides, close passes and by ramming people. A truck's boost lasts longer, and a
 bike's is short but much faster. The tanker carries the most of all. You choose when to use it, and a
-ram with the boost on hits twice as hard. Bots do that too, and they go for people first. The first
+ram with the boost on hits twice as hard. Bots do that too, and they go for people first. They earn all of their boost, as you do. The first
 three end up on a podium, beside awards for things like the longest jump.
 
 In a race a bomb comes from the road, where it glows green, or from the bomb rack, which carries two. In games without things to pick up everybody has one for the whole round. Dropping it costs no boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
