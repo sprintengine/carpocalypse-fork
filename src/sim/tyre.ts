@@ -2,7 +2,7 @@ import { clamp, lerp } from './noise';
 import type { VehicleKind } from './vehicle';
 
 /**
- * Rally Pro, which is how people drive cars. Nothing here decides how far a car slides. Each wheel turns at a speed of its own,
+ * Rally Pro, which is how everybody drives cars in a race, and people everywhere. Nothing here decides how far a car slides. Each wheel turns at a speed of its own,
  * which the engine, the brakes and the ground change, and it pushes against the ground the way that it slips. The weight
  * moves through the springs. What the car does follows from that, so it can also spin round.
  * Most people drive with keys or thumbs, so the tyres are good and the engine holds back before the wheels only spin.

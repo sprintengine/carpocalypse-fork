@@ -79,6 +79,8 @@ export type Wheel = Plan & { kind: 'wheel'; /** When it gets to the road. */ joi
 /** The train of the map. It begins with the last lap, and the train jumps the rails the next time that it gets to the first crossing. `railway.ts` decides whom it hits. */
 export type Derailing = Plan & { kind: 'train' };
 
+/** Bots stay so many metres behind the big wheel if they would only get past it on the last metres before it leaves the road. */
+const NEAR = { gap: 14, end: 30 };
 /** Something counts as fast from this speed on, in metres per second. Whoever drives slower into a tree that lies there only stops. */
 const FAST = 8;
 /** How fast the big wheel pushes aside whoever only touches it. */
@@ -570,8 +572,9 @@ export class Calamity {
     if (!now) return lane;
     const ahead = dot(sub(now.a, pos), fwd);
     if (ahead < -4 || ahead > 110) return lane;
-    // They look at where it will be when they meet it.
-    const a = plan.at(this.age + clamp(ahead / (Math.max(5, speed) + (plan.kind === 'boulder' ? 16 : 0)), 0, 3))?.a ?? now.a;
+    // They look at where it will be when they are beside it. It may come towards them, or roll across the road.
+    let { a } = now;
+    for (let t = 0; t < 3 && dot(sub(a, pos), fwd) + now.r / 2 > Math.max(5, speed) * t; t += 0.1) a = plan.at(this.age + t)?.a ?? a;
     const { p } = track.net ? track.locateOn(a.x, a.y, a.z, r.s, r.route) : track.locate(a.x, a.y, a.z, r.s, 120);
     const there = (a.z - p.z) * p.tx - (a.x - p.x) * p.tz;
     if (Math.abs(there) > p.half + now.r) return lane;
@@ -585,7 +588,7 @@ export class Calamity {
   /** They pass the big wheel on the side where the road has more room, and stay on that side while they are next to it. */
   private aside(r: Racer, lane: number): number {
     const now = rollAt(this.age);
-    if (!now || now.sunk || r.finishedAt !== null || r.route.samples[0].half < 7 || !this.sees(r)) return lane;
+    if (!now || now.sunk || r.finishedAt !== null || this.race.track.sampleAt(r.route, r.s).half < 7 || !this.sees(r)) return lane;
     const { pos, fwd, speed, spec } = r.vehicle;
     const ahead = (now.x - pos.x) * fwd.x + (now.z - pos.z) * fwd.z;
     if (ahead < -10 || ahead > 80) return lane;
@@ -614,8 +617,21 @@ export class Calamity {
     return right ? Math.max(lane, need[1]) : Math.min(lane, -need[0]);
   }
 
+  /** How fast they may go behind the big wheel. Where it is about to roll off the road it cuts across, so nobody passes it there. */
+  private behind(r: Racer): number {
+    const now = rollAt(this.age);
+    if (!now || now.sunk || r.finishedAt !== null || !r.route.name.startsWith('main') || !this.sees(r)) return Infinity;
+    const { pos, fwd, speed } = r.vehicle;
+    const ahead = (now.x - pos.x) * fwd.x + (now.z - pos.z) * fwd.z;
+    if (ahead < 4 || ahead > 60 || Math.hypot(now.x - pos.x, now.z - pos.z) > 70) return Infinity;
+    const meets = r.s + (speed * ahead) / Math.max(4, speed - WHEEL.pace);
+    if (r.s > WHEEL.leaves + NEAR.end || meets < WHEEL.leaves - NEAR.end) return Infinity;
+    return WHEEL.pace + Math.max(-4, (ahead - NEAR.gap) * 0.5);
+  }
+
   /** The most speed that a bot should have now. */
   most(r: Racer): number {
+    if (this.plan.kind === 'wheel' && this.since !== null) return this.behind(r);
     if (this.since === null || !this.plan.shut || r.finishedAt !== null || !this.sees(r)) return Infinity;
     const { from, to, room } = this.plan.shut(r.route);
     const left = to - this.age;

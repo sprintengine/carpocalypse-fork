@@ -251,9 +251,11 @@ test('in carnage a bot waits for nobody, and in an easy race it waits for people
     const r = race.racers[idOf('Marge')];
     r.progress = race.racers[0].progress + 200;
     race.step();
-    const { boost } = r.vehicle;
+    // They have the car of everybody else, so all that changes is how much they give.
+    expect(r.vehicle.boost).toBe(1);
+    const effort = race['bots']['effort'][r.id];
     race.dispose();
-    return boost;
+    return effort;
   };
   expect(pace('carnage')).toBe(1);
   expect(pace('easy')).toBeLessThan(0.8);
@@ -325,9 +327,10 @@ test('a bot that is put back beside a branch stays on the main road, also after 
 });
 
 test('the crowd stays on the road after the start, on slippery roads too', () => {
-  for (const [map, most] of [['snowpark', 5], ['canyon', 1.5]] as const) {
+  // A single bump at the first bend can take three of them along, so it looks at several starts.
+  for (const [map, most, starts] of [['snowpark', 5, 3], ['canyon', 1.5, 8]] as const) {
     let off = 0;
-    for (const seed of [1, 2, 3]) {
+    for (let seed = 1; seed <= starts; seed++) {
       const race = new Race(trackOf(map), [], seed);
       const back = new Set<number>();
       while (race.time < 17) {
@@ -338,7 +341,7 @@ test('the crowd stays on the road after the start, on slippery roads too', () =>
       off += back.size;
       race.dispose();
     }
-    expect(off / 3, map).toBeLessThan(most);
+    expect(off / starts, map).toBeLessThan(most);
   }
 });
 

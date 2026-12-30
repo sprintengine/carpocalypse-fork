@@ -288,7 +288,7 @@ export class Vehicle {
   dazed = 0;
   /** The wheels that have come off, with one bit for each. */
   lost = 0;
-  /** A bot that is catching up gets a little more than 1, and one that is far ahead gets a little less. */
+  /** How hard the engine pulls and how fast it goes at most, compared with normal. In a race it is the same for everybody. */
   boost = 1;
   /** How fast the rules of the game let it go, with a boost or without, compared with normal. */
   limit = 1;
@@ -339,9 +339,9 @@ export class Vehicle {
   askew = 0;
   /** Another way to steer. Only the test yard sets it. */
   feel: Feel | null = null;
-  /** How somebody rides a bike, on the tyres of Rally Pro. Without it, a bike goes the simpler way of the bots. */
+  /** How somebody rides a bike, on the tyres of Rally Pro. Without it, a bike goes the simpler way that bots still have in the arena games. */
   ride: Ride | null = null;
-  /** Rally Pro: the tyres alone decide. It is how people drive cars. Bikes, and the bots, drive the other way. */
+  /** Rally Pro: the tyres alone decide. It is how everybody drives cars in a race, and people everywhere. Bikes, and the bots in the arena games, drive the other way. */
   get pro(): boolean {
     return this.tyred;
   }
@@ -468,7 +468,7 @@ export class Vehicle {
     ];
   }
 
-  /** How much faster than normal their own boost makes them. Bots are light, and would fly past every landing with all of a golden one. */
+  /** How much faster than normal their own boost makes them. The bots of the arena games are light, and would fly past every landing with all of a golden one. */
   private get ownTop(): number {
     const { top } = this.spec.boost;
     if (!this.golden) return top;

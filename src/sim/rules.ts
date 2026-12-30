@@ -196,7 +196,7 @@ export abstract class Rules {
     return false;
   }
 
-  /** The same for everybody: bots are as fast as they are, and nobody bears a grudge. In a race they keep up with the people, which is of no use where people do not race. */
+  /** The same for everybody: bots are as fast as they are, and nobody bears a grudge. In an easy race they wait for the people, which is of no use where people do not race. */
   get even(): boolean {
     return false;
   }

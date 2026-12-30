@@ -605,13 +605,13 @@ test.each(KINDS)('a golden boost makes a %s of a person faster than a normal one
   expect(gold - plain, `${plain} and ${gold}`).toBeGreaterThan(3);
 });
 
-test('a bot gets less out of a golden boost, because it is light', () => {
+test('in a race a bot gets as much out of a golden boost as a person', () => {
   const race = new Race(trackOf('canyon'), ['jeep'], 1, 3, 2);
   step(race, 0.1);
   for (const r of race.racers) r.vehicle.golden = true;
   const [me, bot] = race.racers.map((r) => r.vehicle['ownTop']);
   expect(me).toBe(1.5);
-  expect(bot).toBeLessThan(1.4);
+  expect(bot).toBe(1.5);
   race.dispose();
 });
 

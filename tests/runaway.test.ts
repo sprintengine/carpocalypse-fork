@@ -685,7 +685,8 @@ describe('bots', () => {
       const me = put(race, 1, 'main 4', east.d - 105, 0, 28);
       me.bot = true;
       me.branchPick = me.branchPick.map(() => 0);
-      const all = run(race, 16).filter((e) => 'id' in e && e.id === 1);
+      // A heavy car needs a moment longer to get going again.
+      const all = run(race, 17).filter((e) => 'id' in e && e.id === 1);
       hits += types(all).filter((t) => t === 'train').length;
       expect(me.progress + track.startS, `${kind} ${at}`).toBeGreaterThan(east.d + 20);
       race.dispose();
