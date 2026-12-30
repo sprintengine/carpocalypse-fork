@@ -13,8 +13,8 @@ import { LAYER } from './surface';
 
 /** A vast desert late in the afternoon: a golden sun, a hazy horizon, and shade that is blue and violet. */
 export const SAND = {
-  haze: '#dbcabb', fog: [110, 1000] as [number, number], sun: ['#ffd3a0', 4.9] as [string, number],
-  above: '#a9b8dc', below: '#bd9472', ambient: 1.25, shine: 0.5, bloom: 0.2, garage: 1.15, shafts: 0.45, heat: 0.4,
+  haze: '#e6cbb4', fog: [110, 1000] as [number, number], sun: ['#ffc684', 4.9] as [string, number],
+  above: '#a3b2f2', below: '#d99a68', ambient: 1.25, shine: 0.5, bloom: 0.2, garage: 1.15, shafts: 0.45, heat: 0.4,
 };
 
 const { PI, cos, sin, abs, sign, min, max, hypot, atan2, floor } = Math;
@@ -62,18 +62,18 @@ export function dunesGround(track: Track): TileLook {
         // Small ripples and wide ones, which bend a little and are missing here and there.
         float bent = (fb(p * 0.16) - 0.5) * 7.0 + (n1 - 0.5) * 1.6;
         float small1 = ripple(dot(p, WIND) * 1.25 + bent) * smoothstep(0.34, 0.56, fb(p * 0.11 + 3.0)), wide = ripple(dot(p, WIND + vec2(0.12, 0.2)) * 0.22 + bent * 0.35);
-        vec3 col = mix(vec3(0.70,0.55,0.41), vec3(0.85,0.70,0.53), clamp(n1 * 0.35 + big * 0.65 + (vW.y - 13.0) * 0.05, 0.0, 1.0)) * (1.0 + dSand.w * 0.22) * hSand;
+        vec3 col = mix(vec3(0.83,0.60,0.36), vec3(0.95,0.74,0.47), clamp(n1 * 0.35 + big * 0.65 + (vW.y - 13.0) * 0.05, 0.0, 1.0)) * (1.0 + dSand.w * 0.22) * hSand;
         // The sides that look away from the sun are blue and violet, and the crests are bright, so that dunes can be read from far away.
         float sun = dot(normalize(up * vec3(1.7, 1.0, 1.7)), vec3(${SUN_DIR.toArray().map(n).join()}));
         float lee = smoothstep(0.50, 0.12, sun), crest = smoothstep(0.22, 0.75, vKind.w);
-        col *= mix(vec3(1.0), vec3(0.70,0.69,0.82), lee * 0.85) * mix(1.0, 1.13, smoothstep(0.60, 0.80, sun));
-        col = mix(col, vec3(0.92,0.80,0.64), crest * (1.0 - lee) * 0.55);
+        col *= mix(vec3(1.0), vec3(0.66,0.62,0.88), lee * 0.85) * mix(1.0, 1.13, smoothstep(0.60, 0.80, sun));
+        col = mix(col, vec3(1.0,0.86,0.62), crest * (1.0 - lee) * 0.55);
         col *= 1.0 + small1 * 0.085 + wide * 0.045;
 
         // Many tyres have packed the sand on the ways, and pressed darker lines into it.
         float worn = smoothstep(0.35, 0.75, vMask.x + (big - 0.5) * 0.5) * 0.85, wob = (fb(p * 0.07) - 0.5) * 2.6, ruts = 0.0;
         for (int i = 0; i < 3; i++) { float c = 0.9 + float(i) * 2.2; ruts = max(ruts, 1.0 - smoothstep(0.22, 0.62, abs(abs(vA + wob) - c))); }
-        vec3 packed1 = mix(vec3(0.56,0.44,0.33), vec3(0.70,0.56,0.43), n1 * 0.6 + n2 * 0.4) * (1.0 - ruts * (0.17 + 0.09 * step(0.5, fract(vA * 2.0 + dot(p, vec2(1.7, 1.3)))) * (1.0 - smoothstep(20.0, 60.0, far))));
+        vec3 packed1 = mix(vec3(0.66,0.45,0.27), vec3(0.78,0.57,0.36), n1 * 0.6 + n2 * 0.4) * (1.0 - ruts * (0.17 + 0.09 * step(0.5, fract(vA * 2.0 + dot(p, vec2(1.7, 1.3)))) * (1.0 - smoothstep(20.0, 60.0, far))));
         col = mix(col, packed1 * mix(vec3(1.0), vec3(0.74,0.70,0.90), lee * 0.7), worn);
 
         // The bed of the river is clay that has dried into plates, with sand in some of the cracks.
@@ -82,7 +82,7 @@ export function dunesGround(track: Track): TileLook {
         if (bed + fwidth(bed) > 0.0) {
           plates = stones(p * 0.36 + (n1 - 0.5) * 0.7, stepFlat() * 0.36); bits = stones(p * 0.95 + 5.0, stepFlat() * 0.95);
           float gap = 1.0 - smoothstep(0.015, 0.085, plates.x), hair = (1.0 - smoothstep(0.0, 0.07, bits.x)) * (1.0 - smoothstep(30.0, 80.0, far));
-          vec3 clay = mix(vec3(0.54,0.44,0.36), vec3(0.74,0.63,0.53), plates.y * 0.55 + n1 * 0.45) * (1.0 + smoothstep(0.22, 0.08, plates.x) * 0.16);
+          vec3 clay = mix(vec3(0.60,0.43,0.33), vec3(0.80,0.64,0.51), plates.y * 0.55 + n1 * 0.45) * (1.0 + smoothstep(0.22, 0.08, plates.x) * 0.16);
           clay = mix(clay, vec3(0.29,0.17,0.13), max(gap, hair * 0.45) * smoothstep(0.62, 0.45, fb(p * 0.10 + 8.0, stepFlat() * 0.10)));
           clay *= 1.0 - ruts * worn * 0.10;
           col = mix(col, clay, bed);
@@ -95,8 +95,8 @@ export function dunesGround(track: Track): TileLook {
         vec2 span = mix(vec2(2.4, 1.7), vec2(6.2831853 * mid / max(4.0, floor(mid / 1.8) * 8.0), 1.8), ringed), rim = min(sq, 1.0 - sq) * span;
         float edge = min(rim.x, rim.y), seam = 1.0 - smoothstep(0.03, 0.12, edge + (n2 - 0.5) * 0.10), tone = texture2D(uTile, si * 0.137 + 0.05).b;
         float paved = smoothstep(0.35, 0.55, vKind.y + (n1 - 0.5) * 0.4) * smoothstep(0.60, 0.50, fb(p * 0.10 + 2.0) * 0.75 + n1 * 0.25 + tone * 0.06) * (1.0 - step(0.26, steep));
-        vec3 floor1 = mix(vec3(0.58,0.48,0.38), vec3(0.82,0.71,0.57), tone * 0.55 + n2 * 0.45);
-        floor1 = mix(floor1, vec3(0.52,0.33,0.26), ringed * step(0.5, fract(si.y * 0.5)) * 0.45);
+        vec3 floor1 = mix(vec3(0.66,0.49,0.35), vec3(0.93,0.77,0.56), tone * 0.55 + n2 * 0.45);
+        floor1 = mix(floor1, vec3(0.62,0.30,0.20), ringed * step(0.5, fract(si.y * 0.5)) * 0.45);
         floor1 = mix(floor1, vec3(0.52,0.36,0.26), seam * 0.85);
         col = mix(col, floor1 * (1.0 - ruts * worn * 0.12), paved);
 
@@ -110,7 +110,7 @@ export function dunesGround(track: Track): TileLook {
         vec2 g = vec2(dot(p, WIND), dot(p, vec2(-WIND.y, WIND.x)));
         float gust = texture2D(uTile, vec2(g.x * 0.010 - uT * 0.085, g.y * 0.085)).r * 0.6 + texture2D(uTile, vec2(g.x * 0.021 - uT * 0.13, g.y * 0.19 + 0.4)).r * 0.4;
         gust = smoothstep(0.55, 0.72, gust) * smoothstep(0.40, 0.62, texture2D(uTile, p * 0.004 - uT * 0.004).r) * (1.0 - smoothstep(120.0, 240.0, far));
-        col = mix(col, vec3(0.92,0.80,0.63), gust * 0.42 * (1.0 - r));
+        col = mix(col, vec3(1.0,0.84,0.60), gust * 0.42 * (1.0 - r));
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
         float loose = (1.0 - worn * 0.8) * (1.0 - bed) * (1.0 - paved) * (1.0 - r);
         // Now and then a grain of quartz catches the sun.

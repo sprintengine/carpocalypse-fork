@@ -10,9 +10,9 @@ import { weld } from './weld';
 
 /** The look of a volcano: crusted lava, black basalt, a wet dark road and a sky full of amber smoke. */
 export const HELL = {
-  haze: '#5a4034', fog: [60, 1100] as [number, number], sun: ['#ffd4ac', 3.4] as [string, number],
+  haze: '#6b3110', fog: [60, 1100] as [number, number], sun: ['#ffcf9c', 2.7] as [string, number],
   /** The light from above is dim smoke, and the light from below is lava. */
-  above: '#9c8a7c', below: '#ea7436', ambient: 1.25, shine: 0.75, bloom: 0.42, garage: 2.4, shafts: 0, heat: 1,
+  above: '#a87c56', below: '#ff6a24', ambient: 0.75, shine: 0.42, bloom: 0.42, garage: 2.4, shafts: 0, heat: 1,
 };
 
 /** Adds light to the picture, and leaves alone what the ground wrote in the alpha for film.ts. */
@@ -194,7 +194,7 @@ export function hellGround(track: Track): TileLook {
         }
         // A pale worn line along both edges. People steer by it, also on a small screen.
         float edge = ${open ? '0.0' : '1.0'} * smoothstep(-1.15, -1.0, off + (n2 - 0.5) * 0.2) * (1.0 - smoothstep(-0.55, -0.4, off + (n2 - 0.5) * 0.2));
-        col = mix(col, vec3(0.66,0.60,0.52), edge * (0.45 + 0.5 * smoothstep(0.3, 0.5, n2)));
+        col = mix(col, vec3(0.86,0.72,0.52), edge * (0.45 + 0.5 * smoothstep(0.3, 0.5, n2)));
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
 
         // Thin cracks glow through the crust. The lava itself has far more light than this.
@@ -304,11 +304,11 @@ export function hellSky(): THREE.Group {
       float a = puff(p + bend * 0.05), b = puff(p * 1.9 + bend * 0.08 + 0.4 - uT * 0.0008);
       float thick = smoothstep(0.30, 0.56, a * 0.6 + b * 0.4);
       float rim = smoothstep(0.30, 0.46, a) * (1.0 - smoothstep(0.46, 0.60, a));
-      vec3 glow = mix(vec3(0.60, 0.29, 0.13), vec3(0.20, 0.120, 0.082), smoothstep(0.05, 0.5, up));
-      vec3 smoke = mix(vec3(0.115, 0.082, 0.070), vec3(0.038, 0.032, 0.031), smoothstep(0.05, 0.5, up));
-      vec3 c = mix(glow, smoke, thick) + vec3(0.20, 0.085, 0.028) * rim * b;
-      c = mix(vec3(0.34, 0.180, 0.105), c, smoothstep(0.02, 0.2, up));
-      c = mix(vec3(0.102, 0.051, 0.034), c, smoothstep(-0.05, 0.03, d.y));
+      vec3 glow = mix(vec3(0.95, 0.42, 0.035), vec3(0.50, 0.17, 0.015), smoothstep(0.05, 0.5, up));
+      vec3 smoke = mix(vec3(0.17, 0.072, 0.022), vec3(0.030, 0.017, 0.012), smoothstep(0.05, 0.5, up));
+      vec3 c = mix(glow, smoke, thick) + vec3(0.40, 0.14, 0.012) * rim * b;
+      c = mix(vec3(0.50, 0.19, 0.030), c, smoothstep(0.02, 0.2, up));
+      c = mix(vec3(0.145, 0.031, 0.005), c, smoothstep(-0.05, 0.03, d.y));
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -330,9 +330,9 @@ export function hellSky(): THREE.Group {
           if (vP.y > top) discard;
           vec2 w = vec2(a * 30.0, vP.y * 0.0022);
           float n = textureLod(uTile, w + textureLod(uTile, w * 0.6, 0.0).r * 0.1, 1.0).r * 0.6 + textureLod(uTile, w * vec2(3.0, 2.0), 1.0).r * 0.4;
-          vec3 rock = mix(vec3(0.006, 0.004, 0.003), vec3(0.050, 0.032, 0.024), smoothstep(0.32, 0.68, n));
+          vec3 rock = mix(vec3(0.006, 0.004, 0.003), vec3(0.060, 0.026, 0.013), smoothstep(0.32, 0.68, n));
           float mist = mix(0.62, 0.10, ${dark.toFixed(2)}) + 0.75 * smoothstep(${(high * 0.42).toFixed(1)}, -30.0, vP.y + (n - 0.5) * 60.0);
-          gl_FragColor = vec4(mix(rock, vec3(0.102, 0.051, 0.034) * 1.15, clamp(mist, 0.0, 1.0)), 1.0);
+          gl_FragColor = vec4(mix(rock, vec3(0.145, 0.031, 0.005) * 1.15, clamp(mist, 0.0, 1.0)), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

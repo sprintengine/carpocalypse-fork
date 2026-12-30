@@ -6,7 +6,7 @@ import { onto } from './roadside';
 import { noiseTile } from './rock';
 
 /** The colours of what people have built here. */
-export const TONE = { wood: '#77604b', dark: '#4e3e32', pale: '#a08a6f', iron: '#2e2b2d', rust: '#8d4326', steel: '#5d808e', stone: '#a98a72', stone2: '#8d6d59', white: '#f4ead6', red: '#c62b1c', yellow: '#ffc21f', brass: '#e0a13a', black: '#1d1b1e' } as const;
+export const TONE = { wood: '#8a5f3c', dark: '#5b3b25', pale: '#b98f62', iron: '#2e2b2d', rust: '#8d4326', steel: '#5d808e', stone: '#c98d63', stone2: '#a9694a', white: '#f4ead6', red: '#c62b1c', yellow: '#ffc21f', brass: '#e0a13a', black: '#1d1b1e' } as const;
 
 /** The rails at a distance along them, for `onto` and `off`. */
 export const railAt = (u: number): { x: number; y: number; z: number; tx: number; tz: number } => ({ ...onRails(u), y: RAIL_Y });

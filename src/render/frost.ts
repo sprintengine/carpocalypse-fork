@@ -10,8 +10,8 @@ import { LAYER, wetness } from './surface';
 
 /** Low winter light: a cold blue shade and a warm sun. */
 export const FROST = {
-  haze: '#c2ced8', fog: [150, 1150] as [number, number], sun: ['#ffe2bd', 3.9] as [string, number],
-  above: '#aec3dd', below: '#c4cdd8', ambient: 1.25, shine: 0.5, bloom: 0.2, garage: 1, shafts: 0.35, heat: 0,
+  haze: '#c4d8ec', fog: [150, 1150] as [number, number], sun: ['#ffe2bd', 3.9] as [string, number],
+  above: '#a4c6f2', below: '#c4d6ee', ambient: 1.25, shine: 0.5, bloom: 0.2, garage: 1, shafts: 0.35, heat: 0,
 };
 
 /** Snow with worn tracks, a lake of clear ice, chutes of blue ice, and a glacier that is blue where it is steep. */
@@ -33,35 +33,35 @@ export function frostGround(track: Track): TileLook {
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045), steep = 1.0 - up.y;
         vec3 hSnow;
         vec4 dSnow = surface(${LAYER.snow}.0, p * 0.13, true, hSnow);
-        vec3 white = (1.0 + dSnow.w * 0.3) * hSnow * mix(vec3(0.70,0.75,0.815), vec3(0.885,0.90,0.915), n1 * 0.5 + big * 0.5);
+        vec3 white = (1.0 + dSnow.w * 0.3) * hSnow * mix(vec3(0.62,0.73,0.87), vec3(0.86,0.90,0.95), n1 * 0.5 + big * 0.5);
         // Hollows are bluer than the tops, so that hills and bumps can be read from far away.
-        white *= mix(vec3(0.82,0.88,0.95), vec3(1.03,1.025,1.015), clamp((vW.y - 11.5) * 0.16 + n1 * 0.25, 0.0, 1.0));
+        white *= mix(vec3(0.80,0.89,1.0), vec3(1.04,1.03,1.01), clamp((vW.y - 11.5) * 0.16 + n1 * 0.25, 0.0, 1.0));
 
         // Many tyres have worn grey lines into the snow.
         float worn = smoothstep(0.35, 0.75, vMask.x + (big - 0.5) * 0.5) * 0.75;
         float wob = (fb(p * 0.07) - 0.5) * 2.6, ruts = 0.0;
         for (int i = 0; i < 3; i++) { float c = 0.9 + float(i) * 2.3; ruts = max(ruts, 1.0 - smoothstep(0.25, 0.7, abs(abs(vA + wob) - c))); }
-        vec3 rolled = mix(vec3(0.56,0.62,0.69), vec3(0.70,0.745,0.79), n1) * (1.0 - ruts * 0.22);
+        vec3 rolled = mix(vec3(0.50,0.62,0.79), vec3(0.64,0.73,0.86), n1) * (1.0 - ruts * 0.22);
         vec3 col = mix(white, rolled, worn);
 
         // Grey rock with snow on its ledges. Close to the glacier and in the crevasse it is blue ice instead.
         float hgt = 0.0, tone = 0.0; vec3 bend = vec3(0.0);
         float r = smoothstep(0.26, 0.40, steep + (n2 - 0.5) * 0.14);
-        if (r + fwidth(r) > 0.0) tone = smoothstep(0.02, 0.72, dot(rockFace(rockColour(vW, up, hgt), vW, up, length(vViewPosition), bend), vec3(0.4, 0.4, 0.2)));
+        if (r + fwidth(r) > 0.0) tone = smoothstep(0.12, 0.72, dot(rockFace(rockColour(vW, up, hgt), vW, up, length(vViewPosition), bend), vec3(0.4, 0.4, 0.2)));
         float deep = smoothstep(12.6, 11.6, vW.y);
         float blue = max(smoothstep(-0.2, 0.3, vKind.y), deep);
         float layers = fb(vec2(vW.y * 2.4 + n1 * 2.0, (p.x + p.y) * 0.05));
-        vec3 ice = mix(vec3(0.20,0.40,0.52), vec3(0.72,0.82,0.87), clamp(tone * 0.45 + layers * 0.6, 0.0, 1.0));
+        vec3 ice = mix(vec3(0.10,0.42,0.66), vec3(0.62,0.86,0.95), clamp(tone * 0.45 + layers * 0.6, 0.0, 1.0));
         ice *= mix(1.0, 0.16, smoothstep(12.0, 1.0, vW.y));
-        col = mix(col, mix(mix(vec3(0.22,0.215,0.225), vec3(0.61,0.595,0.58), tone), ice, blue), r);
+        col = mix(col, mix(mix(vec3(0.25,0.25,0.28), vec3(0.66,0.66,0.68), tone), ice, blue), r);
 
         // The lake is clear and dark, with white cracks deep inside it and a little snow that the wind has left.
         float lake = smoothstep(0.35, 0.65, vKind.x + (n1 - 0.5) * 0.35);
         float drift = 0.0;
         if (lake > 0.0) {
           vec2 crack = stones(p * 0.30 + (n1 - 0.5) * 0.8, stepFlat() * 0.30), fine = stones(p * 1.1 + 5.0, stepFlat() * 1.1);
-          vec3 clear = mix(vec3(0.09,0.215,0.285), vec3(0.25,0.42,0.50), n1 * 0.6 + big * 0.4);
-          clear = mix(mix(clear, vec3(0.70,0.80,0.84), 0.35 + 0.5 * n2), clear, smoothstep(0.0, 0.028, crack.x));
+          vec3 clear = mix(vec3(0.05,0.33,0.50), vec3(0.20,0.62,0.76), n1 * 0.6 + big * 0.4);
+          clear = mix(mix(clear, vec3(0.82,0.95,1.0), 0.45 + 0.5 * n2), clear, smoothstep(0.0, 0.028, crack.x));
           clear = mix(clear * 1.18, clear, smoothstep(0.0, 0.035, fine.x));
           drift = smoothstep(0.56, 0.70, fb(p * vec2(0.10, 0.22) + 3.0, wider(stepFlat(), vec2(0.10, 0.22))));
           clear = mix(clear, white, drift * 0.8);
@@ -70,10 +70,10 @@ export function frostGround(track: Track): TileLook {
 
         // Arrows of paint in a chute point downhill.
         float chute = smoothstep(0.3, 0.7, vKind.y) * (1.0 - smoothstep(6.0, 9.0, abs(vKind.z)));
-        vec3 slick = mix(vec3(0.33,0.52,0.62), vec3(0.65,0.78,0.83), n1 * 0.6 + n2 * 0.3);
+        vec3 slick = mix(vec3(0.24,0.62,0.80), vec3(0.58,0.86,0.94), n1 * 0.6 + n2 * 0.3);
         float dart = fract((p.x * -sign(p.y) - abs(vKind.z) * 0.9) / 20.0);
         dart = smoothstep(0.0, 0.015, dart) * (1.0 - smoothstep(0.13, 0.145, dart)) * (1.0 - smoothstep(4.6, 4.9, abs(vKind.z)));
-        slick = mix(slick, vec3(0.72, 0.17, 0.13), dart * smoothstep(0.30, 0.42, n2) * 0.9);
+        slick = mix(slick, vec3(0.93, 0.16, 0.10), dart * smoothstep(0.30, 0.42, n2) * 0.9);
         col = mix(col, slick, chute);
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
         float gloss = max(lake * (1.0 - drift), chute);`)
@@ -84,7 +84,7 @@ export function frostGround(track: Track): TileLook {
         normal = normalize(normal + (viewMatrix * vec4(wn, 0.0)).xyz);
         normal = dent(-vViewPosition, normal, hgt, r * 0.4);`)
       // Light shines through the ice of the glacier.
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += ice * vec3(0.05, 0.12, 0.16) * r * blue;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += ice * vec3(0.05, 0.16, 0.24) * r * blue;');
     wetness(s, 'gloss * 0.75');
     shadeWith(s);
   };

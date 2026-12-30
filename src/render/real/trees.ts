@@ -236,7 +236,7 @@ export class Trees {
             // Needles stand close together, so they would grow into one solid sheet.
             float a = t.a * (1.0 + lod * (vU.x < 0.5 ? 0.28 : 0.05));
             ${soft ? 'a = clamp((a - 0.45) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0); if (a < 0.05) discard; diffuseColor.a = a;' : 'if (a < 0.45) discard;'}
-            vec3 c = t.rgb * t.rgb; c *= mix(vec3(0.62, 0.78, 0.60), vec3(1.05, 0.92, 0.58), vHue * step(vU.x, 0.5));
+            vec3 c = t.rgb * t.rgb; c *= vU.x < 0.5 ? (vHue > 0.80 ? vec3(2.6, 0.80, 0.25) : mix(vec3(0.50, 0.95, 0.22), vec3(1.55, 1.20, 0.20), vHue)) : vec3(0.70, 1.15, 0.80);
             diffuseColor.rgb = c * (0.35 + 0.75 * vAo) * uTint;
             // Snow lies on the outside of the crown, and thickest along the middle of every twig.
             if (vSnow > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.66, 0.70), smoothstep(0.35, 0.85, vAo * 0.42 + vTop * 0.25 + 0.48 - abs(fract(vU.x * 2.0) - 0.5) * 1.1 + (vHue - 0.5) * 0.15) * 0.92);

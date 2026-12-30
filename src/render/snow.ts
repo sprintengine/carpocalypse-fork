@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { noise } from '../sim/noise';
+import { noise, rng } from '../sim/noise';
 import { DOWN, TOP_Z } from '../sim/maps/snowpark';
 import { GUARD, guardAt, guarded } from '../sim/course';
 import { landmarks } from '../sim/props';
@@ -8,7 +8,7 @@ import type { Sample, Track } from '../sim/track';
 import { ORDER } from './dome';
 import { Kit } from './kit';
 import { buildSky } from './land';
-import { noiseTile, rockGlsl, shadeWith, type Shade } from './rock';
+import { rockGlsl, shadeWith, type Shade } from './rock';
 import { LAYER, wetness } from './surface';
 
 /** Snow, ice, slush, mud and grass. What lies where depends on how far down the mountain it is. */
@@ -36,10 +36,9 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         float road = smoothstep(0.35, 0.6, vMask.x + (n1 - 0.5) * 0.3), melt = smoothstep(3500.0, 3950.0, v + (n1 - 0.5) * 500.0);
         vec3 hSnow, hRoad, hGrass;
         vec4 dSnow = surface(${LAYER.snow}.0, p * 0.13, road * melt < 1.0, hSnow), dRoad = surface(${LAYER.gravel}.0, p * 0.42, road * melt > 0.0, hRoad), dGrass = surface(${LAYER.grass}.0, p * 0.17, snow < 1.0, hGrass);
-        hRoad = mix(vec3(dot(hRoad, vec3(0.333))), hRoad, 0.45);
-        vec3 white = (1.0 + dSnow.w * 0.3) * hSnow * mix(vec3(0.74,0.785,0.84), vec3(0.88,0.895,0.91), n1 * 0.6 + big * 0.5);
-        vec3 grass = mix(vec3(0.25,0.29,0.13), vec3(0.47,0.47,0.25), n2 * 0.5 + big * 0.5);
-        vec3 earth = mix(vec3(0.36,0.28,0.21), vec3(0.52,0.42,0.32), n1);
+        vec3 white = (1.0 + dSnow.w * 0.3) * hSnow * mix(vec3(0.66,0.76,0.88), vec3(0.84,0.88,0.93), n1 * 0.6 + big * 0.5);
+        vec3 grass = mix(vec3(0.24,0.44,0.09), vec3(0.52,0.67,0.16), n2 * 0.5 + big * 0.5);
+        vec3 earth = mix(vec3(0.40,0.27,0.17), vec3(0.55,0.40,0.26), n1);
         vec3 bare = mix(earth, grass, smoothstep(0.3, 0.6, vMask.z + (n1 - 0.5) * 0.5));
         vec3 col = mix(bare * (1.0 + dGrass.w * 0.6) * hGrass, white, snow);
 
@@ -50,7 +49,7 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         if (r + fwidth(r) > 0.0) {
           vec3 red = rockFace(rockColour(vW, up, hgt), vW, up, length(vViewPosition), bend);
           float tone = dot(red, vec3(0.4, 0.4, 0.2));
-          col = mix(col, mix(vec3(0.22,0.215,0.22), vec3(0.62,0.60,0.575), smoothstep(0.02, 0.72, tone)), r);
+          col = mix(col, mix(vec3(0.24,0.22,0.23), vec3(0.68,0.62,0.58), smoothstep(0.12, 0.72, tone)), r);
         }
 
         // The road: rolled snow with fine lines, then blue ice, then brown slush and mud.
@@ -58,12 +57,12 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         float wob = (fb(p * 0.07) - 0.5) * 2.6;
         float ruts = 0.0;
         for (int i = 0; i < 4; i++) { float c = 0.9 + float(i) * 2.15; ruts = max(ruts, 1.0 - smoothstep(0.25, 0.8, abs(abs(vA + wob * 0.5) - c))); }
-        vec3 rolled = mix(vec3(0.58,0.635,0.70), vec3(0.72,0.76,0.80), n1 * 0.6 + lines * 0.3);
-        rolled = mix(rolled, vec3(0.42,0.47,0.535), ruts * 0.45);
+        vec3 rolled = mix(vec3(0.47,0.60,0.78), vec3(0.62,0.72,0.86), n1 * 0.6 + lines * 0.3);
+        rolled = mix(rolled, vec3(0.36,0.48,0.67), ruts * 0.5);
         float sheet = ice * smoothstep(0.36, 0.56, fb(p * 0.11 + 7.0));
-        rolled = mix(rolled, mix(vec3(0.27,0.42,0.51), vec3(0.52,0.66,0.73), n2), sheet * 0.85);
+        rolled = mix(rolled, mix(vec3(0.20,0.56,0.78), vec3(0.45,0.78,0.90), n2), sheet * 0.85);
         vec3 slush = mix(vec3(0.44,0.35,0.28), vec3(0.72,0.68,0.66), smoothstep(0.35, 0.7, n1 * 0.6 + n2 * 0.4));
-        vec3 mud = mix(vec3(0.26,0.19,0.14), vec3(0.46,0.36,0.27), n2);
+        vec3 mud = mix(vec3(0.27,0.16,0.09), vec3(0.50,0.33,0.20), n2);
         vec3 wetRoad = mix(slush, mud, smoothstep(3900.0, 4500.0, v)) * (1.0 - ruts * 0.3) * (1.0 + dRoad.w * 0.8) * hRoad;
         vec3 way = mix(rolled, wetRoad, melt);
         col = mix(col, way, road * (1.0 - r * 0.5));
@@ -72,7 +71,7 @@ function groundMaterial(): THREE.MeshStandardMaterial {
 
         // A lake that is frozen over.
         float lake = smoothstep(0.4, 0.8, vMask.w) * (1.0 - r);
-        if (lake > 0.0) col = mix(col, mix(vec3(0.60,0.72,0.77), mix(vec3(0.11,0.25,0.32), vec3(0.27,0.45,0.52), n1), smoothstep(0.0, 0.05, stones(p * 0.35, stepFlat() * 0.35).x)), lake);
+        if (lake > 0.0) col = mix(col, mix(vec3(0.85,0.97,1.0), mix(vec3(0.03,0.42,0.58), vec3(0.16,0.68,0.78), n1), smoothstep(0.0, 0.05, stones(p * 0.35, stepFlat() * 0.35).x)), lake);
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
       `)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.16, max(puddle, max(lake, sheet * road * (1.0 - melt))));')
@@ -222,66 +221,44 @@ export function buildTiles(track: Track, shade: Shade, reach: number, casts: boo
   };
 }
 
-/** How high the far mountains are above the valley, `far` metres from the middle of the sky. Ridges branch off from ridges, as water and ice carve them. */
-function peak(x: number, z: number, far: number): number {
-  const [u, v] = [x + noise(x * 0.004, z * 0.004) * 60, z + noise(x * 0.004 + 40, z * 0.004) * 60];
-  let [h, much, scale, last] = [0, 1, 0.0034, 1];
-  for (let i = 0; i < 6; i++) {
-    const ridge = Math.max(0, 1 - Math.abs(noise(u * scale + i * 17.3, v * scale - i * 9.1)) * 1.15) ** 1.5;
-    h += ridge * much * last;
-    // A small ridge only shows high up on a big one, and the valleys stay smooth.
-    [last, much, scale] = [Math.min(1, Math.max(0, ridge * 1.3)), much * 0.5, scale * 2.13];
-  }
-  return THREE.MathUtils.smoothstep(far, 700, 1230) * (h * 225 + 5);
-}
-
-/** Blue sky with a ring of snowy mountains a long way off. It stays around the camera. */
+const WHITE = new THREE.Color('#dfeaf7');
+/** Blue sky with a ring of white mountains a long way off. It stays around the camera. */
 export function buildAlps(): THREE.Group {
   const g = buildSky(false);
-  const [round, out] = [420, 34];
-  const pos = new Float32Array((round + 1) * (out + 1) * 3);
-  const idx: number[] = [];
-  for (let i = 0; i <= round; i++) for (let k = 0; k <= out; k++) {
-    const [a, far] = [((i % round) / round) * Math.PI * 2, 700 + (k / out) * 740];
-    const [x, z] = [Math.cos(a) * far, Math.sin(a) * far];
-    const n = i * (out + 1) + k;
-    pos.set([x, peak(x, z, far) - 230, z], n * 3);
-    if (i < round && k < out) idx.push(n, n + out + 1, n + 1, n + 1, n + out + 1, n + out + 2);
+  const r = rng(8);
+  const parts: THREE.BufferGeometry[] = [];
+  const c = new THREE.Color();
+  for (let i = 0; i < 34; i++) {
+    const a = (i / 34) * Math.PI * 2 + r() * 0.12;
+    const d = 1080 + r() * 260;
+    const [w, h] = [230 + r() * 190, 170 + r() * 210];
+    const cone = new THREE.ConeGeometry(w, h, 56, 22, true);
+    const p = cone.attributes.position;
+    for (let k = 0; k < p.count; k++) {
+      const [x, y, z] = [p.getX(k), p.getY(k), p.getZ(k)];
+      const t = y / h + 0.5;
+      // Sharp ridges run down from the top, and get broken up by smaller ones.
+      const [ux, uz] = [x + i * 137, z - i * 71];
+      const ridge = 1 - Math.abs(noise(ux * 0.013, uz * 0.013)) * 1.5;
+      const small = 1 - Math.abs(noise(ux * 0.036 + y * 0.01, uz * 0.036)) * 1.6;
+      const rough = 0.72 + ridge * 0.42 + small * 0.13 + noise(ux * 0.1, uz * 0.1 + y * 0.05) * 0.06;
+      p.setXYZ(k, x * rough, y + (ridge * 26 + small * 14 - 20) * (1 - t) + Math.min(0, noise(ux * 0.05, uz * 0.05)) * 20 * t, z * rough);
+    }
+    cone.deleteAttribute('uv');
+    cone.computeVertexNormals();
+    // Snow stays where it is not too steep, and bare rock shows on the rest.
+    const col = new Float32Array(p.count * 3);
+    const up = cone.attributes.normal;
+    for (let k = 0; k < p.count; k++) {
+      const [x, y, z] = [p.getX(k), p.getY(k), p.getZ(k)];
+      const snow = THREE.MathUtils.smoothstep(up.getY(k) + noise(x * 0.06 + i, z * 0.06 + y * 0.04) * 0.16, 0.36, 0.52);
+      c.set('#8ba0be').lerp(WHITE, snow).toArray(col, k * 3);
+    }
+    cone.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    parts.push(cone.translate(Math.cos(a) * d, h / 2 - 190, Math.sin(a) * d));
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  // The ring is closed, so the last row has to be lit like the first.
-  geo.setIndex(idx).computeVertexNormals();
-  const nor = geo.attributes.normal;
-  for (let k = 0; k <= out; k++) {
-    const [p, q] = [k, round * (out + 1) + k];
-    const n = new THREE.Vector3().fromBufferAttribute(nor, p).add(new THREE.Vector3().fromBufferAttribute(nor, q)).normalize();
-    nor.setXYZ(p, n.x, n.y, n.z);
-    nor.setXYZ(q, n.x, n.y, n.z);
-  }
-  const mat = new THREE.MeshStandardMaterial({ roughness: 1, fog: false, side: THREE.DoubleSide });
-  mat.customProgramCacheKey = () => 'alps';
-  mat.onBeforeCompile = (s) => {
-    s.uniforms.uTile = { value: noiseTile() };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP, vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN = normal;');
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vP, vN; uniform sampler2D uTile;')
-      .replace('#include <color_fragment>', /* glsl */ `
-        // Snow stays where it is not too steep, and bare rock shows on the rest. The noise is stretched down the slopes, where snow slides.
-        vec3 up = normalize(vN); vec2 way = normalize(vP.xz), at = vec2(dot(vP.xz, vec2(-way.y, way.x)), vP.y * 0.45 + length(vP.xz) * 0.25);
-        float n1 = texture2D(uTile, at * 0.0042).r, n2 = texture2D(uTile, at * 0.017 + 0.3).r, n3 = texture2D(uTile, at * vec2(0.060, 0.030) + 0.7).r;
-        float rough = (n1 - 0.5) * 0.30 + (n2 - 0.5) * 0.34 + (n3 - 0.5) * 0.26;
-        float snow = smoothstep(0.50, 0.64, up.y + rough + clamp(vP.y * 0.0007, -0.2, 0.12));
-        vec3 rock = mix(vec3(0.085, 0.085, 0.092), vec3(0.22, 0.205, 0.195), clamp(n2 * 0.6 + n3 * 0.6 - 0.1, 0.0, 1.0));
-        // Woods cover the foot of the mountains.
-        rock = mix(rock, vec3(0.045, 0.060, 0.050), smoothstep(-60.0, -170.0, vP.y + (n2 - 0.5) * 120.0));
-        diffuseColor.rgb = mix(rock, vec3(0.60, 0.63, 0.67), snow * smoothstep(-210.0, -110.0, vP.y + (n2 - 0.5) * 90.0));`)
-      .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(vec3(n2 - 0.5, 0.0, n3 - 0.5) * 1.1, 0.0)).xyz);')
-      // The air between here and there is blue, and thickest in the valleys.
-      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.44, 0.55, 0.66), clamp(0.20 + 0.50 * smoothstep(40.0, -230.0, vP.y), 0.0, 1.0));');
-  };
-  g.add(new THREE.Mesh(geo, mat));
-  const valley = new THREE.Mesh(new THREE.CircleGeometry(1480, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#b3c0ca' }));
+  g.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false })));
+  const valley = new THREE.Mesh(new THREE.CircleGeometry(1480, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#bcd2e4' }));
   valley.position.y = -420;
   g.add(valley);
   return g;

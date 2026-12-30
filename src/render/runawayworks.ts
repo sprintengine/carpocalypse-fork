@@ -44,7 +44,7 @@ function mine(track: Track, k: Cloth, lights: { x: number; y: number; z: number;
     const p = at(from + ((to - from) * i) / n);
     const end = i === 0 || i === n;
     const r = end ? 0.42 : 0.27;
-    const tone = [TONE.wood, '#6c5644', '#836c58'][i * 5 % 3];
+    const tone = [TONE.wood, '#7d5536', '#96694a'][i * 5 % 3];
     for (const s of [-1, 1]) k.rod(r, off(p, s * (half - 0.05), -0.6), off(p, s * (half - 0.35), high - 0.2), tone, 0, end ? 8 : 5).rod(r * 0.6, off(p, s * (half - 0.3), high - 1.9), off(p, s * (half - 1.9), high - 0.25), TONE.dark, 0, 4);
     k.rod(r * 1.05, off(p, -half - (end ? 1.6 : 0), high - 0.2), off(p, half + (end ? 1.6 : 0), high - 0.2), tone, 0, end ? 8 : 5);
     if (!end) continue;
@@ -52,7 +52,7 @@ function mine(track: Track, k: Cloth, lights: { x: number; y: number; z: number;
     const s = i ? 1 : -1;
     const q = at(from + ((to - from) * i) / n + s * 0.5);
     k.within(onto(q), (c) => {
-      for (let j = 0; j < 9; j++) c.box([1.62, 1.5 + abs(noise(j * 3.3, i)) * 1.3, 0.16], [-6.6 + j * 1.65, high + 0.75, 0], [TONE.wood, TONE.pale, '#6c5644'][j * 7 % 3]);
+      for (let j = 0; j < 9; j++) c.box([1.62, 1.5 + abs(noise(j * 3.3, i)) * 1.3, 0.16], [-6.6 + j * 1.65, high + 0.75, 0], [TONE.wood, TONE.pale, '#7d5536'][j * 7 % 3]);
       c.box([6.2, 1.5, 0.2], [0, high + 1.5, s * 0.2], TONE.yellow, 0.1).box([5.8, 1.14, 0.22], [0, high + 1.5, s * 0.22], '#2a2020');
       // A pick and a hammer, crossed.
       for (const t of [-1, 1]) c.box([2.2, 0.14, 0.06], [0, high + 1.5, s * 0.36], TONE.pale, 0.15, [0, 0, t * 0.5]).box([0.24, 0.62, 0.08], [t * 0.93, high + 1.5 + 0.5, s * 0.37], '#d8dcdc', 0.15, [0, 0, t * 0.5]);
@@ -111,7 +111,7 @@ function headframe(k: Cloth): void {
   const [low, top] = [4.5, 27];
   k.within(onto(p), (c) => {
     const leg = (y: number, sx: number, sz: number): XYZ => { const t = (y - low) / (top - low); return [sx * lerp(5.6, 2.1, t), y, sz * lerp(5.2, 2.1, t)]; };
-    const tones = [TONE.wood, '#6c5644', TONE.pale];
+    const tones = [TONE.wood, '#7d5536', TONE.pale];
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) c.rod(0.42, leg(low, sx, sz), leg(top, sx, sz), TONE.wood, 0, 7, 0.32);
     const floors = [low + 3.5, 12.5, 17, 21.5, top - 0.6];
     floors.forEach((y, i) => {
@@ -159,7 +159,7 @@ function yard(track: Track, k: Cloth): void {
       } else if (what === 'tower') {
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) c.rod(0.24, [sx * 2.5, -1, sz * 2.5], [sx * 1.9, 6.6, sz * 1.9], TONE.wood, 0, 6);
         for (const s of [-1, 1]) c.rod(0.12, [-2.4, 0.6, s * 2.4], [2, 5.8, s * 2], TONE.dark, 0, 4).rod(0.12, [2.4, 0.6, s * 2.4], [-2, 5.8, s * 2], TONE.dark, 0, 4).rod(0.12, [s * 2.4, 0.6, -2.4], [s * 2, 5.8, 2], TONE.dark, 0, 4);
-        c.box([5.4, 0.3, 5.4], [0, 6.7, 0], TONE.dark).turned([[2.55, 6.85], [2.4, 10.6]].reverse() as [number, number][], 18, TONE.wood, '#8a7158');
+        c.box([5.4, 0.3, 5.4], [0, 6.7, 0], TONE.dark).turned([[2.55, 6.85], [2.4, 10.6]].reverse() as [number, number][], 18, TONE.wood, '#a3734c');
         for (const up of [7.5, 8.8, 10.1]) c.add(new THREE.CylinderGeometry(2.56 - (up - 6.85) * 0.04, 2.57 - (up - 6.85) * 0.04, 0.13, 18, 1, true), TONE.iron, 0, new THREE.Matrix4().makeTranslation(0, up, 0));
         c.rod(2.95, [0, 10.6, 0], [0, 12.4, 0], TONE.rust, 0, 18, 0.15);
         // The pipe that fills the engine points at the rails.
@@ -170,7 +170,7 @@ function yard(track: Track, k: Cloth): void {
         for (const s of [-1, 1]) for (let t = -6; t <= 6; t += 1.5) c.box([0.08, 3.1, 0.1], [s * 3.01, 1.45, t], '#8a3a22');
         c.box([0.12, 0.9, 6.4], [3.5, 4.05, 0], TONE.white).box([0.16, 0.62, 6], [3.52, 4.05, 0], '#7c2317');
         for (let j = 0; j < 8; j++) c.box([0.2, 0.38, 0.4 + 0.16 * (j % 2)], [3.53, 4.05, -2.45 + j * 0.7], TONE.white);
-      } else for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) c.box(a % 2 ? [2.7, 0.27, 0.36] : [0.4, 0.27, 4.9], a % 2 ? [0, 0.15 + a * 0.3, (b - 2) * 1.05] : [(b - 2) * 0.62, 0.15 + a * 0.3, 0], [TONE.dark, '#5e4b3c', '#6c5644'][(a * 3 + b * 5) % 3]);
+      } else for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) c.box(a % 2 ? [2.7, 0.27, 0.36] : [0.4, 0.27, 4.9], a % 2 ? [0, 0.15 + a * 0.3, (b - 2) * 1.05] : [(b - 2) * 0.62, 0.15 + a * 0.3, 0], [TONE.dark, '#6d4a31', '#7d5536'][(a * 3 + b * 5) % 3]);
     });
   });
 }
@@ -232,7 +232,7 @@ function walls(k: Cloth): void {
     k.within(m, (c) => {
       const rows = 5;
       const each = (high - 0.12 - low) / rows;
-      for (let j = 0; j < rows; j++) c.box([thick * 0.55, each - 0.05, long + 0.06], [-thick * 0.32, low + each * (j + 0.5), 0], [TONE.wood, TONE.pale, '#6c5644', '#836c58'][(i * 3 + j * 5) % 4]);
+      for (let j = 0; j < rows; j++) c.box([thick * 0.55, each - 0.05, long + 0.06], [-thick * 0.32, low + each * (j + 0.5), 0], [TONE.wood, TONE.pale, '#7d5536', '#96694a'][(i * 3 + j * 5) % 4]);
       c.box([thick + 0.12, 0.14, long + 0.1], [-thick / 2, high - 0.05, 0], TONE.dark);
       for (const z of [-long / 2, 0]) c.box([thick * 0.5, high - low - 0.1, 0.32], [-thick * 0.8, (high + low) / 2, z], TONE.dark);
       // Every second piece has an arrow. The first piece still comes from further out.

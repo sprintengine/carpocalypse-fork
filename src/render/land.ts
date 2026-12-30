@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { rng } from '../sim/noise';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { noise, rng } from '../sim/noise';
 import { BOOST, buildBoosts, isDouble } from '../sim/boosts';
 import type { Cliff } from '../sim/cliffs';
 import { landmarks, type Prop, type PropKind } from '../sim/props';
@@ -30,8 +30,8 @@ export interface Soil {
   masks?: Float32Array;
 }
 const SOIL: Soil = {
-  grass: ['0.27,0.29,0.13', '0.49,0.47,0.26'], dirt: ['0.52,0.38,0.28', '0.70,0.54,0.41'], loose: '0.76,0.61,0.48', mud: ['0.22,0.16,0.11', '0.37,0.28,0.20'],
-  pool: '0.13,0.12,0.10', shore: '0.62,0.51,0.38', wet: 0, stone: '1.0', moss: 0,
+  grass: ['0.25,0.47,0.07', '0.55,0.70,0.13'], dirt: ['0.80,0.44,0.21', '0.97,0.65,0.37'], loose: '1.0,0.74,0.46', mud: ['0.27,0.13,0.06', '0.50,0.27,0.13'],
+  pool: '0.17,0.13,0.10', shore: '0.80,0.60,0.36', wet: 0, stone: '1.0', moss: 0,
 };
 
 /** The ground. It is drawn from the same heights that the physics uses, so wheels touch what you see. */
@@ -48,7 +48,7 @@ export function buildGround(track: Track, shade: Shade, soil = SOIL): THREE.Grou
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz;
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045);
-        vec3 sand = mix(vec3(0.57,0.40,0.29), vec3(0.74,0.56,0.42), n1*0.6 + big*0.5);
+        vec3 sand = mix(vec3(0.80,0.31,0.11), vec3(0.96,0.52,0.22), n1*0.6 + big*0.5);
         vec3 grass = mix(vec3(${soil.grass[0]}), vec3(${soil.grass[1]}), n2*0.55 + big*0.5);
         // Bare rock on anything steep.
         vec3 up = normalize(vN);
@@ -82,10 +82,10 @@ export function buildGround(track: Track, shade: Shade, soil = SOIL): THREE.Grou
         float ruts = 0.0;
         for (int i = 0; i < 4; i++) { float c = 0.9 + float(i) * 2.15; ruts = max(ruts, 1.0 - smoothstep(0.22, 0.72, abs(abs(vA + wob * 0.5) - c))); }
         // Dust has settled between the stones, and wheels have packed it hard.
-        float dusty = clamp(0.35 + ruts * 0.45 + (n2 - 0.5) * 1.2, 0.0, 0.85);
+        float dusty = clamp(0.35 + ruts * 0.45 + (n2 - 0.5) * 1.2, 0.0, 0.6);
         dirt *= mix((1.0 + dRoad.w * 0.95) * mix(vec3(1.0), hRoad, 0.6), vec3(1.0 + dRoad.w * 0.4), dusty);
         float tread = 0.72 + 0.28 * step(0.45, vn(p * 6.5));
-        dirt = mix(dirt, dirt * vec3(0.72,0.67,0.62), ruts * tread * (0.45 + 0.55 * n1));
+        dirt = mix(dirt, dirt * vec3(0.70,0.60,0.52), ruts * tread * (0.45 + 0.55 * n1));
         dirt = mix(dirt, vec3(${soil.loose}), (1.0 - ruts) * smoothstep(0.62, 0.8, n2) * 0.5);
         col = mix(col, dirt, road * (1.0 - r * 0.6));
         vec3 mudc = mix(vec3(${soil.mud[0]}), vec3(${soil.mud[1]}), n2) * (1.0 - ruts * 0.35) * (1.0 + dRoad.w * 0.9) * hRoad;
@@ -185,43 +185,94 @@ function ring(parts: THREE.BufferGeometry[], mat: THREE.Material): THREE.Group {
   return all;
 }
 
-/** The colour of the sky on a fine day, with clouds that turn grey when it rains. It needs `uSun`, `uTile` and `uGrey`. */
-export const skyGlsl = (): string => /* glsl */ `
+/** Clouds made of white lumps. */
+function buildClouds(r: () => number): THREE.Group {
+  const puffs: THREE.BufferGeometry[] = [];
+  // The triangles of a lump share their corners, so that it is round and costs a sixth of the work.
+  const ball = mergeVertices(new THREE.IcosahedronGeometry(1, 3).deleteAttribute('uv').deleteAttribute('normal'));
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2 + r() * 0.2;
+    const d = 850 + r() * 350;
+    const base = 170 + r() * 230;
+    const size = 24 + r() * 34;
+    // A row of lumps makes one flat base, and two towers rise from it.
+    const towers = [-0.42 + r() * 0.2, 0.2 + r() * 0.25].map((t) => ({ t, high: 0.45 + r() * 0.55 }));
+    for (let k = 0; k < 13; k++) {
+      const row = k < 5;
+      const w = towers[k % 2];
+      const up = row ? 0 : (1 + Math.floor((k - 5) / 2)) / 4;
+      const t = row ? (k / 4) * 1.7 - 0.85 + (r() - 0.5) * 0.2 : w.t + (r() - 0.5) * 0.5 * (1.2 - up);
+      const s = size * (row ? 0.95 - Math.abs(t) * 0.5 : (1 - up * 0.42) * (0.72 + r() * 0.3));
+      const g = ball.clone().scale(s * 1.15, s * 0.85, s);
+      const p = g.attributes.position;
+      const lift = up * size * 1.45 * w.high;
+      for (let v = 0; v < p.count; v++) {
+        const [x, y, z] = [p.getX(v), p.getY(v), p.getZ(v)];
+        const lump = 1 + noise(x / 9 + k * 7 + i, y / 9 + z / 11) * 0.16;
+        // Everything below the base is pressed flat.
+        const h = y * lump + lift;
+        p.setXYZ(v, x * lump, h < 0 ? h * 0.22 : h, z * lump);
+      }
+      g.computeVertexNormals();
+      puffs.push(g.translate(Math.cos(a) * d - Math.sin(a) * t * size * 2.1, base, Math.sin(a) * d + Math.cos(a) * t * size * 2.1));
+    }
+  }
+  return ring(
+    puffs,
+    new THREE.ShaderMaterial({
+      uniforms: { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() }, uGrey: GREY },
+      vertexShader: 'varying vec3 vN, vP; void main(){ vN = normal; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */ `varying vec3 vN, vP; uniform vec3 uSun; uniform sampler2D uTile; uniform float uGrey;
+        void main(){
+          // Noise breaks up the round lumps, and the sun comes through where they are thin.
+          vec2 p = vec2(atan(vP.z, vP.x) * 900.0, vP.y);
+          float a = texture2D(uTile, p * 0.0022).r, b = texture2D(uTile, p * 0.0075 + 0.3).r;
+          vec3 n = normalize(normalize(vN) + vec3(a - 0.5, (b - 0.5) * 1.4, a - b) * 0.9);
+          float l = smoothstep(-0.75, 0.85, dot(n, uSun) * 0.75 + n.y * 0.45);
+          vec3 d = normalize(vP);
+          float glow = pow(max(dot(d, uSun), 0.0), 6.0);
+          vec3 c = mix(vec3(0.42,0.56,0.76), vec3(0.86,0.91,0.98), smoothstep(0.0, 0.55, l));
+          c = mix(c, vec3(1.0,0.985,0.95), smoothstep(0.45, 1.0, l)) + vec3(1.0,0.75,0.4) * glow * 0.25;
+          // Low clouds are far away, so the haze takes them.
+          c = mix(vec3(0.66,0.84,0.95), c, smoothstep(0.08, 0.30, d.y) * 0.45 + 0.55);
+          c = mix(c, vec3(0.17,0.21,0.25) * (0.75 + 0.45 * l), uGrey);
+          gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }),
+  );
+}
+
+/** Blue sky, puffy clouds and far-off mesas, so that the canyon does not end at its walls. */
+export function buildSky(mesa = true): THREE.Group {
+  const g = new THREE.Group();
+  g.add(dome(/* glsl */ `
+    varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile;
     // How thick the clouds are at a place on a flat ceiling far above.
     float cloud(vec2 p){
       vec2 q = p + (vec2(texture2D(uTile, p * 1.7).r, texture2D(uTile, p * 1.7 + 0.4).r) - 0.5) * 0.05;
       float big = texture2D(uTile, q * 0.45).r, n = big * 0.5 + texture2D(uTile, q * 1.3 + 0.2).r * 0.27 + texture2D(uTile, q * 3.1 + 0.6).r * 0.14 + texture2D(uTile, q * 7.3).r * 0.09;
       return smoothstep(0.52, 0.80, n + (big - 0.5) * 0.35);
     }
-    vec3 heaven(vec3 d){ float h = max(d.y, 0.0);
-      vec3 c = mix(vec3(0.69,0.78,0.84), vec3(0.11,0.27,0.55), pow(smoothstep(0.0, 0.70, h), 0.62));
+    void main(){ vec3 d = normalize(vD); float h = max(d.y, 0.0);
+      vec3 c = mix(vec3(0.62,0.83,0.95), vec3(0.04,0.33,0.86), pow(smoothstep(0.0, 0.62, h), 0.72));
       float low = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uSun.x, 0.0, uSun.z))), 0.0), 2.0) * (1.0 - smoothstep(0.0, 0.5, h));
-      c = mix(c, vec3(0.93,0.86,0.74), low * 0.6);
+      c = mix(c, vec3(1.0,0.86,0.62), low * 0.75);
       float s = max(dot(d, uSun), 0.0);
       c += vec3(1.0,0.82,0.5) * (pow(s, 7.0) * 0.16 + pow(s, 90.0) * 0.5) + vec3(1.0,0.95,0.8) * smoothstep(0.9988, 0.9994, s) * 2.0;
+      ${quality.fine ? /* glsl */ `
       vec2 p = d.xz / (h + 0.14) * 0.16;
       float thick = cloud(p);
       // The side towards the sun is bright, and the middle of a thick cloud is grey.
-      float shade = ${quality.fine ? 'clamp(thick - cloud(p + normalize(uSun.xz) * 0.022), -0.5, 0.5)' : '0.1'};
-      // Rain clouds are grey, and there are more of them.
-      thick = mix(thick, max(thick, 0.85), uGrey);
+      float shade = clamp(thick - cloud(p + normalize(uSun.xz) * 0.022), -0.5, 0.5);
       vec3 puff = mix(vec3(0.60,0.68,0.80), vec3(1.0,0.985,0.95), clamp(0.72 + shade * 1.1 - thick * 0.42, 0.0, 1.0)) + vec3(1.0,0.75,0.45) * pow(s, 5.0) * 0.35 * (1.0 - thick * 0.6);
-      puff = mix(puff, vec3(0.30,0.33,0.37) * (0.8 + shade), uGrey);
-      c = mix(c, puff, thick * 0.94 * smoothstep(0.03, 0.20, h));
-      return c;
-    }`;
-
-/** Blue sky, puffy clouds and far-off mesas, so that the canyon does not end at its walls. */
-export function buildSky(mesa = true): THREE.Group {
-  const g = new THREE.Group();
-  g.add(dome(/* glsl */ `
-    varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile; uniform float uGrey;
-${skyGlsl()}
-    void main(){
-      gl_FragColor = vec4(heaven(normalize(vD)), 1.0);
+      c = mix(c, puff, thick * 0.94 * smoothstep(0.03, 0.20, h));` : ''}
+      gl_FragColor = vec4(c, 1.0);
       #include <colorspace_fragment>
-    }`, { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() }, uGrey: GREY }));
+    }`, { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } }));
   const r = rng(5);
+  // Better pictures have soft clouds in the sky itself.
+  if (!quality.fine) g.add(buildClouds(r));
   if (!mesa) return g;
   const mesas: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 22; i++) {
@@ -238,7 +289,7 @@ ${skyGlsl()}
     }
   }
   g.add(ring(mesas, rockMaterial(0.16, true)));
-  const plain = new THREE.Mesh(new THREE.RingGeometry(300, 1500, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#a5704f', roughness: 1 }));
+  const plain = new THREE.Mesh(new THREE.RingGeometry(300, 1500, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#cf6a35', roughness: 1 }));
   plain.position.y = -12;
   g.add(plain);
   return g;
@@ -379,9 +430,9 @@ export function buildClutter(track: Track, amount: number, reach: number, lush =
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return g;
   };
-  const tuft = blades(18, 0.62, near ? 0.03 : 0.016, 0.75, '#5e6034', '#b0a56c', 4);
-  const spikes = blades(30, 0.95, 0.022, 0.85, '#48592c', '#9da468', 9);
-  const pebble = paint(pebbleShape(), '#6e5546', '#b59c87', 0.12);
+  const tuft = blades(18, 0.62, near ? 0.03 : 0.016, 0.75, '#4f8a16', '#cfe650', 4);
+  const spikes = blades(30, 0.95, 0.022, 0.85, '#4c9420', '#c4ee58', 9);
+  const pebble = paint(pebbleShape(), '#8d5740', '#e0b08c', 0.12);
   /** Stones are not all of one kind. */
   const kinds = ['#ffffff', '#ffe4d2', '#d6d9e0', '#fff4de', '#eabfa9', '#cfc2ba'].map((c) => new THREE.Color(c));
   const spots: Record<'grass' | 'stone' | 'spikes', THREE.Matrix4[]> = { grass: [], stone: [], spikes: [] };

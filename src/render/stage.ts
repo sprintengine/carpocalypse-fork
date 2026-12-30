@@ -57,7 +57,7 @@ export interface Air {
   shafts: number;
   heat: number;
 }
-const DAY: Air = { haze: HAZE, fog: [160, 1250], sun: ['#ffe2bb', 4.5], above: '#b3c7e4', below: '#a5826a', ambient: 1.35, shine: 0.75, bloom: 0.22, garage: 1, bulbs: 0, shafts: 0.5, heat: 0.15 };
+const DAY: Air = { haze: HAZE, fog: [160, 1250], sun: ['#ffd9a0', 4.3], above: '#a9c8f5', below: '#d98a5c', ambient: 1.35, shine: 0.75, bloom: 0.22, garage: 1, bulbs: 0, shafts: 0.5, heat: 0.15 };
 
 /** Everything that is drawn for one map, apart from the vehicles. */
 export interface Stage {
@@ -143,7 +143,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   const yard = track.map.arena?.look === 'yard';
   const scenery = jungle ? buildScenery(props, shade, phone, true, 'damp', jungleGeometry, ['giant', 'clump'])
     : scrap ? buildScenery(props, shade, phone, true, 'sand', scrapGeometry, OWN) : coast ? buildScenery(props, shade, phone, true, 'wet', coastGeometry, POSTS) : fair ? buildScenery(props, shade, phone, true, 'wet', undefined, RIDES) : rails ? buildScenery(props, shade, phone, true, 'mesa', (kind, v) => plantGeometry(kind, v, phone, phone), ['pole', 'signal'], phone ? { patch: 350, shapes: 1, flat: ['bush'] } : {}) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined, undefined, hasLand() ? GROWN : []);
-  const woods = hasLand() && props.some((p) => GROWN.includes(p.kind)) ? new Trees(props.flatMap((p) => (GROWN.includes(p.kind) ? [grown(p, shade)] : [])), { fine: phone ? 14 : lush ? 60 : grand ? 42 : thick ? 25 : 17, reach: Math.min(view.trees, 650), tint: '#e8d2b4' }) : null;
+  const woods = hasLand() && props.some((p) => GROWN.includes(p.kind)) ? new Trees(props.flatMap((p) => (GROWN.includes(p.kind) ? [grown(p, shade)] : [])), { fine: phone ? 14 : lush ? 60 : grand ? 42 : thick ? 25 : 17, reach: Math.min(view.trees, 650), tint: new THREE.Color(1.25, 1.3, 0.45) }) : null;
   const strips = buildStrips(track);
   /** The place of each tree in `woods`. */
   const tree = new Map(props.flatMap((p, i) => (GROWN.includes(p.kind) ? [i] : [])).map((i, k) => [i, k]));
@@ -170,7 +170,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
     const water = river ? buildWater(track, cliffs, props, shade, bed) : null;
     const dressing = river ? buildDressing(track) : null;
     const clutter = buildClutter(track, phone ? 5000 : grand ? 26000 : 14000, view.small, lush);
-    const turf = thick ? new Turf(track, shade, '#66683a', '#b3ac74', thick) : null;
+    const turf = thick ? new Turf(track, shade, '#4f8a16', '#c3e04a', thick) : null;
     const ground = buildGround(track, shade);
     if (phone) for (const m of ground.children) m.castShadow = false;
     return {
@@ -193,7 +193,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   function forest(): ReturnType<typeof canyon> {
     const sky = jungleSky();
     const things = jungleThings(track, props, shade, phone);
-    const turf = thick ? new Turf(track, shade, '#2a3d1c', '#76853f', thick) : null;
+    const turf = thick ? new Turf(track, shade, '#16380c', '#6f9c34', thick) : null;
     const water = buildWater(track, cliffs, props, shade, bed, MURKY, things.foot);
     const ground = buildGround(track, shade, jungleSoil(track));
     if (phone) for (const m of ground.children) m.castShadow = false;
@@ -223,7 +223,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
     const air = hell ? hellAir(track, phone) : sand ? dunesAir(track, phone) : null;
     const more = hell ? [hellLava(track, bed, groundGlsl(track.world)), track.map.arena ? null : hazards(track), columns(track, shade, phone), air] : yard ? yardThings(track) : frost ? [frostWater(track)] : sand ? [...sand.add, ...dunesStacks(track, shade, phone), air] : city ? city.add : shore ? [coastLines(track), ...shore.add] : rides ? [carnivalPaint(track), ...rides.add] : line ? [water!.mesh, runawayPaint(track), ...line.add] : [lava?.mesh];
     // Down in the valley of the ski mountain the snow has gone, and the coast is green all the way.
-    const turf = thick && (coast || id === 'snowpark') ? new Turf(track, shade, coast ? '#3a4230' : '#4f5730', coast ? '#8a8a5e' : '#9a9d62', thick) : null;
+    const turf = thick && (coast || id === 'snowpark') ? new Turf(track, shade, coast ? '#3a4230' : '#4f8a16', coast ? '#8a8a5e' : '#b4d84a', thick) : null;
     const summit = track.main.samples[0].y;
     return {
       add: [sky, tiles.group, hell ? hellPiste(track) : plain ? plainPiste(track) : scrap ? scrapPiste(track) : coast ? coastPiste(track) : fair ? carnivalPiste(track) : rails ? runawayPiste(track) : buildPiste(track), ...more.filter((o) => !!o), ...(turf ? [turf.group] : [])], small: [...(air ? [air] : city?.glow ?? shore?.small ?? rides?.small ?? line?.small ?? []), ...(turf ? [turf.group] : [])], turf, water, sky, foot: null, arrive: (eye) => tiles.tick(eye, true),

@@ -3,8 +3,7 @@ import { crossings, byRails, RAIL_Y } from '../sim/maps/runawayroute';
 import { MINE, mineEnds } from '../sim/maps/runawayworks';
 import { smoothstep } from '../sim/noise';
 import type { Route, Track } from '../sim/track';
-import { dome, GREY } from './dome';
-import { skyGlsl } from './land';
+import { dome } from './dome';
 import { around, deckMaterial, holesOf, isMain, lipOf, paintMaterial, placeOn, roadEdges, roadPaint } from './roadside';
 import { MESA_GLSL, noiseTile, rockGlsl, shadeWith, SUN_DIR } from './rock';
 import { buildPiste, type TileLook } from './snow';
@@ -13,19 +12,18 @@ import type { Tint } from './water';
 
 /** High noon in a red canyon. The air is clear and hot, and the ground throws its own colour back up. */
 export const RUNAWAY = {
-  haze: '#bccad0', fog: [220, 1500] as [number, number], sun: ['#ffeed8', 4.7] as [string, number],
-  above: '#b4c6e2', below: '#ab8067', ambient: 1.4, shine: 0.5, bloom: 0.14, garage: 1, bulbs: 0, shafts: 0.25, heat: 0.3,
+  haze: '#a6d9dd', fog: [220, 1500] as [number, number], sun: ['#fff0d2', 4.9] as [string, number],
+  above: '#b4c4e0', below: '#e08a5c', ambient: 1.4, shine: 0.5, bloom: 0.14, garage: 1, bulbs: 0, shafts: 0.25, heat: 0.3,
 };
 /** The river is cold and green, and mirrors the red cliffs. It has come a long way down already, so it has no waterfall. */
-export const RIVER_TINT: Tint = { shallow: '0.27, 0.40, 0.33', deep: '0.06, 0.17, 0.18', low: '0.69, 0.78, 0.84', high: '0.11, 0.27, 0.55', land: ['0.48, 0.33, 0.24', '0.38, 0.26, 0.19'] };
+export const RIVER_TINT: Tint = { shallow: '0.16, 0.66, 0.55', deep: '0.02, 0.27, 0.36', low: '0.62, 0.86, 0.86', high: '0.06, 0.42, 0.62', land: ['0.62, 0.26, 0.13', '0.50, 0.20, 0.11'] };
 /** How high the sun stands: twice as high as a shadow is long. */
 export const NOON = 1.95;
 
-/** A blue sky, and far-off buttes in the haze, one row behind the other. */
+/** Deep turquoise with a few hard white clouds, and far-off buttes in the haze, one row behind the other. */
 export function runawaySky(): THREE.Group {
   const g = new THREE.Group();
-  g.add(dome(/* glsl */ `varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile; uniform float uGrey;
-    ${skyGlsl()}
+  g.add(dome(/* glsl */ `varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile;
     float dice(float p){ return fract(sin(p * 12.9898) * 43758.5453); }
     // How high a row of buttes is there: flat tops with steep sides, and a foot of rubble.
     float butte(float a, float n, float seed, out float body){
@@ -37,17 +35,41 @@ export function runawaySky(): THREE.Group {
     }
     void main(){
       vec3 d = normalize(vD); float h = d.y, px = fwidth(h) + 1e-4;
-      vec3 c = heaven(d);
+      vec3 c = mix(vec3(0.50,0.85,0.86), vec3(0.055,0.50,0.70), smoothstep(-0.02, 0.34, h));
+      c = mix(c, vec3(0.005,0.255,0.50), smoothstep(0.26, 0.95, h));
+      float s = max(dot(d, uSun), 0.0);
+      c += vec3(1.0,0.90,0.66) * (pow(s, 9.0) * 0.12 + pow(s, 120.0) * 0.45) + vec3(1.0,0.97,0.88) * smoothstep(0.9990, 0.9995, s) * 2.0;
       float turn = atan(d.z, d.x) / 6.2831853 + 0.5;
+      // The clouds: some heaps of round lumps with a flat foot, cut out as if with a knife.
+      for (int k = 0; k < 2; k++) {
+        float n = k == 0 ? 7.0 : 5.0, x = turn * n + float(k) * 0.37, id = floor(x), r = dice(id + float(k) * 31.0 + 3.0);
+        if (r < 0.30) continue;
+        float base = k == 0 ? 0.20 + 0.10 * dice(id + 4.0) : 0.46 + 0.12 * dice(id + 8.0), size = (k == 0 ? 0.085 : 0.12) * (0.65 + 0.6 * r);
+        vec2 p = vec2((fract(x) - 0.5) / n * 6.2831853 * sqrt(max(0.05, 1.0 - h * h)), h - base) / size;
+        vec2 rag = vec2(texture2D(uTile, p * 0.055 + r).r, texture2D(uTile, p * 0.055 + r + 0.4).r) - 0.5;
+        vec2 q = p + rag * 0.55;
+        float all = -9.0, lit = 0.0;
+        for (int i = 0; i < 6; i++) {
+          float e = dice(id * 7.0 + float(i) + float(k) * 13.0), at = (float(i) - 2.5) * 0.58 + (e - 0.5) * 0.3, big = (0.52 + 0.42 * e) * (1.0 - 0.10 * abs(float(i) - 2.5));
+          vec2 m = q - vec2(at, 0.22 * e); m.y *= 1.15;
+          float in1 = big - length(m);
+          if (in1 > all) { all = in1; lit = dot(m / big, normalize(vec2(-0.35, 1.0))); }
+        }
+        float foot = p.y + 0.05 + rag.x * 0.12, edge = px / size * 1.2 + 0.012;
+        float cloud = smoothstep(0.0, edge, min(all, foot));
+        // The foot is blue-grey, and the tops are the brightest thing in the sky.
+        vec3 puff = mix(vec3(0.60,0.77,0.83), vec3(1.0,0.995,0.97), smoothstep(-0.30, 0.42, lit + rag.y * 0.9 + p.y * 0.35));
+        c = mix(c, puff, cloud);
+      }
       // Two rows of buttes. The layers of their rock lie level all the way round.
       float body, rag = texture2D(uTile, vec2(turn * 6.0, 0.3)).r - 0.5, high = 0.040 + 0.062 * butte(turn, 17.0, 3.0, body) + 0.008 * rag;
       float layer = texture2D(uTile, vec2(turn * 0.8 + 0.2, h * 5.0)).r + rag * 0.12, lit = smoothstep(0.35, 0.75, fract(turn * 51.0 + rag * 0.4));
-      c = mix(c, mix(vec3(0.42,0.44,0.50), vec3(0.50,0.50,0.53), smoothstep(0.40, 0.60, layer)) * (0.95 + 0.06 * lit), smoothstep(high + px, high - px, h));
+      c = mix(c, mix(vec3(0.66,0.50,0.53), vec3(0.80,0.62,0.58), smoothstep(0.40, 0.60, layer)) * (0.95 + 0.06 * lit), smoothstep(high + px, high - px, h));
       high = 0.022 + 0.066 * butte(turn + 0.031, 11.0, 21.0, body) + 0.008 * texture2D(uTile, vec2(turn * 9.0, 0.7)).r;
-      c = mix(c, mix(vec3(0.33,0.265,0.26), vec3(0.46,0.36,0.32), smoothstep(0.42, 0.58, layer)) * (0.92 + 0.10 * lit), smoothstep(high + px, high - px, h));
-      gl_FragColor = vec4(c, 1.0);
+      c = mix(c, mix(vec3(0.62,0.27,0.21), vec3(0.88,0.50,0.33), smoothstep(0.42, 0.58, layer)) * (0.92 + 0.10 * lit), smoothstep(high + px, high - px, h));
+      gl_FragColor = vec4(pow(c, vec3(1.6)), 1.0);
       #include <colorspace_fragment>
-    }`, { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() }, uGrey: GREY }));
+    }`, { uSun: { value: SUN_DIR }, uTile: { value: noiseTile() } }));
   return g;
 }
 
@@ -115,9 +137,9 @@ export function runawayGround(track: Track): TileLook {
         float from = min(vEdge.x, min(vEdge.y, vEdge.z)) + (n1 - 0.5) * 1.5 + (n2 - 0.5) * 0.7;
         vec3 hSand, hRoad;
         vec4 dSand = surface(${LAYER.sand}.0, p * 0.17, r > 0.0 || from + 0.25 > -soft, hSand), dRoad = surface(${LAYER.earth}.0, p * 0.3, from < 2.85 || coal > 0.0 || vEdge.w < 4.6, hRoad);
-        vec3 col = mix(vec3(0.65,0.43,0.32), vec3(0.79,0.58,0.44), n1 * 0.45 + big * 0.65) * (1.0 + dSand.w * 0.8) * hSand;
+        vec3 col = mix(vec3(0.76,0.25,0.11), vec3(0.95,0.47,0.20), n1 * 0.45 + big * 0.65) * (1.0 + dSand.w * 0.8) * hSand;
         // Dry washes leave pale tongues of sand between the stones.
-        col = mix(col, vec3(0.83,0.68,0.54) * (1.0 + dSand.w * 0.6) * hSand, smoothstep(0.54, 0.64, fb(p * vec2(0.09, 0.05) + 3.0)) * 0.55);
+        col = mix(col, vec3(1.0,0.66,0.38) * (1.0 + dSand.w * 0.6) * hSand, smoothstep(0.54, 0.64, fb(p * vec2(0.09, 0.05) + 3.0)) * 0.55);
         // Bare rock on anything steep.
         float hgt = 0.0; vec3 bend = vec3(0.0);
         if (r + fwidth(r) > 0.0) col = mix(col, mesa(vW, up, far, hgt, bend), r);
@@ -126,16 +148,16 @@ export function runawayGround(track: Track): TileLook {
         float main1 = smoothstep(0.5, -0.5, vEdge.x + wob), cut1 = smoothstep(0.5, -0.5, vEdge.z + wob) * (1.0 - main1);
         // Wheels push the loose sand to both sides, where it lies in a pale ridge with stones in it.
         float berm = smoothstep(2.6, 0.9, edge) * (1.0 - road);
-        col = mix(col, vec3(0.80,0.65,0.51) * (0.86 + dRoad.w * 1.1), berm * 0.72);
+        col = mix(col, vec3(1.0,0.70,0.43) * (0.86 + dRoad.w * 1.1), berm * 0.72);
         if (road > 0.0) {
-          vec3 way = mix(vec3(0.70,0.57,0.46), vec3(0.82,0.71,0.60), n1 * 0.6 + n2 * 0.4);
+          vec3 way = mix(vec3(0.90,0.665,0.435), vec3(1.0,0.83,0.60), n1 * 0.6 + n2 * 0.4);
           way = mix(way, way * vec3(0.86,0.76,0.68), cut1 * 0.8 + (1.0 - main1) * 0.22) * (1.0 + dRoad.w * 0.75) * hRoad;
           // The worn lines, each with two rows of treads, and a loose ridge between them.
           float drift = (fb(p * 0.07) - 0.5) * 2.4, a = abs(vA + drift * 0.5), ruts = 0.0, tread = 0.0;
           for (int i = 0; i < 4; i++) { float c = 0.95 + float(i) * 2.1, q = abs(a - c), t = 1.0 - smoothstep(0.20, 0.55, q); ruts = max(ruts, t); }
           tread = ruts * close * step(0.42, vn(p * 7.0));
-          way *= mix(vec3(1.0), vec3(0.72,0.66,0.61), ruts * (0.45 + 0.35 * n1) + tread * 0.22);
-          way = mix(way, vec3(0.86,0.76,0.65), (1.0 - ruts) * smoothstep(0.58, 0.76, n2) * 0.45);
+          way *= mix(vec3(1.0), vec3(0.74,0.61,0.51), ruts * (0.45 + 0.35 * n1) + tread * 0.22);
+          way = mix(way, vec3(1.0,0.88,0.68), (1.0 - ruts) * smoothstep(0.58, 0.76, n2) * 0.45);
           // Dark curves where somebody has slid through a bend.
           float slid = abs(fract(vA * 0.115 + fb(p * 0.021) * 2.6) - 0.5);
           way *= 1.0 - 0.42 * smoothstep(0.030, 0.012, slid) * smoothstep(0.50, 0.60, fb(p * 0.030 + 8.0)) * (0.6 + 0.4 * step(0.4, vn(p * 5.0))) * close;
@@ -149,8 +171,8 @@ export function runawayGround(track: Track): TileLook {
           vec2 f = abs(fract(q) - 0.5), id = vec2(floor(q.x), row);
           float seam = min((0.5 - f.x) * 1.8, (0.5 - f.y) * 0.95), dim = max(0.02, soft * 0.5), t = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
           float stone = smoothstep(0.03, 0.10 + dim, seam);
-          vec3 block = mix(mix(vec3(0.60,0.48,0.39), vec3(0.76,0.64,0.53), t), vec3(0.55,0.44,0.37), step(0.8, fract(t * 7.0)) * 0.6) * (0.86 + 0.28 * n2);
-          col = mix(col, mix(vec3(0.27,0.20,0.17), block, stone), wall);
+          vec3 block = mix(mix(vec3(0.70,0.46,0.32), vec3(0.90,0.67,0.48), t), vec3(0.62,0.42,0.33), step(0.8, fract(t * 7.0)) * 0.6) * (0.86 + 0.28 * n2);
+          col = mix(col, mix(vec3(0.30,0.17,0.13), block, stone), wall);
           hgt = mix(hgt, stone * 0.10 + n2 * 0.02, wall); bend *= 1.0 - wall;
         }
         // The bed of the rails: grey stones, whose edge is rough.
@@ -229,9 +251,9 @@ export function runawayPiste(track: Track): THREE.Group {
           // vDeck: how far to the right, where the edge is, how far it still is to the leap, and how far along.
           float u = vDeck.x, v = vDeck.w, inside = vDeck.y - abs(u), pv = fwidth(v) + 1e-3, id = floor(v / 0.62), f = fract(v / 0.62), near = 1.0 - smoothstep(0.25, 0.75, pv / 0.62);
           float tone = fract(sin(id * 12.9898) * 43758.5453), grain = texture2D(uTile, vec2(u * 0.02 + tone, v * 0.55)).r;
-          vec3 c = mix(vec3(0.50,0.41,0.33), vec3(0.74,0.64,0.53), mix(0.5, tone, near) * 0.65 + grain * 0.5);
+          vec3 c = mix(vec3(0.62,0.44,0.29), vec3(0.88,0.70,0.49), mix(0.5, tone, near) * 0.65 + grain * 0.5);
           // Two lines are worn pale by tyres, and nails show at both ends of a plank.
-          c = mix(c, vec3(0.82,0.73,0.61), smoothstep(1.0, 0.45, abs(abs(u) - 1.7)) * 0.35);
+          c = mix(c, vec3(0.97,0.82,0.61), smoothstep(1.0, 0.45, abs(abs(u) - 1.7)) * 0.35);
           c *= 1.0 - 0.72 * near * (1.0 - smoothstep(0.03, 0.10, min(f, 1.0 - f)));
           c *= 1.0 - 0.6 * near * step(length(vec2(abs(u) - vDeck.y + 0.45, (f - 0.5) * 0.62)), 0.07);
           float w = fract((vDeck.z + abs(u) * 0.55) / 4.2), arrow = step(0.7, vDeck.z) * step(vDeck.z, 17.5) * step(0.5, inside), pw = pv * 0.25;
@@ -243,5 +265,5 @@ export function runawayPiste(track: Track): THREE.Group {
         }`);
   mat.roughness = 0.85;
   const lip = lipOf(track);
-  return buildPiste(track, { side: '#6b5543', cap: '#a68e72', rail: '#7d664f', road: '#9c8468', under: '#40332a', leg: '#5c4838', post: '#66503d' }, undefined, { mat, kinds: (p) => [lip(p), p.d] });
+  return buildPiste(track, { side: '#7d5535', cap: '#c9a06d', rail: '#97693f', road: '#b98d5f', under: '#4b3020', leg: '#6b4529', post: '#7a4d2c' }, undefined, { mat, kinds: (p) => [lip(p), p.d] });
 }
