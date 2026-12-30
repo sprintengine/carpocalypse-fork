@@ -301,12 +301,12 @@ export class Link {
   }
 
   /** Puts a game in the place of number `n`. */
-  swap(n: number, { map, mode }: Choice): void {
-    this.ask({ t: 'swap', n, map, mode });
+  swap(n: number, was: Choice, { map, mode }: Choice): void {
+    this.ask({ t: 'swap', n, was, map, mode });
   }
 
-  cut(n: number): void {
-    this.ask({ t: 'cut', n });
+  cut(n: number, was: Choice): void {
+    this.ask({ t: 'cut', n, was });
   }
 
   /** Votes for what to play next. */

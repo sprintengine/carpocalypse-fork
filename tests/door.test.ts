@@ -51,7 +51,7 @@ test('nonsense from the internet does no harm', async () => {
   bad.ws.send(join({ token: { a: 1 }, map: 'constructor' }));
   expect(await bad.next('room')).toMatchObject({ map: 'canyon' });
   bad.ws.send(JSON.stringify({ t: 'swap', n: 0, map: 'toString' }));
-  bad.ws.send(new Uint8Array(2000));
+  bad.ws.send(new Uint8Array(3000));
   await bad.closed;
   expect(good.ws.readyState).toBe(WebSocket.OPEN);
   expect(door.hall.rooms.size).toBe(2);

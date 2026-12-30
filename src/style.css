@@ -908,6 +908,8 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
   #room .note { top: calc(12.8vh + 11vw + 2 * clamp(13px, 2.8vh, 22px)); max-width: 94vw; font-size: min(26px, 4.4vw); }
   #home nav .plate { font-size: min(clamp(19px, 4.2vh, 36px), 7vw); }
   #swap { bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); font-size: min(clamp(18px, 3.8vh, 32px), 5vw); }
+  /* The cards of the vote need that place. A tap on the vehicle does the same. */
+  .voting #swap { display: none; }
   #game:not(:disabled)::after { white-space: nowrap; font-size: min(clamp(14px, 2.6vh, 22px), 4vw); }
   #room nav { gap: 10px; }
   #room nav .go { font-size: min(clamp(26px, 6.4vh, 56px), 9vw); }

@@ -48,10 +48,10 @@ export type Ask =
   /** What they wear on the vehicle that they have picked, and what is fitted to their other ones. */
   | { t: 'gear'; gear: Gear; fits?: Fits }
   | { t: 'face'; face: Face }
-  /** Puts another game behind the ones that the party plays, puts one in the place of number `n`, or takes that one out. A game that people cannot play on the map becomes one that they can. In an open match only the vote decides. */
+  /** Puts another game behind the ones that the party plays, puts one in the place of number `n`, or takes that one out. `was` is the game that they saw there, because a friend may have changed the list meanwhile. A game that people cannot play on the map becomes one that they can. In an open match only the vote decides. */
   | { t: 'add'; map: MapId; mode: Mode }
-  | { t: 'swap'; n: number; map: MapId; mode: Mode }
-  | { t: 'cut'; n: number }
+  | { t: 'swap'; n: number; was?: Choice; map: MapId; mode: Mode }
+  | { t: 'cut'; n: number; was?: Choice }
   /** How hard the bots play. */
   | { t: 'bots'; bots: Bite }
   /** Votes for one of the choices of the ballot. Until the vote is over, people can change their mind. */

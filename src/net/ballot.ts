@@ -17,6 +17,8 @@ export function planFrom(list: unknown): Choice[] {
   return (list as (Partial<Choice> | null)[]).slice(0, LONGEST_PLAN).flatMap((c) => (c && isMap(c.map) ? [{ mode: modeOn(c.map, c.mode), map: c.map }] : []));
 }
 
+export const sameGame = (a: Choice, b: Partial<Choice> | null | undefined): boolean => a.mode === b?.mode && a.map === b.map;
+
 const pick = <T>(all: readonly T[], rand: () => number): T => all[Math.floor(rand() * all.length)];
 function shuffled<T>(all: readonly T[], rand: () => number): T[] {
   const list = [...all];

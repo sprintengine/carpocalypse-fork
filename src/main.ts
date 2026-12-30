@@ -461,14 +461,13 @@ menu.pick.onBots = (to) => {
   menu.pick.tame(to);
 };
 /** The game of the party that the cards are open for and its number, or null for one more. */
-let editing: { n: number; was: string } | null = null;
-const nameOfGame = ({ map, mode }: Choice): string => `${mode} ${map}`;
+let editing: { n: number; was: Choice } | null = null;
 /** Opens the cards for a party. */
 function edit(n: number | null): void {
   const l = menu.lobby;
   if (!l) return;
   const { map, mode } = l.plan[n ?? l.turn] ?? l;
-  editing = n === null ? null : { n, was: nameOfGame({ map, mode }) };
+  editing = n === null ? null : { n, was: { map, mode } };
   menu.pick.adding = n === null;
   // They may have left something to luck before they came into this room.
   menu.pick.any = false;
@@ -477,7 +476,7 @@ function edit(n: number | null): void {
   menu.show('pick');
 }
 menu.plan.onEdit = edit;
-menu.plan.onCut = (n) => link?.cut(n);
+menu.plan.onCut = (n, was) => link?.cut(n, was);
 menu.plan.onBots = (to) => {
   localStorage.setItem('bots', (bite = to));
   link?.pickBots(to);
@@ -487,8 +486,9 @@ function hold(): void {
   const l = menu.lobby;
   if (current !== 'race' && l?.match === null && l.ready[l.you]) link?.ready(false);
 }
-menu.onShow = (screen) => {
-  if (screen !== 'room' && screen !== 'home') hold();
+const changing = (): boolean => (current === 'menu' && menu.screen !== 'room' && menu.screen !== 'home') || !!settings?.open || plate.open;
+menu.onShow = () => {
+  if (changing()) hold();
 };
 for (const q of ['#gear', '#call']) $(q).addEventListener('click', hold);
 menu.setMap(stage.id, playing, stage.track);
@@ -770,6 +770,8 @@ function meet(code?: string, seeking = false): void {
     say(current === 'menu' && !cards ? about(l) : '');
     menu.setLobby(l);
     if (current === 'menu' && ((fresh && !stays) || screen !== menu.screen)) menu.show(screen);
+    // They may have pressed Ready just before they went to change something.
+    if (changing()) hold();
   };
   link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, fits, sides) => {
     const other = !race || director || raceSeed !== seed;
@@ -909,11 +911,8 @@ $('#onward').addEventListener('click', () => {
   if (!link) return onward('garage');
   menu.pick.settle();
   const choice = { map: menu.pick.marked, mode: menu.pick.mode };
-  // A friend may have taken another game out meanwhile, or this one.
-  const games = menu.lobby?.plan.map(nameOfGame) ?? [];
-  const at = !editing ? -1 : games[editing.n] === editing.was ? editing.n : games.indexOf(editing.was);
-  if (at < 0) link.add(choice);
-  else link.swap(at, choice);
+  if (editing) link.swap(editing.n, editing.was, choice);
+  else link.add(choice);
   menu.pick.any = false;
   menu.show('plan');
 });
@@ -1120,9 +1119,12 @@ function readyUp(to: Link): void {
   if (menu.lobby?.match !== null && !menu.lobby?.racing && menu.lobby?.left == null) to.go();
   to.ready();
 }
+/** When the yellow button of the results last got another meaning. The second half of a double click does not count then. */
+let againAt = 0;
 onPress('#again', () => {
   sound.start();
   const l = link && menu.lobby;
+  if (l && l.match === null && performance.now() - againAt < 600) return;
   if (l && l.match === null && l.ready[l.you]) return link!.ready(false);
   sure = true;
   moveOn(() => {
@@ -1220,6 +1222,7 @@ function upcoming(now: number, dt: number): void {
   const again = $<HTMLButtonElement>('#again');
   const [ready, own] = [!!link && !!menu.lobby?.ready[menu.lobby.you], !!link && menu.lobby?.match === null];
   again.disabled = ready && !own;
+  if (again.classList.contains('undo') !== (ready && own)) againAt = now;
   again.classList.toggle('undo', ready && own);
   set('#again', own ? (ready ? AFTER.unready : AFTER.ready) : ready ? AFTER.ready : AFTER.startNow);
   set('#other', link ? AFTER.changeVehicle : AFTER.raceAgain);

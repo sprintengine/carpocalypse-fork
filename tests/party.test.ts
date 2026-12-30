@@ -201,3 +201,38 @@ test('a party finds its games and rules again after an open match, and after the
   net.run(6);
   expect(b.link.lobby).toMatchObject({ match: null, kinds: { length: 2 }, ...own });
 });
+
+test('the countdown stops while somebody has lost their connection, and goes on when they are back', () => {
+  const { h, people: [a, b], run, race } = party(2);
+  for (const p of [a, b]) p.ask({ t: 'ready' });
+  run(2);
+  h.lost(b.send);
+  expect(a.room()).toMatchObject({ ready: [true, false], left: null });
+  run(10);
+  expect(race()).toBeNull();
+  h.rooms.get('MUM')!.join(b.send, 'jeep', h.rooms.get('MUM')!['players'][1].token, () => 'new');
+  run(5.2);
+  expect(race()).not.toBeNull();
+});
+
+test('two friends who change the same list at once never touch the wrong game', () => {
+  const { people: [a, b] } = party(2);
+  a.ask({ t: 'add', map: 'jungle', mode: 'race' }, { t: 'add', map: 'snowpark', mode: 'race' }, { t: 'add', map: 'ember', mode: 'flags' });
+  const cut = { t: 'cut', n: 0, was: { map: 'canyon', mode: 'race' } } as const;
+  a.ask(cut);
+  b.ask(cut);
+  expect(a.room().plan.map((c) => c.map)).toEqual(['jungle', 'snowpark', 'ember']);
+  b.ask({ t: 'swap', n: 2, was: { map: 'snowpark', mode: 'race' }, map: 'frost', mode: 'hill' });
+  expect(a.room().plan.map((c) => c.map)).toEqual(['jungle', 'frost', 'ember']);
+  // The game that they wanted to change is gone, so theirs takes its place.
+  b.ask({ t: 'swap', n: 1, was: { map: 'snowpark', mode: 'race' }, map: 'gulch', mode: 'flags' });
+  expect(a.room().plan.map((c) => c.map)).toEqual(['jungle', 'gulch', 'ember']);
+});
+
+test('somebody who came during an open match can take the party back to its own games', () => {
+  const { people: [a], enter } = party(1);
+  a.ask({ t: 'add', map: 'jungle', mode: 'race' }, { t: 'bots', bots: 'easy' }, { t: 'find' });
+  const b = enter();
+  b.ask({ t: 'apart' });
+  expect(b.room()).toMatchObject({ match: null, bots: 'easy', plan: [{ map: 'canyon' }, { map: 'jungle' }] });
+});

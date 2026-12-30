@@ -1,6 +1,6 @@
 import { choiceCard } from './card';
 import type { Lobby } from './menu';
-import { LONGEST_PLAN } from './net/ballot';
+import { LONGEST_PLAN, type Choice } from './net/ballot';
 import { BITES, type Bite } from './sim/cast';
 import { TEXT } from './text';
 
@@ -14,7 +14,7 @@ interface Rule<T extends string> { name: string; choices: readonly T[]; names: R
 export class Plan {
   /** Somebody wants another game in the place of this one, or one more behind them all when it is null. */
   onEdit: (n: number | null) => void = () => {};
-  onCut: (n: number) => void = () => {};
+  onCut: (n: number, was: Choice) => void = () => {};
   onBots: (bite: Bite) => void = () => {};
   private readonly rules: Rule<string>[] = [
     { name: TEXT.page.bots, choices: BITES, names: TEXT.pick.bots, now: (l) => l.bots, pick: (to) => this.onBots(to as Bite) },
@@ -68,7 +68,7 @@ export class Plan {
         cut.className = 'cut';
         cut.textContent = '✕';
         cut.ariaLabel = SAYS.cut(TEXT.games[choice.mode].name);
-        cut.addEventListener('click', () => this.onCut(n));
+        cut.addEventListener('click', () => this.onCut(n, choice));
         li.append(cut);
       }
       return li;

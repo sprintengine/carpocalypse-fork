@@ -97,9 +97,15 @@ export class Hall {
       to.like(room);
       // Nobody picks what an open match plays. It begins with anything, and after that people vote.
       if (ask.t === 'find') to.play(anything());
-      else to.arrange(ask.plan, ask.turn);
-      if (ask.t === 'apart' && isBite(ask.bots)) to.bots = ask.bots;
+      else {
+        // A page that has come during the match does not know what the party had picked, and after a restart the server does not.
+        const own = people.find((p) => p.own)?.own ?? ask;
+        to.arrange(own.plan, own.turn);
+        if (isBite(own.bots)) to.bots = own.bots;
+      }
     }
+    const { own } = room;
+    for (const p of people) p.own = ask.t === 'find' ? own : null;
     this.move(people, room, to);
     if (ask.t === 'apart') return;
     // Everybody can take over a bot at once. Otherwise the empty places go to bots, so there is no need to wait until more people come.

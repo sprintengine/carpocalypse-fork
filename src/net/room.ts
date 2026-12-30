@@ -12,7 +12,7 @@ import { isMap, mapAfter, modeOn, trackOf, type MapId, type Mode } from '../sim/
 import { newSeed } from '../sim/weather';
 import { teamed, teamOf } from '../sim/teams';
 import { PACE, type VehicleKind } from '../sim/vehicle';
-import { choicesAfter, LONGEST_PLAN, planFrom, winner, type Ballot, type Choice } from './ballot';
+import { choicesAfter, LONGEST_PLAN, planFrom, sameGame, winner, type Ballot, type Choice } from './ballot';
 import { isFace, type Face } from './faces';
 import { Pace } from './pace';
 import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Tell, type Watching } from './wire';
@@ -20,10 +20,15 @@ import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, ty
 /** The way back to one browser. The room does not know what kind of connection it is. */
 export type Send = (data: string | Uint8Array) => void;
 
+/** The games of a party, which of them is next, and its rules. */
+export interface Own { plan: Choice[]; turn: number; bots: Bite }
+
 export interface Player {
   token: string;
   /** The code of the party that they came with. */
   party: string;
+  /** What their party has picked for its own room, while it is in an open match. */
+  own: Own | null;
   kind: VehicleKind;
   name: string;
   /** What is on the vehicle that they have picked, and the add-ons of all their vehicles as they sent them. */
@@ -184,6 +189,10 @@ export class Room {
     return this.list.length > 1;
   }
 
+  get own(): Own {
+    return { plan: this.plan, turn: this.planned ? this.turn : 0, bots: this.bots };
+  }
+
   /** Takes over the games that a party has picked, from the one with the number `turn` on. */
   arrange(plan: unknown, turn: unknown = 0): void {
     const list = planFrom(plan);
@@ -275,7 +284,8 @@ export class Room {
     const crew = crewed(this.mode) && (this.race || this.ballot?.chosen !== null) ? seats(this.players) : null;
     const gears = this.players.map((p, i) => gearIn(p, crew?.[i].kind ?? p.kind));
     const faces = this.players.map((p) => p.face);
-    const ready = this.players.map((p) => p.ready);
+    // Somebody whose connection is gone keeps their word, but until they are back the party waits for them.
+    const ready = this.players.map((p) => p.ready && (this.open || !!p.send));
     const watching = this.players.map((p) => p.watch === 'watch');
     const { left, clock, racing } = this;
     const match = this.open ? this.code : null;
@@ -292,7 +302,7 @@ export class Room {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), party, kind, name: '', gear: {}, fits: {}, face: '', ready: false, watch: 'no', vote: -1, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null, movedAt: 0, pace: new Pace() };
+      p = { token: fresh(), party, own: null, kind, name: '', gear: {}, fits: {}, face: '', ready: false, watch: 'no', vote: -1, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null, movedAt: 0, pace: new Pace() };
       this.players.push(p);
       this.stirred = true;
       this.hold();
@@ -494,6 +504,10 @@ export class Room {
     p.send = null;
     p.lostAt = this.now();
     if (this.players.every((q) => !q.send)) this.emptyAt = this.now();
+    if (!this.open && !this.race && p.ready) {
+      this.gate();
+      this.tellRoom();
+    }
   }
 
   hear(token: string, data: Ask | Uint8Array, from?: Send): void {
@@ -522,12 +536,16 @@ export class Room {
       if (this.changes(p) && plan.length < LONGEST_PLAN) this.arrange([...plan, data], this.turn);
       this.tellRoom();
     } else if (data.t === 'swap') {
-      if (this.changes(p) && isMap(data.map)) this.arrange(this.plan.map((c, i) => (i === data.n ? data : c)), this.turn);
+      const { plan } = this;
+      const at = data.was && !(plan[data.n] && sameGame(plan[data.n], data.was)) ? plan.findIndex((c) => sameGame(c, data.was)) : data.n;
+      // When a friend has just put another game there, the newest one counts.
+      const n = at < 0 ? data.n : at;
+      if (this.changes(p) && isMap(data.map) && plan[n]) this.arrange(plan.map((c, i) => (i === n ? data : c)), this.turn);
       this.tellRoom();
     } else if (data.t === 'cut') {
       const { plan, turn } = this;
       // The party always has something to play. When the next game goes, the one behind it is next.
-      if (this.changes(p) && plan.length > 1 && plan[data.n]) this.arrange(plan.filter((_, i) => i !== data.n), data.n < turn ? turn - 1 : turn);
+      if (this.changes(p) && plan.length > 1 && plan[data.n] && (!data.was || sameGame(plan[data.n], data.was))) this.arrange(plan.filter((_, i) => i !== data.n), data.n < turn ? turn - 1 : turn);
       this.tellRoom();
     } else if (data.t === 'bots' && isBite(data.bots)) {
       if (this.changes(p)) this.bots = data.bots;
@@ -622,7 +640,7 @@ export class Room {
   /** A party waits until everybody in it is ready, also for somebody whose connection was lost just now. The answer is whether that has changed anything. */
   private gate(): boolean {
     if (this.open || this.race) return false;
-    const all = this.alive && this.players.every((p) => p.ready);
+    const all = this.size > 0 && this.players.every((p) => p.ready && p.send);
     if (all === (this.goAt !== null)) return false;
     this.busy = false;
     if (all) {
