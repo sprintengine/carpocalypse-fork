@@ -83,6 +83,8 @@ test('a wheel that a bomb takes later in the race stays off as well', () => {
 
 test.each(['race', 'flags', 'hill'] as const)('nobody can drop a bomb at the start of a %s, and keeps it for later', (mode) => {
   const race = new Race(trackOf(mode === 'race' ? 'canyon' : 'gulch'), [], 5, undefined, undefined, undefined, mode);
+  // In a race only a rack comes with bombs. Elsewhere everybody has one, but for whoever drives with a roadside kit.
+  expect(race.racers.every((r) => r.armed === (mode === 'race' ? r.vehicle.fit.body === 'rack' : r.vehicle.fit.body !== 'jack'))).toBe(true);
   let early = 0;
   while (race.time < BOMB.from - 0.1) {
     for (const r of race.racers) Object.assign(r, { fuel: 1 }).controls.bomb = true;
@@ -91,8 +93,6 @@ test.each(['race', 'flags', 'hill'] as const)('nobody can drop a bomb at the sta
     race.events = [];
   }
   expect(early).toBe(0);
-  // In a race only a rack comes with bombs. Elsewhere everybody has one, but for whoever drives with a roadside kit.
-  expect(race.racers.every((r) => r.armed === (mode === 'race' ? r.vehicle.fit.body === 'rack' : r.vehicle.fit.body !== 'jack'))).toBe(true);
   expect(race.racers.some((r) => race.bombs.ready(r))).toBe(false);
   while (race.time < BOMB.from + 0.1) race.step();
   expect(race.racers.some((r) => race.bombs.ready(r))).toBe(true);
