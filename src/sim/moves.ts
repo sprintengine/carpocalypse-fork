@@ -101,10 +101,12 @@ const RIVALS = 4;
 /**
  * What another computer may say. No vehicle has its move back `SOON` seconds after the last one, however unevenly the messages arrive, unless it has picked up a refill.
  * Its driver may have seen somebody in a slightly different place. But whoever sees the truck more than `SLACK` metres further away than its move reaches is not thrown,
- * because nobody can get out of the way of a truck that is not near them.
+ * because nobody can get out of the way of a truck that is not near them. In a game with rules the server has taken their health for it by then,
+ * so there everybody believes it up to `JUDGED` metres further away, and nobody loses health without being thrown.
  */
 const SOON = 1.5;
 const SLACK = 3;
+const JUDGED = 36;
 /** Bikes that are this cunning jump over bombs, fire and oil. */
 const CUNNING = 0.4;
 
@@ -353,7 +355,8 @@ export class Moves {
     if (!this.race.infected && !this.race.foes(r, o)) return false;
     if (!throws(r)) return true;
     const { reach, tall } = moveOf(r) === 'slam' ? SLAM : { reach: FLIP.far, tall: FLIP.tall };
-    return this.between(r, o, at) < reach + SLACK && Math.abs(o.vehicle.pos.y - at.y) < tall + SLACK;
+    const slack = this.race.rules ? JUDGED : SLACK;
+    return this.between(r, o, at) < reach + slack && Math.abs(o.vehicle.pos.y - at.y) < tall + slack;
   }
 
   /** Another computer says how often somebody has used their move, and on whom the last time. `seen` is how many refills they had heard of then. `at` is where they are by that news, which their vehicle here may not have caught up with. With `old` that is no news. */

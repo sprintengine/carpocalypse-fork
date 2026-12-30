@@ -432,3 +432,18 @@ test('the news of a move counts from where the truck is by that news, and not fr
     race.dispose();
   }
 });
+
+test('where the server takes health for a hit, everybody believes it from further away', () => {
+  const race = new Race(trackOf('ember'), ['truck', 'jeep'], 3);
+  race.time = 5;
+  for (const l of race.flags!.lives) l.safe = 0;
+  const [a, b] = race.racers;
+  a.remote = true;
+  for (const [i, [far, struck]] of [[20, 1], [60, 0]].entries()) {
+    a.used = 99;
+    race.events = [];
+    race.moves.hear(a, { uses: i + 1, whom: [b.id], seen: 0 }, false, add(b.vehicle.pos, v3(far, 0, 0)));
+    expect(race.events.filter((e) => e.type === 'struck'), `${far} m`).toHaveLength(struck);
+  }
+  race.dispose();
+});
