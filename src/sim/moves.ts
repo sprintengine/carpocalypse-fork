@@ -194,21 +194,29 @@ export class Moves {
   }
 
   /**
-   * Where somebody is, seen from the nose of a truck that is at `at` and points along `fwd`: how many metres of road are ahead of it up to their nearest
-   * side, how many are free beside the lines that its sides follow, and how much higher or lower they are. Whoever is beside or behind the truck has less than nothing ahead.
+   * Where somebody is, seen from the nose of a truck that is at `at` and points along `fwd`: how many metres of road are ahead of it up to them, how many
+   * are free beside the lines that its sides follow, and how much higher or lower they are. Whoever is beside or behind the truck has less than nothing ahead.
    */
   private seen(r: Racer, o: Racer, at = r.vehicle.pos, fwd = r.vehicle.fwd): { ahead: number; side: number; high: number } {
     const [v, w] = [r.vehicle, o.vehicle];
     const way = sub(w.pos, at);
     const flat = Math.hypot(fwd.x, fwd.z) || 1;
     const right = v3(-fwd.z / flat, 0, fwd.x / flat);
-    const along = Math.min(1, Math.abs(dot(w.fwd, fwd)));
-    const across = Math.sqrt(1 - along * along);
-    const far = dot(way, fwd);
-    const beside = dot(way, right);
+    const [far, beside, half] = [dot(way, fwd), dot(way, right), v.spec.half.x];
+    // Their four corners on the ground, one after the other around them.
+    const l = Math.hypot(dot(w.fwd, fwd), dot(w.fwd, right)) || 1;
+    const [c, s] = [dot(w.fwd, fwd) / l, dot(w.fwd, right) / l];
+    const { x, z } = w.spec.half;
+    const corners = [[z, x], [z, -x], [-z, -x], [-z, x]].map(([a, b]) => ({ z: far + a * c - b * s, x: beside + a * s + b * c }));
+    // Only what is between the lines of the truck can touch its nose. Somebody who stands across may have a corner beside it all the same.
+    const within = corners.filter((p) => Math.abs(p.x) <= half).map((p) => p.z);
+    corners.forEach((p, i) => {
+      const q = corners[(i + 1) % 4];
+      for (const line of [-half, half]) if ((p.x - line) * (q.x - line) < 0) within.push(lerp(p.z, q.z, (line - p.x) / (q.x - p.x)));
+    });
     return {
-      ahead: far - v.spec.half.z - along * w.spec.half.z - across * w.spec.half.x,
-      side: Math.abs(beside) - v.spec.half.x - along * w.spec.half.x - across * w.spec.half.z,
+      ahead: Math.min(...(within.length ? within : corners.map((p) => p.z))) - v.spec.half.z,
+      side: Math.max(0, Math.min(...corners.map((p) => p.x)) - half, -half - Math.max(...corners.map((p) => p.x))),
       high: len(sub(way, add(mul(fwd, far), mul(right, beside)))),
     };
   }

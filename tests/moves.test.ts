@@ -498,3 +498,15 @@ test('a truck that has just turned round throws whoever is in front of it by the
     race.dispose();
   }
 });
+
+test('the bumper throws somebody who stands across its nose, also with a corner beside the truck', () => {
+  for (const [turn, ahead, side, thrown] of [[Math.PI / 4, 3.7, 1.2, 1], [-Math.PI / 4, 4.5, 1.2, 1], [Math.PI / 2, 3.6, 1.5, 1], [Math.PI / 4, 0.5, 3.4, 0]]) {
+    const { race, a, b, press, run, struck } = pair('truck', 'jeep', 30, 0);
+    const { pos, fwd } = a.vehicle;
+    b.vehicle.place(add(pos, v3(fwd.x * ahead - fwd.z * side, 0, fwd.z * ahead + fwd.x * side)), Math.atan2(fwd.x, fwd.z) + turn, 0);
+    press();
+    run(DT);
+    expect(struck(), `${ahead} m ahead, ${side} m beside`).toHaveLength(thrown);
+    race.dispose();
+  }
+});
