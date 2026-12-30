@@ -208,7 +208,7 @@ const ground = drawSurfaces(firstMap);
 detail(gfx.cars as 0 | 1 | 2 | 3);
 
 /** The models and pictures of the realistic look. Without them the game looks as it does on a lower setting. */
-const realistic = gfx.real ? Promise.all([loadLand(), loadVehicles(['jeep', 'truck', 'tanker'])]).then(() => true, (e: unknown) => {
+const realistic = gfx.real ? Promise.all([loadLand(), loadVehicles()]).then(() => true, (e: unknown) => {
   console.error(e);
   return false;
 }) : false;

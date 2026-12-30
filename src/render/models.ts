@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BIKE_POSE, CHOPPER_POSE, PARTS, type Part } from '../sim/ragdoll';
 import { alwaysChained, specOf, type VehicleKind } from '../sim/vehicle';
 import { soil, type Dirt, type Ill } from './body';
-import { emptied, Kit } from './kit';
+import { emptied, Kit, type Skin } from './kit';
 import { bike, bikeFront } from './vehicles/bike';
 import { BACK, BLACK, chopper, chopperFront, FRONT, RAKE, SHIFT } from './vehicles/chopper';
 import { car } from './vehicles/car';
@@ -18,7 +18,8 @@ import { tanker } from './vehicles/tanker';
 import { bumper, HINGE, truck } from './vehicles/truck';
 import { hasVehicle } from './real/load';
 import { limbs, seated, type Limbs } from './real/people';
-import type { RealBody } from './real/vehicle';
+import { skinOf } from './real/shell';
+import { RealBody } from './real/vehicle';
 
 export { LIVERIES, livery };
 
@@ -73,17 +74,23 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _
   const rubber = alwaysChained(kind) ? 'chained' : tyres;
   const look = livery(colour);
   const worn = `${colour % LIVERIES.length}-${Object.values(gear).filter(Boolean).join('-')}`;
-  // Only the jeep always has one, so it is the only one that looks different without it.
-  const body = `${kind}-${worn}${lives && kind === 'jeep' ? '-empty' : ''}`;
   const root = new THREE.Group();
   const dirt = { value: 0.15 };
   const ill = { value: 0 };
   const tilt = new THREE.Group();
   root.add(tilt);
+  const s = specOf(kind, kind === 'bike' && !!gear.frame);
+  // With the realistic look it is the same vehicle, but its metal can bend.
+  const real = hasVehicle() ? new RealBody(kind, s) : null;
+  const soft = real ? 'soft-' : '';
+  const skin = (at?: THREE.Matrix4, only?: string): Skin | undefined => (real ? skinOf(kind, real.high, at, only) : undefined);
+  if (real) tilt.add(real.group);
+  // Only the jeep always has one, so it is the only one that looks different without it.
+  const body = `${soft}${kind}-${worn}${lives && kind === 'jeep' ? '-empty' : ''}`;
   const frame = kind === 'bike' ? gear.frame : undefined;
   const make = { jeep, buggy: car, truck, tanker, bike }[kind];
-  const whole = cached(body, () => (frame ? chopper(look, frame === 'black', dressChopper(new Kit(true), gear, look)) : make(look, dress(new Kit(true), kind, gear, look), !!gear.front || gear.body === 'ram', lives)).build());
-  if (frame) whole.position.z = SHIFT;
+  const whole = cached(body, () => (frame ? chopper(look, frame === 'black', dressChopper(new Kit(true), gear, look).gear()) : make(look, dress(new Kit(true), kind, gear, look).gear(), !!gear.front || gear.body === 'ram', lives)).build(true, skin(frame ? new THREE.Matrix4().makeTranslation(0, 0, SHIFT) : undefined)));
+  if (frame && !real) whole.position.z = SHIFT;
   tilt.add(whole);
   if (Object.values(gear).some(Boolean)) remember(body);
   let spare: THREE.Group | null = null;
@@ -94,12 +101,11 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _
     tilt.add(cached(`mount-${holder}`, () => spareMount(holder).build()), spare);
   }
   const wheels: VehicleModel['wheels'] = [];
-  const s = specOf(kind, !!frame);
   const spots: [number, number][] = kind === 'bike'
     ? [[0, s.front], [0, s.rear]]
     : [[s.wheelX, s.front], [-s.wheelX, s.front], [s.wheelX, s.rear], [-s.wheelX, s.rear]];
   let fork: THREE.Group | null = null;
-  soil(tilt, dirt, false, ill);
+  soil(tilt, dirt, false, ill, real?.bend);
   const rolling = new THREE.Group();
   const blades = (spin: THREE.Group, side: number): void => {
     if (gear.sides === 'saws') spin.add(cached(`saw-${kind}-${side}`, () => saw(new Kit(true), kind, side).build()));
@@ -148,19 +154,21 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _
     rolling.add(spin);
     if (kind === 'bike' && z > 0) {
       fork = mount;
-      const bars = cached(`fork-${worn}`, () => bikeFront(look, dressFork(new Kit(true), gear, look)).build());
-      soil(bars, dirt, false, ill);
-      mount.add(bars);
+      const bars = cached(`${soft}fork-${worn}`, () => bikeFront(look, dressFork(new Kit(true), gear, look).gear()).build(true, skin(new THREE.Matrix4().makeTranslation(0, s.wheelY, z), 'fork')));
+      soil(bars, dirt, false, ill, real?.bend);
+      (real ? tilt : mount).add(bars);
     }
     tilt.add(mount);
     wheels.push({ mount, spin });
   }
   let bar: THREE.Group | null = null;
   if (kind === 'truck') {
-    bar = cached(`bumper-${colour % LIVERIES.length}`, () => bumper(look).build());
-    bar.position.set(0, HINGE.y, HINGE.z);
-    soil(bar, dirt, false, ill);
-    tilt.add(bar);
+    const plate = cached(`${soft}bumper-${colour % LIVERIES.length}`, () => bumper(look).build(true, skin(new THREE.Matrix4().makeTranslation(0, HINGE.y, HINGE.z), 'bumper')));
+    soil(plate, dirt, false, ill, real?.bend);
+    tilt.add(plate);
+    // The metal of one that can bend turns by itself, and only wants to know how far.
+    bar = real ? new THREE.Group() : plate;
+    if (!real) bar.position.set(0, HINGE.y, HINGE.z);
   }
   const pair = TANDEM[kind];
   if (pair) {
@@ -188,7 +196,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _
   tilt.traverse((o) => {
     if (o instanceof THREE.Mesh && o.userData.empty !== undefined) crew.push({ mesh: o, whole: o.geometry, empty: emptied(o.geometry, o.userData.empty as number) });
   });
-  return { root, tilt, wheels, fork, seat: frame ? -0.5 : 0, bumper: bar, dirt, ill, spare, crew, real: null };
+  return { root, tilt, wheels, fork, seat: frame ? -0.5 : 0, bumper: bar, dirt, ill, spare, crew, real };
 }
 
 /** One part without a vehicle, for its picture. */
@@ -231,7 +239,7 @@ export function buildRider(colour: number, ill?: Ill): Record<Part, THREE.Group>
 
 /** The whole rider in one piece, for when they are on the bike. It costs two draw calls instead of twenty. */
 export function buildSeatedRider(colour: number, chopper = false, ill?: Ill): THREE.Group {
-  if (hasVehicle('bike')) return new THREE.Group().add(seated(chopper ? CHOPPER_POSE : BIKE_POSE, chopper ? 'low' : 'saddle', livery(colour), ill ?? { value: 0 }).lod);
+  if (hasVehicle()) return new THREE.Group().add(seated(chopper ? CHOPPER_POSE : BIKE_POSE, chopper ? 'low' : 'saddle', livery(colour), ill ?? { value: 0 }).lod);
   return dusty(cached(`seated-${colour % LIVERIES.length}${chopper ? '-low' : ''}`, () => {
     const k = new Kit(true);
     for (const part of PARTS) drawPart(k, part, partMatrix(chopper ? CHOPPER_POSE : BIKE_POSE, part), livery(colour));

@@ -35,6 +35,11 @@ const SMALL = 0.11;
 /** Distances in metres are kept in bytes, and this is the longest one that fits. */
 export const FAR = 2.55;
 
+/** Whom a shape belongs to: the vehicle, somebody who has bolted it on, or the driver. */
+export type Owner = 'body' | 'gear' | 'crew';
+/** Changes all shapes before they are merged. */
+export type Skin = (shapes: { shape: THREE.BufferGeometry; of: Owner }[]) => THREE.BufferGeometry[];
+
 /** Collects simple shapes and merges them into one mesh per finish, so that a whole vehicle costs a few draw calls. */
 export class Kit {
   private readonly geos: Record<Batch, THREE.BufferGeometry[]> = { paint: [], matte: [], glow: [] };
@@ -48,8 +53,18 @@ export class Kit {
   private rest: Record<'geos' | 'small', Record<Batch, number>> | null = null;
   /** Whatever is added from now on belongs to the driver, who can leave. */
   crew(): void {
+    this.rest = this.count();
+  }
+  /** How many shapes there were when the vehicle itself came in. */
+  private bolted: Kit['rest'] = null;
+  /** Whatever has been added so far is bolted on, and sits on what comes next. */
+  gear(): this {
+    this.bolted = this.count();
+    return this;
+  }
+  private count(): NonNullable<Kit['rest']> {
     const count = (all: Kit['geos']): Record<Batch, number> => ({ paint: all.paint.length, matte: all.matte.length, glow: all.glow.length });
-    this.rest = { geos: count(this.geos), small: count(this.small) };
+    return { geos: count(this.geos), small: count(this.small) };
   }
 
   private base: THREE.Matrix4 | null = null;
@@ -186,8 +201,14 @@ export class Kit {
     return this.add(g, colour, finish, mat([x, 0, 0]));
   }
 
-  build(shadow = true): THREE.Group {
+  /** With a `skin`, every shape can bend with the metal of a vehicle. */
+  build(shadow = true, skin?: Skin): THREE.Group {
     const group = new THREE.Group();
+    if (skin) {
+      const batches = (['geos', 'small'] as const).flatMap((name) => (Object.keys(this[name]) as Batch[]).map((f) => ({ name, f })));
+      const done = skin(batches.flatMap(({ name, f }) => this[name][f].map((shape, i) => ({ shape, of: this.rest && i >= this.rest[name][f] ? 'crew' : this.bolted && i < this.bolted[name][f] ? 'gear' : 'body' }))));
+      for (const { name, f } of batches) this[name][f] = done.splice(0, this[name][f].length);
+    }
     const put = (to: THREE.Object3D, name: 'geos' | 'small', shade: boolean): void => {
       const all = this[name];
       for (const f of Object.keys(all) as Batch[]) {

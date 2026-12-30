@@ -1,186 +1,225 @@
 import * as THREE from 'three';
 import type { VehicleKind } from '../../sim/vehicle';
-import { geometryOf, modelOf, type ModelName, type Piece } from './load';
+import type { Skin } from '../kit';
 import { blueprint } from './soft/body';
 import { METAL } from './soft/crash';
 import { lay } from './soft/plan';
 
-/** The shapes of one kind of vehicle, which all vehicles of that kind share. */
+/** The web of metal inside one kind of vehicle, which all vehicles of that kind share. */
 export interface Shell {
   plan: Plan;
-  /** Where every point of the web of metal is when nothing is bent. */
+  /** Where every point of it is when nothing is bent. The road is at zero. */
   rest: Float32Array;
-  body: THREE.BufferGeometry[];
-  glass: THREE.BufferGeometry | null;
-  wheel: THREE.BufferGeometry[];
-  /** What the shapes of the suspension look like. The bike has none. */
-  disc: THREE.BufferGeometry[];
-  spring: THREE.BufferGeometry;
-  rod: THREE.BufferGeometry;
 }
-export interface Hub { front: boolean; side: number; z: number; arms: number[]; rod: number; spring: number; own: number[]; home: [number, number, number]; r: number; wide: number }
 interface Plan {
   nodes: { part: string; p: [number, number, number]; tag?: string }[];
-  beams: { a: number; b: number }[];
   parts: Record<string, number[]>;
-  wheels: Hub[];
+  wheels: { home: [number, number, number]; z: number }[];
 }
-
-export const MODEL: Record<VehicleKind, ModelName> = { buggy: 'car', jeep: 'jeep', truck: 'truck', tanker: 'tanker', bike: 'bike' };
-/** Of these parts even the iron is painted, so that a vehicle shows its colour from afar. */
-const PAINTED = /^(door|wing|flare|tank)/;
-/** And these have no panel in the colour of the stripes. */
-const PLAIN = /^(bonnet|roof)/;
-const painted = (p: Piece): Piece => (PAINTED.test(p.name) || PLAIN.test(p.name) ? { ...p, mat: p.mat.map((m) => ((m === 1 && !PLAIN.test(p.name)) || (m === 15 && PLAIN.test(p.name)) ? 0 : m)) } : p);
-const LOOSE = ['rider', 'glass', 'wheel', 'disc', 'spring', 'rod'];
 const shells = new Map<VehicleKind, Shell>();
-
-/** One shape for each distance. They share their points, and only have their own lists of triangles. */
-export function steps(p: Pick<Piece, 'pos' | 'nor' | 'surf' | 'mat'>, lists: Uint32Array[], more: Record<string, THREE.BufferAttribute> = {}): THREE.BufferGeometry[] {
-  const first = geometryOf({ ...p, idx: lists[0] });
-  for (const [name, a] of Object.entries(more)) first.setAttribute(name, a);
-  first.computeBoundingSphere();
-  return lists.map((idx, i) => {
-    if (!i) return first;
-    const g = new THREE.BufferGeometry();
-    for (const [name, a] of Object.entries(first.attributes)) g.setAttribute(name, a);
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
-    g.boundingSphere = first.boundingSphere;
-    return g;
-  });
-}
-const listsOf = (p: Piece): Uint32Array[] => [p.idx, ...p.lods];
-
-/** Finds what hangs together: every corner gets the number of its lump. Corners in the same place count as one. */
-export function lumps(p: Pick<Piece, 'n' | 'pos' | 'idx'>): Int32Array {
-  const up = Int32Array.from({ length: p.n }, (_, i) => i);
-  const find = (i: number): number => {
-    while (up[i] !== i) i = up[i] = up[up[i]];
-    return i;
-  };
-  const seen = new Map<number, number>();
-  for (let i = 0; i < p.n; i++) {
-    // Models are less than ten metres long, so three numbers of 17 bits hold a place to a fifth of a millimetre or better.
-    const [x, y, z] = [0, 1, 2].map((k) => Math.round((p.pos[i * 3 + k] + 5) * 5000));
-    const key = (x * 131072 + y) * 131072 + z;
-    const same = seen.get(key);
-    if (same === undefined) seen.set(key, i);
-    else up[find(i)] = find(same);
-  }
-  for (let t = 0; t < p.idx.length; t += 3) {
-    const a = find(p.idx[t]);
-    up[find(p.idx[t + 1])] = a;
-    up[find(p.idx[t + 2])] = a;
-  }
-  return up.map((_, i) => find(i));
-}
-
-/** Hangs every corner on the four nearest points of its own piece. */
-function bind(p: Piece, plan: Plan, rest: Float32Array, I: Float32Array, W: Float32Array, at: number): void {
-  const own = (plan.parts[p.name === 'glass' ? 'chassis' : p.name] ?? plan.parts.chassis).filter((i) => plan.nodes[i].tag !== 'mount');
-  const [far, who] = [new Float64Array(5), new Int32Array(5)];
-  for (let i = 0; i < p.n; i++) {
-    const [x, y, z] = [p.pos[i * 3], p.pos[i * 3 + 1], p.pos[i * 3 + 2]];
-    far.fill(1e9);
-    who.fill(own[0]);
-    for (const q of own) {
-      const d = (rest[q * 3] - x) ** 2 + (rest[q * 3 + 1] - y) ** 2 + (rest[q * 3 + 2] - z) ** 2;
-      if (d >= far[4]) continue;
-      let k = 4;
-      for (; k && d < far[k - 1]; k--) {
-        far[k] = far[k - 1];
-        who[k] = who[k - 1];
-      }
-      far[k] = d;
-      who[k] = q;
-    }
-    const end = 1 / (Math.sqrt(far[4]) + 0.0301);
-    let sum = 0;
-    for (let k = 0; k < 4; k++) {
-      const w = Math.max(0, 1 / (Math.sqrt(far[k]) + 0.03) - end) ** 2 + 1e-6;
-      sum += w;
-      I[(at + i) * 4 + k] = who[k];
-      W[(at + i) * 4 + k] = w;
-    }
-    for (let k = 0; k < 4; k++) W[(at + i) * 4 + k] /= sum;
-  }
-  // Spikes, mirrors, lamps and bolts are hard: each one moves as a whole.
-  const lump = lumps(p);
-  const sets = new Map<number, number[]>();
-  for (let i = 0; i < p.n; i++) {
-    const l = sets.get(lump[i]);
-    if (l) l.push(i);
-    else sets.set(lump[i], [i]);
-  }
-  for (const v of sets.values()) {
-    const [lo, hi] = [[9, 9, 9], [-9, -9, -9]];
-    for (const i of v) for (let k = 0; k < 3; k++) {
-      lo[k] = Math.min(lo[k], p.pos[i * 3 + k]);
-      hi[k] = Math.max(hi[k], p.pos[i * 3 + k]);
-    }
-    if (Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) > 0.42) continue;
-    let [best, near] = [v[0], 9];
-    for (const i of v) {
-      const d = Math.hypot(...[0, 1, 2].map((k) => p.pos[i * 3 + k] - (lo[k] + hi[k]) / 2));
-      if (d < near) [near, best] = [d, i];
-    }
-    const [who4, w4] = [I.slice((at + best) * 4, (at + best) * 4 + 4), W.slice((at + best) * 4, (at + best) * 4 + 4)];
-    for (const i of v) {
-      I.set(who4, (at + i) * 4);
-      W.set(w4, (at + i) * 4);
-    }
-  }
-}
-
-/** Makes one long list out of the points of many parts. */
-export function join(parts: Piece[]): Piece {
-  const n = parts.reduce((a, p) => a + p.n, 0);
-  const all: Piece = { name: 'all', n, pos: new Float32Array(n * 3), nor: new Float32Array(n * 3), surf: new Float32Array(n * 2), mat: new Float32Array(n), uv: null, idx: new Uint32Array(), lods: [] };
-  const many = Math.max(...parts.map((p) => p.lods.length + 1));
-  let at = 0;
-  const lists = Array.from({ length: many }, (_, k) => new Uint32Array(parts.reduce((a, p) => a + (listsOf(p)[k] ?? listsOf(p).at(-1)!).length, 0)));
-  const ends = lists.map(() => 0);
-  for (const p of parts) {
-    all.pos.set(p.pos, at * 3);
-    all.nor.set(p.nor, at * 3);
-    all.surf.set(p.surf, at * 2);
-    all.mat.set(p.mat, at);
-    lists.forEach((list, k) => {
-      for (const i of listsOf(p)[k] ?? listsOf(p).at(-1)!) list[ends[k]++] = i + at;
-    });
-    at += p.n;
-  }
-  [all.idx, ...all.lods] = lists;
-  return all;
-}
-
 export function shellOf(kind: VehicleKind): Shell {
-  const old = shells.get(kind);
-  if (old) return old;
-  const files = modelOf(MODEL[kind]);
-  const common = modelOf('car');
-  const plan = (kind === 'buggy' ? blueprint() : lay(METAL[kind])) as unknown as Plan;
-  const rest = Float32Array.from(plan.nodes.flatMap((q) => q.p));
-  const skin = (parts: Piece[]): THREE.BufferGeometry[] => {
-    const all = join(parts);
-    const [I, W] = [new Float32Array(all.n * 4), new Float32Array(all.n * 4)];
-    let at = 0;
-    for (const p of parts) {
-      bind(p, plan, rest, I, W, at);
-      at += p.n;
-    }
-    return steps(all, listsOf(all), { aI: new THREE.BufferAttribute(I, 4), aW: new THREE.BufferAttribute(W, 4) });
-  };
-  const wheel = kind === 'bike' ? files.wheel : common.wheel;
-  const s: Shell = {
-    plan, rest,
-    body: skin(Object.values(files).filter((p) => !LOOSE.includes(p.name)).map(painted)),
-    glass: files.glass ? skin([files.glass])[0] : null,
-    wheel: steps(wheel, listsOf(wheel)),
-    disc: steps(common.disc, listsOf(common.disc)),
-    spring: steps(common.spring, [common.spring.lods[0]])[0],
-    rod: steps(common.rod, [common.rod.idx])[0],
-  };
-  shells.set(kind, s);
+  let s = shells.get(kind);
+  if (!s) {
+    const plan = (kind === 'buggy' ? blueprint() : lay(METAL[kind])) as unknown as Plan;
+    shells.set(kind, (s = { plan, rest: Float32Array.from(plan.nodes.flatMap((q) => q.p)) }));
+  }
   return s;
 }
+
+/** Edges that are longer than this are cut in two, in metres, because only corners can bend. */
+const LONG: Record<VehicleKind, number> = { bike: 0.3, buggy: 0.32, jeep: 0.34, truck: 0.42, tanker: 0.45 };
+/** Whatever is smaller than this is hard, and moves as a whole. */
+const HARD = 0.42;
+/** The same for what is bolted on. */
+const BOLTED = 1.4;
+/** These turn by themselves, so nothing else may hang on them. */
+const OWN = ['fork', 'bumper'];
+/** The skin of a part is thin. What is as close to the frame below it belongs to the skin. */
+const SKIN = 0.1;
+
+type Shape = THREE.BufferGeometry;
+type Hold = { who: number[]; much: number[] };
+
+/** Cuts every long edge in the middle until none is left. Triangles that share an edge share the cut, so no gaps open. */
+export function cut(g: Shape, long: number): Shape {
+  const names = Object.keys(g.attributes);
+  const old = names.map((n) => g.attributes[n] as THREE.BufferAttribute);
+  const lists = old.map((a) => Array.from(a.array));
+  const pos = lists[names.indexOf('position')];
+  let idx = Array.from(g.index!.array);
+  const far = (a: number, b: number): number => Math.hypot(pos[a * 3] - pos[b * 3], pos[a * 3 + 1] - pos[b * 3 + 1], pos[a * 3 + 2] - pos[b * 3 + 2]);
+  for (let round = 0; round < 5; round++) {
+    const mids = new Map<number, number>();
+    const mid = (a: number, b: number): number => {
+      const key = Math.min(a, b) * 1048576 + Math.max(a, b);
+      let m = mids.get(key);
+      if (m === undefined) {
+        mids.set(key, (m = pos.length / 3));
+        lists.forEach((l, k) => {
+          const { itemSize } = old[k];
+          for (let j = 0; j < itemSize; j++) l.push((l[a * itemSize + j] + l[b * itemSize + j]) / 2);
+        });
+      }
+      return m;
+    };
+    const next: number[] = [];
+    for (let t = 0; t < idx.length; t += 3) {
+      const c = [idx[t], idx[t + 1], idx[t + 2]];
+      const m = c.map((a, k) => (far(a, c[(k + 1) % 3]) > long ? mid(a, c[(k + 1) % 3]) : -1));
+      const many = m.filter((x) => x >= 0).length;
+      if (!many) next.push(...c);
+      else if (many === 3) next.push(c[0], m[0], m[2], m[0], c[1], m[1], m[2], m[1], c[2], m[0], m[1], m[2]);
+      else {
+        // Turned so that the first edge has a cut, and the last one has none.
+        let k = 0;
+        while (m[k] < 0 || m[(k + 2) % 3] >= 0) k++;
+        const [a, b, d, x, y] = [c[k], c[(k + 1) % 3], c[(k + 2) % 3], m[k], m[(k + 1) % 3]];
+        if (many === 1) next.push(a, x, d, x, b, d);
+        else next.push(x, b, y, a, x, y, a, y, d);
+      }
+    }
+    idx = next;
+    if (!mids.size) break;
+  }
+  const out = new THREE.BufferGeometry();
+  names.forEach((name, k) => {
+    const Kind = old[k].array.constructor as new (v: number[]) => THREE.TypedArray;
+    out.setAttribute(name, new THREE.BufferAttribute(new Kind(lists[k]), old[k].itemSize, old[k].normalized));
+  });
+  return out.setIndex(idx);
+}
+
+/**
+ * Hangs the shapes of a vehicle on its web of metal, so that they bend with it. `shift` is where the shapes are, seen from the
+ * middle of the vehicle, `high` is how far above the road that is, and `only` is the one part that they belong to.
+ * Bolts, lamps and all that people have fitted sit on the sheet below them, and go wherever that goes.
+ */
+export function skinOf(kind: VehicleKind, high: number, shift = new THREE.Matrix4(), only?: string): Skin {
+  const { plan, rest } = shellOf(kind);
+  const parts = Object.keys(plan.parts).filter((p) => (only ? p === only : p !== 'engine' && p !== 'rider' && !p.startsWith('hub') && !OWN.includes(p)));
+  const nodes = Object.fromEntries(parts.map((p) => [p, plan.parts[p].filter((i) => plan.nodes[i].tag !== 'mount')]));
+  const to2 = (i: number, x: number, y: number, z: number): number => (rest[i * 3] - x) ** 2 + (rest[i * 3 + 1] - y) ** 2 + (rest[i * 3 + 2] - z) ** 2;
+
+  /** The four nearest points of a part, and how much of the pull each of them has. */
+  const hold = (part: string, x: number, y: number, z: number): Hold => {
+    const own = nodes[part];
+    const far = [1e9, 1e9, 1e9, 1e9, 1e9];
+    const who = [own[0], own[0], own[0], own[0], own[0]];
+    for (const i of own) {
+      const d = to2(i, x, y, z);
+      if (d >= far[4]) continue;
+      let k = 4;
+      for (; k && d < far[k - 1]; k--) [far[k], who[k]] = [far[k - 1], who[k - 1]];
+      [far[k], who[k]] = [d, i];
+    }
+    const end = 1 / (Math.sqrt(far[4]) + 0.0301);
+    const much = [0, 1, 2, 3].map((k) => Math.max(0, 1 / (Math.sqrt(far[k]) + 0.03) - end) ** 2 + 1e-6);
+    const sum = much.reduce((a, b) => a + b);
+    return { who: who.slice(0, 4), much: much.map((m) => m / sum) };
+  };
+  /** The part that a shape lies closest to, all in all. */
+  const partOf = (p: ArrayLike<number>): string => {
+    if (parts.length === 1) return parts[0];
+    const step = Math.max(1, Math.floor(p.length / 3 / 12)) * 3;
+    let [best, least] = [parts[0], 1e9];
+    for (const part of parts) {
+      let sum = part === 'chassis' ? SKIN * Math.ceil(p.length / step) : 0;
+      for (let i = 0; i < p.length; i += step) {
+        let near = 1e9;
+        for (const k of nodes[part]) near = Math.min(near, to2(k, p[i], p[i + 1], p[i + 2]));
+        sum += Math.sqrt(near);
+      }
+      if (sum < least) [least, best] = [sum, part];
+    }
+    return best;
+  };
+
+  return (shapes) => {
+    // Every corner of the large sheets, with what it hangs on. All that is smaller looks for the nearest one.
+    const sheet: { x: number; y: number; z: number; hold: Hold; part: string }[] = [];
+    const under = (p: ArrayLike<number>): (typeof sheet)[number] | null => {
+      const step = Math.max(1, Math.floor(p.length / 3 / 16)) * 3;
+      let [best, least]: [(typeof sheet)[number] | null, number] = [null, 1e9];
+      for (const s of sheet) for (let i = 0; i < p.length; i += step) {
+        const d = (p[i] - s.x) ** 2 + (p[i + 1] - s.y) ** 2 + (p[i + 2] - s.z) ** 2;
+        if (d < least) [least, best] = [d, s];
+      }
+      return best;
+    };
+    const all = shapes.map(({ shape, of }) => {
+      const g = shape.clone().applyMatrix4(shift);
+      g.computeBoundingBox();
+      return { g, of, box: g.boundingBox!, size: g.boundingBox!.getSize(new THREE.Vector3()).length() };
+    });
+    const seen = (g: Shape): Float32Array => {
+      const p = (g.attributes.position.array as Float32Array).slice();
+      for (let i = 1; i < p.length; i += 3) p[i] += high;
+      return p;
+    };
+    const put = (g: Shape, at: (i: number, p: Float32Array) => Hold): void => {
+      const p = seen(g);
+      const [I, W] = [new Uint16Array(p.length / 3 * 4), new Float32Array(p.length / 3 * 4)];
+      for (let i = 0; i < p.length / 3; i++) {
+        const h = at(i, p);
+        I.set(h.who, i * 4);
+        W.set(h.much, i * 4);
+      }
+      g.setAttribute('aI', new THREE.BufferAttribute(I, 4));
+      g.setAttribute('aW', new THREE.BufferAttribute(W, 4));
+    };
+    const spread = (a: (typeof all)[number], part: string, keep: boolean): void => {
+      a.g = cut(a.g, LONG[kind]);
+      put(a.g, (i, p) => {
+        const [x, y, z] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
+        const h = hold(part, x, y, z);
+        if (keep) sheet.push({ x, y, z, hold: h, part });
+        return h;
+      });
+    };
+    for (const a of all) if (a.of === 'body' && a.size >= HARD) spread(a, partOf(seen(a.g)), true);
+    const middle = (p: Float32Array): Hold => {
+      const c = [0, 1, 2].map((k) => p.reduce((s, v, i) => (i % 3 === k ? s + v : s), 0) / (p.length / 3));
+      return hold(partOf(p), c[0], c[1], c[2]);
+    };
+    for (const a of all) if (a.of === 'body' && a.size < HARD) {
+      const p = seen(a.g);
+      const h = under(p)?.hold ?? middle(p);
+      put(a.g, () => h);
+    }
+    // What touches each other on a part that somebody has bolted on is one hard thing.
+    const gear = all.filter((a) => a.of === 'gear');
+    const groups: (typeof all)[] = [];
+    for (const a of gear) {
+      const near = a.box.clone().expandByScalar(0.03);
+      const with_ = groups.filter((l) => l.some((b) => b.box.intersectsBox(near)));
+      for (const l of with_) groups.splice(groups.indexOf(l), 1);
+      groups.push([a, ...with_.flat()]);
+    }
+    for (const l of groups) {
+      const box = l.reduce((b, a) => b.union(a.box), new THREE.Box3());
+      const whole = box.getSize(new THREE.Vector3()).length() < BOLTED;
+      const p = l.map((a) => seen(a.g));
+      const on = whole ? l.map((_, i) => under(p[i])).map((s, i) => ({ s, d: s ? nearest(p[i], s) : 1e9 })).reduce((a, b) => (b.d < a.d ? b : a)).s : null;
+      l.forEach((a, i) => {
+        const s = on ?? under(p[i]);
+        if (whole || a.size < HARD) {
+          const h = s?.hold ?? middle(p[i]);
+          put(a.g, () => h);
+        } else spread(a, s?.part ?? partOf(p[i]), false);
+      });
+    }
+    // The driver sits on the floor, and never bends.
+    const crew = all.filter((a) => a.of === 'crew');
+    if (crew.length) {
+      const c = crew.reduce((b, a) => b.union(a.box), new THREE.Box3()).getCenter(new THREE.Vector3());
+      const h = hold('chassis', c.x, c.y + high - 0.4, c.z);
+      for (const a of crew) put(a.g, () => h);
+    }
+    return all.map((a) => a.g);
+  };
+}
+const nearest = (p: ArrayLike<number>, s: { x: number; y: number; z: number }): number => {
+  let least = 1e9;
+  for (let i = 0; i < p.length; i += 3) least = Math.min(least, (p[i] - s.x) ** 2 + (p[i + 1] - s.y) ** 2 + (p[i + 2] - s.z) ** 2);
+  return least;
+};
