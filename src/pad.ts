@@ -101,6 +101,12 @@ export class Pad {
     return far && Math.atan2(x, -y) * far;
   }
 
+  /** How far the right stick is to the right, from -1 to 1. */
+  get turn(): number {
+    const x = this.raw?.mapping === 'standard' ? (this.raw.axes[2] ?? 0) : 0;
+    return Math.sign(x) * Math.min(1, Math.max(0, Math.abs(x) - LOOK.rest) / (LOOK.full - LOOK.rest));
+  }
+
   /** Where the stick or the buttons steer, from -1 on the left to 1 on the right. */
   get steer(): number {
     const cross = this.value(this.cross.right) - this.value(this.cross.left);
