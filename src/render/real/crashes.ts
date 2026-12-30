@@ -290,7 +290,7 @@ export class Crashes {
     const vel = r.vehicle.body.linvel();
     for (let i = 0; i < f.sparks.length; i += 3) this.news.push({ type: 'sparks', id, at: at.fromArray(f.sparks, i).applyMatrix4(matrixWorld).clone(), vel });
     if (f.tears) this.news.push({ type: 'tear', id, at: at.setFromMatrixPosition(matrixWorld).clone(), much: f.tears });
-    if (f.glass && !body.crack.value) this.news.push({ type: 'shatter', id, at: at.setFromMatrixPosition(matrixWorld).clone(), much: f.glass });
+    if (f.glass && !body.bend.uCrack.value) this.news.push({ type: 'shatter', id, at: at.setFromMatrixPosition(matrixWorld).clone(), much: f.glass });
     body.shatter(f.glass);
     for (const piece of f.pieces ?? []) this.drop(m, piece, vel);
   }

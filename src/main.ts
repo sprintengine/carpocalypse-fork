@@ -208,7 +208,7 @@ const ground = drawSurfaces(firstMap);
 detail(gfx.cars as 0 | 1 | 2 | 3);
 
 /** The models and pictures of the realistic look. Without them the game looks as it does on a lower setting. */
-const realistic = gfx.real ? Promise.all([loadLand(), loadVehicles(['jeep', 'truck', 'tanker'])]).then(() => true, (e: unknown) => {
+const realistic = gfx.real ? Promise.all([loadLand(), loadVehicles()]).then(() => true, (e: unknown) => {
   console.error(e);
   return false;
 }) : false;
@@ -1585,7 +1585,7 @@ function frame(now: number): void {
   const worse = alarm.tick(!!link && lost, current === 'race', Math.min(1, real));
   if (worse && !alarmed) say(ROOM.reconnecting);
   alarmed = worse;
-  if (input.pad.hits.size || input.pad.step.x || input.pad.step.y) touched = Math.max(touched, now);
+  if (input.pad.hits.size || input.pad.step.x || input.pad.step.y || input.pad.turn) touched = Math.max(touched, now);
   // Chrome lets a gamepad start the sound. Other browsers wait for a tap or a key.
   if (input.pad.hits.size) sound.start();
   // The two buttons that open something do so here as well.

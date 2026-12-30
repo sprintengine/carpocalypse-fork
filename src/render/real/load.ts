@@ -29,7 +29,7 @@ const WOOD = ['bark_c', 'bark_n', 'leaf'] as const;
 const LAND = ['tarmac_c', 'tarmac_n', 'dirt_c', 'dirt_n', 'mud_c', 'mud_n', 'soil_c', 'soil_n', 'marks', 'ripple'] as const;
 const WEAR = ['grime'] as const;
 export type PictureName = (typeof WOOD)[number] | (typeof LAND)[number] | (typeof WEAR)[number];
-export type ModelName = 'car' | 'jeep' | 'truck' | 'tanker' | 'bike' | 'trees';
+export type ModelName = 'rider' | 'trees';
 
 const pictures = new Map<PictureName, THREE.Texture>();
 const models = new Map<ModelName, Pieces>();
@@ -115,11 +115,11 @@ const model = (name: ModelName): Promise<void> => once(name, async () => void mo
 const paint = (names: readonly PictureName[]): Promise<void>[] => names.map((name) => once(`${name}.webp`, () => loadPicture(name)));
 /** Everything that the land needs: the pictures of the grounds, and the trees. */
 export const loadLand = (): Promise<void> => Promise.all([model('trees'), ...paint([...WOOD, ...LAND, ...WEAR])]).then(() => undefined);
-/** Everything that a few kinds of vehicle need. The buggy has the parts that others share. */
-export const loadVehicles = (kinds: Iterable<ModelName>): Promise<void> => Promise.all([...new Set<ModelName>(['car', 'bike', ...kinds])].map(model).concat(paint(WEAR))).then(() => undefined);
+/** Everything that vehicles and the people in them need. */
+export const loadVehicles = (): Promise<void> => Promise.all([model('rider'), ...paint(WEAR)]).then(() => undefined);
 
 /** These are only there once the promise above is kept. All pictures hold plain numbers, so a shader squares the colours itself. */
 export const pictureOf = (name: PictureName): THREE.Texture => pictures.get(name)!;
 export const modelOf = (name: ModelName): Pieces => models.get(name)!;
 export const hasLand = (): boolean => quality.real && models.has('trees') && [...WOOD, ...LAND, ...WEAR].every((n) => pictures.has(n));
-export const hasVehicle = (name: ModelName): boolean => quality.real && (['car', 'bike', name] as const).every((n) => models.has(n)) && pictures.has('grime');
+export const hasVehicle = (): boolean => quality.real && models.has('rider') && pictures.has('grime');

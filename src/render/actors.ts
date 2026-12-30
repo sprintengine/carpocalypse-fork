@@ -139,7 +139,7 @@ export class Actors {
     const under = new THREE.Mesh(flat, underneath.clone());
     this.group.add(model.root, under);
     const lies = LIES[(Object.keys(MAPS) as MapId[]).find((id) => MAPS[id] === this.race.track.map)!];
-    if (lies && model.real) model.real.shared.uDust.value = new THREE.Color(lies);
+    if (lies && model.real) model.real.bend.uDust.value = new THREE.Color(lies);
     const seated = kind === 'bike' ? buildSeatedRider(r.colour, r.vehicle.chopper, model.ill) : null;
     if (seated) model.tilt.add(seated);
     const casters: Actor['casters'] = { body: [], wheels: [] };
@@ -172,7 +172,7 @@ export class Actors {
   bleeds(on: boolean): void {
     if (on === !!this.gore) return;
     if (this.gore) this.group.remove(this.gore.group);
-    this.gore = on && hasVehicle('bike') ? new Gore(this.race, this.few) : null;
+    this.gore = on && hasVehicle() ? new Gore(this.race, this.few) : null;
     if (this.gore) this.group.add(this.gore.group);
   }
 
@@ -210,7 +210,7 @@ export class Actors {
     }
     if (r.ragdoll) {
       if (!a.parts) {
-        a.torn = hasVehicle('bike') ? buildLimbs(r.colour, a.model.ill) : null;
+        a.torn = hasVehicle() ? buildLimbs(r.colour, a.model.ill) : null;
         a.parts = a.torn?.parts ?? buildRider(r.colour, a.model.ill);
         for (const part of PARTS) this.group.add(a.parts[part]);
       }
@@ -374,10 +374,9 @@ export class Actors {
       if (real) {
         a.model.root.updateMatrixWorld(true);
         const far = a.model.root.position.distanceTo(eye);
-        // What is far away gets its dirt less often, and nobody sees its springs.
+        // What is far away gets its dirt less often.
         const every = far < 12 ? 2 : far < 40 ? 6 : 20;
         if ((this.frames + i) % every === 0) real.soil(v, Math.min(0.5, dt * every));
-        real.shared.uBrake.value = r.controls.brake > 0.1 && v.speed > 1 ? 1 : 0;
         real.near = far < 26;
       }
       if (a.model.spare) a.model.spare.visible = !!this.lives!.spares(r);
@@ -394,7 +393,7 @@ export class Actors {
     });
     this.crashes?.draw(dt * PACE, eye);
     this.gore?.draw(dt * PACE);
-    for (const a of this.list) a.model.real?.pose(a.model.wheels.map((w) => w.mount), specOf(a.kind).wheelY, a.model.real.near, a.model.bumper ? -a.model.bumper.rotation.x : 0);
+    for (const a of this.list) a.model.real?.pose(a.model.wheels.map((w) => w.mount), specOf(a.kind).wheelY, a.model.bumper?.rotation.x);
     this.loose.tick(dt * PACE);
     this.shreds.tick(dt * PACE);
     this.bombs.draw();
