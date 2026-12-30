@@ -63,7 +63,7 @@ export abstract class Teams<L extends Health = Health> extends Contest {
   readonly lives: L[];
   won: Result | null = null;
   /** The server has said something before. */
-  private heard = false;
+  protected heard = false;
   /** Who was out when this computer last told the news. */
   private outs: boolean[];
   /** Who was weak in the last step, so that each of them loses only one wheel. */

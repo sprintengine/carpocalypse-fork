@@ -12,7 +12,7 @@ import type { MapId, Mode } from '../sim/maps';
 import type { PickupNews } from '../sim/pickups';
 import { ROADS } from '../sim/roads';
 import type { Award } from '../sim/style';
-import type { Result } from '../sim/teams';
+import type { Result, Team } from '../sim/teams';
 import type { Ballot } from './ballot';
 import type { Face } from './faces';
 import { KINDS, type VehicleKind } from '../sim/vehicle';
@@ -131,6 +131,7 @@ const ruled = (play: number): boolean => Object.keys(ROADS).some((mode) => PLAY[
 /** Who has a flag, when nobody carries it. */
 const NOBODY = { home: 255, ground: 254 };
 const WON: (Result | null)[] = [null, 0, 1, 'draw'];
+const OWNERS: (Team | null)[] = [null, 0, 1];
 const clip = (v: number, k: number, max: number): number => Math.max(-max, Math.min(max, Math.round(v * k)));
 
 function putMoving(v: DataView, o: number, r: Racer): void {
@@ -278,13 +279,13 @@ function getHolder(v: DataView, o: number): Holder {
 }
 
 function putHold(v: DataView, o: number, m: Hold): void {
-  v.setUint8(o, WON.indexOf(m.won) | (m.inside[0] ? 4 : 0) | (m.inside[1] ? 8 : 0));
+  v.setUint8(o, WON.indexOf(m.won) | (m.inside[0] ? 4 : 0) | (m.inside[1] ? 8 : 0) | (OWNERS.indexOf(m.owner) << 4));
   [...m.score, m.overAt].forEach((n, i) => v.setFloat32(o + 1 + i * 4, n));
 }
 function getHold(v: DataView, o: number, lives: Holder[]): Hold {
   const who = v.getUint8(o);
   const [a, b, overAt] = [1, 5, 9].map((i) => v.getFloat32(o + i));
-  return { won: WON[who & 3], inside: [!!(who & 4), !!(who & 8)], score: [a, b], overAt, lives };
+  return { won: WON[who & 3], inside: [!!(who & 4), !!(who & 8)], owner: OWNERS[who >> 4], score: [a, b], overAt, lives };
 }
 
 /** These take the same bytes. Two bits are enough for the rounds that somebody stood, and the times are in fiftieths of a second. */

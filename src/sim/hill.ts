@@ -37,6 +37,8 @@ export interface Hold {
   overAt: number;
   /** Which teams have somebody in the ring. */
   inside: [boolean, boolean];
+  /** Whom the ring belongs to. */
+  owner: Team | null;
   lives: Holder[];
 }
 
@@ -60,6 +62,8 @@ export class Hill extends Teams<Holder> {
   private alone = 0;
   /** Which place in the round this computer has told about. */
   private toldAt: number;
+  /** Whom the ring belonged to when this computer last told about it. */
+  private told: Team | null = null;
 
   constructor(race: Race, seed: number) {
     super(race, () => ({ held: 0 }), HILL);
@@ -145,36 +149,38 @@ export class Hill extends Teams<Holder> {
     else if (race.time > limit + extra) this.finish('draw');
   }
 
-  /** Finds out whom the ring belongs to. Every computer does that for itself, from who is in it. */
+  /** Finds out whom the ring belongs to. Once a server says it, only that counts, because somebody who is in the ring for a moment may be missing here. */
   private claim(dt: number): void {
+    if (this.heard) return;
     const { holder } = this;
     if (this.turn !== this.toldAt) Object.assign(this, { owner: null, alone: 0 });
     this.alone = holder === null || this.over ? 0 : this.alone + dt;
-    if (this.alone <= HILL.sure || holder === this.owner) return;
-    this.owner = holder;
-    this.race.events.push({ type: 'hill', what: 'taken', team: holder, id: -1, at: this.spot });
+    if (this.alone > HILL.sure) this.owner = holder;
   }
 
   get state(): Hold {
-    return { score: [...this.score], won: this.won, overAt: this.race.racers[0].finishedAt ?? 0, inside: [...this.inside], lives: this.lives };
+    return { score: [...this.score], won: this.won, overAt: this.race.racers[0].finishedAt ?? 0, inside: [...this.inside], owner: this.owner, lives: this.lives };
   }
 
   /** The server says how things are. */
   hear(m: Hold): void {
     [this.inside[0], this.inside[1]] = m.inside;
+    this.owner = m.owner;
     this.take(m);
   }
 
   protected override forget(): void {
     super.forget();
     this.toldAt = this.turn;
-    this.owner = this.holder;
+    this.told = this.owner;
   }
 
   /** Tells this computer what has happened since the last step, whoever decided it. */
   protected override tell(): void {
     super.tell();
-    const { turn } = this;
+    const { turn, owner } = this;
+    if (owner !== this.told && owner !== null) this.race.events.push({ type: 'hill', what: 'taken', team: owner, id: -1, at: this.spot });
+    this.told = owner;
     if (turn === this.toldAt) return;
     this.toldAt = turn;
     this.race.events.push({ type: 'hill', what: 'moves', team: null, id: -1, at: this.spot });
