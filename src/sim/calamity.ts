@@ -572,8 +572,9 @@ export class Calamity {
     if (!now) return lane;
     const ahead = dot(sub(now.a, pos), fwd);
     if (ahead < -4 || ahead > 110) return lane;
-    // They look at where it will be when they meet it.
-    const a = plan.at(this.age + clamp(ahead / (Math.max(5, speed) + (plan.kind === 'boulder' ? 16 : 0)), 0, 3))?.a ?? now.a;
+    // They look at where it will be when they are beside it. It may come towards them, or roll across the road.
+    let { a } = now;
+    for (let t = 0; t < 3 && dot(sub(a, pos), fwd) + now.r / 2 > Math.max(5, speed) * t; t += 0.1) a = plan.at(this.age + t)?.a ?? a;
     const { p } = track.net ? track.locateOn(a.x, a.y, a.z, r.s, r.route) : track.locate(a.x, a.y, a.z, r.s, 120);
     const there = (a.z - p.z) * p.tx - (a.x - p.x) * p.tz;
     if (Math.abs(there) > p.half + now.r) return lane;
