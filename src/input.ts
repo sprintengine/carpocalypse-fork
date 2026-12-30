@@ -153,7 +153,7 @@ export class Input {
     bars.addEventListener('mousedown', (e) => e.preventDefault());
     // A long press opens a menu on some phones.
     bars.addEventListener('contextmenu', (e) => e.preventDefault());
-    for (const type of ['pointerup', 'pointercancel'] as const) bars.addEventListener(type, (e) => e.pointerId === this.thumb && (this.thumb = -1));
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) bars.addEventListener(type, (e) => e.pointerId === this.thumb && (this.thumb = -1));
     addEventListener('blur', () => this.fingers.clear());
     addEventListener('keydown', () => (this.pressed = true), true);
     addEventListener('pointerdown', (e) => {
