@@ -364,7 +364,7 @@ export class Bots {
     // Whoever drives the car of a race. In a heist they drive as they always did.
     const own = (v.pro || !!v.ride) && !this.race.rules?.even;
     const effort = own ? this.effort[r.id] ?? 1 : 1;
-    const look = 7 + speed * (own && !bike ? 0.6 : 0.55);
+    const look = 7 + speed * (own ? (bike ? 0.7 : 0.6) : 0.55);
     const target = this.aim(r, r.s + look);
 
     const hunt = this.hunts.of(r);
@@ -482,7 +482,7 @@ export class Bots {
     // A bot's bike always slides round a bend, so what counts is where it goes and not where its nose points.
     const angle = Math.atan2(side, ahead) - (bike ? slip : 0);
     // The others countersteer a little when the back slides out.
-    c.steer = clamp((angle + (bike ? 0 : slip * 0.4)) * 2.6, -1, 1);
+    c.steer = clamp((angle + (bike ? 0 : slip * 0.4)) * (own && bike ? 1.6 : 2.6), -1, 1);
     let used = 0;
     if (own && !bike) {
       // The arc that leads from the way that they go now to the point that they aim for.
