@@ -759,7 +759,7 @@ export class Race {
     r.spare = m.spare;
     r.gold = m.gold ? r.gold || 1 : 0;
     r.falls = m.falls;
-    this.moves.hear(r, m.move, jump);
+    this.moves.hear(r, m.move, jump, add(m.pos, mul(m.vel, age)));
     // Only whoever judges the race says who has one.
     r.calls = m.calls ? Math.max(r.calls, DT * 2) : 0;
     Object.assign(r.controls, m.controls);

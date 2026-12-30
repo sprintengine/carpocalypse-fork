@@ -173,7 +173,7 @@ export const TEXT = {
     jeep: { move: 'Twin rockets', does: 'hit two of them at once' },
     bike: { move: 'Glide', does: 'stay up and leave them in the dirt' },
     buggy: { move: 'Fire ring', does: 'burns everyone who gets too close' },
-    truck: { move: 'Ground slam', does: 'knocks everyone around you away' },
+    truck: { move: 'Ground slam', does: 'knocks everyone right beside you away' },
     tanker: { move: 'Fire barrels', does: 'roll down the road and blow up' },
   },
   /** The screen for the add-ons. */
