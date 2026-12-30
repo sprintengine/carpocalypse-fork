@@ -2,7 +2,7 @@
 
 Small neural networks that learned to race by trial and error. In a race against bots on Carnage they drive all nineteen: one net for each vehicle on each of the
 seven race maps, in `src/learned/brains/`. The four characters of a vehicle share its net, and it is told who is at the wheel: how much temper they have, how sly
-they are, and what is fitted to their vehicle. Easy games, the other modes and online games keep the bots of `src/sim/bots.ts`.
+they are, and what is fitted to their vehicle. Online the server drives them in the same way. Easy games and the other modes keep the bots of `src/sim/bots.ts`.
 
 What the game needs is in `src/learned/`:
 
