@@ -2,6 +2,8 @@
 html, body { height: 100%; overflow: hidden; background: #6cc0f0; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; }
 body { font: 800 italic 18px/1.1 "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif; color: #fff; }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+/* Somebody plays with a gamepad, and the mouse lies still. */
+.mouseless, .mouseless * { cursor: none !important; }
 /* What the screens share: the ground of a panel, a line on it, and the buttons that are not the yellow one. */
 :root { --panel: rgb(30 11 5 / .97); --glass: rgb(30 11 5 / .74); --line: rgb(255 255 255 / .16); --yellow: #ffd21f; --dark: #2a1206; }
 .plate { min-height: 44px; white-space: nowrap; padding: .3em .9em .36em; background: var(--glass); clip-path: polygon(.36em 0, 100% 0, calc(100% - .36em) 100%, 0 100%); transition: background .15s, color .15s; }
