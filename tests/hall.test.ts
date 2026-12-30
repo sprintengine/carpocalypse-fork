@@ -85,8 +85,9 @@ test('two parties that look for a match end up in the same one, and can go apart
   // A friend with the code finds the party in its match.
   const d = come('MUM');
   expect(d.room()).toMatchObject({ code: 'MUM', match: b.room().match, mates: [true, true, false, true] });
+  // Back in their own room, they play what they had picked there.
   b.ask({ t: 'apart' });
-  expect(a.room()).toMatchObject({ code: 'MUM', match: null, kinds: { length: 3 }, left: null, map: 'ember' });
+  expect(a.room()).toMatchObject({ code: 'MUM', match: null, kinds: { length: 3 }, left: null, map: 'jungle', bots: 'easy' });
   expect(c.room()).toMatchObject({ code: 'DAD', kinds: { length: 1 } });
   c.ask({ t: 'leave' });
   expect([...h.rooms.keys()]).toEqual(['MUM']);
