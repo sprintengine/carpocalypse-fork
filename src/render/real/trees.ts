@@ -62,6 +62,7 @@ function levels(p: Piece): THREE.BufferGeometry[] {
   const { pos, mat, idx, n } = p;
   const lod = new Float32Array(n * 4);
   const turn = new Float32Array(n);
+  const tubes: { a: number; rows: number; seg: number; /** 2 for the trunk, 1 for a bough. */ thick: number; w: number }[] = [];
   let seed = 7;
   const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const put = (i: number, c: number[], w: number): void => {
@@ -88,9 +89,11 @@ function levels(p: Piece): THREE.BufferGeometry[] {
       last += seg + 1;
       t += seg * 6;
     }
-    // Only the thin ones go. Trunk and boughs stay.
+    // Only the thin ones go. Trunk and boughs stay. A pine has nothing between its trunk and the thin ones.
     const rows = (last - a) / (seg + 1) + 1;
-    const w = rows === 4 ? 0.25 + rnd() * 0.45 : 0;
+    const thick = rows > 7 ? 2 : seg > 4 ? 1 : 0;
+    const w = thick ? 0 : 0.1 + rnd() * 0.55;
+    tubes.push({ a, rows, seg, thick, w });
     for (let q = 0; q < rows; q++) {
       const from = a + q * (seg + 1);
       const c = [0, 0, 0];
@@ -100,11 +103,18 @@ function levels(p: Piece): THREE.BufferGeometry[] {
   }
   const whole = geometryOf(p);
   whole.setAttribute('aLod', new THREE.BufferAttribute(lod, 4));
-  return STEPS.map((step) => {
+  return STEPS.map((step, i) => {
     const g = new THREE.BufferGeometry();
     for (const [name, a] of Object.entries(whole.attributes)) g.setAttribute(name, a);
     const list: number[] = [];
-    for (let t = 0; t < idx.length; t += 3) if (turn[idx[t]] <= step) list.push(idx[t], idx[t + 1], idx[t + 2]);
+    // Nobody can see from further away how round a branch is, and all this wood is most of what a tree costs.
+    for (let t = 0; t < idx.length; t += 3) if (turn[idx[t]] <= step && (!i || mat[idx[t]] !== BARK)) list.push(idx[t], idx[t + 1], idx[t + 2]);
+    if (i) for (const { a, rows, seg, thick, w } of tubes) {
+      if (w > step) continue;
+      const [cols, high] = [[3, 3, 3, 3, 3], [4, 3, 3, 3, 3], [8, 6, 5, 4, 4]][thick].map((n) => Math.min(n, seg)).concat([[2, 2, 2, 2, 2], [5, 4, 3, 2, 2], [8, 7, 5, 4, 3]][thick]).filter((_, k) => k % 5 === Math.min(i, 5) - 1);
+      const at = (row: number, col: number): number => a + Math.round((row / (high - 1)) * (rows - 1)) * (seg + 1) + Math.round((col / cols) * seg);
+      for (let y = 0; y < high - 1; y++) for (let x = 0; x < cols; x++) list.push(at(y, x), at(y, x + 1), at(y + 1, x + 1), at(y, x), at(y + 1, x + 1), at(y + 1, x));
+    }
     g.setIndex(list);
     return g;
   });
@@ -187,7 +197,7 @@ export class Trees {
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         mesh.customDepthMaterial = depth;
         mesh.name = kind;
-        mesh.castShadow = i < 4;
+        mesh.castShadow = i < (quality.fine ? 4 : 3);
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
         mesh.count = 0;
@@ -213,7 +223,8 @@ export class Trees {
             vec4 t = texture2D(uLeaf, vU);
             // Small far-off leaves would wear away to nothing, so they get a little fatter instead.
             vec2 z = vU * vec2(1024.0, 512.0); float lod = max(0.0, 0.5 * log2(max(dot(dFdx(z), dFdx(z)), dot(dFdy(z), dFdy(z)))));
-            float a = t.a * (1.0 + lod * 0.28);
+            // Needles stand close together, so they would grow into one solid sheet.
+            float a = t.a * (1.0 + lod * (vU.x < 0.5 ? 0.28 : 0.05));
             ${soft ? 'a = clamp((a - 0.45) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0); if (a < 0.05) discard; diffuseColor.a = a;' : 'if (a < 0.45) discard;'}
             vec3 c = t.rgb * t.rgb; c *= mix(vec3(0.62, 0.78, 0.60), vec3(1.05, 0.92, 0.58), vHue * step(vU.x, 0.5));
             diffuseColor.rgb = c * (0.35 + 0.75 * vAo) * uTint;

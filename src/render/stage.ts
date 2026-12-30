@@ -56,7 +56,7 @@ export interface Air {
   shafts: number;
   heat: number;
 }
-const DAY: Air = { haze: HAZE, fog: [160, 1250], sun: ['#ffd9a0', 4.3], above: '#a9c8f5', below: '#d98a5c', ambient: 1.35, shine: 0.75, bloom: 0.22, garage: 1, bulbs: 0, shafts: 0.5, heat: 0.15 };
+const DAY: Air = { haze: HAZE, fog: [160, 1250], sun: ['#ffe2bb', 4.5], above: '#b3c7e4', below: '#a5826a', ambient: 1.35, shine: 0.75, bloom: 0.22, garage: 1, bulbs: 0, shafts: 0.5, heat: 0.15 };
 
 /** Everything that is drawn for one map, apart from the vehicles. */
 export interface Stage {
@@ -104,8 +104,8 @@ function grown(p: Prop, shade: Shade): Tree {
 /** What cannot be seen from far away. */
 const SMALL = ['bush', 'cactus', 'fence'];
 
-/** `phone` leaves things out, `grand` shows more of them, `lush` covers the land in grass, and `view` says how far away they stay. */
-export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: boolean, view: View): Stage {
+/** `phone` leaves things out, `grand` shows more of them, `lush` covers the land in grass, `thick` says how much of it there is, and `view` says how far away they stay. */
+export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: boolean, view: View, thick = lush ? 3 : 0): Stage {
   const track = trackOf(id);
   /** The red canyon with the railway. */
   const rails = track.map.look === 'runaway';
@@ -134,7 +134,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   const yard = track.map.arena?.look === 'yard';
   const scenery = jungle ? buildScenery(props, shade, phone, true, 'damp', jungleGeometry, ['giant', 'clump'])
     : scrap ? buildScenery(props, shade, phone, true, 'sand', scrapGeometry, OWN) : coast ? buildScenery(props, shade, phone, true, 'wet', coastGeometry, POSTS) : fair ? buildScenery(props, shade, phone, true, 'wet', undefined, RIDES) : rails ? buildScenery(props, shade, phone, true, 'mesa', (kind, v) => plantGeometry(kind, v, phone, phone), ['pole', 'signal'], phone ? { patch: 350, shapes: 1, flat: ['bush'] } : {}) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined, undefined, hasLand() ? ['tree', 'pine'] : []);
-  const woods = hasLand() && props.some((p) => p.kind === 'tree' || p.kind === 'pine') ? new Trees(props.flatMap((p) => (p.kind === 'tree' || p.kind === 'pine' ? [grown(p, shade)] : [])), { reach: Math.min(view.trees, 650) }) : null;
+  const woods = hasLand() && props.some((p) => p.kind === 'tree' || p.kind === 'pine') ? new Trees(props.flatMap((p) => (p.kind === 'tree' || p.kind === 'pine' ? [grown(p, shade)] : [])), { fine: phone ? 14 : lush ? 60 : grand ? 42 : thick ? 25 : 17, reach: Math.min(view.trees, 650), tint: '#e8d2b4' }) : null;
   const strips = buildStrips(track);
   const fx = new Particles(phone ? 600 : 1600, bed, track.world);
   const group = new THREE.Group();
@@ -156,11 +156,11 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
     const water = river ? buildWater(track, cliffs, props, shade, bed) : null;
     const dressing = river ? buildDressing(track) : null;
     const clutter = buildClutter(track, phone ? 5000 : grand ? 26000 : 14000, view.small, lush);
-    const turf = lush ? new Turf(track, shade, '#4f8a16', '#c3e04a') : null;
+    const turf = thick ? new Turf(track, shade, '#66683a', '#b3ac74', thick) : null;
     const ground = buildGround(track, shade);
     if (phone) for (const m of ground.children) m.castShadow = false;
     return {
-      add: [sky, ground, buildCliffScenery(cliffs, shade, phone), ...(water && dressing ? [water.mesh, dressing.group] : []), clutter.group, ...(turf ? [turf.group] : [])], small: [clutter.group, ...(turf ? [turf.group] : [])], turf, water, sky, foot: dressing?.foot ?? null, arrive: () => {},
+      add: [sky, ground, buildCliffScenery(cliffs, shade, phone, grand), ...(water && dressing ? [water.mesh, dressing.group] : []), clutter.group, ...(turf ? [turf.group] : [])], small: [clutter.group, ...(turf ? [turf.group] : [])], turf, water, sky, foot: dressing?.foot ?? null, arrive: () => {},
       around: (eye) => {
         sky.position.set(eye.x * 0.8, 0, eye.z * 0.8);
         // Far away, the plants are only a few pixels high, and there are better things to draw.
@@ -179,7 +179,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   function forest(): ReturnType<typeof canyon> {
     const sky = jungleSky();
     const things = jungleThings(track, props, shade, phone);
-    const turf = lush ? new Turf(track, shade, '#16380c', '#6f9c34') : null;
+    const turf = thick ? new Turf(track, shade, '#16380c', '#6f9c34', thick) : null;
     const water = buildWater(track, cliffs, props, shade, bed, MURKY, things.foot);
     const ground = buildGround(track, shade, jungleSoil(track));
     if (phone) for (const m of ground.children) m.castShadow = false;

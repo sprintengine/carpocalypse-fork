@@ -238,7 +238,7 @@ function prepare(what: THREE.Object3D): void {
   blank.dispose();
 }
 function setStage(id: MapId): Stage {
-  const s = buildStage(id, lean, gfx.land > 1, gfx.land > 2, VIEWS[gfx.view]);
+  const s = buildStage(id, lean, gfx.land > 1, gfx.land > 2, VIEWS[gfx.view], quality.real ? gfx.land : gfx.land > 2 ? 3 : 0);
   // While the pictures for the mirror images are taken, the land itself is lit by the sky alone.
   const env = new THREE.Scene();
   env.add(s.sky);
