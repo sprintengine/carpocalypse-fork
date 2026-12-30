@@ -558,9 +558,8 @@ export class Effects {
     }
   }
 
-  /** Whoever aims at this player and hits laughs at them, but not all the time, and whoever slips on their oil gets dizzy. */
+  /** Whoever aims at this player and hits laughs at them, but not all the time. */
   private reacts(e: Extract<RaceEvent, { type: 'struck' }>, mine: number, { race, actors }: Playing): void {
-    if (e.by === mine && e.move === 'oil') actors.bubbles.show(e.id, 'dizzy');
     if (e.id !== mine || e.move === 'oil' || e.move === 'fire' || race.time < this.laughsAt || actors.list[e.by].model.root.position.distanceTo(this.camera.position) > NEAR) return;
     this.laughsAt = race.time + LAUGHS;
     actors.bubbles.show(e.by, 'laughs');
