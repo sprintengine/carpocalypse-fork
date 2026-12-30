@@ -52,7 +52,8 @@ export const RACERS = 20;
 export const LAPS = 3;
 /** How long somebody sits in the lava before they are back on the road. */
 export const BURN = 2.4;
-const COUNTDOWN = 3.5 * PACE;
+/** So long everybody stands at the start. Meanwhile they read what they play and how to win it, so it is as long as before a round of a heist. */
+const COUNTDOWN = 6 * PACE;
 /**
  * How long somebody who left the road stands still once they are back on it, in seconds of the race. Without this, flying
  * off a bend at full speed costs less than slowing down for it. Bikes come off more often, so they wait half as long.

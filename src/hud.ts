@@ -79,6 +79,11 @@ export class Hud {
     $('#fuel').classList.toggle('lit', lit);
     // Once they have used it, they know the button.
     if (lit) $('#fuel').classList.add('known');
+    // Only while everybody still stands at the start, because nobody reads while they drive.
+    const early = r.time < 0 && !on.demo;
+    document.body.classList.toggle('briefing', early);
+    const { name: game, line } = TEXT.games[r.mode];
+    set('#brief', early ? `<b>${game}</b><span>${line}</span>` : '');
     const count = plague ? plague.count : heist ? heist.count : Math.ceil(-r.time / PACE);
     if (count !== this.lastCount && count <= 3 && count >= 0) {
       if (count) this.sound.beep();

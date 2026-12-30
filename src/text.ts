@@ -5,7 +5,7 @@
  *
  * The game is angry. Every line sounds like a driver who wants to wreck you: short, loud and simple. It never explains and is never nice.
  * But children play it: nobody dies, nobody gets killed, and nothing is morbid or gory. Drivers get wrecked, thrown out and beaten.
- * During a race the screen stays free of words. Only warnings that somebody has to act on jump up, such as "Incoming!".
+ * During the countdown the screen says what the game is and how to win it. Once people drive it stays free of words. Only warnings that somebody has to act on jump up, such as "Incoming!".
  * Nobody shouts or taunts, neither this player nor anybody else. What other drivers feel is a face in a small bubble above their vehicle, in `render/bubbles.ts`.
  */
 
@@ -101,15 +101,15 @@ export const TEXT = {
     board: 'Leaderboard',
   },
 
-  /** What each game is called, and what it is about in a few words. */
+  /** What each game is called, and how to win it. People read it on the cards, and again during the countdown, so `line` has to be short and still say what to do. */
   games: {
     race: { name: 'Race', line: '20 maniacs, one road. Get there first.' },
-    flags: { name: 'Capture the flag', line: 'Steal their flag. Smash anyone who touches yours.' },
-    hill: { name: 'King of the Hill', line: 'Take the ring. Throw everyone else out.' },
-    infected: { name: 'Infected', line: 'One touch and you are infected. Run, or hunt them all down.' },
+    flags: { name: 'Capture the flag', line: 'Steal their flag and bring it home. Smash anyone who touches yours.' },
+    hill: { name: 'King of the Hill', line: 'Hold the ring longer than they do. Throw everyone else out.' },
+    infected: { name: 'Infected', line: 'Do not get touched. Once you are infected, hunt down the rest.' },
     last: { name: 'Last One Rolling', line: 'Last place blows up. Then the next one. Outlast them all.' },
-    hardcore: { name: 'Hardcore', line: 'Two lives. Lose both and you are out.' },
-    convoy: { name: 'Convoy', line: 'Four gangs of five. Get all five of yours home first.' },
+    hardcore: { name: 'Hardcore', line: 'Get there first. Two lives. Lose both and you are out.' },
+    convoy: { name: 'Convoy', line: 'First gang with all five over the line wins. Your tanker refills your boost, so stay close.' },
     heist: { name: 'Tanker Heist', line: 'Get your tanker home. Blow up the other three.' },
     test: { name: 'Test yard', line: '' },
   },

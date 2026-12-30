@@ -2,6 +2,7 @@ import { globSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { filled } from '../src/page';
 import { CHOICES, KNOBS } from '../src/render/level';
+import { MODES } from '../src/sim/maps';
 import { TEXT } from '../src/text';
 
 const page = readFileSync('index.html', 'utf8');
@@ -21,6 +22,17 @@ it('has no words in the page itself', () => {
 
 it('has a word for every choice of every graphics option', () => {
   for (const knob of KNOBS) expect(TEXT.graphics.options[knob].choices.length, knob).toBe(CHOICES[knob].length);
+});
+
+// People read it during the countdown, which is six seconds long.
+it('says in a few words how to win each game', () => {
+  for (const mode of MODES) {
+    const { name, line } = TEXT.games[mode];
+    expect(name, mode).not.toBe('');
+    expect(line.split(' ').length, mode).toBeGreaterThan(4);
+    expect(line.split(' ').length, mode).toBeLessThan(18);
+    expect(line, mode).not.toMatch(/\b(kill|dead|die|death)/i);
+  }
 });
 
 // Text belongs into `text.ts`, where all of it can be read in one go. This finds sentences and labels that somebody has put elsewhere.
