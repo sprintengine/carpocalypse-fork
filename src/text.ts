@@ -44,9 +44,12 @@ export const TEXT = {
     code: 'Party code',
     shareLink: 'Hit it to send the link',
     enterCode: 'Got a code?',
-    otherGame: 'Pick another fight',
-    change: 'Change',
+    otherGame: 'Change the fights and the rules',
+    change: 'Fights and rules',
     swap: 'Change vehicle',
+    // The fights and the rules of a party
+    plan: 'Your fights, your rules',
+    more: 'Add a fight',
     // In a race
     healthy: 'Still alive',
     raceAgain: 'Go again',
@@ -92,6 +95,9 @@ export const TEXT = {
     /** The keys on the screen, on which gamepads spell a name. */
     letters: 'Letters',
     sound: 'Sound',
+    /** The bars of the connection. Holding them shows the list of everybody. */
+    signal: 'Connection',
+    board: 'Leaderboard',
   },
 
   /** What each game is called, and what it is about in a few words. */
@@ -135,6 +141,20 @@ export const TEXT = {
     bots: { easy: 'Easy', carnage: 'Carnage' },
     next: 'Next',
     done: 'Done',
+    /** Puts one more game behind the ones that the party has picked. */
+    add: 'Add it',
+  },
+
+  /** The screen on which a party puts its games in a row and sets the rules. */
+  plan: {
+    /** On the card of the game that comes next. */
+    next: 'Next',
+    inOrder: 'You play them in this order, over and over',
+    single: 'One fight, then you all vote for the next. Add more to pick the order yourself',
+    cut: (game: string) => `Throw out ${game}`,
+    // Over the card in the room
+    turn: (n: number, of: number) => `Fight ${n} of ${of}`,
+    rule: (rule: string, is: string) => `${rule}: ${is}`,
   },
 
   /** `move` is the special move of a vehicle, and `does` follows it on the same line. */
@@ -224,6 +244,12 @@ export const TEXT = {
   room: {
     start: 'Start',
     ready: 'Ready',
+    /** Takes that back. */
+    unready: 'Wait!',
+    /** Whoever is ready wants to know who is not. */
+    waiting: (names: string[]) => (names.length > 2 ? `Waiting for ${names.length} slowpokes` : `Waiting for ${names.join(' and ')}`),
+    timeUp: 'Time is up! Hit Ready',
+    youKeep: 'They are all waiting for you!',
     jumpIn: 'Jump in',
     racing: 'Racing',
     findMatch: 'Find a fight',
@@ -307,6 +333,10 @@ export const TEXT = {
     ending,
     go: 'Kill!',
     out: 'Dead',
+    /** In the list of everybody during a race: the ping, and how good that is. */
+    ping: (ms: number) => `${ms} ms`,
+    signal: { good: 'Good', fair: 'Okay', poor: 'Poor', none: 'No signal' },
+    bot: 'Bot',
     youWin: 'You crushed them',
     youLose: 'You got crushed',
     draw: 'Nobody wins',
@@ -458,6 +488,7 @@ export const TEXT = {
     },
     startNow: 'Start now',
     ready: 'Ready',
+    unready: 'Wait!',
     changeVehicle: 'Change vehicle',
     raceAgain: 'Go again',
     // What comes next, and when
@@ -488,7 +519,7 @@ export const TEXT = {
     loadsAgain: 'Close this and the game reloads',
     changesLater: 'Some of it waits until you are back at the start',
     controls: {
-      go: 'Gas', brake: 'Brake', left: 'Left', right: 'Right', handbrake: 'Handbrake', boost: 'Boost', bomb: 'Drop a bomb', move: 'Special move', behind: 'Look behind', view: 'Change camera', reset: 'Back to the road',
+      go: 'Gas', brake: 'Brake', left: 'Left', right: 'Right', handbrake: 'Handbrake', boost: 'Boost', bomb: 'Drop a bomb', move: 'Special move', behind: 'Look behind', view: 'Change camera', reset: 'Back to the road', board: 'Leaderboard',
     },
     pressKey: 'Hit a key',
     pressButton: 'Hit a button',

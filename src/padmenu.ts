@@ -14,6 +14,7 @@ const BUTTONS: Record<string, string> = {
   '#fit': '#fit button',
   '#rig': '#offers button, #pay',
   '#pick': '#pick button',
+  '#plan': '#plan button',
   '#room': '#room button, #vote button, #call',
   '#results': '#vote button, #results button',
   '#badge': '#letters button, #faces button, #badge .go',
@@ -76,7 +77,8 @@ export class PadMenu {
     const move = (): void => {
       if (x || y) this.mark(this.beside(x, y));
     };
-    if (hit(BUTTON.VIEW)) $('#mute').click();
+    // In a race this button is for the list of everybody, or for whatever somebody has picked it for.
+    if (hit(BUTTON.VIEW) && (where !== 'race' || area)) $('#mute').click();
     if (area === '#badge') {
       $('#badge').classList.add('spelling');
       if (start) plate.done();
@@ -124,6 +126,12 @@ export class PadMenu {
       if (way && this.panel?.closest('#maps')) this.mark(all('#maps [aria-pressed="true"]')[0]);
       if (start) $('#onward').click();
       else if (yes && settled) this.choose();
+      else if (no) $('#back').click();
+      else move();
+    } else if (where === 'plan') {
+      if (start) $('#planned').click();
+      else if (yes) settled && this.press();
+      else if (hit(BUTTON.X)) $('#fights li:has(.at) .cut')?.click();
       else if (no) $('#back').click();
       else move();
     } else if (where === 'room') {
@@ -246,6 +254,7 @@ export class PadMenu {
         case '#garage': return all('#picks [aria-pressed="true"]');
         case '#rig': return all('#offers [aria-pressed="true"]');
         case '#pick': return all('#modes [aria-pressed="true"]');
+        case '#plan': return all('#planned');
         case '#room': return [...all('#start'), ...vote, ...all('#code')];
         case '#results': return [...vote, ...all('#again')];
         case '#badge': return all('#letters div:nth-child(2) button');
@@ -267,6 +276,7 @@ export class PadMenu {
       case '#fit': return [['yes', SAYS.tryOn], back];
       case '#rig': return [['turns', SAYS.slot], ['yes', SAYS.tryOn], back];
       case '#pick': return [pick, ...(menu.pick.any ? [] : [['turns', SAYS.map] as Tip]), back];
+      case '#plan': return [pick, ...(b?.closest('li')?.querySelector('.cut') ? [['swap', SAYS.erase] as Tip] : []), back];
       case '#badge': return [pick, ['swap', SAYS.erase], ...(this.plate.code ? [] : [['turns', SAYS.picture] as Tip]), ['menu', TEXT.page.done], back];
       case '#settings': {
         if (all('#controls .asks').length) return [['menu', SAYS.cancel]];
