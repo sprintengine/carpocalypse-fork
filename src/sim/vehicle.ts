@@ -59,7 +59,7 @@ export const SPECS: Record<VehicleKind, Spec> = {
 /** What is different in the car of a race, so that every vehicle can win one. More speed would throw the heavy ones off the big jumps, so they hold the road better instead. */
 export const RACING: Record<VehicleKind, Spec> = {
   ...SPECS,
-  jeep: { ...SPECS.jeep, accel: 13.4, grip: 1.65 },
+  jeep: { ...SPECS.jeep, accel: 13.4, grip: 1.62 },
   buggy: { ...SPECS.buggy, vmax: 33.1, grip: 1.48 },
   truck: { ...SPECS.truck, accel: 12, grip: 1.62, boost: { seconds: 6, top: 1.25 } },
   tanker: { ...SPECS.tanker, vmax: 30.5, grip: 1.48, boost: { seconds: 6, top: 1.22 } },
