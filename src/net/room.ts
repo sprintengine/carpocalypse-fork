@@ -1,7 +1,7 @@
 import { racing } from '../sim/out';
 import type { Teach } from '../learned/school';
 import { DT, Race, type Racer } from '../sim/race';
-import { CAST, isBite, type Bite } from '../sim/cast';
+import { CAST, isBite, learns, type Bite } from '../sim/cast';
 import { crewed, seats } from '../sim/crew';
 import { fitFrom } from '../sim/addons';
 import { swapped } from '../sim/pit';
@@ -722,7 +722,7 @@ export class Room {
     this.late = [];
     this.had.clear();
     this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode, this.sides, this.gears);
-    if (this.mode === 'race' && this.bots === 'carnage') this.teach?.(this.race, this.map);
+    if (this.mode === 'race' && learns(this.bots)) this.teach?.(this.race, this.map);
     this.stormy = !!this.race.weather;
     this.openVote();
     this.last = this.now();

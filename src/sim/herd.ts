@@ -1,3 +1,4 @@
+import { between } from './cast';
 import { tideAt } from './arena';
 import type { Infected } from './infected';
 import { clamp } from './noise';
@@ -38,7 +39,7 @@ export class Herd extends Pilot<Mind> {
   private learnt = -Infinity;
 
   constructor(race: Race, private readonly plague: Infected, rand: () => number) {
-    super(race, plague, rand, (r, mind) => ({ ...mind, to: null, after: null, until: -9, pace: 60, wits: race.bite === 'easy' ? 0.35 * (r.mind?.sly ?? 0.5) : 0.25 + 0.65 * (r.mind?.sly ?? 0.5) }));
+    super(race, plague, rand, (r, mind) => ({ ...mind, to: null, after: null, until: -9, pace: 60, wits: between(race.bite, 0.35 * (r.mind?.sly ?? 0.5), 0.25 + 0.65 * (r.mind?.sly ?? 0.5)) }));
     this.havens = plague.spots;
     this.unknown = [false, true].flatMap((dry) => this.havens.map(([x, z]): [number, number, boolean] => [x, z, dry]));
   }

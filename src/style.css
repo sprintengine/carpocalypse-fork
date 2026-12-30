@@ -123,13 +123,13 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #aim { position: absolute; left: 0; top: 0; width: 60px; height: 60px; margin: -30px; opacity: 0; will-change: transform; background: linear-gradient(#ffe23a, #ffe23a) 0 0, linear-gradient(#ffe23a, #ffe23a) 0 0, linear-gradient(#ffe23a, #ffe23a) 100% 0, linear-gradient(#ffe23a, #ffe23a) 100% 0, linear-gradient(#ffe23a, #ffe23a) 0 100%, linear-gradient(#ffe23a, #ffe23a) 0 100%, linear-gradient(#ffe23a, #ffe23a) 100% 100%, linear-gradient(#ffe23a, #ffe23a) 100% 100%; background-size: 18px 5px, 5px 18px; background-repeat: no-repeat; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); }
 #aim.on { opacity: 1; }
 #aim.locked { background-image: linear-gradient(#ff3b1f, #ff3b1f), linear-gradient(#ff3b1f, #ff3b1f), linear-gradient(#ff3b1f, #ff3b1f), linear-gradient(#ff3b1f, #ff3b1f), linear-gradient(#ff3b1f, #ff3b1f), linear-gradient(#ff3b1f, #ff3b1f), linear-gradient(#ff3b1f, #ff3b1f), linear-gradient(#ff3b1f, #ff3b1f); }
-#hunted { display: none; position: absolute; left: 50%; bottom: 19vh; translate: -50%; padding: .08em .6em .12em; font-size: clamp(22px, min(5.4vh, 6.8vw), 46px); white-space: nowrap; text-transform: uppercase; background: #d81e0a; clip-path: polygon(.36em 0, 100% 0, calc(100% - .36em) 100%, 0 100%); animation: hunted .32s steps(2, jump-none) infinite; }
+#hunted { display: none; position: absolute; left: 50%; bottom: 19vh; translate: -50%; animation: hunted .32s steps(2, jump-none) infinite; }
 .hunted #hunted { display: block; }
-@keyframes hunted { from { background: #d81e0a; } to { background: #5c0d04; } }
+#hunted svg { display: block; width: clamp(44px, 11vh, 92px); fill: #ff2a12; stroke: #fff; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+@keyframes hunted { from { opacity: 1; } to { opacity: .35; } }
 #pad .lob { position: absolute; right: calc(max(14px, env(safe-area-inset-right)) + clamp(40px, 15vh, 60px) + 14px); bottom: calc(max(18px, env(safe-area-inset-bottom)) + min(46vh, 190px) + 5px); width: clamp(40px, 15vh, 60px); height: clamp(40px, 15vh, 60px); padding: 0; }
 #pad .lob svg { display: block; width: 100%; }
-#wow { position: absolute; top: 20%; left: 0; right: 0; text-align: center; font-size: clamp(26px, 6.5vh, 58px); color: #7fd4ff; text-shadow: 0 3px 0 rgb(20 30 60 / .6), 0 0 22px rgb(20 30 60 / .4); opacity: 0; }
-#wow.warning { color: #ff5a3c; text-shadow: 0 3px 0 rgb(50 8 8 / .7), 0 0 22px rgb(50 8 8 / .5); }
+#wow { position: absolute; top: 20%; left: 0; right: 0; text-align: center; font-size: clamp(26px, 6.5vh, 58px); color: #ff5a3c; text-shadow: 0 3px 0 rgb(50 8 8 / .7), 0 0 22px rgb(50 8 8 / .5); opacity: 0; }
 #map { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(112px, calc(env(safe-area-inset-right) + 104px)); width: min(24vw, 230px); }
 .touch #map { width: min(20vw, 150px); }
 #big { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-size: min(34vh, 30vw); line-height: 1; color: #ffd21f; }
@@ -302,7 +302,7 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #board .me .wifi[data-signal="good"] i, #board .me .wifi[data-signal="fair"] i:not(:nth-child(3)), #board .me .wifi[data-signal="poor"] i:nth-child(1) { background: var(--dark); }
 #rate { position: fixed; z-index: 7; top: max(4px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 0 .6em; border-radius: .3em; font: 600 14px/1.6 ui-monospace, monospace; white-space: nowrap; background: rgb(0 0 0 / .6); pointer-events: none; }
 #settings.finer ~ #rate { left: 8px; transform: none; }
-/* The score of a match is in its usual place, and what happens is told below this. */
+/* The score of a match is in its usual place. */
 .arena:not(.settings) #rate { top: calc(max(10px, env(safe-area-inset-top)) + clamp(76px, 15vh, 120px) - 24px); }
 #rate[hidden] { display: none; }
 /* On a phone it has to fit beside the map, and the speed of a race is up there too. */
@@ -393,7 +393,7 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #awards .me { background: var(--yellow); color: var(--dark); }
 @media (orientation: portrait) { #winners, #awards { display: none; } }
 /* What all games on an arena share, and capture the flag. */
-#sides, #health, #tags, #told { display: none; }
+#sides, #health, #tags { display: none; }
 .arena :is(#place, #lap) { display: none; }
 .arena #tags { display: block; }
 .teams #sides { display: flex; position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; translate: -50%; align-items: start; gap: clamp(8px, 1.4vw, 20px); text-shadow: 0 2px 0 rgb(30 10 5 / .6); }
@@ -433,12 +433,7 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 /* The way home stays clear of the way to the flag. */
 .teams #tags > .off:is(.home, .soon) { margin-top: -9vh; }
 #tags > div i::before { content: ""; position: absolute; left: clamp(20px, 4.2vh, 36px); top: -10px; border: 10px solid transparent; border-left: 14px solid #fff; border-right: 0; }
-.arena #told { display: block; position: absolute; left: 0; right: 0; top: calc(max(10px, env(safe-area-inset-top)) + clamp(76px, 15vh, 120px)); text-align: center; font-size: clamp(20px, 4.6vh, 40px); text-shadow: 0 2px 0 rgb(30 10 5 / .7), 0 0 14px rgb(30 10 5 / .8); opacity: 0; }
-#told.loud { font-size: clamp(20px, min(6.8vh, 4.2vw), 66px); }
 /* It stays between the points on the left and the small map. */
-.plague #told { left: 23vw; right: 27vw; }
-#told.good { color: #9df28c; }
-#told.bad { color: #ffb0a0; }
 #big.words { font-size: min(24vh, 15vw); }
 .arena.touch #speed { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
 #results ol.arena { width: calc(8.9em + var(--cells, 3) * 2.2em); grid-template-rows: auto; align-content: start; grid-auto-rows: auto; gap: .32em 0; font-size: clamp(13px, 3.4vh, 28px); }
@@ -921,6 +916,8 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
   [data-screen="plan"] #plan { padding-bottom: calc(max(5vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
   #plan h2 { font-size: min(7vh, 7.4vw); }
   #bots { bottom: calc(max(5vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
+  #rules > div { flex-wrap: wrap; row-gap: 0; }
+  #rules span { min-width: 0; }
   body { --cards: calc(var(--card) * 2 + clamp(6px, .9vw, 14px)); }
   #game { bottom: calc(var(--low) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
   /* There the list is above the cards, which take the whole width. The lists of the arenas are too long for that. */
@@ -1063,9 +1060,6 @@ body:not(.race) #yard, .settings #yard { display: none; }
 /* The team of this player has a white edge. */
 .chip { display: inline-block; padding: 0 .4em .05em; background: var(--team); color: #fff; text-shadow: 0 0 3px #17131c, 0 0 3px #17131c, 0 1px 0 #17131c; white-space: nowrap; }
 .chip.mine { box-shadow: 0 0 0 2.5px #fff; }
-.heist #told { display: block; position: absolute; left: 4vw; right: 4vw; top: calc(max(10px, env(safe-area-inset-top)) + clamp(76px, 19vh, 150px)); text-align: center; font-size: clamp(20px, 4.6vh, 40px); text-shadow: 0 2px 0 rgb(30 10 5 / .7), 0 0 14px rgb(30 10 5 / .8); opacity: 0; }
-.heist #told.loud { font-size: clamp(22px, min(7.6vh, 4.6vw), 66px); }
-.heist #told.order { font-size: clamp(24px, min(11.5vh, 5.1vw), 100px); line-height: 1; white-space: pre-line; color: #fff; text-shadow: 0 0 .12em #17131c, 0 .06em 0 #17131c, 0 0 .5em rgb(30 10 5 / .8); }
 /* The signs of the tanker and of the next light are mostly at the height of the horizon, so praise stands above them. */
 .heist #wow { top: 24%; }
 .heist #big { top: 43%; }
@@ -1087,7 +1081,6 @@ body:not(.race) #yard, .settings #yard { display: none; }
 .heist #tags b { position: relative; top: calc(-.5em - clamp(28px, 6.4vh, 50px)); font-size: clamp(28px, min(8vh, 9.5vw), 62px); line-height: 1; color: #ffe23a; text-shadow: 0 0 5px #17131c, 0 3px 0 #17131c; opacity: 0; }
 .heist #tally:not([hidden]) { display: grid; gap: .25em; position: absolute; left: 50%; translate: -50%; top: calc(max(8px, env(safe-area-inset-top)) + clamp(17px, 4vh, 32px) * 2 + 18px); width: min(17em, 78vw); margin: 0; padding: .5em .7em .55em; list-style: none; background: rgb(24 14 18 / .78); font-size: clamp(17px, 4.6vh, 32px); line-height: 1.15; }
 /* The table says how the round ended as well, so the big words make room for it. */
-#tally:not([hidden]) ~ #told { visibility: hidden; }
 #tally li { display: grid; font-variant-numeric: tabular-nums; }
 #tally :is(.what, .why, .heads, .next) { text-align: center; }
 #tally .heads { margin-top: .2em; font-size: .75em; opacity: .8; }
@@ -1105,17 +1098,7 @@ body:not(.race) #yard, .settings #yard { display: none; }
 @media (orientation: portrait) {
   .heist #haul { --wide: 19vw; --gap: 1.6vw; left: 3vw; font-size: clamp(14px, 3.7vw, 30px); top: calc(max(14px, env(safe-area-inset-top)) + max(20vw, 84px) + 14px); }
   .heist #tally:not([hidden]) { top: calc(max(14px, env(safe-area-inset-top)) + max(20vw, 84px) + 100px); background: rgb(24 14 18 / .9); font-size: clamp(14px, 4.3vw, 30px); }
-  .heist #told { top: calc(max(14px, env(safe-area-inset-top)) + max(20vw, 84px) + 126px); font-size: clamp(18px, 5.4vw, 40px); }
-  .heist #told.loud { font-size: clamp(20px, 6.6vw, 66px); }
-  .heist #told.order { font-size: clamp(22px, 7.2vw, 100px); }
   .heist #wow { top: 34%; }
 }
 /* On the smallest phones the table has to stay clear of the small map. */
 @media (max-width: 720px) and (orientation: landscape) { .heist #tally:not([hidden]) { left: 48%; width: 250px; padding-inline: .4em; font-size: 15px; } }
-/* The big words stand in the middle, and give way to the left when they are so long that they would touch the small map. */
-@media (orientation: landscape) {
-  .heist #told { --map: calc(max(112px, env(safe-area-inset-right) + 104px) + min(24vw, 230px) + 12px); display: flex; left: 4vw; right: var(--map); }
-  .touch.heist #told { --map: calc(max(112px, env(safe-area-inset-right) + 104px) + min(20vw, 150px) + 12px); }
-  .heist #told::before { content: ''; flex: 1 9999999 calc(var(--map) - 4vw); }
-  .heist #told::after { content: ''; flex: 1 1 0; }
-}

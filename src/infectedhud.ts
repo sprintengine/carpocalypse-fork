@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { $, ArenaHud, arrow, icon, legend, minutes, row, svg, write } from './arenahud';
 import { portraitOf } from './faces';
 import { livery } from './render/vehicles/livery';
-import { OUTBREAK, pointsOf, SICK, WORTH, type Infected } from './sim/infected';
+import { OUTBREAK, pointsOf, SICK, type Infected } from './sim/infected';
 import type { Race, RaceEvent, Racer } from './sim/race';
 import { PACE } from './sim/vehicle';
 import { TEXT } from './text';
@@ -26,24 +26,6 @@ const CLOSE = 25;
 const AWARE = 70;
 
 type Happened = Extract<RaceEvent, { type: 'caught' | 'round' }>;
-/** What to say in big letters. `loud` is for what happens to this player. */
-export interface News { text: string; good: boolean; loud: boolean }
-
-/** What to say to `mine` about something that happened, or null when it is not worth a word. */
-export function newsOf(e: Happened, mine: number, game: Pick<Infected, 'patients' | 'healthy'>, nameOf: (id: number) => string, pit = WORDS.theLava): News | null {
-  const { patients, healthy } = game;
-  const well = !patients[mine].sick;
-  if (e.type === 'round') {
-    if (e.what === 'begins') return e.id === mine ? { text: WORDS.youFirst, good: true, loud: true } : { text: WORDS.first(nameOf(e.id)), good: false, loud: false };
-    if (!healthy) return { text: WORDS.everybody, good: !well, loud: true };
-    return { text: well ? WORDS.youSurvived(WORTH.stood) : WORDS.survived(healthy), good: well, loud: true };
-  }
-  if (e.id === mine) return { text: WORDS.caught(e.by < 0 ? pit : nameOf(e.by)) + (healthy ? WORDS.huntOthers : ''), good: false, loud: true };
-  if (well && healthy === 1) return { text: WORDS.youAreLast, good: true, loud: true };
-  if (e.by === mine) return { text: WORDS.youInfected(nameOf(e.id), WORTH.caught), good: true, loud: true };
-  return healthy === 1 ? { text: WORDS.oneLeft(nameOf(patients.findIndex((p) => !p.sick))), good: !well, loud: false } : null;
-}
-
 /** The nearest one who is infected, or who is healthy. It stays with `was` until somebody else is clearly nearer, so that an arrow does not jump about. */
 export function nearest(game: Pick<Infected, 'sick' | 'out'>, racers: readonly Racer[], me: Racer, sick: boolean, was: Racer | null): { r: Racer | null; metres: number } {
   let best: Racer | null = null;
@@ -65,8 +47,6 @@ export function nearest(game: Pick<Infected, 'sick' | 'out'>, racers: readonly R
 export class InfectedHud extends ArenaHud {
   private readonly game: Infected;
   private near: Racer | null = null;
-  /** When this player could last drive off. */
-  private leftAt = -Infinity;
   private shown = 0;
 
   constructor(race: Race, mine: number, nameOf: (id: number) => string, private readonly faceOf: (id: number) => string) {
@@ -88,14 +68,10 @@ export class InfectedHud extends ArenaHud {
 
   /** What stands in the middle of the screen: a count, or nothing. */
   get big(): string {
-    const { race, mine, count } = this;
+    const { mine, count } = this;
     const { out } = this.game.patients[mine];
     if (out) return String(Math.ceil(out / PACE));
-    if (count) {
-      this.leftAt = race.time;
-      return count <= 3 ? String(count) : '';
-    }
-    return race.time - this.leftAt < 0.9 * PACE ? TEXT.race.go : '';
+    return count && count <= 3 ? String(count) : '';
   }
 
   /** The small map shows everybody. */
@@ -151,11 +127,8 @@ export class InfectedHud extends ArenaHud {
     e.style.setProperty('--strong', (0.35 + 0.65 * near).toFixed(2));
   }
 
-  /** Something happened: says so. */
+  /** Somebody was infected, or a round begins or ends. The screen flashes for whoever is infected. */
   happened(e: Happened): void {
-    const ice = this.game.arena.look === 'ice';
-    const news = newsOf(e, this.mine, this.game, this.nameOf, ice ? WORDS.theLake : WORDS.theLava);
-    if (news) this.tell(news.text, news.good, news.loud, e.type === 'round' && e.what === 'begins' ? 4500 : undefined);
     if (e.type === 'round') return;
     if (e.id === this.mine) $('#flash').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' });
   }
