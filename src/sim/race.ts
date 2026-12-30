@@ -443,9 +443,9 @@ export class Race {
     this.pickups = Pickups.of(RAPIER, this);
   }
 
-  /** Where the weather turns, the bots on soft tyres bring chains along. */
+  /** Where the road will get slippery, the bots on soft tyres bring chains along. */
   private packed(fit: Fit): Fit {
-    return this.weather && this.pits && fit.tyres === 'soft' ? { ...fit, pit: 'chained' } : fit;
+    return this.weather?.slippery && this.pits && fit.tyres === 'soft' ? { ...fit, pit: 'chained' } : fit;
   }
 
   /** The bot that belongs to the vehicle of a racer, also while a person drives it. */
@@ -1024,9 +1024,9 @@ export class Race {
       if (r.ease && !r.ease.step(DT)) r.ease = null;
       if (r.remote) this.catchUp(r);
       else if (r.bot || r.finishedAt !== null) (this.pilot ?? this.ambush ?? this.bots).drive(r);
-      // Bots cannot catch a slide yet. In the test yard the player picks how it drives.
+      // In a race everybody has the same car, whoever drives it. In the test yard the player picks how it drives.
       if (!this.practice) {
-        const own = (!r.bot && r.finishedAt === null) || !!this.rules?.heavy(r);
+        const own = (!this.contest && !this.rules?.even) || (!r.bot && r.finishedAt === null) || !!this.rules?.heavy(r);
         const bike = r.vehicle.kind === 'bike';
         r.vehicle.pro = own && !bike;
         r.vehicle.ride = own && bike ? RIDE : null;

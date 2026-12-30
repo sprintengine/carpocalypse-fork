@@ -60,7 +60,7 @@ export interface Spot {
 }
 
 /** A boost strip lies on the main road at `s`, or on a branch a number of metres before its jump. */
-export type Strip = { lane: number; top: number; /** Only the heavy cars and bikes of people feel it. Everybody else would fly too far. */ heavy?: true } & ({ s: number } | { branch: number; beforeJump: number });
+export type Strip = { lane: number; top: number; /** Only heavy cars and bikes feel it, which are all of them in a race. Light ones would fly too far. */ heavy?: true } & ({ s: number } | { branch: number; beforeJump: number });
 
 /** What a map gets to place its scenery with. */
 export interface Scatter {
@@ -194,6 +194,8 @@ export interface MapData {
   name: string;
   /** What may come down late in a race. Without it the map always stays dry. */
   weather?: 'rain' | 'snow';
+  /** How well tyres hold in that weather, compared with before. Without it, the usual number for rain or snow counts. */
+  slick?: number;
   /** How hard it is. A race on a harder map earns more points. A map for capture the flag has none. */
   skulls?: Skulls;
   /** One line about it, for the map screen. */

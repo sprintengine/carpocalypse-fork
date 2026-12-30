@@ -679,6 +679,8 @@ export class Effects {
     this.burning(dt, on);
     this.hurt(on);
     this.suffering(dt, on);
+    // Weak machines have enough to do without the small splashes.
+    const pours = !lean && race.weather?.what === 'rain' ? race.weather.much : 0;
     const lives = hardcoreOf(race);
     for (const r of race.racers) {
       const v = r.vehicle;
@@ -715,6 +717,15 @@ export class Effects {
         const lv = v.body.linvel();
         fx.emit(at, v3(lv.x * 0.7, 1.8, lv.z * 0.7), { kind: 'glow', colour: Math.random() < 0.6 ? '#ff7a1c' : '#ffc04a', size: 0.6, life: 0.3, alpha: 1, spread: 0.6, grow: -0.6 });
         if (Math.random() < 0.3) fx.emit(at, v3(lv.x * 0.3, 1.6, lv.z * 0.3), { colour: '#2b2726', size: 0.7, life: 0.9, alpha: 0.4, grow: 2 });
+      }
+      if (pours && v.sky < 1 && camera.position.distanceToSquared(pos as THREE.Vector3) < 26 ** 2) {
+        // The rain bounces off whatever is on top. The drops fly along with the vehicle, so that they stay beside it.
+        const { half, boxY } = v.spec;
+        const lv = v.body.linvel();
+        for (let i = dt * 70 * pours; i > Math.random(); i--) {
+          const at = add(pos, rotate(rot, v3((Math.random() * 2 - 1) * half.x, boxY + half.y + 0.06, (Math.random() * 2 - 1) * half.z)));
+          fx.emit(at, v3(lv.x * 0.9, Math.max(0, lv.y) + 1.3, lv.z * 0.9), { kind: 'drop', colour: '#dcebf5', size: 0.1, life: 0.3, alpha: 0.6, gravity: 10, spread: 1.1, grow: 0 });
+        }
       }
       if (v.oiled && v.grounded && speed > 3 && Math.random() < dt * (lean ? 20 : 45) && camera.position.distanceToSquared(pos as THREE.Vector3) < 80 ** 2) {
         // The tyres throw off the oil.

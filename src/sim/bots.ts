@@ -1,8 +1,12 @@
-import { clamp } from './noise';
+import { clamp, lerp } from './noise';
+import { PRO, slipOn } from './tyre';
+import { dot } from './vec';
 import type { Race, Racer } from './race';
 import type { Post, Sample } from './track';
+import type { Boost } from './boosts';
 import { TOP, type Bite } from './cast';
 import { CALM, Hunts, ICE } from './hunt';
+import { Line } from './line';
 import { Quick } from './quick';
 import { FIRE, HOP, OIL } from './moves';
 import { PIT } from './pit';
@@ -13,14 +17,20 @@ const PUSH = 1.05;
 /**
  * How well they drive. `bends` is how fast they take bends, compared with what the road says, and faster than in carnage they come off more than they win.
  * `keep` is how much of their boost they save, and `room` how fast the road ahead has to be before they use it, compared with their top speed.
- * `waits` is how much slower they get at most when they are ahead of all people.
  */
-const DRIVE: Record<Bite, { bends: number; keep: number; room: number; waits: number }> = {
-  easy: { bends: 1.05, keep: 0.25, room: 1, waits: 0.16 },
-  carnage: { bends: 1.2, keep: 0.05, room: 0.8, waits: 0 },
+const DRIVE: Record<Bite, { bends: number; keep: number; room: number }> = {
+  easy: { bends: 1.05, keep: 0.25, room: 1 },
+  carnage: { bends: 1.2, keep: 0.05, room: 0.8 },
 };
-/** How much faster anger makes them, and how much more than that when they are far behind. */
-const FURY = { pace: 1.12, chase: 0.18 };
+/**
+ * How they judge a bend with the car that everybody drives: how much of the tyres they use, how much less of it on ice, how much of it
+ * on a narrow road, how hard they brake in m/s², how many seconds they need to begin with that, and how fast they go beside somebody and with a wheel gone.
+ */
+const PACE = { tyres: 0.8, slick: 0.1, narrow: 0.8, brakes: 8.5, late: 0.25, beside: 0.93, lame: 0.9 };
+/** How much closer to the limit they drive in anger. */
+const FURY = 1.06;
+/** In an easy race they give up to so much less in front of the leading person, within so many metres. */
+const WAITS = { most: 0.16, over: 60 };
 /** Below this much grip they lift off when they slide towards the edge. */
 const SLICK = 0.95;
 /** Whoever rams somebody stays this far from the edge of the road, in metres. */
@@ -36,7 +46,11 @@ const CHOICE = { gain: 1.5, least: 0.3, crowd: 900 };
 /** How hard they count on braking before a bend, in m/s² on dry ground, how long they need to begin, in seconds, and how many seconds ahead they look. */
 const BRAKES = { hold: 6, late: 0.35, ahead: 3 };
 /** For so many seconds after the start they take bends with this much of the speed that the road says while somebody is so near, in metres. */
-const CROWDED = { time: 36, near: 14, bends: 0.85 };
+const CROWDED = { time: 36, near: 14, bends: 0.85, pace: 0.9 };
+/** So many metres behind a strip that pushes them, they take the bends so much slower. */
+const STRIP = { after: 40, pace: 0.85 };
+/** They think of a gap in the road from so many metres before it, jump so many metres from its edge or further, and so many times as fast as they need to. */
+const LEAP = { look: 110, edge: 3.5, spare: 1.08 };
 /** They cut a bend from this many radians a metre on, and stay so many metres away from the edge while they do. */
 const CUT = { from: 0.004, full: 0.016, edge: 3.2 };
 /** On a map with lava, whoever may not fall into it once more stays so many metres further from the edge, and takes bends a little slower. */
@@ -44,7 +58,7 @@ const WARY = { edge: 1.4, pace: 0.95 };
 /** How far from the edge a bike wants to be when it comes down from a hop. */
 const LANDING = 3;
 
-/** So many metres before and behind something that stands or moves on the road, they drive as in an easy race. */
+/** So many metres before and behind something that stands or moves on the road, they save their boost as in an easy race. */
 const CAREFUL = 200;
 
 /** Drives everybody who has no person at the wheel. */
@@ -52,8 +66,15 @@ export class Bots {
   /** How fast each bot may go over the crest that it has seen. */
   private readonly crests: (number | null)[] = [];
   private readonly hunts: Hunts;
+  private readonly fast: Line;
+  private readonly effort: number[] = [];
+  /** Who takes it easier for a while, to let others catch up. They need no boost for that. */
+  private readonly eases: boolean[] = [];
+  /** The lane in which each of them takes the next jump. */
+  private readonly lanes: (number | null)[] = [];
 
   constructor(private readonly race: Race, private readonly rand: () => number) {
+    this.fast = Line.of(race.track);
     this.hunts = new Hunts(race);
   }
 
@@ -140,7 +161,8 @@ export class Bots {
    * returns, or null without a crest.
    */
   private crest(r: Racer): number | null {
-    const { speed } = r.vehicle;
+    const { speed, weight } = r.vehicle;
+    const g = GRAVITY * (this.race.rules?.even ? 1 : weight.fall);
     if (speed < 14 || r.offTrack > -1) return null;
     const step = 5;
     const road = Array.from({ length: Math.ceil((speed * 3.4) / step) }, (_, i) => this.aim(r, r.s + i * step));
@@ -148,9 +170,9 @@ export class Bots {
       const [a, p, b] = [road[i - 1], road[i], road[i + 1]];
       // Where two roads part, the next point may be on the other one.
       if ([a, b].some((q) => Math.hypot(q.x - p.x, q.z - p.z) > step * 1.3)) return null;
-      if (!p.solid || !b.solid || ((a.y - 2 * p.y + b.y) / step ** 2) * speed ** 2 > -GRAVITY) continue;
+      if (!p.solid || !b.solid || ((a.y - 2 * p.y + b.y) / step ** 2) * speed ** 2 > -g) continue;
       const up = ((p.y - a.y) / step) * speed;
-      const high = (k: number): number => p.y + up * (((k - i) * step) / speed) - (GRAVITY * (((k - i) * step) / speed) ** 2) / 2;
+      const high = (k: number): number => p.y + up * (((k - i) * step) / speed) - (g * (((k - i) * step) / speed) ** 2) / 2;
       let k = i + 1;
       while (k < road.length - 1 && high(k) > road[k].y + 0.3) k++;
       if (k < i + 3) continue;
@@ -162,6 +184,20 @@ export class Bots {
       return Math.min(most, q.vmax * PUSH);
     }
     return null;
+  }
+
+  /** How fast they have to be at the edge of the next gap in the road to come down behind it, and how far away it is. */
+  private leap(r: Racer): { need: number; far: number } | null {
+    let far = 0;
+    while (this.aim(r, r.s + far).solid) if ((far += 4) > LEAP.look) return null;
+    let wide = 4;
+    while (!this.aim(r, r.s + far + wide).solid) if ((wide += 4) > LEAP.look) return null;
+    if (far < 4) return null;
+    const [run, lip, land] = [this.aim(r, r.s + far - 8), this.aim(r, r.s + far - 4), this.aim(r, r.s + far + wide)];
+    const long = Math.hypot(land.x - lip.x, land.z - lip.z);
+    const up = (lip.y - run.y) / Math.max(1, Math.hypot(lip.x - run.x, lip.z - run.z));
+    const fall = up * long + lip.y - land.y;
+    return fall > 0.5 ? { need: Math.sqrt((GRAVITY * r.vehicle.weight.fall * long * long) / (2 * fall)) * LEAP.spare, far } : null;
   }
 
   /** Keeps a place across the road clear of whatever stands in the way. Bots pass on the side where they already are, and those in the middle spread out. */
@@ -217,6 +253,46 @@ export class Bots {
   private brakes(r: Racer, hold: number, speed: number): number {
     let most = Infinity;
     for (let d = 10; d <= speed * BRAKES.ahead; d += 10) most = Math.min(most, Math.sqrt(this.aim(r, r.s + d).vmax ** 2 + 2 * BRAKES.hold * hold * Math.max(0, d - speed * BRAKES.late)));
+    return most;
+  }
+
+  /** Whether a strip lies on the way that they take. */
+  private meets(r: Racer, { route, s }: Boost): boolean {
+    const { track } = this.race;
+    return track.net ? route === r.route || route === r.route.next?.[r.branchPick[r.route.end!]] : this.aim(r, s) === track.sampleAt(route, s);
+  }
+
+  /** How fast they may go now on the racing line, with tyres that hold so well, to be slow enough for all of it that lies ahead, or for the next `far` metres. */
+  private pace(r: Racer, hold: number, speed: number, far = Infinity): number {
+    const { spec, weight } = r.vehicle;
+    const bike = r.vehicle.kind === 'bike';
+    const down = GRAVITY * weight.fall;
+    // Sideways in m/s², of what the tyres can do.
+    const full = spec.grip * (bike ? 1 : weight.grip) * GRAVITY * PACE.tyres;
+    const now = this.aim(r, r.s);
+    const ground = (p: Sample): number => (this.race.track.map.grip?.(p.x, p.z) ?? 1) * (p.grip ?? 1);
+    const here = hold / ground(now);
+    // A strip pushes them on although they brake, so they come to the bend behind it slower.
+    const { track, boosts } = this.race;
+    const strips: number[] = [];
+    for (const b of boosts) {
+      const far = track.apart(r.s, b.s);
+      if (far > -STRIP.after && far < speed * 3 && this.meets(r, b)) strips.push(far);
+    }
+    let most = Infinity;
+    for (let d = 0; d <= Math.min(far, speed * 3 + 10); d += 6) {
+      const p = this.aim(r, r.s + d);
+      if (!p.solid) continue;
+      const { turn, rise } = this.fast.at(p);
+      const there = here * ground(p);
+      const side = full * lerp(PACE.narrow, 1, clamp((p.half - 5) / 3, 0, 1)) * there * (1 - PACE.slick * clamp((1 - there) / 0.5, 0, 1));
+      const holds = side - Math.sign(turn) * (p.tilt ?? 0) * down;
+      // Over a crest there is less weight on the tyres, and in a dip there is more.
+      const need = Math.abs(turn) - (side / down) * clamp(rise, -0.05, 0.02) * clamp(Math.abs(turn) / 0.01, 0, 1);
+      const fast = (need > 1e-4 ? Math.sqrt(Math.max(9, holds / need)) : 99) * (strips.some((b) => d > b && d < b + STRIP.after) ? STRIP.pace : 1);
+      // Downhill the brakes also have to hold the weight.
+      most = Math.min(most, Math.sqrt(Math.max(fast * fast * 0.8, fast * fast + 2 * PACE.brakes * Math.min(hold, there) * Math.max(0, d - speed * PACE.late) - 2 * down * (now.y - p.y))));
+    }
     return most;
   }
 
@@ -285,7 +361,10 @@ export class Bots {
     const speed = Math.max(0, v.speed);
     const hold = this.hunts.hold(r);
     this.missed(r);
-    const look = 7 + speed * 0.55;
+    // Whoever drives the car of a race. In a heist they drive as they always did.
+    const own = (v.pro || !!v.ride) && !this.race.rules?.even;
+    const effort = own ? this.effort[r.id] ?? 1 : 1;
+    const look = 7 + speed * (own ? (bike ? 0.7 : 0.6) : 0.55);
     const target = this.aim(r, r.s + look);
 
     const hunt = this.hunts.of(r);
@@ -329,7 +408,9 @@ export class Bots {
     }
     push += dodge * 1.4;
     // Bots go for about two thirds of the strips, and for different ones on each lap. They land in the middle of the road.
-    let line = v.nitro > 0 ? 0 : hold < GLAZE ? r.lane : this.cuts(r, target);
+    const best = this.fast.at(target);
+    const wide = Math.max(0, target.half - 3);
+    let line = own ? best.lane + r.lane * 0.15 * (1 - clamp(Math.abs(best.lane) / Math.max(1, wide), 0, 1)) : v.nitro > 0 ? 0 : hold < GLAZE ? r.lane : this.cuts(r, target);
     line = this.towards(r) ?? line;
     // Before a gap they stay in the lane that they are in, because whoever crosses the road there also crosses it in the air.
     if ((Math.round(this.race.time / this.race.world.timestep) + r.id) % LOOK === 0) this.crests[r.id] = v.grounded && !bike ? this.crest(r) : null;
@@ -338,7 +419,10 @@ export class Bots {
     const gap = hole || crest !== null;
     const now = this.aim(r, r.s);
     const across = (pos.z - now.z) * now.tx - (pos.x - now.x) * now.tz;
-    if (gap) line = across;
+    // They pick that lane once. If they followed the lane that they are in, they would go on drifting to the edge.
+    if (!gap) this.lanes[r.id] = null;
+    else if (!own) line = across;
+    else line = this.lanes[r.id] ??= clamp(across, -Math.max(0, now.half - LEAP.edge), Math.max(0, now.half - LEAP.edge));
     const vel = v.body.linvel();
     // Where they end up if they begin now to stop going to the side. Beyond the edge, everything else has to wait.
     const slide = vel.z * now.tx - vel.x * now.tz;
@@ -348,7 +432,7 @@ export class Bots {
     this.race.boosts.forEach((b, i) => {
       const far = b.s - r.s;
       const mine = this.race.track.net ? b.route === r.route : far > -4 && far < 60 && this.aim(r, b.s) === this.race.track.sampleAt(b.route, b.s);
-      if (far > -4 && far < 60 && mine && !b.heavy && (r.id * 7 + i * 3 + lap * 5) % 11 < 7) line = b.lane;
+      if (far > -4 && far < 60 && mine && (own || !b.heavy) && (r.id * 7 + i * 3 + lap * 5) % 11 < 7) line = b.lane;
     });
     // Whoever is after somebody lets them hang there.
     const wish = prey ? null : this.race.pickups?.wish(r, lap) ?? null;
@@ -398,32 +482,57 @@ export class Bots {
     // A bot's bike always slides round a bend, so what counts is where it goes and not where its nose points.
     const angle = Math.atan2(side, ahead) - (bike ? slip : 0);
     // The others countersteer a little when the back slides out.
-    c.steer = clamp((angle + (bike ? 0 : slip * 0.4)) * 2.6, -1, 1);
+    c.steer = clamp((angle + (bike ? 0 : slip * 0.4)) * (own && bike ? 1.6 : 2.6), -1, 1);
+    let used = 0;
+    if (own && !bike) {
+      // The arc that leads from the way that they go now to the point that they aim for.
+      const course = Math.atan2(side, ahead) - slip;
+      const arc = (2 * Math.sin(clamp(course, -1.5, 1.5))) / Math.max(6, Math.hypot(tx, tz));
+      const { front, grip } = v.spec;
+      const most = grip * v.weight.grip * GRAVITY * hold * 0.9;
+      used = clamp((speed * speed * Math.abs(arc)) / most, 0, 1);
+      const peak = slipOn(hold, v.mud).peak * v.weight.peak;
+      const spin = -dot(v.body.angvel(), v.up);
+      const bite = Math.sign(arc) * peak * (2 / Math.PI) * Math.asin(used);
+      const lock = lerp(PRO.lock[0], PRO.lock[1], clamp(speed / PRO.fast, 0, 1));
+      c.steer = clamp((slip * (1 - PRO.help) + (front * spin) / Math.max(speed, 6) + bite) / lock, -1, 1);
+    }
     const bend = this.aim(r, r.s + speed * 0.35);
     const hot = !!this.race.track.map.lava;
     const join = this.join(r);
     // The road knows how fast its bends are with tyres that all hold equally well, and the back ones hold less.
     const danger = Math.min(this.race.calamity?.most(r) ?? Infinity, this.race.fair?.most(r) ?? Infinity, this.race.railway?.most(r) ?? Infinity);
     // Beside somebody else there is no room for a slide.
-    const crowded = this.race.time < CROWDED.time && !r.fury && this.race.racers.some((o) => o !== r && !o.vehicle.ghost && Math.abs(o.vehicle.pos.y - pos.y) < 4 && Math.hypot(o.vehicle.pos.x - pos.x, o.vehicle.pos.z - pos.z) < CROWDED.near);
+    const beside = !r.fury && this.race.racers.some((o) => o !== r && !o.vehicle.ghost && Math.abs(o.vehicle.pos.y - pos.y) < 4 && Math.hypot(o.vehicle.pos.x - pos.x, o.vehicle.pos.z - pos.z) < CROWDED.near);
+    const crowded = beside && this.race.time < CROWDED.time;
     const drive = DRIVE[danger < Infinity || this.careful(r) ? 'easy' : this.race.bite];
     // A road that is wet or white all over makes every bend slower.
     const wet = this.race.weather?.pace(r) ?? 1;
-    const bends = crowded ? CROWDED.bends : drive.bends;
-    let limit = Math.min(Math.min(bend.vmax, join, this.brakes(r, hold, speed)) * wet * r.skill * bends, danger);
+    const bends = crowded ? CROWDED.bends : own ? 1.35 : drive.bends;
+    let limit = Math.min(own ? Math.min(join * wet * bends, this.pace(r, hold, speed) * (crowded ? CROWDED.pace : beside ? PACE.beside : 1) * (v.lost ? PACE.lame : 1)) * r.skill * effort : Math.min(bend.vmax, join, this.brakes(r, hold, speed)) * wet * r.skill * bends, danger);
     // The road never asks for less than this, but on ice that is still too much for a hairpin.
     if (bend.vmax < 12) limit *= Math.sqrt(clamp(hold / v.sky / SLICK, 0.3, 1));
     if (wary) limit *= WARY.pace;
     // Somebody who is about to hit another one needs no brakes for that, because the other one does the braking.
     if (ram) limit *= r.fury ? 1.15 : this.hunts.gap(r, prey!) > 0 && this.hunts.hold(prey!) < ICE ? 1.12 : 1;
+    // Whoever is too slow for a jump falls short of the other side, so before one only the bends on this side of it hold them back.
+    const leap = own ? this.leap(r) : null;
+    const short = !!leap && speed < leap.need;
+    if (short) limit = Math.max(limit, Math.min(leap.need, danger, this.pace(r, hold, speed, leap.far) * r.skill));
     if (waits) limit = Math.min(limit, waits.most);
+    // Behind the finish they roll on slowly, but a jump needs a run-up.
+    if (own && r.finishedAt !== null && !leap) limit = Math.min(limit, 22);
+    // Whoever takes it easy does not go flat out on a straight either.
+    if (effort < 1 && !short) limit = Math.min(limit, v.spec.vmax * effort * 1.02);
     if (this.race.pits?.busy(r)) limit = Math.min(limit, PIT.top);
     if (crest !== null) limit = Math.min(limit, crest);
     // Whoever is about to slide off the road lifts off in time.
     const off = across + slide * 0.6;
     if (Math.abs(off) > now.half - 0.5 && hold < SLICK) limit *= 0.85;
-    c.throttle = speed < limit ? easing(c.steer, speed) : 0;
-    c.brake = speed > limit + 2.5 ? clamp((speed - limit) / 7, 0.2, 1) : 0;
+    // A tyre that already has to hold them in the bend has little left for the engine, and less still while the back slides out.
+    const eased = own && !bike ? 1 - Math.max(clamp((used - 0.7) / 0.3, 0, 1), clamp((Math.abs(slip) - 0.15) / 0.2, 0, 1)) * 0.9 : easing(c.steer, speed);
+    c.throttle = speed < limit ? eased : 0;
+    c.brake = own ? clamp((speed - limit - 0.7) / 3, 0, 1) : speed > limit + 2.5 ? clamp((speed - limit) / 7, 0.2, 1) : 0;
     if (Math.abs(angle) > 1.3 && speed > 8) c.brake = 0.6;
     c.handbrake = false;
     // They blast into somebody, and otherwise use it wherever the road stays fast for a moment.
@@ -433,7 +542,7 @@ export class Bots {
     const soon = Math.min(limit, later * wet * r.skill * bends);
     const clear = !jump && danger > speed && join * wet > v.spec.vmax && later * wet * r.skill > v.spec.vmax * (hot ? 1.1 : 0.9) * drive.room;
     const charge = !!ram?.near && !jump && bend.vmax * wet > speed;
-    c.boost = r.fuel > (v.lit ? v.dregs : prey || hurry ? Math.min(0.1, drive.keep) : drive.keep) && Math.abs(angle) < (prey ? 0.3 : 0.2) && (clear || charge || (hurry && !jump && bend.vmax * wet * r.skill > speed * 1.1)) && !waits && !slips && speed < soon && pit === null;
+    c.boost = r.fuel > (v.lit ? v.dregs : prey || hurry ? Math.min(0.1, drive.keep) : drive.keep) && Math.abs(angle) < (prey ? 0.3 : 0.2) && ((short && leap.far < speed * 2.2) || clear || charge || (hurry && !jump && bend.vmax * wet * r.skill > speed * 1.1)) && !waits && (short || !this.eases[r.id]) && !slips && (short || speed < soon) && pit === null;
     // In the crowd at the start every hit takes several others along.
     // Whoever is about to go out cannot wait, nor can those who keep somebody behind them or are out for revenge.
     const calm = !bars && !hurry && !r.fury && this.race.time < this.hunts.calm(r) * (1 + ((r.id * 7) % 20) / 20);
@@ -448,7 +557,7 @@ export class Bots {
       return !landing || Math.abs((pos.x + (hop.x / far) * metres * t - p.x) * -p.tz + (pos.z + (hop.z / far) * metres * t - p.z) * p.tx) < p.half - LANDING;
     }), prey);
     // They slide through wide bends on purpose, because that earns boost. A bike would fall over, and beside lava it ends badly.
-    if (!hot && v.kind !== 'bike' && !v.lit && r.fuel < 0.4 && speed > 17 && bend.vmax < 45 && bend.half > 5 && Math.abs(angle) > 0.07 && Math.abs(angle) < 0.6 && r.offTrack < -2 && !prey) {
+    if (!own && !hot && v.kind !== 'bike' && !v.lit && r.fuel < 0.4 && speed > 17 && bend.vmax < 45 && bend.half > 5 && Math.abs(angle) > 0.07 && Math.abs(angle) < 0.6 && r.offTrack < -2 && !prey) {
       c.handbrake = true;
       // Halfway round is enough. Whoever keeps turning in comes round too far.
       const out = -slip * Math.sign(angle);
@@ -467,18 +576,26 @@ export class Bots {
     }
   }
 
-  /** Bots push when they are behind the people. In an easy race they are slower, and ease off when they are far ahead. */
+  /**
+   * How much each bot gives. Everybody has the same car, so this only changes how close to its limit they drive. In an easy race
+   * they never go all the way, and take it easier still in front of the leading person.
+   */
   help(): void {
     const { racers, bite, rules } = this.race;
-    const lead = rules?.even ? -Infinity : racers.reduce((m, r) => (r.bot || r.outAt !== null ? m : Math.max(m, r.progress)), -Infinity);
+    const lead = bite === 'easy' && !rules?.even ? racers.reduce((m, r) => (r.bot || r.outAt !== null ? m : Math.max(m, r.progress)), -Infinity) : -Infinity;
     for (const r of racers) {
       if (!r.bot) {
-        r.vehicle.boost = 1;
+        // Whoever comes back to a car that a bot drove for them finds it as it was.
+        r.vehicle.boost = this.effort[r.id] = 1;
+        this.eases[r.id] = false;
         continue;
       }
-      const pull = lead === -Infinity ? 0 : clamp((r.progress - lead) / 260, -0.1, DRIVE[bite].waits);
-      // In an easy race nobody catches up by magic.
-      r.vehicle.boost = (bite === 'easy' ? Math.min(1, 1 - pull) : 1 - pull) * TOP[bite] * (rules?.pace(r) ?? 1) * (r.fury ? FURY.pace + clamp(this.race.track.apart(r.s, racers[r.fury.at].s) / 400, 0, FURY.chase) : 1);
+      const wait = lead === -Infinity ? 0 : WAITS.most * clamp((r.progress - lead) / WAITS.over, 0, 1);
+      const want = TOP[bite] * (rules?.pace(r) ?? 1) * (r.fury ? FURY : 1);
+      this.effort[r.id] = want * (1 - wait);
+      this.eases[r.id] = !rules?.even && (wait > 0.03 || (rules?.pace(r) ?? 1) < 0.97);
+      // A heist still has the old cars, and there the engine makes the difference.
+      r.vehicle.boost = rules?.even ? want : 1;
     }
   }
 }
