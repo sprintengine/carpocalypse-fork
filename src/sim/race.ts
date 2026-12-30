@@ -833,7 +833,7 @@ export class Race {
     if (r.remote) v.lit = !!r.controls.boost;
     else {
       const over = v.fit.engine === 'redline' && was && !v.stalled;
-      v.lit = !!r.controls.boost && (r.fuel > (was ? 0 : BURST.least) || over) && v.crewed && !v.scorched && !r.burn && racing(r) && this.time >= 0 && !this.rules?.laden(r)
+      v.lit = !!r.controls.boost && (r.fuel > (was ? 0 : BURST.least) || over) && v.crewed && !r.burn && racing(r) && this.time >= 0 && !this.rules?.laden(r)
         && (v.airTime < 0.2 || v.rocket) && v.speed > 0;
       // What trickles in meanwhile does not keep an empty tank going.
       if (v.lit && over && r.fuel < REDLINE.empty) r.fuel = 0;

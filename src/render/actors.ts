@@ -7,6 +7,7 @@ import { MAPS, type MapId } from '../sim/maps';
 import { clamp } from '../sim/noise';
 import { PARTS, type Part } from '../sim/ragdoll';
 import type { Race, Racer } from '../sim/race';
+import type { V3 } from '../sim/vec';
 import { PACE, specOf, type Spec, type VehicleKind } from '../sim/vehicle';
 import { DT } from '../sim/race';
 import { free } from './kit';
@@ -25,6 +26,7 @@ import { FUSE, lastOf } from '../sim/last';
 import { Bubbles } from './bubbles';
 import { MoveModels, stomp, swing, type Torch } from './moves';
 import { Crashes } from './real/crashes';
+import { Shreds } from './shreds';
 import { Tracks } from './tracks';
 import { LooseWheels } from './wheels';
 
@@ -60,7 +62,13 @@ interface Actor {
   flash: boolean;
   /** The wheels that were off in the last picture, with one bit for each. */
   lost: number;
+  /** The tyres that have popped, in the same way, and how long ago the first one did, in seconds. */
+  bare: number;
+  popped: number;
 }
+
+/** The tyres of a vehicle pop one after the other, so many seconds after the first one, and a rim shakes the vehicle by up to `shakes` metres. */
+const [LAG, SHAKES] = [[0, 0.17, 0.3, 0.38], 0.035];
 
 /** On phones only what is near casts a real shadow, in metres from the camera. The shade on the ground below is always there. */
 const NEAR = { body: 30, wheels: 14 };
@@ -91,6 +99,9 @@ export class Actors {
   readonly group = new THREE.Group();
   readonly list: Actor[];
   private readonly loose: LooseWheels;
+  private readonly shreds: Shreds;
+  /** The tyres that have popped since somebody last looked, and where. `first` is the first one of its vehicle. */
+  pops: { id: number; at: V3; first: boolean }[] = [];
   private readonly bombs: BombModels;
   readonly bubbles = new Bubbles();
   private readonly moves: MoveModels;
@@ -111,9 +122,10 @@ export class Actors {
     this.tracks = tracks ? new Tracks(race, tracks) : null;
     if (this.tracks) this.group.add(this.tracks.mesh);
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
+    this.shreds = new Shreds(few, (x, y, z) => race.track.floorAt(x, y, z));
     this.bombs = new BombModels(race.bombs.list, !few);
     this.moves = new MoveModels(race, few);
-    this.group.add(this.loose.group, this.bombs.group, this.moves.group, this.bubbles.group);
+    this.group.add(this.loose.group, this.shreds.mesh, this.bombs.group, this.moves.group, this.bubbles.group);
     this.lives = hardcoreOf(race);
     this.heist = heistOf(race);
     this.fuse = lastOf(race) && new FuseModel(!few);
@@ -138,7 +150,7 @@ export class Actors {
     };
     if (this.few) find(model.root, false);
     const a: Actor = {
-      kind, fitted: fittedTo(r), casters, model, under, seated, parts: null, torn: null, limbs: null, lean: 0, thrown: false, hidden: false, blinks: false, flash: true, lost: 0,
+      kind, fitted: fittedTo(r), casters, model, under, seated, parts: null, torn: null, limbs: null, lean: 0, thrown: false, hidden: false, blinks: false, flash: true, lost: 0, bare: 0, popped: 0,
       p0: new THREE.Vector3(), p1: new THREE.Vector3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion(),
     };
     this.read(r, a);
@@ -236,7 +248,7 @@ export class Actors {
         a.model.real.inherit(old.model.real);
         this.crashes?.swap(i, a.model.real);
       }
-      a.lost = old.lost;
+      [a.lost, a.bare, a.popped] = [old.lost, old.bare, old.popped];
       a.model.wheels.forEach((w, k) => {
         for (const wheel of w.twin ? [w.spin, w.twin] : [w.spin]) wheel.visible = !(a.lost & (1 << (a.kind === 'bike' ? k * 2 : k)));
       });
@@ -350,8 +362,6 @@ export class Actors {
         const y = s.wheelY + s.travel - 12 / 105 - drop;
         w.mount.position.y += (y - w.mount.position.y) * Math.min(1, dt * 25);
         w.spin.rotation.x = sim[0].spin * (w.turns ?? 1);
-        // A flat tyre is only as high as its rim. A copy of the wheel that flies off keeps that shape.
-        w.spin.scale.set(1, v.round, v.round);
         // The front wheel of a bot's bike, which always slides, points down the road, whichever way the rest of it points.
         const slide = v.speed > 3 ? v.askew : 0;
         if (sim[0].front) (w.steer ?? w.mount).rotation.y = bike && !v.ride ? THREE.MathUtils.clamp(v.steerAngle * (slide ? 0.3 : 0.8) - slide, -0.8, 0.8) : v.shown;
@@ -359,6 +369,7 @@ export class Actors {
         else if (!bike) w.mount.rotation.y = v.feel?.name === 'look' ? -v.steerAngle * 0.7 : v.hindAngle;
       });
       if (a.lost !== v.lost) this.unscrew(a, v);
+      this.shred(a, r, dt * PACE);
       const { real } = a.model;
       if (real) {
         a.model.root.updateMatrixWorld(true);
@@ -385,12 +396,41 @@ export class Actors {
     this.gore?.draw(dt * PACE);
     for (const a of this.list) a.model.real?.pose(a.model.wheels.map((w) => w.mount), specOf(a.kind).wheelY, a.model.real.near, a.model.bumper ? -a.model.bumper.rotation.x : 0);
     this.loose.tick(dt * PACE);
+    this.shreds.tick(dt * PACE);
     this.bombs.draw();
     this.bubbles.draw(dt, eye, (id) => this.list[id].model.root.position);
     this.moves.draw(t, this.torches());
     const game = lastOf(this.race);
     const last = alarm ? alarm.shown : game?.marked;
     if (game) this.fuse!.draw(last ? this.list[last.id].model : null, game.fuse / FUSE.each, alarm?.beat ?? 0, eye);
+  }
+
+  /** Shows how the tyres burn, tears them apart one after the other once they pop, and puts new ones on. */
+  private shred(a: Actor, r: Racer, dt: number): void {
+    const v = r.vehicle;
+    const burnt = v.scorched ? this.race.moves.burnt(r) : 0;
+    a.popped = v.flat ? a.popped + dt : 0;
+    if (!v.flat) a.bare = 0;
+    const sunk = (1 - v.round) * v.spec.wheelR;
+    a.model.wheels.forEach((w, k) => {
+      if (v.flat && !(a.bare & (1 << k)) && a.popped > LAG[k]) {
+        a.bare |= 1 << k;
+        if (w.spin.visible) {
+          const at = w.spin.getWorldPosition(new THREE.Vector3());
+          const out = new THREE.Vector3(Math.sign(w.mount.position.x), 0, 0).applyQuaternion(a.model.root.quaternion).setY(0);
+          this.shreds.add(at, wheelOf(v.kind), v.expected, out);
+          this.pops.push({ id: r.id, at, first: k === 0 });
+        }
+      }
+      for (const wear of w.wear) wear(!!(a.bare & (1 << k)), sunk, burnt);
+    });
+    if (a.bare && v.grounded) {
+      // What is left of the tyres is not round, so it shakes the vehicle.
+      const much = SHAKES * Math.min(1, Math.abs(v.speed) / 10);
+      const turned = v.wheels[2].spin * 2;
+      a.model.root.position.y += Math.abs(Math.sin(turned)) * much;
+      a.model.root.rotateZ(Math.sin(turned * 1.3) * much * 0.5);
+    }
   }
 
   /** Where the tyres burn, with a number that stays the same for each of them. */
@@ -400,10 +440,12 @@ export class Actors {
       const { model } = this.list[r.id];
       if (!v.scorched || !v.crewed || r.gone) return [];
       model.root.updateMatrixWorld(true);
+      // The flames grow until the tyres pop.
+      const burnt = this.race.moves.burnt(r);
       return model.wheels.filter((w) => w.spin.visible).flatMap((w, k) => [0, 1].map((back) => {
         // One tongue stands on the outside of the wheel, and the other one trails behind it.
         const at = w.mount.localToWorld(new THREE.Vector3(Math.sign(w.mount.position.x) * 0.3, 0, back ? -v.spec.wheelR * 0.9 : 0.1));
-        return { x: at.x, y: at.y - v.spec.wheelR * 0.7, z: at.z, seed: r.id * 5.3 + k * 1.7 + back * 0.6, left: Math.min(1, v.scorched * 2) * (0.9 + v.spec.wheelR * 0.6) };
+        return { x: at.x, y: at.y - v.spec.wheelR * 0.7, z: at.z, seed: r.id * 5.3 + k * 1.7 + back * 0.6, left: Math.min(1, v.scorched * 2) * (0.75 + 0.6 * burnt) * (0.9 + v.spec.wheelR * 0.6) };
       }));
     });
   }

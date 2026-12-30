@@ -54,6 +54,8 @@ test.each(['jeep', 'bike', 'truck', 'tanker'] as const)('fire sets the tyres of 
   expect(v.flat).toBe(0);
   run(0.5);
   expect(v.flat).toBeGreaterThan(0);
+  // The bang has blown the fire out.
+  expect(v.scorched).toBe(0);
   run(0.3);
   expect(v.round).toBeCloseTo(FLAT.rim);
   run(FIRE.burns + FIRE.scorch + FLAT.seconds + 1);
@@ -206,7 +208,7 @@ test('new tyres that catch fire at once do not pop at once', () => {
   const v = race.racers[1].vehicle;
   run(FIRE.pops + FLAT.seconds + 1, () => (v.scorched = FIRE.scorch));
   expect(count('pop', 1)).toBe(1);
-  run(1, () => (v.scorched = FIRE.scorch));
+  run(FIRE.pops, () => (v.scorched = FIRE.scorch));
   expect(count('pop', 1)).toBe(2);
   race.dispose();
 });
@@ -228,4 +230,28 @@ test('flat tyres are slower with a boost as well', () => {
     return most;
   };
   expect(fastest(3)).toBeLessThan(fastest(0) - 2);
+});
+
+test('burning tyres hold, pull and boost as well as cold ones, until they pop', () => {
+  const drive = (scorched: number): { speed: number; turned: number; lit: boolean } => {
+    const race = new Race(trackOf('yard'), ['jeep'], 5, undefined, undefined, undefined, 'test');
+    const [r] = race.racers;
+    const v = r.vehicle;
+    v.pro = true;
+    v.place(v3(-150, race.track.heightAt(-150, 0) + 1.1, 0), Math.PI / 2, 24);
+    Object.assign(v, { scorched });
+    r.fuel = 1;
+    let lit = false;
+    for (let i = 0; i < 120; i++) {
+      Object.assign(r.controls, { throttle: 1, boost: true, steer: i > 60 ? 1 : 0 });
+      race.step();
+      lit ||= v.lit;
+    }
+    const { x, z } = v.fwd;
+    race.dispose();
+    return { speed: v.speed, turned: Math.atan2(x, z), lit };
+  };
+  const [cold, hot] = [drive(0), drive(3)];
+  expect(hot).toEqual(cold);
+  expect(hot.lit).toBe(true);
 });

@@ -112,7 +112,7 @@ round a tight bend as easily as a jeep. At speed it needs as much room as a truc
 Every vehicle has a special move of its own, in every game. A ring on the screen fills until it is ready again. The Warhound fires a
 missile that turns after whoever is ahead, and a bracket shows who that is. A hit costs them a wheel. The Goliath swings up its bumper and throws whoever is right
 in front of it into the air. The jets of the Banshee lift it over other vehicles. The Reaper dashes off and leaves a trail of fire. It sets your
-tyres alight, which is slow, and after a second and a half they pop. Flat tyres hold badly for six seconds. No fire does anything to the wheels of a Reaper. The Juggernaut opens the valve of its tank, and whoever follows it into the oil slides as on ice until it has
+tyres alight. They burn for four seconds and hold as well as ever, and your boost still works. Then they pop one after the other, and you drive on bare rims, which hold badly, for six seconds. No fire does anything to the wheels of a Reaper. The Juggernaut opens the valve of its tank, and whoever follows it into the oil slides as on ice until it has
 worn off, or until a river washes it off. Fire and burning tyres set oil alight, and then the whole trail burns for six seconds. Water puts burning tyres out,
 and whoever gets there in time keeps them. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
 

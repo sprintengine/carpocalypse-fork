@@ -65,8 +65,8 @@ export function addChains(k: Kit, kind: VehicleKind): Kit {
   return k.add(mergeGeometries(links), '#b5afa6', 'metal');
 }
 
-/** A fat tyre with deep, chunky tread that wraps over its shoulders, on a rim with bolts. `steel` is another colour for the rim and the spokes of a bike. */
-export function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4(), steel?: string): Kit {
+/** A fat tyre with deep, chunky tread that wraps over its shoulders, on a rim with bolts. `steel` is another colour for the rim and the spokes of a bike. A `torn` tyre has popped: only its beads and a few rags of tread hang on the rim. */
+export function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4(), steel?: string, torn = false): Kit {
   const R = wheelOf(kind);
   const moto = kind === 'bike';
   const W = TYRE_W[kind];
@@ -77,8 +77,13 @@ export function addWheel(k: Kit, kind: VehicleKind, at = new THREE.Matrix4(), st
   const prof = [
     [rim, -0.62], [rim + 0.06, -0.86], [0.76, -1.0], [0.86, -0.97], [0.915, -0.74], [0.935, -0.35], [0.94, 0], [0.935, 0.35], [0.915, 0.74], [0.86, 0.97], [0.76, 1.0], [rim + 0.06, 0.86], [rim, 0.62],
   ].map(([r, x]) => new THREE.Vector2(r * R, x * h));
-  put(new THREE.LatheGeometry(prof, sides(28)), RUBBER, 'matte', mat([0, 0, 0], across));
-  const n = moto ? 18 : 15;
+  if (torn) {
+    for (const side of [-1, 1]) put(new THREE.TorusGeometry(R * (rim + 0.03), R * 0.045, 4, sides(20)), RUBBER, 'matte', mat([side * h * 0.72, 0, 0], [0, Math.PI / 2, 0]));
+    // No two rags are alike, and one long one slaps on the road.
+    for (const [a, r, long, lift, x] of [[0.2, 0.78, 0.5, 0.35, 0.1], [1.1, 0.72, 0.34, -0.25, -0.3], [2.0, 0.84, 0.66, 0.6, 0.2], [3.1, 0.74, 0.4, 0.3, -0.1], [3.9, 0.76, 0.3, -0.5, 0.35], [4.7, 0.8, 0.5, 0.45, -0.2], [5.5, 0.73, 0.42, 0.2, 0.15]])
+      put(new THREE.BoxGeometry(W * (0.45 + 0.3 * Math.abs(Math.sin(a * 5))), R * 0.05, R * long), RUBBER, 'matte', mat([0, 0, 0], [a, 0, 0]).multiply(mat([x * h, R * Math.max(r, rim + 0.05), 0], [lift, x, 0])));
+  } else put(new THREE.LatheGeometry(prof, sides(28)), RUBBER, 'matte', mat([0, 0, 0], across));
+  const n = torn ? 0 : moto ? 18 : 15;
   for (let i = 0; i < n; i++) {
     for (const side of [-1, 1]) {
       const turn = mat([0, 0, 0], [((i + (side > 0 ? 0.5 : 0)) / n) * Math.PI * 2, 0, 0]);

@@ -84,7 +84,7 @@ test.each(KINDS)('the bumper of a truck throws a %s in front of it into the air,
   }
 });
 
-test('a car dashes away, and whoever drives through its fire is slowed', () => {
+test('a car dashes away, and the tyres of whoever drives through its fire burn and then pop', () => {
   const { race, a, b, run, press, struck } = pair('buggy', 'jeep', -14, 24);
   a.controls.throttle = b.controls.throttle = 1;
   press();
@@ -94,9 +94,13 @@ test('a car dashes away, and whoever drives through its fire is slowed', () => {
   expect(race.moves.flames.length).toBeGreaterThan(8);
   run(1);
   expect(b.vehicle.scorched).toBeGreaterThan(0);
-  expect(b.vehicle.speed).toBeLessThan(28);
+  // They burn for a while first, and until then they are as good as ever.
+  expect(b.vehicle.speed).toBeGreaterThan(30);
+  expect(b.vehicle.flat).toBe(0);
   expect(struck()).toHaveLength(1);
-  run(FIRE.burns);
+  run(FIRE.pops);
+  expect(b.vehicle.flat).toBeGreaterThan(0);
+  run(1);
   expect(race.moves.flames).toHaveLength(0);
   expect(b.vehicle.scorched).toBe(0);
   race.dispose();

@@ -137,10 +137,21 @@ export class Effects {
   }
 
   /** What the crashes of the realistic look throw around: sparks, splinters of bark, noise, and blood. */
-  wreckage(dt: number, { actors, race, stage: { fx, woods, landed }, demo }: Playing): void {
+  wreckage(dt: number, { actors, race, stage: { fx, woods, landed }, demo, mine }: Playing): void {
     const few = this.phone || this.lean ? 0.5 : 1;
     const near = (at: V3): number => (demo ? 0 : Math.max(0, 1 - this.camera.position.distanceTo(at as THREE.Vector3) / 70) ** 2);
     const { crashes, gore } = actors;
+    for (const { id, at, first } of actors.pops.splice(0)) {
+      // A flash and a ball of fire, and then black smoke and sparks. The rubber itself flies off by itself.
+      const { x, z } = race.racers[id].vehicle.expected;
+      const go = (up: number): V3 => v3(x * 0.6, up, z * 0.6);
+      fx.emit(at, go(0.5), { kind: 'glow', colour: '#fff3cf', size: 3.4, life: 0.13, alpha: 1, grow: 1.5, spread: 0 });
+      for (let i = 12 * few; i > 0; i--) fx.emit(at, go(2), { kind: 'glow', colour: i % 2 ? '#ff7a1c' : '#ffc04a', size: 1.3, life: 0.32, alpha: 1, spread: 5, grow: -0.6 });
+      for (let i = 16 * few; i > 0; i--) fx.emit(at, go(4), { kind: 'glow', colour: '#ffd27a', size: 0.14, life: 0.8, alpha: 1, gravity: 13, spread: 7, grow: -0.3 });
+      for (let i = 9 * few; i > 0; i--) fx.emit(at, go(1.6), { colour: '#1d1917', size: 1.3, life: 1.5, alpha: 0.8, spread: 2.2, grow: 2.3 });
+      this.sound.pop(near(at) * (first ? 1 : 0.8));
+      if (!demo && id === mine) this.chase.jolt(first ? 1 : 0.5);
+    }
     let sparks = 60 * few;
     for (const n of crashes?.news.splice(0) ?? []) {
       if (n.type === 'sparks') {
@@ -576,11 +587,6 @@ export class Effects {
     } else if (e.type === 'reset') {
       // In front of the tanker is far away from where they were.
       if (me && on.heist && !on.heist.game.isTanker(race.racers[mine])) this.chase.cut(race.racers[mine].vehicle.fwd);
-    } else if (e.type === 'pop') {
-      fx.burst(e.at, this.lean ? 8 : 18, 6, 4, { kind: 'drop', colour: '#17130f', size: 0.24, life: 0.9, alpha: 1, gravity: 12, grow: 0 });
-      fx.burst(e.at, 8, 4, 2, { colour: '#3a3330', size: 1.2, life: 1, alpha: 0.6, grow: 2 });
-      this.sound.pop(this.heard(e, on));
-      if (me) this.chase.jolt(0.5);
     } else if (e.type === 'stall') {
       // The engine blows.
       const engine = add(e.at, v3(0, 0.9, 0));
@@ -803,7 +809,22 @@ export class Effects {
         const at = add(pos, rotate(rot, v3(local.x, local.y, local.z)));
         const lv = v.body.linvel();
         fx.emit(at, v3(lv.x * 0.7, 1.8, lv.z * 0.7), { kind: 'glow', colour: Math.random() < 0.6 ? '#ff7a1c' : '#ffc04a', size: 0.6, life: 0.3, alpha: 1, spread: 0.6, grow: -0.6 });
-        if (Math.random() < 0.3) fx.emit(at, v3(lv.x * 0.3, 1.6, lv.z * 0.3), { colour: '#2b2726', size: 0.7, life: 0.9, alpha: 0.4, grow: 2 });
+        // The smoke gets thicker and blacker until they pop.
+        const burnt = race.moves.burnt(r);
+        if (Math.random() < 0.3 + burnt * 0.4) fx.emit(at, v3(lv.x * 0.3, 1.9, lv.z * 0.3), { colour: '#1c1918', size: 0.7 + burnt * 0.5, life: 1.1, alpha: 0.35 + burnt * 0.35, grow: 2 });
+      }
+      if (v.flat && v.grounded && speed > 3 && camera.position.distanceToSquared(pos as THREE.Vector3) < 80 ** 2) {
+        // Bare rims throw sparks.
+        const lv = v.body.linvel();
+        for (let i = dt * (lean ? 60 : 200); i > Math.random(); i--) {
+          const { local } = v.wheels[Math.floor(Math.random() * 4)];
+          const at = add(pos, rotate(rot, v3(local.x, local.y - v.spec.wheelR * 0.55, local.z)));
+          const hot = Math.random() < 0.3;
+          fx.emit(at, v3(lv.x * 0.6, 4.6, lv.z * 0.6), hot
+            ? { kind: 'glow', colour: '#ff8a1c', size: 0.5, life: 0.25, alpha: 1, gravity: 13, spread: 1.4, grow: -0.4 }
+            : { kind: 'drop', colour: Math.random() < 0.6 ? '#fff3b8' : '#ff7a12', size: 0.26, life: 0.6, alpha: 1, gravity: 13, spread: 2.4, grow: -0.4 });
+          if (Math.random() < 0.12) fx.emit(at, v3(lv.x * 0.25, 1.2, lv.z * 0.25), { colour: '#3a3533', size: 0.8, life: 0.8, alpha: 0.45, grow: 2 });
+        }
       }
       if (pours && v.sky < 1 && camera.position.distanceToSquared(pos as THREE.Vector3) < 26 ** 2) {
         // The rain bounces off whatever is on top. The drops fly along with the vehicle, so that they stay beside it.
