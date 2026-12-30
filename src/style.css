@@ -314,13 +314,13 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 .loading #home > :not(h1) { display: none; }
 .loading :is(#hud, #pad, #results, #pick, #plan, #garage, #room) { visibility: hidden; }
 /* The loading screen of a match: what they play and how to win it, over the picture of the map. */
-#intro { z-index: 4; background: #2a1007 center / cover; }
+#intro { background: #2a1007 center / cover; }
 .race.briefing #intro { display: grid; place-items: center; }
 #intro::before { content: ""; position: absolute; inset: 0; background: rgb(30 11 5 / .8); }
 #intro div { position: relative; display: grid; justify-items: center; gap: .5em; width: min(86vw, 30em); font-size: clamp(20px, min(5.4vh, 5vw), 46px); line-height: 1.2; text-align: center; text-wrap: balance; }
 #intro small { font-size: .8em; opacity: .85; }
 #intro b { font-size: 2.6em; line-height: .95; text-transform: uppercase; color: var(--yellow); }
-.race.briefing :is(#hud, #pad, #signal, #next) { visibility: hidden; }
+.race.briefing :is(#hud, #pad, #board, #signal, #next) { visibility: hidden; }
 #wait { position: fixed; left: 0; right: 0; bottom: 0; height: 6px; overflow: hidden; display: none; pointer-events: none; }
 .loading #wait, .busy #wait, .race.briefing #wait { display: block; }
 #wait i { display: block; width: 30%; height: 100%; background: #ffd21f; animation: wait 1.3s ease-in-out infinite; }
