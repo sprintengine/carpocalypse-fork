@@ -392,6 +392,22 @@ export class Vehicle {
     this.sort();
   }
   private faint = false;
+  /** Nothing moves it from its place or turns it, neither a slope nor a push, as before the start. Only its springs still work. */
+  get still(): boolean {
+    return this.stuck;
+  }
+  set still(on: boolean) {
+    if (on) {
+      // Should two of them ever touch, they may not push each other up into the air either.
+      this.body.setLinvel(v3(0, Math.min(0, this.body.linvel().y), 0), true);
+      this.wind(0);
+    }
+    if (on === this.stuck) return;
+    this.stuck = on;
+    this.body.setEnabledTranslations(!on, true, !on, true);
+    this.body.setEnabledRotations(true, !on, true, true);
+  }
+  private stuck = false;
   /** The team that it plays for, and whether it is the tanker of that team, which `HAULS` explains. */
   join(team: number, hauls: boolean): void {
     this.crew = { bit: HAULS[team], hauls };
