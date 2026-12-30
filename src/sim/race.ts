@@ -835,7 +835,7 @@ export class Race {
       const over = v.fit.engine === 'redline' && was && !v.stalled;
       v.lit = !!r.controls.boost && (r.fuel > (was ? 0 : BURST.least) || over) && v.crewed && !r.burn && racing(r) && this.time >= 0 && !this.rules?.laden(r)
         && (v.airTime < 0.2 || v.rocket) && v.speed > 0;
-      // What trickles in meanwhile does not keep an empty tank going.
+      // What somebody earns meanwhile does not keep an empty tank going.
       if (v.lit && over && r.fuel < REDLINE.empty) r.fuel = 0;
       if (v.lit && !r.fuel) v.heat += DT / REDLINE.lasts;
       else if (!v.stalled) v.heat = Math.max(0, v.heat - DT / REDLINE.cools);
