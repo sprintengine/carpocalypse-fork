@@ -105,6 +105,23 @@ export function grassy(s: THREE.WebGLProgramParametersWithUniforms): void {
     #endif`);
 }
 
+/** A pattern of dots that has no visible order. Things that come and go show more and more of these dots. */
+export const DOTS = 'float dots() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }';
+/** Makes things that are drawn in batches fade away on the last stretch before `far` metres, so that nobody sees them vanish. */
+export function fadeAt<T extends THREE.Material>(m: T, far: number): T {
+  if (!Number.isFinite(far)) return m;
+  const [key, before] = [m.customProgramCacheKey(), m.onBeforeCompile];
+  m.customProgramCacheKey = () => `${key} until ${far}`;
+  m.onBeforeCompile = (s, renderer) => {
+    before.call(m, s, renderer);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nflat varying float vGone;')
+      .replace('#include <project_vertex>', `vGone = smoothstep(${(far * 0.72).toFixed(1)}, ${(far * 0.98).toFixed(1)}, length(instanceMatrix[3].xz - cameraPosition.xz));\n#include <project_vertex>`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nflat varying float vGone; ${DOTS}`)
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vGone > 0.0 && dots() < vGone) discard;');
+  };
+  return m;
+}
+
 /** Leaves, wood and cactus skin. Leaves sway, and glow when the sun is behind them. */
 export function plantMaterial(wind: THREE.IUniform<number>): THREE.MeshStandardMaterial {
   const real = hasLand();

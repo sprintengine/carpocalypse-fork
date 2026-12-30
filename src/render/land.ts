@@ -8,7 +8,7 @@ import { WATER_Y, type Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { dome, ORDER, GREY } from './dome';
 import { Kit } from './kit';
-import { blades, grassy, plantGeometry, plantMaterial } from './plants';
+import { blades, fadeAt, grassy, plantGeometry, plantMaterial } from './plants';
 import { LAYER, quality, wetness } from './surface';
 import { boulderGeometry, cliffGeometry, mesaGeometry, noiseTile, rockGlsl, rockMaterial, Shade, shadeWith, type Stone, SUN_DIR, withLight } from './rock';
 
@@ -296,14 +296,20 @@ export function buildSky(mesa = true): THREE.Group {
 }
 
 /** How far a batch reaches, how many shapes a map with `few` of them has, and which kinds throw no shadow. */
-interface Batching { patch?: number; shapes?: number; flat?: string[] }
+interface Batching { patch?: number; shapes?: number; flat?: string[]; /** How far away each kind is still drawn, in metres. */ far?: (kind: string) => number }
 
 /** All the scenery, drawn in batches. Each batch covers one patch of land, so anything out of view is skipped. */
-export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = false, rock: Stone = few ? 'snow' : 'sand', make: (kind: PropKind, variant: number, phone: boolean) => THREE.BufferGeometry = plantGeometry, skip: string[] = [], { patch = light ? 200 : 160, shapes = 2, flat = [] }: Batching = {}): { group: THREE.Group; hide: (index: number) => void; lay: (index: number, m: THREE.Matrix4) => void; restore: () => void; tick: (t: number) => void } {
+export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = false, rock: Stone = few ? 'snow' : 'sand', make: (kind: PropKind, variant: number, phone: boolean) => THREE.BufferGeometry = plantGeometry, skip: string[] = [], { patch = light ? 200 : 160, shapes = 2, flat = [], far = () => Infinity }: Batching = {}): { group: THREE.Group; hide: (index: number) => void; lay: (index: number, m: THREE.Matrix4) => void; restore: () => void; tick: (t: number) => void } {
   const group = new THREE.Group();
   const wind = { value: 0 };
-  const mat = plantMaterial(wind);
-  const stone = rockMaterial(1, false, rock);
+  // Things that are drawn up to the same distance share a material.
+  const materials = new Map<string, THREE.Material>();
+  const material = (kind: string): THREE.Material => {
+    const hard = ['rock', 'stack', 'ledge'].includes(kind);
+    const key = `${hard} ${far(kind)}`;
+    if (!materials.has(key)) materials.set(key, fadeAt(hard ? rockMaterial(1, false, rock) : plantMaterial(wind), far(kind)));
+    return materials.get(key)!;
+  };
   const where = new Map<number, { mesh: THREE.InstancedMesh; slot: number }>();
   const batches = new Map<string, number[]>();
   props.forEach((p, i) => {
@@ -322,7 +328,7 @@ export function buildScenery(props: Prop[], shade: Shade, light: boolean, few = 
     const gk = `${kind}|${v}`;
     if (!geos.has(gk)) geos.set(gk, kind === 'rock' ? boulderGeometry(Number(v), light) : make(kind as PropKind, Number(v), light));
     const lit = list.flatMap((i) => [shade.sun(props[i].x, props[i].y + 1.5, props[i].z), shade.sky(props[i].x, props[i].y + 1, props[i].z)]);
-    const mesh = new THREE.InstancedMesh(withLight(geos.get(gk)!, lit), ['rock', 'stack', 'ledge'].includes(kind) ? stone : mat, list.length);
+    const mesh = new THREE.InstancedMesh(withLight(geos.get(gk)!, lit), material(kind), list.length);
     mesh.name = kind;
     list.forEach((i, slot) => {
       const p = props[i];
