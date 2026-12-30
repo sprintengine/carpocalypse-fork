@@ -83,6 +83,16 @@ test('points from before become dollars, once, and buy as much as they did', () 
   expect(g.kept).toMatchObject({ dollars: 1650, owned: ['bar'] });
 });
 
+test('the other bikes are bought one by one, and leave the choppers in the shop', () => {
+  const g = new Garage(shelf());
+  g.earn(8_000, 1);
+  g.tap('superbike');
+  expect(g.buy()).toBe(true);
+  expect(g.kept).toMatchObject({ dollars: 0, owned: ['superbike'], worn: { frame: 'superbike' } });
+  g.tap('hellhound');
+  expect([g.shown, g.buy()]).toEqual([{ frame: 'hellhound' }, false]);
+});
+
 test('the chopper costs ten thousand dollars, and brings the black one with it', () => {
   const g = new Garage(shelf());
   g.earn(9_999, 1);

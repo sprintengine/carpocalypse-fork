@@ -166,9 +166,14 @@ export const TEXT = {
   },
   /** The other shape of the bike. */
   chopper: { name: 'Chopper', line: 'A Banshee, but longer, louder and uglier.' },
+  /** The other bikes, which drive like the usual one. */
+  superbike: { name: 'Superbike', line: 'A Banshee with fangs. It looks fast standing still.' },
+  warhog: { name: 'War Hog', line: 'A Banshee that ate another Banshee. Six pipes, no manners.' },
+  hellhound: { name: 'Hellhound', line: 'A Banshee back from the dead. Do not pet it.' },
 
   parts: {
     bar: 'Ram bar', wedge: 'Wedge', plough: 'Plough', plates: 'Scrap plates', chains: 'Chains', saws: 'Saw blades', chopper: 'Chopper', black: 'Black chopper',
+    superbike: 'Superbike', warhog: 'War Hog', hellhound: 'Hellhound',
     flag: 'Torn flag', spikes: 'Spikes', claws: 'Claws', horns: 'Horns', skull: 'Skull',
   },
 
@@ -192,7 +197,7 @@ export const TEXT = {
     jeep: { move: 'Twin rockets', does: 'hit two opponents at once' },
     bike: { move: 'Glide', does: 'long flight through the air' },
     buggy: { move: 'Fire ring', does: 'burns the tyres of everyone around you' },
-    truck: { move: 'Ground slam', does: 'knocks away everyone beside you and in front' },
+    truck: { move: 'Ground slam', does: 'knocks away everyone in front of you' },
     tanker: { move: 'Fire barrels', does: 'roll down the road and blow up' },
   },
   /** The screen for the add-ons. */

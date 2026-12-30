@@ -9,10 +9,10 @@ import { Pick } from './pick';
 import { Plan } from './plan';
 import { screenNow } from './screen';
 import { CREW_PAINT, gone } from './sim/crew';
-import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
+import { PARTS_OF, PLACES, type Frame, type Gear, type PartName } from './sim/gear';
 import type { MapId, Mode } from './sim/maps';
 import type { Track } from './sim/track';
-import { KINDS, specOf, SPECS, type VehicleKind } from './sim/vehicle';
+import { isChopper, KINDS, specOf, SPECS, type VehicleKind } from './sim/vehicle';
 import { stats, weight } from './stats';
 import { TEXT } from './text';
 import { Workshop } from './workshop';
@@ -29,9 +29,13 @@ const ABOUT: Record<VehicleKind, About> = {
   truck: { ...TEXT.vehicles.truck, far: 9.6, top: 2.5 },
   tanker: { ...TEXT.vehicles.tanker, far: 12.6, top: 2.9 },
 };
-/** The chopper stands in for the bike, and only looks different. */
+/** These stand in for the bike, and only look different. */
 const CHOPPER = { ...TEXT.chopper, far: 6.6, top: 1.7 };
-const aboutOf = (kind: VehicleKind, gear: Gear = {}): About => (kind === 'bike' && gear.frame ? CHOPPER : ABOUT[kind]);
+const FRAMES: Record<Frame, About> = {
+  chopper: CHOPPER, black: CHOPPER,
+  superbike: { ...TEXT.superbike, far: 5.4, top: 1.6 }, warhog: { ...TEXT.warhog, far: 5.8, top: 1.7 }, hellhound: { ...TEXT.hellhound, far: 5.8, top: 1.7 },
+};
+const aboutOf = (kind: VehicleKind, gear: Gear = {}): About => (kind === 'bike' && gear.frame ? FRAMES[gear.frame] : ABOUT[kind]);
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const ease = (t: number): number => 1 - (1 - Math.min(1, t)) ** 3;
 const ROW = 4;
@@ -279,7 +283,7 @@ export class Menu {
   choose(kind: VehicleKind, way = Math.sign(KINDS.indexOf(kind) - KINDS.indexOf(this.kind))): void {
     if (kind === this.kind) return;
     this.kind = kind;
-    // Nobody should buy a chopper that they no longer see.
+    // Nobody should buy a bike that they no longer see.
     if (this.garage.shown.frame !== this.garage.kept.worn.frame) this.garage.trying = null;
     this.garage.enter(kind);
     this.park(way);
@@ -302,8 +306,8 @@ export class Menu {
 
   build(kind: VehicleKind, colour: number, gear?: Gear): VehicleModel {
     const model = buildVehicle(kind, colour, gear);
-    if (kind === 'bike') model.tilt.add(buildSeatedRider(colour, !!gear?.frame));
-    const s = specOf(kind, !!gear?.frame);
+    if (kind === 'bike') model.tilt.add(buildSeatedRider(colour, gear?.frame));
+    const s = specOf(kind, isChopper(gear?.frame));
     const dark = new THREE.Mesh(flat, underneath);
     dark.scale.set((s.wheelX + s.wheelR) * 2.5, 1, (s.front + s.wheelR) * 2.6);
     dark.position.y = s.wheelY - s.wheelR + 0.02;

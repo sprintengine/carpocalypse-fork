@@ -307,7 +307,7 @@ function ember(track: Track, at: Place & { kind: 'ember' }): Ember {
 }
 
 /** Whoever leads gets to the road this long after the wheel, so that it rolls ahead of them. */
-const LATE = 2.5;
+const LATE = 3.6;
 /** How far it reaches forwards and backwards at a height above the ground. */
 const reachAt = (high: number): number => Math.sqrt(Math.max(0, WHEEL.r ** 2 - (WHEEL.r - high) ** 2));
 function wheel(track: Track): Wheel {
