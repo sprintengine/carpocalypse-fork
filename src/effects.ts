@@ -8,6 +8,7 @@ import { JETS } from './render/vehicles/bike';
 import { PIPES } from './render/vehicles/chopper';
 import { NEAR } from './render/bubbles';
 import { dial, screenNow } from './screen';
+import { EventSign } from './eventsign';
 import { FairSign } from './fairsign';
 import { TEXT } from './text';
 import { TrainSign } from './trainsign';
@@ -26,15 +27,11 @@ import { POND } from './sim/maps/carnivalroute';
 import { aims, FLIP, moveOf, OIL, SLAM, type Move } from './sim/moves';
 import { clamp } from './sim/noise';
 import type { RaceEvent, Racer } from './sim/race';
-import type { Way } from './sim/style';
 import { FIGHT, teamOf } from './sim/teams';
 import { WATER_Y, type Track } from './sim/track';
 import { add, rotate, v3, type V3 } from './sim/vec';
 import { PACE } from './sim/vehicle';
 
-const { race: WORDS } = TEXT;
-/** One of these by lot, or nothing when there are none. */
-const oneOf = (words: readonly string[]): string => words[Math.floor(Math.random() * words.length)] ?? '';
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 
 /** Whoever is blown to pieces blows up a second time so many seconds later. */
@@ -85,8 +82,8 @@ export class Effects {
   private doomed = false;
   private preyIn = 0;
   private warnIn = 0;
-  private warnedTill = 0;
   private readonly spot = new THREE.Vector3();
+  private readonly events: EventSign;
   private readonly sea: SeaSign;
   private readonly rides: FairSign;
   private readonly rails: TrainSign;
@@ -94,9 +91,13 @@ export class Effects {
 
   /** A phone gets fewer puffs, and so does any device on the lowest settings, which are `lean`. */
   constructor(private readonly camera: THREE.PerspectiveCamera, private readonly sound: Sound, private readonly chase: Chase, private readonly phone: boolean, private readonly lean: boolean) {
-    this.sea = new SeaSign(sound, (words, warning) => this.shout(words, warning));
-    this.rides = new FairSign(sound, (words, warning) => this.shout(words, warning));
-    this.rails = new TrainSign(sound, (words, warning) => this.shout(words, warning));
+    this.events = new EventSign((kind) => {
+      this.shout(TEXT.events[kind]);
+      sound.beep(0.4);
+    });
+    this.sea = new SeaSign(sound, () => this.shout(TEXT.events.wave));
+    this.rides = new FairSign(sound);
+    this.rails = new TrainSign(sound);
   }
 
   /** Gets ready for a race in which this player has this special move. */
@@ -107,6 +108,7 @@ export class Effects {
     this.doomed = false;
     this.health = [];
     this.stopped = 0;
+    this.events.clear();
     this.sea.clear();
     this.rides.clear();
     this.rails.clear();
@@ -122,6 +124,7 @@ export class Effects {
   /** The race is gone, and nobody in it comes down any more. */
   clear(): void {
     this.fallen.clear();
+    this.events.clear();
     this.sea.clear();
     this.rides.clear();
     this.rails.clear();
@@ -201,7 +204,6 @@ export class Effects {
     if (!me) return;
     this.chase.jolt(0.6);
     this.sound.beep(0.6);
-    this.shout(WORDS.lastLife, true);
   }
 
   /** What is left of them blows up once more while it is still in the air. The smoke only comes then, or it would hide the fire. The bomb that burns on a roof throws sparks. */
@@ -224,8 +226,7 @@ export class Effects {
   /** A flag was taken, dropped, sent home or brought to the other base. */
   private flagged(e: Extract<RaceEvent, { type: 'flag' }>, { stage, teams }: Playing): void {
     if (!teams) return;
-    const { text, good } = teams.news(e);
-    if (text) teams.tell(text, good);
+    const good = teams.good(e);
     if (e.what === 'scored') {
       this.sound.go();
       for (const colour of ['#ffd21f', '#ffffff', good ? '#7be04a' : '#ff4a6a']) stage.fx.burst(e.at, 16, 6, 11, { kind: 'drop', colour, size: 0.3, life: 2.4, alpha: 1, gravity: 7, grow: 0, spread: 2 });
@@ -270,7 +271,6 @@ export class Effects {
   /** In a heist: a tanker has passed a checkpoint, is home or has blown up, somebody pushes it or has caught a rocket for it, or a round begins or ends. */
   private hauled(e: Extract<RaceEvent, { type: 'tanker' | 'round' | 'push' }>, on: Playing): void {
     const { stage: { fx }, race, mine, heist } = on;
-    if (e.type !== 'push') heist?.happened(e);
     if (e.type === 'push') {
       const near = this.heard(e, on);
       if (near) fx.burst(e.at, this.phone ? 4 : 8, 4, 4, { kind: 'glow', colour: '#ffd21f', size: 0.4, life: 0.5, alpha: 1, gravity: 9, grow: 0 });
@@ -379,7 +379,6 @@ export class Effects {
     else this.sound.popcorn(near);
     if (!me) return;
     this.chase.jolt(e.type === 'bite' ? 0.7 : e.type === 'bump' ? 0.4 : 0.15);
-    if (e.type === 'bite') this.shout(TEXT.signs.carnival.bite, true);
   }
 
   /** Somebody has met the train or its coal, or has leapt over it. */
@@ -400,8 +399,6 @@ export class Effects {
     else if (e.type === 'coal') this.sound.coal(near);
     if (!me) return;
     if (e.type !== 'hop') this.chase.jolt({ train: 1, brush: 0.4, coal: 0.2 }[e.type]);
-    // 'Train!' was often the last thing that they read, so the news has to be as loud as that.
-    if (e.type === 'train' || e.type === 'hop') this.shout(TEXT.signs.train[e.type], e.type === 'train');
   }
 
   /** Shows and plays something that happened in the race. */
@@ -446,7 +443,6 @@ export class Effects {
       if (me) this.chase.jolt(0.22);
     } else if (e.type === 'style') {
       if (me) {
-        this.wow(e.way, on);
         // Clean landings happen on every lap, so they bring no points.
         if (e.way !== 'landing') this.stunts++;
       }
@@ -461,7 +457,6 @@ export class Effects {
       fx.burst(e.at, this.lean ? 8 : 18, 6, 5, { kind: 'glow', colour: '#ffe36b', size: 0.35, life: 0.6, alpha: 1, grow: -0.4 });
       if (me && !demo) {
         this.sound.go();
-        this.shout(WORDS.skill[e.move]);
         this.chase.jolt(0.35);
       }
     } else if (e.type === 'struck') {
@@ -484,7 +479,6 @@ export class Effects {
     } else if (e.type === 'strike') {
       if (me) {
         this.sound.blast(0.6);
-        this.shout(WORDS.strike[race.pickups!.theme]);
       }
     } else if (e.type === 'crushed') {
       this.sound.crash(16, this.heard(e, on));
@@ -511,11 +505,12 @@ export class Effects {
       if (me) this.chase.jolt(0.4);
     } else if (e.type === 'rage') {
       actors.bubbles.show(e.id, 'angry');
+    } else if (e.type === 'wanted') {
+      if (me && !demo) this.shout(TEXT.hunt.placed(cash(e.dollars)));
     } else if (e.type === 'bounty') {
       fx.burst(race.racers[e.whom].vehicle.pos, this.lean ? 10 : 26, 6, 6, { kind: 'glow', colour: '#ffd21f', size: 0.3, life: 1, alpha: 1, gravity: 10, grow: 0 });
       if (me) {
         this.sound.go();
-        this.shout(TEXT.hunt.got(cash(e.dollars)));
       }
     } else if (e.type === 'thrown') {
       this.sound.yell(this.heard(e, on));
@@ -669,22 +664,12 @@ export class Effects {
     }
   }
 
-  /** Shouts at whoever this player has hurt. */
-  private wow(way: Way, { race, mine }: Playing): void {
-    this.shout(way === 'move' ? WORDS.hit[moveOf(race.racers[mine])] : WORDS.praise[way]);
-  }
-
-  /** Puts a word on the screen for a moment, or one of several by lot. A warning is red and stays for longer, and nothing else takes its place. */
-  shout(what: string | readonly string[], warning = false): void {
-    const words = typeof what === 'string' ? what : oneOf(what);
-    if (!words) return;
+  /** Puts a warning on the screen for a moment. */
+  private shout(words: string): void {
     const e = $('#wow');
-    if (!warning && performance.now() < this.warnedTill) return;
-    if (warning) this.warnedTill = performance.now() + 1800;
     e.textContent = words;
-    e.classList.toggle('warning', warning);
     e.getAnimations().forEach((a) => a.cancel());
-    e.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.12, offset: 0.12 }, { opacity: 1, scale: 1, offset: 0.7 }, { opacity: 0, scale: 1 }], { duration: warning ? 2200 : 1000, easing: 'ease-out' });
+    e.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.12, offset: 0.12 }, { opacity: 1, scale: 1, offset: 0.7 }, { opacity: 0, scale: 1 }], { duration: 2600, easing: 'ease-out' });
   }
 
   /** Dust, mud and spray from the back wheels of anybody near the camera. */
@@ -693,6 +678,7 @@ export class Effects {
     const { race, mine } = on;
     const { fx, shade, track } = on.stage;
     this.smoke(dt, on);
+    this.events.tick(on);
     this.sea.tick(on);
     this.rides.tick(dt, on);
     this.rails.tick(dt, on);
