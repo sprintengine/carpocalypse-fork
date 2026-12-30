@@ -409,6 +409,8 @@ function mode(m: 'menu' | 'race' | 'results', again = false): void {
     else {
       rest = REST;
       [offers, wish, sure] = [choicesAfter(raced), -1, false];
+      // The room had ended the race without them, and waits until they are here.
+      if (link && menu.lobby?.holds?.[menu.lobby.you]) minding = true;
     }
     // During the race it had to wait. The points have been paid by now.
     if (link && menu.lobby) outdated(menu.lobby.code, menu.lobby.build);
@@ -743,9 +745,9 @@ function waiting(l: Lobby): string {
   const slow = l.kinds.flatMap((_, i) => (l.ready[i] ? [] : [i]));
   if (!slow.length || l.kinds.length < 2) return '';
   // After a race only these keep the next one from starting.
-  if (l.holds?.[l.you]) return ROOM.youKeep;
-  const held = l.holds?.flatMap((on, i) => (on ? [i] : [])) ?? [];
-  if (held.length) return ROOM.waiting(held.map((i) => l.names[i] || characterOf(i).name));
+  const held = l.holds?.flatMap((on, i) => (on && i !== l.you ? [l.names[i] || characterOf(i).name] : [])) ?? [];
+  if (l.holds?.[l.you]) return held.length ? ROOM.youAnd(held) : ROOM.youKeep;
+  if (held.length) return ROOM.waiting(held);
   if (!l.ready[l.you] && slow.length > 1 && l.clock === 0) return ROOM.timeUp;
   if (slow.length === l.kinds.length) return '';
   if (l.ready[l.you]) return ROOM.waiting(slow.map((i) => l.names[i] || characterOf(i).name));

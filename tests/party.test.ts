@@ -173,6 +173,22 @@ test('whoever presses Wait! or comes in before the race is over is waited for as
   }
 });
 
+test('whoever is still driving when the room ends the race can finish it before the next one', () => {
+  const { h, people: [a, b], run, race } = party(2);
+  for (const p of [a, b]) p.ask({ t: 'ready' });
+  run(5.1);
+  const [first] = race()!.racers;
+  first.finishedAt = race()!.time;
+  h.rooms.get('MUM')!.end();
+  expect(a.room()).toMatchObject({ racing: false, left: null, holds: [false, true] });
+  run(60);
+  expect(race()).toBeNull();
+  // Their page says so when it shows the results.
+  b.ask({ t: 'hold', on: false });
+  run(15.2);
+  expect(race()).not.toBeNull();
+});
+
 test('the next race of a party waits for a lost connection, and starts sooner when all are ready', () => {
   const { h, people: [a, b], run, race } = after(2);
   run(25);
