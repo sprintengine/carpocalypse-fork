@@ -1,3 +1,4 @@
+import { between } from './cast';
 import { HILL, type Hill } from './hill';
 import type { Field } from './nav';
 import { Pilot, type Goal, type Mind as Base } from './pilot';
@@ -139,8 +140,7 @@ export class Keepers extends Pilot<Mind> {
     const v = r.vehicle;
     const { role } = this.minds[r.id];
     const { spot } = hill;
-    const easy = race.bite === 'easy';
-    const reach = REACH.foe + (easy ? 0 : REACH.hot * (r.mind?.temper ?? 0.4));
+    const reach = REACH.foe + between(race.bite, 0, REACH.hot * (r.mind?.temper ?? 0.4));
     let [best, least]: [Racer | null, number] = [null, Infinity];
     for (const o of race.racers) {
       if (teamOf(o.id) === teamOf(r.id) || !this.there(o) || hill.safe(o)) continue;

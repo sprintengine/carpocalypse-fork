@@ -2,7 +2,7 @@ import { beforeAll, expect, test, vi } from 'vitest';
 import { Edges } from '../src/sim/edges';
 import { Hunts } from '../src/sim/hunt';
 import { Quick } from '../src/sim/quick';
-import { CAST, type Bite } from '../src/sim/cast';
+import { BITES, CAST, type Bite } from '../src/sim/cast';
 import { trackOf } from '../src/sim/maps';
 import { DT, initPhysics, Race, type RaceEvent, type Racer } from '../src/sim/race';
 import { dot, len, sub } from '../src/sim/vec';
@@ -276,6 +276,24 @@ test('alone on the road a bot is faster in carnage, also without the slower car 
     return race.time;
   };
   expect(lap('carnage')).toBeLessThan(lap('easy') * 0.98);
+});
+
+test('each level drives closer to the limit than the one before it, and only an easy race waits for people', () => {
+  const effort = BITES.map((bite) => {
+    const race = begun(bite);
+    const [marge, al] = [race.racers[idOf('Sunday Marge')], race.racers[idOf('Bulldozer Al')]];
+    marge.progress = race.racers[0].progress + 200;
+    al.progress = race.racers[0].progress - 200;
+    race.step();
+    const { effort } = race['bots'] as unknown as { effort: number[] };
+    const both = [effort[marge.id], effort[al.id]];
+    race.dispose();
+    return both;
+  });
+  const [ahead, behind] = [effort.map((e) => e[0]), effort.map((e) => e[1])];
+  for (let i = 1; i < BITES.length; i++) expect(behind[i]).toBeGreaterThan(behind[i - 1]);
+  expect(ahead[0]).toBeLessThan(behind[0]);
+  expect(ahead.slice(1)).toEqual(behind.slice(1));
 });
 
 test('bots keep their special moves for people and for a few rivals, and for whoever made them furious', () => {

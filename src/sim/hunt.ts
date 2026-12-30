@@ -1,3 +1,4 @@
+import { between } from './cast';
 import { Edges } from './edges';
 import { clamp } from './noise';
 import { racing } from './out';
@@ -21,7 +22,7 @@ const WAIT = 90;
 const TRY = { seconds: 7, rest: 9 };
 /** How much each thing counts when they choose. */
 const WORTH = { near: 0.6, peril: 0.75, ice: 0.4, bend: 0.2, person: 0.6 };
-/** All of it has to add up to this much for a calm bot and for a furious one. In an easy race only a good chance is good enough. */
+/** All of it has to add up to this much for a calm bot and for a furious one. The easier the race, the better the chance has to be. */
 const NEEDS = { easy: { calm: 2.2, furious: 1.55 }, carnage: { calm: 1.4, furious: 0.72 } };
 /** How many bots may be after the same one at a time. */
 const CROWD = { easy: 1, carnage: 3 };
@@ -93,7 +94,9 @@ export class Hunts {
     // At the start everybody has enough to do.
     if (race.time < this.calm(r) || v.speed < 12 || !v.grounded || !racing(r) || race.there(r) || race.time < (this.rests[r.id] ?? 0)) return null;
     const temper = this.temper(r);
-    const { calm, furious } = NEEDS[race.bite];
+    const { easy, carnage } = NEEDS;
+    const [calm, furious] = [between(race.bite, easy.calm, carnage.calm), between(race.bite, easy.furious, carnage.furious)];
+    const crowd = Math.round(between(race.bite, CROWD.easy, CROWD.carnage));
     let [best, most]: [Racer | null, number] = [null, calm + (furious - calm) * temper];
     for (const o of race.racers) {
       if (!this.sees(r, o, REACH.all + REACH.temper * temper + REACH.ice)) continue;
@@ -106,7 +109,7 @@ export class Hunts {
       const peril = this.edges.at(o.route, o.s + o.vehicle.speed);
       const bend = race.track.sampleAt(o.route, o.s + 20).vmax < 35 ? 1 : 0;
       const worth = WORTH.near * (1 - far / reach) + WORTH.peril * Math.max(...peril) + WORTH.ice * +slick + WORTH.bend * bend + WORTH.person * +!o.bot + (race.rules?.prize(o) ?? 0);
-      if (worth <= most || race.racers.filter((q) => q !== r && q.bot && !q.remote && this.hunts[q.id]?.prey === o).length >= CROWD[race.bite]) continue;
+      if (worth <= most || race.racers.filter((q) => q !== r && q.bot && !q.remote && this.hunts[q.id]?.prey === o).length >= crowd) continue;
       [best, most] = [o, worth];
     }
     return best && { prey: best, side: this.side(r, best), until: race.time + TRY.seconds };

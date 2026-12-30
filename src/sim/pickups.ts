@@ -1,3 +1,4 @@
+import { between } from './cast';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { MAGNET } from './addons';
 import { onWheel } from './bigwheel';
@@ -529,7 +530,7 @@ export class Pickups {
     const { time, bite, world } = this.race;
     if (r.calls || (Math.round(time / world.timestep) + r.id) % 20 || time - (this.gotAt[r.id] ?? 0) < 2 + (r.id % 5) || !this.free(r)) return false;
     const o = this.target(r);
-    return !!o && time - (this.meantAt[o.id] ?? -Infinity) > MERCY[bite];
+    return !!o && time - (this.meantAt[o.id] ?? -Infinity) > between(bite, MERCY.easy, MERCY.carnage);
   }
 
   get news(): PickupNews {

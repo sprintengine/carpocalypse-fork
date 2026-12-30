@@ -2,10 +2,16 @@ import type { VehicleKind } from './vehicle';
 import { TEXT } from '../text';
 
 /** How hard the bots play. People pick it, as they pick a map. */
-export type Bite = 'easy' | 'carnage';
-export const BITES: Bite[] = ['easy', 'carnage'];
-/** How fast bots are at best, compared with a person in the same vehicle. */
-export const TOP: Record<Bite, number> = { easy: 0.94, carnage: 1 };
+export type Bite = 'easy' | 'medium' | 'hard' | 'carnage';
+export const BITES: Bite[] = ['easy', 'medium', 'hard', 'carnage'];
+/** How many steps each level is above the easiest one. */
+export const STEPS: Record<Bite, number> = { easy: 0, medium: 1, hard: 2, carnage: 3 };
+/** How close to the limit of their car bots drive at best. It is the same car as that of a person on every level. */
+export const TOP: Record<Bite, number> = { easy: 0.94, medium: 0.99, hard: 0.995, carnage: 1 };
+/** On these levels the bots of a race drive with what they have learned. */
+export const learns = (bite: Bite): boolean => STEPS[bite] > 1;
+/** Something that goes from what it is in an easy game to what it is in carnage, in equal steps. */
+export const between = (bite: Bite, easy: number, carnage: number): number => easy * (1 - STEPS[bite] / 3) + carnage * (STEPS[bite] / 3);
 export const isBite = (b: unknown): b is Bite => BITES.includes(b as Bite);
 
 /** One of the bots, who is the same in every game. */

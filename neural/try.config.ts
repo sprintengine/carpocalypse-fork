@@ -13,7 +13,7 @@ const trial: Plugin = {
   name: 'trial',
   enforce: 'pre',
   transform(code, id) {
-    if (id.endsWith('/src/text.ts')) return swap(code, "bots: { easy: 'Easy', carnage: 'Carnage' }", "bots: { easy: 'Normal', carnage: 'Learned' }");
+    if (id.endsWith('/src/text.ts')) return swap(code, "hard: 'Hard', carnage: 'Carnage' }", "hard: 'Hard', carnage: 'Learned' }");
   },
   transformIndexHtml: {
     order: 'post',
