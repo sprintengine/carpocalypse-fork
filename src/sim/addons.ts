@@ -56,6 +56,19 @@ export const MAGNET = { reach: 3, seen: 1.5 };
 /** A lost wheel is back after `back` times the time, and so are flat tyres. There is no bomb. */
 export const JACK = { back: 0.8 };
 
+/** The three ways to play a vehicle. They change nothing but its looks, so that everybody can see what is coming. */
+export type Role = 'smash' | 'race' | 'trick';
+const ROLE_OF: Partial<Record<Addon, Role>> = {
+  solid: 'smash', redline: 'smash', ram: 'smash',
+  soft: 'race', tank: 'race', daredevil: 'race', wings: 'race',
+  chained: 'trick', charger: 'trick', rack: 'trick', magnet: 'trick',
+};
+/** The way that at least two add-ons agree on. */
+export function roleOf({ tyres, engine, body }: Fit): Role | undefined {
+  const ways = [tyres, engine, body].flatMap((a) => (a && ROLE_OF[a]) ?? []);
+  return ways.find((w, i) => ways.indexOf(w) < i);
+}
+
 /** The engine takes this much of the usual time for the special move, and this much longer for a boost. */
 export const againOf = ({ engine }: Fit): number => (engine === 'charger' ? CHARGER.again : engine === 'tank' ? TANK.again : 1);
 export const lastsOf = ({ engine }: Fit): number => (engine === 'charger' ? CHARGER.boost : engine === 'tank' ? TANK.boost : 1);

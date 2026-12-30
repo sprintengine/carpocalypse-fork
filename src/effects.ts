@@ -10,6 +10,7 @@ import { dial, screenNow } from './screen';
 import { FairSign } from './fairsign';
 import { TEXT } from './text';
 import { TrainSign } from './trainsign';
+import { roleOf, type Role } from './sim/addons';
 import { TEAMS } from './sim/arena';
 import { HURT } from './heisthud';
 import { SeaSign } from './seasign';
@@ -43,6 +44,13 @@ const DOOMED = 'M29 19a10 10 0 1 1-12 14 10 10 0 0 1 12-14zM19 18l9-10M27 16l9-8
 
 /** What trails behind whoever is infected. */
 const TOXIC: PuffLook = { colour: '#5cff3a', size: 0.7, life: 1.1, alpha: 0.3, grow: 2.2 };
+/** The flames of a boost, dark, bright and hot, for each way to play. */
+const FLAMES: Record<Role | 'plain', [string, string, string]> = {
+  plain: ['#2a7dff', '#59d4ff', '#f2fdff'],
+  smash: ['#ff1c05', '#ff5a24', '#ffe0c0'],
+  race: ['#14b4ff', '#a8f0ff', '#ffffff'],
+  trick: ['#8a1cff', '#d06bff', '#fbe8ff'],
+};
 /** In a heist somebody is right beside a tanker within so many metres, and hears the hits on it within so many. */
 const [BESIDE, HEARD] = [40, 110];
 
@@ -695,8 +703,8 @@ export class Effects {
       const { pos, rot } = seen(r);
       const speed = Math.abs(v.speed);
       if (v.boosting && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
-        // Flames from the back: blue ones, and gold for the strongest boost.
-        const [dark, bright, hot] = v.blazing ? ['#ff8a00', '#ffd23a', '#fffbe0'] : ['#2a7dff', '#59d4ff', '#f2fdff'];
+        // Flames from the back: gold for the strongest boost, and otherwise in the colour of how they play.
+        const [dark, bright, hot] = v.blazing ? ['#ff8a00', '#ffd23a', '#fffbe0'] : FLAMES[roleOf(v.fit) ?? 'plain'];
         const lv = v.body.linvel();
         const out = v3(lv.x * PACE - v.fwd.x * 9, lv.y * PACE, lv.z * PACE - v.fwd.z * 9);
         const n = Math.ceil(dt * 150);

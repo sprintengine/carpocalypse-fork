@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import type { Addon } from '../../sim/addons';
-import type { VehicleKind } from '../../sim/vehicle';
+import type { Addon, Role } from '../../sim/addons';
+import { specOf, type VehicleKind } from '../../sim/vehicle';
 import { Kit, mat, sides, type XYZ } from '../kit';
 import { BODY, DARK, hazard, IRON, PIPE, TYRE_W, wheelOf } from './parts';
 
@@ -126,8 +126,59 @@ const SPOTS: Record<Shape, { engine: { at: XYZ; size: number; lean?: number }; b
   chopper: { engine: { at: [0.18, -0.1, 0.2], size: 0.38 }, body: { at: [0, 0.6, -1.2], size: 0.56 } },
 };
 
+/** What glows on a vehicle for each way to play it: red heat, cold light and a poisonous violet. */
+const GLOW: Record<Role, { hot: string; core: string }> = {
+  smash: { hot: '#ff2408', core: '#ff8a3c' },
+  race: { hot: '#25c8ff', core: '#d8f8ff' },
+  trick: { hot: '#b23bff', core: '#efb0ff' },
+};
+/** The side that carries the light of a way: how far out it is, its middle, how long and how tall. */
+const FLANK: Record<Shape, { x: number; y: number; z: number; long: number; tall: number }> = {
+  jeep: { x: 0.97, y: 0.4, z: 0, long: 1.5, tall: 0.5 },
+  buggy: { x: 1.02, y: 0.2, z: 0, long: 1.6, tall: 0.4 },
+  truck: { x: 1.09, y: 0.7, z: 0.1, long: 1.5, tall: 0.6 },
+  tanker: { x: 1.07, y: 0.7, z: 1.1, long: 1.4, tall: 0.6 },
+  bike: { x: 0.24, y: 0.3, z: 0.1, long: 0.6, tall: 0.24 },
+  chopper: { x: 0.27, y: 0.24, z: 0.1, long: 0.7, tall: 0.24 },
+};
+
+/** Shows from every side how somebody plays: hot gashes, a long line of light or rings, and an engine and pipes that glow. The shapes differ too, for whoever cannot tell the colours apart. */
+function stoke(k: Kit, shape: Shape, role: Role): void {
+  const { hot, core } = GLOW[role];
+  const { at: [ex, ey, ez], size, lean = 0 } = SPOTS[shape].engine;
+  for (const s of ex ? [1, -1] : [1]) k.box([ex ? 0.05 : size * 1.02, size * 0.09, size * 0.8], [s * ex, ey + size * (shape === 'buggy' ? 0.14 : 0.05), ez], hot, 'glow', [lean, 0, 0], 0);
+  const { x, y, z, long, tall } = FLANK[shape];
+  const kind: VehicleKind = shape === 'chopper' ? 'bike' : shape;
+  const { half, boxY } = specOf(kind, shape === 'chopper');
+  const thin = tall * 0.13;
+  for (const s of [-1, 1]) {
+    if (role === 'smash') for (let i = 0; i < 4; i++) {
+      const at = z + (i / 3 - 0.5) * long * 0.8;
+      k.box([0.03, tall * (i % 2 ? 0.8 : 1), thin * 1.5], [s * x, y, at], hot, 'glow', [0.5, 0, 0], 0);
+      k.box([0.04, tall * (i % 2 ? 0.5 : 0.65), thin * 0.6], [s * x, y, at], core, 'glow', [0.5, 0, 0], 0);
+    }
+    if (role === 'race') {
+      k.box([0.03, thin, long * 1.15], [s * x, y - tall * 0.42, z], hot, 'glow', [0, 0, 0], 0);
+      k.box([0.03, thin * 0.7, long * 0.7], [s * x, y - tall * 0.08, z - long * 0.2], core, 'glow', [0, 0, 0], 0);
+    }
+    if (role === 'trick') for (let i = 0; i < 3; i++) {
+      const r = tall * 0.32;
+      k.add(new THREE.TorusGeometry(r, thin * 0.5, sides(6), sides(18)), i === 1 ? core : hot, 'glow', mat([s * x, y, z + (i - 1) * r * 2.5], [0, Math.PI / 2, 0]));
+    }
+    // The ends of the pipes, right where the flames come out.
+    const wide = kind === 'bike' ? 0.12 : half.x * 0.5;
+    const r = kind === 'bike' ? 0.06 : 0.13;
+    // The bed of the truck is longer than what the physics know of it.
+    const back: XYZ = [s * wide, boxY - 0.12, shape === 'truck' ? -3.02 : -half.z - 0.08];
+    k.cyl(r * 1.25, 0.3, back, PIPE, 'iron', [Math.PI / 2, 0, 0], 14);
+    k.add(new THREE.TorusGeometry(r, r * 0.3, sides(6), sides(16)), hot, 'glow', mat([back[0], back[1], back[2] - 0.15]));
+    k.cyl(r * 0.8, 0.03, [back[0], back[1], back[2] - 0.15], role === 'race' ? hot : core, 'glow', [Math.PI / 2, 0, 0], 12);
+  }
+}
+
 /** Puts what sits on the body of a vehicle in its place. The tyres are part of the wheels. */
-export function fitOut(k: Kit, shape: Shape, { engine, body }: { engine?: Addon; body?: Addon }, mark: string): Kit {
+export function fitOut(k: Kit, shape: Shape, { engine, body, role }: { engine?: Addon; body?: Addon; role?: Role }, mark: string): Kit {
+  if (role) stoke(k, shape, role);
   for (const [what, slot] of [[engine, 'engine'], [body, 'body']] as const) {
     const build = what && BUILD[what];
     if (!build) continue;
