@@ -1,15 +1,12 @@
 /** Full races in which the net drives every other bot: `node match.mjs <brain.json> <races> [map,map]`. It prints how both halves do. */
-import { readFileSync } from 'node:fs';
 import { trackOf, type MapId } from '../src/sim/maps';
-import { initPhysics, Race, type Racer } from '../src/sim/race';
-import { Net } from './driver';
+import { initPhysics, Race } from '../src/sim/race';
+import { netsFrom } from './nets';
 import { learned } from './pilots';
 
 const [brains, many = '2', maps = 'canyon,snowpark,cauldron,jungle,stormcoast,carnival,runaway'] = process.argv.slice(2);
 await initPhysics();
-// `<brain.json>` or `<brain.json>,bike=<brain.json>`: the first one drives every vehicle that has none of its own.
-const nets = new Map(brains.split(',').map((x) => [x.includes('=') ? x.split('=')[0] : '', new Net(JSON.parse(readFileSync(x.split('=').at(-1)!, 'utf8')))]));
-const netOf = (r: Racer): Net => nets.get(r.vehicle.kind) ?? nets.get('')!;
+const netOf = netsFrom(brains);
 for (const map of maps.split(',') as MapId[]) {
   const of = (): { place: number[]; time: number[]; falls: number; won: number; podium: number } => ({ place: [], time: [], falls: 0, won: 0, podium: 0 });
   const both = [of(), of()];

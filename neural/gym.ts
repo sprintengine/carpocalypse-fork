@@ -8,6 +8,7 @@ import { rng } from '../src/sim/noise';
 import { DT, initPhysics, Race, type Racer } from '../src/sim/race';
 import { v3 } from '../src/sim/vec';
 import { Vehicle, type VehicleKind } from '../src/sim/vehicle';
+import { FALL, judge } from './style';
 import { act, DOES, HOLD, look, Net, SEES, waysOf } from './driver';
 
 const [seed, races, each, long] = process.argv.slice(2, 6).map(Number);
@@ -19,11 +20,6 @@ const crowded = Number(process.argv[8] ?? 0);
 const TOGETHER = 40;
 /** Whoever is nearer than this counts as somebody to race against, in metres of the lap. */
 const RIVAL = 70;
-/**
- * What each character likes, in points, where ten metres of road are one point. A hit on somebody ahead or beside counts for the temper, and one on somebody behind, who
- * drives into a trap, for how sly they are. The calm ones mind it more when they are hit themselves, or fall off. The same two count once in so many seconds.
- */
-const LIKES = { hit: 1.2, trap: 0.8, wreck: 2.5, bounty: 3, hurt: 0.8, fall: 1, again: 3 };
 /** Nobody waits longer than this for somebody who gets no further, in seconds. */
 const PATIENCE = 5;
 const rand = rng(seed);
@@ -49,28 +45,6 @@ function dress(p: Pupil): void {
   const fit: Record<string, string | undefined> = { ...fitOf(who, who.kind, CAST.indexOf(who)) };
   for (const slot of SLOTS) if (rand() < 0.5) fit[slot] = [undefined, ...ADDONS_OF[slot]][Math.floor(rand() * (ADDONS_OF[slot].length + 1))];
   race.equip(r.id, fit as Fit, true);
-}
-
-/** Pays everybody for what they do to others, as much as they like it. */
-function judge(race: Race, all: Pupil[]): void {
-  const { bounty } = race;
-  if (!bounty) return;
-  const inner = bounty as unknown as { wrong(r: Racer, by: Racer): void; wrecked(r: Racer, by: Racer): void };
-  const [wrong, wrecked] = [inner.wrong.bind(bounty), inner.wrecked.bind(bounty)];
-  const since = new Map<number, number>();
-  inner.wrong = (r, by) => {
-    wrong(r, by);
-    const [p, o] = [all[r.id], all[by.id]];
-    const pair = r.id * 100 + by.id;
-    if (p === o || race.time - (since.get(pair) ?? -99) < LIKES.again) return;
-    since.set(pair, race.time);
-    o.joy += race.track.apart(by.s, r.s) < -3 ? LIKES.trap * o.sly : LIKES.hit * o.temper;
-    p.joy -= LIKES.hurt * (1 - p.temper);
-  };
-  inner.wrecked = (r, by) => {
-    all[by.id].joy += LIKES.wreck * Math.max(all[by.id].temper, all[by.id].sly) + (bounty.wanted === r.id ? LIKES.bounty : 0);
-    wrecked(r, by);
-  };
 }
 
 function plan({ race: { track }, r }: Pupil): void {
@@ -162,7 +136,7 @@ const all = Array.from({ length: races }, (_, k) => {
     pupils.push(p);
     begin(p);
   }
-  if (crowd) judge(race, crowd.all);
+  if (crowd) judge(race, (r) => crowd.all[r.id], (r, points) => void (crowd.all[r.id].joy += points));
   return race;
 });
 for (const race of all) race.step();
@@ -238,7 +212,7 @@ for (;;) {
       if (r.progress > p.far + 2) Object.assign(p, { far: r.progress, at: race.time });
       const fell = out.has(r) || race.time - p.at > PATIENCE;
       const end = fell || r.finishedAt !== null;
-      worth[j] = metres / 10 - (fell ? 1 + LIKES.fall * (1 - p.temper) : 0);
+      worth[j] = metres / 10 - (fell ? 1 + FALL * (1 - p.temper) : 0);
       own[i] = worth[j];
       worth[j] += p.joy;
       p.joy = 0;

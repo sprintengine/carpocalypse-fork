@@ -9,6 +9,13 @@ const swap = (code: string, from: string, to: string): string => {
 
 const ABOUT = 'A racing game in the browser: a wild off-road race in 3D against 19 bots on seven maps. The bots taught themselves to drive with machine learning, and a switch puts the normal bots back.';
 
+/** The names that the characters may get. */
+const NAMES: Record<string, string> = {
+  Ziggy: 'Zigzag', Dusty: 'Dust-Up', Rusty: 'Rusty Nails', Skids: 'Tripwire', 'Big Al': 'Bulldozer Al', Tank: 'Wrecking Paul', Roxy: 'Roxy Riot', Crow: 'Carrion Crow',
+  Marge: 'Sunday Marge', Biscuit: 'Soft Biscuit', Bonk: 'Headbutt Hank', Wobble: 'Slow Mo', Mudge: 'Grudge', Sprocket: 'Feather', Pickles: 'Slippery Pickles',
+  Granny: 'Granny Grenade', Clutch: 'Captain Clutch', Pepper: 'Ghost Pepper', Spud: 'Couch Spud',
+};
+
 const trial: Plugin = {
   name: 'trial',
   enforce: 'pre',
@@ -17,7 +24,7 @@ const trial: Plugin = {
       const start = 'race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn);';
       return `import { teach } from '../neural/try';\n${swap(code, start, `${start.replace('friends?.bots ?? bite', "'carnage'")}\n  if (playing === 'race') teach(race, stage.id);`)}`;
     }
-    if (id.endsWith('/src/text.ts')) return swap(code, "bots: { easy: 'Easy', carnage: 'Carnage' }", "bots: { easy: 'Normal', carnage: 'Learned' }");
+    if (id.endsWith('/src/text.ts')) return swap(Object.entries(NAMES).reduce((all, [was, is]) => swap(all, `: '${was}'`, `: '${is}'`), code), "bots: { easy: 'Easy', carnage: 'Carnage' }", "bots: { easy: 'Normal', carnage: 'Learned' }");
   },
   transformIndexHtml: {
     order: 'post',
