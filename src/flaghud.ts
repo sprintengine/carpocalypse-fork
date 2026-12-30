@@ -58,7 +58,7 @@ export class FlagHud extends TeamHud {
     const me = race.racers[mine];
     this.sides.forEach((e, i) => {
       const f = flags.flags[i];
-      set(e.children[1], f.by !== null ? this.nameOf(f.by) : f.home ? '' : `${Math.ceil(f.loose / PACE)}`);
+      set(e.children[1], f.by !== null || f.home ? '' : `${Math.ceil(f.loose / PACE)}`);
       e.classList.toggle('away', !f.home);
     });
     camera.updateMatrixWorld();
@@ -67,19 +67,12 @@ export class FlagHud extends TeamHud {
     this.point(2, flags.arena.bases[this.team], flags.carried(me) && !flags.flags[this.team].home ? 8 : Infinity, camera, me.vehicle.pos.y);
   }
 
-  /** What to say about something that happened, and whether it is good for this player's team. */
+  /** What to shout about something that happened, or nothing when the signs say enough, and whether it is good for this player's team. */
   news(e: Extract<RaceEvent, { type: 'flag' }>): { text: string; good: boolean } {
     const own = e.team === this.team;
     const me = e.id === this.mine;
-    const who = me ? TEXT.you : e.id < 0 ? '' : this.nameOf(e.id);
-    const flag = own ? WORDS.yourFlag : WORDS.theirFlag(TEXT.teams[e.team]);
-    const say = {
-      taken: me ? WORDS.youHave : WORDS.took(who, flag),
-      dropped: WORDS.dropped(who, flag),
-      home: who ? WORDS.sentHome(who, flag) : WORDS.isHome(flag),
-      scored: me ? WORDS.youScored : WORDS.scored(who, TEXT.teams[1 - e.team]),
-    };
-    return { text: say[e.what], good: own === (e.what === 'dropped' || e.what === 'home') };
+    const text = e.what === 'taken' ? (me ? WORDS.youHave : own ? WORDS.stolen : '') : e.what === 'scored' ? (me ? WORDS.youScored : own ? WORDS.theyScored : WORDS.weScored) : '';
+    return { text, good: own === (e.what === 'dropped' || e.what === 'home') };
   }
 
   protected heads(): HTMLElement[] {

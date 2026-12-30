@@ -28,8 +28,8 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 .race.touch #pad { display: block; }
 #place, #speed, #big, #lap { text-shadow: 0 3px 0 rgb(60 20 5 / .55), 0 0 22px rgb(60 20 5 / .35); }
 /* An outline keeps them readable on clouds, snow and lava. */
-#place, #speed, #lap, #tags, #sides time { -webkit-text-stroke: .09em rgb(34 12 5 / .8); paint-order: stroke fill; }
-#place small, #speed small { -webkit-text-stroke-width: .16em; }
+#place, #speed, #lap, #tags, #sides time, #wow { -webkit-text-stroke: .09em rgb(34 12 5 / .8); paint-order: stroke fill; }
+#place small { -webkit-text-stroke-width: .16em; }
 #tags { -webkit-text-stroke-width: 3px; }
 #place { position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(22px, env(safe-area-inset-left)); font-size: clamp(54px, 13vh, 110px); line-height: .85; letter-spacing: -.04em; }
 #place small { font-size: .36em; letter-spacing: 0; }
@@ -42,14 +42,13 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 /* The rival of this player, and who has a price on their head. */
 #hunted-by { position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + clamp(54px, 13vh, 110px) + clamp(20px, 4vh, 32px) * 1.45); left: max(24px, env(safe-area-inset-left)); display: grid; justify-items: start; gap: 5px; font-size: clamp(14px, 2.5vh, 20px); }
 #spare:not([hidden]) + #hunted-by { margin-top: clamp(28px, 5vh, 42px); }
-#hunted-by p { display: grid; grid-template: auto auto / auto auto auto; align-items: center; column-gap: .5em; margin: 0; padding: .22em .7em .28em .4em; line-height: 1.05; background: var(--glass); border-left: 3px solid #5fd0ff; }
+#hunted-by p { display: flex; align-items: center; gap: .5em; margin: 0; padding: .22em .7em .28em .4em; line-height: 1.05; background: var(--glass); border-left: 3px solid #5fd0ff; }
 #hunted-by [hidden] { display: none; }
-#hunted-by :is(i, img, svg) { grid-row: 1 / 3; width: 1.9em; height: 1.9em; border-radius: 50%; }
+#hunted-by :is(i, img, svg) { width: 1.9em; height: 1.9em; border-radius: 50%; }
 #hunted-by i { width: 1.2em; height: 1.2em; margin: 0 .35em; box-shadow: 0 0 0 2px #fff; }
-#hunted-by small { grid-column: 2; font-size: .72em; font-weight: 600; opacity: .8; }
-#hunted-by b { grid-area: 2 / 2; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#pit b { max-width: none; }
-#hunted-by span { grid-area: 1 / 3 / 3; font-size: 1.25em; font-weight: 800; }
+#hunted-by span { font-size: 1.25em; font-weight: 800; }
+#pit.left .way { rotate: 180deg; }
+#pit.busy .way { display: none; }
 #rival span { color: #5fd0ff; }
 #rival.ahead span { color: #ff8a70; }
 #hunted-by #pit { border-color: #ff8a1f; }
@@ -67,7 +66,6 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #tags .wanted { color: #ffd21f; font-size: clamp(18px, 3.2vh, 26px); }
 #tags .wanted svg { stroke: #ffd21f; }
 #speed { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); font-size: clamp(44px, 10vh, 88px); line-height: .9; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-#speed small { font-size: .3em; letter-spacing: 0; }
 .touch #speed { top: max(14px, env(safe-area-inset-top)); bottom: auto; right: auto; left: 50%; transform: translateX(-50%); font-size: clamp(30px, 8vh, 56px); }
 /* The boost that somebody has earned. On a phone the pedal shows it. */
 #fuel { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(44px, 10vh, 88px) + 6px); width: clamp(130px, 17vw, 230px); height: clamp(12px, 2vh, 18px); border-radius: 9px; background: rgb(42 20 8 / .75); }
@@ -134,7 +132,6 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #big { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-size: min(34vh, 30vw); line-height: 1; color: #ffd21f; }
 /* Whoever is out watches somebody else, and has nothing to press but the next one and the next race. */
 .race.watching :is(#pad, #fuel, #bomb, #move) { display: none; }
-#sight { position: absolute; left: 0; right: 0; bottom: 24%; text-align: center; font-size: clamp(18px, 4vh, 34px); text-shadow: 0 2px 0 rgb(30 10 5 / .7), 0 0 14px rgb(30 10 5 / .8); opacity: 0; }
 #watched { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); translate: -50%; display: grid; justify-items: center; padding: .16em 1.1em .24em; font-size: clamp(20px, 4.2vh, 36px); line-height: 1.1; white-space: nowrap; background: var(--glass); clip-path: polygon(.36em 0, 100% 0, calc(100% - .36em) 100%, 0 100%); }
 #watched:has(b:empty) { display: none; }
 #watched small { font-size: .56em; font-weight: 600; }
@@ -425,7 +422,7 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #results .arena .team { grid-template-columns: auto 1fr; justify-content: start; margin-top: .35em; padding-left: .4em; border-left: .4em solid var(--team); font-size: 1.35em; }
 #results .arena .team span { text-align: left; }
 /* Infected. */
-#outbreak, #earned, #feed, #near, #flash { display: none; }
+#outbreak, #earned, #near, #flash { display: none; }
 .plague #outbreak { display: flex; position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; translate: -50%; align-items: center; gap: clamp(10px, 1.6vw, 24px); padding: .1em .8em .15em; background: rgb(14 22 14 / .72); border-bottom: 5px solid #39ff14; font-size: clamp(14px, 2.8vh, 23px); white-space: nowrap; text-shadow: 0 2px 0 rgb(10 20 5 / .6); }
 #until { font-size: clamp(28px, 6vh, 52px); line-height: 1.1; min-width: 1.9em; text-align: center; font-variant-numeric: tabular-nums; }
 #until.late { color: #ffd21f; }
@@ -438,20 +435,11 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #healthy path { fill: #38b6ff; stroke: #fff; stroke-width: 3.5; stroke-linejoin: round; }
 .plague #earned { display: grid; position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(22px, env(safe-area-inset-left)); justify-items: start; text-shadow: 0 3px 0 rgb(10 20 5 / .55), 0 0 22px rgb(10 20 5 / .4); }
 #earned b { font-size: clamp(44px, 10.5vh, 88px); line-height: .85; letter-spacing: -.03em; transform-origin: 0 50%; }
-#state { margin-top: .3em; padding: .05em .55em .1em; font-size: clamp(14px, 2.8vh, 23px); text-shadow: none; background: #38b6ff; color: #06202e; }
-.sick #state { background: #39ff14; color: #0a2a02; }
-.plague #feed { display: grid; justify-items: end; gap: .15em; position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + min(24vw, 230px) * .74 + 10px); right: max(16px, env(safe-area-inset-right)); padding: 0; list-style: none; font-size: clamp(13px, 2.5vh, 20px); text-shadow: 0 1px 3px #000; }
-/* On a phone the wheel is on the right, so the last two go under the points. */
-.plague.touch #feed { top: calc(max(12px, env(safe-area-inset-top)) + clamp(44px, 10.5vh, 88px) + clamp(14px, 2.8vh, 23px) * 1.2); left: max(22px, env(safe-area-inset-left)); right: auto; justify-items: start; }
-.touch #feed li:nth-last-child(n + 3) { display: none; }
+.sick #earned b { color: #39ff14; }
 .touch #outbreak { gap: 8px; padding-inline: .5em; }
 .touch :is(#round, #healthy) { width: auto; }
 /* On a small screen the small map needs the place to the right of the middle. */
 @media (max-width: 760px) { .plague #outbreak, .teams #sides { left: 42%; } .arena #map { width: 19vw; } .plague :is(#round, #healthy) { width: auto; } .plague #outbreak { gap: 8px; padding-inline: .5em; } .teams #health { top: 62px; } }
-#feed li { display: flex; align-items: center; gap: .4em; }
-#feed .me { color: #ffd21f; }
-#feed svg { display: block; width: 1.4em; }
-#feed path { fill: #39ff14; stroke: #39ff14; stroke-width: 2; }
 .plague #tags > :first-child path { stroke: #0b3a04; stroke-width: 2; }
 .plague #tags > :first-child svg { width: clamp(32px, 7vh, 56px); }
 .plague :is(#near, #flash) { display: block; position: absolute; inset: 0; pointer-events: none; }
@@ -1002,11 +990,6 @@ body:not(.race) #yard, .settings #yard { display: none; }
 #haul .home p { box-shadow: 0 0 0 3px #22e35a; }
 #haul time { padding: .22em .3em; background: rgb(24 14 18 / .66); }
 #haul.late time { color: #ffd21f; }
-.heist #earned { display: grid; position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + clamp(14px, 3.6vh, 27px) * 1.45 + 19px); left: max(12px, env(safe-area-inset-left)); justify-items: start; }
-.heist #earned b { display: none; }
-.heist #state { padding: .1em .5em .15em; font-size: clamp(15px, 4vh, 29px); line-height: 1.1; background: rgb(24 14 18 / .75); color: #fff; border-left: .35em solid var(--own); text-shadow: none; }
-.heist #state:empty { display: none; }
-.heist.hauls #state { background: #22e35a; color: #04260d; }
 /* The team of this player has a white edge. */
 .chip { display: inline-block; padding: 0 .4em .05em; background: var(--team); color: #fff; text-shadow: 0 0 3px #17131c, 0 0 3px #17131c, 0 1px 0 #17131c; white-space: nowrap; }
 .chip.mine { box-shadow: 0 0 0 2.5px #fff; }
@@ -1051,12 +1034,10 @@ body:not(.race) #yard, .settings #yard { display: none; }
 #results .heist .team.mine { background: color-mix(in srgb, var(--team) 38%, rgb(24 14 18 / .7)); }
 @media (orientation: portrait) {
   .heist #haul { --wide: 19vw; --gap: 1.6vw; left: 3vw; font-size: clamp(14px, 3.7vw, 30px); top: calc(max(14px, env(safe-area-inset-top)) + max(20vw, 84px) + 14px); }
-  .heist #earned { left: 3vw; top: calc(max(14px, env(safe-area-inset-top)) + max(20vw, 84px) + clamp(14px, 3.7vw, 30px) * 1.45 + 28px); }
   .heist #tally:not([hidden]) { top: calc(max(14px, env(safe-area-inset-top)) + max(20vw, 84px) + 100px); background: rgb(24 14 18 / .9); font-size: clamp(14px, 4.3vw, 30px); }
   .heist #told { top: calc(max(14px, env(safe-area-inset-top)) + max(20vw, 84px) + 126px); font-size: clamp(18px, 5.4vw, 40px); }
   .heist #told.loud { font-size: clamp(20px, 6.6vw, 66px); }
   .heist #told.order { font-size: clamp(22px, 7.2vw, 100px); }
-  .heist #state { font-size: clamp(15px, 4.4vw, 34px); }
   .heist #wow { top: 34%; }
 }
 /* On the smallest phones the table has to stay clear of the small map. */

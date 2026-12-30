@@ -885,6 +885,7 @@ function widen(): void {
 }
 widen();
 const effects = new Effects(camera, sound, chase, phone, lean);
+effects.nameOf = nameOf;
 /** Whoever has lost their tanker watches it blow up, and so does whoever is right beside another one. */
 const slowly = new SlowCamera();
 effects.onBlown = (at) => {
@@ -1155,11 +1156,7 @@ function upcoming(now: number, dt: number): void {
 }
 input.onView = () => {
   if (!race || current !== 'race' || podium || director) return;
-  const sight = $('#sight');
-  const view = chase.next();
-  sight.textContent = TEXT.race.views[view === 'bonnet' && race.racers[mine].vehicle.kind === 'bike' ? 'bars' : view];
-  sight.getAnimations().forEach((a) => a.cancel());
-  sight.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], 1400);
+  chase.next();
 };
 input.onReset = () => {
   if (race && current === 'race' && race.time > 0) race.reset(race.racers[mine]);
@@ -1571,7 +1568,7 @@ function frame(now: number): void {
     pits?.tick(!!race.pits?.busy(me), race.time);
     race.events = [];
     if (!podium) hud.tick(showing());
-    if (!podium) hunt?.tick(showing(), camera, (words) => effects.shout(words));
+    if (!podium) hunt?.tick(showing(), camera, (who, words) => effects.taunt(who, words));
     // Whoever watches hears the one that they see.
     const heard = race.racers[watch?.at ?? mine];
     const v = heard.vehicle;
