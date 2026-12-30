@@ -116,6 +116,25 @@ test('the road gives one bomb to whoever has none, and none to a repair kit', ()
   race.dispose();
 });
 
+test('whoever takes the first bomb of a race can drop it at once, with no boost left', () => {
+  const race = begun();
+  const [a, b] = race.racers;
+  const i = find(race, 'bomb');
+  race.time = PICKUP.bomb.from;
+  b.armed = false;
+  put(race, a, race.pickups!.places[i].s + 200);
+  onto(race, b, i);
+  step(race, 0.1);
+  expect(b.armed).toBe(true);
+  b.fuel = 0;
+  expect(race.bombs.ready(b)).toBe(true);
+  b.controls.bomb = true;
+  step(race, 0.1);
+  expect(race.bombs.list).toMatchObject([{ owner: b.id }]);
+  expect(b.armed).toBe(false);
+  race.dispose();
+});
+
 test.each(['charge', 'gold', 'doom'] as const)('whoever is in first place drives through a %s without getting it, and the next one gets it', (what) => {
   const race = begun();
   const [a, b] = race.racers;

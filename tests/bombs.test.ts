@@ -99,19 +99,14 @@ test.each(['race', 'flags', 'hill'] as const)('nobody can drop a bomb at the sta
   race.dispose();
 });
 
-test('a bomb needs a third of the boost, and goes off by itself in the end', () => {
+test('a bomb can be dropped without any boost, and goes off by itself in the end', () => {
   const { race, a, b, seen, run } = pair('jeep');
   b.vehicle.place(v3(b.vehicle.pos.x, b.vehicle.pos.y, b.vehicle.pos.z), 0, 0);
   b.controls.throttle = 0;
-  a.fuel = BOMB.cost - 0.05;
-  a.controls.bomb = true;
-  run(0.2);
-  expect(race.bombs.list).toHaveLength(0);
-  a.fuel = BOMB.cost + 0.01;
+  a.fuel = 0;
   a.controls.bomb = true;
   run(1);
   expect(race.bombs.list).toMatchObject([{ owner: 0, lies: true }]);
-  expect(a.fuel).toBeLessThan(0.05);
   run(BOMB.fuse);
   expect(race.bombs.list).toHaveLength(0);
   expect(seen.filter((e) => e.type === 'blast')).toHaveLength(1);
