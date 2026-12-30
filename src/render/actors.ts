@@ -3,7 +3,7 @@ import { seen } from '../sim/glide';
 import { gearOf, type Outfit } from '../sim/gear';
 import { heistOf, type Heist } from '../sim/heist';
 import { SICK } from '../sim/infected';
-import type { MapId } from '../sim/maps';
+import { MAPS, type MapId } from '../sim/maps';
 import { clamp } from '../sim/noise';
 import { PARTS, type Part } from '../sim/ragdoll';
 import type { Race, Racer } from '../sim/race';
@@ -126,7 +126,7 @@ export class Actors {
     const model = buildVehicle(kind, r.colour, this.wears(r.id), !!this.lives);
     const under = new THREE.Mesh(flat, underneath.clone());
     this.group.add(model.root, under);
-    const lies = LIES[this.race.track.map.id];
+    const lies = LIES[(Object.keys(MAPS) as MapId[]).find((id) => MAPS[id] === this.race.track.map)!];
     if (lies && model.real) model.real.shared.uDust.value = new THREE.Color(lies);
     const seated = kind === 'bike' ? buildSeatedRider(r.colour, r.vehicle.chopper, model.ill) : null;
     if (seated) model.tilt.add(seated);
