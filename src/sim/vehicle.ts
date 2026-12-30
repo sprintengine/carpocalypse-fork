@@ -57,20 +57,27 @@ export const SPECS: Record<VehicleKind, Spec> = {
   tanker: { mass: 3500, half: v3(1.12, 0.95, 3.2), boxY: 0.9, wheelR: 0.78, wheelX: 1.25, front: 2.25, rear: -2, wheelY: -0.42, travel: 0.55, accel: 9.8, vmax: 29.7, grip: 1.42, tail: 0.66, steer: 0.55, hind: 0.5, pull: 0.3, boost: { seconds: 6, top: 1.2 } },
 };
 
-/** What is different in the car of a race, so that every vehicle can win one. More speed would throw the heavy ones off the big jumps, so they hold the road better instead. */
+/**
+ * What is different in the car of a race, so that every vehicle can win one. The bike has the highest top speed, the quickest start and the
+ * strongest boost, and is wrecked the soonest. The buggy is the second fastest and pays for it in the bends. The heavy ones are slower, and hold the road better instead.
+ */
 export const RACING: Record<VehicleKind, Spec> = {
   ...SPECS,
-  jeep: { ...SPECS.jeep, accel: 13.4, grip: 1.62 },
-  buggy: { ...SPECS.buggy, vmax: 33.1, grip: 1.48 },
-  truck: { ...SPECS.truck, accel: 12, grip: 1.62, boost: { seconds: 6, top: 1.25 } },
-  tanker: { ...SPECS.tanker, vmax: 30.5, grip: 1.48, boost: { seconds: 6, top: 1.22 } },
+  jeep: { ...SPECS.jeep, accel: 15, vmax: 34.2, grip: 1.75 },
+  bike: { ...SPECS.bike, accel: 16, vmax: 38, grip: 1.6 },
+  buggy: { ...SPECS.buggy, vmax: 35.4, grip: 1.51 },
+  truck: { ...SPECS.truck, accel: 12.8, vmax: 34.4, grip: 1.75, boost: { seconds: 5, top: 1.22 } },
+  tanker: { ...SPECS.tanker, accel: 10.8, vmax: 32.5, grip: 1.7, boost: { seconds: 6, top: 1.22 } },
 };
 
 /**
  * The chopper that people can buy instead of the bike. It has the same engine, weight and tyres, and only its shape is different: it is
  * half as long again, and its wheels are further apart.
  */
-export const CHOPPER: Spec = { ...SPECS.bike, half: v3(0.26, 0.42, 1.2), front: 1.21, rear: -1.21 };
+const LONG = { half: v3(0.26, 0.42, 1.2), front: 1.21, rear: -1.21 };
+export const CHOPPER: Spec = { ...SPECS.bike, ...LONG };
+/** The same one in a race. */
+export const RACING_CHOPPER: Spec = { ...RACING.bike, ...LONG };
 /** Whether a bike has the shape of the chopper. All the others drive like the usual one, and only look different. */
 export const isChopper = (frame?: Frame): boolean => frame === 'chopper' || frame === 'black';
 export const specOf = (kind: VehicleKind, chopper = false): Spec => (chopper && kind === 'bike' ? CHOPPER : SPECS[kind]);
@@ -258,7 +265,8 @@ export class Vehicle {
 
   /** The numbers of its kind, or those of the chopper. */
   get spec(): Spec {
-    return this.pro && this.racing ? RACING[this.kind] : specOf(this.kind, this.chopper);
+    if (!this.racing || !(this.pro || this.ride)) return specOf(this.kind, this.chopper);
+    return this.chopper && this.kind === 'bike' ? RACING_CHOPPER : RACING[this.kind];
   }
   readonly body: RAPIER.RigidBody;
   readonly wheels: Wheel[] = [];
@@ -502,7 +510,7 @@ export class Vehicle {
       // A truck and a tanker are tall, so their weight sits lower. Otherwise they roll over in every fast bend.
       v3(0, { bike: 0, jeep: -0.12, buggy: -0.12, truck: -0.4, tanker: -0.75 }[this.kind], 0),
       // Most of the oil lies near the middle, or the tanker would hardly turn at all. The chopper turns as easily as the shorter bike.
-      v3(m * (h * h + l * l) * 1.3, m * (w * w + l * l) * (this.spec === CHOPPER ? 0.5 : this.kind === 'tanker' ? 0.8 : 1.15) * this.weighs.inertia, m * (w * w + h * h) * 1.9),
+      v3(m * (h * h + l * l) * 1.3, m * (w * w + l * l) * (this.chopper && this.kind === 'bike' ? 0.5 : this.kind === 'tanker' ? 0.8 : 1.15) * this.weighs.inertia, m * (w * w + h * h) * 1.9),
       { x: 0, y: 0, z: 0, w: 1 },
     ];
   }
