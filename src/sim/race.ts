@@ -7,7 +7,7 @@ import { Bounty } from './bounty';
 import { Weather } from './weather';
 import { Bots } from './bots';
 import { Calamity } from './calamity';
-import { CAST, characterOf, type Bite, type Character } from './cast';
+import { built, CAST, characterOf, type Bite, type Character } from './cast';
 import { BOOST, buildBoosts, DOUBLE, isDouble, onBoost, type Boost } from './boosts';
 import { addCliffColliders, buildCliffs } from './cliffs';
 import { addDeckColliders } from './course';
@@ -440,7 +440,7 @@ export class Race {
     const heist = heistOf(this);
     this.ambush = heist && new Ambush(this, heist, this.bots, seed);
     this.order = [...this.racers].sort((a, b) => a.place - b.place);
-    this.racers.forEach((r, id) => this.equip(id, r.mind ? fitOf(r.mind, r.vehicle.kind, CAST.indexOf(r.mind)) : gears[id]));
+    this.racers.forEach((r, id) => this.equip(id, r.mind ? (built(this.bite) ? fitOf(r.mind, r.vehicle.kind, CAST.indexOf(r.mind)) : {}) : gears[id]));
     this.moves = new Moves(RAPIER, this);
     // The calamity of a map with a train is that train.
     this.railway = track.map.rail ? new Railway(this, track.map.rail, seed) : null;
