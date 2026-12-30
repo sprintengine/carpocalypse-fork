@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SUN_DIR } from '../rock';
+import { DOTS } from '../plants';
 import { quality } from '../surface';
 import { geometryOf, modelOf, pictureOf, type Piece } from './load';
 
@@ -30,13 +31,21 @@ const LEAST = 0.055;
 /** Trees behind the camera still throw shadows, so those nearer than this many metres are always drawn. */
 const ROUND = 45;
 
-/** How much of a tree is left at a distance. The same sum stands in the shader. */
-const keep = (d: number, fine: number): number => Math.min(1, Math.max(LEAST, (fine / Math.max(d, 1)) ** 1.2));
+/** A tree goes over to the next list of triangles between its distance and this many times as far. Until then it is in both. */
+const BLEND = 1.15;
+/** The last trees fade away from this share of the furthest distance on. */
+const EDGE = 0.82;
+/** The lists of trees are made anew when the camera has moved this many metres, and they reach a little further than that. */
+const STRIDE = 5;
+const SLACK = 7;
+
+/** The shader below makes a tree thinner bit by bit. This is the distance in metres from which the list of triangles `i` has everything that is left of a tree. */
+const starts = (i: number, fine: number): number => (i <= 0 ? -1 : i >= STEPS.length ? 1e9 : fine * (1.34 / STEPS[i]) ** (1 / 1.2));
 
 const VERTEX = (): string => /* glsl */ `
-  attribute vec2 aSurf; attribute float aMat; attribute vec4 aSway, aLod; attribute vec2 aLight;
-  uniform float uTime, uFine; uniform vec3 uEye;
-  varying vec2 vU, vL; varying float vAo, vHigh; flat varying float vKind, vHue, vSnow; varying float vTop;
+  attribute vec2 aSurf; attribute float aMat; attribute vec4 aSway, aLod; attribute vec2 aLight, aBand;
+  uniform float uTime, uFine, uReach; uniform vec3 uEye;
+  varying vec2 vU, vL; varying float vAo, vHigh; flat varying float vKind, vHue, vSnow; flat varying vec2 vShow; varying float vTop;
   // The further away a tree is, the fewer of its twigs are drawn, and the larger those are. Each shrinks away bit by bit, so that no change is ever seen.
   vec3 thin(vec3 p) {
     if (aLod.w <= 0.0) return p;
@@ -45,18 +54,45 @@ const VERTEX = (): string => /* glsl */ `
     if (aMat > 20.5) s *= pow(k, -0.42);
     return mix(aLod.xyz, p, s);
   }
+  // From where to where the dots of this list are drawn.
+  vec2 showTree() {
+    float d = length(instanceMatrix[3].xz - uEye.xz);
+    return vec2(aBand.x < 0.0 ? 1.0 : smoothstep(aBand.x, aBand.x * ${BLEND}, d), max(smoothstep(aBand.y, aBand.y * ${BLEND}, d), smoothstep(uReach * ${EDGE}, uReach, d)));
+  }
   vec3 bendTree(vec3 p) {
     float f = aSurf.y, h = max(p.y, 0.0), t = uTime; vec3 o = instanceMatrix[3].xyz; float ph = o.x * 0.3 + o.z * 0.2;
     p.xz += (vec2(sin(t * 0.9 + ph), cos(t * 0.7 + ph * 1.3)) * 0.022 + vec2(sin(t * 2.3 + p.y * 0.8 + ph), cos(t * 2.7 + p.x)) * 0.030 * f) * h * 0.14 * (0.4 + f);
     p.xz += aSway.xy * h * h * 0.105;
     return p + vec3(sin(t * 31.0 + p.y * 3.0 + p.z * 2.0), sin(t * 27.0 + p.x * 4.0) * 0.6, cos(t * 29.0 + p.x * 3.0)) * aSway.z * f * 0.16;
   }`;
-const FRAGMENT = 'varying vec2 vU, vL; varying float vAo, vHigh; flat varying float vKind, vHue, vSnow; varying float vTop; uniform sampler2D uLeaf, uBarkC, uBarkN;';
+const FRAGMENT = `varying vec2 vU, vL; varying float vAo, vHigh; flat varying float vKind, vHue, vSnow; flat varying vec2 vShow; varying float vTop; uniform sampler2D uLeaf, uBarkC, uBarkN; ${DOTS}`;
+const SHOW = 'if (vShow.x < 1.0 || vShow.y > 0.0) { float n = dots(); if (n >= vShow.x || n < vShow.y) discard; }';
 function vertex(s: THREE.WebGLProgramParametersWithUniforms, uniforms: Record<string, THREE.IUniform>): void {
   Object.assign(s.uniforms, uniforms);
   s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>${VERTEX()}`).replace('#include <begin_vertex>', /* glsl */ `
-    vec3 transformed = bendTree(thin(position));
+    vShow = showTree();
+    // What has no dots at all needs no work.
+    vec3 transformed = vShow.x <= vShow.y ? vec3(0.0) : bendTree(thin(position));
     vU = uv; vL = aLight; vAo = aSurf.x; vHigh = position.y; vTop = normal.y; vSnow = aSway.w; vKind = aMat; vHue = fract(instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.73);`);
+}
+
+/** Puts points in such an order that the first few are always spread as widely as possible. So a tree with few twigs has the outline of the whole one. */
+function spread(c: number[][]): number[] {
+  const gap = new Float32Array(c.length).fill(Infinity);
+  const order: number[] = [];
+  let next = c.reduce((b, p, i) => (p[1] > c[b][1] ? i : b), 0);
+  while (order.length < c.length) {
+    order.push(next);
+    gap[next] = -1;
+    const [x, y, z] = c[next];
+    let most = -1;
+    for (let i = 0; i < c.length; i++) {
+      if (gap[i] < 0) continue;
+      gap[i] = Math.min(gap[i], (c[i][0] - x) ** 2 + (c[i][1] - y) ** 2 + (c[i][2] - z) ** 2);
+      if (gap[i] > most) [most, next] = [gap[i], i];
+    }
+  }
+  return order;
 }
 
 /** Gives every twig its turn to go, and makes a list of triangles for each distance. The points are shared by all of them. */
@@ -65,6 +101,7 @@ function levels(p: Piece): THREE.BufferGeometry[] {
   const lod = new Float32Array(n * 4);
   const turn = new Float32Array(n);
   const tubes: { a: number; rows: number; seg: number; /** 2 for the trunk, 1 for a bough. */ thick: number; w: number }[] = [];
+  const leaves: { a: number; c: number[] }[] = [];
   let seed = 7;
   const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const put = (i: number, c: number[], w: number): void => {
@@ -75,8 +112,7 @@ function levels(p: Piece): THREE.BufferGeometry[] {
     const a = idx[t];
     if (mat[a] === LEAF) {
       const c = [0, 1, 2].map((k) => (pos[a * 3 + k] + pos[a * 3 + 3 + k]) / 2);
-      const w = 0.01 + rnd() * 0.99;
-      for (let i = 0; i < 4; i++) put(a + i, c, w);
+      leaves.push({ a, c });
       t += 6;
       continue;
     }
@@ -103,6 +139,9 @@ function levels(p: Piece): THREE.BufferGeometry[] {
       for (let i = 0; i <= seg; i++) put(from + i, c, w);
     }
   }
+  spread(leaves.map((l) => l.c)).forEach((k, i) => {
+    for (let j = 0; j < 4; j++) put(leaves[k].a + j, leaves[k].c, 0.01 + (0.99 * (i + 0.5)) / leaves.length);
+  });
   const whole = geometryOf(p);
   whole.setAttribute('aLod', new THREE.BufferAttribute(lod, 4));
   return STEPS.map((step, i) => {
@@ -130,9 +169,8 @@ const shapesOf = (kind: TreeKind): THREE.BufferGeometry[] => {
 
 interface Standing extends Tree {
   matrix: THREE.Matrix4;
-  /** Where it is drawn right now: which list, and which place in it. */
-  set: Drawn | null;
-  slot: number;
+  /** Where it is drawn right now: which lists, and which place in each. */
+  at: { set: Drawn; slot: number }[];
   /** How far the top is bent, as a slope, how fast that changes, and how much the leaves shake. */
   sway: [number, number];
   pace: [number, number];
@@ -146,6 +184,8 @@ const THICK: Record<TreeKind, number> = { oak: 1, ash: 0.57, sapling: 0.25, pine
 export const STUMP = 0.55;
 /** At most so many stumps are drawn. */
 const STUMPS = 80;
+/** The same two distances for every tree in a list: where it takes over, and where the next one does. */
+const band = (n: number, from: number, to: number): THREE.InstancedBufferAttribute => new THREE.InstancedBufferAttribute(new Float32Array(n * 2).map((_, i) => (i % 2 ? to : from)), 2);
 interface Drawn { mesh: THREE.InstancedMesh; sway: THREE.InstancedBufferAttribute; light: THREE.InstancedBufferAttribute; count: number }
 
 /**
@@ -164,6 +204,7 @@ export class Trees {
   private readonly materials: THREE.Material[];
   private wait = 0;
   private readonly look = new THREE.Vector3();
+  private readonly spot = new THREE.Vector3();
 
   /**
    * `fine` is the distance in metres up to which a tree keeps all of its twigs, and `reach` is where the last trees are drawn.
@@ -175,17 +216,17 @@ export class Trees {
     const up = new THREE.Vector3(0, 1, 0);
     this.all = trees.map((t) => ({
       ...t, matrix: new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.y, t.z), new THREE.Quaternion().setFromAxisAngle(up, t.yaw), new THREE.Vector3(t.size, t.size, t.size)),
-      set: null, slot: 0, sway: [0, 0], pace: [0, 0], shake: 0, gone: false, lies: null,
+      at: [], sway: [0, 0], pace: [0, 0], shake: 0, gone: false, lies: null,
     }));
     const uniforms = {
-      uTime: this.time, uEye: this.eye, uFine: this.fine, uLeaf: { value: pictureOf('leaf') }, uBarkC: { value: pictureOf('bark_c') }, uBarkN: { value: pictureOf('bark_n') },
+      uTime: this.time, uEye: this.eye, uFine: this.fine, uReach: { value: reach }, uLeaf: { value: pictureOf('leaf') }, uBarkC: { value: pictureOf('bark_c') }, uBarkN: { value: pictureOf('bark_n') },
       uSun: { value: SUN_DIR }, uTint: { value: new THREE.Color(tint) },
     };
     const material = this.bark(uniforms);
     const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
     depth.onBeforeCompile = (s) => {
       vertex(s, uniforms);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAGMENT}`).replace('#include <map_fragment>', 'if (vKind > 20.5 && vKind < 21.5 && textureLod(uLeaf, vU, 1.5).a < 0.42) discard;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAGMENT}`).replace('#include <map_fragment>', `${SHOW} if (vKind > 20.5 && vKind < 21.5 && textureLod(uLeaf, vU, 1.5).a < 0.42) discard;`);
     };
     this.materials = [material, depth];
     for (const kind of new Set(trees.map((t) => t.kind))) {
@@ -202,6 +243,7 @@ export class Trees {
           return a;
         };
         const [sway, light] = [own('aSway', 4), own('aLight', 2)];
+        g.setAttribute('aBand', band(most, starts(i, fine), starts(i + 1, fine)));
         const mesh = new THREE.InstancedMesh(g, material, most);
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         mesh.customDepthMaterial = depth;
@@ -228,6 +270,7 @@ export class Trees {
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>\nuniform vec3 uSun, uTint; float gLeaf;\n${FRAGMENT}`)
         .replace('#include <color_fragment>', /* glsl */ `
+          ${SHOW}
           gLeaf = step(20.5, vKind) * step(vKind, 21.5);
           if (gLeaf > 0.5) {
             vec4 t = texture2D(uLeaf, vU);
@@ -264,7 +307,7 @@ export class Trees {
     const eye = this.eye.value.setFromMatrixPosition(camera.matrixWorld);
     const way = camera.getWorldDirection(new THREE.Vector3());
     this.wait -= dt;
-    if (this.wait <= 0 || way.dot(this.look) < 0.985) this.sort(eye, way, camera);
+    if (this.wait <= 0 || way.dot(this.look) < 0.985 || eye.distanceTo(this.spot) > STRIDE) this.sort(eye, way, camera);
     for (const tree of this.live) this.swing(tree, dt);
   }
 
@@ -272,12 +315,13 @@ export class Trees {
   private sort(eye: THREE.Vector3, way: THREE.Vector3, camera: THREE.Camera): void {
     this.wait = 0.2;
     this.look.copy(way);
+    this.spot.copy(eye);
     // The picture is seen until the next look, so a little more than fits into it is drawn.
     const wide = camera instanceof THREE.PerspectiveCamera ? Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV() / 2)) * Math.hypot(1, camera.aspect)) + 0.25 : Math.PI;
     const least = Math.cos(Math.min(Math.PI, wide));
     for (const list of this.sets.values()) for (const d of list) d.count = 0;
     for (const t of this.all) {
-      t.set = null;
+      t.at.length = 0;
       if (t.gone) continue;
       const [x, y, z] = [t.x - eye.x, t.y + 5 * t.size - eye.y, t.z - eye.z];
       const far = Math.hypot(x, z);
@@ -288,14 +332,13 @@ export class Trees {
         const [a, b, c] = [x + way.x * back, y + way.y * back, z + way.z * back];
         if (a * way.x + b * way.y + c * way.z < least * Math.hypot(a, b, c)) continue;
       }
-      const left = keep(far - 14, this.fine.value) * 1.34;
-      let i = STEPS.length - 1;
-      while (i && STEPS[i] < left - 1e-6) i--;
-      const set = this.sets.get(t.kind)![i];
-      t.set = set;
-      t.slot = set.count++;
-      set.mesh.setMatrixAt(t.slot, t.lies ?? t.matrix);
-      set.light.setXY(t.slot, ...(t.light ?? [1, 1]));
+      this.sets.get(t.kind)!.forEach((set, i) => {
+        if (far + SLACK < starts(i, this.fine.value) || far - SLACK > starts(i + 1, this.fine.value) * BLEND) return;
+        const slot = set.count++;
+        t.at.push({ set, slot });
+        set.mesh.setMatrixAt(slot, t.lies ?? t.matrix);
+        set.light.setXY(slot, ...(t.light ?? [1, 1]));
+      });
       this.write(t);
     }
     for (const list of this.sets.values()) for (const d of list) {
@@ -311,7 +354,7 @@ export class Trees {
 
   private write(t: Standing): void {
     const [c, s] = [Math.cos(t.yaw), Math.sin(t.yaw)];
-    t.set!.sway.setXYZW(t.slot, c * t.sway[0] - s * t.sway[1], s * t.sway[0] + c * t.sway[1], t.shake, t.snow ? 1 : 0);
+    for (const { set, slot } of t.at) set.sway.setXYZW(slot, c * t.sway[0] - s * t.sway[1], s * t.sway[0] + c * t.sway[1], t.shake, t.snow ? 1 : 0);
   }
 
   /** A trunk that was hit swings back and forth, and slowly comes to rest. */
@@ -328,9 +371,8 @@ export class Trees {
       t.pace = [0, 0];
       this.live.delete(t);
     }
-    if (!t.set) return;
     this.write(t);
-    t.set.sway.needsUpdate = true;
+    for (const { set } of t.at) set.sway.needsUpdate = true;
   }
 
   /** Somebody has hit the tree nearest to this place, `hard` m/s fast and in the direction (dx, dz). It answers which tree that was. */
@@ -366,9 +408,10 @@ export class Trees {
       this.cut();
       this.wait = 0;
     }
-    if (!t.set) return;
-    t.set.mesh.setMatrixAt(t.slot, m ?? t.matrix);
-    t.set.mesh.instanceMatrix.needsUpdate = true;
+    for (const { set, slot } of t.at) {
+      set.mesh.setMatrixAt(slot, m ?? t.matrix);
+      set.mesh.instanceMatrix.needsUpdate = true;
+    }
   }
   /** Lets the leaves of one tree tremble. */
   rustle(i: number, much: number): void {
@@ -399,6 +442,7 @@ export class Trees {
     const [sway, light] = [4, 2].map((n) => new THREE.InstancedBufferAttribute(new Float32Array(STUMPS * n), n));
     g.setAttribute('aSway', sway);
     g.setAttribute('aLight', light);
+    g.setAttribute('aBand', band(STUMPS, -1, 1e9));
     const mesh = new THREE.InstancedMesh(g, this.materials[0], STUMPS);
     mesh.customDepthMaterial = this.materials[1];
     mesh.name = 'stump';
@@ -415,7 +459,7 @@ export class Trees {
       d.mesh.dispose();
       // Only what belongs to this wood goes. The points of the trees are kept for the next one.
       d.mesh.geometry.deleteAttribute('position');
-      for (const name of Object.keys(d.mesh.geometry.attributes)) if (!['aSway', 'aLight'].includes(name)) d.mesh.geometry.deleteAttribute(name);
+      for (const name of Object.keys(d.mesh.geometry.attributes)) if (!['aSway', 'aLight', 'aBand'].includes(name)) d.mesh.geometry.deleteAttribute(name);
       d.mesh.geometry.setIndex(null);
       d.mesh.geometry.dispose();
     }

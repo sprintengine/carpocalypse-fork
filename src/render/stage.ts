@@ -141,9 +141,12 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   /** The arena in the snow. */
   const frost = track.map.arena?.look === 'ice';
   const yard = track.map.arena?.look === 'yard';
-  const scenery = jungle ? buildScenery(props, shade, phone, true, 'damp', jungleGeometry, ['giant', 'clump'])
-    : scrap ? buildScenery(props, shade, phone, true, 'sand', scrapGeometry, OWN) : coast ? buildScenery(props, shade, phone, true, 'wet', coastGeometry, POSTS) : fair ? buildScenery(props, shade, phone, true, 'wet', undefined, RIDES) : rails ? buildScenery(props, shade, phone, true, 'mesa', (kind, v) => plantGeometry(kind, v, phone, phone), ['pole', 'signal'], phone ? { patch: 350, shapes: 1, flat: ['bush'] } : {}) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined, undefined, hasLand() ? GROWN : []);
-  const woods = hasLand() && props.some((p) => GROWN.includes(p.kind)) ? new Trees(props.flatMap((p) => (GROWN.includes(p.kind) ? [grown(p, shade)] : [])), { fine: phone ? 14 : lush ? 60 : grand ? 42 : thick ? 25 : 17, reach: Math.min(view.trees, 650), tint: new THREE.Color(1.25, 1.3, 0.45) }) : null;
+  /** How far away each kind of thing is still drawn, in metres. The small ones fade away on a long stretch, so they start further out. */
+  const far = (kind: string): number => (jungle ? (UNDERGROWTH.includes(kind) ? view.under * 1.35 : view.trees) : long ? view.wide : SMALL.includes(kind) ? view.bushes * 1.35 : view.things);
+  const made = (rock?: Parameters<typeof buildScenery>[4], make?: Parameters<typeof buildScenery>[5], skip?: string[], more = {}): ReturnType<typeof buildScenery> => buildScenery(props, shade, phone, jungle || long, rock, make, skip, { far, ...more });
+  const scenery = jungle ? made('damp', jungleGeometry, ['giant', 'clump'])
+    : scrap ? made('sand', scrapGeometry, OWN) : coast ? made('wet', coastGeometry, POSTS) : fair ? made('wet', undefined, RIDES) : rails ? made('mesa', (kind, v) => plantGeometry(kind, v, phone, phone), ['pole', 'signal'], phone ? { patch: 350, shapes: 1, flat: ['bush'] } : {}) : made(hell ? 'basalt' : sand ? 'strata' : undefined, undefined, hasLand() ? GROWN : []);
+  const woods = hasLand() && props.some((p) => GROWN.includes(p.kind)) ? new Trees(props.flatMap((p) => (GROWN.includes(p.kind) ? [grown(p, shade)] : [])), { fine: phone ? 22 : lush ? 60 : grand ? 46 : thick ? 28 : 22, reach: Math.min(view.trees, 650), tint: new THREE.Color(1.25, 1.3, 0.45) }) : null;
   const strips = buildStrips(track);
   /** The place of each tree in `woods`. */
   const tree = new Map(props.flatMap((p, i) => (GROWN.includes(p.kind) ? [i] : [])).map((i, k) => [i, k]));
@@ -178,7 +181,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
       around: (eye) => {
         sky.position.set(eye.x * 0.8, 0, eye.z * 0.8);
         // Far away, the plants are only a few pixels high, and there are better things to draw.
-        for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(eye) < (SMALL.includes(m.name) ? view.bushes : view.things);
+        for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(eye) < far(m.name);
       },
       tick: (t, camera) => {
         water?.tick(t);
@@ -201,7 +204,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
       add: [sky, ground, water.mesh, buildPiste(track, undefined, undefined, undefined, false), ...things.add, ...(turf ? [turf.group] : [])], small: [...things.glow, ...(turf ? [turf.group] : [])], turf, water, sky, foot: things.foot, fell: things.fell, arrive: () => {},
       around: (eye) => {
         sky.position.copy(eye);
-        for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(eye) < (UNDERGROWTH.includes(m.name) ? view.under : view.trees);
+        for (const m of scenery.group.children as THREE.InstancedMesh[]) m.visible = m.boundingSphere!.distanceToPoint(eye) < far(m.name);
       },
       tick: (t, camera) => {
         water.tick(t);
