@@ -441,6 +441,8 @@ export const TEXT = {
     raceAgain: 'Go again',
     // What comes next, and when
     nextGame: 'Next fight',
+    /** While people pick: how long they still can. */
+    pickIn: (seconds: number) => `Time to pick: ${seconds}`,
     nextIn: (what: string, seconds: number) => `${what} in ${seconds}`,
     isNext: (what: string) => `Next: ${what}`,
   },

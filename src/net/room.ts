@@ -13,7 +13,7 @@ import { isMap, mapAfter, modeOn, trackOf, type MapId, type Mode } from '../sim/
 import { newSeed } from '../sim/weather';
 import { teamed, teamOf } from '../sim/teams';
 import { PACE, type VehicleKind } from '../sim/vehicle';
-import { choicesAfter, LONGEST_PLAN, planFrom, sameGame, winner, type Ballot, type Choice } from './ballot';
+import { BUILDS as BUILD_TIME, choicesAfter, LONGEST_PLAN, PICKS, planFrom, sameGame, winner, type Ballot, type Choice } from './ballot';
 import { isFace, type Face } from './faces';
 import { Pace } from './pace';
 import { address, BUILD, clean, isKind, MAX_AGE, PEOPLE, readMine, writeNews, type Ask, type Mine, type Tell, type Watching } from './wire';
@@ -38,6 +38,8 @@ export interface Player {
   face: Face | '';
   /** They have picked their vehicle for the next race. */
   ready: boolean;
+  /** They are changing something, or have just come, so the next race of their party does not start by itself. */
+  holds: boolean;
   /** Whether they watch the others after their own race. The room waits for them then. */
   watch: Watching;
   /** Which choice of the ballot they want, or -1. */
@@ -95,13 +97,13 @@ const AWAY = 8000;
 /** How long everybody in an open match has to pick a vehicle. */
 const PICK = 20_000;
 /** Once everybody in a party is ready, they can still change their mind for this long. */
-const SET = 5000;
-/** How long people in a party should take at most, from the first one who is ready or from the end of a race. After that the room still waits for them. */
-const HURRY = 30_000;
-/** How long the results of an open match stay up before the next race starts by itself. */
-const REST = 30_000;
+const SET = BUILD_TIME.own * 1000;
+/** How long people in a party should take at most, from the first one who is ready or from the end of a race. Before their first race the room still waits for them after that. */
+const HURRY = PICKS * 1000;
 /** The vote is over this long before the next race, so that every page has time to build the map. */
-const BUILDS = 10_000;
+const BUILDS = BUILD_TIME.open * 1000;
+/** How long the results of an open match stay up before the next race starts by itself. */
+const REST = PICKS * 1000 + BUILDS;
 /** Once everybody has voted, they can still change their mind for this long. */
 const SURE = 3000;
 /** Whoever comes into an open match while the time runs has at least this long to pick a vehicle, but the others never wait more than so much longer for that. */
@@ -144,6 +146,10 @@ export class Room {
   private doneAt: number | null = null;
   /** When the next race starts. In an open match that is a while after somebody has come, or after the end of the last race. In a party it is a moment after everybody is ready. */
   private goAt: number | null = null;
+  /** After a race of a party: when the next one starts by itself, unless somebody holds it up. */
+  private dueAt: number | null = null;
+  /** What the countdown of a party runs for: all are ready, or their time to pick runs out. */
+  private why: 'ready' | 'due' | null = null;
   /** When the clock of a party runs out, and whether people have been told that it has. */
   private hurryAt: number | null = null;
   private rung = false;
@@ -222,6 +228,7 @@ export class Room {
   private changes(p: Player): boolean {
     if (this.race || this.open) return false;
     p.ready = false;
+    p.holds = true;
     return true;
   }
 
@@ -301,6 +308,7 @@ export class Room {
     const faces = this.players.map((p) => p.face);
     // Somebody whose connection is gone keeps their word, but until they are back the party waits for them.
     const ready = this.players.map((p) => p.ready && (this.open || !!p.send));
+    const holds = this.players.map((p) => this.dueAt !== null && (p.holds || !p.send));
     const watching = this.players.map((p) => p.watch === 'watch');
     const { left, clock, racing } = this;
     const match = this.open ? this.code : null;
@@ -309,7 +317,7 @@ export class Room {
     const turn = this.planned ? this.turn : 0;
     const late = (this.toldLate = this.joinable);
     const spare = this.spare.map((r) => r.id);
-    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && this.returns(p, spare), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, watching, left, clock, map: this.map, mode: this.mode, bots: this.bots, harm: this.rule, ballot, plan, turn, seats: crew, build: BUILD }));
+    this.players.forEach((p, you) => this.tell(p, { t: 'room', code: p.party, match, mates: this.players.map((q) => q.party === p.party), late: late && this.returns(p, spare), busy: this.busy && this.goAt !== null, token: p.token, you, racing, kinds, names, faces, gears, ready, holds, watching, left, clock, map: this.map, mode: this.mode, bots: this.bots, harm: this.rule, ballot, plan, turn, seats: crew, build: BUILD }));
   }
 
   /** Lets somebody in, or back in when they bring the token that they were given before. Returns null when the room is full. */
@@ -317,7 +325,7 @@ export class Room {
     let p = this.players.find((q) => q.token === token);
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
-      p = { token: fresh(), party, own: null, kind, name: '', gear: {}, fits: {}, face: '', ready: false, watch: 'no', vote: -1, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null, movedAt: 0, pace: new Pace(), ping: null, pingFrom: null };
+      p = { token: fresh(), party, own: null, kind, name: '', gear: {}, fits: {}, face: '', ready: false, holds: true, watch: 'no', vote: -1, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null, movedAt: 0, pace: new Pace(), ping: null, pingFrom: null };
       this.players.push(p);
       this.stirred = true;
       this.hold();
@@ -348,7 +356,7 @@ export class Room {
   /** A whole party comes from another room. */
   take(party: Player[]): void {
     this.players.push(...party);
-    for (const p of party) Object.assign(p, { ready: false, vote: -1 });
+    for (const p of party) Object.assign(p, { ready: false, holds: true, vote: -1 });
     this.stirred = true;
     if (party.some((p) => p.send)) this.emptyAt = Infinity;
     this.hold();
@@ -522,10 +530,7 @@ export class Room {
     p.send = null;
     p.lostAt = this.now();
     if (this.players.every((q) => !q.send)) this.emptyAt = this.now();
-    if (!this.open && !this.race && p.ready) {
-      this.gate();
-      this.tellRoom();
-    }
+    if (!this.open && !this.race && (this.gate() || p.ready)) this.tellRoom();
   }
 
   hear(token: string, data: Ask | Uint8Array, from?: Send): void {
@@ -581,8 +586,15 @@ export class Room {
       // Whoever has finished or is out can be ready before the others are there.
       if (this.race ? !this.through(p) : this.open && this.goAt === null) return;
       p.ready = data.on !== false;
+      p.holds = !p.ready;
       if (p.ready) p.watch = 'no';
       if (p.ready && !this.race) this.hurry();
+      this.gate();
+      this.tellRoom();
+    } else if (data.t === 'hold') {
+      if (this.open || this.race) return;
+      p.holds = !!data.on;
+      if (p.holds) p.ready = false;
       this.gate();
       this.tellRoom();
     } else if (data.t === 'pit') {
@@ -599,6 +611,7 @@ export class Room {
       if (data.t === 'back' && data.seed !== undefined && this.race && p.id >= 0 && data.seed !== this.seed) return;
       // They want to change something first.
       p.ready = false;
+      p.holds = true;
       this.quit(p);
       if (data.t === 'leave') {
         this.players.splice(this.players.indexOf(p), 1);
@@ -658,17 +671,25 @@ export class Room {
     return true;
   }
 
-  /** A party waits until everybody in it is ready, also for somebody whose connection was lost just now. The answer is whether that has changed anything. */
+  /**
+   * A party waits until everybody in it is ready, also for somebody whose connection was lost just now. After a race it only waits for whoever is changing
+   * something, and starts by itself when the time to pick is over. The answer is whether that has changed anything.
+   */
   private gate(): boolean {
     if (this.open || this.race) return false;
-    const all = this.size > 0 && this.players.every((p) => p.ready && p.send);
-    if (all === (this.goAt !== null)) return false;
+    const here = this.size > 0 && this.players.every((p) => p.send);
+    const why = here && this.players.every((p) => p.ready) ? 'ready' : here && this.dueAt !== null && !this.players.some((p) => p.holds) ? 'due' : null;
+    if (why === this.why) return false;
+    const { goAt } = this;
+    this.why = why;
     this.busy = false;
-    if (all) {
+    if (why === 'ready') {
       this.closeVote();
       // Nobody can change the mind of somebody who is alone.
       this.count(this.size > 1 ? SET : 0);
-    } else this.goAt = null;
+      if (goAt !== null) this.goAt = Math.min(goAt, this.goAt!);
+    } else if (why === 'due') this.count(Math.max(SET, this.dueAt! - this.now()));
+    else this.goAt = null;
     return true;
   }
 
@@ -706,17 +727,17 @@ export class Room {
     const all = here.length > 0 && here.every((p) => p.vote >= 0);
     this.sureAt = all ? this.sureAt ?? now + SURE : null;
     const sure = this.sureAt !== null && now >= this.sureAt;
-    if (!sure && (this.goAt === null || this.goAt - now > BUILDS)) return;
+    if (!sure && (this.goAt === null || this.goAt - now > (this.open ? BUILDS : SET))) return;
     this.closeVote();
-    // There is nothing left to wait for.
-    if (sure && this.goAt !== null) this.goAt = Math.min(this.goAt, now + BUILDS);
+    // There is nothing left to wait for. Friends may still want another vehicle, and say themselves when they are ready.
+    if (sure && this.open && this.goAt !== null) this.goAt = Math.min(this.goAt, now + BUILDS);
     this.tellRoom();
   }
 
   private start(): void {
     this.closeVote();
     this.busy = false;
-    this.goAt = this.hurryAt = null;
+    this.goAt = this.hurryAt = this.dueAt = this.why = null;
     for (const p of this.players) Object.assign(p, { ready: false, watch: 'no' });
     this.doneAt = null;
     this.seed = newSeed(this.stormy);
@@ -920,7 +941,7 @@ export class Room {
     for (const p of done) this.tell(p, { t: 'awards', awards });
   }
 
-  /** Ends the race. In an open match the next one starts by itself a while later. Until the vote is over, that is the same game on its next map. */
+  /** Ends the race. The next one starts by itself a while later, but in a party not while somebody is changing something. Until the vote is over, that is the same game on its next map. */
   end(): void {
     for (const p of this.players) {
       if (p.id >= 0) this.tell(p, { t: 'end' });
@@ -936,9 +957,15 @@ export class Room {
     } else this.map = mapAfter(this.map, this.mode);
     this.idle = this.stirred ? 0 : this.idle + 1;
     this.stirred = false;
-    this.goAt = null;
+    this.goAt = this.why = null;
     this.hurry();
-    if (this.open && this.idle < ASLEEP) this.count(REST);
+    // Whoever is busy with something says so again when they hear of this.
+    for (const p of this.players) p.holds = false;
+    if (this.idle < ASLEEP) {
+      if (this.open) this.count(REST);
+      else this.dueAt = this.now() + PICKS * 1000 + (this.ballot ? SET : 0);
+    }
+    this.gate();
     this.tellRoom();
   }
 
