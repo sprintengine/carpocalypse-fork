@@ -382,7 +382,7 @@ export const TEXT = {
   pit: { sign: 'PIT' },
   /** The rival of this player, and the price on the head of whoever has wrecked the most others. */
   hunt: {
-    placed: (money: string) => `A ${money} bounty was just placed on your head`,
+    placed: (money: string) => `${money} bounty on you`,
     // On the results
     beaten: (money: string, who: string) => `${money} for crushing ${who}`,
     bounties: (money: string) => `${money} in bounties`,
