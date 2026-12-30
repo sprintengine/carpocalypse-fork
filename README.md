@@ -108,7 +108,8 @@ because a landing at the wrong angle costs speed.
 Blue strips on the road give a short burst of speed. Orange ones lie before the widest jumps, and push a car much harder. You also earn a boost of your own by
 driving boldly: with long jumps, long slides, close passes and by ramming people. A truck's boost lasts longer, and a
 bike's is short but much faster. The tanker carries the most of all. You choose when to use it, and a
-ram with the boost on hits twice as hard. Bots do that too, and they go for people first. The first
+ram with the boost on hits twice as hard. Bots do that too, and it makes no difference to them who is a person. They earn all of their boost, as you do. In
+Capture the Flag and King of the Hill everybody's boost also fills up slowly by itself, because some jumps need it. The first
 three end up on a podium, beside awards for things like the longest jump.
 
 In a race a bomb comes from the road, where it glows green, or from the bomb rack, which carries two. In games without things to pick up everybody has one for the whole round. Dropping it costs no boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
@@ -163,7 +164,7 @@ from the other side, so that whoever they hit goes over the edge, and nobody but
 Ram a bot or blow it up, and it may want revenge. An angry face pops up above it, and for a while it drives harder and is only after you,
 even if both of you go over the edge. It waits for you when you are behind, and it is content once you are a wreck. In an easy game bots
 drive further from the limit, wait for you when they are ahead, ram only when it is too good a chance to miss, and never want revenge. In Carnage they wait for nobody, go to the limit in bends and
-use their boost as soon as they can, except near trees, bumpers and disasters and in Tanker Heist, and in a plain race keep most of their special moves for people instead of each other.
+use their boost as soon as they can, except near trees, bumpers and disasters and in Tanker Heist, and in a plain race keep most of their special moves for a few rivals.
 
 Under the maps you pick how hard the bots play: Easy, Medium, Hard or Carnage. A party does that where it picks its games.
 Medium and Hard lie between the other two in how close to the limit the bots drive, how soon they use their boost, bombs and special moves, and how easily they ram somebody or want revenge. In a plain race

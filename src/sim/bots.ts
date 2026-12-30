@@ -273,14 +273,14 @@ export class Bots {
     return Math.sign((q.z - p.z) * p.tx - (q.x - p.x) * p.tz) * (p.half - 3.5);
   }
 
-  /** Whether somebody is close behind a bot that has a bomb for them. It keeps the bomb while it is short of boost itself. They do it to people more often than to each other, and the cunning ones do it most. Nobody waits for a better moment who has to keep `bars` behind them, or who is about to go out. */
+  /** Whether somebody is close behind a bot that has a bomb for them. It keeps the bomb while it is short of boost itself. Each of them has a few rivals for whom it does so, people and other bots alike, and the cunning ones do it most. Nobody waits for a better moment who has to keep `bars` behind them, or who is about to go out. */
   private chased(r: Racer, bars: Racer | null): boolean {
     const now = !!bars || this.race.rules?.marked === r;
     const rest = now ? 0 : (28 - 16 * (r.mind?.sly ?? 0.4)) * between(this.race.bite, 2, 1);
     if (!r.armed || r.fuel < 0.4 || r.dropped < rest || !r.bot || r.vehicle.speed < 12) return false;
     const { pos, fwd } = r.vehicle;
     return this.race.racers.some((o) => {
-      if (!this.race.foes(r, o) || (bars ? o !== bars : !now && o.bot && (o.id + r.id) % 4) || !o.vehicle.crewed) return false;
+      if (!this.race.foes(r, o) || (bars ? o !== bars : !now && (o.id + r.id) % 4) || !o.vehicle.crewed) return false;
       const way = o.vehicle.pos;
       const [dx, dy, dz] = [way.x - pos.x, way.y - pos.y, way.z - pos.z];
       const back = -(dx * fwd.x + dz * fwd.z);

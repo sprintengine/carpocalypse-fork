@@ -1,4 +1,6 @@
 import { beforeAll, expect, test } from 'vitest';
+import { fitOf } from '../src/sim/addons';
+import { CAST } from '../src/sim/cast';
 import { mapsFor, trackOf, type MapId, type Mode } from '../src/sim/maps';
 import { DT, initPhysics, Race } from '../src/sim/race';
 import { newSeed, STRIKES, WEATHER } from '../src/sim/weather';
@@ -194,14 +196,8 @@ test('it stays dry inside the tunnels of the coast, but not beside them', () => 
   r.dispose();
 });
 
-test('bots on soft tyres bring chains for a slippery road, and not for one that is hardly worse', () => {
-  const fits = (map: MapId): (string | null | undefined)[] => {
-    const r = find(map);
-    const pits = r.racers.filter((q) => q.vehicle.fit.tyres === 'soft').map((q) => q.vehicle.fit.pit);
-    expect(r.weather!.slippery).toBe(map === 'runaway');
-    r.dispose();
-    return pits;
-  };
-  expect(fits('runaway').every((p) => p === 'chained')).toBe(true);
-  expect(fits('stormcoast')).not.toContain('chained');
+test('bots bring no spare that nobody picked for them, not even for a slippery road', () => {
+  const r = find('runaway');
+  for (const q of r.racers.filter((o) => o.mind)) expect(q.vehicle.fit.pit).toBe(fitOf(q.mind!, q.vehicle.kind, CAST.indexOf(q.mind!)).pit);
+  r.dispose();
 });

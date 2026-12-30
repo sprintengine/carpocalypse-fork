@@ -431,9 +431,10 @@ export class Menu {
     const { move, does } = (gear.move ? TEXT.others : TEXT.vehicles)[this.kind];
     name.textContent = move;
     $('#does').replaceChildren(name, ` - ${does}`);
-    const { speed, grip } = stats(this.kind, gear);
+    const mode = this.lobby?.mode ?? this.pick.mode;
+    const { speed, grip } = stats(this.kind, gear, mode);
     document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${[speed, grip, weight(this.kind)][i]}%`));
-    this.workshop.write(this.lobby?.mode ?? this.pick.mode);
+    this.workshop.write(mode);
     // In a convoy, whoever came first keeps their vehicle, so the others see their picture on it. During a race nobody knows yet whether the next one is a convoy.
     const theirs = this.lobby?.seats && this.lobby.mode === 'convoy' && !this.lobby.racing ? gone(this.lobby.seats, this.lobby.kinds, this.lobby.you) : null;
     for (const b of document.querySelectorAll<HTMLElement>('#picks [data-kind]')) {
