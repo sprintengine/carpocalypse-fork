@@ -215,6 +215,18 @@ test('the next race of a party waits for a lost connection, and starts sooner wh
   expect(other.people[0].room().left).toBe(5000);
 });
 
+test('whoever comes to the results last has time to look at them, also when there is nothing to vote for', () => {
+  const { people: [a, b], run, finish } = party(2);
+  a.ask({ t: 'add', map: 'ember', mode: 'flags' });
+  for (const p of [a, b]) p.ask({ t: 'ready' });
+  run(5.1);
+  finish();
+  b.ask({ t: 'hold', on: true });
+  run(60);
+  b.ask({ t: 'hold', on: false });
+  expect(a.room()).toMatchObject({ left: 15_000, ballot: null });
+});
+
 test('everybody sees all who hold the party up, also when their connection goes', () => {
   const { h, people: [a, b, c], run } = after(3);
   b.ask({ t: 'back' });

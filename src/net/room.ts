@@ -695,8 +695,8 @@ export class Room {
       // Nobody can change the mind of somebody who is alone.
       this.count(this.size > 1 ? SET : 0);
       if (goAt !== null) this.goAt = Math.min(goAt, this.goAt!);
-      // Whoever has held it up until now may want to vote as well.
-    } else if (why === 'due') this.count(Math.max(SET + (this.ballot?.chosen === null ? ARRIVE : 0), this.dueAt! - this.now()));
+      // Whoever has held it up until now may want to vote as well, or has only just got to the results.
+    } else if (why === 'due') this.count(Math.max(SET + (this.ballot && this.ballot.chosen !== null ? 0 : ARRIVE), this.dueAt! - this.now()));
     else this.goAt = null;
     return true;
   }

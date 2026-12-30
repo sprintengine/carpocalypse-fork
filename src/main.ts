@@ -409,7 +409,7 @@ function mode(m: 'menu' | 'race' | 'results', again = false): void {
     else {
       rest = REST;
       [offers, wish, sure] = [choicesAfter(raced), -1, false];
-      waits = false;
+      waits = detained = false;
     }
     // During the race it had to wait. The points have been paid by now.
     if (link && menu.lobby) outdated(menu.lobby.code, menu.lobby.build);
@@ -498,6 +498,8 @@ menu.plan.onBots = (to) => {
 menu.plan.onHarm = (to) => link?.pickHarm(to);
 /** They have pressed Wait! on the results, so only Ready lets the party go on. */
 let waits = false;
+/** They have opened the settings while they finish a race that the room has ended. */
+let detained = false;
 /** When the server last heard that somebody here is busy, or is done. Its answer takes a moment. */
 let heldAt = -Infinity;
 /** Whoever goes to change something is not ready, so that a party cannot start its race behind their back. After a race that would also happen by itself. */
@@ -507,8 +509,10 @@ function hold(): void {
   if (l?.match !== null || !link || (current === 'race' && l.racing)) return;
   if (l.ready[l.you]) link.ready(false);
   // Others may hold it up already, and still everybody should see who does.
-  else if (!l.racing && !l.holds?.[l.you] && (l.left !== null || l.holds?.some(Boolean))) link.hold(true);
-  else return;
+  else if (!l.racing && !l.holds?.[l.you] && (l.left !== null || l.holds?.some(Boolean))) {
+    link.hold(true);
+    detained = current === 'race';
+  } else return;
   heldAt = performance.now();
 }
 /** Keeps the server up to date about that, however the settings were opened or closed. Whoever only looks at the results holds nobody up. Call it once per frame. */
@@ -516,8 +520,9 @@ function mind(now: number): void {
   if (now - heldAt < 1000) return;
   if (changing()) return hold();
   const l = menu.lobby;
-  if (current !== 'results' || waits || !link || l?.match !== null || l.racing || !l.holds?.[l.you]) return;
+  if ((current === 'results' ? waits : current !== 'race' || !detained) || !link || l?.match !== null || l.racing || !l.holds?.[l.you]) return;
   link.hold(false);
+  detained = false;
   heldAt = now;
 }
 const changing = (): boolean => (current === 'menu' && menu.screen !== 'room' && menu.screen !== 'home') || !!settings?.open || plate.open;
