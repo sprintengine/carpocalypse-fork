@@ -3,7 +3,7 @@ import { clamp, lerp } from './noise';
 import type { Race, Racer } from './race';
 import type { Post, Sample } from './track';
 import type { Boost } from './boosts';
-import { TOP, type Bite } from './cast';
+import { between, TOP } from './cast';
 import { CALM, Hunts, ICE } from './hunt';
 import { Line } from './line';
 import { Quick } from './quick';
@@ -17,7 +17,7 @@ const PUSH = 1.05;
  * How they drive apart from the racing line. `bends` is how fast they turn into a branch and out of it, compared with what is safe. Of their boost they save
  * the part `keep`, and `room` is how fast the road ahead has to be before they use it, compared with their top speed.
  */
-const DRIVE: { bends: number; save: Record<Bite, { keep: number; room: number }> } = { bends: 1.35, save: { easy: { keep: 0.25, room: 1 }, carnage: { keep: 0.05, room: 0.8 } } };
+const DRIVE = { bends: 1.35, save: { easy: { keep: 0.25, room: 1 }, carnage: { keep: 0.05, room: 0.8 } } };
 /**
  * How they judge a bend with the car that everybody drives: how much of the tyres they use, how much less of it on ice, how much of it
  * on a narrow road, how hard they brake in m/s², how many seconds they need to begin with that, and how fast they go beside somebody and with a wheel gone.
@@ -70,9 +70,9 @@ export class Bots {
 
   pickBranches(r: Racer): void {
     const heavy = isBig(r.vehicle.kind) ? 0.3 : 0.55;
-    // Everybody takes a shortcut now and then, but in carnage they know which ones are worth it.
+    // Everybody takes a shortcut now and then, but the harder they play, the better they know which ones are worth it.
     const quick = Quick.of(this.race.track);
-    const worth = (loses: number, s: number): number => (this.race.bite === 'easy' || (s < CHOICE.crowd && this.race.time < CALM) ? 1 : Math.max(CHOICE.least, Math.exp(-loses / CHOICE.gain)));
+    const worth = (loses: number, s: number): number => (s < CHOICE.crowd && this.race.time < CALM ? 1 : between(this.race.bite, 1, Math.max(CHOICE.least, Math.exp(-loses / CHOICE.gain))));
     const { net } = this.race.track;
     if (net) {
       // For every place, the number of the road to take from there.
@@ -258,6 +258,11 @@ export class Bots {
     return most;
   }
 
+  /** How fast they may go now, to be slow enough for every bend ahead. */
+  safe(r: Racer): number {
+    return this.pace(r, this.hunts.hold(r), Math.max(0, r.vehicle.speed));
+  }
+
   /** The side of the main road from which a bot turns into the branch that it wants, once that is near. */
   private towards(r: Racer): number | undefined {
     const { track } = this.race;
@@ -271,7 +276,7 @@ export class Bots {
   /** Whether somebody is close behind a bot that has a bomb for them. It keeps the bomb while it is short of boost itself. They do it to people more often than to each other, and the cunning ones do it most. Nobody waits for a better moment who has to keep `bars` behind them, or who is about to go out. */
   private chased(r: Racer, bars: Racer | null): boolean {
     const now = !!bars || this.race.rules?.marked === r;
-    const rest = now ? 0 : (28 - 16 * (r.mind?.sly ?? 0.4)) * (this.race.bite === 'easy' ? 2 : 1);
+    const rest = now ? 0 : (28 - 16 * (r.mind?.sly ?? 0.4)) * between(this.race.bite, 2, 1);
     if (!r.armed || r.fuel < 0.4 || r.dropped < rest || !r.bot || r.vehicle.speed < 12) return false;
     const { pos, fwd } = r.vehicle;
     return this.race.racers.some((o) => {
@@ -456,7 +461,9 @@ export class Bots {
     // Beside somebody else there is no room for a slide.
     const beside = !r.fury && this.race.racers.some((o) => o !== r && !o.vehicle.ghost && Math.abs(o.vehicle.pos.y - pos.y) < 4 && Math.hypot(o.vehicle.pos.x - pos.x, o.vehicle.pos.z - pos.z) < CROWDED.near);
     const crowded = beside && this.race.time < CROWDED.time;
-    const save = DRIVE.save[danger < Infinity || this.careful(r) ? 'easy' : this.race.bite];
+    const level = danger < Infinity || this.careful(r) ? 'easy' : this.race.bite;
+    const { easy, carnage } = DRIVE.save;
+    const save = { keep: between(level, easy.keep, carnage.keep), room: between(level, easy.room, carnage.room) };
     // A road that is wet or white all over makes every bend slower.
     const wet = this.race.weather?.pace(r) ?? 1;
     const bends = crowded ? CROWDED.bends : DRIVE.bends;
@@ -521,8 +528,8 @@ export class Bots {
   }
 
   /**
-   * How much each bot gives. Everybody has the same car, so this only changes how close to its limit they drive. In an easy race
-   * they never go all the way, and take it easier still in front of the leading person.
+   * How much each bot gives. Everybody has the same car, so this only changes how close to its limit they drive. Only in
+   * carnage they go all the way, and in an easy race they take it easier still in front of the leading person.
    */
   help(): void {
     const { racers, bite, rules } = this.race;
