@@ -3,7 +3,9 @@ import { BITES } from '../src/sim/cast';
 import { Line } from '../src/sim/line';
 import { trackOf } from '../src/sim/maps';
 import { DT, initPhysics, Race, type Racer } from '../src/sim/race';
+import { RIDE } from '../src/sim/ride';
 import type { VehicleKind } from '../src/sim/vehicle';
+import { HEFT, SADDLE } from '../src/sim/weight';
 
 vi.setConfig({ testTimeout: 60_000 });
 beforeAll(initPhysics);
@@ -31,6 +33,25 @@ test('in a race the bots have exactly the car that people have, on both difficul
     check();
     for (const r of [bots[3], people[bots[3].vehicle.kind]]) r.finishedAt = 40;
     check();
+    race.dispose();
+  }
+});
+
+test.each([['flags', 'ember'], ['hill', 'frost'], ['infected', 'dunes'], ['heist', 'scrapyard'], ['convoy', 'snowpark']] as const)('in %s the bots have the car that people have, too', (mode, map) => {
+  for (const bite of BITES) {
+    const race = new Race(trackOf(map), ['jeep', 'bike'], 3, undefined, undefined, bite, mode);
+    expect(race.racers.some((r) => r.bot)).toBe(true);
+    for (let i = 0; i < 90; i++) {
+      race.step();
+      for (const { vehicle: v, ...r } of race.racers) {
+        const what = `${v.kind}, bot: ${r.bot}, in ${bite}`;
+        expect(v.pro, what).toBe(v.kind !== 'bike');
+        expect(v.ride, what).toBe(v.kind === 'bike' ? RIDE : null);
+        expect(v.weight, what).toBe(v.kind === 'bike' ? SADDLE : HEFT);
+        // Whoever is infected is faster, bot or not, and in Convoy everybody helps whoever is behind.
+        if (mode !== 'infected') expect(v.boost, what).toBe(1);
+      }
+    }
     race.dispose();
   }
 });

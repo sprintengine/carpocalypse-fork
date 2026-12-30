@@ -1,3 +1,4 @@
+import { steerAt } from './arc';
 import type { Bots } from './bots';
 import { Escorts, GUARDS } from './escorts';
 import type { Crossing } from './haul';
@@ -27,8 +28,8 @@ const SORTS = 0.4;
 const STAY = { usual: 2, first: 3, late: 1, far: 70 };
 /** Whom an attacker goes for: the nearest tanker, where the leading one counts as so many metres nearer, the one that they are after already as `keeps`, and one that a teammate is after as `mates` further. */
 const PICK = { first: 60, keeps: 35, mates: 45 };
-/** Whoever has leaned on a tanker for `lean` seconds backs off, until there are `room` metres for a run-up or `long` seconds are over. They boost into it from `run` metres away. */
-const OFF = { lean: 0.3, room: 17, long: 3.2, run: 26 };
+/** Whoever has leaned on a tanker for `lean` seconds backs off, until there are `room` metres for a run-up or `long` seconds are over. They boost into it from `run` metres away, once it is in front of them: 1 is right ahead, and 0 beside them. */
+const OFF = { lean: 0.3, room: 17, long: 3.2, run: 26, faces: 0.95 };
 
 /** Drives the bots of a heist: each tanker down the main road, some of its team with it as `Escorts` says, and the others against the tankers of the other teams, from behind, from in front and from the side. */
 export class Ambush {
@@ -138,9 +139,15 @@ export class Ambush {
     if (this.offs[id] > 0) this.back(r, t);
     else {
       this.raging(r, t, () => this.bots.drive(r));
-      if (gap > 0 && gap < OFF.run && v.grounded && v.speed > 12 && r.fuel > 0.08 && Math.abs(c.steer) < 0.4) Object.assign(c, { throttle: 1, brake: 0, boost: true });
+      if (gap > 0 && gap < OFF.run && v.grounded && v.speed > 12 && r.fuel > 0.08 && this.faces(r, t)) Object.assign(c, { throttle: 1, brake: 0, boost: true });
     }
     c.move = this.fires(r, this.race.moves.target(r));
+  }
+
+  /** Whether somebody is right in front of them. */
+  private faces({ vehicle: v }: Racer, { vehicle: { pos } }: Racer): boolean {
+    const way = sub(pos, v.pos);
+    return dot(way, v.fwd) > Math.hypot(way.x, way.z) * OFF.faces;
   }
 
   /** Lets go of a tanker and falls back beside its way, until there is room for a run-up. */
@@ -243,7 +250,7 @@ export class Ambush {
       const k = far / Math.max(14, v.speed + 6);
       const [ax, az] = [way.x + vel.x * k, way.z + vel.z * k];
       const angle = Math.atan2(az * v.fwd.x - ax * v.fwd.z, ax * v.fwd.x + az * v.fwd.z);
-      if (Math.abs(angle) < 1.2) Object.assign(c, { steer: clamp(angle * 2.6, -1, 1), throttle: 1, brake: 0 });
+      if (Math.abs(angle) < 1.2) Object.assign(c, { steer: steerAt(v, ax, az), throttle: 1, brake: 0 });
     }
     if (v.grounded && left > 30) c.throttle = 1;
     if (left < CROSS.boost && r.fuel > 0.1 && v.speed > 14) c.boost = true;

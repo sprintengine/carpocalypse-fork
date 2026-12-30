@@ -1,12 +1,11 @@
 import { clamp, lerp } from './noise';
 
 /**
- * How everybody rides a bike in a race, and people everywhere. The front wheel steers it round slow bends without any slide. Going fast, a bend on the gas takes hold from the
+ * How everybody rides a bike, bots as well. The front wheel steers it round slow bends without any slide. Going fast, a bend on the gas takes hold from the
  * back tyre, so the back comes out. The rider holds the nose, so that it never snaps back when they let go.
- * In the arena games the bots still ride in the simpler way that is in `vehicle.ts`.
  */
 export interface Ride {
-  /** How well both tyres hold, compared with those of the bots. */
+  /** How well both tyres hold, compared with those of a car. */
   grip: number;
   /** How tightly it turns in slow bends, compared with normal. */
   turn: number;

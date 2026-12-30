@@ -1,10 +1,11 @@
+import { steerAt } from './arc';
 import type { Bots } from './bots';
 import type { Heist } from './heist';
 import type { Tank } from './tank';
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
 import { besides } from './shove';
-import { dot, sub, type V3 } from './vec';
+import { dot, sub } from './vec';
 
 /** Without this, the bots only drive along the same road as the tanker of their team. The balance check turns it off to find out what they are good for. */
 export const GUARDS = { on: true };
@@ -123,17 +124,11 @@ export class Escorts {
     // They steer for a point ahead of their place, so that they come up to it straight.
     const on = 4 + v.speed * 0.22;
     const at = (k: 'x' | 'z'): number => w.pos[k] + q.fwd[k] * (on - w.spec.half.z - v.spec.half.z) + q.right[k] * side - v.pos[k];
-    this.steer(r, at('x'), at('z'));
+    c.steer = steerAt(v, at('x'), at('z'));
     const want = w.speed + clamp(gap * 1.3, -2, 14) + 2;
     Object.assign(c, { throttle: v.speed < want ? 1 : 0.3, brake: v.speed > want + 4 ? 0.5 : 0, handbrake: false, boost: gap > 7 && r.fuel > 0.15 && Math.abs(c.steer) < 0.3 });
     // The road says nothing about being stuck when the tanker is.
     if (gap < 3) Object.assign(r, { farAt: this.race.time, trouble: Math.min(r.trouble, 1) });
-  }
-
-  private steer({ vehicle: v, controls }: Racer, x: number, z: number): void {
-    const vel: V3 = v.body.linvel();
-    const slip = v.speed > 6 ? Math.atan2(vel.x * -v.fwd.z + vel.z * v.fwd.x, v.speed) : 0;
-    controls.steer = clamp((Math.atan2(x * -v.fwd.z + z * v.fwd.x, x * v.fwd.x + z * v.fwd.z) + slip * 0.4) * 2.6, -1, 1);
   }
 
   /** Goes for an attacker, or drives ahead of the tanker until there is one. */

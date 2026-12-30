@@ -10,25 +10,22 @@ import { mean, percent, seconds, share, spread } from './stats';
 export interface Broken { job: Job; error: string }
 export const isBroken = (m: Match | Broken): m is Broken => 'error' in m;
 
-const CARS: Record<Field, string> = { light: 'bots in light cars only', heavy: 'some bots in the heavy cars of people', addons: 'add-ons by lot' };
+const CARS: Record<Field, string> = { usual: 'only bots', addons: 'add-ons by lot' };
 /** Below this many matches the numbers say too little to change anything for them. */
 const ENOUGH = 200;
 
 export const clock = (s: number): string => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 
-/** How often each kind of vehicle wins, with how many of them there are beside it. In a field with heavy cars those also count by themselves. */
+/** How often each kind of vehicle wins, with how many of them there are beside it. */
 function winners(matches: readonly Match[]): Line[] {
   const won = matches.filter((m) => m.winner !== null);
   if (!won.length) return [{ name: 'wins', value: 'nobody won' }];
   const line = (name: string, fits: (v: Match['grid'][number]) => boolean): Line[] => {
     const grid = mean(won.map((m) => m.grid.filter(fits).length / m.grid.length));
-    if (!grid) return name.startsWith(' ') || name.startsWith('all') ? [] : [{ name, value: matches.some((m) => m.grid.some(fits)) ? 'only there when nobody won' : 'not on the grid' }];
+    if (!grid) return [{ name, value: matches.some((m) => m.grid.some(fits)) ? 'only there when nobody won' : 'not on the grid' }];
     return [{ name, value: `${share(won.filter((m) => fits(m.grid[m.winner!])).length, won.length).padEnd(16)} of the wins, ${percent(grid)} of the grid` }];
   };
-  return [
-    ...KINDS.flatMap((k) => [...line(k, (v) => v.kind === k), ...line(`  heavy ${k}`, (v) => v.kind === k && v.heavy)]),
-    ...line('all heavy cars', (v) => v.heavy),
-  ];
+  return KINDS.flatMap((k) => line(k, (v) => v.kind === k));
 }
 
 /** The times at the line, in a game that has one. In some, not everybody gets there. */

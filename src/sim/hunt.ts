@@ -47,12 +47,13 @@ export class Hunts {
     return r.mind?.temper ?? 0.3;
   }
 
-  /** How well the ground holds somebody, with whatever is on their tyres. */
-  hold(r: Racer): number {
+  /** How well the ground holds somebody, with whatever is on their tyres, or as soon as the oil is off them. */
+  hold(r: Racer, clean = false): number {
     const { x, y, z } = r.vehicle.pos;
     const { track } = this.race;
     const ground = track.tyresAt(x, y, z).grip * (track.map.grip?.(x, z) ?? 1) * r.vehicle.sky;
-    return holdOf(ground, r.vehicle);
+    const { oiled, flat, chained } = r.vehicle;
+    return holdOf(ground, { oiled: clean ? 0 : oiled, flat, chained });
   }
 
   /** For how many seconds from the start they leave each other alone. On a slippery road the crowd needs longer to spread out. */

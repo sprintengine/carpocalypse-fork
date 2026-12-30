@@ -160,7 +160,7 @@ describe('the drive', () => {
     const race = new Race(track, ['tanker'], 3, 1, 1);
     const [me] = race.racers;
     race.time = -0.1;
-    // The bot holds the wheel, but the car has the weight of that of a person.
+    // The bot holds the wheel.
     const { bots } = race as unknown as { bots: { drive: (r: typeof me) => void } };
     me.bot = false;
     // Whoever drives it knows the way: it stays on the main road where another road leaves it slowly.

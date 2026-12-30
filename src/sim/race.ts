@@ -38,7 +38,7 @@ import { Ragdoll } from './ragdoll';
 import { RIDE } from './ride';
 import { ROADS } from './roads';
 import type { Rules } from './rules';
-import { HEFT, LIGHT, SADDLE } from './weight';
+import { HEFT, SADDLE } from './weight';
 import { BURST, Style, type Award, type Way } from './style';
 import { FIGHT, PAINT, startOf, teamed, teamOf, type Teams } from './teams';
 import { Railway } from './railway';
@@ -1030,13 +1030,12 @@ export class Race {
       if (r.ease && !r.ease.step(DT)) r.ease = null;
       if (r.remote) this.catchUp(r);
       else if ((r.bot || r.finishedAt !== null) && !this.taught?.(r)) (this.pilot ?? this.ambush ?? this.bots).drive(r);
-      // In a race everybody has the same car, whoever drives it. In the test yard the player picks how it drives.
+      // Everybody has the same car, whoever drives it. In the test yard the player picks how it drives.
       if (!this.practice) {
-        const own = (!this.contest && !this.rules?.even) || (!r.bot && r.finishedAt === null) || !!this.rules?.heavy(r);
         const bike = r.vehicle.kind === 'bike';
-        r.vehicle.pro = own && !bike;
-        r.vehicle.ride = own && bike ? RIDE : null;
-        const weight = r.vehicle.pro ? HEFT : r.vehicle.ride ? SADDLE : LIGHT;
+        r.vehicle.pro = !bike;
+        r.vehicle.ride = bike ? RIDE : null;
+        const weight = bike ? SADDLE : HEFT;
         // A new weight balances the car anew, so this only happens when it changes.
         if (r.vehicle.weight !== weight) r.vehicle.weight = weight;
       }

@@ -60,7 +60,7 @@ export interface Spot {
 }
 
 /** A boost strip lies on the main road at `s`, or on a branch a number of metres before its jump. */
-export type Strip = { lane: number; top: number; /** Only heavy cars and bikes feel it, which are all of them in a race. Light ones would fly too far. */ heavy?: true } & ({ s: number } | { branch: number; beforeJump: number });
+export type Strip = { lane: number; top: number; /** Only heavy cars and bikes feel it, which are all of them outside the test yard. Light ones would fly too far. */ heavy?: true } & ({ s: number } | { branch: number; beforeJump: number });
 
 /** What a map gets to place its scenery with. */
 export interface Scatter {
