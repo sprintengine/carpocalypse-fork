@@ -447,3 +447,17 @@ test('where the server takes health for a hit, everybody believes it from furthe
   }
   race.dispose();
 });
+
+test.each(['last', 'hardcore'] as const)('in %s no hit takes health, so a truck has to be near there as well', (mode) => {
+  const race = new Race(trackOf('canyon'), ['truck', 'jeep'], 5, 3, undefined, 'carnage', mode);
+  race.time = 60;
+  const [a, b] = race.racers;
+  a.remote = true;
+  for (const [i, [far, struck]] of [[6, 1], [20, 0]].entries()) {
+    a.used = 99;
+    race.events = [];
+    race.moves.hear(a, { uses: i + 1, whom: [b.id], seen: 0 }, false, add(b.vehicle.pos, v3(far, 0, 0)));
+    expect(race.events.filter((e) => e.type === 'struck'), `${far} m`).toHaveLength(struck);
+  }
+  race.dispose();
+});
