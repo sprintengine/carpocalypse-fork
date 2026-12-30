@@ -4,6 +4,7 @@ import { mapsFor, trackOf, type MapId } from '../src/sim/maps';
 import { DT, initPhysics, Race, type Racer } from '../src/sim/race';
 import type { Route } from '../src/sim/track';
 import { add, dot, len, mul, sub, v3 } from '../src/sim/vec';
+import type { VehicleKind } from '../src/sim/vehicle';
 import { HOME, MOBILE, racing } from './network';
 
 vi.setConfig({ testTimeout: 180_000 });
@@ -58,9 +59,9 @@ test('the seed picks the place, except for the big wheel and the train, which ha
 });
 
 /** Somebody races towards the place alone, and it begins at the moment when it would for a leader. Returns whether they were hit. */
-function meets(map: MapId, seed: number, careful: boolean): boolean {
+function meets(map: MapId, seed: number, careful: boolean, kind: VehicleKind = 'jeep'): boolean {
   const track = trackOf(map);
-  const race = new Race(track, ['jeep'], seed, 3);
+  const race = new Race(track, [kind], seed, 3);
   const [c, r] = [race.calamity!, race.racers[0]];
   // The others stay out of the way.
   for (const o of race.racers.slice(1)) [o.finishedAt, o.remote] = [0, true];
@@ -104,6 +105,10 @@ test.each(maps)('a leader who drives on flat out can be hit on %s, and one who l
   // The big wheel is thin and stays on the main road, which has roads beside it, and so does the train. Their own tests put people in their way.
   if (map !== 'carnival' && map !== 'runaway') expect(SEEDS.filter((seed) => meets(map, seed, false)).length).toBeGreaterThan(0);
   expect(SEEDS.filter((seed) => meets(map, seed, true))).toEqual([]);
+});
+
+test.each(['bike', 'buggy', 'truck', 'tanker'] as const)('there is room on the coast road for a careful %s as well', (kind) => {
+  expect(SEEDS.filter((seed) => meets('stormcoast', seed, true, kind))).toEqual([]);
 });
 
 test('the giant tree is solid until it falls, and nothing is left where it stood', () => {
