@@ -6,6 +6,7 @@ import type { Playing } from './playing';
 import type { PuffLook } from './render/fx';
 import { JETS } from './render/vehicles/bike';
 import { PIPES } from './render/vehicles/chopper';
+import { NEAR } from './render/bubbles';
 import { dial, screenNow } from './screen';
 import { FairSign } from './fairsign';
 import { TEXT } from './text';
@@ -44,6 +45,8 @@ const BURNS: readonly Move[] = ['fire', 'ring'];
 /** The same for a disaster: a burning rock. */
 const DOOMED = 'M29 19a10 10 0 1 1-12 14 10 10 0 0 1 12-14zM19 18l9-10M27 16l9-8M32 22l7-6';
 
+/** Nobody laughs at this player for so many seconds after somebody else did. */
+const LAUGHS = 8 * PACE;
 /** What trails behind whoever is infected. */
 const TOXIC: PuffLook = { colour: '#5cff3a', size: 0.7, life: 1.1, alpha: 0.3, grow: 2.2 };
 /** The flames of a boost, dark, bright and hot, for each way to play. */
@@ -61,6 +64,8 @@ export class Effects {
   /** In a heist: a new round begins, and a tanker that this player should watch has blown up at a place. */
   onRound: () => void = () => {};
   onBlown: (at: V3) => void = () => {};
+  /** From when on somebody may laugh at this player again. */
+  private laughsAt = 0;
   /** The stunts of this player in this race. */
   stunts = 0;
   /** Riders who are still in the air. */
@@ -97,6 +102,7 @@ export class Effects {
   /** Gets ready for a race in which this player has this special move. */
   begin(move: Move): void {
     this.stunts = 0;
+    this.laughsAt = 0;
     this.prey = null;
     this.doomed = false;
     this.health = [];
@@ -468,6 +474,7 @@ export class Effects {
       } else if (e.move === 'oil') {
         fx.burst(e.at, 12, 4, 3, { kind: 'drop', colour: '#0b090a', size: 0.2, life: 0.8, alpha: 1, gravity: 12, grow: 0 });
       }
+      if (!demo) this.reacts(e, mine, on);
       if (me || (!demo && e.by === mine)) this.chase.jolt(BURNS.includes(e.move) || e.move === 'oil' ? 0.25 : me ? 0.7 : 0.4);
     } else if (e.type === 'pickup') {
       const colour = { doom: '#a02bff', charge: '#ff2a1a', gold: '#ffb31a', bomb: '#6dff2a' }[e.what];
@@ -503,9 +510,7 @@ export class Effects {
       this.sound.boost(this.heard(e, on) * 0.6);
       if (me) this.chase.jolt(0.4);
     } else if (e.type === 'rage') {
-      actors.rage.show(e.id);
-      // Whoever it is about hears of it, because the bot may be behind them.
-      if (!demo && e.at === mine) this.taunt(race.racers[e.id].mind?.name ?? TEXT.somebody, WORDS.revenge);
+      actors.bubbles.show(e.id, 'angry');
     } else if (e.type === 'wanted') {
       if (me && !demo) this.shout(TEXT.hunt.youWanted, true);
     } else if (e.type === 'bounty') {
@@ -551,6 +556,14 @@ export class Effects {
       fx.burst(v3(p.x, p.y + 0.8, p.z), 16, 3, 4, { kind: 'drop', colour: '#a0683d', size: 0.24, life: 1.4, alpha: 1, gravity: 12, grow: 0 });
       if (!demo && this.camera.position.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) < 50) this.sound.fence(0.8);
     }
+  }
+
+  /** Whoever aims at this player and hits laughs at them, but not all the time, and whoever slips on their oil gets dizzy. */
+  private reacts(e: Extract<RaceEvent, { type: 'struck' }>, mine: number, { race, actors }: Playing): void {
+    if (e.by === mine && e.move === 'oil') actors.bubbles.show(e.id, 'dizzy');
+    if (e.id !== mine || e.move === 'oil' || e.move === 'fire' || race.time < this.laughsAt || actors.list[e.by].model.root.position.distanceTo(this.camera.position) > NEAR) return;
+    this.laughsAt = race.time + LAUGHS;
+    actors.bubbles.show(e.by, 'laughs');
   }
 
   /** Somebody uses their special move. */
@@ -661,11 +674,6 @@ export class Effects {
   /** Shouts at whoever this player has hurt. */
   private wow(way: Way, { race, mine }: Playing): void {
     this.shout(way === 'move' ? WORDS.hit[moveOf(race.racers[mine])] : WORDS.praise[way]);
-  }
-
-  /** Somebody else shouts one of these at this player. */
-  taunt(who: string, words: readonly string[]): void {
-    if (words.length) this.shout(WORDS.says(who, oneOf(words)), true);
   }
 
   /** Puts a word on the screen for a moment, or one of several by lot. A warning is red and stays for longer, and nothing else takes its place. */

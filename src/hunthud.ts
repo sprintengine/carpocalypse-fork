@@ -8,7 +8,6 @@ import { livery } from './render/models';
 import { beaten, RIVAL, rivalOf } from './rival';
 import { racing } from './sim/out';
 import type { Race } from './sim/race';
-import { PACE } from './sim/vehicle';
 import { TEXT } from './text';
 
 const { hunt: WORDS, race: RACE } = TEXT;
@@ -17,8 +16,6 @@ const FLAGS = svg('<path d="M12 43L33 9M36 43L15 9" /><path class="cloth" d="M33
 const TARGET = svg('<circle cx="24" cy="24" r="14" /><path d="M24 4v12M24 32v12M4 24h12M32 24h12" />');
 /** Their signs hang this many metres above them, over their names, and only as far away as `far`. Right behind them they would hide the road. */
 const SIGN = { lift: 4.2, near: 9, far: 260 };
-/** For so many seconds after the start the rival can shout at them. */
-const SAID = 3 * PACE;
 
 /** The pit lane is announced so many metres before it. */
 const AHEAD = 420;
@@ -27,7 +24,6 @@ const AHEAD = 420;
 export class HuntHud {
   readonly rival: number | null;
   private readonly pointers = new Pointers([FLAGS, TARGET]);
-  private said = false;
 
   constructor(race: Race, private readonly mine: number, seed: number, private readonly nameOf: (id: number) => string, faceOf: (id: number) => string) {
     this.rival = rivalOf(race, mine, seed);
@@ -48,8 +44,8 @@ export class HuntHud {
     $('#rival').hidden = $('#wanted').hidden = $('#pit').hidden = true;
   }
 
-  /** Call this once per frame, after the camera has moved. `taunt` lets somebody shout at this player. */
-  tick({ race, eye, actors, after }: Playing, camera: THREE.PerspectiveCamera, taunt: (who: string, words: readonly string[]) => void): void {
+  /** Call this once per frame, after the camera has moved. */
+  tick({ race, eye, actors, after }: Playing, camera: THREE.PerspectiveCamera): void {
     const { rival, mine } = this;
     const { wanted, price } = race.bounty!;
     const me = race.racers[mine];
@@ -59,10 +55,6 @@ export class HuntHud {
       const them = race.racers[rival];
       write('#rival span', race.time < 0 ? cash(RIVAL) : them.outAt !== null ? RACE.out : `${them.place}${RACE.ending(them.place)}`);
       $('#rival').classList.toggle('ahead', them.place < me.place);
-      if (!this.said && race.time > 0.6 * PACE) {
-        this.said = true;
-        if (race.time < SAID) taunt(this.nameOf(rival), WORDS.rival);
-      }
     }
     this.pit(race, me, shown);
     $('#wanted').hidden = wanted === null || !shown;

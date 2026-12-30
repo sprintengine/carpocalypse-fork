@@ -18,7 +18,7 @@ import { FuseModel } from './fuse';
 import { hardcoreOf, type Hardcore } from '../sim/hardcore';
 import type { Alarm } from '../alarm';
 import { FUSE, lastOf } from '../sim/last';
-import { RageBubbles } from './rage';
+import { Bubbles } from './bubbles';
 import { MoveModels, stomp, swing, type Torch } from './moves';
 import { Tracks } from './tracks';
 import { LooseWheels } from './wheels';
@@ -83,7 +83,7 @@ export class Actors {
   readonly list: Actor[];
   private readonly loose: LooseWheels;
   private readonly bombs: BombModels;
-  readonly rage = new RageBubbles();
+  readonly bubbles = new Bubbles();
   private readonly moves: MoveModels;
   private readonly tracks: Tracks | null;
   /** Only in Last One Rolling. */
@@ -98,7 +98,7 @@ export class Actors {
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
     this.bombs = new BombModels(race.bombs.list, !few);
     this.moves = new MoveModels(race, few);
-    this.group.add(this.loose.group, this.bombs.group, this.moves.group, this.rage.group);
+    this.group.add(this.loose.group, this.bombs.group, this.moves.group, this.bubbles.group);
     this.lives = hardcoreOf(race);
     this.heist = heistOf(race);
     this.fuse = lastOf(race) && new FuseModel(!few);
@@ -144,7 +144,7 @@ export class Actors {
     for (const a of this.list) for (const c of a.model.crew) c.mesh.geometry = c.whole;
     this.loose.clear();
     this.bombs.dispose();
-    this.rage.dispose();
+    this.bubbles.dispose();
     this.moves.dispose();
     this.fuse?.dispose();
     free(this.group);
@@ -329,7 +329,7 @@ export class Actors {
     });
     this.loose.tick(dt * PACE);
     this.bombs.draw();
-    this.rage.draw(dt, eye, (id) => this.list[id].model.root.position);
+    this.bubbles.draw(dt, eye, (id) => this.list[id].model.root.position);
     this.moves.draw(t, this.torches());
     const game = lastOf(this.race);
     const last = alarm ? alarm.shown : game?.marked;
