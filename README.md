@@ -91,7 +91,7 @@ Tyre chains, the quick charger and the ram plate are free. The others cost dolla
 The other special moves are twin rockets for the Warhound, which slow down two vehicles ahead, a glide for the Banshee, which stays in the air for much longer, a fire ring for the Reaper, which burns the
 tyres of everyone beside it, a ground slam for the Goliath, which pushes everyone in front of it away, and fire barrels for the Juggernaut, which roll down the road and blow up.
 
-Bots pick what suits their temper. The furious ones ram, carry more bombs and push the engine too far. The calm ones take tyres that hold, a big tank and a repair kit. Tanker Heist does not use add-ons, because everybody drives the same there.
+On Easy and Medium bots drive stock vehicles, without any add-ons. On Hard and Carnage they pick what suits their temper, and in a plain race what has proved best for each of them on that map. The furious ones ram, carry more bombs and push the engine too far. The calm ones take tyres that hold, a big tank and a repair kit. Tanker Heist does not use add-ons, because everybody drives the same there.
 The numbers are in `src/sim/addons.ts`. `npm run balance -- race canyon 200 --addons` gives everybody add-ons by lot, and says how many places each of them is worth.
 
 Tyre chains grip better everywhere, and most of all in mud, snow and on ice,
@@ -168,7 +168,7 @@ use their boost as soon as they can, except near trees, bumpers and disasters an
 
 Under the maps you pick how hard the bots play: Easy, Medium, Hard or Carnage. A party does that where it picks its games.
 Medium and Hard lie between the other two in how close to the limit the bots drive, how soon they use their boost, bombs and special moves, and how easily they ram somebody or want revenge. In a plain race
-the bots of Hard and Carnage drive with what they have learned. On Hard they brake sooner and save some of their boost, and only in Carnage do they wear the add-ons that are best for the map (`src/learned/pilots.ts`).
+the bots of Hard and Carnage drive with what they have learned. On Hard they brake sooner and save some of their boost (`src/learned/pilots.ts`).
 `neural/levels.ts` races the levels against the clock on every map.
 
 After a race everybody votes for what comes next, unless they are in a party that has put more than one game in a row. In an open match the results stay up for 30 seconds. A party goes on when all of its people are ready. There are four cards to

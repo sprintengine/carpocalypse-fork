@@ -1,7 +1,6 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { teach } from '../server/brains';
-import { fitOf } from '../src/sim/addons';
-import { CAST, type Bite } from '../src/sim/cast';
+import type { Bite } from '../src/sim/cast';
 import type { Mode } from '../src/sim/maps';
 import { initPhysics, type Race } from '../src/sim/race';
 import { Friend, gap, HOME, Network, place } from './network';
@@ -50,11 +49,13 @@ test('in an online race on carnage the nets drive the bots and nobody else, and 
   }
 });
 
-test('on hard the nets drive as well, but hold back and keep the add-ons of their character', async () => {
+test('on hard the nets drive as well, with the same add-ons as in carnage, but hold back', async () => {
   const { race, look } = await online('hard');
   look(4);
   expect(look(3).size).toBe(18);
-  for (const r of race.racers.slice(2)) expect(r.vehicle.fit).toMatchObject(fitOf(r.mind!, r.vehicle.kind, CAST.indexOf(r.mind!)));
+  const wild = await online('carnage');
+  expect(race.fits.slice(2).every((fit) => fit.body)).toBe(true);
+  expect(race.fits).toEqual(wild.race.fits);
   // They lift off when they come close to their top speed, and brake for a bend before a net would.
   const r = race.racers.find((o) => o.bot && o.vehicle.kind === 'jeep')!;
   const bots = race['bots'];

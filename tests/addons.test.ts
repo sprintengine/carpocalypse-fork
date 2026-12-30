@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { ADDONS_OF, CHARGER, fitFrom, fitOf, REDLINE, SLOTS, TANK, type Fit } from '../src/sim/addons';
-import { CAST } from '../src/sim/cast';
+import { BITES, CAST } from '../src/sim/cast';
 import { trackOf } from '../src/sim/maps';
 import { BARRELS, MOVES, OTHERS, RING, SLAM, waits } from '../src/sim/moves';
 import { DT, initPhysics, Race } from '../src/sim/race';
@@ -251,4 +251,14 @@ test('nobody has add-ons in a heist, and whoever takes over a race gets no new b
   race.equip(0, { body: 'rack' }, true);
   expect([a.armed, a.spare]).toEqual([false, false]);
   race.dispose();
+});
+
+test.each([['race', 'canyon'], ['last', 'canyon'], ['flags', 'ember']] as const)('in %s bots drive stock vehicles on easy and medium, and have add-ons on hard and in carnage', (mode, map) => {
+  const have = BITES.map((bite) => {
+    const race = new Race(trackOf(map), ['jeep'], 3, undefined, undefined, bite, mode);
+    const fits = race.fits.filter((_, id) => race.racers[id].bot);
+    race.dispose();
+    return fits.filter((fit) => Object.values(fit).some(Boolean)).length / fits.length;
+  });
+  expect(have).toEqual([0, 0, 1, 1]);
 });
