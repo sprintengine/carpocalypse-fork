@@ -194,7 +194,7 @@ export const TEXT = {
     jeep: { move: 'Twin rockets', does: 'hit two opponents at once' },
     bike: { move: 'Glide', does: 'long flight through the air' },
     buggy: { move: 'Fire ring', does: 'burns the tyres of everyone around you' },
-    truck: { move: 'Ground slam', does: 'knocks away everyone beside you and in front' },
+    truck: { move: 'Ground slam', does: 'knocks away everyone in front of you' },
     tanker: { move: 'Fire barrels', does: 'roll down the road and blow up' },
   },
   /** The screen for the add-ons. */
@@ -382,7 +382,7 @@ export const TEXT = {
   pit: { sign: 'PIT' },
   /** The rival of this player, and the price on the head of whoever has wrecked the most others. */
   hunt: {
-    placed: (money: string) => `A ${money} bounty was just placed on your head`,
+    placed: (money: string) => `${money} bounty on you`,
     // On the results
     beaten: (money: string, who: string) => `${money} for crushing ${who}`,
     bounties: (money: string) => `${money} in bounties`,
