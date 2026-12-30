@@ -229,6 +229,7 @@ export class Room {
     if (this.race || this.open) return false;
     p.ready = false;
     p.holds = true;
+    this.gate();
     return true;
   }
 
