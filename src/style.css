@@ -86,7 +86,7 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 [data-pad] #fuel b::before { content: attr(data-button); }
 #fuel.known b { display: none; }
 .touch:not([data-pad]) #fuel { display: none; }
-/* It is dark until there is enough boost for a bomb. */
+/* It is dark while nobody may drop a bomb yet. */
 #bomb { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(44px, 10vh, 88px) + clamp(12px, 2vh, 18px) + 12px); display: flex; align-items: center; gap: 10px; }
 #bomb b { padding: 0 .5em; border-radius: 1em; font-size: 16px; font-style: normal; line-height: 1.5; background: rgb(34 12 5 / .75); }
 #bomb b::before { content: attr(data-key); }
