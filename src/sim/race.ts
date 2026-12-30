@@ -275,6 +275,8 @@ const RUN_UP = 60;
 /** One whole race. It has no browser code, so the same class can run on a server. */
 export class Race {
   readonly world: RAPIER.World;
+  /** Full damage: crashes also hurt engines and axles. A race with friends goes without, because every computer has to agree. */
+  harm = false;
   readonly racers: Racer[] = [];
   readonly props: Prop[];
   readonly boosts: Boost[];

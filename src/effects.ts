@@ -136,6 +136,45 @@ export class Effects {
     return Math.max(0, 1 - d / 70) ** 2;
   }
 
+  /** What the crashes of the realistic look throw around: sparks, splinters of bark, noise, and blood. */
+  wreckage(dt: number, { actors, race, stage: { fx, woods }, demo }: Playing): void {
+    const few = this.phone || this.lean ? 0.5 : 1;
+    const near = (at: V3): number => (demo ? 0 : Math.max(0, 1 - this.camera.position.distanceTo(at as THREE.Vector3) / 70) ** 2);
+    const { crashes, gore } = actors;
+    let sparks = 60 * few;
+    for (const n of crashes?.news.splice(0) ?? []) {
+      if (n.type === 'sparks') {
+        if (sparks-- > 0) fx.emit(n.at, v3(n.vel.x * 0.6, n.vel.y * 0.3 + 2.5, n.vel.z * 0.6), { kind: 'glow', colour: '#ffc35a', size: 0.09, life: 0.45, alpha: 1, gravity: 13, grow: -0.4, spread: 3 });
+      } else if (n.type === 'tear') this.sound.tear(near(n.at));
+      else if (n.type === 'shatter') {
+        this.sound.shatter(near(n.at));
+        fx.burst(add(n.at, v3(0, 1, 0)), 14 * few, 3, 3, { kind: 'drop', colour: '#dff2ee', size: 0.05, life: 0.9, alpha: 0.9, gravity: 13, grow: 0 });
+      } else if (n.type === 'clang') this.sound.clang(near(n.at) * Math.min(1, n.much / 7));
+      else if (n.type === 'mend') this.sound.mend(near(n.at) * 0.7, n.much);
+      else if (n.type === 'trunk') {
+        woods?.shake(n.at.x, n.at.z, n.way.x, n.way.z, n.much);
+        for (const [colour, size] of [['#6b543c', 0.1], ['#b48a55', 0.07]] as const) fx.burst(add(n.at, v3(0, 0.5, 0)), Math.min(16, n.much) * few, 3.5, 4, { kind: 'drop', colour, size, life: 1.2, alpha: 1, gravity: 12, grow: 0 });
+        if (woods) fx.burst(add(n.at, v3(0, 5, 0)), Math.min(14, n.much) * few, 2, 0, { kind: 'drop', colour: '#5c7328', size: 0.14, life: 3, alpha: 1, gravity: 2.5, grow: 0, spread: 2 });
+      }
+    }
+    // An engine that has suffered smokes.
+    if (race.harm) for (const r of race.racers) {
+      const { harm: { engine }, spec, kind } = r.vehicle;
+      if (engine < 0.15 || r.gone || Math.random() > dt * (6 + engine * 26) * few) continue;
+      const { position, quaternion } = actors.list[r.id].model.root;
+      if (position.distanceToSquared(this.camera.position) > 90 ** 2) continue;
+      const lv = r.vehicle.body.linvel();
+      fx.emit(add(position, rotate(quaternion, v3((Math.random() - 0.5) * 0.8, spec.boxY + spec.half.y * 0.9, spec.half.z * (kind === 'bike' ? 0 : 0.6)))), v3(lv.x * 0.6, 2.2, lv.z * 0.6), { colour: engine > 0.55 ? '#2b2624' : '#8f8a86', size: 0.5 + engine * 0.5, life: 1.1, alpha: 0.25 + engine * 0.35, grow: 2 });
+    }
+    for (const { at, vel, much } of gore?.sprays.splice(0) ?? []) {
+      const speed = 1 + much * 0.16;
+      const drops = Math.min(26, much * 1.6) * few;
+      for (let i = drops; i > Math.random(); i--) fx.emit(at, v3(vel.x * 0.5, Math.max(0, vel.y * 0.4) + Math.random() * (1.5 + much * 0.18), vel.z * 0.5), { kind: 'drop', colour: i % 3 < 1 ? '#8c0a08' : i % 3 < 2 ? '#5c0404' : '#430303', size: 0.05 + Math.random() * 0.06, life: 1.1, alpha: 1, gravity: 13, grow: 0, spread: speed });
+      if (much > 2) fx.burst(at, Math.min(5, much * 0.3), 1.2, 1.4, { colour: '#6a0606', size: 0.5, life: 0.5, alpha: 0.5, gravity: 3, grow: 1.6 });
+      if (much > 12) this.sound.gore(near(at));
+    }
+  }
+
   /** Plays the thump when a flying rider comes down. */
   landings({ stage: { track }, race }: Playing): void {
     for (const id of this.fallen) {

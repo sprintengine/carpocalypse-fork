@@ -47,7 +47,7 @@ import { HAZE } from './render/rock';
 import { buildStage, type Air, type Stage } from './render/stage';
 import { Sun } from './render/sun';
 import { loadLand, loadVehicles } from './render/real/load';
-import { keptHarm } from './harm';
+import { keptBlood, keptHarm } from './harm';
 import { drawSurfaces, quality, resendSurfaces, surfaces } from './render/surface';
 import { warm } from './render/warm';
 import type { Playing } from './playing';
@@ -558,6 +558,7 @@ function extras(): void {
   while (race.time < 2.5) race.step();
   race.events = [];
   actors = new Actors(race, lean, undefined, gfx.tracks);
+  actors.bends(keptHarm() !== 'off');
   scene.add(actors.group);
   beware(false);
   director = new Director(race, actors);
@@ -955,12 +956,14 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   raceSeed = friends?.seed ?? newSeed(stormy);
   mine = friends?.you ?? 0;
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn);
+  race.harm = !friends && keptHarm() === 'full';
   stormy = !!race.weather;
   // With friends the server drives the bots, and it has taught them.
   if (!friends && playing === 'race' && race.bite === 'carnage') teach(race, stage.id);
   friends?.fits.forEach((fit, id) => race!.equip(id, fit, true));
   actors = new Actors(race, lean, wears, gfx.tracks);
   actors.bends(keptHarm() !== 'off');
+  actors.bleeds(keptBlood());
   scene.add(actors.group);
   beware(true);
   if (race.flags) {
@@ -1527,6 +1530,7 @@ function frame(now: number): void {
       calamity?.draw(acc / DT, dt, camera.position);
       pickups?.draw(acc / DT, dt, camera.position);
       for (const e of race.events) effects.handle(e, showing());
+      effects.wreckage(dt, showing());
       race.events = [];
       effects.trail(dt, showing());
       // A one-way map comes to an end, so the race behind the landing page starts again.
@@ -1572,6 +1576,7 @@ function frame(now: number): void {
     // Behind the podium nobody sees or hears the rest of the race.
     if (!podium) {
       for (const e of race.events) effects.handle(e, showing());
+    effects.wreckage(dt, showing());
       if (!waits) effects.trail(seen, showing());
       effects.landings(showing());
     }
@@ -1743,6 +1748,13 @@ sessionStorage.removeItem('seeking');
 sound.preload();
 settings = new Settings(autoFor(), input, sound, rate, !!film);
 /** Shows at once what can be changed without loading the game again. */
+settings.onHarm = () => {
+  if (!actors || !race) return;
+  actors.bends(keptHarm() !== 'off');
+  actors.bleeds(keptBlood());
+  race.harm = !link && current === 'race' && keptHarm() === 'full';
+  if (!race.harm) for (const r of race.racers) r.vehicle.harm = { engine: 0, bent: 0, calm: 0 };
+};
 settings.onLook = (now: Look) => {
   // The game loads again in a moment with all of another setting, so nobody needs the half of it that could change now.
   if (settings?.late && levelFor() !== level && !isCustom() && current === 'menu' && menu.screen === 'home') return;

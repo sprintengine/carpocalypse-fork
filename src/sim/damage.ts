@@ -31,6 +31,13 @@ const ZONE = { inwards: 0.5, beyond: 0.25 };
 /** How much of a ram each end of a vehicle feels. There is armour on the front, so whoever hits with the nose gets off lightly. */
 export const ARMOUR = { nose: 0.4, rest: 1.3 };
 
+/**
+ * With full damage a crash also wears down what drives the vehicle. A hit from `from` m/s on does so: on the nose it takes `engine` of the pull
+ * for every further m/s, and near a front wheel it bends the axle by `axle`, but never more than `most`. All of it mends itself: that begins `calm` seconds
+ * after the last hit, and the worst takes `mends` seconds. The numbers go from 0 to 1.
+ */
+export const WEAR = { from: 5, engine: 0.05, axle: 0.06, most: 0.85, blast: 0.5, calm: 4, mends: 6 };
+
 interface State {
   /** How long nothing can break yet. */
   safe: number;
@@ -59,6 +66,7 @@ export class Damage {
     s.safe = r.ragdoll || r.wait ? SAFE : time > 0 ? Math.max(0, s.safe - world.timestep) : s.safe;
     s.roof = v.crewed && v.up.y < 0.25 ? s.roof + world.timestep : 0;
     s.since += world.timestep;
+    if (this.race.harm) this.wear(r, world.timestep);
     if (r.remote || !v.crewed) return this.note(r, s);
     // Something else may have taken a wheel off since the last step, and then `since` does not count for that one yet.
     if (v.lost && v.lost === s.lost && s.since > WHEEL_BACK * (v.fit.body === 'jack' ? JACK.back : 1)) v.lost = 0;
@@ -67,6 +75,32 @@ export class Damage {
     // Nobody would dare to touch anybody in infected if that broke their own vehicle. Only a bomb does.
     if (!r.burn && !this.race.there(r) && !s.safe && !this.race.infected && !this.race.rules?.tough(r)) this.crash(r, s);
     this.note(r, s);
+  }
+
+  /** The engine and the front axle suffer, and mend while nothing happens. Whoever is safe from crashes is safe from this as well. */
+  private wear(r: Racer, dt: number): void {
+    const v = r.vehicle;
+    const { harm } = v;
+    harm.calm += dt;
+    if (harm.calm > WEAR.calm) {
+      const less = (n: number): number => Math.sign(n) * Math.max(0, Math.abs(n) - dt / WEAR.mends);
+      [harm.engine, harm.bent] = [less(harm.engine), less(harm.bent)];
+    }
+    const force = v.impact;
+    if (force < WEAR.from || v.cleanLanding || r.remote || !v.crewed || this.states[r.id].safe || this.race.rules?.tough(r)) return;
+    const at = this.hitAt(r);
+    if (!at) return;
+    const hard = (this.felt(r) - WEAR.from) / (isBig(v.kind) ? 1.5 : 1);
+    if (hard <= 0) return;
+    if (at.z > v.spec.half.z * 0.55) this.hurt(r, hard * WEAR.engine, 0);
+    if (at.z > 0 && Math.abs(at.x) > v.spec.wheelX * 0.45) this.hurt(r, 0, Math.sign(at.x) * hard * WEAR.axle);
+  }
+  private hurt(r: Racer, engine: number, bent: number): void {
+    const { harm } = r.vehicle;
+    const { most } = WEAR;
+    harm.engine = Math.min(most, harm.engine + engine);
+    harm.bent = Math.max(-most, Math.min(most, harm.bent + bent));
+    harm.calm = 0;
   }
 
   /** Tells everybody on this computer about the wheels that have just come off. */
@@ -162,6 +196,7 @@ export class Damage {
     const v = r.vehicle;
     if (this.race.teams || this.race.rules?.tough(r) || !v.crewed || r.finishedAt !== null || this.states[r.id]?.safe) return;
     const { x, y, z, w } = v.rot;
+    if (this.race.harm) this.hurt(r, WEAR.blast, 0);
     if (v.kind !== 'bike') this.tear(r, this.nearest(r, rotate({ x: -x, y: -y, z: -z, w }, sub(at, v.pos))).i);
     else if (v.lost) this.race.throwRider(r);
     else v.lost = BACK;

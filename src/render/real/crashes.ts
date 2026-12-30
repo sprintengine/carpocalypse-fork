@@ -11,7 +11,10 @@ import type { RealBody } from './vehicle';
 /** What a crash looks and sounds like, for whoever makes the sparks and the noise. */
 export type News =
   | { type: 'sparks'; id: number; at: V3; vel: V3 }
-  | { type: 'tear' | 'shatter' | 'mend'; id: number; at: V3; much: number }
+  | { type: 'tear'; id: number; at: V3; much: number }
+  | { type: 'shatter'; id: number; at: V3; much: number }
+  /** It takes `much` seconds. */
+  | { type: 'mend'; id: number; at: V3; much: number }
   | { type: 'clang'; at: V3; much: number }
   | { type: 'trunk'; id: number; at: V3; way: V3; much: number };
 
@@ -107,7 +110,7 @@ export class Crashes {
     const own = next++;
     const made: Metal & { shop: number } = (m = { shop: own, body, frames: [], clock: 0, waits: 0, bent: false, quiet: 0, hit: null, mend: null, left: 1, loose: [] });
     listeners.set(own, ({ shown, done }) => {
-      made.frames.push(shown);
+      if (shown) made.frames.push(shown);
       if (done) made.waits = Math.max(0, made.waits - 1);
     });
     this.metal.set(id, m);

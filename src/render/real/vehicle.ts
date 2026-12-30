@@ -13,7 +13,7 @@ import { WIDE } from './soft/crash';
 const PAINT: Record<VehicleKind, string> = { buggy: '#39424c', jeep: '#565a45', truck: '#6a4632', tanker: '#59646c', bike: '#24272c' };
 /** From these distances on a vehicle has fewer and fewer triangles, in metres. */
 const FAR = [0, 9, 24, 62];
-export const farther = (): number[] => FAR.map((d) => d * (quality.size >= 512 ? 1 : 0.55));
+export const farther = (): number[] => FAR.map((d) => d * (quality.fine ? 1 : 0.5));
 /** The plate in front of the truck turns around this, seen from the middle of the vehicle. */
 const HINGE = { y: 0.1, z: 2.35 };
 

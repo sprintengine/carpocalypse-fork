@@ -298,7 +298,6 @@ export const buildLimbs = (colour: number, ill: Ill = { value: 0 }): Limbs => li
 
 /** Ten separate body parts, which either sit on the bike or follow the ragdoll. */
 export function buildRider(colour: number, ill?: Ill): Record<Part, THREE.Group> {
-  if (hasVehicle('bike')) return buildLimbs(colour, ill).parts;
   const out = {} as Record<Part, THREE.Group>;
   const whole = new THREE.Group();
   for (const part of PARTS) {

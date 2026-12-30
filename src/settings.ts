@@ -6,6 +6,7 @@ import type { Rate } from './rate';
 import { changes, chosen, custom, isCustom, LEVELS, preset, reloads, type Level, type Look } from './render/level';
 import { TEXT } from './text';
 import { keepVolume, type Part } from './volume';
+import { HARMS, keepBlood, keepHarm, keptBlood, keptHarm } from './harm';
 
 const { settings: WORDS } = TEXT;
 const { levels: LEVEL } = WORDS;
@@ -27,6 +28,8 @@ export class Settings {
 
   /** Runs when the player has changed how the picture looks. */
   onLook: (look: Look) => void = () => {};
+  /** The same for what crashes do. */
+  onHarm: () => void = () => {};
 
   /** `auto` is what the game picks by itself, and `film` is whether film.ts is loaded. */
   constructor(auto: Level, private readonly input: Input, private readonly sound: Sound, rate: Rate, film: boolean) {
@@ -34,6 +37,7 @@ export class Settings {
     for (const slider of this.panel.querySelectorAll<HTMLInputElement>('[data-part]')) this.fader(slider, slider.dataset.part as Part);
     this.controls();
     this.gas();
+    this.crashes();
     for (const t of this.tabs) t.addEventListener('click', () => this.turn(t.dataset.tab!));
     this.turn('basics');
     this.gear.addEventListener('click', () => this.show(true));
@@ -172,6 +176,34 @@ export class Settings {
       this.input.auto = !this.input.auto;
       write();
     });
+    write();
+  }
+
+  /** What crashes do, and whether anybody bleeds. */
+  private crashes(): void {
+    const about = this.panel.querySelector('#about-harm')!;
+    const buttons = HARMS.map((h) => {
+      const b = document.createElement('button');
+      b.textContent = WORDS.harm[h].name;
+      b.addEventListener('click', () => {
+        keepHarm(h);
+        write();
+        this.onHarm();
+      });
+      this.panel.querySelector('#harm')!.append(b);
+      return [h, b] as const;
+    });
+    const blood = this.panel.querySelector<HTMLElement>('#blood')!;
+    blood.addEventListener('click', () => {
+      keepBlood(!keptBlood());
+      write();
+      this.onHarm();
+    });
+    const write = (): void => {
+      for (const [h, b] of buttons) b.ariaPressed = String(h === keptHarm());
+      about.textContent = WORDS.harm[keptHarm()].about;
+      blood.ariaPressed = String(keptBlood());
+    };
     write();
   }
 

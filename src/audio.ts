@@ -43,6 +43,37 @@ interface Loop { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilte
 /** How long a recording that did not arrive is left alone, in milliseconds. It gets longer every time. */
 const AGAIN = 10_000;
 
+/** A windscreen that breaks: a short crack, and then many small pieces that ring as they fall. */
+function shards(rate: number): Float32Array {
+  const wave = new Float32Array(rate);
+  for (let i = 0; i < rate * 0.05; i++) wave[i] += (Math.random() * 2 - 1) * Math.exp(-i / (rate * 0.012)) * 0.7;
+  for (let k = 0; k < 34; k++) {
+    const [at, tone, loud] = [Math.floor(rate * 0.5 * Math.random() ** 1.6), 2600 + Math.random() * 5200, 0.05 + Math.random() * 0.12];
+    for (let i = 0; at + i < wave.length && i < rate * 0.16; i++) wave[at + i] += Math.sin((i / rate) * tone * Math.PI * 2) * loud * Math.exp(-i / (rate * 0.03));
+  }
+  return wave;
+}
+
+/** Metal that is pulled straight again: low creaks, and the clicks of a ratchet. */
+function mending(rate: number, seconds: number): Float32Array {
+  const wave = new Float32Array(Math.ceil(rate * seconds));
+  let low = 0;
+  for (let i = 0; i < wave.length; i++) {
+    const t = i / rate;
+    const creak = Math.max(0, Math.sin(t * 5.1) * Math.sin(t * 2.3 + 1));
+    low += (Math.random() * 2 - 1 - low) * 0.06;
+    wave[i] = Math.sin(t * (150 + 70 * Math.sin(t * 3.1)) * 6.283 + low * 9) * creak * 0.13 * Math.min(1, (seconds - t) * 4);
+  }
+  for (let t = 0.05; t < seconds - 0.05; t += 0.16 - 0.09 * (t / seconds)) {
+    const at = Math.floor(t * rate);
+    for (let i = 0; i < rate * 0.03 && at + i < wave.length; i++) wave[at + i] += (Math.sin((i / rate) * 1900 * 6.283) * 0.5 + Math.random() - 0.5) * Math.exp(-i / (rate * 0.004)) * 0.4;
+  }
+  // It ends with everything snapping into place.
+  const end = Math.max(0, wave.length - Math.floor(rate * 0.12));
+  for (let i = end; i < wave.length; i++) wave[i] += (Math.sin(((i - end) / rate) * 320 * 6.283) + Math.random() - 0.5) * Math.exp(-(i - end) / (rate * 0.025)) * 0.5;
+  return wave;
+}
+
 /** One clap of thunder, as a sound wave of five seconds. */
 function thunder(rate: number, close: boolean): Float32Array {
   const wave = new Float32Array(rate * 5);
@@ -505,6 +536,24 @@ export class Sound {
     this.shot('crash', near, 0.6);
     this.shot('thump', near, 0.45);
     this.made('bell', near * 0.25, 0.45, bell);
+  }
+  /** Metal tears, a windscreen breaks, a loose part hits the road, and a rider comes apart. */
+  tear(near: number): void {
+    this.shot('fence', near * 0.6, 0.7 + Math.random() * 0.2);
+  }
+  shatter(near: number): void {
+    this.made('glass', near * 0.55, 0.9 + Math.random() * 0.2, shards);
+  }
+  clang(near: number): void {
+    this.shot('knock', near * 0.5, 0.75 + Math.random() * 0.5);
+  }
+  gore(near: number): void {
+    this.shot('splash', near * 0.6, 0.62);
+    this.shot('thump', near * 0.5, 0.7);
+  }
+  /** Everything bends back into place, which takes so many seconds: creaking metal, and a ratchet that gets faster. */
+  mend(near: number, seconds: number): void {
+    this.made(`mend-${Math.round(seconds)}`, near, 1, (rate) => mending(rate, Math.max(1, Math.round(seconds))));
   }
   /** Somebody scrapes along its side. */
   scrape(near: number): void {
