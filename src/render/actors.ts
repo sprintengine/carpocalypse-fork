@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { seen } from '../sim/glide';
-import { gearOf, type Outfit } from '../sim/gear';
+import type { Outfit } from '../sim/gear';
 import { heistOf, type Heist } from '../sim/heist';
 import { SICK } from '../sim/infected';
 import { MAPS, type MapId } from '../sim/maps';
@@ -80,8 +80,8 @@ const NEAR = { body: 30, wheels: 14 };
  * rider takes back.
  */
 const LEAN = { most: [0.1], force: [26, 16], level: 0.7, quick: [8, 12], rider: [0.35, 0.35], deep: 0.5, less: 0.15, hop: 0.2 };
-/** How high the seat of the bike is, and that of the chopper, in metres above its middle. */
-const HIPS = [0.72, 0.42];
+/** How high the seat of the bike is, in metres above its middle, and that of the others. */
+const HIPS = { bike: 0.72, chopper: 0.42, black: 0.42, superbike: 0.52, warhog: 0.5, hellhound: 0.52 };
 /** What lies on the road and ends up on the vehicles, where that is not brown dust. */
 const LIES: Partial<Record<MapId, string>> = { frost: '#dfe7ee', snowpark: '#dfe7ee', cauldron: '#4b4440', ember: '#4b4440', dunes: '#cfa76c', carnival: '#6a6470', stormcoast: '#7d7668' };
 const GREEN = new THREE.Color(SICK);
@@ -118,7 +118,7 @@ export class Actors {
   gore: Gore | null = null;
   private readonly eye = new THREE.Vector3();
 
-  constructor(private readonly race: Race, private readonly few = false, private readonly wears: (id: number) => Outfit = gearOf, tracks = 0) {
+  constructor(private readonly race: Race, private readonly few = false, private readonly wears: (id: number) => Outfit = (id) => race.outfitOf(id), tracks = 0) {
     this.tracks = tracks ? new Tracks(race, tracks) : null;
     if (this.tracks) this.group.add(this.tracks.mesh);
     this.loose = new LooseWheels(few ? 14 : 50, !few, (x, y, z) => race.track.floorAt(x, y, z));
@@ -140,7 +140,7 @@ export class Actors {
     this.group.add(model.root, under);
     const lies = LIES[(Object.keys(MAPS) as MapId[]).find((id) => MAPS[id] === this.race.track.map)!];
     if (lies && model.real) model.real.bend.uDust.value = new THREE.Color(lies);
-    const seated = kind === 'bike' ? buildSeatedRider(r.colour, r.vehicle.chopper, model.ill) : null;
+    const seated = kind === 'bike' ? buildSeatedRider(r.colour, r.vehicle.frame, model.ill) : null;
     if (seated) model.tilt.add(seated);
     const casters: Actor['casters'] = { body: [], wheels: [] };
     const find = (o: THREE.Object3D, wheel: boolean): void => {
@@ -480,7 +480,7 @@ export class Actors {
     const { tilt, wheels } = a.model;
     pivot(tilt, a.lean, (wheels[0].mount.position.y + wheels[1].mount.position.y) / 2 - v.spec.wheelR);
     // The rider leans less than the bike does.
-    if (a.seated) pivot(a.seated, -a.lean * LEAN.rider[own], HIPS[Number(v.chopper)]);
+    if (a.seated) pivot(a.seated, -a.lean * LEAN.rider[own], HIPS[v.frame ?? 'bike']);
   }
 
   /** Lets the wheels go that have just come off, and hides them on the vehicle. */

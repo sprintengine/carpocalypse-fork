@@ -7,6 +7,7 @@ import { car } from '../src/render/vehicles/car';
 import { dress } from '../src/render/vehicles/gear';
 import { jeep } from '../src/render/vehicles/jeep';
 import { livery } from '../src/render/vehicles/livery';
+import { RIDES } from '../src/render/vehicles/rides';
 import { tanker } from '../src/render/vehicles/tanker';
 import { truck } from '../src/render/vehicles/truck';
 
@@ -50,6 +51,17 @@ describe('vehicles that bend', () => {
         expect(aI.getX(i)).toBeLessThan(many);
       }
     });
+  });
+
+  it.each(Object.keys(RIDES) as (keyof typeof RIDES)[])('does the same for the %s, and its fork', (name) => {
+    const look = livery(0);
+    for (const [part, make] of [[undefined, RIDES[name].body], ['fork', RIDES[name].fork]] as const) {
+      const [plain, soft] = [make(look, new Kit(true)).build(), make(look, new Kit(true)).build(true, skinOf('bike', 0.6, undefined, part))].map(meshes);
+      soft.forEach((m, k) => {
+        expect(area(m.geometry)).toBeCloseTo(area(plain[k].geometry), 2);
+        expect(m.geometry.attributes.aI.count).toBe(m.geometry.attributes.position.count);
+      });
+    }
   });
 
   it('keeps a flag in one piece with the sheet that it stands on', () => {

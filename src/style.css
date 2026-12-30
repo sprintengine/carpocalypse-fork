@@ -587,14 +587,23 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #parts [data-place="sides"] { grid-column: 2; }
 #parts [data-place="top"] { grid-column: 3; }
 #parts [data-place="trophy"] { grid-column: 4; }
+/* There are more bikes than anything else, so they take two columns. */
 #parts [data-place="frame"] { grid-column: 5; }
+#parts button[data-place="frame"]:nth-last-child(-n + 2) { grid-column: 6; }
+#parts button[data-place="frame"]:nth-last-child(2) { grid-row: 2; }
+#parts button[data-place="frame"]:last-child { grid-row: 3; }
 #parts button { position: relative; display: flex; flex-direction: column; justify-content: end; width: clamp(84px, 9.6vw, 138px); height: clamp(52px, 15vh, 104px); padding: 3px 8px 4px; background: center / cover; clip-path: none; transform: skewX(-8deg); text-align: left; line-height: 1.05; font-size: clamp(13px, 2.3vh, 19px); text-shadow: 0 1px 3px #000, 0 0 6px #000; box-shadow: inset 0 -2.9em 1.6em -1em rgb(24 9 4 / .88); }
 #parts button span + span { font-size: .9em; color: var(--yellow); }
 #parts .mine span + span { color: #8ff09a; }
 #parts [hidden] { display: none; }
 #deal { display: flex; align-items: center; gap: 1em; margin-top: clamp(8px, 2vh, 20px); min-height: clamp(38px, 8.4vh, 74px); font-size: clamp(17px, 3.6vh, 30px); text-shadow: 0 1px 6px rgb(0 0 0 / .9); }
 /* All five columns have to fit on a narrow screen. */
-@media (orientation: portrait) and (max-width: 560px) { #parts { gap: 6px; } #parts button { width: 15.6vw; padding: 2px 5px; } }
+@media (orientation: portrait) and (max-width: 560px) { #parts { gap: 6px; } #parts button { width: 15.6vw; padding: 2px 5px; }
+  /* The bikes come below the rest here. */
+  #parts button { height: 9vh; }
+  #deal #buy { padding-inline: .8em; font-size: 17px; white-space: nowrap; }
+  #parts h3[data-place="frame"] { grid-area: 5 / 1 / auto / span 5; }
+  #parts button[data-place="frame"]:nth-last-child(-n + 5) { grid-row: 6; grid-column: auto; } }
 #parts [aria-pressed="true"] { box-shadow: 0 0 0 3px #ffd21f, inset 0 -2.9em 1.6em -1em rgb(24 9 4 / .88); }
 #buy { font-size: clamp(20px, 4.4vh, 38px); text-shadow: none; }
 /* The add-ons: a row of slots, what goes into the one that is open, what that does, and bars that show what it changes. */

@@ -29,7 +29,7 @@ export interface Character {
 /** The liveries of the bots come after those of people and of the two teams. */
 const PAINT = 22;
 /**
- * Everybody who fills an empty place. The angry ones drive in red and black, Crow all in black, and Crow and Roxy ride a chopper, the calm ones in blue and green, and the others
+ * Everybody who fills an empty place. The angry ones drive in red and black, Crow all in black, the calm ones in blue and green, and the others
  * in yellow, gold and grey. Two who follow each other are on the two teams of an arena, so they have the same kind of vehicle
  * and about the same temper. `TEXT.bots` has their names.
  */

@@ -1,3 +1,4 @@
+import type { Frame } from './gear';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { JACK, RAM_PLATE, REDLINE, SOFT, SOLID, WINGS, type Fit } from './addons';
 import { BOOST, DOUBLE, GOLD, isDouble } from './boosts';
@@ -70,6 +71,8 @@ export const RACING: Record<VehicleKind, Spec> = {
  * half as long again, and its wheels are further apart.
  */
 export const CHOPPER: Spec = { ...SPECS.bike, half: v3(0.26, 0.42, 1.2), front: 1.21, rear: -1.21 };
+/** Whether a bike has the shape of the chopper. All the others drive like the usual one, and only look different. */
+export const isChopper = (frame?: Frame): boolean => frame === 'chopper' || frame === 'black';
 export const specOf = (kind: VehicleKind, chopper = false): Spec => (chopper && kind === 'bike' ? CHOPPER : SPECS[kind]);
 
 export interface Controls {
@@ -249,6 +252,10 @@ export interface Wheel {
 }
 
 export class Vehicle {
+  get chopper(): boolean {
+    return isChopper(this.frame);
+  }
+
   /** The numbers of its kind, or those of the chopper. */
   get spec(): Spec {
     return this.pro && this.racing ? RACING[this.kind] : specOf(this.kind, this.chopper);
@@ -430,8 +437,8 @@ export class Vehicle {
     readonly kind: VehicleKind,
     pos: V3,
     yaw: number,
-    /** Its driver has the chopper. It counts only while they are on a bike, but they keep it for when they are on one again. */
-    readonly chopper = false,
+    /** The bike that its driver has instead of the usual one. It counts only while they are on a bike, but they keep it for when they are on one again. */
+    readonly frame?: Frame,
   ) {
     const s = this.spec;
     this.body = world.createRigidBody(

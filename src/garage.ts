@@ -3,13 +3,14 @@ import { gearFrom, PARTS_OF, PLACES, type Gear, type Looks, type PartName, type 
 import type { Skulls } from './sim/maps/map';
 import { alwaysChained, KINDS, type VehicleKind } from './sim/vehicle';
 
-/** What each part costs, in dollars. The first is about one good race, and the last about five. The chopper is something to save up for, and whoever buys one of the two gets both. */
+/** What each part costs, in dollars. The first is about one good race, and the last about five. The other bikes are something to save up for, and whoever buys one of the two choppers gets both. */
 export const PRICE: Record<PartName, number> = {
   bar: 300, wedge: 750, plough: 1350,
   plates: 450, chains: 600, saws: 1500,
   flag: 300, spikes: 600, claws: 900,
   horns: 750, skull: 1200,
   chopper: 10_000, black: 10_000,
+  superbike: 8_000, warhog: 12_000, hellhound: 15_000,
 };
 /** What each add-on costs. One for every slot is free, so everybody has a choice from the first race on. They fit every vehicle, but the other special move is bought for one vehicle at a time. */
 export const COST: Record<Addon, number> = {
@@ -56,6 +57,7 @@ interface Kept {
   /** The race that they were paid for last. */
   paid: number;
 }
+const PAIR: readonly PartName[] = ['chopper', 'black'];
 const placeOf = (part: PartName): Place => PLACES.find((p) => (PARTS_OF[p] as readonly string[]).includes(part))!;
 
 type Stored = Partial<Record<keyof Kept | 'points', unknown>> | null;
@@ -92,7 +94,7 @@ export function keptFrom(text: string | null): Kept {
   return { dollars, owned, worn, bought, fits, paid: Number(x?.paid) || 0 };
 }
 
-/** The money and the parts that somebody has. They stay on this device, and the parts fit every vehicle, but for the chopper. */
+/** The money and the parts that somebody has. They stay on this device, and the parts fit every vehicle, but for the other bikes. */
 export class Garage {
   /** What they are trying on without owning it. */
   trying: PartName | null = null;
@@ -202,7 +204,7 @@ export class Garage {
     if (!part || k.dollars < PRICE[part]) return false;
     this.trying = null;
     const worn = { ...k.worn, [placeOf(part)]: part } as Looks;
-    const got: readonly PartName[] = placeOf(part) === 'frame' ? PARTS_OF.frame : [part];
+    const got: readonly PartName[] = PAIR.includes(part) ? PAIR : [part];
     this.keep({ ...k, dollars: k.dollars - PRICE[part], owned: [...new Set([...k.owned, ...got])], worn });
     this.onWear(this.gear);
     return true;

@@ -25,13 +25,15 @@ export type View = (typeof VIEWS)[number];
 const FAR: Partial<Record<View, number>> = { far: 1.5, close: 0.72 };
 type Spot = [x: number, y: number, z: number];
 /** The places on a vehicle, in metres from its middle: the end of the bonnet or the handlebars, and the eyes of the driver. */
-const ON: Record<VehicleKind | 'chopper', { bonnet: Spot; driver: Spot }> = {
+const ON: Record<VehicleKind | 'chopper' | 'low', { bonnet: Spot; driver: Spot }> = {
   jeep: { bonnet: [0, 1.15, 0.75], driver: [0.36, 1.14, 0.33] },
   buggy: { bonnet: [0, 0.95, 0.7], driver: [0.34, 0.96, -0.2] },
   truck: { bonnet: [0, 1.75, 1.2], driver: [0.4, 1.8, 0.3] },
   tanker: { bonnet: [0, 1.9, 2.1], driver: [0.4, 2.1, 1.2] },
   bike: { bonnet: [0, 1.05, 0.55], driver: [0, 1.4, -0.5] },
   chopper: { bonnet: [0, 1.05, 0.7], driver: [0, 1.25, -0.8] },
+  // The other bikes, whose driver sits lower.
+  low: { bonnet: [0, 1.05, 0.55], driver: [0, 1.25, -0.5] },
 };
 /** How much of the roll of the vehicle the camera on it takes over, and how upright the vehicle has to be to stay on it, and to come back. */
 const RIDES = { roll: 0.4, off: 0.25, back: 0.6 };
@@ -195,14 +197,14 @@ export class Chase {
   private ride({ actors, race, eye }: Playing): boolean {
     if (this.at !== 'bonnet' && this.at !== 'driver') return false;
     const { camera } = this;
-    const { kind, chopper } = race.racers[eye].vehicle;
+    const { kind, chopper, frame } = race.racers[eye].vehicle;
     const body = actors.body(eye);
     body.updateWorldMatrix(true, false);
     const [right, up, ahead] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     body.matrixWorld.extractBasis(right, up, ahead);
     this.upset = up.y < (this.upset ? RIDES.back : RIDES.off);
     if (this.upset) return false;
-    camera.position.set(...ON[kind === 'bike' && chopper ? 'chopper' : kind][this.at]).applyMatrix4(body.matrixWorld);
+    camera.position.set(...ON[kind === 'bike' && frame ? (chopper ? 'chopper' : 'low') : kind][this.at]).applyMatrix4(body.matrixWorld);
     up.multiplyScalar(RIDES.roll).addScaledVector(UP, 1 - RIDES.roll);
     // A camera looks along its own z backwards.
     right.crossVectors(ahead, up).normalize();
