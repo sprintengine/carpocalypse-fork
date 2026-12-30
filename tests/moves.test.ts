@@ -75,7 +75,7 @@ test.each(KINDS)('the bumper of a truck throws a %s in front of it into the air,
   expect(near.flies(near.b, 1.2)).toBeGreaterThan(3.5);
   expect(near.struck()).toMatchObject([{ id: 1, by: 0, move: 'flip' }]);
   near.race.dispose();
-  for (const [gap, side] of [[14, 0], [0, 4], [-7, 0]]) {
+  for (const [gap, side] of [[14, 0], [9.5, 0], [0, 4], [-7, 0]]) {
     const far = pair('truck', kind, gap, 18, side);
     far.press();
     far.run(0.4);
@@ -396,4 +396,25 @@ test('whoever comes back to a page that slept sees the next move at once, and no
   race.moves.hear(buggy, { uses: 1, whom: [], seen: 0 }, true);
   expect(buggy.whom).toEqual([jeep.id]);
   race.dispose();
+});
+
+test.each([['bumper', {}], ['slam', { move: 'other' }]] as const)('the %s of a truck that is far away on your own screen does not throw you, also not once it comes near', (_, fit) => {
+  for (const [far, thrown] of [[6, 1], [12, 0], [30, 0]]) {
+    const { race, a, b } = pair('truck', 'jeep', far);
+    a.remote = true;
+    race.equip(0, fit, true);
+    const says = (uses: number): number => {
+      race.events = [];
+      race.moves.hear(a, { uses, whom: [b.id], seen: 0 }, false);
+      return race.events.filter((e) => e.type === 'struck').length;
+    };
+    const { y } = b.vehicle.body.linvel();
+    expect(says(1), `${far} m`).toBe(thrown);
+    expect(b.vehicle.body.linvel().y > y + 1).toBe(!!thrown);
+    // The same news comes with every message.
+    const { pos, fwd } = a.vehicle;
+    b.vehicle.place(add(pos, v3(fwd.x * 6, 0, fwd.z * 6)), 0, 0);
+    expect(says(1)).toBe(0);
+    race.dispose();
+  }
 });
