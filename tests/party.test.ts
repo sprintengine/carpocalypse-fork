@@ -215,6 +215,15 @@ test('the next race of a party waits for a lost connection, and starts sooner wh
   expect(other.people[0].room().left).toBe(5000);
 });
 
+test('everybody sees all who hold the party up, also when their connection goes', () => {
+  const { h, people: [a, b, c], run } = after(3);
+  b.ask({ t: 'back' });
+  run(1);
+  expect(a.room().holds).toEqual([false, true, false]);
+  h.lost(c.send);
+  expect(a.room().holds).toEqual([false, true, true]);
+});
+
 test('a party in which nobody touches anything stops racing after two races', () => {
   const { people: [a], run, race, finish } = after(2);
   for (let i = 0; i < 2; i++) {

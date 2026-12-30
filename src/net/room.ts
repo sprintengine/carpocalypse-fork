@@ -535,7 +535,7 @@ export class Room {
     p.send = null;
     p.lostAt = this.now();
     if (this.players.every((q) => !q.send)) this.emptyAt = this.now();
-    if (!this.open && !this.race && (this.gate() || p.ready)) this.tellRoom();
+    if (!this.open && !this.race && (this.gate() || p.ready || this.dueAt !== null)) this.tellRoom();
   }
 
   hear(token: string, data: Ask | Uint8Array, from?: Send): void {
@@ -868,9 +868,10 @@ export class Room {
     if (!this.race) {
       if (this.drop((p) => !p.send && now - p.lostAt > PLACE)) this.tellRoom();
       this.countVotes();
-      for (const p of this.players) if (now >= p.drivesTo) Object.assign(p, { holds: false, drivesTo: Infinity });
+      const late = this.players.filter((p) => now >= p.drivesTo);
+      for (const p of late) Object.assign(p, { holds: false, drivesTo: Infinity });
       const [gate, rings] = [this.gate(), this.rings()];
-      if (gate || rings) this.tellRoom();
+      if (gate || rings || late.length) this.tellRoom();
       if (this.goAt === null) return;
       const here = this.players.filter((p) => p.send);
       if (here.length && (now >= this.goAt || (this.open && here.every((p) => p.ready)))) {

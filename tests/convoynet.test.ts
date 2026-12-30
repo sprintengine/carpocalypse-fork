@@ -384,9 +384,9 @@ test('while people vote after a convoy nobody hears of teams, because the next g
   for (const r of server.racers) r.finishedAt = server.time;
   net.run(6);
   expect(b.link.lobby).toMatchObject({ racing: false, mode: 'convoy', ballot: { chosen: null }, seats: null });
-  // The first choice is the same game again. Nothing starts before they are ready, so they can still pick something else.
+  // The first choice is the same game again. That they have all voted does not cut their time short, so they can still pick another vehicle.
   for (const f of [a, b]) f.link.vote(0);
   net.run(3.5);
   expect(b.link.lobby).toMatchObject({ mode: 'convoy', ballot: { chosen: 0 }, seats: [{ side: 0 }, { side: 0 }] });
-  expect(b.link.lobby!.left).toBeNull();
+  expect(b.link.lobby!.left).toBeGreaterThan(20_000);
 });

@@ -503,7 +503,8 @@ let heldAt = -Infinity;
 /** Whoever goes to change something is not ready, so that a party cannot start its race behind their back. After a race that would also happen by itself. */
 function hold(): void {
   const l = menu.lobby;
-  if (current === 'race' || l?.match !== null || !link) return;
+  // Their own race may go on for a while after the room has ended it.
+  if (l?.match !== null || !link || (current === 'race' && l.racing)) return;
   if (l.ready[l.you]) link.ready(false);
   // Others may hold it up already, and still everybody should see who does.
   else if (!l.racing && !l.holds?.[l.you] && (l.left !== null || l.holds?.some(Boolean))) link.hold(true);
@@ -1197,7 +1198,7 @@ onPress('#other', () => {
     });
   }
   // Building the next map can take longer than the time that is left.
-  hold();
+  if (menu.lobby?.match === null) link.ready(false);
   waits = true;
   moveOn(() => {
     clear();
