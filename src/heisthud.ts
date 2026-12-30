@@ -25,8 +25,8 @@ const ICON = {
 };
 /** The health is a warning below the first number, and an alarm below the second. The tanker smokes and burns at the same ones. */
 export const HURT = { smokes: 0.5, burns: 0.25 };
-/** How long big words stay, in milliseconds: the order before a round until the camera is back at the own vehicle, how a round ended until the table comes, which says it as well, and all other news. */
-const SAYS = { order: (HEIST.ready / PACE - 1.2) * 1000, end: 1900, news: 2400 };
+/** How long big words stay, in milliseconds: the order before a round until the camera is back at the own vehicle, and all other news. A round that ends says so until the table comes. */
+const SAYS = { order: (HEIST.ready / PACE - 1.2) * 1000, news: 1900 };
 /** How long the order stays for whoever comes in during a round, in milliseconds. */
 const LATE = 2600;
 /** The table comes so many seconds after the end of a round, because first they see the explosion. */
@@ -41,15 +41,10 @@ const APART = 58;
 const TOP = 0.3;
 /** The bars change places at most this often, in milliseconds, so that two who are level do not flicker. */
 const SORTS = 700;
-/** A tanker that has led for so many milliseconds is news, but only so long after the last time. */
-const LEADS = { holds: 1500, again: 14000 };
 
-/** Rockets hit teammates all the time, so that somebody caught one is news only this often, in milliseconds. */
-const CAUGHT = 12000;
-
-type Happened = Extract<RaceEvent, { type: 'tanker' | 'round' | 'push' }>;
+type Happened = Extract<RaceEvent, { type: 'tanker' | 'round' }>;
 /** What to say in the middle of the screen. */
-export interface News { text: string; good: boolean; loud: boolean }
+export interface News { text: string; good: boolean }
 /** What somebody does: drive the tanker of their team, protect it, or only attack the others once it is gone. */
 export type Job = 'drives' | 'guards' | 'hunts';
 /** What the words need to know about a match. */
@@ -67,23 +62,17 @@ export const jobOf = (id: number, { tanks, side }: Told): Job => {
 const teamName = (team: number): string => TEXT.crews[team];
 
 /** What to say to `mine` about something that happened. It is null when the marks and the bars say enough. */
-export function newsOf(e: Happened, mine: number, game: Told, nameOf: (id: number) => string, checkpoints: number): News | null {
+export function newsOf(e: Happened, mine: number, game: Told): News | null {
   const [team, own] = [game.side(e.id), game.side(mine)];
   const ours = team === own;
-  const drives = jobOf(mine, game) === 'drives';
-  if (e.type === 'push') return e.id === mine ? { text: WORDS.push, good: true, loud: false } : drives && ours ? { text: WORDS.pushed, good: true, loud: false } : null;
   if (e.type === 'round') {
-    if (e.what === 'begins') return { text: WORDS.orders[jobOf(mine, game)].order, good: true, loud: true };
-    return game.why === 'late' ? { text: WORDS.outOfTime, good: game.took === own, loud: true } : null;
+    if (e.what === 'begins') return { text: WORDS.orders[jobOf(mine, game)], good: true };
+    return game.why === 'late' ? { text: WORDS.outOfTime, good: game.took === own } : null;
   }
-  if (e.what === 'saved') return e.id === mine ? { text: WORDS.youCaught, good: true, loud: false } : drives && ours ? { text: WORDS.caughtFor(nameOf(e.id)), good: true, loud: false } : null;
-  if (e.what === 'passed') {
-    const left = checkpoints - game.tanks[team].passed + 1;
-    return e.id === mine ? { text: WORDS.lightsLeft(left), good: true, loud: false } : null;
-  }
-  if (e.what === 'home') return { text: e.id === mine ? WORDS.youMadeIt : ours ? WORDS.yoursMadeIt : WORDS.madeIt(teamName(team)), good: ours, loud: true };
-  if (ours) return { text: WORDS.yoursGone, good: false, loud: true };
-  return { text: game.tanks[team].last === mine ? WORDS.youBlewUp(teamName(team)) : WORDS.gone(teamName(team)), good: true, loud: true };
+  if (e.what === 'saved' || e.what === 'passed') return null;
+  if (e.what === 'home') return { text: e.id === mine ? WORDS.youMadeIt : ours ? WORDS.yoursMadeIt : WORDS.madeIt(teamName(team)), good: ours };
+  if (ours) return { text: WORDS.yoursGone, good: false };
+  return { text: game.tanks[team].last === mine ? WORDS.youBlewUp(teamName(team)) : WORDS.gone(teamName(team)), good: true };
 }
 
 /** What the table says after a round: which team has won it, why, and what this player does next. */
@@ -133,8 +122,7 @@ export class HeistHud {
   /** In which order the bars are, and since when. */
   private order: number[] = [];
   private sortedAt = -Infinity;
-  /** Until when words are on the screen that nothing else may take away, and until when the order is. */
-  private loudTill = 0;
+  /** Until when the order is on the screen, which nothing else may take away. */
   private orderTill = 0;
   private readonly touch = document.body.classList.contains('touch');
   private turned = false;
@@ -143,12 +131,6 @@ export class HeistHud {
   /** Whether they have been told about the first round, and what time it was in the race when this was made. */
   private greeted = false;
   private readonly made: number;
-  /** Who this page has already told that the tanker can be pushed. Once in a match is enough. */
-  private readonly pushed = new Set<number>();
-  /** Since when the own tanker leads, and when that was last news. */
-  private leads: number | null = null;
-  private ledAt = -Infinity;
-  private caughtAt = -Infinity;
   /** The round in which it was news that the own tanker burns. */
   private burnt = 0;
   /** What the table between two rounds says. */
@@ -237,11 +219,10 @@ export class HeistHud {
       const begins = { type: 'round', what: 'begins', id: mine, at: race.racers[mine].vehicle.pos } as const;
       if (opens(race, game)) this.happened(begins);
       // Nobody else tells whoever comes in while a round is on what to do.
-      else if (!race.judge && race.time > game.from + 1 && game.ended === null) this.command(newsOf(begins, mine, this.told, this.nameOf, 0)!, LATE);
+      else if (!race.judge && race.time > game.from + 1 && game.ended === null) this.command(newsOf(begins, mine, this.told)!, LATE);
       this.greeted = true;
     }
     document.body.classList.toggle('hauls', drives);
-    write('#state', game.ended === null ? WORDS.orders[job].sign : '');
     const left = Math.ceil(game.rest / PACE);
     write('#haul time', minutes(left));
     $('#haul').classList.toggle('late', left <= 20 && game.ended === null);
@@ -250,9 +231,9 @@ export class HeistHud {
     this.point(camera, now);
     // Without this somebody who took a short cut would wonder why the zone stays shut.
     const missed = drives && game.missed(game.tanks[this.own]);
-    if (missed && !this.turned) this.say({ text: WORDS.missed, good: false, loud: true }, 5200);
+    if (missed && !this.turned) this.say({ text: WORDS.missed, good: false }, 5200);
     this.turned = missed;
-    this.trouble(now);
+    this.trouble();
     this.tally();
   }
 
@@ -327,54 +308,37 @@ export class HeistHud {
     signs.forEach((q, i) => q.far.classList.toggle('none', signs.some((o, k) => k < i && Math.abs(o.x - q.x) < APART)));
   }
 
-  /** Says when the own tanker burns, and when it takes the lead. */
-  private trouble(now: number): void {
+  /** Says when the own tanker burns. */
+  private trouble(): void {
     const { race, game } = this;
     const t = game.tanks[this.own];
     const on = game.known && game.ended === null && race.time > game.from + 5 && t.fate === null;
     const drives = this.job === 'drives';
     if (on && game.whole(t) <= HURT.burns && this.burnt !== game.round) {
       this.burnt = game.round;
-      this.say({ text: drives ? WORDS.youBurn : WORDS.yoursBurns, good: false, loud: true });
-    }
-    if (!on || game.lead !== t) this.leads = null;
-    else if (this.leads === null) this.leads = now;
-    else if (this.leads !== Infinity && now > this.leads + LEADS.holds) {
-      if (now > this.ledAt + LEADS.again) this.say({ text: drives ? WORDS.youLead : WORDS.yoursLeads, good: true, loud: false });
-      this.ledAt = now;
-      this.leads = Infinity;
+      this.say({ text: drives ? WORDS.youBurn : WORDS.yoursBurns, good: false });
     }
   }
 
   /** Something happened: says so. */
   happened(e: Happened): void {
-    if (e.type === 'push') {
-      const who = e.id === this.mine ? e.id : -1;
-      if (this.pushed.has(who) || !newsOf(e, this.mine, this.told, this.nameOf, 0)) return;
-      this.pushed.add(who);
-    }
-    const news = newsOf(e, this.mine, this.told, this.nameOf, this.game.road.haul.checkpoints.length);
+    const news = newsOf(e, this.mine, this.told);
     if (!news) return;
-    if (e.type === 'tanker' && e.what === 'saved') {
-      if (performance.now() < this.caughtAt + CAUGHT) return;
-      this.caughtAt = performance.now();
-    }
     if (e.type === 'round' && e.what === 'begins') this.command(news, SAYS.order);
     else this.say(news);
   }
 
-  /** There is only one place for words, so small news do not take it from big ones. */
-  private say(news: News, stays = news.loud ? SAYS.end : SAYS.news): void {
+  /** There is only one place for words, so news do not take it from the order. */
+  private say(news: News, stays = SAYS.news): void {
     const now = performance.now();
-    if (now < this.orderTill || (!news.loud && now < this.loudTill)) return;
-    if (news.loud) this.loudTill = now + stays;
-    tell(news.text, news.good, news.loud, stays);
+    if (now < this.orderTill) return;
+    tell(news.text, news.good, true, stays);
   }
 
   private command({ text, good }: News, stays: number): void {
     tell(text, good, true, stays);
     $('#told').classList.add('order');
-    this.orderTill = this.loudTill = performance.now() + stays;
+    this.orderTill = performance.now() + stays;
   }
 
   private line(id: number): HTMLElement {
