@@ -133,13 +133,6 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #map { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(112px, calc(env(safe-area-inset-right) + 104px)); width: min(24vw, 230px); }
 .touch #map { width: min(20vw, 150px); }
 #big { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-size: min(34vh, 30vw); line-height: 1; color: #ffd21f; }
-/* What people play and how to win it, while they stand at the start. The count goes below it. */
-#brief { position: absolute; top: 23%; left: 50%; translate: -50%; display: grid; justify-items: center; gap: .1em; width: max-content; max-width: min(92vw, 34em); padding: .3em 1.2em .4em; font-size: clamp(17px, 3.8vh, 34px); line-height: 1.15; text-align: center; text-wrap: balance; background: var(--glass); }
-#brief:empty { display: none; }
-#brief b { font-size: 2em; line-height: 1; text-transform: uppercase; color: var(--yellow); }
-body.briefing #big { top: 48%; font-size: min(26vh, 30vw); }
-/* An upright screen has the teams of a convoy and of a heist further down. */
-@media (orientation: portrait) { #brief { top: 38%; font-size: min(clamp(17px, 3.8vh, 34px), 4.8vw); } body.briefing #big { top: 58%; } }
 /* Whoever is out watches somebody else, and has nothing to press but the next one and the next race. */
 .race.watching :is(#pad, #fuel, #bomb, #move) { display: none; }
 #watched { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); translate: -50%; display: grid; justify-items: center; padding: .16em 1.1em .24em; font-size: clamp(20px, 4.2vh, 36px); line-height: 1.1; white-space: nowrap; background: var(--glass); clip-path: polygon(.36em 0, 100% 0, calc(100% - .36em) 100%, 0 100%); }
@@ -320,8 +313,16 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 .loading #menu, .loading #home { display: block; }
 .loading #home > :not(h1) { display: none; }
 .loading :is(#hud, #pad, #results, #pick, #plan, #garage, #room) { visibility: hidden; }
+/* The loading screen of a match: what they play and how to win it, over the picture of the map. */
+#intro { z-index: 4; background: #2a1007 center / cover; }
+.race.briefing #intro { display: grid; place-items: center; }
+#intro::before { content: ""; position: absolute; inset: 0; background: rgb(30 11 5 / .8); }
+#intro div { position: relative; display: grid; justify-items: center; gap: .5em; width: min(86vw, 30em); font-size: clamp(20px, min(5.4vh, 5vw), 46px); line-height: 1.2; text-align: center; text-wrap: balance; }
+#intro small { font-size: .8em; opacity: .85; }
+#intro b { font-size: 2.6em; line-height: .95; text-transform: uppercase; color: var(--yellow); }
+.race.briefing :is(#hud, #pad, #signal, #next) { visibility: hidden; }
 #wait { position: fixed; left: 0; right: 0; bottom: 0; height: 6px; overflow: hidden; display: none; pointer-events: none; }
-.loading #wait, .busy #wait { display: block; }
+.loading #wait, .busy #wait, .race.briefing #wait { display: block; }
 #wait i { display: block; width: 30%; height: 100%; background: #ffd21f; animation: wait 1.3s ease-in-out infinite; }
 @keyframes wait { from { transform: translateX(-100%); } to { transform: translateX(434%); } }
 #pad { pointer-events: auto; touch-action: none; }

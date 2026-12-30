@@ -2,7 +2,8 @@ import { beforeAll, expect, test, vi } from 'vitest';
 import type { Room } from '../src/net/room';
 import type { Harm } from '../src/sim/harm';
 import { woodOf } from '../src/sim/props';
-import { initPhysics, type Race } from '../src/sim/race';
+import { initPhysics, INTRO, type Race } from '../src/sim/race';
+import { PACE } from '../src/sim/vehicle';
 import { Friend, HOME, MOBILE, Network, WIFI, type Quality } from './network';
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -23,8 +24,7 @@ function party(harm: Harm, second: Quality = WIFI): { net: Network; a: Friend; b
   expect(a.link.lobby!.harm).toBe(harm);
   a.link.ready();
   b.link.ready();
-  // The countdown has 2.5 seconds left after this.
-  net.run(8.5);
+  net.run(6 + INTRO / PACE);
   return { net, a, b };
 }
 
