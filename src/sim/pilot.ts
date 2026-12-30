@@ -35,6 +35,8 @@ export interface Goal { x: number; z: number; way: Field | null; most?: number; 
 
 /** How fast somebody has to be at the lip of a jump, and from how far away they line up for it, in metres. */
 const LEAP = { pace: 22.5, from: 62, lip: 7 };
+/** How much boost has to be there before they use it: in front of a jump, and anywhere else. In an arena with jumps they keep so much more for `later`. */
+const SAVES = { jump: 0.05, usual: 0.25, later: 0.4 };
 /** Whoever comes this `near` to the place where they line up turns towards the jump, until they are `lost` metres away from it or have less than `last` metres left for the run-up. Whoever has to turn right round does that `round` metres before the foot of the ramp. */
 const LINES = { near: 6, lost: 18, last: 22, round: 16 };
 /** They think again after this many steps. */
@@ -347,7 +349,9 @@ export abstract class Pilot<M extends Mind = Mind> {
     if (v.pro && Math.abs(angle) > HAND.angle && speed > HAND.from && speed < HAND.to && -slip * Math.sign(angle) < HAND.slide) Object.assign(c, { handbrake: true, steer: Math.sign(angle) });
     const straight = Math.abs(angle) < 0.2 && most > v.spec.vmax;
     const far = Math.hypot(tx, tz);
-    c.boost = v.grounded > 1 && r.fuel > (v.lit ? v.dregs : 0.25) && straight && (mind.jump || (mind.prey ? far > 6 : far > 24 && nav.roomAt(pos.x, pos.z) > 6));
+    // Where there are jumps they keep some of their boost for the next one.
+    const later = !mind.jump && contest.arena.crossings.some((q) => q.jump) ? SAVES.later : 0;
+    c.boost = v.grounded > 1 && r.fuel > (v.lit ? v.dregs : mind.jump ? SAVES.jump : SAVES.usual) + later && straight && (mind.jump || (mind.prey ? far > 6 : far > 24 && nav.roomAt(pos.x, pos.z) > 6));
     c.bomb = this.bombs(r);
     c.move = race.moves.wise(r, (metres) => Math.abs(angle) < 0.2 && nav.clear(pos.x, pos.z, pos.x + v.fwd.x * metres, pos.z + v.fwd.z * metres, 4), mind.prey);
     if (!v.grounded) Object.assign(c, { throttle: 0.5, brake: 0, steer: 0, boost: false });
