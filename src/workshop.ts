@@ -1,6 +1,6 @@
 import { berthsOf, cash, COST, type Berth, type Garage } from './garage';
 import { SIGN } from './signs';
-import { ADDONS_OF, againOf, SLOTS, slotOf, type Addon } from './sim/addons';
+import { ADDONS_OF, againOf, SLOTS, slotOf, type Addon, type Fit } from './sim/addons';
 import type { Mode } from './sim/maps';
 import { MOVES, OTHERS } from './sim/moves';
 import { swapped } from './sim/pit';
@@ -40,6 +40,8 @@ const LOOK: Record<Berth, number> = { tyres: 1.15, engine: 0.5, body: 2.45, move
 /** The screen in the garage where people fit add-ons to one vehicle. */
 export class Workshop {
   slot: Berth = 'tyres';
+  /** What they look at without picking it, where null is the empty slot. The bars compare it with what is fitted. */
+  private glance: Addon | null | undefined;
   /** Something else is fitted, tried on or bought, and the vehicle has to show it. */
   onChange: () => void = () => {};
   /** They have pressed one of them. It is false when it was taken off. */
@@ -71,6 +73,7 @@ export class Workshop {
   /** Shows what goes into another slot. Whatever they were trying on in the last one goes away. */
   open(slot: Berth): void {
     this.slot = slot;
+    this.glance = undefined;
     const tried = this.garage.testing;
     this.garage.testing = null;
     if (tried) this.onChange();
@@ -81,6 +84,16 @@ export class Workshop {
   turn(way: number): void {
     const all = berthsOf(this.garage.kind);
     this.open(all[(all.indexOf(this.slot) + way + all.length) % all.length]);
+  }
+
+  /** Nobody looks at anything here any more. */
+  leave(): void {
+    this.glance = undefined;
+  }
+
+  private look(a?: Addon | null): void {
+    this.glance = a;
+    this.compare();
   }
 
   /** The way the vehicle should face, from the camera. */
@@ -116,10 +129,10 @@ export class Workshop {
   }
 
   /** What it does, and what it costs them on the road. */
-  private does(slot: Berth, a: Addon | null, kind: VehicleKind): [string, string] {
+  private does(slot: Berth, a: Addon | null, kind: VehicleKind, fit: Fit): [string, string] {
     if (slot === 'move') {
       const { does } = (a ? OTHER : USUAL)[kind];
-      const again = (a ? OTHERS : MOVES)[kind].again * againOf(this.garage.shown);
+      const again = (a ? OTHERS : MOVES)[kind].again * againOf(fit);
       return [`${does[0].toUpperCase()}${does.slice(1)}`, WORDS.seconds(Math.round(again))];
     }
     if (!a) return [WORDS.bareSays[slot], ''];
@@ -166,6 +179,9 @@ export class Workshop {
           this.onFit(!!a);
           this.onChange();
         });
+        // A mouse over it, a finger on it, and the mark of a gamepad or of the keyboard.
+        for (const type of ['pointerenter', 'mark', 'focus']) b.addEventListener(type, () => this.look(a));
+        for (const type of ['pointerleave', 'unmark', 'blur']) b.addEventListener(type, () => this.look());
         return b;
       }));
     }
@@ -182,28 +198,7 @@ export class Workshop {
       b.classList.toggle('locked', !mine);
       b.classList.toggle('on', on);
     });
-    const [gain, cost] = this.does(slot, at, kind);
-    $('#tells h3').textContent = this.name(slot, at, kind);
-    $('#tells .gain').textContent = gain;
-    $('#tells .cost').textContent = cost;
-    $('#tells').dataset.what = !at || slot === 'move' ? 'usual' : 'addon';
-    $('#tells .idle').textContent = mode === 'heist' ? WORDS.noHeist : slot === 'pit' ? (RACES.includes(mode) ? WORDS.pitHow : WORDS.noPit) : at === 'magnet' && ARENAS.includes(mode) ? WORDS.noPickups : '';
-    const { testing } = garage;
-    const pay = $<HTMLButtonElement>('#pay');
-    const short = testing ? COST[testing] - dollars : 0;
-    pay.hidden = !testing || slotOf(testing) !== slot;
-    pay.disabled = short > 0;
-    pay.textContent = !testing ? '' : short > 0 ? TEXT.garage.short(cash(short)) : WORDS.buy(cash(COST[testing]));
-    // The bars show the vehicle without add-ons, and beside that what all of them together change.
-    const [bare, now] = [stats(kind), stats(kind, slot === 'pit' ? swapped(shown) : shown)];
-    for (const u of document.querySelectorAll<HTMLElement>('#meters u')) {
-      const s = u.dataset.stat as keyof typeof now;
-      const more = now[s] - bare[s];
-      u.style.setProperty('--from', `${Math.min(bare[s], now[s]).toFixed(1)}%`);
-      u.style.setProperty('--by', `${Math.abs(more).toFixed(1)}%`);
-      u.dataset.way = Math.abs(more) < 0.5 ? '' : more > 0 ? 'up' : 'down';
-      u.ariaLabel = Math.abs(more) < 0.5 ? '' : more > 0 ? WORDS.more : WORDS.less;
-    }
+    this.compare();
     // What is on this vehicle shows in the garage too.
     $('#setup span').replaceChildren(...SLOTS.map((s) => {
       const a = all.includes(s) ? gear[s] ?? null : 'chained';
@@ -213,5 +208,37 @@ export class Workshop {
     }));
     $('#setup').ariaLabel = [TEXT.page.addons, ...all.filter((s) => s !== 'pit' || gear.pit).map((s) => this.name(s, gear[s] ?? null, kind))].join(', ');
   }
+
   private mode: Mode = 'race';
+
+  /** Says what the add-on does that they look at or try on, and what it would change about the vehicle as it is now. What is fitted changes nothing. */
+  private compare(): void {
+    const { garage, slot, mode, glance } = this;
+    const { kind, shown, gear, testing } = garage;
+    const at = glance === undefined ? shown[slot] ?? null : glance;
+    const then = (glance === undefined ? shown : { ...gear, [slot]: glance ?? undefined }) as Fit;
+    const [gain, cost] = this.does(slot, at, kind, then);
+    $('#tells h3').textContent = this.name(slot, at, kind);
+    $('#tells .gain').textContent = gain;
+    $('#tells .cost').textContent = cost;
+    $('#tells').dataset.what = !at || slot === 'move' ? 'usual' : 'addon';
+    $('#tells .idle').textContent = mode === 'heist' ? WORDS.noHeist : slot === 'pit' ? (RACES.includes(mode) ? WORDS.pitHow : WORDS.noPit) : at === 'magnet' && ARENAS.includes(mode) ? WORDS.noPickups : '';
+    const pay = $<HTMLButtonElement>('#pay');
+    const short = testing ? COST[testing] - garage.kept.dollars : 0;
+    pay.hidden = !testing || slotOf(testing) !== slot;
+    // It sells what they try on, so nobody sees it while the words are about something else. The Tab key still finds it, and then it is back.
+    pay.classList.toggle('away', testing !== at);
+    pay.disabled = short > 0;
+    pay.textContent = !testing ? '' : short > 0 ? TEXT.garage.short(cash(short)) : WORDS.buy(cash(COST[testing]));
+    // A spare only does something after the pit lane, so there both are the vehicle as it comes out of it.
+    const [was, now] = [gear, then].map((fit) => stats(kind, slot === 'pit' ? swapped(fit) : fit));
+    for (const u of document.querySelectorAll<HTMLElement>('#meters u')) {
+      const s = u.dataset.stat as keyof typeof now;
+      const more = now[s] - was[s];
+      u.style.setProperty('--from', `${Math.min(was[s], now[s]).toFixed(1)}%`);
+      u.style.setProperty('--by', `${Math.abs(more).toFixed(1)}%`);
+      u.dataset.way = Math.abs(more) < 0.5 ? '' : more > 0 ? 'up' : 'down';
+      u.ariaLabel = Math.abs(more) < 0.5 ? '' : more > 0 ? WORDS.more : WORDS.less;
+    }
+  }
 }

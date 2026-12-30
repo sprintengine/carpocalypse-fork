@@ -21,7 +21,7 @@ import { G_WORLD, GRAVITY } from './vehicle';
  * The one big thing that happens in a race. The leader sets it off near the end, and it comes down on the road just ahead
  * of them. Everything here can be moved to another road: a place is only a point beside or on it.
  */
-type Place =
+export type Place =
   /** `from` is how far beside the road the boulder waits, to the right when it is positive. `run` is how far it then rolls along the road, towards those who come. `gone` is how far beyond the road it breaks up. */
   | { kind: 'boulder'; x: number; z: number; from: number; run: number; gone: number }
   /** The giant tree that stands nearest to here falls across the road. */

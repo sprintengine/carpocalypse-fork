@@ -24,7 +24,8 @@ export function school(files: Record<string, string>): Teach {
   };
   // Until a net is there, which takes less than the countdown, and where there is none, the bots drive as they always did.
   return (race, map) => {
-    for (const r of race.racers) {
+    // Only in carnage they also wear what is best for the map.
+    if (race.bite === 'carnage') for (const r of race.racers) {
       const fit = r.mind && outfits[map]?.[CAST.indexOf(r.mind)];
       if (r.bot && fit) race.equip(r.id, fit);
     }

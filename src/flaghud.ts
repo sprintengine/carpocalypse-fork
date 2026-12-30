@@ -6,8 +6,8 @@ import { PACE } from './sim/vehicle';
 import { TeamHud } from './teamhud';
 import { TEXT } from './text';
 
-const FLAG = '<path d="M13 44V5h25l-7 9 7 9H16" />';
 const { flags: WORDS } = TEXT;
+const FLAG = '<path d="M13 44V5h25l-7 9 7 9H16" />';
 const ICON = {
   flag: svg(FLAG),
   home: svg('<path d="M6 25L24 8l18 17v17H6z" />'),
@@ -67,12 +67,9 @@ export class FlagHud extends TeamHud {
     this.point(2, flags.arena.bases[this.team], flags.carried(me) && !flags.flags[this.team].home ? 8 : Infinity, camera, me.vehicle.pos.y);
   }
 
-  /** What to shout about something that happened, or nothing when the signs say enough, and whether it is good for this player's team. */
-  news(e: Extract<RaceEvent, { type: 'flag' }>): { text: string; good: boolean } {
-    const own = e.team === this.team;
-    const me = e.id === this.mine;
-    const text = e.what === 'taken' ? (me ? WORDS.youHave : own ? WORDS.stolen : '') : e.what === 'scored' ? (me ? WORDS.youScored : own ? WORDS.theyScored : WORDS.weScored) : '';
-    return { text, good: own === (e.what === 'dropped' || e.what === 'home') };
+  /** Whether something that happened is good for this player's team. */
+  good(e: Extract<RaceEvent, { type: 'flag' }>): boolean {
+    return (e.team === this.team) === (e.what === 'dropped' || e.what === 'home');
   }
 
   protected heads(): HTMLElement[] {

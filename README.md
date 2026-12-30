@@ -64,12 +64,13 @@ Cars drive like rally cars with good tyres. They hold the road with gas and the 
 when the wheels would only spin. Pull the handbrake as you turn in, and the back comes out. Then gas holds the slide, and steering
 against it ends it. A tyre that brakes or pulls has less left for turning, and whoever keeps the handbrake on for a whole bend
 spins round. The buggy pulls mostly with its back wheels. They are heavy, too: the body leans and dives, the nose takes a moment to
-come round, and they come down from a jump sooner. Bots drive exactly the same cars and bikes as people, in every game and on both difficulties.
+come round, and they come down from a jump sooner. Bots drive exactly the same cars and bikes as people, in every game and on every difficulty.
 
 ### Add-ons
 
 Every vehicle has room for four add-ons: one for the tyres, one for the engine, one for the body, and another special move. Each makes one thing better and
 another one worse, and none of them raises the top speed. You pick them in the garage under Add-ons, and each vehicle keeps its own. Everybody sees what is on your vehicle.
+The bars there show the vehicle with what is fitted. Whatever you point at or try on shows in green and red what it would change about that.
 Tyre chains, the quick charger and the ram plate are free. The others cost dollars once and then fit every vehicle, except for the special moves, which you buy for one vehicle at a time.
 
 | Slot | Add-on | Better | Worse |
@@ -121,7 +122,7 @@ missile that turns after whoever is ahead, and a bracket shows who that is. A hi
 in front of it into the air. The jets of the Banshee lift it over other vehicles. The Reaper dashes off and leaves a trail of fire. It sets your
 tyres alight, which is slow, and after a second and a half they pop. Flat tyres hold badly for six seconds. No fire does anything to the wheels of a Reaper. The Juggernaut opens the valve of its tank, and whoever follows it into the oil slides as on ice until it has
 worn off, or until a river washes it off. Fire and burning tyres set oil alight, and then the whole trail burns for six seconds. Water puts burning tyres out,
-and whoever gets there in time keeps them. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
+and whoever gets there in time keeps them. When a missile is after you, a red sign flashes. A sharp bend, a wall between you or a jump gets rid of it.
 
 In a race, things hang over the road that anybody can pick up, and each goes to only one driver. Whoever is in first place gets none of them, and they look dim to them. The red flash of lightning fills up your special
 move at once, and is back after seven seconds. The violet rock is rarer, and it is a disaster that you can call down on whoever leads: a rockslide in Red
@@ -156,7 +157,7 @@ The front of every vehicle is armoured. Whoever rams with the nose feels less th
 side or from behind feels a third more.
 
 The bots read the road: they follow a racing line that the game finds for every road (`src/sim/line.ts`), come to each bend as fast as the tyres allow, know how fast they must be for a jump, slow down for a crest that would throw them off (the bikes take it flying), and go easy on ice. Right after the start they leave each other alone, on
-slippery roads for longer, and take bends with care, until the crowd has spread out. In Carnage they know how long each road takes, and mostly pick the faster one (`src/sim/quick.ts`). The hot ones look for
+slippery roads for longer, and take bends with care, until the crowd has spread out. The harder they play, the more they pick the road that they know to be faster (`src/sim/quick.ts`). The hot ones look for
 somebody to ram, people and other bots alike, and best of all beside a drop, a rock or lava, or on ice. They hit the corner of the tail
 from the other side, so that whoever they hit goes over the edge, and nobody but a furious one follows it there. In a race bikes only pick on bikes, unless they are angry. The cunning ones use their bomb and special moves sooner.
 Ram a bot or blow it up, and it may want revenge. An angry face pops up above it, and for a while it drives harder and is only after you,
@@ -164,7 +165,10 @@ even if both of you go over the edge. It waits for you when you are behind, and 
 drive further from the limit, wait for you when they are ahead, ram only when it is too good a chance to miss, and never want revenge. In Carnage they wait for nobody, go to the limit in bends and
 use their boost as soon as they can, except near trees, bumpers and disasters and in Tanker Heist, and in a plain race keep most of their special moves for people instead of each other.
 
-Under the maps you pick how hard the bots play: Easy or Carnage. A party does that where it picks its games.
+Under the maps you pick how hard the bots play: Easy, Medium, Hard or Carnage. A party does that where it picks its games.
+Medium and Hard lie between the other two in how close to the limit the bots drive, how soon they use their boost, bombs and special moves, and how easily they ram somebody or want revenge. In a plain race
+the bots of Hard and Carnage drive with what they have learned. On Hard they brake sooner and save some of their boost, and only in Carnage do they wear the add-ons that are best for the map (`src/learned/pilots.ts`).
+`neural/levels.ts` races the levels against the clock on every map.
 
 After a race everybody votes for what comes next, unless they are in a party that has put more than one game in a row. In an open match the results stay up for 30 seconds. A party goes on when all of its people are ready. There are four cards to
 vote for, each a game on a map that suits it: the same game on its next map, two other games, and the same game on one more map. A game with only one or two maps has three other games beside it, and one with a single map comes again on that. Everybody sees who
@@ -258,7 +262,7 @@ A tanker has 410 health. A rocket takes 45 of it, and is ready again after 6 sec
 A ram costs health too, more from the side and from behind than on the armoured nose, and so does a bomb. Being put back on the road costs a tenth, whether the tanker fell off, lies on its roof or got nowhere for seven seconds.
 It smokes from half on and burns from a quarter on. When it blows up, its own team sees that in slow motion while the game goes on, and so does a jeep right beside it, once in a round. The driver has only the boost and the oil. A warning tells of each rocket that comes. Oil that was dropped just before stops it, and the boost gets away from one that comes from far.
 
-All vehicles have the colour of their team. Teammates have a round disc with their name above them and a white edge on the small map, and the others have a triangle. Before each round the camera shows the own tanker and flies back to the own vehicle, while one order in big words says what to do.
+All vehicles have the colour of their team. Teammates have a round disc with their name above them and a white edge on the small map, and the others have a triangle. Before each round the camera shows the own tanker and flies back to the own vehicle.
 At the top there is a bar for each tanker with its health, in the order in which they lead, and below it a light for each round that its team has won. On the small map all of them are large.
 Jeeps see a sign with a tanker over their own one when it is far away, and a target with the distance over the others. The driver also sees an arrow to the next green light.
 After each round a table says which team has won and why, how it stands, and who drives next.
@@ -387,7 +391,7 @@ In a race with others, three bars at the top right say how good your connection 
 more than a second. The race goes on meanwhile, so a message about it comes only after five seconds without a connection. The list of everybody has the ping of each of them as a number.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
-D-pad moves around to every button, A says yes and B goes back. A line at the bottom of every menu says what the buttons do there. In the settings LB and RB go from page to page, up and down from row to row, and left and right change what is in the row. LB and RB jump from group to group in the custom graphics. Names and codes are spelled on a keyboard on the screen, where X deletes and Menu is done. While you watch others, B goes to the results, and A to the next one or, where there is a button for it, to the next race. On a keyboard Backspace goes to the results, Enter presses the yellow button and any other key goes to the next one. On the cards A goes on from the game to the map, and from there to the yellow button. From the cards on Menu always means the yellow button, and on the landing page it opens the settings, as Y does there and on the results. LB and RB change the map on the cards. In the garage left and right change the vehicle, and up and down go to the other buttons. X changes your vehicle in a room and opens the parts in the garage, Y opens the add-ons there, where LB and RB go from slot to slot and X buys what you are trying on, and View turns
+D-pad moves around to every button, A says yes and B goes back. A line at the bottom of every menu says what the buttons do there. In the settings LB and RB go from page to page, up and down from row to row, and left and right change what is in the row. LB and RB jump from group to group in the custom graphics. Names and codes are spelled on a keyboard on the screen, where X deletes and Menu is done. While you watch others, B goes to the results, and A to the next one or, where there is a button for it, to the next race. On a keyboard Backspace goes to the results, Enter presses the yellow button and any other key goes to the next one. On the cards A goes on from the game to the map, and from there to the yellow button. From the cards on Menu always means the yellow button, and on the landing page it opens the settings, as Y does there and on the results. LB and RB change the map on the cards. In the garage left and right change the vehicle, and down goes to the looks and the add-ons, which are a list of their own below the vehicles. The arrow keys do the same. The vehicle stands still there. The right stick turns it, and with the looks or the add-ons open the left and right arrow keys, a finger or the mouse turn it too. X changes your vehicle in a room and opens the parts in the garage, Y opens the add-ons there, where LB and RB go from slot to slot and X buys what you are trying on, and View turns
 the sound off everywhere but in a race. On a PlayStation pad A, B, X and Y are ✕, ○, □ and △, LB and RB are L1 and R1, LT and RT are L2 and R2, View is Create, and Menu is Options. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.
@@ -420,7 +424,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   Everything else follows from how far everybody is, so it needs no messages of its own. `rejoin.ts` finds a safe and free place beside a teammate. `src/convoyhud.ts` shows the teammates and the results,
   and `src/render/crew.ts` draws the rings and the hose. `nap.ts` notices that nobody is at the page any more.
 - `src/sim/heist.ts` holds the rules of Tanker Heist, and all its numbers. `tank.ts` is what it knows about each of the four tankers. `haul.ts` knows their way and where a jeep can come back, `ambush.ts` decides which bots attack and drives them, and `escorts.ts` drives those that protect their tanker. `shove.ts` lets a team push its own tanker without hurting it, and keeps everybody else from helping it. `crew.ts` makes the teams, as in Convoy. Where the way starts, its checkpoints and the zone
-  stand with the map, under `haul`. The computer of the driver counts how often the tanker was put back, and the server decides everything else. `src/heisthud.ts` shows the bars, the signs, the words and the results, `src/opening.ts` shows the own tanker before each round, `src/render/haul.ts` draws
+  stand with the map, under `haul`. The computer of the driver counts how often the tanker was put back, and the server decides everything else. `src/heisthud.ts` shows the bars, the signs and the results, `src/opening.ts` shows the own tanker before each round, `src/render/haul.ts` draws
   the walls of light and the arrows at the back of the tanker, and `src/slow.ts` moves the camera for the explosion. `seated.ts` is what it shares with Convoy: a bot that takes over from whoever is not there.
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper. `src/render/oil.ts` lays
   the oil over the ground, which stays there for 30 seconds.
@@ -436,7 +440,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/hud.ts` shows the place, the lap, the speed and the countdown, and afterwards the results.
 - `src/minimap.ts` draws the small map in the corner.
 - `src/chase.ts` moves the camera behind the vehicle that somebody drives.
-- `src/effects.ts` shows and plays what happens in a race: dust, sparks, crashes, warnings and taunts.
+- `src/effects.ts` shows and plays what happens in a race: dust, sparks, crashes and warnings.
 - `src/playing.ts` names what everything that shows a race gets to know about it.
 - `src/render/discs.ts` draws the discs and the names over the vehicles.
 - `src/sim/maps/` holds the maps. Its `README.md` says how to make one: roads that split, bridges, jumps, lava and slippery ground.

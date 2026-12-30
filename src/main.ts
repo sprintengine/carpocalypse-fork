@@ -60,7 +60,7 @@ import { screenNow } from './screen';
 import { Settings } from './settings';
 import { Shots } from './shots';
 import { through, Watch } from './watch';
-import { characterOf, isBite, moodOf, namesOf, type Bite } from './sim/cast';
+import { characterOf, isBite, learns, moodOf, namesOf, type Bite } from './sim/cast';
 import type { Fit } from './sim/addons';
 import { moveOf } from './sim/moves';
 import { teach } from './learned/teach';
@@ -1020,7 +1020,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn);
   stormy = !!race.weather;
   // With friends the server drives the bots, and it has taught them.
-  if (!friends && playing === 'race' && race.bite === 'carnage') teach(race, stage.id);
+  if (!friends && playing === 'race' && learns(race.bite)) teach(race, stage.id);
   friends?.fits.forEach((fit, id) => race!.equip(id, fit, true));
   actors = new Actors(race, lean, wears, gfx.tracks);
   scene.add(actors.group);
@@ -1557,7 +1557,7 @@ function frame(now: number): void {
   const worse = alarm.tick(!!link && lost, current === 'race', Math.min(1, real));
   if (worse && !alarmed) say(ROOM.reconnecting);
   alarmed = worse;
-  if (input.pad.hits.size || input.pad.step.x || input.pad.step.y) touched = Math.max(touched, now);
+  if (input.pad.hits.size || input.pad.step.x || input.pad.step.y || input.pad.turn) touched = Math.max(touched, now);
   // Chrome lets a gamepad start the sound. Other browsers wait for a tap or a key.
   if (input.pad.hits.size) sound.start();
   // The two buttons that open something do so here as well.

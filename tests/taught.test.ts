@@ -1,6 +1,7 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { teach } from '../server/brains';
-import type { Bite } from '../src/sim/cast';
+import { fitOf } from '../src/sim/addons';
+import { CAST, type Bite } from '../src/sim/cast';
 import type { Mode } from '../src/sim/maps';
 import { initPhysics, type Race } from '../src/sim/race';
 import { Friend, gap, HOME, Network, place } from './network';
@@ -49,6 +50,31 @@ test('in an online race on carnage the nets drive the bots and nobody else, and 
   }
 });
 
+test('on hard the nets drive as well, but hold back and keep the add-ons of their character', async () => {
+  const { race, look } = await online('hard');
+  look(4);
+  expect(look(3).size).toBe(18);
+  for (const r of race.racers.slice(2)) expect(r.vehicle.fit).toMatchObject(fitOf(r.mind!, r.vehicle.kind, CAST.indexOf(r.mind!)));
+  // They lift off when they come close to their top speed, and brake for a bend before a net would.
+  const r = race.racers.find((o) => o.bot && o.vehicle.kind === 'jeep')!;
+  const bots = race['bots'];
+  const seen = (safe: number, speed: number) => {
+    bots.safe = () => safe;
+    bots['leap'] = () => null;
+    Object.defineProperty(r.vehicle, 'speed', { configurable: true, get: () => speed });
+    Object.defineProperty(r.vehicle, 'grounded', { configurable: true, get: () => 4 });
+    // Each of them decides in one of four steps.
+    for (let i = 0; i < 4; i++) {
+      race.time += 1 / 60;
+      race.taught!(r);
+    }
+    return { ...r.controls };
+  };
+  const { vmax } = r.vehicle.spec;
+  expect(seen(99, vmax * 0.99)).toMatchObject({ throttle: 0, boost: false });
+  expect(seen(20, 30)).toMatchObject({ throttle: 0, boost: false, brake: 1 });
+});
+
 test('a net takes over from whoever leaves, and lets go when somebody jumps in', async () => {
   const { net, a, b, race, look } = await online();
   look(6);
@@ -74,7 +100,7 @@ test('a net takes over from whoever leaves, and lets go when somebody jumps in',
   expect(gap(race.racers[c.you].vehicle.pos, place(c, c.you))).toBeLessThan(4);
 });
 
-test.each([['easy', 'race'], ['carnage', 'last']] as const)('with %s bots in %s the server leaves the nets out', async (bots, mode) => {
+test.each([['easy', 'race'], ['medium', 'race'], ['carnage', 'last']] as const)('with %s bots in %s the server leaves the nets out', async (bots, mode) => {
   const { race } = await online(bots, mode);
   expect(race.taught).toBeNull();
 });

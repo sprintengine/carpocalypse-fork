@@ -1,3 +1,4 @@
+import { between } from './cast';
 import { tideAt } from './arena';
 import { teamOf, type Flags } from './flags';
 import type { Field } from './nav';
@@ -137,7 +138,7 @@ export class Raiders extends Pilot<Mind> {
     const v = r.vehicle;
     const easy = race.bite === 'easy';
     const temper = r.mind?.temper ?? 0.4;
-    const reach = NEAR.foe + (easy ? 0 : NEAR.hot * temper);
+    const reach = NEAR.foe + between(race.bite, 0, NEAR.hot * temper);
     const own = flags.flags[teamOf(r.id)];
     const friend = this.carrier(r)?.vehicle.pos;
     if (flags.carried(r) || v.speed < 6) return null;

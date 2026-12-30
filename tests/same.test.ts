@@ -14,7 +14,7 @@ const KINDS: VehicleKind[] = ['jeep', 'buggy', 'truck', 'tanker', 'bike'];
 /** Everything about a vehicle that decides how it drives, apart from the parts that somebody put on it. */
 const car = ({ vehicle: v }: Racer) => ({ pro: v.pro, ride: v.ride, weight: v.weight, feel: v.feel, boost: v.boost, limit: v.limit, grip: v.spec.grip, vmax: v.spec.vmax, mass: v.spec.mass });
 
-test('in a race the bots have exactly the car that people have, on both difficulties and to the end', () => {
+test('in a race the bots have exactly the car that people have, on every difficulty and to the end', () => {
   for (const bite of BITES) {
     const race = new Race(trackOf('canyon'), KINDS, 3, undefined, undefined, bite);
     const people = Object.fromEntries(race.racers.slice(0, KINDS.length).map((r) => [r.vehicle.kind, r]));
