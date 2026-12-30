@@ -497,12 +497,21 @@ menu.plan.onBots = (to) => {
 menu.plan.onHarm = (to) => link?.pickHarm(to);
 /** Settings are open over the results, and hold up the party until they are closed. */
 let minding = false;
+/** When the server last heard about that. Its answer takes a moment. */
+let heldAt = -Infinity;
 /** Whoever goes to change something is not ready, so that a party cannot start its race behind their back. After a race that would also happen by itself. */
 function hold(): void {
   const l = menu.lobby;
-  if (current === 'race' || l?.match !== null || l.racing || !(l.ready[l.you] || (l.left !== null && !l.holds[l.you]))) return;
+  if (current === 'race' || l?.match !== null || l.racing || !(l.ready[l.you] || (l.left !== null && !l.holds?.[l.you]))) return;
+  if (!link?.hold(true)) return;
   minding = current === 'results';
-  link?.hold(true);
+  heldAt = performance.now();
+}
+/** Keeps the server up to date about that, however the settings were opened or closed. Call it once per frame. */
+function mind(now: number): void {
+  if (changing()) {
+    if (now - heldAt > 1000) hold();
+  } else if (minding && (current !== 'results' || !link || menu.lobby?.match !== null || link.hold(false))) minding = false;
 }
 const changing = (): boolean => (current === 'menu' && menu.screen !== 'room' && menu.screen !== 'home') || !!settings?.open || plate.open;
 menu.onShow = () => {
@@ -734,9 +743,9 @@ function waiting(l: Lobby): string {
   const slow = l.kinds.flatMap((_, i) => (l.ready[i] ? [] : [i]));
   if (!slow.length || l.kinds.length < 2) return '';
   // After a race only these keep the next one from starting.
-  const held = l.holds.flatMap((on, i) => (on && i !== l.you ? [i] : []));
+  if (l.holds?.[l.you]) return ROOM.youKeep;
+  const held = l.holds?.flatMap((on, i) => (on ? [i] : [])) ?? [];
   if (held.length) return ROOM.waiting(held.map((i) => l.names[i] || characterOf(i).name));
-  if (l.holds[l.you]) return ROOM.youKeep;
   if (!l.ready[l.you] && slow.length > 1 && l.clock === 0) return ROOM.timeUp;
   if (slow.length === l.kinds.length) return '';
   if (l.ready[l.you]) return ROOM.waiting(slow.map((i) => l.names[i] || characterOf(i).name));
@@ -1260,11 +1269,6 @@ function upcoming(now: number, dt: number): void {
     lastLeft = Math.ceil(left);
     if (lastLeft > 0 && lastLeft <= 3) sound.beep(0.35);
   }
-  // They have closed the settings, so the party may go on.
-  if (minding && !changing()) {
-    minding = false;
-    if (link && done && menu.lobby?.match === null) link.hold(false);
-  }
   if (!done) return;
   $('#rest').hidden = !lively();
   const again = $<HTMLButtonElement>('#again');
@@ -1731,6 +1735,7 @@ function frame(now: number): void {
       hud.praise(showing(), won, extra, given);
     }
   }
+  mind(now);
   if (current !== 'menu') upcoming(now, dt);
   if (current !== 'race') warn();
   cards.show(voteNow());

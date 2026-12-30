@@ -116,11 +116,15 @@ test('the next race of a party does not start while somebody is changing somethi
   expect(a.room()).toMatchObject({ left: null, holds: [false, true] });
   run(60);
   expect(race()).toBeNull();
-  // Once they are done, there is a moment left, and nobody has to press anything.
+  // Once they are done, they still have a moment to vote, and nobody has to press anything.
   b.ask({ t: 'hold', on: false });
-  expect(a.room()).toMatchObject({ left: 5000, holds: [false, false] });
-  run(5.2);
+  expect(a.room()).toMatchObject({ left: 15_000, holds: [false, false] });
+  run(5);
+  b.ask({ t: 'vote', n: 3 });
+  const { choices } = a.room().ballot!;
+  run(10.2);
   expect(race()).not.toBeNull();
+  expect(a.starts().at(-1)).toBe(`${choices[3].mode} ${choices[3].map}`);
 });
 
 test('a short look at the settings does not give a party more time', () => {
@@ -143,8 +147,28 @@ test('going back to the garage, Wait!, and coming in new all hold the next race 
     run(60);
     expect(race(), what).toBeNull();
     c.ask({ t: 'ready' });
-    expect(a.room().left).toBe(5000);
-    run(5.2);
+    expect(a.room().left).toBe(15_000);
+    run(15.2);
+    expect(race(), what).not.toBeNull();
+  }
+});
+
+test('whoever presses Wait! or comes in before the race is over is waited for as well', () => {
+  for (const what of ['wait', 'join'] as const) {
+    const { people: [a, b], enter, run, race, finish } = party(2);
+    for (const p of [a, b]) p.ask({ t: 'ready' });
+    run(5.1);
+    let c = b;
+    if (what === 'join') c = enter();
+    else {
+      race()!.racers[1].finishedAt = race()!.time;
+      b.ask({ t: 'ready' }, { t: 'ready', on: false });
+    }
+    finish();
+    run(60);
+    expect(race(), what).toBeNull();
+    c.ask({ t: 'ready' });
+    run(15.2);
     expect(race(), what).not.toBeNull();
   }
 });
@@ -156,7 +180,7 @@ test('the next race of a party waits for a lost connection, and starts sooner wh
   expect(a.room()).toMatchObject({ left: null, holds: [false, true] });
   run(15);
   expect(race()).toBeNull();
-  run(11);
+  run(21);
   expect(race()).not.toBeNull();
   const other = after(2);
   for (const p of other.people) p.ask({ t: 'ready' });

@@ -466,7 +466,7 @@ export class Room {
     // What a bot has done so far is not theirs, or they would be paid for it.
     if (this.had.get(p.token) !== id) (race.teams ?? race.bounty ?? heistOf(race))?.anew(id);
     this.had.set(p.token, id);
-    Object.assign(p, { id, ready: false, spell: (p.spell + 1) % 256, heardAt: this.now(), stamp: 0, stampAt: this.now(), mine: null });
+    Object.assign(p, { id, ready: false, holds: false, spell: (p.spell + 1) % 256, heardAt: this.now(), stamp: 0, stampAt: this.now(), mine: null });
     while (this.names.length <= id) this.names.push('');
     while (this.faces.length <= id) this.faces.push('');
     // Whoever comes back to the same vehicle keeps the name that they had there.
@@ -689,7 +689,8 @@ export class Room {
       // Nobody can change the mind of somebody who is alone.
       this.count(this.size > 1 ? SET : 0);
       if (goAt !== null) this.goAt = Math.min(goAt, this.goAt!);
-    } else if (why === 'due') this.count(Math.max(SET, this.dueAt! - this.now()));
+      // Whoever has held it up until now may want to vote as well.
+    } else if (why === 'due') this.count(Math.max(SET + (this.ballot?.chosen === null ? ARRIVE : 0), this.dueAt! - this.now()));
     else this.goAt = null;
     return true;
   }
@@ -739,7 +740,7 @@ export class Room {
     this.closeVote();
     this.busy = false;
     this.goAt = this.hurryAt = this.dueAt = this.why = null;
-    for (const p of this.players) Object.assign(p, { ready: false, watch: 'no' });
+    for (const p of this.players) Object.assign(p, { ready: false, holds: false, watch: 'no' });
     this.doneAt = null;
     this.seed = newSeed(this.stormy);
     const grid = this.grid();
@@ -960,8 +961,6 @@ export class Room {
     this.stirred = false;
     this.goAt = this.why = null;
     this.hurry();
-    // Whoever is busy with something says so again when they hear of this.
-    for (const p of this.players) p.holds = false;
     if (this.idle < ASLEEP) {
       if (this.open) this.count(REST);
       else this.dueAt = this.now() + PICKS * 1000 + (this.ballot ? SET : 0);
