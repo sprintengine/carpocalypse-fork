@@ -144,7 +144,7 @@ describe('the tyres of Rally Pro', () => {
   it.each(CARS)('a %s with gas and the wheel all the way over goes round the bend and does not spin round', (kind) => {
     for (const grip of [1, 0.6, 0.34]) for (const fast of [12, 24]) {
       const seen = field(kind, fast, grip).go(2.5, { ...GAS, steer: -1 });
-      // The simpler way that the bots drive lets the back come out by up to 53 degrees here.
+      // The simpler way of the test yard lets the back come out by up to 53 degrees here.
       expect(seen.most, `grip ${grip} at ${fast}`).toBeLessThan(53);
       expect(seen.speed).toBeGreaterThan(14);
       expect(seen.up).toBeGreaterThan(0.95);

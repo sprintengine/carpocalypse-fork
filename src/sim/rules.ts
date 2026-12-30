@@ -156,11 +156,6 @@ export abstract class Rules {
     return 0;
   }
 
-  /** They have the weight of the car of a person, whoever drives them. */
-  heavy(_: Racer): boolean {
-    return false;
-  }
-
   /** The rules see for themselves when a bot in this vehicle is stuck. Otherwise it is put back as soon as it gets nowhere for a moment. */
   patient(_: Racer): boolean {
     return false;

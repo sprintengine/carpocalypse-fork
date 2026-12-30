@@ -1,14 +1,14 @@
 import { availableParallelism } from 'node:os';
 import type { MapData } from '../src/sim/maps/map';
 import { mapsFor, MAPS, MAP_IDS, type MapId, type Mode } from '../src/sim/maps';
-import { FIELDS, type Order } from './jobs';
+import type { Order } from './jobs';
 import { CHECKS } from './modes';
 
 export const USAGE = `npm run balance -- <mode> [map] [races] [--seed=1] [--workers=3] [--addons]
 
   mode     ${Object.keys(CHECKS).join(', ')}
   map      ${MAP_IDS.join(', ')}. Without one, every map of the mode
-  races    for each map, once with light cars only and once with some heavy ones. 32 without a number
+  races    for each map. 32 without a number
   seed     another one plays other matches
   workers  how many matches run side by side. BALANCE_WORKERS says it as well. One core stays free without either
   addons   everybody draws lots for their add-ons, and a table says how many places each of them is worth`;
@@ -56,7 +56,7 @@ export function parse(args: readonly string[], env: Record<string, string | unde
     mode: mode as Mode,
     maps: map ? [map as MapId] : fits,
     races,
-    fields: options.has('addons') ? ['addons'] : FIELDS,
+    field: options.has('addons') ? 'addons' : 'usual',
     base: whole('The seed', options.get('seed') ?? '1', 0),
     workers: whole('The number of workers', options.get('workers') ?? env.BALANCE_WORKERS ?? String(Math.max(1, availableParallelism() - 1)), 1),
   };

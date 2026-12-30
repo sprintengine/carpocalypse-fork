@@ -339,9 +339,9 @@ export class Vehicle {
   askew = 0;
   /** Another way to steer. Only the test yard sets it. */
   feel: Feel | null = null;
-  /** How somebody rides a bike, on the tyres of Rally Pro. Without it, a bike goes the simpler way that bots still have in the arena games. */
+  /** How somebody rides a bike, on the tyres of Rally Pro. Without it, a bike goes in a simpler way, which only the test yard still has. */
   ride: Ride | null = null;
-  /** Rally Pro: the tyres alone decide. It is how everybody drives cars in a race, and people everywhere. Bikes, and the bots in the arena games, drive the other way. */
+  /** Rally Pro: the tyres alone decide. It is how everybody drives cars, bots as well. The other way is only for the test yard. */
   get pro(): boolean {
     return this.tyred;
   }
@@ -468,7 +468,7 @@ export class Vehicle {
     ];
   }
 
-  /** How much faster than normal their own boost makes them. The bots of the arena games are light, and would fly past every landing with all of a golden one. */
+  /** How much faster than normal their own boost makes them. A light car, as in the test yard, would fly past every landing with all of a golden one. */
   private get ownTop(): number {
     const { top } = this.spec.boost;
     if (!this.golden) return top;

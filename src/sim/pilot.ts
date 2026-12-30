@@ -1,6 +1,8 @@
 import { tideAt, type Arena } from './arena';
+import { TOP } from './cast';
 import type { Contest } from './contest';
 import type { Field } from './nav';
+import { gasFor, steerTo } from './arc';
 import { clamp } from './noise';
 import type { Race, Racer } from './race';
 import { slowly, easing } from './vehicle';
@@ -39,6 +41,10 @@ const LINES = { near: 6, lost: 18, last: 22, round: 16 };
 const THINK = 4;
 /** How hard they brake and turn, in m/s². */
 const HARD = { brake: 9, turn: 9.5 };
+/** For how long they drive backwards to turn round in a narrow place, and when they are stuck, in seconds. */
+const BACK = { turns: 2, stuck: 1.1 };
+/** They pull the handbrake when they have to turn by more than `angle` at a speed between these, in m/s, until the back is this far out, in radians. */
+const HAND = { angle: 1.1, from: 5, to: 15, slide: 0.7 };
 /** Whoever is this cunning pushes people into the lava on purpose. */
 const SLY = 0.35;
 /** How much of that is left on ice. */
@@ -326,11 +332,19 @@ export abstract class Pilot<M extends Mind = Mind> {
     // With the wheel all the way round, a slow vehicle spins on the spot.
     const wheel = 1 - 0.3 * slowly(speed);
     c.steer = clamp((angle + clamp(push, -0.5, 0.5) + (bike ? 0 : slip * 0.4)) * 2.6, -wheel, wheel);
-    let most = Math.min(mind.most, behind);
+    let gas = easing(c.steer, speed);
+    if (v.pro) {
+      const to = steerTo(v, angle + clamp(push, -0.5, 0.5), Math.min(Math.hypot(tx, tz), 5 + speed * 0.6), slip, this.holds(pos.x, pos.z));
+      [c.steer, gas] = [to.steer, gasFor(to.used, slip)];
+    }
+    // In an easy game everybody has the same car, too, and they only never go all the way.
+    let most = Math.min(mind.most, behind) * TOP[race.bite];
     if (!mind.jump && v.grounded && this.danger(r)) most = 0;
-    c.throttle = speed < most ? easing(c.steer, speed) : 0;
+    c.throttle = speed < most && (race.bite === 'carnage' || speed < v.spec.vmax * v.boost * TOP.easy) ? gas : 0;
     c.brake = speed > most + 2 ? clamp((speed - most) / 6, 0.25, 1) : 0;
-    if (Math.abs(angle) > 1.3 && speed > 8) c.brake = 0.7;
+    if (Math.abs(angle) > 1.3 && speed > 8) Object.assign(c, { brake: 0.7, throttle: v.pro ? 0 : c.throttle });
+    // With the handbrake they come round where there is no room for a wide bend.
+    if (v.pro && Math.abs(angle) > HAND.angle && speed > HAND.from && speed < HAND.to && -slip * Math.sign(angle) < HAND.slide) Object.assign(c, { handbrake: true, steer: Math.sign(angle) });
     const straight = Math.abs(angle) < 0.2 && most > v.spec.vmax;
     const far = Math.hypot(tx, tz);
     c.boost = v.grounded > 1 && r.fuel > (v.lit ? v.dregs : 0.25) && straight && (mind.jump || (mind.prey ? far > 6 : far > 24 && nav.roomAt(pos.x, pos.z) > 6));
@@ -346,7 +360,8 @@ export abstract class Pilot<M extends Mind = Mind> {
     const { pos, speed, grounded } = r.vehicle;
     const c = r.controls;
     if (mind.back > 0) {
-      mind.back -= this.race.world.timestep;
+      // A heavy car has to stop first.
+      if (speed < 1) mind.back -= this.race.world.timestep;
       Object.assign(c, { throttle: 0, brake: 1, steer: -Math.sign(angle || 1), boost: false });
       // Behind them there may be lava, too.
       if ((Math.abs(angle) < 0.5 && speed < -2) || (speed < 0 && this.danger(r))) mind.back = 0;
@@ -354,8 +369,8 @@ export abstract class Pilot<M extends Mind = Mind> {
     }
     mind.still = Math.abs(speed) < 1.5 && grounded ? mind.still + this.race.world.timestep : 0;
     // In a narrow place they turn round in several goes.
-    if (Math.abs(angle) > 1.7 && Math.abs(speed) < 8 && (mind.lines || this.contest.nav.roomAt(pos.x, pos.z) < 9) && !mind.prey) Object.assign(mind, { back: 0.9, still: 0 });
-    if (mind.still > 0.6) Object.assign(mind, { back: 1.1, still: 0 });
+    if (Math.abs(angle) > 1.7 && Math.abs(speed) < 8 && (mind.lines || this.contest.nav.roomAt(pos.x, pos.z) < 9) && !mind.prey) Object.assign(mind, { back: BACK.turns, still: 0 });
+    if (mind.still > 0.6) Object.assign(mind, { back: BACK.stuck, still: 0 });
     // Not when there is lava behind them.
     const { fwd } = r.vehicle;
     if (mind.back > 0 && !this.hole(r) && [4, 7, 10].some((d) => ['lava', 'gap'].includes(this.contest.nav.kindAt(pos.x - fwd.x * d, pos.z - fwd.z * d)))) mind.back = 0;

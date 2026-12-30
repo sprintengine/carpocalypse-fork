@@ -1,5 +1,4 @@
 import type { Arena, Mode } from './arena';
-import { TOP } from './cast';
 import { Contest } from './contest';
 import { RAM_PLATE } from './addons';
 import { ARMOUR } from './damage';
@@ -64,7 +63,7 @@ export abstract class Teams<L extends Health = Health> extends Contest {
   readonly lives: L[];
   won: Result | null = null;
   /** The server has said something before. */
-  private heard = false;
+  protected heard = false;
   /** Who was out when this computer last told the news. */
   private outs: boolean[];
   /** Who was weak in the last step, so that each of them loses only one wheel. */
@@ -136,7 +135,7 @@ export abstract class Teams<L extends Health = Health> extends Contest {
     }
     for (const r of race.racers) {
       const v = r.vehicle;
-      v.boost = r.bot ? TOP[race.bite] : 1;
+      v.boost = 1;
       const [weak, was] = [this.lives[r.id].health <= FIGHT.weak, this.weak[r.id]];
       this.weak[r.id] = weak;
       // A bike cannot drive without a wheel, so it only smokes. It is always a front wheel, because the back ones have most of
