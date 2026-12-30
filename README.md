@@ -70,6 +70,7 @@ come round, and they come down from a jump sooner. Bots drive exactly the same c
 
 Every vehicle has room for four add-ons: one for the tyres, one for the engine, one for the body, and another special move. Each makes one thing better and
 another one worse, and none of them raises the top speed. You pick them in the garage under Add-ons, and each vehicle keeps its own. Everybody sees what is on your vehicle.
+The bars there show the vehicle with what is fitted. Whatever you point at or try on shows in green and red what it would change about that.
 Tyre chains, the quick charger and the ram plate are free. The others cost dollars once and then fit every vehicle, except for the special moves, which you buy for one vehicle at a time.
 
 | Slot | Add-on | Better | Worse |
@@ -88,7 +89,7 @@ Tyre chains, the quick charger and the ram plate are free. The others cost dolla
 | | Repair kit | Lost wheels and flat tyres are fixed sooner | No bomb |
 
 The other special moves are twin rockets for the Warhound, which slow down two vehicles ahead, a glide for the Banshee, which stays in the air for much longer, a fire ring for the Reaper, which burns the
-tyres of everyone beside it, a ground slam for the Goliath, which pushes everyone right beside it away, and fire barrels for the Juggernaut, which roll down the road and blow up.
+tyres of everyone beside it, a ground slam for the Goliath, which pushes everyone in front of it and beside it away, and fire barrels for the Juggernaut, which roll down the road and blow up.
 
 Bots pick what suits their temper. The furious ones ram, carry more bombs and push the engine too far. The calm ones take tyres that hold, a big tank and a repair kit. Tanker Heist does not use add-ons, because everybody drives the same there.
 The numbers are in `src/sim/addons.ts`. `npm run balance -- race canyon 200 --addons` gives everybody add-ons by lot, and says how many places each of them is worth.
@@ -110,7 +111,7 @@ bike's is short but much faster. The tanker carries the most of all. You choose 
 ram with the boost on hits twice as hard. Bots do that too, and they go for people first. The first
 three end up on a podium, beside awards for things like the longest jump.
 
-Everybody has one bomb for the whole race, and in infected one for each round. It costs a third of a full boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
+In a race a bomb comes from the road, where it glows green, or from the bomb rack, which carries two. In games without things to pick up everybody has one for the whole round. Dropping it costs no boost. It lies on the road behind you, blinks, and goes off under the next one who drives over
 it, which costs them a wheel. In every game but infected nobody can drop one in the first 15 seconds, while everybody is still close together. In a heist that is so after the start of every round. Bots drop them too, mostly in front of people.
 
 The Juggernaut is the longest vehicle, and slow without its boost. Its back wheels steer as well while it goes slowly, so it gets
@@ -390,7 +391,7 @@ In a race with others, three bars at the top right say how good your connection 
 more than a second. The race goes on meanwhile, so a message about it comes only after five seconds without a connection. The list of everybody has the ping of each of them as a number.
 
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
-D-pad moves around to every button, A says yes and B goes back. A line at the bottom of every menu says what the buttons do there. In the settings LB and RB go from page to page, up and down from row to row, and left and right change what is in the row. LB and RB jump from group to group in the custom graphics. Names and codes are spelled on a keyboard on the screen, where X deletes and Menu is done. While you watch others, B goes to the results, and A to the next one or, where there is a button for it, to the next race. On a keyboard Backspace goes to the results, Enter presses the yellow button and any other key goes to the next one. On the cards A goes on from the game to the map, and from there to the yellow button. From the cards on Menu always means the yellow button, and on the landing page it opens the settings, as Y does there and on the results. LB and RB change the map on the cards. In the garage left and right change the vehicle, and up and down go to the other buttons. X changes your vehicle in a room and opens the parts in the garage, Y opens the add-ons there, where LB and RB go from slot to slot and X buys what you are trying on, and View turns
+D-pad moves around to every button, A says yes and B goes back. A line at the bottom of every menu says what the buttons do there. In the settings LB and RB go from page to page, up and down from row to row, and left and right change what is in the row. LB and RB jump from group to group in the custom graphics. Names and codes are spelled on a keyboard on the screen, where X deletes and Menu is done. While you watch others, B goes to the results, and A to the next one or, where there is a button for it, to the next race. On a keyboard Backspace goes to the results, Enter presses the yellow button and any other key goes to the next one. On the cards A goes on from the game to the map, and from there to the yellow button. From the cards on Menu always means the yellow button, and on the landing page it opens the settings, as Y does there and on the results. LB and RB change the map on the cards. In the garage left and right change the vehicle, and down goes to the looks and the add-ons, which are a list of their own below the vehicles. The arrow keys do the same. The vehicle stands still there. The right stick turns it, and with the looks or the add-ons open the left and right arrow keys, a finger or the mouse turn it too. X changes your vehicle in a room and opens the parts in the garage, Y opens the add-ons there, where LB and RB go from slot to slot and X buys what you are trying on, and View turns
 the sound off everywhere but in a race. On a PlayStation pad A, B, X and Y are ✕, ○, □ and △, LB and RB are L1 and R1, LT and RT are L2 and R2, View is Create, and Menu is Options. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.

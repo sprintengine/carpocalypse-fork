@@ -359,7 +359,7 @@ export class Film {
         #ifdef BLUR
         // In the garage, what is far behind the vehicle is out of focus. On the road that is the distance, if anything.
         float sharp = uFocus > 0.0 ? uFocus * 1.3 : 45.0;
-        float wide = uFocus > 0.0 ? smoothstep(uFocus * 1.35, uFocus * 5.0, -p.z) * 0.0085 : smoothstep(60.0, 420.0, -p.z) * ROAD_BLUR;
+        float wide = uFocus > 0.0 ? smoothstep(uFocus * 1.35, uFocus * 3.5, -p.z) * 0.014 : smoothstep(60.0, 420.0, -p.z) * ROAD_BLUR;
         if (wide > max(0.0004, far * 0.5)) {
           float all = 1.0;
           for (int i = 0; i < 28; i++) {

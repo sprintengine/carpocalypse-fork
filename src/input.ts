@@ -2,6 +2,9 @@ import { actionOf, bindingsFrom, isButton, isKey, keyOf, type Action, type Bindi
 import { Pad, type Make } from './pad';
 import { rush, type Controls } from './sim/vehicle';
 
+/** How long the mouse lies still before a player on a gamepad stops seeing its pointer, in milliseconds. */
+const STILL = 1000;
+
 /** Keyboard, gamepad and touch, all turned into the same set of controls. */
 export class Input {
   private readonly keys = new Set<string>();
@@ -49,6 +52,8 @@ export class Input {
   /** The key that answered, until somebody lets go of it. */
   private answer = '';
   private idle = false;
+  /** When the mouse last moved. */
+  private mouse = -Infinity;
   /** Something was pressed since the last frame, and the fingers that are on the screen. */
   private pressed = false;
   private readonly fingers = new Set<number>();
@@ -237,6 +242,12 @@ export class Input {
     addEventListener('pointerdown', () => (this.pad.on = this.keyed = false), true);
     // Some phones send a nameless key for a gamepad button.
     addEventListener('keydown', (e) => (this.pad.on &&= !e.code), true);
+    // Browsers also send a move when only the page under the mouse has changed.
+    addEventListener('mousemove', (e) => {
+      if (!e.movementX && !e.movementY) return;
+      this.mouse = e.timeStamp;
+      document.body.classList.remove('mouseless');
+    }, true);
     this.wheel = pad.querySelector<SVGElement>('.wheel g')!;
   }
 
@@ -258,6 +269,7 @@ export class Input {
     pad.poll(navigator.getGamepads?.() ?? [], now);
     // The pedals go away on a phone, and a thumb may still be on one.
     if (pad.on && !before) this.release();
+    document.body.classList.toggle('mouseless', pad.on && now - this.mouse > STILL);
     const make = pad.here ? pad.make : null;
     if (make !== this.make) {
       this.make = make;

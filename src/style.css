@@ -2,6 +2,8 @@
 html, body { height: 100%; overflow: hidden; background: #6cc0f0; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; }
 body { font: 800 italic 18px/1.1 "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif; color: #fff; }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+/* Somebody plays with a gamepad, and the mouse lies still. */
+.mouseless, .mouseless * { cursor: none !important; }
 /* What the screens share: the ground of a panel, a line on it, and the buttons that are not the yellow one. */
 :root { --panel: rgb(30 11 5 / .97); --glass: rgb(30 11 5 / .74); --line: rgb(255 255 255 / .16); --yellow: #ffd21f; --dark: #2a1206; }
 .plate { min-height: 44px; white-space: nowrap; padding: .3em .9em .36em; background: var(--glass); clip-path: polygon(.36em 0, 100% 0, calc(100% - .36em) 100%, 0 100%); transition: background .15s, color .15s; }
@@ -84,7 +86,7 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 [data-pad] #fuel b::before { content: attr(data-button); }
 #fuel.known b { display: none; }
 .touch:not([data-pad]) #fuel { display: none; }
-/* It is dark until there is enough boost for a bomb. */
+/* It is dark while nobody may drop a bomb yet. */
 #bomb { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(44px, 10vh, 88px) + clamp(12px, 2vh, 18px) + 12px); display: flex; align-items: center; gap: 10px; }
 #bomb b { padding: 0 .5em; border-radius: 1em; font-size: 16px; font-style: normal; line-height: 1.5; background: rgb(34 12 5 / .75); }
 #bomb b::before { content: attr(data-key); }
@@ -538,11 +540,10 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 .bars { display: grid; grid-template-columns: auto 1fr; gap: .55em .9em; align-items: center; }
 .bars u { height: 7px; background: rgb(255 255 255 / .2); transform: skewX(-20deg); }
 .bars u::before { content: ""; display: block; height: 100%; width: var(--w); background: #ffd21f; transition: width .45s cubic-bezier(.2, .8, .2, 1); }
-#picks { position: absolute; left: var(--edge); bottom: var(--low); display: flex; gap: 10px; }
+#picks { position: absolute; left: var(--edge); bottom: var(--low); display: grid; grid-template-columns: repeat(5, auto); gap: 10px; }
 #picks button { width: min(9.5vw, 120px); height: min(16vh, 80px); min-width: 64px; min-height: 44px; background: center / cover; transform: skewX(-8deg); filter: brightness(.6); transition: filter .2s; }
 #picks button:hover, #picks [aria-pressed="true"] { filter: none; }
 #picks [aria-pressed="true"] { box-shadow: 0 0 0 3px #ffd21f; }
-#picks { align-items: end; }
 /* A friend has this one already. Their picture is on it, and it stays dark. */
 #picks .gone, #picks .gone:is(:hover, [aria-pressed="true"]) { display: flex; align-items: end; justify-content: end; padding: 3px; filter: none; background-color: rgb(24 14 18 / .72); background-blend-mode: multiply; }
 #picks .gone .face { width: 30px; height: 30px; margin: 0; transform: skewX(8deg); }
@@ -559,27 +560,23 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 /* The seconds that are left are right above the button, so this is above them. */
 #garage .swap { position: absolute; right: max(3vw, 22px, env(safe-area-inset-right)); bottom: calc(max(8vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + min(17vh, 13vw) * .8 + 18px); max-width: 46vw; text-align: right; text-wrap: balance; }
 /* On an upright screen it goes above the vehicles, which are where it would be. */
-@media (orientation: portrait) { #garage .swap { left: var(--edge); max-width: none; bottom: calc(var(--low) + min(16vh, 80px) + 158px); font-size: min(26px, 4.2vw); } }
+@media (orientation: portrait) { #garage .swap { left: var(--edge); max-width: none; bottom: calc(var(--low) + min(16vh, 80px) + 176px); font-size: min(26px, 4.2vw); } }
 /* The list ends not far from the buttons, so there it breaks into several lines. */
 @media (orientation: landscape) { #results .swap { max-width: 17vw; text-align: right; text-wrap: balance; } }
-#extras { display: flex; gap: 8px; margin-left: 6px; }
-/* Five vehicles, the two words and the yellow button have to fit side by side. */
-@media (max-width: 1400px) and (orientation: landscape) { #picks { gap: 6px; } #picks [data-kind] { width: 7vw; min-width: 44px; } }
-#picks :is(#shop, #setup) { display: grid; align-content: center; justify-items: start; gap: .1em .7em; width: auto; height: min(16vh, 80px); min-width: 0; padding: 0 1em; font-size: clamp(15px, 2.9vh, 24px); text-align: left; white-space: nowrap; transform: none; filter: none; background: var(--glass); }
+/* Looks and add-ons come after the vehicle, so they are a smaller list below the vehicles. */
+#extras { grid-row: 2; grid-column: 1 / -1; display: flex; gap: 8px; }
+@media (max-width: 1400px) and (orientation: landscape) { #picks { gap: 8px 6px; } #picks [data-kind] { width: 7vw; min-width: 44px; } }
+#picks :is(#shop, #setup) { display: flex; align-items: center; gap: .6em; width: auto; height: clamp(40px, 7.4vh, 56px); min-width: 0; min-height: 0; padding: 0 .9em; font-size: clamp(15px, 2.7vh, 22px); text-align: left; white-space: nowrap; transform: none; filter: none; background: var(--glass); }
 #picks :is(#shop, #setup):not(:disabled):hover { background: #fff; color: var(--dark); }
 /* What is fitted, as four small round pictures. */
-#setup span:not(.pic) { grid-row: 2; display: flex; gap: .22em; }
+#setup span:not(.pic) { display: flex; gap: .22em; }
 #setup .pic { width: clamp(20px, 3.6vh, 30px); height: clamp(20px, 3.6vh, 30px); border-radius: 50%; }
 #setup .pic:not(.full) { opacity: .45; }
-#extras small { grid-row: 2; font-size: .78em; font-weight: 600; opacity: .85; }
-@media (max-width: 760px) and (orientation: landscape) { #picks :is(#shop, #setup) { padding: 0 .7em; font-size: 14px; } }
-[data-pad] #picks :is(#shop, #setup) { grid-template-columns: auto auto auto; }
-[data-pad] #picks :is(#shop, #setup)::before { grid-area: 1 / 1 / span 2; align-self: center; margin: 0; }
-[data-pad] #extras :is(b, small, #setup > span) { grid-column: 2; }
-[data-pad] #extras b { grid-row: 1; }
-/* Where they have no room beside each other, they stand on top of each other. */
-@media (orientation: landscape) and (max-width: 1180px) and (min-height: 480px) { #extras { display: grid; gap: 4px; } #picks :is(#shop, #setup) { height: calc(min(8vh, 40px) - 2px); min-height: 0; justify-content: space-between; } #extras :is(small, #setup > span) { display: none; } }
-@media (orientation: landscape) and (max-width: 1500px) { [data-pad] #extras { display: grid; gap: 4px; } [data-pad] #picks :is(#shop, #setup) { height: calc(min(8vh, 40px) - 2px); min-height: 0; justify-content: start; } [data-pad] #extras :is(small, #setup > span) { display: none; } }
+#extras small { font-size: .85em; font-weight: 600; opacity: .85; }
+[data-pad] #picks :is(#shop, #setup)::before { margin: 0; }
+@media (max-width: 600px) { #extras small { display: none; } }
+/* A low screen has room for both lists only when they are lower too. */
+@media (max-height: 480px) and (orientation: landscape) { #picks [data-kind] { height: 44px; } #picks :is(#shop, #setup) { height: 38px; } }
 /* Each column holds the parts for one place on the vehicle, and only one of them fits. */
 #fit { display: none; position: absolute; left: var(--edge); top: max(3.5vh, 14px); }
 #fit h2 { line-height: 48px; padding: 0 0 0 calc(62px + max(3vw, 18px, env(safe-area-inset-left)) - var(--edge)); font-size: clamp(28px, 7vh, 60px); }
@@ -657,6 +654,7 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #tells .idle { color: var(--yellow); }
 #pay { position: absolute; right: .55em; bottom: .5em; font-size: clamp(18px, 3.6vh, 32px); }
 #pay[hidden] { display: none; }
+#pay.away { opacity: 0; pointer-events: none !important; }
 #meters { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: .5em .7em; align-items: center; align-content: start; font-size: clamp(13px, 2.4vh, 20px); font-weight: 600; }
 #meters span:nth-of-type(even) { padding-left: .6em; }
 #meters u { position: relative; height: clamp(7px, 1.3vh, 11px); overflow: hidden; background: rgb(255 255 255 / .16); transform: skewX(-20deg); text-decoration: none; }
@@ -872,6 +870,8 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 #tips [data-sign="menu"] { --sign: var(--menu); }
 #tips [data-sign="turns"] { --sign: var(--left) " " var(--right); }
 #tips [data-sign="sides"] { --sign: "◂ ▸"; }
+#tips [data-sign="look"] { --sign: "RS"; }
+[data-pad="sony"] #tips [data-sign="look"] { --sign: "R"; }
 [data-pad] #menu { --low: max(8vh, 40px, env(safe-area-inset-bottom)); }
 [data-pad] :is(#bots, #pick nav) { bottom: max(6.5vh, 36px, env(safe-area-inset-bottom)); }
 /* A low screen has less room for the cards then. */
@@ -895,12 +895,12 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 }
 @media (max-height: 380px) { #others { row-gap: 0; font-size: 12px; } }
 @media (max-height: 350px) and (orientation: landscape) { #others, #others.crowd { grid-template-rows: repeat(6, auto); grid-auto-flow: column; column-gap: 1em; } }
-@media (max-height: 420px) and (orientation: landscape) { #about { top: 16vh; } #about h2 { font-size: 21vh; } #about p { margin: .6em 0 .8em; } .bars { gap: .3em .9em; } }
+@media (max-height: 480px) and (orientation: landscape) { #about { top: 16vh; width: 46vw; font-size: 15px; } #about h2 { font-size: min(18vh, 9vw); } #about p { margin: .6em 0 .7em; } .bars { width: 30vw; gap: .2em .9em; } }
 @media (max-height: 360px) {
-  #about { left: max(11vw, 80px); top: 17vh; width: 34vw; font-size: 15px; }
-  #about h2 { font-size: 20vh; }
+  #about { left: max(11vw, 80px); top: 15vh; font-size: 14px; }
+  #about h2 { font-size: 16vh; }
   #about p { margin: .4em 0 .5em; white-space: nowrap; }
-  .bars { gap: .3em .8em; }
+  .bars { gap: .1em .8em; }
   #picks { bottom: 6vh; }
 }
 @media (orientation: portrait) {
@@ -909,9 +909,8 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
   #garage { background: linear-gradient(rgb(34 12 5 / .8), transparent 50%, transparent 62%, rgb(34 12 5 / .75)); }
   #about { top: calc(max(3.5vh, 14px) + 76px); width: auto; right: var(--edge); }
   #about h2 { font-size: 18vw; }
-  #picks { bottom: calc(var(--low) + 100px); flex-wrap: wrap; row-gap: 0; }
-  #extras { flex-wrap: wrap; margin-left: 0; }
-  #picks :is(#shop, #setup) { height: 56px; }
+  #picks { bottom: calc(var(--low) + 108px); }
+  #picks :is(#shop, #setup) { height: 48px; }
   /* All five of them in one row. */
   #picks [data-kind] { width: 14.5vw; min-width: 0; }
   #modes { grid-template-columns: 1fr 1fr; }

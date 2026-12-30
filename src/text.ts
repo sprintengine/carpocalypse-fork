@@ -191,7 +191,7 @@ export const TEXT = {
     jeep: { move: 'Twin rockets', does: 'hit two of them at once' },
     bike: { move: 'Glide', does: 'stay up and leave them in the dirt' },
     buggy: { move: 'Fire ring', does: 'burns everyone who gets too close' },
-    truck: { move: 'Ground slam', does: 'knocks everyone right beside you away' },
+    truck: { move: 'Ground slam', does: 'knocks away everyone beside you and in front' },
     tanker: { move: 'Fire barrels', does: 'roll down the road and blow up' },
   },
   /** The screen for the add-ons. */
@@ -305,6 +305,8 @@ export const TEXT = {
     vehicle: 'Vehicle',
     tryOn: 'Try on',
     slot: 'Slot',
+    /** The vehicle in the garage, with the right stick. */
+    turn: 'Turn',
     map: 'Map',
     picture: 'Picture',
     erase: 'Delete',
