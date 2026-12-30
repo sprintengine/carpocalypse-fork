@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { $, minutes, row, set, svg, tell, write } from './arenahud';
+import { $, minutes, row, set, svg, write } from './arenahud';
 import { portraitOf } from './faces';
 import { Opening } from './opening';
 import { Pointers } from './pointers';
@@ -7,7 +7,7 @@ import { livery } from './render/vehicles/livery';
 import { screenNow } from './screen';
 import { CREWS } from './sim/crew';
 import { HEIST, type Heist, type Tally } from './sim/heist';
-import type { Race, RaceEvent } from './sim/race';
+import type { Race } from './sim/race';
 import type { Tank } from './sim/tank';
 import { PACE } from './sim/vehicle';
 import { TEXT } from './text';
@@ -25,10 +25,6 @@ const ICON = {
 };
 /** The health is a warning below the first number, and an alarm below the second. The tanker smokes and burns at the same ones. */
 export const HURT = { smokes: 0.5, burns: 0.25 };
-/** How long big words stay, in milliseconds: the order before a round until the camera is back at the own vehicle, and all other news. A round that ends says so until the table comes. */
-const SAYS = { order: (HEIST.ready / PACE - 1.2) * 1000, news: 1900 };
-/** How long the order stays for whoever comes in during a round, in milliseconds. */
-const LATE = 2600;
 /** The table comes so many seconds after the end of a round, because first they see the explosion. */
 const TABLE = 1.7 * PACE;
 /** Whoever protects their tanker sees its sign only when it is further away than this, in metres. Right behind it they have it before their eyes. */
@@ -42,9 +38,6 @@ const TOP = 0.3;
 /** The bars change places at most this often, in milliseconds, so that two who are level do not flicker. */
 const SORTS = 700;
 
-type Happened = Extract<RaceEvent, { type: 'tanker' | 'round' }>;
-/** What to say in the middle of the screen. */
-export interface News { text: string; good: boolean }
 /** What somebody does: drive the tanker of their team, protect it, or only attack the others once it is gone. */
 export type Job = 'drives' | 'guards' | 'hunts';
 /** What the words need to know about a match. */
@@ -60,20 +53,6 @@ export const jobOf = (id: number, { tanks, side }: Told): Job => {
   return driver === id && !jeep ? 'drives' : fate === 'blown' ? 'hunts' : 'guards';
 };
 const teamName = (team: number): string => TEXT.crews[team];
-
-/** What to say to `mine` about something that happened. It is null when the marks and the bars say enough. */
-export function newsOf(e: Happened, mine: number, game: Told): News | null {
-  const [team, own] = [game.side(e.id), game.side(mine)];
-  const ours = team === own;
-  if (e.type === 'round') {
-    if (e.what === 'begins') return { text: WORDS.orders[jobOf(mine, game)], good: true };
-    return game.why === 'late' ? { text: WORDS.outOfTime, good: game.took === own } : null;
-  }
-  if (e.what === 'saved' || e.what === 'passed') return null;
-  if (e.what === 'home') return { text: e.id === mine ? WORDS.youMadeIt : ours ? WORDS.yoursMadeIt : WORDS.madeIt(teamName(team)), good: ours };
-  if (ours) return { text: WORDS.yoursGone, good: false };
-  return { text: game.tanks[team].last === mine ? WORDS.youBlewUp(teamName(team)) : WORDS.gone(teamName(team)), good: true };
-}
 
 /** What the table says after a round: which team has won it, why, and what this player does next. */
 export function endOf(mine: number, game: Told, nameOf: (id: number) => string): { won: string; good: boolean; why: string; next: string } {
@@ -98,9 +77,6 @@ export function tieOf(table: readonly number[], tally: readonly Tally[]): string
   return (a.metres !== b.metres ? WORDS.tieFurther : WORDS.tiePoints)(a.won, b.won, teamName(table[0]));
 }
 
-/** Whether this page has to say itself that the first round begins. Alone there is no news about it, because everybody is there from the start. */
-export const opens = (race: Pick<Race, 'judge' | 'time'>, game: Pick<Heist, 'round' | 'from'>): boolean => race.judge && game.round === 1 && race.time < game.from;
-
 /** The bar of one tanker at the top, its sign on the picture, and the number over it when it is hit. */
 interface Bar {
   e: HTMLElement;
@@ -122,22 +98,11 @@ export class HeistHud {
   /** In which order the bars are, and since when. */
   private order: number[] = [];
   private sortedAt = -Infinity;
-  /** Until when the order is on the screen, which nothing else may take away. */
-  private orderTill = 0;
   private readonly touch = document.body.classList.contains('touch');
-  private turned = false;
-  /** When this player could last drive off. */
-  private leftAt = -Infinity;
-  /** Whether they have been told about the first round, and what time it was in the race when this was made. */
-  private greeted = false;
-  private readonly made: number;
-  /** The round in which it was news that the own tanker burns. */
-  private burnt = 0;
   /** What the table between two rounds says. */
   private listed = '';
 
   constructor(private readonly race: Race, readonly game: Heist, private readonly mine: number, private readonly nameOf: (id: number) => string, private readonly faceOf: (id: number) => string) {
-    this.made = race.time;
     this.own = game.side(race.racers[mine]);
     this.pointers = new Pointers([ICON.goal, ...CREWS.map((_, team) => (team === this.own ? ICON.own : ICON.target)), ...CREWS.map(() => ICON.hit)]);
     CREWS.forEach(({ colour }, team) => {
@@ -169,7 +134,6 @@ export class HeistHud {
     this.pointers.dispose();
     $('#haul').replaceChildren();
     $('#tally').replaceChildren();
-    $('#told').textContent = '';
   }
 
   private get told(): Told {
@@ -195,11 +159,7 @@ export class HeistHud {
     const { race, mine, count } = this;
     const me = race.racers[mine];
     if (me.finishedAt !== null) return this.result;
-    if (count) {
-      this.leftAt = race.time;
-      return count <= 3 ? String(count) : '';
-    }
-    if (race.time - this.leftAt < 0.9 * PACE) return TEXT.race.go;
+    if (count) return count <= 3 ? String(count) : '';
     const down = me.wait || (me.ragdoll ? HEIST.wait - me.ragdoll.age : 0);
     return down > 0 && this.game.ended === null ? String(Math.ceil(down / PACE)) : '';
   }
@@ -211,17 +171,9 @@ export class HeistHud {
 
   /** Call this once per frame, after the camera has moved. */
   draw(camera: THREE.PerspectiveCamera): void {
-    const { race, game, mine, job } = this;
+    const { game, job } = this;
     const drives = job === 'drives';
     const now = performance.now();
-    // Not before the race moves: it waits while a phone is upright, and nobody would see the words by then.
-    if (!this.greeted && game.known && race.time > this.made) {
-      const begins = { type: 'round', what: 'begins', id: mine, at: race.racers[mine].vehicle.pos } as const;
-      if (opens(race, game)) this.happened(begins);
-      // Nobody else tells whoever comes in while a round is on what to do.
-      else if (!race.judge && race.time > game.from + 1 && game.ended === null) this.command(newsOf(begins, mine, this.told)!, LATE);
-      this.greeted = true;
-    }
     document.body.classList.toggle('hauls', drives);
     const left = Math.ceil(game.rest / PACE);
     write('#haul time', minutes(left));
@@ -229,11 +181,6 @@ export class HeistHud {
     this.sort(now);
     for (const t of game.tanks) this.bar(t, now);
     this.point(camera, now);
-    // Without this somebody who took a short cut would wonder why the zone stays shut.
-    const missed = drives && game.missed(game.tanks[this.own]);
-    if (missed && !this.turned) this.say({ text: WORDS.missed, good: false }, 5200);
-    this.turned = missed;
-    this.trouble();
     this.tally();
   }
 
@@ -283,8 +230,7 @@ export class HeistHud {
     const me = race.racers[mine];
     const { pos } = me.vehicle;
     const drives = this.job === 'drives';
-    // The signs would run through the big words, so they wait until those are gone.
-    const on = game.ended === null && me.finishedAt === null && !this.opens && now >= this.orderTill;
+    const on = game.ended === null && me.finishedAt === null && !this.opens;
     // On an upright screen half of a sign is a larger part of the picture.
     const upright = screenNow.wide < screenNow.high;
     // On a phone that lies on its side, the pedals are at both ends.
@@ -306,39 +252,6 @@ export class HeistHud {
     }
     const signs = [0, 1 + this.own, ...game.ranks.filter((t) => t.team !== this.own).map((t) => 1 + t.team)].map((i) => pointers.all[i]).filter((q) => !q.e.hidden && q.far.textContent);
     signs.forEach((q, i) => q.far.classList.toggle('none', signs.some((o, k) => k < i && Math.abs(o.x - q.x) < APART)));
-  }
-
-  /** Says when the own tanker burns. */
-  private trouble(): void {
-    const { race, game } = this;
-    const t = game.tanks[this.own];
-    const on = game.known && game.ended === null && race.time > game.from + 5 && t.fate === null;
-    const drives = this.job === 'drives';
-    if (on && game.whole(t) <= HURT.burns && this.burnt !== game.round) {
-      this.burnt = game.round;
-      this.say({ text: drives ? WORDS.youBurn : WORDS.yoursBurns, good: false });
-    }
-  }
-
-  /** Something happened: says so. */
-  happened(e: Happened): void {
-    const news = newsOf(e, this.mine, this.told);
-    if (!news) return;
-    if (e.type === 'round' && e.what === 'begins') this.command(news, SAYS.order);
-    else this.say(news);
-  }
-
-  /** There is only one place for words, so news do not take it from the order. */
-  private say(news: News, stays = SAYS.news): void {
-    const now = performance.now();
-    if (now < this.orderTill) return;
-    tell(news.text, news.good, true, stays);
-  }
-
-  private command({ text, good }: News, stays: number): void {
-    tell(text, good, true, stays);
-    $('#told').classList.add('order');
-    this.orderTill = performance.now() + stays;
   }
 
   private line(id: number): HTMLElement {

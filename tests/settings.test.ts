@@ -39,7 +39,7 @@ test('an arrow can get a job of its own', () => {
 
 test('keys and buttons with another job cannot be picked', () => {
   for (const key of ['Escape', 'ControlLeft', 'MetaLeft', 'AltLeft', 'F5', 'CapsLock', '', 7]) expect(isKey(key)).toBe(false);
-  for (const button of [BUTTON.VIEW, BUTTON.MENU, 16, -1, 1.5, '5']) expect(isButton(button)).toBe(false);
+  for (const button of [BUTTON.MENU, 16, -1, 1.5, '5']) expect(isButton(button)).toBe(false);
   expect(Object.values(keys).every(isKey) && Object.values(pad).every(isButton)).toBe(true);
 });
 
@@ -58,20 +58,28 @@ test('broken controls fall back to the usual ones', () => {
 
 test('the usual buttons can all be reached with the gas down', () => {
   const names = (make: 'xbox' | 'sony'): string[] => ACTIONS.map((a) => buttonName(pad[a], make));
-  expect(ACTIONS.join(' ')).toBe('go brake left right handbrake boost bomb move behind view reset');
-  expect(names('sony')).toEqual(['R2', 'L2', '←', '→', '○', 'L1', '✕', '□', '△', 'R3', '↓']);
-  expect(names('xbox')).toEqual(['RT', 'LT', '←', '→', 'B', 'LB', 'A', 'X', 'Y', 'RS', '↓']);
+  expect(ACTIONS.join(' ')).toBe('go brake left right handbrake boost bomb move behind view reset board');
+  expect(names('sony')).toEqual(['R2', 'L2', '←', '→', '○', 'L1', '✕', '□', '△', 'R3', '↓', 'Create']);
+  expect(names('xbox')).toEqual(['RT', 'LT', '←', '→', 'B', 'LB', 'A', 'X', 'Y', 'RS', '↓', 'View']);
 });
 
 test('whoever never picked a button gets the new ones, and everybody else keeps their own', () => {
-  const { bomb: _, move: _m, view: _v, ...first } = { ...pad, handbrake: BUTTON.A, boost: BUTTON.RB, behind: BUTTON.B, reset: BUTTON.Y };
-  const old = { ...first, bomb: BUTTON.LB, move: BUTTON.X, view: BUTTON.RS };
+  const { bomb: _, move: _m, view: _v, board: _b, ...first } = { ...pad, handbrake: BUTTON.A, boost: BUTTON.RB, behind: BUTTON.B, reset: BUTTON.Y };
+  const old = { ...first, bomb: BUTTON.LB, move: BUTTON.X, view: BUTTON.RS, board: BUTTON.VIEW };
   const mine = bind(keys, 'go', 'KeyI');
-  for (const set of [first, old]) expect(bindingsFrom(JSON.stringify({ keys: mine, pad: set }))).toEqual({ keys: mine, pad });
+  for (const set of [first, { ...old, board: undefined }]) expect(bindingsFrom(JSON.stringify({ keys: mine, pad: set }))).toEqual({ keys: mine, pad });
   const own = bind(old, 'boost', BUTTON.X);
   expect(bindingsFrom(JSON.stringify({ keys, pad: own })).pad).toEqual(own);
   // Somebody may want the old ones back.
   expect(bindingsFrom(kept({ keys, pad: old })).pad).toEqual(old);
+});
+
+test('the list of everybody is on Tab, and gets another key where somebody uses Tab for something else', () => {
+  const { board: _, ...before } = keys;
+  expect(bindingsFrom(JSON.stringify({ keys: before })).keys.board).toBe('Tab');
+  const mine = bindingsFrom(JSON.stringify({ keys: { ...before, boost: 'Tab' } })).keys;
+  expect(mine.boost).toBe('Tab');
+  expect(new Set(Object.values(mine)).size).toBe(ACTIONS.length);
 });
 
 test('buttons have the names that are on the gamepad', () => {

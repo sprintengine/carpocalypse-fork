@@ -21,11 +21,9 @@ function party(harm: Harm, second: Quality = WIFI): { net: Network; a: Friend; b
   b.link.pickHarm(harm);
   net.run(0.5);
   expect(a.link.lobby!.harm).toBe(harm);
-  a.link.go();
-  net.run(1);
   a.link.ready();
   b.link.ready();
-  net.run(1);
+  net.run(6);
   return { net, a, b };
 }
 

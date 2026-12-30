@@ -14,6 +14,7 @@ const BUTTONS: Record<string, string> = {
   '#fit': '#fit button',
   '#rig': '#offers button, #pay',
   '#pick': '#pick button',
+  '#plan': '#plan button',
   '#room': '#room button, #vote button, #call',
   '#results': '#vote button, #results button',
   '#badge': '#letters button, #faces button, #badge .go',
@@ -23,7 +24,7 @@ const ROWS = '#who, #groups label, #levels, #groups .switch, #controls button, #
 /** What a name can be made of with a gamepad. A code has no spaces. */
 const KEYS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM '];
 /** A button of the gamepad, by the name that style.css has for it, or the way that the stick goes. After it comes what it does. */
-type Tip = [sign: 'yes' | 'no' | 'swap' | 'menu' | 'turns' | 'sides', does: string];
+type Tip = [sign: 'yes' | 'no' | 'swap' | 'menu' | 'turns' | 'sides' | 'look', does: string];
 
 /** Works the screens around a race with a gamepad. It presses the same buttons that a finger or a mouse would. */
 export class PadMenu {
@@ -62,6 +63,7 @@ export class PadMenu {
     if (where === 'results' && !open && now - this.since < 700) this.area = '';
     this.settle(area);
     this.tell(this.tips(area));
+    menu.stick = area && !open && where === 'garage' ? pad.turn : 0;
     if (!pad.on) {
       // Somebody has gone over to the keyboard.
       plate.box.readOnly = false;
@@ -76,7 +78,8 @@ export class PadMenu {
     const move = (): void => {
       if (x || y) this.mark(this.beside(x, y));
     };
-    if (hit(BUTTON.VIEW)) $('#mute').click();
+    // In a race this button is for the list of everybody, or for whatever somebody has picked it for.
+    if (hit(BUTTON.VIEW) && (where !== 'race' || area)) $('#mute').click();
     if (area === '#badge') {
       $('#badge').classList.add('spelling');
       if (start) plate.done();
@@ -98,7 +101,7 @@ export class PadMenu {
         menu.workshop.turn(way);
         this.mark(this.first(area));
       } else if (yes) this.press();
-      else if (hit(BUTTON.X) && menu.rigging) $('#pay').click();
+      else if (hit(BUTTON.X) && menu.rigging) all('#pay:not(.away)')[0]?.click();
       else if (no) $('#back').click();
       else move();
     } else if (where === 'garage') {
@@ -124,6 +127,12 @@ export class PadMenu {
       if (way && this.panel?.closest('#maps')) this.mark(all('#maps [aria-pressed="true"]')[0]);
       if (start) $('#onward').click();
       else if (yes && settled) this.choose();
+      else if (no) $('#back').click();
+      else move();
+    } else if (where === 'plan') {
+      if (start) $('#planned').click();
+      else if (yes) settled && this.press();
+      else if (hit(BUTTON.X)) $('#fights li:has(.at) .cut')?.click();
       else if (no) $('#back').click();
       else move();
     } else if (where === 'room') {
@@ -219,6 +228,7 @@ export class PadMenu {
     // The keyboard may have left its own mark somewhere else, and two of them would be confusing.
     if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
     this.panel?.classList.remove('at');
+    this.panel?.dispatchEvent(new Event('unmark'));
     this.panel = b;
     b?.classList.add('at');
     b?.dispatchEvent(new Event('mark'));
@@ -246,6 +256,7 @@ export class PadMenu {
         case '#garage': return all('#picks [aria-pressed="true"]');
         case '#rig': return all('#offers [aria-pressed="true"]');
         case '#pick': return all('#modes [aria-pressed="true"]');
+        case '#plan': return all('#planned');
         case '#room': return [...all('#start'), ...vote, ...all('#code')];
         case '#results': return [...vote, ...all('#again')];
         case '#badge': return all('#letters div:nth-child(2) button');
@@ -263,10 +274,11 @@ export class PadMenu {
     switch (area) {
       case '': return [];
       case '#home': return [pick, ['menu', TEXT.page.settings]];
-      case '#garage': return [b?.dataset.kind ? ['sides', SAYS.vehicle] : pick, back];
-      case '#fit': return [['yes', SAYS.tryOn], back];
-      case '#rig': return [['turns', SAYS.slot], ['yes', SAYS.tryOn], back];
+      case '#garage': return [b?.dataset.kind ? ['sides', SAYS.vehicle] : pick, ['look', SAYS.turn], back];
+      case '#fit': return [['yes', SAYS.tryOn], ['look', SAYS.turn], back];
+      case '#rig': return [['turns', SAYS.slot], ['yes', SAYS.tryOn], ['look', SAYS.turn], back];
       case '#pick': return [pick, ...(menu.pick.any ? [] : [['turns', SAYS.map] as Tip]), back];
+      case '#plan': return [pick, ...(b?.closest('li')?.querySelector('.cut') ? [['swap', SAYS.erase] as Tip] : []), back];
       case '#badge': return [pick, ['swap', SAYS.erase], ...(this.plate.code ? [] : [['turns', SAYS.picture] as Tip]), ['menu', TEXT.page.done], back];
       case '#settings': {
         if (all('#controls .asks').length) return [['menu', SAYS.cancel]];

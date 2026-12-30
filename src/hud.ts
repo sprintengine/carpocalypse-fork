@@ -94,8 +94,8 @@ export class Hud {
     else if (said !== null) set('#big', said);
     else if (plague) set('#big', me.finishedAt === null ? plague.big : plague.result || `${me.place}${nth(me.place)}`);
     else if (board && r.teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? board.result : String(Math.ceil(out / PACE)));
-    else if (me.outAt !== null) set('#big', r.time - me.outAt < 2 * PACE ? WORDS.out : '');
-    else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : r.time < 0.9 * PACE && r.time >= 0 ? WORDS.go : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
+    else if (me.outAt !== null) set('#big', r.time - me.outAt < 2 * PACE ? `${me.place}${nth(me.place)}` : '');
+    else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
     this.minimap.draw(on);
   }
 

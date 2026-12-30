@@ -66,7 +66,7 @@ test('a match without a person in it ends within five seconds, and the pages sta
     f.race = null;
     f.link.ready();
   }
-  net.run(1);
+  net.run(6);
   expect(b.starts).toBe(2);
   expect(b.race!.racers[1].outAt).toBeNull();
   expect(b.race!.closed).toBe(false);

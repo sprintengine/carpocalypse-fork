@@ -5,8 +5,7 @@ import type { Ill } from '../body';
 import { markOf, type Livery } from '../vehicles/livery';
 import { modelOf, type Piece } from './load';
 import { coat, metal, state, type State } from './look';
-import { join, lumps, steps } from './shell';
-import { levels } from './vehicle';
+import { join, levels, lumps, steps } from './pieces';
 
 const LEATHER = '#24272c';
 const listsOf = (p: Piece): Uint32Array[] => [p.idx, ...p.lods];
@@ -28,7 +27,7 @@ let cut: Record<Part, Piece> | null = null;
 /** The rider in ten parts, each seen from its own middle. Every plate and strap goes with the part that it sits on. */
 function parts(): Record<Part, Piece> {
   if (cut) return cut;
-  const p = modelOf('bike').rider;
+  const p = modelOf('rider').rider;
   const lump = lumps(p);
   const { wheelR, wheelY } = SPECS.bike;
   const home = Object.fromEntries(PARTS.map((part) => [part, matrixOf(BIKE_POSE[part]).premultiply(new THREE.Matrix4().makeTranslation(0, wheelR - wheelY, 0)).invert()])) as Record<Part, THREE.Matrix4>;
@@ -78,7 +77,7 @@ const shape = (key: string, make: () => Piece): THREE.BufferGeometry[] => {
   }
   return s;
 };
-const dressed = (look: Livery, ill: Ill, own: State): THREE.Material => metal(coat(LEATHER, markOf(look), ill), own, false);
+const dressed = (look: Livery, ill: Ill, own: State): THREE.Material => metal(coat(LEATHER, markOf(look), ill), own);
 
 /** Somebody who sits still, in one piece. `whole` is false for a driver, whose lower legs nobody can see. */
 export function seated(pose: Pose, name: string, look: Livery, ill: Ill, whole = true): { lod: THREE.LOD; meshes: THREE.Mesh[] } {

@@ -22,7 +22,7 @@ const ROOMS = 500;
 const BOARD = 500;
 
 /** What a new room plays. */
-interface What { map: MapId; bots: Bite; /** The room looks whether people can play this there, whatever strangers send. */ mode?: Mode; harm?: Harm }
+interface What { map: MapId; bots: Bite; /** What a party had picked. */ plan?: unknown; turn?: unknown; /** The room looks whether people can play this there, whatever strangers send. */ mode?: Mode; harm?: Harm }
 const USUAL: What = { map: 'canyon', bots: 'carnage' };
 
 /** Where somebody's connection is. */
@@ -50,7 +50,7 @@ export class Hall {
   join(send: Send, ask: Join, from: string): 'gone' | 'full' | null {
     const code = ask.code?.toUpperCase();
     if (code && !CODE.test(code)) return 'gone';
-    const what = { map: isMap(ask.map) ? ask.map : 'canyon', bots: isBite(ask.bots) ? ask.bots : 'carnage', mode: ask.mode, harm: isHarm(ask.harm) ? ask.harm : undefined } as const;
+    const what = { map: isMap(ask.map) ? ask.map : 'canyon', bots: isBite(ask.bots) ? ask.bots : 'carnage', mode: ask.mode, plan: ask.plan, turn: ask.turn, harm: isHarm(ask.harm) ? ask.harm : undefined } as const;
     const party = code || this.fresh();
     // The first one who comes with a code opens the party, and the others find it there. So people can agree on a code
     // of their own, and both the parties and their matches come back after the server has restarted.
@@ -98,7 +98,16 @@ export class Hall {
       to.like(room);
       // Nobody picks what an open match plays. It begins with anything, and after that people vote.
       if (ask.t === 'find') to.play(anything());
+      else {
+        // A page that has come during the match does not know what the party had picked, and after a restart the server does not.
+        const own = people.find((p) => p.own)?.own ?? ask;
+        to.arrange(own.plan, own.turn);
+        if (isBite(own.bots)) to.bots = own.bots;
+        if (isHarm(own.harm)) to.harm = own.harm;
+      }
     }
+    const { own } = room;
+    for (const p of people) p.own = ask.t === 'find' ? own : null;
     this.move(people, room, to);
     if (ask.t === 'apart') return;
     // Everybody can take over a bot at once. Otherwise the empty places go to bots, so there is no need to wait until more people come.
@@ -155,7 +164,7 @@ export class Hall {
   }
 
   /** Opens a room, in the place of an empty one if there are too many. */
-  private open(code: string, { map, bots, mode, harm }: What, owner: string): Room | null {
+  private open(code: string, { map, bots, mode, plan, turn, harm }: What, owner: string): Room | null {
     const own = (r: Room): boolean => this.owners.get(r) === owner;
     const crowded = (): boolean => [...this.rooms.values()].filter(own).length >= PER_ADDRESS.rooms;
     const full = (): boolean => this.rooms.size >= ROOMS;
@@ -166,6 +175,7 @@ export class Hall {
       const on = [...this.rooms.values()].filter((r) => r.racing);
       return on.length < this.limits.races && on.filter(own).length < Math.min(PER_ADDRESS.races, Math.ceil(this.limits.races * PER_ADDRESS.part));
     }, mode, this.limits.teach, harm);
+    room.arrange(plan, turn);
     this.rooms.set(code, room);
     this.owners.set(room, owner);
     return room;

@@ -268,7 +268,7 @@ export class Bots {
     return Math.sign((q.z - p.z) * p.tx - (q.x - p.x) * p.tz) * (p.half - 3.5);
   }
 
-  /** Whether somebody is close behind a bot that has boost to spare for a bomb. They do it to people more often than to each other, and the cunning ones do it most. Nobody waits for a better moment who has to keep `bars` behind them, or who is about to go out. */
+  /** Whether somebody is close behind a bot that has a bomb for them. It keeps the bomb while it is short of boost itself. They do it to people more often than to each other, and the cunning ones do it most. Nobody waits for a better moment who has to keep `bars` behind them, or who is about to go out. */
   private chased(r: Racer, bars: Racer | null): boolean {
     const now = !!bars || this.race.rules?.marked === r;
     const rest = now ? 0 : (28 - 16 * (r.mind?.sly ?? 0.4)) * (this.race.bite === 'easy' ? 2 : 1);

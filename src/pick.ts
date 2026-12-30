@@ -13,6 +13,8 @@ export class Pick {
   mode: Mode = 'race';
   /** They leave the choice to luck. */
   any = false;
+  /** What they pick comes behind the other games of their party. */
+  adding = false;
   onPick: (id: MapId, mode: Mode) => void = () => {};
   onBots: (bite: Bite) => void = () => {};
   /** Something else is lit up now. */

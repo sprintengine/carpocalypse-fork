@@ -183,10 +183,10 @@ describe('the other special moves', () => {
     }
   });
 
-  test('a slam pushes people away on every side, and nobody out of its reach', () => {
+  test('a slam pushes away who is in front, and nobody beside it, behind it or out of its reach', () => {
     // Half a truck and half a jeep are 4.3 m, and the rest is the road between them.
-    for (const gap of [-7, 7, -8.5, 8.5]) {
-      const near = Math.abs(gap) - 4.3 < SLAM.reach;
+    for (const gap of [-4.6, -5.5, -7, 7, -8.5, 8.5]) {
+      const near = gap > 0 && gap - 4.3 < SLAM.far;
       const { race, b, run, press, struck } = fitted('truck', 'jeep', gap, [OTHER], 0);
       const before = b.vehicle.body.linvel();
       press();
@@ -199,22 +199,21 @@ describe('the other special moves', () => {
     }
   });
 
-  test('a slam pushes less at the edge of its reach, and does nothing to somebody on the other side of the road', () => {
-    const push = (side: number): number => {
-      const { race, b, run, press } = fitted('truck', 'jeep', 0, [OTHER], 18, side);
+  test('a slam pushes less at the edge of its reach', () => {
+    const push = (gap: number): number => {
+      const { race, b, run, press } = fitted('truck', 'jeep', gap, [OTHER]);
       const { fwd } = race.racers[0].vehicle;
-      const across = (): number => b.vehicle.body.linvel().z * fwd.x - b.vehicle.body.linvel().x * fwd.z;
-      const before = across();
+      const along = (): number => b.vehicle.body.linvel().x * fwd.x + b.vehicle.body.linvel().z * fwd.z;
+      const before = along();
       press();
       run(0.02);
-      const pushed = across() - before;
+      const pushed = along() - before;
       race.dispose();
       return pushed;
     };
-    expect(push(2.6)).toBeGreaterThan(7);
-    expect(push(4.8)).toBeLessThan(push(2.6) * 0.7);
-    expect(push(6)).toBeLessThan(1);
-    expect(push(9)).toBeLessThan(1);
+    expect(push(4.8)).toBeGreaterThan(7);
+    expect(push(7)).toBeLessThan(push(4.8) * 0.75);
+    expect(push(8)).toBeLessThan(1);
   });
 
   test('three barrels roll out behind the tanker, and blow up on whoever they meet', () => {

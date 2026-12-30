@@ -10,7 +10,7 @@ vi.setConfig({ testTimeout: 60_000 });
 beforeAll(initPhysics);
 
 /** People in a room on a clock that the test moves, whose first race has just begun. */
-function race(n: number, open = false) {
+function race(n: number, open = true) {
   let now = 1000;
   const room = new Room(open ? '*ABCDEF' : 'TEST', 'canyon', () => now, 'carnage', open);
   const enter = (name: string) => {
@@ -22,6 +22,8 @@ function race(n: number, open = false) {
   const people = Array.from({ length: n }, (_, i) => enter(`t${i}`));
   people[0].ask({ t: 'go' });
   for (const p of people) p.ask({ t: 'ready' });
+  // A party can still change its mind for a moment.
+  now += 5000;
   room.tick();
   const run = (seconds: number): void => {
     for (let t = 0; t < seconds; t += 0.05) {
@@ -134,20 +136,37 @@ test('a room that waits for somebody to touch something goes on after a vote', (
   room.close();
 });
 
-test('friends can still pick something else by hand, which ends their vote', () => {
-  const { room, people: [a, b], run, finish } = race(2);
+test('friends can still pick something else by hand, which ends their vote, and nothing starts before they are ready', () => {
+  const { room, people: [a, b], run, finish } = race(2, false);
   finish();
   run(5.1);
   a.ask({ t: 'vote', n: 1 });
-  b.ask({ t: 'map', map: 'dunes', mode: 'infected' });
+  expect(a.room()).toMatchObject({ left: null, ballot: { chosen: null } });
+  b.ask({ t: 'swap', n: 0, map: 'dunes', mode: 'infected' });
   expect(a.room()).toMatchObject({ map: 'dunes', mode: 'infected', ballot: null });
-  run(31);
+  run(120);
+  expect(a.starts()).toHaveLength(1);
+  for (const p of [a, b]) p.ask({ t: 'ready' });
+  run(5.1);
   expect(a.starts().at(-1)).toMatchObject({ map: 'dunes', mode: 'infected' });
   room.close();
 });
 
+test('the vote of a party ends when all are ready, and the game that leads starts', () => {
+  const { room, people: [a, b], run, finish } = race(2, false);
+  finish();
+  run(5.1);
+  const { choices } = a.room().ballot!;
+  a.ask({ t: 'vote', n: 2 });
+  for (const p of [a, b]) p.ask({ t: 'ready' });
+  expect(b.room()).toMatchObject({ left: 5000, ballot: { chosen: 2 } });
+  run(5.1);
+  expect(b.starts().at(-1)).toMatchObject(choices[2]);
+  room.close();
+});
+
 test('whoever comes during the vote takes part, and the vote of whoever leaves is gone', () => {
-  const { room, people: [a, b], enter, run, finish } = race(2, true);
+  const { room, people: [a, b], enter, run, finish } = race(2);
   finish();
   run(5.1);
   b.ask({ t: 'vote', n: 1 });

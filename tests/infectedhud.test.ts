@@ -1,40 +1,7 @@
 import { expect, test } from 'vitest';
-import { nearest, newsOf } from '../src/infectedhud';
-import type { Patient } from '../src/sim/infected';
+import { nearest } from '../src/infectedhud';
 import type { Racer } from '../src/sim/race';
 import { v3 } from '../src/sim/vec';
-
-const NAMES = ['You', 'Sam', 'Marge', 'Dusty'];
-const nameOf = (id: number): string => NAMES[id];
-/** How a match stands with these infected. */
-const game = (...sick: number[]) => ({
-  patients: NAMES.map((_, id): Patient => ({ sick: sick.includes(id), ripe: 0, out: 0, caught: 0, stood: 0, lasted: 0 })),
-  healthy: NAMES.length - sick.length,
-});
-const at = v3(0, 0, 0);
-const caught = (id: number, by: number, ...sick: number[]) => newsOf({ type: 'caught', id, by, at }, 0, game(...sick), nameOf);
-const round = (what: 'begins' | 'ends', id: number, ...sick: number[]) => newsOf({ type: 'round', what, id, at }, 0, game(...sick), nameOf);
-
-test('people hear in big letters what happens to them, and nothing about the rest', () => {
-  expect(caught(0, 1, 0, 1)).toMatchObject({ text: 'Sam got you! Drag them down too!', good: false, loud: true });
-  expect(caught(0, -1, 0, 1)?.text).toBe('The lava got you! Drag them down too!');
-  expect(caught(1, 0, 0, 1)).toMatchObject({ text: 'Got you, Sam! +25', good: true, loud: true });
-  expect(caught(2, 1, 1, 2)).toBeNull();
-});
-
-test('when only one is left everybody hears it, and nobody is sent hunting when there is nobody to hunt', () => {
-  expect(caught(3, 1, 1, 2, 3)).toMatchObject({ text: 'Last one alive! Run!', good: true, loud: true });
-  expect(caught(2, 1, 0, 1, 2)?.text).toBe('Only Dusty is left! Get them!');
-  expect(caught(0, 1, 0, 1, 2, 3)?.text).toBe('Sam got you!');
-});
-
-test('a round says who begins it and how it ended', () => {
-  expect(round('begins', 0, 0)?.text).toBe('Infect them all!');
-  expect(round('begins', 1, 1)?.text).toBe('Sam is infected! Run!');
-  expect(round('ends', 3, 0, 1, 2, 3)?.text).toBe('Nobody got away!');
-  expect(round('ends', -1, 0, 1)).toMatchObject({ text: '2 got away!', good: false });
-  expect(round('ends', -1, 1, 2)).toMatchObject({ text: 'They never got you! +20', good: true });
-});
 
 test('the arrow points at the nearest one and does not jump between two who are as near', () => {
   const put = (id: number, x: number): Racer => ({ id, vehicle: { pos: v3(x, 0, 0) } }) as Racer;

@@ -29,7 +29,7 @@ export class Door {
   constructor(web: Server, private readonly limits: Doorway) {
     this.hall = new Hall(() => performance.now(), limits);
     this.sockets = new WebSocketServer({
-      server: web, path: '/ws', maxPayload: 1024,
+      server: web, path: '/ws', maxPayload: 2048,
       verifyClient: ({ req }: { req: IncomingMessage }, answer: (ok: boolean, status?: number) => void) =>
         this.sockets.clients.size < SOCKETS && (this.callers.get(this.caller(req)) ?? 0) < PER_ADDRESS ? answer(true) : answer(false, 429),
     });
