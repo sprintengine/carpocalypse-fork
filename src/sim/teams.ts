@@ -204,6 +204,10 @@ export abstract class Teams<L extends Health = Health> extends Contest {
     this.break(r);
   }
 
+  override get wounds(): boolean {
+    return true;
+  }
+
   bombed(r: Racer, near: number, owner: Racer): void {
     if (this.race.judge && teamOf(r.id) !== teamOf(owner.id)) this.hurt(r, FIGHT.bomb * near, owner);
   }

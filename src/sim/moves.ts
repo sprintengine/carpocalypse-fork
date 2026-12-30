@@ -32,6 +32,8 @@ export const aims = (r: Racer): boolean => moveOf(r) === 'missile' || moveOf(r) 
 export const waits = (r: Racer): number => using(r).again * againOf(r.vehicle.fit);
 /** Whether their move leaves something on the road for others to drive through. */
 const lays = (r: Racer): boolean => ['fire', 'oil', 'ring', 'barrels'].includes(moveOf(r));
+/** Their move throws whoever is near them at once. */
+const throws = (r: Racer): boolean => moveOf(r) === 'flip' || moveOf(r) === 'slam';
 /** How ready everybody is at the start, so that the first bend is not all fireworks. */
 export const CHARGED = 0.4;
 
@@ -60,18 +62,18 @@ export const FIRE = { seconds: 1.3, top: 1.2, gap: 2.4, burns: 5, wide: 1.5, sco
  */
 export const OIL = { seconds: 1.8, fresh: 1.2, gap: 2.4, lasts: 30, wide: 2.2, slip: 1.7, burns: 6, spreads: 0.06, next: 4.5 };
 /**
- * The bumper of the truck swings up for `seconds`, and throws whoever is up to `far` metres in front of it: `up` and `on` are
+ * The bumper of the truck swings up for `seconds`, and throws whoever is up to `far` metres in front of it, from its nose to their nearest side: `up` and `on` are
  * how fast, in m/s, and `roll` how fast they turn over, in radians a second.
  */
-export const FLIP = { seconds: 0.15, far: 6.5, wide: 1.2, tall: 2.4, up: 10.5, on: 3, roll: 2.4, power: 0.3 };
+export const FLIP = { seconds: 0.15, far: 3, wide: 1.2, tall: 2.4, up: 10.5, on: 3, roll: 2.4, power: 0.3 };
 /** Two small rockets, `apart` metres to each side. They go after two vehicles, or both after the same one, and leave them slower for a while. No wheel comes off. */
 export const ROCKETS = { apart: 0.7, power: 0.35, hurts: 0.24, reach: 4 };
 /** A long jump of the bike, on jets that hold it up for much longer. */
 export const GLIDE = { up: 6.6, forward: 3, seconds: 1.9, burst: 3.2, top: 1.12 };
 /** The car burns all around for `seconds`. The tyres of whoever gets nearer than `reach` metres to its side catch fire. It drives as fast as before. */
 export const RING = { seconds: 3, reach: 2.6 };
-/** The truck slams the ground, and everybody up to `reach` metres from its middle is pushed away by `push` m/s. */
-export const SLAM = { reach: 10, push: 9.5, up: 2.2, turn: 1.6, power: 0.24, tall: 3 };
+/** The truck slams the ground, and everybody up to `reach` metres from its side is pushed away by `push` m/s. At the edge of that it is only `edge` times as much. */
+export const SLAM = { reach: 3, edge: 0.5, push: 9.5, up: 2.2, turn: 1.6, power: 0.24, tall: 3 };
 /**
  * The tanker lets `count` burning barrels roll off its back, one every `every` seconds, `apart` metres beside each other. They roll after it at `keep` times its speed,
  * and slow down by `drag` of that each second. One that is hit blows up like a weak bomb, and costs a wheel. They burn out after `lasts` seconds.
@@ -98,10 +100,13 @@ const MERCY = { plain: 22, sly: 13, fury: 4 };
 const RIVALS = 4;
 /**
  * What another computer may say. No vehicle has its move back `SOON` seconds after the last one, however unevenly the messages arrive, unless it has picked up a refill.
- * Its driver may have seen somebody in a slightly different place, but nobody is `REACH` metres from the bumper that threw them.
+ * Its driver may have seen somebody in a slightly different place. But whoever sees the truck more than `SLACK` metres further away than its move reaches is not thrown,
+ * because nobody can get out of the way of a truck that is not near them. Between two teams the server has taken their health for it by then,
+ * so there everybody believes it up to `JUDGED` metres further away, and nobody loses health without being thrown.
  */
 const SOON = 1.5;
-const REACH = 40;
+const SLACK = 3;
+const JUDGED = 36;
 /** Bikes that are this cunning jump over bombs, fire and oil. */
 const CUNNING = 0.4;
 
@@ -192,13 +197,25 @@ export class Moves {
     const at = rotate({ x: -rot.x, y: -rot.y, z: -rot.z, w: rot.w }, sub(w.pos, pos));
     // Their nearest side counts, and not their middle.
     const deep = Math.abs(dot(w.fwd, r.vehicle.fwd)) * w.spec.half.z + (1 - Math.abs(dot(w.fwd, r.vehicle.fwd))) * w.spec.half.x;
-    return at.z > spec.half.z * 0.5 && at.z - deep < spec.half.z + FLIP.far - 2 && Math.abs(at.x) < spec.half.x + FLIP.wide + w.spec.half.x && Math.abs(at.y) < FLIP.tall && this.sees(pos, w.pos);
+    return at.z > spec.half.z * 0.5 && at.z - deep < spec.half.z + FLIP.far && Math.abs(at.x) < spec.half.x + FLIP.wide + w.spec.half.x && Math.abs(at.y) < FLIP.tall && this.sees(pos, w.pos);
+  }
+
+  /** How many metres of ground are about between the sides of two vehicles, with the first one at `at`. */
+  private between(r: Racer, o: Racer, at = r.vehicle.pos): number {
+    const [v, w] = [r.vehicle, o.vehicle];
+    const way = sub(w.pos, at);
+    const far = Math.hypot(way.x, way.z);
+    const out = ({ fwd, spec }: Racer['vehicle']): number => {
+      const along = Math.min(1, Math.abs(way.x * fwd.x + way.z * fwd.z) / (far || 1));
+      return along * spec.half.z + Math.sqrt(1 - along * along) * spec.half.x;
+    };
+    return Math.max(0, far - out(v) - out(w));
   }
 
   /** Whether the slam of a truck reaches somebody. */
   private beside(r: Racer, o: Racer): boolean {
     const [a, b] = [r.vehicle.pos, o.vehicle.pos];
-    return Math.hypot(a.x - b.x, a.z - b.z) < SLAM.reach && Math.abs(a.y - b.y) < SLAM.tall && this.sees(a, b);
+    return this.between(r, o) < SLAM.reach && Math.abs(a.y - b.y) < SLAM.tall && this.sees(a, b);
   }
 
   /** Whom the move would hit or go after if it were used now. */
@@ -332,16 +349,21 @@ export class Moves {
     v.nitro = Math.max(v.nitro, seconds);
   }
 
-  /** Whether to believe another computer that the move of `r` was for `o`. */
-  private may(r: Racer, o: Racer): boolean {
+  /** Whether to believe another computer that the move of `r`, who is at `at`, was for `o`. */
+  private may(r: Racer, o: Racer, at: V3): boolean {
     // Who is a friend changes while people infect each other, and the news of that may come first.
-    return (!!this.race.infected || this.race.foes(r, o)) && (r.vehicle.kind !== 'truck' || len(sub(o.vehicle.pos, r.vehicle.pos)) < REACH);
+    if (!this.race.infected && !this.race.foes(r, o)) return false;
+    if (!throws(r)) return true;
+    const { reach, tall } = moveOf(r) === 'slam' ? SLAM : { reach: FLIP.far, tall: FLIP.tall };
+    const slack = this.race.rules?.wounds ? JUDGED : SLACK;
+    return this.between(r, o, at) < reach + slack && Math.abs(o.vehicle.pos.y - at.y) < tall + slack;
   }
 
-  /** Another computer says how often somebody has used their move, and on whom the last time. `seen` is how many refills they had heard of then. With `old` that is no news. */
-  hear(r: Racer, { uses, whom, seen }: Moving['move'], old: boolean): void {
+  /** Another computer says how often somebody has used their move, and on whom the last time. `seen` is how many refills they had heard of then. `at` is where they are by that news, which their vehicle here may not have caught up with. With `old` that is no news. */
+  hear(r: Racer, { uses, whom, seen }: Moving['move'], old: boolean, at = r.vehicle.pos): void {
     // Every computer finds out for itself who drives through fire or oil. Whoever is named here already would not count any more.
-    const known = lays(r) ? [] : whom.filter((id) => id < this.race.racers.length && this.may(r, this.race.racers[id]));
+    const named = whom.filter((id) => id < this.race.racers.length);
+    const known = lays(r) ? [] : named.filter((id) => this.may(r, this.race.racers[id], at));
     const more = (uses - r.uses + 16) % 16;
     // Whoever has counted fewer was away while a bot used the move for them. Its victims of before have flown already.
     if (!old && more >= 8 && r.used < SOON) return;
@@ -352,6 +374,7 @@ export class Moves {
         r.whom.push(id);
         this.flip(r, this.race.racers[id]);
       }
+      if (throws(r) && !more) this.settle(r, named);
       return;
     }
     // Fewer is no news either.
@@ -367,6 +390,12 @@ export class Moves {
     if (old && r.remote) r.used = Math.max(r.used, SOON);
     // Whoever has driven through it already does not count again.
     Object.assign(r, { uses, whom: lays(r) && !more ? r.whom : known });
+    if (throws(r)) this.settle(r, named);
+  }
+
+  /** Whoever was too far away when the news came has got away. The same news comes again and again, and must not throw them once the truck is near. */
+  private settle(r: Racer, named: number[]): void {
+    r.whom = [...new Set([...r.whom, ...named])];
   }
 
   /** Runs after every physics step. */
@@ -452,7 +481,7 @@ export class Moves {
     this.strike(r, o, SLAM.power);
     if (o.remote || o.burn || o.wait) return;
     const v = o.vehicle;
-    const k = clamp((1400 / v.spec.mass) ** 0.25, 0.85, 1.15) * tossedOf(v.fit);
+    const k = clamp((1400 / v.spec.mass) ** 0.25, 0.85, 1.15) * tossedOf(v.fit) * lerp(1, SLAM.edge, Math.min(1, this.between(r, o) / SLAM.reach));
     const way = sub(v.pos, r.vehicle.pos);
     const flat = Math.hypot(way.x, way.z) || 1;
     v.body.setLinvel(add(v.body.linvel(), v3((way.x / flat) * SLAM.push * k, SLAM.up * k, (way.z / flat) * SLAM.push * k)), true);
@@ -683,11 +712,8 @@ export class Moves {
       // Whoever is furious keeps it for the one who made them so.
       return !!o && fair(o) && (!r.fury || o === prey) && len(sub(o.vehicle.pos, pos)) > 12;
     }
-    // The slam is for getting rid of somebody beside or behind them, or for two at once.
-    if (move === 'slam') {
-      const near = this.prey(r).filter(fair);
-      return near.length > 1 || near.some((o) => o === prey || len(sub(o.vehicle.pos, pos)) < 6.5);
-    }
+    // The slam is for getting rid of somebody beside or behind them.
+    if (move === 'slam') return this.prey(r).some(fair);
     if (kind === 'truck') return this.prey(r).some((o) => fair(o) && (!r.fury || o === prey));
     if (!grounded || speed < 14) return false;
     const near = (from: number, to: number, side: number, whom: (o: Racer) => boolean = () => true): boolean => racers.some((o) => {

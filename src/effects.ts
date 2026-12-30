@@ -578,15 +578,16 @@ export class Effects {
       for (let i = 0; i < (this.lean ? 5 : 12); i++) fx.emit(tail, out, { colour: '#cfc8c0', size: 0.9, life: 0.9, alpha: 0.6, grow: 2.4, spread: 1.6 });
       fx.burst(add(e.at, rotate(v.rot, v3(0, 1.6, 0.9))), 8, 3, 2, { kind: 'glow', colour: '#ffb23a', size: 0.7, life: 0.22, alpha: 1, grow: -0.5 });
     } else if (e.move === 'flip') {
-      const nose = add(e.at, rotate(v.rot, v3(0, -0.7, v.spec.half.z + FLIP.far / 3)));
+      const nose = add(e.at, rotate(v.rot, v3(0, -0.7, v.spec.half.z + FLIP.far / 2)));
       fx.burst(nose, this.lean ? 8 : 18, 6, 4, { colour: '#c9a27c', size: 1.3, life: 0.8, alpha: 0.5, grow: 2.2 });
     } else if (e.move === 'slam') {
       // Dust runs outwards along the ground, as far as the push goes.
       const foot = v3(e.at.x, e.at.y - 0.8, e.at.z);
       const n = this.lean ? 14 : 34;
+      const out = (v.spec.half.z + SLAM.reach) * 1.7;
       for (let i = 0; i < n; i++) {
         const [s, c] = [Math.sin((i / n) * Math.PI * 2), Math.cos((i / n) * Math.PI * 2)];
-        fx.emit(add(foot, v3(s * 2, 0, c * 2)), v3(s * SLAM.reach * 1.7, 1, c * SLAM.reach * 1.7), { colour: '#d9b48c', size: 1.3, life: 0.75, alpha: 0.6, grow: 2.4, spread: 0.6 });
+        fx.emit(add(foot, v3(s * 2, 0, c * 2)), v3(s * out, 1, c * out), { colour: '#d9b48c', size: 1.3, life: 0.75, alpha: 0.6, grow: 2.4, spread: 0.6 });
       }
       fx.burst(foot, this.lean ? 6 : 14, 7, 5, { kind: 'drop', colour: '#6b4a30', size: 0.2, life: 0.8, alpha: 1, gravity: 13, grow: 0 });
     } else if (e.move === 'ring') {
