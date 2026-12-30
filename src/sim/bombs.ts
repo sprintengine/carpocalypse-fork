@@ -9,8 +9,6 @@ import { add, len, mul, rotate, sub, v3, type V3 } from './vec';
 import { GRAVITY } from './vehicle';
 
 export const BOMB = {
-  /** How much of a full boost one bomb costs. */
-  cost: 1 / 3,
   /** The least time between two bombs from the same vehicle, in seconds of the race. */
   again: 0.8,
   /** Nobody can drop one before this, in seconds after the start. Until then everybody is still so close together that one bomb would get half of them. */
@@ -51,9 +49,9 @@ export class Bombs {
     return time - (rules?.kickoff ?? 0) > (mode === 'infected' || mode === 'test' ? 0 : BOMB.from);
   }
 
-  /** Whether somebody could drop one now. */
+  /** Whether somebody could drop one now. It costs no boost, because whoever has a bomb expects the button to work. */
   ready(r: Racer): boolean {
-    return r.armed && r.fuel >= BOMB.cost && r.dropped > BOMB.again && r.vehicle.crewed && !r.burn && !r.wait && racing(r) && this.open;
+    return r.armed && r.dropped > BOMB.again && r.vehicle.crewed && !r.burn && !r.wait && racing(r) && this.open;
   }
 
   /** Gives somebody all the bombs that their vehicle carries. */
@@ -88,10 +86,7 @@ export class Bombs {
     const { racers } = this.race;
     for (const r of racers) {
       r.dropped += dt;
-      if (r.controls.bomb && !r.remote && this.ready(r)) {
-        r.fuel -= BOMB.cost;
-        this.drop(r);
-      }
+      if (r.controls.bomb && !r.remote && this.ready(r)) this.drop(r);
       // One press drops one bomb.
       r.controls.bomb = false;
     }
