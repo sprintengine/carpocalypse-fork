@@ -35,6 +35,11 @@ export abstract class Contest extends Rules {
   abstract override friends(a: Racer, b: Racer): boolean;
   abstract override bombed(r: Racer, near: number, owner: Racer): void;
 
+  /** Everybody in the order in which they would come if the match ended now. Their places only change at its end. */
+  get ranking(): readonly Racer[] {
+    return this.race.standings;
+  }
+
   override get rough(): boolean {
     return false;
   }

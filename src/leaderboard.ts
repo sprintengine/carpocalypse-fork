@@ -11,7 +11,7 @@ import { TEXT } from './text';
 
 const { race: WORDS } = TEXT;
 /** What this needs to know of the connection. */
-interface Net { pingOf(id: number): number | null | undefined }
+interface Net { pingOf(id: number): number | null | undefined; isBot(id: number): boolean }
 interface Line { e: HTMLElement; face: string; place: HTMLElement; dot: HTMLElement; name: HTMLElement; done: HTMLElement; bars: HTMLElement; ping: HTMLElement }
 /** How often the bars and the list look again, in milliseconds. */
 const LOOK = 250;
@@ -47,7 +47,7 @@ export class Leaderboard {
     if (!open) return;
     if (race !== this.race) this.fill(race);
     this.list.classList.toggle('online', !!net);
-    race.standings.forEach((r, i) => {
+    (race.contest?.ranking ?? race.standings).forEach((r, i) => {
       const line = this.lines[r.id];
       const { e } = line;
       e.className = r.id === mine ? 'me' : r.outAt !== null ? 'out' : '';
@@ -63,8 +63,7 @@ export class Leaderboard {
       const signal = ms === undefined ? '' : signalOf(ms);
       line.bars.dataset.signal = signal;
       line.bars.ariaLabel = signal && WORDS.signal[signal];
-      // While the own connection is gone nobody knows anything about the others.
-      set(line.ping, ms === undefined ? (r.id === mine || ping === null ? '' : WORDS.bot) : ms === null ? WORDS.signal.none : WORDS.ping(ms));
+      set(line.ping, ms === undefined ? (net.isBot(r.id) ? WORDS.bot : '') : ms === null ? WORDS.signal.none : WORDS.ping(ms));
       line.ping.classList.toggle('bot', ms === undefined);
     });
   }

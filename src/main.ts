@@ -694,7 +694,11 @@ function meet(code?: string, seeking = false): void {
   link?.leave();
   link = new Link(menu.kind, menu.pick.marked, undefined, plate.name, garage.gear, bite, plate.face, menu.pick.mode, garage.kept.fits);
   lost = false;
-  link.onLost = () => (lost = true);
+  link.onLost = () => {
+    lost = true;
+    // Something else may have been said since the last try.
+    if (alarmed) say(ROOM.reconnecting);
+  };
   link.onRoom = (l) => {
     if (outdated(l.code, l.build)) {
       if (seeking) sessionStorage.setItem('seeking', '1');
