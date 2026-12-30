@@ -23,7 +23,8 @@ function party(harm: Harm, second: Quality = WIFI): { net: Network; a: Friend; b
   expect(a.link.lobby!.harm).toBe(harm);
   a.link.ready();
   b.link.ready();
-  net.run(6);
+  // The countdown has 2.5 seconds left after this.
+  net.run(8.5);
   return { net, a, b };
 }
 
