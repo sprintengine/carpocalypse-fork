@@ -247,7 +247,7 @@ A tanker that drives into an enemy jeep wrecks it at once. Two tankers that ram 
 
 Whoever wrecks is back three seconds later, right behind their own tanker. Once that is gone they come back near the leading one, and some of the bots come back ahead of it. A tanker that has blown up is out for the round, and its driver goes on in a jeep.
 
-A tanker has 450 health. A rocket takes 45 of it, and is ready again after 6 seconds instead of the 16 of a race. It goes for a tanker, unless somebody else is much nearer. The tankers are 20% slower than elsewhere, also with the boost, so every jeep can catch them.
+A tanker has 410 health. A rocket takes 45 of it, and is ready again after 6 seconds instead of the 16 of a race. It goes for a tanker, unless somebody else is much nearer. The tankers are 20% slower than elsewhere, also with the boost, so every jeep can catch them.
 A ram costs health too, more from the side and from behind than on the armoured nose, and so does a bomb. Being put back on the road costs a tenth, whether the tanker fell off, lies on its roof or got nowhere for seven seconds.
 It smokes from half on and burns from a quarter on. When it blows up, its own team sees that in slow motion while the game goes on, and so does a jeep right beside it, once in a round. The driver has only the boost and the oil. A warning tells of each rocket that comes. Oil that was dropped just before stops it, and the boost gets away from one that comes from far.
 
