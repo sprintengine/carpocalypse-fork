@@ -250,7 +250,7 @@ export interface Wheel {
 export class Vehicle {
   /** The numbers of its kind, or those of the chopper. */
   get spec(): Spec {
-    return this.pro ? RACING[this.kind] : specOf(this.kind, this.chopper);
+    return this.pro && this.racing ? RACING[this.kind] : specOf(this.kind, this.chopper);
   }
   readonly body: RAPIER.RigidBody;
   readonly wheels: Wheel[] = [];
@@ -365,6 +365,8 @@ export class Vehicle {
   /** For `ride`: how far the rider leans to the left, from -1 to 1, and how far the back should be out, in radians. */
   private lean = 0;
   private swing = 0;
+  /** Whether it has the numbers of `RACING`. The games in an arena do without them. */
+  racing = false;
   /** How heavy the car feels. It counts for `pro` only. */
   get weight(): Weight {
     return this.weighs;

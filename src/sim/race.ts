@@ -1039,6 +1039,7 @@ export class Race {
         // A new weight balances the car anew, so this only happens when it changes.
         if (r.vehicle.weight !== weight) r.vehicle.weight = weight;
       }
+      r.vehicle.racing = !!this.practice || (!this.contest && !this.rules);
       r.vehicle.limit = this.rules?.top(r) ?? 1;
       this.hold(r, go);
       this.park(r);

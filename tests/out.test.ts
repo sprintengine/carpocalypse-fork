@@ -195,7 +195,7 @@ test('whoever is out right at the start is not taken for somebody who is still o
 });
 
 test('whoever watches sees the leader at once, stays with the one they pick, and never looks at a wreck', () => {
-  make(8);
+  make(6);
   const watch = new Watch();
   const [first, second, third] = race.standings;
   expect(watch.tick(race)).toBe(true);
