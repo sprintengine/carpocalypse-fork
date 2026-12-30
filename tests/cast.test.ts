@@ -88,7 +88,6 @@ test('a room keeps how hard the bots play, tells everybody, and changes it only 
   room.hear(token, { t: 'bots', bots: 'nice' } as unknown as Ask);
   expect(last('room').bots).toBe('carnage');
   room.hear(token, { t: 'bots', bots: 'easy' });
-  room.hear(token, { t: 'go' });
   room.hear(token, { t: 'ready' });
   room.tick();
   expect(last('start').bots).toBe('easy');

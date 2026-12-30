@@ -6,6 +6,7 @@ import { flat, underneath } from './render/under';
 import { livery, buildAddon, buildSeatedRider, buildPart, buildVehicle, type VehicleModel } from './render/models';
 import { cash, PRICE, type Garage } from './garage';
 import { Pick } from './pick';
+import { Plan } from './plan';
 import { screenNow } from './screen';
 import { CREW_PAINT, gone } from './sim/crew';
 import { PARTS_OF, PLACES, type Gear, type PartName } from './sim/gear';
@@ -17,7 +18,7 @@ import { TEXT } from './text';
 import { Workshop } from './workshop';
 
 export type Lobby = Extract<Tell, { t: 'room' }>;
-export type Screen = 'home' | 'pick' | 'garage' | 'room';
+export type Screen = 'home' | 'pick' | 'plan' | 'garage' | 'room';
 
 const { room: ROOM, garage: GARAGE } = TEXT;
 interface About { name: string; line: string; far: number; top: number }
@@ -68,6 +69,9 @@ export class Menu {
   kind: VehicleKind;
   lobby: Lobby | null = null;
   readonly pick = new Pick();
+  readonly plan = new Plan();
+  /** Another screen is up. */
+  onShow: (screen: Screen) => void = () => {};
   readonly workshop: Workshop;
   onKind: (kind: VehicleKind) => void = () => {};
   spot: { x: number; y: number; z: number; tx: number; tz: number };
@@ -76,6 +80,8 @@ export class Menu {
   private far = 7;
   private grid: Parked[] = [];
   private endsAt: number | null = null;
+  /** The time only tells a party to hurry. Nothing starts when it is over. */
+  private soft = false;
   private readonly at = new THREE.Vector3();
 
   constructor(private track: Track, private readonly camera: THREE.PerspectiveCamera, view: HTMLElement, kind: VehicleKind, private readonly garage: Garage) {
@@ -107,6 +113,7 @@ export class Menu {
       }
     }
     this.workshop.onChange = () => this.dressed();
+    $('#swap').addEventListener('click', () => this.show('garage'));
     $('#shop').addEventListener('click', () => this.fit(true));
     $('#setup').addEventListener('click', () => this.fit(true, true));
     $('#buy').addEventListener('click', () => {
@@ -233,6 +240,7 @@ export class Menu {
     dip.getAnimations().forEach((a) => a.cancel());
     dip.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
     this.write();
+    this.onShow(screen);
   }
 
   choose(kind: VehicleKind, way = Math.sign(KINDS.indexOf(kind) - KINDS.indexOf(this.kind))): void {
@@ -304,7 +312,9 @@ export class Menu {
   setLobby(l: Lobby | null): void {
     const before = this.colour;
     this.lobby = l;
-    this.endsAt = l?.left == null ? null : performance.now() + l.left;
+    const left = l?.left ?? l?.clock ?? null;
+    this.soft = l?.left == null;
+    this.endsAt = left === null ? null : performance.now() + left;
     if (l) {
       const repaint = before !== this.colour && this.screen === 'garage';
       this.lineUp(l);
@@ -423,16 +433,23 @@ export class Menu {
     buy.textContent = short > 0 ? GARAGE.short(cash(short)) : GARAGE.buy;
     $('#deal p').textContent = trying ? `${TEXT.parts[trying]} ${cash(PRICE[trying])}` : GARAGE.tryOn;
     const l = this.lobby;
-    $('#race').textContent = l ? GARAGE.ready : this.pick.mode === 'race' ? GARAGE.race : GARAGE.play;
-    $('#onward').textContent = l ? TEXT.pick.done : TEXT.pick.next;
+    // In a party nobody is ready before they have seen what the others have picked.
+    const own = l?.match === null;
+    $('#race').textContent = l ? (own ? TEXT.pick.done : GARAGE.ready) : this.pick.mode === 'race' ? GARAGE.race : GARAGE.play;
+    $('#onward').textContent = l ? (this.pick.adding ? TEXT.pick.add : TEXT.pick.done) : TEXT.pick.next;
+    document.body.classList.toggle('party', !!own);
     if (!l) return;
-    const picking = l.left !== null;
+    // A party always waits for each other, and an open match only while the time runs.
+    const picking = own ? !l.racing && l.kinds.length > 1 : l.left !== null;
+    if (own) this.plan.write(l);
+    $('#game').dataset.brief = own ? this.plan.brief(l) : '';
     $('#code b').textContent = l.code;
     const start = $<HTMLButtonElement>('#start');
     const meant = start.textContent;
     start.disabled = l.racing && !l.late;
-    start.textContent = l.racing ? (l.late ? ROOM.jumpIn : ROOM.racing) : picking ? ROOM.ready : ROOM.start;
-    start.hidden = picking && l.ready[l.you];
+    start.textContent = l.racing ? (l.late ? ROOM.jumpIn : ROOM.racing) : own && l.ready[l.you] ? ROOM.unready : picking || own ? ROOM.ready : ROOM.start;
+    start.hidden = !own && picking && l.ready[l.you];
+    start.classList.toggle('undo', own && !l.racing && l.ready[l.you]);
     const aside = $('#aside');
     const other = l.match !== null ? ROOM.leaveMatch : ROOM.findMatch;
     if (aside.textContent !== other || start.textContent !== meant) this.turnedAt = performance.now();
@@ -447,6 +464,7 @@ export class Menu {
       const dot = document.createElement('i');
       dot.style.background = livery(p.paint).paint;
       li.classList.toggle('wait', picking && !l.ready[p.id]);
+      li.classList.toggle('set', picking && l.ready[p.id]);
       li.classList.toggle('mate', l.match !== null && l.mates[p.id]);
       li.append(dot, ...[portraitOf(this.faceOf(p.id))].filter((f) => f !== null), this.nameOf(p.id));
       return li;
@@ -457,13 +475,22 @@ export class Menu {
       const waits = picking && !l.ready[p.id];
       const me = p.id === l.you;
       p.name.replaceChildren(...[portraitOf(this.faceOf(p.id))].filter((f) => f !== null), `${this.nameOf(p.id)}${waits && !me ? '…' : ''}`);
-      p.name.className = [me ? 'me' : l.match !== null && l.mates[p.id] ? 'mate' : '', waits && !me ? 'wait' : ''].join(' ');
+      p.name.className = [me ? 'me' : l.match !== null && l.mates[p.id] ? 'mate' : '', waits && !me ? 'wait' : '', picking && !waits ? 'set' : ''].join(' ');
       return p.name;
     }));
   }
 
   /** How many seconds are left until the race of a room starts, or null while nothing is counting down. */
   get left(): number | null {
+    return this.soft ? null : this.secondsLeft;
+  }
+
+  /** The same for the clock that tells a party to hurry. It is null once that has run out. */
+  get hurry(): number | null {
+    return (this.soft && this.secondsLeft) || null;
+  }
+
+  private get secondsLeft(): number | null {
     return this.endsAt === null ? null : Math.max(0, (this.endsAt - performance.now()) / 1000);
   }
 
@@ -531,12 +558,14 @@ export class Menu {
   onTick: (left: number) => void = () => {};
   /** Shows how long it is until the next race. Call this in every frame, also when nothing else moves. */
   count(now: number): void {
-    const left = this.endsAt === null ? -1 : Math.max(0, Math.ceil((this.endsAt - now) / 1000));
+    const ends = this.endsAt === null ? -1 : Math.max(0, Math.ceil((this.endsAt - now) / 1000));
+    const left = this.soft && !ends ? -1 : ends;
+    $('#time').classList.toggle('soft', this.soft);
     if (left === this.secs) return;
     this.secs = left;
     const time = $('#time');
     time.textContent = left < 0 ? '' : String(left);
-    time.classList.toggle('hot', left <= 5);
-    if (left >= 0) this.onTick(left);
+    time.classList.toggle('hot', !this.soft && left <= 5);
+    if (left >= 0 && !this.soft) this.onTick(left);
   }
 }

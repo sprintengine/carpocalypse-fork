@@ -18,10 +18,8 @@ async function online(bots: Bite = 'carnage', mode?: Mode) {
   net.run(1);
   b.link.open(a.link.lobby!.code);
   net.run(1);
-  a.link.go();
-  net.run(0.5);
   for (const f of friends) f.link.ready();
-  net.run(0.5);
+  net.run(5.5);
   const race = [...net.rooms.values()][0]['race'] as Race;
   // The nets come in while the race waits to start.
   await new Promise((done) => setTimeout(done, 500));

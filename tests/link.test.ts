@@ -275,7 +275,7 @@ test('whoever goes back to the room while the connection is down is not pulled i
   net.run(1);
   expect(a.link.lobby).toMatchObject({ racing: false });
   for (const f of [a, b]) f.link.ready();
-  net.run(1);
+  net.run(5.5);
   expect(b.starts).toBe(2);
 });
 

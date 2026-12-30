@@ -13,7 +13,7 @@ import type { PickupNews } from '../sim/pickups';
 import { ROADS } from '../sim/roads';
 import type { Award } from '../sim/style';
 import type { Result, Team } from '../sim/teams';
-import type { Ballot } from './ballot';
+import type { Ballot, Choice } from './ballot';
 import type { Face } from './faces';
 import { KINDS, type VehicleKind } from '../sim/vehicle';
 
@@ -42,29 +42,32 @@ export type Watching = 'no' | 'may' | 'watch';
 /** What a browser asks for. */
 export type Ask =
   /** `code` names a party. `match` is the open match that the party was in, for when the server has forgotten it. */
-  | { t: 'join'; code?: string; match?: string; token?: string; kind: VehicleKind; map?: MapId; mode?: Mode; bots?: Bite; name?: string; gear?: Gear; fits?: Fits; face?: Face }
+  | { t: 'join'; code?: string; match?: string; token?: string; kind: VehicleKind; map?: MapId; mode?: Mode; bots?: Bite; /** The games that the party has put in a row, and which of them is next, for when the server has forgotten them. */ plan?: Choice[]; turn?: number; name?: string; gear?: Gear; fits?: Fits; face?: Face }
   | { t: 'kind'; kind: VehicleKind }
   | { t: 'name'; name: string }
   /** What they wear on the vehicle that they have picked, and what is fitted to their other ones. */
   | { t: 'gear'; gear: Gear; fits?: Fits }
   | { t: 'face'; face: Face }
-  /** Without a mode, the room keeps the one that it has if people can play it on this map. In an open match only the vote decides. */
-  | { t: 'map'; map: MapId; mode?: Mode }
+  /** Puts another game behind the ones that the party plays, puts one in the place of number `n`, or takes that one out. `was` is the game that they saw there, because a friend may have changed the list meanwhile. A game that people cannot play on the map becomes one that they can. In an open match only the vote decides. */
+  | { t: 'add'; map: MapId; mode: Mode }
+  | { t: 'swap'; n: number; was?: Choice; map: MapId; mode: Mode }
+  | { t: 'cut'; n: number; was?: Choice }
   /** How hard the bots play. */
   | { t: 'bots'; bots: Bite }
   /** Votes for one of the choices of the ballot. Until the vote is over, people can change their mind. */
   | { t: 'vote'; n: number }
-  /** Starts the countdown, in which everybody picks a vehicle. */
+  /** Starts the countdown of an open match, in which everybody picks a vehicle. A party has none, because it waits until everybody is ready. */
   | { t: 'go' }
-  | { t: 'ready' }
+  /** Ready for the next race, or with `on: false` not any more. */
+  | { t: 'ready'; on?: boolean }
   /** Whether they watch the rest of the race, now that they are through. */
   | { t: 'watch'; how: Watching }
   /** Back from the race with this seed to the room. */
   | { t: 'back'; seed?: number }
   /** Takes the whole party to an open match, and into the race there, or opens one for others to find. */
   | { t: 'find' }
-  /** Takes the whole party out of an open match, back to a room of its own. */
-  | { t: 'apart' }
+  /** Takes the whole party out of an open match, back to a room of its own, where it plays what it had picked before. */
+  | { t: 'apart'; plan?: Choice[]; turn?: number; bots?: Bite }
   /** Takes over the vehicle of a bot in the race that is on. */
   | { t: 'jump' }
   /** The pit lane has given them this spare. */
@@ -78,7 +81,7 @@ export const BUILD = __BUILD__;
 /** What the server says. A name is empty for people who have not given one. Positions travel separately, as bytes. `left` is how many milliseconds remain of the countdown. */
 export type Tell =
   /** `code` is the one of your own party. `match` is set in an open match, where `mates` says who belongs to your party. `late` says whether you can still jump into the race, and `busy` that the server has too many races on to start this one. */
-  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; ready: boolean[]; /** Who watches the rest of the race. */ watching: boolean[]; left: number | null; map: MapId; mode: Mode; bots: Bite; /** What people can vote for next. It is null in a room without a race yet. */ ballot: Ballot | null; /** In a convoy: the team of everybody and the vehicle that they get, which is another one when a friend has theirs. */ seats: Seat[] | null; /** The version of the game that the server runs. */ build: string }
+  | { t: 'room'; code: string; match: string | null; mates: boolean[]; late: boolean; busy: boolean; token: string; you: number; racing: boolean; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; ready: boolean[]; /** Who watches the rest of the race. */ watching: boolean[]; left: number | null; /** How long people in a party should take at most, in milliseconds. Nothing starts at 0, because it goes on waiting then. It is null while no such clock runs. */ clock: number | null; map: MapId; mode: Mode; bots: Bite; /** What people can vote for next. It is null in a room without a race yet. */ ballot: Ballot | null; /** The games that a party plays one after the other, and which of them is next, or on at the moment. With only one, people vote after it. In an open match there are none. */ plan: Choice[]; turn: number; /** In a convoy: the team of everybody and the vehicle that they get, which is another one when a friend has theirs. */ seats: Seat[] | null; /** The version of the game that the server runs. */ build: string }
   /** The people are the first on the grid. `late` are the others who have taken over a bot since then. */
   | { t: 'start'; seed: number; kinds: VehicleKind[]; names: string[]; /** The pictures that people have picked, or an empty text. */ faces: (Face | '')[]; gears: Gear[]; you: number; map: MapId; mode: Mode; bots: Bite; late: number[]; /** What is fitted to every vehicle now. */ fits: Fit[]; /** How much boost there is in the vehicle that they get. */ fuel: number; /** In a convoy, the team of each of the people. */ sides: number[] }
   /** How things stand, for whoever has just come into the race or has not listened for a while. */

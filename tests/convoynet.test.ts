@@ -63,11 +63,10 @@ test('two who want the same vehicle: the first one keeps it, and the other sees 
   net.run(0.5);
   expect(a.link.lobby!.seats![1].kind).toBe('tanker');
   b.link.pick('jeep');
-  a.link.go();
   net.run(1);
   const seen = b.link.lobby!.seats!;
   for (const f of [a, b, c]) f.link.ready();
-  net.run(1);
+  net.run(6);
   expect(serverOf(net).racers.slice(0, 3).map((r) => r.vehicle.kind)).toEqual(seen.map((s) => s.kind));
   expect(b.race!.racers[b.you].vehicle.kind).toBe(seen[1].kind);
   agree(net, a, b, c);
@@ -385,9 +384,9 @@ test('while people vote after a convoy nobody hears of teams, because the next g
   for (const r of server.racers) r.finishedAt = server.time;
   net.run(6);
   expect(b.link.lobby).toMatchObject({ racing: false, mode: 'convoy', ballot: { chosen: null }, seats: null });
-  // The first choice is the same game again. Then they still have ten seconds to pick something else.
+  // The first choice is the same game again. Nothing starts before they are ready, so they can still pick something else.
   for (const f of [a, b]) f.link.vote(0);
   net.run(3.5);
   expect(b.link.lobby).toMatchObject({ mode: 'convoy', ballot: { chosen: 0 }, seats: [{ side: 0 }, { side: 0 }] });
-  expect(b.link.lobby!.left).toBeGreaterThan(9000);
+  expect(b.link.lobby!.left).toBeNull();
 });
