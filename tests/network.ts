@@ -1,5 +1,5 @@
 import { Link } from '../src/net/link';
-import { Hall, isJoin } from '../src/net/hall';
+import { Hall, isJoin, type Limits } from '../src/net/hall';
 import type { Room, Send } from '../src/net/room';
 import type { Ask } from '../src/net/wire';
 import type { Bite } from '../src/sim/cast';
@@ -25,7 +25,9 @@ const CLOSED = 3;
 /** A network, a server and a clock that exist only in the test. The real `Link` and `Hall` talk to each other over it. */
 export class Network {
   now = 10_000;
-  readonly hall = new Hall(() => this.now, { races: 20 });
+  /** What the bots have learned, where a test wants them to. */
+  readonly limits: Limits = { races: 20 };
+  readonly hall = new Hall(() => this.now, this.limits);
   readonly rooms: Map<string, Room> = this.hall.rooms;
   readonly friends: Friend[] = [];
   private readonly todo: { at: number; n: number; run: () => void }[] = [];

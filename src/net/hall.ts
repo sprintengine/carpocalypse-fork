@@ -1,3 +1,4 @@
+import type { Teach } from '../learned/school';
 import { isBite, type Bite } from '../sim/cast';
 import { isMap, type MapId, type Mode } from '../sim/maps';
 import { anything } from './ballot';
@@ -9,6 +10,8 @@ type Join = Extract<Ask, { t: 'join' }>;
 export interface Limits {
   /** How many races may run at once, because each of them costs the server work. */
   races: number;
+  /** Gives the bots of a race what they have learned. Without it they drive as they always did. */
+  teach?: Teach;
 }
 /** What one address may have. A whole family can sit behind it, and so can a school. It never gets more than this part of the races. */
 const PER_ADDRESS = { rooms: 60, races: 6, part: 0.6 };
@@ -161,7 +164,7 @@ export class Hall {
     const room: Room = new Room(code, map, this.now, bots, code.startsWith('*'), () => {
       const on = [...this.rooms.values()].filter((r) => r.racing);
       return on.length < this.limits.races && on.filter(own).length < Math.min(PER_ADDRESS.races, Math.ceil(this.limits.races * PER_ADDRESS.part));
-    }, mode);
+    }, mode, this.limits.teach);
     this.rooms.set(code, room);
     this.owners.set(room, owner);
     return room;

@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { initPhysics, Race } from '../src/sim/race';
 import { MAP_IDS, trackOf } from '../src/sim/maps';
+import { teach } from './brains';
 import { Door } from './door';
 
 const PORT = Number(process.env.PORT ?? 8792);
@@ -48,7 +49,7 @@ const web = createServer(async (req, res) => {
   }
 });
 
-const door = new Door(web, { races: ROOMS, proxy: process.env.PROXY_HEADER?.toLowerCase() });
+const door = new Door(web, { races: ROOMS, teach, proxy: process.env.PROXY_HEADER?.toLowerCase() });
 setInterval(() => door.tick(), 8);
 
 web.listen(PORT, HOST, () => {

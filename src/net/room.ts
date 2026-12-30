@@ -1,4 +1,5 @@
 import { racing } from '../sim/out';
+import type { Teach } from '../learned/school';
 import { DT, Race, type Racer } from '../sim/race';
 import { CAST, isBite, type Bite } from '../sim/cast';
 import { crewed, seats } from '../sim/crew';
@@ -145,8 +146,8 @@ export class Room {
   /** What people play on the map. */
   mode: Mode;
 
-  /** `open` is for a match that any party can join. `may` says whether the server can take one more race. */
-  constructor(readonly code: string, public map: MapId, private readonly now: () => number, private bots: Bite = 'carnage', readonly open = false, private readonly may: () => boolean = () => true, mode?: Mode) {
+  /** `open` is for a match that any party can join. `may` says whether the server can take one more race, and `teach` gives the bots what they have learned. */
+  constructor(readonly code: string, public map: MapId, private readonly now: () => number, private bots: Bite = 'carnage', readonly open = false, private readonly may: () => boolean = () => true, mode?: Mode, private readonly teach?: Teach) {
     this.mode = modeOn(map, mode);
     this.emptyAt = now();
   }
@@ -610,6 +611,7 @@ export class Room {
     this.late = [];
     this.had.clear();
     this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode, this.sides, this.gears);
+    if (this.mode === 'race' && this.bots === 'carnage') this.teach?.(this.race, this.map);
     this.stormy = !!this.race.weather;
     this.openVote();
     this.last = this.now();

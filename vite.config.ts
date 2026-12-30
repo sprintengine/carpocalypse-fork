@@ -34,6 +34,8 @@ function engine(): Plugin {
 export default defineConfig({
   plugins: [{ name: 'text', transformIndexHtml: { order: 'pre', handler: filled } }, engine()],
   define: { __BUILD__: JSON.stringify(sum.digest('hex').slice(0, 12)) },
+  // What the bots have learned.
+  assetsInclude: ['**/*.bin'],
   // The game server is one file that needs nothing else beside it.
   ssr: { noExternal: true },
   // In development the game server runs beside this one, with `npm start`.
