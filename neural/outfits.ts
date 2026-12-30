@@ -2,6 +2,7 @@
  * Finds the best add-ons for every character: `node outfits.mjs <brains> <map> <races> <seed>`. In every race each of them drives with add-ons by lot. It prints a line for
  * each of them and each race: the add-ons, the seconds, the falls, and the points for their style. `pick_outfits.py` works out what each add-on is worth.
  */
+import { readFileSync } from 'node:fs';
 import { ADDONS_OF, SLOTS, type Fit } from '../src/sim/addons';
 import { CAST } from '../src/sim/cast';
 import { trackOf, type MapId } from '../src/sim/maps';
@@ -21,6 +22,8 @@ const WAYS: [string, Fit, string[]][] = [
 ];
 /** Tries other numbers: `TWEAK='{"truck":{"vmax":32}}'`. */
 for (const [kind, more] of Object.entries(JSON.parse(process.env.TWEAK ?? '{}') as Record<string, object>)) Object.assign(RACING[kind as VehicleKind], more);
+/** The best add-ons, when `sets` is a file from `pick_outfits.py`. Then everybody drives with theirs, as in the game. */
+const best = sets?.endsWith('.json') ? (JSON.parse(readFileSync(sets, 'utf8')) as Record<string, Record<string, Fit>>) : null;
 await initPhysics();
 /** With `bots` for the brains, the bots of the game drive. Whatever is too strong for both kinds of drivers is too strong. */
 const netOf = brains === 'bots' ? null : netsFrom(brains);
@@ -31,6 +34,11 @@ for (let seed = +first; seed < +first + +many; seed++) {
   const falls = race.racers.map(() => 0);
   const ways: string[] = [];
   const fits = race.racers.map((r) => {
+    if (best) {
+      const fit = best[map][CAST.indexOf(r.mind!)];
+      race.equip(r.id, fit);
+      return fit;
+    }
     if (sets) {
       const [way, fit, other] = WAYS[Math.floor(rand() * WAYS.length)];
       ways[r.id] = way;

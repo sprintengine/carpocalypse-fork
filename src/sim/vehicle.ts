@@ -60,8 +60,8 @@ export const SPECS: Record<VehicleKind, Spec> = {
 export const RACING: Record<VehicleKind, Spec> = {
   ...SPECS,
   jeep: { ...SPECS.jeep, accel: 12.9, grip: 1.6 },
-  buggy: { ...SPECS.buggy, vmax: 33.4, grip: 1.5 },
-  truck: { ...SPECS.truck, grip: 1.56, boost: { seconds: 5, top: 1.18 } },
+  buggy: { ...SPECS.buggy, vmax: 33.1, grip: 1.48 },
+  truck: { ...SPECS.truck, accel: 12, grip: 1.62, boost: { seconds: 6, top: 1.25 } },
   tanker: { ...SPECS.tanker, vmax: 30.5, grip: 1.48, boost: { seconds: 6, top: 1.22 } },
 };
 
