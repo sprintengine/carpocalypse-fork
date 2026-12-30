@@ -212,9 +212,9 @@ export class Moves {
     return Math.max(0, far - out(v) - out(w));
   }
 
-  /** Whether somebody is behind a truck that is at `at`: their middle is further back than its tail. Neither the bumper nor the slam does anything to them. */
-  private behind(r: Racer, o: Racer, at = r.vehicle.pos): boolean {
-    const { fwd, spec } = r.vehicle;
+  /** Whether somebody is behind a truck that is at `at` and points along `fwd`: their middle is further back than its tail. Neither the bumper nor the slam does anything to them. */
+  private behind(r: Racer, o: Racer, at = r.vehicle.pos, fwd = r.vehicle.fwd): boolean {
+    const { spec } = r.vehicle;
     const flat = Math.hypot(fwd.x, fwd.z) || 1;
     const way = sub(o.vehicle.pos, at);
     return (way.x * fwd.x + way.z * fwd.z) / flat < -spec.half.z;
@@ -357,24 +357,24 @@ export class Moves {
     v.nitro = Math.max(v.nitro, seconds);
   }
 
-  /** Whether to believe another computer that the move of `r`, who is at `at`, was for `o`. */
-  private may(r: Racer, o: Racer, at: V3): boolean {
+  /** Whether to believe another computer that the move of `r`, who is at `at` and points along `fwd`, was for `o`. */
+  private may(r: Racer, o: Racer, at: V3, fwd: V3): boolean {
     // Who is a friend changes while people infect each other, and the news of that may come first.
     if (!this.race.infected && !this.race.foes(r, o)) return false;
     if (!throws(r)) return true;
     const { reach, tall } = moveOf(r) === 'slam' ? SLAM : { reach: FLIP.far, tall: FLIP.tall };
     const judged = !!this.race.rules?.wounds;
     // Whoever follows a truck on their own screen is safe from it, whatever its driver saw.
-    if (!judged && this.behind(r, o, at)) return false;
+    if (!judged && this.behind(r, o, at, fwd)) return false;
     const slack = judged ? JUDGED : SLACK;
     return this.between(r, o, at) < reach + slack && Math.abs(o.vehicle.pos.y - at.y) < tall + slack;
   }
 
-  /** Another computer says how often somebody has used their move, and on whom the last time. `seen` is how many refills they had heard of then. `at` is where they are by that news, which their vehicle here may not have caught up with. With `old` that is no news. */
-  hear(r: Racer, { uses, whom, seen }: Moving['move'], old: boolean, at = r.vehicle.pos): void {
+  /** Another computer says how often somebody has used their move, and on whom the last time. `seen` is how many refills they had heard of then. `at` and `fwd` are where they are and point by that news, which their vehicle here may not have caught up with. With `old` that is no news. */
+  hear(r: Racer, { uses, whom, seen }: Moving['move'], old: boolean, at = r.vehicle.pos, fwd = r.vehicle.fwd): void {
     // Every computer finds out for itself who drives through fire or oil. Whoever is named here already would not count any more.
     const named = whom.filter((id) => id < this.race.racers.length);
-    const known = lays(r) ? [] : named.filter((id) => this.may(r, this.race.racers[id], at));
+    const known = lays(r) ? [] : named.filter((id) => this.may(r, this.race.racers[id], at, fwd));
     const more = (uses - r.uses + 16) % 16;
     // Whoever has counted fewer was away while a bot used the move for them. Its victims of before have flown already.
     if (!old && more >= 8 && r.used < SOON) return;

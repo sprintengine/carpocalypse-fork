@@ -479,3 +479,18 @@ test.each([['bumper', {}], ['slam', { move: 'other' }]] as const)('the %s never 
     race.dispose();
   }
 });
+
+test('a truck that has just turned round throws whoever is in front of it by the news, and not whoever was before', () => {
+  for (const [told, thrown] of [[-6, 1], [6, 0]]) {
+    // By the news the truck points the other way, so ahead of it is where it was behind before.
+    const { race, a, b } = pair('truck', 'jeep', told);
+    a.remote = true;
+    const m = readMine(writeMine(a, 1, 1, 0))!.me;
+    const { x, y, z, w } = m.rot;
+    race.events = [];
+    // Half a turn around the upright axis.
+    race.follow(a, { ...m, rot: { x: z, y: w, z: -x, w: -y }, move: { uses: 1, whom: [b.id], seen: 0 } }, 0);
+    expect(race.events.filter((e) => e.type === 'struck'), `${told} m`).toHaveLength(thrown);
+    race.dispose();
+  }
+});
