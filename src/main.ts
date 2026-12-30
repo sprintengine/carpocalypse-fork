@@ -1585,7 +1585,7 @@ function frame(now: number): void {
   const worse = alarm.tick(!!link && lost, current === 'race', Math.min(1, real));
   if (worse && !alarmed) say(ROOM.reconnecting);
   alarmed = worse;
-  if (input.pad.hits.size || input.pad.step.x || input.pad.step.y) touched = Math.max(touched, now);
+  if (input.pad.hits.size || input.pad.step.x || input.pad.step.y || input.pad.turn) touched = Math.max(touched, now);
   // Chrome lets a gamepad start the sound. Other browsers wait for a tap or a key.
   if (input.pad.hits.size) sound.start();
   // The two buttons that open something do so here as well.

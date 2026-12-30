@@ -69,6 +69,17 @@ test('the right stick looks the way that it points, on a gamepad that the browse
   expect(look(-1, -1, '')).toBe(0);
 });
 
+test('the right stick turns the vehicle in the garage only sideways, and rests in the middle', () => {
+  const turn = (x: number, y: number, mapping = 'standard'): number => {
+    pad.poll([{ ...raw()!, axes: [0, 0, x, y], mapping }], 32);
+    return pad.turn;
+  };
+  expect([turn(0, 0), turn(0.15, 0), turn(0, 1)].map(Math.abs)).toEqual([0, 0, 0]);
+  expect([turn(1, 0), turn(-1, 0.3)]).toEqual([1, -1]);
+  expect(turn(0.5, 0)).toBeCloseTo(0.43, 2);
+  expect(Math.abs(turn(-1, 0, ''))).toBe(0);
+});
+
 test('a worn stick that hangs to a side does not take over from the screen', () => {
   const p = new Pad();
   for (let t = 0; t < 100; t += 16) p.poll([raw([], 0.7)], t);

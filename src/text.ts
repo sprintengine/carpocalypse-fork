@@ -308,6 +308,8 @@ export const TEXT = {
     vehicle: 'Vehicle',
     tryOn: 'Try on',
     slot: 'Slot',
+    /** The vehicle in the garage, with the right stick. */
+    turn: 'Turn',
     map: 'Map',
     picture: 'Picture',
     erase: 'Delete',

@@ -97,7 +97,7 @@ const LOW: Look = {
   curve: 0, bright: 0, contrast: 0, colours: 0, mood: 0,
 };
 const MEDIUM: Look = { ...LOW, smooth: 4, view: 1, textures: 1, sharp: 4, tracks: 1, cars: 1, real: 1, shadows: 2, shine: 1 };
-const HIGH: Look = { ...MEDIUM, textures: 2, sharp: 8, view: 2, land: 1, tracks: 2, cars: 2, shadows: 3, shine: 2, paint: 1, river: 1, corners: 1, glow: 1, fire: 1, vignette: 1 };
+const HIGH: Look = { ...MEDIUM, textures: 2, sharp: 8, view: 2, land: 1, tracks: 2, cars: 2, shadows: 3, shine: 2, paint: 1, river: 1, corners: 1, glow: 1, fire: 1, blur: 1, vignette: 1 };
 const ULTRA: Look = { ...HIGH, upscale: 1, textures: 3, sharp: 16, relief: 0.5, view: 3, land: 2, cars: 3, shadows: 4, distant: 1, soft: 1, shine: 3, puddles: 1, fine: 1, corners: 2, bounce: 1, beams: 2, streaks: 1, heat: 1, blur: 1, sharpen: 1, grain: 1 };
 export const LOOKS: Record<Level, Look> = { low: LOW, medium: MEDIUM, high: HIGH, ultra: ULTRA, extreme: { ...ULTRA, fps: 0, smooth: 8, textures: 4, relief: 1, land: 3, shadows: 5, fine: 2, corners: 3 } };
 
