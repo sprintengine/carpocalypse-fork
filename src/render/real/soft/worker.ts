@@ -5,9 +5,10 @@ export type Ask =
   /** `left` is how much of the last dents is still there. A small `rank` goes first. */
   | { type: 'blow'; id: number; kind: MetalKind; blow: Blow; left: number; rank: number }
   | { type: 'gone'; id: number };
-export interface Answer { id: number; shown: Shown; done: boolean }
+/** `done` comes once for every blow. `shown` is null for one that was skipped. */
+export interface Answer { id: number; shown: Shown | null; done: boolean }
 
-const self = globalThis as unknown as { onmessage: (e: MessageEvent<Ask>) => void; postMessage: (what: Answer, give: Transferable[]) => void };
+const self = globalThis as unknown as { onmessage: (e: MessageEvent<Ask>) => void; postMessage: (what: Answer, give?: Transferable[]) => void };
 interface Job { wreck: Wreck; next: Extract<Ask, { type: 'blow' }>[]; busy: boolean; rank: number }
 const jobs = new Map<number, Job>();
 /** Vehicles that are gone leave their metal to the next one, because it takes a while to lay out. */
@@ -54,7 +55,10 @@ self.onmessage = ({ data }) => {
   }
   job.rank = data.rank;
   // Whoever is hit all the time does not fall behind the race.
-  if (job.next.length > 1) data.left *= job.next.pop()!.left;
+  if (job.next.length > 1) {
+    data.left *= job.next.pop()!.left;
+    self.postMessage({ id: data.id, shown: null, done: true });
+  }
   job.next.push(data);
   if (!running) {
     running = true;

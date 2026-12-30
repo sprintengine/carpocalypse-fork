@@ -110,7 +110,7 @@ export class Crashes {
     const own = next++;
     const made: Metal & { shop: number } = (m = { shop: own, body, frames: [], clock: 0, waits: 0, bent: false, quiet: 0, hit: null, mend: null, left: 1, loose: [] });
     listeners.set(own, ({ shown, done }) => {
-      made.frames.push(shown);
+      if (shown) made.frames.push(shown);
       if (done) made.waits = Math.max(0, made.waits - 1);
     });
     this.metal.set(id, m);

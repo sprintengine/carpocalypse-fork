@@ -3,6 +3,7 @@ import { seen } from '../sim/glide';
 import { gearOf, type Outfit } from '../sim/gear';
 import { heistOf, type Heist } from '../sim/heist';
 import { SICK } from '../sim/infected';
+import type { MapId } from '../sim/maps';
 import { clamp } from '../sim/noise';
 import { PARTS, type Part } from '../sim/ragdoll';
 import type { Race, Racer } from '../sim/race';
@@ -73,6 +74,8 @@ const NEAR = { body: 30, wheels: 14 };
 const LEAN = { most: [0.1], force: [26, 16], level: 0.7, quick: [8, 12], rider: [0.35, 0.35], deep: 0.5, less: 0.15, hop: 0.2 };
 /** How high the seat of the bike is, and that of the chopper, in metres above its middle. */
 const HIPS = [0.72, 0.42];
+/** What lies on the road and ends up on the vehicles, where that is not brown dust. */
+const LIES: Partial<Record<MapId, string>> = { frost: '#dfe7ee', snowpark: '#dfe7ee', cauldron: '#4b4440', ember: '#4b4440', dunes: '#cfa76c', carnival: '#6a6470', stormcoast: '#7d7668' };
 const GREEN = new THREE.Color(SICK);
 const side = new THREE.Vector3();
 /** Leans something to the side around a point that is `y` metres above its middle. */
@@ -123,6 +126,8 @@ export class Actors {
     const model = buildVehicle(kind, r.colour, this.wears(r.id), !!this.lives);
     const under = new THREE.Mesh(flat, underneath.clone());
     this.group.add(model.root, under);
+    const lies = LIES[this.race.track.map.id];
+    if (lies && model.real) model.real.shared.uDust.value = new THREE.Color(lies);
     const seated = kind === 'bike' ? buildSeatedRider(r.colour, r.vehicle.chopper, model.ill) : null;
     if (seated) model.tilt.add(seated);
     const casters: Actor['casters'] = { body: [], wheels: [] };
