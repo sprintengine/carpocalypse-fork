@@ -27,6 +27,11 @@ interface Plan {
 }
 
 export const MODEL: Record<VehicleKind, ModelName> = { buggy: 'car', jeep: 'jeep', truck: 'truck', tanker: 'tanker', bike: 'bike' };
+/** Of these parts even the iron is painted, so that a vehicle shows its colour from afar. */
+const PAINTED = /^(door|wing|flare|tank)/;
+/** And these have no panel in the colour of the stripes. */
+const PLAIN = /^(bonnet|roof)/;
+const painted = (p: Piece): Piece => (PAINTED.test(p.name) || PLAIN.test(p.name) ? { ...p, mat: p.mat.map((m) => ((m === 1 && !PLAIN.test(p.name)) || (m === 15 && PLAIN.test(p.name)) ? 0 : m)) } : p);
 const LOOSE = ['rider', 'glass', 'wheel', 'disc', 'spring', 'rod'];
 const shells = new Map<VehicleKind, Shell>();
 
@@ -169,7 +174,7 @@ export function shellOf(kind: VehicleKind): Shell {
   const wheel = kind === 'bike' ? files.wheel : common.wheel;
   const s: Shell = {
     plan, rest,
-    body: skin(Object.values(files).filter((p) => !LOOSE.includes(p.name))),
+    body: skin(Object.values(files).filter((p) => !LOOSE.includes(p.name)).map(painted)),
     glass: files.glass ? skin([files.glass])[0] : null,
     wheel: steps(wheel, listsOf(wheel)),
     disc: steps(common.disc, listsOf(common.disc)),

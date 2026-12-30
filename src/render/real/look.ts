@@ -32,7 +32,7 @@ const FRAG = /* glsl */ `
   #ifdef SOFT
   varying vec3 vBent; varying float vPiece; flat varying float vOwn;
   #endif
-  uniform sampler2D uGrime; uniform vec3 uPaint, uStripe, uMud, uDust; uniform float uBrake, uLamps, uLined, uTall, uSick, uBulbs;
+  uniform sampler2D uGrime; uniform vec3 uPaint, uStripe, uWarn, uMud, uDust; uniform float uBrake, uLamps, uLined, uTall, uSick, uBulbs;
   const vec3 COL[${TABLE.length}] = vec3[${TABLE.length}](${TABLE.map(([hue]) => colour(hue)).join(',')});
   const vec2 RM[${TABLE.length}] = vec2[${TABLE.length}](${TABLE.map(([, rough, metal]) => `vec2(${rough.toFixed(3)},${metal.toFixed(3)})`).join(',')});
   float folds(vec3 p){ vec3 q = p * 6.0; q += 0.7 * sin(q.yzx * 1.7 + 1.3); float a = abs(sin(q.x * 1.3 + q.z * 0.9 + q.y)) , b = sin(q.z * 1.6 - q.x * 0.8 + q.y * 1.9); return a * 0.016 + b * 0.010 + sin(q.x * 3.1 + q.y * 2.7 - q.z * 2.3) * 0.0035; }
@@ -49,20 +49,20 @@ const COLOUR = /* glsl */ `
     vec3 rn = normalize(vRN); float dmg = clamp(vState.x * 2.4, 0.0, 1.0), mud = vState.y, dust = vState.z, wet = vState.w;
     vec3 g1 = tri(vR, rn, 0.42), g2 = tri(vR + 3.7, rn, 1.35), g3 = tri(vR + 1.3, rn, 4.1);
     float edge = vSurf.y, sheet = step(vMat, 0.5) + step(13.5, vMat), iron = step(0.5, vMat) * step(vMat, 1.5);
-    if (vMat < 0.5) {
-      c = uPaint * (0.90 + 0.2 * g1.r); float ax = abs(vR.x), up = smoothstep(0.45, 0.6, rn.y) + step(2.17, abs(vR.z)) * step(0.9, vR.y);
+    if (vMat < 0.5 || vMat > 15.5) {
+      gRough = 0.34; gMetal = 0.0; c = uPaint * (0.94 + 0.16 * g1.r); float ax = abs(vR.x), up = smoothstep(0.45, 0.6, rn.y) + step(2.17, abs(vR.z)) * step(0.9, vR.y);
       #ifdef SOFT
       float line = (1.0 - smoothstep(0.215, 0.222, ax)) + smoothstep(0.245, 0.25, ax) * (1.0 - smoothstep(0.272, 0.277, ax));
       c = mix(c, uStripe * (0.92 + 0.16 * g1.r), uLined * clamp(line, 0.0, 1.0) * clamp(up, 0.0, 1.0));
       #endif
       gCoat = 1.0; }
     if (vMat > 14.5 && vMat < 15.5) { c = uStripe * (0.88 + 0.22 * g1.r); gCoat = 0.7; }
-    if (vMat > 13.5 && vMat < 14.5) { float k = fract((vR.z + vR.y * 1.0) * 3.6); c = mix(uStripe, vec3(0.018), smoothstep(0.49, 0.51, k) * (1.0 - smoothstep(0.985, 1.0, k))); }
+    if (vMat > 13.5 && vMat < 14.5) { float k = fract((vR.z + vR.y * 1.0) * 3.6); c = mix(uWarn, vec3(0.018), smoothstep(0.49, 0.51, k) * (1.0 - smoothstep(0.985, 1.0, k))); }
     // Years of use: chips along the edges, rust where the paint is gone, and fine scratches.
-    float chip = sheet * (1.0 - smoothstep(0.03, 0.05, edge * 0.5 + (g2.r - 0.42) * 0.30 + (g3.r - 0.5) * 0.10)); chip = max(chip, sheet * smoothstep(0.80, 0.86, g2.r * 0.75 + g3.r * 0.35));
-    float rust = max(sheet * smoothstep(0.62, 0.80, g1.r * 0.72 + g2.r * 0.36) * (0.35 + 0.65 * smoothstep(0.95, 0.45, vR.y * uTall)), iron * smoothstep(0.38, 0.66, g1.r * 0.6 + g2.r * 0.5));
-    float scr = sheet * smoothstep(0.35, 0.8, g1.g * (0.30 + dmg * 1.3)); float raw = clamp(max(chip, max(scr, sheet * smoothstep(0.62 - dmg * 0.42, 0.72 - dmg * 0.38, g2.r * 0.8 + g3.g * 0.4) * dmg)), 0.0, 1.0);
-    vec3 rusty = mix(vec3(0.085, 0.030, 0.012), vec3(0.27, 0.095, 0.030), g3.r);
+    float chip = sheet * (1.0 - smoothstep(0.015, 0.035, edge * 0.5 + (g2.r - 0.42) * 0.24 + (g3.r - 0.5) * 0.10)); chip = max(chip, sheet * smoothstep(0.86, 0.92, g2.r * 0.75 + g3.r * 0.35));
+    float rust = max(sheet * smoothstep(0.66, 0.78, g1.r * 0.72 + g2.r * 0.36) * (0.35 + 0.65 * smoothstep(0.95, 0.45, vR.y * uTall)), iron * smoothstep(0.38, 0.66, g1.r * 0.6 + g2.r * 0.5));
+    float scr = sheet * smoothstep(0.35, 0.8, g1.g * (0.18 + dmg * 1.4)); float raw = clamp(max(chip, max(scr, sheet * smoothstep(0.62 - dmg * 0.42, 0.72 - dmg * 0.38, g2.r * 0.8 + g3.g * 0.4) * dmg)), 0.0, 1.0);
+    vec3 rusty = mix(vec3(0.17, 0.045, 0.012), vec3(0.52, 0.165, 0.035), g3.r);
     c = mix(c, vec3(0.30, 0.29, 0.28), raw); gRough = mix(gRough, 0.42, raw); gMetal = mix(gMetal, 0.9, raw); gCoat *= 1.0 - raw;
     c = mix(c, rusty, rust * 0.88); gRough = mix(gRough, 0.88, rust); gMetal = mix(gMetal, 0.12, rust); gCoat *= 1.0 - rust;
     c *= 0.86 + 0.28 * g2.r; gRough = clamp(gRough + (g2.r - 0.5) * 0.16, 0.04, 1.0); gBump = sheet * dmg * folds(vR) - raw * 0.0006 + rust * g3.r * 0.0016;
@@ -78,15 +78,16 @@ const COLOUR = /* glsl */ `
     #ifndef SOFT
       film = dust * (0.55 + 0.5 * g2.r);
     #endif
-    c = mix(c, uDust * (0.85 + 0.3 * g2.r), film * 0.90); gRough = mix(gRough, 0.93, film); gMetal *= 1.0 - film * 0.92; gCoat *= 1.0 - film;
-    float cover = mud * low * 1.25; float blot = max(max(g1.b, g2.b * 0.9), g3.b * 0.7); float cake = smoothstep(0.50, 0.64, cover * 0.92 + (g1.r - 0.5) * 0.55 + (g2.r - 0.5) * 0.25); cake = max(cake, smoothstep(0.35, 0.6, blot * smoothstep(0.02, 0.45, cover) * 1.25));
+    // Paint always glows through the dust, or after a lap everybody would be brown.
+    film *= mix(1.0, 0.26 + 0.40 * smoothstep(1.0, 0.45, vR.y * uTall), sheet); c = mix(c, uDust * (0.85 + 0.3 * g2.r), film * 0.90); gRough = mix(gRough, 0.93, film); gMetal *= 1.0 - film * 0.92; gCoat *= 1.0 - film;
+    float cover = mud * low * 1.25; float blot = max(max(g1.b, g2.b * 0.9), g3.b * 0.7); float cake = smoothstep(0.50, 0.64, cover * 0.92 + (g1.r - 0.5) * 0.55 + (g2.r - 0.5) * 0.25); cake = max(cake, smoothstep(0.35, 0.6, blot * smoothstep(0.02, 0.45, cover) * 1.25)); cake *= mix(1.0, 0.22 + 0.70 * smoothstep(1.15, 0.5, vR.y * uTall), sheet);
     #ifndef SOFT
       cake = smoothstep(0.42, 0.6, mud * 1.12 + (g1.r - 0.5) * 0.5 + (g2.r - 0.5) * 0.4) ;
     #endif
     float fresh = clamp(wet * 0.9 + mud * 0.35, 0.0, 1.0); c = mix(c, uMud * (0.72 + 0.55 * g2.r) * mix(1.25, 0.72, fresh), cake * 0.97); gRough = mix(gRough, mix(0.92, 0.38, fresh), cake); gMetal *= 1.0 - cake; gCoat *= 1.0 - cake; gBump += cake * (0.0035 + 0.005 * g2.r);
     float soak = step(2.5, vMat) * step(vMat, 4.5) + film + cake + rust; c *= 1.0 - 0.42 * wet * clamp(soak, 0.0, 1.0); float bead = smoothstep(0.55, 0.85, g3.b + g2.b * 0.4) * wet; gRough = mix(gRough, 0.10, wet * (0.72 + 0.28 * bead)); gCoat = max(gCoat * (1.0 - wet), wet * (1.0 - cake * 0.5)); gBump += bead * 0.0014;
     // Blood lies on top of it all, in splashes with thin drops round them.
-    float red = clamp(vBlood, 0.0, 1.0); if (red > 0.01) { float splash = smoothstep(0.50, 0.58, red * 0.95 + (g1.b - 0.35) * 0.55 + (g2.r - 0.5) * 0.45), drops = smoothstep(0.62, 0.70, g3.r * 0.55 + g2.b * 0.5 + red * 0.32) * smoothstep(0.03, 0.25, red); float bl = max(splash, drops); c = mix(c, vec3(0.20, 0.004, 0.003) * (0.55 + 0.6 * g2.r), bl * 0.96); gRough = mix(gRough, 0.16, bl); gMetal *= 1.0 - bl; gCoat = max(gCoat * (1.0 - bl), bl * 0.8); gBump += bl * 0.0022; }
+    float red = clamp(vBlood, 0.0, 1.0); if (red > 0.01) { float splash = smoothstep(0.50, 0.58, red * 0.95 + (g1.b - 0.35) * 0.55 + (g2.r - 0.5) * 0.45), drops = smoothstep(0.62, 0.70, g3.r * 0.55 + g2.b * 0.5 + red * 0.32) * smoothstep(0.03, 0.25, red); float bl = max(splash, drops); c = mix(c, vec3(0.40, 0.008, 0.005) * (0.55 + 0.6 * g2.r), bl * 0.96); gRough = mix(gRough, 0.16, bl); gMetal *= 1.0 - bl; gCoat = max(gCoat * (1.0 - bl), bl * 0.8); gBump += bl * 0.0022; }
     // The infection eats its way over paint and metal in blots. Tyres, lamps, glass and clothes keep their own colour.
     gIll = smoothstep(0.0, 0.3, min(uSick, 1.0) * 1.3 - g1.r * 0.6 - g2.r * 0.4) * (sheet + (1.0 - sheet) * iron * 0.45) * (1.0 - 0.5 * max(film, cake));
     if (gIll > 0.0) { float tone = clamp(dot(c, vec3(1.5)), 0.05, 0.8); c = mix(c, ${GREEN} * tone, gIll * 0.95); gRough = mix(gRough, 0.6, gIll); gMetal *= 1.0 - gIll * 0.7; gCoat *= 1.0 - gIll * 0.7; gGlow += ${GREEN} * gIll * (tone * 0.35 + max(uSick - 1.0, 0.0) * 1.5); }
@@ -116,8 +117,8 @@ export interface Coat extends Uniforms {
   uLamps: THREE.IUniform<number>;
 }
 /** `tall` is how much smaller its wheels are than those of a car, because dirt reaches higher on something small. */
-export const coat = (paint: string, stripe: string, ill: Ill, tall = 1, lined = false): Coat => ({
-  uGrime: { value: pictureOf('grime') }, uPaint: { value: new THREE.Color(paint) }, uStripe: { value: new THREE.Color(stripe) }, uMud: { value: new THREE.Color('#6e4a2b') }, uDust: { value: new THREE.Color('#b39470') },
+export const coat = (paint: string, stripe: string, ill: Ill, tall = 1, lined = false, warn = stripe): Coat => ({
+  uGrime: { value: pictureOf('grime') }, uPaint: { value: new THREE.Color(paint) }, uStripe: { value: new THREE.Color(stripe) }, uWarn: { value: new THREE.Color(warn) }, uMud: { value: new THREE.Color('#6e4a2b') }, uDust: { value: new THREE.Color('#b39470') },
   uBrake: { value: 0 }, uLamps: { value: 1.6 }, uLined: { value: Number(lined) }, uTall: { value: tall }, uSick: ill, uBulbs: bulbs,
 });
 /** How bent, muddy, dusty and wet something is that does not bend with the metal, like a wheel. */
