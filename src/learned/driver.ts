@@ -35,12 +35,35 @@ export class Net {
     let x: Float32Array = this.x;
     this.layers.forEach(({ w, b, out }, l) => {
       const n = x.length;
-      for (let j = 0; j < out.length; j++) {
-        let sum = b[j];
+      let j = 0;
+      // Four rows at once, which is much faster than one after the other.
+      for (; j + 3 < out.length; j += 4) {
+        let p = b[j];
+        let q = b[j + 1];
+        let r = b[j + 2];
+        let s = b[j + 3];
         const k = j * n;
-        for (let i = 0; i < n; i++) sum += w[k + i] * x[i];
-        out[j] = l < this.layers.length - 1 ? Math.tanh(sum) : sum;
+        const k2 = k + n;
+        const k3 = k2 + n;
+        const k4 = k3 + n;
+        for (let i = 0; i < n; i++) {
+          const v = x[i];
+          p += w[k + i] * v;
+          q += w[k2 + i] * v;
+          r += w[k3 + i] * v;
+          s += w[k4 + i] * v;
+        }
+        out[j] = p;
+        out[j + 1] = q;
+        out[j + 2] = r;
+        out[j + 3] = s;
       }
+      for (; j < out.length; j++) {
+        let sum = b[j];
+        for (let i = 0; i < n; i++) sum += w[j * n + i] * x[i];
+        out[j] = sum;
+      }
+      if (l < this.layers.length - 1) for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i]);
       x = out;
     });
     return x;
