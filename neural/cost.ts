@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { trackOf } from '../src/sim/maps';
 import { initPhysics, Race } from '../src/sim/race';
-import { look, Net, SEES } from './driver';
+import { look, Net, SEES } from '../src/learned/driver';
 
 await initPhysics();
 const race = new Race(trackOf('canyon'), [], 1);

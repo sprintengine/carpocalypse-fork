@@ -1,9 +1,9 @@
-import { ADDONS_OF, SLOTS } from '../src/sim/addons';
-import type { Race, Racer } from '../src/sim/race';
-import { placesOf } from '../src/sim/pickups';
-import type { Sample } from '../src/sim/track';
-import { rotate, type V3 } from '../src/sim/vec';
-import { fireproof, isBig, KINDS } from '../src/sim/vehicle';
+import { ADDONS_OF, SLOTS } from '../sim/addons';
+import type { Race, Racer } from '../sim/race';
+import { placesOf } from '../sim/pickups';
+import type { Sample } from '../sim/track';
+import { rotate, type V3 } from '../sim/vec';
+import { fireproof, isBig, KINDS } from '../sim/vehicle';
 
 /** The driver decides once in so many steps of the race, which is 15 times a second. */
 export const HOLD = 4;

@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { trackOf } from '../src/sim/maps';
 import { rng } from '../src/sim/noise';
 import { DT, initPhysics, Race } from '../src/sim/race';
-import { act, HOLD, look, Net, SEES } from './driver';
+import { act, HOLD, look, Net, SEES } from '../src/learned/driver';
 
 const [who, many = '3', to, only, tries] = process.argv.slice(2);
 await initPhysics();

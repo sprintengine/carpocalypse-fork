@@ -287,6 +287,8 @@ export class Race {
   /** The fences that can be hit from each square of the land. Snow Park has 1500 of them, so nobody looks at them all. */
   private readonly fences = new Map<number, number[]>();
   private readonly bots: Bots;
+  /** Drives somebody with what the bots have learned, and says whether it did. */
+  taught: ((r: Racer) => boolean) | null = null;
   private order: Racer[] = [];
   private readonly style: Style;
   readonly damage = new Damage(this);
@@ -1025,7 +1027,7 @@ export class Race {
       if (r.gone) continue;
       if (r.ease && !r.ease.step(DT)) r.ease = null;
       if (r.remote) this.catchUp(r);
-      else if (r.bot || r.finishedAt !== null) (this.pilot ?? this.ambush ?? this.bots).drive(r);
+      else if ((r.bot || r.finishedAt !== null) && !this.taught?.(r)) (this.pilot ?? this.ambush ?? this.bots).drive(r);
       // In a race everybody has the same car, whoever drives it. In the test yard the player picks how it drives.
       if (!this.practice) {
         const own = (!this.contest && !this.rules?.even) || (!r.bot && r.finishedAt === null) || !!this.rules?.heavy(r);

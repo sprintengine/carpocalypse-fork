@@ -8,7 +8,7 @@ import { trackOf, type MapId } from '../src/sim/maps';
 import { rng } from '../src/sim/noise';
 import { initPhysics, Race } from '../src/sim/race';
 import { SPECS, type VehicleKind } from '../src/sim/vehicle';
-import { learned } from './pilots';
+import { learned } from '../src/learned/pilots';
 import { netsFrom } from './nets';
 import { FALL, judge } from './style';
 

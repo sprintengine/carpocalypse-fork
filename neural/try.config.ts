@@ -13,10 +13,6 @@ const trial: Plugin = {
   name: 'trial',
   enforce: 'pre',
   transform(code, id) {
-    if (id.endsWith('/src/main.ts')) {
-      const start = 'race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn);';
-      return `import { teach } from '../neural/try';\n${swap(code, start, `${start.replace('friends?.bots ?? bite', "'carnage'")}\n  if (playing === 'race') teach(race, stage.id);`)}`;
-    }
     if (id.endsWith('/src/text.ts')) return swap(code, "bots: { easy: 'Easy', carnage: 'Carnage' }", "bots: { easy: 'Normal', carnage: 'Learned' }");
   },
   transformIndexHtml: {

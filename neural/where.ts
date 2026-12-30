@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { initPhysics, Race } from '../src/sim/race';
-import { Net } from './driver';
-import { learned } from './pilots';
+import { Net } from '../src/learned/driver';
+import { learned } from '../src/learned/pilots';
 
 const [brain, map, many = '2'] = process.argv.slice(2);
 await initPhysics();

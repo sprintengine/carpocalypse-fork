@@ -2,7 +2,7 @@
 import { trackOf, type MapId } from '../src/sim/maps';
 import { initPhysics, Race } from '../src/sim/race';
 import { netsFrom } from './nets';
-import { learned } from './pilots';
+import { learned } from '../src/learned/pilots';
 
 const [brains, map, many = '2'] = process.argv.slice(2);
 await initPhysics();

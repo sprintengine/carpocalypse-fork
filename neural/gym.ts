@@ -9,7 +9,7 @@ import { DT, initPhysics, Race, type Racer } from '../src/sim/race';
 import { v3 } from '../src/sim/vec';
 import { Vehicle, type VehicleKind } from '../src/sim/vehicle';
 import { FALL, judge } from './style';
-import { act, DOES, HOLD, look, Net, SEES, waysOf } from './driver';
+import { act, DOES, HOLD, look, Net, SEES, waysOf } from '../src/learned/driver';
 
 const [seed, races, each, long] = process.argv.slice(2, 6).map(Number);
 const maps = process.argv[6].split(',') as MapId[];

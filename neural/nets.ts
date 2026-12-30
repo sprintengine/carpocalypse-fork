@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Racer } from '../src/sim/race';
-import { Net } from './driver';
+import { Net } from '../src/learned/driver';
 
 /** Reads `<brain.json>`, or `<brain.json>,bike=<brain.json>`: the first one drives every vehicle that has none of its own. */
 export function netsFrom(brains: string): (r: Racer) => Net {

@@ -1,6 +1,6 @@
 /** Makes a small file of what was learned, for the browser: `node pack.mjs <brain.json> <out.bin>`. Every weight takes two bytes. */
 import { readFileSync, writeFileSync } from 'node:fs';
-import type { Brain } from './driver';
+import type { Brain } from '../src/learned/driver';
 
 const [from, to] = process.argv.slice(2);
 const { mean, std, layers }: Brain = JSON.parse(readFileSync(from, 'utf8'));

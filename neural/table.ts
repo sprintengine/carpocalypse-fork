@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { DT, initPhysics, Race } from '../src/sim/race';
 import type { VehicleKind } from '../src/sim/vehicle';
-import { act, DOES, HOLD, look, Net, SEES } from './driver';
+import { act, DOES, HOLD, look, Net, SEES } from '../src/learned/driver';
 
 const [who, many = '3', maps = 'canyon,snowpark,cauldron,jungle,stormcoast,carnival,runaway', kinds = 'buggy,jeep,bike,truck,tanker'] = process.argv.slice(2);
 await initPhysics();
