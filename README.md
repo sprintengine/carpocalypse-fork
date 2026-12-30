@@ -365,6 +365,7 @@ On the bike the yard offers the ways to ride from `src/sim/ride.ts`. The game it
 | Special move | Q | X | The ring with a picture, above the boost |
 | Look behind, while held | C | Y | Only without the automatic gas |
 | Change the camera | F | Click the right stick | |
+| See everybody's place and ping, while you hold it | Tab | View | The bars at the top right, online |
 | Look around, while held | | Right stick | |
 | Back to the road | R | D-pad down | ↺ |
 | Settings | Escape | Menu | The button beside ♪ |
@@ -382,9 +383,12 @@ Graphics has five presets and Auto, which never picks Extreme by itself. Auto st
 where every part of the picture can be picked by itself, starting from any preset. It keeps your choices when you try a preset and come back. It has everything that a camera or a screen adds, most of it in several strengths: four kinds of anti-aliasing (MSAA, FXAA, SMAA and TAA), ambient occlusion, bloom, depth of field, motion blur, chromatic aberration, vignette, lens flare, film grain, light from fire and explosions, light through leaves, upscaling as in FSR 1, tone mapping, colours and the field of view. Most effects change at once. View distance, textures, anisotropic filtering, plants, tyre tracks, vehicles,
 the shadows and some reflections make the game load again when you are done, or back at the start screen after a race. The game draws at most about 60 pictures per second, which keeps a laptop cool, and Frames per second changes that. Extreme has no limit. In menus that nobody touches, and beside another window, 30 are enough, and the landing page stands still after a minute. Show FPS, also on the page of the graphics, puts the frames per second on the screen, and how many milliseconds the graphics card needs for each where the browser tells. At 60 per second it has 16. In a race with friends it shows, in place of their size, the ping (how long a message takes to the server and back), and the longest wait for news from the server in the last ten seconds.
 
+In a race with others, three bars at the top right say how good your connection is: three for a ping below 90 milliseconds, two below 180, and one above that. They blink red when nothing has come for
+more than a second. The race goes on meanwhile, so a message about it comes only after five seconds without a connection. The list of everybody has the ping of each of them as a number.
+
 A gamepad works everywhere, on a computer or connected to a phone. Press any button on it to begin. The left stick or the
 D-pad moves around to every button, A says yes and B goes back. A line at the bottom of every menu says what the buttons do there. In the settings LB and RB go from page to page, up and down from row to row, and left and right change what is in the row. LB and RB jump from group to group in the custom graphics. Names and codes are spelled on a keyboard on the screen, where X deletes and Menu is done. While you watch others, B goes to the results, and A to the next one or, where there is a button for it, to the next race. On a keyboard Backspace goes to the results, Enter presses the yellow button and any other key goes to the next one. On the cards A goes on from the game to the map, and from there to the yellow button. From the cards on Menu always means the yellow button, and on the landing page it opens the settings, as Y does there and on the results. LB and RB change the map on the cards. In the garage left and right change the vehicle, and up and down go to the other buttons. X changes your vehicle in a room and opens the parts in the garage, Y opens the add-ons there, where LB and RB go from slot to slot and X buys what you are trying on, and View turns
-the sound off. On a PlayStation pad A, B, X and Y are ✕, ○, □ and △, LB and RB are L1 and R1, LT and RT are L2 and R2, View is Create, and Menu is Options. On a phone the pedals go away until you touch the screen.
+the sound off everywhere but in a race. On a PlayStation pad A, B, X and Y are ✕, ○, □ and △, LB and RB are L1 and R1, LT and RT are L2 and R2, View is Create, and Menu is Options. On a phone the pedals go away until you touch the screen.
 
 Only Chrome and browsers built on it let a gamepad start the sound. In Safari and Firefox, tap or press a key once.
 

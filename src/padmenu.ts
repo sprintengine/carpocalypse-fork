@@ -77,7 +77,8 @@ export class PadMenu {
     const move = (): void => {
       if (x || y) this.mark(this.beside(x, y));
     };
-    if (hit(BUTTON.VIEW)) $('#mute').click();
+    // In a race this button is for the list of everybody, or for whatever somebody has picked it for.
+    if (hit(BUTTON.VIEW) && (where !== 'race' || area)) $('#mute').click();
     if (area === '#badge') {
       $('#badge').classList.add('spelling');
       if (start) plate.done();

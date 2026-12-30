@@ -93,6 +93,9 @@ export const TEXT = {
     /** The keys on the screen, on which gamepads spell a name. */
     letters: 'Letters',
     sound: 'Sound',
+    /** The bars of the connection. Holding them shows the list of everybody. */
+    signal: 'Connection',
+    board: 'Leaderboard',
   },
 
   /** What each game is called, and what it is about in a few words. */
@@ -328,6 +331,10 @@ export const TEXT = {
     ending,
     go: 'Kill!',
     out: 'Dead',
+    /** In the list of everybody during a race: the ping, and how good that is. */
+    ping: (ms: number) => `${ms} ms`,
+    signal: { good: 'Good', fair: 'Okay', poor: 'Poor', none: 'No signal' },
+    bot: 'Bot',
     youWin: 'You crushed them',
     youLose: 'You got crushed',
     draw: 'Nobody wins',
@@ -505,7 +512,7 @@ export const TEXT = {
     loadsAgain: 'Close this and the game reloads',
     changesLater: 'Some of it waits until you are back at the start',
     controls: {
-      go: 'Gas', brake: 'Brake', left: 'Left', right: 'Right', handbrake: 'Handbrake', boost: 'Boost', bomb: 'Drop a bomb', move: 'Special move', behind: 'Look behind', view: 'Change camera', reset: 'Back to the road',
+      go: 'Gas', brake: 'Brake', left: 'Left', right: 'Right', handbrake: 'Handbrake', boost: 'Boost', bomb: 'Drop a bomb', move: 'Special move', behind: 'Look behind', view: 'Change camera', reset: 'Back to the road', board: 'Leaderboard',
     },
     pressKey: 'Hit a key',
     pressButton: 'Hit a button',
