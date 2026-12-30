@@ -455,7 +455,7 @@ finish a race. It also checks that people in a room can lose their connection, c
 ### Checking the balance
 
 ```bash
-npm run balance -- race              # 32 matches on every race map, and as many again with heavy cars
+npm run balance -- race              # 32 matches on every race map
 npm run balance -- last jungle 100   # one map of Last One Rolling
 npm run balance -- hardcore canyon   # one map of Hardcore, with who survives
 npm run balance -- convoy snowpark   # one map of Convoy, with how far apart a team arrives

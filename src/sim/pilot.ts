@@ -40,7 +40,7 @@ const LINES = { near: 6, lost: 18, last: 22, round: 16 };
 /** They think again after this many steps. */
 const THINK = 4;
 /** How hard they brake and turn, in m/s². */
-const HARD = { brake: 9, turn: 11 };
+const HARD = { brake: 9, turn: 9.5 };
 /** For how long they drive backwards to turn round in a narrow place, and when they are stuck, in seconds. */
 const BACK = { turns: 2, stuck: 1.1 };
 /** They pull the handbrake when they have to turn by more than `angle` at a speed between these, in m/s, until the back is this far out, in radians. */
