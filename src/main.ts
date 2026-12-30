@@ -886,7 +886,6 @@ function widen(): void {
 }
 widen();
 const effects = new Effects(camera, sound, chase, phone, lean);
-effects.nameOf = nameOf;
 /** Whoever has lost their tanker watches it blow up, and so does whoever is right beside another one. */
 const slowly = new SlowCamera();
 effects.onBlown = (at) => {

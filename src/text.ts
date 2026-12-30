@@ -337,19 +337,6 @@ export const TEXT = {
     },
     /** Somebody has used their special move at just the right moment. */
     skill: { missile: 'Dead in my sights!', flip: 'Get off my road!', fire: 'Too close!', oil: 'Let them burn!', hop: 'Crushed it!', rockets: '', glide: 'Crushed it!', ring: '', slam: '', barrels: '' },
-    /** Somebody has hit this player with their special move, and shouts it at them. */
-    taunt: {
-      missile: ['Eat that!', 'Got you!'],
-      flip: ['Get off my road!', 'Move it!'],
-      fire: ['Burn!', 'Hot enough?'],
-      oil: ['Spin, sucker!', 'Lost control?'],
-      hop: ['Crushed you!'],
-      rockets: ['Eat that!', 'Got you!'],
-      glide: ['Crushed you!'],
-      ring: ['Burn!', 'Back off!'],
-      slam: ['Back off!', 'Get away from me!'],
-      barrels: ['Boom! Eat that!', 'Got you!'],
-    },
     says: (who: string, words: string) => `${who}: ${words}`,
     /** An angry bot is after this player now. */
     revenge: ['You are dead!', 'I am coming for you!', 'You will pay for that!'],
