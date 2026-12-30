@@ -47,7 +47,7 @@ export class Hud {
     const shown = r.racers[eye];
     document.body.classList.toggle('watching', on.after || me.outAt !== null || eye !== mine);
     const watched = $('#watched b');
-    const name = eye === mine ? '' : WORDS.watching(this.nameOf(eye));
+    const name = eye === mine ? '' : this.nameOf(eye);
     if (watched.textContent !== name) {
       watched.textContent = name;
       $('#watched small').textContent = name && (document.body.classList.contains('touch') ? WORDS.watchNextTouch : WORDS.watchNext);
@@ -56,7 +56,7 @@ export class Hud {
     $('#spare').hidden = spares === null || shown.outAt !== null;
     if (spares !== null) {
       $('#spare').classList.toggle('none', !spares);
-      set('#spare', `${SPARE}<b>${WORDS.spares(spares)}</b>`);
+      set('#spare', `${SPARE}<b>${spares}</b>`);
     }
     convoy?.tick(on);
     const place = convoy?.at ?? shown.place;
@@ -65,7 +65,7 @@ export class Hud {
     const { track } = on.stage;
     const left = Math.max(0, r.goal - shown.progress);
     set('#lap', last ? (shown.outAt === null ? last.count : '') : !track.round ? WORDS.toGo((left / 1000).toFixed(1)) : r.rules?.endless ? `${Math.max(1, Math.floor(shown.progress / track.length) + 1)}` : WORDS.lap(Math.min(r.laps, Math.max(1, Math.floor(shown.progress / track.length) + 1)), r.laps));
-    set('#speed', `${Math.round(Math.abs(shown.vehicle.speed) * 3.6 * PACE)}<small> ${WORDS.speed}</small>`);
+    set('#speed', `${Math.round(Math.abs(shown.vehicle.speed) * 3.6 * PACE)}`);
     this.fuel(me.fuel.toFixed(3));
     document.body.classList.toggle('gold', me.gold > 0);
     document.body.classList.toggle('armed', r.bombs.ready(me));

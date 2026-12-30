@@ -86,9 +86,9 @@
       <div id="lap"></div>
       <div id="spare" hidden></div>
       <div id="hunted-by">
-        <p id="rival" hidden><i></i><small>{{hunt.rival}}</small><b></b><span></span></p>
-        <p id="pit" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 8a11 11 0 0 0-12 15L7 34l7 7 11-11a11 11 0 0 0 15-12l-7 6-7-7z" /></svg><small></small><b></b></p>
-        <p id="wanted" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="14" /><path d="M24 4v12M24 32v12M4 24h12M32 24h12" /></svg><small>{{hunt.wanted}}</small><b></b><span></span></p>
+        <p id="rival" hidden><i></i><span></span></p>
+        <p id="pit" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 8a11 11 0 0 0-12 15L7 34l7 7 11-11a11 11 0 0 0 15-12l-7 6-7-7z" /></svg><svg class="way" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 24h30M26 11l13 13-13 13" /></svg></p>
+        <p id="wanted" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="14" /><path d="M24 4v12M24 32v12M4 24h12M32 24h12" /></svg><span></span></p>
       </div>
       <canvas id="map" width="300" height="220"></canvas>
       <div id="speed"></div>
@@ -107,8 +107,7 @@
         <time id="until"></time>
         <span id="healthy" role="group" aria-label="{{page.healthy}}"></span>
       </div>
-      <div id="earned"><b></b><span id="state"></span></div>
-      <ol id="feed"></ol>
+      <div id="earned"><b></b></div>
       <div id="near" hidden></div>
       <div id="flash"></div>
       <div id="edge"></div>
@@ -118,10 +117,9 @@
       <ol id="tally" hidden></ol>
       <p id="told" role="status"></p>
       <div id="aim"></div>
-      <div id="hunted" role="alert">{{race.missile}}</div>
+      <div id="hunted" role="alert">{{race.incoming}}</div>
       <div id="wow"></div>
       <div id="big"></div>
-      <p id="sight" role="status"></p>
       <p id="watched"><b></b><small></small></p>
       <button id="rerun" class="go" hidden>{{page.raceAgain}}</button>
       <button id="done" class="go" hidden>{{page.results}}</button>

@@ -24,14 +24,12 @@ const ICON = {
 const CLOSE = 25;
 /** The arrow to somebody infected appears within this many metres. Whoever is further away is no danger yet. */
 const AWARE = 70;
-/** How many lines of who infected whom stay on the screen, and for how many milliseconds. */
-const FEED = { most: 4, stays: 6000 };
 
 type Happened = Extract<RaceEvent, { type: 'caught' | 'round' }>;
 /** What to say in big letters. `loud` is for what happens to this player. */
 export interface News { text: string; good: boolean; loud: boolean }
 
-/** What to say to `mine` about something that happened, or null when a line in the list is enough. */
+/** What to say to `mine` about something that happened, or null when it is not worth a word. */
 export function newsOf(e: Happened, mine: number, game: Pick<Infected, 'patients' | 'healthy'>, nameOf: (id: number) => string, pit = WORDS.theLava): News | null {
   const { patients, healthy } = game;
   const well = !patients[mine].sick;
@@ -76,13 +74,11 @@ export class InfectedHud extends ArenaHud {
     this.game = race.infected!;
     this.points[0].e.style.setProperty('--team', SICK);
     $('#healthy').innerHTML = `${ICON.stood}<b></b>`;
-    $('#feed').replaceChildren();
   }
 
   override dispose(): void {
     super.dispose();
     document.body.classList.remove('sick');
-    $('#feed').replaceChildren();
   }
 
   /** How many seconds this player still has to stand at the start of a round. */
@@ -123,7 +119,6 @@ export class InfectedHud extends ArenaHud {
     $('#until').classList.toggle('late', left <= 15 && game.ended === null);
     write('#healthy b', String(game.healthy));
     document.body.classList.toggle('sick', sick);
-    write('#state', sick ? WORDS.infected : WORDS.healthy);
     const points = pointsOf(game.patients[mine]);
     write('#earned b', String(points));
     if (points > this.shown + 1) $('#earned b').animate([{ scale: 1.5, color: '#ffd21f' }, { scale: 1, color: '#fff' }], { duration: 700, easing: 'ease-out' });
@@ -156,18 +151,13 @@ export class InfectedHud extends ArenaHud {
     e.style.setProperty('--strong', (0.35 + 0.65 * near).toFixed(2));
   }
 
-  /** Something happened: says so, and adds it to the list of who infected whom. */
+  /** Something happened: says so. */
   happened(e: Happened): void {
     const ice = this.game.arena.look === 'ice';
     const news = newsOf(e, this.mine, this.game, this.nameOf, ice ? WORDS.theLake : WORDS.theLava);
     if (news) this.tell(news.text, news.good, news.loud, e.type === 'round' && e.what === 'begins' ? 4500 : undefined);
     if (e.type === 'round') return;
     if (e.id === this.mine) $('#flash').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' });
-    const li = row(e.id === this.mine || e.by === this.mine ? 'me' : '', e.by < 0 ? (ice ? WORDS.lake : WORDS.lava) : this.nameOf(e.by), icon(ICON.sick, WORDS.didInfect), this.nameOf(e.id));
-    const feed = $('#feed');
-    feed.append(li);
-    while (feed.children.length > FEED.most) feed.firstElementChild!.remove();
-    li.animate([{ opacity: 0 }, { opacity: 1, offset: 0.04 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], { duration: FEED.stays }).onfinish = () => li.remove();
   }
 
   get result(): string {

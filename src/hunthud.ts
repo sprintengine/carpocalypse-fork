@@ -17,7 +17,7 @@ const FLAGS = svg('<path d="M12 43L33 9M36 43L15 9" /><path class="cloth" d="M33
 const TARGET = svg('<circle cx="24" cy="24" r="14" /><path d="M24 4v12M24 32v12M4 24h12M32 24h12" />');
 /** Their signs hang this many metres above them, over their names, and only as far away as `far`. Right behind them they would hide the road. */
 const SIGN = { lift: 4.2, near: 9, far: 260 };
-/** For so many seconds after the start the rival is announced. */
+/** For so many seconds after the start the rival can shout at them. */
 const SAID = 3 * PACE;
 
 /** The pit lane is announced so many metres before it. */
@@ -40,7 +40,6 @@ export class HuntHud {
     if (face instanceof HTMLImageElement) face.style.setProperty('--paint', paint);
     else face.style.background = paint;
     $('#rival i, #rival img').replaceWith(face);
-    write('#rival small', WORDS.rival);
   }
 
   dispose(): void {
@@ -49,8 +48,8 @@ export class HuntHud {
     $('#rival').hidden = $('#wanted').hidden = $('#pit').hidden = true;
   }
 
-  /** Call this once per frame, after the camera has moved. `shout` puts words in the middle of the screen. */
-  tick({ race, eye, actors, after }: Playing, camera: THREE.PerspectiveCamera, shout: (words: string) => void): void {
+  /** Call this once per frame, after the camera has moved. `taunt` lets somebody shout at this player. */
+  tick({ race, eye, actors, after }: Playing, camera: THREE.PerspectiveCamera, taunt: (who: string, words: readonly string[]) => void): void {
     const { rival, mine } = this;
     const { wanted, price } = race.bounty!;
     const me = race.racers[mine];
@@ -58,35 +57,31 @@ export class HuntHud {
     $('#rival').hidden = rival === null || !shown;
     if (rival !== null) {
       const them = race.racers[rival];
-      write('#rival b', this.nameOf(rival));
       write('#rival span', race.time < 0 ? cash(RIVAL) : them.outAt !== null ? RACE.out : `${them.place}${RACE.ending(them.place)}`);
       $('#rival').classList.toggle('ahead', them.place < me.place);
       if (!this.said && race.time > 0.6 * PACE) {
         this.said = true;
-        if (race.time < SAID) shout(WORDS.beat(this.nameOf(rival), cash(RIVAL)));
+        if (race.time < SAID) taunt(this.nameOf(rival), WORDS.rival);
       }
     }
     this.pit(race, me, shown);
     $('#wanted').hidden = wanted === null || !shown;
     $('#wanted').classList.toggle('me', wanted === mine);
-    if (wanted !== null) {
-      write('#wanted b', wanted === mine ? WORDS.onYou : this.nameOf(wanted));
-      write('#wanted span', cash(price));
-    }
+    if (wanted !== null) write('#wanted span', cash(price));
     this.sign(0, rival === wanted ? null : rival, '', race, actors, camera, shown);
     this.sign(1, wanted, cash(price), race, actors, camera, shown);
   }
 
-  /** Tells whoever has a spare on which side of the road the pit lane is, a while before they get there. */
+  /** Shows whoever has a spare on which side of the road the pit lane is, a while before they get there. */
   private pit({ pits, track }: Race, me: Race['racers'][number], shown: boolean): void {
     const { pit } = me.vehicle.fit;
     const ways = shown && pit && pits ? pits.lanes.filter(({ samples: q }) => track.apart(me.s, q[0].s) < AHEAD && track.apart(me.s, q[q.length - 1].s) > 0) : [];
     const next = ways.find((l) => l.route === me.route) ?? ways[0];
     $('#pit').hidden = !next;
     if (!next) return;
-    const { name, left, right, fitting } = TEXT.pit;
-    write('#pit small', name);
-    write('#pit b', (pits!.busy(me) ? fitting : next.lane > 0 ? right : left)(TEXT.addons[pit!].name));
+    const e = $('#pit');
+    e.classList.toggle('left', next.lane <= 0);
+    e.classList.toggle('busy', pits!.busy(me));
   }
 
   private sign(i: number, id: number | null, words: string, race: Race, actors: Playing['actors'], camera: THREE.PerspectiveCamera, shown: boolean): void {
