@@ -6,7 +6,7 @@ const { graphics: WORDS } = TEXT;
 /** How much every option slows the game down, as a place in the list of words for it. */
 const COST: Record<Knob, 0 | 1 | 2 | 3> = {
   scale: 3, adapt: 0, fps: 3, upscale: 1, smooth: 2, filter: 1, wide: 1, textures: 1, sharp: 1, relief: 3,
-  view: 1, land: 2, tracks: 1, cars: 1, shadows: 2, distant: 2, soft: 3, fine: 3, corners: 2, dark: 0,
+  view: 1, land: 2, tracks: 1, cars: 1, real: 2, shadows: 2, distant: 2, soft: 3, fine: 3, corners: 2, dark: 0,
   around: 0, bounce: 2, beams: 2, rays: 0, fire: 1, leaves: 0, shine: 1, paint: 1, river: 3, puddles: 2,
   glow: 1, flare: 1, streaks: 1, heat: 0, blur: 1, fringe: 0, vignette: 0, sharpen: 0, grain: 0, curve: 0,
   bright: 0, contrast: 0, colours: 0, mood: 0,
@@ -14,7 +14,7 @@ const COST: Record<Knob, 0 | 1 | 2 | 3> = {
 const GROUPS: [name: keyof typeof WORDS.groups, knobs: Knob[]][] = [
   ['picture', ['scale', 'upscale', 'adapt', 'fps', 'wide']],
   ['edges', ['smooth', 'filter']],
-  ['detail', ['view', 'textures', 'sharp', 'relief', 'land', 'tracks', 'cars']],
+  ['detail', ['view', 'textures', 'sharp', 'relief', 'land', 'tracks', 'cars', 'real']],
   ['light', ['shadows', 'distant', 'soft', 'corners', 'dark', 'around', 'bounce', 'beams', 'rays', 'fire', 'leaves', 'fine']],
   ['mirrors', ['shine', 'paint', 'river', 'puddles']],
   ['camera', ['glow', 'flare', 'streaks', 'blur', 'fringe', 'vignette', 'heat', 'sharpen', 'grain']],

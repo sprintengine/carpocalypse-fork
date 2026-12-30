@@ -512,6 +512,7 @@ export const TEXT = {
       land: { name: 'Plants and stones', choices: ['Few', 'Many', 'Most', 'Lush'], about: 'More plants, stones and dust to tear up. Lush adds thick grass' },
       tracks: { name: 'Tyre tracks', choices: ['Off', 'Short', 'Long'], about: 'Scars that your tyres leave. Short ones fade after 10 seconds' },
       cars: { name: 'Vehicle detail', choices: ['Low', 'Medium', 'High', 'Ultra'], about: 'How good they look before you wreck them' },
+      real: { name: 'Realistic look', choices: SWITCH, about: 'Real metal, bark and tar. Wrecks bend, tear and get filthy' },
       shadows: { name: 'Shadows', choices: ['Off', 'Low', 'Medium', 'High', 'Ultra', 'Extreme'], about: 'Sharper shadows, seen from further away' },
       distant: { name: 'Far shadows', choices: SWITCH, about: 'Shadows up to 270 metres away' },
       soft: { name: 'Soft shadows', choices: SWITCH, about: 'Shadows blur at the edges, like real ones' },

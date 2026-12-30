@@ -29,6 +29,8 @@ import { runawayShade, runawayThings } from './runawayworks';
 import { scrapGeometry } from './scrap';
 import { SCRAP, scrapGround, scrapPiste, scrapSky } from './scrapland';
 import { OWN, scrapShade, scrapThings } from './scrapyard';
+import { hasLand } from './real/load';
+import { Trees, type Tree, type TreeKind } from './real/trees';
 import { buildAlps, buildPiste, buildTiles } from './snow';
 import { yardGround, yardThings } from './yard';
 import { Turf } from './turf';
@@ -67,6 +69,8 @@ export interface Stage {
   sky: THREE.Group;
   air: Air;
   scenery: ReturnType<typeof buildScenery>;
+  /** The trees of the realistic look. */
+  woods: Trees | null;
   /** Small and glowing things, which are left out of every mirror image. */
   small: THREE.Object3D[];
   water: ReturnType<typeof buildWater> | null;
@@ -89,6 +93,13 @@ export interface Stage {
 /** Whether a piece of the ground lies so deep in the sea that nobody ever sees it. A wave that draws back shows the ground near a beach. */
 const sunken = (track: Track, x: number, z: number, high: number): boolean =>
   high < 0 && !track.map.shore?.beaches.some((b) => Math.hypot(x - b.x - b.tz * -30 - b.tx * b.long / 2, z - b.z - b.tx * 30 - b.tz * b.long / 2) < b.long / 2 + 90);
+
+/** The realistic tree for one of the plain ones. It is as wide at the foot, so that wheels meet the trunk that people see. */
+function grown(p: Prop, shade: Shade): Tree {
+  const kind: TreeKind = p.kind === 'pine' ? 'pine' : (['oak', 'ash', 'oak', 'ash', 'sapling', 'oak'] as const)[p.variant % 6];
+  const size = p.scale * { oak: 0.72, ash: 0.78, sapling: 1.05, pine: 0.7 }[kind];
+  return { kind, x: p.x, y: p.y, z: p.z, yaw: p.yaw, size, light: [shade.sun(p.x, p.y + 1.5, p.z), shade.sky(p.x, p.y + 1, p.z)] };
+}
 
 /** What cannot be seen from far away. */
 const SMALL = ['bush', 'cactus', 'fence'];
@@ -122,18 +133,20 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   const frost = track.map.arena?.look === 'ice';
   const yard = track.map.arena?.look === 'yard';
   const scenery = jungle ? buildScenery(props, shade, phone, true, 'damp', jungleGeometry, ['giant', 'clump'])
-    : scrap ? buildScenery(props, shade, phone, true, 'sand', scrapGeometry, OWN) : coast ? buildScenery(props, shade, phone, true, 'wet', coastGeometry, POSTS) : fair ? buildScenery(props, shade, phone, true, 'wet', undefined, RIDES) : rails ? buildScenery(props, shade, phone, true, 'mesa', (kind, v) => plantGeometry(kind, v, phone, phone), ['pole', 'signal'], phone ? { patch: 350, shapes: 1, flat: ['bush'] } : {}) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined);
+    : scrap ? buildScenery(props, shade, phone, true, 'sand', scrapGeometry, OWN) : coast ? buildScenery(props, shade, phone, true, 'wet', coastGeometry, POSTS) : fair ? buildScenery(props, shade, phone, true, 'wet', undefined, RIDES) : rails ? buildScenery(props, shade, phone, true, 'mesa', (kind, v) => plantGeometry(kind, v, phone, phone), ['pole', 'signal'], phone ? { patch: 350, shapes: 1, flat: ['bush'] } : {}) : buildScenery(props, shade, phone, long, hell ? 'basalt' : sand ? 'strata' : undefined, undefined, hasLand() ? ['tree', 'pine'] : []);
+  const woods = hasLand() && props.some((p) => p.kind === 'tree' || p.kind === 'pine') ? new Trees(props.flatMap((p) => (p.kind === 'tree' || p.kind === 'pine' ? [grown(p, shade)] : [])), { reach: Math.min(view.trees, 650) }) : null;
   const strips = buildStrips(track);
   const fx = new Particles(phone ? 600 : 1600, bed, track.world);
   const group = new THREE.Group();
   group.add(scenery.group, strips.group, fx.mesh);
+  if (woods) group.add(woods.group);
   const arena = track.map.arena && buildArena(track, track.map.arena);
   if (arena) group.add(arena.group);
   const parts = jungle ? forest() : gulch ? canyon(false) : long ? wide() : canyon();
   group.add(...parts.add);
   // What is drawn in batches stands still, so nobody has to work out where it is in every frame.
   group.traverse((o) => {
-    if (!(o instanceof THREE.InstancedMesh)) return;
+    if (!(o instanceof THREE.InstancedMesh) || o.parent === woods?.group) return;
     o.updateMatrix();
     o.matrixAutoUpdate = false;
   });
@@ -222,13 +235,14 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   const clear = jungle ? Math.min(1.2, view.clear) : view.clear;
   air.fog = [air.fog[0] * clear, air.fog[1] * clear];
   return {
-    id, track, props, shade, fx, group, scenery, sky: parts.sky, air, foot: parts.foot, arrive: parts.arrive, around: parts.around,
+    id, track, props, shade, fx, group, scenery, woods, sky: parts.sky, air, foot: parts.foot, arrive: parts.arrive, around: parts.around,
     small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell, bump: parts.bump,
     tick: (t, dt, camera) => {
       parts.around(camera.position);
       parts.tick(t, camera);
       strips.tick(t);
       scenery.tick(t);
+      woods?.tick(t, dt, camera);
       fx.tick(dt, camera);
     },
     timed: (time, eye, race) => {
@@ -236,6 +250,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
       parts.timed?.(time, eye, race);
     },
     dispose: () => {
+      woods?.dispose();
       free(group);
       parts.turf?.dispose();
       bed.dispose();

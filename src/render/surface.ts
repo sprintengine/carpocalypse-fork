@@ -14,7 +14,7 @@ const SHOWN: Record<MapId, GroundKind[]> = {
 };
 
 /** Phones get smaller pictures. Set this before the first material is drawn. */
-export const quality = { size: 512, sharp: 8, fine: true, film: false, relief: 0, fire: 0, leaves: 1 };
+export const quality = { size: 512, sharp: 8, fine: true, film: false, relief: 0, fire: 0, leaves: 1, /** The realistic look, which real/load.ts has to load first. */ real: false };
 /** The smallest pictures do without a colour of their own. */
 const coloured = (): boolean => quality.size > 256;
 /** Leaves a hint in the alpha of the ground about how wet it is, which the passes in film.ts read. */
