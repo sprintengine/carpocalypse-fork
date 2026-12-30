@@ -61,8 +61,6 @@ export class Effects {
   /** In a heist: a new round begins, and a tanker that this player should watch has blown up at a place. */
   onRound: () => void = () => {};
   onBlown: (at: V3) => void = () => {};
-  /** What a racer is called. */
-  nameOf: (id: number) => string = () => TEXT.somebody;
   /** The stunts of this player in this race. */
   stunts = 0;
   /** Riders who are still in the air. */
@@ -470,8 +468,6 @@ export class Effects {
       } else if (e.move === 'oil') {
         fx.burst(e.at, 12, 4, 3, { kind: 'drop', colour: '#0b090a', size: 0.2, life: 0.8, alpha: 1, gravity: 12, grow: 0 });
       }
-      // Whoever did it shouts at them. Without that they would not know who it was.
-      if (me && !demo) this.taunt(this.nameOf(e.by), WORDS.taunt[e.move]);
       if (me || (!demo && e.by === mine)) this.chase.jolt(BURNS.includes(e.move) || e.move === 'oil' ? 0.25 : me ? 0.7 : 0.4);
     } else if (e.type === 'pickup') {
       const colour = { doom: '#a02bff', charge: '#ff2a1a', gold: '#ffb31a', bomb: '#6dff2a' }[e.what];
