@@ -51,10 +51,10 @@ export const MISSILE = { near: 7, far: 80, cone: 0.3, wide: 2, tall: 16, pace: 4
 export const HOP = { up: 6.4, forward: 4, seconds: 0.55, burst: 2.6, top: 1.14 };
 /**
  * The dash of the car, with a burst for `seconds` up to `top` times its speed. It leaves a flame on the road every `gap` metres,
- * and each burns for `burns` seconds. The tyres of whoever touches one, `wide` metres from its middle, burn for `scorch` seconds, which
- * slows them down. After `pops` seconds they pop, unless water has put them out by then.
+ * and each burns for `burns` seconds. The tyres of whoever touches one, `wide` metres from its middle, burn for `scorch` seconds. That
+ * changes nothing about how they drive, but after `pops` seconds they pop, unless water has put them out by then.
  */
-export const FIRE = { seconds: 1.3, top: 1.2, gap: 2.4, burns: 5, wide: 1.5, scorch: 3, pops: 1.5, hurts: 0.12, again: 0.4 };
+export const FIRE = { seconds: 1.3, top: 1.2, gap: 2.4, burns: 5, wide: 1.5, scorch: 4.5, pops: 4, hurts: 0.12, again: 0.4 };
 /**
  * The oil of the tanker runs out for `seconds`, and leaves a puddle every `gap` metres that lies there for `lasts` seconds. Whoever
  * touches one, `wide` metres from its middle, has oil on their tyres for `slip` seconds and slides as on ice. Fire and burning tyres set
@@ -325,7 +325,7 @@ export class Moves {
       if (Math.abs(ahead) > w.spec.half.z || side > SKILL.scrape.beside || Math.abs(way.y) > 2 || dot(sub(v.expected, w.expected), v.fwd) < SKILL.scrape.pace) continue;
       this.trap(r, o);
       this.shine(r);
-      if (!o.remote) Object.assign(w, { oiled: 0, scorched: FIRE.scorch, burntBy: r.id });
+      if (!o.remote && !w.flat) Object.assign(w, { oiled: 0, scorched: FIRE.scorch, burntBy: r.id });
       this.searedAt[o.id] = this.race.time;
       if (!this.race.rules?.laden(r)) this.burst(r, v.nitro + SKILL.scrape.more, FIRE.top);
     }
@@ -512,13 +512,22 @@ export class Moves {
     }
   }
 
+  /** How far the tyres of somebody have burnt, from 0 to 1, which is when they pop. */
+  burnt(r: Racer): number {
+    return clamp((this.heat[r.id] ?? 0) / FIRE.pops, 0, 1);
+  }
+
   /** Pops the tyres that have burnt for too long, and tells everybody on this computer about it. */
   private singe(r: Racer, dt: number): void {
     const v = r.vehicle;
     // New tyres that catch fire at once last as long as the first ones.
     this.heat[r.id] = v.scorched && !v.flat ? (this.heat[r.id] ?? 0) + dt : 0;
     // Only the computer that drives a vehicle decides this, and the others copy it.
-    if (!r.remote && v.crewed && !v.flat && this.heat[r.id] > FIRE.pops && !this.race.rules?.tough(r)) v.flat = FLAT.seconds * (v.fit.body === 'jack' ? JACK.back : 1);
+    if (!r.remote && v.crewed && !v.flat && this.heat[r.id] > FIRE.pops && !this.race.rules?.tough(r)) {
+      v.flat = FLAT.seconds * (v.fit.body === 'jack' ? JACK.back : 1);
+      // The bang blows the fire out.
+      v.scorched = 0;
+    }
     if (v.flat && !this.popped[r.id]) this.race.events.push({ type: 'pop', id: r.id, at: v.pos });
     this.popped[r.id] = !!v.flat;
     if (v.doused) this.race.events.push({ type: 'doused', id: r.id, at: v.pos });
@@ -581,8 +590,8 @@ export class Moves {
     if (!owner) return;
     if (time - (this.searedAt[o.id] ?? -9) > FIRE.scorch) this.trap(owner, o);
     this.searedAt[o.id] = time;
-    // Their own computer says whether their tyres burn. Otherwise oil that they set alight would burn for some and not for others.
-    if (!o.remote) {
+    // Their own computer says whether their tyres burn. Otherwise oil that they set alight would burn for some and not for others. Tyres that have popped have nothing left to burn.
+    if (!o.remote && !v.flat) {
       // The fire burns the oil off the tyres.
       v.oiled = 0;
       v.scorched = FIRE.scorch;

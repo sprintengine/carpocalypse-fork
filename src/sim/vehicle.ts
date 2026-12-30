@@ -89,9 +89,8 @@ export interface Controls {
 export const GRAVITY = 12;
 /** Going backwards: how hard it pulls away, in m/s², and how fast it gets, in m/s. */
 const REVERSE = { push: 10, top: 17 };
-/** How hard the jets of a bike push it up, in m/s², and what burning tyres are left with: the top speed and the grip, compared with normal. */
+/** How hard the jets of a bike push it up, in m/s². */
 const JET = 8;
-const SCORCHED = { top: 0.8, grip: 0.8 };
 /** How long tyres stay wet after water, in seconds. */
 const DAMP = 0.25;
 /**
@@ -99,7 +98,7 @@ const DAMP = 0.25;
  * until the wheels are only `rim` times as high, and `sink` and `rise` say how quickly that comes and goes, in shares a second.
  * When another computer says that tyres are flat or burn, that counts for `told` seconds, or until its next message.
  */
-export const FLAT = { seconds: 6, told: 1, grip: 0.55, top: 0.88, rim: 0.86, sink: 2, rise: 0.4 };
+export const FLAT = { seconds: 6, told: 1, grip: 0.55, top: 0.88, rim: 0.8, sink: 2, rise: 0.4 };
 /**
  * Chains on the tyres. They bite a little better everywhere, by `more`, and make up for `lack` of the grip that mud, snow or ice takes
  * away. The mud itself stays the same: it slows people down as much as before. `top` is the top speed that is left, also with a boost of their own. Only a strip on the
@@ -313,7 +312,7 @@ export class Vehicle {
   double = 0;
   /** Seconds that the jets of a bike still push. */
   jet = 0;
-  /** Seconds that the tyres still burn from driving through fire. */
+  /** Seconds that the tyres still burn from driving through fire. They hold as well as ever until they pop. */
   scorched = 0;
   /** Whose fire that is, as the number of a racer. */
   burntBy = 0;
@@ -617,7 +616,7 @@ export class Vehicle {
     const dry = (shoes === 'chained' ? chained(soft * ground) : soft * ground) * (shoes === 'solid' ? SOLID.grip : shoes === 'soft' ? lerp(SOFT.grip, 1 - SOFT.lack, slick) : 1);
     const strong = s.accel * (this.fit.body === 'ram' ? RAM_PLATE.pull : this.fit.body === 'jack' ? JACK.pull : 1) * (shoes === 'soft' ? lerp(SOFT.pull, 1, slick) : 1) * (1 - this.harm.engine * HARMED.pull);
     const bare = !this.oiled ? dry : this.chained ? Math.min(dry, CHAINS.oiled) : soft * Math.min(ground, OILED);
-    const gripMul = bare * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
+    const gripMul = bare * (feel?.grip ?? 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
 
     const slip = slipOn(hold, this.mud, pro && !this.oiled ? this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip : undefined);
     let riding: Riding | null = null;
@@ -669,7 +668,7 @@ export class Vehicle {
     const slow = lame ? 0 : slowly(pace);
     const front = 0.5 + (s.pull - 0.5) * slow;
     const kicked = 1 - (1 - TIGHT.tail[this.wild]) * slow * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
-    const top = s.vmax * this.limit * this.boost * (this.chained ? chainedTop(this.kind) : 1) * (1 - this.mud * 0.12) * under.top * limp * (this.scorched ? SCORCHED.top : 1);
+    const top = s.vmax * this.limit * this.boost * (this.chained ? chainedTop(this.kind) : 1) * (1 - this.mud * 0.12) * under.top * limp;
     // The weight of a bike sits above its origin. The others count from the origin, and are tuned to that.
     const heart = ride ? body.worldCom() : pos;
     const high = ride ? Math.min(0.5, RIDER.high * ride.weight) : 0;

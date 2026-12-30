@@ -12,7 +12,8 @@ import { roleOf, type Addon } from '../sim/addons';
 import { addTyre, alone } from './vehicles/addons';
 import { dress, dressChopper, dressChopperFork, dressFork, saw } from './vehicles/gear';
 import { LIVERIES, livery } from './vehicles/livery';
-import { addChains, addWheel, drawPart, partMatrix, TANDEM, wheelOf } from './vehicles/parts';
+import { embers } from './shreds';
+import { addChains, addWheel, drawPart, partMatrix, TANDEM, TYRE_W, wheelOf } from './vehicles/parts';
 import { hang, spareMount, spareWheel } from './vehicles/spare';
 import { tanker } from './vehicles/tanker';
 import { bumper, HINGE, truck } from './vehicles/truck';
@@ -41,16 +42,40 @@ function remember(key: string): void {
   if (dressed.length > KEEP) cache.delete(dressed.shift()!);
 }
 
-const wheelModel = (kind: VehicleKind, tyres?: Outfit['tyres'], black = false): THREE.Group => cached(`wheel-${kind}${tyres ? `-${tyres}` : ''}${black ? '-black' : ''}`, () => {
-  const k = addWheel(new Kit(true), kind, undefined, black ? BLACK : undefined);
-  return (tyres === 'chained' ? addChains(k, kind) : tyres ? addTyre(k, kind, tyres) : k).build();
+const wheelModel = (kind: VehicleKind, tyres?: Outfit['tyres'], black = false, torn = false): THREE.Group => cached(`wheel-${kind}${torn ? '-torn' : tyres ? `-${tyres}` : ''}${black ? '-black' : ''}`, () => {
+  const k = addWheel(new Kit(true), kind, undefined, black ? BLACK : undefined, torn);
+  return (torn ? k : tyres === 'chained' ? addChains(k, kind) : tyres ? addTyre(k, kind, tyres) : k).build();
 });
+/** A wheel whose tyre can pop, and what shows that. */
+function popping(kind: VehicleKind, tyres?: Outfit['tyres'], black = false): { wheel: THREE.Group; wear: Wear } {
+  const [whole, rags] = [wheelModel(kind, tyres, black), wheelModel(kind, undefined, black, true)];
+  rags.visible = false;
+  const wheel = new THREE.Group().add(whole, rags);
+  let glow: ReturnType<typeof embers> | null = null;
+  return {
+    wheel,
+    wear: (torn, sunk, burnt) => {
+      // Few tyres ever burn, so the glow is only made for those that do.
+      if (burnt && !glow) wheel.add((glow = embers(wheelOf(kind), TYRE_W[kind], kind === 'bike' ? 0.76 : 0.62)));
+      if (glow) {
+        glow.visible = burnt > 0;
+        glow.material.uniforms.uBurnt.value = burnt;
+      }
+      whole.visible = !torn;
+      rags.visible = torn;
+      const high = 1 - sunk / wheelOf(kind);
+      whole.scale.set(1, high, high);
+    },
+  };
+}
+/** How a tyre looks: whether it is `torn` to rags, how many metres lower the wheel sits because of that, and how much the fire has eaten into it, from 0 to 1. */
+type Wear = (torn: boolean, sunk: number, burnt: number) => void;
 
 export interface VehicleModel {
   root: THREE.Group;
   /** The bike body leans inside the root. Everything else stays level with it. */
   tilt: THREE.Group;
-  wheels: { mount: THREE.Group; spin: THREE.Group; twin?: THREE.Group; /** What turns with the handlebars, where that is not the mount. */ steer?: THREE.Group; /** How often it turns while a wheel of the physics turns once. */ turns?: number; /** What the wheel hangs in, where that is not the mount. */ holds?: THREE.Group }[];
+  wheels: { mount: THREE.Group; spin: THREE.Group; wear: Wear[]; twin?: THREE.Group; /** What turns with the handlebars, where that is not the mount. */ steer?: THREE.Group; /** How often it turns while a wheel of the physics turns once. */ turns?: number; /** What the wheel hangs in, where that is not the mount. */ holds?: THREE.Group }[];
   /** 0 is clean and 1 is caked in mud. */
   dirt: Dirt;
   /** How green it is. */
@@ -114,7 +139,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _
   const ridden = (mount: THREE.Group, front: boolean): VehicleModel['wheels'][number] => {
     const { r, wide } = front ? FRONT : BACK;
     const part = r / s.wheelR;
-    const tyre = wheelModel(kind, rubber, frame === 'black');
+    const { wheel: tyre, wear } = popping(kind, rubber, frame === 'black');
     tyre.scale.set(wide, part, part);
     const spin = new THREE.Group().add(tyre);
     if (gear.sides === 'saws') for (const side of [1, -1]) {
@@ -126,7 +151,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _
     rolling.add(spin);
     tilt.add(mount);
     const turns = 1 / part;
-    if (!front) return { mount, spin, turns };
+    if (!front) return { mount, spin, turns, wear: [wear] };
     fork = mount;
     const leant = new THREE.Group();
     const steer = new THREE.Group();
@@ -139,7 +164,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _
     const bars = cached(`fork-${worn}`, () => chopperFront(look, frame === 'black', dressChopperFork(new Kit(true), gear, look)).build());
     soil(bars, dirt, false, ill);
     level.add(bars);
-    return { mount, spin, steer, turns, holds: level };
+    return { mount, spin, steer, turns, holds: level, wear: [wear] };
   };
   for (const [x, z] of spots) {
     const mount = new THREE.Group();
@@ -148,7 +173,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _
       wheels.push(ridden(mount, z > 0));
       continue;
     }
-    const spin = wheelModel(kind, rubber);
+    const { wheel: spin, wear } = popping(kind, rubber);
     // A bike has room for a blade on both sides of its wheels.
     for (const side of x ? [Math.sign(x)] : [1, -1]) blades(spin, side);
     rolling.add(spin);
@@ -159,7 +184,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _
       (real ? tilt : mount).add(bars);
     }
     tilt.add(mount);
-    wheels.push({ mount, spin });
+    wheels.push({ mount, spin, wear: [wear] });
   }
   let bar: THREE.Group | null = null;
   if (kind === 'truck') {
@@ -179,7 +204,8 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _
       w.spin.position.z = pair[0] - s.rear;
       const hub = new THREE.Group();
       hub.position.z = pair[1] - pair[0];
-      const twin = wheelModel(kind, rubber);
+      const { wheel: twin, wear } = popping(kind, rubber);
+      w.wear.push(wear);
       blades(twin, Math.sign(w.mount.position.x));
       // It turns with the other one, because the two share one matrix.
       twin.matrixAutoUpdate = false;
