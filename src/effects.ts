@@ -31,6 +31,8 @@ import { add, rotate, v3, type V3 } from './sim/vec';
 import { PACE } from './sim/vehicle';
 
 const { race: WORDS } = TEXT;
+/** One of these by lot, or nothing when there are none. */
+const oneOf = (words: readonly string[]): string => words[Math.floor(Math.random() * words.length)] ?? '';
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 
 /** Whoever is blown to pieces blows up a second time so many seconds later. */
@@ -51,6 +53,8 @@ export class Effects {
   /** In a heist: a new round begins, and a tanker that this player should watch has blown up at a place. */
   onRound: () => void = () => {};
   onBlown: (at: V3) => void = () => {};
+  /** What a racer is called. */
+  nameOf: (id: number) => string = () => TEXT.somebody;
   /** The stunts of this player in this race. */
   stunts = 0;
   /** Riders who are still in the air. */
@@ -209,7 +213,7 @@ export class Effects {
   private flagged(e: Extract<RaceEvent, { type: 'flag' }>, { stage, teams }: Playing): void {
     if (!teams) return;
     const { text, good } = teams.news(e);
-    teams.tell(text, good);
+    if (text) teams.tell(text, good);
     if (e.what === 'scored') {
       this.sound.go();
       for (const colour of ['#ffd21f', '#ffffff', good ? '#7be04a' : '#ff4a6a']) stage.fx.burst(e.at, 16, 6, 11, { kind: 'drop', colour, size: 0.3, life: 2.4, alpha: 1, gravity: 7, grow: 0, spread: 2 });
@@ -254,7 +258,7 @@ export class Effects {
   /** In a heist: a tanker has passed a checkpoint, is home or has blown up, somebody pushes it or has caught a rocket for it, or a round begins or ends. */
   private hauled(e: Extract<RaceEvent, { type: 'tanker' | 'round' | 'push' }>, on: Playing): void {
     const { stage: { fx }, race, mine, heist } = on;
-    heist?.happened(e);
+    if (e.type !== 'push') heist?.happened(e);
     if (e.type === 'push') {
       const near = this.heard(e, on);
       if (near) fx.burst(e.at, this.phone ? 4 : 8, 4, 4, { kind: 'glow', colour: '#ffd21f', size: 0.4, life: 0.5, alpha: 1, gravity: 9, grow: 0 });
@@ -363,7 +367,7 @@ export class Effects {
     else this.sound.popcorn(near);
     if (!me) return;
     this.chase.jolt(e.type === 'bite' ? 0.7 : e.type === 'bump' ? 0.4 : 0.15);
-    this.shout(TEXT.signs.carnival[e.type]);
+    if (e.type === 'bite') this.shout(TEXT.signs.carnival.bite, true);
   }
 
   /** Somebody has met the train or its coal, or has leapt over it. */
@@ -385,7 +389,7 @@ export class Effects {
     if (!me) return;
     if (e.type !== 'hop') this.chase.jolt({ train: 1, brush: 0.4, coal: 0.2 }[e.type]);
     // 'Train!' was often the last thing that they read, so the news has to be as loud as that.
-    if (e.type !== 'brush') this.shout(TEXT.signs.train[e.type], e.type === 'train');
+    if (e.type === 'train' || e.type === 'hop') this.shout(TEXT.signs.train[e.type], e.type === 'train');
   }
 
   /** Shows and plays something that happened in the race. */
@@ -397,10 +401,7 @@ export class Effects {
     if (e.type === 'lava' && stage.track.map.arena?.look === 'ice') return this.handle({ ...e, type: 'splash' }, on);
     if (e.type === 'flag') return this.flagged(e, on);
     if (e.type === 'pit') {
-      if (!demo && e.id === mine) {
-        this.shout(TEXT.pit.fitted(TEXT.addons[e.on].name));
-        this.sound.fit(true);
-      }
+      if (!demo && e.id === mine) this.sound.fit(true);
       return;
     }
     if (e.type === 'hill') return this.crowned(e, on);
@@ -451,26 +452,21 @@ export class Effects {
         fx.burst(e.at, 12, 5, 3, { colour: '#c9a27c', size: 1.5, life: 1, alpha: 0.55, grow: 2 });
       } else if (BURNS.includes(e.move)) {
         fx.burst(e.at, 14, 3, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.6, life: 0.45, alpha: 1, grow: -0.6 });
-        // There is time to look for water before they pop.
-        if (me && !demo) this.shout(WORDS.tyresBurn, true);
       } else if (e.move === 'oil') {
         fx.burst(e.at, 12, 4, 3, { kind: 'drop', colour: '#0b090a', size: 0.2, life: 0.8, alpha: 1, gravity: 12, grow: 0 });
-        // Otherwise nobody would know why the wheel does nothing any more.
-        if (me && !demo) this.shout(WORDS.oil, true);
       }
+      // Whoever did it shouts at them. Without that they would not know who it was.
+      if (me && !demo) this.taunt(this.nameOf(e.by), WORDS.taunt[e.move]);
       if (me || (!demo && e.by === mine)) this.chase.jolt(BURNS.includes(e.move) || e.move === 'oil' ? 0.25 : me ? 0.7 : 0.4);
     } else if (e.type === 'pickup') {
       const colour = { doom: '#a02bff', charge: '#ff2a1a', gold: '#ffb31a' }[e.what];
       fx.burst(e.at, this.lean ? 10 : 24, 6, 5, { kind: 'glow', colour, size: 0.5, life: 0.6, alpha: 1, grow: -0.4 });
       this.sound.boost(this.heard(e, on) * 0.5);
-      if (me) {
-        this.sound.go();
-        this.shout(e.what === 'doom' ? WORDS.disasterReady(WORDS.disaster[race.pickups!.theme]) : e.what === 'gold' ? WORDS.goldenBoost : WORDS.moveReady);
-      }
+      if (me) this.sound.go();
     } else if (e.type === 'strike') {
       if (me) {
         this.sound.blast(0.6);
-        this.shout(WORDS.disasterStarts(WORDS.disaster[race.pickups!.theme]));
+        this.shout(WORDS.strike[race.pickups!.theme]);
       }
     } else if (e.type === 'crushed') {
       this.sound.crash(16, this.heard(e, on));
@@ -498,9 +494,9 @@ export class Effects {
     } else if (e.type === 'rage') {
       actors.rage.show(e.id);
       // Whoever it is about hears of it, because the bot may be behind them.
-      if (!demo && e.at === mine) this.shout(WORDS.revenge(race.racers[e.id].mind?.name ?? TEXT.somebody), true);
+      if (!demo && e.at === mine) this.taunt(race.racers[e.id].mind?.name ?? TEXT.somebody, WORDS.revenge);
     } else if (e.type === 'wanted') {
-      if (me && !demo) this.shout(TEXT.hunt.youWanted(cash(e.dollars)), true);
+      if (me && !demo) this.shout(TEXT.hunt.youWanted, true);
     } else if (e.type === 'bounty') {
       fx.burst(race.racers[e.whom].vehicle.pos, this.lean ? 10 : 26, 6, 6, { kind: 'glow', colour: '#ffd21f', size: 0.3, life: 1, alpha: 1, gravity: 10, grow: 0 });
       if (me) {
@@ -524,15 +520,12 @@ export class Effects {
       fx.burst(e.at, 8, 4, 2, { colour: '#3a3330', size: 1.2, life: 1, alpha: 0.6, grow: 2 });
       this.sound.pop(this.heard(e, on));
       if (me) this.chase.jolt(0.5);
-      if (me && !demo) this.shout(WORDS.tyresPopped, true);
     } else if (e.type === 'stall') {
       fx.burst(add(e.at, v3(0, 0.8, 0)), this.lean ? 8 : 18, 2, 4, { colour: '#4a4340', size: 1.3, life: 1.5, alpha: 0.7, grow: 2.2 });
       this.sound.pop(this.heard(e, on));
-      if (me && !demo) this.shout(WORDS.stalled, true);
     } else if (e.type === 'doused') {
       fx.burst(e.at, this.lean ? 8 : 18, 3, 4, { colour: '#f0fbff', size: 1.4, life: 1.2, alpha: 0.7, grow: 2.2 });
       this.sound.burn(this.heard(e, on) * 0.4);
-      if (me && !demo) this.shout(WORDS.fireOut);
     } else if (e.type === 'lit') {
       fx.burst(add(e.at, v3(0, 0.4, 0)), this.lean ? 2 : 5, 2, 4, { kind: 'glow', colour: '#ff8a1c', size: 0.8, life: 0.5, alpha: 1, grow: -0.6 });
       this.sound.burn(this.heard(e, on) * 0.7);
@@ -640,9 +633,6 @@ export class Effects {
     for (const m of moves.missiles) if (!after && m.at === mine) chaser = Math.min(chaser, camera.position.distanceTo(m.pos as THREE.Vector3));
     if (this.doomed && chaser > 40) chaser = 40;
     document.body.classList.toggle('hunted', chaser < Infinity);
-    // The driver of a tanker can do something about it.
-    const danger = this.doomed ? WORDS.disaster[race.pickups!.theme] : !heist ? WORDS.missile : ready && heist.game.isTanker(me) ? TEXT.heist.rocketOil : me.fuel > 0.15 && chaser > 45 ? TEXT.heist.rocketBoost : TEXT.heist.rocket;
-    if ($('#hunted').textContent !== danger) $('#hunted').textContent = danger;
     if (chaser === Infinity) this.warnIn = 0;
     else if ((this.warnIn -= dt) <= 0) {
       // The nearer it is, the faster it beeps.
@@ -651,13 +641,20 @@ export class Effects {
     }
   }
 
-  /** Says what the boost was for. */
+  /** Shouts at whoever this player has hurt. */
   private wow(way: Way, { race, mine }: Playing): void {
     this.shout(way === 'move' ? WORDS.hit[moveOf(race.racers[mine])] : WORDS.praise[way]);
   }
 
-  /** Puts a word on the screen for a moment. A warning is red and stays for longer, and no praise takes its place. */
-  shout(words: string, warning = false): void {
+  /** Somebody else shouts one of these at this player. */
+  taunt(who: string, words: readonly string[]): void {
+    if (words.length) this.shout(WORDS.says(who, oneOf(words)), true);
+  }
+
+  /** Puts a word on the screen for a moment, or one of several by lot. A warning is red and stays for longer, and nothing else takes its place. */
+  shout(what: string | readonly string[], warning = false): void {
+    const words = typeof what === 'string' ? what : oneOf(what);
+    if (!words) return;
     const e = $('#wow');
     if (!warning && performance.now() < this.warnedTill) return;
     if (warning) this.warnedTill = performance.now() + 1800;
