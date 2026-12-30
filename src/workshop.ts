@@ -225,8 +225,9 @@ export class Workshop {
     $('#tells .idle').textContent = mode === 'heist' ? WORDS.noHeist : slot === 'pit' ? (RACES.includes(mode) ? WORDS.pitHow : WORDS.noPit) : at === 'magnet' && ARENAS.includes(mode) ? WORDS.noPickups : '';
     const pay = $<HTMLButtonElement>('#pay');
     const short = testing ? COST[testing] - garage.kept.dollars : 0;
-    // It sells what they try on, so it is not there while the words are about something else.
-    pay.hidden = !testing || testing !== at || slotOf(testing) !== slot;
+    pay.hidden = !testing || slotOf(testing) !== slot;
+    // It sells what they try on, so nobody sees it while the words are about something else. The Tab key still finds it, and then it is back.
+    pay.classList.toggle('away', testing !== at);
     pay.disabled = short > 0;
     pay.textContent = !testing ? '' : short > 0 ? TEXT.garage.short(cash(short)) : WORDS.buy(cash(COST[testing]));
     // A spare only does something after the pit lane, so there both are the vehicle as it comes out of it.

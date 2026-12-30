@@ -146,7 +146,7 @@ export class Menu {
       else if (this.screen === 'room' && Math.abs(far) < 10 && this.hits(e)) this.show('garage');
     });
     addEventListener('keydown', (e) => {
-      if (this.screen !== 'garage' || !open() || e.target instanceof HTMLInputElement) return;
+      if (this.screen !== 'garage' || !open() || document.body.classList.contains('settings') || e.target instanceof HTMLInputElement) return;
       const way = { ArrowRight: 1, ArrowLeft: -1 }[e.code] ?? 0;
       if (this.fitting) return void (way && this.arrows.add(e.code));
       // Looks and Add-ons are a list of their own, below the vehicles.

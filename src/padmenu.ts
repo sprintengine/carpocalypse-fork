@@ -101,7 +101,7 @@ export class PadMenu {
         menu.workshop.turn(way);
         this.mark(this.first(area));
       } else if (yes) this.press();
-      else if (hit(BUTTON.X) && menu.rigging) all('#pay')[0]?.click();
+      else if (hit(BUTTON.X) && menu.rigging) all('#pay:not(.away)')[0]?.click();
       else if (no) $('#back').click();
       else move();
     } else if (where === 'garage') {

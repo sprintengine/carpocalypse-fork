@@ -652,6 +652,7 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 #tells .idle { color: var(--yellow); }
 #pay { position: absolute; right: .55em; bottom: .5em; font-size: clamp(18px, 3.6vh, 32px); }
 #pay[hidden] { display: none; }
+#pay.away { opacity: 0; pointer-events: none !important; }
 #meters { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: .5em .7em; align-items: center; align-content: start; font-size: clamp(13px, 2.4vh, 20px); font-weight: 600; }
 #meters span:nth-of-type(even) { padding-left: .6em; }
 #meters u { position: relative; height: clamp(7px, 1.3vh, 11px); overflow: hidden; background: rgb(255 255 255 / .16); transform: skewX(-20deg); text-decoration: none; }
