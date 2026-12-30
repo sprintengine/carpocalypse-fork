@@ -12,7 +12,8 @@ import { roleOf, type Addon } from '../sim/addons';
 import { addTyre, alone } from './vehicles/addons';
 import { dress, dressChopper, dressChopperFork, dressFork, saw } from './vehicles/gear';
 import { LIVERIES, livery } from './vehicles/livery';
-import { addChains, addWheel, drawPart, partMatrix, TANDEM, wheelOf } from './vehicles/parts';
+import { embers } from './shreds';
+import { addChains, addWheel, drawPart, partMatrix, TANDEM, TYRE_W, wheelOf } from './vehicles/parts';
 import { hang, spareMount, spareWheel } from './vehicles/spare';
 import { tanker } from './vehicles/tanker';
 import { bumper, HINGE, truck } from './vehicles/truck';
@@ -49,9 +50,17 @@ const wheelModel = (kind: VehicleKind, tyres?: Outfit['tyres'], black = false, t
 function popping(kind: VehicleKind, tyres?: Outfit['tyres'], black = false): { wheel: THREE.Group; wear: Wear } {
   const [whole, rags] = [wheelModel(kind, tyres, black), wheelModel(kind, undefined, black, true)];
   rags.visible = false;
+  const wheel = new THREE.Group().add(whole, rags);
+  let glow: ReturnType<typeof embers> | null = null;
   return {
-    wheel: new THREE.Group().add(whole, rags),
-    wear: (torn, sunk) => {
+    wheel,
+    wear: (torn, sunk, burnt) => {
+      // Few tyres ever burn, so the glow is only made for those that do.
+      if (burnt && !glow) wheel.add((glow = embers(wheelOf(kind), TYRE_W[kind], kind === 'bike' ? 0.76 : 0.62)));
+      if (glow) {
+        glow.visible = burnt > 0;
+        glow.material.uniforms.uBurnt.value = burnt;
+      }
       whole.visible = !torn;
       rags.visible = torn;
       const high = 1 - sunk / wheelOf(kind);

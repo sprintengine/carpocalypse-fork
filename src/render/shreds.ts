@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { V3 } from '../sim/vec';
+import { noiseTile } from './rock';
 import { keepWarm } from './warm';
 
 const GRAVITY = 13;
@@ -25,6 +26,34 @@ function strip(): THREE.BufferGeometry {
   return g;
 }
 keepWarm([RUBBER]);
+
+/** Cracks in burning rubber that glow and get wider. `uBurnt` runs from 0 to 1. */
+const EMBERS = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  uniforms: { uTile: { value: noiseTile() }, uBurnt: { value: 0 } },
+  vertexShader: /* glsl */ `
+    varying vec3 vP;
+    void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D uTile; uniform float uBurnt; varying vec3 vP;
+    void main(){
+      vec2 at = vec2(atan(vP.y, vP.z) * 0.32, vP.x * 0.9 + length(vP.yz) * 0.7);
+      float n = texture2D(uTile, at).r * 0.6 + texture2D(uTile, at * 2.7 + 0.4).g * 0.4;
+      float hot = smoothstep(0.72 - uBurnt * 0.34, 0.86 - uBurnt * 0.26, n);
+      if (hot < 0.02) discard;
+      gl_FragColor = vec4(mix(vec3(0.8, 0.05, 0.0), vec3(1.0, 0.5, 0.08), hot), hot * min(1.0, 0.35 + uBurnt));
+      #include <colorspace_fragment>
+    }`,
+});
+keepWarm([EMBERS]);
+/** The glow on a tyre of `r` metres that is `wide`. It has a look of its own, because every tyre burns by itself. */
+export function embers(r: number, wide: number, rim: number): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
+  const h = wide / 2;
+  const line = [[rim, -0.9], [0.8, -1.12], [0.95, -1.02], [1.01, -0.7], [1.01, 0.7], [0.95, 1.02], [0.8, 1.12], [rim, 0.9]].map(([far, x]) => new THREE.Vector2(far * r, x * h));
+  const mesh = new THREE.Mesh(new THREE.LatheGeometry(line, 24).rotateZ(Math.PI / 2), EMBERS.clone());
+  mesh.material.uniforms.uTile = EMBERS.uniforms.uTile;
+  return mesh;
+}
 
 /** The rubber of tyres that have popped. It flies off, bounces, and lies on the road for a while. Nobody can drive into it. */
 export class Shreds {
