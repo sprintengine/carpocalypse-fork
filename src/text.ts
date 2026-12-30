@@ -321,7 +321,7 @@ export const TEXT = {
     /** The special move of this player has hit somebody. */
     hit: { missile: 'Missile hit', flip: 'You flipped them', fire: 'You burned their tyres', oil: 'They hit your oil', hop: '', rockets: 'Rocket hit', glide: '', ring: 'You burned their tyres', slam: 'You knocked them away', barrels: 'Barrel hit' },
     /** Somebody has used their special move at just the right moment. */
-    skill: { missile: 'Locked missile!', flip: 'Perfect flip!', fire: 'Scorched!', oil: 'Oil lit!', hop: 'Stomp!', rockets: '', glide: 'Stomp!', ring: '', slam: '', barrels: '' },
+    skill: { missile: 'Dead in my sights!', flip: 'Get off my road!', fire: 'Too close!', oil: 'Let them burn!', hop: 'Crushed it!', rockets: '', glide: 'Crushed it!', ring: '', slam: '', barrels: '' },
     /** What people call the disaster of each map. */
     disaster: { rocks: 'Rockslide', logs: 'Falling trees', snow: 'Avalanche', lava: 'Lava rain' },
     disasterReady: (disaster: string) => `${disaster} ready`,
