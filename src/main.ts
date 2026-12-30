@@ -46,6 +46,7 @@ import { Probes } from './render/probes';
 import { HAZE } from './render/rock';
 import { buildStage, type Air, type Stage } from './render/stage';
 import { Sun } from './render/sun';
+import { loadLand, loadVehicles } from './render/real/load';
 import { drawSurfaces, quality, resendSurfaces, surfaces } from './render/surface';
 import { warm } from './render/warm';
 import type { Playing } from './playing';
@@ -202,7 +203,11 @@ const firstMap: MapId = yard ? 'yard' : trial && Object.hasOwn(MAPS, trial) ? (t
 const ground = drawSurfaces(firstMap);
 detail(gfx.cars as 0 | 1 | 2 | 3);
 
+/** The models and pictures of the realistic look. Without them the game looks as it does on a lower setting. */
+const realistic = gfx.real ? Promise.all([loadLand(), loadVehicles(['jeep', 'truck', 'tanker'])]).then(() => true, () => false) : false;
+
 await physics;
+quality.real = await realistic;
 /** What the camera looks at, which is also where the light and the shadows are at their best. */
 const focus = new THREE.Vector3();
 const pmrem = new THREE.PMREMGenerator(renderer);
