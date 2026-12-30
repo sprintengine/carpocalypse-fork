@@ -183,10 +183,10 @@ describe('the other special moves', () => {
     }
   });
 
-  test('a slam pushes people away on every side, and nobody out of its reach', () => {
+  test('a slam pushes away who is in front, and nobody behind the truck or out of its reach', () => {
     // Half a truck and half a jeep are 4.3 m, and the rest is the road between them.
-    for (const gap of [-7, 7, -8.5, 8.5]) {
-      const near = Math.abs(gap) - 4.3 < SLAM.reach;
+    for (const gap of [-4.6, -5.5, -7, 7, -8.5, 8.5]) {
+      const near = gap > 0 && gap - 4.3 < SLAM.reach;
       const { race, b, run, press, struck } = fitted('truck', 'jeep', gap, [OTHER], 0);
       const before = b.vehicle.body.linvel();
       press();
