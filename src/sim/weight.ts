@@ -1,8 +1,7 @@
 /**
  * What makes a car feel heavy. Every push on a car grows with its mass, so more mass alone would change nothing
- * about how it drives. Weight shows in how it falls, settles, turns and rolls on. Races have all of it. In the test yard
- * each part can be on by itself. The cars have it with Rally Pro only: everybody in a race, and people everywhere, but not yet the bots of the arena games. A bike that somebody rides falls
- * as fast as the cars, and is otherwise as it was.
+ * about how it drives. Weight shows in how it falls, settles, turns and rolls on. Every car has all of it, whoever drives it. In the test yard
+ * each part can be on by itself, with Rally Pro only. A bike falls as fast as the cars, and is otherwise as it was.
  *
  * - `fall`: it comes down sooner, and floats less over crests and jumps. The tyres hold as well as before.
  * - `springs`: the body leans and dives with its weight, and settles at once instead of bobbing.
@@ -45,11 +44,11 @@ export function weigh(on: Iterable<Part> = []): Weight {
   return Object.assign({}, NORMAL, ...[...on].map((p) => HEAVY[p]));
 }
 
-/** Cars without any of it, and the cars that people race. */
+/** Cars without any of it, as in the test yard, and the cars that everybody drives. */
 export const LIGHT = weigh();
 export const HEFT = weigh(PARTS);
 /**
- * The bikes that people ride. They fall as fast as the cars. Less of the weight then goes to the back wheel on the gas, so that tyre
+ * The bikes that everybody rides. They fall as fast as the cars. Less of the weight then goes to the back wheel on the gas, so that tyre
  * holds better straight on, or they would pull away more slowly than a light one.
  */
 export const SADDLE: Weight = { ...weigh(['fall']), grip: 1.12 };

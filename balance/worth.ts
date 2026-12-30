@@ -18,7 +18,7 @@ function against(all: readonly Entry[], slot: Slot, on: Addon): { more: number; 
 /** What every add-on is worth, in places. What a bot does on that map anyway is taken off first, so only the lots count. */
 export function worth(matches: readonly Match[]): string {
   const usual = new Map<string, number[]>();
-  const key = (m: Match, e: Entry): string => `${m.job.map} ${e.name} ${e.heavy}`;
+  const key = (m: Match, e: Entry): string => `${m.job.map} ${e.name}`;
   for (const m of matches) for (const e of m.grid) usual.set(key(m, e), [...(usual.get(key(m, e)) ?? []), e.place]);
   const maps = [...new Set(matches.map((m) => m.job.map))];
   const entries = matches.flatMap((m) => m.grid.map((e) => ({ ...e, map: m.job.map, place: e.place - mean(usual.get(key(m, e))!) })));

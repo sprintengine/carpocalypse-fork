@@ -25,7 +25,7 @@ export const HEIST = {
   /** The top speed of a tanker, compared with a race, so that every Jeep can catch it. */
   pace: 0.8,
   /** What a tanker can take. This is the number that decides how many get home, so tune it first, with `npm run balance -- heist`. */
-  health: 560,
+  health: 450,
   /** The part of its health that it costs to be put back on the road. */
   reset: 0.1,
   /** A tanker is put back when it has not got `metres` away for so many seconds. */
@@ -274,10 +274,6 @@ export class Heist extends Seated {
 
   override safe(r: Racer): boolean {
     return this.stops(r);
-  }
-
-  override heavy(r: Racer): boolean {
-    return this.isTanker(r);
   }
 
   override patient(r: Racer): boolean {

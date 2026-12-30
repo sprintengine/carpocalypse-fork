@@ -104,10 +104,10 @@ it.each(CARS)('a %s reverses quickly and straight', (kind) => {
   expect(Math.abs(v.body.angvel().y)).toBeLessThan(0.05);
 });
 
-it('in a race the cars and bikes of people are heavy, and those of bots are not', () => {
-  const race = new Race(trackOf('canyon'), ['truck', 'bike'], 1, 9, 1);
+it('in a race the cars and bikes are heavy, whoever drives them', () => {
+  const race = new Race(trackOf('canyon'), ['truck', 'bike'], 1);
   race.step();
-  for (const { bot, vehicle: v } of race.racers) expect(v.weight, `${v.kind}, bot: ${bot}`).toBe(bot ? LIGHT : v.kind === 'bike' ? SADDLE : HEFT);
+  for (const { bot, vehicle: v } of race.racers) expect(v.weight, `${v.kind}, bot: ${bot}`).toBe(v.kind === 'bike' ? SADDLE : HEFT);
   race.dispose();
 });
 

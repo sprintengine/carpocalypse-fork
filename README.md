@@ -57,7 +57,7 @@ Cars drive like rally cars with good tyres. They hold the road with gas and the 
 when the wheels would only spin. Pull the handbrake as you turn in, and the back comes out. Then gas holds the slide, and steering
 against it ends it. A tyre that brakes or pulls has less left for turning, and whoever keeps the handbrake on for a whole bend
 spins round. The buggy pulls mostly with its back wheels. They are heavy, too: the body leans and dives, the nose takes a moment to
-come round, and they come down from a jump sooner. In a race the bots drive exactly the same car, on both difficulties. In the arena games and in Tanker Heist they still drive in a simpler way.
+come round, and they come down from a jump sooner. Bots drive exactly the same cars and bikes as people, in every game and on both difficulties.
 
 ### Add-ons
 
@@ -247,7 +247,7 @@ A tanker that drives into an enemy jeep wrecks it at once. Two tankers that ram 
 
 Whoever wrecks is back three seconds later, right behind their own tanker. Once that is gone they come back near the leading one, and some of the bots come back ahead of it. A tanker that has blown up is out for the round, and its driver goes on in a jeep.
 
-A tanker has 560 health. A rocket takes 45 of it, and is ready again after 6 seconds instead of the 16 of a race. It goes for a tanker, unless somebody else is much nearer. The tankers are 20% slower than elsewhere, also with the boost, so every jeep can catch them.
+A tanker has 450 health. A rocket takes 45 of it, and is ready again after 6 seconds instead of the 16 of a race. It goes for a tanker, unless somebody else is much nearer. The tankers are 20% slower than elsewhere, also with the boost, so every jeep can catch them.
 A ram costs health too, more from the side and from behind than on the armoured nose, and so does a bomb. Being put back on the road costs a tenth, whether the tanker fell off, lies on its roof or got nowhere for seven seconds.
 It smokes from half on and burns from a quarter on. When it blows up, its own team sees that in slow motion while the game goes on, and so does a jeep right beside it, once in a round. The driver has only the boost and the oil. A warning tells of each rocket that comes. Oil that was dropped just before stops it, and the boost gets away from one that comes from far.
 
@@ -465,8 +465,7 @@ npm run balance -- hill frost        # one arena of King of the Hill, with how o
 ```
 
 This plays whole matches between bots, without a screen and faster than real time, and prints a table for each map. It is not part of `npm test`,
-because it takes minutes. In the arena games bots still drive light cars and people drive heavy ones, so every map is played twice: with bots as they are, and with half of
-the cars as heavy as those of people. Behind each share, the brackets say where the true one probably lies. A match that never ends is named with its seed, and does not count.
+because it takes minutes. Behind each share, the brackets say where the true one probably lies. A match that never ends is named with its seed, and does not count.
 Where there is no room for all bots, as in a game between two teams, other ones come to every match. The game itself always brings the same few there.
 
 With `CONVOY_HELP=off` before the command, Convoy is played without anything that helps a team. The difference is what the help is worth.

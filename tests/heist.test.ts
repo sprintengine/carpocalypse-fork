@@ -78,7 +78,6 @@ test('four teams of five: each has one heavy tanker and four Jeeps, all in its c
     expect(crew.filter((r) => r.vehicle.kind === 'jeep')).toHaveLength(CREW - 1);
     for (const r of crew) {
       expect(r.colour).toBe(CREW_PAINT + t.team);
-      expect(game.heavy(r)).toBe(r === game.at(t));
     }
   }
 });
