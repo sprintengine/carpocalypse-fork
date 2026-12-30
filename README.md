@@ -89,7 +89,7 @@ Tyre chains, the quick charger and the ram plate are free. The others cost dolla
 | | Repair kit | Lost wheels and flat tyres are fixed sooner | No bomb |
 
 The other special moves are twin rockets for the Warhound, which slow down two vehicles ahead, a glide for the Banshee, which stays in the air for much longer, a fire ring for the Reaper, which burns the
-tyres of everyone beside it, a ground slam for the Goliath, which pushes everyone right beside it away, and fire barrels for the Juggernaut, which roll down the road and blow up.
+tyres of everyone beside it, a ground slam for the Goliath, which pushes everyone in front of it and beside it away, and fire barrels for the Juggernaut, which roll down the road and blow up.
 
 Bots pick what suits their temper. The furious ones ram, carry more bombs and push the engine too far. The calm ones take tyres that hold, a big tank and a repair kit. Tanker Heist does not use add-ons, because everybody drives the same there.
 The numbers are in `src/sim/addons.ts`. `npm run balance -- race canyon 200 --addons` gives everybody add-ons by lot, and says how many places each of them is worth.
