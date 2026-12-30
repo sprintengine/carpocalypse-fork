@@ -153,17 +153,17 @@ export const TEXT = {
   /** The add-ons: what gets better with each of them, and what gets worse. */
   addons: {
     chained: { name: 'Tyre chains', gain: 'Bites into every road', cost: 'Lower top speed' },
-    solid: { name: 'Solid tyres', gain: 'Never go flat. Wheels hardly ever come off', cost: 'Less grip' },
-    soft: { name: 'Soft tyres', gain: 'Takes off faster on dry roads', cost: 'Slides all over mud, snow and wet roads' },
+    solid: { name: 'Solid tyres', gain: 'Never go flat. Crashes hardly shake you', cost: 'Less grip' },
+    soft: { name: 'Soft tyres', gain: 'Faster on dry roads, and they bite', cost: 'Slides all over mud, snow and wet roads' },
     charger: { name: 'Quick charger', gain: 'Hit them with your special move sooner', cost: 'Burns through boost' },
     tank: { name: 'Big tank', gain: 'Boost for longer', cost: 'Wait longer for your special move' },
     daredevil: { name: 'Daredevil engine', gain: 'Crazy stunts give you more boost', cost: 'Get wrecked and lose all your boost' },
-    redline: { name: 'Red line engine', gain: 'Keep boosting on an empty tank', cost: 'Push it too far and the engine dies' },
-    ram: { name: 'Ram plate', gain: 'Hit them harder', cost: 'Slower to speed up' },
-    rack: { name: 'Bomb rack', gain: 'Two bombs. Twice the pain', cost: 'Hits from the side and from behind hurt more' },
+    redline: { name: 'Red line engine', gain: 'Keep boosting on an empty tank', cost: 'Slower until it cools. Push it too far and it blows' },
+    ram: { name: 'Ram plate', gain: 'Hits twice as hard, and shrugs off head-on crashes', cost: 'Slower to speed up' },
+    rack: { name: 'Bomb rack', gain: 'Two bombs, loaded from the start', cost: 'Hits from the side and from behind hurt more' },
     wings: { name: 'Stunt wings', gain: 'Steer in the air and land it', cost: 'Hits throw you further' },
     magnet: { name: 'Magnet', gain: 'Rips in pickups from further away', cost: 'Missiles find you from further away' },
-    jack: { name: 'Repair kit', gain: 'Wheels and tyres come back sooner', cost: 'No bomb' },
+    jack: { name: 'Repair kit', gain: 'Wheels and tyres come back sooner', cost: 'Slower engine, and no bombs' },
   },
   /** The other special move of each vehicle, written like the usual ones in `vehicles`. */
   others: {
@@ -291,9 +291,9 @@ export const TEXT = {
   you: 'You',
   somebody: 'Someone',
   bots: {
-    ziggy: 'Ziggy', dusty: 'Dusty', rusty: 'Rusty', skids: 'Skids', bigAl: 'Big Al', tank: 'Tank', roxy: 'Roxy',
-    crow: 'Crow', marge: 'Marge', biscuit: 'Biscuit', turboTina: 'Turbo Tina', bonk: 'Bonk', wobble: 'Wobble', mudge: 'Mudge',
-    sprocket: 'Sprocket', pickles: 'Pickles', granny: 'Granny', clutch: 'Clutch', pepper: 'Pepper', spud: 'Spud',
+    ziggy: 'Zigzag', dusty: 'Dust-Up', rusty: 'Rusty Nails', skids: 'Tripwire', bigAl: 'Bulldozer Al', tank: 'Wrecking Paul', roxy: 'Roxy Riot',
+    crow: 'Carrion Crow', marge: 'Sunday Marge', biscuit: 'Soft Biscuit', turboTina: 'Turbo Tina', bonk: 'Headbutt Hank', wobble: 'Slow Mo', mudge: 'Grudge',
+    sprocket: 'Feather', pickles: 'Slippery Pickles', granny: 'Granny Grenade', clutch: 'Captain Clutch', pepper: 'Ghost Pepper', spud: 'Couch Spud',
   },
   /** The two teams of an arena, and the four of Convoy and Tanker Heist. */
   teams: ['Blue', 'Purple'],
@@ -335,6 +335,8 @@ export const TEXT = {
       slam: ['Back off!', 'Get away from me!'],
       barrels: ['Boom! Eat that!', 'Got you!'],
     },
+    /** Somebody has used their special move at just the right moment. */
+    skill: { missile: 'Dead in my sights!', flip: 'Get off my road!', fire: 'Too close!', oil: 'Let them burn!', hop: 'Crushed it!', rockets: '', glide: 'Crushed it!', ring: '', slam: '', barrels: '' },
     /** Somebody has hit this player with their special move, and shouts it at them. */
     taunt: {
       missile: ['Eat that!', 'Got you!'],

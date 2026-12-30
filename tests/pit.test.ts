@@ -101,8 +101,8 @@ test('the garage keeps a spare for each vehicle, and only what they own and have
   expect(garage.gear.pit).toBeUndefined();
 });
 
-test('the bomb rack brings its second bomb along, and without the repair kit there is a bomb again', () => {
-  expect(through({ pit: 'rack' }).bombs).toEqual([true, true]);
+test('the bomb rack brings its second bomb along, and without the repair kit there is a bomb again where everybody has one', () => {
+  expect(through({ pit: 'rack' }).bombs).toEqual([true, false]);
   expect(through({ body: 'jack' }).bombs).toEqual([false, false]);
-  expect(through({ body: 'jack', pit: 'ram' }).bombs).toEqual([true, false]);
+  expect(through({ body: 'jack', pit: 'ram' }).bombs).toEqual([false, false]);
 });

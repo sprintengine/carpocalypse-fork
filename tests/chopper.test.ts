@@ -63,8 +63,8 @@ test('the chopper is as fast as the bike and goes round bends as well, for peopl
 
 test('Roxy and Crow ride choppers, and the other two bikes stay as they were', () => {
   const race = new Race(trackOf('canyon'), ['jeep'], 3);
-  expect(race.racers.filter((r) => r.vehicle.chopper).map((r) => r.mind!.name)).toEqual(['Roxy', 'Crow']);
-  expect(race.racers.filter((r) => r.vehicle.kind === 'bike' && !r.vehicle.chopper).map((r) => r.mind!.name)).toEqual(['Sprocket', 'Pickles']);
+  expect(race.racers.filter((r) => r.vehicle.chopper).map((r) => r.mind!.name)).toEqual(['Roxy Riot', 'Carrion Crow']);
+  expect(race.racers.filter((r) => r.vehicle.kind === 'bike' && !r.vehicle.chopper).map((r) => r.mind!.name)).toEqual(['Feather', 'Slippery Pickles']);
   race.dispose();
 });
 

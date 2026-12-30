@@ -67,10 +67,10 @@ test('a hot temper goes after whoever is ahead, and a calm one does not', () => 
     }
     return false;
   };
-  expect(after('Big Al')).toBe(true);
-  expect(after('Granny')).toBe(true);
-  expect(after('Spud')).toBe(false);
-  expect(after('Biscuit')).toBe(false);
+  expect(after('Bulldozer Al')).toBe(true);
+  expect(after('Granny Grenade')).toBe(true);
+  expect(after('Couch Spud')).toBe(false);
+  expect(after('Soft Biscuit')).toBe(false);
   race.dispose();
 });
 
@@ -126,7 +126,7 @@ test('whoever rams a bot may be hunted for it, but never by more than two and ne
 
 test('a bot knows who rammed it, also while it leans on somebody else', () => {
   const race = begun('carnage', ['jeep', 'jeep']);
-  const [idle, me, tank] = [race.racers[0], race.racers[1], race.racers[idOf('Tank')]];
+  const [idle, me, tank] = [race.racers[0], race.racers[1], race.racers[idOf('Wrecking Paul')]];
   alone(race, idle, me, tank);
   const { z } = tank.vehicle.spec.half;
   put(race, tank, 320, 0, 0);
@@ -151,12 +151,12 @@ test('a hot temper sees red sooner than a calm one', () => {
     race.dispose();
     return n;
   };
-  expect(times('Tank')).toBeGreaterThan(times('Biscuit') * 2);
+  expect(times('Wrecking Paul')).toBeGreaterThan(times('Soft Biscuit') * 2);
 });
 
 test('a furious bot catches the person who rammed it, and is content once they are a wreck', () => {
   const race = begun();
-  const [me, tank] = [race.racers[0], race.racers[idOf('Tank')]];
+  const [me, tank] = [race.racers[0], race.racers[idOf('Wrecking Paul')]];
   alone(race, me, tank);
   put(race, me, 330, 0, 14);
   put(race, tank, 290, 3, 14);
@@ -178,7 +178,7 @@ test('a furious bot catches the person who rammed it, and is content once they a
 
 test('a furious bot waits for whoever is still behind it', () => {
   const race = begun();
-  const [me, bonk] = [race.racers[0], race.racers[idOf('Bonk')]];
+  const [me, bonk] = [race.racers[0], race.racers[idOf('Headbutt Hank')]];
   alone(race, me, bonk);
   put(race, me, 300, 0, 16);
   put(race, bonk, 350, 0, 25);
@@ -204,7 +204,7 @@ test('everybody in a room hears that a bot has lost its temper', () => {
 
 test('a grudge ends with its time, with a new driver, and never begins with somebody far away', () => {
   const race = begun();
-  const [me, spud] = [race.racers[0], race.racers[idOf('Spud')]];
+  const [me, spud] = [race.racers[0], race.racers[idOf('Couch Spud')]];
   alone(race, me, spud);
   put(race, me, 340, 0, 15);
   put(race, spud, 322, 0, 18);
@@ -228,7 +228,7 @@ test('a grudge ends with its time, with a new driver, and never begins with some
   Object.assign(spud, { bot: false, remote: true });
   race.step();
   expect(spud.fury).toBeNull();
-  const tank = race.racers[idOf('Tank')];
+  const tank = race.racers[idOf('Wrecking Paul')];
   put(race, tank, 1500, 0, 0);
   for (let i = 0; i < 50; i++) race.feuds.wrong(tank, me, 1);
   expect(tank.fury).toBeNull();
@@ -248,7 +248,7 @@ test.each(['cauldron', 'jungle', 'snowpark'] as const)('everybody gets to the fi
 test('in carnage a bot waits for nobody, and in an easy race it waits for people', () => {
   const pace = (bite: Bite): number => {
     const race = begun(bite);
-    const r = race.racers[idOf('Marge')];
+    const r = race.racers[idOf('Sunday Marge')];
     r.progress = race.racers[0].progress + 200;
     race.step();
     // They have the car of everybody else, so all that changes is how much they give.
@@ -280,7 +280,7 @@ test('alone on the road a bot is faster in carnage, also without the slower car 
 
 test('bots keep their special moves for people and for a few rivals, and for whoever made them furious', () => {
   const race = begun();
-  const rusty = race.racers[idOf('Rusty')];
+  const rusty = race.racers[idOf('Rusty Nails')];
   // Somebody `o` drives 25 m ahead of a jeep that has its missile ready.
   const fires = (o: Racer): boolean => {
     alone(race, rusty, o);
@@ -308,7 +308,7 @@ test('a bot that is put back beside a branch stays on the main road, also after 
   const race = begun();
   const { track } = race;
   const i = track.branches.findIndex((b) => !b.start);
-  const r = race.racers[idOf('Marge')];
+  const r = race.racers[idOf('Sunday Marge')];
   /** Whether it still wants the branch, so many metres after the two have parted. */
   const wants = (after: number, wreck: boolean): boolean => {
     put(race, r, track.branches[i].s0 + after, 0, 0);
@@ -348,7 +348,7 @@ test('the crowd stays on the road after the start, on slippery roads too', () =>
 test('nobody hunts right after the start, and nobody follows somebody off the road', () => {
   const race = begun();
   const me = race.racers[0];
-  const r = race.racers[idOf('Big Al')];
+  const r = race.racers[idOf('Bulldozer Al')];
   const hunts = (time: number, lane: number): boolean => {
     race.time = time;
     alone(race, me, r);

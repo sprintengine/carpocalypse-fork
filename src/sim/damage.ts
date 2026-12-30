@@ -1,4 +1,4 @@
-import { JACK, SOLID, weakOf } from './addons';
+import { JACK, RAM_PLATE, SOLID, weakOf } from './addons';
 import type { Race, Racer } from './race';
 import { isBig, PACE, type VehicleKind } from './vehicle';
 import { add, dot, len, mul, rotate, sub, v3, type V3 } from './vec';
@@ -94,7 +94,7 @@ export class Damage {
     const [ahead, aside] = [at.z / v.spec.half.z, Math.abs(at.x) / v.spec.half.x];
     const closing = sub(v.expected, w.expected);
     const nose = ahead > 0.8 && (ahead > aside + 0.1 || dot(closing, v.fwd) > 0.6 * len(closing));
-    return nose ? ARMOUR.nose : ARMOUR.rest * weakOf(v.fit);
+    return nose ? ARMOUR.nose * (v.fit.body === 'ram' ? RAM_PLATE.nose : 1) : ARMOUR.rest * weakOf(v.fit);
   }
 
   /** Who has just hit them, and how much of it they feel. When several touch them, it is the one who came at them the fastest. */

@@ -61,6 +61,7 @@ import { through, Watch } from './watch';
 import { characterOf, isBite, moodOf, namesOf, type Bite } from './sim/cast';
 import type { Fit } from './sim/addons';
 import { moveOf } from './sim/moves';
+import { teach } from './learned/teach';
 import { gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
 import { DT, initPhysics, Race } from './sim/race';
@@ -947,6 +948,8 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   mine = friends?.you ?? 0;
   race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn);
   stormy = !!race.weather;
+  // With friends the server drives the bots.
+  if (!friends && playing === 'race' && race.bite === 'carnage') teach(race, stage.id);
   friends?.fits.forEach((fit, id) => race!.equip(id, fit, true));
   actors = new Actors(race, lean, wears, gfx.tracks);
   scene.add(actors.group);

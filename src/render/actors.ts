@@ -276,6 +276,13 @@ export class Actors {
       a.blinks = v.ghost;
       a.model.root.position.lerpVectors(a.p0, a.p1, t);
       a.model.root.quaternion.slerpQuaternions(a.q0, a.q1, t);
+      if (v.fit.engine === 'redline' && v.heat > 0.4 && !v.stalled) {
+        // An engine that is about to blow shakes the whole vehicle.
+        const much = (v.heat - 0.4) * 0.09;
+        a.model.root.position.x += (Math.random() - 0.5) * much;
+        a.model.root.position.y += Math.random() * much;
+        a.model.root.position.z += (Math.random() - 0.5) * much;
+      }
       const bike = v.kind === 'bike';
       this.turn(a, !!this.race.infected?.sick(r), dt);
       this.shade(a, s);

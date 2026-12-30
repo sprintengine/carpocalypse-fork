@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { VehicleKind } from '../../sim/vehicle';
 import type { Gear, Outfit } from '../../sim/gear';
 import { Kit, mat, sides, type XYZ } from '../kit';
+import type { Role } from '../../sim/addons';
 import { fitOut, ramPlate } from './addons';
 import { BACK as REAR } from './chopper';
 import { markOf, type Livery } from './livery';
@@ -204,8 +205,11 @@ function bull(k: Kit, [x, y, z]: XYZ, size: number): void {
   }
 }
 
+/** With the way to play that shows on it. */
+export type Dressed = Outfit & { role?: Role };
+
 /** Puts the gear on a car. This comes before the car itself, because whatever comes last flies out with the driver. */
-export function dress(k: Kit, kind: VehicleKind, gear: Outfit, look: Livery): Kit {
+export function dress(k: Kit, kind: VehicleKind, gear: Dressed, look: Livery): Kit {
   const mark = markOf(look);
   fitOut(k, kind, gear, mark);
   if (kind === 'bike') return dressBike(k, gear, mark);
@@ -301,7 +305,7 @@ export function dressFork(k: Kit, gear: Gear, look: Livery): Kit {
 }
 
 /** The same for the chopper. What fits on its long mudguard and between its pipes is another set, and nothing on it is small. */
-export function dressChopper(k: Kit, gear: Outfit, look: Livery): Kit {
+export function dressChopper(k: Kit, gear: Dressed, look: Livery): Kit {
   const mark = markOf(look);
   fitOut(k, 'chopper', gear, mark);
   for (const x of [-1, 1]) {

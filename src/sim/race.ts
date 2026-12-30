@@ -72,6 +72,8 @@ export type RaceEvent =
   | { type: 'drop' | 'blast'; id: number; at: V3 }
   /** Somebody used the special move of their vehicle. */
   | { type: 'move'; id: number; move: Move; at: V3 }
+  /** Somebody has used their special move so well that it does more. */
+  | { type: 'skill'; id: number; move: Move; at: V3 }
   /** The move of `by` got somebody. */
   | { type: 'struck'; id: number; by: number; move: Move; at: V3 }
   /** Somebody has picked something up from the road. */
@@ -285,6 +287,8 @@ export class Race {
   /** The fences that can be hit from each square of the land. Snow Park has 1500 of them, so nobody looks at them all. */
   private readonly fences = new Map<number, number[]>();
   private readonly bots: Bots;
+  /** Drives somebody with what the bots have learned, and says whether it did. */
+  taught: ((r: Racer) => boolean) | null = null;
   private order: Racer[] = [];
   private readonly style: Style;
   readonly damage = new Damage(this);
@@ -813,8 +817,10 @@ export class Race {
       const over = v.fit.engine === 'redline' && was && !v.stalled;
       v.lit = !!r.controls.boost && (r.fuel > (was ? 0 : BURST.least) || over) && v.crewed && !v.scorched && !r.burn && racing(r) && this.time >= 0 && !this.rules?.laden(r)
         && (v.airTime < 0.2 || v.rocket) && v.speed > 0;
+      // What trickles in meanwhile does not keep an empty tank going.
+      if (v.lit && over && r.fuel < REDLINE.empty) r.fuel = 0;
       if (v.lit && !r.fuel) v.heat += DT / REDLINE.lasts;
-      else v.heat = Math.max(0, v.heat - DT / REDLINE.cools);
+      else if (!v.stalled) v.heat = Math.max(0, v.heat - DT / REDLINE.cools);
       if (v.heat >= 1) {
         v.lit = false;
         v.heat = 0.99;
@@ -1023,7 +1029,7 @@ export class Race {
       if (r.gone) continue;
       if (r.ease && !r.ease.step(DT)) r.ease = null;
       if (r.remote) this.catchUp(r);
-      else if (r.bot || r.finishedAt !== null) (this.pilot ?? this.ambush ?? this.bots).drive(r);
+      else if ((r.bot || r.finishedAt !== null) && !this.taught?.(r)) (this.pilot ?? this.ambush ?? this.bots).drive(r);
       // Everybody has the same car, whoever drives it. In the test yard the player picks how it drives.
       if (!this.practice) {
         const bike = r.vehicle.kind === 'bike';
@@ -1033,6 +1039,7 @@ export class Race {
         // A new weight balances the car anew, so this only happens when it changes.
         if (r.vehicle.weight !== weight) r.vehicle.weight = weight;
       }
+      r.vehicle.racing = !!this.practice || (!this.contest && !this.rules);
       r.vehicle.limit = this.rules?.top(r) ?? 1;
       this.hold(r, go);
       this.park(r);

@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { RAM_PLATE, SOFT, SOLID, WINGS, type Fit } from './addons';
+import { JACK, RAM_PLATE, REDLINE, SOFT, SOLID, WINGS, type Fit } from './addons';
 import { BOOST, DOUBLE, GOLD, isDouble } from './boosts';
 import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
@@ -54,6 +54,15 @@ export const SPECS: Record<VehicleKind, Spec> = {
   buggy: { mass: 950, half: v3(0.85, 0.42, 1.8), boxY: 0.25, wheelR: 0.54, wheelX: 1.08, front: 1.55, rear: -1.35, wheelY: -0.34, travel: 0.55, accel: 12.6, vmax: 34, grip: 1.55, tail: 0.68, steer: 0.55, hind: 0, pull: 0, boost: { seconds: 3, top: 1.22 } },
   truck: { mass: 2700, half: v3(1.1, 0.68, 2.45), boxY: 0.62, wheelR: 0.78, wheelX: 1.25, front: 1.62, rear: -1.62, wheelY: -0.42, travel: 0.55, accel: 10.6, vmax: 31, grip: 1.42, tail: 0.6, steer: 0.5, hind: 0, pull: 0.3, boost: { seconds: 4, top: 1.14 } },
   tanker: { mass: 3500, half: v3(1.12, 0.95, 3.2), boxY: 0.9, wheelR: 0.78, wheelX: 1.25, front: 2.25, rear: -2, wheelY: -0.42, travel: 0.55, accel: 9.8, vmax: 29.7, grip: 1.42, tail: 0.66, steer: 0.55, hind: 0.5, pull: 0.3, boost: { seconds: 6, top: 1.2 } },
+};
+
+/** What is different in the car of a race, so that every vehicle can win one. More speed would throw the heavy ones off the big jumps, so they hold the road better instead. */
+export const RACING: Record<VehicleKind, Spec> = {
+  ...SPECS,
+  jeep: { ...SPECS.jeep, accel: 13.4, grip: 1.62 },
+  buggy: { ...SPECS.buggy, vmax: 33.1, grip: 1.48 },
+  truck: { ...SPECS.truck, accel: 12, grip: 1.62, boost: { seconds: 6, top: 1.25 } },
+  tanker: { ...SPECS.tanker, vmax: 30.5, grip: 1.48, boost: { seconds: 6, top: 1.22 } },
 };
 
 /**
@@ -241,7 +250,7 @@ export interface Wheel {
 export class Vehicle {
   /** The numbers of its kind, or those of the chopper. */
   get spec(): Spec {
-    return specOf(this.kind, this.chopper);
+    return this.pro && this.racing ? RACING[this.kind] : specOf(this.kind, this.chopper);
   }
   readonly body: RAPIER.RigidBody;
   readonly wheels: Wheel[] = [];
@@ -356,6 +365,8 @@ export class Vehicle {
   /** For `ride`: how far the rider leans to the left, from -1 to 1, and how far the back should be out, in radians. */
   private lean = 0;
   private swing = 0;
+  /** Whether it has the numbers of `RACING`. The games in an arena do without them. */
+  racing = false;
   /** How heavy the car feels. It counts for `pro` only. */
   get weight(): Weight {
     return this.weighs;
@@ -596,8 +607,8 @@ export class Vehicle {
     const { tyres: shoes } = this;
     /** How slippery it is for soft tyres, from 0 for dry ground to 1. */
     const slick = clamp((1 - soft * ground) / SOFT.from, 0, 1);
-    const dry = (shoes === 'chained' ? chained(soft * ground) : soft * ground) * (shoes === 'solid' ? SOLID.grip : shoes === 'soft' ? 1 - SOFT.lack * slick : 1);
-    const strong = s.accel * (this.fit.body === 'ram' ? RAM_PLATE.pull : 1) * (shoes === 'soft' ? lerp(SOFT.pull, 1, slick) : 1);
+    const dry = (shoes === 'chained' ? chained(soft * ground) : soft * ground) * (shoes === 'solid' ? SOLID.grip : shoes === 'soft' ? lerp(SOFT.grip, 1 - SOFT.lack, slick) : 1);
+    const strong = s.accel * (this.fit.body === 'ram' ? RAM_PLATE.pull : this.fit.body === 'jack' ? JACK.pull : 1) * (shoes === 'soft' ? lerp(SOFT.pull, 1, slick) : 1);
     const bare = !this.oiled ? dry : this.chained ? Math.min(dry, CHAINS.oiled) : soft * Math.min(ground, OILED);
     const gripMul = bare * (feel?.grip ?? 1) * (this.scorched ? SCORCHED.grip : 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
 
@@ -626,7 +637,7 @@ export class Vehicle {
     const k = perWheel * 105;
     const damp = weight.damp.map((d) => perWheel * 2 * d * Math.sqrt(105));
     const lame = this.crewed && !!this.lost;
-    const limp = (lame ? (bike ? LAME.tail : LAME.top) : 1) * (this.flat ? FLAT.top : 1) * (this.dazed ? DAZED.top : 1);
+    const limp = (lame ? (bike ? LAME.tail : LAME.top) : 1) * (this.flat ? FLAT.top : 1) * (this.dazed ? DAZED.top : 1) * (this.heat && !this.lit ? REDLINE.top : 1);
     const sag = gravity / 105;
     this.nitro = Math.max(0, this.nitro - dt);
     this.double = Math.max(0, this.double - dt);

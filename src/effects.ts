@@ -10,6 +10,7 @@ import { dial, screenNow } from './screen';
 import { FairSign } from './fairsign';
 import { TEXT } from './text';
 import { TrainSign } from './trainsign';
+import { roleOf, type Role } from './sim/addons';
 import { TEAMS } from './sim/arena';
 import { HURT } from './heisthud';
 import { SeaSign } from './seasign';
@@ -45,6 +46,13 @@ const DOOMED = 'M29 19a10 10 0 1 1-12 14 10 10 0 0 1 12-14zM19 18l9-10M27 16l9-8
 
 /** What trails behind whoever is infected. */
 const TOXIC: PuffLook = { colour: '#5cff3a', size: 0.7, life: 1.1, alpha: 0.3, grow: 2.2 };
+/** The flames of a boost, dark, bright and hot, for each way to play. */
+const FLAMES: Record<Role | 'plain', [string, string, string]> = {
+  plain: ['#2a7dff', '#59d4ff', '#f2fdff'],
+  smash: ['#ff1c05', '#ff5a24', '#ffe0c0'],
+  race: ['#14b4ff', '#a8f0ff', '#ffffff'],
+  trick: ['#8a1cff', '#d06bff', '#fbe8ff'],
+};
 /** In a heist somebody is right beside a tanker within so many metres, and hears the hits on it within so many. */
 const [BESIDE, HEARD] = [40, 110];
 
@@ -445,6 +453,13 @@ export class Effects {
       this.bang(e.at, this.heard(e, on), on);
     } else if (e.type === 'move') {
       this.moved(e, me, on);
+    } else if (e.type === 'skill') {
+      fx.burst(e.at, this.lean ? 8 : 18, 6, 5, { kind: 'glow', colour: '#ffe36b', size: 0.35, life: 0.6, alpha: 1, grow: -0.4 });
+      if (me && !demo) {
+        this.sound.go();
+        this.shout(WORDS.skill[e.move]);
+        this.chase.jolt(0.35);
+      }
     } else if (e.type === 'struck') {
       this.sound.struck(e.move, this.heard(e, on));
       if (e.move === 'flip' || e.move === 'slam') {
@@ -459,7 +474,7 @@ export class Effects {
       if (me && !demo) this.taunt(this.nameOf(e.by), WORDS.taunt[e.move]);
       if (me || (!demo && e.by === mine)) this.chase.jolt(BURNS.includes(e.move) || e.move === 'oil' ? 0.25 : me ? 0.7 : 0.4);
     } else if (e.type === 'pickup') {
-      const colour = { doom: '#a02bff', charge: '#ff2a1a', gold: '#ffb31a' }[e.what];
+      const colour = { doom: '#a02bff', charge: '#ff2a1a', gold: '#ffb31a', bomb: '#6dff2a' }[e.what];
       fx.burst(e.at, this.lean ? 10 : 24, 6, 5, { kind: 'glow', colour, size: 0.5, life: 0.6, alpha: 1, grow: -0.4 });
       this.sound.boost(this.heard(e, on) * 0.5);
       if (me) this.sound.go();
@@ -521,8 +536,13 @@ export class Effects {
       this.sound.pop(this.heard(e, on));
       if (me) this.chase.jolt(0.5);
     } else if (e.type === 'stall') {
-      fx.burst(add(e.at, v3(0, 0.8, 0)), this.lean ? 8 : 18, 2, 4, { colour: '#4a4340', size: 1.3, life: 1.5, alpha: 0.7, grow: 2.2 });
-      this.sound.pop(this.heard(e, on));
+      // The engine blows.
+      const engine = add(e.at, v3(0, 0.9, 0));
+      fx.burst(engine, this.lean ? 10 : 26, 6, 6, { kind: 'glow', colour: '#ff5a1c', size: 1, life: 0.5, alpha: 1, grow: -0.4 });
+      fx.burst(engine, this.lean ? 6 : 14, 3, 5, { kind: 'glow', colour: '#fff0c0', size: 0.7, life: 0.3, alpha: 1, grow: -0.5 });
+      fx.burst(engine, this.lean ? 8 : 20, 2, 4, { colour: '#1c1816', size: 1.5, life: 1.9, alpha: 0.85, grow: 2.4 });
+      this.sound.blast(this.heard(e, on) * 0.45);
+      if (me) this.chase.jolt(0.6);
     } else if (e.type === 'doused') {
       fx.burst(e.at, this.lean ? 8 : 18, 3, 4, { colour: '#f0fbff', size: 1.4, life: 1.2, alpha: 0.7, grow: 2.2 });
       this.sound.burn(this.heard(e, on) * 0.4);
@@ -627,6 +647,7 @@ export class Effects {
       if (seen) aim.style.transform = `translate(${((this.spot.x * 0.5 + 0.5) * screenNow.wide).toFixed(1)}px, ${((0.5 - this.spot.y * 0.5) * screenNow.high).toFixed(1)}px) scale(${size.toFixed(2)})`;
     }
     aim.classList.toggle('on', seen);
+    aim.classList.toggle('locked', seen && moves.locked(me));
     // In a heist the button asks to be pressed until they have shot once.
     document.body.classList.toggle('aims', seen);
     let chaser = Infinity;
@@ -684,8 +705,8 @@ export class Effects {
       const { pos, rot } = seen(r);
       const speed = Math.abs(v.speed);
       if (v.boosting && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
-        // Flames from the back: blue ones, and gold for the strongest boost.
-        const [dark, bright, hot] = v.blazing ? ['#ff8a00', '#ffd23a', '#fffbe0'] : ['#2a7dff', '#59d4ff', '#f2fdff'];
+        // Flames from the back: gold for the strongest boost, and otherwise in the colour of how they play.
+        const [dark, bright, hot] = v.blazing ? ['#ff8a00', '#ffd23a', '#fffbe0'] : FLAMES[roleOf(v.fit) ?? 'plain'];
         const lv = v.body.linvel();
         const out = v3(lv.x * PACE - v.fwd.x * 9, lv.y * PACE, lv.z * PACE - v.fwd.z * 9);
         const n = Math.ceil(dt * 150);
@@ -695,6 +716,16 @@ export class Effects {
           fx.emit(tail, out, { kind: 'glow', colour: i % 4 < 2 ? dark : bright, size: v.blazing ? 1.2 : 0.95, life: 0.26, alpha: 1, spread: 0.6, grow: -0.6 });
           fx.emit(tail, out, { kind: 'glow', colour: hot, size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
         }
+      }
+      if (v.fit.engine === 'redline' && (v.heat > 0.15 || v.stalled) && camera.position.distanceToSquared(pos as THREE.Vector3) < 80 ** 2) {
+        // The engine glows from red to white, and smokes once it is about to blow.
+        const lv = v.body.linvel();
+        const from = add(pos, rotate(rot, v3(0, v.spec.boxY + v.spec.half.y + 0.1, v.spec.half.z * 0.45)));
+        const heat = v.stalled ? 0 : v.heat;
+        for (let i = dt * (lean ? 40 : 90) * heat; i > Math.random(); i--) {
+          fx.emit(from, v3(lv.x * PACE, lv.y * PACE + 1.5, lv.z * PACE), { kind: 'glow', colour: heat > 0.8 ? '#ffe9b0' : heat > 0.5 ? '#ff7a1c' : '#ff2408', size: 0.5 + heat * 0.8, life: 0.18, alpha: 1, spread: 0.6, grow: -0.4 });
+        }
+        if (heat > 0.6 || v.stalled) for (let i = dt * (lean ? 10 : 22); i > Math.random(); i--) fx.emit(from, v3(lv.x * 0.8, 2.6, lv.z * 0.8), { colour: v.stalled ? '#1c1816' : '#6a625c', size: 0.7, life: 0.9, alpha: 0.7, grow: 1.9, spread: 0.4 });
       }
       if (v.jet && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
         // Two flames point down from the jets.

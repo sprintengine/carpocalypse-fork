@@ -13,7 +13,7 @@ const WET = 0.6;
 function measured(kind: VehicleKind, fit: Fit): Record<Stat, number> {
   const s = SPECS[kind];
   const tyres = alwaysChained(kind) ? undefined : fit.tyres;
-  const hold = (ground: number): number => (tyres === 'chained' ? chained(ground) : tyres === 'solid' ? ground * SOLID.grip : tyres === 'soft' && ground < 1 ? ground * (1 - SOFT.lack) : ground);
+  const hold = (ground: number): number => (tyres === 'chained' ? chained(ground) : tyres === 'solid' ? ground * SOLID.grip : tyres === 'soft' ? ground * (ground < 1 ? 1 - SOFT.lack : SOFT.grip) : ground);
   return {
     speed: s.vmax * (tyres === 'chained' ? chainedTop(kind) : 1),
     pull: s.accel * (tyres === 'soft' ? SOFT.pull : 1) * (fit.body === 'ram' ? RAM_PLATE.pull : 1),

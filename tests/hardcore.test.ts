@@ -199,7 +199,7 @@ test('the news say how many are left, and only a page that was there sees a whee
   const { said, racers } = news();
   expect(said).toEqual([0, ...race.racers.slice(1).map(() => 1)]);
   expect(racers.map((q) => q.moving.falls)).toEqual(race.racers.map((q) => q.falls));
-  expect(racers[0].moving).toMatchObject({ falls: 1, armed: true, gold: false, ghost: false });
+  expect(racers[0].moving).toMatchObject({ falls: 1, armed: false, gold: false, ghost: false });
   const there = new Race(trackOf('canyon'), ['jeep', 'bike'], 5, undefined, undefined, undefined, 'hardcore');
   there.judge = false;
   const page = hardcoreOf(there)!;
