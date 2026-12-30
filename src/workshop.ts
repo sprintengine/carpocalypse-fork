@@ -231,7 +231,7 @@ export class Workshop {
     pay.disabled = short > 0;
     pay.textContent = !testing ? '' : short > 0 ? TEXT.garage.short(cash(short)) : WORDS.buy(cash(COST[testing]));
     // A spare only does something after the pit lane, so there both are the vehicle as it comes out of it.
-    const [was, now] = [gear, then].map((fit) => stats(kind, slot === 'pit' ? swapped(fit) : fit));
+    const [was, now] = [gear, then].map((fit) => stats(kind, slot === 'pit' ? swapped(fit) : fit, mode));
     for (const u of document.querySelectorAll<HTMLElement>('#meters u')) {
       const s = u.dataset.stat as keyof typeof now;
       const more = now[s] - was[s];

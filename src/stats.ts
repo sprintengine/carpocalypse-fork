@@ -1,6 +1,7 @@
 import { againOf, lastsOf, RACK, RAM_PLATE, SOFT, SOLID, WINGS, type Fit } from './sim/addons';
+import type { Mode } from './sim/arena';
 import { MOVES, OTHERS } from './sim/moves';
-import { alwaysChained, chained, chainedTop, KINDS, SPECS, type VehicleKind } from './sim/vehicle';
+import { alwaysChained, chained, chainedTop, KINDS, RACING, SPECS, type Spec, type VehicleKind } from './sim/vehicle';
 
 /** What the bars in the garage compare. */
 export const STATS = ['speed', 'pull', 'grip', 'boost', 'move', 'tough'] as const;
@@ -9,9 +10,12 @@ export type Stat = (typeof STATS)[number];
 /** Half of the way is dry, and the other half is as slippery as wet dirt or snow. */
 const WET = 0.6;
 
+/** The numbers that the vehicles drive with. A plain race and the test yard have their own, as in `race.ts`. */
+const numbers = (mode: Mode): Record<VehicleKind, Spec> => (mode === 'race' || mode === 'test' ? RACING : SPECS);
+
 /** What a vehicle can do with these add-ons, straight from the numbers that it drives with. */
-function measured(kind: VehicleKind, fit: Fit): Record<Stat, number> {
-  const s = SPECS[kind];
+function measured(specs: Record<VehicleKind, Spec>, kind: VehicleKind, fit: Fit): Record<Stat, number> {
+  const s = specs[kind];
   const tyres = alwaysChained(kind) ? undefined : fit.tyres;
   const hold = (ground: number): number => (tyres === 'chained' ? chained(ground) : tyres === 'solid' ? ground * SOLID.grip : tyres === 'soft' ? ground * (ground < 1 ? 1 - SOFT.lack : SOFT.grip) : ground);
   return {
@@ -25,18 +29,19 @@ function measured(kind: VehicleKind, fit: Fit): Record<Stat, number> {
   };
 }
 
-/** From the worst to the best that any vehicle can have. */
-const RANGE = ((): Record<Stat, [number, number]> => {
+/** From the worst to the best that any vehicle can have, with either numbers. */
+const RANGES = new Map([RACING, SPECS].map((specs) => {
   const fits: Fit[] = [{}, { tyres: 'chained' }, { tyres: 'solid', engine: 'charger' }, { tyres: 'soft', engine: 'tank' }, { body: 'ram' }, { body: 'rack', engine: 'charger', move: 'other' }, { engine: 'tank', move: 'other' }];
-  const all = KINDS.flatMap((k) => fits.map((f) => measured(k, f)));
-  return Object.fromEntries(STATS.map((s) => [s, [Math.min(...all.map((m) => m[s])), Math.max(...all.map((m) => m[s]))]])) as Record<Stat, [number, number]>;
-})();
+  const all = KINDS.flatMap((k) => fits.map((f) => measured(specs, k, f)));
+  return [specs, Object.fromEntries(STATS.map((s) => [s, [Math.min(...all.map((m) => m[s])), Math.max(...all.map((m) => m[s]))]])) as Record<Stat, [number, number]>];
+}));
 
-/** How long each bar is, from 10 to 100. */
-export function stats(kind: VehicleKind, fit: Fit = {}): Record<Stat, number> {
-  const m = measured(kind, fit);
+/** How long each bar is, from 10 to 100, in this game. */
+export function stats(kind: VehicleKind, fit: Fit = {}, mode: Mode = 'race'): Record<Stat, number> {
+  const specs = numbers(mode);
+  const m = measured(specs, kind, fit);
   return Object.fromEntries(STATS.map((s) => {
-    const [low, high] = RANGE[s];
+    const [low, high] = RANGES.get(specs)![s];
     return [s, 10 + (90 * (m[s] - low)) / (high - low)];
   })) as Record<Stat, number>;
 }

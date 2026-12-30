@@ -5,7 +5,7 @@ import { trackOf } from '../src/sim/maps';
 import { BARRELS, MOVES, OTHERS, RING, SLAM, waits } from '../src/sim/moves';
 import { DT, initPhysics, Race } from '../src/sim/race';
 import { len } from '../src/sim/vec';
-import { KINDS, type VehicleKind } from '../src/sim/vehicle';
+import { KINDS, RACING, SPECS, type VehicleKind } from '../src/sim/vehicle';
 import { STATS, stats } from '../src/stats';
 import { pair } from './pair';
 
@@ -40,14 +40,21 @@ test('bots pick what suits them: the furious ones attack and the calm ones play 
 });
 
 test('no add-on only has a good side as far as the bars show it, and none raises the top speed', () => {
-  for (const kind of KINDS) {
-    const bare = stats(kind);
+  for (const mode of ['race', 'flags'] as const) for (const kind of KINDS) {
+    const bare = stats(kind, {}, mode);
     for (const s of SLOTS) for (const a of ADDONS_OF[s]) {
-      const now = stats(kind, { [s]: a });
+      const now = stats(kind, { [s]: a }, mode);
       expect(now.speed, a).toBeLessThanOrEqual(bare.speed);
       for (const q of STATS) expect(now[q]).toBeGreaterThanOrEqual(9.9);
       for (const q of STATS) expect(now[q]).toBeLessThanOrEqual(100.1);
     }
+  }
+});
+
+test('the bars of the garage follow the numbers that the vehicles drive with', () => {
+  for (const [mode, specs] of [['race', RACING], ['flags', SPECS]] as const) {
+    const order = (of: (k: VehicleKind) => number): VehicleKind[] => [...KINDS].sort((a, b) => of(a) - of(b));
+    expect(order((k) => stats(k, {}, mode).speed)).toEqual(order((k) => specs[k].vmax));
   }
 });
 
