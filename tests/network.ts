@@ -69,10 +69,8 @@ export function racing(qualities: Quality[], map: MapId = 'canyon', bots?: Bite,
   net.run(1);
   for (const f of friends.slice(1)) f.link.open(friends[0].link.lobby!.code);
   net.run(2);
-  friends[0].link.go();
-  net.run(1);
   for (const f of friends) f.link.ready();
-  net.run(1);
+  net.run(friends.length > 1 ? 6 : 1);
   return { net, friends };
 }
 

@@ -81,10 +81,9 @@ test('friends can pick the mountain for their race', () => {
   const told: Tell[] = [];
   const room = new Room('TEST', 'canyon', () => now);
   const token = room.join((m) => typeof m === 'string' && told.push(JSON.parse(m) as Tell), 'jeep', undefined, () => 'a')!;
-  room.hear(token, { t: 'map', map: 'nowhere' as never });
+  room.hear(token, { t: 'swap', n: 0, map: 'nowhere' as never, mode: 'race' });
   expect(told.filter((m) => m.t === 'room').at(-1)).toMatchObject({ map: 'canyon' });
-  room.hear(token, { t: 'map', map: 'snowpark' });
-  room.hear(token, { t: 'go' });
+  room.hear(token, { t: 'swap', n: 0, map: 'snowpark', mode: 'race' });
   room.hear(token, { t: 'ready' });
   now += 10;
   room.tick();

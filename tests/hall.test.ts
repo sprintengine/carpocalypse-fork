@@ -174,7 +174,8 @@ test('in an open match nobody picks the map alone', () => {
   const { come } = hall();
   const a = come(undefined, { map: 'canyon' });
   a.ask({ t: 'find' });
-  a.ask({ t: 'map', map: 'ember' });
+  a.ask({ t: 'swap', n: 0, map: 'ember', mode: 'flags' });
+  a.ask({ t: 'add', map: 'ember', mode: 'flags' });
   a.ask({ t: 'bots', bots: 'easy' });
   expect(a.room()).toMatchObject({ map: 'canyon', mode: 'race', bots: 'carnage' });
 });
@@ -249,7 +250,6 @@ test('a match is over when everybody has left, and the server only runs so many 
   const { h, come, run } = hall(1);
   const [a, b] = [come('AAA'), come('BBB')];
   for (const p of [a, b]) {
-    p.ask({ t: 'go' });
     p.ask({ t: 'ready' });
   }
   run(4);
@@ -280,8 +280,6 @@ test('a party can leave when one of them has lost the connection in the race, an
   run(21);
   a.ask({ t: 'apart' });
   expect(a.room()).toMatchObject({ match: null, racing: false, kinds: { length: 2 } });
-  a.ask({ t: 'go' });
-  expect(a.room().left).toBe(20_000);
   a.ask({ t: 'find' });
   expect(a.room()).toMatchObject({ match: c.room().match, racing: true });
   expect(a.last('start').seed).toBe(c.last('start').seed);
@@ -295,7 +293,6 @@ test('rooms count for the address of whoever opens them, and one address cannot 
   for (const p of others) {
     p.ask({ t: 'find' });
     p.ask({ t: 'apart' });
-    p.ask({ t: 'go' });
     p.ask({ t: 'ready' });
   }
   host.ask({ t: 'ready' });
@@ -359,8 +356,9 @@ test('everybody sees the pictures of the others, also of somebody who jumps in, 
   expect(b.room().faces).toEqual(['wolf', '']);
   b.ask({ t: 'face', face: 'cat' });
   expect(b.room().faces).toEqual(['wolf', 'cat']);
-  b.ask({ t: 'go' });
-  run(20.1);
+  h.hear(send, { t: 'ready' });
+  b.ask({ t: 'ready' });
+  run(5.1);
   expect(b.last('start').faces).toEqual(['wolf', 'cat']);
   const c = come('MUM');
   c.ask({ t: 'face', face: 'frog' });

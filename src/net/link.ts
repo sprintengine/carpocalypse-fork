@@ -3,6 +3,7 @@ import type { Fit, Fits, Spare } from '../sim/addons';
 import { swapped } from '../sim/pit';
 import type { Gear } from '../sim/gear';
 import type { MapId, Mode } from '../sim/maps';
+import type { Choice } from './ballot';
 import { racing } from '../sim/out';
 import type { Race, Racer } from '../sim/race';
 import type { Award } from '../sim/style';
@@ -53,6 +54,8 @@ const browser = (): Surroundings => ({
 /** This browser's connection to its party, and to the match that the party is in. */
 export class Link {
   lobby: Lobby | null = null;
+  /** What the party has picked for its own room, for when it comes back there from an open match. */
+  private own: { plan: Choice[]; turn: number; bots: Bite } | null = null;
   onRoom: (l: Lobby) => void = () => {};
   /** `late` are the people who have taken over a bot since the start. */
   onStart: (seed: number, kinds: VehicleKind[], you: number, map: MapId, names: string[], gears: Gear[], bots: Bite, late: number[], faces: string[], fuel: number, mode: Mode, fits: Fit[], sides: number[]) => void = () => {};
@@ -158,7 +161,7 @@ export class Link {
       // Whatever this page has said about watching may have got lost.
       this.watched = null;
       const token = (this.code && this.at.kept.getItem(`room-${this.code}`)) || undefined;
-      this.ask({ t: 'join', code: this.code, match: this.lobby?.match ?? undefined, token, kind: this.kind, map: this.lobby?.map ?? this.map, mode: this.lobby?.mode ?? this.mode, bots: this.lobby?.bots ?? this.bots, name: this.name, gear: this.gear, fits: this.fits, face: this.face });
+      this.ask({ t: 'join', code: this.code, match: this.lobby?.match ?? undefined, token, kind: this.kind, map: this.lobby?.map ?? this.map, mode: this.lobby?.mode ?? this.mode, bots: this.lobby?.bots ?? this.bots, ...(this.lobby?.match === null ? { plan: this.own?.plan, turn: this.own?.turn } : {}), name: this.name, gear: this.gear, fits: this.fits, face: this.face });
     };
     ws.onmessage = (e) => {
       if (ws !== this.ws) return;
@@ -202,6 +205,7 @@ export class Link {
     if (m.t === 'room') {
       this.tries = 0;
       this.lobby = m;
+      if (m.match === null) this.own = { plan: m.plan, turn: m.turn, bots: m.bots };
       this.code = m.code;
       if (!m.racing) this.left = null;
       this.kind = m.kinds[m.you];
@@ -291,8 +295,18 @@ export class Link {
     this.ask({ t: 'bots', bots });
   }
 
-  pickMap(map: MapId, mode?: Mode): void {
-    this.ask({ t: 'map', map, mode });
+  /** Puts another game behind the ones that the party plays. */
+  add({ map, mode }: Choice): void {
+    this.ask({ t: 'add', map, mode });
+  }
+
+  /** Puts a game in the place of number `n`. */
+  swap(n: number, { map, mode }: Choice): void {
+    this.ask({ t: 'swap', n, map, mode });
+  }
+
+  cut(n: number): void {
+    this.ask({ t: 'cut', n });
   }
 
   /** Votes for what to play next. */
@@ -304,8 +318,8 @@ export class Link {
     this.ask({ t: 'go' });
   }
 
-  ready(): void {
-    this.ask({ t: 'ready' });
+  ready(on = true): void {
+    this.ask({ t: 'ready', on });
   }
 
   /** Whether this player watches the rest of the race. Call it as often as you like, because the server only hears of it when it changes. */
@@ -323,7 +337,7 @@ export class Link {
 
   /** Takes the party out of the match, back to a room of its own. */
   apart(): void {
-    this.ask({ t: 'apart' });
+    this.ask({ t: 'apart', ...this.own });
   }
 
   /** Takes over a bot in the race that is on. */

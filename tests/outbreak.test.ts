@@ -91,15 +91,15 @@ test('the room keeps what people play beside the map, and falls back when the ma
   expect(open('canyon', 'infected').now()).toEqual(['canyon', 'race']);
 
   const { room, ask, now } = open('frost', 'infected');
-  ask({ t: 'map', map: 'ember' });
+  ask({ t: 'swap', n: 0, map: 'ember', mode: 'infected' });
   expect(now()).toEqual(['ember', 'infected']);
-  ask({ t: 'map', map: 'ember', mode: 'flags' });
+  ask({ t: 'swap', n: 0, map: 'ember', mode: 'flags' });
   expect(now()).toEqual(['ember', 'flags']);
-  ask({ t: 'map', map: 'ember', mode: 'infected' });
-  ask({ t: 'map', map: 'ember', mode: 'chess' });
+  ask({ t: 'swap', n: 0, map: 'ember', mode: 'infected' });
+  ask({ t: 'swap', n: 0, map: 'ember', mode: 'chess' });
   expect(now()).toEqual(['ember', 'flags']);
-  ask({ t: 'map', map: 'ember', mode: 'infected' });
-  ask({ t: 'map', map: 'jungle' });
+  ask({ t: 'swap', n: 0, map: 'ember', mode: 'infected' });
+  ask({ t: 'swap', n: 0, map: 'jungle', mode: 'infected' });
   expect(now()).toEqual(['jungle', 'race']);
   room.close();
 });
@@ -239,10 +239,10 @@ test('over a slow connection a ram at speed infects, and a near miss does not', 
   room.close();
 });
 
-test('a room in which nobody drives gets through a match, and goes on to the next one', () => {
+test('an open match in which nobody drives gets through a match, and goes on to the next one', () => {
   let now = 1000;
   const told: Tell[] = [];
-  const room = new Room('TEST', 'frost', () => now, undefined, undefined, undefined, 'infected');
+  const room = new Room('*ABCDEF', 'frost', () => now, undefined, true, undefined, 'infected');
   const race = (): Race | null => room['race'];
   const token = room.join((d) => typeof d === 'string' && told.push(JSON.parse(d) as Tell), 'jeep', undefined, () => 't')!;
   room.hear(token, { t: 'go' });

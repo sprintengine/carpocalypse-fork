@@ -155,7 +155,7 @@ test('the results leave a moment to press the button, and that is not watching y
     f.link.watch('may');
     f.link.ready();
   }
-  other.net.run(0.5);
+  other.net.run(5.6);
   expect(other.friends.map((f) => f.starts)).toEqual([2, 2]);
 });
 

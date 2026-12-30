@@ -1,4 +1,4 @@
-import { mapAfter, mapsFor, MODES, type MapId, type Mode } from '../sim/maps';
+import { isMap, mapAfter, mapsFor, MODES, modeOn, type MapId, type Mode } from '../sim/maps';
 
 /** A game, and the map that it is played on. */
 export interface Choice { mode: Mode; map: MapId }
@@ -8,6 +8,14 @@ export interface Ballot { choices: Choice[]; votes: number[]; chosen: number | n
 
 /** How many things people can vote for. They have to fit side by side on a phone. */
 const CHOICES = 4;
+
+/** How many games a party can put in a row. */
+export const LONGEST_PLAN = 10;
+/** Makes a list of games fit to play, whatever somebody sent. */
+export function planFrom(list: unknown): Choice[] {
+  if (!Array.isArray(list)) return [];
+  return (list as (Partial<Choice> | null)[]).slice(0, LONGEST_PLAN).flatMap((c) => (c && isMap(c.map) ? [{ mode: modeOn(c.map, c.mode), map: c.map }] : []));
+}
 
 const pick = <T>(all: readonly T[], rand: () => number): T => all[Math.floor(rand() * all.length)];
 function shuffled<T>(all: readonly T[], rand: () => number): T[] {
