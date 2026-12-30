@@ -91,6 +91,8 @@ export class Link {
   /** How long a message takes to the server and back, in milliseconds, and the longest waits for news of the last seconds. */
   private trip: number | null = null;
   private gaps: { at: number; ms: number }[] = [];
+  /** The same for the others in the race, as the server has told it last. */
+  private pings = new Map<number, number | null | undefined>();
   /** The newest message about the race, until the next frame. */
   private latest: News | null = null;
   /** Who had just dropped a bomb in the last message, and when a frame last looked at the news. */
@@ -233,6 +235,8 @@ export class Link {
       // The server knows about it, so it never has to hear of it again.
       if (m.id === this.you) this.pitted = null;
       this.race?.equip(m.id, m.fit, true);
+    } else if (m.t === 'pings') {
+      this.pings = new Map(m.pings.map(([id, ms]) => [id, ms === -1 ? undefined : ms]));
     } else if (m.t === 'playing') {
       this.onPlaying(m.people);
     } else if (m.t === 'sorry') {
@@ -363,6 +367,23 @@ export class Link {
     return { ping: Math.round(this.trip), gap: Math.round(Math.max(now - this.newsAt, ...this.gaps.map((g) => g.ms))) };
   }
 
+  /**
+   * How long a message takes to somebody in the race and back, in milliseconds. It is null while their connection is gone or has gone quiet,
+   * and undefined for bots and while nobody knows it yet.
+   */
+  pingOf(id: number): number | null | undefined {
+    if (!this.race) return undefined;
+    const quiet = this.at.now() - this.newsAt > SILENCE;
+    if (id === this.you) return quiet ? null : this.trip === null ? undefined : Math.round(this.trip);
+    // Without news nobody knows how the others are.
+    return quiet ? undefined : this.pings.get(id);
+  }
+
+  /** Whether the server drives this racer for nobody. It is false until the server has said who is there. */
+  isBot(id: number): boolean {
+    return this.pings.size > 0 && !this.pings.has(id);
+  }
+
   /** Follows the server in this race from now on. */
   follow(race: Race, you: number): void {
     // After a short break this page still has the wheel.
@@ -370,6 +391,7 @@ export class Link {
       this.watched = null;
       this.spell = null;
       this.bombs.clear();
+      this.pings.clear();
     }
     this.race = race;
     this.you = you;

@@ -33,6 +33,8 @@ export class Network {
   private readonly todo: { at: number; n: number; run: () => void }[] = [];
   private n = 0;
   readonly rand = rng(7);
+  /** The pings throw dice of their own. Nothing in a race depends on them, so they must not change how one goes, or a test that needs a certain race finds another. */
+  readonly aside = rng(8);
 
   /** Runs something later, in the order of the clock. */
   later(ms: number, run: () => void): void {
@@ -171,18 +173,18 @@ class FakeSocket {
   }
 
   /** Takes something across, in order. */
-  private carry(way: 'up' | 'down', run: () => void, trips = 1): void {
+  private carry(way: 'up' | 'down', run: () => void, trips = 1, rand = this.friend.net.rand): void {
     const { net, quality: q, dead } = this.friend;
     if (dead) return;
-    const lost = net.rand() < q.loss ? 200 + 2 * q.delay : 0;
-    this.due[way] = Math.max(this.due[way], net.now + q.delay * trips + net.rand() * q.jitter + lost);
+    const lost = rand() < q.loss ? 200 + 2 * q.delay : 0;
+    this.due[way] = Math.max(this.due[way], net.now + q.delay * trips + rand() * q.jitter + lost);
     net.later(this.due[way] - net.now, () => this.friend.dead || run());
   }
 
   private readonly answer: Send = (data) => {
     if (!this.server) return;
     const copy = typeof data === 'string' ? data : data.slice().buffer;
-    this.carry('down', () => this.readyState === OPEN && this.onmessage({ data: copy }));
+    this.carry('down', () => this.readyState === OPEN && this.onmessage({ data: copy }), 1, typeof data === 'string' && data.startsWith('{"t":"pings"') ? this.friend.net.aside : undefined);
   };
 
   send(data: Data): void {

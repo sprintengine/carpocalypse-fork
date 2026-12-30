@@ -25,7 +25,9 @@ import { Menu, type Lobby, type Screen } from './menu';
 import { Minimap } from './minimap';
 import { RACES } from './music';
 import { choicesAfter, type Choice } from './net/ballot';
+import { Leaderboard } from './leaderboard';
 import { Link } from './net/link';
+import { Alarm } from './net/signal';
 import { BUILD, isKind, type Watching } from './net/wire';
 import { BUTTON } from './pad';
 import { PadMenu } from './padmenu';
@@ -366,6 +368,9 @@ const BUILDS = 10;
 const BACK = 15;
 /** Whether the link to the room is broken at the moment. */
 let lost = false;
+/** Whether that has gone on for long enough to say so. */
+let alarmed = false;
+const alarm = new Alarm();
 let podium: Podium | null = null;
 /** The awards that the server gave out. This page works them out when no server runs the race. */
 let given: Award[] | null = null;
@@ -691,7 +696,8 @@ function meet(code?: string, seeking = false): void {
   lost = false;
   link.onLost = () => {
     lost = true;
-    say(ROOM.reconnecting);
+    // Something else may have been said since the last try.
+    if (alarmed) say(ROOM.reconnecting);
   };
   link.onRoom = (l) => {
     if (outdated(l.code, l.build)) {
@@ -900,6 +906,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 effects.onRound = () => mark();
 const minimap = new Minimap($('#map'));
 const hud = new Hud(sound, minimap, nameOf, faceOf);
+const leaders = new Leaderboard(nameOf, faceOf);
 /** What the screen shows of a race. Call it only while there is one. */
 const showing = (): Playing => ({ stage, race: race!, actors: actors!, mine, eye: watch?.at ?? mine, board, teams, plague, last: rolling, hunt, convoy: crew, heist, demo: !!director, after: paid });
 
@@ -1138,7 +1145,7 @@ function upcoming(now: number, dt: number): void {
   const watched = done && link?.following && menu.lobby?.racing ? watchers(menu.lobby) : '';
   const name = next && ROOM.match(next.mode === raced.mode ? null : TEXT.games[next.mode].name, MAPS[next.map].name);
   const text = left !== null ? AFTER.nextIn(name ?? AFTER.nextGame, Math.ceil(left)) : !done ? '' : link && menu.lobby?.racing && !link.following ? missed(menu.lobby) : watched ? watched : name ? AFTER.isNext(name) : '';
-  set('#next', !(link && lost) ? text : done ? ROOM.reconnecting : '');
+  set('#next', !alarmed ? text : done ? ROOM.reconnecting : '');
   $('#next').classList.toggle('waits', !!watched);
   if (left !== null && Math.ceil(left) !== lastLeft) {
     lastLeft = Math.ceil(left);
@@ -1300,7 +1307,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.code === 'Escape') return;
   if (e.code === 'Enter' && !$('#rerun').hidden) press('#rerun', e);
   else if ((e.code === 'Enter' || e.code === 'Backspace') && !$('#done').hidden) press('#done', e);
-  else if (actionOf(input.bindings.keys, e.code) !== 'view') another(e);
+  else if (!['view', 'board'].includes(actionOf(input.bindings.keys, e.code) ?? '')) another(e);
 });
 $('#rerun').addEventListener('click', () => {
   if (current !== 'race' || !race || !settledIn()) return;
@@ -1471,13 +1478,16 @@ function frame(now: number): void {
   const dt = Math.min(0.1, real);
   last = now;
   input.poll(now);
+  const worse = alarm.tick(!!link && lost, current === 'race', Math.min(1, real));
+  if (worse && !alarmed) say(ROOM.reconnecting);
+  alarmed = worse;
   if (input.pad.hits.size || input.pad.step.x || input.pad.step.y) touched = Math.max(touched, now);
   // Chrome lets a gamepad start the sound. Other browsers wait for a tap or a key.
   if (input.pad.hits.size) sound.start();
   // The two buttons that open something do so here as well.
   if (input.pad.hits.has(BUTTON.A) && !$('#rerun').hidden) press('#rerun');
   else if (input.pad.hits.has(BUTTON.B) && !$('#done').hidden) press('#done');
-  else if ([...input.pad.hits].some((b) => isButton(b) && b !== input.bindings.pad.view)) another();
+  else if ([...input.pad.hits].some((b) => isButton(b) && b !== input.bindings.pad.view && b !== input.bindings.pad.board)) another();
   const was = current;
   // Nobody can see what the buttons would press behind the loading screen.
   if (!loading()) padMenu.tick(current, now);
@@ -1570,6 +1580,7 @@ function frame(now: number): void {
     pits?.tick(!!race.pits?.busy(me), race.time);
     race.events = [];
     if (!podium) hud.tick(showing());
+    leaders.tick(race, mine, link?.following ? link : null, input.board && current === 'race' && !podium && !upright, now);
     if (!podium) hunt?.tick(showing(), camera);
     // Whoever watches hears the one that they see.
     const heard = race.racers[watch?.at ?? mine];

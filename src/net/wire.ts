@@ -87,6 +87,8 @@ export type Tell =
   | { t: 'late'; id: number; name: string; face: Face | ''; fit: Fit }
   /** The pit lane has changed what is fitted to a vehicle. */
   | { t: 'fit'; id: number; fit: Fit }
+  /** How long a message takes to each of the people in the race and back, in milliseconds, by their number on the grid. It is null while nothing comes from them, and -1 while it is not known yet. */
+  | { t: 'pings'; pings: [id: number, ms: number | null][] }
   /** How many people are in open matches, for everybody who is not. */
   | { t: 'playing'; people: number }
   /** The party could not go to a match, and stays where it is. */

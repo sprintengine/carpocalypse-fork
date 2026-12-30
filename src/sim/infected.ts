@@ -294,10 +294,14 @@ export class Infected extends Contest {
 
   /** The match is over, and whoever has the most points comes first. */
   private finish(): void {
-    const { racers, time } = this.race;
+    const { time } = this.race;
     this.overAt = time;
+    this.ranking.forEach((r, i) => Object.assign(r, { place: i + 1, finishedAt: time }));
+  }
+
+  override get ranking(): readonly Racer[] {
     const points = (r: Racer): number => pointsOf(this.patients[r.id]);
-    [...racers].sort((a, b) => points(b) - points(a) || a.id - b.id).forEach((r, i) => Object.assign(r, { place: i + 1, finishedAt: time }));
+    return [...this.race.racers].sort((a, b) => points(b) - points(a) || a.id - b.id);
   }
 
   get state(): Outbreak {
