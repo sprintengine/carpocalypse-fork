@@ -65,8 +65,8 @@ const NEAR = { body: 30, wheels: 14 };
  * rider takes back.
  */
 const LEAN = { most: [0.1], force: [26, 16], level: 0.7, quick: [8, 12], rider: [0.35, 0.35], deep: 0.5, less: 0.15, hop: 0.2 };
-/** How high the seat of the bike is, and that of the chopper, in metres above its middle. */
-const HIPS = [0.72, 0.42];
+/** How high the seat of the bike is, in metres above its middle, and that of the others. */
+const HIPS = { bike: 0.72, chopper: 0.42, black: 0.42, superbike: 0.52, warhog: 0.5, hellhound: 0.52 };
 const GREEN = new THREE.Color(SICK);
 const side = new THREE.Vector3();
 /** Leans something to the side around a point that is `y` metres above its middle. */
@@ -111,7 +111,7 @@ export class Actors {
     const model = buildVehicle(kind, r.colour, this.wears(r.id), !!this.lives);
     const under = new THREE.Mesh(flat, underneath.clone());
     this.group.add(model.root, under);
-    const seated = kind === 'bike' ? buildSeatedRider(r.colour, r.vehicle.chopper, model.ill) : null;
+    const seated = kind === 'bike' ? buildSeatedRider(r.colour, r.vehicle.frame, model.ill) : null;
     if (seated) model.tilt.add(seated);
     const casters: Actor['casters'] = { body: [], wheels: [] };
     const find = (o: THREE.Object3D, wheel: boolean): void => {
@@ -382,7 +382,7 @@ export class Actors {
     const { tilt, wheels } = a.model;
     pivot(tilt, a.lean, (wheels[0].mount.position.y + wheels[1].mount.position.y) / 2 - v.spec.wheelR);
     // The rider leans less than the bike does.
-    if (a.seated) pivot(a.seated, -a.lean * LEAN.rider[own], HIPS[Number(v.chopper)]);
+    if (a.seated) pivot(a.seated, -a.lean * LEAN.rider[own], HIPS[v.frame ?? 'bike']);
   }
 
   /** Lets the wheels go that have just come off, and hides them on the vehicle. */

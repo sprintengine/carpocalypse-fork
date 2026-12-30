@@ -5,6 +5,7 @@ import { Kit, mat, sides, type XYZ } from '../kit';
 import type { Role } from '../../sim/addons';
 import { fitOut, ramPlate } from './addons';
 import { BACK as REAR } from './chopper';
+import type { RideName } from './rides';
 import { markOf, type Livery } from './livery';
 import { BODY, chain, hazard, IRON, onSide, PIPE, skull, spike, wheelOf } from './parts';
 
@@ -302,6 +303,37 @@ export function dressFork(k: Kit, gear: Gear, look: Livery): Kit {
   if (gear.trophy === 'skull') skull(k, [0, 1.0, 0.02], 0.4, 1, BONE);
   if (gear.trophy === 'horns') bull(k, [0, 1.12, -0.14], 0.26);
   return k;
+}
+
+/**
+ * Where the parts of the bike go on the other bikes. What turns with the handlebars moves up and forwards by this much: the shield that their face
+ * looks through, the other things in front, the ram and the trophy. What is on the sides stands `wide` times as far out, and moves too, and what is on the tail also leans back.
+ */
+const MOVED: Record<RideName, Record<'bar' | 'nose' | 'ram' | 'trophy' | 'plates' | 'chains', [up: number, ahead: number]> & { wide: number; tail: XYZ; flag: XYZ }> = {
+  superbike: { bar: [-0.2, 0.12], nose: [-0.02, 0.3], ram: [-0.1, 0.24], trophy: [-0.1, -0.08], wide: 1.28, plates: [-0.14, 0.02], chains: [-0.14, 0.02], tail: [-0.1, 0, 0.42], flag: [0, 0.7, -1.02] },
+  warhog: { bar: [-0.16, 0.16], nose: [-0.06, 0.1], ram: [-0.1, 0.06], trophy: [-0.1, 0.04], wide: 1.5, plates: [0.22, 0], chains: [0, 0], tail: [-0.27, -0.08, -0.3], flag: [0, 0.3, -1.12] },
+  hellhound: { bar: [-0.22, 0.2], nose: [-0.02, 0.36], ram: [-0.1, 0.3], trophy: [-0.12, 0], wide: 1.42, plates: [-0.12, -0.04], chains: [-0.1, 0], tail: [-0.2, 0.06, 0.55], flag: [0, 0.66, -1.08] },
+};
+
+/** The same for the other bikes. */
+export function dressRide(k: Kit, on: RideName, gear: Dressed, look: Livery): Kit {
+  const { wide, plates, chains, tail, flag: at } = MOVED[on];
+  const mark = markOf(look);
+  fitOut(k, on, gear, mark);
+  const [y, z] = gear.sides === 'plates' ? plates : chains;
+  k.placed(mat([0, y, z]).scale(new THREE.Vector3(wide, 1, 1)), () => dressBike(k, { sides: gear.sides, fury: gear.fury }, mark));
+  if (gear.top === 'flag') flag(k, at, 1.35, mark);
+  // The tail leans back round its front end.
+  else if (gear.top) k.placed(mat([0, 0.68 + tail[0], -0.76 + tail[1]], [tail[2], 0, 0]).multiply(mat([0, -0.68, 0.76])), () => dressBike(k, { top: gear.top }, mark));
+  return k;
+}
+
+/** What turns with their handlebars. The middle of the front wheel is at zero. */
+export function dressRideFork(k: Kit, on: RideName, { front: what, body, trophy }: Outfit, look: Livery): Kit {
+  const moved = MOVED[on];
+  const put = ([y, z]: [number, number], gear: Outfit): Kit => k.placed(mat([0, y, z]), () => dressFork(k, gear, look));
+  put(moved[body === 'ram' ? 'ram' : what === 'bar' ? 'bar' : 'nose'], { front: what, body });
+  return put(moved.trophy, { trophy });
 }
 
 /** The same for the chopper. What fits on its long mudguard and between its pipes is another set, and nothing on it is small. */

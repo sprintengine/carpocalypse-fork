@@ -1,12 +1,12 @@
 import { fitFrom, type Fit } from './addons';
 
-/** What is bolted to a vehicle for its looks, one thing for each place. The `frame` is another bike, with chrome or all in black, and nobody sees it on anything else. What changes how it drives is in `addons.ts`. */
+/** What is bolted to a vehicle for its looks, one thing for each place. The `frame` is another bike, and nobody sees it on anything else. What changes how it drives is in `addons.ts`. */
 export const PARTS_OF = {
   front: ['bar', 'wedge', 'plough'],
   sides: ['plates', 'chains', 'saws'],
   top: ['flag', 'spikes', 'claws'],
   trophy: ['horns', 'skull'],
-  frame: ['chopper', 'black'],
+  frame: ['chopper', 'black', 'superbike', 'warhog', 'hellhound'],
 } as const;
 export type Place = keyof typeof PARTS_OF;
 export type Looks = { [P in Place]?: (typeof PARTS_OF)[P][number] };
@@ -15,6 +15,7 @@ export type Gear = Looks & Fit;
 /** What a vehicle wears: the parts, and even more chains and spikes on the angriest bots. */
 export type Outfit = Gear & { fury?: boolean };
 export type PartName = (typeof PARTS_OF)[Place][number];
+export type Frame = NonNullable<Looks['frame']>;
 export const PLACES = Object.keys(PARTS_OF) as Place[];
 
 /** What each bot wears. The angrier they are, the more is bolted on, and no two of them look alike. Only the furious ones have `fury`, which nobody can buy. */
@@ -22,7 +23,7 @@ const WORN: Outfit[] = [
   { front: 'bar', sides: 'chains' }, { front: 'wedge', sides: 'plates', top: 'flag' },
   { front: 'wedge', sides: 'chains', top: 'spikes', trophy: 'skull', fury: true }, { front: 'bar', sides: 'saws', top: 'claws', trophy: 'skull', fury: true },
   { front: 'plough', sides: 'chains', top: 'spikes', trophy: 'skull', fury: true }, { front: 'plough', sides: 'chains', top: 'claws', trophy: 'horns', fury: true },
-  { front: 'plough', sides: 'chains', top: 'claws', trophy: 'horns', frame: 'chopper', fury: true }, { front: 'wedge', sides: 'chains', top: 'spikes', trophy: 'horns', frame: 'black', fury: true },
+  { front: 'plough', sides: 'chains', top: 'claws', trophy: 'horns', fury: true }, { front: 'wedge', sides: 'chains', top: 'spikes', trophy: 'horns', fury: true },
   { front: 'bar' }, { top: 'flag' },
   { front: 'wedge', sides: 'saws', top: 'spikes', trophy: 'horns', fury: true }, { front: 'plough', sides: 'chains', top: 'spikes', trophy: 'horns', fury: true },
   { front: 'bar', top: 'flag' }, { front: 'plough', sides: 'plates' },
@@ -31,6 +32,19 @@ const WORN: Outfit[] = [
   { front: 'plough', sides: 'saws', top: 'claws', trophy: 'skull', fury: true }, { sides: 'plates', top: 'flag' },
 ];
 export const gearOf = (id: number): Outfit => WORN[id % WORN.length];
+
+/** The bikes that the four bots on one turn up with. They have a new one in every race, and never two of the same. The furious ones come first, and never ride the plain one. */
+const STABLE: Record<number, (Frame | undefined)[]> = {
+  6: ['hellhound', 'chopper', 'warhog', 'superbike'],
+  7: ['black', 'hellhound', 'superbike', 'black'],
+  14: ['superbike', 'warhog', undefined, 'hellhound'],
+  15: ['warhog', 'superbike', 'hellhound', undefined],
+};
+/** The same with the bike that this one rides in the race with this number. */
+export const riddenBy = (id: number, race: number): Outfit => {
+  const frame = STABLE[id % WORN.length]?.[Math.abs(Math.floor(race)) % 4];
+  return frame ? { ...gearOf(id), frame } : gearOf(id);
+};
 
 /** The parts without the add-ons. They fit every vehicle. */
 export const looksOf = (gear: Gear): Looks => Object.fromEntries(PLACES.flatMap((p) => (gear[p] ? [[p, gear[p]]] : []))) as Looks;

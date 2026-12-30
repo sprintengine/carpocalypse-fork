@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Addon, Role } from '../../sim/addons';
-import { specOf, type VehicleKind } from '../../sim/vehicle';
+import type { Frame } from '../../sim/gear';
+import { KINDS, specOf, type VehicleKind } from '../../sim/vehicle';
 import { Kit, mat, sides, type XYZ } from '../kit';
 import { BODY, DARK, hazard, IRON, PIPE, TYRE_W, wheelOf } from './parts';
 
@@ -115,7 +116,7 @@ const jack: Build = (k) => {
 
 const BUILD: Partial<Record<Addon, Build>> = { charger, tank, daredevil, redline, rack, wings, magnet, jack };
 
-type Shape = VehicleKind | 'chopper';
+type Shape = VehicleKind | Exclude<Frame, 'black'>;
 /** Where the engine parts and the body parts go on each vehicle, how large they are there, and how far they lean back. The bike has the engine parts on both sides. */
 const SPOTS: Record<Shape, { engine: { at: XYZ; size: number; lean?: number }; body: { at: XYZ; size: number; lean?: number } }> = {
   jeep: { engine: { at: [0, 0.86, 1.02], size: 0.72 }, body: { at: [0, 1.52, -1.2], size: 1 } },
@@ -124,6 +125,9 @@ const SPOTS: Record<Shape, { engine: { at: XYZ; size: number; lean?: number }; b
   tanker: { engine: { at: [0, 2.14, -0.35], size: 1.05 }, body: { at: [0, 2.16, -2.3], size: 1.3 } },
   bike: { engine: { at: [0.17, -0.06, 0.12], size: 0.36 }, body: { at: [0, 0.66, -0.86], size: 0.56 } },
   chopper: { engine: { at: [0.18, -0.1, 0.2], size: 0.38 }, body: { at: [0, 0.6, -1.2], size: 0.56 } },
+  superbike: { engine: { at: [0.22, -0.2, 0.08], size: 0.34 }, body: { at: [0, 0.64, -0.92], size: 0.56 } },
+  warhog: { engine: { at: [0.3, -0.32, 0.12], size: 0.38 }, body: { at: [0, 0.4, -0.98], size: 0.6 } },
+  hellhound: { engine: { at: [0.24, -0.24, 0.08], size: 0.38 }, body: { at: [0, 0.66, -0.92], size: 0.56 } },
 };
 
 /** What glows on a vehicle for each way to play it: red heat, cold light and a poisonous violet. */
@@ -140,7 +144,13 @@ const FLANK: Record<Shape, { x: number; y: number; z: number; long: number; tall
   tanker: { x: 1.07, y: 0.7, z: 1.1, long: 1.4, tall: 0.6 },
   bike: { x: 0.24, y: 0.3, z: 0.1, long: 0.6, tall: 0.24 },
   chopper: { x: 0.27, y: 0.24, z: 0.1, long: 0.7, tall: 0.24 },
+  superbike: { x: 0.285, y: 0.06, z: 0.2, long: 0.4, tall: 0.24 },
+  warhog: { x: 0.34, y: 0.46, z: 0.2, long: 0.5, tall: 0.18 },
+  hellhound: { x: 0.31, y: -0.02, z: 0.1, long: 0.62, tall: 0.24 },
 };
+
+/** Where the pipes of these end. */
+const ENDS: Partial<Record<Shape, XYZ>> = { superbike: [0.24, 0.52, -1.06], warhog: [0.44, -0.3, -1.06], hellhound: [0.3, 0.7, -1.08] };
 
 /** Shows from every side how somebody plays: hot gashes, a long line of light or rings, and an engine and pipes that glow. The shapes differ too, for whoever cannot tell the colours apart. */
 function stoke(k: Kit, shape: Shape, role: Role): void {
@@ -148,7 +158,8 @@ function stoke(k: Kit, shape: Shape, role: Role): void {
   const { at: [ex, ey, ez], size, lean = 0 } = SPOTS[shape].engine;
   for (const s of ex ? [1, -1] : [1]) k.box([ex ? 0.05 : size * 1.02, size * 0.09, size * 0.8], [s * ex, ey + size * (shape === 'buggy' ? 0.14 : 0.05), ez], hot, 'glow', [lean, 0, 0], 0);
   const { x, y, z, long, tall } = FLANK[shape];
-  const kind: VehicleKind = shape === 'chopper' ? 'bike' : shape;
+  const end = ENDS[shape];
+  const kind = (KINDS as string[]).includes(shape) ? (shape as VehicleKind) : 'bike';
   const { half, boxY } = specOf(kind, shape === 'chopper');
   const thin = tall * 0.13;
   for (const s of [-1, 1]) {
@@ -169,7 +180,7 @@ function stoke(k: Kit, shape: Shape, role: Role): void {
     const wide = kind === 'bike' ? 0.12 : half.x * 0.5;
     const r = kind === 'bike' ? 0.06 : 0.13;
     // The bed of the truck is longer than what the physics know of it.
-    const back: XYZ = [s * wide, boxY - 0.12, shape === 'truck' ? -3.02 : -half.z - 0.08];
+    const back: XYZ = end ? [s * end[0], end[1], end[2]] : [s * wide, boxY - 0.12, shape === 'truck' ? -3.02 : -half.z - 0.08];
     k.cyl(r * 1.25, 0.3, back, PIPE, 'iron', [Math.PI / 2, 0, 0], 14);
     k.add(new THREE.TorusGeometry(r, r * 0.3, sides(6), sides(16)), hot, 'glow', mat([back[0], back[1], back[2] - 0.15]));
     k.cyl(r * 0.8, 0.03, [back[0], back[1], back[2] - 0.15], role === 'race' ? hot : core, 'glow', [Math.PI / 2, 0, 0], 12);

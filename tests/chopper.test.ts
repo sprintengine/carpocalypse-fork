@@ -17,7 +17,7 @@ function ride(chopper: boolean, fast: number, seconds: number, c: Partial<Contro
   world.timestep = DT;
   world.createCollider(RAPIER.ColliderDesc.cuboid(3000, 1, 3000).setTranslation(0, 9, 0).setCollisionGroups(G_WORLD));
   const flat = { map: { arena: {} }, lavaAt: () => -99, heightAt: () => 10, deckAt: () => null, maskAt: (_x: number, _z: number, i: number) => (i ? 0 : 1), tyresAt: () => ({ grip: 1, top: 1 }) };
-  const v = new Vehicle(RAPIER, world, flat as unknown as Track, 'bike', v3(0, 11, 0), 0, chopper);
+  const v = new Vehicle(RAPIER, world, flat as unknown as Track, 'bike', v3(0, 11, 0), 0, chopper ? 'chopper' : undefined);
   if (person) [v.ride, v.weight] = [RIDE, SADDLE];
   let [turned, up, last, wheel] = [0, 1, 0, 0];
   const go = (n: number, d: Partial<Controls>): void => {
@@ -61,10 +61,10 @@ test('the chopper is as fast as the bike and goes round bends as well, for peopl
   }
 });
 
-test('Roxy and Crow ride choppers, and the other two bikes stay as they were', () => {
-  const race = new Race(trackOf('canyon'), ['jeep'], 3);
-  expect(race.racers.filter((r) => r.vehicle.chopper).map((r) => r.mind!.name)).toEqual(['Roxy Riot', 'Carrion Crow']);
-  expect(race.racers.filter((r) => r.vehicle.kind === 'bike' && !r.vehicle.chopper).map((r) => r.mind!.name)).toEqual(['Feather', 'Slippery Pickles']);
+test('only the choppers have another shape, and the other bikes that people and bots have drive like the usual one', () => {
+  const race = new Race(trackOf('canyon'), ['bike', 'bike', 'bike', 'bike'], 3, undefined, undefined, undefined, undefined, undefined, [{ frame: 'superbike' }, { frame: 'warhog' }, { frame: 'hellhound' }, { frame: 'chopper' }]);
+  expect(race.racers.slice(0, 4).map((r) => r.vehicle.spec)).toEqual([SPECS.bike, SPECS.bike, SPECS.bike, CHOPPER]);
+  for (const r of race.racers) if (r.mind?.kind === 'bike') expect(r.vehicle.frame).toBe(race.outfitOf(r.id).frame);
   race.dispose();
 });
 
@@ -79,10 +79,10 @@ test('whoever has the chopper gets it on the bike only, and gets it back when th
   race.dispose();
 });
 
-test('the server and every screen know who rides a chopper', () => {
-  const { net, friends } = racing([HOME, HOME], 'canyon', undefined, undefined, [['bike', { frame: 'black' }], ['bike', {}]]);
-  const who = (race: Race): boolean[] => race.racers.map((r) => r.vehicle.chopper);
+test('the server and every screen know who rides which bike', () => {
+  const { net, friends } = racing([HOME, HOME], 'canyon', undefined, undefined, [['bike', { frame: 'black' }], ['bike', { frame: 'hellhound' }]]);
+  const who = (race: Race): unknown[] => race.racers.map((r) => r.vehicle.frame);
   const server = who([...net.rooms.values()][0]['race']!);
-  expect(server.slice(0, 2)).toEqual([true, false]);
+  expect(server.slice(0, 2)).toEqual(['black', 'hellhound']);
   for (const f of friends) expect(who(f.race!)).toEqual(server);
 });
