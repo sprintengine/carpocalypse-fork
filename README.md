@@ -122,7 +122,7 @@ missile that turns after whoever is ahead, and a bracket shows who that is. A hi
 in front of it into the air. The jets of the Banshee lift it over other vehicles. The Reaper dashes off and leaves a trail of fire. It sets your
 tyres alight, which is slow, and after a second and a half they pop. Flat tyres hold badly for six seconds. No fire does anything to the wheels of a Reaper. The Juggernaut opens the valve of its tank, and whoever follows it into the oil slides as on ice until it has
 worn off, or until a river washes it off. Fire and burning tyres set oil alight, and then the whole trail burns for six seconds. Water puts burning tyres out,
-and whoever gets there in time keeps them. When a missile is after you, the screen says so. A sharp bend, a wall between you or a jump gets rid of it.
+and whoever gets there in time keeps them. When a missile is after you, a red sign flashes. A sharp bend, a wall between you or a jump gets rid of it.
 
 In a race, things hang over the road that anybody can pick up, and each goes to only one driver. Whoever is in first place gets none of them, and they look dim to them. The red flash of lightning fills up your special
 move at once, and is back after seven seconds. The violet rock is rarer, and it is a disaster that you can call down on whoever leads: a rockslide in Red
@@ -259,7 +259,7 @@ A tanker has 410 health. A rocket takes 45 of it, and is ready again after 6 sec
 A ram costs health too, more from the side and from behind than on the armoured nose, and so does a bomb. Being put back on the road costs a tenth, whether the tanker fell off, lies on its roof or got nowhere for seven seconds.
 It smokes from half on and burns from a quarter on. When it blows up, its own team sees that in slow motion while the game goes on, and so does a jeep right beside it, once in a round. The driver has only the boost and the oil. A warning tells of each rocket that comes. Oil that was dropped just before stops it, and the boost gets away from one that comes from far.
 
-All vehicles have the colour of their team. Teammates have a round disc with their name above them and a white edge on the small map, and the others have a triangle. Before each round the camera shows the own tanker and flies back to the own vehicle, while one order in big words says what to do.
+All vehicles have the colour of their team. Teammates have a round disc with their name above them and a white edge on the small map, and the others have a triangle. Before each round the camera shows the own tanker and flies back to the own vehicle.
 At the top there is a bar for each tanker with its health, in the order in which they lead, and below it a light for each round that its team has won. On the small map all of them are large.
 Jeeps see a sign with a tanker over their own one when it is far away, and a target with the distance over the others. The driver also sees an arrow to the next green light.
 After each round a table says which team has won and why, how it stands, and who drives next.
@@ -421,7 +421,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   Everything else follows from how far everybody is, so it needs no messages of its own. `rejoin.ts` finds a safe and free place beside a teammate. `src/convoyhud.ts` shows the teammates and the results,
   and `src/render/crew.ts` draws the rings and the hose. `nap.ts` notices that nobody is at the page any more.
 - `src/sim/heist.ts` holds the rules of Tanker Heist, and all its numbers. `tank.ts` is what it knows about each of the four tankers. `haul.ts` knows their way and where a jeep can come back, `ambush.ts` decides which bots attack and drives them, and `escorts.ts` drives those that protect their tanker. `shove.ts` lets a team push its own tanker without hurting it, and keeps everybody else from helping it. `crew.ts` makes the teams, as in Convoy. Where the way starts, its checkpoints and the zone
-  stand with the map, under `haul`. The computer of the driver counts how often the tanker was put back, and the server decides everything else. `src/heisthud.ts` shows the bars, the signs, the words and the results, `src/opening.ts` shows the own tanker before each round, `src/render/haul.ts` draws
+  stand with the map, under `haul`. The computer of the driver counts how often the tanker was put back, and the server decides everything else. `src/heisthud.ts` shows the bars, the signs and the results, `src/opening.ts` shows the own tanker before each round, `src/render/haul.ts` draws
   the walls of light and the arrows at the back of the tanker, and `src/slow.ts` moves the camera for the explosion. `seated.ts` is what it shares with Convoy: a bot that takes over from whoever is not there.
 - `src/sim/moves.ts` holds the special moves, and `src/render/moves.ts` draws the missiles, the fire and the bumper. `src/render/oil.ts` lays
   the oil over the ground, which stays there for 30 seconds.
@@ -437,7 +437,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/hud.ts` shows the place, the lap, the speed and the countdown, and afterwards the results.
 - `src/minimap.ts` draws the small map in the corner.
 - `src/chase.ts` moves the camera behind the vehicle that somebody drives.
-- `src/effects.ts` shows and plays what happens in a race: dust, sparks, crashes, warnings and taunts.
+- `src/effects.ts` shows and plays what happens in a race: dust, sparks, crashes and warnings.
 - `src/playing.ts` names what everything that shows a race gets to know about it.
 - `src/render/discs.ts` draws the discs and the names over the vehicles.
 - `src/sim/maps/` holds the maps. Its `README.md` says how to make one: roads that split, bridges, jumps, lava and slippery ground.
