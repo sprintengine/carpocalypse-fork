@@ -9,10 +9,14 @@ const WAIT = { first: 10_000, most: 160_000 };
 
 /**
  * Whether this is the graphics card of a desktop computer, which has fans and no battery. The names are those that browsers
- * tell. Laptops, phones and everything unknown are none, and neither is the graphics part of a processor.
+ * tell. Laptops, phones and everything unknown are none, and neither is the graphics part of a processor. Some older laptops do not say so in the name, and Firefox gives all large cards the same
+ * one, so `onBattery` below looks for more.
  */
 export const isDesktopCard = (name: string): boolean =>
   /\b[RG]TX \d{3,4}\b|\bRadeon(\(TM\))? RX \d{3,4}\b|\bArc(\(TM\))? [AB]\d{3}\b/i.test(name) && !/laptop|mobile|max-q/i.test(name);
+
+/** Whether the machine has a battery in use. A desktop computer says that it is full and charging, and so does a laptop that is full and plugged in. */
+export const onBattery = ({ charging, level }: { charging: boolean; level: number }): boolean => !charging || level < 1;
 
 /**
  * Decides which steps of the screen get a new picture. Many screens show 120 or more per second, and drawing them all makes
@@ -37,7 +41,7 @@ export class Cadence {
   private wait = WAIT.first;
   private since = 0;
 
-  constructor(private readonly strong = false) {}
+  constructor(public strong = false) {}
 
   /** Something else is drawn from now on, so what was too much before says nothing. */
   again(): void {

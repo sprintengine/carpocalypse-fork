@@ -2,7 +2,7 @@ import '@fontsource/barlow-condensed/latin-600-italic.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import * as THREE from 'three';
 import { Sound } from './audio';
-import { Cadence, isDesktopCard } from './cadence';
+import { Cadence, isDesktopCard, onBattery } from './cadence';
 import { Chase } from './chase';
 import { earned, Garage } from './garage';
 import type { ArenaHud } from './arenahud';
@@ -1729,6 +1729,13 @@ function cardName(): string {
   return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
 }
 const cadence = new Cadence(!phone && isDesktopCard(cardName()));
+// Only some browsers tell about the battery. One look is not enough, because somebody may pull the plug.
+type Battery = EventTarget & { charging: boolean; level: number };
+if (cadence.strong) void (navigator as { getBattery?: () => Promise<Battery> }).getBattery?.().then((battery) => {
+  const look = (): void => void (cadence.strong &&= !onBattery(battery));
+  for (const type of ['chargingchange', 'levelchange']) battery.addEventListener(type, look);
+  look();
+}).catch(() => {});
 function frame(now: number): void {
   requestAnimationFrame(frame);
   const rests = resting(now);

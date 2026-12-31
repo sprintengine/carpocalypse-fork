@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { Cadence, isDesktopCard } from '../src/cadence';
+import { Cadence, isDesktopCard, onBattery } from '../src/cadence';
 
 /** How many pictures there are in a second, and the shortest and the longest time between two of them in steps of the screen. */
 function run(screen: number, most: number, step = (i: number): number => (i * 1000) / screen): [pictures: number, least: number, longest: number] {
@@ -93,4 +93,10 @@ test('it knows the graphics card of a desktop computer by its name', () => {
     'ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 Laptop GPU (0x0000249C) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'NVIDIA GeForce GTX 1060 with Max-Q Design', 'NVIDIA GeForce GTX 980M', 'NVIDIA GeForce MX450',
     'ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)', 'Apple GPU', 'AMD Radeon(TM) Graphics', 'AMD Radeon(TM) RX Vega 10 Graphics', 'AMD Radeon RX 6800M', 'Intel(R) Arc(TM) Graphics', 'Intel(R) Iris(R) Xe Graphics', '',
   ]) expect(isDesktopCard(name), name).toBe(false);
+});
+
+test('a battery in use gives a laptop away', () => {
+  expect(onBattery({ charging: true, level: 1 })).toBe(false);
+  expect(onBattery({ charging: false, level: 1 })).toBe(true);
+  expect(onBattery({ charging: true, level: 0.8 })).toBe(true);
 });
