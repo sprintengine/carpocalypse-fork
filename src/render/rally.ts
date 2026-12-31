@@ -62,35 +62,37 @@ export function winterSky(what: Winter): THREE.Group {
   return g;
 }
 
-/** What the road is made of at every corner of the land: tarmac, rolled snow and ice, each from 0 to 1. */
-function road(track: Track): Float32Array {
-  const out = new Float32Array(track.heights.length * 3);
+/** What the road of a stage is made of at every corner of the land: how much there is of each of four kinds, from 0 to 1. Each kind may have several names. */
+export function roadKinds(track: Track, kinds: string[][]): Float32Array {
+  const out = new Float32Array(track.heights.length * 4);
   const n = track.grounds.length;
-  const at = track.grounds.map((g) => ['tar', 'snow', 'ice'].indexOf(g));
-  for (let k = 0; k < track.heights.length; k++) for (let i = 0; i < n; i++) out[k * 3 + at[i]] = track.mix[k * n + i] / 255;
+  track.grounds.forEach((g, i) => kinds.forEach((names, at) => {
+    if (names.includes(g)) for (let k = 0; k < track.heights.length; k++) out[k * 4 + at] += track.mix[k * n + i] / 255;
+  }));
   return out;
 }
 
 /** Snow, the floor of the wood where it has gone, grey rock on what is steep, and the road. The land keeps in `wet` how much snow lies on it. */
 export function winterGround(track: Track): TileLook {
   const { half } = track.main.samples[0];
+  const alps = track.map.look === 'alps';
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
-  mat.customProgramCacheKey = () => `winter${half}`;
+  mat.customProgramCacheKey = () => `winter${half}${alps}`;
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aMask; attribute vec3 aRoad; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vMask; varying vec3 vRoad, vW, vN;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 aMask, aRoad; attribute float aAcross; attribute vec2 aLight; varying vec2 vL; varying float vA; varying vec4 vMask, vRoad; varying vec3 vW, vN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vRoad = aRoad; vL = aLight; vA = aAcross; vW = position; vN = normal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask; varying vec3 vRoad, vW, vN;\n${rockGlsl(true)}`)
+      .replace('#include <common>', `#include <common>\nvarying float vA; varying vec2 vL; varying vec4 vMask, vRoad; varying vec3 vW, vN;\n${rockGlsl(true)}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 p = vW.xz; vec3 up = normalize(vN);
         measure(vW, up);
         float n1 = fb(p * 0.35), n2 = fb(p * 1.7), big = fb(p * 0.045), steep = 1.0 - up.y;
         float cover = smoothstep(0.42, 0.60, vMask.w + (n1 - 0.5) * 0.45 + (n2 - 0.5) * 0.2);
         float way = smoothstep(0.40, 0.60, vMask.x + (n1 - 0.5) * 0.25);
-        float tar = vRoad.x, ice = smoothstep(0.35, 0.65, vRoad.z + (n1 - 0.5) * 0.5);
+        float tar = vRoad.x, ice = smoothstep(0.35, 0.65, vRoad.z + (n1 - 0.5) * 0.5), grit = smoothstep(0.35, 0.65, vRoad.w + (n1 - 0.5) * 0.4), soft = smoothstep(0.35, 0.65, vRoad.y);
         vec3 hSnow, hRoad, hGrass;
-        vec4 dSnow = surface(${LAYER.snow}.0, p * 0.13, true, hSnow), dRoad = surface(${LAYER.gravel}.0, p * 1.5, way * tar > 0.0, hRoad), dGrass = surface(${LAYER.grass}.0, p * 0.17, cover < 1.0, hGrass);
+        vec4 dSnow = surface(${LAYER.snow}.0, p * 0.13, true, hSnow), dRoad = surface(${LAYER.gravel}.0, p * 1.5, way * (tar + grit) > 0.0, hRoad), dGrass = surface(${LAYER.grass}.0, p * 0.17, cover < 1.0, hGrass);
         vec3 white = (1.0 + dSnow.w * 0.3) * hSnow * mix(vec3(0.64,0.74,0.88), vec3(0.87,0.91,0.96), n1 * 0.5 + big * 0.5);
         // Brown grass, dead leaves and needles.
         vec3 bare = mix(vec3(0.30,0.24,0.15), vec3(0.45,0.42,0.22), n2 * 0.45 + big * 0.5);
@@ -110,32 +112,39 @@ export function winterGround(track: Track): TileLook {
         // Tarmac: grey, dark where it is wet, with seams and mended places. Slush lies along its edges.
         vec3 black = mix(vec3(0.265,0.275,0.295), vec3(0.385,0.390,0.400), n1 * 0.45 + n2 * 0.55) * (1.0 + dRoad.w * 0.32) * mix(vec3(1.0), hRoad, 0.4);
         float mend = smoothstep(0.60, 0.61, fb(floor(p * 0.22) * 3.7)) * 0.07;
-        float damp = smoothstep(0.50, 0.62, big * 0.7 + n1 * 0.3 + ruts * 0.03);
-        black *= (1.0 - mend) * mix(1.0, 0.66, damp) * (1.0 - ruts * 0.07);
+        float damp = max(smoothstep(0.50, 0.62, big * 0.7 + n1 * 0.3 + ruts * 0.03) * 0.5, ${alps ? 'soft' : '0.0'});
+        black *= (1.0 - mend) * mix(1.0, 0.50, damp) * (1.0 - ruts * 0.07);
         float slush = smoothstep(${(half - 1.7).toFixed(2)}, ${(half - 0.2).toFixed(2)}, vA + (n1 - 0.5) * 2.2) * smoothstep(0.15, 0.55, vMask.w);
         black = mix(black, mix(vec3(0.50,0.52,0.55), vec3(0.80,0.84,0.89), n2), slush * 0.85);
         // Rolled snow: grey blue lines where the tyres go, and grit between them.
         vec3 rolled = mix(vec3(0.55,0.65,0.80), vec3(0.72,0.79,0.89), n1 * 0.6 + n2 * 0.3) * (1.0 + dSnow.w * 0.15);
         rolled = mix(rolled, vec3(0.42,0.51,0.66), ruts * 0.55);
         rolled = mix(rolled, vec3(0.46,0.42,0.38), smoothstep(0.56, 0.70, n2 * 0.6 + big * 0.4) * 0.35);
+        // Deep snow that no plough has touched has only a few loose tracks in it.
+        ${alps ? '' : 'rolled = mix(rolled, white * (1.0 - ruts * 0.10), soft * 0.9);'}
+        // Gravel, with paler lines where the tyres have pushed it aside.
+        vec3 loose = mix(vec3(0.36,0.30,0.24), vec3(0.58,0.50,0.41), n2 * 0.6 + n1 * 0.4) * (1.0 + dRoad.w * 0.9) * hRoad;
+        vec2 pebble = stones(p * 6.0, stepFlat() * 6.0);
+        loose *= mix(0.80, 1.08, smoothstep(0.02, 0.22, pebble.x)) * (0.80 + pebble.y * 0.40);
+        loose = mix(loose, vec3(0.66,0.59,0.50), ruts * 0.55);
         vec3 glass = mix(vec3(0.24,0.52,0.70), vec3(0.58,0.80,0.90), n2 * 0.7 + n1 * 0.3);
         glass = mix(glass, vec3(0.86,0.93,0.98), (1.0 - smoothstep(0.0, 0.035, stones(p * 0.42, stepFlat() * 0.42).x)) * 0.45);
         float slick = ice * way;
-        col = mix(col, mix(mix(rolled, black, smoothstep(0.35, 0.65, tar + (n1 - 0.5) * 0.5)), glass, ice * 0.8), way);
+        col = mix(col, mix(mix(mix(rolled, black, smoothstep(0.35, 0.65, tar + (n1 - 0.5) * 0.5)), loose, grit), glass, ice * 0.8), way);
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
         float gloss = max(slick * 0.9, way * tar * damp * (1.0 - slush) * 0.6);
       `)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.15, gloss);')
       .replace('#include <normal_fragment_maps>', /* glsl */ `
         float close = 1.0 - smoothstep(70.0, 220.0, length(vViewPosition));
-        vec2 tilt = mix(mix(dGrass.yz * 0.8, dSnow.yz * 0.95, cover), mix(dSnow.yz * 0.45, dRoad.yz * 0.28, tar), way) * (1.0 - slick * 0.8);
+        vec2 tilt = mix(mix(dGrass.yz * 0.8, dSnow.yz * 0.95, cover), mix(dSnow.yz * 0.45, dRoad.yz * mix(0.28, 0.9, grit), max(tar, grit)), way) * (1.0 - slick * 0.8);
         normal = normalize(normal + (viewMatrix * vec4((vec3(tilt.x, 0.0, tilt.y) * (1.0 - r) + bend * 0.9 * r) * close, 0.0)).xyz);
         normal = dent(-vViewPosition, normal, hgt, r * 0.4);
       `);
     wetness(s, 'gloss * 0.5');
     shadeWith(s);
   };
-  return { mat, name: 'aRoad', size: 3, data: road(track) };
+  return { mat, name: 'aRoad', size: 4, data: roadKinds(track, [['tar', 'wet'], ['wet', 'deep'], ['ice'], ['gravel']]) };
 }
 
 const COATS = ['#d8342c', '#2468c9', '#f0b21c', '#2f8a4e', '#ef6a1f', '#6a3fa8'];
