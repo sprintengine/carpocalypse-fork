@@ -315,6 +315,8 @@ export class Vehicle {
   lost = 0;
   /** Only with full damage: how much of its pull a broken engine has lost, and how bent the front axle is, to its left above 0. `calm` is how long ago it last got worse, in seconds. */
   harm = { engine: 0, bent: 0, calm: 0 };
+  /** What is left of each of these when the parts of the car wear out (`wear.ts`), from 0 to 1. It stays when the car is put back on the road. */
+  readonly worn = { pull: 1, top: 1, brake: 1, grip: 1, springs: 1 };
   /** How hard the engine pulls and how fast it goes at most, compared with normal. In a race it is the same for everybody. */
   boost = 1;
   /** How fast the rules of the game let it go, with a boost or without, compared with normal. */
@@ -645,9 +647,10 @@ export class Vehicle {
     /** How slippery it is for soft tyres, from 0 for dry ground to 1. */
     const slick = clamp((1 - soft * ground) / SOFT.from, 0, 1);
     const dry = (shoes === 'chained' ? chained(soft * ground) : soft * ground) * (shoes === 'solid' ? SOLID.grip : shoes === 'soft' ? lerp(SOFT.grip, 1 - SOFT.lack, slick) : 1);
-    const strong = s.accel * (this.fit.body === 'ram' ? RAM_PLATE.pull : this.fit.body === 'jack' ? JACK.pull : 1) * (shoes === 'soft' ? lerp(SOFT.pull, 1, slick) : 1) * (1 - this.harm.engine * HARMED.pull);
+    const { worn } = this;
+    const strong = s.accel * (this.fit.body === 'ram' ? RAM_PLATE.pull : this.fit.body === 'jack' ? JACK.pull : 1) * (shoes === 'soft' ? lerp(SOFT.pull, 1, slick) : 1) * (1 - this.harm.engine * HARMED.pull) * worn.pull;
     const bare = !this.oiled ? dry : this.chained ? Math.min(dry, CHAINS.oiled) : soft * Math.min(ground, OILED);
-    const gripMul = bare * (feel?.grip ?? 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide);
+    const gripMul = bare * (feel?.grip ?? 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide) * worn.grip;
 
     const slip = slipOn(hold, this.mud, pro && !this.oiled ? this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip : undefined);
     let riding: Riding | null = null;
@@ -672,9 +675,9 @@ export class Vehicle {
 
     const perWheel = s.mass / 4;
     const k = perWheel * 105;
-    const damp = weight.damp.map((d) => perWheel * 2 * d * Math.sqrt(105));
+    const damp = weight.damp.map((d) => perWheel * 2 * d * Math.sqrt(105) * worn.springs);
     const lame = this.crewed && !!this.lost;
-    const limp = (lame ? (bike ? LAME.tail : LAME.top) : 1) * (this.flat ? FLAT.top : 1) * (this.dazed ? DAZED.top : 1) * (this.heat && !this.lit ? REDLINE.top : 1) * (1 - this.harm.engine * HARMED.top);
+    const limp = (lame ? (bike ? LAME.tail : LAME.top) : 1) * (this.flat ? FLAT.top : 1) * (this.dazed ? DAZED.top : 1) * (this.heat && !this.lit ? REDLINE.top : 1) * (1 - this.harm.engine * HARMED.top) * worn.top;
     const sag = gravity / 105;
     this.nitro = Math.max(0, this.nitro - dt);
     this.double = Math.max(0, this.double - dt);
@@ -770,7 +773,7 @@ export class Vehicle {
         drive = share * spin * ctl.throttle * strong * this.boost * Math.max(0, 1 - Math.max(0, vf / top) ** 3);
       }
       if (fast && vf > 0 && !gone) drive += share * shove * clamp((s.vmax * fast * limp - vf) / 4, 0, 1);
-      if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 : ctl.brake * REVERSE.push * Math.max(0, 1 + vf / REVERSE.top);
+      if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 * worn.brake : ctl.brake * REVERSE.push * Math.max(0, 1 + vf / REVERSE.top);
       if (ctl.throttle === 0 && ctl.brake === 0) drive -= clamp(vf * 0.5, -1.6, 1.6);
       drive -= clamp(vf, -1, 1) * (0.25 + (1 - road) * verge + this.mud * 0.7);
       let jf = drive * perWheel * dt;
@@ -807,7 +810,7 @@ export class Vehicle {
         + (fast && !back ? shove * (1 - this.stop) * clamp((s.vmax * fast * limp - rim) / 4, 0, 1) : 0));
       const drive = (rim: number): number => { const f = engine(rim); return f * (f > 0 ? eased(rim) : slips(rim)); };
       const pushes = roll(dt, turning, {
-        mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : PRO.brake) * s.mass, handbrake: ctl.handbrake,
+        mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : PRO.brake) * worn.brake * s.mass, handbrake: ctl.handbrake,
         ...(ride ? { front: 0, rider: RIDER.front } : { front: DRIVEN[this.kind as 'jeep'].front }),
       }, { ...slip, peak: slip.peak * weight.peak });
       turning.forEach((w, i) => (this.rims[i] = w.rim));
