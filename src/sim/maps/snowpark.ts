@@ -456,7 +456,7 @@ export const snowpark: MapData = {
   ...TEXT.maps.snowpark,
   skulls: 3,
   weather: 'snow',
-  also: ['hardcore', 'convoy'],
+  also: ['hardcore', 'convoy', 'rally'],
   half: [HALF_X, HALF_Z],
   net,
   main: { points: [], half: 9 },

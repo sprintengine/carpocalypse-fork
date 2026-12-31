@@ -292,7 +292,7 @@ function scatter({ r, slope, roadDist, add }: Scatter): void {
 export const cauldron: MapData = {
   ...TEXT.maps.cauldron,
   skulls: 2,
-  also: ['hardcore', 'last'],
+  also: ['hardcore', 'last', 'rally'],
   half: HALF,
   net: { loop: true, ways, places, finish: L },
   grounds: {

@@ -100,6 +100,8 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 .stocked #bomb::before { content: "×2"; font-size: clamp(18px, 3.4vh, 28px); text-shadow: 0 2px 6px rgb(0 0 0 / .8); }
 .stocked .lob::after { content: "×2"; position: absolute; right: -4px; top: -6px; font-size: 18px; text-shadow: 0 1px 4px #000; }
 .touch:not([data-pad]) #bomb, .bombless :is(#bomb, .lob) { display: none; }
+/* Nobody fights in a rally, and nobody plays it with others. */
+.rally :is(#move, .trick), .party #modes [data-mode="rally"], [data-game="rally"] #bots { display: none; }
 /* The special move. The ring fills until it is ready again. */
 #move { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(44px, 10vh, 88px) + clamp(12px, 2vh, 18px) + clamp(30px, 5.5vh, 48px) + 22px); display: flex; align-items: center; gap: 10px; }
 #move b { padding: 0 .5em; border-radius: 1em; font-size: 16px; font-style: normal; line-height: 1.5; background: rgb(34 12 5 / .75); }

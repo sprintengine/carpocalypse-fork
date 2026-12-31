@@ -1,7 +1,7 @@
 import { card, choiceCard, mapCard } from './card';
 import { anything, type Choice } from './net/ballot';
 import { BITES, type Bite } from './sim/cast';
-import { mapsFor, MODES, MAP_IDS, modeOn, type MapId, type Mode } from './sim/maps';
+import { ALL_IDS, ALL_MODES, mapsFor, soloOn, type MapId, type Mode } from './sim/maps';
 import { TEXT } from './text';
 
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
@@ -32,7 +32,7 @@ export class Pick {
     $('#modes').append(any);
     // Each game shows a map that no other card has, as long as there are enough of them.
     const seen = new Set<MapId>();
-    for (const mode of MODES) {
+    for (const mode of ALL_MODES) {
       const map = mapsFor(mode).find((id) => !seen.has(id)) ?? mapsFor(mode)[0];
       seen.add(map);
       const b = card(map, TEXT.games[mode].name);
@@ -40,7 +40,7 @@ export class Pick {
       b.addEventListener('click', () => this.pick(this.mode === mode ? this.marked : this.last[mode] ?? map, mode));
       $('#modes').append(b);
     }
-    for (const id of MAP_IDS) {
+    for (const id of ALL_IDS) {
       const b = mapCard(id);
       b.dataset.map = id;
       b.addEventListener('click', () => this.pick(id, this.mode));
@@ -78,7 +78,7 @@ export class Pick {
   /** Lights up a map and a game. */
   mark(id: MapId, mode: Mode): void {
     this.marked = id;
-    this.mode = modeOn(id, mode);
+    this.mode = soloOn(id, mode);
     this.last[this.mode] = id;
     this.write();
     this.onMark();

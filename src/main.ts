@@ -73,7 +73,7 @@ import { DT, initPhysics, Race, READY } from './sim/race';
 import { racing } from './sim/out';
 import { newSeed } from './sim/weather';
 import { lastOf } from './sim/last';
-import { isMap, MAPS, modeOn, type MapId, type Mode } from './sim/maps';
+import { isAny, MAPS, soloOn, type MapId, type Mode } from './sim/maps';
 import type { Award } from './sim/style';
 import { TEAMS } from './sim/arena';
 import { convoyOf } from './sim/convoy';
@@ -83,6 +83,8 @@ import { HaulMarks } from './render/haul';
 import { Opening } from './opening';
 import { SlowCamera } from './slow';
 import { gone } from './sim/crew';
+import { HAUNTS } from './sim/ghost';
+import { haunt } from './haunted';
 import type { Awake } from './sim/nap';
 import { teamOf } from './sim/teams';
 import { add, v3 } from './sim/vec';
@@ -202,7 +204,7 @@ const yard = import.meta.env.MODE !== 'production' && new URLSearchParams(locati
 /** `?map=` opens any map, also one that is not offered yet, but never in the build that goes live. */
 const trial = import.meta.env.MODE !== 'production' ? new URLSearchParams(location.search).get('map') : null;
 const keptMap = localStorage.getItem('map');
-const firstMap: MapId = yard ? 'yard' : trial && Object.hasOwn(MAPS, trial) ? (trial as MapId) : isMap(keptMap) ? keptMap : 'canyon';
+const firstMap: MapId = yard ? 'yard' : trial && Object.hasOwn(MAPS, trial) ? (trial as MapId) : isAny(keptMap) ? keptMap : 'canyon';
 // Other cores of the processor draw the ground while everything else is built.
 const ground = drawSurfaces(firstMap);
 detail(gfx.cars as 0 | 1 | 2 | 3);
@@ -230,7 +232,7 @@ const loading = (): boolean => document.body.classList.contains('loading');
 /** The map that is on the screen. */
 let stage = setStage(firstMap);
 /** What people play on it. Some maps are for more than one thing. */
-let playing: Mode = modeOn(stage.id, localStorage.getItem('mode'));
+let playing: Mode = soloOn(stage.id, localStorage.getItem('mode'));
 const blank = new THREE.WebGLCubeRenderTarget(1, { type: THREE.HalfFloatType });
 scene.add(warm);
 /** Asks for the shaders of something that is not on the screen yet. */
@@ -440,7 +442,7 @@ plate.onFace = (face) => {
   menu.rename();
 };
 menu.pick.onPick = (id, wanted) => {
-  const what = modeOn(id, wanted);
+  const what = soloOn(id, wanted);
   localStorage.setItem('map', id);
   localStorage.setItem('mode', what);
   // The cards have pictures, so the map itself is only built once they go on. A party hears of it when they are done with the cards.
@@ -538,7 +540,7 @@ menu.setMap(stage.id, playing, stage.track);
 menu.settle((at) => stage.arrive(at));
 /** Changes the map, and what people play there. Whatever race is on ends. */
 function useMap(id: MapId, what: Mode): void {
-  what = modeOn(id, what);
+  what = soloOn(id, what);
   if (stage.id === id && playing === what) return;
   clear();
   playing = what;
@@ -1063,7 +1065,7 @@ $('#turn').addEventListener('click', sideways);
 
 const harmNow = (): Harm => rule ?? keptHarm();
 /** Dents cost something to draw, so whoever does not want any never sees them. */
-const bendy = (): boolean => harmNow() !== 'off' && keptHarm() !== 'off';
+const bendy = (): boolean => playing === 'rally' || (harmNow() !== 'off' && keptHarm() !== 'off');
 function hurts(): void {
   if (!race) return;
   race.harm = harmNow() === 'full';
@@ -1086,12 +1088,15 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   camera.clearViewOffset();
   raceSeed = friends?.seed ?? newSeed(stormy);
   mine = friends?.you ?? 0;
-  race = new Race(stage.track, friends?.kinds ?? [kind], raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn);
-  rule = friends?.harm ?? null;
+  const ghost = playing === 'rally' ? HAUNTS[stage.id] ?? null : null;
+  race = new Race(stage.track, friends?.kinds ?? [kind], ghost?.seed ?? raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn, ghost);
+  haunt(race, stage.id);
+  // A rally is about the car, so crashes always do all that they can to it there.
+  rule = friends?.harm ?? (playing === 'rally' ? 'full' : null);
   hurts();
   stormy = !!race.weather;
   // With friends the server drives the bots, and it has taught them.
-  if (!friends && learns(race.bite, playing)) teach(race, stage.id);
+  if (!friends && playing !== 'rally' && learns(race.bite, playing)) teach(race, stage.id);
   friends?.fits.forEach((fit, id) => race!.equip(id, fit, true));
   actors = new Actors(race, lean, wears, gfx.tracks);
   actors.bends(bendy());
@@ -1263,7 +1268,7 @@ function moveOn(then: () => void = () => {}): void {
   const next = nextGame();
   if (!next) return then();
   busily(next.map, () => {
-    playing = modeOn(next.map, next.mode);
+    playing = soloOn(next.map, next.mode);
     if (stage.id !== next.map && podium) {
       strike();
       rebuild(next.map);

@@ -36,7 +36,7 @@ export const runaway: MapData = {
   ...TEXT.maps.runaway,
   skulls: 2,
   weather: 'rain',
-  also: ['hardcore'],
+  also: ['hardcore', 'rally'],
   half: HALF,
   folds: true,
   look: 'runaway',

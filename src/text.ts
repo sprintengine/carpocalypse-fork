@@ -113,6 +113,7 @@ export const TEXT = {
     hardcore: { name: 'Hardcore', line: 'A race with jeopardy. You get two lives. Use them wisely.' },
     convoy: { name: 'Convoy', line: 'Escort your entire team across the finish line. The first team across wins.' },
     heist: { name: 'Tanker Heist', line: 'Protect your tanker and blow up the other tankers. The first tanker across the finish line wins.' },
+    rally: { name: 'Rally', line: 'Just you, the road and the clock. Chase the ghost of the fastest bot.' },
     test: { name: 'Test yard', line: '' },
   },
 
