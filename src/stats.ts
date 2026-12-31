@@ -10,8 +10,8 @@ export type Stat = (typeof STATS)[number];
 /** Half of the way is dry, and the other half is as slippery as wet dirt or snow. */
 const WET = 0.6;
 
-/** The numbers that the vehicles drive with. A plain race and the test yard have their own, as in `race.ts`. */
-const numbers = (mode: Mode): Record<VehicleKind, Spec> => (mode === 'race' || mode === 'test' ? RACING : SPECS);
+/** The numbers that the vehicles drive with. A plain race, a rally and the test yard have their own, as in `race.ts`. */
+const numbers = (mode: Mode): Record<VehicleKind, Spec> => (mode === 'race' || mode === 'rally' || mode === 'test' ? RACING : SPECS);
 
 /** What a vehicle can do with these add-ons, straight from the numbers that it drives with. */
 function measured(specs: Record<VehicleKind, Spec>, kind: VehicleKind, fit: Fit): Record<Stat, number> {

@@ -25,6 +25,10 @@ the train, and crosses the rails twice in every lap. It winds below a high railw
 dare to jump. A bridge of planks and the mesa end in the air, and people leap over the train from there. The mine has a hole in its floor, the trestle has hardly any walls, and the rim road runs along the edge of the cliff. Whoever falls into the river is back on the road soon.
 The front of the train wrecks everybody, and its side wrecks whoever drives into it fast. Whoever only touches it is pushed away, and nobody stays on its roof. The bells ring for six seconds before it is there. The coal that fell off the train slows down light vehicles while the heavy ones plough through it.
 
+Three stages are for a rally alone, and each is one road from a start to a finish. Rally Monte Carlo goes over the Col de Turini in its real size: tarmac up to the pass, snow across the road at the top, and hairpins with ice
+in their shade on the way down. Low stone walls stand where the mountain falls away. Rally Sweden is the forest road of Vargåsen, on rolled snow between two snow banks, and then the long straight with the jump at Colin's Crest. Rally Saudi Arabia
+crosses the dunes near Shaybah, at half their size, with deep sand, rows of small dunes to fly over, and camels. The route over them is made up, because there is no road.
+
 Find match goes straight into a match with whoever else is online. Play with friends opens a room of your own with a code. Play offline is alone against bots. Up to twenty people can race together, and bots fill
 the rest of the grid. Offline and with friends you pick the game on cards, and one of the maps that suit it. Surprise me leaves both to luck. Everybody can give themselves a name and pick one of twelve pictures, which only their own device remembers.
 
@@ -284,6 +288,15 @@ however much happens in it, and for three seconds after a respawn nothing does. 
 The first one over the line wins. When nobody gets there, it is whoever got furthest, and those who are out are in the list by how far they got. They are paid for that part of the way,
 so crashing on purpose earns nothing. Whoever is out can watch the others here as well. Bots that have no spare wheel left keep away from the lava. People can take over a bot, with the lives that it has, until the first one is out. Whoever quits and jumps in again gets their own vehicle back, as it is by then.
 
+### Rally
+
+Rally is for somebody alone: the full race on any of the seven race maps, with nobody else on the road. What people chase is a ghost, a vehicle of blue light that anybody can drive through. It is the fastest full race of a bot that
+practised that map alone, only for speed, and it does what that bot did, bend for bend. The big number says how many seconds they are behind the ghost, in red, or ahead of it, in green, with the clock below it.
+The screen with the cards says who the ghost is, how long it took, and the best time of this player, which only their own device remembers.
+
+There are no pickups, bombs, special moves, bounties, pit lanes or weather, and everybody keeps their boost. Crashes always do full damage and leave dents, whatever the settings say. A blow costs a part of the engine or bends an axle, which mends after a while.
+Whoever beats the ghost gets as much money as the winner of a race, and everybody else half of what the second one gets there. The train and the waves come at the same time for the player as they did for the ghost.
+
 ### Convoy
 
 Four teams of five race down Snow Park or Storm Coast, each with a tanker, a truck, a jeep, a buggy and a bike. A team is done when all five are at the bottom, and the first team
@@ -412,6 +425,9 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   `src/render/calamity.ts` draws it.
 - `src/sim/surf.ts` holds the waves of Storm Coast, and `src/sim/fair.ts` the rides of Night Carnival. Both follow from the time of the race, so they need no messages.
   `src/sim/bigwheel.ts` says where the big wheel is so many seconds after it came off.
+- `src/sim/maps/rally/` holds what was measured of the real places of the rally stages, one file for each, and `survey.ts` turns it into a road and its land. `roadside.ts` plants the woods and puts the people beside the road.
+  The roads are © OpenStreetMap contributors, under the [ODbL](https://opendatacommons.org/licenses/odbl/), by way of [Overture Maps](https://docs.overturemaps.org/attribution/). The heights are from the
+  [terrain tiles](https://registry.opendata.aws/terrain-tiles/) on AWS. `src/render/rally.ts` draws the winter, the people and the camels.
 - `src/sim/railway.ts` holds the timetable of Runaway Train. Where every car is follows from the seed and the time of the race, and after the crash from when somebody began the last lap, so only that is sent.
   `trainhit.ts` says what the train does to vehicles, and `trainwise.ts` how bots live with it. `mire.ts` is what coal and popcorn share, and `stray.ts` puts back whoever is wedged below a road, and bots that got behind a wall.
 - `src/sim/teams.ts` holds what every game between two teams has in common: health, rams, wrecks, new starts and the end of a match. With friends only the server decides.
@@ -421,6 +437,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   and `src/watch.ts` picks whom they watch, also after their own race. `src/net/room.ts` decides how long a race goes on for that.
 - `src/sim/last.ts` holds the rules of Last One Rolling. When the next one goes follows from when the last one did, so the clock needs no messages of its own.
   `src/alarm.ts` keeps the signs steady and the red light slow, `src/lasthud.ts` shows and plays them, and `src/render/fuse.ts` draws the bomb on the roof.
+- `src/sim/rally.ts` holds the rules of a rally, and `src/sim/ghost.ts` plays back the ghost. What it plays is in `src/ghosts/`: `laps.json` says who drove how fast, and there is a small file for each map. `neural/README.md` says how to make new ones.
 - `src/sim/hardcore.ts` holds the rules of Hardcore. The computer of whoever drives counts their accidents, and the server takes the lives for them and tells everybody how many are left.
   `src/render/vehicles/spare.ts` draws the spare wheels.
 - `src/sim/convoy.ts` holds the rules of Convoy, and all the numbers of its help. `crew.ts` says who is on which team, in which vehicle and where on the grid, and the server sends that with the start.

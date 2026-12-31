@@ -3,6 +3,7 @@ import type { Sound } from './audio';
 import { portraitOf } from './faces';
 import { paint } from './card';
 import { cash } from './garage';
+import { RallyHud } from './rallyhud';
 import type { Minimap } from './minimap';
 import type { Playing } from './playing';
 import { livery } from './render/models';
@@ -33,12 +34,17 @@ export class Hud {
   private readonly fuel = dial('--fuel', '#fuel i, #pad .boost i');
   /** What the list on the results says. */
   private listed = '';
+  /** Only in a rally. */
+  private rally: RallyHud | null = null;
 
   constructor(private readonly sound: Sound, private readonly minimap: Minimap, private readonly nameOf: (id: number) => string, private readonly faceOf: (id: number) => string) {}
 
   /** Gets ready for a new race, and puts up the loading screen, which says what they play and how to win it. */
-  begin({ mode, time }: Race, map: MapId): void {
+  begin(race: Race, map: MapId): void {
+    const { mode, time } = race;
     this.lastCount = 9;
+    this.rally = mode === 'rally' ? new RallyHud(race) : null;
+    document.body.classList.toggle('rally', !!this.rally);
     const { name, line } = TEXT.games[mode];
     set('#intro div', `<small>${MAPS[map].name}</small><b>${name}</b><p>${line}</p>`);
     paint($('#intro'), map);
@@ -67,7 +73,7 @@ export class Hud {
     convoy?.tick(on);
     const place = convoy?.at ?? shown.place;
     // The four teams of a convoy start side by side.
-    set('#place', convoy && r.time < 0 ? '' : `${place}<small>${nth(place)}</small>`);
+    set('#place', this.rally ? this.rally.place(shown) : convoy && r.time < 0 ? '' : `${place}<small>${nth(place)}</small>`);
     const { track } = on.stage;
     const left = Math.max(0, r.goal - shown.progress);
     set('#lap', last ? (shown.outAt === null ? last.count : '') : !track.round ? WORDS.toGo((left / 1000).toFixed(1)) : r.rules?.endless ? `${Math.max(1, Math.floor(shown.progress / track.length) + 1)}` : WORDS.lap(Math.min(r.laps, Math.max(1, Math.floor(shown.progress / track.length) + 1)), r.laps));
@@ -95,16 +101,22 @@ export class Hud {
       this.lastCount = count;
     }
     const said = convoy ? convoy.big : heist ? heist.big : last?.big(on, (n) => `${n}${nth(n)}`) ?? null;
-    $('#big').classList.toggle('words', !!board?.result || (!!(last ?? heist) && me.finishedAt !== null));
+    $('#big').classList.toggle('words', !!board?.result || (!!(last ?? heist ?? this.rally) && me.finishedAt !== null));
     const out = r.teams?.lives[mine].out ?? 0;
     // The place is on the results.
     if (on.after) set('#big', '');
     else if (said !== null) set('#big', said);
+    else if (this.rally && me.finishedAt !== null) set('#big', this.rally.big(me));
     else if (plague) set('#big', me.finishedAt === null ? plague.big : plague.result || `${me.place}${nth(me.place)}`);
     else if (board && r.teams && (out || me.finishedAt !== null)) set('#big', me.finishedAt !== null ? board.result : String(Math.ceil(out / PACE)));
     else if (me.outAt !== null) set('#big', r.time - me.outAt < 2 * PACE ? `${me.place}${nth(me.place)}` : '');
     else set('#big', me.wait && me.finishedAt === null ? String(Math.ceil(me.wait / PACE)) : r.time < 0 && count <= 3 ? String(count) : me.finishedAt !== null ? `${me.place}${nth(me.place)}` : '');
     this.minimap.draw(on);
+  }
+
+  /** What a rally says about how it went. Call it once, because it keeps the time. */
+  timed({ race, mine }: Playing, map: MapId): string[] {
+    return this.rally?.says(race.racers[mine], map) ?? [];
   }
 
   /** Lists who came where. */
@@ -124,7 +136,7 @@ export class Hud {
     if (heist) return heist.results(list);
     list.innerHTML = '';
     // Without a finish line, what counts is how long they lasted.
-    const until = race.rules?.endless ? (r: Racer): number | null => r.finishedAt ?? r.outAt : (r: Racer): number | null => r.finishedAt;
+    const until = race.rules?.endless ? (r: Racer): number | null => r.finishedAt ?? r.outAt : (r: Racer): number | null => r.finishedAt ?? (r === race.phantom?.racer ? race.phantom.time : null);
     // Those who are out are in order by how far they got.
     const lives = hardcoreOf(race);
     for (const r of race.standings) {
@@ -157,7 +169,7 @@ export class Hud {
       p.textContent = words;
       return p;
     });
-    $('#awards').replaceChildren(pay, ...more, ...(given ?? (race.judge ? race.awards : [])).map((a) => {
+    $('#awards').replaceChildren(pay, ...more, ...(given ?? (race.judge ? race.awards : [])).filter((a) => a.id !== race.phantom?.racer.id).map((a) => {
       const p = document.createElement('p');
       p.className = a.id === mine ? 'me' : '';
       const who = document.createElement('b');

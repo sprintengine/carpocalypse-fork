@@ -54,6 +54,16 @@ Hardcore has nets of its own, `<map>-<vehicle>-hardcore.bin`. They went on from 
 
 `LEVELS=1` practises for all levels of a race at once. About half of them drive as well as they can, and the others hold back by any amount, as `src/learned/held.ts` says. The net sees how much.
 
+The ghosts of the rally come from nets that practise alone, `GAME=rally`, where nothing counts but speed. `rally.sh` runs that for one vehicle on one map, and `FIT` says what is fitted to it. `ghosts.ts` then lets every character that drives this vehicle
+race with it, with many seeds, and writes the fastest race without an accident into `src/ghosts/`, if it beats the one that is there. These nets only serve for that, so they are not in the game. After a change to the car or a map the ghosts have to be recorded again, because they would
+drive through what is new. Take the time out of `laps.json` before that.
+
+```sh
+node neural/build.mjs gym ghosts
+FIT='{"tyres":"soft"}' neural/rally.sh <folder> ~/venv/bin/python 15 jungle bike <state.npz>
+FIT='{"tyres":"soft"}' node node_modules/.neural/ghosts.mjs jungle <folder>/rally-jungle-bike/brain.json 20 "" src/ghosts
+```
+
 In a Tanker Heist a net does not drive alone. It corrects what the bot of the game wants to do, so at first it drives like that one (`src/learned/heist.ts`). `heists.ts` is the practice for it, `train_heist.sh` runs it, and `heist.ts` plays a net against the bots of the game. One net drives all vehicles.
 
 In Infected, King of the Hill and Capture the Flag such nets never got better than the bots of the game, even after hours. There the bots learned better habits instead: every number that says how they play has a factor in `src/sim/habits.ts`. `habits.ts` plays matches in which every bot or team has its own mix of them, `habits.py` works out what wins, and `habits.sh` runs both, round after round. With no width, `habits.mjs` plays the habits against the bots without any.

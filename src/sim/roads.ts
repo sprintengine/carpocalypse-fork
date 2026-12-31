@@ -3,6 +3,7 @@ import { Convoy } from './convoy';
 import { Hardcore } from './hardcore';
 import { Heist } from './heist';
 import { Last } from './last';
+import { Rally } from './rally';
 import type { Race } from './race';
 import type { Rules } from './rules';
 
@@ -12,4 +13,5 @@ export const ROADS: Partial<Record<Mode, (race: Race, seed: number) => Rules>> =
   hardcore: (race) => new Hardcore(race),
   convoy: (race) => new Convoy(race),
   heist: (race, seed) => new Heist(race, seed),
+  rally: (race) => new Rally(race),
 };

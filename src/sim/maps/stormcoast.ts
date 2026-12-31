@@ -28,7 +28,7 @@ let roofs: Roof[] | null = null;
 export const stormcoast: MapData = {
   ...TEXT.maps.stormcoast,
   skulls: 3,
-  also: ['hardcore', 'convoy'],
+  also: ['hardcore', 'convoy', 'rally'],
   half: HALF,
   look: 'coast',
   folds: true,

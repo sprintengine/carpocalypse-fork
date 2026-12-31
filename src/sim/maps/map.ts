@@ -213,7 +213,7 @@ export interface MapData {
   /** Where the tanker goes, on a map for the heist. */
   haul?: Haul;
   /** A look of its own. Without one, a map with ways is a mountain in the snow, or a volcano where it has lava. */
-  look?: 'jungle' | 'scrap' | 'coast' | 'carnival' | 'runaway';
+  look?: 'jungle' | 'scrap' | 'coast' | 'carnival' | 'runaway' | 'alps' | 'forest' | 'sand';
   /** The kinds of ground that the ways are made of. Only a map with a `net` uses them. */
   grounds?: Record<string, Ground>;
   /**

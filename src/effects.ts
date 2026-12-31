@@ -752,6 +752,8 @@ export class Effects {
     const pours = !lean && race.weather?.what === 'rain' ? race.weather.much : 0;
     const lives = hardcoreOf(race);
     for (const r of race.racers) {
+      // A ghost leaves nothing behind.
+      if (r === race.phantom?.racer) continue;
       const v = r.vehicle;
       const { pos, rot } = seen(r);
       const speed = Math.abs(v.speed);

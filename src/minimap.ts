@@ -1,5 +1,6 @@
 import type { Playing } from './playing';
 import { livery } from './render/models';
+import { PALE } from './render/phantom';
 import { CREWS } from './sim/crew';
 import { onRails, railLength } from './sim/maps/runawayroute';
 import { heistOf } from './sim/heist';
@@ -111,7 +112,7 @@ function spot(pen: CanvasRenderingContext2D, on: Playing, r: Racer, x: number, y
   const mate = !own && !!race.crew && race.crew.side[r.id] === race.crew.side[mine];
   pen.beginPath();
   pen.arc(x, y, own ? 8.5 : mate ? 7.5 : race.crew ? 4 : 5, 0, 7);
-  pen.fillStyle = livery(r.colour).paint;
+  pen.fillStyle = r === race.phantom?.racer ? PALE : livery(r.colour).paint;
   pen.fill();
   pen.lineWidth = own ? 3.5 : mate ? 3 : 1.5;
   pen.strokeStyle = own ? '#1c1c20' : mate ? '#fff' : edge;

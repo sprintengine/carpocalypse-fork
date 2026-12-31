@@ -29,6 +29,7 @@ import { CHOPPERS, riddenBy, type Gear, type Outfit } from './gear';
 import { Herd } from './herd';
 import { Hill } from './hill';
 import { heistOf } from './heist';
+import { Ghost, type Haunt } from './ghost';
 import { HEALTHY, Infected, OUTBREAK } from './infected';
 import { Keepers } from './keepers';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, toughOf, woodOf, type Prop } from './props';
@@ -351,6 +352,8 @@ export class Race {
   /** The match is over although some are still on the way, and nothing moves any more. */
   closed = false;
   private readonly outs = new Outs(this);
+  /** What a bot did in another race, which this one is against. */
+  readonly phantom: Ghost | null;
   /** Drives the bots on an arena. */
   private readonly pilot: Raiders | Keepers | Herd | Drill | null;
   /** Drives them in a heist. */
@@ -371,8 +374,10 @@ export class Race {
     sides?: readonly number[],
     /** What each person wears. A chopper is another vehicle than the bike, so every computer has to know about it. */
     gears: readonly Gear[] = [],
+    /** The bot that somebody races alone against. It drives in the flesh when there are no people, which is how its race is recorded. */
+    private readonly against: Haunt | null = null,
   ) {
-    count ??= teamed(mode) ? Math.max(FIGHT.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : mode === 'test' ? 1 + POOL : RACERS;
+    count ??= teamed(mode) ? Math.max(FIGHT.size * 2, people.length + (people.length % 2)) : mode === 'infected' ? Math.max(OUTBREAK.size, people.length) : mode === 'test' ? 1 + POOL : mode === 'rally' ? Math.max(1, people.length + (against && people.length ? 1 : 0)) : RACERS;
     this.people = people.length;
     this.dealt = teamed(mode) ? CHOPPERS : seed;
     this.rand = rng(seed);
@@ -412,7 +417,8 @@ export class Race {
     const lots = rng(seed * 17 + 5);
     for (let id = 0; id < count; id++) {
       const person = id < people.length;
-      const slot = this.crew ? this.crew.slot[id] : slots.splice(Math.floor((person ? lots : this.rand)() * slots.length), 1)[0];
+      // Beside the ghost everybody starts from the same place, or their times would say nothing.
+      const slot = mode === 'rally' ? +person : this.crew ? this.crew.slot[id] : slots.splice(Math.floor((person ? lots : this.rand)() * slots.length), 1)[0];
       const { arena } = track.map;
       const mind = person ? null : this.castOf(id);
       const kind = mind ? mind.kind : people[id];
@@ -460,22 +466,26 @@ export class Race {
     this.moves = new Moves(RAPIER, this);
     // The calamity of a map with a train is that train.
     this.railway = track.map.rail ? new Railway(this, track.map.rail, seed) : null;
-    this.calamity = Calamity.of(RAPIER, this, seed);
+    // Nobody leads a rally whom it could come down on, and the ghost has never seen one.
+    this.calamity = mode === 'rally' ? null : Calamity.of(RAPIER, this, seed);
     this.surf = track.map.shore ? new Surf(this, track.map.shore, seed) : null;
     this.fair = track.map.fair ? new Rides(this, track.map.fair, seed) : null;
     this.pickups = Pickups.of(RAPIER, this);
+    if (against) this.equip(people.length, against.fit);
+    if (mode === 'rally') for (const r of this.racers) Object.assign(r, { charge: 0, armed: false, spare: false });
+    this.phantom = against && people.length ? new Ghost(this, this.racers[people.length], against.time, DT) : null;
   }
 
   /** The bot that belongs to the vehicle of a racer, also while a person drives it. */
   castOf(id: number): Character {
-    return this.crew?.cast[id] ?? characterOf(id);
+    return this.against ? CAST[this.against.who] : this.crew?.cast[id] ?? characterOf(id);
   }
 
   /** What deals out the bikes of the bots: the seed, but where two teams fight their furious ones always ride the choppers, which the two halves of an arena were tried with. */
   private readonly dealt: number;
   /** What the bot wears that belongs to the vehicle of a racer. */
   outfitOf(id: number): Outfit {
-    return riddenBy(this.crew ? CAST.indexOf(this.castOf(id)) : id, this.dealt);
+    return riddenBy(this.crew || this.against ? CAST.indexOf(this.castOf(id)) : id, this.dealt);
   }
 
   /** Fits these add-ons to the vehicle of somebody. With `late` they take over a race that is on, and get no new bombs for it. In a heist everybody drives the same jeep. */
@@ -520,7 +530,7 @@ export class Race {
 
   /** Whether `r` may do harm to `o`. Every game mode answers this in its own way. */
   foes(r: Racer, o: Racer): boolean {
-    return r !== o && o.outAt === null && !this.rules?.friends(r, o);
+    return r !== o && !this.phantom && o.outAt === null && !this.rules?.friends(r, o);
   }
 
   /** Whether nothing that `r` does hurts `o`, because they are on the same team of a game on a road. */
@@ -545,7 +555,7 @@ export class Race {
 
   /** Somebody still drives them towards the finish, also when that changes nothing any more. An arena has no finish. */
   drives(r: Racer): boolean {
-    return !this.closed && !this.contest && racing(r) && !this.there(r);
+    return !this.closed && !this.contest && racing(r) && !this.there(r) && r !== this.phantom?.racer;
   }
 
   /** There is still something to watch. */
@@ -884,7 +894,7 @@ export class Race {
       r.s = near.p.s;
       r.route = near.route;
       if (Math.floor(r.progress / track.length) > lap) this.bots.pickBranches(r);
-      if (this.judge && racing(r) && r.progress >= this.goal && !this.settled) r.finishedAt = this.time;
+      if (this.judge && racing(r) && r.progress >= this.goal && !this.settled && r !== this.phantom?.racer) r.finishedAt = this.time;
     }
     r.offTrack = near.dist - near.p.half;
 
@@ -1099,7 +1109,7 @@ export class Race {
         // A new weight balances the car anew, so this only happens when it changes.
         if (r.vehicle.weight !== weight) r.vehicle.weight = weight;
       }
-      r.vehicle.racing = !!this.practice || (!this.contest && !this.rules);
+      r.vehicle.racing = !!this.practice || (!this.contest && !this.rules) || this.mode === 'rally';
       r.vehicle.limit = this.rules?.top(r) ?? 1;
       this.hold(r, go);
       this.park(r);
@@ -1110,13 +1120,22 @@ export class Race {
     const spins = this.racers.map((r) => r.vehicle.body.angvel());
     this.world.step();
     for (const r of this.racers) if (!r.gone) {
+      if (r === this.phantom?.racer) this.phantom.place();
       r.vehicle.after(DT);
-      if (this.fells) this.chop(r, spins[r.id]);
+      // It leaves everything that stands beside the road as it is, because it was never there.
+      if (r === this.phantom?.racer) r.vehicle.impact = 0;
+      else if (this.fells) this.chop(r, spins[r.id]);
     }
     this.style.blast();
     for (const r of this.racers) {
       if (r.gone) continue;
       const { pos } = r.vehicle;
+      if (r === this.phantom?.racer) {
+        const { progress } = r;
+        this.follows(r, go);
+        if (this.time >= 0) r.progress = progress;
+        continue;
+      }
       this.knock(r, pos);
       this.damage.step(r);
       r.best = Math.max(r.best * 0.96, len(r.vehicle.body.linvel()));
@@ -1139,6 +1158,8 @@ export class Race {
     this.railway?.step(DT);
     this.outs.step();
     this.rank();
+    // What happens to a ghost happened long ago, so nobody sees or hears it.
+    if (this.phantom) this.events = this.events.filter((e) => !('id' in e) || e.id !== this.phantom!.racer.id);
   }
 
   /** How often the bots have used each crossing of an arena. */

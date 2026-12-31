@@ -60,7 +60,7 @@ function rides(): Fair {
 export const carnival: MapData = {
   ...TEXT.maps.carnival,
   skulls: 2,
-  also: ['hardcore'],
+  also: ['hardcore', 'rally'],
   half: HALF,
   look: 'carnival',
   // The coaster goes over itself and over other roads.

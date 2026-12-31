@@ -113,6 +113,7 @@ export const TEXT = {
     hardcore: { name: 'Hardcore', line: 'A race with jeopardy. You get two lives. Use them wisely.' },
     convoy: { name: 'Convoy', line: 'Escort your entire team across the finish line. The first team across wins.' },
     heist: { name: 'Tanker Heist', line: 'Protect your tanker and blow up the other tankers. The first tanker across the finish line wins.' },
+    rally: { name: 'Rally', line: 'Just you, the road and the clock. Chase the ghost of the fastest bot.' },
     test: { name: 'Test yard', line: '' },
   },
 
@@ -121,6 +122,7 @@ export const TEXT = {
     canyon: { name: 'Red Canyon', line: 'Jump the river or lose time going round it.' },
     carnival: { name: 'Night Carnival', line: 'A roller coaster in the dark. Fall off and you are done.' },
     cauldron: { name: 'The Cauldron', line: 'One slip and you are in the lava.' },
+    dunesea: { name: 'Rally Saudi Arabia', line: 'The dunes of Shaybah. Mind the camels.' },
     dunes: { name: 'Titan Dunes', line: 'Deep sand and giant bones. Do not get stuck.' },
     ember: { name: 'Ember Pit', line: 'Two teams, lakes of lava. Push them in.' },
     frost: { name: 'Frostbite Lake', line: 'The ice breaks. Make it break under them.' },
@@ -130,6 +132,8 @@ export const TEXT = {
     scrapyard: { name: 'Scrapyard City', line: 'A city of scrap. You are the next piece.' },
     snowpark: { name: 'Snow Park', line: 'Straight down a mountain. Brakes are for cowards.' },
     stormcoast: { name: 'Storm Coast', line: 'Stay on the low road and the waves wash you away.' },
+    turini: { name: 'Rally Monte Carlo', line: 'Over the Col de Turini. Tarmac, then ice, then a wall.' },
+    vargasen: { name: 'Rally Sweden', line: 'Snow, trees and one enormous jump: Colin\u2019s Crest.' },
   },
   /** How hard a map is, for people who cannot see its skulls. */
   hard: { 1: 'easy', 2: 'medium', 3: 'hard' },
@@ -424,6 +428,17 @@ export const TEXT = {
     tiePoints: (a: number, b: number, team: string) => `${a} : ${b}. ${team} has more points and wins`,
   },
 
+  /** Everything about the ghost of a rally. */
+  rally: {
+    ghost: (who: string, vehicle: string, time: string) => `The ghost is ${who} in the ${vehicle}, and it took ${time}.`,
+    best: (time: string) => `Your best time is ${time}.`,
+    won: 'Ghost beaten!',
+    lost: 'The ghost wins',
+    by: (who: string, seconds: string) => `You beat the ghost of ${who} by ${seconds} s`,
+    short: (who: string, seconds: string) => `The ghost of ${who} was ${seconds} s faster`,
+    record: (seconds: string) => `Your best time so far, by ${seconds} s`,
+    first: 'Your first time on this track. Now beat it',
+  },
   results: {
     earned: (money: string) => `You grabbed ${money}`,
     /** What people did best. The name of one of them stands in front. */
