@@ -555,7 +555,7 @@ export class Race {
 
   /** Somebody still drives them towards the finish, also when that changes nothing any more. An arena has no finish. */
   drives(r: Racer): boolean {
-    return !this.closed && !this.contest && racing(r) && !this.there(r);
+    return !this.closed && !this.contest && racing(r) && !this.there(r) && r !== this.phantom?.racer;
   }
 
   /** There is still something to watch. */
@@ -1158,6 +1158,8 @@ export class Race {
     this.railway?.step(DT);
     this.outs.step();
     this.rank();
+    // What happens to a ghost happened long ago, so nobody sees or hears it.
+    if (this.phantom) this.events = this.events.filter((e) => !('id' in e) || e.id !== this.phantom!.racer.id);
   }
 
   /** How often the bots have used each crossing of an arena. */

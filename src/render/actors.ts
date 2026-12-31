@@ -12,6 +12,7 @@ import { PACE, specOf, type Spec, type VehicleKind } from '../sim/vehicle';
 import { DT } from '../sim/race';
 import { free } from './kit';
 import { buildLimbs, buildRider, buildSeatedRider, buildVehicle, type VehicleModel } from './models';
+import { haunted } from './phantom';
 import { Gore } from './real/gore';
 import { hasVehicle } from './real/load';
 import type { Limbs } from './real/people';
@@ -142,6 +143,7 @@ export class Actors {
     if (lies && model.real) model.real.bend.uDust.value = new THREE.Color(lies);
     const seated = kind === 'bike' ? buildSeatedRider(r.colour, r.vehicle.frame, model.ill) : null;
     if (seated) model.tilt.add(seated);
+    if (this.isGhost(r)) haunted(model);
     const casters: Actor['casters'] = { body: [], wheels: [] };
     const find = (o: THREE.Object3D, wheel: boolean): void => {
       const part = wheel || model.wheels.some((w) => w.mount === o);
@@ -157,6 +159,11 @@ export class Actors {
     a.p0.copy(a.p1);
     a.q0.copy(a.q1);
     return a;
+  }
+
+  /** The ghost of a rally, which is made of light. */
+  private isGhost(r: Racer): boolean {
+    return r === this.race.phantom?.racer;
   }
 
   /** Takes the vehicle of somebody away, because they drive another one now. */
@@ -328,7 +335,8 @@ export class Actors {
       }
       const s = v.spec;
       // Whoever others can go through blinks. While everybody waits for a round of a heist, that says nothing.
-      if (v.ghost || a.blinks) a.model.root.visible = !v.ghost || counts || (this.race.time * 2.5) % 1 < 0.7;
+      const phantom = this.isGhost(r);
+      if (!phantom && (v.ghost || a.blinks)) a.model.root.visible = !v.ghost || counts || (this.race.time * 2.5) % 1 < 0.7;
       a.blinks = v.ghost;
       a.model.root.position.lerpVectors(a.p0, a.p1, t);
       a.model.root.quaternion.slerpQuaternions(a.q0, a.q1, t);
@@ -341,7 +349,8 @@ export class Actors {
       }
       const bike = v.kind === 'bike';
       this.turn(a, !!this.race.infected?.sick(r), dt);
-      this.shade(a, s);
+      if (phantom) a.under.visible = false;
+      else this.shade(a, s);
       // In slow motion the wheels are where they are now, and the picture is not.
       if (!this.kept && this.group.visible) this.tracks?.mark(i, a.model.root, eye);
       if (this.few) {

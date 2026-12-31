@@ -44,6 +44,7 @@ import { detail, lacquer } from './render/kit';
 import { autoFor, Budget, chosen, heavy, isCustom, isLive, Judge, keepPixels, keptPixels, KNOBS, levelFor, lookFor, type Look, mostFor, mostIn, needsFilm, PROBES, ratioFor, SHARP, softer, SOFTEST, TEXTURES, tooMuch, VIEWS } from './render/level';
 import { Mirror } from './render/mirror';
 import { livery } from './render/models';
+import { PALE } from './render/phantom';
 import { Probes } from './render/probes';
 import { HAZE } from './render/rock';
 import { buildStage, type Air, type Stage } from './render/stage';
@@ -1184,8 +1185,8 @@ function mark(): void {
     // The room may have other people in it by now than the grid.
     id: r.id, name: link && (r.id < race!.people || late.includes(r.id)) ? called[r.id] || race!.castOf(r.id).name : null,
     // In a heist red is a team, and only the names of teammates matter: the words on the screen use them.
-    bot: heist && !beside(r.id) ? undefined : { name: called[r.id] || billed[r.id] || race!.castOf(r.id).name, hot: !heist && moodOf(race!.castOf(r.id)) === 'furious' }, face: link && portraitOf(faces[r.id])?.src || null,
-    colour: race!.teams ? TEAMS[teamOf(r.id)].colour : livery(r.colour).paint, foe: race!.crew ? !beside(r.id) : !!race!.teams && teamOf(r.id) !== teamOf(mine), mate: beside(r.id), big: !!heist,
+    bot: heist && !beside(r.id) ? undefined : { name: called[r.id] || billed[r.id] || race!.castOf(r.id).name, hot: !heist && !race!.phantom && moodOf(race!.castOf(r.id)) === 'furious' }, face: link && portraitOf(faces[r.id])?.src || null,
+    colour: race!.teams ? TEAMS[teamOf(r.id)].colour : race!.phantom ? PALE : livery(r.colour).paint, foe: race!.crew ? !beside(r.id) : !!race!.teams && teamOf(r.id) !== teamOf(mine), mate: beside(r.id), big: !!heist,
   })));
   scene.add(discs.group);
 }
@@ -1348,6 +1349,7 @@ function pay(): void {
     won += more.dollars;
     extra = more.says;
   }
+  extra.push(...hud.timed(showing(), raced.map));
   garage.earn(won, raceSeed);
 }
 

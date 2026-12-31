@@ -2,6 +2,7 @@ import { card, choiceCard, mapCard } from './card';
 import { anything, type Choice } from './net/ballot';
 import { BITES, type Bite } from './sim/cast';
 import { ALL_IDS, ALL_MODES, mapsFor, soloOn, type MapId, type Mode } from './sim/maps';
+import { ghostLine } from './rallyhud';
 import { TEXT } from './text';
 
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
@@ -103,7 +104,8 @@ export class Pick {
     }
     for (const b of document.querySelectorAll<HTMLElement>('#modes button')) on(b, b.dataset.mode === (this.any ? 'any' : this.mode));
     $('#maps').classList.toggle('luck', this.any);
-    $('#goal').textContent = this.any ? TEXT.pick.anyLine : TEXT.games[this.mode].line;
+    $('#goal').textContent = this.any ? TEXT.pick.anyLine : [TEXT.games[this.mode].line, this.mode === 'rally' ? ghostLine(this.marked) : ''].join(' ').trim();
+    document.body.dataset.game = this.any ? 'any' : this.mode;
     const now: Choice = { mode: this.mode, map: this.marked };
     const game = $('#game');
     const shown = JSON.stringify(now);

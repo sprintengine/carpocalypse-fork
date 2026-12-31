@@ -16,7 +16,7 @@ export interface Haunt {
 }
 
 /** The ghost of each map that has one. A map without one is not offered. */
-export const HAUNTS: Partial<Record<MapId, Haunt>> = laps;
+export const HAUNTS = laps as Partial<Record<MapId, Haunt>>;
 
 /** What one line of a file says. */
 export interface Trace { pos: V3; rot: Q4; steer: number; throttle: number; brake: number; handbrake: boolean; boost: boolean; progress: number }
@@ -75,6 +75,7 @@ export class Ghost {
   place(): void {
     const { racer: r, lines } = this;
     const { time } = this.race;
+    if (time >= this.time) r.finishedAt = this.time;
     if (time < 0 || !lines.length) return;
     const at = time / this.gap;
     const i = Math.floor(at);
@@ -100,7 +101,6 @@ export class Ghost {
     body.setAngvel(v3(), true);
     Object.assign(r.controls, { steer: a.steer, throttle: a.throttle, brake: a.brake, handbrake: a.handbrake, boost: a.boost });
     r.progress = a.progress + (b.progress - a.progress) * t;
-    if (time >= this.time) r.finishedAt = this.time;
   }
 
   /** How many seconds somebody is behind the ghost, at the place where they are now. It is negative when they are ahead, and null before anybody has got anywhere. */

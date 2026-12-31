@@ -19,6 +19,11 @@ export class Rally extends Rules {
     return Infinity;
   }
 
+  /** Whoever beats the ghost gets as much as the winner of a race. For everybody else it is half of what the second one gets. */
+  override worth(r: Racer): number {
+    return this.race.phantom && r.place === 1 ? 1 : 0.5;
+  }
+
   /** The ghost was never there. */
   override harmless(_a: Racer, _b: Racer): boolean {
     return true;
