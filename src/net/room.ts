@@ -40,7 +40,7 @@ export interface Player {
   ready: boolean;
   /** They are changing something, or have just come, so the next race of their party does not start by itself. */
   holds: boolean;
-  /** Until when the party waits for them to finish the race, which it has ended without them. */
+  /** Until when that counts, for whoever may never say that they are done: somebody who has yet to finish the race that the room has ended, or whose connection has just come back. */
   drivesTo: number;
   /** Whether they watch the others after their own race. The room waits for them then. */
   watch: Watching;
@@ -94,7 +94,7 @@ const GRACE = 20_000;
 const WATCHED = 120_000;
 /** Until then whoever has just got the results can still press Watch. */
 const CHOOSE = 10_000;
-/** How long a party waits for somebody who was still driving when the room ended the race. */
+/** How long a party waits for somebody who was still driving when the room ended the race, or who has just come back. */
 const FINISHES = 60_000;
 /** A page that nobody sees sends nothing, and after this long the room does not wait for it. */
 const AWAY = 8000;
@@ -335,8 +335,8 @@ export class Room {
       this.stirred = true;
       this.hold();
     }
-    // Their page may have loaded again, and then it shows the room. On the results it says at once that nobody has to wait.
-    if (!this.race && !p.ready) Object.assign(p, { holds: true, drivesTo: Infinity });
+    // Their page may have loaded again, and then it shows the room. On the results it says at once that nobody has to wait, unless nobody sees it.
+    if (!this.race && !p.ready && !p.holds) Object.assign(p, { holds: true, drivesTo: this.now() + FINISHES });
     // They may have picked another vehicle while the connection was down.
     if (p.id < 0) p.kind = kind;
     p.name = clean(name);

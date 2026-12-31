@@ -232,9 +232,12 @@ test('whoever loads the page again after a race is waited for', () => {
   h.lost(b.send);
   const room = h.rooms.get('MUM')!;
   room.join(b.send, 'jeep', room['players'][1].token, () => 'new');
-  run(60);
+  run(50);
   expect(race()).toBeNull();
   expect(a.room().holds).toEqual([false, true]);
+  // Nobody may ever look at that page.
+  run(26);
+  expect(race()).not.toBeNull();
 });
 
 test('everybody sees all who hold the party up, also when their connection goes', () => {

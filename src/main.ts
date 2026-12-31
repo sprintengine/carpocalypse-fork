@@ -403,13 +403,14 @@ function mode(m: 'menu' | 'race' | 'results', again = false): void {
   if (!undrawn || (link && m === 'race')) document.body.classList.remove('loading');
   document.body.classList.add(m);
   current = m;
+  detained = false;
   if (m === 'results') {
     resultsAt = performance.now();
     if (again) rest = Math.max(rest, BACK);
     else {
       rest = REST;
       [offers, wish, sure] = [choicesAfter(raced), -1, false];
-      waits = detained = false;
+      waits = false;
     }
     // During the race it had to wait. The points have been paid by now.
     if (link && menu.lobby) outdated(menu.lobby.code, menu.lobby.build);
