@@ -473,7 +473,7 @@ export class Menu {
     const l = this.lobby;
     // In a party nobody is ready before they have seen what the others have picked.
     const own = l?.match === null;
-    $('#race').textContent = l ? (own ? TEXT.pick.done : GARAGE.ready) : this.pick.mode === 'race' ? GARAGE.race : GARAGE.play;
+    $('#race').textContent = l ? (own ? TEXT.pick.done : GARAGE.ready) : ['race', 'rally'].includes(this.pick.mode) ? GARAGE.race : GARAGE.play;
     $('#onward').textContent = l ? (this.pick.adding ? TEXT.pick.add : TEXT.pick.done) : TEXT.pick.next;
     document.body.classList.toggle('party', !!own);
     if (!l) return;

@@ -6,13 +6,17 @@ import type { MapId } from './sim/maps';
 const FILES = import.meta.glob<string>('./ghosts/*.bin', { query: '?url&no-inline', import: 'default', eager: true });
 const got = new Map<string, Promise<ArrayBuffer>>();
 
-/** Brings the ghost of this map into a race. It takes less than the countdown, and without a connection the ghost stays at the start. */
+/** Brings the ghost of this map into a race. It takes less than the countdown. */
 export function haunt(race: Race, map: MapId): void {
   const url = FILES[`./ghosts/${map}.bin`];
   if (!race.phantom || !url) return;
   const file = got.get(map) ?? fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))));
   got.set(map, file);
-  file.then((f) => race.phantom!.load(f), () => got.delete(map));
+  file.then((f) => race.phantom!.load(f), () => {
+    // Without it there is still its time to beat.
+    got.delete(map);
+    race.phantom!.racer.gone = true;
+  });
 }
 
 /** The best times of this player, in seconds of the race. They count for one ghost, and only this device keeps them. */

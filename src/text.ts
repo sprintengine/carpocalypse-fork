@@ -428,6 +428,17 @@ export const TEXT = {
     tiePoints: (a: number, b: number, team: string) => `${a} : ${b}. ${team} has more points and wins`,
   },
 
+  /** Everything about the ghost of a rally. */
+  rally: {
+    ghost: (who: string, vehicle: string, time: string) => `The ghost is ${who} in the ${vehicle}, and it took ${time}.`,
+    best: (time: string) => `Your best time is ${time}.`,
+    won: 'Ghost beaten!',
+    lost: 'The ghost wins',
+    by: (who: string, seconds: string) => `You beat the ghost of ${who} by ${seconds} s`,
+    short: (who: string, seconds: string) => `The ghost of ${who} was ${seconds} s faster`,
+    record: (seconds: string) => `Your best time so far, by ${seconds} s`,
+    first: 'Your first time on this track. Now beat it',
+  },
   results: {
     earned: (money: string) => `You grabbed ${money}`,
     /** What people did best. The name of one of them stands in front. */

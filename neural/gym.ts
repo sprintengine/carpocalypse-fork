@@ -27,6 +27,13 @@ const STOCK = 0.25;
 const FULL = process.env.LEVELS ? 0.45 : 1;
 /** `GAME=hardcore` practises for that game. The vehicles have the numbers of the other games, and an accident that costs a life costs this many points. */
 const LIFE = process.env.GAME === 'hardcore' ? +(process.env.LIFE ?? 8) : 0;
+/**
+ * `GAME=rally` practises for that one: alone, with full damage, without anything to pick up and without special moves. `FIT` is what is fitted then, as in `ghosts.ts`.
+ * Only the time counts there, so a fall costs `SLIP` points, which is about what it costs in metres, and is not the end of everything.
+ */
+const RALLY = process.env.GAME === 'rally';
+const FITTED = JSON.parse(process.env.FIT ?? '{}') as Fit;
+const SLIP = +(process.env.SLIP ?? 14);
 /** Nobody waits longer than this for somebody who gets no further, in seconds. */
 const PATIENCE = 5;
 const rand = rng(seed);
@@ -57,7 +64,8 @@ function dress(p: Pupil): void {
   const stock = rand() < (p.level < 0.5 ? 0.8 : STOCK);
   for (const slot of SLOTS) if (stock) fit[slot] = undefined;
   else if (rand() < 0.5) fit[slot] = [undefined, ...ADDONS_OF[slot]][Math.floor(rand() * (ADDONS_OF[slot].length + 1))];
-  race.equip(r.id, fit as Fit, true);
+  if (RALLY) p.level = 1, p.held = null, p.temper = who.temper, p.sly = who.sly;
+  race.equip(r.id, RALLY ? FITTED : (fit as Fit), true);
 }
 
 function plan({ race: { track }, r }: Pupil): void {
@@ -109,9 +117,10 @@ function begin(p: Pupil, near: Pupil[] = p.crowd?.all.filter((o) => o !== p && o
     race.damage.step(r);
     dress(p);
     // Now and then the weather is bad.
-    r.vehicle.sky = rand() < 0.15 ? 0.7 + rand() * 0.3 : 1;
+    r.vehicle.sky = !RALLY && rand() < 0.15 ? 0.7 + rand() * 0.3 : 1;
     r.vehicle.place(v3(x, track.roadY(at, x, z) + 1.1, z), Math.atan2(at.tx, at.tz) + (rand() - 0.5) * 0.3, speed);
     Object.assign(r, { progress: at.s - track.startS, far: -Infinity, farAt: race.time, wait: 0, trouble: 0, burn: 0, offTrack: 0, best: 0, fuel: rand() ** 2, back: 0, gold: rand() < 0.15 ? 1 : 0, charge: rand(), holds: false, armed: !!p.crowd && r.vehicle.fit.body !== 'jack' && rand() < (r.vehicle.fit.body === 'rack' ? 0.8 : 0.25), dropped: 99, used: 99 });
+    if (RALLY) Object.assign(r, { gold: 0, charge: 0, armed: false });
     if (p.crowd) race.haunt(r);
     Object.assign(p, { joy: 0, last: [0, 0, 0, 0, 0, 0], lap: Math.floor(r.progress / track.length), far: r.progress, at: race.time, took: [] });
     return;
@@ -135,7 +144,8 @@ function gather({ race, r, took }: Pupil): void {
 const pupils: Pupil[] = [];
 const all = Array.from({ length: races }, (_, k) => {
   const track = trackOf(maps[k % maps.length]);
-  const race = new Race(track, Array.from({ length: each }, (_, i) => kinds[(i + k * 2 + seed) % kinds.length]), seed * 100 + k, 1e6, each);
+  const race = new Race(track, Array.from({ length: each }, (_, i) => kinds[(i + k * 2 + seed) % kinds.length]), seed * 100 + k, 1e6, each, undefined, RALLY ? 'rally' : undefined);
+  if (RALLY) race.harm = true;
   race.time = 1;
   Object.assign(race, { calamity: null, pickups: null, pits: null });
   const crowd: Crowd | null = (k + seed) % 3 < crowded ? { since: 0, all: [] } : null;
@@ -229,16 +239,16 @@ for (;;) {
     pupils.forEach((p, i) => {
       const { r, race } = p;
       const j = i * long + t;
-      gather(p);
+      if (!RALLY) gather(p);
       const metres = Math.max(-12, Math.min(12, r.progress - was[i]));
       if (r.progress > p.far + 2) Object.assign(p, { far: r.progress, at: race.time });
       const fell = out.has(r) || race.time - p.at > PATIENCE;
       const end = fell || r.finishedAt !== null;
-      worth[j] = metres / 10 - (fell ? 1 + FALL * (1 - p.temper) : 0) - (lost.has(r) ? LIFE : 0);
+      worth[j] = metres / 10 - (fell ? (RALLY ? SLIP : 1 + FALL * (1 - p.temper)) : 0) - (lost.has(r) ? LIFE : 0);
       own[i] = worth[j];
       worth[j] += p.joy;
       p.joy = 0;
-      ends[j] = end ? 1 : 0;
+      ends[j] = end ? (RALLY && fell ? 2 : 1) : 0;
       const rows = [maps.indexOf(maps[Math.floor(i / each) % maps.length]), maps.length + kinds.indexOf(r.vehicle.kind)];
       for (const q of rows) {
         sums[q * 3] += metres;

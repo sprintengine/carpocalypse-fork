@@ -288,6 +288,15 @@ however much happens in it, and for three seconds after a respawn nothing does. 
 The first one over the line wins. When nobody gets there, it is whoever got furthest, and those who are out are in the list by how far they got. They are paid for that part of the way,
 so crashing on purpose earns nothing. Whoever is out can watch the others here as well. Bots that have no spare wheel left keep away from the lava. People can take over a bot, with the lives that it has, until the first one is out. Whoever quits and jumps in again gets their own vehicle back, as it is by then.
 
+### Rally
+
+Rally is for somebody alone: the full race on any of the seven race maps, with nobody else on the road. What people chase is a ghost, a vehicle of blue light that anybody can drive through. It is the fastest full race of a bot that
+practised that map alone, only for speed, and it does what that bot did, bend for bend. The big number says how many seconds they are behind the ghost, in red, or ahead of it, in green, with the clock below it.
+The screen with the cards says who the ghost is, how long it took, and the best time of this player, which only their own device remembers.
+
+There are no pickups, bombs, special moves, bounties, pit lanes or weather, and everybody keeps their boost. Crashes always do full damage and leave dents, whatever the settings say. A blow costs a part of the engine or bends an axle, which mends after a while.
+Whoever beats the ghost gets as much money as the winner of a race, and everybody else half of what the second one gets there. The train and the waves come at the same time for the player as they did for the ghost.
+
 ### Convoy
 
 Four teams of five race down Snow Park or Storm Coast, each with a tanker, a truck, a jeep, a buggy and a bike. A team is done when all five are at the bottom, and the first team
@@ -428,6 +437,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   and `src/watch.ts` picks whom they watch, also after their own race. `src/net/room.ts` decides how long a race goes on for that.
 - `src/sim/last.ts` holds the rules of Last One Rolling. When the next one goes follows from when the last one did, so the clock needs no messages of its own.
   `src/alarm.ts` keeps the signs steady and the red light slow, `src/lasthud.ts` shows and plays them, and `src/render/fuse.ts` draws the bomb on the roof.
+- `src/sim/rally.ts` holds the rules of a rally, and `src/sim/ghost.ts` plays back the ghost. What it plays is in `src/ghosts/`: `laps.json` says who drove how fast, and there is a small file for each map. `neural/README.md` says how to make new ones.
 - `src/sim/hardcore.ts` holds the rules of Hardcore. The computer of whoever drives counts their accidents, and the server takes the lives for them and tells everybody how many are left.
   `src/render/vehicles/spare.ts` draws the spare wheels.
 - `src/sim/convoy.ts` holds the rules of Convoy, and all the numbers of its help. `crew.ts` says who is on which team, in which vehicle and where on the grid, and the server sends that with the start.
