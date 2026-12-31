@@ -76,6 +76,8 @@ export interface Acting {
   mass: number; drive: (rim: number) => number; brake: number; handbrake: boolean; front: number;
   /** For a bike: how much of the braking the front does. Its rider holds the gas back alone, so there is no help from here. */
   rider?: number;
+  /** How much of the help against spinning wheels there is, from 0 to 1. Without a number it is all there. */
+  traction?: number;
 }
 
 /** How far the car slides, from 0 to 1. Only the back wheels tell, because the front ones also point elsewhere when somebody steers. */
@@ -102,7 +104,7 @@ export function roll(dt: number, wheels: Turning[], on: Acting, slip: Slip): [al
   for (let part = 0; part < PARTS; part++) {
     const [fore, aft] = [mean(true), mean(false)];
     const drive = on.drive(fore * on.front + aft * (1 - on.front));
-    const gas = (front: boolean): number => drive * (front ? on.front : 1 - on.front) * (drive > 0 ? lerp(eased(wheels, front, slip), 1, slide) : 1);
+    const gas = (front: boolean): number => drive * (front ? on.front : 1 - on.front) * (drive > 0 ? lerp(eased(wheels, front, slip), 1, on.traction === undefined ? slide : 1 - on.traction) : 1);
     const [pull, push] = [gas(true), gas(false)];
     // The handbrake takes the back off the engine, as in a rally car.
     const tie = on.front && !on.handbrake ? ((fore - aft) / 2) * PRO.middle * on.mass : 0;

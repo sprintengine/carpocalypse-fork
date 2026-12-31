@@ -6,15 +6,19 @@ import { slide as slipping } from './sim/foresee';
 import { LAP_HALF, LINE, PADS } from './sim/maps/drift';
 import type { Practice } from './sim/practice';
 import type { Race } from './sim/race';
+import { RIDDEN, realOf, weightOf, type Real } from './sim/real';
 import { RALLY_CARS, type RallyCar } from './sim/rallycars';
-import { sliding, SLIDES, type Slide, type SlideName } from './sim/slide';
+import { sliding, SLIDES, type Slide } from './sim/slide';
 import { PACE, type VehicleKind } from './sim/vehicle';
-import { HEFT } from './sim/weight';
+import { RIDE } from './sim/ride';
+import { HEFT, SADDLE } from './sim/weight';
 
 type Ride = VehicleKind | RallyCar;
-const RIDES: Partial<Record<Ride, string>> = { jeep: 'Jeep', buggy: 'Buggy', truck: 'Truck', tanker: 'Tanker', tempest: 'Tempest', valkyrie: 'Valkyrie', stiletto: 'Stiletto', basilisk: 'Basilisk' };
-const NAMES: Record<SlideName, string> = { today: 'Today', street: 'GTA style', dirt: 'Dirt 3 style', sim: 'Dirt Rally style' };
-const LETTERS: Record<SlideName, string> = { today: 'KeyZ', street: 'KeyX', dirt: 'KeyV', sim: 'KeyN' };
+type Mode = 'real' | 'measured' | 'today' | 'street';
+const isReal = (m: Mode): m is 'real' | 'measured' => m === 'real' || m === 'measured';
+const RIDES: Partial<Record<Ride, string>> = { jeep: 'Jeep', buggy: 'Buggy', truck: 'Truck', tanker: 'Tanker', bike: 'Bike', tempest: 'Tempest', valkyrie: 'Valkyrie', stiletto: 'Stiletto', basilisk: 'Basilisk' };
+const NAMES: Record<Mode, string> = { real: 'Real physics', measured: 'Rally tyres', today: 'Today', street: 'GTA style' };
+const LETTERS: Record<Mode, string> = { real: 'KeyG', measured: 'KeyV', today: 'KeyZ', street: 'KeyX' };
 /** What can be changed: its name, what it does, and the lowest and the highest value. `as` says how the number is shown. */
 const DIALS: [key: keyof Slide, name: string, does: string, low: number, high: number, as?: 'angle' | 'rate'][] = [
   ['power', 'Power in a slide', 'How much speed gas keeps up while you slide', 0, 1],
@@ -30,17 +34,42 @@ const DIALS: [key: keyof Slide, name: string, does: string, low: number, high: n
   ['hand', 'Steering speed', 'How quickly the front wheels turn', 0.5, 2.5],
   ['pays', 'Boost for drifting', 'How much of your boost a second of drifting fills', 0, 0.4],
 ];
-const KEEP = 'driftyard';
+/** The same for a real car. */
+const PARTS: [key: keyof Real, name: string, does: string, low: number, high: number, as: 'angle' | 'share' | 'times' | string][] = [
+  ['hp', 'Engine', 'How much power it has', 50, 2000, ' hp'],
+  ['kg', 'Weight', 'How much the engine has to move', 150, 5000, ' kg'],
+  ['top', 'Top speed', 'Where the air pushes back as hard as the engine', 100, 320, ' km/h'],
+  ['front', 'Power to the front wheels', 'At 0 only the back wheels pull', 0, 1, 'share'],
+  ['traction', 'Traction control', 'How much it cuts the gas when wheels spin. At 0 they spin freely', 0, 1, 'share'],
+  ['grip', 'Tyre grip', 'How well the tyres hold. The surface then takes its share away', 0.6, 3.5, 'times'],
+  ['keep', 'Grip while sliding', 'How much of it a sliding or spinning tyre keeps', 0.4, 1, 'share'],
+  ['peak', 'Tyre give', 'How far a tyre slips before it lets go', 0.5, 2, 'times'],
+  ['lock', 'Steering angle', 'How far the front wheels turn', 0.3, 0.7, 'angle'],
+  ['hand', 'Steering speed', 'How quickly the front wheels turn', 1.5, 8, 'times'],
+  ['counter', 'Steers into a slide', 'How much the front wheels turn against a slide by themselves', 0, 1.2, 'share'],
+  ['calm', 'Stability control', 'How much the car holds back a spin', 0, 2.5, 'share'],
+  ['stiff', 'Suspension', 'How hard the springs are', 0.5, 2.5, 'times'],
+  ['high', 'Height of the weight', 'The higher, the more it leans, dives and shifts its weight', 0.1, 0.8, 'share'],
+  ['inertia', 'Slow to turn', 'How hard it is to swing the car round', 0.6, 2.5, 'times'],
+];
+/** What of that a bike has. The rider does the rest. */
+const BIKED: (keyof Real)[] = ['hp', 'kg', 'top', 'traction', 'grip', 'keep', 'peak', 'stiff'];
+const KEEP = 'driftyard2';
 
 /** What the player has picked. It outlasts a change of car, and this device keeps it. */
-const picked: { slide: SlideName; ground: string; own: Record<SlideName, Slide>; open: boolean } = {
-  slide: 'dirt', ground: 'gravel', own: { today: { ...SLIDES.today }, street: { ...SLIDES.street }, dirt: { ...SLIDES.dirt }, sim: { ...SLIDES.sim } }, open: !matchMedia('(pointer: coarse)').matches,
+const picked: { slide: Mode; ground: string; own: Record<'today' | 'street', Slide>; cars: Record<string, Real>; open: boolean } = {
+  slide: 'real', cars: {}, ground: 'gravel', own: { today: { ...SLIDES.today }, street: { ...SLIDES.street } }, open: !matchMedia('(pointer: coarse)').matches,
 };
 try {
   const was = JSON.parse(localStorage.getItem(KEEP) ?? '{}') as Partial<typeof picked>;
   if (was.slide && was.slide in NAMES) picked.slide = was.slide;
-  if (was.ground && was.ground in PADS) picked.ground = was.ground;
-  for (const name of Object.keys(NAMES) as SlideName[]) for (const [key, , , low, high] of DIALS) {
+  for (const car of Object.keys(RIDES)) for (const mode of ['real', 'measured']) {
+    const [kept, mine] = [was.cars?.[`${car} ${mode}`], realOf(car as 'jeep', mode === 'measured')];
+    if (!kept) continue;
+    for (const [key, , , low, high] of PARTS) if (typeof kept[key] === 'number' && kept[key] >= low && kept[key] <= high) mine[key] = kept[key];
+    picked.cars[`${car} ${mode}`] = mine;
+  }
+  for (const name of ['today', 'street'] as const) for (const [key, , , low, high] of DIALS) {
     const v = was.own?.[name]?.[key];
     if (typeof v === 'number' && v >= low && v <= high) picked.own[name][key] = v;
   }
@@ -60,6 +89,14 @@ export class DriftHud extends ArenaHud {
   private readonly panel = document.createElement('section');
   private readonly keys = new Map<string, HTMLButtonElement>();
   private readonly redraw: (() => void)[] = [];
+  private readonly riding: Ride;
+  /** This car by its parts, as it was and as the player has it. */
+  private get first(): Real {
+    return realOf(this.riding as 'jeep', picked.slide === 'measured');
+  }
+  private get car(): Real {
+    return (picked.cars[`${this.riding} ${picked.slide === 'measured' ? 'measured' : 'real'}`] ??= this.first);
+  }
   /** The slide that is on: how long, how far, how deep, and how much boost it has earned. */
   private run = { seconds: 0, metres: 0, deepest: 0, earned: 0, still: 0 };
 
@@ -68,11 +105,13 @@ export class DriftHud extends ArenaHud {
     this.game = race.practice!;
     this.game.free = false;
     const { vehicle } = this.game.me;
-    vehicle.pro = true;
-    vehicle.weight = HEFT;
+    vehicle.pro = vehicle.kind !== 'bike';
+    vehicle.racing = true;
+    if (vehicle.kind === 'bike' && picked.slide === 'street') picked.slide = 'real';
     this.bar.id = 'yard';
     this.bar.classList.add('drift');
     const mine: Ride = vehicle.car ?? vehicle.kind;
+    this.riding = mine;
     this.row((Object.keys(RIDES) as Ride[]).map((k, i) => [`Digit${i + 1}`, RIDES[k]!, () => {
       if (k === mine) return;
       const car = RALLY_CARS.find((c) => c === k);
@@ -80,12 +119,12 @@ export class DriftHud extends ArenaHud {
     }, () => k === mine]));
     this.row(Object.keys(PADS).map((g, i) => [['KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'KeyL'][i], PADS[g].name, () => this.lay(g), () => picked.ground === g]));
     this.row([
-      ...(Object.keys(NAMES) as SlideName[]).map((n): [string, string, () => void, () => boolean] => [LETTERS[n], NAMES[n], () => this.choose(n), () => picked.slide === n]),
+      ...(Object.keys(NAMES) as Mode[]).map((n): [string, string, () => void, () => boolean] => [LETTERS[n], NAMES[n], () => (mine !== 'bike' || n !== 'street') && this.choose(n), () => picked.slide === n]),
       ['KeyB', 'Settings', () => ((picked.open = !picked.open), this.show()), () => picked.open],
       ['Backspace', 'Back to the start', () => this.restart(), () => false],
     ]);
     this.bar.append(this.says, this.best, this.panel);
-    this.dials();
+    this.dials(mine);
     document.body.append(this.bar);
     addEventListener('keydown', this.press);
     this.lay(picked.ground);
@@ -108,41 +147,53 @@ export class DriftHud extends ArenaHud {
     this.bar.append(div);
   }
 
-  private dials(): void {
-    const rows = document.createElement('div');
-    rows.className = 'dials';
-    for (const [key, name, does, low, high, as] of DIALS) {
-      const label = document.createElement('label');
-      const [head, value, small, range] = [document.createElement('b'), document.createElement('output'), document.createElement('small'), document.createElement('input')];
-      Object.assign(range, { type: 'range', min: String(low), max: String(high), step: '0.01', id: `dial-${key}` });
-      [head.textContent, small.textContent] = [name, does];
-      const read = (): void => {
-        const v = picked.own[picked.slide][key];
-        range.value = String(v);
-        value.textContent = as === 'angle' ? `${Math.round(v * 57.3)}°` : as === 'rate' ? v.toFixed(1) : `${Math.round(v * 100)}%`;
-      };
-      range.addEventListener('input', () => {
-        picked.own[picked.slide][key] = Number(range.value);
-        this.show();
-        save();
-      });
-      // The arrow keys drive, so the slider lets go of them again.
-      range.addEventListener('change', () => range.blur());
-      this.redraw.push(read);
-      label.append(head, value, range, small);
-      rows.append(label);
-    }
+  /** One slider. `read` and `write` are where its number is kept. */
+  private dial([key, name, does, low, high]: readonly [string, string, string, number, number, ...unknown[]], said: (v: number) => string, read: () => number, write: (v: number) => void): HTMLElement {
+    const label = document.createElement('label');
+    const [head, value, small, range] = [document.createElement('b'), document.createElement('output'), document.createElement('small'), document.createElement('input')];
+    Object.assign(range, { type: 'range', min: String(low), max: String(high), step: high > 50 ? '5' : '0.01', id: `dial-${key}` });
+    [head.textContent, small.textContent] = [name, does];
+    range.addEventListener('input', () => {
+      write(Number(range.value));
+      this.apply();
+      this.show();
+      save();
+    });
+    // The arrow keys drive, so the slider lets go of them again.
+    range.addEventListener('change', () => range.blur());
+    this.redraw.push(() => {
+      range.value = String(read());
+      value.textContent = said(read());
+    });
+    label.append(head, value, range, small);
+    return label;
+  }
+
+  private dials(mine: Ride): void {
+    const [parts, rows] = [document.createElement('div'), document.createElement('div')];
+    parts.className = rows.className = 'dials';
+    const angle = (v: number): string => `${Math.round(v * 57.3)}°`;
+    const share = (v: number): string => `${Math.round(v * 100)}%`;
+    parts.append(...PARTS.filter(([key]) => mine !== 'bike' || BIKED.includes(key)).map((d) => this.dial([`real-${d[0]}`, d[1], d[2], d[3], d[4]], (v) => (d[5] === 'angle' ? angle(v) : d[5] === 'share' ? share(v) : d[5] === 'times' ? v.toFixed(2) : `${Math.round(v)}${d[5]}`), () => this.car[d[0]], (v) => (this.car[d[0]] = v))));
+    const own = (): Slide => picked.own[isReal(picked.slide) ? 'today' : picked.slide];
+    rows.append(...DIALS.map((d) => this.dial(d, (v) => (d[5] === 'angle' ? angle(v) : d[5] === 'rate' ? v.toFixed(1) : share(v)), () => own()[d[0]], (v) => (own()[d[0]] = v))));
+    this.redraw.push(() => {
+      parts.hidden = !isReal(picked.slide);
+      rows.hidden = !parts.hidden || mine === 'bike';
+    });
     const foot = document.createElement('div');
     const [reset, copy] = [document.createElement('button'), document.createElement('button')];
     [reset.textContent, copy.textContent] = ['Reset', 'Copy settings'];
     reset.addEventListener('click', () => {
       reset.blur();
-      picked.own[picked.slide] = { ...SLIDES[picked.slide] };
+      if (isReal(picked.slide)) Object.assign(this.car, this.first);
+      else picked.own[picked.slide] = { ...SLIDES[picked.slide] };
       this.choose(picked.slide);
     });
     copy.addEventListener('click', () => {
       copy.blur();
-      const text = `${NAMES[picked.slide]}: ${DIALS.map(([key]) => `${key} ${+picked.own[picked.slide][key].toFixed(2)}`).join(', ')}`;
+      const all = Object.entries(isReal(picked.slide) ? this.car : picked.own[picked.slide]);
+      const text = `${NAMES[picked.slide]}, ${RIDES[mine]}: ${all.map(([key, v]) => `${key} ${+v.toFixed(2)}`).join(', ')}`;
       const said = (words: string): void => {
         copy.textContent = words;
         setTimeout(() => (copy.textContent = 'Copy settings'), 1800);
@@ -152,10 +203,14 @@ export class DriftHud extends ArenaHud {
         said('See above');
       });
     });
-    const changed = (): boolean => DIALS.some(([key]) => picked.own[picked.slide][key] !== SLIDES[picked.slide][key]);
+    const changed = (): boolean => {
+      const { slide } = picked;
+      const first = this.first;
+      return isReal(slide) ? PARTS.some(([key]) => this.car[key] !== first[key]) : DIALS.some(([key]) => picked.own[slide][key] !== SLIDES[slide][key]);
+    };
     this.redraw.push(() => (reset.disabled = !changed()));
     foot.append(reset, copy);
-    this.panel.append(rows, foot);
+    this.panel.append(parts, rows, foot);
   }
 
   private show(): void {
@@ -163,9 +218,21 @@ export class DriftHud extends ArenaHud {
     this.panel.hidden = !picked.open;
   }
 
-  private choose(name: SlideName): void {
+  /** Gives the car what has been picked. */
+  private apply(): void {
+    const { vehicle } = this.game.me;
+    const { slide } = picked;
+    const bike = this.riding === 'bike';
+    vehicle.real = isReal(slide) ? this.car : null;
+    vehicle.ride = !bike ? null : isReal(slide) ? RIDDEN : RIDE;
+    // Nothing helps a real car to slide, and it still earns its boost for it.
+    vehicle.slide = isReal(slide) ? { ...SLIDES.today, pays: SLIDES.dirt.pays } : picked.own[slide];
+    vehicle.weight = isReal(slide) ? weightOf(this.car, vehicle.spec.grip, bike) : bike ? SADDLE : HEFT;
+  }
+
+  private choose(name: Mode): void {
     picked.slide = name;
-    this.game.me.vehicle.slide = picked.own[name];
+    this.apply();
     this.show();
     save();
   }
@@ -218,7 +285,9 @@ export class DriftHud extends ArenaHud {
     const v = game.me.vehicle;
     const pos = v.pos;
     const pace = Math.hypot(v.body.linvel().x, v.body.linvel().z);
-    const text = `${PADS[picked.ground].name} · grip ${race.track.tyresAt(pos.x, pos.y, pos.z).grip.toFixed(2)} · slide ${Math.round(slipping(v))}° · ${Math.round(pace * 3.6 * PACE)} km/h`;
+    const [spot] = v.wheels.filter((w) => w.spot);
+    const spin = Math.max(0, ...v.spinning);
+    const text = `${PADS[picked.ground].name} · grip ${race.track.tyresAt(pos.x, pos.y, pos.z).grip.toFixed(2)} · slide ${Math.round(slipping(v))}° · ${Math.round(pace * 3.6 * PACE)} km/h${spin > 8 ? ` · wheelspin ${Math.round(spin)} km/h` : ''}${spot ? ` · ${v.wheels.filter((w) => w.spot).length} in ${spot.spot!.name.toLowerCase()}` : ''}`;
     if (this.says.textContent !== text) this.says.textContent = text;
     const dt = Math.max(0, race.time - this.at);
     this.at = race.time;

@@ -1255,7 +1255,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   mode('race');
 }
 /** The rally car that somebody has picked in the drift yard. */
-let trying: Gear['car'] = 'tempest';
+let trying: Gear['car'];
 /** Another vehicle takes the place of this one in the test yard. The foes stay. */
 function swap(kind: VehicleKind, car?: Gear['car']): void {
   trying = car;
@@ -1979,7 +1979,7 @@ if (import.meta.env.DEV) {
 }
 // A link from a friend goes straight to their party.
 const invited = new URLSearchParams(location.search).get('game');
-if (slides) startRace('buggy');
+if (slides) startRace('jeep');
 else if (yard) startRace(menu.kind);
 else home();
 // That took the loading screen away, but nothing can be drawn or picked before the shaders and the first mirror image are there.

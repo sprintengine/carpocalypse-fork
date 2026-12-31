@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CIRCLES, LAP_HALF, LINE } from '../sim/maps/drift';
+import { CIRCLES, INSIDE, LAP_HALF, leftOf, LINE, REACHES } from '../sim/maps/drift';
 import { FIELDS, JUMPS, KICKS, REACH, RINGS, runUp, SURFACES } from '../sim/maps/yard';
 import { smoothstep } from '../sim/noise';
 import { WATER_Y, type Track } from '../sim/track';
@@ -101,9 +101,39 @@ function lap(track: Track): THREE.Object3D[] {
   });
 }
 
+/** The puddles and the grass on the inside of its bends. */
+function spots(track: Track): THREE.Object3D[] {
+  const looks = {
+    puddle: new THREE.MeshStandardMaterial({ color: '#2b5d78', roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 }),
+    grass: new THREE.MeshStandardMaterial({ color: '#4f7f2c', roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 }),
+  };
+  return INSIDE.map(({ from, to, side, what }) => {
+    const at: number[] = [];
+    const idx: number[] = [];
+    for (let i = from; i <= to; i++) {
+      const [x, z] = leftOf(i);
+      // It gets narrow at both ends.
+      const wide = Math.sqrt(Math.sin((Math.PI * (i - from + 0.3)) / (to - from + 0.6)));
+      const mid = LAP_HALF + (REACHES[1] - REACHES[0]) / 2;
+      for (const s of [-1, 1]) {
+        const off = side * (mid + (s * wide * (REACHES[0] + REACHES[1])) / 2);
+        const p = { x: LINE[i].x + x * off, z: LINE[i].z + z * off };
+        at.push(p.x, track.heightAt(p.x, p.z) + 0.05, p.z);
+      }
+      const k = (i - from) * 2;
+      if (i < to) idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(at.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    geo.setIndex(idx);
+    return new THREE.Mesh(geo, looks[what]);
+  });
+}
+
 /** The names of the fields, and the water in the ford. */
 export function yardThings(track: Track): THREE.Object3D[] {
-  if (slides(track)) return lap(track);
+  if (slides(track)) return [...lap(track), ...spots(track)];
   const west = -REACH;
   const out: THREE.Object3D[] = FIELDS.map((f) => word(SURFACES[f.ground].name, west + f.from + 1, f.z, track.heightAt(west + f.from + 1, f.z)));
   const sign = (text: string, x: number, z: number, high: number): void => void out.push(word(text, x, z, track.heightAt(x, z), high));

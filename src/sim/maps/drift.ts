@@ -1,6 +1,6 @@
 import type { Arena } from '../arena';
 import { smoothstep } from '../noise';
-import type { Ground, MapData, P } from './map';
+import type { Ground, MapData, P, Puddle } from './map';
 
 /**
  * A wide flat place for trying out how cars slide. Like the test yard it is not on the menu, and the live game cannot open it. The
@@ -38,6 +38,45 @@ export const LINE: { x: number; z: number }[] = LAP.flatMap(([bx, bz], i) => {
 });
 /** Half of its width, in metres. */
 export const LAP_HALF = 8;
+/** What lies along the inside of the tight bends, from this far inside the edge of the lap to this far outside it. Two tyres in it pull the car round. */
+export const SPOTS: Record<'puddle' | 'grass', Puddle> = { puddle: { name: 'Puddle', grip: 0.7, drag: 8 }, grass: { name: 'Grass', grip: 0.75, drag: 3 } };
+export const REACHES = [2, 2.2];
+/** Where they lie: a stretch of `LINE`, and the side of it that the bend goes to. It is 1 for the left. */
+export const INSIDE: { from: number; to: number; side: 1 | -1; what: keyof typeof SPOTS }[] = (() => {
+  const n = LINE.length;
+  const head = (i: number): number => Math.atan2(LINE[(i + 1) % n].x - LINE[i % n].x, LINE[(i + 1) % n].z - LINE[i % n].z);
+  const bend = LINE.map((_, i) => {
+    const d = head(i + 5) - head(i + n - 5);
+    return Math.atan2(Math.sin(d), Math.cos(d));
+  });
+  const out: { from: number; to: number; side: 1 | -1; what: keyof typeof SPOTS }[] = [];
+  for (let i = 0; i < n; i++) {
+    const side = bend[i] > 0 ? 1 : -1;
+    if (Math.abs(bend[i]) < 0.62) continue;
+    const last = out.at(-1);
+    if (last && last.to === i - 1 && last.side === side) last.to = i;
+    else out.push({ from: i, to: i, side, what: 'puddle' });
+  }
+  return out.filter((s) => s.to - s.from > 3).map((s, i) => ({ ...s, what: i % 2 ? 'grass' : 'puddle' }));
+})();
+/** The left of the way round at this point of `LINE`. */
+export function leftOf(i: number): [x: number, z: number] {
+  const n = LINE.length;
+  const [a, b] = [LINE[(i + n - 1) % n], LINE[(i + 1) % n]];
+  const l = Math.hypot(b.x - a.x, b.z - a.z);
+  return [(b.z - a.z) / l, -(b.x - a.x) / l];
+}
+function spot(x: number, z: number): Puddle | null {
+  for (const { from, to, side, what } of INSIDE) for (let i = from; i <= to; i++) {
+    const [dx, dz] = [x - LINE[i].x, z - LINE[i].z];
+    if (dx * dx + dz * dz > 200) continue;
+    const [lx, lz] = leftOf(i);
+    const across = (dx * lx + dz * lz) * side - LAP_HALF;
+    if (Math.abs(dx * lz - dz * lx) < 2.6 && across > -REACHES[0] && across < REACHES[1]) return SPOTS[what];
+  }
+  return null;
+}
+
 /** Circles to go round, by their radius. */
 export const CIRCLES = { x: 5, z: 62, radii: [10, 20, 32] };
 export const DRIFT_START = { x: -130, z: 128, yaw: Math.PI / 2 };
@@ -68,6 +107,7 @@ export const drift: MapData = {
     finish: FLAT * 2,
   },
   grounds: PADS,
+  spot,
   main: { points: [], half: 10 },
   branches: [],
   river: [],

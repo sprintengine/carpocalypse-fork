@@ -5,9 +5,11 @@ import { BOOST, DOUBLE, GOLD, isDouble } from './boosts';
 import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
 import { BITE, RALLY, type RallyCar } from './rallycars';
+import { airOf, drives, holdOf as gripOf, type Real } from './real';
 import { bars, FREE, geared, hand, rear, RIDER, swung, type Ride, type Riding } from './ride';
 import { SLIDES, sliding, steady, tail, type Slide } from './slide';
 import { DRIVEN, PRO, roll, slipOn, type Turning } from './tyre';
+import type { Puddle } from './maps/map';
 import { WATER_Y, type Track } from './track';
 import { weigh, type Weight } from './weight';
 import { add, cross, dot, len, mul, norm, rotate, sub, v3, yawQ, type Q4, type V3 } from './vec';
@@ -258,6 +260,8 @@ export interface Wheel {
   drop: number;
   spin: number;
   ground: boolean;
+  /** What small thing it is in, such as a puddle. */
+  spot: Puddle | null;
 }
 
 export class Vehicle {
@@ -267,9 +271,8 @@ export class Vehicle {
 
   /** How the power is spread, and how well the back holds. */
   private get driven(): { front: number; rear: number } {
-    if (!this.car) return DRIVEN[this.kind as 'jeep'];
-    const { fore: front, hold: rear } = RALLY[this.car];
-    return { front, rear };
+    const own = this.car ? { front: RALLY[this.car].fore, rear: RALLY[this.car].hold } : DRIVEN[this.kind as 'jeep'];
+    return this.real ? { ...own, front: this.real.front } : own;
   }
 
   /** The numbers of its kind, or those of the chopper or of a rally car. */
@@ -401,6 +404,8 @@ export class Vehicle {
   racing = false;
   /** What a slide is like. It counts for `pro` only. */
   slide: Slide = SLIDES.today;
+  /** A car by its horsepower, its weight and its tyres. It counts for `pro` only, and only the drift yard sets it. */
+  real: Real | null = null;
   /** How heavy the car feels. It counts for `pro` only. */
   get weight(): Weight {
     return this.weighs;
@@ -457,6 +462,10 @@ export class Vehicle {
   }
   /** For `pro`: how fast the rim of each wheel goes, in m/s, and how far the feet are on the pedals. */
   private readonly rims = [0, 0, 0, 0];
+  /** How much faster than the ground each wheel turns, in km/h. */
+  get spinning(): number[] {
+    return this.rims.map((rim) => (rim - this.speed) * 3.6);
+  }
   private gas = 0;
   /** The speed along its nose a step ago. */
   private before = 0;
@@ -512,7 +521,7 @@ export class Vehicle {
     }
     for (const front of [true, false]) {
       for (const side of [1, -1]) {
-        this.wheels.push({ local: v3(side * s.wheelX, s.wheelY, front ? s.front : s.rear), front, drop: 0, spin: 0, ground: false });
+        this.wheels.push({ local: v3(side * s.wheelX, s.wheelY, front ? s.front : s.rear), front, drop: 0, spin: 0, ground: false, spot: null });
       }
     }
   }
@@ -625,7 +634,7 @@ export class Vehicle {
     // A bike that somebody rides runs on the same tyres.
     const ride = bike && this.crewed ? this.ride : null;
     const pro = this.pro || !!ride;
-    const { weight, driven } = this;
+    const { weight, driven, real } = this;
     const gravity = GRAVITY * weight.fall;
     if (pro) {
       // A crash, or news from another computer, changed its speed at once. The wheels go along with that.
@@ -638,9 +647,9 @@ export class Vehicle {
     }
     if (pro && !ride) {
       const slide = this.speed > 3 ? -Math.atan2(dot(vel, left), this.speed) * clamp((pace - 4) / 4, 0, 1) : 0;
-      const lock = lerp(PRO.lock[0], PRO.lock[1], clamp(pace / PRO.fast, 0, 1)) * (this.lost ? LAME.steer : 1) * (this.car ? RALLY[this.car].lock : 1);
+      const lock = lerp(PRO.lock[0], PRO.lock[1], clamp(pace / PRO.fast, 0, 1)) * (this.lost ? LAME.steer : 1) * (real ? real.lock / PRO.lock[0] : this.car ? RALLY[this.car].lock : 1);
       const hand = weight.hand * this.slide.hand * dt;
-      this.steerAngle += clamp(clamp(-ctl.steer * lock - slide * PRO.help, -0.7, 0.7) - this.steerAngle, -hand, hand);
+      this.steerAngle += clamp(clamp(-ctl.steer * lock - slide * (real?.counter ?? PRO.help), -0.7, 0.7) - this.steerAngle, -hand, hand);
     } else if (!ride) this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
     this.hindAngle = -this.steerAngle * s.hind * slowly(pace);
@@ -668,6 +677,7 @@ export class Vehicle {
     const gripMul = bare * (feel?.grip ?? 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide) * worn.grip;
 
     const slip = slipOn(hold, this.mud, pro && !this.oiled ? this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip : undefined);
+    if (real && pro) slip.keep = clamp(slip.keep * real.keep / 0.85, 0.2, 1);
     let riding: Riding | null = null;
     if (ride) {
       Object.assign(slip, { peak: slip.peak * RIDER.peak, slow: RIDER.slow });
@@ -678,7 +688,7 @@ export class Vehicle {
       this.swing += (wish - this.swing) * Math.min(1, (wish * this.swing >= 0 && Math.abs(wish) > Math.abs(this.swing) ? RIDER.out : ride.settle) * dt);
       const [across, turning] = [dot(vel, left), dot(ang, up)];
       const ahead = Math.max(this.speed, 1);
-      const most = s.grip * Math.max(0.05, ride.grip * RIDER.hold * gripMul) * GRAVITY;
+      const most = s.grip * Math.max(0.05, (real ? gripOf(real, s.grip) : ride.grip * RIDER.hold) * gripMul) * GRAVITY;
       riding = {
         lean: this.lean, swing: this.swing, askew: -Math.atan2(across, ahead), way: Math.atan2(across + turning * s.front, ahead),
         extra: turning - this.bending, pace: Math.max(0, this.speed), back: this.speed < -1, hold: most, peak: slip.peak,
@@ -689,11 +699,15 @@ export class Vehicle {
     }
 
     const perWheel = s.mass / 4;
-    const k = perWheel * 105;
-    const damp = weight.damp.map((d) => perWheel * 2 * d * Math.sqrt(105) * worn.springs);
+    /** How hard the springs are, for a kilogram. */
+    const spring = 105 * (real?.stiff ?? 1);
+    const k = perWheel * spring;
+    const damp = weight.damp.map((d) => perWheel * 2 * d * Math.sqrt(spring) * worn.springs);
+    /** How well the tyres of a bike hold, compared with those of a car. */
+    const held = ride ? (real ? gripOf(real, s.grip) : ride.grip * RIDER.hold) : 1;
     const lame = this.crewed && !!this.lost;
     const limp = (lame ? (bike ? LAME.tail : LAME.top) : 1) * (this.flat ? FLAT.top : 1) * (this.dazed ? DAZED.top : 1) * (this.heat && !this.lit ? REDLINE.top : 1) * (1 - this.harm.engine * HARMED.top) * worn.top;
-    const sag = gravity / 105;
+    const sag = gravity / spring;
     this.nitro = Math.max(0, this.nitro - dt);
     this.double = Math.max(0, this.double - dt);
     this.scorched = Math.max(0, this.scorched - dt);
@@ -724,6 +738,7 @@ export class Vehicle {
     this.grounded = 0;
     this.sliding = 0;
     let normal = v3();
+    const middle = under.grip;
     /** The wheels of Rally Pro, and what is needed to push where they touch the ground. */
     const turning: Turning[] = this.wheels.map((w, i) => ({ front: w.front, along: 0, across: 0, most: 0, rim: this.rims[i] }));
     const touching: { i: number; f: V3; side: V3; at: V3; drag: number }[] = [];
@@ -744,6 +759,7 @@ export class Vehicle {
       const under = below(mount, full);
       const hit = under ?? (!bike && up.y > 0.3 ? below(add(mount, mul(up, SUNK)), SUNK) : null);
       w.ground = false;
+      w.spot = null;
       if (!hit || dot(hit.normal, up) < 0.2) {
         w.drop += (s.travel - w.drop) * Math.min(1, dt * 10);
         w.spin += ((pro ? this.rims[i] : this.speed) / s.wheelR) * dt;
@@ -772,9 +788,13 @@ export class Vehicle {
       w.spin += ((pro ? this.rims[i] : vf) / s.wheelR) * dt;
       if (pro) {
         const share = load / (perWheel * gravity);
-        const most = ((s.grip * (ride ? ride.grip * RIDER.hold : PRO.grip * weight.grip * this.slide.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? (ride ? 1 : this.slide.bite) : ride ? rear(ride, this.swing, this.pushing(ride, ctl), this.lean, weight.grip) : driven.rear * tail(this.slide, Math.abs(ctl.steer), this.gas)) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
+        // A real tyre holds as well as the ground right under it, and not under the middle of the car.
+        w.spot = this.track.map.spot?.(contact.x, contact.z) ?? null;
+        let there = real && !this.oiled ? this.track.tyresAt(contact.x, contact.y, contact.z).grip / middle : 1;
+        if (w.spot) there = Math.min(there, w.spot.grip / Math.max(hold, 0.01));
+        const most = ((s.grip * (ride ? held : PRO.grip * weight.grip * this.slide.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? (ride ? 1 : this.slide.bite) : ride ? rear(ride, this.swing, this.pushing(ride, ctl), this.lean, weight.grip) : driven.rear * tail(this.slide, Math.abs(ctl.steer), this.gas)) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1) * there;
         Object.assign(turning[i], { along: vf, across: vs, most });
-        touching.push({ i, f, side, at: add(contact, mul(up, ride ? -dot(arm, up) - high : -dot(arm, up) * weight.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7) * perWheel });
+        touching.push({ i, f, side, at: add(contact, mul(up, ride ? -dot(arm, up) - high : -dot(arm, up) * weight.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7 + (w.spot ? w.spot.drag * Math.min(1, pace / 10) : 0)) * perWheel });
         this.sliding = Math.max(this.sliding, clamp((Math.hypot(vs, this.rims[i] - vf) - 2) / 7, 0, 1));
         continue;
       }
@@ -816,19 +836,20 @@ export class Vehicle {
       const along = aft.reduce((n, w) => n + w.along / aft.length, 0);
       const over = Math.max(slip.slow ?? 4, Math.abs(along));
       const may = riding && aft.length ? hand(riding, aft[0].across / over) : 0;
-      const eased = (rim: number): number => (may ? clamp((may - (rim - along) / over) / (0.4 * slip.peak), 0, 1) : 1);
+      const eased = (rim: number): number => (may ? lerp(1, clamp((may - (rim - along) / over) / (0.4 * slip.peak), 0, 1), real?.traction ?? 1) : 1);
       // Without gas they pull the clutch once the engine drags at a tyre that slides, or it would take what holds the bend.
       const slips = (rim: number): number => (ride && !back ? 1 - clamp((along - rim) / over / slip.peak * 2, 0, 1) : 1);
-      const pull = (rim: number): number => (ride && riding ? geared(ride, riding, rim, pace, top) : Math.max(0, 1 - Math.max(0, rim / top) ** 3));
-      const engine = (rim: number): number => s.mass * ((back ? -this.stop * REVERSE.push * Math.max(0, 1 + rim / REVERSE.top) : this.gas * (lame ? PRO.lame : 1) * (1 - PRO.both * this.stop) * strong * weight.power * pull(rim) - (1 - this.gas) ** 3 * PRO.engine * weight.engine * clamp(rim / 3, -1, 1))
+      const pull = (rim: number): number => (ride && riding ? geared(ride, riding, rim, pace, real ? 500 : top) : Math.max(0, 1 - Math.max(0, rim / top) ** 3));
+      const engine = (rim: number): number => s.mass * ((back ? -this.stop * REVERSE.push * Math.max(0, 1 + rim / REVERSE.top) : this.gas * (lame ? PRO.lame : 1) * (1 - PRO.both * this.stop) * (real ? strong / s.accel * drives(real, rim) * (ride ? pull(rim) : 1) : strong * weight.power * pull(rim)) - (1 - this.gas) ** 3 * PRO.engine * weight.engine * clamp(rim / 3, -1, 1))
         // The boost lets go on the brakes, or it would push against them.
-        + (fast && !back ? shove * (1 - this.stop) * clamp((s.vmax * fast * limp - rim) / 4, 0, 1) : 0));
+        + (fast && !back ? shove * (1 - this.stop) * clamp(((real ? real.top / 3.6 : s.vmax) * fast * limp - rim) / 4, 0, 1) : 0));
       const drive = (rim: number): number => { const f = engine(rim); return f * (f > 0 ? eased(rim) : slips(rim)); };
       const pushes = roll(dt, turning, {
         mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : this.car ? Math.min(RALLY[this.car].brake, s.grip * weight.grip * GRAVITY * gripMul * BITE) : PRO.brake) * worn.brake * s.mass, handbrake: ctl.handbrake,
-        ...(ride ? { front: 0, rider: RIDER.front } : { front: driven.front }),
+        ...(ride ? { front: 0, rider: RIDER.front } : { front: driven.front, traction: real?.traction }),
       }, { ...slip, peak: slip.peak * weight.peak });
       turning.forEach((w, i) => (this.rims[i] = w.rim));
+      if (real && pace > 1) body.applyImpulse(mul(v3(vel.x, 0, vel.z), (-airOf(real, pace) / pace) * s.mass * dt), true);
       // In the air the pedals tilt the car. The wheels keep up with the ground, or everybody who brakes there would land on locked ones.
       if (!this.grounded) this.rims.fill(this.speed);
       for (const { i, f, side, at, drag } of touching) {
@@ -889,7 +910,7 @@ export class Vehicle {
         this.askew = -Math.atan2(dot(now, left), this.speed);
         // A little help against spinning round, which a big slide overcomes.
         const turning = dot(body.angvel(), up);
-        let ease = ((this.follow(now, pace, dt) - turning) * (ride ? RIDER.calm : PRO.calm) + turning * (ride ? RIDER.free : PRO.free)) * clamp((pace - 5) / 5, 0, 1);
+        let ease = ((this.follow(now, pace, dt) - turning) * (ride ? RIDER.calm : PRO.calm * (real?.calm ?? 1)) + turning * (ride ? RIDER.free : PRO.free)) * clamp((pace - 5) / 5, 0, 1);
         if (!ride && this.speed > -pace * 0.5) ease = this.slip(ctl, vel, pace, turning, ease, Math.min(strong * weight.power * Math.max(0, 1 - (pace / top) ** 3), s.grip * weight.grip * gripMul * GRAVITY), Math.min(1, gripMul), dt);
         body.setAngvel(add(body.angvel(), mul(up, (ease + this.pull() * PRO.pull * Math.min(1, gripMul)) * dt)), true);
         if (ride && ride.nose < FREE && this.speed > 0) {
