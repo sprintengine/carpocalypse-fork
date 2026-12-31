@@ -27,7 +27,7 @@ The front of the train wrecks everybody, and its side wrecks whoever drives into
 
 Three stages are for a rally alone, and each is one narrow road from a start to a finish with 44 to 51 bends. Rally Monte Carlo comes down from the Col de Turini through the hairpins below the Col de l'Orme. It is the real road, a third
 bigger, with snow, ice, wet tarmac and gravel, and low stone walls where the mountain falls away. Rally Sweden is the forest road over Vargåsen at three quarters of its size, and its bends are sharper than the real ones. It has rolled snow, deep snow, ice and gravel, and
-the jump at Colin's Crest. Rally Saudi Arabia crosses the dunes near Shaybah, at half their size, on stones, bare rock, hard sand and soft sand. The route over them is made up, because there is no road.
+a jump like the one at Colin's Crest. Rally Saudi Arabia crosses the dunes near Shaybah, at half their size, on stones, bare rock, hard sand and soft sand. The route over them is made up, because there is no road.
 Every kind of ground holds the tyres differently, and beside the road they hold worst, so nobody can keep the throttle down. A co-driver shows the next bend and the one after it: 1 is the slowest, 6 is nearly flat out, and a hairpin has no number.
 
 Find match goes straight into a match with whoever else is online. Play with friends opens a room of your own with a code. Play offline is alone against bots. Up to twenty people can race together, and bots fill

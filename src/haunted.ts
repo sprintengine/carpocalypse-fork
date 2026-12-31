@@ -21,23 +21,26 @@ export function haunt(race: Race, map: MapId): void {
 
 /** The best times of this player, in seconds of the race. They count for one ghost, and only this device keeps them. */
 const KEY = 'rally';
-function times(): Partial<Record<MapId, number>> {
+/** The stages whose road is another one than at first. Nobody could beat a time from the old and much faster road, so times on the new one have a name of their own. */
+const REBUILT: Partial<Record<MapId, string>> = { turini: 'turini2', vargasen: 'vargasen2', dunesea: 'dunesea2' };
+const named = (map: MapId): string => REBUILT[map] ?? map;
+function times(): Record<string, number | undefined> {
   try {
     const all = JSON.parse(localStorage.getItem(KEY) ?? '') as unknown;
-    return all && typeof all === 'object' ? all : {};
+    return all && typeof all === 'object' ? { ...all } : {};
   } catch {
     return {};
   }
 }
 export function bestOn(map: MapId): number | null {
-  const t = times()[map];
+  const t = times()[named(map)];
   return typeof t === 'number' && t > 0 ? t : null;
 }
 /** Keeps a time if it is the best one, and says whether it is. */
 export function keepTime(map: MapId, time: number): boolean {
   const was = bestOn(map);
   if (was !== null && was <= time) return false;
-  localStorage.setItem(KEY, JSON.stringify({ ...times(), [map]: time }));
+  localStorage.setItem(KEY, JSON.stringify({ ...times(), [named(map)]: time }));
   return true;
 }
 /** Whether this player has been faster than the ghost there. */
