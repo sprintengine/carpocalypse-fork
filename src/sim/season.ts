@@ -10,9 +10,9 @@ export const STAGES: readonly MapId[] = ALL_IDS.filter((id) => (MAPS[id] as MapD
 
 /** When a bot in a Tempest passes each tenth of the way, in seconds of the race. The times of the rivals follow from it, because nobody really drives them. */
 export const PAR: Partial<Record<MapId, readonly number[]>> = {
-  turini: [0, 23, 47.3, 67.1, 86.7, 102, 117.9, 133.1, 149.8, 166.7, 180.3],
-  vargasen: [0, 27.7, 47.9, 73, 100.1, 120.1, 142.2, 163.3, 195.6, 217.2, 242.8],
-  dunesea: [0, 19.8, 40.2, 56.9, 73.3, 92.6, 111.4, 126.7, 149.5, 168.2, 188.9],
+  turini: [0, 22.8, 46.8, 66.3, 85.7, 100.9, 116.8, 131.7, 148.3, 165, 178.6],
+  vargasen: [0, 27.5, 47.4, 72.2, 99.1, 118.8, 140.6, 161.5, 193.5, 214.8, 240],
+  dunesea: [0, 19.7, 39.8, 56.3, 72.6, 91.7, 110.3, 125.4, 148, 166.6, 187.1],
 };
 /** How long each stage is, in kilometres. The whole map would have to be built to find out. */
 export const LONG: Partial<Record<MapId, number>> = { turini: 4.4, vargasen: 5.1, dunesea: 5 };
