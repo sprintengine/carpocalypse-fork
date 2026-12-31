@@ -72,7 +72,7 @@ test('everybody in the room votes, and the next game is the one that won', () =>
   finish();
   run(5.1);
   // The vote goes on after the race has ended.
-  expect(a.room()).toMatchObject({ racing: false, left: 30_000, ballot: { choices, votes: [1, -1, -1], chosen: null } });
+  expect(a.room()).toMatchObject({ racing: false, left: 40_000, ballot: { choices, votes: [1, -1, -1], chosen: null } });
   b.ask({ t: 'vote', n: 2 });
   b.ask({ t: 'vote', n: 1 });
   c.ask({ t: 'vote', n: 2 });
@@ -98,7 +98,7 @@ test('the vote ends ten seconds before the next game, whoever has not voted by t
   finish();
   run(5.1);
   a.ask({ t: 'vote', n: 3 });
-  run(19.5);
+  run(29.5);
   expect(a.room().ballot!.chosen).toBeNull();
   run(1);
   expect(b.room()).toMatchObject({ ballot: { chosen: 3 }, map: a.room().ballot!.choices[3].map });
@@ -123,7 +123,7 @@ test('a room that waits for somebody to touch something goes on after a vote', (
   finish();
   run(5.1);
   for (let i = 0; i < 2; i++) {
-    run(31);
+    run(41);
     finish();
     run(5.2);
   }
@@ -141,9 +141,10 @@ test('friends can still pick something else by hand, which ends their vote, and 
   finish();
   run(5.1);
   a.ask({ t: 'vote', n: 1 });
-  expect(a.room()).toMatchObject({ left: null, ballot: { chosen: null } });
+  expect(a.room().ballot!.chosen).toBeNull();
+  expect(a.room().left).toBeGreaterThan(34_000);
   b.ask({ t: 'swap', n: 0, map: 'dunes', mode: 'infected' });
-  expect(a.room()).toMatchObject({ map: 'dunes', mode: 'infected', ballot: null });
+  expect(a.room()).toMatchObject({ map: 'dunes', mode: 'infected', left: null, ballot: null });
   run(120);
   expect(a.starts()).toHaveLength(1);
   for (const p of [a, b]) p.ask({ t: 'ready' });

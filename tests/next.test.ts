@@ -38,13 +38,13 @@ test('the maps for racing go round, and the arenas are never among them', () => 
   expect([mapAfter('canyon'), mapAfter('snowpark'), mapAfter('cauldron'), mapAfter('jungle'), mapAfter('stormcoast'), mapAfter('carnival'), mapAfter('runaway'), mapAfter('ember'), mapAfter('frost'), mapAfter('gulch')]).toEqual(['snowpark', 'cauldron', 'jungle', 'stormcoast', 'carnival', 'runaway', 'canyon', 'frost', 'gulch', 'ember']);
 });
 
-test('the next race starts by itself after 30 seconds, on the next map', () => {
+test('people have 30 seconds to pick, and ten seconds later the next race starts by itself, on the next map', () => {
   const { room, people: [a, b], run, finish } = race(2);
   finish();
   run(5.1);
-  expect(b.room()).toMatchObject({ racing: false, left: 30_000, map: 'snowpark', ready: [false, false] });
+  expect(b.room()).toMatchObject({ racing: false, left: 40_000, map: 'snowpark', ready: [false, false] });
   room.hear(b.token, { t: 'kind', kind: 'truck' });
-  run(29.5);
+  run(39.5);
   expect(a.starts()).toEqual(['canyon']);
   run(1);
   expect(a.starts()).toEqual(['canyon', 'snowpark']);
@@ -103,10 +103,10 @@ test('whoever joins during the results gets the same countdown and is in the nex
   run(15.1);
   const late = enter(1);
   const { left } = late.room();
-  expect(left).toBeGreaterThan(18_000);
-  expect(left).toBeLessThan(21_000);
+  expect(left).toBeGreaterThan(28_000);
+  expect(left).toBeLessThan(31_000);
   expect(late.starts()).toEqual([]);
-  run(21);
+  run(31);
   expect(late.starts()).toEqual(['snowpark']);
   expect(room['race']!.people).toBe(2);
   room.close();
@@ -144,8 +144,8 @@ test('a room where nobody touches anything for two races waits for a press', () 
   };
   lap(1);
   for (const next of ['snowpark', 'cauldron']) {
-    expect(a.room()).toMatchObject({ racing: false, left: 30_000, map: next });
-    run(31);
+    expect(a.room()).toMatchObject({ racing: false, left: 40_000, map: next });
+    run(41);
     lap(0);
   }
   expect(a.room()).toMatchObject({ racing: false, left: null, map: 'jungle' });
@@ -157,7 +157,7 @@ test('a room where nobody touches anything for two races waits for a press', () 
   expect(a.starts()).toEqual(['canyon', 'snowpark', 'cauldron', 'jungle']);
   lap(0);
   // The press was a sign of life.
-  expect(a.room().left).toBe(30_000);
+  expect(a.room().left).toBe(40_000);
   room.close();
 });
 
