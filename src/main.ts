@@ -77,7 +77,7 @@ import { DT, initPhysics, Race, READY } from './sim/race';
 import { racing } from './sim/out';
 import { newSeed } from './sim/weather';
 import { lastOf } from './sim/last';
-import { isAny, MAPS, soloOn, type MapId, type Mode } from './sim/maps';
+import { isMap, mapsFor, MAPS, soloOn, type MapId, type Mode } from './sim/maps';
 import type { Award } from './sim/style';
 import { TEAMS } from './sim/arena';
 import { convoyOf } from './sim/convoy';
@@ -208,7 +208,7 @@ const yard = import.meta.env.MODE !== 'production' && new URLSearchParams(locati
 /** `?map=` opens any map, also one that is not offered yet, but never in the build that goes live. */
 const trial = import.meta.env.MODE !== 'production' ? new URLSearchParams(location.search).get('map') : null;
 const keptMap = localStorage.getItem('map');
-const firstMap: MapId = yard ? 'yard' : trial && Object.hasOwn(MAPS, trial) ? (trial as MapId) : isAny(keptMap) ? keptMap : 'canyon';
+const firstMap: MapId = yard ? 'yard' : trial && Object.hasOwn(MAPS, trial) ? (trial as MapId) : isMap(keptMap) ? keptMap : 'canyon';
 // Other cores of the processor draw the ground while everything else is built.
 const ground = drawSurfaces(firstMap);
 detail(gfx.cars as 0 | 1 | 2 | 3);
@@ -236,7 +236,8 @@ const loading = (): boolean => document.body.classList.contains('loading');
 /** The map that is on the screen. */
 let stage = setStage(firstMap);
 /** What people play on it. Some maps are for more than one thing. */
-let playing: Mode = soloOn(stage.id, localStorage.getItem('mode'));
+const keptMode = localStorage.getItem('mode');
+let playing: Mode = soloOn(stage.id, keptMode === 'rally' ? null : keptMode);
 const blank = new THREE.WebGLCubeRenderTarget(1, { type: THREE.HalfFloatType });
 scene.add(warm);
 /** Asks for the shaders of something that is not on the screen yet. */
@@ -447,8 +448,12 @@ plate.onFace = (face) => {
 };
 menu.pick.onPick = (id, wanted) => {
   const what = soloOn(id, wanted);
-  localStorage.setItem('map', id);
-  localStorage.setItem('mode', what);
+  // The rally is a game of its own, so the others open where people left them.
+  if (what === 'rally') localStorage.setItem('road', id);
+  else {
+    localStorage.setItem('map', id);
+    localStorage.setItem('mode', what);
+  }
   // The cards have pictures, so the map itself is only built once they go on. A party hears of it when they are done with the cards.
   menu.pick.mark(id, what);
 };
@@ -543,6 +548,8 @@ menu.onShow = () => {
   if (changing()) hold();
 };
 for (const q of ['#gear', '#call']) $(q).addEventListener('click', hold);
+const keptRoad = mapsFor('rally').find((id) => id === localStorage.getItem('road'));
+if (keptRoad) menu.pick.recall(keptRoad);
 menu.setMap(stage.id, playing, stage.track);
 menu.settle((at) => stage.arrive(at));
 /** Changes the map, and what people play there. Whatever race is on ends. */
@@ -617,6 +624,7 @@ function home(): void {
   menu.pick.adding = false;
   busyWith(false);
   menu.pick.tame(bite);
+  menu.pick.rally(false);
   mine = 0;
   say('');
   menu.setLobby(null);
@@ -840,6 +848,7 @@ function about(l: Lobby): string {
 /** Goes online: into the party with this code, or into a new one. With `seeking` that one goes straight on to an open match. */
 function meet(code?: string, seeking = false): void {
   touring = false;
+  menu.pick.rally(false);
   // The server may have to wake up first.
   say(seeking ? ROOM.seeking : ROOM.connecting);
   busyWith(seeking);
@@ -947,7 +956,10 @@ document.addEventListener('visibilitychange', () => {
   link?.wake();
 });
 addEventListener('online', () => link?.wake());
-$('#play').addEventListener('click', () => {
+$('#play').addEventListener('click', () => pickAlone(false));
+$('#rally').addEventListener('click', () => pickAlone(true));
+/** Opens the cards for somebody alone, either those of the rally or those of all the other games. */
+function pickAlone(rally: boolean): void {
   sound.start();
   // They did not want to wait for the lobby any longer.
   link?.leave();
@@ -956,8 +968,9 @@ $('#play').addEventListener('click', () => {
   menu.pick.tame(bite);
   busyWith(false);
   say('');
+  menu.pick.rally(rally);
   menu.show('pick');
-});
+}
 $('#race').addEventListener('click', (e) => {
   // It opens under the finger that pressed Next or Start, so the second half of a double click does not count.
   if (e.detail && performance.now() - menu.since < 700) return;
@@ -976,11 +989,17 @@ $('#back').addEventListener('click', () => {
   else if (current === 'menu' && menu.screen === 'season') untour();
   else if (current === 'menu' && menu.screen === 'pick' && link) uncard();
   else if (current === 'menu' && menu.screen === 'plan') onward('room');
-  else home();
+  else {
+    // From the results of a rally they go back to its roads.
+    const rallied = current === 'results' && raced.mode === 'rally';
+    home();
+    if (rallied) pickAlone(true);
+  }
 });
-/** From the season back to the cards. */
+/** From the season back to the roads of the rally. */
 function untour(): void {
   touring = false;
+  menu.pick.rally(true);
   menu.show('pick');
 }
 /** From the cards back to where a party came from. While people vote, that is the room. */

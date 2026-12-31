@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, test } from 'vitest';
 import { choicesAfter, planFrom } from '../src/net/ballot';
-import { ALL_MODES, mapsFor, MODES, modeOn, modesOf, soloOn, trackOf } from '../src/sim/maps';
+import { isMap, mapsFor, MODES, modeOn, modesOf, soloOn, trackOf } from '../src/sim/maps';
 import { initPhysics, Race } from '../src/sim/race';
 
 let race: Race | null = null;
@@ -14,8 +14,8 @@ test('every race map has a rally', () => {
   expect(mapsFor('rally')).toEqual(expect.arrayContaining(mapsFor('race')));
 });
 
-test('only somebody who is alone can pick a rally', () => {
-  expect(ALL_MODES).toContain('rally');
+test('the rally is no game among the others, and nobody ever comes to its own stages from them', () => {
+  for (const mode of MODES) expect(mapsFor(mode).filter((id) => !isMap(id))).toEqual([]);
   expect(MODES).not.toContain('rally');
   expect(modesOf('canyon')).not.toContain('rally');
   expect(soloOn('canyon', 'rally')).toBe('rally');
@@ -24,8 +24,13 @@ test('only somebody who is alone can pick a rally', () => {
   expect(planFrom([{ mode: 'rally', map: 'canyon' }])).toEqual([{ mode: 'race', map: 'canyon' }]);
 });
 
-test('after a rally the same road comes first, and after any other game nobody is sent to one', () => {
-  expect(choicesAfter({ mode: 'rally', map: 'canyon' })[0]).toEqual({ mode: 'rally', map: 'canyon' });
+test('after a rally the same road comes first and then three others, and after any other game nobody is sent to one', () => {
+  for (const map of mapsFor('rally')) {
+    const all = choicesAfter({ mode: 'rally', map });
+    expect(all[0]).toEqual({ mode: 'rally', map });
+    expect(all.map((c) => c.mode)).toEqual(Array(4).fill('rally'));
+    expect(new Set(all.map((c) => c.map)).size).toBe(4);
+  }
   for (let i = 0; i < 50; i++) expect(choicesAfter({ mode: 'race', map: 'canyon' }).some((c) => c.mode === 'rally')).toBe(false);
 });
 

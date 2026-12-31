@@ -27,6 +27,7 @@ export const TEXT = {
     find: 'Find a fight',
     meet: 'Fight friends',
     play: 'Fight bots',
+    rally: 'Rally',
     /** On an iPhone, which shows the whole screen only from the home screen. */
     whole: 'Want full screen? Tap Share, then Add to Home Screen',
     // The season of the rally
@@ -37,6 +38,7 @@ export const TEXT = {
     thanks: 'Roads © OpenStreetMap contributors',
     // The cards
     pick: 'Pick your fight',
+    roads: 'Pick your road',
     games: 'Games',
     maps: 'Maps',
     bots: 'Bots',

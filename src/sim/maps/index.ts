@@ -58,8 +58,6 @@ export const MAP_IDS = ALL_IDS.filter((id) => modesOf(id).length);
 export const mapsFor = (mode: Mode): MapId[] => ALL_IDS.filter((id) => playsOf(id).includes(mode)).sort((a, b) => playsOf(a).indexOf(mode) - playsOf(b).indexOf(mode));
 /** Every game that has a map, in the order in which maps name them. The search for a match and the vote offer these. */
 export const MODES: readonly Mode[] = [...new Set(MAP_IDS.flatMap(modesOf))];
-/** The same for somebody who is alone. */
-export const ALL_MODES: readonly Mode[] = [...MODES, ...SOLO];
 /** What people play on this map when they asked for `mode`. */
 export const modeOn = (id: MapId, mode: unknown): Mode => modesOf(id).find((m) => m === mode) ?? modesOf(id)[0];
 /** The same for somebody who is alone. */
@@ -69,7 +67,6 @@ export function mapAfter(id: MapId, mode: Mode = playsOf(id)[0]): MapId {
   const ids = mapsFor(mode);
   return ids[(ids.indexOf(id) + 1) % ids.length] ?? id;
 }
-export const isAny = (m: unknown): m is MapId => (ALL_IDS as unknown[]).includes(m);
 export const isMap = (m: unknown): m is MapId => (MAP_IDS as unknown[]).includes(m);
 
 const built = new Map<MapId, Track>();

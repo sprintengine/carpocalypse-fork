@@ -120,7 +120,7 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 #notes div + div { font-size: clamp(20px, 4.8vh, 36px); opacity: .85; }
 #notes div + div small { font-size: .5em; }
 @media (orientation: portrait) { #notes { top: calc(max(14px, env(safe-area-inset-top)) + clamp(54px, 13vh, 110px) + 48px); } }
-.rally :is(#move, .trick), .party #modes [data-mode="rally"], [data-game="rally"] #bots { display: none; }
+.rally :is(#move, .trick), [data-game="rally"] :is(#bots, #modes) { display: none; }
 /* The special move. The ring fills until it is ready again. */
 #move { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(44px, 10vh, 88px) + clamp(12px, 2vh, 18px) + clamp(30px, 5.5vh, 48px) + 22px); display: flex; align-items: center; gap: 10px; }
 #move b { padding: 0 .5em; border-radius: 1em; font-size: 16px; font-style: normal; line-height: 1.5; background: rgb(34 12 5 / .75); }
@@ -756,6 +756,11 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 @media (min-width: 1100px) { #maps { mask-image: none; } }
 #maps .card { flex: 1 0 clamp(118px, 9vw, 210px); max-width: 230px; height: clamp(56px, 14vh, 130px); font-size: clamp(15px, 2.8vh, 24px); }
 #maps [hidden] { display: none; }
+/* The rally has the screen to itself: its stages in a big row, and the tracks of the races in a small one. */
+[data-game="rally"] #maps { display: grid; grid-template-columns: repeat(21, 1fr); overflow: visible; mask-image: none; }
+[data-game="rally"] #goal { margin-top: clamp(44px, 10vh, 90px); }
+[data-game="rally"] #maps .card { grid-column: span 3; min-width: 0; max-width: none; }
+[data-game="rally"] #maps .stage { grid-column: span 7; height: clamp(84px, 27vh, 280px); font-size: clamp(18px, 4.4vh, 40px); }
 #maps.luck { visibility: hidden; }
 #goal { padding: 0 var(--edge); font-weight: 600; font-size: clamp(16px, 3.2vh, 26px); }
 #bots { position: absolute; left: var(--edge); bottom: max(5vh, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: clamp(12px, 2vw, 30px); font-size: clamp(17px, 3.4vh, 28px); }
@@ -1018,6 +1023,9 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
   #modes { grid-template-columns: 1fr 1fr; }
   #modes .card { height: 9vh; }
   #maps .card { flex-basis: 28vw; height: 10vh; }
+  [data-game="rally"] #maps { grid-template-columns: 1fr 1fr; }
+  [data-game="rally"] #maps .card { grid-column: auto; height: 7.5vh; }
+  [data-game="rally"] #maps .stage { grid-column: 1 / -1; height: 11vh; }
   #fights li { width: calc((100% - clamp(8px, 1.1vw, 16px)) / 2); }
   #fights .card { height: 9.5vh; font-size: min(clamp(16px, 3.2vh, 28px), 4.4vw); }
   [data-screen="plan"] #plan { padding-bottom: calc(max(5vh, env(safe-area-inset-bottom)) + clamp(26px, 6.4vh, 56px) * 1.9 + 8px); }
