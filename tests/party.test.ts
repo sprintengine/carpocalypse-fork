@@ -238,6 +238,18 @@ test('whoever loads the page again after a race is waited for', () => {
   // Nobody may ever look at that page.
   run(26);
   expect(race()).not.toBeNull();
+  // The same goes for whoever was gone for so long that the room has forgotten them.
+  const other = after(2);
+  const [, gone] = other.people;
+  const there = other.h.rooms.get('MUM')!;
+  const { token } = there['players'][1];
+  other.h.lost(gone.send);
+  other.run(21);
+  there.join(gone.send, 'jeep', token, () => 'new');
+  other.run(50);
+  expect(other.race()).toBeNull();
+  other.run(26);
+  expect(other.race()).not.toBeNull();
 });
 
 test('everybody sees all who hold the party up, also when their connection goes', () => {

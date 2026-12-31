@@ -331,6 +331,8 @@ export class Room {
     if (!p) {
       if (this.players.length >= PEOPLE) return null;
       p = { token: fresh(), party, own: null, kind, name: '', gear: {}, fits: {}, face: '', ready: false, holds: true, drivesTo: Infinity, watch: 'no', vote: -1, send, lostAt: 0, id: -1, spell: 255, heardAt: 0, stamp: 0, stampAt: 0, mine: null, behind: false, bombed: false, ahead: null, movedAt: 0, pace: new Pace(), ping: null, pingFrom: null };
+      // Whoever has been here before may still be driving, and comes back as somebody new when they were gone for long.
+      if (token) p.drivesTo = this.now() + FINISHES;
       this.players.push(p);
       this.stirred = true;
       this.hold();
