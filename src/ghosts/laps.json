@@ -59,5 +59,31 @@
     },
     "seed": 1,
     "time": 194.93333333338057
+  },
+  "vargasen": {
+    "who": 6,
+    "fit": {
+      "engine": "daredevil"
+    },
+    "seed": 2,
+    "time": 162.2000000000212
+  },
+  "dunesea": {
+    "who": 6,
+    "fit": {
+      "engine": "daredevil",
+      "tyres": "soft"
+    },
+    "seed": 1,
+    "time": 157.4666666666841
+  },
+  "turini": {
+    "who": 2,
+    "fit": {
+      "engine": "daredevil",
+      "tyres": "soft"
+    },
+    "seed": 4,
+    "time": 150.4000000000118
   }
 }
