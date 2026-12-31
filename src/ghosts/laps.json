@@ -61,29 +61,21 @@
     "time": 194.93333333338057
   },
   "vargasen": {
-    "who": 6,
-    "fit": {
-      "engine": "daredevil"
-    },
-    "seed": 2,
-    "time": 162.2000000000212
+    "who": 2,
+    "fit": {},
+    "seed": 4,
+    "time": 265.16666666675417
   },
   "dunesea": {
-    "who": 6,
-    "fit": {
-      "engine": "daredevil",
-      "tyres": "soft"
-    },
-    "seed": 1,
-    "time": 157.4666666666841
+    "who": 2,
+    "fit": {},
+    "seed": 4,
+    "time": 204.91666666672185
   },
   "turini": {
     "who": 2,
-    "fit": {
-      "engine": "daredevil",
-      "tyres": "soft"
-    },
+    "fit": {},
     "seed": 4,
-    "time": 150.4000000000118
+    "time": 194.31666666671342
   }
 }

@@ -24,7 +24,7 @@ const KEY = 'rallycars';
 function times(): Partial<Record<MapId, number>> {
   try {
     const all = JSON.parse(localStorage.getItem(KEY) ?? '') as unknown;
-    return all && typeof all === 'object' ? all : {};
+    return all && typeof all === 'object' ? { ...all } : {};
   } catch {
     return {};
   }

@@ -20,7 +20,7 @@ import { columns, HELL, hazards, hellAir, hellGround, hellLava, hellPiste, hellS
 import { dunesAir, dunesGround, dunesSky, dunesStacks, dunesThings, SAND } from './dunes';
 import { FROST, frostGround, frostWater } from './frost';
 import { canopy, type Felled, JUNGLE, jungleGeometry, jungleSky, jungleSoil, jungleThings, MURKY, UNDERGROWTH } from './jungle';
-import { rallyGeometry, WINTER, winterGround, winterSky } from './rally';
+import { rallyGeometry, roadKinds, WINTER, winterGround, winterSky } from './rally';
 import { buildLava, buildPlainSky, PLAIN_HAZE, plainGround, plainPiste } from './plain';
 import type { View } from './level';
 import { roofShade } from './roadside';
@@ -220,7 +220,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   function wide(): ReturnType<typeof canyon> {
     const sky = hell ? hellSky() : scrap ? scrapSky() : coast ? coastSky() : fair ? carnivalSky() : rails ? runawaySky() : winter ? winterSky(winter) : sand || yard || desert ? dunesSky() : plain ? buildPlainSky() : buildAlps();
     const rides = fair ? carnivalThings(track, phone) : null;
-    const tiles = buildTiles(track, shade, view.ground, !phone, hell ? hellGround(track) : yard ? yardGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : winter ? winterGround(track) : desert ? dunesGround(track, () => [0, 0, 0, 0], [22, 75]) : sand ? dunesGround(track) : scrap ? scrapGround(track) : coast ? coastGround(track, props) : rides ? carnivalGround(track, rides.pools) : rails ? runawayGround(track) : undefined, coast ? sunken : undefined);
+    const tiles = buildTiles(track, shade, view.ground, !phone, hell ? hellGround(track) : yard ? yardGround(track) : plain ? plainGround(track) : frost ? frostGround(track) : winter ? winterGround(track) : desert ? dunesGround(track, undefined, [22, 75], roadKinds(track, [['stones'], ['rock'], ['soft'], []])) : sand ? dunesGround(track) : scrap ? scrapGround(track) : coast ? coastGround(track, props) : rides ? carnivalGround(track, rides.pools) : rails ? runawayGround(track) : undefined, coast ? sunken : undefined);
     // The ground already knows the shade of the piles, but the piles themselves stand above it.
     const city = scrap ? scrapThings(props, new Shade(track, cliffs), phone) : null;
     const shore = coast ? coastThings(track, props, bed, phone) : null;

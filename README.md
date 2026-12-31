@@ -25,9 +25,10 @@ the train, and crosses the rails twice in every lap. It winds below a high railw
 dare to jump. A bridge of planks and the mesa end in the air, and people leap over the train from there. The mine has a hole in its floor, the trestle has hardly any walls, and the rim road runs along the edge of the cliff. Whoever falls into the river is back on the road soon.
 The front of the train wrecks everybody, and its side wrecks whoever drives into it fast. Whoever only touches it is pushed away, and nobody stays on its roof. The bells ring for six seconds before it is there. The coal that fell off the train slows down light vehicles while the heavy ones plough through it.
 
-Three stages are for a rally alone, and each is one road from a start to a finish. Rally Monte Carlo goes over the Col de Turini in its real size: tarmac up to the pass, snow across the road at the top, and hairpins with ice
-in their shade on the way down. Low stone walls stand where the mountain falls away. Rally Sweden is the forest road of Vargåsen, on rolled snow between two snow banks, and then the long straight with the jump at Colin's Crest. Rally Saudi Arabia
-crosses the dunes near Shaybah, at half their size, with deep sand, rows of small dunes to fly over, and camels. The route over them is made up, because there is no road.
+Three stages are for a rally alone, and each is one narrow road from a start to a finish with 44 to 51 bends. Rally Monte Carlo comes down from the Col de Turini through the hairpins below the Col de l'Orme. It is the real road, a third
+bigger, with snow, ice, wet tarmac and gravel, and low stone walls where the mountain falls away. Rally Sweden is the forest road over Vargåsen at three quarters of its size, and its bends are sharper than the real ones. It has rolled snow, deep snow, ice and gravel, and
+a jump like the one at Colin's Crest. Rally Saudi Arabia crosses the dunes near Shaybah, at half their size, on stones, bare rock, hard sand and soft sand. The route over them is made up, because there is no road.
+Every kind of ground holds the tyres differently, and beside the road they hold worst, so nobody can keep the throttle down. A co-driver shows the next bend and the one after it: 1 is the slowest, 6 is nearly flat out, and a hairpin has no number.
 
 Find match goes straight into a match with whoever else is online. Play with friends opens a room of your own with a code. Play offline is alone against bots. Up to twenty people can race together, and bots fill
 the rest of the grid. Offline and with friends you pick the game on cards, and one of the maps that suit it. Surprise me leaves both to luck. Everybody can give themselves a name and pick one of twelve pictures, which only their own device remembers.
@@ -430,7 +431,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   `src/render/calamity.ts` draws it.
 - `src/sim/surf.ts` holds the waves of Storm Coast, and `src/sim/fair.ts` the rides of Night Carnival. Both follow from the time of the race, so they need no messages.
   `src/sim/bigwheel.ts` says where the big wheel is so many seconds after it came off.
-- `src/sim/maps/rally/` holds what was measured of the real places of the rally stages, one file for each, and `survey.ts` turns it into a road and its land. `roadside.ts` plants the woods and puts the people beside the road.
+- `src/sim/maps/rally/` holds what was measured of the real places of the rally stages, one file for each, and `survey.ts` turns it into a road and its land. `src/sim/notes.ts` works out the notes of the co-driver from that road, and `src/codriver.ts` shows them. `roadside.ts` plants the woods and puts the people beside the road.
   The roads are © OpenStreetMap contributors, under the [ODbL](https://opendatacommons.org/licenses/odbl/), by way of [Overture Maps](https://docs.overturemaps.org/attribution/). The heights are from the
   [terrain tiles](https://registry.opendata.aws/terrain-tiles/) on AWS. `src/render/rally.ts` draws the winter, the people and the camels.
 - `src/sim/railway.ts` holds the timetable of Runaway Train. Where every car is follows from the seed and the time of the race, and after the crash from when somebody began the last lap, so only that is sent.
