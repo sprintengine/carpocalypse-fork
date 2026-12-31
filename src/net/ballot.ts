@@ -1,4 +1,4 @@
-import { isMap, mapAfter, mapsFor, MODES, modeOn, modesOf, type MapId, type Mode } from '../sim/maps';
+import { isMap, mapAfter, mapsFor, MODES, modeOn, type MapId, type Mode } from '../sim/maps';
 
 /** A game, and the map that it is played on. */
 export interface Choice { mode: Mode; map: MapId }
@@ -45,10 +45,11 @@ export function anything(rand: () => number = Math.random): Choice {
  * when nobody votes. Two others are other games, and the last one is the same game again on one more map.
  */
 export function choicesAfter({ mode, map }: Choice, rand: () => number = Math.random): Choice[] {
-  // Whoever has just lost to a ghost wants to try the same road again.
+  // A rally only ever leads to another one. Whoever has just lost to a ghost wants to try the same road again.
   if (mode === 'rally') {
-    const next = mapAfter(map, mode);
-    return [{ mode, map }, { mode, map: next }, { mode, map: mapAfter(next, mode) }, modesOf(map).length ? { mode: modeOn(map, 'race'), map } : anything(rand)];
+    const list: Choice[] = [{ mode, map }];
+    while (list.length < CHOICES) list.push({ mode, map: mapAfter(list[list.length - 1].map, mode) });
+    return list;
   }
   const list: Choice[] = [{ mode, map: mapAfter(map, mode) }];
   /** Adds a game on a map that people have not just seen, and that is not in the list yet, if it has one. */
