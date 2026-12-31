@@ -66,10 +66,10 @@ export class Damage {
     s.safe = r.ragdoll || r.wait ? SAFE : time > 0 ? Math.max(0, s.safe - world.timestep) : s.safe;
     s.roof = v.crewed && v.up.y < 0.25 ? s.roof + world.timestep : 0;
     s.since += world.timestep;
-    if (this.race.harm) this.wear(r, world.timestep);
+    if (this.race.harm && !this.race.rules?.lasting) this.wear(r, world.timestep);
     if (r.remote || !v.crewed) return this.note(r, s);
     // Something else may have taken a wheel off since the last step, and then `since` does not count for that one yet.
-    if (v.lost && v.lost === s.lost && s.since > WHEEL_BACK * (v.fit.body === 'jack' ? JACK.back : 1)) v.lost = 0;
+    if (v.lost && !this.race.rules?.lasting && v.lost === s.lost && s.since > WHEEL_BACK * (v.fit.body === 'jack' ? JACK.back : 1)) v.lost = 0;
     // Between two teams, the health of a vehicle says when a wheel comes off.
     if (v.kind === 'bike' || this.race.teams) return this.note(r, s);
     // Nobody would dare to touch anybody in infected if that broke their own vehicle. Only a bomb does.
@@ -205,7 +205,7 @@ export class Damage {
   }
 
   /** The middle of the last collision, as the vehicle sees it, or of the one with another vehicle. It is null when they touch nothing. A flat wall across the nose has its middle between the wheels. */
-  private hitAt(r: Racer, by?: Racer): V3 | null {
+  hitAt(r: Racer, by?: Racer): V3 | null {
     const v = r.vehicle;
     const { world } = this.race;
     let sum = v3();

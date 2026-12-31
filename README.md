@@ -294,8 +294,13 @@ Rally is for somebody alone: the full race on any of the seven race maps, with n
 practised that map alone, only for speed, and it does what that bot did, bend for bend. The big number says how many seconds they are behind the ghost, in red, or ahead of it, in green, with the clock below it.
 The screen with the cards says who the ghost is, how long it took, and the best time of this player, which only their own device remembers.
 
-There are no pickups, bombs, special moves, bounties, pit lanes or weather, and everybody keeps their boost. Crashes always do full damage and leave dents, whatever the settings say. A blow costs a part of the engine or bends an axle, which mends after a while.
+There are no pickups, bombs, special moves, bounties, pit lanes or weather, and everybody keeps their boost. Crashes always do full damage and leave dents, whatever the settings say. What breaks stays broken until the finish. A blow on the nose hurts the engine and the radiator, one on
+a wheel the steering and the suspension, and one from behind the gearbox. Tyres and brakes wear down with every bend. Parts that are only a little worn work as well as new ones, so nobody is slower on a clean drive. Whoever loses a wheel or wrecks the car is back on the road after a while, but the parts stay as they are.
 Whoever beats the ghost gets as much money as the winner of a race, and everybody else half of what the second one gets there. The train and the waves come at the same time for the player as they did for the ghost.
+
+The button Rally season beside Next is for all the rally stages in a row, in one car. Nine crews race for the same points, and the corner of the screen says how far ahead or behind the fastest of them people are. Their times are made up from what a bot needs, by how hard they
+are set to be, with some luck and some bad luck. After each stage the mechanics have 20 minutes, and people say which parts they mend. That is enough for a clean car and not for one that has hit a lot. Every minute more costs 10 seconds on the next stage, and the engine only gets
+patched up. Whoever leaves a stage can begin it again, with the car as it is by then. Each stage pays like a race, and the whole season pays three times that once it is over. A new map with `only: 'rally'` joins the season once it has a line in `PAR` and in `LONG`.
 
 ### Convoy
 
@@ -438,6 +443,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/sim/last.ts` holds the rules of Last One Rolling. When the next one goes follows from when the last one did, so the clock needs no messages of its own.
   `src/alarm.ts` keeps the signs steady and the red light slow, `src/lasthud.ts` shows and plays them, and `src/render/fuse.ts` draws the bomb on the roof.
 - `src/sim/rally.ts` holds the rules of a rally, and `src/sim/ghost.ts` plays back the ghost. What it plays is in `src/ghosts/`: `laps.json` says who drove how fast, and there is a small file for each map. `neural/README.md` says how to make new ones.
+- `src/sim/wear.ts` wears down the parts of a car in a rally, and says what each of them does to it. `src/sim/season.ts` holds a rally season: its stages, its rivals, the points and the service. `src/season.ts` is its screen, and keeps the season on the device.
 - `src/sim/hardcore.ts` holds the rules of Hardcore. The computer of whoever drives counts their accidents, and the server takes the lives for them and tells everybody how many are left.
   `src/render/vehicles/spare.ts` draws the spare wheels.
 - `src/sim/convoy.ts` holds the rules of Convoy, and all the numbers of its help. `crew.ts` says who is on which team, in which vehicle and where on the grid, and the server sends that with the start.
