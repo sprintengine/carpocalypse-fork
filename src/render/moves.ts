@@ -91,8 +91,10 @@ class Pool {
 const [AROUND, CARS] = [[12, 22], 4];
 /** So many barrels show their flame. */
 const MANY = 12;
-/** So many flames can burn at once, and each has so many tongues: on phones and elsewhere. */
-const [MOST, TONGUES] = [[70, 2], [190, 4]];
+/** So many flames can burn at once, on phones and elsewhere. */
+const MOST = [70, 190];
+/** Each of them has so many tongues, on phones and elsewhere. */
+const TONGUES = [2, 4];
 /** The tongues of a flame stand this far from its middle, in metres: on the road and on burning oil. */
 const APART = [0.65, 1.5];
 /** So many tongues can burn on tyres: on phones and elsewhere. */
