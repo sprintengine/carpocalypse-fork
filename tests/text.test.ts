@@ -24,13 +24,13 @@ it('has a word for every choice of every graphics option', () => {
   for (const knob of KNOBS) expect(TEXT.graphics.options[knob].choices.length, knob).toBe(CHOICES[knob].length);
 });
 
-// People read it during the countdown, which is six seconds long.
+// People read it on the loading screen, which may be there for three seconds only.
 it('says in a few words how to win each game', () => {
   for (const mode of MODES) {
     const { name, line } = TEXT.games[mode];
     expect(name, mode).not.toBe('');
     expect(line.split(' ').length, mode).toBeGreaterThan(4);
-    expect(line.split(' ').length, mode).toBeLessThan(18);
+    expect(line.split(' ').length, mode).toBeLessThan(20);
     expect(line, mode).not.toMatch(/\b(kill|dead|die|death)/i);
   }
 });

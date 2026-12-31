@@ -8,7 +8,7 @@ import type { MapId, Mode } from '../src/sim/maps';
 import { seatedOf } from '../src/sim/seated';
 import { trackOf } from '../src/sim/maps';
 import { rng } from '../src/sim/noise';
-import { DT, Race, type Racer } from '../src/sim/race';
+import { DT, INTRO, Race, type Racer } from '../src/sim/race';
 import { PACE, type VehicleKind } from '../src/sim/vehicle';
 
 /** How bad a connection is, in milliseconds. A lost packet holds up everything behind it, because WebSockets keep the order. */
@@ -73,8 +73,8 @@ export function racing(qualities: Quality[], map: MapId = 'canyon', bots?: Bite,
   net.run(2);
   for (const f of friends) f.link.ready();
   net.run(friends.length > 1 ? 6 : 1);
-  // The countdown before a round of a heist is its own. In every other game this skips the first 2.5 of its 6 seconds.
-  if (mode !== 'heist') net.run(2.5);
+  // The loading screen.
+  net.run(INTRO / PACE);
   return { net, friends };
 }
 
