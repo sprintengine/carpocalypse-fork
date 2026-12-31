@@ -4,7 +4,7 @@ import { slotsOf } from '../src/garage';
 import { CAST } from '../src/sim/cast';
 import { EVERY, HAUNTS, readGhost, writeGhost, type Haunt, type Trace } from '../src/sim/ghost';
 import { mapsFor, trackOf, type MapId } from '../src/sim/maps';
-import { DT, initPhysics, LAPS, Race } from '../src/sim/race';
+import { DT, initPhysics, Race } from '../src/sim/race';
 
 beforeAll(initPhysics);
 
@@ -40,7 +40,9 @@ test('every ghost has a file, and every file is the one of a ghost', () => {
 describe.each(Object.entries(HAUNTS) as [MapId, Haunt][])('the ghost of %s', (map, { who, fit, time }) => {
   test('goes all the way without a jump, in the time that people are told', () => {
     const lines = readGhost(fileOf(map));
-    const goal = trackOf(map).round ? trackOf(map).length * LAPS : trackOf(map).length;
+    const race = against(map);
+    const { goal } = race;
+    race.dispose();
     const step = EVERY * DT;
     const over = lines.findIndex((l) => l.progress >= goal - 0.5);
     expect(over).toBeGreaterThan(0);
