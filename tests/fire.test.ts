@@ -1,5 +1,7 @@
 import { beforeAll, expect, test, vi } from 'vitest';
+import type { InstancedBufferGeometry, Mesh } from 'three';
 import { readMine, writeMine } from '../src/net/wire';
+import { MoveModels } from '../src/render/moves';
 import { trackOf } from '../src/sim/maps';
 import { FIRE, OIL } from '../src/sim/moves';
 import { DT, initPhysics, Race, type RaceEvent } from '../src/sim/race';
@@ -254,4 +256,21 @@ test('burning tyres hold, pull and boost as well as cold ones, until they pop', 
   const [cold, hot] = [drive(0), drive(3)];
   expect(hot).toEqual(cold);
   expect(hot.lit).toBe(true);
+});
+
+test.each([['a phone', true, 70, 2], ['a computer', false, 190, 4]] as const)('%s shows the whole trail of fire', (_, few, most, tongues) => {
+  const { race, spill } = stand(['buggy']);
+  const models = new MoveModels(race, few);
+  const shown = (): number[] => {
+    models.draw(1, []);
+    return models.group.children.flatMap((o) => {
+      const geo = (o as Mesh).geometry as InstancedBufferGeometry | undefined;
+      return geo?.attributes.iAt ? [geo.instanceCount] : [];
+    });
+  };
+  for (let i = 0; i < 22; i++) spill('flames', 0, 20 + i * FIRE.gap);
+  expect(shown()).toEqual([22, 22 * tongues]);
+  for (let i = 22; i < 200; i++) spill('flames', 0, 20);
+  expect(shown()).toEqual([most, most * tongues]);
+  models.dispose();
 });
