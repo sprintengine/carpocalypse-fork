@@ -8,7 +8,7 @@ import survey from './rally/dunesea.json';
 /**
  * The sand sea of the Rub al Khali near Shaybah, where the desert rallies of Saudi Arabia go. The big dunes are the real
  * ones, at half their size. The route over them is made up, because there are no roads here, and so are the rows of small
- * dunes on the flat ground between them.
+ * dunes and the stony ground between them. It winds round and over them in about fifty bends.
  */
 const LONG = survey.road.length;
 const [FIRST, LAST] = [survey.road[12], survey.road[LONG - 20]];
@@ -23,19 +23,20 @@ function rows(x: number, z: number, y: number): number {
   return 2.5 * Math.sin(way * Math.PI * 2) * much * low * calm;
 }
 const stage = stageOf(survey, rows);
-const HALF = 7.5;
+const HALF = 4.6;
 
-/** Deep soft sand that swallows speed, and hard ground full of bumps. */
-const PATCHES: Patch[] = [
-  { ground: 'soft', from: 1560, to: 1680 }, { ground: 'waves', from: 1960, to: 2110, fade: 30 }, { ground: 'soft', from: 2560, to: 2660 },
-  { ground: 'waves', from: 3520, to: 3660, fade: 30 }, { ground: 'soft', from: 4180, to: 4270 }, { ground: 'soft', from: 5260, to: 5350 },
-];
+/** It begins on stones and slabs of rock. Between the dunes there is deep soft sand that swallows speed, hard ground full of bumps, and more rock. */
+const PATCHES: Patch[] = ([
+  ['stones', 0, 380], ['rock', 380, 500], ['stones', 500, 860], ['soft', 930, 1010], ['rock', 1260, 1350], ['waves', 1440, 1530], ['soft', 1770, 1850],
+  ['stones', 1950, 2160], ['rock', 2160, 2250], ['soft', 2380, 2450], ['waves', 2660, 2780], ['soft', 2960, 3040], ['stones', 3110, 3220], ['rock', 3480, 3570],
+  ['soft', 3640, 3720], ['stones', 3830, 4080], ['soft', 4240, 4300], ['waves', 4490, 4560], ['rock', 4630, 4730], ['stones', 4730, 4850],
+] as const).map(([ground, from, to]) => ({ ground, from, to, fade: from ? 14 : 1 }));
 /** The tops of the big dunes, where everybody takes off. */
-export const TOPS = [1285, 2925, 4355, 4990];
-const net = stageNet(stage, { half: HALF, bank: 7, ground: 'sand', patches: PATCHES, kickers: TOPS.map((d) => ({ d, rise: 2.9, ramp: 32, land: 42 })) });
+export const TOPS = [1615, 3325, 4395];
+const net = stageNet(stage, { half: HALF, bank: 5, ground: 'sand', patches: PATCHES, kickers: TOPS.map((d) => ({ d, rise: 2.4, ramp: 28, land: 36 })) });
 
 /** Where the camp with the palms is, along the stage and beside it. */
-const CAMP = { d: 3820, out: 26 };
+const CAMP = { d: 3790, out: 24 };
 
 function scatter(kit: Scatter): void {
   const { track, r, roadDist, put, add, slope } = kit;
@@ -64,6 +65,16 @@ function scatter(kit: Scatter): void {
     const size = r();
     if (roadDist(x, z) > 4 && track.heightAt(x, z) < 34) add(size > 0.35 ? 'scrub' : 'rock', x, z, 0.5 + size * 0.8, 0.12);
   }
+  // Boulders lie close to the road where it crosses stony ground. Whoever cuts a corner finds them.
+  for (const { from, to, ground } of PATCHES) {
+    if (ground !== 'rock' && ground !== 'stones') continue;
+    for (let d = from; d < to; d += 5) {
+      const side = r() < 0.5 ? -1 : 1;
+      const size = r();
+      const [x, z] = edge(track.sampleAt(track.main, d), side * (1.6 + size * 1.6 + r() ** 2 * 12));
+      if (roadDist(x, z) > 1.4 + size * 1.4) add('rock', x, z, 0.6 + size * 1.3, 0.3);
+    }
+  }
   crowd(kit, CAMP.d - 30, CAMP.d + 45, 1, 5.5, 0.6);
   crowd(kit, net.finish - 45, net.finish + 20, 1, 6);
 }
@@ -74,11 +85,14 @@ export const dunesea: MapData = {
   look: 'sand',
   folds: true,
   half: stage.half,
+  wild: { grip: 0.42, top: 0.6 },
   net,
   grounds: {
-    sand: { grip: 0.82, top: 0.97, colour: '#d9ab6c', dust: '#ecca94' },
-    soft: { grip: 0.7, top: 0.8, colour: '#e6bd80', dust: '#f3d8a8' },
-    waves: { grip: 0.88, colour: '#c99a5e', dust: '#ecca94', bumps: { rise: 0.5, every: 15 } },
+    sand: { grip: 0.58, top: 0.96, colour: '#d9ab6c', dust: '#ecca94' },
+    stones: { grip: 0.68, colour: '#a98a68', dust: '#dcbf95', bumps: { rise: 0.1, every: 9 } },
+    rock: { grip: 0.9, colour: '#8f6f55', dust: '#cda982' },
+    soft: { grip: 0.45, top: 0.75, colour: '#e6bd80', dust: '#f3d8a8' },
+    waves: { grip: 0.6, colour: '#c99a5e', dust: '#ecca94', bumps: { rise: 0.45, every: 14 } },
   },
   main: { points: [], half: HALF },
   branches: [],

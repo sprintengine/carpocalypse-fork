@@ -130,7 +130,7 @@ export const TEXT = {
     canyon: { name: 'Red Canyon', line: 'Jump the river or lose time going round it.' },
     carnival: { name: 'Night Carnival', line: 'A roller coaster in the dark. Fall off and you are done.' },
     cauldron: { name: 'The Cauldron', line: 'One slip and you are in the lava.' },
-    dunesea: { name: 'Rally Saudi Arabia', line: 'The dunes of Shaybah. Mind the camels.' },
+    dunesea: { name: 'Rally Saudi Arabia', line: 'Stones, deep sand and blind crests. Mind the camels.' },
     dunes: { name: 'Titan Dunes', line: 'Deep sand and giant bones. Do not get stuck.' },
     ember: { name: 'Ember Pit', line: 'Two teams, lakes of lava. Push them in.' },
     frost: { name: 'Frostbite Lake', line: 'The ice breaks. Make it break under them.' },
@@ -140,8 +140,8 @@ export const TEXT = {
     scrapyard: { name: 'Scrapyard City', line: 'A city of scrap. You are the next piece.' },
     snowpark: { name: 'Snow Park', line: 'Straight down a mountain. Brakes are for cowards.' },
     stormcoast: { name: 'Storm Coast', line: 'Stay on the low road and the waves wash you away.' },
-    turini: { name: 'Rally Monte Carlo', line: 'Over the Col de Turini. Tarmac, then ice, then a wall.' },
-    vargasen: { name: 'Rally Sweden', line: 'Snow, trees and one enormous jump: Colin\u2019s Crest.' },
+    turini: { name: 'Rally Monte Carlo', line: 'Fourteen hairpins off the mountain. Snow, wet, dry, gravel, and then a wall.' },
+    vargasen: { name: 'Rally Sweden', line: 'A narrow road through the woods. Snow, blue ice and one enormous jump.' },
   },
   /** How hard a map is, for people who cannot see its skulls. */
   hard: { 1: 'easy', 2: 'medium', 3: 'hard' },
@@ -446,6 +446,17 @@ export const TEXT = {
     short: (who: string, seconds: string) => `The ghost of ${who} was ${seconds} s faster`,
     record: (seconds: string) => `Your best time so far, by ${seconds} s`,
     first: 'Your first time on this track. Now beat it',
+  },
+
+  /** The notes of the co-driver on a rally stage. */
+  codriver: {
+    hairpin: 'Hairpin',
+    jump: 'Jump',
+    tightens: 'Tightens',
+    /** The ground in the bend, where it is worse than before. */
+    slick: { ice: 'Ice', gravel: 'Gravel', snow: 'Snow', deep: 'Deep snow', wet: 'Wet', sand: 'Sand', soft: 'Soft sand' } as Record<string, string>,
+    slippery: 'Slippery',
+    metres: (n: number) => `${n} m`,
   },
 
   /** The season of the rally, and the service between its stages. */

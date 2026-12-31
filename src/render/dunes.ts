@@ -24,8 +24,25 @@ const GROUND = rib(0, 1)[0][0][1] + 2;
 /** The way that the wind blows, along X and Z. */
 const WIND = [0.86, -0.51] as const;
 
+/** What the route of a stage is made of besides packed sand: a plain of dark stones, slabs of bare rock, and pale soft sand in which the tyres sink. */
+const STAGE = /* glsl */ `
+        float stony = smoothstep(0.30, 0.65, vKind.x + (n1 - 0.5) * 0.6), slabs = smoothstep(0.35, 0.60, vKind.y + (n1 - 0.5) * 0.5), soft = smoothstep(0.35, 0.65, vKind.z + (n1 - 0.5) * 0.3);
+        if (stony + fwidth(stony) > 0.0) {
+          vec2 s1 = stones(p * 3.7, stepFlat() * 3.7), s2 = stones(p * 8.3 + 7.0, stepFlat() * 8.3);
+          vec3 grit1 = mix(vec3(0.34,0.24,0.19), vec3(0.60,0.45,0.34), s1.y * 0.5 + s2.y * 0.2 + n2 * 0.3) * mix(0.80, 1.08, smoothstep(0.02, 0.20, s1.x)) * (0.80 + s2.y * 0.40);
+          col = mix(col, mix(grit1, vec3(0.70,0.53,0.38), ruts * 0.6), stony * 0.92);
+        }
+        if (slabs + fwidth(slabs) > 0.0) {
+          vec2 s3 = stones(p * 0.30 + (n1 - 0.5) * 0.5, stepFlat() * 0.30);
+          vec3 bare1 = mix(vec3(0.50,0.36,0.30), vec3(0.72,0.56,0.46), s3.y * 0.6 + n2 * 0.4);
+          bare1 = mix(bare1, vec3(0.24,0.16,0.13), (1.0 - smoothstep(0.01, 0.06, s3.x)) * 0.8) * (1.0 - ruts * 0.16);
+          col = mix(col, bare1, slabs);
+        }
+        vec3 pale = mix(vec3(0.95,0.78,0.52), vec3(1.0,0.88,0.66), n1 * 0.5 + n2 * 0.5) * (1.0 - (1.0 - smoothstep(0.25, 0.9, abs(abs(vA + wob) - 0.95))) * 0.30) * (1.0 + small1 * 0.12);
+        col = mix(col, pale, soft * 0.9);`;
+
 /** Sand with ripples, worn tracks, the cracked clay of the dry river, the paving of the temple, and cliffs in layers. */
-export function dunesGround(track: Track, kinds: (x: number, z: number) => [bed: number, stone: number, bones: number, none: number] = dunesAt, /** The heights between which the sand gets lighter. */ [low, high] = [13, 33]): TileLook {
+export function dunesGround(track: Track, kinds: (x: number, z: number) => [bed: number, stone: number, bones: number, none: number] = dunesAt, /** The heights between which the sand gets lighter. */ [low, high] = [13, 33], /** For a rally stage: how much stony ground, bare rock and soft sand there is on the road at every corner. */ stage: Float32Array | null = null): TileLook {
   const { nx, nz, cell, halfX, halfZ } = track.world;
   const { heights } = track;
   const row = nz + 1;
@@ -36,12 +53,12 @@ export function dunesGround(track: Track, kinds: (x: number, z: number) => [bed:
     let round = 0;
     for (const [a, b] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]]) round += at(ix + a, iz + b) / 8;
     const k = ix * row + iz;
-    data.set(kinds(ix * cell - halfX, iz * cell - halfZ), k * 4);
+    data.set(stage ? stage.subarray(k * 4, k * 4 + 4) : kinds(ix * cell - halfX, iz * cell - halfZ), k * 4);
     data[k * 4 + 3] = heights[k] - round;
   }
   const n = (v: number): string => v.toFixed(3);
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
-  mat.customProgramCacheKey = () => `dunes${low} ${high}`;
+  mat.customProgramCacheKey = () => `dunes${low} ${high} ${!!stage}`;
   mat.onBeforeCompile = (s) => {
     s.uniforms.uT = clock;
     s.vertexShader = s.vertexShader
@@ -77,7 +94,7 @@ export function dunesGround(track: Track, kinds: (x: number, z: number) => [bed:
         col = mix(col, packed1 * mix(vec3(1.0), vec3(0.74,0.70,0.90), lee * 0.7), worn);
 
         // The bed of the river is clay that has dried into plates, with sand in some of the cracks.
-        float bed = smoothstep(0.30, 0.62, vKind.x + (n1 - 0.5) * 0.35) * smoothstep(0.30, 0.18, steep);
+        float bed = ${stage ? '0.0 * ' : ''}smoothstep(0.30, 0.62, vKind.x + (n1 - 0.5) * 0.35) * smoothstep(0.30, 0.18, steep);
         vec2 plates = vec2(0.0), bits = vec2(0.0);
         if (bed + fwidth(bed) > 0.0) {
           plates = stones(p * 0.36 + (n1 - 0.5) * 0.7, stepFlat() * 0.36); bits = stones(p * 0.95 + 5.0, stepFlat() * 0.95);
@@ -94,12 +111,13 @@ export function dunesGround(track: Track, kinds: (x: number, z: number) => [bed:
         vec2 slab = mix(vec2(t.x / 2.4 + fract(line1 * 0.41), t.y / 1.7), vec2((atan(t.y, t.x) / 6.2831853 + 0.5) * max(4.0, floor(mid / 1.8) * 8.0), mid / 1.8), ringed), sq = fract(slab), si = floor(slab);
         vec2 span = mix(vec2(2.4, 1.7), vec2(6.2831853 * mid / max(4.0, floor(mid / 1.8) * 8.0), 1.8), ringed), rim = min(sq, 1.0 - sq) * span;
         float edge = min(rim.x, rim.y), seam = 1.0 - smoothstep(0.03, 0.12, edge + (n2 - 0.5) * 0.10), tone = texture2D(uTile, si * 0.137 + 0.05).b;
-        float paved = smoothstep(0.35, 0.55, vKind.y + (n1 - 0.5) * 0.4) * smoothstep(0.60, 0.50, fb(p * 0.10 + 2.0) * 0.75 + n1 * 0.25 + tone * 0.06) * (1.0 - step(0.26, steep));
+        float paved = ${stage ? '0.0 * ' : ''}smoothstep(0.35, 0.55, vKind.y + (n1 - 0.5) * 0.4) * smoothstep(0.60, 0.50, fb(p * 0.10 + 2.0) * 0.75 + n1 * 0.25 + tone * 0.06) * (1.0 - step(0.26, steep));
         vec3 floor1 = mix(vec3(0.66,0.49,0.35), vec3(0.93,0.77,0.56), tone * 0.55 + n2 * 0.45);
         floor1 = mix(floor1, vec3(0.62,0.30,0.20), ringed * step(0.5, fract(si.y * 0.5)) * 0.45);
         floor1 = mix(floor1, vec3(0.52,0.36,0.26), seam * 0.85);
         col = mix(col, floor1 * (1.0 - ruts * worn * 0.12), paved);
 
+${stage ? STAGE : ''}
         // Sandstone in layers wherever it is steep.
         float hgt = 0.0; vec3 bend = vec3(0.0), wall1 = vec3(0.0);
         float r = smoothstep(0.26, 0.40, steep + (n2 - 0.5) * 0.12);
@@ -112,7 +130,7 @@ export function dunesGround(track: Track, kinds: (x: number, z: number) => [bed:
         gust = smoothstep(0.55, 0.72, gust) * smoothstep(0.40, 0.62, texture2D(uTile, p * 0.004 - uT * 0.004).r) * (1.0 - smoothstep(120.0, 240.0, far));
         col = mix(col, vec3(1.0,0.84,0.60), gust * 0.42 * (1.0 - r));
         diffuseColor.rgb = pow(max(col, 0.0), vec3(1.45));
-        float loose = (1.0 - worn * 0.8) * (1.0 - bed) * (1.0 - paved) * (1.0 - r);
+        float loose = (1.0 - worn * 0.8) * (1.0 - bed) * (1.0 - paved) * (1.0 - r)${stage ? ' * (1.0 - stony) * (1.0 - slabs)' : ''};
         // Now and then a grain of quartz catches the sun.
         vec2 grain1 = floor(p * 26.0);
         float glint = fract(sin(dot(grain1, vec2(12.9898, 78.233))) * 43758.5453);

@@ -105,6 +105,21 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 .rally #place small { font-size: .46em; line-height: 1.15; }
 .rally #place .ahead { color: #6dff8a; }
 .rally #place .behind { color: #ff8a70; }
+/* The notes of the co-driver: the next bend is big, and the one after it small. */
+#notes { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; translate: -50%; display: flex; align-items: flex-start; gap: 8px; }
+#notes[hidden] { display: none; }
+#notes div { display: grid; grid-template-columns: auto auto; align-items: center; justify-items: center; column-gap: 6px; padding: 5px 12px; border-radius: 14px; border-bottom: 6px solid var(--how, #6dff8a); background: rgb(34 12 5 / .78); font-size: clamp(34px, 8.4vh, 62px); line-height: 1; }
+#notes .middle { --how: #ffd21f; }
+#notes .slow { --how: #ff5a3c; }
+#notes .jump { --how: #fff; }
+#notes svg { width: 1.25em; height: 1.25em; fill: var(--how, #6dff8a); }
+#notes .way { fill: none; stroke: var(--how, #6dff8a); stroke-width: 6; }
+#notes span { grid-column: 1 / span 2; font-size: .36em; line-height: 1.2; min-height: 1.2em; font-variant-numeric: tabular-nums; }
+#notes small { grid-column: 1 / span 2; font-size: .36em; line-height: 1.3; white-space: nowrap; }
+#notes .slick small { padding: 0 .5em; border-radius: .5em; color: #10222e; background: #a9e4ff; }
+#notes div + div { font-size: clamp(20px, 4.8vh, 36px); opacity: .85; }
+#notes div + div small { font-size: .5em; }
+@media (orientation: portrait) { #notes { top: calc(max(14px, env(safe-area-inset-top)) + clamp(54px, 13vh, 110px) + 48px); } }
 .rally :is(#move, .trick), [data-game="rally"] :is(#bots, #modes) { display: none; }
 /* The special move. The ring fills until it is ready again. */
 #move { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(44px, 10vh, 88px) + clamp(12px, 2vh, 18px) + clamp(30px, 5.5vh, 48px) + 22px); display: flex; align-items: center; gap: 10px; }
