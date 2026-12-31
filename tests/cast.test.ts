@@ -1,9 +1,9 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { LIVERIES } from '../src/render/vehicles/livery';
-import { CAST, characterOf, moodOf } from '../src/sim/cast';
+import { BITES, CAST, characterOf, moodOf, topOf } from '../src/sim/cast';
 import { teamOf } from '../src/sim/flags';
 import { gearOf, PLACES } from '../src/sim/gear';
-import { trackOf } from '../src/sim/maps';
+import { MODES, trackOf } from '../src/sim/maps';
 import { initPhysics, Race, RACERS } from '../src/sim/race';
 import { HOME, racing } from './network';
 import { Room } from '../src/net/room';
@@ -105,4 +105,12 @@ test('whoever opens a room brings how hard the bots play, and every screen hears
   const { net, friends } = racing([HOME, HOME], 'canyon', 'easy');
   expect([...net.rooms.values()][0]['race']!.bite).toBe('easy');
   for (const f of friends) expect([f.link.lobby!.bots, f.race!.bite]).toEqual(['easy', 'easy']);
+});
+
+test('in every game the bots drive closer to the limit on each level, and all the way only in carnage', () => {
+  for (const mode of MODES) {
+    const tops = BITES.map((bite) => topOf(bite, mode));
+    for (let i = 1; i < tops.length; i++) expect(tops[i]).toBeGreaterThan(tops[i - 1]);
+    expect(tops.at(-1)).toBe(1);
+  }
 });

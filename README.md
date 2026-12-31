@@ -168,7 +168,8 @@ use their boost as soon as they can, except near trees, bumpers and disasters an
 Under the maps you pick how hard the bots play: Easy, Medium, Hard or Carnage. A party does that where it picks its games.
 Medium and Hard lie between the other two in how close to the limit the bots drive, how soon they use their boost, bombs and special moves, and how easily they ram somebody or want revenge. In a plain race, in Last One Rolling and in Convoy
 the bots of Hard and Carnage drive with what they have learned. On Hard they brake sooner and save some of their boost (`src/learned/pilots.ts`).
-`neural/levels.ts` races the levels against the clock on every map.
+In the games where all bots are hand-written the levels are further apart in how close to the limit they drive. In an arena the easier ones also think less often and save more of their boost, and in Tanker Heist they time their attacks worse.
+`neural/levels.ts` races the levels against the clock on every map, and `neural/duels.ts` lets the bots of two levels play against each other in the other games.
 
 After a race everybody votes for what comes next, unless they are in a party that has put more than one game in a row. They have 30 seconds for that, and then the next race starts by itself: five seconds later alone or in a party, and ten in an open match. A party waits for whoever is in the garage, in the settings or at the list of games, has pressed Wait! or has just come, and says who that is. There are four cards to
 vote for, each a game on a map that suits it: the same game on its next map, two other games, and the same game on one more map. A game with only one or two maps has three other games beside it, and one with a single map comes again on that. Everybody sees who

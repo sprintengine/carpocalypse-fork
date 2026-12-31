@@ -1,5 +1,5 @@
 import { tideAt, type Arena } from './arena';
-import { TOP } from './cast';
+import { between, STEPS, topOf } from './cast';
 import type { Contest } from './contest';
 import type { Field } from './nav';
 import { gasFor, steerTo } from './arc';
@@ -35,12 +35,12 @@ export interface Goal { x: number; z: number; way: Field | null; most?: number; 
 
 /** How fast somebody has to be at the lip of a jump, and from how far away they line up for it, in metres. */
 const LEAP = { pace: 22.5, from: 62, lip: 7 };
-/** How much boost has to be there before they use it: in front of a jump, and anywhere else. In an arena with jumps they keep so much more for `later`. */
-const SAVES = { jump: 0.05, usual: 0.25, later: 0.4 };
+/** How much boost has to be there before they use it: in front of a jump, and anywhere else. In an arena with jumps they keep so much more for `later`, and in an easy game `gentle` more. */
+const SAVES = { jump: 0.05, usual: 0.25, later: 0.4, gentle: 0.45 };
 /** Whoever comes this `near` to the place where they line up turns towards the jump, until they are `lost` metres away from it or have less than `last` metres left for the run-up. Whoever has to turn right round does that `round` metres before the foot of the ramp. */
 const LINES = { near: 6, lost: 18, last: 22, round: 16 };
-/** They think again after this many steps. */
-const THINK = 4;
+/** They think again after this many steps in carnage, and after so many more for each level below it. The easier the game, the later they notice what others do. */
+const THINK = { least: 4, more: 6 };
 /** How hard they brake and turn, in m/s². */
 const HARD = { brake: 9, turn: 9.5 };
 /** For how long they drive backwards to turn round in a narrow place, and when they are stuck, in seconds. */
@@ -293,7 +293,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     if (contest.over || contest.held(r) || race.time < 0) return;
 
     this.passes(r, mind);
-    if ((Math.round(race.time / race.world.timestep) + r.id) % THINK === 0 || !mind.x) this.think(r);
+    if ((Math.round(race.time / race.world.timestep) + r.id) % (THINK.least + THINK.more * (3 - STEPS[race.bite])) === 0 || !mind.x) this.think(r);
     const [tx, tz] = [mind.x - pos.x, mind.z - pos.z];
     const speed = Math.max(0, v.speed);
     let push = 0;
@@ -340,9 +340,10 @@ export abstract class Pilot<M extends Mind = Mind> {
       [c.steer, gas] = [to.steer, gasFor(to.used, slip)];
     }
     // Everybody has the same car on every level, and only in carnage they go all the way.
-    let most = Math.min(mind.most, behind) * TOP[race.bite];
+    const top = topOf(race.bite, race.mode);
+    let most = Math.min(mind.most, behind) * top;
     if (!mind.jump && v.grounded && this.danger(r)) most = 0;
-    c.throttle = speed < most && (race.bite === 'carnage' || speed < v.spec.vmax * v.boost * TOP[race.bite]) ? gas : 0;
+    c.throttle = speed < most && (race.bite === 'carnage' || speed < v.spec.vmax * v.boost * top) ? gas : 0;
     c.brake = speed > most + 2 ? clamp((speed - most) / 6, 0.25, 1) : 0;
     if (Math.abs(angle) > 1.3 && speed > 8) Object.assign(c, { brake: 0.7, throttle: v.pro ? 0 : c.throttle });
     // With the handbrake they come round where there is no room for a wide bend.
@@ -351,7 +352,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     const far = Math.hypot(tx, tz);
     // Where there are jumps they keep some of their boost for the next one.
     const later = !mind.jump && contest.arena.crossings.some((q) => q.jump) ? SAVES.later : 0;
-    c.boost = v.grounded > 1 && r.fuel > (v.lit ? v.dregs : mind.jump ? SAVES.jump : SAVES.usual) + later && straight && (mind.jump || (mind.prey ? far > 6 : far > 24 && nav.roomAt(pos.x, pos.z) > 6));
+    c.boost = v.grounded > 1 && r.fuel > (v.lit ? v.dregs : mind.jump ? SAVES.jump : SAVES.usual + between(race.bite, SAVES.gentle, 0)) + later && straight && (mind.jump || (mind.prey ? far > 6 : far > 24 && nav.roomAt(pos.x, pos.z) > 6));
     c.bomb = this.bombs(r);
     c.move = race.moves.wise(r, (metres) => Math.abs(angle) < 0.2 && nav.clear(pos.x, pos.z, pos.x + v.fwd.x * metres, pos.z + v.fwd.z * metres, 4), mind.prey);
     if (!v.grounded) Object.assign(c, { throttle: 0.5, brake: 0, steer: 0, boost: false });

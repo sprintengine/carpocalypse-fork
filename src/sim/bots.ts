@@ -3,7 +3,7 @@ import { clamp, lerp } from './noise';
 import type { Race, Racer } from './race';
 import type { Post, Sample } from './track';
 import type { Boost } from './boosts';
-import { between, TOP } from './cast';
+import { between, topOf } from './cast';
 import { CALM, Hunts, ICE } from './hunt';
 import { Line } from './line';
 import { Quick } from './quick';
@@ -545,7 +545,7 @@ export class Bots {
         continue;
       }
       const wait = lead === -Infinity ? 0 : WAITS.most * clamp((r.progress - lead) / WAITS.over, 0, 1);
-      const want = TOP[bite] * (rules?.pace(r) ?? 1) * (r.fury ? FURY : 1);
+      const want = topOf(bite, this.race.mode) * (rules?.pace(r) ?? 1) * (r.fury ? FURY : 1);
       this.effort[r.id] = want * (1 - wait);
       this.eases[r.id] = !rules?.even && (wait > 0.03 || (rules?.pace(r) ?? 1) < 0.97);
       r.vehicle.boost = 1;

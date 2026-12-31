@@ -15,7 +15,6 @@ export function learned(race: Race, net: (r: Racer) => Net | null, who: (r: Race
   const see = new Float32Array(SEES);
   let step = 0;
   let at = race.time;
-  const held = race.bite !== 'carnage';
   /** How fast each of them wants to go at most. */
   const most = race.racers.map(() => Infinity);
   const limit = (r: Racer): number => {
@@ -34,6 +33,7 @@ export function learned(race: Race, net: (r: Racer) => Net | null, who: (r: Race
   race.taught = (r) => {
     const mind = who(r) && race.time >= 0 ? net(r) : null;
     if (!mind) return false;
+    const held = race.bite !== 'carnage';
     if (race.time !== at) [at, step] = [race.time, step + 1];
     const did = last[r.id];
     // They take turns, so that no step has more to do than another.
