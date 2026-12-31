@@ -1,6 +1,6 @@
 /**
  * Finds the ghosts: lets bots race alone on a map, as that game has it, and keeps the fastest race.
- * `game` stands for the nets that the bots of a race have. `node ghosts.mjs <map> <game | brain.json> [seeds] [who,who] [out]` tries these characters, or all of them. With `FITS=all` each of them also tries other add-ons, and with `FIT={...}` only these.
+ * `game` stands for the nets that the bots of a race have, and `bots` for those without any. `node ghosts.mjs <map> <game | brain.json> [seeds] [who,who] [out]` tries these characters, or all of them. With `FITS=all` each of them also tries other add-ons, and with `FIT={...}` only these.
  * `TRIES=60` then changes the way of the best race that often, one turn-off at a time, and keeps what is faster. Which roads somebody takes makes more of a difference than anything else.
  * With `out`, which is `src/ghosts`, it writes the best race down there, unless the one that is there is faster.
  */
@@ -22,7 +22,7 @@ await initPhysics();
 const track = trackOf(map as MapId);
 const binOf = (kind: string): Net => { const b = readFileSync(`src/learned/brains/${map}-${kind}.bin`); return unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 const own = new Map(brains === 'game' ? KINDS.map((k) => [k, binOf(k)]) : []);
-const net = brains === 'game' ? (r: Racer): Net => own.get(r.vehicle.kind)! : netsFrom(brains);
+const net = brains === 'game' ? (r: Racer): Net => own.get(r.vehicle.kind)! : brains === 'bots' ? null! : netsFrom(brains);
 const outfits = (JSON.parse(readFileSync('src/learned/brains/outfits.json', 'utf8'))[map] ?? {}) as Record<string, Fit>;
 /** It rolls on for so many seconds behind the finish. */
 const ROLLS = 3;
@@ -47,7 +47,7 @@ function drive(who: number, fit: Fit, seed: number, most: number, ways?: Ways): 
   const race = new Race(track, [], seed, LAPS, undefined, 'carnage', 'rally', undefined, undefined, { who, fit, seed, time: 0 });
   // As in the game, a crash hurts the engine and the axles.
   race.harm = true;
-  learned(race, net);
+  if (brains !== 'bots') learned(race, net);
   const [r] = race.racers;
   const { bots } = race as unknown as { bots: { pickBranches(r: Racer): void } };
   const usual = bots.pickBranches.bind(bots);

@@ -15,6 +15,7 @@ const BUTTONS: Record<string, string> = {
   '#rig': '#offers button, #pay',
   '#pick': '#pick button',
   '#plan': '#plan button',
+  '#season': '#season button',
   '#room': '#room button, #vote button, #call',
   '#results': '#vote button, #results button',
   '#badge': '#letters button, #faces button, #badge .go',
@@ -133,6 +134,11 @@ export class PadMenu {
       if (start) $('#planned').click();
       else if (yes) settled && this.press();
       else if (hit(BUTTON.X)) $('#fights li:has(.at) .cut')?.click();
+      else if (no) $('#back').click();
+      else move();
+    } else if (where === 'season') {
+      if (start) settled && $('#stage').click();
+      else if (yes) settled && this.press();
       else if (no) $('#back').click();
       else move();
     } else if (where === 'room') {
@@ -257,6 +263,7 @@ export class PadMenu {
         case '#rig': return all('#offers [aria-pressed="true"]');
         case '#pick': return all('#modes [aria-pressed="true"]');
         case '#plan': return all('#planned');
+        case '#season': return [...all('#service button'), ...all('#stage')];
         case '#room': return [...all('#start'), ...vote, ...all('#code')];
         case '#results': return [...vote, ...all('#again')];
         case '#badge': return all('#letters div:nth-child(2) button');

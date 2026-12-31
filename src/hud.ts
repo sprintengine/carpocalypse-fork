@@ -3,7 +3,7 @@ import type { Sound } from './audio';
 import { portraitOf } from './faces';
 import { paint } from './card';
 import { cash } from './garage';
-import { rallyLine, RallyHud } from './rallyhud';
+import { rallyLine, RallyHud, type Splits } from './rallyhud';
 import type { Minimap } from './minimap';
 import type { Playing } from './playing';
 import { livery } from './render/models';
@@ -40,13 +40,13 @@ export class Hud {
   constructor(private readonly sound: Sound, private readonly minimap: Minimap, private readonly nameOf: (id: number) => string, private readonly faceOf: (id: number) => string) {}
 
   /** Gets ready for a new race, and puts up the loading screen, which says what they play and how to win it. */
-  begin(race: Race, map: MapId): void {
+  begin(race: Race, map: MapId, splits: Splits | null = null): void {
     const { mode, time } = race;
     this.lastCount = 9;
-    this.rally = mode === 'rally' ? new RallyHud(race) : null;
+    this.rally = mode === 'rally' ? new RallyHud(race, splits) : null;
     document.body.classList.toggle('rally', !!this.rally);
     const { name, line } = TEXT.games[mode];
-    set('#intro div', `<small>${MAPS[map].name}</small><b>${name}</b><p>${this.rally ? rallyLine(map) : line}</p>`);
+    set('#intro div', `<small>${MAPS[map].name}</small><b>${name}</b><p>${race.phantom ? rallyLine(map) : line}</p>`);
     paint($('#intro'), map);
     document.body.classList.toggle('briefing', time < -READY);
   }

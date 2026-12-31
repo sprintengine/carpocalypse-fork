@@ -658,7 +658,7 @@ export class Race {
     const { kind } = r.vehicle;
     const part = help?.wait ?? 1;
     const left = r.ragdoll ? wrecked(kind) * part - r.ragdoll.age : 0;
-    r.wait = left < 0 ? 0 : Math.max(waitOf(kind) * part, left);
+    r.wait = (left < 0 ? 0 : Math.max(waitOf(kind) * part, left)) + (this.rules?.repairs(r) ?? 0);
     r.ragdoll?.remove();
     r.ragdoll = null;
     const own = this.spotFor(r);

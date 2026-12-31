@@ -221,6 +221,16 @@ export abstract class Rules {
     return 0;
   }
 
+  /** What a crash breaks stays broken until somebody mends it, and does not get better by itself. */
+  get lasting(): boolean {
+    return false;
+  }
+
+  /** They are about to be put back on the road in one piece. It answers how many seconds of the race that takes on top of the usual wait. */
+  repairs(_: Racer): number {
+    return 0;
+  }
+
   /** The place that somebody gets points for. */
   paid(r: Racer): number {
     return r.place;

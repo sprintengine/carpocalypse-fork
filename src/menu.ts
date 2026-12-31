@@ -18,7 +18,7 @@ import { TEXT } from './text';
 import { Workshop } from './workshop';
 
 export type Lobby = Extract<Tell, { t: 'room' }>;
-export type Screen = 'home' | 'pick' | 'plan' | 'garage' | 'room';
+export type Screen = 'home' | 'pick' | 'plan' | 'season' | 'garage' | 'room';
 
 const { room: ROOM, garage: GARAGE } = TEXT;
 interface About { name: string; line: string; far: number; top: number }
@@ -265,7 +265,7 @@ export class Menu {
     document.body.dataset.screen = screen;
     this.arrows.clear();
     this.workshop.leave();
-    if (screen === 'garage') {
+    if (screen === 'garage' || screen === 'season') {
       this.spin = this.faces = 0;
       this.goal = null;
       this.park(0);
@@ -544,9 +544,11 @@ export class Menu {
   frame(dt: number): void {
     const now = performance.now();
     const portrait = screenNow.wide < screenNow.high;
-    for (const s of this.shown) s.model.root.visible = this.screen === 'garage';
+    // During a season their car stands in the service park, behind the table.
+    const alone = this.screen === 'garage' || this.screen === 'season';
+    for (const s of this.shown) s.model.root.visible = alone;
     for (const p of this.grid) p.model.root.visible = this.screen === 'room';
-    if (this.screen === 'garage') {
+    if (alone) {
       // It stands still, and only turns once to show the slot that somebody opens.
       const faces = this.rigging ? this.workshop.way - 0.75 : 0;
       if (faces !== this.faces) this.goal = this.faces = faces;

@@ -70,6 +70,9 @@ import { moveOf } from './sim/moves';
 import { teach } from './learned/teach';
 import { gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
+import { PRIZE, SeasonScreen } from './season';
+import { nextStage } from './sim/season';
+import { Rally } from './sim/rally';
 import { DT, initPhysics, Race, READY } from './sim/race';
 import { racing } from './sim/out';
 import { newSeed } from './sim/weather';
@@ -453,7 +456,10 @@ const busyWith = (on: boolean): void => void document.body.classList.toggle('bus
 /** Goes on from the cards to the garage, with the map that is lit up, or from the plan of a party to its room. Building the map keeps the page busy for a while, so first show that something is happening. */
 function onward(to: 'garage' | 'room'): void {
   const [from, was] = [link, menu.screen];
-  if (to === 'garage') menu.pick.settle();
+  if (to === 'garage') {
+    menu.pick.settle();
+    touring = false;
+  }
   const next = (): Choice => (to === 'room' && menu.lobby) || { map: menu.pick.marked, mode: menu.pick.mode };
   const go = (): void => {
     busyWith(false);
@@ -607,6 +613,7 @@ function home(): void {
   if (yard) return location.assign(location.pathname);
   link?.leave();
   link = null;
+  touring = false;
   menu.pick.adding = false;
   busyWith(false);
   menu.pick.tame(bite);
@@ -618,6 +625,55 @@ function home(): void {
   if (!director) extras();
   menu.show('home');
   mode('menu');
+}
+/** The season of the rally. It is on from its own screen until they go to any other game. */
+const season = new SeasonScreen(bite);
+let touring = false;
+const mechanics = (): Rally | null => (touring && race?.rules instanceof Rally ? race.rules : null);
+/** Opens the screen of the season, with their car in the background. */
+function tour(): void {
+  touring = true;
+  clear();
+  menu.settle((at) => stage.arrive(at));
+  const { kind } = season.season;
+  if (kind) menu.choose(kind);
+  season.write();
+  mode('menu');
+  menu.show('season');
+}
+$('#tour').addEventListener('click', () => {
+  sound.start();
+  tour();
+});
+season.onGo = () => {
+  sound.start();
+  // It opens under the finger that pressed Start in the garage or in the race before.
+  if (performance.now() - menu.since < 700) return;
+  const id = nextStage(season.season)!;
+  const go = (): void => {
+    busyWith(false);
+    if (!touring || current !== 'menu' || menu.screen !== 'season') return;
+    useMap(id, 'rally');
+    menu.pick.mark(id, 'rally');
+    const { kind } = season.season;
+    if (kind) startRace(kind);
+    else menu.show('garage');
+  };
+  if (stage.id === id) return go();
+  busyWith(true);
+  requestAnimationFrame(() => setTimeout(go));
+};
+/** The stage is over. They get their money, and then the mechanics come. */
+function arrive(): void {
+  const me = race!.racers[mine];
+  const { stage: row, season: at } = season.finish(me.finishedAt!, mechanics()!.car(me).parts);
+  hud.timed(showing(), raced.map);
+  const { skulls } = race!.track.map;
+  won = earned(row.place, effects.stunts, skulls);
+  const prize = at === null ? 0 : earned(at, 0, skulls) * PRIZE;
+  garage.earn(won + prize, raceSeed);
+  season.paid(won, prize);
+  tour();
 }
 /** What crashes do in the race with friends that is on. Alone, the player's own setting counts. */
 let rule: Harm | null = null;
@@ -783,6 +839,7 @@ function about(l: Lobby): string {
 }
 /** Goes online: into the party with this code, or into a new one. With `seeking` that one goes straight on to an open match. */
 function meet(code?: string, seeking = false): void {
+  touring = false;
   // The server may have to wake up first.
   say(seeking ? ROOM.seeking : ROOM.connecting);
   busyWith(seeking);
@@ -905,18 +962,27 @@ $('#race').addEventListener('click', (e) => {
   // It opens under the finger that pressed Next or Start, so the second half of a double click does not count.
   if (e.detail && performance.now() - menu.since < 700) return;
   sound.start();
-  if (!link) return startRace(menu.kind);
+  if (!link) {
+    if (touring) season.begin(menu.kind);
+    return startRace(menu.kind);
+  }
   // A party gets ready in its room, where everybody sees who is.
   if (menu.lobby?.match !== null && (menu.lobby?.left != null || menu.lobby?.racing)) link.ready();
   menu.show('room');
 });
 $('#back').addEventListener('click', () => {
   if (current === 'menu' && menu.fitting) menu.fit(false);
-  else if (current === 'menu' && menu.screen === 'garage') menu.show(link ? 'room' : 'pick');
+  else if (current === 'menu' && menu.screen === 'garage') touring ? tour() : menu.show(link ? 'room' : 'pick');
+  else if (current === 'menu' && menu.screen === 'season') untour();
   else if (current === 'menu' && menu.screen === 'pick' && link) uncard();
   else if (current === 'menu' && menu.screen === 'plan') onward('room');
   else home();
 });
+/** From the season back to the cards. */
+function untour(): void {
+  touring = false;
+  menu.show('pick');
+}
 /** From the cards back to where a party came from. While people vote, that is the room. */
 function uncard(): void {
   menu.pick.any = false;
@@ -932,6 +998,13 @@ $('#quit').addEventListener('click', () => {
   if (current !== 'race') return;
   if (yard) return home();
   $('#close').click();
+  const pit = mechanics();
+  if (pit) {
+    const me = race!.racers[mine];
+    if (me.finishedAt !== null) return arrive();
+    season.leave(pit.car(me).parts);
+    return tour();
+  }
   // Whoever has finished already, or is out, gets the points, as if the results had come up.
   if (race && (race.settled || !racing(race.racers[mine]))) pay();
   clear();
@@ -1089,9 +1162,11 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   camera.clearViewOffset();
   raceSeed = friends?.seed ?? newSeed(stormy);
   mine = friends?.you ?? 0;
-  const ghost = playing === 'rally' ? HAUNTS[stage.id] ?? null : null;
+  const ghost = playing === 'rally' && !touring ? HAUNTS[stage.id] ?? null : null;
   race = new Race(stage.track, friends?.kinds ?? [kind], ghost?.seed ?? raceSeed, undefined, undefined, friends?.bots ?? bite, playing, friends?.sides, worn, ghost);
   haunt(race, stage.id);
+  if (friends) touring = false;
+  mechanics()?.bring(race.racers[mine], { ...season.season.parts });
   // A rally is about the car, so crashes always do all that they can to it there.
   rule = friends?.harm ?? (playing === 'rally' ? 'full' : null);
   hurts();
@@ -1142,7 +1217,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   if (!friends) late = [];
   mark();
   menu.group.visible = false;
-  hud.begin(race, stage.id);
+  hud.begin(race, stage.id, touring ? season.splits() : null);
   showHow();
   acc = 0;
   finishAt = emptyAt = 0;
@@ -1396,6 +1471,7 @@ function goWatch(): void {
 }
 /** Shows the results, whether this player has watched the others or not. */
 function finish(): void {
+  if (mechanics()) return arrive();
   const again = paid;
   pay();
   watch = null;

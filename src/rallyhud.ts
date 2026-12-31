@@ -22,32 +22,36 @@ export function rallyLine(map: MapId): string {
   return [TEXT.games.rally.line, h && WORDS.ghost(CAST[h.who].name, vehicles[CAST[h.who].kind].name, clock(h.time / PACE)), best !== null && WORDS.best(clock(best / PACE))].filter(Boolean).join(' ');
 }
 
+/** What a season says while somebody drives: their gap to the fastest crew, and the place that they would have. */
+export interface Splits { gap: (way: number, time: number) => number; place: (way: number, time: number) => string }
+
 /** The place of the player in a rally: the gap to the ghost, or the clock while there is none. */
 export class RallyHud {
   private at = -1;
   private gap: number | null = null;
 
-  constructor(private readonly race: Race) {}
+  constructor(private readonly race: Race, private readonly splits: Splits | null = null) {}
 
   /** What stands where the place is in other races. */
   place(me: Racer): string {
     const { race } = this;
+    const way = me.finishedAt === null ? me.progress / race.goal : 1;
     const now = Math.floor((race.time / PACE) * RATE);
     if (now !== this.at || me.finishedAt !== null) {
       this.at = now;
-      this.gap = race.time < 0 ? null : race.phantom?.behind(me) ?? null;
+      this.gap = race.time < 0 ? null : this.splits ? this.splits.gap(way, me.finishedAt ?? race.time) : race.phantom?.behind(me) ?? null;
     }
     const { gap } = this;
     const time = clock(Math.max(0, me.finishedAt ?? race.time) / PACE);
     if (gap === null) return `<b>${time}</b>`;
-    return `<b class="${gap > 0 ? 'behind' : 'ahead'}">${gap > 0 ? '+' : '\u2212'}${seconds(gap)}</b><small>${time}</small>`;
+    return `<b class="${gap > 0 ? 'behind' : 'ahead'}">${gap > 0 ? '+' : '\u2212'}${seconds(gap)}</b><small>${this.splits ? `${this.splits.place(way, me.finishedAt ?? race.time)} · ${time}` : time}</small>`;
   }
 
   /** The big words at the finish. */
   big(me: Racer): string {
     const { phantom } = this.race;
     if (me.finishedAt === null) return '';
-    return !phantom ? clock(me.finishedAt / PACE) : me.finishedAt < phantom.time ? WORDS.won : WORDS.lost;
+    return this.splits ? this.splits.place(1, me.finishedAt) : !phantom ? clock(me.finishedAt / PACE) : me.finishedAt < phantom.time ? WORDS.won : WORDS.lost;
   }
 
   /** How it went, in a few lines for the results. It keeps the time as well, so it is only for once. */

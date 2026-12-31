@@ -29,6 +29,12 @@ export const TEXT = {
     play: 'Fight bots',
     /** On an iPhone, which shows the whole screen only from the home screen. */
     whole: 'Want full screen? Tap Share, then Add to Home Screen',
+    // The season of the rally
+    season: 'Rally season',
+    stages: 'Stages',
+    rivals: 'Rivals',
+    fresh: 'New season',
+    thanks: 'Roads © OpenStreetMap contributors',
     // The cards
     pick: 'Pick your fight',
     games: 'Games',
@@ -438,6 +444,40 @@ export const TEXT = {
     short: (who: string, seconds: string) => `The ghost of ${who} was ${seconds} s faster`,
     record: (seconds: string) => `Your best time so far, by ${seconds} s`,
     first: 'Your first time on this track. Now beat it',
+  },
+
+  /** The season of the rally, and the service between its stages. */
+  season: {
+    title: 'Rally season',
+    rules: (stages: number, minutes: number) => `${stages} stages in one car. What breaks stays broken. After each stage your mechanics get ${minutes} minutes, and that is not enough for everything.`,
+    /** After a stage. */
+    after: (stage: string, time: string, place: string) => `${stage}: ${time}, ${place}.`,
+    earned: (money: string) => `You grabbed ${money}.`,
+    over: 'Season over',
+    prize: (place: string, money: string) => `You are ${place} of the season and get ${money} for it.`,
+    champion: 'Champion!',
+    choose: 'Choose your car',
+    start: (n: number) => `Start stage ${n}`,
+    stage: (n: number, name: string) => `Stage ${n}: ${name}`,
+    long: (km: string) => `${km} km`,
+    you: 'You',
+    points: (n: number) => (n === 1 ? '1 pt' : `${n} pts`),
+    /** After the first press on New season, because it throws the old one away. */
+    sure: 'Really start over?',
+    // The service
+    service: 'Service',
+    left: (n: number) => `${n} min left`,
+    late: (seconds: number) => `Over time: +${seconds} s on the next stage`,
+    lateRule: (seconds: number) => `Every minute too many costs ${seconds} s on the next stage`,
+    minutes: (n: number) => `${n} min`,
+    /** Nothing to do for the mechanics, or nothing more. */
+    fine: 'Good',
+    done: 'Done',
+    parts: { engine: 'Engine', radiator: 'Radiator', gearbox: 'Gearbox', brakes: 'Brakes', steering: 'Steering', suspension: 'Suspension', tyres: 'Tyres' },
+    /** What somebody feels while a part is broken. */
+    does: { engine: 'less pull', radiator: 'cooks the engine', gearbox: 'slow shifts, lower top speed', brakes: 'longer braking', steering: 'pulls to one side', suspension: 'soft springs, less grip', tyres: 'less grip' },
+    /** How broken a part is, for people who hear the screen. */
+    broken: (part: string, percent: number, does: string) => `${part}: ${percent}% broken. ${does}`,
   },
   results: {
     earned: (money: string) => `You grabbed ${money}`,
