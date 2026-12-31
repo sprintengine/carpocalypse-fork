@@ -17,6 +17,7 @@ What teaches them is here:
 - `style.ts`: what each character likes, in points.
 - `match.ts`: full races of twenty, half of them with nets and half with the bots. `where.ts` counts where a net falls, and `arms.ts` what they do with their weapons.
 - `seat.ts`: whole races with a learned bot in the seat of a person, one in each vehicle, to see whether people get the same chances as bots.
+- `duel.ts`: races new nets against old ones, or new add-ons against old ones, half and half in the same race.
 - `outfits.ts` and `pick_outfits.py`: race with add-ons by lot, and find the best set for every character.
 - `levels.ts`: whole races between bots on each difficulty, to see how far apart they are.
 - `lap.ts` and `table.ts`: races alone, on one map or on all of them. `land.ts` and `page.mjs` write the data for the page with the replay.
