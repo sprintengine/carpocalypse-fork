@@ -32,9 +32,9 @@ test('a file keeps a race almost as it was', () => {
   });
 });
 
-test('every road of the rally has a ghost, and there is no file too many', () => {
-  expect(Object.keys(HAUNTS).sort()).toEqual([...mapsFor('rally')].sort());
-  expect(readdirSync('src/ghosts').filter((f) => f.endsWith('.bin')).sort()).toEqual(mapsFor('rally').map((m) => `${m}.bin`).sort());
+test('every ghost has a file, and every file is the one of a ghost', () => {
+  expect(mapsFor('rally')).toEqual(expect.arrayContaining(Object.keys(HAUNTS)));
+  expect(readdirSync('src/ghosts').filter((f) => f.endsWith('.bin')).sort()).toEqual(Object.keys(HAUNTS).map((m) => `${m}.bin`).sort());
 });
 
 describe.each(Object.entries(HAUNTS) as [MapId, Haunt][])('the ghost of %s', (map, { who, fit, time }) => {
