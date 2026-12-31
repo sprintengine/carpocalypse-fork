@@ -1,4 +1,5 @@
 import { steerAt } from './arc';
+import { between } from './cast';
 import type { Bots } from './bots';
 import { Escorts, GUARDS } from './escorts';
 import type { Crossing } from './haul';
@@ -213,7 +214,7 @@ export class Ambush {
     const old = this.plans[r.id];
     if (old) return old.x.route === r.route && d < old.x.d + 5 ? old : null;
     const x = this.heist.road.crossings.filter((q) => q.route === r.route && q.d - d > (q.run > 60 ? 100 : 35)).sort((a, b) => a.d - b.d)[0];
-    return x ? (this.plans[r.id] = { x, slack: (this.rand() + this.rand() - 1) * CROSS.off }) : null;
+    return x ? (this.plans[r.id] = { x, slack: (this.rand() + this.rand() - 1) * between(this.race.bite, 3 * CROSS.off, CROSS.off) }) : null;
   }
 
   /** How many seconds somebody needs to get there from where they are. */

@@ -20,7 +20,7 @@ What teaches them is here:
 - `modes.ts`: races nets against the bots of the game in another game on the roads, half and half. `why.ts` says what wrecked each of them.
 - `duel.ts`: races new nets against old ones, or new add-ons against old ones, half and half in the same race.
 - `outfits.ts` and `pick_outfits.py`: race with add-ons by lot, and find the best set for every character.
-- `levels.ts`: whole races between bots on each difficulty, to see how far apart they are.
+- `levels.ts`: whole races between bots on each difficulty, to see how far apart they are. `duels.ts` does the same in the other games, where half of the bots play on one difficulty against half on another.
 - `lap.ts` and `table.ts`: races alone, on one map or on all of them. `land.ts` and `page.mjs` write the data for the page with the replay.
 - `try.config.ts`: builds a copy of the game that needs no server, for trying new nets.
 
