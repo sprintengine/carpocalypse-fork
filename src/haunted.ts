@@ -19,8 +19,8 @@ export function haunt(race: Race, map: MapId): void {
   });
 }
 
-/** The best times of this player, in seconds of the race. They count for one ghost, and only this device keeps them. */
-const KEY = 'rally';
+/** The best times of this player, in seconds of the race. They are times in a rally car, and only this device keeps them. The older ones, from before there were any, are under `rally`. */
+const KEY = 'rallycars';
 /** The stages whose road is another one than at first. Nobody could beat a time from the old and much faster road, so times on the new one have a name of their own. */
 const REBUILT: Partial<Record<MapId, string>> = { turini: 'turini2', vargasen: 'vargasen2', dunesea: 'dunesea2' };
 const named = (map: MapId): string => REBUILT[map] ?? map;

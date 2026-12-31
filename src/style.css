@@ -590,6 +590,7 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1
 /* The list ends not far from the buttons, so there it breaks into several lines. */
 @media (orientation: landscape) { #results .swap { max-width: 17vw; text-align: right; text-wrap: balance; } }
 /* Looks and add-ons come after the vehicle, so they are a smaller list below the vehicles. */
+#extras[hidden] { display: none; }
 #extras { grid-row: 2; grid-column: 1 / -1; display: flex; gap: 8px; }
 @media (max-width: 1400px) and (orientation: landscape) { #picks { gap: 8px 6px; } #picks [data-kind] { width: 7vw; min-width: 44px; } }
 #picks :is(#shop, #setup) { display: flex; align-items: center; gap: .6em; width: auto; height: clamp(40px, 7.4vh, 56px); min-width: 0; min-height: 0; padding: 0 .9em; font-size: clamp(15px, 2.7vh, 22px); text-align: left; white-space: nowrap; transform: none; filter: none; background: var(--glass); }

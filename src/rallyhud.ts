@@ -8,7 +8,7 @@ import type { Race, Racer } from './sim/race';
 import { PACE } from './sim/vehicle';
 import { TEXT } from './text';
 
-const { rally: WORDS, vehicles } = TEXT;
+const { rally: WORDS, vehicles, cars } = TEXT;
 /** The gap changes so many times in a second. More would only flicker. */
 const RATE = 5;
 
@@ -19,7 +19,7 @@ const seconds = (t: number): string => (Math.abs(t) / PACE).toFixed(1);
 export function rallyLine(map: MapId): string {
   const h = HAUNTS[map];
   const best = bestOn(map);
-  return [TEXT.games.rally.line, h && WORDS.ghost(CAST[h.who].name, vehicles[CAST[h.who].kind].name, clock(h.time / PACE)), best !== null && WORDS.best(clock(best / PACE))].filter(Boolean).join(' ');
+  return [TEXT.games.rally.line, h && WORDS.ghost(CAST[h.who].name, (h.car ? cars[h.car] : vehicles[CAST[h.who].kind]).name, clock(h.time / PACE)), best !== null && WORDS.best(clock(best / PACE))].filter(Boolean).join(' ');
 }
 
 /** What a season says while somebody drives: their gap to the fastest crew, and the place that they would have. */

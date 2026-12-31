@@ -7,7 +7,6 @@ import { screenNow } from './screen';
 import { CREWS } from './sim/crew';
 import type { Gear } from './sim/gear';
 import type { Race } from './sim/race';
-import { SPECS } from './sim/vehicle';
 
 /** The first, the second and the third: how high they stand, how far to the side, and what colour the step has. */
 const STEPS = [{ high: 1.7, lane: 0, colour: '#ffc81f' }, { high: 1.05, lane: 5.4, colour: '#cfd6dc' }, { high: 0.55, lane: -5.4, colour: '#c47a3c' }];
@@ -109,7 +108,7 @@ export class Podium {
         // The winner comes last, unless somebody is still on the way.
         w = this.winners[i] = { id: r.id, model, name, at: this.standing ? -9 : Math.max(this.time, 0.5 + (this.steps.length - 1 - i) * (this.race.crew ? 0.35 : 0.8)) + FALL, down: this.standing };
       }
-      const s = SPECS[r.vehicle.kind];
+      const s = r.vehicle.spec;
       const t = this.time - w.at;
       const hop = t < 0 ? 11 * (1 - (1 + t / FALL) ** 2) : 0.45 * Math.abs(Math.sin(t * 9)) * Math.exp(-t * 5);
       const { root } = w.model;
