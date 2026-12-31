@@ -13,8 +13,8 @@ import { HEFT } from './sim/weight';
 
 type Ride = VehicleKind | RallyCar;
 const RIDES: Partial<Record<Ride, string>> = { jeep: 'Jeep', buggy: 'Buggy', truck: 'Truck', tanker: 'Tanker', tempest: 'Tempest', valkyrie: 'Valkyrie', stiletto: 'Stiletto', basilisk: 'Basilisk' };
-const NAMES: Record<SlideName, string> = { today: 'Today', street: 'GTA style', rally: 'Dirt style' };
-const LETTERS: Record<SlideName, string> = { today: 'KeyZ', street: 'KeyX', rally: 'KeyV' };
+const NAMES: Record<SlideName, string> = { today: 'Today', street: 'GTA style', dirt: 'Dirt 3 style', sim: 'Dirt Rally style' };
+const LETTERS: Record<SlideName, string> = { today: 'KeyZ', street: 'KeyX', dirt: 'KeyV', sim: 'KeyN' };
 /** What can be changed: its name, what it does, and the lowest and the highest value. `as` says how the number is shown. */
 const DIALS: [key: keyof Slide, name: string, does: string, low: number, high: number, as?: 'angle' | 'rate'][] = [
   ['power', 'Power in a slide', 'How much speed gas keeps up while you slide', 0, 1],
@@ -34,7 +34,7 @@ const KEEP = 'driftyard';
 
 /** What the player has picked. It outlasts a change of car, and this device keeps it. */
 const picked: { slide: SlideName; ground: string; own: Record<SlideName, Slide>; open: boolean } = {
-  slide: 'rally', ground: 'gravel', own: { today: { ...SLIDES.today }, street: { ...SLIDES.street }, rally: { ...SLIDES.rally } }, open: !matchMedia('(pointer: coarse)').matches,
+  slide: 'dirt', ground: 'gravel', own: { today: { ...SLIDES.today }, street: { ...SLIDES.street }, dirt: { ...SLIDES.dirt }, sim: { ...SLIDES.sim } }, open: !matchMedia('(pointer: coarse)').matches,
 };
 try {
   const was = JSON.parse(localStorage.getItem(KEEP) ?? '{}') as Partial<typeof picked>;

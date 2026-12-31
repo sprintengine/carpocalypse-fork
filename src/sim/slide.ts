@@ -26,15 +26,17 @@ export interface Slide {
   /** How much of a full boost a second of a good slide earns. */
   pays: number;
 }
-export type SlideName = 'today' | 'street' | 'rally';
+export type SlideName = 'today' | 'street' | 'dirt' | 'sim';
 
 export const SLIDES: Record<SlideName, Slide> = {
   /** Nothing but the tyres. */
   today: { grip: 1, bite: 1, hand: 1, kick: 0, lift: 0, flick: 0, power: 0, drive: 0, angle: 0.6, stay: 0.5, hold: 0, pays: 0 },
   /** After Grand Theft Auto: a heavy car that holds the road until the handbrake throws it round, and comes straight again as soon as the wheel is. */
   street: { grip: 1.05, bite: 1.12, hand: 1.25, kick: 0, lift: 0.08, flick: 4.5, power: 0.5, drive: 0.6, angle: 0.55, stay: 0.1, hold: 3, pays: 0.08 },
-  /** After Dirt: loose at the back. Gas or a lifted foot brings it out, and then gas holds it for as long as anybody likes. */
-  rally: { grip: 0.95, bite: 1.2, hand: 1.4, kick: 0.22, lift: 0.25, flick: 3, power: 0.6, drive: 0.75, angle: 0.75, stay: 0.25, hold: 2, pays: 0.08 },
+  /** After Dirt 3: a lifted foot or the brake brings the back out rather than the gas. It hangs out a little way, and wants the wheel the other way to go straight. */
+  dirt: { grip: 1, bite: 1.15, hand: 1.15, kick: 0.08, lift: 0.32, flick: 3, power: 0.6, drive: 0.9, angle: 0.4, stay: 0.35, hold: 1.1, pays: 0.08 },
+  /** After Dirt Rally: the same with slower hands and hardly any help. */
+  sim: { grip: 0.95, bite: 1.05, hand: 0.85, kick: 0.12, lift: 0.36, flick: 2.2, power: 0.5, drive: 0.75, angle: 0.35, stay: 0.4, hold: 0.4, pays: 0.08 },
 };
 
 /** From which angle on a car counts as sliding, and in full, and where it is on its way round and nothing holds it any more, in radians. */
