@@ -1,13 +1,12 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest';
-import { CAST } from '../src/sim/cast';
 import { ALL_IDS, MAP_IDS, mapsFor, modesOf, trackOf } from '../src/sim/maps';
 import { CREST } from '../src/sim/maps/vargasen';
 import { buildProps, shapeOf } from '../src/sim/props';
 import { initPhysics, LAPS, Race } from '../src/sim/race';
 import { notesOf } from '../src/sim/notes';
+import { RALLY_CARS } from '../src/sim/rallycars';
 import { PAR } from '../src/sim/season';
 import { WATER_Y } from '../src/sim/track';
-import { KINDS } from './leap';
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 beforeAll(() => initPhysics());
@@ -65,7 +64,7 @@ describe.each(STAGES)('%s', (id) => {
   });
 
   test('is no road for somebody who never lifts', () => {
-    const race = new Race(track, ['jeep'], 1, LAPS, undefined, 'carnage', 'rally');
+    const race = new Race(track, ['jeep'], 1, LAPS, undefined, 'carnage', 'rally', undefined, [{ car: 'tempest' }]);
     const [r] = race.racers;
     const v = r.vehicle;
     let resets = 0;
@@ -82,9 +81,8 @@ describe.each(STAGES)('%s', (id) => {
     expect(resets).toBeGreaterThan(3);
   });
 
-  test.each(KINDS)('takes a %s to the finish in three to five and a half minutes, with nothing broken', (kind) => {
-    const who = CAST.findIndex((c) => c.kind === kind);
-    const race = new Race(track, [], 1, LAPS, undefined, 'carnage', 'rally', undefined, undefined, { who, fit: {}, seed: 1, time: 0 });
+  test.each(RALLY_CARS)('takes a %s to the finish in about three to four and a half minutes, with nothing broken', (car) => {
+    const race = new Race(track, [], 1, LAPS, undefined, 'carnage', 'rally', undefined, undefined, { who: 0, car, fit: {}, seed: 1, time: 0 });
     race.harm = true;
     const [r] = race.racers;
     let air = 0;
@@ -97,8 +95,8 @@ describe.each(STAGES)('%s', (id) => {
     }
     race.dispose();
     expect(bad).toEqual([]);
-    expect(r.finishedAt).toBeGreaterThan(180);
-    expect(r.finishedAt).toBeLessThan(330);
+    expect(r.finishedAt).toBeGreaterThan(170);
+    expect(r.finishedAt).toBeLessThan(270);
     // Everybody leaves the ground on Colin's Crest.
     if (id === 'vargasen') expect(air / 60).toBeGreaterThan(0.7);
   });

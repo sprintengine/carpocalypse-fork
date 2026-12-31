@@ -8,6 +8,7 @@ import { rng } from '../src/sim/noise';
 import { DT, initPhysics, Race, type Racer } from '../src/sim/race';
 import { v3 } from '../src/sim/vec';
 import { Vehicle, type VehicleKind } from '../src/sim/vehicle';
+import type { RallyCar } from '../src/sim/rallycars';
 import { heldAt, hold, limitOf, type Held } from '../src/learned/held';
 import { FALL, judge } from './style';
 import { act, DOES, HOLD, look, Net, SEES, waysOf } from '../src/learned/driver';
@@ -33,6 +34,8 @@ const LIFE = process.env.GAME === 'hardcore' ? +(process.env.LIFE ?? 8) : 0;
  */
 const RALLY = process.env.GAME === 'rally';
 const FITTED = JSON.parse(process.env.FIT ?? '{}') as Fit;
+/** The rally car that all of them drive: `CAR=valkyrie`. The vehicle has to be a buggy then, because that is whose net a rally car has. */
+const CAR = process.env.CAR as RallyCar | undefined;
 const SLIP = +(process.env.SLIP ?? 14);
 /** Nobody waits longer than this for somebody who gets no further, in seconds. */
 const PATIENCE = 5;
@@ -144,7 +147,7 @@ function gather({ race, r, took }: Pupil): void {
 const pupils: Pupil[] = [];
 const all = Array.from({ length: races }, (_, k) => {
   const track = trackOf(maps[k % maps.length]);
-  const race = new Race(track, Array.from({ length: each }, (_, i) => kinds[(i + k * 2 + seed) % kinds.length]), seed * 100 + k, 1e6, each, undefined, RALLY ? 'rally' : undefined);
+  const race = new Race(track, Array.from({ length: each }, (_, i) => kinds[(i + k * 2 + seed) % kinds.length]), seed * 100 + k, 1e6, each, undefined, RALLY ? 'rally' : undefined, undefined, CAR && Array.from({ length: each }, () => ({ car: CAR })));
   if (RALLY) race.harm = true;
   race.time = 1;
   Object.assign(race, { calamity: null, pickups: null, pits: null });

@@ -2,17 +2,17 @@ import { CAST, isBite, type Bite } from './cast';
 import { ALL_IDS, MAPS, type MapId } from './maps';
 import type { MapData } from './maps/map';
 import { rng } from './noise';
-import { KINDS, type VehicleKind } from './vehicle';
+import { isRallyCar, type RallyCar } from './rallycars';
 import { fresh, PARTS, type Part, type Parts } from './wear';
 
 /** The stages of a rally season, in their order: every map that is only for the rally. A new one joins the season by itself, once it has a line in `PAR`. */
 export const STAGES: readonly MapId[] = ALL_IDS.filter((id) => (MAPS[id] as MapData).only === 'rally');
 
-/** When a bot in a jeep passes each tenth of the way, in seconds of the race. The times of the rivals follow from it, because nobody really drives them. */
+/** When a bot in a Tempest passes each tenth of the way, in seconds of the race. The times of the rivals follow from it, because nobody really drives them. */
 export const PAR: Partial<Record<MapId, readonly number[]>> = {
-  turini: [0, 25.4, 51.8, 73.2, 94.4, 111.3, 128.9, 145.8, 164, 183, 198.7],
-  vargasen: [0, 31.1, 53.3, 81.2, 111.7, 134.5, 159.5, 182.8, 218.8, 242.7, 271.5],
-  dunesea: [0, 22, 44.7, 63.4, 81.6, 103, 124, 140.9, 165.9, 186.7, 209.7],
+  turini: [0, 22.8, 46.8, 66.3, 85.7, 100.9, 116.8, 131.7, 148.3, 165, 178.6],
+  vargasen: [0, 27.5, 47.4, 72.2, 99.1, 118.8, 140.6, 161.5, 193.5, 214.8, 240],
+  dunesea: [0, 19.7, 39.8, 56.3, 72.6, 91.7, 110.3, 125.4, 148, 166.6, 187.1],
 };
 /** How long each stage is, in kilometres. The whole map would have to be built to find out. */
 export const LONG: Partial<Record<MapId, number>> = { turini: 4.4, vargasen: 5.1, dunesea: 5 };
@@ -43,7 +43,7 @@ export interface Season {
   seed: number;
   bite: Bite;
   /** The car that they drive all of it in, once the first stage has begun. */
-  kind: VehicleKind | null;
+  car: RallyCar | null;
   /** Their time on each stage that they have finished, with everything that was added. */
   times: number[];
   parts: Parts;
@@ -53,7 +53,7 @@ export interface Season {
   /** Dollars for the whole season, once it is over. */
   prize: number;
 }
-export const newSeason = (seed: number, bite: Bite): Season => ({ seed, bite, kind: null, times: [], parts: fresh(), mended: [], worked: 0, prize: 0 });
+export const newSeason = (seed: number, bite: Bite): Season => ({ seed, bite, car: null, times: [], parts: fresh(), mended: [], worked: 0, prize: 0 });
 
 /** The map of the next stage, or null after the last one. */
 export const nextStage = (s: Season): MapId | null => STAGES[s.times.length] ?? null;
@@ -124,7 +124,7 @@ export function finishStage(s: Season, time: number, parts: Parts): Row {
 export function readSeason(text: string | null): Season | null {
   try {
     const s = JSON.parse(text ?? '') as Season;
-    const good = Number.isFinite(s.seed) && isBite(s.bite) && Array.isArray(s.times) && s.times.length <= STAGES.length && s.times.every((t) => t > 0) && (s.kind === null ? !s.times.length : KINDS.includes(s.kind)) && PARTS.every((p) => s.parts[p] >= 0 && s.parts[p] <= 1) && Math.abs(s.parts.side) === 1 && s.worked >= 0 && Array.isArray(s.mended);
+    const good = Number.isFinite(s.seed) && isBite(s.bite) && Array.isArray(s.times) && s.times.length <= STAGES.length && s.times.every((t) => t > 0) && (s.car === null ? !s.times.length : isRallyCar(s.car)) && PARTS.every((p) => s.parts[p] >= 0 && s.parts[p] <= 1) && Math.abs(s.parts.side) === 1 && s.worked >= 0 && Array.isArray(s.mended);
     return good ? s : null;
   } catch {
     return null;

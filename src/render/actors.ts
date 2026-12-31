@@ -136,7 +136,7 @@ export class Actors {
 
   private make(r: Racer): Actor {
     const { kind } = r.vehicle;
-    const model = buildVehicle(kind, r.colour, this.wears(r.id), !!this.lives);
+    const model = buildVehicle(kind, r.colour, { ...this.wears(r.id), car: r.vehicle.car }, !!this.lives);
     const under = new THREE.Mesh(flat, underneath.clone());
     this.group.add(model.root, under);
     const lies = LIES[(Object.keys(MAPS) as MapId[]).find((id) => MAPS[id] === this.race.track.map)!];
@@ -426,7 +426,7 @@ export class Actors {
         if (w.spin.visible) {
           const at = w.spin.getWorldPosition(new THREE.Vector3());
           const out = new THREE.Vector3(Math.sign(w.mount.position.x), 0, 0).applyQuaternion(a.model.root.quaternion).setY(0);
-          this.shreds.add(at, wheelOf(v.kind), v.expected, out);
+          this.shreds.add(at, v.car ? v.spec.wheelR : wheelOf(v.kind), v.expected, out);
           this.pops.push({ id: r.id, at, first: k === 0 });
         }
       }
@@ -502,7 +502,7 @@ export class Actors {
       const bit = 1 << (v.kind === 'bike' ? k * 2 : k);
       const away = new THREE.Vector3(v.kind === 'bike' ? 0 : Math.sign(w.mount.position.x), 0, 0).applyQuaternion(a.model.root.quaternion).setY(0);
       for (const wheel of w.twin ? [w.spin, w.twin] : [w.spin]) {
-        if (fresh & bit) this.loose.add(wheel, wheelOf(v.kind) / (w.turns ?? 1), v.expected, away);
+        if (fresh & bit) this.loose.add(wheel, (v.car ? v.spec.wheelR : wheelOf(v.kind)) / (w.turns ?? 1), v.expected, away);
         wheel.visible = !(v.lost & bit);
       }
     });

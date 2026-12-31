@@ -13,7 +13,8 @@ import { PARTS_OF, PLACES, type Frame, type Gear, type PartName } from './sim/ge
 import type { MapId, Mode } from './sim/maps';
 import type { Track } from './sim/track';
 import { isChopper, KINDS, specOf, SPECS, type VehicleKind } from './sim/vehicle';
-import { stats, weight } from './stats';
+import { isRallyCar, RALLY, RALLY_CARS, RALLY_KIND, type RallyCar } from './sim/rallycars';
+import { rallyStats, stats, weight } from './stats';
 import { TEXT } from './text';
 import { Workshop } from './workshop';
 
@@ -35,7 +36,15 @@ const FRAMES: Record<Frame, About> = {
   chopper: CHOPPER, black: CHOPPER,
   superbike: { ...TEXT.superbike, far: 5.4, top: 1.6 }, warhog: { ...TEXT.warhog, far: 5.8, top: 1.7 }, hellhound: { ...TEXT.hellhound, far: 5.8, top: 1.7 },
 };
-const aboutOf = (kind: VehicleKind, gear: Gear = {}): About => (kind === 'bike' && gear.frame ? FRAMES[gear.frame] : ABOUT[kind]);
+const CARS: Record<RallyCar, About> = {
+  tempest: { ...TEXT.cars.tempest, far: 6.6, top: 1.5 }, valkyrie: { ...TEXT.cars.valkyrie, far: 6.6, top: 1.5 },
+  stiletto: { ...TEXT.cars.stiletto, far: 6.2, top: 1.4 }, basilisk: { ...TEXT.cars.basilisk, far: 6.6, top: 1.5 },
+};
+/** What people can pick in the garage: a vehicle, or for a rally one of its cars. */
+type Ride = VehicleKind | RallyCar;
+const aboutOf = (ride: Ride, gear: Gear = {}): About => (isRallyCar(ride) ? CARS[ride] : ride === 'bike' && gear.frame ? FRAMES[gear.frame] : ABOUT[ride]);
+/** Under this name a page keeps the rally car that they had last. */
+const CAR = 'car';
 const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const ease = (t: number): number => 1 - (1 - Math.min(1, t)) ** 3;
 const ROW = 4;
@@ -71,6 +80,8 @@ export class Menu {
   /** When this screen opened. */
   since = 0;
   kind: VehicleKind;
+  /** The car that they drive in a rally. */
+  car: RallyCar;
   lobby: Lobby | null = null;
   readonly pick = new Pick();
   readonly plan = new Plan();
@@ -79,7 +90,7 @@ export class Menu {
   readonly workshop: Workshop;
   onKind: (kind: VehicleKind) => void = () => {};
   spot: { x: number; y: number; z: number; tx: number; tz: number };
-  private readonly shown: { kind: VehicleKind; model: VehicleModel; from: number; at: number; leaving: boolean }[] = [];
+  private readonly shown: { kind: Ride; model: VehicleModel; from: number; at: number; leaving: boolean }[] = [];
   /** How far the vehicle in the garage is turned, and where it turns to by itself, unless somebody turns it. */
   private spin = 0;
   private goal: number | null = null;
@@ -97,13 +108,15 @@ export class Menu {
 
   constructor(private track: Track, private readonly camera: THREE.PerspectiveCamera, view: HTMLElement, kind: VehicleKind, private readonly garage: Garage) {
     this.kind = garage.kind = kind;
+    const had = localStorage.getItem(CAR);
+    this.car = isRallyCar(had) ? had : RALLY_CARS[0];
     this.workshop = new Workshop(garage);
     this.spot = spotOn(track);
     this.far = ABOUT[kind].far;
-    for (const k of KINDS) {
+    for (const k of [...KINDS, ...RALLY_CARS]) {
       const b = document.createElement('button');
       b.dataset.kind = k;
-      b.ariaLabel = ABOUT[k].name;
+      b.ariaLabel = aboutOf(k).name;
       b.addEventListener('click', () => this.choose(k));
       $('#picks').insertBefore(b, $('#extras'));
     }
@@ -166,6 +179,15 @@ export class Menu {
     this.write();
   }
 
+  /** Only the cars of the rally are in the garage, because nothing else can start there. A rally is only for somebody alone. */
+  get rallying(): boolean {
+    return this.screen === 'season' || (!this.lobby && this.pick.mode === 'rally');
+  }
+  /** What stands in the garage. */
+  private get ride(): Ride {
+    return this.rallying ? this.car : this.kind;
+  }
+
   /** Whether the parts or the add-ons are open, which cover the left side of the garage. */
   get fitting(): boolean {
     return document.body.classList.contains('fitting');
@@ -209,9 +231,10 @@ export class Menu {
 
   /** Takes a small picture of one vehicle for its button. It is false when all buttons have one. */
   picture(take: () => string): boolean {
-    const b = document.querySelector<HTMLElement>('#picks [data-kind]:not([style])');
+    // Those on the screen come first.
+    const b = document.querySelector<HTMLElement>('#picks [data-kind]:not([style], [hidden])') ?? document.querySelector<HTMLElement>('#picks [data-kind]:not([style])');
     if (!b) return this.sketch(take);
-    const kind = b.dataset.kind as VehicleKind;
+    const kind = b.dataset.kind as Ride;
     const model = this.build(kind, 0);
     const others = this.group.children.filter((o) => o.visible);
     for (const o of others) o.visible = false;
@@ -219,7 +242,7 @@ export class Menu {
     this.group.visible = true;
     this.stand(model, 0, 0, 0.65, kind);
     this.group.add(model.root);
-    this.aim(ABOUT[kind].far * 0.92, 0);
+    this.aim(aboutOf(kind).far * 0.92, 0);
     b.style.backgroundImage = `url(${take()})`;
     this.drop(model);
     for (const o of others) o.visible = true;
@@ -280,7 +303,14 @@ export class Menu {
     this.onShow(screen);
   }
 
-  choose(kind: VehicleKind, way = Math.sign(KINDS.indexOf(kind) - KINDS.indexOf(this.kind))): void {
+  choose(kind: Ride, way = Math.sign(this.rides.indexOf(kind) - this.rides.indexOf(this.ride))): void {
+    if (isRallyCar(kind)) {
+      if (kind === this.car) return;
+      this.car = kind;
+      localStorage.setItem(CAR, kind);
+      this.park(way);
+      return this.write();
+    }
     if (kind === this.kind) return;
     this.kind = kind;
     // Nobody should buy a bike that they no longer see.
@@ -292,7 +322,11 @@ export class Menu {
   }
 
   next(way: number): void {
-    this.choose(KINDS[(KINDS.indexOf(this.kind) + way + KINDS.length) % KINDS.length], way);
+    const { rides } = this;
+    this.choose(rides[(rides.indexOf(this.ride) + way + rides.length) % rides.length], way);
+  }
+  private get rides(): readonly Ride[] {
+    return this.rallying ? RALLY_CARS : KINDS;
   }
 
   private get colour(): number {
@@ -304,10 +338,12 @@ export class Menu {
     return l.seats ? CREW_PAINT + l.seats[id].side : id;
   }
 
-  build(kind: VehicleKind, colour: number, gear?: Gear): VehicleModel {
-    const model = buildVehicle(kind, colour, gear);
+  build(ride: Ride, colour: number, gear?: Gear): VehicleModel {
+    const car = isRallyCar(ride) ? ride : gear?.car;
+    const kind = isRallyCar(ride) ? RALLY_KIND : ride;
+    const model = buildVehicle(kind, colour, { ...gear, car });
     if (kind === 'bike') model.tilt.add(buildSeatedRider(colour, gear?.frame));
-    const s = specOf(kind, isChopper(gear?.frame));
+    const s = car ? RALLY[car] : specOf(kind, isChopper(gear?.frame));
     const dark = new THREE.Mesh(flat, underneath);
     dark.scale.set((s.wheelX + s.wheelR) * 2.5, 1, (s.front + s.wheelR) * 2.6);
     dark.position.y = s.wheelY - s.wheelR + 0.02;
@@ -316,11 +352,11 @@ export class Menu {
   }
 
   /** Puts a vehicle on the road, `lane` metres across from the middle and `along` metres past the usual place. */
-  private stand(model: VehicleModel, lane: number, along: number, yaw: number, kind: VehicleKind): void {
+  private stand(model: VehicleModel, lane: number, along: number, yaw: number, kind: Ride): void {
     const { spot } = this;
     const x = spot.x - spot.tz * lane + spot.tx * along;
     const z = spot.z + spot.tx * lane + spot.tz * along;
-    const s = SPECS[kind];
+    const s = isRallyCar(kind) ? RALLY[kind] : SPECS[kind];
     model.root.position.set(x, this.track.heightAt(x, z) + s.wheelR - s.wheelY, z);
     model.root.rotation.y = Math.atan2(spot.tx, spot.tz) + yaw;
   }
@@ -329,9 +365,9 @@ export class Menu {
   private park(way: number): void {
     for (const s of this.shown) if (way && !s.leaving) Object.assign(s, { leaving: true, from: -way, at: performance.now() });
     if (!way) for (const s of this.shown.splice(0)) this.drop(s.model);
-    const model = this.build(this.kind, this.colour, this.garage.shown);
+    const model = this.build(this.ride, this.colour, this.garage.shown);
     this.group.add(model.root);
-    this.shown.push({ kind: this.kind, model, from: way, at: performance.now(), leaving: false });
+    this.shown.push({ kind: this.ride, model, from: way, at: performance.now(), leaving: false });
   }
 
   /** Points the camera at the vehicle on the start line. `right` is how far it moves off the middle of the screen. */
@@ -423,7 +459,8 @@ export class Menu {
 
   /** Writes everything that does not change from frame to frame. */
   private write(): void {
-    const about = aboutOf(this.kind, this.garage.shown);
+    const { rallying, ride } = this;
+    const about = aboutOf(ride, this.garage.shown);
     $('#about h2').textContent = about.name;
     $('#about p').textContent = about.line;
     const name = document.createElement('b');
@@ -431,18 +468,21 @@ export class Menu {
     const { move, does } = (gear.move ? TEXT.others : TEXT.vehicles)[this.kind];
     name.textContent = move;
     $('#does').replaceChildren(name, ` - ${does}`);
+    // There are no special moves in a rally, and nothing is bolted onto its cars.
+    $('#does').hidden = $('#extras').hidden = rallying;
     const mode = this.lobby?.mode ?? this.pick.mode;
-    const { speed, grip } = stats(this.kind, gear, mode);
-    document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${[speed, grip, weight(this.kind)][i]}%`));
+    const { speed, grip, weight: heavy } = rallying ? rallyStats(this.car) : { ...stats(this.kind, gear, mode), weight: weight(this.kind) };
+    document.querySelectorAll<HTMLElement>('#about u').forEach((u, i) => u.style.setProperty('--w', `${[speed, grip, heavy][i]}%`));
     this.workshop.write(mode);
     // In a convoy, whoever came first keeps their vehicle, so the others see their picture on it. During a race nobody knows yet whether the next one is a convoy.
     const theirs = this.lobby?.seats && this.lobby.mode === 'convoy' && !this.lobby.racing ? gone(this.lobby.seats, this.lobby.kinds, this.lobby.you) : null;
     for (const b of document.querySelectorAll<HTMLElement>('#picks [data-kind]')) {
-      const kind = b.dataset.kind as VehicleKind;
-      const who = theirs?.get(kind);
-      b.ariaPressed = String(kind === this.kind);
+      const kind = b.dataset.kind as Ride;
+      const who = isRallyCar(kind) ? undefined : theirs?.get(kind);
+      b.hidden = isRallyCar(kind) !== rallying;
+      b.ariaPressed = String(kind === ride);
       b.classList.toggle('gone', who !== undefined);
-      b.ariaLabel = who === undefined ? ABOUT[kind].name : GARAGE.taken(ABOUT[kind].name, this.nameOf(who));
+      b.ariaLabel = who === undefined ? aboutOf(kind).name : GARAGE.taken(aboutOf(kind).name, this.nameOf(who));
       b.replaceChildren(...[who === undefined ? null : portraitOf(this.faceOf(who))].filter((f) => f !== null));
     }
     const { trying, kept } = this.garage;
@@ -560,7 +600,7 @@ export class Menu {
         const off = this.goal - this.spin;
         this.spin += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 4);
       }
-      this.far += (aboutOf(this.kind, this.garage.shown).far * (portrait ? 1.5 : this.rigging ? 1.3 : 1) - this.far) * Math.min(1, dt * 7);
+      this.far += (aboutOf(this.ride, this.garage.shown).far * (portrait ? 1.5 : this.rigging ? 1.3 : 1) - this.far) * Math.min(1, dt * 7);
       for (const s of [...this.shown]) {
         const t = ease((now - s.at) / 450);
         const away = s.from * (s.leaving ? t : 1 - t) * 11;

@@ -6,7 +6,8 @@ import type { Splits } from './rallyhud';
 import { BITES, CAST, type Bite } from './sim/cast';
 import { MAPS } from './sim/maps';
 import { finishStage, LATE, lateBy, LONG, mend, newSeason, nextStage, readSeason, rivals, SERVICE, shareAt, STAGES, table, toMend, type Row, type Season } from './sim/season';
-import { PACE, type VehicleKind } from './sim/vehicle';
+import type { RallyCar } from './sim/rallycars';
+import { PACE } from './sim/vehicle';
 import { PARTS, SOUND, type Parts } from './sim/wear';
 import { TEXT } from './text';
 
@@ -81,8 +82,8 @@ export class SeasonScreen {
   }
 
   /** From here on the season is in this car. */
-  begin(kind: VehicleKind): void {
-    this.season.kind = kind;
+  begin(car: RallyCar): void {
+    this.season.car = car;
     this.save();
   }
 
@@ -162,7 +163,7 @@ export class SeasonScreen {
     const late = lateBy(season);
     $('#late').textContent = late ? SAYS.late(late) : SAYS.lateRule(LATE);
     $('#late').classList.toggle('bad', !!late);
-    $('#fresh').hidden = !next || (early && !season.kind);
-    $('#stage').textContent = !next ? TEXT.page.fresh : season.kind ? SAYS.start(times.length + 1) : SAYS.choose;
+    $('#fresh').hidden = !next || (early && !season.car);
+    $('#stage').textContent = !next ? TEXT.page.fresh : season.car ? SAYS.start(times.length + 1) : SAYS.choose;
   }
 }

@@ -4,6 +4,7 @@ import { JACK, RAM_PLATE, REDLINE, SOFT, SOLID, WINGS, type Fit } from './addons
 import { BOOST, DOUBLE, GOLD, isDouble } from './boosts';
 import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
+import { BITE, RALLY, type RallyCar } from './rallycars';
 import { bars, FREE, geared, hand, rear, RIDER, swung, type Ride, type Riding } from './ride';
 import { DRIVEN, PRO, roll, slipOn, type Turning } from './tyre';
 import { WATER_Y, type Track } from './track';
@@ -263,8 +264,16 @@ export class Vehicle {
     return isChopper(this.frame);
   }
 
-  /** The numbers of its kind, or those of the chopper. */
+  /** How the power is spread, and how well the back holds. */
+  private get driven(): { front: number; rear: number } {
+    if (!this.car) return DRIVEN[this.kind as 'jeep'];
+    const { fore: front, hold: rear } = RALLY[this.car];
+    return { front, rear };
+  }
+
+  /** The numbers of its kind, or those of the chopper or of a rally car. */
   get spec(): Spec {
+    if (this.car) return RALLY[this.car];
     if (!this.racing || !(this.pro || this.ride)) return specOf(this.kind, this.chopper);
     return this.chopper && this.kind === 'bike' ? RACING_CHOPPER : RACING[this.kind];
   }
@@ -465,6 +474,8 @@ export class Vehicle {
     yaw: number,
     /** The bike that its driver has instead of the usual one. It counts only while they are on a bike, but they keep it for when they are on one again. */
     readonly frame?: Frame,
+    /** The rally car that it is. Only the race of a rally sets it. */
+    readonly car?: RallyCar,
   ) {
     const s = this.spec;
     this.body = world.createRigidBody(
@@ -611,7 +622,7 @@ export class Vehicle {
     // A bike that somebody rides runs on the same tyres.
     const ride = bike && this.crewed ? this.ride : null;
     const pro = this.pro || !!ride;
-    const { weight } = this;
+    const { weight, driven } = this;
     const gravity = GRAVITY * weight.fall;
     if (pro) {
       // A crash, or news from another computer, changed its speed at once. The wheels go along with that.
@@ -624,7 +635,7 @@ export class Vehicle {
     }
     if (pro && !ride) {
       const slide = this.speed > 3 ? -Math.atan2(dot(vel, left), this.speed) * clamp((pace - 4) / 4, 0, 1) : 0;
-      const lock = lerp(PRO.lock[0], PRO.lock[1], clamp(pace / PRO.fast, 0, 1)) * (this.lost ? LAME.steer : 1);
+      const lock = lerp(PRO.lock[0], PRO.lock[1], clamp(pace / PRO.fast, 0, 1)) * (this.lost ? LAME.steer : 1) * (this.car ? RALLY[this.car].lock : 1);
       this.steerAngle += clamp(clamp(-ctl.steer * lock - slide * PRO.help, -0.7, 0.7) - this.steerAngle, -weight.hand * dt, weight.hand * dt);
     } else if (!ride) this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
@@ -757,7 +768,7 @@ export class Vehicle {
       w.spin += ((pro ? this.rims[i] : vf) / s.wheelR) * dt;
       if (pro) {
         const share = load / (perWheel * gravity);
-        const most = ((s.grip * (ride ? ride.grip * RIDER.hold : PRO.grip * weight.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? 1 : ride ? rear(ride, this.swing, this.pushing(ride, ctl), this.lean, weight.grip) : DRIVEN[this.kind as 'jeep'].rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
+        const most = ((s.grip * (ride ? ride.grip * RIDER.hold : PRO.grip * weight.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? 1 : ride ? rear(ride, this.swing, this.pushing(ride, ctl), this.lean, weight.grip) : driven.rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
         Object.assign(turning[i], { along: vf, across: vs, most });
         touching.push({ i, f, side, at: add(contact, mul(up, ride ? -dot(arm, up) - high : -dot(arm, up) * weight.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7) * perWheel });
         this.sliding = Math.max(this.sliding, clamp((Math.hypot(vs, this.rims[i] - vf) - 2) / 7, 0, 1));
@@ -773,7 +784,7 @@ export class Vehicle {
         drive = share * spin * ctl.throttle * strong * this.boost * Math.max(0, 1 - Math.max(0, vf / top) ** 3);
       }
       if (fast && vf > 0 && !gone) drive += share * shove * clamp((s.vmax * fast * limp - vf) / 4, 0, 1);
-      if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 * worn.brake : ctl.brake * REVERSE.push * Math.max(0, 1 + vf / REVERSE.top);
+      if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * (this.car ? RALLY[this.car].brake : 15) * worn.brake : ctl.brake * REVERSE.push * Math.max(0, 1 + vf / REVERSE.top);
       if (ctl.throttle === 0 && ctl.brake === 0) drive -= clamp(vf * 0.5, -1.6, 1.6);
       drive -= clamp(vf, -1, 1) * (0.25 + (1 - road) * verge + this.mud * 0.7);
       let jf = drive * perWheel * dt;
@@ -810,8 +821,8 @@ export class Vehicle {
         + (fast && !back ? shove * (1 - this.stop) * clamp((s.vmax * fast * limp - rim) / 4, 0, 1) : 0));
       const drive = (rim: number): number => { const f = engine(rim); return f * (f > 0 ? eased(rim) : slips(rim)); };
       const pushes = roll(dt, turning, {
-        mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : PRO.brake) * worn.brake * s.mass, handbrake: ctl.handbrake,
-        ...(ride ? { front: 0, rider: RIDER.front } : { front: DRIVEN[this.kind as 'jeep'].front }),
+        mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : this.car ? Math.min(RALLY[this.car].brake, s.grip * weight.grip * GRAVITY * gripMul * BITE) : PRO.brake) * worn.brake * s.mass, handbrake: ctl.handbrake,
+        ...(ride ? { front: 0, rider: RIDER.front } : { front: driven.front }),
       }, { ...slip, peak: slip.peak * weight.peak });
       turning.forEach((w, i) => (this.rims[i] = w.rim));
       // In the air the pedals tilt the car. The wheels keep up with the ground, or everybody who brakes there would land on locked ones.
