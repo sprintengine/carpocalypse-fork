@@ -1,81 +1,72 @@
 {
   "cauldron": {
-    "who": 7,
-    "fit": {
-      "engine": "daredevil",
-      "tyres": "soft"
-    },
-    "seed": 5,
-    "time": 171.78333333336215
+    "who": 12,
+    "fit": {},
+    "car": "valkyrie",
+    "seed": 1,
+    "time": 163.96666666668926
   },
   "canyon": {
-    "who": 13,
-    "fit": {
-      "engine": "tank"
-    },
-    "seed": 2,
-    "time": 181.33333333336975
+    "who": 8,
+    "fit": {},
+    "car": "valkyrie",
+    "seed": 1,
+    "time": 158.73333333335177
   },
   "jungle": {
-    "who": 7,
-    "fit": {
-      "engine": "daredevil",
-      "tyres": "soft"
-    },
-    "seed": 3,
-    "time": 154.75000000001526
+    "who": 5,
+    "fit": {},
+    "car": "valkyrie",
+    "seed": 1,
+    "time": 146.05000000000834
   },
   "snowpark": {
-    "who": 14,
-    "fit": {
-      "engine": "daredevil",
-      "tyres": "soft"
-    },
-    "seed": 1,
-    "time": 175.9833333333655
+    "who": 0,
+    "fit": {},
+    "car": "basilisk",
+    "seed": 2,
+    "time": 155.2166666666823
   },
   "stormcoast": {
-    "who": 14,
-    "fit": {
-      "engine": "daredevil",
-      "tyres": "soft"
-    },
-    "seed": 5,
-    "time": 135.51666666666662
+    "who": 0,
+    "fit": {},
+    "car": "basilisk",
+    "seed": 3,
+    "time": 134.0499999999988
   },
   "runaway": {
-    "who": 15,
-    "fit": {
-      "engine": "tank",
-      "tyres": "soft"
-    },
+    "who": 0,
+    "fit": {},
+    "car": "basilisk",
     "seed": 1,
-    "time": 216.36666666673096
+    "time": 206.16666666672285
   },
   "carnival": {
-    "who": 4,
-    "fit": {
-      "engine": "daredevil"
-    },
+    "who": 8,
+    "fit": {},
+    "car": "basilisk",
     "seed": 1,
-    "time": 194.93333333338057
+    "time": 180.76666666670263
   },
   "vargasen": {
-    "who": 2,
+    "who": 0,
     "fit": {},
-    "seed": 4,
-    "time": 265.16666666675417
+    "car": "basilisk",
+    "seed": 2,
+    "time": 235.55000000007956
   },
   "dunesea": {
-    "who": 2,
+    "who": 0,
     "fit": {},
-    "seed": 4,
-    "time": 204.91666666672185
+    "car": "basilisk",
+    "seed": 2,
+    "time": 183.96666666670518
   },
   "turini": {
-    "who": 2,
+    "who": 0,
     "fit": {},
-    "seed": 4,
-    "time": 194.31666666671342
+    "car": "basilisk",
+    "seed": 2,
+    "time": 175.85000000003205
   }
 }

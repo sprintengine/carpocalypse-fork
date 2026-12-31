@@ -64,7 +64,7 @@ FIT='{"tyres":"soft"}' neural/rally.sh <folder> ~/venv/bin/python 15 jungle bike
 FIT='{"tyres":"soft"}' node node_modules/.neural/ghosts.mjs jungle <folder>/rally-jungle-bike/brain.json 20 "" src/ghosts
 ```
 
-`CAR=valkyrie`, or another car of `src/sim/rallycars.ts`, puts everybody into that rally car. They all drive it alike then and wear no add-ons, so one character is enough. With `bots` for the net the plain bots drive, which is good enough for the stages. `TRIES=60` looks for faster ways through a map with turn-offs:
+`CAR=valkyrie`, or another car of `src/sim/rallycars.ts`, puts everybody into that rally car. They all drive it alike then and wear no add-ons, so one character is enough. A net for one practises with `CAR` in front of `rally.sh` too, as a `buggy`, and starts from the net of a buggy. With `bots` for the net the plain bots drive, which is good enough for the stages. `TRIES=60` looks for faster ways through a map with turn-offs:
 
 ```
 CAR=valkyrie TRIES=60 node node_modules/.neural/ghosts.mjs canyon bots 4 4 src/ghosts
