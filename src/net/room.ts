@@ -958,6 +958,8 @@ export class Room {
   /** Ends the race. The next one starts by itself a while later, but in a party not while somebody is changing something. Until the vote is over, that is the same game on its next map. */
   end(): void {
     for (const p of this.players) {
+      // Whoever came back during the race has their minute now.
+      if (p.id < 0 && p.drivesTo < Infinity) p.drivesTo = this.now() + FINISHES;
       // Whoever is far behind drives on alone, and says when they are done. A page that nobody sees never would.
       if (p.id >= 0 && !this.through(p) && (!p.send || this.now() - p.heardAt < GONE)) Object.assign(p, { holds: true, drivesTo: this.now() + FINISHES });
       if (p.id >= 0) this.tell(p, { t: 'end' });

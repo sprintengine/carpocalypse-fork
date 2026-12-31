@@ -252,6 +252,22 @@ test('whoever loads the page again after a race is waited for', () => {
   expect(other.race()).not.toBeNull();
 });
 
+test('whoever comes back while a race is on is waited for after it, however long it took', () => {
+  const { h, people: [a, b], run, race } = after(2);
+  const room = h.rooms.get('MUM')!;
+  const { token } = room['players'][1];
+  h.lost(b.send);
+  run(21);
+  a.ask({ t: 'ready' });
+  run(1);
+  room.join(b.send, 'jeep', token, () => 'new');
+  run(70);
+  race()!.racers[0].finishedAt = race()!.time;
+  run(50);
+  expect(race()).toBeNull();
+  expect(a.room().holds).toEqual([false, true]);
+});
+
 test('everybody sees all who hold the party up, also when their connection goes', () => {
   const { h, people: [a, b, c], run } = after(3);
   b.ask({ t: 'back' });
