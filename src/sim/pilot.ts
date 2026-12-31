@@ -1,6 +1,7 @@
 import { tideAt, type Arena } from './arena';
 import { between, STEPS, topOf } from './cast';
 import type { Contest } from './contest';
+import { habitsOf, type Habits } from './habits';
 import type { Field } from './nav';
 import { gasFor, steerTo } from './arc';
 import { clamp } from './noise';
@@ -55,8 +56,11 @@ const SLICK = 0.45;
 /** Drives the bots on an arena: along a way, round whatever is in it, and out of trouble. What they want is up to `goal` and `hunt`. */
 export abstract class Pilot<M extends Mind = Mind> {
   protected readonly minds: M[];
+  /** How each of them plays. */
+  readonly habits: Habits[];
 
   constructor(protected readonly race: Race, protected readonly contest: Contest, protected readonly rand: () => number, fresh: (r: Racer, mind: Mind) => M) {
+    this.habits = race.racers.map(() => habitsOf(race.mode, race.bite));
     this.minds = race.racers.map((r) => fresh(r, { pick: 0, side: 0, x: 0, z: 0, most: 40, jump: false, lines: false, prey: null, climbs: false, still: 0, back: 0, was: { x: 0, z: 0, at: 0 } }));
   }
 
@@ -118,6 +122,7 @@ export abstract class Pilot<M extends Mind = Mind> {
   protected think(r: Racer): void {
     const { nav } = this.contest;
     const mind = this.minds[r.id];
+    const own = this.habits[r.id];
     const v = r.vehicle;
     const { pos, fwd } = v;
     const speed = Math.max(0, v.speed);
@@ -130,7 +135,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     mind.prey = this.hunt(r);
     if (mind.prey) {
       const w = mind.prey.vehicle;
-      const lead = Math.min(0.8, this.far(r, w.pos) / Math.max(12, speed));
+      const lead = Math.min(0.8, this.far(r, w.pos) / Math.max(12, speed)) * own.lead;
       const vel = w.body.linvel();
       const [sx, sz] = this.push(r, mind.prey);
       const [x, z] = [w.pos.x + vel.x * lead + sx, w.pos.z + vel.z * lead + sz];
@@ -139,7 +144,7 @@ export abstract class Pilot<M extends Mind = Mind> {
       if (nav.clear(pos.x, pos.z, pos.x + fx, pos.z + fz, 4)) return void Object.assign(mind, { x, z });
     }
     if (!goal.way || (this.far(r, goal) < 22 && nav.clear(pos.x, pos.z, goal.x, goal.z, 3))) {
-      mind.most = goal.most ?? (goal.way ? 10 + this.far(r, goal) * 0.7 : 12);
+      mind.most = goal.most ?? (goal.way ? (10 + this.far(r, goal) * 0.7) * own.arrive : 12);
       return void Object.assign(mind, { x: goal.x, z: goal.z });
     }
     let path = nav.path(goal.way, pos.x, pos.z, 50 + speed * 2);
@@ -153,7 +158,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     // Over a ramp or a steep hill they would fly, and land who knows where.
     let smooth = !nav.roughAt(pos.x, pos.z);
     let at = Math.min(1, path.length - 1);
-    const reach = 10 + speed * 1.1;
+    const reach = (10 + speed * 1.1) * own.look;
     path.forEach(([x, z], i) => {
       if (i * 2.5 > reach || (gap >= 0 && i >= gap)) return;
       least = Math.min(least, nav.roomAt(x, z) * 0.75);
@@ -169,16 +174,16 @@ export abstract class Pilot<M extends Mind = Mind> {
     const [a, b] = [Math.hypot(ax, az), Math.hypot(bx, bz)];
     if (b > 4 && a > 1) {
       const turn = Math.acos(clamp((ax * bx + az * bz) / (a * b), -1, 1));
-      mind.most = Math.sqrt(hold * ((HARD.turn * 11) / (turn + 0.02) + 2 * HARD.brake * Math.max(0, a - 4)));
+      mind.most = Math.sqrt(hold * ((HARD.turn * own.turn * 11) / (turn + 0.02) + 2 * HARD.brake * own.brake * Math.max(0, a - 4)));
     }
     const off = Math.abs(Math.atan2(ax * -fwd.z + az * fwd.x, ax * fwd.x + az * fwd.z));
-    if (off > 0.15) mind.most = Math.min(mind.most, Math.max(7, Math.sqrt((hold * HARD.turn * a) / (2 * Math.sin(Math.min(off, 1.57))))));
+    if (off > 0.15) mind.most = Math.min(mind.most, Math.max(7, Math.sqrt((hold * HARD.turn * own.turn * a) / (2 * Math.sin(Math.min(off, 1.57))))));
     // A narrow place needs a steady hand, and the paths over the lake start with a drop.
     const soon = path.slice(0, Math.max(3, Math.ceil(speed / 2.5)));
     const tight = Math.min(...soon.map(([x, z]) => nav.roomAt(x, z)));
     if (soon.some(([x, z]) => nav.kindAt(x, z) === 'flood')) mind.most = Math.min(mind.most, 13);
     if (leap) mind.most = Math.min(mind.most, leap.most);
-    if (tight < 13) mind.most = Math.min(mind.most, 8 + tight * 1.5);
+    if (tight < 13) mind.most = Math.min(mind.most, (8 + tight * 1.5) * own.tight);
     if (goal.most && this.far(r, goal) < 40) mind.most = Math.min(mind.most, goal.most);
   }
 
@@ -259,7 +264,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     // Whoever is down in a hole already cannot fall into it.
     if (pace < 2 || this.hole(r)) return false;
     const tide = tideAt(this.race.time + 0.8) === 2 && nav.kindAt(pos.x, pos.z) !== 'flood';
-    const stop = (pace * pace) / (2 * 8.5 * this.holds(pos.x, pos.z)) + 2;
+    const stop = (pace * pace) / (2 * 8.5 * this.holds(pos.x, pos.z)) * this.habits[r.id].danger + 2;
     for (let d = 3; d < stop; d += 2.5) {
       const kind = nav.kindAt(pos.x + (v.x / pace) * d, pos.z + (v.z / pace) * d);
       if (kind === 'wall') return false;
@@ -283,6 +288,7 @@ export abstract class Pilot<M extends Mind = Mind> {
     const { race, contest } = this;
     const { nav } = contest;
     const mind = this.minds[r.id];
+    const own = this.habits[r.id];
     const v = r.vehicle;
     const { pos } = v;
     const c = r.controls;
@@ -347,12 +353,12 @@ export abstract class Pilot<M extends Mind = Mind> {
     c.brake = speed > most + 2 ? clamp((speed - most) / 6, 0.25, 1) : 0;
     if (Math.abs(angle) > 1.3 && speed > 8) Object.assign(c, { brake: 0.7, throttle: v.pro ? 0 : c.throttle });
     // With the handbrake they come round where there is no room for a wide bend.
-    if (v.pro && Math.abs(angle) > HAND.angle && speed > HAND.from && speed < HAND.to && -slip * Math.sign(angle) < HAND.slide) Object.assign(c, { handbrake: true, steer: Math.sign(angle) });
+    if (v.pro && Math.abs(angle) > HAND.angle * own.hand && speed > HAND.from && speed < HAND.to && -slip * Math.sign(angle) < HAND.slide) Object.assign(c, { handbrake: true, steer: Math.sign(angle) });
     const straight = Math.abs(angle) < 0.2 && most > v.spec.vmax;
     const far = Math.hypot(tx, tz);
     // Where there are jumps they keep some of their boost for the next one.
     const later = !mind.jump && contest.arena.crossings.some((q) => q.jump) ? SAVES.later : 0;
-    c.boost = v.grounded > 1 && r.fuel > (v.lit ? v.dregs : mind.jump ? SAVES.jump : SAVES.usual + between(race.bite, SAVES.gentle, 0)) + later && straight && (mind.jump || (mind.prey ? far > 6 : far > 24 && nav.roomAt(pos.x, pos.z) > 6));
+    c.boost = v.grounded > 1 && r.fuel > (v.lit ? v.dregs : mind.jump ? SAVES.jump : (SAVES.usual + later) * own.save + between(race.bite, SAVES.gentle, 0)) && straight && (mind.jump || (mind.prey ? far > 6 * own.boost : far > 24 * own.boost && nav.roomAt(pos.x, pos.z) > 6));
     c.bomb = this.bombs(r);
     c.move = race.moves.wise(r, (metres) => Math.abs(angle) < 0.2 && nav.clear(pos.x, pos.z, pos.x + v.fwd.x * metres, pos.z + v.fwd.z * metres, 4), mind.prey);
     if (!v.grounded) Object.assign(c, { throttle: 0.5, brake: 0, steer: 0, boost: false });

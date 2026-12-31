@@ -54,4 +54,6 @@ Hardcore has nets of its own, `<map>-<vehicle>-hardcore.bin`. They went on from 
 
 `LEVELS=1` practises for all levels of a race at once. About half of them drive as well as they can, and the others hold back by any amount, as `src/learned/held.ts` says. The net sees how much.
 
-In the games on an arena and in Tanker Heist a net does not drive alone. It corrects what the bot of the game wants to do, so at first it drives like that one (`src/learned/arena.ts`, `src/learned/heist.ts`). `arenas.ts` is the practice for them, `train_arena.sh` runs it, and `matches.ts` plays a net against the bots of the game. Nothing in the game uses these nets yet.
+In a Tanker Heist a net does not drive alone. It corrects what the bot of the game wants to do, so at first it drives like that one (`src/learned/heist.ts`). `heists.ts` is the practice for it, `train_heist.sh` runs it, and `heist.ts` plays a net against the bots of the game. One net drives all vehicles.
+
+In Infected, King of the Hill and Capture the Flag such nets never got better than the bots of the game, even after hours. There the bots learned better habits instead: every number that says how they play has a factor in `src/sim/habits.ts`. `habits.ts` plays matches in which every bot or team has its own mix of them, `habits.py` works out what wins, and `habits.sh` runs both, round after round. With no width, `habits.mjs` plays the habits against the bots without any.

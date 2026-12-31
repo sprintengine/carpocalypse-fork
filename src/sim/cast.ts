@@ -13,8 +13,8 @@ const TOP: Record<Bite, number> = { easy: 0.92, medium: 0.998, hard: 0.999, carn
 const PLAIN: Record<Bite, number> = { easy: 0.88, medium: 0.91, hard: 0.94, carnage: 1 };
 /** In these games the bots drive with what they have learned, in races or in that game. */
 const KNOWN: readonly Mode[] = ['race', 'last', 'convoy', 'hardcore'];
-/** Whether they do so in this game and on this level. */
-export const learns = (bite: Bite, mode: Mode): boolean => STEPS[bite] > 1 && KNOWN.includes(mode);
+/** Whether they do so in this game and on this level. In a heist a net only corrects the other bots, so there they keep their own levels. */
+export const learns = (bite: Bite, mode: Mode): boolean => STEPS[bite] > 1 && (KNOWN.includes(mode) || mode === 'heist');
 export const topOf = (bite: Bite, mode: Mode): number => (KNOWN.includes(mode) ? TOP : PLAIN)[bite];
 /** Only on these levels bots have any add-ons. On the others they drive stock vehicles. */
 export const built = (bite: Bite): boolean => STEPS[bite] > 1;

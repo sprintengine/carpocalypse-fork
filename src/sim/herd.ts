@@ -81,20 +81,22 @@ export class Herd extends Pilot<Mind> {
     super.think(r);
     const mind = this.minds[r.id];
     const { prey, pace } = mind;
-    mind.most = Math.min(mind.most, prey ? prey.vehicle.speed + CLOSING.least + CLOSING.more * this.far(r, prey.vehicle.pos) : pace);
+    const own = this.habits[r.id];
+    mind.most = Math.min(mind.most, prey ? prey.vehicle.speed + CLOSING.least * own.closing + CLOSING.more * own.closes * this.far(r, prey.vehicle.pos) : pace);
   }
 
   private flee(r: Racer, dry: boolean): Goal {
     const { nav } = this.plague;
     const { pos, fwd } = r.vehicle;
     const mind = this.minds[r.id];
+    const like = this.habits[r.id];
     const foes = this.foes(r).slice(0, 5);
     const sick = this.race.racers.length - this.plague.healthy;
-    const scared = !!foes.length && foes[0].far < AFRAID.from + AFRAID.more * sick;
+    const scared = !!foes.length && foes[0].far < (AFRAID.from + AFRAID.more * sick) * like.afraid;
     const there = !mind.to || Math.hypot(mind.to[0] - pos.x, mind.to[1] - pos.z) < 24;
     if (there || this.race.time > mind.until) {
       let most = -Infinity;
-      for (let i = 0; i < LOOK + sick / 2; i++) {
+      for (let i = 0; i < (LOOK + sick / 2) * like.tries; i++) {
         const [x, z] = i || !mind.to || there ? this.havens[Math.floor(this.rand() * this.havens.length)] : mind.to;
         const way = nav.to(x, z, dry);
         const own = nav.costAt(way, pos.x, pos.z);
@@ -115,14 +117,14 @@ export class Herd extends Pilot<Mind> {
         });
         const [first, second] = nav.path(way, pos.x, pos.z, 12).slice(-1).map(([u, v]) => [u - pos.x, v - pos.z])[0] ?? [0, 0];
         const turn = 1 - (first * fwd.x + second * fwd.z) / (Math.hypot(first, second) || 1);
-        const worth = least - past * 0.6 - turn * 14 + Math.min(own, 60) * 0.15 + (i ? 0 : 12) + this.rand() * (26 - 20 * mind.wits);
+        const worth = least - past * 0.6 * like.past - turn * 14 * like.round + Math.min(own, 60) * 0.15 + (i ? 0 : 12) + this.rand() * (26 - 20 * mind.wits);
         if (worth > most) [most, mind.to] = [worth, [x, z]];
       }
-      mind.until = this.race.time + (scared ? 0.7 + 0.8 * (1 - mind.wits) + 3 * this.careless : 3);
+      mind.until = this.race.time + (scared ? 0.7 * like.again + 0.8 * (1 - mind.wits) + 3 * this.careless : 3);
     }
     const [x, z] = mind.to ?? [pos.x, pos.z];
     // Nobody hurries while nobody is near.
-    mind.pace = scared ? 60 - 45 * this.careless : STROLL;
+    mind.pace = scared ? 60 - 45 * this.careless : STROLL * like.stroll;
     return { x, z, way: nav.to(x, z, dry), most: 60 };
   }
 
@@ -142,7 +144,7 @@ export class Herd extends Pilot<Mind> {
         // The others who are after the same one count, so that they spread out.
         const others = race.racers.filter((q) => q !== r && q.bot && this.plague.sick(q) && this.minds[q.id].after === o).length;
         // Somebody may stand where no way leads, such as close to a wall, and is not safe there.
-        const far = nav.costAt(way, ...nav.nearest(o.vehicle.pos.x, o.vehicle.pos.z)) * (o === old ? 0.8 : 1) + others * 14 + this.rand() * 8;
+        const far = nav.costAt(way, ...nav.nearest(o.vehicle.pos.x, o.vehicle.pos.z)) * (o === old ? 0.8 : 1) + others * 14 * this.habits[r.id].others + this.rand() * 8;
         if (far < least) [least, mind.after] = [far, o];
       }
       mind.until = race.time + 2 + this.rand();
@@ -158,7 +160,7 @@ export class Herd extends Pilot<Mind> {
     const wits = this.plague.healthy === race.racers.length - 1 ? 1 : mind.wits;
     const { pos: q, body } = mind.after.vehicle;
     const vel = body.linvel();
-    const t = clamp(this.far(r, q) / 45, 0, 1.6) * (0.5 + 0.5 * wits);
+    const t = clamp(this.far(r, q) / 45, 0, 1.6) * this.habits[r.id].meet * (0.5 + 0.5 * wits);
     const [x, z] = nav.nearest(q.x + vel.x * t, q.z + vel.z * t);
     return { x, z, way: nav.to(x, z, dry), most: 60, who: mind.after };
   }
@@ -185,7 +187,7 @@ export class Herd extends Pilot<Mind> {
       const far = Math.hypot(dx, dz);
       const ahead = dx * fwd.x + dz * fwd.z;
       const side = Math.abs(dx * -fwd.z + dz * fwd.x);
-      if (far > SEEN || ahead < 0 || side > 6 + ahead || Math.abs(q.y - pos.y) > 6 || far + side >= least) continue;
+      if (far > SEEN * this.habits[r.id].seen || ahead < 0 || side > 6 + ahead || Math.abs(q.y - pos.y) > 6 || far + side >= least) continue;
       if (this.plague.nav.clear(pos.x, pos.z, q.x, q.z, 2.5)) [best, least] = [o, far + side];
     }
     return best;
@@ -194,11 +196,11 @@ export class Herd extends Pilot<Mind> {
   protected shy(r: Racer, o: Racer, ahead: number, off: number): number {
     if (this.plague.sick(r) || !this.there(o)) return 0;
     const { speed } = r.vehicle;
-    if (ahead < -2 || ahead > 10 + speed * 0.9 || Math.abs(off) > 9) return 0;
-    return (off > 0 ? -0.55 : 0.55) * (1 - Math.abs(off) / 12) * (1 - this.careless);
+    if (ahead < -2 || ahead > (10 + speed * 0.9) * this.habits[r.id].swerve || Math.abs(off) > 9) return 0;
+    return (off > 0 ? -0.55 : 0.55) * (1 - Math.abs(off) / 12) * this.habits[r.id].shy * (1 - this.careless);
   }
 
   protected bombs(r: Racer): boolean {
-    return !this.plague.sick(r) && r.dropped > BOMB + 6 * (1 - this.minds[r.id].wits) && r.vehicle.speed > 8 && this.chased(r);
+    return !this.plague.sick(r) && r.dropped > (BOMB + 6 * (1 - this.minds[r.id].wits)) * this.habits[r.id].bomb && r.vehicle.speed > 8 && this.chased(r);
   }
 }
