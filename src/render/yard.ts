@@ -1,10 +1,17 @@
 import * as THREE from 'three';
+import { CIRCLES, LAP_HALF, LINE } from '../sim/maps/drift';
 import { FIELDS, JUMPS, KICKS, REACH, RINGS, runUp, SURFACES } from '../sim/maps/yard';
 import { smoothstep } from '../sim/noise';
 import { WATER_Y, type Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { shadeWith } from './rock';
 import type { TileLook } from './snow';
+
+/** The colour of all of the ground in the drift yard. */
+const all = { value: new THREE.Color() };
+export const paintAll = (colour: string): void => void all.value.set(colour);
+/** The drift yard has the look of the test yard, without its roads. */
+const slides = (track: Track): boolean => track.map.name === 'Drift yard';
 
 /** Every kind of ground in its own colour, with a line every ten metres to judge distances by, and the rings to drive round. */
 export function yardGround(track: Track): TileLook {
@@ -26,17 +33,21 @@ export function yardGround(track: Track): TileLook {
     out.lerp(land, 1 - smoothstep(0.3, 0.7, track.masks[k * 4])).toArray(data, k * 3);
   }
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-  mat.customProgramCacheKey = () => 'yard';
+  const pad = slides(track);
+  const circles = pad ? CIRCLES : RINGS;
+  mat.customProgramCacheKey = () => (pad ? 'drift' : 'yard');
   mat.onBeforeCompile = (s) => {
+    s.uniforms.uAll = all;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aLight; varying vec2 vL; varying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = aLight; vW = position;');
-    const rings = RINGS.radii.map((r) => `line(abs(length(vW.xz - vec2(${RINGS.x.toFixed(1)}, ${RINGS.z.toFixed(1)})) - ${r.toFixed(1)}), 0.16)`).reduce((a, b) => `max(${a}, ${b})`);
+    const rings = circles.radii.map((r) => `line(abs(length(vW.xz - vec2(${circles.x.toFixed(1)}, ${circles.z.toFixed(1)})) - ${r.toFixed(1)}), 0.16)`).reduce((a, b) => `max(${a}, ${b})`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec2 vL; varying vec3 vW; uniform sampler2D uTile;
+        varying vec2 vL; varying vec3 vW; uniform sampler2D uTile; uniform vec3 uAll;
         float line(float d, float half1){ float w = fwidth(d); return (1.0 - smoothstep(half1, half1 + w * 1.5, d)) * min(1.0, half1 * 2.5 / w); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+        ${pad ? 'diffuseColor.rgb = uAll;' : ''}
         diffuseColor.rgb *= 0.78 + 0.44 * (texture2D(uTile, vW.xz / 40.0).r * 0.5 + texture2D(uTile, vW.xz / 7.0).b * 0.5);
         vec2 q = abs(fract(vW.xz / 10.0 + 0.5) - 0.5) * 10.0;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), 0.22 * max(line(q.x, 0.06), line(q.y, 0.06)));
@@ -66,8 +77,33 @@ function word(text: string, x: number, z: number, y: number, high = 7): THREE.Me
   return mesh;
 }
 
+/** The two edges of the lap in the drift yard, painted on the ground. */
+function lap(track: Track): THREE.Object3D[] {
+  const n = LINE.length;
+  const mat = new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  return [-1, 1].map((side) => {
+    const at: number[] = [];
+    const idx: number[] = [];
+    LINE.forEach((p, i) => {
+      const [a, b] = [LINE[(i + n - 1) % n], LINE[(i + 1) % n]];
+      const l = Math.hypot(b.x - a.x, b.z - a.z);
+      const [sx, sz] = [-(b.z - a.z) / l, (b.x - a.x) / l];
+      for (const off of [LAP_HALF, LAP_HALF + 0.45]) at.push(p.x + sx * off * side, track.heightAt(p.x, p.z) + 0.06, p.z + sz * off * side);
+      const [k, next] = [i * 2, ((i + 1) % n) * 2];
+      idx.push(k, k + 1, next, next, k + 1, next + 1);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    geo.setIndex(idx);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = 1;
+    return mesh;
+  });
+}
+
 /** The names of the fields, and the water in the ford. */
 export function yardThings(track: Track): THREE.Object3D[] {
+  if (slides(track)) return lap(track);
   const west = -REACH;
   const out: THREE.Object3D[] = FIELDS.map((f) => word(SURFACES[f.ground].name, west + f.from + 1, f.z, track.heightAt(west + f.from + 1, f.z)));
   const sign = (text: string, x: number, z: number, high: number): void => void out.push(word(text, x, z, track.heightAt(x, z), high));

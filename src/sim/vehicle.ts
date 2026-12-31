@@ -6,6 +6,7 @@ import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
 import { BITE, RALLY, type RallyCar } from './rallycars';
 import { bars, FREE, geared, hand, rear, RIDER, swung, type Ride, type Riding } from './ride';
+import { SLIDES, sliding, steady, tail, type Slide } from './slide';
 import { DRIVEN, PRO, roll, slipOn, type Turning } from './tyre';
 import { WATER_Y, type Track } from './track';
 import { weigh, type Weight } from './weight';
@@ -398,6 +399,8 @@ export class Vehicle {
   private swing = 0;
   /** Whether it has the numbers of `RACING`. The games in an arena do without them. */
   racing = false;
+  /** What a slide is like. It counts for `pro` only. */
+  slide: Slide = SLIDES.today;
   /** How heavy the car feels. It counts for `pro` only. */
   get weight(): Weight {
     return this.weighs;
@@ -636,7 +639,8 @@ export class Vehicle {
     if (pro && !ride) {
       const slide = this.speed > 3 ? -Math.atan2(dot(vel, left), this.speed) * clamp((pace - 4) / 4, 0, 1) : 0;
       const lock = lerp(PRO.lock[0], PRO.lock[1], clamp(pace / PRO.fast, 0, 1)) * (this.lost ? LAME.steer : 1) * (this.car ? RALLY[this.car].lock : 1);
-      this.steerAngle += clamp(clamp(-ctl.steer * lock - slide * PRO.help, -0.7, 0.7) - this.steerAngle, -weight.hand * dt, weight.hand * dt);
+      const hand = weight.hand * this.slide.hand * dt;
+      this.steerAngle += clamp(clamp(-ctl.steer * lock - slide * PRO.help, -0.7, 0.7) - this.steerAngle, -hand, hand);
     } else if (!ride) this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
     this.hindAngle = -this.steerAngle * s.hind * slowly(pace);
@@ -768,7 +772,7 @@ export class Vehicle {
       w.spin += ((pro ? this.rims[i] : vf) / s.wheelR) * dt;
       if (pro) {
         const share = load / (perWheel * gravity);
-        const most = ((s.grip * (ride ? ride.grip * RIDER.hold : PRO.grip * weight.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? 1 : ride ? rear(ride, this.swing, this.pushing(ride, ctl), this.lean, weight.grip) : driven.rear) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
+        const most = ((s.grip * (ride ? ride.grip * RIDER.hold : PRO.grip * weight.grip * this.slide.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? (ride ? 1 : this.slide.bite) : ride ? rear(ride, this.swing, this.pushing(ride, ctl), this.lean, weight.grip) : driven.rear * tail(this.slide, Math.abs(ctl.steer), this.gas)) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1);
         Object.assign(turning[i], { along: vf, across: vs, most });
         touching.push({ i, f, side, at: add(contact, mul(up, ride ? -dot(arm, up) - high : -dot(arm, up) * weight.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7) * perWheel });
         this.sliding = Math.max(this.sliding, clamp((Math.hypot(vs, this.rims[i] - vf) - 2) / 7, 0, 1));
@@ -885,7 +889,8 @@ export class Vehicle {
         this.askew = -Math.atan2(dot(now, left), this.speed);
         // A little help against spinning round, which a big slide overcomes.
         const turning = dot(body.angvel(), up);
-        const ease = ((this.follow(now, pace, dt) - turning) * (ride ? RIDER.calm : PRO.calm) + turning * (ride ? RIDER.free : PRO.free)) * clamp((pace - 5) / 5, 0, 1);
+        let ease = ((this.follow(now, pace, dt) - turning) * (ride ? RIDER.calm : PRO.calm) + turning * (ride ? RIDER.free : PRO.free)) * clamp((pace - 5) / 5, 0, 1);
+        if (!ride && this.speed > -pace * 0.5) ease = this.slip(ctl, vel, pace, turning, ease, Math.min(strong * weight.power * Math.max(0, 1 - (pace / top) ** 3), s.grip * weight.grip * gripMul * GRAVITY), Math.min(1, gripMul), dt);
         body.setAngvel(add(body.angvel(), mul(up, (ease + this.pull() * PRO.pull * Math.min(1, gripMul)) * dt)), true);
         if (ride && ride.nose < FREE && this.speed > 0) {
           const wanted = Math.abs(this.swing) > Math.abs(this.lean) * RIDER.slip ? this.swing : this.lean * RIDER.slip;
@@ -966,6 +971,27 @@ export class Vehicle {
     const past = sub(v3(now.x, 0, now.z), mul(flat, dot(now, flat)));
     const more = add(mul(fwd, push), mul(past, -ROCKET.follow));
     body.setLinvel(add(now, mul(v3(more.x, more.y > 0 ? more.y * (1 - high) : more.y, more.z), dt)), true);
+  }
+
+  /**
+   * Lets gas do something in a slide, as `Slide` says: the car keeps its speed, but never gets faster than straight on, and goes off to where it points.
+   * It answers how much faster the nose should turn, in rad/s², where `ease` is the usual help. `was` is how it went before its tyres pushed, and `pull` is
+   * how hard the engine would push it straight on, in m/s².
+   */
+  private slip(ctl: Controls, was: V3, pace: number, turning: number, ease: number, pull: number, hold: number, dt: number): number {
+    const { slide, askew, body } = this;
+    const lean = -ctl.steer * Math.sign(askew || -ctl.steer);
+    if (ctl.handbrake) ease -= ctl.steer * slide.flick * clamp(pace / 10, 0, 1) * (lean > 0 ? clamp(1.4 - Math.abs(askew) / slide.angle, 0, 1) : 1);
+    const out = sliding(askew, pace);
+    if (!out) return ease;
+    const gas = this.gas * (1 - this.stop);
+    const now = body.linvel();
+    const way = v3(was.x / pace, 0, was.z / pace);
+    const more = slide.power * out * Math.max(0, pull * gas - (dot(now, way) - pace) / dt) * gas * dt;
+    const turn = Math.sin(askew) * slide.drive * out * gas * hold * dt;
+    const [x, z] = [now.x + way.x * more, now.z + way.z * more];
+    body.setLinvel(v3(x * Math.cos(turn) + z * Math.sin(turn), now.y, z * Math.cos(turn) - x * Math.sin(turn)), true);
+    return lerp(ease, steady(slide, lean, askew, turning, this.bending), out * Math.min(1, slide.hold) * (ctl.handbrake ? 0.25 : lerp(0.5, 1, gas)));
   }
 
   /** Counts how long the back is out, and pays for it once the nose is straight again. `askew` is how far it is out, in radians. */

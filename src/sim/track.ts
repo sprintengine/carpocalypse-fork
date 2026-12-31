@@ -241,6 +241,8 @@ export class Track {
   readonly across: Float32Array;
   /** The names of the kinds of ground, and how much of each there is at each grid corner, from 0 to 255. */
   readonly grounds: string[];
+  /** One of these that all of the land is made of for now. Only the drift yard has that. */
+  everywhere: string | null = null;
   readonly mix: Uint8Array;
   private readonly grips: Float32Array | null = null;
   private readonly tops: Float32Array | null = null;
@@ -347,6 +349,10 @@ export class Track {
   /** How well tyres hold here, and how fast people can go, compared with plain dirt. */
   tyresAt(x: number, y: number, z: number): { grip: number; top: number } {
     const { grips, tops } = this;
+    if (this.everywhere) {
+      const { grip, top = 1 } = this.map.grounds![this.everywhere];
+      return { grip, top };
+    }
     if (!grips || !tops) return { grip: 1, top: 1 };
     const p = this.deckOn(x, y, z);
     if (p) return { grip: p.grip!, top: p.top! };
@@ -363,6 +369,7 @@ export class Track {
   groundNamed(x: number, y: number, z: number): string | null {
     const n = this.grounds.length;
     if (!n) return null;
+    if (this.everywhere) return this.everywhere;
     const { halfX, halfZ, nx, nz } = this.world;
     const k = clamp(Math.round((x + halfX) / CELL), 0, nx) * (nz + 1) + clamp(Math.round((z + halfZ) / CELL), 0, nz);
     const mix = this.deckOn(x, y, z)?.mix ?? this.mix.subarray(k * n, k * n + n);
@@ -503,6 +510,7 @@ export class Track {
 
   /** channel: 0 road, 1 mud, 2 grass, 3 wet. */
   maskAt(x: number, z: number, channel: 0 | 1 | 2 | 3): number {
+    if (channel === 1 && this.everywhere) return this.map.grounds![this.everywhere].sound === 'mud' ? 1 : 0;
     return this.bilinear(x, z, (k) => this.masks[k * 4 + channel]);
   }
 

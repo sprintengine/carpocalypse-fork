@@ -205,10 +205,12 @@ for (const type of ['click', 'keydown', 'pointerup']) addEventListener(type, () 
 Object.assign(quality, TEXTURES[gfx.textures], { sharp: gfx.sharp, leaves: gfx.leaves, fire: gfx.fire, film: filmed, relief: gfx.relief });
 /** The test yard opens with `?yard`, but never in the build that goes live. */
 const yard = import.meta.env.MODE !== 'production' && new URLSearchParams(location.search).has('yard') ? await import('./yardhud') : null;
+/** The drift yard opens with `?drift`, or at once in a build that is only for it. */
+const slides = import.meta.env.MODE !== 'production' && (import.meta.env.MODE === 'drift' || new URLSearchParams(location.search).has('drift')) ? await import('./drifthud') : null;
 /** `?map=` opens any map, also one that is not offered yet, but never in the build that goes live. */
 const trial = import.meta.env.MODE !== 'production' ? new URLSearchParams(location.search).get('map') : null;
 const keptMap = localStorage.getItem('map');
-const firstMap: MapId = yard ? 'yard' : trial && Object.hasOwn(MAPS, trial) ? (trial as MapId) : isMap(keptMap) ? keptMap : 'canyon';
+const firstMap: MapId = slides ? 'drift' : yard ? 'yard' : trial && Object.hasOwn(MAPS, trial) ? (trial as MapId) : isMap(keptMap) ? keptMap : 'canyon';
 // Other cores of the processor draw the ground while everything else is built.
 const ground = drawSurfaces(firstMap);
 detail(gfx.cars as 0 | 1 | 2 | 3);
@@ -355,7 +357,7 @@ let crew: ConvoyHud | null = null;
 /** Only in Tanker Heist. */
 let heist: HeistHud | null = null;
 /** The controls of the test yard. */
-let tester: import('./yardhud').YardHud | null = null;
+let tester: import('./yardhud').YardHud | import('./drifthud').DriftHud | null = null;
 /** Whichever of them is on, and that of King of the Hill. */
 let board: ArenaHud | null = null;
 /** Whom this player looks at once they are out, or while they watch the rest of a race. */
@@ -617,7 +619,7 @@ let director: Director | null = null;
 const inFront = (): boolean => current === 'menu' && (menu.screen === 'home' || menu.screen === 'pick' || menu.screen === 'plan');
 function home(): void {
   // The yard has no menu, so whoever leaves it loads the game.
-  if (yard) return location.assign(location.pathname);
+  if (yard || slides) return location.assign(location.pathname);
   link?.leave();
   link = null;
   touring = false;
@@ -1014,7 +1016,7 @@ $('#planned').addEventListener('click', (e) => {
 });
 $('#quit').addEventListener('click', () => {
   if (current !== 'race') return;
-  if (yard) return home();
+  if (yard || slides) return home();
   $('#close').click();
   const pit = mechanics();
   if (pit) {
@@ -1168,7 +1170,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   sound.start();
   called = friends?.names ?? [];
   faces = friends?.faces ?? [];
-  worn = friends?.gears ?? [playing === 'rally' ? { car: menu.car } : garage.gear];
+  worn = friends?.gears ?? [playing === 'rally' ? { car: menu.car } : slides ? { car: trying } : garage.gear];
   won = 0;
   extra = [];
   raced = { map: stage.id, mode: playing };
@@ -1206,6 +1208,10 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     scene.add(banners.group);
     board = new HillHud(race, mine, nameOf, faceOf);
   } else if (race.infected) board = plague = new InfectedHud(race, mine, nameOf, faceOf);
+  else if (race.practice && slides) board = tester = new slides.DriftHud(race, actors, swap, () => {
+    race!.practice!.home();
+    chase.begin(race!.racers[mine].vehicle.fwd);
+  });
   else if (race.practice) board = tester = new yard!.YardHud(race, actors, scene, swap, () => (garage.enter(race!.racers[0].vehicle.kind), garage.mount('tyres', garage.gear.tyres === 'chained' ? null : 'chained'), swap(race!.racers[0].vehicle.kind)), chase);
   const fuse = lastOf(race);
   if (fuse) rolling = new LastHud(fuse, sound);
@@ -1248,8 +1254,11 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   say('');
   mode('race');
 }
+/** The rally car that somebody has picked in the drift yard. */
+let trying: Gear['car'] = 'tempest';
 /** Another vehicle takes the place of this one in the test yard. The foes stay. */
-function swap(kind: VehicleKind): void {
+function swap(kind: VehicleKind, car?: Gear['car']): void {
+  trying = car;
   const kept = race!.practice!.keep();
   garage.enter(kind);
   startRace(kind);
@@ -1970,7 +1979,8 @@ if (import.meta.env.DEV) {
 }
 // A link from a friend goes straight to their party.
 const invited = new URLSearchParams(location.search).get('game');
-if (yard) startRace(menu.kind);
+if (slides) startRace('buggy');
+else if (yard) startRace(menu.kind);
 else home();
 // That took the loading screen away, but nothing can be drawn or picked before the shaders and the first mirror image are there.
 document.body.classList.add('loading');
@@ -1995,7 +2005,7 @@ blank.dispose();
 // The far-off rock was still black in the first picture of the sky.
 relight();
 reflect(stage);
-if (invited === null && !yard) covered = performance.now() + 1500;
+if (invited === null && !yard && !slides) covered = performance.now() + 1500;
 else document.body.classList.remove('loading');
 requestAnimationFrame(frame);
 // Whoever looked for a match when a newer version came goes on looking.

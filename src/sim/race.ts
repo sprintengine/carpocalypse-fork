@@ -236,6 +236,8 @@ export interface Racer {
   farAt: number;
   /** How much boost they have earned, from 0 to 1. */
   fuel: number;
+  /** How much of it their slides have earned, since somebody last set this back. */
+  drifted: number;
   /** How much of a full boost is still golden, from 0 to 1. For whoever is driven by another computer it only says whether any is. */
   gold: number;
   /** When their own boost was last on. */
@@ -422,7 +424,7 @@ export class Race {
       const slot = mode === 'rally' ? +person : this.crew ? this.crew.slot[id] : slots.splice(Math.floor((person ? lots : this.rand)() * slots.length), 1)[0];
       const { arena } = track.map;
       const mind = person ? null : this.castOf(id);
-      const car = mode !== 'rally' ? undefined : person ? gears[id]?.car : against?.car;
+      const car = mode !== 'rally' && mode !== 'test' ? undefined : person ? gears[id]?.car : against?.car;
       const kind = car ? RALLY_KIND : mind ? mind.kind : people[id];
       const row = Math.floor(slot / 4);
       // Four stand side by side, on one wide road or two on each of two roads.
@@ -442,7 +444,7 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: teamed(mode) ? PAINT[teamOf(id)] : this.crew ? CREW_PAINT + this.crew.side[id] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: arena ? track.main : road, offTrack: 0, ragdoll: null, finishedAt: null, outAt: null, gone: false, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, spare: false, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: across * 3.6, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
+        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, spare: false, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: across * 3.6, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, drifted: 0, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
