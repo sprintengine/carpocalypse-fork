@@ -227,6 +227,16 @@ test('whoever comes to the results last has time to look at them, also when ther
   expect(a.room()).toMatchObject({ left: 15_000, ballot: null });
 });
 
+test('whoever loads the page again after a race is waited for', () => {
+  const { h, people: [a, b], run, race } = after(2);
+  h.lost(b.send);
+  const room = h.rooms.get('MUM')!;
+  room.join(b.send, 'jeep', room['players'][1].token, () => 'new');
+  run(60);
+  expect(race()).toBeNull();
+  expect(a.room().holds).toEqual([false, true]);
+});
+
 test('everybody sees all who hold the party up, also when their connection goes', () => {
   const { h, people: [a, b, c], run } = after(3);
   b.ask({ t: 'back' });

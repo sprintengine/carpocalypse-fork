@@ -335,6 +335,8 @@ export class Room {
       this.stirred = true;
       this.hold();
     }
+    // Their page may have loaded again, and then it shows the room. On the results it says at once that nobody has to wait.
+    if (!this.race && !p.ready) Object.assign(p, { holds: true, drivesTo: Infinity });
     // They may have picked another vehicle while the connection was down.
     if (p.id < 0) p.kind = kind;
     p.name = clean(name);

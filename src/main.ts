@@ -823,8 +823,8 @@ function meet(code?: string, seeking = false): void {
   };
   link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, fits, sides, harm) => {
     const other = !race || director || raceSeed !== seed;
-    // Somebody may have got to the finish so late that they have not seen the results yet.
-    if (other && race && current === 'race' && (race.settled || !racing(race.racers[mine]))) pay();
+    // Somebody may have got to the finish so late that they have not seen the results yet, or the room has ended the race long before they got there.
+    if (other && race && !director && current === 'race' && (!link!.following || race.settled || !racing(race.racers[mine]))) pay();
     // While they drove on alone the server may have got a new version, and this page could not follow its races.
     if (menu.lobby && outdated(menu.lobby.code, menu.lobby.build, true)) return;
     // After a lost connection the same race is still on the screen.
