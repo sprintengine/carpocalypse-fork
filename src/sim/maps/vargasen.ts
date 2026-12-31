@@ -6,20 +6,24 @@ import { stageNet, stageOf } from './rally/survey';
 import survey from './rally/vargasen.json';
 
 /**
- * The Vargåsen stage of Rally Sweden, in the woods of Värmland: the forest road over the hill, and then the straight with Colin's
- * Crest, the most famous jump of all rallies. It is in its real size. Where exactly the crest lies on the straight is
- * known to within some metres only, and its shape is made up for this game.
+ * The forest road over Vargåsen in Värmland, where Rally Sweden goes. The road is the real one at three quarters of its size, and
+ * its bends are sharper than they really are: they lead three times as far away from its course. The big jump is after Colin's Crest, the most
+ * famous one of all rallies, which is on another road of the same hill.
  */
 const stage = stageOf(survey);
-const HALF = 5.6;
-/** Colin's Crest. It is where the car leaves the ground, in metres along the stage. */
-export const CREST = 3600;
+const HALF = 3.9;
+/** The big jump. It is where the car leaves the ground, in metres along the stage. */
+export const CREST = 2262;
 
-/** Sheets of blue ice, where many tyres have polished the snow. */
-const PATCHES: Patch[] = [[300, 380], [650, 720], [1230, 1310], [1540, 1600], [2060, 2130], [2480, 2560], [2880, 2950], [5380, 5440]].map(([from, to]) => ({ ground: 'ice', from, to, fade: 24 }));
+/** Blue ice, where many tyres have polished the snow, deep snow that the plough has missed, and frozen gravel that comes through. */
+const PATCHES: Patch[] = ([
+  ['ice', 345, 420], ['gravel', 590, 700], ['deep', 840, 930], ['ice', 1100, 1170], ['gravel', 1440, 1530], ['ice', 1700, 1770], ['deep', 1900, 1985],
+  ['ice', 2350, 2420], ['gravel', 2530, 2690], ['ice', 2870, 2930], ['deep', 3100, 3170], ['gravel', 3380, 3500], ['ice', 3590, 3670], ['ice', 3990, 4050],
+  ['deep', 4290, 4390], ['gravel', 4530, 4640], ['ice', 4800, 4870],
+] as const).map(([ground, from, to]) => ({ ground, from, to, fade: 14 }));
 const net = stageNet(stage, {
-  half: HALF, bank: 3.6, ground: 'snow', patches: PATCHES,
-  kickers: [{ d: CREST, rise: 4.4, ramp: 36, land: 40 }, { d: 4180, rise: 1.5, ramp: 26, land: 34 }, { d: 1420, rise: 1.2, ramp: 24, land: 32 }],
+  half: HALF, bank: 3, ground: 'snow', patches: PATCHES,
+  kickers: [{ d: CREST, rise: 4, ramp: 34, land: 40 }, { d: 4225, rise: 1.3, ramp: 22, land: 28 }, { d: 3000, rise: 1.1, ramp: 20, land: 26 }],
 });
 
 /**
@@ -32,7 +36,7 @@ function land(x: number, z: number): number {
   if (off === Infinity) return real;
   const out = Math.max(0, off - HALF);
   const bank = (1.25 + noise(x * 0.13, z * 0.13) * 0.3) * smoothstep(0.6, 3.6, out) * (1 - smoothstep(4.5, 12, out));
-  return Math.min(real, y + 1 + out * 0.22 + (out / 13) ** 3) + bank;
+  return Math.min(real, y + 1 + out * 0.3 + (out / 13) ** 3) + bank;
 }
 
 function scatter(kit: Scatter): void {
@@ -50,8 +54,8 @@ function scatter(kit: Scatter): void {
     const [x, z] = edge(p, (r() < 0.5 ? -1 : 1) * 3.4);
     if (roadDist(x, z) > 3) put('snowman', x, z, Math.atan2(p.x - x, p.z - z), 0.95 + r() * 0.35);
   }, 400);
-  for (const side of [-1, 1] as const) crowd(kit, CREST - 40, CREST + 75, side, 6.5, 0.9);
-  crowd(kit, 2500, 2560, -1, 7, 0.6);
+  for (const side of [-1, 1] as const) crowd(kit, CREST - 40, CREST + 75, side, 6, 0.9);
+  for (const [d, side] of [[1575, -1], [3205, 1], [3325, 1], [4040, -1], [4860, 1]] as const) crowd(kit, d - 30, d + 30, side, 6, 0.7);
   crowd(kit, net.finish - 45, net.finish + 20, 1, 6.5);
 }
 
@@ -61,10 +65,13 @@ export const vargasen: MapData = {
   look: 'forest',
   folds: true,
   half: stage.half,
+  wild: { grip: 0.4, top: 0.55 },
   net,
   grounds: {
-    snow: { grip: 0.8, sound: 'snow', colour: '#dfe7ee', dust: '#f4f8fc' },
-    ice: { grip: 0.62, sound: 'ice', colour: '#a9c6d8', dust: '#e6f1f8' },
+    snow: { grip: 0.5, sound: 'snow', colour: '#dfe7ee', dust: '#f4f8fc' },
+    deep: { grip: 0.42, top: 0.85, sound: 'snow', colour: '#f3f7fb', dust: '#ffffff' },
+    gravel: { grip: 0.62, colour: '#8a8177', dust: '#cfd2d4' },
+    ice: { grip: 0.27, sound: 'ice', colour: '#a9c6d8', dust: '#e6f1f8' },
   },
   main: { points: [], half: HALF },
   branches: [],
