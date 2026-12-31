@@ -1,7 +1,7 @@
 /**
  * Lets bots of two levels play the same match against each other, in every game where a clock says nothing about how hard they are:
  * `node duels.mjs <game> <level> <level> [matches] [map,map]`. It prints one line of JSON: how many matches the harder ones won, and how much they got of all
- * that both sides got: points, flags, or metres in Convoy and Tanker Heist. Half of it means that the two levels are the same.
+ * that both sides got: points, flags, metres in Tanker Heist, or how many others they were ahead of. Half of it means that the two levels are the same.
  */
 import { teach } from '../server/brains';
 import { fitOf } from '../src/sim/addons';
@@ -75,7 +75,7 @@ for (let n = 0; n < +many; n++) {
     race.events = [];
     race.step();
   }
-  const worth = (r: Racer): number => (race.infected ? pointsOf(race.infected.patients[r.id]) : r.progress);
+  const worth = (r: Racer): number => (race.infected ? pointsOf(race.infected.patients[r.id]) : race.racers.length - r.place);
   const score = [0, 1].map((h) => {
     if (race.teams) return race.teams.score[+(hard[0] !== !!h)];
     const heist = heistOf(race);
