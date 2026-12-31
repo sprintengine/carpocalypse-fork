@@ -3,7 +3,7 @@ import type { Sound } from './audio';
 import { portraitOf } from './faces';
 import { paint } from './card';
 import { cash } from './garage';
-import { RallyHud } from './rallyhud';
+import { rallyLine, RallyHud } from './rallyhud';
 import type { Minimap } from './minimap';
 import type { Playing } from './playing';
 import { livery } from './render/models';
@@ -46,7 +46,7 @@ export class Hud {
     this.rally = mode === 'rally' ? new RallyHud(race) : null;
     document.body.classList.toggle('rally', !!this.rally);
     const { name, line } = TEXT.games[mode];
-    set('#intro div', `<small>${MAPS[map].name}</small><b>${name}</b><p>${line}</p>`);
+    set('#intro div', `<small>${MAPS[map].name}</small><b>${name}</b><p>${this.rally ? rallyLine(map) : line}</p>`);
     paint($('#intro'), map);
     document.body.classList.toggle('briefing', time < -READY);
   }

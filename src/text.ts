@@ -113,7 +113,7 @@ export const TEXT = {
     hardcore: { name: 'Hardcore', line: 'A race with jeopardy. You get two lives. Use them wisely.' },
     convoy: { name: 'Convoy', line: 'Escort your entire team across the finish line. The first team across wins.' },
     heist: { name: 'Tanker Heist', line: 'Protect your tanker and blow up the other tankers. The first tanker across the finish line wins.' },
-    rally: { name: 'Rally', line: 'Just you, the road and the clock. Chase the ghost of the fastest bot.' },
+    rally: { name: 'Rally', line: 'Just you, the road and the clock.' },
     test: { name: 'Test yard', line: '' },
   },
 
@@ -427,7 +427,7 @@ export const TEXT = {
 
   /** Everything about the ghost of a rally. */
   rally: {
-    ghost: (who: string, vehicle: string, time: string) => `The ghost is ${who} in the ${vehicle}, and it took ${time}.`,
+    ghost: (who: string, vehicle: string, time: string) => `Chase the ghost of ${who} in the ${vehicle}, who took ${time}.`,
     best: (time: string) => `Your best time is ${time}.`,
     won: 'Ghost beaten!',
     lost: 'The ghost wins',
