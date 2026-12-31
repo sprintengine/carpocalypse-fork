@@ -118,3 +118,9 @@ test('in Last One Rolling the nets drive the bots that are left', async () => {
   expect(drove.size).toBeGreaterThan(0);
   expect(gone.some((r) => drove.has(r.id))).toBe(false);
 });
+
+test('in Convoy the nets drive the bots of all four teams', async () => {
+  const { look } = await online('hard', 'convoy');
+  look(4);
+  expect(look(3).size).toBe(18);
+});
