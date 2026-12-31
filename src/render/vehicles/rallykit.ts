@@ -101,7 +101,8 @@ export function body(k: Kit, b: Body, coat: Coat): void {
   const part = (z: number): string => (z > front ? 'front' : z > mid ? 'door' : z > back ? 'side' : 'rear');
   grid(k, rows, (i, j) => {
     const z = (zs[i] + zs[i + 1]) / 2;
-    if (j > 4 && z > back && z < front) return null;
+    // The cabin stands on the shoulders of the body, and between them the car is open.
+    if (j === 6 && z > back && z < front) return null;
     return [coat(j, z), part(z) + (j > 4 ? 'top' : '')];
   });
   // What people see through the holes, and from below.
@@ -157,6 +158,8 @@ export function cabin(k: Kit, c: Cabin, paint: string, posts = paint): void {
     };
     // The whole side first, and the windows a little outside of it.
     quad(c.foot, c.screen, c.front, c.back, posts, 'paint');
+    const [f, g] = [c.foot, c.screen].map(([x, y, z]): XYZ => [x + 0.035, y - 0.11, z]);
+    quad(f, g, c.screen, c.foot, posts, 'paint');
     const at = (z: number, t: number): XYZ => {
       const edge = (p: XYZ, q: XYZ): XYZ => mix(p, q, Math.max(0, Math.min(1, (z - p[2]) / (q[2] - p[2]))));
       const [d, u] = [edge(c.foot, c.screen), edge(c.back, c.front)];
@@ -223,10 +226,15 @@ export function pod(k: Kit, n: number, r: number, at: XYZ, paint: string): void 
   k.box([step * n + 0.06, r * 2.5, 0.16], [at[0], at[1], at[2] - 0.12], paint, 'paint', [0, 0, 0], 0.05);
   for (let i = 0; i < n; i++) eye(k, r, [at[0] + (i - (n - 1) / 2) * step, at[1], at[2]]);
 }
+/** A box of clean paint. Those of the kit are old armour, whose paint has worn off along the edges. */
+export const clean = (k: Kit, size: XYZ, at: XYZ, colour: string, rot: XYZ = [0, 0, 0], round = 0): void => {
+  if (round >= 0.03) k.box(size, at, colour, 'paint', rot, round);
+  else k.add(new THREE.BoxGeometry(...size), colour, 'paint', mat(at, rot));
+};
 /** A wing across the car, with a plate at both ends. `tip` is how far its front edge points down, in radians. */
 export function wing(k: Kit, at: XYZ, size: [wide: number, long: number], paint: string, ends: { high: number; long: number; colour?: string; low?: number } | null, tip = 0.16): void {
-  k.box([size[0], 0.035, size[1]], at, paint, 'paint', [-tip, 0, 0], 0.016);
-  if (ends) for (const s of [1, -1]) k.box([0.022, ends.high, ends.long], [at[0] + s * size[0] / 2, at[1] - ends.high / 2 + (ends.low ?? 0.08), at[2]], ends.colour ?? paint, 'paint', [0, 0, 0], 0);
+  clean(k, [size[0], 0.035, size[1]], at, paint, [-tip, 0, 0]);
+  if (ends) for (const s of [1, -1]) clean(k, [0.022, ends.high, ends.long], [at[0] + s * size[0] / 2, at[1] - ends.high / 2 + (ends.low ?? 0.08), at[2]], ends.colour ?? paint);
 }
 export const pipe = (k: Kit, r: number, at: XYZ): void => {
   k.cyl(r, 0.2, at, '#8f8a84', 'metal', [Math.PI / 2, 0, 0], 14);
