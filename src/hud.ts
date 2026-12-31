@@ -1,13 +1,15 @@
 import { clock } from './arenahud';
 import type { Sound } from './audio';
 import { portraitOf } from './faces';
+import { paint } from './card';
 import { cash } from './garage';
 import type { Minimap } from './minimap';
 import type { Playing } from './playing';
 import { livery } from './render/models';
 import { dial } from './screen';
 import { hardcoreOf } from './sim/hardcore';
-import type { Racer } from './sim/race';
+import { MAPS, type MapId } from './sim/maps';
+import { READY, type Race, type Racer } from './sim/race';
 import type { Award } from './sim/style';
 import { PACE } from './sim/vehicle';
 import { TEXT } from './text';
@@ -34,9 +36,13 @@ export class Hud {
 
   constructor(private readonly sound: Sound, private readonly minimap: Minimap, private readonly nameOf: (id: number) => string, private readonly faceOf: (id: number) => string) {}
 
-  /** Gets ready for the countdown of a new race. */
-  begin(): void {
+  /** Gets ready for a new race, and puts up the loading screen, which says what they play and how to win it. */
+  begin({ mode, time }: Race, map: MapId): void {
     this.lastCount = 9;
+    const { name, line } = TEXT.games[mode];
+    set('#intro div', `<small>${MAPS[map].name}</small><b>${name}</b><p>${line}</p>`);
+    paint($('#intro'), map);
+    document.body.classList.toggle('briefing', time < -READY);
   }
 
   /** Shows how the race goes for this player. Call it once per frame. */
@@ -79,11 +85,8 @@ export class Hud {
     $('#fuel').classList.toggle('lit', lit);
     // Once they have used it, they know the button.
     if (lit) $('#fuel').classList.add('known');
-    // Only while everybody still stands at the start, because nobody reads while they drive.
-    const early = r.time < 0 && !on.demo;
-    document.body.classList.toggle('briefing', early);
-    const { name: game, line } = TEXT.games[r.mode];
-    set('#brief', early ? `<b>${game}</b><span>${line}</span>` : '');
+    // The loading screen is gone before the countdown, so nothing is in its way.
+    document.body.classList.toggle('briefing', r.time < -READY && !on.demo);
     const count = plague ? plague.count : heist ? heist.count : Math.ceil(-r.time / PACE);
     if (count !== this.lastCount && count <= 3 && count >= 0) {
       if (count) this.sound.beep();

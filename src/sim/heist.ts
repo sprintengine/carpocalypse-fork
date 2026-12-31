@@ -4,7 +4,7 @@ import { Hauling, type Spot } from './haul';
 import { CHARGED, MISSILE } from './moves';
 import { clamp, rng } from './noise';
 import { racing } from './out';
-import type { Race, Racer } from './race';
+import { INTRO, type Race, type Racer } from './race';
 import type { Blow } from './rules';
 import { Seated } from './seated';
 import { bump, crushes, helps, hold, PUSH, resist, shove, touches } from './shove';
@@ -142,7 +142,8 @@ export class Heist extends Seated {
     this.down = race.racers.map(() => false);
     this.lanes = this.tanks.map((t) => t.team);
     this.shuffle(this.lanes);
-    this.begin(race.time + HEIST.ready);
+    // The first one also waits for the loading screen.
+    this.begin(race.time + INTRO + HEIST.ready);
     // Everybody is there from the start.
     race.events = [];
     this.told = this.now();

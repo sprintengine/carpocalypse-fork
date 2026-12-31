@@ -52,8 +52,10 @@ export const RACERS = 20;
 export const LAPS = 3;
 /** How long somebody sits in the lava before they are back on the road. */
 export const BURN = 2.4;
-/** So long everybody stands at the start. Meanwhile they read what they play and how to win it, so it is as long as before a round of a heist. */
-const COUNTDOWN = 6 * PACE;
+/** For so long the loading screen says what the game is and how to win it. It is a part of the clock, so that it ends for everybody at once. */
+export const INTRO = 3 * PACE;
+/** Then everybody sees the start, and it counts down. */
+export const READY = 3.5 * PACE;
 /**
  * How long somebody who left the road stands still once they are back on it, in seconds of the race. Without this, flying
  * off a bend at full speed costs less than slowing down for it. Bikes come off more often, so they wait half as long.
@@ -292,7 +294,7 @@ export class Race {
   /** The trunks of trees, by their place in `props`, and the tree of each collider. */
   private readonly trunks: Map<number, RAPIER.Collider>;
   private readonly treeOf = new Map<number, number>();
-  time = -COUNTDOWN;
+  time = -INTRO - READY;
   events: RaceEvent[] = [];
   /** False when a server decides the places and the finish. */
   judge = true;

@@ -342,6 +342,8 @@ test('the rocket of a friend takes the same health from the tanker on every scre
     if (shot || net.now < aims) return;
     r.charge = 1;
     r.controls.move = shot = true;
+    // Whatever hit before that was from the bot that drove for them.
+    hits.length = 0;
   };
   // The bot may have shot a moment ago, and nobody believes in two so soon after each other.
   const aims = net.now + 1800;
