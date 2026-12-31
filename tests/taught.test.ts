@@ -124,7 +124,7 @@ test('in Hardcore the nets drive where they have practised for it, and the bots 
   look(6);
   expect(look(1).size).toBe(18);
   const wild = await online('carnage', 'hardcore', 'jungle');
-  wild.look(6);
+  wild.look(7);
   expect(wild.race.time).toBeGreaterThan(0);
   expect(wild.look(1).size).toBe(0);
 });
