@@ -1,6 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
-import { CAST } from '../src/sim/cast';
 import { trackOf } from '../src/sim/maps';
 import { initPhysics, LAPS, Race, type Racer } from '../src/sim/race';
 import { Rally } from '../src/sim/rally';
@@ -106,9 +105,8 @@ describe('the car in a rally', () => {
   });
 
   test('can still reach the finish of every stage when half of everything is gone', () => {
-    const who = CAST.findIndex((c) => c.kind === 'jeep');
     for (const id of STAGES) {
-      const race = new Race(trackOf(id), [], 1, LAPS, undefined, 'carnage', 'rally', undefined, undefined, { who, fit: {}, seed: 1, time: 0 });
+      const race = new Race(trackOf(id), [], 1, LAPS, undefined, 'carnage', 'rally', undefined, undefined, { who: 0, car: 'tempest', fit: {}, seed: 1, time: 0 });
       race.harm = true;
       const [r] = race.racers;
       const parts = fresh();

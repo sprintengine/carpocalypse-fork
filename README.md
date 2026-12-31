@@ -294,6 +294,15 @@ Rally is a game of its own, with its own button on the landing page. Its stages 
 practised that map alone, only for speed, and it does what that bot did, bend for bend. The big number says how many seconds they are behind the ghost, in red, or ahead of it, in green, with the clock below it.
 The screen with the roads says who the ghost is, how long it took, and the best time of this player, which only their own device remembers.
 
+A rally has cars of its own, and only a rally has them. In its garage the five vehicles of the other games make room for four rally cars, each with the shape of a famous kind and with a name, colours and a number that are made up:
+
+- The Tempest is a blue saloon from the nineties with a turbo and four driven wheels. It is the easiest to drive.
+- The Valkyrie is a short coupe from the wild year 1985, with a wing as large as a door. It has the most power and the least grip.
+- The Stiletto is a wedge from the seventies with its engine behind the seats. It is light, only its back wheels pull, and its tail comes round.
+- The Basilisk is a hybrid hatchback of today. It holds the road best and brakes last.
+
+They pull about twice as hard as the jeep, hold the road about a third better, and need little more than half as long to stop, so they come into a bend much faster and out of it sooner. On ice and loose snow all of that is less. They wear no add-ons and no parts, and there is no way to bring one to another game or to a party.
+
 There are no pickups, bombs, special moves, bounties, pit lanes or weather, and everybody keeps their boost. Crashes always do full damage and leave dents, whatever the settings say. What breaks stays broken until the finish. A blow on the nose hurts the engine and the radiator, one on
 a wheel the steering and the suspension, and one from behind the gearbox. Tyres and brakes wear down with every bend. Parts that are only a little worn work as well as new ones, so nobody is slower on a clean drive. Whoever loses a wheel or wrecks the car is back on the road after a while, but the parts stay as they are.
 Whoever beats the ghost gets as much money as the winner of a race, and everybody else half of what the second one gets there. The train and the waves come at the same time for the player as they did for the ghost.
@@ -442,6 +451,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   and `src/watch.ts` picks whom they watch, also after their own race. `src/net/room.ts` decides how long a race goes on for that.
 - `src/sim/last.ts` holds the rules of Last One Rolling. When the next one goes follows from when the last one did, so the clock needs no messages of its own.
   `src/alarm.ts` keeps the signs steady and the red light slow, `src/lasthud.ts` shows and plays them, and `src/render/fuse.ts` draws the bomb on the roof.
+- `src/sim/rallycars.ts` says how the four rally cars drive. To everything else in the simulation each is a buggy with a `car`. `src/render/vehicles/rally.ts` draws them, out of the bodies, cabins, wings and wheels in `rallykit.ts` beside it.
 - `src/sim/rally.ts` holds the rules of a rally, and `src/sim/ghost.ts` plays back the ghost. What it plays is in `src/ghosts/`: `laps.json` says who drove how fast, and there is a small file for each map. `neural/README.md` says how to make new ones.
 - `src/sim/wear.ts` wears down the parts of a car in a rally, and says what each of them does to it. `src/sim/season.ts` holds a rally season: its stages, its rivals, the points and the service. `src/season.ts` is its screen, and keeps the season on the device.
 - `src/sim/hardcore.ts` holds the rules of Hardcore. The computer of whoever drives counts their accidents, and the server takes the lives for them and tells everybody how many are left.

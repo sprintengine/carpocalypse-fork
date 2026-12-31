@@ -784,7 +784,7 @@ export class Vehicle {
         drive = share * spin * ctl.throttle * strong * this.boost * Math.max(0, 1 - Math.max(0, vf / top) ** 3);
       }
       if (fast && vf > 0 && !gone) drive += share * shove * clamp((s.vmax * fast * limp - vf) / 4, 0, 1);
-      if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * 15 * worn.brake : ctl.brake * REVERSE.push * Math.max(0, 1 + vf / REVERSE.top);
+      if (ctl.brake > 0) drive -= vf > 0.8 ? ctl.brake * (this.car ? RALLY[this.car].brake : 15) * worn.brake : ctl.brake * REVERSE.push * Math.max(0, 1 + vf / REVERSE.top);
       if (ctl.throttle === 0 && ctl.brake === 0) drive -= clamp(vf * 0.5, -1.6, 1.6);
       drive -= clamp(vf, -1, 1) * (0.25 + (1 - road) * verge + this.mud * 0.7);
       let jf = drive * perWheel * dt;

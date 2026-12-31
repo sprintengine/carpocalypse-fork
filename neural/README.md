@@ -64,6 +64,12 @@ FIT='{"tyres":"soft"}' neural/rally.sh <folder> ~/venv/bin/python 15 jungle bike
 FIT='{"tyres":"soft"}' node node_modules/.neural/ghosts.mjs jungle <folder>/rally-jungle-bike/brain.json 20 "" src/ghosts
 ```
 
+`CAR=valkyrie`, or another car of `src/sim/rallycars.ts`, puts everybody into that rally car. They all drive it alike then and wear no add-ons, so one character is enough. With `bots` for the net the plain bots drive, which is good enough for the stages. `TRIES=60` looks for faster ways through a map with turn-offs:
+
+```
+CAR=valkyrie TRIES=60 node node_modules/.neural/ghosts.mjs canyon bots 4 4 src/ghosts
+```
+
 In a Tanker Heist a net does not drive alone. It corrects what the bot of the game wants to do, so at first it drives like that one (`src/learned/heist.ts`). `heists.ts` is the practice for it, `train_heist.sh` runs it, and `heist.ts` plays a net against the bots of the game. One net drives all vehicles.
 
 In Infected, King of the Hill and Capture the Flag such nets never got better than the bots of the game, even after hours. There the bots learned better habits instead: every number that says how they play has a factor in `src/sim/habits.ts`. `habits.ts` plays matches in which every bot or team has its own mix of them, `habits.py` works out what wins, and `habits.sh` runs both, round after round. With no width, `habits.mjs` plays the habits against the bots without any.

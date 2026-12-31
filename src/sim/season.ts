@@ -8,11 +8,11 @@ import { fresh, PARTS, type Part, type Parts } from './wear';
 /** The stages of a rally season, in their order: every map that is only for the rally. A new one joins the season by itself, once it has a line in `PAR`. */
 export const STAGES: readonly MapId[] = ALL_IDS.filter((id) => (MAPS[id] as MapData).only === 'rally');
 
-/** When a bot in a jeep passes each tenth of the way, in seconds of the race. The times of the rivals follow from it, because nobody really drives them. */
+/** When a bot in a Tempest passes each tenth of the way, in seconds of the race. The times of the rivals follow from it, because nobody really drives them. */
 export const PAR: Partial<Record<MapId, readonly number[]>> = {
-  turini: [0, 18.7, 36, 51.9, 67.3, 81, 94.2, 110, 124.3, 139.2, 153.3],
-  vargasen: [0, 18.1, 34.9, 51.9, 67.9, 87.1, 104.4, 120.7, 137.2, 153.4, 171.4],
-  dunesea: [0, 19.1, 36, 52, 67.8, 85.7, 102.7, 120.1, 137.5, 155.4, 170.4],
+  turini: [0, 16.4, 31.6, 45.4, 58.5, 70.2, 82, 95.9, 108.6, 121.6, 133.7],
+  vargasen: [0, 16, 30.2, 44.6, 58.6, 75.7, 90.5, 104, 117.5, 130.8, 146.2],
+  dunesea: [0, 16, 30.5, 44.1, 58.3, 72.8, 87.4, 101.7, 116.1, 130.7, 143.4],
 };
 /** How long each stage is, in kilometres. The whole map would have to be built to find out. */
 export const LONG: Partial<Record<MapId, number>> = { turini: 4.5, vargasen: 5.4, dunesea: 5.6 };
