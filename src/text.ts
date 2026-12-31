@@ -101,16 +101,16 @@ export const TEXT = {
     board: 'Leaderboard',
   },
 
-  /** What each game is called, and how to win it. `line` is on the cards and on the loading screen of a match. It is the one place that explains: plain words that a child understands at once, and no jokes. */
+  /** What each game is called, and how to win it. `line` is on the cards and on the loading screen of a match. Keep it to a sentence or two that sounds good, and leave out the numbers of the rules. */
   games: {
-    race: { name: 'Race', line: 'Be the first across the finish line.' },
-    flags: { name: 'Capture the flag', line: 'Bring the other team\'s flag back to your base. The first team to do it three times wins.' },
-    hill: { name: 'King of the Hill', line: 'Stay inside the ring and keep the other team out. The team that holds it longer wins.' },
-    infected: { name: 'Infected', line: 'Do not get touched. Once you are infected, catch the others. The most points after three rounds wins.' },
-    last: { name: 'Last One Rolling', line: 'Do not be last. When the timer runs out, the last vehicle blows up. The last one left wins.' },
-    hardcore: { name: 'Hardcore', line: 'Be the first across the finish line. You only have two lives.' },
+    race: { name: 'Race', line: 'All-out grit and desire. The first to the finish line wins.' },
+    flags: { name: 'Capture the flag', line: 'Just your basic capture the flag.' },
+    hill: { name: 'King of the Hill', line: 'Your team scores points for being inside the ring.' },
+    infected: { name: 'Infected', line: 'Avoid the infected. It spreads like wildfire.' },
+    last: { name: 'Last One Rolling', line: 'A race until the end. Just don\'t be last.' },
+    hardcore: { name: 'Hardcore', line: 'A race with jeopardy. You get two lives. Use them wisely.' },
     convoy: { name: 'Convoy', line: 'Escort your entire team across the finish line. The first team across wins.' },
-    heist: { name: 'Tanker Heist', line: 'Get your tanker across the finish line before the other teams. Blow up theirs to stop them.' },
+    heist: { name: 'Tanker Heist', line: 'Protect your tanker and blow up the other tankers. The first tanker across the finish line wins.' },
     test: { name: 'Test yard', line: '' },
   },
 
