@@ -83,7 +83,7 @@ const LEAN = { most: [0.1], force: [26, 16], level: 0.7, quick: [8, 12], rider: 
 /** How high the seat of the bike is, in metres above its middle, and that of the others. */
 const HIPS = { bike: 0.72, chopper: 0.42, black: 0.42, superbike: 0.52, warhog: 0.5, hellhound: 0.52 };
 /** What lies on the road and ends up on the vehicles, where that is not brown dust. */
-const LIES: Partial<Record<MapId, string>> = { frost: '#dfe7ee', snowpark: '#dfe7ee', cauldron: '#4b4440', ember: '#4b4440', dunes: '#cfa76c', carnival: '#6a6470', stormcoast: '#7d7668' };
+const LIES: Partial<Record<MapId, string>> = { frost: '#dfe7ee', snowpark: '#dfe7ee', cauldron: '#4b4440', ember: '#4b4440', dunes: '#cfa76c', dunesea: '#cfa76c', vargasen: '#dfe7ee', turini: '#8f8d8a', carnival: '#6a6470', stormcoast: '#7d7668' };
 const GREEN = new THREE.Color(SICK);
 const side = new THREE.Vector3();
 /** Leans something to the side around a point that is `y` metres above its middle. */

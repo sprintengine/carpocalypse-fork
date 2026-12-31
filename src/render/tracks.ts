@@ -167,6 +167,7 @@ function groundOf(track: Track, x: number, y: number, z: number): keyof typeof T
   const deck = track.deckAt(x, y + 1, z) !== null;
   if (look === 'coast' || look === 'carnival') return deck || track.maskAt(x, z, 0) > 0.5 ? 'tar' : 'grass';
   if (deck) return null;
+  if (look === 'alps' && track.surfaceAt(x, y, z) === 'dirt' && track.maskAt(x, z, 0) > 0.5) return 'tar';
   const on = track.surfaceAt(x, y, z);
   return on !== 'dirt' ? on : track.maskAt(x, z, 2) > 0.5 && track.maskAt(x, z, 0) < 0.3 ? 'grass' : 'dirt';
 }
