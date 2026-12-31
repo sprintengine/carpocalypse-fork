@@ -1,6 +1,7 @@
 import { actionOf, bindingsFrom, isButton, isKey, keyOf, type Action, type Bindings } from './bindings';
 import { Pad, type Make } from './pad';
 import { rush, type Controls } from './sim/vehicle';
+import { Tilt } from './tilt';
 
 /** How long the mouse lies still before a player on a gamepad stops seeing its pointer, in milliseconds. */
 const STILL = 1000;
@@ -16,8 +17,6 @@ export class Input {
   private steerTouch = 0;
   private steer = 0;
   readonly pad = new Pad();
-  /** The finger that is on the look-behind button. */
-  private glance = -1;
   /** Whether the player is looking behind, which lasts for as long as the button is held. */
   behind = false;
   /** Whether they want to see the list of everybody, which lasts for as long as the button is held as well. */
@@ -39,12 +38,16 @@ export class Input {
   readonly touch = matchMedia('(pointer: coarse)').matches;
   /** Somebody drives with the keys, until they touch the screen again. */
   private keyed = false;
-  private easy = this.touch && localStorage.getItem('gas') !== 'pedal';
+  private easy = this.touch && localStorage.getItem('gas') === 'auto';
+  /** Tilting the phone, which steers in place of the thumbs. */
+  readonly tilt = new Tilt(this.touch);
   bindings: Bindings = bindingsFrom(localStorage.getItem('controls'));
   /** Whether there is a keyboard. A phone has one only when somebody presses a key on it. */
   typed = !this.touch;
   /** The make of the gamepad, if there is one. */
   make: Make | null = null;
+  /** Tilting the phone has begun to steer, or no longer does. */
+  onTilt: () => void = () => {};
   /** A keyboard or a gamepad has turned up or gone away. */
   onDevice: () => void = () => {};
   /** Whoever waits for the next key or button. */
@@ -62,6 +65,10 @@ export class Input {
 
   constructor(pad: HTMLElement) {
     document.body.classList.toggle('easy', this.easy);
+    this.tilt.onChange = () => {
+      document.body.classList.toggle('tilt', this.tilt.live);
+      this.onTilt();
+    };
     // This one comes first, because a key that somebody picks for the controls must not do anything else.
     addEventListener('keydown', (e) => {
       if (!this.asker) return;
@@ -133,17 +140,11 @@ export class Input {
       this.steerTouch = Math.sign(t) * Math.abs(t) ** 1.25;
       pad.classList.toggle('steering', !!hand);
     };
-    const eye = pad.querySelector<HTMLElement>('[data-behind]')!;
-    const peek = (id: number): void => {
-      this.glance = id;
-      eye.classList.toggle('on', id >= 0);
-    };
     const lift = (): void => {
       hands.clear();
       downs.clear();
       this.twice = -1;
       turn();
-      peek(-1);
       this.thumb = -1;
       feet.clear();
       press();
@@ -183,19 +184,17 @@ export class Input {
         return;
       }
       pad.setPointerCapture(e.pointerId);
-      // The same thumb can go on steering from here.
-      if ((e.target as Element).closest('[data-behind]')) peek(e.pointerId);
       const pedal = under(e.clientX, e.clientY, 34);
       if (pedal) {
         feet.set(e.pointerId, pedal);
         press();
       } else {
-        // Any other place on the screen steers, starting from wherever the thumb lands.
+        // Any other place on the screen steers, starting from wherever the thumb lands. While tilting does that, it only takes the two taps of the boost.
         hands.set(e.pointerId, { x0: e.clientX, x: e.clientX });
         turn();
         const down = { at: e.timeStamp, x: e.clientX, y: e.clientY };
         downs.set(e.pointerId, down);
-        if (this.easy && down.at - tapped.at < 260 && Math.hypot(down.x - tapped.x, down.y - tapped.y) < 70) {
+        if (down.at - tapped.at < 260 && Math.hypot(down.x - tapped.x, down.y - tapped.y) < 70) {
           this.twice = e.pointerId;
           press();
         }
@@ -219,7 +218,6 @@ export class Input {
       }
     });
     const end = (e: PointerEvent): void => {
-      if (e.pointerId === this.glance) peek(-1);
       const down = downs.get(e.pointerId);
       downs.delete(e.pointerId);
       if (e.pointerId === this.twice) {
@@ -251,7 +249,7 @@ export class Input {
     this.wheel = pad.querySelector<SVGElement>('.wheel g')!;
   }
 
-  /** On a phone the gas is always down, unless somebody brakes or wants a pedal for it. Then there is no wheel, and either thumb steers wherever there is no button. */
+  /** On a phone the gas can always be down, unless somebody brakes. Then there is no pedal for it. */
   get auto(): boolean {
     return this.easy;
   }
@@ -314,7 +312,7 @@ export class Input {
     const { pad, bindings: { pad: button } } = this;
     pad.cross = button;
     const held = [button.go, button.brake, button.handbrake, button.boost, button.behind, button.board].some((b) => pad.value(b) > 0.1);
-    this.busy = this.pressed || this.keys.size > 0 || this.fingers.size > 0 || pad.hits.size > 0 || pad.steer !== 0 || pad.look !== 0 || held;
+    this.busy = this.pressed || this.keys.size > 0 || this.fingers.size > 0 || pad.hits.size > 0 || pad.steer !== 0 || pad.look !== 0 || held || this.tilt.stir();
     this.pressed = false;
     if (this.idle) {
       this.steer = this.throttle = 0;
@@ -325,15 +323,17 @@ export class Input {
     }
     const actions = new Set([...this.keys].map((c) => actionOf(this.bindings.keys, c)));
     const k = (action: Action): boolean => actions.has(action);
-    let target = (k('right') ? 1 : 0) - (k('left') ? 1 : 0) || this.steerTouch;
+    let target = (k('right') ? 1 : 0) - (k('left') ? 1 : 0);
+    // A tablet on a stand may stand at an angle, so it does not steer for whoever plays with a keyboard or a gamepad.
+    if (!target && !(this.tilt.live && (this.keyed || pad.on))) target = this.tilt.live ? this.tilt.wheel : this.steerTouch;
     let brake = k('brake') || this.pedals.has('stop') ? 1 : 0;
     // Whoever plays with a keyboard or a gamepad on their phone has a gas of their own.
     const auto = this.easy && !this.keyed && !this.pad.on && !brake;
-    let throttle = auto || k('go') || this.pedals.has('go') || this.pedals.has('boost') ? 1 : 0;
+    let throttle = auto || k('go') || this.pedals.has('go') || this.pedals.has('boost') || this.twice >= 0 ? 1 : 0;
     let hand = k('handbrake') || this.pedals.has('hand');
-    // The boost of a phone is a pedal above the other one, so the thumb rolls up to it and stays on the gas.
+    // The boost of a phone holds down the gas as well.
     out.boost = k('boost') || this.pedals.has('boost') || this.twice >= 0 || this.pad.value(button.boost) > 0.5;
-    this.behind = k('behind') || this.glance >= 0;
+    this.behind = k('behind');
     target = pad.steer || target;
     throttle = Math.max(throttle, pad.value(button.go));
     brake = Math.max(brake, pad.value(button.brake));

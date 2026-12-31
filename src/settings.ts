@@ -37,6 +37,7 @@ export class Settings {
     this.graphics(auto, rate, film);
     for (const slider of this.panel.querySelectorAll<HTMLInputElement>('[data-part]')) this.fader(slider, slider.dataset.part as Part);
     this.controls();
+    this.steering();
     this.gas();
     this.crashes();
     for (const t of this.tabs) t.addEventListener('click', () => this.turn(t.dataset.tab!));
@@ -166,6 +167,35 @@ export class Settings {
       // Nothing else may be making a sound at the moment.
       if (part === 'sounds') this.sound.crash(12, 1);
     });
+  }
+
+  /** Tilting or swiping, which only a phone or a tablet can do. */
+  private steering(): void {
+    const { tilt, touch } = this.input;
+    const box = this.panel.querySelector<HTMLElement>('#steering')!;
+    const slider = box.querySelector('input')!;
+    box.hidden = !touch;
+    const buttons = ([true, false] as const).map((on) => {
+      const b = document.createElement('button');
+      b.textContent = WORDS.steering[on ? 'tilt' : 'swipe'].name;
+      b.addEventListener('click', () => (tilt.on = on));
+      box.querySelector('.levels')!.append(b);
+      return [on, b] as const;
+    });
+    const write = (): void => {
+      for (const [on, b] of buttons) b.ariaPressed = String(on === tilt.on);
+      box.querySelector('p')!.textContent = !tilt.on ? WORDS.steering.swipe.about : tilt.refused ? WORDS.steering.refused : tilt.silent ? WORDS.steering.unknown : WORDS.steering.tilt.about;
+      slider.closest('label')!.hidden = !tilt.on;
+      slider.nextElementSibling!.textContent = `${tilt.sharp}%`;
+    };
+    slider.valueAsNumber = tilt.sharp;
+    slider.addEventListener('input', () => {
+      tilt.sharp = Math.round(slider.valueAsNumber);
+      write();
+    });
+    this.input.onTilt = write;
+    this.gear.addEventListener('click', write);
+    write();
   }
 
   /** Only a phone has this one. */

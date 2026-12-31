@@ -117,7 +117,8 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 .doom :is(#move, .trick) .wait { fill: rgb(80 10 140 / .85); stroke: #d08bff; }
 .doom :is(#move, .trick) path { fill: #c070ff; }
 .doom #move b { display: block; }
-#pad .trick { position: absolute; right: calc(max(14px, env(safe-area-inset-right)) + 2 * (clamp(40px, 15vh, 60px) + 14px)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + min(46vh, 190px) + 5px); width: clamp(40px, 15vh, 60px); height: clamp(40px, 15vh, 60px); padding: 0; pointer-events: auto; }
+#pad :is(.trick, .lob) { position: absolute; width: min(17vh, 66px); height: min(17vh, 66px); padding: 0; }
+#pad .trick { right: calc(max(20px, env(safe-area-inset-right)) + 46px - min(8.5vh, 33px)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + min(30vh, 116px) + 12px); pointer-events: auto; }
 #pad .trick svg { display: block; width: 100%; overflow: visible; }
 /* Whom a missile would go after, and a warning for whoever has one behind them. */
 #aim { position: absolute; left: 0; top: 0; width: 60px; height: 60px; margin: -30px; opacity: 0; will-change: transform; background: linear-gradient(#ffe23a, #ffe23a) 0 0, linear-gradient(#ffe23a, #ffe23a) 0 0, linear-gradient(#ffe23a, #ffe23a) 100% 0, linear-gradient(#ffe23a, #ffe23a) 100% 0, linear-gradient(#ffe23a, #ffe23a) 0 100%, linear-gradient(#ffe23a, #ffe23a) 0 100%, linear-gradient(#ffe23a, #ffe23a) 100% 100%, linear-gradient(#ffe23a, #ffe23a) 100% 100%; background-size: 18px 5px, 5px 18px; background-repeat: no-repeat; filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); }
@@ -127,7 +128,7 @@ section { position: fixed; inset: 0; display: none; pointer-events: none; }
 .hunted #hunted { display: block; }
 #hunted svg { display: block; width: clamp(44px, 11vh, 92px); fill: #ff2a12; stroke: #fff; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
 @keyframes hunted { from { opacity: 1; } to { opacity: .35; } }
-#pad .lob { position: absolute; right: calc(max(14px, env(safe-area-inset-right)) + clamp(40px, 15vh, 60px) + 14px); bottom: calc(max(18px, env(safe-area-inset-bottom)) + min(46vh, 190px) + 5px); width: clamp(40px, 15vh, 60px); height: clamp(40px, 15vh, 60px); padding: 0; }
+#pad .lob { right: calc(max(20px, env(safe-area-inset-right)) + 106px); bottom: max(20px, env(safe-area-inset-bottom)); }
 #pad .lob svg { display: block; width: 100%; }
 #wow { position: absolute; top: 20%; left: 0; right: 0; text-align: center; font-size: clamp(26px, 6.5vh, 58px); color: #ff5a3c; text-shadow: 0 3px 0 rgb(50 8 8 / .7), 0 0 22px rgb(50 8 8 / .5); opacity: 0; }
 #map { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(112px, calc(env(safe-area-inset-right) + 104px)); width: min(24vw, 230px); }
@@ -230,7 +231,7 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 .levels button:hover { background: rgb(255 255 255 / .24); }
 .levels [aria-pressed="true"] { color: var(--dark); background: var(--yellow) !important; }
 #general [role="status"] { min-height: 1.3em; margin: .4em 0 .1em; line-height: 1.25; }
-[hidden].switch { display: none; }
+[hidden].switch, #settings label[hidden] { display: none; }
 #controls { display: grid; }
 #controls button { display: flex; align-items: center; gap: .4em; padding: 0; border-bottom: 1px solid rgb(255 255 255 / .07); }
 #controls kbd { min-width: 1.7em; padding: 0 .45em; border-radius: .25em; font: inherit; font-size: .85em; font-style: normal; line-height: 1.5; text-align: center; background: rgb(255 255 255 / .16); }
@@ -317,6 +318,15 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #intro { background: #2a1007 center / cover; }
 .race.briefing #intro { display: grid; place-items: center; }
 #intro::before { content: ""; position: absolute; inset: 0; background: rgb(30 11 5 / .8); }
+#intro { align-content: center; gap: .6em; }
+/* How to steer, in the first few races. */
+#how { position: relative; display: flex; align-items: center; gap: .7em; font-size: clamp(24px, min(6.7vh, 6vw), 56px); color: var(--yellow); }
+#how[hidden] { display: none; }
+#how svg { width: 4em; overflow: visible; fill: #1d0c06; stroke: #fff; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+#how .gas { fill: var(--yellow); stroke: none; }
+#how path { stroke-width: 3; }
+#how g { animation: tilt 2.2s ease-in-out infinite; }
+@keyframes tilt { 0%, 50%, 100% { transform: rotate(0); } 25% { transform: rotate(18deg); } 75% { transform: rotate(-18deg); } }
 #intro div { position: relative; display: grid; justify-items: center; gap: .5em; width: min(86vw, 30em); font-size: clamp(20px, min(5.4vh, 5vw), 46px); line-height: 1.2; text-align: center; text-wrap: balance; }
 #intro small { font-size: .8em; opacity: .85; }
 #intro b { font-size: 2.6em; line-height: .95; text-transform: uppercase; color: var(--yellow); }
@@ -328,44 +338,34 @@ body:not(.touch) #done { bottom: calc(max(18px, env(safe-area-inset-bottom)) + c
 #pad { pointer-events: auto; touch-action: none; }
 #pad .pedal { position: absolute; border-radius: 16px; pointer-events: none; transform-origin: 50% 100%; transition: opacity .15s, transform .08s;
   background: repeating-linear-gradient(0deg, rgb(20 16 14 / .62) 0 9px, transparent 9px 21px) 50% 50% / 62% 74% no-repeat, linear-gradient(170deg, #f5f1ea, #a9a39b);
-  border: 3px solid rgb(40 26 18 / .75); box-shadow: 0 5px 0 rgb(40 20 8 / .5), 0 8px 20px rgb(40 20 8 / .3); opacity: .82; }
-#pad .gas { left: calc(max(20px, env(safe-area-inset-left)) + 84px); bottom: max(20px, env(safe-area-inset-bottom)); width: 88px; height: min(40vh, 158px); }
-#pad .boost { left: calc(max(20px, env(safe-area-inset-left)) + 84px); bottom: calc(max(20px, env(safe-area-inset-bottom)) + min(40vh, 158px) + 12px); width: 88px; height: min(17vh, 66px); overflow: hidden; background: rgb(42 20 8 / .6); }
+  border: 3px solid rgb(40 26 18 / .75); box-shadow: 0 5px 0 rgb(40 20 8 / .5), 0 8px 20px rgb(40 20 8 / .3); opacity: .6; }
+#pad .gas { left: calc(max(20px, env(safe-area-inset-left)) + 92px); bottom: max(20px, env(safe-area-inset-bottom)); width: 92px; height: min(42vh, 190px); }
+#pad :is(.gas, .brake) { background-position: 50% 30%, 0 0; background-size: 62% 66%, auto; }
+#pad .pedal b { position: absolute; left: 0; right: 0; bottom: 7px; font-size: 15px; line-height: 1; text-align: center; text-transform: uppercase; text-shadow: none; color: #2a2629; }
+#pad .boost { right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); width: 92px; height: min(30vh, 116px); overflow: hidden; background: rgb(42 20 8 / .6); }
 #pad .boost i { position: absolute; inset: 0; background: #38b6ff; transform: scaleY(var(--fuel, 0)); transform-origin: 50% 100%; }
-#pad .brake { left: max(20px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); width: 70px; height: min(23vh, 90px); }
-#pad .hand { left: max(20px, env(safe-area-inset-left)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + min(23vh, 90px) + 12px); width: 70px; height: min(17vh, 66px); display: grid; place-items: center; background: rgb(150 30 14 / .85); }
+#pad .brake { left: max(20px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); width: 80px; height: min(27vh, 116px); }
+#pad .hand { left: max(20px, env(safe-area-inset-left)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + min(27vh, 116px) + 12px); width: 80px; height: min(18vh, 76px); display: grid; place-items: center; background: rgb(150 30 14 / .85); }
 #pad .hand svg { height: 74%; fill: #fff; stroke: #fff; stroke-width: 6; stroke-linecap: round; }
-#pad .pedal.on { opacity: .34; transform: perspective(300px) rotateX(24deg) scaleY(.94); }
+#pad .pedal.on { opacity: .92; transform: perspective(300px) rotateX(24deg) scaleY(.94); }
 .gold #pad .boost i { background: #ffb31a; }
 #pad .boost.on { opacity: 1; border-color: #e8fbff; }
 #pad .gas.on { border-color: #ffd21f; }
 #pad :is(.brake, .hand).on { border-color: #ff4a26; }
-#pad .wheel { position: absolute; right: max(26px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: min(46vh, 190px); height: min(46vh, 190px); overflow: visible; pointer-events: none; opacity: .85; transition: opacity .25s; filter: drop-shadow(0 5px 8px rgb(40 20 8 / .45)); }
-#pad.steering .wheel { opacity: .2; }
+/* The wheel only says that the whole screen steers. It goes as soon as somebody does, and comes back a little after they let go, so that it does not flicker. */
+#pad .wheel { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); translate: -50%; width: min(34vh, 140px); height: min(34vh, 140px); overflow: visible; pointer-events: none; opacity: .28; transition: opacity .5s .9s; }
+.arena #pad .wheel { bottom: calc(max(10px, env(safe-area-inset-bottom)) + clamp(30px, 8vh, 56px) + 8px); }
+#pad.steering .wheel { opacity: 0; transition: opacity .12s; }
+.tilt #pad .wheel { display: none; }
 .wheel .rim { fill: none; stroke: #2a2629; stroke-width: 21; }
 .wheel .grip { fill: none; stroke: #ff7a12; stroke-width: 21; }
 .wheel .mark { fill: none; stroke: #ffd21f; stroke-width: 21; }
 .wheel .spoke { fill: #c9c4bc; stroke: #2a2629; stroke-width: 3; }
 .wheel .hub { fill: #ff7a12; stroke: #2a2629; stroke-width: 6; }
 #pad .reset { position: absolute; top: max(12px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 0px); margin-top: 52px; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--glass); font-size: 26px; font-style: normal; pointer-events: auto; }
-#pad .behind { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + min(46vh, 190px) + 5px); width: clamp(40px, 15vh, 60px); height: clamp(40px, 15vh, 60px); padding: min(3vh, 11px); border-radius: 50%; background: rgb(42 38 41 / .6); border: 3px solid rgb(255 255 255 / .75); pointer-events: auto; }
-#pad .behind.on { border-color: #ffd21f; }
-#pad .behind svg { display: block; width: 100%; fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
-/* With the automatic gas, either thumb steers wherever there is no button. The brakes are on the left, and the boost and the attacks on the right. There is as little as possible in the way of the road. */
-.easy #pad :is(.gas, .behind) { display: none; }
-/* The wheel only says that the whole screen steers. It goes as soon as somebody does, and comes back a little after they let go, so that it does not flicker. */
-.easy #pad .wheel { left: 50%; right: auto; translate: -50%; width: min(34vh, 140px); height: min(34vh, 140px); opacity: .28; filter: none; transition: opacity .5s .9s; }
-.easy.arena #pad .wheel { bottom: calc(max(10px, env(safe-area-inset-bottom)) + clamp(30px, 8vh, 56px) + 8px); }
-.easy #pad.steering .wheel { opacity: 0; transition: opacity .12s; }
-.easy #pad .pedal { opacity: .55; }
-.easy #pad .pedal.on { opacity: .9; }
+/* With the automatic gas there is no pedal for it, so the others have more room. */
+.easy #pad .gas { display: none; }
 .easy #pad :is(.brake, .hand) { width: 92px; }
-.easy #pad .brake { height: min(30vh, 116px); }
-.easy #pad .hand { bottom: calc(max(20px, env(safe-area-inset-bottom)) + min(30vh, 116px) + 12px); height: min(17vh, 66px); }
-.easy #pad .boost { left: auto; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); width: 92px; height: min(30vh, 116px); }
-.easy #pad :is(.trick, .lob) { width: min(17vh, 66px); height: min(17vh, 66px); }
-.easy #pad .trick { right: calc(max(20px, env(safe-area-inset-right)) + 46px - min(8.5vh, 33px)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + min(30vh, 116px) + 12px); }
-.easy #pad .lob { right: calc(max(20px, env(safe-area-inset-right)) + 106px); bottom: max(20px, env(safe-area-inset-bottom)); }
 #turn { z-index: 5; background: radial-gradient(circle at 50% 46%, #7a2c10, #2a1007 75%); text-align: center; text-transform: uppercase; font-size: 28px; }
 #turn img { position: absolute; top: 9vh; left: 50%; translate: -50%; rotate: -3deg; width: 84vw; height: auto; }
 #turn svg { position: absolute; left: 50%; top: 42%; width: 190px; margin: -95px; fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; animation: turn 2.4s ease-in-out infinite; }
@@ -965,7 +965,7 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
   #about p { margin: .6em 0; }
   .bars { gap: .3em .9em; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } #near::after { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } #how g { rotate: 14deg; animation: none; } #near::after { animation: none !important; } }
 
 /* Last One Rolling. The clock is small until it is about this player. Then it is large and red, and the edge of the screen beats with it. */
 #fuse, #edge { display: none; }
@@ -993,7 +993,7 @@ body { --card: clamp(66px, 17vh, 150px); --cards: var(--card); }
 body:is(.last, .convoy, .heist).touch #speed { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
 /* The name of whoever they watch stands there. */
 body:is(.last, .convoy, .heist).touch.watching #speed { display: none; }
-body:is(.last, .convoy, .heist).easy #pad .wheel { bottom: calc(max(10px, env(safe-area-inset-bottom)) + clamp(30px, 8vh, 56px) + 8px); }
+body:is(.last, .convoy, .heist) #pad .wheel { bottom: calc(max(10px, env(safe-area-inset-bottom)) + clamp(30px, 8vh, 56px) + 8px); }
 
 /* The test yard. */
 #yard { position: fixed; z-index: 4; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); display: grid; gap: 6px; font-size: clamp(13px, 2.4vh, 19px); pointer-events: none; }
