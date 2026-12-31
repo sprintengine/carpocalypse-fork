@@ -12,7 +12,7 @@ import { trackOf, type MapId } from '../src/sim/maps';
 import { initPhysics, LAPS, Race, type Racer } from '../src/sim/race';
 import type { Net } from '../src/learned/driver';
 import { unpack } from '../src/learned/unpack';
-import { KINDS } from '../src/sim/vehicle';
+import { alwaysChained, KINDS, type VehicleKind } from '../src/sim/vehicle';
 import { learned } from '../src/learned/pilots';
 import { rng } from '../src/sim/noise';
 import { netsFrom } from './nets';
@@ -23,7 +23,7 @@ const track = trackOf(map as MapId);
 const binOf = (kind: string): Net => { const b = readFileSync(`src/learned/brains/${map}-${kind}.bin`); return unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 const own = new Map(brains === 'game' ? KINDS.map((k) => [k, binOf(k)]) : []);
 const net = brains === 'game' ? (r: Racer): Net => own.get(r.vehicle.kind)! : netsFrom(brains);
-const outfits = JSON.parse(readFileSync('src/learned/brains/outfits.json', 'utf8'))[map] as Record<string, Fit>;
+const outfits = (JSON.parse(readFileSync('src/learned/brains/outfits.json', 'utf8'))[map] ?? {}) as Record<string, Fit>;
 /** It rolls on for so many seconds behind the finish. */
 const ROLLS = 3;
 
@@ -76,13 +76,13 @@ function drive(who: number, fit: Fit, seed: number, most: number, ways?: Ways): 
 }
 
 /** Other sets of add-ons that could suit somebody who races alone. */
-const sets = (own: Fit): Fit[] => (process.env.FIT ? [JSON.parse(process.env.FIT) as Fit] : process.env.FITS !== 'all' ? [own] : [undefined, ...ADDONS_OF.tyres].flatMap((tyres) => [undefined, 'tank' as const, 'daredevil' as const, 'redline' as const].map((engine) => ({ tyres, engine }))));
+const sets = (own: Fit, kind: VehicleKind): Fit[] => (process.env.FIT ? [JSON.parse(process.env.FIT) as Fit] : process.env.FITS !== 'all' ? [own] : [undefined, ...ADDONS_OF.tyres].flatMap((tyres) => [undefined, 'tank' as const, 'daredevil' as const, 'redline' as const].map((engine) => ({ tyres, engine })))).filter((f) => !alwaysChained(kind) || !f.tyres);
 let best: (Haunt & { lines: Trace[]; ways: Ways }) | null = null;
 const whom = only ? only.split(',').map(Number) : CAST.map((_, i) => i);
 for (const who of whom) {
   let top: { time: number; fit: Fit; seed: number } | null = null;
   let [ok, tries] = [0, 0];
-  for (const fit of sets(outfits[who] ?? {})) for (let seed = 1; seed <= +many; seed++) {
+  for (const fit of sets(outfits[who] ?? {}, CAST[who].kind)) for (let seed = 1; seed <= +many; seed++) {
     tries++;
     const got = drive(who, fit, seed, 420);
     if (!got) continue;

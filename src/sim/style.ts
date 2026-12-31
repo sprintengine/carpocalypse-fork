@@ -211,7 +211,7 @@ export class Style {
 
   /** Who did what best. With friends only the people count, because nobody cheers for a bot then. */
   awards(people: number, late: ReadonlySet<number> = new Set()): Award[] {
-    const all = this.race.racers.filter((r) => people + late.size < 2 || r.id < people || late.has(r.id));
+    const all = this.race.racers.filter((r) => r !== this.race.phantom?.racer && (people + late.size < 2 || r.id < people || late.has(r.id)));
     return (Object.keys(WORTH) as Feat[]).flatMap((feat) => {
       const best = all.reduce((a, b) => (this.feats[b.id][feat] > this.feats[a.id][feat] ? b : a), all[0]);
       const n = best ? Math.round(this.feats[best.id][feat]) : 0;

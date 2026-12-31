@@ -169,7 +169,7 @@ export class Hud {
       p.textContent = words;
       return p;
     });
-    $('#awards').replaceChildren(pay, ...more, ...(given ?? (race.judge ? race.awards : [])).filter((a) => a.id !== race.phantom?.racer.id).map((a) => {
+    $('#awards').replaceChildren(pay, ...more, ...(given ?? (race.judge ? race.awards : [])).map((a) => {
       const p = document.createElement('p');
       p.className = a.id === mine ? 'me' : '';
       const who = document.createElement('b');

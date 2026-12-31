@@ -9,12 +9,29 @@
     "time": 172.21666666669583
   },
   "canyon": {
-    "who": 12,
+    "who": 13,
     "fit": {
-      "tyres": "solid",
-      "engine": "redline"
+      "engine": "tank"
+    },
+    "seed": 2,
+    "time": 181.33333333336975
+  },
+  "jungle": {
+    "who": 7,
+    "fit": {
+      "engine": "daredevil",
+      "tyres": "soft"
     },
     "seed": 3,
-    "time": 180.06666666670208
+    "time": 154.75000000001526
+  },
+  "snowpark": {
+    "who": 14,
+    "fit": {
+      "engine": "daredevil",
+      "tyres": "soft"
+    },
+    "seed": 1,
+    "time": 175.9833333333655
   }
 }

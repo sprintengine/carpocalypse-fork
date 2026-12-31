@@ -700,7 +700,7 @@ export class Race {
     r.back += DT;
     if (r.back < GHOST.most && len(v.body.linvel()) < GHOST.pace) return;
     const size = ({ vehicle: { spec } }: Racer): number => Math.hypot(spec.half.x, spec.half.z);
-    if (this.racers.every((o) => o === r || len(sub(o.vehicle.pos, v.pos)) > size(o) + size(r) + GHOST.room)) v.ghost = false;
+    if (this.racers.every((o) => o === r || o === this.phantom?.racer || len(sub(o.vehicle.pos, v.pos)) > size(o) + size(r) + GHOST.room)) v.ghost = false;
   }
 
   /** The place on the road where somebody goes on after a reset, and the road that it is on. */
@@ -757,7 +757,7 @@ export class Race {
       // Nobody starts again with their nose against a tree.
       if (route.posts?.some((q) => q.s - p.s > -q.r - 3 && q.s - p.s < q.r + 14 && Math.abs(q.lane - lane) < q.r + 2)) continue;
       at = this.roadPoint(p, lane, 1.2);
-      if (this.racers.every((o) => o === r || len(add(o.vehicle.pos, mul(at, -1))) > 4.2)) break;
+      if (this.racers.every((o) => o === r || o === this.phantom?.racer || len(add(o.vehicle.pos, mul(at, -1))) > 4.2)) break;
     }
     return at;
   }
@@ -1119,8 +1119,8 @@ export class Race {
     }
     const spins = this.racers.map((r) => r.vehicle.body.angvel());
     this.world.step();
+    this.phantom?.place();
     for (const r of this.racers) if (!r.gone) {
-      if (r === this.phantom?.racer) this.phantom.place();
       r.vehicle.after(DT);
       // It leaves everything that stands beside the road as it is, because it was never there.
       if (r === this.phantom?.racer) r.vehicle.impact = 0;
