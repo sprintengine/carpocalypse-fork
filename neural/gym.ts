@@ -20,6 +20,8 @@ const crowded = Number(process.argv[8] ?? 0);
 const TOGETHER = 40;
 /** Whoever is nearer than this counts as somebody to race against, in metres of the lap. */
 const RIVAL = 70;
+/** How often somebody practises without any add-ons, as the bots of the easier levels drive. */
+const STOCK = 0.25;
 /** Nobody waits longer than this for somebody who gets no further, in seconds. */
 const PATIENCE = 5;
 const rand = rng(seed);
@@ -34,7 +36,7 @@ interface Pupil { race: Race; r: Racer; last: number[]; lap: number; far: number
 /** A race with traffic, and when they all last came together. */
 interface Crowd { since: number; all: Pupil[] }
 
-/** Who they are this time, and what is fitted to their vehicle. Half of the add-ons are what the game gives them, and the others are drawn by lot. */
+/** Who they are this time, and what is fitted to their vehicle. A quarter of them has no add-ons. With the others half are what the game gives them, and the rest is drawn by lot. */
 function dress(p: Pupil): void {
   const { race, r } = p;
   const cast = CAST.filter((c) => c.kind === r.vehicle.kind);
@@ -43,7 +45,9 @@ function dress(p: Pupil): void {
   p.temper = about(who.temper);
   p.sly = about(who.sly);
   const fit: Record<string, string | undefined> = { ...fitOf(who, who.kind, CAST.indexOf(who)) };
-  for (const slot of SLOTS) if (rand() < 0.5) fit[slot] = [undefined, ...ADDONS_OF[slot]][Math.floor(rand() * (ADDONS_OF[slot].length + 1))];
+  const stock = rand() < STOCK;
+  for (const slot of SLOTS) if (stock) fit[slot] = undefined;
+  else if (rand() < 0.5) fit[slot] = [undefined, ...ADDONS_OF[slot]][Math.floor(rand() * (ADDONS_OF[slot].length + 1))];
   race.equip(r.id, fit as Fit, true);
 }
 
