@@ -14,9 +14,13 @@ import type { Net } from '../src/learned/driver';
 import { unpack } from '../src/learned/unpack';
 import { alwaysChained, KINDS, type VehicleKind } from '../src/sim/vehicle';
 import { learned } from '../src/learned/pilots';
+import { isRallyCar, type RallyCar } from '../src/sim/rallycars';
 import { rng } from '../src/sim/noise';
 import { netsFrom } from './nets';
 
+/** The rally car that they all drive, or their own vehicle without one: `CAR=tempest`. */
+const car = process.env.CAR as RallyCar | undefined;
+if (car && !isRallyCar(car)) throw new Error(`there is no rally car ${car}`);
 const [map, brains, many = '3', only = '', out] = process.argv.slice(2);
 await initPhysics();
 const track = trackOf(map as MapId);
@@ -44,7 +48,7 @@ function other(from: Ways): Ways {
 
 /** One race. It is null when they had an accident, because a ghost that crashes is no fun to chase, or when it is slower than `most`. */
 function drive(who: number, fit: Fit, seed: number, most: number, ways?: Ways): { time: number; lines: Trace[]; ways: Ways } | null {
-  const race = new Race(track, [], seed, LAPS, undefined, 'carnage', 'rally', undefined, undefined, { who, fit, seed, time: 0 });
+  const race = new Race(track, [], seed, LAPS, undefined, 'carnage', 'rally', undefined, undefined, { who, fit, seed, time: 0, car });
   // As in the game, a crash hurts the engine and the axles.
   race.harm = true;
   if (brains !== 'bots') learned(race, net);
@@ -82,15 +86,15 @@ const whom = only ? only.split(',').map(Number) : CAST.map((_, i) => i);
 for (const who of whom) {
   let top: { time: number; fit: Fit; seed: number } | null = null;
   let [ok, tries] = [0, 0];
-  for (const fit of sets(outfits[who] ?? {}, CAST[who].kind)) for (let seed = 1; seed <= +many; seed++) {
+  for (const fit of car ? [{}] : sets(outfits[who] ?? {}, CAST[who].kind)) for (let seed = 1; seed <= +many; seed++) {
     tries++;
     const got = drive(who, fit, seed, 420);
     if (!got) continue;
     ok++;
     if (!top || got.time < top.time) top = { time: got.time, fit, seed };
-    if (!best || got.time < best.time) best = { who, fit, seed, time: got.time, lines: got.lines, ways: got.ways };
+    if (!best || got.time < best.time) best = { who, fit, ...(car && { car }), seed, time: got.time, lines: got.lines, ways: got.ways };
   }
-  console.log(JSON.stringify({ map, who, kind: CAST[who].kind, best: top && +top.time.toFixed(2), fit: top?.fit, seed: top?.seed, clean: `${ok}/${tries}` }));
+  console.log(JSON.stringify({ map, who, kind: car ?? CAST[who].kind, best: top && +top.time.toFixed(2), fit: top?.fit, seed: top?.seed, clean: `${ok}/${tries}` }));
 }
 for (let i = 0; best && i < +(process.env.TRIES ?? 0); i++) {
   // Two changes at once now and then get it out of a dead end.

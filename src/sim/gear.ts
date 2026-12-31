@@ -1,4 +1,5 @@
 import { fitFrom, type Fit } from './addons';
+import type { RallyCar } from './rallycars';
 
 /** What is bolted to a vehicle for its looks, one thing for each place. The `frame` is another bike, and nobody sees it on anything else. What changes how it drives is in `addons.ts`. */
 export const PARTS_OF = {
@@ -11,7 +12,7 @@ export const PARTS_OF = {
 export type Place = keyof typeof PARTS_OF;
 export type Looks = { [P in Place]?: (typeof PARTS_OF)[P][number] };
 /** Everything that somebody has put on their vehicle: the parts and the add-ons. */
-export type Gear = Looks & Fit;
+export type Gear = Looks & Fit & { /** The rally car that they drive instead. Nobody sends or stores it here, and only a rally looks at it. */ car?: RallyCar };
 /** What a vehicle wears: the parts, and even more chains and spikes on the angriest bots. */
 export type Outfit = Gear & { fury?: boolean };
 export type PartName = (typeof PARTS_OF)[Place][number];

@@ -2,6 +2,7 @@ import laps from '../ghosts/laps.json';
 import type { Fit } from './addons';
 import type { MapId } from './maps';
 import type { Race, Racer } from './race';
+import type { RallyCar } from './rallycars';
 import { add, mul, sub, v3, type Q4, type V3 } from './vec';
 
 /** The fastest race that a bot has driven alone on a map, as `neural/ghosts.ts` has found it. Where everybody was is in the file beside it. */
@@ -9,6 +10,8 @@ export interface Haunt {
   /** Which of the bots it is, as a number in the cast. */
   who: number;
   fit: Fit;
+  /** The rally car that it drove, if it was one. */
+  car?: RallyCar;
   /** How long it took, in seconds of the race. */
   time: number;
   /** The seed of that race. The train and the waves follow from it, so people race with the same one. */

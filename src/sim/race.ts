@@ -34,6 +34,7 @@ import { HEALTHY, Infected, OUTBREAK } from './infected';
 import { Keepers } from './keepers';
 import { addLandmarkColliders, addPropColliders, buildProps, shapeOf, toughOf, woodOf, type Prop } from './props';
 import { Raiders } from './raiders';
+import { RALLY_KIND } from './rallycars';
 import { landing } from './rejoin';
 import { Ragdoll } from './ragdoll';
 import { RIDE } from './ride';
@@ -421,7 +422,8 @@ export class Race {
       const slot = mode === 'rally' ? +person : this.crew ? this.crew.slot[id] : slots.splice(Math.floor((person ? lots : this.rand)() * slots.length), 1)[0];
       const { arena } = track.map;
       const mind = person ? null : this.castOf(id);
-      const kind = mind ? mind.kind : people[id];
+      const car = mode !== 'rally' ? undefined : person ? gears[id]?.car : against?.car;
+      const kind = car ? RALLY_KIND : mind ? mind.kind : people[id];
       const row = Math.floor(slot / 4);
       // Four stand side by side, on one wide road or two on each of two roads.
       const across = (slot % 4) - 1.5;
@@ -435,7 +437,7 @@ export class Race {
       // Infected has its own places, which it hands out before every round.
       const spot = arena && startOf(arena, teamOf(id), (id >> 1) % (FIGHT.size * 2));
       const at = spot ? v3(spot.x, track.heightAt(spot.x, spot.z) + 1.1, spot.z) : this.roadPoint({ ...p, x: p.x + p.tx * on, z: p.z + p.tz * on }, lane, 1.1);
-      const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, spot ? spot.yaw : Math.atan2(p.tx, p.tz), (person ? gears[id] : this.outfitOf(id))?.frame);
+      const vehicle = new Vehicle(RAPIER, this.world, track, kind, at, spot ? spot.yaw : Math.atan2(p.tx, p.tz), (person ? gears[id] : this.outfitOf(id))?.frame, car);
       if (arena) vehicle.lavaAt = (x, z) => this.lavaAt(x, z);
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: teamed(mode) ? PAINT[teamOf(id)] : this.crew ? CREW_PAINT + this.crew.side[id] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
