@@ -1,12 +1,12 @@
 {
   "cauldron": {
-    "who": 6,
+    "who": 7,
     "fit": {
-      "tyres": "soft",
-      "engine": "daredevil"
+      "engine": "daredevil",
+      "tyres": "soft"
     },
     "seed": 5,
-    "time": 172.21666666669583
+    "time": 171.78333333336215
   },
   "canyon": {
     "who": 13,
@@ -33,5 +33,31 @@
     },
     "seed": 1,
     "time": 175.9833333333655
+  },
+  "stormcoast": {
+    "who": 14,
+    "fit": {
+      "engine": "daredevil",
+      "tyres": "soft"
+    },
+    "seed": 5,
+    "time": 135.51666666666662
+  },
+  "runaway": {
+    "who": 15,
+    "fit": {
+      "engine": "tank",
+      "tyres": "soft"
+    },
+    "seed": 1,
+    "time": 216.36666666673096
+  },
+  "carnival": {
+    "who": 4,
+    "fit": {
+      "engine": "daredevil"
+    },
+    "seed": 1,
+    "time": 194.93333333338057
   }
 }
