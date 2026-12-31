@@ -8,7 +8,7 @@ import { hold, limitOf } from './held';
  * How a net holds back on any level below carnage. It lifts off at this much of the top speed of its car, comes to a bend this much faster than the other bots
  * think is safe, which is less than it dares by itself, and saves this much of its boost.
  */
-const HELD = { top: 0.97, bends: 1.15, keep: 0.25 };
+const HELD = { top: 0.95, bends: 1.06, keep: 0.35 };
 
 /** `net` says who drives a bot. Where that is nobody yet, it drives as the bots always did. */
 export function learned(race: Race, net: (r: Racer) => Net | null, who: (r: Racer) => boolean = () => true): void {

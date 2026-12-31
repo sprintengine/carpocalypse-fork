@@ -1,7 +1,7 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { teach } from '../server/brains';
 import type { Bite } from '../src/sim/cast';
-import type { Mode } from '../src/sim/maps';
+import type { MapId, Mode } from '../src/sim/maps';
 import { initPhysics, type Race } from '../src/sim/race';
 import { Friend, gap, HOME, Network, place } from './network';
 
@@ -9,10 +9,10 @@ vi.setConfig({ testTimeout: 120_000 });
 beforeAll(initPhysics);
 
 /** Two friends in a race whose server has the nets, and which racers the nets have driven since the last look. */
-async function online(bots: Bite = 'carnage', mode?: Mode) {
+async function online(bots: Bite = 'carnage', mode?: Mode, map: MapId = mode === 'flags' ? 'ember' : 'canyon') {
   const net = new Network();
   net.limits.teach = teach;
-  const friends = (['jeep', 'bike'] as const).map((kind) => new Friend(net, HOME, kind, 'canyon', bots, mode));
+  const friends = (['jeep', 'bike'] as const).map((kind) => new Friend(net, HOME, kind, map, bots, mode));
   const [a, b] = friends;
   a.link.open();
   net.run(1);
@@ -101,7 +101,7 @@ test('a net takes over from whoever leaves, and lets go when somebody jumps in',
   expect(gap(race.racers[c.you].vehicle.pos, place(c, c.you))).toBeLessThan(4);
 });
 
-test.each([['easy', 'race'], ['medium', 'race'], ['carnage', 'hardcore']] as const)('with %s bots in %s the server leaves the nets out', async (bots, mode) => {
+test.each([['easy', 'race'], ['medium', 'race'], ['carnage', 'flags']] as const)('with %s bots in %s the server leaves the nets out', async (bots, mode) => {
   const { race } = await online(bots, mode);
   expect(race.taught).toBeNull();
 });
@@ -117,6 +117,16 @@ test('in Last One Rolling the nets drive the bots that are left', async () => {
   const drove = look(1);
   expect(drove.size).toBeGreaterThan(0);
   expect(gone.some((r) => drove.has(r.id))).toBe(false);
+});
+
+test('in Hardcore the nets drive where they have practised for it, and the bots of the game elsewhere', async () => {
+  const { look } = await online('carnage', 'hardcore');
+  look(6);
+  expect(look(1).size).toBe(18);
+  const wild = await online('carnage', 'hardcore', 'jungle');
+  wild.look(6);
+  expect(wild.race.time).toBeGreaterThan(0);
+  expect(wild.look(1).size).toBe(0);
 });
 
 test('in Convoy the nets drive the bots of all four teams', async () => {
