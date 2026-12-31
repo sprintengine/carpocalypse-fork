@@ -10,9 +10,12 @@ p.add_argument('--long', type=int, default=256); p.add_argument('--rounds', type
 p.add_argument('--rate', type=float, default=3e-4); p.add_argument('--gamma', type=float, default=0.993)
 p.add_argument('--minutes', type=float, default=1e9, help='stops after so many minutes'); p.add_argument('--crowd', type=int, default=0, help='how many of three races have traffic'); p.add_argument('--wide', type=int, default=192); p.add_argument('--steps', type=float, default=4e7, help='the rate falls to a tenth over so many decisions')
 p.add_argument('--live', default=os.environ.get('NEURAL_LIVE'), help='a folder where the page with the graph reads every round'); p.add_argument('--game', default='race', help='which game this is practice for. Only the graph uses it')
+p.add_argument('--sees', type=int, default=212); p.add_argument('--shy', type=float, default=0, help='how much it holds back from the buttons at first, for one that corrects another driver')
+p.add_argument('--spread', type=float, default=-0.5); p.add_argument('--least', type=float, default=-1.4)
+p.add_argument('--anchor', type=float, default=0, help='what it costs to change what another driver wants, for one that corrects it'); p.add_argument('--batch', type=int, default=2048)
 a = p.parse_args()
-SEES, DOES, LAM, CLIP, EPOCHS, BATCH = 210, 6, 0.95, 0.2, 5, 2048
-LEAST = -1.4  # It never stops trying things out altogether.
+SEES, DOES, LAM, CLIP, EPOCHS, BATCH = a.sees, 6, 0.95, 0.2, 5, a.batch
+LEAST = a.least  # It never stops trying things out altogether.
 NAMES = a.map.split(',') + a.kind.split(',')
 KINDS = a.kind.split(','); MOST = max(KINDS, key=KINDS.count)
 WHO = MOST if KINDS.count(MOST) * 2 > len(KINDS) else 'all'  # who this practice is for, if it is for one vehicle
@@ -30,7 +33,8 @@ def run(net, x):
     return x @ net[-1]['w'].T + net[-1]['b']
 
 zeros = lambda t: jax.tree.map(jnp.zeros_like, t)
-params = {'pi': mlp([SEES, a.wide, 128, DOES], 0.01), 'v': mlp([SEES, 256, 256, 1], 1.0), 'spread': jnp.full(2, -0.5)}
+params = {'pi': mlp([SEES, a.wide, 128, DOES], 0.01), 'v': mlp([SEES, 256, 256, 1], 1.0), 'spread': jnp.full(2, a.spread)}
+params['pi'][-1]['b'] = params['pi'][-1]['b'].at[2:].set(-a.shy)
 state = {'params': params, 'm': zeros(params), 'u': zeros(params), 't': 0, 'mean': np.zeros(SEES), 'var': np.ones(SEES), 'count': 1e-4, 'made': 0, 'hours': 0.0, 'round': 0}
 SAVE = f'{a.keep}/state.npz'
 if os.path.exists(SAVE):
@@ -84,7 +88,8 @@ def loss(params, x, act, odd, adv, ret, ent):
     v = run(params['v'], x)[:, 0]
     # The wheel cannot turn further than all the way, so there is no use in asking for much more.
     far = (jnp.maximum(jnp.abs(out[:, :2]) - 1.2, 0) ** 2).mean()
-    return -gain - ent * many + 0.5 * jnp.square(v - ret).mean() + 0.05 * far, (odd - new).mean()
+    tie = jnp.square(out[:, :2]).mean() + 0.1 * on.mean()
+    return -gain - ent * many + 0.5 * jnp.square(v - ret).mean() + 0.05 * far + a.anchor * tie, (odd - new).mean()
 
 @jax.jit
 def epoch(params, m, u, t, data, order, rate, ent):
@@ -112,7 +117,7 @@ def take(g, *shape):
     if len(b) < size: raise SystemExit('a gym has stopped')
     return np.frombuffer(b, np.float32).reshape(shape)
 
-pace = a.rate
+pace = a.rate; tally = {}
 began = last = time.time(); log = open(f'{a.keep}/log.jsonl', 'a')
 dump(f'{a.keep}/history-{state["round"]:05d}.json')
 for _ in range(a.rounds):
@@ -150,6 +155,12 @@ for _ in range(a.rounds):
     now = time.time(); state['hours'] += (now - last) / 3600
     row = {'round': state['round'], 'made': state['made'], 'hours': round(state['hours'], 4), 'pace': round(float(sums[0] / sums[1]), 2), 'falls_per_km': round(float(sums[2] / max(1, sums[0]) * 1000), 2),
            'each': {n: [round(float(q[0] / max(1, q[1])), 1), round(float(q[2] / max(1, q[0]) * 1000), 2)] for n, q in zip(NAMES, each) if q[1] > 0}, 'driven_h': round(float(sums[1] / 3600), 3), 'kl': round(float(kl), 4), 'rate': round(pace, 6), 'spread': np.exp(np.asarray(state['params']['spread'])).round(2).tolist(), 'fits': round(float(1 - np.var(ret - v[:, :-1]) / np.var(ret)), 2), 'sim_s': round(mid - last, 2), 'learn_s': round(now - mid, 2)}
+    if a.game != 'race' and 'hand' in KINDS:
+        # An arena: points, seconds and falls into the lava, of those who practise and of the others.
+        keep_ = {k: 0.95 * tally.get(k, 0) + q for k, q in zip(NAMES, each.astype(float))}; tally.update(keep_)
+        per = lambda k, i: float(tally[k][i] / max(1, tally[k][1]) * 60)
+        for k in ('pace', 'falls_per_km', 'each'): row.pop(k)
+        row.update(score=round(100 * per('trained', 0) / max(0.1, per('hand', 0)), 1), points=[round(per('trained', 0), 1), round(per('hand', 0), 1)], lava=[round(per('trained', 2), 2), round(per('hand', 2), 2)], maps={k: round(per(k, 0), 1) for k in NAMES[:MAPS]})
     last = now
     log.write(json.dumps(row) + '\n'); log.flush(); show(row)
     if state['round'] % 10 == 0: print(json.dumps(row).replace('"', ''), flush=True)

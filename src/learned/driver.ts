@@ -11,7 +11,7 @@ export const HOLD = 4;
 const EYES = [6, 12, 20, 30, 42, 56, 72, 90, 110, 135, 165];
 const OTHERS = 5;
 const THINGS = 3;
-export const SEES = 78 + EYES.length * 8 + OTHERS * 7 + THINGS * 3;
+export const SEES = 78 + EYES.length * 8 + OTHERS * 7 + THINGS * 3 + 2;
 /** The wheel, the pedals, the handbrake, the boost, the special move and the bomb. */
 export const DOES = 6;
 
@@ -74,8 +74,8 @@ export class Net {
 interface Ways { aim(r: Racer, s: number): Sample; missed(r: Racer): void; leap(r: Racer): unknown; safe(r: Racer): number }
 export const waysOf = (race: Race): Ways => (race as unknown as { bots: Ways }).bots;
 
-/** Everything that the driver knows, as the car sees it. `temper` is how much it likes to hit others, and `sly` how much it likes traps, both from 0 to 1. */
-export function look(race: Race, r: Racer, last: ArrayLike<number>, out: Float32Array, temper = 0, sly = 0): void {
+/** Everything that the driver knows, as the car sees it. `temper` is how much it likes to hit others, and `sly` how much it likes traps, both from 0 to 1. `level` is how little it holds back, and `may` how fast it may drive then. */
+export function look(race: Race, r: Racer, last: ArrayLike<number>, out: Float32Array, temper = 0, sly = 0, level = 1, may = Infinity): void {
   const ways = waysOf(race);
   ways.missed(r);
   const v = r.vehicle;
@@ -165,6 +165,7 @@ export function look(race: Race, r: Racer, last: ArrayLike<number>, out: Float32
   const bomb = r.armed ? undefined : placesOf(race.track).find((o) => o.what === 'bomb' && o.s - r.s > 0 && o.s - r.s < 70 && Math.abs(o.y - pos.y) < 12 && ways.aim(r, o.s) === race.track.sampleAt(o.route, o.s));
   put(bomb ? 1 : 0); put(bomb ? (bomb.lane - across) / 5 : 0);
   put(v.stalled ? -1 : v.heat);
+  put(1 - level); put(may === Infinity ? 0 : (may - v.speed) / 10);
   if (n !== SEES) throw new Error(`It sees ${n} things`);
 }
 
