@@ -522,6 +522,8 @@ function mind(now: number): void {
   // Wait! still counts when the room has forgotten it, which happens after a long break of the connection.
   if (changing() || (current === 'results' && waits)) return hold();
   const l = menu.lobby;
+  // Whoever is in the room says there themselves when they are ready.
+  if (current === 'menu' && menu.screen === 'room' && l && !l.ready[l.you]) return hold();
   if ((current !== 'results' && !(current === 'race' && detained)) || !link || l?.match !== null || l.racing || !l.holds?.[l.you]) return;
   link.hold(false);
   detained = false;

@@ -871,6 +871,8 @@ export class Room {
     }
     if (!this.race) {
       if (this.drop((p) => !p.send && now - p.lostAt > PLACE)) this.tellRoom();
+      // Whoever comes later begins as before the first race.
+      if (!this.size) this.dueAt = null;
       this.countVotes();
       const late = this.players.filter((p) => now >= p.drivesTo);
       for (const p of late) Object.assign(p, { holds: false, drivesTo: Infinity });

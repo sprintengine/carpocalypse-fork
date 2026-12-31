@@ -268,6 +268,18 @@ test('whoever comes back while a race is on is waited for after it, however long
   expect(a.room().holds).toEqual([false, true]);
 });
 
+test('once everybody has gone, whoever comes back is not hurried into a race', () => {
+  const { h, people: [a], run, race } = after(1);
+  const room = h.rooms.get('MUM')!;
+  const { token } = room['players'][0];
+  h.lost(a.send);
+  run(25);
+  room.join(a.send, 'jeep', token, () => 'new');
+  run(120);
+  expect(race()).toBeNull();
+  expect(a.room()).toMatchObject({ left: null, holds: [false] });
+});
+
 test('everybody sees all who hold the party up, also when their connection goes', () => {
   const { h, people: [a, b, c], run } = after(3);
   b.ask({ t: 'back' });
