@@ -56,7 +56,7 @@ test('on hard the nets drive as well, with the same add-ons as in carnage, but h
   const wild = await online('carnage');
   expect(race.fits.slice(2).every((fit) => fit.body)).toBe(true);
   expect(race.fits).toEqual(wild.race.fits);
-  // They lift off when they come close to their top speed, and brake for a bend before a net would.
+  // They lift off long before they reach their top speed. Nobody makes them brake for a bend, because that is what they never practised.
   const r = race.racers.find((o) => o.bot && o.vehicle.kind === 'jeep')!;
   const bots = race['bots'];
   const seen = (safe: number, speed: number) => {
@@ -73,7 +73,7 @@ test('on hard the nets drive as well, with the same add-ons as in carnage, but h
   };
   const { vmax } = r.vehicle.spec;
   expect(seen(99, vmax * 0.99)).toMatchObject({ throttle: 0, boost: false });
-  expect(seen(20, 30)).toMatchObject({ throttle: 0, boost: false, brake: 1 });
+  expect(seen(20, vmax * 0.86)).toMatchObject({ throttle: 0, boost: false, brake: 0 });
 });
 
 test('a net takes over from whoever leaves, and lets go when somebody jumps in', async () => {
