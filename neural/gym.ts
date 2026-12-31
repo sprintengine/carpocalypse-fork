@@ -9,7 +9,7 @@ import { DT, initPhysics, Race, type Racer } from '../src/sim/race';
 import { v3 } from '../src/sim/vec';
 import { Vehicle, type VehicleKind } from '../src/sim/vehicle';
 import type { RallyCar } from '../src/sim/rallycars';
-import { heldAt, hold, limitOf, type Held } from '../src/learned/held';
+import { heldAt, hold, limitOf, type Held } from './held';
 import { FALL, judge } from './style';
 import { act, DOES, HOLD, look, Net, SEES, waysOf } from '../src/learned/driver';
 

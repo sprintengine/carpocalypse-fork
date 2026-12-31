@@ -3,7 +3,6 @@ import type { Heist } from '../sim/heist';
 import type { Race, Racer } from '../sim/race';
 import type { Tank } from '../sim/tank';
 import { DOES, HOLD, look, SEES, type Net } from './driver';
-import { hold, type Held } from './held';
 
 const TANK = 10;
 export const SEES_HEIST = SEES + 9 + TANK * 3 + 12;
@@ -66,8 +65,8 @@ export function correct(r: Racer, own: ArrayLike<number>, a: ArrayLike<number>):
   c.bomb = on(5);
 }
 
-/** How it holds back on hard. */
-const HELD: Held = { top: 0.9, bends: 99, keep: 0.5 };
+/** Below carnage they save this much of their boost. */
+const KEEP = 0.25;
 
 /** `net` says who corrects a bot. Where that is nobody yet, it drives as the bots of the game always did. */
 export function corrected(race: Race, net: (r: Racer) => Net | null, who: (r: Racer) => boolean = () => true): void {
@@ -89,8 +88,7 @@ export function corrected(race: Race, net: (r: Racer) => Net | null, who: (r: Ra
       for (let i = 0; i < DOES; i++) did[i] = i < 2 ? Math.max(-2, Math.min(2, a[i])) : a[i] > 0 ? 1 : 0;
       correct(r, own, did);
     } else correct(r, own, [did[0], did[1], did[2], did[3], 0, 0]);
-    // Below carnage it lifts off early and saves its boost.
-    if (race.bite !== 'carnage') hold(r, r.vehicle.spec.vmax * HELD.top, HELD);
+    if (race.bite !== 'carnage' && r.fuel < KEEP) r.controls.boost = false;
     return true;
   };
 }
