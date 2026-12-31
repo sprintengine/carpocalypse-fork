@@ -136,6 +136,7 @@ export interface Cabin {
 const GLASS = '#0c0f13';
 const mix = (a: XYZ, b: XYZ, t: number): XYZ => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export function cabin(k: Kit, c: Cabin, paint: string, posts = paint): void {
+  inside(k, c);
   const steps = [0, 0.35, 0.7, 1];
   /** A row from the left edge to the middle. `bow` lifts or pushes the middle out. */
   const row = ([x, y, z]: XYZ, up: number, out: number): XYZ[] => steps.map((t) => [x * (1 - t), y + up * (1 - (1 - t) ** 2), z + out * (1 - (1 - t) ** 2)]);
@@ -174,6 +175,16 @@ export function cabin(k: Kit, c: Cabin, paint: string, posts = paint): void {
     pane(c.end, c.post - 0.05);
     pane(c.post + 0.05, c.screen[2] - 0.12);
   }
+}
+
+/** What the driver sees around the bonnet: the dashboard, the wheel, the doors and the wall in front of the engine. */
+function inside(k: Kit, { screen: [w, y, z], foot }: Cabin): void {
+  k.box([w * 2, 0.75, 0.04], [0, y - 0.4, z - 0.02], DARK, 'matte', [0, 0, 0], 0);
+  k.box([w * 1.94, 0.1, 0.34], [0, y - 0.085, z - 0.16], '#1b1b1e', 'matte', [0.12, 0, 0], 0.04);
+  k.box([0.34, 0.07, 0.16], [0.3, y - 0.035, z - 0.24], '#101012', 'matte', [0.12, 0, 0], 0.03);
+  k.add(new THREE.TorusGeometry(0.17, 0.016, sides(6), sides(24)), '#232326', 'matte', mat([0.3, y - 0.07, z - 0.42], [0.35, 0, 0]));
+  for (const a of [0, 2.1, 4.2]) k.box([0.03, 0.17, 0.012], [0.3 + Math.sin(a) * 0.085, y - 0.07 - Math.cos(a) * 0.08, z - 0.42 + Math.cos(a) * -0.029], '#8f8a84', 'metal', [0.35, 0, a], 0);
+  for (const s of [1, -1]) k.box([0.03, 0.62, z - foot[2]], [s * (w - 0.03), y - 0.36, (z + foot[2]) / 2], '#1b1b1e', 'matte', [0, 0, 0], 0);
 }
 
 /** A flat patch of paint on the side of a car, between corners given as `[z, y]`, in the order in which they go round. */
