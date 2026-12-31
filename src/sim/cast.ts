@@ -7,7 +7,7 @@ export const BITES: Bite[] = ['easy', 'medium', 'hard', 'carnage'];
 /** How many steps each level is above the easiest one. */
 export const STEPS: Record<Bite, number> = { easy: 0, medium: 1, hard: 2, carnage: 3 };
 /** How close to the limit of their car bots drive at best. It is the same car as that of a person on every level. */
-export const TOP: Record<Bite, number> = { easy: 0.94, medium: 0.99, hard: 0.995, carnage: 1 };
+export const TOP: Record<Bite, number> = { easy: 0.92, medium: 0.998, hard: 0.999, carnage: 1 };
 /** On these levels the bots of a race drive with what they have learned. */
 export const learns = (bite: Bite): boolean => STEPS[bite] > 1;
 /** Only on these levels bots have any add-ons. On the others they drive stock vehicles. */
