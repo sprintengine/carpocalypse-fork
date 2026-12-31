@@ -15,7 +15,7 @@ export interface RallySpec extends Spec {
   hold: number;
   /** How much further the front wheels turn than those of the others. */
   lock: number;
-  /** What the brakes can do, in m/s². Whoever drives with a key can only brake all the way, so on slippery ground they stop short of locking the wheels, at `bite` of what the tyres hold. */
+  /** What the brakes can do, in m/s². Whoever drives with a key can only brake all the way, so on slippery ground they stop short of locking the wheels, at `BITE` of what the tyres hold. */
   brake: number;
 }
 export const BITE = 0.8;
