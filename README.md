@@ -166,7 +166,7 @@ drive further from the limit, wait for you when they are ahead, ram only when it
 use their boost as soon as they can, except near trees, bumpers and disasters and in Tanker Heist, and in a plain race keep most of their special moves for a few rivals.
 
 Under the maps you pick how hard the bots play: Easy, Medium, Hard or Carnage. A party does that where it picks its games.
-Medium and Hard lie between the other two in how close to the limit the bots drive, how soon they use their boost, bombs and special moves, and how easily they ram somebody or want revenge. In a plain race and in Last One Rolling
+Medium and Hard lie between the other two in how close to the limit the bots drive, how soon they use their boost, bombs and special moves, and how easily they ram somebody or want revenge. In a plain race, in Last One Rolling and in Convoy
 the bots of Hard and Carnage drive with what they have learned. On Hard they brake sooner and save some of their boost (`src/learned/pilots.ts`).
 `neural/levels.ts` races the levels against the clock on every map.
 

@@ -1,6 +1,6 @@
 # Bots that learned by themselves
 
-Small neural networks that learned to race by trial and error. In a race against bots on Carnage, and in Last One Rolling, they drive all nineteen: one net for each vehicle on each of the
+Small neural networks that learned to race by trial and error. In a race against bots on Carnage, and in Last One Rolling and Convoy, they drive all nineteen: one net for each vehicle on each of the
 seven race maps, in `src/learned/brains/`. The four characters of a vehicle share its net, and it is told who is at the wheel: how much temper they have, how sly
 they are, and what is fitted to their vehicle. Online the server drives them in the same way. Easy games and the other modes keep the bots of `src/sim/bots.ts`.
 
