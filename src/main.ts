@@ -584,7 +584,7 @@ menu.onTick = (left) => {
 const say = (text: string): void => document.querySelectorAll('.note').forEach((n) => (n.textContent = text));
 
 const padMenu = new PadMenu(input.pad, menu, plate);
-/** A phone turns its screen off when nobody touches it, so this keeps it on with a gamepad or with friends. */
+/** A phone turns its screen off when nobody touches it, so this keeps it on with a gamepad, with friends, or while somebody steers by tilting it. */
 let awake: Promise<WakeLockSentinel | null> | null = null;
 function keepAwake(on: boolean): void {
   if (on === !!awake || !navigator.wakeLock) return;
@@ -1038,6 +1038,20 @@ addEventListener('pointerup', (e) => {
   if (phone && e.pointerType === 'touch' && !document.fullscreenElement) sideways();
 }, true);
 
+// Safari and some others let the game know how the phone is held only after the player says so, and ask only after a tap.
+addEventListener('click', (e) => {
+  if ((e.target as Element).closest('#menu button, #results button')) input.tilt.ask();
+}, true);
+
+/** In the first few races the loading screen shows how to steer. */
+const LESSONS = 3;
+function showHow(): void {
+  const had = Number(localStorage.getItem('lessons')) || 0;
+  const now = input.tilt.live && !input.pad.on && had < LESSONS;
+  $('#how').hidden = !now;
+  if (now) localStorage.setItem('lessons', String(had + 1));
+}
+
 /** Phones that allow it are held sideways. The others show a message until they are turned. */
 function sideways(): void {
   if (installed) return;
@@ -1123,6 +1137,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   mark();
   menu.group.visible = false;
   hud.begin(race, stage.id);
+  showHow();
   acc = 0;
   finishAt = emptyAt = 0;
   paid = hurried = false;
@@ -1635,7 +1650,7 @@ function frame(now: number): void {
   if (current === 'menu' && menu.screen !== 'home') menu.count(performance.now());
   // The press that starts a race must not drop a bomb in it.
   if (current === 'race' && was !== 'race') input.pad.hits.clear();
-  keepAwake((input.pad.on || (phone && !!link)) && !document.hidden);
+  keepAwake((input.pad.on || (phone && (!!link || (input.tilt.live && current === 'race')))) && !document.hidden);
   sound.music.play(current === 'menu' ? menu.screen : current, RACES[stage.id], link && raceSeed);
   const landing = inFront();
   // A race alone waits behind the loading screen, and while the settings are open, and its picture stands still behind them.

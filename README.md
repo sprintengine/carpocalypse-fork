@@ -362,13 +362,13 @@ On the bike the yard offers the ways to ride from `src/sim/ride.ts`. The game it
 
 | | Keyboard | Gamepad | Phone |
 | --- | --- | --- | --- |
-| Go and brake | Up and Down, or W and S | Triggers | The gas is always down. The brake is on the left |
-| Steer | Left and Right, or A and D | Left stick, or D-pad left and right | Press anywhere without a button and swipe left or right |
+| Go and brake | Up and Down, or W and S | Triggers | The pedals on the left |
+| Steer | Left and Right, or A and D | Left stick, or D-pad left and right | Tilt it left or right |
 | Handbrake | Space | B | The red lever above the brake |
 | Your own boost, while held | Shift | LB | Tap twice beside the buttons and hold, or the blue pedal on the right |
 | Drop a bomb | E | A | The bomb beside the boost |
 | Special move | Q | X | The ring with a picture, above the boost |
-| Look behind, while held | C | Y | Only without the automatic gas |
+| Look behind, while held | C | Y | |
 | Change the camera | F | Click the right stick | |
 | See everybody's place and ping, while you hold it | Tab | View | The bars at the top right, online |
 | Look around, while held | | Right stick | |
@@ -377,8 +377,10 @@ On the bike the yard offers the ways to ride from `src/sim/ride.ts`. The game it
 
 The camera can be behind the vehicle, far behind, on the bonnet or the handlebars, where the driver's eyes are, or close behind. It stays there for the next race. It goes behind by itself while the vehicle is on its roof or the driver has been thrown out. The right stick looks the way that it points, so right is right and down is behind.
 
-On a phone, steer with the right thumb while the left one brakes, and with the left thumb while the right one boosts or attacks. Automatic gas in the settings can be turned off. Then there is a pedal for
-the gas, all the pedals are on the left, and a wheel is on the right.
+A phone or a tablet steers like the wheel of a car: whichever side goes down is the way that it turns, however far the screen leans back. Steering in the settings changes that to swiping, left or right from
+wherever a thumb lands, and then a see-through wheel shows until somebody steers. It also says how far you have to tilt. An iPhone, an iPad and some other browsers ask once whether the game may know how it is held, after the first tap on
+a button of the menu. Until somebody allows it, and on a screen that does not know how it is held, swiping steers. In the first three races the loading screen shows how to tilt. Automatic gas in the settings holds the gas down
+all the time, and then there is no pedal for it.
 
 The settings have three pages: your name and the volume of the music and of everything else, the graphics, and the keys and buttons for
 everything in this table except the settings themselves. A race alone waits while they are open. A race with friends goes on.
@@ -454,6 +456,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
   `src/render/sun.ts` draws the shadows, in one picture or in a near and a far one. `film.ts` adds what a camera does, such as glow,
   light beams, bounced light and motion blur. Phones do not load `film.ts` unless somebody turns one of those on.
 - `src/padmenu.ts` works the menus with a gamepad, and `src/focus.ts` says where the stick goes next.
+- `src/tilt.ts` turns how a phone is held into steering.
 - `src/settings.ts` is the settings page. `src/bindings.ts` says which key and button does what, and `src/volume.ts` how loud
   things are. Only the player's own device keeps all of this.
 - `src/net/` connects friends. The server runs the whole race with the bots and decides the places. Each person's device

@@ -57,7 +57,6 @@ export const TEXT = {
     results: 'Who won?',
     // The buttons on a phone, for people who cannot see their pictures
     reset: 'Back to the road',
-    behind: 'Look behind',
     bomb: 'Drop a bomb',
     move: 'Special move',
     // After a race
@@ -76,6 +75,9 @@ export const TEXT = {
     sounds: 'Sounds',
     graphics: 'Graphics',
     showFps: 'Show FPS',
+    tiltToSteer: 'Tilt to steer',
+    steering: 'Steering',
+    sharp: 'Sensitivity',
     autoGas: 'Automatic gas',
     damage: 'Crash damage',
     blood: 'Blood',
@@ -457,6 +459,13 @@ export const TEXT = {
       ultra: { name: 'Ultra', about: 'Weak graphics cards will choke' },
       extreme: { name: 'Extreme', about: 'Only for monster graphics cards' },
       custom: { name: 'Custom', about: 'You break it, you fix it' },
+    },
+    steering: {
+      tilt: { name: 'Tilt', about: 'Tilt your phone or tablet to steer' },
+      swipe: { name: 'Swipe', about: 'Swipe left or right to steer' },
+      /** The phone does not let the game know how it is held. */
+      refused: 'Your browser blocks motion, so swipe for now. To tilt, allow motion for this site or open the game again',
+      unknown: 'No sign of a motion sensor, so swipe to steer',
     },
     harm: {
       off: { name: 'Off', about: 'Nothing bends and trees stay up. It drives like it always did' },
