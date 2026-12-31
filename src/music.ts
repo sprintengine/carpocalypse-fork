@@ -36,6 +36,9 @@ export const RACES = {
   dunes: ['dusty-recklessness', 'chugging-syncopated-riffs'],
   scrapyard: ['pressurized-frame', 'digital-necrosis', 'chugging-syncopated-riffs'],
   ember: ['digital-necrosis', 'pressurized-frame'],
+  turini: ['frantic-descent-two', 'sinister-slide', 'pressurized-frame'],
+  vargasen: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2'],
+  dunesea: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs'],
   // The test yard is quiet, so that people hear the tyres and the engine.
   yard: [],
 } satisfies Record<MapId, Track[]>;

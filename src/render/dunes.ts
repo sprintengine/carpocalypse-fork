@@ -25,7 +25,7 @@ const GROUND = rib(0, 1)[0][0][1] + 2;
 const WIND = [0.86, -0.51] as const;
 
 /** Sand with ripples, worn tracks, the cracked clay of the dry river, the paving of the temple, and cliffs in layers. */
-export function dunesGround(track: Track): TileLook {
+export function dunesGround(track: Track, kinds: (x: number, z: number) => [bed: number, stone: number, bones: number, none: number] = dunesAt, /** The heights between which the sand gets lighter. */ [low, high] = [13, 33]): TileLook {
   const { nx, nz, cell, halfX, halfZ } = track.world;
   const { heights } = track;
   const row = nz + 1;
@@ -36,12 +36,12 @@ export function dunesGround(track: Track): TileLook {
     let round = 0;
     for (const [a, b] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]]) round += at(ix + a, iz + b) / 8;
     const k = ix * row + iz;
-    data.set(dunesAt(ix * cell - halfX, iz * cell - halfZ), k * 4);
+    data.set(kinds(ix * cell - halfX, iz * cell - halfZ), k * 4);
     data[k * 4 + 3] = heights[k] - round;
   }
   const n = (v: number): string => v.toFixed(3);
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
-  mat.customProgramCacheKey = () => 'dunes';
+  mat.customProgramCacheKey = () => `dunes${low} ${high}`;
   mat.onBeforeCompile = (s) => {
     s.uniforms.uT = clock;
     s.vertexShader = s.vertexShader
@@ -62,7 +62,7 @@ export function dunesGround(track: Track): TileLook {
         // Small ripples and wide ones, which bend a little and are missing here and there.
         float bent = (fb(p * 0.16) - 0.5) * 7.0 + (n1 - 0.5) * 1.6;
         float small1 = ripple(dot(p, WIND) * 1.25 + bent) * smoothstep(0.34, 0.56, fb(p * 0.11 + 3.0)), wide = ripple(dot(p, WIND + vec2(0.12, 0.2)) * 0.22 + bent * 0.35);
-        vec3 col = mix(vec3(0.83,0.60,0.36), vec3(0.95,0.74,0.47), clamp(n1 * 0.35 + big * 0.65 + (vW.y - 13.0) * 0.05, 0.0, 1.0)) * (1.0 + dSand.w * 0.22) * hSand;
+        vec3 col = mix(vec3(0.83,0.60,0.36), vec3(0.95,0.74,0.47), clamp(n1 * 0.35 + big * 0.65 + (vW.y - ${low.toFixed(1)}) * ${n(1 / (high - low))}, 0.0, 1.0)) * (1.0 + dSand.w * 0.22) * hSand;
         // The sides that look away from the sun are blue and violet, and the crests are bright, so that dunes can be read from far away.
         float sun = dot(normalize(up * vec3(1.7, 1.0, 1.7)), vec3(${SUN_DIR.toArray().map(n).join()}));
         float lee = smoothstep(0.50, 0.12, sun), crest = smoothstep(0.22, 0.75, vKind.w);
@@ -767,10 +767,10 @@ export function dunesAir(track: Track, phone: boolean): THREE.Group {
   for (let i = 0; i < 9000 && at.length < (phone ? 40 : 90) * 4; i++) {
     const [x, z] = [(r() * 2 - 1) * (halfX - 50), (r() * 2 - 1) * (halfZ - 50)];
     const y = track.heightAt(x, z);
-    if (arena!.kind(x, z) === 'wall' || y < GROUND + 2.2) continue;
+    if (arena ? arena.kind(x, z) === 'wall' || y < GROUND + 2.2 : track.maskAt(x, z, 0) > 0) continue;
     // A crest is higher than the ground on both sides of it, also a few metres away.
     const over = (d: number): number => y - (track.heightAt(x + WIND[0] * d, z + WIND[1] * d) + track.heightAt(x - WIND[0] * d, z - WIND[1] * d)) / 2;
-    if (over(5) < 0.5 || arena!.ramps.some((q) => hypot(q.x - x, q.z - z) < 22)) continue;
+    if (over(5) < 0.5 || arena?.ramps.some((q) => hypot(q.x - x, q.z - z) < 22)) continue;
     let near = false;
     for (let k = 0; k < at.length && !near; k += 4) near = hypot(at[k] - x, at[k + 2] - z) < 5;
     if (!near) at.push(x, y, z, 9 + r() * 9);

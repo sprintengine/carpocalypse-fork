@@ -4,6 +4,7 @@ import { canyon } from './canyon';
 import { carnival } from './carnival';
 import { cauldron } from './cauldron';
 import { dunes } from './dunes';
+import { dunesea } from './dunesea';
 import { ember } from './ember';
 import { frost } from './frost';
 import { gulch } from './gulch';
@@ -12,6 +13,8 @@ import { runaway } from './runaway';
 import { scrapyard } from './scrapyard';
 import { snowpark } from './snowpark';
 import { stormcoast } from './stormcoast';
+import { turini } from './turini';
+import { vargasen } from './vargasen';
 import type { MapData } from './map';
 import { yard } from './yard';
 
@@ -29,6 +32,9 @@ export const MAPS = {
   gulch,
   dunes,
   scrapyard,
+  turini,
+  vargasen,
+  dunesea,
   yard,
 } satisfies Record<string, MapData>;
 

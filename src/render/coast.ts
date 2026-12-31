@@ -247,7 +247,7 @@ export function coastPiste(track: Track): THREE.Group {
 }
 
 /** The lines on the coast road. They are strips of their own, because the corners of the ground are too far apart for a sharp line. */
-export function coastLines(track: Track): THREE.Group {
+export function coastLines(track: Track, { ways = 'main', edges = true, middle = '#ffc14d', on = () => true }: { /** Which roads have any, by the beginning of their names. */ ways?: string; edges?: boolean; middle?: string; /** Where the road is not covered by anything. */ on?: (p: Sample) => boolean } = {}): THREE.Group {
   const group = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -14 });
   mat.customProgramCacheKey = () => 'coastlines';
@@ -259,10 +259,10 @@ export function coastLines(track: Track): THREE.Group {
       // The paint is worn, but never gone, because it shows people the way in the dusk.
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a = (0.55 + 0.45 * smoothstep(0.36, 0.52, texture2D(uTile, vW.xz * 0.055).r)) * (1.0 - smoothstep(170.0, 240.0, length(vViewPosition)));');
   };
-  const taken = (p: Sample, x: number, z: number): boolean => track.routes.some((r) => !r.name.startsWith('main') && r.samples.some((q) => q.solid && !q.deck && Math.abs(q.y - p.y) < 2 && Math.abs(q.x - x) < 8 && Math.hypot(q.x - x, q.z - z) < q.half + 0.3));
+  const taken = (p: Sample, x: number, z: number): boolean => track.routes.some((r) => !r.name.startsWith(ways) && r.samples.some((q) => q.solid && !q.deck && Math.abs(q.y - p.y) < 2 && Math.abs(q.x - x) < 8 && Math.hypot(q.x - x, q.z - z) < q.half + 0.3));
   const CHUNK = 60;
   for (const r of track.routes) {
-    if (!r.name.startsWith('main')) continue;
+    if (!r.name.startsWith(ways)) continue;
     for (let from = 0; from < r.samples.length - 1; from += CHUNK) {
       const [pos, col, idx]: number[][] = [[], [], []];
       const strip = (lane: (p: Sample) => number, wide: number, colour: THREE.Color, on: (p: Sample, i: number) => boolean): void => {
@@ -281,13 +281,13 @@ export function coastLines(track: Track): THREE.Group {
           last = n;
         }
       };
-      const [pale, yellow] = [new THREE.Color('#dfe6e2'), new THREE.Color('#ffc14d')];
-      for (const side of [-1, 1]) {
+      const [pale, yellow] = [new THREE.Color('#dfe6e2'), new THREE.Color(middle)];
+      for (const side of edges ? [-1, 1] : []) {
         const lane = (p: Sample): number => side * (p.half - 0.55);
         strip(lane, 0.17, pale, (p) => p.solid && !taken(p, p.x - p.tz * lane(p), p.z + p.tx * lane(p)));
       }
       const dash = Math.max(1, Math.round(4 / r.step));
-      strip(() => 0, 0.13, yellow, (p, i) => p.solid && i % (dash * 3) <= dash);
+      strip(() => 0, 0.13, yellow, (p, i) => p.solid && on(p) && i % (dash * 3) <= dash);
       if (!idx.length) continue;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
