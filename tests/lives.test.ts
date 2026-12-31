@@ -165,10 +165,10 @@ for (const [what, map] of [['wreck', 'canyon'], ['lava', 'cauldron']] as const) 
     if (lives(server)[1]) hurt[what](server, 1);
     net.run(after);
     expect(lives(server)[1]).toBe(0);
-    const { falls } = server.racers[1];
     b.hidden = false;
     net.run(1.2);
-    expect([server.racers[1].falls, server.racers[1].outAt]).toEqual([falls, null]);
+    // The news that wakes the page may be from just before the accident, and then its count starts there again. The life is gone all the same, and only once: a second one would put them out.
+    expect([lives(server)[1], server.racers[1].outAt]).toEqual([0, null]);
     agree(net, a, b);
   });
 
@@ -181,11 +181,11 @@ for (const [what, map] of [['wreck', 'canyon'], ['lava', 'cauldron']] as const) 
     const server = serverOf(net);
     for (const r of server.racers.slice(2)) hurt[what](server, r.id);
     net.run(0.2);
+    expect(server.racers.slice(2).every((r) => down(server, r.id))).toBe(true);
     c.link.jump();
     net.run(0.1);
     expect(c.race).not.toBeNull();
-    const { falls } = server.racers[c.you];
-    expect([falls, down(server, c.you)]).toEqual([1, true]);
+    expect(server.racers[c.you].falls).toBe(1);
     net.run(1.2);
     expect([server.racers[c.you].falls, lives(server)[c.you], server.racers[c.you].outAt]).toEqual([1, 0, null]);
   });

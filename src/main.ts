@@ -69,7 +69,7 @@ import { moveOf } from './sim/moves';
 import { teach } from './learned/teach';
 import { gearOf, type Gear, type Outfit } from './sim/gear';
 import { keepAnyway } from './storage';
-import { DT, initPhysics, Race } from './sim/race';
+import { DT, initPhysics, Race, READY } from './sim/race';
 import { racing } from './sim/out';
 import { newSeed } from './sim/weather';
 import { lastOf } from './sim/last';
@@ -1091,7 +1091,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   if (!friends) late = [];
   mark();
   menu.group.visible = false;
-  hud.begin();
+  hud.begin(race, stage.id);
   acc = 0;
   finishAt = emptyAt = 0;
   paid = hurried = false;
@@ -1691,7 +1691,7 @@ function frame(now: number): void {
     // Whoever watches hears the one that they see.
     const heard = race.racers[watch?.at ?? mine];
     const v = heard.vehicle;
-    sound.drive(current !== 'race' || heard.ragdoll || heard.gone || upright || waits ? null : {
+    sound.drive(current !== 'race' || race.time < -READY || heard.ragdoll || heard.gone || upright || waits ? null : {
       kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : heard.controls.throttle, brake: heard.controls.brake,
       burnt: v.scorched ? Math.max(0.01, race.moves.burnt(heard)) : 0, flat: !!v.flat, sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);

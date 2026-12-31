@@ -437,7 +437,7 @@ Only Chrome and browsers built on it let a gamepad start the sound. In Safari an
 - `src/net/faces.ts` names the pictures that people can pick, and `src/faces.ts` draws them.
 - `src/render/bubbles.ts` shows what a driver feels, as a face in a small bubble above their vehicle: angry or laughing. It only shows close to the player.
 - `src/text.ts` holds every word that players read, so change the wording there. `src/page.ts` puts its words into `index.html` when the game is built.
-- `src/hud.ts` shows the place, the lap, the speed and the countdown, and afterwards the results.
+- `src/hud.ts` shows the place, the lap, the speed and the countdown, and afterwards the results. Before a match it shows the loading screen, with the name of the game and how to win it.
 - `src/minimap.ts` draws the small map in the corner.
 - `src/chase.ts` moves the camera behind the vehicle that somebody drives.
 - `src/effects.ts` shows and plays what happens in a race: dust, sparks, crashes and warnings.

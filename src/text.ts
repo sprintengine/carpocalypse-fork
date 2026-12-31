@@ -5,7 +5,7 @@
  *
  * The game is angry. Every line sounds like a driver who wants to wreck you: short, loud and simple. It never explains and is never nice.
  * But children play it: nobody dies, nobody gets killed, and nothing is morbid or gory. Drivers get wrecked, thrown out and beaten.
- * During a race the screen stays free of words. Only warnings that somebody has to act on jump up, such as "Incoming!".
+ * The loading screen of a match says what the game is and how to win it. From the countdown on the screen stays free of words. Only warnings that somebody has to act on jump up, such as "Incoming!".
  * Nobody shouts or taunts, neither this player nor anybody else. What other drivers feel is a face in a small bubble above their vehicle, in `render/bubbles.ts`.
  */
 
@@ -101,16 +101,16 @@ export const TEXT = {
     board: 'Leaderboard',
   },
 
-  /** What each game is called, and what it is about in a few words. */
+  /** What each game is called, and how to win it. `line` is on the cards and on the loading screen of a match. Keep it to a sentence or two that sounds good, and leave out the numbers of the rules. */
   games: {
-    race: { name: 'Race', line: '20 maniacs, one road. Get there first.' },
-    flags: { name: 'Capture the flag', line: 'Steal their flag. Smash anyone who touches yours.' },
-    hill: { name: 'King of the Hill', line: 'Take the ring. Throw everyone else out.' },
-    infected: { name: 'Infected', line: 'One touch and you are infected. Run, or hunt them all down.' },
-    last: { name: 'Last One Rolling', line: 'Last place blows up. Then the next one. Outlast them all.' },
-    hardcore: { name: 'Hardcore', line: 'Two lives. Lose both and you are out.' },
-    convoy: { name: 'Convoy', line: 'Four gangs of five. Get all five of yours home first.' },
-    heist: { name: 'Tanker Heist', line: 'Get your tanker home. Blow up the other three.' },
+    race: { name: 'Race', line: 'All-out grit and desire. The first to the finish line wins.' },
+    flags: { name: 'Capture the flag', line: 'Just your basic capture the flag.' },
+    hill: { name: 'King of the Hill', line: 'Your team scores points for being inside the ring.' },
+    infected: { name: 'Infected', line: 'Avoid the infected. It spreads like wildfire.' },
+    last: { name: 'Last One Rolling', line: 'A race until the end. Just don\'t be last.' },
+    hardcore: { name: 'Hardcore', line: 'A race with jeopardy. You get two lives. Use them wisely.' },
+    convoy: { name: 'Convoy', line: 'Escort your entire team across the finish line. The first team across wins.' },
+    heist: { name: 'Tanker Heist', line: 'Protect your tanker and blow up the other tankers. The first tanker across the finish line wins.' },
     test: { name: 'Test yard', line: '' },
   },
 
