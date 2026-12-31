@@ -11,8 +11,8 @@ export const STEPS: Record<Bite, number> = { easy: 0, medium: 1, hard: 2, carnag
 const TOP: Record<Bite, number> = { easy: 0.92, medium: 0.998, hard: 0.999, carnage: 1 };
 /** The same in games where nobody has learned anything, so that the levels are further apart there. */
 const PLAIN: Record<Bite, number> = { easy: 0.88, medium: 0.91, hard: 0.94, carnage: 1 };
-/** In these games the bots drive with what they have learned in races. */
-const KNOWN: readonly Mode[] = ['race', 'last', 'convoy'];
+/** In these games the bots drive with what they have learned, in races or in that game. */
+const KNOWN: readonly Mode[] = ['race', 'last', 'convoy', 'hardcore'];
 /** Whether they do so in this game and on this level. */
 export const learns = (bite: Bite, mode: Mode): boolean => STEPS[bite] > 1 && KNOWN.includes(mode);
 export const topOf = (bite: Bite, mode: Mode): number => (KNOWN.includes(mode) ? TOP : PLAIN)[bite];

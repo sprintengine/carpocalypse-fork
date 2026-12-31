@@ -1,6 +1,6 @@
 # Bots that learned by themselves
 
-Small neural networks that learned to race by trial and error. In a race against bots on Carnage, and in Last One Rolling and Convoy, they drive all nineteen: one net for each vehicle on each of the
+Small neural networks that learned to race by trial and error. In a race against bots on Carnage, in Last One Rolling and in Convoy, they drive all nineteen: one net for each vehicle on each of the
 seven race maps, in `src/learned/brains/`. The four characters of a vehicle share its net, and it is told who is at the wheel: how much temper they have, how sly
 they are, and what is fitted to their vehicle. Online the server drives them in the same way. Easy games and the other modes keep the bots of `src/sim/bots.ts`.
 
@@ -47,3 +47,11 @@ put a number called `score` in the row, higher for better, and the page draws th
 
 A new map or vehicle has no net to start from. Without a `state.npz`, `learn.py` begins with one that knows nothing, and learns all the maps in a few hours.
 When something else is to be seen, `look` puts it last, so that the old nets still work.
+
+## Other games
+
+Hardcore has nets of its own, `<map>-<vehicle>-hardcore.bin`. They went on from those of the race with `GAME=hardcore neural/train.sh`, where an accident costs eight points. On Jungle and Runaway they were no better than the bots of the game, so those two maps have none.
+
+`LEVELS=1` practises for all levels of a race at once. About half of them drive as well as they can, and the others hold back by any amount, as `src/learned/held.ts` says. The net sees how much.
+
+In the games on an arena and in Tanker Heist a net does not drive alone. It corrects what the bot of the game wants to do, so at first it drives like that one (`src/learned/arena.ts`, `src/learned/heist.ts`). `arenas.ts` is the practice for them, `train_arena.sh` runs it, and `matches.ts` plays a net against the bots of the game. Nothing in the game uses these nets yet.

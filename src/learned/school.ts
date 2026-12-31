@@ -24,13 +24,15 @@ export function school(files: Record<string, string>): Teach {
   };
   // Until a net is there, which takes less than the countdown, and where there is none, the bots drive as they always did.
   return (race, map) => {
+    // Hardcore has nets of its own, which take care of their spare wheel. Where there are none, the bots of the game are better.
+    const fileOf = (kind: string): string | undefined => at.get(race.mode === 'hardcore' ? `${map}-${kind}-hardcore.bin` : `${map}-${kind}.bin`);
     if (built(race.bite)) for (const r of race.racers) {
       const fit = r.mind && outfits[map]?.[CAST.indexOf(r.mind)];
-      if (r.bot && fit) race.equip(r.id, fit);
+      if (r.bot && fit && fileOf(r.vehicle.kind)) race.equip(r.id, fit);
     }
     const nets = new Map<string, Net>();
     for (const kind of new Set(race.racers.filter((r) => r.bot).map((r) => r.vehicle.kind))) {
-      const file = at.get(`${map}-${kind}.bin`);
+      const file = fileOf(kind);
       if (file) load(file).then((net) => nets.set(kind, net), () => {});
     }
     learned(race, (r) => nets.get(r.vehicle.kind) ?? null);
