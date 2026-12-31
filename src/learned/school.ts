@@ -2,6 +2,7 @@ import type { Fit } from '../sim/addons';
 import { built, CAST } from '../sim/cast';
 import type { Race } from '../sim/race';
 import type { Net } from './driver';
+import { corrected } from './heist';
 import { learned } from './pilots';
 import { unpack } from './unpack';
 
@@ -26,6 +27,13 @@ export function school(files: Record<string, string>): Teach {
   return (race, map) => {
     // Hardcore has nets of its own, which take care of their spare wheel. Where there are none, the bots of the game are better.
     const fileOf = (kind: string): string | undefined => at.get(race.mode === 'hardcore' ? `${map}-${kind}-hardcore.bin` : `${map}-${kind}.bin`);
+    if (race.mode === 'heist') {
+      // Here one net drives all vehicles.
+      const file = at.get(`${map}-heist.bin`);
+      let net: Net | null = null;
+      if (file) load(file).then((it) => (net = it), () => {});
+      return corrected(race, () => net);
+    }
     if (built(race.bite)) for (const r of race.racers) {
       const fit = r.mind && outfits[map]?.[CAST.indexOf(r.mind)];
       if (r.bot && fit && fileOf(r.vehicle.kind)) race.equip(r.id, fit);

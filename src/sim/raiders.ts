@@ -64,7 +64,7 @@ export class Raiders extends Pilot<Mind> {
   /** A place beside their carrier that moves along with them, and how fast to go there. */
   private cover(r: Racer, friend: Racer, dry: boolean): { x: number; z: number; way: Field; most: number } {
     const { nav } = this.flags;
-    const [ahead, side] = COVER[this.minds[r.id].role];
+    const [ahead, side] = COVER[this.minds[r.id].role].map((x) => x * this.habits[r.id].cover);
     const { pos, fwd, body } = friend.vehicle;
     const vel = body.linvel();
     const pace = Math.hypot(vel.x, vel.z);
@@ -122,9 +122,9 @@ export class Raiders extends Pilot<Mind> {
     }
     // When both flags are gone, nobody can score before their own is back.
     const chases = mind.role === 'chase' || mind.role === 'guard' || (friend && mind.role !== 'escort');
-    if (!own.home && (chases || this.far(r, own.pos) < 70)) return to(own);
+    if (!own.home && (chases || this.far(r, own.pos) < 70 * this.habits[r.id].back)) return to(own);
     if (mind.role === 'guard') {
-      const foe = race.racers.filter((o) => teamOf(o.id) !== team && this.there(o) && !flags.lives[o.id].safe && Math.hypot(o.vehicle.pos.x - base.x, o.vehicle.pos.z - base.z) < NEAR.guard)
+      const foe = race.racers.filter((o) => teamOf(o.id) !== team && this.there(o) && !flags.lives[o.id].safe && Math.hypot(o.vehicle.pos.x - base.x, o.vehicle.pos.z - base.z) < NEAR.guard * this.habits[r.id].guard)
         .sort((a, b) => this.far(r, a.vehicle.pos) - this.far(r, b.vehicle.pos))[0];
       if (foe) return { x: foe.vehicle.pos.x, z: foe.vehicle.pos.z, way: nav.to(foe.vehicle.pos.x, foe.vehicle.pos.z, dry) };
       return this.far(r, base) > 24 ? { x: base.x, z: base.z, way: nav.home(team, mind.pick, dry) } : round(15);
@@ -138,7 +138,8 @@ export class Raiders extends Pilot<Mind> {
     const v = r.vehicle;
     const easy = race.bite === 'easy';
     const temper = r.mind?.temper ?? 0.4;
-    const reach = NEAR.foe + between(race.bite, 0, NEAR.hot * temper);
+    const like = this.habits[r.id];
+    const reach = (NEAR.foe + between(race.bite, 0, NEAR.hot * temper)) * like.foe;
     const own = flags.flags[teamOf(r.id)];
     const friend = this.carrier(r)?.vehicle.pos;
     if (flags.carried(r) || v.speed < 6) return null;
@@ -150,11 +151,11 @@ export class Raiders extends Pilot<Mind> {
       const ahead = dx * v.fwd.x + dz * v.fwd.z;
       const side = Math.abs(dx * -v.fwd.z + dz * v.fwd.x);
       // Whoever has their flag, or gets close to their carrier.
-      const thief = own.by === o.id || (!!friend && Math.hypot(q.x - friend.x, q.z - friend.z) < THREAT);
+      const thief = own.by === o.id || (!!friend && Math.hypot(q.x - friend.x, q.z - friend.z) < THREAT * like.threat);
       const foul = r.fury?.at === o.id;
-      if (ahead < 0 || Math.hypot(ahead, side) > (foul ? NEAR.fury : reach * (thief ? 1.7 : 1)) || side > (foul || thief ? 4 + ahead : 2 + ahead * 0.4) || Math.abs(q.y - v.pos.y) > 4) continue;
+      if (ahead < 0 || Math.hypot(ahead, side) > (foul ? NEAR.fury : reach * (thief ? 1.7 : 1)) || side > (foul || thief ? 4 + ahead : 2 + ahead * 0.4) * like.cone || Math.abs(q.y - v.pos.y) > 4) continue;
       // Whoever is on the way to a flag does not turn round for everybody.
-      if (!thief && !foul && (easy || temper < HOT) && this.minds[r.id].role === 'attack' && (r.id + o.id) % 3) continue;
+      if (!thief && !foul && (easy || temper < HOT * like.hot) && this.minds[r.id].role === 'attack' && (r.id + o.id) % 3) continue;
       const far = ahead + side - (own.by === o.id ? 100 : foul ? 80 : thief ? 50 : 0);
       if (far < least && flags.nav.clear(v.pos.x, v.pos.z, q.x, q.z, 3)) [best, least] = [o, far];
     }
@@ -162,7 +163,7 @@ export class Raiders extends Pilot<Mind> {
   }
 
   protected bombs(r: Racer): boolean {
-    return r.dropped > (this.flags.carried(r) ? 4 : 14) && r.vehicle.speed > 8 && this.chased(r);
+    return r.dropped > (this.flags.carried(r) ? 4 : 14) * this.habits[r.id].bomb && r.vehicle.speed > 8 && this.chased(r);
   }
 
   /** They pick again on the other shore. */

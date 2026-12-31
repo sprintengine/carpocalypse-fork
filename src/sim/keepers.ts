@@ -96,7 +96,7 @@ export class Keepers extends Pilot<Mind> {
     const { role } = this.minds[r.id];
     if (next && (role === 'early' || (this.cost(r, spot) * 2.5) / PACED > hill.stays)) return this.into(r, next);
     if (role !== 'hunt') return this.into(r, spot);
-    const foes = race.racers.filter((o) => teamOf(o.id) !== team && this.there(o) && !hill.safe(o) && this.far(o, spot) < GUARD);
+    const foes = race.racers.filter((o) => teamOf(o.id) !== team && this.there(o) && !hill.safe(o) && this.far(o, spot) < GUARD * this.habits[r.id].guard);
     // Somebody in the ring comes first.
     const worth = (o: Racer): number => this.far(r, o.vehicle.pos) - (this.far(o, spot) < HILL.radius ? 40 : 0);
     const foe = foes.length ? foes.reduce((a, b) => (worth(b) < worth(a) ? b : a)) : null;
@@ -111,13 +111,15 @@ export class Keepers extends Pilot<Mind> {
   /** To the ring, and then they stay in it, with the nose towards whoever comes. */
   private into(r: Racer, to: { x: number; z: number }): Goal {
     const far = this.far(r, to);
-    const most = COMES.pace + far * (this.holds(to.x, to.z) < 1 ? COMES.ice : COMES.more);
+    const own = this.habits[r.id];
+    const most = COMES.pace * own.comes + far * (this.holds(to.x, to.z) < 1 ? COMES.ice : COMES.more) * own.more;
     if (far > HILL.radius) return { x: to.x, z: to.z, way: this.way(to), most };
     const foe = this.race.racers.filter((o) => !this.hill.friends(r, o) && this.there(o) && this.far(o, to) < MEET.from).sort((a, b) => this.far(a, to) - this.far(b, to))[0];
-    this.minds[r.id].stands = !foe && far < STANDS;
-    if (!foe) return { ...to, way: null, most: far < STANDS ? -2 : COMES.pace };
+    this.minds[r.id].stands = !foe && far < STANDS * own.stands;
+    if (!foe) return { ...to, way: null, most: far < STANDS * own.stands ? -2 : COMES.pace };
     const { pos } = foe.vehicle;
-    const part = MEET.edge / Math.max(MEET.edge, this.far(foe, to));
+    const edge = Math.min(HILL.radius, MEET.edge * own.edge);
+    const part = edge / Math.max(edge, this.far(foe, to));
     return { x: to.x + (pos.x - to.x) * part, z: to.z + (pos.z - to.z) * part, way: null, most: COMES.pace };
   }
 
@@ -140,7 +142,8 @@ export class Keepers extends Pilot<Mind> {
     const v = r.vehicle;
     const { role } = this.minds[r.id];
     const { spot } = hill;
-    const reach = REACH.foe + between(race.bite, 0, REACH.hot * (r.mind?.temper ?? 0.4));
+    const own = this.habits[r.id];
+    const reach = (REACH.foe + between(race.bite, 0, REACH.hot * (r.mind?.temper ?? 0.4))) * own.foe;
     let [best, least]: [Racer | null, number] = [null, Infinity];
     for (const o of race.racers) {
       if (teamOf(o.id) === teamOf(r.id) || !this.there(o) || hill.safe(o)) continue;
@@ -151,8 +154,8 @@ export class Keepers extends Pilot<Mind> {
       const at = this.far(o, spot);
       const foul = r.fury?.at === o.id;
       // On the way to the ring nobody turns round for somebody who has nothing to do with it.
-      if (!foul && at > (role === 'hunt' ? GUARD : HILL.radius + DOOR)) continue;
-      if (ahead < 0 || Math.hypot(ahead, side) > (foul ? REACH.fury : reach) || side > 4 + ahead * (role === 'hunt' ? 1 : 0.6) || Math.abs(q.y - v.pos.y) > 4) continue;
+      if (!foul && at > (role === 'hunt' ? GUARD * own.guard : HILL.radius + DOOR * own.door)) continue;
+      if (ahead < 0 || Math.hypot(ahead, side) > (foul ? REACH.fury : reach) || side > (4 + ahead * (role === 'hunt' ? 1 : 0.6)) * own.cone || Math.abs(q.y - v.pos.y) > 4) continue;
       const far = ahead + side - (at < HILL.radius ? 40 : 0) - (foul ? 80 : 0);
       if (far < least && hill.nav.clear(v.pos.x, v.pos.z, q.x, q.z, 3)) [best, least] = [o, far];
     }
@@ -160,6 +163,6 @@ export class Keepers extends Pilot<Mind> {
   }
 
   protected bombs(r: Racer): boolean {
-    return r.dropped > 14 && r.vehicle.speed > 8 && this.chased(r);
+    return r.dropped > 14 * this.habits[r.id].bomb && r.vehicle.speed > 8 && this.chased(r);
   }
 }

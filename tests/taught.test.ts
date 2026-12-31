@@ -134,3 +134,11 @@ test('in Convoy the nets drive the bots of all four teams', async () => {
   look(4);
   expect(look(3).size).toBe(18);
 });
+
+test('in a Tanker Heist one net corrects all the bots on hard, and nobody does on medium', async () => {
+  const { race, look } = await online('hard', 'heist', 'scrapyard');
+  look(8);
+  expect(race.time).toBeGreaterThan(0);
+  expect(look(1).size).toBe(race.racers.filter((r) => r.bot).length);
+  expect((await online('medium', 'heist', 'scrapyard')).race.taught).toBeNull();
+});
