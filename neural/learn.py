@@ -9,10 +9,13 @@ p.add_argument('--gyms', type=int, default=4); p.add_argument('--races', type=in
 p.add_argument('--long', type=int, default=256); p.add_argument('--rounds', type=int, default=10**9)
 p.add_argument('--rate', type=float, default=3e-4); p.add_argument('--gamma', type=float, default=0.993)
 p.add_argument('--minutes', type=float, default=1e9, help='stops after so many minutes'); p.add_argument('--crowd', type=int, default=0, help='how many of three races have traffic'); p.add_argument('--wide', type=int, default=192); p.add_argument('--steps', type=float, default=4e7, help='the rate falls to a tenth over so many decisions')
+p.add_argument('--live', default=os.environ.get('NEURAL_LIVE'), help='a folder where the page with the graph reads every round'); p.add_argument('--game', default='race', help='which game this is practice for. Only the graph uses it')
 a = p.parse_args()
 SEES, DOES, LAM, CLIP, EPOCHS, BATCH = 210, 6, 0.95, 0.2, 5, 2048
 LEAST = -1.4  # It never stops trying things out altogether.
 NAMES = a.map.split(',') + a.kind.split(',')
+KINDS = a.kind.split(','); MOST = max(KINDS, key=KINDS.count)
+WHO = MOST if KINDS.count(MOST) * 2 > len(KINDS) else 'all'  # who this practice is for, if it is for one vehicle
 MAPS = len(a.map.split(','))
 N, T = a.races * a.each, a.long
 os.makedirs(a.keep, exist_ok=True)
@@ -57,6 +60,15 @@ def save():
     def w(q):
         with open(q, 'wb') as f: np.savez(f, **{f'a{i}': np.asarray(x) for i, x in enumerate(jax.tree.leaves(state))})
     swap(SAVE, w); dump(f'{a.keep}/brain.json')
+
+def show(row):
+    # The graph must never stop the practice. The file is closed every time, so that others see each round at once.
+    if not a.live: return
+    where = a.map if ',' not in a.map else 'all'
+    try:
+        os.makedirs(a.live, exist_ok=True)
+        with open(f'{a.live}/{a.game}-{where}-{WHO}.jsonl', 'a') as f: f.write(json.dumps({'at': int(time.time()), 'game': a.game, 'map': where, 'kind': WHO, **row}) + '\n')
+    except OSError as e: print('the graph misses a round:', e, flush=True)
 
 def loss(params, x, act, odd, adv, ret, ent):
     out = run(params['pi'], x)
@@ -137,9 +149,9 @@ for _ in range(a.rounds):
     state['made'] += n; state['round'] += 1
     now = time.time(); state['hours'] += (now - last) / 3600
     row = {'round': state['round'], 'made': state['made'], 'hours': round(state['hours'], 4), 'pace': round(float(sums[0] / sums[1]), 2), 'falls_per_km': round(float(sums[2] / max(1, sums[0]) * 1000), 2),
-           'each': {n: [round(float(q[0] / max(1, q[1])), 1), round(float(q[2] / max(1, q[0]) * 1000), 2)] for n, q in zip(NAMES, each)}, 'driven_h': round(float(sums[1] / 3600), 3), 'kl': round(float(kl), 4), 'rate': round(pace, 6), 'spread': np.exp(np.asarray(state['params']['spread'])).round(2).tolist(), 'fits': round(float(1 - np.var(ret - v[:, :-1]) / np.var(ret)), 2), 'sim_s': round(mid - last, 2), 'learn_s': round(now - mid, 2)}
+           'each': {n: [round(float(q[0] / max(1, q[1])), 1), round(float(q[2] / max(1, q[0]) * 1000), 2)] for n, q in zip(NAMES, each) if q[1] > 0}, 'driven_h': round(float(sums[1] / 3600), 3), 'kl': round(float(kl), 4), 'rate': round(pace, 6), 'spread': np.exp(np.asarray(state['params']['spread'])).round(2).tolist(), 'fits': round(float(1 - np.var(ret - v[:, :-1]) / np.var(ret)), 2), 'sim_s': round(mid - last, 2), 'learn_s': round(now - mid, 2)}
     last = now
-    log.write(json.dumps(row) + '\n'); log.flush()
+    log.write(json.dumps(row) + '\n'); log.flush(); show(row)
     if state['round'] % 10 == 0: print(json.dumps(row).replace('"', ''), flush=True)
     r = state['round']
     if r in (5, 10, 20, 30, 40, 60, 80, 100, 130, 160, 200, 250) or r % 100 == 0: dump(f'{a.keep}/history-{r:05d}.json')
