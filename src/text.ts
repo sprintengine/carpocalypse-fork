@@ -566,7 +566,7 @@ export const TEXT = {
     options: {
       scale: { name: 'Resolution', choices: ['Auto', '50%', '75%', '100%', '125%', '150%', '200%'], about: 'How sharp it all looks. Above 100% smooths jagged edges too' },
       adapt: { name: 'Lower resolution if slow', choices: SWITCH, about: 'Drops the resolution when the game chokes' },
-      fps: { name: 'Frames per second', choices: ['No limit', '30', '60'], about: 'Caps the frames per second. Stops a laptop from cooking' },
+      fps: { name: 'Frames per second', choices: ['Auto', 'No limit', '30', '60'], about: 'Caps the frames per second. Auto lets a big graphics card run free and stops a laptop from cooking' },
       upscale: { name: 'Sharp upscaling', choices: SWITCH, about: 'Sharpens the picture at a low resolution' },
       smooth: { name: 'Anti-aliasing (MSAA)', choices: ['Off', '2×', '4×', '8×'], about: 'Smooths jagged edges. Stays sharp' },
       filter: { name: 'Anti-aliasing filter', choices: ['Off', 'FXAA', 'SMAA', 'TAA'], about: 'More ways to smooth jagged edges. FXAA is fast but soft. SMAA is sharper. TAA is smoothest, but leaves faint trails' },
