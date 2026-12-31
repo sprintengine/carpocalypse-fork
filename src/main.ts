@@ -1077,7 +1077,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   hurts();
   stormy = !!race.weather;
   // With friends the server drives the bots, and it has taught them.
-  if (!friends && playing === 'race' && learns(race.bite)) teach(race, stage.id);
+  if (!friends && learns(race.bite, playing)) teach(race, stage.id);
   friends?.fits.forEach((fit, id) => race!.equip(id, fit, true));
   actors = new Actors(race, lean, wears, gfx.tracks);
   actors.bends(bendy());

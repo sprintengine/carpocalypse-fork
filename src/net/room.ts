@@ -766,7 +766,7 @@ export class Room {
     this.race = new Race(trackOf(this.map), this.kinds, this.seed, undefined, undefined, this.bots, this.mode, this.sides, this.gears);
     this.race.harm = this.rule === 'full';
     this.race.fells = this.rule !== 'off';
-    if (this.mode === 'race' && learns(this.bots)) this.teach?.(this.race, this.map);
+    if (learns(this.bots, this.mode)) this.teach?.(this.race, this.map);
     this.stormy = !!this.race.weather;
     this.openVote();
     this.last = this.now();

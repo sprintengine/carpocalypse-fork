@@ -22,6 +22,8 @@ const TOGETHER = 40;
 const RIVAL = 70;
 /** How often somebody practises without any add-ons, as the bots of the easier levels drive. */
 const STOCK = 0.25;
+/** `GAME=hardcore` practises for that game. The vehicles have the numbers of the other games, and an accident that costs a life costs this many points. */
+const LIFE = process.env.GAME === 'hardcore' ? +(process.env.LIFE ?? 8) : 0;
 /** Nobody waits longer than this for somebody who gets no further, in seconds. */
 const PATIENCE = 5;
 const rand = rng(seed);
@@ -136,6 +138,8 @@ const all = Array.from({ length: races }, (_, k) => {
   for (const r of race.racers) {
     if (!crowd) alone.add(r.vehicle);
     r.vehicle.ghost = true;
+    // Every step of a race says that these are race cars.
+    if (LIFE) Object.defineProperty(r.vehicle, 'racing', { get: () => false, set: () => {} });
     const p: Pupil = { race, r, last: [], lap: 0, far: 0, at: 0, took: [], temper: 0, sly: 0, joy: 0, crowd };
     crowd?.all.push(p);
     pupils.push(p);
@@ -198,11 +202,13 @@ for (;;) {
     if (t === long) break;
     const was = pupils.map((p) => p.r.progress);
     const out = new Set<Racer>();
+    const lost = new Set<Racer>();
     for (const race of all) {
       for (let h = 0; h < HOLD; h++) {
         race.events = [];
         race.step();
         for (const e of race.events) if (e.type === 'reset' || e.type === 'thrown') out.add(race.racers[e.id]);
+        if (LIFE) for (const r of race.racers) if (r.ragdoll || r.burn > 0) { out.add(r); lost.add(r); }
       }
       // Now and then every fence stands again.
       if (rand() < 0.02) race.mend();
@@ -217,7 +223,7 @@ for (;;) {
       if (r.progress > p.far + 2) Object.assign(p, { far: r.progress, at: race.time });
       const fell = out.has(r) || race.time - p.at > PATIENCE;
       const end = fell || r.finishedAt !== null;
-      worth[j] = metres / 10 - (fell ? 1 + FALL * (1 - p.temper) : 0);
+      worth[j] = metres / 10 - (fell ? 1 + FALL * (1 - p.temper) : 0) - (lost.has(r) ? LIFE : 0);
       own[i] = worth[j];
       worth[j] += p.joy;
       p.joy = 0;
