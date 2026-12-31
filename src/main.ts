@@ -519,9 +519,10 @@ function hold(): void {
 /** Keeps the server up to date about that, however the settings were opened or closed. Whoever only looks at the results holds nobody up. Call it once per frame. */
 function mind(now: number): void {
   if (now - heldAt < 1000) return;
-  if (changing()) return hold();
+  // Wait! still counts when the room has forgotten it, which happens after a long break of the connection.
+  if (changing() || (current === 'results' && waits)) return hold();
   const l = menu.lobby;
-  if ((current === 'results' ? waits : current !== 'race' || !detained) || !link || l?.match !== null || l.racing || !l.holds?.[l.you]) return;
+  if ((current !== 'results' && !(current === 'race' && detained)) || !link || l?.match !== null || l.racing || !l.holds?.[l.you]) return;
   link.hold(false);
   detained = false;
   heldAt = now;
