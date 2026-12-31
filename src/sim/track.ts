@@ -224,6 +224,9 @@ function nearestIndex(samples: Sample[], x: number, z: number): number {
   return best;
 }
 
+/** Over these metres beyond the edge of a road the ground turns into the wild land beside it, on a map that has some. */
+const WILD = { from: 1, to: 5 };
+
 export class Track {
   readonly main: Route;
   readonly branches: Route[];
@@ -319,10 +322,11 @@ export class Track {
     return d > this.length / 2 ? d - this.length : d < -this.length / 2 ? d + this.length : d;
   }
 
-  /** The grip and the top speed at each grid corner. Away from every road they are those of plain dirt. */
+  /** The grip and the top speed at each grid corner. Away from every road they are those of plain dirt, or of `wild`. */
   private hold(kinds: Ground[]): [Float32Array, Float32Array] {
     const n = this.heights.length;
-    const [grips, tops] = [new Float32Array(n).fill(1), new Float32Array(n).fill(1)];
+    const { wild } = this.map;
+    const [grips, tops] = [new Float32Array(n).fill(wild?.grip ?? 1), new Float32Array(n).fill(wild?.top ?? 1)];
     for (let k = 0; k < n; k++) {
       let [sum, grip, top] = [0, 0, 0];
       kinds.forEach((g, i) => {
@@ -331,7 +335,11 @@ export class Track {
         grip += w * g.grip;
         top += w * (g.top ?? 1);
       });
-      if (sum) [grips[k], tops[k]] = [grip / sum, top / sum];
+      if (!sum) continue;
+      // The ground of a road reaches some metres beyond its edge, but land that is wild begins right there.
+      const out = wild ? clamp((this.edges![k] - WILD.from) / (WILD.to - WILD.from), 0, 1) : 0;
+      grips[k] = lerp(grip / sum, Math.min(grip / sum, wild?.grip ?? 1), out);
+      tops[k] = lerp(top / sum, Math.min(top / sum, wild?.top ?? 1), out);
     }
     return [grips, tops];
   }
@@ -347,6 +355,12 @@ export class Track {
 
   /** The kind of ground that there is most of here, or null where there is none. */
   groundOn(x: number, y: number, z: number): Ground | null {
+    const name = this.groundNamed(x, y, z);
+    return name === null ? null : this.map.grounds![name];
+  }
+
+  /** The same, by its name on this map. */
+  groundNamed(x: number, y: number, z: number): string | null {
     const n = this.grounds.length;
     if (!n) return null;
     const { halfX, halfZ, nx, nz } = this.world;
@@ -354,7 +368,7 @@ export class Track {
     const mix = this.deckOn(x, y, z)?.mix ?? this.mix.subarray(k * n, k * n + n);
     let best = 0;
     for (let i = 1; i < n; i++) if (mix[i] > mix[best]) best = i;
-    return mix[best] > 0 ? this.map.grounds![this.grounds[best]] : null;
+    return mix[best] > 0 ? this.grounds[best] : null;
   }
 
   /** How high the lava is here, or -Infinity where there is none. */

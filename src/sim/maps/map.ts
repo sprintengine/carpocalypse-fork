@@ -229,6 +229,8 @@ export interface MapData {
   rail?: Rail;
   /** True where legs of a road lie one below the other. Whoever drops from one to a later one, and so leaves out a good part of the road, is put back. */
   folds?: boolean;
+  /** How well tyres hold beside the roads, and the top speed there, compared with plain dirt. Without it the land is plain dirt. */
+  wild?: { grip: number; top: number };
   /** Roofs over the roads that are only drawn, as circles close together. Nothing falls down on the road there. */
   roofs?: Roof[];
   /** How well tyres hold, from 0 to 1. It is 1 everywhere when it is left out. */

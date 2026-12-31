@@ -3,6 +3,7 @@ import type { Sound } from './audio';
 import { portraitOf } from './faces';
 import { paint } from './card';
 import { cash } from './garage';
+import { CoDriver } from './codriver';
 import { rallyLine, RallyHud, type Splits } from './rallyhud';
 import type { Minimap } from './minimap';
 import type { Playing } from './playing';
@@ -36,6 +37,7 @@ export class Hud {
   private listed = '';
   /** Only in a rally. */
   private rally: RallyHud | null = null;
+  private codriver: CoDriver | null = null;
 
   constructor(private readonly sound: Sound, private readonly minimap: Minimap, private readonly nameOf: (id: number) => string, private readonly faceOf: (id: number) => string) {}
 
@@ -45,6 +47,8 @@ export class Hud {
     this.lastCount = 9;
     this.rally = mode === 'rally' ? new RallyHud(race, splits) : null;
     document.body.classList.toggle('rally', !!this.rally);
+    this.codriver = this.rally && new CoDriver(race.track, $('#notes'));
+    if (!this.codriver) $('#notes').hidden = true;
     const { name, line } = TEXT.games[mode];
     set('#intro div', `<small>${MAPS[map].name}</small><b>${name}</b><p>${race.phantom ? rallyLine(map) : line}</p>`);
     paint($('#intro'), map);
@@ -74,6 +78,7 @@ export class Hud {
     const place = convoy?.at ?? shown.place;
     // The four teams of a convoy start side by side.
     set('#place', this.rally ? this.rally.place(shown) : convoy && r.time < 0 ? '' : `${place}<small>${nth(place)}</small>`);
+    this.codriver?.tick(shown);
     const { track } = on.stage;
     const left = Math.max(0, r.goal - shown.progress);
     set('#lap', last ? (shown.outAt === null ? last.count : '') : !track.round ? WORDS.toGo((left / 1000).toFixed(1)) : r.rules?.endless ? `${Math.max(1, Math.floor(shown.progress / track.length) + 1)}` : WORDS.lap(Math.min(r.laps, Math.max(1, Math.floor(shown.progress / track.length) + 1)), r.laps));

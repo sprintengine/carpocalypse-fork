@@ -6,23 +6,26 @@ import { stageNet, stageOf } from './rally/survey';
 import survey from './rally/turini.json';
 
 /**
- * The Col de Turini in the French Alps, from the stage between La Bollène-Vésubie and Moulinet of the Monte Carlo Rally. It
- * is the last two kilometres up to the pass and the first three down the other side, in their real size. The tightest
- * hairpins are a little wider than the real ones, because a tanker has to get round them.
+ * The hairpins below the Col de l'Orme in the French Alps, on the road from the Col de Turini down to Lucéram, which the Monte
+ * Carlo Rally has used many times. The road falls 270 metres in fourteen hairpins and about forty other bends. Everything is a third
+ * bigger than it really is, because a tanker has to get round the hairpins.
  */
 const stage = stageOf(survey);
-/** How far along the stage the pass is. */
-const COL = 1660;
 /** Half of the width of the road. */
-const HALF = 5.2;
+const HALF = 3.8;
 
-/** Snow lies across the road at the pass, and ice in the shade of some bends. */
+/**
+ * What lies on the road. It begins in the snow, and below that the road is wet from what melts. Then it is dry, but there is still
+ * ice where the sun never comes, and gravel where cars have cut the corners.
+ */
 const PATCHES: Patch[] = [
-  { ground: 'ice', from: 690, to: 745, fade: 14 }, { ground: 'snow', from: 1010, to: 1090 }, { ground: 'snow', from: 1330, to: 2060, fade: 40 },
-  { ground: 'ice', from: 1905, to: 1960, fade: 14 }, { ground: 'ice', from: 2340, to: 2390, fade: 14 }, { ground: 'snow', from: 2560, to: 2640 },
-  { ground: 'ice', from: 3055, to: 3110, fade: 14 }, { ground: 'ice', from: 3980, to: 4040, fade: 14 },
+  { ground: 'snow', from: 0, to: 440, fade: 1 }, { ground: 'ice', from: 440, to: 500, fade: 12 }, { ground: 'snow', from: 500, to: 720, fade: 12 },
+  { ground: 'wet', from: 720, to: 1105 }, { ground: 'gravel', from: 1105, to: 1235, fade: 12 }, { ground: 'wet', from: 1235, to: 1500 },
+  { ground: 'gravel', from: 1745, to: 1850, fade: 12 }, { ground: 'ice', from: 2075, to: 2135, fade: 12 }, { ground: 'gravel', from: 2420, to: 2550, fade: 12 },
+  { ground: 'wet', from: 2850, to: 3060 }, { ground: 'ice', from: 3150, to: 3200, fade: 12 }, { ground: 'gravel', from: 3435, to: 3625, fade: 12 },
+  { ground: 'wet', from: 3740, to: 3960 }, { ground: 'ice', from: 4150, to: 4205, fade: 12 },
 ];
-const net = stageNet(stage, { half: HALF, bank: 4, ground: 'tar', patches: PATCHES });
+const net = stageNet(stage, { half: HALF, bank: 3, ground: 'tar', patches: PATCHES });
 
 /** How much snow lies on the land, from 0 to 1. There is more of it further up. */
 export const snowAt = (x: number, z: number, y: number): number => smoothstep(-0.12, 0.18, (y - 345) / 170 + fbm(x * 0.021, z * 0.021, 3) * 0.55);
@@ -36,7 +39,7 @@ function land(x: number, z: number): number {
   const { off, y } = stage.beside(x, z);
   if (off === Infinity) return real;
   const out = Math.max(0, off - HALF);
-  return Math.min(real, y + 0.4 + out * 0.62 + (out / 9) ** 3);
+  return Math.min(real, y + 0.4 + out * 0.55 + (out / 9) ** 3);
 }
 
 function scatter(kit: Scatter): void {
@@ -64,19 +67,18 @@ function scatter(kit: Scatter): void {
     const size = r();
     if (roadDist(x, z) > 3 + size * 2 && slope(x, z) > 0.35) add('rock', x, z, 0.6 + size * size * 2, 0.35);
   }
-  // The hotels at the pass.
+  // Hotels where it begins and where it ends.
   const at = (d: number, out: number, turn = 0): void => {
     const p = track.sampleAt(track.main, d);
     const [x, z] = edge(p, out);
     if (roadDist(x, z) > 8) put('hotel', x, z, Math.atan2(p.x - x, p.z - z) + turn);
   };
-  at(COL - 45, -15);
-  at(COL + 5, -16, 0.1);
-  at(COL + 40, 17, -0.1);
-  crowd(kit, COL - 30, COL + 70, 1, 5);
-  crowd(kit, COL + 80, COL + 130, -1, 5);
-  crowd(kit, 2755, 2800, 1, 5.5, 0.6);
-  crowd(kit, 3440, 3490, 1, 5.5, 0.6);
+  at(40, -14);
+  at(95, -15, 0.1);
+  at(net.finish + 40, 15, -0.1);
+  crowd(kit, 60, 130, 1, 4.5);
+  // The best places are where the cars turn round.
+  for (const d of [555, 915, 1185, 1605, 2310, 2680, 3110, 3580, 4320]) for (const side of [-1, 1] as const) crowd(kit, d - 35, d + 35, side, 4.5, 0.75);
   crowd(kit, net.finish - 40, net.finish + 20, 1, 5);
 }
 
@@ -90,11 +92,14 @@ export const turini: MapData = {
   look: 'alps',
   folds: true,
   half: stage.half,
+  wild: { grip: 0.5, top: 0.7 },
   net,
   grounds: {
-    tar: { grip: 1.06, colour: '#5b5d63', dust: '#a9abae' },
-    snow: { grip: 0.72, top: 0.97, sound: 'snow', colour: '#dfe7ee', dust: '#f4f8fc' },
-    ice: { grip: 0.5, sound: 'ice', colour: '#a9c6d8', dust: '#e6f1f8' },
+    tar: { grip: 1, colour: '#5b5d63', dust: '#a9abae' },
+    wet: { grip: 0.78, colour: '#34373e', dust: '#8d949c' },
+    gravel: { grip: 0.6, colour: '#8d8273', dust: '#b9ad9b' },
+    snow: { grip: 0.48, top: 0.95, sound: 'snow', colour: '#dfe7ee', dust: '#f4f8fc' },
+    ice: { grip: 0.27, sound: 'ice', colour: '#a9c6d8', dust: '#e6f1f8' },
   },
   main: { points: [], half: HALF },
   branches: [],
