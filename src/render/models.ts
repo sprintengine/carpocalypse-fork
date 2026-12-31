@@ -9,12 +9,15 @@ import { car } from './vehicles/car';
 import { jeep } from './vehicles/jeep';
 import { PARTS_OF, PLACES, type Frame, type Outfit, type PartName } from '../sim/gear';
 import { roleOf, type Addon } from '../sim/addons';
+import { RALLY, RALLY_KIND, type RallyCar } from '../sim/rallycars';
 import { addTyre, alone } from './vehicles/addons';
 import { dress, dressChopper, dressChopperFork, dressFork, dressRide, dressRideFork, saw } from './vehicles/gear';
 import { LIVERIES, livery } from './vehicles/livery';
 import { embers } from './shreds';
 import { addChains, addWheel, drawPart, partMatrix, TANDEM, TYRE_W, wheelOf } from './vehicles/parts';
 import { roadWheel } from './vehicles/ride';
+import { rallyCar, RIMS } from './vehicles/rally';
+import { rallyWheel } from './vehicles/rallykit';
 import { rideOf, RIDES, type RideName } from './vehicles/rides';
 import { hang, spareMount, spareWheel } from './vehicles/spare';
 import { tanker } from './vehicles/tanker';
@@ -85,6 +88,8 @@ const roadModel = (on: RideName, front: boolean, tyres?: Outfit['tyres'], torn =
   return wheel.add(extra);
 });
 
+const rallyModel = (car: RallyCar, torn = false): THREE.Group => cached(`wheel-${car}${torn ? '-torn' : ''}`, () => rallyWheel(new Kit(true), RIMS[car], torn).build());
+
 export interface VehicleModel {
   root: THREE.Group;
   /** The bike body leans inside the root. Everything else stays level with it. */
@@ -108,7 +113,11 @@ export interface VehicleModel {
 }
 
 /** The tyres are part of the wheels, so the body is the same with all of them. With `lives` there is a spare wheel at the back that can be lost. */
-export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _, pit: __, ...parts }: Outfit = {}, lives = false): VehicleModel {
+export function buildVehicle(kind: VehicleKind, colour: number, { car, ...outfit }: Outfit = {}, lives = false): VehicleModel {
+  // A rally car has colours of its own, and nothing is bolted onto it.
+  return car ? assemble(RALLY_KIND, 0, {}, false, car) : assemble(kind, colour, outfit, lives);
+}
+function assemble(kind: VehicleKind, colour: number, { tyres, move: _, pit: __, ...parts }: Omit<Outfit, 'car'>, lives: boolean, rally?: RallyCar): VehicleModel {
   const gear = { ...parts, role: roleOf({ tyres, ...parts }) };
   const rubber = alwaysChained(kind) ? 'chained' : tyres;
   const look = livery(colour);
@@ -118,20 +127,20 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _
   const ill = { value: 0 };
   const tilt = new THREE.Group();
   root.add(tilt);
-  const s = specOf(kind, isChopper(gear.frame));
+  const s = rally ? RALLY[rally] : specOf(kind, isChopper(gear.frame));
   // With the realistic look it is the same vehicle, but its metal can bend.
   const real = hasVehicle() ? new RealBody(kind, s) : null;
   const soft = real ? 'soft-' : '';
   const skin = (at?: THREE.Matrix4, only?: string): Skin | undefined => (real ? skinOf(kind, real.high, at, only) : undefined);
   if (real) tilt.add(real.group);
   // Only the jeep always has one, so it is the only one that looks different without it.
-  const body = `${soft}${kind}-${worn}${lives && kind === 'jeep' ? '-empty' : ''}`;
+  const body = rally ? `${soft}${rally}` : `${soft}${kind}-${worn}${lives && kind === 'jeep' ? '-empty' : ''}`;
   const own = kind === 'bike' ? gear.frame : undefined;
   /** A bike with a shape of its own that drives like the usual one, or else the chopper. */
   const on = rideOf(own);
   const frame = isChopper(own) ? own : undefined;
   const make = { jeep, buggy: car, truck, tanker, bike }[kind];
-  const whole = cached(body, () => (on ? RIDES[on].body(look, dressRide(new Kit(true), on, gear, look).gear()) : frame ? chopper(look, frame === 'black', dressChopper(new Kit(true), gear, look).gear()) : make(look, dress(new Kit(true), kind, gear, look).gear(), !!gear.front || gear.body === 'ram', lives)).build(true, skin(frame ? new THREE.Matrix4().makeTranslation(0, 0, SHIFT) : undefined)));
+  const whole = cached(body, () => (rally ? rallyCar(rally) : on ? RIDES[on].body(look, dressRide(new Kit(true), on, gear, look).gear()) : frame ? chopper(look, frame === 'black', dressChopper(new Kit(true), gear, look).gear()) : make(look, dress(new Kit(true), kind, gear, look).gear(), !!gear.front || gear.body === 'ram', lives)).build(true, skin(frame ? new THREE.Matrix4().makeTranslation(0, 0, SHIFT) : undefined)));
   if (frame && !real) whole.position.z = SHIFT;
   tilt.add(whole);
   if (Object.values(gear).some(Boolean)) remember(body);
@@ -218,7 +227,7 @@ export function buildVehicle(kind: VehicleKind, colour: number, { tyres, move: _
       wheels.push(ridden(mount, z > 0));
       continue;
     }
-    const { wheel: spin, wear } = usual(kind, rubber);
+    const { wheel: spin, wear } = rally ? popping(rallyModel(rally), rallyModel(rally, true), RIMS[rally].r, RIMS[rally].wide, 0.66) : usual(kind, rubber);
     // A bike has room for a blade on both sides of its wheels.
     for (const side of x ? [Math.sign(x)] : [1, -1]) blades(spin, side);
     rolling.add(spin);

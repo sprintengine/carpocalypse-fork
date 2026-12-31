@@ -178,6 +178,13 @@ export const TEXT = {
     truck: { name: 'Goliath', line: 'A heavy truck. Slow to start. Good luck stopping it.', move: 'Bumper toss', does: 'throws opponents in the air' },
     tanker: { name: 'Juggernaut', line: 'A huge oil truck. The most boost. Nothing stops it.', move: 'Oil slick', does: 'sends opponents behind you off the track' },
   },
+  /** The cars of a rally. */
+  cars: {
+    tempest: { name: 'Tempest', line: 'A saloon from the nineties with a turbo. Easy to drive, and good on every surface.' },
+    valkyrie: { name: 'Valkyrie', line: 'A Group B monster from 1985. The most power, a heavy nose, and no mercy.' },
+    stiletto: { name: 'Stiletto', line: 'A wedge from the seventies. Light, short, and only the back wheels pull, so the tail comes round.' },
+    basilisk: { name: 'Basilisk', line: 'A hybrid of today, all wings and tyres. It holds the road best and brakes last.' },
+  },
   /** The other shape of the bike. */
   chopper: { name: 'Chopper', line: 'A Banshee, but longer, louder and uglier.' },
   /** The other bikes, which drive like the usual one. */

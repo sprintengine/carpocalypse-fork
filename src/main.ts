@@ -111,7 +111,7 @@ const { room: ROOM, results: AFTER } = TEXT;
 /** Whoever jumped in has the parts of the vehicle that they took, but their own add-ons. */
 const wears = (id: number): Outfit => {
   const parts = worn[id] ?? race?.outfitOf(id) ?? gearOf(id);
-  return { ...parts, tyres: undefined, engine: undefined, body: undefined, move: undefined, ...race?.racers[id]?.vehicle.fit };
+  return { ...parts, tyres: undefined, engine: undefined, body: undefined, move: undefined, ...race?.racers[id]?.vehicle.fit, car: race?.racers[id]?.vehicle.car };
 };
 /** The names of everybody in a convoy, where a person can have the name of a bot from the room. */
 let billed: string[] = [];
@@ -635,8 +635,8 @@ function tour(): void {
   touring = true;
   clear();
   menu.settle((at) => stage.arrive(at));
-  const { kind } = season.season;
-  if (kind) menu.choose(kind);
+  const { car } = season.season;
+  if (car) menu.choose(car);
   season.write();
   mode('menu');
   menu.show('season');
@@ -655,8 +655,7 @@ season.onGo = () => {
     if (!touring || current !== 'menu' || menu.screen !== 'season') return;
     useMap(id, 'rally');
     menu.pick.mark(id, 'rally');
-    const { kind } = season.season;
-    if (kind) startRace(kind);
+    if (season.season.car) startRace(menu.kind);
     else menu.show('garage');
   };
   if (stage.id === id) return go();
@@ -963,7 +962,7 @@ $('#race').addEventListener('click', (e) => {
   if (e.detail && performance.now() - menu.since < 700) return;
   sound.start();
   if (!link) {
-    if (touring) season.begin(menu.kind);
+    if (touring) season.begin(menu.car);
     return startRace(menu.kind);
   }
   // A party gets ready in its room, where everybody sees who is.
@@ -1150,7 +1149,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   sound.start();
   called = friends?.names ?? [];
   faces = friends?.faces ?? [];
-  worn = friends?.gears ?? [garage.gear];
+  worn = friends?.gears ?? [playing === 'rally' ? { car: menu.car } : garage.gear];
   won = 0;
   extra = [];
   raced = { map: stage.id, mode: playing };
@@ -1827,7 +1826,7 @@ function frame(now: number): void {
     const heard = race.racers[watch?.at ?? mine];
     const v = heard.vehicle;
     sound.drive(current !== 'race' || race.time < -READY || heard.ragdoll || heard.gone || upright || waits ? null : {
-      kind: v.kind, speed: v.speed, throttle: race.time < 0 ? input.throttle : heard.controls.throttle, brake: heard.controls.brake,
+      kind: v.kind, car: v.car, speed: v.speed, throttle: race.time < 0 ? input.throttle : heard.controls.throttle, brake: heard.controls.brake,
       burnt: v.scorched ? Math.max(0.01, race.moves.burnt(heard)) : 0, flat: !!v.flat, sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);
     const falls = podium ? 0 : race.weather?.much ?? 0;

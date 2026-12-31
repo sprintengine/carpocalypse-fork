@@ -770,6 +770,12 @@ export class Effects {
           fx.emit(tail, out, { kind: 'glow', colour: hot, size: 0.5, life: 0.16, alpha: 1, spread: 0.3, grow: -0.5 });
         }
       }
+      // Off the gas, what is left in the exhaust of a rally car goes off in short flames.
+      if (v.car && r.controls.throttle < 0.2 && speed > 14 && Math.random() < dt * 9 && camera.position.distanceToSquared(pos as THREE.Vector3) < 70 ** 2) {
+        const lv = v.body.linvel();
+        const tail = add(pos, rotate(rot, v3(0, v.spec.wheelY + 0.05, -v.spec.half.z - 0.15)));
+        for (const [colour, size] of [['#ff7a1c', 0.55], ['#fff0c0', 0.28]] as const) fx.emit(tail, v3(lv.x * PACE - v.fwd.x * 6, lv.y * PACE + 0.4, lv.z * PACE - v.fwd.z * 6), { kind: 'glow', colour, size, life: 0.12, alpha: 1, spread: 0.3, grow: -0.4 });
+      }
       if (v.fit.engine === 'redline' && (v.heat > 0.15 || v.stalled) && camera.position.distanceToSquared(pos as THREE.Vector3) < 80 ** 2) {
         // The engine glows from red to white, and smokes once it is about to blow.
         const lv = v.body.linvel();

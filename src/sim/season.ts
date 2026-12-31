@@ -2,7 +2,7 @@ import { CAST, isBite, type Bite } from './cast';
 import { ALL_IDS, MAPS, type MapId } from './maps';
 import type { MapData } from './maps/map';
 import { rng } from './noise';
-import { KINDS, type VehicleKind } from './vehicle';
+import { isRallyCar, type RallyCar } from './rallycars';
 import { fresh, PARTS, type Part, type Parts } from './wear';
 
 /** The stages of a rally season, in their order: every map that is only for the rally. A new one joins the season by itself, once it has a line in `PAR`. */
@@ -43,7 +43,7 @@ export interface Season {
   seed: number;
   bite: Bite;
   /** The car that they drive all of it in, once the first stage has begun. */
-  kind: VehicleKind | null;
+  car: RallyCar | null;
   /** Their time on each stage that they have finished, with everything that was added. */
   times: number[];
   parts: Parts;
@@ -53,7 +53,7 @@ export interface Season {
   /** Dollars for the whole season, once it is over. */
   prize: number;
 }
-export const newSeason = (seed: number, bite: Bite): Season => ({ seed, bite, kind: null, times: [], parts: fresh(), mended: [], worked: 0, prize: 0 });
+export const newSeason = (seed: number, bite: Bite): Season => ({ seed, bite, car: null, times: [], parts: fresh(), mended: [], worked: 0, prize: 0 });
 
 /** The map of the next stage, or null after the last one. */
 export const nextStage = (s: Season): MapId | null => STAGES[s.times.length] ?? null;
@@ -124,7 +124,7 @@ export function finishStage(s: Season, time: number, parts: Parts): Row {
 export function readSeason(text: string | null): Season | null {
   try {
     const s = JSON.parse(text ?? '') as Season;
-    const good = Number.isFinite(s.seed) && isBite(s.bite) && Array.isArray(s.times) && s.times.length <= STAGES.length && s.times.every((t) => t > 0) && (s.kind === null ? !s.times.length : KINDS.includes(s.kind)) && PARTS.every((p) => s.parts[p] >= 0 && s.parts[p] <= 1) && Math.abs(s.parts.side) === 1 && s.worked >= 0 && Array.isArray(s.mended);
+    const good = Number.isFinite(s.seed) && isBite(s.bite) && Array.isArray(s.times) && s.times.length <= STAGES.length && s.times.every((t) => t > 0) && (s.car === null ? !s.times.length : isRallyCar(s.car)) && PARTS.every((p) => s.parts[p] >= 0 && s.parts[p] <= 1) && Math.abs(s.parts.side) === 1 && s.worked >= 0 && Array.isArray(s.mended);
     return good ? s : null;
   } catch {
     return null;

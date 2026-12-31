@@ -145,7 +145,7 @@ describe('the season', () => {
 
   test('gives points for each stage, and the total time decides between two with the same', () => {
     const s = newSeason(3, 'medium');
-    s.kind = 'jeep';
+    s.car = 'tempest';
     for (const id of STAGES) {
       expect(nextStage(s)).toBe(id);
       expect(finishStage(s, 60, fresh()).place).toBe(1);
@@ -159,7 +159,7 @@ describe('the season', () => {
 
   test('has not enough minutes for a wreck, and whoever takes more starts the next stage late', () => {
     const s = newSeason(3, 'medium');
-    s.kind = 'jeep';
+    s.car = 'tempest';
     const broken = fresh();
     for (const part of PARTS) broken[part] = 1;
     s.parts = { ...broken };
@@ -184,10 +184,10 @@ describe('the season', () => {
 
   test('is kept, and whatever is no season is thrown away', () => {
     const s = newSeason(3, 'medium');
-    s.kind = 'bike';
+    s.car = 'stiletto';
     finishStage(s, 170, { ...fresh(), tyres: 0.3 });
     expect(readSeason(JSON.stringify(s))).toEqual(s);
-    const bad = [null, '', '{}', '7', 'null', JSON.stringify({ ...s, kind: 'horse' }), JSON.stringify({ ...s, times: [1, 2, 3, 4, 5, 6, 7, 8, 9] }), JSON.stringify({ ...s, parts: { ...s.parts, engine: 4 } }), JSON.stringify({ ...s, bite: 'toString' })];
+    const bad = [null, '', '{}', '7', 'null', JSON.stringify({ ...s, car: 'horse' }), JSON.stringify({ ...s, times: [1, 2, 3, 4, 5, 6, 7, 8, 9] }), JSON.stringify({ ...s, parts: { ...s.parts, engine: 4 } }), JSON.stringify({ ...s, bite: 'toString' })];
     for (const text of bad) expect(readSeason(text), String(text)).toBeNull();
   });
 });

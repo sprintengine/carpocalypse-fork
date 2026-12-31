@@ -1,5 +1,6 @@
 import { Music } from './music';
 import type { Move } from './sim/moves';
+import type { RallyCar } from './sim/rallycars';
 import type { VehicleKind } from './sim/vehicle';
 import { bell, chuff, whistle } from './steam';
 import { gainOf, keptVolume, type Part } from './volume';
@@ -12,6 +13,8 @@ export type Surface = 'dirt' | 'mud' | 'snow' | 'ice' | 'water';
 /** What the player's vehicle is doing in this frame. */
 export interface Driving {
   kind: VehicleKind;
+  /** Only in a rally. */
+  car?: RallyCar;
   speed: number;
   throttle: number;
   brake: number;
@@ -40,6 +43,28 @@ const ENGINES: Record<VehicleKind, { pitch: number; vol: number }> = {
   truck: { pitch: 1, vol: 0.78 },
   tanker: { pitch: 0.8, vol: 0.82 },
 };
+
+/** The cars of a rally have the recordings of others, at another pitch: a deep flat engine, five cylinders, a high V6 and a small one that revs. */
+const RALLY_ENGINES: Record<RallyCar, { of: VehicleKind; pitch: number; vol: number }> = {
+  tempest: { of: 'jeep', pitch: 1.12, vol: 0.76 },
+  valkyrie: { of: 'buggy', pitch: 1.3, vol: 0.78 },
+  stiletto: { of: 'bike', pitch: 0.84, vol: 0.74 },
+  basilisk: { of: 'buggy', pitch: 1.48, vol: 0.72 },
+};
+/** Fuel that burns in the exhaust when the foot comes off the gas: so many bangs, within so many seconds. */
+const POPS = { least: 2, most: 5, within: 0.55, from: 0.5 };
+/** One of these bangs: a dry crack with a little of the pipe behind it. */
+function pop(rate: number): Float32Array {
+  const wave = new Float32Array(rate * 0.16);
+  let low = 0;
+  for (let i = 0; i < wave.length; i++) {
+    const t = i / rate;
+    const noise = Math.random() * 2 - 1;
+    low += (noise - low) * 0.16;
+    wave[i] = Math.tanh((noise * Math.exp(-t * 210) * 1.4 + low * Math.exp(-t * 55) * 3 + Math.sin(t * 6.283 * 145) * Math.exp(-t * 48) * 0.9) * 1.3) * 0.9;
+  }
+  return wave;
+}
 
 interface Loop { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode }
 
@@ -306,14 +331,20 @@ export class Sound {
     l.filter.frequency.setTargetAtTime(Math.min(bright, ctx.sampleRate / 2), t, 0.06);
   }
 
+  /** Where the foot was on the gas a moment ago, and in how many seconds each bang of the exhaust comes. */
+  private gas = 0;
+  private pops: number[] = [];
+
   /** The engine, the tyres, the brakes and the wind. Without `d`, all of them fade out. */
   drive(d: Driving | null, dt = 0): void {
     if (!this.ctx) return;
-    for (const kind of Object.keys(ENGINES)) if (kind !== d?.kind) for (const revs of ['low', 'high']) this.loop(`engine-${kind}-${revs}`, 0, 1);
+    const own = d?.car && RALLY_ENGINES[d.car];
+    const from = own?.of ?? d?.kind;
+    for (const kind of Object.keys(ENGINES)) if (kind !== from) for (const revs of ['low', 'high']) this.loop(`engine-${kind}-${revs}`, 0, 1);
     const speed = Math.abs(d?.speed ?? 0);
     const fast = Math.min(1, speed / 34);
     if (d) {
-      const e = ENGINES[d.kind];
+      const e = own ?? ENGINES[d.kind];
       // Five gears, so that the note climbs and drops. The wheels spin freely in the air.
       const v = speed / 7.5;
       const gear = Math.min(4, Math.floor(v));
@@ -323,9 +354,15 @@ export class Sound {
       const vol = e.vol * (0.55 + d.throttle * 0.45);
       const bright = 900 + this.rev * 3000 + d.throttle * 5000;
       const high = Math.min(1, Math.max(0, (this.rev - 0.18) / 0.4));
-      this.loop(`engine-${d.kind}-low`, vol * Math.sqrt(1 - high), (0.88 + this.rev * 0.75) * e.pitch, bright);
-      this.loop(`engine-${d.kind}-high`, vol * Math.sqrt(high), (0.62 + this.rev * 0.55) * e.pitch, bright);
+      this.loop(`engine-${from}-low`, vol * Math.sqrt(1 - high), (0.88 + this.rev * 0.75) * e.pitch, bright);
+      this.loop(`engine-${from}-high`, vol * Math.sqrt(high), (0.62 + this.rev * 0.55) * e.pitch, bright);
     }
+    if (own && d.throttle < 0.2 && this.gas > 0.6 && this.rev > POPS.from) this.pops = Array.from({ length: POPS.least + Math.floor(Math.random() * (POPS.most - POPS.least + 1)) }, () => 0.04 + Math.random() * POPS.within);
+    this.gas = d?.throttle ?? 0;
+    this.pops = this.pops.map((t) => t - dt).filter((t) => {
+      if (t <= 0 && own) this.made('pop', 0.34, 0.8 + Math.random() * 0.5, pop);
+      return t > 0;
+    });
     const on = d?.grounded ? d.surface : null;
     const wet = on === 'mud' || on === 'water';
     this.loop('ground-dirt', on === 'dirt' ? fast * 0.55 : 0, 0.75 + fast * 0.6);

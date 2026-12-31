@@ -1,6 +1,7 @@
 import { againOf, lastsOf, RACK, RAM_PLATE, SOFT, SOLID, WINGS, type Fit } from './sim/addons';
 import type { Mode } from './sim/arena';
 import { MOVES, OTHERS } from './sim/moves';
+import { RALLY, RALLY_CARS, type RallyCar } from './sim/rallycars';
 import { alwaysChained, chained, chainedTop, KINDS, RACING, SPECS, type Spec, type VehicleKind } from './sim/vehicle';
 
 /** What the bars in the garage compare. */
@@ -44,6 +45,19 @@ export function stats(kind: VehicleKind, fit: Fit = {}, mode: Mode = 'race'): Re
     const [low, high] = RANGES.get(specs)![s];
     return [s, 10 + (90 * (m[s] - low)) / (high - low)];
   })) as Record<Stat, number>;
+}
+/** The same bars for the cars of a rally, which are only compared with each other. Speed is how soon they are fast as much as how fast they get. */
+export function rallyStats(car: RallyCar): { speed: number; grip: number; weight: number } {
+  const of = (c: RallyCar): number[] => {
+    const { accel, vmax, grip, mass } = RALLY[c];
+    return [Math.log(accel) + Math.log(vmax), grip, Math.log(mass)];
+  };
+  const all = RALLY_CARS.map(of);
+  const [speed, grip, weight] = of(car).map((v, i) => {
+    const [low, high] = [Math.min(...all.map((a) => a[i])), Math.max(...all.map((a) => a[i]))];
+    return 45 + (55 * (v - low)) / (high - low);
+  });
+  return { speed, grip, weight };
 }
 /** How heavy a vehicle is, on the same scale. No add-on changes that. */
 export function weight(kind: VehicleKind): number {
