@@ -76,7 +76,7 @@ export class Ghost {
     const { racer: r, lines } = this;
     const { time } = this.race;
     if (time >= this.time) r.finishedAt = this.time;
-    if (time < 0 || !lines.length) return;
+    if (time < 0 || r.gone || !lines.length) return;
     const at = time / this.gap;
     const i = Math.floor(at);
     if (i + 1 >= lines.length) {

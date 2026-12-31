@@ -126,7 +126,7 @@ export class Gore {
       }
       this.knocks(r, b);
       this.drip(r, b);
-      for (const o of race.racers) if (!o.gone && Math.abs(o.vehicle.speed) > 4) this.meet(r, b, o, bodyOf(o.id));
+      for (const o of race.racers) if (!o.gone && o !== race.phantom?.racer && Math.abs(o.vehicle.speed) > 4) this.meet(r, b, o, bodyOf(o.id));
     }
   }
 

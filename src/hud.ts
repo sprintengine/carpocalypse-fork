@@ -3,7 +3,7 @@ import type { Sound } from './audio';
 import { portraitOf } from './faces';
 import { paint } from './card';
 import { cash } from './garage';
-import { RallyHud, type Splits } from './rallyhud';
+import { rallyLine, RallyHud, type Splits } from './rallyhud';
 import type { Minimap } from './minimap';
 import type { Playing } from './playing';
 import { livery } from './render/models';
@@ -46,7 +46,7 @@ export class Hud {
     this.rally = mode === 'rally' ? new RallyHud(race, splits) : null;
     document.body.classList.toggle('rally', !!this.rally);
     const { name, line } = TEXT.games[mode];
-    set('#intro div', `<small>${MAPS[map].name}</small><b>${name}</b><p>${line}</p>`);
+    set('#intro div', `<small>${MAPS[map].name}</small><b>${name}</b><p>${race.phantom ? rallyLine(map) : line}</p>`);
     paint($('#intro'), map);
     document.body.classList.toggle('briefing', time < -READY);
   }
@@ -169,7 +169,7 @@ export class Hud {
       p.textContent = words;
       return p;
     });
-    $('#awards').replaceChildren(pay, ...more, ...(given ?? (race.judge ? race.awards : [])).filter((a) => a.id !== race.phantom?.racer.id).map((a) => {
+    $('#awards').replaceChildren(pay, ...more, ...(given ?? (race.judge ? race.awards : [])).map((a) => {
       const p = document.createElement('p');
       p.className = a.id === mine ? 'me' : '';
       const who = document.createElement('b');

@@ -15,11 +15,11 @@ const RATE = 5;
 /** Seconds of the race as people see them, with one digit behind the point. */
 const seconds = (t: number): string => (Math.abs(t) / PACE).toFixed(1);
 
-/** Who the ghost of a map is, how fast it was and how fast this player has been there, for the screen with the cards. */
-export function ghostLine(map: MapId): string {
+/** What a rally is, who the ghost of a map is, how fast it was, and how fast this player has been there. */
+export function rallyLine(map: MapId): string {
   const h = HAUNTS[map];
   const best = bestOn(map);
-  return [h && WORDS.ghost(CAST[h.who].name, vehicles[CAST[h.who].kind].name, clock(h.time / PACE)), best !== null && WORDS.best(clock(best / PACE))].filter(Boolean).join(' ');
+  return [TEXT.games.rally.line, h && WORDS.ghost(CAST[h.who].name, vehicles[CAST[h.who].kind].name, clock(h.time / PACE)), best !== null && WORDS.best(clock(best / PACE))].filter(Boolean).join(' ');
 }
 
 /** What a season says while somebody drives: their gap to the fastest crew, and the place that they would have. */

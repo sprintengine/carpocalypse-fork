@@ -4,7 +4,7 @@ import { slotsOf } from '../src/garage';
 import { CAST } from '../src/sim/cast';
 import { EVERY, HAUNTS, readGhost, writeGhost, type Haunt, type Trace } from '../src/sim/ghost';
 import { mapsFor, trackOf, type MapId } from '../src/sim/maps';
-import { DT, initPhysics, LAPS, Race } from '../src/sim/race';
+import { DT, initPhysics, Race } from '../src/sim/race';
 
 beforeAll(initPhysics);
 
@@ -40,7 +40,9 @@ test('every ghost has a file, and every file is the one of a ghost', () => {
 describe.each(Object.entries(HAUNTS) as [MapId, Haunt][])('the ghost of %s', (map, { who, fit, time }) => {
   test('goes all the way without a jump, in the time that people are told', () => {
     const lines = readGhost(fileOf(map));
-    const goal = trackOf(map).round ? trackOf(map).length * LAPS : trackOf(map).length;
+    const race = against(map);
+    const { goal } = race;
+    race.dispose();
     const step = EVERY * DT;
     const over = lines.findIndex((l) => l.progress >= goal - 0.5);
     expect(over).toBeGreaterThan(0);
@@ -48,6 +50,23 @@ describe.each(Object.entries(HAUNTS) as [MapId, Haunt][])('the ghost of %s', (ma
     // It never had to be put back on the road. Nothing drives 90 metres in a second.
     lines.slice(1).forEach(({ pos }, i) => expect(Math.hypot(pos.x - lines[i].pos.x, pos.y - lines[i].pos.y, pos.z - lines[i].pos.z)).toBeLessThan(90 * step));
     for (const slot of Object.keys(fit)) expect(slotsOf(CAST[who].kind)).toContain(slot);
+  });
+
+  test('does all of it again, whatever is on the road', () => {
+    const race = against(map);
+    const { racer } = race.phantom!;
+    const lines = readGhost(fileOf(map));
+    let far = 0;
+    while (!racer.gone) {
+      race.step();
+      const line = lines[Math.round(race.time / DT) / EVERY];
+      if (line && !racer.gone) far = Math.max(far, Math.hypot(line.pos.x - racer.vehicle.pos.x, line.pos.y - racer.vehicle.pos.y, line.pos.z - racer.vehicle.pos.z));
+      if (racer.ragdoll || racer.vehicle.lost) break;
+    }
+    expect([racer.ragdoll, racer.vehicle.lost, racer.finishedAt]).toEqual([null, 0, race.phantom!.time]);
+    expect(far).toBeLessThan(0.05);
+    expect(race.racers[0].place).toBe(2);
+    race.dispose();
   });
 
   test('drives by itself beside somebody who feels nothing of it', () => {
@@ -69,6 +88,17 @@ describe.each(Object.entries(HAUNTS) as [MapId, Haunt][])('the ghost of %s', (ma
     race.dispose();
     alone.dispose();
   });
+});
+
+test('without its file a ghost is as fast as it says all the same', () => {
+  const map = Object.keys(HAUNTS)[0] as MapId;
+  const race = new Race(trackOf(map), ['jeep'], 1, undefined, undefined, undefined, 'rally', undefined, undefined, HAUNTS[map]!);
+  race.phantom!.racer.gone = true;
+  race.time = race.phantom!.time + 5;
+  race.racers[0].finishedAt = race.time;
+  race.step();
+  expect([race.phantom!.racer.finishedAt, race.racers[0].place]).toEqual([race.phantom!.time, 2]);
+  race.dispose();
 });
 
 test('whoever is at the finish before the ghost wins, and whoever comes later does not', () => {
