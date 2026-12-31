@@ -261,7 +261,7 @@ export class PadMenu {
         case '#settings': return all('#options button').length ? all('#options button') : this.rows()[0];
         case '#garage': return all('#picks [aria-pressed="true"]');
         case '#rig': return all('#offers [aria-pressed="true"]');
-        case '#pick': return all('#modes [aria-pressed="true"]');
+        case '#pick': return [...all('#modes [aria-pressed="true"]'), ...all('#maps [aria-pressed="true"]')];
         case '#plan': return all('#planned');
         case '#season': return [...all('#service button'), ...all('#stage')];
         case '#room': return [...all('#start'), ...vote, ...all('#code')];

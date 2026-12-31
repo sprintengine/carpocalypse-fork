@@ -290,9 +290,9 @@ so crashing on purpose earns nothing. Whoever is out can watch the others here a
 
 ### Rally
 
-Rally is for somebody alone: the full race on any of the seven race maps, or one of the three stages, with nobody else on the road. What people chase is a ghost, a vehicle of blue light that anybody can drive through. It is the fastest full race of a bot that
+Rally is a game of its own, with its own button on the landing page. Its stages never come up in any other game or vote, and after a rally the vote only offers more of them. It is for somebody alone: the full race on any of the seven race maps, or one of the three stages, with nobody else on the road. What people chase is a ghost, a vehicle of blue light that anybody can drive through. It is the fastest full race of a bot that
 practised that map alone, only for speed, and it does what that bot did, bend for bend. The big number says how many seconds they are behind the ghost, in red, or ahead of it, in green, with the clock below it.
-The screen with the cards says who the ghost is, how long it took, and the best time of this player, which only their own device remembers.
+The screen with the roads says who the ghost is, how long it took, and the best time of this player, which only their own device remembers.
 
 There are no pickups, bombs, special moves, bounties, pit lanes or weather, and everybody keeps their boost. Crashes always do full damage and leave dents, whatever the settings say. What breaks stays broken until the finish. A blow on the nose hurts the engine and the radiator, one on
 a wheel the steering and the suspension, and one from behind the gearbox. Tyres and brakes wear down with every bend. Parts that are only a little worn work as well as new ones, so nobody is slower on a clean drive. Whoever loses a wheel or wrecks the car is back on the road after a while, but the parts stay as they are.
