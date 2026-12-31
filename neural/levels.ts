@@ -16,7 +16,7 @@ for (const map of maps.split(',') as MapId[]) for (const word of levels.split(',
   for (let seed = 1; seed <= +many; seed++) {
     const race = new Race(trackOf(map), [], seed, undefined, undefined, bite);
     // As in the game, only the harder bots drive with what they have learned.
-    if (learns(bite)) teach(race, map);
+    if (learns(bite, 'race')) teach(race, map);
     await new Promise((done) => setTimeout(done, 300));
     const half = race.racers.length >> 1;
     while (race.time < 500 && race.racers.filter((r) => r.finishedAt !== null).length < half + 1) {

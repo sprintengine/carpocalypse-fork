@@ -1,3 +1,4 @@
+import type { Mode } from './arena';
 import type { VehicleKind } from './vehicle';
 import { TEXT } from '../text';
 
@@ -8,8 +9,10 @@ export const BITES: Bite[] = ['easy', 'medium', 'hard', 'carnage'];
 export const STEPS: Record<Bite, number> = { easy: 0, medium: 1, hard: 2, carnage: 3 };
 /** How close to the limit of their car bots drive at best. It is the same car as that of a person on every level. */
 export const TOP: Record<Bite, number> = { easy: 0.92, medium: 0.998, hard: 0.999, carnage: 1 };
-/** On these levels the bots of a race drive with what they have learned. */
-export const learns = (bite: Bite): boolean => STEPS[bite] > 1;
+/** In these games the bots drive with what they have learned in races. */
+const KNOWN: readonly Mode[] = ['race', 'last'];
+/** Whether they do so in this game and on this level. */
+export const learns = (bite: Bite, mode: Mode): boolean => STEPS[bite] > 1 && KNOWN.includes(mode);
 /** Only on these levels bots have any add-ons. On the others they drive stock vehicles. */
 export const built = (bite: Bite): boolean => STEPS[bite] > 1;
 /** Something that goes from what it is in an easy game to what it is in carnage, in equal steps. */

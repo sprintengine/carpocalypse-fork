@@ -256,6 +256,7 @@ export const TEXT = {
     waiting: (names: string[]) => (names.length > 2 ? `Waiting for ${names.length} slowpokes` : `Waiting for ${names.join(' and ')}`),
     timeUp: 'Time is up! Hit Ready',
     youKeep: 'They are all waiting for you!',
+    youAnd: (names: string[]) => `Waiting for you and ${names.length > 1 ? `${names.length} slowpokes` : names[0]}`,
     jumpIn: 'Jump in',
     racing: 'Racing',
     findMatch: 'Find a fight',
@@ -441,6 +442,8 @@ export const TEXT = {
     raceAgain: 'Go again',
     // What comes next, and when
     nextGame: 'Next fight',
+    /** While people pick: how long they still can. */
+    pickIn: (seconds: number) => `Time to pick: ${seconds}`,
     nextIn: (what: string, seconds: number) => `${what} in ${seconds}`,
     isNext: (what: string) => `Next: ${what}`,
   },

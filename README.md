@@ -39,7 +39,7 @@ When friends with your code are in a race already, Jump in takes over the vehicl
 done 70 percent of the way. Leave match brings the party back to a room of its own, and somebody alone to the landing page.
 
 The room of a party has no clock. Everybody presses Ready there, a green tick shows who has, and the race starts five seconds after the last one. Until then anybody can take it back.
-A clock of 30 seconds tells people to hurry. It runs from the first one who is ready, and after a race from its end. When it is over nothing starts, and the room goes on waiting.
+Before the first race a clock of 30 seconds, from the first one who is ready, tells people to hurry. When it is over nothing starts, and the room goes on waiting. After a race the next one starts by itself, as long as nobody is changing something.
 The room waits for whoever comes late, and for somebody whose connection was lost, but only for 20 seconds. Whoever is alone starts at once. The card of the game opens the fights and the rules of the party,
 which anybody in it can change between two races: up to ten games, which the party plays in their order, over and over, and how hard the bots play. Whoever goes there or to the garage is not ready any more.
 A party keeps all of this when it comes back from an open match.
@@ -166,14 +166,14 @@ drive further from the limit, wait for you when they are ahead, ram only when it
 use their boost as soon as they can, except near trees, bumpers and disasters and in Tanker Heist, and in a plain race keep most of their special moves for a few rivals.
 
 Under the maps you pick how hard the bots play: Easy, Medium, Hard or Carnage. A party does that where it picks its games.
-Medium and Hard lie between the other two in how close to the limit the bots drive, how soon they use their boost, bombs and special moves, and how easily they ram somebody or want revenge. In a plain race
+Medium and Hard lie between the other two in how close to the limit the bots drive, how soon they use their boost, bombs and special moves, and how easily they ram somebody or want revenge. In a plain race and in Last One Rolling
 the bots of Hard and Carnage drive with what they have learned. On Hard they brake sooner and save some of their boost (`src/learned/pilots.ts`).
 `neural/levels.ts` races the levels against the clock on every map.
 
-After a race everybody votes for what comes next, unless they are in a party that has put more than one game in a row. In an open match the results stay up for 30 seconds. A party goes on when all of its people are ready. There are four cards to
+After a race everybody votes for what comes next, unless they are in a party that has put more than one game in a row. They have 30 seconds for that, and then the next race starts by itself: five seconds later alone or in a party, and ten in an open match. A party waits for whoever is in the garage, in the settings or at the list of games, has pressed Wait! or has just come, and says who that is. There are four cards to
 vote for, each a game on a map that suits it: the same game on its next map, two other games, and the same game on one more map. A game with only one or two maps has three other games beside it, and one with a single map comes again on that. Everybody sees who
-wants what, and can change their mind. The vote ends ten seconds before the next race, or three seconds after the last of them has voted, and
-then there are only ten seconds to go. A draw is settled by lot. When nobody votes, the same game goes on with its next map. It all starts sooner when everybody presses Start now.
+wants what, and can change their mind. The vote also ends three seconds after the last of them has voted, and
+in an open match there are only ten seconds to go then. A draw is settled by lot. When nobody votes, the same game goes on with its next map. It all starts sooner when everybody presses Start now.
 Somebody who races alone picks from the same cards.
 
 As long as anybody is still on the way, bot or person, the results have a button to watch the rest of the race. The picture starts with whoever leads, and a tap or a key goes on to the next one.
@@ -181,7 +181,7 @@ Results goes back at any time, and once nobody drives any more they come back by
 whoever watches, until everybody has arrived, but for at most two minutes after the last person was through. The others see who is watching, and when all of them press Start now it ends at once.
 
 Whoever is still driving can vote once they are through. In a party anybody can also pick something else by hand, which ends the vote. In an open match only
-the vote decides. A room where nobody touches anything for two whole races waits for a vote or for somebody to press the button.
+the vote decides. A room where nobody touches anything for two whole races waits for somebody to press the button, and an open match also for a vote.
 
 ### Changing weather
 

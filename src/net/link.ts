@@ -332,6 +332,11 @@ export class Link {
     this.ask({ t: 'ready', on });
   }
 
+  /** Keeps the party from starting while this player changes something. */
+  hold(on: boolean): void {
+    this.ask({ t: 'hold', on });
+  }
+
   /** Whether this player watches the rest of the race. Call it as often as you like, because the server only hears of it when it changes. */
   watch(how: Watching): void {
     if (how === this.watched || !this.race || this.ws?.readyState !== OPEN) return;

@@ -9,6 +9,11 @@ export interface Ballot { choices: Choice[]; votes: number[]; chosen: number | n
 /** How many things people can vote for. They have to fit side by side on a phone. */
 const CHOICES = 4;
 
+/** After a game people have this long to pick what comes next, in seconds. Then it starts by itself. */
+export const PICKS = 30;
+/** So much later it starts, because every page has to build the map first. Whoever is among friends or alone waits less for that than strangers do. */
+export const BUILDS = { open: 10, own: 5 };
+
 /** How many games a party can put in a row. */
 export const LONGEST_PLAN = 10;
 /** Makes a list of games fit to play, whatever somebody sent. */

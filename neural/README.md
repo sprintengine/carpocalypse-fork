@@ -1,6 +1,6 @@
 # Bots that learned by themselves
 
-Small neural networks that learned to race by trial and error. In a race against bots on Carnage they drive all nineteen: one net for each vehicle on each of the
+Small neural networks that learned to race by trial and error. In a race against bots on Carnage, and in Last One Rolling, they drive all nineteen: one net for each vehicle on each of the
 seven race maps, in `src/learned/brains/`. The four characters of a vehicle share its net, and it is told who is at the wheel: how much temper they have, how sly
 they are, and what is fitted to their vehicle. Online the server drives them in the same way. Easy games and the other modes keep the bots of `src/sim/bots.ts`.
 
@@ -17,6 +17,7 @@ What teaches them is here:
 - `style.ts`: what each character likes, in points.
 - `match.ts`: full races of twenty, half of them with nets and half with the bots. `where.ts` counts where a net falls, and `arms.ts` what they do with their weapons.
 - `seat.ts`: whole races with a learned bot in the seat of a person, one in each vehicle, to see whether people get the same chances as bots.
+- `modes.ts`: races nets against the bots of the game in another game on the roads, half and half. `why.ts` says what wrecked each of them.
 - `duel.ts`: races new nets against old ones, or new add-ons against old ones, half and half in the same race.
 - `outfits.ts` and `pick_outfits.py`: race with add-ons by lot, and find the best set for every character.
 - `levels.ts`: whole races between bots on each difficulty, to see how far apart they are.
@@ -39,6 +40,10 @@ neural/train.sh <folder> ~/venv/bin/python 15 canyon:<from>:truck canyon:<from>:
 node node_modules/.neural/match.mjs <folder>/training2-canyon-bike/brain.json 8 canyon
 node node_modules/.neural/pack.mjs <folder>/training2-canyon-bike/brain.json src/learned/brains/canyon-bike.bin
 ```
+
+Everything can be watched while it happens. With `--live <folder>`, or `NEURAL_LIVE=<folder>` for all that `train.sh` starts, `learn.py` also adds each round to
+`<folder>/<game>-<map>-<vehicle>.jsonl`, and the page "Bots in training" draws those files. `--game` says which game the practice is for. Where speed is not what counts,
+put a number called `score` in the row, higher for better, and the page draws that too.
 
 A new map or vehicle has no net to start from. Without a `state.npz`, `learn.py` begins with one that knows nothing, and learns all the maps in a few hours.
 When something else is to be seen, `look` puts it last, so that the old nets still work.

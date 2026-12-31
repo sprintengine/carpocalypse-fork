@@ -52,7 +52,7 @@ test('a party waits until everybody is ready, however long that takes', () => {
   expect(c.starts()).toHaveLength(1);
 });
 
-test('a clock of 30 seconds tells a party to hurry, but nothing starts when it runs out', () => {
+test('before the first race a clock of 30 seconds tells a party to hurry, but nothing starts when it runs out', () => {
   const { people: [a, b], run, race, finish } = party(2);
   run(5);
   expect(a.room().clock).toBeNull();
@@ -73,8 +73,234 @@ test('a clock of 30 seconds tells a party to hurry, but nothing starts when it r
   run(0.3);
   expect(a.room()).toMatchObject({ racing: true, clock: null });
   finish();
-  expect(a.room()).toMatchObject({ racing: false, left: null });
+  expect(a.room()).toMatchObject({ racing: false, holds: [false, false] });
   expect(a.room().clock).toBeGreaterThan(29_000);
+});
+
+/** Friends whose first race has just ended. */
+function after(n: number) {
+  const all = party(n);
+  for (const p of all.people) p.ask({ t: 'ready' });
+  all.run(5.1);
+  all.finish();
+  return all;
+}
+
+test('after a race a party has 30 seconds to pick, and then the next one starts by itself', () => {
+  for (const n of [1, 2]) {
+    const { people, run, race } = after(n);
+    const [a] = people;
+    const { choices } = a.room().ballot!;
+    expect(a.room().left).toBeGreaterThan(34_000);
+    a.ask({ t: 'vote', n: 2 });
+    // One vote is all of them when somebody is alone, but it does not cut their time short.
+    run(29);
+    expect(a.room().ballot!.chosen).toBe(n === 1 ? 2 : null);
+    run(1.5);
+    expect(a.room()).toMatchObject({ racing: false, ballot: { chosen: 2 }, ...choices[2] });
+    run(5);
+    expect(race()).not.toBeNull();
+    expect(a.starts().at(-1)).toBe(`${choices[2].mode} ${choices[2].map}`);
+  }
+});
+
+test('when nobody in a party picks anything, the same game goes on with its next map', () => {
+  const { people: [a], run } = after(2);
+  run(36);
+  expect(a.starts()).toEqual(['race canyon', 'race snowpark']);
+});
+
+test('the next race of a party does not start while somebody is changing something, and everybody sees who', () => {
+  const { people: [a, b], run, race } = after(2);
+  b.ask({ t: 'hold', on: true });
+  expect(a.room()).toMatchObject({ left: null, holds: [false, true] });
+  run(60);
+  expect(race()).toBeNull();
+  // Once they are done, they still have a moment to vote, and nobody has to press anything.
+  b.ask({ t: 'hold', on: false });
+  expect(a.room()).toMatchObject({ left: 15_000, holds: [false, false] });
+  run(5);
+  b.ask({ t: 'vote', n: 3 });
+  const { choices } = a.room().ballot!;
+  run(10.2);
+  expect(race()).not.toBeNull();
+  expect(a.starts().at(-1)).toBe(`${choices[3].mode} ${choices[3].map}`);
+});
+
+test('a short look at the settings does not give a party more time', () => {
+  const { people: [a, b], run } = after(2);
+  run(10);
+  b.ask({ t: 'hold', on: true });
+  run(5);
+  b.ask({ t: 'hold', on: false });
+  expect(a.room().left).toBeGreaterThan(19_000);
+  expect(a.room().left).toBeLessThan(21_000);
+});
+
+test('going back to the garage, Wait!, and coming in new all hold the next race up until that person is ready', () => {
+  for (const what of ['back', 'wait', 'join'] as const) {
+    const { people: [a, b], enter, run, race } = after(2);
+    let c = b;
+    if (what === 'back') b.ask({ t: 'back' });
+    else if (what === 'wait') b.ask({ t: 'ready' }, { t: 'ready', on: false });
+    else c = enter();
+    run(60);
+    expect(race(), what).toBeNull();
+    c.ask({ t: 'ready' });
+    expect(a.room().left).toBe(15_000);
+    run(15.2);
+    expect(race(), what).not.toBeNull();
+  }
+});
+
+test('whoever presses Wait! or comes in before the race is over is waited for as well', () => {
+  for (const what of ['wait', 'join'] as const) {
+    const { people: [a, b], enter, run, race, finish } = party(2);
+    for (const p of [a, b]) p.ask({ t: 'ready' });
+    run(5.1);
+    let c = b;
+    if (what === 'join') c = enter();
+    else {
+      race()!.racers[1].finishedAt = race()!.time;
+      b.ask({ t: 'ready' }, { t: 'ready', on: false });
+    }
+    finish();
+    run(60);
+    expect(race(), what).toBeNull();
+    c.ask({ t: 'ready' });
+    run(15.2);
+    expect(race(), what).not.toBeNull();
+  }
+});
+
+test('whoever is still driving when the room ends the race can finish it before the next one', () => {
+  const { h, people: [a, b], run, race } = party(2);
+  const end = (): void => {
+    race()!.racers[0].finishedAt = race()!.time;
+    h.rooms.get('MUM')!.end();
+  };
+  for (const p of [a, b]) p.ask({ t: 'ready' });
+  run(5.1);
+  end();
+  expect(a.room()).toMatchObject({ racing: false, left: null, holds: [false, true] });
+  run(50);
+  expect(race()).toBeNull();
+  // Their page says so when it shows the results.
+  b.ask({ t: 'hold', on: false });
+  run(15.2);
+  expect(race()).not.toBeNull();
+  // Somebody who never gets there does not hold the others up for ever.
+  end();
+  run(50);
+  expect(race()).toBeNull();
+  run(26);
+  expect(race()).not.toBeNull();
+  // A page that has said nothing for a while may never do that.
+  run(5);
+  end();
+  expect(a.room().holds).toEqual([false, false]);
+});
+
+test('the next race of a party waits for a lost connection, and starts sooner when all are ready', () => {
+  const { h, people: [a, b], run, race } = after(2);
+  run(25);
+  h.lost(b.send);
+  expect(a.room()).toMatchObject({ left: null, holds: [false, true] });
+  run(15);
+  expect(race()).toBeNull();
+  run(21);
+  expect(race()).not.toBeNull();
+  const other = after(2);
+  for (const p of other.people) p.ask({ t: 'ready' });
+  expect(other.people[0].room().left).toBe(5000);
+});
+
+test('whoever comes to the results last has time to look at them, also when there is nothing to vote for', () => {
+  const { people: [a, b], run, finish } = party(2);
+  a.ask({ t: 'add', map: 'ember', mode: 'flags' });
+  for (const p of [a, b]) p.ask({ t: 'ready' });
+  run(5.1);
+  finish();
+  b.ask({ t: 'hold', on: true });
+  run(60);
+  b.ask({ t: 'hold', on: false });
+  expect(a.room()).toMatchObject({ left: 15_000, ballot: null });
+});
+
+test('whoever loads the page again after a race is waited for', () => {
+  const { h, people: [a, b], run, race } = after(2);
+  h.lost(b.send);
+  const room = h.rooms.get('MUM')!;
+  room.join(b.send, 'jeep', room['players'][1].token, () => 'new');
+  run(50);
+  expect(race()).toBeNull();
+  expect(a.room().holds).toEqual([false, true]);
+  // Nobody may ever look at that page.
+  run(26);
+  expect(race()).not.toBeNull();
+  // The same goes for whoever was gone for so long that the room has forgotten them.
+  const other = after(2);
+  const [, gone] = other.people;
+  const there = other.h.rooms.get('MUM')!;
+  const { token } = there['players'][1];
+  other.h.lost(gone.send);
+  other.run(21);
+  there.join(gone.send, 'jeep', token, () => 'new');
+  other.run(50);
+  expect(other.race()).toBeNull();
+  other.run(26);
+  expect(other.race()).not.toBeNull();
+});
+
+test('whoever comes back while a race is on is waited for after it, however long it took', () => {
+  const { h, people: [a, b], run, race } = after(2);
+  const room = h.rooms.get('MUM')!;
+  const { token } = room['players'][1];
+  h.lost(b.send);
+  run(21);
+  a.ask({ t: 'ready' });
+  run(1);
+  room.join(b.send, 'jeep', token, () => 'new');
+  run(70);
+  race()!.racers[0].finishedAt = race()!.time;
+  run(50);
+  expect(race()).toBeNull();
+  expect(a.room().holds).toEqual([false, true]);
+});
+
+test('once everybody has gone, whoever comes back is not hurried into a race', () => {
+  const { h, people: [a], run, race } = after(1);
+  const room = h.rooms.get('MUM')!;
+  const { token } = room['players'][0];
+  h.lost(a.send);
+  run(25);
+  room.join(a.send, 'jeep', token, () => 'new');
+  run(120);
+  expect(race()).toBeNull();
+  expect(a.room()).toMatchObject({ left: null, holds: [false] });
+});
+
+test('everybody sees all who hold the party up, also when their connection goes', () => {
+  const { h, people: [a, b, c], run } = after(3);
+  b.ask({ t: 'back' });
+  run(1);
+  expect(a.room().holds).toEqual([false, true, false]);
+  h.lost(c.send);
+  expect(a.room().holds).toEqual([false, true, true]);
+});
+
+test('a party in which nobody touches anything stops racing after two races', () => {
+  const { people: [a], run, race, finish } = after(2);
+  for (let i = 0; i < 2; i++) {
+    // Pages say this by themselves.
+    a.ask({ t: 'hold', on: false });
+    run(36);
+    expect(race()).not.toBeNull();
+    finish();
+  }
+  expect(a.room().left).toBeNull();
+  run(120);
+  expect(race()).toBeNull();
 });
 
 test('whoever is alone does not have to wait', () => {
@@ -137,7 +363,10 @@ test('the games of a party come in their order, over and over, and nobody votes'
       break;
     }
     finish();
-    expect(a.room()).toMatchObject({ racing: false, ballot: null, turn: (i + 1) % 3, left: null, ready: [false, false] });
+    expect(a.room()).toMatchObject({ racing: false, ballot: null, turn: (i + 1) % 3, ready: [false, false] });
+    // There is nothing to vote for, so the time that they have is all there is.
+    expect(a.room().left).toBeGreaterThan(29_000);
+    expect(a.room().left).toBeLessThanOrEqual(30_000);
   }
   expect(b.starts()).toEqual(['race jungle', 'flags ember']);
 });

@@ -24,7 +24,7 @@ import { Input } from './input';
 import { Menu, type Lobby } from './menu';
 import { Minimap } from './minimap';
 import { RACES } from './music';
-import { choicesAfter, type Choice } from './net/ballot';
+import { BUILDS, choicesAfter, PICKS, type Choice } from './net/ballot';
 import { Leaderboard } from './leaderboard';
 import { Link } from './net/link';
 import { Alarm } from './net/signal';
@@ -371,11 +371,9 @@ let wish = -1;
 let sure = false;
 /** How many seconds are left until the next race alone starts by itself. With friends the server counts. */
 let rest = 0;
-const REST = 30;
-/** The vote is over when this many seconds are left, so that there is time to build the map. */
-const BUILDS = 10;
+const REST = PICKS + BUILDS.own;
 /** Whoever comes back from watching has at least so many seconds to look at the results and to vote. */
-const BACK = 15;
+const BACK = 15 + BUILDS.own;
 /** Whether the link to the room is broken at the moment. */
 let lost = false;
 /** Whether that has gone on for long enough to say so. */
@@ -405,12 +403,14 @@ function mode(m: 'menu' | 'race' | 'results', again = false): void {
   if (!undrawn || (link && m === 'race')) document.body.classList.remove('loading');
   document.body.classList.add(m);
   current = m;
+  detained = false;
   if (m === 'results') {
     resultsAt = performance.now();
     if (again) rest = Math.max(rest, BACK);
     else {
       rest = REST;
       [offers, wish, sure] = [choicesAfter(raced), -1, false];
+      waits = false;
     }
     // During the race it had to wait. The points have been paid by now.
     if (link && menu.lobby) outdated(menu.lobby.code, menu.lobby.build);
@@ -497,10 +497,37 @@ menu.plan.onBots = (to) => {
   link?.pickBots(to);
 };
 menu.plan.onHarm = (to) => link?.pickHarm(to);
-/** Whoever goes to change something is not ready, so that a party cannot start its race behind their back. */
+/** They have pressed Wait! on the results, so only Ready lets the party go on. */
+let waits = false;
+/** They have opened the settings while they finish a race that the room has ended. */
+let detained = false;
+/** When the server last heard that somebody here is busy, or is done. Its answer takes a moment. */
+let heldAt = -Infinity;
+/** Whoever goes to change something is not ready, so that a party cannot start its race behind their back. After a race that would also happen by itself. */
 function hold(): void {
   const l = menu.lobby;
-  if (current !== 'race' && l?.match === null && l.ready[l.you]) link?.ready(false);
+  // Their own race may go on for a while after the room has ended it.
+  if (l?.match !== null || !link || (current === 'race' && l.racing)) return;
+  if (l.ready[l.you]) link.ready(false);
+  // Others may hold it up already, and still everybody should see who does.
+  else if (!l.racing && !l.holds?.[l.you] && (l.left !== null || l.holds?.some(Boolean))) {
+    link.hold(true);
+    detained = current === 'race';
+  } else return;
+  heldAt = performance.now();
+}
+/** Keeps the server up to date about that, however the settings were opened or closed. Whoever only looks at the results holds nobody up. Call it once per frame. */
+function mind(now: number): void {
+  if (now - heldAt < 1000) return;
+  // Wait! still counts when the room has forgotten it, which happens after a long break of the connection.
+  if (changing() || (current === 'results' && waits)) return hold();
+  const l = menu.lobby;
+  // Whoever is in the room says there themselves when they are ready.
+  if (current === 'menu' && menu.screen === 'room' && l && !l.ready[l.you]) return hold();
+  if ((current !== 'results' && !(current === 'race' && detained)) || !link || l?.match !== null || l.racing || !l.holds?.[l.you]) return;
+  link.hold(false);
+  detained = false;
+  heldAt = now;
 }
 const changing = (): boolean => (current === 'menu' && menu.screen !== 'room' && menu.screen !== 'home') || !!settings?.open || plate.open;
 menu.onShow = () => {
@@ -731,6 +758,10 @@ function waiting(l: Lobby): string {
   if (l.match !== null || l.racing || l.left !== null) return '';
   const slow = l.kinds.flatMap((_, i) => (l.ready[i] ? [] : [i]));
   if (!slow.length || l.kinds.length < 2) return '';
+  // After a race only these keep the next one from starting.
+  const held = l.holds?.flatMap((on, i) => (on && i !== l.you ? [l.names[i] || characterOf(i).name] : [])) ?? [];
+  if (l.holds?.[l.you]) return held.length ? ROOM.youAnd(held) : ROOM.youKeep;
+  if (held.length) return ROOM.waiting(held);
   if (!l.ready[l.you] && slow.length > 1 && l.clock === 0) return ROOM.timeUp;
   if (slow.length === l.kinds.length) return '';
   if (l.ready[l.you]) return ROOM.waiting(slow.map((i) => l.names[i] || characterOf(i).name));
@@ -796,8 +827,8 @@ function meet(code?: string, seeking = false): void {
   };
   link.onStart = (seed, kinds, you, map, names, gears, bots, others, pictures, fuel, what, fits, sides, harm) => {
     const other = !race || director || raceSeed !== seed;
-    // Somebody may have got to the finish so late that they have not seen the results yet.
-    if (other && race && current === 'race' && (race.settled || !racing(race.racers[mine]))) pay();
+    // Somebody may have got to the finish so late that they have not seen the results yet, or the room has ended the race long before they got there.
+    if (other && race && !director && current === 'race' && (!link!.following || race.settled || !racing(race.racers[mine]))) pay();
     // While they drove on alone the server may have got a new version, and this page could not follow its races.
     if (menu.lobby && outdated(menu.lobby.code, menu.lobby.build, true)) return;
     // After a lost connection the same race is still on the screen.
@@ -1046,7 +1077,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   hurts();
   stormy = !!race.weather;
   // With friends the server drives the bots, and it has taught them.
-  if (!friends && playing === 'race' && learns(race.bite)) teach(race, stage.id);
+  if (!friends && learns(race.bite, playing)) teach(race, stage.id);
   friends?.fits.forEach((fit, id) => race!.equip(id, fit, true));
   actors = new Actors(race, lean, wears, gfx.tracks);
   actors.bends(bendy());
@@ -1160,7 +1191,8 @@ onPress('#again', () => {
   sound.start();
   const l = link && menu.lobby;
   if (l && l.match === null && performance.now() - againAt < 600) return;
-  if (l && l.match === null && l.ready[l.you]) return link!.ready(false);
+  waits = !!l && l.match === null && l.ready[l.you];
+  if (waits) return link!.ready(false);
   sure = true;
   moveOn(() => {
     if (!link) return startRace(menu.kind);
@@ -1174,6 +1206,9 @@ onPress('#other', () => {
       startRace(menu.kind);
     });
   }
+  // Building the next map can take longer than the time that is left.
+  if (menu.lobby?.match === null) link.ready(false);
+  waits = true;
   moveOn(() => {
     clear();
     link?.back();
@@ -1187,7 +1222,7 @@ onPress('#other', () => {
 function nextGame(): Choice | null {
   const l = link && menu.lobby;
   if (l) return l.racing || l.ballot?.chosen === null ? null : { map: l.map, mode: l.mode };
-  return sure || rest <= BUILDS ? offers[Math.max(0, wish)] : null;
+  return sure || rest <= BUILDS.own ? offers[Math.max(0, wish)] : null;
 }
 /** The vote as it stands, on the results and in the room. */
 function voteNow(): Vote | null {
@@ -1245,7 +1280,9 @@ function upcoming(now: number, dt: number): void {
   // A party has no clock. Whoever is ready sees whom it waits for, and so does the last one who is not.
   const wait = done && link && menu.lobby ? waiting(menu.lobby) : '';
   const hurry = done && link ? menu.hurry : null;
-  const text = wait ? wait : left !== null ? AFTER.nextIn(name ?? AFTER.nextGame, Math.ceil(left)) : !done ? '' : link && menu.lobby?.racing && !link.following ? missed(menu.lobby) : watched ? watched : name ? AFTER.isNext(name) : '';
+  // While people can still pick, they want to know how long.
+  const picks = left !== null && !next && done ? left - (link && menu.lobby?.match !== null ? BUILDS.open : BUILDS.own) : null;
+  const text = wait ? wait : picks !== null ? AFTER.pickIn(Math.max(0, Math.ceil(picks))) : left !== null ? AFTER.nextIn(name ?? AFTER.nextGame, Math.ceil(left)) : !done ? '' : link && menu.lobby?.racing && !link.following ? missed(menu.lobby) : watched ? watched : name ? AFTER.isNext(name) : '';
   set('#next', !alarmed ? (hurry === null ? text : [text, Math.ceil(hurry)].filter(Boolean).join(' · ')) : done ? ROOM.reconnecting : '');
   $('#next').classList.toggle('waits', !!watched);
   if (left !== null && Math.ceil(left) !== lastLeft) {
@@ -1718,6 +1755,7 @@ function frame(now: number): void {
       hud.praise(showing(), won, extra, given);
     }
   }
+  mind(now);
   if (current !== 'menu') upcoming(now, dt);
   if (current !== 'race') warn();
   cards.show(voteNow());
