@@ -5,6 +5,7 @@ import { CAST } from '../src/sim/cast';
 import { EVERY, HAUNTS, readGhost, writeGhost, type Haunt, type Trace } from '../src/sim/ghost';
 import { mapsFor, trackOf, type MapId } from '../src/sim/maps';
 import { DT, initPhysics, Race } from '../src/sim/race';
+import { RALLY_KIND } from '../src/sim/rallycars';
 
 beforeAll(initPhysics);
 
@@ -37,7 +38,7 @@ test('every road of the rally has a ghost, and there is no file too many', () =>
   expect(readdirSync('src/ghosts').filter((f) => f.endsWith('.bin')).sort()).toEqual(Object.keys(HAUNTS).map((m) => `${m}.bin`).sort());
 });
 
-describe.each(Object.entries(HAUNTS) as [MapId, Haunt][])('the ghost of %s', (map, { who, fit, time }) => {
+describe.each(Object.entries(HAUNTS) as [MapId, Haunt][])('the ghost of %s', (map, { who, fit, time, car }) => {
   test('goes all the way without a jump, in the time that people are told', () => {
     const lines = readGhost(fileOf(map));
     const race = against(map);
@@ -49,7 +50,7 @@ describe.each(Object.entries(HAUNTS) as [MapId, Haunt][])('the ghost of %s', (ma
     expect(Math.abs(over * step - time)).toBeLessThan(0.2);
     // It never had to be put back on the road. Nothing drives 90 metres in a second.
     lines.slice(1).forEach(({ pos }, i) => expect(Math.hypot(pos.x - lines[i].pos.x, pos.y - lines[i].pos.y, pos.z - lines[i].pos.z)).toBeLessThan(90 * step));
-    for (const slot of Object.keys(fit)) expect(slotsOf(CAST[who].kind)).toContain(slot);
+    for (const slot of Object.keys(fit)) expect(car ? [] : slotsOf(CAST[who].kind)).toContain(slot);
   });
 
   test('does all of it again, whatever is on the road', () => {
@@ -73,7 +74,7 @@ describe.each(Object.entries(HAUNTS) as [MapId, Haunt][])('the ghost of %s', (ma
     const [race, alone] = [against(map), new Race(trackOf(map), ['jeep'], HAUNTS[map]!.seed, undefined, undefined, undefined, 'rally')];
     const [me] = race.racers;
     const ghost = race.phantom!.racer;
-    expect(ghost.vehicle.kind).toBe(CAST[who].kind);
+    expect([ghost.vehicle.kind, ghost.vehicle.car]).toEqual([car ? RALLY_KIND : CAST[who].kind, car]);
     while (race.time < 6) {
       for (const r of [race, alone]) {
         // Straight over the place where the ghost starts.

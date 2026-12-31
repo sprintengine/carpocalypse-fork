@@ -7,6 +7,7 @@ import { clamp } from './sim/noise';
 import { WATER_Y } from './sim/track';
 import type { V3 } from './sim/vec';
 import { PACE, type VehicleKind } from './sim/vehicle';
+import type { RallyCar } from './sim/rallycars';
 
 /**
  * Moves `at` towards something that went from `was` to `now` during this frame. The distance it stays behind is the same
@@ -25,7 +26,7 @@ export type View = (typeof VIEWS)[number];
 const FAR: Partial<Record<View, number>> = { far: 1.5, close: 0.72 };
 type Spot = [x: number, y: number, z: number];
 /** The places on a vehicle, in metres from its middle: the end of the bonnet or the handlebars, and the eyes of the driver. */
-const ON: Record<VehicleKind | 'chopper' | 'low' | 'rally', { bonnet: Spot; driver: Spot }> = {
+const ON: Record<VehicleKind | 'chopper' | 'low' | RallyCar, { bonnet: Spot; driver: Spot }> = {
   jeep: { bonnet: [0, 1.15, 0.75], driver: [0.36, 1.14, 0.33] },
   buggy: { bonnet: [0, 0.95, 0.7], driver: [0.34, 0.96, -0.2] },
   truck: { bonnet: [0, 1.75, 1.2], driver: [0.4, 1.8, 0.3] },
@@ -35,7 +36,10 @@ const ON: Record<VehicleKind | 'chopper' | 'low' | 'rally', { bonnet: Spot; driv
   // The other bikes, whose driver sits lower.
   low: { bonnet: [0, 1.05, 0.55], driver: [0, 1.25, -0.5] },
   // The cars of a rally, which are lower than all the others.
-  rally: { bonnet: [0, 0.62, 0.75], driver: [0.3, 0.52, 0.0] },
+  tempest: { bonnet: [0, 0.62, 0.75], driver: [0.3, 0.52, 0] },
+  valkyrie: { bonnet: [0, 0.62, 0.75], driver: [0.3, 0.57, 0] },
+  stiletto: { bonnet: [0, 0.55, 0.6], driver: [0.3, 0.48, -0.32] },
+  basilisk: { bonnet: [0, 0.65, 0.8], driver: [0.3, 0.58, 0.1] },
 };
 /** How much of the roll of the vehicle the camera on it takes over, and how upright the vehicle has to be to stay on it, and to come back. */
 const RIDES = { roll: 0.4, off: 0.25, back: 0.6 };
@@ -130,7 +134,7 @@ export class Chase {
       this.yaw += Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) * (1 - Math.exp(-5.5 * dt));
     }
     if (me.finishedAt !== null) this.yaw += dt * 0.7;
-    const size = ((v.car ? 5.9 : { jeep: 6.9, buggy: 6.7, truck: 9, tanker: 11, bike: v.chopper ? 6.2 : 5.4 }[v.kind]) + (portrait ? 3 : 0)) * (FAR[this.at] ?? 1);
+    const size = ((v.car ? 5.4 : { jeep: 6.9, buggy: 6.7, truck: 9, tanker: 11, bike: v.chopper ? 6.2 : 5.4 }[v.kind]) + (portrait ? 3 : 0)) * (FAR[this.at] ?? 1);
     // A driver in the air is small, so the camera goes nearer.
     const back = flying ? 5 : size + fast * 0.05;
     if (track.net && !flying && v.grounded) this.tip += (clamp(-v.fwd.y, 0, 0.5) - this.tip) * (1 - Math.exp(-3 * dt));
@@ -206,7 +210,7 @@ export class Chase {
     body.matrixWorld.extractBasis(right, up, ahead);
     this.upset = up.y < (this.upset ? RIDES.back : RIDES.off);
     if (this.upset) return false;
-    camera.position.set(...ON[car ? 'rally' : kind === 'bike' && frame ? (chopper ? 'chopper' : 'low') : kind][this.at]).applyMatrix4(body.matrixWorld);
+    camera.position.set(...ON[car ? car : kind === 'bike' && frame ? (chopper ? 'chopper' : 'low') : kind][this.at]).applyMatrix4(body.matrixWorld);
     up.multiplyScalar(RIDES.roll).addScaledVector(UP, 1 - RIDES.roll);
     // A camera looks along its own z backwards.
     right.crossVectors(ahead, up).normalize();

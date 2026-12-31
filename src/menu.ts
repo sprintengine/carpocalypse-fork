@@ -231,7 +231,8 @@ export class Menu {
 
   /** Takes a small picture of one vehicle for its button. It is false when all buttons have one. */
   picture(take: () => string): boolean {
-    const b = document.querySelector<HTMLElement>('#picks [data-kind]:not([style])');
+    // Those on the screen come first.
+    const b = document.querySelector<HTMLElement>('#picks [data-kind]:not([style], [hidden])') ?? document.querySelector<HTMLElement>('#picks [data-kind]:not([style])');
     if (!b) return this.sketch(take);
     const kind = b.dataset.kind as Ride;
     const model = this.build(kind, 0);

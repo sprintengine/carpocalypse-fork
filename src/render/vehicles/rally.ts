@@ -1,7 +1,7 @@
 import { Kit, type XYZ } from '../kit';
 import type { RallyCar } from '../../sim/rallycars';
 import { RALLY } from '../../sim/rallycars';
-import { body, cabin, eye, flap, flared, mirrors, on, patch, pipe, plateNumber, pod, wing, type Body, type Cabin, type Rim } from './rallykit';
+import { body, cabin, clean, eye, flap, flared, mirrors, on, patch, pipe, plateNumber, pod, wing, type Body, type Cabin, type Rim } from './rallykit';
 
 /** The four cars of the rally. Each has the shape of a famous one, and colours, a number and a name of its own. */
 
@@ -34,18 +34,18 @@ function tempest(k: Kit): void {
   patch(k, [[-0.7, -0.3], [0.8, -0.36], [0.8, -0.31], [-0.7, -0.23]], x, YELLOW);
   plateNumber(k, '7', [0.32, 0.06], 0.32, x);
   // The scoop, two vents and the pins of the bonnet.
-  k.box([0.5, 0.1, 0.4], [0, 0.345, 1.02], BLUE, 'paint', [0.13, 0, 0], 0.04);
+  clean(k, [0.5, 0.1, 0.4], [0, 0.345, 1.02], BLUE, [0.13, 0, 0], 0.04);
   k.box([0.42, 0.055, 0.02], [0, 0.34, 1.226], '#070708', 'matte', [0, 0, 0], 0);
   for (const s of [1, -1]) {
     lines(k, 4, [s * 0.44, 0.3, 1.02], [0.18, 0.012, 0.03], [0, -0.013, 0.07]);
     // Slim lamps beside the grille, and one large round one in each corner of the bumper.
-    k.box([0.32, 0.12, 0.05], [s * 0.45, 0.02, 2.085], '#ffeec0', 'glow', [-0.25, s * 0.22, 0], 0.02);
-    k.box([0.36, 0.155, 0.05], [s * 0.45, 0.018, 2.07], DARK, 'matte', [-0.25, s * 0.22, 0], 0.02);
+    k.box([0.32, 0.12, 0.05], [s * 0.45, 0.02, 2.12], '#ffeec0', 'glow', [-0.25, s * 0.22, 0], 0.02);
+    k.box([0.36, 0.155, 0.05], [s * 0.45, 0.018, 2.105], DARK, 'matte', [-0.25, s * 0.22, 0], 0.02);
     eye(k, 0.115, [s * 0.47, -0.2, 2.13], GOLD);
     k.box([0.3, 0.15, 0.04], [s * 0.56, 0.17, -2.12], RED_LIGHT, 'glow', [0, 0, 0], 0.01);
     k.box([0.34, 0.19, 0.03], [s * 0.56, 0.17, -2.11], DARK, 'matte', [0, 0, 0], 0);
     // The feet of the wing.
-    k.box([0.05, 0.28, 0.2], [s * 0.5, 0.5, -1.9], BLUE, 'paint', [-0.2, 0, 0], 0.015);
+    clean(k, [0.05, 0.28, 0.2], [s * 0.5, 0.5, -1.9], BLUE, [-0.2, 0, 0], 0.015);
   }
   k.box([0.42, 0.12, 0.03], [0, 0.03, 2.1], '#0a0a0b', 'matte', [-0.2, 0, 0], 0);
   k.box([0.44, 0.02, 0.04], [0, 0.03, 2.115], '#b9b6ae', 'metal', [-0.2, 0, 0], 0);
@@ -54,10 +54,10 @@ function tempest(k: Kit): void {
   k.box([1.4, 0.06, 0.14], [0, -0.37, 2.08], DARK, 'matte', [0, 0, 0], 0.02);
   wing(k, [0, 0.65, -1.94], [1.42, 0.26], BLUE, { high: 0.16, long: 0.3, colour: YELLOW, low: 0.05 });
   // The scoop on the roof, the aerial, and the exhaust.
-  k.box([0.34, 0.08, 0.22], [0, 0.815, 0.08], BLUE, 'paint', [0.1, 0, 0], 0.03);
+  clean(k, [0.34, 0.08, 0.22], [0, 0.815, 0.08], BLUE, [0.1, 0, 0], 0.03);
   k.box([0.28, 0.045, 0.01], [0, 0.82, 0.192], '#060607', 'matte', [0, 0, 0], 0);
   k.tube([[0.3, 0.77, -0.5], [0.3, 1.12, -0.72]], 0.007, DARK);
-  k.box([0.7, 0.13, 0.03], [0, -0.06, -2.13], '#f2f0e8', 'paint', [0, 0, 0], 0);
+  clean(k, [0.7, 0.13, 0.03], [0, -0.06, -2.13], '#f2f0e8', [0, 0, 0], 0);
   pipe(k, 0.06, [-0.5, -0.3, -2.12]);
   mirrors(k, 0.84, 0.42, 0.62, BLUE);
   flap(k, 0.8, RALLY.tempest.rear - 0.56, '#c9202a', -0.42);
@@ -83,7 +83,7 @@ function valkyrie(k: Kit): void {
   for (const [z, w, colour] of [[-0.56, 0.17, GREY], [-0.36, 0.17, AMBER]] as [number, number, string][]) patch(k, [[z - 0.1, -0.36], [z + w - 0.1, -0.36], [z + w + 0.12, 0.3], [z + 0.12, 0.3]], x, colour);
   plateNumber(k, '4', [0.3, 0.03], 0.36, x);
   for (const s of [1, -1]) {
-    for (const [dx, colour] of [[0.52, GREY], [0.4, AMBER], [0.28, RED]] as [number, string][]) k.box([0.1, 0.008, 1.02], [s * dx, on(b.deck, 1.28) + 0.004, 1.28], colour, 'paint', [0.115, 0, 0], 0);
+    for (const [dx, colour] of [[0.52, GREY], [0.4, AMBER], [0.28, RED]] as [number, string][]) clean(k, [0.1, 0.008, 1.02], [s * dx, on(b.deck, 1.28) + 0.004, 1.28], colour, [0.115, 0, 0], 0);
     // Two square lamps on each side, below the edge of the bonnet, and gills behind the front wheels.
     for (const dx of [0.34, 0.6]) {
       k.box([0.22, 0.17, 0.03], [s * dx, -0.02, 2.045], '#fff1c2', 'glow', [0, 0, 0], 0.01);
@@ -92,25 +92,25 @@ function valkyrie(k: Kit): void {
     k.box([0.09, 0.1, 0.04], [s * 0.79, -0.02, 2.02], '#ff8a1c', 'glow', [0, 0, 0], 0.01);
     lines(k, 4, [s * (0.965), 0.1, 0.78], [0.02, 0.02, 0.2], [0, -0.07, 0]);
     // Fins hold the wing, and the lights sit between them.
-    k.box([0.035, 0.62, 0.6], [s * 0.8, 0.62, -1.72], WHITE, 'paint', [0, 0, 0], 0.01);
-    k.box([0.04, 0.12, 0.6], [s * 0.8, 0.86, -1.72], RED, 'paint', [0, 0, 0], 0);
+    clean(k, [0.035, 0.62, 0.6], [s * 0.8, 0.62, -1.72], WHITE, [0, 0, 0], 0.01);
+    clean(k, [0.04, 0.12, 0.6], [s * 0.8, 0.86, -1.72], RED, [0, 0, 0], 0);
     k.box([0.4, 0.13, 0.03], [s * 0.5, 0.14, -1.875], RED_LIGHT, 'glow', [0, 0, 0], 0.01);
     // Skirts between the wheels.
-    k.box([0.12, 0.09, 1.3], [s * 0.88, -0.38, 0.05], WHITE, 'paint', [0, 0, 0], 0.02);
+    clean(k, [0.12, 0.09, 1.3], [s * 0.88, -0.38, 0.05], WHITE, [0, 0, 0], 0.02);
   }
   k.box([0.36, 0.17, 0.03], [0, -0.02, 2.04], '#0b0b0c', 'matte', [0, 0, 0], 0);
   // The chin: a deep shovel with a flat blade that reaches from wing to wing.
-  k.box([1.84, 0.26, 0.24], [0, -0.32, 2.08], WHITE, 'paint', [0.1, 0, 0], 0.03);
-  k.box([1.98, 0.04, 0.5], [0, -0.17, 2.12], WHITE, 'paint', [0.06, 0, 0], 0.015);
-  k.box([1.98, 0.042, 0.1], [0, -0.183, 2.32], RED, 'paint', [0.06, 0, 0], 0.015);
-  for (const s of [1, -1]) k.box([0.03, 0.26, 0.52], [s * 0.98, -0.25, 2.1], WHITE, 'paint', [0, 0, 0], 0);
+  clean(k, [1.84, 0.26, 0.24], [0, -0.32, 2.08], WHITE, [0.1, 0, 0], 0.03);
+  clean(k, [1.98, 0.04, 0.5], [0, -0.17, 2.12], WHITE, [0.06, 0, 0], 0.015);
+  clean(k, [1.98, 0.042, 0.1], [0, -0.183, 2.32], RED, [0.06, 0, 0], 0.015);
+  for (const s of [1, -1]) clean(k, [0.03, 0.26, 0.52], [s * 0.98, -0.25, 2.1], WHITE, [0, 0, 0], 0);
   k.box([1.1, 0.14, 0.02], [0, -0.33, 2.21], '#0a0a0b', 'matte', [0.1, 0, 0], 0);
   // The back is one large grille, because the radiators are there.
   k.box([1.16, 0.2, 0.03], [0, -0.06, -1.87], '#0b0b0c', 'matte', [0, 0, 0], 0);
   lines(k, 5, [0, -0.14, -1.892], [1.14, 0.014, 0.012], [0, 0.04, 0], '#4a4a4d');
   wing(k, [0, 0.93, -1.74], [1.6, 0.5], WHITE, null, 0.2);
-  k.box([1.58, 0.05, 0.05], [0, 1.0, -1.97], RED, 'paint', [0, 0, 0], 0);
-  k.box([1.56, 0.03, 0.3], [0, 0.56, -1.86], WHITE, 'paint', [-0.12, 0, 0], 0.01);
+  clean(k, [1.58, 0.05, 0.05], [0, 1.0, -1.97], RED, [0, 0, 0], 0);
+  clean(k, [1.56, 0.03, 0.3], [0, 0.56, -1.86], WHITE, [-0.12, 0, 0], 0.01);
   pipe(k, 0.075, [0.42, -0.28, -1.86]);
   mirrors(k, 0.8, 0.46, 0.5, WHITE);
   k.tube([[0.2, 0.84, -0.6], [0.2, 1.15, -0.85]], 0.007, DARK);
@@ -132,20 +132,21 @@ function stiletto(k: Kit): void {
   const c: Cabin = { screen: [0.74, 0.27, 0.46], front: [0.52, 0.66, 0.0], back: [0.54, 0.65, -0.5], foot: [0.64, 0.38, -1.36], bow: 0.4, post: -0.42, end: -0.44 };
   cabin(k, c, RED, RED);
   const x = skin(b);
-  patch(k, [[-1.8, 0.02], [-0.6, -0.06], [0.62, -0.1], [1.82, -0.22], [1.82, -0.14], [0.62, 0.02], [-0.6, 0.08], [-1.8, 0.2]], x, CREAM);
+  patch(k, [[-1.8, 0.06], [-0.6, -0.06], [-0.02, -0.08], [-0.02, 0.05], [-0.6, 0.08], [-1.8, 0.2]], x, CREAM);
+  patch(k, [[0.42, -0.09], [0.62, -0.1], [0.62, 0.02], [0.42, 0.03]], x, CREAM);
   plateNumber(k, '1', [0.2, 0.0], 0.34, x);
-  k.box([0.44, 0.008, 1.18], [0, on(b.deck, 1.22) + 0.018, 1.23], CREAM, 'paint', [0.22, 0, 0], 0);
+  clean(k, [0.44, 0.008, 1.18], [0, on(b.deck, 1.22) + 0.018, 1.23], CREAM, [0.22, 0, 0], 0);
   // Slats over the engine instead of a back window.
-  for (let i = 0; i < 6; i++) k.box([1.04 - i * 0.02, 0.022, 0.15], [0, 0.64 - i * 0.045, -0.62 - i * 0.13], BLACK, 'paint', [0.1, 0, 0], 0);
+  for (let i = 0; i < 6; i++) clean(k, [1.04 - i * 0.02, 0.022, 0.15], [0, 0.64 - i * 0.045, -0.62 - i * 0.13], BLACK, [0.1, 0, 0], 0);
   k.box([0.98, 0.14, 0.84], [0, 0.44, -0.96], '#0c0c0d', 'matte', [0.2, 0, 0], 0);
   // The hoop over the roof, and the tail that turns up.
-  k.box([1.02, 0.03, 0.24], [0, 0.78, -0.42], RED, 'paint', [-0.14, 0, 0], 0.012);
+  clean(k, [1.02, 0.03, 0.24], [0, 0.78, -0.42], RED, [-0.14, 0, 0], 0.012);
   for (const s of [1, -1]) {
-    k.box([0.03, 0.15, 0.22], [s * 0.5, 0.71, -0.42], RED, 'paint', [0, 0, s * -0.12], 0);
+    clean(k, [0.03, 0.15, 0.22], [s * 0.5, 0.71, -0.42], RED, [0, 0, s * -0.12], 0);
     // Two round lights on each side of the tail.
     for (const dx of [0.42, 0.66]) k.cyl(0.085, 0.04, [s * dx, 0.12, -1.855], RED_LIGHT, 'glow', [Math.PI / 2, 0, 0], 18), k.cyl(0.1, 0.03, [s * dx, 0.12, -1.848], '#8b8782', 'metal', [Math.PI / 2, 0, 0], 18);
     // The lamps have popped up.
-    k.box([0.26, 0.13, 0.2], [s * 0.46, 0.1, 1.42], RED, 'paint', [0.1, 0, 0], 0.03);
+    clean(k, [0.26, 0.13, 0.2], [s * 0.46, 0.1, 1.42], RED, [0.1, 0, 0], 0.03);
     k.box([0.2, 0.09, 0.012], [s * 0.46, 0.1, 1.526], '#fff1c2', 'glow', [0, 0, 0], 0);
     lines(k, 3, [s * 0.835, 0.2, -0.62], [0.02, 0.02, 0.24], [0, -0.055, 0]);
   }
@@ -177,7 +178,7 @@ function basilisk(k: Kit): void {
   // Torn stripes over the doors, like scales.
   for (let i = 0; i < 4; i++) patch(k, [[-0.72 + i * 0.12, -0.34 + i * 0.03], [-0.58 + i * 0.12, -0.34 + i * 0.03], [-0.36 + i * 0.12, 0.3], [-0.42 + i * 0.12, 0.3]], x, i % 2 ? WHITE : ACID);
   plateNumber(k, '33', [0.34, 0.04], 0.3, x);
-  k.box([0.3, 0.09, 0.22], [0, 0.86, 0.05], SMOKE, 'paint', [0.08, 0, 0], 0.03);
+  clean(k, [0.3, 0.09, 0.22], [0, 0.86, 0.05], SMOKE, [0.08, 0, 0], 0.03);
   k.box([0.24, 0.05, 0.012], [0, 0.865, 0.165], '#050506', 'matte', [0, 0, 0], 0);
   // Lets the hot air of the radiator out over the bonnet.
   k.box([0.72, 0.02, 0.34], [0, 0.32, 1.42], '#0a0a0b', 'matte', [0.2, 0, 0], 0);
@@ -187,14 +188,14 @@ function basilisk(k: Kit): void {
     k.box([0.34, 0.12, 0.1], [s * 0.52, 0.095, 1.865], '#0a0a0b', 'matte', [-0.3, s * 0.42, 0], 0.02);
     // Holes in the wings behind the front wheels and in front of the back ones, with bright edges.
     k.box([0.03, 0.34, 0.12], [s * 0.93, -0.08, 0.72], '#070708', 'matte', [0.1, s * 0.4, 0], 0);
-    k.box([0.05, 0.36, 0.02], [s * 0.93, -0.08, 0.64], ACID, 'paint', [0.1, s * 0.4, 0], 0);
+    clean(k, [0.05, 0.36, 0.02], [s * 0.93, -0.08, 0.64], ACID, [0.1, s * 0.4, 0], 0);
     k.box([0.05, 0.26, 0.16], [s * 0.93, 0.02, -0.64], '#070708', 'matte', [0, s * -0.4, 0], 0);
     k.box([0.14, 0.05, 1.5], [s * 0.86, -0.41, 0.06], SMOKE, 'matte', [0, 0, 0], 0.01);
     // Blades on the corners of the nose.
-    for (const y of [-0.12, -0.26]) k.box([0.2, 0.018, 0.26], [s * 0.78, y, 1.92], ACID, 'paint', [-0.22, s * -0.3, s * 0.16], 0);
+    for (const y of [-0.12, -0.26]) clean(k, [0.2, 0.018, 0.26], [s * 0.78, y, 1.92], ACID, [-0.22, s * -0.3, s * 0.16], 0);
     k.box([0.05, 0.22, 0.1], [s * 0.7, 0.24, -1.85], RED_LIGHT, 'glow', [0, 0, s * 0.3], 0.01);
     // The posts between the two floors of the wing.
-    k.box([0.03, 0.42, 0.26], [s * 0.34, 0.8, -1.72], SMOKE, 'paint', [-0.25, 0, 0], 0);
+    clean(k, [0.03, 0.42, 0.26], [s * 0.34, 0.8, -1.72], SMOKE, [-0.25, 0, 0], 0);
   }
   k.box([0.7, 0.08, 0.03], [0, 0.02, 2.0], '#0a0a0b', 'matte', [0, 0, 0], 0);
   k.box([1.0, 0.22, 0.04], [0, -0.2, 2.0], '#0a0a0b', 'matte', [0, 0, 0], 0);
