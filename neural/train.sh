@@ -1,6 +1,7 @@
 #!/bin/bash
 # Trains one driver for each vehicle and map, and can be stopped and started again at any time:
 #   neural/train.sh <folder> <python> <minutes for each> <map:from:kind>...
+# With GAME=hardcore it is practice for that game.
 # `from` is the folder whose state.npz it starts from. Every call works for about nine minutes and says what is left. Call it until it says that all is done.
 K=$1; PY=$2; WANT=$3; shift 3
 cd "$(dirname "$0")/.."
@@ -15,7 +16,7 @@ for job in "$@"; do
     left=$(( (end - SECONDS) / 60 ))
     [ $left -lt 1 ] && echo "goes on with $m $who, $did of $WANT minutes done" && exit
     n=$(( WANT - did < left ? WANT - did : left ))
-    "$PY" neural/learn.py --map "$m" --kind "$who,$who,$who,$o" --crowd 2 --each 16 --races 3 --steps 8e7 --minutes $n --gym node_modules/.neural/gym.mjs --keep "$d" > "/tmp/learn-$m-$who.log" 2>&1 || { tail -5 "/tmp/learn-$m-$who.log"; exit 1; }
+    "$PY" neural/learn.py --map "$m" --kind "$who,$who,$who,$o" --crowd 2 --each 16 --races 3 --steps 8e7 --minutes $n --game "${GAME:-race}" --gym node_modules/.neural/gym.mjs --keep "$d" > "/tmp/learn-$m-$who.log" 2>&1 || { tail -5 "/tmp/learn-$m-$who.log"; exit 1; }
     did=$((did + n)); echo $did > "$d/minutes"
   done
   echo "$m $who done: $(tail -1 "$d/log.jsonl" | cut -c1-160)"

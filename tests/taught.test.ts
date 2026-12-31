@@ -101,7 +101,20 @@ test('a net takes over from whoever leaves, and lets go when somebody jumps in',
   expect(gap(race.racers[c.you].vehicle.pos, place(c, c.you))).toBeLessThan(4);
 });
 
-test.each([['easy', 'race'], ['medium', 'race'], ['carnage', 'last']] as const)('with %s bots in %s the server leaves the nets out', async (bots, mode) => {
+test.each([['easy', 'race'], ['medium', 'race'], ['carnage', 'hardcore']] as const)('with %s bots in %s the server leaves the nets out', async (bots, mode) => {
   const { race } = await online(bots, mode);
   expect(race.taught).toBeNull();
+});
+
+test('in Last One Rolling the nets drive the bots that are left', async () => {
+  const { race, look } = await online('carnage', 'last');
+  look(4);
+  expect(look(3).size).toBe(18);
+  // They go on until the first ones have blown up.
+  look(50);
+  const gone = race.racers.filter((r) => r.outAt !== null);
+  expect(gone.length).toBeGreaterThan(0);
+  const drove = look(1);
+  expect(drove.size).toBeGreaterThan(0);
+  expect(gone.some((r) => drove.has(r.id))).toBe(false);
 });
