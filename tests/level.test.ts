@@ -265,8 +265,8 @@ test('better settings never show less of the distance', () => {
 });
 
 test('only ultra and extreme have what needs a fast graphics card', () => {
-  for (const level of ['low', 'medium', 'high'] as const) expect(LOOKS[level]).toMatchObject({ relief: 0, fine: 0, distant: 0, soft: 0, bounce: 0, fps: 60 });
-  expect(LOOKS.ultra).toMatchObject({ relief: 0.5, fine: 1, distant: 1, soft: 1, bounce: 1, beams: 2, land: 2, shadows: 4, fps: 60 });
+  for (const level of ['low', 'medium', 'high'] as const) expect(LOOKS[level]).toMatchObject({ relief: 0, fine: 0, distant: 0, soft: 0, bounce: 0, fps: -1 });
+  expect(LOOKS.ultra).toMatchObject({ relief: 0.5, fine: 1, distant: 1, soft: 1, bounce: 1, beams: 2, land: 2, shadows: 4, fps: -1 });
   expect(LOOKS.extreme).toMatchObject({ relief: 1, fine: 2, land: 3, shadows: 5, corners: 3 });
   // How finely the light is worked out changes nothing where none of it is drawn.
   expect([needsFilm({ ...LOOKS.medium, fine: 2 }), isLive('fine', true), isLive('relief', true)]).toEqual([false, true, false]);

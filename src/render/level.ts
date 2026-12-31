@@ -11,8 +11,8 @@ export const CHOICES = {
   scale: [0, 50, 75, 100, 125, 150, 200],
   /** Whether the picture gets softer when the machine cannot keep up. */
   adapt: [0, 1],
-  /** The most pictures per second. 0 is as many as the screen can show. */
-  fps: [0, 30, 60],
+  /** The most pictures per second. 0 is as many as the screen can show. -1 leaves it to the game, see cadence.ts. */
+  fps: [-1, 0, 30, 60],
   /** How many times the edges of things are sampled. */
   smooth: [0, 2, 4, 8],
   /** Makes a picture that has fewer pixels than the screen larger without making it soft. */
@@ -92,7 +92,7 @@ export const KNOBS = Object.keys(CHOICES) as Knob[];
 export type Look = Record<Knob, number>;
 
 const LOW: Look = {
-  scale: 0, adapt: 1, fps: 60, upscale: 0, smooth: 0, filter: 0, wide: 0, textures: 0, sharp: 2, relief: 0, view: 0, land: 0, tracks: 0, cars: 0, real: 0, shadows: 1, distant: 0, soft: 0, shine: 0, paint: 0, river: 0, puddles: 0,
+  scale: 0, adapt: 1, fps: -1, upscale: 0, smooth: 0, filter: 0, wide: 0, textures: 0, sharp: 2, relief: 0, view: 0, land: 0, tracks: 0, cars: 0, real: 0, shadows: 1, distant: 0, soft: 0, shine: 0, paint: 0, river: 0, puddles: 0,
   fine: 0, corners: 0, dark: 1, around: 1, bounce: 0, beams: 0, rays: 1, fire: 0, leaves: 1, glow: 0, flare: 0, streaks: 0, heat: 0, blur: 0, fringe: 0, vignette: 0, sharpen: 0, grain: 0,
   curve: 0, bright: 0, contrast: 0, colours: 0, mood: 0,
 };

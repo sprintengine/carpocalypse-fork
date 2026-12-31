@@ -2,7 +2,7 @@ import '@fontsource/barlow-condensed/latin-600-italic.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import * as THREE from 'three';
 import { Sound } from './audio';
-import { Cadence } from './cadence';
+import { Cadence, isDesktopCard, onBattery } from './cadence';
 import { Chase } from './chase';
 import { earned, Garage } from './garage';
 import type { ArenaHud } from './arenahud';
@@ -1721,7 +1721,20 @@ function portrait(): string {
   return small.toDataURL('image/jpeg', 0.85);
 }
 
-const cadence = new Cadence();
+/** What the browser calls the graphics card. */
+function cardName(): string {
+  const gl = renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
+}
+const cadence = new Cadence(!phone && isDesktopCard(cardName()));
+// Only some browsers tell about the battery. One look is not enough, because somebody may pull the plug.
+type Battery = EventTarget & { charging: boolean; level: number };
+if (cadence.strong) void (navigator as { getBattery?: () => Promise<Battery> }).getBattery?.().then((battery) => {
+  const look = (): void => void (cadence.strong &&= !onBattery(battery));
+  for (const type of ['chargingchange', 'levelchange']) battery.addEventListener(type, look);
+  look();
+}).catch(() => {});
 function frame(now: number): void {
   requestAnimationFrame(frame);
   const rests = resting(now);
@@ -1906,6 +1919,7 @@ function frame(now: number): void {
   // Drop the resolution a little when the machine cannot keep up, and raise it again when it can.
   // One long frame says nothing, because the page may have been in the background. Two in a row do.
   crawls = real < 0.25 || document.hidden ? 0 : crawls + 1;
+  if (!busy) cadence.took(now, real * 1000);
   if (busy) {
     busy--;
     // On a slow machine such a job takes long, and one after the other would leave nothing for the game.
@@ -2021,6 +2035,7 @@ settings.onLook = (now: Look) => {
   // From now on the picture says nothing about how fast this machine is on the setting that it began with.
   if (chosen() || isCustom()) judge.end();
   budget = budgetNow();
+  cadence.again();
   allowed = 0;
   slow = quick = 0;
   refit();
