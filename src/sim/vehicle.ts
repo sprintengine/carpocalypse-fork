@@ -676,7 +676,7 @@ export class Vehicle {
     const bare = !this.oiled ? dry : this.chained ? Math.min(dry, CHAINS.oiled) : soft * Math.min(ground, OILED);
     const gripMul = bare * (feel?.grip ?? 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide) * worn.grip;
 
-    const slip = slipOn(hold, this.mud, pro && !this.oiled ? this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip : undefined);
+    const slip = slipOn(hold, this.mud, pro && !this.oiled ? this.track.groundOn?.(pos.x, pos.y, pos.z)?.[real ? 'real' : 'slip'] : undefined);
     if (real && pro) slip.keep = clamp(slip.keep * real.keep / 0.85, 0.2, 1);
     let riding: Riding | null = null;
     if (ride) {
@@ -792,9 +792,10 @@ export class Vehicle {
         w.spot = this.track.map.spot?.(contact.x, contact.z) ?? null;
         let there = real && !this.oiled ? this.track.tyresAt(contact.x, contact.y, contact.z).grip / middle : 1;
         if (w.spot) there = Math.min(there, w.spot.grip / Math.max(hold, 0.01));
+        const heavy = real ? (this.track.groundOn?.(contact.x, contact.y, contact.z)?.real?.drag ?? 0) * Math.min(1, pace / 10) : 0;
         const most = ((s.grip * (ride ? held : PRO.grip * weight.grip * this.slide.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? (ride ? 1 : this.slide.bite) : ride ? rear(ride, this.swing, this.pushing(ride, ctl), this.lean, weight.grip) : driven.rear * tail(this.slide, Math.abs(ctl.steer), this.gas)) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1) * there;
         Object.assign(turning[i], { along: vf, across: vs, most });
-        touching.push({ i, f, side, at: add(contact, mul(up, ride ? -dot(arm, up) - high : -dot(arm, up) * weight.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7 + (w.spot ? w.spot.drag * Math.min(1, pace / 10) : 0)) * perWheel });
+        touching.push({ i, f, side, at: add(contact, mul(up, ride ? -dot(arm, up) - high : -dot(arm, up) * weight.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7 + heavy + (w.spot ? w.spot.drag * Math.min(1, pace / 10) : 0)) * perWheel });
         this.sliding = Math.max(this.sliding, clamp((Math.hypot(vs, this.rims[i] - vf) - 2) / 7, 0, 1));
         continue;
       }

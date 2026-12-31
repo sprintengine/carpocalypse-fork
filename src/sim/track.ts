@@ -241,11 +241,11 @@ export class Track {
   readonly across: Float32Array;
   /** The names of the kinds of ground, and how much of each there is at each grid corner, from 0 to 255. */
   readonly grounds: string[];
-  /** One of these that all of the land is made of for now. Only the drift yard has that. */
+  /** One of these that every road is made of for now. Only the drift yard has that. */
   everywhere: string | null = null;
   readonly mix: Uint8Array;
-  private readonly grips: Float32Array | null = null;
-  private readonly tops: Float32Array | null = null;
+  private grips: Float32Array | null = null;
+  private tops: Float32Array | null = null;
   /** Where the start line is along the lap. */
   readonly startS: number;
   readonly world: World;
@@ -324,6 +324,14 @@ export class Track {
     return d > this.length / 2 ? d - this.length : d < -this.length / 2 ? d + this.length : d;
   }
 
+  /** Whether the tyres hold as those of a car by its parts do. Only the drift yard changes that. */
+  private exact = false;
+  truly(exact: boolean): void {
+    if (exact === this.exact || !this.map.grounds) return;
+    this.exact = exact;
+    [this.grips, this.tops] = this.hold(Object.values(this.map.grounds));
+  }
+
   /** The grip and the top speed at each grid corner. Away from every road they are those of plain dirt, or of `wild`. */
   private hold(kinds: Ground[]): [Float32Array, Float32Array] {
     const n = this.heights.length;
@@ -334,7 +342,7 @@ export class Track {
       kinds.forEach((g, i) => {
         const w = this.mix[k * kinds.length + i];
         sum += w;
-        grip += w * g.grip;
+        grip += w * (this.exact && g.real ? g.real.grip : g.grip);
         top += w * (g.top ?? 1);
       });
       if (!sum) continue;
@@ -350,8 +358,9 @@ export class Track {
   tyresAt(x: number, y: number, z: number): { grip: number; top: number } {
     const { grips, tops } = this;
     if (this.everywhere) {
-      const { grip, top = 1 } = this.map.grounds![this.everywhere];
-      return { grip, top };
+      const { grip, top = 1, real } = this.map.grounds![this.everywhere];
+      const out = this.map.wild ? clamp((this.edgeAt(x, z) - WILD.from) / (WILD.to - WILD.from), 0, 1) : 0;
+      return { grip: lerp(this.exact && real ? real.grip : grip, this.map.wild?.grip ?? 1, out), top: lerp(top, this.map.wild?.top ?? 1, out) };
     }
     if (!grips || !tops) return { grip: 1, top: 1 };
     const p = this.deckOn(x, y, z);

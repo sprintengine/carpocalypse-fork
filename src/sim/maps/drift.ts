@@ -1,63 +1,86 @@
-import type { Arena } from '../arena';
-import { smoothstep } from '../noise';
-import type { Ground, MapData, P, Puddle } from './map';
+import type { Arena, Block } from '../arena';
+import { noise, smoothstep } from '../noise';
+import { curve } from '../track';
+import type { Ground, MapData, P, Patch, Puddle } from './map';
 
 /**
- * A wide flat place for trying out how cars slide. Like the test yard it is not on the menu, and the live game cannot open it. The
- * whole ground is one surface at a time, which `Track.everywhere` picks, so that the same bend can be tried on all of them.
+ * A little track for trying out how cars slide, with every kind of ground on the way round, and a wide place to crash on beside it. It has the
+ * shape of the test of the crashes. Like the test yard it is not on the menu, and the live game cannot open it.
  */
-const HALF: [number, number] = [230, 230];
-/** The ground is flat up to here, and this high. */
-const FLAT = 200;
-const GROUND = 6;
+const HALF: [number, number] = [250, 250];
+/** How high the road is at the start, and where the land begins to climb. */
+const GROUND = 5;
+const FLAT = 226;
 
-/** The numbers are those of the maps: dirt and mud as on the circuits, and the others as on the rally stages. */
+/**
+ * `grip` and `top` are those of the maps, for a car as it is in a race. `real` is for a car by its parts. How well a surface holds follows Stunt Rally, a free
+ * rally game: its tyres hold 2.8 times their load sideways, times 1 on tarmac, 0.9 on gravel, 0.8 in a forest, 0.6 in mud, 0.5 on snow and 0.4 on ice under snow.
+ */
 export const PADS: Record<string, Ground & { name: string }> = {
-  dirt: { name: 'Dirt', grip: 1, colour: '#a9764a', dust: '#efb986' },
-  wet: { name: 'Wet tarmac', grip: 0.78, colour: '#3d4149', dust: '#8d949c' },
-  gravel: { name: 'Gravel', grip: 0.61, colour: '#8d8273', dust: '#b9ad9b' },
-  sand: { name: 'Sand', grip: 0.58, top: 0.96, colour: '#d9ab6c', dust: '#ecca94' },
-  mud: { name: 'Mud', grip: 1, colour: '#54321e', sound: 'mud' },
-  snow: { name: 'Snow', grip: 0.5, colour: '#dfe7ee', dust: '#f4f8fc', sound: 'snow' },
-  ice: { name: 'Ice', grip: 0.27, colour: '#8fc4dc', dust: '#e6f1f8', sound: 'ice' },
+  tarmac: { name: 'Tarmac', grip: 1, real: { grip: 1.15, peak: 0.2, keep: 0.82, drag: 0 }, colour: '#55585e', dust: '#a9adb3' },
+  wet: { name: 'Wet tarmac', grip: 0.78, real: { grip: 0.75, peak: 0.18, keep: 0.8, drag: 0 }, colour: '#2f343c', dust: '#8d949c' },
+  gravel: { name: 'Gravel', grip: 0.61, real: { grip: 1.05, peak: 0.29, keep: 0.9, drag: 0.3 }, colour: '#8f8a82', dust: '#c4bbae' },
+  dirt: { name: 'Dirt', grip: 1, real: { grip: 0.95, peak: 0.27, keep: 0.9, drag: 0.3 }, colour: '#9a6238', dust: '#efb986' },
+  sand: { name: 'Sand', grip: 0.58, top: 0.96, real: { grip: 0.85, peak: 0.34, keep: 0.95, drag: 2.2 }, colour: '#dcb673', dust: '#ecca94' },
+  mud: { name: 'Mud', grip: 1, real: { grip: 0.8, peak: 0.34, keep: 0.95, drag: 1.5 }, colour: '#4a2c1a', sound: 'mud' },
+  snow: { name: 'Snow', grip: 0.5, real: { grip: 0.6, peak: 0.27, keep: 0.92, drag: 0.6 }, colour: '#e6edf4', dust: '#f4f8fc', sound: 'snow' },
+  ice: { name: 'Ice', grip: 0.27, real: { grip: 0.45, peak: 0.16, keep: 0.82, drag: 0 }, colour: '#8fcbe6', dust: '#e6f1f8', sound: 'ice' },
 };
+/** What lies beside the road. */
+const GRASS = { grip: 0.7, top: 0.9 };
 
-/** The lap that is painted on the ground: a long straight, a sweeping bend, a hairpin, and bends that follow each other. */
+/** The way round: a long straight, a wide bend, a hairpin, and bends that follow each other. */
 const LAP: [x: number, z: number][] = [
-  [-140, 128], [-40, 130], [70, 128], [148, 114], [178, 62], [150, 14], [95, 8], [62, -24], [92, -62], [150, -84], [168, -126], [120, -150],
-  [52, -132], [0, -92], [-50, -128], [-100, -152], [-150, -130], [-160, -72], [-112, -40], [-64, -18], [-72, 26], [-120, 38], [-170, 60], [-180, 104],
+  [-110, -60], [-110, 40], [-108, 120], [-88, 180], [-40, 206], [30, 204], [96, 196], [128, 160], [104, 126], [50, 112], [0, 92], [-20, 56], [10, 26], [70, 30], [130, 44],
+  [182, 20], [196, -34], [166, -74], [110, -70], [50, -50], [-10, -62], [-36, -104], [-4, -140], [60, -136], [120, -134], [160, -166], [140, -206], [80, -218], [0, -214], [-70, -206], [-106, -160],
 ];
-/** The middle of it, as a line of points. It is smooth, and goes through the middle between every two of those above. */
-export const LINE: { x: number; z: number }[] = LAP.flatMap(([bx, bz], i) => {
-  const [[px, pz], [nx, nz]] = [LAP[(i + LAP.length - 1) % LAP.length], LAP[(i + 1) % LAP.length]];
-  return Array.from({ length: 12 }, (_, k) => {
-    const t = k / 12;
-    const at = (a: number, b: number, c: number): number => ((1 - t) ** 2 * (a + b)) / 2 + 2 * t * (1 - t) * b + (t * t * (b + c)) / 2;
-    return { x: at(px, bx, nx), z: at(pz, bz, nz) };
-  });
-});
-/** Half of its width, in metres. */
+/** Half of the width of the road, in metres. */
 export const LAP_HALF = 8;
+/** Where each ground is on the way round, as shares of a lap. */
+const ROUND: [ground: string, from: number, to: number][] = [
+  ['tarmac', 0, 0.115], ['wet', 0.115, 0.235], ['gravel', 0.235, 0.37], ['dirt', 0.37, 0.5], ['sand', 0.5, 0.605], ['mud', 0.605, 0.69], ['snow', 0.69, 0.79], ['ice', 0.79, 0.885], ['tarmac', 0.885, 1],
+];
+/** The middle of the road, as a line of points about two metres apart that ends where it begins. Its hills are gentle. */
+const WAY: P[] = (() => {
+  const round = curve(LAP.map(([x, z]): P => [x, z, 0]), true);
+  const n = round.length;
+  const high = (i: number): number => GROUND + 1.6 * (1 - Math.cos((i / n) * Math.PI * 6)) + 0.8 * Math.sin((i / n) * Math.PI * 14);
+  return [...round, round[0]].map(([x, z], i): P => [x, z, high(i % n)]);
+})();
+export const LONG = WAY.reduce((l, p, i) => (i ? l + Math.hypot(p[0] - WAY[i - 1][0], p[1] - WAY[i - 1][1]) : 0), 0);
+export const LINE: { x: number; z: number }[] = WAY.slice(0, -1).map(([x, z]) => ({ x, z }));
+const patches: Patch[] = ROUND.map(([ground, from, to]) => ({ ground, from: from * LONG, to: to * LONG, fade: 5 }));
+/** Each stretch of the road with its ground, by its place in `LINE`. */
+export const STRETCHES = ROUND.map(([ground, from, to]) => ({ ground, from: Math.round(from * LINE.length), to: Math.round(to * LINE.length) }));
+
+/** The wide place beside the straight: how far it reaches along Z, and half of its width. */
+export const PAD = { x: -180, from: -120, to: 130, half: 34 };
+const wall = (x: number, z: number, yaw: number, wide: number, high: number, deep: number, look: Block['look']): Block => ({ x, y: GROUND + high - 0.3, z, yaw, size: [wide, high, deep], look });
+/** What stands there to crash into: a wall, a block of concrete, and a narrow post. */
+const blocks: Block[] = [
+  wall(-180, 116, 0, 9, 1.6, 0.8, 'stone'), wall(-203, 40, 0.5, 1.8, 1.1, 1.8, 'stone'), wall(-161, 70, 0, 0.35, 2.4, 0.35, 'metal'),
+];
+
 /** What lies along the inside of the tight bends, from this far inside the edge of the lap to this far outside it. Two tyres in it pull the car round. */
-export const SPOTS: Record<'puddle' | 'grass', Puddle> = { puddle: { name: 'Puddle', grip: 0.7, drag: 8 }, grass: { name: 'Grass', grip: 0.75, drag: 3 } };
+export const SPOTS: Record<'puddle', Puddle> = { puddle: { name: 'Puddle', grip: 0.7, drag: 8 } };
 export const REACHES = [2, 2.2];
 /** Where they lie: a stretch of `LINE`, and the side of it that the bend goes to. It is 1 for the left. */
 export const INSIDE: { from: number; to: number; side: 1 | -1; what: keyof typeof SPOTS }[] = (() => {
   const n = LINE.length;
-  const head = (i: number): number => Math.atan2(LINE[(i + 1) % n].x - LINE[i % n].x, LINE[(i + 1) % n].z - LINE[i % n].z);
+  const head = (i: number): number => Math.atan2(LINE[(i + 2) % n].x - LINE[i % n].x, LINE[(i + 2) % n].z - LINE[i % n].z);
   const bend = LINE.map((_, i) => {
-    const d = head(i + 5) - head(i + n - 5);
+    const d = head(i + 7) - head(i + n - 7);
     return Math.atan2(Math.sin(d), Math.cos(d));
   });
   const out: { from: number; to: number; side: 1 | -1; what: keyof typeof SPOTS }[] = [];
   for (let i = 0; i < n; i++) {
     const side = bend[i] > 0 ? 1 : -1;
-    if (Math.abs(bend[i]) < 0.62) continue;
+    if (Math.abs(bend[i]) < 0.5) continue;
     const last = out.at(-1);
     if (last && last.to === i - 1 && last.side === side) last.to = i;
     else out.push({ from: i, to: i, side, what: 'puddle' });
   }
-  return out.filter((s) => s.to - s.from > 3).map((s, i) => ({ ...s, what: i % 2 ? 'grass' : 'puddle' }));
+  return out.filter((s) => s.to - s.from > 4 && !STRETCHES.some((q) => ['snow', 'ice'].includes(q.ground) && s.to > q.from && s.from < q.to));
 })();
 /** The left of the way round at this point of `LINE`. */
 export function leftOf(i: number): [x: number, z: number] {
@@ -72,29 +95,31 @@ function spot(x: number, z: number): Puddle | null {
     if (dx * dx + dz * dz > 200) continue;
     const [lx, lz] = leftOf(i);
     const across = (dx * lx + dz * lz) * side - LAP_HALF;
-    if (Math.abs(dx * lz - dz * lx) < 2.6 && across > -REACHES[0] && across < REACHES[1]) return SPOTS[what];
+    if (Math.abs(dx * lz - dz * lx) < 1.6 && across > -REACHES[0] && across < REACHES[1]) return SPOTS[what];
   }
   return null;
 }
 
 /** Circles to go round, by their radius. */
-export const CIRCLES = { x: 5, z: 62, radii: [10, 20, 32] };
-export const DRIFT_START = { x: -130, z: 128, yaw: Math.PI / 2 };
+export const CIRCLES = { x: PAD.x, z: -70, radii: [12, 20, 30] };
+export const DRIFT_START = { x: -110, z: -50, yaw: 0 };
 
 const rim = (x: number, z: number): number => Math.max(Math.abs(x), Math.abs(z)) - FLAT - 4;
 const arena: Arena = {
   plays: ['test'],
   lone: true,
   look: 'yard',
-  bases: [{ x: -150, z: 0, yaw: Math.PI / 2, radius: 8 }, { x: 150, z: 0, yaw: -Math.PI / 2, radius: 8 }],
+  bases: [{ x: -110, z: -50, yaw: 0, radius: 8 }, { x: -110, z: 60, yaw: Math.PI, radius: 8 }],
   kind: (x, z) => (rim(x, z) > 3 ? 'wall' : 'open'),
   crossings: [],
-  blocks: [],
+  blocks,
   vents: [],
   ramps: [],
   floods: [],
   flood: 0,
 };
+const mud = STRETCHES.find((p) => p.ground === 'mud')!;
+const muddy = LINE.slice(mud.from, mud.to);
 
 export const drift: MapData = {
   name: 'Drift yard',
@@ -102,19 +127,31 @@ export const drift: MapData = {
   half: HALF,
   arena,
   net: {
-    ways: [{ name: 'the open', mark: 'none', from: 'west', to: 'east', half: FLAT, bank: 4, points: Array.from({ length: FLAT + 1 }, (_, i): P => [i * 2 - FLAT, 0, GROUND]) }],
-    places: { west: 0, east: FLAT * 2 },
-    finish: FLAT * 2,
+    ways: [
+      { name: 'round', mark: 'none', from: 'start', to: 'end', half: LAP_HALF, bank: 5, points: WAY, patches },
+      { name: 'pad', mark: 'none', from: 'south', to: 'north', half: PAD.half, bank: 4, ground: 'tarmac', points: Array.from({ length: (PAD.to - PAD.from) / 2 + 1 }, (_, i): P => [PAD.x, PAD.from + i * 2, GROUND]) },
+    ],
+    places: { start: 0, end: LONG, south: 0, north: PAD.to - PAD.from },
+    finish: LONG,
   },
   grounds: PADS,
+  wild: GRASS,
   spot,
   main: { points: [], half: 10 },
   branches: [],
   river: [],
   startS: 50,
-  land: (x, z) => GROUND + 18 * smoothstep(0, 16, rim(x, z)),
-  ground: () => [0, 0, 0],
+  land: (x, z) => GROUND + 1.5 + noise(x / 40, z / 40) * 2.2 + 18 * smoothstep(0, 16, rim(x, z)),
+  ground: ({ x, z, road }) => [road > 0 && muddy.some((p) => Math.hypot(p.x - x, p.z - z) < LAP_HALF + 1) ? 1 : 0, 0, 0],
   surface: () => 'dirt',
   strips: [],
-  scatter: () => {},
+  scatter: ({ r, roadDist, add, put }) => {
+    // Some stand on the pad, to see what a crash into them does.
+    [-40, 0].forEach((z, i) => put(i ? 'pine' : 'tree', PAD.x - 26, z, 0));
+    for (let i = 0; i < 900; i++) {
+      const [x, z] = [(r() * 2 - 1) * FLAT, (r() * 2 - 1) * FLAT];
+      const far = roadDist(x, z);
+      if (far > 7 && noise(x / 30 + 9, z / 30) > -0.1) add(r() < 0.5 ? 'pine' : r() < 0.7 ? 'tree' : 'bush', x, z, 0.8 + r() * 0.5, 0.1);
+    }
+  },
 };

@@ -47,18 +47,12 @@ const BEHIND = { traction: 0.85, counter: 0.9, calm: 1.5 };
 const POWER: Record<VehicleKind | RallyCar, [hp: number, top: number]> = {
   jeep: [650, 200], buggy: [520, 205], truck: [1250, 185], tanker: [1500, 175], bike: [180, 200], tempest: [620, 215], valkyrie: [680, 225], stiletto: [480, 215], basilisk: [640, 210],
 };
-/**
- * Tyres as somebody measured them, for a car that drives like one of a rally. Fine gravel holds 0.9 times the load, and 0.76 once a tyre slides on it, in the notes
- * of rerbr on the tyres of Richard Burns Rally. A rally tyre holds best at about 16 degrees of slip on dirt, says ChassisSim. The yard gives gravel 0.61 of dry dirt.
- */
-const MEASURED = { grip: 1.48, keep: 0.93, peak: 1.25, traction: 0.35, counter: 0.5, calm: 0.6, inertia: 1.1 };
 /** A car as it would be, to begin with. */
-export function realOf(car: keyof typeof POWER, measured = false): Real {
+export function realOf(car: keyof typeof POWER): Real {
   const rally = RALLY_CARS.find((c) => c === car);
   const [hp, top] = POWER[car];
   const front = car === 'bike' ? 0 : rally ? RALLY[rally].fore : DRIVEN[car as 'jeep'].front;
-  const behind = front < 0.2;
-  return { ...ALL, ...(behind ? BEHIND : {}), ...(measured ? MEASURED : {}), ...(measured && behind ? { traction: 0.7, calm: 1, counter: 0.9 } : {}), ...(car === 'bike' ? RIDER : {}), hp, top, kg: (rally ? RALLY[rally] : RACING[car as 'jeep']).mass, front };
+  return { ...ALL, ...(front < 0.2 ? BEHIND : {}), ...(car === 'bike' ? RIDER : {}), hp, top, kg: (rally ? RALLY[rally] : RACING[car as 'jeep']).mass, front };
 }
 
 /** The weight of the car, for everything that already asks for one. `hold` is the grip that its kind has. */

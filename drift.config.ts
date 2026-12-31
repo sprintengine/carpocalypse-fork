@@ -2,7 +2,7 @@
 import { mergeConfig, type Plugin } from 'vite';
 import game from './vite.config';
 
-const ABOUT = 'A test track for the cars of Carpocalypse, an off-road racing game in 3D in the browser. Pick a car, one of seven surfaces and one of three handlings, change every number of the drift with sliders, and drive.';
+const ABOUT = 'A test track for the cars of Carpocalypse, an off-road racing game in 3D in the browser. Pick a car, drive a lap over tarmac, wet tarmac, gravel, dirt, sand, mud, snow and ice, and change the engine, the weight, the tyres and the rest with sliders.';
 
 const page: Plugin = {
   name: 'drift',

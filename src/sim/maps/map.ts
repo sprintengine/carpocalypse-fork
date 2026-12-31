@@ -94,6 +94,8 @@ export interface Ground {
   sound?: Surface;
   /** How a tyre lets go on it, for Rally Pro in the test yard. See `Slip` in `tyre.ts`. It follows from the grip when it is left out. */
   slip?: { peak: number; keep: number };
+  /** The same for a car by its parts, in the drift yard: how well a good tyre holds on it, compared with dry dirt, how it lets go, and how hard it holds a wheel back, in m/s². */
+  real?: { grip: number; peak: number; keep: number; drag: number };
   /** Its plain colour, and the colour of the dust that the tyres kick up. */
   colour: string;
   dust?: string;
