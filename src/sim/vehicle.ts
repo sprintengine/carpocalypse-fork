@@ -846,7 +846,7 @@ export class Vehicle {
         + (fast && !back ? shove * (1 - this.stop) * clamp(((real ? real.top / 3.6 : s.vmax) * fast * limp - rim) / 4, 0, 1) : 0));
       const drive = (rim: number): number => { const f = engine(rim); return f * (f > 0 ? eased(rim) : slips(rim)); };
       const pushes = roll(dt, turning, {
-        mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : this.car ? Math.min(RALLY[this.car].brake, s.grip * weight.grip * GRAVITY * gripMul * BITE) : PRO.brake) * worn.brake * s.mass, handbrake: ctl.handbrake,
+        mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : this.car ? Math.min(RALLY[this.car].brake, s.grip * weight.grip * GRAVITY * gripMul * BITE) : real?.brake ?? PRO.brake) * worn.brake * s.mass, handbrake: ctl.handbrake,
         ...(ride ? { front: 0, rider: RIDER.front } : { front: driven.front, traction: real?.traction }),
       }, { ...slip, peak: slip.peak * weight.peak });
       turning.forEach((w, i) => (this.rims[i] = w.rim));

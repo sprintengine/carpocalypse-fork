@@ -7,10 +7,10 @@ import type { Ground, MapData, P, Patch, Puddle } from './map';
  * A little track for trying out how cars slide, with every kind of ground on the way round, and a wide place to crash on beside it. It has the
  * shape of the test of the crashes. Like the test yard it is not on the menu, and the live game cannot open it.
  */
-const HALF: [number, number] = [250, 250];
+const HALF: [number, number] = [250, 340];
 /** How high the road is at the start, and where the land begins to climb. */
 const GROUND = 5;
-const FLAT = 226;
+const FLAT: [number, number] = [226, 316];
 
 /**
  * `grip` and `top` are those of the maps, for a car as it is in a race. `real` is for a car by its parts. How well a surface holds follows Stunt Rally, a free
@@ -31,15 +31,13 @@ const GRASS = { grip: 0.7, top: 0.9 };
 
 /** The way round: a long straight, a wide bend, a hairpin, and bends that follow each other. */
 const LAP: [x: number, z: number][] = [
-  [-110, -60], [-110, 40], [-108, 120], [-88, 180], [-40, 206], [30, 204], [96, 196], [128, 160], [104, 126], [50, 112], [0, 92], [-20, 56], [10, 26], [70, 30], [130, 44],
-  [182, 20], [196, -34], [166, -74], [110, -70], [50, -50], [-10, -62], [-36, -104], [-4, -140], [60, -136], [120, -134], [160, -166], [140, -206], [80, -218], [0, -214], [-70, -206], [-106, -160],
+  [-110, -150], [-110, -50], [-110, 30], [-110, 130], [-108, 210], [-88, 270], [-40, 296], [30, 294], [96, 286], [128, 250], [104, 216], [50, 202], [0, 182], [-20, 146], [10, 116], [70, 120],
+  [130, 134], [182, 110], [196, 56], [166, 16], [110, 20], [50, 40], [-10, 28], [-36, -14], [-4, -50], [60, -46], [120, -44], [160, -76], [146, -126], [104, -172], [50, -210], [0, -250], [-46, -286], [-92, -286], [-110, -240],
 ];
 /** Half of the width of the road, in metres. */
 export const LAP_HALF = 8;
-/** Where each ground is on the way round, as shares of a lap. */
-const ROUND: [ground: string, from: number, to: number][] = [
-  ['tarmac', 0, 0.115], ['wet', 0.115, 0.235], ['gravel', 0.235, 0.37], ['dirt', 0.37, 0.5], ['sand', 0.5, 0.605], ['mud', 0.605, 0.69], ['snow', 0.69, 0.79], ['ice', 0.79, 0.885], ['tarmac', 0.885, 1],
-];
+/** Where each ground begins on the way round, in metres. The first straight is long enough to get fast on. */
+const ROUND: [ground: string, from: number][] = [['tarmac', 0], ['wet', 398], ['gravel', 626], ['dirt', 883], ['sand', 1130], ['mud', 1330], ['snow', 1491], ['ice', 1681], ['tarmac', 1850]];
 /** The middle of the road, as a line of points about two metres apart that ends where it begins. Its hills are gentle. */
 const WAY: P[] = (() => {
   const round = curve(LAP.map(([x, z]): P => [x, z, 0]), true);
@@ -49,16 +47,16 @@ const WAY: P[] = (() => {
 })();
 export const LONG = WAY.reduce((l, p, i) => (i ? l + Math.hypot(p[0] - WAY[i - 1][0], p[1] - WAY[i - 1][1]) : 0), 0);
 export const LINE: { x: number; z: number }[] = WAY.slice(0, -1).map(([x, z]) => ({ x, z }));
-const patches: Patch[] = ROUND.map(([ground, from, to]) => ({ ground, from: from * LONG, to: to * LONG, fade: 5 }));
+const patches: Patch[] = ROUND.map(([ground, from], i) => ({ ground, from, to: ROUND[i + 1]?.[1] ?? LONG, fade: 5 }));
 /** Each stretch of the road with its ground, by its place in `LINE`. */
-export const STRETCHES = ROUND.map(([ground, from, to]) => ({ ground, from: Math.round(from * LINE.length), to: Math.round(to * LINE.length) }));
+export const STRETCHES = patches.map(({ ground, from, to }) => ({ ground, from: Math.round((from / LONG) * LINE.length), to: Math.round((to / LONG) * LINE.length) }));
 
 /** The wide place beside the straight: how far it reaches along Z, and half of its width. */
-export const PAD = { x: -180, from: -120, to: 130, half: 34 };
+export const PAD = { x: -180, from: -30, to: 220, half: 34 };
 const wall = (x: number, z: number, yaw: number, wide: number, high: number, deep: number, look: Block['look']): Block => ({ x, y: GROUND + high - 0.3, z, yaw, size: [wide, high, deep], look });
 /** What stands there to crash into: a wall, a block of concrete, and a narrow post. */
 const blocks: Block[] = [
-  wall(-180, 116, 0, 9, 1.6, 0.8, 'stone'), wall(-203, 40, 0.5, 1.8, 1.1, 1.8, 'stone'), wall(-161, 70, 0, 0.35, 2.4, 0.35, 'metal'),
+  wall(-180, 206, 0, 9, 1.6, 0.8, 'stone'), wall(-203, 130, 0.5, 1.8, 1.1, 1.8, 'stone'), wall(-161, 160, 0, 0.35, 2.4, 0.35, 'metal'),
 ];
 
 /** What lies along the inside of the tight bends, from this far inside the edge of the lap to this far outside it. Two tyres in it pull the car round. */
@@ -101,15 +99,15 @@ function spot(x: number, z: number): Puddle | null {
 }
 
 /** Circles to go round, by their radius. */
-export const CIRCLES = { x: PAD.x, z: -70, radii: [12, 20, 30] };
-export const DRIFT_START = { x: -110, z: -50, yaw: 0 };
+export const CIRCLES = { x: PAD.x, z: 20, radii: [12, 20, 30] };
+export const DRIFT_START = { x: -110, z: -220, yaw: 0 };
 
-const rim = (x: number, z: number): number => Math.max(Math.abs(x), Math.abs(z)) - FLAT - 4;
+const rim = (x: number, z: number): number => Math.max(Math.abs(x) - FLAT[0], Math.abs(z) - FLAT[1]) - 4;
 const arena: Arena = {
   plays: ['test'],
   lone: true,
   look: 'yard',
-  bases: [{ x: -110, z: -50, yaw: 0, radius: 8 }, { x: -110, z: 60, yaw: Math.PI, radius: 8 }],
+  bases: [{ x: -110, z: -220, yaw: 0, radius: 8 }, { x: -110, z: 60, yaw: Math.PI, radius: 8 }],
   kind: (x, z) => (rim(x, z) > 3 ? 'wall' : 'open'),
   crossings: [],
   blocks,
@@ -147,9 +145,9 @@ export const drift: MapData = {
   strips: [],
   scatter: ({ r, roadDist, add, put }) => {
     // Some stand on the pad, to see what a crash into them does.
-    [-40, 0].forEach((z, i) => put(i ? 'pine' : 'tree', PAD.x - 26, z, 0));
-    for (let i = 0; i < 900; i++) {
-      const [x, z] = [(r() * 2 - 1) * FLAT, (r() * 2 - 1) * FLAT];
+    [50, 90].forEach((z, i) => put(i ? 'pine' : 'tree', PAD.x - 26, z, 0));
+    for (let i = 0; i < 1200; i++) {
+      const [x, z] = [(r() * 2 - 1) * FLAT[0], (r() * 2 - 1) * FLAT[1]];
       const far = roadDist(x, z);
       if (far > 7 && noise(x / 30 + 9, z / 30) > -0.1) add(r() < 0.5 ? 'pine' : r() < 0.7 ? 'tree' : 'bush', x, z, 0.8 + r() * 0.5, 0.1);
     }
