@@ -40,5 +40,9 @@ node node_modules/.neural/match.mjs <folder>/training2-canyon-bike/brain.json 8 
 node node_modules/.neural/pack.mjs <folder>/training2-canyon-bike/brain.json src/learned/brains/canyon-bike.bin
 ```
 
+Everything can be watched while it happens. With `--live <folder>`, or `NEURAL_LIVE=<folder>` for all that `train.sh` starts, `learn.py` also adds each round to
+`<folder>/<game>-<map>-<vehicle>.jsonl`, and the page "Bots in training" draws those files. `--game` says which game the practice is for. Where speed is not what counts,
+put a number called `score` in the row, higher for better, and the page draws that too.
+
 A new map or vehicle has no net to start from. Without a `state.npz`, `learn.py` begins with one that knows nothing, and learns all the maps in a few hours.
 When something else is to be seen, `look` puts it last, so that the old nets still work.
