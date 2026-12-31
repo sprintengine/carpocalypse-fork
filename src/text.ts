@@ -446,6 +446,17 @@ export const TEXT = {
     first: 'Your first time on this track. Now beat it',
   },
 
+  /** The notes of the co-driver on a rally stage. */
+  codriver: {
+    hairpin: 'Hairpin',
+    jump: 'Jump',
+    tightens: 'Tightens',
+    /** The ground in the bend, where it is worse than before. */
+    slick: { ice: 'Ice', gravel: 'Gravel', snow: 'Snow', deep: 'Deep snow', wet: 'Wet', sand: 'Sand', soft: 'Soft sand' } as Record<string, string>,
+    slippery: 'Slippery',
+    metres: (n: number) => `${n} m`,
+  },
+
   /** The season of the rally, and the service between its stages. */
   season: {
     title: 'Rally season',
