@@ -7,6 +7,7 @@ import { teach } from '../server/brains';
 import { fitOf } from '../src/sim/addons';
 import { built, CAST, learns, type Bite } from '../src/sim/cast';
 import { convoyOf } from '../src/sim/convoy';
+import { habitsOf, type Habits } from '../src/sim/habits';
 import { heistOf } from '../src/sim/heist';
 import { pointsOf } from '../src/sim/infected';
 import { mapsFor, trackOf, type MapId, type Mode } from '../src/sim/maps';
@@ -19,7 +20,7 @@ const all = maps ? (maps.split(',') as MapId[]) : mapsFor(mode);
 const sum = (of: number[]): number => of.reduce((a, b) => a + b, 0);
 let [won, level, got, both] = [0, 0, 0, 0];
 
-type Parts = { pilot: { drive(r: Racer): void; minds: { wits?: number }[] } | null; ambush: { drive(r: Racer): void } | null; bots: { drive(r: Racer): void; help(): void; effort: number[]; eases: boolean[] } };
+type Parts = { pilot: { drive(r: Racer): void; minds: { wits?: number }[]; habits: Habits[] } | null; ambush: { drive(r: Racer): void } | null; bots: { drive(r: Racer): void; help(): void; effort: number[]; eases: boolean[] } };
 
 for (let n = 0; n < +many; n++) {
   const seed = 1 + (n >> 1);
@@ -61,6 +62,7 @@ for (let n = 0; n < +many; n++) {
     // They have the add-ons that they have learned to like.
     if (!learns(biteOf(r.id), mode)) race.equip(r.id, built(biteOf(r.id)) ? fitOf(r.mind!, r.vehicle.kind, CAST.indexOf(r.mind!)) : {});
   }
+  if (pilot) pilot.habits = race.racers.map((r) => habitsOf(mode, biteOf(r.id)));
   if (mode === 'infected') {
     // They got their wits as the race began.
     const wits = ([easier, harder] as const).map((bite) => new Race(race.track, [], seed, undefined, undefined, bite, mode)).map((own) => {

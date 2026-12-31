@@ -167,7 +167,7 @@ use their boost as soon as they can, except near trees, bumpers and disasters an
 
 Under the maps you pick how hard the bots play: Easy, Medium, Hard or Carnage. A party does that where it picks its games.
 Medium and Hard lie between the other two in how close to the limit the bots drive, how soon they use their boost, bombs and special moves, and how easily they ram somebody or want revenge. In a plain race, in Last One Rolling, in Convoy and on five maps of Hardcore
-the bots of Hard and Carnage drive with what they have learned. On Hard they brake sooner and save some of their boost (`src/learned/pilots.ts`).
+the bots of Hard and Carnage drive with what they have learned. On Hard they drive with a lower top speed and save half of their boost (`src/learned/pilots.ts`).
 In the games where all bots are hand-written the levels are further apart in how close to the limit they drive. In an arena the easier ones also think less often and save more of their boost, and in Tanker Heist they time their attacks worse.
 `neural/levels.ts` races the levels against the clock on every map, and `neural/duels.ts` lets the bots of two levels play against each other in the other games.
 

@@ -73,8 +73,6 @@ const HELD: Held = { top: 0.9, bends: 99, keep: 0.5 };
 export function corrected(race: Race, net: (r: Racer) => Net | null, who: (r: Racer) => boolean = () => true): void {
   const last = race.racers.map((): number[] => Array(DOES).fill(0));
   const see = new Float32Array(SEES_HEIST);
-  // Below carnage it lifts off early and saves its boost.
-  const less = race.bite === 'carnage' ? null : HELD;
   let step = 0;
   let at = race.time;
   race.taught = (r) => {
@@ -91,7 +89,8 @@ export function corrected(race: Race, net: (r: Racer) => Net | null, who: (r: Ra
       for (let i = 0; i < DOES; i++) did[i] = i < 2 ? Math.max(-2, Math.min(2, a[i])) : a[i] > 0 ? 1 : 0;
       correct(r, own, did);
     } else correct(r, own, [did[0], did[1], did[2], did[3], 0, 0]);
-    if (less) hold(r, r.vehicle.spec.vmax * less.top, less);
+    // Below carnage it lifts off early and saves its boost.
+    if (race.bite !== 'carnage') hold(r, r.vehicle.spec.vmax * HELD.top, HELD);
     return true;
   };
 }
