@@ -182,7 +182,7 @@ export function feel(race: Race, r: Racer, out: Float32Array): void {
   const put = (x: number): void => void (out[n++] = x);
   const ground = (x: number, y: number, z: number): void => {
     const own = track.tyresAt(x, y, z).grip;
-    const spot = track.map.spot?.(x, z);
+    const spot = track.patchAt(x, y, z);
     put(spot ? Math.min(own, spot.grip) : own);
     put((spot?.drag ?? track.groundOn(x, y, z)?.real?.drag ?? 0) / 4);
   };
