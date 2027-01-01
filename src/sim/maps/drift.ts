@@ -16,6 +16,8 @@ const FLAT: [number, number] = [226, 316];
 /** The same in the live game, before all maps had the same surfaces. Snow, mud and ice are those of Snow Park. */
 export const LIVE: Record<SurfaceName, Hold> = {
   ...SURFACES,
+  gravel: { grip: 0.72, peak: 0.19, keep: 0.82, drag: 0, help: 0 },
+  sand: { grip: 0.71, peak: 0.19, keep: 0.81, drag: 0, help: 0 },
   snow: { grip: 0.86, peak: 0.22, keep: 0.85, drag: 0, help: 0 },
   mud: { grip: 0.66, peak: 0.34, keep: 0.95, drag: 0.7, help: 0 },
   ice: { grip: 0.46, peak: 0.14, keep: 0.76, drag: 0, help: 0 },
