@@ -74,8 +74,8 @@ export class Net {
 interface Ways { aim(r: Racer, s: number): Sample; missed(r: Racer): void; leap(r: Racer): unknown; safe(r: Racer): number }
 export const waysOf = (race: Race): Ways => (race as unknown as { bots: Ways }).bots;
 
-/** Everything that the driver knows, as the car sees it. `temper` is how much it likes to hit others, and `sly` how much it likes traps, both from 0 to 1. `level` is how little it holds back, and `may` how fast it may drive then. */
-export function look(race: Race, r: Racer, last: ArrayLike<number>, out: Float32Array, temper = 0, sly = 0, level = 1, may = Infinity): void {
+/** Everything that the driver knows, as the car sees it. `temper` is how much it likes to hit others, and `sly` how much it likes traps, both from 0 to 1. On the realistic cars `feel` adds more to this. */
+export function look(race: Race, r: Racer, last: ArrayLike<number>, out: Float32Array, temper = 0, sly = 0): void {
   const ways = waysOf(race);
   ways.missed(r);
   const v = r.vehicle;
@@ -165,8 +165,39 @@ export function look(race: Race, r: Racer, last: ArrayLike<number>, out: Float32
   const bomb = r.armed ? undefined : placesOf(race.track).find((o) => o.what === 'bomb' && o.s - r.s > 0 && o.s - r.s < 70 && Math.abs(o.y - pos.y) < 12 && ways.aim(r, o.s) === race.track.sampleAt(o.route, o.s));
   put(bomb ? 1 : 0); put(bomb ? (bomb.lane - across) / 5 : 0);
   put(v.stalled ? -1 : v.heat);
-  put(1 - level); put(may === Infinity ? 0 : (may - v.speed) / 10);
+  // The handicap, and a place that nobody uses now.
+  put(race.weak(r)); put(0);
   if (n !== SEES) throw new Error(`It sees ${n} things`);
+}
+
+/** Where it looks at the ground ahead, in metres, and how far to the side of the middle, as a part of half the road. */
+const GROUND = { far: [10, 22, 40, 65], lanes: [-0.6, 0, 0.6] };
+/** How much more a net knows that learned on the realistic cars. */
+export const FEELS = 4 * 2 + 4 + GROUND.far.length * GROUND.lanes.length * 2;
+/** What a driver feels in a realistic car: how well the ground under each tyre holds and how hard it drags, the wheels that spin or lock, the slide, and the ground ahead. It goes behind what `look` has put there. */
+export function feel(race: Race, r: Racer, out: Float32Array): void {
+  const { track } = race;
+  const v = r.vehicle;
+  let n = SEES;
+  const put = (x: number): void => void (out[n++] = x);
+  const ground = (x: number, y: number, z: number): void => {
+    const own = track.tyresAt(x, y, z).grip;
+    const spot = track.map.spot?.(x, z);
+    put(spot ? Math.min(own, spot.grip) : own);
+    put((spot?.drag ?? track.groundOn(x, y, z)?.real?.drag ?? 0) / 4);
+  };
+  for (const w of v.wheels) {
+    const p = rotate(v.rot, w.local);
+    ground(v.pos.x + p.x, v.pos.y, v.pos.z + p.z);
+  }
+  const spins = v.spinning.map((x, i) => (v.wheels[i].ground ? Math.max(-3, Math.min(3, x / 36)) : 0));
+  put((spins[0] + spins[1]) / 2); put((spins[2] + spins[3]) / 2); put(v.askew); put(v.sliding);
+  const ways = waysOf(race);
+  for (const far of GROUND.far) {
+    const p = ways.aim(r, r.s + far);
+    for (const lane of GROUND.lanes) ground(p.x - p.tz * p.half * lane, p.y, p.z + p.tx * p.half * lane);
+  }
+  if (n !== SEES + FEELS) throw new Error(`It feels ${n - SEES} things`);
 }
 
 /** Moves the controls. Both the wheel and the pedals go from -1 to 1. */

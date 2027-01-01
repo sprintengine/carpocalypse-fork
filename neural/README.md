@@ -35,7 +35,7 @@ Every net has to practise again. Fifteen minutes for each are enough when it sta
 ```sh
 python3 -m venv ~/venv && ~/venv/bin/pip install jax numpy
 node neural/build.mjs gym outfits match pack
-# <folder>/<from>/state.npz is what it starts from. Run this until it says that all is done.
+# <folder>/<from>/state.npz is what it starts from, or the net in src/learned/brains if <from> is `game`. Run this until it says that all is done.
 neural/train.sh <folder> ~/venv/bin/python 15 canyon:<from>:truck canyon:<from>:bike
 node node_modules/.neural/match.mjs <folder>/training2-canyon-bike/brain.json 8 canyon
 node node_modules/.neural/pack.mjs <folder>/training2-canyon-bike/brain.json src/learned/brains/canyon-bike.bin
@@ -52,7 +52,8 @@ When something else is to be seen, `look` puts it last, so that the old nets sti
 
 Hardcore has nets of its own, `<map>-<vehicle>-hardcore.bin`. They went on from those of the race with `GAME=hardcore neural/train.sh`, where an accident costs eight points. On Jungle and Runaway they were no better than the bots of the game, so those two maps have none.
 
-`LEVELS=1` practises for all levels of a race at once. About half of them drive as well as they can, and the others hold back by any amount, as `neural/held.ts` says. The net sees how much.
+With `REAL=1` everybody drives the realistic cars of `src/sim/real.ts`, in the practice and in the races. The nets then also feel the ground under each tyre (`feel` in `driver.ts`, so `learn.py` needs `--sees`), and four of ten practise with a handicap, a weaker engine and less grip.
+That is what makes Hard easier than Carnage, and because the nets know every handicap, `HANDICAP` in `race.ts` can change without any practice. `course.sh` lets one vehicle learn a map alone first, and then with others.
 
 The ghosts of the rally come from nets that practise alone, `GAME=rally`, where nothing counts but speed. `rally.sh` runs that for one vehicle on one map, and `FIT` says what is fitted to it. `ghosts.ts` then lets every character that drives this vehicle
 race with it, with many seeds, and writes the fastest race without an accident into `src/ghosts/`, if it beats the one that is there. These nets only serve for that, so they are not in the game. After a change to the car or a map the ghosts have to be recorded again, because they would

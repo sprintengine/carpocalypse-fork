@@ -1,4 +1,5 @@
 /** New nets against old ones: `node duel.mjs <new brains> <old brains> <map> <races> [first seed]`, with the brains as in `nets.ts`. Half of each kind of vehicle has the new one, and they swap from race to race. `OUTFITS=<outfits.json>` gives that half other add-ons as well. */
+import './real';
 import { readFileSync } from 'node:fs';
 import outfits from '../src/learned/brains/outfits.json';
 import type { Fit } from '../src/sim/addons';

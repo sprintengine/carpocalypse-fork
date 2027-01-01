@@ -13,6 +13,7 @@ p.add_argument('--live', default=os.environ.get('NEURAL_LIVE'), help='a folder w
 p.add_argument('--sees', type=int, default=212); p.add_argument('--shy', type=float, default=0, help='how much it holds back from the buttons at first, for one that corrects another driver')
 p.add_argument('--spread', type=float, default=-0.5); p.add_argument('--least', type=float, default=-1.4)
 p.add_argument('--anchor', type=float, default=0, help='what it costs to change what another driver wants, for one that corrects it'); p.add_argument('--batch', type=int, default=2048)
+p.add_argument('--brain', help='a packed net of the game, such as src/learned/brains/canyon-jeep.bin, to start from when nothing is saved in the folder'); p.add_argument('--warm', type=int, default=6, help='for so many rounds after that it only learns to tell how well it does')
 a = p.parse_args()
 SEES, DOES, LAM, CLIP, EPOCHS, BATCH = a.sees, 6, 0.95, 0.2, 5, a.batch
 LEAST = a.least  # It never stops trying things out altogether.
@@ -52,6 +53,17 @@ if os.path.exists(SAVE):
     state['mean'][was:] = 0; state['var'][was:] = 1
     state = {k: (v.item() if k in ('t', 'count', 'made', 'hours', 'round') else v) for k, v in state.items()}
     print('goes on from round', state['round'], flush=True)
+elif a.brain:
+    # As `unpack.ts` reads it. What the learner knew about how well it does was never packed, so that starts from nothing.
+    f = open(a.brain, 'rb'); many = lambda n, t=np.float32: np.frombuffer(f.read(n * np.dtype(t).itemsize), t).copy()
+    sees, deep = many(2).astype(int); sizes = many(deep).astype(int); k = min(sees, SEES)
+    state['mean'][:k] = many(sees)[:k]; state['var'][:k] = np.maximum(1e-6, many(sees)[:k].astype(float) ** 2 - 0.01); state['count'] = 5e5
+    for l, n, m in zip(params['pi'], [sees, *sizes], sizes):
+        most, b = many(1)[0], many(m); w = many(n * m, np.int16).reshape(m, n) / 32767 * most
+        new = np.zeros(l['w'].shape, np.float32); new[:, :n] = w; l['w'], l['b'] = jnp.asarray(new), jnp.asarray(b)
+    params['spread'] = jnp.full(2, -1.0); state['warm'] = a.warm
+    print('starts from', a.brain, flush=True)
+warm = state.pop('warm', 0)
 
 def brain():
     pi = state['params']['pi']
@@ -92,12 +104,13 @@ def loss(params, x, act, odd, adv, ret, ent):
     return -gain - ent * many + 0.5 * jnp.square(v - ret).mean() + 0.05 * far + a.anchor * tie, (odd - new).mean()
 
 @jax.jit
-def epoch(params, m, u, t, data, order, rate, ent):
+def epoch(params, m, u, t, data, order, rate, ent, free):
     def one(c, idx):
         params, m, u, t = c
         x, act, odd, adv, ret = [d[idx] for d in data]
         adv = (adv - adv.mean()) / (adv.std() + 1e-8)
         g, kl = jax.grad(loss, has_aux=True)(params, x, act, odd, adv, ret, ent)
+        g = {k: q if k == 'v' else jax.tree.map(lambda x: x * free, q) for k, q in g.items()}
         norm = jnp.sqrt(sum(jnp.square(q).sum() for q in jax.tree.leaves(g)))
         g = jax.tree.map(lambda q: q * jnp.minimum(1, 0.5 / (norm + 1e-8)), g)
         t = t + 1
@@ -141,16 +154,18 @@ for _ in range(a.rounds):
     n = adv.size; part = min(1.0, state['made'] / a.steps)
     for _e in range(EPOCHS):
         order = rng.permutation(n)[: n // BATCH * BATCH].reshape(-1, BATCH)
-        p_, m_, u_, kl = epoch(state['params'], state['m'], state['u'], state['t'], data, order, pace, 0.003 * (1 - part))
+        p_, m_, u_, kl = epoch(state['params'], state['m'], state['u'], state['t'], data, order, pace, 0.003 * (1 - part), float(_ >= warm))
         state.update(params=p_, m=m_, u=u_, t=state['t'] + len(order))
         if kl > 0.03: break
     # Bigger steps while they change little, and smaller ones when they change a lot.
     pace = float(np.clip(pace * (0.8 if kl > 0.016 else 1.1 if kl < 0.008 else 1), 3e-5, a.rate))
     # What it sees is measured anew after the round, so that a round uses one measure throughout.
     s = see[:, :-1].reshape(-1, SEES).astype(np.float64); c, k = state['count'], len(s)
+    # Whoever drives alone sees nobody. That must not change how it measures what others do.
+    same = s.var(0) < 1e-9
     d = s.mean(0) - state['mean']; tot = c + k
-    state['var'] = (state['var'] * c + s.var(0) * k + d * d * c * k / tot) / tot
-    state['mean'] = state['mean'] + d * k / tot; state['count'] = min(tot, 5e6)
+    state['var'] = np.where(same, state['var'], (state['var'] * c + s.var(0) * k + d * d * c * k / tot) / tot)
+    state['mean'] = np.where(same, state['mean'], state['mean'] + d * k / tot); state['count'] = min(tot, 5e6)
     state['made'] += n; state['round'] += 1
     now = time.time(); state['hours'] += (now - last) / 3600
     row = {'round': state['round'], 'made': state['made'], 'hours': round(state['hours'], 4), 'pace': round(float(sums[0] / sums[1]), 2), 'falls_per_km': round(float(sums[2] / max(1, sums[0]) * 1000), 2),
