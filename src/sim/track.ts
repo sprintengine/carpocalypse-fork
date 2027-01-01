@@ -1,3 +1,4 @@
+import { blend, SURFACES, type Hold } from './surfaces';
 import { buildNet, type Deck } from './course';
 import type { Ground, Jump, MapData, Net, P, Puddle, Side, Surface } from './maps/map';
 import { nearestOf } from './nearest';
@@ -232,7 +233,7 @@ const WILD = { from: 1, to: 5 };
 /** How well a good tyre holds on a ground. Where nobody has said so, slippery ground is less bad for it than for the tyres of before. */
 /** How well the ground holds and how fast it lets people go, at each corner of the grid. */
 type Held = [grips: Float32Array, tops: Float32Array];
-const truth = (g: Ground): number => g.real?.grip ?? (g.grip < 1 ? 0.3 + 0.7 * g.grip : g.grip);
+const truth = (g: Ground): number => (g.on ? SURFACES[g.on].grip : g.grip < 1 ? 0.3 + 0.7 * g.grip : g.grip);
 
 export class Track {
   readonly main: Route;
@@ -254,6 +255,10 @@ export class Track {
   /** For the cars of before, and for those by their parts. Races of both kinds can share this track. */
   private plain: Held | null = null;
   private exact: Held | null = null;
+  /** After somebody has changed what the grounds of this map are like. */
+  relay(): void {
+    this.exact = null;
+  }
   /** Where the start line is along the lap. */
   readonly startS: number;
   readonly world: World;
@@ -377,9 +382,10 @@ export class Track {
   /** How well tyres hold here, and how fast people can go, compared with plain dirt. `real` is for a car by its parts. */
   tyresAt(x: number, y: number, z: number, real = false): { grip: number; top: number } {
     if (this.everywhere) {
-      const { grip, top = 1, real: own } = this.map.grounds![this.everywhere];
+      const ground = this.map.grounds![this.everywhere];
+      const { top = 1 } = ground;
       const out = this.map.wild ? clamp((this.edgeAt(x, z) - WILD.from) / (WILD.to - WILD.from), 0, 1) : 0;
-      return { grip: lerp(real && own ? own.grip : grip, this.map.wild?.grip ?? 1, out), top: lerp(top, this.map.wild?.top ?? 1, out) };
+      return { grip: lerp(real ? truth(ground) : ground.grip, this.map.wild?.grip ?? 1, out), top: lerp(top, this.map.wild?.top ?? 1, out) };
     }
     if (!this.plain) return { grip: 1, top: 1 };
     const [grips, tops] = real ? (this.exact ??= this.hold(Object.values(this.map.grounds!), true)) : this.plain;
@@ -392,6 +398,19 @@ export class Track {
   groundOn(x: number, y: number, z: number): Ground | null {
     const name = this.groundNamed(x, y, z);
     return name === null ? null : this.map.grounds![name];
+  }
+
+  /** What a car by its parts finds here, or null where that only follows from how well it holds. */
+  holdOn(x: number, y: number, z: number): Hold | null {
+    const { lies } = this.map;
+    if (lies) return blend(lies(x, z, this));
+    const on = this.groundOn(x, y, z)?.on;
+    return on ? SURFACES[on] : null;
+  }
+
+  /** How well the land itself holds here, where the map says so for a whole area and not for each road. */
+  landGrip(x: number, z: number, real = false): number {
+    return real && this.map.lies ? blend(this.map.lies(x, z, this)).grip : this.map.grip?.(x, z) ?? 1;
   }
 
   /** The same, by its name on this map. */

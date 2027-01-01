@@ -464,6 +464,7 @@ export const snowpark: MapData = {
   river: [],
   startS: 62,
   land,
+  lies: (_, z) => ({ ice: iceAt(z), mud: mudAt(z) * (1 - iceAt(z)), snow: (1 - iceAt(z)) * (1 - mudAt(z)) }),
   grip: (_, z) => {
     const v = down(z);
     // Ice holds badly. Mud is slippery too, but less so.

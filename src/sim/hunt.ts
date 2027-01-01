@@ -52,7 +52,7 @@ export class Hunts {
   hold(r: Racer, clean = false): number {
     const { x, y, z } = r.vehicle.pos;
     const { track } = this.race;
-    const ground = track.tyresAt(x, y, z, !!r.vehicle.real).grip * (track.map.grip?.(x, z) ?? 1) * r.vehicle.sky;
+    const ground = track.tyresAt(x, y, z, !!r.vehicle.real).grip * track.landGrip(x, z, !!r.vehicle.real) * r.vehicle.sky;
     const { oiled, flat, chained } = r.vehicle;
     return holdOf(ground, { oiled: clean ? 0 : oiled, flat, chained });
   }

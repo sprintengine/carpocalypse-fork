@@ -249,6 +249,7 @@ export const dunes: MapData = {
     places: { west: 0, east: 420 }, finish: 400,
   },
   // Loose sand holds less than the packed tracks and the bed of the river.
+  lies: (x, z) => ({ sand: 1 - max(river(x, z), 1 - smoothstep(4, 16, flat(x, z))) }),
   grip: (x, z) => lerp(0.8, 0.95, max(river(x, z), 1 - smoothstep(4, 16, flat(x, z)))),
   main: { points: [], half: 8 },
   branches: [],

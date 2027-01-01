@@ -427,7 +427,7 @@ export class Calamity {
       const on = r.route === track.main || r.s + d > r.route.s1 ? track.main : r.route;
       const p = track.net ? track.ahead(r.route, r.s, d, r.branchPick) : track.sampleAt(on, r.s + d);
       if (track.apart(p.s, s) <= 0) return time;
-      v = Math.min(Math.sqrt(v * v + 2 * gain * 4), Math.max(v * 0.97, spec.vmax), p.vmax * bends);
+      v = Math.min(Math.sqrt(v * v + 2 * gain * 4), Math.max(v * 0.97, spec.vmax), p.vmax * bends * (this.race.real ? Math.sqrt(track.landGrip(p.x, p.z, true) / track.landGrip(p.x, p.z)) : 1));
       time += 4 / v;
     }
     return Infinity;

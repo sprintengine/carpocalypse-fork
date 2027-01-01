@@ -674,12 +674,15 @@ export class Vehicle {
     const road = deck ? 1 : this.track.maskAt(pos.x, pos.z, 0);
     this.mud = deck ? 0 : this.track.maskAt(pos.x, pos.z, 1);
     const under = this.track.tyresAt(pos.x, pos.y, pos.z, !!this.real);
-    const ground = (this.track.map.grip?.(pos.x, pos.z) ?? 1) * under.grip * this.sky;
+    const ground = (this.track.landGrip?.(pos.x, pos.z, !!this.real) ?? 1) * under.grip * this.sky;
     if (this.inWater) this.douse();
     const hold = holdOf(ground, this);
     const swift = clamp((pace - WIDE.from) / (WIDE.to - WIDE.from), 0, 1);
     const wide = 1 - WIDE.gas * (feel ? feel.wide : bike ? BIKE.wide : 1) * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1) * swift;
-    const soft = 1 - this.mud * 0.14 - (this.inWater ? 0.12 : 0);
+    const lies = real ? this.track.holdOn?.(pos.x, pos.y, pos.z) ?? null : null;
+    /** A car by its parts finds mud as one of the surfaces. For the others it takes some grip away, and holds the wheels back. */
+    const mire = real ? 0 : this.mud;
+    const soft = 1 - mire * 0.14 - (this.inWater ? 0.12 : 0);
     const { tyres: shoes } = this;
     /** How slippery it is for soft tyres, from 0 for dry ground to 1. */
     const slick = clamp((1 - soft * ground) / SOFT.from, 0, 1);
@@ -689,7 +692,8 @@ export class Vehicle {
     const bare = !this.oiled ? dry : this.chained ? Math.min(dry, CHAINS.oiled) : soft * Math.min(ground, OILED);
     const gripMul = bare * (feel?.grip ?? 1) * (this.flat ? FLAT.grip : 1) * (ctl.handbrake || pro ? 1 : wide) * worn.grip;
 
-    const slip = slipOn(hold, this.mud, pro && !this.oiled ? this.track.groundOn?.(pos.x, pos.y, pos.z)?.[real ? 'real' : 'slip'] : undefined);
+    const slip = slipOn(hold, mire, this.oiled || !pro ? undefined : lies ?? (real ? undefined : this.track.groundOn?.(pos.x, pos.y, pos.z)?.slip));
+    const traction = real ? Math.max(real.traction, lies?.help ?? 0) : undefined;
     if (real && pro) slip.keep = clamp(slip.keep * real.keep / 0.85, 0.2, 1);
     let riding: Riding | null = null;
     if (ride) {
@@ -807,10 +811,10 @@ export class Vehicle {
         w.spot = this.track.patchAt?.(contact.x, contact.y, contact.z, !!real) ?? null;
         let there = real && !this.oiled ? this.track.tyresAt(contact.x, contact.y, contact.z, true).grip / middle : 1;
         if (w.spot) there = Math.min(there, w.spot.grip / Math.max(hold, 0.01));
-        const heavy = real ? (this.track.groundOn?.(contact.x, contact.y, contact.z)?.real?.drag ?? 0) * Math.min(1, pace / 10) : 0;
+        const heavy = real ? (this.track.holdOn?.(contact.x, contact.y, contact.z)?.drag ?? 0) * Math.min(1, pace / 10) : 0;
         const most = ((s.grip * (ride ? held : PRO.grip * weight.grip * this.slide.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? (ride ? 1 : this.slide.bite) : ride ? rear(ride, this.swing, this.pushing(ride, ctl), this.lean, weight.grip) : driven.rear * tail(this.slide, Math.abs(ctl.steer), this.gas)) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1) * there;
         Object.assign(turning[i], { along: vf, across: vs, most });
-        touching.push({ i, f, side, at: add(contact, mul(up, ride ? -dot(arm, up) - high : -dot(arm, up) * weight.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + this.mud * 0.7 + heavy + (w.spot ? w.spot.drag * Math.min(1, pace / 10) : 0)) * perWheel });
+        touching.push({ i, f, side, at: add(contact, mul(up, ride ? -dot(arm, up) - high : -dot(arm, up) * weight.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + mire * 0.7 + heavy + (w.spot ? w.spot.drag * Math.min(1, pace / 10) : 0)) * perWheel });
         this.sliding = Math.max(this.sliding, clamp((Math.hypot(vs, this.rims[i] - vf) - 2) / 7, 0, 1));
         continue;
       }
@@ -853,7 +857,7 @@ export class Vehicle {
       const over = Math.max(slip.slow ?? 4, Math.abs(along));
       const may = riding && aft.length ? hand(riding, aft[0].across / over) : 0;
       const level = ride && real ? 1 - clamp((dot(fwd, norm(normal)) - RIDER.lift * 2) / RIDER.lift, 0, 0.8) : 1;
-      const eased = (rim: number): number => level * (may ? lerp(1, clamp((may - (rim - along) / over) / (0.4 * slip.peak), 0, 1), real?.traction ?? 1) : 1);
+      const eased = (rim: number): number => level * (may ? lerp(1, clamp((may - (rim - along) / over) / (0.4 * slip.peak), 0, 1), traction ?? 1) : 1);
       // Without gas they pull the clutch once the engine drags at a tyre that slides, or it would take what holds the bend.
       const slips = (rim: number): number => (ride && !back ? 1 - clamp((along - rim) / over / slip.peak * 2, 0, 1) : 1);
       const pull = (rim: number): number => (ride && riding ? geared(ride, riding, rim, pace, real ? 500 : top) : Math.max(0, 1 - Math.max(0, rim / top) ** 3));
@@ -866,7 +870,7 @@ export class Vehicle {
       const pushes = roll(dt, turning, {
         mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : this.car ? Math.min(RALLY[this.car].brake, s.grip * weight.grip * GRAVITY * gripMul * BITE) : real?.brake ?? PRO.brake) * worn.brake * s.mass, handbrake: ctl.handbrake,
         ...(real && !fast && !this.inWater ? { launch: [Math.min(1, real.launch / (this.arena ? clamp(gripMul / SLICK, 0.3, 1) : 1) + climbs), clamp(pace / UNDERWAY, 0, 1) ** 1.5] as [number, number] } : {}),
-        ...(ride ? { front: 0, rider: RIDER.front } : { front: driven.front, traction: real?.traction }),
+        ...(ride ? { front: 0, rider: RIDER.front } : { front: driven.front, traction }),
       }, { ...slip, peak: slip.peak * weight.peak });
       turning.forEach((w, i) => (this.rims[i] = w.rim));
       if (real && pace > 1) body.applyImpulse(mul(v3(vel.x, 0, vel.z), (-airOf(real, pace, this.limit < 1 ? Math.max(spared, fast) : spared) / pace) * s.mass * dt), true);
