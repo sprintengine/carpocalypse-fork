@@ -3,6 +3,7 @@ import { SICK } from '../sim/infected';
 import { FAR, FINISH } from './kit';
 import { noiseTile } from './rock';
 import { quality } from './surface';
+import { CAKED, CAKED_HEAD, CAKED_ROUGH, caked, type Caked } from './caked';
 import { bends, CREASES, DENTS, glows, HOLES, ROAD, shadows, WET, type Bend } from './real/bend';
 
 /** How dirty something is, from 0 for clean to 1 for caked in mud. */
@@ -11,6 +12,7 @@ export type Dirt = { value: number };
 export type Ill = { value: number };
 /** Nobody ever changes this one. */
 const WELL: Ill = { value: 0 };
+const CLEAN = caked();
 /** How much the bulbs of a dark map light up vehicles, and nothing else. All vehicles share it, and on most maps it is 0. */
 export const bulbs = { value: 0 };
 
@@ -64,7 +66,7 @@ const lit = (paint: boolean): string => /* glsl */ `
           #include <lights_fragment_end>`;
 
 /** Paint, rubber and metal that pick up dust and mud, with a few chips and some shade underneath. */
-function worn(base: THREE.MeshStandardMaterial, paint: boolean, dirt: Dirt, wheel: boolean, ill: Ill, bend?: Bend): THREE.MeshStandardMaterial {
+function worn(base: THREE.MeshStandardMaterial, paint: boolean, dirt: Dirt, wheel: boolean, ill: Ill, bend?: Bend, cover = CLEAN): THREE.MeshStandardMaterial {
   const m = base.clone();
   // With motion blur the land streaks past, and this keeps vehicles sharp.
   if (quality.film) m.defines = { ...m.defines, MOVING: 1 };
@@ -72,6 +74,7 @@ function worn(base: THREE.MeshStandardMaterial, paint: boolean, dirt: Dirt, whee
   m.onBeforeCompile = (s) => {
     s.uniforms.uTile = { value: noiseTile() };
     s.uniforms.uGrime = dirt;
+    Object.assign(s.uniforms, cover);
     s.uniforms.uSick = ill;
     s.uniforms.uBulbs = bulbs;
     s.vertexShader = s.vertexShader
@@ -83,7 +86,7 @@ vO = position; vOn = normal; vShine = aShine; vEdge = aEdge * ${FAR.toFixed(2)};
       s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${paint ? CREASES : ''}`);
     }
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vO; varying vec3 vOn; varying float vShine; varying vec4 vEdge; uniform sampler2D uTile; uniform float uGrime, uSick, uBulbs;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vO; varying vec3 vOn; varying float vShine; varying vec4 vEdge; uniform sampler2D uTile; uniform float uGrime, uSick, uBulbs; ' + CAKED_HEAD)
       .replace('#include <lights_fragment_end>', lit(paint))
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         ${bend ? HOLES : ''}
@@ -103,10 +106,11 @@ vO = position; vOn = normal; vShine = aShine; vEdge = aEdge * ${FAR.toFixed(2)};
         grit = max(grit * 0.9, uGrime * low * 0.3);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.26, 0.115, 0.045), vec3(0.47, 0.235, 0.10), g2), grit);
         ${bend ? ROAD : ''}
+        ${CAKED(wheel, paint)}
         // Soft shade below the panels and arches.
         ${wheel ? '' : 'diffuseColor.rgb *= 0.58 + 0.42 * smoothstep(-0.9, 0.35, vOn.y + vO.y * 0.5);'}
         ${paint ? GREENED : ''}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.95, max(grit, chip * 0.6));${bend ? `\n${WET}` : ''}`);
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.95, max(grit, chip * 0.6));${bend ? `\n${WET}` : ''}\n${CAKED_ROUGH}`);
     if (paint) {
       s.fragmentShader = s.fragmentShader
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -116,25 +120,25 @@ vO = position; vOn = normal; vShine = aShine; vEdge = aEdge * ${FAR.toFixed(2)};
           roughnessFactor = mix(max(roughnessFactor, 0.5 * (1.0 - glass) * (1.0 - metal)), 0.4, bare);
           roughnessFactor = mix(roughnessFactor, 0.9, max(rust, dull * 0.7));
           roughnessFactor = mix(roughnessFactor, 0.6, ill);`)
-        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n// Scorched armour is duller than clean metal, so that it does not turn black where there is little to mirror.\nmetalnessFactor = mix(metalnessFactor, mix(0.45, 0.9, step(0.85, vShine)), max(metal, bare) * (1.0 - grit) * (1.0 - rust) * (1.0 - ill * 0.8));')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n// Scorched armour is duller than clean metal, so that it does not turn black where there is little to mirror.\nmetalnessFactor = mix(metalnessFactor, mix(0.45, 0.9, step(0.85, vShine)), max(metal, bare) * (1.0 - grit) * (1.0 - rust) * (1.0 - ill * 0.8) * (1.0 - max(max(sleet, rimed * 0.8), lump)));')
         .replace('#include <emissivemap_fragment>', GLOW)
         // Dirt hides the lacquer, and bare metal never had any.
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
           #ifdef USE_CLEARCOAT
-            material.clearcoat *= (1.0 - metal) * (1.0 - dull) * (1.0 - grit) * (1.0 - chip) * (1.0 - max(bare, rust)) * (1.0 - ill * 0.7) * 0.3;
+            material.clearcoat *= (1.0 - metal) * (1.0 - dull) * (1.0 - grit) * (1.0 - chip) * (1.0 - max(bare, rust)) * (1.0 - ill * 0.7) * (1.0 - max(max(sleet, rimed), lump)) * 0.3;
           #endif`)
         // Metal and glass show little but their mirror image, so theirs is brighter. Paint must keep its own colour.
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-          radiance *= mix(0.5, 1.5, max(metal, glass)) * (1.0 - ill * 0.7);`);
+          radiance *= mix(0.5, 1.5, max(metal, glass) * (1.0 - max(sleet, lump))) * (1.0 - ill * 0.7);`);
     }
   };
   return m;
 }
 
 /** Gives one vehicle its own materials, so that it can be cleaner or dirtier than the others, or infected. They all share the same shaders. With `bend` its metal can be bent. */
-export function soil(root: THREE.Object3D, dirt: Dirt, wheel: boolean, ill = WELL, bend?: Bend): void {
-  const paint = worn(FINISH.paint as THREE.MeshStandardMaterial, true, dirt, wheel, ill, bend);
-  const matte = worn(FINISH.matte as THREE.MeshStandardMaterial, false, dirt, wheel, ill, bend);
+export function soil(root: THREE.Object3D, dirt: Dirt, wheel: boolean, ill = WELL, bend?: Bend, cover?: Caked): void {
+  const paint = worn(FINISH.paint as THREE.MeshStandardMaterial, true, dirt, wheel, ill, bend, cover);
+  const matte = worn(FINISH.matte as THREE.MeshStandardMaterial, false, dirt, wheel, ill, bend, cover);
   const lamps = bend && glows(FINISH.glow as THREE.MeshBasicMaterial, bend);
   const dark = bend && [shadows(bend, true), shadows(bend, false)];
   root.traverse((o) => {

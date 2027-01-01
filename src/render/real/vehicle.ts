@@ -102,11 +102,11 @@ export class RealBody {
   }
 
   /** The mud, dust and water that everything picks up in this frame. `share` of 1 is a map where dust lies everywhere. */
-  soil(v: Vehicle, dt: number, share = 1): void {
+  soil(v: Vehicle, dt: number, share = 1, muddy = v.mud > 0.4): void {
     const { bones: B, shell: { rest } } = this;
     const pace = Math.abs(v.speed);
     const go = Math.min(1, pace / 14);
-    const on = v.inWater ? 'water' : v.mud > 0.4 ? 'mud' : v.damp > 0 ? 'wet' : 'dirt';
+    const on = v.inWater || v.wheels.some((w) => w.spot) ? 'water' : muddy ? 'mud' : v.damp > 0 ? 'wet' : 'dirt';
     const splash: { x: number; y: number; z: number; much: number }[] = [];
     let dust = 0;
     const spin = Math.min(1.6, pace / 9 + Math.abs(v.sliding) / 2);

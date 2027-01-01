@@ -51,7 +51,7 @@ export const RALLY_RIDDEN: Ride = { ...RIDE, slide: 0.8, turn: 1.15, from: 11, q
 /** A car that only its back wheels push comes round much sooner, and a key gives all of the gas or none. */
 const BEHIND = { traction: 0.85, counter: 0.9, calm: 1.5 };
 const POWER: Record<VehicleKind | RallyCar, [hp: number, top: number]> = {
-  jeep: [700, 215], buggy: [560, 230], truck: [1350, 205], tanker: [1700, 185], bike: [180, 215], tempest: [620, 225], valkyrie: [680, 235], stiletto: [480, 225], basilisk: [640, 220],
+  jeep: [700, 215], buggy: [560, 230], truck: [1350, 205], tanker: [1700, 205], bike: [180, 215], tempest: [620, 225], valkyrie: [680, 235], stiletto: [480, 225], basilisk: [640, 220],
 };
 /**
  * A rally car after Stunt Rally, a free rally game: all four wheels pull, nothing takes the gas away from wheels that spin, the front wheels turn 27 degrees, and the
