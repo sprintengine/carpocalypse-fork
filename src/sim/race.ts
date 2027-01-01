@@ -37,7 +37,9 @@ import { Raiders } from './raiders';
 import { RALLY_KIND } from './rallycars';
 import { landing } from './rejoin';
 import { Ragdoll } from './ragdoll';
+import { raced, RALLY_RIDDEN, specNow, TRIAL, weightOf } from './real';
 import { RIDE } from './ride';
+import { SLIDES } from './slide';
 import { ROADS } from './roads';
 import type { Rules } from './rules';
 import { HEFT, SADDLE } from './weight';
@@ -236,6 +238,8 @@ export interface Racer {
   farAt: number;
   /** How much boost they have earned, from 0 to 1. */
   fuel: number;
+  /** How much of it their slides have earned, since somebody last set this back. */
+  drifted: number;
   /** How much of a full boost is still golden, from 0 to 1. For whoever is driven by another computer it only says whether any is. */
   gold: number;
   /** When their own boost was last on. */
@@ -280,6 +284,9 @@ const SKIP = { most: 60, step: 9, calm: 2 };
 const CAUGHT = { high: 25, under: 3.5 };
 /** How many metres before a leap somebody is put back, so that they are fast enough for it. */
 const RUN_UP = 60;
+
+/** Nothing helps a real car to slide, and it earns boost for it. */
+const DRIFTS = { ...SLIDES.today, pays: SLIDES.dirt.pays };
 
 /** One whole race. It has no browser code, so the same class can run on a server. */
 export class Race {
@@ -342,6 +349,8 @@ export class Race {
   readonly infected: Infected | null;
   /** Only in the test yard. */
   readonly practice: Practice | null;
+  /** Whether everybody drives a car by its parts. See `real.ts`. */
+  readonly real: boolean;
   /** The one of them in which two teams play against each other. */
   readonly teams: Teams | null;
   /** Whichever of them all it is. It is there only on an arena, where there are no roads and no laps. */
@@ -422,7 +431,7 @@ export class Race {
       const slot = mode === 'rally' ? +person : this.crew ? this.crew.slot[id] : slots.splice(Math.floor((person ? lots : this.rand)() * slots.length), 1)[0];
       const { arena } = track.map;
       const mind = person ? null : this.castOf(id);
-      const car = mode !== 'rally' ? undefined : person ? gears[id]?.car : against?.car;
+      const car = mode !== 'rally' && mode !== 'test' ? undefined : person ? gears[id]?.car : against?.car;
       const kind = car ? RALLY_KIND : mind ? mind.kind : people[id];
       const row = Math.floor(slot / 4);
       // Four stand side by side, on one wide road or two on each of two roads.
@@ -442,7 +451,7 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: teamed(mode) ? PAINT[teamOf(id)] : this.crew ? CREW_PAINT + this.crew.side[id] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: arena ? track.main : road, offTrack: 0, ragdoll: null, finishedAt: null, outAt: null, gone: false, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, spare: false, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: across * 3.6, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
+        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, spare: false, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: across * 3.6, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, drifted: 0, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
@@ -458,6 +467,8 @@ export class Race {
     this.practice = mode === 'test' ? new Practice(this) : null;
     this.contest = this.teams ?? this.infected ?? this.practice;
     this.rules = this.contest ?? ROADS[mode]?.(this, seed) ?? null;
+    this.real = TRIAL.on && !this.contest && (!this.rules || mode === 'rally');
+    if (!this.practice) track.truly(this.real);
     this.pilot = this.flags ? new Raiders(this, this.flags, this.rand) : this.hill ? new Keepers(this, this.hill, this.rand) : this.infected ? new Herd(this, this.infected, this.rand) : this.practice && new Drill(this, this.practice, this.rand);
     this.weather = Weather.of(this, seed);
     this.pits = Pits.of(this);
@@ -1103,7 +1114,14 @@ export class Race {
       if (r.remote) this.catchUp(r);
       else if ((r.bot || r.finishedAt !== null) && !this.taught?.(r)) (this.pilot ?? this.ambush ?? this.bots).drive(r);
       // Everybody has the same car, whoever drives it. In the test yard the player picks how it drives.
-      if (!this.practice) {
+      if (this.real) {
+        const v = r.vehicle;
+        const real = raced(v.car ?? v.kind);
+        v.racing = true;
+        v.pro = v.kind !== 'bike';
+        v.ride = v.pro ? null : RALLY_RIDDEN;
+        if (v.real !== real) [v.real, v.slide, v.weight] = [real, DRIFTS, weightOf(real, specNow(real, v.spec).grip, !v.pro)];
+      } else if (!this.practice) {
         const bike = r.vehicle.kind === 'bike';
         r.vehicle.pro = !bike;
         r.vehicle.ride = bike ? RIDE : null;
@@ -1111,7 +1129,7 @@ export class Race {
         // A new weight balances the car anew, so this only happens when it changes.
         if (r.vehicle.weight !== weight) r.vehicle.weight = weight;
       }
-      r.vehicle.racing = !!this.practice || (!this.contest && !this.rules) || this.mode === 'rally';
+      if (!this.real) r.vehicle.racing = !!this.practice || (!this.contest && !this.rules) || this.mode === 'rally';
       r.vehicle.limit = this.rules?.top(r) ?? 1;
       this.hold(r, go);
       this.park(r);

@@ -12,9 +12,9 @@ const APART = 7;
 /** Where the brightest fires are, with their strength in the last number, and their colours. The first ones are the brightest. */
 export interface Lamps { at: THREE.Vector4[]; tints: THREE.Vector3[] }
 
-/** Dust is a lumpy, sunlit cloud. A drop is stretched along its path. Foam lies flat on the water. A glow is a soft bright spot. */
-export type PuffKind = 'dust' | 'drop' | 'foam' | 'glow';
-const KIND: Record<PuffKind, number> = { dust: 0, drop: 1, foam: 2, glow: 3 };
+/** Dust is a lumpy, sunlit cloud. A drop is stretched along its path. Foam lies flat on the water. A glow is a soft bright spot. A sheet is thrown water that tears into threads and drops. */
+export type PuffKind = 'dust' | 'drop' | 'foam' | 'glow' | 'sheet';
+const KIND: Record<PuffKind, number> = { dust: 0, drop: 1, foam: 2, glow: 3, sheet: 4 };
 
 export interface PuffLook {
   colour: string;
@@ -79,6 +79,11 @@ export class Particles {
               // Drops near the camera stay small on the screen.
               q *= clamp(-m.z / 11.0, 0.12, 1.0);
               q = d * q.y * (1.0 + min(l * 0.3, 3.0)) + vec2(d.y, -d.x) * q.x * 0.7;
+            } else if (iMore.x > 3.5) {
+              vec2 d = (viewMatrix * vec4(iVel, 0.0)).xy; float l = length(d);
+              d = l > 0.01 ? d / l : vec2(0.0, 1.0);
+              q = d * q.y * (1.0 + min(l * 0.1, 1.1)) + vec2(d.y, -d.x) * q.x;
+              vC.a *= smoothstep(1.0, 6.0, -m.z);
             }
             m.xy += q;
             // Clouds close to the camera would hide the road.
@@ -110,6 +115,17 @@ export class Particles {
             float n = texture2D(uTile, vP.xz * 0.075 + vM.y).g * 0.55 + texture2D(uTile, vP.xz * 0.15 + vM.y).g * 0.45;
             a = smoothstep(0.0, 0.25, 1.0 - d * d - n * (0.8 + vM.w * 1.6));
             c *= mix(0.7, 1.0, vM.z);
+          } else if (vM.x > 3.5) {
+            // Threads run along the way that the water flies. It starts as a closed film, and ends as drops.
+            vec2 o = vec2(vM.y * 5.3, vM.y * 9.1);
+            float web = texture2D(uTile, vec2(vU.x * 0.21, vU.y * 0.06) + o).r * 0.6 + texture2D(uTile, vec2(vU.x * 0.5, vU.y * 0.17) + o * 1.7).r * 0.4;
+            float drops = texture2D(uTile, vU * 0.42 + o.yx).r;
+            float body = (1.0 - d * d) * 0.62 + mix(web, drops, vM.w * 0.8) - 0.42 - vM.w * 0.34;
+            a = smoothstep(0.0, 0.14, body) * smoothstep(1.0, 0.7, d);
+            // Thin water lets the land through, and its rims and threads catch the sun.
+            float rim = smoothstep(0.0, 0.05, body) * (1.0 - smoothstep(0.05, 0.22, body));
+            c *= mix(0.62, 1.0, vM.z) * mix(0.72, 1.3, rim);
+            a *= mix(0.42, 1.0, rim) * smoothstep(-0.02, 0.12, vP.y - groundAt(vP.xz));
           } else a = smoothstep(1.0, 0.25, d);
           a *= vC.a;
           if (a < 0.01) discard;
@@ -197,7 +213,7 @@ export class Particles {
     this.list.forEach((q, i) => {
       const { t } = q;
       this.pos.setXYZW(i, q.p.x, q.p.y, q.p.z, q.size * (1 + q.grow * (q.kind === 0 ? Math.sqrt(t) : t)));
-      this.col.setXYZW(i, q.colour.r, q.colour.g, q.colour.b, q.alpha * Math.min(1, t * 8) * (q.kind === 1 ? Math.min(1, (1 - t) * 3) : 1 - t));
+      this.col.setXYZW(i, q.colour.r, q.colour.g, q.colour.b, q.alpha * Math.min(1, t * 8) * (q.kind === 1 || q.kind === 4 ? Math.min(1, (1 - t) * 3) : 1 - t));
       this.more.setXYZW(i, q.kind, q.seed, q.sun, t);
       this.vel.setXYZ(i, q.v.x, q.v.y, q.v.z);
     });

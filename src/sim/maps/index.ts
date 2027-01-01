@@ -16,6 +16,7 @@ import { stormcoast } from './stormcoast';
 import { turini } from './turini';
 import { vargasen } from './vargasen';
 import type { MapData } from './map';
+import { drift } from './drift';
 import { yard } from './yard';
 
 /** Every map in the game, in the order in which people see them. The look of each one is in `src/render/looks`. */
@@ -36,11 +37,12 @@ export const MAPS = {
   vargasen,
   dunesea,
   yard,
+  drift,
 } satisfies Record<string, MapData>;
 
 export type MapId = keyof typeof MAPS;
-/** Nobody can pick these, and the server does not take them either. That is only the test yard. Take a map out of this list to offer it. */
-const HIDDEN: MapId[] = ['yard'];
+/** Nobody can pick these, and the server does not take them either. Those are only the test yard and the drift yard. Take a map out of this list to offer it. */
+const HIDDEN: MapId[] = ['yard', 'drift'];
 /** Nobody plays these with others, so the server never hears of them, and neither a match nor a vote offers them. */
 const SOLO: readonly Mode[] = ['rally'];
 export type { Mode } from '../arena';

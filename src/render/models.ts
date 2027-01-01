@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BIKE_POSE, CHOPPER_POSE, PARTS, type Part } from '../sim/ragdoll';
 import { alwaysChained, isChopper, specOf, type VehicleKind } from '../sim/vehicle';
 import { soil, type Dirt, type Ill } from './body';
+import { caked, type Caked } from './caked';
 import { emptied, Kit, type Skin } from './kit';
 import { bike, bikeFront } from './vehicles/bike';
 import { BACK, BLACK, chopper, chopperFront, FRONT, RAKE, SHIFT } from './vehicles/chopper';
@@ -97,6 +98,8 @@ export interface VehicleModel {
   wheels: { mount: THREE.Group; spin: THREE.Group; wear: Wear[]; twin?: THREE.Group; /** What turns with the handlebars, where that is not the mount. */ steer?: THREE.Group; /** How often it turns while a wheel of the physics turns once. */ turns?: number; /** What the wheel hangs in, where that is not the mount. */ holds?: THREE.Group }[];
   /** 0 is clean and 1 is caked in mud. */
   dirt: Dirt;
+  /** The mud, sand or snow on its tyres, and the frost all over it. */
+  cover: Caked;
   /** How green it is. */
   ill: Ill;
   fork: THREE.Group | null;
@@ -125,6 +128,7 @@ function assemble(kind: VehicleKind, colour: number, { tyres, move: _, pit: __, 
   const root = new THREE.Group();
   const dirt = { value: 0.15 };
   const ill = { value: 0 };
+  const cover = caked();
   const tilt = new THREE.Group();
   root.add(tilt);
   const s = rally ? RALLY[rally] : specOf(kind, isChopper(gear.frame));
@@ -156,7 +160,7 @@ function assemble(kind: VehicleKind, colour: number, { tyres, move: _, pit: __, 
     ? [[0, s.front], [0, s.rear]]
     : [[s.wheelX, s.front], [-s.wheelX, s.front], [s.wheelX, s.rear], [-s.wheelX, s.rear]];
   let fork: THREE.Group | null = null;
-  soil(tilt, dirt, false, ill, real?.bend);
+  soil(tilt, dirt, false, ill, real?.bend, cover);
   const rolling = new THREE.Group();
   const blades = (spin: THREE.Group, side: number): void => {
     if (gear.sides === 'saws') spin.add(cached(`saw-${kind}-${side}`, () => saw(new Kit(true), kind, side).build()));
@@ -188,7 +192,7 @@ function assemble(kind: VehicleKind, colour: number, { tyres, move: _, pit: __, 
     leant.position.y = spin.position.y;
     spin.position.y = 0;
     const bars = cached(`fork-${worn}`, () => chopperFront(look, frame === 'black', dressChopperFork(new Kit(true), gear, look)).build());
-    soil(bars, dirt, false, ill);
+    soil(bars, dirt, false, ill, undefined, cover);
     level.add(bars);
     return { mount, spin, steer, turns, holds: level, wear: [wear] };
   };
@@ -210,7 +214,7 @@ function assemble(kind: VehicleKind, colour: number, { tyres, move: _, pit: __, 
       fork = mount;
       const bars = cached(`${soft}fork-${worn}`, () => RIDES[name].fork(look, dressRideFork(new Kit(true), name, gear, look).gear()).build(true, skin(new THREE.Matrix4().makeTranslation(0, s.wheelY + spin.position.y, z), 'fork')));
       if (!real) bars.position.y = spin.position.y;
-      soil(bars, dirt, false, ill, real?.bend);
+      soil(bars, dirt, false, ill, real?.bend, cover);
       (real ? tilt : mount).add(bars);
     }
     tilt.add(mount);
@@ -234,7 +238,7 @@ function assemble(kind: VehicleKind, colour: number, { tyres, move: _, pit: __, 
     if (kind === 'bike' && z > 0) {
       fork = mount;
       const bars = cached(`${soft}fork-${worn}`, () => bikeFront(look, dressFork(new Kit(true), gear, look).gear()).build(true, skin(new THREE.Matrix4().makeTranslation(0, s.wheelY, z), 'fork')));
-      soil(bars, dirt, false, ill, real?.bend);
+      soil(bars, dirt, false, ill, real?.bend, cover);
       (real ? tilt : mount).add(bars);
     }
     tilt.add(mount);
@@ -243,7 +247,7 @@ function assemble(kind: VehicleKind, colour: number, { tyres, move: _, pit: __, 
   let bar: THREE.Group | null = null;
   if (kind === 'truck') {
     const plate = cached(`${soft}bumper-${colour % LIVERIES.length}`, () => bumper(look).build(true, skin(new THREE.Matrix4().makeTranslation(0, HINGE.y, HINGE.z), 'bumper')));
-    soil(plate, dirt, false, ill, real?.bend);
+    soil(plate, dirt, false, ill, real?.bend, cover);
     tilt.add(plate);
     // The metal of one that can bend turns by itself, and only wants to know how far.
     bar = real ? new THREE.Group() : plate;
@@ -269,14 +273,14 @@ function assemble(kind: VehicleKind, colour: number, { tyres, move: _, pit: __, 
       rolling.add(hub);
     });
   }
-  soil(rolling, dirt, true, ill);
+  soil(rolling, dirt, true, ill, undefined, cover);
   for (const w of wheels) (w.holds ?? w.mount).add(w.spin);
   if (pair) rolling.children.slice().forEach((hub, i) => wheels[i + 2].mount.add(hub));
   const crew: VehicleModel['crew'] = [];
   tilt.traverse((o) => {
     if (o instanceof THREE.Mesh && o.userData.empty !== undefined) crew.push({ mesh: o, whole: o.geometry, empty: emptied(o.geometry, o.userData.empty as number) });
   });
-  return { root, tilt, wheels, fork, seat: frame ? -0.5 : 0, bumper: bar, dirt, ill, spare, crew, real };
+  return { root, tilt, wheels, fork, seat: frame ? -0.5 : 0, bumper: bar, dirt, cover, ill, spare, crew, real };
 }
 
 /** One part without a vehicle, for its picture. */

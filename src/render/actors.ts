@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cake, stickyUnder } from './caked';
 import { seen } from '../sim/glide';
 import type { Outfit } from '../sim/gear';
 import { heistOf, type Heist } from '../sim/heist';
@@ -251,6 +252,8 @@ export class Actors {
       if (old.kind !== r.vehicle.kind) return;
       // It is still the same vehicle, so it stays dirty, and a wheel that is off does not come off again.
       a.model.dirt.value = old.model.dirt.value;
+      a.model.cover.uCake.value.copy(old.model.cover.uCake.value);
+      for (const k of ['uCaked', 'uSlimy', 'uFrost'] as const) a.model.cover[k].value = old.model.cover[k].value;
       if (old.model.real && a.model.real) {
         a.model.real.inherit(old.model.real);
         this.crashes?.swap(i, a.model.real);
@@ -361,6 +364,8 @@ export class Actors {
       const dirt = a.model.dirt;
       const pace = v.grounded ? Math.min(1, Math.abs(v.speed) / 20) : 0;
       dirt.value = THREE.MathUtils.clamp(dirt.value + dt * (v.inWater ? -0.55 : pace * (0.008 + v.mud * 0.2)), 0.04, 1);
+      const sticky = stickyUnder(this.race.track, v);
+      cake(a.model.cover, v, sticky, dt);
       if (bike) {
         this.tip(a, r, dt);
       }
@@ -385,7 +390,7 @@ export class Actors {
         const far = a.model.root.position.distanceTo(eye);
         // What is far away gets its dirt less often.
         const every = far < 12 ? 2 : far < 40 ? 6 : 20;
-        if ((this.frames + i) % every === 0) real.soil(v, Math.min(0.5, dt * every));
+        if ((this.frames + i) % every === 0) real.soil(v, Math.min(0.5, dt * every), 1, sticky === 'mud');
         real.near = far < 26;
       }
       if (a.model.spare) a.model.spare.visible = !!this.lives!.spares(r);

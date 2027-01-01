@@ -82,7 +82,9 @@ export class Hud {
     const { track } = on.stage;
     const left = Math.max(0, r.goal - shown.progress);
     set('#lap', last ? (shown.outAt === null ? last.count : '') : !track.round ? WORDS.toGo((left / 1000).toFixed(1)) : r.rules?.endless ? `${Math.max(1, Math.floor(shown.progress / track.length) + 1)}` : WORDS.lap(Math.min(r.laps, Math.max(1, Math.floor(shown.progress / track.length) + 1)), r.laps));
-    set('#speed', `${Math.round(Math.abs(shown.vehicle.speed) * 3.6 * PACE)}`);
+    // How fast they really go. Along the nose alone it would seem to drop in every slide.
+    const { x, z } = shown.vehicle.body.linvel();
+    set('#speed', `${Math.round(Math.max(Math.abs(shown.vehicle.speed), Math.hypot(x, z)) * 3.6 * PACE)}`);
     this.fuel(me.fuel.toFixed(3));
     document.body.classList.toggle('gold', me.gold > 0);
     document.body.classList.toggle('armed', r.bombs.ready(me));

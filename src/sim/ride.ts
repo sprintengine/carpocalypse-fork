@@ -110,6 +110,14 @@ export const RIDER = {
   firm: 14,
   still: 45,
   correct: 6,
+  /**
+   * From this angle on, in radians, the rider gets their weight forward against a front wheel that comes up, and at twice as much they ease the gas.
+   * `forward` and `steady` are how hard they work against the angle and its speed, and `press` is the most that they can do, in rad/s².
+   */
+  lift: 0.07,
+  forward: 160,
+  steady: 16,
+  press: 70,
 };
 
 /** What a rider notices. Angles are in radians and count to the left. `lean` is how far they lean in, and `swing` how far they want the back out. */
