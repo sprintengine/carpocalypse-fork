@@ -87,6 +87,7 @@ import { HaulMarks } from './render/haul';
 import { Opening } from './opening';
 import { SlowCamera } from './slow';
 import { gone } from './sim/crew';
+import { TRIAL } from './sim/real';
 import { HAUNTS } from './sim/ghost';
 import { haunt } from './haunted';
 import type { Awake } from './sim/nap';
@@ -207,6 +208,9 @@ Object.assign(quality, TEXTURES[gfx.textures], { sharp: gfx.sharp, leaves: gfx.l
 const yard = import.meta.env.MODE !== 'production' && new URLSearchParams(location.search).has('yard') ? await import('./yardhud') : null;
 /** The drift yard opens with `?drift`, or at once in a build that is only for it. */
 const slides = import.meta.env.MODE !== 'production' && (import.meta.env.MODE === 'drift' || new URLSearchParams(location.search).has('drift')) ? await import('./drifthud') : null;
+/** The build to try the new handling out in races. Nobody has taught the bots to drive it yet. */
+const handles = import.meta.env.MODE === 'trial' || (import.meta.env.MODE !== 'production' && new URLSearchParams(location.search).has('real'));
+TRIAL.on = handles;
 /** `?map=` opens any map, also one that is not offered yet, but never in the build that goes live. */
 const trial = import.meta.env.MODE !== 'production' ? new URLSearchParams(location.search).get('map') : null;
 const keptMap = localStorage.getItem('map');
@@ -1192,7 +1196,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   hurts();
   stormy = !!race.weather;
   // With friends the server drives the bots, and it has taught them.
-  if (!friends && playing !== 'rally' && learns(race.bite, playing)) teach(race, stage.id);
+  if (!handles && !friends && playing !== 'rally' && learns(race.bite, playing)) teach(race, stage.id);
   friends?.fits.forEach((fit, id) => race!.equip(id, fit, true));
   actors = new Actors(race, lean, wears, gfx.tracks);
   actors.bends(bendy());
