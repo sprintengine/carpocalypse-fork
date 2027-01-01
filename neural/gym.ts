@@ -16,8 +16,8 @@ import { FALL, judge } from './style';
 import { act, DOES, feel, FEELS, HOLD, look, Net, SEES as LOOKS, waysOf } from '../src/learned/driver';
 
 const [seed, races, each, long] = process.argv.slice(2, 6).map(Number);
-const maps = process.argv[6].split(',') as MapId[];
-const kinds = process.argv[7].split(',') as VehicleKind[];
+const maps = (process.argv[6] ?? '').split(',') as MapId[];
+const kinds = (process.argv[7] ?? '').split(',') as VehicleKind[];
 /** How many of three races have traffic in them. In the others everybody drives alone. */
 const crowded = Number(process.argv[8] ?? 0);
 /** Everybody in a race with traffic is brought together again after so many seconds, or they would soon all be alone. */
