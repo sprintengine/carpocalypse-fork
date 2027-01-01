@@ -448,7 +448,7 @@ export class Plunge {
         want.set(root.position.x - Math.sin(turn) * 21 * wide, root.position.y + 0.5, root.position.z + Math.cos(turn) * 21 * wide);
       }
     } else {
-      const falls = [...this.all.values()].filter((j) => j.model && this.clock - j.at < j.fall.ends + 1);
+      const falls = [...this.all.values()].filter((j) => j.model && j.r.id !== this.mine && this.clock - j.at < j.fall.ends + 1);
       const newest = falls.sort((a, b) => b.at - a.at)[0] ?? null;
       if (!this.star || this.clock - this.star.at > this.star.fall.edge + PERCH.holds) this.star = newest ?? this.star;
       const at = this.star?.model && this.clock - this.star.at < this.star.fall.ends + 3 ? this.star.model.root.position : null;
