@@ -8,7 +8,7 @@ import { netsFrom } from './nets';
 
 const [brains, map, many, first = '1'] = process.argv.slice(2);
 await initPhysics();
-const AT = [3, 6, 10, 20, 40, 60, 90, 120, 150];
+const AT = [0.05, 1, 2, 3, 6, 10, 20, 40, 60, 90, 120, 150];
 const far = Object.fromEntries(KINDS.map((k) => [k, AT.map(() => 0)]));
 const count: Record<string, Record<string, number>> = Object.fromEntries(KINDS.map((k) => [k, {}]));
 for (let seed = +first; seed < +first + +many; seed++) {

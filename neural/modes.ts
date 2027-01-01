@@ -1,6 +1,7 @@
 /** The nets of the race against the bots of the game in another mode on the roads: `node modes.mjs <mode> <map> <brains> <games> [first seed]`. Half of each kind of vehicle, or half of the teams, has a net, and they swap from game to game. `BITE=hard` plays on that level, and `WEAR=1` gives all of them the learned add-ons. */
 import './real';
-import outfits from '../src/learned/brains/outfits.json';
+import before from '../src/learned/brains/outfits.json';
+import real from '../src/learned/brains/outfits-real.json';
 import type { Mode } from '../src/sim/arena';
 import type { Fit } from '../src/sim/addons';
 import { CAST, type Bite } from '../src/sim/cast';
@@ -8,13 +9,14 @@ import { Convoy } from '../src/sim/convoy';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { racing } from '../src/sim/out';
 import { initPhysics, Race } from '../src/sim/race';
+import { REAL_GAMES } from '../src/sim/real';
 import { learned } from '../src/learned/pilots';
 import { netsFrom } from './nets';
 
 const [mode, map, brains, many = '4', first = '1'] = process.argv.slice(2);
 await initPhysics();
 const netOf = netsFrom(brains);
-const best = outfits as unknown as Record<string, Record<string, Fit>>;
+const best = (REAL_GAMES.has(mode as Mode) ? real : before) as unknown as Record<string, Record<string, Fit>>;
 for (let seed = +first; seed < +first + +many; seed++) {
   const race = new Race(trackOf(map as MapId), [], seed, undefined, undefined, (process.env.BITE ?? 'carnage') as Bite, mode as Mode);
   // Where there are teams, all of a team drive the same way.

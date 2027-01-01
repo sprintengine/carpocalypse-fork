@@ -10,7 +10,7 @@ end=$((SECONDS + 540))
 for job in "$@"; do
   IFS=: read -r m from who <<< "$job"; d=$K/training2-$m-$who; mkdir -p "$d"
   case $who in truck|tanker) o=buggy;; *) o=truck;; esac
-  own=src/learned/brains/$m-$who$([ "$GAME" = hardcore ] && echo -hardcore).bin
+  own=src/learned/brains/$m-$who$([ "$GAME" = hardcore ] && echo -hardcore || echo -real).bin
   [ "$from" = game ] || [ -e "$d/state.npz" ] || cp "$K/$from/state.npz" "$d/"
   did=$(cat "$d/minutes" 2>/dev/null || echo 0)
   while [ "$did" -lt "$WANT" ]; do

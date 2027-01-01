@@ -42,8 +42,8 @@ test('in an online race on carnage the nets drive the bots and nobody else, and 
   const drove = look(12);
   expect([...drove].sort((x, y) => x - y)).toEqual(race.racers.filter((r) => r.bot).map((r) => r.id));
   expect(drove.size).toBe(18);
-  // The best add-ons of each character are on every page.
-  expect(race.racers.slice(2).every((r) => r.vehicle.fit.body)).toBe(true);
+  // The best add-ons of each character are on every page. For some of them no tyres or no body are the best.
+  expect(race.racers.slice(2).every((r) => Object.values(r.vehicle.fit).some(Boolean))).toBe(true);
   for (const f of [a, b]) {
     expect(f.race!.fits).toEqual(race.fits);
     const off = race.racers.map((r) => gap(r.vehicle.pos, place(f, r.id))).sort((x, y) => x - y);

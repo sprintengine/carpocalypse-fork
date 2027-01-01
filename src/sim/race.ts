@@ -291,12 +291,14 @@ const RUN_UP = 60;
 const REAL_RUN_UP = 90;
 /** And where strips that push twice as hard lie before every leap. From further back they would start in the bend before it. */
 const PUSHED_RUN_UP = 75;
+/** A bot is stuck after so many falls, each at most so many seconds and metres from the one before. It goes on so many metres further. */
+const STUCK = { times: 3, within: 20, near: 70, on: 60 };
 
 /** Nothing helps a real car to slide, and it earns boost for it. */
 const DRIFTS = { ...SLIDES.today, pays: SLIDES.dirt.pays };
 
 /** How much weaker the cars of the bots are on each level. */
-const HANDICAP: Record<Bite, number> = { easy: 0, medium: 0, hard: 1, carnage: 0 };
+const HANDICAP: Record<Bite, number> = { easy: 0, medium: 0, hard: 0.75, carnage: 0 };
 
 /** One whole race. It has no browser code, so the same class can run on a server. */
 export class Race {
@@ -707,9 +709,10 @@ export class Race {
     r.ragdoll = null;
     const own = this.spotFor(r);
     const beside = help && landing(this, r, own.p, this.spotFor({ ...help.mate, burn: 0, wait: r.wait }));
-    const { route, p } = beside ?? own;
+    const past = beside ? null : this.past(r, own.route);
+    const { route, p } = beside ?? (past ? { route: own.route, p: past } : own);
     const at = beside?.at ?? this.freeLane(r, route, p);
-    if (beside) this.moveOn(r, route, p);
+    if (beside || past) this.moveOn(r, route, p);
     this.style.moved(r);
     r.vehicle.place(at, Math.atan2(p.tx, p.tz), 0);
     if (this.track.map.folds) this.placed.add(r.id);
@@ -723,6 +726,21 @@ export class Race {
     r.far = -Infinity;
     this.events.push({ type: 'reset', id: r.id });
   }
+
+  /** A bot that comes off at the same place for the third time in a row goes on behind it. Some of them would try until the end of the race, and never get past. */
+  private past(r: Racer, route: Route): Sample | null {
+    if (!r.bot || r.remote || this.rules?.endless) return null;
+    const last = this.stuck[r.id];
+    const again = last && this.time - last.time < STUCK.within && Math.abs(r.progress - last.progress) < STUCK.near;
+    this.stuck[r.id] = { time: this.time, progress: r.progress, times: again ? last.times + 1 : 1 };
+    if (this.stuck[r.id].times < STUCK.times) return null;
+    delete this.stuck[r.id];
+    const { track } = this;
+    const on = (metres: number): Sample => (track.net ? track.ahead(route, r.s, metres, r.branchPick) : track.sampleAt(route, r.s + metres));
+    for (let metres = STUCK.on; metres < STUCK.on + 200; metres += 4) if ([0, 4, 8, 12].every((k) => on(metres - k).solid) && this.safe(this.roadPoint(on(metres), 0, 1.2), r.wait)) return on(metres);
+    return null;
+  }
+  private readonly stuck: { time: number; progress: number; times: number }[] = [];
 
   /** Somebody goes on at another place of the road, further than they could have driven since the last step. */
   private moveOn(r: Racer, route: Route, p: Sample): void {

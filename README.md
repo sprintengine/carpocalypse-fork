@@ -62,7 +62,7 @@ In Convoy the slow vehicles always stand in front, and a whole team starts on on
 A bomb or a missile takes the back wheel off a bike. The rider scrapes along on its tail for ten seconds, at about two thirds of the speed, and
 the next hit throws them off. A crash throws them off at once.
 
-Whoever leaves the road is put back on it, but has to stand there for two seconds. The key that puts you back costs the same.
+Whoever leaves the road is put back on it, but has to stand there for two seconds. The key that puts you back costs the same. A bot that comes off at the same place three times in a row goes on behind it.
 Bikes wait only one second, because they come off more often. Until they are up to speed again they blink, and everybody goes through them.
 
 Cars drive like rally cars with good tyres. They hold the road with gas and the wheel all the way over, and the engine holds back
@@ -73,7 +73,7 @@ come round, and they come down from a jump sooner. Bots drive exactly the same c
 
 In a race and in a rally every vehicle is set up by things that somebody could measure on a real one: horsepower, weight, top speed, brakes, tyres and how much of the
 power goes to the front wheels (`src/sim/real.ts`, and `REAL_GAMES` there says which games have them). The engine spins the wheels when it is stronger than the grip, so they take their time to get away, and a slide is steered with the gas.
-The longer and faster a slide through a bend is, the more boost it earns, all the way through it. The tanker has 2100 horsepower and 205 km/h, the truck 1700 and 205, the jeep 850 and 215, the buggy 600 and 230, and the bike 180 and 215.
+The longer and faster a slide through a bend is, the more boost it earns, all the way through it. The tanker has 2100 horsepower and 205 km/h, the truck 1950 and 205, the jeep 1060 and 215, the buggy 600 and 230, and the bike 155 and 215.
 
 Each tyre feels the ground that it is on. In the jungle, on the coast and at the carnival there are puddles and wet grass on some bends. One wheel in a puddle holds less and drags, and throws up water. Mud, sand and snow stay on
 the tyres for a while and colour them.

@@ -13,7 +13,7 @@ import { learned } from '../src/learned/pilots';
 import { netsFrom } from './nets';
 
 const [brains, map, many, first] = process.argv.slice(2);
-const fits = JSON.parse(readFileSync('src/learned/brains/outfits.json', 'utf8'))[map];
+const fits = JSON.parse(readFileSync('src/learned/brains/outfits-real.json', 'utf8'))[map];
 await initPhysics();
 const net = netsFrom(brains);
 for (let seed = +first; seed < +first + +many; seed++) {

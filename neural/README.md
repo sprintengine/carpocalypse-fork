@@ -1,7 +1,7 @@
 # Bots that learned by themselves
 
 Small neural networks that learned to race by trial and error. In a race against bots on Carnage, in Last One Rolling and in Convoy, they drive all nineteen: one net for each vehicle on each of the
-seven race maps, in `src/learned/brains/`. The four characters of a vehicle share its net, and it is told who is at the wheel: how much temper they have, how sly
+seven race maps, in `src/learned/brains/`. Those whose names end in `-real` drive the realistic cars of a race. The others drive the cars of before, in the games that still have them. The four characters of a vehicle share its net, and it is told who is at the wheel: how much temper they have, how sly
 they are, and what is fitted to their vehicle. Online the server drives them in the same way. Easy games and the other modes keep the bots of `src/sim/bots.ts`.
 
 What the game needs is in `src/learned/`:
@@ -38,7 +38,7 @@ node neural/build.mjs gym outfits match pack
 # <folder>/<from>/state.npz is what it starts from, or the net in src/learned/brains if <from> is `game`. Run this until it says that all is done.
 neural/train.sh <folder> ~/venv/bin/python 15 canyon:<from>:truck canyon:<from>:bike
 node node_modules/.neural/match.mjs <folder>/training2-canyon-bike/brain.json 8 canyon
-node node_modules/.neural/pack.mjs <folder>/training2-canyon-bike/brain.json src/learned/brains/canyon-bike.bin
+node node_modules/.neural/pack.mjs <folder>/training2-canyon-bike/brain.json src/learned/brains/canyon-bike-real.bin
 ```
 
 Everything can be watched while it happens. With `--live <folder>`, or `NEURAL_LIVE=<folder>` for all that `train.sh` starts, `learn.py` also adds each round to

@@ -25,7 +25,7 @@ test('in a race the bots have exactly the car that people have, to the end, and 
       if (bite === 'hard') for (const r of bots) {
         const { grip, ...rest } = car(r);
         const [full, mine] = [people[r.vehicle.kind].vehicle, r.vehicle];
-        expect(grip / full.spec.grip, r.vehicle.kind).toBeCloseTo(0.92, 2);
+        expect(grip / full.spec.grip, r.vehicle.kind).toBeCloseTo(0.88, 2);
         expect(mine.real!.hp, r.vehicle.kind).toBeLessThan(full.real!.hp);
         expect(rest.vmax, r.vehicle.kind).toBe(full.spec.vmax);
       } else for (const r of bots) expect(car(r), `${r.vehicle.kind} in ${bite}`).toEqual(car(people[r.vehicle.kind]));
