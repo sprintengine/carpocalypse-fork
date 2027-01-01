@@ -3,10 +3,10 @@ import type { Input } from './input';
 import type { Actors } from './render/actors';
 import { paintAll } from './render/yard';
 import { slide as slipping } from './sim/foresee';
-import { LAP_HALF, LINE, LIVE, PAD, PADS, STRETCHES } from './sim/maps/drift';
+import { LAP_HALF, LINE, LIVE, PAD, PADS, RALLY_GAME, rallyGame, STRETCHES } from './sim/maps/drift';
 import type { Practice } from './sim/practice';
 import type { Race } from './sim/race';
-import { RALLY_RIDDEN, realOf, RIDDEN, SETUPS, weightOf, type Manner, type Real, type Setup } from './sim/real';
+import { RALLY_RIDDEN, realOf, RIDDEN, weightOf, type Manner, type Real, type Setup } from './sim/real';
 import { RALLY_CARS, type RallyCar } from './sim/rallycars';
 import { sliding, SLIDES, type Slide } from './sim/slide';
 import { SURFACES, type Hold, type SurfaceName } from './sim/surfaces';
@@ -14,11 +14,13 @@ import { PACE, type VehicleKind } from './sim/vehicle';
 
 type Ride = VehicleKind | RallyCar;
 type Mode = Manner | 'street';
+/** `game` is as near to Dirt Rally itself as we can get, with surfaces of its own. */
+type Tune = Setup | 'game';
 const RIDES: Partial<Record<Ride, string>> = { jeep: 'Jeep', buggy: 'Buggy', truck: 'Truck', tanker: 'Tanker', bike: 'Bike', tempest: 'Tempest', valkyrie: 'Valkyrie', stiletto: 'Stiletto', basilisk: 'Basilisk' };
 const NAMES: Record<Mode, string> = { real: 'Real physics', rally: 'Dirt Rally style', street: 'GTA style' };
 const LETTERS: Record<Mode, string> = { real: 'KeyG', rally: 'KeyV', street: 'KeyX' };
 /** The ways that all vehicles can be set up in the rally style, and what each one is like. */
-const SET: Record<Setup, [code: string, name: string]> = { balanced: ['KeyZ', 'Balanced'], loose: ['KeyH', 'Loose'], grippy: ['KeyN', 'More grip'], power: ['KeyM', 'Big engines'] };
+const SET: Record<Tune, [code: string, name: string]> = { game: ['Digit0', 'Dirt Rally numbers'], balanced: ['KeyZ', 'Balanced'], loose: ['KeyH', 'Loose'], grippy: ['KeyN', 'More grip'], power: ['KeyM', 'Big engines'] };
 /** What can be changed: its name, what it does, and the lowest and the highest value. `as` says how the number is shown. */
 const DIALS: [key: keyof Slide, name: string, does: string, low: number, high: number, as?: 'angle' | 'rate'][] = [
   ['power', 'Power in a slide', 'How much speed gas keeps up while you slide', 0, 1],
@@ -67,23 +69,26 @@ const GROUNDS: [ground: Slick, key: keyof Hold, name: string, does: string, low:
   ['ice', 'keep', 'Ice: grip while sliding', 'How much of it a tyre keeps once it slides or spins', 0.5, 1, 'share'],
   ['ice', 'help', 'Ice: traction control', 'How much it cuts the gas when wheels spin', 0, 1, 'share'],
 ];
+/** The one of the two sets of surfaces that is on. */
+const lying = (): 'grounds' | 'gameGrounds' => (picked.slide === 'rally' && picked.setup === 'game' ? 'gameGrounds' : 'grounds');
 const groundsOf = (from: Record<Slick, Hold>): Record<Slick, Hold> => Object.fromEntries(SLICKS.map((g) => [g, { ...from[g] }])) as Record<Slick, Hold>;
 /** What of that a bike has. The rider does the rest. */
 const BIKED: (keyof Real)[] = ['hp', 'kg', 'top', 'traction', 'launch', 'grip', 'keep', 'peak', 'stiff'];
+const tuned = (car: Ride, setup: Tune): Real => (setup === 'game' ? rallyGame(realOf(car as 'jeep', 'rally'), car === 'bike') : realOf(car as 'jeep', 'rally', setup));
 const KEEP = 'driftyard8';
 /** Goes up when the numbers of the vehicles change, so that nobody keeps the old ones. */
 const CARS_AS = 3;
 
 /** What the player has picked. It outlasts a change of car, and this device keeps it. */
-const picked: { slide: Mode; setup: Setup; ground: string; own: Slide; cars: Record<string, Real>; open: boolean; as: number; grounds: Record<Slick, Hold> } = {
-  slide: 'rally', setup: 'balanced', cars: {}, ground: 'mixed', grounds: groundsOf(TRIED), own: { ...SLIDES.street }, open: !matchMedia('(pointer: coarse)').matches, as: CARS_AS,
+const picked: { slide: Mode; setup: Tune; ground: string; own: Slide; cars: Record<string, Real>; open: boolean; as: number; grounds: Record<Slick, Hold>; gameGrounds: Record<Slick, Hold> } = {
+  slide: 'rally', setup: 'balanced', cars: {}, ground: 'mixed', grounds: groundsOf(TRIED), gameGrounds: groundsOf(RALLY_GAME), own: { ...SLIDES.street }, open: !matchMedia('(pointer: coarse)').matches, as: CARS_AS,
 };
 try {
   const was = JSON.parse(localStorage.getItem(KEEP) ?? '{}') as Partial<typeof picked>;
   if (was.slide && was.slide in NAMES) picked.slide = was.slide;
-  if (was.setup && was.setup in SETUPS) picked.setup = was.setup;
-  for (const car of Object.keys(RIDES)) for (const mode of ['real', ...(Object.keys(SETUPS) as Setup[])] as const) {
-    const [kept, mine] = [was.cars?.[`${car} ${mode}`], mode === 'real' ? realOf(car as 'jeep') : realOf(car as 'jeep', 'rally', mode)];
+  if (was.setup && was.setup in SET) picked.setup = was.setup;
+  for (const car of Object.keys(RIDES)) for (const mode of ['real', ...(Object.keys(SET) as Tune[])] as const) {
+    const [kept, mine] = [was.cars?.[`${car} ${mode}`], mode === 'real' ? realOf(car as 'jeep') : tuned(car as Ride, mode)];
     if (!kept || was.as !== CARS_AS) continue;
     for (const [key, , , low, high] of PARTS) if (typeof kept[key] === 'number' && kept[key] >= low && kept[key] <= high) mine[key] = kept[key];
     picked.cars[`${car} ${mode}`] = mine;
@@ -92,9 +97,10 @@ try {
     const v = was.own?.[key];
     if (typeof v === 'number' && v >= low && v <= high) picked.own[key] = v;
   }
-  for (const [ground, key, , , low, high] of GROUNDS) {
-    const v = was.grounds?.[ground]?.[key];
-    if (typeof v === 'number' && v >= low && v <= high) picked.grounds[ground][key] = v;
+  // All of each surface, and not only what has a slider, or a set would come back as half of another.
+  for (const set of ['grounds', 'gameGrounds'] as const) for (const ground of SLICKS) for (const key of Object.keys(TRIED[ground]) as (keyof Hold)[]) {
+    const v = was[set]?.[ground]?.[key];
+    if (typeof v === 'number' && v >= 0 && v <= 4) picked[set][ground][key] = v;
   }
 } catch { /* Whatever was there is not ours. */ }
 const save = (): void => {
@@ -119,7 +125,7 @@ export class DriftHud extends ArenaHud {
   }
   /** This car by its parts, as it was and as the player has it. */
   private get first(): Real {
-    return realOf(this.riding as 'jeep', this.manner, picked.setup);
+    return this.manner === 'rally' ? tuned(this.riding, picked.setup) : realOf(this.riding as 'jeep');
   }
   private get car(): Real {
     return (picked.cars[`${this.riding} ${this.manner === 'rally' ? picked.setup : 'real'}`] ??= this.first);
@@ -150,7 +156,7 @@ export class DriftHud extends ArenaHud {
       ['KeyB', 'Settings', () => ((picked.open = !picked.open), this.show()), () => picked.open],
       ['Backspace', 'Back to the start', () => this.restart(), () => false],
     ]);
-    this.row((Object.keys(SET) as Setup[]).map((n) => [SET[n][0], SET[n][1], () => {
+    this.row((Object.keys(SET) as Tune[]).map((n) => [SET[n][0], SET[n][1], () => {
       picked.setup = n;
       this.choose('rally');
     }, () => picked.slide === 'rally' && picked.setup === n]));
@@ -214,24 +220,24 @@ export class DriftHud extends ArenaHud {
     });
     const lands = document.createElement('div');
     lands.className = 'dials';
-    lands.append(...GROUNDS.map(([ground, key, name, does, low, high, as]) => this.dial([`${ground}-${key}`, name, does, low, high], (v) => (as === 'share' ? share(v) : v.toFixed(1) + as), () => picked.grounds[ground][key], (v) => {
-      picked.grounds[ground][key] = v;
+    lands.append(...GROUNDS.map(([ground, key, name, does, low, high, as]) => this.dial([`${ground}-${key}`, name, does, low, high], (v) => (as === 'share' ? share(v) : v.toFixed(1) + as), () => picked[lying()][ground][key], (v) => {
+      picked[lying()][ground][key] = v;
       this.relay();
     })));
     const title = document.createElement('b');
     title.textContent = 'Grip, compared with a dry road';
     const sets = document.createElement('div');
-    for (const [name, from] of [['New grip', TRIED], ['As it is live', LIVE]] as const) {
+    for (const [name, from] of [['New grip', TRIED], ['Before', LIVE], ['Dirt Rally', RALLY_GAME]] as const) {
       const b = document.createElement('button');
       b.textContent = name;
       b.addEventListener('click', () => {
         b.blur();
-        picked.grounds = groundsOf(from);
+        picked[lying()] = groundsOf(from);
         this.relay();
         this.show();
         save();
       });
-      this.redraw.push(() => (b.ariaPressed = String(GROUNDS.every(([ground, key]) => Math.abs(picked.grounds[ground][key] - from[ground][key]) < 0.001))));
+      this.redraw.push(() => (b.ariaPressed = String(GROUNDS.every(([ground, key]) => Math.abs(picked[lying()][ground][key] - from[ground][key]) < 0.001))));
       sets.append(b);
     }
     const foot = document.createElement('div');
@@ -246,7 +252,7 @@ export class DriftHud extends ArenaHud {
     copy.addEventListener('click', () => {
       copy.blur();
       const all = Object.entries(picked.slide === 'street' ? picked.own : this.car);
-      const text = `${NAMES[picked.slide]}${picked.slide === 'rally' ? ` ${SET[picked.setup][1]}` : ''}, ${RIDES[mine]}: ${all.map(([key, v]) => `${key} ${+v.toFixed(2)}`).join(', ')}. ${GROUNDS.map(([ground, key, name, , , , as]) => `${name}${key === 'grip' ? ': grip' : ''} ${+(picked.grounds[ground][key] * (as === 'share' ? 100 : 1)).toFixed(1)}${as === 'share' ? '%' : as}`).join(', ')}`;
+      const text = `${NAMES[picked.slide]}${picked.slide === 'rally' ? ` ${SET[picked.setup][1]}` : ''}, ${RIDES[mine]}: ${all.map(([key, v]) => `${key} ${+v.toFixed(2)}`).join(', ')}. ${GROUNDS.map(([ground, key, name, , , , as]) => `${name}${key === 'grip' ? ': grip' : ''} ${+(picked[lying()][ground][key] * (as === 'share' ? 100 : 1)).toFixed(1)}${as === 'share' ? '%' : as}`).join(', ')}`;
       const said = (words: string): void => {
         copy.textContent = words;
         setTimeout(() => (copy.textContent = 'Copy settings'), 1800);
@@ -285,6 +291,7 @@ export class DriftHud extends ArenaHud {
 
   private choose(name: Mode): void {
     picked.slide = name;
+    this.relay();
     this.apply();
     this.show();
     save();
@@ -292,7 +299,7 @@ export class DriftHud extends ArenaHud {
 
   /** Gives the surfaces what has been picked. */
   private relay(): void {
-    for (const ground of SLICKS) Object.assign(SURFACES[ground], picked.grounds[ground]);
+    for (const ground of SLICKS) Object.assign(SURFACES[ground], picked[lying()][ground]);
     this.race.track.relay();
   }
 

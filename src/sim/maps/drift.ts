@@ -1,6 +1,7 @@
 import { SURFACES, type Hold, type SurfaceName } from '../surfaces';
 import type { Arena, Block } from '../arena';
 import { noise, smoothstep } from '../noise';
+import type { Real } from '../real';
 import { curve } from '../track';
 import type { Ground, MapData, P, Patch, Puddle } from './map';
 
@@ -21,6 +22,29 @@ export const LIVE: Record<SurfaceName, Hold> = {
   mud: { grip: 0.66, peak: 0.34, keep: 0.95, drag: 0.7, help: 0 },
   ice: { grip: 0.46, peak: 0.14, keep: 0.76, drag: 0, help: 0 },
 };
+
+/**
+ * As near to Dirt Rally as anybody outside can get, because the game hides its own table. Tarmac, gravel, snow and ice let go at the angles, and lose the hold, that
+ * somebody who rebuilt its tyres after measured rally tyres gave them (Alternate Physics on overtake.gg). Gravel is 50 to 60% of tarmac there. Wet tarmac and dirt are
+ * those of NGP, the physics of Richard Burns Rally: 1.105 and 0.855 against 1.3. Sand, mud, how much snow and ice hold on studs, and the drag are guesses.
+ */
+export const RALLY_GAME: Record<SurfaceName, Hold> = {
+  tarmac: { grip: 1, peak: 0.14, keep: 0.75, drag: 0, help: 0 },
+  wet: { grip: 0.85, peak: 0.14, keep: 0.72, drag: 0, help: 0 },
+  gravel: { grip: 0.6, peak: 0.28, keep: 0.89, drag: 0.5, help: 0 },
+  dirt: { grip: 0.66, peak: 0.28, keep: 0.89, drag: 0.3, help: 0 },
+  sand: { grip: 0.5, peak: 0.3, keep: 0.9, drag: 1.2, help: 0 },
+  snow: { grip: 0.45, peak: 0.27, keep: 0.9, drag: 0.6, help: 0 },
+  mud: { grip: 0.48, peak: 0.24, keep: 0.75, drag: 1, help: 0 },
+  ice: { grip: 0.35, peak: 0.22, keep: 0.85, drag: 0, help: 0 },
+};
+/**
+ * A car set up the same way, whatever it weighs: the grip and the engine of a rally car. Keys give all of the gas, the brakes and the steering or none, and without the
+ * help that Dirt Rally can give as well, it spins at every bend. So traction and stability control are on, and the brakes hardly lock the wheels on gravel.
+ */
+export const rallyGame = (r: Real, bike: boolean): Real => ({
+  ...r, hp: Math.round(r.kg * 0.25), top: 200, grip: 1.45, keep: 0.85, peak: 1, launch: 0.6, traction: 0.9, brake: 6, stiff: 1, ...(bike ? {} : { front: 0.5, calm: 0.8, counter: 0.9, inertia: 1, high: 0.5 }),
+});
 
 /**
  * `grip` and `top` are those of the maps, for a car as it is in a race. `on` is for a car by its parts.
