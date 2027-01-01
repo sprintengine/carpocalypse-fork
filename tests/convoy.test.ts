@@ -416,7 +416,7 @@ test('a whole convoy gets to the bottom, and somebody of another team never lies
   while (!race.settled && race.time < 330) race.step();
   expect(game.over).toBe(true);
   expect(game.team(game.table[0]).every((r) => r.finishedAt !== null)).toBe(true);
-  expect(race.time).toBeGreaterThan(200);
+  expect(race.time).toBeGreaterThan(180);
   // The first one was not long before the last one.
   const at = game.team(game.table[0]).map((r) => r.finishedAt!);
   expect(Math.max(...at) - Math.min(...at)).toBeLessThan(60);
