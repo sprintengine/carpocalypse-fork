@@ -4,6 +4,7 @@
  * `TRIES=60` then changes the way of the best race that often, one turn-off at a time, and keeps what is faster. Which roads somebody takes makes more of a difference than anything else.
  * With `out`, which is `src/ghosts`, it writes the best race down there, unless the one that is there is faster.
  */
+import './real';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ADDONS_OF, type Fit } from '../src/sim/addons';
 import { CAST } from '../src/sim/cast';

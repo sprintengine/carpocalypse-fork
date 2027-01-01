@@ -1,4 +1,5 @@
 /** Measures what one decision costs. */
+import './real';
 import { readFileSync } from 'node:fs';
 import { trackOf } from '../src/sim/maps';
 import { initPhysics, Race } from '../src/sim/race';

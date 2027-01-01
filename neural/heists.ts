@@ -1,4 +1,5 @@
 /** Practice for Tanker Heist. It talks to the learner as `gym.ts` does. In every match two of the four teams practise, and the others drive as the game has them. */
+import './real';
 import { readSync, writeSync } from 'node:fs';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { HEIST, heistOf } from '../src/sim/heist';

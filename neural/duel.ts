@@ -6,13 +6,10 @@ import type { Fit } from '../src/sim/addons';
 import { CAST } from '../src/sim/cast';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { initPhysics, Race } from '../src/sim/race';
-import { RACING, type VehicleKind } from '../src/sim/vehicle';
 import { learned } from '../src/learned/pilots';
 import { netsFrom } from './nets';
 
 const [young, old, map, many = '4', first = '1'] = process.argv.slice(2);
-/** Tries other numbers: `TWEAK='{"truck":{"vmax":32}}'`. */
-for (const [kind, more] of Object.entries(JSON.parse(process.env.TWEAK ?? '{}') as Record<string, object>)) Object.assign(RACING[kind as VehicleKind], more);
 await initPhysics();
 const [fresh, was] = [netsFrom(young), netsFrom(old)];
 type Outfits = Record<string, Record<string, Fit>>;

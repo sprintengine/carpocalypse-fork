@@ -1,4 +1,5 @@
 /** What the red line engine gives to somebody who runs it hot all the time: `node pump.mjs <map>`. A bot steers, alone on the road, and only the boost differs. */
+import './real';
 import { REDLINE } from '../src/sim/addons';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { initPhysics, Race, type Racer } from '../src/sim/race';

@@ -1,3 +1,4 @@
+import './real';
 import type { Mode } from '../src/sim/arena';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { racing } from '../src/sim/out';

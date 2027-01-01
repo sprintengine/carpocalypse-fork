@@ -3,6 +3,7 @@
  * `node duels.mjs <game> <level> <level> [matches] [map,map]`. It prints one line of JSON: how many matches the harder ones won, and how much they got of all
  * that both sides got: points, flags, metres in Tanker Heist, or how many others they were ahead of. Half of it means that the two levels are the same.
  */
+import './real';
 import { teach } from '../server/brains';
 import { fitOf } from '../src/sim/addons';
 import { built, CAST, learns, type Bite } from '../src/sim/cast';

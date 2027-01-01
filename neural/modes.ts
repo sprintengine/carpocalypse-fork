@@ -1,4 +1,5 @@
 /** The nets of the race against the bots of the game in another mode on the roads: `node modes.mjs <mode> <map> <brains> <games> [first seed]`. Half of each kind of vehicle, or half of the teams, has a net, and they swap from game to game. `BITE=hard` plays on that level, and `WEAR=1` gives all of them the learned add-ons. */
+import './real';
 import outfits from '../src/learned/brains/outfits.json';
 import type { Mode } from '../src/sim/arena';
 import type { Fit } from '../src/sim/addons';

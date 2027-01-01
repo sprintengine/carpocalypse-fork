@@ -1,4 +1,5 @@
 /** How well all twenty do in a race with only nets or only bots, and what they do with their weapons: `node arms.mjs <brains|bots> <map> <races>`. */
+import './real';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { initPhysics, Race } from '../src/sim/race';
 import { netsFrom } from './nets';

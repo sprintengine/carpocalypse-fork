@@ -1,4 +1,5 @@
 /** A net against the bots of the game in a Tanker Heist: `node heist.mjs <map> <brain> <matches> [first seed]`. Two of the four teams have the net. Every match is played twice, and the sides swap. `BITE=hard` plays it on that level. */
+import './real';
 import { readFileSync } from 'node:fs';
 import type { Bite } from '../src/sim/cast';
 import { heistOf } from '../src/sim/heist';
