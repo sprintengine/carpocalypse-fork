@@ -130,14 +130,14 @@ test('in Last One Rolling the nets drive the bots that are left', async () => {
   expect(gone.some((r) => drove.has(r.id))).toBe(false);
 });
 
-test('in Hardcore the nets drive where they have practised for it, and the bots of the game elsewhere', async () => {
+test('in Hardcore the nets drive on every map', async () => {
   const { look } = await online('carnage', 'hardcore');
   look(6);
   expect(look(1).size).toBe(18);
   const wild = await online('carnage', 'hardcore', 'jungle');
   wild.look(7);
   expect(wild.race.time).toBeGreaterThan(0);
-  expect(wild.look(1).size).toBe(0);
+  expect(wild.look(1).size).toBe(18);
 });
 
 test('in Convoy the nets drive the bots of all four teams', async () => {

@@ -4,7 +4,7 @@ import { HEIST, heistOf, WORTH, type Heist, type Why } from '../src/sim/heist';
 import { initPhysics, type Race, type Racer } from '../src/sim/race';
 import { besides } from '../src/sim/shove';
 import type { Tank } from '../src/sim/tank';
-import { SPECS } from '../src/sim/vehicle';
+import { raced } from '../src/sim/real';
 import { writeNews } from '../src/net/wire';
 import { Friend, gap, HOME, MOBILE, Network, place, racing, WIFI } from './network';
 
@@ -433,7 +433,7 @@ test('a friend far away who pushes the tanker makes it faster on every screen, a
   const both = race(6);
   expect(both.push).toBeGreaterThan(0.4);
   expect(both.top).toBeGreaterThan(alone.top * 1.04);
-  expect(both.top).toBeLessThan(SPECS.tanker.vmax);
+  expect(both.top).toBeLessThan((raced('tanker').top / 3.6) * 0.75);
   expect(both.tilt).toBeGreaterThan(0.95);
   expect(game.points[guard.you]).toBeGreaterThan(points + 1);
   for (const f of [driver, guard, foe]) {
