@@ -837,7 +837,8 @@ export class Vehicle {
       const along = aft.reduce((n, w) => n + w.along / aft.length, 0);
       const over = Math.max(slip.slow ?? 4, Math.abs(along));
       const may = riding && aft.length ? hand(riding, aft[0].across / over) : 0;
-      const eased = (rim: number): number => (may ? lerp(1, clamp((may - (rim - along) / over) / (0.4 * slip.peak), 0, 1), real?.traction ?? 1) : 1);
+      const level = ride && real ? 1 - clamp((dot(fwd, norm(normal)) - RIDER.lift * 2) / RIDER.lift, 0, 0.8) : 1;
+      const eased = (rim: number): number => level * (may ? lerp(1, clamp((may - (rim - along) / over) / (0.4 * slip.peak), 0, 1), real?.traction ?? 1) : 1);
       // Without gas they pull the clutch once the engine drags at a tyre that slides, or it would take what holds the bend.
       const slips = (rim: number): number => (ride && !back ? 1 - clamp((along - rim) / over / slip.peak * 2, 0, 1) : 1);
       const pull = (rim: number): number => (ride && riding ? geared(ride, riding, rim, pace, real ? 500 : top) : Math.max(0, 1 - Math.max(0, rim / top) ** 3));
@@ -896,6 +897,9 @@ export class Vehicle {
           dw = add(dw, mul(left, (pitch * 40 - pitchRate * 11 - lean) * dt));
         } else {
           dw = add(dw, mul(left, clamp(pitch * 14 - pitchRate * 3, -20, 20) * dt));
+          // A strong engine lifts the front wheel. The rider then gets their weight forward, so it comes up a little and never goes over.
+          const nose = dot(fwd, norm(normal));
+          if (real && nose > RIDER.lift) dw = add(dw, mul(left, clamp(dot(cross(up, norm(normal)), left) * RIDER.forward - pitchRate * RIDER.steady, -RIDER.press, RIDER.press) * clamp((nose - RIDER.lift) / RIDER.lift, 0, 1) * dt));
         }
         body.setAngvel(add(body.angvel(), dw), true);
       } else if (!this.grounded && this.airTime > 0.12) {

@@ -45,7 +45,7 @@ const RIDER = { traction: 0.4, keep: 1, grip: 3 };
 /** How they ride: the back comes out less far, and the bike does not turn tighter than its tyres let it. */
 export const RIDDEN: Ride = { ...RIDE, slide: 0.38, turn: 1 };
 /** The same in the rally style: the back comes out sooner and further, and stays out for as long as they steer. */
-export const RALLY_RIDDEN: Ride = { ...RIDE, slide: 0.6, turn: 1.15, from: 11, quick: 8, nose: 1.9, stay: 0.9 };
+export const RALLY_RIDDEN: Ride = { ...RIDE, slide: 0.8, turn: 1.15, from: 11, quick: 9, nose: 3, settle: 1.2, stay: 0.9 };
 /** A car that only its back wheels push comes round much sooner, and a key gives all of the gas or none. */
 const BEHIND = { traction: 0.85, counter: 0.9, calm: 1.5 };
 const POWER: Record<VehicleKind | RallyCar, [hp: number, top: number]> = {

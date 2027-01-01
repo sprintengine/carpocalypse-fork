@@ -176,7 +176,7 @@ export class Style {
   private earn(r: Racer, dt: number): void {
     const v = r.vehicle;
     const { pays } = v.slide;
-    if (!pays || !v.pro || r.remote || v.heat || v.lit || v.grounded < 2 || !r.controls.throttle || r.controls.brake) return;
+    if (!pays || !(v.pro || v.ride) || r.remote || v.heat || v.lit || v.grounded < 2 || !r.controls.throttle || r.controls.brake) return;
     const pace = Math.hypot(v.expected.x, v.expected.z);
     const round = clamp((v.bending * Math.sign(v.askew) - BEND[0]) / (BEND[1] - BEND[0]), 0, 1);
     const much = pays * sliding(v.askew, pace) * round * clamp(pace / FAST, 0, 1) * (v.fit.engine === 'daredevil' ? DAREDEVIL.pays : 1) * dt;
