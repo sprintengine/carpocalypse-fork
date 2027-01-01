@@ -227,6 +227,9 @@ function nearestIndex(samples: Sample[], x: number, z: number): number {
 /** Over these metres beyond the edge of a road the ground turns into the wild land beside it, on a map that has some. */
 const WILD = { from: 1, to: 5 };
 
+/** How well a good tyre holds on a ground. Where nobody has said so, slippery ground is less bad for it than for the tyres of before. */
+const truth = (g: Ground): number => g.real?.grip ?? (g.grip < 1 ? 0.3 + 0.7 * g.grip : g.grip);
+
 export class Track {
   readonly main: Route;
   readonly branches: Route[];
@@ -324,7 +327,7 @@ export class Track {
     return d > this.length / 2 ? d - this.length : d < -this.length / 2 ? d + this.length : d;
   }
 
-  /** Whether the tyres hold as those of a car by its parts do. Only the drift yard changes that. */
+  /** Whether the tyres hold as those of a car by its parts do. */
   private exact = false;
   truly(exact: boolean): void {
     if (exact === this.exact || !this.map.grounds) return;
@@ -342,7 +345,7 @@ export class Track {
       kinds.forEach((g, i) => {
         const w = this.mix[k * kinds.length + i];
         sum += w;
-        grip += w * (this.exact && g.real ? g.real.grip : g.grip);
+        grip += w * (this.exact ? truth(g) : g.grip);
         top += w * (g.top ?? 1);
       });
       if (!sum) continue;

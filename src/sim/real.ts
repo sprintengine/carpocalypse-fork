@@ -2,7 +2,7 @@ import { clamp } from './noise';
 import { RALLY_CARS, RALLY, type RallyCar } from './rallycars';
 import { RIDE, type Ride } from './ride';
 import { DRIVEN } from './tyre';
-import { RACING, type VehicleKind } from './vehicle';
+import { RACING, type Spec, type VehicleKind } from './vehicle';
 import { HEFT, SADDLE, type Weight } from './weight';
 
 /**
@@ -97,6 +97,19 @@ export function realOf(car: keyof typeof POWER, manner: Manner = 'real', setup: 
   }
   return { ...ALL, ...(front < 0.2 ? BEHIND : {}), ...(car === 'bike' ? RIDER : {}), hp, top, kg, front };
 }
+
+/** Races run on these cars while this is on. It is off until they have been tried out, and only read when a race begins. */
+export const TRIAL = { on: false };
+/** How hard the boost pushes past the top speed. That is a lot already, so it is less than for the cars of before. */
+const BURST = 1.14;
+/** What everybody drives in such a race, and the same numbers as a `Spec`, for bots and for the boost. */
+export const DRIVEN_NOW = new Map<keyof typeof POWER, Real>();
+export function raced(car: keyof typeof POWER): Real {
+  let r = DRIVEN_NOW.get(car);
+  if (!r) DRIVEN_NOW.set(car, (r = realOf(car, 'rally')));
+  return r;
+}
+export const specNow = (r: Real, s: Spec): Spec => ({ ...s, vmax: r.top / 3.6, grip: (r.grip * 9.81) / 12, boost: { ...s.boost, top: Math.min(s.boost.top, BURST) } });
 
 /** The weight of the car, for everything that already asks for one. `hold` is the grip that its kind has. */
 /** A rider moves their own weight, so a bike keeps the one that all bikes have. */

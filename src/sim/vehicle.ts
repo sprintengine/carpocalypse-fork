@@ -5,7 +5,7 @@ import { BOOST, DOUBLE, GOLD, isDouble } from './boosts';
 import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
 import { BITE, RALLY, type RallyCar } from './rallycars';
-import { airOf, drives, holdOf as gripOf, type Real, UNDERWAY } from './real';
+import { airOf, drives, holdOf as gripOf, specNow, type Real, UNDERWAY } from './real';
 import { bars, FREE, geared, hand, rear, RIDER, swung, type Ride, type Riding } from './ride';
 import { SLIDES, sliding, steady, tail, type Slide } from './slide';
 import { DRIVEN, PRO, roll, slipOn, type Turning } from './tyre';
@@ -277,6 +277,14 @@ export class Vehicle {
 
   /** The numbers of its kind, or those of the chopper or of a rally car. */
   get spec(): Spec {
+    const plain = this.plain;
+    if (!this.real || !this.racing) return plain;
+    // It only changes with the car, and everybody asks for it many times in every step.
+    if (this.known?.real !== this.real || this.known.top !== this.real.top || this.known.grip !== this.real.grip || this.known.plain !== plain) this.known = { real: this.real, top: this.real.top, grip: this.real.grip, plain, spec: specNow(this.real, plain) };
+    return this.known.spec;
+  }
+  private known: { real: Real; top: number; grip: number; plain: Spec; spec: Spec } | null = null;
+  private get plain(): Spec {
     if (this.car) return RALLY[this.car];
     if (!this.racing || !(this.pro || this.ride)) return specOf(this.kind, this.chopper);
     return this.chopper && this.kind === 'bike' ? RACING_CHOPPER : RACING[this.kind];

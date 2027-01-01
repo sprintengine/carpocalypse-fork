@@ -19,10 +19,11 @@ export function steerTo(v: Vehicle, course: number, far: number, slip: number, h
   const most = grip * v.weight.grip * GRAVITY * hold * 0.9;
   const used = clamp((speed * speed * Math.abs(arc)) / most, 0, 1);
   const peak = slipOn(hold, v.mud).peak * v.weight.peak;
+  const { real } = v;
   const spin = -dot(v.body.angvel(), v.up);
   const bite = Math.sign(arc) * peak * (2 / Math.PI) * Math.asin(used);
-  const lock = lerp(PRO.lock[0], PRO.lock[1], clamp(speed / PRO.fast, 0, 1));
-  const held = slip * (1 - PRO.help) + (front * spin) / Math.max(speed, 6) + bite;
+  const lock = lerp(PRO.lock[0], PRO.lock[1], clamp(speed / PRO.fast, 0, 1)) * (real ? real.lock / PRO.lock[0] : 1);
+  const held = slip * (1 - (real?.counter ?? PRO.help)) + (front * spin) / Math.max(speed, 6) + bite;
   // Hardly moving, the tyres need no slip, and the car goes where its front wheels point.
   const steer = clamp(lerp(held, Math.atan((front - v.spec.rear) * arc), slowly(speed)) / lock, -1, 1);
   // Whoever has been knocked round turns the wheel as far as it goes, whatever the tyres make of that.

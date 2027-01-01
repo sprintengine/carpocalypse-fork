@@ -23,6 +23,8 @@ const DRIVE = { bends: 1.35, save: { easy: { keep: 0.25, room: 1 }, carnage: { k
  * on a narrow road, how hard they brake in m/s², how many seconds they need to begin with that, and how fast they go beside somebody and with a wheel gone.
  */
 const PACE = { tyres: 0.8, slick: 0.1, narrow: 0.8, brakes: 8.5, late: 0.25, beside: 0.93, lame: 0.9 };
+/** How much of its brakes they count on with a car by its parts. */
+const REAL_BRAKES = 0.65;
 /** How much closer to the limit they drive in anger. */
 const FURY = 1.06;
 /** In an easy race they give up to so much less in front of the leading person, within so many metres. */
@@ -229,6 +231,7 @@ export class Bots {
     const { spec, weight } = r.vehicle;
     const bike = r.vehicle.kind === 'bike';
     const down = GRAVITY * weight.fall;
+    const brakes = r.vehicle.real ? r.vehicle.real.brake * REAL_BRAKES : PACE.brakes;
     // Sideways in m/s², of what the tyres can do.
     const full = spec.grip * (bike ? 1 : weight.grip) * GRAVITY * PACE.tyres;
     const now = this.aim(r, r.s);
@@ -255,7 +258,7 @@ export class Bots {
       const need = Math.abs(turn) - (side / down) * clamp(rise, -0.05, 0.02) * clamp(Math.abs(turn) / 0.01, 0, 1);
       const fast = (need > 1e-4 ? Math.sqrt(Math.max(9, holds / need)) : 99) * (strips.some((b) => d > b && d < b + STRIP.after) ? STRIP.pace : 1);
       // Downhill the brakes also have to hold the weight.
-      most = Math.min(most, Math.sqrt(Math.max(fast * fast * 0.8, fast * fast + 2 * PACE.brakes * Math.min(hold, there) * Math.max(0, d - speed * PACE.late) - 2 * down * (now.y - p.y))));
+      most = Math.min(most, Math.sqrt(Math.max(fast * fast * 0.8, fast * fast + 2 * brakes * Math.min(hold, there) * Math.max(0, d - speed * PACE.late) - 2 * down * (now.y - p.y))));
     }
     return most;
   }
