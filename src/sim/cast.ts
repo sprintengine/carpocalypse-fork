@@ -9,8 +9,8 @@ export const BITES: Bite[] = ['easy', 'medium', 'hard', 'carnage'];
 export const STEPS: Record<Bite, number> = { easy: 0, medium: 1, hard: 2, carnage: 3 };
 /** How close to the limit of their car bots drive at best. It is the same car as that of a person on every level. */
 const TOP: Record<Bite, number> = { easy: 0.92, medium: 0.998, hard: 0.999, carnage: 1 };
-/** The same in games where nobody has learned anything, so that the levels are further apart there. */
-const PLAIN: Record<Bite, number> = { easy: 0.88, medium: 0.91, hard: 0.94, carnage: 1 };
+/** The same in games where nobody has learned anything, so that the levels are further apart there. On hard their cars are weaker instead, because people would just fly past a slow one. */
+const PLAIN: Record<Bite, number> = { easy: 0.88, medium: 0.91, hard: 0.999, carnage: 1 };
 /** In these games the bots drive with what they have learned, in races or in that game. */
 const KNOWN: readonly Mode[] = ['race', 'last', 'convoy', 'hardcore', 'rally'];
 /** Whether they do so in this game and on this level. In a heist a net only corrects the other bots, so there they keep their own levels. */
