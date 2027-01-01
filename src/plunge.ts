@@ -4,7 +4,7 @@ import type { Playing } from './playing';
 import type { Actors } from './render/actors';
 import { free } from './render/kit';
 import { buildLimbs, buildRider, type VehicleModel } from './render/models';
-import { buildBar, dustOf, posed } from './render/plunge';
+import { dustOf, posed } from './render/plunge';
 import { Crashes } from './render/real/crashes';
 import { hasVehicle } from './render/real/load';
 import type { Stage } from './render/stage';
@@ -112,7 +112,6 @@ export class Plunge {
   /** The camera still goes along to the edge. */
   private riding = false;
   private readonly things = new THREE.Group();
-  private readonly bar: THREE.Group | null;
   private readonly all = new Map<number, Jumper>();
   private readonly loose: LooseWheels;
   private readonly metal: Crashes | null;
@@ -142,10 +141,8 @@ export class Plunge {
     // It thinks that they are all out of their seats, so that nothing ever mends.
     const racers = this.speeds.map((_, i) => ({ ragdoll: true, vehicle: { body: { linvel: () => this.speeds[i] } } }));
     this.metal = bends && hasVehicle() ? new Crashes({ racers, track: { floorAt }, events: [] } as unknown as Race) : null;
-    this.bar = buildBar(race.track, chasm);
     this.things.add(this.loose.group);
     this.group.add(this.things);
-    if (this.bar) this.group.add(this.bar);
   }
 
   /** Whether their own fall can begin. */
@@ -211,6 +208,12 @@ export class Plunge {
   private heading(): THREE.Quaternion {
     const v = this.all.get(this.mine)!.fall.speedAt(this.all.get(this.mine)!.now);
     return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(v.x, v.z) + this.chasm.yaw);
+  }
+
+  /** How fast their own car rolls to the edge, in m/s, for the sound of its engine. Null at any other time. */
+  get rolls(): number | null {
+    const me = this.riding && this.all.get(this.mine);
+    return me && me.now < me.fall.edge ? Math.hypot(me.speed.x, me.speed.z) : null;
   }
 
   /** They are still on the road to the edge. */
@@ -375,10 +378,13 @@ export class Plunge {
     this.eye.copy(eye);
     this.since += dt;
     const { track, racers } = this.race;
-    if (this.bar) this.bar.visible = racers.every((r) => r.progress < this.race.goal - track.length);
+    if (on.stage.bar) on.stage.bar.visible = racers.every((r) => r.progress < this.race.goal - track.length);
     for (const j of this.all.values()) {
       // Until the edge it is a part of the race, and has the same clock.
       j.now += dt;
+      // Nobody has looked for a while, and the race has gone on.
+      const since = this.race.time - j.r.finishedAt!;
+      if (since - j.now > MISSED) j.now = since;
       const { now, fall } = j;
       fall.until(now);
       if (!j.model) this.take(j);

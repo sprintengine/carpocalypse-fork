@@ -113,6 +113,11 @@ test('whoever is through leaves the road for the cliff, and the others drive on'
   race.step();
   expect([!!a.gone, !!b.gone]).toEqual([true, false]);
   expect(race.standings[0]).toBe(a);
+  // The button that puts people back on the road does nothing for them any more.
+  const { y } = a.vehicle.pos;
+  race.reset(a);
+  race.step();
+  expect(a.vehicle.pos.y).toBe(y);
   race.dispose();
 });
 

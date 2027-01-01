@@ -1254,6 +1254,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     banners = new HaulMarks(game, actors, mine, game.side(race.racers[mine]));
     scene.add(banners.group);
   }
+  if (stage.bar) stage.bar.visible = true;
   if (race.plunges) {
     plunge = new Plunge(race, stage.track.chasm!, actors, mine, raceSeed, stage.id, sound, lean, bendy());
     plunge.onBoom = (at, own, near) => effects.boom(at, own, near, showing());
@@ -1955,7 +1956,8 @@ function frame(now: number): void {
     // Whoever watches hears the one that they see.
     const heard = race.racers[watch?.at ?? mine];
     const v = heard.vehicle;
-    sound.drive(current !== 'race' || plunge?.on || race.time < -READY || heard.ragdoll || heard.gone || upright || waits ? null : {
+    const rolls = plunge?.rolls ?? null;
+    sound.drive(current !== 'race' || (rolls === null && (plunge?.on || heard.ragdoll || heard.gone)) || race.time < -READY || upright || waits ? null : rolls !== null ? { kind: v.kind, car: v.car, speed: rolls, throttle: 0.7, brake: 0, burnt: 0, flat: false, sliding: 0, grounded: true, surface: 'dirt' } : {
       kind: v.kind, car: v.car, speed: v.speed, throttle: race.time < 0 ? input.throttle : heard.controls.throttle, brake: heard.controls.brake,
       burnt: v.scorched ? Math.max(0.01, race.moves.burnt(heard)) : 0, flat: !!v.flat, sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);

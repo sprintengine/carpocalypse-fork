@@ -174,6 +174,8 @@ export class Actors {
     const a = this.list[id];
     if (a.hidden) this.hide(null);
     a.lent = true;
+    // What the race has bent stays like that. Nothing mends it any more.
+    this.crashes?.forget(id);
     a.model.root.visible = true;
     return a;
   }

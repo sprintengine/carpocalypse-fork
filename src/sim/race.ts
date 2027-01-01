@@ -697,7 +697,8 @@ export class Race {
   /** Puts a racer back on the road just behind where they left it, where they have to wait. */
   reset(r: Racer): void {
     if (this.contest) return this.contest.upright(r);
-    if (r.wait || r.outAt !== null || this.rules?.returns(r)) return;
+    // Nor does anybody come back who has driven off the cliff behind the line.
+    if (r.wait || r.outAt !== null || (r.gone && r.finishedAt !== null) || this.rules?.returns(r)) return;
     // Help is for accidents. Whoever only presses the button, or drives into the sea, gets none.
     const help = r.ragdoll || r.burn || r.trouble > 1.2 ? this.rules?.beside(r) : null;
     // Whoever has lain in a wreck until the end has waited already. Pressing the button early does not get round it.
@@ -828,7 +829,7 @@ export class Race {
   /** Brings a remote vehicle to where its own computer says it is. `age` is how old that news is, in seconds. */
   follow(r: Racer, m: Moving, age: number, jump = false): void {
     // Whoever is out does not get back in, and nobody drives a vehicle that is gone.
-    if (r.outAt !== null && (r.gone || !m.thrown)) return;
+    if ((r.outAt !== null && (r.gone || !m.thrown)) || (r.gone && r.finishedAt !== null)) return;
     const { body } = r.vehicle;
     if (m.thrown && !r.ragdoll) this.throwRider(r);
     if (!m.thrown && r.ragdoll) {
