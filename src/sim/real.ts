@@ -44,6 +44,8 @@ const ALL = { grip: 2.4, keep: 0.8, peak: 1, traction: 0.6, lock: 0.62, hand: 3.
 const RIDER = { traction: 0.4, keep: 1, grip: 3 };
 /** How they ride: the back comes out less far, and the bike does not turn tighter than its tyres let it. */
 export const RIDDEN: Ride = { ...RIDE, slide: 0.38, turn: 1 };
+/** The same in the rally style: the back comes out sooner and further, and stays out for as long as they steer. */
+export const RALLY_RIDDEN: Ride = { ...RIDE, slide: 0.6, turn: 1.15, from: 11, quick: 8, nose: 1.9, stay: 0.9 };
 /** A car that only its back wheels push comes round much sooner, and a key gives all of the gas or none. */
 const BEHIND = { traction: 0.85, counter: 0.9, calm: 1.5 };
 const POWER: Record<VehicleKind | RallyCar, [hp: number, top: number]> = {
@@ -63,16 +65,33 @@ const OWN: Partial<Record<VehicleKind | RallyCar, Partial<Real>>> = {
   jeep: { hp: 1000, front: 0.4 },
   buggy: { hp: 700, front: 0.35, grip: 2.65, calm: 0.8, high: 0.45 },
   truck: { hp: 2000, front: 0.45, inertia: 1.2, high: 0.6 },
+  bike: { hp: 260, front: 0, grip: 2.9, keep: 1, traction: 0.15 },
   tanker: { hp: 2500, front: 0.45, grip: 2.55, inertia: 1.3, calm: 0.8, high: 0.6 },
 };
 export type Manner = 'real' | 'rally';
+/** Different ways to set up all of them in the rally style: how many times as much of each number they get. */
+export type Setup = 'balanced' | 'loose' | 'grippy' | 'power';
+export const SETUPS: Record<Setup, Partial<Record<keyof Real, number>>> = {
+  balanced: {},
+  /** Less grip and less help, so they go sideways at every bend. */
+  loose: { grip: 0.94, calm: 0.85, inertia: 0.95, lock: 1.05, hp: 1.1 },
+  /** They hold on and go round quickly, and only slide when somebody throws them. */
+  grippy: { grip: 1.15, calm: 1.5, traction: 2.5, inertia: 1.1, high: 0.85 },
+  /** Huge engines, which pull them out of any slide. */
+  power: { hp: 1.5, grip: 1.06, calm: 1.2 },
+};
 /** A car as it would be, to begin with. */
-export function realOf(car: keyof typeof POWER, manner: Manner = 'real'): Real {
+export function realOf(car: keyof typeof POWER, manner: Manner = 'real', setup: Setup = 'balanced'): Real {
   const rally = RALLY_CARS.find((c) => c === car);
   const [hp, top] = POWER[car];
   const front = car === 'bike' ? 0 : rally ? RALLY[rally].fore : DRIVEN[car as 'jeep'].front;
-  if (manner === 'rally' && car !== 'bike') return { ...ALL, ...RALLIED, hp, top, kg: (rally ? RALLY[rally] : RACING[car as 'jeep']).mass, front: clamp(front, 0.4, 0.5), ...OWN[car] };
-  return { ...ALL, ...(front < 0.2 ? BEHIND : {}), ...(car === 'bike' ? RIDER : {}), hp, top, kg: (rally ? RALLY[rally] : RACING[car as 'jeep']).mass, front };
+  const kg = (rally ? RALLY[rally] : RACING[car as 'jeep']).mass;
+  if (manner === 'rally') {
+    const r: Real = { ...ALL, ...RALLIED, hp, top, kg, front: clamp(front, 0.4, 0.5), ...OWN[car] };
+    for (const [key, times] of Object.entries(SETUPS[setup]) as [keyof Real, number][]) r[key] = +(r[key] * times).toFixed(2);
+    return r;
+  }
+  return { ...ALL, ...(front < 0.2 ? BEHIND : {}), ...(car === 'bike' ? RIDER : {}), hp, top, kg, front };
 }
 
 /** The weight of the car, for everything that already asks for one. `hold` is the grip that its kind has. */

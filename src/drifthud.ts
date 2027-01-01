@@ -6,7 +6,7 @@ import { slide as slipping } from './sim/foresee';
 import { LAP_HALF, LINE, PAD, PADS, STRETCHES } from './sim/maps/drift';
 import type { Practice } from './sim/practice';
 import type { Race } from './sim/race';
-import { RIDDEN, realOf, weightOf, type Manner, type Real } from './sim/real';
+import { RALLY_RIDDEN, realOf, RIDDEN, SETUPS, weightOf, type Manner, type Real, type Setup } from './sim/real';
 import { RALLY_CARS, type RallyCar } from './sim/rallycars';
 import { sliding, SLIDES, type Slide } from './sim/slide';
 import { PACE, type VehicleKind } from './sim/vehicle';
@@ -16,6 +16,8 @@ type Mode = Manner | 'street';
 const RIDES: Partial<Record<Ride, string>> = { jeep: 'Jeep', buggy: 'Buggy', truck: 'Truck', tanker: 'Tanker', bike: 'Bike', tempest: 'Tempest', valkyrie: 'Valkyrie', stiletto: 'Stiletto', basilisk: 'Basilisk' };
 const NAMES: Record<Mode, string> = { real: 'Real physics', rally: 'Dirt Rally style', street: 'GTA style' };
 const LETTERS: Record<Mode, string> = { real: 'KeyG', rally: 'KeyV', street: 'KeyX' };
+/** The ways that all vehicles can be set up in the rally style, and what each one is like. */
+const SET: Record<Setup, [code: string, name: string]> = { balanced: ['KeyZ', 'Balanced'], loose: ['KeyH', 'Loose'], grippy: ['KeyN', 'More grip'], power: ['KeyM', 'Big engines'] };
 /** What can be changed: its name, what it does, and the lowest and the highest value. `as` says how the number is shown. */
 const DIALS: [key: keyof Slide, name: string, does: string, low: number, high: number, as?: 'angle' | 'rate'][] = [
   ['power', 'Power in a slide', 'How much speed gas keeps up while you slide', 0, 1],
@@ -33,7 +35,7 @@ const DIALS: [key: keyof Slide, name: string, does: string, low: number, high: n
 ];
 /** The same for a real car. */
 const PARTS: [key: keyof Real, name: string, does: string, low: number, high: number, as: 'angle' | 'share' | 'times' | string][] = [
-  ['hp', 'Engine', 'How much power it has', 50, 3000, ' hp'],
+  ['hp', 'Engine', 'How much power it has', 50, 4000, ' hp'],
   ['kg', 'Weight', 'How much the engine has to move', 150, 5000, ' kg'],
   ['top', 'Top speed', 'Where the air pushes back as hard as the engine', 100, 320, ' km/h'],
   ['brake', 'Brakes', 'How hard they stop the car, as far as the tyres hold', 6, 30, ' m/s²'],
@@ -52,17 +54,18 @@ const PARTS: [key: keyof Real, name: string, does: string, low: number, high: nu
 ];
 /** What of that a bike has. The rider does the rest. */
 const BIKED: (keyof Real)[] = ['hp', 'kg', 'top', 'traction', 'grip', 'keep', 'peak', 'stiff'];
-const KEEP = 'driftyard4';
+const KEEP = 'driftyard5';
 
 /** What the player has picked. It outlasts a change of car, and this device keeps it. */
-const picked: { slide: Mode; ground: string; own: Slide; cars: Record<string, Real>; open: boolean } = {
-  slide: 'rally', cars: {}, ground: 'mixed', own: { ...SLIDES.street }, open: !matchMedia('(pointer: coarse)').matches,
+const picked: { slide: Mode; setup: Setup; ground: string; own: Slide; cars: Record<string, Real>; open: boolean } = {
+  slide: 'rally', setup: 'balanced', cars: {}, ground: 'mixed', own: { ...SLIDES.street }, open: !matchMedia('(pointer: coarse)').matches,
 };
 try {
   const was = JSON.parse(localStorage.getItem(KEEP) ?? '{}') as Partial<typeof picked>;
   if (was.slide && was.slide in NAMES) picked.slide = was.slide;
-  for (const car of Object.keys(RIDES)) for (const mode of ['real', 'rally'] as const) {
-    const [kept, mine] = [was.cars?.[`${car} ${mode}`], realOf(car as 'jeep', mode)];
+  if (was.setup && was.setup in SETUPS) picked.setup = was.setup;
+  for (const car of Object.keys(RIDES)) for (const mode of ['real', ...(Object.keys(SETUPS) as Setup[])] as const) {
+    const [kept, mine] = [was.cars?.[`${car} ${mode}`], mode === 'real' ? realOf(car as 'jeep') : realOf(car as 'jeep', 'rally', mode)];
     if (!kept) continue;
     for (const [key, , , low, high] of PARTS) if (typeof kept[key] === 'number' && kept[key] >= low && kept[key] <= high) mine[key] = kept[key];
     picked.cars[`${car} ${mode}`] = mine;
@@ -94,10 +97,10 @@ export class DriftHud extends ArenaHud {
   }
   /** This car by its parts, as it was and as the player has it. */
   private get first(): Real {
-    return realOf(this.riding as 'jeep', this.manner);
+    return realOf(this.riding as 'jeep', this.manner, picked.setup);
   }
   private get car(): Real {
-    return (picked.cars[`${this.riding} ${this.manner}`] ??= this.first);
+    return (picked.cars[`${this.riding} ${this.manner === 'rally' ? picked.setup : 'real'}`] ??= this.first);
   }
   /** The slide that is on: how long, how far, how deep, and how much boost it has earned. */
   private run = { seconds: 0, metres: 0, deepest: 0, earned: 0, still: 0 };
@@ -109,7 +112,7 @@ export class DriftHud extends ArenaHud {
     const { vehicle } = this.game.me;
     vehicle.pro = vehicle.kind !== 'bike';
     vehicle.racing = true;
-    if (vehicle.kind === 'bike' && picked.slide !== 'real') picked.slide = 'real';
+    if (vehicle.kind === 'bike' && picked.slide === 'street') picked.slide = 'rally';
     this.bar.id = 'yard';
     this.bar.classList.add('drift');
     const mine: Ride = vehicle.car ?? vehicle.kind;
@@ -121,10 +124,14 @@ export class DriftHud extends ArenaHud {
     }, () => k === mine]));
     this.row(['mixed', ...Object.keys(PADS)].map((g, i) => [['KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'KeyJ', 'KeyK', 'KeyL'][i], g === 'mixed' ? 'All surfaces' : PADS[g].name, () => this.lay(g), () => picked.ground === g]));
     this.row([
-      ...(Object.keys(NAMES) as Mode[]).map((n): [string, string, () => void, () => boolean] => [LETTERS[n], NAMES[n], () => (mine !== 'bike' || n === 'real') && this.choose(n), () => picked.slide === n]),
+      ...(Object.keys(NAMES) as Mode[]).map((n): [string, string, () => void, () => boolean] => [LETTERS[n], NAMES[n], () => (mine !== 'bike' || n !== 'street') && this.choose(n), () => picked.slide === n]),
       ['KeyB', 'Settings', () => ((picked.open = !picked.open), this.show()), () => picked.open],
       ['Backspace', 'Back to the start', () => this.restart(), () => false],
     ]);
+    this.row((Object.keys(SET) as Setup[]).map((n) => [SET[n][0], SET[n][1], () => {
+      picked.setup = n;
+      this.choose('rally');
+    }, () => picked.slide === 'rally' && picked.setup === n]));
     this.bar.append(this.says, this.best, this.panel);
     this.dials(mine);
     document.body.append(this.bar);
@@ -194,7 +201,7 @@ export class DriftHud extends ArenaHud {
     copy.addEventListener('click', () => {
       copy.blur();
       const all = Object.entries(picked.slide === 'street' ? picked.own : this.car);
-      const text = `${NAMES[picked.slide]}, ${RIDES[mine]}: ${all.map(([key, v]) => `${key} ${+v.toFixed(2)}`).join(', ')}`;
+      const text = `${NAMES[picked.slide]}${picked.slide === 'rally' ? ` ${SET[picked.setup][1]}` : ''}, ${RIDES[mine]}: ${all.map(([key, v]) => `${key} ${+v.toFixed(2)}`).join(', ')}`;
       const said = (words: string): void => {
         copy.textContent = words;
         setTimeout(() => (copy.textContent = 'Copy settings'), 1800);
@@ -226,7 +233,7 @@ export class DriftHud extends ArenaHud {
     const bike = this.riding === 'bike';
     this.race.track.truly(true);
     vehicle.real = this.car;
-    vehicle.ride = bike ? RIDDEN : null;
+    vehicle.ride = bike ? (slide === 'rally' ? RALLY_RIDDEN : RIDDEN) : null;
     // Nothing helps a real car to slide, and it still earns its boost for it.
     vehicle.slide = slide === 'street' ? picked.own : { ...SLIDES.today, pays: SLIDES.dirt.pays };
     vehicle.weight = weightOf(this.car, vehicle.spec.grip, bike);
