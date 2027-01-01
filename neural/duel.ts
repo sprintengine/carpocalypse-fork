@@ -1,7 +1,9 @@
 /** New nets against old ones: `node duel.mjs <new brains> <old brains> <map> <races> [first seed]`, with the brains as in `nets.ts`. Half of each kind of vehicle has the new one, and they swap from race to race. `OUTFITS=<outfits.json>` gives that half other add-ons as well. */
 import './real';
+import { REAL_GAMES } from '../src/sim/real';
 import { readFileSync } from 'node:fs';
-import outfits from '../src/learned/brains/outfits-real.json';
+import before from '../src/learned/brains/outfits.json';
+import real from '../src/learned/brains/outfits-real.json';
 import type { Fit } from '../src/sim/addons';
 import { CAST } from '../src/sim/cast';
 import { trackOf, type MapId } from '../src/sim/maps';
@@ -10,6 +12,7 @@ import { learned } from '../src/learned/pilots';
 import { netsFrom } from './nets';
 
 const [young, old, map, many = '4', first = '1'] = process.argv.slice(2);
+const outfits = REAL_GAMES.has('race') ? real : before;
 await initPhysics();
 const [fresh, was] = [netsFrom(young), netsFrom(old)];
 type Outfits = Record<string, Record<string, Fit>>;
