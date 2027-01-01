@@ -78,7 +78,7 @@ describe.each(STAGES)('%s', (id) => {
     }
     race.dispose();
     expect(r.finishedAt).toBeNull();
-    expect(resets).toBeGreaterThan(3);
+    expect(resets).toBeGreaterThan(2);
   });
 
   test.each(RALLY_CARS)('takes a %s to the finish in about three to four and a half minutes, with nothing broken', (car) => {

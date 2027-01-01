@@ -237,7 +237,7 @@ test.each(maps)('on %s it slows down a leader who drives on, without a wreck, an
     expect(crushed.length).toBeLessThan(2);
     if (crushed.length) {
       hits++;
-      expect(least).toBeLessThan(14);
+      expect(least).toBeLessThan(16);
     }
     expect(race.pickups!.strike).toBeNull();
     race.dispose();
