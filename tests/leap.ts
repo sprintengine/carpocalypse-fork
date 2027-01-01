@@ -39,7 +39,7 @@ export function hold({ vehicle: v, controls }: Racer, route: Route, flat: (d: nu
   const slow = v.speed > (v.real ? Math.min(ahead(v.speed * 0.3).vmax * 0.85, ahead(v.speed * 0.8).vmax * 0.95, ahead(v.speed * 1.5).vmax + 2) : Math.min(ahead(v.speed * 0.5).vmax * 0.92, ahead(v.speed).vmax + 3)) && !flat(d);
   const gas = v.real && !flat(d) ? Math.max(0.3, 1 - Math.abs(slip) * 2.5) : 1;
   // Nobody steers in the air.
-  Object.assign(controls, { boost: false, handbrake: false, steer: v.grounded ? Math.max(-1, Math.min(1, (angle + slip * 0.4) * 2)) : 0, throttle: v.grounded && !slow ? gas : 0, brake: slow ? 0.4 : 0 });
+  Object.assign(controls, { boost: false, handbrake: false, steer: v.grounded ? Math.max(-1, Math.min(1, (angle + slip * 0.4) * (v.real ? 4 : 2))) : 0, throttle: v.grounded && !slow ? gas : 0, brake: slow ? 0.4 : 0 });
   return d;
 }
 
@@ -52,8 +52,8 @@ export function pour(race: Race): void {
   Object.assign(race, { weather });
 }
 
-/** From here to the lip nobody lifts their foot, unless there is a sharp bend left. Before that, they slow down for the bends as every good driver does. */
-const [RUN, BEND] = [70, 20];
+/** From here to the lip nobody lifts their foot, unless there is a bend left that is sharp for their car. Before that, they slow down for the bends as every good driver does. */
+const [RUN, BEND, REAL_BEND] = [70, 20, 32];
 /**
  * A person drives a road with a gap from its start without any boost, and leaps over one of its holes. They come onto the road at an easy pace.
  * Their car falls faster than that of a bot, so whatever they clear a bot clears as well.
@@ -63,7 +63,7 @@ export function leap(track: Track, name: string, kind: VehicleKind, hole = 0, we
   if (wet) pour(race);
   const route = track.routes.find((r) => r.name === name)!;
   const { d: lip, length } = holes(track.net!.ways.find((w) => w.name === name)!)[hole];
-  const free = Math.max(lip - RUN, ...route.samples.filter((p) => p.d < lip && p.vmax < BEND).map((p) => p.d));
+  const free = Math.max(lip - RUN, ...route.samples.filter((p) => p.d < lip && p.vmax < (race.real ? REAL_BEND : BEND)).map((p) => p.d));
   const me = start(race, route, 0, 22);
   const out: Leap = { fast: 0, spare: -Infinity, back: false };
   while (race.time < 40 && !out.back) {

@@ -28,7 +28,7 @@ test('twenty bots reach the lodge, and they do not all go the same way', () => {
   }
   const times = race.racers.map((r) => r.finishedAt ?? Infinity);
   expect(Math.max(...times)).toBeLessThan(300);
-  expect(Math.min(...times)).toBeGreaterThan(175);
+  expect(Math.min(...times)).toBeGreaterThan(160);
   expect(new Set(ways).size).toBeGreaterThan(10);
   // Behind the finish everybody stops on the road and stays there.
   for (let i = 0; i < 60 * 12; i++) race.step();

@@ -39,7 +39,7 @@ it('says in a few words how to win each game', () => {
 it('keeps the words of the game in one file', () => {
   const found: string[] = [];
   for (const file of globSync('src/*.ts')) {
-    if (/(text|yardhud)\.ts$/.test(file)) continue;
+    if (/(text|yardhud|drifthud)\.ts$/.test(file)) continue;
     readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
       if (/^\s*(\/\/|\/?\*)/.test(line)) return;
       for (const [, words] of line.matchAll(/['`]([A-Z][a-z]+[ ,!][^'`]*|[A-Z][a-z]+ \$\{[^'`]*)['`]/g)) found.push(`${file}:${i + 1} ${words}`);

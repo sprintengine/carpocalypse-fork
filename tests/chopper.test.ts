@@ -91,8 +91,12 @@ test('a bike drives with its numbers for a race there, whatever its shape, and n
   for (const [mode, map, usual, long] of [['race', 'canyon', RACING.bike, RACING_CHOPPER], ['flags', 'ember', SPECS.bike, CHOPPER]] as const) {
     const race = new Race(trackOf(map), ['bike', 'bike'], 1, 1, 2, undefined, mode, undefined, [{}, { frame: 'chopper' }]);
     race.step();
-    expect(race.racers[0].vehicle.spec).toBe(usual);
-    expect(race.racers[1].vehicle.spec).toBe(long);
+    // A race takes some of the numbers from the realistic bike, and the shape stays.
+    const shape = ({ half, wheelR, mass }: typeof usual): object => ({ half, wheelR, mass });
+    expect(shape(race.racers[0].vehicle.spec)).toEqual(shape(usual));
+    expect(shape(race.racers[1].vehicle.spec)).toEqual(shape(long));
+    if (mode === 'flags') expect([race.racers[0].vehicle.spec, race.racers[1].vehicle.spec]).toEqual([usual, long]);
+    else expect(race.racers[0].vehicle.spec.vmax).toBeCloseTo(215 / 3.6);
     race.dispose();
   }
 });

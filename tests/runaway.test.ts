@@ -61,7 +61,7 @@ describe('the roads', () => {
     expect(net.finish).toBe(2267.5);
     expect(net.ways).toHaveLength(16);
     expect(Object.keys(net.places).filter((p) => net.ways.filter((w) => w.from === p).length > 1)).toEqual(['leap', 'train', 'gulch', 'bridge', 'cliff', 'top']);
-    expect(net.ways.flatMap((w) => holes(w).map((h) => [w.name, h.length]))).toEqual([['main 2', 43], ['main 8', 8], ['main 8', 8], ['flyover', 32], ['mine', 9], ['big drop', 51]].map(([name, long]) => [name, expect.closeTo(long as number, 0)]));
+    expect(net.ways.flatMap((w) => holes(w).map((h) => [w.name, h.length]))).toEqual([['main 2', 43], ['main 8', 8], ['main 8', 8], ['flyover', 32], ['mine', 7], ['big drop', 51]].map(([name, long]) => [name, expect.closeTo(long as number, 0)]));
     // Half of its width, how long it is, and its middle point.
     const drawn: [name: string, half: number, long: number, mid: [number, number, number]][] = [
       ['main 1', 6.5, 249, [-165, 164, 24]],

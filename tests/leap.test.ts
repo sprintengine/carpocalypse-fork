@@ -4,6 +4,7 @@ import { carnival } from '../src/sim/maps/carnival';
 import { runaway } from '../src/sim/maps/runaway';
 import { scrapyard } from '../src/sim/maps/scrapyard';
 import { stormcoast } from '../src/sim/maps/stormcoast';
+import { REAL_GAMES } from '../src/sim/real';
 import { initPhysics, Race } from '../src/sim/race';
 import { v3 } from '../src/sim/vec';
 import { holes, KINDS, leap } from './leap';
@@ -15,6 +16,10 @@ beforeAll(() => initPhysics());
 const LEAPS = [['stormcoast', stormcoast], ['scrapyard', scrapyard], ['carnival', carnival], ['runaway', runaway]] as const;
 const all = LEAPS.flatMap(([id, map]) => map.net!.ways.flatMap((w) => holes(w).map((_, i) => [id, w.name, i] as const)));
 
+/** Nobody races on the scrapyard. The heist is played there, with the cars of before. */
+const games = [...REAL_GAMES];
+const carsOf = (id: string): void => void (id === 'scrapyard' ? REAL_GAMES.clear() : games.forEach((g) => REAL_GAMES.add(g)));
+
 describe('the leaps', () => {
   test('are the six of the coast, the three of the scrapyard, the two of the fair and the six of the canyon with the train', () => {
     expect(all.filter(([id]) => id === 'stormcoast')).toHaveLength(6);
@@ -24,6 +29,7 @@ describe('the leaps', () => {
   });
 
   test.each(all)('of %s: whoever drives the %s flat out without a boost lands with room to spare, in every vehicle', (id, name, hole) => {
+    carsOf(id);
     for (const kind of KINDS) {
       const { fast, spare, back } = leap(trackOf(id), name, kind, hole);
       expect(back, `${kind} at ${fast.toFixed()} m/s`).toBe(false);
@@ -32,6 +38,7 @@ describe('the leaps', () => {
   });
 
   test.each(all.filter(([id]) => id === 'runaway' || id === 'stormcoast'))('of %s: whoever drives the %s flat out lands on the road also in the rain, in every vehicle', (id, name, hole) => {
+    carsOf(id);
     for (const kind of KINDS) {
       const { fast, spare, back } = leap(trackOf(id), name, kind, hole, true);
       expect(back, `${kind} at ${fast.toFixed()} m/s`).toBe(false);
@@ -44,6 +51,7 @@ describe('the leaps', () => {
   });
 
   test.each(all)('of %s: bots land on the road behind the %s', (id, name, hole) => {
+    carsOf(id);
     const track = trackOf(id);
     const route = track.routes.find((r) => r.name === name)!;
     const { d: lip, length } = holes(track.net!.ways.find((w) => w.name === name)!)[hole];

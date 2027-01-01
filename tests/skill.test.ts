@@ -29,7 +29,7 @@ test.each(KINDS)('a bike that lands on a %s stomps it', (kind) => {
   press();
   run(0.1);
   const { x, y, z } = b.vehicle.pos;
-  a.vehicle.place(add(v3(x, y, z), v3(0, 5, 0)), Math.atan2(b.vehicle.fwd.x, b.vehicle.fwd.z), 18);
+  a.vehicle.place(add(v3(x, y, z), v3(0, 5, 0)), Math.atan2(b.vehicle.fwd.x, b.vehicle.fwd.z), kind === 'bike' ? 21 : 18);
   run(2);
   expect(skilled(seen)).toMatchObject([{ id: 0 }]);
   const big = kind === 'truck' || kind === 'tanker';

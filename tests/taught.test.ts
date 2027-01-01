@@ -1,8 +1,9 @@
-import { beforeAll, expect, test, vi } from 'vitest';
+import { beforeAll, expect, onTestFinished, test, vi } from 'vitest';
 import { teach } from '../server/brains';
 import type { Bite } from '../src/sim/cast';
 import type { MapId, Mode } from '../src/sim/maps';
 import { Net } from '../src/learned/driver';
+import { REAL_GAMES } from '../src/sim/real';
 import { initPhysics, type Race } from '../src/sim/race';
 import { Friend, gap, HOME, Network, place } from './network';
 
@@ -50,7 +51,11 @@ test('in an online race on carnage the nets drive the bots and nobody else, and 
   }
 });
 
-test('on hard the nets drive as well, with the same add-ons as in carnage, but hold back', async () => {
+test('on hard the nets drive as well, with the same add-ons as in carnage, but hold back where they have no weaker car', async () => {
+  // A race has the realistic cars, and those of the bots are weaker there.
+  const games = [...REAL_GAMES];
+  REAL_GAMES.clear();
+  onTestFinished(() => games.forEach((g) => void REAL_GAMES.add(g)));
   const { race, look } = await online('hard');
   look(4);
   expect(look(3).size).toBe(18);
