@@ -133,6 +133,8 @@ test('oil takes the grip of people and of bots, and the river washes it off', ()
       const v = b.vehicle;
       const from = { ...v.body.linvel() };
       for (let t = 0; t < 60; t++) {
+        // Bots that drive as they did before the realistic cars.
+        if (!own) v.real = null;
         v.pro = own && kind !== 'bike';
         v.ride = own && kind === 'bike' ? RIDE : null;
         v.oiled = oiled;

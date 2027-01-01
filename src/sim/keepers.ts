@@ -83,6 +83,8 @@ export class Keepers extends Pilot<Mind> {
     for (let n = people.filter((r) => this.far(r, spot) < NEAR).length; n < HOLD; n++) give('hold', spot);
     if (next && !people.some((r) => this.far(r, next) < NEAR)) give('early', next);
     for (const r of left) this.minds[r.id].role = 'hunt';
+    // Whoever is out does nothing for now, so nobody counts on them.
+    for (const r of race.racers) if (r.bot && teamOf(r.id) === team && !this.there(r)) this.minds[r.id].role = 'hunt';
   }
 
   protected goal(r: Racer): Goal {
