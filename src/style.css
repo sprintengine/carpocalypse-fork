@@ -546,7 +546,8 @@ h1, h2, #code { font-weight: 800; text-transform: uppercase; letter-spacing: -.0
 .menu:not([data-screen="home"]) #back, .results #back { display: block; }
 #home { background: linear-gradient(80deg, rgb(38 12 4 / .86), rgb(38 12 4 / .5) 32%, transparent 58%); }
 h1 { position: absolute; left: calc(var(--edge) - 1vw); top: 9vh; width: min(150vh, 62vw); font-size: 6vw; transform: rotate(-3deg); transform-origin: 0 50%; }
-h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1.6vh rgb(38 12 4 / .55)); }
+/* It can be pressed, but it does not look like it. */
+h1 img { pointer-events: auto; -webkit-user-drag: none; -webkit-tap-highlight-color: transparent; display: block; width: 100%; height: auto; filter: drop-shadow(0 .8vh 1.6vh rgb(38 12 4 / .55)); }
 #home nav { position: absolute; left: var(--edge); bottom: var(--low); display: flex; align-items: center; gap: clamp(8px, 1.2vw, 18px); }
 #home nav .plate { font-size: clamp(19px, 4.2vh, 36px); line-height: 1.1; text-transform: uppercase; }
 .note { position: absolute; font-weight: 600; font-size: clamp(16px, 3.4vh, 26px); text-shadow: 0 1px 4px rgb(38 12 4 / .8); }

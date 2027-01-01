@@ -61,6 +61,7 @@ import { Nameplate } from './nameplate';
 import { TEXT } from './text';
 import { VoteCards, type Vote } from './vote';
 import { screenNow } from './screen';
+import { presses } from './secret';
 import { Settings } from './settings';
 import { Shots } from './shots';
 import { through, Watch } from './watch';
@@ -962,7 +963,11 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('online', () => link?.wake());
 $('#play').addEventListener('click', () => pickAlone(false));
-$('#rally').addEventListener('click', () => pickAlone(true));
+/** Nothing on the landing page says that there is a rally. Whoever presses the logo often enough finds it. */
+const knock = presses();
+$('#home h1 img').addEventListener('click', () => {
+  if (!loading() && knock(performance.now())) pickAlone(true);
+});
 /** Opens the cards for somebody alone, either those of the rally or those of all the other games. */
 function pickAlone(rally: boolean): void {
   sound.start();
