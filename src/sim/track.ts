@@ -355,7 +355,8 @@ export class Track {
   private hold(kinds: Ground[], real: boolean): Held {
     const n = this.heights.length;
     const { wild } = this.map;
-    const [grips, tops] = [new Float32Array(n).fill(wild?.grip ?? 1), new Float32Array(n).fill(wild?.top ?? 1)];
+    const apart = wild ? (real ? SURFACES[wild.on].grip : wild.grip) : 1;
+    const [grips, tops] = [new Float32Array(n).fill(apart), new Float32Array(n).fill(wild?.top ?? 1)];
     for (let k = 0; k < n; k++) {
       let [sum, grip, top] = [0, 0, 0];
       kinds.forEach((g, i) => {
@@ -367,7 +368,7 @@ export class Track {
       if (!sum) continue;
       // The ground of a road reaches some metres beyond its edge, but land that is wild begins right there.
       const out = wild ? clamp((this.edges![k] - WILD.from) / (WILD.to - WILD.from), 0, 1) : 0;
-      grips[k] = lerp(grip / sum, Math.min(grip / sum, wild?.grip ?? 1), out);
+      grips[k] = lerp(grip / sum, real ? apart : Math.min(grip / sum, apart), out);
       tops[k] = lerp(top / sum, Math.min(top / sum, wild?.top ?? 1), out);
     }
     return [grips, tops];
@@ -384,8 +385,9 @@ export class Track {
     if (this.everywhere) {
       const ground = this.map.grounds![this.everywhere];
       const { top = 1 } = ground;
-      const out = this.map.wild ? clamp((this.edgeAt(x, z) - WILD.from) / (WILD.to - WILD.from), 0, 1) : 0;
-      return { grip: lerp(real ? truth(ground) : ground.grip, this.map.wild?.grip ?? 1, out), top: lerp(top, this.map.wild?.top ?? 1, out) };
+      const { wild } = this.map;
+      const out = wild ? clamp((this.edgeAt(x, z) - WILD.from) / (WILD.to - WILD.from), 0, 1) : 0;
+      return { grip: lerp(real ? truth(ground) : ground.grip, wild ? (real ? SURFACES[wild.on].grip : wild.grip) : 1, out), top: lerp(top, wild?.top ?? 1, out) };
     }
     if (!this.plain) return { grip: 1, top: 1 };
     const [grips, tops] = real ? (this.exact ??= this.hold(Object.values(this.map.grounds!), true)) : this.plain;
@@ -402,8 +404,9 @@ export class Track {
 
   /** What a car by its parts finds here, or null where that only follows from how well it holds. */
   holdOn(x: number, y: number, z: number): Hold | null {
-    const { lies } = this.map;
+    const { lies, wild } = this.map;
     if (lies) return blend(lies(x, z, this));
+    if (wild && this.edgeAt(x, z) > (WILD.from + WILD.to) / 2 && !this.deckOn(x, y, z)) return SURFACES[wild.on];
     const on = this.groundOn(x, y, z)?.on;
     return on ? SURFACES[on] : null;
   }

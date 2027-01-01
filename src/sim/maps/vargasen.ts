@@ -65,7 +65,7 @@ export const vargasen: MapData = {
   look: 'forest',
   folds: true,
   half: stage.half,
-  wild: { grip: 0.4, top: 0.55 },
+  wild: { grip: 0.4, top: 0.55, on: 'snow' },
   net,
   grounds: {
     snow: { on: 'snow', grip: 0.5, sound: 'snow', colour: '#dfe7ee', dust: '#f4f8fc' },

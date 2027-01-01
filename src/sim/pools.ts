@@ -1,12 +1,13 @@
 import type { Puddle } from './maps/map';
+import { SURFACES } from './surfaces';
 import { WATER_Y, type Route, type Sample, type Track } from './track';
 
 /** Water on the inside of a bend. Two tyres in it are held back, and that pulls the nose round. */
 export const PUDDLE: Puddle = { name: 'Puddle', grip: 0.7, drag: 8, water: true };
 /** A shallow one, on roads that are full of them. */
 export const SHALLOW: Puddle = { name: 'Puddle', grip: 0.8, drag: 4, water: true };
-/** Grass beside the road is slippery and heavy, so the tyre on it lets go first. */
-export const GRASS: Puddle = { name: 'Grass', grip: 0.78, drag: 2 };
+/** Grass beside the road is heavy, and holds a little less than the road. */
+export const GRASS: Puddle = { name: 'Grass', grip: SURFACES.grass.grip, drag: 2 };
 /** One point along a puddle: its middle, the way across the road there, and half of its width. It gets narrow at both ends. */
 export interface Dip { x: number; z: number; lx: number; lz: number; half: number; /** 0 at both ends and 1 in the middle. */ full: number }
 export interface Pool { route: string; /** From where to where along the lap it lies. */ from: number; to: number; side: 1 | -1; dips: Dip[]; /** A circle around it. */ x: number; z: number; r: number }

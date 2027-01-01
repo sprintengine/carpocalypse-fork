@@ -65,7 +65,8 @@ const RALLIED = { grip: 2.45, keep: 0.92, peak: 1.3, traction: 0.1, lock: 0.52, 
  * swing round. The tanker is the hardest to upset, and the slowest on a straight.
  */
 const OWN: Partial<Record<VehicleKind | RallyCar, Partial<Real>>> = {
-  jeep: { hp: 1060, launch: 0.33, front: 0.4, grip: 2.9 },
+  // Its springs are hard and its weight sits low, or a quick left and right on tarmac would roll it over.
+  jeep: { hp: 1060, launch: 0.33, front: 0.4, grip: 2.9, stiff: 1.8, high: 0.45 },
   buggy: { hp: 600, launch: 0.34, front: 0.35, grip: 2.65, calm: 0.8, high: 0.45 },
   truck: { hp: 1950, launch: 0.28, front: 0.45, grip: 2.74, inertia: 1.2, high: 0.6 },
   // Its rider turns better on tyres that hold on, and this is how the player liked it best.

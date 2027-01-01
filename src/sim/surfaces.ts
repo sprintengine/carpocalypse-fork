@@ -3,7 +3,7 @@
  * of its hold it then keeps. `drag` holds the wheels back, in m/s², and `help` is the least traction control on it, from 0 to 1.
  */
 export interface Hold { grip: number; peak: number; keep: number; drag: number; help: number }
-export type SurfaceName = 'tarmac' | 'wet' | 'gravel' | 'dirt' | 'sand' | 'snow' | 'mud' | 'ice';
+export type SurfaceName = 'tarmac' | 'wet' | 'gravel' | 'dirt' | 'sand' | 'snow' | 'mud' | 'ice' | 'grass';
 /** Every surface is the same on every map, so that people know what to expect of it. */
 export const SURFACES: Record<SurfaceName, Hold> = {
   tarmac: { grip: 1, peak: 0.25, keep: 0.88, drag: 0, help: 0 },
@@ -13,6 +13,8 @@ export const SURFACES: Record<SurfaceName, Hold> = {
   sand: { grip: 0.75, peak: 0.2, keep: 0.82, drag: 0, help: 0 },
   snow: { grip: 0.8, peak: 0.22, keep: 0.87, drag: 0, help: 0 },
   mud: { grip: 0.7, peak: 0.27, keep: 0.95, drag: 0.5, help: 0 },
+  /** Beside the road. The land there slows people down by itself, so it does not have to be slippery as well. */
+  grass: { grip: 0.9, peak: 0.25, keep: 0.88, drag: 0, help: 0 },
   // Wheels spin less here than elsewhere, or nobody could steer.
   ice: { grip: 0.56, peak: 0.2, keep: 0.86, drag: 0, help: 0.5 },
 };

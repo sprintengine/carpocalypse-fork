@@ -20,6 +20,7 @@ export const LIVE: Record<SurfaceName, Hold> = {
   snow: { grip: 0.86, peak: 0.22, keep: 0.85, drag: 0, help: 0 },
   mud: { grip: 0.66, peak: 0.34, keep: 0.95, drag: 0.7, help: 0 },
   ice: { grip: 0.46, peak: 0.14, keep: 0.76, drag: 0, help: 0 },
+  grass: { ...SURFACES.grass, grip: 0.7 },
 };
 
 /**
@@ -36,7 +37,7 @@ export const PADS: Record<string, Ground & { name: string }> = {
   ice: { name: 'Ice', grip: 0.27, on: 'ice', colour: '#8fcbe6', dust: '#e6f1f8', sound: 'ice' },
 };
 /** What lies beside the road. */
-const GRASS = { grip: 0.7, top: 0.9 };
+const GRASS = { grip: 0.7, top: 0.9, on: 'grass' as const };
 
 /**
  * The way round: a long straight, and then a row of bends on each ground, with a hairpin behind every row. Rows lie `z` metres up, and go to the right and to the left by
