@@ -6,6 +6,10 @@ A map is one file here, and one line in `index.ts`. `tests/maps/forge.ts` is the
 Give a race map `skulls`, from 1 to 3, for how hard it is. A race with two skulls pays 1.5 times the points, and one with three
 pays twice as much.
 
+Give it a `cliff` as well, which people fly off when they are through: the middle of its edge, and in which direction it falls, in degrees from +z
+towards +x. The edge lies about 90 metres after the line, near the border of the map, and the road from the line to it has to miss every building.
+`tests/plunge.test.ts` checks that.
+
 ## Roads
 
 - `net.ways` are one-way stretches of road between named places. Several ways may leave from one place and go to different

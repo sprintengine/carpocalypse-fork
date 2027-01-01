@@ -58,7 +58,8 @@ test('a tree that a friend knocks over comes down on every screen', () => {
     const race = b.race!;
     const { track } = race;
     const trees = race.props.flatMap((p, i) => (woodOf(p) && p.scale < 1.3 && [3, 6, 9, 12].every((d) => Math.abs(track.heightAt(p.x, p.z - d) - p.y) < 0.6)
-      && race.props.every((q) => q === p || Math.abs(q.x - p.x) > 4 || q.z > p.z + 6 || q.z < p.z - 14) ? [i] : [])).slice(0, 6);
+      && race.props.every((q) => q === p || Math.abs(q.x - p.x) > 4 || q.z > p.z + 6 || q.z < p.z - 14) ? [i] : [])).slice(0, 10);
+    // Now and then a hard hit puts them back on the road before the next tree, so there are more trees than it takes.
     const v = race.racers[b.you].vehicle;
     b.thumbs = (r) => Object.assign(r.controls, { throttle: 0, brake: 0, steer: 0 });
     let fell = 0;

@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { clamp, noise, rng, smoothstep } from './noise';
+import { cliffAt, GULLY, LAND, ROAD, stepAt, type Chasm } from './chasm';
+import { clamp, lerp, rng, smoothstep } from './noise';
 import { rockPoints, ROCK_VARIANTS } from './props';
 import { len, mul, rotate, sub, v3, type Q4, type V3 } from './vec';
 import { G_WORLD, type Spec } from './vehicle';
@@ -14,58 +15,12 @@ export interface Leap {
   turn: number;
 }
 
-/** Behind the finish line the road goes on for this many metres, and then there is nothing. */
-export const RUNWAY = 42;
-/** Half as wide as that road. */
-export const ROAD = 8;
-/** The shape of the cliff. The first drop is a wall. Then walls and ledges follow each other, and at the bottom lie the stones that fell off it. */
-const FIRST = { long: 5, deep: 24 };
-const STEP = { ledge: 10.5, falls: 4.5, wall: 4, deep: 8.5 };
-const STEPS = { from: 5, to: 185 };
-/** After that the land rises again, so that nobody rolls on for ever. */
-const SCREE = { to: 300, slope: 0.3, rise: 0.25 };
-/** From here on the sides rise, so that nobody tumbles out of the picture. */
-const GULLY = 34;
-/** The land that the physics knows, and how far its corners are apart, in metres. */
-export const LAND = { half: 72, from: -57.6, to: 420, cell: 2.4 };
-
-/** How deep the land lies `z` metres after the edge, without anything rough about it. */
-function profile(z: number): number {
-  if (z <= 0) return 0;
-  let y = -FIRST.deep * smoothstep(0, FIRST.long, z);
-  const long = STEP.ledge + STEP.wall;
-  const on = clamp(z, STEPS.from, STEPS.to) - STEPS.from;
-  const n = Math.floor(on / long);
-  const rest = on - n * long;
-  y -= n * (STEP.falls + STEP.deep) + STEP.falls * Math.min(1, rest / STEP.ledge) + STEP.deep * smoothstep(0, STEP.wall, rest - STEP.ledge);
-  return y - (clamp(z, STEPS.to, SCREE.to) - STEPS.to) * SCREE.slope + Math.max(0, z - SCREE.to - 20) * SCREE.rise;
-}
-
-/** The height of the cliff. The edge is at z = 0, and the road on top of it at y = 0. */
-export function cliffAt(x: number, z: number): number {
-  const wide = Math.abs(x);
-  // The edge is straight where the road ends, and ragged beside it.
-  const beside = smoothstep(ROAD, ROAD + 8, wide);
-  const down = smoothstep(4, 20, z);
-  const at = z + (noise(x * 0.06 + 3, z * 0.012) * 7 + noise(x * 0.19, 7.3) * 2.2) * Math.max(beside * 0.8, down);
-  let y = profile(at);
-  const rough = Math.max(down, beside * 0.6);
-  y += (noise(x * 0.14 + 11, z * 0.14) * 1.9 + noise(x * 0.31, z * 0.31 + 5) * 1.1) * rough;
-  // The walls of the gully, which never get much higher than the road.
-  const side = Math.max(0, wide - GULLY - noise(z * 0.035, x > 0 ? 2.5 : 8.5) * 7);
-  const wall = side * 1.15 + noise(x * 0.1, z * 0.1 + 40) * Math.min(6, side * 0.5);
-  if (side) y = Math.min(y + wall, Math.max(y, noise(x * 0.05, z * 0.03) * 7 - z * 0.12 + 2));
-  if (z < 4) y += beside * smoothstep(4, -3, z) * (1.5 + Math.max(0, wide - ROAD - 4) * 0.22 + noise(x * 0.2, z * 0.2) * 1.4);
-  // The same number on every computer, whatever it makes of the last digits.
-  return Math.round(y * 64) / 64;
-}
-
 export interface Stone extends V3 { size: number; variant: number; turn: Q4 }
 /** The boulders on the ledges and at the bottom. */
 export const STONES: readonly Stone[] = (() => {
   const r = rng(77);
-  return Array.from({ length: 130 }, () => {
-    const z = 14 + r() ** 0.85 * 300;
+  return Array.from({ length: 90 }, () => {
+    const z = 14 + r() ** 0.85 * 190;
     const x = (r() * 2 - 1) * (GULLY + 4);
     const size = Math.round((0.9 + r() ** 3 * 3.4) * 64) / 64;
     // Exact numbers again: a turn about the upright axis, out of a square root and not out of a sine.
@@ -135,7 +90,7 @@ export function gorge(): RAPIER.World {
   const { points, corners } = landOf();
   world.createCollider(RAPIER.ColliderDesc.trimesh(points, corners).setFriction(0.75).setRestitution(0.2).setCollisionGroups(G_WORLD));
   // Nobody sees these walls, and hardly anybody gets to them.
-  for (const side of [-1, 1]) world.createCollider(RAPIER.ColliderDesc.cuboid(1, 300, 400).setTranslation(side * (LAND.half - 6), 0, 200).setCollisionGroups(G_WORLD));
+  for (const side of [-1, 1]) world.createCollider(RAPIER.ColliderDesc.cuboid(1, 300, 400).setTranslation(side * (LAND.half - 4), 0, 200).setCollisionGroups(G_WORLD));
   for (const s of STONES) {
     const hull = RAPIER.ColliderDesc.convexHull(rockPoints(s.variant).map((n) => Math.round(n * s.size * 256) / 256));
     if (hull) world.createCollider(hull.setTranslation(s.x, s.y, s.z).setRotation(s.turn).setFriction(0.5).setRestitution(0.3).setCollisionGroups(G_WORLD));
@@ -151,6 +106,9 @@ export class Fall {
   /** How long it took to the edge, in seconds. */
   readonly edge: number;
   readonly over: number;
+  /** How fast they come over the line, and how many metres later the edge is. */
+  private readonly from: number;
+  private readonly long: number;
   /** How far from the edge it has come to lie, in metres, or null while it still falls. */
   metres: number | null = null;
   private world: RAPIER.World | null;
@@ -161,18 +119,20 @@ export class Fall {
   private readonly high: number;
 
   /** `seed` is that of the race, so that the same leap does not always end in the same way. */
-  constructor(readonly leap: Leap, readonly shape: Body, seed: number, id: number) {
+  constructor(readonly leap: Leap, readonly shape: Body, seed: number, id: number, private readonly chasm: Chasm) {
     const r = rng(seed * 31 + id * 7919 + 5);
     this.over = Math.round(overEdge(leap.speed) * 64) / 64;
-    this.edge = RUNWAY / this.over;
+    // Everybody gets to the edge, also whoever only just rolls over the line.
+    this.from = Math.max(9, leap.speed);
+    this.long = chasm.long;
+    this.edge = (2 * this.long) / (this.from + this.over);
     this.high = shape.wheelR - shape.wheelY;
     // Whoever slides over the line goes on to the side.
     this.dx = Math.round(clamp(leap.turn, -0.5, 0.5) * 0.3 * this.over * 64) / 64;
     this.x0 = Math.round(clamp(leap.lane, -1, 1) * (ROAD - 2) * 64) / 64;
-    const x = clamp(this.x0 + this.dx * this.edge, -ROAD + 1, ROAD - 1);
     const world = (this.world = gorge());
     const turn = (): number => Math.round((r() * 2 - 1) * 64) / 64;
-    this.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, this.high, 0).setLinvel(this.dx, 1.5, this.over)
+    this.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(this.x0, this.high, 0).setLinvel(this.dx, 1.5, this.over)
       .setAngvel(v3(0.55 + turn() * 0.45, turn() * 0.5, turn() * 0.9)).setLinearDamping(0.02).setAngularDamping(0.25).setCcdEnabled(true).setCanSleep(false));
     const { half } = shape;
     // Rounded corners roll on where sharp ones would dig in.
@@ -232,10 +192,16 @@ export class Fall {
   /** Where it is, `t` seconds after it came over the line. What is not worked out yet looks like the last that is. */
   at(t: number, p: V3, q: Q4): void {
     if (t < this.edge || !this.path.length) {
-      const d = Math.min(t, this.edge);
-      const yaw = Math.atan2(this.dx, this.over);
-      Object.assign(p, { x: clamp(this.x0 + this.dx * d, -ROAD + 1, ROAD - 1), y: this.high, z: d * this.over - RUNWAY });
-      Object.assign(q, { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
+      const s = clamp(t, 0, this.edge);
+      const d = s * this.from + ((this.over - this.from) * s * s) / (2 * this.edge);
+      const on = stepAt(this.chasm, d);
+      const k = smoothstep(0, 1, d / this.long);
+      // They come from where they were on the road, pointing wherever they pointed.
+      const side = lerp(clamp(this.leap.lane, -1, 1) * this.chasm.half, this.x0, k);
+      const yaw = on.yaw + clamp(this.leap.turn, -1, 1) * (1 - Math.min(1, d / 30)) ** 2;
+      Object.assign(p, { x: on.x + Math.cos(on.yaw) * side, y: on.y + this.high, z: on.z - Math.sin(on.yaw) * side });
+      const [a, b, e, f] = [Math.sin(yaw / 2), Math.cos(yaw / 2), Math.sin(-on.pitch / 2), Math.cos(on.pitch / 2)];
+      Object.assign(q, { x: b * e, y: a * f, z: -a * e, w: b * f });
       return;
     }
     const { path } = this;
@@ -255,7 +221,11 @@ export class Fall {
   speedAt(t: number): V3 {
     const { path } = this;
     const i = Math.round((t - this.edge) / DT);
-    if (i < 1 || path.length < 14) return v3(this.dx, 0, this.over);
+    if (i < 1 || path.length < 14) {
+      const k = clamp(t / this.edge, 0, 1);
+      const [v, { yaw }] = [lerp(this.from, this.over, k), stepAt(this.chasm, k * this.long)];
+      return v3(Math.sin(yaw) * v, 0, Math.cos(yaw) * v);
+    }
     const k = Math.min(i, path.length / 7 - 1) * 7;
     return mul(sub(v3(path[k], path[k + 1], path[k + 2]), v3(path[k - 7], path[k - 6], path[k - 5])), 1 / DT);
   }
@@ -265,9 +235,4 @@ export class Fall {
     this.world?.free();
     this.world = null;
   }
-}
-
-/** Nobody got further than these, in their order, out of everybody whose fall is over. */
-export function furthest<T extends { metres: number | null }>(falls: readonly T[]): T[] {
-  return falls.filter((f) => f.metres !== null).sort((a, b) => b.metres! - a.metres!);
 }

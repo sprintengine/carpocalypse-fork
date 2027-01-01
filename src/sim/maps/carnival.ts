@@ -80,6 +80,7 @@ export const carnival: MapData = {
   main: { points: [], half: MAIN },
   branches: [],
   river: [],
+  cliff: [-185, 280, 12],
   startS: START,
   land: carnivalLand,
   // Grass grows beside the roads, and the bank of the pond is wet.

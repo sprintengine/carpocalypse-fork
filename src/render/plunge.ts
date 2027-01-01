@@ -1,106 +1,127 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BOX, chasmAt, cliffAt, LAND, ROAD, toWorld, type Chasm } from '../sim/chasm';
 import type { MapId } from '../sim/maps';
-import { cliffAt, LAND, landOf, ROAD, RUNWAY, STONES } from '../sim/plunge';
+import { lerp, smoothstep } from '../sim/noise';
+import { STONES } from '../sim/plunge';
 import { ROCK_VARIANTS } from '../sim/props';
+import type { Track } from '../sim/track';
 import { Kit } from './kit';
-import { boulderGeometry, mesaGeometry, rockMaterial, type Stone, withLight } from './rock';
+import { boulderGeometry, rockMaterial, type Stone, withLight } from './rock';
 
-/** So many metres above the middle of the map the edge of the cliff is. The map itself is out of sight meanwhile. */
-export const UP = 320;
-/** The valley at the foot of the cliff. */
-export const VALLEY = UP - 207;
-
-/** Every map has the cliff out of its own stone, with its own road on top: the stone, the road and the dust. */
-const LOOKS: Partial<Record<MapId, [stone: Stone, road: string, dust: string]>> = {
-  snowpark: ['snow', '#d5dfe8', '#e8eef2'], cauldron: ['basalt', '#3a3432', '#6b625c'], jungle: ['damp', '#6a5138', '#a08a66'],
-  stormcoast: ['wet', '#4a4a4c', '#8d8a84'], carnival: ['wet', '#4b4650', '#8d8794'], runaway: ['mesa', '#a85f38', '#d99a68'],
+/** Every map has the cliff out of its own stone. With it goes the colour of the dust, and how high the land is around the map, where that is not as high as the cliff. On a dark map the stone is lighter, or nobody would see the cars in front of it. */
+const LOOKS: Partial<Record<MapId, [stone: Stone, dust: string, floor?: number, light?: number]>> = {
+  canyon: ['sand', '#dcae7c', -13], snowpark: ['snow', '#e8eef2'], cauldron: ['basalt', '#6b625c', undefined, 2.4], jungle: ['damp', '#a08a66'],
+  stormcoast: ['wet', '#8d8a84', -5, 1.9], carnival: ['wet', '#8d8794', undefined, 2.2], runaway: ['mesa', '#d99a68'],
 };
-const USUAL: [Stone, string, string] = ['sand', '#b9764a', '#dcae7c'];
-export const dustOf = (id: MapId): string => (LOOKS[id] ?? USUAL)[2];
+const USUAL: [Stone, string] = ['sand', '#dcae7c'];
+export const dustOf = (id: MapId): string => (LOOKS[id] ?? USUAL)[1];
+
+const f2 = (n: number): string => n.toFixed(4);
+/** True in a shader where the sea or a plain would lie over the cliff. */
+export const holeGlsl = (c: Chasm | null): string => (c ? `bool gone(vec2 p){ vec2 d = p - vec2(${f2(c.at.x)}, ${f2(c.at.z)}), q = vec2(d.x * ${f2(c.cos)} - d.y * ${f2(c.sin)}, d.x * ${f2(c.sin)} + d.y * ${f2(c.cos)}); return q.y > 1.0 && q.y < ${BOX.long.toFixed(1)} && abs(q.x) < ${BOX.half.toFixed(1)}; }` : 'bool gone(vec2 p){ return false; }');
+/** Cuts the cliff out of a plain that reaches under the map. */
+export function holed(mat: THREE.Material, c: Chasm): void {
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vAt;\n${holeGlsl(c)}`).replace('#include <color_fragment>', '#include <color_fragment>\nif (gone(vAt)) discard;');
+  };
+}
 
 /** How light a place is: deep in a fold of the rock there is less sky. */
-const lightAt = (x: number, y: number, z: number): number => {
+const lightAt = (y: number, x: number, z: number): number => {
   const d = 3;
   const around = (cliffAt(x + d, z) + cliffAt(x - d, z) + cliffAt(x, z + d) + cliffAt(x, z - d)) / 4;
   return Math.min(1.06, Math.max(0.5, 0.98 + (y - around) * 0.11));
 };
 
-function sheet(points: Float32Array | number[], corners: Uint32Array | number[]): THREE.BufferGeometry {
-  const g = new THREE.BufferGeometry();
+/** A sheet over a part of the land, in the coordinates of the cliff. `at` says how high it is, and `on` which squares there are. */
+function sheet(light: number, from: [number, number], to: [number, number], cell: number, at: (a: number, b: number) => number, on: (a: number, b: number) => boolean): THREE.BufferGeometry {
+  const [nx, nz] = [Math.round((to[0] - from[0]) / cell), Math.round((to[1] - from[1]) / cell)];
+  const points = new Float32Array((nx + 1) * (nz + 1) * 3);
   const colours = new Float32Array(points.length);
-  for (let i = 0; i < points.length; i += 3) colours.fill(lightAt(points[i], points[i + 1], points[i + 2]), i, i + 3);
-  g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(points), 3));
+  const corners: number[] = [];
+  let p = 0;
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const [a, b] = [from[0] + i * cell, from[1] + j * cell];
+    const y = at(a, b);
+    points.set([a, y, b], p);
+    colours.fill(b > 0 && y < cliffAt(a, b) + 0.5 ? lightAt(y, a, b) * light : 0.95, p, p + 3);
+    p += 3;
+    if (i === nx || j === nz || !on(a + cell / 2, b + cell / 2)) continue;
+    const k = j * (nx + 1) + i;
+    corners.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(points, 3));
   g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-  g.setIndex(new THREE.BufferAttribute(Uint32Array.from(corners), 1));
+  g.setIndex(corners);
   g.computeVertexNormals();
   return g;
 }
 
-/** The land around the part that cars can hit. It is coarser, and dips below that part where the two meet, so that no gap shows. */
-function beyond(phone: boolean): THREE.BufferGeometry {
-  const cell = phone ? 14.4 : 9.6;
-  const [wide, from, to] = [Math.ceil(430 / cell) * cell, -Math.ceil(170 / cell) * cell, Math.ceil(1000 / cell) * cell];
-  const points: number[] = [];
-  const corners: number[] = [];
-  const nx = Math.round((2 * wide) / cell);
-  const nz = Math.round((to - from) / cell);
-  const inside = (x: number, z: number, by: number): boolean => Math.abs(x) < LAND.half - by && z > LAND.from + by && z < LAND.to - by;
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const [x, z] = [i * cell - wide, from + j * cell];
-    points.push(x, cliffAt(x, z) - (inside(x, z, 0) ? 5 : 0), z);
-    if (i === nx || j === nz || inside(x + cell / 2, z + cell / 2, cell * 1.5)) continue;
-    const a = j * (nx + 1) + i;
-    corners.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2);
-  }
-  return sheet(points, corners);
-}
-
-/** The cliff behind the finish line, with the line itself. Nothing on it moves. */
-export function buildGorge(id: MapId, phone: boolean): THREE.Group {
+/** The cliff behind the finish line, and the land around it that lies outside of the map. Nothing of it moves. */
+export function buildGorge(id: MapId, track: Track, c: Chasm, phone: boolean): THREE.Group {
   const group = new THREE.Group();
-  group.position.y = UP;
-  const [stone, road] = LOOKS[id] ?? USUAL;
-  const material = rockMaterial(1, false, stone);
-  const { points, corners } = landOf();
-  const far = [[-330, 620, 150, 210], [210, 760, 190, 260], [-60, 980, 230, 190], [480, 520, 140, 230], [-560, 860, 220, 280]].map(([x, z, wide, high], i) =>
-    mesaGeometry(i + 3, phone ? 24 : 56).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, VALLEY - UP - 6, z), new THREE.Quaternion(), new THREE.Vector3(wide, high, wide))));
-  for (const g of [sheet(points, corners), beyond(phone), mergeGeometries(far)]) {
-    const mesh = new THREE.Mesh(g, material);
+  group.position.copy(c.at as THREE.Vector3);
+  group.rotation.y = c.yaw;
+  const [stone, , floor, light = 1] = LOOKS[id] ?? USUAL;
+  const { halfX, halfZ } = track.world;
+  /** How far outside of the map a place is. */
+  const out = (x: number, z: number): number => Math.max(Math.abs(x) - halfX, Math.abs(z) - halfZ);
+  /** How high the land is there, seen from the edge of the cliff. Outside, the map goes on as it is at its border and then levels off. */
+  const high = (a: number, b: number): number => {
+    const [x, z] = toWorld(c, a, b);
+    const border = track.heightAt(Math.max(-halfX, Math.min(halfX, x)), Math.max(-halfZ, Math.min(halfZ, z)));
+    const land = out(x, z) <= 0 ? border : lerp(border, floor ?? c.at.y - 4, smoothstep(0, 110, Math.hypot(Math.max(0, Math.abs(x) - halfX), Math.max(0, Math.abs(z) - halfZ))));
+    return chasmAt(c, x, z, land) - c.at.y;
+  };
+  const inside = (a: number, b: number, by: number): boolean => out(...toWorld(c, a, b)) < -by;
+  const wide = BOX.half - 4;
+  const [fine, coarse] = [LAND.cell, phone ? 16 : 9.6];
+  const near = (a: number, b: number, by = 0): boolean => Math.abs(a) < wide - by && b > by && b < LAND.to - by;
+  const mat = rockMaterial(1, false, stone);
+  // The rock begins exactly where the land and the road to the edge end.
+  const rim = Array.from({ length: Math.round((wide * 2) / fine) + 1 }, (_, i) => {
+    const [x, z] = toWorld(c, i * fine - wide, 0);
+    return out(x, z) <= 0 ? track.heightAt(x, z) - c.at.y : null;
+  });
+  const geos = track.before(() => [
+    // Inside of the map only the cliff itself, because the ground beside it is there already.
+    sheet(light, [-wide, 0], [wide, LAND.to], fine, (a, b) => (b <= 0 ? rim[Math.round((a + wide) / fine)] : null) ?? high(a, b), (a, b) => !inside(a, b, 2) || cliffAt(a, b) < high(a, b) + 0.4),
+    sheet(light, [-480, -240], [480, 768], coarse, (a, b) => high(a, b) - (near(a, b) ? 6 : inside(a, b, 0) ? 1.5 : 0), (a, b) => (!inside(a, b, coarse) || (b > 0 && cliffAt(a, b) < high(a, b) + 2)) && !near(a, b, coarse) && !(inside(a, b, 0) && Math.abs(a) < wide - coarse && b < coarse * 2)),
+  ]);
+  for (const g of geos) {
+    const mesh = new THREE.Mesh(g, mat);
     mesh.receiveShadow = true;
     mesh.castShadow = !phone;
     group.add(mesh);
   }
   for (let v = 0; v < ROCK_VARIANTS; v++) {
     const list = STONES.filter((s) => s.variant === v);
-    const mesh = new THREE.InstancedMesh(withLight(boulderGeometry(v, phone), list.flatMap(() => [1, 0.9])), rockMaterial(1, false, stone), list.length);
+    if (!list.length) continue;
+    const mesh = new THREE.InstancedMesh(withLight(boulderGeometry(v, phone), list.flatMap(() => [light, light * 0.9])), rockMaterial(1, false, stone), list.length);
     list.forEach((s, i) => mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y, s.z), new THREE.Quaternion(s.turn.x, s.turn.y, s.turn.z, s.turn.w), new THREE.Vector3(s.size, s.size, s.size))));
     mesh.castShadow = !phone;
     mesh.receiveShadow = true;
     mesh.computeBoundingSphere();
     group.add(mesh);
   }
-  // The road, the arch over the finish line, and the last that is left of a fence.
+  // Posts on both sides of the road to the edge, where no other road is, and what is left of a fence at its end.
   const k = new Kit();
-  const long = 170;
-  const way = new THREE.BoxGeometry(ROAD * 2, 0.5, long).translate(0, -0.2, -long / 2 - 0.1);
-  const tone = new THREE.Color(road);
-  way.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: way.attributes.position.count * 3 }, (_, i) => tone.toArray()[i % 3] * 1.5), 3));
-  const ground = new THREE.Mesh(way, material);
-  ground.receiveShadow = true;
-  group.add(ground);
-  for (const x of [-ROAD, ROAD]) {
-    k.box([0.9, 7.2, 0.9], [x, 3.2, -RUNWAY], '#8a5630', 'matte', [0, 0, 0], 0.1);
-    k.box([1.3, 0.7, 1.3], [x, 0.2, -RUNWAY], '#6d4124');
-    for (let z = -5; z > -RUNWAY; z -= 9) k.box([0.22, 1.2, 0.22], [x, 0.5, z], z % 2 ? '#e8352c' : '#fbf6ec', 'matte', [0, 0, x * 0.03], 0.03);
-    k.box([2.6, 0.24, 0.16], [x * 0.92, 0.95, -0.7], '#e8352c', 'matte', [0, x * 0.05, x * 0.05], 0.03);
-  }
-  const n = 24;
-  for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) {
-    const t = (i + 0.5) / n;
-    k.box([(ROAD * 2) / n + 0.02, 0.74, 0.5], [(t * 2 - 1) * ROAD, 6.4 + Math.sin(t * Math.PI) * 1.7 + j * 0.72, -RUNWAY], (i + j) % 2 ? '#2b2a2b' : '#fbf6ec', 'paint', [0, 0, 0], 0.02);
-  }
-  for (let i = 0; i < ROAD * 2 - 1; i++) for (let j = 0; j < 2; j++) k.box([1, 0.04, 1], [i - ROAD + 1, 0.06, j - 0.5 - RUNWAY], (i + j) % 2 ? '#2b2a2b' : '#fbf6ec', 'matte', [0, 0, 0], 0.01);
+  let last = -9;
+  c.way.forEach((s) => {
+    if (s.d - last < 9 || s.d > c.long - 2) return;
+    const [dx, dz] = [Math.cos(s.yaw), -Math.sin(s.yaw)];
+    for (const side of [-1, 1]) {
+      const [a, b] = [s.x + dx * side * (ROAD + 0.8), s.z + dz * side * (ROAD + 0.8)];
+      const [x, z] = toWorld(c, a, b);
+      if (out(x, z) < 0 && !clearAt(track, x, z)) continue;
+      const y = out(x, z) < 0 ? track.heightAt(x, z) - c.at.y : s.y;
+      k.box([0.24, 1.3, 0.24], [a, y + 0.5, b], Math.round(s.d / 9) % 2 ? '#e8352c' : '#fbf6ec', 'matte', [0, s.yaw, side * 0.04], 0.03);
+    }
+    last = s.d;
+  });
+  for (const side of [-1, 1]) k.box([2.6, 0.24, 0.16], [side * ROAD * 0.92, 0.95, -0.7], '#e8352c', 'matte', [0, side * 0.4, side * 0.4], 0.03);
   group.add(k.build());
   group.traverse((o) => {
     o.updateMatrix();
@@ -108,3 +129,29 @@ export function buildGorge(id: MapId, phone: boolean): THREE.Group {
   });
   return group;
 }
+
+/** Whether a place is clear of every road that people race on. */
+export const clearAt = (track: Track, x: number, z: number, by = 1): boolean => track.routes.every((r) => r.samples.every((p) => !p.solid || Math.hypot(p.x - x, p.z - z) > p.half + by));
+
+/** A bar across the road to the edge. It is down until somebody is on their last lap, so that nobody takes the wrong road before. */
+export function buildBar(track: Track, c: Chasm): THREE.Group | null {
+  const at = c.way.find((s) => [-1, 0, 1].every((i) => {
+    const [x, z] = toWorld(c, s.x + Math.cos(s.yaw) * i * ROAD, s.z - Math.sin(s.yaw) * i * ROAD);
+    return clearAt(track, x, z, 2);
+  }));
+  if (!at || !track.round) return null;
+  const k = new Kit();
+  const n = 9;
+  for (let i = 0; i < n; i++) k.box([(ROAD * 2 + 2) / n, 0.5, 0.16], [((i + 0.5) / n * 2 - 1) * (ROAD + 1), 1.15, 0], i % 2 ? '#fbf6ec' : '#e8352c', 'matte', [0, 0, 0], 0.02);
+  for (const x of [-ROAD - 1, 0, ROAD + 1]) k.box([0.3, 1.7, 0.3], [x, 0.7, 0.2], '#3a3a3c', 'matte', [0, 0, 0], 0.03);
+  const bar = k.build();
+  const [x, z] = toWorld(c, at.x, at.z);
+  bar.position.set(x, track.heightAt(x, z), z);
+  bar.rotation.y = c.yaw + at.yaw;
+  return bar;
+}
+
+export const posed = (c: Chasm): { place: (p: THREE.Vector3) => THREE.Vector3; turn: THREE.Quaternion } => {
+  const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw);
+  return { turn, place: (p) => p.applyQuaternion(turn).add(c.at as THREE.Vector3) };
+};

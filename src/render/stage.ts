@@ -21,6 +21,7 @@ import { dunesAir, dunesGround, dunesSky, dunesStacks, dunesThings, SAND } from 
 import { FROST, frostGround, frostWater } from './frost';
 import { canopy, type Felled, JUNGLE, jungleGeometry, jungleSky, jungleSoil, jungleThings, MURKY, UNDERGROWTH } from './jungle';
 import { rallyGeometry, roadKinds, WINTER, winterGround, winterSky } from './rally';
+import { buildBar, buildGorge } from './plunge';
 import { buildLava, buildPlainSky, PLAIN_HAZE, plainGround, plainPiste } from './plain';
 import type { View } from './level';
 import { roofShade } from './roadside';
@@ -81,6 +82,8 @@ export interface Stage {
   foot: V3 | null;
   /** Gets the ground around a place ready at once, for when the camera jumps there. */
   arrive: (eye: THREE.Vector3) => void;
+  /** The bar across the road to the cliff behind the finish line, on a map with laps. Whoever shows a race takes it away in time. */
+  bar: THREE.Group | null;
   /** Puts the sky around a place. */
   around: (eye: THREE.Vector3) => void;
   tick: (t: number, dt: number, camera: THREE.Camera) => void;
@@ -135,7 +138,8 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   /** The fair at night. */
   const fair = track.map.look === 'carnival';
   const shade = new Shade(track, cliffs, jungle ? canopy(track, props) : scrap ? scrapShade(track, props) : coast ? coastShade(track) : fair ? roofShade(track, ROOFS) : rails ? runawayShade(track) : sand?.roof);
-  const bed = groundPicture(track);
+  // No river runs into the cliff behind the finish line.
+  const bed = track.before(() => groundPicture(track));
   /** The red canyon with the hot springs. It looks like the first map, but it is made of ways. */
   const gulch = track.map.arena?.look === 'gulch';
   const long = !!MAPS[id].net && !gulch;
@@ -168,6 +172,9 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   if (arena) group.add(arena.group);
   const parts = jungle ? forest() : gulch ? canyon(false) : long ? wide() : canyon();
   group.add(...parts.add);
+  if (track.chasm) group.add(buildGorge(id, track, track.chasm, phone));
+  const bar = track.chasm && buildBar(track, track.chasm);
+  if (bar) group.add(bar);
   // Only the cars by their parts feel the puddles, so nobody else sees them.
   const pools = poolMeshes(track, track.pools.map((p) => p.dips));
   if (pools.length) group.add(...pools);
@@ -179,7 +186,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   });
 
   function canyon(river = true): { add: THREE.Object3D[]; small: THREE.Object3D[]; water: Stage['water']; around: Stage['around']; sky: THREE.Group; foot: V3 | null; arrive: Stage['arrive']; tick: (t: number, camera: THREE.Camera) => void; fell?: Stage['fell']; timed?: Stage['timed']; bump?: Stage['bump']; turf?: Turf | null } {
-    const sky = buildSky();
+    const sky = buildSky(true, track);
     const water = river ? buildWater(track, cliffs, props, shade, bed) : null;
     const dressing = river ? buildDressing(track) : null;
     const clutter = buildClutter(track, phone ? 5000 : grand ? 26000 : 14000, view.small, lush);
@@ -265,7 +272,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   const clear = jungle ? Math.min(1.2, view.clear) : view.clear;
   air.fog = [air.fog[0] * clear, air.fog[1] * clear];
   return {
-    id, track, props, shade, fx, group, scenery, woods, sky: parts.sky, air, foot: parts.foot, arrive: parts.arrive, around: parts.around,
+    id, track, bar, props, shade, fx, group, scenery, woods, sky: parts.sky, air, foot: parts.foot, arrive: parts.arrive, around: parts.around,
     small: [...parts.small, strips.group, fx.mesh], water: parts.water, fell: parts.fell, bump: parts.bump, landed,
     topple: (i, vel) => {
       const p = props[i];
