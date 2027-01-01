@@ -3,6 +3,8 @@ import { beforeAll, expect, test } from 'vitest';
 import { DT, initPhysics } from '../src/sim/race';
 import type { Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
+import { realOf, THROWN_RIDDEN, weightOf } from '../src/sim/real';
+import { SLIDES } from '../src/sim/slide';
 import { G_WORLD, GRAVITY, KINDS, Vehicle, type VehicleKind } from '../src/sim/vehicle';
 
 beforeAll(initPhysics);
@@ -254,4 +256,44 @@ test.each(CARS)('a %s earns a clean exit without the handbrake too, because a ph
   go(2.6, () => ({ steer: -1 }));
   go(1.2, () => ({ steer: 0 }));
   expect(won).toEqual(['exit']);
+});
+
+/** A vehicle of the races, which holds its bends until the handbrake throws it. */
+function thrower(kind: VehicleKind, fast: number): ReturnType<typeof alone> {
+  const one = alone(kind, fast);
+  const bike = kind === 'bike';
+  const real = realOf(kind, 'rally', 'handbrake');
+  Object.assign(one.v, { real, slide: SLIDES.handbrake, ride: bike ? THROWN_RIDDEN : null, pro: !bike, racing: true, weight: weightOf(real, one.v.spec.grip, bike) });
+  one.go(0.3);
+  return one;
+}
+
+test.each(KINDS)('a tap on the handbrake with the gas on flings the back of a %s out, the gas holds it there, and nothing else does', (kind) => {
+  const turns = { steer: -1, throttle: 1 };
+  const held = thrower(kind, 22);
+  let most = 0;
+  held.go(3, () => ((most = Math.max(most, held.out())), turns));
+  expect(most).toBeLessThan(0.33);
+  expect(held.v.up.y).toBeGreaterThan(0.9);
+
+  const thrown = thrower(kind, 22);
+  thrown.go(0.2, () => ({ ...turns, handbrake: true }));
+  thrown.go(0.8, () => ({ ...turns, handbrake: false }));
+  let [least, furthest] = [9, 0];
+  thrown.go(1.5, () => {
+    [least, furthest] = [Math.min(least, thrown.out()), Math.max(furthest, thrown.out())];
+    return turns;
+  });
+  expect(least).toBeGreaterThan(0.45);
+  expect(furthest).toBeLessThan(1);
+  expect(thrown.pace()).toBeGreaterThan(kind === 'bike' ? 12 : 20);
+  // It comes straight once the wheel is.
+  thrown.go(1.2, () => ({ steer: 0 }));
+  expect(Math.abs(thrown.out())).toBeLessThan(0.1);
+
+  // Without gas nothing flings it.
+  const idle = thrower(kind, 22);
+  idle.go(0.5, () => ({ throttle: 0, steer: 0 }));
+  idle.go(0.2, () => ({ throttle: 0, steer: -1, handbrake: true }));
+  expect(idle.v.thrown).toBe(0);
 });

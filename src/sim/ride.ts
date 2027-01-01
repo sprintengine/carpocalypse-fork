@@ -29,6 +29,9 @@ export interface Ride {
   follow: number;
 }
 
+/** One who rides another way once the handbrake, with a foot on the gas, has thrown the back out, until the bike is straight again. */
+export type Thrown = Ride & { thrown?: Ride };
+
 /** From this `nose` on, nobody holds it. */
 export const FREE = 4;
 
