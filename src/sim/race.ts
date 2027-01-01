@@ -298,7 +298,7 @@ const STUCK = { times: 3, within: 20, near: 70, on: 60 };
 const DRIFTS = { ...SLIDES.today, pays: SLIDES.dirt.pays };
 
 /** How much weaker the cars of the bots are on each level. */
-const HANDICAP: Record<Bite, number> = { easy: 0, medium: 0, hard: 0.75, carnage: 0 };
+export const HANDICAP: Record<Bite, number> = { easy: 0, medium: 0, hard: 0.75, carnage: 0 };
 
 /** One whole race. It has no browser code, so the same class can run on a server. */
 export class Race {
@@ -1171,6 +1171,7 @@ export class Race {
         const v = r.vehicle;
         const real = weakened(v.car ?? v.kind, this.weak(r));
         v.racing = true;
+        v.arena = !!this.contest;
         v.pro = v.kind !== 'bike';
         v.ride = v.pro ? null : RALLY_RIDDEN;
         if (v.real !== real) [v.real, v.slide, v.weight] = [real, DRIFTS, weightOf(real, specNow(real, v.spec).grip, !v.pro)];

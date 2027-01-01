@@ -6,7 +6,7 @@ import { BARRELS, MOVES, OTHERS, RING, SLAM, waits } from '../src/sim/moves';
 import { DT, initPhysics, Race } from '../src/sim/race';
 import { raced } from '../src/sim/real';
 import { len } from '../src/sim/vec';
-import { KINDS, RACING, SPECS, type VehicleKind } from '../src/sim/vehicle';
+import { KINDS, RACING, type VehicleKind } from '../src/sim/vehicle';
 import { STATS, stats } from '../src/stats';
 import { pair } from './pair';
 
@@ -53,7 +53,7 @@ test('no add-on only has a good side as far as the bars show it, and none raises
 });
 
 test('the bars of the garage follow the numbers that the vehicles drive with', () => {
-  for (const [mode, specs] of [['race', (k: VehicleKind) => raced(k).top], ['test', (k: VehicleKind) => RACING[k].vmax], ['flags', (k: VehicleKind) => SPECS[k].vmax]] as const) {
+  for (const [mode, specs] of [['race', (k: VehicleKind) => raced(k).top], ['test', (k: VehicleKind) => RACING[k].vmax], ['flags', (k: VehicleKind) => raced(k).top]] as const) {
     const order = (of: (k: VehicleKind) => number): VehicleKind[] => [...KINDS].sort((a, b) => of(a) - of(b));
     expect(order((k) => stats(k, {}, mode).speed)).toEqual(order(specs));
   }
