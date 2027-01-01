@@ -128,10 +128,10 @@ function assemble(kind: VehicleKind, colour: number, { tyres, move: _, pit: __, 
   const root = new THREE.Group();
   const dirt = { value: 0.15 };
   const ill = { value: 0 };
-  const cover = caked();
   const tilt = new THREE.Group();
   root.add(tilt);
   const s = rally ? RALLY[rally] : specOf(kind, isChopper(gear.frame));
+  const cover = caked(s.half.z, s.boxY - s.half.y);
   // With the realistic look it is the same vehicle, but its metal can bend.
   const real = hasVehicle() ? new RealBody(kind, s) : null;
   const soft = real ? 'soft-' : '';

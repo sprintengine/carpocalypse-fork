@@ -6,7 +6,7 @@ const [WIDE, HIGH] = [960, 540];
 /** How far the ice reaches in from each side, as a part of the height, and from the corners. The middle of the view always stays clear. */
 const REACH = { side: 0.13, corner: 0.34 };
 /** How strongly it is seen when it is there in full. */
-const SEEN = { rain: 0.55, snow: 0.9 };
+const SEEN = { rain: 0.55, snow: 0.18 };
 
 /** How near a place is to the edge of the screen: 0 where the view is clear, and 1 right at the edge. */
 function rim(x: number, y: number): number {
