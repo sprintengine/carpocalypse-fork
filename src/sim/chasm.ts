@@ -59,6 +59,8 @@ export interface Chasm {
   long: number;
   /** Half as wide as the road at the line, where people come from. */
   half: number;
+  /** Half of the size of the map. */
+  map: { x: number; z: number };
 }
 
 export const toLocal = (c: Chasm, x: number, z: number): [x: number, z: number] => {
@@ -68,7 +70,7 @@ export const toLocal = (c: Chasm, x: number, z: number): [x: number, z: number] 
 export const toWorld = (c: Chasm, x: number, z: number): [x: number, z: number] => [c.at.x + x * c.cos + z * c.sin, c.at.z - x * c.sin + z * c.cos];
 
 /** How far the land around the cliff is lifted or lowered to the height of its edge, in metres, so that the cliff is as deep on every map. */
-const SHELF = { full: 95, none: 200, under: 1.5 };
+const SHELF = { full: 95, none: 200, under: 1.5, /** On the map itself only the land right beside the edge, or people would race on other land than before. */ map: { full: 34, none: 60, back: 20 } };
 
 /** The height of the cliff and of the land around it. `land` is what would be there without it. */
 export function chasmAt(c: Chasm, x: number, z: number, land: number): number {
@@ -76,7 +78,10 @@ export function chasmAt(c: Chasm, x: number, z: number, land: number): number {
   if (b < -60 || Math.abs(a) > SHELF.none || b > LAND.to + SHELF.none) return land;
   // Low land comes up to the edge, or a part of the cliff would hang in the air.
   const far = Math.max(Math.abs(a), b - LAND.to + SHELF.full);
-  const near = (1 - smoothstep(SHELF.full, SHELF.none, far)) * smoothstep(-60, 0, b);
+  const wide = (1 - smoothstep(SHELF.full, SHELF.none, far)) * smoothstep(-60, 0, b);
+  const { full, none, back } = SHELF.map;
+  const close = (1 - smoothstep(full, none, Math.abs(a))) * smoothstep(-back, 0, b);
+  const near = lerp(close, wide, smoothstep(0, 60, Math.hypot(Math.max(0, Math.abs(x) - c.map.x), Math.max(0, Math.abs(z) - c.map.z))));
   const shelf = c.at.y - SHELF.under + noise(x * 0.03, z * 0.03) * 1.2;
   const y = land < shelf ? lerp(land, shelf, near) : land;
   return b > 0 ? Math.min(y, c.at.y + cliffAt(a, b)) : y;
@@ -105,7 +110,7 @@ export function dig(track: Track, [lx, lz, degrees]: [number, number, number]): 
   const road = track.net && !track.round ? track.routes.find((r) => r.s0 <= s && r.s1 >= s)! : track.main;
   const line = track.sampleAt(road, s);
   const yaw = (degrees * Math.PI) / 180;
-  const c: Chasm = { at: { x: lx, y: 0, z: lz }, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), way: [], long: 0, half: line.half };
+  const c: Chasm = { at: { x: lx, y: 0, z: lz }, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), way: [], long: 0, half: line.half, map: { x: halfX, z: halfZ } };
   // A smooth bend from the line to the edge.
   const long = Math.hypot(lx - line.x, lz - line.z);
   const spots = Array.from({ length: 61 }, (_, i) => {

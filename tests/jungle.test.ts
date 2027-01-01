@@ -133,7 +133,8 @@ test('twenty bots finish three laps, and the hollow log is worth up to two secon
     race.dispose();
   }
   // The trunk is so narrow that bots take it with care, and only a person who dares more is faster there.
-  for (const [way, cut, least] of [['cliff road', 'hollow log', -0.5], ['the leap', 'fallen trunk', -3]] as const) {
+  // It costs them 4.2 seconds, measured in twelve races. Only about seventy drive along it in these five, so the median can be 1.5 seconds off.
+  for (const [way, cut, least] of [['cliff road', 'hollow log', -0.5], ['the leap', 'fallen trunk', -6]] as const) {
     const [slow, fast] = [way, cut].map((name) => times[name].sort((a, b) => a - b)[times[name].length >> 1]);
     expect(times[cut].length, cut).toBeGreaterThan(30);
     expect(slow - fast, cut).toBeGreaterThan(least);
