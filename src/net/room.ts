@@ -913,11 +913,12 @@ export class Room {
       this.steps++;
       if (this.steps % AWARDS_EVERY === 0) this.praise();
     }
-    this.news(steps);
+    // This goes before the news, so that nobody knows of a finish without it.
     if (race.leaps.size !== this.leaps) {
       this.leaps = race.leaps.size;
       for (const p of this.players) if (p.id >= 0) this.tell(p, { t: 'leaps', leaps: [...race.leaps] });
     }
+    this.news(steps);
     if (now - this.pingsAt >= PINGS) this.pings(now);
     for (const p of this.players) {
       if (p.id < 0) continue;

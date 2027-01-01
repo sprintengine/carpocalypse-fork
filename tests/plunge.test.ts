@@ -82,6 +82,10 @@ test('the server tells everybody how the others came over the line', () => {
   race.leaps.set(7, { speed: 31, lane: 0.5, turn: 0.1 });
   net.run(1);
   for (const f of friends) expect(f.race!.leaps.get(7)).toEqual({ speed: 31, lane: 0.5, turn: 0.1 });
+  // Once the room has ended the race, every page drives the bots by itself, and those do not count.
+  [...net.rooms.values()][0].end();
+  net.run(0.3);
+  for (const f of friends) expect([...f.race!.sealed!]).toEqual([7]);
 });
 
 test('the furthest fall pays once for a race, and more on a harder map', () => {

@@ -31,6 +31,8 @@ const OWN = { deaf: 1.2, stays: 1.8 };
 const SLOW = { from: -0.12, to: 0.5, rate: 0.3 };
 /** A blow of this many m/s takes a wheel off, and one of the next number bends metal. */
 const BREAKS = { wheel: 8, metal: 6 };
+/** Blows from longer ago than this many seconds make no noise and no dust any more. */
+const MISSED = 1;
 /** Whoever watches the cliff looks from here, and sees everybody for at least so many seconds before the next one gets the picture. */
 const PERCH = { at: new THREE.Vector3(-58, UP + 10, 92), holds: 4.5 };
 const EDGE = new THREE.Vector3(0, UP - 4, -6);
@@ -165,13 +167,18 @@ export class Plunge {
 
   /** Whoever has got furthest by now. */
   get best(): { id: number; metres: number } | null {
-    const [first] = furthest([...this.all.values()].map(({ r, fall }) => ({ id: r.id, metres: fall.metres })));
+    const [first] = furthest([...this.all.values()].filter((j) => this.counts(j.r.id)).map(({ r, fall }) => ({ id: r.id, metres: fall.metres })));
     return first ? { id: first.id, metres: first.metres! } : null;
   }
 
-  /** Everybody who is through has come to lie still. */
+  private counts(id: number): boolean {
+    return this.race.sealed?.has(id) ?? true;
+  }
+
+  /** Nobody else can come, and everybody who counts has come to lie still. */
   get known(): boolean {
-    return this.race.leaps.size === this.all.size && [...this.all.values()].every((j) => j.fall.done);
+    const { going, closed, sealed, racers } = this.race;
+    return (!going || closed || !!sealed) && racers.every((r) => r.finishedAt === null || !this.counts(r.id) || !!this.all.get(r.id)?.fall.done);
   }
 
   /** Works out the falls, a little in every frame, also while nobody sees them. */
@@ -298,6 +305,20 @@ export class Plunge {
     j.burns = true;
   }
 
+  /** Nobody has seen what happened up to now, so the vehicle only looks like it. */
+  private skip(j: Jumper, now: number): void {
+    const { fall } = j;
+    fall.until(Infinity);
+    if (j.struck >= fall.smashes.length) return;
+    if (now > fall.ends && !j.struck) return this.settle(j);
+    for (; j.struck < fall.smashes.length && fall.smashes[j.struck].t <= now; j.struck++) {
+      const s = fall.smashes[j.struck];
+      this.damage(j, s, false);
+      if (!j.thrown) this.unseat(j);
+      if (s === this.fireOf(j)) j.burns = true;
+    }
+  }
+
   private strike(j: Jumper, s: Smash, on: Playing): void {
     const { fx } = on.stage;
     const few = this.few ? 0.5 : 1;
@@ -363,13 +384,9 @@ export class Plunge {
         if (built && j.r.id !== this.mine) continue;
         built = true;
         j.model = this.build(j);
-        if (now > fall.edge + 1) {
-          fall.until(Infinity);
-          if (now > fall.ends) this.settle(j);
-          else j.struck = fall.smashes.filter((s) => s.t <= now).length;
-        }
-        j.seen = now;
+        j.seen = 0;
       }
+      if (now - j.seen > MISSED) this.skip(j, now);
       j.fire ??= this.fireOf(j);
       const { root } = j.model;
       fall.at(now, root.position, root.quaternion);

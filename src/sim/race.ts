@@ -298,6 +298,8 @@ export class Race {
   readonly broken = new Set<number>();
   /** How everybody came over the finish line, by their number. Behind it they drive off a cliff, which is only for show. Only a plain race ends like that. */
   readonly leaps = new Map<number, Leap>();
+  /** Who was over the line when the server let go of the race. From then on every page drives the bots by itself, so only these fall for the money, or friends would disagree about who won it. */
+  sealed: ReadonlySet<number> | null = null;
   /** The trunks of trees, by their place in `props`, and the tree of each collider. */
   private readonly trunks: Map<number, RAPIER.Collider>;
   private readonly treeOf = new Map<number, number>();

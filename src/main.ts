@@ -393,6 +393,8 @@ let podium: Podium | null = null;
 let plunge: Plunge | null = null;
 /** They know who fell furthest in this race. */
 let fell = false;
+/** What they got for the furthest fall. */
+let tumbled = 0;
 /** They have been at the results of this race. */
 let resulted = false;
 /** The awards that the server gave out. This page works them out when no server runs the race. */
@@ -1186,7 +1188,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   called = friends?.names ?? [];
   faces = friends?.faces ?? [];
   worn = friends?.gears ?? [playing === 'rally' ? { car: menu.car } : garage.gear];
-  won = 0;
+  won = tumbled = 0;
   extra = [];
   raced = { map: stage.id, mode: playing };
   menu.pick.mark(stage.id, playing);
@@ -1472,13 +1474,11 @@ function pay(): void {
 /** Pays whoever fell furthest, once nobody else can come. Call it once per frame. */
 function judgeFalls(): void {
   if (!plunge || fell || !race) return;
-  const over = !race.going || race.closed;
-  if (!over || !plunge.known) return;
+  if (!plunge.known) return;
   fell = true;
   if (plunge.best?.id !== mine) return;
-  const dollars = fallen(race.track.map.skulls);
-  won += dollars;
-  garage.fall(dollars, raceSeed);
+  tumbled = fallen(race.track.map.skulls);
+  garage.fall(tumbled, raceSeed);
 }
 /** Goes from the finish line to the cliff, and from there to the others. */
 function jump(): void {
@@ -1498,6 +1498,8 @@ function jump(): void {
 function toRoad(): void {
   if (!race?.going || !plunge?.on) return;
   plunge.hide();
+  // Nobody has seen at the cliff which fences broke meanwhile.
+  for (const i of race.broken) stage.topple(i, null);
   watch = begin();
   cut(watch.tick(race));
   if (watch.at !== null) actors!.focus(watch.at, focus);
@@ -1977,7 +1979,7 @@ function frame(now: number): void {
     if (current === 'results') {
       hud.results(showing(), raceSeed);
       const fall = plunge?.says(fell, cash(fallen(race.track.map.skulls)));
-      hud.praise(showing(), won, fall ? [...extra, fall] : extra, given);
+      hud.praise(showing(), won + tumbled, fall ? [...extra, fall] : extra, given);
     }
   }
   mind(now);

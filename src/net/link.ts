@@ -427,6 +427,7 @@ export class Link {
     this.bombed = [];
     this.newsAt = this.at.now();
     race.judge = false;
+    race.sealed = null;
     for (const r of race.racers) r.remote = r.id !== you;
     race.racers[you].bot = false;
   }
@@ -435,6 +436,7 @@ export class Link {
   private free(): void {
     if (!this.race) return;
     this.race.judge = true;
+    this.race.sealed = new Set(this.race.leaps.keys());
     this.release(this.race);
     this.race = null;
   }
