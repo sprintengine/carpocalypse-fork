@@ -17,6 +17,7 @@ const TRACKS = {
   'frantic-descent-two': { from: 0.3, to: 143.7 },
   'digital-necrosis': { from: 0.3, to: 183.26 },
   'neon-dystopia': { from: 14.878, to: 88.481 },
+  'neon-inferno': { from: 15.204, to: 131.775 },
 } satisfies Record<string, { from: number; to: number }>;
 export type Track = keyof typeof TRACKS;
 
@@ -25,21 +26,21 @@ export type Track = keyof typeof TRACKS;
  * so does a race that outlasts one. Races with friends pick theirs by chance. Every map has to have a line here.
  */
 export const RACES = {
-  canyon: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs', 'neon-dystopia'],
-  runaway: ['pressurized-frame', 'chugging-syncopated-riffs', 'dusty-recklessness', 'neon-dystopia'],
-  snowpark: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2', 'frantic-descent-two', 'neon-dystopia'],
-  cauldron: ['digital-necrosis', 'chugging-syncopated-riffs', 'neon-dystopia'],
-  jungle: ['chugging-syncopated-riffs', 'dusty-recklessness', 'pressurized-frame', 'neon-dystopia'],
-  stormcoast: ['frantic-descent', 'digital-necrosis', 'pressurized-frame', 'neon-dystopia'],
-  carnival: ['glitch-avalanche-2', 'sinister-slide', 'frantic-descent-two', 'neon-dystopia'],
-  frost: ['glitch-avalanche', 'frantic-descent', 'neon-dystopia'],
-  gulch: ['chugging-syncopated-riffs', 'dusty-recklessness', 'pressurized-frame', 'neon-dystopia'],
-  dunes: ['dusty-recklessness', 'chugging-syncopated-riffs', 'neon-dystopia'],
-  scrapyard: ['pressurized-frame', 'digital-necrosis', 'chugging-syncopated-riffs', 'neon-dystopia'],
-  ember: ['digital-necrosis', 'pressurized-frame', 'neon-dystopia'],
-  turini: ['frantic-descent-two', 'sinister-slide', 'pressurized-frame', 'neon-dystopia'],
-  vargasen: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2', 'neon-dystopia'],
-  dunesea: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs', 'neon-dystopia'],
+  canyon: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs', 'neon-dystopia', 'neon-inferno'],
+  runaway: ['pressurized-frame', 'chugging-syncopated-riffs', 'dusty-recklessness', 'neon-dystopia', 'neon-inferno'],
+  snowpark: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2', 'frantic-descent-two', 'neon-dystopia', 'neon-inferno'],
+  cauldron: ['digital-necrosis', 'chugging-syncopated-riffs', 'neon-dystopia', 'neon-inferno'],
+  jungle: ['chugging-syncopated-riffs', 'dusty-recklessness', 'pressurized-frame', 'neon-dystopia', 'neon-inferno'],
+  stormcoast: ['frantic-descent', 'digital-necrosis', 'pressurized-frame', 'neon-dystopia', 'neon-inferno'],
+  carnival: ['glitch-avalanche-2', 'sinister-slide', 'frantic-descent-two', 'neon-dystopia', 'neon-inferno'],
+  frost: ['glitch-avalanche', 'frantic-descent', 'neon-dystopia', 'neon-inferno'],
+  gulch: ['chugging-syncopated-riffs', 'dusty-recklessness', 'pressurized-frame', 'neon-dystopia', 'neon-inferno'],
+  dunes: ['dusty-recklessness', 'chugging-syncopated-riffs', 'neon-dystopia', 'neon-inferno'],
+  scrapyard: ['pressurized-frame', 'digital-necrosis', 'chugging-syncopated-riffs', 'neon-dystopia', 'neon-inferno'],
+  ember: ['digital-necrosis', 'pressurized-frame', 'neon-dystopia', 'neon-inferno'],
+  turini: ['frantic-descent-two', 'sinister-slide', 'pressurized-frame', 'neon-dystopia', 'neon-inferno'],
+  vargasen: ['glitch-avalanche', 'frantic-descent', 'glitch-avalanche-2', 'neon-dystopia', 'neon-inferno'],
+  dunesea: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs', 'neon-dystopia', 'neon-inferno'],
   // The test yard is quiet, so that people hear the tyres and the engine.
   yard: [],
   drift: [],

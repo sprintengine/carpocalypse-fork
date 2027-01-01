@@ -15,6 +15,7 @@ Made with Suno by the owner of the game.
 | frantic-descent-two | | Speeds up from about 140 to 154 BPM | Races on Snow Park |
 | digital-necrosis | Death metal | Speeds up from about 144 to 155 BPM | Races on The Cauldron |
 | neon-dystopia | Retro cyberpunk darksynth | 130 BPM | Races on every map |
+| neon-inferno | Retro cyberpunk darksynth | 140 BPM | Races on every map |
 
 ## Adding a track
 
