@@ -125,7 +125,8 @@ function begin(p: Pupil, near: Pupil[] = p.crowd?.all.filter((o) => o !== p && o
     race.damage.step(r);
     dress(p);
     // Now and then the weather is bad.
-    r.vehicle.sky = !RALLY && rand() < 0.15 ? 0.7 + rand() * 0.3 : 1;
+    // The ground holds slightly more or less every time, so that a small change to a surface needs no new practice.
+    r.vehicle.sky = RALLY ? 1 : rand() < 0.15 ? 0.7 + rand() * 0.3 : 0.92 + rand() * 0.16;
     r.vehicle.place(v3(x, track.roadY(at, x, z) + 1.1, z), Math.atan2(at.tx, at.tz) + (rand() - 0.5) * 0.3, speed);
     Object.assign(r, { progress: at.s - track.startS, far: -Infinity, farAt: race.time, wait: 0, trouble: 0, burn: 0, offTrack: 0, best: 0, fuel: rand() ** 2, back: 0, gold: rand() < 0.15 ? 1 : 0, charge: rand(), holds: false, armed: !!p.crowd && r.vehicle.fit.body !== 'jack' && rand() < (r.vehicle.fit.body === 'rack' ? 0.8 : 0.25), dropped: 99, used: 99 });
     if (RALLY) Object.assign(r, { gold: 0, charge: 0, armed: false });
