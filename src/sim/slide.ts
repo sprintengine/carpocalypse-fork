@@ -25,8 +25,19 @@ export interface Slide {
   hold: number;
   /** How much of a full boost a second of a good slide earns. */
   pays: number;
+  /** What counts instead once the handbrake, with a foot on the gas and the wheel turned, has thrown the back out, until the car is straight again. */
+  thrown?: Slide;
 }
-export type SlideName = 'today' | 'street' | 'dirt';
+/** How long the throw goes on after a tap, in seconds, and below which angle the slide is over, in radians. */
+export const THROW = { lasts: 0.35, over: 0.1, gas: 0.3, steer: 0.2, pace: 7, in: 12, out: 4 };
+/** Somewhere between two of them, where `t` goes from 0 to 1. */
+export function between(a: Slide, b: Slide, t: number): Slide {
+  if (t <= 0) return a;
+  const made = { ...a };
+  for (const key of Object.keys(b) as (keyof Slide)[]) if (key !== 'thrown') made[key] = lerp(a[key], b[key], t);
+  return made;
+}
+export type SlideName = 'today' | 'street' | 'dirt' | 'handbrake';
 
 export const SLIDES: Record<SlideName, Slide> = {
   /** Nothing but the tyres. */
@@ -35,6 +46,11 @@ export const SLIDES: Record<SlideName, Slide> = {
   street: { grip: 1.05, bite: 1.12, hand: 1.25, kick: 0, lift: 0.08, flick: 4.5, power: 0.5, drive: 0.6, angle: 0.55, stay: 0.1, hold: 3, pays: 0.08 },
   /** After Dirt 3: a lifted foot or the brake brings the back out rather than the gas. It hangs out a little way, and wants the wheel the other way to go straight. */
   dirt: { grip: 1, bite: 1.15, hand: 1.15, kick: 0.08, lift: 0.32, flick: 3, power: 0.6, drive: 0.9, angle: 0.4, stay: 0.35, hold: 1.1, pays: 0.08 },
+  /** The front runs a little wide and the back holds, until a tap on the handbrake with a foot on the gas throws the back out. The gas then holds it there. */
+  handbrake: {
+    grip: 1, bite: 0.9, hand: 1, kick: -0.12, lift: -0.12, flick: 0, power: 0, drive: 0, angle: 0.12, stay: 0.5, hold: 3, pays: 0.08,
+    thrown: { grip: 1, bite: 1.12, hand: 1.2, kick: 0.25, lift: 0.1, flick: 7, power: 0.5, drive: 0.7, angle: 0.65, stay: 0.1, hold: 4, pays: 0.08 },
+  },
 };
 
 /** From which angle on a car counts as sliding, and in full, and where it is on its way round and nothing holds it any more, in radians. */

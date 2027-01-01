@@ -6,8 +6,8 @@ import { nose, type Feel } from './feel';
 import { clamp, lerp } from './noise';
 import { BITE, RALLY, type RallyCar } from './rallycars';
 import { airOf, drives, holdOf as gripOf, specNow, type Real, UNDERWAY } from './real';
-import { bars, FREE, geared, hand, rear, RIDER, swung, type Ride, type Riding } from './ride';
-import { SLIDES, sliding, steady, tail, type Slide } from './slide';
+import { bars, FREE, geared, hand, rear, RIDER, swung, type Riding, type Thrown } from './ride';
+import { between, SLIDES, sliding, steady, tail, THROW, type Slide } from './slide';
 import { DRIVEN, PRO, roll, slipOn, type Turning } from './tyre';
 import type { Puddle } from './maps/map';
 import { WATER_Y, type Track } from './track';
@@ -397,7 +397,7 @@ export class Vehicle {
   /** Another way to steer. Only the test yard sets it. */
   feel: Feel | null = null;
   /** How somebody rides a bike, on the tyres of Rally Pro. Without it, a bike goes in a simpler way, which only the test yard still has. */
-  ride: Ride | null = null;
+  ride: Thrown | null = null;
   /** Rally Pro: the tyres alone decide. It is how everybody drives cars, bots as well. The other way is only for the test yard. */
   get pro(): boolean {
     return this.tyred;
@@ -417,6 +417,11 @@ export class Vehicle {
   racing = false;
   /** What a slide is like. It counts for `pro` only. */
   slide: Slide = SLIDES.today;
+  /** How much of `slide.thrown` counts, from 0 to 1, and how much longer the throw itself goes on, in seconds. */
+  thrown = 0;
+  throwing = 0;
+  /** The slide with that in it. */
+  private way: Slide = SLIDES.today;
   /** A car by its horsepower, its weight and its tyres. It counts for `pro` only, and only the drift yard sets it. */
   real: Real | null = null;
   /** How heavy the car feels. It counts for `pro` only. */
@@ -645,7 +650,9 @@ export class Vehicle {
     this.asked = ctl.steer;
     const target = -ctl.steer * maxSteer;
     // A bike that somebody rides runs on the same tyres.
-    const ride = bike && this.crewed ? this.ride : null;
+    const ridden = bike && this.crewed ? this.ride : null;
+    if (ridden) this.throwOut(ridden, ctl, pace, dt);
+    const ride = ridden && this.thrown > 0.5 ? ridden.thrown ?? ridden : ridden;
     const pro = this.pro || !!ride;
     const { weight, driven, real } = this;
     const gravity = GRAVITY * weight.fall;
@@ -659,9 +666,11 @@ export class Vehicle {
       this.stop += clamp(ctl.brake - this.stop, -PRO.foot[1] * dt, PRO.foot[1] * dt);
     }
     if (pro && !ride) {
+      this.throwOut(this.slide, ctl, pace, dt);
+      this.way = this.slide.thrown ? between(this.slide, this.slide.thrown, this.thrown) : this.slide;
       const slide = this.speed > 3 ? -Math.atan2(dot(vel, left), this.speed) * clamp((pace - 4) / 4, 0, 1) : 0;
       const lock = lerp(PRO.lock[0], PRO.lock[1], clamp(pace / PRO.fast, 0, 1)) * (this.lost ? LAME.steer : 1) * (real ? real.lock / PRO.lock[0] : this.car ? RALLY[this.car].lock : 1);
-      const hand = weight.hand * this.slide.hand * dt;
+      const hand = weight.hand * this.way.hand * dt;
       this.steerAngle += clamp(clamp(-ctl.steer * lock - slide * (real?.counter ?? PRO.help), -0.7, 0.7) - this.steerAngle, -hand, hand);
     } else if (!ride) this.steerAngle += clamp(target - this.steerAngle, -3.2 * dt, 3.2 * dt);
 
@@ -812,7 +821,7 @@ export class Vehicle {
         let there = real && !this.oiled ? this.track.tyresAt(contact.x, contact.y, contact.z, true).grip / middle : 1;
         if (w.spot) there = Math.min(there, w.spot.grip / Math.max(hold, 0.01));
         const heavy = real ? (this.track.holdOn?.(contact.x, contact.y, contact.z)?.drag ?? 0) * Math.min(1, pace / 10) : 0;
-        const most = ((s.grip * (ride ? held : PRO.grip * weight.grip * this.slide.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? (ride ? 1 : this.slide.bite) : ride ? rear(ride, this.swing, this.pushing(ride, ctl), this.lean, weight.grip) : driven.rear * tail(this.slide, Math.abs(ctl.steer), this.gas)) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1) * there;
+        const most = ((s.grip * (ride ? held : PRO.grip * weight.grip * this.way.grip)) / weight.fall) * (1 + PRO.still * clamp(1 - pace / PRO.slow, 0, 1)) * gripMul * (gone ? PRO.limp : 1) * (w.front ? (ride ? 1 : this.way.bite) : ride ? rear(ride, this.swing, this.pushing(ride, ctl), this.lean, weight.grip) : driven.rear * tail(this.way, Math.abs(ctl.steer), this.gas)) * load * clamp(1 - PRO.heavy * (share - 1), 0.6, 1.1) * there;
         Object.assign(turning[i], { along: vf, across: vs, most });
         touching.push({ i, f, side, at: add(contact, mul(up, ride ? -dot(arm, up) - high : -dot(arm, up) * weight.raise)), drag: clamp(vf, -1, 1) * (0.25 + (1 - road) * verge * hold + mire * 0.7 + heavy + (w.spot ? w.spot.drag * Math.min(1, pace / 10) : 0)) * perWheel });
         this.sliding = Math.max(this.sliding, clamp((Math.hypot(vs, this.rims[i] - vf) - 2) / 7, 0, 1));
@@ -1021,23 +1030,32 @@ export class Vehicle {
     body.setLinvel(add(now, mul(v3(more.x, more.y > 0 ? more.y * (1 - high) : more.y, more.z), dt)), true);
   }
 
+  /** A tap on the handbrake in a bend, with a foot on the gas, throws the back out, and the car then drives as `thrown` says for as long as it slides. */
+  private throwOut(how: { thrown?: object }, ctl: Controls, pace: number, dt: number): void {
+    if (!how.thrown) return void (this.thrown = this.throwing = 0);
+    const on = this.speed > THROW.pace && this.gas > THROW.gas;
+    this.throwing = ctl.handbrake && on && Math.abs(ctl.steer) > THROW.steer ? THROW.lasts : on ? Math.max(0, this.throwing - dt) : 0;
+    const stays = this.throwing > 0 || (this.thrown > 0 && this.speed > 0 && pace > THROW.pace && (this.airTime > 0 || Math.abs(this.askew) > THROW.over));
+    this.thrown = clamp(this.thrown + (stays ? THROW.in : -THROW.out) * dt, 0, 1);
+  }
+
   /**
    * Lets gas do something in a slide, as `Slide` says: the car keeps its speed, but never gets faster than straight on, and goes off to where it points.
    * It answers how much faster the nose should turn, in rad/s², where `ease` is the usual help. `was` is how it went before its tyres pushed, and `pull` is
    * how hard the engine would push it straight on, in m/s².
    */
   private slip(ctl: Controls, was: V3, pace: number, turning: number, ease: number, pull: number, hold: number, dt: number): number {
-    const { slide, askew, body } = this;
+    const { way: slide, askew, body } = this;
     const lean = -ctl.steer * Math.sign(askew || -ctl.steer);
-    if (ctl.handbrake) ease -= ctl.steer * slide.flick * clamp(pace / 10, 0, 1) * (lean > 0 ? clamp(1.4 - Math.abs(askew) / slide.angle, 0, 1) : 1);
+    if (ctl.handbrake || this.throwing > 0) ease -= ctl.steer * slide.flick * clamp(pace / 10, 0, 1) * (lean > 0 ? clamp(1.4 - Math.abs(askew) / slide.angle, 0, 1) : 1);
     const out = sliding(askew, pace);
     if (!out) return ease;
     const gas = this.gas * (1 - this.stop);
     const now = body.linvel();
-    const way = v3(was.x / pace, 0, was.z / pace);
-    const more = slide.power * out * Math.max(0, pull * gas - (dot(now, way) - pace) / dt) * gas * dt;
+    const going = v3(was.x / pace, 0, was.z / pace);
+    const more = slide.power * out * Math.max(0, pull * gas - (dot(now, going) - pace) / dt) * gas * dt;
     const turn = Math.sin(askew) * slide.drive * out * gas * hold * dt;
-    const [x, z] = [now.x + way.x * more, now.z + way.z * more];
+    const [x, z] = [now.x + going.x * more, now.z + going.z * more];
     body.setLinvel(v3(x * Math.cos(turn) + z * Math.sin(turn), now.y, z * Math.cos(turn) - x * Math.sin(turn)), true);
     return lerp(ease, steady(slide, lean, askew, turning, this.bending), out * Math.min(1, slide.hold) * (ctl.handbrake ? 0.25 : lerp(0.5, 1, gas)));
   }
@@ -1127,7 +1145,7 @@ export class Vehicle {
   }
 
   /** How much a rider keeps the back out, with the gas or only by steering. */
-  private pushing(ride: Ride, c: Controls): number {
+  private pushing(ride: Thrown, c: Controls): number {
     return Math.max(this.gas, ride.stay * (1 - c.brake));
   }
 
