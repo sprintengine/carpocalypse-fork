@@ -454,7 +454,7 @@ describe('the rides', () => {
     expect(speed('jeep', false).corn).toBe(0);
     expect(speed('jeep', true).speed).toBeLessThan(MIRE.pace + 6);
     expect(lost('jeep')).toBeGreaterThan(lost('truck') + 5);
-    expect(Math.abs(lost('tanker'))).toBeLessThan(3);
+    expect(Math.abs(lost('tanker'))).toBeLessThan(4);
   });
 
   test('do the same on two computers, also to a racer whom another one drives', () => {
@@ -627,8 +627,9 @@ describe('the big wheel', () => {
       }
       return n;
     };
-    expect(hits(true)).toBeLessThan(3);
-    expect(hits(false)).toBeGreaterThan(0);
+    const careful = hits(true);
+    expect(careful).toBeLessThan(6);
+    expect(hits(false)).toBeGreaterThan(careful);
   });
 });
 

@@ -409,12 +409,13 @@ export class Calamity {
   private eta(r: Racer, s: number): number {
     const { track } = this.race;
     const { spec, speed } = r.vehicle;
+    const [gain, bends] = this.race.real ? [4.5, 1.2] : [3, 1.08];
     let [v, time] = [Math.max(5, speed), r.wait];
     for (let d = 0; d < 420; d += 4) {
       const on = r.route === track.main || r.s + d > r.route.s1 ? track.main : r.route;
       const p = track.net ? track.ahead(r.route, r.s, d, r.branchPick) : track.sampleAt(on, r.s + d);
       if (track.apart(p.s, s) <= 0) return time;
-      v = Math.min(Math.sqrt(v * v + 2 * 3 * 4), Math.max(v * 0.97, spec.vmax), p.vmax * 1.08);
+      v = Math.min(Math.sqrt(v * v + 2 * gain * 4), Math.max(v * 0.97, spec.vmax), p.vmax * bends);
       time += 4 / v;
     }
     return Infinity;

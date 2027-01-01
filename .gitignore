@@ -6,4 +6,3 @@ dist-drift/
 .DS_Store
 *.local
 .wrangler/
-dist-trial/

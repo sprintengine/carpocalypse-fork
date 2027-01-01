@@ -2,6 +2,7 @@ import { clamp } from './noise';
 import { RALLY_CARS, RALLY, type RallyCar } from './rallycars';
 import { RIDE, type Ride } from './ride';
 import { DRIVEN } from './tyre';
+import type { Mode } from './arena';
 import { RACING, type Spec, type VehicleKind } from './vehicle';
 import { HEFT, SADDLE, type Weight } from './weight';
 
@@ -98,8 +99,8 @@ export function realOf(car: keyof typeof POWER, manner: Manner = 'real', setup: 
   return { ...ALL, ...(front < 0.2 ? BEHIND : {}), ...(car === 'bike' ? RIDER : {}), hp, top, kg, front };
 }
 
-/** Races run on these cars while this is on. It is off until they have been tried out, and only read when a race begins. */
-export const TRIAL = { on: false };
+/** The games with these cars. All the others still have the cars of before, which most of their bots have learned to drive. It is only read when a race begins. */
+export const REAL_GAMES = new Set<Mode>(['race', 'rally']);
 /** How hard the boost pushes past the top speed. That is a lot already, so it is less than for the cars of before. */
 const BURST = 1.14;
 /** What everybody drives in such a race, and the same numbers as a `Spec`, for bots and for the boost. */
@@ -138,5 +139,5 @@ const watts = (r: Real): number => (r.hp * 745.7) / r.kg;
 export const drives = (r: Real, rim: number): number => watts(r) / Math.max(FIRST, rim) * clamp(((r.top / 3.6) * 1.35 - rim) / 6, 0, 1);
 /** How much more than the air alone holds a car back, so that `top` is what it reaches. */
 const ROLLS = 1.13;
-/** How hard the air holds it back at this speed, in m/s². */
-export const airOf = (r: Real, pace: number): number => watts(r) * pace ** 2 / ((r.top * ROLLS) / 3.6) ** 3;
+/** How hard the air holds it back at this speed, in m/s². `left` is how much of its top speed it has now, with chains, flat tyres or damage. */
+export const airOf = (r: Real, pace: number, left = 1): number => watts(r) * pace ** 2 / ((r.top * left * ROLLS) / 3.6) ** 3;

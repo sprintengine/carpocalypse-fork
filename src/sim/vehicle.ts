@@ -739,7 +739,9 @@ export class Vehicle {
     const slow = lame ? 0 : slowly(pace);
     const front = 0.5 + (s.pull - 0.5) * slow;
     const kicked = 1 - (1 - TIGHT.tail[this.wild]) * slow * ctl.throttle * clamp(Math.abs(this.steerAngle) / maxSteer, 0, 1);
-    const top = s.vmax * this.limit * this.boost * (this.chained ? chainedTop(this.kind) : 1) * (1 - this.mud * 0.12) * under.top * limp;
+    /** What is left of the top speed. */
+    const spared = this.limit * (this.chained ? chainedTop(this.kind) : 1) * under.top * limp;
+    const top = s.vmax * this.boost * (1 - this.mud * 0.12) * spared;
     // The weight of a bike sits above its origin. The others count from the origin, and are tuned to that.
     const heart = ride ? body.worldCom() : pos;
     const high = ride ? Math.min(0.5, RIDER.high * ride.weight) : 0;
@@ -856,11 +858,11 @@ export class Vehicle {
       const drive = (rim: number): number => { const f = engine(rim); return f * (f > 0 ? eased(rim) : slips(rim)); };
       const pushes = roll(dt, turning, {
         mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : this.car ? Math.min(RALLY[this.car].brake, s.grip * weight.grip * GRAVITY * gripMul * BITE) : real?.brake ?? PRO.brake) * worn.brake * s.mass, handbrake: ctl.handbrake,
-        ...(real && !fast ? { launch: [real.launch, clamp(pace / UNDERWAY, 0, 1) ** 1.5] as [number, number] } : {}),
+        ...(real && !fast && !this.inWater ? { launch: [real.launch, clamp(pace / UNDERWAY, 0, 1) ** 1.5] as [number, number] } : {}),
         ...(ride ? { front: 0, rider: RIDER.front } : { front: driven.front, traction: real?.traction }),
       }, { ...slip, peak: slip.peak * weight.peak });
       turning.forEach((w, i) => (this.rims[i] = w.rim));
-      if (real && pace > 1) body.applyImpulse(mul(v3(vel.x, 0, vel.z), (-airOf(real, pace) / pace) * s.mass * dt), true);
+      if (real && pace > 1) body.applyImpulse(mul(v3(vel.x, 0, vel.z), (-airOf(real, pace, spared) / pace) * s.mass * dt), true);
       // In the air the pedals tilt the car. The wheels keep up with the ground, or everybody who brakes there would land on locked ones.
       if (!this.grounded) this.rims.fill(this.speed);
       for (const { i, f, side, at, drag } of touching) {

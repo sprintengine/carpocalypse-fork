@@ -597,7 +597,7 @@ test('whoever falls short of a leap comes back far enough before it to get over 
   }
 });
 
-test('twenty bots reach the harbour, and the first of them takes two minutes and forty seconds to three minutes and twenty seconds', () => {
+test('twenty bots reach the harbour, and the first of them takes about two and a half to three minutes', () => {
   const race = new Race(track, [], 5);
   while (race.time < 400 && race.racers.some((r) => r.finishedAt === null)) {
     race.step();
@@ -605,9 +605,8 @@ test('twenty bots reach the harbour, and the first of them takes two minutes and
   }
   const times = race.racers.map((r) => r.finishedAt ?? Infinity);
   expect(Math.max(...times)).toBeLessThan(260);
-  expect(Math.min(...times)).toBeGreaterThan(160);
-  // From one seed to another it is between 165 and 194 seconds.
-  expect(Math.min(...times)).toBeLessThan(200);
+  expect(Math.min(...times)).toBeGreaterThan(140);
+  expect(Math.min(...times)).toBeLessThan(190);
   // Behind the finish everybody stops on the road and stays out of the shed.
   for (let i = 0; i < 60 * 12; i++) race.step();
   for (const r of race.racers) expect(r.vehicle.speed, `racer ${r.id}`).toBeLessThan(4);

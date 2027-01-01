@@ -221,7 +221,7 @@ describe('the roads', () => {
         const me = start(race, route(name), d + from, 6);
         if (from > 0) race.reset(me);
         // Whoever is put back before it takes another run at it.
-        const all = run(race, 25, () => hold(me, me.route, () => me.route.name === name));
+        const all = run(race, 25, () => hold(me, me.route, (at) => me.route.name === name && at < d + length));
         expect(types(all).filter((t) => t === 'reset').length, `${kind} on ${name} at ${d.toFixed()}`).toBeLessThan(3);
         expect(me.progress + track.startS, `${kind} on ${name} at ${d.toFixed()}`).toBeGreaterThan(pointAt(route(name), route(name).samples.find((p) => p.d > d + length)!.s).s);
         race.dispose();

@@ -37,7 +37,7 @@ import { Raiders } from './raiders';
 import { RALLY_KIND } from './rallycars';
 import { landing } from './rejoin';
 import { Ragdoll } from './ragdoll';
-import { RALLY_RIDDEN, specNow, TRIAL, weakened, weightOf } from './real';
+import { RALLY_RIDDEN, specNow, REAL_GAMES, weakened, weightOf } from './real';
 import { RIDE } from './ride';
 import { SLIDES } from './slide';
 import { ROADS } from './roads';
@@ -284,6 +284,8 @@ const SKIP = { most: 60, step: 9, calm: 2 };
 const CAUGHT = { high: 25, under: 3.5 };
 /** How many metres before a leap somebody is put back, so that they are fast enough for it. */
 const RUN_UP = 60;
+/** The same for the realistic ones, which are slower to get away. */
+const REAL_RUN_UP = 90;
 
 /** Nothing helps a real car to slide, and it earns boost for it. */
 const DRIFTS = { ...SLIDES.today, pays: SLIDES.dirt.pays };
@@ -472,7 +474,7 @@ export class Race {
     this.practice = mode === 'test' ? new Practice(this) : null;
     this.contest = this.teams ?? this.infected ?? this.practice;
     this.rules = this.contest ?? ROADS[mode]?.(this, seed) ?? null;
-    this.real = TRIAL.on && !this.contest && (!this.rules || mode === 'rally');
+    this.real = REAL_GAMES.has(mode) && !this.contest;
     if (!this.practice) track.truly(this.real);
     this.pilot = this.flags ? new Raiders(this, this.flags, this.rand) : this.hill ? new Keepers(this, this.hill, this.rand) : this.infected ? new Herd(this, this.infected, this.rand) : this.practice && new Drill(this, this.practice, this.rand);
     this.weather = Weather.of(this, seed);
@@ -724,18 +726,19 @@ export class Race {
   /** The place on the road where somebody goes on after a reset, and the road that it is on. */
   private spotFor(r: Pick<Racer, 'route' | 's' | 'branchPick' | 'burn' | 'wait'>): { route: Route; p: Sample } {
     const { track } = this;
+    const runUp = this.real ? REAL_RUN_UP : RUN_UP;
     let route = r.route;
     let s = r.s - 6;
     if (!track.net && route !== track.main && !route.start && s <= route.s0) route = track.main;
     // Whoever comes to rest just before a leap goes back far enough for a run-up, or they would only drop into the gap.
-    const lip = track.net ? undefined : route.samples.find((q) => !q.solid && q.s > s && q.s < s + RUN_UP);
-    if (lip && track.sampleAt(route, s).solid) s = lip.s - RUN_UP;
+    const lip = track.net ? undefined : route.samples.find((q) => !q.solid && q.s > s && q.s < s + runUp);
+    if (lip && track.sampleAt(route, s).solid) s = lip.s - runUp;
     let behind = 6;
     if (track.net) {
       // The same in metres along the way. A gap without lava in it is short, or has a lake below it, and people just drive on there. But the leaps of a map with a train are over its rails, or over a hole with a wall, and those of a coast are over the sea.
       const d = track.sampleAt(route, r.s).d - behind;
-      const hole = route.samples.find((q) => !q.solid && q.d > d && q.d < d + RUN_UP && (track.lavaAt(q.x, q.z) > -Infinity || track.map.rail || track.map.shore || track.map.fair));
-      if (hole && track.ahead(route, r.s, -behind, r.branchPick).solid) behind += d + RUN_UP - hole.d;
+      const hole = route.samples.find((q) => !q.solid && q.d > d && q.d < d + runUp && (track.lavaAt(q.x, q.z) > -Infinity || track.map.rail || track.map.shore || track.map.fair));
+      if (hole && track.ahead(route, r.s, -behind, r.branchPick).solid) behind += d + runUp - hole.d;
     }
     // Right behind a hole the back wheels would hang over it.
     const brink = (metres: number): boolean => !!track.net && track.ahead(route, r.s, metres, r.branchPick).solid && [2, 4, 6, 8, 10].some((k) => !track.ahead(route, r.s, metres - k, r.branchPick).solid);
@@ -757,7 +760,7 @@ export class Race {
     for (let back = 4; back < 170 && !this.safe(this.roadPoint(p, 0, 1.2), r.wait); back += 4) {
       const q = track.net ? track.ahead(route, from, 6 - behind - back, r.branchPick) : track.sampleAt(route, from - back);
       // The run-up to a leap has to stay long enough.
-      if (q.solid && !brink(-behind - back) && (track.net || track.sampleAt(route, q.s + RUN_UP).solid)) p = q;
+      if (q.solid && !brink(-behind - back) && (track.net || track.sampleAt(route, q.s + runUp).solid)) p = q;
     }
     return { route, p };
   }

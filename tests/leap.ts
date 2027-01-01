@@ -35,9 +35,11 @@ export function hold({ vehicle: v, controls }: Racer, route: Route, flat: (d: nu
   const angle = Math.atan2(z * v.fwd.x - x * v.fwd.z, x * v.fwd.x + z * v.fwd.z);
   const now = v.body.linvel();
   const slip = Math.atan2(now.z * v.fwd.x - now.x * v.fwd.z, Math.max(6, v.speed));
-  const slow = v.speed > Math.min(ahead(v.speed * 0.5).vmax * 0.92, ahead(v.speed).vmax + 3) && !flat(d);
+  // A realistic car is heavier on its tyres, so a good driver brakes sooner for it and is gentle with the gas while it slides.
+  const slow = v.speed > (v.real ? Math.min(ahead(v.speed * 0.3).vmax * 0.85, ahead(v.speed * 0.8).vmax * 0.95, ahead(v.speed * 1.5).vmax + 2) : Math.min(ahead(v.speed * 0.5).vmax * 0.92, ahead(v.speed).vmax + 3)) && !flat(d);
+  const gas = v.real && !flat(d) ? Math.max(0.3, 1 - Math.abs(slip) * 2.5) : 1;
   // Nobody steers in the air.
-  Object.assign(controls, { boost: false, handbrake: false, steer: v.grounded ? Math.max(-1, Math.min(1, (angle + slip * 0.4) * 2)) : 0, throttle: v.grounded && !slow ? 1 : 0, brake: slow ? 0.4 : 0 });
+  Object.assign(controls, { boost: false, handbrake: false, steer: v.grounded ? Math.max(-1, Math.min(1, (angle + slip * 0.4) * 2)) : 0, throttle: v.grounded && !slow ? gas : 0, brake: slow ? 0.4 : 0 });
   return d;
 }
 

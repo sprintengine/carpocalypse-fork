@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#2f8fe8" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+    <title>Carpocalypse test race</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏁</text></svg>" />
+    <script type="module" crossorigin src="./assets/index.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three.js">
+    <link rel="modulepreload" crossorigin href="./assets/physics.js">
+    <link rel="modulepreload" crossorigin href="./assets/rock.js">
+    <link rel="modulepreload" crossorigin href="./assets/yard.js">
+    <link rel="modulepreload" crossorigin href="./assets/models.js">
+    <link rel="modulepreload" crossorigin href="./assets/preload-helper.js">
+    <link rel="stylesheet" crossorigin href="./assets/index.css">
+    <link rel="preload" as="fetch" type="application/wasm" crossorigin href="./assets/physics.wasm">
+  <meta name="claude:search" content="A test version of Carpocalypse, an off-road racing game in 3D in the browser, with a new way to drive in its races: pick a vehicle and a map and race 19 bots. Playing with friends does not work here."></head>
+  <body class="loading">
+    <canvas id="view"></canvas>
+    <div id="shots" aria-hidden="true"></div>
+    <section id="menu">
+      <div id="home">
+        <h1><img src="./assets/logo.webp" width="1400" height="290" alt="Carpocalypse" fetchpriority="high" /></h1>
+        <p class="note" role="status"></p>
+        <nav>
+          <button id="find" class="go">Find a fight</button>
+          <button id="meet" class="plate">Fight friends</button>
+          <button id="play" class="plate">Fight bots</button>
+          <button id="rally" class="plate">Rally</button>
+        </nav>
+        <p id="loads">Loading…</p>
+        <p id="whole" hidden>Want full screen? Tap Share, then Add to Home Screen</p>
+      </div>
+      <div id="pick">
+        <h2>Pick your fight</h2>
+        <div id="modes" role="group" aria-label="Games"></div>
+        <p id="goal"></p>
+        <div id="maps" role="group" aria-label="Maps"></div>
+        <div id="bots" role="group" aria-label="Bots"><span>Bots</span></div>
+        <p class="note" role="status"></p>
+        <nav>
+          <button id="tour" class="plate">Rally season</button>
+          <button id="onward" class="go"></button>
+        </nav>
+      </div>
+      <div id="plan">
+        <h2>Your fights, your rules</h2>
+        <ol id="fights"><li><button id="more" class="card"><b>Add a fight</b></button></li></ol>
+        <p id="order"></p>
+        <div id="rules"></div>
+        <p class="note" role="status"></p>
+        <nav>
+          <button id="planned" class="go">Done</button>
+        </nav>
+      </div>
+      <div id="season">
+        <h2></h2>
+        <p id="status"></p>
+        <div id="stages" role="group" aria-label="Stages"></div>
+        <ol id="table"></ol>
+        <div id="service"><p></p><div></div><p id="late"></p></div>
+        <div id="crews" role="group" aria-label="Rivals"><span>Rivals</span></div>
+        <p id="thanks">Roads © OpenStreetMap contributors</p>
+        <nav>
+          <button id="fresh" class="plate">New season</button>
+          <button id="stage" class="go"></button>
+        </nav>
+      </div>
+      <div id="garage">
+        <div id="about">
+          <h2></h2>
+          <p></p>
+          <p id="does"></p>
+          <div class="bars">Speed<u></u>Grip<u></u>Weight<u></u></div>
+        </div>
+        <div id="picks"><div id="extras"><button id="shop" class="plate"><b>Looks</b><small></small></button><button id="setup" class="plate"><b>Add-ons</b><span></span></button></div></div>
+        <div id="fit">
+          <h2>Looks</h2>
+          <p id="money"></p>
+          <div id="parts"></div>
+          <div id="deal"><p></p><button id="buy" class="go"></button></div>
+        </div>
+        <div id="rig">
+          <h2>Add-ons<small></small></h2>
+          <p class="cash"></p>
+          <div id="slots" role="tablist"></div>
+          <div id="offers"></div>
+          <div id="tells"><h3></h3><p class="gain"></p><p class="cost"></p><p class="idle"></p><button id="pay" class="go"></button></div>
+          <div id="meters"></div>
+        </div>
+        <p class="swap" role="status"></p>
+        <button id="race" class="go">Race</button>
+      </div>
+      <div id="room">
+        <button id="code" class="plate" aria-label="Drag your friends in"><small>Party code</small><b></b><small>Hit it to send the link</small></button>
+        <p class="note" role="status"></p>
+        <ol id="others"></ol>
+        <div id="names"></div>
+        <div id="side">
+          <button id="with" class="plate">Got a code?</button>
+          <p id="online"></p>
+        </div>
+        <button id="game" data-do="Fights and rules" aria-label="Change the fights and the rules"></button>
+        <button id="swap" class="plate">Change vehicle</button>
+        <nav>
+          <button id="aside" class="plate"></button>
+          <button id="start" class="go">Start</button>
+        </nav>
+      </div>
+      <div id="time" role="timer"></div>
+    </section>
+    <section id="hud" aria-live="off">
+      <div id="place"></div>
+      <div id="lap"></div>
+      <div id="notes" hidden></div>
+      <div id="spare" hidden></div>
+      <div id="hunted-by">
+        <p id="rival" hidden><i></i><span></span></p>
+        <p id="pit" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 8a11 11 0 0 0-12 15L7 34l7 7 11-11a11 11 0 0 0 15-12l-7 6-7-7z" /></svg><svg class="way" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 24h30M26 11l13 13-13 13" /></svg></p>
+        <p id="wanted" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="14" /><path d="M24 4v12M24 32v12M4 24h12M32 24h12" /></svg><span></span></p>
+      </div>
+      <canvas id="map" width="300" height="220"></canvas>
+      <div id="speed"></div>
+      <div id="fuel"><b></b><i></i></div>
+      <div id="bomb"><b></b><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="21" cy="29" r="14" /><path d="M30 18l5-5c3-3 6-1 8 2" /></svg></div>
+      <div id="move"><b></b><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="wait" cx="24" cy="24" r="21" pathLength="100" /><path /></svg></div>
+      <div id="tags"></div>
+      <div id="sides">
+        <div><b></b><span></span><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 44V5h25l-7 9 7 9H16" /></svg></div>
+        <time id="clock"></time>
+        <div><b></b><span></span><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 44V5h25l-7 9 7 9H16" /></svg></div>
+      </div>
+      <div id="health"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 42C8 30 4 23 4 16 4 6 18 3 24 13 30 3 44 6 44 16c0 7-4 14-20 26z" /></svg><i></i></div>
+      <div id="outbreak">
+        <span id="round"></span>
+        <time id="until"></time>
+        <span id="healthy" role="group" aria-label="Still healthy"></span>
+      </div>
+      <div id="earned"><b></b></div>
+      <div id="near" hidden></div>
+      <div id="flash"></div>
+      <div id="edge"></div>
+      <div id="fuse" role="timer" hidden></div>
+      <div id="crew"></div>
+      <div id="haul"></div>
+      <ol id="tally" hidden></ol>
+      <div id="aim"></div>
+      <div id="hunted"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5L45 42H3z" /><path d="M24 17v12M24 35v1" /></svg></div>
+      <div id="wow"></div>
+      <div id="big"></div>
+      <p id="watched"><b></b><small></small></p>
+      <button id="rerun" class="go" hidden>Go again</button>
+      <button id="done" class="go" hidden>Who won?</button>
+      <p class="note" role="status"></p>
+    </section>
+    <section id="pad">
+      <button class="reset" data-reset aria-label="Back to the road">↺</button>
+      <button class="lob" data-bomb aria-label="Drop a bomb"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="21" cy="29" r="14" /><path d="M30 18l5-5c3-3 6-1 8 2" /></svg></button>
+      <button class="trick" data-move aria-label="Special move"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="wait" cx="24" cy="24" r="21" pathLength="100" /><path /></svg></button>
+      <div class="pedal brake" data-pedal="stop"><b>Brake</b></div>
+      <div class="pedal boost" data-pedal="boost"><i></i></div>
+      <div class="pedal gas" data-pedal="go"><b>Gas</b></div>
+      <div class="pedal hand" data-pedal="hand"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 38h28M16 38 34 12" /><circle cx="34" cy="12" r="4" /></svg></div>
+      <svg class="wheel" viewBox="-100 -100 200 200" aria-hidden="true">
+        <g>
+          <path class="spoke" d="M-84-10C-50-16-34-22-24-22H24C34-22 50-16 84-10L82 16C54 10 38 14 27 27L15 84H-15L-27 27C-38 14-54 10-82 16Z" />
+          <circle class="rim" r="84" />
+          <path class="grip" d="M-79-29A84 84 0 0 0-73 42M79-29A84 84 0 0 1 73 42" />
+          <path class="mark" d="M-9-83A84 84 0 0 1 9-83" />
+          <circle class="hub" r="19" />
+        </g>
+      </svg>
+    </section>
+    <ol id="board" aria-label="Leaderboard" hidden></ol>
+    <button id="signal" class="wifi" tabindex="-1" aria-label="Connection" hidden><i></i><i></i><i></i></button>
+    <section id="results">
+      <ol></ol>
+      <div id="winners"></div>
+      <div id="awards"></div>
+      <nav>
+        <p class="swap" role="status"></p>
+        <button id="rest" class="plate" hidden>Watch</button>
+        <button id="other" class="plate"></button>
+        <button id="again" class="go"></button>
+      </nav>
+    </section>
+    <div id="vote" role="group" aria-label="Pick the next fight">
+      <h2>Pick the next fight</h2>
+      <div id="choices"></div>
+      <button id="instead">Something else</button>
+    </div>
+    <p id="next" role="timer"></p>
+    <section id="turn">
+      <img src="./assets/logo.webp" width="1400" height="290" alt="" />
+      <svg viewBox="-60 -60 120 120" aria-hidden="true"><rect x="-26" y="-48" width="52" height="96" rx="9" /><path d="M-7 39H7" /></svg>
+      <p>Turn your phone sideways!</p>
+    </section>
+    <section id="intro" role="status">
+      <div></div>
+      <p id="how" hidden><svg viewBox="-60 -34 120 68" aria-hidden="true"><g><rect x="-50" y="-26" width="100" height="52" rx="10" /><path d="M42-7V7" /><rect class="gas" x="-40" y="-6" width="11" height="24" rx="3" /></g></svg>Tilt to steer</p>
+    </section>
+    <div id="dip"></div>
+    <div id="wait"><i></i></div>
+    <button id="back" aria-label="Back">←</button>
+    <button id="gear" aria-label="Settings"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14h20M38 14h4M6 34h4M22 34h20" /><circle cx="32" cy="14" r="5.5" /><circle cx="16" cy="34" r="5.5" /></svg></button>
+    <section id="settings" tabindex="-1" role="dialog" aria-label="Settings">
+      <div id="general">
+        <header>
+          <h2>Settings</h2>
+          <div id="tabs" role="tablist">
+            <button role="tab" data-tab="basics" aria-controls="basics">General</button>
+            <button role="tab" data-tab="looks" aria-controls="looks">Graphics</button>
+            <button role="tab" data-tab="keys" aria-controls="keys">Controls</button>
+          </div>
+          <button class="shut" data-shut aria-label="Close"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 12 36 36M36 12 12 36" /></svg></button>
+        </header>
+        <div id="groups">
+          <div id="basics" role="tabpanel" aria-label="General">
+            <button id="who" aria-haspopup="dialog"></button>
+            <label>Music <input data-part="music" type="range" /><output></output></label>
+            <label>Sounds <input data-part="sounds" type="range" /><output></output></label>
+            <div id="steering" hidden>
+              <h3>Steering</h3>
+              <div class="levels" role="group" aria-label="Steering"></div>
+              <p role="status"></p>
+              <label>Sensitivity <input id="sharp" type="range" /><output></output></label>
+            </div>
+            <button id="gas" class="switch" data-on="On" data-off="Off" hidden>Automatic gas</button>
+            <h3>Crash damage</h3>
+            <div id="harm" class="levels" role="group" aria-label="Crash damage"></div>
+            <p id="about-harm" role="status"></p>
+            <button id="blood" class="switch" data-on="On" data-off="Off">Blood</button>
+          </div>
+          <div id="looks" role="tabpanel" aria-label="Graphics">
+            <div id="levels" class="levels" role="group" aria-label="Graphics"></div>
+            <p role="status"></p>
+            <button id="fps" class="switch" data-on="On" data-off="Off">Show FPS</button>
+          </div>
+          <div id="keys" role="tabpanel" aria-label="Controls">
+            <p>Hit one to change it</p>
+            <div id="controls"></div>
+            <button id="usual">Reset controls</button>
+          </div>
+        </div>
+        <footer>
+          <button id="quit" class="plate">Give up</button>
+          <button id="close" class="go">Done</button>
+        </footer>
+      </div>
+      <div id="graphics" role="group" aria-label="Graphics options">
+        <header>
+          <button id="coarser" aria-label="Back">←</button>
+          <h2>Custom graphics</h2>
+          <p id="about-option">Break it however you like. Yellow is what you changed</p>
+          <p role="status"></p>
+        </header>
+        <div id="from" class="levels" role="group" aria-label="Start from"><span>Start from</span></div>
+        <div id="options"></div>
+      </div>
+    </section>
+    <button id="call" aria-haspopup="dialog"></button>
+    <section id="badge" role="dialog" aria-label="Who are you?">
+      <form>
+        <header>
+          <label for="name">Your name</label>
+          <button type="button" class="shut" aria-label="Close"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 12 36 36M36 12 12 36" /></svg></button>
+        </header>
+        <input id="name" placeholder="Or stay nobody" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" spellcheck="false" />
+        <div id="faces" role="group" aria-label="Your picture"></div>
+        <div id="letters" role="group" aria-label="Letters"></div>
+        <p id="wrong" role="alert"></p>
+        <button class="go">Done</button>
+      </form>
+    </section>
+    <div id="tips" aria-hidden="true"></div>
+    <p id="rate" hidden></p>
+    <button id="mute" aria-label="Sound"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="full" d="M6 18h8L25 9v30L14 30H6Z" /><path class="waves" d="M32 18a8 8 0 0 1 0 12M36 11a17 17 0 0 1 0 26" /><path class="cross" d="M32 18 43 30M43 18 32 30" /></svg></button>
+  </body>
+</html>

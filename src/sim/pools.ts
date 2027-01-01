@@ -22,6 +22,8 @@ const APART = 70;
 const CLEAR = 26;
 /** Half of the width that a road needs, so that there is a dry way past. */
 const ROOM = 5;
+/** So many metres before a jump or a bridge nobody should lose their hold. */
+const BEFORE = 50;
 /** The water that holds a tyre is a little smaller than what is seen of it. */
 const WET = 0.86;
 
@@ -68,6 +70,7 @@ function dry(track: Track, samples: Sample[], i: number, side: 1 | -1): boolean 
   const p = samples[i];
   const [a, b] = [samples[i - 2], samples[i + 2]];
   if (!a || !b || [a, p, b].some((q) => !q.solid || q.deck || q.tilt || q.half < ROOM) || Math.abs(b.y - a.y) / (b.d - a.d) > LEVEL.along) return false;
+  if (samples.slice(i, i + Math.ceil(BEFORE / 2)).some((q) => !q.solid || q.deck)) return false;
   // It does not rain indoors.
   if (track.map.roofs?.some((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < (q.r + 4) ** 2)) return false;
   const [lx, lz] = left(p);
