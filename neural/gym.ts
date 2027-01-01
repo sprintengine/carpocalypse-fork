@@ -34,7 +34,7 @@ const FULL = REAL ? 0.6 : 1;
 const SEES = REAL ? LOOKS + FEELS : LOOKS;
 // The learner asks this first.
 if (process.argv[2] === 'sees') { console.log(SEES); process.exit(); }
-/** `GAME=hardcore` practises for that game. The vehicles have the numbers of the other games, and an accident that costs a life costs this many points. */
+/** `GAME=hardcore` practises for that game. The cars of before have the numbers of the other games there, and an accident that costs a life costs this many points. */
 const LIFE = process.env.GAME === 'hardcore' ? +(process.env.LIFE ?? 8) : 0;
 /**
  * `GAME=rally` practises for that one: alone, with full damage, without anything to pick up and without special moves. `FIT` is what is fitted then, as in `ghosts.ts`.
@@ -166,7 +166,7 @@ const all = Array.from({ length: races }, (_, k) => {
     if (!crowd) alone.add(r.vehicle);
     r.vehicle.ghost = true;
     // Every step of a race says that these are race cars.
-    if (LIFE) Object.defineProperty(r.vehicle, 'racing', { get: () => false, set: () => {} });
+    if (LIFE && !race.real) Object.defineProperty(r.vehicle, 'racing', { get: () => false, set: () => {} });
     const p: Pupil = { race, r, last: [], lap: 0, far: 0, at: 0, took: [], weak: 0, temper: 0, sly: 0, joy: 0, crowd };
     crowd?.all.push(p);
     pupils.push(p);
