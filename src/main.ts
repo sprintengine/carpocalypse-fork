@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Sound } from './audio';
 import { Cadence, isDesktopCard, onBattery } from './cadence';
 import { Chase } from './chase';
-import { cash, earned, fallen, Garage } from './garage';
+import { earned, Garage } from './garage';
 import type { ArenaHud } from './arenahud';
 import { actionOf, isButton } from './bindings';
 import { Effects } from './effects';
@@ -393,10 +393,6 @@ const alarm = new Alarm();
 let podium: Podium | null = null;
 /** The cliff behind the finish line. Only a plain race has one. */
 let plunge: Plunge | null = null;
-/** They know who fell furthest in this race. */
-let fell = false;
-/** What they got for the furthest fall. */
-let tumbled = 0;
 /** They have been at the results of this race. */
 let resulted = false;
 /** The awards that the server gave out. This page works them out when no server runs the race. */
@@ -1191,7 +1187,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   called = friends?.names ?? [];
   faces = friends?.faces ?? [];
   worn = friends?.gears ?? [playing === 'rally' ? { car: menu.car } : slides ? { car: trying } : garage.gear];
-  won = tumbled = 0;
+  won = 0;
   extra = [];
   raced = { map: stage.id, mode: playing };
   menu.pick.mark(stage.id, playing);
@@ -1258,9 +1254,14 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
     banners = new HaulMarks(game, actors, mine, game.side(race.racers[mine]));
     scene.add(banners.group);
   }
+  if (stage.bar) stage.bar.visible = true;
   if (race.plunges) {
-    plunge = new Plunge(race, mine, raceSeed, stage.id, wears, nameOf, sound, lean, bendy(), () => calm.matches);
+    plunge = new Plunge(race, stage.track.chasm!, actors, mine, raceSeed, stage.id, sound, lean, bendy());
     plunge.onBoom = (at, own, near) => effects.boom(at, own, near, showing());
+    plunge.onCut = (to) => {
+      stage.arrive(to);
+      dip();
+    };
     scene.add(plunge.group);
     if (renderer.extensions.has('KHR_parallel_shader_compile')) prepare(plunge.group);
   }
@@ -1272,7 +1273,7 @@ function startRace(kind: VehicleKind, friends?: { seed: number; kinds: VehicleKi
   showHow();
   acc = 0;
   finishAt = emptyAt = 0;
-  paid = hurried = fell = resulted = false;
+  paid = hurried = resulted = false;
   actors.draw(1, 0, camera.position);
   actors.focus(mine, focus);
   chase.begin(race.racers[mine].vehicle.fwd);
@@ -1482,22 +1483,12 @@ function pay(): void {
   garage.earn(won, raceSeed);
 }
 
-/** Pays whoever fell furthest, once nobody else can come. Call it once per frame. */
-function judgeFalls(): void {
-  if (!plunge || fell || !race) return;
-  if (!plunge.known) return;
-  fell = true;
-  if (plunge.best?.id !== mine) return;
-  tumbled = fallen(race.track.map.skulls);
-  garage.fall(tumbled, raceSeed);
-}
 /** Goes from the finish line to the cliff, and from there to the others. */
 function jump(): void {
   if (!plunge || !race || current !== 'race') return;
   if (plunge.ready && !paid) {
-    plunge.begin(stage);
+    plunge.begin(stage, camera);
     set('#big', '');
-    dip();
   }
   if (!plunge.over || paid) return;
   // They are done with the race now, and watch the others.
@@ -1708,7 +1699,7 @@ function moveCamera(dt: number): void {
     return;
   }
   if (!race || !actors) return;
-  if (plunge?.on) return plunge.frame(dt, camera, focus);
+  if (plunge?.on) return plunge.frame(camera, focus);
   // There is nobody to look at when everybody is out.
   if (watch && watch.at === null) return;
   // Only the camera on the seat hides the driver.
@@ -1737,7 +1728,7 @@ function soften(garage: boolean): void {
 }
 const paint = (dt = 0): void => {
   const near = menu.group.visible || podium ? camera.position.distanceTo(focus) : 0;
-  if (!plunge?.on) mirror?.draw(renderer, scene, camera, film?.size ?? renderer.domElement);
+  mirror?.draw(renderer, scene, camera, film?.size ?? renderer.domElement);
   if (film) film.render(scene, camera, weather && !near ? dimmed : stage.air, dt, near, stage.fx.lamps);
   else renderer.render(scene, camera);
 };
@@ -1886,7 +1877,8 @@ function frame(now: number): void {
   clockT += seen;
 
   menu.group.visible = current === 'menu' && !landing;
-  if (actors) actors.group.visible = !menu.group.visible && !podium && !plunge?.on;
+  if (actors) actors.group.visible = !menu.group.visible && !podium;
+  if (plunge) plunge.group.visible = !menu.group.visible && !podium;
   if (current === 'menu' && race && actors) {
     if (landing && director && !(phone && screenNow.wide < screenNow.high)) {
       acc += dt * PACE;
@@ -1929,13 +1921,12 @@ function frame(now: number): void {
     link?.watch(watchful());
     plunge?.work();
     jump();
-    judgeFalls();
     look();
     /** Something else than the road has the picture. */
-    const away = !!podium || !!plunge?.on;
-    if (plunge?.on) plunge.tick(waits || (upright && !link) ? 0 : dt, showing());
+    const away = !!podium;
     if (!podium && (!upright || link)) rolling?.tick(dt, { race, mine });
     actors.draw(acc / DT, seen, camera.position, podium ? undefined : rolling?.alarm);
+    if (!podium) plunge?.tick(waits || (upright && !link) ? 0 : dt, showing(), camera.position);
     if (!away && calamity) chase.jolt(calamity.draw(acc / DT, dt, camera.position));
     if (calamity) calamity.group.visible &&= !away;
     if (!away && pickups) chase.jolt(pickups.draw(acc / DT, dt, camera.position));
@@ -1944,7 +1935,7 @@ function frame(now: number): void {
     if (waits || away) sound.quake(0);
     if (waits || away || (upright && !link)) sound.roll(0, 1);
     discs?.draw(camera.position, rolling ? rolling.alarm.shown : race.rules?.marked);
-    if (discs) discs.group.visible = !away;
+    if (discs) discs.group.visible = !away && !plunge?.on;
     banners?.draw(dt);
     if (banners) banners.group.visible = !away;
     if (pits) pits.group.visible = !away;
@@ -1965,7 +1956,8 @@ function frame(now: number): void {
     // Whoever watches hears the one that they see.
     const heard = race.racers[watch?.at ?? mine];
     const v = heard.vehicle;
-    sound.drive(current !== 'race' || (plunge?.on && !plunge.rolls) || race.time < -READY || heard.ragdoll || heard.gone || upright || waits ? null : {
+    const rolls = plunge?.rolls ?? null;
+    sound.drive(current !== 'race' || (rolls === null && (plunge?.on || heard.ragdoll || heard.gone)) || race.time < -READY || upright || waits ? null : rolls !== null ? { kind: v.kind, car: v.car, speed: rolls, throttle: 0.7, brake: 0, burnt: 0, flat: false, sliding: 0, grounded: true, surface: 'dirt' } : {
       kind: v.kind, car: v.car, speed: v.speed, throttle: race.time < 0 ? input.throttle : heard.controls.throttle, brake: heard.controls.brake,
       burnt: v.scorched ? Math.max(0.01, race.moves.burnt(heard)) : 0, flat: !!v.flat, sliding: v.sliding, grounded: v.grounded > 0, surface: v.inWater ? 'water' : stage.track.net ? stage.track.surfaceAt(v.pos.x, v.pos.y, v.pos.z) : v.mud > 0.4 ? 'mud' : 'dirt',
     }, dt);
@@ -1989,8 +1981,7 @@ function frame(now: number): void {
     }
     if (current === 'results') {
       hud.results(showing(), raceSeed);
-      const fall = plunge?.says(fell, cash(fallen(race.track.map.skulls)));
-      hud.praise(showing(), won + tumbled, fall ? [...extra, fall] : extra, given);
+      hud.praise(showing(), won, extra, given);
     }
   }
   mind(now);
@@ -1998,8 +1989,7 @@ function frame(now: number): void {
   if (current !== 'race') warn();
   cards.show(voteNow());
   moveCamera(dt);
-  if (current === 'race' && plunge?.on) plunge.write(camera, !!race?.going);
-  else if (current === 'race' && actors) {
+  if (current === 'race' && actors && !plunge?.on) {
     board?.draw(camera);
     heist?.draw(camera);
     effects.trick(dt, showing(), input.behind);

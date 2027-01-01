@@ -8,6 +8,7 @@ import { WATER_Y, type Track } from '../sim/track';
 import type { V3 } from '../sim/vec';
 import { dome, ORDER, GREY } from './dome';
 import { Kit } from './kit';
+import { holed } from './plunge';
 import { blades, fadeAt, grassy, plantGeometry, plantMaterial } from './plants';
 import { LAYER, quality, wetness } from './surface';
 import { boulderGeometry, cliffGeometry, mesaGeometry, noiseTile, rockGlsl, rockMaterial, Shade, shadeWith, type Stone, SUN_DIR, withLight } from './rock';
@@ -244,7 +245,7 @@ function buildClouds(r: () => number): THREE.Group {
 }
 
 /** Blue sky, puffy clouds and far-off mesas, so that the canyon does not end at its walls. */
-export function buildSky(mesa = true): THREE.Group {
+export function buildSky(mesa = true, track?: Track): THREE.Group {
   const g = new THREE.Group();
   g.add(dome(/* glsl */ `
     varying vec3 vD; uniform vec3 uSun; uniform sampler2D uTile;
@@ -290,6 +291,7 @@ export function buildSky(mesa = true): THREE.Group {
   }
   g.add(ring(mesas, rockMaterial(0.16, true)));
   const plain = new THREE.Mesh(new THREE.RingGeometry(300, 1500, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#cf6a35', roughness: 1 }));
+  if (track?.chasm) holed(plain.material, track.chasm);
   plain.position.y = -12;
   g.add(plain);
   return g;

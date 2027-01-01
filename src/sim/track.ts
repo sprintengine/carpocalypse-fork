@@ -1,3 +1,4 @@
+import { dig, type Chasm } from './chasm';
 import { blend, SURFACES, type Hold } from './surfaces';
 import { buildNet, type Deck } from './course';
 import type { Ground, Jump, MapData, Net, P, Puddle, Side, Surface } from './maps/map';
@@ -274,6 +275,22 @@ export class Track {
   /** On a map with ways: how far each grid corner is from the edge of the nearest road, up to 24 metres. */
   private readonly edges: Float32Array | null = null;
 
+  /** The cliff behind the finish line, on a map that has one. */
+  readonly chasm: Chasm | null = null;
+  /** How high the land was before somebody dug that, for every corner that is different. */
+  private readonly filled: ReadonlyMap<number, number> = new Map();
+  /** Does something as if the cliff was not there. Trees and rocks get their places like this, so that the cliff moves none of them. */
+  before<T>(work: () => T): T {
+    const now = [...this.filled.keys()].map((k) => this.heights[k]);
+    for (const [k, y] of this.filled) this.heights[k] = y;
+    try {
+      return work();
+    } finally {
+      let i = 0;
+      for (const k of this.filled.keys()) this.heights[k] = now[i++];
+    }
+  }
+
   constructor(readonly map: MapData) {
     this.startS = map.startS;
     this.net = map.net;
@@ -296,6 +313,7 @@ export class Track {
       this.starts = this.startRoads();
       this.length = map.net.loop ? map.net.finish : Math.max(...routes.map((r) => r.s1));
       if (map.grounds) this.plain = this.hold(Object.values(map.grounds), false);
+      if (map.cliff) ({ chasm: this.chasm, changed: this.filled } = dig(this, map.cliff));
       return;
     }
     this.main = buildRoute('main', map.main.points, true, map.main.half);
@@ -312,6 +330,7 @@ export class Track {
     this.routes = [this.main, ...this.branches];
     this.starts = this.startRoads();
     this.buildTerrain();
+    if (map.cliff) ({ chasm: this.chasm, changed: this.filled } = dig(this, map.cliff));
   }
 
   private startRoads(): Route[] {

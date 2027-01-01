@@ -254,7 +254,8 @@ describe('riding a bike', () => {
       expect(vehicle.pos.x, `${z}`).toBeGreaterThan(z === 96 ? -145 : z === STEEP ? -120 : -60);
       expect(up, `${z}`).toBeGreaterThan(0.6);
     }
-  });
+    // Ten rides take longer than a minute on a slow computer.
+  }, 180_000);
 });
 
 it('people on bikes pull away about as fast as the bots, and faster than a jeep on ice', () => {

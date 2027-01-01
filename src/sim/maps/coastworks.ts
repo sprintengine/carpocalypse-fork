@@ -170,7 +170,9 @@ export const GATE = { d: FINISH, half: read(WIDTHS, FINISH) + 2.6, high: 9.2, th
 /** The boat shed behind the end of the road: how far behind it, half of its width, how high it is, and half of its depth. */
 export const SHED = { behind: 15, half: 17, high: 13, thick: 6 };
 /** The houses at the harbour, on the land side of the road: how far along it, and their colours. */
-export const HOUSES = [4943, 4965, 4988, 5010, 5033, 5056, 5079].map((d, i) => ({ d, off: -21.5 - (i % 3) * 0.8, long: 6.6 + (i % 2) * 1.2, deep: 4.4, high: 6 + ((i * 5) % 4) * 0.9, colour: ['#7a2b22', '#c9c4b4', '#2f5d62', '#b98a3a', '#394a5c', '#c9c4b4', '#6d3324'][i] }));
+export const HOUSES = [4943, 4965, 4988, 5010, 5033, 5056, 5079].map((d, i) => ({ d, off: -21.5 - (i % 3) * 0.8, long: 6.6 + (i % 2) * 1.2, deep: 4.4, high: 6 + ((i * 5) % 4) * 0.9, colour: ['#7a2b22', '#c9c4b4', '#2f5d62', '#b98a3a', '#394a5c', '#c9c4b4', '#6d3324'][i] }))
+  // Here the road to the cliff behind the finish line leaves.
+  .filter((h) => h.d < 5000 || h.d > 5040);
 
 const box = (p: Frame, x: number, z: number, low: number, high: number): Float32Array =>
   hull([-z, z].flatMap((l) => [-x, x].flatMap((r) => [low, high].map((y) => from({ ...p, x: p.x + p.tx * l, z: p.z + p.tz * l }, r, y)))));
