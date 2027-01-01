@@ -4,7 +4,7 @@
 # It starts from <folder>/start-<map>-<kind>/state.npz, or from the net that the game has. With SAVE=<folder> it also keeps everything there, and goes on from that on another machine.
 # Every call works for about nine minutes and says what is left. Call it until it says that all is done.
 K=$1; PY=$2; ALONE=$3; BOTH=$(($3 + $4)); shift 4
-export REAL=1
+
 cd "$(dirname "$0")/.."
 end=$((SECONDS + 540))
 for job in "$@"; do

@@ -52,7 +52,7 @@ When something else is to be seen, `look` puts it last, so that the old nets sti
 
 Hardcore has nets of its own, `<map>-<vehicle>-hardcore.bin`. They went on from those of the race with `GAME=hardcore neural/train.sh`, where an accident costs eight points. On Jungle and Runaway they were no better than the bots of the game, so those two maps have none.
 
-With `REAL=1` everybody drives the realistic cars of `src/sim/real.ts`, in the practice and in the races. The nets then also feel the ground under each tyre (`feel` in `driver.ts`, so `learn.py` needs `--sees`), and four of ten practise with a handicap, a weaker engine and less grip.
+Everybody drives the realistic cars of `src/sim/real.ts` in a race and a rally. `OLD=1` gives them the cars of before, and `GAMES=last,convoy` puts the realistic ones into these games too. The nets then also feel the ground under each tyre (`feel` in `driver.ts`, so `learn.py` needs `--sees`), and four of ten practise with a handicap, a weaker engine and less grip.
 That is what makes Hard easier than Carnage, and because the nets know every handicap, `HANDICAP` in `race.ts` can change without any practice. `course.sh` lets one vehicle learn a map alone first, and then with others.
 
 The ghosts of the rally come from nets that practise alone, `GAME=rally`, where nothing counts but speed. `rally.sh` runs that for one vehicle on one map, and `FIT` says what is fitted to it. `ghosts.ts` then lets every character that drives this vehicle
