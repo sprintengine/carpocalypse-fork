@@ -579,9 +579,12 @@ export class Race {
     return this.closed || !!this.rules?.over;
   }
 
+  /** Off, people only roll on behind the line. Whoever records a ghost needs that. */
+  falls = true;
+
   /** Whether the road ends at a cliff for whoever is through. That is so in every game with a finish line. */
   get plunges(): boolean {
-    return !!this.track.chasm && !this.contest && !this.rules?.endless;
+    return this.falls && !!this.track.chasm && !this.contest && !this.rules?.endless;
   }
 
   /** How they would go over the finish line now. */

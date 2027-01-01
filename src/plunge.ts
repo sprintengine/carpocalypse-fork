@@ -107,6 +107,7 @@ export class Plunge {
   on = false;
   /** They watch their own fall. */
   own = false;
+  private skipped = false;
   private begun = false;
   private since = 0;
   /** The camera still goes along to the edge. */
@@ -155,9 +156,9 @@ export class Plunge {
     return this.begun && !this.own;
   }
 
-  /** Somebody is still falling in the picture. */
+  /** Somebody is still falling in the picture. Nobody waits for the end of a fall that they have skipped themselves. */
   get busy(): boolean {
-    return this.own || (this.on && [...this.all.values()].some((j) => j.now < j.fall.ends + 1.5));
+    return this.own || (this.on && [...this.all.values()].some((j) => j.now < j.fall.ends + 1.5 && !(this.skipped && j.r.id === this.mine)));
   }
 
   /** A press can skip what they see. */
@@ -225,7 +226,8 @@ export class Plunge {
   }
 
   /** From their own fall on to those of the others. */
-  next(): void {
+  next(pressed = false): void {
+    this.skipped = pressed;
     this.own = false;
   }
 

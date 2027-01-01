@@ -1491,8 +1491,8 @@ function jump(): void {
     set('#big', '');
   }
   if (!plunge.over || paid) return;
-  // In a season the mechanics come next, and nobody else is on the road.
-  if (mechanics()) return finish();
+  // In a season the mechanics come next, once this frame is done.
+  if (mechanics()) return;
   // They are done with the race now, and watch the others. What a convoy is worth is only known once it is decided.
   if (race.crew) {
     if (watch) return;
@@ -1579,6 +1579,7 @@ function finish(): void {
 function due(): boolean {
   // First comes the cliff. Without word from the server about how they came over the line there is none.
   if (plunge && !plunge.over && !paid && race!.racers[mine].finishedAt !== null) return !plunge.on && through(race!, mine, true) && race!.time - race!.racers[mine].finishedAt! > 4 * PACE;
+  if (plunge?.over && mechanics()) return true;
   // Whoever watches still wants to see the last ones come down.
   if (plunge?.busy) return false;
   if (paid) {
@@ -1618,7 +1619,9 @@ function look(): void {
   const convoy = convoyOf(race!);
   // At the bottom of a convoy there is nothing left to do, and what counts now is the last one of the team.
   const left = me.outAt ?? (convoy ? me.finishedAt : null);
-  const on = current === 'race' && (!!watch || (left !== null && (me.gone || race!.time - left > SEES)));
+  // Their own fall comes before anybody else.
+  const falls = !!plunge && !plunge.over && me.finishedAt !== null && race!.leaps.has(mine);
+  const on = current === 'race' && !falls && (!!watch || (left !== null && (me.gone || race!.time - left > SEES)));
   if (on) {
     if (!watch) {
       watch = begin();
@@ -1641,7 +1644,7 @@ const watching = (e?: Event): boolean =>
 /** Goes on to the next racer. */
 function another(e?: Event): void {
   if (plunge?.own) {
-    if (plunge.hears && current === 'race' && !settings?.open && !plate.open && !(e?.target instanceof Element && e.target.closest('button, input'))) plunge.next();
+    if (plunge.hears && current === 'race' && !settings?.open && !plate.open && !(e?.target instanceof Element && e.target.closest('button, input'))) plunge.next(true);
     return;
   }
   if (!watching(e)) return;
