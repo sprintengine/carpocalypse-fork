@@ -23,19 +23,19 @@ export function stickyUnder(track: Track, v: Vehicle): Sticky | 'ice' | null {
 export interface Caked { uCake: THREE.IUniform<THREE.Color>; uCaked: THREE.IUniform<number>; /** How much of it still shines wet. */ uSlimy: THREE.IUniform<number>; uFrost: THREE.IUniform<number>; /** How far the bumpers are from the middle, and how high the body begins, in metres. */ uBody: THREE.IUniform<THREE.Vector2> }
 export const caked = (ends = 1.85, foot = -0.18): Caked => ({ uCake: { value: new THREE.Color('#3a2011') }, uCaked: { value: 0 }, uSlimy: { value: 0 }, uFrost: { value: 0 }, uBody: { value: new THREE.Vector2(ends, foot) } });
 
-/** The tyres take the colour of the ground within a few turns, and lose it again on a clean road. Frost slowly grows along the bumpers and the lower edges in the snow, and melts more slowly still. */
+/** The tyres slowly take the colour of the ground, over some fifteen seconds at full speed, and lose it again as slowly on a clean road. Frost slowly grows along the bumpers and the lower edges in the snow, and melts more slowly still. */
 export function cake(c: Caked, v: Vehicle, on: Sticky | 'ice' | null, dt: number): void {
   const pace = Math.min(1, Math.abs(v.speed) / 15 + v.sliding * 0.5);
   const wet = v.inWater || v.wheels.some((w) => w.spot?.water);
   const { uCake, uCaked, uSlimy, uFrost } = c;
   if (on && on !== 'ice') {
-    const go = Math.min(1, dt * pace * 2.2);
+    const go = Math.min(1, dt * pace * 0.22);
     // Whatever was there before is covered, and does not fade first.
     if (uCaked.value < 0.05) uCake.value.copy(TINTS[on]);
     else uCake.value.lerp(TINTS[on], go);
     uCaked.value += (1 - uCaked.value) * go;
     uSlimy.value += ((on === 'mud' ? 1 : 0) - uSlimy.value) * go;
-  } else if (on !== 'ice' || wet) uCaked.value = Math.max(0, uCaked.value - dt * pace * (wet ? 1.2 : 0.16));
+  } else if (on !== 'ice' || wet) uCaked.value = Math.max(0, uCaked.value - dt * pace * (wet ? 1.2 : 0.06));
   if (on === 'snow') uFrost.value = Math.min(1, uFrost.value + dt * pace * 0.17);
   else if (on !== 'ice') uFrost.value = Math.max(0, uFrost.value - dt * (wet ? 0.3 : 0.03));
 }
