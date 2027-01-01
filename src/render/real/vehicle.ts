@@ -106,7 +106,7 @@ export class RealBody {
     const { bones: B, shell: { rest } } = this;
     const pace = Math.abs(v.speed);
     const go = Math.min(1, pace / 14);
-    const on = v.inWater || v.wheels.some((w) => w.spot) ? 'water' : muddy ? 'mud' : v.damp > 0 ? 'wet' : 'dirt';
+    const on = v.inWater || v.wheels.some((w) => w.spot?.water) ? 'water' : muddy ? 'mud' : v.damp > 0 ? 'wet' : 'dirt';
     const splash: { x: number; y: number; z: number; much: number }[] = [];
     let dust = 0;
     const spin = Math.min(1.6, pace / 9 + Math.abs(v.sliding) / 2);

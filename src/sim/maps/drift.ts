@@ -60,7 +60,7 @@ const blocks: Block[] = [
 ];
 
 /** What lies along the inside of the tight bends, from this far inside the edge of the lap to this far outside it. Two tyres in it pull the car round. */
-export const SPOTS: Record<'puddle', Puddle> = { puddle: { name: 'Puddle', grip: 0.7, drag: 8 } };
+export const SPOTS: Record<'puddle', Puddle> = { puddle: { name: 'Puddle', grip: 0.7, drag: 8, water: true } };
 export const REACHES = [2, 2.2];
 /** Where they lie: a stretch of `LINE`, and the side of it that the bend goes to. It is 1 for the left. */
 export const INSIDE: { from: number; to: number; side: 1 | -1; what: keyof typeof SPOTS }[] = (() => {

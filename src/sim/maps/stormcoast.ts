@@ -1,3 +1,4 @@
+import { GRASS } from '../pools';
 import type { Roof } from '../roofs';
 import type { Shore } from '../surf';
 import { coastLand } from './coastland';
@@ -52,6 +53,8 @@ export const stormcoast: MapData = {
       }),
     });
   },
+  puddles: 8,
+  beside: GRASS,
   main: { points: [], half: MAIN },
   branches: [],
   river: [],

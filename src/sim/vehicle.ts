@@ -797,7 +797,7 @@ export class Vehicle {
       if (pro) {
         const share = load / (perWheel * gravity);
         // A real tyre holds as well as the ground right under it, and not under the middle of the car.
-        w.spot = this.track.map.spot?.(contact.x, contact.z) ?? null;
+        w.spot = this.track.patchAt?.(contact.x, contact.y, contact.z) ?? null;
         let there = real && !this.oiled ? this.track.tyresAt(contact.x, contact.y, contact.z).grip / middle : 1;
         if (w.spot) there = Math.min(there, w.spot.grip / Math.max(hold, 0.01));
         const heavy = real ? (this.track.groundOn?.(contact.x, contact.y, contact.z)?.real?.drag ?? 0) * Math.min(1, pace / 10) : 0;

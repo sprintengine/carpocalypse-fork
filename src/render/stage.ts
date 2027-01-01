@@ -35,6 +35,7 @@ import { Fallen } from './fallen';
 import { STUMP, TALL, Trees, type Tree } from './real/trees';
 import { buildAlps, buildPiste, buildTiles } from './snow';
 import { yardGround, yardThings } from './yard';
+import { poolMeshes } from './puddles';
 import { Turf } from './turf';
 import { buildWater, groundGlsl, groundPicture } from './water';
 
@@ -165,6 +166,9 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   if (arena) group.add(arena.group);
   const parts = jungle ? forest() : gulch ? canyon(false) : long ? wide() : canyon();
   group.add(...parts.add);
+  // Only the cars by their parts feel the puddles, so nobody else sees them.
+  const pools = poolMeshes(track, track.pools.map((p) => p.dips));
+  if (pools.length) group.add(...pools);
   // What is drawn in batches stands still, so nobody has to work out where it is in every frame.
   group.traverse((o) => {
     if (!(o instanceof THREE.InstancedMesh) || o.parent === woods?.group) return;
@@ -281,6 +285,7 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
     },
     tick: (t, dt, camera) => {
       parts.around(camera.position);
+      for (const m of pools) m.visible = track.exact;
       parts.tick(t, camera);
       strips.tick(t);
       scenery.tick(t);

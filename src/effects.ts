@@ -745,7 +745,7 @@ export class Effects {
     const was = this.soaked.get(r.id) ?? 0;
     const pace = Math.hypot(v.expected.x, v.expected.z);
     let now = 0;
-    v.wheels.forEach((w, i) => void (w.ground && w.spot && (now |= 1 << i)));
+    v.wheels.forEach((w, i) => void (w.ground && w.spot?.water && (now |= 1 << i)));
     this.soaked.set(r.id, now);
     if (!now || pace < 2) return;
     const { fx, shade } = on.stage;
@@ -936,7 +936,7 @@ export class Effects {
       if (Math.random() > rate * dt) continue;
       const sun = shade.sun(p.x, p.y + 0.8, p.z);
       // Water keeps the dust down.
-      if (wheel.spot) continue;
+      if (wheel.spot?.water) continue;
       const wave = SeaSign.wet(on, r.id);
       if (v.inWater || wave) {
         p.y = wave ? pos.y : WATER_Y + 0.1;

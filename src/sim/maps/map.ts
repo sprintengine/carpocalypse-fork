@@ -81,8 +81,8 @@ export interface Scatter {
 /** What the tyres roll on, for their sound. */
 export type Surface = 'dirt' | 'mud' | 'snow' | 'ice';
 
-/** Something small on the ground: how well a tyre holds in it, compared with dry dirt, and how hard it holds that tyre back, in m/s². */
-export interface Puddle { name: string; grip: number; drag: number }
+/** Something that a single tyre can be in: how well it holds there, compared with dry dirt, and how hard that holds it back, in m/s². */
+export interface Puddle { name: string; grip: number; drag: number; /** It makes a splash. */ water?: true }
 
 /** One kind of ground, such as ash or black rock. Plain dirt has a grip of 1 and a top speed of 1. */
 export interface Ground {
@@ -223,6 +223,11 @@ export interface MapData {
   grounds?: Record<string, Ground>;
   /** Something small that lies on the ground here, such as a puddle. Each tyre feels it alone. */
   spot?: (x: number, z: number) => Puddle | null;
+  /** How many puddles lie in its sharpest bends, and what a tyre is on beside the road. Only the tyres of a car by its parts feel either. */
+  puddles?: number;
+  /** How much water stands on its muddy roads, where `src/render/land.ts` draws it. */
+  wet?: number;
+  beside?: Puddle;
   /**
    * How high the lava is at a place, or -Infinity where there is none. It is seen wherever it is higher than the ground, so
    * the land has to be lower there. Whoever touches it is put back on the road. A map with lava has no water.

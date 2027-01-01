@@ -1,7 +1,9 @@
 import { buildNet, type Deck } from './course';
-import type { Ground, Jump, MapData, Net, P, Side, Surface } from './maps/map';
+import type { Ground, Jump, MapData, Net, P, Puddle, Side, Surface } from './maps/map';
 import { nearestOf } from './nearest';
 import { clamp, lerp, noise, smoothstep } from './noise';
+import { poolAt, type Pool, poolsOf, SHALLOW } from './pools';
+import { pooled } from './soft';
 
 /**
  * A circuit, built from the data of its map. This is all maths with no browser code, so a server can run it too.
@@ -328,10 +330,25 @@ export class Track {
   }
 
   /** Whether the tyres hold as those of a car by its parts do. */
-  private exact = false;
+  exact = false;
+  private lakes: Pool[] | null = null;
+  /** The puddles in its bends. */
+  get pools(): Pool[] {
+    return (this.lakes ??= this.map.puddles ? poolsOf(this, this.map.puddles) : []);
+  }
+  /** What a single tyre of a car by its parts is in here, such as a puddle or the grass beside the road, or null. */
+  patchAt(x: number, y: number, z: number): Puddle | null {
+    const { spot, beside, wet, puddles } = this.map;
+    if (spot) return spot(x, z);
+    if (!this.exact || (!beside && !puddles) || this.deckOn(x, y, z)) return null;
+    const road = this.maskAt(x, z, 0);
+    if (wet && Math.max(this.maskAt(x, z, 1), road * 0.85) > 0.5 && pooled(x, z, this.bilinear(x, z, (k) => this.across[k]), wet)) return SHALLOW;
+    return (puddles ? poolAt(this.pools, x, z) : null) ?? (beside && road < 0.5 ? beside : null);
+  }
   truly(exact: boolean): void {
-    if (exact === this.exact || !this.map.grounds) return;
+    if (exact === this.exact) return;
     this.exact = exact;
+    if (!this.map.grounds) return;
     [this.grips, this.tops] = this.hold(Object.values(this.map.grounds));
   }
 

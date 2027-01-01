@@ -1,3 +1,4 @@
+import { GRASS } from '../pools';
 import type { Fair } from '../fair';
 import { smoothstep } from '../noise';
 import type { Roof } from '../roofs';
@@ -74,6 +75,8 @@ export const carnival: MapData = {
   get roofs() {
     return (roofs ??= covers());
   },
+  puddles: 8,
+  beside: GRASS,
   main: { points: [], half: MAIN },
   branches: [],
   river: [],

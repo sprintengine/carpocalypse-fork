@@ -26,7 +26,7 @@ export const caked = (): Caked => ({ uCake: { value: new THREE.Color('#3a2011') 
 /** The tyres take the colour of the ground within a few turns, and lose it again on a clean road. Snow slowly covers the whole vehicle, and melts more slowly still. */
 export function cake(c: Caked, v: Vehicle, on: Sticky | 'ice' | null, dt: number): void {
   const pace = Math.min(1, Math.abs(v.speed) / 15 + v.sliding * 0.5);
-  const wet = v.inWater || v.wheels.some((w) => w.spot);
+  const wet = v.inWater || v.wheels.some((w) => w.spot?.water);
   const { uCake, uCaked, uSlimy, uFrost } = c;
   if (on && on !== 'ice') {
     const go = Math.min(1, dt * pace * 2.2);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { puddleWater } from './puddles';
+import type { Dip } from '../sim/pools';
+import { poolMeshes } from './puddles';
 import { CIRCLES, INSIDE, LAP_HALF, leftOf, LINE, PADS, REACHES, STRETCHES } from '../sim/maps/drift';
 import { FIELDS, JUMPS, KICKS, REACH, RINGS, runUp, SURFACES } from '../sim/maps/yard';
 import { smoothstep } from '../sim/noise';
@@ -165,34 +166,13 @@ function lap(track: Track): THREE.Object3D[] {
 
 /** The puddles on the inside of its bends. */
 function spots(track: Track): THREE.Object3D[] {
-  const water = puddleWater();
-  const ACROSS = 8;
-  return INSIDE.map(({ from, to, side }) => {
-    const [at, deep, idx]: number[][] = [[], [], []];
-    for (let i = from; i <= to; i++) {
-      const [x, z] = leftOf(i);
-      // It gets narrow at both ends.
-      const along = Math.sin((Math.PI * (i - from + 0.3)) / (to - from + 0.6));
-      const mid = LAP_HALF + (REACHES[1] - REACHES[0]) / 2;
-      for (let k = 0; k <= ACROSS; k++) {
-        const s = (k / ACROSS) * 2 - 1;
-        const off = side * (mid + (s * Math.sqrt(along) * (REACHES[0] + REACHES[1])) / 2);
-        const p = { x: LINE[i].x + x * off, z: LINE[i].z + z * off };
-        at.push(p.x, track.heightAt(p.x, p.z) + 0.07, p.z);
-        deep.push(Math.min(1, (1 - s * s) * 1.5) * Math.min(1, along * 2.5));
-        const q = (i - from) * (ACROSS + 1) + k;
-        if (i < to && k < ACROSS) idx.push(q, q + 1, q + ACROSS + 1, q + ACROSS + 1, q + 1, q + ACROSS + 2);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(at.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-    geo.setAttribute('aDeep', new THREE.Float32BufferAttribute(deep, 1));
-    geo.setIndex(idx);
-    const mesh = new THREE.Mesh(geo, water);
-    mesh.receiveShadow = true;
-    return mesh;
-  });
+  const half = (REACHES[0] + REACHES[1]) / 2;
+  return poolMeshes(track, INSIDE.map(({ from, to, side }) => Array.from({ length: to - from + 1 }, (_, k): Dip => {
+    const [x, z] = leftOf(from + k);
+    const full = Math.sin((Math.PI * (k + 0.3)) / (to - from + 0.6));
+    const mid = side * (LAP_HALF + (REACHES[1] - REACHES[0]) / 2);
+    return { x: LINE[from + k].x + x * mid, z: LINE[from + k].z + z * mid, lx: x, lz: z, half: Math.sqrt(full) * half, full };
+  })));
 }
 
 /** What stands on the pad to crash into, in the look of concrete with a warning stripe. */

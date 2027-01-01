@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Dip } from '../sim/pools';
+import type { Track } from '../sim/track';
 import { noiseTile } from './rock';
 
 /** So many rings can spread over the puddles at once. */
@@ -19,7 +21,7 @@ export const ripple = (dt: number): void => void (now.value += dt);
  * Murky water that mirrors the sky. Wind moves it a little, tyres send rings over it, and it gets shallow towards its edge, where the wet ground shows.
  * The geometry needs `aDeep`, which is 0 at the edge and 1 in the middle.
  */
-export function puddleWater(): THREE.MeshStandardMaterial {
+function puddleWater(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: '#33322c', roughness: 0.05, metalness: 0, envMapIntensity: 1.5, transparent: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 });
   m.customProgramCacheKey = () => 'puddle';
   m.onBeforeCompile = (s) => {
@@ -50,4 +52,32 @@ export function puddleWater(): THREE.MeshStandardMaterial {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.75, 0.74), foam * 0.6); roughnessFactor = mix(roughnessFactor, 0.8, foam);`);
   };
   return m;
+}
+
+/** So many strips of water lie side by side in a puddle. */
+const ACROSS = 8;
+/** One sheet of water for each puddle, flat on the ground. */
+export function poolMeshes(track: Track, pools: Dip[][]): THREE.Mesh[] {
+  const water = puddleWater();
+  return pools.map((dips) => {
+    const [at, deep, idx]: number[][] = [[], [], []];
+    dips.forEach((d, i) => {
+      for (let k = 0; k <= ACROSS; k++) {
+        const s = (k / ACROSS) * 2 - 1;
+        const [x, z] = [d.x + d.lx * s * d.half, d.z + d.lz * s * d.half];
+        at.push(x, track.heightAt(x, z) + 0.07, z);
+        deep.push(Math.min(1, (1 - s * s) * 1.5) * Math.min(1, d.full * 2.5));
+        const q = i * (ACROSS + 1) + k;
+        if (i < dips.length - 1 && k < ACROSS) idx.push(q, q + 1, q + ACROSS + 1, q + ACROSS + 1, q + 1, q + ACROSS + 2);
+      }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(at.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    geo.setAttribute('aDeep', new THREE.Float32BufferAttribute(deep, 1));
+    geo.setIndex(idx);
+    const mesh = new THREE.Mesh(geo, water);
+    mesh.receiveShadow = true;
+    return mesh;
+  });
 }
