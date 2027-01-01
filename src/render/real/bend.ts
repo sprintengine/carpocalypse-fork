@@ -53,9 +53,10 @@ export const DENTS = /* glsl */ `
   diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.25 * dent * solid), vec3(0.27, 0.25, 0.235), raw);
   bare = max(bare, raw);
   if (uCrack > 0.5 && vShine > 1.5) { vec2 q = abs(vOn.x) > 0.7 ? vRest.zy : vRest.xy; float px = fwidth(q.x) + fwidth(q.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.70, 0.68), 0.8 * (1.0 - smoothstep(0.03, 0.06 + px * 8.0, min(cell(q * 7.0), cell(q * 17.0 + 4.0) * 1.5)))); }`;
-/** What the road leaves behind: dust, then mud, water, and blood on top of it all. `low` is 1 at the bottom of the vehicle. */
+/** What the road leaves behind: dust, then mud, water, and blood on top of it all. `low` is 1 at the bottom of the vehicle, and `brim` is how much sticks here. */
 export const ROAD = /* glsl */ `
   float film = clamp(vState.z * (0.12 + 0.75 * low) * (0.5 + g1), 0.0, 0.8), cake = smoothstep(0.42, 0.62, vState.y * (0.25 + low) + (g1 - 0.5) * 0.6 + (g2 - 0.5) * 0.3) * step(0.02, vState.y), wet = vState.w;
+  film *= brim; cake *= brim;
   diffuseColor.rgb = mix(diffuseColor.rgb, uDust * (0.6 + 0.4 * g2), film * 0.7);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.155, 0.070, 0.024) * (0.7 + 0.6 * g2), cake * 0.95);
   diffuseColor.rgb *= 1.0 - 0.35 * wet;

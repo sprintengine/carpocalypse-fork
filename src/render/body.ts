@@ -3,7 +3,7 @@ import { SICK } from '../sim/infected';
 import { FAR, FINISH } from './kit';
 import { noiseTile } from './rock';
 import { quality } from './surface';
-import { CAKED, CAKED_HEAD, CAKED_ROUGH, caked, type Caked } from './caked';
+import { BRIM, CAKED, CAKED_HEAD, CAKED_ROUGH, caked, type Caked } from './caked';
 import { bends, CREASES, DENTS, glows, HOLES, ROAD, shadows, WET, type Bend } from './real/bend';
 
 /** How dirty something is, from 0 for clean to 1 for caked in mud. */
@@ -100,10 +100,11 @@ vO = position; vOn = normal; vShine = aShine; vEdge = aEdge * ${FAR.toFixed(2)};
         float bare = 0.0;
         ${paint ? SCARS : ''}
         ${bend && paint ? DENTS : ''}
-        // Dirt collects low down on a body, and everywhere on a wheel.
+        // Dirt collects along the lower edges of a body, and everywhere on a wheel.
+        ${wheel ? 'float brim = 1.0;' : BRIM}
         float low = ${wheel ? '1.0' : '1.0 - smoothstep(-0.35, 0.85, vO.y) * 0.85'};
         float grit = smoothstep(0.42, 0.66, ${wheel ? '0.25 + uGrime * 0.45' : 'uGrime * low * 0.62'} + (g1 - 0.5) * 0.9 + (g2 - 0.5) * 0.35 + 0.08);
-        grit = max(grit * 0.9, uGrime * low * 0.3);
+        grit = max(grit * 0.9, uGrime * low * 0.3) * brim;
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.26, 0.115, 0.045), vec3(0.47, 0.235, 0.10), g2), grit);
         ${bend ? ROAD : ''}
         ${CAKED(wheel, paint)}
@@ -120,16 +121,16 @@ vO = position; vOn = normal; vShine = aShine; vEdge = aEdge * ${FAR.toFixed(2)};
           roughnessFactor = mix(max(roughnessFactor, 0.5 * (1.0 - glass) * (1.0 - metal)), 0.4, bare);
           roughnessFactor = mix(roughnessFactor, 0.9, max(rust, dull * 0.7));
           roughnessFactor = mix(roughnessFactor, 0.6, ill);`)
-        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n// Scorched armour is duller than clean metal, so that it does not turn black where there is little to mirror.\nmetalnessFactor = mix(metalnessFactor, mix(0.45, 0.9, step(0.85, vShine)), max(metal, bare) * (1.0 - grit) * (1.0 - rust) * (1.0 - ill * 0.8) * (1.0 - max(max(sleet, rimed * 0.8), lump)));')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n// Scorched armour is duller than clean metal, so that it does not turn black where there is little to mirror.\nmetalnessFactor = mix(metalnessFactor, mix(0.45, 0.9, step(0.85, vShine)), max(metal, bare) * (1.0 - grit) * (1.0 - rust) * (1.0 - ill * 0.8) * (1.0 - max(rimed * 0.8, lump)));')
         .replace('#include <emissivemap_fragment>', GLOW)
         // Dirt hides the lacquer, and bare metal never had any.
         .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
           #ifdef USE_CLEARCOAT
-            material.clearcoat *= (1.0 - metal) * (1.0 - dull) * (1.0 - grit) * (1.0 - chip) * (1.0 - max(bare, rust)) * (1.0 - ill * 0.7) * (1.0 - max(max(sleet, rimed), lump)) * 0.3;
+            material.clearcoat *= (1.0 - metal) * (1.0 - dull) * (1.0 - grit) * (1.0 - chip) * (1.0 - max(bare, rust)) * (1.0 - ill * 0.7) * (1.0 - max(rimed, lump)) * 0.3;
           #endif`)
         // Metal and glass show little but their mirror image, so theirs is brighter. Paint must keep its own colour.
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-          radiance *= mix(0.5, 1.5, max(metal, glass) * (1.0 - max(sleet, lump))) * (1.0 - ill * 0.7);`);
+          radiance *= mix(0.5, 1.5, max(metal, glass) * (1.0 - lump)) * (1.0 - ill * 0.7);`);
     }
   };
   return m;
