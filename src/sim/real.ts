@@ -41,7 +41,7 @@ export interface Real {
 
 const ALL = { grip: 2.4, keep: 0.8, peak: 1, traction: 0.6, lock: 0.62, hand: 3.6, counter: 0.6, calm: 1, stiff: 1, high: 0.45, inertia: 1.3, brake: 17 };
 /** A rider who holds the gas back less than usual, or a slide would only cost speed. */
-const RIDER = { traction: 0.4, keep: 1 };
+const RIDER = { traction: 0.4, keep: 1, grip: 3 };
 /** How they ride: the back comes out less far, and the bike does not turn tighter than its tyres let it. */
 export const RIDDEN: Ride = { ...RIDE, slide: 0.38, turn: 1 };
 /** A car that only its back wheels push comes round much sooner, and a key gives all of the gas or none. */
@@ -53,16 +53,25 @@ const POWER: Record<VehicleKind | RallyCar, [hp: number, top: number]> = {
  * A rally car after Stunt Rally, a free rally game: all four wheels pull, nothing takes the gas away from wheels that spin, the front wheels turn 27 degrees, and the
  * tyres hold on far into a slide. So the weight and the gas throw it into a bend, and the engine pulls it out again. Dirt Rally itself keeps its numbers to itself.
  */
-const RALLIED = { grip: 2.45, keep: 0.92, peak: 1.3, traction: 0.15, lock: 0.52, hand: 4.5, counter: 0.45, calm: 0.6, stiff: 1.15, high: 0.55, inertia: 1.05, brake: 19 };
-/** The least and the most of the power that goes to the front of one. */
-const SPLIT = [0.4, 0.5];
+const RALLIED = { grip: 2.45, keep: 0.92, peak: 1.3, traction: 0.1, lock: 0.52, hand: 4.5, counter: 0.45, calm: 0.6, stiff: 1.15, high: 0.55, inertia: 1.05, brake: 19 };
+/**
+ * What makes each of them its own. A deep slide costs speed, and only an engine that is strong for its weight gives that back, so these are stronger than those above.
+ * The jeep is good at everything. The buggy is light and quick, and holds the bends well, but its back comes round the soonest. The truck pulls the hardest, and is slow to
+ * swing round. The tanker is the hardest to upset, and the slowest on a straight.
+ */
+const OWN: Partial<Record<VehicleKind | RallyCar, Partial<Real>>> = {
+  jeep: { hp: 1000, front: 0.4 },
+  buggy: { hp: 700, front: 0.35, grip: 2.65, calm: 0.8, high: 0.45 },
+  truck: { hp: 2000, front: 0.45, inertia: 1.2, high: 0.6 },
+  tanker: { hp: 2500, front: 0.45, grip: 2.55, inertia: 1.3, calm: 0.8, high: 0.6 },
+};
 export type Manner = 'real' | 'rally';
 /** A car as it would be, to begin with. */
 export function realOf(car: keyof typeof POWER, manner: Manner = 'real'): Real {
   const rally = RALLY_CARS.find((c) => c === car);
   const [hp, top] = POWER[car];
   const front = car === 'bike' ? 0 : rally ? RALLY[rally].fore : DRIVEN[car as 'jeep'].front;
-  if (manner === 'rally' && car !== 'bike') return { ...ALL, ...RALLIED, hp, top, kg: (rally ? RALLY[rally] : RACING[car as 'jeep']).mass, front: clamp(front, SPLIT[0], SPLIT[1]) };
+  if (manner === 'rally' && car !== 'bike') return { ...ALL, ...RALLIED, hp, top, kg: (rally ? RALLY[rally] : RACING[car as 'jeep']).mass, front: clamp(front, 0.4, 0.5), ...OWN[car] };
   return { ...ALL, ...(front < 0.2 ? BEHIND : {}), ...(car === 'bike' ? RIDER : {}), hp, top, kg: (rally ? RALLY[rally] : RACING[car as 'jeep']).mass, front };
 }
 
