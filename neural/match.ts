@@ -1,4 +1,5 @@
 /** Full races in which the net drives every other bot: `node match.mjs <brain.json> <races> [map,map]`. It prints how both halves do. */
+import './real';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { initPhysics, Race } from '../src/sim/race';
 import { netsFrom } from './nets';

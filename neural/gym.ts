@@ -1,4 +1,5 @@
 /** Lets many cars practise at once and tells the learner what they did. The learner starts it, and talks to it through its input and output. */
+import './real';
 import { readSync, writeSync } from 'node:fs';
 import { ADDONS_OF, fitOf, SLOTS, type Fit } from '../src/sim/addons';
 import { CAST } from '../src/sim/cast';
@@ -116,7 +117,7 @@ function begin(p: Pupil, near: Pupil[] = p.crowd?.all.filter((o) => o !== p && o
     const lane = (rand() * 2 - 1) * Math.max(0, at.half - 2.5);
     if (p.crowd && near.some((o) => Math.hypot(o.r.vehicle.pos.x - (at.x - at.tz * lane), o.r.vehicle.pos.z - (at.z + at.tx * lane)) < 7)) continue;
     const [x, z] = [at.x - at.tz * lane, at.z + at.tx * lane];
-    const speed = rand() < 0.2 ? 0 : rand() * Math.min(34, at.vmax * 1.1);
+    const speed = rand() < 0.2 ? 0 : rand() * Math.min(race.real ? 55 : 34, at.vmax * 1.1);
     race.damage.step(r);
     dress(p);
     // Now and then the weather is bad.
