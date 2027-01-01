@@ -35,7 +35,7 @@ Every net has to practise again. Fifteen minutes for each are enough when it sta
 ```sh
 python3 -m venv ~/venv && ~/venv/bin/pip install jax numpy
 node neural/build.mjs gym outfits match pack
-# <folder>/<from>/state.npz is what it starts from. Run this until it says that all is done.
+# <folder>/<from>/state.npz is what it starts from, or the net in src/learned/brains if <from> is `game`. Run this until it says that all is done.
 neural/train.sh <folder> ~/venv/bin/python 15 canyon:<from>:truck canyon:<from>:bike
 node node_modules/.neural/match.mjs <folder>/training2-canyon-bike/brain.json 8 canyon
 node node_modules/.neural/pack.mjs <folder>/training2-canyon-bike/brain.json src/learned/brains/canyon-bike.bin
