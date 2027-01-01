@@ -25,6 +25,8 @@ const DRIVE = { bends: 1.35, save: { easy: { keep: 0.25, room: 1 }, carnage: { k
 const PACE = { tyres: 0.8, slick: 0.1, narrow: 0.8, brakes: 8.5, late: 0.25, beside: 0.93, lame: 0.9 };
 /** How much of its brakes they count on with a car by its parts. */
 const REAL_BRAKES = 0.65;
+/** Below this speed, in m/s, a car by its parts is not sliding but getting away. */
+const SLOW = 8;
 /** How much closer to the limit they drive in anger. */
 const FURY = 1.06;
 /** In an easy race they give up to so much less in front of the leading person, within so many metres. */
@@ -495,8 +497,8 @@ export class Bots {
     if (Math.abs(off) > now.half - 0.5 && hold < SLICK) limit *= 0.85;
     // A tyre that already has to hold them in the bend has little left for the engine, and less still while the back slides out.
     const eased = bike ? easing(c.steer, speed) : gasFor(used, slip);
-    // A strong engine would push those who slide towards the edge right over it.
-    c.throttle = speed < limit ? eased * Number(!(slips && v.real)) : 0;
+    // A strong engine would push those who slide towards the edge right over it. Whoever hardly moves beside it needs the gas to get away from there.
+    c.throttle = speed < limit ? eased * Number(!(slips && v.real && speed > SLOW)) : 0;
     c.brake = clamp((speed - limit - 0.7) / 3, 0, 1);
     if (Math.abs(angle) > 1.3 && speed > 8) c.brake = 0.6;
     c.handbrake = false;

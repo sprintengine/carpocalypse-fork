@@ -286,6 +286,8 @@ const CAUGHT = { high: 25, under: 3.5 };
 const RUN_UP = 60;
 /** The same for the realistic ones, which are slower to get away. */
 const REAL_RUN_UP = 90;
+/** And where strips that push twice as hard lie before every leap. From further back they would start in the bend before it. */
+const PUSHED_RUN_UP = 75;
 
 /** Nothing helps a real car to slide, and it earns boost for it. */
 const DRIFTS = { ...SLIDES.today, pays: SLIDES.dirt.pays };
@@ -726,7 +728,7 @@ export class Race {
   /** The place on the road where somebody goes on after a reset, and the road that it is on. */
   private spotFor(r: Pick<Racer, 'route' | 's' | 'branchPick' | 'burn' | 'wait'>): { route: Route; p: Sample } {
     const { track } = this;
-    const runUp = this.real ? REAL_RUN_UP : RUN_UP;
+    const runUp = !this.real ? RUN_UP : track.map.lava ? PUSHED_RUN_UP : REAL_RUN_UP;
     let route = r.route;
     let s = r.s - 6;
     if (!track.net && route !== track.main && !route.start && s <= route.s0) route = track.main;

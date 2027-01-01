@@ -171,7 +171,7 @@ SPLITS.forEach((split, i) => {
     ...(split.name === 'the breach' && {
       gap: { d: CHASM.at - before, length: CHASM.length, ramp: 24, rise: 4.6, deep: 30 },
       // They lie side by side without room between them, or cars slip through and fall short.
-      strips: [-7.05, -2.35, 2.35, 7.05].map((lane) => ({ d: CHASM.at - before - 44, lane, top: DOUBLE.top })),
+      strips: [-7.05, -2.35, 2.35, 7.05].map((lane) => ({ d: CHASM.at - before - 34, lane, top: DOUBLE.top })),
     }),
   });
   const line = (road: 'rim' | 'ledge' | 'cut'): P[] => many(from, to, (s) => place(s, ...lane(split, road, (s - from) / (to - from))));
