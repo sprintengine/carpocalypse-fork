@@ -221,6 +221,8 @@ export const scrapyard: MapData = {
   // The heaps of scrap are high only away from every road, so between two roads people see each other.
   land: (x, z) => FLOOR - 0.5 + smoothstep(3, 24, clear(x, z)) * (9 + 5 * fbm(x * 0.02, z * 0.02)),
   ground: () => [0, 0, 0],
+  // Dirt everywhere.
+  lies: () => ({}),
   surface: () => 'dirt',
   strips: [],
   scatter: (kit) => scraps(kit, { clear, onMain, places: PLACES, crusher: CRUSHER, zone: ZONE.s }),
