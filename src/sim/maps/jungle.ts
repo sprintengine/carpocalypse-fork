@@ -452,8 +452,8 @@ export const jungle: MapData = {
     places: { start: 0, fork: FORK, top: LOG_END, split: SPLIT, join: TRUNK_END, clearing: 0 },
   },
   grounds: {
-    clay: { grip: 1, colour: '#9a5a35', dust: '#b98a66' },
-    mud: { grip: 0.96, colour: '#6b3d24', dust: '#8a5a36', sound: 'mud' },
+    clay: { on: 'dirt', grip: 1, colour: '#9a5a35', dust: '#b98a66' },
+    mud: { on: 'mud', grip: 0.96, colour: '#6b3d24', dust: '#8a5a36', sound: 'mud' },
     wood: { grip: 0.95, colour: '#8a6441', dust: '#a58c68' },
     /** The soft floor of the forest, which only the shortcuts have. */
     moss: { grip: 0.95, top: 0.8, colour: '#6d6a2c', dust: '#8a8a4a' },

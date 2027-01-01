@@ -106,7 +106,7 @@ test.each(BACK.map((root, i) => [i, root] as const))('root %i behind the great t
   }
 });
 
-test('twenty bots finish three laps, and the hollow log is about as quick as the cliff road to them, while the narrow trunk costs them a little', () => {
+test('twenty bots finish three laps, and the hollow log is about as quick for them, while the narrow trunk costs them some', () => {
   const times: Record<string, number[]> = {};
   // Within a single race a pile-up on one of the roads can change its usual time by a second, so this looks at five of them. With three, one bad start on the cliff road was enough.
   for (const seed of [1, 2, 3, 4, 5]) {
@@ -133,7 +133,7 @@ test('twenty bots finish three laps, and the hollow log is about as quick as the
     race.dispose();
   }
   // The trunk is so narrow that bots take it with care, and only a person who dares more is faster there.
-  // It costs them 4.2 seconds and the log is worth 0.1, measured in twelve races. In five of them a median can be 1.5 seconds off.
+  // In five races a median can be 1.5 seconds off from what it is in many.
   for (const [way, cut, least] of [['cliff road', 'hollow log', -2], ['the leap', 'fallen trunk', -6]] as const) {
     const [slow, fast] = [way, cut].map((name) => times[name].sort((a, b) => a - b)[times[name].length >> 1]);
     expect(times[cut].length, cut).toBeGreaterThan(30);

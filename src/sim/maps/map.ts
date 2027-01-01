@@ -1,3 +1,4 @@
+import type { Lies, SurfaceName } from '../surfaces';
 import type { Arena, Mode } from '../arena';
 import type { Cliff } from '../cliffs';
 import type { Fair } from '../fair';
@@ -94,8 +95,8 @@ export interface Ground {
   sound?: Surface;
   /** How a tyre lets go on it, for Rally Pro in the test yard. See `Slip` in `tyre.ts`. It follows from the grip when it is left out. */
   slip?: { peak: number; keep: number };
-  /** The same for a car by its parts, in the drift yard: how well a good tyre holds on it, compared with dry dirt, how it lets go, and how hard it holds a wheel back, in m/s². */
-  real?: { grip: number; peak: number; keep: number; drag: number };
+  /** Which surface it is for a car by its parts. Without one, how well that holds follows from `grip`. */
+  on?: SurfaceName;
   /** Its plain colour, and the colour of the dust that the tyres kick up. */
   colour: string;
   dust?: string;
@@ -247,6 +248,8 @@ export interface MapData {
   roofs?: Roof[];
   /** How well tyres hold, from 0 to 1. It is 1 everywhere when it is left out. */
   grip?: (x: number, z: number) => number;
+  /** The surfaces here for a car by its parts, on a map without `grounds`. It takes the place of `grip` and of the mud of `ground`. */
+  lies?: (x: number, z: number, track: Track) => Lies;
   /** The lap. It is a closed loop, and its first point is where lap position 0 is. */
   main: Road;
   /** Extra height along the lap, for waves and small jumps. */

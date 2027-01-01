@@ -1,3 +1,4 @@
+import { SURFACES, type Hold, type SurfaceName } from '../surfaces';
 import type { Arena, Block } from '../arena';
 import { noise, smoothstep } from '../noise';
 import { curve } from '../track';
@@ -12,19 +13,28 @@ const HALF: [number, number] = [250, 340];
 const GROUND = 5;
 const FLAT: [number, number] = [226, 316];
 
+/** The same in the live game, before all maps had the same surfaces. Snow, mud and ice are those of Snow Park. */
+export const LIVE: Record<SurfaceName, Hold> = {
+  ...SURFACES,
+  gravel: { grip: 0.72, peak: 0.19, keep: 0.82, drag: 0, help: 0 },
+  sand: { grip: 0.71, peak: 0.19, keep: 0.81, drag: 0, help: 0 },
+  snow: { grip: 0.86, peak: 0.22, keep: 0.85, drag: 0, help: 0 },
+  mud: { grip: 0.66, peak: 0.34, keep: 0.95, drag: 0.7, help: 0 },
+  ice: { grip: 0.46, peak: 0.14, keep: 0.76, drag: 0, help: 0 },
+};
+
 /**
- * `grip` and `top` are those of the maps, for a car as it is in a race. `real` is for a car by its parts. How well a surface holds follows Stunt Rally, a free
- * rally game: its tyres hold 2.8 times their load sideways, times 1 on tarmac, 0.9 on gravel, 0.8 in a forest, 0.6 in mud, 0.5 on snow and 0.4 on ice under snow.
+ * `grip` and `top` are those of the maps, for a car as it is in a race. `on` is for a car by its parts.
  */
 export const PADS: Record<string, Ground & { name: string }> = {
-  tarmac: { name: 'Tarmac', grip: 1, real: { grip: 1.15, peak: 0.2, keep: 0.82, drag: 0 }, colour: '#55585e', dust: '#a9adb3' },
-  wet: { name: 'Wet tarmac', grip: 0.78, real: { grip: 0.75, peak: 0.18, keep: 0.8, drag: 0 }, colour: '#2f343c', dust: '#8d949c' },
-  gravel: { name: 'Gravel', grip: 0.61, real: { grip: 1.05, peak: 0.29, keep: 0.9, drag: 0.3 }, colour: '#8f8a82', dust: '#c4bbae' },
-  dirt: { name: 'Dirt', grip: 1, real: { grip: 0.95, peak: 0.27, keep: 0.9, drag: 0.3 }, colour: '#9a6238', dust: '#efb986' },
-  sand: { name: 'Sand', grip: 0.58, top: 0.96, real: { grip: 0.85, peak: 0.34, keep: 0.95, drag: 2.2 }, colour: '#dcb673', dust: '#ecca94' },
-  mud: { name: 'Mud', grip: 1, real: { grip: 0.8, peak: 0.34, keep: 0.95, drag: 1.5 }, colour: '#4a2c1a', sound: 'mud' },
-  snow: { name: 'Snow', grip: 0.5, real: { grip: 0.6, peak: 0.27, keep: 0.92, drag: 0.6 }, colour: '#e6edf4', dust: '#f4f8fc', sound: 'snow' },
-  ice: { name: 'Ice', grip: 0.27, real: { grip: 0.45, peak: 0.16, keep: 0.82, drag: 0 }, colour: '#8fcbe6', dust: '#e6f1f8', sound: 'ice' },
+  tarmac: { name: 'Tarmac', grip: 1, on: 'tarmac', colour: '#55585e', dust: '#a9adb3' },
+  wet: { name: 'Wet tarmac', grip: 0.78, on: 'wet', colour: '#2f343c', dust: '#8d949c' },
+  gravel: { name: 'Gravel', grip: 0.61, on: 'gravel', colour: '#8f8a82', dust: '#c4bbae' },
+  dirt: { name: 'Dirt', grip: 1, on: 'dirt', colour: '#9a6238', dust: '#efb986' },
+  sand: { name: 'Sand', grip: 0.58, top: 0.96, on: 'sand', colour: '#dcb673', dust: '#ecca94' },
+  mud: { name: 'Mud', grip: 1, on: 'mud', colour: '#4a2c1a', sound: 'mud' },
+  snow: { name: 'Snow', grip: 0.5, on: 'snow', colour: '#e6edf4', dust: '#f4f8fc', sound: 'snow' },
+  ice: { name: 'Ice', grip: 0.27, on: 'ice', colour: '#8fcbe6', dust: '#e6f1f8', sound: 'ice' },
 };
 /** What lies beside the road. */
 const GRASS = { grip: 0.7, top: 0.9 };

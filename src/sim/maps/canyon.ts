@@ -164,6 +164,7 @@ export const canyon: MapData = {
     const patches = smoothstep(0.12, 0.4, fbm(x * 0.018 + 40, z * 0.018, 3));
     return [mud, Math.max(forestAt(x, z, -120), bank, patches * 0.7), 1 - smoothstep(2.2, 4.2, y)];
   },
+  lies: (x, z, track) => ({ mud: track.maskAt(x, z, 1) }),
   surface: (track, x, z) => (track.maskAt(x, z, 1) > 0.4 ? 'mud' : 'dirt'),
   strips: [
     { branch: 1, beforeJump: 34, lane: -2.5, top: 1.18 }, { s: 1182, lane: -3, top: 1.22 }, { s: 150, lane: 4, top: 1.35 },
