@@ -217,6 +217,13 @@ export class Crashes {
     ask({ type: 'blow', id: m.shop, kind: body.kind, blow, left, rank: far });
   }
 
+  /** A blow that somebody else has worked out, for a vehicle that is not in the physics of a race. All of it is as the vehicle sees it: where, which way out of the rock, and how fast it went against that. */
+  smash(id: number, body: RealBody, at: V3, way: V3, pace: V3, force: number): void {
+    const against = pace.x * way.x + pace.y * way.y + pace.z * way.z;
+    const speed = sub(mul(sub(pace, mul(way, against)), 0.5), mul(way, force * 1.1));
+    this.strike(id, body, { type: 'hit', at: [at.x, at.y + body.high, at.z], way: [way.x, way.y, way.z], speed: [speed.x, speed.y, speed.z], wide: 1.4, low: -1, high: 5, trunk: 0 }, force, 0);
+  }
+
   /** Somebody is put back on the road, and everything about them is new. */
   private whole(id: number): void {
     const m = this.metal.get(id);

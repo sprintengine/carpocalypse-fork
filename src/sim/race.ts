@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { fitOf, lastsOf, REDLINE, SOLID, type Fit, type Spare } from './addons';
-import { lerp, rng } from './noise';
+import { clamp, lerp, rng } from './noise';
 import { addBlockColliders, floodAt, type Mode } from './arena';
 import { Bombs, TOLD, type Bomb } from './bombs';
 import { Bounty } from './bounty';
@@ -47,6 +47,7 @@ import { Railway } from './railway';
 import { Surf } from './surf';
 import { Track, WATER_Y, type Route, type Sample } from './track';
 import { add, len, mul, norm, qmul, rotate, sub, v3, yawQ, type Q4, type V3 } from './vec';
+import type { Leap } from './plunge';
 import { FLAT, G_WORLD, GRAVITY, PACE, Vehicle, type Controls, type VehicleKind } from './vehicle';
 
 export const DT = 1 / 60;
@@ -181,6 +182,8 @@ export interface Underway {
   /** The fences that lie on the ground. */
   broken: number[];
   bombs: Omit<Bomb, 'id'>[];
+  /** How everybody who is through came over the line. */
+  leaps: [id: number, leap: Leap][];
 }
 
 export interface Racer {
@@ -293,6 +296,10 @@ export class Race {
   readonly boosts: Boost[];
   /** Fences and trees that no longer stand. */
   readonly broken = new Set<number>();
+  /** How everybody came over the finish line, by their number. Behind it they drive off a cliff, which is only for show. Only a plain race ends like that. */
+  readonly leaps = new Map<number, Leap>();
+  /** Who was over the line when the server let go of the race. From then on every page drives the bots by itself, so only these fall for the money, or friends would disagree about who won it. */
+  sealed: ReadonlySet<number> | null = null;
   /** The trunks of trees, by their place in `props`, and the tree of each collider. */
   private readonly trunks: Map<number, RAPIER.Collider>;
   private readonly treeOf = new Map<number, number>();
@@ -513,11 +520,12 @@ export class Race {
 
   /** What somebody has to know who comes into the race now. */
   get underway(): Underway {
-    return { broken: [...this.broken], bombs: this.bombs.list.map(({ id: _, ...b }) => b) };
+    return { broken: [...this.broken], bombs: this.bombs.list.map(({ id: _, ...b }) => b), leaps: [...this.leaps] };
   }
 
   /** Brings the race of whoever drives this racer to where the server already is. `keep` picks the bombs here that the server has not heard of. */
-  resume(id: number, { broken, bombs }: Underway, keep: (b: Bomb) => boolean): void {
+  resume(id: number, { broken, bombs, leaps }: Underway, keep: (b: Bomb) => boolean): void {
+    for (const [who, leap] of leaps) this.leaps.set(who, leap);
     for (const i of broken) {
       this.broken.add(i);
       this.trunks.get(i)?.setEnabled(false);
@@ -548,6 +556,21 @@ export class Race {
   /** The places will not change any more, also for those who are not at the finish. A plain race never says so. */
   get settled(): boolean {
     return this.closed || !!this.rules?.over;
+  }
+
+  /** Whether the road ends at a cliff for whoever is through. */
+  get plunges(): boolean {
+    return this.mode === 'race' && !this.contest && !this.rules;
+  }
+
+  /** How they would go over the finish line now. */
+  leapOf(r: Racer): Leap {
+    const { pos, body } = r.vehicle;
+    const { p } = this.track.net ? this.track.locateOn(pos.x, pos.y, pos.z, r.s, r.route) : this.track.locate(pos.x, pos.y, pos.z, r.s);
+    const v = body.linvel();
+    const near = (n: number): number => Math.round(n * 100) / 100;
+    const turn = Math.atan2(v.x * p.tz - v.z * p.tx, v.x * p.tx + v.z * p.tz);
+    return { speed: near(Math.hypot(v.x, v.z)), lane: near(clamp(((pos.x - p.x) * p.tz - (pos.z - p.z) * p.tx) / p.half, -1, 1)), turn: near(clamp(turn, -1, 1)) };
   }
 
   /** They are at the finish. After the end of a convoy nobody gets a time there any more, but the others still come down. */
@@ -896,7 +919,10 @@ export class Race {
       r.s = near.p.s;
       r.route = near.route;
       if (Math.floor(r.progress / track.length) > lap) this.bots.pickBranches(r);
-      if (this.judge && racing(r) && r.progress >= this.goal && !this.settled && r !== this.phantom?.racer) r.finishedAt = this.time;
+      if (this.judge && racing(r) && r.progress >= this.goal && !this.settled && r !== this.phantom?.racer) {
+        r.finishedAt = this.time;
+        if (this.plunges) this.leaps.set(r.id, this.leapOf(r));
+      }
     }
     r.offTrack = near.dist - near.p.half;
 
