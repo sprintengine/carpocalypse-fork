@@ -50,7 +50,7 @@ When something else is to be seen, `look` puts it last, so that the old nets sti
 
 ## Other games
 
-Hardcore has nets of its own, `<map>-<vehicle>-real-hardcore.bin`. They went on from those of the race for nine minutes each with `GAME=hardcore neural/train.sh`, where an accident costs eight points. Their falls in the practice hardly change, so only whole games show what they gain: `AGAINST=<brains>` lets `modes.ts` play them against the nets of the race. On Night Carnival they gained nothing, so the nets of the race drive there.
+Hardcore has nets of its own, `<map>-<vehicle>-real-hardcore.bin`. They went on from those of the race for six minutes each with `GAME=hardcore neural/train.sh`, where an accident costs eight points. Their falls in the practice hardly change, so only whole games show what they gain: `AGAINST=<brains>` lets `modes.ts` play them against the nets of the race. On Cauldron and Runaway the nets of the race finish ahead of them, and on Night Carnival none were trained, so the nets of the race drive on those three.
 
 Everybody drives the realistic cars of `src/sim/real.ts` in every game. `OLD=1` gives them the cars of before. The nets then also feel the ground under each tyre (`feel` in `driver.ts`), and four of ten practise with a handicap, a weaker engine and less grip.
 That is what makes Hard easier than Carnage, and because the nets know every handicap, `HANDICAP` in `race.ts` can change without any practice. `course.sh` lets one vehicle learn a map alone first, and then with others.
