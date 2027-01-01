@@ -1,5 +1,6 @@
 /** With a fifth word it tries things out as it does in practice, instead of doing what it thinks is best. */
 /** Runs whole races of three laps with one car in them, as the game has them, and says how long they take. `node lap.mjs <brain.json | bot | botnew> [races] [out.json]` */
+import './real';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { trackOf } from '../src/sim/maps';
 import { rng } from '../src/sim/noise';

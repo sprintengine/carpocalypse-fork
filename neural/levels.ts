@@ -2,6 +2,7 @@
  * Runs whole races between bots alone on each level, as the game has them, and says how long they take: `node levels.mjs [seeds] [map,map] [level,level]`.
  * It prints one line of JSON for each map and level. `win` is when the first of them is in the finish, `mid` when half of them are, and the rest is counted for each race.
  */
+import './real';
 import { teach } from '../server/brains';
 import { BITES, learns, type Bite } from '../src/sim/cast';
 import { trackOf, type MapId } from '../src/sim/maps';

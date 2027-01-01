@@ -34,7 +34,7 @@ export function jungleSoil(track: Track): Soil {
   for (let k = 0; k < masks.length; k += 4) masks[k + 1] = Math.max(masks[k + 1], masks[k] * 0.85);
   return {
     grass: ['0.07,0.17,0.05', '0.20,0.40,0.10'], dirt: ['0.42,0.21,0.10', '0.66,0.38,0.20'], loose: '0.72,0.44,0.24', mud: ['0.24,0.11,0.05', '0.52,0.27,0.14'],
-    pool: '0.13,0.09,0.05', shore: '0.40,0.27,0.13', wet: 0.065, stone: '0.46,0.50,0.56', moss: 0.8, masks,
+    pool: '0.13,0.09,0.05', shore: '0.40,0.27,0.13', wet: track.map.wet!, stone: '0.46,0.50,0.56', moss: 0.8, masks,
   };
 }
 

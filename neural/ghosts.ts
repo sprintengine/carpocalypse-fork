@@ -4,6 +4,8 @@
  * `TRIES=60` then changes the way of the best race that often, one turn-off at a time, and keeps what is faster. Which roads somebody takes makes more of a difference than anything else.
  * With `out`, which is `src/ghosts`, it writes the best race down there, unless the one that is there is faster.
  */
+import './real';
+import { REAL_GAMES } from '../src/sim/real';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ADDONS_OF, type Fit } from '../src/sim/addons';
 import { CAST } from '../src/sim/cast';
@@ -24,10 +26,12 @@ if (car && !isRallyCar(car)) throw new Error(`there is no rally car ${car}`);
 const [map, brains, many = '3', only = '', out] = process.argv.slice(2);
 await initPhysics();
 const track = trackOf(map as MapId);
-const binOf = (kind: string): Net => { const b = readFileSync(`src/learned/brains/${map}-${kind}.bin`); return unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+/** Which nets and add-ons go with the cars that a rally has now. */
+const CARS = REAL_GAMES.has('rally') ? '-real' : '';
+const binOf = (kind: string): Net => { const b = readFileSync(`src/learned/brains/${map}-${kind}${CARS}.bin`); return unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 const own = new Map(brains === 'game' ? KINDS.map((k) => [k, binOf(k)]) : []);
 const net = brains === 'game' ? (r: Racer): Net => own.get(r.vehicle.kind)! : brains === 'bots' ? null! : netsFrom(brains);
-const outfits = (JSON.parse(readFileSync('src/learned/brains/outfits.json', 'utf8'))[map] ?? {}) as Record<string, Fit>;
+const outfits = (JSON.parse(readFileSync(`src/learned/brains/outfits${CARS}.json`, 'utf8'))[map] ?? {}) as Record<string, Fit>;
 /** It rolls on for so many seconds behind the finish. */
 const ROLLS = 3;
 

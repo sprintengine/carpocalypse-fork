@@ -1,4 +1,5 @@
 /** Where and when the net falls in full races: `node where.mjs <brain.json> <map> <races>`. */
+import './real';
 import { readFileSync } from 'node:fs';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { initPhysics, Race } from '../src/sim/race';

@@ -46,7 +46,7 @@ const LANES: Lane[] = [
   { name: 'ford', from: 'leap', colour: LINES.side, half: SIDE, off: [29, 27], on: [16, 15], bends: [[-32, 212, 27], [46, 212, 24], [44, 166, 13], [78, 166, 13]], high: [[58, RAIL_Y], [114, 7], [128, 7], [-28, 18]], deck: [76, 128], rails: 'right', strips: [150], widths: [[30, SIDE], [46, 5.6], [112, 5.6], [130, SIDE]] },
   // Straight on where the main road turns, and over the train.
   { name: 'flyover', from: 'train', colour: LINES.high, half: HIGH, on: [13, 33], bends: [[95, -62, 38], [128, -95, 56], [268, -95, 40]], high: [[24, 26.5], [57, 30.5], [89, 26], [135, 24.3], [190, RAIL_Y]], leap: { d: 57, length: 32, rise: 2.8, ramp: 18, wide: 125 }, strips: [24], top: 1.24 },
-  { name: 'mine', from: 'gulch', colour: LINES.cut, half: CUT, off: [20, 20], on: [30, 25], bends: [[262, -150, 18], [244, -114, 20], [150, -114, 24], [126, -136, 24], [85, -136, 24]], high: [[20, RAIL_Y], [72, 31], [86, 31], [95, 26.5], [160, 25]], steps: [{ d: 86, length: 9 }] },
+  { name: 'mine', from: 'gulch', colour: LINES.cut, half: CUT, off: [20, 20], on: [30, 25], bends: [[262, -150, 18], [244, -114, 20], [150, -114, 24], [126, -136, 24], [85, -136, 24]], high: [[20, RAIL_Y], [72, 31], [86, 31], [95, 26.5], [160, 25]], steps: [{ d: 86, length: 7 }] },
   // Planks beside the bridge of the train.
   { name: 'trestle', from: 'bridge', colour: LINES.high, half: EDGE, bends: [[50, -12, 25], [-40, -12, 16]], high: [[18, RAIL_Y], [-64, RAIL_Y], [-30, 18]], deck: [57, -54], rails: false },
   // Along the edge of the mesa, above the river.
@@ -96,7 +96,7 @@ function laneWay({ name, from, colour, half, off, on, bends, high, deck, rails, 
   const way: Way = {
     name, mark: MARK, colour, from, to: next(from), half, points: flat.map(([x, z], i): P => [x, z, climb(table, far[i], holes)]), bank: 3, pull, widths,
     kickers: kicks.map((d) => ({ d: at(d), ...KICK })), strips: strips.map((d) => ({ d: at(d), lane: 0, top })),
-    gaps: [...(leap ? [{ ...leap, deep: 0, sharp: true as const }] : []), ...steps.map((h) => ({ ...h, ramp: 10, rise: 0.8, slope: 1.6, sharp: true as const }))],
+    gaps: [...(leap ? [{ ...leap, deep: 0, sharp: true as const }] : []), ...steps.map((h) => ({ ...h, ramp: 10, rise: 1, slope: 1.6, sharp: true as const }))],
   };
   if (deck) Object.assign(way, { deck: deck.map(at), rails });
   if (!leap) return way;

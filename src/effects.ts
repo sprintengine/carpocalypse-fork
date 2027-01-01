@@ -3,7 +3,9 @@ import type { Sound } from './audio';
 import type { Chase } from './chase';
 import { cash } from './garage';
 import type { Playing } from './playing';
+import { stickyUnder } from './render/caked';
 import type { PuffLook } from './render/fx';
+import { disturb, ripple } from './render/puddles';
 import { JETS } from './render/vehicles/bike';
 import { PIPES } from './render/vehicles/chopper';
 import { NEAR } from './render/bubbles';
@@ -735,11 +737,65 @@ export class Effects {
     e.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1.12, offset: 0.12 }, { opacity: 1, scale: 1, offset: 0.7 }, { opacity: 0, scale: 1 }], { duration: 2600, easing: 'ease-out' });
   }
 
+  /** Which wheels of whom were in a puddle in the last frame, as bits. */
+  private readonly soaked = new Map<number, number>();
+  /** Puddles: each tyre cuts a sheet of water out of them to both sides, the more the faster, and the first touch throws up the most. */
+  private puddles(dt: number, r: Racer, on: Playing): void {
+    const v = r.vehicle;
+    const was = this.soaked.get(r.id) ?? 0;
+    const pace = Math.hypot(v.expected.x, v.expected.z);
+    let now = 0;
+    v.wheels.forEach((w, i) => void (w.ground && w.spot?.water && (now |= 1 << i)));
+    this.soaked.set(r.id, now);
+    if (!now || pace < 2) return;
+    const { fx, shade } = on.stage;
+    const { pos, rot } = seen(r);
+    const far = this.camera.position.distanceTo(pos as THREE.Vector3);
+    if (far > (this.phone ? 50 : 110)) return;
+    const hard = clamp(pace / 32, 0, 1);
+    const few = this.lean ? 0.3 : this.phone ? 0.5 : 1;
+    const bike = v.kind === 'bike';
+    const way = v3(v.expected.x / pace, 0, v.expected.z / pace);
+    const [lx, lz] = [way.z, -way.x];
+    const heavy = bike ? 0.6 : clamp(v.spec.wheelR / 0.5, 0.8, 1.5);
+    v.wheels.forEach((w, i) => {
+      // The physics gives a bike two wheels side by side.
+      if (!(now & (1 << i)) || (bike && i % 2 && now & (1 << (i - 1)))) return;
+      const first = !(was & (1 << i)) && !(bike && was & (1 << (i ^ 1)));
+      const hub = add(pos, rotate(rot, v3(bike ? 0 : w.local.x, w.local.y, w.local.z)));
+      const y = hub.y - v.spec.wheelR + 0.05;
+      const sun = shade.sun(hub.x, y + 1, hub.z);
+      if (first || Math.random() < dt * (5 + pace * 0.5)) disturb(hub.x, hub.z, 0.35 + hard * 0.65);
+      if (first && !on.demo) this.sound.splash(Math.max(0, 1 - far / 70) ** 2 * (0.35 + hard * 0.65));
+      // The back tyres run where the front ones have pushed the water away.
+      const part = (w.front ? 1 : 0.55) * few;
+      const count = (k: number): number => Math.floor(k * part + Math.random());
+      const fly = (s: number, wide: number, up: number, along: number): V3 => v3(way.x * along + lx * s * wide, up, way.z * along + lz * s * wide);
+      for (const s of [-1, 1]) {
+        const from = (): V3 => {
+          const back = Math.random() * pace * dt;
+          return v3(hub.x + lx * s * 0.16 - way.x * back, y, hub.z + lz * s * 0.16 - way.z * back);
+        };
+        for (let n = count(first ? 7 : dt * (22 + 60 * hard)); n > 0; n--) {
+          const k = 0.6 + Math.random() * 0.5;
+          fx.emit(from(), fly(s, (1.2 + pace * 0.2) * k, (1.3 + pace * 0.15) * k * heavy, pace * (0.3 + Math.random() * 0.25)), { kind: 'sheet', colour: '#dfe9ec', size: (0.55 + hard * 0.95) * heavy, life: 0.5 + hard * 0.28, alpha: 0.9, gravity: 10.5, spread: 0.4, grow: 1.5, sun });
+        }
+        for (let n = count(first ? 14 : dt * (40 + 170 * hard)); n > 0; n--) {
+          const k = 0.35 + Math.random() * 0.95;
+          fx.emit(from(), fly(s, (1.5 + pace * 0.24) * k, (1.6 + pace * 0.2) * k * heavy, pace * (0.2 + Math.random() * 0.4)), { kind: 'drop', colour: Math.random() < 0.3 ? '#b9a98e' : '#eaf4f7', size: 0.035 + Math.random() * 0.06, life: 0.9, alpha: 0.95, gravity: 11, spread: 0.9, grow: 0, sun });
+        }
+        // Fine mist hangs behind for a moment.
+        for (let n = count(dt * 26 * hard); n > 0; n--) fx.emit(from(), fly(s, pace * 0.08, 1 + pace * 0.05, pace * 0.3), { colour: '#dfe9ee', size: 0.6, life: 0.7, alpha: 0.2, gravity: 2, grow: 2.2, sun });
+      }
+    });
+  }
+
   /** Dust, mud and spray from the back wheels of anybody near the camera. */
   trail(dt: number, on: Playing): void {
     const { camera, phone, lean } = this;
     const { race, mine } = on;
     const { fx, shade, track } = on.stage;
+    ripple(dt);
     this.smoke(dt, on);
     this.events.tick(on);
     this.sea.tick(on);
@@ -757,6 +813,7 @@ export class Effects {
       const v = r.vehicle;
       const { pos, rot } = seen(r);
       const speed = Math.abs(v.speed);
+      this.puddles(dt, r, on);
       if (v.boosting && camera.position.distanceToSquared(pos as THREE.Vector3) < 90 ** 2) {
         // Flames from the back: gold for the strongest boost, and otherwise in the colour of how they play.
         const [dark, bright, hot] = v.blazing ? ['#ff8a00', '#ffd23a', '#fffbe0'] : FLAMES[roleOf(v.fit) ?? 'plain'];
@@ -878,6 +935,8 @@ export class Effects {
       const rate = (r.id === mine ? 60 : 34) * (0.35 + speed / 32 + v.sliding);
       if (Math.random() > rate * dt) continue;
       const sun = shade.sun(p.x, p.y + 0.8, p.z);
+      // Water keeps the dust down.
+      if (wheel.spot?.water) continue;
       const wave = SeaSign.wet(on, r.id);
       if (v.inWater || wave) {
         p.y = wave ? pos.y : WATER_Y + 0.1;
@@ -895,12 +954,15 @@ export class Effects {
         // Spray hangs behind everybody on a wet road.
         fx.emit(p, v3(back.x * 1.6, 1.6 + speed * 0.05, back.z * 1.6), { colour: '#c9d6de', size: 0.5 + v.sliding * 0.4, life: 0.6, alpha: 0.2, gravity: 3, grow: 1.8, sun });
         fx.emit(p, v3(back.x, 1.6 + speed * 0.04, back.z), { kind: 'drop', colour: '#dcebf5', size: 0.05, life: 0.5, alpha: 0.5, gravity: 13, spread: 1.6, grow: 0, sun });
-      } else if (v.mud > 0.4) {
+      } else if (v.mud > 0.4 || (track.grounds.length && !track.groundOn(pos.x, pos.y, pos.z)?.dust && stickyUnder(track, v) === 'mud')) {
         const up = v3(back.x, 3.4 + speed * 0.08, back.z);
         for (let i = 0; i < 2; i++) fx.emit(p, up, { kind: 'drop', colour: i ? '#5d3419' : '#7a4825', size: 0.15, life: 0.8, alpha: 1, gravity: 13, spread: 1.5, grow: 0, sun });
         fx.emit(p, back, { colour: '#8a5a36', size: 0.8, life: 0.7, alpha: 0.4, sun });
       } else if (track.grounds.length) {
         const { dust, colour } = track.groundOn(pos.x, pos.y, pos.z) ?? { colour: '#8a7a70' };
+        // Lumps of snow and grains of sand fly with the cloud.
+        const loose = stickyUnder(track, v);
+        if (loose === 'snow' || loose === 'sand') for (let i = 0; i < 2; i++) fx.emit(p, v3(back.x, 2.4 + speed * 0.08, back.z), { kind: 'drop', colour: loose === 'snow' ? '#ffffff' : '#c99d58', size: loose === 'snow' ? 0.07 + Math.random() * 0.09 : 0.05, life: 0.8, alpha: 1, gravity: 12, spread: 1.5, grow: 0, sun });
         fx.emit(p, back, { colour: dust ?? colour, size: 0.9 + v.sliding * 0.6, life: 1.2, alpha: 0.36, grow: 2.6, sun });
       } else if (track.map.look === 'carnival') {
         // The pond is so shallow that nobody floats in it, but the water flies.

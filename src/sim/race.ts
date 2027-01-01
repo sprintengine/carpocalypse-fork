@@ -37,7 +37,9 @@ import { Raiders } from './raiders';
 import { RALLY_KIND } from './rallycars';
 import { landing } from './rejoin';
 import { Ragdoll } from './ragdoll';
+import { RALLY_RIDDEN, specNow, REAL_GAMES, weakened, weightOf } from './real';
 import { RIDE } from './ride';
+import { SLIDES } from './slide';
 import { ROADS } from './roads';
 import type { Rules } from './rules';
 import { HEFT, SADDLE } from './weight';
@@ -239,6 +241,8 @@ export interface Racer {
   farAt: number;
   /** How much boost they have earned, from 0 to 1. */
   fuel: number;
+  /** How much of it their slides have earned, since somebody last set this back. */
+  drifted: number;
   /** How much of a full boost is still golden, from 0 to 1. For whoever is driven by another computer it only says whether any is. */
   gold: number;
   /** When their own boost was last on. */
@@ -283,6 +287,18 @@ const SKIP = { most: 60, step: 9, calm: 2 };
 const CAUGHT = { high: 25, under: 3.5 };
 /** How many metres before a leap somebody is put back, so that they are fast enough for it. */
 const RUN_UP = 60;
+/** The same for the realistic ones, which are slower to get away. */
+const REAL_RUN_UP = 90;
+/** And where strips that push twice as hard lie before every leap. From further back they would start in the bend before it. */
+const PUSHED_RUN_UP = 75;
+/** A bot is stuck after so many falls, each at most so many seconds and metres from the one before. It goes on so many metres further. */
+const STUCK = { times: 3, within: 20, near: 70, on: 60 };
+
+/** Nothing helps a real car to slide, and it earns boost for it. */
+const DRIFTS = { ...SLIDES.today, pays: SLIDES.dirt.pays };
+
+/** How much weaker the cars of the bots are on each level. */
+const HANDICAP: Record<Bite, number> = { easy: 0, medium: 0, hard: 0.75, carnage: 0 };
 
 /** One whole race. It has no browser code, so the same class can run on a server. */
 export class Race {
@@ -313,6 +329,8 @@ export class Race {
   private readonly bots: Bots;
   /** Drives somebody with what the bots have learned, and says whether it did. */
   taught: ((r: Racer) => boolean) | null = null;
+  /** The handicap of somebody, from 0 to 1, in a race on the realistic cars. Only bots ever have one. */
+  weak = (r: Racer): number => (this.real && r.bot ? HANDICAP[this.bite] : 0);
   private order: Racer[] = [];
   private readonly style: Style;
   readonly damage = new Damage(this);
@@ -349,6 +367,8 @@ export class Race {
   readonly infected: Infected | null;
   /** Only in the test yard. */
   readonly practice: Practice | null;
+  /** Whether everybody drives a car by its parts. See `real.ts`. */
+  readonly real: boolean;
   /** The one of them in which two teams play against each other. */
   readonly teams: Teams | null;
   /** Whichever of them all it is. It is there only on an arena, where there are no roads and no laps. */
@@ -429,7 +449,7 @@ export class Race {
       const slot = mode === 'rally' ? +person : this.crew ? this.crew.slot[id] : slots.splice(Math.floor((person ? lots : this.rand)() * slots.length), 1)[0];
       const { arena } = track.map;
       const mind = person ? null : this.castOf(id);
-      const car = mode !== 'rally' ? undefined : person ? gears[id]?.car : against?.car;
+      const car = mode !== 'rally' && mode !== 'test' ? undefined : person ? gears[id]?.car : against?.car;
       const kind = car ? RALLY_KIND : mind ? mind.kind : people[id];
       const row = Math.floor(slot / 4);
       // Four stand side by side, on one wide road or two on each of two roads.
@@ -449,7 +469,7 @@ export class Race {
       this.racers.push({
         id, bot: !person, remote: false, behind: null, ease: null, colour: teamed(mode) ? PAINT[teamOf(id)] : this.crew ? CREW_PAINT + this.crew.side[id] : mind ? mind.colour : mode === 'infected' ? HEALTHY[id % HEALTHY.length] : id, vehicle, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
         s, progress: -5 - row * 7.5, route: arena ? track.main : road, offTrack: 0, ragdoll: null, finishedAt: null, outAt: null, gone: false, place: slot + 1,
-        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, spare: false, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: across * 3.6, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
+        wet: false, burn: 0, trouble: 0, wait: 0, back: 0, armed: true, spare: false, mind, fury: null, skill: 0.9 + this.rand() * 0.13, lane: across * 3.6, branchPick: [], best: 0, far: -Infinity, farAt: 0, fuel: BURST.start, drifted: 0, gold: 0, litAt: -9, dropped: 99, charge: CHARGED, used: 99, whom: [], uses: 0, fills: 0, seen: 0, late: false, holds: false, calls: 0, falls: 0,
       });
     }
     for (const r of this.racers) this.bots.pickBranches(r);
@@ -465,6 +485,7 @@ export class Race {
     this.practice = mode === 'test' ? new Practice(this) : null;
     this.contest = this.teams ?? this.infected ?? this.practice;
     this.rules = this.contest ?? ROADS[mode]?.(this, seed) ?? null;
+    this.real = REAL_GAMES.has(mode) && !this.contest;
     this.pilot = this.flags ? new Raiders(this, this.flags, this.rand) : this.hill ? new Keepers(this, this.hill, this.rand) : this.infected ? new Herd(this, this.infected, this.rand) : this.practice && new Drill(this, this.practice, this.rand);
     this.weather = Weather.of(this, seed);
     this.pits = Pits.of(this);
@@ -688,9 +709,10 @@ export class Race {
     r.ragdoll = null;
     const own = this.spotFor(r);
     const beside = help && landing(this, r, own.p, this.spotFor({ ...help.mate, burn: 0, wait: r.wait }));
-    const { route, p } = beside ?? own;
+    const past = beside ? null : this.past(r, own.route);
+    const { route, p } = beside ?? (past ? { route: own.route, p: past } : own);
     const at = beside?.at ?? this.freeLane(r, route, p);
-    if (beside) this.moveOn(r, route, p);
+    if (beside || past) this.moveOn(r, route, p);
     this.style.moved(r);
     r.vehicle.place(at, Math.atan2(p.tx, p.tz), 0);
     if (this.track.map.folds) this.placed.add(r.id);
@@ -704,6 +726,21 @@ export class Race {
     r.far = -Infinity;
     this.events.push({ type: 'reset', id: r.id });
   }
+
+  /** A bot that comes off at the same place for the third time in a row goes on behind it. Some of them would try until the end of the race, and never get past. */
+  private past(r: Racer, route: Route): Sample | null {
+    if (!r.bot || r.remote || this.rules?.endless) return null;
+    const last = this.stuck[r.id];
+    const again = last && this.time - last.time < STUCK.within && Math.abs(r.progress - last.progress) < STUCK.near;
+    this.stuck[r.id] = { time: this.time, progress: r.progress, times: again ? last.times + 1 : 1 };
+    if (this.stuck[r.id].times < STUCK.times) return null;
+    delete this.stuck[r.id];
+    const { track } = this;
+    const on = (metres: number): Sample => (track.net ? track.ahead(route, r.s, metres, r.branchPick) : track.sampleAt(route, r.s + metres));
+    for (let metres = STUCK.on; metres < STUCK.on + 200; metres += 4) if ([0, 4, 8, 12].every((k) => on(metres - k).solid) && this.safe(this.roadPoint(on(metres), 0, 1.2), r.wait)) return on(metres);
+    return null;
+  }
+  private readonly stuck: { time: number; progress: number; times: number }[] = [];
 
   /** Somebody goes on at another place of the road, further than they could have driven since the last step. */
   private moveOn(r: Racer, route: Route, p: Sample): void {
@@ -731,18 +768,19 @@ export class Race {
   /** The place on the road where somebody goes on after a reset, and the road that it is on. */
   private spotFor(r: Pick<Racer, 'route' | 's' | 'branchPick' | 'burn' | 'wait'>): { route: Route; p: Sample } {
     const { track } = this;
+    const runUp = !this.real ? RUN_UP : track.map.lava ? PUSHED_RUN_UP : REAL_RUN_UP;
     let route = r.route;
     let s = r.s - 6;
     if (!track.net && route !== track.main && !route.start && s <= route.s0) route = track.main;
     // Whoever comes to rest just before a leap goes back far enough for a run-up, or they would only drop into the gap.
-    const lip = track.net ? undefined : route.samples.find((q) => !q.solid && q.s > s && q.s < s + RUN_UP);
-    if (lip && track.sampleAt(route, s).solid) s = lip.s - RUN_UP;
+    const lip = track.net ? undefined : route.samples.find((q) => !q.solid && q.s > s && q.s < s + runUp);
+    if (lip && track.sampleAt(route, s).solid) s = lip.s - runUp;
     let behind = 6;
     if (track.net) {
       // The same in metres along the way. A gap without lava in it is short, or has a lake below it, and people just drive on there. But the leaps of a map with a train are over its rails, or over a hole with a wall, and those of a coast are over the sea.
       const d = track.sampleAt(route, r.s).d - behind;
-      const hole = route.samples.find((q) => !q.solid && q.d > d && q.d < d + RUN_UP && (track.lavaAt(q.x, q.z) > -Infinity || track.map.rail || track.map.shore || track.map.fair));
-      if (hole && track.ahead(route, r.s, -behind, r.branchPick).solid) behind += d + RUN_UP - hole.d;
+      const hole = route.samples.find((q) => !q.solid && q.d > d && q.d < d + runUp && (track.lavaAt(q.x, q.z) > -Infinity || track.map.rail || track.map.shore || track.map.fair));
+      if (hole && track.ahead(route, r.s, -behind, r.branchPick).solid) behind += d + runUp - hole.d;
     }
     // Right behind a hole the back wheels would hang over it.
     const brink = (metres: number): boolean => !!track.net && track.ahead(route, r.s, metres, r.branchPick).solid && [2, 4, 6, 8, 10].some((k) => !track.ahead(route, r.s, metres - k, r.branchPick).solid);
@@ -764,7 +802,7 @@ export class Race {
     for (let back = 4; back < 170 && !this.safe(this.roadPoint(p, 0, 1.2), r.wait); back += 4) {
       const q = track.net ? track.ahead(route, from, 6 - behind - back, r.branchPick) : track.sampleAt(route, from - back);
       // The run-up to a leap has to stay long enough.
-      if (q.solid && !brink(-behind - back) && (track.net || track.sampleAt(route, q.s + RUN_UP).solid)) p = q;
+      if (q.solid && !brink(-behind - back) && (track.net || track.sampleAt(route, q.s + runUp).solid)) p = q;
     }
     return { route, p };
   }
@@ -1128,8 +1166,15 @@ export class Race {
       if (r.ease && !r.ease.step(DT)) r.ease = null;
       if (r.remote) this.catchUp(r);
       else if ((r.bot || r.finishedAt !== null) && !this.taught?.(r)) (this.pilot ?? this.ambush ?? this.bots).drive(r);
-      // Everybody has the same car, whoever drives it. In the test yard the player picks how it drives.
-      if (!this.practice) {
+      // Everybody has the same car, except that bots may have a handicap. In the test yard the player picks how it drives.
+      if (this.real) {
+        const v = r.vehicle;
+        const real = weakened(v.car ?? v.kind, this.weak(r));
+        v.racing = true;
+        v.pro = v.kind !== 'bike';
+        v.ride = v.pro ? null : RALLY_RIDDEN;
+        if (v.real !== real) [v.real, v.slide, v.weight] = [real, DRIFTS, weightOf(real, specNow(real, v.spec).grip, !v.pro)];
+      } else if (!this.practice) {
         const bike = r.vehicle.kind === 'bike';
         r.vehicle.pro = !bike;
         r.vehicle.ride = bike ? RIDE : null;
@@ -1137,7 +1182,7 @@ export class Race {
         // A new weight balances the car anew, so this only happens when it changes.
         if (r.vehicle.weight !== weight) r.vehicle.weight = weight;
       }
-      r.vehicle.racing = !!this.practice || (!this.contest && !this.rules) || this.mode === 'rally';
+      if (!this.real) r.vehicle.racing = !!this.practice || (!this.contest && !this.rules) || this.mode === 'rally';
       r.vehicle.limit = this.rules?.top(r) ?? 1;
       this.hold(r, go);
       this.park(r);

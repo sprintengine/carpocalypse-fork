@@ -1,3 +1,4 @@
+import { GRASS } from '../pools';
 import { nearestOf } from '../nearest';
 import { clamp, fbm, lerp, noise, smoothstep, terrace } from '../noise';
 import type { Sample } from '../track';
@@ -458,6 +459,8 @@ export const jungle: MapData = {
     moss: { grip: 0.95, top: 0.8, colour: '#6d6a2c', dust: '#8a8a4a' },
     stone: { grip: 1, colour: '#8b7455', dust: '#b8a88c' },
   },
+  wet: 0.065,
+  beside: GRASS,
   main: { points: [], half: 10 },
   branches: [],
   river: [...GORGE, ...RIVER.slice(1)].filter((_, i) => i % 6 === 0).map(([x, z]): XZ => [x, z]),

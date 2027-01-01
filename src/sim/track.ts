@@ -1,7 +1,9 @@
 import { buildNet, type Deck } from './course';
-import type { Ground, Jump, MapData, Net, P, Side, Surface } from './maps/map';
+import type { Ground, Jump, MapData, Net, P, Puddle, Side, Surface } from './maps/map';
 import { nearestOf } from './nearest';
 import { clamp, lerp, noise, smoothstep } from './noise';
+import { poolAt, type Pool, poolsOf, SHALLOW } from './pools';
+import { pooled } from './soft';
 
 /**
  * A circuit, built from the data of its map. This is all maths with no browser code, so a server can run it too.
@@ -227,6 +229,11 @@ function nearestIndex(samples: Sample[], x: number, z: number): number {
 /** Over these metres beyond the edge of a road the ground turns into the wild land beside it, on a map that has some. */
 const WILD = { from: 1, to: 5 };
 
+/** How well a good tyre holds on a ground. Where nobody has said so, slippery ground is less bad for it than for the tyres of before. */
+/** How well the ground holds and how fast it lets people go, at each corner of the grid. */
+type Held = [grips: Float32Array, tops: Float32Array];
+const truth = (g: Ground): number => g.real?.grip ?? (g.grip < 1 ? 0.3 + 0.7 * g.grip : g.grip);
+
 export class Track {
   readonly main: Route;
   readonly branches: Route[];
@@ -241,9 +248,12 @@ export class Track {
   readonly across: Float32Array;
   /** The names of the kinds of ground, and how much of each there is at each grid corner, from 0 to 255. */
   readonly grounds: string[];
+  /** One of these that every road is made of for now. Only the drift yard has that. */
+  everywhere: string | null = null;
   readonly mix: Uint8Array;
-  private readonly grips: Float32Array | null = null;
-  private readonly tops: Float32Array | null = null;
+  /** For the cars of before, and for those by their parts. Races of both kinds can share this track. */
+  private plain: Held | null = null;
+  private exact: Held | null = null;
   /** Where the start line is along the lap. */
   readonly startS: number;
   readonly world: World;
@@ -280,7 +290,7 @@ export class Track {
       this.edges = edges;
       this.starts = this.startRoads();
       this.length = map.net.loop ? map.net.finish : Math.max(...routes.map((r) => r.s1));
-      if (map.grounds) [this.grips, this.tops] = this.hold(Object.values(map.grounds));
+      if (map.grounds) this.plain = this.hold(Object.values(map.grounds), false);
       return;
     }
     this.main = buildRoute('main', map.main.points, true, map.main.half);
@@ -322,8 +332,22 @@ export class Track {
     return d > this.length / 2 ? d - this.length : d < -this.length / 2 ? d + this.length : d;
   }
 
+  private lakes: Pool[] | null = null;
+  /** The puddles in its bends. */
+  get pools(): Pool[] {
+    return (this.lakes ??= this.map.puddles ? poolsOf(this, this.map.puddles) : []);
+  }
+  /** What a single tyre is in here, such as a puddle or the grass beside the road, or null. Only a car by its parts feels those of a race map. */
+  patchAt(x: number, y: number, z: number, real = false): Puddle | null {
+    const { spot, beside, wet, puddles } = this.map;
+    if (spot) return spot(x, z);
+    if (!real || (!beside && !puddles) || this.deckOn(x, y, z)) return null;
+    const road = this.maskAt(x, z, 0);
+    if (wet && Math.max(this.maskAt(x, z, 1), road * 0.85) > 0.5 && pooled(x, z, this.bilinear(x, z, (k) => this.across[k]), wet)) return SHALLOW;
+    return (puddles ? poolAt(this.pools, x, z) : null) ?? (beside && road < 0.5 ? beside : null);
+  }
   /** The grip and the top speed at each grid corner. Away from every road they are those of plain dirt, or of `wild`. */
-  private hold(kinds: Ground[]): [Float32Array, Float32Array] {
+  private hold(kinds: Ground[], real: boolean): Held {
     const n = this.heights.length;
     const { wild } = this.map;
     const [grips, tops] = [new Float32Array(n).fill(wild?.grip ?? 1), new Float32Array(n).fill(wild?.top ?? 1)];
@@ -332,7 +356,7 @@ export class Track {
       kinds.forEach((g, i) => {
         const w = this.mix[k * kinds.length + i];
         sum += w;
-        grip += w * g.grip;
+        grip += w * (real ? truth(g) : g.grip);
         top += w * (g.top ?? 1);
       });
       if (!sum) continue;
@@ -344,12 +368,23 @@ export class Track {
     return [grips, tops];
   }
 
-  /** How well tyres hold here, and how fast people can go, compared with plain dirt. */
-  tyresAt(x: number, y: number, z: number): { grip: number; top: number } {
-    const { grips, tops } = this;
-    if (!grips || !tops) return { grip: 1, top: 1 };
+  /** How well the ground of a road holds there, for the cars of before or for one by its parts. */
+  gripOf(p: Sample, real = false): number {
+    if (!real || !p.mix || !this.map.grounds) return p.grip ?? 1;
+    return Object.values(this.map.grounds).reduce((n, g, i) => n + p.mix![i] * truth(g), 0);
+  }
+
+  /** How well tyres hold here, and how fast people can go, compared with plain dirt. `real` is for a car by its parts. */
+  tyresAt(x: number, y: number, z: number, real = false): { grip: number; top: number } {
+    if (this.everywhere) {
+      const { grip, top = 1, real: own } = this.map.grounds![this.everywhere];
+      const out = this.map.wild ? clamp((this.edgeAt(x, z) - WILD.from) / (WILD.to - WILD.from), 0, 1) : 0;
+      return { grip: lerp(real && own ? own.grip : grip, this.map.wild?.grip ?? 1, out), top: lerp(top, this.map.wild?.top ?? 1, out) };
+    }
+    if (!this.plain) return { grip: 1, top: 1 };
+    const [grips, tops] = real ? (this.exact ??= this.hold(Object.values(this.map.grounds!), true)) : this.plain;
     const p = this.deckOn(x, y, z);
-    if (p) return { grip: p.grip!, top: p.top! };
+    if (p) return { grip: this.gripOf(p, real), top: p.top! };
     return { grip: this.bilinear(x, z, (k) => grips[k]), top: this.bilinear(x, z, (k) => tops[k]) };
   }
 
@@ -363,6 +398,7 @@ export class Track {
   groundNamed(x: number, y: number, z: number): string | null {
     const n = this.grounds.length;
     if (!n) return null;
+    if (this.everywhere) return this.everywhere;
     const { halfX, halfZ, nx, nz } = this.world;
     const k = clamp(Math.round((x + halfX) / CELL), 0, nx) * (nz + 1) + clamp(Math.round((z + halfZ) / CELL), 0, nz);
     const mix = this.deckOn(x, y, z)?.mix ?? this.mix.subarray(k * n, k * n + n);
@@ -503,6 +539,7 @@ export class Track {
 
   /** channel: 0 road, 1 mud, 2 grass, 3 wet. */
   maskAt(x: number, z: number, channel: 0 | 1 | 2 | 3): number {
+    if (channel === 1 && this.everywhere) return this.map.grounds![this.everywhere].sound === 'mud' ? 1 : 0;
     return this.bilinear(x, z, (k) => this.masks[k * 4 + channel]);
   }
 

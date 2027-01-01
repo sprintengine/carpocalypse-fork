@@ -2,8 +2,9 @@ import { DOWN, TOP_Z } from '../sim/maps/snowpark';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CLIFF_SIDES, cliffLayers, layerPoint, type Layer, underCliff, type Cliff } from '../sim/cliffs';
-import { noise, rng } from '../sim/noise';
+import { noise } from '../sim/noise';
 import { rockPoints } from '../sim/props';
+import { lattice, softly, TILE } from '../sim/soft';
 import type { Track, World } from '../sim/track';
 import { LAYER, quality, surfaceGlsl, surfaces } from './surface';
 
@@ -38,21 +39,9 @@ let tile: THREE.DataTexture | null = null;
 /** One small repeating picture that holds soft noise, stone cracks, fine noise and a random value for each stone. */
 export function noiseTile(): THREE.DataTexture {
   if (tile) return tile;
-  const N = 256;
-  const r = rng(11);
-  const lattice = (cells: number): ((x: number, y: number) => number) => {
-    const v = Float32Array.from({ length: cells * cells }, () => r());
-    return (x, y) => {
-      const [fx, fy] = [(x / N) * cells, (y / N) * cells];
-      const [ix, iy] = [Math.floor(fx), Math.floor(fy)];
-      let [u, w] = [fx - ix, fy - iy];
-      u = u * u * (3 - 2 * u);
-      w = w * w * (3 - 2 * w);
-      const at = (a: number, b: number): number => v[(a % cells) + (b % cells) * cells];
-      return (at(ix, iy) * (1 - u) + at(ix + 1, iy) * u) * (1 - w) + (at(ix, iy + 1) * (1 - u) + at(ix + 1, iy + 1) * u) * w;
-    };
-  };
-  const [a, b, c, fine] = [lattice(32), lattice(64), lattice(128), lattice(64)];
+  const N = TILE;
+  const { soft, r } = softly();
+  const fine = lattice(r, 64);
   const C = 16;
   const pts = Array.from({ length: C * C }, () => [0.15 + r() * 0.7, 0.15 + r() * 0.7, r()]);
   // Half floats, because the bumps come from small differences that bytes would turn into steps.
@@ -72,7 +61,7 @@ export function noiseTile(): THREE.DataTexture {
         }
       }
       const k = (x + y * N) * 4;
-      out[k] = put(a(x, y) * 0.55 + b(x, y) * 0.3 + c(x, y) * 0.15);
+      out[k] = put(soft(x, y));
       out[k + 1] = put(Math.min(1, f2 - f1));
       out[k + 2] = put(fine(x, y));
       out[k + 3] = put(id);

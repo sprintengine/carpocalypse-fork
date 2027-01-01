@@ -1118,6 +1118,17 @@ body:is(.last, .convoy, .heist) #pad .wheel { bottom: calc(max(10px, env(safe-ar
 #yard .more { justify-self: start; }
 body:not(.race) #yard, .settings #yard { display: none; }
 #yard .apart { margin-left: 14px; }
+/* The drift yard, with a slider for every number. */
+#yard.drift { font-size: clamp(12px, 2vh, 16px); max-width: calc(100vw - 260px); }
+#yard section { position: static; display: block; width: min(290px, 44vw); max-height: calc(100vh - 230px); overflow-y: auto; padding: .7em .9em; border-radius: .4em; background: rgb(0 0 0 / .6); pointer-events: auto; }
+#yard section[hidden] { display: none; }
+#yard .dials { display: grid; gap: .45em; margin-bottom: .7em; }
+#yard .dials[hidden] { display: none; }
+#yard label { display: grid; grid-template-columns: 1fr auto; }
+#yard label b { font-weight: inherit; }
+#yard label input, #yard label small { grid-column: 1 / -1; width: 100%; margin: 0; }
+#yard label input { height: 22px; accent-color: #ffd21f; }
+#yard label small { font-size: .8em; line-height: 1.2; opacity: .75; }
 
 /* Convoy: how far away each teammate is. The slow ones come first, and the last one of the team has a bright edge, because the team is as far as that one. */
 #crew { display: none; }

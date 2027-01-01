@@ -242,7 +242,7 @@ test.each(KINDS)('a bot on a %s brakes where the river jump meets the main road,
   race.dispose();
 });
 
-test('a full boost lasts longest on a truck and is fastest on a bike', () => {
+test('a full boost lasts longest on a truck and shortest on a bike, and pushes all of them as hard', () => {
   const of = (kind: VehicleKind): { seconds: number; top: number } => {
     const race = alone([kind]);
     const { seconds, top } = race.racers[0].vehicle.spec.boost;
@@ -252,7 +252,7 @@ test('a full boost lasts longest on a truck and is fastest on a bike', () => {
   const [jeep, bike, truck] = [of('jeep'), of('bike'), of('truck')];
   expect(truck.seconds).toBeGreaterThan(jeep.seconds);
   expect(bike.seconds).toBeLessThan(jeep.seconds);
-  expect(bike.top).toBeGreaterThan(jeep.top);
+  expect(bike.top).toBe(jeep.top);
 });
 
 test('a bot gets no boost for free, not even when it wants revenge', () => {
@@ -269,7 +269,8 @@ test('a bot gets no boost for free, not even when it wants revenge', () => {
     for (const r of race.racers) {
       if (r.fuel <= was[r.id]) continue;
       paid++;
-      expect(race.events.some((e) => (e.type === 'style' || e.type === 'pickup') && e.id === r.id), `${r.id} got a boost for nothing`).toBe(true);
+      // A slide through a bend pays all the way.
+      expect(r.vehicle.sliding > 0 || race.events.some((e) => (e.type === 'style' || e.type === 'pickup') && e.id === r.id), `${r.id} got a boost for nothing`).toBe(true);
     }
   }
   expect(paid).toBeGreaterThan(0);

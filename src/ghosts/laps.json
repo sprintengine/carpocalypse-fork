@@ -2,71 +2,71 @@
   "cauldron": {
     "who": 12,
     "fit": {},
-    "car": "valkyrie",
-    "seed": 1,
-    "time": 163.96666666668926
+    "car": "stiletto",
+    "seed": 4,
+    "time": 192.20000000004507
   },
   "canyon": {
     "who": 8,
     "fit": {},
     "car": "valkyrie",
     "seed": 1,
-    "time": 158.73333333335177
+    "time": 179.7166666667018
   },
   "jungle": {
     "who": 5,
     "fit": {},
     "car": "valkyrie",
-    "seed": 1,
-    "time": 146.05000000000834
+    "seed": 2,
+    "time": 175.08333333336478
   },
   "snowpark": {
     "who": 0,
     "fit": {},
     "car": "basilisk",
-    "seed": 2,
-    "time": 155.2166666666823
+    "seed": 4,
+    "time": 165.66666666669062
   },
   "stormcoast": {
     "who": 0,
     "fit": {},
-    "car": "basilisk",
+    "car": "stiletto",
     "seed": 3,
-    "time": 134.0499999999988
+    "time": 144.13333333334015
   },
   "runaway": {
     "who": 0,
     "fit": {},
-    "car": "basilisk",
-    "seed": 1,
-    "time": 206.16666666672285
+    "car": "valkyrie",
+    "seed": 2,
+    "time": 242.61666666675185
   },
   "carnival": {
     "who": 8,
     "fit": {},
-    "car": "basilisk",
-    "seed": 1,
-    "time": 180.76666666670263
+    "car": "stiletto",
+    "seed": 3,
+    "time": 225.85000000007184
   },
   "vargasen": {
     "who": 0,
     "fit": {},
-    "car": "basilisk",
-    "seed": 2,
-    "time": 235.55000000007956
+    "car": "tempest",
+    "seed": 4,
+    "time": 232.63333333341058
   },
   "dunesea": {
     "who": 0,
     "fit": {},
-    "car": "basilisk",
-    "seed": 2,
-    "time": 183.96666666670518
+    "car": "tempest",
+    "seed": 4,
+    "time": 195.3333333333809
   },
   "turini": {
     "who": 0,
     "fit": {},
-    "car": "basilisk",
-    "seed": 2,
-    "time": 175.85000000003205
+    "car": "stiletto",
+    "seed": 4,
+    "time": 182.50000000003735
   }
 }

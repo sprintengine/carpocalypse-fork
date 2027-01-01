@@ -2,6 +2,7 @@
  * Times every vehicle on every race map, alone on the road, with the net or with a bot: `node table.mjs <brain.json | bot> <seeds> [map,map] [kind,kind]`.
  * It prints one line of JSON for each. The net takes the roads that the bots would pick, a few times over, and `best` is its quickest try.
  */
+import './real';
 import { readFileSync } from 'node:fs';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { DT, initPhysics, Race } from '../src/sim/race';

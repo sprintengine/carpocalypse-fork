@@ -1,4 +1,5 @@
 /** Lets the bots of a game on an arena play with habits drawn by lot, and writes who did how well: `node habits.mjs <mode> <middle.json> <width> <seed> <minutes>`. In infected each bot has its own habits, and in the other games each team. The habits are the logarithms of their factors. A width of 0 lets the middle play against the bots as they are. */
+import './real';
 import { readFileSync } from 'node:fs';
 import type { Mode } from '../src/sim/arena';
 import { DRIVING, habits, PLAYING, type Habit } from '../src/sim/habits';

@@ -55,6 +55,16 @@ const PLACES = new Map<MapData, Place[]>([
   [cauldron, [{ kind: 'ember', x: -104, z: 309 }, { kind: 'ember', x: 270, z: -246 }, { kind: 'ember', x: -207, z: -267 }]],
 ]);
 
+/** As near as this to the middle of the road a boulder leaves the same room on both sides, in metres. */
+const NEITHER = 2;
+/** So many seconds before they meet it they make up their mind. */
+const SURE = 0.9;
+/** How much room bots leave beside one in a realistic car, which slides a little. */
+const ROOMY = 3;
+
+/** How hard somebody in a realistic car speeds up who drives on flat out, in m/s², and how much faster than the road says they take a bend. */
+export const FLAT_OUT = [4.5, 1.2] as const;
+
 /** What can hit somebody: everything that is nearer than `r` to the line from `a` to `b`. */
 export interface Body { a: V3; b: V3; r: number }
 
@@ -366,6 +376,8 @@ export class Calamity {
   /** Everybody that this computer has seen being hit. */
   readonly hits = new Set<number>();
   private readonly salt: number;
+  /** On which side each bot passes a boulder. They decide once, because whoever changes their mind meets it in the middle. */
+  private readonly sides: Record<number, number> = {};
   private block: RAPIER.Collider | null = null;
   /** The tree still stands at its old place. */
   private stands = true;
@@ -409,12 +421,13 @@ export class Calamity {
   private eta(r: Racer, s: number): number {
     const { track } = this.race;
     const { spec, speed } = r.vehicle;
+    const [gain, bends] = this.race.real ? FLAT_OUT : [3, 1.08];
     let [v, time] = [Math.max(5, speed), r.wait];
     for (let d = 0; d < 420; d += 4) {
       const on = r.route === track.main || r.s + d > r.route.s1 ? track.main : r.route;
       const p = track.net ? track.ahead(r.route, r.s, d, r.branchPick) : track.sampleAt(on, r.s + d);
       if (track.apart(p.s, s) <= 0) return time;
-      v = Math.min(Math.sqrt(v * v + 2 * 3 * 4), Math.max(v * 0.97, spec.vmax), p.vmax * 1.08);
+      v = Math.min(Math.sqrt(v * v + 2 * gain * 4), Math.max(v * 0.97, spec.vmax), p.vmax * bends);
       time += 4 / v;
     }
     return Infinity;
@@ -573,15 +586,17 @@ export class Calamity {
     const ahead = dot(sub(now.a, pos), fwd);
     if (ahead < -4 || ahead > 110) return lane;
     // They look at where it will be when they are beside it. It may come towards them, or roll across the road.
-    let { a } = now;
-    for (let t = 0; t < 3 && dot(sub(a, pos), fwd) + now.r / 2 > Math.max(5, speed) * t; t += 0.1) a = plan.at(this.age + t)?.a ?? a;
+    let [{ a }, t] = [now, 0];
+    for (; t < 3 && dot(sub(a, pos), fwd) + now.r / 2 > Math.max(5, speed) * t; t += 0.1) a = plan.at(this.age + t)?.a ?? a;
     const { p } = track.net ? track.locateOn(a.x, a.y, a.z, r.s, r.route) : track.locate(a.x, a.y, a.z, r.s, 120);
     const there = (a.z - p.z) * p.tx - (a.x - p.x) * p.tz;
     if (Math.abs(there) > p.half + now.r) return lane;
-    const room = now.r + spec.wheelX + 1.6;
+    const room = now.r + spec.wheelX + (this.race.real ? ROOMY : 1.6);
     // They pass a boulder where the road is wider, and a lump that lies there on the side where they are.
     const here = (pos.z - p.z) * p.tx - (pos.x - p.x) * p.tz;
-    const side = (plan.kind === 'boulder' ? there > 0 : here < there) ? -1 : 1;
+    let side = (plan.kind === 'boulder' && Math.abs(there) >= NEITHER ? there > 0 : here < there) ? -1 : 1;
+    // Further ahead than that they only guess where it will be.
+    if (plan.kind === 'boulder' && t < SURE) side = this.sides[r.id] ??= side;
     return side * Math.max(side * lane, side * there + room);
   }
 
@@ -629,9 +644,28 @@ export class Calamity {
     return WHEEL.pace + Math.max(-4, (ahead - NEAR.gap) * 0.5);
   }
 
+  /** How fast they may go towards a narrow road that the big wheel rolls across on its way back. There is no room beside it, so they let it pass. */
+  private before(r: Racer): number {
+    const { track } = this.race;
+    const now = rollAt(this.age);
+    const { pos, speed } = r.vehicle;
+    if (!now || now.sunk || r.finishedAt !== null || Math.hypot(now.x - pos.x, now.z - pos.z) > 110 || track.sampleAt(r.route, r.s).half >= 7 || !this.sees(r)) return Infinity;
+    const v = Math.max(25, speed);
+    let gap: number | null = null;
+    for (let t = 0; t < 6; t += 0.2) {
+      const q = rollAt(this.age + t);
+      const { p } = track.locateOn(q?.x ?? 0, pos.y, q?.z ?? 0, r.s + v * t, r.route);
+      const over = !!q && !q.sunk && Math.hypot(q.x - p.x, q.z - p.z) < p.half + 3;
+      const far = track.apart(r.s, p.s);
+      if (gap === null) { if (over && far > 4 && Math.abs(far - v * t) < NEAR.gap) gap = far; }
+      else if (!over) return Math.max(3, (gap - NEAR.gap) / t);
+    }
+    return gap === null ? Infinity : 3;
+  }
+
   /** The most speed that a bot should have now. */
   most(r: Racer): number {
-    if (this.plan.kind === 'wheel' && this.since !== null) return this.behind(r);
+    if (this.plan.kind === 'wheel' && this.since !== null) return Math.min(this.behind(r), this.before(r));
     if (this.since === null || !this.plan.shut || r.finishedAt !== null || !this.sees(r)) return Infinity;
     const { from, to, room } = this.plan.shut(r.route);
     const left = to - this.age;

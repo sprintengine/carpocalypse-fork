@@ -19,8 +19,8 @@ export function haunt(race: Race, map: MapId): void {
   });
 }
 
-/** The best times of this player, in seconds of the race. They are times in a rally car, and only this device keeps them. The older ones, from before there were any, are under `rally`. */
-const KEY = 'rallycars';
+/** The best times of this player, in seconds of the race. They are times in a realistic rally car, and only this device keeps them. The older ones are under `rallycars`, and those from before there were any rally cars under `rally`. */
+const KEY = 'realrally';
 function times(): Partial<Record<MapId, number>> {
   try {
     const all = JSON.parse(localStorage.getItem(KEY) ?? '') as unknown;

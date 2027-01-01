@@ -11,7 +11,7 @@ import { KINDS } from '../src/sim/vehicle';
 
 beforeAll(initPhysics);
 const MAPS: MapId[] = ['canyon', 'snowpark', 'cauldron', 'jungle', 'stormcoast', 'carnival', 'runaway'];
-const fileOf = (map: string, kind: string): string => `src/learned/brains/${map}-${kind}.bin`;
+const fileOf = (map: string, kind: string): string => `src/learned/brains/${map}-${kind}-real.bin`;
 const netOf = (map: string, kind: string): Net => {
   const b = readFileSync(fileOf(map, kind));
   return unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
@@ -19,7 +19,7 @@ const netOf = (map: string, kind: string): Net => {
 
 test('every vehicle has a net for every map, and every character has add-ons that exist', () => {
   for (const map of MAPS) for (const kind of KINDS) expect(existsSync(fileOf(map, kind)), `${map} ${kind}`).toBe(true);
-  const outfits = JSON.parse(readFileSync('src/learned/brains/outfits.json', 'utf8')) as Record<string, Record<string, object>>;
+  const outfits = JSON.parse(readFileSync('src/learned/brains/outfits-real.json', 'utf8')) as Record<string, Record<string, object>>;
   for (const map of MAPS) CAST.forEach((_, i) => expect(fitFrom(outfits[map][i])).toEqual(outfits[map][i]));
 });
 

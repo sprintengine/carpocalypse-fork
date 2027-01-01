@@ -41,6 +41,7 @@ export const RACES = {
   dunesea: ['dusty-recklessness', 'pressurized-frame', 'chugging-syncopated-riffs'],
   // The test yard is quiet, so that people hear the tyres and the engine.
   yard: [],
+  drift: [],
 } satisfies Record<MapId, Track[]>;
 
 export type Scene = Screen | 'race' | 'results';

@@ -35,6 +35,7 @@ import { Fallen } from './fallen';
 import { STUMP, TALL, Trees, type Tree } from './real/trees';
 import { buildAlps, buildPiste, buildTiles } from './snow';
 import { yardGround, yardThings } from './yard';
+import { poolMeshes } from './puddles';
 import { Turf } from './turf';
 import { buildWater, groundGlsl, groundPicture } from './water';
 
@@ -87,6 +88,8 @@ export interface Stage {
   topple: (i: number, vel: V3 | null) => void;
   /** Every fence and every tree stands again. */
   stand: () => void;
+  /** Shows the puddles of the bends, or hides them in a game whose cars do not feel them. */
+  puddles: (on: boolean) => void;
   /** The crowns that have just hit the ground, and how hard, from 0 to 1. Whoever shows that empties the list. */
   landed: { at: V3; much: number; snow: boolean }[];
   /** Takes one giant tree out of the jungle, so that it can fall. */
@@ -165,6 +168,9 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
   if (arena) group.add(arena.group);
   const parts = jungle ? forest() : gulch ? canyon(false) : long ? wide() : canyon();
   group.add(...parts.add);
+  // Only the cars by their parts feel the puddles, so nobody else sees them.
+  const pools = poolMeshes(track, track.pools.map((p) => p.dips));
+  if (pools.length) group.add(...pools);
   // What is drawn in batches stands still, so nobody has to work out where it is in every frame.
   group.traverse((o) => {
     if (!(o instanceof THREE.InstancedMesh) || o.parent === woods?.group) return;
@@ -272,6 +278,9 @@ export function buildStage(id: MapId, phone: boolean, grand: boolean, lush: bool
       felled.set(i, f);
       lay(i, f);
       if (vel) woods?.rustle(tree.get(i)!, 1);
+    },
+    puddles: (on) => {
+      for (const m of pools) m.visible = on;
     },
     stand: () => {
       scenery.restore();

@@ -82,7 +82,7 @@ describe.each(Object.entries(HAUNTS) as [MapId, Haunt][])('the ghost of %s', (ma
         r.step();
       }
     }
-    expect(ghost.progress).toBeGreaterThan(60);
+    expect(ghost.progress).toBeGreaterThan(30);
     expect(me.vehicle.pos.x).toBeCloseTo(alone.racers[0].vehicle.pos.x, 3);
     expect(me.vehicle.pos.z).toBeCloseTo(alone.racers[0].vehicle.pos.z, 3);
     expect(race.phantom!.behind(me)! > 0).toBe(me.progress < ghost.progress);

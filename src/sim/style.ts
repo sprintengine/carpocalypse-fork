@@ -1,6 +1,8 @@
 import { DAREDEVIL, RAM_PLATE, tossedOf } from './addons';
+import { clamp } from './noise';
 import { racing } from './out';
 import type { Race, Racer } from './race';
+import { sliding } from './slide';
 import { EXIT } from './vehicle';
 import { add, dot, len, mul, sub, type V3 } from './vec';
 
@@ -21,6 +23,9 @@ const BOLD: readonly Way[] = ['air', 'slide', 'pass', 'exit', 'landing'];
 const LEAST = { air: 0.9, slide: 15 };
 /** The back slips out in every hard bend. That earns nothing until the nose points further away from the way they go than the steering alone can turn it, as a sine. */
 const ANGLE = 0.62;
+/** A slide pays from the first to the second of these on, in radians a second that the way they go turns, and in full at so many metres a second. */
+const BEND = [0.12, 0.35];
+const FAST = 18;
 /** Whoever rams somebody with the boost on hits this many times as hard, up to so many metres a second on top. */
 const BLAST = { times: 2, most: 10, lift: 0.25 };
 
@@ -141,6 +146,7 @@ export class Style {
       if (v.impact > 2.2) d.hitAt = time;
       this.fly(r, d, at[r.id], well);
       this.slide(r, d, well, dt);
+      if (well) this.earn(r, dt);
       // The jets of a bike land it cleanly without any skill, so that is not worth anything either.
       if (well && v.won && !(v.won === 'landing' && v.kind === 'bike' && r.used < 3)) this.pay(r, v.won, v.won === 'exit' ? v.gain : PAY[v.won]);
       // Nobody earns anything by bumping into their own team.
@@ -164,6 +170,18 @@ export class Style {
     const f = this.feats[r.id];
     f.air = Math.max(f.air, Math.hypot(at.x - flight.at.x, at.z - flight.at.z));
     this.pay(r, 'air', Math.min(PAY.airMost, long * PAY.air));
+  }
+
+  /** A slide on the gas round a bend fills the boost while it lasts. Weaving down a straight does not. */
+  private earn(r: Racer, dt: number): void {
+    const v = r.vehicle;
+    const { pays } = v.slide;
+    if (!pays || !(v.pro || v.ride) || r.remote || v.heat || v.lit || v.grounded < 2 || !r.controls.throttle || r.controls.brake) return;
+    const pace = Math.hypot(v.expected.x, v.expected.z);
+    const round = clamp((v.bending * Math.sign(v.askew) - BEND[0]) / (BEND[1] - BEND[0]), 0, 1);
+    const much = pays * sliding(v.askew, pace) * round * clamp(pace / FAST, 0, 1) * (v.fit.engine === 'daredevil' ? DAREDEVIL.pays : 1) * dt;
+    r.drifted += much;
+    r.fuel = Math.min(1, r.fuel + much);
   }
 
   private slide(r: Racer, d: Doing, well: boolean, dt: number): void {

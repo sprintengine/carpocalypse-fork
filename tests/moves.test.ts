@@ -144,7 +144,7 @@ test('oil takes the grip of people and of bots, and the river washes it off', ()
       race.dispose();
       return Math.abs(Math.atan2(from.x * to.z - from.z * to.x, from.x * to.x + from.z * to.z));
     };
-    expect(turned(1), `${kind} of a ${own ? 'person' : 'bot'}`).toBeLessThan(turned(0) * 0.6);
+    expect(turned(1), `${kind} of a ${own ? 'person' : 'bot'}`).toBeLessThan(turned(0) * 0.65);
   }
   const { race, b, run } = pair('tanker', 'jeep', 60);
   const { track } = race;

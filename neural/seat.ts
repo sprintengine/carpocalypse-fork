@@ -1,22 +1,20 @@
 /**
  * Is a race fair to people? Puts a learned bot in the seat of a person, one in each vehicle, against the usual field: `node seat.mjs <brains> <map> <races> <seed>`.
- * The game treats those five as people in every way. They wear nothing, or with `WEAR=1` what the bot of that vehicle wears on this map. `TWEAK` tries other numbers, as in `outfits.ts`.
+ * The game treats those five as people in every way. They wear nothing, or with `WEAR=1` what the bot of that vehicle wears on this map. `TWEAK` tries other numbers, as in `real.ts`.
  * With `REC=file` it writes down where everybody was in the last race.
  */
+import './real';
+import { REAL_GAMES } from '../src/sim/real';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { CAST } from '../src/sim/cast';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { DT, initPhysics, Race } from '../src/sim/race';
-import { KINDS, RACING, RACING_CHOPPER, type VehicleKind } from '../src/sim/vehicle';
+import { KINDS } from '../src/sim/vehicle';
 import { learned } from '../src/learned/pilots';
 import { netsFrom } from './nets';
 
 const [brains, map, many, first] = process.argv.slice(2);
-for (const [kind, more] of Object.entries(JSON.parse(process.env.TWEAK ?? '{}') as Record<string, object>)) {
-  Object.assign(RACING[kind as VehicleKind], more);
-  if (kind === 'bike') Object.assign(RACING_CHOPPER, more);
-}
-const fits = JSON.parse(readFileSync('src/learned/brains/outfits.json', 'utf8'))[map];
+const fits = JSON.parse(readFileSync(`src/learned/brains/outfits${REAL_GAMES.has('race') ? '-real' : ''}.json`, 'utf8'))[map];
 await initPhysics();
 const net = netsFrom(brains);
 for (let seed = +first; seed < +first + +many; seed++) {

@@ -1,5 +1,6 @@
 import { Contest } from './contest';
 import { wrecked } from './damage';
+import { DRIFT_START } from './maps/drift';
 import { JUMPS, KICKS, runUp, START } from './maps/yard';
 import type { Race, Racer } from './race';
 import { len, v3, type V3 } from './vec';
@@ -39,9 +40,21 @@ export class Practice extends Contest {
     this.moods = race.racers.map(() => null);
     // There is no countdown.
     race.time = 2;
-    this.place(this.me, START.x, START.z, START.yaw);
+    this.jumps = race.track.map.name === 'Test yard';
+    this.home();
     for (const r of race.racers.slice(1)) this.away(r);
     race.events = [];
+  }
+
+  /** Whether the jumps and ramps of the test yard are there. */
+  private readonly jumps: boolean;
+  /** Whether the boost fills up by itself. */
+  free = true;
+
+  /** Puts the player back where they began. */
+  home(): void {
+    const at = this.jumps ? START : DRIFT_START;
+    this.place(this.me, at.x, at.z, at.yaw);
   }
 
   get me(): Racer {
@@ -67,7 +80,7 @@ export class Practice extends Contest {
   step(dt: number): void {
     const { me, race } = this;
     // It does not fill up in the air, or somebody could fly for ever.
-    if (me.vehicle.grounded) me.fuel = Math.min(1, me.fuel + dt / REFILL.fuel);
+    if (this.free && me.vehicle.grounded) me.fuel = Math.min(1, me.fuel + dt / REFILL.fuel);
     me.charge = Math.min(1, me.charge + dt / REFILL.charge);
     for (const r of race.racers) {
       if (this.out(r)) continue;
@@ -127,7 +140,7 @@ export class Practice extends Contest {
 
   /** The player goes back to the run-up of the jump or the ramp that they are at, and is put upright anywhere else. This works at any speed. */
   override upright(r: Racer, to?: { x: number; z: number }): void {
-    if (r !== this.me) return super.upright(r, to);
+    if (r !== this.me || !this.jumps) return super.upright(r, to);
     const { pos } = r.vehicle;
     const jump = JUMPS.find((j) => Math.abs(j.z - pos.z) < 13);
     // Whoever lands from one ramp is on the run-up of the next one already, and still wants the first one again.

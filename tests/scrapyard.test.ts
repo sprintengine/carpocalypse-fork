@@ -5,6 +5,7 @@ import { isMap, mapAfter, mapsFor, modeOn, MODES, modesOf, trackOf } from '../sr
 import { CHECKPOINTS, clear, CRUSHER, FLOOR, onMain, scrapyard, TANKER_START, ZONE } from '../src/sim/maps/scrapyard';
 import { buildProps, shapeOf } from '../src/sim/props';
 import { initPhysics, Race } from '../src/sim/race';
+import { REAL_GAMES } from '../src/sim/real';
 import type { Sample, Track } from '../src/sim/track';
 import { v3 } from '../src/sim/vec';
 import { mistakes } from './maps/check';
@@ -15,6 +16,8 @@ vi.setConfig({ testTimeout: 180_000, hookTimeout: 60_000 });
 let track: Track;
 beforeAll(async () => {
   await initPhysics();
+  // Only the heist is played here, and it has the cars of before.
+  REAL_GAMES.clear();
   track = trackOf('scrapyard');
 });
 const net = scrapyard.net!;

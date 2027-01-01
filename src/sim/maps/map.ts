@@ -81,6 +81,9 @@ export interface Scatter {
 /** What the tyres roll on, for their sound. */
 export type Surface = 'dirt' | 'mud' | 'snow' | 'ice';
 
+/** Something that a single tyre can be in: how well it holds there, compared with dry dirt, and how hard that holds it back, in m/s². */
+export interface Puddle { name: string; grip: number; drag: number; /** It makes a splash. */ water?: true }
+
 /** One kind of ground, such as ash or black rock. Plain dirt has a grip of 1 and a top speed of 1. */
 export interface Ground {
   grip: number;
@@ -91,6 +94,8 @@ export interface Ground {
   sound?: Surface;
   /** How a tyre lets go on it, for Rally Pro in the test yard. See `Slip` in `tyre.ts`. It follows from the grip when it is left out. */
   slip?: { peak: number; keep: number };
+  /** The same for a car by its parts, in the drift yard: how well a good tyre holds on it, compared with dry dirt, how it lets go, and how hard it holds a wheel back, in m/s². */
+  real?: { grip: number; peak: number; keep: number; drag: number };
   /** Its plain colour, and the colour of the dust that the tyres kick up. */
   colour: string;
   dust?: string;
@@ -216,6 +221,13 @@ export interface MapData {
   look?: 'jungle' | 'scrap' | 'coast' | 'carnival' | 'runaway' | 'alps' | 'forest' | 'sand';
   /** The kinds of ground that the ways are made of. Only a map with a `net` uses them. */
   grounds?: Record<string, Ground>;
+  /** Something small that lies on the ground here, such as a puddle. Each tyre feels it alone. */
+  spot?: (x: number, z: number) => Puddle | null;
+  /** How many puddles lie in its sharpest bends, and what a tyre is on beside the road. Only the tyres of a car by its parts feel either. */
+  puddles?: number;
+  /** How much water stands on its muddy roads, where `src/render/land.ts` draws it. */
+  wet?: number;
+  beside?: Puddle;
   /**
    * How high the lava is at a place, or -Infinity where there is none. It is seen wherever it is higher than the ground, so
    * the land has to be lower there. Whoever touches it is put back on the road. A map with lava has no water.

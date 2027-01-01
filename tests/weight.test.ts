@@ -107,7 +107,7 @@ it.each(CARS)('a %s reverses quickly and straight', (kind) => {
 it('in a race the cars and bikes are heavy, whoever drives them', () => {
   const race = new Race(trackOf('canyon'), ['truck', 'bike'], 1);
   race.step();
-  for (const { bot, vehicle: v } of race.racers) expect(v.weight, `${v.kind}, bot: ${bot}`).toBe(v.kind === 'bike' ? SADDLE : HEFT);
+  for (const { bot, vehicle: v } of race.racers) expect(v.weight, `${v.kind}, bot: ${bot}`).toMatchObject(v.kind === 'bike' ? SADDLE : { fall: HEFT.fall, damp: HEFT.damp });
   race.dispose();
 });
 

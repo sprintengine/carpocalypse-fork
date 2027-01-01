@@ -4,9 +4,10 @@ import { gearFrom } from '../src/sim/gear';
 import { trackOf, type MapId } from '../src/sim/maps';
 import { FIELDS, REACH } from '../src/sim/maps/yard';
 import { initPhysics, Race } from '../src/sim/race';
+import { raced } from '../src/sim/real';
 import { RIDE } from '../src/sim/ride';
 import { v3 } from '../src/sim/vec';
-import { alwaysChained, CHAINS, chained, chainedTop, KINDS, SPECS, type VehicleKind } from '../src/sim/vehicle';
+import { alwaysChained, CHAINS, chained, chainedTop, KINDS, type VehicleKind } from '../src/sim/vehicle';
 
 beforeAll(initPhysics);
 
@@ -112,11 +113,11 @@ describe('chains on the tyres', () => {
       const race = new Race(trackOf('canyon'), [kind], 5, 1, 1);
       const { vehicle, controls } = race.racers[0];
       race.equip(0, chains ? { tyres: 'chained' } : {});
-      // Straight down the first road, from close to its top speed.
+      // Straight down the first road, from close to the top speed with chains.
       const p = race.track.sampleAt(race.track.main, race.track.startS);
-      vehicle.place(v3(p.x, p.y + 1.1, p.z), Math.atan2(p.tx, p.tz), vehicle.spec.vmax * 0.8);
+      vehicle.place(v3(p.x, p.y + 1.1, p.z), Math.atan2(p.tx, p.tz), vehicle.spec.vmax * chainedTop(kind) * 0.9);
       race.time = 1;
-      for (let i = 0; i < 90; i++) {
+      for (let i = 0; i < 150; i++) {
         controls.throttle = 1;
         race.step();
       }
@@ -125,8 +126,9 @@ describe('chains on the tyres', () => {
       return speed;
     };
     const [bare, on] = [top(false), top(true)];
-    expect(on).toBeLessThan(bare - 1);
-    expect(on).toBeLessThan(SPECS[kind].vmax * (chainedTop(kind) + 0.02));
+    const vmax = raced(kind).top / 3.6;
+    expect(on).toBeLessThan(bare - 0.5);
+    expect(on).toBeLessThan(vmax * (chainedTop(kind) + 0.04));
   });
 
   // A strip still throws everybody as far, so that nobody with chains falls into a gap.
