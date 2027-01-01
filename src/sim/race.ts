@@ -296,7 +296,7 @@ const PUSHED_RUN_UP = 75;
 const DRIFTS = { ...SLIDES.today, pays: SLIDES.dirt.pays };
 
 /** How much weaker the cars of the bots are on each level. */
-const HANDICAP: Record<Bite, number> = { easy: 0, medium: 0, hard: 0.5, carnage: 0 };
+const HANDICAP: Record<Bite, number> = { easy: 0, medium: 0, hard: 1, carnage: 0 };
 
 /** One whole race. It has no browser code, so the same class can run on a server. */
 export class Race {
