@@ -378,10 +378,12 @@ export abstract class Pilot<M extends Mind = Mind> {
       if ((Math.abs(angle) < 0.5 && speed < -2) || (speed < 0 && this.danger(r))) mind.back = 0;
       return;
     }
-    mind.still = Math.abs(speed) < 1.5 && grounded ? mind.still + this.race.world.timestep : 0;
+    // A realistic bike takes a moment to get going on ice.
+    const { real } = r.vehicle;
+    mind.still = Math.abs(speed) < (real ? 0.8 : 1.5) && grounded ? mind.still + this.race.world.timestep : 0;
     // In a narrow place they turn round in several goes.
     if (Math.abs(angle) > 1.7 && Math.abs(speed) < 8 && (mind.lines || this.contest.nav.roomAt(pos.x, pos.z) < 9) && !mind.prey) Object.assign(mind, { back: BACK.turns, still: 0 });
-    if (mind.still > 0.6) Object.assign(mind, { back: BACK.stuck, still: 0 });
+    if (mind.still > (real ? 1 : 0.6)) Object.assign(mind, { back: BACK.stuck, still: 0 });
     // Not when there is lava behind them.
     const { fwd } = r.vehicle;
     if (mind.back > 0 && !this.hole(r) && [4, 7, 10].some((d) => ['lava', 'gap'].includes(this.contest.nav.kindAt(pos.x - fwd.x * d, pos.z - fwd.z * d)))) mind.back = 0;

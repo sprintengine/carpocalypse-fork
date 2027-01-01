@@ -87,16 +87,15 @@ test('the server and every screen know who rides which bike', () => {
   for (const f of friends) expect(who(f.race!)).toEqual(server);
 });
 
-test('a bike drives with its numbers for a race there, whatever its shape, and not in an arena', () => {
-  for (const [mode, map, usual, long] of [['race', 'canyon', RACING.bike, RACING_CHOPPER], ['flags', 'ember', SPECS.bike, CHOPPER]] as const) {
+test('a bike drives with its numbers for a race there, whatever its shape, and in an arena as well', () => {
+  for (const [mode, map, usual, long] of [['race', 'canyon', RACING.bike, RACING_CHOPPER], ['flags', 'ember', RACING.bike, RACING_CHOPPER]] as const) {
     const race = new Race(trackOf(map), ['bike', 'bike'], 1, 1, 2, undefined, mode, undefined, [{}, { frame: 'chopper' }]);
     race.step();
     // A race takes some of the numbers from the realistic bike, and the shape stays.
     const shape = ({ half, wheelR, mass }: typeof usual): object => ({ half, wheelR, mass });
     expect(shape(race.racers[0].vehicle.spec)).toEqual(shape(usual));
     expect(shape(race.racers[1].vehicle.spec)).toEqual(shape(long));
-    if (mode === 'flags') expect([race.racers[0].vehicle.spec, race.racers[1].vehicle.spec]).toEqual([usual, long]);
-    else expect(race.racers[0].vehicle.spec.vmax).toBeCloseTo(215 / 3.6);
+    expect(race.racers[0].vehicle.spec.vmax).toBeCloseTo(215 / 3.6);
     race.dispose();
   }
 });

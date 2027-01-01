@@ -8,7 +8,8 @@ import { add, dot, mul, sub, v3 } from '../src/sim/vec';
 import { MISSILE, MOVES } from '../src/sim/moves';
 import { besides } from '../src/sim/shove';
 import { newTank, type Tank } from '../src/sim/tank';
-import { SPECS, type VehicleKind } from '../src/sim/vehicle';
+import { raced } from '../src/sim/real';
+import type { VehicleKind } from '../src/sim/vehicle';
 
 beforeAll(initPhysics);
 let race: Race;
@@ -538,7 +539,7 @@ test('the tanker is slower than in a race, whoever drives it, a boost still help
     return most;
   };
   const [plain, fast] = [top('t', false), top('t', true)];
-  expect(plain).toBeLessThan(SPECS.tanker.vmax * 0.9);
+  expect(plain).toBeLessThan((raced('tanker').top / 3.6) * 0.7);
   expect(fast).toBeGreaterThan(plain * 1.12);
   expect(top('r', false)).toBeGreaterThan(plain * 1.15);
 });

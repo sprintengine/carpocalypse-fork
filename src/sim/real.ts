@@ -99,8 +99,8 @@ export function realOf(car: keyof typeof POWER, manner: Manner = 'real', setup: 
   return { ...ALL, ...(front < 0.2 ? BEHIND : {}), ...(car === 'bike' ? RIDER : {}), hp, top, kg, front };
 }
 
-/** The games with these cars. All the others still have the cars of before, which most of their bots have learned to drive. It is only read when a race begins. */
-export const REAL_GAMES = new Set<Mode>(['race', 'rally']);
+/** The games with these cars: all of them but the drift yard, where the player picks how theirs drives. It is only read when a race begins. */
+export const REAL_GAMES = new Set<Mode>(['race', 'rally', 'flags', 'hill', 'infected', 'last', 'hardcore', 'convoy', 'heist']);
 /** How hard the boost pushes past the top speed. That is a lot already, so it is less than for the cars of before. */
 const BURST = 1.14;
 /** What everybody drives in such a race, and the same numbers as a `Spec`, for bots and for the boost. */

@@ -264,6 +264,9 @@ export interface Wheel {
   spot: Puddle | null;
 }
 
+/** On an arena: below this much grip a car by its parts puts more of it into getting away, because its wheels spin at once, and the driver feels that. */
+const SLICK = 0.7;
+
 export class Vehicle {
   get chopper(): boolean {
     return isChopper(this.frame);
@@ -342,6 +345,8 @@ export class Vehicle {
   boost = 1;
   /** How fast the rules of the game let it go, with a boost or without, compared with normal. */
   limit = 1;
+  /** They are on an arena. Those are steeper and icier than any road, and nobody has a run-up there, so the cars get away from a stand better. */
+  arena = false;
   /** Seconds of speed left from a boost strip. */
   nitro = 0;
   /** The top speed that the last strip allows, compared with normal. */
@@ -856,13 +861,15 @@ export class Vehicle {
         // The boost lets go on the brakes, or it would push against them.
         + (fast && !back ? shove * (1 - this.stop) * clamp(((real ? real.top / 3.6 : s.vmax) * fast * limp - rim) / 4, 0, 1) : 0));
       const drive = (rim: number): number => { const f = engine(rim); return f * (f > 0 ? eased(rim) : slips(rim)); };
+      // What a hill takes comes on top of what gets them away on the flat, or nobody could start on a steep one. Only the back wheel of a bike pushes.
+      const climbs = real && this.arena ? (Math.max(0, fwd.y) * (ride ? 1.3 : 1) * gravity) / (real.grip * 9.81 * Math.max(0.2, gripMul)) : 0;
       const pushes = roll(dt, turning, {
         mass: perWheel, drive, brake: back ? 0 : this.stop * (ride && riding ? Math.min(RIDER.brake, riding.hold * RIDER.sense) * (1 - RIDER.trail * Math.abs(this.lean)) : this.car ? Math.min(RALLY[this.car].brake, s.grip * weight.grip * GRAVITY * gripMul * BITE) : real?.brake ?? PRO.brake) * worn.brake * s.mass, handbrake: ctl.handbrake,
-        ...(real && !fast && !this.inWater ? { launch: [real.launch, clamp(pace / UNDERWAY, 0, 1) ** 1.5] as [number, number] } : {}),
+        ...(real && !fast && !this.inWater ? { launch: [Math.min(1, real.launch / (this.arena ? clamp(gripMul / SLICK, 0.3, 1) : 1) + climbs), clamp(pace / UNDERWAY, 0, 1) ** 1.5] as [number, number] } : {}),
         ...(ride ? { front: 0, rider: RIDER.front } : { front: driven.front, traction: real?.traction }),
       }, { ...slip, peak: slip.peak * weight.peak });
       turning.forEach((w, i) => (this.rims[i] = w.rim));
-      if (real && pace > 1) body.applyImpulse(mul(v3(vel.x, 0, vel.z), (-airOf(real, pace, spared) / pace) * s.mass * dt), true);
+      if (real && pace > 1) body.applyImpulse(mul(v3(vel.x, 0, vel.z), (-airOf(real, pace, this.limit < 1 ? Math.max(spared, fast) : spared) / pace) * s.mass * dt), true);
       // In the air the pedals tilt the car. The wheels keep up with the ground, or everybody who brakes there would land on locked ones.
       if (!this.grounded) this.rims.fill(this.speed);
       for (const { i, f, side, at, drag } of touching) {

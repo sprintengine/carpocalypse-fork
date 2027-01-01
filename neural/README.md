@@ -50,9 +50,9 @@ When something else is to be seen, `look` puts it last, so that the old nets sti
 
 ## Other games
 
-Hardcore has nets of its own, `<map>-<vehicle>-hardcore.bin`. They went on from those of the race with `GAME=hardcore neural/train.sh`, where an accident costs eight points. On Jungle and Runaway they were no better than the bots of the game, so those two maps have none.
+Hardcore has nets of its own, `<map>-<vehicle>-real-hardcore.bin`. They went on from those of the race for nine minutes each with `GAME=hardcore neural/train.sh`, where an accident costs eight points. Their falls in the practice hardly change, so only whole games show what they gain: `AGAINST=<brains>` lets `modes.ts` play them against the nets of the race. On Night Carnival they gained nothing, so the nets of the race drive there.
 
-Everybody drives the realistic cars of `src/sim/real.ts` in a race and a rally. `OLD=1` gives them the cars of before, and `GAMES=last,convoy` puts the realistic ones into these games too. The nets then also feel the ground under each tyre (`feel` in `driver.ts`), and four of ten practise with a handicap, a weaker engine and less grip.
+Everybody drives the realistic cars of `src/sim/real.ts` in every game. `OLD=1` gives them the cars of before. The nets then also feel the ground under each tyre (`feel` in `driver.ts`), and four of ten practise with a handicap, a weaker engine and less grip.
 That is what makes Hard easier than Carnage, and because the nets know every handicap, `HANDICAP` in `race.ts` can change without any practice. `course.sh` lets one vehicle learn a map alone first, and then with others.
 
 The ghosts of the rally come from nets that practise alone, `GAME=rally`, where nothing counts but speed. `rally.sh` runs that for one vehicle on one map, and `FIT` says what is fitted to it. `ghosts.ts` then lets every character that drives this vehicle
@@ -73,4 +73,4 @@ CAR=valkyrie TRIES=60 node node_modules/.neural/ghosts.mjs canyon bots 4 4 src/g
 
 In a Tanker Heist a net does not drive alone. It corrects what the bot of the game wants to do, so at first it drives like that one (`src/learned/heist.ts`). `heists.ts` is the practice for it, `train_heist.sh` runs it, and `heist.ts` plays a net against the bots of the game. One net drives all vehicles.
 
-In Infected, King of the Hill and Capture the Flag such nets never got better than the bots of the game, even after hours. There the bots learned better habits instead: every number that says how they play has a factor in `src/sim/habits.ts`. `habits.ts` plays matches in which every bot or team has its own mix of them, `habits.py` works out what wins, and `habits.sh` runs both, round after round. With no width, `habits.mjs` plays the habits against the bots without any.
+In Infected, King of the Hill and Capture the Flag such nets never got better than the bots of the game, even after hours. There the bots learned better habits instead: every number that says how they play has a factor in `src/sim/habits.ts`. `habits.ts` plays matches in which every bot or team has its own mix of them, `habits.py` works out what wins, and `habits.sh` runs both, round after round. With no width, `habits.mjs` plays the habits against the bots without any, or against those of the file in `AGAINST`. After a change to the cars they have to be learned again.

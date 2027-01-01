@@ -18,8 +18,8 @@ export const habits = (own: Partial<Habits> = {}): Habits => ({ ...(Object.fromE
 
 /** What was learned, for each game. */
 const LEARNED: Partial<Record<Mode, Partial<Habits>>> = {
-  infected: { brake: 1.6, turn: 1.26, tight: 2.65, save: 0.92, boost: 0.75, look: 1.96, arrive: 1.04, lead: 1.09, hand: 1.68, danger: 0.81, afraid: 1.83, stroll: 1.88, closing: 2.15, closes: 1.24, seen: 1.31, past: 0.81, round: 0.68, tries: 2.47, again: 0.93, others: 1.23, meet: 1.77, shy: 0.62, bomb: 0.94, swerve: 0.99 },
-  hill: { brake: 2.55, turn: 0.97, tight: 3.58, save: 0.9, boost: 0.97, look: 1.74, arrive: 0.82, lead: 0.72, hand: 0.81, danger: 2.58, foe: 0.47, guard: 0.77, door: 0.47, comes: 0.42, more: 0.86, edge: 0.56, stands: 0.9, cone: 0.47, bomb: 0.22 },
+  infected: { brake: 1.89, turn: 1.64, tight: 2.62, save: 0.8, boost: 1.2, look: 2.46, arrive: 1.07, lead: 1.17, hand: 1.43, danger: 0.77, afraid: 2.98, stroll: 4.45, closing: 3.58, closes: 1.65, seen: 0.98, past: 0.86, round: 0.89, tries: 4.48, again: 0.74, others: 0.22, meet: 1.38, shy: 0.43, bomb: 0.77, swerve: 0.81 },
+  hill: { brake: 1.96, turn: 1.18, tight: 4.16, save: 0.6, boost: 0.41, look: 1.6, arrive: 0.61, lead: 0.22, hand: 3.7, danger: 0.49, foe: 0.23, guard: 0.57, door: 0.43, comes: 0.22, more: 1.19, edge: 0.23, stands: 1.54, cone: 0.66, bomb: 0.32 },
   flags: { brake: 1.1, turn: 2.52, tight: 4.48, save: 2.41, boost: 1.68, look: 2.78, arrive: 4.48, lead: 0.82, hand: 1.53, danger: 0.73, foe: 4.48, guard: 1.19, threat: 0.65, hot: 1.36, cover: 1.5, cone: 0.78, bomb: 3.21, back: 0.44 },
 };
 /** On the easier levels they have less of it, and none on the easiest one. */

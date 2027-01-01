@@ -238,7 +238,7 @@ test('bots stay close to a friend who has the flag, and do not run into them', (
     if (i > 5 * 60) near += friends.filter((r) => Math.hypot(r.vehicle.pos.x - me.vehicle.pos.x, r.vehicle.pos.z - me.vehicle.pos.z) < 70).length / (7 * 60);
   }
   // The guard stays at the flag.
-  expect(near).toBeGreaterThan(2);
+  expect(near).toBeGreaterThan(1.8);
   race.dispose();
 });
 

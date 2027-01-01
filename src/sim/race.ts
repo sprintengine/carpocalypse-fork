@@ -298,7 +298,9 @@ const STUCK = { times: 3, within: 20, near: 70, on: 60 };
 const DRIFTS = { ...SLIDES.today, pays: SLIDES.dirt.pays };
 
 /** How much weaker the cars of the bots are on each level. */
-const HANDICAP: Record<Bite, number> = { easy: 0, medium: 0, hard: 0.75, carnage: 0 };
+export const HANDICAP: Record<Bite, number> = { easy: 0, medium: 0, hard: 0.75, carnage: 0 };
+/** In infected a slower car costs more than all else that a bot does better on hard, so they have only so much of it there. */
+export const CHASED = 0.4;
 
 /** One whole race. It has no browser code, so the same class can run on a server. */
 export class Race {
@@ -330,7 +332,7 @@ export class Race {
   /** Drives somebody with what the bots have learned, and says whether it did. */
   taught: ((r: Racer) => boolean) | null = null;
   /** The handicap of somebody, from 0 to 1, in a race on the realistic cars. Only bots ever have one. */
-  weak = (r: Racer): number => (this.real && r.bot ? HANDICAP[this.bite] : 0);
+  weak = (r: Racer): number => (this.real && r.bot ? HANDICAP[this.bite] * (this.infected ? CHASED : 1) : 0);
   private order: Racer[] = [];
   private readonly style: Style;
   readonly damage = new Damage(this);
@@ -485,7 +487,7 @@ export class Race {
     this.practice = mode === 'test' ? new Practice(this) : null;
     this.contest = this.teams ?? this.infected ?? this.practice;
     this.rules = this.contest ?? ROADS[mode]?.(this, seed) ?? null;
-    this.real = REAL_GAMES.has(mode) && !this.contest;
+    this.real = REAL_GAMES.has(mode);
     this.pilot = this.flags ? new Raiders(this, this.flags, this.rand) : this.hill ? new Keepers(this, this.hill, this.rand) : this.infected ? new Herd(this, this.infected, this.rand) : this.practice && new Drill(this, this.practice, this.rand);
     this.weather = Weather.of(this, seed);
     this.pits = Pits.of(this);
@@ -1171,6 +1173,7 @@ export class Race {
         const v = r.vehicle;
         const real = weakened(v.car ?? v.kind, this.weak(r));
         v.racing = true;
+        v.arena = !!this.contest;
         v.pro = v.kind !== 'bike';
         v.ride = v.pro ? null : RALLY_RIDDEN;
         if (v.real !== real) [v.real, v.slide, v.weight] = [real, DRIFTS, weightOf(real, specNow(real, v.spec).grip, !v.pro)];
