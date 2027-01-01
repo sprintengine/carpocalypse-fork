@@ -52,7 +52,7 @@ When something else is to be seen, `look` puts it last, so that the old nets sti
 
 Hardcore has nets of its own, `<map>-<vehicle>-hardcore.bin`. They went on from those of the race with `GAME=hardcore neural/train.sh`, where an accident costs eight points. On Jungle and Runaway they were no better than the bots of the game, so those two maps have none.
 
-`LEVELS=1` practises for all levels of a race at once. About half of them drive as well as they can, and the others hold back by any amount, as `src/learned/held.ts` says. The net sees how much.
+`LEVELS=1` practises for all levels of a race at once. About half of them drive as well as they can, and the others hold back by any amount, as `neural/held.ts` says. The net sees how much.
 
 The ghosts of the rally come from nets that practise alone, `GAME=rally`, where nothing counts but speed. `rally.sh` runs that for one vehicle on one map, and `FIT` says what is fitted to it. `ghosts.ts` then lets every character that drives this vehicle
 race with it, with many seeds, and writes the fastest race without an accident into `src/ghosts/`, if it beats the one that is there. These nets only serve for that, so they are not in the game. After a change to the car or a map the ghosts have to be recorded again, because they would

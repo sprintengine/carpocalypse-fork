@@ -1,6 +1,6 @@
-/** How a net holds back on the levels below carnage. */
-import type { Race, Racer } from '../sim/race';
-import { waysOf } from './driver';
+/** How somebody holds back in the practice for all levels at once, `LEVELS=1` in `gym.ts`. The game does it in its own way, in `pilots.ts`. */
+import type { Race, Racer } from '../src/sim/race';
+import { waysOf } from '../src/learned/driver';
 
 /** It lifts off at this much of the top speed of its car, comes to a bend this much faster than the other bots think is safe, and saves this much of its boost. */
 export interface Held { top: number; bends: number; keep: number }
