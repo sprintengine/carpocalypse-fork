@@ -5,13 +5,12 @@ import { curve } from '../track';
 import type { Ground, MapData, P, Patch, Puddle } from './map';
 
 /**
- * A little track for trying out how cars slide, with every kind of ground on the way round, and a wide place to crash on beside it. It has the
- * shape of the test of the crashes. Like the test yard it is not on the menu, and the live game cannot open it.
+ * A track for trying out how cars slide, with a row of bends on every kind of ground, and a wide place to crash on beside it. Like the test yard it is not on the menu, and the live game cannot open it.
  */
-const HALF: [number, number] = [250, 340];
+const HALF: [number, number] = [372, 370];
 /** How high the road is at the start, and where the land begins to climb. */
 const GROUND = 5;
-const FLAT: [number, number] = [226, 316];
+const FLAT: [number, number] = [348, 346];
 
 /** The same in the live game, before all maps had the same surfaces. Snow, mud and ice are those of Snow Park. */
 export const LIVE: Record<SurfaceName, Hold> = {
@@ -39,24 +38,69 @@ export const PADS: Record<string, Ground & { name: string }> = {
 /** What lies beside the road. */
 const GRASS = { grip: 0.7, top: 0.9 };
 
-/** The way round: a long straight, a wide bend, a hairpin, and bends that follow each other. */
+/**
+ * The way round: a long straight, and then a row of bends on each ground, with a hairpin behind every row. Rows lie `z` metres up, and go to the right and to the left by
+ * turns. Each bend is a place along the row, from 0 to 1, and how many metres it swings out. Odd rows swing up, and even ones down, so that they stay apart.
+ */
+const ROWS: { ground: string; z: number; bends: [at: number, out: number][] }[] = [
+  // Fast bends that flow into each other.
+  { ground: 'tarmac', z: 300, bends: [[0.05, 0], [0.24, 24], [0.43, 0], [0.62, 26], [0.81, 2], [0.95, 0]] },
+  // Two chicanes.
+  { ground: 'wet', z: 250, bends: [[0.04, 0], [0.18, 0], [0.3, 22], [0.44, 22], [0.56, 0], [0.68, 0], [0.8, 22], [0.95, 4]] },
+  // A quick slalom.
+  { ground: 'gravel', z: 166, bends: [[0.04, 0], [0.18, 20], [0.33, 0], [0.48, 20], [0.63, 0], [0.78, 20], [0.94, 0]] },
+  // Corners round a block, with a short straight between them.
+  { ground: 'dirt', z: 116, bends: [[0.03, 0], [0.14, 2], [0.22, 28], [0.4, 30], [0.48, 2], [0.6, 2], [0.68, 28], [0.84, 28], [0.94, 2]] },
+  // Long bends, to hold one slide for as long as possible.
+  { ground: 'sand', z: 24, bends: [[0.04, 0], [0.16, 20], [0.3, 32], [0.44, 18], [0.56, 0], [0.7, 14], [0.84, 24], [0.96, 2]] },
+  // A slalom that gets tighter.
+  { ground: 'mud', z: -26, bends: [[0.03, 0], [0.22, 24], [0.41, 0], [0.57, 20], [0.72, 0], [0.85, 16], [0.97, 2]] },
+  // Bends that open up, one after the other.
+  { ground: 'snow', z: -112, bends: [[0.03, 0], [0.16, 18], [0.3, 0], [0.48, 24], [0.68, 0], [0.9, 16], [0.98, 4]] },
+  // Gentle ones, which are hard enough here.
+  { ground: 'ice', z: -162, bends: [[0.04, 0], [0.26, 20], [0.5, 0], [0.74, 22], [0.96, 4]] },
+];
+/** The left and the right end of the rows. */
+const ENDS = [-20, 290];
 const LAP: [x: number, z: number][] = [
-  [-110, -150], [-110, -50], [-110, 30], [-110, 130], [-108, 210], [-88, 270], [-40, 296], [30, 294], [96, 286], [128, 250], [104, 216], [50, 202], [0, 182], [-20, 146], [10, 116], [70, 120],
-  [130, 134], [182, 110], [196, 56], [166, 16], [110, 20], [50, 40], [-10, 28], [-36, -14], [-4, -50], [60, -46], [120, -44], [160, -76], [146, -126], [104, -172], [50, -210], [0, -250], [-46, -286], [-92, -286], [-110, -240],
+  [-110, -75], [-110, 20], [-110, 120], [-110, 210], [-104, 262], [-84, 292],
+  ...ROWS.flatMap(({ z, bends }, i): [number, number][] => {
+    const [from, to] = i % 2 ? [ENDS[1], ENDS[0]] : ENDS;
+    const [side, up] = [i % 2 ? -1 : 1, i % 2 ? -1 : 1];
+    const row = bends.map(([at, out]): [number, number] => [from + (to - from) * at, z + out * up]);
+    const next = ROWS[i + 1];
+    if (!next) return row;
+    const [mid, half] = [(z + next.z) / 2, (z - next.z) / 2];
+    // The hairpin to the next row. The wide ones are half round, and the narrow ones are tight.
+    return [...row, [to + side * half * 0.8, mid + half * 0.72], [to + side * half * 1.15, mid], [to + side * half * 0.8, mid - half * 0.72]];
+  }),
+  [-62, -172], [-96, -152], [-109, -118],
 ];
 /** Half of the width of the road, in metres. */
 export const LAP_HALF = 8;
-/** Where each ground begins on the way round, in metres. The first straight is long enough to get fast on. */
-const ROUND: [ground: string, from: number][] = [['tarmac', 0], ['wet', 398], ['gravel', 626], ['dirt', 883], ['sand', 1130], ['mud', 1330], ['snow', 1491], ['ice', 1681], ['tarmac', 1850]];
 /** The middle of the road, as a line of points about two metres apart that ends where it begins. Its hills are gentle. */
 const WAY: P[] = (() => {
   const round = curve(LAP.map(([x, z]): P => [x, z, 0]), true);
   const n = round.length;
-  const high = (i: number): number => GROUND + 1.6 * (1 - Math.cos((i / n) * Math.PI * 6)) + 0.8 * Math.sin((i / n) * Math.PI * 14);
+  const high = (i: number): number => GROUND + 1.6 * (1 - Math.cos((i / n) * Math.PI * 10)) + 0.8 * Math.sin((i / n) * Math.PI * 24);
   return [...round, round[0]].map(([x, z], i): P => [x, z, high(i % n)]);
 })();
 export const LONG = WAY.reduce((l, p, i) => (i ? l + Math.hypot(p[0] - WAY[i - 1][0], p[1] - WAY[i - 1][1]) : 0), 0);
 export const LINE: { x: number; z: number }[] = WAY.slice(0, -1).map(([x, z]) => ({ x, z }));
+/** How far along the way round the end of the hairpin behind each row is, in metres. */
+const ROUND: [ground: string, from: number][] = ROWS.map(({ ground, z }, i) => {
+  if (!i) return [ground, 0];
+  const at = [ENDS[i % 2], z];
+  let [far, best, where] = [0, Infinity, 0];
+  WAY.forEach((p, k) => {
+    if (k) far += Math.hypot(p[0] - WAY[k - 1][0], p[1] - WAY[k - 1][1]);
+    const d = Math.hypot(p[0] - at[0], p[1] - at[1]);
+    if (d < best) [best, where] = [d, far];
+  });
+  return [ground, where];
+});
+// The straight is tarmac again.
+ROUND.push(['tarmac', LONG - 45]);
 const patches: Patch[] = ROUND.map(([ground, from], i) => ({ ground, from, to: ROUND[i + 1]?.[1] ?? LONG, fade: 5 }));
 /** Each stretch of the road with its ground, by its place in `LINE`. */
 export const STRETCHES = patches.map(({ ground, from, to }) => ({ ground, from: Math.round((from / LONG) * LINE.length), to: Math.round((to / LONG) * LINE.length) }));
@@ -69,7 +113,7 @@ const blocks: Block[] = [
   wall(-180, 206, 0, 9, 1.6, 0.8, 'stone'), wall(-203, 130, 0.5, 1.8, 1.1, 1.8, 'stone'), wall(-161, 160, 0, 0.35, 2.4, 0.35, 'metal'),
 ];
 
-/** What lies along the inside of the tight bends, from this far inside the edge of the lap to this far outside it. Two tyres in it pull the car round. */
+/** What lies along the inside of the hairpins, from this far inside the edge of the lap to this far outside it. Two tyres in it pull the car round. */
 export const SPOTS: Record<'puddle', Puddle> = { puddle: { name: 'Puddle', grip: 0.7, drag: 8, water: true } };
 export const REACHES = [2, 2.2];
 /** Where they lie: a stretch of `LINE`, and the side of it that the bend goes to. It is 1 for the left. */
@@ -88,7 +132,8 @@ export const INSIDE: { from: number; to: number; side: 1 | -1; what: keyof typeo
     if (last && last.to === i - 1 && last.side === side) last.to = i;
     else out.push({ from: i, to: i, side, what: 'puddle' });
   }
-  return out.filter((s) => s.to - s.from > 4 && !STRETCHES.some((q) => ['snow', 'ice'].includes(q.ground) && s.to > q.from && s.from < q.to));
+  // Only in the hairpins, so that the other bends are about the ground alone.
+  return out.filter((s) => s.to - s.from > 20 && !STRETCHES.some((q) => ['snow', 'ice'].includes(q.ground) && s.to > q.from && s.from < q.to));
 })();
 /** The left of the way round at this point of `LINE`. */
 export function leftOf(i: number): [x: number, z: number] {
@@ -110,14 +155,14 @@ function spot(x: number, z: number): Puddle | null {
 
 /** Circles to go round, by their radius. */
 export const CIRCLES = { x: PAD.x, z: 20, radii: [12, 20, 30] };
-export const DRIFT_START = { x: -110, z: -220, yaw: 0 };
+export const DRIFT_START = { x: -110, z: -60, yaw: 0 };
 
 const rim = (x: number, z: number): number => Math.max(Math.abs(x) - FLAT[0], Math.abs(z) - FLAT[1]) - 4;
 const arena: Arena = {
   plays: ['test'],
   lone: true,
   look: 'yard',
-  bases: [{ x: -110, z: -220, yaw: 0, radius: 8 }, { x: -110, z: 60, yaw: Math.PI, radius: 8 }],
+  bases: [{ x: -110, z: -60, yaw: 0, radius: 8 }, { x: -110, z: 60, yaw: Math.PI, radius: 8 }],
   kind: (x, z) => (rim(x, z) > 3 ? 'wall' : 'open'),
   crossings: [],
   blocks,
@@ -148,7 +193,7 @@ export const drift: MapData = {
   main: { points: [], half: 10 },
   branches: [],
   river: [],
-  startS: 50,
+  startS: 20,
   land: (x, z) => GROUND + 1.5 + noise(x / 40, z / 40) * 2.2 + 18 * smoothstep(0, 16, rim(x, z)),
   ground: ({ x, z, road }) => [road > 0 && muddy.some((p) => Math.hypot(p.x - x, p.z - z) < LAP_HALF + 1) ? 1 : 0, 0, 0],
   surface: () => 'dirt',
@@ -156,7 +201,7 @@ export const drift: MapData = {
   scatter: ({ r, roadDist, add, put }) => {
     // Some stand on the pad, to see what a crash into them does.
     [50, 90].forEach((z, i) => put(i ? 'pine' : 'tree', PAD.x - 26, z, 0));
-    for (let i = 0; i < 1200; i++) {
+    for (let i = 0; i < 2200; i++) {
       const [x, z] = [(r() * 2 - 1) * FLAT[0], (r() * 2 - 1) * FLAT[1]];
       const far = roadDist(x, z);
       if (far > 7 && noise(x / 30 + 9, z / 30) > -0.1) add(r() < 0.5 ? 'pine' : r() < 0.7 ? 'tree' : 'bush', x, z, 0.8 + r() * 0.5, 0.1);
