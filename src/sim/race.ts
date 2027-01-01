@@ -485,7 +485,7 @@ export class Race {
     this.practice = mode === 'test' ? new Practice(this) : null;
     this.contest = this.teams ?? this.infected ?? this.practice;
     this.rules = this.contest ?? ROADS[mode]?.(this, seed) ?? null;
-    this.real = REAL_GAMES.has(mode) && !this.contest;
+    this.real = REAL_GAMES.has(mode);
     this.pilot = this.flags ? new Raiders(this, this.flags, this.rand) : this.hill ? new Keepers(this, this.hill, this.rand) : this.infected ? new Herd(this, this.infected, this.rand) : this.practice && new Drill(this, this.practice, this.rand);
     this.weather = Weather.of(this, seed);
     this.pits = Pits.of(this);

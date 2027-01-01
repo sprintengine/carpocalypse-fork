@@ -138,6 +138,9 @@ test('every vehicle gets out of the river bed from a standstill, on both sides',
       race.step();
     }
     expect(dunesAt(r.vehicle.pos.x, r.vehicle.pos.z)[0], `${r.vehicle.kind} at ${x}, ${z} towards ${way}`).toBe(0);
+    // Nobody rolls back into the one after them.
+    Object.assign(r.controls, { throttle: 0 });
+    put(r, -40 + r.id * 8, -92, 1, 0, 0);
   }
   race.dispose();
 });
