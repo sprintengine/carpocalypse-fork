@@ -42,9 +42,6 @@ export function earned(place: number, stunts: number, skulls: Skulls = 1, part =
   return Math.round((base + Math.min(STUNT.most, stunts * STUNT.each)) * TIMES[skulls] * part);
 }
 
-/** What the furthest fall down the cliff behind the finish line is worth. */
-export const fallen = (skulls: Skulls = 1): number => 150 * TIMES[skulls];
-
 /** People used to earn points. Each of them became this many dollars, and so did the prices. */
 const POINT = 3;
 /** Points were under `garage`. A page that is still open from back then goes on writing there, and must not wipe the money. */
@@ -59,8 +56,6 @@ interface Kept {
   fits: Fits;
   /** The race that they were paid for last. */
   paid: number;
-  /** The race that they got the money for the furthest fall for. */
-  fell: number;
 }
 const PAIR: readonly PartName[] = ['chopper', 'black'];
 const placeOf = (part: PartName): Place => PLACES.find((p) => (PARTS_OF[p] as readonly string[]).includes(part))!;
@@ -96,7 +91,7 @@ export function keptFrom(text: string | null): Kept {
   }
   const whole = (n: unknown): number => (Number.isSafeInteger(n) && (n as number) > 0 ? (n as number) : 0);
   const dollars = x?.dollars === undefined ? whole(x?.points) * POINT : whole(x.dollars);
-  return { dollars, owned, worn, bought, fits, paid: Number(x?.paid) || 0, fell: Number(x?.fell) || 0 };
+  return { dollars, owned, worn, bought, fits, paid: Number(x?.paid) || 0 };
 }
 
 /** The money and the parts that somebody has. They stay on this device, and the parts fit every vehicle, but for the other bikes. */
@@ -151,12 +146,6 @@ export class Garage {
   earn(dollars: number, race: number): void {
     const k = this.kept;
     if (k.paid !== race) this.keep({ ...k, dollars: k.dollars + dollars, paid: race });
-  }
-
-  /** The same for the furthest fall, which is only known once everybody is down. */
-  fall(dollars: number, race: number): void {
-    const k = this.kept;
-    if (k.fell !== race) this.keep({ ...k, dollars: k.dollars + dollars, fell: race });
   }
 
   /** Puts on what they own or takes it off again, and tries on what they do not own. */

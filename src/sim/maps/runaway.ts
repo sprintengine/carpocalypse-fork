@@ -52,6 +52,7 @@ export const runaway: MapData = {
   main: { points: [], half: MAIN },
   branches: [],
   river: [],
+  cliff: [-165, 268, 30],
   startS: START,
   land: runawayLand,
   // The bed of the rails is gravel.

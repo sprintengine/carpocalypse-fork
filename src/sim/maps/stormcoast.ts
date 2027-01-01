@@ -58,6 +58,7 @@ export const stormcoast: MapData = {
   main: { points: [], half: MAIN },
   branches: [],
   river: [],
+  cliff: [-890, -225, -55],
   startS: 62,
   land: (x, z) => Math.max(coastLand(x, z), bank(x, z)),
   ground: () => [0, 0, 0],

@@ -1,7 +1,8 @@
 import { beforeAll, expect, test } from 'vitest';
-import { fallen, Garage } from '../src/garage';
-import { trackOf, type Mode } from '../src/sim/maps';
-import { Fall, furthest, LAND, STONES, cliffAt } from '../src/sim/plunge';
+import { mapsFor, trackOf, type Mode } from '../src/sim/maps';
+import { cliffAt, GULLY, LAND, toWorld } from '../src/sim/chasm';
+import { Fall, STONES } from '../src/sim/plunge';
+import { buildProps } from '../src/sim/props';
 import { DT, initPhysics, Race } from '../src/sim/race';
 import { KINDS, SPECS, type VehicleKind } from '../src/sim/vehicle';
 import { HOME, racing, WIFI } from './network';
@@ -9,7 +10,7 @@ import { HOME, racing, WIFI } from './network';
 beforeAll(initPhysics);
 
 const fall = (speed: number, kind: VehicleKind, id: number): Fall => {
-  const f = new Fall({ speed, lane: ((id % 5) - 2) / 2.5, turn: ((id % 3) - 1) * 0.1 }, SPECS[kind], 1000, id);
+  const f = new Fall({ speed, lane: ((id % 5) - 2) / 2.5, turn: ((id % 3) - 1) * 0.1 }, SPECS[kind], 1000, id, trackOf('canyon').chasm!);
   f.until(99);
   return f;
 };
@@ -50,9 +51,36 @@ test('no boulder hangs in the air', () => {
   for (const s of STONES) expect(s.y - s.size).toBeLessThan(cliffAt(s.x, s.z));
 });
 
-test('whoever got furthest is first, and whoever still falls is not on the list', () => {
-  expect(furthest([{ metres: 10 }, { metres: null }, { metres: 30 }])[0].metres).toBe(30);
-  expect(furthest([{ metres: null }])).toEqual([]);
+test('every race map has a cliff right behind the line, and a free road straight off it', () => {
+  for (const id of mapsFor('race')) {
+    const track = trackOf(id);
+    const c = track.chasm!;
+    expect(c, id).toBeTruthy();
+    expect(c.long, id).toBeLessThan(130);
+    const inMap = ([x, z]: [number, number]): boolean => Math.abs(x) < track.world.halfX - 2 && Math.abs(z) < track.world.halfZ - 2;
+    const solid = buildProps(track);
+    for (const s of c.way) {
+      const [x, z] = toWorld(c, s.x, s.z);
+      // The edge itself may already be a little lower.
+      if (s.z < -3 && inMap([x, z])) expect(Math.abs(track.heightAt(x, z) - c.at.y - s.y), id).toBeLessThan(0.7);
+      for (const p of solid) expect(Math.hypot(p.x - x, p.z - z), `${id} ${p.kind}`).toBeGreaterThan(3);
+    }
+    // And nothing of the map stands in the way of the fall.
+    for (let b = 8; b < LAND.to; b += 4) for (let a = -GULLY + 6; a <= GULLY - 6; a += 4) {
+      const [x, z] = toWorld(c, a, b);
+      if (inMap([x, z])) expect(track.heightAt(x, z) - c.at.y, id).toBeLessThan(cliffAt(a, b) + 3.5);
+    }
+  }
+});
+
+test('the cliff changes no road that people race on', () => {
+  for (const id of mapsFor('race')) {
+    const track = trackOf(id);
+    const spots = track.routes.flatMap((r) => r.samples.filter((p) => p.solid).flatMap((p) => [-0.8, 0, 0.8].map((k) => [p.x + p.tz * p.half * k, p.z - p.tx * p.half * k])));
+    const now = spots.map(([x, z]) => track.heightAt(x, z));
+    const was = track.before(() => spots.map(([x, z]) => track.heightAt(x, z)));
+    now.forEach((y, i) => expect(Math.abs(y - was[i]), id).toBeLessThan(0.05));
+  }
 });
 
 /** Puts somebody just before the line of their last lap, and drives on until they are through. */
@@ -76,24 +104,22 @@ test('only a plain race ends at the cliff', () => {
   hard.dispose();
 });
 
+test('whoever is through leaves the road for the cliff, and the others drive on', () => {
+  const race = new Race(trackOf('canyon'), ['jeep', 'bike'], 5);
+  while (race.time < 1) race.step();
+  const [a, b] = race.racers;
+  a.finishedAt = race.time;
+  race.leaps.set(a.id, race.leapOf(a));
+  race.step();
+  expect([!!a.gone, !!b.gone]).toEqual([true, false]);
+  expect(race.standings[0]).toBe(a);
+  race.dispose();
+});
+
 test('the server tells everybody how the others came over the line', () => {
   const { net, friends } = racing([HOME, WIFI]);
   const { race } = [...net.rooms.values()][0] as unknown as { race: Race };
   race.leaps.set(7, { speed: 31, lane: 0.5, turn: 0.1 });
   net.run(1);
   for (const f of friends) expect(f.race!.leaps.get(7)).toEqual({ speed: 31, lane: 0.5, turn: 0.1 });
-  // Once the room has ended the race, every page drives the bots by itself, and those do not count.
-  [...net.rooms.values()][0].end();
-  net.run(0.3);
-  for (const f of friends) expect([...f.race!.sealed!]).toEqual([7]);
-});
-
-test('the furthest fall pays once for a race, and more on a harder map', () => {
-  const kept = new Map<string, string>();
-  const g = new Garage({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) } as Storage);
-  g.earn(300, 9);
-  g.fall(fallen(1), 9);
-  g.fall(fallen(1), 9);
-  expect(g.kept.dollars).toBe(450);
-  expect(fallen(3)).toBeGreaterThan(fallen(1));
 });

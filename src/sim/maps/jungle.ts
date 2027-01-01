@@ -464,6 +464,7 @@ export const jungle: MapData = {
   main: { points: [], half: 10 },
   branches: [],
   river: [...GORGE, ...RIVER.slice(1)].filter((_, i) => i % 6 === 0).map(([x, z]): XZ => [x, z]),
+  cliff: [-5, 232, 30],
   startS: at(-50, 165),
   land,
   ground: ({ x, z, y, road }) => {

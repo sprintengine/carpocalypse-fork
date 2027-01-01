@@ -6,6 +6,7 @@ import { v3 } from '../sim/vec';
 import type { Particles } from './fx';
 import { clock, upright, UPRIGHT } from './hell';
 import { noiseTile, SUN_DIR } from './rock';
+import { holeGlsl } from './plunge';
 import { groundGlsl } from './water';
 
 /** The waves come over the road this far before and behind the stretch on which they push, and get lower there. */
@@ -62,10 +63,11 @@ function openSea(track: Track, ground: THREE.Texture, beaches: Beach[], fronts: 
       varying vec3 vW; varying float vH; uniform vec4 uBeach[${beaches.length}], uFront[${beaches.length}];
       #include <common>
       #include <fog_pars_fragment>
-      ${groundGlsl(track.world)}${LIGHT}
+      ${groundGlsl(track.world)}${LIGHT}${holeGlsl(track.chasm)}
       float wave(vec2 p){ return texture2D(uTile, p * 0.021 + uT * vec2(0.010, 0.006)).r + 0.5 * texture2D(uTile, p * 0.057 - uT * vec2(0.012, -0.015)).r + 0.22 * texture2D(uTile, p * 0.17 + uT * vec2(-0.03, 0.02)).r; }
       void main(){
         vec2 p = vW.xz;
+        if (gone(p)) discard;
         // Where a wave has drawn the sea back, the bed of the sea lies dry.
         float brim = 0.0;
         for (int i = 0; i < ${beaches.length}; i++) {
