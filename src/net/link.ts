@@ -248,6 +248,8 @@ export class Link {
       this.onSorry(m.why);
     } else if (m.t === 'awards') {
       this.onAwards(m.awards);
+    } else if (m.t === 'leaps') {
+      for (const [id, leap] of m.leaps) this.race?.leaps.set(id, leap);
     } else if (m.t === 'rage') {
       this.onRage(m.id, m.at);
     } else if (m.t === 'end') {

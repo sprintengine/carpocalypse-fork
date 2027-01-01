@@ -170,6 +170,8 @@ export class Room {
   private busy = false;
   /** Whether people have been told that they can still jump in. */
   private toldLate = false;
+  /** How many people and bots at the finish everybody has heard of. */
+  private leaps = 0;
   /** What people can play after this race, and what has won. */
   private ballot: Omit<Ballot, 'votes'> | null = null;
   /** When the vote ends because everybody has voted. */
@@ -912,6 +914,10 @@ export class Room {
       if (this.steps % AWARDS_EVERY === 0) this.praise();
     }
     this.news(steps);
+    if (race.leaps.size !== this.leaps) {
+      this.leaps = race.leaps.size;
+      for (const p of this.players) if (p.id >= 0) this.tell(p, { t: 'leaps', leaps: [...race.leaps] });
+    }
     if (now - this.pingsAt >= PINGS) this.pings(now);
     for (const p of this.players) {
       if (p.id < 0) continue;
