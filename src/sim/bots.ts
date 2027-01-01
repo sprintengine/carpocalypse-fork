@@ -500,6 +500,8 @@ export class Bots {
     // A strong engine would push those who slide towards the edge right over it. Whoever hardly moves beside it needs the gas to get away from there.
     c.throttle = speed < limit ? eased * Number(!(slips && v.real && speed > SLOW)) : 0;
     c.brake = clamp((speed - limit - 0.7) / 3, 0, 1);
+    // On the run-up to a leap too, as long as they are fast enough for it or still have time to get fast again. Beside the ramp nobody gets across.
+    if (gap && (!short || leap.far > 25) && v.real && v.grounded && Math.abs(ends) > now.half - CATCH.room && ends * slide > 0) Object.assign(c, { throttle: 0, brake: Math.max(c.brake, 0.5) });
     if (Math.abs(angle) > 1.3 && speed > 8) c.brake = 0.6;
     c.handbrake = false;
     // They blast into somebody, and otherwise use it wherever the road stays fast for a moment.

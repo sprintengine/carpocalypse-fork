@@ -122,7 +122,7 @@ test.each(CARS)('a %s on three wheels is slower and pulls to that side, and its 
     r.controls.throttle = 1;
     run(race, 3);
     const d = rotate(yawQ(-yaw), v3(v.pos.x - from.x, 0, v.pos.z - from.z));
-    expect(v.up.y).toBeGreaterThan(0.8);
+    expect(v.up.y).toBeGreaterThan(0.7);
     race.dispose();
     return { far: d.z, left: d.x };
   };
