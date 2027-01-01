@@ -68,10 +68,10 @@ export const vargasen: MapData = {
   wild: { grip: 0.4, top: 0.55 },
   net,
   grounds: {
-    snow: { grip: 0.5, sound: 'snow', colour: '#dfe7ee', dust: '#f4f8fc' },
+    snow: { on: 'snow', grip: 0.5, sound: 'snow', colour: '#dfe7ee', dust: '#f4f8fc' },
     deep: { grip: 0.42, top: 0.85, sound: 'snow', colour: '#f3f7fb', dust: '#ffffff' },
-    gravel: { grip: 0.62, colour: '#8a8177', dust: '#cfd2d4' },
-    ice: { grip: 0.27, sound: 'ice', colour: '#a9c6d8', dust: '#e6f1f8' },
+    gravel: { on: 'gravel', grip: 0.62, colour: '#8a8177', dust: '#cfd2d4' },
+    ice: { on: 'ice', grip: 0.27, sound: 'ice', colour: '#a9c6d8', dust: '#e6f1f8' },
   },
   main: { points: [], half: HALF },
   branches: [],

@@ -88,7 +88,7 @@ export const dunesea: MapData = {
   wild: { grip: 0.42, top: 0.6 },
   net,
   grounds: {
-    sand: { grip: 0.58, top: 0.96, colour: '#d9ab6c', dust: '#ecca94' },
+    sand: { on: 'sand', grip: 0.58, top: 0.96, colour: '#d9ab6c', dust: '#ecca94' },
     stones: { grip: 0.68, colour: '#a98a68', dust: '#dcbf95', bumps: { rise: 0.1, every: 9 } },
     rock: { grip: 0.9, colour: '#8f6f55', dust: '#cda982' },
     soft: { grip: 0.45, top: 0.75, colour: '#e6bd80', dust: '#f3d8a8' },

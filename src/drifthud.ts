@@ -3,12 +3,13 @@ import type { Input } from './input';
 import type { Actors } from './render/actors';
 import { paintAll } from './render/yard';
 import { slide as slipping } from './sim/foresee';
-import { LAP_HALF, LINE, PAD, PADS, STRETCHES } from './sim/maps/drift';
+import { LAP_HALF, LINE, LIVE, PAD, PADS, STRETCHES } from './sim/maps/drift';
 import type { Practice } from './sim/practice';
 import type { Race } from './sim/race';
 import { RALLY_RIDDEN, realOf, RIDDEN, SETUPS, weightOf, type Manner, type Real, type Setup } from './sim/real';
 import { RALLY_CARS, type RallyCar } from './sim/rallycars';
 import { sliding, SLIDES, type Slide } from './sim/slide';
+import { SURFACES, type Hold, type SurfaceName } from './sim/surfaces';
 import { PACE, type VehicleKind } from './sim/vehicle';
 
 type Ride = VehicleKind | RallyCar;
@@ -53,15 +54,29 @@ const PARTS: [key: keyof Real, name: string, does: string, low: number, high: nu
   ['high', 'Height of the weight', 'The higher, the more it leans, dives and shifts its weight', 0.1, 0.8, 'share'],
   ['inertia', 'Slow to turn', 'How hard it is to swing the car round', 0.6, 2.5, 'times'],
 ];
+type Slick = SurfaceName;
+/** What they are before the player changes them. */
+const TRIED = Object.fromEntries(Object.entries(SURFACES).map(([k, v]) => [k, { ...v }])) as Record<Slick, Hold>;
+const SLICKS = Object.keys(LIVE) as Slick[];
+/** What can be changed about the surfaces. */
+const GROUNDS: [ground: Slick, key: keyof Hold, name: string, does: string, low: number, high: number, as: 'share' | ' m/s²'][] = [
+  ...SLICKS.map((g): [Slick, 'grip', string, string, number, number, 'share'] => [g, 'grip', PADS[g].name, '', 0.2, 1.4, 'share']),
+  ['mud', 'drag', 'Mud: drag', 'How hard it holds the wheels back', 0, 4, ' m/s²'],
+  ['mud', 'peak', 'Mud: how late the tyres bite', 'The higher, the later the car answers, and the softer it slides', 0.1, 0.5, 'share'],
+  ['ice', 'peak', 'Ice: how gently the tyres let go', 'The lower, the more suddenly it slides away', 0.08, 0.4, 'share'],
+  ['ice', 'keep', 'Ice: grip while sliding', 'How much of it a tyre keeps once it slides or spins', 0.5, 1, 'share'],
+  ['ice', 'help', 'Ice: traction control', 'How much it cuts the gas when wheels spin', 0, 1, 'share'],
+];
+const groundsOf = (from: Record<Slick, Hold>): Record<Slick, Hold> => Object.fromEntries(SLICKS.map((g) => [g, { ...from[g] }])) as Record<Slick, Hold>;
 /** What of that a bike has. The rider does the rest. */
 const BIKED: (keyof Real)[] = ['hp', 'kg', 'top', 'traction', 'launch', 'grip', 'keep', 'peak', 'stiff'];
-const KEEP = 'driftyard5';
+const KEEP = 'driftyard8';
 /** Goes up when the numbers of the vehicles change, so that nobody keeps the old ones. */
 const CARS_AS = 3;
 
 /** What the player has picked. It outlasts a change of car, and this device keeps it. */
-const picked: { slide: Mode; setup: Setup; ground: string; own: Slide; cars: Record<string, Real>; open: boolean; as: number } = {
-  slide: 'rally', setup: 'balanced', cars: {}, ground: 'mixed', own: { ...SLIDES.street }, open: !matchMedia('(pointer: coarse)').matches, as: CARS_AS,
+const picked: { slide: Mode; setup: Setup; ground: string; own: Slide; cars: Record<string, Real>; open: boolean; as: number; grounds: Record<Slick, Hold> } = {
+  slide: 'rally', setup: 'balanced', cars: {}, ground: 'mixed', grounds: groundsOf(TRIED), own: { ...SLIDES.street }, open: !matchMedia('(pointer: coarse)').matches, as: CARS_AS,
 };
 try {
   const was = JSON.parse(localStorage.getItem(KEEP) ?? '{}') as Partial<typeof picked>;
@@ -76,6 +91,10 @@ try {
   for (const [key, , , low, high] of DIALS) {
     const v = was.own?.[key];
     if (typeof v === 'number' && v >= low && v <= high) picked.own[key] = v;
+  }
+  for (const [ground, key, , , low, high] of GROUNDS) {
+    const v = was.grounds?.[ground]?.[key];
+    if (typeof v === 'number' && v >= low && v <= high) picked.grounds[ground][key] = v;
   }
 } catch { /* Whatever was there is not ours. */ }
 const save = (): void => {
@@ -139,6 +158,7 @@ export class DriftHud extends ArenaHud {
     this.dials(mine);
     document.body.append(this.bar);
     addEventListener('keydown', this.press);
+    this.relay();
     this.lay(picked.ground);
     this.choose(picked.slide);
   }
@@ -177,7 +197,7 @@ export class DriftHud extends ArenaHud {
       range.value = String(read());
       value.textContent = said(read());
     });
-    label.append(head, value, range, small);
+    label.append(head, value, range, ...(does ? [small] : []));
     return label;
   }
 
@@ -192,6 +212,28 @@ export class DriftHud extends ArenaHud {
       parts.hidden = picked.slide === 'street';
       rows.hidden = !parts.hidden || mine === 'bike';
     });
+    const lands = document.createElement('div');
+    lands.className = 'dials';
+    lands.append(...GROUNDS.map(([ground, key, name, does, low, high, as]) => this.dial([`${ground}-${key}`, name, does, low, high], (v) => (as === 'share' ? share(v) : v.toFixed(1) + as), () => picked.grounds[ground][key], (v) => {
+      picked.grounds[ground][key] = v;
+      this.relay();
+    })));
+    const title = document.createElement('b');
+    title.textContent = 'Grip, compared with a dry road';
+    const sets = document.createElement('div');
+    for (const [name, from] of [['New grip', TRIED], ['As it is live', LIVE]] as const) {
+      const b = document.createElement('button');
+      b.textContent = name;
+      b.addEventListener('click', () => {
+        b.blur();
+        picked.grounds = groundsOf(from);
+        this.relay();
+        this.show();
+        save();
+      });
+      this.redraw.push(() => (b.ariaPressed = String(GROUNDS.every(([ground, key]) => Math.abs(picked.grounds[ground][key] - from[ground][key]) < 0.001))));
+      sets.append(b);
+    }
     const foot = document.createElement('div');
     const [reset, copy] = [document.createElement('button'), document.createElement('button')];
     [reset.textContent, copy.textContent] = ['Reset', 'Copy settings'];
@@ -204,7 +246,7 @@ export class DriftHud extends ArenaHud {
     copy.addEventListener('click', () => {
       copy.blur();
       const all = Object.entries(picked.slide === 'street' ? picked.own : this.car);
-      const text = `${NAMES[picked.slide]}${picked.slide === 'rally' ? ` ${SET[picked.setup][1]}` : ''}, ${RIDES[mine]}: ${all.map(([key, v]) => `${key} ${+v.toFixed(2)}`).join(', ')}`;
+      const text = `${NAMES[picked.slide]}${picked.slide === 'rally' ? ` ${SET[picked.setup][1]}` : ''}, ${RIDES[mine]}: ${all.map(([key, v]) => `${key} ${+v.toFixed(2)}`).join(', ')}. ${GROUNDS.map(([ground, key, name, , , , as]) => `${name}${key === 'grip' ? ': grip' : ''} ${+(picked.grounds[ground][key] * (as === 'share' ? 100 : 1)).toFixed(1)}${as === 'share' ? '%' : as}`).join(', ')}`;
       const said = (words: string): void => {
         copy.textContent = words;
         setTimeout(() => (copy.textContent = 'Copy settings'), 1800);
@@ -221,7 +263,7 @@ export class DriftHud extends ArenaHud {
     };
     this.redraw.push(() => (reset.disabled = !changed()));
     foot.append(reset, copy);
-    this.panel.append(parts, rows, foot);
+    this.panel.append(title, sets, lands, parts, rows, foot);
   }
 
   private show(): void {
@@ -246,6 +288,12 @@ export class DriftHud extends ArenaHud {
     this.apply();
     this.show();
     save();
+  }
+
+  /** Gives the surfaces what has been picked. */
+  private relay(): void {
+    for (const ground of SLICKS) Object.assign(SURFACES[ground], picked.grounds[ground]);
+    this.race.track.relay();
   }
 
   private lay(ground: string): void {
@@ -311,7 +359,7 @@ export class DriftHud extends ArenaHud {
     const spin = Math.max(0, ...v.spinning);
     const { track } = race;
     const under = track.edgeAt(pos.x, pos.z) > 2.5 ? 'Grass' : PADS[track.groundNamed(pos.x, pos.y, pos.z) ?? 'dirt'].name;
-    const text = `${under} · grip ${track.tyresAt(pos.x, pos.y, pos.z, true).grip.toFixed(2)} · slide ${Math.round(slipping(v))}° · ${Math.round(pace * 3.6 * PACE)} km/h${spin > 8 ? ` · wheelspin ${Math.round(spin)} km/h` : ''}${spot ? ` · ${v.wheels.filter((w) => w.spot).length} in ${spot.spot!.name.toLowerCase()}` : ''}`;
+    const text = `${under} · grip ${Math.round(track.tyresAt(pos.x, pos.y, pos.z, true).grip * 100)}% · slide ${Math.round(slipping(v))}° · ${Math.round(pace * 3.6 * PACE)} km/h${spin > 8 ? ` · wheelspin ${Math.round(spin)} km/h` : ''}${spot ? ` · ${v.wheels.filter((w) => w.spot).length} in ${spot.spot!.name.toLowerCase()}` : ''}`;
     if (this.says.textContent !== text) this.says.textContent = text;
     const dt = Math.max(0, race.time - this.at);
     this.at = race.time;

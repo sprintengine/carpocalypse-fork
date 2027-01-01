@@ -184,7 +184,7 @@ export function feel(race: Race, r: Racer, out: Float32Array): void {
     const own = track.tyresAt(x, y, z, true).grip;
     const spot = track.patchAt(x, y, z, true);
     put(spot ? Math.min(own, spot.grip) : own);
-    put((spot?.drag ?? track.groundOn(x, y, z)?.real?.drag ?? 0) / 4);
+    put((spot?.drag ?? track.holdOn(x, y, z)?.drag ?? 0) / 4);
   };
   for (const w of v.wheels) {
     const p = rotate(v.rot, w.local);

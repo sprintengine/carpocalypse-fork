@@ -70,6 +70,7 @@ export const stormcoast: MapData = {
   get roofs() {
     return (roofs ??= CAVES.flatMap(({ way, from, to }) => Array.from({ length: Math.ceil((to - from) / 4) + 1 }, (_, i) => along(way)(Math.min(from + i * 4, to))).map(({ x, z }) => ({ x, z, r: 9 }))));
   },
+  lies: () => ({ wet: 1 }),
   grip: () => GRIP,
   strips: [],
   scatter: wild,
