@@ -1,35 +1,33 @@
 /** Lets nets drive the bots of a race. Which road they take, and when they call down a disaster, stays as it is for the other bots. */
 import { between } from '../sim/cast';
 import type { Race, Racer } from '../sim/race';
-import { act, DOES, HOLD, look, Net, SEES } from './driver';
-import { hold, limitOf } from './held';
+import { act, DOES, HOLD, look, Net, SEES, waysOf } from './driver';
 
 /**
- * How a net holds back on any level below carnage: it lifts off at this much of the top speed of its car, and saves this much of its boost. It comes to a bend
- * as it likes, because when it has to brake in a way that it has never practised, it runs wide.
+ * What makes a net a little slower below carnage. It takes a corner with less gas and without any boost, and saves some of its boost. On a straight it goes as fast as its car can,
+ * because nobody has any fun with a rival whom they just fly past. A corner is where it turns the wheel further than `wheel`, and below `least` m/s it needs all its gas to get up a hill.
  */
-const HELD = { top: 0.83, bends: 99, keep: 0.5 };
-/** In Hardcore whoever runs wide loses a life, so they are further behind there anyway. */
-const SPARED = { ...HELD, top: 0.9 };
+const EASE = { wheel: 0.1, gas: 0.75, least: 14, keep: 0.5 };
+/** The gas in Hardcore, where whoever takes a corner with a little less of it keeps more lives, and is no slower in the end. */
+const SPARED = 0.45;
 
 /** `net` says who drives a bot. Where that is nobody yet, it drives as the bots always did. */
 export function learned(race: Race, net: (r: Racer) => Net | null, who: (r: Racer) => boolean = () => true): void {
-  const less = race.mode === 'hardcore' ? SPARED : HELD;
   const last = race.racers.map((): number[] => Array(DOES).fill(0));
   const see = new Float32Array(SEES);
+  const gas = race.mode === 'hardcore' ? SPARED : EASE.gas;
   let step = 0;
   let at = race.time;
-  /** How fast each of them wants to go at most. */
-  const most = race.racers.map(() => Infinity);
+  /** Who holds back now. Nobody does before a jump, or they would fall short of the other side. */
+  const eases = race.racers.map(() => false);
   race.taught = (r) => {
     const mind = who(r) && race.time >= 0 ? net(r) : null;
     if (!mind) return false;
-    const held = race.bite !== 'carnage';
     if (race.time !== at) [at, step] = [race.time, step + 1];
     const did = last[r.id];
     // They take turns, so that no step has more to do than another.
     if ((step + r.id) % HOLD === 0) {
-      if (held) most[r.id] = limitOf(race, r, less);
+      eases[r.id] = race.bite !== 'carnage' && !waysOf(race).leap(r);
       look(race, r, did, see, r.fury ? 1 : between(race.bite, 0, r.mind?.temper ?? 0), r.mind?.sly ?? 0);
       const a = mind.run(see);
       for (let i = 0; i < DOES; i++) did[i] = i < 2 ? Math.max(-1, Math.min(1, a[i])) : a[i] > 0 ? 1 : 0;
@@ -40,7 +38,12 @@ export function learned(race: Race, net: (r: Racer) => Net | null, who: (r: Race
       // One press is enough for the special move and the bomb.
       r.controls.move = r.controls.bomb = false;
     }
-    if (held) hold(r, most[r.id], less);
+    if (eases[r.id]) {
+      const { controls: c, vehicle: v } = r;
+      const corner = v.speed > EASE.least && Math.abs(did[0]) > EASE.wheel;
+      if (corner) c.throttle = Math.min(c.throttle, gas);
+      if (corner || r.fuel < EASE.keep) c.boost = false;
+    }
     return true;
   };
 }

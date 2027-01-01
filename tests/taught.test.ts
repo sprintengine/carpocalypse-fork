@@ -2,6 +2,7 @@ import { beforeAll, expect, test, vi } from 'vitest';
 import { teach } from '../server/brains';
 import type { Bite } from '../src/sim/cast';
 import type { MapId, Mode } from '../src/sim/maps';
+import { Net } from '../src/learned/driver';
 import { initPhysics, type Race } from '../src/sim/race';
 import { Friend, gap, HOME, Network, place } from './network';
 
@@ -56,24 +57,29 @@ test('on hard the nets drive as well, with the same add-ons as in carnage, but h
   const wild = await online('carnage');
   expect(race.fits.slice(2).every((fit) => fit.body)).toBe(true);
   expect(race.fits).toEqual(wild.race.fits);
-  // They lift off long before they reach their top speed. Nobody makes them brake for a bend, because that is what they never practised.
+  // On a straight nobody lifts off, however fast they are. In a corner they take less gas, and they save half of their boost.
   const r = race.racers.find((o) => o.bot && o.vehicle.kind === 'jeep')!;
-  const bots = race['bots'];
-  const seen = (safe: number, speed: number) => {
-    bots.safe = () => safe;
-    bots['leap'] = () => null;
+  const { vmax } = r.vehicle.spec;
+  const seen = (wheel: number, speed: number, fuel: number) => {
+    vi.spyOn(Net.prototype, 'run').mockReturnValue(Float32Array.from([wheel, 1, -1, 1, -1, -1]));
+    race['bots']['leap'] = () => null;
+    r.fuel = fuel;
     Object.defineProperty(r.vehicle, 'speed', { configurable: true, get: () => speed });
-    Object.defineProperty(r.vehicle, 'grounded', { configurable: true, get: () => 4 });
     // Each of them decides in one of four steps.
     for (let i = 0; i < 4; i++) {
       race.time += 1 / 60;
       race.taught!(r);
     }
+    vi.restoreAllMocks();
     return { ...r.controls };
   };
-  const { vmax } = r.vehicle.spec;
-  expect(seen(99, vmax * 0.99)).toMatchObject({ throttle: 0, boost: false });
-  expect(seen(20, vmax * 0.86)).toMatchObject({ throttle: 0, boost: false, brake: 0 });
+  expect(seen(0, vmax * 1.1, 0.9)).toMatchObject({ throttle: 1, boost: true, brake: 0 });
+  expect(seen(0, vmax * 0.99, 0.4)).toMatchObject({ throttle: 1, boost: false });
+  const corner = seen(0.5, vmax * 0.8, 0.9);
+  expect(corner).toMatchObject({ boost: false, brake: 0 });
+  expect(corner.throttle).toBeLessThan(1);
+  // Slowly up a hill they need all of it.
+  expect(seen(0.5, 8, 0.9)).toMatchObject({ throttle: 1 });
 });
 
 test('a net takes over from whoever leaves, and lets go when somebody jumps in', async () => {
