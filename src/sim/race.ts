@@ -299,6 +299,8 @@ const DRIFTS = { ...SLIDES.today, pays: SLIDES.dirt.pays };
 
 /** How much weaker the cars of the bots are on each level. */
 export const HANDICAP: Record<Bite, number> = { easy: 0, medium: 0, hard: 0.75, carnage: 0 };
+/** In infected a slower car costs more than all else that a bot does better on hard, so they have only so much of it there. */
+export const CHASED = 0.4;
 
 /** One whole race. It has no browser code, so the same class can run on a server. */
 export class Race {
@@ -330,7 +332,7 @@ export class Race {
   /** Drives somebody with what the bots have learned, and says whether it did. */
   taught: ((r: Racer) => boolean) | null = null;
   /** The handicap of somebody, from 0 to 1, in a race on the realistic cars. Only bots ever have one. */
-  weak = (r: Racer): number => (this.real && r.bot ? HANDICAP[this.bite] : 0);
+  weak = (r: Racer): number => (this.real && r.bot ? HANDICAP[this.bite] * (this.infected ? CHASED : 1) : 0);
   private order: Racer[] = [];
   private readonly style: Style;
   readonly damage = new Damage(this);

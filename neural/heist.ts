@@ -1,4 +1,4 @@
-/** A net against the bots of the game in a Tanker Heist: `node heist.mjs <map> <brain> <matches> [first seed]`. Two of the four teams have the net. Every match is played twice, and the sides swap. `BITE=hard` plays it on that level. */
+/** A net against the bots of the game in a Tanker Heist: `node heist.mjs <map> <brain> <matches> [first seed]`. Two of the four teams have the net. Every match is played twice, and the sides swap. `BITE=hard` plays it on that level, and with `AGAINST=<brain>` the other two teams have that net. */
 import './real';
 import { readFileSync } from 'node:fs';
 import type { Bite } from '../src/sim/cast';
@@ -10,11 +10,13 @@ import { corrected } from '../src/learned/heist';
 
 const [map, brain, many = '4', first = '1'] = process.argv.slice(2);
 await initPhysics();
-const net = new Net(JSON.parse(readFileSync(brain, 'utf8')));
+const read = (file: string): Net => new Net(JSON.parse(readFileSync(file, 'utf8')));
+const net = read(brain);
+const other = process.env.AGAINST ? read(process.env.AGAINST) : null;
 for (let seed = +first * 2; seed < (+first + +many) * 2; seed++) {
   // Every match is played twice, and the halves swap.
   const race = new Race(trackOf(map as MapId), [], seed >> 1, undefined, undefined, (process.env.BITE ?? 'carnage') as Bite, 'heist');
-  corrected(race, () => net, (r) => (race.crew!.side[r.id] + 1 + seed) % 2 === 1);
+  corrected(race, (r) => ((race.crew!.side[r.id] + 1 + seed) % 2 === 1 ? net : other));
   const heist = heistOf(race)!;
   const side = seed % 2;
   let steps = 0;

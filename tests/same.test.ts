@@ -2,7 +2,7 @@ import { beforeAll, expect, test, vi } from 'vitest';
 import { BITES } from '../src/sim/cast';
 import { Line } from '../src/sim/line';
 import { trackOf } from '../src/sim/maps';
-import { DT, HANDICAP, initPhysics, Race, type Racer } from '../src/sim/race';
+import { CHASED, DT, HANDICAP, initPhysics, Race, type Racer } from '../src/sim/race';
 import { RALLY_RIDDEN, weakened } from '../src/sim/real';
 import type { VehicleKind } from '../src/sim/vehicle';
 
@@ -53,7 +53,7 @@ test.each([['flags', 'ember'], ['hill', 'frost'], ['infected', 'dunes'], ['heist
         expect(v.pro, what).toBe(v.kind !== 'bike');
         expect(v.ride, what).toBe(v.kind === 'bike' ? RALLY_RIDDEN : null);
         // Only on hard the bots have a slightly weaker one.
-        expect(v.real, what).toBe(weakened(v.kind, r.bot ? HANDICAP[bite] : 0));
+        expect(v.real, what).toBe(weakened(v.kind, r.bot ? HANDICAP[bite] * (mode === 'infected' ? CHASED : 1) : 0));
         // Whoever is infected is faster, bot or not, and in Convoy everybody helps whoever is behind.
         if (mode !== 'infected') expect(v.boost, what).toBe(1);
       }
