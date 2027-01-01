@@ -235,7 +235,7 @@ export class Effects {
   }
 
   /** Somebody is out for good, and that is the biggest bang of all: a flash, a ball of fire, a ring of dust along the ground and burning pieces. */
-  private boom(at: V3, me: boolean, near: number, { stage: { fx }, demo }: Playing): void {
+  boom(at: V3, me: boolean, near: number, { stage: { fx }, demo }: Playing): void {
     const few = this.phone || this.lean ? 0.5 : 1;
     fx.burst(at, 3, 0, 1, { kind: 'glow', colour: '#fffbe8', size: 9, life: 0.25, alpha: 1, grow: 0.8 });
     fx.burst(at, 30 * few, 11, 11, { kind: 'glow', colour: '#ff6a10', size: 3, life: 0.95, alpha: 1, grow: 0.8 });

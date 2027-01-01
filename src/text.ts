@@ -377,6 +377,18 @@ export const TEXT = {
     watchNextTouch: 'Tap: next',
   },
 
+  /** Behind the finish line of a race everybody flies off a cliff, and whoever gets furthest down it earns money. */
+  plunge: {
+    skip: 'Any key: skip',
+    skipTouch: 'Tap: skip',
+    road: 'Any key: watch the race',
+    roadTouch: 'Tap: watch the race',
+    /** On the results */
+    won: (money: string, metres: string) => `${money} for the furthest fall, ${metres}`,
+    furthest: (who: string, metres: string) => `${who} fell furthest: ${metres}`,
+    soFar: (who: string, metres: string) => `Furthest fall so far: ${who}, ${metres}`,
+  },
+
   /** The only words that jump up while people drive: something big happens on the map. Everything else is a sign, a sound or a number. */
   events: {
     boulder: 'Rockslide!',

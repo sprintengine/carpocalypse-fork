@@ -48,7 +48,7 @@ test('people try a part on, buy it once they can, and take it off again', () => 
   g.earn(900, 1);
   expect(g.kept.dollars).toBe(900);
   expect(g.buy()).toBe(true);
-  expect(g.kept).toEqual({ dollars: 150, owned: ['wedge'], worn: { front: 'wedge' }, bought: [], fits: {}, paid: 1 });
+  expect(g.kept).toEqual({ dollars: 150, owned: ['wedge'], worn: { front: 'wedge' }, bought: [], fits: {}, paid: 1, fell: 0 });
   // Another part in the same place is only tried on, and nobody sees it in a race.
   g.tap('plough');
   expect([g.shown, g.kept.worn, told.length]).toEqual([{ front: 'plough' }, { front: 'wedge' }, 1]);
@@ -61,7 +61,7 @@ test('people try a part on, buy it once they can, and take it off again', () => 
 
 test('broken garages fall back, and nobody wears what they do not own', () => {
   for (const text of [null, '', '{oops', 'null', '7', '[]', '{"points":-5,"owned":7,"worn":3}', '{"points":1.5,"owned":["tank"]}', '{"dollars":-3,"points":40}']) {
-    expect(keptFrom(text)).toEqual({ dollars: 0, owned: [], worn: {}, bought: [], fits: {}, paid: 0 });
+    expect(keptFrom(text)).toEqual({ dollars: 0, owned: [], worn: {}, bought: [], fits: {}, paid: 0, fell: 0 });
   }
   expect(keptFrom('{"points":9,"owned":["bar"],"worn":{"front":"bar","top":"flag"}}').worn).toEqual({ front: 'bar' });
 });
@@ -75,7 +75,7 @@ test('points from before become dollars, once, and buy as much as they did', () 
   const store = shelf();
   store.setItem('garage', '{"points":450,"owned":["bar"],"worn":{"front":"bar"},"paid":3}');
   const g = new Garage(store);
-  expect(g.kept).toEqual({ dollars: PRICE.plough, owned: ['bar'], worn: { front: 'bar' }, bought: [], fits: {}, paid: 3 });
+  expect(g.kept).toEqual({ dollars: PRICE.plough, owned: ['bar'], worn: { front: 'bar' }, bought: [], fits: {}, paid: 3, fell: 0 });
   g.earn(300, 4);
   expect([g.kept.dollars, new Garage(store).kept.dollars]).toEqual([1650, 1650]);
   // A page from before, still open in another tab, writes down its own points.
