@@ -60,7 +60,7 @@ const TRIED = Object.fromEntries(Object.entries(SURFACES).map(([k, v]) => [k, { 
 const SLICKS = Object.keys(LIVE) as Slick[];
 /** What can be changed about the surfaces. */
 const GROUNDS: [ground: Slick, key: keyof Hold, name: string, does: string, low: number, high: number, as: 'share' | ' m/s²'][] = [
-  ...SLICKS.map((g): [Slick, 'grip', string, string, number, number, 'share'] => [g, 'grip', PADS[g].name, '', 0.2, 1.4, 'share']),
+  ...SLICKS.map((g): [Slick, 'grip', string, string, number, number, 'share'] => [g, 'grip', PADS[g]?.name ?? 'Grass', '', 0.2, 1.4, 'share']),
   ['mud', 'drag', 'Mud: drag', 'How hard it holds the wheels back', 0, 4, ' m/s²'],
   ['mud', 'peak', 'Mud: how late the tyres bite', 'The higher, the later the car answers, and the softer it slides', 0.1, 0.5, 'share'],
   ['ice', 'peak', 'Ice: how gently the tyres let go', 'The lower, the more suddenly it slides away', 0.08, 0.4, 'share'],
@@ -70,9 +70,9 @@ const GROUNDS: [ground: Slick, key: keyof Hold, name: string, does: string, low:
 const groundsOf = (from: Record<Slick, Hold>): Record<Slick, Hold> => Object.fromEntries(SLICKS.map((g) => [g, { ...from[g] }])) as Record<Slick, Hold>;
 /** What of that a bike has. The rider does the rest. */
 const BIKED: (keyof Real)[] = ['hp', 'kg', 'top', 'traction', 'launch', 'grip', 'keep', 'peak', 'stiff'];
-const KEEP = 'driftyard8';
+const KEEP = 'driftyard9';
 /** Goes up when the numbers of the vehicles change, so that nobody keeps the old ones. */
-const CARS_AS = 3;
+const CARS_AS = 6;
 
 /** What the player has picked. It outlasts a change of car, and this device keeps it. */
 const picked: { slide: Mode; setup: Setup; ground: string; own: Slide; cars: Record<string, Real>; open: boolean; as: number; grounds: Record<Slick, Hold> } = {
@@ -221,7 +221,7 @@ export class DriftHud extends ArenaHud {
     const title = document.createElement('b');
     title.textContent = 'Grip, compared with a dry road';
     const sets = document.createElement('div');
-    for (const [name, from] of [['New grip', TRIED], ['As it is live', LIVE]] as const) {
+    for (const [name, from] of [['New grip', TRIED], ['Before', LIVE]] as const) {
       const b = document.createElement('button');
       b.textContent = name;
       b.addEventListener('click', () => {

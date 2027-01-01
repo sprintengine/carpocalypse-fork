@@ -92,7 +92,7 @@ export const turini: MapData = {
   look: 'alps',
   folds: true,
   half: stage.half,
-  wild: { grip: 0.5, top: 0.7 },
+  wild: { grip: 0.5, top: 0.7, on: 'grass' },
   net,
   grounds: {
     tar: { on: 'tarmac', grip: 1, colour: '#5b5d63', dust: '#a9abae' },

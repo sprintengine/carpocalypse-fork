@@ -287,12 +287,15 @@ test('whoever is weak can still drive up the hill to their fort, whichever numbe
     const [x, z] = [146, -1];
     vehicle.place({ x, y: race.track.heightAt(x, z) + 1, z }, Math.PI / 2, 0);
     race.flags!.lives[id].health = RULES.weak;
+    // Nobody steers, and three wheels pull to one side, so they turn off again further up.
+    let up = 0;
     for (let t = 0; t < 4; t += DT) {
       controls.throttle = 1;
       race.step();
+      up = Math.max(up, vehicle.pos.x - x);
     }
     expect(vehicle.lost, `number ${id}`).toBeGreaterThan(0);
-    expect(vehicle.pos.x - x, `number ${id}`).toBeGreaterThan(12);
+    expect(up, `number ${id}`).toBeGreaterThan(12);
     race.dispose();
   }
 });

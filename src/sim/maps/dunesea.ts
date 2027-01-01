@@ -85,7 +85,7 @@ export const dunesea: MapData = {
   look: 'sand',
   folds: true,
   half: stage.half,
-  wild: { grip: 0.42, top: 0.6 },
+  wild: { grip: 0.42, top: 0.6, on: 'sand' },
   net,
   grounds: {
     sand: { on: 'sand', grip: 0.58, top: 0.96, colour: '#d9ab6c', dust: '#ecca94' },

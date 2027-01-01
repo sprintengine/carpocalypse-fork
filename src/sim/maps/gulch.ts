@@ -228,6 +228,8 @@ export const gulch: MapData = {
   land,
   // Nothing grows on a road, in the hot water, or through the iron floor of a fort.
   ground: ({ x, z, road: worn }) => [0, green(x, z) * (1 - worn) * (1 - smoothstep(0, 0.25, springAt(x, z))) * smoothstep(28, 33, both((p, q) => hypot(p - BX, q - BZ), x, z)), 0],
+  // Dirt everywhere.
+  lies: () => ({}),
   surface: () => 'dirt',
   strips: [],
   scatter,

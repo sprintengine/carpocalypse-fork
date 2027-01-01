@@ -193,7 +193,7 @@ export const ember: MapData = {
   half: HALF,
   arena,
   net: { ways: [bridge, jump(-1), jump(1), cave(-1), cave(1)], places: { blue: 0, purple: 520 }, finish: 500 },
-  grounds: { dust: { grip: 1, colour: '#8f7466', dust: '#d8c0ae' } },
+  grounds: { dust: { on: 'dirt', grip: 1, colour: '#8f7466', dust: '#d8c0ae' } },
   lava: (x, z) => (depth(x, z) > -4 && mountain(x, z) < 2 && rim(x, z) < 12 ? LAVA : -Infinity),
   main: { points: [], half: 8 },
   branches: [],

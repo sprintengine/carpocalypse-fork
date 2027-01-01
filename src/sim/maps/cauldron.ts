@@ -300,7 +300,7 @@ export const cauldron: MapData = {
     ash: { grip: 0.8, top: 0.95, colour: '#b9aaa0', dust: '#d8cdc6' },
     crust: { grip: 0.94, colour: '#a14f33', dust: '#c98a6a' },
     glass: { grip: 0.45, colour: '#17121f', sound: 'ice' },
-    humps: { grip: 1, colour: '#8a6a58', bumps: { rise: 0.45, every: 10 } },
+    humps: { on: 'dirt', grip: 1, colour: '#8a6a58', bumps: { rise: 0.45, every: 10 } },
   },
   lava: (x, z) => {
     const { s, off } = nearest(x, z);

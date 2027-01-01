@@ -121,8 +121,8 @@ test('in Last One Rolling the nets drive the bots that are left', async () => {
   const { race, look } = await online('carnage', 'last');
   look(4);
   expect(look(3).size).toBe(18);
-  // They go on until the first ones have blown up.
-  look(50);
+  // They go on until the first one has blown up. A second one could be the other friend, and with both of them out the race would end.
+  look(34);
   const gone = race.racers.filter((r) => r.outAt !== null);
   expect(gone.length).toBeGreaterThan(0);
   const drove = look(1);

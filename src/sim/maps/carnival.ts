@@ -85,6 +85,8 @@ export const carnival: MapData = {
   land: carnivalLand,
   // Grass grows beside the roads, and the bank of the pond is wet.
   ground: ({ x, z, road }) => [0, 1 - road, 1 - smoothstep(POND.r, POND.r + 5, Math.hypot(x - POND.x, (z - POND.z) * POND.flat))],
+  // Dirt everywhere.
+  lies: () => ({}),
   surface: () => 'dirt',
   grip: () => GRIP,
   strips: [],

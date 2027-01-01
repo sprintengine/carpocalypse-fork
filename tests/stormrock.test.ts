@@ -58,7 +58,7 @@ test.each(['dry road 1', 'dry road 2'])('a tanker between the %s and the cliff g
     const far = (): number => Math.hypot(me.vehicle.pos.x - at.x, me.vehicle.pos.z - at.z);
     if (me.vehicle.speed >= 3) go(1, { throttle: 1, brake: 0, steer: 0 });
     // Back, and when that does not help forwards and back again with the wheels turned. Some still roll and then stop at the cliff.
-    if (far() <= 3) for (const steer of [0, 0.6, -0.6]) {
+    if (far() <= 3) for (const steer of [0, 0.6, -0.6, 0]) {
       go(2.2, { throttle: 0, brake: 1, steer });
       if (far() > 4) break;
       go(1, { throttle: 1, brake: 0, steer: -steer });
